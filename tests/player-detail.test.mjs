@@ -940,3 +940,18 @@ test('#822 Club crest fits the same contract row height as text-only values',()=
  // 24px crest + shared 10px top/bottom padding + 1px line = 45px, within the 48px row.
  assert.ok(24+10+10+1<=48);
 });
+
+test('#822 mobile contract names fall back to canonical compact name, then abbreviation only if needed',()=>{
+ const js=read('assets/player-detail.js'),css=read('assets/player-detail.css');
+ const begin=js.indexOf(' function fitContractClubName(){'),end=js.indexOf(' function renderContract(){',begin);
+ assert.ok(begin>=0&&end>begin);
+ const link={dataset:{primaryName:'Football Club Long',compactName:'Long Club',abbr:'LON'},textContent:'',clientWidth:200,get scrollWidth(){return this.textContent.length*10}};
+ const fit=runInNewContext(js.slice(begin,end)+'\nfitContractClubName',{contractHost:{querySelector:()=>link},window:{matchMedia:()=>({matches:true})}});
+ fit();assert.equal(link.textContent,'Football Club Long');
+ link.clientWidth=95;fit();assert.equal(link.textContent,'Long Club');
+ link.clientWidth=35;fit();assert.equal(link.textContent,'LON');
+ link.clientWidth=200;fit();assert.equal(link.textContent,'Football Club Long');
+ assert.match(js,/link\.setAttribute\('aria-label',link\.dataset\.primaryName\)/);
+ assert.match(css,/\.app-player-detail-contract \.app-player-detail-info-line dt,\.app-player-detail-contract \.app-player-detail-info-line dd\{min-width:0;white-space:nowrap\}/);
+ assert.match(css,/\.app-player-contract-text\{[^}]*white-space:nowrap/);
+});

@@ -412,6 +412,19 @@
     &&['startTick','endTick','durationSeasons','remainingDays','signedSalaryArc','currentSeasonalSalaryArc','earnedThisSeasonArc','paidThisSeasonArc'].every(k=>contractInteger(c[k]))
     &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.signedSalaryArc>0&&c.currentSeasonalSalaryArc>0&&c.paidThisSeasonArc<=c.earnedThisSeasonArc;
  }
+ // Choose the longest canonical club name that actually fits the available row width.
+ function fitContractClubName(){
+  const link=contractHost?.querySelector('.app-player-contract-club .app-player-history-link');
+  if(!link||!link.clientWidth)return;
+  const names=[link.dataset.primaryName,link.dataset.compactName,link.dataset.abbr].filter(Boolean);
+  if(!names.length)return;
+  link.textContent=names[0];
+  if(!window.matchMedia('(max-width:760px)').matches)return;
+  for(const name of names){
+   link.textContent=name;
+   if(link.scrollWidth<=link.clientWidth)break;
+  }
+ }
  function renderContract(){
   if(!contractHost)return;
   const w=contractWords(),locale=language(),data=contractData,c=data?.contract,m=data?.representation;
@@ -435,7 +448,11 @@
    values.earned=money(c.earnedThisSeasonArc);values.paid=money(c.paidThisSeasonArc);
    const entry=clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===c.clubKey);
    const match=c.clubKey.split('-'),link=document.createElement('a');link.className='app-player-history-link';link.href='/clubs/'+match[0].toLowerCase()+'/'+match[1]+'/overview';
-   link.textContent=entry?.primaryName||c.clubKey;
+   link.dataset.primaryName=entry?.primaryName||c.clubKey;
+   link.dataset.compactName=entry?.compactName||link.dataset.primaryName;
+   link.dataset.abbr=entry?.abbr||link.dataset.compactName;
+   link.textContent=link.dataset.primaryName;
+   link.setAttribute('aria-label',link.dataset.primaryName);
    const crest=verifiedClubCrest(c.clubKey,clubCatalog?.clubCrests);
    const wrap=document.createElement('span');wrap.className='app-player-contract-club';
    const crestSlot=document.createElement('span');crestSlot.className='app-player-contract-crest';crestSlot.setAttribute('aria-hidden','true');
@@ -447,8 +464,13 @@
   contractKeys.forEach(key=>{
    const node=contractHost.querySelector('[data-contract-value="'+key+'"]');if(!node)return;
    if(contractState==='loading'){if(!node.querySelector('.app-skeleton-bar')){const bar=document.createElement('span');bar.className='app-skeleton-bar';bar.setAttribute('aria-hidden','true');node.replaceChildren(bar);}return;}
-   setContent(node,values[key]||'—');
+   const value=values[key]||'—';
+   if(typeof value==='string'){
+    const text=document.createElement('span');text.className='app-player-contract-text';text.textContent=value;
+    setContent(node,text);
+   }else setContent(node,value);
   });
+  fitContractClubName();
  }
  function ensurePlayerContract(){
   if(!contractHost||!id||!player||state!=='ready'||contractRead)return;
@@ -646,7 +668,12 @@
   render();
  }
  
-  const activeTabs=views.filter(tab=>!tab.disabled);
+  if(contractHost&&typeof ResizeObserver==='function'){
+  const contractResizeObserver=new ResizeObserver(fitContractClubName);
+  contractResizeObserver.observe(contractHost);
+ }
+ window.addEventListener('resize',fitContractClubName);
+ const activeTabs=views.filter(tab=>!tab.disabled);
  activeTabs.forEach(tab=>{
   tab.addEventListener('click',()=>setView(tab.dataset.detailView));
   tab.addEventListener('keydown',event=>{
