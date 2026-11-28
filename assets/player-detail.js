@@ -421,7 +421,7 @@
  }
  function render(){
   if(marketLabel){marketLabel.textContent=globalThis.faMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.faMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
-  if(marketValue&&state!=='loading')setContent(marketValue,(preview?globalThis.faMarketValue?.format(player?.market_value_arc,language()):globalThis.faMarketValue?.formatCompactArc(player?.market_value_arc,language()))||'—');
+  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactArc(player?.market_value_arc,language())||'—');
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
   // Browser title depends on public entity identity, not the selected tab.
   const candidate=player&&(safeName(player.display_name)||safeName([player.first_name,player.last_name].filter(Boolean).join(' ')));
@@ -500,10 +500,10 @@
   if(!session.ok){permissionCache?.clear();throw Error('denied');}
   const csrf=(await session.json()).csrfToken;
   if(typeof csrf!=='string'||!csrf)throw Error('denied');
-  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId})});
+  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId,denomination:'arc2'})});
   if(!resp.ok){if(resp.status===401||resp.status===403)permissionCache?.clear();throw Error(resp.status===401||resp.status===403?'denied':'expired');}
   const draft=await resp.json();
-  if(draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
+  if(draft.arcDenomination!=='arc-denomination-v2'||draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
   const p=draft.candidates[Number(context.index)-1];
   // Legacy snapshots never contained preview_id; verified draft and index suffice.
   if(!p||(p.preview_id!==undefined&&p.preview_id!=='trial-'+String(context.index).padStart(4,'0')))throw Error('expired');

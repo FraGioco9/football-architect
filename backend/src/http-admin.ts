@@ -33,6 +33,7 @@ import {previewPlayerGeneration,readPlayerGenerationDraft,commitPlayerGeneration
 import {parseContractListQuery,readPlayerContracts,previewAdminContract,signAdminContract} from './player-club-contracts.ts';
 import {contractListArc2,contractQuoteArc2,splitContractQuoteDenomination} from './arc-contract-projection.ts';
 import {splitEconomyDenomination,economySummaryArc2,economyReconciliationArc2,economyClubsArc2,economyLedgerArc2} from './arc-economy-projection.ts';
+import {ARC_DENOMINATION,nullableBaseToArc} from '../../assets/arc-denomination.mjs';
 import {readClubLicenses,findLicenseAccounts,changeClubLicense} from './club-licenses.ts';
 import {prepareSeasonTwo} from './season-two-prepare-command.ts';
 import {approveSeasonTwoSnapshot} from './season-two-approval-command.ts';
@@ -147,10 +148,18 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    return json(200,await findLicenseAccounts(db,new URL(request.url).search));
   if(path==='/api/admin/players/draft'){
    const params=new URL(request.url).searchParams,body=await readJsonBody(request);
-   if(params.size!==0||!body||typeof body!=='object'||Array.isArray(body)||
-      Object.keys(body).length!==1||typeof (body as {draftId?:unknown}).draftId!=='string')
+   if(params.size!==0||!body||typeof body!=='object'||Array.isArray(body))
     throw new ApiError(422,'invalid_players_generation');
-   return json(200,await readPlayerGenerationDraft(db,session,(body as {draftId:string}).draftId,now));
+   const input=body as Record<string,unknown>,keys=Object.keys(input).sort().join(',');
+   const arc2=keys==='denomination,draftId'&&input.denomination==='arc2';
+   if((keys!=='draftId'&&!arc2)||typeof input.draftId!=='string')throw new ApiError(422,'invalid_players_generation');
+   const data=await readPlayerGenerationDraft(db,session,input.draftId,now);
+   if(!arc2)return json(200,data);
+   return json(200,{...data,arcDenomination:ARC_DENOMINATION.version,candidates:data.candidates.map(candidate=>{
+    const value=candidate.market_value_arc;
+    if(value!==null&&(typeof value!=='number'||!Number.isSafeInteger(value)||value<0))throw new ApiError(503,'players_preview_unavailable');
+    return {...candidate,market_value_arc:nullableBaseToArc(value as number|null)};
+   })});
   }
   if(path==='/api/admin/seasons/next-candidate')return json(200,await readSeasonTwoCandidate(db));
   if(path==='/api/admin/seasons/archives')return json(200,await readSeasonArchives(db));

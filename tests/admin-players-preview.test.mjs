@@ -29,7 +29,7 @@ test('Generator navigates to protected preview without browser persistence or fa
  const backend=read('backend/src/players-generation-command.ts');
  const html=read('admin/players/preview/index.html');
  assert.match(generator,/location.assign\('\/admin\/players\/preview\?draftId='/);
- assert.ok(preview.includes("authorizedPost('/api/admin/players/draft',{draftId:id})"));
+ assert.ok(preview.includes("authorizedPost('/api/admin/players/draft',{draftId:id,denomination:'arc2'})"));
  assert.match(preview,/permissionCache\?\.read\(\)/);
  assert.match(preview,/permissionCache\?\.write\(p\)/);
  assert.match(preview,/permissionCache\?\.clear\(\)/);
@@ -161,7 +161,7 @@ test('Admin preview valuation is server-derived, localized, sortable and never p
  for(const path of ['admin/players/preview/index.html','admin/players/preview/player/index.html'])assert.match(read(path),/src="\/assets\/market-value-format.js" defer/);
  assert.match(read('admin/players/preview/index.html'),/app-market-value-col">Market value/);
  assert.match(read('admin/players/preview/player/index.html'),/data-detail-market-value/);
- assert.match(list,/faMarketValue\?\.format\(player.market_value_arc,language\(\)\)/);
+ assert.match(list,/faMarketValue\?\.formatCompactArc\(player.market_value_arc,language\(\)\)/);
  assert.match(list,/sort==='market_value_arc'&&\(x===null\|\|y===null\)/);
  assert.match(detail,/returnSort.*market_value_arc/);
  assert.match(backend,/market_value_arc:calculatePlayerMarketValueArc/);

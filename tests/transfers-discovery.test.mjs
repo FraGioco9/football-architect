@@ -92,3 +92,17 @@ test('Transfers forwards global market-value ordering and inclusive filters to t
  const page=projectTransfersDiscovery(response([player({market_value_arc:0}),player({id:189,market_value_arc:4700}),player({id:190,market_value_arc:null}),player({id:191,market_value_arc:-2})]));
  assert.deepEqual(page.players.map(p=>p.market_value_arc),[0,4700,null,null]);
 });
+
+
+test('#830 Transfers uses explicit public ARC transport, with no silent legacy interpretation',()=>{
+ assert.equal(transfersDiscoveryRequest({denomination:'arc2',valueMin:'100000',valueMax:'4700000',sort:'market_value_arc',order:'asc'}),'/api/players?offset=0&denomination=arc2&valueMin=100000&valueMax=4700000&sort=market_value_arc&order=asc');
+ const legacy=response([player({market_value_arc:4700})]);
+ const modern=response([player({market_value_arc:4700000})],{arcDenomination:'arc-denomination-v2'});
+ assert.throws(()=>projectTransfersDiscovery(legacy,{denomination:'arc2'}),/invalid_transfers_denomination/);
+ assert.throws(()=>projectTransfersDiscovery(modern),/invalid_transfers_denomination/);
+ assert.throws(()=>transfersDiscoveryRequest({denomination:'arc1'}),/invalid_transfers_denomination/);
+ const result=projectTransfersDiscovery(modern,{denomination:'arc2'});
+ assert.equal(result.arcDenomination,'arc-denomination-v2');
+ assert.equal(result.players[0].market_value_arc,4700000);
+ assert.equal(result.players[0].transferAvailability,'not-published');
+});
