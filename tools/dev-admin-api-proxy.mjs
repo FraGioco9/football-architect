@@ -62,7 +62,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  // Contracts is a protected Admin route. Forward only the exact, bounded GET
  // filters the Worker understands; never turn it into an anonymous LAN read.
  const contractsListQuery=req.method==='GET'&&
-  /^\/api\/admin\/contracts\?(?:page=[1-9][0-9]{0,3}|playerId=[1-9][0-9]{0,15})$/.test(raw);
+  /^\/api\/admin\/contracts\?(?:(?:page=[1-9][0-9]{0,3}|playerId=[1-9][0-9]{0,15})(?:&denomination=arc2)?|denomination=arc2)$/.test(raw);
  const contractsPath=contractsListQuery?'/api/admin/contracts':raw;
  // Protected licensee lookup: only a canonical, single encoded q value may pass.
  // This does not widen anonymous or LAN access, and prevents query/path ambiguity.

@@ -31,6 +31,7 @@ import {readSeasonArchives,readClosedSeasonHistory} from './season-archive-read.
 import {readSeasonTwoCandidate} from './season-two-candidate-read.ts';
 import {previewPlayerGeneration,readPlayerGenerationDraft,commitPlayerGeneration,listGeneratedPlayers} from './players-generation-command.ts';
 import {parseContractListQuery,readPlayerContracts,previewAdminContract,signAdminContract} from './player-club-contracts.ts';
+import {contractListArc2,contractQuoteArc2,splitContractQuoteDenomination} from './arc-contract-projection.ts';
 import {readClubLicenses,findLicenseAccounts,changeClubLicense} from './club-licenses.ts';
 import {prepareSeasonTwo} from './season-two-prepare-command.ts';
 import {approveSeasonTwoSnapshot} from './season-two-approval-command.ts';
@@ -111,11 +112,15 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    return json(200,path.endsWith('/summary')?await readAdminEconomySummary(db,access):await readAdminEconomyReconciliation(db,access));
   }
   if(path==='/api/admin/players')return json(200,await listGeneratedPlayers(db));
-  if(path==='/api/admin/contracts'&&request.method==='GET')
-   return json(200,await readPlayerContracts(db,parseContractListQuery(new URL(request.url).search)));
+  if(path==='/api/admin/contracts'&&request.method==='GET'){
+   const query=parseContractListQuery(new URL(request.url).search),data=await readPlayerContracts(db,query);
+   return json(200,query.denomination==='arc2'?contractListArc2(data):data);
+  }
   if(path==='/api/admin/contracts/preview'){
    if(new URL(request.url).search||env.PLAYER_MODE==='production')throw new ApiError(403,'permission_denied');
-   return json(200,await previewAdminContract(db,await readJsonBody(request)));
+   const version=splitContractQuoteDenomination(await readJsonBody(request));
+   const quote=await previewAdminContract(db,version.input);
+   return json(200,version.arc2?contractQuoteArc2(quote):quote);
   }
   if(path==='/api/admin/contracts/sign'){
    if(new URL(request.url).search||!['local','preview'].includes(env.PLAYER_MODE??''))throw new ApiError(403,'permission_denied');

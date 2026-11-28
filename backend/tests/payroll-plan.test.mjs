@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {baseToArc} from '../../assets/arc-denomination.mjs';
 import {planContractClaims,allocateClubPayroll,nextPaydayAffordability,guaranteedParticipationForClub} from '../src/payroll-plan.mjs';
 function assert(ok,msg){if(!ok)throw new Error(msg);}
 function same(a,b){assert(JSON.stringify(a)===JSON.stringify(b),`expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);}
@@ -11,6 +12,7 @@ function suite(){
  const alloc=(claims,cash,season=1,day=56)=>allocateClubPayroll(c.clubKey,claims,cash,season,day,c.generation);
  same(planContractClaims(c,[],1,28,101).map(x=>x.dueArc),[50]);
  same(planContractClaims(c,[],1,56,101).map(x=>x.dueArc),[51]);
+ same([28,56].map(day=>planContractClaims(c,[],1,day,101).reduce((sum,x)=>sum+baseToArc(x.dueArc),0)),[50000,51000]);
  same(planContractClaims({...c,startTick:14},[],1,28,1000).map(x=>x.dueArc),[250]);
  same(planContractClaims({...c,startTick:14},[],1,56,1000).map(x=>x.dueArc),[500]);
  same(planContractClaims(c,[n,m],1,28,1120).map(x=>[x.accountId,x.dueArc]),[[null,280],['agent-a',280]]);

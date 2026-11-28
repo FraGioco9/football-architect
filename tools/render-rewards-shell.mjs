@@ -19,6 +19,7 @@ export function augmentRewardsShell(path,html,definitions,encode){
   html=replaceOnce(html,'<title>Admin Contracts — Football Architect</title>','<title>Admin Rewards — Football Architect</title>');
   html=replaceOnce(html,'<h1 id="admin-title" class="app-page-title">Contracts</h1>','<h1 id="admin-title" class="app-page-title" data-app-i18n="competitionTabRewards">Rewards</h1>');
   for(const src of ['admin-permissions-cache.js','players-nationality-tooltip.js','admin-contracts.js'])html=replaceOnce(html,'  <script src="/assets/'+src+'" defer></script>\n','');
+  html=html.replace('  <script src="/assets/market-value-format.js" defer></script>\n','');
   const begin=html.indexOf('<section class="admin-contracts" data-admin-contracts'),end=html.indexOf('\n        </section>\n      </main>',begin);
   if(begin<0||end<=begin)throw Error('Missing canonical Admin child shell');
   html=html.slice(0,begin)+renderAdminRewards(definitions,encode)+html.slice(end);
