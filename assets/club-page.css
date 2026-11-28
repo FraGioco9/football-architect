@@ -792,7 +792,7 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
 }
 @media(max-width:620px){
  /* Keep the selector centered in the full toolbar, independently of the count. */
- .club-roster-view-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,50%) minmax(0,1fr);gap:4px 0;height:auto;padding-top:10px}
+ .club-roster-view-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,50%) minmax(0,1fr);gap:4px 0;height:auto;padding-top:4px}
  .club-roster .club-roster-tabs{grid-column:1/-1;grid-row:1;width:100%;mask-image:none;-webkit-mask-image:none}
  .club-roster .club-roster-tabs .app-competition-tab{flex:1;width:auto;min-width:0;max-width:none}
  .club-roster-view-row .club-fixture-select{grid-column:2;grid-row:2;justify-self:center;min-width:min(120px,100%);max-width:100%;margin:0}

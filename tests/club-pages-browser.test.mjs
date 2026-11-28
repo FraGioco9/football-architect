@@ -1207,7 +1207,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     for(const width of [320,390]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:true});
      assert.ok(await run("document.querySelector('.club-roster-tabs').scrollWidth<=document.querySelector('.club-roster-tabs').clientWidth+1"));
-     assert.ok(await run("document.querySelector('.club-roster-tabs').getBoundingClientRect().top-document.querySelector('.club-roster-view-row').getBoundingClientRect().top>=10"),'mobile Info subviews have top space');
+     assert.ok(await run("document.querySelector('.club-roster-tabs').getBoundingClientRect().top-document.querySelector('.club-roster-view-row').getBoundingClientRect().top===4"),'mobile Info subviews have 4px top space');
     }
     await run("document.querySelector('[data-club-roster-view=stats]').click()");
     await wait("document.querySelector('.club-roster-table tbody tr td:nth-child(5)')?.textContent==='110'");
@@ -1228,8 +1228,8 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       if(width===1440)assert.equal(layout.gap,12,'desktop dropdown spacing stays consistent');
       else{
        assert.ok(Math.abs(layout.centerOffset)<1,'mobile dropdown is centered at '+width+'/'+view);
-       assert.ok(layout.top>=10,'mobile subviews have top space');
-       assert.ok(layout.belowTabs>=4,'mobile dropdown is separated from tabs');
+       assert.ok(Math.abs(layout.top-4)<1,'mobile subviews have 4px top space');
+       assert.ok(Math.abs(layout.belowTabs-layout.top)<1,'mobile subviews have equal space above and below');
        assert.ok(layout.gap>=0,'mobile dropdown and count do not overlap');
        assert.ok(Math.abs(layout.countRight)<1,'mobile count remains right aligned');
       }
