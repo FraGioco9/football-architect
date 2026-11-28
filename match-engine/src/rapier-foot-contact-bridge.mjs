@@ -201,6 +201,40 @@ export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRad
   source:'native-neutral-striking-stance-v1'});
 }
 
+// Use measured ball geometry to keep a second planned boot out of the same
+// ground contact. This changes only the supporting shoe's target; Rapier
+// still determines actual START/END, and both colliders remain enabled.
+// The existing movement clamps apply after this proposal.
+export function nativePairedSupportClearance(stance,ball,profile,radius,activeFeet=[]){
+ if(!stance?.left||!stance?.right||!ball||!profile||
+    ![ball.x,ball.y,ball.z,radius,profile.halfLengthM,profile.halfWidthM,
+      profile.halfHeightM,profile.roundingM].every(Number.isFinite)||radius<=0||
+    !Array.isArray(activeFeet)||activeFeet.length>1)return stance;
+ const clearance=radius+profile.roundingM,margin=.01;
+ const measure=foot=>{
+  const p=footProxyTransform(stance[foot]),a=stance[foot].facingRad;
+  const dx=ball.x-p.x,dy=ball.y-p.y,c=Math.cos(a),s=Math.sin(a);
+  const x=dx*c+dy*s,y=-dx*s+dy*c;
+  const gap=Math.hypot(Math.max(0,Math.abs(x)-profile.halfLengthM),
+   Math.max(0,Math.abs(y)-profile.halfWidthM),
+   Math.max(0,Math.abs(ball.z-p.z)-profile.halfHeightM));
+  return {p,dx,dy,gap,planar:Math.hypot(dx,dy)};
+ };
+ const left=measure('left'),right=measure('right');
+ if(left.gap>clearance+margin||right.gap>clearance+margin)return stance;
+ const lead=activeFeet[0]??stance.leadFoot??(left.gap<right.gap?'left':right.gap<left.gap?'right':
+  Math.cos(stance.left.facingRad)>=0?'right':'left');
+ const support=lead==='left'?'right':'left',m=support==='left'?left:right;
+ const pose=stance[support];
+ // Conservative planar extent of the rounded shoe, not a collision
+ // authority. Withdraw away from the ball, never through it.
+ const travel=Math.min(.14,Math.max(0,Math.hypot(profile.halfLengthM,profile.halfWidthM)+clearance+margin-m.planar));
+ if(travel<=0)return stance;
+ const ux=m.planar>1e-9?-m.dx/m.planar:-Math.cos(pose.facingRad);
+ const uy=m.planar>1e-9?-m.dy/m.planar:-Math.sin(pose.facingRad);
+ return Object.freeze({...stance,[support]:Object.freeze({...pose,x:pose.x+travel*ux,y:pose.y+travel*uy})});
+}
+
 // A low descending delivery is met with a small withdrawal of the
 // forward shoe along its measured incoming trajectory. This is a bounded
 // target adjustment, not a ball correction or contact authorization.
@@ -212,7 +246,10 @@ export function nativeLowDeliveryShoeTarget(pose,player,ball){
     Math.hypot(p.x-player.x,p.y-player.y)>1.25)return pose;
  // Move with the inbound ball, leaving the supporting foot unchanged.
  // Existing per-tick whole-shoe and lateral motion limits still apply.
- const travel=0.06;
+ // Restore receiving reach toward the actual target on fast descending
+ // arrivals; the total target offset is at most 12cm and the existing
+ // per-tick limits still bound the actual kinematic collider.
+ const travel=0.12;
  return Object.freeze({...pose,x:pose.x+v.x/speed*travel,y:pose.y+v.y/speed*travel});
 }
 
@@ -617,8 +654,10 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     if(p.id===pairedCarryReadoutId)lastGaitFrequencyHz=gait?.frequencyHz??null;
     const plantedStart=nativeCarryStartsWithNeutralStance(gait);
     const neutral=pairGeometry(p,plantedStart?null:gait,[...pair.active],preStepBall.position);
-    const desired=gait===null&&p.role!=='goalkeeper'&&pair.active.size===0?
+    const receiving=gait===null&&p.role!=='goalkeeper'&&pair.active.size===0?
      Object.freeze({...neutral,[neutral.leadFoot]:nativeLowDeliveryShoeTarget(neutral[neutral.leadFoot],p,preStepBall)}):neutral;
+    const desired=p.role==='goalkeeper'?receiving:nativePairedSupportClearance(receiving,
+     preStepBall.position,p.id===carryReadoutId?soloShoeProfile:baseShoeProfile,ballCollider.radius(),[...pair.active]);
     const recovering=releasePreviousNativePose!==null&&p.id===firstTimeShotReleaseId;
     const age=recovering?nextTick-shotRelease.strikeTick:0;
     const leftTarget=recovering?nativeFirstTimeRecoveryTarget(desired.left,'left',shotRelease,age):desired.left;

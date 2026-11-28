@@ -15,7 +15,7 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
  validateFootContactFrame} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
-import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
+import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativePairedSupportClearance,nativeLowDeliveryShoeTarget,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence,FOOT_SOLVER_EVIDENCE_VERSION}
@@ -419,7 +419,7 @@ test('ME-01-QA U-04b: neutral receiving shoe follows bounded actual low descendi
   const velocity={x:dir*8,y:lateral*14,z:-5};
   const ball={position:{x:actor.x-dir*.3,y:actor.y-lateral*.5,z:.5},velocity};
   const target=nativeLowDeliveryShoeTarget(pose,actor,ball);
-  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.06)<1e-10);
+  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.12)<1e-10);
   assert.ok((target.x-pose.x)*velocity.x+(target.y-pose.y)*velocity.y>0);
   assert.equal(target.facingRad,pose.facingRad);
   for(const patch of [{position:{...ball.position,z:.11}},{position:{...ball.position,z:1.35}},{velocity:{...velocity,z:2}},{velocity:{x:.1,y:.1,z:-1}},{position:{...ball.position,y:actor.y+3}}])
@@ -452,4 +452,27 @@ test('ME-01 shared carry begins from planted stance only for a close stationary 
  for(const patch of [{observedAheadM:.51},{observedAheadM:-.01},{observedLateralM:.40},{observedSpeedMps:.36},{observedBallSpeedMps:.36},{observedBallSpeedMps:NaN}])
   assert.equal(nativeCarryStartsWithNeutralStance({...initial,...patch}),false);
  assert.equal(nativeCarryStartsWithNeutralStance(null),false);
+});
+
+
+test('ME-01 shared paired support withdraws only the non-striking boot from competing ground targets',()=>{
+ const profile=nativeShoeContactProfile(),radius=.11;
+ for(const dir of [1,-1]){
+  const facingRad=dir===1?0:Math.PI;
+  const actor={x:dir*30,y:2,facingRad};
+  const stance=Object.freeze({left:Object.freeze({...actor,y:actor.y+.04}),right:Object.freeze({...actor,y:actor.y-.04})});
+  const ball={x:actor.x+dir*.22,y:actor.y,z:.11};
+  for(const active of ['left','right']){
+   const support=active==='left'?'right':'left';
+   const before=footProxyTransform(stance[support]);
+   const corrected=nativePairedSupportClearance(stance,ball,profile,radius,[active]);
+   const after=footProxyTransform(corrected[support]);
+   assert.equal(corrected[active],stance[active]);
+   assert.ok(Math.hypot(after.x-ball.x,after.y-ball.y)>Math.hypot(before.x-ball.x,before.y-ball.y));
+   assert.ok(Math.hypot(after.x-before.x,after.y-before.y)<=.14+1e-9);
+   assert.equal(nativePairedSupportClearance(stance,{...ball,z:2},profile,radius,[active]),stance);
+   assert.equal(nativePairedSupportClearance(stance,{...ball,x:ball.x+dir*3},profile,radius,[active]),stance);
+   assert.equal(nativePairedSupportClearance(stance,ball,profile,radius,['left','right']),stance);
+  }
+ }
 });
