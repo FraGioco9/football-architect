@@ -232,7 +232,7 @@ test('CROSS-02c controls towards goalward space away from receiver and shoe, mir
  assert.ok(c.controlDirection.x>0&&c.bodyProjection>=0.15&&c.shoeProjection>=0.15);
  assert.ok(Math.hypot(...Object.values(c.impulseNs))<=6.5);
  const post=Object.keys(args.ballVelocity).map(k=>args.ballVelocity[k]+c.impulseNs[k]/args.ballMassKg);
- assert.ok(Math.abs(Math.hypot(...post)-1.25)<1e-10);
+ assert.ok(Math.abs(Math.hypot(...post)-1.15)<1e-10);
  assert.ok(Math.abs(post[2])<1e-10);
  const mirror=calculateLowCrossReceivingCushion({...args,attackingSide:'away',
   ballVelocity:{...args.ballVelocity,x:-10},ballPosition:{x:-0.06,y:0.12},shoePosition:{x:0.11,y:0.19}});

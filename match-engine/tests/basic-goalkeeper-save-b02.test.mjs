@@ -548,12 +548,14 @@ test('ACTIONS-B02 real HOME/AWAY original Rapier keeper shoe START, parry, dive 
   const R=await initializeRapier(rapier);
   for(const side of ['home','away'])for(const variantIndex of [2,5,26]){
    const scene=createControlledActionLab(R,'keeper-1v1',{shotSide:side,variantIndex,bodyGuardEnabled:true,keeperSingleShot:true});
-   let shots=0,attempts=0,contacts=0,catches=0,nearest=Infinity,bodyContacts=0,footContacts=0,exit=null;
+   let shots=0,attempts=0,contacts=0,catches=0,nearest=Infinity,bodyContacts=0,footContacts=0,exit=null;const actionTrace=[];let lastFrame=null;
    try{
     for(let n=0;n<900;n++){
      const f=scene.step(),audit=f.keeperShotAudit,keeper=f.observedMovementPlayers.find(p=>p.id===audit.keeperId);
      nearest=Math.min(nearest,Math.hypot(keeper.x-f.ball.position.x,keeper.y-f.ball.position.y));
      shots=audit.shots;
+     lastFrame=f;
+     if(f.action||f.starts.length)actionTrace.push({tick:f.physicsTick,ball:f.ball,starts:f.starts,action:f.action,decision:f.decisionEvidence});
      if(f.keeperDive?.started&&f.keeperDive.plan?.kind==='challenge')attempts++;
      if(f.keeperDive?.contactStarted&&f.keeperDive.plan?.kind==='challenge')contacts++;
      if(f.keeperDive?.catchState?.confirmedTick===f.physicsTick)catches++;
@@ -563,7 +565,7 @@ test('ACTIONS-B02 real HOME/AWAY original Rapier keeper shoe START, parry, dive 
      exit=f.refereeEvidence?.lastEvent?.kind??null;
      if(exit||catches||shots>0)break;
     }
-    process.stdout.write('ME_628_GK_REPORTED_VARIANTS '+JSON.stringify({side,variant:variantIndex+1,shots,attempts,contacts,catches,nearest,bodyContacts,footContacts,exit})+'\n');
+    process.stdout.write('ME_628_GK_REPORTED_VARIANTS '+JSON.stringify({side,variant:variantIndex+1,shots,attempts,contacts,catches,nearest,bodyContacts,footContacts,exit,...(shots===0&&contacts===0&&bodyContacts===0&&footContacts===0?{actionTrace,terminalBall:lastFrame?.ball,terminalPlayers:lastFrame?.observedMovementPlayers.filter(p=>scene.focus.includes(p.id)),terminalKeeper:lastFrame?.keeperDive}:{})})+'\n');
     assert.ok(shots===1||contacts>0||bodyContacts>0||footContacts>0,
      'Reported variant must reach a real shot or keeper intervention');
     assert.ok(!(exit==='goal'&&shots===0&&contacts===0&&bodyContacts===0&&footContacts===0),'No unchallenged carry into goal');

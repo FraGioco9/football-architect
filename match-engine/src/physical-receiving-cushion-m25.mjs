@@ -41,7 +41,10 @@ export function calculateRealReceivingCushion({
 // shoe pose. Prefer goalward space while separating from both player and
 // shoe. The first native contact is the executor's sole authority.
 export const M25_CROSS_CUSHION_MAX_IMPULSE_NS=6.5;
-export const M25_CROSS_CONTROL_SPEED_MPS=1.25;
+// Keep the low-cross first touch within the existing 1.0–1.5 m/s envelope
+// while reducing excessive post-reception travel. Ground-pass pace unchanged.
+export const M25_CROSS_CONTROL_SPEED_MPS=1.15;
+const M25_GROUND_CONTROL_SPEED_MPS=1.25;
 const unitXY=(x,y)=>{
  const n=Math.hypot(x,y);
  return n>1e-6?{x:x/n,y:y/n}:null;
@@ -71,7 +74,7 @@ export function calculateOrientedReceivingCushion({
  if(!outward||!shoeOut)return null;
  const attack=attackingSide==='home'?1:-1;
  const targetSpeed=deliveryKind==='cross'?M25_CROSS_CONTROL_SPEED_MPS:
-  Math.min(M25_CROSS_CONTROL_SPEED_MPS,horizontal*0.8);
+  Math.min(M25_GROUND_CONTROL_SPEED_MPS,horizontal*0.8);
  if(targetSpeed<0.20)return null;
  const nearestOpponent=opponents.length?Math.min(...opponents.map(p=>
   Math.hypot(p.x-receiverPosition.x,p.y-receiverPosition.y))):null;
