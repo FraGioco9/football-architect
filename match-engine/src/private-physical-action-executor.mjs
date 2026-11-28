@@ -48,6 +48,14 @@ export function calculateNativeCrossImpulse({origin,massKg,target,originalImpuls
  return Object.freeze({source:'isolated-cross-range-candidate-v1',profile,distanceM,targetZ,contactTargetZ,originalImpulseNs:i,
   scale:Math.max(1,Math.min(3.8,massKg*desiredHorizontal/horizontal)),officialMatchAction:false});
 }
+// An exclusive shoe START still authorizes only a proposed impulse. At
+// open-running pace, do not turn closely spaced physical recontacts
+// into repeated deliberate pushes by the same player.
+export function nativeOpenCarrySpacingAllowed({choice,lastCarry,lastActionTick,tick}={}){
+ if(choice?.action!=='carry'||!choice.decisionContext?.nativeCarryTouch?.phaseProposal||
+    lastCarry?.actorId!==choice.playerId||lastCarry.tick!==lastActionTick)return true;
+ return tick-lastCarry.tick>=18;
+}
 export const PRIVATE_PHYSICAL_ACTION_EXECUTOR_VERSION=
  'me-action-foundation-real-shoe-impulse-v1';
 
@@ -188,7 +196,7 @@ export function createPrivatePhysicalActionExecutor({
   isolatedCrossSide!==null?createNativeActionRestriction({action:'cross',actorId:isolatedCrossSide+'-10',recipientId:isolatedCrossSide+'-9',vertical:'lofted'}):
   isolatedShotSide!==null?createNativeActionRestriction({action:'shot',actorId:isolatedShotSide+'-10'}):null;
  let tick=0,lastActionTick=-UNIFORM_AUTONOMOUS_ACTION_COOLDOWN_TICKS;
- let action=null,audit=null,closed=false;
+ let action=null,audit=null,closed=false,lastSharedCarry=null;
  let actualPriorPass=null,interrupted=false,firstCushion=null;
  if(typeof latestLabDynamics!=='boolean')throw new TypeError('Boolean current LAB dynamics required');
  const sharedDynamics=latestLabDynamics||interceptionPassSide!==null||isolatedPassSide!==null||isolatedCrossSide!==null||isolatedShotSide!==null;
@@ -450,7 +458,9 @@ export function createPrivatePhysicalActionExecutor({
   // Filter existing action authority; never invent a contact or impulse.
   const restrictionRejected=!evaluateNativeActionRestriction(restriction,originalChoice,lastActionTick>=0?1:0);
   const fundamentalRejected=originalChoice!==null&&(!nativePhysicalActionAllowed(fundamentalMask,originalChoice)||!nativeSequenceDeliveryAllowed(aerialSequence,originalChoice));
-  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected?null:originalChoice;
+  const carrySpacingRejected=contact.nativePairedFeet!==undefined&&!nativeFixedCarryResearch&&
+   !nativeOpenCarrySpacingAllowed({choice:originalChoice,lastCarry:lastSharedCarry,lastActionTick,tick:nextTick});
+  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected?null:originalChoice;
   // The *existing* uniform policy and Rapier exclusive shoe START remain
   // the only action authority. Native phase calibration can adjust that
   // action's impulse or decline it, never generate an extra contact/action.
@@ -487,7 +497,7 @@ export function createPrivatePhysicalActionExecutor({
     deferOriginal?'m27-native-decision-defers-original-clearance':
     fundamentalRejected?'native-fundamental-not-permitted':restrictionRejected?(restriction.action==='pass'?'isolated-pass-one-original-ground-pass-only':
      restriction.action==='cross'?'isolated-cross-one-original-lofted-cross-only':'isolated-shot-one-original-shot-only'):
-    nativeTune?.impulseNs===null?
+    carrySpacingRejected?'native-open-carry-shared-spacing':nativeTune?.impulseNs===null?
      'native-shoe-contact-no-extra-ball-impulse-needed':
     (gates.firstFailedGate??'not-selected-after-input-gates')
   });
@@ -583,6 +593,7 @@ export function createPrivatePhysicalActionExecutor({
     actualPhysicsImpulseApplied:true
    });
    lastActionTick=nextTick;
+   lastSharedCarry=chosen.action==='carry'&&chosen.decisionContext?.nativeCarryTouch?.phaseProposal?{actorId:chosen.playerId,tick:nextTick}:null;
   }
   if(orientedCandidate){
    const d=orientedDelivery,before=Object.freeze({...ballBody.linvel()});
@@ -682,6 +693,7 @@ export function createPrivatePhysicalActionExecutor({
   ensureOpen();
   if(!nativeActionPolicy||tick!==currentTick||tick<1)throw new TypeError('Current native action tick required for dead ball');
   pendingDelivery=null;latestCushion=null;action=null;
+  lastSharedCarry=null;
   lastActionTick=tick-UNIFORM_AUTONOMOUS_ACTION_COOLDOWN_TICKS;
  }
  return Object.freeze({

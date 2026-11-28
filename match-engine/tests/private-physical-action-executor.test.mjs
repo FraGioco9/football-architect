@@ -10,7 +10,7 @@ import {INITIAL_PLAYERS,PLAYER_VERSION,PLAYER_DT,createPlayerMovement} from '../
 import {footProxyTransform} from '../src/player-foot-contact.mjs';
 import {NATIVE_FUNDAMENTALS,createNativeFundamentalMask,nativeFundamentalAllowed,nativeLabFundamentalMask,nativeAerialSurfaceAllowed,createNativeDuelFundamentalMask,nativeDefensiveInterventionAllowed,nativePhysicalActionAllowed,nativeLabAerialSequence,nativeSequenceDeliveryAllowed,nativeSequenceAerialAllowed,nativeSequenceGroundMask,nativeKeeperSequenceDeliveryAllowed,nativeKeeperSequenceClaimAllowed,nativeKeeperSequenceInterrupted,selectNativeCrossProfile,nativeCrossTargetHeight,nativePendingDeliveryValid,nativeDeliveryFlight,nativeDeliveryGroundReceptionEligible} from '../src/native-fundamental-mask.mjs';
 import {selectDefensiveIntervention} from '../src/defensive-intervention-selection.mjs';
-import {createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
+import {createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
 
 test('UME-05E isolated technical constraints filter the same native decision without creating actions',()=>{
  for(const [actor,receiver] of [['home-10','home-9'],['away-4','away-7'],['home-2','home-6']]){
@@ -374,4 +374,15 @@ test('ME-01-QA U-03c: real pre-solver descent survives receiving collision; no f
   assert.equal(launch.airborne,false);
  }
  assert.equal(nativeDeliveryGroundReceptionEligible(null),false);
+});
+
+
+test('ME-01 shared open Carry spacing does not block different actors or other actions',()=>{
+ const choice={action:'carry',playerId:'home-10',decisionContext:{nativeCarryTouch:{phaseProposal:{phase:'sprint'}}}};
+ const lastCarry={actorId:'home-10',tick:50};
+ for(const tick of [62,67,68,69])assert.equal(nativeOpenCarrySpacingAllowed({choice,lastCarry,lastActionTick:50,tick}),tick>=68);
+ assert.equal(nativeOpenCarrySpacingAllowed({choice:{...choice,playerId:'away-10'},lastCarry,lastActionTick:50,tick:62}),true);
+ assert.equal(nativeOpenCarrySpacingAllowed({choice:{...choice,action:'pass'},lastCarry,lastActionTick:50,tick:62}),true);
+ assert.equal(nativeOpenCarrySpacingAllowed({choice,lastCarry,lastActionTick:55,tick:62}),true);
+ assert.equal(nativeOpenCarrySpacingAllowed({choice:{...choice,decisionContext:{}},lastCarry,lastActionTick:50,tick:62}),true);
 });

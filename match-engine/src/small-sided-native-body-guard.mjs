@@ -137,7 +137,7 @@ export function planNativeAerialControl(actor,ball,surface){
   const slow=Math.hypot(v.x,v.y)<=4&&Math.hypot(v.x-actor.vx,v.y-actor.vy)<=1.5;
   const steep=v.z<=-5;
   const nextHeight=p.z+v.z*PLAYER_DT-4.905*PLAYER_DT*PLAYER_DT;
-  const lift=slow||steep?Math.max(0,Math.min(0.12,nextHeight-z-0.18)):0;
+  const lift=slow||steep?Math.max(0,Math.min(steep?0.20:0.12,nextHeight-z-0.18)):0;
   const offset=Math.min(Math.sqrt(reach*reach-lift*lift),gap);
   return freeze({surface,actorId:actor.id,dx:gap>1e-8?dx/gap*offset:0,dy:gap>1e-8?dy/gap*offset:0,targetZ:z+lift,decisionOnly:true});
  }

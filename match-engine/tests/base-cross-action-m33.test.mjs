@@ -145,6 +145,9 @@ test('CROSS-01 isolated native lofted cross measures first low arrival for both 
     assert.equal(frame.officialMatchResult,null);
     assert.ok(frame.starts.every(id=>lab.focus.includes(id)));
     const cushion=frame.crossPairAudit.receivingCushion;
+    if(frame.crossPairAudit.firstReceivingShoeStart?.tick===frame.physicsTick&&!cushion){
+     process.stdout.write('ME_628_CROSS_RECEIVING_FAILURE '+JSON.stringify({side,variantIndex,tick:frame.physicsTick,ball:frame.ball,feet:frame.nativePairedFootEvidence,rejection:frame.physicalRejectionAudit,receiver:frame.observedMovementPlayers.find(p=>p.id===side+'-9')})+'\n');
+    }
     if(cushion&&!firstTouch){
      firstTouch=cushion;
      assert.equal(cushion.tick,frame.physicsTick);

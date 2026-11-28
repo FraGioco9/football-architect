@@ -482,9 +482,14 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
    const short=id==='lofted-short';
    const x=-22+random()*7,y=short?-8+random()*16:flank*(17+random()*4);
    const dx=short?13+random()*5:1+random()*5,dy=short?(random()-0.5)*5:-flank*(34+random()*8);
-   const positions=new Map([[side+'-10',[x-0.30,y]],[side+'-9',[x+dx,y+dy]]]);
+   const distance=Math.hypot(dx,dy);
+   // Place the passer behind the stationary ball along the delivery
+   // direction, rather than asking a planted east/west shoe to launch
+   // an almost perpendicular cross-field ball through the lower leg.
+   const positions=new Map([[side+'-10',[x-0.30*dx/distance,y-0.30*dy/distance]],[side+'-9',[x+dx,y+dy]]]);
    if(short)positions.set(opponent+'-2',[x+dx*0.5,y+dy*0.5+(random()-0.5)*0.5]);
-   const staged=stage(positions);
+   const staged=freeze(stage(positions).map(p=>p.id===side+'-10'?
+    freeze({...p,facingRad:Math.atan2(dy,dir*dx)}):p));
    if(!physicallySeparated(staged,1.15))continue;
    return freeze({id,side,opponent,variantIndex,activeIds,staged,aerialSurface:'foot',
     ball:freeze({preset:'roll',seed:'me-small-'+id+'-v'+variantIndex+'-'+side,x:dir*x,y,z:0,vx:0,vy:0,vz:0}),
