@@ -108,6 +108,14 @@ test('public Worker roster route rejects query/pagination/mutations and unknown 
   assert.equal((await call('/api/clubs/IT-1/roster'+query)).status,422);
  }
  assert.equal((await call('/api/clubs/IT-1/roster','POST')).status,405);
+ const modern=await call('/api/clubs/IT-1/roster?denomination=arc2');
+ assert.equal(modern.status,200);
+ const modernPayload=await modern.json() as {clubKey:string;count:number;players:unknown[];arcDenomination:string};
+ assert.equal(modernPayload.arcDenomination,'arc-denomination-v2');
+ assert.deepEqual(modernPayload.players,(payload.players as {market_value_arc:number|null}[]).map(x=>({...x,market_value_arc:x.market_value_arc===null?null:x.market_value_arc*1000})));
+ for(const query of ['?denomination=arc1','?denomination=arc2&denomination=arc2','?denomination=arc2&season=0','?denomination=%61rc2']){
+  assert.equal((await call('/api/clubs/IT-1/roster'+query)).status,422);
+ }
  const invalid=await call('/api/clubs/IT-41/roster');
  assert.equal(invalid.status,404);
  assert.deepEqual(await invalid.json(),{error:{code:'club_not_found'}});

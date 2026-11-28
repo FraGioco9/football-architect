@@ -8,6 +8,7 @@ import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {projectPublicFootballerDirectoryRecord,type InternalFootballer} from './footballer-public-projection.ts';
 import type {PublicPlayerFilters} from './public-players-filters.mjs';
 import {marketValueIndexVersion,marketValueIndexReadiness} from './player-market-value-index.ts';
+import {arcRangeToBase} from '../../assets/arc-denomination.mjs';
 
 export const PUBLIC_PLAYER_PAGE_SIZE=50;
 const clubNames=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c.primaryName] as const));
@@ -19,7 +20,7 @@ interface RankedRow extends StoredRow {cached_market_value_arc:number|null}
 interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number}
 
 /** Count and page over the exact same server-side predicate, never a client-side 50-row filter. */
-export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={}){
+export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={},denomination?:'arc2'){
  if(!Number.isSafeInteger(page)||page<1||page>9999)throw new ApiError(422,'invalid_public_request');
  const before=await readWorld(db);await assertOpeningPublished(db);
  // Persisted player identities survive sporting world resets; the generation
@@ -115,8 +116,12 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
  if(valueSort||valueRange){
   const version=await marketValueIndexVersion();
   const rankedPredicates=['v.config_version=?',...predicates],rankedValues=[version,...values];
-  if(filters.valueMin!==undefined){rankedPredicates.push('v.market_value_arc>=?');rankedValues.push(filters.valueMin);}
-  if(filters.valueMax!==undefined){rankedPredicates.push('v.market_value_arc<=?');rankedValues.push(filters.valueMax);}
+  // The rank/index/projection equality check always uses canonical base units.
+  // Contradictory converted integer bounds intentionally match no rows, but
+  // still pass through the original index readiness and world guards.
+  const bounds=denomination==='arc2'?arcRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
+  if(bounds.min!==undefined){rankedPredicates.push('v.market_value_arc>=?');rankedValues.push(bounds.min);}
+  if(bounds.max!==undefined){rankedPredicates.push('v.market_value_arc<=?');rankedValues.push(bounds.max);}
   const rankedWhere=' WHERE '+rankedPredicates.join(' AND ');
   const base=' FROM player_market_values v';
   const join=' JOIN generated_players p ON p.id=v.player_id';

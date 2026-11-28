@@ -17,6 +17,6 @@ export interface PublicPlayerFilters {
  valueMax?:number;
  foot?:'left'|'right';
 }
-export interface PublicPlayerQuery {page:number;filters:PublicPlayerFilters}
+export interface PublicPlayerQuery {page:number;filters:PublicPlayerFilters;denomination?:'arc2'}
 export function parsePublicPlayerQuery(raw?:string):PublicPlayerQuery;
 export function isAllowedPublicPlayersPath(raw:unknown):boolean;

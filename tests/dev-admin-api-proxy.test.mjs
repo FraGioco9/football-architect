@@ -529,3 +529,21 @@ test('#791 operator bridge is unavailable by default, outside the exact loopback
   const res=response();await proxyAdminApi(request,res,options);assert.equal(res.status,expected);
  }
 });
+
+test('#830 denomination opt-in proxy allows only explicit canonical anonymous player reads',async()=>{
+ const seen=[];
+ const upstream=createServer((r,res)=>{
+  seen.push({path:r.url,cookie:r.headers.cookie});
+  res.writeHead(200,{'Content-Type':'application/json'});res.end('{}');
+ });
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const bridge=createServer((r,res)=>proxyAdminApi(r,res,{target:'http://127.0.0.1:'+upstream.address().port}));
+ bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ try{
+  const send=async(path,method='GET')=>{const res=await fetch('http://127.0.0.1:'+bridge.address().port+path,{method,headers:{Cookie:'private=secret'}});await res.text();return res.status};
+  const allowed=['/api/players?denomination=arc2&offset=0&valueMin=1001','/api/players/42?denomination=arc2','/api/clubs/IT-1/roster?denomination=arc2'];
+  for(const path of allowed){assert.equal(await send(path),200);assert.equal(await send(path,'POST'),405)}
+  for(const path of ['/api/players?denomination=arc1','/api/players?denomination=arc2&denomination=arc2','/api/players/42?denomination=arc2&offset=0','/api/clubs/IT-1/roster/stats?denomination=arc2','/api/clubs/IT-1/roster?denomination=%61rc2'])assert.equal(await send(path),403);
+  assert.deepEqual(seen,allowed.map(path=>({path,cookie:undefined})));
+ }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
+});

@@ -17,6 +17,7 @@ import {readPublicPlayerStatsLineupV1,readPublicPlayerMatchesLineupV1} from './p
 import {readPublicClubRoster} from './public-club-roster-read.ts';
 import {readPublicMatchLineupV1 as readPublicMatch,readPublicMatchStatisticsV1,readPublicMatchEventsV1,readPublishedCompetitionMatchesLineupV1 as readPublishedCompetitionMatches,readPublishedClubFixturesBeforeCalendarLineupV1 as readPublishedClubFixturesBeforeCalendar} from './public-match-read-lineup-v1.ts';
 import {parsePublicPlayerQuery} from './public-players-filters.mjs';
+import {publicArcPlayers,publicArcDetail} from './public-arc-players.ts';
 import { readWorld, type WorldDatabase } from './world-repository.ts';
 
 export interface Env extends AdminEnv, PlayerEnv, CloudflareDeliveryEnv, GmailDeliveryEnv, LocalInboxEnv {
@@ -179,8 +180,8 @@ export default {
     const playerDetail=url.pathname.match(/^\/api\/players\/([1-9][0-9]*)$/);
     if(playerDetail){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if(url.search||!Number.isSafeInteger(Number(playerDetail[1])))return json(422,{error:{code:'invalid_public_request'}});
-      try{return json(200,await readPublicPlayer(requireDatabase(env.DB),Number(playerDetail[1])))}
+      if((url.search&&url.search!=='?denomination=arc2')||!Number.isSafeInteger(Number(playerDetail[1])))return json(422,{error:{code:'invalid_public_request'}});
+      try{const data=await readPublicPlayer(requireDatabase(env.DB),Number(playerDetail[1]));return json(200,url.search?publicArcDetail(data):data)}
       catch(error){
         if(error instanceof ApiError&&(error.code==='player_not_found'||error.code==='stale_world'))
           return json(error.status,{error:{code:error.code}});
@@ -192,7 +193,7 @@ export default {
       let query;
       try{query=parsePublicPlayerQuery(url.search)}
       catch{return json(422,{error:{code:'invalid_public_request'}})}
-      try{return json(200,await readPublicPlayers(requireDatabase(env.DB),query.page,query.filters))}
+      try{const data=await readPublicPlayers(requireDatabase(env.DB),query.page,query.filters,query.denomination);return json(200,query.denomination==='arc2'?publicArcPlayers(data):data)}
       catch(error){
         if(error instanceof ApiError&&error.code==='stale_world')return json(409,{error:{code:'stale_world'}});
         return json(503,{error:{code:'players_unavailable'}});
@@ -209,8 +210,8 @@ export default {
     const roster=url.pathname.match(/^\/api\/clubs\/([^/]+)\/roster$/);
     if(roster){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if(url.search)return json(422,{error:{code:'invalid_public_request'}});
-      try{return json(200,await readPublicClubRoster(requireDatabase(env.DB),roster[1]))}
+      if(url.search&&url.search!=='?denomination=arc2')return json(422,{error:{code:'invalid_public_request'}});
+      try{const data=await readPublicClubRoster(requireDatabase(env.DB),roster[1]);return json(200,url.search?publicArcPlayers(data):data)}
       catch(error){
         if(error instanceof ApiError&&['club_not_found','stale_world'].includes(error.code))
          return json(error.status,{error:{code:error.code}});
