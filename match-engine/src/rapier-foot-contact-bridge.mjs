@@ -216,6 +216,17 @@ export function nativeLowDeliveryShoeTarget(pose,player,ball){
  return Object.freeze({...pose,x:pose.x+v.x/speed*travel,y:pose.y+v.y/speed*travel});
 }
 
+// When a player is already standing at a nearly stationary reachable ball,
+// initiate the first touch from the normal planted stance. Beginning a
+// two-foot running cycle here can move the support boot into the ball
+// simultaneously with the striking boot. The stride begins once either
+// player or ball actually moves; real Rapier exclusivity remains mandatory.
+export function nativeCarryStartsWithNeutralStance(gait){
+ return !!gait&&[gait.observedSpeedMps,gait.observedBallSpeedMps,gait.observedAheadM,gait.observedLateralM].every(Number.isFinite)&&
+  gait.observedSpeedMps<=.35&&gait.observedBallSpeedMps<=.35&&
+  gait.observedAheadM>=0&&Math.hypot(gait.observedAheadM,gait.observedLateralM)<=.35;
+}
+
 // Native pace is selected by the same-tick common movement policy, not a
 // LAB identity, possession award, or shoe event.
 export function selectNativeCarryStridePhase(player,decisions,tick,activeIds){
@@ -604,7 +615,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      nativeStridePhases.set(p.id,gait.phaseRad);
     }else nativeStridePhases.delete(p.id);
     if(p.id===pairedCarryReadoutId)lastGaitFrequencyHz=gait?.frequencyHz??null;
-    const neutral=pairGeometry(p,gait,[...pair.active],preStepBall.position);
+    const plantedStart=nativeCarryStartsWithNeutralStance(gait);
+    const neutral=pairGeometry(p,plantedStart?null:gait,[...pair.active],preStepBall.position);
     const desired=gait===null&&p.role!=='goalkeeper'&&pair.active.size===0?
      Object.freeze({...neutral,[neutral.leadFoot]:nativeLowDeliveryShoeTarget(neutral[neutral.leadFoot],p,preStepBall)}):neutral;
     const recovering=releasePreviousNativePose!==null&&p.id===firstTimeShotReleaseId;

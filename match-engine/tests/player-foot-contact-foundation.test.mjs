@@ -15,7 +15,7 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
  validateFootContactFrame} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
-import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeLowDeliveryShoeTarget,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
+import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence,FOOT_SOLVER_EVIDENCE_VERSION}
@@ -443,4 +443,13 @@ test('ME-01 shared neutral stance clears a nearby planted shoe without altering 
   assert.ok(Math.abs(ball.x-next.x)>profile.halfLengthM+radius+profile.roundingM);
   assert.deepEqual(nativeNeutralShoePositions(actor,{...ball,z:2},profile,radius),original);
  }
+});
+
+test('ME-01 shared carry begins from planted stance only for a close stationary ground-ball start',()=>{
+ const initial={observedSpeedMps:.10,observedBallSpeedMps:0,observedAheadM:.2574839094560593,observedLateralM:.026334599917754532};
+ assert.equal(nativeCarryStartsWithNeutralStance(initial),true);
+ assert.equal(nativeCarryStartsWithNeutralStance({...initial,observedLateralM:-initial.observedLateralM}),true);
+ for(const patch of [{observedAheadM:.51},{observedAheadM:-.01},{observedLateralM:.40},{observedSpeedMps:.36},{observedBallSpeedMps:.36},{observedBallSpeedMps:NaN}])
+  assert.equal(nativeCarryStartsWithNeutralStance({...initial,...patch}),false);
+ assert.equal(nativeCarryStartsWithNeutralStance(null),false);
 });
