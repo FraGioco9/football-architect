@@ -115,6 +115,14 @@ export function rankNativeKeeperGoalLanes(ball,team,players,attackPolarity=1){
  const lane=distance<=26?candidates.find(c=>c.fieldClearance>=SHOT_LANE_MIN_CLEARANCE_M&&c.keeperClearance>=minimum)??null:null;
  return Object.freeze({lane,best:candidates[0],minimum,distance});
 }
+// Current native shots prefer the greatest measured clearance among
+// eligible keeper lanes; identical selection in every paired exercise
+// and open play. Ordinary lanes remain the fallback without a keeper.
+export function chooseNativeGroundShotLane(ball,team,players,attackPolarity=1){
+ const ranked=rankNativeKeeperGoalLanes(ball,team,players,attackPolarity);
+ const ordinary=chooseLiveShotLane(ball,attackDirection(team,attackPolarity)*52.5,team,players);
+ return Object.freeze({lane:ranked?.lane??ordinary,minimum:ranked?.lane?ranked.minimum:undefined});
+}
 // Historical unpaired adapter; current paired exercises use live ranking.
 export function chooseKeeperDuelAttackIntent(ball,velocity,team,keeper,allowedFundamentals=null,attackPolarity=1){
  const mask=createNativeFundamentalMask(allowedFundamentals);
@@ -468,10 +476,10 @@ export function selectUniformAutonomousContactAction({
   const duelIntent=activeKeeperAttacker?chooseKeeperDuelAttackIntent(ballPosition,ballVelocity,player.team,
    actors.find(p=>p.team!==player.team&&p.role==='goalkeeper'),mask,attackPolarity):null;
   const blockLane=blockContext&&!blockContext.shotTaken&&pairedPhysicalSource&&shotRange&&permits('shot')?chooseLiveShotLane(ballPosition,goalX,player.team,actors,{minimumClearanceM:0,aimY:ballPosition.y>=0?2.65:-2.65}):null;
-  const keeperLanes=usesNativeLiveActionRanking({nativeActionPolicy,pairedPhysicalSource})&&!blockContext&&!activeKeeperAttacker&&permits('shot')&&shotRange?rankNativeKeeperGoalLanes(ballPosition,player.team,actors,attackPolarity):null;
+  const nativeShot=usesNativeLiveActionRanking({nativeActionPolicy,pairedPhysicalSource})&&!blockContext&&!activeKeeperAttacker&&permits('shot')&&shotRange?chooseNativeGroundShotLane(ballPosition,player.team,actors,attackPolarity):null;
   const ordinaryLane=permits('shot')&&shotRange?chooseLiveShotLane(ballPosition,goalX,player.team,actors):null;
-  const chosenShotLane=activeKeeperAttacker?(duelIntent?.action==='shot'?duelIntent.lane:null):ordinaryLane??keeperLanes?.lane??null;
-  const keeperMinimum=activeKeeperAttacker?duelIntent?.minimum:!ordinaryLane&&keeperLanes?.lane?keeperLanes.minimum:undefined;
+  const chosenShotLane=activeKeeperAttacker?(duelIntent?.action==='shot'?duelIntent.lane:null):nativeShot?.lane??ordinaryLane;
+  const keeperMinimum=activeKeeperAttacker?duelIntent?.minimum:nativeShot?.minimum;
   const shotLaneM=chosenShotLane?.clearance??
    lineClearance(ballPosition,goalTarget,player.team,actors);
   const collective=nativeActionPolicy;

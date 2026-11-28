@@ -199,7 +199,7 @@ export function nativeLowDeliveryShoeTarget(pose,player,ball){
     Math.hypot(p.x-player.x,p.y-player.y)>1.25)return pose;
  // Move with the inbound ball, leaving the supporting foot unchanged.
  // Existing per-tick whole-shoe and lateral motion limits still apply.
- const travel=0.06;
+ const travel=0.08;
  return Object.freeze({...pose,x:pose.x+v.x/speed*travel,y:pose.y+v.y/speed*travel});
 }
 

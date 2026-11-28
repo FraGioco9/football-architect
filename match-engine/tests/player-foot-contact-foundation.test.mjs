@@ -419,7 +419,7 @@ test('ME-01-QA U-04b: neutral receiving shoe follows bounded actual low descendi
   const velocity={x:dir*8,y:lateral*14,z:-5};
   const ball={position:{x:actor.x-dir*.3,y:actor.y-lateral*.5,z:.5},velocity};
   const target=nativeLowDeliveryShoeTarget(pose,actor,ball);
-  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.06)<1e-10);
+  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.08)<1e-10);
   assert.ok((target.x-pose.x)*velocity.x+(target.y-pose.y)*velocity.y>0);
   assert.equal(target.facingRad,pose.facingRad);
   for(const patch of [{position:{...ball.position,z:.11}},{position:{...ball.position,z:1.35}},{velocity:{...velocity,z:2}},{velocity:{x:.1,y:.1,z:-1}},{position:{...ball.position,y:actor.y+3}}])

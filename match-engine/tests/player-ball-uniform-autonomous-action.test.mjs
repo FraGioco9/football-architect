@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {INITIAL_PLAYERS,PLAYER_VERSION} from '../src/player-movement.mjs';
 import {selectUniformAutonomousContactAction,UNIFORM_ACTION_CONTEXT_VERSION,
- SHOT_MAX_RANGE_M,SHOT_HALF_GOAL_AIM_Y_M,usesNativeLiveActionRanking,chooseLiveShotLane,chooseRecipient,rankNativeKeeperGoalLanes,nativeCarryImpulseAvailable}
+ SHOT_MAX_RANGE_M,SHOT_HALF_GOAL_AIM_Y_M,usesNativeLiveActionRanking,chooseLiveShotLane,chooseRecipient,rankNativeKeeperGoalLanes,nativeCarryImpulseAvailable,chooseNativeGroundShotLane}
  from '../src/player-ball-uniform-autonomous-action.mjs';
 import {createProvisionalActionOutcomeObserver,
  PROVISIONAL_ACTION_OBSERVATION_TICKS}
@@ -738,4 +738,20 @@ test('ME-01-QA U-04d: reject non-action Carry before ranking a valid native shot
  }
  for(const [p,expected] of [[null,false],[{magnitudeNs:0},false],[{magnitudeNs:.024},false],[{magnitudeNs:.025},true],[{magnitudeNs:.42},true],[{magnitudeNs:NaN},false]])
   assert.equal(nativeCarryImpulseAvailable(p),expected);
+});
+
+test('ME-01 shared native ground shot selects greatest eligible keeper clearance, mirrored',()=>{
+ for(const team of ['home','away'])for(const polarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*polarity,other=team==='home'?'away':'home';
+  for(const x of [30,42,47])for(const y of [-3,0,3]){
+   const ball={x:dir*x,y},keeper={id:other+'-1',team:other,role:'goalkeeper',x:dir*50,y:2.5};
+   const ranked=rankNativeKeeperGoalLanes(ball,team,[keeper],polarity);
+   const native=chooseNativeGroundShotLane(ball,team,[keeper],polarity);
+   assert.deepEqual(native.lane,ranked.lane??chooseLiveShotLane(ball,dir*52.5,team,[keeper]));
+   if(ranked.lane)assert.equal(native.minimum,ranked.minimum);
+   assert.deepEqual(chooseNativeGroundShotLane(ball,team,[],polarity).lane,chooseLiveShotLane(ball,dir*52.5,team,[]));
+   const blocker={id:other+'-2',team:other,role:'defender',x:ball.x,y:ball.y};
+   assert.equal(chooseNativeGroundShotLane(ball,team,[keeper,blocker],polarity).lane,null);
+  }
+ }
 });
