@@ -172,7 +172,7 @@ export function soloCarryTwoFootPositions(player,gait=null,{
 // on the centreline and keep the second, supporting foot behind it.
 // Both shoes remain real, continuously moving colliders; exclusivity is
 // still determined only by Rapier events, not this geometric proposal.
-export function nativeNeutralShoePositions(player){
+export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null){
  if(!player||![player.x,player.y,player.facingRad].every(Number.isFinite))
   throw new TypeError('Canonical neutral shoe stance required');
  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
@@ -180,9 +180,22 @@ export function nativeNeutralShoePositions(player){
  // world-Y flank use the opposite leading foot on a reflected heading.
  const lead=c>=0?'right':'left',supportSide=lead==='right'?1:-1;
  const front=Object.freeze({...player});
- const support=Object.freeze({...player,
+ let support=Object.freeze({...player,
   x:player.x-.20*c-supportSide*.14*s,
   y:player.y-.20*s+supportSide*.14*c});
+ // For a live ground ball close to the planted boot, use the original
+ // rounded shoe dimensions to choose a rearward support placement.
+ // Lead foot stays unchanged; no collider or collision group is removed.
+ if(ball&&profile&&[ball.x,ball.y,ball.z,ballRadiusM,profile.halfLengthM,profile.halfWidthM,profile.halfHeightM,profile.roundingM].every(Number.isFinite)&&ballRadiusM>0){
+  const p=footProxyTransform(support),dx=ball.x-p.x,dy=ball.y-p.y;
+  const ahead=dx*c+dy*s,lateral=-dx*s+dy*c;
+  const clearance=ballRadiusM+profile.roundingM;
+  const gap=Math.hypot(Math.max(0,Math.abs(ahead)-profile.halfLengthM),Math.max(0,Math.abs(lateral)-profile.halfWidthM),Math.max(0,Math.abs(ball.z-p.z)-profile.halfHeightM));
+  if(ahead>=0&&gap<clearance){
+   const retreat=Math.min(.14,Math.max(0,profile.halfLengthM+clearance+.01-ahead));
+   support=Object.freeze({...support,x:support.x-retreat*c,y:support.y-retreat*s});
+  }
+ }
  return Object.freeze({left:lead==='left'?front:support,
   right:lead==='right'?front:support,leadFoot:lead,
   source:'native-neutral-striking-stance-v1'});
@@ -199,7 +212,7 @@ export function nativeLowDeliveryShoeTarget(pose,player,ball){
     Math.hypot(p.x-player.x,p.y-player.y)>1.25)return pose;
  // Move with the inbound ball, leaving the supporting foot unchanged.
  // Existing per-tick whole-shoe and lateral motion limits still apply.
- const travel=0.08;
+ const travel=0.06;
  return Object.freeze({...pose,x:pose.x+v.x/speed*travel,y:pose.y+v.y/speed*travel});
 }
 
@@ -399,8 +412,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   }));
  }
  const nativePairs=new Map();
- const pairGeometry=(p,gait=null,activeFeet=empty)=>gait===null?nativeNeutralShoePositions(p):soloCarryTwoFootPositions(p,gait,p.id===pairedCarryReadoutId?{recoveryStepScale:soloRecoveryStepScale,sprintLateralTrackScale:soloSprintLateralTrackScale,nativeActiveFeet:activeFeet,sprintActiveFootReleaseM:gait?.carryPhase==='sprint'?soloSprintActiveFootReleaseM:0}:{});
- const stagedFeet=nativeCarryStride?Object.freeze(initialPlayers.map(p=>physicalIds.has(p.id)?pairGeometry(p).left:p)):shoeFeet(initialPlayers,0);
+ const pairGeometry=(p,gait=null,activeFeet=empty,ballPosition=null)=>gait===null?nativeNeutralShoePositions(p,ballPosition,p.id===carryReadoutId?soloShoeProfile:baseShoeProfile,ballCollider.radius()):soloCarryTwoFootPositions(p,gait,p.id===pairedCarryReadoutId?{recoveryStepScale:soloRecoveryStepScale,sprintLateralTrackScale:soloSprintLateralTrackScale,nativeActiveFeet:activeFeet,sprintActiveFootReleaseM:gait?.carryPhase==='sprint'?soloSprintActiveFootReleaseM:0}:{});
+ const stagedFeet=nativeCarryStride?Object.freeze(initialPlayers.map(p=>physicalIds.has(p.id)?pairGeometry(p,null,empty,ballCollider.translation()).left:p)):shoeFeet(initialPlayers,0);
  for(const p of stagedFeet){
   const pose=footProxyTransform(p);
   const groundPose=carryShoeCenterZ===null?pose:{...pose,z:carryShoeCenterZ};
@@ -443,7 +456,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
  // All physically active open-play actors receive an independent right
  // shoe in the same world. Inactive schema placeholders have no collider.
  if(nativeCarryStride)for(const p of initialPlayers.filter(p=>physicalIds.has(p.id))){
-  const actual=pairGeometry(p).right,pose=footProxyTransform(actual);
+  const actual=pairGeometry(p,null,empty,ballCollider.translation()).right,pose=footProxyTransform(actual);
   const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
    .setTranslation(pose.x,pose.y,pose.z).setRotation(pose.rotation));
   const collider=world.createCollider(shoeColliderDesc(p.id===carryReadoutId?soloShoeProfile:baseShoeProfile).setCollisionGroups(0x00010001),body);
@@ -591,7 +604,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      nativeStridePhases.set(p.id,gait.phaseRad);
     }else nativeStridePhases.delete(p.id);
     if(p.id===pairedCarryReadoutId)lastGaitFrequencyHz=gait?.frequencyHz??null;
-    const neutral=pairGeometry(p,gait,[...pair.active]);
+    const neutral=pairGeometry(p,gait,[...pair.active],preStepBall.position);
     const desired=gait===null&&p.role!=='goalkeeper'&&pair.active.size===0?
      Object.freeze({...neutral,[neutral.leadFoot]:nativeLowDeliveryShoeTarget(neutral[neutral.leadFoot],p,preStepBall)}):neutral;
     const recovering=releasePreviousNativePose!==null&&p.id===firstTimeShotReleaseId;

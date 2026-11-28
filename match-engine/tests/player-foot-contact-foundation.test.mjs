@@ -419,10 +419,28 @@ test('ME-01-QA U-04b: neutral receiving shoe follows bounded actual low descendi
   const velocity={x:dir*8,y:lateral*14,z:-5};
   const ball={position:{x:actor.x-dir*.3,y:actor.y-lateral*.5,z:.5},velocity};
   const target=nativeLowDeliveryShoeTarget(pose,actor,ball);
-  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.08)<1e-10);
+  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.06)<1e-10);
   assert.ok((target.x-pose.x)*velocity.x+(target.y-pose.y)*velocity.y>0);
   assert.equal(target.facingRad,pose.facingRad);
   for(const patch of [{position:{...ball.position,z:.11}},{position:{...ball.position,z:1.35}},{velocity:{...velocity,z:2}},{velocity:{x:.1,y:.1,z:-1}},{position:{...ball.position,y:actor.y+3}}])
    assert.equal(nativeLowDeliveryShoeTarget(pose,actor,{...ball,...patch}),pose);
+ }
+});
+
+test('ME-01 shared neutral stance clears a nearby planted shoe without altering the striking foot',()=>{
+ const profile=nativeShoeContactProfile(),radius=.11;
+ for(const dir of [1,-1]){
+  const actor={x:dir*30,y:2,facingRad:dir===1?0:Math.PI};
+  const original=nativeNeutralShoePositions(actor),other=original.leadFoot==='left'?'right':'left';
+  const support=footProxyTransform(original[other]);
+  const ball={x:support.x+dir*.13,y:support.y,z:.11};
+  const revised=nativeNeutralShoePositions(actor,ball,profile,radius);
+  assert.deepEqual(revised[original.leadFoot],original[original.leadFoot]);
+  assert.equal(revised.leadFoot,original.leadFoot);
+  const next=footProxyTransform(revised[other]);
+  assert.ok((support.x-next.x)*dir>0);
+  assert.ok(Math.hypot(next.x-support.x,next.y-support.y)<=.14+1e-9);
+  assert.ok(Math.abs(ball.x-next.x)>profile.halfLengthM+radius+profile.roundingM);
+  assert.deepEqual(nativeNeutralShoePositions(actor,{...ball,z:2},profile,radius),original);
  }
 });

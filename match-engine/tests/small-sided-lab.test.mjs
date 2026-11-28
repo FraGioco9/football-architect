@@ -1020,7 +1020,7 @@ test('#628 LAB-VAR-01 variants preserve real Rapier native shoes and original-ac
     assert.equal(x.officialMatchPossession,false);
     assert.ok(x.starts.every(id=>setup.activeIds.includes(id)));
     realStarts+=x.starts.length;
-    if(x.starts.length)contactSamples.push({tick:i,starts:x.starts,ball:x.ball,decision:x.decisionEvidence,rejection:x.physicalRejectionAudit,action:x.action?.action??null});
+    if(x.starts.length)contactSamples.push({tick:i,starts:x.starts,ball:x.ball,decision:x.decisionEvidence,rejection:x.physicalRejectionAudit,feet:x.nativePairedFootEvidence,action:x.action?.action??null});
     if(x.action){
      realAttempts++;
      assert.equal(x.action.appliedByRapier,true);
