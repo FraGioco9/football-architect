@@ -278,6 +278,7 @@ test('ME-01-QA U-02c1: shared cross profile and range formula',()=>{
   for(const [i,p] of result.entries()){
    assert.ok(p.scale>=1&&p.scale<=3.8);
    assert.equal(p.targetZ,[.11,.85,1.35,1.95][i]);
+   assert.ok(Math.abs(p.contactTargetZ-[.20,.85,1.35,1.95][i])<1e-10);
    assert.equal(p.originalImpulseNs,args.originalImpulseNs);
    assert.equal(p.officialMatchAction,false);
    if(i)assert.ok(p.scale>=result[i-1].scale);

@@ -6,7 +6,7 @@ import {planNativeAerialCushion,NATIVE_AERIAL_CONTROL_VERSION,exclusiveNativeAer
 import {inspectPhysicalActionRejection,selectUniformAutonomousContactAction,chooseNativeHeaderIntent,chooseNativeVolleyIntent,
  UNIFORM_AUTONOMOUS_ACTION_COOLDOWN_TICKS}
  from './player-ball-uniform-autonomous-action.mjs';
-import {FOOT_CONTACT_VERSION,footProxyTransform} from './player-foot-contact.mjs';
+import {FOOT_CONTACT_VERSION,FOOT_CONTACT_CENTER_HEIGHT_M,footProxyTransform} from './player-foot-contact.mjs';
 import {hasExclusiveNativeShoeStart} from './rapier-foot-contact-bridge.mjs';
 import {createNativeFundamentalMask,nativeFundamentalAllowed,nativePhysicalActionAllowed,nativeSequenceDeliveryAllowed,nativeSequenceAerialAllowed,nativeSequenceGroundMask,selectNativeCrossProfile,nativeCrossTargetHeight,nativePendingDeliveryValid,nativeDeliveryFlight,nativeDeliveryGroundReceptionEligible,nativeKeeperDistributionAllowed} from './native-fundamental-mask.mjs';
 import {chooseIntentSoloCarryTouch} from './intent-driven-solo-carry.mjs';
@@ -41,9 +41,11 @@ export function calculateNativeCrossImpulse({origin,massKg,target,originalImpuls
  const horizontal=Math.hypot(i.x,i.y);
  if(horizontal<=1e-8)return null;
  const loft=i.z/horizontal,targetZ=nativeCrossTargetHeight(profile,origin.z);
- const rise=Math.max(0,targetZ-origin.z);
+ // Aim landing deliveries through the physical shoe contact height.
+ const contactTargetZ=profile==='landing'?targetZ+FOOT_CONTACT_CENTER_HEIGHT_M:targetZ;
+ const rise=Math.max(0,contactTargetZ-origin.z);
  const desiredHorizontal=Math.sqrt(9.81*distanceM*distanceM/(2*Math.max(loft*distanceM-rise,loft*distanceM*0.5)));
- return Object.freeze({source:'isolated-cross-range-candidate-v1',profile,distanceM,targetZ,originalImpulseNs:i,
+ return Object.freeze({source:'isolated-cross-range-candidate-v1',profile,distanceM,targetZ,contactTargetZ,originalImpulseNs:i,
   scale:Math.max(1,Math.min(3.8,massKg*desiredHorizontal/horizontal)),officialMatchAction:false});
 }
 export const PRIVATE_PHYSICAL_ACTION_EXECUTOR_VERSION=

@@ -20,7 +20,7 @@ import {planNativeKeeperDive,planNativeKeeperHighClaim,planNativeHighHandAction,
 import {planSlidingTackle} from '../src/sliding-tackle.mjs';
 import {detectFirstFullyOutBallB05} from '../src/basic-match-referee-b05.mjs';
 import {createNativeFundamentalMask,nativeObservedActionAllowed,nativeLabFundamentalMask,NATIVE_FUNDAMENTALS} from '../src/native-fundamental-mask.mjs';
-import {SOLO_CARRY_PHASES,advanceSoloCarryPhase} from '../src/solo-carry-phases.mjs';
+import {SOLO_CARRY_PHASES,advanceSoloCarryPhase,planNativeCarryPhaseImpulse} from '../src/solo-carry-phases.mjs';
 import {LAB_SHOT_PROFILES} from '../src/lab-shot-calibration.mjs';
 
 test('COL-01 both teams pursue the real ball without a shirt-number runner or inferred possession',()=>{
@@ -1246,6 +1246,12 @@ test('#628 three fixed solo Carry LABs retain source physics and never alter aut
 });
 
 // Solo means one original player has native colliders, not a hidden defender.
+// Keep historical D-01 guards below on their original physical comparator.
+// Current shared reference uses the maximum configured phase target.
+function nativeReferenceCarrySpeedLimit(){
+ const actor=INITIAL_PLAYERS.find(p=>p.id==='home-10');
+ return Math.max(...SOLO_CARRY_PHASES.map(phase=>planNativeCarryPhaseImpulse({phase,player:{...actor,vx:0,vy:0},attackingSide:'home',ballVelocity:{x:0,y:0,z:0}}).calibratedTargetSpeedMps));
+}
 test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HOME/AWAY',
  {timeout:100000},async()=>{
  const R=await initializeRapier(rapier);
@@ -1307,6 +1313,202 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
      assert.equal(d?.version,'me-628-native-carry-geometry-v1');assert.equal(d.actorId,side+'-10');assert.equal(d.tick,f.physicsTick);
      assert.equal(d.fromLiveOpponent,false);assert.ok(d.phaseProposal?.impulseNs);
      assert.ok(Math.abs(f.action.impulseNs.x-d.phaseProposal.impulseNs.x)<1e-8);
+     assert.ok(Math.abs(f.ball.velocity.x)<=d.phaseProposal.controlledTargetSpeedMps+1e-5,'actual applied impulse respects the live phase target');
+    }
+    releaseRecontacts=f.nativeDribbleAudit.independentRecontacts;
+    if(f.refereeEvidence?.lastEvent)break;
+   }
+   assert.ok(carries>=2,'One actor must truly carry using repeated Rapier impulses');
+   assert.ok(releaseRecontacts>=1,'One actor must release and recontact the ball');
+   assert.ok(observedPhases.has('control')&&observedPhases.has('moderate')&&
+    observedPhases.has('sprint'),
+    'Every genuine 3s solo carry trial should reach Control, Moderate, Sprint');
+   assert.ok(phaseTransitions.length>=2&&phaseTransitions.length<=12,
+    'Physical phases must switch with bounded, hysteretic motion');
+   process.stdout.write('ME_628_SOLO_CARRY_SPEED_GUARD '+JSON.stringify({
+    side,variantIndex,maxBallSpeedMps:maximumBallSpeed,
+    meanPlayerSpeedMps:playerSpeedSum/180,carries,releaseRecontacts,
+    peakSpeedWitness:lab.snapshot().nativeDribbleAudit.peakBallSpeedWitness
+   })+'\\n');
+   assert.ok(maximumBallSpeed<=nativeReferenceCarrySpeedLimit()+1e-6,
+    'Current paired ball speed must respect the common reference phase target');
+   assert.ok(playerSpeedSum/180>=2.35,
+    'Solo movement should no longer appear stalled at walking pace');
+   process.stdout.write('ME_628_SOLO_CARRY_REAL '+JSON.stringify({
+    side,variantIndex,activePhysicalPlayers:1,carries,releaseRecontacts,
+    averagePlayerSpeedMps:playerSpeedSum/180,minimumObservedSpeed,
+    maxBallSpeedMps:maximumBallSpeed,
+    phases:[...observedPhases],phaseTransitions,
+    maxObservedActorSpeedMps,maxObservedGapM,maxObservedBallSpeedMps,
+    paceEligibleTicks,spaceEligibleTicks,
+    realBallForwardM:lab.snapshot().nativeDribbleAudit.ballForwardDistanceM
+   })+'\\n');
+  }finally{lab.dispose();}
+ }
+});
+
+
+test('#628 60 native solo Carry variants preserve real speed, contact and phase safety',
+ {timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ const samples=[];
+ for(let variantIndex=0;variantIndex<30;variantIndex++)
+ for(const side of ['home','away']){
+  const lab=createControlledActionLab(R,'carry-solo',{shotSide:side,
+   variantIndex,bodyGuardEnabled:true});
+  try{
+   let maxBallSpeedMps=0,carries=0,maxLiftM=0,blockedTicks=0;
+   const phases=new Set();let transitions=0,latest=null;
+   for(let tick=1;tick<=180;tick++){
+    const f=lab.step();latest=f;
+    const actor=f.observedMovementPlayers.find(p=>p.id===side+'-10');
+    if(actor.blockedBy!==null)blockedTicks++;
+    const speed=Math.hypot(f.ball.velocity.x,f.ball.velocity.y);
+    maxBallSpeedMps=Math.max(maxBallSpeedMps,speed);
+    maxLiftM=Math.max(maxLiftM,f.nativeDribbleAudit.peakGroundClearanceM);
+    phases.add(f.soloCarryPhase.phase);
+    if(f.soloCarryPhase.changed)transitions++;
+    assert.deepEqual(f.smallSidedParticipants,[side+'-10']);
+    assert.deepEqual(f.smallSidedNativeBodyGuard.nativeOpposingTorsoPairs,[]);
+    assert.ok(f.starts.every(x=>x===side+'-10'));
+    if(f.action?.appliedByRapier===true&&f.action?.actualPhysicsImpulseApplied===true)
+     carries++;
+   }
+   samples.push({side,variantIndex,carries,maxBallSpeedMps,maxLiftM,
+    blockedTicks,transitions,phases:[...phases],
+    recontacts:latest.nativeDribbleAudit.independentRecontacts,
+    ballForwardM:latest.nativeDribbleAudit.ballForwardDistanceM,
+    peakSpeedWitness:latest.nativeDribbleAudit.peakBallSpeedWitness,
+    maxRealActorBallGapM:latest.nativeDribbleAudit.maximumRealAttackerBallGapM,
+    bothFeetActiveTicks:latest.nativeDribbleAudit.nativeBothFeetActiveTicks,
+    physicalStartsWithoutCarry:latest.nativeDribbleAudit.nativeShoeStartsWithoutCarryImpulse,
+    nonActionWithForceEvents:latest.nativeDribbleAudit.nonActionStartsWithNativeForceEvents,
+    nonActionWithSolverContacts:latest.nativeDribbleAudit.nonActionStartsWithSolverContacts,
+    nonActionWithGeometricContacts:latest.nativeDribbleAudit.nonActionStartsWithGeometricContacts,
+    peakUnconvertedWorldDelta:latest.nativeDribbleAudit.peakNonActionWorldStepBallDeltaMps,
+    physicalFootStarts:latest.nativeDribbleAudit.nativeLeftFootStarts+
+     latest.nativeDribbleAudit.nativeRightFootStarts,
+    actionTicks:latest.nativeDribbleAudit.actionTicks,
+    realActionFeet:latest.nativeDribbleAudit.realActionFeet});
+  }finally{lab.dispose();}
+ }
+ const maxBallSpeedMps=Math.max(...samples.map(x=>x.maxBallSpeedMps));
+ const maxGroundLiftM=Math.max(...samples.map(x=>x.maxLiftM));
+ const sprintSamples=samples.filter(x=>x.phases.includes('sprint')).length;
+ const maxTransitions=Math.max(...samples.map(x=>x.transitions));
+ const blockedSamples=samples.filter(x=>x.blockedTicks>0).length;
+ const meanCarries=samples.reduce((t,x)=>t+x.carries,0)/samples.length;
+ const distinctTouchIntervals=new Set(samples.flatMap(x=>x.actionTicks.slice(1)
+  .map((tick,j)=>tick-x.actionTicks[j])));
+ const meanPhysicalFootStarts=samples.reduce((t,x)=>t+x.physicalFootStarts,0)/
+  samples.length;
+ const weakSamples=samples.filter(x=>x.carries<2||x.recontacts<1||
+  x.ballForwardM<4).map(x=>({side:x.side,variantIndex:x.variantIndex,
+   carries:x.carries,recontacts:x.recontacts,forward:x.ballForwardM}));
+ process.stdout.write('ME_628_SOLO_CARRY_60_TRIAL_MATRIX '+
+  JSON.stringify({trials:samples.length,maxBallSpeedMps,maxGroundLiftM,
+   sprintSamples,maxTransitions,blockedSamples,weakSamples,
+   minimumForwardM:Math.min(...samples.map(x=>x.ballForwardM)),
+   meanCarries,meanPhysicalFootStarts,
+   meanPhysicalStartsWithoutCarry:samples.reduce((t,x)=>t+
+    x.physicalStartsWithoutCarry,0)/samples.length,
+   meanUnconvertedWithForceEvents:samples.reduce((t,x)=>t+
+    x.nonActionWithForceEvents,0)/samples.length,
+   meanUnconvertedWithSolverContacts:samples.reduce((t,x)=>t+
+    x.nonActionWithSolverContacts,0)/samples.length,
+   meanUnconvertedWithGeometricContacts:samples.reduce((t,x)=>t+
+    x.nonActionWithGeometricContacts,0)/samples.length,
+   maxUnconvertedWorldStepBallDeltaMps:Math.max(...samples.map(x=>
+    x.peakUnconvertedWorldDelta)),
+   meanBothFeetActiveTicks:samples.reduce((t,x)=>t+x.bothFeetActiveTicks,0)/
+    samples.length,
+   maxRealActorBallGapM:Math.max(...samples.map(x=>x.maxRealActorBallGapM)),
+   distinctTouchIntervals:distinctTouchIntervals.size,
+   fastest:samples.toSorted((a,b)=>b.maxBallSpeedMps-a.maxBallSpeedMps).slice(0,5)})+'\\n');
+ assert.equal(samples.length,60);
+ assert.equal(blockedSamples,0,'Inactive canonical identities must never block solo Carry');
+ assert.ok(sprintSamples>=45,'Sprint must emerge from genuine speed/gap cues in most variants');
+ assert.ok(maxTransitions<=12,'Solo Carry phases must not flicker uncontrollably');
+ assert.ok(maxBallSpeedMps<=nativeReferenceCarrySpeedLimit()+1e-6,
+  'All 60 current paired trials must respect the common reference phase target');
+ assert.ok(maxGroundLiftM<=0.015+1e-6,
+  'All 60 real Rapier trials must keep ground ball lift below 1.5cm');
+ assert.equal(weakSamples.length,0,'Every variant should physically carry with recontacts');
+ assert.ok(meanCarries<5,'Native open-running contacts must be meaningfully less frequent than the prior ~6.05 actions/3s');
+ assert.ok(distinctTouchIntervals.size>=3,
+  'Real ball distance/relative speed must vary inter-touch timing, not act like a metronome');
+ assert.ok(samples.every(x=>x.physicalFootStarts>=x.carries&&
+  x.physicalFootStarts-x.carries===x.physicalStartsWithoutCarry),
+  'Audit must reconcile all real physical STARTs and actual applied actions');
+ assert.ok(samples.every(x=>x.nonActionWithForceEvents>=0&&
+  x.nonActionWithForceEvents<=x.physicalStartsWithoutCarry&&
+  x.nonActionWithSolverContacts>=0&&
+  x.nonActionWithSolverContacts<=x.physicalStartsWithoutCarry&&
+  x.nonActionWithGeometricContacts>=0&&
+  x.nonActionWithGeometricContacts<=x.physicalStartsWithoutCarry&&
+  Number.isFinite(x.peakUnconvertedWorldDelta)),
+  'Read-only per-foot solver and world-step witnesses must reconcile for all 60 variants');
+});
+
+test('#628 historical solo Carry has one Rapier actor and repeated genuine shoe actions, HOME/AWAY',
+ {timeout:100000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const side of ['home','away'])for(const variantIndex of [0,3]){
+  const setup=smallSidedSetup('carry-solo',side,INITIAL_PLAYERS,{variantIndex});
+  assert.deepEqual(setup.activeIds,[side+'-10']);
+  const lab=createControlledActionLab(R,'carry-solo',{
+   shotSide:side,variantIndex,bodyGuardEnabled:true,historicalCarryPhysics:true
+  });
+  try{
+   let carries=0,releaseRecontacts=0,playerSpeedSum=0,maximumBallSpeed=0,
+    minimumObservedSpeed=Infinity;
+   const observedPhases=new Set(),phaseTransitions=[];
+   let maxObservedActorSpeedMps=0,maxObservedGapM=0,maxObservedBallSpeedMps=0;
+   let paceEligibleTicks=0,spaceEligibleTicks=0;
+   for(let tick=1;tick<=180;tick++){
+    const f=lab.step();
+    assert.deepEqual(f.smallSidedParticipants,[side+'-10']);
+    const actor=f.observedMovementPlayers.find(p=>p.id===side+'-10');
+    const speed=Math.hypot(actor.vx,actor.vy);
+    assert.equal(f.soloCarryPhase.tick,f.physicsTick);
+    assert.equal(f.soloCarryPhase.originalCanonicalPlayer,true);
+    assert.equal(f.soloCarryPhase.originalRapierBall,true);
+    maxObservedActorSpeedMps=Math.max(maxObservedActorSpeedMps,f.soloCarryPhase.playerSpeedMps);
+    maxObservedGapM=Math.max(maxObservedGapM,f.soloCarryPhase.ballGapM);
+    maxObservedBallSpeedMps=Math.max(maxObservedBallSpeedMps,f.soloCarryPhase.ballSpeedMps);
+    if(f.soloCarryPhase.playerSpeedMps>=2.85)paceEligibleTicks++;
+    if(f.soloCarryPhase.ballGapM>=0.46)spaceEligibleTicks++;
+    observedPhases.add(f.soloCarryPhase.phase);
+    if(f.soloCarryPhase.changed)
+     phaseTransitions.push({tick:f.physicsTick,to:f.soloCarryPhase.phase});
+    playerSpeedSum+=speed;minimumObservedSpeed=Math.min(minimumObservedSpeed,speed);
+    maximumBallSpeed=Math.max(maximumBallSpeed,Math.hypot(f.ball.velocity.x,f.ball.velocity.y));
+    assert.equal(f.genuinePhysicalPlayerCount,1);
+    assert.deepEqual(f.smallSidedNativeBodyGuard.selectedColliderIds,[side+'-10']);
+    assert.deepEqual(f.smallSidedNativeBodyGuard.nativeOpposingTorsoPairs,[]);
+    assert.ok(f.starts.every(id=>id===side+'-10'));
+    assert.equal(f.nativeDribbleAudit.soloCarry,true);
+    assert.equal(f.nativeDribbleAudit.defenderShoeStarts,0);
+    assert.equal(f.nativeDribbleAudit.minimumRealDefenderBallGapM,null);
+    assert.equal(f.nativeDribbleAudit.measuredPressureTicks,null);
+    assert.equal(f.nativeDribbleAudit.minimumCanonicalSeparationM,null,
+     'No fake 22-player separation in a true one-body LAB');
+    assert.equal(f.officialMatchPossession,false);
+    const decisions=projectActiveLabDecisions(f,lab.focus);
+    assert.equal(decisions.length,1);
+    assert.equal(decisions[0].id,side+'-10');
+    assert.equal(decisions[0].kind,'carry-ball');
+    assert.equal(decisions[0].carryPhase,f.soloCarryPhase.phase);
+    assert.equal(decisions[0].blockedBy,null,
+     'No ghost keeper or defender from inactive 22-player identities');
+    if(f.action){
+     carries++;
+     assert.equal(f.action.playerId,side+'-10');
+     assert.equal(f.action.action,'carry');
+     assert.equal(f.action.appliedByRapier,true);
+     assert.equal(f.action.actualPhysicsImpulseApplied,true);
+     assert.equal(f.action.decisionContext.isolatedDribbleTouch.soloCarry,true);
+     assert.equal(f.action.decisionContext.isolatedDribbleTouch.fromLiveOpponent,false);
     }
     releaseRecontacts=f.nativeDribbleAudit.independentRecontacts;
     if(f.refereeEvidence?.lastEvent)break;
@@ -1341,14 +1543,14 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
 });
 
 
-test('#628 60 native solo Carry variants preserve real speed, contact and phase safety',
+test('#628 historical 60 native solo Carry variants preserve real speed, contact and phase safety',
  {timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  const samples=[];
  for(let variantIndex=0;variantIndex<30;variantIndex++)
  for(const side of ['home','away']){
   const lab=createControlledActionLab(R,'carry-solo',{shotSide:side,
-   variantIndex,bodyGuardEnabled:true});
+   variantIndex,bodyGuardEnabled:true,historicalCarryPhysics:true});
   try{
    let maxBallSpeedMps=0,carries=0,maxLiftM=0,blockedTicks=0;
    const phases=new Set();let transitions=0,latest=null;
@@ -2771,5 +2973,17 @@ test('ME-01-QA U-04e: opposed native carry follows shared dribble approach in li
    assert.equal(planNativeOpposedCarryMotion({player,ball,velocity,opponent:{...opponent,x:ball.x+dir*7},attackPolarity}),null);
    assert.equal(planNativeOpposedCarryMotion({player,ball,velocity,opponent:null,attackPolarity}),null);
   }
+ }
+});
+
+
+test('ME-01 shared raised foot trades horizontal reach for height on fast descending delivery',()=>{
+ for(const dir of [1,-1]){
+  const actor={id:dir===1?'home-9':'away-9',team:dir===1?'home':'away',role:'forward',x:dir*10,y:0,vx:0,vy:0};
+  const ball={position:{x:actor.x-dir*.55,y:0,z:1.26},velocity:{x:dir*12,y:0,z:-9}};
+  const reach=planNativeAerialControl(actor,ball,'foot');
+  assert.ok(reach?.targetZ>.85);
+  assert.ok(Math.hypot(reach.dx,reach.dy,reach.targetZ-.85)<=.62+1e-10);
+  assert.equal(planNativeAerialControl(actor,{...ball,velocity:{...ball.velocity,z:1}},'foot'),null);
  }
 });
