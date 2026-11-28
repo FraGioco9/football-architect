@@ -439,7 +439,7 @@
    const crest=verifiedClubCrest(c.clubKey,clubCatalog?.clubCrests);
    const wrap=document.createElement('span');wrap.className='app-player-contract-club';
    const crestSlot=document.createElement('span');crestSlot.className='app-player-contract-crest';crestSlot.setAttribute('aria-hidden','true');
-   if(crest){const img=document.createElement('img');img.src='/'+crest;img.alt='';img.width=28;img.height=28;img.addEventListener('error',()=>{img.remove();crestSlot.classList.add('app-world-club-crest-placeholder');},{once:true});crestSlot.append(img);}
+   if(crest){const img=document.createElement('img');img.src='/'+crest;img.alt='';img.width=24;img.height=24;img.addEventListener('error',()=>{img.remove();crestSlot.classList.add('app-world-club-crest-placeholder');},{once:true});crestSlot.append(img);}
    else if(clubCatalogResolved)crestSlot.classList.add('app-world-club-crest-placeholder');
    wrap.append(crestSlot);
    wrap.append(link);values.club=wrap;

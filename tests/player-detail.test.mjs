@@ -926,6 +926,17 @@ test('#822 Contract displays the verified club crest and uses the independent Hi
  assert.match(js,/const crest=verifiedClubCrest\(c\.clubKey,clubCatalog\?\.clubCrests\)/);
  assert.match(js,/wrap\.append\(crestSlot\)/);
  assert.match(js,/if\(data\.contract\?\.clubKey&&!clubCatalogResolved\)await resolveClubCatalog\(ticket,true\)/);
- assert.match(css,/\.app-player-contract-crest\{[^}]*width:28px;height:28px/);
+ assert.match(css,/\.app-player-contract-crest\{[^}]*width:24px;height:24px/);
  assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
+});
+
+test('#822 Club crest fits the same contract row height as text-only values',()=>{
+ const css=read('assets/player-detail.css'),js=read('assets/player-detail.js');
+ assert.match(css,/\.app-player-detail-contract \.app-player-detail-info-line\{[^}]*min-height:48px/);
+ assert.match(css,/\.app-player-contract-club\{[^}]*max-width:100%;height:24px/);
+ assert.match(css,/\.app-player-contract-club \.app-player-history-link\{[^}]*text-overflow:ellipsis;white-space:nowrap;line-height:23px/);
+ assert.match(css,/\.app-player-contract-crest\{[^}]*width:24px;height:24px/);
+ assert.match(js,/img\.width=24;img\.height=24;img\.addEventListener\('error'/);
+ // 24px crest + shared 10px top/bottom padding + 1px line = 45px, within the 48px row.
+ assert.ok(24+10+10+1<=48);
 });

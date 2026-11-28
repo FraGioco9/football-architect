@@ -673,8 +673,9 @@ html:not([data-player-detail-view="contract"]) .app-player-detail-contract{displ
 .app-player-detail-contract .app-player-detail-info-line [data-contract-value="signed"] .app-skeleton-bar{width:170px}
 .app-player-contract-grid>.app-panel>.app-player-contract-representation{margin:12px 0 0;padding-top:12px;border-top:3px solid var(--line)}
 .app-player-contract-grid>.app-panel>dl:last-child>.app-player-detail-info-line:last-child{min-height:34px;padding-bottom:0}
-.app-player-contract-club{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
-.app-player-contract-crest{display:block;flex:0 0 28px;width:28px;height:28px}
+.app-player-contract-club{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;max-width:100%;height:24px}
+.app-player-contract-club .app-player-history-link{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:23px}
+.app-player-contract-crest{display:block;flex:0 0 24px;width:24px;height:24px}
 .app-player-contract-crest img{display:block;width:100%;height:100%;object-fit:contain}
 .app-player-contract-footer p{margin:0;color:var(--muted);font-size:13px}
 .app-player-contract-footer p:not(:empty){padding-top:8px}
