@@ -41,8 +41,10 @@ export function calculateNativeCrossImpulse({origin,massKg,target,originalImpuls
  const horizontal=Math.hypot(i.x,i.y);
  if(horizontal<=1e-8)return null;
  const loft=i.z/horizontal,targetZ=nativeCrossTargetHeight(profile,origin.z);
- // Aim landing deliveries through the physical shoe contact height.
- const contactTargetZ=profile==='landing'?targetZ+FOOT_CONTACT_CENTER_HEIGHT_M:targetZ;
+ // A landing delivery crosses the lower part of the receiving shoe's
+ // vertical contact envelope. Half the shoe centre offset balances the
+ // observed early/late contact displacement without steering the ball.
+ const contactTargetZ=profile==='landing'?targetZ+FOOT_CONTACT_CENTER_HEIGHT_M*.5:targetZ;
  const rise=Math.max(0,contactTargetZ-origin.z);
  const desiredHorizontal=Math.sqrt(9.81*distanceM*distanceM/(2*Math.max(loft*distanceM-rise,loft*distanceM*0.5)));
  return Object.freeze({source:'isolated-cross-range-candidate-v1',profile,distanceM,targetZ,contactTargetZ,originalImpulseNs:i,

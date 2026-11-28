@@ -15,7 +15,7 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
  validateFootContactFrame} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
-import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
+import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,nativeWidenedReceivingSupport,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence,FOOT_SOLVER_EVIDENCE_VERSION}
@@ -419,7 +419,7 @@ test('ME-01-QA U-04b: neutral receiving shoe follows bounded actual low descendi
   const velocity={x:dir*8,y:lateral*14,z:-5};
   const ball={position:{x:actor.x-dir*.3,y:actor.y-lateral*.5,z:.5},velocity};
   const target=nativeLowDeliveryShoeTarget(pose,actor,ball);
-  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.03)<1e-10);
+  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.12)<1e-10);
   assert.ok((target.x-pose.x)*velocity.x+(target.y-pose.y)*velocity.y>0);
   assert.equal(target.facingRad,pose.facingRad);
   const shallow=nativeLowDeliveryShoeTarget(pose,actor,{...ball,velocity:{...velocity,z:-1}});
@@ -500,5 +500,22 @@ test('ME-01 receiving support recovers only while the outgoing low ball remains 
   assert.equal(nativeReceivingSupportRecovery({...args,tick:101}),false);
   assert.equal(nativeReceivingSupportRecovery({...args,ball:{position:{...ball.position,x:player.x+dir*.9}}}),false);
   assert.equal(nativeReceivingSupportRecovery({...args,ball:{position:{...ball.position,z:1.2}}}),false);
+ }
+});
+
+
+test('ME-01 receiving recovery chooses a support step away from the outgoing path',()=>{
+ for(const dir of [1,-1]){
+  const p={x:dir*39.71042854199186,y:8.31368911638856,facingRad:dir===1?1.8678380217162316:Math.PI-1.8678380217162316};
+  const stance=nativeNeutralShoePositions(p),other=stance.leadFoot==='left'?'right':'left';
+  const wide=nativeWidenedReceivingSupport(stance,p),pose=footProxyTransform(wide[other]);
+  const ball={position:{x:pose.x-dir*.15,y:pose.y-.07,z:.2},velocity:{x:dir*1.05,y:-.28,z:0}};
+  const next=nativeWidenedReceivingSupport(stance,p,ball),q=footProxyTransform(next[other]);
+  assert.equal(next[stance.leadFoot],stance[stance.leadFoot]);
+  assert.ok(Math.abs(Math.hypot(q.x-pose.x,q.y-pose.y)-.18)<1e-9);
+  const speed=Math.hypot(ball.velocity.x,ball.velocity.y),along=Math.max(0,Math.min(.5,((pose.x-ball.position.x)*ball.velocity.x+(pose.y-ball.position.y)*ball.velocity.y)/(speed*speed)));
+  const tx=ball.position.x+ball.velocity.x*along,ty=ball.position.y+ball.velocity.y*along;
+  assert.ok(Math.hypot(q.x-tx,q.y-ty)>Math.hypot(pose.x-tx,pose.y-ty));
+  assert.deepEqual(nativeWidenedReceivingSupport(stance,p,{...ball,velocity:{x:dir*12,y:-10,z:-5}}),wide);
  }
 });

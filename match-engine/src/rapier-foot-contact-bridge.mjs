@@ -215,10 +215,10 @@ export function nativeLowDeliveryShoeTarget(pose,player,ball){
     Math.hypot(p.x-player.x,p.y-player.y)>1.25)return pose;
  // Move with the inbound ball, leaving the supporting foot unchanged.
  // Existing per-tick whole-shoe and lateral motion limits still apply.
- // A steep delivery already carries substantial speed into the shoe.
- // Meet it nearer the normal stance; excessive withdrawal delays the
- // first physical control and pushes the ball beyond the receiver.
- const travel=speed>=8&&v.z<=-3?0.03:0.06;
+ // A steep delivery has a high relative impact speed; yield along
+ // the incoming trajectory. Keep the measured receiving stance that
+ // previously produced ten authentic exclusive cushions.
+ const travel=speed>=8&&v.z<=-3?0.12:0.06;
  return Object.freeze({...pose,x:pose.x+v.x/speed*travel,y:pose.y+v.y/speed*travel});
 }
 
@@ -238,11 +238,30 @@ export function nativeLowDeliverySupportStance(stance,player,ball){
 // Keep the real supporting shoe clear during the first-touch recovery,
 // not just during the inbound flight. Return to ordinary stance when
 // the outgoing ball is clear or the bounded recovery interval expires.
-function nativeWidenedReceivingSupport(stance,player){
+export function nativeWidenedReceivingSupport(stance,player,ball=null){
  const support=stance.leadFoot==='left'?'right':'left';
  const foot=stance[support],side=support==='left'?1:-1;
  const offset=.24,c=Math.cos(player.facingRad),sn=Math.sin(player.facingRad);
- return Object.freeze({...stance,[support]:Object.freeze({...foot,x:foot.x-side*offset*sn,y:foot.y+side*offset*c})});
+ // On a low outgoing ball, recover the support step away from its
+ // measured horizontal path. The support stays a real moving shoe;
+ // no collision group changes or ball impulse are introduced.
+ const v=ball?.velocity,p=ball?.position;
+ let forward=0;
+ if([v?.x,v?.y,p?.x,p?.y].every(Number.isFinite)){
+  const speed=Math.hypot(v.x,v.y);
+  if(speed>=.2&&speed<=4){
+   const pose=footProxyTransform({...foot,x:foot.x-side*offset*sn,y:foot.y+side*offset*c});
+   const along=Math.max(0,Math.min(.5,((pose.x-p.x)*v.x+(pose.y-p.y)*v.y)/(speed*speed)));
+   const tx=p.x+v.x*along,ty=p.y+v.y*along;
+   const gap=Math.hypot(pose.x-tx,pose.y-ty);
+   if(gap<.4){
+    const plus=Math.hypot(pose.x+.18*c-tx,pose.y+.18*sn-ty);
+    const minus=Math.hypot(pose.x-.18*c-tx,pose.y-.18*sn-ty);
+    forward=plus>=minus?.18:-.18;
+   }
+  }
+ }
+ return Object.freeze({...stance,[support]:Object.freeze({...foot,x:foot.x-side*offset*sn+forward*c,y:foot.y+side*offset*c+forward*sn})});
 }
 export function nativeReceivingSupportRecovery({until=0,tick,player,ball}={}){
  const p=ball?.position;
@@ -661,7 +680,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
       pair.receivingSupportUntil=nextTick+48;
       desired=approach;
      }else if(nativeReceivingSupportRecovery({until:pair.receivingSupportUntil,tick:nextTick,player:p,ball:preStepBall})){
-      desired=nativeWidenedReceivingSupport(leadStance,p);
+      desired=nativeWidenedReceivingSupport(leadStance,p,preStepBall);
      }else{
       pair.receivingSupportUntil=0;
       desired=leadStance;
