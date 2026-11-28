@@ -41,7 +41,8 @@ export function calculateRealReceivingCushion({
 // shoe pose. Prefer goalward space while separating from both player and
 // shoe. The first native contact is the executor's sole authority.
 export const M25_CROSS_CUSHION_MAX_IMPULSE_NS=6.5;
-export const M25_CROSS_CONTROL_SPEED_MPS=1.25;
+// One maximum first-touch control speed for every delivery.
+export const M25_CROSS_CONTROL_SPEED_MPS=1.10;
 const unitXY=(x,y)=>{
  const n=Math.hypot(x,y);
  return n>1e-6?{x:x/n,y:y/n}:null;

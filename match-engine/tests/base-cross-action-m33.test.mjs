@@ -145,6 +145,9 @@ test('CROSS-01 isolated native lofted cross measures first low arrival for both 
     assert.equal(frame.officialMatchResult,null);
     assert.ok(frame.starts.every(id=>lab.focus.includes(id)));
     const cushion=frame.crossPairAudit.receivingCushion;
+    if(frame.crossPairAudit.firstReceivingShoeStart?.tick===frame.physicsTick&&!cushion){
+     process.stdout.write('ME_628_CROSS_RECEIVING_FAILURE '+JSON.stringify({side,variantIndex,tick:frame.physicsTick,ball:frame.ball,feet:frame.nativePairedFootEvidence,rejection:frame.physicalRejectionAudit,receiver:frame.observedMovementPlayers.find(p=>p.id===side+'-9')})+'\n');
+    }
     if(cushion&&!firstTouch){
      firstTouch=cushion;
      assert.equal(cushion.tick,frame.physicsTick);
@@ -152,7 +155,10 @@ test('CROSS-01 isolated native lofted cross measures first low arrival for both 
      assert.equal(frame.action,null,'no second football action');
      assert.equal(cushion.actualPhysicsImpulseApplied,true);
      assert.deepEqual(frame.ball.velocity,cushion.realPostBallVelocity);
-    }else if(cushion)assert.equal(cushion,firstTouch,'only one first-touch impulse');
+    }else if(cushion){
+     assert.equal(cushion,firstTouch,'only one first-touch impulse');
+     if(frame.starts.length&&frame.physicsTick-cushion.tick<=120)process.stdout.write('ME_628_CROSS_FOLLOW_CONTACT '+JSON.stringify({side,variantIndex,tick:frame.physicsTick,starts:frame.starts,feet:frame.nativePairedFootEvidence,ball:frame.ball})+'\n');
+    }
     if(frame.action){
      count++;
      assert.equal(frame.action.action,'cross');
@@ -232,7 +238,7 @@ test('CROSS-02c controls towards goalward space away from receiver and shoe, mir
  assert.ok(c.controlDirection.x>0&&c.bodyProjection>=0.15&&c.shoeProjection>=0.15);
  assert.ok(Math.hypot(...Object.values(c.impulseNs))<=6.5);
  const post=Object.keys(args.ballVelocity).map(k=>args.ballVelocity[k]+c.impulseNs[k]/args.ballMassKg);
- assert.ok(Math.abs(Math.hypot(...post)-1.25)<1e-10);
+ assert.ok(Math.abs(Math.hypot(...post)-1.10)<1e-10);
  assert.ok(Math.abs(post[2])<1e-10);
  const mirror=calculateLowCrossReceivingCushion({...args,attackingSide:'away',
   ballVelocity:{...args.ballVelocity,x:-10},ballPosition:{x:-0.06,y:0.12},shoePosition:{x:0.11,y:0.19}});
