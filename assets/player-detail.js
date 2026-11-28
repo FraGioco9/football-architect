@@ -428,7 +428,8 @@
   const states={under_contract:w[15],signed_pending:w[16],free_agent:w[17],retired:w[18],unavailable:w[19]};
   const values={status:states[data?.status]||'—',agent:m?.kind==='ai'?w[20]:m?.kind==='human'?m.username||w[21]:'—'};
   if(c){
-   values.signed=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(c.signedAt));
+   // Match the signing timestamp shown in History, including local time.
+   values.signed=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(c.signedAt));
    values.start=day(c.startTick);values.expiry=expiry(c.endTick);values.duration=duration(c.durationSeasons);
    values.remaining=new Intl.NumberFormat(locale,{style:'unit',unit:'day',unitDisplay:'long'}).format(c.remainingDays);
    values.signedSalary=money(c.signedSalaryArc);values.currentSalary=money(c.currentSeasonalSalaryArc);

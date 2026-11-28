@@ -899,3 +899,19 @@ test('#822 Contract has reserved public-only layout and canonical first-paint ro
  assert.doesNotMatch(html.slice(html.indexOf('data-detail-panel="contract"'),html.indexOf('data-detail-panel="stats"')),/Promotion adjustment|Outstanding arrears/);
  assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
 });
+
+test('#822 signing timestamp includes local time and Representation has a balanced divider',()=>{
+ const js=read('assets/player-detail.js'),css=read('assets/player-detail.css');
+ const signing=js.match(/values\.signed=new Intl\.DateTimeFormat\(locale,(\{[^}]+\})\)\.format\(new Date\(c\.signedAt\)\)/);
+ assert.ok(signing,'format the actual signature timestamp');
+ const options=runInNewContext('('+signing[1]+')');
+ assert.equal(options.dateStyle,'medium');
+ assert.equal(options.timeStyle,'short');
+ for(const locale of ['en','it','de','es','fr']){
+  const contract=new Intl.DateTimeFormat(locale,options).format(new Date('2026-11-28T17:35:00Z'));
+  const history=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date('2026-11-28T17:35:00Z'));
+  assert.equal(contract,history);
+ }
+ assert.match(css,/\.app-player-contract-grid>\.app-panel>\.app-player-contract-representation\{margin:12px 0 0;padding-top:12px;border-top:1px solid var\(--line\)\}/);
+ assert.match(css,/\[data-contract-value="signed"\] \.app-skeleton-bar\{width:170px\}/);
+});
