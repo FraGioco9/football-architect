@@ -32,6 +32,7 @@ import {readSeasonTwoCandidate} from './season-two-candidate-read.ts';
 import {previewPlayerGeneration,readPlayerGenerationDraft,commitPlayerGeneration,listGeneratedPlayers} from './players-generation-command.ts';
 import {parseContractListQuery,readPlayerContracts,previewAdminContract,signAdminContract} from './player-club-contracts.ts';
 import {contractListArc2,contractQuoteArc2,splitContractQuoteDenomination} from './arc-contract-projection.ts';
+import {splitEconomyDenomination,economySummaryArc2,economyReconciliationArc2,economyClubsArc2,economyLedgerArc2} from './arc-economy-projection.ts';
 import {readClubLicenses,findLicenseAccounts,changeClubLicense} from './club-licenses.ts';
 import {prepareSeasonTwo} from './season-two-prepare-command.ts';
 import {approveSeasonTwoSnapshot} from './season-two-approval-command.ts';
@@ -98,7 +99,8 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
     }
   }
   if(path.startsWith('/api/admin/economy/')){
-   if(!['/api/admin/economy/clubs','/api/admin/economy/ledger'].includes(path)&&new URL(request.url).search)throw new ApiError(422,'invalid_economy_query');
+   const version=splitEconomyDenomination(new URL(request.url).search);
+   if(!['/api/admin/economy/clubs','/api/admin/economy/ledger'].includes(path)&&version.query.size)throw new ApiError(422,'invalid_economy_query');
    const grant=await db.prepare("SELECT 1 AS allowed FROM economic_finance_permissions WHERE account_id=? AND capability='read'").bind(player.actor.id).first();
    if(!grant)throw new ApiError(403,'permission_denied');
    // Recheck the unified actor, live finance capability and admin read/link in the same D1 batch.
@@ -107,9 +109,20 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
      JOIN admin_accounts a ON a.id=l.legacy_admin_account_id JOIN player_accounts p ON p.id=l.player_account_id
      WHERE l.player_account_id=? AND l.legacy_admin_account_id=? AND a.enabled=1 AND a.email_normalized=p.email_normalized
      AND EXISTS(SELECT 1 FROM account_permissions q WHERE q.account_id=p.id AND q.permission='admin.world.read')`,[player.actor.id,legacyId])];
-   if(path.endsWith('/clubs'))return json(200,await readAdminEconomyClubs(db,access,parseEconomyPage(new URL(request.url).searchParams,'clubs')));
-   if(path.endsWith('/ledger'))return json(200,await readAdminEconomyLedger(db,access,parseEconomyPage(new URL(request.url).searchParams,'ledger')));
-   return json(200,path.endsWith('/summary')?await readAdminEconomySummary(db,access):await readAdminEconomyReconciliation(db,access));
+   if(path.endsWith('/clubs')){
+    const data=await readAdminEconomyClubs(db,access,parseEconomyPage(version.query,'clubs'));
+    return json(200,version.arc2?economyClubsArc2(data):data);
+   }
+   if(path.endsWith('/ledger')){
+    const data=await readAdminEconomyLedger(db,access,parseEconomyPage(version.query,'ledger'));
+    return json(200,version.arc2?economyLedgerArc2(data):data);
+   }
+   if(path.endsWith('/summary')){
+    const data=await readAdminEconomySummary(db,access);
+    return json(200,version.arc2?economySummaryArc2(data):data);
+   }
+   const data=await readAdminEconomyReconciliation(db,access);
+   return json(200,version.arc2?economyReconciliationArc2(data):data);
   }
   if(path==='/api/admin/players')return json(200,await listGeneratedPlayers(db));
   if(path==='/api/admin/contracts'&&request.method==='GET'){
