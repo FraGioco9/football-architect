@@ -337,6 +337,9 @@ test('#628 Sprint long-stride physical 10s extra ratings and variants',
   JSON.stringify({rows,weakControls:controls})+'\\n');
 });
 
+// Archived pre-unification Sprint A/B comparators: retain all original
+// samples and acceptance thresholds on their explicit historical material.
+// The current paired source and phase tests remain independently enabled.
 test('#628 accepted native Sprint source recontact guard: 4 ratings x 4 starts x both sides',
  {timeout:120000},async()=>{
  const R=await initializeRapier(rapier),rows=[];
@@ -349,12 +352,13 @@ test('#628 accepted native Sprint source recontact guard: 4 ratings x 4 starts x
  for(const variantIndex of [0,3,17,29]){
   const lab=createControlledActionLab(R,'carry-solo',{
    shotSide:side,variantIndex,carryRunwayStart:true,
-   nativeFixedCarryResearch:true,soloCarryLockedPhase:'sprint',
+   historicalCarryPhysics:true,nativeFixedCarryResearch:true,soloCarryLockedPhase:'sprint',
    soloCarryPlayerAttributes:uniformSoloCarryAttributes(rating)
   });
   try{
    let frame=null,actions=0,starts=0,unreachable=0;
    const startX=lab.snapshot().ball.position.x;
+   assert.equal(lab.snapshot().nativeContactMaterial.historicalCarryPhysics,true);
    for(let tick=1;tick<=600;tick++){
     frame=lab.step();
     assert.equal(frame.soloNativeFeet.source,'rapier-physical-collider-events');
@@ -417,13 +421,14 @@ test('#628 native active-shoe release on full 32-seed paired 10s Rapier matrix',
   for(const releaseM of [0,0.06]){
    const lab=createControlledActionLab(R,'carry-solo',{
     shotSide:side,variantIndex,carryRunwayStart:true,
-    nativeFixedCarryResearch:true,soloCarryLockedPhase:'sprint',
+    historicalCarryPhysics:true,nativeFixedCarryResearch:true,soloCarryLockedPhase:'sprint',
     soloSprintActiveFootReleaseM:releaseM,
     soloCarryPlayerAttributes:uniformSoloCarryAttributes(rating)
    });
    try{
     let frame=null,starts=0,actions=0,lostTicks=0;
     const startX=lab.snapshot().ball.position.x,checkpoints=[];
+    assert.equal(lab.snapshot().nativeContactMaterial.historicalCarryPhysics,true);
     for(let tick=1;tick<=600;tick++){
      frame=lab.step();
      const shoes=frame.soloNativeFeet;
@@ -521,7 +526,7 @@ test('#628 adaptive Sprint pursuit A/B 32 seeded physical source episodes',
   for(const adaptive of [false,true]){
    const lab=createControlledActionLab(R,'carry-solo',{
     shotSide:side,variantIndex,carryRunwayStart:true,
-    nativeFixedCarryResearch:true,soloCarryLockedPhase:'sprint',
+    historicalCarryPhysics:true,nativeFixedCarryResearch:true,soloCarryLockedPhase:'sprint',
     soloSprintActiveFootReleaseM:0.06,
     soloSprintPursuitLeadM:adaptive?0.25:0,
     
@@ -530,6 +535,7 @@ test('#628 adaptive Sprint pursuit A/B 32 seeded physical source episodes',
    try{
     let frame=null,actions=0,starts=0,lost=0;
     const firstX=lab.snapshot().ball.position.x,checkpoints=[];
+    assert.equal(lab.snapshot().nativeContactMaterial.historicalCarryPhysics,true);
     for(let tick=1;tick<=600;tick++){
      frame=lab.step();
      starts+=frame.soloNativeFeet.started.length;
