@@ -5,6 +5,7 @@ import {readWorld} from './world-repository.ts';
 import {assertOpeningPublished} from './opening-world-publication.ts';
 import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {CONTRACT_POLICY,accruedSalary} from './player-contract-policy.ts';
+import {PUBLIC_EFFECTIVE_SALARY_SQL,PUBLIC_EFFECTIVE_END_SQL} from './public-signed-term-read.ts';
 
 const DAYS=CONTRACT_POLICY.earningDays;
 interface ContractRow {
@@ -28,11 +29,9 @@ export async function readPublicPlayerContract(db:Database,playerId:number){
  const tick=first+Math.max(before.day,1)-1;
  const row=await db.prepare(`SELECT json_extract(p.payload_json,'$.career_status') AS career_status,
  c.id AS contract_id,c.club_key,c.signed_at_ms,c.start_tick,
- MIN(c.scheduled_end_tick,COALESCE(c.closed_tick,c.scheduled_end_tick)) AS end_tick,
+ ${PUBLIC_EFFECTIVE_END_SQL} AS end_tick,
  c.duration_seasons,c.annual_salary_arc AS signed_salary_arc,
- CASE WHEN w.season_number>=2 THEN COALESCE(
- (SELECT annual_salary_arc FROM player_contract_promotion_salary WHERE contract_id=c.id),c.annual_salary_arc)
- ELSE c.annual_salary_arc END AS effective_salary_arc,
+ ${PUBLIC_EFFECTIVE_SALARY_SQL} AS effective_salary_arc,
  m.id AS mandate_id,a.username AS agent_username,
  COALESCE((SELECT SUM(pc.due_arc-pc.outstanding_arc)
  FROM payroll_claim_outstanding pc JOIN payroll_runs pr ON pr.id=pc.run_id
@@ -71,4 +70,25 @@ export async function readPublicPlayerContract(db:Database,playerId:number){
   signedSalaryArc:signed_salary_arc,currentSeasonalSalaryArc:effective_salary_arc,
   earnedThisSeasonArc:earnedArc,paidThisSeasonArc:paid_arc
  }};
+}
+
+/** #579: genuine signing events including closed terms; never infer from affiliations. */
+export async function readPublicPlayerContractHistory(db:Database,playerId:number){
+ if(!valid(playerId,1))throw new ApiError(422,'invalid_public_request');
+ const before=await readWorld(db);await assertOpeningPublished(db);
+ const exists=await db.prepare('SELECT id FROM generated_players WHERE id=?').bind(playerId).first<{id:number}>();
+ if(!exists)throw new ApiError(404,'player_not_found');
+ const rows=(await db.prepare('SELECT c.id,c.club_key,c.duration_seasons,c.signed_at_ms FROM player_signed_contracts c WHERE c.player_id=? ORDER BY c.signed_at_ms DESC,c.id DESC').bind(playerId).all<{id:number;club_key:string;duration_seasons:number;signed_at_ms:number}>()).results;
+ await assertOpeningPublished(db);const after=await readWorld(db);
+ if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
+ const seen=new Set<number>();
+ const contracts=rows.map(row=>{
+  if(!valid(row.id,1)||seen.has(row.id)||typeof row.club_key!=='string'||!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(row.club_key)
+   ||!valid(row.duration_seasons,1)||row.duration_seasons>3||!valid(row.signed_at_ms,1)||!Number.isFinite(new Date(row.signed_at_ms).getTime()))throw unavailable();
+  const signedAt=new Date(row.signed_at_ms).toISOString();
+  if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(signedAt))throw unavailable();
+  seen.add(row.id);
+  return {id:row.id,clubKey:row.club_key,durationSeasons:row.duration_seasons,signedAt};
+ });
+ return {schemaVersion:1,playerId,status:contracts.length?'available':'empty',contracts};
 }

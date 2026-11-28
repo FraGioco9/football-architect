@@ -304,7 +304,7 @@
    .catch(()=>null);
   const manifest=await clubCatalogPromise;
   if(ticket!==request)return;
-  clubCatalog=manifest;clubCatalogResolved=true;renderContract();
+  clubCatalog=manifest;clubCatalogResolved=true;renderContract();historyController?.render();
   renderClub();
  }
  function syncStatsScoreLabel(){
@@ -467,10 +467,17 @@
    if(!player||state!=='ready')return;
    historyController=module.createPlayerHistoryView({
     host:historyHost,id,locale:language,
-    // Signing has not been implemented: do not infer events from current affiliation.
-    fetchContracts:async number=>({schemaVersion:1,playerId:number,status:'not_supported',contracts:[]})
+    // Only genuine signed terms; never infer events from current affiliation.
+    clubName:key=>clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===key)?.primaryName||key,
+     clubCrest:key=>verifiedClubCrest(key,clubCatalog?.clubCrests),
+     fetchContracts:async number=>{
+      const response=await fetch('/api/players/'+number+'/contracts',{credentials:'omit',cache:'no-store'});
+      if(!response.ok)throw Error('contract history unavailable');
+      return response.json();
+     }
    });
-   if(view==='history')await historyController.load();else historyController.render();
+   if(!clubCatalogResolved)void resolveClubCatalog(request,true);
+    if(view==='history')await historyController.load();else historyController.render();
   }).catch(()=>{
    // Clear the initial skeleton even if the module fails to load.
    historyHost.querySelector('[data-player-contract-rows]')?.replaceChildren();

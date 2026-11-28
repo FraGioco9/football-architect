@@ -41,7 +41,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  const singlePlayer=/^\/api\/players\/[1-9][0-9]*$/.test(raw)&&Number.isSafeInteger(Number(raw.slice('/api/players/'.length)));
  // #578: allow exact numeric Player Detail Stats reads through both local
  // and shared DEV bridges. No query, suffix or encoded path is authorized.
- const playerContractMatch=/^\/api\/players\/([1-9][0-9]*)\/contract$/.exec(raw);
+ const playerContractMatch=/^\/api\/players\/([1-9][0-9]*)\/contracts?$/.exec(raw);
  const playerContractRead=!!playerContractMatch&&Number.isSafeInteger(Number(playerContractMatch[1]));
  const playerStatsMatch=/^\/api\/players\/([1-9][0-9]*)\/stats$/.exec(raw);
  const singlePlayerStats=!!playerStatsMatch&&Number.isSafeInteger(Number(playerStatsMatch[1]));
