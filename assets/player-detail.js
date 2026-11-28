@@ -417,8 +417,7 @@
   const w=contractWords(),locale=language(),data=contractData,c=data?.contract,m=data?.representation;
   contractHost.querySelectorAll('[data-contract-title]').forEach(node=>node.textContent=w[Number(node.dataset.contractTitle)]);
   contractKeys.forEach((key,i)=>{const node=contractHost.querySelector('[data-contract-label="'+key+'"]');if(node)node.textContent=w[3+i];});
-  const note=contractHost.querySelector('[data-contract-note]'),historyButton=contractHost.querySelector('[data-contract-history]');
-  if(historyButton)historyButton.textContent=w[25];
+  const note=contractHost.querySelector('[data-contract-note]');
   if(note)note.textContent=contractState==='error'||data?.status==='unavailable'?w[26]:'';
   contractHost.setAttribute('aria-busy',String(contractState==='loading'));
   const duration=n=>n+' '+({en:n===1?'season':'seasons',it:n===1?'stagione':'stagioni',de:n===1?'Saison':'Saisons',es:n===1?'temporada':'temporadas',fr:n===1?'saison':'saisons'}[locale]||'seasons');
@@ -439,7 +438,10 @@
    link.textContent=entry?.primaryName||c.clubKey;
    const crest=verifiedClubCrest(c.clubKey,clubCatalog?.clubCrests);
    const wrap=document.createElement('span');wrap.className='app-player-contract-club';
-   if(crest){const img=document.createElement('img');img.src='/'+crest;img.alt='';img.width=24;img.height=24;wrap.append(img);}
+   const crestSlot=document.createElement('span');crestSlot.className='app-player-contract-crest';crestSlot.setAttribute('aria-hidden','true');
+   if(crest){const img=document.createElement('img');img.src='/'+crest;img.alt='';img.width=28;img.height=28;img.addEventListener('error',()=>{img.remove();crestSlot.classList.add('app-world-club-crest-placeholder');},{once:true});crestSlot.append(img);}
+   else if(clubCatalogResolved)crestSlot.classList.add('app-world-club-crest-placeholder');
+   wrap.append(crestSlot);
    wrap.append(link);values.club=wrap;
   }
   contractKeys.forEach(key=>{
@@ -455,8 +457,9 @@
    if(!response.ok)throw Error('contract unavailable');
    const data=await response.json();if(!validContract(data))throw Error('invalid contract');
    if(ticket!==request)return;
+   if(data.contract?.clubKey&&!clubCatalogResolved)await resolveClubCatalog(ticket,true);
+   if(ticket!==request)return;
    contractData=data;contractState='ready';renderContract();
-   if(data.contract?.clubKey&&!clubCatalogResolved)void resolveClubCatalog(ticket,true);
   }).catch(()=>{if(ticket!==request)return;contractData=null;contractState='error';renderContract();});
  }
 
@@ -642,7 +645,7 @@
   history.pushState(history.state,'',url.pathname+url.search+url.hash);
   render();
  }
- contractHost?.querySelector('[data-contract-history]')?.addEventListener('click',()=>setView('history'));
+ 
   const activeTabs=views.filter(tab=>!tab.disabled);
  activeTabs.forEach(tab=>{
   tab.addEventListener('click',()=>setView(tab.dataset.detailView));

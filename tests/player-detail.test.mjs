@@ -917,3 +917,15 @@ test('#822 signing timestamp includes local time and Representation has a balanc
  assert.match(css,/\.app-player-contract-grid>\.app-panel\{min-width:0;padding-bottom:12px\}/);
  assert.match(css,/\.app-player-contract-grid>\.app-panel>dl:last-child>\.app-player-detail-info-line:last-child\{min-height:34px;padding-bottom:0\}/);
 });
+
+test('#822 Contract displays the verified club crest and uses the independent History tab',()=>{
+ const html=read('players/_shared/index.html'),js=read('assets/player-detail.js'),css=read('assets/player-detail.css');
+ assert.doesNotMatch(html,/data-contract-history/);
+ assert.doesNotMatch(js,/data-contract-history/);
+ assert.match(html,/data-detail-view="history"[^>]*aria-controls="player-detail-history-panel"/);
+ assert.match(js,/const crest=verifiedClubCrest\(c\.clubKey,clubCatalog\?\.clubCrests\)/);
+ assert.match(js,/wrap\.append\(crestSlot\)/);
+ assert.match(js,/if\(data\.contract\?\.clubKey&&!clubCatalogResolved\)await resolveClubCatalog\(ticket,true\)/);
+ assert.match(css,/\.app-player-contract-crest\{[^}]*width:28px;height:28px/);
+ assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
+});
