@@ -902,15 +902,16 @@ test('#822 Contract has reserved public-only layout and canonical first-paint ro
 
 test('#822 signing timestamp includes local time and Representation has a balanced divider',()=>{
  const js=read('assets/player-detail.js'),css=read('assets/player-detail.css');
- const signing=js.match(/values\.signed=new Intl\.DateTimeFormat\(locale,(\{[^}]+\})\)\.format\(new Date\(c\.signedAt\)\)/);
- assert.ok(signing,'format the actual signature timestamp');
- const options=runInNewContext('('+signing[1]+')');
- assert.equal(options.dateStyle,'medium');
- assert.equal(options.timeStyle,'short');
+ const begin=js.indexOf(' function contractSignedDate('),end=js.indexOf(' function renderContract(){',begin);
+ assert.ok(begin>=0&&end>begin);
+ const makeButton=()=>({dataset:{},setAttribute(){},addEventListener(){}});
+ const format=runInNewContext(js.slice(begin,end)+'\ncontractSignedDate',{document:{createElement:makeButton},hideContractTimeTooltip:()=>{}});
  for(const locale of ['en','it','de','es','fr']){
-  const contract=new Intl.DateTimeFormat(locale,options).format(new Date('2026-11-28T17:35:00Z'));
-  const history=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date('2026-11-28T17:35:00Z'));
-  assert.equal(contract,history);
+  const stamp='2026-11-28T17:35:00Z';
+  assert.equal(format(stamp,locale,false),new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp)));
+  const mobile=format(stamp,locale,true);
+  assert.equal(mobile.textContent,new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(stamp)));
+  assert.equal(mobile.dataset.contractTime,new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(new Date(stamp)));
  }
  assert.match(css,/\.app-player-contract-grid>\.app-panel>\.app-player-contract-representation\{margin:12px 0 0;padding-top:12px;border-top:3px solid var\(--line\)\}/);
  assert.match(css,/\[data-contract-value="signed"\] \.app-skeleton-bar\{width:170px\}/);
@@ -941,17 +942,24 @@ test('#822 Club crest fits the same contract row height as text-only values',()=
  assert.ok(24+10+10+1<=48);
 });
 
-test('#822 mobile contract names fall back to canonical compact name, then abbreviation only if needed',()=>{
+test('#822 mobile Contract uses fixed breakpoint for all canonical compact club names and signing date',()=>{
  const js=read('assets/player-detail.js'),css=read('assets/player-detail.css');
- const begin=js.indexOf(' function fitContractClubName(){'),end=js.indexOf(' function renderContract(){',begin);
+ const begin=js.indexOf(' const contractCompactLayout='),end=js.indexOf(' let contractTimeTooltip=',begin);
  assert.ok(begin>=0&&end>begin);
- const link={dataset:{primaryName:'Football Club Long',compactName:'Long Club',abbr:'LON'},textContent:'',clientWidth:200,get scrollWidth(){return this.textContent.length*10}};
- const fit=runInNewContext(js.slice(begin,end)+'\nfitContractClubName',{contractHost:{querySelector:()=>link},window:{matchMedia:()=>({matches:true})}});
- fit();assert.equal(link.textContent,'Football Club Long');
- link.clientWidth=95;fit();assert.equal(link.textContent,'Long Club');
- link.clientWidth=35;fit();assert.equal(link.textContent,'LON');
- link.clientWidth=200;fit();assert.equal(link.textContent,'Football Club Long');
- assert.match(js,/link\.setAttribute\('aria-label',link\.dataset\.primaryName\)/);
+ let width=621;
+ const {compact,name}=runInNewContext(js.slice(begin,end)+'\n({compact:contractCompactLayout,name:contractClubName})',{window:{matchMedia:q=>({matches:q==='(max-width:620px)'&&width<=620})}});
+ const entries=[{primaryName:'Long Football Club',compactName:'Long Club'},{primaryName:'Short FC',compactName:'Short'}];
+ for(const size of [1000,621,620,320,760]){
+  width=size;
+  for(const entry of entries)assert.equal(name(entry,'IT-1',compact()),size<=620?entry.compactName:entry.primaryName);
+ }
+ assert.doesNotMatch(js,/fitContractClubName/);
+ assert.match(js,/link\.setAttribute\('aria-label',contractClubName\(entry,c\.clubKey,false\)\)/);
+ assert.match(js,/app-players-nationality-tooltip app-player-stats-tooltip/);
+ assert.match(js,/trigger\.dataset\.contractTime/);
+ assert.match(js,/contractMedia\.addEventListener\('change',renderContract\)/);
  assert.match(css,/\.app-player-detail-contract \.app-player-detail-info-line dt,\.app-player-detail-contract \.app-player-detail-info-line dd\{min-width:0;white-space:nowrap\}/);
- assert.match(css,/\.app-player-contract-text\{[^}]*white-space:nowrap/);
+ assert.match(css,/\.app-player-contract-text,\.app-player-contract-date-trigger\{[^}]*white-space:nowrap/);
+ assert.match(css,/\.app-player-contract-grid>\.app-panel\{padding-inline:12px\}/);
+ assert.match(css,/@media\(max-width:620px\)\{\s*\.app-player-detail-contract \.app-player-detail-info-line \[data-contract-value="signed"\] \.app-skeleton-bar\{width:94px\}/);
 });

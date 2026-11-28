@@ -412,22 +412,60 @@
     &&['startTick','endTick','durationSeasons','remainingDays','signedSalaryArc','currentSeasonalSalaryArc','earnedThisSeasonArc','paidThisSeasonArc'].every(k=>contractInteger(c[k]))
     &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.signedSalaryArc>0&&c.currentSeasonalSalaryArc>0&&c.paidThisSeasonArc<=c.earnedThisSeasonArc;
  }
- // Choose the longest canonical club name that actually fits the available row width.
- function fitContractClubName(){
-  const link=contractHost?.querySelector('.app-player-contract-club .app-player-history-link');
-  if(!link||!link.clientWidth)return;
-  const names=[link.dataset.primaryName,link.dataset.compactName,link.dataset.abbr].filter(Boolean);
-  if(!names.length)return;
-  link.textContent=names[0];
-  if(!window.matchMedia('(max-width:760px)').matches)return;
-  for(const name of names){
-   link.textContent=name;
-   if(link.scrollWidth<=link.clientWidth)break;
+ // The same fixed mobile breakpoint applies to every club and signing timestamp.
+ const contractCompactLayout=()=>window.matchMedia('(max-width:620px)').matches;
+ function contractClubName(entry,key,compact){
+  const primary=entry?.primaryName||key;
+  return compact?(entry?.compactName||primary):primary;
+ }
+ let contractTimeTooltip=null,contractTimeTrigger=null,contractTimeClose=null;
+ function hideContractTimeTooltip(){
+  contractTimeTrigger?.removeAttribute('aria-describedby');contractTimeTrigger=null;
+  if(!contractTimeTooltip||contractTimeTooltip.hidden)return;
+  window.clearTimeout(contractTimeClose);contractTimeTooltip.classList.add('is-closing');
+  contractTimeClose=window.setTimeout(()=>{
+   if(!contractTimeTrigger&&contractTimeTooltip){contractTimeTooltip.hidden=true;contractTimeTooltip.classList.remove('is-closing');}
+   contractTimeClose=null;
+  },130);
+ }
+ function showContractTimeTooltip(trigger){
+  if(view!=='contract'||!contractCompactLayout()||!contractHost?.contains(trigger))return;
+  if(contractTimeTrigger&&contractTimeTrigger!==trigger)contractTimeTrigger.removeAttribute('aria-describedby');
+  contractTimeTrigger=trigger;
+  if(!contractTimeTooltip){
+   contractTimeTooltip=document.createElement('div');contractTimeTooltip.id='app-player-contract-time-tooltip';
+   contractTimeTooltip.className='app-players-nationality-tooltip app-player-stats-tooltip';
+   contractTimeTooltip.setAttribute('role','tooltip');contractTimeTooltip.hidden=true;document.body.append(contractTimeTooltip);
   }
+  const tip=contractTimeTooltip;window.clearTimeout(contractTimeClose);contractTimeClose=null;
+  tip.classList.remove('is-closing');tip.textContent=trigger.dataset.contractTime;tip.hidden=false;
+  trigger.setAttribute('aria-describedby',tip.id);
+  const rect=trigger.getBoundingClientRect(),width=tip.offsetWidth||100,height=tip.offsetHeight||40;
+  const left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left+rect.width/2-width/2));
+  const above=rect.top-height-8,below=rect.bottom+8;
+  const top=above>=8?above:Math.max(8,Math.min(below,window.innerHeight-height-8));
+  tip.style.left=Math.round(left)+'px';tip.style.top=Math.round(top)+'px';
+ }
+ function contractSignedDate(signedAt,locale,compact){
+  const timestamp=new Date(signedAt);
+  if(!compact)return new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp);
+  const trigger=document.createElement('button');trigger.type='button';
+  trigger.className='app-player-stats-header-trigger app-player-contract-date-trigger';
+  trigger.textContent=new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(timestamp);
+  trigger.dataset.contractTime=new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp);
+  trigger.setAttribute('aria-label',new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp));
+  trigger.addEventListener('click',()=>showContractTimeTooltip(trigger));
+  trigger.addEventListener('focus',()=>showContractTimeTooltip(trigger));
+  trigger.addEventListener('blur',hideContractTimeTooltip);
+  trigger.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')showContractTimeTooltip(trigger);});
+  trigger.addEventListener('pointerleave',event=>{if(event.pointerType!=='touch')hideContractTimeTooltip();});
+  trigger.addEventListener('keydown',event=>{if(event.key==='Escape')hideContractTimeTooltip();});
+  return trigger;
  }
  function renderContract(){
   if(!contractHost)return;
-  const w=contractWords(),locale=language(),data=contractData,c=data?.contract,m=data?.representation;
+  hideContractTimeTooltip();
+  const w=contractWords(),locale=language(),data=contractData,c=data?.contract,m=data?.representation,compact=contractCompactLayout();
   contractHost.querySelectorAll('[data-contract-title]').forEach(node=>node.textContent=w[Number(node.dataset.contractTitle)]);
   contractKeys.forEach((key,i)=>{const node=contractHost.querySelector('[data-contract-label="'+key+'"]');if(node)node.textContent=w[3+i];});
   const note=contractHost.querySelector('[data-contract-note]');
@@ -441,18 +479,15 @@
   const values={status:states[data?.status]||'—',agent:m?.kind==='ai'?w[20]:m?.kind==='human'?m.username||w[21]:'—'};
   if(c){
    // Match the signing timestamp shown in History, including local time.
-   values.signed=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(c.signedAt));
+   values.signed=contractSignedDate(c.signedAt,locale,compact);
    values.start=day(c.startTick);values.expiry=expiry(c.endTick);values.duration=duration(c.durationSeasons);
    values.remaining=new Intl.NumberFormat(locale,{style:'unit',unit:'day',unitDisplay:'long'}).format(c.remainingDays);
    values.signedSalary=money(c.signedSalaryArc);values.currentSalary=money(c.currentSeasonalSalaryArc);
    values.earned=money(c.earnedThisSeasonArc);values.paid=money(c.paidThisSeasonArc);
    const entry=clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===c.clubKey);
    const match=c.clubKey.split('-'),link=document.createElement('a');link.className='app-player-history-link';link.href='/clubs/'+match[0].toLowerCase()+'/'+match[1]+'/overview';
-   link.dataset.primaryName=entry?.primaryName||c.clubKey;
-   link.dataset.compactName=entry?.compactName||link.dataset.primaryName;
-   link.dataset.abbr=entry?.abbr||link.dataset.compactName;
-   link.textContent=link.dataset.primaryName;
-   link.setAttribute('aria-label',link.dataset.primaryName);
+   link.textContent=contractClubName(entry,c.clubKey,compact);
+   link.setAttribute('aria-label',contractClubName(entry,c.clubKey,false));
    const crest=verifiedClubCrest(c.clubKey,clubCatalog?.clubCrests);
    const wrap=document.createElement('span');wrap.className='app-player-contract-club';
    const crestSlot=document.createElement('span');crestSlot.className='app-player-contract-crest';crestSlot.setAttribute('aria-hidden','true');
@@ -470,7 +505,6 @@
     setContent(node,text);
    }else setContent(node,value);
   });
-  fitContractClubName();
  }
  function ensurePlayerContract(){
   if(!contractHost||!id||!player||state!=='ready'||contractRead)return;
@@ -655,6 +689,13 @@
   if(preview)root.hidden=false;render();resolvePortrait();
   if(!preview&&player?.clubKey)void resolveClubCatalog(ticket);
  }
+ if(contractHost){
+  const contractMedia=window.matchMedia('(max-width:620px)');
+  contractMedia.addEventListener('change',renderContract);
+  window.addEventListener('resize',hideContractTimeTooltip);
+  document.addEventListener('scroll',hideContractTimeTooltip,true);
+  document.addEventListener('pointerdown',event=>{if(!contractTimeTrigger?.contains(event.target))hideContractTimeTooltip();});
+ }
  function syncViewParam(url,target){
   if(target==='overview')url.searchParams.delete('view');
   else url.searchParams.set('view',target);
@@ -668,11 +709,6 @@
   render();
  }
  
-  if(contractHost&&typeof ResizeObserver==='function'){
-  const contractResizeObserver=new ResizeObserver(fitContractClubName);
-  contractResizeObserver.observe(contractHost);
- }
- window.addEventListener('resize',fitContractClubName);
  const activeTabs=views.filter(tab=>!tab.disabled);
  activeTabs.forEach(tab=>{
   tab.addEventListener('click',()=>setView(tab.dataset.detailView));
