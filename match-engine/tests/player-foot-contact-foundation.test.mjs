@@ -15,7 +15,7 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
  validateFootContactFrame} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
-import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
+import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence,FOOT_SOLVER_EVIDENCE_VERSION}
@@ -471,5 +471,22 @@ test('ME-01 neutral support clears measured close-start geometry in both directi
   assert.ok(Math.hypot(next.x-original.x,next.y-original.y)<=.14+1e-9);
   assert.ok(Math.abs(ball.x-next.x)>=profile.halfLengthM+radius+profile.roundingM+.034);
   assert.deepEqual(nativeNeutralShoePositions(actor,{...ball,z:2},profile,radius),neutral);
+ }
+});
+
+
+test('ME-01 fast descending reception widens only the support shoe in advance',()=>{
+ for(const dir of [1,-1]){
+  const actor={x:dir*42,y:4,facingRad:dir===1?2.1112158270654806:Math.PI-2.1112158270654806};
+  const stance=nativeNeutralShoePositions(actor),other=stance.leadFoot==='left'?'right':'left';
+  const v={x:dir*8.6,y:-14.2,z:-6.3},z=1.5,eta=(v.z+Math.sqrt(v.z*v.z+19.62*(z-.25)))/9.81;
+  const ball={position:{x:actor.x-v.x*eta,y:actor.y-v.y*eta,z},velocity:v};
+  const wide=nativeLowDeliverySupportStance(stance,actor,ball);
+  assert.equal(wide[stance.leadFoot],stance[stance.leadFoot]);
+  assert.ok(Math.abs(Math.hypot(wide[other].x-stance[other].x,wide[other].y-stance[other].y)-.24)<1e-9);
+  assert.equal(wide[other].facingRad,stance[other].facingRad);
+  assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,velocity:{...v,z:2}}),stance);
+  assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,position:{...ball.position,x:ball.position.x+4}}),stance);
+  assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,position:{...ball.position,z:.11}}),stance);
  }
 });

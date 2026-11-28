@@ -486,9 +486,16 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
    // Place the passer behind the stationary ball along the delivery
    // direction, rather than asking a planted east/west shoe to launch
    // an almost perpendicular cross-field ball through the lower leg.
-   const positions=new Map([[side+'-10',[x-0.30*dx/distance,y-0.30*dy/distance]],[side+'-9',[x+dx,y+dy]]]);
-   if(short)positions.set(opponent+'-2',[x+dx*0.5,y+dy*0.5+(random()-0.5)*0.5]);
-   const staged=freeze(stage(positions).map(p=>p.id===side+'-10'?
+   const positions=new Map([[side+'-10',short?[x-0.30,y]:[x-0.30*dx/distance,y-0.30*dy/distance]],[side+'-9',[x+dx,y+dy]]]);
+   // A blocked short lane, not a contested receiving point. Keep the
+   // opponent inside the existing middle-lane obstruction envelope,
+   // with enough starting separation for a genuine receiving opportunity.
+   // The opponent retains normal movement and every permitted contact.
+   if(short){
+    const flankOffset=(random()-.5)*.5;
+    positions.set(opponent+'-2',[x+dx*.30,y+dy*.30+(flankOffset>=0?1:-1)*(.85+Math.abs(flankOffset))]);
+   }
+   const staged=freeze(stage(positions).map(p=>!short&&p.id===side+'-10'?
     freeze({...p,facingRad:Math.atan2(dy,dir*dx)}):p));
    if(!physicallySeparated(staged,1.15))continue;
    return freeze({id,side,opponent,variantIndex,activeIds,staged,aerialSurface:'foot',
