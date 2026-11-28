@@ -912,6 +912,8 @@ test('#822 signing timestamp includes local time and Representation has a balanc
   const history=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date('2026-11-28T17:35:00Z'));
   assert.equal(contract,history);
  }
- assert.match(css,/\.app-player-contract-grid>\.app-panel>\.app-player-contract-representation\{margin:12px 0 0;padding-top:12px;border-top:1px solid var\(--line\)\}/);
+ assert.match(css,/\.app-player-contract-grid>\.app-panel>\.app-player-contract-representation\{margin:12px 0 0;padding-top:12px;border-top:3px solid var\(--line\)\}/);
  assert.match(css,/\[data-contract-value="signed"\] \.app-skeleton-bar\{width:170px\}/);
+ assert.match(css,/\.app-player-contract-grid>\.app-panel\{min-width:0;padding-bottom:12px\}/);
+ assert.match(css,/\.app-player-contract-grid>\.app-panel>dl:last-child>\.app-player-detail-info-line:last-child\{min-height:34px;padding-bottom:0\}/);
 });
