@@ -103,7 +103,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.match(html,/data-detail-positions aria-labelledby="player-detail-positions-title"/);
   assert.match(html,/<h2 id="player-detail-positions-title" data-detail-section-title="positions">Positions<\/h2>/);
   assert.match(html,/data-detail-status role="status" aria-live="polite" hidden/);
-  assert.equal((html.match(/data-detail-panel="/g)||[]).length,mode==="public"?5:2);
+  assert.deepEqual([...html.matchAll(/data-detail-panel="([^"]+)"/g)].map(match=>match[1]).sort(),(mode==='public'?['overview','info','contract','stats','matches','history']:['overview','info']).sort());
   assert.match(html,/data-detail-view="info"[^>]*aria-controls="player-detail-info-panel"/);
   for(const group of ['technical','mental','physical','goalkeeping'])assert.match(html,new RegExp('data-detail-attribute-group="'+group+'"'));
   assert.doesNotMatch(html,/data-players-filter-open|data-admin-players-confirmation/);
@@ -983,4 +983,34 @@ test('#822 mobile Signed on tooltip button cannot enlarge the row compared with 
  assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line\{height:48px;min-height:48px;max-height:48px\}/);
  assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line dd\{height:24px;min-height:24px;max-height:24px;font-size:13px\}/);
  assert.match(mobile,/\.app-player-contract-grid>\.app-panel>dl:last-child>\.app-player-detail-info-line:last-child\{height:34px;min-height:34px;max-height:34px\}/);
+});
+
+
+test('Player detail first paint selects only the URL tab before deferred scripts',()=>{
+ for(const [file,allowed] of [
+  ['players/_shared/index.html',['overview','info','contract','stats','matches','history']],
+  ['admin/players/preview/player/index.html',['overview','info']]
+ ]){
+  const html=read(file);
+  const head=html.match(/<script data-player-detail-first-paint>([^<]+)<\/script>/);
+  const nav=html.match(/<\/nav><script data-player-detail-tabs-first-paint>([^<]+)<\/script>/);
+  assert.ok(head&&nav,file+' synchronous tab bootstrap must immediately follow the navigation');
+  const all=file.startsWith('admin')?['overview','info','stats','history','progression']:['overview','info','contract','stats','matches','history','progression'];
+  for(const requested of [...all,'unknown','']){
+   const tabs=all.map(name=>({
+    dataset:{detailView:name},disabled:!allowed.includes(name),active:name==='overview',selected:name==='overview'?'true':'false',tabIndex:name==='overview'?0:-1,
+    classList:{toggle(_class,value){this.owner.active=value;}},
+    setAttribute(key,value){assert.equal(key,'aria-selected');this.selected=value;}
+   }));
+   for(const tab of tabs)tab.classList.owner=tab;
+   const document={documentElement:{dataset:{}},currentScript:{previousElementSibling:{querySelectorAll(selector){assert.equal(selector,'[data-detail-view]');return tabs;}}}};
+   const context={document,URLSearchParams,location:{search:requested?'?view='+requested:''}};
+   runInNewContext(head[1],context);runInNewContext(nav[1],context);
+   const expected=allowed.includes(requested)?requested:'overview';
+   assert.equal(document.documentElement.dataset.playerDetailView,expected);
+   assert.deepEqual(tabs.filter(tab=>tab.active).map(tab=>tab.dataset.detailView),[expected]);
+   assert.deepEqual(tabs.filter(tab=>tab.selected==='true').map(tab=>tab.dataset.detailView),[expected]);
+   assert.deepEqual(tabs.filter(tab=>tab.tabIndex===0).map(tab=>tab.dataset.detailView),[expected]);
+  }
+ }
 });

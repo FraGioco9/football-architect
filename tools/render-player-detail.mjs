@@ -32,7 +32,7 @@ function detailPanel(preview){
   +'<div class="app-player-detail-affiliation"><div class="app-player-detail-affiliation-content" data-detail-club><span class="app-player-detail-club-loading" aria-hidden="true"><span class="app-skeleton-bar app-player-detail-club-logo-skeleton"></span><span class="app-skeleton-bar app-player-detail-club-name-skeleton"></span></span></div></div>'
   +'</div>'
   +(preview?'<a class="app-player-detail-back" data-detail-back href="/admin/players">Back to preview</a>':'')+'</header>\n'
-  +'<nav class="app-competition-tabs club-tabs app-player-detail-tabs" role="tablist" aria-label="Player views">'+viewTabs+'</nav>\n'
+  +'<nav class="app-competition-tabs club-tabs app-player-detail-tabs" role="tablist" aria-label="Player views">'+viewTabs+'</nav><script data-player-detail-tabs-first-paint>for(const tab of document.currentScript.previousElementSibling.querySelectorAll(\'[data-detail-view]\')){const selected=!tab.disabled&&tab.dataset.detailView===document.documentElement.dataset.playerDetailView;tab.classList.toggle(\'is-active\',selected);tab.setAttribute(\'aria-selected\',String(selected));tab.tabIndex=selected?0:-1;}</script>\n'
   +'<div class="app-player-detail-overview" id="player-detail-overview-panel" data-detail-panel="overview" role="tabpanel" aria-labelledby="player-detail-overview-tab">'
   +'<div class="app-player-detail-top">'
   +'<section class="app-panel app-player-detail-positions" data-detail-positions aria-labelledby="player-detail-positions-title"><h2 id="player-detail-positions-title" data-detail-section-title="positions">Positions</h2>'
