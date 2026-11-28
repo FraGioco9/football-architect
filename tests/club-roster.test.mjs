@@ -275,7 +275,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
  const location={pathname:'/clubs/it/1/roster',search:'',hash:''};
  const pending=[];let requests=0,paints=0,replaces=0;
  const fetch=(url,options)=>{
-  assert.equal(url,'/api/clubs/IT-1/roster');
+  assert.equal(url,'/api/clubs/IT-1/roster?denomination=arc2');
   assert.equal(options.method,'GET');
   requests++;
   return new Promise(resolve=>pending.push(resolve));
@@ -292,7 +292,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
  selected.view='roster';controller.refresh();
  assert.equal(requests,1,'returning during an in-flight read does not start a second request');
  const players=[{id:1,display_name:'Test Player',nationality:'IT',primary_position:'ST'}];
- pending.shift()({ok:true,json:async()=>({clubKey:'IT-1',count:1,players})});
+ pending.shift()({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:1,players})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
  assert.equal(paints,1,'the successful response renders once');
@@ -326,7 +326,7 @@ test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and
  selected.view='history';controller.refresh();
  selected.view='roster';controller.refresh();
  assert.equal(count,2,'failed reads are retryable after returning');
- pending.shift().resolve({ok:true,json:async()=>({clubKey:'IT-1',count:0,players:[]})});
+ pending.shift().resolve({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:0,players:[]})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
  assert.equal(controller.snapshot().count,0);
@@ -336,7 +336,7 @@ test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and
  handlers.pagehide();
  controller.refresh();
  assert.equal(count,3,'pagehide clears the in-memory request identity');
- pending.shift().resolve({ok:true,json:async()=>({clubKey:'IT-1',count:0,players:[]})});
+ pending.shift().resolve({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:0,players:[]})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
 });
@@ -347,6 +347,10 @@ test('market value is a localized numeric Info column with stable missing-last s
  const snapshot={source:'ready',clubKey:'IT-1',count:players.length,players};
  const html=model.renderRoster('IT-1','it',model.copies.it,snapshot,'?sort=market_value_arc&order=asc');
  assert.match(html,/Valore di mercato/);assert.match(html,/4\.700 \$ARC/);assert.match(html,/0 \$ARC/);
+ const modern={...snapshot,arcDenomination:'arc-denomination-v2',players:players.map(p=>({...p,market_value_arc:p.market_value_arc===null?null:p.market_value_arc*1000}))};
+ const modernHtml=model.renderRoster('IT-1','it',model.copies.it,modern,'?sort=market_value_arc&order=asc');
+ assert.match(modernHtml,/4,7 mln \$ARC/);
+ assert.deepEqual([...modernHtml.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,2,4,1]);
  assert.deepEqual([...html.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,2,4,1]);
  assert.doesNotMatch(model.renderRoster('IT-1','it',model.copies.it,snapshot,'?view=attributes&group=technical'),/data-club-roster-sort="market_value_arc"/);
 });

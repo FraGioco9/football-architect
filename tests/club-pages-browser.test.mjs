@@ -52,10 +52,10 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     res.end(JSON.stringify({clubKey:'IT-1',season:1,competitions:['IT-1','int-1'],count:1,players:[{id:1001,display_name:'Fixture Player',nationality:'ITA',primary_position:'CM',stats:{appearances:2,starts:1,subAppearances:1,minutes:110,goals:1,assists:null,cleanSheets:null,yellowCards:1,redCards:null,ratedAppearances:0,averageRating:null,goalsAssistsPer90:null},competitionStats:{'IT-1':{appearances:1,starts:1,subAppearances:0,minutes:90,goals:1,assists:0,cleanSheets:null,yellowCards:1,redCards:0,ratedAppearances:1,averageRating:7.15,goalsAssistsPer90:1},'int-1':{appearances:1,starts:0,subAppearances:1,minutes:20,goals:0,assists:null,cleanSheets:null,yellowCards:null,redCards:null,ratedAppearances:0,averageRating:null,goalsAssistsPer90:null}}}]}));return;
    }
    if(path==='/api/clubs/IT-1/roster'&&holdRosterResponse){blockedRosterResponses.push(res);return;}
-   if(path==='/api/clubs/IT-1/roster'&&mockEmptyRoster){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({schemaVersion:1,clubKey:'IT-1',count:0,players:[]}));return;}
+   if(path==='/api/clubs/IT-1/roster'&&mockEmptyRoster){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({schemaVersion:1,arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:0,players:[]}));return;}
    if(path==='/api/clubs/IT-1/roster'&&mockReadyRoster){
     res.writeHead(200,{'Content-Type':'application/json'});
-    res.end(JSON.stringify({schemaVersion:1,clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Fixture Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,height_cm:180,preferred_foot:'right',attributes:{}}]}));return;
+    res.end(JSON.stringify({schemaVersion:1,arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Fixture Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,height_cm:180,preferred_foot:'right',attributes:{}}]}));return;
    }
    const file=publicRequestFile(path);
    if(!allowed.has(file)||(refuseCrests&&file.startsWith('assets/clubs/')))throw Error('Not public');
@@ -1272,7 +1272,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     for(let i=0;i<100&&!blockedRosterResponses.length;i++)await delay(20);
     assert.ok(blockedRosterResponses.length>=1,'club roster request held until assertions complete');
     holdRosterResponse=false;
-    const loadedRoster={schemaVersion:1,clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Test Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,height_cm:180,preferred_foot:'right',attributes:{}}]};
+    const loadedRoster={schemaVersion:1,arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Test Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,height_cm:180,preferred_foot:'right',attributes:{}}]};
     blockedRosterResponses.splice(0).forEach(res=>{res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(loadedRoster))});
     await wait("document.querySelector('.club-roster[aria-busy=false] [role=combobox]')?.value==='mental'");
     await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});

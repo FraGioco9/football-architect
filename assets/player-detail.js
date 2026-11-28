@@ -421,7 +421,7 @@
  }
  function render(){
   if(marketLabel){marketLabel.textContent=globalThis.faMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.faMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
-  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.format(player?.market_value_arc,language())||'—');
+  if(marketValue&&state!=='loading')setContent(marketValue,(preview?globalThis.faMarketValue?.format(player?.market_value_arc,language()):globalThis.faMarketValue?.formatCompactArc(player?.market_value_arc,language()))||'—');
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
   // Browser title depends on public entity identity, not the selected tab.
   const candidate=player&&(safeName(player.display_name)||safeName([player.first_name,player.last_name].filter(Boolean).join(' ')));
@@ -537,9 +537,11 @@
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group'].includes(k))))throw Error('not-found');
    const data=preview?await authorizedDraft():await (async()=>{
-    const res=await fetch('/api/players/'+id,{credentials:'omit',cache:'no-store'});
+    const res=await fetch('/api/players/'+id+'?denomination=arc2',{credentials:'omit',cache:'no-store'});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
-    return (await res.json()).player;
+    const payload=await res.json();
+     if(payload?.arcDenomination!=='arc-denomination-v2')throw Error('error');
+     return payload.player;
    })();
    if(ticket!==request)return;
    if(!data||typeof data!=='object'||typeof data.display_name!=='string')throw Error('error');

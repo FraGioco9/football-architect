@@ -20,7 +20,7 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
  assert.equal(fixtures.length,30,'bounded published club fixture projection');
  const payloads=new Map([
   ['/api/world',{world}],
-  [rosterPath,{schemaVersion:1,clubKey:'IT-1',count:1,players:[{
+  [rosterPath,{schemaVersion:1,arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:1,players:[{
    id:1001,display_name:'Synthetic Club Player',nationality:'ITA',primary_position:'CM',
    secondary_positions:[],age:23,height_cm:178,preferred_foot:'right',attributes:{}
   }]}],
@@ -52,7 +52,7 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
   }));
   for(const [path,payload] of payloads){
    const body=JSON.stringify(payload);
-   await page.route('**'+path,route=>route.fulfill({
+   await page.route('**'+path+(path===rosterPath?'?denomination=arc2':''),route=>route.fulfill({
     status:200,contentType:'application/json',body
    }));
   }

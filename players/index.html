@@ -332,6 +332,8 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
             return value;
            };
            const arc=value=>/^(?:0|[1-9][0-9]{0,15})$/.test(value||'')&&Number.isSafeInteger(Number(value))?value:'';
+           const versions=params.getAll('denomination');
+           const valueBound=key=>{const value=arc(params.get(key));if(!value)return '';if(versions.length===1&&versions[0]==='arc2')return value;if(versions.length)return '';return String(Math.min(Number(value)*1000,Number.MAX_SAFE_INTEGER));};
            const filters={
             name:(params.get('name')||'').slice(0,80),
             attributes:safeAttr(params.get('attributes')),
@@ -341,7 +343,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
             positionScope:params.get('positionScope')==='any'?'any':'',
             foot:['left','right'].includes(params.get('foot'))?params.get('foot'):'',
             ageMin:numeric(params.get('ageMin'),0,120),ageMax:numeric(params.get('ageMax'),0,120),
-            heightMin:numeric(params.get('heightMin'),100,250),heightMax:numeric(params.get('heightMax'),100,250),valueMin:arc(params.get('valueMin')),valueMax:arc(params.get('valueMax'))
+            heightMin:numeric(params.get('heightMin'),100,250),heightMax:numeric(params.get('heightMax'),100,250),valueMin:valueBound('valueMin'),valueMax:valueBound('valueMax')
            };
            if(!filters.nationality)filters.nationalityScope='';
            if(!filters.position)filters.positionScope='';
