@@ -84,7 +84,7 @@ export function projectPlayerSignedContracts(payload){
   const signed=new Date(record?.signedAt);
   if(!Number.isSafeInteger(record?.id)||record.id<1||seen.has(record.id)||
    !clubPattern.test(record?.clubKey)||!Number.isSafeInteger(record?.durationSeasons)||
-   record.durationSeasons<1||typeof record.signedAt!=='string'||
+   record.durationSeasons<1||record.durationSeasons>3||typeof record.signedAt!=='string'||
    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(record.signedAt)||
    !Number.isFinite(signed.getTime())||signed.toISOString()!==record.signedAt)
    throw TypeError('Invalid signed contract event');
