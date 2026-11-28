@@ -1,10 +1,12 @@
-import {formatRewardAmount,seasonRewardReference,rewardSeasonFinished} from './competition-rewards.mjs';
+import {seasonRewardReference,rewardSeasonFinished} from './competition-rewards.mjs';
+import {formatRewardBaseAmount} from './reward-arc-presentation.mjs';
+// data-reward-amount is always an immutable base-unit source, not visible text.
 function format(){
  const locale=document.documentElement.lang||'en';
  for(const node of document.querySelectorAll('[data-reward-amount]')){
   const root=node.closest('[data-competition-rewards],[data-admin-rewards]');
   const historic=root?.dataset.rewardHistory==='true';
-  node.textContent=historic?'—':formatRewardAmount(Number(node.dataset.rewardAmount),locale,{average:node.hasAttribute('data-reward-average')});
+  node.textContent=historic?'—':formatRewardBaseAmount(Number(node.dataset.rewardAmount),locale,{average:node.hasAttribute('data-reward-average')});
  }
 }
 format();new MutationObserver(format).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
@@ -72,7 +74,7 @@ if(competition){
    name.href=window.faRoutesRegistry?.buildRoute({kind:'club',country:row.club.countryId.toLowerCase(),id:row.club.clubId,view:'overview'})||'/clubs/'+row.club.countryId.toLowerCase()+'/'+row.club.clubId+'/overview';
    identity.append(crest,name);th.append(identity);
    const td=make('td',undefined,'fa-reward-value-cell');
-   td.append(make('span',row.amount===null?'—':formatRewardAmount(row.amount,locale),'fa-reward-value'));
+   td.append(make('span',row.amount===null?'—':formatRewardBaseAmount(row.amount,locale),'fa-reward-value'));
    tr.append(th,td);return tr;
   });
   if(window.faCompetitionRenderDOM)window.faCompetitionRenderDOM.keyed(tbody,rows,row=>row.dataset.rewardClub);
