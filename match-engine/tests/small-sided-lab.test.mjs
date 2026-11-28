@@ -15,7 +15,7 @@ import {createControlledActionLab,projectActiveLabDecisions,createNativeFullFiel
 import {createCollectiveBallControlObserver,createNativeBallControlObserver,createDribbleTransitionObserver,chooseCollectiveDefensiveTouch,planNativeDefensiveIntervention,isNativeRecoveryLocked,applyNativeSlideRecovery} from '../src/isolated-dribble-touches.mjs';
 import {observeNativeShotBlock,planNativeShotBlock} from '../src/defensive-intervention-selection.mjs';
 import {selectUniformAutonomousContactAction,chooseRecipient,eligibleLiveKeeperSave,chooseNativeHeaderIntent,chooseNativeLoftedRecipient,chooseNativeVolleyIntent} from '../src/player-ball-uniform-autonomous-action.mjs';
-import {planNativeCarryTouch,chooseNativePassInterceptionTouch} from '../src/isolated-dribble-touches.mjs';
+import {planNativeCarryTouch,chooseNativePassInterceptionTouch,planNativeOpposedCarryMotion,directedDribbleApproachTarget} from '../src/isolated-dribble-touches.mjs';
 import {planNativeKeeperDive,planNativeKeeperHighClaim,planNativeHighHandAction,planNativeKeeperChallenge,eligibleKeeperGrip,planNativeKeeperDistribution,createNativeAerialHead,planNativeAerialJump,aerialHeadHeight,AERIAL_JUMP_TICKS,planNativeAerialControl,planNativeAerialCushion,createNativeAerialControl,exclusiveNativeAerialStart,observeNativeAerialDuel} from '../src/small-sided-native-body-guard.mjs';
 import {planSlidingTackle} from '../src/sliding-tackle.mjs';
 import {detectFirstFullyOutBallB05} from '../src/basic-match-referee-b05.mjs';
@@ -2751,4 +2751,25 @@ test('ME-01 structural gate: every visible fundamental LAB constructs the curren
  }
  assert.equal(sessions,76);
  process.stdout.write('ME_628_VISIBLE_LAB_STRUCTURAL_GATE '+JSON.stringify({entries:entries.length,sessions,paired:true,commonMask:true})+'\n');
+});
+
+test('ME-01-QA U-04e: opposed native carry follows shared dribble approach in live mirrored geometry',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity,other=team==='home'?'away':'home';
+  for(const [ahead,lateral,rolling] of [[2,.1,0],[2,.3,2],[-.5,1.2,1],[-.5,-1.2,1],[5.5,0,3]]){
+   const player={id:team+'-10',team,x:dir*29.6,y:0,vx:dir*2,vy:0};
+   const ball={x:dir*30,y:0},velocity={x:dir*rolling,y:0};
+   const opponent={id:other+'-2',team:other,x:ball.x+dir*ahead,y:lateral};
+   const proposal=planNativeOpposedCarryMotion({player,ball,velocity,opponent,attackPolarity});
+   assert.deepEqual(proposal.target,directedDribbleApproachTarget(player,ball,velocity,team,opponent,attackPolarity));
+   assert.ok(['control','moderate','sprint'].includes(proposal.phase));
+   assert.ok(Math.abs(proposal.target.x)<=51.99&&Math.abs(proposal.target.y)<=33.49);
+   const mirror=p=>({...p,x:-p.x,...(p.vx!==undefined?{vx:-p.vx}:{})});
+   const reflected=planNativeOpposedCarryMotion({player:mirror(player),ball:mirror(ball),velocity:mirror(velocity),opponent:mirror(opponent),attackPolarity:-attackPolarity});
+   assert.equal(reflected.phase,proposal.phase);
+   assert.equal(reflected.target.x,-proposal.target.x);assert.equal(reflected.target.y,proposal.target.y);
+   assert.equal(planNativeOpposedCarryMotion({player,ball,velocity,opponent:{...opponent,x:ball.x+dir*7},attackPolarity}),null);
+   assert.equal(planNativeOpposedCarryMotion({player,ball,velocity,opponent:null,attackPolarity}),null);
+  }
+ }
 });
