@@ -5,15 +5,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier,createEngine,canonicalSnapshot,
- BALL_RADIUS,BALL_MASS_KG,BALL_INERTIA_KG_M2,GRAVITY}
+ BALL_RADIUS,BALL_MASS_KG,BALL_INERTIA_KG_M2,GRAVITY,nativeBallGroundContactProfile}
  from '../src/core.mjs';
-import {INITIAL_PLAYERS,PLAYER_DT,createPlayerMovement}
+import {INITIAL_PLAYERS,PLAYER_DT,PLAYER_VERSION,createPlayerMovement}
  from '../src/player-movement.mjs';
 import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
  FOOT_CONTACT_ROUNDING_M,FOOT_CONTACT_FRICTION,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
  validateFootContactFrame} from '../src/player-foot-contact.mjs';
+import {createControlledActionLab} from '../src/action-labs.mjs';
+import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,nativeWidenedReceivingSupport,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence,FOOT_SOLVER_EVIDENCE_VERSION}
@@ -222,5 +224,298 @@ test('opt-in production core reuses ONE genuine Rapier world for shoe events, de
    withShoes.dispose();
    replay.dispose();
   }
+ }
+});
+
+test('ME-01-QA U-01E3: paired bridge eligibility and physical foot authorization',()=>{
+ for(const team of ['home','away']){
+  const id=team+'-10',ids=[id],pair={actorId:id,independentColliders:2,exclusivePhysicalStart:true,started:['right'],active:['right']};
+  assert.equal(usesNativePairedShoeBridge({activePlayerIds:ids}),true);
+  assert.equal(usesNativePairedShoeBridge({activePlayerIds:ids,legacyGroundCarry:true}),false);
+  assert.equal(usesNativePairedShoeBridge({activePlayerIds:ids,soloCarryAdapter:true}),true);
+  assert.equal(usesNativePairedShoeBridge({activePlayerIds:ids,firstTimeShot:true}),true);
+  assert.equal(usesNativePairedShoeBridge({activePlayerIds:[]}),false);
+  assert.equal(usesNativePairedShoeBridge({}),false);
+  const c={started:ids,active:ids,nativePairedFeet:{[id]:pair}};
+  assert.equal(hasExclusiveNativeShoeStart(c,id),true);
+  for(const invalid of [{actorId:'other'},{independentColliders:1},{started:['other'],active:['other']},{started:null},{active:[]},{exclusivePhysicalStart:false}]){
+   assert.equal(hasExclusiveNativeShoeStart({...c,nativePairedFeet:{[id]:{...pair,...invalid}}},id),false);
+  }
+  assert.equal(hasExclusiveNativeShoeStart({...c,nativePairedFeet:null},id),false);
+ }
+});
+
+test('ME-01-QA U-01E3: selected native actors have exactly two physical shoe colliders each', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const team of ['home','away']){
+  for(const count of [1,2,7,22]){
+   const active= count===22?INITIAL_PLAYERS.map(p=>p.id):INITIAL_PLAYERS.filter(p=>p.team===team).slice(0,count).map(p=>p.id);
+   const world=new R.World(GRAVITY);
+   let bridge;
+   try{
+    const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0,0,4));
+    const ball=world.createCollider(R.ColliderDesc.ball(BALL_RADIUS),body);
+    bridge=createPrivateRapierFootContactBridge(R,world,ball,INITIAL_PLAYERS,{activePlayerIds:active,nativeCarryStride:true,isolatedPhysicalBodies:count===22,fullFieldNative:count===22});
+    assert.deepEqual(bridge.physicalColliderIds,INITIAL_PLAYERS.filter(p=>active.includes(p.id)).map(p=>p.id));
+    assert.equal(bridge.physicalShoeColliderCount,2*count);
+    assert.equal(world.colliders.len(),2*count+1);
+   }finally{bridge?.dispose();world.free();}
+  }
+ }
+});
+
+test('ME-01-QA U-01E4: first-time recovery follows only the authenticated physical striking foot',()=>{
+ for(const team of ['home','away'])for(const foot of ['left','right'])for(const direction of [-1,1]){
+  const actorId=team+'-10',pose={x:team==='home'?30:-30,y:direction*.1,z:.09},ballPosition={x:pose.x,y:0,z:.11};
+  const pair={actorId,independentColliders:2,exclusivePhysicalStart:true,started:[foot],active:[foot],exclusiveFootPosition:pose};
+  const contact={started:[actorId],active:[actorId],nativePairedFeet:{[actorId]:pair}};
+  const plan=planNativeFirstTimeFootRecovery({contact,actorId,ballPosition});
+  assert.deepEqual(plan,{foot,direction});
+  assert.equal(planNativeFirstTimeFootRecovery({contact:{...contact,nativePairedFeet:{[actorId]:{...pair,active:['left','right']}}},actorId,ballPosition}),null);
+  assert.equal(planNativeFirstTimeFootRecovery({contact:{...contact,nativePairedFeet:{[actorId]:{...pair,exclusiveFootPosition:null}}},actorId,ballPosition}),null);
+  let prev=pose;
+  for(let age=1;age<=6;age++){
+   const target=nativeFirstTimeRecoveryTarget(pose,foot,plan,age);
+   assert.equal(target.x,pose.x);assert.equal(target.z,pose.z);
+   assert.ok(Math.abs(target.y-prev.y)<=.100000001);
+   assert.equal(nativeFirstTimeRecoveryTarget(pose,foot==='left'?'right':'left',plan,age),pose);
+   prev=target;
+  }
+  assert.deepEqual(prev,pose);
+  assert.equal(nativeFirstTimeRecoveryTarget(pose,foot,plan,7),pose);
+ }
+});
+
+test('ME-01-QA U-01E5a: common native material with explicit archived carry exception',()=>{
+ const normal=nativeBallGroundContactProfile(),archived=nativeBallGroundContactProfile(true);
+ assert.deepEqual(normal,{groundRestitution:.62,ballRestitution:.62,groundFriction:.65,ballFriction:.45});
+ assert.deepEqual(archived,{...normal,groundRestitution:0,ballRestitution:0});
+ assert.throws(()=>nativeBallGroundContactProfile('carry-solo'),/Boolean/);
+ const standard=nativeShoeContactProfile();
+ assert.deepEqual(nativeShoeContactProfile({researchScale:true}),standard);
+ const old=nativeShoeContactProfile({legacyGround:true});
+ assert.equal(old.restitution,0);assert.equal(old.halfHeightM,.015);
+ for(const widthScale of [.9,1,1.1])for(const lengthScale of [.9,1,1.05,1.075,1.1]){
+  const scaled=nativeShoeContactProfile({researchScale:true,widthScale,lengthScale});
+  assert.deepEqual(scaled,{...standard,halfWidthM:standard.halfWidthM*widthScale,halfLengthM:standard.halfLengthM*lengthScale});
+ }
+ assert.throws(()=>nativeShoeContactProfile({widthScale:1.1}),/geometry/);
+});
+
+test('ME-01-QA U-01E5b: current isolated duels use paired shoes; archive is explicit', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away'])for(const directedDribble of [false,true])for(const historicalCarryPhysics of [false,true]){
+  const lab=createControlledActionLab(R,'dribble-1v1',{shotSide,directedDribble,bodyGuardEnabled:directedDribble,historicalCarryPhysics});
+  try{
+   const first=lab.snapshot(),next=lab.step();
+   for(const frame of [first,next]){
+    assert.equal(frame.physicalShoeColliderCount,historicalCarryPhysics?2:4);
+    assert.equal(frame.nativeContactMaterial.historicalCarryPhysics,historicalCarryPhysics);
+    assert.equal(frame.nativeContactMaterial.ballRestitution,historicalCarryPhysics?0:.62);
+    assert.equal(frame.nativeContactMaterial.shoe.restitution,historicalCarryPhysics?0:.12);
+    assert.equal(frame.smallSidedParticipants.length,2);
+   }
+  }finally{lab.dispose();}
+ }
+});
+
+test('ME-01-QA U-01F7: paired carry diagnostic is a read-only projection of actual foot evidence',()=>{
+ for(const team of ['home','away'])for(const foot of ['left','right']){
+  const id=team+'-10',ids=[id];
+  const pair=Object.freeze({actorId:id,independentColliders:2,started:[foot],active:[foot],ended:[],exclusivePhysicalStart:true});
+  const readout=nativePairedCarryReadout(pair,{actorId:id,independentColliders:2,nativeObservedGaitFrequencyHz:2,exclusivePhysicalStart:false});
+  assert.equal(readout.started,pair.started);assert.equal(readout.active,pair.active);
+  assert.equal(readout.exclusivePhysicalStart,true);
+  assert.equal(readout.source,'rapier-physical-collider-events');assert.ok(Object.isFrozen(readout));
+  assert.equal(hasExclusiveNativeShoeStart({started:ids,active:ids,nativePairedFeet:{[id]:pair},nativeSoloFeet:readout},id),true);
+  assert.equal(hasExclusiveNativeShoeStart({started:ids,active:ids,nativePairedFeet:{[id]:{...pair,active:['left','right']}},nativeSoloFeet:readout},id),false);
+  assert.throws(()=>nativePairedCarryReadout(null,{actorId:id}),/Actual paired/);
+ }
+});
+
+import {nativeActionCooldownTicks} from '../src/player-ball-uniform-autonomous-action.mjs';
+import {nativeTimelineOnsetMotion} from '../src/player-foot-contact-timeline.mjs';
+
+test('ME-01-QA U-01F7b: common paired cooldown and actual foot trajectory evidence',()=>{
+ for(const situationId of ['carry-solo','dribble-1v1',null]){
+  const isolatedDribbleContext=situationId?{situationId}:null;
+  assert.equal(nativeActionCooldownTicks({pairedPhysicalSource:true,isolatedDribbleContext}),12);
+  assert.equal(nativeActionCooldownTicks({pairedPhysicalSource:false,isolatedDribbleContext}),situationId?4:12);
+ }
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,id=team+'-10';
+  const ball={position:{x:dir,y:0},velocity:{x:0,y:0}};
+  const before={x:0,y:0},after={x:dir*.1,y:0};
+  const approaching=nativeTimelineOnsetMotion(ball,before,after,id);
+  const separating=nativeTimelineOnsetMotion(ball,before,{x:-dir*.1,y:0},id);
+  assert.ok(Math.abs(approaching.closingSpeedMps-6)<1e-9);
+  assert.equal(approaching.separatingSpeedMps,0);
+  assert.ok(Math.abs(separating.separatingSpeedMps-6)<1e-9);
+  assert.equal(separating.closingSpeedMps,0);
+  assert.equal(nativeTimelineOnsetMotion(ball,null,after,id).relativeSpeedMps,null);
+  assert.equal(nativeTimelineOnsetMotion(ball,before,null,id).geometry,'ambiguous-native-feet');
+ }
+});
+
+// Real paired contact liveness at the original elementary exercise start
+// gaps. Reflection changes the leading anatomical foot, never the gate.
+test('ME-01-QA U-03b: shared neutral stance produces exclusive real mirrored shoe START',{timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const team of ['home','away'])for(const gap of [.28,.30,.35]){
+  const dir=team==='home'?1:-1,id=team+'-10';
+  const actor=INITIAL_PLAYERS.find(p=>p.id===id);
+  const neutral=nativeNeutralShoePositions(actor);
+  assert.equal(neutral.leadFoot,dir===1?'right':'left');
+  assert.deepEqual(footProxyTransform(neutral[neutral.leadFoot]),footProxyTransform(actor));
+  const support=footProxyTransform(neutral[neutral.leadFoot==='left'?'right':'left']);
+  const origin={x:actor.x+dir*gap,y:actor.y,z:BALL_RADIUS};
+  assert.ok(Math.hypot(origin.x-support.x,origin.y-support.y)>BALL_RADIUS+Math.hypot(FOOT_CONTACT_HALF_LENGTH_M,FOOT_CONTACT_HALF_WIDTH_M)+FOOT_CONTACT_ROUNDING_M);
+  const world=new R.World({x:0,y:0,z:0});world.timestep=PLAYER_DT;
+  let bridge;
+  try{
+   const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(origin.x,origin.y,origin.z).setCcdEnabled(true));
+   const collider=world.createCollider(R.ColliderDesc.ball(BALL_RADIUS).setMass(BALL_MASS_KG),body);
+   bridge=createPrivateRapierFootContactBridge(R,world,collider,INITIAL_PLAYERS,{activePlayerIds:[id],nativeCarryStride:true,isolatedPhysicalBodies:true});
+   const sample=()=>({position:{...body.translation()},velocity:{...body.linvel()}});
+   const prior=sample();
+   bridge.prepare({version:PLAYER_VERSION,tick:1,timeS:PLAYER_DT,players:INITIAL_PLAYERS},1,prior);
+   world.step(bridge.eventQueue);
+   const {collision,timeline,solver}=bridge.observe(1,prior,sample());
+   assert.equal(bridge.physicalShoeColliderCount,2);
+   assert.deepEqual(collision.started,[id]);assert.deepEqual(collision.active,[id]);
+   assert.equal(hasExclusiveNativeShoeStart(collision,id),true);
+   assert.deepEqual(collision.nativePairedFeet[id].started,[neutral.leadFoot]);
+   assert.deepEqual(collision.nativePairedFeet[id].active,[neutral.leadFoot]);
+   assert.equal(timeline.onsets[0].contactFoot,neutral.leadFoot);
+   assert.ok(solver.pairs.some(p=>p.id===id&&p.beganThisTick&&p.manifolds.some(m=>m.solverContacts>0)));
+  }finally{bridge?.dispose();world.free();}
+ }
+});
+
+test('ME-01-QA U-03c: first-time paired recovery chooses side of actual outgoing trajectory',()=>{
+ for(const dir of [1,-1])for(const lateral of [1,-1]){
+  const id=dir===1?'home-10':'away-10',foot=dir===1?'right':'left';
+  const contact={started:[id],active:[id],nativePairedFeet:{[id]:{actorId:id,independentColliders:2,exclusivePhysicalStart:true,started:[foot],active:[foot],exclusiveFootPosition:{x:dir*.20,y:lateral*.02,z:.09}}}};
+  const ballPosition={x:0,y:0,z:.11},ballVelocity={x:dir*20,y:lateral*8,z:0};
+  const legacy=planNativeFirstTimeFootRecovery({contact,actorId:id,ballPosition});
+  const plan=planNativeFirstTimeFootRecovery({contact,actorId:id,ballPosition,ballVelocity});
+  assert.equal(legacy.direction,lateral);assert.equal(plan.direction,-lateral);assert.equal(plan.foot,foot);
+  let prev={x:0,y:0};
+  for(let age=1;age<=6;age++){
+   const next=nativeFirstTimeRecoveryTarget({x:0,y:0},foot,plan,age);
+   assert.ok(Math.hypot(next.x-prev.x,next.y-prev.y)<=.100000001);
+   assert.equal(nativeFirstTimeRecoveryTarget({x:0,y:0},foot==='left'?'right':'left',plan,age).y,0);
+   prev=next;
+  }
+  assert.deepEqual(prev,{x:0,y:0});
+  assert.equal(planNativeFirstTimeFootRecovery({contact,actorId:id,ballPosition,ballVelocity:{x:NaN,y:0}}),null);
+ }
+});
+
+test('ME-01-QA U-04b: neutral receiving shoe follows bounded actual low descending delivery',()=>{
+ for(const dir of [1,-1])for(const lateral of [1,-1]){
+  const actor={x:dir*40,y:4,facingRad:dir===1?0:Math.PI};
+  const stance=nativeNeutralShoePositions(actor),pose=stance[stance.leadFoot];
+  const velocity={x:dir*8,y:lateral*14,z:-5};
+  const ball={position:{x:actor.x-dir*.3,y:actor.y-lateral*.5,z:.5},velocity};
+  const target=nativeLowDeliveryShoeTarget(pose,actor,ball);
+  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.12)<1e-10);
+  assert.ok((target.x-pose.x)*velocity.x+(target.y-pose.y)*velocity.y>0);
+  assert.equal(target.facingRad,pose.facingRad);
+  const shallow=nativeLowDeliveryShoeTarget(pose,actor,{...ball,velocity:{...velocity,z:-1}});
+  assert.ok(Math.abs(Math.hypot(shallow.x-pose.x,shallow.y-pose.y)-.06)<1e-10);
+  for(const patch of [{position:{...ball.position,z:.11}},{position:{...ball.position,z:1.35}},{velocity:{...velocity,z:2}},{velocity:{x:.1,y:.1,z:-1}},{position:{...ball.position,y:actor.y+3}}])
+   assert.equal(nativeLowDeliveryShoeTarget(pose,actor,{...ball,...patch}),pose);
+ }
+});
+
+test('ME-01 shared neutral stance clears a nearby planted shoe without altering the striking foot',()=>{
+ const profile=nativeShoeContactProfile(),radius=.11;
+ for(const dir of [1,-1]){
+  const actor={x:dir*30,y:2,facingRad:dir===1?0:Math.PI};
+  const original=nativeNeutralShoePositions(actor),other=original.leadFoot==='left'?'right':'left';
+  const support=footProxyTransform(original[other]);
+  const ball={x:support.x+dir*.13,y:support.y,z:.11};
+  const revised=nativeNeutralShoePositions(actor,ball,profile,radius);
+  assert.deepEqual(revised[original.leadFoot],original[original.leadFoot]);
+  assert.equal(revised.leadFoot,original.leadFoot);
+  const next=footProxyTransform(revised[other]);
+  assert.ok((support.x-next.x)*dir>0);
+  assert.ok(Math.hypot(next.x-support.x,next.y-support.y)<=.14+1e-9);
+  assert.ok(Math.abs(ball.x-next.x)>profile.halfLengthM+radius+profile.roundingM);
+  assert.deepEqual(nativeNeutralShoePositions(actor,{...ball,z:2},profile,radius),original);
+ }
+});
+
+test('ME-01 shared carry begins from planted stance only for a close stationary ground-ball start',()=>{
+ const initial={observedSpeedMps:.10,observedBallSpeedMps:0,observedAheadM:.2574839094560593,observedLateralM:.026334599917754532};
+ assert.equal(nativeCarryStartsWithNeutralStance(initial),true);
+ assert.equal(nativeCarryStartsWithNeutralStance({...initial,observedLateralM:-initial.observedLateralM}),true);
+ for(const patch of [{observedAheadM:.51},{observedAheadM:-.01},{observedLateralM:.40},{observedSpeedMps:.36},{observedBallSpeedMps:.36},{observedBallSpeedMps:NaN}])
+  assert.equal(nativeCarryStartsWithNeutralStance({...initial,...patch}),false);
+ assert.equal(nativeCarryStartsWithNeutralStance(null),false);
+});
+
+
+test('ME-01 neutral support clears measured close-start geometry in both directions',()=>{
+ const profile=nativeShoeContactProfile(),radius=.11;
+ for(const dir of [1,-1]){
+  const actor={x:dir*32.63944230173715,y:-.9901461902540177,facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*32.896926211193204,y:-.9638115903362632,z:.11};
+  const neutral=nativeNeutralShoePositions(actor),support=neutral.leadFoot==='left'?'right':'left';
+  const corrected=nativeNeutralShoePositions(actor,ball,profile,radius);
+  assert.equal(corrected.leadFoot,neutral.leadFoot);
+  assert.deepEqual(corrected[neutral.leadFoot],neutral[neutral.leadFoot]);
+  const original=footProxyTransform(neutral[support]),next=footProxyTransform(corrected[support]);
+  assert.ok((original.x-next.x)*dir>0);
+  assert.ok(Math.hypot(next.x-original.x,next.y-original.y)<=.14+1e-9);
+  assert.ok(Math.abs(ball.x-next.x)>=profile.halfLengthM+radius+profile.roundingM+.034);
+  assert.deepEqual(nativeNeutralShoePositions(actor,{...ball,z:2},profile,radius),neutral);
+ }
+});
+
+
+test('ME-01 fast descending reception widens only the support shoe in advance',()=>{
+ for(const dir of [1,-1]){
+  const actor={x:dir*42,y:4,facingRad:dir===1?2.1112158270654806:Math.PI-2.1112158270654806};
+  const stance=nativeNeutralShoePositions(actor),other=stance.leadFoot==='left'?'right':'left';
+  const v={x:dir*8.6,y:-14.2,z:-6.3},z=1.5,eta=(v.z+Math.sqrt(v.z*v.z+19.62*(z-.25)))/9.81;
+  const ball={position:{x:actor.x-v.x*eta,y:actor.y-v.y*eta,z},velocity:v};
+  const wide=nativeLowDeliverySupportStance(stance,actor,ball);
+  assert.equal(wide[stance.leadFoot],stance[stance.leadFoot]);
+  assert.ok(Math.abs(Math.hypot(wide[other].x-stance[other].x,wide[other].y-stance[other].y)-.24)<1e-9);
+  assert.equal(wide[other].facingRad,stance[other].facingRad);
+  assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,velocity:{...v,z:2}}),stance);
+  assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,position:{...ball.position,x:ball.position.x+4}}),stance);
+  assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,position:{...ball.position,z:.11}}),stance);
+ }
+});
+
+
+test('ME-01 receiving support recovers only while the outgoing low ball remains nearby',()=>{
+ for(const dir of [1,-1]){
+  const player={x:dir*42,y:4},ball={position:{x:player.x+dir*.4,y:4,z:.24}};
+  const args={until:100,tick:80,player,ball};
+  assert.equal(nativeReceivingSupportRecovery(args),true);
+  assert.equal(nativeReceivingSupportRecovery({...args,tick:101}),false);
+  assert.equal(nativeReceivingSupportRecovery({...args,ball:{position:{...ball.position,x:player.x+dir*.9}}}),false);
+  assert.equal(nativeReceivingSupportRecovery({...args,ball:{position:{...ball.position,z:1.2}}}),false);
+ }
+});
+
+
+test('ME-01 receiving recovery chooses a support step away from the outgoing path',()=>{
+ for(const dir of [1,-1]){
+  const p={x:dir*39.71042854199186,y:8.31368911638856,facingRad:dir===1?1.8678380217162316:Math.PI-1.8678380217162316};
+  const stance=nativeNeutralShoePositions(p),other=stance.leadFoot==='left'?'right':'left';
+  const wide=nativeWidenedReceivingSupport(stance,p),pose=footProxyTransform(wide[other]);
+  const ball={position:{x:pose.x-dir*.15,y:pose.y-.07,z:.2},velocity:{x:dir*1.05,y:-.28,z:0}};
+  const next=nativeWidenedReceivingSupport(stance,p,ball),q=footProxyTransform(next[other]);
+  assert.equal(next[stance.leadFoot],stance[stance.leadFoot]);
+  assert.ok(Math.abs(Math.hypot(q.x-pose.x,q.y-pose.y)-.18)<1e-9);
+  const speed=Math.hypot(ball.velocity.x,ball.velocity.y),along=Math.max(0,Math.min(.5,((pose.x-ball.position.x)*ball.velocity.x+(pose.y-ball.position.y)*ball.velocity.y)/(speed*speed)));
+  const tx=ball.position.x+ball.velocity.x*along,ty=ball.position.y+ball.velocity.y*along;
+  assert.ok(Math.hypot(q.x-tx,q.y-ty)>Math.hypot(pose.x-tx,pose.y-ty));
+  assert.deepEqual(nativeWidenedReceivingSupport(stance,p,{...ball,velocity:{x:dir*12,y:-10,z:-5}}),wide);
  }
 });
