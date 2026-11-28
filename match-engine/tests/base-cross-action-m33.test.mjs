@@ -155,7 +155,10 @@ test('CROSS-01 isolated native lofted cross measures first low arrival for both 
      assert.equal(frame.action,null,'no second football action');
      assert.equal(cushion.actualPhysicsImpulseApplied,true);
      assert.deepEqual(frame.ball.velocity,cushion.realPostBallVelocity);
-    }else if(cushion)assert.equal(cushion,firstTouch,'only one first-touch impulse');
+    }else if(cushion){
+     assert.equal(cushion,firstTouch,'only one first-touch impulse');
+     if(frame.starts.length&&frame.physicsTick-cushion.tick<=120)process.stdout.write('ME_628_CROSS_FOLLOW_CONTACT '+JSON.stringify({side,variantIndex,tick:frame.physicsTick,starts:frame.starts,feet:frame.nativePairedFootEvidence,ball:frame.ball})+'\n');
+    }
     if(frame.action){
      count++;
      assert.equal(frame.action.action,'cross');

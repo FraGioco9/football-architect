@@ -15,7 +15,7 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
  validateFootContactFrame} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
-import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
+import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence,FOOT_SOLVER_EVIDENCE_VERSION}
@@ -419,7 +419,7 @@ test('ME-01-QA U-04b: neutral receiving shoe follows bounded actual low descendi
   const velocity={x:dir*8,y:lateral*14,z:-5};
   const ball={position:{x:actor.x-dir*.3,y:actor.y-lateral*.5,z:.5},velocity};
   const target=nativeLowDeliveryShoeTarget(pose,actor,ball);
-  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.12)<1e-10);
+  assert.ok(Math.abs(Math.hypot(target.x-pose.x,target.y-pose.y)-.03)<1e-10);
   assert.ok((target.x-pose.x)*velocity.x+(target.y-pose.y)*velocity.y>0);
   assert.equal(target.facingRad,pose.facingRad);
   const shallow=nativeLowDeliveryShoeTarget(pose,actor,{...ball,velocity:{...velocity,z:-1}});
@@ -488,5 +488,17 @@ test('ME-01 fast descending reception widens only the support shoe in advance',(
   assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,velocity:{...v,z:2}}),stance);
   assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,position:{...ball.position,x:ball.position.x+4}}),stance);
   assert.equal(nativeLowDeliverySupportStance(stance,actor,{...ball,position:{...ball.position,z:.11}}),stance);
+ }
+});
+
+
+test('ME-01 receiving support recovers only while the outgoing low ball remains nearby',()=>{
+ for(const dir of [1,-1]){
+  const player={x:dir*42,y:4},ball={position:{x:player.x+dir*.4,y:4,z:.24}};
+  const args={until:100,tick:80,player,ball};
+  assert.equal(nativeReceivingSupportRecovery(args),true);
+  assert.equal(nativeReceivingSupportRecovery({...args,tick:101}),false);
+  assert.equal(nativeReceivingSupportRecovery({...args,ball:{position:{...ball.position,x:player.x+dir*.9}}}),false);
+  assert.equal(nativeReceivingSupportRecovery({...args,ball:{position:{...ball.position,z:1.2}}}),false);
  }
 });

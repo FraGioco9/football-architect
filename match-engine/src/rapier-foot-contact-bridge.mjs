@@ -215,7 +215,10 @@ export function nativeLowDeliveryShoeTarget(pose,player,ball){
     Math.hypot(p.x-player.x,p.y-player.y)>1.25)return pose;
  // Move with the inbound ball, leaving the supporting foot unchanged.
  // Existing per-tick whole-shoe and lateral motion limits still apply.
- const travel=speed>=8&&v.z<=-3?0.12:0.06;
+ // A steep delivery already carries substantial speed into the shoe.
+ // Meet it nearer the normal stance; excessive withdrawal delays the
+ // first physical control and pushes the ball beyond the receiver.
+ const travel=speed>=8&&v.z<=-3?0.03:0.06;
  return Object.freeze({...pose,x:pose.x+v.x/speed*travel,y:pose.y+v.y/speed*travel});
 }
 
@@ -230,10 +233,22 @@ export function nativeLowDeliverySupportStance(stance,player,ball){
  if(delta<0)return stance;
  const eta=Math.max(0,(v.z+Math.sqrt(delta))/9.81);
  if(eta>.28||Math.hypot(p.x+v.x*eta-player.x,p.y+v.y*eta-player.y)>.85)return stance;
+ return nativeWidenedReceivingSupport(stance,player);
+}
+// Keep the real supporting shoe clear during the first-touch recovery,
+// not just during the inbound flight. Return to ordinary stance when
+// the outgoing ball is clear or the bounded recovery interval expires.
+function nativeWidenedReceivingSupport(stance,player){
  const support=stance.leadFoot==='left'?'right':'left';
  const foot=stance[support],side=support==='left'?1:-1;
  const offset=.24,c=Math.cos(player.facingRad),sn=Math.sin(player.facingRad);
  return Object.freeze({...stance,[support]:Object.freeze({...foot,x:foot.x-side*offset*sn,y:foot.y+side*offset*c})});
+}
+export function nativeReceivingSupportRecovery({until=0,tick,player,ball}={}){
+ const p=ball?.position;
+ return Number.isSafeInteger(until)&&Number.isSafeInteger(tick)&&tick<=until&&
+  [p?.x,p?.y,p?.z,player?.x,player?.y].every(Number.isFinite)&&
+  p.z<=.65&&Math.hypot(p.x-player.x,p.y-player.y)<=.85;
 }
 
 // When a player is already standing at a nearly stationary reachable ball,
@@ -492,7 +507,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    .setTranslation(pose.x,pose.y,pose.z).setRotation(pose.rotation));
   const collider=world.createCollider(shoeColliderDesc(p.id===carryReadoutId?soloShoeProfile:baseShoeProfile).setCollisionGroups(0x00010001),body);
   idsByCollider.set(collider.handle,Object.freeze({id:p.id,foot:'right'}));
-  nativePairs.set(p.id,{body,collider,actual,active:new Set()});
+  nativePairs.set(p.id,{body,collider,actual,active:new Set(),receivingSupportUntil:0});
  }
  const timeline=createFootContactTimeline(stagedFeet);
  let positions=Object.freeze(initialPlayers.map(p=>
@@ -637,8 +652,21 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     if(p.id===pairedCarryReadoutId)lastGaitFrequencyHz=gait?.frequencyHz??null;
     const plantedStart=nativeCarryStartsWithNeutralStance(gait);
     const neutral=pairGeometry(p,plantedStart?null:gait,[...pair.active],preStepBall.position);
-    const desired=gait===null&&p.role!=='goalkeeper'&&pair.active.size===0?
-     nativeLowDeliverySupportStance(Object.freeze({...neutral,[neutral.leadFoot]:nativeLowDeliveryShoeTarget(neutral[neutral.leadFoot],p,preStepBall)}),p,preStepBall):neutral;
+    let desired=neutral;
+    if(gait===null&&p.role!=='goalkeeper'){
+     const leadTarget=pair.active.size===0?nativeLowDeliveryShoeTarget(neutral[neutral.leadFoot],p,preStepBall):neutral[neutral.leadFoot];
+     const leadStance=Object.freeze({...neutral,[neutral.leadFoot]:leadTarget});
+     const approach=pair.active.size===0?nativeLowDeliverySupportStance(leadStance,p,preStepBall):leadStance;
+     if(approach!==leadStance){
+      pair.receivingSupportUntil=nextTick+48;
+      desired=approach;
+     }else if(nativeReceivingSupportRecovery({until:pair.receivingSupportUntil,tick:nextTick,player:p,ball:preStepBall})){
+      desired=nativeWidenedReceivingSupport(leadStance,p);
+     }else{
+      pair.receivingSupportUntil=0;
+      desired=leadStance;
+     }
+    }else pair.receivingSupportUntil=0;
     const recovering=releasePreviousNativePose!==null&&p.id===firstTimeShotReleaseId;
     const age=recovering?nextTick-shotRelease.strikeTick:0;
     const leftTarget=recovering?nativeFirstTimeRecoveryTarget(desired.left,'left',shotRelease,age):desired.left;
