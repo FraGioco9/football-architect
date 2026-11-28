@@ -975,3 +975,12 @@ test('#822 mobile Contract reserves identical full-width rows and column tracks 
  assert.doesNotMatch(mobile,/aria-busy|data-state|:has\(/,'no content-dependent mobile width');
  assert.match(css,/\.app-player-contract-crest\.app-world-club-crest-placeholder\{flex:0 0 24px;width:24px;height:24px;min-width:24px\}/);
 });
+
+test('#822 mobile Signed on tooltip button cannot enlarge the row compared with its skeleton',()=>{
+ const css=read('assets/player-detail.css');
+ const mobile=css.slice(css.lastIndexOf('@media(max-width:760px)'),css.lastIndexOf('@media(max-width:620px)'));
+ assert.match(css,/\.app-player-contract-date-trigger\.app-player-stats-header-trigger\{[^}]*width:auto;min-width:0;max-width:100%;height:24px;min-height:24px;max-height:24px;padding:0;margin:0;border:0/);
+ assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line\{height:48px;min-height:48px;max-height:48px\}/);
+ assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line dd\{height:24px;min-height:24px;max-height:24px;font-size:13px\}/);
+ assert.match(mobile,/\.app-player-contract-grid>\.app-panel>dl:last-child>\.app-player-detail-info-line:last-child\{height:34px;min-height:34px;max-height:34px\}/);
+});
