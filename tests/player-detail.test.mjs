@@ -963,3 +963,15 @@ test('#822 mobile Contract uses fixed breakpoint for all canonical compact club 
  assert.match(css,/\.app-player-contract-grid>\.app-panel\{padding-inline:12px\}/);
  assert.match(css,/@media\(max-width:620px\)\{\s*\.app-player-detail-contract \.app-player-detail-info-line \[data-contract-value="signed"\] \.app-skeleton-bar\{width:94px\}/);
 });
+
+test('#822 mobile Contract reserves identical full-width rows and column tracks for every data state',()=>{
+ const css=read('assets/player-detail.css');
+ const mobile=css.slice(css.lastIndexOf('@media(max-width:760px)'),css.lastIndexOf('@media(max-width:620px)'));
+ assert.match(mobile,/\.app-player-detail-contract,\.app-player-contract-grid,\.app-player-contract-grid>\.app-panel,\s*\.app-player-contract-grid \.app-player-detail-info-list,\.app-player-detail-contract \.app-player-detail-info-line\{\s*box-sizing:border-box;width:100%;min-width:0;max-width:100%;justify-self:stretch/);
+ assert.match(mobile,/\.app-player-contract-grid \.app-player-detail-info-list\{grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line\{grid-template-columns:minmax\(0,1\.05fr\) minmax\(0,1fr\);gap:6px\}/);
+ assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line dt,\.app-player-detail-contract \.app-player-detail-info-line dd\{\s*box-sizing:border-box;width:100%;min-width:0;max-width:100%;justify-self:stretch/);
+ assert.match(mobile,/dd \.app-skeleton-bar\{flex:0 1 auto;min-width:0;max-width:100%\}/);
+ assert.doesNotMatch(mobile,/aria-busy|data-state|:has\(/,'no content-dependent mobile width');
+ assert.match(css,/\.app-player-contract-crest\.app-world-club-crest-placeholder\{flex:0 0 24px;width:24px;height:24px;min-width:24px\}/);
+});
