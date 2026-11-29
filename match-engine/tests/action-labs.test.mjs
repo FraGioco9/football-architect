@@ -813,12 +813,14 @@ test('ME-02 solver-only Carry requires current intent, exclusive START and measu
 test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and additional impulses', {timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  let contacts=0,carries=0,passive=0;
- for(const shotSide of ['home','away'])for(const soloCarryLockedPhase of ['control','moderate','sprint']){
-  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,nativeFixedCarryResearch:true,soloCarryLockedPhase,...(soloCarryLockedPhase==='sprint'?{soloSprintActiveFootReleaseM:.06,soloSprintPursuitLeadM:.25}:{})});
+ for(const mode of ['shared','research'])for(const shotSide of ['home','away'])for(const soloCarryLockedPhase of ['control','moderate','sprint']){
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,soloCarryLockedPhase,...(mode==='research'?{nativeFixedCarryResearch:true,...(soloCarryLockedPhase==='sprint'?{soloSprintActiveFootReleaseM:.06,soloSprintPursuitLeadM:.25}:{})}:{})});
   try{
    const id=shotSide+'-10';
    let count=0,solverOnly=0,starts=0,passiveStarts=0,solverSum=0,manifoldOnlySum=0,manifoldOnlyCount=0,additionalSum=0,previousTouch=null,gapSum=0,distanceSum=0,intervals=0;
-   const contactTrace=[];let lastStart=null;
+   const contactTrace=[];let lastStart=null,lastApplied=null;
+   assert.equal(lab.snapshot().sharedLockedCarry===true,mode==='shared');
+   assert.equal(lab.snapshot().nativeFixedCarryResearch===true,mode==='research');
    for(let i=0;i<180;i++){
     const f=lab.step(),rows=projectPerformedLabActions(f,lab.focus);
     const applied=f.action?.action==='carry'&&f.action.tick===f.physicsTick&&f.action.appliedByRapier===true&&f.action.actualPhysicsImpulseApplied===true;
@@ -827,7 +829,16 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
     assert.equal(effective.length,applied||solver.length?1:0);
     assert.equal(rows.filter(e=>e.kind==='ball-contact').length,start&&!effective.length?1:0);
     if(solver.length){const s=solver[0];assert.ok(start&&!applied&&(s.solverImpulseEstimateNs>0||s.manifoldNormalImpulseSumNs>0));if(s.solverImpulseEstimateNs!==null)solverSum+=s.solverImpulseEstimateNs;else{manifoldOnlySum+=s.manifoldNormalImpulseSumNs;manifoldOnlyCount++;}solverOnly++;}
-    if(applied)additionalSum+=Math.hypot(...Object.values(f.action.impulseNs));
+    if(applied){
+     additionalSum+=Math.hypot(...Object.values(f.action.impulseNs));
+     if(mode==='shared'){
+      assert.equal(f.action.nativeShoeContactVerified,true);
+      assert.equal(f.action.nativeFixedPhaseCalibration,undefined);
+      assert.equal(f.action.actionSource,'internal-uniform-22-player-ai');
+      if(lastApplied!==null)assert.ok(f.physicsTick-lastApplied>=18,'shared extra-impulse cadence');
+     }
+     lastApplied=f.physicsTick;
+    }
     const pair=f.nativePairedFootEvidence?.[id];
     if(start)lastStart=f.physicsTick;
     if(soloCarryLockedPhase==='control'&&(start||pair?.active?.length&&lastStart!==null&&f.physicsTick-lastStart<=3)){
@@ -849,8 +860,8 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
    assert.equal(m.solverOnlyCarryTouches,solverOnly);
    if(intervals)assert.ok(Math.abs(m.meanEffectiveTouchGapS-gapSum/intervals)<1e-9);else assert.equal(m.meanEffectiveTouchGapS,null);
    contacts+=starts;carries+=count;passive+=passiveStarts;
-   if(contactTrace.length)console.log('ME-02 Control contact trace '+JSON.stringify({shotSide,contactTrace}));
-   console.log('ME-02 Carry cadence '+JSON.stringify({shotSide,phase:soloCarryLockedPhase,seconds:3,starts,additionalImpulses:count,solverOnly,passiveStarts,effectiveTouches:count+solverOnly,meanIntervalS:intervals?gapSum/intervals:null,meanTouchDisplacementM:intervals?distanceSum/intervals:null,meanGapM:m?.meanGapM,peakBallSpeedMps:m?.peakBallSpeedMps,solverOnlyEstimatedImpulseSumNs:solverSum,manifoldOnlyCount,manifoldOnlyNormalImpulseSumNs:manifoldOnlySum,additionalImpulseSumNs:additionalSum}));
+   if(contactTrace.length)console.log('ME-02 Control contact trace '+JSON.stringify({mode,shotSide,contactTrace}));
+   console.log('ME-02 Carry cadence '+JSON.stringify({mode,shotSide,phase:soloCarryLockedPhase,seconds:3,starts,additionalImpulses:count,solverOnly,passiveStarts,effectiveTouches:count+solverOnly,meanIntervalS:intervals?gapSum/intervals:null,meanTouchDisplacementM:intervals?distanceSum/intervals:null,meanGapM:m?.meanGapM,peakBallSpeedMps:m?.peakBallSpeedMps,solverOnlyEstimatedImpulseSumNs:solverSum,manifoldOnlyCount,manifoldOnlyNormalImpulseSumNs:manifoldOnlySum,additionalImpulseSumNs:additionalSum}));
   }finally{lab.dispose();}
  }
  assert.ok(contacts>0&&carries>0);

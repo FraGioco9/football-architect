@@ -308,21 +308,9 @@ function restart() {
       createControlledActionLab(rapier,id,{shotSide:side,
        variantIndex:activeVariantIndex,shotProfile:activeScene.shotProfile??'power',firstTimeShot:activeScene.firstTimeShot===true,
        ...resolveInlineActionLabOptions(id,{archiveMode,duelTackleProfile:activeScene.duelTackleProfile??'mixed'}),
-       // Visible fixed Carry now runs in a long open-space native research
-       // runway. Only actual same-world Rapier shoe STARTs authorize a push.
-       // Leave the original ordinary 22-player physics unmodified.
+       // Current Carry varies only starting state, requested phase and
+       // attributes, not research impulse or stride overrides.
        carryRunwayStart:id==='carry-solo',
-       nativeFixedCarryResearch:id==='carry-solo',
-       // Two real Rapier shoes: after a genuine collision, the active
-       // shoe clears laterally within the 60Hz physical motion caps.
-       // Adopted only for locked Sprint in this DEV Action LAB.
-       soloSprintActiveFootReleaseM:id==='carry-solo'&&
-        activeScene.soloCarryLockedPhase==='sprint'?0.06:0,
-       // The canonical runner looks farther ahead only while the original
-       // Rapier ball is still ahead; touch impulses and shoe cadence stay.
-       soloSprintPursuitLeadM:id==='carry-solo'&&
-        activeScene.soloCarryLockedPhase==='sprint'?0.25:0,
-       // Rejected long-stride remains research-only.
        soloCarryLockedPhase:activeScene.soloCarryLockedPhase??null,
        soloCarryPlayerAttributes:activeScene.soloCarryLockedPhase?
         uniformSoloCarryAttributes(Number(byId('me-inline-rating').value)):null}):
@@ -625,7 +613,7 @@ function render() {
         (f.shotSoloAudit.crossing?' · '+(f.shotSoloAudit.crossing.goal?'goal':'miss')+
          ' · flight '+fmt(f.shotSoloAudit.crossing.timeS)+' s'+
          ' · lateral error '+fmt(f.shotSoloAudit.crossing.lateralErrorM)+' m':''):'')+
-      (f.nativeFixedCarryResearch?' · Native Carry · real two-shoe Rapier START required':'')+
+      (f.sharedLockedCarry?' · Shared native Carry · real two-shoe Rapier START required':f.nativeFixedCarryResearch?' · Native Carry · real two-shoe Rapier START required':'')+
       (f.soloSprintActiveFootReleaseM===0.06?
        ' · native active-foot release 6 cm (DEV Sprint only)':'')+
       (f.soloSprintPursuitLeadM===0.25?
@@ -639,7 +627,7 @@ function render() {
        ' · player '+fmtKmh(f.soloCarryPhase.playerSpeedMps)+' km/h'+
        ' · ball '+fmtKmh(f.soloCarryPhase.ballSpeedMps)+' km/h'+
        ' · gap '+f.soloCarryPhase.ballGapM.toFixed(2)+' m'+
-       ' · '+(f.nativeFixedCarryResearch?'native shoe-confirmed Rapier impulses ':'genuine Rapier carry impulses ')+f.soloCarryMeasurements.appliedCarryImpulses+
+       ' · '+(f.nativeFixedCarryResearch||f.sharedLockedCarry?'native shoe-confirmed Rapier impulses ':'genuine Rapier carry impulses ')+f.soloCarryMeasurements.appliedCarryImpulses+
        (f.soloCarryMeasurements?
         ' · ball forward '+f.soloCarryMeasurements.ballForwardM.toFixed(2)+' m'+
         ' · peak player '+fmtKmh(f.soloCarryMeasurements.peakPlayerSpeedMps)+' km/h'+
@@ -647,7 +635,7 @@ function render() {
         ' · mean gap '+f.soloCarryMeasurements.meanGapM.toFixed(2)+' m'+
         ' · gap >1.5m '+f.soloCarryMeasurements.observedOutOfReachTicks+' ticks'+
         ' · recoveries '+f.soloCarryMeasurements.observedRealRecoveryEpisodes+
-       (f.nativeFixedCarryResearch?
+       (f.nativeFixedCarryResearch||f.sharedLockedCarry?
          ' · effective touches '+f.soloCarryMeasurements.effectiveCarryTouches+
          ' · solver-only touches '+f.soloCarryMeasurements.solverOnlyCarryTouches+
          ' · native impulses last ≤2s '+f.soloCarryMeasurements.nativeRecent2sImpulseCount+

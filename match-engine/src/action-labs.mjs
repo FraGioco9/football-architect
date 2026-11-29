@@ -234,9 +234,10 @@ export function createControlledActionLab(RAPIER,id,{
  if((soloCarryLockedPhase!==null&&(
     !SOLO_CARRY_PHASES.includes(soloCarryLockedPhase)||
     id!=='carry-solo'||
-    !(intentDrivenSoloCarry||nativeFixedCarryResearch)))||
+    !(intentDrivenSoloCarry||nativeFixedCarryResearch||carryRunwayStart&&!historicalCarryPhysics)))||
     (soloCarryPlayerAttributes!==null&&soloCarryLockedPhase===null))
   throw new TypeError('Fixed Carry phase is available only in intentional solo DEV LAB');
+ const sharedLockedCarry=soloCarryLockedPhase!==null&&!intentDrivenSoloCarry&&!nativeFixedCarryResearch;
  const selectedCarryAttributes=soloCarryLockedPhase===null?null:
   soloCarryPlayerAttributes===null?uniformSoloCarryAttributes(50):
    validateSoloCarryAttributes(soloCarryPlayerAttributes);
@@ -564,11 +565,11 @@ export function createControlledActionLab(RAPIER,id,{
    else if(action?.action==='carry'&&interceptionAudit.phase==='intercepted')interceptionAudit=Object.freeze({...interceptionAudit,phase:'collected',carryTick:physics.tick});
    else if(interceptionAudit.phase==='flight'&&starts.includes(shotSide+'-9'))interceptionAudit=Object.freeze({...interceptionAudit,phase:'received',recipientTick:physics.tick});
   }
-  if((intentDrivenSoloCarry||nativeFixedCarryResearch)&&
+  if((intentDrivenSoloCarry||nativeFixedCarryResearch||sharedLockedCarry)&&
      action?.action==='carry'&&
      action.actualPhysicsImpulseApplied===true){
    intentCarryImpulseCount++;
-   if(nativeFixedCarryResearch&&action.nativeShoeContactVerified===true&&
+   if((nativeFixedCarryResearch||sharedLockedCarry)&&action.nativeShoeContactVerified===true&&
       foot.nativeSoloFeet?.exclusivePhysicalStart===true){
     soloReadout.nativeTouchTicks.push(physics.tick);
     soloReadout.nativeAddedImpulseSumNs+=Math.hypot(
@@ -1125,6 +1126,7 @@ export function createControlledActionLab(RAPIER,id,{
     ...(shieldAudit?{shieldAudit}:{}),
     ...(defensivePositioning?{defensivePositioning}:{}),
     ...(directedDribble?{duelTackleProfile,duelTransition:transition,defensiveSlide:playerFrame.duelSlide??null,shoulderApproach:playerFrame.duelShoulder??null,interceptionApproach:playerFrame.duelInterception??null}:{}),
+    ...(sharedLockedCarry?{sharedLockedCarry:true,soloCarryLockedPhase,soloCarryPlayerAttributes:selectedCarryAttributes,soloCarryMeasurements}:{}),
     ...(nativeFixedCarryResearch?{
       nativeFixedCarryResearch:true,
       nativeFixedSprintLongStride,

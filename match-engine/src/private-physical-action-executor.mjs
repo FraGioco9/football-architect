@@ -360,7 +360,10 @@ export function createPrivatePhysicalActionExecutor({
   const originalChoice=suppressOriginalAction||suppressPhysicalBodyContact||
    !isolatedNativeShoeSourceValid||!pairedSourceValid?null:
    selectUniformAutonomousContactAction({...input,activePlayerIds,allowedFundamentals:nativeSequenceGroundMask(fundamentalMask,aerialSequence,contact.started[0],sequenceDeliveryApplied),requiredLoftedProfile:aerialSequence?.profile??null,
-    nativeCarryParameters:nativeFixedCarryResearch&&contact.nativePairedFeet!==undefined?{phase:playerFrame.soloCarryPhase?.lockedPhase,playerAttributes:playerFrame.soloCarryPhase?.carryPlayerAttributes,nativeFixedSprintLongStride}:null,
+    nativeCarryParameters:contact.nativePairedFeet!==undefined&&playerFrame.soloCarryPhase?.lockedPhase?{
+     playerAttributes:playerFrame.soloCarryPhase.carryPlayerAttributes,
+     ...(nativeFixedCarryResearch?{phase:playerFrame.soloCarryPhase.lockedPhase,nativeFixedSprintLongStride}:{})
+    }:null,
     smallSidedDecisionContext,isolatedDribbleContext,keeperSingleShotSide,duelTransition,collectiveControl,nativeActionPolicy,attackPolarity,
     interceptionContext:interceptionPassSide===null?null:{side:interceptionPassSide,phase:interceptionPhase},
     blockContext:blockShotSide===null?null:{side:blockShotSide,shotTaken:blockShotTaken}});
@@ -570,6 +573,7 @@ export function createPrivatePhysicalActionExecutor({
       ballMassKg:ballBody.mass(),nativeExclusiveShoeStart:true,officialGoal:false,
       ...(contact.nativePairedFeet?{contactFoot:contact.nativePairedFeet[chosen.playerId].started[0],contactFootPosition:contact.nativePairedFeet[chosen.playerId].exclusiveFootPosition}:{})
      })}:{}),
+    ...(chosen.action==='carry'&&contact.nativePairedFeet!==undefined?{nativeShoeContactVerified:true}:{}),
     ...(nativeTune?{
      nativeShoeContactVerified:true,
      nativeFixedPhaseCalibration:nativeTune,
