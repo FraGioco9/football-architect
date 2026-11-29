@@ -177,6 +177,38 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   assert.deepEqual(actionLog.restored,actionLog.all);
   assert.deepEqual(actionLog.reset,[]);assert.equal(actionLog.empty,true);
   assert.ok(Math.abs(actionLog.beforeReset-actionLog.afterReset)<=1);
+
+  // The current LAB owns the Actions table; archive deliberately does not.
+  // Check all six current phase/side cases before navigating to the archive.
+  for(const phase of ['control','moderate','sprint'])for(const side of ['home','away']){
+   const chosen=await evalJs(`(()=>{const el=id=>document.getElementById(id);
+    el('preset-trigger').click();
+    el('preset-options').querySelector('[data-value="action:carry-solo:${phase}"]').click();
+    el('me-inline-side-trigger').click();
+    el('me-inline-side-options').querySelector('[data-value="${side}"]').click();
+    el('me-observation-details').open=true;
+    const sample=()=>({tick:el('tick').textContent,variation:el('me-inline-variant-display').textContent,
+     label:el('preset-value').textContent,side:el('me-inline-side').value,
+     metrics:Array.from(el('me-active-metrics').querySelectorAll('dd'),x=>x.textContent),
+     performed:Array.from(el('me-performed-rows').rows,x=>({player:x.dataset.player,tick:Number(x.dataset.tick),kind:x.dataset.action}))});
+    for(let n=0;n<120;n++)el('step').click();
+    const before=sample();el('reset').click();const reset=sample();
+    el('me-observation-details').open=false;return {before,reset};
+   })()`);
+   const carries=chosen.before.performed.filter(e=>e.kind==='carry');
+   assert.equal(chosen.before.label,'Carry · '+phase[0].toUpperCase()+phase.slice(1));
+   assert.equal(chosen.before.side,side);assert.equal(chosen.before.variation,'01 / 30');
+   assert.match(chosen.before.tick,/^Tick 120 /);
+   assert.equal(chosen.before.metrics.length,6,JSON.stringify(chosen));
+   assert.ok(carries.length>0,'real effective touches in '+phase+' '+side+' '+JSON.stringify(chosen));
+   assert.equal(Number(chosen.before.metrics[2]),carries.length,JSON.stringify(chosen));
+   assert.equal(new Set(carries.map(e=>e.player+'|'+e.tick)).size,carries.length);
+   assert.ok(carries.every(e=>e.player===side+'-10'&&Number.isInteger(e.tick)&&e.tick>0&&e.tick<=120));
+   assert.match(chosen.reset.tick,/^Tick 0 /);
+   assert.equal(chosen.reset.performed.length,0);
+   assert.equal(Number(chosen.reset.metrics[2]),0,JSON.stringify(chosen));
+   console.log('ME_628_CURRENT_CARRY_RECONCILIATION '+JSON.stringify({phase,side,...chosen}));
+  }
   // AERIAL-02B: exercise the actual active selector, original head action,
   // step progression and reset/replay on both sides and all three geometries.
   const headerExceptions=[];
@@ -548,19 +580,14 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
     "document.querySelector('#me-inline-side-options [data-value=\""+side+"\"]').click();"+
     "for(let n=0;n<120;n++)document.getElementById('step').click();"+
     "const el=id=>document.getElementById(id);"+
-    "const metrics=()=>Array.from(el('me-active-metrics').querySelectorAll('dd'),x=>x.textContent);"+
-    "const performed=()=>Array.from(el('me-performed-rows').rows,x=>({player:x.dataset.player,tick:Number(x.dataset.tick),kind:x.dataset.action}));"+
-    "el('me-observation-details').open=true;"+
-    "const before={metrics:metrics(),performed:performed(),label:el('preset-value').textContent,tick:el('tick').textContent,"+
+    "const before={label:el('preset-value').textContent,tick:el('tick').textContent,"+
      "side:el('me-inline-side').value,readout:el('me-inline-observation').textContent,"+
      "rows:[...el('me-decisions-panel').querySelectorAll('.me-decision-row')].map(x=>x.textContent),"+
      "variation:el('me-inline-variant-display').textContent,"+
      "popup:el('action-labs-dialog').open};"+
     "el('reset').click();"+
-    "const reset={metrics:metrics(),performed:performed(),tick:el('tick').textContent};"+
     "el('step').click();"+
-    "el('me-observation-details').open=false;"+
-    "return {before,reset,after:{tick:el('tick').textContent,"+
+    "return {before,after:{tick:el('tick').textContent,"+
      "readout:el('me-inline-observation').textContent,"+
      "rows:[...el('me-decisions-panel').querySelectorAll('.me-decision-row')].map(x=>x.textContent)}};})()");
    assert.equal(chosen.before.label,'Carry · '+phase[0].toUpperCase()+phase.slice(1));
@@ -568,15 +595,6 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    assert.match(chosen.before.tick,/^Tick 120 /);
    assert.equal(chosen.before.variation,'01 / 30');
    assert.equal(chosen.before.popup,false);
-   assert.equal(chosen.before.metrics.length,6);
-   const carries=chosen.before.performed.filter(e=>e.kind==='carry');
-   assert.ok(carries.length>0,'real effective touches in '+phase+' '+side);
-   assert.equal(Number(chosen.before.metrics[2]),carries.length);
-   assert.equal(new Set(carries.map(e=>e.player+'|'+e.tick)).size,carries.length);
-   assert.ok(carries.every(e=>e.player===side+'-10'&&Number.isInteger(e.tick)&&e.tick>0&&e.tick<=120));
-   assert.match(chosen.reset.tick,/^Tick 0 /);
-   assert.equal(chosen.reset.performed.length,0);
-   assert.equal(Number(chosen.reset.metrics[2]),0);
    assert.match(chosen.before.readout,/1 real physical player/);
    assert.match(chosen.before.readout,/source events \d+\b/);
    assert.match(chosen.before.readout,new RegExp('phase '+phase.toUpperCase()+' \\(locked\\)'));
