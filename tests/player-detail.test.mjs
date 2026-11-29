@@ -895,8 +895,11 @@ test('#822 Contract has reserved public-only layout and canonical first-paint ro
  assert.match(html,/data-detail-view="contract"[^>]*aria-controls="player-detail-contract-panel"/);
  assert.match(html,/data-detail-panel="contract"[^>]*aria-busy="true"/);
  assert.doesNotMatch(preview,/data-detail-view="contract"|data-detail-panel="contract"/);
- for(const key of ["status","club","signed","start","expiry","duration","remaining","signedSalary","currentSalary","earned","paid","agent"])assert.match(html,new RegExp('data-contract-value="'+key+'"><span class="app-skeleton-bar"'));
+ for(const key of ["status","club","signed","start","expiry","duration","remaining","currentSalary","paid","agent"])assert.match(html,new RegExp('data-contract-value="'+key+'"><span class="app-skeleton-bar"'));
  assert.doesNotMatch(html.slice(html.indexOf('data-detail-panel="contract"'),html.indexOf('data-detail-panel="stats"')),/Promotion adjustment|Outstanding arrears/);
+ assert.doesNotMatch(html,/data-contract-(?:label|value)="(?:signedSalary|earned)"/);
+ assert.match(html,/data-contract-label="currentSalary">Salary per season<\/dt>/);
+ assert.match(html,/data-contract-label="paid">Paid this season<\/dt>/);
  assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
 });
 
@@ -926,7 +929,7 @@ test('#822 Contract displays the verified club crest and uses the independent Hi
  assert.match(html,/data-detail-view="history"[^>]*aria-controls="player-detail-history-panel"/);
  assert.match(js,/const crest=verifiedClubCrest\(c\.clubKey,clubCatalog\?\.clubCrests\)/);
  assert.match(js,/wrap\.append\(crestSlot\)/);
- assert.match(js,/if\(data\.contract\?\.clubKey&&!clubCatalogResolved\)await resolveClubCatalog\(ticket,true\)/);
+ assert.match(js,/resolveClubCatalog\(ticket,!!contractData\?\.contract\?\.clubKey\)/);
  assert.match(css,/\.app-player-contract-crest\{[^}]*width:24px;height:24px/);
  assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
 });
@@ -1013,4 +1016,60 @@ test('Player detail first paint selects only the URL tab before deferred scripts
    assert.deepEqual(tabs.filter(tab=>tab.tabIndex===0).map(tab=>tab.dataset.detailView),[expected]);
   }
  }
+});
+
+
+test('#822 Contract salary shows effective and actually paid amounts in all locales',()=>{
+ const js=read('assets/player-detail.js');
+ const copyStart=js.indexOf(' const contractCopies='),copyEnd=js.indexOf(' const contractInteger=',copyStart);
+ const {contractCopies,contractKeys}=runInNewContext(js.slice(copyStart,copyEnd)+'\n({contractCopies,contractKeys})');
+ const labels={en:['Salary per season','Paid this season'],it:['Ingaggio per stagione','Pagato in stagione'],de:['Gehalt pro Saison','Diese Saison gezahlt'],es:['Salario por temporada','Pagado esta temporada'],fr:['Salaire par saison','Payé cette saison']};
+ for(const [locale,expected] of Object.entries(labels)){
+  const words=contractCopies[locale].split('|');
+  assert.equal(words.length,25);
+  assert.equal(words[contractKeys.indexOf('currentSalary')+3],expected[0]);
+  assert.equal(words[contractKeys.indexOf('paid')+3],expected[1]);
+  assert.equal(contractKeys.includes('signedSalary'),false);
+  assert.equal(contractKeys.includes('earned'),false);
+ }
+ const salaryLines=js.split('\n').filter(line=>line.includes('values.currentSalary=')||line.includes('values.paid=')).join('\n');
+ const values=runInNewContext(salaryLines+'\nvalues',{values:{},c:{salaryPerSeasonArc:40,paidThisSeasonArc:15},money:n=>n});
+ assert.equal(values.currentSalary,40);
+ assert.equal(values.paid,15);
+ assert.equal(Object.keys(values).length,2);
+});
+
+
+test('#822 signed pending contracts use a concise localized start status',()=>{
+ const js=read('assets/player-detail.js');
+ const start=js.indexOf(' const contractCopies='),end=js.indexOf(' const contractInteger=',start);
+ const {contractCopies}=runInNewContext(js.slice(start,end)+'\n({contractCopies})');
+ const expected={"en":"Pending start","it":"In attesa di decorrenza","de":"Beginn ausstehend","es":"Pendiente de inicio","fr":"En attente de début"};
+ for(const [locale,label] of Object.entries(expected))assert.equal(contractCopies[locale].split('|')[14],label);
+ assert.match(js,/signed_pending:w\[14\]/);
+});
+
+
+test('#839 profile response hydrates Contract without a separate request',()=>{
+ const js=read('assets/player-detail.js'),worker=read('backend/src/index.ts'),proxy=read('tools/dev-admin-api-proxy.mjs');
+ assert.match(js,/validContract\(response\)\?response:null/);
+ assert.doesNotMatch(js,/ensurePlayerContract|contractRead=/);
+ assert.doesNotMatch(worker,/const playerContract=url\.pathname/);
+ assert.ok(worker.includes('const playerContractHistory='));
+ assert.ok(!proxy.includes('contracts?$'));
+});
+
+
+test('#839 validates flat public contract and independent representation',()=>{
+ const js=read('assets/player-detail.js');
+ const start=js.indexOf(' const contractInteger='),end=js.indexOf(' // The same fixed mobile',start);
+ const valid=runInNewContext(js.slice(start,end)+'\nvalidContract',{id:42});
+ const base={player:{id:42},representation:{kind:'human',username:'Agent_42'}};
+ assert.equal(valid({...base,contract:{status:'free_agent'}}),true);
+ assert.equal(valid({...base,contract:{status:'unavailable'},representation:null}),true);
+ const contract={status:'under_contract',clubKey:'IT-1',signedAt:'2026-11-28T15:30:00Z',startTick:0,endTick:112,durationSeasons:2,remainingDays:84,salaryPerSeasonArc:40,paidThisSeasonArc:20};
+ assert.equal(valid({...base,contract}),true);
+ assert.equal(valid({...base,contract:{...contract,salaryPerSeasonArc:-1}}),false);
+ assert.equal(valid({...base,contract,player:{id:43}}),false);
+ assert.equal(valid({...base,contract:{...contract,status:'free_agent'}}),false);
 });
