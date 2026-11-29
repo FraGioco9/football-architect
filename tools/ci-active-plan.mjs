@@ -4,9 +4,9 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {planExact,domains} from './ci-impact-planner.mjs';
 
-const reviewed=new Set(['player-detail','crest-projection']);
+const reviewed=new Set(['player-detail','crest-projection','shared-style','player-directory','club-pages','competition-pages','calendar','guide']);
 const sha=s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s);
-const full=(base,head,reason)=>({base,head,ongoing:'run',reason});
+const full=(base,head,reason)=>({base,head,ongoing:'run',backend:'run',reason});
 export function decideOngoing(plan,{base,head}){
  if(!sha(base)||!sha(head)||plan?.base!==base||plan?.head!==head||plan.version!==1)
   return full(base,head,'invalid-plan-identity');
@@ -19,9 +19,9 @@ export function decideOngoing(plan,{base,head}){
   !combined.every(x=>x&&domains.includes(x.domain)&&typeof x.reason==='string'&&x.reason.length))
   return full(base,head,'invalid-domain-partition');
  if(!['integrity','site','browser','admin-browser'].every(d=>plan.selected.some(x=>x.domain===d))||
-  !['backend-runtime','backend-operator','migration','ongoing-world'].every(d=>plan.excluded.some(x=>x.domain===d)))
+  !['backend-contract','backend-runtime','backend-operator','migration','ongoing-world'].every(d=>plan.excluded.some(x=>x.domain===d)))
   return full(base,head,'ongoing-world-dependency-not-excluded');
- return {base,head,ongoing:'skip',reason:'trusted-reviewed-boundary:'+plan.areas[0]};
+ return {base,head,ongoing:'skip',backend:'skip',reason:'trusted-reviewed-boundary:'+plan.areas[0]};
 }
 export function trustedDecision({base,head,policyRoot=fileURLToPath(new URL('../',import.meta.url))}){
  try{

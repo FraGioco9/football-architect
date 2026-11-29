@@ -146,3 +146,13 @@ test('public workflows no longer search historical economic receipts',()=>{
   assert.match(source,/Record exact-head dependency impact plan/);
  }
 });
+
+test('reviewed backend exclusion retains syntax, safety, operator integration and both account engines',()=>{
+ assert.match(workflow,/Backend foundation excluded by trusted dependency plan/);
+ for(const name of ['Test password and world contracts','Verify D1-compatible SQLite migration','Install pinned Worker toolchain without remote credentials','Typecheck backend','Audit backend imports','Execute smoke tests in actual local Worker runtime']){
+  const block=workflow.split('      - name: '+name)[1]?.split('      - name:')[0];
+  assert.match(block,/needs\.scope\.outputs\.backend != 'skip'/,name);
+ }
+ const operator=workflow.split('\n  operator-final:')[1];
+ assert.doesNotMatch(operator,/outputs\.backend/);
+});

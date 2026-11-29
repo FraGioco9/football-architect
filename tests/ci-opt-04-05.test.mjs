@@ -548,3 +548,21 @@ test('live observer and post-merge reuse cannot accept old selected or inherited
  assert.doesNotMatch(merged,/selectedPublicEvidence\(/);
  assert.match(merged,/requirePlan:true/);
 });
+
+test('trusted backend omission verifies skipped foundation steps and retains both account engines and operator integration',()=>{
+ const wf='admin-world-checks.yml',proof=withPlan(wf,currentAdminProof()),foundation=proof[0],scope=proof.find(j=>j.name==='scope');
+ const add=(job,name,conclusion='success')=>job.steps.push({name,conclusion});
+ for(const name of ['Derive ongoing-world decision from trusted base','Ongoing-world excluded by trusted dependency plan','Backend foundation excluded by trusted dependency plan'])add(scope,name);
+ for(const name of ['Check current Admin and public JavaScript syntax before expensive tests','Verify CI optimization safety contracts before dependency installation'])add(foundation,name);
+ add(foundation,'Install pinned Worker toolchain without remote credentials','skipped');
+ for(const name of ['Test password and world contracts (no remote services)','Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript','Audit backend imports and cycles (read-only BE-01)','Execute smoke tests in actual local Worker runtime','Verify ongoing-world lifecycle without bootstrap'])foundation.steps.find(s=>s.name===name).conclusion='skipped';
+ const check=(backendExcluded=true,ongoingExcluded=true)=>evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true,backendExcluded,ongoingExcluded});
+ assert.equal(check().state,'PASS');assert.equal(check().backendExcluded,true);
+ assert.notEqual(check(false).state,'PASS');assert.notEqual(check(true,false).state,'PASS');
+ const step=foundation.steps.find(s=>s.name==='Verify D1-compatible SQLite migration locally');
+ step.conclusion='failure';assert.notEqual(check().state,'PASS');step.conclusion='skipped';
+ scope.steps.at(-1).conclusion='skipped';assert.notEqual(check().state,'PASS');scope.steps.at(-1).conclusion='success';
+ for(const name of ['Final local operator persistence, restart and browser lifecycle','Account UI (chromium)','Account UI (webkit)']){
+  const job=proof.find(j=>j.name===name);job.conclusion='skipped';assert.notEqual(check().state,'PASS');job.conclusion='success';
+ }
+});

@@ -9,11 +9,15 @@ import {join,dirname} from 'node:path';
 const base='a'.repeat(40),head='b'.repeat(40),ids={base,head};
 const entry=(path,status='M')=>({path,status,oldMode:status==='A'?'000000':'100644',newMode:'100644'});
 const player=()=>planImpact([entry('assets/player-detail.js')],{...ids,backendBoundaryVerified:true});
-test('first activation allows only trusted Player UI and equivalent crest boundaries',()=>{
+test('reviewed frontend and equivalent crest boundaries exclude pure backend foundation',()=>{
  assert.equal(decideOngoing(player(),ids).ongoing,'skip');
  const crest=planImpact([entry('assets/clubs/IT/5/crest.svg','A')],{...ids,crestVerified:true});
  assert.equal(decideOngoing(crest,ids).ongoing,'skip');
- for(const path of ['assets/app.css','assets/players-directory.js','backend/src/index.ts','backend/src/payroll-plan.mjs','backend/migrations/0046_player_lifecycle_season_two.sql','tools/ci-active-plan.mjs']){
+ for(const path of ['assets/app.css','assets/players-directory.js','guide/index.html','assets/club-page.css','assets/competition-awards.css','calendar/index.html']){
+  const decision=decideOngoing(planImpact([entry(path)],{...ids,backendBoundaryVerified:true}),ids);
+  assert.equal(decision.ongoing,'skip',path);assert.equal(decision.backend,'skip',path);
+ }
+ for(const path of ['assets/unknown.css','assets/routes-registry.mjs','backend/src/index.ts','backend/src/payroll-plan.mjs','backend/migrations/0046_player_lifecycle_season_two.sql','tools/ci-active-plan.mjs']){
   assert.equal(decideOngoing(planImpact([entry(path)],{...ids,backendBoundaryVerified:true}),ids).ongoing,'run',path);
  }
 });
@@ -49,7 +53,7 @@ test('trusted base CLI uses separate clean checkout and actual candidate Git his
   };
   put(candidate,'assets/player-detail.js','const a=2;\n');
   const scoped=commit(candidate,'reviewed UI');
-  assert.equal(decide(scoped).ongoing,'skip');
+  assert.equal(decide(scoped).ongoing,'skip');assert.equal(decide(scoped).backend,'skip');
   assert.equal(decide(base).ongoing,'run','stale checkout');
   put(candidate,'tools/ci-active-plan.mjs','throw Error("candidate policy must not execute");\n');
   const changedPolicy=commit(candidate,'candidate policy tampering');

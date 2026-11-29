@@ -19,6 +19,7 @@ jobs:
       mode: ${{ steps.scope.outputs.mode }}
       reuse: ${{ steps.reuse.outputs.run_id }}
       ongoing: ${{ steps.active.outputs.ongoing }}
+      backend: ${{ steps.active.outputs.backend }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,13 +74,16 @@ jobs:
           if [ -f "$POLICY_ROOT/tools/ci-active-plan.mjs" ]; then
             decision="$(node "$POLICY_ROOT/tools/ci-active-plan.mjs")"
           else
-            decision="$(node -e 'console.log(JSON.stringify({base:process.env.PR_BASE_SHA,head:process.env.PR_HEAD_SHA,ongoing:"run",reason:"base-policy-not-yet-installed"}))')"
+            decision="$(node -e 'console.log(JSON.stringify({base:process.env.PR_BASE_SHA,head:process.env.PR_HEAD_SHA,ongoing:"run",backend:"run",reason:"base-policy-not-yet-installed"}))')"
           fi
           printf '%s\n' "$decision"
-          DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); if(p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA||!["run","skip"].includes(p.ongoing))process.exit(1); console.log("ongoing="+p.ongoing)' >> "$GITHUB_OUTPUT"
+          DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); if(p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA||!["run","skip"].includes(p.ongoing))process.exit(1); if(p.backend!==undefined&&!["run","skip"].includes(p.backend))process.exit(1); if(p.backend==="skip"&&p.ongoing!=="skip")process.exit(1); console.log("ongoing="+p.ongoing); console.log("backend="+(p.backend??"run"))' >> "$GITHUB_OUTPUT"
       - name: Ongoing-world excluded by trusted dependency plan
         if: steps.active.outputs.ongoing == 'skip'
-        run: echo 'The independently verified base policy excludes only the ongoing-world test.'
+        run: echo 'The independently verified base policy excludes the ongoing-world test.'
+      - name: Backend foundation excluded by trusted dependency plan
+        if: steps.active.outputs.backend == 'skip'
+        run: echo 'The trusted plan excludes pure backend foundation tests; account and operator integration still execute.'
 
       - name: Reuse completed exact-head FULL evidence
         id: reuse
@@ -129,30 +133,30 @@ jobs:
         if: ${{ !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 1-admin-world-checks -- node --test tests/ci-opt-02-workflow-contract.test.mjs
       - name: Test password and world contracts (no remote services)
-        if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode != 'fast') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 2-admin-world-checks -- npm --prefix backend run test:contracts
       - name: Verify D1-compatible SQLite migration locally
-        if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode != 'fast') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 3-admin-world-checks -- python3 -m unittest discover -s backend/tests -p 'test_*migration.py' -v
       - name: Install pinned Worker toolchain without remote credentials
-        if: ${{ !needs.scope.outputs.reuse }}
+        if: ${{ needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: |
           npm install -g npm@11.6.2 --no-audit --no-fund
           npm --prefix backend ci --prefer-offline --no-audit --no-fund
       - name: Typecheck backend with pinned TypeScript
-        if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode != 'fast') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 4-admin-world-checks -- npm --prefix backend run typecheck
       - name: Audit backend imports and cycles (read-only BE-01)
-        if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode != 'fast') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: |
           node tools/ci-run.mjs 5-admin-world-checks -- node --test backend/tests/import-graph.test.mjs
           node backend/tools/audit-import-graph.mjs
       - name: PLAYER-AUTH-01 local Worker D1 security and Admin migration acceptance
-        if: ${{ (needs.scope.outputs.mode == 'targeted') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode == 'targeted') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 6-admin-world-checks -- npm --prefix backend run test:auth-local
       # Run the ongoing-world fixture exactly once, with independent execution evidence.
       - name: Execute smoke tests in actual local Worker runtime
-        if: ${{ (needs.scope.outputs.mode == 'full') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 7-admin-world-checks -- npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts
       - name: Verify ongoing-world lifecycle without bootstrap
         if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.ongoing != 'skip' && !needs.scope.outputs.reuse }}

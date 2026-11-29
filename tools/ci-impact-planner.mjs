@@ -12,11 +12,11 @@ export const domains=Object.freeze(['integrity','site','browser','visual','brand
  'admin-browser','backend-contract','backend-runtime','backend-operator','migration','ongoing-world','engine']);
 const graph=Object.freeze({
  'player-detail':['site','browser','admin-browser','visual'],
- 'player-directory':['site','browser','visual'],
- 'club-pages':['site','browser','visual'],
- 'competition-pages':['site','browser','visual'],
- 'calendar':['site','browser','visual'],
- 'guide':['site','browser','visual'],
+ 'player-directory':['site','browser','admin-browser','visual'],
+ 'club-pages':['site','browser','admin-browser','visual'],
+ 'competition-pages':['site','browser','admin-browser','visual'],
+ 'calendar':['site','browser','admin-browser','visual'],
+ 'guide':['site','browser','admin-browser','visual'],
  'shared-style':['site','browser','admin-browser','visual'],
  'crest-projection':['branding','site','browser','visual','admin-browser'],
  'portrait-asset':['branding','site','browser','visual','admin-browser'],
