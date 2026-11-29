@@ -260,29 +260,11 @@ async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],
   let row={workflow:workflow_id,state:'MISSING'};
   for(const run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
    const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-   if(planStepSuccessful(workflow_id,jobs)&&selectedPublicEvidence(workflow_id,run,jobs,sha,prNumber,baseSha)){
-    row={workflow:workflow_id,run:run.id,state:'SELECTED',url:run.html_url};break;
-   }
    const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded});
    if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
    row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,...value};break;
   }
   rows.push(row);
- }
- if(rows.some(r=>r.state==='INHERITED')){
-  // The Admin proof is authoritative only if its workflow and verifier came
-  // from main. GitHub caps the file-list API at 3000 entries.
-  if(!files.length||files.length>=3000||!files.every(f=>['added','modified'].includes(f.status)&&
-   (f.filename.startsWith('match-engine/')||f.filename==='tools/dev-standings-preview.mjs')))
-   throw Error('BLOCKED: candidate changes files outside the trusted Match Engine policy');
- }
- if(rows.some(r=>['SELECTED','ECONOMY_INHERITED'].includes(r.state))){
-  const policy=p=>p.startsWith('.github/')||p.startsWith('tools/ci-')||p==='backend/tests/prepare-persistence.test.mts';
-  if(!files.length||files.some(f=>policy(f.filename)||(f.previous_filename&&policy(f.previous_filename)))){
-   const transition=rows.some(r=>r.workflow==='admin-world-checks.yml'&&r.state==='ECONOMY_INHERITED')&&
-    !rows.some(r=>['SELECTED','INHERITED'].includes(r.state))&&(await certifyEconomicRepair({github,owner,repo,baseSha,headRef,files})||await certifyStackedRepair({github,owner,repo,baseSha,headRef,files}));
-   if(!transition)throw Error('BLOCKED: verification policy changed');
-  }
  }
  if(files.some(f=>f.filename.startsWith('match-engine/')||f.filename==='.github/workflows/match-engine-01.yml'))
   rows.push(await engineEvidence({github,owner,repo,sha,prNumber,baseSha}));
@@ -309,7 +291,7 @@ async function verify({github,core,context,prNumber,expected,decision=null,maxWa
   const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files,ongoingExcluded:decision?.ongoing==='skip'});
   const summary=JSON.stringify({head:expected,rows});
   if(summary!==last){core.info(summary);last=summary;await core.summary.addHeading('Exact-head workflow evidence').addCodeBlock(summary,'json').write();}
-  if(rows.every(r=>['PASS','INHERITED','SELECTED','ECONOMY_INHERITED'].includes(r.state))){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');if(rows.some(r=>r.state!=='PASS'||r.ongoingExcluded)&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
+  if(rows.every(r=>r.state==='PASS')){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');if(rows.some(r=>r.ongoingExcluded)&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
   if(rows.some(r=>['FAIL','CANCELLED'].includes(r.state)))throw Error('CI evidence FAIL/CANCELLED (not an inferred product regression): '+summary);
   if(now()-start>=maxWaitMs)throw Error('BLOCKED: missing or PENDING CI evidence after observation deadline; rerun only this gate when FULL evidence is available. '+summary);
   // Missing and PENDING evidence keep this required job in progress, never PASS.
@@ -337,8 +319,8 @@ async function mergedPublicSource({github,owner,repo,workflow,sha,before}){
  const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,event:'pull_request',head_sha:pr.head.sha,per_page:100});
  for(const run of runs.sort((a,b)=>b.id-a.id)){
   const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-  const value=evaluateRun(run,jobs,pr.head.sha,workflow,{prNumber:pr.number,baseSha:before});
-  if(value.state==='PASS'||selectedPublicEvidence(workflow,run,jobs,pr.head.sha,pr.number,before))return run.id;
+  const value=evaluateRun(run,jobs,pr.head.sha,workflow,{prNumber:pr.number,baseSha:before,requirePlan:true});
+  if(value.state==='PASS')return run.id;
   if(['FAIL','CANCELLED','PENDING'].includes(value.state))return null;
  }
  return null;

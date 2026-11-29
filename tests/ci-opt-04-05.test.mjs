@@ -536,3 +536,15 @@ test('trusted gate allows only explicit independently approved lifecycle exclusi
 test('gate rejects an independently derived plan whose base/head no longer matches',async()=>{
  await assert.rejects(verify({...fake(),decision:{base:'c'.repeat(40),head:sha,ongoing:'skip'}}),/trusted plan identity changed/);
 });
+
+test('live observer and post-merge reuse cannot accept old selected or inherited receipts',()=>{
+ const source=readFileSync('tools/ci-full-evidence.cjs','utf8');
+ const observe=source.slice(source.indexOf('async function observe('),source.indexOf('async function verify('));
+ const verifySource=source.slice(source.indexOf('async function verify('),source.indexOf('async function findReusable('));
+ const merged=source.slice(source.indexOf('async function mergedPublicSource('),source.indexOf('module.exports='));
+ assert.doesNotMatch(observe,/selectedPublicEvidence\(|certifyEconomicRepair\(|certifyStackedRepair\(|inheritedAdmin\(/);
+ assert.match(verifySource,/rows\.every\(r=>r\.state==='PASS'\)/);
+ assert.doesNotMatch(verifySource,/ECONOMY_INHERITED|INHERITED|SELECTED/);
+ assert.doesNotMatch(merged,/selectedPublicEvidence\(/);
+ assert.match(merged,/requirePlan:true/);
+});

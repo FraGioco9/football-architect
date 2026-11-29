@@ -138,3 +138,11 @@ test('CI-ARCH-01 first active decision comes from the trusted base and defaults 
  assert.match(workflow,/needs\.scope\.outputs\.ongoing != 'skip'/);
  assert.match(workflow,/Ongoing-world excluded by trusted dependency plan/);
 });
+
+test('public workflows no longer search historical economic receipts',()=>{
+ for(const path of ['landing-checks.yml','int24-browser-qa.yml']){
+  const source=readFileSync(new URL('../.github/workflows/'+path,import.meta.url),'utf8');
+  assert.doesNotMatch(source,/economicSource\(|steps\.certified|CERTIFIED_BASE|Certified impacted suites/);
+  assert.match(source,/Record exact-head dependency impact plan/);
+ }
+});
