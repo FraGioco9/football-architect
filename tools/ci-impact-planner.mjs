@@ -11,6 +11,7 @@ const require=createRequire(import.meta.url);
 export const domains=Object.freeze(['integrity','site','browser','visual','branding',
  'admin-browser','backend-contract','backend-runtime','backend-operator','migration','ongoing-world','engine']);
 const graph=Object.freeze({
+ 'documentation':['site'],
  'player-detail':['site','browser','admin-browser','visual'],
  'player-directory':['site','browser','admin-browser','visual'],
  'club-pages':['site','browser','admin-browser','visual'],
@@ -41,6 +42,7 @@ const reviewed={
  'guide':['guide/index.html','assets/guide.css','tests/guide.test.mjs'],
  'shared-style':['assets/app.css','assets/sidebar-evolution.css','assets/account.css','assets/admin-settings.css','assets/admin-inspection.css','assets/admin-licenses.css']
 };
+const reviewedDocs=new Set(['README.md','match-engine/research/data-access-request.md','match-engine/research/trajectory-holdout-protocol.md']);
 const ownership=new Map(Object.entries(reviewed).flatMap(([area,paths])=>paths.map(path=>[path,area])));
 const crest=/^assets\/clubs\/(?:IT|ENG|ES|DE|FR|PT|NL|BR)\/(?:[1-9]|[1-3]\d|40)\/crest\.svg$/;
 const crestProjections=new Set(['clubs/_shared/identity.json','clubs/_shared/manifest.json','competitions/_shared/compact.json','competitions/_shared/manifest.json','assets/match-public-context.mjs','matches/_shared/index.html']);
@@ -80,6 +82,7 @@ export function planImpact(entries,{base=null,head=null,crestVerified=false,back
  for(const p of paths){
   let area;
   if(crestCandidate)area='crest-projection';
+  else if(reviewedDocs.has(p))area='documentation';
   else if(ownership.has(p)){area=ownership.get(p);needsBoundary.push(p);}
   else if(portrait.test(p)){area='portrait-asset';needsBoundary.push(p);}
   else if(/^backend\/migrations\//.test(p))area='database';

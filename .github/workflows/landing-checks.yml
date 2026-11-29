@@ -58,16 +58,26 @@ jobs:
             cat "$RUNNER_TEMP/fa-impact-plan.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout trusted public policy
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: fa-trusted-public
+          persist-credentials: false
       - name: Classify fast-safe changes
         id: scope
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          POLICY_ROOT: ${{ github.workspace }}/fa-trusted-public
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.draft }}" = "true" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ]; then
-            node tools/ci-opt-01-impact.mjs >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.draft }}" = "true" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ] && [ -f "$POLICY_ROOT/tools/ci-active-plan.mjs" ]; then
+            decision="$(node "$POLICY_ROOT/tools/ci-active-plan.mjs" --public)"
+            DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); const s=p.public; const ok=p.base===process.env.PR_BASE_SHA&&p.head===process.env.PR_HEAD_SHA&&s&&Array.isArray(s.tests)&&s.tests.every(x=>typeof x==="string"&&/^tests\/[a-zA-Z0-9_.-]+\.test\.mjs$/.test(x))&&((s.mode==="fast"&&s.area===null&&!s.tests.length)||(s.mode==="targeted"&&["clubs","competitions","calendar","guide"].includes(s.area)&&s.tests.length)); console.log("mode="+(ok?s.mode:"full")); console.log("area="+(ok?(s.area||""):"")); console.log("tests="+(ok?s.tests.join(" "):""))' >> "$GITHUB_OUTPUT"
           else
             echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "Final review or main: mandatory full regression suite."
+            echo "Final review, main or missing trusted policy: mandatory full regression suite."
           fi
       - name: Upload CI diagnostic evidence
         if: always()

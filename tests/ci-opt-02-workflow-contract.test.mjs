@@ -58,7 +58,9 @@ test('explicit final verification on a Draft PR opts Site and Browser into full 
   assert.match(classifier,/github\.event_name.*pull_request/);
   assert.match(classifier,/github\.event\.pull_request\.draft/);
   assert.ok(classifier.includes("contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->')"),path);
-  assert.match(classifier,/node tools\/ci-opt-01-impact\.mjs/);
+  assert.match(classifier,/node "\$POLICY_ROOT\/tools\/ci-active-plan\.mjs" --public/);
+  assert.match(source,/Checkout trusted public policy/);
+  assert.doesNotMatch(classifier,/node tools\/ci-opt-01-impact\.mjs/);
   assert.match(classifier,/mode=full/);
  }
 });

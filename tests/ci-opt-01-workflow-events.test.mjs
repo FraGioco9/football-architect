@@ -45,44 +45,40 @@ function git(root,...args){
 }
 
 for(const workflow of workflows){
- test(workflow+': real Draft diff selects FAST/TARGETED/FULL; review/main require FULL',()=>temporary(root=>{
-  git(root,'init','-q');writeFileSync(join(root,'baseline'),'fixture');git(root,'add','.');git(root,'commit','-qm','base');
-  const base=git(root,'rev-parse','HEAD');
-  mkdirSync(join(root,'guide'));writeFileSync(join(root,'guide/index.html'),'fixture');git(root,'add','.');git(root,'commit','-qm','guide');
-  mkdirSync(join(root,'tools'));
-  writeFileSync(join(root,'tools/ci-opt-01-impact.mjs'),readFileSync(new URL('../tools/ci-opt-01-impact.mjs',import.meta.url)));
-  const script=stepScript(read(workflow),'Classify fast-safe changes');
-  const output=join(root,'output');
-  for(const [event,draft,baseSha,expected,finalVerification] of [
-   ['pull_request','true',base,'targeted',false],
-   ['pull_request','true',base,'full',true],
-   ['pull_request','false',base,'full',false],
-   ['push','', '', 'full',false],
-   ['schedule','', '', 'full',false],
-   ['pull_request','true','invalid','full',false]
-  ]){
+ test(workflow+': trusted real Draft diff selects FAST/TARGETED/FULL; review/main require FULL',()=>temporary(root=>{
+  const candidate=join(root,'candidate'),policy=join(root,'policy');
+  mkdirSync(candidate);git(candidate,'init','-q');
+  mkdirSync(join(candidate,'tools'));
+  for(const file of ['ci-active-plan.mjs','ci-impact-planner.mjs','ci-opt-01-impact.mjs']){
+   writeFileSync(join(candidate,'tools',file),readFileSync(new URL('../tools/'+file,import.meta.url)));
+  }
+  writeFileSync(join(candidate,'README.md'),'initial');
+  mkdirSync(join(candidate,'backend'));writeFileSync(join(candidate,'backend/index.ts'),'export const x=1;');
+  git(candidate,'add','.');git(candidate,'commit','-qm','base');
+  const base=git(candidate,'rev-parse','HEAD');
+  git(root,'clone','-q',candidate,policy);git(policy,'checkout','--detach',base);
+  mkdirSync(join(candidate,'guide'));writeFileSync(join(candidate,'guide/index.html'),'fixture');git(candidate,'add','.');git(candidate,'commit','-qm','guide');
+  const head=git(candidate,'rev-parse','HEAD'),script=stepScript(read(workflow),'Classify fast-safe changes'),output=join(root,'output');
+  function select({event='pull_request',draft='true',baseSha=base,headSha=head,policyRoot=policy,finalVerification=false}={}){
    writeFileSync(output,'');
    const result=spawnSync('bash',['-e','-o','pipefail','-c',render(script,{
-    'github.event_name':event,
-    'github.event.pull_request.draft':draft,
+    'github.event_name':event,'github.event.pull_request.draft':draft,
     "contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->')":finalVerification?'true':'false'
-   })],{cwd:root,env:{...process.env,GITHUB_EVENT_NAME:event,PR_BASE_SHA:baseSha,GITHUB_OUTPUT:output},encoding:'utf8'});
+   })],{cwd:candidate,env:{...process.env,GITHUB_EVENT_NAME:event,PR_BASE_SHA:baseSha,PR_HEAD_SHA:headSha,POLICY_ROOT:policyRoot,GITHUB_OUTPUT:output},encoding:'utf8'});
    assert.equal(result.status,0,result.stderr);
-   const fields=Object.fromEntries(readFileSync(output,'utf8').trim().split('\n').map(x=>x.split('=')));
-   assert.equal(fields.mode,expected,event+'/'+draft+'/'+baseSha);
-   if(expected==='targeted'){assert.equal(fields.area,'guide');assert.equal(fields.tests,'tests/guide.test.mjs')}
+   return Object.fromEntries(readFileSync(output,'utf8').trim().split('\n').map(x=>x.split('=')));
   }
-  // A docs-only real diff remains FAST even when earlier area commits exist.
-  const docsBase=git(root,'rev-parse','HEAD');
-  mkdirSync(join(root,'docs'));writeFileSync(join(root,'docs/check.md'),'fixture');git(root,'add','docs');git(root,'commit','-qm','docs');
-  writeFileSync(output,'');
-  execFileSync('bash',['-e','-o','pipefail','-c',render(script,{
-   'github.event_name':'pull_request','github.event.pull_request.draft':'true',
-   "contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->')":'false'
-  })],{
-   cwd:root,env:{...process.env,GITHUB_EVENT_NAME:'pull_request',PR_BASE_SHA:docsBase,GITHUB_OUTPUT:output}
-  });
-  assert.match(readFileSync(output,'utf8'),/^mode=fast$/m);
+  const target=select();assert.equal(target.mode,'targeted');assert.equal(target.area,'guide');assert.equal(target.tests,'tests/guide.test.mjs');
+  for(const options of [{finalVerification:true},{draft:'false'},{event:'push'},{event:'schedule'},{baseSha:'invalid'},{headSha:base},{policyRoot:join(root,'absent')}]){
+   assert.equal(select(options).mode,'full',JSON.stringify(options));
+  }
+  git(candidate,'reset','--hard',base);
+  writeFileSync(join(candidate,'README.md'),'updated');git(candidate,'add','.');git(candidate,'commit','-qm','docs');
+  const docsHead=git(candidate,'rev-parse','HEAD');assert.equal(select({headSha:docsHead}).mode,'fast');
+  writeFileSync(join(policy,'dirty'),'untrusted');
+  assert.equal(select({headSha:docsHead}).mode,'full');rmSync(join(policy,'dirty'));
+  mkdirSync(join(candidate,'docs'));writeFileSync(join(candidate,'docs/unknown.md'),'fixture');git(candidate,'add','.');git(candidate,'commit','-qm','unknown docs');
+  assert.equal(select({headSha:git(candidate,'rev-parse','HEAD')}).mode,'full');
  }));
 }
 

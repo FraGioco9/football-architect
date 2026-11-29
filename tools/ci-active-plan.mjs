@@ -3,6 +3,7 @@
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {planExact,domains} from './ci-impact-planner.mjs';
+import {classifyImpact} from './ci-opt-01-impact.mjs';
 
 const reviewed=new Set(['player-detail','crest-projection','shared-style','player-directory','club-pages','competition-pages','calendar','guide']);
 const sha=s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s);
@@ -23,16 +24,36 @@ export function decideOngoing(plan,{base,head}){
   return full(base,head,'ongoing-world-dependency-not-excluded');
  return {base,head,ongoing:'skip',backend:'skip',reason:'trusted-reviewed-boundary:'+plan.areas[0]};
 }
-export function trustedDecision({base,head,policyRoot=fileURLToPath(new URL('../',import.meta.url))}){
+// Shared plan authorizes advisory Draft routing; the old inventory can only veto.
+export function decidePublic(plan,{base,head}){
+ const fallback={mode:'full',area:null,tests:[]};
+ if(!sha(base)||!sha(head)||plan?.base!==base||plan?.head!==head||plan.version!==1||
+    plan.mode!=='scoped'||plan.areas?.length!==1||!Array.isArray(plan.changes)||!plan.changes.length||
+    !Array.isArray(plan.selected)||!Array.isArray(plan.excluded))return fallback;
+ const all=[...plan.selected,...plan.excluded];
+ if(all.length!==domains.length||new Set(all.map(x=>x?.domain)).size!==domains.length||
+    !all.every(x=>x&&domains.includes(x.domain)&&typeof x.reason==='string'&&x.reason.length))return fallback;
+ const area=plan.areas[0],paths=plan.changes.map(x=>x?.path);
+ if(paths.some(p=>typeof p!=='string'))return fallback;
+ const legacy=classifyImpact(paths);
+ if(area==='documentation'&&legacy.mode==='fast'&&plan.excluded.some(x=>x.domain==='browser')&&
+    plan.selected.some(x=>x.domain==='site'))return legacy;
+ const mapping={'club-pages':'clubs','competition-pages':'competitions',calendar:'calendar',guide:'guide'};
+ if(!Object.hasOwn(mapping,area)||decideOngoing(plan,{base,head}).backend!=='skip'||
+    legacy.mode!=='targeted'||legacy.area!==mapping[area])return fallback;
+ return legacy;
+}
+export function trustedDecision({base,head,policyRoot=fileURLToPath(new URL('../',import.meta.url)),publicOnly=false}){
  try{
   if(!sha(base)||!sha(head))return full(base,head,'invalid-sha');
   const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
   if(git(policyRoot,'rev-parse','HEAD')!==base||git(process.cwd(),'rev-parse','HEAD')!==head||
     git(policyRoot,'status','--porcelain','--untracked-files=all')!=='')
    return full(base,head,'untrusted-or-dirty-policy-checkout');
-  return decideOngoing(planExact({base,head}),{base,head});
+  const plan=planExact({base,head});
+  return publicOnly?{base,head,public:decidePublic(plan,{base,head})}:decideOngoing(plan,{base,head});
  }catch{return full(base,head,'trusted-policy-unavailable');}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- console.log(JSON.stringify(trustedDecision({base:process.env.PR_BASE_SHA,head:process.env.PR_HEAD_SHA})));
+ console.log(JSON.stringify(trustedDecision({base:process.env.PR_BASE_SHA,head:process.env.PR_HEAD_SHA,publicOnly:process.argv.includes('--public')})));
 }

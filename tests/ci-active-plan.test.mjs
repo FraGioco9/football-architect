@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {decideOngoing,trustedDecision} from '../tools/ci-active-plan.mjs';
+import {decideOngoing,decidePublic,trustedDecision} from '../tools/ci-active-plan.mjs';
 import {planImpact} from '../tools/ci-impact-planner.mjs';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
@@ -39,7 +39,7 @@ test('trusted base CLI uses separate clean checkout and actual candidate Git his
  const commit=(cwd,message)=>{git(cwd,'add','-A');git(cwd,'commit','-qm',message);return git(cwd,'rev-parse','HEAD');};
  try{
   git(candidate,'init','-q');
-  for(const file of ['ci-active-plan.mjs','ci-impact-planner.mjs']){
+  for(const file of ['ci-active-plan.mjs','ci-impact-planner.mjs','ci-opt-01-impact.mjs']){
    put(candidate,'tools/'+file,readFileSync(new URL('../tools/'+file,import.meta.url)));
   }
   put(candidate,'assets/player-detail.js','const a=1;\n');
@@ -65,4 +65,13 @@ test('trusted base CLI uses separate clean checkout and actual candidate Git his
   put(policy,'untracked.txt','dirty policy');
   assert.equal(decide(shared).reason,'untrusted-or-dirty-policy-checkout');
  }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test('public advisory selection requires shared proof and preserves visual and unknown-path fallback',()=>{
+ const select=(path,options={backendBoundaryVerified:true})=>decidePublic(planImpact([entry(path)],{...ids,...options}),ids);
+ assert.equal(select('README.md').mode,'fast');
+ assert.equal(select('guide/index.html').mode,'targeted');
+ assert.equal(select('guide/index.html',{}).mode,'full');
+ for(const path of ['docs/unknown.md','docs/ci/README.md','assets/app.css','assets/club-page.css','assets/player-detail.js','backend/src/index.ts'])assert.equal(select(path).mode,'full',path);
+ assert.equal(decidePublic(null,ids).mode,'full');
 });
