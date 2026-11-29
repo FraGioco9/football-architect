@@ -1,22 +1,47 @@
 // Bounded file-process concurrency. Every unreviewed or changed test stays serial.
-import {readdirSync,readFileSync} from 'node:fs';
+import {readdirSync,readFileSync,lstatSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 import {pathToFileURL} from 'node:url';
 import review from './ci-opt-01-node-review.json' with {type:'json'};
 
-export function buildPlan({read=readFileSync,list=readdirSync}={}){
+// Fingerprints cover every reviewed executable and read-only input. A
+// stale group falls back independently; no test can disappear from FULL.
+const validPath=p=>typeof p==='string'&&/^[a-zA-Z0-9_.\/-]+$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
+function regularRead(path){
+ if(!lstatSync(path).isFile())throw Error('not a regular file');
+ return readFileSync(path);
+}
+export function blobFingerprint(bytes){
+ const data=Buffer.from(bytes);
+ return createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
+}
+export function buildPlan({read=regularRead,list=readdirSync,policy=review}={}){
  const files=list('tests').filter(x=>x.endsWith('.test.mjs')).sort().map(x=>'tests/'+x);
  if(!files.length)throw Error('No Node test files discovered; refusing a false FULL pass');
- const invalidFingerprints=Object.entries(review.fingerprints).flatMap(([path,hash])=>{
-  try{return createHash('sha256').update(read(path)).digest('hex')===hash?[]:[{path,reason:'content-changed'}]}
-  catch{return [{path,reason:'unavailable'}]}
- });
- const valid=invalidFingerprints.length===0;
- const parallel=valid?files.filter(x=>review.tests.includes(x)):[];
- return {total:files.length,parallel,serial:files.filter(x=>!parallel.includes(x)),reviewValid:valid,invalidFingerprints};
+ const invalidFingerprints=[],parallel=[],cache=new Map();
+ const validPolicy=policy?.version===2&&policy.algorithm==='git-blob-sha1'&&
+  policy.suites&&typeof policy.suites==='object'&&!Array.isArray(policy.suites);
+ if(!validPolicy)invalidFingerprints.push({path:'tools/ci-opt-01-node-review.json',reason:'invalid-review',test:null});
+ else for(const [test,inputs] of Object.entries(policy.suites)){
+  if(!files.includes(test)||!inputs||typeof inputs!=='object'||Array.isArray(inputs)||
+     !Object.hasOwn(inputs,test)||!Object.entries(inputs).every(([p,h])=>validPath(p)&&typeof h==='string'&&/^[a-f0-9]{40}$/.test(h))){
+   invalidFingerprints.push({path:test,reason:'invalid-review',test});continue;
+  }
+  let valid=true;
+  for(const [path,hash] of Object.entries(inputs)){
+   if(!cache.has(path)){
+    try{cache.set(path,blobFingerprint(read(path)));}catch{cache.set(path,null);}
+   }
+   const actual=cache.get(path);
+   if(actual!==hash){valid=false;invalidFingerprints.push({path,reason:actual===null?'unavailable':'content-changed',test});}
+  }
+  if(valid)parallel.push(test);
+ }
+ return {total:files.length,parallel:parallel.sort(),serial:files.filter(x=>!parallel.includes(x)),reviewValid:invalidFingerprints.length===0,invalidFingerprints};
 }
+
 function run(files,concurrency,{capture=false}={}){
  if(!files.length)return {milliseconds:0,tests:0};
  const start=performance.now();
@@ -35,7 +60,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const plan=buildPlan();
  console.log('Node partition: '+JSON.stringify(plan));
  if(process.argv.includes('--benchmark')){
-  if(!plan.parallel.length)throw Error('Audit fingerprints changed; re-audit before a controlled parallel trial');
+  if(!plan.reviewValid||!plan.parallel.length)throw Error('Audit fingerprints changed; re-audit before a controlled parallel trial');
   const trials=[];
   for(let i=0;i<3;i++){
    // Alternate order to reduce warm-cache bias; never run overlapping lanes.

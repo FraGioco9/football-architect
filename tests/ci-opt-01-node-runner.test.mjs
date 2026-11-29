@@ -1,34 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
-import {buildPlan} from '../tools/ci-opt-01-node-runner.mjs';
+import {buildPlan,blobFingerprint} from '../tools/ci-opt-01-node-runner.mjs';
 
+const approved=['tests/competition-model.test.mjs','tests/routes-registry.test.mjs','tests/world-calendar-model.test.mjs','tests/guide.test.mjs','tests/admin-permissions-cache.test.mjs','tests/world-clock-adapter.test.mjs'];
 test('Node partition covers every discovered file exactly once and keeps resource suites serial',()=>{
  const plan=buildPlan();
  const all=[...plan.parallel,...plan.serial];
- assert.deepEqual([...all].sort(),readdirSync("tests").filter(x=>x.endsWith(".test.mjs")).map(x=>"tests/"+x).sort());
+ assert.deepEqual([...all].sort(),readdirSync('tests').filter(x=>x.endsWith('.test.mjs')).map(x=>'tests/'+x).sort());
  assert.equal(all.length,plan.total);
  assert.equal(new Set(all).size,plan.total);
- assert.ok(plan.parallel.every(file=>["tests/competition-model.test.mjs","tests/routes-registry.test.mjs","tests/world-calendar-model.test.mjs","tests/guide.test.mjs"].includes(file)));
- for(const name of ['club-pages-browser','publication-gate','dev-standings-preview','generator-windows']){
+ assert.ok(plan.parallel.every(file=>approved.includes(file)));
+ for(const name of ['club-pages-browser','publication-gate','dev-standings-preview','generator-windows'])
   assert.ok(plan.serial.includes('tests/'+name+'.test.mjs'),name);
- }
 });
-
-test('changed executable dependency fingerprints revert the entire audited lane to serial',()=>{
- const plan=buildPlan({read:()=>Buffer.from('modified dependency')});
- assert.deepEqual(plan.parallel,[]);
- assert.equal(plan.serial.length,plan.total);
+const list=()=>['a.test.mjs','b.test.mjs','c.test.mjs','unreviewed.test.mjs'];
+const files={'tests/a.test.mjs':'a','tests/b.test.mjs':'b','tests/c.test.mjs':'c','assets/shared.js':'shared','assets/other.js':'other'};
+const pin=p=>blobFingerprint(Buffer.from(files[p]));
+const policy={version:2,algorithm:'git-blob-sha1',suites:{
+ 'tests/a.test.mjs':{'tests/a.test.mjs':pin('tests/a.test.mjs'),'assets/shared.js':pin('assets/shared.js')},
+ 'tests/b.test.mjs':{'tests/b.test.mjs':pin('tests/b.test.mjs'),'assets/shared.js':pin('assets/shared.js')},
+ 'tests/c.test.mjs':{'tests/c.test.mjs':pin('tests/c.test.mjs'),'assets/other.js':pin('assets/other.js')}
+}};
+const make=(read=p=>Buffer.from(files[p]),p=policy)=>buildPlan({list,read,policy:p});
+test('Git blob fingerprint includes the exact raw byte length and content',()=>{
+ assert.equal(blobFingerprint(Buffer.from('hello\n')),'ce013625030ba8dba906f756967f9e9ca394464a');
+ assert.notEqual(blobFingerprint(Buffer.from('hello\r\n')),blobFingerprint(Buffer.from('hello\n')));
 });
-
+test('only groups with unchanged complete fingerprints execute in the parallel lane',()=>{
+ const valid=make();assert.equal(valid.reviewValid,true);
+ assert.deepEqual(valid.parallel,['tests/a.test.mjs','tests/b.test.mjs','tests/c.test.mjs']);
+ assert.deepEqual(valid.serial,['tests/unreviewed.test.mjs']);
+ const changed=make(p=>Buffer.from(p==='assets/shared.js'?'changed':files[p]));
+ assert.equal(changed.reviewValid,false);
+ assert.deepEqual(changed.parallel,['tests/c.test.mjs']);
+ assert.deepEqual(changed.serial,['tests/a.test.mjs','tests/b.test.mjs','tests/unreviewed.test.mjs']);
+ assert.deepEqual(changed.invalidFingerprints.map(x=>x.test),['tests/a.test.mjs','tests/b.test.mjs']);
+ assert.ok(changed.invalidFingerprints.every(x=>x.path==='assets/shared.js'&&x.reason==='content-changed'));
+ const testChanged=make(p=>Buffer.from(p==='tests/a.test.mjs'?'changed':files[p]));
+ assert.deepEqual(testChanged.parallel,['tests/b.test.mjs','tests/c.test.mjs']);
+});
+test('missing, malformed or incomplete review groups fail closed without losing files',()=>{
+ const missing=make(p=>{if(p==='assets/other.js')throw Error('missing');return Buffer.from(files[p]);});
+ assert.deepEqual(missing.parallel,['tests/a.test.mjs','tests/b.test.mjs']);
+ assert.deepEqual(missing.invalidFingerprints,[{path:'assets/other.js',reason:'unavailable',test:'tests/c.test.mjs'}]);
+ const invalid=make(undefined,{...policy,suites:{...policy.suites,'tests/c.test.mjs':{'assets/other.js':pin('assets/other.js')}}});
+ assert.deepEqual(invalid.parallel,['tests/a.test.mjs','tests/b.test.mjs']);
+ assert.equal(invalid.invalidFingerprints[0].reason,'invalid-review');
+ const broken=make(undefined,{version:1});
+ assert.equal(broken.reviewValid,false);assert.deepEqual(broken.parallel,[]);
+ assert.equal(broken.serial.length,broken.total);
+ const all=make(()=>Buffer.from('modified dependency'));
+ assert.deepEqual(all.parallel,[]);assert.equal(all.serial.length,all.total);
+});
 test('FULL fails closed when no test files are discovered',()=>{
  assert.throws(()=>buildPlan({list:()=>[]}),/No Node test files/);
-});
-
-test('audit fallback reports every stale or unavailable executable fingerprint without relaxing serial isolation',()=>{
- const plan=buildPlan({read:path=>{if(path==='assets/landing.js')throw Error('missing');return Buffer.from('modified dependency')}});
- assert.equal(plan.reviewValid,false);assert.equal(plan.parallel.length,0);
- assert.equal(plan.invalidFingerprints.length,10);
- assert.deepEqual(plan.invalidFingerprints.find(x=>x.path==='assets/landing.js'),{path:'assets/landing.js',reason:'unavailable'});
- assert.ok(plan.invalidFingerprints.some(x=>x.reason==='content-changed'));
 });
