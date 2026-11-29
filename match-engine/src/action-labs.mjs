@@ -537,6 +537,8 @@ export function createControlledActionLab(RAPIER,id,{
  const baseFootworkObserver=basicFootwork?
   createBasicReceiveDribbleObserverB04({side:selectedControlSide,kind:id}):null;
  const collectiveCounts=collectiveApproaches?{carry:0,pass:0,shot:0,tackle:0,interception:0,save:0,other:0}:null;
+ // Keep applied action counts separate from effective native touches.
+ let collectiveSolverCarryTouches=0;
  let headerAudit=null,headerCrossAudit=null,aerialControlAudit=null,aerialDuelAudit=null,loftedPassAudit=null,volleyAudit=null,highClaimAudit=null;
  let priorRecordedBallVelocity=null;
  function record(physics,playerFrame){
@@ -581,6 +583,8 @@ export function createControlledActionLab(RAPIER,id,{
   }
   const nativeActionContactSolver=physics.tick>0?engine.footContactSolverSnapshot():null;
   const nativeCarryContactEvents=engine.nativeCarryContactEventsSnapshot?.()??null;
+  if(collectiveCounts&&physics.tick>0)
+   collectiveSolverCarryTouches+=(nativeCarryContactEvents??[]).filter(e=>e.tick===physics.tick&&e.kind==='carry'&&e.source==='native-solver-contact'&&e.additionalImpulseApplied===false).length;
   if(soloReadout&&physics.tick>0){
    const id=shotSide+'-10';
    const solverTouch=nativeCarryContactEvents?.find(e=>e.id===id)??null;
@@ -1105,7 +1109,7 @@ export function createControlledActionLab(RAPIER,id,{
    nativeActionContactSolver,nativeCarryContactEvents,
    ...(collectiveControl?{contactEvidence:physics.tick>0?Object.freeze({foot,solver:engine.footContactSolverSnapshot()}):null}:{}),
    ...(aerialLab?{headerAudit,headerCrossAudit,aerialControlAudit,aerialDuelAudit,loftedPassAudit,volleyAudit,highClaimAudit}:{}),
-   ...(collectiveControl?{collectiveControl,collectiveCounts:Object.freeze({...collectiveCounts}),nativeKeeperStates:engine.nativeKeeperSnapshots()}:{}),
+   ...(collectiveControl?{collectiveControl,collectiveCounts:Object.freeze({...collectiveCounts}),collectiveEffectiveCarryTouches:collectiveCounts.carry+collectiveSolverCarryTouches,collectiveSolverCarryTouches,nativeKeeperStates:engine.nativeKeeperSnapshots()}:{}),
     labDynamicsVersion:currentDynamics?CURRENT_LAB_DYNAMICS_VERSION:null,
     latestOrientedReception:currentDynamics?(engine.latestLabReceptionSnapshot?.()??null):null,
    ...(passPairAudit?{passPairAudit}:{}),

@@ -11,7 +11,7 @@ import {createPlayerMovement,INITIAL_PLAYERS,goalkeeperPosition,planNativeThrowI
 import {SMALL_SIDED_LAB_SCENARIOS,smallSidedSetup,SMALL_SIDED_VARIANT_COUNT,
  keeperDuelAttackerTarget,keeperDuelGoalkeeperTarget,planCollectiveApproaches,planCollectiveSupport,planCollectiveDefense,planNativeFootballMovement,supportsNativeOpenPlay,planNativeKeeperCloseDown,planNativeKeeperHighIntercept,NATIVE_HIGH_HAND_MAX_Z,planNativeAerialContest}
  from '../src/small-sided-lab-scenarios.mjs';
-import {createControlledActionLab,projectActiveLabDecisions,createNativeFullFieldSession} from '../src/action-labs.mjs';
+import {createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,createNativeFullFieldSession} from '../src/action-labs.mjs';
 import {createCollectiveBallControlObserver,createNativeBallControlObserver,createDribbleTransitionObserver,chooseCollectiveDefensiveTouch,planNativeDefensiveIntervention,isNativeRecoveryLocked,applyNativeSlideRecovery} from '../src/isolated-dribble-touches.mjs';
 import {observeNativeShotBlock,planNativeShotBlock} from '../src/defensive-intervention-selection.mjs';
 import {selectUniformAutonomousContactAction,chooseRecipient,eligibleLiveKeeperSave,chooseNativeHeaderIntent,chooseNativeLoftedRecipient,chooseNativeVolleyIntent} from '../src/player-ball-uniform-autonomous-action.mjs';
@@ -691,7 +691,7 @@ test('COL-06 all 60 guarded 2v1 variants preserve native actions and observed co
   try{
    const active=lab.focus,counts={carry:0,pass:0,shot:0,tackle:0,interception:0,save:0,other:0};
    let previous=lab.snapshot().collectiveControl,observedControl=0,starts=0,pathM=0,prior=lab.snapshot().ball.position;
-   let slides=0,shoulders=0,blocks=0;
+   let slides=0,shoulders=0,blocks=0,solverCarry=0,effectiveCarry=0;
    for(let k=1;k<=360;k++){
     const f=lab.step(),control=f.collectiveControl;
     assert.equal(f.physicsTick,k);assert.equal(control.tick,k);
@@ -706,6 +706,11 @@ test('COL-06 all 60 guarded 2v1 variants preserve native actions and observed co
      const kind=Object.hasOwn(counts,f.action.action)?f.action.action:'other';counts[kind]++;
     }
     assert.deepEqual(f.collectiveCounts,counts);
+    solverCarry+=(f.nativeCarryContactEvents??[]).filter(e=>e.tick===k&&e.kind==='carry'&&e.source==='native-solver-contact').length;
+    effectiveCarry+=projectPerformedLabActions(f,active).filter(e=>e.kind==='carry').length;
+    assert.equal(f.collectiveSolverCarryTouches,solverCarry);
+    assert.equal(f.collectiveEffectiveCarryTouches,counts.carry+solverCarry);
+    assert.equal(f.collectiveEffectiveCarryTouches,effectiveCarry);
     if(control.kind==='controlled'){
      observedControl++;assert.ok(active.includes(control.playerId));
      if(previous.sourceTick!==control.sourceTick||previous.playerId!==control.playerId){

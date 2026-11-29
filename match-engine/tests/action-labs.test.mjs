@@ -876,6 +876,10 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
    assert.equal(starts,count+solverOnly+passiveStarts);
    assert.equal(m.effectiveCarryTouches,count+solverOnly);
    assert.equal(m.solverOnlyCarryTouches,solverOnly);
+   if(mode==='collective'){
+    assert.equal(lab.snapshot().collectiveEffectiveCarryTouches,count+solverOnly);
+    assert.equal(lab.snapshot().collectiveSolverCarryTouches,solverOnly);
+   }
    if(intervals)assert.ok(Math.abs(m.meanEffectiveTouchGapS-gapSum/intervals)<1e-9);else assert.equal(m.meanEffectiveTouchGapS,null);
    if(mode==='collective')assert.ok(count+solverOnly>0,'current guarded collective Carry must actually produce a verified touch: '+shotSide+' '+soloCarryLockedPhase);
    contacts+=starts;carries+=count;passive+=passiveStarts;
