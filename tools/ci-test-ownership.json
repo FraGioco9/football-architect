@@ -223,6 +223,7 @@
     "tests/ci-opt-01-browser-cases.mjs": "support",
     "tests/ci-opt-01-browser-matrix.test.mjs": "site-node",
     "tests/ci-opt-01-browser-smoke.mjs": "browser",
+    "tests/ci-impact-planner.test.mjs": "site-node",
     "tests/ci-opt-01-impact.test.mjs": "site-node",
     "tests/ci-opt-01-node-inventory.test.mjs": "site-node",
     "tests/ci-opt-01-node-runner.test.mjs": "site-node",
