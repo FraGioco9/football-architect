@@ -20,7 +20,7 @@ import {planNativeKeeperDive,planNativeKeeperHighClaim,planNativeHighHandAction,
 import {planSlidingTackle} from '../src/sliding-tackle.mjs';
 import {detectFirstFullyOutBallB05} from '../src/basic-match-referee-b05.mjs';
 import {createNativeFundamentalMask,nativeObservedActionAllowed,nativeLabFundamentalMask,NATIVE_FUNDAMENTALS} from '../src/native-fundamental-mask.mjs';
-import {SOLO_CARRY_PHASES,advanceSoloCarryPhase,planNativeCarryPhaseImpulse} from '../src/solo-carry-phases.mjs';
+import {SOLO_CARRY_PHASES,advanceSoloCarryPhase,planNativeCarryPhaseImpulse,nativeLooseBallCarryIntent} from '../src/solo-carry-phases.mjs';
 import {LAB_SHOT_PROFILES} from '../src/lab-shot-calibration.mjs';
 
 test('COL-01 both teams pursue the real ball without a shirt-number runner or inferred possession',()=>{
@@ -640,7 +640,8 @@ test('UME-06A same guarded native replay matrix for 1v1 through 3v3 plus goalkee
  }
  assert.equal(results.length,24);
  process.stdout.write('ME_628_UME06_MATRIX '+JSON.stringify(results)+'\n');
- for(const id of ['carry-solo','pass-pair','cross-pair','shot-solo']){
+ assert.equal(supportsNativeOpenPlay('carry-solo'),true);
+ for(const id of ['pass-pair','cross-pair','shot-solo']){
   assert.equal(supportsNativeOpenPlay(id),false);
   assert.throws(()=>createControlledActionLab(R,id,{bodyGuardEnabled:true,collectiveApproaches:true}),/Native open play/);
  }
@@ -3022,5 +3023,19 @@ test('ME-02 U-05d equivalent permitted Carry proposals across one, two, four and
     for(const axis of ['x','y','z'])assert.ok(Math.abs(current.impulseNs[axis]-solo.impulseNs[axis])<1e-9,axis+' '+side+' '+phase+' '+count);
    }
   }
+ }
+});
+
+test('ME-02 shared loose-ball acquisition requests carry without granting control',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  const player={team,role:'forward',x:0,y:0},ball={x:dir*.55,y:0,z:.11},velocity={x:0,y:0,z:0};
+  const control={kind:'loose',officialPossession:false};
+  const input={player,ball,velocity,control,attackPolarity,carryAllowed:true};
+  assert.equal(nativeLooseBallCarryIntent(input),true);
+  for(const change of [{carryAllowed:false},{control:{kind:'controlled'}},{control:{...control,delivery:{kind:'pass'}}},{control:{...control,keeperHold:{}}},{ball:{...ball,z:.7}},{ball:{...ball,x:dir*1.2}},{ball:{...ball,x:-dir*.55}},{ball:{...ball,y:.5}},{velocity:{...velocity,x:-dir}},{velocity:{...velocity,x:dir*6}},{opponent:{x:ball.x+dir*3,y:0}},{player:{...player,role:'goalkeeper'}}])
+   assert.equal(nativeLooseBallCarryIntent({...input,...change}),false);
+  assert.equal(nativeLooseBallCarryIntent({...input,opponent:{x:ball.x+dir*10,y:0}}),true);
+  assert.equal(control.kind,'loose');
  }
 });

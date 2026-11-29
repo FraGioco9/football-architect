@@ -871,6 +871,7 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
    assert.equal(m.effectiveCarryTouches,count+solverOnly);
    assert.equal(m.solverOnlyCarryTouches,solverOnly);
    if(intervals)assert.ok(Math.abs(m.meanEffectiveTouchGapS-gapSum/intervals)<1e-9);else assert.equal(m.meanEffectiveTouchGapS,null);
+   if(mode==='collective')assert.ok(count+solverOnly>0,'current guarded collective Carry must actually produce a verified touch: '+shotSide+' '+soloCarryLockedPhase);
    contacts+=starts;carries+=count;passive+=passiveStarts;
    if(contactTrace.length)console.log('ME-02 Control contact trace '+JSON.stringify({mode,shotSide,contactTrace}));
    console.log('ME-02 Carry cadence '+JSON.stringify({mode,shotSide,phase:soloCarryLockedPhase,seconds:3,starts,additionalImpulses:count,solverOnly,passiveStarts,effectiveTouches:count+solverOnly,meanIntervalS:intervals?gapSum/intervals:null,meanTouchDisplacementM:intervals?distanceSum/intervals:null,meanGapM:m?.meanGapM,peakBallSpeedMps:m?.peakBallSpeedMps,solverOnlyEstimatedImpulseSumNs:solverSum,manifoldOnlyCount,manifoldOnlyNormalImpulseSumNs:manifoldOnlySum,additionalImpulseSumNs:additionalSum}));

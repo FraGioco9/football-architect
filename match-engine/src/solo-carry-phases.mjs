@@ -120,6 +120,18 @@ export function nearestNativeCarryOpponent(player,ball,activePlayers){
 }
 // A carry phase is a movement intent, not permission to override recovery,
 // an already selected physical intervention, a delivery or a restart.
+// Deliberate acquisition of a reachable loose ground ball is a carry
+// movement intent, not an awarded possession or permission to kick.
+// Use the same live open-space geometry for every participant count.
+export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false}={}){
+ if(!carryAllowed||control?.kind!=='loose'||control.delivery||control.keeperHold||
+    player?.role==='goalkeeper'||!['home','away'].includes(player?.team)||
+    ![player?.x,player?.y,ball?.x,ball?.y,ball?.z,velocity?.x,velocity?.y,velocity?.z].every(Number.isFinite)||
+    ball.z<.095||ball.z>.23||Math.abs(velocity.z)>.8||Math.hypot(velocity.x,velocity.y)>4.5||
+    !hasNativeOpenCarrySpace(ball,opponent))return false;
+ const dir=attackDirection(player.team,attackPolarity),ahead=(ball.x-player.x)*dir,lateral=ball.y-player.y;
+ return ahead>=.15&&Math.hypot(ahead,lateral)<=.90&&Math.abs(lateral)<=.40&&velocity.x*dir>=-.20;
+}
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
  return movementKind==='carry-ball'&&!restartPlacement&&!recoveryLocked&&!balance&&!slide&&!shoulder&&!deliveryPlan;
 }
