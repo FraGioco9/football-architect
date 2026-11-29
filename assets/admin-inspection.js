@@ -20,10 +20,16 @@ let displayedWorld=null;
 const paintSummary=()=>{status.dataset.inspectionState=statusKey||'world';status.textContent=statusKey?text(statusKey):displayedWorld?text('season')+' '+displayedWorld.seasonNumber+' · '+text('day')+' '+displayedWorld.day:'—';status.removeAttribute('data-inspection-copy')};
 const setStatus=k=>{statusKey=k;paintSummary()};
 const number=v=>v===null||v===undefined?'—':new Intl.NumberFormat(doc.documentElement.lang||'en').format(BigInt(v));
-const money=v=>v===null||v===undefined?'—':number(v)+' ARC';
+// Accounting inspection deliberately retains exact localized values (not compact estimates).
+const money=v=>v===null||v===undefined?'—':number(v)+' $ARC';
 const world=w=>{displayedWorld=w;paintSummary()};
 const setValue=(key,value)=>all('[data-inspection-value="'+key+'"]').forEach(n=>{n.textContent=value;n.title=value});
 const request=async(path,options={})=>{const res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});if(!res.ok){const e=Error('request');e.status=res.status;throw e}return res.json()};
+const economyRequest=async path=>{
+ const data=await request(path+(path.includes('?')?'&':'?')+'denomination=arc2');
+ if(data?.arcDenomination!=='arc-denomination-v2')throw Error('invalid_economy_denomination');
+ return data;
+};
 const showAccess=(base,pageAccess)=>{host.dataset.adminAccess=pageAccess?'granted':'denied';host.hidden=!pageAccess;window.faAdminAccess=base;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}))};
 const sync=()=>{root.setAttribute('aria-busy',String(busy));all('[data-inspection-prev],[data-inspection-next]').forEach(n=>{if(busy)n.disabled=true});all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
 function renderList(kind){
@@ -44,7 +50,7 @@ async function loadList(kind,direction=0){
  if(!allowed||busy)return;const state=pages[kind],old=state.data,oldHistory=state.history.slice(),current=++token;let path='/api/admin/economy/'+kind;
  if(direction&&old){const q=new URLSearchParams();if(kind==='clubs')q.set('page',String(old.page+direction));else{const cursor=direction>0?old.nextCursor:state.history[state.history.length-1];if(cursor)q.set('cursor',cursor);if(direction>0)state.history.push(state.cursor??null);else state.history.pop();state.cursor=cursor}q.set('checkpoint',old.checkpoint);if(kind==='ledger'&&!q.has('cursor'))path+='?checkpoint='+old.checkpoint;else path+='?'+q.toString()}
  const msg=el('[data-inspection-list-status="'+kind+'"]');busy=true;sync();msg.textContent=text('checking');
- try{const data=await request(path);if(current!==token)return;state.data=data;renderList(kind);msg.textContent=''}
+ try{const data=await economyRequest(path);if(current!==token)return;state.data=data;renderList(kind);msg.textContent=''}
  catch(e){if(current===token){state.data=null;state.history=oldHistory;renderList(kind);msg.textContent=text(e.status===409?'stale':e.status===403||e.status===401?'denied':'failed');if(e.status===403||e.status===401){allowed=false;clear();content.hidden=true;showAccess(e.status!==401,false);setStatus('denied')}}}
  finally{if(current===token){busy=false;sync();renderList(kind);const active=el('[data-inspection-tab][aria-selected="true"]')?.dataset.inspectionTab;if(active!==kind&&['clubs','ledger'].includes(active)&&!pages[active].data)void loadList(active)}}
 }
@@ -86,7 +92,7 @@ async function load(){
  const grants=await request('/api/admin/inspection/access');if(current!==token)return;
  if(grants[mode]!==true){showAccess(true,false);content.hidden=true;setStatus('denied');return}
  granted=true;showAccess(true,true);content.hidden=false;
- if(mode==='economy'){summary=await request('/api/admin/economy/summary');if(current!==token)return;reconciliation=await request('/api/admin/economy/reconciliation');if(current!==token)return;renderEconomy()}
+ if(mode==='economy'){summary=await economyRequest('/api/admin/economy/summary');if(current!==token)return;reconciliation=await economyRequest('/api/admin/economy/reconciliation');if(current!==token)return;renderEconomy()}
  else {await request('/api/admin/reset/options');const w=await request('/api/admin/world');if(current!==token)return;world(w.world);renderPreview()}
  allowed=true;content.hidden=false;setStatus('');const active=el('[data-inspection-tab][aria-selected="true"]')?.dataset.inspectionTab;if(active&&['clubs','ledger'].includes(active)){busy=false;void loadList(active);}
  }catch(e){if(current===token){clear();const denied=e.status===401||e.status===403;content.hidden=denied||!granted;if(denied)showAccess(e.status!==401,false);else{host.dataset.adminAccess=granted?'granted':'unavailable';host.hidden=false}setStatus(denied?'denied':'failed')}}

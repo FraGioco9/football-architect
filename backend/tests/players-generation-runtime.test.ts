@@ -65,6 +65,13 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(refreshed.status).toBe('preview');
  expect(refreshed.candidates[0].id).toBeUndefined();
  expect(refreshed.candidates[0].market_value_arc).toBe(preview.candidates[0].market_value_arc);
+ const optIn=await request('/draft',{draftId:preview.draftId,denomination:'arc2'});
+ expect(optIn.status).toBe(200);
+ const modern=await optIn.json() as any;
+ expect(modern).toEqual({...refreshed,arcDenomination:'arc-denomination-v2',candidates:refreshed.candidates.map((candidate:any)=>({...candidate,market_value_arc:candidate.market_value_arc===null?null:candidate.market_value_arc*1000}))});
+ expect((await request('/draft',{draftId:preview.draftId,denomination:'arc1'})).status).toBe(422);
+ expect((await request('/draft',{draftId:preview.draftId,denomination:'arc2',unexpected:1})).status).toBe(422);
+ expect((await db.prepare('SELECT candidates_json FROM player_generation_drafts WHERE id=?').bind(preview.draftId).first())).toEqual(storedDraft);
  expect(refreshed.candidates[0].retirement_seed).toBeUndefined();
  expect(refreshed.candidates[0].retirement_age).toBeUndefined();
  expect(refreshed.summary.seed).toBe(preview.summary.seed);

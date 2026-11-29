@@ -1,6 +1,11 @@
-import {competitionRewards,REWARD_IDS,rewardTotals,placementReference,participationReference,CREDIT_MILESTONES,formatRewardAmount,plannedRewardInstallments} from '../assets/competition-rewards.mjs';
+import {competitionRewards,REWARD_IDS,rewardTotals,placementReference,participationReference,CREDIT_MILESTONES,plannedRewardInstallments} from '../assets/competition-rewards.mjs';
+import {formatRewardBaseAmount} from '../assets/reward-arc-presentation.mjs';
 const label=(key,en)=>'<span data-app-i18n="'+key+'">'+en+'</span>';
-const amount=(v,avg=false)=>'<span data-reward-amount="'+v+'"'+(avg?' data-reward-average':'')+'>'+formatRewardAmount(v,'en-GB',{average:avg})+'</span>';
+const amount=(v,avg=false)=>'<span data-reward-amount="'+v+'"'+(avg?' data-reward-average':'')+'>'+formatRewardBaseAmount(v,'en-GB',{average:avg})+'</span>';
+// Existing generated shells retain the canonical base amount in their data attribute.
+export function refreshRewardAmounts(html){
+ return html.replace(/<span data-reward-amount="(\d+(?:\.\d+)?)"( data-reward-average)?>[^<]*<\/span>/g,(_,value,average)=>amount(Number(value),!!average));
+}
 export function renderRewardCard(id){const r=competitionRewards(id);return r?'<small class="fa-reward-card-pool">'+amount(r.pool)+'</small>':'';}
 const row=(key,en,value)=>'<div class="fa-reward-row"><dt>'+label(key,en)+'</dt><dd>'+value+'</dd></div>';
 const states=()=>'<div class="fa-reward-evidence" aria-live="polite">'+[

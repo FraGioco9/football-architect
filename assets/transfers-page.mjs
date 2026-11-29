@@ -1,4 +1,5 @@
 import './market-value-format.js';
+import {baseToArc,MAX_BASE_FOR_PUBLIC_ARC} from './arc-denomination.mjs';
 import {TRANSFERS_PLAYER_PAGE_SIZE as PAGE_SIZE} from './transfers-discovery.mjs';
 import {transfersDiscoveryRequest,projectTransfersDiscovery} from './transfers-discovery.mjs';
 
@@ -57,7 +58,16 @@ if(root){
   const position=supportedPositions.has(candidatePosition)?candidatePosition:'';
   const raw=params.get('offset')||'0';
   const offset=/^(?:0|[1-9][0-9]{0,5})$/.test(raw)&&Number(raw)<=499900&&Number(raw)%PAGE_SIZE===0?Number(raw):0;
-  const [valueMin,valueMax]=range(arc(params.get('valueMin')),arc(params.get('valueMax')));
+  const versions=params.getAll('denomination');
+  const bound=key=>{
+   const value=arc(params.get(key));if(!value)return '';
+   if(versions.length===1&&versions[0]==='arc2')return value;
+   if(versions.length)return '';
+   // Legacy URLs were base-unit filters. Bounds beyond the public safe range
+   // cannot match a representable converted value; keep the safe endpoint.
+   return String(Number(value)>MAX_BASE_FOR_PUBLIC_ARC?Number.MAX_SAFE_INTEGER:baseToArc(Number(value)));
+  };
+  const [valueMin,valueMax]=range(bound('valueMin'),bound('valueMax'));
   const sort=params.get('sort')==='market_value_arc'?'market_value_arc':'';
   const order=sort?(params.get('order')==='asc'?'asc':'desc'):'';
   return {name,position,valueMin,valueMax,sort,order,offset};
@@ -68,6 +78,7 @@ if(root){
   if(state.position)p.set('position',state.position);
   if(state.valueMin!=='')p.set('valueMin',state.valueMin);
   if(state.valueMax!=='')p.set('valueMax',state.valueMax);
+  if(state.valueMin!==''||state.valueMax!=='')p.set('denomination','arc2');
   if(state.sort){p.set('sort',state.sort);p.set('order',state.order);}
   if(state.offset)p.set('offset',String(state.offset));
   const nextUrl=location.pathname+(p.size?'?'+p:'');
@@ -91,7 +102,7 @@ if(root){
    if(player.clubHref){
     const club=makeCell('');const link=document.createElement('a');link.href=player.clubHref;link.textContent=player.clubName;club.append(link);tr.append(club);
    }else tr.append(makeCell(l().free,'fa-transfers-muted'));
-   tr.append(makeCell(valuation.format(player.market_value_arc,currentLocale()),'fa-transfers-value'));
+   tr.append(makeCell(valuation.formatCompactArc(player.market_value_arc,currentLocale()),'fa-transfers-value'));
    frag.append(tr);
   }
   rows.replaceChildren(frag);
@@ -100,13 +111,13 @@ if(root){
   const ticket=++requestId;
   controller?.abort();controller=new AbortController();setLoading();
   let url;
-  try{url=transfersDiscoveryRequest(state);}catch{notice='error';region.setAttribute('aria-busy','false');renderText();return;}
+  try{url=transfersDiscoveryRequest({...state,denomination:'arc2'});}catch{notice='error';region.setAttribute('aria-busy','false');renderText();return;}
   try{
    const response=await fetch(url,{method:'GET',credentials:'omit',headers:{Accept:'application/json'},signal:controller.signal});
    if(!response.ok){if(response.status===409)throw Error('stale');throw Error('unavailable');}
    const payload=await response.json();
    if(ticket!==requestId)return;
-   const data=projectTransfersDiscovery(payload,{offset:state.offset});
+   const data=projectTransfersDiscovery(payload,{offset:state.offset,denomination:'arc2'});
    if(state.offset>0&&data.page>data.totalPages&&data.players.length===0){state={...state,offset:0};updateLocation('replaceState');void load();return;}
    lastPage=data;drawRows(data);region.setAttribute('aria-busy','false');
    notice=data.players.length?'ready':'empty';
@@ -136,7 +147,7 @@ if(root){
  });
  prev.addEventListener('click',()=>{if(!prev.disabled)navigate({...state,offset:state.offset-PAGE_SIZE});});
  next.addEventListener('click',()=>{if(!next.disabled)navigate({...state,offset:state.offset+PAGE_SIZE});});
- window.addEventListener('popstate',()=>{state=readLocation();syncForm();void load();});
+ window.addEventListener('popstate',()=>{state=readLocation();syncForm();updateLocation('replaceState');void load();});
  new MutationObserver(()=>{if(lastPage){drawRows(lastPage);}renderText();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  state=readLocation();syncForm();updateLocation('replaceState');void load();
 }
