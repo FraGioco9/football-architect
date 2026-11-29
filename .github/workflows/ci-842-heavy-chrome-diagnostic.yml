@@ -29,8 +29,17 @@ jobs:
           set -euo pipefail
           actual="$(git rev-parse HEAD)"
           if [ "$actual" != "$EXPECTED_SHA" ]; then echo "Wrong checkout: $actual"; exit 1; fi
+          # This tracked CRLF blob is inconsistent with the repository's LF
+          # attribute. Use exact committed bytes, not a normalized CSV.
+          csv=data/clubs-registry.csv
+          expected_blob=$(git rev-parse "HEAD:$csv")
+          test "$expected_blob" = e3338f7f46390be14b0d621394991651a6818b41
+          printf '%s\n' "$csv -text" >> "$(git rev-parse --git-path info/attributes)"
+          git cat-file blob "$expected_blob" > "$csv"
+          test "$(git hash-object --no-filters "$csv")" = "$expected_blob"
           dirty="$(git status --porcelain --untracked-files=all)"
           if [ -n "$dirty" ]; then printf 'Dirty checkout:\n%s\n' "$dirty"; exit 1; fi
+          echo "Exact registry blob: $expected_blob"
           CHROME=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)
           if [ -z "$CHROME" ]; then
             echo 'System Chrome unavailable; provisioning pinned Playwright Chromium outside checkout.'
