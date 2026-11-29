@@ -909,10 +909,10 @@ test('ME-02 shared contact episodes confirm delayed impulse exactly once and rej
  o=createNativeCarryContactObserver();assert.equal(o.observe(make(1,{start:true,force:.2})).length,1);
 });
 
-test('ME-02 U-05g shared Sprint sustained native cadence across mirrored variants',{timeout:120000},async()=>{
+test('ME-02 U-05i shared Carry sustained native cadence across phases and mirrored variants',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier),results=[];
- for(const shotSide of ['home','away'])for(const variantIndex of [0,1,2]){
-  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex,carryRunwayStart:true,soloCarryLockedPhase:'sprint',...resolveInlineActionLabOptions('carry-solo')});
+ for(const phase of ['control','moderate','sprint'])for(const shotSide of ['home','away'])for(const variantIndex of [0,1,2]){
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex,carryRunwayStart:true,soloCarryLockedPhase:phase,...resolveInlineActionLabOptions('carry-solo')});
   try{
    const id=shotSide+'-10',dir=shotSide==='home'?1:-1,starts=new Set(),confirmed=new Set(),touchTicks=[],touchDistances=[];
    const appliedMagnitudes=[],solverForceEstimates=[],solverManifoldOnly=[],forwardSpeedChanges=[];
@@ -955,14 +955,19 @@ test('ME-02 U-05g shared Sprint sustained native cadence across mirrored variant
    }
    assert.equal(lab.snapshot().soloCarryMeasurements.effectiveCarryTouches,confirmed.size);
    assert.equal(lab.snapshot().collectiveEffectiveCarryTouches,confirmed.size);
-   assert.ok(touchTicks.length>0,'sustained native Sprint touches');assert.ok(lateControlled>0,'observed native control');
+   assert.ok(touchTicks.length>0,'sustained native '+phase+' touches: '+shotSide+' '+variantIndex);
+   assert.ok(lateControlled>0,'observed native control: '+phase+' '+shotSide+' '+variantIndex);
    assert.equal(appliedMagnitudes.length,lateApplied);
    assert.equal(solverForceEstimates.length+solverManifoldOnly.length,lateSolver);
    assert.equal(forwardSpeedChanges.length,touchTicks.length);
    const mean=values=>values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
-   results.push({shotSide,variantIndex,seconds:5,lateStarts,lateTouches:touchTicks.length,lateApplied,lateSolver,lateControlledTicks:lateControlled,lateMaxLooseRunTicks:maxLooseRun,lateMeanPlayerSpeedMps:lateSpeed/300,lateMeanGapM:lateGap/300,latePeakGapM:latePeakGap,latePeakBallSpeedMps:latePeak,lateBallPathM:latePath,lateMeanTouchGapS:touchTicks.length>1?(touchTicks.at(-1)-touchTicks[0])/(60*(touchTicks.length-1)):null,lateMeanTouchDistanceM:mean(touchDistances),lateMeanAdditionalImpulseNs:mean(appliedMagnitudes),lateMeanSolverForceEstimateNs:mean(solverForceEstimates),lateMeanSolverManifoldOnlyNs:mean(solverManifoldOnly),lateSolverManifoldOnlyCount:solverManifoldOnly.length,lateMeanForwardSpeedChangeMps:mean(forwardSpeedChanges),latePositiveForwardSpeedChanges:forwardSpeedChanges.filter(v=>v>0).length});
+   results.push({phase,shotSide,variantIndex,seconds:5,lateStarts,lateTouches:touchTicks.length,lateApplied,lateSolver,lateControlledTicks:lateControlled,lateMaxLooseRunTicks:maxLooseRun,lateMeanPlayerSpeedMps:lateSpeed/300,lateMeanGapM:lateGap/300,latePeakGapM:latePeakGap,latePeakBallSpeedMps:latePeak,lateBallPathM:latePath,lateMeanTouchGapS:touchTicks.length>1?(touchTicks.at(-1)-touchTicks[0])/(60*(touchTicks.length-1)):null,lateMeanTouchDistanceM:mean(touchDistances),lateMeanAdditionalImpulseNs:mean(appliedMagnitudes),lateMeanSolverForceEstimateNs:mean(solverForceEstimates),lateMeanSolverManifoldOnlyNs:mean(solverManifoldOnly),lateSolverManifoldOnlyCount:solverManifoldOnly.length,lateMeanForwardSpeedChangeMps:mean(forwardSpeedChanges),latePositiveForwardSpeedChanges:forwardSpeedChanges.filter(v=>v>0).length});
   }finally{lab.dispose();}
  }
- console.log('ME-02 U-05g sustained Sprint '+JSON.stringify(results));
- assert.equal(results.length,6);
+ for(const phase of ['control','moderate','sprint']){
+  const cases=results.filter(r=>r.phase===phase);
+  assert.equal(cases.length,6);
+  console.log('ME-02 U-05i sustained '+phase+' '+JSON.stringify(cases));
+ }
+ assert.equal(results.length,18);
 });
