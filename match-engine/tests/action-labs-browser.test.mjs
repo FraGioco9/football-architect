@@ -574,10 +574,10 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    assert.doesNotMatch(chosen.before.readout,/Solo Carry intent/);
    assert.match(chosen.before.readout,/no official result/);
    assert.equal(chosen.before.rows.length,1);
-   assert.match(chosen.before.rows[0],new RegExp('Carry the ball · '+phase[0].toUpperCase()+phase.slice(1)));
+   assert.match(chosen.before.rows[0],new RegExp('Carry the ball · '+phase[0].toUpperCase()+phase.slice(1)+'|Approach the ball'));
    assert.match(chosen.after.tick,/^Tick 1 /);
    assert.match(chosen.after.readout,new RegExp('phase '+phase.toUpperCase()+' \\(locked\\)'));
-   assert.match(chosen.after.rows[0],new RegExp('Carry the ball · '+phase[0].toUpperCase()+phase.slice(1)));
+   assert.match(chosen.after.rows[0],new RegExp('Carry the ball · '+phase[0].toUpperCase()+phase.slice(1)+'|Approach the ball'));
    process.stdout.write('ME_628_FIXED_PHASE_CHROME '+
     JSON.stringify({phase,side,...chosen})+'\n');
   }
@@ -686,7 +686,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   assert.equal(carryDecisions.count,'1 on field');
   assert.equal(carryDecisions.rows.length,1);
   assert.equal(carryDecisions.ballChartHidden,true);
-  assert.ok(carryDecisions.rows.some(x=>/HOME #10.*Carry the ball · (Control|Moderate|Sprint).*Target:/s.test(x)));
+  assert.ok(carryDecisions.rows.some(x=>/HOME #10.*(?:Carry the ball · (Control|Moderate|Sprint)|Approach the ball).*Target:/s.test(x)));
   assert.ok(carryDecisions.rows.every(x=>!x.includes('AWAY #')),
    'Carry has no defending player visible');
   assert.ok(carryDecisions.rows.some(x=>/Last verified action: carry/.test(x)),

@@ -170,7 +170,7 @@ export function resolveInlineActionLabOptions(id,{archiveMode=false,duelTacklePr
  const aerial=AERIAL_LAB_SCENARIOS.some(s=>s.id===id);
  const collectiveApproaches=aerial||(!archiveMode&&supportsNativeOpenPlay(id)&&id!=='keeper-1v1'&&duelTackleProfile==='mixed');
  return Object.freeze({
-  bodyGuardEnabled:!['carry-solo','pass-pair','cross-pair','shot-solo'].includes(id),
+  bodyGuardEnabled:collectiveApproaches||!['carry-solo','pass-pair','cross-pair','shot-solo'].includes(id),
   collectiveApproaches,
   keeperSingleShot:!archiveMode&&id==='keeper-1v1',
   directedDribble:!archiveMode&&id==='dribble-1v1'&&!collectiveApproaches,

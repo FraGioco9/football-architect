@@ -877,7 +877,8 @@ test('#628 selected situations reuse main field/elevation and original transport
  assert.match(html,/id="reset"/);
  assert.ok(js.includes('createControlledActionLab(rapier,id,{shotSide:side,')&&
   js.includes('...resolveInlineActionLabOptions(id,{archiveMode,duelTackleProfile:')&&
-  resolveInlineActionLabOptions('carry-solo').bodyGuardEnabled===false&&
+  resolveInlineActionLabOptions('carry-solo').bodyGuardEnabled===true&&
+  resolveInlineActionLabOptions('carry-solo').collectiveApproaches===true&&
   ['dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].every(id=>resolveInlineActionLabOptions(id).bodyGuardEnabled===true)&&
   !js.includes("nativeFixedCarryResearch:id==='carry-solo'")&&
   !js.includes("soloSprintActiveFootReleaseM:id==='carry-solo'")&&

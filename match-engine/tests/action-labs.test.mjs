@@ -673,7 +673,11 @@ test('ME-01-QA U-02d1: visible action menu selects current shared paths and expl
   assert.equal(o.collectiveApproaches,false);assert.equal(o.duelTackleProfile,profile);
   assert.equal(o.directedDribble,id==='dribble-1v1');
  }
- for(const id of ['carry-solo','pass-pair','cross-pair','shot-solo']){
+ assert.equal(resolveInlineActionLabOptions('carry-solo').collectiveApproaches,true);
+ assert.equal(resolveInlineActionLabOptions('carry-solo').bodyGuardEnabled,true);
+ assert.equal(resolveInlineActionLabOptions('carry-solo',{archiveMode:true}).collectiveApproaches,false);
+ assert.equal(resolveInlineActionLabOptions('carry-solo',{archiveMode:true}).bodyGuardEnabled,false);
+ for(const id of ['pass-pair','cross-pair','shot-solo']){
   const o=resolveInlineActionLabOptions(id);
   assert.equal(o.collectiveApproaches,false);assert.equal(o.bodyGuardEnabled,false);assert.equal(o.historicalCarryPhysics,false);
  }
@@ -814,13 +818,17 @@ test('ME-02 solver-only Carry requires current intent, exclusive START and measu
 test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and additional impulses', {timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  let contacts=0,carries=0,passive=0;
- for(const mode of ['shared','research'])for(const shotSide of ['home','away'])for(const soloCarryLockedPhase of ['control','moderate','sprint']){
-  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,soloCarryLockedPhase,...(mode==='research'?{nativeFixedCarryResearch:true,...(soloCarryLockedPhase==='sprint'?{soloSprintActiveFootReleaseM:.06,soloSprintPursuitLeadM:.25}:{})}:{})});
+ for(const mode of ['collective','shared','research'])for(const shotSide of ['home','away'])for(const soloCarryLockedPhase of ['control','moderate','sprint']){
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,soloCarryLockedPhase,...(mode==='collective'?resolveInlineActionLabOptions('carry-solo'):{}),...(mode==='research'?{nativeFixedCarryResearch:true,...(soloCarryLockedPhase==='sprint'?{soloSprintActiveFootReleaseM:.06,soloSprintPursuitLeadM:.25}:{})}:{})});
   try{
    const id=shotSide+'-10';
    let count=0,solverOnly=0,starts=0,passiveStarts=0,solverSum=0,manifoldOnlySum=0,manifoldOnlyCount=0,additionalSum=0,previousTouch=null,gapSum=0,distanceSum=0,intervals=0;
    const contactTrace=[],pendingStarts=new Set();let lastStart=null,lastApplied=null;
-   assert.equal(lab.snapshot().sharedLockedCarry===true,mode==='shared');
+   assert.equal(lab.snapshot().sharedLockedCarry===true,mode!=='research');
+   if(mode==='collective'){
+    assert.ok(lab.snapshot().collectiveControl);assert.ok(lab.snapshot().smallSidedNativeBodyGuard);
+    assert.equal(lab.snapshot().nativeDribbleAudit,undefined);
+   }
    assert.equal(lab.snapshot().nativeFixedCarryResearch===true,mode==='research');
    for(let i=0;i<180;i++){
     const f=lab.step(),rows=projectPerformedLabActions(f,lab.focus);
@@ -833,7 +841,7 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
     if(solver.length){const s=solver[0];assert.ok(!applied&&pendingStarts.delete(s.contactStartTick)&&(s.solverImpulseEstimateNs>0||s.manifoldNormalImpulseSumNs>0));assert.equal(s.tick,f.physicsTick);if(s.solverImpulseEstimateNs!==null)solverSum+=s.solverImpulseEstimateNs;else{manifoldOnlySum+=s.manifoldNormalImpulseSumNs;manifoldOnlyCount++;}solverOnly++;}
     if(applied){
      additionalSum+=Math.hypot(...Object.values(f.action.impulseNs));
-     if(mode==='shared'){
+     if(mode!=='research'){
       assert.equal(f.action.nativeShoeContactVerified,true);
       assert.equal(f.action.nativeFixedPhaseCalibration,undefined);
       assert.equal(f.action.actionSource,'internal-uniform-22-player-ai');
@@ -858,7 +866,7 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
    }
    passiveStarts=pendingStarts.size;
    const m=lab.snapshot().soloCarryMeasurements;
-   assert.equal(count,lab.snapshot().nativeDribbleAudit.appliedCarryActions);
+   assert.equal(count,mode==='collective'?lab.snapshot().collectiveCounts.carry:lab.snapshot().nativeDribbleAudit.appliedCarryActions);
    assert.equal(starts,count+solverOnly+passiveStarts);
    assert.equal(m.effectiveCarryTouches,count+solverOnly);
    assert.equal(m.solverOnlyCarryTouches,solverOnly);

@@ -727,7 +727,7 @@ export function createEngine(RAPIER, input = {}, {
     createPrivateRapierFootContactBridge(RAPIER,world,ballCollider,stagedShoes,
      {...(sharedContactQueue?{sharedQueue:sharedContactQueue}:{}),
       ...(pairedShoeBridge?{nativeCarryStride:true}:{}),
-      ...(pairedShoeBridge&&isolatedCarry&&smallSided.id==='carry-solo'?{
+      ...(pairedShoeBridge&&smallSided.id==='carry-solo'?{
        pairedCarryReadoutId:smallSided.side+'-10',
        soloShoeWidthScale:diagnosticSoloShoeWidthScale,
        soloShoeLengthScale:diagnosticSoloShoeLengthScale,

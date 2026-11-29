@@ -52,7 +52,7 @@ const definitions=freeze([
  freeze({id:ids[5],nativeOpenPlay:true,title:'3v3 + goalkeeper',
   attackers:freeze([10,9,11]),defenders:freeze([2,3,4]),
   description:'Three forwards face three defenders and a goalkeeper. Keep the same Rapier world and canonical physics; inspect live support, blocked lanes and genuinely resulting actions.'}),
- freeze({id:ids[6],title:'Carry · solo',attackers:freeze([10]),
+ freeze({id:ids[6],nativeOpenPlay:true,title:'Carry · solo',attackers:freeze([10]),
   defenders:freeze([]),includeGoalkeeper:false,
   description:'One original Rapier player carries the ball by genuine shoe START/END and physical impulses. No defender, goalkeeper or other active player.'}),
  freeze({id:ids[7],title:'Pass · ground',attackers:freeze([10,9]),
