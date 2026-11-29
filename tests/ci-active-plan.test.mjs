@@ -44,8 +44,15 @@ test('trusted base CLI uses separate clean checkout and actual candidate Git his
   }
   put(candidate,'assets/player-detail.js','const a=1;\n');
   put(candidate,'backend/src/index.ts','export const api=1;\n');
+  // The real registry is a byte-pinned CRLF blob. Use the production attribute
+  // with a synthetic CSV so a new trusted checkout cannot appear dirty.
+  put(candidate,'.gitattributes',readFileSync(new URL('../.gitattributes',import.meta.url)));
+  put(candidate,'data/clubs-registry.csv','clubId,name\r\n1,Fixture\r\n');
   const base=commit(candidate,'trusted policy');
+  const registryBlob=git(candidate,'rev-parse',base+':data/clubs-registry.csv');
   git(root,'clone','-q','--no-hardlinks',candidate,policy);git(policy,'checkout','--detach',base);
+  assert.equal(git(policy,'status','--porcelain','--untracked-files=all'),'');
+  assert.equal(git(policy,'hash-object','--no-filters','data/clubs-registry.csv'),registryBlob);
   const decide=(head,claimedBase=base)=>{
    const result=spawnSync(process.execPath,[join(policy,'tools/ci-active-plan.mjs')],{cwd:candidate,env:{...process.env,PR_BASE_SHA:claimedBase,PR_HEAD_SHA:head},encoding:'utf8'});
    assert.equal(result.status,0,result.stderr);
@@ -62,6 +69,10 @@ test('trusted base CLI uses separate clean checkout and actual candidate Git his
   put(candidate,'backend/src/index.ts',"import '../../assets/player-detail.js';\n");
   const shared=commit(candidate,'backend consumer');
   assert.equal(decide(shared).ongoing,'run');
+  put(policy,'data/clubs-registry.csv','clubId,name\r\n1,Modified\r\n');
+  assert.equal(decide(shared).reason,'untrusted-or-dirty-policy-checkout');
+  git(policy,'checkout','--','data/clubs-registry.csv');
+  assert.equal(git(policy,'hash-object','--no-filters','data/clubs-registry.csv'),registryBlob);
   put(policy,'untracked.txt','dirty policy');
   assert.equal(decide(shared).reason,'untrusted-or-dirty-policy-checkout');
  }finally{rmSync(root,{recursive:true,force:true});}
