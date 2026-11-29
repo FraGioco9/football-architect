@@ -42,55 +42,12 @@ export function buildPlan({read=regularRead,list=readdirSync,policy=review}={}){
  return {total:files.length,parallel:parallel.sort(),serial:files.filter(x=>!parallel.includes(x)),reviewValid:invalidFingerprints.length===0,invalidFingerprints};
 }
 
-
 // Explicit diagnostic only; never selects or removes ordinary FULL tests.
 const heavyFiles=['tests/club-pages-browser.test.mjs','tests/theme-browser.test.mjs'];
 const heavySuites=['site-club-chrome','site-theme-chrome'];
 export function parseHeavyTrial(tap){
  const count=label=>{
-  const matches=[...tap.matchAll(new RegExp('^# '+label+' (\\d+)
- if(!files.length)return {milliseconds:0,tests:0};
- const start=performance.now();
- const result=spawnSync(process.execPath,['--test','--test-reporter=tap','--test-concurrency='+concurrency,...files],{
-  stdio:capture?'pipe':'inherit',encoding:'utf8',maxBuffer:heavy?64*1024*1024:32*1024*1024,...(heavy?{timeout:15*60*1000}:{})
- });
- if(result.error||result.status!==0){
-  if(capture)process.stderr.write((result.stdout||'')+(result.stderr||''));
-  throw Error('Node lane failed: '+(result.error?.message||result.status));
- }
- if(heavy){
-  try{return {milliseconds:Math.round(performance.now()-start),...parseHeavyTrial(result.stdout)};}
-  catch(error){process.stderr.write((result.stdout||'')+(result.stderr||''));throw error;}
- }
- const tests=capture?Number(result.stdout.match(/^# tests (\d+)$/m)?.[1]):null;
- if(capture&&(!tests||!/^# fail 0$/m.test(result.stdout)))throw Error('Missing complete passing TAP summary');
- return {milliseconds:Math.round(performance.now()-start),tests};
-}
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const plan=buildPlan();
- console.log('Node partition: '+JSON.stringify(plan));
- if(process.argv.includes('--benchmark-heavy')){
-  heavyBenchmark();
- }else if(process.argv.includes('--benchmark')){
-  if(!plan.reviewValid||!plan.parallel.length)throw Error('Audit fingerprints changed; re-audit before a controlled parallel trial');
-  const trials=[];
-  for(let i=0;i<3;i++){
-   // Alternate order to reduce warm-cache bias; never run overlapping lanes.
-   const pair={};
-   for(const n of (i%2?[2,1]:[1,2]))pair[n]=run(plan.parallel,n,{capture:true});
-   if(pair[1].tests!==pair[2].tests)throw Error('Serial/parallel coverage mismatch');
-   trials.push({serial:pair[1],parallel:pair[2]});
-  }
-  console.log('CI-OPT-01 controlled trials: '+JSON.stringify(trials));
- }else{
-  const audited=run(plan.parallel,2);
-  console.log('CI_OPT_06_SITE_LANE|'+JSON.stringify({lane:'audited-parallel',files:plan.parallel.length,elapsedMs:audited.milliseconds,reviewValid:plan.reviewValid}));
-  const conservative=run(plan.serial,1);
-  console.log('CI_OPT_06_SITE_LANE|'+JSON.stringify({lane:'conservative-serial',files:plan.serial.length,elapsedMs:conservative.milliseconds,reviewValid:plan.reviewValid}));
-  console.log('FULL Node partition PASS: '+plan.total+' files; no files excluded.');
- }
-}
-,'gm'))];
+  const matches=[...tap.matchAll(new RegExp('^# '+label+' (\\d+)$','gm'))];
   if(matches.length!==1)throw Error('Missing or ambiguous heavy TAP '+label);
   return Number(matches[0][1]);
  };
@@ -131,11 +88,15 @@ function run(files,concurrency,{capture=false,heavy=false}={}){
  if(!files.length)return {milliseconds:0,tests:0};
  const start=performance.now();
  const result=spawnSync(process.execPath,['--test','--test-reporter=tap','--test-concurrency='+concurrency,...files],{
-  stdio:capture?'pipe':'inherit',encoding:'utf8',maxBuffer:32*1024*1024
+  stdio:capture?'pipe':'inherit',encoding:'utf8',maxBuffer:heavy?64*1024*1024:32*1024*1024,...(heavy?{timeout:15*60*1000}:{})
  });
  if(result.error||result.status!==0){
   if(capture)process.stderr.write((result.stdout||'')+(result.stderr||''));
   throw Error('Node lane failed: '+(result.error?.message||result.status));
+ }
+ if(heavy){
+  try{return {milliseconds:Math.round(performance.now()-start),...parseHeavyTrial(result.stdout)};}
+  catch(error){process.stderr.write((result.stdout||'')+(result.stderr||''));throw error;}
  }
  const tests=capture?Number(result.stdout.match(/^# tests (\d+)$/m)?.[1]):null;
  if(capture&&(!tests||!/^# fail 0$/m.test(result.stdout)))throw Error('Missing complete passing TAP summary');
@@ -144,7 +105,9 @@ function run(files,concurrency,{capture=false,heavy=false}={}){
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const plan=buildPlan();
  console.log('Node partition: '+JSON.stringify(plan));
- if(process.argv.includes('--benchmark')){
+ if(process.argv.includes('--benchmark-heavy')){
+  heavyBenchmark();
+ }else if(process.argv.includes('--benchmark')){
   if(!plan.reviewValid||!plan.parallel.length)throw Error('Audit fingerprints changed; re-audit before a controlled parallel trial');
   const trials=[];
   for(let i=0;i<3;i++){
