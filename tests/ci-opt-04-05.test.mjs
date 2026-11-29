@@ -654,3 +654,33 @@ test('current Admin proof requires each independent access lane, rejects missing
   wrong.conclusion='success';assert.equal(check(proof),'MISSING');wrong.conclusion='skipped';
  }
 });
+
+test('trusted final Browser Guide proof requires actual dual-engine lane and cannot be reused as FULL',()=>{
+ const wf='int24-browser-qa.yml',base='b'.repeat(40),receipt=run({pull_requests:[{number:1,head:{sha},base:{sha:base}}]});
+ const step=(name,conclusion='success')=>({name,conclusion});
+ const proof=[{name:'scope',conclusion:'success',steps:[
+  step('Record exact-head dependency impact plan'),step('Checkout trusted public policy'),step('Classify fast-safe changes'),
+  step('Assert exact classification checkout'),step('Select browser lanes'),step('Trusted final Browser Guide selection'),
+  step('CSS parity required','skipped'),step('Visual parity required','skipped')]},
+  {name:'Browser lane (core)',conclusion:'success',steps:[step('Assert exact PR checkout'),
+   step('Run loopback preview and browser checks'),step('Final Guide dual-engine execution completed')]},
+  {name:'chromium',conclusion:'success',steps:[step('Verify browser lane results'),
+   step('Run loopback preview and browser checks'),step('FULL coverage completed','skipped')]}];
+ const check=(options={},r=receipt,rows=proof)=>evaluateRun(r,rows,sha,wf,{prNumber:1,baseSha:base,requirePlan:true,...options}).state;
+ assert.equal(check({finalBrowser:'guide'}),'PASS');assert.equal(check(),'NARROW');
+ assert.equal(check({finalBrowser:'guide',baseSha:undefined}),'NARROW');
+ assert.equal(check({finalBrowser:'guide'},{...receipt,head_sha:base}),'STALE');
+ assert.equal(check({finalBrowser:'guide'},{...receipt,status:'in_progress'}),'PENDING');
+ assert.equal(check({finalBrowser:'guide'},{...receipt,conclusion:'failure'}),'FAIL');
+ assert.equal(check({finalBrowser:'guide'},{...receipt,conclusion:'cancelled'}),'CANCELLED');
+ for(const [idx,name] of [[0,'Checkout trusted public policy'],[0,'Select browser lanes'],[0,'Assert exact classification checkout'],
+  [1,'Assert exact PR checkout'],[1,'Run loopback preview and browser checks'],[1,'Final Guide dual-engine execution completed'],
+  [2,'Verify browser lane results'],[2,'Run loopback preview and browser checks']]){
+  const s=proof[idx].steps.find(s=>s.name===name);s.conclusion='skipped';assert.equal(check({finalBrowser:'guide'}),'MISSING');s.conclusion='success';
+ }
+ assert.equal(check({finalBrowser:'guide'},receipt,proof.filter(j=>j.name!=='Browser lane (core)')),'MISSING');
+ assert.equal(check({finalBrowser:'guide'},receipt,[...proof,{name:'Browser lane (webkit)',conclusion:'success',steps:[]}]),'MISSING');
+ for(const name of ['CSS parity required','Visual parity required']){
+  const s=proof[0].steps.find(s=>s.name===name);s.conclusion='success';assert.equal(check({finalBrowser:'guide'}),'MISSING');s.conclusion='skipped';
+ }
+});

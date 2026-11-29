@@ -49,6 +49,12 @@ export function decideFinalSite(plan,ids){
  return advisory.mode==='targeted'&&advisory.area==='guide'&&
   advisory.tests.includes('tests/guide.test.mjs')?advisory:{mode:'full',area:null,tests:[]};
 }
+// Final browser narrowing is even stricter: generated Guide HTML or its
+// contract only, with the existing dual-engine Guide/shared-shell journeys.
+export function decideFinalBrowser(plan,ids){
+ const site=decideFinalSite(plan,ids);
+ return site.mode==='targeted'&&plan.changes.every(c=>['guide/index.html','tests/guide.test.mjs'].includes(c.path))?site:{mode:'full',area:null,tests:[]};
+}
 export function trustedDecision({base,head,policyRoot=fileURLToPath(new URL('../',import.meta.url)),publicOnly=false}){
  try{
   if(!sha(base)||!sha(head))return full(base,head,'invalid-sha');
@@ -57,8 +63,8 @@ export function trustedDecision({base,head,policyRoot=fileURLToPath(new URL('../
     git(policyRoot,'status','--porcelain','--untracked-files=all')!=='')
    return full(base,head,'untrusted-or-dirty-policy-checkout');
   const plan=planExact({base,head});
-  const finalSite=decideFinalSite(plan,{base,head});
-  return publicOnly?{base,head,public:decidePublic(plan,{base,head}),finalSite}:{...decideOngoing(plan,{base,head}),finalSite:finalSite.mode==='targeted'?'guide':'full'};
+  const finalSite=decideFinalSite(plan,{base,head}),finalBrowser=decideFinalBrowser(plan,{base,head});
+  return publicOnly?{base,head,public:decidePublic(plan,{base,head}),finalSite,finalBrowser}:{...decideOngoing(plan,{base,head}),finalSite:finalSite.mode==='targeted'?'guide':'full',finalBrowser:finalBrowser.mode==='targeted'?'guide':'full'};
  }catch{return full(base,head,'trusted-policy-unavailable');}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

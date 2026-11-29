@@ -182,10 +182,10 @@ jobs:
           git cat-file -e d27a46a5b0f5ac086d16e2de7786590820214255:data/players/surnames/countries/ESP.json
       # Site FULL has legacy CDP contracts requiring a Chrome executable.
       # Browser QA uses the pinned Playwright image; the Site runner does not.
-      # Provision only when absent and only in the FULL lane; keep the node
-      # test inventory unchanged rather than silently skipping browser tests.
+      # The selected inventory can also contain CDP contracts. Provision only
+      # when absent; no selected suite may silently skip a required engine.
       - name: Prepare Chrome for FULL Site browser contracts
-        if: ${{ (needs.head-exact.outputs.mode == 'full') && !needs.head-exact.outputs.reuse }}
+        if: ${{ !needs.head-exact.outputs.reuse }}
         run: |
           CHROME=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)
           if [ -z "$CHROME" ]; then

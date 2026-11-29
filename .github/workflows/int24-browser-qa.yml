@@ -23,6 +23,7 @@ jobs:
       mode: ${{ steps.scope.outputs.mode }}
       area: ${{ steps.scope.outputs.area }}
       tests: ${{ steps.scope.outputs.tests }}
+      final_browser: ${{ steps.scope.outputs.final_browser }}
       reuse: ${{ steps.reuse.outputs.run_id }}
       lanes: ${{ steps.lanes.outputs.lanes }}
     steps:
@@ -58,7 +59,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Checkout trusted public policy
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}
+        if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -71,13 +72,16 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           POLICY_ROOT: ${{ github.workspace }}/fa-trusted-public
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.draft }}" = "true" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ] && [ -f "$POLICY_ROOT/tools/ci-active-plan.mjs" ]; then
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ] && [ -f "$POLICY_ROOT/tools/ci-active-plan.mjs" ]; then
             decision="$(node "$POLICY_ROOT/tools/ci-active-plan.mjs" --public)"
-            DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); const s=p.public; const ok=p.base===process.env.PR_BASE_SHA&&p.head===process.env.PR_HEAD_SHA&&s&&Array.isArray(s.tests)&&s.tests.every(x=>typeof x==="string"&&/^tests\/[a-zA-Z0-9_.-]+\.test\.mjs$/.test(x))&&((s.mode==="fast"&&s.area===null&&!s.tests.length)||(s.mode==="targeted"&&["clubs","competitions","calendar","guide"].includes(s.area)&&s.tests.length)); console.log("mode="+(ok?s.mode:"full")); console.log("area="+(ok?(s.area||""):"")); console.log("tests="+(ok?s.tests.join(" "):""))' >> "$GITHUB_OUTPUT"
+            DRAFT="${{ github.event.pull_request.draft }}" DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); const draft=process.env.DRAFT==="true"; const s=draft?p.public:p.finalBrowser; const ok=p.base===process.env.PR_BASE_SHA&&p.head===process.env.PR_HEAD_SHA&&s&&Array.isArray(s.tests)&&s.tests.every(x=>typeof x==="string"&&/^tests\/[a-zA-Z0-9_.-]+\.test\.mjs$/.test(x))&&((s.mode==="fast"&&s.area===null&&!s.tests.length)||(s.mode==="targeted"&&["clubs","competitions","calendar","guide"].includes(s.area)&&s.tests.length))&&(draft||s.mode==="targeted"&&s.area==="guide"&&s.tests.includes("tests/guide.test.mjs")); console.log("mode="+(ok?s.mode:"full")); console.log("area="+(ok?(s.area||""):"")); console.log("tests="+(ok?s.tests.join(" "):"")); console.log("final_browser="+(ok&&!draft?"guide":"full"))' >> "$GITHUB_OUTPUT"
           else
             echo "mode=full" >> "$GITHUB_OUTPUT"
             echo "Final review, main or missing trusted policy: mandatory full regression suite."
           fi
+      - name: Trusted final Browser Guide selection
+        if: steps.scope.outputs.final_browser == 'guide'
+        run: echo 'Trusted exact-base policy selected both Guide browser engines.'
       - name: Reuse completed exact-head FULL evidence
         id: reuse
         uses: actions/github-script@v7
@@ -275,6 +279,9 @@ jobs:
             fi
           fi
 
+      - name: Final Guide dual-engine execution completed
+        if: ${{ needs.scope.outputs.final_browser == 'guide' && matrix.lane == 'core' && !needs.scope.outputs.reuse }}
+        run: echo 'Chromium and WebKit Guide checks completed on exact HEAD.'
       - name: Upload screenshots and server log
         if: always() && needs.scope.outputs.mode != 'fast'
         uses: actions/upload-artifact@v4

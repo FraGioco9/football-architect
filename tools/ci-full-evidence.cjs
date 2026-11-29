@@ -8,7 +8,7 @@ function planStepSuccessful(workflow,jobs){
  const scope=workflow==='landing-checks.yml'?'head-exact':'scope';
  return jobs.some(j=>j.name===scope&&j.conclusion==='success'&&j.steps?.some(s=>s.name==='Record exact-head dependency impact plan'&&s.conclusion==='success'));
 }
-function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=false,requirePlan=false,ongoingExcluded=false,backendExcluded=false,finalSite='full'}={}){
+function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=false,requirePlan=false,ongoingExcluded=false,backendExcluded=false,finalSite='full',finalBrowser='full'}={}){
  if(run.head_sha!==sha)return {state:'STALE'};
  if(run.event!=='pull_request')return {state:'IGNORED'};
  if(baseSha&&!run.pull_requests?.some(pr=>pr.number===prNumber&&pr.base.sha===baseSha&&pr.head.sha===sha))return {state:'STALE'};
@@ -32,6 +32,24 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=fals
       step(site,'Site contracts (full)')!=='skipped'||step(site,'FULL coverage completed')!=='skipped')
     return {state:'MISSING',url:run.html_url};
    return {state:'PASS',url:run.html_url,finalSite:'guide'};
+  }
+ }
+ if(workflow==='int24-browser-qa.yml'&&requirePlan&&finalBrowser==='guide'&&baseSha&&Number.isSafeInteger(prNumber)){
+  const scope=find('scope'),aggregate=find('chromium'),core=find('Browser lane (core)');
+  const step=(job,name)=>job?.steps?.find(s=>s.name===name)?.conclusion;
+  if(step(scope,'Trusted final Browser Guide selection')==='success'){
+   const lanes=jobs.filter(j=>/(?:^| \/ )Browser lane \(/.test(j.name));
+   const ok=(job,name)=>job?.conclusion==='success'&&step(job,name)==='success';
+   if(!ok(scope,'Checkout trusted public policy')||!ok(scope,'Classify fast-safe changes')||
+      !ok(scope,'Assert exact classification checkout')||!ok(scope,'Select browser lanes')||
+      step(scope,'CSS parity required')!=='skipped'||step(scope,'Visual parity required')!=='skipped'||
+      lanes.length!==1||lanes[0]!==core||
+      !ok(core,'Assert exact PR checkout')||!ok(core,'Run loopback preview and browser checks')||
+      !ok(core,'Final Guide dual-engine execution completed')||
+      !ok(aggregate,'Verify browser lane results')||!ok(aggregate,'Run loopback preview and browser checks')||
+      step(aggregate,'FULL coverage completed')!=='skipped')
+    return {state:'MISSING',url:run.html_url};
+   return {state:'PASS',url:run.html_url,finalBrowser:'guide'};
   }
  }
  if(markers.some(s=>s?.conclusion==='skipped'))return {state:'NARROW',url:run.html_url};
@@ -287,14 +305,14 @@ function selectedPublicEvidence(workflow,run,jobs,sha,prNumber,baseSha){
  return lanes.length===1&&step(job('Browser lane (core)'),'Run loopback preview and browser checks')==='success'&&
   step(aggregate,'Run loopback preview and browser checks')==='success';
 }
-async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],ongoingExcluded=false,backendExcluded=false,finalSite='full'}){
+async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],ongoingExcluded=false,backendExcluded=false,finalSite='full',finalBrowser='full'}){
  const rows=[];
  for(const workflow_id of Object.keys(requirements)){
   const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id,head_sha:sha,per_page:100});
   let row={workflow:workflow_id,state:'MISSING'};
   for(const run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
    const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded,backendExcluded,finalSite});
+   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded,backendExcluded,finalSite,finalBrowser});
    if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
    row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,...value};break;
   }
@@ -315,18 +333,18 @@ async function verify({github,core,context,prNumber,expected,decision=null,maxWa
  }
  while(true){
   const live=await current();
-  if(decision&&(!['run','skip'].includes(decision.ongoing)||(decision.backend!==undefined&&!['run','skip'].includes(decision.backend))||(decision.backend==='skip'&&decision.ongoing!=='skip')||(decision.finalSite!==undefined&&!['full','guide'].includes(decision.finalSite))||decision.head!==expected||decision.base!==live.base.sha))
+  if(decision&&(!['run','skip'].includes(decision.ongoing)||(decision.backend!==undefined&&!['run','skip'].includes(decision.backend))||(decision.backend==='skip'&&decision.ongoing!=='skip')||(decision.finalSite!==undefined&&!['full','guide'].includes(decision.finalSite))||(decision.finalBrowser!==undefined&&!['full','guide'].includes(decision.finalBrowser))||decision.head!==expected||decision.base!==live.base.sha))
    throw Error('BLOCKED: trusted plan identity changed');
   if(live.base.sha!==fileBase){
    files=await github.paginate(github.rest.pulls.listFiles,{owner,repo,pull_number:prNumber,per_page:100});
    if(files.length!==live.changed_files)throw Error('BLOCKED: incomplete candidate diff');
    fileBase=live.base.sha;
   }
-  const finalSiteAllowed=pr=>decision?.finalSite==='guide'&&pr.draft===false&&!String(pr.body??'').includes('<!-- admin-world-final-verification -->');
-  const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files,ongoingExcluded:decision?.ongoing==='skip',backendExcluded:decision?.backend==='skip',finalSite:finalSiteAllowed(live)?'guide':'full'});
+  const finalAllowed=(pr,field)=>decision?.[field]==='guide'&&pr.draft===false&&!String(pr.body??'').includes('<!-- admin-world-final-verification -->');
+  const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files,ongoingExcluded:decision?.ongoing==='skip',backendExcluded:decision?.backend==='skip',finalSite:finalAllowed(live,'finalSite')?'guide':'full',finalBrowser:finalAllowed(live,'finalBrowser')?'guide':'full'});
   const summary=JSON.stringify({head:expected,rows});
   if(summary!==last){core.info(summary);last=summary;await core.summary.addHeading('Exact-head workflow evidence').addCodeBlock(summary,'json').write();}
-  if(rows.every(r=>r.state==='PASS')){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');if(rows.some(r=>r.finalSite==='guide')&&!finalSiteAllowed(fresh))throw Error('BLOCKED: final Site authorization changed');if(rows.some(r=>r.ongoingExcluded||r.finalSite==='guide')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
+  if(rows.every(r=>r.state==='PASS')){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');for(const field of ['finalSite','finalBrowser'])if(rows.some(r=>r[field]==='guide')&&!finalAllowed(fresh,field))throw Error('BLOCKED: final public authorization changed: '+field);if(rows.some(r=>r.ongoingExcluded||r.finalSite==='guide'||r.finalBrowser==='guide')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
   if(rows.some(r=>['FAIL','CANCELLED'].includes(r.state)))throw Error('CI evidence FAIL/CANCELLED (not an inferred product regression): '+summary);
   if(now()-start>=maxWaitMs)throw Error('BLOCKED: missing or PENDING CI evidence after observation deadline; rerun only this gate when FULL evidence is available. '+summary);
   // Missing and PENDING evidence keep this required job in progress, never PASS.

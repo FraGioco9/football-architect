@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {decideOngoing,decidePublic,decideFinalSite,trustedDecision} from '../tools/ci-active-plan.mjs';
+import {decideOngoing,decidePublic,decideFinalSite,decideFinalBrowser,trustedDecision} from '../tools/ci-active-plan.mjs';
 import {planImpact} from '../tools/ci-impact-planner.mjs';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
@@ -81,4 +81,11 @@ test('final Site selection is limited to the verified Guide area',()=>{
  assert.equal(select('guide/index.html').area,'guide');
  for(const path of ['README.md','calendar/index.html','clubs/index.html','competitions/index.html','assets/app.css','assets/player-detail.js','backend/src/index.ts'])assert.equal(select(path).mode,'full',path);
  assert.equal(decideFinalSite(null,ids).mode,'full');
+});
+
+test('final Browser policy selects only verified non-CSS Guide inputs',()=>{
+ const select=path=>decideFinalBrowser(planImpact([entry(path)],{...ids,backendBoundaryVerified:true}),ids);
+ assert.equal(select('guide/index.html').area,'guide');assert.equal(select('tests/guide.test.mjs').area,'guide');
+ for(const path of ['README.md','assets/guide.css','calendar/index.html','clubs/index.html','assets/player-detail.js','backend/src/index.ts'])assert.equal(select(path).mode,'full',path);
+ assert.equal(decideFinalBrowser(null,ids).mode,'full');
 });

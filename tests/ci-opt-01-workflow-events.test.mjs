@@ -69,8 +69,8 @@ for(const workflow of workflows){
    return Object.fromEntries(readFileSync(output,'utf8').trim().split('\n').map(x=>x.split('=')));
   }
   const target=select();assert.equal(target.mode,'targeted');assert.equal(target.area,'guide');assert.equal(target.tests,'tests/guide.test.mjs');
-  const final=select({draft:'false'});assert.equal(final.mode,workflow==='landing-checks.yml'?'targeted':'full');
-  if(workflow==='landing-checks.yml')assert.equal(final.final_site,'guide');
+  const final=select({draft:'false'});assert.equal(final.mode,'targeted');
+  if(workflow==='landing-checks.yml')assert.equal(final.final_site,'guide');else assert.equal(final.final_browser,'guide');
   for(const options of [{finalVerification:true},{event:'push'},{event:'schedule'},{baseSha:'invalid'},{headSha:base},{policyRoot:join(root,'absent')}]){
    assert.equal(select(options).mode,'full',JSON.stringify(options));
   }
