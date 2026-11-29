@@ -723,3 +723,20 @@ test('isolated lifecycle reuse-only execution cannot create independent FULL evi
  proof.at(-1).steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap').conclusion='skipped';
  assert.equal(evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true}).state,'REUSED');
 });
+
+test('isolated lifecycle and backend omissions require independent trusted decisions and retained integration',()=>{
+ const wf='admin-world-checks.yml',proof=isolatedLifecycleProof(),foundation=proof[0],lane=proof.at(-1),scope=proof.find(j=>j.name==='scope');
+ const add=(job,name,conclusion='success')=>job.steps.push({name,conclusion});
+ for(const name of ['Derive ongoing-world decision from trusted base','Ongoing-world excluded by trusted dependency plan','Backend foundation excluded by trusted dependency plan'])add(scope,name);
+ for(const name of ['Check current Admin and public JavaScript syntax before expensive tests','Verify CI optimization safety contracts before dependency installation'])add(foundation,name);
+ add(foundation,'Install pinned Worker toolchain without remote credentials','skipped');
+ for(const name of ['Test password and world contracts (no remote services)','Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript','Audit backend imports and cycles (read-only BE-01)','Execute smoke tests in actual local Worker runtime'])foundation.steps.find(s=>s.name===name).conclusion='skipped';
+ for(const name of ['Install isolated pinned lifecycle Worker toolchain','Verify ongoing-world lifecycle without bootstrap'])lane.steps.find(s=>s.name===name).conclusion='skipped';
+ const check=(backendExcluded=true,ongoingExcluded=true)=>evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true,backendExcluded,ongoingExcluded});
+ assert.equal(check().state,'PASS');assert.equal(check().backendExcluded,true);assert.equal(check().ongoingExcluded,true);
+ assert.notEqual(check(false).state,'PASS');assert.notEqual(check(true,false).state,'PASS');
+ for(const name of ['Final local operator persistence, restart and browser lifecycle','Account UI (chromium)','Account UI (webkit)','Admin access UI (chromium)','Admin access UI (webkit)']){
+  const job=proof.find(j=>j.name===name);job.conclusion='skipped';assert.notEqual(check().state,'PASS',name);job.conclusion='success';
+ }
+ assert.notEqual(evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true}).state,'PASS');
+});
