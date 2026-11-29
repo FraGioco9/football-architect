@@ -908,3 +908,41 @@ test('ME-02 shared contact episodes confirm delayed impulse exactly once and rej
  o=createNativeCarryContactObserver();o.observe(make(1,{start:true}));o.clear();assert.deepEqual(o.observe(make(2,{force:.2})),[]);
  o=createNativeCarryContactObserver();assert.equal(o.observe(make(1,{start:true,force:.2})).length,1);
 });
+
+test('ME-02 U-05g shared Sprint sustained native cadence across mirrored variants',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier),results=[];
+ for(const shotSide of ['home','away'])for(const variantIndex of [0,1,2]){
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex,carryRunwayStart:true,soloCarryLockedPhase:'sprint',...resolveInlineActionLabOptions('carry-solo')});
+  try{
+   const id=shotSide+'-10',starts=new Set(),confirmed=new Set(),touchTicks=[],touchDistances=[];
+   let lateStarts=0,lateApplied=0,lateSolver=0,lateControlled=0,lateSpeed=0,lateGap=0,latePeak=0,latePath=0,lastBall=null,previous=null;
+   for(let k=1;k<=360;k++){
+    const f=lab.step(),actor=f.observedMovementPlayers.find(p=>p.id===id),ball=f.ball.position;
+    if(f.nativePairedFootEvidence?.[id]?.started?.length){starts.add(k);if(k>60)lateStarts++;}
+    for(const event of projectPerformedLabActions(f,lab.focus).filter(e=>e.id===id&&e.kind==='carry')){
+     const key=event.contactStartTick??k;
+     assert.ok(starts.has(key)&&!confirmed.has(key),'one authenticated event per real START');confirmed.add(key);
+     if(k>60){
+      touchTicks.push(k);
+      if(event.source==='native-solver-contact')lateSolver++;else lateApplied++;
+      if(previous)touchDistances.push(Math.hypot(ball.x-previous.x,ball.y-previous.y));
+      previous=ball;
+     }
+    }
+    if(k>60){
+     lateControlled+=f.collectiveControl?.playerId===id?1:0;
+     lateSpeed+=Math.hypot(actor.vx,actor.vy);lateGap+=Math.hypot(actor.x-ball.x,actor.y-ball.y);
+     latePeak=Math.max(latePeak,Math.hypot(f.ball.velocity.x,f.ball.velocity.y));
+     if(lastBall)latePath+=Math.hypot(ball.x-lastBall.x,ball.y-lastBall.y);
+    }
+    lastBall=ball;
+   }
+   assert.equal(lab.snapshot().soloCarryMeasurements.effectiveCarryTouches,confirmed.size);
+   assert.equal(lab.snapshot().collectiveEffectiveCarryTouches,confirmed.size);
+   assert.ok(touchTicks.length>0,'sustained native Sprint touches');assert.ok(lateControlled>0,'observed native control');
+   results.push({shotSide,variantIndex,seconds:5,lateStarts,lateTouches:touchTicks.length,lateApplied,lateSolver,lateControlledTicks:lateControlled,lateMeanPlayerSpeedMps:lateSpeed/300,lateMeanGapM:lateGap/300,latePeakBallSpeedMps:latePeak,lateBallPathM:latePath,lateMeanTouchGapS:touchTicks.length>1?(touchTicks.at(-1)-touchTicks[0])/(60*(touchTicks.length-1)):null,lateMeanTouchDistanceM:touchDistances.length?touchDistances.reduce((a,b)=>a+b,0)/touchDistances.length:null});
+  }finally{lab.dispose();}
+ }
+ console.log('ME-02 U-05g sustained Sprint '+JSON.stringify(results));
+ assert.equal(results.length,6);
+});

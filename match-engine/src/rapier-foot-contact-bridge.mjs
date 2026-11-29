@@ -79,11 +79,12 @@ const vector=p=>Object.freeze({x:p.x,y:p.y,z:p.z});
 // A cyclic target NEVER creates Rapier START/END or applies a ball impulse.
 export function soloCarryTwoFootPositions(player,gait=null,{
  recoveryStepScale=1,sprintLateralTrackScale=1,
- nativeActiveFeet=empty,sprintActiveFootReleaseM=0
+ nativeActiveFeet=empty,sprintActiveFootReleaseM=0,rollingClearanceM=0
 }={}){
  if(![0.85,0.925,1,1.15].includes(recoveryStepScale)||
     ![0.9,1,1.1].includes(sprintLateralTrackScale)||
     ![0,0.06,0.1].includes(sprintActiveFootReleaseM)||
+    !Number.isFinite(rollingClearanceM)||rollingClearanceM<0||rollingClearanceM>.35||
     !Array.isArray(nativeActiveFeet)||
     nativeActiveFeet.some(foot=>!['left','right'].includes(foot))||
     new Set(nativeActiveFeet).size!==nativeActiveFeet.length||
@@ -123,8 +124,14 @@ export function soloCarryTwoFootPositions(player,gait=null,{
   playerCatchingBall*gaitClamp((0.58-ahead)/0.18,0,1);
  const realRecoveryNeed=Math.max(approachingBall,catchupNeed);
  const openRun=gait?.carryPhase==='sprint'?1-realRecoveryNeed:0;
- const sprintTrackM=(0.145-0.055*realRecoveryNeed)*
-  sprintLateralTrackScale;
+ // Widen the running stroke for the actual rolling ball and rounded shoe
+ // width, returning continuously to reachable striking tracks on catchup.
+ // Archived single-actor trajectories retain the original default.
+ const rollingRelease=gait?.carryPhase==='sprint'&&gait.observedBallForwardMps>0?
+  openRun*gaitClamp((gait.observedBallForwardMps-1.25)/1.25,0,1)*
+   gaitClamp((ahead-.38)/.10,0,1):0;
+ const sprintTrackM=(0.145-0.055*realRecoveryNeed)*sprintLateralTrackScale+
+  Math.max(0,rollingClearanceM-.145)*rollingRelease;
  const lateralTrackM=gait?.carryPhase==='sprint'?sprintTrackM:
   gait?.carryPhase==='moderate'?0.11:0.085;
  // Shift the two-foot gait together when the ball is on one side, keeping
@@ -477,7 +484,13 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   }));
  }
  const nativePairs=new Map();
- const pairGeometry=(p,gait=null,activeFeet=empty,ballPosition=null)=>gait===null?nativeNeutralShoePositions(p,ballPosition,p.id===carryReadoutId?soloShoeProfile:baseShoeProfile,ballCollider.radius()):soloCarryTwoFootPositions(p,gait,p.id===pairedCarryReadoutId?{recoveryStepScale:soloRecoveryStepScale,sprintLateralTrackScale:soloSprintLateralTrackScale,nativeActiveFeet:activeFeet,sprintActiveFootReleaseM:gait?.carryPhase==='sprint'?soloSprintActiveFootReleaseM:0}:{});
+ const pairGeometry=(p,gait=null,activeFeet=empty,ballPosition=null)=>{
+  const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
+  if(gait===null)return nativeNeutralShoePositions(p,ballPosition,profile,ballCollider.radius());
+  const rollingClearanceM=ballCollider.radius()+profile.halfWidthM+profile.roundingM+.01;
+  return soloCarryTwoFootPositions(p,gait,{rollingClearanceM,
+   ...(p.id===pairedCarryReadoutId?{recoveryStepScale:soloRecoveryStepScale,sprintLateralTrackScale:soloSprintLateralTrackScale,nativeActiveFeet:activeFeet,sprintActiveFootReleaseM:gait.carryPhase==='sprint'?soloSprintActiveFootReleaseM:0}:{})});
+ };
  const stagedFeet=nativeCarryStride?Object.freeze(initialPlayers.map(p=>physicalIds.has(p.id)?pairGeometry(p,null,empty,ballCollider.translation()).left:p)):shoeFeet(initialPlayers,0);
  for(const p of stagedFeet){
   const pose=footProxyTransform(p);

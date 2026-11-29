@@ -4,7 +4,7 @@ import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier} from '../src/core.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
 import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
-import {advanceD01LiveShoeGait,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
+import {advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
 import {planNativeCarryTouch} from '../src/isolated-dribble-touches.mjs';
 import {planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
 import {chooseNativeFixedCarryImpulse}
@@ -829,4 +829,24 @@ test('ME-02 Moderate rolling-ball release uses common mirrored pursuit, not a to
    close(shared.target.x-ball.x,dir*sample(.65,2.5));close(shared.target.y,ball.y);
   }
  }
+});
+
+
+test('ME-02 U-05g shared Sprint rolling clearance follows real geometry, not a contact timer',()=>{
+ const profile=nativeShoeContactProfile(),clearance=.11+profile.halfWidthM+profile.roundingM+.01;
+ for(const dir of [1,-1]){
+  const player={x:0,y:0,facingRad:dir===1?0:Math.PI};
+  const gait={phaseRad:0,carryPhase:'sprint',observedAheadM:.55,observedLateralM:0,observedPlayerForwardMps:3.7,observedBallForwardMps:4.4,observedBallSpeedMps:4.4,forwardM:-.055,sideM:0};
+  const lateral=feet=>Math.abs(feet.left.y-feet.right.y);
+  const rolling=soloCarryTwoFootPositions(player,gait,{rollingClearanceM:clearance});
+  assert.ok(lateral(rolling)>lateral(soloCarryTwoFootPositions(player,gait)));
+  assert.ok(Math.abs(lateral(rolling)-2*clearance)<1e-9);
+  for(const change of [{observedAheadM:.29},{observedBallForwardMps:0,observedBallSpeedMps:0},{observedBallForwardMps:-2,observedBallSpeedMps:2},{carryPhase:'moderate'},{carryPhase:'control'}]){
+   const changed={...gait,...change};
+   assert.deepEqual(soloCarryTwoFootPositions(player,changed,{rollingClearanceM:clearance}),soloCarryTwoFootPositions(player,changed));
+  }
+  const catchup={...gait,observedAheadM:.45,observedPlayerForwardMps:5};
+  assert.ok(lateral(soloCarryTwoFootPositions(player,catchup,{rollingClearanceM:clearance}))<lateral(rolling));
+ }
+ assert.throws(()=>soloCarryTwoFootPositions({x:0,y:0,facingRad:0},null,{rollingClearanceM:-1}),TypeError);
 });
