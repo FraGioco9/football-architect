@@ -4,7 +4,7 @@ import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier} from '../src/core.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
 import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
-import {advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
+import {advanceD01LiveShoeGait,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
 import {planNativeCarryTouch} from '../src/isolated-dribble-touches.mjs';
 import {planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
 import {chooseNativeFixedCarryImpulse}
@@ -803,26 +803,5 @@ test('ME-02 open dribble pursuit and impulse share the same goalward direction a
   assert.ok(Math.abs((motion.target.x-ball.x)*action.dy-(motion.target.y-ball.y)*action.dx)<1e-9);
   const solo=planNativeOpenCarryMotion({player,ball,velocity,phase:'moderate',attackPolarity});
   assert.equal(solo.target.y,ball.y);
- }
-});
-
-test('ME-02 carry release clearance is geometry-driven and mirrored, not a timed tap',()=>{
- const gap=(p,poses)=>Math.abs((poses.left.x-poses.right.x)*Math.sin(p.facingRad)-(poses.left.y-poses.right.y)*Math.cos(p.facingRad));
- for(const team of ['home','away']){
-  const dir=team==='home'?1:-1,p={team,x:0,y:0,vx:dir*3,vy:0,facingRad:dir===1?0:Math.PI};
-  const gait={phaseRad:Math.PI/2,observedAheadM:.65,observedLateralM:0,observedPlayerForwardMps:3,observedBallForwardMps:3.5,observedBallSpeedMps:3.5,forwardM:0,sideM:0};
-  for(const phase of ['control','moderate','sprint']){
-   const free=soloCarryTwoFootPositions(p,{...gait,carryPhase:phase});
-   const recovery=soloCarryTwoFootPositions(p,{...gait,carryPhase:phase,observedAheadM:.30,observedBallForwardMps:.2,observedBallSpeedMps:.2});
-   assert.ok(Math.abs(gap(p,recovery)-({control:.17,moderate:.22,sprint:.18}[phase]))<1e-9);
-   if(phase==='control')assert.ok(Math.abs(gap(p,free)-gap(p,recovery))<1e-9);
-   else assert.ok(gap(p,free)>gap(p,recovery));
-   const proposal=planNativeCarryPhaseImpulse({phase,player:p,attackingSide:team,ballVelocity:{x:dir*2,y:0,z:0}});
-   const alreadyFast=planNativeCarryPhaseImpulse({phase,player:p,attackingSide:team,ballVelocity:{x:dir*10,y:0,z:0}});
-   assert.equal(alreadyFast.impulseNs,null);
-   assert.ok(proposal.impulseNs.x*dir>0);
-   assert.ok(proposal.controlledTargetSpeedMps<=proposal.calibratedTargetSpeedMps);
-   assert.equal(proposal.impulseNs.y,0);
-  }
  }
 });

@@ -123,14 +123,10 @@ export function soloCarryTwoFootPositions(player,gait=null,{
   playerCatchingBall*gaitClamp((0.58-ahead)/0.18,0,1);
  const realRecoveryNeed=Math.max(approachingBall,catchupNeed);
  const openRun=gait?.carryPhase==='sprint'?1-realRecoveryNeed:0;
- // Release the rolling ball instead of brushing it on each running step.
- // Extra clearance fades to zero during recovery, preserving striking reach.
- // Only shoe targets change; native travel limits and START/END still apply.
- const freeRolling=gait===null?0:gaitClamp((gait.observedBallForwardMps-0.8)/1.2,0,1)*(1-realRecoveryNeed);
- const sprintTrackM=(0.145-0.055*realRecoveryNeed+0.025*freeRolling)*
+ const sprintTrackM=(0.145-0.055*realRecoveryNeed)*
   sprintLateralTrackScale;
  const lateralTrackM=gait?.carryPhase==='sprint'?sprintTrackM:
-  gait?.carryPhase==='moderate'?0.11+0.035*freeRolling:0.085;
+  gait?.carryPhase==='moderate'?0.11:0.085;
  // Shift the two-foot gait together when the ball is on one side, keeping
  // both actual shoe pads outside the rolling sphere. During a recovery,
  // release the shift so a shoe can approach and genuinely make contact.

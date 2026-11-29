@@ -89,8 +89,7 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  const attrs=validateSoloCarryAttributes(playerAttributes),config=calibrateSoloCarryTouch(CARRY_TOUCH_PROFILES[phase],attrs);
  const forward=attackDirection(attackingSide,attackPolarity);
  const playerForward=Math.max(0,forward*player.vx),ballForward=forward*ballVelocity.x;
- // Give a purposeful forward push room to separate from the runner.
- const aheadAllowance=phase==='sprint'?(nativeFixedSprintLongStride?1.55:1.20):phase==='moderate'?1.05:0.48;
+ const aheadAllowance=phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48;
  const controlledTarget=Math.min(config.targetSpeedMps,Math.max(0.8,playerForward+aheadAllowance));
  const requiredDelta=controlledTarget-ballForward;
  const impulseNs=requiredDelta<=0.12?null:Object.freeze({x:forward*Math.min(config.maxImpulseNs,0.43*requiredDelta),y:0,z:0});
