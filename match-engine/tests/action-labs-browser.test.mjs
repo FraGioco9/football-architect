@@ -162,7 +162,8 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    "choose(0);const restored=rows();"+
    "const beforeReset=el('me-performed-panel').getBoundingClientRect().height;el('reset').click();return {carry,start,options,all,first,second,restored,reset:rows(),empty:!el('me-performed-empty').hidden,beforeReset,afterReset:el('me-performed-panel').getBoundingClientRect().height};})()");
   assert.ok(actionLog.carry.some(x=>x.action==='carry'));
-  assert.ok(actionLog.carry.every(x=>x.player==='away-10'&&x.action==='carry'));
+  assert.ok(actionLog.carry.every(x=>x.player==='away-10'&&['carry','ball-contact'].includes(x.action)));
+   assert.equal(new Set(actionLog.carry.map(x=>x.tick+'|'+x.player+'|'+x.action)).size,actionLog.carry.length);
   assert.deepEqual(actionLog.start,[]);assert.equal(actionLog.options.length,3);
   assert.ok(actionLog.all.some(x=>x.action==='pass'));
   assert.ok(actionLog.all.some(x=>x.action==='receiving-contact'));

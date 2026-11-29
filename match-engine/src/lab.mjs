@@ -12,7 +12,7 @@ import {runSpinDecayDiagnostics} from '/__fa_match_engine__/spin-decay-qa.mjs';
 import {reviewSpinRetentionEvidence} from '/__fa_match_engine__/spin-retention-evidence.mjs';
 import {reviewLiftInputContributions} from '/__fa_match_engine__/lift-input-qa.mjs';
 import {runContactImpactDiagnostics} from '/__fa_match_engine__/contact-impact-qa.mjs';
-import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,resolveInlineActionLabOptions} from '/__fa_match_engine__/action-labs.mjs';
+import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,resolveInlineActionLabOptions} from '/__fa_match_engine__/action-labs.mjs';
 import {mountControlledMovementLabs,createControlledMovementLab} from '/__fa_match_engine__/movement-labs.mjs';
 import {SMALL_SIDED_VARIANT_COUNT} from '/__fa_match_engine__/small-sided-lab-scenarios.mjs';
 import {LAB_SHOT_PROFILES,LAB_SHOT_LABELS} from '/__fa_match_engine__/lab-shot-calibration.mjs';
@@ -49,11 +49,6 @@ let lastInlineFootballAction=null;
 let lastOnFieldAction=new Map(),lastMovementKinds=new Map();
 let onFieldDecisionEvents=[];
 let performedActionKeys=new Set();
-const performedActionLabels=Object.freeze({
- carry:'Carry',pass:'Pass',cross:'Cross',shot:'Shot',shoot:'Shot',
- clearance:'Clearance',clear:'Clearance',tackle:'Tackle',intercept:'Interception',
- save:'Save',receive:'Reception',control:'Control'
-});
 function resetPerformedActions(){
  if(archiveMode)return;
  const filter=byId('me-performed-player'),previous=filter.value;
@@ -86,53 +81,7 @@ function updatePerformedFilter(){
 }
 function recordPerformedActions(frame){
  if(archiveMode)return;
- const tick=frame.physicsTick,ids=activeLab.focus,events=[];
- const action=frame.action;
- if(action?.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true&&
-    action.tick===tick&&ids.includes(action.playerId))
-  events.push({id:action.playerId,kind:action.nativeVolley===true?'volley':action.passTarget?.deliveryProfile==='lofted'?'lofted-pass':action.nativeExclusiveHeadStart===true?'header-'+action.action:action.nativeExclusiveAerialControlStart===true?action.surface+'-control':action.action,
-   label:action.nativeVolley===true?'Volley':action.passTarget?.deliveryProfile==='lofted'?(action.passTarget.loftedProfile==='switch'?'Switch of play':action.passTarget.loftedProfile==='short'?'Short lofted pass':'Lofted pass'):action.nativeExclusiveHeadStart===true?'Header · '+(performedActionLabels[action.action]??action.action):
-    action.nativeExclusiveAerialControlStart===true?(action.surface==='chest'?'Chest control':'Aerial foot control'):performedActionLabels[action.action]??action.action});
- // First receiving contacts are actual native observations, not inferred
- // completed passes or successful possession. They have their own actor.
- const dive=frame.keeperDive;
- if(dive?.tick===tick&&dive.started)events.push({id:dive.keeperId,kind:dive.plan?.kind==='high-claim'?'high-claim':dive.plan?.kind==='challenge'?'challenge':'dive',label:dive.plan?.kind==='high-claim'?'High claim':dive.plan?.kind==='challenge'?'Challenge':'Dive'});
- if(dive?.tick===tick&&dive.contactStarted)events.push({id:dive.keeperId,kind:'glove-contact',label:'Glove contact'});
- if(dive?.highHandAction?.tick===tick&&dive.highHandAction.kind==='punch'&&dive.highHandAction.actualPhysicsImpulseApplied===true)events.push({id:dive.keeperId,kind:'punch',label:'Punch'});
- const keeper=frame.keeperShotAudit;
- if(keeper?.deflection?.tick===tick)events.push({id:keeper.keeperId,kind:'deflection',label:'Deflection'});
- if(keeper?.secondShotTick===tick){
-  const shot=events.find(e=>e.id===keeper.shooterId&&e.kind==='shot');
-  if(shot)shot.label='Rebound shot';
- }
- if(keeper?.reboundRecoveryTick===tick)events.push({id:keeper.shooterId,kind:'rebound-contact',label:'Rebound contact'});
- if(dive?.catchState?.confirmedTick===tick)events.push({id:dive.keeperId,kind:'catch',label:'Catch'});
- if(dive?.catchState?.released)events.push({id:dive.keeperId,kind:'grip-lost',label:'Grip lost'});
- // Actual actions are attributed to the acting player, not the starting role.
- if(frame.nativeDribbleAudit&&!frame.nativeDribbleAudit.soloCarry){
-  for(const id of ids){
-   const observed=events.find(e=>e.id===id&&['tackle','interception','carry'].includes(e.kind));
-   if(observed?.kind==='tackle')observed.label=action.defensiveTarget?.intervention==='sliding-tackle'?'Sliding tackle contact':'Standing tackle attempt';
-   else if(observed?.kind==='interception')observed.label='Interception contact';
-   else if(observed?.kind==='carry')observed.label='Carry';
-   else if(frame.starts?.includes(id)||frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.includes(id))
-    events.push({id,kind:'ball-contact',label:'Ball contact'});
-  }
-  if(frame.defensiveSlide?.started&&frame.defensiveSlide.tick===tick)events.push({id:frame.defensiveSlide.actorId,kind:'sliding-tackle',label:'Sliding tackle attempt'});
-  if(frame.duelTransition?.lastShoulder?.tick===tick)events.push({id:frame.duelTransition.lastShoulder.actorId,kind:'shoulder-challenge',label:'Shoulder challenge'});
-  if(frame.shieldAudit?.retained)events.push({id:frame.shieldAudit.actorId,kind:'retained-touch',label:'Retained touch'});
-  if(action?.tick===tick&&action?.decisionContext?.isolatedDribbleTouch?.shieldingIntent){
-   const carry=events.find(e=>e.kind==='carry'&&e.id===action.playerId);if(carry)carry.label='Carry · Shielding';
-  }
- }
- const pass=frame.passPairAudit?.receivingContact;
- if(pass?.realRapierShoeStart===true&&pass.contactTick===tick)
-  events.push({id:pass.receiverId,kind:'receiving-contact',
-   label:pass.cushion?'First touch':'Receiving contact'});
- const cross=frame.crossPairAudit?.firstReceivingShoeStart;
- if(cross?.realRapierShoeStart===true&&cross.tick===tick)
-  events.push({id:cross.recipientId,kind:'receiving-contact',
-   label:frame.crossPairAudit.receivingCushion?'First touch':'Receiving contact'});
+ const tick=frame.physicsTick,ids=activeLab.focus,events=projectPerformedLabActions(frame,ids);
  const tbody=byId('me-performed-rows'),selected=byId('me-performed-player').value;
  for(const event of events){
   if(!ids.includes(event.id)||typeof event.kind!=='string')continue;

@@ -7,7 +7,7 @@ import {initializeRapier} from '../src/core.mjs';
 import {nativeObservedActionAllowed} from '../src/native-fundamental-mask.mjs';
 import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
-import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions} from '../src/action-labs.mjs';
+import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
  const createControlledActionLab=(R,id,options={})=>createCurrentActionLab(R,id,{
   ...options,historicalEvidenceBaseline:!['shot-solo','pass-pair','cross-pair','carry-solo','dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].includes(id)
@@ -741,4 +741,48 @@ test('ME-01-QA U-02d2b: modern LAB sessions expose and respect bounded native ca
    }
   }finally{session.dispose();}
  }
+});
+
+
+test('ME-02 Actions projection records every new native contact without inventing Carry impulses',()=>{
+ const id='home-10',other='away-2',ids=[id,other],tick=20;
+ const base={physicsTick:tick,starts:[],action:null,nativePairedFootEvidence:{}};
+ const pair=(started,active=started)=>({started,active});
+ const applied={action:'carry',playerId:id,tick,appliedByRapier:true,actualPhysicsImpulseApplied:true};
+ const rows=f=>projectPerformedLabActions({...base,...f},ids).map(e=>[e.id,e.kind]);
+ assert.deepEqual(rows({physicsTick:0}),[]);
+ assert.deepEqual(rows({nativePairedFootEvidence:{[id]:pair(['left'])}}),[[id,'ball-contact']]);
+ assert.deepEqual(rows({nativePairedFootEvidence:{[id]:pair(['right'],['left','right'])}}),[[id,'ball-contact']]);
+ assert.deepEqual(rows({nativePairedFootEvidence:{[id]:pair([],['left','right'])}}),[]);
+ assert.deepEqual(rows({action:applied,nativePairedFootEvidence:{[id]:pair(['left'])}}),[[id,'carry']]);
+ assert.deepEqual(rows({action:{...applied,tick:tick-1},nativePairedFootEvidence:{[id]:pair(['right'])}}),[[id,'ball-contact']]);
+ assert.deepEqual(rows({action:{...applied,actualPhysicsImpulseApplied:false},starts:[id]}),[[id,'ball-contact']]);
+ assert.deepEqual(rows({nativePairedFootEvidence:{[id]:pair(['left','right']),[other]:pair(['left'])}}),[[id,'ball-contact'],[other,'ball-contact']]);
+ assert.deepEqual(rows({smallSidedNativeBodyGuard:{lowerLegBallStarts:[other]}}),[[other,'ball-contact']]);
+ assert.deepEqual(rows({latestOrientedReception:{actorId:id,tick,actualPhysicsImpulseApplied:true,nativeExclusiveShoeStart:true},starts:[id]}),[[id,'receiving-contact']]);
+ assert.deepEqual(rows({latestOrientedReception:{actorId:id,tick:tick-1,actualPhysicsImpulseApplied:true,nativeExclusiveShoeStart:true}}),[]);
+ assert.deepEqual(rows({blockAudit:{blocked:true,actorId:other,contactTick:tick},starts:[other]}),[[other,'block']]);
+ assert.deepEqual(rows({nativeKeeperStates:[{keeperId:other,distribution:{keeperId:other,tick,kind:'pass',appliedByRapier:true,actualPhysicsImpulseApplied:true,nativeGripReleased:true}}]}),[[other,'keeper-pass']]);
+});
+
+test('ME-02 actual Carry LAB action projection matches every native START and applied impulse', {timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ let contacts=0,carries=0,passive=0;
+ for(const shotSide of ['home','away'])for(const soloCarryLockedPhase of ['control','moderate','sprint']){
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,nativeFixedCarryResearch:true,soloCarryLockedPhase,...(soloCarryLockedPhase==='sprint'?{soloSprintActiveFootReleaseM:.06,soloSprintPursuitLeadM:.25}:{})});
+  try{
+   const id=shotSide+'-10';
+   let count=0;
+   for(let i=0;i<180;i++){
+    const f=lab.step(),rows=projectPerformedLabActions(f,lab.focus);
+    const carry=f.action?.action==='carry'&&f.action.tick===f.physicsTick&&f.action.appliedByRapier===true&&f.action.actualPhysicsImpulseApplied===true;
+    const start=(f.nativePairedFootEvidence?.[id]?.started?.length??0)>0;
+    assert.equal(rows.filter(e=>e.kind==='carry').length,carry?1:0);
+    assert.equal(rows.filter(e=>e.kind==='ball-contact').length,start&&!carry?1:0);
+    count+=carry?1:0;contacts+=start?1:0;carries+=carry?1:0;passive+=start&&!carry?1:0;
+   }
+   assert.equal(count,lab.snapshot().nativeDribbleAudit.appliedCarryActions);
+  }finally{lab.dispose();}
+ }
+ assert.ok(contacts>0&&carries>0&&passive>0);
 });

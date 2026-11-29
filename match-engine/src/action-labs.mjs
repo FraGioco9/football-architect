@@ -1698,3 +1698,95 @@ export function projectActiveLabDecisions(frame,focus){
   });
  }));
 }
+
+const performedActionLabels=Object.freeze({
+ carry:'Carry',pass:'Pass',cross:'Cross',shot:'Shot',shoot:'Shot',
+ clearance:'Clearance',clear:'Clearance',tackle:'Tackle',intercept:'Interception',
+ save:'Save',receive:'Reception',control:'Control'
+});
+
+// Read-only current-tick projection for the modern Actions table.
+// Distinguish applied football actions from observed physical contacts.
+export function projectPerformedLabActions(frame,ids){
+ const tick=frame.physicsTick,events=[];
+ if(!Number.isSafeInteger(tick)||tick<=0)return Object.freeze([]);
+ const action=frame.action;
+ if(action?.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true&&
+    action.tick===tick&&ids.includes(action.playerId))
+  events.push({id:action.playerId,kind:action.nativeVolley===true?'volley':action.passTarget?.deliveryProfile==='lofted'?'lofted-pass':action.nativeExclusiveHeadStart===true?'header-'+action.action:action.nativeExclusiveAerialControlStart===true?action.surface+'-control':action.action,
+   label:action.nativeVolley===true?'Volley':action.passTarget?.deliveryProfile==='lofted'?(action.passTarget.loftedProfile==='switch'?'Switch of play':action.passTarget.loftedProfile==='short'?'Short lofted pass':'Lofted pass'):action.nativeExclusiveHeadStart===true?'Header · '+(performedActionLabels[action.action]??action.action):
+    action.nativeExclusiveAerialControlStart===true?(action.surface==='chest'?'Chest control':'Aerial foot control'):performedActionLabels[action.action]??action.action});
+ // First receiving contacts are actual native observations, not inferred
+ // completed passes or successful possession. They have their own actor.
+ const dives=frame.nativeKeeperStates?.length?frame.nativeKeeperStates:frame.keeperDive?[frame.keeperDive]:[];
+ for(const dive of dives){
+ if(dive?.tick===tick&&dive.started)events.push({id:dive.keeperId,kind:dive.plan?.kind==='high-claim'?'high-claim':dive.plan?.kind==='challenge'?'challenge':'dive',label:dive.plan?.kind==='high-claim'?'High claim':dive.plan?.kind==='challenge'?'Challenge':'Dive'});
+ if(dive?.tick===tick&&dive.contactStarted)events.push({id:dive.keeperId,kind:'glove-contact',label:'Glove contact'});
+ if(dive?.highHandAction?.tick===tick&&dive.highHandAction.kind==='punch'&&dive.highHandAction.actualPhysicsImpulseApplied===true)events.push({id:dive.keeperId,kind:'punch',label:'Punch'});
+ if(dive?.catchState?.confirmedTick===tick)events.push({id:dive.keeperId,kind:'catch',label:'Catch'});
+ if(dive?.tick===tick&&dive.catchState?.released)events.push({id:dive.keeperId,kind:'grip-lost',label:'Grip lost'});
+ const distribution=dive?.distribution;
+ if(distribution?.tick===tick&&distribution.appliedByRapier===true&&distribution.actualPhysicsImpulseApplied===true&&distribution.nativeGripReleased===true&&['pass','clearance'].includes(distribution.kind))
+  events.push({id:distribution.keeperId,kind:'keeper-'+distribution.kind,label:distribution.kind==='pass'?'Keeper distribution':'Keeper clearance'});
+ }
+ const keeper=frame.keeperShotAudit;
+ if(keeper?.deflection?.tick===tick)events.push({id:keeper.keeperId,kind:'deflection',label:'Deflection'});
+ if(keeper?.secondShotTick===tick){
+  const shot=events.find(e=>e.id===keeper.shooterId&&e.kind==='shot');
+  if(shot)shot.label='Rebound shot';
+ }
+ if(keeper?.reboundRecoveryTick===tick)events.push({id:keeper.shooterId,kind:'rebound-contact',label:'Rebound contact'});
+ // Actual actions are attributed to the acting player, not the starting role.
+ if(frame.nativeDribbleAudit&&!frame.nativeDribbleAudit.soloCarry){
+  for(const id of ids){
+   const observed=events.find(e=>e.id===id&&['tackle','interception','carry'].includes(e.kind));
+   if(observed?.kind==='tackle')observed.label=action.defensiveTarget?.intervention==='sliding-tackle'?'Sliding tackle contact':'Standing tackle attempt';
+   else if(observed?.kind==='interception')observed.label='Interception contact';
+   else if(observed?.kind==='carry')observed.label='Carry';
+   // Passive contacts are projected once, for every LAB, below.
+  }
+  if(frame.defensiveSlide?.started&&frame.defensiveSlide.tick===tick)events.push({id:frame.defensiveSlide.actorId,kind:'sliding-tackle',label:'Sliding tackle attempt'});
+  if(frame.duelTransition?.lastShoulder?.tick===tick)events.push({id:frame.duelTransition.lastShoulder.actorId,kind:'shoulder-challenge',label:'Shoulder challenge'});
+  if(frame.shieldAudit?.retained)events.push({id:frame.shieldAudit.actorId,kind:'retained-touch',label:'Retained touch'});
+  if(action?.tick===tick&&action?.decisionContext?.isolatedDribbleTouch?.shieldingIntent){
+   const carry=events.find(e=>e.kind==='carry'&&e.id===action.playerId);if(carry)carry.label='Carry · Shielding';
+  }
+ }
+ const pass=frame.passPairAudit?.receivingContact;
+ if(pass?.realRapierShoeStart===true&&pass.contactTick===tick)
+  events.push({id:pass.receiverId,kind:'receiving-contact',
+   label:pass.cushion?'First touch':'Receiving contact'});
+ const cross=frame.crossPairAudit?.firstReceivingShoeStart;
+ if(cross?.realRapierShoeStart===true&&cross.tick===tick)
+  events.push({id:cross.recipientId,kind:'receiving-contact',
+   label:frame.crossPairAudit.receivingCushion?'First touch':'Receiving contact'});
+ // Common receiving impulse can exist without frame.action (e.g. collective play).
+ const reception=frame.latestOrientedReception;
+ if(reception?.tick===tick&&reception.actualPhysicsImpulseApplied===true&&reception.nativeExclusiveShoeStart===true&&!events.some(e=>e.id===reception.actorId&&e.kind==='receiving-contact'))
+  events.push({id:reception.actorId,kind:'receiving-contact',label:'First touch'});
+ const block=frame.blockAudit;
+ if(block?.blocked===true&&block.contactTick===tick&&ids.includes(block.actorId))
+  events.push({id:block.actorId,kind:'block',label:'Block'});
+ // Rapier paired-foot START is per shoe, including a new foot entering
+ // while the actor's other shoe remains active. Never infer a new Carry
+ // impulse from movement intent, an active contact, or a speed change.
+ // If a named physical action already accounts for the actor's contact,
+ // keep its single row. Simultaneous feet otherwise share one tick row.
+ for(const id of ids){
+  const pair=frame.nativePairedFootEvidence?.[id];
+  const shoeStart=pair?pair.started?.length>0:frame.starts?.includes(id);
+  const legStart=frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.includes(id);
+  if(!shoeStart&&!legStart)continue;
+  const represented=events.some(e=>e.id===id&&(
+   (action?.tick===tick&&action.playerId===id&&action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true)||
+   ['receiving-contact','rebound-contact','block','ball-contact'].includes(e.kind)));
+  if(!represented)events.push({id,kind:'ball-contact',label:'Ball contact'});
+ }
+ const keys=new Set();
+ return Object.freeze(events.filter(event=>{
+  if(!ids.includes(event.id)||typeof event.kind!=='string')return false;
+  const key=event.id+'|'+event.kind;
+  if(keys.has(key))return false;
+  keys.add(key);return true;
+ }).map(event=>Object.freeze(event)));
+}
