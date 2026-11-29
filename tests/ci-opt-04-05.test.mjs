@@ -128,8 +128,10 @@ test('stacked PRs skip FULL gate, but main-base verification remains strict on b
 test('gate executes its tested observer inline, without evaluating candidate code',()=>{
  const source=readFileSync('.github/workflows/ci-opt-03-full-gate.yml','utf8');
  const observer=readFileSync('tools/ci-full-evidence.cjs','utf8').split('\n').filter(l=>!l.startsWith('module.exports=')).join('\n').trim();
- const embedded=source.split('          script: |\n')[1].split('\n').map(l=>l.startsWith('            ')?l.slice(12):l).join('\n');
- assert.ok(embedded.startsWith(observer));assert.doesNotMatch(source,/actions\/checkout|require\(/);
+ const embedded=source.split('      - name: Verify exact PR head and complete FULL workflow evidence')[1].split('          script: |\n')[1].split('\n').map(l=>l.startsWith('            ')?l.slice(12):l).join('\n');
+ assert.ok(embedded.startsWith(observer));assert.doesNotMatch(embedded,/require\(/);
+ assert.match(source,/Checkout trusted base policy/);assert.match(source,/node "\$POLICY_ROOT\/tools\/ci-active-plan\.mjs"/);
+ assert.doesNotMatch(source,/node (?:\.\/|fa-candidate\/)tools\/ci-active-plan/);
 });
 
 test('ownership labels cannot hide executable tests in manual or helper lanes',async()=>{
@@ -515,4 +517,22 @@ test('crest-only inheritance proves canonical projections and rejects functional
   await reject('changed match shell',()=>put(shell,'<script>window.faClubCrests=["IT-1","IT-3"];</script>\n<script>evil()</script>\n'));
   await reject('missing crest file',()=>rmSync(crest(3)));
  }finally{process.chdir(previous);rmSync(temp,{recursive:true,force:true});}
+});
+
+test('trusted gate allows only explicit independently approved lifecycle exclusion',()=>{
+ const wf='admin-world-checks.yml',proof=withPlan(wf,currentAdminProof());
+ const scope=proof.find(j=>j.name==='scope');
+ scope.steps.push({name:'Derive ongoing-world decision from trusted base',conclusion:'success'},{name:'Ongoing-world excluded by trusted dependency plan',conclusion:'success'});
+ const step=proof[0].steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap');
+ step.conclusion='skipped';
+ const check=ongoingExcluded=>evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true,ongoingExcluded});
+ assert.equal(check(false).state,'MISSING');
+ assert.equal(check(true).state,'PASS');assert.equal(check(true).ongoingExcluded,true);
+ step.conclusion='failure';assert.equal(check(true).state,'MISSING');step.conclusion='skipped';
+ scope.steps.at(-1).conclusion='skipped';assert.equal(check(true).state,'MISSING');scope.steps.at(-1).conclusion='success';
+ scope.steps.at(-2).conclusion='skipped';assert.equal(check(true).state,'MISSING');scope.steps.at(-2).conclusion='success';
+ proof[0].steps.find(s=>s.name==='Verify D1-compatible SQLite migration locally').conclusion='skipped';assert.equal(check(true).state,'MISSING');
+});
+test('gate rejects an independently derived plan whose base/head no longer matches',async()=>{
+ await assert.rejects(verify({...fake(),decision:{base:'c'.repeat(40),head:sha,ongoing:'skip'}}),/trusted plan identity changed/);
 });

@@ -18,6 +18,7 @@ jobs:
     outputs:
       mode: ${{ steps.scope.outputs.mode }}
       reuse: ${{ steps.reuse.outputs.run_id }}
+      ongoing: ${{ steps.active.outputs.ongoing }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +52,34 @@ jobs:
           node tools/ci-discovery.mjs
           # CI-ARCH-01 transition: keep all Admin coverage until the unified planner is verified.
           echo 'mode=full' >> "$GITHUB_OUTPUT"
+
+      - name: Checkout trusted base policy
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: fa-trusted-base
+          persist-credentials: false
+      - name: Derive ongoing-world decision from trusted base
+        id: active
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          POLICY_ROOT: ${{ github.workspace }}/fa-trusted-base
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
+          test "$(git -C "$POLICY_ROOT" rev-parse HEAD)" = "$PR_BASE_SHA"
+          if [ -f "$POLICY_ROOT/tools/ci-active-plan.mjs" ]; then
+            decision="$(node "$POLICY_ROOT/tools/ci-active-plan.mjs")"
+          else
+            decision="$(node -e 'console.log(JSON.stringify({base:process.env.PR_BASE_SHA,head:process.env.PR_HEAD_SHA,ongoing:"run",reason:"base-policy-not-yet-installed"}))')"
+          fi
+          printf '%s\n' "$decision"
+          DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); if(p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA||!["run","skip"].includes(p.ongoing))process.exit(1); console.log("ongoing="+p.ongoing)' >> "$GITHUB_OUTPUT"
+      - name: Ongoing-world excluded by trusted dependency plan
+        if: steps.active.outputs.ongoing == 'skip'
+        run: echo 'The independently verified base policy excludes only the ongoing-world test.'
 
       - name: Reuse completed exact-head FULL evidence
         id: reuse
@@ -126,11 +155,11 @@ jobs:
         if: ${{ (needs.scope.outputs.mode == 'full') && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 7-admin-world-checks -- npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts
       - name: Verify ongoing-world lifecycle without bootstrap
-        if: ${{ (needs.scope.outputs.mode == 'full') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.ongoing != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs ongoing-world -- npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts
       - name: FULL coverage completed
         if: ${{ needs.scope.outputs.mode == 'full' }}
-        run: echo 'All Admin foundation FULL checks completed; account engines have independent required jobs.'
+        run: echo 'All required Admin foundation checks completed; account engines have independent required jobs.'
 
       - name: Upload CI diagnostic evidence
         if: always()

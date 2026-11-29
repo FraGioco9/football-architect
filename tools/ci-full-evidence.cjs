@@ -8,7 +8,7 @@ function planStepSuccessful(workflow,jobs){
  const scope=workflow==='landing-checks.yml'?'head-exact':'scope';
  return jobs.some(j=>j.name===scope&&j.conclusion==='success'&&j.steps?.some(s=>s.name==='Record exact-head dependency impact plan'&&s.conclusion==='success'));
 }
-function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=false,requirePlan=false}={}){
+function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=false,requirePlan=false,ongoingExcluded=false}={}){
  if(run.head_sha!==sha)return {state:'STALE'};
  if(run.event!=='pull_request')return {state:'IGNORED'};
  if(baseSha&&!run.pull_requests?.some(pr=>pr.number===prNumber&&pr.base.sha===baseSha&&pr.head.sha===sha))return {state:'STALE'};
@@ -48,11 +48,19 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=fals
   const ok=(job,name)=>job?.conclusion==='success'&&job.steps?.some(s=>s.name===name&&s.conclusion==='success');
   if(rehearsal||!['Test password and world contracts (no remote services)',
    'Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript',
-   'Audit backend imports and cycles (read-only BE-01)','Verify ongoing-world lifecycle without bootstrap']
+   'Audit backend imports and cycles (read-only BE-01)']
     .every(name=>ok(foundation,name))||
    !['Verify DEV operator runtime and PowerShell regressions before full rehearsal',
    'Verify operator bootstrap, recovery and local persistence across restart'].every(name=>ok(operator,name)))
    return {state:'MISSING',url:run.html_url};
+  const lifecycle=foundation.steps?.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap')?.conclusion;
+  const excluded=ok(find('scope'),'Ongoing-world excluded by trusted dependency plan');
+  if(lifecycle!=='success'){
+   if(!ongoingExcluded||!excluded||lifecycle!=='skipped'||!ok(find('scope'),'Derive ongoing-world decision from trusted base'))
+    return {state:'MISSING',url:run.html_url};
+   return {state:'PASS',url:run.html_url,ongoingExcluded:true};
+  }
+  if(excluded&&!ongoingExcluded)return {state:'MISSING',url:run.html_url};
  }else if(workflow==='admin-world-checks.yml'&&rehearsal){
   const steps=['Verify DEV operator runtime and PowerShell regressions before full rehearsal',
    'Verify operator bootstrap, recovery and local persistence across restart'];
@@ -245,7 +253,7 @@ function selectedPublicEvidence(workflow,run,jobs,sha,prNumber,baseSha){
  return lanes.length===1&&step(job('Browser lane (core)'),'Run loopback preview and browser checks')==='success'&&
   step(aggregate,'Run loopback preview and browser checks')==='success';
 }
-async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[]}){
+async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],ongoingExcluded=false}){
  const rows=[];
  for(const workflow_id of Object.keys(requirements)){
   const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id,head_sha:sha,per_page:100});
@@ -255,7 +263,7 @@ async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[]}
    if(planStepSuccessful(workflow_id,jobs)&&selectedPublicEvidence(workflow_id,run,jobs,sha,prNumber,baseSha)){
     row={workflow:workflow_id,run:run.id,state:'SELECTED',url:run.html_url};break;
    }
-   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true});
+   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded});
    if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
    row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,...value};break;
   }
@@ -280,7 +288,7 @@ async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[]}
   rows.push(await engineEvidence({github,owner,repo,sha,prNumber,baseSha}));
  return rows;
 }
-async function verify({github,core,context,prNumber,expected,maxWaitMs=45*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+async function verify({github,core,context,prNumber,expected,decision=null,maxWaitMs=45*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
  const {owner,repo}=context.repo;
  if(!Number.isSafeInteger(prNumber)||prNumber<1||!/^[0-9a-f]{40}$/.test(expected))throw Error('Invalid PR number or expected SHA');
  const start=now();let last='',fileBase;let files=[];
@@ -291,15 +299,17 @@ async function verify({github,core,context,prNumber,expected,maxWaitMs=45*60*100
  }
  while(true){
   const live=await current();
+  if(decision&&(!['run','skip'].includes(decision.ongoing)||decision.head!==expected||decision.base!==live.base.sha))
+   throw Error('BLOCKED: trusted plan identity changed');
   if(live.base.sha!==fileBase){
    files=await github.paginate(github.rest.pulls.listFiles,{owner,repo,pull_number:prNumber,per_page:100});
    if(files.length!==live.changed_files)throw Error('BLOCKED: incomplete candidate diff');
    fileBase=live.base.sha;
   }
-  const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files});
+  const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files,ongoingExcluded:decision?.ongoing==='skip'});
   const summary=JSON.stringify({head:expected,rows});
   if(summary!==last){core.info(summary);last=summary;await core.summary.addHeading('Exact-head workflow evidence').addCodeBlock(summary,'json').write();}
-  if(rows.every(r=>['PASS','INHERITED','SELECTED','ECONOMY_INHERITED'].includes(r.state))){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');if(rows.some(r=>r.state!=='PASS')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
+  if(rows.every(r=>['PASS','INHERITED','SELECTED','ECONOMY_INHERITED'].includes(r.state))){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');if(rows.some(r=>r.state!=='PASS'||r.ongoingExcluded)&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
   if(rows.some(r=>['FAIL','CANCELLED'].includes(r.state)))throw Error('CI evidence FAIL/CANCELLED (not an inferred product regression): '+summary);
   if(now()-start>=maxWaitMs)throw Error('BLOCKED: missing or PENDING CI evidence after observation deadline; rerun only this gate when FULL evidence is available. '+summary);
   // Missing and PENDING evidence keep this required job in progress, never PASS.

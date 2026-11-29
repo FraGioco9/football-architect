@@ -130,3 +130,11 @@ test('CI-ARCH-01 separates the exceptional full opening from ordinary operator t
  assert.doesNotMatch(workflow,/Execute isolated economic rehearsal|ci-economic-inputs\.cjs/);
  assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
 });
+
+test('CI-ARCH-01 first active decision comes from the trusted base and defaults to full lifecycle',()=>{
+ assert.match(workflow,/Checkout trusted base policy/);
+ assert.match(workflow,/base-policy-not-yet-installed/);
+ assert.match(workflow,/node "\$POLICY_ROOT\/tools\/ci-active-plan\.mjs"/);
+ assert.match(workflow,/needs\.scope\.outputs\.ongoing != 'skip'/);
+ assert.match(workflow,/Ongoing-world excluded by trusted dependency plan/);
+});
