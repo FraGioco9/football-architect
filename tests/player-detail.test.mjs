@@ -1033,7 +1033,7 @@ test('#822 Contract salary shows effective and actually paid amounts in all loca
   assert.equal(contractKeys.includes('earned'),false);
  }
  const salaryLines=js.split('\n').filter(line=>line.includes('values.currentSalary=')||line.includes('values.paid=')).join('\n');
- const values=runInNewContext(salaryLines+'\nvalues',{values:{},c:{signedSalaryArc:20,currentSeasonalSalaryArc:40,earnedThisSeasonArc:30,paidThisSeasonArc:15},money:n=>n});
+ const values=runInNewContext(salaryLines+'\nvalues',{values:{},c:{salaryPerSeasonArc:40,paidThisSeasonArc:15},money:n=>n});
  assert.equal(values.currentSalary,40);
  assert.equal(values.paid,15);
  assert.equal(Object.keys(values).length,2);
@@ -1052,9 +1052,24 @@ test('#822 signed pending contracts use a concise localized start status',()=>{
 
 test('#839 profile response hydrates Contract without a separate request',()=>{
  const js=read('assets/player-detail.js'),worker=read('backend/src/index.ts'),proxy=read('tools/dev-admin-api-proxy.mjs');
- assert.match(js,/validContract\(response\.contractDetails\)\?response\.contractDetails:null/);
+ assert.match(js,/validContract\(response\)\?response:null/);
  assert.doesNotMatch(js,/ensurePlayerContract|contractRead=/);
  assert.doesNotMatch(worker,/const playerContract=url\.pathname/);
  assert.ok(worker.includes('const playerContractHistory='));
  assert.ok(!proxy.includes('contracts?$'));
+});
+
+
+test('#839 validates flat public contract and independent representation',()=>{
+ const js=read('assets/player-detail.js');
+ const start=js.indexOf(' const contractInteger='),end=js.indexOf(' // The same fixed mobile',start);
+ const valid=runInNewContext(js.slice(start,end)+'\nvalidContract',{id:42});
+ const base={schemaVersion:1,world:{schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:1,seasonNumber:1,day:28,phase:'active'},player:{id:42},representation:{kind:'human',username:'Agent_42'}};
+ assert.equal(valid({...base,contract:{status:'free_agent'}}),true);
+ assert.equal(valid({...base,contract:{status:'unavailable'},representation:null}),true);
+ const contract={status:'under_contract',clubKey:'IT-1',signedAt:'2026-11-28T15:30:00Z',startTick:0,endTick:112,durationSeasons:2,remainingDays:84,salaryPerSeasonArc:40,paidThisSeasonArc:20};
+ assert.equal(valid({...base,contract}),true);
+ assert.equal(valid({...base,contract:{...contract,salaryPerSeasonArc:-1}}),false);
+ assert.equal(valid({...base,contract,player:{id:43}}),false);
+ assert.equal(valid({...base,contract:{...contract,status:'free_agent'}}),false);
 });

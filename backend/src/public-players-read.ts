@@ -208,13 +208,21 @@ export async function readPublicPlayer(db:Database,id:number){
  // Both reads are fenced by the same world revision and publication checks.
  const contractDetails=row?await readPublicPlayerContractAtWorld(db,id,before,row.effective_contract_id).catch(()=>null):null;
  await assertOpeningPublished(db);const after=await readWorld(db);
- if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
+ if(after.generation!==before.generation||after.revision!==before.revision||after.seasonNumber!==before.seasonNumber||after.day!==before.day||after.phase!==before.phase)throw new ApiError(409,'stale_world');
  if(!row)throw new ApiError(404,'player_not_found');
  const payload=JSON.parse(row.payload_json) as StoredPlayer;
  // Preserve the approved player projection; expose contract details separately.
  const clubKey=row.club_key;
  if(clubKey!==null&&(!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(clubKey)))
   throw new ApiError(503,'players_unavailable');
- return {player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
-  clubKey,portraitApproved:row.portrait_approved===1},contractDetails};
+ const term=contractDetails?.contract;
+ // Only display facts cross the public wire; the internal reader still validates accrual and signed terms.
+ const contract=term?{
+  status:contractDetails.status,clubKey:term.clubKey,signedAt:term.signedAt,
+  startTick:term.startTick,endTick:term.endTick,durationSeasons:term.durationSeasons,
+  remainingDays:term.remainingDays,salaryPerSeasonArc:term.currentSeasonalSalaryArc,
+  paidThisSeasonArc:term.paidThisSeasonArc
+ }:{status:contractDetails?.status??'unavailable'};
+ return {schemaVersion:1,world:before,player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
+  clubKey,portraitApproved:row.portrait_approved===1},contract,representation:contractDetails?.representation??null};
 }

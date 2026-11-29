@@ -97,19 +97,24 @@ test('approved V4.2 status is a boolean; the API contains no image path',async()
 test('#839 profile includes public contract and representation within one revision fence',async()=>{
  const {db,calls}=fixture();
  const result=await readPublicPlayer(db,42);
- assert.deepEqual(result.contractDetails,{schemaVersion:1,playerId:42,season:0,day:0,status:'free_agent',contract:null,representation:{kind:'ai',username:null}});
+ assert.equal(result.schemaVersion,1);
+ assert.deepEqual(result.world,{schemaVersion:1,generation,revision:0,seasonNumber:0,day:0,phase:'unstarted'});
+ assert.deepEqual(result.contract,{status:'free_agent'});
+ assert.deepEqual(result.representation,{kind:'ai',username:null});
  assert.equal(calls.filter(x=>x.sql.startsWith('SELECT schema_version')).length,2);
  assert.equal(calls.filter(x=>x.sql.includes('payroll_claim_outstanding')).length,1);
 });
 test('#839 contract-only failure leaves the valid profile available',async()=>{
  const result=await readPublicPlayer(fixture(true,false,null,false,null,true).db,42);
  assert.equal(result.player.id,42);
- assert.equal(result.contractDetails,null);
+ assert.deepEqual(result.contract,{status:'unavailable'});
+ assert.equal(result.representation,null);
 });
 test('#839 pending contract retains future club distinct from current affiliation',async()=>{
  const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_arc:40,effective_salary_arc:40,mandate_id:null,agent_username:null,paid_arc:0};
  const result=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
  assert.equal(result.player.clubKey,null);
- assert.equal(result.contractDetails?.status,'signed_pending');
- assert.equal(result.contractDetails?.contract?.clubKey,'IT-1');
+ assert.equal(result.contract.status,'signed_pending');
+ assert.deepEqual(result.contract,{status:'signed_pending',clubKey:'IT-1',signedAt:new Date(row.signed_at_ms).toISOString(),startTick:0,endTick:112,durationSeasons:2,remainingDays:112,salaryPerSeasonArc:40,paidThisSeasonArc:0});
+ assert.doesNotMatch(JSON.stringify(result),/signedSalaryArc|earnedThisSeasonArc|currentSeasonalSalaryArc|effective_contract_id/);
 });
