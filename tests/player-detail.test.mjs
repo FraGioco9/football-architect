@@ -1022,7 +1022,7 @@ test('Player detail first paint selects only the URL tab before deferred scripts
 test('#822 Contract salary shows effective and actually paid amounts in all locales',()=>{
  const js=read('assets/player-detail.js');
  const copyStart=js.indexOf(' const contractCopies='),copyEnd=js.indexOf(' const contractInteger=',copyStart);
- const {contractCopies,contractKeys}=runInNewContext(js.slice(copyStart,copyEnd)+'\\n({contractCopies,contractKeys})');
+ const {contractCopies,contractKeys}=runInNewContext(js.slice(copyStart,copyEnd)+'\n({contractCopies,contractKeys})');
  const labels={en:['Salary per season','Paid this season'],it:['Ingaggio per stagione','Pagato in stagione'],de:['Gehalt pro Saison','Diese Saison gezahlt'],es:['Salario por temporada','Pagado esta temporada'],fr:['Salaire par saison','Payé cette saison']};
  for(const [locale,expected] of Object.entries(labels)){
   const words=contractCopies[locale].split('|');
@@ -1032,8 +1032,8 @@ test('#822 Contract salary shows effective and actually paid amounts in all loca
   assert.equal(contractKeys.includes('signedSalary'),false);
   assert.equal(contractKeys.includes('earned'),false);
  }
- const salaryLines=js.split('\\n').filter(line=>line.includes('values.currentSalary=')||line.includes('values.paid=')).join('\\n');
- const values=runInNewContext(salaryLines+'\\nvalues',{values:{},c:{signedSalaryArc:20,currentSeasonalSalaryArc:40,earnedThisSeasonArc:30,paidThisSeasonArc:15},money:n=>n});
+ const salaryLines=js.split('\n').filter(line=>line.includes('values.currentSalary=')||line.includes('values.paid=')).join('\n');
+ const values=runInNewContext(salaryLines+'\nvalues',{values:{},c:{signedSalaryArc:20,currentSeasonalSalaryArc:40,earnedThisSeasonArc:30,paidThisSeasonArc:15},money:n=>n});
  assert.equal(values.currentSalary,40);
  assert.equal(values.paid,15);
  assert.equal(Object.keys(values).length,2);
