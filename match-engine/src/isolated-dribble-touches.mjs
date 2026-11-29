@@ -17,13 +17,17 @@ export function observeNativeBallControl({players,ball,carryWitness,tick,activeP
  const b=ball?.position,v=ball?.velocity;
  // Preserve the ordinary 5m/s bound. Only an already authenticated
  // Sprint action may justify retaining control above it, up to that
- // action's actual bounded target, in forward reachable open space.
+ // action's calibrated phase ceiling, in forward reachable open space.
+ // A low-speed first touch can establish Sprint intent; later native
+ // solver contacts may accelerate the ball without a new applied impulse.
  const speed=Math.hypot(v?.x,v?.y);
  const sprint=carryWitness?.sprintTargetMps;
  const dir=player&&Number.isFinite(sprint)?attackDirection(player.team,attackPolarity):null;
+ const reachHorizonS=.20;
  const sprintReachable=dir!==null&&[player.vx,player.vy,b?.x,b?.y,v?.x,v?.y].every(Number.isFinite)&&
   (b.x-player.x)*dir>=0&&Math.abs(b.y-player.y)<=.40&&v.x*dir>0&&
-  speed<=sprint&&v.x*dir-Math.max(0,player.vx*dir)<=1.05&&
+  speed<=sprint&&Math.hypot(b.x-player.x+(v.x-player.vx)*reachHorizonS,
+   b.y-player.y+(v.y-player.vy)*reachHorizonS)<=1.15&&
   Array.isArray(activePlayers)&&activePlayers.every(p=>p.team===player.team||
    (Number.isFinite(p.x)&&Number.isFinite(p.y)&&hasNativeOpenCarrySpace(b,p)));
  const near=player&&b&&v&&[player.x,player.y,b.x,b.y,b.z,v.x,v.y].every(Number.isFinite)&&
@@ -76,7 +80,7 @@ export function createNativeBallControlObserver(activeIds,outfieldIds,allowedFun
     // LAB requested phase. No witness can be created by movement alone.
     const sprintTargetMps=phase?.phase==='sprint'&&Number.isFinite(phase.controlledTargetSpeedMps)&&
      Number.isFinite(phase.calibratedTargetSpeedMps)&&phase.controlledTargetSpeedMps<=phase.calibratedTargetSpeedMps&&
-     phase.controlledTargetSpeedMps>5?phase.controlledTargetSpeedMps:null;
+     phase.controlledTargetSpeedMps>0&&phase.calibratedTargetSpeedMps>5?phase.calibratedTargetSpeedMps:null;
     witness={playerId:action.playerId,tick,...(sprintTargetMps!==null?{sprintTargetMps}:{})};
    }
   }

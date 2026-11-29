@@ -3064,6 +3064,14 @@ test('ME-02 authenticated Sprint witness retains reachable fast ground ball, not
   const fresh=()=>createNativeBallControlObserver(ids,ids);
   let o=fresh();assert.equal(observe(o,1).kind,'controlled');
   assert.equal(observe(o,2).sourceTick,1);
+  // Replay the observed low-speed first touch and subsequent native
+  // acceleration above 5m/s without inventing a second applied action.
+  const early={...source,decisionContext:{nativeCarryTouch:{phaseProposal:{phase:'sprint',controlledTargetSpeedMps:2.45,calibratedTargetSpeedMps:5.8}}}};
+  const trace=fresh();
+  assert.equal(observe(trace,1,{action:early,players:[{...actor,vx:dir*1.4},opponent],ball:{...ball,position:{...ball.position,x:dir*.4703},velocity:{...ball.velocity,x:dir*2.551638}}}).kind,'controlled');
+  const fast={...ball,position:{...ball.position,x:dir*.471586},velocity:{...ball.velocity,x:dir*5.051737}};
+  assert.equal(observe(trace,2,{players:[{...actor,vx:dir*3.944198},opponent],ball:fast}).sourceTick,1);
+  assert.equal(observe(trace,3,{players:[{...actor,vx:dir*3.944198},opponent],ball:{...fast,position:{...fast.position,x:dir*1.1}}}).kind,'loose');
   assert.equal(observe(o,3,{ball:{...ball,velocity:{x:dir*6,y:0,z:0}}}).kind,'loose');
   assert.equal(observe(o,4).kind,'loose');
   for(const invalid of [

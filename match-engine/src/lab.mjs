@@ -737,6 +737,14 @@ function renderActiveMetrics(f){
  }else if(activeScene.id==='aerial-duel'){
   const audit=f.aerialDuelAudit,heads=f.smallSidedNativeBodyGuard?.aerial??[];
   entries=[['Jumping players',String(heads.filter(h=>h.jumping).length)],['Head contacts',String(audit?.contactIds.length??0)],['First contested contact',n(audit?audit.tick*FIXED_DT:null,' s')],['Exclusive header',audit?.actorId?audit.actorId.replace('home-','HOME #').replace('away-','AWAY #'):'—'],['Result',audit?.kind==='ambiguous-contact'?'Ambiguous':audit?.kind==='exclusive-header'?'Header observed':audit?'Contact observed':'—']];
+ }else if(activeScene.id==='carry-solo'){
+  // Presentation depends on the exercise, not the physical execution mode.
+  const actor=f.observedMovementPlayers?.find(p=>p.id===f.shotSide+'-10');
+  const ball=f.ball?.position,m=f.soloCarryMeasurements;
+  entries=[['Player speed',speed(actor?Math.hypot(actor.vx,actor.vy):null)],
+   ['Ball gap',n(actor&&ball?Math.hypot(ball.x-actor.x,ball.y-actor.y):null,' m')],
+   ['Touches',count(m?.effectiveCarryTouches)],['Distance',n(m?.ballForwardM,' m')],
+   ['Peak speed',speed(m?.peakBallSpeedMps)],['Mean touch gap',n(m?.meanEffectiveTouchGapS,' s')]];
  }else if(f.collectiveControl){
   const control=f.collectiveControl,c=f.collectiveCounts;
   entries=[['Ball control',control.keeperHold?'Ball held':control.kind==='controlled'?(control.playerId.startsWith('home-')?'HOME #':'AWAY #')+control.playerId.split('-').at(-1):'Loose ball'],
