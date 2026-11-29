@@ -37,11 +37,13 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  // #553: match only the canonical anonymous club-season fixtures GET.
  const clubFixtures=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/seasons\/([1-9][0-9]*)\/fixtures$/.exec(raw);
  const clubFixturesRead=!!clubFixtures&&Number.isSafeInteger(Number(clubFixtures[2]));
- const clubRoster=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/roster(?:\?denomination=arc2|\/stats(?:\?season=(?:0|[1-9][0-9]{0,8}))?)?$/.test(raw);
+ const clubRoster=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/roster(?:(?:\/contracts)?(?:\?denomination=arc2)?|\/stats(?:\?season=(?:0|[1-9][0-9]{0,8}))?)$/.test(raw);
  const singlePlayerMatch=/^\/api\/players\/([1-9][0-9]*)(?:\?denomination=arc2)?$/.exec(raw);
  const singlePlayer=!!singlePlayerMatch&&Number.isSafeInteger(Number(singlePlayerMatch[1]));
  // #578: allow exact numeric Player Detail Stats reads through both local
  // and shared DEV bridges. No query, suffix or encoded path is authorized.
+ const playerContractMatch=/^\/api\/players\/([1-9][0-9]*)\/contracts$/.exec(raw);
+ const playerContractRead=!!playerContractMatch&&Number.isSafeInteger(Number(playerContractMatch[1]));
  const playerStatsMatch=/^\/api\/players\/([1-9][0-9]*)\/stats$/.exec(raw);
  const singlePlayerStats=!!playerStatsMatch&&Number.isSafeInteger(Number(playerStatsMatch[1]));
  const matchesPlayer=/^\/api\/players\/([1-9][0-9]*)\/matches(?:\?(.*))?$/.exec(raw);
@@ -51,7 +53,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
   return [...query.keys()].every(key=>['season','competition','limit','cursor'].includes(key))&&
    new Set(query.keys()).size===[...query.keys()].length;
  })();
- const playersRead=isAllowedPublicPlayersPath(raw)||singlePlayer||singlePlayerStats||playerMatchesRead;
+ const playersRead=isAllowedPublicPlayersPath(raw)||singlePlayer||singlePlayerStats||playerMatchesRead||playerContractRead;
  // #612: official published match lists and numeric match details are public GETs.
  // Keep the proxy as strict as the Worker; reject unsafe, encoded and query paths.
  const matchList=/^\/api\/matches\/seasons\/([1-9][0-9]*)\/competitions\/((?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12]))$/.exec(raw);
@@ -118,6 +120,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
     const out={'Content-Type':inbox&&response.headers['content-type']?.startsWith('text/html')?'text/html; charset=utf-8':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
     if(inbox&&response.headers['content-security-policy'])out['Content-Security-Policy']=response.headers['content-security-policy'];
     for(const key of anonymousRead?[]:['set-cookie','retry-after','allow'])if(response.headers[key]!==undefined)out[key]=response.headers[key];
+    if(singlePlayer&&raw.endsWith('?denomination=arc2')&&response.headers['x-fa-arc-denomination']==='arc-denomination-v2')out['X-FA-ARC-Denomination']='arc-denomination-v2';
     res.writeHead(response.statusCode||503,out);res.end(Buffer.concat(parts));resolve(true);
    });
    response.on('error',()=>{if(!res.writableEnded)reply(res,503,'admin_unavailable');resolve(true)});

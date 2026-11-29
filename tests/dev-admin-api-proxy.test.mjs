@@ -286,7 +286,7 @@ test('Players offset query forwards only canonical GET requests and strips all s
   for(const path of ['/api/players?offset=1','/api/players?offset=-50','/api/players?offset=50&page=2','/api/players?page=1','/api/players?page=2','/api/players?page=0','/api/players?page=01','/api/players?page=-1','/api/players?page=10000','/api/players?offset=0&page=2','/api/players?offset=0&sort=unknown','/api/players?nationality=ITA%2CITA','/api/players?name=%25','/api/players?name=Andrea%20Rossi','/api/players?attributes=vision_60_x%2cpassing_20_x']){
    const r=await send(path);assert.equal(r.status,403,path);
   }
-  for(const invalid of ['/api/players/page/1','/api/players/0','/api/players/01','/api/players/abc']){
+  for(const invalid of ['/api/players/page/1','/api/players/0','/api/players/01','/api/players/abc','/api/players/42/contract']){
    assert.equal((await send(invalid)).status,404,invalid);
   }
   assert.equal(seen.length,before,'invalid and legacy requests never reach backend');

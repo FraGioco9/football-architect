@@ -3,6 +3,7 @@ import {ApiError} from './errors.ts';
 import clubs from '../../data/clubs.json' with {type:'json'};
 import type {Database} from './database.ts';
 import {readWorld} from './world-repository.ts';
+import {readPublicPlayerContractAtWorld} from './public-player-contract-read.ts';
 import {assertOpeningPublished} from './opening-world-publication.ts';
 import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {projectPublicFootballerDirectoryRecord,type InternalFootballer} from './footballer-public-projection.ts';
@@ -17,7 +18,7 @@ const FILTER_ATTRIBUTE_KEYS=new Set('passing technique dribbling shooting crossi
 interface StoredPlayer extends InternalFootballer {age?:number}
 interface StoredRow {id:number;payload_json:string;club_key:string|null}
 interface RankedRow extends StoredRow {cached_market_value_arc:number|null}
-interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number}
+interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number;effective_contract_id:number|null}
 
 /** Count and page over the exact same server-side predicate, never a client-side 50-row filter. */
 export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={},denomination?:'arc2'){
@@ -116,9 +117,6 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
  if(valueSort||valueRange){
   const version=await marketValueIndexVersion();
   const rankedPredicates=['v.config_version=?',...predicates],rankedValues=[version,...values];
-  // The rank/index/projection equality check always uses canonical base units.
-  // Contradictory converted integer bounds intentionally match no rows, but
-  // still pass through the original index readiness and world guards.
   const bounds=denomination==='arc2'?arcRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
   if(bounds.min!==undefined){rankedPredicates.push('v.market_value_arc>=?');rankedValues.push(bounds.min);}
   if(bounds.max!==undefined){rankedPredicates.push('v.market_value_arc<=?');rankedValues.push(bounds.max);}
@@ -197,6 +195,7 @@ export async function readPublicPlayer(db:Database,id:number){
  const before=await readWorld(db);await assertOpeningPublished(db);
  // Effective signed term only. No legacy fallback; public payload retains nullable clubKey.
  const row=await db.prepare(`SELECT p.id,p.payload_json,a.club_key,
+  a.contract_id AS effective_contract_id,
   CASE WHEN portrait.status='approved'
     AND portrait.schema_version='player-portraits-v5'
     AND portrait.prompt_version='player-portrait-v4.2'
@@ -207,14 +206,25 @@ export async function readPublicPlayer(db:Database,id:number){
   LEFT JOIN player_portrait_profiles portrait ON portrait.player_id=p.id
   WHERE p.id=?`)
   .bind(id).first<StoredDetailRow>();
+ // Keep profile availability independent of contract-specific projection failures.
+ // Both reads are fenced by the same world revision and publication checks.
+ const contractDetails=row?await readPublicPlayerContractAtWorld(db,id,before,row.effective_contract_id).catch(()=>null):null;
  await assertOpeningPublished(db);const after=await readWorld(db);
- if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
+ if(after.generation!==before.generation||after.revision!==before.revision||after.seasonNumber!==before.seasonNumber||after.day!==before.day||after.phase!==before.phase)throw new ApiError(409,'stale_world');
  if(!row)throw new ApiError(404,'player_not_found');
  const payload=JSON.parse(row.payload_json) as StoredPlayer;
- // Keep the approved public player projection; add only current, nullable club identity.
+ // Preserve the approved player projection; expose contract details separately.
  const clubKey=row.club_key;
  if(clubKey!==null&&(!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(clubKey)))
   throw new ApiError(503,'players_unavailable');
+ const term=contractDetails?.contract;
+ // Only display facts cross the public wire; the internal reader still validates accrual and signed terms.
+ const contract=contractDetails&&term?{
+  status:contractDetails.status,clubKey:term.clubKey,signedAt:term.signedAt,
+  startTick:term.startTick,endTick:term.endTick,durationSeasons:term.durationSeasons,
+  remainingDays:term.remainingDays,salaryPerSeasonArc:term.currentSeasonalSalaryArc,
+  paidThisSeasonArc:term.paidThisSeasonArc
+ }:{status:contractDetails?.status??'unavailable'};
  return {player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
-  clubKey,portraitApproved:row.portrait_approved===1}};
+  clubKey,portraitApproved:row.portrait_approved===1},contract,representation:contractDetails?.representation??null};
 }

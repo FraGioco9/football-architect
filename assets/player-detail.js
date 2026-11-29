@@ -50,6 +50,8 @@
  const statsHost=preview?null:panel.querySelector('[data-detail-stats]');
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
+ const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
+ let contractData=null,contractState='loading';
  let historyController=null,historyControllerPromise=null;
  let matchesController=null,matchesControllerPromise=null;
  let statsController=null,statsControllerPromise=null;
@@ -120,7 +122,7 @@
  const numeric=value=>typeof value==='string'&&/^[1-9][0-9]*$/.test(value)&&Number.isSafeInteger(Number(value));
  const draftPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
  const params=new URLSearchParams(location.search);
- let view=params.get('view')==='info'?'info':(!preview&&params.get('view')==='stats'?'stats':!preview&&params.get('view')==='matches'?'matches':!preview&&params.get('view')==='history'?'history':'overview');
+ let view=params.get('view')==='info'?'info':(!preview&&params.get('view')==='contract'?'contract':!preview&&params.get('view')==='stats'?'stats':!preview&&params.get('view')==='matches'?'matches':!preview&&params.get('view')==='history'?'history':'overview');
  const context={draftId:params.get('draftId'),index:params.get('index'),returnView:params.get('returnView'),returnGroup:params.get('returnGroup'),returnPage:params.get('returnPage'),returnScroll:params.get('returnScroll'),returnSort:params.get('returnSort'),returnOrder:params.get('returnOrder')};
  const idMatch=!preview&&/^\/players\/([1-9][0-9]*)$/.exec(location.pathname);
  const id=idMatch&&numeric(idMatch[1])?Number(idMatch[1]):null;
@@ -294,15 +296,15 @@
   name.textContent=c.primaryName;link.append(name);stack.append(link);
   clubNode.replaceChildren(stack);
  }
- async function resolveClubCatalog(ticket){
-  if(!player||!player.clubKey)return;
+ async function resolveClubCatalog(ticket,contract=false){
+  if(!player||(!player.clubKey&&!contract))return;
   if(!clubCatalogPromise)clubCatalogPromise=import('/assets/match-public-context.mjs')
    .then(module=>module.publicClubIdentityCatalog())
    .then(manifest=>Array.isArray(manifest.clubs)&&manifest.clubs.length===320?manifest:null)
    .catch(()=>null);
   const manifest=await clubCatalogPromise;
   if(ticket!==request)return;
-  clubCatalog=manifest;clubCatalogResolved=true;
+  clubCatalog=manifest;clubCatalogResolved=true;renderContract();historyController?.render();
   renderClub();
  }
  function syncStatsScoreLabel(){
@@ -394,6 +396,116 @@
    matchesHost.setAttribute('aria-busy','false');
   }).finally(()=>{matchesControllerPromise=null});
  }
+ 
+ const contractCopies={"en":"Contract|Salary|Representation|Status|Club|Signed on|Start|Expiry|Duration|Remaining term|Salary per season|Paid this season|Agent|Under contract|Pending start|Free agent|Retired|Unavailable|AI Agent|Human agent|Season|Day|End of Season|Contract history|Contract information unavailable","it":"Contratto|Ingaggio|Rappresentanza|Stato|Club|Firma|Decorrenza|Scadenza|Durata|Durata residua|Ingaggio per stagione|Pagato in stagione|Agente|Sotto contratto|In attesa di decorrenza|Svincolato|Ritirato|Non disponibile|Agente IA|Agente umano|Stagione|Giorno|Fine stagione|Storico contratti|Informazioni contrattuali non disponibili","de":"Vertrag|Gehalt|Vertretung|Status|Verein|Unterzeichnet am|Beginn|Ablauf|Laufzeit|Restlaufzeit|Gehalt pro Saison|Diese Saison gezahlt|Agent|Unter Vertrag|Beginn ausstehend|Vereinslos|Karriere beendet|Nicht verfügbar|KI-Agent|Menschlicher Agent|Saison|Tag|Ende der Saison|Vertragshistorie|Vertragsinformationen nicht verfügbar","es":"Contrato|Salario|Representación|Estado|Club|Firmado el|Inicio|Vencimiento|Duración|Duración restante|Salario por temporada|Pagado esta temporada|Agente|Bajo contrato|Pendiente de inicio|Agente libre|Retirado|No disponible|Agente IA|Agente humano|Temporada|Día|Fin de temporada|Historial de contratos|Información contractual no disponible","fr":"Contrat|Salaire|Représentation|Statut|Club|Signé le|Début|Expiration|Durée|Durée restante|Salaire par saison|Payé cette saison|Agent|Sous contrat|En attente de début|Libre|Retraité|Indisponible|Agent IA|Agent humain|Saison|Jour|Fin de saison|Historique des contrats|Informations contractuelles indisponibles"};
+ const contractKeys=["status","club","signed","start","expiry","duration","remaining","currentSalary","paid","agent"];
+ const contractWords=()=>(contractCopies[language()]||contractCopies.en).split('|');
+ const contractInteger=(n,min=0)=>Number.isSafeInteger(n)&&n>=min;
+ function validContract(data){
+  const c=data?.contract,m=data?.representation;
+  if(data?.player?.id!==id)return false;
+  if(!c||!['under_contract','signed_pending','free_agent','retired','unavailable'].includes(c.status))return false;
+  if(m!==null&&(!m||!['ai','human'].includes(m.kind)||!(m.username===null||typeof m.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(m.username))||m.kind==='ai'&&m.username!==null))return false;
+  if(['free_agent','retired','unavailable'].includes(c.status))return Object.keys(c).length===1;
+  return typeof c.clubKey==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(c.clubKey)
+    &&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))
+    &&['startTick','endTick','durationSeasons','remainingDays','salaryPerSeasonArc','paidThisSeasonArc'].every(k=>contractInteger(c[k]))
+    &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.salaryPerSeasonArc>0;
+ }
+ // The same fixed mobile breakpoint applies to every club and signing timestamp.
+ const contractCompactLayout=()=>window.matchMedia('(max-width:620px)').matches;
+ function contractClubName(entry,key,compact){
+  const primary=entry?.primaryName||key;
+  return compact?(entry?.compactName||primary):primary;
+ }
+ let contractTimeTooltip=null,contractTimeTrigger=null,contractTimeClose=null;
+ function hideContractTimeTooltip(){
+  contractTimeTrigger?.removeAttribute('aria-describedby');contractTimeTrigger=null;
+  if(!contractTimeTooltip||contractTimeTooltip.hidden)return;
+  window.clearTimeout(contractTimeClose);contractTimeTooltip.classList.add('is-closing');
+  contractTimeClose=window.setTimeout(()=>{
+   if(!contractTimeTrigger&&contractTimeTooltip){contractTimeTooltip.hidden=true;contractTimeTooltip.classList.remove('is-closing');}
+   contractTimeClose=null;
+  },130);
+ }
+ function showContractTimeTooltip(trigger){
+  if(view!=='contract'||!contractCompactLayout()||!contractHost?.contains(trigger))return;
+  if(contractTimeTrigger&&contractTimeTrigger!==trigger)contractTimeTrigger.removeAttribute('aria-describedby');
+  contractTimeTrigger=trigger;
+  if(!contractTimeTooltip){
+   contractTimeTooltip=document.createElement('div');contractTimeTooltip.id='app-player-contract-time-tooltip';
+   contractTimeTooltip.className='app-players-nationality-tooltip app-player-stats-tooltip';
+   contractTimeTooltip.setAttribute('role','tooltip');contractTimeTooltip.hidden=true;document.body.append(contractTimeTooltip);
+  }
+  const tip=contractTimeTooltip;window.clearTimeout(contractTimeClose);contractTimeClose=null;
+  tip.classList.remove('is-closing');tip.textContent=trigger.dataset.contractTime;tip.hidden=false;
+  trigger.setAttribute('aria-describedby',tip.id);
+  const rect=trigger.getBoundingClientRect(),width=tip.offsetWidth||100,height=tip.offsetHeight||40;
+  const left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left+rect.width/2-width/2));
+  const above=rect.top-height-8,below=rect.bottom+8;
+  const top=above>=8?above:Math.max(8,Math.min(below,window.innerHeight-height-8));
+  tip.style.left=Math.round(left)+'px';tip.style.top=Math.round(top)+'px';
+ }
+ function contractSignedDate(signedAt,locale,compact){
+  const timestamp=new Date(signedAt);
+  if(!compact)return new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp);
+  const trigger=document.createElement('button');trigger.type='button';
+  trigger.className='app-player-stats-header-trigger app-player-contract-date-trigger';
+  trigger.textContent=new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(timestamp);
+  trigger.dataset.contractTime=new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp);
+  trigger.setAttribute('aria-label',new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp));
+  trigger.addEventListener('click',()=>showContractTimeTooltip(trigger));
+  trigger.addEventListener('focus',()=>showContractTimeTooltip(trigger));
+  trigger.addEventListener('blur',hideContractTimeTooltip);
+  trigger.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')showContractTimeTooltip(trigger);});
+  trigger.addEventListener('pointerleave',event=>{if(event.pointerType!=='touch')hideContractTimeTooltip();});
+  trigger.addEventListener('keydown',event=>{if(event.key==='Escape')hideContractTimeTooltip();});
+  return trigger;
+ }
+ function renderContract(){
+  if(!contractHost)return;
+  hideContractTimeTooltip();
+  const w=contractWords(),locale=language(),data=contractData,status=data?.contract?.status,c=['under_contract','signed_pending'].includes(status)?data.contract:null,m=data?.representation,compact=contractCompactLayout();
+  contractHost.querySelectorAll('[data-contract-title]').forEach(node=>node.textContent=w[Number(node.dataset.contractTitle)]);
+  contractKeys.forEach((key,i)=>{const node=contractHost.querySelector('[data-contract-label="'+key+'"]');if(node)node.textContent=w[3+i];});
+  const note=contractHost.querySelector('[data-contract-note]');
+  if(note)note.textContent=contractState==='error'||status==='unavailable'?w[24]:'';
+  contractHost.setAttribute('aria-busy',String(contractState==='loading'));
+  const duration=n=>n+' '+({en:n===1?'season':'seasons',it:n===1?'stagione':'stagioni',de:n===1?'Saison':'Saisons',es:n===1?'temporada':'temporadas',fr:n===1?'saison':'saisons'}[locale]||'seasons');
+  const money=n=>globalThis.faMarketValue?.formatCompactArc(n,locale)||'—';
+  const day=t=>w[20]+' '+(Math.floor(t/56)+1)+' · '+w[21]+' '+(t%56+1);
+  const expiry=t=>t%56===0?w[22]+' '+Math.floor(t/56):day(t-1);
+  const states={under_contract:w[13],signed_pending:w[14],free_agent:w[15],retired:w[16],unavailable:w[17]};
+  const values={status:states[status]||(contractState==='error'?w[17]:'—'),agent:m?.kind==='ai'?w[18]:m?.kind==='human'?m.username||w[19]:'—'};
+  if(c){
+   // Match the signing timestamp shown in History, including local time.
+   values.signed=contractSignedDate(c.signedAt,locale,compact);
+   values.start=day(c.startTick);values.expiry=expiry(c.endTick);values.duration=duration(c.durationSeasons);
+   values.remaining=new Intl.NumberFormat(locale,{style:'unit',unit:'day',unitDisplay:'long'}).format(c.remainingDays);
+   values.currentSalary=money(c.salaryPerSeasonArc);
+   values.paid=money(c.paidThisSeasonArc);
+   const entry=clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===c.clubKey);
+   const match=c.clubKey.split('-'),link=document.createElement('a');link.className='app-player-history-link';link.href='/clubs/'+match[0].toLowerCase()+'/'+match[1]+'/overview';
+   link.textContent=contractClubName(entry,c.clubKey,compact);
+   link.setAttribute('aria-label',contractClubName(entry,c.clubKey,false));
+   const crest=verifiedClubCrest(c.clubKey,clubCatalog?.clubCrests);
+   const wrap=document.createElement('span');wrap.className='app-player-contract-club';
+   const crestSlot=document.createElement('span');crestSlot.className='app-player-contract-crest';crestSlot.setAttribute('aria-hidden','true');
+   if(crest){const img=document.createElement('img');img.src='/'+crest;img.alt='';img.width=24;img.height=24;img.addEventListener('error',()=>{img.remove();crestSlot.classList.add('app-world-club-crest-placeholder');},{once:true});crestSlot.append(img);}
+   else if(clubCatalogResolved)crestSlot.classList.add('app-world-club-crest-placeholder');
+   wrap.append(crestSlot);
+   wrap.append(link);values.club=wrap;
+  }
+  contractKeys.forEach(key=>{
+   const node=contractHost.querySelector('[data-contract-value="'+key+'"]');if(!node)return;
+   if(contractState==='loading'||(key==='club'&&c?.clubKey&&!clubCatalogResolved)){if(!node.querySelector('.app-skeleton-bar')){const bar=document.createElement('span');bar.className='app-skeleton-bar';bar.setAttribute('aria-hidden','true');node.replaceChildren(bar);}return;}
+   const value=values[key]||'—';
+   if(typeof value==='string'){
+    const text=document.createElement('span');text.className='app-player-contract-text';text.textContent=value;
+    setContent(node,text);
+   }else setContent(node,value);
+  });
+ }
  function ensurePlayerHistory(){
   if(preview||!historyHost||!id||!player||state!=='ready')return;
   if(historyController){historyController.render();void historyController.load();return;}
@@ -402,10 +514,17 @@
    if(!player||state!=='ready')return;
    historyController=module.createPlayerHistoryView({
     host:historyHost,id,locale:language,
-    // Signing has not been implemented: do not infer events from current affiliation.
-    fetchContracts:async number=>({schemaVersion:1,playerId:number,status:'not_supported',contracts:[]})
+    // Only genuine signed terms; never infer events from current affiliation.
+    clubName:key=>clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===key)?.primaryName||key,
+     clubCrest:key=>verifiedClubCrest(key,clubCatalog?.clubCrests),
+     fetchContracts:async number=>{
+      const response=await fetch('/api/players/'+number+'/contracts',{credentials:'omit',cache:'no-store'});
+      if(!response.ok)throw Error('contract history unavailable');
+      return response.json();
+     }
    });
-   if(view==='history')await historyController.load();else historyController.render();
+   if(!clubCatalogResolved)void resolveClubCatalog(request,true);
+    if(view==='history')await historyController.load();else historyController.render();
   }).catch(()=>{
    // Clear the initial skeleton even if the module fails to load.
    historyHost.querySelector('[data-player-contract-rows]')?.replaceChildren();
@@ -435,7 +554,7 @@
   document.documentElement.dataset.playerDetailView=view;
   views.forEach((tab,i)=>{
    const selected=tab.dataset.detailView===view;
-   tab.textContent=e.views[i];tab.classList.toggle('is-active',selected);
+   tab.textContent=tab.dataset.detailView==='contract'?contractWords()[0]:e.views[preview||i<2?i:i-1];tab.classList.toggle('is-active',selected);
    tab.setAttribute('aria-selected',String(selected));
    if(!tab.disabled)tab.tabIndex=selected?0:-1;
   });
@@ -443,7 +562,9 @@
   syncStatsScoreLabel();
   if(view==='stats')void ensurePlayerStats();else statsController?.render();
   if(view==='matches')void ensurePlayerMatches();else matchesController?.render();
-  if(view==='history')void ensurePlayerHistory();else historyController?.render();
+  if(state!=='loading'&&state!=='ready'&&contractState==='loading')contractState='error';
+   renderContract();
+   if(view==='history')void ensurePlayerHistory();else historyController?.render();
   for(const [key,label] of [['positions',e.positions],['info',e.info],['attributes',e.attributes]]){
    panel.querySelector('[data-detail-section-title="'+key+'"]').textContent=label;
   }
@@ -519,6 +640,7 @@
   // Protected draft detail must not expose bfcache-private candidate data
   // until rechecking the active session and server-side draft on return.
   player=null;selectedPosition=null;state='loading';previewCommitted=false;resetPortrait();
+   contractData=null;contractState='loading';
   if(preview)root.hidden=true;
   const skeleton=(extra='')=>{const bar=document.createElement('span');bar.className='app-skeleton-bar'+(extra?' '+extra:'');bar.setAttribute('aria-hidden','true');return bar;};
   nameNode.replaceChildren(skeleton('app-player-detail-name-skeleton'));roleNode.replaceChildren(skeleton());
@@ -536,16 +658,20 @@
   try{
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group'].includes(k))))throw Error('not-found');
-   const data=preview?await authorizedDraft():await (async()=>{
+   const response=preview?{player:await authorizedDraft()}:await (async()=>{
     const res=await fetch('/api/players/'+id+'?denomination=arc2',{credentials:'omit',cache:'no-store'});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
-    const payload=await res.json();
-     if(payload?.arcDenomination!=='arc-denomination-v2')throw Error('error');
-     return payload.player;
+    if(res.headers.get('X-FA-ARC-Denomination')!=='arc-denomination-v2')throw Error('error');
+    return await res.json();
    })();
    if(ticket!==request)return;
+   const data=response?.player;
    if(!data||typeof data!=='object'||typeof data.display_name!=='string')throw Error('error');
    player=data;selectedPosition=positionCodes()[0]||null;state='ready';
+   if(!preview){
+    contractData=validContract(response)?response:null;
+    contractState=contractData?'ready':'error';
+   }
   }catch(error){if(ticket!==request)return;player=null;state=['denied','expired','not-found'].includes(error.message)?error.message:'error';}
   // Protected preview details confirm Admin only after their live draft read.
   if(preview&&(state==='ready'||state==='denied')){
@@ -554,20 +680,28 @@
    window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}));
   }
   if(preview)root.hidden=false;render();resolvePortrait();
-  if(!preview&&player?.clubKey)void resolveClubCatalog(ticket);
+  if(!preview&&(player?.clubKey||contractData?.contract?.clubKey))void resolveClubCatalog(ticket,!!contractData?.contract?.clubKey);
+ }
+ if(contractHost){
+  const contractMedia=window.matchMedia('(max-width:620px)');
+  contractMedia.addEventListener('change',renderContract);
+  window.addEventListener('resize',hideContractTimeTooltip);
+  document.addEventListener('scroll',hideContractTimeTooltip,true);
+  document.addEventListener('pointerdown',event=>{if(!contractTimeTrigger?.contains(event.target))hideContractTimeTooltip();});
  }
  function syncViewParam(url,target){
   if(target==='overview')url.searchParams.delete('view');
   else url.searchParams.set('view',target);
  }
  function setView(next){
-  if(!['overview','info',...(preview?[]:['stats','matches','history'])].includes(next)||next===view)return;
+  if(!['overview','info',...(preview?[]:['contract','stats','matches','history'])].includes(next)||next===view)return;
   view=next;
   const url=new URL(location.href);
   syncViewParam(url,next);
   history.pushState(history.state,'',url.pathname+url.search+url.hash);
   render();
  }
+ 
  const activeTabs=views.filter(tab=>!tab.disabled);
  activeTabs.forEach(tab=>{
   tab.addEventListener('click',()=>setView(tab.dataset.detailView));
@@ -586,7 +720,7 @@
   if(url.pathname+url.search+url.hash!==current)
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
  }
- window.addEventListener('popstate',()=>{view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':'overview');normalizeViewUrl();render();});
+ window.addEventListener('popstate',()=>{view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':'overview');normalizeViewUrl();render();});
  window.addEventListener('pageshow',e=>{if(preview&&e.persisted)void load();});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  normalizeViewUrl();render();void load();
