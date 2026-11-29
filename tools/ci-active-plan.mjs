@@ -15,8 +15,8 @@ export function decideOngoing(plan,{base,head}){
  if(!Array.isArray(plan.selected)||!Array.isArray(plan.excluded)||!Array.isArray(plan.changes)||!plan.changes.length)
   return full(base,head,'incomplete-plan');
  const combined=[...plan.selected,...plan.excluded];
- if(combined.length!==domains.length||new Set(combined.map(x=>x.domain)).size!==domains.length||
-  !combined.every(x=>domains.includes(x.domain)&&typeof x.reason==='string'&&x.reason.length))
+ if(combined.length!==domains.length||new Set(combined.map(x=>x?.domain)).size!==domains.length||
+  !combined.every(x=>x&&domains.includes(x.domain)&&typeof x.reason==='string'&&x.reason.length))
   return full(base,head,'invalid-domain-partition');
  if(!['integrity','site','browser','admin-browser'].every(d=>plan.selected.some(x=>x.domain===d))||
   !['backend-runtime','backend-operator','migration','ongoing-world'].every(d=>plan.excluded.some(x=>x.domain===d)))

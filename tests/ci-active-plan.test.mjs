@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {decideOngoing,trustedDecision} from '../tools/ci-active-plan.mjs';
 import {planImpact} from '../tools/ci-impact-planner.mjs';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,dirname} from 'node:path';
 const base='a'.repeat(40),head='b'.repeat(40),ids={base,head};
 const entry=(path,status='M')=>({path,status,oldMode:status==='A'?'000000':'100644',newMode:'100644'});
 const player=()=>planImpact([entry('assets/player-detail.js')],{...ids,backendBoundaryVerified:true});
@@ -15,10 +19,46 @@ test('first activation allows only trusted Player UI and equivalent crest bounda
 });
 test('missing, stale, malformed or unproven evidence cannot authorize skipping',()=>{
  const p=player();
- for(const invalid of [null,{...p,head:base},{...p,version:2},{...p,areas:[]},{...p,changes:[]},{...p,excluded:[]},
+ for(const invalid of [null,{...p,head:base},{...p,version:2},{...p,areas:[]},{...p,changes:[]},{...p,excluded:[]},{...p,selected:[null,...p.selected.slice(1)]},
   {...p,selected:[...p.selected,...p.excluded]},{...p,excluded:p.excluded.filter(x=>x.domain!=='ongoing-world')}]){
   assert.equal(decideOngoing(invalid,ids).ongoing,'run');
  }
  assert.equal(decideOngoing(planImpact([entry('assets/player-detail.js')],ids),ids).ongoing,'run');
  assert.equal(trustedDecision({base:'bad',head}).ongoing,'run');
+});
+
+test('trusted base CLI uses separate clean checkout and actual candidate Git history',()=>{
+ const root=mkdtempSync(join(tmpdir(),'fa-trusted-policy-')),candidate=join(root,'candidate'),policy=join(root,'policy');
+ mkdirSync(candidate);
+ const git=(cwd,...args)=>execFileSync('git',['-c','user.name=CI fixture','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','-c','core.autocrlf=false',...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const put=(cwd,path,value)=>{const file=join(cwd,path);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,value);};
+ const commit=(cwd,message)=>{git(cwd,'add','-A');git(cwd,'commit','-qm',message);return git(cwd,'rev-parse','HEAD');};
+ try{
+  git(candidate,'init','-q');
+  for(const file of ['ci-active-plan.mjs','ci-impact-planner.mjs']){
+   put(candidate,'tools/'+file,readFileSync(new URL('../tools/'+file,import.meta.url)));
+  }
+  put(candidate,'assets/player-detail.js','const a=1;\n');
+  put(candidate,'backend/src/index.ts','export const api=1;\n');
+  const base=commit(candidate,'trusted policy');
+  git(root,'clone','-q','--no-hardlinks',candidate,policy);git(policy,'checkout','--detach',base);
+  const decide=(head,claimedBase=base)=>{
+   const result=spawnSync(process.execPath,[join(policy,'tools/ci-active-plan.mjs')],{cwd:candidate,env:{...process.env,PR_BASE_SHA:claimedBase,PR_HEAD_SHA:head},encoding:'utf8'});
+   assert.equal(result.status,0,result.stderr);
+   const p=JSON.parse(result.stdout);assert.equal(p.base,claimedBase);assert.equal(p.head,head);return p;
+  };
+  put(candidate,'assets/player-detail.js','const a=2;\n');
+  const scoped=commit(candidate,'reviewed UI');
+  assert.equal(decide(scoped).ongoing,'skip');
+  assert.equal(decide(base).ongoing,'run','stale checkout');
+  put(candidate,'tools/ci-active-plan.mjs','throw Error("candidate policy must not execute");\n');
+  const changedPolicy=commit(candidate,'candidate policy tampering');
+  assert.equal(decide(changedPolicy).ongoing,'run','candidate policy is not executed');
+  git(candidate,'reset','--hard',scoped);
+  put(candidate,'backend/src/index.ts',"import '../../assets/player-detail.js';\n");
+  const shared=commit(candidate,'backend consumer');
+  assert.equal(decide(shared).ongoing,'run');
+  put(policy,'untracked.txt','dirty policy');
+  assert.equal(decide(shared).reason,'untrusted-or-dirty-policy-checkout');
+ }finally{rmSync(root,{recursive:true,force:true});}
 });
