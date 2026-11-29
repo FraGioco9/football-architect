@@ -929,7 +929,7 @@ test('#822 Contract displays the verified club crest and uses the independent Hi
  assert.match(html,/data-detail-view="history"[^>]*aria-controls="player-detail-history-panel"/);
  assert.match(js,/const crest=verifiedClubCrest\(c\.clubKey,clubCatalog\?\.clubCrests\)/);
  assert.match(js,/wrap\.append\(crestSlot\)/);
- assert.match(js,/if\(data\.contract\?\.clubKey&&!clubCatalogResolved\)await resolveClubCatalog\(ticket,true\)/);
+ assert.match(js,/resolveClubCatalog\(ticket,!!contractData\?\.contract\?\.clubKey\)/);
  assert.match(css,/\.app-player-contract-crest\{[^}]*width:24px;height:24px/);
  assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
 });
@@ -1047,4 +1047,14 @@ test('#822 signed pending contracts use a concise localized start status',()=>{
  const expected={"en":"Pending start","it":"In attesa di decorrenza","de":"Beginn ausstehend","es":"Pendiente de inicio","fr":"En attente de début"};
  for(const [locale,label] of Object.entries(expected))assert.equal(contractCopies[locale].split('|')[14],label);
  assert.match(js,/signed_pending:w\[14\]/);
+});
+
+
+test('#839 profile response hydrates Contract without a separate request',()=>{
+ const js=read('assets/player-detail.js'),worker=read('backend/src/index.ts'),proxy=read('tools/dev-admin-api-proxy.mjs');
+ assert.match(js,/validContract\(response\.contractDetails\)\?response\.contractDetails:null/);
+ assert.doesNotMatch(js,/ensurePlayerContract|contractRead=/);
+ assert.doesNotMatch(worker,/const playerContract=url\.pathname/);
+ assert.ok(worker.includes('const playerContractHistory='));
+ assert.ok(!proxy.includes('contracts?$'));
 });

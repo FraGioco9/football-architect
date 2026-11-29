@@ -2,6 +2,7 @@
 import {ApiError} from './errors.ts';
 import type {Database} from './database.ts';
 import {readWorld} from './world-repository.ts';
+import type {WorldV1} from './types.ts';
 import {assertOpeningPublished} from './opening-world-publication.ts';
 import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {CONTRACT_POLICY,accruedSalary} from './player-contract-policy.ts';
@@ -24,6 +25,14 @@ const valid=(n:unknown,min=0):n is number=>typeof n==='number'&&Number.isSafeInt
 export async function readPublicPlayerContract(db:Database,playerId:number){
  if(!valid(playerId,1))throw new ApiError(422,'invalid_public_request');
  const before=await readWorld(db);await assertOpeningPublished(db);
+ const result=await readPublicPlayerContractAtWorld(db,playerId,before);
+ await assertOpeningPublished(db);const after=await readWorld(db);
+ if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
+ return result;
+}
+
+/** Internal projection within the caller's publication/revision fence. */
+export async function readPublicPlayerContractAtWorld(db:Database,playerId:number,before:WorldV1){
  const first=Math.max(0,(before.seasonNumber-1)*DAYS);
  const completed=first+before.day;
  const tick=first+Math.max(before.day,1)-1;
@@ -46,8 +55,6 @@ export async function readPublicPlayerContract(db:Database,playerId:number){
  AND m.start_tick<=? AND (m.end_tick IS NULL OR m.end_tick>?)
  LEFT JOIN player_accounts a ON a.id=m.account_id AND a.status='active'
  WHERE w.id=1 AND p.id=?`).bind(tick,tick,tick,playerId).first<ContractRow>();
- await assertOpeningPublished(db);const after=await readWorld(db);
- if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
  if(!row)throw new ApiError(404,'player_not_found');
  const base={schemaVersion:1,playerId,season:before.seasonNumber,day:before.day};
  if(row.career_status==='retired')return {...base,status:'retired',contract:null,representation:null};

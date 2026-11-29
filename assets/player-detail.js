@@ -51,7 +51,7 @@
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
  const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
- let contractData=null,contractState='loading',contractRead=null;
+ let contractData=null,contractState='loading';
  let historyController=null,historyControllerPromise=null;
  let matchesController=null,matchesControllerPromise=null;
  let statsController=null,statsControllerPromise=null;
@@ -506,19 +506,6 @@
    }else setContent(node,value);
   });
  }
- function ensurePlayerContract(){
-  if(!contractHost||!id||!player||state!=='ready'||contractRead)return;
-  const ticket=request;
-  contractRead=fetch('/api/players/'+id+'/contract',{credentials:'omit',cache:'no-store'}).then(async response=>{
-   if(!response.ok)throw Error('contract unavailable');
-   const data=await response.json();if(!validContract(data))throw Error('invalid contract');
-   if(ticket!==request)return;
-   if(data.contract?.clubKey&&!clubCatalogResolved)await resolveClubCatalog(ticket,true);
-   if(ticket!==request)return;
-   contractData=data;contractState='ready';renderContract();
-  }).catch(()=>{if(ticket!==request)return;contractData=null;contractState='error';renderContract();});
- }
-
  function ensurePlayerHistory(){
   if(preview||!historyHost||!id||!player||state!=='ready')return;
   if(historyController){historyController.render();void historyController.load();return;}
@@ -576,7 +563,7 @@
   if(view==='stats')void ensurePlayerStats();else statsController?.render();
   if(view==='matches')void ensurePlayerMatches();else matchesController?.render();
   if(state!=='loading'&&state!=='ready'&&contractState==='loading')contractState='error';
-   renderContract();if(view==='contract')void ensurePlayerContract();
+   renderContract();
    if(view==='history')void ensurePlayerHistory();else historyController?.render();
   for(const [key,label] of [['positions',e.positions],['info',e.info],['attributes',e.attributes]]){
    panel.querySelector('[data-detail-section-title="'+key+'"]').textContent=label;
@@ -653,7 +640,7 @@
   // Protected draft detail must not expose bfcache-private candidate data
   // until rechecking the active session and server-side draft on return.
   player=null;selectedPosition=null;state='loading';previewCommitted=false;resetPortrait();
-   contractData=null;contractRead=null;contractState='loading';
+   contractData=null;contractState='loading';
   if(preview)root.hidden=true;
   const skeleton=(extra='')=>{const bar=document.createElement('span');bar.className='app-skeleton-bar'+(extra?' '+extra:'');bar.setAttribute('aria-hidden','true');return bar;};
   nameNode.replaceChildren(skeleton('app-player-detail-name-skeleton'));roleNode.replaceChildren(skeleton());
@@ -671,14 +658,19 @@
   try{
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group'].includes(k))))throw Error('not-found');
-   const data=preview?await authorizedDraft():await (async()=>{
+   const response=preview?{player:await authorizedDraft()}:await (async()=>{
     const res=await fetch('/api/players/'+id,{credentials:'omit',cache:'no-store'});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
-    return (await res.json()).player;
+    return await res.json();
    })();
    if(ticket!==request)return;
+   const data=response?.player;
    if(!data||typeof data!=='object'||typeof data.display_name!=='string')throw Error('error');
    player=data;selectedPosition=positionCodes()[0]||null;state='ready';
+   if(!preview){
+    contractData=validContract(response.contractDetails)?response.contractDetails:null;
+    contractState=contractData?'ready':'error';
+   }
   }catch(error){if(ticket!==request)return;player=null;state=['denied','expired','not-found'].includes(error.message)?error.message:'error';}
   // Protected preview details confirm Admin only after their live draft read.
   if(preview&&(state==='ready'||state==='denied')){
@@ -687,7 +679,7 @@
    window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}));
   }
   if(preview)root.hidden=false;render();resolvePortrait();
-  if(!preview&&player?.clubKey)void resolveClubCatalog(ticket);
+  if(!preview&&(player?.clubKey||contractData?.contract?.clubKey))void resolveClubCatalog(ticket,!!contractData?.contract?.clubKey);
  }
  if(contractHost){
   const contractMedia=window.matchMedia('(max-width:620px)');

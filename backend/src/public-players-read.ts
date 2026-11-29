@@ -3,6 +3,7 @@ import {ApiError} from './errors.ts';
 import clubs from '../../data/clubs.json' with {type:'json'};
 import type {Database} from './database.ts';
 import {readWorld} from './world-repository.ts';
+import {readPublicPlayerContractAtWorld} from './public-player-contract-read.ts';
 import {assertOpeningPublished} from './opening-world-publication.ts';
 import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {projectPublicFootballerDirectoryRecord,type InternalFootballer} from './footballer-public-projection.ts';
@@ -202,6 +203,9 @@ export async function readPublicPlayer(db:Database,id:number){
   LEFT JOIN player_portrait_profiles portrait ON portrait.player_id=p.id
   WHERE p.id=?`)
   .bind(id).first<StoredDetailRow>();
+ // Keep profile availability independent of contract-specific projection failures.
+ // Both reads are fenced by the same world revision and publication checks.
+ const contractDetails=row?await readPublicPlayerContractAtWorld(db,id,before).catch(()=>null):null;
  await assertOpeningPublished(db);const after=await readWorld(db);
  if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
  if(!row)throw new ApiError(404,'player_not_found');
@@ -211,5 +215,5 @@ export async function readPublicPlayer(db:Database,id:number){
  if(clubKey!==null&&(!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(clubKey)))
   throw new ApiError(503,'players_unavailable');
  return {player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
-  clubKey,portraitApproved:row.portrait_approved===1}};
+  clubKey,portraitApproved:row.portrait_approved===1},contractDetails};
 }
