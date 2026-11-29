@@ -37,10 +37,62 @@ for(const workflow of Object.keys(requirements)){
   good[0].steps[0].conclusion='skipped';assert.equal(evaluateRun(run(),good,sha,workflow).state,'NARROW');
  });
 }
+function withPlan(workflow,proof){
+ const name=workflow==='landing-checks.yml'?'head-exact':'scope';
+ const job=proof.find(j=>j.name===name);
+ const step={name:'Record exact-head dependency impact plan',conclusion:'success'};
+ if(job)job.steps.push(step);
+ else proof.push({name,conclusion:'success',steps:[step]});
+ return proof;
+}
+test('current gate requires successful exact-head shadow planner execution in every workflow',()=>{
+ for(const wf of Object.keys(requirements)){
+  const proof=wf==='admin-world-checks.yml'?currentAdminProof():jobs(wf);
+  const options={requirePlan:true,requireOngoing:wf==='admin-world-checks.yml'};
+  assert.equal(evaluateRun(run(),proof,sha,wf,options).state,'MISSING');
+  withPlan(wf,proof);
+  assert.equal(evaluateRun(run(),proof,sha,wf,options).state,'PASS');
+  const scope=proof.find(j=>j.name===(wf==='landing-checks.yml'?'head-exact':'scope'));
+  scope.steps.find(s=>s.name==='Record exact-head dependency impact plan').conclusion='skipped';
+  assert.equal(evaluateRun(run(),proof,sha,wf,options).state,'MISSING');
+ }
+});
+function currentAdminProof(){
+ const proof=jobs('admin-world-checks.yml');
+ for(const engine of ['chromium','webkit']){
+  proof.find(j=>j.name==='Account UI ('+engine+')').steps.push(
+   {name:'Verify exact head',conclusion:'success'},
+   {name:'Verify dedicated Admin access and Settings isolation',conclusion:'skipped'});
+  proof.push({name:'Admin access UI ('+engine+')',conclusion:'success',steps:[
+   {name:'Verify exact head',conclusion:'success'},
+   {name:'Verify account matrix',conclusion:'skipped'},
+   {name:'Verify dedicated Admin access and Settings isolation',conclusion:'success'},
+   {name:'FULL Admin access coverage completed',conclusion:'success'}]});
+ }
+ proof[0].steps.push(...['Test password and world contracts (no remote services)',
+  'Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript',
+  'Audit backend imports and cycles (read-only BE-01)','Verify ongoing-world lifecycle without bootstrap'].map(name=>({name,conclusion:'success'})));
+ proof.find(j=>j.name.startsWith('Final local operator')).steps.push(...['Verify DEV operator runtime and PowerShell regressions before full rehearsal',
+  'Verify operator bootstrap, recovery and local persistence across restart'].map(name=>({name,conclusion:'success'})));
+ return proof;
+}
+test('current Admin proof requires fresh ongoing-world execution and never accepts the retired rehearsal',()=>{
+ const wf='admin-world-checks.yml',proof=currentAdminProof(),check=()=>evaluateRun(run(),proof,sha,wf,{requireOngoing:true}).state;
+ assert.equal(check(),'PASS');
+ const ongoing=proof[0].steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap');
+ for(const conclusion of ['skipped','cancelled','failure']){ongoing.conclusion=conclusion;assert.equal(check(),'MISSING');}
+ ongoing.conclusion='success';
+ const operator=proof.find(j=>j.name.startsWith('Final local operator'));
+ operator.steps.push({name:'Execute isolated economic rehearsal',conclusion:'success'});
+ assert.equal(check(),'MISSING');operator.steps.pop();
+ operator.steps.find(s=>s.name==='Verify operator bootstrap, recovery and local persistence across restart').conclusion='skipped';
+ assert.equal(check(),'MISSING');
+ assert.equal(evaluateRun(run(),jobs(wf),sha,wf,{requireOngoing:true}).state,'MISSING');
+});
 function fake({stale=false,missing=false,failed=false}={}){
  let tick=0,calls=0;
  const api={pulls:{get:async()=>({data:{state:'open',head:{sha:stale&&calls++>0?'b'.repeat(40):sha,repo:{full_name:'owner/repo'}},base:{ref:'main'}}})},actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}};
- const github={rest:api,paginate:async(method,opts)=>method==='runs'?(missing||tick===0?[]:[run({id:Object.keys(requirements).indexOf(opts.workflow_id)+1,conclusion:failed?'failure':'success'})]):jobs(Object.keys(requirements)[opts.run_id-1])};
+ const github={rest:api,paginate:async(method,opts)=>method==='runs'?(missing||tick===0?[]:[run({id:Object.keys(requirements).indexOf(opts.workflow_id)+1,conclusion:failed?'failure':'success'})]):withPlan(Object.keys(requirements)[opts.run_id-1],Object.keys(requirements)[opts.run_id-1]==='admin-world-checks.yml'?currentAdminProof():jobs(Object.keys(requirements)[opts.run_id-1]))};
  const core={info:()=>{},summary:{addHeading(){return this},addCodeBlock(){return this},async write(){}}};
  return {github,core,context:{repo:{owner:'owner',repo:'repo'}},prNumber:1,expected:sha,maxWaitMs:3,intervalMs:1,now:()=>tick,wait:async()=>{tick++}};
 }
@@ -50,7 +102,7 @@ test('gate deadline stays BLOCKED rather than passing absent evidence',async()=>
 test('failed evidence never waits into a successful result',async()=>{await assert.rejects(verify(fake({failed:true})),/FAIL\/CANCELLED/)});
 test('reuse accepts only earlier completed exact-head FULL runs and excludes current run',async()=>{
  const {findReusable}=await import('../tools/ci-full-evidence.cjs');
- const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async(method)=>method==='runs'?[run({id:3}),run({id:2}),run({id:1,head_sha:'b'.repeat(40)})]:jobs('landing-checks.yml')};
+ const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async(method)=>method==='runs'?[run({id:3}),run({id:2}),run({id:1,head_sha:'b'.repeat(40)})]:withPlan('landing-checks.yml',jobs('landing-checks.yml'))};
  assert.equal(await findReusable({github,owner:'owner',repo:'repo',sha,workflow:'landing-checks.yml',currentRun:3}),2);
  assert.equal(await findReusable({github,owner:'owner',repo:'repo',sha,workflow:'landing-checks.yml',currentRun:2}),null);
 });
@@ -86,8 +138,10 @@ test('stacked PRs skip FULL gate, but main-base verification remains strict on b
 test('gate executes its tested observer inline, without evaluating candidate code',()=>{
  const source=readFileSync('.github/workflows/ci-opt-03-full-gate.yml','utf8');
  const observer=readFileSync('tools/ci-full-evidence.cjs','utf8').split('\n').filter(l=>!l.startsWith('module.exports=')).join('\n').trim();
- const embedded=source.split('          script: |\n')[1].split('\n').map(l=>l.startsWith('            ')?l.slice(12):l).join('\n');
- assert.ok(embedded.startsWith(observer));assert.doesNotMatch(source,/actions\/checkout|require\(/);
+ const embedded=source.split('      - name: Verify exact PR head and complete FULL workflow evidence')[1].split('          script: |\n')[1].split('\n').map(l=>l.startsWith('            ')?l.slice(12):l).join('\n');
+ assert.ok(embedded.startsWith(observer));assert.doesNotMatch(embedded,/require\(/);
+ assert.match(source,/Checkout trusted base policy/);assert.match(source,/node "\$POLICY_ROOT\/tools\/ci-active-plan\.mjs"/);
+ assert.doesNotMatch(source,/node (?:\.\/|fa-candidate\/)tools\/ci-active-plan/);
 });
 
 test('ownership labels cannot hide executable tests in manual or helper lanes',async()=>{
@@ -113,6 +167,10 @@ test('account engine matrix is independent of Worker contracts and preserves bot
  const matrix=source.split('\n  account-browser:')[1]?.split('\n  operator-final:')[0];
  assert.ok(matrix,'separate account job');assert.match(matrix,/needs: scope/);assert.doesNotMatch(matrix,/needs:.*password-policy/);
  assert.match(matrix,/fail-fast: false/);assert.match(matrix,/engine: \[chromium, webkit\]/);
+ assert.match(matrix,/suite: \[account, admin\]/);
+ assert.match(matrix,/matrix\.suite == 'account' && !needs\.scope\.outputs\.reuse/);
+ assert.match(matrix,/matrix\.suite == 'admin' && !needs\.scope\.outputs\.reuse/);
+ assert.match(matrix,/diagnostics-account-\$\{\{ matrix\.engine \}\}-\$\{\{ matrix\.suite \}\}/);
  for(const suite of ['player-safe-return','account-pages','account-feedback','account-usability','control-focus','profile-navigation','account-interaction','account-layout','competition-season-zero-club-links'])assert.ok(matrix.includes('tests/'+suite+'-browser.mjs'),suite);
  assert.match(matrix,/tests\/admin-settings-browser\.mjs/);assert.match(matrix,/FA_AUTH_BROWSER: \$\{\{ matrix.engine \}\}/);
 });
@@ -126,7 +184,7 @@ function verifyMatchEngineActionLabGate(source){
   'Normal Match Engine file edits must trigger ME-01');
  assert.match(source,/^      - '\.github\/workflows\/match-engine-01\.yml'$/m,
   'Changes to the ME-01 workflow must trigger its own test');
- assert.match(job,/ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/,
+ assert.match(job,/ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/,
   'Checkout must use exact PR HEAD');
  assert.match(job,/      - name: Verify exact PR HEAD\r?\n/);
  for(const command of [
@@ -163,7 +221,7 @@ test('ME-01 workflow contract detects historical branch skips and silent coverag
   ['missing Action LAB step',source.replace(marker+'\n'+command,'')],
   ['no normal Match Engine path',source.replace("      - 'match-engine/**'","      - 'docs/**'")],
   ['lost viewport prerequisite',source.replace('      - name: Browser viewport fit (Chrome, Advanced settings open and closed)','      - name: Deprecated viewport')],
-  ['lost exact PR HEAD',source.replace('ref: '+'$'+'{{ github.event.pull_request.head.sha }}','ref: main')]
+  ['lost exact PR HEAD',source.replace('ref: '+'$'+'{{ github.event.pull_request.head.sha || github.sha }}','ref: main')]
  ];
  for(const [reason,broken] of altered){
   assert.notEqual(broken,source,'Mutation fixture must change workflow: '+reason);
@@ -410,4 +468,219 @@ test('stacked policy transition is bounded to six reviewed files and exact workf
  "+            echo 'BLOCKED: stacked policy transition lacks certified economic evidence.' >&2",'+            exit 1','+          fi'].join('\n');
  assert.equal(stackedRepairPatch(files),true);
  files.at(-1).patch+='\n+        run: echo unsafe';assert.equal(stackedRepairPatch(files),false);
+});
+
+
+test('crest-only inheritance proves canonical projections and rejects functional or mixed diffs',async()=>{
+ const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join,dirname}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const {crestOnly,crestContextEquivalent,economicSource}=await import('../tools/ci-match-engine.cjs');
+ const previous=process.cwd(),temp=mkdtempSync(join(tmpdir(),'fa-crest-ci-'));
+ const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
+ const put=(p,data)=>{mkdirSync(dirname(p),{recursive:true});writeFileSync(p,data);};
+ const commit=title=>{git('add','.');git('commit','-qm',title);return git('rev-parse','HEAD');};
+ const files=['clubs/_shared/manifest.json','clubs/_shared/identity.json','competitions/_shared/manifest.json','competitions/_shared/compact.json'];
+ const ctx='assets/match-public-context.mjs',shell='matches/_shared/index.html';
+ const crest=id=>'assets/clubs/IT/'+id+'/crest.svg';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L1 1Z"/></svg>';
+ const registry=(ids,extra=1)=>{
+  const keys=ids.map(id=>'IT-'+id).sort(),catalog=Object.fromEntries(keys.map(key=>[key,crest(key.slice(3))]));
+  for(const file of files)put(file,JSON.stringify({clubCrests:catalog,unrelated:extra})+'\n');
+  put(ctx,'const clubs={"IT-1":{"clubId":1}};\nconst publishedCrestIds='+JSON.stringify(keys)+';\nexport const value=1;\n');
+  put(shell,'<script>window.faClubCrests='+JSON.stringify(keys)+';</script>\n');
+ };
+ try{
+  process.chdir(temp);git('init','-q');git('config','user.name','CI');git('config','user.email','ci@example.invalid');
+  put(crest(1),svg);registry([1]);put('backend/src/economy.ts','export const balance=1;');
+  const parent=commit('initial');
+  put('backend/src/economy.ts','export const balance=2;');
+  const base=commit('certified policy (#7)'),tree=git('rev-parse',base+'^{tree}');
+  put(crest(3),svg);registry([1,3]);const head=commit('crest addition');
+  assert.equal(crestOnly(base,head),true);assert.equal(crestContextEquivalent(base,head),true);
+  const sourceSha='e'.repeat(40),identity={full_name:'owner/repo'};
+  const pr={base:{ref:'main',sha:base},head:{sha:head,repo:identity}};
+  const receipt=run({head_sha:sourceSha,pull_requests:[{number:7,head:{sha:sourceSha},base:{ref:'main',sha:parent}}]});
+  const proof=jobs('admin-world-checks.yml');
+  const operator=proof.find(j=>j.name.startsWith('Final local operator'));
+  operator.steps.push(...['Execute isolated economic rehearsal','Verify DEV operator runtime and PowerShell regressions before full rehearsal',
+    'Verify operator bootstrap, recovery and local persistence across restart'].map(name=>({name,conclusion:'success'})));
+  const source={number:7,merged:true,merge_commit_sha:base,base:{ref:'main'},head:{sha:sourceSha,repo:identity}};
+  const github={rest:{pulls:{get:async()=>({data:source})},git:{getCommit:async()=>({data:{tree:{sha:tree}}})},
+   actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async method=>method==='runs'?[receipt]:proof};
+  const check=()=>economicSource({github,owner:'owner',repo:'repo',pr});
+  assert.equal((await check()).mode,'economic-only');
+  operator.steps.at(-3).conclusion='skipped';assert.equal(await check(),null);operator.steps.at(-3).conclusion='success';
+  // Repeated crest additions can use the original executed receipt.
+  const nextBase=head;
+  put(crest(4),svg);registry([1,3,4]);const nextHead=commit('another crest');
+  assert.equal(crestOnly(nextBase,nextHead),true);assert.equal(crestContextEquivalent(base,nextHead),true);
+  // An actual replacement without registry edits is also crest-only.
+  put(crest(4),svg.replace('L1 1','L2 2'));assert.equal(crestOnly(nextHead,commit('replace crest')),true);
+  const reject=async(title,change)=>{
+   git('checkout','--detach',head);change();pr.head.sha=commit(title);
+   assert.equal(crestOnly(base,pr.head.sha),false,title);
+   assert.equal(await check(),null,title);
+  };
+  await reject('economic change',()=>put('backend/src/economy.ts','export const balance=3;'));
+  await reject('mixed unrelated file',()=>put('assets/unrelated.js','export const value=2;'));
+  await reject('changed manifest fields',()=>registry([1,3],2));
+  await reject('forged crest registry',()=>registry([1,3,9]));
+  await reject('changed context logic',()=>put(ctx,'const publishedCrestIds=["IT-1","IT-3"];\nexport const value=2;\n'));
+  await reject('changed match shell',()=>put(shell,'<script>window.faClubCrests=["IT-1","IT-3"];</script>\n<script>evil()</script>\n'));
+  await reject('missing crest file',()=>rmSync(crest(3)));
+ }finally{process.chdir(previous);rmSync(temp,{recursive:true,force:true});}
+});
+
+test('trusted gate allows only explicit independently approved lifecycle exclusion',()=>{
+ const wf='admin-world-checks.yml',proof=withPlan(wf,currentAdminProof());
+ const scope=proof.find(j=>j.name==='scope');
+ scope.steps.push({name:'Derive ongoing-world decision from trusted base',conclusion:'success'},{name:'Ongoing-world excluded by trusted dependency plan',conclusion:'success'});
+ const step=proof[0].steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap');
+ step.conclusion='skipped';
+ const check=ongoingExcluded=>evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true,ongoingExcluded});
+ assert.equal(check(false).state,'MISSING');
+ assert.equal(check(true).state,'PASS');assert.equal(check(true).ongoingExcluded,true);
+ step.conclusion='failure';assert.equal(check(true).state,'MISSING');step.conclusion='skipped';
+ scope.steps.at(-1).conclusion='skipped';assert.equal(check(true).state,'MISSING');scope.steps.at(-1).conclusion='success';
+ scope.steps.at(-2).conclusion='skipped';assert.equal(check(true).state,'MISSING');scope.steps.at(-2).conclusion='success';
+ proof[0].steps.find(s=>s.name==='Verify D1-compatible SQLite migration locally').conclusion='skipped';assert.equal(check(true).state,'MISSING');
+});
+test('gate rejects an independently derived plan whose base/head no longer matches',async()=>{
+ await assert.rejects(verify({...fake(),decision:{base:'c'.repeat(40),head:sha,ongoing:'skip'}}),/trusted plan identity changed/);
+});
+
+test('live observer and post-merge reuse cannot accept old selected or inherited receipts',()=>{
+ const source=readFileSync('tools/ci-full-evidence.cjs','utf8');
+ const observe=source.slice(source.indexOf('async function observe('),source.indexOf('async function verify('));
+ const verifySource=source.slice(source.indexOf('async function verify('),source.indexOf('async function findReusable('));
+ const merged=source.slice(source.indexOf('async function mergedPublicSource('),source.indexOf('module.exports='));
+ assert.doesNotMatch(observe,/selectedPublicEvidence\(|certifyEconomicRepair\(|certifyStackedRepair\(|inheritedAdmin\(/);
+ assert.match(verifySource,/rows\.every\(r=>r\.state==='PASS'\)/);
+ assert.doesNotMatch(verifySource,/ECONOMY_INHERITED|INHERITED|SELECTED/);
+ assert.doesNotMatch(merged,/selectedPublicEvidence\(/);
+ assert.match(merged,/requirePlan:true/);
+});
+
+test('trusted backend omission verifies skipped foundation steps and retains both account engines and operator integration',()=>{
+ const wf='admin-world-checks.yml',proof=withPlan(wf,currentAdminProof()),foundation=proof[0],scope=proof.find(j=>j.name==='scope');
+ const add=(job,name,conclusion='success')=>job.steps.push({name,conclusion});
+ for(const name of ['Derive ongoing-world decision from trusted base','Ongoing-world excluded by trusted dependency plan','Backend foundation excluded by trusted dependency plan'])add(scope,name);
+ for(const name of ['Check current Admin and public JavaScript syntax before expensive tests','Verify CI optimization safety contracts before dependency installation'])add(foundation,name);
+ add(foundation,'Install pinned Worker toolchain without remote credentials','skipped');
+ for(const name of ['Test password and world contracts (no remote services)','Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript','Audit backend imports and cycles (read-only BE-01)','Execute smoke tests in actual local Worker runtime','Verify ongoing-world lifecycle without bootstrap'])foundation.steps.find(s=>s.name===name).conclusion='skipped';
+ const check=(backendExcluded=true,ongoingExcluded=true)=>evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true,backendExcluded,ongoingExcluded});
+ assert.equal(check().state,'PASS');assert.equal(check().backendExcluded,true);
+ assert.notEqual(check(false).state,'PASS');assert.notEqual(check(true,false).state,'PASS');
+ const step=foundation.steps.find(s=>s.name==='Verify D1-compatible SQLite migration locally');
+ step.conclusion='failure';assert.notEqual(check().state,'PASS');step.conclusion='skipped';
+ scope.steps.at(-1).conclusion='skipped';assert.notEqual(check().state,'PASS');scope.steps.at(-1).conclusion='success';
+ for(const name of ['Final local operator persistence, restart and browser lifecycle','Account UI (chromium)','Account UI (webkit)']){
+  const job=proof.find(j=>j.name===name);job.conclusion='skipped';assert.notEqual(check().state,'PASS');job.conclusion='success';
+ }
+});
+
+test('weekly FULL regression uses same-commit canonical workflows and is never PR evidence',()=>{
+ const source=readFileSync('.github/workflows/ci-periodic-full.yml','utf8');
+ assert.match(source,/schedule:/);assert.match(source,/workflow_dispatch:/);
+ for(const name of ['landing-checks.yml','int24-browser-qa.yml','admin-world-checks.yml','match-engine-01.yml']){
+  const caller='uses: ./.github/workflows/'+name;
+  assert.equal(source.split(caller).length,2);
+  const workflow=readFileSync('.github/workflows/'+name,'utf8');
+  assert.match(workflow,/^  workflow_call:/m);
+ }
+ assert.equal((source.match(/if: github\.ref == 'refs\/heads\/main'/g)||[]).length,4);
+ assert.doesNotMatch(source,/secrets: inherit|wrangler deploy|--remote|ci-economic-inputs/);
+ for(const event of ['schedule','workflow_dispatch','workflow_call'])
+  assert.equal(evaluateRun(run({event}),jobs('landing-checks.yml'),sha,'landing-checks.yml').state,'IGNORED');
+});
+
+test('reusable FULL workflows never share caller workflow concurrency keys',()=>{
+ const prefixes=new Set();
+ for(const file of ['landing-checks.yml','int24-browser-qa.yml','admin-world-checks.yml']){
+  const source=readFileSync('.github/workflows/'+file,'utf8');
+  const group=source.split('\n').find(line=>/^  group: /.test(line));
+  assert.ok(group,file);assert.doesNotMatch(group,/github\.workflow/);
+  const prefix=group.split('group: ')[1].split('$')[0];
+  assert.ok(prefix&&!prefixes.has(prefix),file);prefixes.add(prefix);
+ }
+});
+
+test('trusted final Guide Site evidence requires actual execution and never becomes reusable FULL',()=>{
+ const wf='landing-checks.yml',base='b'.repeat(40),receipt=run({pull_requests:[{number:1,head:{sha},base:{sha:base}}]});
+ const step=(name,conclusion='success')=>({name,conclusion});
+ const proof=[{name:'head-exact',conclusion:'success',steps:[
+  step('Record exact-head dependency impact plan'),step('Checkout trusted public policy'),
+  step('Classify fast-safe changes'),step('Trusted final Site Guide selection')]},
+  {name:'landing',conclusion:'success',steps:[step('Site final Guide contracts'),
+   step('Site essential contracts (FAST and TARGETED)','skipped'),
+   step('Site contracts (full)','skipped'),step('FULL coverage completed','skipped')]}];
+ const check=(options={},r=receipt)=>evaluateRun(r,proof,sha,wf,{prNumber:1,baseSha:base,requirePlan:true,...options}).state;
+ assert.equal(check({finalSite:'guide'}),'PASS');assert.equal(check(),'NARROW');
+ assert.equal(check({finalSite:'guide',baseSha:undefined}),'NARROW');
+ assert.equal(check({finalSite:'guide'},run({head_sha:base})),'STALE');
+ assert.equal(check({finalSite:'guide'},{...receipt,status:'in_progress'}),'PENDING');
+ assert.equal(check({finalSite:'guide'},{...receipt,conclusion:'failure'}),'FAIL');
+ assert.equal(check({finalSite:'guide'},{...receipt,conclusion:'cancelled'}),'CANCELLED');
+ for(const [job,name] of [[0,'Checkout trusted public policy'],[0,'Classify fast-safe changes'],[1,'Site final Guide contracts']]){
+  const s=proof[job].steps.find(s=>s.name===name);s.conclusion='skipped';
+  assert.equal(check({finalSite:'guide'}),'MISSING');s.conclusion='success';
+ }
+ for(const name of ['Site essential contracts (FAST and TARGETED)','Site contracts (full)','FULL coverage completed']){
+  const s=proof[1].steps.find(s=>s.name===name);s.conclusion='success';
+  assert.equal(check({finalSite:'guide'}),'MISSING');s.conclusion='skipped';
+ }
+ const marker=proof[0].steps.find(s=>s.name==='Trusted final Site Guide selection');marker.conclusion='skipped';
+ assert.equal(check({finalSite:'guide'}),'NARROW');
+});
+
+test('current Admin proof requires each independent access lane, rejects missing execution and duplicate scheduling',()=>{
+ const wf='admin-world-checks.yml',proof=withPlan(wf,currentAdminProof());
+ const check=jobs=>evaluateRun(run(),jobs,sha,wf,{requireOngoing:true,requirePlan:true}).state;
+ assert.equal(check(proof),'PASS');
+ for(const engine of ['chromium','webkit']){
+  const name='Admin access UI ('+engine+')';
+  assert.equal(check(proof.filter(j=>j.name!==name)),'MISSING');
+  const access=proof.find(j=>j.name===name);
+  for(const label of ['Verify dedicated Admin access and Settings isolation','FULL Admin access coverage completed','Verify exact head']){
+   const step=access.steps.find(s=>s.name===label);step.conclusion='skipped';
+   assert.equal(check(proof),'MISSING');step.conclusion='success';
+  }
+  const account=proof.find(j=>j.name==='Account UI ('+engine+')');
+  const duplicated=account.steps.find(s=>s.name==='Verify dedicated Admin access and Settings isolation');
+  duplicated.conclusion='success';assert.equal(check(proof),'MISSING');duplicated.conclusion='skipped';
+  const wrong=access.steps.find(s=>s.name==='Verify account matrix');
+  wrong.conclusion='success';assert.equal(check(proof),'MISSING');wrong.conclusion='skipped';
+ }
+});
+
+test('trusted final Browser Guide proof requires actual dual-engine lane and cannot be reused as FULL',()=>{
+ const wf='int24-browser-qa.yml',base='b'.repeat(40),receipt=run({pull_requests:[{number:1,head:{sha},base:{sha:base}}]});
+ const step=(name,conclusion='success')=>({name,conclusion});
+ const proof=[{name:'scope',conclusion:'success',steps:[
+  step('Record exact-head dependency impact plan'),step('Checkout trusted public policy'),step('Classify fast-safe changes'),
+  step('Assert exact classification checkout'),step('Select browser lanes'),step('Trusted final Browser Guide selection'),
+  step('CSS parity required','skipped'),step('Visual parity required','skipped')]},
+  {name:'Browser lane (core)',conclusion:'success',steps:[step('Assert exact PR checkout'),
+   step('Run loopback preview and browser checks'),step('Final Guide dual-engine execution completed')]},
+  {name:'chromium',conclusion:'success',steps:[step('Verify browser lane results'),
+   step('Run loopback preview and browser checks'),step('FULL coverage completed','skipped')]}];
+ const check=(options={},r=receipt,rows=proof)=>evaluateRun(r,rows,sha,wf,{prNumber:1,baseSha:base,requirePlan:true,...options}).state;
+ assert.equal(check({finalBrowser:'guide'}),'PASS');assert.equal(check(),'NARROW');
+ assert.equal(check({finalBrowser:'guide',baseSha:undefined}),'NARROW');
+ assert.equal(check({finalBrowser:'guide'},{...receipt,head_sha:base}),'STALE');
+ assert.equal(check({finalBrowser:'guide'},{...receipt,status:'in_progress'}),'PENDING');
+ assert.equal(check({finalBrowser:'guide'},{...receipt,conclusion:'failure'}),'FAIL');
+ assert.equal(check({finalBrowser:'guide'},{...receipt,conclusion:'cancelled'}),'CANCELLED');
+ for(const [idx,name] of [[0,'Checkout trusted public policy'],[0,'Select browser lanes'],[0,'Assert exact classification checkout'],
+  [1,'Assert exact PR checkout'],[1,'Run loopback preview and browser checks'],[1,'Final Guide dual-engine execution completed'],
+  [2,'Verify browser lane results'],[2,'Run loopback preview and browser checks']]){
+  const s=proof[idx].steps.find(s=>s.name===name);s.conclusion='skipped';assert.equal(check({finalBrowser:'guide'}),'MISSING');s.conclusion='success';
+ }
+ assert.equal(check({finalBrowser:'guide'},receipt,proof.filter(j=>j.name!=='Browser lane (core)')),'MISSING');
+ assert.equal(check({finalBrowser:'guide'},receipt,[...proof,{name:'Browser lane (webkit)',conclusion:'success',steps:[]}]),'MISSING');
+ for(const name of ['CSS parity required','Visual parity required']){
+  const s=proof[0].steps.find(s=>s.name===name);s.conclusion='success';assert.equal(check({finalBrowser:'guide'}),'MISSING');s.conclusion='skipped';
+ }
 });

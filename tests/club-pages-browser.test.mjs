@@ -1207,6 +1207,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     for(const width of [320,390]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:true});
      assert.ok(await run("document.querySelector('.club-roster-tabs').scrollWidth<=document.querySelector('.club-roster-tabs').clientWidth+1"));
+     assert.ok(await run("document.querySelector('.club-roster-tabs').getBoundingClientRect().top-document.querySelector('.club-roster-view-row').getBoundingClientRect().top===4"),'mobile Info subviews have 4px top space');
     }
     await run("document.querySelector('[data-club-roster-view=stats]').click()");
     await wait("document.querySelector('.club-roster-table tbody tr td:nth-child(5)')?.textContent==='110'");
@@ -1218,10 +1219,21 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     assert.ok(statsLayout.widths[3]>statsLayout.widths[5]&&statsLayout.widths[7]>statsLayout.widths[8]&&statsLayout.widths[12]>statsLayout.widths[11],'numeric widths follow content');
     assert.equal(statsLayout.headColor,statsLayout.theme==='light'?'rgb(183, 220, 199)':'rgb(48, 92, 76)');
     assert.equal(statsLayout.cellColor,statsLayout.theme==='light'?'rgb(212, 235, 221)':'rgb(38, 71, 62)');
-    for(const width of [320,1440]){
-     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===320});
-     const gap=await run("document.querySelector('.club-roster-count').getBoundingClientRect().left-document.querySelector('[data-club-roster-control]').getBoundingClientRect().right");
-     assert.equal(gap,12,'dropdown spacing stays consistent');
+    for(const width of [320,390,1440]){
+     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width!==1440});
+     for(const view of ['attributes','stats']){
+      await run("document.querySelector('[data-club-roster-view="+view+"]').click()");
+      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode="+view+"]')!==null");
+      const layout=await run("(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();const row=rect('.club-roster-view-row'),tabs=rect('.club-roster-tabs'),control=rect('[data-club-roster-control]'),count=rect('.club-roster-count');return {centerOffset:(control.left+control.right-row.left-row.right)/2,gap:count.left-control.right,top:tabs.top-row.top,belowTabs:control.top-tabs.bottom,countRight:row.right-count.right}})()");
+      if(width===1440)assert.equal(layout.gap,12,'desktop dropdown spacing stays consistent');
+      else{
+       assert.ok(Math.abs(layout.centerOffset)<1,'mobile dropdown is centered at '+width+'/'+view);
+       assert.ok(Math.abs(layout.top-4)<1,'mobile subviews have 4px top space');
+       assert.ok(Math.abs(layout.belowTabs-layout.top)<1,'mobile subviews have equal space above and below');
+       assert.ok(layout.gap>=0,'mobile dropdown and count do not overlap');
+       assert.ok(Math.abs(layout.countRight)<1,'mobile count remains right aligned');
+      }
+     }
     }
     for(const view of ['attributes','stats','info','stats']){
      await run("document.querySelector('[data-club-roster-view="+view+"]').click()");

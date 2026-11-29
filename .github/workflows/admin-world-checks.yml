@@ -3,9 +3,10 @@ name: Admin World foundation checks
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  workflow_call:
 
 concurrency:
-  group: admin-world-${{ github.event.pull_request.number }}
+  group: admin-world-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 permissions:
   actions: read
@@ -18,73 +19,77 @@ jobs:
     outputs:
       mode: ${{ steps.scope.outputs.mode }}
       reuse: ${{ steps.reuse.outputs.run_id }}
-      economic: ${{ steps.economic.outputs.mode }}
-      files: ${{ steps.economic.outputs.files }}
+      ongoing: ${{ steps.active.outputs.ongoing }}
+      backend: ${{ steps.active.outputs.backend }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Find certified economic source for unchanged test inputs
-        id: economic
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository }}
-        uses: actions/github-script@v7
-        with:
-          script: |
-            try {
-              const {economicSource} = require('./tools/ci-match-engine.cjs');
-              const proof = await economicSource({github, ...context.repo, pr: context.payload.pull_request});
-              if (proof) {
-                await core.summary.addHeading('Certified economic inputs').addRaw('Economic tests were not run on this candidate. Inherited execution evidence:').addCodeBlock(JSON.stringify(proof), 'json').write();
-                core.setOutput('source',proof.run);
-                core.setOutput('mode',proof.mode);
-                core.setOutput('files',proof.selected.join(' '));
-              }
-            } catch (error) {
-              core.warning('No proven economic source: ' + error.message);
-            }
-      - name: Verified unchanged economic scope against executed FULL source
-        if: ${{ steps.economic.outputs.mode == 'match-engine' }}
-        run: echo "Economic evidence inherited"
-      - name: Verified isolated economic inputs
-        if: ${{ steps.economic.outputs.mode == 'economic-only' }}
-        run: echo "Two-season rehearsal inherited from the execution in the scope summary."
-      - name: Verified standalone test selection
-        if: ${{ steps.economic.outputs.mode == 'owned-tests' }}
-        run: echo "Verified cumulative standalone test diff."
-      - name: Classify Admin impact on exact HEAD
-        id: scope
+      - name: Record exact-head dependency impact plan
+        if: ${{ github.event_name == 'pull_request' }}
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
         run: |
-          if [ "$PR_HEAD_REF" = ci/785-historical-economic-source ] && [ "${{ steps.economic.outputs.mode }}" != economic-only ]; then
-            echo 'BLOCKED: certified historical economic source unavailable; do not start the rehearsal.' >&2
-            exit 1
-          fi
-          if [ "$PR_HEAD_REF" = ci/stacked-economic-evidence ] && [ "${{ steps.economic.outputs.mode }}" != economic-only ]; then
-            echo 'BLOCKED: stacked policy transition lacks certified economic evidence.' >&2
-            exit 1
-          fi
-          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          set -o pipefail
+          node tools/ci-impact-planner.mjs > "$RUNNER_TEMP/fa-impact-plan.json"
+          node -e 'const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA||p.authority!=="shadow-only")process.exit(1)' "$RUNNER_TEMP/fa-impact-plan.json"
+          {
+            echo '### Dependency impact plan (shadow only)'
+            echo 'Current selection remains conservative; this report cannot skip jobs.'
+            echo '```json'
+            cat "$RUNNER_TEMP/fa-impact-plan.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Classify Admin impact on exact HEAD
+        id: scope
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           node tools/ci-discovery.mjs
-          if [ "${{ steps.economic.outputs.mode }}" = match-engine ]; then
-            echo 'mode=match-engine' >> "$GITHUB_OUTPUT"
-          elif [ "${{ steps.economic.outputs.mode }}" = owned-tests ]; then
-            echo mode=fast >> "$GITHUB_OUTPUT"
-          elif [ "${{ steps.economic.outputs.mode }}" = economic-only ]; then
-            echo mode=full >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.pull_request.draft }}" = "true" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ]; then
-            node tools/ci-opt-06-admin-impact.mjs >> "$GITHUB_OUTPUT"
+          # CI-ARCH-01 transition: keep all Admin coverage until the unified planner is verified.
+          echo 'mode=full' >> "$GITHUB_OUTPUT"
+
+      - name: Checkout trusted base policy
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: fa-trusted-base
+          persist-credentials: false
+      - name: Derive ongoing-world decision from trusted base
+        if: ${{ github.event_name == 'pull_request' }}
+        id: active
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          POLICY_ROOT: ${{ github.workspace }}/fa-trusted-base
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
+          test "$(git -C "$POLICY_ROOT" rev-parse HEAD)" = "$PR_BASE_SHA"
+          if [ -f "$POLICY_ROOT/tools/ci-active-plan.mjs" ]; then
+            decision="$(node "$POLICY_ROOT/tools/ci-active-plan.mjs")"
           else
-            echo 'mode=full' >> "$GITHUB_OUTPUT"
+            decision="$(node -e 'console.log(JSON.stringify({base:process.env.PR_BASE_SHA,head:process.env.PR_HEAD_SHA,ongoing:"run",backend:"run",reason:"base-policy-not-yet-installed"}))')"
           fi
+          printf '%s\n' "$decision"
+          DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); if(p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA||!["run","skip"].includes(p.ongoing))process.exit(1); if(p.backend!==undefined&&!["run","skip"].includes(p.backend))process.exit(1); if(p.backend==="skip"&&p.ongoing!=="skip")process.exit(1); console.log("ongoing="+p.ongoing); console.log("backend="+(p.backend??"run"))' >> "$GITHUB_OUTPUT"
+      - name: Ongoing-world excluded by trusted dependency plan
+        if: steps.active.outputs.ongoing == 'skip'
+        run: echo 'The independently verified base policy excludes the ongoing-world test.'
+      - name: Backend foundation excluded by trusted dependency plan
+        if: steps.active.outputs.backend == 'skip'
+        run: echo 'The trusted plan excludes pure backend foundation tests; account and operator integration still execute.'
 
       - name: Reuse completed exact-head FULL evidence
+        if: ${{ github.event_name == 'pull_request' }}
         id: reuse
         uses: actions/github-script@v7
         with:
@@ -104,11 +109,11 @@ jobs:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify exact head
         env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Discover test ownership before expensive checks
         run: node tools/ci-discovery.mjs
@@ -132,41 +137,37 @@ jobs:
         if: ${{ !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 1-admin-world-checks -- node --test tests/ci-opt-02-workflow-contract.test.mjs
       - name: Test password and world contracts (no remote services)
-        if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode != 'fast') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 2-admin-world-checks -- npm --prefix backend run test:contracts
       - name: Verify D1-compatible SQLite migration locally
-        if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode != 'fast') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 3-admin-world-checks -- python3 -m unittest discover -s backend/tests -p 'test_*migration.py' -v
       - name: Install pinned Worker toolchain without remote credentials
-        if: ${{ (needs.scope.outputs.mode != 'fast' || needs.scope.outputs.files != '') && !needs.scope.outputs.reuse }}
+        if: ${{ needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: |
           npm install -g npm@11.6.2 --no-audit --no-fund
           npm --prefix backend ci --prefer-offline --no-audit --no-fund
-      - name: Run selected backend tests
-        if: ${{ needs.scope.outputs.economic == 'owned-tests' }}
-        env:
-          SELECTED_BACKEND_TESTS: ${{ needs.scope.outputs.files }}
-        run: node tools/ci-owned-selection.cjs
       - name: Typecheck backend with pinned TypeScript
-        if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode != 'fast') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 4-admin-world-checks -- npm --prefix backend run typecheck
       - name: Audit backend imports and cycles (read-only BE-01)
-        if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode != 'fast') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: |
           node tools/ci-run.mjs 5-admin-world-checks -- node --test backend/tests/import-graph.test.mjs
           node backend/tools/audit-import-graph.mjs
       - name: PLAYER-AUTH-01 local Worker D1 security and Admin migration acceptance
-        if: ${{ (needs.scope.outputs.mode == 'targeted') && !needs.scope.outputs.reuse }}
+        if: ${{ (needs.scope.outputs.mode == 'targeted') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 6-admin-world-checks -- npm --prefix backend run test:auth-local
-      # Explicit final-gate opt-in while the PR stays Draft/HOLD; ordinary draft pushes stay light.
-      # The complete backend test command below already includes the historical
-      # archive/season suites. Avoid running those Vitest files twice.
+      # Run the ongoing-world fixture exactly once, with independent execution evidence.
       - name: Execute smoke tests in actual local Worker runtime
-        if: ${{ (needs.scope.outputs.mode == 'full') && !needs.scope.outputs.reuse }}
-        run: node tools/ci-run.mjs 7-admin-world-checks -- npm --prefix backend test
+        if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
+        run: node tools/ci-run.mjs 7-admin-world-checks -- npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts
+      - name: Verify ongoing-world lifecycle without bootstrap
+        if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.ongoing != 'skip' && !needs.scope.outputs.reuse }}
+        run: node tools/ci-run.mjs ongoing-world -- npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts
       - name: FULL coverage completed
         if: ${{ needs.scope.outputs.mode == 'full' }}
-        run: echo 'All Admin foundation FULL checks completed; account engines have independent required jobs.'
+        run: echo 'All required Admin foundation checks completed; account engines have independent required jobs.'
 
       - name: Upload CI diagnostic evidence
         if: always()
@@ -179,7 +180,7 @@ jobs:
 
   account-browser:
     needs: scope
-    name: Account UI (${{ matrix.engine }})
+    name: ${{ matrix.suite == 'account' && 'Account UI' || 'Admin access UI' }} (${{ matrix.engine }})
     if: ${{ needs.scope.outputs.mode == 'full' }}
     runs-on: ubuntu-24.04
     # Playwright's official image includes WebKit's libwoff2dec and all native deps.
@@ -193,15 +194,16 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        suite: [account, admin]
     steps:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify exact head
         env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           # Checkout ownership differs in the pinned Playwright job container.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -227,7 +229,7 @@ jobs:
             "$RUNNER_TEMP/fa-player-browser/node_modules/.bin/playwright" install "$ENGINE"
           fi
       - name: Verify account matrix
-        if: ${{ !needs.scope.outputs.reuse }}
+        if: ${{ matrix.suite == 'account' && !needs.scope.outputs.reuse }}
         env:
           FA_AUTH_BROWSER: ${{ matrix.engine }}
           FA_ACCOUNT_PLAYWRIGHT: ${{ runner.temp }}/fa-player-browser/node_modules/playwright/index.mjs
@@ -237,16 +239,20 @@ jobs:
             node tools/ci-run.mjs "account-${{ matrix.engine }}-${suite##*/}" -- node "$suite"
           done
       - name: Verify dedicated Admin access and Settings isolation
-        if: ${{ !needs.scope.outputs.reuse }}
+        if: ${{ matrix.suite == 'admin' && !needs.scope.outputs.reuse }}
         timeout-minutes: 20
         run: FA_ADMIN_ENGINE="${{ matrix.engine }}" FA_ADMIN_PLAYWRIGHT="$RUNNER_TEMP/fa-player-browser/node_modules/playwright/index.mjs" node tools/ci-run.mjs admin-settings -- node --experimental-strip-types tests/admin-settings-browser.mjs
       - name: FULL account coverage completed
+        if: matrix.suite == 'account'
         run: echo 'All account source checks completed for this engine on exact HEAD.'
+      - name: FULL Admin access coverage completed
+        if: matrix.suite == 'admin'
+        run: echo 'Dedicated Admin access and Settings source checks completed for this engine on exact HEAD.'
       - name: Upload account diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostics-account-${{ matrix.engine }}-${{ github.run_attempt }}
+          name: diagnostics-account-${{ matrix.engine }}-${{ matrix.suite }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/fa-ci-artifacts/
           if-no-files-found: ignore
           retention-days: 7
@@ -260,11 +266,11 @@ jobs:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify exact head
         env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Discover test ownership before expensive checks
         run: node tools/ci-discovery.mjs
@@ -285,13 +291,7 @@ jobs:
           node --experimental-strip-types --test --test-name-pattern='actual PowerShell client' backend/tests/operator-local.test.mts
       - name: Verify operator bootstrap, recovery and local persistence across restart
         if: ${{ !needs.scope.outputs.reuse }}
-        env:
-          FA_SEPARATE_ECONOMIC_CASE: '1'
         run: node tools/ci-run.mjs 18-admin-world-checks -- npm --prefix backend run test:operator
-      - name: Execute isolated economic rehearsal
-        if: ${{ !needs.scope.outputs.reuse && !needs.scope.outputs.economic }}
-        run: |
-          sudo unshare --net -- sh -ec 'ip link set lo up; exec sudo -u "$1" -- env PATH="$2" CI=true WRANGLER_SEND_METRICS=false node tools/ci-economic-inputs.cjs' sh "$(id -un)" "$PATH"
       - name: Cache pinned lifecycle Chromium binaries
         if: ${{ !needs.scope.outputs.reuse }}
         uses: actions/cache@v4

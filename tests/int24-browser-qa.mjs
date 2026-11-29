@@ -934,6 +934,16 @@ try {
    'Both fixed-width leg boxes and the resolution share the correct right edge');
   await screenshot(page,cup+'-'+width+'-supplied-knockouts.png');
   await page.locator('#competition-tab-stats').click();
+  // The live Stats root can coexist with the interactive first-paint shell
+  // until the loading controller reconciles the selected panel.
+  await page.waitForFunction(()=>{
+   const panel=document.getElementById('competition-panel-stats');
+   const root=panel?.querySelector('#fa-dev-stats');
+   return !!panel&&!panel.hidden&&panel.dataset.faContentState==='available'&&
+    !panel.querySelector('[data-competition-skeleton-root]')&&
+    root?.querySelectorAll('.app-competition-stat-value').length===3&&
+    panel.querySelectorAll('[data-stats-view="overview"]').length===1;
+  });
   await page.locator('[data-stats-view="overview"]').click();
   assert.deepEqual(await page.locator('#competition-panel-stats .app-competition-stat-value').allTextContents(),['12','36','3.00']);
   await page.locator('[data-stats-view="overview"]').focus();await page.keyboard.press('ArrowRight');
