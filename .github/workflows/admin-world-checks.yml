@@ -180,7 +180,7 @@ jobs:
 
   account-browser:
     needs: scope
-    name: Account UI (${{ matrix.engine }})
+    name: ${{ matrix.suite == 'account' && 'Account UI' || 'Admin access UI' }} (${{ matrix.engine }})
     if: ${{ needs.scope.outputs.mode == 'full' }}
     runs-on: ubuntu-24.04
     # Playwright's official image includes WebKit's libwoff2dec and all native deps.
@@ -194,6 +194,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        suite: [account, admin]
     steps:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
@@ -228,7 +229,7 @@ jobs:
             "$RUNNER_TEMP/fa-player-browser/node_modules/.bin/playwright" install "$ENGINE"
           fi
       - name: Verify account matrix
-        if: ${{ !needs.scope.outputs.reuse }}
+        if: ${{ matrix.suite == 'account' && !needs.scope.outputs.reuse }}
         env:
           FA_AUTH_BROWSER: ${{ matrix.engine }}
           FA_ACCOUNT_PLAYWRIGHT: ${{ runner.temp }}/fa-player-browser/node_modules/playwright/index.mjs
@@ -238,16 +239,20 @@ jobs:
             node tools/ci-run.mjs "account-${{ matrix.engine }}-${suite##*/}" -- node "$suite"
           done
       - name: Verify dedicated Admin access and Settings isolation
-        if: ${{ !needs.scope.outputs.reuse }}
+        if: ${{ matrix.suite == 'admin' && !needs.scope.outputs.reuse }}
         timeout-minutes: 20
         run: FA_ADMIN_ENGINE="${{ matrix.engine }}" FA_ADMIN_PLAYWRIGHT="$RUNNER_TEMP/fa-player-browser/node_modules/playwright/index.mjs" node tools/ci-run.mjs admin-settings -- node --experimental-strip-types tests/admin-settings-browser.mjs
       - name: FULL account coverage completed
+        if: matrix.suite == 'account'
         run: echo 'All account source checks completed for this engine on exact HEAD.'
+      - name: FULL Admin access coverage completed
+        if: matrix.suite == 'admin'
+        run: echo 'Dedicated Admin access and Settings source checks completed for this engine on exact HEAD.'
       - name: Upload account diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostics-account-${{ matrix.engine }}-${{ github.run_attempt }}
+          name: diagnostics-account-${{ matrix.engine }}-${{ matrix.suite }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/fa-ci-artifacts/
           if-no-files-found: ignore
           retention-days: 7

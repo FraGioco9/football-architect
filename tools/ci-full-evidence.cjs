@@ -61,6 +61,18 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=fals
  if(workflow==='admin-world-checks.yml'&&requireOngoing){
   const foundation=find('Admin foundation contracts (Node 22)');
   const ok=(job,name)=>job?.conclusion==='success'&&job.steps?.some(s=>s.name===name&&s.conclusion==='success');
+  // Both isolated Admin access lanes execute independently of the account
+  // matrices. Their successful workflow alone is not evidence of execution.
+  for(const engine of ['chromium','webkit']){
+   const access=find('Admin access UI ('+engine+')'),account=find('Account UI ('+engine+')');
+   const skipped=(job,name)=>job?.steps?.find(s=>s.name===name)?.conclusion==='skipped';
+   if(!ok(access,'Verify dedicated Admin access and Settings isolation')||
+      !ok(access,'FULL Admin access coverage completed')||
+      !ok(access,'Verify exact head')||!ok(account,'Verify exact head')||
+      !skipped(account,'Verify dedicated Admin access and Settings isolation')||
+      !skipped(access,'Verify account matrix'))
+    return {state:'MISSING',url:run.html_url};
+  }
   const backendSteps=['Test password and world contracts (no remote services)',
    'Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript',
    'Audit backend imports and cycles (read-only BE-01)'];

@@ -59,6 +59,16 @@ test('current gate requires successful exact-head shadow planner execution in ev
 });
 function currentAdminProof(){
  const proof=jobs('admin-world-checks.yml');
+ for(const engine of ['chromium','webkit']){
+  proof.find(j=>j.name==='Account UI ('+engine+')').steps.push(
+   {name:'Verify exact head',conclusion:'success'},
+   {name:'Verify dedicated Admin access and Settings isolation',conclusion:'skipped'});
+  proof.push({name:'Admin access UI ('+engine+')',conclusion:'success',steps:[
+   {name:'Verify exact head',conclusion:'success'},
+   {name:'Verify account matrix',conclusion:'skipped'},
+   {name:'Verify dedicated Admin access and Settings isolation',conclusion:'success'},
+   {name:'FULL Admin access coverage completed',conclusion:'success'}]});
+ }
  proof[0].steps.push(...['Test password and world contracts (no remote services)',
   'Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript',
   'Audit backend imports and cycles (read-only BE-01)','Verify ongoing-world lifecycle without bootstrap'].map(name=>({name,conclusion:'success'})));
@@ -157,6 +167,10 @@ test('account engine matrix is independent of Worker contracts and preserves bot
  const matrix=source.split('\n  account-browser:')[1]?.split('\n  operator-final:')[0];
  assert.ok(matrix,'separate account job');assert.match(matrix,/needs: scope/);assert.doesNotMatch(matrix,/needs:.*password-policy/);
  assert.match(matrix,/fail-fast: false/);assert.match(matrix,/engine: \[chromium, webkit\]/);
+ assert.match(matrix,/suite: \[account, admin\]/);
+ assert.match(matrix,/matrix\.suite == 'account' && !needs\.scope\.outputs\.reuse/);
+ assert.match(matrix,/matrix\.suite == 'admin' && !needs\.scope\.outputs\.reuse/);
+ assert.match(matrix,/diagnostics-account-\$\{\{ matrix\.engine \}\}-\$\{\{ matrix\.suite \}\}/);
  for(const suite of ['player-safe-return','account-pages','account-feedback','account-usability','control-focus','profile-navigation','account-interaction','account-layout','competition-season-zero-club-links'])assert.ok(matrix.includes('tests/'+suite+'-browser.mjs'),suite);
  assert.match(matrix,/tests\/admin-settings-browser\.mjs/);assert.match(matrix,/FA_AUTH_BROWSER: \$\{\{ matrix.engine \}\}/);
 });
@@ -619,4 +633,24 @@ test('trusted final Guide Site evidence requires actual execution and never beco
  }
  const marker=proof[0].steps.find(s=>s.name==='Trusted final Site Guide selection');marker.conclusion='skipped';
  assert.equal(check({finalSite:'guide'}),'NARROW');
+});
+
+test('current Admin proof requires each independent access lane, rejects missing execution and duplicate scheduling',()=>{
+ const wf='admin-world-checks.yml',proof=withPlan(wf,currentAdminProof());
+ const check=jobs=>evaluateRun(run(),jobs,sha,wf,{requireOngoing:true,requirePlan:true}).state;
+ assert.equal(check(proof),'PASS');
+ for(const engine of ['chromium','webkit']){
+  const name='Admin access UI ('+engine+')';
+  assert.equal(check(proof.filter(j=>j.name!==name)),'MISSING');
+  const access=proof.find(j=>j.name===name);
+  for(const label of ['Verify dedicated Admin access and Settings isolation','FULL Admin access coverage completed','Verify exact head']){
+   const step=access.steps.find(s=>s.name===label);step.conclusion='skipped';
+   assert.equal(check(proof),'MISSING');step.conclusion='success';
+  }
+  const account=proof.find(j=>j.name==='Account UI ('+engine+')');
+  const duplicated=account.steps.find(s=>s.name==='Verify dedicated Admin access and Settings isolation');
+  duplicated.conclusion='success';assert.equal(check(proof),'MISSING');duplicated.conclusion='skipped';
+  const wrong=access.steps.find(s=>s.name==='Verify account matrix');
+  wrong.conclusion='success';assert.equal(check(proof),'MISSING');wrong.conclusion='skipped';
+ }
 });
