@@ -17,7 +17,7 @@ const FILTER_ATTRIBUTE_KEYS=new Set('passing technique dribbling shooting crossi
 interface StoredPlayer extends InternalFootballer {age?:number}
 interface StoredRow {id:number;payload_json:string;club_key:string|null}
 interface RankedRow extends StoredRow {cached_market_value_arc:number|null}
-interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number}
+interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number;effective_contract_id:number|null}
 
 /** Count and page over the exact same server-side predicate, never a client-side 50-row filter. */
 export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={}){
@@ -193,6 +193,7 @@ export async function readPublicPlayer(db:Database,id:number){
  const before=await readWorld(db);await assertOpeningPublished(db);
  // Effective signed term only. No legacy fallback; public payload retains nullable clubKey.
  const row=await db.prepare(`SELECT p.id,p.payload_json,a.club_key,
+  a.contract_id AS effective_contract_id,
   CASE WHEN portrait.status='approved'
     AND portrait.schema_version='player-portraits-v5'
     AND portrait.prompt_version='player-portrait-v4.2'
@@ -205,12 +206,12 @@ export async function readPublicPlayer(db:Database,id:number){
   .bind(id).first<StoredDetailRow>();
  // Keep profile availability independent of contract-specific projection failures.
  // Both reads are fenced by the same world revision and publication checks.
- const contractDetails=row?await readPublicPlayerContractAtWorld(db,id,before).catch(()=>null):null;
+ const contractDetails=row?await readPublicPlayerContractAtWorld(db,id,before,row.effective_contract_id).catch(()=>null):null;
  await assertOpeningPublished(db);const after=await readWorld(db);
  if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
  if(!row)throw new ApiError(404,'player_not_found');
  const payload=JSON.parse(row.payload_json) as StoredPlayer;
- // Keep the approved public player projection; add only current, nullable club identity.
+ // Preserve the approved player projection; expose contract details separately.
  const clubKey=row.club_key;
  if(clubKey!==null&&(!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(clubKey)))
   throw new ApiError(503,'players_unavailable');

@@ -18,12 +18,14 @@ function fixture(found=true,changed=false,clubKey:string|null=null,portraitAppro
    async first(){
     calls.push({sql,args});
     if(sql.includes('payroll_claim_outstanding')){
+     assert.deepEqual(args,[clubKey===null?null:1,0,0,0,42]);
+     assert.doesNotMatch(sql,/LEFT JOIN \(\s*SELECT c\.player_id/);
      if(contractError)throw Error('contract projection failure');
      return contractRow;
     }
     if(sql.includes('FROM world_state'))return {schema_version:1,generation:changed&&++worldReads>1?'650e8400-e29b-41d4-a716-446655440000':generation,revision:0,season_number:0,day:0,phase:'unstarted'};
     if(sql.includes('FROM generated_players p'))return found?{id:42,payload_json:JSON.stringify(payload),club_key:clubKey,
-     portrait_approved:portraitApproved?1:0}:null;
+     portrait_approved:portraitApproved?1:0,effective_contract_id:clubKey===null?null:1}:null;
     if(sql.includes('FROM sqlite_schema')&&args[0]==='opening_world_staging')return null;
     throw Error('Unexpected SQL: '+sql);
    },

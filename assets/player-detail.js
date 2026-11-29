@@ -498,7 +498,7 @@
   }
   contractKeys.forEach(key=>{
    const node=contractHost.querySelector('[data-contract-value="'+key+'"]');if(!node)return;
-   if(contractState==='loading'){if(!node.querySelector('.app-skeleton-bar')){const bar=document.createElement('span');bar.className='app-skeleton-bar';bar.setAttribute('aria-hidden','true');node.replaceChildren(bar);}return;}
+   if(contractState==='loading'||(key==='club'&&c?.clubKey&&!clubCatalogResolved)){if(!node.querySelector('.app-skeleton-bar')){const bar=document.createElement('span');bar.className='app-skeleton-bar';bar.setAttribute('aria-hidden','true');node.replaceChildren(bar);}return;}
    const value=values[key]||'—';
    if(typeof value==='string'){
     const text=document.createElement('span');text.className='app-player-contract-text';text.textContent=value;
