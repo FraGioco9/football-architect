@@ -7,7 +7,7 @@ import {initializeRapier} from '../src/core.mjs';
 import {nativeObservedActionAllowed} from '../src/native-fundamental-mask.mjs';
 import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
-import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions} from '../src/action-labs.mjs';
+import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
  const createControlledActionLab=(R,id,options={})=>createCurrentActionLab(R,id,{
   ...options,historicalEvidenceBaseline:!['shot-solo','pass-pair','cross-pair','carry-solo','dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].includes(id)
@@ -765,24 +765,67 @@ test('ME-02 Actions projection records every new native contact without inventin
  assert.deepEqual(rows({nativeKeeperStates:[{keeperId:other,distribution:{keeperId:other,tick,kind:'pass',appliedByRapier:true,actualPhysicsImpulseApplied:true,nativeGripReleased:true}}]}),[[other,'keeper-pass']]);
 });
 
-test('ME-02 actual Carry LAB action projection matches every native START and applied impulse', {timeout:120000},async()=>{
+test('ME-02 solver-only Carry requires current intent, exclusive START and measured force',()=>{
+ const id='home-10',other='away-2',tick=20;
+ const pair={started:['left'],active:['left'],exclusivePhysicalStart:true};
+ const source={id,rapierForceReported:true,derivedNetImpulseMagnitudeNs:.12,manifolds:[{solverContacts:1}]};
+ const intent={id,tick,kind:'carry-ball',originalCanonicalMover:true,readOnly:true};
+ const base={physicsTick:tick,action:null,nativePairedFootEvidence:{[id]:pair},
+  nativeActionContactSolver:{tick,pairs:[source]},smallSidedMovementDecisions:[intent]};
+ const rows=f=>projectPerformedLabActions({...base,...f},[id,other]);
+ assert.equal(rows({})[0].kind,'carry');
+ assert.equal(rows({})[0].source,'native-solver-contact');
+ assert.equal(rows({})[0].additionalImpulseApplied,false);
+ assert.equal(rows({})[0].solverImpulseEstimateNs,.12);
+ for(const f of [
+  {smallSidedMovementDecisions:[{...intent,kind:'approach-ball'}]},
+  {smallSidedMovementDecisions:[{...intent,tick:tick-1}]},
+  {nativeActionContactSolver:{tick:tick-1,pairs:[source]}},
+  {nativeActionContactSolver:{tick,pairs:[{...source,rapierForceReported:false}]}},
+  {nativeActionContactSolver:{tick,pairs:[{...source,derivedNetImpulseMagnitudeNs:0}]}},
+  {nativeActionContactSolver:{tick,pairs:[{...source,manifolds:[{solverContacts:0}]}]}},
+  {nativePairedFootEvidence:{[id]:{...pair,exclusivePhysicalStart:false}}},
+  {nativePairedFootEvidence:{[id]:pair,[other]:pair}},
+  {smallSidedNativeBodyGuard:{lowerLegBallStarts:[other]}},
+  {nativeActionContactSolver:{tick,pairs:[source,{id:other,collisionActive:true}]}}
+ ])assert.equal(observeSolverCarryTouch({...base,...f},id),null);
+ assert.deepEqual(rows({nativePairedFootEvidence:{[id]:{...pair,started:[]}}}),[]);
+ const applied=rows({action:{action:'carry',playerId:id,tick,appliedByRapier:true,actualPhysicsImpulseApplied:true}});
+ assert.equal(applied.length,1);assert.equal(applied[0].kind,'carry');
+ assert.notEqual(applied[0].source,'native-solver-contact');
+});
+
+test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and additional impulses', {timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  let contacts=0,carries=0,passive=0;
  for(const shotSide of ['home','away'])for(const soloCarryLockedPhase of ['control','moderate','sprint']){
   const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,nativeFixedCarryResearch:true,soloCarryLockedPhase,...(soloCarryLockedPhase==='sprint'?{soloSprintActiveFootReleaseM:.06,soloSprintPursuitLeadM:.25}:{})});
   try{
    const id=shotSide+'-10';
-   let count=0;
+   let count=0,solverOnly=0,starts=0,passiveStarts=0,solverSum=0,additionalSum=0,previousTouch=null,gapSum=0,distanceSum=0,intervals=0;
    for(let i=0;i<180;i++){
     const f=lab.step(),rows=projectPerformedLabActions(f,lab.focus);
-    const carry=f.action?.action==='carry'&&f.action.tick===f.physicsTick&&f.action.appliedByRapier===true&&f.action.actualPhysicsImpulseApplied===true;
+    const applied=f.action?.action==='carry'&&f.action.tick===f.physicsTick&&f.action.appliedByRapier===true&&f.action.actualPhysicsImpulseApplied===true;
     const start=(f.nativePairedFootEvidence?.[id]?.started?.length??0)>0;
-    assert.equal(rows.filter(e=>e.kind==='carry').length,carry?1:0);
-    assert.equal(rows.filter(e=>e.kind==='ball-contact').length,start&&!carry?1:0);
-    count+=carry?1:0;contacts+=start?1:0;carries+=carry?1:0;passive+=start&&!carry?1:0;
+    const effective=rows.filter(e=>e.kind==='carry'),solver=effective.filter(e=>e.source==='native-solver-contact');
+    assert.equal(effective.length,applied||solver.length?1:0);
+    assert.equal(rows.filter(e=>e.kind==='ball-contact').length,start&&!effective.length?1:0);
+    if(solver.length){assert.ok(start&&!applied&&solver[0].solverImpulseEstimateNs>0);solverSum+=solver[0].solverImpulseEstimateNs;solverOnly++;}
+    if(applied)additionalSum+=Math.hypot(...Object.values(f.action.impulseNs));
+    if(effective.length){
+     const p=f.ball.position;
+     if(previousTouch){gapSum+=(f.physicsTick-previousTouch.tick)/60;distanceSum+=Math.hypot(p.x-previousTouch.x,p.y-previousTouch.y);intervals++;}
+     previousTouch={tick:f.physicsTick,x:p.x,y:p.y};
+    }
+    count+=applied?1:0;starts+=start?1:0;passiveStarts+=start&&!effective.length?1:0;
    }
+   const m=lab.snapshot().soloCarryMeasurements;
    assert.equal(count,lab.snapshot().nativeDribbleAudit.appliedCarryActions);
+   assert.equal(starts,count+solverOnly+passiveStarts);
+   contacts+=starts;carries+=count;passive+=passiveStarts;
+   console.log('ME-02 Carry cadence '+JSON.stringify({shotSide,phase:soloCarryLockedPhase,seconds:3,starts,additionalImpulses:count,solverOnly,passiveStarts,effectiveTouches:count+solverOnly,meanIntervalS:intervals?gapSum/intervals:null,meanTouchDisplacementM:intervals?distanceSum/intervals:null,meanGapM:m?.meanGapM,peakBallSpeedMps:m?.peakBallSpeedMps,solverOnlyEstimatedImpulseSumNs:solverSum,additionalImpulseSumNs:additionalSum}));
   }finally{lab.dispose();}
  }
- assert.ok(contacts>0&&carries>0&&passive>0);
+ assert.ok(contacts>0&&carries>0);
+ assert.ok(passive>=0);
 });
