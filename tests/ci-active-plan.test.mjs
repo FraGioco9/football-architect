@@ -48,8 +48,10 @@ test('trusted base CLI uses separate clean checkout and actual candidate Git his
   // with a synthetic CSV so a new trusted checkout cannot appear dirty.
   put(candidate,'.gitattributes',readFileSync(new URL('../.gitattributes',import.meta.url)));
   put(candidate,'data/clubs-registry.csv','clubId,name\r\n1,Fixture\r\n');
+  const expectedRegistryBlob=git(candidate,'hash-object','--no-filters','data/clubs-registry.csv');
   const base=commit(candidate,'trusted policy');
   const registryBlob=git(candidate,'rev-parse',base+':data/clubs-registry.csv');
+  assert.equal(registryBlob,expectedRegistryBlob,'git add must not normalize the approved bytes');
   git(root,'clone','-q','--no-hardlinks',candidate,policy);git(policy,'checkout','--detach',base);
   assert.equal(git(policy,'status','--porcelain','--untracked-files=all'),'');
   assert.equal(git(policy,'hash-object','--no-filters','data/clubs-registry.csv'),registryBlob);
