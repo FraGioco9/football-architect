@@ -93,3 +93,49 @@ test('exact planner uses actual Git history, checks both consumer boundaries and
   assert.equal(planExact({base:changed,head:deleted}).mode,'full');
  }finally{process.chdir(old);rmSync(dir,{recursive:true,force:true});}
 });
+
+test('public inventory screen retains all actual tests and covers shared and direct consumers',async()=>{
+ const {candidateInventory}=await import('../tools/ci-public-inventory.mjs');
+ const entries=[entry('assets/player-detail.js')];
+ const plan=planImpact(entries,checked);
+ const anchors=['tests/player-detail.test.mjs','tests/player-history-view.test.mjs','tests/player-matches-view.test.mjs','tests/player-stats-view.test.mjs','tests/player-tables-parity-532.test.mjs'];
+ const inventory=[...anchors,'tests/club-roster.test.mjs','tests/competition-stats-view.test.mjs','tests/match-detail.test.mjs','tests/clean-ui-03-page-dependencies.test.mjs','tests/unexpected-consumer.test.mjs','tests/unreviewed.test.mjs'];
+ const result=candidateInventory(plan,{inventory,essentialTests:[],inventoryVerified:true,literalConsumers:['tests/unexpected-consumer.test.mjs']});
+ assert.equal(result.status,'candidate');assert.equal(result.authority,'shadow-only');
+ assert.deepEqual(result.required,[...inventory].sort());
+ assert.deepEqual(result.pendingReview.map(x=>x.test),['tests/unreviewed.test.mjs']);
+ assert.ok(result.candidate.find(x=>x.test==='tests/unexpected-consumer.test.mjs').reason.includes('literal-consumer'));
+ assert.equal(candidateInventory(plan,{inventory,essentialTests:[],inventoryVerified:false}).status,'full');
+ assert.equal(candidateInventory(plan,{inventory,essentialTests:[],inventoryVerified:true,literalConsumers:['tests/missing.test.mjs']}).status,'full');
+ assert.equal(candidateInventory(plan,{inventory:inventory.slice(1),essentialTests:[],inventoryVerified:true}).status,'full');
+});
+test('public inventory exact Git scan checks both revisions, including previously referenced paths',async()=>{
+ const {exactCandidateInventory}=await import('../tools/ci-public-inventory.mjs');
+ const {essential}=await import('../tools/ci-selected.mjs');
+ const previous=process.cwd(),dir=mkdtempSync(join(tmpdir(),'fa-public-inventory-'));
+ const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const put=(path,content)=>{const file=join(dir,path);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,content);};
+ const commit=message=>{git('add','-A');git('commit','-m',message);return git('rev-parse','HEAD');};
+ try{
+  git('init');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');git('config','commit.gpgsign','false');
+  const inventory=[...new Set([...essential,'tests/player-detail.test.mjs','tests/player-history-view.test.mjs','tests/player-matches-view.test.mjs','tests/player-stats-view.test.mjs','tests/player-tables-parity-532.test.mjs','tests/old-consumer.test.mjs','tests/new-consumer.test.mjs','tests/unreviewed.test.mjs'])];
+  for(const path of inventory)put(path,'// fixture');
+  put('tests/old-consumer.test.mjs','// assets/player-detail.js');
+  put('tools/ci-test-ownership.json',JSON.stringify({tests:Object.fromEntries(inventory.map(p=>[p,'site-node']))}));
+  put('assets/player-detail.js','const a=1;');put('backend/src/index.ts','export const backend=1;');
+  const base=commit('base');
+  put('assets/player-detail.js','const a=2;');put('tests/old-consumer.test.mjs','// no longer references asset');
+  put('tests/new-consumer.test.mjs','// player-detail.js');
+  const head=commit('head');
+  process.chdir(dir);
+  // Isolate the inventory scanner from impact classification: the mixed
+  // synthetic test changes above are deliberately not an activation proof.
+  const plan=planImpact([entry('assets/player-detail.js')],{...checked,base,head});
+  const result=exactCandidateInventory(plan);
+  assert.equal(result.status,'candidate',result.reason);
+  for(const t of ['tests/old-consumer.test.mjs','tests/new-consumer.test.mjs'])assert.ok(result.candidate.find(x=>x.test===t)?.reason.includes('literal-consumer'));
+  assert.ok(result.required.includes('tests/unreviewed.test.mjs'));
+  put('tests/unowned.test.mjs','// unowned');const mismatch=commit('unowned');
+  assert.equal(exactCandidateInventory({...plan,head:mismatch}).status,'unavailable');
+ }finally{process.chdir(previous);rmSync(dir,{recursive:true,force:true});}
+});
