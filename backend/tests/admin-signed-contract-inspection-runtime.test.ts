@@ -54,6 +54,11 @@ it('returns protected, paginated signed-term inspection and canonical club label
   {id:3,canPrepareContract:true,name:'First3 Last3',clubKey:null,secondary_positions:[],contract:null}
  ]);
  expect(res.data.clubs).toHaveLength(320);
+ const modern=await call('GET','?page=1&denomination=arc2');
+ expect(modern.status).toBe(200);
+ expect(modern.data).toEqual({...res.data,arcDenomination:'arc-denomination-v2',players:res.data.players.map((p:any)=>({...p,contract:p.contract===null?null:{...p.contract,annualSalaryArc:125000}}))});
+ expect((await call('GET','?playerId=2&denomination=arc2')).data.players[0].contract).toBeNull();
+ for(const query of ['?denomination=arc1','?denomination=arc2&denomination=arc2','?denomination=%61rc2'])expect((await call('GET',query)).status).toBe(422);
  expect(JSON.stringify(res.data)).not.toMatch(/development_aptitude|initial_age|batch_id|seed|csrfToken|signing_key|signed_mandate_id/);
  expect(res.headers.get('cache-control')).toContain('private');
  expect((await call('GET','?playerId=2')).data.players[0].contract).toBeNull();

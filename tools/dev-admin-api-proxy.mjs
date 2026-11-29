@@ -37,8 +37,9 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  // #553: match only the canonical anonymous club-season fixtures GET.
  const clubFixtures=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/seasons\/([1-9][0-9]*)\/fixtures$/.exec(raw);
  const clubFixturesRead=!!clubFixtures&&Number.isSafeInteger(Number(clubFixtures[2]));
- const clubRoster=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/roster(?:\/contracts|\/stats(?:\?season=(?:0|[1-9][0-9]{0,8}))?)?$/.test(raw);
- const singlePlayer=/^\/api\/players\/[1-9][0-9]*$/.test(raw)&&Number.isSafeInteger(Number(raw.slice('/api/players/'.length)));
+ const clubRoster=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/roster(?:(?:\/contracts)?(?:\?denomination=arc2)?|\/stats(?:\?season=(?:0|[1-9][0-9]{0,8}))?)$/.test(raw);
+ const singlePlayerMatch=/^\/api\/players\/([1-9][0-9]*)(?:\?denomination=arc2)?$/.exec(raw);
+ const singlePlayer=!!singlePlayerMatch&&Number.isSafeInteger(Number(singlePlayerMatch[1]));
  // #578: allow exact numeric Player Detail Stats reads through both local
  // and shared DEV bridges. No query, suffix or encoded path is authorized.
  const playerContractMatch=/^\/api\/players\/([1-9][0-9]*)\/contracts$/.exec(raw);
@@ -63,7 +64,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  // Contracts is a protected Admin route. Forward only the exact, bounded GET
  // filters the Worker understands; never turn it into an anonymous LAN read.
  const contractsListQuery=req.method==='GET'&&
-  /^\/api\/admin\/contracts\?(?:page=[1-9][0-9]{0,3}|playerId=[1-9][0-9]{0,15})$/.test(raw);
+  /^\/api\/admin\/contracts\?(?:(?:page=[1-9][0-9]{0,3}|playerId=[1-9][0-9]{0,15})(?:&denomination=arc2)?|denomination=arc2)$/.test(raw);
  const contractsPath=contractsListQuery?'/api/admin/contracts':raw;
  // Protected licensee lookup: only a canonical, single encoded q value may pass.
  // This does not widen anonymous or LAN access, and prevents query/path ambiguity.
@@ -77,7 +78,9 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
     !/[\x00-\x1f]/.test(decoded)&&encodeURIComponent(decoded)===encoded;
   }catch{return false}
  })();
- const economyQuery=req.method==='GET'&&/^\/api\/admin\/economy\/(?:clubs\?page=[1-7]&checkpoint=[0-9a-f]{64}|ledger\?(?:cursor=[1-9][0-9]{0,14}(?:%3A|:)[0-9a-f-]{36}&)?checkpoint=[0-9a-f]{64})$/i.test(raw);
+ const economyQuery=req.method==='GET'&&(
+  /^\/api\/admin\/economy\/(?:summary|reconciliation|clubs|ledger)\?denomination=arc2$/.test(raw)||
+  /^\/api\/admin\/economy\/(?:clubs\?page=[1-7]&checkpoint=[0-9a-f]{64}|ledger\?(?:cursor=[1-9][0-9]{0,14}(?:%3A|:)[0-9a-f-]{36}&)?checkpoint=[0-9a-f]{64})(?:&denomination=arc2)?$/.test(raw));
  const adminPath=economyQuery?raw.split('?')[0]:licenseAccountQuery?'/api/admin/club-licenses/accounts':contractsPath;
  const publicRead=raw==='/api/world/history'||playersRead||matchesRead||clubRoster||clubOverview||clubHistory||clubFixturesRead||/^\/api\/competitions\/(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])\/seasons\/[1-9][0-9]{0,8}$/.test(raw)||/^\/api\/calendar\/seasons\/[1-9][0-9]{0,8}\/days\/(?:[1-9]|[1-4][0-9]|5[0-6])$/.test(raw);
  // #581: exact anonymous World History archive GET (no query, suffix or cookie).
@@ -117,6 +120,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
     const out={'Content-Type':inbox&&response.headers['content-type']?.startsWith('text/html')?'text/html; charset=utf-8':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
     if(inbox&&response.headers['content-security-policy'])out['Content-Security-Policy']=response.headers['content-security-policy'];
     for(const key of anonymousRead?[]:['set-cookie','retry-after','allow'])if(response.headers[key]!==undefined)out[key]=response.headers[key];
+    if(singlePlayer&&raw.endsWith('?denomination=arc2')&&response.headers['x-fa-arc-denomination']==='arc-denomination-v2')out['X-FA-ARC-Denomination']='arc-denomination-v2';
     res.writeHead(response.statusCode||503,out);res.end(Buffer.concat(parts));resolve(true);
    });
    response.on('error',()=>{if(!res.writableEnded)reply(res,503,'admin_unavailable');resolve(true)});
