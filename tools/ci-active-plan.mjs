@@ -43,6 +43,12 @@ export function decidePublic(plan,{base,head}){
     legacy.mode!=='targeted'||legacy.area!==mapping[area])return fallback;
  return legacy;
 }
+// First final Site activation: only the independently reviewed Guide area.
+export function decideFinalSite(plan,ids){
+ const advisory=decidePublic(plan,ids);
+ return advisory.mode==='targeted'&&advisory.area==='guide'&&
+  advisory.tests.includes('tests/guide.test.mjs')?advisory:{mode:'full',area:null,tests:[]};
+}
 export function trustedDecision({base,head,policyRoot=fileURLToPath(new URL('../',import.meta.url)),publicOnly=false}){
  try{
   if(!sha(base)||!sha(head))return full(base,head,'invalid-sha');
@@ -51,7 +57,8 @@ export function trustedDecision({base,head,policyRoot=fileURLToPath(new URL('../
     git(policyRoot,'status','--porcelain','--untracked-files=all')!=='')
    return full(base,head,'untrusted-or-dirty-policy-checkout');
   const plan=planExact({base,head});
-  return publicOnly?{base,head,public:decidePublic(plan,{base,head})}:decideOngoing(plan,{base,head});
+  const finalSite=decideFinalSite(plan,{base,head});
+  return publicOnly?{base,head,public:decidePublic(plan,{base,head}),finalSite}:{...decideOngoing(plan,{base,head}),finalSite:finalSite.mode==='targeted'?'guide':'full'};
  }catch{return full(base,head,'trusted-policy-unavailable');}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

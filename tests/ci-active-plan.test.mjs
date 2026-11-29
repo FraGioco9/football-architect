@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {decideOngoing,decidePublic,trustedDecision} from '../tools/ci-active-plan.mjs';
+import {decideOngoing,decidePublic,decideFinalSite,trustedDecision} from '../tools/ci-active-plan.mjs';
 import {planImpact} from '../tools/ci-impact-planner.mjs';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
@@ -74,4 +74,11 @@ test('public advisory selection requires shared proof and preserves visual and u
  assert.equal(select('guide/index.html',{}).mode,'full');
  for(const path of ['docs/unknown.md','docs/ci/README.md','assets/app.css','assets/club-page.css','assets/player-detail.js','backend/src/index.ts'])assert.equal(select(path).mode,'full',path);
  assert.equal(decidePublic(null,ids).mode,'full');
+});
+
+test('final Site selection is limited to the verified Guide area',()=>{
+ const select=path=>decideFinalSite(planImpact([entry(path)],{...ids,backendBoundaryVerified:true}),ids);
+ assert.equal(select('guide/index.html').area,'guide');
+ for(const path of ['README.md','calendar/index.html','clubs/index.html','competitions/index.html','assets/app.css','assets/player-detail.js','backend/src/index.ts'])assert.equal(select(path).mode,'full',path);
+ assert.equal(decideFinalSite(null,ids).mode,'full');
 });

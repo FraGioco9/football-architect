@@ -69,12 +69,15 @@ for(const workflow of workflows){
    return Object.fromEntries(readFileSync(output,'utf8').trim().split('\n').map(x=>x.split('=')));
   }
   const target=select();assert.equal(target.mode,'targeted');assert.equal(target.area,'guide');assert.equal(target.tests,'tests/guide.test.mjs');
-  for(const options of [{finalVerification:true},{draft:'false'},{event:'push'},{event:'schedule'},{baseSha:'invalid'},{headSha:base},{policyRoot:join(root,'absent')}]){
+  const final=select({draft:'false'});assert.equal(final.mode,workflow==='landing-checks.yml'?'targeted':'full');
+  if(workflow==='landing-checks.yml')assert.equal(final.final_site,'guide');
+  for(const options of [{finalVerification:true},{event:'push'},{event:'schedule'},{baseSha:'invalid'},{headSha:base},{policyRoot:join(root,'absent')}]){
    assert.equal(select(options).mode,'full',JSON.stringify(options));
   }
   git(candidate,'reset','--hard',base);
   writeFileSync(join(candidate,'README.md'),'updated');git(candidate,'add','.');git(candidate,'commit','-qm','docs');
   const docsHead=git(candidate,'rev-parse','HEAD');assert.equal(select({headSha:docsHead}).mode,'fast');
+  assert.equal(select({headSha:docsHead,draft:'false'}).mode,'full');
   writeFileSync(join(policy,'dirty'),'untrusted');
   assert.equal(select({headSha:docsHead}).mode,'full');rmSync(join(policy,'dirty'));
   mkdirSync(join(candidate,'docs'));writeFileSync(join(candidate,'docs/unknown.md'),'fixture');git(candidate,'add','.');git(candidate,'commit','-qm','unknown docs');

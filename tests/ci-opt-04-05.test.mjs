@@ -592,3 +592,31 @@ test('reusable FULL workflows never share caller workflow concurrency keys',()=>
   assert.ok(prefix&&!prefixes.has(prefix),file);prefixes.add(prefix);
  }
 });
+
+test('trusted final Guide Site evidence requires actual execution and never becomes reusable FULL',()=>{
+ const wf='landing-checks.yml',base='b'.repeat(40),receipt=run({pull_requests:[{number:1,head:{sha},base:{sha:base}}]});
+ const step=(name,conclusion='success')=>({name,conclusion});
+ const proof=[{name:'head-exact',conclusion:'success',steps:[
+  step('Record exact-head dependency impact plan'),step('Checkout trusted public policy'),
+  step('Classify fast-safe changes'),step('Trusted final Site Guide selection')]},
+  {name:'landing',conclusion:'success',steps:[step('Site final Guide contracts'),
+   step('Site essential contracts (FAST and TARGETED)','skipped'),
+   step('Site contracts (full)','skipped'),step('FULL coverage completed','skipped')]}];
+ const check=(options={},r=receipt)=>evaluateRun(r,proof,sha,wf,{prNumber:1,baseSha:base,requirePlan:true,...options}).state;
+ assert.equal(check({finalSite:'guide'}),'PASS');assert.equal(check(),'NARROW');
+ assert.equal(check({finalSite:'guide',baseSha:undefined}),'NARROW');
+ assert.equal(check({finalSite:'guide'},run({head_sha:base})),'STALE');
+ assert.equal(check({finalSite:'guide'},{...receipt,status:'in_progress'}),'PENDING');
+ assert.equal(check({finalSite:'guide'},{...receipt,conclusion:'failure'}),'FAIL');
+ assert.equal(check({finalSite:'guide'},{...receipt,conclusion:'cancelled'}),'CANCELLED');
+ for(const [job,name] of [[0,'Checkout trusted public policy'],[0,'Classify fast-safe changes'],[1,'Site final Guide contracts']]){
+  const s=proof[job].steps.find(s=>s.name===name);s.conclusion='skipped';
+  assert.equal(check({finalSite:'guide'}),'MISSING');s.conclusion='success';
+ }
+ for(const name of ['Site essential contracts (FAST and TARGETED)','Site contracts (full)','FULL coverage completed']){
+  const s=proof[1].steps.find(s=>s.name===name);s.conclusion='success';
+  assert.equal(check({finalSite:'guide'}),'MISSING');s.conclusion='skipped';
+ }
+ const marker=proof[0].steps.find(s=>s.name==='Trusted final Site Guide selection');marker.conclusion='skipped';
+ assert.equal(check({finalSite:'guide'}),'NARROW');
+});
