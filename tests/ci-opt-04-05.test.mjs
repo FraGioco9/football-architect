@@ -684,3 +684,42 @@ test('trusted final Browser Guide proof requires actual dual-engine lane and can
   const s=proof[0].steps.find(s=>s.name===name);s.conclusion='success';assert.equal(check({finalBrowser:'guide'}),'MISSING');s.conclusion='skipped';
  }
 });
+
+function isolatedLifecycleProof(){
+ const wf='admin-world-checks.yml',proof=withPlan(wf,currentAdminProof());
+ proof[0].steps=proof[0].steps.filter(s=>s.name!=='Verify ongoing-world lifecycle without bootstrap');
+ proof.find(j=>j.name==='scope').steps.push({name:'Ongoing-world runs in isolated job',conclusion:'success'});
+ proof.push({name:'Isolated ongoing-world lifecycle (Node 22)',conclusion:'success',steps:[
+  'Verify exact head','Discover test ownership before expensive checks','Install isolated pinned lifecycle Worker toolchain',
+  'Verify ongoing-world lifecycle without bootstrap','Ongoing-world lane completed'].map(name=>({name,conclusion:'success'}))});
+ return proof;
+}
+test('isolated lifecycle evidence rejects missing, duplicate, failed or unmarked execution',()=>{
+ const wf='admin-world-checks.yml',proof=isolatedLifecycleProof(),lane=proof.at(-1),scope=proof.find(j=>j.name==='scope');
+ const check=()=>evaluateRun(run(),proof,sha,wf,{requirePlan:true,requireOngoing:true}).state;
+ assert.equal(check(),'PASS');
+ assert.equal(evaluateRun(run(),proof,sha,wf,{requirePlan:true}).state,'PASS');
+ for(const step of lane.steps){step.conclusion='skipped';assert.equal(check(),'MISSING',step.name);step.conclusion='success';}
+ lane.conclusion='failure';assert.equal(check(),'MISSING');lane.conclusion='success';
+ proof.push(JSON.parse(JSON.stringify(lane)));assert.equal(check(),'MISSING');proof.pop();
+ proof[0].steps.push({name:'Verify ongoing-world lifecycle without bootstrap',conclusion:'success'});assert.equal(check(),'MISSING');proof[0].steps.pop();
+ scope.steps.at(-1).conclusion='skipped';assert.equal(check(),'MISSING');scope.steps.at(-1).conclusion='success';
+ proof.pop();assert.equal(check(),'MISSING');assert.equal(evaluateRun(run(),proof,sha,wf,{requirePlan:true}).state,'MISSING');
+});
+test('isolated lifecycle skip requires trusted exclusion and explicitly skipped install and execution',()=>{
+ const wf='admin-world-checks.yml',proof=isolatedLifecycleProof(),lane=proof.at(-1),scope=proof.find(j=>j.name==='scope');
+ const check=ongoingExcluded=>evaluateRun(run(),proof,sha,wf,{requirePlan:true,requireOngoing:true,ongoingExcluded});
+ scope.steps.push({name:'Derive ongoing-world decision from trusted base',conclusion:'success'},{name:'Ongoing-world excluded by trusted dependency plan',conclusion:'success'});
+ const execution=lane.steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap');
+ const install=lane.steps.find(s=>s.name==='Install isolated pinned lifecycle Worker toolchain');
+ execution.conclusion='skipped';assert.equal(check(true).state,'MISSING');
+ install.conclusion='skipped';assert.equal(check(false).state,'MISSING');assert.equal(check(true).state,'PASS');assert.equal(check(true).ongoingExcluded,true);
+ scope.steps.at(-1).conclusion='skipped';assert.equal(check(true).state,'MISSING');
+ scope.steps.at(-1).conclusion='success';execution.conclusion='failure';assert.equal(check(true).state,'MISSING');
+});
+test('isolated lifecycle reuse-only execution cannot create independent FULL evidence',()=>{
+ const wf='admin-world-checks.yml',proof=isolatedLifecycleProof();
+ proof[0].steps.find(s=>s.name==='Execute smoke tests in actual local Worker runtime').conclusion='skipped';
+ proof.at(-1).steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap').conclusion='skipped';
+ assert.equal(evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true}).state,'REUSED');
+});

@@ -88,6 +88,9 @@ jobs:
         if: steps.active.outputs.backend == 'skip'
         run: echo 'The trusted plan excludes pure backend foundation tests; account and operator integration still execute.'
 
+      - name: Ongoing-world runs in isolated job
+        run: echo 'Lifecycle execution evidence must come from its own runner.'
+
       - name: Reuse completed exact-head FULL evidence
         if: ${{ github.event_name == 'pull_request' }}
         id: reuse
@@ -162,14 +165,53 @@ jobs:
       - name: Execute smoke tests in actual local Worker runtime
         if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.backend != 'skip' && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 7-admin-world-checks -- npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts
-      - name: Verify ongoing-world lifecycle without bootstrap
-        if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.ongoing != 'skip' && !needs.scope.outputs.reuse }}
-        run: node tools/ci-run.mjs ongoing-world -- npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts
       - name: FULL coverage completed
         if: ${{ needs.scope.outputs.mode == 'full' }}
         run: echo 'All required Admin foundation checks completed; account engines have independent required jobs.'
 
       - name: Upload CI diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fa-ci-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ongoing-world:
+    needs: scope
+    name: Isolated ongoing-world lifecycle (Node 22)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact head
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Discover test ownership before expensive checks
+        run: node tools/ci-discovery.mjs
+      - uses: actions/setup-node@v4
+        if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.ongoing != 'skip' && !needs.scope.outputs.reuse }}
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install isolated pinned lifecycle Worker toolchain
+        if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.ongoing != 'skip' && !needs.scope.outputs.reuse }}
+        run: |
+          npm install -g npm@11.6.2 --no-audit --no-fund
+          npm --prefix backend ci --prefer-offline --no-audit --no-fund
+      - name: Verify ongoing-world lifecycle without bootstrap
+        if: ${{ (needs.scope.outputs.mode == 'full') && needs.scope.outputs.ongoing != 'skip' && !needs.scope.outputs.reuse }}
+        run: node tools/ci-run.mjs ongoing-world -- npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts
+      - name: Ongoing-world lane completed
+        run: echo 'Actual execution or authorized exclusion is verified independently.'
+      - name: Upload lifecycle diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:

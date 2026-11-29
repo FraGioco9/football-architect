@@ -167,7 +167,11 @@ jobs:
              }
              const operator=find('Final local operator persistence, restart and browser lifecycle');
              const rehearsal=operator?.steps?.find(s=>s.name==='Execute isolated economic rehearsal');
-             if(workflow==='admin-world-checks.yml'&&requireOngoing){
+             const lifecycleJobName='Isolated ongoing-world lifecycle (Node 22)';
+             const lifecycleJobs=jobs.filter(j=>j.name===lifecycleJobName||j.name.endsWith(' / '+lifecycleJobName));
+             const splitMarker=find('scope')?.steps?.find(s=>s.name==='Ongoing-world runs in isolated job');
+             const splitLifecycle=Boolean(splitMarker||lifecycleJobs.length);
+             if(workflow==='admin-world-checks.yml'&&(requireOngoing||splitLifecycle)){
               const foundation=find('Admin foundation contracts (Node 22)');
               const ok=(job,name)=>job?.conclusion==='success'&&job.steps?.some(s=>s.name===name&&s.conclusion==='success');
               // Both isolated Admin access lanes execute independently of the account
@@ -196,7 +200,22 @@ jobs:
                   omitted.some(name=>foundation.steps?.find(s=>s.name===name)?.conclusion!=='skipped'))
                 return {state:'MISSING',url:run.html_url};
               }else if(backendMarker||!backendSteps.every(name=>ok(foundation,name)))return {state:'MISSING',url:run.html_url};
-              const lifecycle=foundation.steps?.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap')?.conclusion;
+              const lifecycleName='Verify ongoing-world lifecycle without bootstrap';
+              const legacyLifecycle=foundation.steps?.filter(s=>s.name===lifecycleName)??[];
+              let lifecycle=legacyLifecycle[0]?.conclusion;
+              if(splitLifecycle){
+               const lane=lifecycleJobs[0];
+               const executions=lane?.steps?.filter(s=>s.name===lifecycleName)??[];
+               if(lifecycleJobs.length!==1||legacyLifecycle.length!==0||executions.length!==1||
+                  !ok(find('scope'),'Ongoing-world runs in isolated job')||
+                  !ok(lane,'Verify exact head')||!ok(lane,'Discover test ownership before expensive checks')||
+                  !ok(lane,'Ongoing-world lane completed'))
+                return {state:'MISSING',url:run.html_url};
+               lifecycle=executions[0].conclusion;
+               const install=lane.steps.find(s=>s.name==='Install isolated pinned lifecycle Worker toolchain')?.conclusion;
+               if((lifecycle==='success'&&install!=='success')||(lifecycle==='skipped'&&install!=='skipped'))
+                return {state:'MISSING',url:run.html_url};
+              }else if(legacyLifecycle.length!==1)return {state:'MISSING',url:run.html_url};
               const excluded=ok(find('scope'),'Ongoing-world excluded by trusted dependency plan');
               if(lifecycle!=='success'){
                if(!ongoingExcluded||!excluded||lifecycle!=='skipped'||!ok(find('scope'),'Derive ongoing-world decision from trusted base'))
