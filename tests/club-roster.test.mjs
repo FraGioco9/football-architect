@@ -456,11 +456,11 @@ test('Roster subview changes select the snapshot before one scoped render',async
  for(const view of ['info','attributes','stats','contracts','info','attributes'])switchTo(view);
  assert.equal(pending.size,3);assert.equal(paints,6,'exactly one render per click while reads are pending');
  const resolve=(suffix,players,extra={})=>pending.get('/api/clubs/IT-1/roster'+suffix)({ok:true,json:async()=>({clubKey:'IT-1',count:players.length,players,...extra})});
- resolve('/contracts',[]);resolve('/stats',[],{season:1,competitions:[]});
+ resolve('/contracts?denomination=arc2',[],{arcDenomination:'arc-denomination-v2'});resolve('/stats',[],{season:1,competitions:[]});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(paints,6,'offscreen results never repaint the current view');
  assert.equal(controller.snapshot().source,'loading');
- resolve('',[{id:1,display_name:'Test Player',nationality:'ITA',primary_position:'CM'}]);
+ resolve('?denomination=arc2',[{id:1,display_name:'Test Player',nationality:'ITA',primary_position:'CM'}],{arcDenomination:'arc-denomination-v2'});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(paints,7);assert.equal(controller.snapshot().source,'ready');
  switchTo('contracts');assert.equal(controller.snapshot().count,0);assert.equal(paints,8);
