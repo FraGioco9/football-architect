@@ -51,6 +51,10 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     res.writeHead(200,{'Content-Type':'application/json'});
     res.end(JSON.stringify({clubKey:'IT-1',season:1,competitions:['IT-1','int-1'],count:1,players:[{id:1001,display_name:'Fixture Player',nationality:'ITA',primary_position:'CM',stats:{appearances:2,starts:1,subAppearances:1,minutes:110,goals:1,assists:null,cleanSheets:null,yellowCards:1,redCards:null,ratedAppearances:0,averageRating:null,goalsAssistsPer90:null},competitionStats:{'IT-1':{appearances:1,starts:1,subAppearances:0,minutes:90,goals:1,assists:0,cleanSheets:null,yellowCards:1,redCards:0,ratedAppearances:1,averageRating:7.15,goalsAssistsPer90:1},'int-1':{appearances:1,starts:0,subAppearances:1,minutes:20,goals:0,assists:null,cleanSheets:null,yellowCards:null,redCards:null,ratedAppearances:0,averageRating:null,goalsAssistsPer90:null}}}]}));return;
    }
+   if(path==='/api/clubs/IT-1/roster/contracts'){
+    res.writeHead(200,{'Content-Type':'application/json'});
+    res.end(JSON.stringify({clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Fixture Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,contract:{expiresSeason:2,currentSeasonalSalaryArc:125,representation:{kind:'ai',username:null}}}]}));return;
+   }
    if(path==='/api/clubs/IT-1/roster'&&holdRosterResponse){blockedRosterResponses.push(res);return;}
    if(path==='/api/clubs/IT-1/roster'&&mockEmptyRoster){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({schemaVersion:1,clubKey:'IT-1',count:0,players:[]}));return;}
    if(path==='/api/clubs/IT-1/roster'&&mockReadyRoster){
@@ -1203,7 +1207,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     await wait("location.search==='?view=info'&&document.querySelector('.club-roster[aria-busy=false]')!==null");
     assert.equal(await run("document.querySelector('.club-roster-tabs [aria-selected=true]')?.textContent"),'Info');
     assert.equal(await run("document.querySelector('.club-roster-tabs [data-club-roster-view=info]')?.getAttribute('href')"),'/clubs/it/1/roster?view=info');
-    assert.deepEqual(await run("[...document.querySelectorAll('.club-roster-tabs a')].map(a=>a.dataset.clubRosterView)"),['info','stats','attributes']);
+    assert.deepEqual(await run("[...document.querySelectorAll('.club-roster-tabs a')].map(a=>a.dataset.clubRosterView)"),['info','stats','attributes','contracts']);
     for(const width of [320,390]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:true});
      assert.ok(await run("document.querySelector('.club-roster-tabs').scrollWidth<=document.querySelector('.club-roster-tabs').clientWidth+1"));
@@ -1221,10 +1225,15 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     assert.equal(statsLayout.cellColor,statsLayout.theme==='light'?'rgb(212, 235, 221)':'rgb(38, 71, 62)');
     for(const width of [320,390,1440]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width!==1440});
-     for(const view of ['attributes','stats']){
+     for(const view of ['info','contracts','attributes','stats']){
       await run("document.querySelector('[data-club-roster-view="+view+"]').click()");
-      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode="+view+"]')!==null");
-      const layout=await run("(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();const row=rect('.club-roster-view-row'),tabs=rect('.club-roster-tabs'),control=rect('[data-club-roster-control]'),count=rect('.club-roster-count');return {centerOffset:(control.left+control.right-row.left-row.right)/2,gap:count.left-control.right,top:tabs.top-row.top,belowTabs:control.top-tabs.bottom,countRight:row.right-count.right}})()");
+      const mode=view==='info'?'overview':view;
+      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode="+mode+"] tbody .club-roster-player-link')!==null");
+      const bottomGap=await run("(()=>{const row=document.querySelector('.club-roster-view-row'),bottom=Math.max(...[...row.children].map(el=>el.getBoundingClientRect().bottom));return document.querySelector('.club-roster-table-scroll').getBoundingClientRect().top-bottom})()");
+      assert.ok(Math.abs(bottomGap-4)<1,'all-view control/table gap is 4px at '+width+'/'+view+': '+bottomGap);
+      if(view==='info'||view==='contracts')continue;
+      const layout=await run("(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();const row=rect('.club-roster-view-row'),tabs=rect('.club-roster-tabs'),control=rect('[data-club-roster-control]'),count=rect('.club-roster-count');return {centerOffset:(control.left+control.right-row.left-row.right)/2,gap:count.left-control.right,top:tabs.top-row.top,belowTabs:control.top-tabs.bottom,countRight:row.right-count.right,tableGap:rect('.club-roster-table-scroll').top-control.bottom}})()");
+      assert.ok(Math.abs(layout.tableGap-4)<1,'dropdown/table spacing is 4px at '+width+'/'+view+': '+layout.tableGap);
       if(width===1440)assert.equal(layout.gap,12,'desktop dropdown spacing stays consistent');
       else{
        assert.ok(Math.abs(layout.centerOffset)<1,'mobile dropdown is centered at '+width+'/'+view);
@@ -1273,20 +1282,57 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     await run("document.querySelector('[data-club-roster-sort=positions]').click()");
     await wait("location.search==='?view=info&sort=positions&order=desc'");
     assert.equal(await run("document.querySelector('[data-club-roster-sort=positions]').closest('th').getAttribute('aria-sort')"),'descending');
-    // The category picker remains usable while player data is pending.
+    // Before ANY deferred scripts are delivered, clicking subviews must stay in the same document.
+    for(const width of [390,1440]){
+     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
+     holdDeferred=true;
+     try{
+      await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=info'});
+      await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=contracts]')!==null&&!!window.faClubRosterPreboot");
+      const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster'),states=[];
+       for(const view of ['stats','contracts','attributes','info','attributes']){
+        panel.querySelector('[data-club-roster-view='+view+']').click();
+        states.push({active:panel.querySelector('[aria-selected=true]').dataset.clubRosterView,connected:panel.isConnected});
+       }
+       panel.querySelector('[data-club-roster-control=group] button').click();
+       panel.querySelector('[data-menu-value=mental]').click();
+       return {states,group:panel.querySelector('table').dataset.rosterGroup,search:location.search,ready:document.documentElement.dataset.clubReady};
+      })()`);
+      assert.deepEqual(preboot.states.map(s=>s.active),['stats','contracts','attributes','info','attributes']);
+      assert.ok(preboot.states.every(s=>s.connected),'same parser-time document at '+width);
+      assert.equal(preboot.group,'mental');assert.equal(preboot.search,'?view=attributes&group=mental');assert.notEqual(preboot.ready,'true');
+     }finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
+     await wait("document.documentElement.dataset.clubReady==='true'&&document.querySelector('.club-roster-table')?.dataset.rosterGroup==='mental'");
+    }
+    // Rapid subview changes must finish locally before the held roster API resolves.
     mockReadyRoster=false;
-    holdRosterResponse=true;
-    await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:900,deviceScaleFactor:1,mobile:true});
-    await visit('/clubs/it/1/roster?view=attributes&group=technical');
-    await wait("document.querySelector('.club-roster[aria-busy=true] [role=combobox]')!==null");
-    await run("document.querySelector('[data-club-roster-control=group] button').click();document.querySelector('[data-menu-value=mental]').click()");
-    await wait("location.search==='?view=attributes&group=mental'");
-    for(let i=0;i<100&&!blockedRosterResponses.length;i++)await delay(20);
-    assert.ok(blockedRosterResponses.length>=1,'club roster request held until assertions complete');
-    holdRosterResponse=false;
-    const loadedRoster={schemaVersion:1,clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Test Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,height_cm:180,preferred_foot:'right',attributes:{}}]};
-    blockedRosterResponses.splice(0).forEach(res=>{res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(loadedRoster))});
-    await wait("document.querySelector('.club-roster[aria-busy=false] [role=combobox]')?.value==='mental'");
+    for(const width of [390,1440]){
+     holdRosterResponse=true;
+     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
+     await visit('/clubs/it/1/roster?view=attributes&group=technical');
+     await wait("document.querySelector('.club-roster[aria-busy=true] [role=combobox]:not(:disabled)')!==null");
+     for(let i=0;i<100&&!blockedRosterResponses.length;i++)await delay(20);
+     assert.ok(blockedRosterResponses.length>=1,'club roster request held until assertions complete');
+     const result=await run(`(()=>{const host=document.querySelector('#club-page'),header=host.querySelector('.club-header'),tabs=host.querySelector('.club-tabs');const states=[];
+      for(const view of ['info','attributes','stats','contracts','info','attributes']){
+       host.querySelector('[data-club-roster-view='+view+']').click();
+       const panel=host.querySelector('.club-roster');
+       const row=panel.querySelector('.club-roster-view-row'),bottom=Math.max(...[...row.children].map(el=>el.getBoundingClientRect().bottom));
+       states.push({view:panel.dataset.rosterMode,active:panel.querySelector('[aria-selected=true]').dataset.clubRosterView,header:header===host.querySelector('.club-header'),tabs:tabs===host.querySelector('.club-tabs'),gap:panel.querySelector('.club-roster-table-scroll').getBoundingClientRect().top-bottom});
+      }
+      host.querySelector('[data-club-roster-control=group] button').click();host.querySelector('[data-menu-value=mental]').click();
+      return {states,group:host.querySelector('.club-roster-table').dataset.rosterGroup,busy:host.querySelector('.club-roster').getAttribute('aria-busy')};
+     })()`);
+     assert.deepEqual(result.states.map(s=>s.active),['info','attributes','stats','contracts','info','attributes']);
+     assert.deepEqual(result.states.map(s=>s.view),['overview','attributes','stats','contracts','overview','attributes']);
+     assert.ok(result.states.every(s=>s.header&&s.tabs),'no full shell rebuild at '+width);
+     assert.ok(result.states.every(s=>Math.abs(s.gap-4)<1),'all subviews keep a 4px gap during rapid switches at '+width);
+     assert.equal(result.group,'mental');assert.equal(result.busy,'true');
+     holdRosterResponse=false;
+     const loadedRoster={schemaVersion:1,clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Test Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,height_cm:180,preferred_foot:'right',attributes:{}}]};
+     blockedRosterResponses.splice(0).forEach(res=>{res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(loadedRoster))});
+     await wait("document.querySelector('.club-roster[aria-busy=false] [role=combobox]')?.value==='mental'");
+    }
     await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
     // Verified API count=0: desktop and mobile render only a localized paragraph,
     // with no subviews, player count, sort buttons, or table.
