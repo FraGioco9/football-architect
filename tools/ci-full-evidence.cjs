@@ -4,16 +4,54 @@ const requirements={
  'int24-browser-qa.yml':[['chromium','FULL coverage completed','Run loopback preview and browser checks']],
  'admin-world-checks.yml':[['Admin foundation contracts (Node 22)','FULL coverage completed','Execute smoke tests in actual local Worker runtime'],['Final local operator persistence, restart and browser lifecycle','Verify unified Admin two-season lifecycle with real local Worker and D1'],['Account UI (chromium)','FULL account coverage completed','Verify account matrix'],['Account UI (webkit)','FULL account coverage completed','Verify account matrix']]
 };
-function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha}={}){
+function planStepSuccessful(workflow,jobs){
+ const scope=workflow==='landing-checks.yml'?'head-exact':'scope';
+ return jobs.some(j=>j.name===scope&&j.conclusion==='success'&&j.steps?.some(s=>s.name==='Record exact-head dependency impact plan'&&s.conclusion==='success'));
+}
+function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=false,requirePlan=false,ongoingExcluded=false,backendExcluded=false,finalSite='full',finalBrowser='full'}={}){
  if(run.head_sha!==sha)return {state:'STALE'};
  if(run.event!=='pull_request')return {state:'IGNORED'};
  if(baseSha&&!run.pull_requests?.some(pr=>pr.number===prNumber&&pr.base.sha===baseSha&&pr.head.sha===sha))return {state:'STALE'};
  // A completed narrowed run is not FULL evidence, even if its workflow is green.
- const required=requirements[workflow];
+ const scopedBackend=workflow==='admin-world-checks.yml'&&requireOngoing&&backendExcluded&&ongoingExcluded;
+ const required=scopedBackend?requirements[workflow].map(([job,marker,execution])=>job==='Admin foundation contracts (Node 22)'?[job,marker,'Verify CI optimization safety contracts before dependency installation']:[job,marker,execution]):requirements[workflow];
  const find=name=>jobs.find(j=>j.name===name||j.name.endsWith(' / '+name));
  const markers=required.map(([name,step])=>find(name)?.steps?.find(s=>s.name===step));
  if(run.status!=='completed')return {state:'PENDING',url:run.html_url};
  if(run.conclusion!=='success')return {state:run.conclusion==='cancelled'?'CANCELLED':'FAIL',url:run.html_url};
+ if(requirePlan&&!planStepSuccessful(workflow,jobs))return {state:'MISSING',url:run.html_url};
+ if(workflow==='landing-checks.yml'&&requirePlan&&finalSite==='guide'&&baseSha&&Number.isSafeInteger(prNumber)){
+  const scope=find('head-exact'),site=find('landing');
+  const step=(job,name)=>job?.steps?.find(s=>s.name===name)?.conclusion;
+  if(step(scope,'Trusted final Site Guide selection')==='success'){
+   if(scope.conclusion!=='success'||site?.conclusion!=='success'||
+      step(scope,'Checkout trusted public policy')!=='success'||
+      step(scope,'Classify fast-safe changes')!=='success'||
+      step(site,'Site final Guide contracts')!=='success'||
+      step(site,'Site essential contracts (FAST and TARGETED)')!=='skipped'||
+      step(site,'Site contracts (full)')!=='skipped'||step(site,'FULL coverage completed')!=='skipped')
+    return {state:'MISSING',url:run.html_url};
+   return {state:'PASS',url:run.html_url,finalSite:'guide'};
+  }
+ }
+ if(workflow==='int24-browser-qa.yml'&&requirePlan&&finalBrowser==='guide'&&baseSha&&Number.isSafeInteger(prNumber)){
+  const scope=find('scope'),aggregate=find('chromium'),core=find('Browser lane (core)');
+  const step=(job,name)=>job?.steps?.find(s=>s.name===name)?.conclusion;
+  if(step(scope,'Trusted final Browser Guide selection')==='success'){
+   const lanes=jobs.filter(j=>/(?:^| \/ )Browser lane \(/.test(j.name));
+   const ok=(job,name)=>job?.conclusion==='success'&&step(job,name)==='success';
+   if(!ok(scope,'Checkout trusted public policy')||!ok(scope,'Classify fast-safe changes')||
+      !ok(scope,'Assert exact classification checkout')||!ok(scope,'Select browser lanes')||
+      step(scope,'CSS parity required')!=='skipped'||step(scope,'Visual parity required')!=='skipped'||
+      lanes.length!==1||lanes[0]!==core||
+      !ok(core,'Assert exact PR checkout')||!ok(core,'Run loopback preview and browser checks')||
+      !ok(core,'Final Guide dual-engine execution completed')||
+      !ok(aggregate,'Verify browser lane results')||!ok(aggregate,'Run loopback preview and browser checks')||
+      step(aggregate,'FULL coverage completed')!=='skipped')
+    return {state:'MISSING',url:run.html_url};
+   return {state:'PASS',url:run.html_url,finalBrowser:'guide'};
+  }
+ }
  if(markers.some(s=>s?.conclusion==='skipped'))return {state:'NARROW',url:run.html_url};
  const source=required.map(([name,step,execution])=>find(name)?.steps?.find(s=>s.name===(execution||step)));
  if(markers.every(s=>s?.conclusion==='success')&&source.some(s=>s?.conclusion==='skipped'))return {state:'REUSED',url:run.html_url};
@@ -38,7 +76,44 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha}={}){
  }
  const operator=find('Final local operator persistence, restart and browser lifecycle');
  const rehearsal=operator?.steps?.find(s=>s.name==='Execute isolated economic rehearsal');
- if(workflow==='admin-world-checks.yml'&&rehearsal){
+ if(workflow==='admin-world-checks.yml'&&requireOngoing){
+  const foundation=find('Admin foundation contracts (Node 22)');
+  const ok=(job,name)=>job?.conclusion==='success'&&job.steps?.some(s=>s.name===name&&s.conclusion==='success');
+  // Both isolated Admin access lanes execute independently of the account
+  // matrices. Their successful workflow alone is not evidence of execution.
+  for(const engine of ['chromium','webkit']){
+   const access=find('Admin access UI ('+engine+')'),account=find('Account UI ('+engine+')');
+   const skipped=(job,name)=>job?.steps?.find(s=>s.name===name)?.conclusion==='skipped';
+   if(!ok(access,'Verify dedicated Admin access and Settings isolation')||
+      !ok(access,'FULL Admin access coverage completed')||
+      !ok(access,'Verify exact head')||!ok(account,'Verify exact head')||
+      !skipped(account,'Verify dedicated Admin access and Settings isolation')||
+      !skipped(access,'Verify account matrix'))
+    return {state:'MISSING',url:run.html_url};
+  }
+  const backendSteps=['Test password and world contracts (no remote services)',
+   'Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript',
+   'Audit backend imports and cycles (read-only BE-01)'];
+  const backendMarker=ok(find('scope'),'Backend foundation excluded by trusted dependency plan');
+  if(rehearsal||!['Verify DEV operator runtime and PowerShell regressions before full rehearsal',
+   'Verify operator bootstrap, recovery and local persistence across restart'].every(name=>ok(operator,name)))
+   return {state:'MISSING',url:run.html_url};
+  if(scopedBackend){
+   const omitted=[...backendSteps,'Install pinned Worker toolchain without remote credentials','Execute smoke tests in actual local Worker runtime'];
+   if(!backendMarker||!ok(find('scope'),'Derive ongoing-world decision from trusted base')||
+      !ok(foundation,'Check current Admin and public JavaScript syntax before expensive tests')||
+      omitted.some(name=>foundation.steps?.find(s=>s.name===name)?.conclusion!=='skipped'))
+    return {state:'MISSING',url:run.html_url};
+  }else if(backendMarker||!backendSteps.every(name=>ok(foundation,name)))return {state:'MISSING',url:run.html_url};
+  const lifecycle=foundation.steps?.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap')?.conclusion;
+  const excluded=ok(find('scope'),'Ongoing-world excluded by trusted dependency plan');
+  if(lifecycle!=='success'){
+   if(!ongoingExcluded||!excluded||lifecycle!=='skipped'||!ok(find('scope'),'Derive ongoing-world decision from trusted base'))
+    return {state:'MISSING',url:run.html_url};
+   return {state:'PASS',url:run.html_url,ongoingExcluded:true,...(scopedBackend?{backendExcluded:true}:{})};
+  }
+  if(scopedBackend||excluded&&!ongoingExcluded)return {state:'MISSING',url:run.html_url};
+ }else if(workflow==='admin-world-checks.yml'&&rehearsal){
   const steps=['Verify DEV operator runtime and PowerShell regressions before full rehearsal',
    'Verify operator bootstrap, recovery and local persistence across restart'];
   if(!steps.every(name=>operator.steps.some(s=>s.name===name&&s.conclusion==='success')))return {state:'MISSING',url:run.html_url};
@@ -230,51 +305,24 @@ function selectedPublicEvidence(workflow,run,jobs,sha,prNumber,baseSha){
  return lanes.length===1&&step(job('Browser lane (core)'),'Run loopback preview and browser checks')==='success'&&
   step(aggregate,'Run loopback preview and browser checks')==='success';
 }
-async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[]}){
+async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],ongoingExcluded=false,backendExcluded=false,finalSite='full',finalBrowser='full'}){
  const rows=[];
  for(const workflow_id of Object.keys(requirements)){
   const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id,head_sha:sha,per_page:100});
   let row={workflow:workflow_id,state:'MISSING'};
   for(const run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
    const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-   if(workflow_id==='admin-world-checks.yml'&&inheritedAdmin(run,jobs,sha,prNumber,baseSha)){
-    row={workflow:workflow_id,run:run.id,state:'INHERITED',url:run.html_url};break;
-   }
-   if(selectedPublicEvidence(workflow_id,run,jobs,sha,prNumber,baseSha)){
-    row={workflow:workflow_id,run:run.id,state:'SELECTED',url:run.html_url};break;
-   }
-   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha});
-   if(workflow_id==='admin-world-checks.yml'&&value.state==='NARROW'&&baseSha){
-    const ok=(job,step)=>jobs.some(j=>j.name===job&&j.conclusion==='success'&&j.steps.some(s=>s.name===step&&s.conclusion==='success'));
-    if(ok('scope','Verified standalone test selection')&&ok('Admin foundation contracts (Node 22)','Run selected backend tests')){
-     row={workflow:workflow_id,run:run.id,state:'SELECTED',url:run.html_url};break;
-    }
-   }
+   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded,backendExcluded,finalSite,finalBrowser});
    if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
    row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,...value};break;
   }
   rows.push(row);
  }
- if(rows.some(r=>r.state==='INHERITED')){
-  // The Admin proof is authoritative only if its workflow and verifier came
-  // from main. GitHub caps the file-list API at 3000 entries.
-  if(!files.length||files.length>=3000||!files.every(f=>['added','modified'].includes(f.status)&&
-   (f.filename.startsWith('match-engine/')||f.filename==='tools/dev-standings-preview.mjs')))
-   throw Error('BLOCKED: candidate changes files outside the trusted Match Engine policy');
- }
- if(rows.some(r=>['SELECTED','ECONOMY_INHERITED'].includes(r.state))){
-  const policy=p=>p.startsWith('.github/')||p.startsWith('tools/ci-')||p==='backend/tests/prepare-persistence.test.mts';
-  if(!files.length||files.some(f=>policy(f.filename)||(f.previous_filename&&policy(f.previous_filename)))){
-   const transition=rows.some(r=>r.workflow==='admin-world-checks.yml'&&r.state==='ECONOMY_INHERITED')&&
-    !rows.some(r=>['SELECTED','INHERITED'].includes(r.state))&&(await certifyEconomicRepair({github,owner,repo,baseSha,headRef,files})||await certifyStackedRepair({github,owner,repo,baseSha,headRef,files}));
-   if(!transition)throw Error('BLOCKED: verification policy changed');
-  }
- }
  if(files.some(f=>f.filename.startsWith('match-engine/')||f.filename==='.github/workflows/match-engine-01.yml'))
   rows.push(await engineEvidence({github,owner,repo,sha,prNumber,baseSha}));
  return rows;
 }
-async function verify({github,core,context,prNumber,expected,maxWaitMs=45*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+async function verify({github,core,context,prNumber,expected,decision=null,maxWaitMs=45*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
  const {owner,repo}=context.repo;
  if(!Number.isSafeInteger(prNumber)||prNumber<1||!/^[0-9a-f]{40}$/.test(expected))throw Error('Invalid PR number or expected SHA');
  const start=now();let last='',fileBase;let files=[];
@@ -285,15 +333,18 @@ async function verify({github,core,context,prNumber,expected,maxWaitMs=45*60*100
  }
  while(true){
   const live=await current();
+  if(decision&&(!['run','skip'].includes(decision.ongoing)||(decision.backend!==undefined&&!['run','skip'].includes(decision.backend))||(decision.backend==='skip'&&decision.ongoing!=='skip')||(decision.finalSite!==undefined&&!['full','guide'].includes(decision.finalSite))||(decision.finalBrowser!==undefined&&!['full','guide'].includes(decision.finalBrowser))||decision.head!==expected||decision.base!==live.base.sha))
+   throw Error('BLOCKED: trusted plan identity changed');
   if(live.base.sha!==fileBase){
    files=await github.paginate(github.rest.pulls.listFiles,{owner,repo,pull_number:prNumber,per_page:100});
    if(files.length!==live.changed_files)throw Error('BLOCKED: incomplete candidate diff');
    fileBase=live.base.sha;
   }
-  const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files});
+  const finalAllowed=(pr,field)=>decision?.[field]==='guide'&&pr.draft===false&&!String(pr.body??'').includes('<!-- admin-world-final-verification -->');
+  const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files,ongoingExcluded:decision?.ongoing==='skip',backendExcluded:decision?.backend==='skip',finalSite:finalAllowed(live,'finalSite')?'guide':'full',finalBrowser:finalAllowed(live,'finalBrowser')?'guide':'full'});
   const summary=JSON.stringify({head:expected,rows});
   if(summary!==last){core.info(summary);last=summary;await core.summary.addHeading('Exact-head workflow evidence').addCodeBlock(summary,'json').write();}
-  if(rows.every(r=>['PASS','INHERITED','SELECTED','ECONOMY_INHERITED'].includes(r.state))){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');if(rows.some(r=>r.state!=='PASS')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
+  if(rows.every(r=>r.state==='PASS')){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');for(const field of ['finalSite','finalBrowser'])if(rows.some(r=>r[field]==='guide')&&!finalAllowed(fresh,field))throw Error('BLOCKED: final public authorization changed: '+field);if(rows.some(r=>r.ongoingExcluded||r.finalSite==='guide'||r.finalBrowser==='guide')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
   if(rows.some(r=>['FAIL','CANCELLED'].includes(r.state)))throw Error('CI evidence FAIL/CANCELLED (not an inferred product regression): '+summary);
   if(now()-start>=maxWaitMs)throw Error('BLOCKED: missing or PENDING CI evidence after observation deadline; rerun only this gate when FULL evidence is available. '+summary);
   // Missing and PENDING evidence keep this required job in progress, never PASS.
@@ -304,7 +355,7 @@ async function findReusable({github,owner,repo,sha,workflow,currentRun,prNumber,
  const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,head_sha:sha,per_page:100});
  for(const run of runs.filter(r=>r.id<Number(currentRun)&&r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
   const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-  const state=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha}).state;
+  const state=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing:workflow==='admin-world-checks.yml',requirePlan:true}).state;
   if(state==='PASS')return run.id;
   if(!['NARROW','IGNORED','STALE','REUSED'].includes(state))return null;
  }
@@ -321,8 +372,8 @@ async function mergedPublicSource({github,owner,repo,workflow,sha,before}){
  const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,event:'pull_request',head_sha:pr.head.sha,per_page:100});
  for(const run of runs.sort((a,b)=>b.id-a.id)){
   const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-  const value=evaluateRun(run,jobs,pr.head.sha,workflow,{prNumber:pr.number,baseSha:before});
-  if(value.state==='PASS'||selectedPublicEvidence(workflow,run,jobs,pr.head.sha,pr.number,before))return run.id;
+  const value=evaluateRun(run,jobs,pr.head.sha,workflow,{prNumber:pr.number,baseSha:before,requirePlan:true});
+  if(value.state==='PASS')return run.id;
   if(['FAIL','CANCELLED','PENDING'].includes(value.state))return null;
  }
  return null;

@@ -5,8 +5,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
+  workflow_call:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  group: fa-browser-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 permissions:
@@ -22,6 +23,7 @@ jobs:
       mode: ${{ steps.scope.outputs.mode }}
       area: ${{ steps.scope.outputs.area }}
       tests: ${{ steps.scope.outputs.tests }}
+      final_browser: ${{ steps.scope.outputs.final_browser }}
       reuse: ${{ steps.reuse.outputs.run_id }}
       lanes: ${{ steps.lanes.outputs.lanes }}
     steps:
@@ -39,44 +41,47 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Find certified source for reviewed public suites
-        id: certified
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' }}
-        uses: actions/github-script@v7
+      - name: Record exact-head dependency impact plan
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -o pipefail
+          node tools/ci-impact-planner.mjs > "$RUNNER_TEMP/fa-impact-plan.json"
+          node -e 'const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA||p.authority!=="shadow-only")process.exit(1)' "$RUNNER_TEMP/fa-impact-plan.json"
+          {
+            echo '### Dependency impact plan (shadow only)'
+            echo 'Current selection remains conservative; this report cannot skip jobs.'
+            echo '```json'
+            cat "$RUNNER_TEMP/fa-impact-plan.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout trusted public policy
+        if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}
+        uses: actions/checkout@v4
         with:
-          script: |
-            try {
-              const {economicSource}=require('./tools/ci-match-engine.cjs');
-              const proof=await economicSource({github,...context.repo,pr:context.payload.pull_request,workflow:'int24-browser-qa.yml'});
-              if(proof){
-                await core.summary.addHeading('Selected suites and executed source').addCodeBlock(JSON.stringify(proof),'json').write();
-                core.setOutput('base',proof.merge);
-                core.setOutput('mode',proof.mode);
-                core.setOutput('files',proof.selected.join(' '));
-              }
-            }catch(error){core.warning('No certified selection: '+error.message);}
-      - name: Certified impacted suites
-        if: ${{ steps.certified.outputs.base != '' }}
-        run: echo "Verified cumulative scope against an executed FULL source."
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: fa-trusted-public
+          persist-credentials: false
       - name: Classify fast-safe changes
         id: scope
         env:
-          CERTIFIED_MODE: ${{ steps.certified.outputs.mode }}
-          CERTIFIED_FILES: ${{ steps.certified.outputs.files }}
-          CERTIFIED_BASE: ${{ steps.certified.outputs.base }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          POLICY_ROOT: ${{ github.workspace }}/fa-trusted-public
         run: |
-          if [ "${CERTIFIED_MODE:-}" = owned-tests ]; then
-            echo mode=fast >> "$GITHUB_OUTPUT"
-            echo "tests=$CERTIFIED_FILES" >> "$GITHUB_OUTPUT"
-          elif [ -n "${CERTIFIED_BASE:-}" ]; then
-            PR_BASE_SHA="$CERTIFIED_BASE" node tools/ci-opt-01-impact.mjs >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.draft }}" = "true" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ]; then
-            node tools/ci-opt-01-impact.mjs >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ] && [ -f "$POLICY_ROOT/tools/ci-active-plan.mjs" ]; then
+            decision="$(node "$POLICY_ROOT/tools/ci-active-plan.mjs" --public)"
+            DRAFT="${{ github.event.pull_request.draft }}" DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); const draft=process.env.DRAFT==="true"; const s=draft?p.public:p.finalBrowser; const ok=p.base===process.env.PR_BASE_SHA&&p.head===process.env.PR_HEAD_SHA&&s&&Array.isArray(s.tests)&&s.tests.every(x=>typeof x==="string"&&/^tests\/[a-zA-Z0-9_.-]+\.test\.mjs$/.test(x))&&((s.mode==="fast"&&s.area===null&&!s.tests.length)||(s.mode==="targeted"&&["clubs","competitions","calendar","guide"].includes(s.area)&&s.tests.length))&&(draft||s.mode==="targeted"&&s.area==="guide"&&s.tests.includes("tests/guide.test.mjs")); console.log("mode="+(ok?s.mode:"full")); console.log("area="+(ok?(s.area||""):"")); console.log("tests="+(ok?s.tests.join(" "):"")); console.log("final_browser="+(ok&&!draft?"guide":"full"))' >> "$GITHUB_OUTPUT"
           else
             echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "Final review or main: mandatory full regression suite."
+            echo "Final review, main or missing trusted policy: mandatory full regression suite."
           fi
+      - name: Trusted final Browser Guide selection
+        if: steps.scope.outputs.final_browser == 'guide'
+        run: echo 'Trusted exact-base policy selected both Guide browser engines.'
       - name: Reuse completed exact-head FULL evidence
         id: reuse
         uses: actions/github-script@v7
@@ -152,7 +157,7 @@ jobs:
     # Lane-specific groups prevent sibling matrix jobs from serializing/cancelling each other.
     # FULL jobs remain unique to their run; obsolete narrowed jobs can be replaced.
     concurrency:
-      group: ${{ github.workflow }}-lane-${{ matrix.lane }}-${{ github.event_name == 'pull_request' && needs.scope.outputs.mode != 'full' && format('pr-{0}-{1}', github.event.pull_request.number, needs.scope.outputs.mode) || format('run-{0}', github.run_id) }}
+      group: fa-browser-lane-${{ matrix.lane }}-${{ github.event_name == 'pull_request' && needs.scope.outputs.mode != 'full' && format('pr-{0}-{1}', github.event.pull_request.number, needs.scope.outputs.mode) || format('run-{0}', github.run_id) }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && needs.scope.outputs.mode != 'full' }}
     timeout-minutes: 45
     steps:
@@ -213,7 +218,7 @@ jobs:
             # Re-run the costly TARGETED browser scenario matrix only when its
             # selector, browser fixtures or this Browser workflow change. Other
             # workflows are validated by their owners and mandatory FULL QA below.
-            if [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD -- tools/ci-opt-01-impact.mjs tools/ci-opt-01-scenarios.mjs tests/ci-opt-01-browser-smoke.mjs tests/ci-opt-01-browser-cases.mjs .github/workflows/int24-browser-qa.yml | grep -q .; then
+            if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD -- tools/ci-opt-01-impact.mjs tools/ci-opt-01-scenarios.mjs tests/ci-opt-01-browser-smoke.mjs tests/ci-opt-01-browser-cases.mjs .github/workflows/int24-browser-qa.yml | grep -q .; }; then
               # INT24 has already completed the identical Chromium compact-network
               # and player-stats checks; the preflight still executes every unique case.
               node tools/ci-run.mjs browser-selector-preflight -- node tools/ci-opt-01-scenarios.mjs --browser --after-int24
@@ -267,13 +272,16 @@ jobs:
             # Match Detail's real first-paint and independently verified match
             # timeline are covered in Chromium + WebKit when their source changes.
             # Other PRs skip this relatively heavy dual-engine test.
-            if [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD --             assets/match-detail.js assets/match-detail.css matches/_shared/index.html             templates/match-detail-content.html tests/match-first-paint-browser.mjs | grep -q .; then
+            if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD --             assets/match-detail.js assets/match-detail.css matches/_shared/index.html             templates/match-detail-content.html tests/match-first-paint-browser.mjs | grep -q .; }; then
               node tools/ci-run.mjs match-detail-dual-engine -- node tests/match-first-paint-browser.mjs
             else
               echo "Match Detail source unchanged (or not a PR); dual-engine dedicated QA not applicable."
             fi
           fi
 
+      - name: Final Guide dual-engine execution completed
+        if: ${{ needs.scope.outputs.final_browser == 'guide' && matrix.lane == 'core' && !needs.scope.outputs.reuse }}
+        run: echo 'Chromium and WebKit Guide checks completed on exact HEAD.'
       - name: Upload screenshots and server log
         if: always() && needs.scope.outputs.mode != 'fast'
         uses: actions/upload-artifact@v4

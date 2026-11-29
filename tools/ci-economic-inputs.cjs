@@ -6,7 +6,7 @@ const {mkdtempSync,mkdirSync,symlinkSync,rmSync}=require('node:fs');
 const {tmpdir}=require('node:os');
 const {join,resolve}=require('node:path');
 const inputs=['backend/src','backend/migrations','backend/catalogues','backend/tools','backend/package.json',
- 'backend/package-lock.json','backend/tsconfig.json','backend/wrangler.toml','backend/tests/prepare-persistence.test.mts',
+ 'backend/package-lock.json','backend/tsconfig.json','backend/wrangler.toml','backend/tests/opening-world-full-rehearsal.mts',
  'backend/tests/fixtures','data','tools/world-bootstrap-791','assets/competition-rewards.mjs','assets/routes-registry.mjs',
  'assets/sporting-contract.js','assets/world-calendar-model.js','tools/match-first-paint.mjs','assets/match-references.mjs',
  'assets/match-public-context.mjs','assets/match-scoreboard-themes.mjs','assets/public-image-urls.mjs','docs/architecture',
@@ -19,8 +19,8 @@ async function run(){
   execFileSync('tar',['-xf',archive,'-C',tree]);
   symlinkSync(resolve('backend/node_modules'),join(tree,'backend/node_modules'),'dir');
   const child=spawn(process.execPath,['--experimental-strip-types','--test','--test-reporter=tap',
-   '--test-name-pattern=^opening world end-to-end:', 'tests/prepare-persistence.test.mts'],
-   {cwd:join(tree,'backend'),stdio:['ignore','pipe','inherit']});
+   '--test-name-pattern=^opening world end-to-end:', 'tests/opening-world-full-rehearsal.mts'],
+   {cwd:join(tree,'backend'),env:{...process.env,FA_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'},stdio:['ignore','pipe','inherit']});
   const closed=once(child,'close');let executed=false;
   for await(const line of createInterface({input:child.stdout})){
    console.log(line);

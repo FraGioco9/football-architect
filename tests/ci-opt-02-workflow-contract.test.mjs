@@ -6,9 +6,9 @@ const workflow=readFileSync(new URL('../.github/workflows/admin-world-checks.yml
 const count=(needle)=>workflow.split(needle).length-1;
 
 test('CI-OPT-02 keeps exact-head, secure checkout and conservative production boundaries',()=>{
- assert.ok(count('ref: ${{ github.event.pull_request.head.sha }}')>=2);
+ assert.ok(count('ref: ${{ github.event.pull_request.head.sha || github.sha }}')>=2);
  assert.ok(count('persist-credentials: false')>=2);
- assert.ok(count('EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}')>=2);
+ assert.ok(count('EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}')>=2);
  assert.match(workflow,/cancel-in-progress:.*github\.event\.action == 'synchronize'/);
  assert.match(workflow,/contents: read/);
  assert.doesNotMatch(workflow,/wrangler deploy|--remote|remote = true/);
@@ -21,11 +21,12 @@ test('CI-OPT-02 keeps full Worker, operator, migration and browser final gates',
  assert.match(workflow,/tests\/admin-settings-browser\.mjs/);
  assert.match(workflow,/run: .*node --experimental-strip-types tests\/admin-world-lifecycle-runner\.mts/);
  assert.match(workflow,/operator-final:/);
- assert.match(workflow,/admin-world-final-verification/);
+ assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
 });
 test('CI-OPT-02 avoids duplicate historical Vitest and protects cached installs',()=>{
  assert.equal(count('npx vitest run tests/admin-end-season-transition-runtime.test.ts'),0);
- assert.equal(count('npm --prefix backend test\n'),1);
+ assert.equal(count('npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts'),1);
+ assert.equal(count('npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts'),1);
  assert.ok(count('cache-dependency-path: backend/package-lock.json')>=2);
  assert.ok(count('npm --prefix backend ci --prefer-offline --no-audit --no-fund')>=2);
  assert.match(workflow,/playwright-chromium-1\.58\.2/);
@@ -57,7 +58,9 @@ test('explicit final verification on a Draft PR opts Site and Browser into full 
   assert.match(classifier,/github\.event_name.*pull_request/);
   assert.match(classifier,/github\.event\.pull_request\.draft/);
   assert.ok(classifier.includes("contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->')"),path);
-  assert.match(classifier,/node tools\/ci-opt-01-impact\.mjs/);
+  assert.match(classifier,/node "\$POLICY_ROOT\/tools\/ci-active-plan\.mjs" --public/);
+  assert.match(source,/Checkout trusted public policy/);
+  assert.doesNotMatch(classifier,/node tools\/ci-opt-01-impact\.mjs/);
   assert.match(classifier,/mode=full/);
  }
 });
@@ -102,17 +105,56 @@ test('pinned Playwright containers trust only exact checkout workspace for git o
 });
 
 
-test('Admin economic source discovery includes internal stacked PRs but retains same-repository trust',()=>{
- const step=workflow.split('      - name: Find certified economic source for unchanged test inputs')[1]?.split('      - name:')[0];
- assert.ok(step);
- assert.match(step,/head\.repo\.full_name == github\.repository/);
- assert.match(step,/base\.repo\.full_name == github\.repository/);
- assert.doesNotMatch(step,/base\.ref == 'main'/);
- assert.match(step,/economicSource\(/);
+test('CI-ARCH-01 Admin transition does not consult historical bootstrap receipts',()=>{
+ assert.doesNotMatch(workflow,/economicSource\(|steps\.economic|ci-economic-inputs\.cjs|Execute isolated economic rehearsal/);
+ assert.match(workflow,/echo 'mode=full'/);
+ assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
 });
 
+test('CI-ARCH-01 separates the exceptional full opening from ordinary operator tests',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const standard=read('backend/tests/prepare-persistence.test.mts');
+ const manual=read('backend/tests/opening-world-full-rehearsal.mts');
+ const archive=read('tools/ci-economic-inputs.cjs');
+ const packageScripts=JSON.parse(read('backend/package.json')).scripts;
+ const inventory=JSON.parse(read('tools/ci-test-ownership.json')).tests;
+ assert.match(standard,/committed prepare and idempotency outcome survive/);
+ assert.match(standard,/opening world local plan and receipts survive/);
+ assert.doesNotMatch(standard,/opening world end-to-end:|rehearsePublishedLifecycle|opening-world-full-rehearsal/);
+ assert.match(manual,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL!==\x27[1]\x27/);
+ assert.match(manual,/opening world end-to-end: audited 150 \+ 6250/);
+ assert.match(manual,/await rehearsePublishedLifecycle\(/);
+ assert.equal(inventory['backend/tests/opening-world-full-rehearsal.mts'],'manual');
+ assert.doesNotMatch(packageScripts['test:operator'],/opening-world-full-rehearsal/);
+ assert.match(archive,/backend\/tests\/opening-world-full-rehearsal\.mts/);
+ assert.match(archive,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'/);
+ // The historical tool is available only through explicit manual invocation.
+ assert.doesNotMatch(workflow,/Execute isolated economic rehearsal|ci-economic-inputs\.cjs/);
+ assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
+});
 
-test('stacked CI policy transition fails closed rather than repeating the rehearsal when proof is missing',()=>{
- assert.match(workflow,/PR_HEAD_REF.*ci\/stacked-economic-evidence/);
- assert.match(workflow,/BLOCKED: stacked policy transition lacks certified economic evidence/);
+test('CI-ARCH-01 first active decision comes from the trusted base and defaults to full lifecycle',()=>{
+ assert.match(workflow,/Checkout trusted base policy/);
+ assert.match(workflow,/base-policy-not-yet-installed/);
+ assert.match(workflow,/node "\$POLICY_ROOT\/tools\/ci-active-plan\.mjs"/);
+ assert.match(workflow,/needs\.scope\.outputs\.ongoing != 'skip'/);
+ assert.match(workflow,/Ongoing-world excluded by trusted dependency plan/);
+});
+
+test('public workflows no longer search historical economic receipts',()=>{
+ for(const path of ['landing-checks.yml','int24-browser-qa.yml']){
+  const source=readFileSync(new URL('../.github/workflows/'+path,import.meta.url),'utf8');
+  assert.doesNotMatch(source,/economicSource\(|steps\.certified|CERTIFIED_BASE|Certified impacted suites/);
+  assert.match(source,/Record exact-head dependency impact plan/);
+ }
+});
+
+test('reviewed backend exclusion retains syntax, safety, operator integration and both account engines',()=>{
+ assert.match(workflow,/Backend foundation excluded by trusted dependency plan/);
+ for(const name of ['Test password and world contracts','Verify D1-compatible SQLite migration','Install pinned Worker toolchain without remote credentials','Typecheck backend','Audit backend imports','Execute smoke tests in actual local Worker runtime']){
+  const block=workflow.split('      - name: '+name)[1]?.split('      - name:')[0];
+  assert.match(block,/needs\.scope\.outputs\.backend != 'skip'/,name);
+ }
+ const operator=workflow.split('\n  operator-final:')[1];
+ assert.doesNotMatch(operator,/outputs\.backend/);
 });
