@@ -169,21 +169,47 @@ test('reviewed closed unit inputs are bilateral, exact and never remove required
  assert.deepEqual(select(plan,{...report,status:'full'}),[]);
 });
 
-test('pinned historical public replay is read-only, requires exact reviewed partition, rejects bad evidence',async()=>{
+test('pinned historical public replay verifies crest partitions and the real Player FULL veto',async()=>{
  const {historyCases,replayHistory}=await import('../tools/ci-public-history.mjs');
+ const {domains}=await import('../tools/ci-impact-planner.mjs');
  for(const [name,c] of Object.entries(historyCases)){
+  const blocked=c.mode==='full';
   const plan=opts=>{
    assert.deepEqual(opts,{base:c.base,head:c.head,requireCheckout:false});
-   return {base:c.base,head:c.head,mode:'scoped',areas:[c.area],changes:Array.from({length:c.files},(_,i)=>entry('assets/fixture-'+i+'.js')),selected:[],excluded:[]};
+   return {base:c.base,head:c.head,mode:c.mode,areas:blocked?[]:[c.area],
+    changes:(c.paths??Array.from({length:c.files},(_,i)=>'assets/fixture-'+i+'.js')).map(p=>entry(p)),
+    selected:blocked?domains.map(domain=>({domain,reason:'backend-consumer-boundary-unverified'})):[],excluded:[]};
   };
   const required=Array.from({length:c.siteFiles},(_,i)=>'tests/fixture-'+i+'.test.mjs');
-  const report={authority:'shadow-only',status:'candidate',area:c.area,required,candidate:required.slice(0,-1).map(test=>({test})),pendingReview:[{test:required.at(-1)}],reviewedClosedInputs:[{test:required.at(-1)}]};
-  const result=replayHistory(name,{plan,inventory:()=>report});
-  assert.equal(result.authority,'shadow-only');assert.equal(result.inventory.required.length,c.siteFiles);
-  assert.throws(()=>replayHistory(name,{plan:opts=>({...plan(opts),head:c.base}),inventory:()=>report}),/boundary unavailable/);
-  assert.throws(()=>replayHistory(name,{plan,inventory:()=>({...report,status:'unavailable'})}),/inventory unavailable/);
-  assert.throws(()=>replayHistory(name,{plan,inventory:()=>({...report,pendingReview:[]})}),/Incomplete historical/);
-  assert.throws(()=>replayHistory(name,{plan,inventory:()=>({...report,reviewedClosedInputs:[{test:required[0]}]})}),/Incomplete historical/);
+  const report={authority:'shadow-only',status:blocked?'full':'candidate',area:blocked?null:c.area,
+   reason:blocked?'no-reviewed-public-candidate':'candidate',required,
+   candidate:(blocked?required:required.slice(0,-1)).map(test=>({test})),
+   pendingReview:blocked?[]:[{test:required.at(-1)}],
+   ...(blocked?{}:{reviewedClosedInputs:[{test:required.at(-1)}]})};
+  const seen=[];
+  const hasPreviewConsumer=ref=>{seen.push(ref);return true;};
+  const opts={plan,inventory:()=>report,hasPreviewConsumer};
+  const result=replayHistory(name,opts);
+  assert.equal(result.authority,'shadow-only');assert.equal(result.mode,c.mode);
+  assert.equal(result.inventory.required.length,c.siteFiles);
+  assert.deepEqual(seen,blocked?[c.base,c.head]:[]);
+  assert.throws(()=>replayHistory(name,{...opts,plan:o=>({...plan(o),head:c.base})}),/boundary unavailable/);
+  assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,status:'unavailable'})}),/inventory unavailable/);
+  if(blocked){
+   assert.equal(result.veto.consumer,'backend/src/preview.ts');
+   assert.equal(result.inventory.candidate.length,c.siteFiles);
+   assert.deepEqual(result.inventory.reviewedClosedInputs,[]);
+   for(const ref of [c.base,c.head])assert.throws(()=>replayHistory(name,{...opts,hasPreviewConsumer:r=>r!==ref}),/boundary unavailable/);
+   assert.throws(()=>replayHistory(name,{...opts,plan:o=>({...plan(o),selected:domains.map(domain=>({domain,reason:'exact-input-verification-failed'}))})}),/boundary unavailable/);
+   assert.throws(()=>replayHistory(name,{...opts,plan:o=>({...plan(o),changes:plan(o).changes.map((x,i)=>i?x:entry('assets/wrong.js'))})}),/boundary unavailable/);
+   assert.throws(()=>replayHistory(name,{...opts,plan:o=>({...plan(o),excluded:[{domain:'ongoing-world'}]})}),/boundary unavailable/);
+   assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,candidate:report.candidate.slice(1)})}),/Incomplete historical/);
+   assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,reviewedClosedInputs:[{test:required[0]}]})}),/inventory unavailable/);
+  }else{
+   assert.equal(result.veto,null);
+   assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,pendingReview:[]})}),/Incomplete historical/);
+   assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,reviewedClosedInputs:[{test:required[0]}]})}),/Incomplete historical/);
+  }
  }
  assert.throws(()=>replayHistory('unknown'),/Unknown historical/);
 });

@@ -75,7 +75,7 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          changed="$(git diff --name-only "$PR_BASE_SHA"...HEAD -- tools/ci-public-history.mjs tools/ci-public-inventory.mjs tools/ci-impact-planner.mjs tools/ci-match-engine.cjs)"
+          changed="$(git diff --name-only "$PR_BASE_SHA"...HEAD -- tools/ci-public-history.mjs tools/ci-public-inventory.mjs tools/ci-impact-planner.mjs tools/ci-match-engine.cjs tools/ci-selected.mjs tools/ci-test-ownership.json .github/workflows/landing-checks.yml)"
           if [ -n "$changed" ]; then echo 'run=true' >> "$GITHUB_OUTPUT"; fi
       - name: Checkout pinned historical Player fixture
         if: steps.historical.outputs.run == 'true'
@@ -94,7 +94,7 @@ jobs:
           done
           (cd fa-historical-player && node "$GITHUB_WORKSPACE/tools/ci-public-history.mjs" player-838) > "$RUNNER_TEMP/fa-ci-artifacts/history-player-838.json"
           for case in player-838 crest-834 crest-pt4; do
-            node -e 'const r=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); const i=r.inventory; console.log(JSON.stringify({case:r.case,base:r.base,head:r.head,required:i.required.length,candidate:i.candidate.length,pending:i.pendingReview.length,closed:i.reviewedClosedInputs.map(x=>x.test)}))' "$RUNNER_TEMP/fa-ci-artifacts/history-$case.json"
+            node -e 'const r=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); const i=r.inventory; console.log(JSON.stringify({case:r.case,base:r.base,head:r.head,mode:r.mode,veto:r.veto,required:i.required.length,candidate:i.candidate.length,pending:i.pendingReview.length,closed:i.reviewedClosedInputs.map(x=>x.test)}))' "$RUNNER_TEMP/fa-ci-artifacts/history-$case.json"
           done
       - name: Checkout trusted public policy
         if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}
