@@ -5,6 +5,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
+  workflow_call:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
@@ -174,8 +175,10 @@ jobs:
       - name: Site contracts (full)
         if: ${{ (needs.head-exact.outputs.mode == 'full') && !needs.head-exact.outputs.reuse }}
         run: |
-          if git diff --name-only "${{ github.event.pull_request.base.sha || github.event.before }}"...HEAD -- tools/ci-opt-01-node-review.json | grep -q .; then
-            node tools/ci-run.mjs 1-landing-checks -- node tools/ci-opt-01-node-runner.mjs --benchmark
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_EVENT_NAME" = push ]; then
+            if git diff --name-only "${{ github.event.pull_request.base.sha || github.event.before }}"...HEAD -- tools/ci-opt-01-node-review.json | grep -q .; then
+              node tools/ci-run.mjs 1-landing-checks -- node tools/ci-opt-01-node-runner.mjs --benchmark
+            fi
           fi
           node tools/ci-run.mjs 2-landing-checks -- node tools/ci-opt-01-node-runner.mjs
       - name: Site essential contracts (FAST and TARGETED)

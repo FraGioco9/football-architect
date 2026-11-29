@@ -3,9 +3,10 @@ name: Admin World foundation checks
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  workflow_call:
 
 concurrency:
-  group: admin-world-${{ github.event.pull_request.number }}
+  group: admin-world-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 permissions:
   actions: read
@@ -23,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -49,18 +50,20 @@ jobs:
       - name: Classify Admin impact on exact HEAD
         id: scope
         run: |
-          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           node tools/ci-discovery.mjs
           # CI-ARCH-01 transition: keep all Admin coverage until the unified planner is verified.
           echo 'mode=full' >> "$GITHUB_OUTPUT"
 
       - name: Checkout trusted base policy
+        if: ${{ github.event_name == 'pull_request' }}
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: fa-trusted-base
           persist-credentials: false
       - name: Derive ongoing-world decision from trusted base
+        if: ${{ github.event_name == 'pull_request' }}
         id: active
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -86,6 +89,7 @@ jobs:
         run: echo 'The trusted plan excludes pure backend foundation tests; account and operator integration still execute.'
 
       - name: Reuse completed exact-head FULL evidence
+        if: ${{ github.event_name == 'pull_request' }}
         id: reuse
         uses: actions/github-script@v7
         with:
@@ -105,11 +109,11 @@ jobs:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify exact head
         env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Discover test ownership before expensive checks
         run: node tools/ci-discovery.mjs
@@ -194,11 +198,11 @@ jobs:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify exact head
         env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           # Checkout ownership differs in the pinned Playwright job container.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -257,11 +261,11 @@ jobs:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify exact head
         env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Discover test ownership before expensive checks
         run: node tools/ci-discovery.mjs

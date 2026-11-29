@@ -58,6 +58,7 @@ for(const workflow of workflows){
    ['pull_request','true',base,'full',true],
    ['pull_request','false',base,'full',false],
    ['push','', '', 'full',false],
+   ['schedule','', '', 'full',false],
    ['pull_request','true','invalid','full',false]
   ]){
    writeFileSync(output,'');
