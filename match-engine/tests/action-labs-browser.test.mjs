@@ -548,14 +548,19 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
     "document.querySelector('#me-inline-side-options [data-value=\""+side+"\"]').click();"+
     "for(let n=0;n<120;n++)document.getElementById('step').click();"+
     "const el=id=>document.getElementById(id);"+
-    "const before={label:el('preset-value').textContent,tick:el('tick').textContent,"+
+    "const metrics=()=>Array.from(el('me-active-metrics').querySelectorAll('dd'),x=>x.textContent);"+
+    "const performed=()=>Array.from(el('me-performed-rows').rows,x=>({player:x.dataset.player,tick:Number(x.dataset.tick),kind:x.dataset.action}));"+
+    "el('me-observation-details').open=true;"+
+    "const before={metrics:metrics(),performed:performed(),label:el('preset-value').textContent,tick:el('tick').textContent,"+
      "side:el('me-inline-side').value,readout:el('me-inline-observation').textContent,"+
      "rows:[...el('me-decisions-panel').querySelectorAll('.me-decision-row')].map(x=>x.textContent),"+
      "variation:el('me-inline-variant-display').textContent,"+
      "popup:el('action-labs-dialog').open};"+
     "el('reset').click();"+
+    "const reset={metrics:metrics(),performed:performed(),tick:el('tick').textContent};"+
     "el('step').click();"+
-    "return {before,after:{tick:el('tick').textContent,"+
+    "el('me-observation-details').open=false;"+
+    "return {before,reset,after:{tick:el('tick').textContent,"+
      "readout:el('me-inline-observation').textContent,"+
      "rows:[...el('me-decisions-panel').querySelectorAll('.me-decision-row')].map(x=>x.textContent)}};})()");
    assert.equal(chosen.before.label,'Carry · '+phase[0].toUpperCase()+phase.slice(1));
@@ -563,6 +568,15 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    assert.match(chosen.before.tick,/^Tick 120 /);
    assert.equal(chosen.before.variation,'01 / 30');
    assert.equal(chosen.before.popup,false);
+   assert.equal(chosen.before.metrics.length,6);
+   const carries=chosen.before.performed.filter(e=>e.kind==='carry');
+   assert.ok(carries.length>0,'real effective touches in '+phase+' '+side);
+   assert.equal(Number(chosen.before.metrics[2]),carries.length);
+   assert.equal(new Set(carries.map(e=>e.player+'|'+e.tick)).size,carries.length);
+   assert.ok(carries.every(e=>e.player===side+'-10'&&Number.isInteger(e.tick)&&e.tick>0&&e.tick<=120));
+   assert.match(chosen.reset.tick,/^Tick 0 /);
+   assert.equal(chosen.reset.performed.length,0);
+   assert.equal(Number(chosen.reset.metrics[2]),0);
    assert.match(chosen.before.readout,/1 real physical player/);
    assert.match(chosen.before.readout,/source events \d+\b/);
    assert.match(chosen.before.readout,new RegExp('phase '+phase.toUpperCase()+' \\(locked\\)'));
