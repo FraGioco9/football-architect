@@ -183,7 +183,7 @@ test('CI-OPT-06: Match Engine checks only engine changes, never generic DEV prev
  assert.ok(triggers.includes('.github/workflows/match-engine-01.yml'));
  for(const unrelated of ['dev-standings-preview','ci-test-ownership','assets/'])
    assert.ok(!triggers.includes(unrelated),unrelated);
- assert.ok(me.includes('ref: ${{ github.event.pull_request.head.sha }}'));
+ assert.ok(me.includes('ref: ${{ github.event.pull_request.head.sha || github.sha }}'));
  for(const mandatory of ['npm --prefix match-engine test','match-engine/tests/lab-viewport-browser.test.mjs',
    'npm --prefix match-engine run bench'])
    assert.ok(me.includes(mandatory),mandatory);

@@ -940,3 +940,14 @@ test('weekly FULL regression uses same-commit canonical workflows and is never P
  for(const event of ['schedule','workflow_dispatch','workflow_call'])
   assert.equal(evaluateRun(run({event}),jobs('landing-checks.yml'),sha,'landing-checks.yml').state,'IGNORED');
 });
+
+test('reusable FULL workflows never share caller workflow concurrency keys',()=>{
+ const prefixes=new Set();
+ for(const file of ['landing-checks.yml','int24-browser-qa.yml','admin-world-checks.yml']){
+  const source=readFileSync('.github/workflows/'+file,'utf8');
+  const group=source.split('\n').find(line=>/^  group: /.test(line));
+  assert.ok(group,file);assert.doesNotMatch(group,/github\.workflow/);
+  const prefix=group.split('group: ')[1].split('$')[0];
+  assert.ok(prefix&&!prefixes.has(prefix),file);prefixes.add(prefix);
+ }
+});

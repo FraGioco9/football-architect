@@ -281,3 +281,15 @@ test('scope selects only relevant parity lanes and rejects an invalid base',()=>
  assert.equal(browserCommands({lane:'css',css:false}).calls[0].command,'tests/clean-ui-03-css-parity.mjs');
  assert.equal(browserCommands({lane:'visual',css:false}).calls[0].command,'tests/fe-01-visual-parity.mjs');
 }));
+
+test('scheduled and manual FULL execute selector and Match Detail journeys without a PR base',()=>{
+ for(const event of ['schedule','workflow_dispatch']){
+  const {result,calls}=browserCommands({event,base:'',lane:'core'});
+  assert.equal(result.status,0,result.stderr);
+  const commands=calls.map(x=>x.command);
+  assert.ok(commands.includes('tests/int24-browser-qa.mjs'));
+  assert.ok(commands.includes('tools/ci-opt-01-scenarios.mjs --browser --after-int24'));
+  assert.ok(commands.includes('tests/match-first-paint-browser.mjs'));
+  assert.ok(!commands.includes('tests/clean-ui-03-css-parity.mjs'));
+ }
+});

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   workflow_call:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  group: fa-browser-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 permissions:
@@ -143,7 +143,7 @@ jobs:
     # Lane-specific groups prevent sibling matrix jobs from serializing/cancelling each other.
     # FULL jobs remain unique to their run; obsolete narrowed jobs can be replaced.
     concurrency:
-      group: ${{ github.workflow }}-lane-${{ matrix.lane }}-${{ github.event_name == 'pull_request' && needs.scope.outputs.mode != 'full' && format('pr-{0}-{1}', github.event.pull_request.number, needs.scope.outputs.mode) || format('run-{0}', github.run_id) }}
+      group: fa-browser-lane-${{ matrix.lane }}-${{ github.event_name == 'pull_request' && needs.scope.outputs.mode != 'full' && format('pr-{0}-{1}', github.event.pull_request.number, needs.scope.outputs.mode) || format('run-{0}', github.run_id) }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && needs.scope.outputs.mode != 'full' }}
     timeout-minutes: 45
     steps:
@@ -204,7 +204,7 @@ jobs:
             # Re-run the costly TARGETED browser scenario matrix only when its
             # selector, browser fixtures or this Browser workflow change. Other
             # workflows are validated by their owners and mandatory FULL QA below.
-            if [ "${{ github.event_name }}" = "schedule" ] || { [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD -- tools/ci-opt-01-impact.mjs tools/ci-opt-01-scenarios.mjs tests/ci-opt-01-browser-smoke.mjs tests/ci-opt-01-browser-cases.mjs .github/workflows/int24-browser-qa.yml | grep -q .; }; then
+            if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD -- tools/ci-opt-01-impact.mjs tools/ci-opt-01-scenarios.mjs tests/ci-opt-01-browser-smoke.mjs tests/ci-opt-01-browser-cases.mjs .github/workflows/int24-browser-qa.yml | grep -q .; }; then
               # INT24 has already completed the identical Chromium compact-network
               # and player-stats checks; the preflight still executes every unique case.
               node tools/ci-run.mjs browser-selector-preflight -- node tools/ci-opt-01-scenarios.mjs --browser --after-int24
@@ -258,7 +258,7 @@ jobs:
             # Match Detail's real first-paint and independently verified match
             # timeline are covered in Chromium + WebKit when their source changes.
             # Other PRs skip this relatively heavy dual-engine test.
-            if [ "${{ github.event_name }}" = "schedule" ] || { [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD --             assets/match-detail.js assets/match-detail.css matches/_shared/index.html             templates/match-detail-content.html tests/match-first-paint-browser.mjs | grep -q .; }; then
+            if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD --             assets/match-detail.js assets/match-detail.css matches/_shared/index.html             templates/match-detail-content.html tests/match-first-paint-browser.mjs | grep -q .; }; then
               node tools/ci-run.mjs match-detail-dual-engine -- node tests/match-first-paint-browser.mjs
             else
               echo "Match Detail source unchanged (or not a PR); dual-engine dedicated QA not applicable."
