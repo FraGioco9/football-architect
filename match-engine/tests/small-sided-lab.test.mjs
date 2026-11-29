@@ -3051,3 +3051,35 @@ test('ME-02 loose-ball carry acquisition preserves permitted shooting approach e
   assert.equal(nativeLooseBallCarryIntent({...input,shotAllowed:true,player:{...player,y:24},ball:{...input.ball,y:24}}),true);
  }
 });
+
+test('ME-02 authenticated Sprint witness retains reachable fast ground ball, not loose or contested ball',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,other=team==='home'?'away':'home';
+  const actor={id:team+'-10',team,x:0,y:0,vx:dir*4.8,vy:0};
+  const opponent={id:other+'-2',team:other,x:dir*12,y:0,vx:0,vy:0};
+  const ids=[actor.id,opponent.id],players=[actor,opponent];
+  const ball={position:{x:dir*.65,y:0,z:.11},velocity:{x:dir*5.6,y:0,z:0}};
+  const source={tick:1,playerId:actor.id,action:'carry',appliedByRapier:true,actualPhysicsImpulseApplied:true,decisionContext:{nativeCarryTouch:{phaseProposal:{phase:'sprint',controlledTargetSpeedMps:5.8,calibratedTargetSpeedMps:5.8}}}};
+  const observe=(o,tick,change={})=>o.observe({tick,players,ball,starts:tick===1?[actor.id]:[],active:tick===1?[actor.id]:[],action:tick===1?source:null,...change});
+  const fresh=()=>createNativeBallControlObserver(ids,ids);
+  let o=fresh();assert.equal(observe(o,1).kind,'controlled');
+  assert.equal(observe(o,2).sourceTick,1);
+  assert.equal(observe(o,3,{ball:{...ball,velocity:{x:dir*6,y:0,z:0}}}).kind,'loose');
+  assert.equal(observe(o,4).kind,'loose');
+  for(const invalid of [
+   {action:null},{action:{...source,actualPhysicsImpulseApplied:false}},
+   {action:{...source,decisionContext:undefined}},
+   {action:{...source,decisionContext:{nativeCarryTouch:{phaseProposal:{phase:'moderate',controlledTargetSpeedMps:5.8,calibratedTargetSpeedMps:5.8}}}}},
+   {ball:{...ball,position:{...ball.position,x:dir*1.2}}},
+   {ball:{...ball,position:{...ball.position,y:.5}}},
+   {ball:{...ball,velocity:{x:-dir*5.6,y:0,z:0}}},
+   {ball:{...ball,position:{...ball.position,z:.5}}},
+   {players:[{...actor,vx:dir*3},opponent]},
+   {players:[actor,{...opponent,x:dir*3}]},
+   {bodyActive:[opponent.id]},
+   {starts:[actor.id,opponent.id],active:[actor.id,opponent.id]}
+  ])assert.equal(observe(fresh(),1,invalid).kind,'loose');
+  o=fresh();observe(o,1);assert.equal(observe(o,2,{active:[opponent.id]}).kind,'loose');
+  o=fresh();observe(o,1);o.clearForDeadBall(1);assert.equal(observe(o,2).kind,'loose');
+ }
+});

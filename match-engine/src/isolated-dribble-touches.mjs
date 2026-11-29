@@ -12,12 +12,23 @@ export function isOpposingDuelPair(side,actor,opponent){
   (actor.team===undefined||actor.team===side)&&(opponent.team===undefined||opponent.team===opposite(side));
 }
 // Provisional control requires a genuine carry witness and live ball geometry.
-export function observeNativeBallControl({players,ball,carryWitness,tick}={}){
+export function observeNativeBallControl({players,ball,carryWitness,tick,activePlayers=players,attackPolarity=1}={}){
  const player=players?.find(p=>p.id===carryWitness?.playerId);
  const b=ball?.position,v=ball?.velocity;
+ // Preserve the ordinary 5m/s bound. Only an already authenticated
+ // Sprint action may justify retaining control above it, up to that
+ // action's actual bounded target, in forward reachable open space.
+ const speed=Math.hypot(v?.x,v?.y);
+ const sprint=carryWitness?.sprintTargetMps;
+ const dir=player&&Number.isFinite(sprint)?attackDirection(player.team,attackPolarity):null;
+ const sprintReachable=dir!==null&&[player.vx,player.vy,b?.x,b?.y,v?.x,v?.y].every(Number.isFinite)&&
+  (b.x-player.x)*dir>=0&&Math.abs(b.y-player.y)<=.40&&v.x*dir>0&&
+  speed<=sprint&&v.x*dir-Math.max(0,player.vx*dir)<=1.05&&
+  Array.isArray(activePlayers)&&activePlayers.every(p=>p.team===player.team||
+   (Number.isFinite(p.x)&&Number.isFinite(p.y)&&hasNativeOpenCarrySpace(b,p)));
  const near=player&&b&&v&&[player.x,player.y,b.x,b.y,b.z,v.x,v.y].every(Number.isFinite)&&
   Math.abs(b.x)<52.39&&Math.abs(b.y)<33.89&&Math.hypot(player.x-b.x,player.y-b.y)<=1.15&&
-  b.z>=0.095&&b.z<=0.23&&Math.hypot(v.x,v.y)<=5;
+  b.z>=0.095&&b.z<=0.23&&(speed<=5||sprintReachable);
  const controlled=!!near&&Number.isSafeInteger(carryWitness.tick)&&carryWitness.tick<=tick;
  return Object.freeze({kind:controlled?'controlled':'loose',playerId:controlled?player.id:null,
   sourceTick:controlled?carryWitness.tick:null,officialPossession:false});
@@ -59,7 +70,15 @@ export function createNativeBallControlObserver(activeIds,outfieldIds,allowedFun
    const receiver=['pass','cross'].includes(action.action)?players.find(p=>p.id===action.recipientId&&p.team===source?.team&&p.id!==source.id&&activeIds.includes(p.id)):null;
    delivery=['pass','cross','shot'].includes(action.action)?Object.freeze({tick,playerId:action.playerId,team:source?.team,kind:action.action,
     ...(receiver?{recipientId:receiver.id}:{}),...(action.passTarget?.deliveryProfile==='lofted'?{lofted:true}:{})}):null;
-   if(action.action==='carry'&&outfieldIds.includes(action.playerId))witness={playerId:action.playerId,tick};
+   if(action.action==='carry'&&outfieldIds.includes(action.playerId)){
+    const phase=action.decisionContext?.nativeCarryTouch?.phaseProposal;
+    // This metadata comes from the applied canonical action, not the
+    // LAB requested phase. No witness can be created by movement alone.
+    const sprintTargetMps=phase?.phase==='sprint'&&Number.isFinite(phase.controlledTargetSpeedMps)&&
+     Number.isFinite(phase.calibratedTargetSpeedMps)&&phase.controlledTargetSpeedMps<=phase.calibratedTargetSpeedMps&&
+     phase.controlledTargetSpeedMps>5?phase.controlledTargetSpeedMps:null;
+    witness={playerId:action.playerId,tick,...(sprintTargetMps!==null?{sprintTargetMps}:{})};
+   }
   }
   getUpUntil=Object.fromEntries(Object.entries(getUpUntil).filter(([,until])=>until>=tick));
   shoulderByPlayer=Object.fromEntries(Object.entries(shoulderByPlayer).filter(([,impact])=>impact.balance.until>=tick));
@@ -92,7 +111,7 @@ export function createNativeBallControlObserver(activeIds,outfieldIds,allowedFun
   const keeperDistribution=!real&&candidate!==null&&!competingReleaseContact(candidate.keeperId)&&nativeKeeperDistributionAllowed(mask,candidate,{tick,priorHold:latest.keeperHold,players,activeIds})?candidate:null;
   if(keeperHold){witness=null;delivery=null;}
   if(keeperDistribution){witness=null;delivery=keeperDistribution.kind==='pass'?Object.freeze({tick,playerId:keeperDistribution.keeperId,team:keeperDistribution.team,kind:'pass',recipientId:keeperDistribution.recipientId,source:'native-keeper-grip-release'}):null;}
-  const control=observeNativeBallControl({players:participants,ball,carryWitness:witness,tick});
+  const control=observeNativeBallControl({players:participants,ball,carryWitness:witness,tick,activePlayers:players.filter(p=>activeIds.includes(p.id)),attackPolarity});
   if(control.kind==='loose')witness=null;
   latest=Object.freeze({tick,...control,delivery,getUpUntil:Object.freeze({...getUpUntil}),shoulderByPlayer:Object.freeze({...shoulderByPlayer}),lastInterventions:Object.freeze({...lastInterventions}),lastBlock,blockCount,keeperHold,keeperDistribution});
   return latest;
