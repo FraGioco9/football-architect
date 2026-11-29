@@ -18,8 +18,6 @@ jobs:
     outputs:
       mode: ${{ steps.scope.outputs.mode }}
       reuse: ${{ steps.reuse.outputs.run_id }}
-      economic: ${{ steps.economic.outputs.mode }}
-      files: ${{ steps.economic.outputs.files }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,60 +27,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Find certified economic source for unchanged test inputs
-        id: economic
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository }}
-        uses: actions/github-script@v7
-        with:
-          script: |
-            try {
-              const {economicSource} = require('./tools/ci-match-engine.cjs');
-              const proof = await economicSource({github, ...context.repo, pr: context.payload.pull_request});
-              if (proof) {
-                await core.summary.addHeading('Certified economic inputs').addRaw('Economic tests were not run on this candidate. Inherited execution evidence:').addCodeBlock(JSON.stringify(proof), 'json').write();
-                core.setOutput('source',proof.run);
-                core.setOutput('mode',proof.mode);
-                core.setOutput('files',proof.selected.join(' '));
-              }
-            } catch (error) {
-              core.warning('No proven economic source: ' + error.message);
-            }
-      - name: Verified unchanged economic scope against executed FULL source
-        if: ${{ steps.economic.outputs.mode == 'match-engine' }}
-        run: echo "Economic evidence inherited"
-      - name: Verified isolated economic inputs
-        if: ${{ steps.economic.outputs.mode == 'economic-only' }}
-        run: echo "Two-season rehearsal inherited from the execution in the scope summary."
-      - name: Verified standalone test selection
-        if: ${{ steps.economic.outputs.mode == 'owned-tests' }}
-        run: echo "Verified cumulative standalone test diff."
       - name: Classify Admin impact on exact HEAD
         id: scope
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          if [ "$PR_HEAD_REF" = ci/785-historical-economic-source ] && [ "${{ steps.economic.outputs.mode }}" != economic-only ]; then
-            echo 'BLOCKED: certified historical economic source unavailable; do not start the rehearsal.' >&2
-            exit 1
-          fi
-          if [ "$PR_HEAD_REF" = ci/stacked-economic-evidence ] && [ "${{ steps.economic.outputs.mode }}" != economic-only ]; then
-            echo 'BLOCKED: stacked policy transition lacks certified economic evidence.' >&2
-            exit 1
-          fi
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
           node tools/ci-discovery.mjs
-          if [ "${{ steps.economic.outputs.mode }}" = match-engine ]; then
-            echo 'mode=match-engine' >> "$GITHUB_OUTPUT"
-          elif [ "${{ steps.economic.outputs.mode }}" = owned-tests ]; then
-            echo mode=fast >> "$GITHUB_OUTPUT"
-          elif [ "${{ steps.economic.outputs.mode }}" = economic-only ]; then
-            echo mode=full >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.pull_request.draft }}" = "true" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ]; then
-            node tools/ci-opt-06-admin-impact.mjs >> "$GITHUB_OUTPUT"
-          else
-            echo 'mode=full' >> "$GITHUB_OUTPUT"
-          fi
+          # CI-ARCH-01 transition: keep all Admin coverage until the unified planner is verified.
+          echo 'mode=full' >> "$GITHUB_OUTPUT"
 
       - name: Reuse completed exact-head FULL evidence
         id: reuse
@@ -138,15 +89,10 @@ jobs:
         if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 3-admin-world-checks -- python3 -m unittest discover -s backend/tests -p 'test_*migration.py' -v
       - name: Install pinned Worker toolchain without remote credentials
-        if: ${{ (needs.scope.outputs.mode != 'fast' || needs.scope.outputs.files != '') && !needs.scope.outputs.reuse }}
+        if: ${{ !needs.scope.outputs.reuse }}
         run: |
           npm install -g npm@11.6.2 --no-audit --no-fund
           npm --prefix backend ci --prefer-offline --no-audit --no-fund
-      - name: Run selected backend tests
-        if: ${{ needs.scope.outputs.economic == 'owned-tests' }}
-        env:
-          SELECTED_BACKEND_TESTS: ${{ needs.scope.outputs.files }}
-        run: node tools/ci-owned-selection.cjs
       - name: Typecheck backend with pinned TypeScript
         if: ${{ (needs.scope.outputs.mode != 'fast') && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 4-admin-world-checks -- npm --prefix backend run typecheck
@@ -158,12 +104,13 @@ jobs:
       - name: PLAYER-AUTH-01 local Worker D1 security and Admin migration acceptance
         if: ${{ (needs.scope.outputs.mode == 'targeted') && !needs.scope.outputs.reuse }}
         run: node tools/ci-run.mjs 6-admin-world-checks -- npm --prefix backend run test:auth-local
-      # Explicit final-gate opt-in while the PR stays Draft/HOLD; ordinary draft pushes stay light.
-      # The complete backend test command below already includes the historical
-      # archive/season suites. Avoid running those Vitest files twice.
+      # Run the ongoing-world fixture exactly once, with independent execution evidence.
       - name: Execute smoke tests in actual local Worker runtime
         if: ${{ (needs.scope.outputs.mode == 'full') && !needs.scope.outputs.reuse }}
-        run: node tools/ci-run.mjs 7-admin-world-checks -- npm --prefix backend test
+        run: node tools/ci-run.mjs 7-admin-world-checks -- npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts
+      - name: Verify ongoing-world lifecycle without bootstrap
+        if: ${{ (needs.scope.outputs.mode == 'full') && !needs.scope.outputs.reuse }}
+        run: node tools/ci-run.mjs ongoing-world -- npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts
       - name: FULL coverage completed
         if: ${{ needs.scope.outputs.mode == 'full' }}
         run: echo 'All Admin foundation FULL checks completed; account engines have independent required jobs.'
@@ -285,13 +232,7 @@ jobs:
           node --experimental-strip-types --test --test-name-pattern='actual PowerShell client' backend/tests/operator-local.test.mts
       - name: Verify operator bootstrap, recovery and local persistence across restart
         if: ${{ !needs.scope.outputs.reuse }}
-        env:
-          FA_SEPARATE_ECONOMIC_CASE: '1'
         run: node tools/ci-run.mjs 18-admin-world-checks -- npm --prefix backend run test:operator
-      - name: Execute isolated economic rehearsal
-        if: ${{ !needs.scope.outputs.reuse && !needs.scope.outputs.economic }}
-        run: |
-          sudo unshare --net -- sh -ec 'ip link set lo up; exec sudo -u "$1" -- env PATH="$2" CI=true WRANGLER_SEND_METRICS=false node tools/ci-economic-inputs.cjs' sh "$(id -un)" "$PATH"
       - name: Cache pinned lifecycle Chromium binaries
         if: ${{ !needs.scope.outputs.reuse }}
         uses: actions/cache@v4

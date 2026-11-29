@@ -37,10 +37,32 @@ for(const workflow of Object.keys(requirements)){
   good[0].steps[0].conclusion='skipped';assert.equal(evaluateRun(run(),good,sha,workflow).state,'NARROW');
  });
 }
+function currentAdminProof(){
+ const proof=jobs('admin-world-checks.yml');
+ proof[0].steps.push(...['Test password and world contracts (no remote services)',
+  'Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript',
+  'Audit backend imports and cycles (read-only BE-01)','Verify ongoing-world lifecycle without bootstrap'].map(name=>({name,conclusion:'success'})));
+ proof.find(j=>j.name.startsWith('Final local operator')).steps.push(...['Verify DEV operator runtime and PowerShell regressions before full rehearsal',
+  'Verify operator bootstrap, recovery and local persistence across restart'].map(name=>({name,conclusion:'success'})));
+ return proof;
+}
+test('current Admin proof requires fresh ongoing-world execution and never accepts the retired rehearsal',()=>{
+ const wf='admin-world-checks.yml',proof=currentAdminProof(),check=()=>evaluateRun(run(),proof,sha,wf,{requireOngoing:true}).state;
+ assert.equal(check(),'PASS');
+ const ongoing=proof[0].steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap');
+ for(const conclusion of ['skipped','cancelled','failure']){ongoing.conclusion=conclusion;assert.equal(check(),'MISSING');}
+ ongoing.conclusion='success';
+ const operator=proof.find(j=>j.name.startsWith('Final local operator'));
+ operator.steps.push({name:'Execute isolated economic rehearsal',conclusion:'success'});
+ assert.equal(check(),'MISSING');operator.steps.pop();
+ operator.steps.find(s=>s.name==='Verify operator bootstrap, recovery and local persistence across restart').conclusion='skipped';
+ assert.equal(check(),'MISSING');
+ assert.equal(evaluateRun(run(),jobs(wf),sha,wf,{requireOngoing:true}).state,'MISSING');
+});
 function fake({stale=false,missing=false,failed=false}={}){
  let tick=0,calls=0;
  const api={pulls:{get:async()=>({data:{state:'open',head:{sha:stale&&calls++>0?'b'.repeat(40):sha,repo:{full_name:'owner/repo'}},base:{ref:'main'}}})},actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}};
- const github={rest:api,paginate:async(method,opts)=>method==='runs'?(missing||tick===0?[]:[run({id:Object.keys(requirements).indexOf(opts.workflow_id)+1,conclusion:failed?'failure':'success'})]):jobs(Object.keys(requirements)[opts.run_id-1])};
+ const github={rest:api,paginate:async(method,opts)=>method==='runs'?(missing||tick===0?[]:[run({id:Object.keys(requirements).indexOf(opts.workflow_id)+1,conclusion:failed?'failure':'success'})]):Object.keys(requirements)[opts.run_id-1]==='admin-world-checks.yml'?currentAdminProof():jobs(Object.keys(requirements)[opts.run_id-1])};
  const core={info:()=>{},summary:{addHeading(){return this},addCodeBlock(){return this},async write(){}}};
  return {github,core,context:{repo:{owner:'owner',repo:'repo'}},prNumber:1,expected:sha,maxWaitMs:3,intervalMs:1,now:()=>tick,wait:async()=>{tick++}};
 }

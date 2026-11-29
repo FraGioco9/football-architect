@@ -13,7 +13,7 @@
 
 On main-based PRs, reviewed Site and Browser areas can use targeted checks after a previous complete execution and a cumulative source-to-candidate impact check. Existing standalone test edits can use the ownership inventory. Unknown or shared dependencies retain their owning suites. ME-01 continues to run on engine changes.
 
-The two-season Opening World case runs once in a dedicated, loopback-only step from an archive of its versioned inputs. If those inputs and CI policy match a certified execution, the scope summary links its source and the operator suite still runs its other checks. A selected or inherited result never supplies fresh FULL evidence.
+**Historical pre-#842 policy:** The two-season Opening World case ran once in a dedicated, loopback-only step from an archive of its versioned inputs. If those inputs and CI policy match a certified execution, the scope summary links its source and the operator suite still runs its other checks. A selected or inherited result never supplies fresh FULL evidence.
 
 For a direct-main crest-only PR, the economic selector may also inherit an executed receipt when the only changed archived input is the canonical `publishedCrestIds` line in `assets/match-public-context.mjs`. It verifies the SVG paths against the Git tree, all four JSON catalogues and the match shell, and rejects any other candidate changes. Site, Browser, remaining Admin checks and the exact-head evidence gate are unchanged. Missing or unproven evidence falls back to execution; policy changes themselves still require fresh FULL coverage.
 
@@ -38,25 +38,10 @@ The full Node suite is optional for a documentation-only edit. First verify rela
 
 Use one task branch, grouped commits, one Draft/HOLD PR and exact-head verification; merge requires a separate explicit authorization and does not authorize deploy, secrets or remote D1. Preserve fail-closed public publication guard. For dated implementation context see [CI-FAST-01](../architecture/ci-fast-01.md), [CI-OPT-02](../ci-opt-02-workflow-ledger.md), [CI-OPT-04/05 plan](ci-opt-04-05-plan.md) and [technical report](ci-opt-04-05.md).
 
-## CI-ARCH-01 (#842) — Opening World separation, transitional candidate
+## CI-ARCH-01 (#842) — candidate transition
 
-The full-scale bootstrap is now isolated in `backend/tests/opening-world-full-rehearsal.mts`.
-It is not registered by `test:operator` and has explicit manual ownership and opt-in.
-The existing isolated archive runner is the **temporary compatibility bridge** for the
-current required FULL gate; it still executes the legacy rehearsal until the
-dependency-driven replacement gate and ongoing-world coverage are demonstrated.
-Do not merge the transitional branch as the final CI redesign.
+The full-scale Opening World diagnostic is isolated in `backend/tests/opening-world-full-rehearsal.mts` and is not part of routine operator or Vitest commands. Explicitly authorized exceptional diagnostics may use the archived local-only runner; no automatic workflow calls it. Never copy real DEV/production state.
 
-For an exceptional authorized diagnostic on a committed checkout, install pinned
-backend dependencies and run the existing archive runner inside a network-isolated
-environment (see the Admin workflow). No remote D1 or live account is involved.
-The legacy test retains its full bootstrap and two-season assertions.
+Admin transition runs the full ordinary suite and its existing account/browser and operator checks. The two-season fixture `backend/tests/lineup-season56-e2e-runtime.test.ts` runs once as **Verify ongoing-world lifecycle without bootstrap**, with a reduced synthetic population. It covers four paydays, arrears, rollback, Rewards, archive continuity, expiry, retirement, effective roster and terms spanning seasons, and market value refresh. The SQLite lifecycle migration suite checks promotion wage floors and historical claims. The required exact-head gate demands the ongoing-world execution plus migration, contract, import, typecheck and restart evidence. It does not consult a historical bootstrap receipt for current Admin evidence.
 
-The ordinary ongoing-world baseline is
-`backend/tests/lineup-season56-e2e-runtime.test.ts` (two seasons, four paydays,
-Rewards, payroll, arrears, idempotency, rollback and archive continuity) plus
-`backend/tests/test_player_lifecycle_season_two_migration.py` (retirement, expiry,
-promotion salary, historical claims and atomicity). Retain the operator restart,
-publication, authorization and public-roster contracts. Remaining coverage gaps,
-especially effective terms spanning both seasons and value refresh, must be closed
-or demonstrated before removing the legacy automatic step.
+The candidate temporarily retains full Admin coverage for every PR while the unified dependency planner is being verified. Existing required check names and main protection are unchanged. Historical evidence functions remain only for legacy verification and the still-unmigrated public selectors; do not merge the incomplete architecture as the final redesign. Runtime and exact-head evidence are required before acceptance.

@@ -4,7 +4,7 @@ const requirements={
  'int24-browser-qa.yml':[['chromium','FULL coverage completed','Run loopback preview and browser checks']],
  'admin-world-checks.yml':[['Admin foundation contracts (Node 22)','FULL coverage completed','Execute smoke tests in actual local Worker runtime'],['Final local operator persistence, restart and browser lifecycle','Verify unified Admin two-season lifecycle with real local Worker and D1'],['Account UI (chromium)','FULL account coverage completed','Verify account matrix'],['Account UI (webkit)','FULL account coverage completed','Verify account matrix']]
 };
-function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha}={}){
+function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=false}={}){
  if(run.head_sha!==sha)return {state:'STALE'};
  if(run.event!=='pull_request')return {state:'IGNORED'};
  if(baseSha&&!run.pull_requests?.some(pr=>pr.number===prNumber&&pr.base.sha===baseSha&&pr.head.sha===sha))return {state:'STALE'};
@@ -38,7 +38,17 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha}={}){
  }
  const operator=find('Final local operator persistence, restart and browser lifecycle');
  const rehearsal=operator?.steps?.find(s=>s.name==='Execute isolated economic rehearsal');
- if(workflow==='admin-world-checks.yml'&&rehearsal){
+ if(workflow==='admin-world-checks.yml'&&requireOngoing){
+  const foundation=find('Admin foundation contracts (Node 22)');
+  const ok=(job,name)=>job?.conclusion==='success'&&job.steps?.some(s=>s.name===name&&s.conclusion==='success');
+  if(rehearsal||!['Test password and world contracts (no remote services)',
+   'Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript',
+   'Audit backend imports and cycles (read-only BE-01)','Verify ongoing-world lifecycle without bootstrap']
+    .every(name=>ok(foundation,name))||
+   !['Verify DEV operator runtime and PowerShell regressions before full rehearsal',
+   'Verify operator bootstrap, recovery and local persistence across restart'].every(name=>ok(operator,name)))
+   return {state:'MISSING',url:run.html_url};
+ }else if(workflow==='admin-world-checks.yml'&&rehearsal){
   const steps=['Verify DEV operator runtime and PowerShell regressions before full rehearsal',
    'Verify operator bootstrap, recovery and local persistence across restart'];
   if(!steps.every(name=>operator.steps.some(s=>s.name===name&&s.conclusion==='success')))return {state:'MISSING',url:run.html_url};
@@ -237,19 +247,10 @@ async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[]}
   let row={workflow:workflow_id,state:'MISSING'};
   for(const run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
    const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-   if(workflow_id==='admin-world-checks.yml'&&inheritedAdmin(run,jobs,sha,prNumber,baseSha)){
-    row={workflow:workflow_id,run:run.id,state:'INHERITED',url:run.html_url};break;
-   }
    if(selectedPublicEvidence(workflow_id,run,jobs,sha,prNumber,baseSha)){
     row={workflow:workflow_id,run:run.id,state:'SELECTED',url:run.html_url};break;
    }
-   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha});
-   if(workflow_id==='admin-world-checks.yml'&&value.state==='NARROW'&&baseSha){
-    const ok=(job,step)=>jobs.some(j=>j.name===job&&j.conclusion==='success'&&j.steps.some(s=>s.name===step&&s.conclusion==='success'));
-    if(ok('scope','Verified standalone test selection')&&ok('Admin foundation contracts (Node 22)','Run selected backend tests')){
-     row={workflow:workflow_id,run:run.id,state:'SELECTED',url:run.html_url};break;
-    }
-   }
+   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml'});
    if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
    row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,...value};break;
   }
@@ -304,7 +305,7 @@ async function findReusable({github,owner,repo,sha,workflow,currentRun,prNumber,
  const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,head_sha:sha,per_page:100});
  for(const run of runs.filter(r=>r.id<Number(currentRun)&&r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
   const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-  const state=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha}).state;
+  const state=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing:workflow==='admin-world-checks.yml'}).state;
   if(state==='PASS')return run.id;
   if(!['NARROW','IGNORED','STALE','REUSED'].includes(state))return null;
  }

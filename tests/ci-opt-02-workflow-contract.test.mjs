@@ -21,11 +21,12 @@ test('CI-OPT-02 keeps full Worker, operator, migration and browser final gates',
  assert.match(workflow,/tests\/admin-settings-browser\.mjs/);
  assert.match(workflow,/run: .*node --experimental-strip-types tests\/admin-world-lifecycle-runner\.mts/);
  assert.match(workflow,/operator-final:/);
- assert.match(workflow,/admin-world-final-verification/);
+ assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
 });
 test('CI-OPT-02 avoids duplicate historical Vitest and protects cached installs',()=>{
  assert.equal(count('npx vitest run tests/admin-end-season-transition-runtime.test.ts'),0);
- assert.equal(count('npm --prefix backend test\n'),1);
+ assert.equal(count('npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts'),1);
+ assert.equal(count('npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts'),1);
  assert.ok(count('cache-dependency-path: backend/package-lock.json')>=2);
  assert.ok(count('npm --prefix backend ci --prefer-offline --no-audit --no-fund')>=2);
  assert.match(workflow,/playwright-chromium-1\.58\.2/);
@@ -102,19 +103,10 @@ test('pinned Playwright containers trust only exact checkout workspace for git o
 });
 
 
-test('Admin economic source discovery includes internal stacked PRs but retains same-repository trust',()=>{
- const step=workflow.split('      - name: Find certified economic source for unchanged test inputs')[1]?.split('      - name:')[0];
- assert.ok(step);
- assert.match(step,/head\.repo\.full_name == github\.repository/);
- assert.match(step,/base\.repo\.full_name == github\.repository/);
- assert.doesNotMatch(step,/base\.ref == 'main'/);
- assert.match(step,/economicSource\(/);
-});
-
-
-test('stacked CI policy transition fails closed rather than repeating the rehearsal when proof is missing',()=>{
- assert.match(workflow,/PR_HEAD_REF.*ci\/stacked-economic-evidence/);
- assert.match(workflow,/BLOCKED: stacked policy transition lacks certified economic evidence/);
+test('CI-ARCH-01 Admin transition does not consult historical bootstrap receipts',()=>{
+ assert.doesNotMatch(workflow,/economicSource\(|steps\.economic|ci-economic-inputs\.cjs|Execute isolated economic rehearsal/);
+ assert.match(workflow,/echo 'mode=full'/);
+ assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
 });
 
 test('CI-ARCH-01 separates the exceptional full opening from ordinary operator tests',()=>{
@@ -134,7 +126,7 @@ test('CI-ARCH-01 separates the exceptional full opening from ordinary operator t
  assert.doesNotMatch(packageScripts['test:operator'],/opening-world-full-rehearsal/);
  assert.match(archive,/backend\/tests\/opening-world-full-rehearsal\.mts/);
  assert.match(archive,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'/);
- // Transitional bridge: do not weaken the existing required FULL gate
- // until its replacement has been demonstrated on exact candidate/base.
- assert.match(workflow,/Execute isolated economic rehearsal/);
+ // The historical tool is available only through explicit manual invocation.
+ assert.doesNotMatch(workflow,/Execute isolated economic rehearsal|ci-economic-inputs\.cjs/);
+ assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
 });
