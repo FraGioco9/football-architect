@@ -31,10 +31,12 @@ test('Roster generated first paint exactly matches the canonical bootstrap and S
  assert.match(generator,/wordsForRoster\[statKeys\.length\+2\]/);
 });
 
-test('Roster first paint exposes Info, Stats and Attributes and reserves five rows',()=>{
+test('Roster first paint exposes Info, Stats, Attributes and Contracts and reserves five rows',()=>{
  const html=read('clubs/_shared/index.html');
- for(const view of ['info','stats','attributes','contracts'])assert.ok(html.includes('data-club-roster-view="'+view+'"'));
- assert.equal((html.match(/data-club-roster-view="/g)||[]).length,4);
+ const section=html.match(/<section hidden class="club-roster club-first-paint-roster"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(section,'static Roster section exists');
+ const tabs=[...section.matchAll(/<a\b[^>]*data-club-roster-view="([^"]+)"/g)].map(match=>match[1]);
+ assert.deepEqual(tabs,['info','stats','attributes','contracts']);
  assert.match(html,/data-club-roster-view="stats"[^>]*>Stats<\/a>/);
  assert.doesNotMatch(html,/data-club-roster-view="stats"[^>]*>undefined<\/a>/);
  assert.equal((html.match(/class="app-players-loading-row"/g)||[]).length,5);
