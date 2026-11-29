@@ -9,11 +9,13 @@ import review from './ci-opt-01-node-review.json' with {type:'json'};
 export function buildPlan({read=readFileSync,list=readdirSync}={}){
  const files=list('tests').filter(x=>x.endsWith('.test.mjs')).sort().map(x=>'tests/'+x);
  if(!files.length)throw Error('No Node test files discovered; refusing a false FULL pass');
- const valid=Object.entries(review.fingerprints).every(([path,hash])=>{
-  try{return createHash('sha256').update(read(path)).digest('hex')===hash}catch{return false}
+ const invalidFingerprints=Object.entries(review.fingerprints).flatMap(([path,hash])=>{
+  try{return createHash('sha256').update(read(path)).digest('hex')===hash?[]:[{path,reason:'content-changed'}]}
+  catch{return [{path,reason:'unavailable'}]}
  });
+ const valid=invalidFingerprints.length===0;
  const parallel=valid?files.filter(x=>review.tests.includes(x)):[];
- return {total:files.length,parallel,serial:files.filter(x=>!parallel.includes(x)),reviewValid:valid};
+ return {total:files.length,parallel,serial:files.filter(x=>!parallel.includes(x)),reviewValid:valid,invalidFingerprints};
 }
 function run(files,concurrency,{capture=false}={}){
  if(!files.length)return {milliseconds:0,tests:0};

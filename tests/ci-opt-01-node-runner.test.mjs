@@ -24,3 +24,11 @@ test('changed executable dependency fingerprints revert the entire audited lane 
 test('FULL fails closed when no test files are discovered',()=>{
  assert.throws(()=>buildPlan({list:()=>[]}),/No Node test files/);
 });
+
+test('audit fallback reports every stale or unavailable executable fingerprint without relaxing serial isolation',()=>{
+ const plan=buildPlan({read:path=>{if(path==='assets/landing.js')throw Error('missing');return Buffer.from('modified dependency')}});
+ assert.equal(plan.reviewValid,false);assert.equal(plan.parallel.length,0);
+ assert.equal(plan.invalidFingerprints.length,10);
+ assert.deepEqual(plan.invalidFingerprints.find(x=>x.path==='assets/landing.js'),{path:'assets/landing.js',reason:'unavailable'});
+ assert.ok(plan.invalidFingerprints.some(x=>x.reason==='content-changed'));
+});

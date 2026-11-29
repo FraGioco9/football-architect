@@ -42,6 +42,53 @@ export function candidateInventory(plan,{inventory=[],essentialTests=essential,l
  return {authority:'shadow-only',area,status:'candidate',reason:'family-and-literal-screen-not-transitive-proof',required:all,candidate,pendingReview};
 }
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:32*1024*1024});
+
+// Closed unit input sets reviewed against the actual source, not inferred
+// from test filenames. Fingerprints are exact Git blob IDs from main
+// 1309285. Any changed/missing blob, non-regular mode or changed dependency
+// retains the test. This is review evidence only, not omission authority.
+const closedInputs=Object.freeze({
+ 'tests/admin-permissions-cache.test.mjs':{
+  'tests/admin-permissions-cache.test.mjs':'d95322af86de6053e80c095bc2c9e5ebdfb11fdb',
+  'assets/admin-permissions-cache.js':'22a8f8714dc3a65c401bf4f2dcc318920874b8ff'
+ },
+ 'tests/world-calendar-model.test.mjs':{
+  'tests/world-calendar-model.test.mjs':'2b4ab88b84ed4e2babb7183778bef82fa09496bf',
+  'assets/world-calendar-model.js':'4ee8b318d654b22a20e9728fe0c332b662d40b68'
+ },
+ 'tests/world-clock-adapter.test.mjs':{
+  'tests/world-clock-adapter.test.mjs':'73662b353abf4f285f72ad96ae3c953eed33d9ed',
+  'assets/world-calendar-model.js':'4ee8b318d654b22a20e9728fe0c332b662d40b68',
+  'assets/world-clock-adapter.js':'c22fb9a28c2d9fccbc9c8bb40e29cfb33cc0d98f'
+ }
+});
+function regularBlobAt(ref,path){
+ const rows=git('ls-tree','-z',ref,'--',path).split('\0').filter(Boolean);
+ if(rows.length!==1)return null;
+ const match=/^100644 blob ([a-f0-9]{40})\t(.+)$/.exec(rows[0]);
+ return match?.[2]===path?match[1]:null;
+}
+export function reviewedClosedInputs(plan,report,{blobAt=regularBlobAt}={}){
+ if(report?.authority!=='shadow-only'||report.status!=='candidate'||
+    !sha(plan?.base)||!sha(plan?.head)||plan.mode!=='scoped'||
+    !supported.has(plan.areas?.[0])||plan.areas.length!==1||
+    !Array.isArray(plan.changes)||!Array.isArray(report.pendingReview)||!Array.isArray(report.required))
+  return [];
+ const changed=new Set(plan.changes.map(c=>c.path));
+ const pending=new Set(report.pendingReview.map(c=>c.test));
+ const rows=[];
+ for(const [test,inputs] of Object.entries(closedInputs)){
+  if(!pending.has(test)||!report.required.includes(test))continue;
+  const paths=Object.keys(inputs);
+  if(paths.some(p=>changed.has(p)))continue;
+  try{
+   if(paths.every(path=>[plan.base,plan.head].every(ref=>blobAt(ref,path)===inputs[path])))
+    rows.push({test,reason:'reviewed closed unit inputs unchanged at both revisions',inputs});
+  }catch{/* unavailable evidence never authorizes exclusion */}
+ }
+ return rows;
+}
+
 function inventoryAt(ref){
  const manifest=JSON.parse(git('show',ref+':tools/ci-test-ownership.json'));
  const owned=Object.entries(manifest.tests).filter(([,owner])=>owner==='site-node').map(([name])=>name).sort();
@@ -75,7 +122,8 @@ export function exactCandidateInventory(plan){
     if(siteTest.test(path))hits.add(path);
    }
   }
-  return candidateInventory(plan,{inventory:after,inventoryVerified:true,literalConsumers:[...hits]});
+  const report=candidateInventory(plan,{inventory:after,inventoryVerified:true,literalConsumers:[...hits]});
+  return {...report,reviewedClosedInputs:reviewedClosedInputs(plan,report)};
  }catch(error){return {authority:'shadow-only',status:'unavailable',reason:String(error.message),required:'FULL',candidate:[],pendingReview:[]};}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

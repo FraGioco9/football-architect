@@ -139,3 +139,51 @@ test('public inventory exact Git scan checks both revisions, including previousl
   assert.equal(exactCandidateInventory({...plan,head:mismatch}).status,'unavailable');
  }finally{process.chdir(previous);rmSync(dir,{recursive:true,force:true});}
 });
+
+test('reviewed closed unit inputs are bilateral, exact and never remove required tests',async()=>{
+ const {reviewedClosedInputs}=await import('../tools/ci-public-inventory.mjs');
+ const input={
+  'tests/admin-permissions-cache.test.mjs':'d95322af86de6053e80c095bc2c9e5ebdfb11fdb',
+  'assets/admin-permissions-cache.js':'22a8f8714dc3a65c401bf4f2dcc318920874b8ff',
+  'tests/world-calendar-model.test.mjs':'2b4ab88b84ed4e2babb7183778bef82fa09496bf',
+  'assets/world-calendar-model.js':'4ee8b318d654b22a20e9728fe0c332b662d40b68',
+  'tests/world-clock-adapter.test.mjs':'73662b353abf4f285f72ad96ae3c953eed33d9ed',
+  'assets/world-clock-adapter.js':'c22fb9a28c2d9fccbc9c8bb40e29cfb33cc0d98f'
+ };
+ const base='a'.repeat(40),head='b'.repeat(40);
+ const plan=planImpact([entry('assets/player-detail.js')],{...checked,base,head});
+ const required=Object.keys(input).filter(x=>x.startsWith('tests/'));
+ const report={authority:'shadow-only',status:'candidate',required,pendingReview:required.map(test=>({test}))};
+ const blobAt=(_,p)=>input[p];
+ const select=(p=plan,r=report,read=blobAt)=>reviewedClosedInputs(p,r,{blobAt:read}).map(x=>x.test);
+ assert.deepEqual(select(),required);
+ assert.deepEqual(report.required,required);
+ for(const side of [base,head]){
+  assert.deepEqual(select(plan,report,(ref,p)=>ref===side&&p==='assets/world-calendar-model.js'?null:input[p]),[required[0]]);
+  assert.deepEqual(select(plan,report,(ref,p)=>ref===side&&p==='tests/admin-permissions-cache.test.mjs'?'0'.repeat(40):input[p]),required.slice(1));
+ }
+ assert.deepEqual(select(plan,report,()=>{throw Error('missing tree')}),[]);
+ assert.deepEqual(select({...plan,head:null}),[]);
+ assert.deepEqual(select({...plan,changes:[...plan.changes,entry('assets/world-clock-adapter.js')]}),required.slice(0,2));
+ assert.deepEqual(select(plan,{...report,pendingReview:[]}),[]);
+ assert.deepEqual(select(plan,{...report,status:'full'}),[]);
+});
+
+test('pinned historical public replay is read-only, requires exact reviewed partition, rejects bad evidence',async()=>{
+ const {historyCases,replayHistory}=await import('../tools/ci-public-history.mjs');
+ for(const [name,c] of Object.entries(historyCases)){
+  const plan=opts=>{
+   assert.deepEqual(opts,{base:c.base,head:c.head,requireCheckout:false});
+   return {base:c.base,head:c.head,mode:'scoped',areas:[c.area],changes:Array.from({length:c.files},(_,i)=>entry('assets/fixture-'+i+'.js')),selected:[],excluded:[]};
+  };
+  const required=Array.from({length:c.siteFiles},(_,i)=>'tests/fixture-'+i+'.test.mjs');
+  const report={authority:'shadow-only',status:'candidate',area:c.area,required,candidate:required.slice(0,-1).map(test=>({test})),pendingReview:[{test:required.at(-1)}],reviewedClosedInputs:[{test:required.at(-1)}]};
+  const result=replayHistory(name,{plan,inventory:()=>report});
+  assert.equal(result.authority,'shadow-only');assert.equal(result.inventory.required.length,c.siteFiles);
+  assert.throws(()=>replayHistory(name,{plan:opts=>({...plan(opts),head:c.base}),inventory:()=>report}),/boundary unavailable/);
+  assert.throws(()=>replayHistory(name,{plan,inventory:()=>({...report,status:'unavailable'})}),/inventory unavailable/);
+  assert.throws(()=>replayHistory(name,{plan,inventory:()=>({...report,pendingReview:[]})}),/Incomplete historical/);
+  assert.throws(()=>replayHistory(name,{plan,inventory:()=>({...report,reviewedClosedInputs:[{test:required[0]}]})}),/Incomplete historical/);
+ }
+ assert.throws(()=>replayHistory('unknown'),/Unknown historical/);
+});
