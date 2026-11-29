@@ -223,6 +223,6 @@ export async function readPublicPlayer(db:Database,id:number){
   remainingDays:term.remainingDays,salaryPerSeasonArc:term.currentSeasonalSalaryArc,
   paidThisSeasonArc:term.paidThisSeasonArc
  }:{status:contractDetails?.status??'unavailable'};
- return {schemaVersion:1,world:before,player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
+ return {player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
   clubKey,portraitApproved:row.portrait_approved===1},contract,representation:contractDetails?.representation??null};
 }

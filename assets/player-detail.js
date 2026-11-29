@@ -402,10 +402,8 @@
  const contractWords=()=>(contractCopies[language()]||contractCopies.en).split('|');
  const contractInteger=(n,min=0)=>Number.isSafeInteger(n)&&n>=min;
  function validContract(data){
-  const w=data?.world,c=data?.contract,m=data?.representation;
-  if(data?.schemaVersion!==1||data.player?.id!==id||!w||w.schemaVersion!==1||
-   typeof w.generation!=='string'||!contractInteger(w.revision)||!contractInteger(w.seasonNumber)||
-   !contractInteger(w.day)||w.day>56||!['unstarted','preparing','active','closed'].includes(w.phase))return false;
+  const c=data?.contract,m=data?.representation;
+  if(data?.player?.id!==id)return false;
   if(!c||!['under_contract','signed_pending','free_agent','retired','unavailable'].includes(c.status))return false;
   if(m!==null&&(!m||!['ai','human'].includes(m.kind)||!(m.username===null||typeof m.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(m.username))||m.kind==='ai'&&m.username!==null))return false;
   if(['free_agent','retired','unavailable'].includes(c.status))return Object.keys(c).length===1;

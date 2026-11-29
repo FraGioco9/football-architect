@@ -1064,7 +1064,7 @@ test('#839 validates flat public contract and independent representation',()=>{
  const js=read('assets/player-detail.js');
  const start=js.indexOf(' const contractInteger='),end=js.indexOf(' // The same fixed mobile',start);
  const valid=runInNewContext(js.slice(start,end)+'\nvalidContract',{id:42});
- const base={schemaVersion:1,world:{schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:1,seasonNumber:1,day:28,phase:'active'},player:{id:42},representation:{kind:'human',username:'Agent_42'}};
+ const base={player:{id:42},representation:{kind:'human',username:'Agent_42'}};
  assert.equal(valid({...base,contract:{status:'free_agent'}}),true);
  assert.equal(valid({...base,contract:{status:'unavailable'},representation:null}),true);
  const contract={status:'under_contract',clubKey:'IT-1',signedAt:'2026-11-28T15:30:00Z',startTick:0,endTick:112,durationSeasons:2,remainingDays:84,salaryPerSeasonArc:40,paidThisSeasonArc:20};

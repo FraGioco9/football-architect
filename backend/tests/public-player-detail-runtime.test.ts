@@ -97,8 +97,7 @@ test('approved V4.2 status is a boolean; the API contains no image path',async()
 test('#839 profile includes public contract and representation within one revision fence',async()=>{
  const {db,calls}=fixture();
  const result=await readPublicPlayer(db,42);
- assert.equal(result.schemaVersion,1);
- assert.deepEqual(result.world,{schemaVersion:1,generation,revision:0,seasonNumber:0,day:0,phase:'unstarted'});
+ assert.deepEqual(Object.keys(result).sort(),['contract','player','representation']);
  assert.deepEqual(result.contract,{status:'free_agent'});
  assert.deepEqual(result.representation,{kind:'ai',username:null});
  assert.equal(calls.filter(x=>x.sql.startsWith('SELECT schema_version')).length,2);
