@@ -5,8 +5,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
+  workflow_call:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  group: fa-site-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 permissions:
@@ -22,6 +23,7 @@ jobs:
       mode: ${{ steps.scope.outputs.mode }}
       area: ${{ steps.scope.outputs.area }}
       tests: ${{ steps.scope.outputs.tests }}
+      final_site: ${{ steps.scope.outputs.final_site }}
       reuse: ${{ steps.reuse.outputs.run_id }}
     steps:
       - uses: actions/checkout@v4
@@ -40,44 +42,57 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Find certified source for reviewed public suites
-        id: certified
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' }}
-        uses: actions/github-script@v7
+      - name: Record exact-head dependency impact plan
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -o pipefail
+          node tools/ci-impact-planner.mjs > "$RUNNER_TEMP/fa-impact-plan.json"
+          node -e 'const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA||p.authority!=="shadow-only")process.exit(1)' "$RUNNER_TEMP/fa-impact-plan.json"
+          {
+            echo '### Dependency impact plan (shadow only)'
+            echo 'Current selection remains conservative; this report cannot skip jobs.'
+            echo '```json'
+            cat "$RUNNER_TEMP/fa-impact-plan.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Record Player and crest Site inventory candidate
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node tools/ci-public-inventory.mjs > "$RUNNER_TEMP/fa-public-inventory.json"
+          node -e 'const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(p.authority!=="shadow-only"||p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA)process.exit(1); console.log(JSON.stringify({status:p.status,area:p.area,required:Array.isArray(p.required)?p.required.length:p.required,candidate:p.candidate.length,pendingReview:p.pendingReview.length,reason:p.reason}))' "$RUNNER_TEMP/fa-public-inventory.json"
+          mkdir -p "$RUNNER_TEMP/fa-ci-artifacts"
+          cp "$RUNNER_TEMP/fa-public-inventory.json" "$RUNNER_TEMP/fa-ci-artifacts/public-site-inventory.json"
+      - name: Checkout trusted public policy
+        if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}
+        uses: actions/checkout@v4
         with:
-          script: |
-            try {
-              const {economicSource}=require('./tools/ci-match-engine.cjs');
-              const proof=await economicSource({github,...context.repo,pr:context.payload.pull_request,workflow:'landing-checks.yml'});
-              if(proof){
-                await core.summary.addHeading('Selected suites and executed source').addCodeBlock(JSON.stringify(proof),'json').write();
-                core.setOutput('base',proof.merge);
-                core.setOutput('mode',proof.mode);
-                core.setOutput('files',proof.selected.join(' '));
-              }
-            }catch(error){core.warning('No certified selection: '+error.message);}
-      - name: Certified impacted suites
-        if: ${{ steps.certified.outputs.base != '' }}
-        run: echo "Verified cumulative scope against an executed FULL source."
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: fa-trusted-public
+          persist-credentials: false
       - name: Classify fast-safe changes
         id: scope
         env:
-          CERTIFIED_MODE: ${{ steps.certified.outputs.mode }}
-          CERTIFIED_FILES: ${{ steps.certified.outputs.files }}
-          CERTIFIED_BASE: ${{ steps.certified.outputs.base }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          POLICY_ROOT: ${{ github.workspace }}/fa-trusted-public
         run: |
-          if [ "${CERTIFIED_MODE:-}" = owned-tests ]; then
-            echo mode=fast >> "$GITHUB_OUTPUT"
-            echo "tests=$CERTIFIED_FILES" >> "$GITHUB_OUTPUT"
-          elif [ -n "${CERTIFIED_BASE:-}" ]; then
-            PR_BASE_SHA="$CERTIFIED_BASE" node tools/ci-opt-01-impact.mjs >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.draft }}" = "true" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ]; then
-            node tools/ci-opt-01-impact.mjs >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}" != "true" ] && [ -f "$POLICY_ROOT/tools/ci-active-plan.mjs" ]; then
+            decision="$(node "$POLICY_ROOT/tools/ci-active-plan.mjs" --public)"
+            DRAFT="${{ github.event.pull_request.draft }}" DECISION="$decision" node -e 'const p=JSON.parse(process.env.DECISION); const draft=process.env.DRAFT==="true"; const s=draft?p.public:p.finalSite; const ok=p.base===process.env.PR_BASE_SHA&&p.head===process.env.PR_HEAD_SHA&&s&&Array.isArray(s.tests)&&s.tests.every(x=>typeof x==="string"&&/^tests\/[a-zA-Z0-9_.-]+\.test\.mjs$/.test(x))&&((s.mode==="fast"&&s.area===null&&!s.tests.length)||(s.mode==="targeted"&&["clubs","competitions","calendar","guide"].includes(s.area)&&s.tests.length))&&(draft||s.mode==="targeted"&&s.area==="guide"&&s.tests.includes("tests/guide.test.mjs")); console.log("mode="+(ok?s.mode:"full")); console.log("area="+(ok?(s.area||""):"")); console.log("tests="+(ok?s.tests.join(" "):"")); console.log("final_site="+(ok&&!draft?"guide":"full"))' >> "$GITHUB_OUTPUT"
           else
             echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "Final review or main: mandatory full regression suite."
+            echo "Final review, main or missing trusted policy: mandatory full regression suite."
           fi
+      - name: Trusted final Site Guide selection
+        if: steps.scope.outputs.final_site == 'guide'
+        run: echo 'Trusted exact-base policy selected the bounded Guide Site contracts.'
       - name: Upload CI diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -115,7 +130,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: head-exact
     concurrency:
-      group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && needs.head-exact.outputs.mode != 'full' && format('pr-{0}-{1}', github.event.pull_request.number, needs.head-exact.outputs.mode) || format('main-{0}', github.run_id) }}
+      group: fa-site-${{ github.event_name == 'pull_request' && needs.head-exact.outputs.mode != 'full' && format('pr-{0}-{1}', github.event.pull_request.number, needs.head-exact.outputs.mode) || format('main-{0}', github.run_id) }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && needs.head-exact.outputs.mode != 'full' }}
     steps:
       - uses: actions/checkout@v4
@@ -167,10 +182,10 @@ jobs:
           git cat-file -e d27a46a5b0f5ac086d16e2de7786590820214255:data/players/surnames/countries/ESP.json
       # Site FULL has legacy CDP contracts requiring a Chrome executable.
       # Browser QA uses the pinned Playwright image; the Site runner does not.
-      # Provision only when absent and only in the FULL lane; keep the node
-      # test inventory unchanged rather than silently skipping browser tests.
+      # The selected inventory can also contain CDP contracts. Provision only
+      # when absent; no selected suite may silently skip a required engine.
       - name: Prepare Chrome for FULL Site browser contracts
-        if: ${{ (needs.head-exact.outputs.mode == 'full') && !needs.head-exact.outputs.reuse }}
+        if: ${{ !needs.head-exact.outputs.reuse }}
         run: |
           CHROME=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)
           if [ -z "$CHROME" ]; then
@@ -184,16 +199,25 @@ jobs:
       - name: Site contracts (full)
         if: ${{ (needs.head-exact.outputs.mode == 'full') && !needs.head-exact.outputs.reuse }}
         run: |
-          if git diff --name-only "${{ github.event.pull_request.base.sha || github.event.before }}"...HEAD -- tools/ci-opt-01-node-review.json | grep -q .; then
-            node tools/ci-run.mjs 1-landing-checks -- node tools/ci-opt-01-node-runner.mjs --benchmark
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_EVENT_NAME" = push ]; then
+            if git diff --name-only "${{ github.event.pull_request.base.sha || github.event.before }}"...HEAD -- tools/ci-opt-01-node-review.json | grep -q .; then
+              node tools/ci-run.mjs 1-landing-checks -- node tools/ci-opt-01-node-runner.mjs --benchmark
+            fi
           fi
           node tools/ci-run.mjs 2-landing-checks -- node tools/ci-opt-01-node-runner.mjs
       - name: Site essential contracts (FAST and TARGETED)
-        if: ${{ (needs.head-exact.outputs.mode != 'full') && !needs.head-exact.outputs.reuse }}
+        if: ${{ (needs.head-exact.outputs.mode != 'full') && needs.head-exact.outputs.final_site != 'guide' && !needs.head-exact.outputs.reuse }}
         env:
           TARGETED_TESTS: ${{ needs.head-exact.outputs.tests }}
         run: |
           node tools/ci-run.mjs 3-landing-checks -- node tools/ci-selected.mjs
+      - name: Site final Guide contracts
+        if: ${{ needs.head-exact.outputs.final_site == 'guide' && !needs.head-exact.outputs.reuse }}
+        env:
+          TARGETED_TESTS: ${{ needs.head-exact.outputs.tests }}
+        run: |
+          case " $TARGETED_TESTS " in *' tests/guide.test.mjs '*) ;; *) exit 1 ;; esac
+          node tools/ci-run.mjs 4-landing-checks -- node tools/ci-selected.mjs
       - name: FULL coverage completed
         if: needs.head-exact.outputs.mode == 'full' && (github.event_name != 'push' || !needs.head-exact.outputs.reuse)
         run: echo 'All Site FULL source checks completed on exact HEAD.'
