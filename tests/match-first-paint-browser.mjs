@@ -157,7 +157,13 @@ for(const [engine,driver] of Object.entries(engines)){
     const link=page.locator('.app-match-lineup-player').first();
     assert.equal(await link.evaluate(el=>el.parentElement.className),'app-match-lineup-name');
     assert.equal(await link.getAttribute('href'),'/players/11');
-    await page.waitForFunction(()=>document.querySelector('.app-match-lineup-avatar[data-match-portrait-id="11"] img')?.naturalWidth>0);
+    // Intrinsic dimensions can be available before the image load handler runs.
+    // Wait for both the loaded image and the UI's actual ready state.
+    await page.waitForFunction(()=>{
+     const slot=document.querySelector('.app-match-lineup-avatar[data-match-portrait-id="11"]');
+     const img=slot?.querySelector('img');
+     return img?.naturalWidth>0&&img.complete&&slot.dataset.photoReady==='true';
+    });
     assert.equal(await page.locator('.app-match-lineup-avatar[data-match-portrait-id="11"]').getAttribute('data-photo-ready'),'true');
     assert.equal(playerApiCalls,0);
     assert.equal(await page.locator('.app-match-lineup-avatar img').count(),1,
