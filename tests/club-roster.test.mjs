@@ -466,3 +466,11 @@ test('all Roster views share the same 4px bottom control spacing, without dropdo
  assert.match(css,/@media\(max-width:620px\)\{\.club-roster-view-row\+\.club-roster-table-scroll\{margin-top:4px\}\}/);
  assert.doesNotMatch(css,/\.club-roster-view-row:has\(>\[data-club-roster-control\]\)/);
 });
+
+test('parser-time Roster navigation is local and releases its handlers at hydration',()=>{
+ const js=read('assets/club-page.js'),html=read('clubs/_shared/index.html');
+ assert.match(html,/const renderPendingRoster=\(\)=>/);
+ assert.match(html,/history\.pushState\(null,'',next\);renderPendingRoster\(\)/);
+ assert.match(html,/window\.faClubRosterPreboot=\{dispose:\(\)=>events\.abort\(\)\}/);
+ assert.match(js,/window\.faClubRosterPreboot\?\.dispose\(\);/);
+});

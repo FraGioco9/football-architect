@@ -448,7 +448,8 @@
    }
   });
   await import('/assets/competition-tabs.js');
-  paint();
+  window.faClubRosterPreboot?.dispose();
+  paint(false,true);
   host.addEventListener('click',event=>{
    if(selected.view!=='records')return;
    const trigger=event.target.closest?.('[data-club-record-detail]');
@@ -625,6 +626,14 @@
    if(selected.view==='roster'&&rosterCacheClubKey===null)refreshClubRoster();
   });
   refreshClubRoster();
+  const rosterHistoryEvents=new WeakSet();
+  window.addEventListener('popstate',event=>{
+   const next=model.route(location.pathname);
+   if(selected.view!=='roster'||next?.view!=='roster'||next.base!==selected.base)return;
+   rosterHistoryEvents.add(event);
+   refreshClubRoster(false);paintRoster();
+   host.querySelector('.club-roster-tabs [aria-selected="true"]')?.focus({preventScroll:true});
+  });
   // Public source: exactly the club's two domestic candidates plus both cups.
   // Shared world ownership, strict season validation and a reset fence prevent
   // showing Season 1 memberships in Season 2 or on Debug source transitions.
@@ -802,7 +811,8 @@
    paint(false,true);
   }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('hashchange',()=>{if(selected.view==='history')paint(true);});
-  window.addEventListener('popstate',()=>{
+  window.addEventListener('popstate',event=>{
+   if(rosterHistoryEvents.has(event))return;
    const next=model.route(location.pathname);
    if(next&&next.base===selected.base){
     if(identityOnly&&next.view==='overview'){

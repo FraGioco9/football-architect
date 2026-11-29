@@ -1282,6 +1282,28 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     await run("document.querySelector('[data-club-roster-sort=positions]').click()");
     await wait("location.search==='?view=info&sort=positions&order=desc'");
     assert.equal(await run("document.querySelector('[data-club-roster-sort=positions]').closest('th').getAttribute('aria-sort')"),'descending');
+    // Before ANY deferred scripts are delivered, clicking subviews must stay in the same document.
+    for(const width of [390,1440]){
+     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
+     holdDeferred=true;
+     try{
+      await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=info'});
+      await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=contracts]')!==null&&!!window.faClubRosterPreboot");
+      const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster'),states=[];
+       for(const view of ['stats','contracts','attributes','info','attributes']){
+        panel.querySelector('[data-club-roster-view='+view+']').click();
+        states.push({active:panel.querySelector('[aria-selected=true]').dataset.clubRosterView,connected:panel.isConnected});
+       }
+       panel.querySelector('[data-club-roster-control=group] button').click();
+       panel.querySelector('[data-menu-value=mental]').click();
+       return {states,group:panel.querySelector('table').dataset.rosterGroup,search:location.search,ready:document.documentElement.dataset.clubReady};
+      })()`);
+      assert.deepEqual(preboot.states.map(s=>s.active),['stats','contracts','attributes','info','attributes']);
+      assert.ok(preboot.states.every(s=>s.connected),'same parser-time document at '+width);
+      assert.equal(preboot.group,'mental');assert.equal(preboot.search,'?view=attributes&group=mental');assert.notEqual(preboot.ready,'true');
+     }finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
+     await wait("document.documentElement.dataset.clubReady==='true'&&document.querySelector('.club-roster-table')?.dataset.rosterGroup==='mental'");
+    }
     // Rapid subview changes must finish locally before the held roster API resolves.
     mockReadyRoster=false;
     for(const width of [390,1440]){
