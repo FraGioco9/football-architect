@@ -51,7 +51,7 @@
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
  const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
- let contractData=null,contractState='loading',contractRead=null;
+ let contractData=null,contractState='loading';
  let historyController=null,historyControllerPromise=null;
  let matchesController=null,matchesControllerPromise=null;
  let statsController=null,statsControllerPromise=null;
@@ -397,20 +397,20 @@
   }).finally(()=>{matchesControllerPromise=null});
  }
  
- const contractCopies={"en":"Contract|Salary|Representation|Status|Club|Signed on|Start|Expiry|Duration|Remaining term|Signed salary|Current seasonal salary|Earned this season|Paid this season|Agent|Under contract|Signed — not yet effective|Free agent|Retired|Unavailable|AI Agent|Human agent|Season|Day|End of Season|Contract history|Contract information unavailable","it":"Contratto|Ingaggio|Rappresentanza|Stato|Club|Firma|Decorrenza|Scadenza|Durata|Durata residua|Ingaggio firmato|Ingaggio stagionale attuale|Maturato in stagione|Pagato in stagione|Agente|Sotto contratto|Firmato — non ancora effettivo|Svincolato|Ritirato|Non disponibile|Agente IA|Agente umano|Stagione|Giorno|Fine stagione|Storico contratti|Informazioni contrattuali non disponibili","de":"Vertrag|Gehalt|Vertretung|Status|Verein|Unterzeichnet am|Beginn|Ablauf|Laufzeit|Restlaufzeit|Vereinbartes Gehalt|Aktuelles Saisongehalt|Diese Saison verdient|Diese Saison gezahlt|Agent|Unter Vertrag|Unterzeichnet — noch nicht wirksam|Vereinslos|Karriere beendet|Nicht verfügbar|KI-Agent|Menschlicher Agent|Saison|Tag|Ende der Saison|Vertragshistorie|Vertragsinformationen nicht verfügbar","es":"Contrato|Salario|Representación|Estado|Club|Firmado el|Inicio|Vencimiento|Duración|Duración restante|Salario firmado|Salario actual por temporada|Devengado esta temporada|Pagado esta temporada|Agente|Bajo contrato|Firmado — aún no vigente|Agente libre|Retirado|No disponible|Agente IA|Agente humano|Temporada|Día|Fin de temporada|Historial de contratos|Información contractual no disponible","fr":"Contrat|Salaire|Représentation|Statut|Club|Signé le|Début|Expiration|Durée|Durée restante|Salaire signé|Salaire saisonnier actuel|Acquis cette saison|Payé cette saison|Agent|Sous contrat|Signé — pas encore effectif|Libre|Retraité|Indisponible|Agent IA|Agent humain|Saison|Jour|Fin de saison|Historique des contrats|Informations contractuelles indisponibles"};
- const contractKeys=["status","club","signed","start","expiry","duration","remaining","signedSalary","currentSalary","earned","paid","agent"];
+ const contractCopies={"en":"Contract|Salary|Representation|Status|Club|Signed on|Start|Expiry|Duration|Remaining term|Salary per season|Paid this season|Agent|Under contract|Pending start|Free agent|Retired|Unavailable|AI Agent|Human agent|Season|Day|End of Season|Contract history|Contract information unavailable","it":"Contratto|Ingaggio|Rappresentanza|Stato|Club|Firma|Decorrenza|Scadenza|Durata|Durata residua|Ingaggio per stagione|Pagato in stagione|Agente|Sotto contratto|In attesa di decorrenza|Svincolato|Ritirato|Non disponibile|Agente IA|Agente umano|Stagione|Giorno|Fine stagione|Storico contratti|Informazioni contrattuali non disponibili","de":"Vertrag|Gehalt|Vertretung|Status|Verein|Unterzeichnet am|Beginn|Ablauf|Laufzeit|Restlaufzeit|Gehalt pro Saison|Diese Saison gezahlt|Agent|Unter Vertrag|Beginn ausstehend|Vereinslos|Karriere beendet|Nicht verfügbar|KI-Agent|Menschlicher Agent|Saison|Tag|Ende der Saison|Vertragshistorie|Vertragsinformationen nicht verfügbar","es":"Contrato|Salario|Representación|Estado|Club|Firmado el|Inicio|Vencimiento|Duración|Duración restante|Salario por temporada|Pagado esta temporada|Agente|Bajo contrato|Pendiente de inicio|Agente libre|Retirado|No disponible|Agente IA|Agente humano|Temporada|Día|Fin de temporada|Historial de contratos|Información contractual no disponible","fr":"Contrat|Salaire|Représentation|Statut|Club|Signé le|Début|Expiration|Durée|Durée restante|Salaire par saison|Payé cette saison|Agent|Sous contrat|En attente de début|Libre|Retraité|Indisponible|Agent IA|Agent humain|Saison|Jour|Fin de saison|Historique des contrats|Informations contractuelles indisponibles"};
+ const contractKeys=["status","club","signed","start","expiry","duration","remaining","currentSalary","paid","agent"];
  const contractWords=()=>(contractCopies[language()]||contractCopies.en).split('|');
  const contractInteger=(n,min=0)=>Number.isSafeInteger(n)&&n>=min;
  function validContract(data){
-  if(!data||data.schemaVersion!==1||data.playerId!==id||!contractInteger(data.season)||!contractInteger(data.day)||data.day>56)return false;
-  if(!['under_contract','signed_pending','free_agent','retired','unavailable'].includes(data.status))return false;
-  const c=data.contract,m=data.representation;
-  if(m!==null&&(!m||!['ai','human'].includes(m.kind)||!(m.username===null||typeof m.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(m.username))))return false;
-  if(['free_agent','retired','unavailable'].includes(data.status))return c===null;
-  return !!c&&typeof c.clubKey==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(c.clubKey)
+  const c=data?.contract,m=data?.representation;
+  if(data?.player?.id!==id)return false;
+  if(!c||!['under_contract','signed_pending','free_agent','retired','unavailable'].includes(c.status))return false;
+  if(m!==null&&(!m||!['ai','human'].includes(m.kind)||!(m.username===null||typeof m.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(m.username))||m.kind==='ai'&&m.username!==null))return false;
+  if(['free_agent','retired','unavailable'].includes(c.status))return Object.keys(c).length===1;
+  return typeof c.clubKey==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(c.clubKey)
     &&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))
-    &&['startTick','endTick','durationSeasons','remainingDays','signedSalaryArc','currentSeasonalSalaryArc','earnedThisSeasonArc','paidThisSeasonArc'].every(k=>contractInteger(c[k]))
-    &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.signedSalaryArc>0&&c.currentSeasonalSalaryArc>0&&c.paidThisSeasonArc<=c.earnedThisSeasonArc;
+    &&['startTick','endTick','durationSeasons','remainingDays','salaryPerSeasonArc','paidThisSeasonArc'].every(k=>contractInteger(c[k]))
+    &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.salaryPerSeasonArc>0;
  }
  // The same fixed mobile breakpoint applies to every club and signing timestamp.
  const contractCompactLayout=()=>window.matchMedia('(max-width:620px)').matches;
@@ -465,25 +465,25 @@
  function renderContract(){
   if(!contractHost)return;
   hideContractTimeTooltip();
-  const w=contractWords(),locale=language(),data=contractData,c=data?.contract,m=data?.representation,compact=contractCompactLayout();
+  const w=contractWords(),locale=language(),data=contractData,status=data?.contract?.status,c=['under_contract','signed_pending'].includes(status)?data.contract:null,m=data?.representation,compact=contractCompactLayout();
   contractHost.querySelectorAll('[data-contract-title]').forEach(node=>node.textContent=w[Number(node.dataset.contractTitle)]);
   contractKeys.forEach((key,i)=>{const node=contractHost.querySelector('[data-contract-label="'+key+'"]');if(node)node.textContent=w[3+i];});
   const note=contractHost.querySelector('[data-contract-note]');
-  if(note)note.textContent=contractState==='error'||data?.status==='unavailable'?w[26]:'';
+  if(note)note.textContent=contractState==='error'||status==='unavailable'?w[24]:'';
   contractHost.setAttribute('aria-busy',String(contractState==='loading'));
   const duration=n=>n+' '+({en:n===1?'season':'seasons',it:n===1?'stagione':'stagioni',de:n===1?'Saison':'Saisons',es:n===1?'temporada':'temporadas',fr:n===1?'saison':'saisons'}[locale]||'seasons');
   const money=n=>new Intl.NumberFormat(locale).format(n)+' $ARC';
-  const day=t=>w[22]+' '+(Math.floor(t/56)+1)+' · '+w[23]+' '+(t%56+1);
-  const expiry=t=>t%56===0?w[24]+' '+Math.floor(t/56):day(t-1);
-  const states={under_contract:w[15],signed_pending:w[16],free_agent:w[17],retired:w[18],unavailable:w[19]};
-  const values={status:states[data?.status]||'—',agent:m?.kind==='ai'?w[20]:m?.kind==='human'?m.username||w[21]:'—'};
+  const day=t=>w[20]+' '+(Math.floor(t/56)+1)+' · '+w[21]+' '+(t%56+1);
+  const expiry=t=>t%56===0?w[22]+' '+Math.floor(t/56):day(t-1);
+  const states={under_contract:w[13],signed_pending:w[14],free_agent:w[15],retired:w[16],unavailable:w[17]};
+  const values={status:states[status]||(contractState==='error'?w[17]:'—'),agent:m?.kind==='ai'?w[18]:m?.kind==='human'?m.username||w[19]:'—'};
   if(c){
    // Match the signing timestamp shown in History, including local time.
    values.signed=contractSignedDate(c.signedAt,locale,compact);
    values.start=day(c.startTick);values.expiry=expiry(c.endTick);values.duration=duration(c.durationSeasons);
    values.remaining=new Intl.NumberFormat(locale,{style:'unit',unit:'day',unitDisplay:'long'}).format(c.remainingDays);
-   values.signedSalary=money(c.signedSalaryArc);values.currentSalary=money(c.currentSeasonalSalaryArc);
-   values.earned=money(c.earnedThisSeasonArc);values.paid=money(c.paidThisSeasonArc);
+   values.currentSalary=money(c.salaryPerSeasonArc);
+   values.paid=money(c.paidThisSeasonArc);
    const entry=clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===c.clubKey);
    const match=c.clubKey.split('-'),link=document.createElement('a');link.className='app-player-history-link';link.href='/clubs/'+match[0].toLowerCase()+'/'+match[1]+'/overview';
    link.textContent=contractClubName(entry,c.clubKey,compact);
@@ -498,7 +498,7 @@
   }
   contractKeys.forEach(key=>{
    const node=contractHost.querySelector('[data-contract-value="'+key+'"]');if(!node)return;
-   if(contractState==='loading'){if(!node.querySelector('.app-skeleton-bar')){const bar=document.createElement('span');bar.className='app-skeleton-bar';bar.setAttribute('aria-hidden','true');node.replaceChildren(bar);}return;}
+   if(contractState==='loading'||(key==='club'&&c?.clubKey&&!clubCatalogResolved)){if(!node.querySelector('.app-skeleton-bar')){const bar=document.createElement('span');bar.className='app-skeleton-bar';bar.setAttribute('aria-hidden','true');node.replaceChildren(bar);}return;}
    const value=values[key]||'—';
    if(typeof value==='string'){
     const text=document.createElement('span');text.className='app-player-contract-text';text.textContent=value;
@@ -506,19 +506,6 @@
    }else setContent(node,value);
   });
  }
- function ensurePlayerContract(){
-  if(!contractHost||!id||!player||state!=='ready'||contractRead)return;
-  const ticket=request;
-  contractRead=fetch('/api/players/'+id+'/contract',{credentials:'omit',cache:'no-store'}).then(async response=>{
-   if(!response.ok)throw Error('contract unavailable');
-   const data=await response.json();if(!validContract(data))throw Error('invalid contract');
-   if(ticket!==request)return;
-   if(data.contract?.clubKey&&!clubCatalogResolved)await resolveClubCatalog(ticket,true);
-   if(ticket!==request)return;
-   contractData=data;contractState='ready';renderContract();
-  }).catch(()=>{if(ticket!==request)return;contractData=null;contractState='error';renderContract();});
- }
-
  function ensurePlayerHistory(){
   if(preview||!historyHost||!id||!player||state!=='ready')return;
   if(historyController){historyController.render();void historyController.load();return;}
@@ -576,7 +563,7 @@
   if(view==='stats')void ensurePlayerStats();else statsController?.render();
   if(view==='matches')void ensurePlayerMatches();else matchesController?.render();
   if(state!=='loading'&&state!=='ready'&&contractState==='loading')contractState='error';
-   renderContract();if(view==='contract')void ensurePlayerContract();
+   renderContract();
    if(view==='history')void ensurePlayerHistory();else historyController?.render();
   for(const [key,label] of [['positions',e.positions],['info',e.info],['attributes',e.attributes]]){
    panel.querySelector('[data-detail-section-title="'+key+'"]').textContent=label;
@@ -653,7 +640,7 @@
   // Protected draft detail must not expose bfcache-private candidate data
   // until rechecking the active session and server-side draft on return.
   player=null;selectedPosition=null;state='loading';previewCommitted=false;resetPortrait();
-   contractData=null;contractRead=null;contractState='loading';
+   contractData=null;contractState='loading';
   if(preview)root.hidden=true;
   const skeleton=(extra='')=>{const bar=document.createElement('span');bar.className='app-skeleton-bar'+(extra?' '+extra:'');bar.setAttribute('aria-hidden','true');return bar;};
   nameNode.replaceChildren(skeleton('app-player-detail-name-skeleton'));roleNode.replaceChildren(skeleton());
@@ -671,14 +658,19 @@
   try{
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group'].includes(k))))throw Error('not-found');
-   const data=preview?await authorizedDraft():await (async()=>{
+   const response=preview?{player:await authorizedDraft()}:await (async()=>{
     const res=await fetch('/api/players/'+id,{credentials:'omit',cache:'no-store'});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
-    return (await res.json()).player;
+    return await res.json();
    })();
    if(ticket!==request)return;
+   const data=response?.player;
    if(!data||typeof data!=='object'||typeof data.display_name!=='string')throw Error('error');
    player=data;selectedPosition=positionCodes()[0]||null;state='ready';
+   if(!preview){
+    contractData=validContract(response)?response:null;
+    contractState=contractData?'ready':'error';
+   }
   }catch(error){if(ticket!==request)return;player=null;state=['denied','expired','not-found'].includes(error.message)?error.message:'error';}
   // Protected preview details confirm Admin only after their live draft read.
   if(preview&&(state==='ready'||state==='denied')){
@@ -687,7 +679,7 @@
    window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}));
   }
   if(preview)root.hidden=false;render();resolvePortrait();
-  if(!preview&&player?.clubKey)void resolveClubCatalog(ticket);
+  if(!preview&&(player?.clubKey||contractData?.contract?.clubKey))void resolveClubCatalog(ticket,!!contractData?.contract?.clubKey);
  }
  if(contractHost){
   const contractMedia=window.matchMedia('(max-width:620px)');
