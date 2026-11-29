@@ -1038,3 +1038,13 @@ test('#822 Contract salary shows effective and actually paid amounts in all loca
  assert.equal(values.paid,15);
  assert.equal(Object.keys(values).length,2);
 });
+
+
+test('#822 signed pending contracts use a concise localized start status',()=>{
+ const js=read('assets/player-detail.js');
+ const start=js.indexOf(' const contractCopies='),end=js.indexOf(' const contractInteger=',start);
+ const {contractCopies}=runInNewContext(js.slice(start,end)+'\n({contractCopies})');
+ const expected={"en":"Pending start","it":"In attesa di decorrenza","de":"Beginn ausstehend","es":"Pendiente de inicio","fr":"En attente de début"};
+ for(const [locale,label] of Object.entries(expected))assert.equal(contractCopies[locale].split('|')[14],label);
+ assert.match(js,/signed_pending:w\[14\]/);
+});
