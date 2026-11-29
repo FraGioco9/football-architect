@@ -41,7 +41,11 @@ jobs:
              'int24-browser-qa.yml':[['chromium','FULL coverage completed','Run loopback preview and browser checks']],
              'admin-world-checks.yml':[['Admin foundation contracts (Node 22)','FULL coverage completed','Execute smoke tests in actual local Worker runtime'],['Final local operator persistence, restart and browser lifecycle','Verify unified Admin two-season lifecycle with real local Worker and D1'],['Account UI (chromium)','FULL account coverage completed','Verify account matrix'],['Account UI (webkit)','FULL account coverage completed','Verify account matrix']]
             };
-            function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=false}={}){
+            function planStepSuccessful(workflow,jobs){
+             const scope=workflow==='landing-checks.yml'?'head-exact':'scope';
+             return jobs.some(j=>j.name===scope&&j.conclusion==='success'&&j.steps?.some(s=>s.name==='Record exact-head dependency impact plan'&&s.conclusion==='success'));
+            }
+            function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=false,requirePlan=false}={}){
              if(run.head_sha!==sha)return {state:'STALE'};
              if(run.event!=='pull_request')return {state:'IGNORED'};
              if(baseSha&&!run.pull_requests?.some(pr=>pr.number===prNumber&&pr.base.sha===baseSha&&pr.head.sha===sha))return {state:'STALE'};
@@ -51,6 +55,7 @@ jobs:
              const markers=required.map(([name,step])=>find(name)?.steps?.find(s=>s.name===step));
              if(run.status!=='completed')return {state:'PENDING',url:run.html_url};
              if(run.conclusion!=='success')return {state:run.conclusion==='cancelled'?'CANCELLED':'FAIL',url:run.html_url};
+             if(requirePlan&&!planStepSuccessful(workflow,jobs))return {state:'MISSING',url:run.html_url};
              if(markers.some(s=>s?.conclusion==='skipped'))return {state:'NARROW',url:run.html_url};
              const source=required.map(([name,step,execution])=>find(name)?.steps?.find(s=>s.name===(execution||step)));
              if(markers.every(s=>s?.conclusion==='success')&&source.some(s=>s?.conclusion==='skipped'))return {state:'REUSED',url:run.html_url};
@@ -284,10 +289,10 @@ jobs:
               let row={workflow:workflow_id,state:'MISSING'};
               for(const run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
                const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-               if(selectedPublicEvidence(workflow_id,run,jobs,sha,prNumber,baseSha)){
+               if(planStepSuccessful(workflow_id,jobs)&&selectedPublicEvidence(workflow_id,run,jobs,sha,prNumber,baseSha)){
                 row={workflow:workflow_id,run:run.id,state:'SELECTED',url:run.html_url};break;
                }
-               const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml'});
+               const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true});
                if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
                row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,...value};break;
               }
@@ -342,7 +347,7 @@ jobs:
              const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,head_sha:sha,per_page:100});
              for(const run of runs.filter(r=>r.id<Number(currentRun)&&r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
               const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-              const state=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing:workflow==='admin-world-checks.yml'}).state;
+              const state=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing:workflow==='admin-world-checks.yml',requirePlan:true}).state;
               if(state==='PASS')return run.id;
               if(!['NARROW','IGNORED','STALE','REUSED'].includes(state))return null;
              }

@@ -37,6 +37,26 @@ for(const workflow of Object.keys(requirements)){
   good[0].steps[0].conclusion='skipped';assert.equal(evaluateRun(run(),good,sha,workflow).state,'NARROW');
  });
 }
+function withPlan(workflow,proof){
+ const name=workflow==='landing-checks.yml'?'head-exact':'scope';
+ const job=proof.find(j=>j.name===name);
+ const step={name:'Record exact-head dependency impact plan',conclusion:'success'};
+ if(job)job.steps.push(step);
+ else proof.push({name,conclusion:'success',steps:[step]});
+ return proof;
+}
+test('current gate requires successful exact-head shadow planner execution in every workflow',()=>{
+ for(const wf of Object.keys(requirements)){
+  const proof=wf==='admin-world-checks.yml'?currentAdminProof():jobs(wf);
+  const options={requirePlan:true,requireOngoing:wf==='admin-world-checks.yml'};
+  assert.equal(evaluateRun(run(),proof,sha,wf,options).state,'MISSING');
+  withPlan(wf,proof);
+  assert.equal(evaluateRun(run(),proof,sha,wf,options).state,'PASS');
+  const scope=proof.find(j=>j.name===(wf==='landing-checks.yml'?'head-exact':'scope'));
+  scope.steps.find(s=>s.name==='Record exact-head dependency impact plan').conclusion='skipped';
+  assert.equal(evaluateRun(run(),proof,sha,wf,options).state,'MISSING');
+ }
+});
 function currentAdminProof(){
  const proof=jobs('admin-world-checks.yml');
  proof[0].steps.push(...['Test password and world contracts (no remote services)',
@@ -62,7 +82,7 @@ test('current Admin proof requires fresh ongoing-world execution and never accep
 function fake({stale=false,missing=false,failed=false}={}){
  let tick=0,calls=0;
  const api={pulls:{get:async()=>({data:{state:'open',head:{sha:stale&&calls++>0?'b'.repeat(40):sha,repo:{full_name:'owner/repo'}},base:{ref:'main'}}})},actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}};
- const github={rest:api,paginate:async(method,opts)=>method==='runs'?(missing||tick===0?[]:[run({id:Object.keys(requirements).indexOf(opts.workflow_id)+1,conclusion:failed?'failure':'success'})]):Object.keys(requirements)[opts.run_id-1]==='admin-world-checks.yml'?currentAdminProof():jobs(Object.keys(requirements)[opts.run_id-1])};
+ const github={rest:api,paginate:async(method,opts)=>method==='runs'?(missing||tick===0?[]:[run({id:Object.keys(requirements).indexOf(opts.workflow_id)+1,conclusion:failed?'failure':'success'})]):withPlan(Object.keys(requirements)[opts.run_id-1],Object.keys(requirements)[opts.run_id-1]==='admin-world-checks.yml'?currentAdminProof():jobs(Object.keys(requirements)[opts.run_id-1]))};
  const core={info:()=>{},summary:{addHeading(){return this},addCodeBlock(){return this},async write(){}}};
  return {github,core,context:{repo:{owner:'owner',repo:'repo'}},prNumber:1,expected:sha,maxWaitMs:3,intervalMs:1,now:()=>tick,wait:async()=>{tick++}};
 }
@@ -72,7 +92,7 @@ test('gate deadline stays BLOCKED rather than passing absent evidence',async()=>
 test('failed evidence never waits into a successful result',async()=>{await assert.rejects(verify(fake({failed:true})),/FAIL\/CANCELLED/)});
 test('reuse accepts only earlier completed exact-head FULL runs and excludes current run',async()=>{
  const {findReusable}=await import('../tools/ci-full-evidence.cjs');
- const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async(method)=>method==='runs'?[run({id:3}),run({id:2}),run({id:1,head_sha:'b'.repeat(40)})]:jobs('landing-checks.yml')};
+ const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async(method)=>method==='runs'?[run({id:3}),run({id:2}),run({id:1,head_sha:'b'.repeat(40)})]:withPlan('landing-checks.yml',jobs('landing-checks.yml'))};
  assert.equal(await findReusable({github,owner:'owner',repo:'repo',sha,workflow:'landing-checks.yml',currentRun:3}),2);
  assert.equal(await findReusable({github,owner:'owner',repo:'repo',sha,workflow:'landing-checks.yml',currentRun:2}),null);
 });

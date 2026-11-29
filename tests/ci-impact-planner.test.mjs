@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {domains,planImpact,parseRawDiff,planExact} from '../tools/ci-impact-planner.mjs';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,dirname} from 'node:path';
 
 const entry=(path,status='M',oldMode=status==='A'?'000000':'100644',newMode='100644')=>({path,status,oldMode,newMode});
 const checked={backendBoundaryVerified:true};
@@ -60,4 +64,32 @@ test('raw Git evidence retains modes and rejects truncated and rename-shaped inp
  assert.throws(()=>parseRawDiff(raw.slice(0,-1)));
  assert.throws(()=>parseRawDiff(':100644 100644 '+a+' '+b+' R100\0old\0new\0'));
  const p=planExact({base:'bad',head:a});complete(p);assert.equal(p.mode,'full');
+});
+
+test('exact planner uses actual Git history, checks both consumer boundaries and refuses stale checkout',()=>{
+ const old=process.cwd(),dir=mkdtempSync(join(tmpdir(),'fa-impact-planner-'));
+ const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const put=(path,content)=>{const file=join(dir,path);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,content);};
+ const commit=message=>{git('add','-A');git('commit','-m',message);return git('rev-parse','HEAD');};
+ try{
+  git('init');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');
+  git('config','commit.gpgsign','false');git('config','core.autocrlf','false');
+  put('assets/player-detail.js','const a=1;\n');put('backend/src/index.ts','export const backend=1;\n');
+  const base=commit('base');
+  put('assets/player-detail.js','const a=2;\n');
+  const head=commit('frontend');
+  process.chdir(dir);
+  const plan=planExact({base,head});
+  complete(plan);assert.equal(plan.mode,'scoped');assert.ok(excluded(plan).includes('ongoing-world'));
+  put('backend/src/index.ts',"import '../../assets/player-detail.js';\n");
+  const shared=commit('backend consumer');
+  assert.equal(planExact({base,head}).mode,'full','stale checkout');
+  assert.equal(planExact({base,head,requireCheckout:false}).mode,'scoped','historical only');
+  put('assets/player-detail.js','const a=3;\n');
+  const changed=commit('shared frontend');
+  const unsafe=planExact({base:shared,head:changed});
+  assert.equal(unsafe.mode,'full');assert.equal(unsafe.selected[0].reason,'backend-consumer-boundary-unverified');
+  git('rm','assets/player-detail.js');const deleted=commit('delete');
+  assert.equal(planExact({base:changed,head:deleted}).mode,'full');
+ }finally{process.chdir(old);rmSync(dir,{recursive:true,force:true});}
 });

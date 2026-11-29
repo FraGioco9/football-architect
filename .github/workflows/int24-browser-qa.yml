@@ -39,6 +39,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Record exact-head dependency impact plan
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -o pipefail
+          node tools/ci-impact-planner.mjs > "$RUNNER_TEMP/fa-impact-plan.json"
+          node -e 'const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA||p.authority!=="shadow-only")process.exit(1)' "$RUNNER_TEMP/fa-impact-plan.json"
+          {
+            echo '### Dependency impact plan (shadow only)'
+            echo 'Current selection remains conservative; this report cannot skip jobs.'
+            echo '```json'
+            cat "$RUNNER_TEMP/fa-impact-plan.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Find certified source for reviewed public suites
         id: certified
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' }}
