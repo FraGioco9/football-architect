@@ -233,7 +233,7 @@ const careerLocales={
  fr:['Aperçu','Postes','Joueurs','Historique','Aperçu de carrière','Président','Entraîneur','Joueurs représentés','Sécurité du compte','Joueur','Pos','Âge','Club','Salaire / saison','Expiration','Statut','Rôle','Début','Fin','Tous','Tous les clubs','Tous les statuts','Rechercher des joueurs','Informations indisponibles','Les informations sur les postes ne sont pas encore disponibles.','Aucun joueur représenté.','Aucun mandat enregistré.','Joueur libre','Sous contrat','Signé, pas encore effectif','Agent','En cours','Saison','Jour','Chargement…']
 };
 const el=id=>document.getElementById(id);
-let career=null,careerState='loading',careerRequest=0,sortKey='player',sortDirection=1,clubNames=new Map();
+let career=null,careerState='loading',careerRequest=0,sortKey='player',sortDirection=1,clubNames=new Map(),publishedCrests=new Set(),failedPortraits=new Set(),failedCrests=new Set();
 const tr=key=>careerLocales[ui.language][careerKeys.indexOf(key)]||key;
 const number=value=>new Intl.NumberFormat(ui.language).format(value);
 const clubName=key=>clubNames.get(key)||key;
@@ -250,7 +250,27 @@ function appendCell(row,value,href){
  else cell.textContent=value;
 }
 function playerHref(id,view){return '/players/'+id+(view?'?view='+view:'')}
-function clubHref(key){return '/clubs/'+key.replace('-','/')+'/overview'}
+function clubHref(key){return '/clubs/'+key.toLowerCase().replace('-','/')+'/overview'}
+// Approved portrait metadata is server-owned; never infer approval from an ID or file existence.
+function portrait(p){
+ const slot=document.createElement('span');slot.className='fa-dev-stats-player-portrait profile-career-portrait';slot.dataset.portraitState='missing';slot.setAttribute('aria-hidden','true');
+ if(p.portraitApproved!==true||!Number.isSafeInteger(p.playerId)||p.playerId<1||failedPortraits.has(p.playerId))return slot;
+ const image=document.createElement('img');image.alt='';image.loading='lazy';image.decoding='async';slot.dataset.portraitState='loading';
+ image.addEventListener('load',()=>{slot.dataset.portraitState='ready'},{once:true});
+ image.addEventListener('error',()=>{failedPortraits.add(p.playerId);slot.dataset.portraitState='missing';image.remove()},{once:true});
+ slot.append(image);image.src='/assets/players/portraits/'+p.playerId+'.webp';return slot;
+}
+function crest(key){
+ const slot=document.createElement('span');slot.className='app-players-club-mark';slot.setAttribute('aria-hidden','true');
+ if(!publishedCrests.has(key)||failedCrests.has(key))return slot;
+ const image=document.createElement('img');image.className='app-players-club-crest';image.alt='';image.width=24;image.height=24;image.loading='lazy';image.decoding='async';
+ image.addEventListener('error',()=>{failedCrests.add(key);image.remove()},{once:true});
+ slot.append(image);image.src='/assets/clubs/'+key.replace('-','/')+'/crest.svg';return slot;
+}
+function identityCell(row,label,href,mark){
+ const cell=row.insertCell(),wrapper=document.createElement('span'),link=document.createElement('a');
+ wrapper.className='profile-career-identity';link.href=href;link.textContent=label;wrapper.append(mark,link);cell.append(wrapper);
+}
 function renderPlayers(){
  const rows=currentPlayers(),body=el('career-player-rows');
  if(careerState==='loading')return;
@@ -261,8 +281,8 @@ function renderPlayers(){
  filtered.sort((a,b)=>{const x=key(a),y=key(b);if(x===null||y===null)return x===y?a.playerId-b.playerId:x===null?1:-1;return sortDirection*(typeof x==='number'?x-y:String(x).localeCompare(String(y),ui.language))||a.playerId-b.playerId});
  for(const p of filtered){
   const row=body.insertRow(),c=p.contract;
-  appendCell(row,p.displayName,playerHref(p.playerId));appendCell(row,p.position);appendCell(row,number(p.age));
-  appendCell(row,c?clubName(c.clubKey):tr('free_agent'),c?clubHref(c.clubKey):null);
+  identityCell(row,p.displayName,playerHref(p.playerId),portrait(p));appendCell(row,p.position);appendCell(row,number(p.age));
+  if(c)identityCell(row,clubName(c.clubKey),clubHref(c.clubKey),crest(c.clubKey));else appendCell(row,tr('free_agent'));
   appendCell(row,c?(window.faMarketValue?.formatCompactArc(c.salaryPerSeasonArc,ui.language)||'—'):'—',c?playerHref(p.playerId,'contract'):null);
   appendCell(row,c?tr('season')+' '+number(c.expiresSeason):'—',c?playerHref(p.playerId,'contract'):null);appendCell(row,tr(p.status));
  }
@@ -280,7 +300,7 @@ function renderHistory(){
  const body=el('career-history-rows');body.replaceChildren();
  const filter=historyFilter.value;
  const mandates=careerState==='available'&&filter!=='jobs'?career.history.mandates:[];
- for(const m of mandates){const row=body.insertRow();appendCell(row,tr('agent'));appendCell(row,m.displayName,playerHref(m.playerId));appendCell(row,coordinate(m.startTick));appendCell(row,coordinate(m.endTick,true));}
+ for(const m of mandates){const row=body.insertRow();appendCell(row,tr('agent'));identityCell(row,m.displayName,playerHref(m.playerId),portrait(m));appendCell(row,coordinate(m.startTick));appendCell(row,coordinate(m.endTick,true));}
  el('career-history-message').textContent=careerState!=='available'?tr('unavailable'):filter==='players'?(mandates.length?'':tr('historyEmpty')):tr('jobsUnavailable');
 }
 function renderCareer(){
@@ -317,7 +337,14 @@ async function loadCareer(){
  }catch{if(ticket!==careerRequest)return;career=null;careerState='unavailable';}
  renderCareer();
  if(careerState==='available'&&career.players.items.some(p=>p.contract)){
-  try{const response=await fetch('/data/clubs.json',{cache:'force-cache'});if(!response.ok)return;const data=await response.json();if(ticket!==careerRequest||!Array.isArray(data))return;clubNames=new Map(data.map(c=>[c.countryId+'-'+c.clubId,c.primaryName]));renderCareer()}catch{/* club key remains a canonical fallback */}
+  try{
+   const {publicClubIdentityCatalog}=await import('/assets/match-public-context.mjs');
+   const catalog=publicClubIdentityCatalog();
+   if(ticket!==careerRequest||!Array.isArray(catalog.clubs)||catalog.clubs.length!==320)return;
+   clubNames=new Map(catalog.clubs.map(c=>[c.countryId+'-'+c.clubId,c.primaryName]));
+   publishedCrests=new Set([...clubNames.keys()].filter(key=>Object.hasOwn(catalog.clubCrests,key)&&catalog.clubCrests[key]==='assets/clubs/'+key.replace('-','/')+'/crest.svg'));
+   renderCareer();
+  }catch{/* canonical club key and neutral crest remain the fallback */}
  }
 }
 ui.bind(renderCareer);

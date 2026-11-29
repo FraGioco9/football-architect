@@ -14,6 +14,11 @@ try{
    await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let sessions=0, sessionLists=0;
+   const portraitRequests=[];
+   await page.route('**/assets/players/portraits/*.webp',async route=>{
+    portraitRequests.push(new URL(route.request().url()).pathname);
+    await route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN2sAAAAASUVORK5CYII=','base64')});
+   });
    const delayProfile=authenticated&&language==='en'&&width===1440;
    let releaseProfile;
    const profileGate=new Promise(resolve=>{releaseProfile=resolve;});
@@ -24,9 +29,9 @@ try{
    });
    await page.route('**/api/player/account/career',r=>r.fulfill({status:200,json:{
     arcDenomination:'arc-denomination-v2',jobs:{status:'unavailable'},players:{status:'available',count:2,items:[
-     {playerId:42,displayName:'Alpha Player',position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240000,expiresSeason:2,endTick:112}},
-     {playerId:43,displayName:'Beta Player',position:'CM',age:21,status:'free_agent',contract:null}
-    ]},history:{jobsStatus:'unavailable',mandates:[{playerId:42,displayName:'Alpha Player',startTick:0,endTick:null}]}
+     {playerId:42,displayName:'Alpha Player',portraitApproved:true,position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240000,expiresSeason:2,endTick:112}},
+     {playerId:43,displayName:'Beta Player',portraitApproved:false,position:'CM',age:21,status:'free_agent',contract:null}
+    ]},history:{jobsStatus:'unavailable',mandates:[{playerId:42,displayName:'Alpha Player',portraitApproved:true,startTick:0,endTick:null}]}
    }}));
    await page.route('**/api/player/sessions',r=>{
     sessionLists++;
@@ -95,6 +100,13 @@ try{
     await page.keyboard.press('ArrowRight');
     assert.equal(await page.locator('#players-tab').getAttribute('aria-selected'),'true');
     await page.locator('#career-player-rows a[href="/players/42"]').waitFor();
+    const alpha=page.locator('#career-player-rows tr').filter({has:page.locator('a[href="/players/42"]')});
+    const beta=page.locator('#career-player-rows tr').filter({has:page.locator('a[href="/players/43"]')});
+    assert.equal(await alpha.locator('.profile-career-portrait img').getAttribute('src'),'/assets/players/portraits/42.webp');
+    assert.equal(await beta.locator('.profile-career-portrait img').count(),0);
+    assert.equal(await beta.locator('.profile-career-portrait').getAttribute('data-portrait-state'),'missing');
+    assert.equal(await alpha.locator('a[href="/clubs/it/1/overview"]').count(),1);
+    assert.equal(await portraitRequests.some(p=>p.endsWith('/43.webp')),false);
     const expectedSalary=await page.evaluate(lang=>window.faMarketValue.formatCompactArc(240000,lang),language);
     assert.equal(await page.locator('#career-player-rows tr').first().locator('td').nth(4).textContent(),expectedSalary);
     if(language==='en')assert.equal(expectedSalary,'240K $ARC');

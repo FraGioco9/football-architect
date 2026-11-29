@@ -4,8 +4,8 @@ import type {Database} from '../src/database.ts';
 import {readProfileCareer} from '../src/profile-career-read.ts';
 
 const player=JSON.stringify({first_name:'Test',last_name:'Player',primary_position:'ST',nationality:'IT',age:23,career_status:'active',development_aptitude:99});
-const current={id:4,player_id:42,start_tick:0,end_tick:null,payload_json:player,contract_id:7,club_key:'IT-1',contract_start:0,contract_end:112,salary_arc:240};
-const former={...current,id:3,player_id:43,end_tick:10,contract_id:null,club_key:null,contract_start:null,contract_end:null,salary_arc:null};
+const current={id:4,player_id:42,start_tick:0,end_tick:null,payload_json:player,portrait_approved:1,contract_id:7,club_key:'IT-1',contract_start:0,contract_end:112,salary_arc:240};
+const former={...current,id:3,player_id:43,portrait_approved:0,end_tick:10,contract_id:null,club_key:null,contract_start:null,contract_end:null,salary_arc:null};
 function fixture(rows:Record<string,unknown>[],changed=false){
  let reads=0;
  return {prepare(sql:string){
@@ -19,6 +19,10 @@ function fixture(rows:Record<string,unknown>[],changed=false){
    async all(){
     assert.match(sql,/WHERE m.account_id=\?/);
     assert.match(sql,/w.generation=m.world_generation/);
+    assert.match(sql,/portrait.status='approved'/);
+    assert.match(sql,/portrait.schema_version='player-portraits-v5'/);
+    assert.match(sql,/portrait.prompt_version='player-portrait-v4.2'/);
+    assert.match(sql,/portrait.asset_key=\('assets\/players\/portraits\/'/);
     assert.match(sql,/c ON m.start_tick<=\? AND \(m.end_tick IS NULL OR m.end_tick>\?\)/);
     assert.deepEqual(args,[27,27,27,'account-a',27]);
     assert.doesNotMatch(sql,/email_normalized|password_verifier|player_club_affiliations/);
@@ -32,8 +36,9 @@ test('private career exposes current portfolio and own historical intervals only
  assert.equal(data.arcDenomination,'arc-denomination-v2');
  assert.deepEqual(data.jobs,{status:'unavailable'});
  assert.equal(data.players.count,1);
- assert.deepEqual(data.players.items[0],{playerId:42,displayName:'Test Player',position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240000,expiresSeason:2,endTick:112}});
+ assert.deepEqual(data.players.items[0],{playerId:42,displayName:'Test Player',portraitApproved:true,position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240000,expiresSeason:2,endTick:112}});
  assert.equal(data.history.mandates.length,2);
+ assert.deepEqual(data.history.mandates.map(m=>m.portraitApproved),[true,false]);
  assert.doesNotMatch(JSON.stringify(data),/development_aptitude|account-a|payload_json|salary_arc/);
 });
 test('confirmed empty portfolio, free agent, pending and retired are distinct',async()=>{

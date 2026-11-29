@@ -129,3 +129,18 @@ html[data-theme="light"] .account-body .language-trigger:hover{background:var(--
 .app-profile .app-competition-tabs{overflow-x:auto;flex-wrap:nowrap}
 .app-profile .app-competition-tab{white-space:nowrap}
 @media(max-width:480px){.profile-career-toolbar select{flex:1 1 120px}}
+
+/* Match the published player and club identity treatment; image state never changes row geometry. */
+.profile-career-identity{display:inline-flex;align-items:center;gap:8px;vertical-align:middle;min-width:0}
+.profile-career-identity a{color:var(--text);text-decoration:none}
+.profile-career-table td>a{color:var(--text);text-decoration:none}
+.profile-career-table a:hover{text-decoration:underline;text-underline-offset:3px}
+.profile-career-table .profile-career-portrait{width:32px;height:32px;flex-basis:32px}
+.profile-career-table tbody td{height:48px;box-sizing:border-box;vertical-align:middle;padding-block:4px}
+.profile-career-table tbody tr[aria-hidden=true] td:first-child .profile-career-skeleton{margin-inline-start:40px}
+#history-panel .profile-career-table tbody tr[aria-hidden=true] td:first-child .profile-career-skeleton{margin-inline-start:0}
+#history-panel .profile-career-table tbody tr[aria-hidden=true] td:nth-child(2) .profile-career-skeleton{margin-inline-start:40px}
+#players-panel .profile-career-table tbody tr[aria-hidden=true] td:nth-child(4) .profile-career-skeleton{margin-inline-start:32px}
+.profile-career-scroll{overscroll-behavior-x:contain;scrollbar-width:thin}
+@media(hover:hover){.profile-career-table tbody tr:not([aria-hidden]):hover{background:var(--surface-raised)}}
+@media(max-width:480px){.profile-career-table :is(th,td){padding-inline:8px}}
