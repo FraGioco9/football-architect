@@ -73,7 +73,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
   const w=words[locale],requested=params.get('view');
   const group=Object.hasOwn(keys,params.get('group'))?params.get('group'):'technical';
   const mode=requested==='attributes'||requested==='stats'||requested==='contracts'?requested:'overview';
-   const contractWords=({en:['Contracts','Expires','Salary','Season','Agent','AI','Human agent'],it:['Contratti','Scadenza','Stipendio','Stagione','Agente','IA','Agente umano'],de:['Verträge','Ablauf','Gehalt','Saison','Agent','KI','Menschlicher Agent'],es:['Contratos','Vence','Salario','Temporada','Agente','IA','Agente humano'],fr:['Contrats','Expiration','Salaire','Saison','Agent','IA','Agent humain']})[locale];
+   const contractWords=({en:['Contracts','Expires','Salary / season','Season','Agent','AI','Human agent'],it:['Contratti','Scadenza','Stipendio / stag.','Stagione','Agente','IA','Agente umano'],de:['Verträge','Ablauf','Gehalt / Saison','Saison','Agent','KI','Menschlicher Agent'],es:['Contratos','Vence','Salario / temp.','Temporada','Agente','IA','Agente humano'],fr:['Contrats','Expiration','Salaire / saison','Saison','Agent','IA','Agent humain']})[locale];
   const wordsForRoster=rosterLabels[locale];
   roster.dataset.rosterMode=mode;
   roster.querySelector('.club-roster-count-width').textContent='99 '+({en:'players',it:'giocatori',de:'Spieler',es:'jugadores',fr:'joueurs'})[locale];
