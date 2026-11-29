@@ -268,7 +268,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
  const js=read('assets/club-page.js');
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match,'extract the real Roster request handler');
- const makeController=new Function('selected','fetch','history','location','window','paint',
+ const makeController=new Function('selected','fetch','history','location','window','paintRoster',
   'let rosterSnapshot={source:"loading"},refreshClubRoster; '+match[0]+
   '; return {refresh:()=>refreshClubRoster(),snapshot:()=>rosterSnapshot};');
  const selected={view:'roster',countryId:'IT',clubId:1};
@@ -310,7 +310,7 @@ test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and
  const js=read('assets/club-page.js');
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match);
- const makeController=new Function('selected','fetch','history','location','window','paint',
+ const makeController=new Function('selected','fetch','history','location','window','paintRoster',
   'let rosterSnapshot={source:"loading"},refreshClubRoster; '+match[0]+
   '; return {refresh:()=>refreshClubRoster(),snapshot:()=>rosterSnapshot};');
  const selected={view:'roster',countryId:'IT',clubId:1};
@@ -431,4 +431,30 @@ test('Contracts preserves Info identity and Age tracks at every breakpoint',()=>
  }
  const css=read('assets/club-page.css');
  assert.match(css,/--club-contract-extra:calc\(\(100% - var\(--club-contract-min-width\)\) \/ 4\)/);
+});
+
+test('Roster subview changes select the snapshot before one scoped render',async()=>{
+ const js=read('assets/club-page.js');
+ const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
+ assert.ok(match);
+ const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info',hash:''};
+ const pending=new Map();let paints=0;
+ const fetch=url=>{assert.ok(!pending.has(url),'one in-flight request per projection');return new Promise(resolve=>pending.set(url,resolve))};
+ const controller=new Function('selected','fetch','history','location','window','paintRoster',
+  'let rosterSnapshot={source:"loading"},refreshClubRoster; '+match[0]+'; return {refresh:refreshClubRoster,snapshot:()=>rosterSnapshot};')
+  (selected,fetch,{replaceState(){}},location,{addEventListener(){}},()=>paints++);
+ const switchTo=view=>{location.search='?view='+view;controller.refresh(false);paints++};
+ for(const view of ['info','attributes','stats','contracts','info','attributes'])switchTo(view);
+ assert.equal(pending.size,3);assert.equal(paints,6,'exactly one render per click while reads are pending');
+ const resolve=(suffix,players,extra={})=>pending.get('/api/clubs/IT-1/roster'+suffix)({ok:true,json:async()=>({clubKey:'IT-1',count:players.length,players,...extra})});
+ resolve('/contracts',[]);resolve('/stats',[],{season:1,competitions:[]});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(paints,6,'offscreen results never repaint the current view');
+ assert.equal(controller.snapshot().source,'loading');
+ resolve('',[{id:1,display_name:'Test Player',nationality:'ITA',primary_position:'CM'}]);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(paints,7);assert.equal(controller.snapshot().source,'ready');
+ switchTo('contracts');assert.equal(controller.snapshot().count,0);assert.equal(paints,8);
+ assert.match(js,/refreshClubRoster\(false\);paintRoster\(\)/);
+ assert.match(js,/staging\.innerHTML=model\.renderRoster\(/);
 });

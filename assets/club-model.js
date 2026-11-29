@@ -202,6 +202,7 @@
  }
  function renderRoster(clubKey,lang,t,snapshot,search=''){
   const w=rosterWords[lang],params=new URLSearchParams(search);
+  const formatNumber=new Intl.NumberFormat(lang);
   const view=rosterView(params);
   const mode=view==='info'?'overview':view==='stats'||view==='contracts'?view:'attributes';
   const group=mode==='attributes'?view:'technical',words=rosterLabels[lang],contractWords=rosterContractWords[lang];
@@ -264,13 +265,13 @@
     const flag=code?'<img class="app-players-nationality-flag" src="/assets/flags/'+escape(code)+'.svg" width="20" height="15" alt="'+escape(country)+'" title="'+escape(country)+'">':escape(country||'');
     const positions=[player.primary_position,...(Array.isArray(player.secondary_positions)?player.secondary_positions:[])].filter(Boolean).join(', ');
     const value=v=>Number.isSafeInteger(v)?String(v):'—';
-    const cells=mode==='contracts'?'<td>'+escape(positions||'—')+'</td><td>'+value(player.age)+'</td><td>'+escape(contractWords[3]+' '+new Intl.NumberFormat(lang).format(player.contract.expiresSeason))+'</td><td><a class="club-roster-salary-link" href="/players/'+id+'?view=contract">'+escape(new Intl.NumberFormat(lang).format(player.contract.currentSeasonalSalaryArc)+' $ARC')+'</a></td><td class="club-roster-agent-cell">'+escape(player.contract.representation.kind==='ai'?contractWords[5]:player.contract.representation.username||contractWords[6])+'</td>':mode==='stats'?'<td>'+escape(positions||'—')+'</td>'+statKeys.map(key=>statCell(player.stats,key)).join(''):mode==='attributes'
+    const cells=mode==='contracts'?'<td>'+escape(positions||'—')+'</td><td>'+value(player.age)+'</td><td>'+escape(contractWords[3]+' '+formatNumber.format(player.contract.expiresSeason))+'</td><td><a class="club-roster-salary-link" href="/players/'+id+'?view=contract">'+escape(formatNumber.format(player.contract.currentSeasonalSalaryArc)+' $ARC')+'</a></td><td class="club-roster-agent-cell">'+escape(player.contract.representation.kind==='ai'?contractWords[5]:player.contract.representation.username||contractWords[6])+'</td>':mode==='stats'?'<td>'+escape(positions||'—')+'</td>'+statKeys.map(key=>statCell(player.stats,key)).join(''):mode==='attributes'
      ?'<td>'+escape(positions||'—')+'</td>'+attributeKeys.map(key=>'<td>'+value(player.attributes?.[key])+'</td>').join('')
      :'<td>'+escape(positions||'—')+'</td><td>'+value(player.age)+'</td><td>'+(Number.isSafeInteger(player.height_cm)?player.height_cm+' cm':'—')+'</td><td>'+escape(player.preferred_foot==='left'?w.left:player.preferred_foot==='right'?w.right:'—')+'</td><td class="app-market-value-col">'+escape(marketUI?.format(player.market_value_arc,lang)||'—')+'</td>';
     return '<tr><td>'+flag+'</td><td><a class="club-roster-player-link" href="/players/'+id+'" data-mobile-name="'+escape(compactPlayerName(player.display_name))+'" aria-label="'+escape(player.display_name)+'"><span class="fa-player-full-name">'+escape(player.display_name)+'</span><span class="fa-player-short-name">'+escape(compactPlayerName(player.display_name))+'</span></a></td>'+cells+'</tr>';
    }).join('');
   }
-  const count=ready?new Intl.NumberFormat(lang).format(snapshot.count)+' '+(snapshot.count===1?w.one:w.many)
+  const count=ready?formatNumber.format(snapshot.count)+' '+(snapshot.count===1?w.one:w.many)
    :'<span class="app-players-count-placeholder" aria-hidden="true"></span>';
   const viewTabs=['info','stats','attributes','contracts'].map((key,i)=>{
    const active=key===(mode==='overview'?'info':mode);
