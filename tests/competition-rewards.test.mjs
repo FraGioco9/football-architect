@@ -588,3 +588,41 @@ test('#776 canonical aggregate schedule matches per-competition installments and
  assert.match(html,/data-reward-amount="676800"/);
  assert.match(html,/data-reward-amount="1723200"/);
 });
+
+
+test('#830 Rewards presentation scales only completed base calculations and preserves canonical settlement',async()=>{
+ const {rewardBaseToPublicArc,formatRewardBaseAmount}=await import('../assets/reward-arc-presentation.mjs');
+ const {renderRewardCard,renderCompetitionRewards,renderAdminRewards,refreshRewardAmounts}=await import('../tools/render-competition-rewards.mjs');
+ const {isAllowlistedPublicPath}=await import('../tools/publication-guard.mjs');
+ assert.equal(rewardTotals().pool,2400000);
+ assert.equal(rewardBaseToPublicArc(rewardTotals().pool),2400000000);
+ assert.deepEqual(plannedRewardInstallments(rewardTotals()).map(x=>rewardBaseToPublicArc(x.total)),[676800000,1723200000]);
+ for(const [locale,expected] of Object.entries({en:'2.4B',it:'2,4 mld',de:'2,4 Mrd.',es:'2,4 mil M',fr:'2,4 Md'}))assert.equal(formatRewardBaseAmount(2400000,locale),expected+' $ARC');
+ assert.equal(formatRewardBaseAmount(1723200,'en',{exact:true}),'1,723,200,000 $ARC');
+ assert.equal(formatRewardBaseAmount(133333.333,'en',{average:true,exact:true}),'≈ 133,333,000 $ARC');
+ assert.equal(formatRewardBaseAmount(0),'0 $ARC');
+ for(const invalid of [null,undefined,NaN,Infinity,-1,1.5,Number.MAX_SAFE_INTEGER])assert.equal(formatRewardBaseAmount(invalid),'—');
+ for(const id of REWARD_IDS){
+  const rule=competitionRewards(id),installments=plannedRewardInstallments(rule);
+  assert.equal(installments.reduce((n,x)=>n+rewardBaseToPublicArc(x.total),0),rewardBaseToPublicArc(rule.pool));
+  assert.equal([rule.participation,rule.points,rule.placement].reduce((n,x)=>n+rewardBaseToPublicArc(x),0),rewardBaseToPublicArc(rule.pool));
+  const generated=readFileSync(new URL('../competitions/'+id.toLowerCase()+'/index.html',import.meta.url),'utf8');
+  assert.equal(refreshRewardAmounts(generated),generated,id+' first paint parity');
+  assert.equal(refreshRewardAmounts(renderCompetitionRewards(id)),renderCompetitionRewards(id));
+  assert.match(renderRewardCard(id),new RegExp('data-reward-amount="'+rule.pool+'"'));
+ }
+ for(const path of ['competitions/index.html','admin/rewards/index.html']){
+  const generated=readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  assert.equal(refreshRewardAmounts(generated),generated,path+' first paint parity');
+ }
+ assert.match(renderAdminRewards([],String),/data-reward-amount="2400000">2\.4B \$ARC/);
+ const original='<span data-reward-amount="160000">160,000 $ARC</span>';
+ assert.equal(refreshRewardAmounts(original),'<span data-reward-amount="160000">160M $ARC</span>');
+ assert.equal(refreshRewardAmounts(refreshRewardAmounts(original)),refreshRewardAmounts(original));
+ for(const day of [28,56]){
+  const plan=planRewardSettlement(rewardFixture(day));
+  assert.equal(plan.rows.reduce((n,row)=>n+rewardBaseToPublicArc(row.amountArc),0),rewardBaseToPublicArc(plan.totalArc));
+  assert.equal(plan.rewardVersion,'draft-5');
+ }
+ for(const path of ['assets/arc-denomination.mjs','assets/arc-amount-format.mjs','assets/reward-arc-presentation.mjs'])assert.equal(isAllowlistedPublicPath(path),true,path);
+});

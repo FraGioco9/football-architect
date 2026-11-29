@@ -277,7 +277,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
  const location={pathname:'/clubs/it/1/roster',search:'',hash:''};
  const pending=[];let requests=0,paints=0,replaces=0;
  const fetch=(url,options)=>{
-  assert.equal(url,'/api/clubs/IT-1/roster');
+  assert.equal(url,'/api/clubs/IT-1/roster?denomination=arc2');
   assert.equal(options.method,'GET');
   requests++;
   return new Promise(resolve=>pending.push(resolve));
@@ -294,7 +294,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
  selected.view='roster';controller.refresh();
  assert.equal(requests,1,'returning during an in-flight read does not start a second request');
  const players=[{id:1,display_name:'Test Player',nationality:'IT',primary_position:'ST'}];
- pending.shift()({ok:true,json:async()=>({clubKey:'IT-1',count:1,players})});
+ pending.shift()({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:1,players})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
  assert.equal(paints,1,'the successful response renders once');
@@ -328,7 +328,7 @@ test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and
  selected.view='history';controller.refresh();
  selected.view='roster';controller.refresh();
  assert.equal(count,2,'failed reads are retryable after returning');
- pending.shift().resolve({ok:true,json:async()=>({clubKey:'IT-1',count:0,players:[]})});
+ pending.shift().resolve({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:0,players:[]})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
  assert.equal(controller.snapshot().count,0);
@@ -338,7 +338,7 @@ test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and
  handlers.pagehide();
  controller.refresh();
  assert.equal(count,3,'pagehide clears the in-memory request identity');
- pending.shift().resolve({ok:true,json:async()=>({clubKey:'IT-1',count:0,players:[]})});
+ pending.shift().resolve({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:0,players:[]})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
 });
@@ -349,6 +349,10 @@ test('market value is a localized numeric Info column with stable missing-last s
  const snapshot={source:'ready',clubKey:'IT-1',count:players.length,players};
  const html=model.renderRoster('IT-1','it',model.copies.it,snapshot,'?sort=market_value_arc&order=asc');
  assert.match(html,/Valore di mercato/);assert.match(html,/4\.700 \$ARC/);assert.match(html,/0 \$ARC/);
+ const modern={...snapshot,arcDenomination:'arc-denomination-v2',players:players.map(p=>({...p,market_value_arc:p.market_value_arc===null?null:p.market_value_arc*1000}))};
+ const modernHtml=model.renderRoster('IT-1','it',model.copies.it,modern,'?sort=market_value_arc&order=asc');
+ assert.match(modernHtml,/4,7 mln \$ARC/);
+ assert.deepEqual([...modernHtml.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,2,4,1]);
  assert.deepEqual([...html.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,2,4,1]);
  assert.doesNotMatch(model.renderRoster('IT-1','it',model.copies.it,snapshot,'?view=attributes&group=technical'),/data-club-roster-sort="market_value_arc"/);
 });
@@ -414,6 +418,9 @@ test('Contracts internal roster mode exposes only public signed salary and expir
  assert.match(html,/data-roster-mode="contracts"/);assert.match(html,/Season 2/);assert.match(html,/125 \$ARC/);assert.match(html,/Agent01/);
  assert.match(html,/class="club-roster-player-link" href="\/players\/1"/);
  assert.match(html,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125 \$ARC<\/a>/);
+ const modern=model.renderRoster('IT-1','en',model.copies.en,{source:'ready',clubKey:'IT-1',count:1,arcDenomination:'arc-denomination-v2',players:[{...row,contract:{...row.contract,currentSeasonalSalaryArc:125000}}]},'?view=contracts');
+ assert.match(modern,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125K \$ARC<\/a>/);
+ assert.match(modern,/Agent01/);
  assert.match(html,/Salary \/ season/);
  assert.doesNotMatch(html,/data-club-roster-control=|Annual payroll|Expiring|data-club-roster-sort="market_value_arc"/);
 });
@@ -449,11 +456,11 @@ test('Roster subview changes select the snapshot before one scoped render',async
  for(const view of ['info','attributes','stats','contracts','info','attributes'])switchTo(view);
  assert.equal(pending.size,3);assert.equal(paints,6,'exactly one render per click while reads are pending');
  const resolve=(suffix,players,extra={})=>pending.get('/api/clubs/IT-1/roster'+suffix)({ok:true,json:async()=>({clubKey:'IT-1',count:players.length,players,...extra})});
- resolve('/contracts',[]);resolve('/stats',[],{season:1,competitions:[]});
+ resolve('/contracts?denomination=arc2',[],{arcDenomination:'arc-denomination-v2'});resolve('/stats',[],{season:1,competitions:[]});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(paints,6,'offscreen results never repaint the current view');
  assert.equal(controller.snapshot().source,'loading');
- resolve('',[{id:1,display_name:'Test Player',nationality:'ITA',primary_position:'CM'}]);
+ resolve('?denomination=arc2',[{id:1,display_name:'Test Player',nationality:'ITA',primary_position:'CM'}],{arcDenomination:'arc-denomination-v2'});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(paints,7);assert.equal(controller.snapshot().source,'ready');
  switchTo('contracts');assert.equal(controller.snapshot().count,0);assert.equal(paints,8);

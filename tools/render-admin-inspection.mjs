@@ -35,6 +35,6 @@ export function renderInspectionShell(html,mode){
  if(begin<0||end<=begin)throw Error('Missing canonical Admin shell');
  html=html.slice(0,begin)+(mode==='reset'?renderAdminReset():renderAdminEconomy())+html.slice(end);
  html=html.replace('<title>Admin Contracts — Football Architect</title>','<title>Admin '+title+' — Football Architect</title>').replace('<h1 id="admin-title" class="app-page-title">Contracts</h1>','<h1 id="admin-title" class="app-page-title" data-inspection-copy="'+mode+'">'+title+'</h1>');
- for(const src of ['players-nationality-tooltip.js','admin-contracts.js'])html=html.replace('  <script src="/assets/'+src+'" defer></script>\n','');
+ for(const src of ['players-nationality-tooltip.js','market-value-format.js','admin-contracts.js'])html=html.replace('  <script src="/assets/'+src+'" defer></script>\n','');
  return html.replace('</head>',scripts+'</head>');
 }

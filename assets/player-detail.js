@@ -472,7 +472,7 @@
   if(note)note.textContent=contractState==='error'||status==='unavailable'?w[24]:'';
   contractHost.setAttribute('aria-busy',String(contractState==='loading'));
   const duration=n=>n+' '+({en:n===1?'season':'seasons',it:n===1?'stagione':'stagioni',de:n===1?'Saison':'Saisons',es:n===1?'temporada':'temporadas',fr:n===1?'saison':'saisons'}[locale]||'seasons');
-  const money=n=>new Intl.NumberFormat(locale).format(n)+' $ARC';
+  const money=n=>globalThis.faMarketValue?.formatCompactArc(n,locale)||'—';
   const day=t=>w[20]+' '+(Math.floor(t/56)+1)+' · '+w[21]+' '+(t%56+1);
   const expiry=t=>t%56===0?w[22]+' '+Math.floor(t/56):day(t-1);
   const states={under_contract:w[13],signed_pending:w[14],free_agent:w[15],retired:w[16],unavailable:w[17]};
@@ -540,7 +540,7 @@
  }
  function render(){
   if(marketLabel){marketLabel.textContent=globalThis.faMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.faMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
-  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.format(player?.market_value_arc,language())||'—');
+  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactArc(player?.market_value_arc,language())||'—');
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
   // Browser title depends on public entity identity, not the selected tab.
   const candidate=player&&(safeName(player.display_name)||safeName([player.first_name,player.last_name].filter(Boolean).join(' ')));
@@ -621,10 +621,10 @@
   if(!session.ok){permissionCache?.clear();throw Error('denied');}
   const csrf=(await session.json()).csrfToken;
   if(typeof csrf!=='string'||!csrf)throw Error('denied');
-  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId})});
+  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId,denomination:'arc2'})});
   if(!resp.ok){if(resp.status===401||resp.status===403)permissionCache?.clear();throw Error(resp.status===401||resp.status===403?'denied':'expired');}
   const draft=await resp.json();
-  if(draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
+  if(draft.arcDenomination!=='arc-denomination-v2'||draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
   const p=draft.candidates[Number(context.index)-1];
   // Legacy snapshots never contained preview_id; verified draft and index suffice.
   if(!p||(p.preview_id!==undefined&&p.preview_id!=='trial-'+String(context.index).padStart(4,'0')))throw Error('expired');
@@ -659,8 +659,9 @@
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group'].includes(k))))throw Error('not-found');
    const response=preview?{player:await authorizedDraft()}:await (async()=>{
-    const res=await fetch('/api/players/'+id,{credentials:'omit',cache:'no-store'});
+    const res=await fetch('/api/players/'+id+'?denomination=arc2',{credentials:'omit',cache:'no-store'});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
+    if(res.headers.get('X-FA-ARC-Denomination')!=='arc-denomination-v2')throw Error('error');
     return await res.json();
    })();
    if(ticket!==request)return;

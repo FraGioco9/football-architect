@@ -108,6 +108,14 @@ test('public Worker roster route rejects query/pagination/mutations and unknown 
   assert.equal((await call('/api/clubs/IT-1/roster'+query)).status,422);
  }
  assert.equal((await call('/api/clubs/IT-1/roster','POST')).status,405);
+ const modern=await call('/api/clubs/IT-1/roster?denomination=arc2');
+ assert.equal(modern.status,200);
+ const modernPayload=await modern.json() as {clubKey:string;count:number;players:unknown[];arcDenomination:string};
+ assert.equal(modernPayload.arcDenomination,'arc-denomination-v2');
+ assert.deepEqual(modernPayload.players,(payload.players as {market_value_arc:number|null}[]).map(x=>({...x,market_value_arc:x.market_value_arc===null?null:x.market_value_arc*1000})));
+ for(const query of ['?denomination=arc1','?denomination=arc2&denomination=arc2','?denomination=arc2&season=0','?denomination=%61rc2']){
+  assert.equal((await call('/api/clubs/IT-1/roster'+query)).status,422);
+ }
  const invalid=await call('/api/clubs/IT-41/roster');
  assert.equal(invalid.status,404);
  assert.deepEqual(await invalid.json(),{error:{code:'club_not_found'}});
@@ -157,6 +165,10 @@ test('Contracts route is anonymous read-only, strict and fails closed on stale w
  const call=(path:string,method='GET')=>worker.fetch(new Request('https://example.invalid'+path,{method}),{DB:db} as Env);
  const path='/api/clubs/IT-1/roster/contracts';
  const ok=await call(path);assert.equal(ok.status,200);assert.match(ok.headers.get('cache-control')??'',/no-store/);
+ const legacy=await ok.json() as {clubKey:string;count:number;players:{market_value_arc:number|null;contract:{currentSeasonalSalaryArc:number}}[]};
+ const modern=await call(path+'?denomination=arc2');assert.equal(modern.status,200);
+ assert.deepEqual(await modern.json(),{...legacy,arcDenomination:'arc-denomination-v2',players:legacy.players.map(p=>({...p,market_value_arc:p.market_value_arc===null?null:p.market_value_arc*1000,contract:{...p.contract,currentSeasonalSalaryArc:p.contract.currentSeasonalSalaryArc*1000}}))});
+ assert.equal((await call(path+'?denomination=arc1')).status,422);
  assert.equal((await call(path+'?season=2')).status,422);
  assert.equal((await call(path,'POST')).status,405);
  assert.equal((await call('/api/clubs/IT-41/roster/contracts')).status,404);

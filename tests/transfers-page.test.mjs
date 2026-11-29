@@ -47,7 +47,7 @@ test('Transfers market value is read-only, global and reserved before hydration'
  assert.match(source,/import '\.\/market-value-format\.js'/);
  assert.equal((template.match(/fa-transfers-skeleton-value/g)||[]).length,(template.match(/class="fa-transfers-loading-row"/g)||[]).length);
  assert.match(template,/Market value \(Min, \$ARC\)/);
- assert.match(source,/valuation\.format\(player\.market_value_arc,currentLocale\(\)\)/);
+ assert.match(source,/valuation\.formatCompactArc\(player\.market_value_arc,currentLocale\(\)\)/);
  assert.match(source,/navigate\(\{\.\.\.state,sort:order\?'market_value_arc':'',order,offset:0\}\)/);
  assert.doesNotMatch(source,/\.players\.sort\(/);
 });

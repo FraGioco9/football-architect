@@ -96,6 +96,16 @@
   const position=selectedCodes(p.get('position'),positions);
   const name=p.get('name')||'';
   const attributes=p.get('attributes')||'';
+  // Old bookmarks had base-unit bounds and no denomination marker.
+  // A modern bound must be explicitly tagged; unknown/duplicate tags are not guessed.
+  const versions=p.getAll('denomination');
+  const valueBound=key=>{
+   const value=arcValue(p.get(key));
+   if(!value)return '';
+   if(versions.length===1&&versions[0]==='arc2')return value;
+   if(versions.length)return '';
+   return String(Math.min(Number(value)*1000,Number.MAX_SAFE_INTEGER));
+  };
   const filters={
    name:validName(name)?name:'',
    attributes:parseAttributeString(attributes).map(item=>item.key+'_'+item.min+'_'+item.max).join(','),
@@ -103,7 +113,7 @@
    position,positionScope:position&&p.get('positionScope')==='any'?'any':'',
    ageMin:integerValue(p.get('ageMin'),0,120),ageMax:integerValue(p.get('ageMax'),0,120),
    heightMin:integerValue(p.get('heightMin'),100,250),heightMax:integerValue(p.get('heightMax'),100,250),
-   valueMin:arcValue(p.get('valueMin')),valueMax:arcValue(p.get('valueMax')),
+   valueMin:valueBound('valueMin'),valueMax:valueBound('valueMax'),
    foot:['left','right'].includes(p.get('foot'))?p.get('foot'):''
   };
   for(const [lo,hi] of [['ageMin','ageMax'],['heightMin','heightMax'],['valueMin','valueMax']]){
@@ -217,11 +227,12 @@
   function filterSignature(filters){return filterKeys.map(key=>filters?.[key]||'').join('|')}
   function syncUrl(mode='pushState'){
    const url=new URL(location.href);
-   for(const name of ['view','group','page','offset','sort','order',...filterKeys])url.searchParams.delete(name);
+   for(const name of ['view','group','page','offset','sort','order','denomination',...filterKeys])url.searchParams.delete(name);
    url.searchParams.set('view',state.view);
    if(state.view==='attributes')url.searchParams.set('group',state.group);
    if(state.sort){url.searchParams.set('sort',state.sort);url.searchParams.set('order',state.order);}
    for(const key of filterKeys)if(state.filters?.[key])url.searchParams.set(key,state.filters[key]);
+   if(state.filters?.valueMin||state.filters?.valueMax)url.searchParams.set('denomination','arc2');
    if(state.page>1)url.searchParams.set('offset',String((state.page-1)*50));
    if(url.pathname+url.search+url.hash!==location.pathname+location.search+location.hash)
     history[mode](history.state,'',url.pathname+url.search+url.hash);
@@ -484,7 +495,7 @@
      cell(tr,Number.isSafeInteger(player.age)?String(player.age):'—');
      cell(tr,Number.isSafeInteger(player.height_cm)?String(player.height_cm)+' cm':'—');
      cell(tr,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     cell(tr,globalThis.faMarketValue?.format(player.market_value_arc,language())||'—').classList.add('app-market-value-col');
+     cell(tr,globalThis.faMarketValue?.formatCompactArc(player.market_value_arc,language())||'—').classList.add('app-market-value-col');
      clubCell(tr,player);
     }else {
      cell(tr,positionsShown.join(', ')||'—');
@@ -526,13 +537,14 @@
   function refresh(){syncControls();paint(current)}
   async function fetchBatch(page){
    const query=new URLSearchParams({offset:String((page-1)*50)});
+    query.set('denomination','arc2');
    for(const key of filterKeys)if(state.filters?.[key])query.set(key,state.filters[key]);
    if(state.sort){query.set('sort',state.sort);query.set('order',state.order);}
    const response=await fetch('/api/players?'+query.toString(),{method:'GET',credentials:'omit',signal:batchAbort?.signal,headers:{Accept:'application/json'}});
    if(response.status===409)throw new Error('stale_world');
    if(!response.ok)throw new Error('http_'+response.status);
    const data=await response.json();
-   if(!data||!Array.isArray(data.players)||!Number.isSafeInteger(data.count)||data.page!==page||
+   if(!data||data.arcDenomination!=='arc-denomination-v2'||!Array.isArray(data.players)||!Number.isSafeInteger(data.count)||data.page!==page||
       data.pageSize!==50||!Number.isSafeInteger(data.totalPages)||data.totalPages<1||
       !data.players.every(player=>Number.isSafeInteger(player.id)&&player.id>0)||
       new Set(data.players.map(player=>player.id)).size!==data.players.length)
