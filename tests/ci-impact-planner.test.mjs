@@ -213,3 +213,36 @@ test('pinned historical public replay verifies crest partitions and the real Pla
  }
  assert.throws(()=>replayHistory('unknown'),/Unknown historical/);
 });
+
+
+test('calendar-rule and Chrome timing shadow reviews pin every direct and read-only source input',async()=>{
+ const {reviewedClosedInputs}=await import('../tools/ci-public-inventory.mjs');
+ const groups={
+  "tests/calendar-rule-boundary.test.mjs": {
+    "tests/calendar-rule-boundary.test.mjs": "ccfd1706831a8802b5184a6433b5d97229d1ba1c",
+    "assets/world-calendar-model.js": "4ee8b318d654b22a20e9728fe0c332b662d40b68",
+    "assets/competition-rules.js": "0ed0deca2b2db393980c598e4102f6376452c895",
+    "data/divisions.json": "0bc151cb95c44315a86ad4322f83731c71200971"
+  },
+  "tests/chrome-profile.test.mjs": {
+    "tests/chrome-profile.test.mjs": "283c00c3fb0cf495c402472c1acd9173549ed942",
+    "tests/fixtures/chrome-profile.mjs": "d0f5a933e84c1668a8ca35e9cfc15a0f2ebd129a",
+    "tests/club-pages-browser.test.mjs": "2797092bc96996ab017865589cee1c81bc9e0297",
+    "tests/theme-browser.test.mjs": "b3cc8e8a98d04b236da86ede8eecb956078eeb62"
+  }
+};
+ const required=Object.keys(groups),inputs=Object.assign({},...Object.values(groups));
+ const base='a'.repeat(40),head='b'.repeat(40);
+ const plan={base,head,mode:'scoped',areas:['crest-projection'],changes:[{path:'assets/clubs/IT/5/crest.svg'}]};
+ const report={authority:'shadow-only',status:'candidate',required,pendingReview:required.map(test=>({test}))};
+ const select=(p=plan,read=(_,path)=>inputs[path])=>reviewedClosedInputs(p,report,{blobAt:read}).map(x=>x.test);
+ assert.deepEqual(select(),required);
+ for(const [test,group] of Object.entries(groups)){
+  for(const path of Object.keys(group)){
+   const remaining=required.filter(x=>x!==test);
+   for(const ref of [base,head])assert.deepEqual(select(plan,(r,p)=>r===ref&&p===path?null:inputs[p]),remaining);
+   assert.deepEqual(select({...plan,changes:[{path}]}),remaining);
+  }
+ }
+ assert.deepEqual(report.required,required);
+});

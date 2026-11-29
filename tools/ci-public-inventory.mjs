@@ -44,8 +44,8 @@ export function candidateInventory(plan,{inventory=[],essentialTests=essential,l
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:32*1024*1024});
 
 // Closed unit input sets reviewed against the actual source, not inferred
-// from test filenames. Fingerprints are exact Git blob IDs from main
-// 1309285. Any changed/missing blob, non-regular mode or changed dependency
+// from test filenames. Fingerprints are exact Git blob IDs from reviewed exact main trees
+// (initial baseline 1309285; subsequent groups verified on historical crest trees). Any changed/missing blob, non-regular mode or changed dependency
 // retains the test. This is review evidence only, not omission authority.
 const closedInputs=Object.freeze({
  'tests/admin-permissions-cache.test.mjs':{
@@ -60,6 +60,18 @@ const closedInputs=Object.freeze({
   'tests/world-clock-adapter.test.mjs':'73662b353abf4f285f72ad96ae3c953eed33d9ed',
   'assets/world-calendar-model.js':'4ee8b318d654b22a20e9728fe0c332b662d40b68',
   'assets/world-clock-adapter.js':'c22fb9a28c2d9fccbc9c8bb40e29cfb33cc0d98f'
+ },
+ 'tests/calendar-rule-boundary.test.mjs':{
+  'tests/calendar-rule-boundary.test.mjs':'ccfd1706831a8802b5184a6433b5d97229d1ba1c',
+  'assets/world-calendar-model.js':'4ee8b318d654b22a20e9728fe0c332b662d40b68',
+  'assets/competition-rules.js':'0ed0deca2b2db393980c598e4102f6376452c895',
+  'data/divisions.json':'0bc151cb95c44315a86ad4322f83731c71200971'
+ },
+ 'tests/chrome-profile.test.mjs':{
+  'tests/chrome-profile.test.mjs':'283c00c3fb0cf495c402472c1acd9173549ed942',
+  'tests/fixtures/chrome-profile.mjs':'d0f5a933e84c1668a8ca35e9cfc15a0f2ebd129a',
+  'tests/club-pages-browser.test.mjs':'2797092bc96996ab017865589cee1c81bc9e0297',
+  'tests/theme-browser.test.mjs':'b3cc8e8a98d04b236da86ede8eecb956078eeb62'
  }
 });
 function regularBlobAt(ref,path){
