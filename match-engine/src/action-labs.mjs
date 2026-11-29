@@ -478,7 +478,7 @@ export function createControlledActionLab(RAPIER,id,{
  let intentCarryImpulseCount=0;
  const soloReadout=soloCarryLockedPhase===null?null:{
   // Read-only authenticated native action timeline; NOT solver collision forces.
-  nativeTouchTicks:[],nativeAddedImpulseSumNs:0,
+  nativeTouchTicks:[],nativeAddedImpulseSumNs:0,effectiveTouchTicks:[],solverOnlyTouches:0,
   ballStartX:engine.snapshot().ball.position.x,playerPrev:null,playerPrevV:null,
   playerPathM:0,ballPathM:0,lastBall:null,speedSum:0,gapSum:0,
   peakPlayerSpeedMps:0,peakBallSpeedMps:0,peakAccelerationMps2:0,
@@ -575,7 +575,13 @@ export function createControlledActionLab(RAPIER,id,{
      action.impulseNs.x,action.impulseNs.y,action.impulseNs.z);
    }
   }
+  const nativeActionContactSolver=physics.tick>0?engine.footContactSolverSnapshot():null;
   if(soloReadout&&physics.tick>0){
+   const id=shotSide+'-10';
+   const solverTouch=observeSolverCarryTouch({physicsTick:physics.tick,action,nativePairedFootEvidence:foot.nativePairedFeet??null,nativeActionContactSolver,smallSidedMovementDecisions:playerFrame.smallSidedMovementDecisions,smallSidedNativeBodyGuard:bodyGuardEnabled?engine.smallSidedBodyGuardSnapshot():null},id);
+   if(solverTouch)soloReadout.solverOnlyTouches++;
+   if(solverTouch||action?.playerId===id&&action.action==='carry'&&action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true)
+    soloReadout.effectiveTouchTicks.push(physics.tick);
    const actor=playerFrame.players.find(p=>p.id===shotSide+'-10');
    const position=physics.ball.position,velocity=physics.ball.velocity;
    const speed=Math.hypot(actor.vx,actor.vy);
@@ -634,6 +640,10 @@ export function createControlledActionLab(RAPIER,id,{
    lateMeanSpeedMps:soloReadout.lateSpeedSampleTicks?
     soloReadout.lateSpeedSum/soloReadout.lateSpeedSampleTicks:0,
    appliedCarryImpulses:intentCarryImpulseCount,
+   effectiveCarryTouches:soloReadout.effectiveTouchTicks.length,
+   solverOnlyCarryTouches:soloReadout.solverOnlyTouches,
+   meanEffectiveTouchGapS:soloReadout.effectiveTouchTicks.length>1?
+    (soloReadout.effectiveTouchTicks.at(-1)-soloReadout.effectiveTouchTicks[0])/(60*(soloReadout.effectiveTouchTicks.length-1)):null,
    // Isolate recent native impulse cadence from the cumulative source count.
    // N·s reflects only the additional action, not all Rapier solver forces.
    nativeConfirmedImpulseCount:soloReadout.nativeTouchTicks.length,
@@ -1087,7 +1097,7 @@ export function createControlledActionLab(RAPIER,id,{
    starts,action,evidence,decisionEvidence,contactContinuity,
    physicalRejectionAudit:engine.physicalRejectionAuditSnapshot?.()??null,
    nativePairedFootEvidence:foot.nativePairedFeet??null,
-   nativeActionContactSolver:physics.tick>0?engine.footContactSolverSnapshot():null,
+   nativeActionContactSolver,
    ...(collectiveControl?{contactEvidence:physics.tick>0?Object.freeze({foot,solver:engine.footContactSolverSnapshot()}):null}:{}),
    ...(aerialLab?{headerAudit,headerCrossAudit,aerialControlAudit,aerialDuelAudit,loftedPassAudit,volleyAudit,highClaimAudit}:{}),
    ...(collectiveControl?{collectiveControl,collectiveCounts:Object.freeze({...collectiveCounts}),nativeKeeperStates:engine.nativeKeeperSnapshots()}:{}),
@@ -1717,7 +1727,9 @@ export function observeSolverCarryTouch(frame,id){
     !frame.smallSidedMovementDecisions?.some(d=>d.id===id&&d.tick===tick&&d.kind==='carry-ball'&&d.originalCanonicalMover===true&&d.readOnly===true)||
     Object.entries(frame.nativePairedFootEvidence).some(([other,p])=>other!==id&&(p.started?.length||p.active?.length))||
     frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.length||
-    frame.smallSidedNativeBodyGuard?.lowerLegBallActive?.length||
+    frame.smallSidedNativeBodyGuard?.lowerLegBallContacts?.length||
+    frame.smallSidedNativeBodyGuard?.headBallContacts?.length||
+    frame.smallSidedNativeBodyGuard?.aerialControlContacts?.length||
     frame.action?.tick===tick&&frame.action.actualPhysicsImpulseApplied===true) return null;
  const source=solver.pairs?.find(p=>p.id===id);
  const hasSolver=p=>p.manifolds?.some(m=>m.solverContacts>0);

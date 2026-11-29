@@ -787,6 +787,9 @@ test('ME-02 solver-only Carry requires current intent, exclusive START and measu
   {nativePairedFootEvidence:{[id]:{...pair,exclusivePhysicalStart:false}}},
   {nativePairedFootEvidence:{[id]:pair,[other]:pair}},
   {smallSidedNativeBodyGuard:{lowerLegBallStarts:[other]}},
+  {smallSidedNativeBodyGuard:{lowerLegBallContacts:[other]}},
+  {smallSidedNativeBodyGuard:{headBallContacts:[other]}},
+  {smallSidedNativeBodyGuard:{aerialControlContacts:[other]}},
   {nativeActionContactSolver:{tick,pairs:[source,{id:other,collisionActive:true}]}}
  ])assert.equal(observeSolverCarryTouch({...base,...f},id),null);
  assert.deepEqual(rows({nativePairedFootEvidence:{[id]:{...pair,started:[]}}}),[]);
@@ -822,6 +825,9 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
    const m=lab.snapshot().soloCarryMeasurements;
    assert.equal(count,lab.snapshot().nativeDribbleAudit.appliedCarryActions);
    assert.equal(starts,count+solverOnly+passiveStarts);
+   assert.equal(m.effectiveCarryTouches,count+solverOnly);
+   assert.equal(m.solverOnlyCarryTouches,solverOnly);
+   if(intervals)assert.ok(Math.abs(m.meanEffectiveTouchGapS-gapSum/intervals)<1e-9);else assert.equal(m.meanEffectiveTouchGapS,null);
    contacts+=starts;carries+=count;passive+=passiveStarts;
    console.log('ME-02 Carry cadence '+JSON.stringify({shotSide,phase:soloCarryLockedPhase,seconds:3,starts,additionalImpulses:count,solverOnly,passiveStarts,effectiveTouches:count+solverOnly,meanIntervalS:intervals?gapSum/intervals:null,meanTouchDisplacementM:intervals?distanceSum/intervals:null,meanGapM:m?.meanGapM,peakBallSpeedMps:m?.peakBallSpeedMps,solverOnlyEstimatedImpulseSumNs:solverSum,additionalImpulseSumNs:additionalSum}));
   }finally{lab.dispose();}

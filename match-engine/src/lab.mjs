@@ -648,6 +648,8 @@ function render() {
         ' · gap >1.5m '+f.soloCarryMeasurements.observedOutOfReachTicks+' ticks'+
         ' · recoveries '+f.soloCarryMeasurements.observedRealRecoveryEpisodes+
        (f.nativeFixedCarryResearch?
+         ' · effective touches '+f.soloCarryMeasurements.effectiveCarryTouches+
+         ' · solver-only touches '+f.soloCarryMeasurements.solverOnlyCarryTouches+
          ' · native impulses last ≤2s '+f.soloCarryMeasurements.nativeRecent2sImpulseCount+
          ' · mean native impulse gap '+
           (f.soloCarryMeasurements.nativeMeanImpulseGapS===null?'—':
@@ -790,8 +792,8 @@ function renderActiveMetrics(f){
  }else{
   const phase=f.soloCarryPhase,m=f.soloCarryMeasurements;
   entries=[['Player speed',speed(phase?.playerSpeedMps)],['Ball gap',n(phase?.ballGapM,' m')],
-   ['Touches',count(m?.appliedCarryImpulses)],['Distance',n(m?.ballForwardM,' m')],
-   ['Peak speed',speed(m?.peakBallSpeedMps)],['Mean touch gap',n(m?.nativeMeanImpulseGapS,' s')]];
+   ['Touches',count(m?.effectiveCarryTouches)],['Distance',n(m?.ballForwardM,' m')],
+   ['Peak speed',speed(m?.peakBallSpeedMps)],['Mean touch gap',n(m?.meanEffectiveTouchGapS,' s')]];
  }
  entries.forEach(([label,value],i)=>{
   byId('me-metric-label-'+i).textContent=label;
