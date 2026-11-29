@@ -1,0 +1,76 @@
+# Temporary diagnostic branch only. Never merge this workflow into main.
+name: CI-842 isolated heavy Chrome diagnostic
+on:
+  push:
+    branches: [ci/842-heavy-chrome-current]
+    paths: [.github/workflows/ci-842-heavy-chrome-diagnostic.yml]
+permissions:
+  contents: read
+concurrency:
+  group: ci-842-heavy-chrome-diagnostic
+  cancel-in-progress: false
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source and isolated runner
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_SHA" ]; then echo "Wrong checkout: $actual"; exit 1; fi
+          # Verify permanent attributes without local overrides or restoration.
+          csv=data/clubs-registry.csv
+          expected_blob=$(git rev-parse "HEAD:$csv")
+          test "$expected_blob" = e3338f7f46390be14b0d621394991651a6818b41
+          test "$(git hash-object --no-filters "$csv")" = "$expected_blob"
+          test "$(git check-attr text -- "$csv")" = "$csv: text: unset"
+          dirty="$(git status --porcelain --untracked-files=all)"
+          if [ -n "$dirty" ]; then printf 'Dirty checkout:\n%s\n' "$dirty"; exit 1; fi
+          echo "Exact registry blob: $expected_blob"
+          CHROME=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)
+          if [ -z "$CHROME" ]; then
+            echo 'System Chrome unavailable; provisioning pinned Playwright Chromium outside checkout.'
+            browser_root="$RUNNER_TEMP/fa-heavy-browser"
+            npm install --prefix "$browser_root" --no-save --no-package-lock playwright@1.58.2
+            "$browser_root/node_modules/.bin/playwright" install chromium
+            CHROME=$(node -e 'process.stdout.write(require(process.argv[1]).chromium.executablePath())' "$browser_root/node_modules/playwright")
+          fi
+          if [ ! -x "$CHROME" ]; then echo "Chrome executable unavailable: $CHROME"; exit 1; fi
+          test -z "$(git status --porcelain --untracked-files=all)"
+          "$CHROME" --version
+          echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
+          node --version
+          nproc
+          free -m
+          mkdir -p "$RUNNER_TEMP/fa-heavy-evidence"
+      - name: Verify diagnostic parser regressions
+        run: node --test tests/ci-opt-01-node-runner.test.mjs
+      - name: Paired serial then parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/ci-opt-01-node-runner.mjs --benchmark-heavy | tee "$RUNNER_TEMP/fa-heavy-evidence/serial-first.log"
+      - name: Paired parallel then serial
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/ci-opt-01-node-runner.mjs --benchmark-heavy --parallel-first | tee "$RUNNER_TEMP/fa-heavy-evidence/parallel-first.log"
+      - name: Upload diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-842-heavy-chrome-evidence
+          path: ${{ runner.temp }}/fa-heavy-evidence/
+          if-no-files-found: warn
+          retention-days: 7
