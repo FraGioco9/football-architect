@@ -1,0 +1,25 @@
+name: CI-ARCH-01 periodic FULL regression
+on:
+  schedule:
+    - cron: '17 2 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: ci-arch-01-periodic-full
+  cancel-in-progress: false
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/landing-checks.yml
+  browser:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/int24-browser-qa.yml
+  admin:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/admin-world-checks.yml
+  match-engine:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/match-engine-01.yml
