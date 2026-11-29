@@ -1,0 +1,64 @@
+name: CI-842 isolated Worker and lifecycle timing diagnostic
+on:
+  push:
+    branches: [ci/842-worker-lifecycle-diagnostic]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: Diagnostic (${{ matrix.mode }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [serial, worker, lifecycle]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Verify exact clean checkout and local-only configuration
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters data/clubs-registry.csv)" = "$(git rev-parse HEAD:data/clubs-registry.csv)"
+          git check-attr text -- data/clubs-registry.csv
+          node --version
+          nproc
+          free -m
+          node tools/ci-discovery.mjs
+          test ! -e backend/.wrangler
+      - name: Install identical pinned local toolchain
+        run: |
+          npm install -g npm@11.6.2 --no-audit --no-fund
+          npm --prefix backend ci --prefer-offline --no-audit --no-fund
+      - name: Execute ordinary Worker runtime
+        if: matrix.mode != 'lifecycle'
+        run: |
+          mkdir -p "$RUNNER_TEMP/fa-ci-artifacts"
+          node tools/ci-run.mjs diagnostic-worker -- npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/fa-ci-artifacts/worker-vitest.json"
+      - name: Execute ongoing-world lifecycle without bootstrap
+        if: matrix.mode != 'worker'
+        run: |
+          mkdir -p "$RUNNER_TEMP/fa-ci-artifacts"
+          node tools/ci-run.mjs diagnostic-lifecycle -- npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/fa-ci-artifacts/lifecycle-vitest.json"
+      - name: Verify tracked files unchanged
+        if: always()
+        run: test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: worker-lifecycle-${{ matrix.mode }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fa-ci-artifacts/
+          if-no-files-found: error
+          retention-days: 7
