@@ -28,3 +28,11 @@ export function nativeHalfFormationReady(players){
   (p.id==='away-10'||(p.x*attackDirection(p.team,-1)<=-1&&
    (p.role!=='goalkeeper'||Math.abs(p.x)>=36&&Math.abs(p.y)<=20.16))));
 }
+
+// Bounded forward bearing toward the opponent's goal centre.
+export function goalwardCarryUnit(ball,team,polarity=1){
+ const dir=attackDirection(team,polarity);
+ if(![ball?.x,ball?.y].every(Number.isFinite))throw new TypeError('Live ball coordinates required');
+ const angle=Math.max(-.70,Math.min(.70,Math.atan2(-ball.y,Math.max(1.5,52.5-dir*ball.x))));
+ return Object.freeze({x:dir*Math.cos(angle),y:angle===0?0:Math.sin(angle)});
+}

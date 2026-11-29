@@ -785,3 +785,20 @@ test('ME-01-QA U-04c2: current automatic Carry uses common pursuit and kinematic
  }
  assert.throws(()=>advanceSoloCarryPhase({tick:1,playerSpeedMps:0,ballSpeedMps:0,ballGapM:0,historicalKinematics:'true'}),TypeError);
 });
+
+
+test('ME-02 open dribble pursuit and impulse share the same goalward direction after beating a rival',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1])for(const y of [-9,9]){
+  const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*29.6,y,vx:dir*2,vy:0};
+  const ball={x:dir*30,y},velocity={x:dir*.8,y:0};
+  const opponent={team:team==='home'?'away':'home',x:dir*20,y};
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,opponent,phase:'moderate',attackPolarity});
+  const action=planNativeCarryTouch({attacker:player,attackingSide:team,defender:opponent,ballPosition:ball,ballVelocity:velocity,phase:motion.phase,attackPolarity});
+  const straight=planNativeCarryPhaseImpulse({phase:motion.phase,player,attackingSide:team,ballVelocity:velocity,attackPolarity});
+  assert.ok(action.dy*y<0&&action.dx*dir>0);
+  assert.ok(Math.abs(action.magnitudeNs-Math.abs(straight.impulseNs.x))<1e-9);
+  assert.ok(Math.abs((motion.target.x-ball.x)*action.dy-(motion.target.y-ball.y)*action.dx)<1e-9);
+  const solo=planNativeOpenCarryMotion({player,ball,velocity,phase:'moderate',attackPolarity});
+  assert.equal(solo.target.y,ball.y);
+ }
+});

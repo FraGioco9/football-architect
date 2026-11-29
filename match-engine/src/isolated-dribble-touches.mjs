@@ -1,4 +1,4 @@
-import {attackDirection,validateAttackPolarity} from './match-directions.mjs';
+import {attackDirection,validateAttackPolarity,goalwardCarryUnit} from './match-directions.mjs';
 import {selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,hasNativeOpenCarrySpace} from './solo-carry-phases.mjs';
 // #628 research: proposal only; actual ball impulse needs authentic Rapier START.
 import {selectDefensiveIntervention,planNativeShotBlock,observeNativeShotBlock,selectPermittedDefensiveTouch} from './defensive-intervention-selection.mjs';
@@ -190,11 +190,16 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
  if(hasNativeOpenCarrySpace(b,defender)&&attacker?.team===attackingSide&&[attacker.x,attacker.y,attacker.vx,attacker.vy].every(Number.isFinite)){
   const selected=phase??selectNativeOpenCarryPhase({playerSpeedMps:Math.hypot(attacker.vx,attacker.vy),
    ballSpeedMps:Math.hypot(v.x,v.y),ballGapM:Math.hypot(attacker.x-b.x,attacker.y-b.y)});
-  const proposal=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,attackPolarity,playerAttributes,nativeFixedSprintLongStride});
+  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,attackPolarity,playerAttributes,nativeFixedSprintLongStride});
   const dir=attackDirection(attackingSide,attackPolarity);
-  return Object.freeze({version:'me-628-native-carry-geometry-v1',dx:proposal.impulseNs?.x??0,dy:0,
-   magnitudeNs:Math.abs(proposal.impulseNs?.x??0),desiredVelocity:Object.freeze({x:dir*proposal.controlledTargetSpeedMps,y:0}),
-   targetY:b.y,bypassSide:0,defenderAheadM:null,pressure:0,shieldingIntent:false,fromLiveOpponent:false,
+  const unit=defender===null?{x:dir,y:0}:goalwardCarryUnit(b,attackingSide,attackPolarity);
+  // Preserve the phase impulse magnitude and forward speed guard.
+  // Rotate only the proposed impulse; no post-contact steering.
+  const magnitude=Math.abs(straight.impulseNs?.x??0);
+  const proposal=unit.y===0?straight:Object.freeze({...straight,impulseNs:straight.impulseNs===null?null:Object.freeze({x:unit.x*magnitude,y:unit.y*magnitude,z:0})});
+  return Object.freeze({version:'me-628-native-carry-geometry-v1',dx:proposal.impulseNs?.x??0,dy:proposal.impulseNs?.y??0,
+   magnitudeNs:magnitude,desiredVelocity:Object.freeze({x:unit.x*proposal.controlledTargetSpeedMps,y:unit.y*proposal.controlledTargetSpeedMps}),
+   targetY:defender===null?b.y:0,bypassSide:0,defenderAheadM:null,pressure:0,shieldingIntent:false,fromLiveOpponent:false,
    soloCarry:false,fromLiveBallVelocity:true,genuineRapierShoeStartRequired:true,decisionOnly:true,officialPossession:false,officialMatchAction:false,
    carryPhase:selected,phaseProposal:proposal});
  }
@@ -205,11 +210,12 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
  const threatening=ahead>=-0.65&&ahead<=5&&Math.abs(lateral)<2.2;
  // Tie-break only a head-on geometry; do not vary the side with time.
  const side=Math.abs(lateral)>0.12?-Math.sign(lateral):tieSide;
- const targetY=threatening?clamp(defender.y+side*1.35,-32,32):clamp(b.y,-24,24);
- const angle=clamp(Math.atan2(targetY-b.y,Math.max(1.5,ahead+1.0)),-0.70,0.70);
+ const targetY=threatening?clamp(defender.y+side*1.35,-32,32):0;
+ const goal=goalwardCarryUnit(b,attackingSide,attackPolarity);
+ const angle=threatening?clamp(Math.atan2(targetY-b.y,Math.max(1.5,ahead+1.0)),-0.70,0.70):Math.atan2(goal.y,dir*goal.x);
  const shield=planDribbleShield(attacker,defender,b,v,attackingSide,attackPolarity);
  const speed=threatening?2.5-0.5*pressure:3.0;
- const desired=shield?{x:0.85*shield.away.x+dir*0.30,y:0.85*shield.away.y}:
+ const desired=shield?{x:dir*Math.max(.30,.85*shield.away.x*dir+.30),y:.85*shield.away.y}:
   {x:dir*speed*Math.cos(angle),y:speed*Math.sin(angle)};
  const dx=desired.x-v.x,dy=desired.y-v.y,delta=Math.hypot(dx,dy);
  // Limit actual corrective impulse, including braking. Never set velocity.
@@ -230,8 +236,9 @@ export function directedDribbleApproachTarget(attacker,b,v,attackingSide,defende
  const gap=Math.hypot(b.x-attacker.x,b.y-attacker.y);
  const lead=clamp(gap/12,0,0.20);
  const speed=Math.hypot(v.x,v.y);
- const ux=speed>0.35&&v.x*dir>0.15?v.x/speed:dir;
- const uy=speed>0.35&&v.x*dir>0.15?v.y/speed:0;
+ const goal=goalwardCarryUnit(b,attackingSide,attackPolarity);
+ const ux=speed>0.35&&v.x*dir>0.15?v.x/speed:goal.x;
+ const uy=speed>0.35&&v.x*dir>0.15?v.y/speed:goal.y;
  return Object.freeze({x:clamp(b.x+v.x*lead-0.30*ux,-51.99,51.99),
   y:clamp(b.y+v.y*lead-0.30*uy,-33.49,33.49)});
 }
