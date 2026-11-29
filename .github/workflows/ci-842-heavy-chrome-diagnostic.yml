@@ -27,10 +27,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          test -z "$(git status --porcelain --untracked-files=all)"
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_SHA" ]; then echo "Wrong checkout: $actual"; exit 1; fi
+          dirty="$(git status --porcelain --untracked-files=all)"
+          if [ -n "$dirty" ]; then printf 'Dirty checkout:\n%s\n' "$dirty"; exit 1; fi
           CHROME=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)
-          test -x "$CHROME"
+          if [ -z "$CHROME" ]; then
+            echo 'System Chrome unavailable; provisioning pinned Playwright Chromium outside checkout.'
+            browser_root="$RUNNER_TEMP/fa-heavy-browser"
+            npm install --prefix "$browser_root" --no-save --no-package-lock playwright@1.58.2
+            "$browser_root/node_modules/.bin/playwright" install chromium
+            CHROME=$(node -e 'process.stdout.write(require(process.argv[1]).chromium.executablePath())' "$browser_root/node_modules/playwright")
+          fi
+          if [ ! -x "$CHROME" ]; then echo "Chrome executable unavailable: $CHROME"; exit 1; fi
+          test -z "$(git status --porcelain --untracked-files=all)"
           "$CHROME" --version
           echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
           node --version
