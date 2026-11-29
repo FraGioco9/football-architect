@@ -16,7 +16,7 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
   }));
   try{
    await page.route('**/api/world',route=>route.fulfill({json:{world}}));
-   await page.route('**/api/players/7?denomination=arc2',route=>route.fulfill({json:{arcDenomination:'arc-denomination-v2',player:{id:7,display_name:'Synthetic QA Player',first_name:'Synthetic',last_name:'Player',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:{}}}}));
+   await page.route('**/api/players/7?denomination=arc2',route=>route.fulfill({headers:{'X-FA-ARC-Denomination':'arc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic QA Player',first_name:'Synthetic',last_name:'Player',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:{}}}}));
    await page.route('**/api/players/7/matches?*',route=>{
     const url=new URL(route.request().url()),query=url.searchParams;
     assert.equal(query.get('limit'),'100','the real frontend sends the approved batch limit');

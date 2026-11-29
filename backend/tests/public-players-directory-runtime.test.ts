@@ -334,8 +334,9 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
   assert.equal(gap.count,0);assert.deepEqual(gap.players,[]);
   const detailResponse=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=arc2'),{DB:db} as Env);
   assert.equal(detailResponse.status,200);
-  const modernDetail=await detailResponse.json() as {player:{market_value_arc:number};arcDenomination:string};
-  assert.equal(modernDetail.arcDenomination,'arc-denomination-v2');
+  const modernDetail=await detailResponse.json() as {player:{market_value_arc:number}};
+  assert.equal(detailResponse.headers.get('X-FA-ARC-Denomination'),'arc-denomination-v2');
+  assert.deepEqual(Object.keys(modernDetail).sort(),['contract','player','representation']);
   assert.equal(modernDetail.player.market_value_arc,expected[0].value!*1000);
   const empty=await readPublicPlayers(db,4,{sort:'market_value_arc'});
   assert.deepEqual(empty.players,[]);

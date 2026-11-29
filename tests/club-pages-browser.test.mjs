@@ -53,7 +53,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
    }
    if(path==='/api/clubs/IT-1/roster/contracts'){
     res.writeHead(200,{'Content-Type':'application/json'});
-    res.end(JSON.stringify({clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Fixture Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,contract:{expiresSeason:2,currentSeasonalSalaryArc:125,representation:{kind:'ai',username:null}}}]}));return;
+    res.end(JSON.stringify({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:1,players:[{id:1001,display_name:'Fixture Player',nationality:'ITA',primary_position:'CM',secondary_positions:[],age:20,contract:{expiresSeason:2,currentSeasonalSalaryArc:125000,representation:{kind:'ai',username:null}}}]}));return;
    }
    if(path==='/api/clubs/IT-1/roster'&&holdRosterResponse){blockedRosterResponses.push(res);return;}
    if(path==='/api/clubs/IT-1/roster'&&mockEmptyRoster){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({schemaVersion:1,arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:0,players:[]}));return;}

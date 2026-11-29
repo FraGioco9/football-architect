@@ -541,7 +541,7 @@ test('#830 denomination opt-in proxy allows only explicit canonical anonymous pl
  bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
  try{
   const send=async(path,method='GET')=>{const res=await fetch('http://127.0.0.1:'+bridge.address().port+path,{method,headers:{Cookie:'private=secret'}});await res.text();return res.status};
-  const allowed=['/api/players?denomination=arc2&offset=0&valueMin=1001','/api/players/42?denomination=arc2','/api/clubs/IT-1/roster?denomination=arc2'];
+  const allowed=['/api/players?denomination=arc2&offset=0&valueMin=1001','/api/players/42?denomination=arc2','/api/clubs/IT-1/roster?denomination=arc2','/api/clubs/IT-1/roster/contracts?denomination=arc2'];
   for(const path of allowed){assert.equal(await send(path),200);assert.equal(await send(path,'POST'),405)}
   for(const path of ['/api/players?denomination=arc1','/api/players?denomination=arc2&denomination=arc2','/api/players/42?denomination=arc2&offset=0','/api/clubs/IT-1/roster/stats?denomination=arc2','/api/clubs/IT-1/roster?denomination=%61rc2'])assert.equal(await send(path),403);
   assert.deepEqual(seen,allowed.map(path=>({path,cookie:undefined})));
