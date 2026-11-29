@@ -217,7 +217,7 @@ export async function readPublicPlayer(db:Database,id:number){
   throw new ApiError(503,'players_unavailable');
  const term=contractDetails?.contract;
  // Only display facts cross the public wire; the internal reader still validates accrual and signed terms.
- const contract=term?{
+ const contract=contractDetails&&term?{
   status:contractDetails.status,clubKey:term.clubKey,signedAt:term.signedAt,
   startTick:term.startTick,endTick:term.endTick,durationSeasons:term.durationSeasons,
   remainingDays:term.remainingDays,salaryPerSeasonArc:term.currentSeasonalSalaryArc,
