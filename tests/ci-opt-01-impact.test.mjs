@@ -97,7 +97,7 @@ test("Admin World changes select bounded Settings contracts without skipping cro
  for(const files of [["assets/admin-settings.css"],["backend/src/http-admin.ts"],["data/divisions.json"],["assets/admin-settings.js","backend/src/reset-world-command.ts"]])
   assert.equal(classifyImpact(files).mode,"full",files.join(","));
 });
-test("Admin workflow keeps exact-head contract checks while deferring heavy draft runtime",async()=>{
+test("Admin transition keeps exact-head contracts and full runtime until planner verification",async()=>{
  const {readFileSync}=await import("node:fs");
  const admin=readFileSync(new URL("../.github/workflows/admin-world-checks.yml",import.meta.url),"utf8");
  const site=readFileSync(new URL("../.github/workflows/landing-checks.yml",import.meta.url),"utf8")+readFileSync(new URL("../tools/ci-selected.mjs",import.meta.url),"utf8");
@@ -106,7 +106,7 @@ test("Admin workflow keeps exact-head contract checks while deferring heavy draf
  assert.match(admin,/Typecheck backend with pinned TypeScript/);
  assert.match(admin,/cancel-in-progress:.*github\.event\.action == 'synchronize'/);
  assert.match(admin,/if: \$\{\{ needs\.scope\.outputs\.mode == 'full' \}\}/);
- assert.match(admin,/admin-world-final-verification/);
+ assert.match(admin,/Verify ongoing-world lifecycle without bootstrap/);
  assert.match(site,/node --check assets\/admin-settings\.js/);
  assert.match(site,/tests\/admin-settings\.test\.mjs/);
 });
@@ -134,10 +134,10 @@ test('CI-OPT-06: unrelated reviewed public-page Draft changes do not start heavy
  }
  const {readFileSync}=await import('node:fs');
  const admin=readFileSync(new URL('../.github/workflows/admin-world-checks.yml',import.meta.url),'utf8');
- assert.match(admin,/node tools\/ci-opt-06-admin-impact\.mjs >> "\$GITHUB_OUTPUT"/);
+ assert.doesNotMatch(admin,/node tools\/ci-opt-06-admin-impact\.mjs/); // historical selector retained but not active during transition
  assert.match(admin,/echo 'mode=full'/);
  assert.match(admin,/needs\.scope\.outputs\.mode == 'full'/);
- assert.match(admin,/admin-world-final-verification/);
+ assert.match(admin,/Verify ongoing-world lifecycle without bootstrap/);
 });
 
 test('CI-OPT-06: catalog tests are owned by Site FULL without separate launches',async()=>{
@@ -183,7 +183,7 @@ test('CI-OPT-06: Match Engine checks only engine changes, never generic DEV prev
  assert.ok(triggers.includes('.github/workflows/match-engine-01.yml'));
  for(const unrelated of ['dev-standings-preview','ci-test-ownership','assets/'])
    assert.ok(!triggers.includes(unrelated),unrelated);
- assert.ok(me.includes('ref: ${{ github.event.pull_request.head.sha }}'));
+ assert.ok(me.includes('ref: ${{ github.event.pull_request.head.sha || github.sha }}'));
  for(const mandatory of ['npm --prefix match-engine test','match-engine/tests/lab-viewport-browser.test.mjs',
    'npm --prefix match-engine run bench'])
    assert.ok(me.includes(mandatory),mandatory);
