@@ -895,8 +895,11 @@ test('#822 Contract has reserved public-only layout and canonical first-paint ro
  assert.match(html,/data-detail-view="contract"[^>]*aria-controls="player-detail-contract-panel"/);
  assert.match(html,/data-detail-panel="contract"[^>]*aria-busy="true"/);
  assert.doesNotMatch(preview,/data-detail-view="contract"|data-detail-panel="contract"/);
- for(const key of ["status","club","signed","start","expiry","duration","remaining","signedSalary","currentSalary","earned","paid","agent"])assert.match(html,new RegExp('data-contract-value="'+key+'"><span class="app-skeleton-bar"'));
+ for(const key of ["status","club","signed","start","expiry","duration","remaining","currentSalary","paid","agent"])assert.match(html,new RegExp('data-contract-value="'+key+'"><span class="app-skeleton-bar"'));
  assert.doesNotMatch(html.slice(html.indexOf('data-detail-panel="contract"'),html.indexOf('data-detail-panel="stats"')),/Promotion adjustment|Outstanding arrears/);
+ assert.doesNotMatch(html,/data-contract-(?:label|value)="(?:signedSalary|earned)"/);
+ assert.match(html,/data-contract-label="currentSalary">Salary per season<\/dt>/);
+ assert.match(html,/data-contract-label="paid">Paid this season<\/dt>/);
  assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
 });
 
@@ -1013,4 +1016,25 @@ test('Player detail first paint selects only the URL tab before deferred scripts
    assert.deepEqual(tabs.filter(tab=>tab.tabIndex===0).map(tab=>tab.dataset.detailView),[expected]);
   }
  }
+});
+
+
+test('#822 Contract salary shows effective and actually paid amounts in all locales',()=>{
+ const js=read('assets/player-detail.js');
+ const copyStart=js.indexOf(' const contractCopies='),copyEnd=js.indexOf(' const contractInteger=',copyStart);
+ const {contractCopies,contractKeys}=runInNewContext(js.slice(copyStart,copyEnd)+'\\n({contractCopies,contractKeys})');
+ const labels={en:['Salary per season','Paid this season'],it:['Ingaggio per stagione','Pagato in stagione'],de:['Gehalt pro Saison','Diese Saison gezahlt'],es:['Salario por temporada','Pagado esta temporada'],fr:['Salaire par saison','Payé cette saison']};
+ for(const [locale,expected] of Object.entries(labels)){
+  const words=contractCopies[locale].split('|');
+  assert.equal(words.length,25);
+  assert.equal(words[contractKeys.indexOf('currentSalary')+3],expected[0]);
+  assert.equal(words[contractKeys.indexOf('paid')+3],expected[1]);
+  assert.equal(contractKeys.includes('signedSalary'),false);
+  assert.equal(contractKeys.includes('earned'),false);
+ }
+ const salaryLines=js.split('\\n').filter(line=>line.includes('values.currentSalary=')||line.includes('values.paid=')).join('\\n');
+ const values=runInNewContext(salaryLines+'\\nvalues',{values:{},c:{signedSalaryArc:20,currentSeasonalSalaryArc:40,earnedThisSeasonArc:30,paidThisSeasonArc:15},money:n=>n});
+ assert.equal(values.currentSalary,40);
+ assert.equal(values.paid,15);
+ assert.equal(Object.keys(values).length,2);
 });
