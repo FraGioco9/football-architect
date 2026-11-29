@@ -21,7 +21,7 @@ export async function readProfileCareer(db:Database,accountId:string){
  const rows=(await db.prepare(`SELECT m.id,m.player_id,m.start_tick,m.end_tick,p.payload_json,
  c.id AS contract_id,c.club_key,c.start_tick AS contract_start,
  ${PUBLIC_EFFECTIVE_END_SQL} AS contract_end,${PUBLIC_EFFECTIVE_SALARY_SQL} AS salary_arc
- FROM player_agent_mandates m JOIN generated_players p ON p.id=m.player_id
+ FROM player_agent_mandates m JOIN generated_players p ON p.id=m.player_id AND p.world_generation=m.world_generation
  JOIN world_state w ON w.id=1 AND w.generation=m.world_generation
  LEFT JOIN ${CURRENT_PLAYER_CONTRACTS_SQL} effective ON effective.player_id=p.id
  LEFT JOIN player_signed_contracts c ON m.start_tick<=? AND (m.end_tick IS NULL OR m.end_tick>?)

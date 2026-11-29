@@ -20,6 +20,15 @@ beforeEach(async()=>{
  .bind('player-1','player@example.invalid',verifier,1,100,'active',100,100).run();
 });
 describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
+ it('private career requires the current session and rejects account selectors and writes',async()=>{
+  const path='/api/player/account/career';
+  expect((await request(path)).status).toBe(401);
+  const signed=await login(),cookieHeader=cookie(signed);
+  const selected=await request(path+'?accountId=another',undefined,{Cookie:cookieHeader});
+  expect(selected.status).toBe(422);
+  expect(selected.headers.get('cache-control')).toBe('private, no-store, max-age=0');
+  expect((await request(path,{}, {Cookie:cookieHeader})).status).toBe(405);
+ });
  it('Admin HTTP uses unified cookies and denies legacy sign-in and privilege withdrawal',async()=>{
   const now=Math.floor(Date.now()/1000);
   await db.prepare('INSERT INTO admin_accounts(id,email_normalized,password_verifier,created_at) VALUES(?,?,?,?)').bind('legacy-mapped','player@example.invalid','synthetic',now).run();
