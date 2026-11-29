@@ -72,6 +72,24 @@ const closedInputs=Object.freeze({
   'tests/fixtures/chrome-profile.mjs':'d0f5a933e84c1668a8ca35e9cfc15a0f2ebd129a',
   'tests/club-pages-browser.test.mjs':'2797092bc96996ab017865589cee1c81bc9e0297',
   'tests/theme-browser.test.mjs':'b3cc8e8a98d04b236da86ede8eecb956078eeb62'
+ },
+ 'tests/cal-mobile-hover-01.test.mjs':{
+  'tests/cal-mobile-hover-01.test.mjs':'c064ecdf381583a1ae1d86a2d4a124f4c308b82a',
+  'assets/calendar-simplified.js':'28c9b2ea03a7e763f0521aaab2123048668132e1',
+  'assets/app.css':'4b405f7f7e4aedd124f79233179bf978cc66e435'
+ },
+ 'tests/cal-week-init-01.test.mjs':{
+  'tests/cal-week-init-01.test.mjs':'b6339c97f6a20fa7489f5ee8674cf06e7e094685',
+  'assets/world-calendar.js':'642f2b28ac249aa35a62944a5938727daf0a9d24'
+ },
+ 'tests/calendar-season-link.test.mjs':{
+  'tests/calendar-season-link.test.mjs':'f655eb5fd765b788c0d3c1a6bc582c32f8e3a9a3',
+  'assets/app.js':'13684ab2b855087ed85de2859c3c590969498d98',
+  'assets/routes-registry.js':'2ed48e8df39541b9ac2d622a33c779758b7dac14',
+  'assets/calendar-simplified.js':'28c9b2ea03a7e763f0521aaab2123048668132e1',
+  'tools/dev-standings-preview.mjs':'41892be9d2d78005aabe1bc04bd6a06c884d55c3',
+  'tools/dev-preview-artifact.mjs':'983e3bf3af92b54b978d04c4e11e57ac0f329ce3',
+  'assets/competition-tabs.js':'69ba4eca34c84cbe131edc5b278bd33457c73c8c'
  }
 });
 function regularBlobAt(ref,path){
