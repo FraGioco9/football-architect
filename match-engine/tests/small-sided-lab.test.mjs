@@ -402,6 +402,7 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
    assert.ok(Object.isFrozen(x.snapshot().movementFundamentals));
    assert.throws(()=>x.placeRestart(),/verified ready boundary ticket/);
    let prior=x.snapshot().ball.position,pathM=0,ticks=0,boundary=null;
+   const carryEpisodes=new Set(),shoeStartTicks=new Set();let solverCarries=0;
    for(let k=1;k<=600;k++){
     const a=x.step(),b=y.step();
     assert.deepEqual(a.referee,b.referee);assert.deepEqual(a.timeline,b.timeline);
@@ -411,6 +412,18 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
     assert.equal(a.tick,k);assert.deepEqual(a.ball,b.ball);assert.deepEqual(a.players,b.players);
     assert.deepEqual(a.starts,b.starts);assert.deepEqual(a.action,b.action);
     assert.deepEqual(a.contactEvidence,b.contactEvidence);
+    assert.deepEqual(a.nativeCarryContactEvents,b.nativeCarryContactEvents);
+    for(const [actor,pair] of Object.entries(a.contactEvidence.foot.nativePairedFeet??{}))if(pair.started?.length)shoeStartTicks.add(actor+'|'+a.tick);
+    for(const event of a.nativeCarryContactEvents){
+     const key=event.id+'|'+event.contactStartTick;
+     assert.ok(shoeStartTicks.has(key)&&!carryEpisodes.has(key),'full field event must identify one witnessed shoe episode');
+     assert.equal(event.tick,a.tick);assert.equal(event.kind,'carry');assert.equal(event.additionalImpulseApplied,false);
+     assert.ok(a.activeIds.includes(event.id)&&event.contactStartTick<=a.tick);
+     assert.ok(event.solverImpulseEstimateNs>0||event.manifoldNormalImpulseSumNs>0);
+     assert.ok(a.decisions.some(d=>d.id===event.id&&d.tick===a.tick&&d.kind==='carry-ball'));
+     assert.notEqual(a.action?.actualPhysicsImpulseApplied,true);
+     carryEpisodes.add(key);solverCarries++;
+    }
     assert.deepEqual(a.allowedFundamentals,b.allowedFundamentals);
     assert.deepEqual(a.movementFundamentals,a.allowedFundamentals);
     assert.deepEqual(b.movementFundamentals,b.allowedFundamentals);
@@ -455,7 +468,7 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
       assert.deepEqual(placed.allowedFundamentals,a.allowedFundamentals);
       assert.deepEqual(placed.movementFundamentals,placed.allowedFundamentals);
       assert.ok(placed.keepers.every(p=>!p.catchState?.active));
-      assert.equal(placed.action,null);assert.equal(placed.reception,null);assert.equal(placed.contactEvidence,null);
+      assert.equal(placed.action,null);assert.equal(placed.reception,null);assert.equal(placed.contactEvidence,null);assert.deepEqual(placed.nativeCarryContactEvents,[]);
       assert.throws(()=>x.placeRestart(),/verified ready boundary ticket/);
       assert.throws(()=>x.step(),/paused pending authenticated restart/);
       assert.equal(x.snapshot(),placed);
@@ -513,7 +526,7 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
    }
    const report=audit.report();
    assert.ok(report.contacts>0);assert.ok(Object.values(report.actions).some(n=>n>0));
-   const result={side,variantIndex,players:22,ticks,pathM,boundary:boundary?.edge??null,deterministic:true,...report};
+   const result={side,variantIndex,players:22,ticks,pathM,boundary:boundary?.edge??null,deterministic:true,solverCarries,...report};
    results.push(result);
    process.stdout.write('ME_628_UME06_FULL '+JSON.stringify(result)+'\n');
   }catch(error){
@@ -2923,8 +2936,7 @@ test('ME-01 structural scope: visible action LAB permissions are bounded indepen
 test('ME-01 structural gate: every visible fundamental LAB constructs the current paired world and common capability mask',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  const entries=[
-  ...SOLO_CARRY_PHASES.map(phase=>({id:'carry-solo',extra:{carryRunwayStart:true,nativeFixedCarryResearch:true,soloCarryLockedPhase:phase,
-   ...(phase==='sprint'?{soloSprintActiveFootReleaseM:.06,soloSprintPursuitLeadM:.25}:{})}})),
+  ...SOLO_CARRY_PHASES.map(phase=>({id:'carry-solo',extra:{carryRunwayStart:true,soloCarryLockedPhase:phase}})),
   ...['pass-pair','cross-pair','lofted-short','lofted-pass','lofted-switch','chest-control','aerial-foot-control'].map(id=>({id})),
   ...LAB_SHOT_PROFILES.flatMap(shotProfile=>[false,true].map(firstTimeShot=>({id:'shot-solo',extra:{shotProfile,firstTimeShot}}))),
   ...['header-pair','volley-solo','keeper-1v1','keeper-high-cross','keeper-high-intercept','dribble-1v1','aerial-duel','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].map(id=>({id})),
@@ -2988,5 +3000,27 @@ test('ME-01 shared raised foot trades horizontal reach for height on fast descen
   assert.ok(reach?.targetZ>.85);
   assert.ok(Math.hypot(reach.dx,reach.dy,reach.targetZ-.85)<=.62+1e-10);
   assert.equal(planNativeAerialControl(actor,{...ball,velocity:{...ball.velocity,z:1}},'foot'),null);
+ }
+});
+
+test('ME-02 U-05d equivalent permitted Carry proposals across one, two, four and 22 active participants',()=>{
+ for(const side of ['home','away']){
+  const dir=side==='home'?1:-1,actorId=side+'-10';
+  const base=createPlayerMovement().snapshot();
+  const players=base.players.map((p,i)=>p.id===actorId?{...p,x:-dir*.5,y:0,vx:dir*2,vy:0}:{...p,x:-dir*(22+i*.8),y:12+i*.5,vx:0,vy:0});
+  const others=players.filter(p=>p.id!==actorId).map(p=>p.id);
+  const ballPosition={x:0,y:0,z:.11},ballVelocity={x:dir*.6,y:0,z:0};
+  for(const phase of SOLO_CARRY_PHASES){
+   const playerFrame={...base,tick:30,players,smallSidedMovementDecisions:[{id:actorId,tick:30,kind:'carry-ball',carryPhase:phase,originalCanonicalMover:true,readOnly:true}]};
+   const input={tick:30,contactStarted:[actorId],contactActive:[actorId],playerFrame,ballPosition,ballVelocity,ballRadiusM:.11,allowPhysicalCarry:true,nativeActionPolicy:true,pairedPhysicalSource:true,collectiveControl:{tick:29,kind:'controlled',playerId:actorId,officialPossession:false},allowedFundamentals:createNativeFundamentalMask(['carry'])};
+   const solo=selectUniformAutonomousContactAction({...input,activePlayerIds:[actorId]});
+   assert.equal(solo?.action,'carry',side+' '+phase);assert.equal(solo.playerId,actorId);
+   for(const count of [2,4,22]){
+    const current=selectUniformAutonomousContactAction({...input,activePlayerIds:[actorId,...others.slice(0,count-1)]});
+    assert.equal(current?.action,'carry',side+' '+phase+' '+count);
+    assert.equal(current.playerId,actorId);
+    for(const axis of ['x','y','z'])assert.ok(Math.abs(current.impulseNs[axis]-solo.impulseNs[axis])<1e-9,axis+' '+side+' '+phase+' '+count);
+   }
+  }
  }
 });
