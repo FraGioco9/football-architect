@@ -15,6 +15,8 @@ On main-based PRs, reviewed Site and Browser areas can use targeted checks after
 
 The two-season Opening World case runs once in a dedicated, loopback-only step from an archive of its versioned inputs. If those inputs and CI policy match a certified execution, the scope summary links its source and the operator suite still runs its other checks. A selected or inherited result never supplies fresh FULL evidence.
 
+For a direct-main crest-only PR, the economic selector may also inherit an executed receipt when the only changed archived input is the canonical `publishedCrestIds` line in `assets/match-public-context.mjs`. It verifies the SVG paths against the Git tree, all four JSON catalogues and the match shell, and rejects any other candidate changes. Site, Browser, remaining Admin checks and the exact-head evidence gate are unchanged. Missing or unproven evidence falls back to execution; policy changes themselves still require fresh FULL coverage.
+
 **Important:** `backend/docs-*.md` is **not** covered by the `docs/` FAST classifier prefix and can trigger FULL. Never change selector or publication rules to avoid it. An older green HEAD, PENDING, skipped or cancelled run is not proof of current FULL acceptance. Ready-for-review may start another automatic cycle; do not manually dispatch duplicate suites.
 
 ## Windows 11 PowerShell targeted reproduction

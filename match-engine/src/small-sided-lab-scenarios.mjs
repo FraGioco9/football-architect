@@ -1,3 +1,4 @@
+import {NATIVE_AERIAL_APPROACH_HEIGHTS} from './native-fundamental-mask.mjs';
 import {attackDirection,validateAttackPolarity} from './match-directions.mjs';
 // #628 LAB-SMALL-01: bounded small-sided exercises, never a 11v11 match.
 // Twenty-two canonical mover identities stay available to the existing
@@ -481,9 +482,21 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
    const short=id==='lofted-short';
    const x=-22+random()*7,y=short?-8+random()*16:flank*(17+random()*4);
    const dx=short?13+random()*5:1+random()*5,dy=short?(random()-0.5)*5:-flank*(34+random()*8);
-   const positions=new Map([[side+'-10',[x-0.30,y]],[side+'-9',[x+dx,y+dy]]]);
-   if(short)positions.set(opponent+'-2',[x+dx*0.5,y+dy*0.5+(random()-0.5)*0.5]);
-   const staged=stage(positions);
+   const distance=Math.hypot(dx,dy);
+   // Place the passer behind the stationary ball along the delivery
+   // direction, rather than asking a planted east/west shoe to launch
+   // an almost perpendicular cross-field ball through the lower leg.
+   const positions=new Map([[side+'-10',short?[x-0.30,y]:[x-0.30*dx/distance,y-0.30*dy/distance]],[side+'-9',[x+dx,y+dy]]]);
+   // A blocked short lane, not a contested receiving point. Keep the
+   // opponent inside the existing middle-lane obstruction envelope,
+   // with enough starting separation for a genuine receiving opportunity.
+   // The opponent retains normal movement and every permitted contact.
+   if(short){
+    const flankOffset=(random()-.5)*.5;
+    positions.set(opponent+'-2',[x+dx*.30,y+dy*.30+(flankOffset>=0?1:-1)*(.85+Math.abs(flankOffset))]);
+   }
+   const staged=freeze(stage(positions).map(p=>!short&&p.id===side+'-10'?
+    freeze({...p,facingRad:Math.atan2(dy,dir*dx)}):p));
    if(!physicallySeparated(staged,1.15))continue;
    return freeze({id,side,opponent,variantIndex,activeIds,staged,aerialSurface:'foot',
     ball:freeze({preset:'roll',seed:'me-small-'+id+'-v'+variantIndex+'-'+side,x:dir*x,y,z:0,vx:0,vy:0,vz:0}),
@@ -687,4 +700,22 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
   genuinePhysicalPlayers:activeIds.length,
   officialMatchResult:null
  });
+}
+
+// Choose at most one reachable aerial approach per side. Higher surfaces
+// are considered first; if unreachable, a lower permitted surface can be
+// chosen. The physical jump/control controllers still own actual contact.
+export function planNativePermittedAerialContest(players,ball,velocity,surfaces){
+ const result={},teams=new Set();
+ for(const surface of surfaces){
+  const height=NATIVE_AERIAL_APPROACH_HEIGHTS[surface];
+  if(!height)throw new TypeError('Known aerial approach surface required');
+  const plans=planNativeAerialContest(players,ball,velocity,height);
+  for(const [id,plan] of Object.entries(plans)){
+   const team=players.find(p=>p.id===id)?.team;
+   if(teams.has(team))continue;
+   teams.add(team);result[id]=freeze({...plan,surface,height});
+  }
+ }
+ return freeze(result);
 }
