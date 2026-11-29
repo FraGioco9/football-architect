@@ -458,3 +458,11 @@ test('Roster subview changes select the snapshot before one scoped render',async
  assert.match(js,/refreshClubRoster\(false\);paintRoster\(\)/);
  assert.match(js,/staging\.innerHTML=model\.renderRoster\(/);
 });
+
+test('all Roster views share the same 4px bottom control spacing, without dropdown-dependent CSS',()=>{
+ const css=read('assets/club-page.css');
+ assert.match(css,/\.club-roster-view-row\{[^}]*height:40px;min-height:40px\}/);
+ assert.match(css,/\.club-roster-count\{[^}]*height:32px/);
+ assert.match(css,/@media\(max-width:620px\)\{\.club-roster-view-row\+\.club-roster-table-scroll\{margin-top:4px\}\}/);
+ assert.doesNotMatch(css,/\.club-roster-view-row:has\(>\[data-club-roster-control\]\)/);
+});
