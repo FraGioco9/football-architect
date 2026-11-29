@@ -914,7 +914,9 @@ test('ME-02 U-05g shared Sprint sustained native cadence across mirrored variant
  for(const shotSide of ['home','away'])for(const variantIndex of [0,1,2]){
   const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex,carryRunwayStart:true,soloCarryLockedPhase:'sprint',...resolveInlineActionLabOptions('carry-solo')});
   try{
-   const id=shotSide+'-10',starts=new Set(),confirmed=new Set(),touchTicks=[],touchDistances=[];
+   const id=shotSide+'-10',dir=shotSide==='home'?1:-1,starts=new Set(),confirmed=new Set(),touchTicks=[],touchDistances=[];
+   const appliedMagnitudes=[],solverForceEstimates=[],solverManifoldOnly=[],forwardSpeedChanges=[];
+   let priorVelocity=lab.snapshot().ball.velocity,looseRun=0,maxLooseRun=0,latePeakGap=0;
    let lateStarts=0,lateApplied=0,lateSolver=0,lateControlled=0,lateSpeed=0,lateGap=0,latePeak=0,latePath=0,lastBall=null,previous=null;
    for(let k=1;k<=360;k++){
     const f=lab.step(),actor=f.observedMovementPlayers.find(p=>p.id===id),ball=f.ball.position;
@@ -924,23 +926,41 @@ test('ME-02 U-05g shared Sprint sustained native cadence across mirrored variant
      assert.ok(starts.has(key)&&!confirmed.has(key),'one authenticated event per real START');confirmed.add(key);
      if(k>60){
       touchTicks.push(k);
-      if(event.source==='native-solver-contact')lateSolver++;else lateApplied++;
+      // Net forward speed change is observational (includes all same-tick
+      // physics), not an attributed force or a sum of incompatible impulses.
+      forwardSpeedChanges.push(dir*(f.ball.velocity.x-priorVelocity.x));
+      if(event.source==='native-solver-contact'){
+       lateSolver++;
+       if(Number.isFinite(event.solverImpulseEstimateNs))solverForceEstimates.push(event.solverImpulseEstimateNs);
+       else{assert.ok(event.manifoldNormalImpulseSumNs>0);solverManifoldOnly.push(event.manifoldNormalImpulseSumNs);}
+      }else{
+       lateApplied++;
+       assert.equal(f.action?.playerId,id);assert.equal(f.action?.actualPhysicsImpulseApplied,true);
+       appliedMagnitudes.push(Math.hypot(f.action.impulseNs.x,f.action.impulseNs.y,f.action.impulseNs.z));
+      }
       if(previous)touchDistances.push(Math.hypot(ball.x-previous.x,ball.y-previous.y));
       previous=ball;
      }
     }
     if(k>60){
-     lateControlled+=f.collectiveControl?.playerId===id?1:0;
+     const controlled=f.collectiveControl?.playerId===id;
+     lateControlled+=controlled?1:0;
+     looseRun=controlled?0:looseRun+1;maxLooseRun=Math.max(maxLooseRun,looseRun);
+     latePeakGap=Math.max(latePeakGap,Math.hypot(actor.x-ball.x,actor.y-ball.y));
      lateSpeed+=Math.hypot(actor.vx,actor.vy);lateGap+=Math.hypot(actor.x-ball.x,actor.y-ball.y);
      latePeak=Math.max(latePeak,Math.hypot(f.ball.velocity.x,f.ball.velocity.y));
      if(lastBall)latePath+=Math.hypot(ball.x-lastBall.x,ball.y-lastBall.y);
     }
-    lastBall=ball;
+    lastBall=ball;priorVelocity=f.ball.velocity;
    }
    assert.equal(lab.snapshot().soloCarryMeasurements.effectiveCarryTouches,confirmed.size);
    assert.equal(lab.snapshot().collectiveEffectiveCarryTouches,confirmed.size);
    assert.ok(touchTicks.length>0,'sustained native Sprint touches');assert.ok(lateControlled>0,'observed native control');
-   results.push({shotSide,variantIndex,seconds:5,lateStarts,lateTouches:touchTicks.length,lateApplied,lateSolver,lateControlledTicks:lateControlled,lateMeanPlayerSpeedMps:lateSpeed/300,lateMeanGapM:lateGap/300,latePeakBallSpeedMps:latePeak,lateBallPathM:latePath,lateMeanTouchGapS:touchTicks.length>1?(touchTicks.at(-1)-touchTicks[0])/(60*(touchTicks.length-1)):null,lateMeanTouchDistanceM:touchDistances.length?touchDistances.reduce((a,b)=>a+b,0)/touchDistances.length:null});
+   assert.equal(appliedMagnitudes.length,lateApplied);
+   assert.equal(solverForceEstimates.length+solverManifoldOnly.length,lateSolver);
+   assert.equal(forwardSpeedChanges.length,touchTicks.length);
+   const mean=values=>values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
+   results.push({shotSide,variantIndex,seconds:5,lateStarts,lateTouches:touchTicks.length,lateApplied,lateSolver,lateControlledTicks:lateControlled,lateMaxLooseRunTicks:maxLooseRun,lateMeanPlayerSpeedMps:lateSpeed/300,lateMeanGapM:lateGap/300,latePeakGapM:latePeakGap,latePeakBallSpeedMps:latePeak,lateBallPathM:latePath,lateMeanTouchGapS:touchTicks.length>1?(touchTicks.at(-1)-touchTicks[0])/(60*(touchTicks.length-1)):null,lateMeanTouchDistanceM:mean(touchDistances),lateMeanAdditionalImpulseNs:mean(appliedMagnitudes),lateMeanSolverForceEstimateNs:mean(solverForceEstimates),lateMeanSolverManifoldOnlyNs:mean(solverManifoldOnly),lateSolverManifoldOnlyCount:solverManifoldOnly.length,lateMeanForwardSpeedChangeMps:mean(forwardSpeedChanges),latePositiveForwardSpeedChanges:forwardSpeedChanges.filter(v=>v>0).length});
   }finally{lab.dispose();}
  }
  console.log('ME-02 U-05g sustained Sprint '+JSON.stringify(results));
