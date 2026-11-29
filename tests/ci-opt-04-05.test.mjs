@@ -740,3 +740,38 @@ test('isolated lifecycle and backend omissions require independent trusted decis
  }
  assert.notEqual(evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true}).state,'PASS');
 });
+
+test('Ready transition recovers fully executed exact-head Admin evidence even when trusted plan permits exclusions',async()=>{
+ const {observe}=await import('../tools/ci-full-evidence.cjs');
+ const baseSha='b'.repeat(40),prNumber=847,association=[{number:prNumber,head:{sha},base:{sha:baseSha}}];
+ const wf='admin-world-checks.yml';
+ const completed=withPlan(wf,currentAdminProof());
+ const reused=JSON.parse(JSON.stringify(completed));
+ for(const [name,marker,execution] of requirements[wf]){
+  const job=reused.find(j=>j.name===name);
+  const step=job.steps.find(s=>s.name===(execution||marker));step.conclusion='skipped';
+ }
+ const scope=reused.find(j=>j.name==='scope');
+ scope.steps.push({name:'Reuse completed exact-head FULL evidence',conclusion:'success'});
+ const old=run({id:10,pull_requests:association}),ready=run({id:20,pull_requests:association});
+ const options={prNumber,baseSha,requireOngoing:true,requirePlan:true,ongoingExcluded:true,backendExcluded:true};
+ assert.equal(evaluateRun(old,completed,sha,wf,options).state,'PASS');
+ assert.notEqual(evaluateRun(ready,reused,sha,wf,options).state,'PASS');
+ const wfs=Object.keys(requirements);
+ const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async(method,o)=>{
+  if(method==='runs')return o.workflow_id===wf?[ready,old]:[run({id:wfs.indexOf(o.workflow_id)+1,pull_requests:association})];
+  if(o.run_id===20)return reused;if(o.run_id===10)return completed;
+  const other=wfs[o.run_id-1];return withPlan(other,jobs(other));
+ }};
+ const args={github,owner:'owner',repo:'repo',sha,prNumber,baseSha,ongoingExcluded:true,backendExcluded:true};
+ let rows=await observe(args);
+ assert.equal(rows.find(r=>r.workflow===wf).run,10);assert.ok(rows.every(r=>r.state==='PASS'));
+ ready.conclusion='failure';rows=await observe(args);assert.equal(rows.find(r=>r.workflow===wf).state,'FAIL');
+ ready.conclusion='cancelled';rows=await observe(args);assert.equal(rows.find(r=>r.workflow===wf).state,'CANCELLED');
+ ready.conclusion='success';old.pull_requests=[{number:prNumber,head:{sha},base:{sha:'c'.repeat(40)}}];
+ rows=await observe(args);assert.equal(rows.find(r=>r.workflow===wf).state,'MISSING');
+ old.pull_requests=association;
+ const foundation=completed.find(j=>j.name==='Admin foundation contracts (Node 22)');
+ foundation.steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap').conclusion='skipped';
+ rows=await observe(args);assert.notEqual(rows.find(r=>r.workflow===wf).state,'PASS');
+});

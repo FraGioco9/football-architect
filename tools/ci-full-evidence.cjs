@@ -12,6 +12,14 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=fals
  if(run.head_sha!==sha)return {state:'STALE'};
  if(run.event!=='pull_request')return {state:'IGNORED'};
  if(baseSha&&!run.pull_requests?.some(pr=>pr.number===prNumber&&pr.base.sha===baseSha&&pr.head.sha===sha))return {state:'STALE'};
+ // A trusted exclusion is permission to omit work, not a requirement to do so.
+ // A fully executed exact-head Admin run is stronger evidence than that scope.
+ // Revalidate it through the ordinary strict path; never accept omission markers
+ // or reuse-only receipts as if they were actual execution.
+ if(workflow==='admin-world-checks.yml'&&requireOngoing&&ongoingExcluded){
+  const complete=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing,requirePlan,ongoingExcluded:false,backendExcluded:false,finalSite,finalBrowser});
+  if(complete.state==='PASS')return complete;
+ }
  // A completed narrowed run is not FULL evidence, even if its workflow is green.
  const scopedBackend=workflow==='admin-world-checks.yml'&&requireOngoing&&backendExcluded&&ongoingExcluded;
  const required=scopedBackend?requirements[workflow].map(([job,marker,execution])=>job==='Admin foundation contracts (Node 22)'?[job,marker,'Verify CI optimization safety contracts before dependency installation']:[job,marker,execution]):requirements[workflow];
