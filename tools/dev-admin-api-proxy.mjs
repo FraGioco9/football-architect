@@ -94,7 +94,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
   req.headers.host==='app.localhost:2000'&&target.replace(/\/$/,'')==='http://127.0.0.1:8787'&&
   typeof operatorSource==='string'&&/^[a-f0-9]{40}$/.test(operatorSource);
  if(devOperator)adminRoutes[raw]='GET|POST';
- const playerRoutes={'/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/admin/world':'GET'};
+ const playerRoutes={'/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/career':'GET','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/admin/world':'GET'};
  const inbox=raw==='/api/local-dev/inbox';
  const player=raw.startsWith('/api/player/');
  if(player&&!/^app\.localhost(?::\d{1,5})?$/.test(req.headers.host||''))return reply(res,403,'forbidden');

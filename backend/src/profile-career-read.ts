@@ -7,6 +7,7 @@ import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {PUBLIC_EFFECTIVE_SALARY_SQL,PUBLIC_EFFECTIVE_END_SQL,publicRosterContractFacts} from './public-signed-term-read.ts';
 import {projectPublicFootballerCard,type InternalFootballer} from './footballer-public-projection.ts';
 import {CONTRACT_POLICY} from './player-contract-policy.ts';
+import {ARC_DENOMINATION,baseToArc} from '../../assets/arc-denomination.mjs';
 
 type MandateRow={id:number;player_id:number;start_tick:number;end_tick:number|null;payload_json:string;
  contract_id:number|null;club_key:string|null;contract_start:number|null;contract_end:number|null;salary_arc:number|null};
@@ -49,12 +50,13 @@ export async function readProfileCareer(db:Database,accountId:string){
    if(!valid(row.contract_id,1)||typeof row.club_key!=='string'||!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(row.club_key))throw unavailable();
    const facts=publicRosterContractFacts(row.contract_start,row.contract_end,row.salary_arc);
    status=before.seasonNumber===0||before.day===0||Number(row.contract_start)>tick?'signed_pending':'under_contract';
-   contract={clubKey:row.club_key,salaryPerSeasonArc:facts.currentSeasonalSalaryArc,expiresSeason:facts.expiresSeason,endTick:row.contract_end};
+   contract={clubKey:row.club_key,salaryPerSeasonArc:baseToArc(facts.currentSeasonalSalaryArc),expiresSeason:facts.expiresSeason,endTick:row.contract_end};
   }
   players.push({playerId:row.player_id,displayName:card.display_name,position:card.primary_position,age:card.age,status,contract});
  }
  players.sort((a,b)=>a.displayName.localeCompare(b.displayName,'en')||a.playerId-b.playerId);
  // Jobs cannot be inferred from license ownership. Explicit unavailable until role authority exists.
- return {jobs:{status:'unavailable' as const},players:{status:'available' as const,count:players.length,items:players},
+ // This new, not-yet-released endpoint has only the public ARC v2 wire contract.
+ return {arcDenomination:ARC_DENOMINATION.version,jobs:{status:'unavailable' as const},players:{status:'available' as const,count:players.length,items:players},
   history:{jobsStatus:'unavailable' as const,mandates}};
 }

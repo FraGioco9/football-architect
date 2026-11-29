@@ -23,8 +23,8 @@ try{
     await r.fulfill({status:authenticated?200:401,contentType:'application/json',body:authenticated?JSON.stringify({authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[],profile:width===1440?{username:null,nationality:null,city:null}:{username:'synthetic_player',nationality:'IT',city:'Rome'}}):'{}'});
    });
    await page.route('**/api/player/account/career',r=>r.fulfill({status:200,json:{
-    jobs:{status:'unavailable'},players:{status:'available',count:2,items:[
-     {playerId:42,displayName:'Alpha Player',position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240,expiresSeason:2,endTick:112}},
+    arcDenomination:'arc-denomination-v2',jobs:{status:'unavailable'},players:{status:'available',count:2,items:[
+     {playerId:42,displayName:'Alpha Player',position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240000,expiresSeason:2,endTick:112}},
      {playerId:43,displayName:'Beta Player',position:'CM',age:21,status:'free_agent',contract:null}
     ]},history:{jobsStatus:'unavailable',mandates:[{playerId:42,displayName:'Alpha Player',startTick:0,endTick:null}]}
    }}));
@@ -95,6 +95,9 @@ try{
     await page.keyboard.press('ArrowRight');
     assert.equal(await page.locator('#players-tab').getAttribute('aria-selected'),'true');
     await page.locator('#career-player-rows a[href="/players/42"]').waitFor();
+    const expectedSalary=await page.evaluate(lang=>window.faMarketValue.formatCompactArc(240000,lang),language);
+    assert.equal(await page.locator('#career-player-rows tr').first().locator('td').nth(4).textContent(),expectedSalary);
+    if(language==='en')assert.equal(expectedSalary,'240K $ARC');
     if(language==='en'&&width===390){
      await page.locator('#career-search').fill('Beta');
      assert.equal(await page.locator('#career-player-rows tr').count(),1);

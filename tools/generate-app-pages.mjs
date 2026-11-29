@@ -356,7 +356,7 @@ function renderAccountPage(content,title,scripts){
 function accountTemplate(name){
  return readFileSync(new URL("../templates/"+name+".html",import.meta.url),"utf8").replace(/\r\n/g,"\n");
 }
-writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["account-settings.js"]));
+writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["market-value-format.js","account-settings.js"]));
 for(const [route,title,...scripts] of [
  ["login","Sign in","account-login.js"],
  ["register","Create an account","local-dev-inbox-link.js","account-onboarding.js"],

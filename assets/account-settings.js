@@ -263,7 +263,7 @@ function renderPlayers(){
   const row=body.insertRow(),c=p.contract;
   appendCell(row,p.displayName,playerHref(p.playerId));appendCell(row,p.position);appendCell(row,number(p.age));
   appendCell(row,c?clubName(c.clubKey):tr('free_agent'),c?clubHref(c.clubKey):null);
-  appendCell(row,c?number(c.salaryPerSeasonArc)+' $ARC':'—',c?playerHref(p.playerId,'contract'):null);
+  appendCell(row,c?(window.faMarketValue?.formatCompactArc(c.salaryPerSeasonArc,ui.language)||'—'):'—',c?playerHref(p.playerId,'contract'):null);
   appendCell(row,c?tr('season')+' '+number(c.expiresSeason):'—',c?playerHref(p.playerId,'contract'):null);appendCell(row,tr(p.status));
  }
  el('career-player-count').textContent=careerState==='available'?number(filtered.length)+' / '+number(rows.length):'—';
@@ -312,7 +312,7 @@ async function loadCareer(){
   if(!response.ok)throw Error('career unavailable');
   const value=await response.json();
   if(ticket!==careerRequest)return;
-  if(value?.players?.status!=='available'||!Array.isArray(value.players.items)||value.players.count!==value.players.items.length||!Array.isArray(value.history?.mandates))throw Error('invalid career');
+  if(value?.arcDenomination!=='arc-denomination-v2'||value?.players?.status!=='available'||!Array.isArray(value.players.items)||value.players.count!==value.players.items.length||!Array.isArray(value.history?.mandates))throw Error('invalid career');
   career=value;careerState='available';
  }catch{if(ticket!==careerRequest)return;career=null;careerState='unavailable';}
  renderCareer();

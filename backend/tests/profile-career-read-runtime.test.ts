@@ -29,19 +29,25 @@ function fixture(rows:Record<string,unknown>[],changed=false){
 }
 test('private career exposes current portfolio and own historical intervals only',async()=>{
  const data=await readProfileCareer(fixture([current,former]),'account-a');
+ assert.equal(data.arcDenomination,'arc-denomination-v2');
  assert.deepEqual(data.jobs,{status:'unavailable'});
  assert.equal(data.players.count,1);
- assert.deepEqual(data.players.items[0],{playerId:42,displayName:'Test Player',position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240,expiresSeason:2,endTick:112}});
+ assert.deepEqual(data.players.items[0],{playerId:42,displayName:'Test Player',position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240000,expiresSeason:2,endTick:112}});
  assert.equal(data.history.mandates.length,2);
  assert.doesNotMatch(JSON.stringify(data),/development_aptitude|account-a|payload_json|salary_arc/);
 });
 test('confirmed empty portfolio, free agent, pending and retired are distinct',async()=>{
- assert.equal((await readProfileCareer(fixture([]),'account-a')).players.count,0);
+ const empty=await readProfileCareer(fixture([]),'account-a');
+ assert.equal(empty.players.count,0);assert.equal(empty.arcDenomination,'arc-denomination-v2');
  const data=await readProfileCareer(fixture([{...current,contract_id:null},{...current,id:5,player_id:44,contract_start:40},{...current,id:6,player_id:45,payload_json:JSON.stringify({...JSON.parse(player),career_status:'retired'})}]),'account-a');
  assert.equal(data.players.count,2);
  assert.equal(data.players.items[0].status,'free_agent');
  assert.equal(data.players.items[1].status,'signed_pending');
  assert.equal(data.history.mandates.length,3);
+});
+test('salary conversion uses the original exact integer once',async()=>{
+ const result=await readProfileCareer(fixture([{...current,salary_arc:101}]),'account-a');
+ assert.equal(result.players.items[0].contract?.salaryPerSeasonArc,101000);
 });
 test('stale world and duplicate active mandates fail closed',async()=>{
  await assert.rejects(readProfileCareer(fixture([current],true),'account-a'),{status:409,code:'stale_world'});

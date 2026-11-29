@@ -33,6 +33,7 @@ test('account uses the shared app shell with a profile table and a collapsed pas
  assert.match(html,/<table class="app-profile-table" aria-labelledby="security-tab">[\s\S]*?id="security-email-label"[\s\S]*?id="change-email-form" hidden[\s\S]*?id="security-password-label"[\s\S]*?id="security-password-mask" aria-hidden="true">\*{8}<\/span>[\s\S]*?id="change-form" hidden/);
  assert.equal((html.match(/<use href="#profile-pencil-icon"/g)||[]).length,5);
  assert.match(html,/src="\/assets\/competition-tabs.js" defer/);
+ assert.match(html,/src="\/assets\/market-value-format.js" defer[\s\S]*src="\/assets\/account-settings.js" defer/);
  assert.match(html,/id="profile-nationality-control" data-account-select-control hidden[\s\S]*?id="profile-nationality-trigger" role="combobox"[\s\S]*?id="profile-nationality-menu" role="listbox"/);
  assert.doesNotMatch(html,/id="(?:security|sessions-summary|revoke-button|delete-form)"/);
  assert.match(html,/<button[^>]*id="logout-button"/);
