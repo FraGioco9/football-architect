@@ -791,11 +791,12 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
  background:#D4EBDD;color:#174936;box-shadow:inset 1px 0 #A5CCB2,inset -1px 0 #A5CCB2;
 }
 @media(max-width:620px){
- .club-roster-view-row{flex-wrap:wrap;height:auto;row-gap:0}
- .club-roster .club-roster-tabs{flex:1 0 100%;mask-image:none;-webkit-mask-image:none}
+ /* Equal side tracks reserve the localized count; the center selector shrinks first. */
+ .club-roster-view-row{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,145px) minmax(80px,1fr);gap:4px;height:auto;padding-top:4px}
+ .club-roster .club-roster-tabs{grid-column:1/-1;grid-row:1;width:100%;mask-image:none;-webkit-mask-image:none}
  .club-roster .club-roster-tabs .app-competition-tab{flex:1;width:auto;min-width:0;max-width:none}
- .club-roster-view-row .club-fixture-select,.club-roster-count:only-of-type{margin-left:auto}
- .club-roster-view-row .club-fixture-select+.club-roster-count{margin-left:0}
+ .club-roster-view-row .club-fixture-select{grid-column:2;grid-row:2;justify-self:center;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:0}
+ .club-roster-count{grid-column:3;grid-row:2;justify-self:end;height:32px;margin:0}
 }
 
 /* Club Records uses the same scope controls, grid and cards as Competition History. */
