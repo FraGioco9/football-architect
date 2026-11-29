@@ -7,6 +7,7 @@ import {initializeRapier} from '../src/core.mjs';
 import {nativeObservedActionAllowed} from '../src/native-fundamental-mask.mjs';
 import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
+import {createNativeCarryContactObserver} from '../src/native-carry-contact-events.mjs';
 import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
  const createControlledActionLab=(R,id,options={})=>createCurrentActionLab(R,id,{
@@ -818,7 +819,7 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
   try{
    const id=shotSide+'-10';
    let count=0,solverOnly=0,starts=0,passiveStarts=0,solverSum=0,manifoldOnlySum=0,manifoldOnlyCount=0,additionalSum=0,previousTouch=null,gapSum=0,distanceSum=0,intervals=0;
-   const contactTrace=[];let lastStart=null,lastApplied=null;
+   const contactTrace=[],pendingStarts=new Set();let lastStart=null,lastApplied=null;
    assert.equal(lab.snapshot().sharedLockedCarry===true,mode==='shared');
    assert.equal(lab.snapshot().nativeFixedCarryResearch===true,mode==='research');
    for(let i=0;i<180;i++){
@@ -827,8 +828,9 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
     const start=(f.nativePairedFootEvidence?.[id]?.started?.length??0)>0;
     const effective=rows.filter(e=>e.kind==='carry'),solver=effective.filter(e=>e.source==='native-solver-contact');
     assert.equal(effective.length,applied||solver.length?1:0);
-    assert.equal(rows.filter(e=>e.kind==='ball-contact').length,start&&!effective.length?1:0);
-    if(solver.length){const s=solver[0];assert.ok(start&&!applied&&(s.solverImpulseEstimateNs>0||s.manifoldNormalImpulseSumNs>0));if(s.solverImpulseEstimateNs!==null)solverSum+=s.solverImpulseEstimateNs;else{manifoldOnlySum+=s.manifoldNormalImpulseSumNs;manifoldOnlyCount++;}solverOnly++;}
+    assert.equal(rows.filter(e=>e.kind==='ball-contact').length,start&&!effective.some(e=>e.contactStartTick===undefined||e.contactStartTick===f.physicsTick)?1:0);
+    if(start)pendingStarts.add(f.physicsTick);
+    if(solver.length){const s=solver[0];assert.ok(!applied&&pendingStarts.delete(s.contactStartTick)&&(s.solverImpulseEstimateNs>0||s.manifoldNormalImpulseSumNs>0));assert.equal(s.tick,f.physicsTick);if(s.solverImpulseEstimateNs!==null)solverSum+=s.solverImpulseEstimateNs;else{manifoldOnlySum+=s.manifoldNormalImpulseSumNs;manifoldOnlyCount++;}solverOnly++;}
     if(applied){
      additionalSum+=Math.hypot(...Object.values(f.action.impulseNs));
      if(mode==='shared'){
@@ -851,8 +853,10 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
      if(previousTouch){gapSum+=(f.physicsTick-previousTouch.tick)/60;distanceSum+=Math.hypot(p.x-previousTouch.x,p.y-previousTouch.y);intervals++;}
      previousTouch={tick:f.physicsTick,x:p.x,y:p.y};
     }
-    count+=applied?1:0;starts+=start?1:0;passiveStarts+=start&&!effective.length?1:0;
+    if(applied)assert.ok(pendingStarts.delete(f.physicsTick));
+    count+=applied?1:0;starts+=start?1:0;
    }
+   passiveStarts=pendingStarts.size;
    const m=lab.snapshot().soloCarryMeasurements;
    assert.equal(count,lab.snapshot().nativeDribbleAudit.appliedCarryActions);
    assert.equal(starts,count+solverOnly+passiveStarts);
@@ -866,4 +870,21 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
  }
  assert.ok(contacts>0&&carries>0);
  assert.ok(passive>=0);
+});
+
+test('ME-02 shared contact episodes confirm delayed impulse exactly once and reject ambiguity',()=>{
+ const id='home-10',other='away-2';
+ const make=(tick,{start=false,active=['left'],force=0,kind='carry-ball',conflict=false,action=null,blocked=false}={})=>({physicsTick:tick,nativePairedFootEvidence:{[id]:{started:start?['left']:[],active,exclusivePhysicalStart:start&&active.length===1},...(conflict?{[other]:{started:['right'],active:['right']}}:{})},nativeActionContactSolver:{tick,pairs:[{id,rapierForceReported:force>0,derivedNetImpulseMagnitudeNs:force,manifolds:[{solverContacts:1,normalImpulseSumNs:force}]}]},smallSidedMovementDecisions:[{id,tick,kind,originalCanonicalMover:true,readOnly:true}],action,blocked});
+ let o=createNativeCarryContactObserver();
+ assert.deepEqual(o.observe(make(1,{start:true})),[]);
+ assert.deepEqual(o.observe(make(2)),[]);
+ const [event]=o.observe(make(3,{force:.22}));
+ assert.equal(event.contactStartTick,1);assert.equal(event.tick,3);assert.equal(event.kind,'carry');
+ assert.deepEqual(o.observe(make(4,{force:.33})),[]);
+ for(const invalid of [{active:[]},{active:['left','right']},{conflict:true},{kind:'press-ball'},{blocked:true},{action:{tick:2,actualPhysicsImpulseApplied:true}}]){
+  o=createNativeCarryContactObserver();o.observe(make(1,{start:true}));assert.deepEqual(o.observe(make(2,invalid)),[]);
+  assert.deepEqual(o.observe(make(3,{force:.4})),[]);
+ }
+ o=createNativeCarryContactObserver();o.observe(make(1,{start:true}));o.clear();assert.deepEqual(o.observe(make(2,{force:.2})),[]);
+ o=createNativeCarryContactObserver();assert.equal(o.observe(make(1,{start:true,force:.2})).length,1);
 });

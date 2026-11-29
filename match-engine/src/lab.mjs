@@ -85,13 +85,18 @@ function recordPerformedActions(frame){
  const tbody=byId('me-performed-rows'),selected=byId('me-performed-player').value;
  for(const event of events){
   if(!ids.includes(event.id)||typeof event.kind!=='string')continue;
-  const key=tick+'|'+event.id+'|'+event.kind;
+  const eventTick=event.contactStartTick??tick;
+  const key=eventTick+'|'+event.id+'|'+event.kind;
   if(performedActionKeys.has(key))continue;
   performedActionKeys.add(key);
+  if(event.kind==='carry'&&eventTick<tick){
+   const prior=[...tbody.rows].find(row=>row.dataset.tick===String(eventTick)&&row.dataset.player===event.id&&row.dataset.action==='ball-contact');
+   if(prior){prior.dataset.action='carry';prior.cells[2].textContent=event.label;continue;}
+  }
   const row=document.createElement('tr');
-  row.dataset.tick=String(tick);row.dataset.player=event.id;row.dataset.action=event.kind;
+  row.dataset.tick=String(eventTick);row.dataset.player=event.id;row.dataset.action=event.kind;
   row.hidden=selected!==''&&selected!==event.id;
-  for(const value of [(tick*FIXED_DT).toFixed(2)+' s',humanPlayer(event.id),event.label]){
+  for(const value of [(eventTick*FIXED_DT).toFixed(2)+' s',humanPlayer(event.id),event.label]){
    const cell=document.createElement('td');cell.textContent=value;row.append(cell);
   }
   tbody.prepend(row);

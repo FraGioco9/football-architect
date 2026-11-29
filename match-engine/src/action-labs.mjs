@@ -1,3 +1,5 @@
+import {observeSolverCarryTouch} from './native-carry-contact-events.mjs';
+export {observeSolverCarryTouch};
 import {observeNativeAerialDuel} from './small-sided-native-body-guard.mjs';
 import {createDribbleShieldObserver,planDribbleDefender,resolveDuelActors} from './isolated-dribble-touches.mjs';
 import {observeNativeShotBlock} from './defensive-intervention-selection.mjs';
@@ -577,9 +579,10 @@ export function createControlledActionLab(RAPIER,id,{
    }
   }
   const nativeActionContactSolver=physics.tick>0?engine.footContactSolverSnapshot():null;
+  const nativeCarryContactEvents=engine.nativeCarryContactEventsSnapshot?.()??null;
   if(soloReadout&&physics.tick>0){
    const id=shotSide+'-10';
-   const solverTouch=observeSolverCarryTouch({physicsTick:physics.tick,action,nativePairedFootEvidence:foot.nativePairedFeet??null,nativeActionContactSolver,smallSidedMovementDecisions:playerFrame.smallSidedMovementDecisions,smallSidedNativeBodyGuard:bodyGuardEnabled?engine.smallSidedBodyGuardSnapshot():null},id);
+   const solverTouch=nativeCarryContactEvents?.find(e=>e.id===id)??null;
    if(solverTouch)soloReadout.solverOnlyTouches++;
    if(solverTouch||action?.playerId===id&&action.action==='carry'&&action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true)
     soloReadout.effectiveTouchTicks.push(physics.tick);
@@ -1098,7 +1101,7 @@ export function createControlledActionLab(RAPIER,id,{
    starts,action,evidence,decisionEvidence,contactContinuity,
    physicalRejectionAudit:engine.physicalRejectionAuditSnapshot?.()??null,
    nativePairedFootEvidence:foot.nativePairedFeet??null,
-   nativeActionContactSolver,
+   nativeActionContactSolver,nativeCarryContactEvents,
    ...(collectiveControl?{contactEvidence:physics.tick>0?Object.freeze({foot,solver:engine.footContactSolverSnapshot()}):null}:{}),
    ...(aerialLab?{headerAudit,headerCrossAudit,aerialControlAudit,aerialDuelAudit,loftedPassAudit,volleyAudit,highClaimAudit}:{}),
    ...(collectiveControl?{collectiveControl,collectiveCounts:Object.freeze({...collectiveCounts}),nativeKeeperStates:engine.nativeKeeperSnapshots()}:{}),
@@ -1721,31 +1724,7 @@ const performedActionLabels=Object.freeze({
 // A real solver-only Carry is not a second kick. Require a current intentional
 // mover decision and an exclusive new shoe contact with measured pair force.
 // Never assign actor-specific impulse from whole-ball velocity changes.
-export function observeSolverCarryTouch(frame,id){
- const tick=frame.physicsTick,pair=frame.nativePairedFootEvidence?.[id],solver=frame.nativeActionContactSolver;
- if(!Number.isSafeInteger(tick)||tick<=0||solver?.tick!==tick||
-    pair?.exclusivePhysicalStart!==true||pair.started?.length!==1||pair.active?.length!==1||
-    pair.started[0]!==pair.active[0]||
-    !frame.smallSidedMovementDecisions?.some(d=>d.id===id&&d.tick===tick&&d.kind==='carry-ball'&&d.originalCanonicalMover===true&&d.readOnly===true)||
-    Object.entries(frame.nativePairedFootEvidence).some(([other,p])=>other!==id&&(p.started?.length||p.active?.length))||
-    frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.length||
-    frame.smallSidedNativeBodyGuard?.lowerLegBallContacts?.length||
-    frame.smallSidedNativeBodyGuard?.headBallContacts?.length||
-    frame.smallSidedNativeBodyGuard?.aerialControlContacts?.length||
-    frame.action?.tick===tick&&frame.action.actualPhysicsImpulseApplied===true) return null;
- const source=solver.pairs?.find(p=>p.id===id);
- const hasSolver=p=>p.manifolds?.some(m=>m.solverContacts>0);
- if(!source||!hasSolver(source)||
-    solver.pairs.some(p=>p.id!==id&&(p.collisionActive||hasSolver(p))))return null;
- const eventEstimate=source.rapierForceReported===true&&Number.isFinite(source.derivedNetImpulseMagnitudeNs)&&source.derivedNetImpulseMagnitudeNs>0?source.derivedNetImpulseMagnitudeNs:null;
- const normalSum=source.manifolds.reduce((sum,m)=>sum+(m.solverContacts>0&&Number.isFinite(m.normalImpulseSumNs)&&m.normalImpulseSumNs>0?m.normalImpulseSumNs:0),0);
- if(eventEstimate===null&&normalSum<=0)return null;
- return Object.freeze({id,kind:'carry',label:'Carry',source:'native-solver-contact',
-  foot:pair.started[0],solverImpulseEstimateNs:eventEstimate,
-  manifoldNormalImpulseSumNs:normalSum>0?normalSum:null,
-  solverImpulseEvidence:eventEstimate!==null?'pair-force-event':'native-manifold-normal-impulse',
-  additionalImpulseApplied:false});
-}
+
 
 // Read-only current-tick projection for the modern Actions table.
 // Distinguish intentional effective touches from passive physical contacts.
@@ -1823,9 +1802,12 @@ export function projectPerformedLabActions(frame,ids){
    (action?.tick===tick&&action.playerId===id&&action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true)||
    ['receiving-contact','rebound-contact','block','ball-contact'].includes(e.kind)));
   if(!represented){
-   const carry=shoeStart&&!legStart?observeSolverCarryTouch(frame,id):null;
+   const carry=shoeStart&&!legStart?(Array.isArray(frame.nativeCarryContactEvents)?frame.nativeCarryContactEvents.find(e=>e.id===id&&e.tick===tick):observeSolverCarryTouch(frame,id)):null;
    events.push(carry??{id,kind:'ball-contact',label:'Ball contact'});
   }
+ }
+ for(const touch of frame.nativeCarryContactEvents??[]){
+  if(touch.tick===tick&&!events.some(e=>e.id===touch.id&&e.kind==='carry'))events.push(touch);
  }
  const keys=new Set();
  return Object.freeze(events.filter(event=>{
