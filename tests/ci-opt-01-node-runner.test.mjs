@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
-import {buildPlan,blobFingerprint} from '../tools/ci-opt-01-node-runner.mjs';
+import {buildPlan,blobFingerprint,parseHeavyTrial} from '../tools/ci-opt-01-node-runner.mjs';
 
 const approved=['tests/competition-model.test.mjs','tests/routes-registry.test.mjs','tests/world-calendar-model.test.mjs','tests/guide.test.mjs','tests/admin-permissions-cache.test.mjs','tests/world-clock-adapter.test.mjs'];
 test('Node partition covers every discovered file exactly once and keeps resource suites serial',()=>{
@@ -55,4 +55,18 @@ test('missing, malformed or incomplete review groups fail closed without losing 
 });
 test('FULL fails closed when no test files are discovered',()=>{
  assert.throws(()=>buildPlan({list:()=>[]}),/No Node test files/);
+});
+
+test('heavy Chrome diagnostic rejects omitted, skipped or ambiguous coverage and missing profiles',()=>{
+ const tap=['# tests 4','# pass 4','# fail 0','# cancelled 0','# skipped 0','# todo 0',
+  '# CHROME_PROFILE|'+JSON.stringify({suite:'site-club-chrome',wallMs:100}),
+  '# CHROME_PROFILE|'+JSON.stringify({suite:'site-theme-chrome',wallMs:110})].join('\n');
+ assert.equal(parseHeavyTrial(tap).tests,4);
+ assert.deepEqual(parseHeavyTrial(tap).profiles.map(p=>p.suite),['site-club-chrome','site-theme-chrome']);
+ for(const bad of [tap.replace('# pass 4','# pass 3'),tap.replace('# skipped 0','# skipped 1'),
+  tap.replace('# cancelled 0','# cancelled 1'),tap.replace('# todo 0','# todo 1'),
+  tap.replace('# tests 4','# tests 3'),tap+'\n# tests 4',
+  tap.replace('site-theme-chrome','site-club-chrome'),tap.replace('"wallMs":110','"wallMs":0'),
+  tap.split('\n').slice(0,-1).join('\n')])
+  assert.throws(()=>parseHeavyTrial(bad));
 });
