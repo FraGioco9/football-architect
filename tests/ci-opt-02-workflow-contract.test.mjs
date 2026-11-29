@@ -116,3 +116,25 @@ test('stacked CI policy transition fails closed rather than repeating the rehear
  assert.match(workflow,/PR_HEAD_REF.*ci\/stacked-economic-evidence/);
  assert.match(workflow,/BLOCKED: stacked policy transition lacks certified economic evidence/);
 });
+
+test('CI-ARCH-01 separates the exceptional full opening from ordinary operator tests',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const standard=read('backend/tests/prepare-persistence.test.mts');
+ const manual=read('backend/tests/opening-world-full-rehearsal.mts');
+ const archive=read('tools/ci-economic-inputs.cjs');
+ const packageScripts=JSON.parse(read('backend/package.json')).scripts;
+ const inventory=JSON.parse(read('tools/ci-test-ownership.json')).tests;
+ assert.match(standard,/committed prepare and idempotency outcome survive/);
+ assert.match(standard,/opening world local plan and receipts survive/);
+ assert.doesNotMatch(standard,/opening world end-to-end:|rehearsePublishedLifecycle|opening-world-full-rehearsal/);
+ assert.match(manual,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL!==\x27[1]\x27/);
+ assert.match(manual,/opening world end-to-end: audited 150 \+ 6250/);
+ assert.match(manual,/await rehearsePublishedLifecycle\(/);
+ assert.equal(inventory['backend/tests/opening-world-full-rehearsal.mts'],'manual');
+ assert.doesNotMatch(packageScripts['test:operator'],/opening-world-full-rehearsal/);
+ assert.match(archive,/backend\/tests\/opening-world-full-rehearsal\.mts/);
+ assert.match(archive,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'/);
+ // Transitional bridge: do not weaken the existing required FULL gate
+ // until its replacement has been demonstrated on exact candidate/base.
+ assert.match(workflow,/Execute isolated economic rehearsal/);
+});

@@ -37,3 +37,26 @@ The full Node suite is optional for a documentation-only edit. First verify rela
 `tests/int24-browser-qa.mjs` is the broad Browser QA owner. [FE-05 visual regression](../architecture/fe-05-visual-regression.md) checks **same-SHA** deterministic stability, not cross-commit approved golden files. [FE-03 profiler](../architecture/fe-03-frontend-performance.md) is optional Chromium lab instrumentation, not proof of live Production performance. Real iPhone Safari and assistive-tech acceptance remain UNKNOWN if not physically tested.
 
 Use one task branch, grouped commits, one Draft/HOLD PR and exact-head verification; merge requires a separate explicit authorization and does not authorize deploy, secrets or remote D1. Preserve fail-closed public publication guard. For dated implementation context see [CI-FAST-01](../architecture/ci-fast-01.md), [CI-OPT-02](../ci-opt-02-workflow-ledger.md), [CI-OPT-04/05 plan](ci-opt-04-05-plan.md) and [technical report](ci-opt-04-05.md).
+
+## CI-ARCH-01 (#842) — Opening World separation, transitional candidate
+
+The full-scale bootstrap is now isolated in `backend/tests/opening-world-full-rehearsal.mts`.
+It is not registered by `test:operator` and has explicit manual ownership and opt-in.
+The existing isolated archive runner is the **temporary compatibility bridge** for the
+current required FULL gate; it still executes the legacy rehearsal until the
+dependency-driven replacement gate and ongoing-world coverage are demonstrated.
+Do not merge the transitional branch as the final CI redesign.
+
+For an exceptional authorized diagnostic on a committed checkout, install pinned
+backend dependencies and run the existing archive runner inside a network-isolated
+environment (see the Admin workflow). No remote D1 or live account is involved.
+The legacy test retains its full bootstrap and two-season assertions.
+
+The ordinary ongoing-world baseline is
+`backend/tests/lineup-season56-e2e-runtime.test.ts` (two seasons, four paydays,
+Rewards, payroll, arrears, idempotency, rollback and archive continuity) plus
+`backend/tests/test_player_lifecycle_season_two_migration.py` (retirement, expiry,
+promotion salary, historical claims and atomicity). Retain the operator restart,
+publication, authorization and public-roster contracts. Remaining coverage gaps,
+especially effective terms spanning both seasons and value refresh, must be closed
+or demonstrated before removing the legacy automatic step.
