@@ -1,0 +1,59 @@
+# Temporary diagnostic branch only. Never merge this workflow into main.
+name: CI-842 isolated heavy Chrome diagnostic
+on:
+  push:
+    branches: [ci/842-heavy-chrome-benchmark]
+    paths: [.github/workflows/ci-842-heavy-chrome-diagnostic.yml]
+permissions:
+  contents: read
+concurrency:
+  group: ci-842-heavy-chrome-diagnostic
+  cancel-in-progress: false
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source and isolated runner
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          CHROME=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)
+          test -x "$CHROME"
+          "$CHROME" --version
+          echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
+          node --version
+          nproc
+          free -m
+          mkdir -p "$RUNNER_TEMP/fa-heavy-evidence"
+      - name: Verify diagnostic parser regressions
+        run: node --test tests/ci-opt-01-node-runner.test.mjs
+      - name: Paired serial then parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/ci-opt-01-node-runner.mjs --benchmark-heavy | tee "$RUNNER_TEMP/fa-heavy-evidence/serial-first.log"
+      - name: Paired parallel then serial
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/ci-opt-01-node-runner.mjs --benchmark-heavy --parallel-first | tee "$RUNNER_TEMP/fa-heavy-evidence/parallel-first.log"
+      - name: Upload diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-842-heavy-chrome-evidence
+          path: ${{ runner.temp }}/fa-heavy-evidence/
+          if-no-files-found: warn
+          retention-days: 7
