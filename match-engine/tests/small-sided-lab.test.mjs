@@ -879,9 +879,11 @@ test('#628 selected situations reuse main field/elevation and original transport
   js.includes('...resolveInlineActionLabOptions(id,{archiveMode,duelTackleProfile:')&&
   resolveInlineActionLabOptions('carry-solo').bodyGuardEnabled===false&&
   ['dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].every(id=>resolveInlineActionLabOptions(id).bodyGuardEnabled===true)&&
-  js.includes("nativeFixedCarryResearch:id==='carry-solo'")&&
+  !js.includes("nativeFixedCarryResearch:id==='carry-solo'")&&
+  !js.includes("soloSprintActiveFootReleaseM:id==='carry-solo'")&&
+  !js.includes("soloSprintPursuitLeadM:id==='carry-solo'")&&
   js.includes("carryRunwayStart:id==='carry-solo'"),
-  'Visible LAB must isolate native shoe-authenticated Solo Carry and preserve native bodies in opposed scenes');
+  'Visible LAB uses shared shoe-authenticated Carry authority without research overrides and preserves native bodies in opposed scenes');
  assert.doesNotMatch(js,/me-inline-bodyguard|activeBodyGuardEnabled/);
  assert.doesNotMatch(html,/id="me-inline-bodyguard"/);
  assert.match(js,/createControlledMovementLab\(rapier,id,\{side\}\)/);
