@@ -6,7 +6,7 @@ import type {WorldV1} from './types.ts';
 import {assertOpeningPublished} from './opening-world-publication.ts';
 import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {CONTRACT_POLICY,accruedSalary} from './player-contract-policy.ts';
-import {PUBLIC_EFFECTIVE_SALARY_SQL,PUBLIC_EFFECTIVE_END_SQL} from './public-signed-term-read.ts';
+import {PUBLIC_EFFECTIVE_SALARY_SQL,PUBLIC_EFFECTIVE_END_SQL,publicContractRepresentation} from './public-signed-term-read.ts';
 
 const DAYS=CONTRACT_POLICY.earningDays;
 interface ContractRow {
@@ -64,8 +64,7 @@ export async function readPublicPlayerContractAtWorld(db:Database,playerId:numbe
  const base={schemaVersion:1,playerId,season:before.seasonNumber,day:before.day};
  if(row.career_status==='retired')return {...base,status:'retired',contract:null,representation:null};
  if(row.career_status!=='active')return {...base,status:'unavailable',contract:null,representation:null};
- const representation=row.mandate_id===null?{kind:'ai',username:null}:
- {kind:'human',username:typeof row.agent_username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(row.agent_username)?row.agent_username:null};
+ const representation=publicContractRepresentation(row.mandate_id,row.agent_username);
  if(row.contract_id===null)return {...base,status:'free_agent',contract:null,representation};
  const {contract_id,club_key,signed_at_ms,start_tick,end_tick,duration_seasons,signed_salary_arc,effective_salary_arc,paid_arc}=row;
  if(!valid(contract_id,1)||typeof club_key!=='string'||!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(club_key)
