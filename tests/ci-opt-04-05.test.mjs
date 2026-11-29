@@ -411,3 +411,66 @@ test('stacked policy transition is bounded to six reviewed files and exact workf
  assert.equal(stackedRepairPatch(files),true);
  files.at(-1).patch+='\n+        run: echo unsafe';assert.equal(stackedRepairPatch(files),false);
 });
+
+
+test('crest-only inheritance proves canonical projections and rejects functional or mixed diffs',async()=>{
+ const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join,dirname}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const {crestOnly,crestContextEquivalent,economicSource}=await import('../tools/ci-match-engine.cjs');
+ const previous=process.cwd(),temp=mkdtempSync(join(tmpdir(),'fa-crest-ci-'));
+ const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
+ const put=(p,data)=>{mkdirSync(dirname(p),{recursive:true});writeFileSync(p,data);};
+ const commit=title=>{git('add','.');git('commit','-qm',title);return git('rev-parse','HEAD');};
+ const files=['clubs/_shared/manifest.json','clubs/_shared/identity.json','competitions/_shared/manifest.json','competitions/_shared/compact.json'];
+ const ctx='assets/match-public-context.mjs',shell='matches/_shared/index.html';
+ const crest=id=>'assets/clubs/IT/'+id+'/crest.svg';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L1 1Z"/></svg>';
+ const registry=(ids,extra=1)=>{
+  const keys=ids.map(id=>'IT-'+id).sort(),catalog=Object.fromEntries(keys.map(key=>[key,crest(key.slice(3))]));
+  for(const file of files)put(file,JSON.stringify({clubCrests:catalog,unrelated:extra})+'\n');
+  put(ctx,'const clubs={"IT-1":{"clubId":1}};\nconst publishedCrestIds='+JSON.stringify(keys)+';\nexport const value=1;\n');
+  put(shell,'<script>window.faClubCrests='+JSON.stringify(keys)+';</script>\n');
+ };
+ try{
+  process.chdir(temp);git('init','-q');git('config','user.name','CI');git('config','user.email','ci@example.invalid');
+  put(crest(1),svg);registry([1]);put('backend/src/economy.ts','export const balance=1;');
+  const parent=commit('initial');
+  put('backend/src/economy.ts','export const balance=2;');
+  const base=commit('certified policy (#7)'),tree=git('rev-parse',base+'^{tree}');
+  put(crest(3),svg);registry([1,3]);const head=commit('crest addition');
+  assert.equal(crestOnly(base,head),true);assert.equal(crestContextEquivalent(base,head),true);
+  const sourceSha='e'.repeat(40),identity={full_name:'owner/repo'};
+  const pr={base:{ref:'main',sha:base},head:{sha:head,repo:identity}};
+  const receipt=run({head_sha:sourceSha,pull_requests:[{number:7,head:{sha:sourceSha},base:{ref:'main',sha:parent}}]});
+  const proof=jobs('admin-world-checks.yml');
+  const operator=proof.find(j=>j.name.startsWith('Final local operator'));
+  operator.steps.push(...['Execute isolated economic rehearsal','Verify DEV operator runtime and PowerShell regressions before full rehearsal',
+    'Verify operator bootstrap, recovery and local persistence across restart'].map(name=>({name,conclusion:'success'})));
+  const source={number:7,merged:true,merge_commit_sha:base,base:{ref:'main'},head:{sha:sourceSha,repo:identity}};
+  const github={rest:{pulls:{get:async()=>({data:source})},git:{getCommit:async()=>({data:{tree:{sha:tree}}})},
+   actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async method=>method==='runs'?[receipt]:proof};
+  const check=()=>economicSource({github,owner:'owner',repo:'repo',pr});
+  assert.equal((await check()).mode,'economic-only');
+  operator.steps.at(-3).conclusion='skipped';assert.equal(await check(),null);operator.steps.at(-3).conclusion='success';
+  // Repeated crest additions can use the original executed receipt.
+  const nextBase=head;
+  put(crest(4),svg);registry([1,3,4]);const nextHead=commit('another crest');
+  assert.equal(crestOnly(nextBase,nextHead),true);assert.equal(crestContextEquivalent(base,nextHead),true);
+  // An actual replacement without registry edits is also crest-only.
+  put(crest(4),svg.replace('L1 1','L2 2'));assert.equal(crestOnly(nextHead,commit('replace crest')),true);
+  const reject=async(title,change)=>{
+   git('checkout','--detach',head);change();pr.head.sha=commit(title);
+   assert.equal(crestOnly(base,pr.head.sha),false,title);
+   assert.equal(await check(),null,title);
+  };
+  await reject('economic change',()=>put('backend/src/economy.ts','export const balance=3;'));
+  await reject('mixed unrelated file',()=>put('assets/unrelated.js','export const value=2;'));
+  await reject('changed manifest fields',()=>registry([1,3],2));
+  await reject('forged crest registry',()=>registry([1,3,9]));
+  await reject('changed context logic',()=>put(ctx,'const publishedCrestIds=["IT-1","IT-3"];\nexport const value=2;\n'));
+  await reject('changed match shell',()=>put(shell,'<script>window.faClubCrests=["IT-1","IT-3"];</script>\n<script>evil()</script>\n'));
+  await reject('missing crest file',()=>rmSync(crest(3)));
+ }finally{process.chdir(previous);rmSync(temp,{recursive:true,force:true});}
+});

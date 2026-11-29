@@ -92,6 +92,70 @@ function isolatedConsumers(ref) {
   return scripts.stdout.trim().split('\n').filter(Boolean).every(path => audited.has(path.slice(ref.length + 1)));
 }
 
+// Only a canonical crest catalogue may differ in the shared economic input.
+// Compare text, never evaluate candidate JavaScript. All other bytes stay exact.
+const crestPath=/^assets\/clubs\/(IT|ENG|ES|DE|FR|PT|NL|BR)\/([1-9]|[1-3][0-9]|40)\/crest\.svg$/;
+const crestJsonPaths=['clubs/_shared/manifest.json','clubs/_shared/identity.json',
+  'competitions/_shared/manifest.json','competitions/_shared/compact.json'];
+const crestContext='assets/match-public-context.mjs';
+const crestShell='matches/_shared/index.html';
+const crestProjections=new Set([...crestJsonPaths,crestContext,crestShell]);
+function crestCatalog(ref){
+  const entries=git('ls-tree','-r','-z',ref,'--','assets/clubs').split('\0').filter(Boolean);
+  const catalog={};
+  for(const entry of entries){
+    const m=/^100644 blob [a-f0-9]{40}\t(.+)$/.exec(entry);
+    const id=m&&crestPath.exec(m[1]);
+    if(!id)return null;
+    const key=id[1]+'-'+id[2];
+    if(Object.hasOwn(catalog,key))return null;
+    catalog[key]=m[1];
+  }
+  return catalog;
+}
+const sameCatalog=(a,b)=>isDeepStrictEqual(a,b);
+function normalizedCrestLine(text,pattern,expected){
+  const matches=[...text.matchAll(pattern)];
+  if(matches.length!==1||matches[0][1]!==JSON.stringify(Object.keys(expected).sort()))return null;
+  return text.replace(pattern,(_,ids)=>_.replace(ids,'[]'));
+}
+function crestContextEquivalent(from,to){
+  try{
+    const before=crestCatalog(from),after=crestCatalog(to);
+    if(!before||!after)return false;
+    const pattern=/^const publishedCrestIds=(\[[^\r\n]*\]);$/gm;
+    const a=normalizedCrestLine(read(from,crestContext),pattern,before);
+    const b=normalizedCrestLine(read(to,crestContext),pattern,after);
+    return a!==null&&a===b;
+  }catch{return false;}
+}
+function crestOnly(from,to){
+  try{
+    const raw=git('diff','--raw','--no-renames','-z',from,to).split('\0');
+    let assets=0;
+    for(let i=0;i<raw.length-1;i+=2){
+      const path=raw[i+1];
+      if(crestPath.test(path)){
+        if(!/^:(?:000000|100644) 100644 [a-f0-9]+ [a-f0-9]+ [AM]$/.test(raw[i]))return false;
+        assets++;
+      }else if(!crestProjections.has(path)||!/^:100644 100644 [a-f0-9]+ [a-f0-9]+ M$/.test(raw[i]))return false;
+    }
+    if(!assets)return false;
+    const before=crestCatalog(from),after=crestCatalog(to);
+    if(!before||!after||!crestContextEquivalent(from,to))return false;
+    for(const path of crestJsonPaths){
+      const a=JSON.parse(read(from,path)),b=JSON.parse(read(to,path));
+      if(!sameCatalog(a.clubCrests,before)||!sameCatalog(b.clubCrests,after))return false;
+      // No identities, rules, sporting data, or other manifest fields may change.
+      if(!isDeepStrictEqual({...a,clubCrests:null},{...b,clubCrests:null}))return false;
+    }
+    const pattern=/<script>window\.faClubCrests=(\[[^\r\n]*\]);<\/script>/g;
+    const a=normalizedCrestLine(read(from,crestShell),pattern,before);
+    const b=normalizedCrestLine(read(to,crestShell),pattern,after);
+    return a!==null&&a===b;
+  }catch{return false;}
+}
+
 const {inputs}=require('./ci-economic-inputs.cjs');
 async function economicSource({ github, owner, repo, pr,workflow='admin-world-checks.yml' }) {
   const prBase = pr.base.sha, head = pr.head.sha;
@@ -161,6 +225,12 @@ async function economicSource({ github, owner, repo, pr,workflow='admin-world-ch
     }
     if(workflow==='admin-world-checks.yml'){
       const economicChanged=git('diff','--name-only',from,to,'--',...inputs,'.github','tools/ci-*','.npmrc','backend/.npmrc','.node-version','.nvmrc','package*.json').trim();
+      // A direct-main crest-only candidate can inherit an executed receipt
+      // even across prior crest additions, but only the catalogue line in
+      // the cumulative archived match context may differ. All other archived
+      // inputs and CI-policy files remain byte-identical to that receipt.
+      if(!stacked&&economicChanged===crestContext&&crestOnly(prBase,head)&&crestContextEquivalent(from,to))
+        return 'economic-only';
       if(stacked&&economicChanged)return null;
       if(isolatedDiff(from,to)&&isolatedConsumers(to))return 'match-engine';
       return economicChanged?null:'economic-only';
@@ -209,4 +279,4 @@ async function economicSource({ github, owner, repo, pr,workflow='admin-world-ch
   }
   return null;
 }
-module.exports = { economicSource, isolatedDiff, isolatedConsumers, newTestCommands, staticRoutes };
+module.exports = { economicSource, isolatedDiff, isolatedConsumers, newTestCommands, staticRoutes, crestOnly, crestContextEquivalent };
