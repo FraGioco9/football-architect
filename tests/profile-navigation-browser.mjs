@@ -60,7 +60,7 @@ try{
      assert.equal(await page.locator('#nationality-value').textContent(),country);
      assert.equal(await page.locator('#city-value').textContent(),'Rome');
     }
-    const table=await page.locator('#profile-panel .app-profile-table').boundingBox();
+    const table=await page.locator('#profile-panel > .app-profile-table:first-of-type').boundingBox();
     const layout=await page.locator('.app-profile').boundingBox();
     const title=await page.locator('#title').boundingBox();
     const signOut=await page.locator('#logout-button').boundingBox();
@@ -83,8 +83,17 @@ try{
     await page.locator('#cancel-profile-button').click();
     await page.locator('#profile-tab').focus();
     await page.keyboard.press('ArrowRight');
-    assert.equal(await page.locator('#security-tab').getAttribute('aria-selected'),'true');
-    assert.equal(await page.locator('#profile-panel .app-profile-table').isVisible(),false);
+    assert.equal(await page.locator('#jobs-tab').getAttribute('aria-selected'),'true');
+    assert.equal(await page.locator('#profile-panel').isVisible(),false);
+    assert.equal(new URL(page.url()).searchParams.get('view'),'jobs');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator('#players-tab').getAttribute('aria-selected'),'true');
+    await page.keyboard.press('End');
+    assert.equal(await page.locator('#history-tab').getAttribute('aria-selected'),'true');
+    await page.keyboard.press('Home');
+    assert.equal(await page.locator('#profile-tab').getAttribute('aria-selected'),'true');
+    await page.locator('#security-tab').click();
+    assert.equal(await page.locator('#security-tab').getAttribute('aria-expanded'),'true');
     const securityTable=page.locator('#security-panel .app-profile-table');
     assert.deepEqual(await securityTable.locator('th').evaluateAll(cells=>cells.map(cell=>cell.id)),
      ['security-email-label','security-password-label']);
@@ -110,7 +119,7 @@ try{
      await page.locator('#change-email-form [name=currentPassword]').fill('current-password-2026');
      await page.locator('#change-email-button').click();
      await page.locator('#status[data-kind=success]').filter({hasText:'both addresses'}).waitFor();
-     await page.locator('#profile-tab').click();
+     await page.locator('#security-tab').click();
      assert.equal(await page.locator('#identity').textContent(),'synthetic@example.invalid');
      let current={username:'synthetic_player',nationality:'IT',city:'Rome'};
      for(const [field,value,display] of [['username','renamed_player','renamed_player'],['city','Milan','Milan'],['nationality','FR','France']]){

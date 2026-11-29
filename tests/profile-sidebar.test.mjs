@@ -26,7 +26,8 @@ test('account uses the shared app shell with a profile table and a collapsed pas
   assert.match(html,new RegExp(`data-profile-edit="${field}" aria-labelledby="profile-edit-label ${field}-label"`));
  }
  assert.match(html,/id="profile-tab" role="tab" aria-selected="true"/);
- assert.match(html,/id="security-panel" role="tabpanel" aria-labelledby="security-tab" hidden/);
+ assert.match(html,/id="security-panel" role="region" aria-labelledby="security-tab" hidden/);
+ assert.equal((html.match(/data-profile-view=/g)||[]).length,4);
  assert.match(html,/id="edit-profile-form"[\s\S]*?id="security-panel"[\s\S]*?id="change-email-form"/);
  assert.match(html,/<symbol id="profile-pencil-icon" viewBox="0 0 24 24">/);
  assert.match(html,/<table class="app-profile-table" aria-labelledby="security-tab">[\s\S]*?id="security-email-label"[\s\S]*?id="change-email-form" hidden[\s\S]*?id="security-password-label"[\s\S]*?id="security-password-mask" aria-hidden="true">\*{8}<\/span>[\s\S]*?id="change-form" hidden/);
