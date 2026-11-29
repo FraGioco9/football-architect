@@ -1733,11 +1733,15 @@ export function observeSolverCarryTouch(frame,id){
     frame.action?.tick===tick&&frame.action.actualPhysicsImpulseApplied===true) return null;
  const source=solver.pairs?.find(p=>p.id===id);
  const hasSolver=p=>p.manifolds?.some(m=>m.solverContacts>0);
- if(!source||source.rapierForceReported!==true||!hasSolver(source)||
-    !(Number.isFinite(source.derivedNetImpulseMagnitudeNs)&&source.derivedNetImpulseMagnitudeNs>0)||
+ if(!source||!hasSolver(source)||
     solver.pairs.some(p=>p.id!==id&&(p.collisionActive||hasSolver(p))))return null;
+ const eventEstimate=source.rapierForceReported===true&&Number.isFinite(source.derivedNetImpulseMagnitudeNs)&&source.derivedNetImpulseMagnitudeNs>0?source.derivedNetImpulseMagnitudeNs:null;
+ const normalSum=source.manifolds.reduce((sum,m)=>sum+(m.solverContacts>0&&Number.isFinite(m.normalImpulseSumNs)&&m.normalImpulseSumNs>0?m.normalImpulseSumNs:0),0);
+ if(eventEstimate===null&&normalSum<=0)return null;
  return Object.freeze({id,kind:'carry',label:'Carry',source:'native-solver-contact',
-  foot:pair.started[0],solverImpulseEstimateNs:source.derivedNetImpulseMagnitudeNs,
+  foot:pair.started[0],solverImpulseEstimateNs:eventEstimate,
+  manifoldNormalImpulseSumNs:normalSum>0?normalSum:null,
+  solverImpulseEvidence:eventEstimate!==null?'pair-force-event':'native-manifold-normal-impulse',
   additionalImpulseApplied:false});
 }
 

@@ -872,6 +872,18 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   const forces=[...forcePairs.values()];
   const relevant=new Set([...next,...started,...ended,...forces.map(x=>x.id)]);
   const manifolds=[],soloFootManifolds=[];
+  // Native manifold normal impulses are read-only evidence independent of
+  // force-event emission. Keep this separate from event force × fixed dt.
+  const normalImpulseEvidence=m=>{
+   if(typeof m.contactImpulse!=='function')return {};
+   let sum=0;
+   for(let i=0;i<m.numContacts();i++){
+    const impulse=m.contactImpulse(i);
+    if(!Number.isFinite(impulse)||impulse<0)return {};
+    sum+=impulse;
+   }
+   return {normalImpulseSumNs:sum};
+  };
   for(let i=0;i<INITIAL_PLAYERS.length;i++){
    const id=INITIAL_PLAYERS[i].id;
    if(!relevant.has(id)||colliders[i]===null)continue;
@@ -879,7 +891,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     const geometricContacts=m.numContacts(),solverContacts=m.numSolverContacts();
     if(!geometricContacts&&!solverContacts)return;
     manifolds.push({id,flipped,normalWorld:vector(m.normal()),
-     geometricContacts,solverContacts});
+     geometricContacts,solverContacts,...(nativeCarryStride?normalImpulseEvidence(m):{})});
     if(carryResearch&&id===carryReadoutId)
      soloFootManifolds.push({foot:'left',geometricContacts,solverContacts});
    });
@@ -888,7 +900,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    world.contactPair(ballCollider,pair.collider,(m,flipped)=>{
     const geometricContacts=m.numContacts(),solverContacts=m.numSolverContacts();
     if(!geometricContacts&&!solverContacts)return;
-    manifolds.push({id,flipped,normalWorld:vector(m.normal()),geometricContacts,solverContacts});
+    manifolds.push({id,flipped,normalWorld:vector(m.normal()),geometricContacts,solverContacts,...normalImpulseEvidence(m)});
     if(id===pairedCarryReadoutId)soloFootManifolds.push({foot:'right',geometricContacts,solverContacts});
    });
   }
