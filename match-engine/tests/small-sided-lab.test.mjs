@@ -312,7 +312,7 @@ function nativeReplayAudit(active){
  let previous=null,contacts=0,controlled=0,holds=0,distributions=0,receptions=0,keeperReceptions=0,slides=0,shoulders=0,blocks=0,minSeparation=Infinity,peakSpeed=0;
  const actions={},keeperPasses=new Map();
  return {
-  observe({tick,ball,players,starts,action,control,keepers,reception,body,contactEvidence,allowedFundamentals}){
+  observe({tick,ball,players,starts,action,control,keepers,reception,body,contactEvidence,allowedFundamentals,nativeCarryContactEvents=[]}){
    assert.equal(control.tick,tick);
    assert.equal(control.officialPossession,false);
    assert.ok([...Object.values(ball.position),...Object.values(ball.velocity)].every(Number.isFinite));
@@ -339,7 +339,7 @@ function nativeReplayAudit(active){
     controlled++;
     assert.ok(activeSet.has(control.playerId));
     if(previous?.sourceTick!==control.sourceTick||previous?.playerId!==control.playerId){
-     assert.equal(action?.action,'carry');assert.equal(action.playerId,control.playerId);assert.equal(control.sourceTick,tick);
+     assert.ok(action?.action==='carry'&&action.playerId===control.playerId||nativeCarryContactEvents.some(e=>e.kind==='carry'&&e.source==='native-solver-contact'&&e.id===control.playerId&&e.tick===tick&&e.additionalImpulseApplied===false),'authenticated control source');assert.equal(control.sourceTick,tick);
     }
    }else assert.equal(control.playerId,null);
    assert.ok(keepers.every(k=>k.tick===tick&&activeSet.has(k.keeperId)&&k.officialSave===false));
@@ -630,7 +630,7 @@ test('UME-06A same guarded native replay matrix for 1v1 through 3v3 plus goalkee
      assert.deepEqual(f.nativeKeeperStates.map(x=>x.keeperId),keeperIds);
      assert.equal(projectActiveLabDecisions(f,active).length,n);
      assert.equal(f.officialMatchResult,null);assert.equal(f.officialMatchPossession,false);
-     audit.observe({tick:k,ball:f.ball,players:f.observedMovementPlayers,starts:f.starts,action:f.action,control:f.collectiveControl,keepers:f.nativeKeeperStates,reception:f.latestOrientedReception,body:f.smallSidedNativeBodyGuard,contactEvidence:f.contactEvidence,allowedFundamentals:f.allowedFundamentals});
+     audit.observe({tick:k,ball:f.ball,players:f.observedMovementPlayers,starts:f.starts,action:f.action,control:f.collectiveControl,keepers:f.nativeKeeperStates,reception:f.latestOrientedReception,body:f.smallSidedNativeBodyGuard,contactEvidence:f.contactEvidence,allowedFundamentals:f.allowedFundamentals,nativeCarryContactEvents:f.nativeCarryContactEvents});
      if(f.refereeEvidence?.lastEvent){boundary=f.refereeEvidence.lastEvent.kind;break;}
     }
     const report=audit.report();assert.ok(report.contacts>0,'native contact must occur in each selected replay');
@@ -714,7 +714,7 @@ test('COL-06 all 60 guarded 2v1 variants preserve native actions and observed co
     if(control.kind==='controlled'){
      observedControl++;assert.ok(active.includes(control.playerId));
      if(previous.sourceTick!==control.sourceTick||previous.playerId!==control.playerId){
-      assert.equal(f.action?.action,'carry');assert.equal(f.action.playerId,control.playerId);assert.equal(control.sourceTick,k);
+      assert.ok(f.action?.action==='carry'&&f.action.playerId===control.playerId||(f.nativeCarryContactEvents??[]).some(e=>e.kind==='carry'&&e.source==='native-solver-contact'&&e.id===control.playerId&&e.tick===k&&e.additionalImpulseApplied===false),'authenticated control source');assert.equal(control.sourceTick,k);
      }
     }else assert.equal(control.playerId,null);
     slides+=Object.values(control.lastInterventions??{}).filter(x=>x.tick===k&&x.intervention==='sliding-tackle').length;
@@ -3094,5 +3094,24 @@ test('ME-02 authenticated Sprint witness retains reachable fast ground ball, not
   ])assert.equal(observe(fresh(),1,invalid).kind,'loose');
   o=fresh();observe(o,1);assert.equal(observe(o,2,{active:[opponent.id]}).kind,'loose');
   o=fresh();observe(o,1);o.clearForDeadBall(1);assert.equal(observe(o,2).kind,'loose');
+ }
+});
+
+
+test('ME-02 U-05k confirmed solver-only Carry can establish control without another impulse',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,id=team+'-10',other=(team==='home'?'away':'home')+'-2';
+  const actor={id,team,x:0,y:0,vx:dir*2.685569,vy:0},rival={id:other,team:team==='home'?'away':'home',x:dir*12,y:0,vx:0,vy:0};
+  const players=[actor,rival],ids=[id,other],ball={position:{x:dir*.50339,y:-.037,z:.10718},velocity:{x:dir*3.325,y:0,z:0}};
+  const event={id,kind:'carry',source:'native-solver-contact',foot:'left',contactStartTick:1,tick:2,solverImpulseEstimateNs:.2,additionalImpulseApplied:false};
+  const begin=(mask=null)=>{const o=createNativeBallControlObserver(ids,ids,mask);assert.equal(o.observe({tick:1,players,ball,starts:[id],active:[id],action:null}).kind,'loose');return o;};
+  const observe=(o,change={})=>o.observe({tick:2,players,ball,starts:[],active:[id],action:null,nativeCarryContactEvents:[event],nativePairedFeet:{[id]:{active:['left']}},...change});
+  let o=begin();const acquired=observe(o);assert.equal(acquired.kind,'controlled');assert.equal(acquired.playerId,id);assert.equal(acquired.sourceTick,2);assert.equal(acquired.officialPossession,false);
+  assert.equal(o.observe({tick:3,players,ball,starts:[],active:[],action:null}).sourceTick,2);
+  assert.equal(o.observe({tick:4,players,ball,starts:[other],active:[other],action:null}).kind,'loose');
+  for(const change of [{nativeCarryContactEvents:[]},{nativeCarryContactEvents:[{...event,tick:1}]},{nativeCarryContactEvents:[{...event,contactStartTick:3}]},{nativeCarryContactEvents:[{...event,solverImpulseEstimateNs:0}]},{nativeCarryContactEvents:[{...event,additionalImpulseApplied:true}]},{nativePairedFeet:{[id]:{active:['left','right']}}},{active:[id,other]},{bodyActive:[id]},{otherSurfaceContact:true},{players:[actor,{...rival,x:dir*3}]},{ball:{...ball,position:{...ball.position,z:.5}}},{ball:{...ball,velocity:{x:dir*5.5,y:0,z:0}}},{action:{tick:2,action:'pass'}}]){
+   assert.equal(observe(begin(),change).kind,'loose');
+  }
+  assert.equal(observe(begin(['pass'])).kind,'loose');
  }
 });

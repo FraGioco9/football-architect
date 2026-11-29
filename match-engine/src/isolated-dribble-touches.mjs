@@ -49,7 +49,7 @@ export function createNativeBallControlObserver(activeIds,outfieldIds,allowedFun
     new Set(activeIds).size!==activeIds.length||new Set(outfieldIds).size!==outfieldIds.length||
     !outfieldIds.every(id=>activeIds.includes(id)))throw new TypeError('Active physical participants required');
  let witness=null,delivery=null,getUpUntil={},shoulderByPlayer={},lastInterventions={},lastBlock=null,blockCount=0,latest=Object.freeze({tick:0,...observeDuelBallControl(),delivery:null,getUpUntil:Object.freeze({}),shoulderByPlayer:Object.freeze({}),lastInterventions:Object.freeze({}),lastBlock:null,blockCount:0,keeperHold:null,keeperDistribution:null});
- function observe({tick,players,ball,starts,active,bodyStarts=[],bodyActive=[],action,physicalChallengeReleased=false,shoulderPlans=[],torsoPairs=[],bodies=[],beforeBallVelocity=null,afterSolverVelocity=null,keeperStates=[],attackPolarity=1,headStarts=[],headActive=[],aerialControlStarts=[],aerialControlActive=[],otherSurfaceContact=false,exclusiveShoeStart=true}){
+ function observe({tick,players,ball,starts,active,bodyStarts=[],bodyActive=[],action,physicalChallengeReleased=false,shoulderPlans=[],torsoPairs=[],bodies=[],beforeBallVelocity=null,afterSolverVelocity=null,keeperStates=[],attackPolarity=1,headStarts=[],headActive=[],aerialControlStarts=[],aerialControlActive=[],otherSurfaceContact=false,exclusiveShoeStart=true,nativeCarryContactEvents=[],nativePairedFeet=null}){
   validateAttackPolarity(attackPolarity);
   if(attackPolarity!==1&&activeIds.length!==22)throw new TypeError('Reversed control observation requires full-field native participants');
   if(tick!==latest.tick+1)throw new TypeError('Consecutive native control ticks required');
@@ -82,6 +82,25 @@ export function createNativeBallControlObserver(activeIds,outfieldIds,allowedFun
      Number.isFinite(phase.calibratedTargetSpeedMps)&&phase.controlledTargetSpeedMps<=phase.calibratedTargetSpeedMps&&
      phase.controlledTargetSpeedMps>0&&phase.calibratedTargetSpeedMps>5?phase.calibratedTargetSpeedMps:null;
     witness={playerId:action.playerId,tick,...(sprintTargetMps!==null?{sprintTargetMps}:{})};
+   }
+  }
+  // A confirmed uninterrupted native shoe episode can establish the same
+  // provisional control as an applied Carry. No second impulse is needed.
+  // Restrict new solver-only acquisition to open space; retain existing
+  // witnesses, delivery/reception priority and ordinary live geometry.
+  if(!witness&&!real&&!latest.delivery&&!delivery&&!latest.keeperHold&&mask.includes('carry')&&
+     !otherSurfaceContact&&!bodyStarts.length&&!bodyActive.length&&!headStarts.length&&!headActive.length&&
+     !aerialControlStarts.length&&!aerialControlActive.length&&!(action?.tick===tick)&&nativeCarryContactEvents.length===1){
+   const event=nativeCarryContactEvents[0],actor=participants.find(p=>p.id===event.id),pair=nativePairedFeet?.[event.id];
+   if(actor&&event.kind==='carry'&&event.source==='native-solver-contact'&&event.additionalImpulseApplied===false&&
+      event.tick===tick&&Number.isSafeInteger(event.contactStartTick)&&event.contactStartTick>0&&event.contactStartTick<=tick&&
+      (Number.isFinite(event.solverImpulseEstimateNs)&&event.solverImpulseEstimateNs>0||
+       Number.isFinite(event.manifoldNormalImpulseSumNs)&&event.manifoldNormalImpulseSumNs>0)&&
+      active.length===1&&active[0]===actor.id&&touching.length===1&&touching[0]===actor.id&&
+      ['left','right'].includes(event.foot)&&pair?.active?.length===1&&pair.active[0]===event.foot&&
+      starts.every(id=>id===actor.id)&&
+      players.filter(p=>activeIds.includes(p.id)&&p.team!==actor.team).every(p=>hasNativeOpenCarrySpace(ball.position,p))){
+    witness={playerId:actor.id,tick};
    }
   }
   getUpUntil=Object.fromEntries(Object.entries(getUpUntil).filter(([,until])=>until>=tick));
