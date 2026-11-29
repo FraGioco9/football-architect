@@ -73,7 +73,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
   const w=words[locale],requested=params.get('view');
   const group=Object.hasOwn(keys,params.get('group'))?params.get('group'):'technical';
   const mode=requested==='attributes'||requested==='stats'||requested==='contracts'?requested:'overview';
-   const contractWords=({en:['Contracts','Expires','Salary','Season'],it:['Contratti','Scadenza','Stipendio','Stagione'],de:['Verträge','Ablauf','Gehalt','Saison'],es:['Contratos','Vence','Salario','Temporada'],fr:['Contrats','Expiration','Salaire','Saison']})[locale];
+   const contractWords=({en:['Contracts','Expires','Salary','Season','Agent','AI','Human agent'],it:['Contratti','Scadenza','Stipendio','Stagione','Agente','IA','Agente umano'],de:['Verträge','Ablauf','Gehalt','Saison','Agent','KI','Menschlicher Agent'],es:['Contratos','Vence','Salario','Temporada','Agente','IA','Agente humano'],fr:['Contrats','Expiration','Salaire','Saison','Agent','IA','Agent humain']})[locale];
   const wordsForRoster=rosterLabels[locale];
   roster.dataset.rosterMode=mode;
   roster.querySelector('.club-roster-count-width').textContent='99 '+({en:'players',it:'giocatori',de:'Spieler',es:'jugadores',fr:'joueurs'})[locale];
@@ -104,8 +104,8 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
   roster.querySelector('.club-roster-tabs').setAttribute('aria-label',w.title);
   const table=roster.querySelector('table');
   table.dataset.playersTableMode=mode;table.dataset.rosterGroup=group;table.setAttribute('aria-label',w.title);
-  const fields=mode==='attributes'?[w.cols[0],w.cols[1],w.cols[2],...keys[group].map(key=>names[locale].split('|')[allAttrs.indexOf(key)])]:mode==='stats'?[...w.cols.slice(0,3),...wordsForRoster.slice(1,1+statKeys.length)]:mode==='contracts'?[...w.cols.slice(0,4),contractWords[1],contractWords[2]]: [...w.cols,({en:'Market value',it:'Valore di mercato',de:'Marktwert',es:'Valor de mercado',fr:'Valeur marchande'})[locale]];
-  const columnSorts=mode==='attributes'?['nationality','name','positions',...keys[group]]:mode==='stats'?['nationality','name','positions',...statKeys]:mode==='contracts'?['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc']:['nationality','name','positions','age','height','foot','market_value_arc'];
+  const fields=mode==='attributes'?[w.cols[0],w.cols[1],w.cols[2],...keys[group].map(key=>names[locale].split('|')[allAttrs.indexOf(key)])]:mode==='stats'?[...w.cols.slice(0,3),...wordsForRoster.slice(1,1+statKeys.length)]:mode==='contracts'?[...w.cols.slice(0,4),contractWords[1],contractWords[2],contractWords[4]]: [...w.cols,({en:'Market value',it:'Valore di mercato',de:'Marktwert',es:'Valor de mercado',fr:'Valeur marchande'})[locale]];
+  const columnSorts=mode==='attributes'?['nationality','name','positions',...keys[group]]:mode==='stats'?['nationality','name','positions',...statKeys]:mode==='contracts'?['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc','agent']:['nationality','name','positions','age','height','foot','market_value_arc'];
   const sort=columnSorts.includes(params.get('sort'))?params.get('sort'):'';
   const order=sort&&['asc','desc'].includes(params.get('order'))?params.get('order'):
    sort?['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';

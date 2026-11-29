@@ -404,12 +404,29 @@ test('Contracts internal roster mode exposes only public signed salary and expir
  const {default:model}=await import('../assets/club-model.js');
  const params=new URLSearchParams('view=contracts');
  assert.equal(model.rosterView(params),'contracts');
- assert.deepEqual(Array.from(model.rosterSortKeys('contracts')),['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc']);
+ assert.deepEqual(Array.from(model.rosterSortKeys('contracts')),['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc','agent']);
  const q=model.rosterViewQuery('?view=stats&competition=domestic&sort=goals&order=desc','contracts');
  assert.equal(q.toString(),'view=contracts');
- const row={id:1,display_name:'Example Player',nationality:'ITA',primary_position:'GK',secondary_positions:[],age:21,contract:{expiresSeason:2,currentSeasonalSalaryArc:125}};
+ const row={id:1,display_name:'Example Player',nationality:'ITA',primary_position:'GK',secondary_positions:[],age:21,contract:{expiresSeason:2,currentSeasonalSalaryArc:125,representation:{kind:'human',username:'Agent01'}}};
  const html=model.renderRoster('IT-1','en',model.copies.en,{source:'ready',clubKey:'IT-1',count:1,players:[row]},'?view=contracts');
- assert.match(html,/data-roster-mode="contracts"/);assert.match(html,/Season 2/);assert.match(html,/125 \$ARC/);
+ assert.match(html,/data-roster-mode="contracts"/);assert.match(html,/Season 2/);assert.match(html,/125 \$ARC/);assert.match(html,/Agent01/);
  assert.match(html,/href="\/players\/1\?view=contract"/);
  assert.doesNotMatch(html,/data-club-roster-control=|Annual payroll|Expiring|data-club-roster-sort="market_value_arc"/);
+});
+
+test('Contracts preserves Info identity and Age tracks at every breakpoint',()=>{
+ for(const [identity,info,contracts] of [
+  [[54,248,200],[78,96,90,196],[78,104,132,146]],
+  [[32,128,112],[62,76,74,172],[62,90,108,124]],
+  [[30,120,104],[60,72,70,172],[60,86,104,124]]
+ ]){
+  const min=identity.concat(info).reduce((a,b)=>a+b,0);
+  assert.equal(identity.concat(contracts).reduce((a,b)=>a+b,0),min);
+  for(const width of [min-40,min,min+100,min+400]){
+   const extra=(Math.max(min,width)-min)/4;
+   assert.equal(info[0]+extra,contracts[0]+extra);
+  }
+ }
+ const css=read('assets/club-page.css');
+ assert.match(css,/--club-contract-extra:calc\(\(100% - var\(--club-contract-min-width\)\) \/ 4\)/);
 });

@@ -18,7 +18,7 @@ function fixture(count:number,clubKey='IT-1'){
  const queries:{sql:string;args:unknown[]}[]=[];
  let worldGeneration=generation,advanceDuringRead=false;
  const rows=Array.from({length:count},(_,i)=>({
-  id:i+1,club_key:clubKey,payload_json:JSON.stringify(footballer(i+1)),start_tick:0,end_tick:112,effective_salary_arc:125
+  id:i+1,club_key:clubKey,payload_json:JSON.stringify(footballer(i+1)),start_tick:0,end_tick:112,effective_salary_arc:125,mandate_id:null as number|null,agent_username:null as string|null
  }));
  const db={
   prepare(sql:string){
@@ -135,17 +135,20 @@ test('Stats defaults to the canonical season, retains every current member and d
 test('public Contracts roster adds only actual seasonal wage and expiry to canonical rows',async()=>{
  const {db,queries,rows}=fixture(3);
  rows[1].end_tick=56;rows[1].effective_salary_arc=300;
+ rows[1].mandate_id=12;rows[1].agent_username='Agent01';
+ rows[2].mandate_id=13;rows[2].agent_username=null;
  const result=await readPublicClubRosterContracts(db,'IT-1');
  assert.equal(result.count,3);
  assert.deepEqual(result.players.map(p=>p.contract),[
-  {expiresSeason:2,currentSeasonalSalaryArc:125},
-  {expiresSeason:1,currentSeasonalSalaryArc:300},
-  {expiresSeason:2,currentSeasonalSalaryArc:125}
+  {expiresSeason:2,currentSeasonalSalaryArc:125,representation:{kind:'ai',username:null}},
+  {expiresSeason:1,currentSeasonalSalaryArc:300,representation:{kind:'human',username:'Agent01'}},
+  {expiresSeason:2,currentSeasonalSalaryArc:125,representation:{kind:'human',username:null}}
  ]);
  const sql=queries.find(q=>q.sql.includes('FROM player_signed_contracts'))!.sql;
  assert.match(sql,/c.id=a.contract_id/);assert.match(sql,/player_contract_promotion_salary/);
- assert.doesNotMatch(sql,/player_club_affiliations|payroll_claim|player_agent_mandates/);
- assert.doesNotMatch(JSON.stringify(result),/effective_salary_arc|start_tick|end_tick|private-seed/);
+ assert.match(sql,/player_agent_mandates/);assert.match(sql,/m.world_generation=w.generation/);
+ assert.doesNotMatch(sql,/player_club_affiliations|payroll_claim/);
+ assert.doesNotMatch(JSON.stringify(result),/effective_salary_arc|start_tick|end_tick|private-seed|mandate_id|account_id|agent_username/);
  rows[0].effective_salary_arc=0;
  await assert.rejects(readPublicClubRosterContracts(db,'IT-1'),/roster_unavailable/);
 });

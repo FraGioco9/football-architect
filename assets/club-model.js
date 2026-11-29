@@ -110,8 +110,8 @@
  const rosterPitchPositions=Object.freeze(['GK','RB','RWB','CB','LWB','LB','DM','RM','CM','LM','RW','AM','LW','ST']);
  const rosterPositionRank=new Map(rosterPitchPositions.map((code,index)=>[code,rosterPitchPositions.length-index]));
  const rosterSortCommon=Object.freeze(['nationality','name','positions']);
- const rosterContractWords={en:['Contracts','Expires','Salary','Season'],it:['Contratti','Scadenza','Stipendio','Stagione'],de:['Verträge','Ablauf','Gehalt','Saison'],es:['Contratos','Vence','Salario','Temporada'],fr:['Contrats','Expiration','Salaire','Saison']};
-  const rosterSortContracts=Object.freeze(['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc']);
+ const rosterContractWords={en:['Contracts','Expires','Salary','Season','Agent','AI','Human agent'],it:['Contratti','Scadenza','Stipendio','Stagione','Agente','IA','Agente umano'],de:['Verträge','Ablauf','Gehalt','Saison','Agent','KI','Menschlicher Agent'],es:['Contratos','Vence','Salario','Temporada','Agente','IA','Agente humano'],fr:['Contrats','Expiration','Salaire','Saison','Agent','IA','Agent humain']};
+  const rosterSortContracts=Object.freeze(['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc','agent']);
   const rosterSortInfo=Object.freeze(['nationality','name','positions','age','height','foot','market_value_arc']);
  function rosterStatValue(stats,key){
   // Unknown legacy awards cannot be inferred as zero; played-and-covered is zero.
@@ -125,6 +125,7 @@
   if(key==='nationality')return player.nationality;
   if(key==='age')return player.age;
    if(key==='expiresSeason'||key==='currentSeasonalSalaryArc')return player.contract?.[key];
+   if(key==='agent')return player.contract?.representation?.kind==='ai'?'AI':player.contract?.representation?.username??null;
   if(key==='height')return player.height_cm;
   if(key==='market_value_arc')return Number.isSafeInteger(player.market_value_arc)&&player.market_value_arc>=0?player.market_value_arc:null;
   if(key==='foot')return player.preferred_foot;
@@ -215,7 +216,7 @@
   const attrNames=rosterAttributeNames[lang].split('|');
   const ready=snapshot?.source==='ready'&&snapshot.clubKey===clubKey&&
    Array.isArray(snapshot.players)&&Number.isSafeInteger(snapshot.count)&&snapshot.count===snapshot.players.length&&
-   (mode!=='contracts'||snapshot.players.every(p=>Number.isSafeInteger(p.contract?.expiresSeason)&&p.contract.expiresSeason>=1&&Number.isSafeInteger(p.contract?.currentSeasonalSalaryArc)&&p.contract.currentSeasonalSalaryArc>=1));
+   (mode!=='contracts'||snapshot.players.every(p=>Number.isSafeInteger(p.contract?.expiresSeason)&&p.contract.expiresSeason>=1&&Number.isSafeInteger(p.contract?.currentSeasonalSalaryArc)&&p.contract.currentSeasonalSalaryArc>=1&&((p.contract.representation?.kind==='ai'&&p.contract.representation.username===null)||(p.contract.representation?.kind==='human'&&(p.contract.representation.username===null||typeof p.contract.representation.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(p.contract.representation.username))))));
   const unavailable=snapshot?.source==='unavailable',pending=!ready&&!unavailable;
   // A verified empty squad has no usable subviews or table columns. Render only
   // localized text; unknown/loading states still reserve the table first paint.
@@ -226,7 +227,7 @@
   const groupIds=competitions.filter(id=>id.startsWith('int-')===(scope==='international'));
   const labels=mode==='attributes'
    ?['',w.name,w.positions,...attributeKeys.map(key=>attrNames[rosterAllAttributes.indexOf(key)])]
-   :mode==='stats'?['',w.name,w.positions,...words.slice(1,1+statKeys.length)]:mode==='contracts'?['',w.name,w.positions,w.age,contractWords[1],contractWords[2]]:['',w.name,w.positions,w.age,w.height,w.foot,marketUI?.label(lang)||'Market value'];
+   :mode==='stats'?['',w.name,w.positions,...words.slice(1,1+statKeys.length)]:mode==='contracts'?['',w.name,w.positions,w.age,contractWords[1],contractWords[2],contractWords[4]]:['',w.name,w.positions,w.age,w.height,w.foot,marketUI?.label(lang)||'Market value'];
   const columns='<colgroup><col class="app-players-flag-column"><col class="app-players-name-column">'+
    '<col class="app-players-view-third-column">'+'<col>'.repeat(labels.length-3)+'</colgroup>';
   const colCount=labels.length;
@@ -263,7 +264,7 @@
     const flag=code?'<img class="app-players-nationality-flag" src="/assets/flags/'+escape(code)+'.svg" width="20" height="15" alt="'+escape(country)+'" title="'+escape(country)+'">':escape(country||'');
     const positions=[player.primary_position,...(Array.isArray(player.secondary_positions)?player.secondary_positions:[])].filter(Boolean).join(', ');
     const value=v=>Number.isSafeInteger(v)?String(v):'—';
-    const cells=mode==='contracts'?'<td>'+escape(positions||'—')+'</td><td>'+value(player.age)+'</td><td>'+escape(contractWords[3]+' '+new Intl.NumberFormat(lang).format(player.contract.expiresSeason))+'</td><td>'+escape(new Intl.NumberFormat(lang).format(player.contract.currentSeasonalSalaryArc)+' $ARC')+'</td>':mode==='stats'?'<td>'+escape(positions||'—')+'</td>'+statKeys.map(key=>statCell(player.stats,key)).join(''):mode==='attributes'
+    const cells=mode==='contracts'?'<td>'+escape(positions||'—')+'</td><td>'+value(player.age)+'</td><td>'+escape(contractWords[3]+' '+new Intl.NumberFormat(lang).format(player.contract.expiresSeason))+'</td><td>'+escape(new Intl.NumberFormat(lang).format(player.contract.currentSeasonalSalaryArc)+' $ARC')+'</td><td class="club-roster-agent-cell">'+escape(player.contract.representation.kind==='ai'?contractWords[5]:player.contract.representation.username||contractWords[6])+'</td>':mode==='stats'?'<td>'+escape(positions||'—')+'</td>'+statKeys.map(key=>statCell(player.stats,key)).join(''):mode==='attributes'
      ?'<td>'+escape(positions||'—')+'</td>'+attributeKeys.map(key=>'<td>'+value(player.attributes?.[key])+'</td>').join('')
      :'<td>'+escape(positions||'—')+'</td><td>'+value(player.age)+'</td><td>'+(Number.isSafeInteger(player.height_cm)?player.height_cm+' cm':'—')+'</td><td>'+escape(player.preferred_foot==='left'?w.left:player.preferred_foot==='right'?w.right:'—')+'</td><td class="app-market-value-col">'+escape(marketUI?.format(player.market_value_arc,lang)||'—')+'</td>';
     return '<tr><td>'+flag+'</td><td><a class="club-roster-player-link" href="/players/'+id+(mode==='contracts'?'?view=contract':'')+'" data-mobile-name="'+escape(compactPlayerName(player.display_name))+'" aria-label="'+escape(player.display_name)+'"><span class="fa-player-full-name">'+escape(player.display_name)+'</span><span class="fa-player-short-name">'+escape(compactPlayerName(player.display_name))+'</span></a></td>'+cells+'</tr>';
