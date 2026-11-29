@@ -6,7 +6,7 @@ import {createControlledActionLab} from '../src/action-labs.mjs';
 import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
 import {advanceD01LiveShoeGait,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
 import {planNativeCarryTouch} from '../src/isolated-dribble-touches.mjs';
-import {planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
+import {planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
 import {chooseNativeFixedCarryImpulse}
  from '../src/native-fixed-carry-impulse.mjs';
 
@@ -803,5 +803,30 @@ test('ME-02 open dribble pursuit and impulse share the same goalward direction a
   assert.ok(Math.abs((motion.target.x-ball.x)*action.dy-(motion.target.y-ball.y)*action.dx)<1e-9);
   const solo=planNativeOpenCarryMotion({player,ball,velocity,phase:'moderate',attackPolarity});
   assert.equal(solo.target.y,ball.y);
+ }
+});
+
+test('ME-02 Moderate rolling-ball release uses common mirrored pursuit, not a touch timer',()=>{
+ const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,actual+' != '+expected);
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  for(const phase of ['control','moderate','sprint']){
+   const configuration=nativeReferenceCarryKinematics(phase);
+   const player={id:team+'-10',team,x:dir*10,y:0,vx:dir*3,vy:0};
+   const sample=(ahead,forward)=>nativeCarryPursuitOffset({phase,configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity});
+   if(phase==='moderate'){
+    close(sample(.65,2.5),-.14);close(sample(.52,2.5),-.10);
+    close(sample(.30,2.5),-.06);close(sample(.65,.8),-.06);
+    close(sample(.65,-2),-.06);close(sample(.60,1.4),-.10);
+   }else if(phase==='control'){
+    close(sample(.65,2.5),configuration.ballTargetOffsetM);
+    close(sample(.30,0),configuration.ballTargetOffsetM);
+   }else{
+    close(sample(.65,2.5),.33);close(sample(.30,2.5),.08);close(sample(.65,0),-.18);
+   }
+   const ball={x:player.x+dir*.65,y:0},velocity={x:dir*2.5,y:0};
+   const shared=planNativeOpenCarryMotion({phase,player,ball,velocity,attackPolarity});
+   close(shared.target.x-ball.x,dir*sample(.65,2.5));close(shared.target.y,ball.y);
+  }
  }
 });

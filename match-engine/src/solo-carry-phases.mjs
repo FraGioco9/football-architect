@@ -135,8 +135,13 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
 }
 export function nativeCarryPursuitOffset({phase,configuration,player,ball,velocity,attackPolarity=1,sprintLeadM=0.25}={}){
  if(!SOLO_CARRY_PHASES.includes(phase)||![configuration?.ballTargetOffsetM,player?.x,ball?.x,velocity?.x,velocity?.y,sprintLeadM].every(Number.isFinite)||sprintLeadM<0||sprintLeadM>0.25)throw new TypeError('Live carry pursuit geometry required');
- const ahead=(ball.x-player.x)*attackDirection(player.team,attackPolarity);
+ const direction=attackDirection(player.team,attackPolarity);
+ const ahead=(ball.x-player.x)*direction;
  const scale=Math.max(0,Math.min(1,(ahead-0.44)/0.16));
+ // Leave room for a forward rolling ball; restore the original approach
+ // as the gap closes or ball slows. Steering only, no touch suppression.
+ const rolling=Math.max(0,Math.min(1,(velocity.x*direction-0.8)/1.2));
+ const moderateOffset=-0.06-0.08*scale*rolling;
  return phase==='sprint'?(Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale):
-  phase==='moderate'?-0.06:configuration.ballTargetOffsetM;
+  phase==='moderate'?moderateOffset:configuration.ballTargetOffsetM;
 }
