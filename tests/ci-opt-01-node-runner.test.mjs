@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync,readFileSync} from 'node:fs';
-import {buildPlan,blobFingerprint} from '../tools/ci-opt-01-node-runner.mjs';
+import {buildPlan,blobFingerprint,parseHeavyTrial,heavyTreeFingerprint,heavyEligibility,selectHeavyLane} from '../tools/ci-opt-01-node-runner.mjs';
 
 const approved=['tests/competition-model.test.mjs','tests/routes-registry.test.mjs','tests/world-calendar-model.test.mjs','tests/guide.test.mjs','tests/admin-permissions-cache.test.mjs','tests/world-clock-adapter.test.mjs'];
 test('Node partition covers every discovered file exactly once and keeps resource suites serial',()=>{
@@ -66,4 +66,48 @@ test('routine Site FULL executes the complete partition without a diagnostic ben
  const stale=make(p=>Buffer.from(p==='assets/shared.js'?'changed':files[p]));
  assert.deepEqual([...stale.parallel,...stale.serial].sort(),list().map(x=>'tests/'+x).sort());
  assert.equal(stale.reviewValid,false);
+});
+
+test('heavy Chrome diagnostic rejects omitted, skipped or ambiguous coverage and missing profiles',()=>{
+ const tap=['# tests 4','# pass 4','# fail 0','# cancelled 0','# skipped 0','# todo 0',
+  '# CHROME_PROFILE|'+JSON.stringify({suite:'site-club-chrome',wallMs:100}),
+  '# CHROME_PROFILE|'+JSON.stringify({suite:'site-theme-chrome',wallMs:110})].join('\n');
+ assert.equal(parseHeavyTrial(tap).tests,4);
+ assert.deepEqual(parseHeavyTrial(tap).profiles.map(p=>p.suite),['site-club-chrome','site-theme-chrome']);
+ for(const bad of [tap.replace('# pass 4','# pass 3'),tap.replace('# skipped 0','# skipped 1'),
+  tap.replace('# cancelled 0','# cancelled 1'),tap.replace('# todo 0','# todo 1'),
+  tap.replace('# tests 4','# tests 3'),tap+'\n# tests 4',
+  tap.replace('site-theme-chrome','site-club-chrome'),tap.replace('"wallMs":110','"wallMs":0'),
+  tap.split('\n').slice(0,-1).join('\n')])
+  assert.throws(()=>parseHeavyTrial(bad));
+});
+
+test('heavy scheduling requires the reviewed full tree, isolated runtime and sufficient capacity',()=>{
+ const approved={treePin:'085733a8734d49652dbeed208e2699c0dcd6c620',clean:true,env:{GITHUB_ACTIONS:'true'},platform:'linux',node:'v22.23.5',chrome:'Google Chrome 158.0.8127.36',cpu:4,memory:16*1024**3};
+ assert.equal(heavyEligibility(approved),'reviewed-heavy-pair');
+ for(const change of [{treePin:'0'.repeat(40)},{clean:false},{env:{}},{env:{GITHUB_ACTIONS:'true',FA_ADMIN_API_TARGET:'http://localhost:123'}},{env:{GITHUB_ACTIONS:'true',FA_CLUB_QA_DIR:'shared'}},{env:{GITHUB_ACTIONS:'true',FA_CI_SERIAL_CHROME:'1'}},{node:'v22.0.0'},{chrome:'different'},{platform:'win32'},{cpu:2},{memory:8*1024**3}])
+  assert.notEqual(heavyEligibility({...approved,...change}),'reviewed-heavy-pair');
+});
+test('heavy lane runs the pair together or preserves both in the serial lane',()=>{
+ const heavy=['tests/club-pages-browser.test.mjs','tests/theme-browser.test.mjs'];
+ const plan={parallel:['tests/unit.test.mjs'],serial:[...heavy,'tests/other.test.mjs']};
+ const selected=selectHeavyLane(plan,'reviewed-heavy-pair');
+ assert.deepEqual(selected.heavy,heavy);
+ assert.deepEqual(selected.serial,['tests/other.test.mjs']);
+ assert.deepEqual([...plan.parallel,...selected.heavy,...selected.serial].sort(),[...plan.parallel,...plan.serial].sort());
+ assert.deepEqual(selectHeavyLane(plan,'unreviewed-or-dirty-tree').serial,plan.serial);
+ assert.deepEqual(selectHeavyLane({...plan,serial:[heavy[0]]},'reviewed-heavy-pair').heavy,[]);
+});
+test('heavy exact tree fingerprints include every non-policy tracked path and mode',()=>{
+ const policy=['tools/ci-opt-01-node-runner.mjs','tools/ci-opt-01-node-review.json','tests/ci-opt-01-node-runner.test.mjs','docs/ci/README.md'];
+ const row=(p,h='a',mode='100644')=>mode+' blob '+h.repeat(40)+'\t'+p+'\0';
+ const inventory=policy.map(p=>row(p)).join('');
+ const data=row('assets/dynamic.js');
+ const pin=heavyTreeFingerprint(inventory+data);
+ assert.equal(pin,heavyTreeFingerprint(policy.map(p=>row(p,'b')).join('')+data));
+ assert.notEqual(pin,heavyTreeFingerprint(inventory+row('assets/dynamic.js','b')));
+ assert.notEqual(pin,heavyTreeFingerprint(inventory+row('assets/dynamic.js','a','100755')));
+ assert.notEqual(pin,heavyTreeFingerprint(inventory+data+row('assets/new.js')));
+ assert.throws(()=>heavyTreeFingerprint(inventory+data+data),/Invalid/);
+ assert.throws(()=>heavyTreeFingerprint(data),/Incomplete/);
 });
