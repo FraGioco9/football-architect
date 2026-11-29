@@ -1,4 +1,4 @@
-import {attackDirection,validateAttackPolarity} from './match-directions.mjs';
+import {attackDirection,validateAttackPolarity,inNativeGroundShotRange,NATIVE_GROUND_SHOT_MAX_RANGE_M} from './match-directions.mjs';
 import {nearestNativeCarryOpponent} from './solo-carry-phases.mjs';
 import {createNativeFundamentalMask,nativeFundamentalAllowed,nativePhysicalActionAllowed} from './native-fundamental-mask.mjs';
 // ME-PB-55 / A4.2b.1: self-contained, uniform 22-player football action
@@ -37,7 +37,7 @@ export const CROSS_LANE_MIN_CLEARANCE_M=1.4;
 
 // C2.3b: realistic medium-range attempts, with near-post lanes selected
 // only from LIVE opponent positions; this is tactical geometry, not scoring.
-export const SHOT_MAX_RANGE_M=35;
+export const SHOT_MAX_RANGE_M=NATIVE_GROUND_SHOT_MAX_RANGE_M;
 export const SHOT_HALF_GOAL_AIM_Y_M=3.1;
 const IMMEDIATE_PRESSURE_M=3.0;
 export const BASIC_KEEPER_SAVE_VERSION='actions-b02-authentic-keeper-foot-parry-v1';
@@ -469,8 +469,7 @@ export function selectUniformAutonomousContactAction({
   const toGoal=goalX-ballPosition.x;
   const nearestOpponentM=nearOpponent(player,player.team,actors);
   const goalTarget=Object.freeze({x:goalX,y:0});
-  const shotRange=Math.abs(toGoal)<=SHOT_MAX_RANGE_M&&
-   Math.abs(ballPosition.y)<=20;
+  const shotRange=inNativeGroundShotRange(ballPosition,player.team,attackPolarity);
   const keeperExerciseAttacker=keeperSingleShotSide===player.team&&id===player.team+'-10';
   const activeKeeperAttacker=keeperExerciseAttacker&&!pairedPhysicalSource;
   const duelIntent=activeKeeperAttacker?chooseKeeperDuelAttackIntent(ballPosition,ballVelocity,player.team,

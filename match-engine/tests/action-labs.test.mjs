@@ -823,7 +823,7 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
   try{
    const id=shotSide+'-10';
    let count=0,solverOnly=0,starts=0,passiveStarts=0,solverSum=0,manifoldOnlySum=0,manifoldOnlyCount=0,additionalSum=0,previousTouch=null,gapSum=0,distanceSum=0,intervals=0;
-   const contactTrace=[],pendingStarts=new Set();let lastStart=null,lastApplied=null;
+   const contactTrace=[],sprintTransitions=[],pendingStarts=new Set();let lastStart=null,lastApplied=null,lastSprintState=null;
    assert.equal(lab.snapshot().sharedLockedCarry===true,mode!=='research');
    if(mode==='collective'){
     assert.ok(lab.snapshot().collectiveControl);assert.ok(lab.snapshot().smallSidedNativeBodyGuard);
@@ -856,6 +856,12 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
      const movement=f.smallSidedMovementDecisions?.find(d=>d.id===id);
      contactTrace.push({tick:f.physicsTick,age:lastStart===null?null:f.physicsTick-lastStart,started:pair?.started,active:pair?.active,exclusive:pair?.exclusivePhysicalStart,decision:movement?.kind,applied,shown:rows.map(e=>e.kind),forceReported:source?.rapierForceReported,forceEstimateNs:source?.derivedNetImpulseMagnitudeNs,manifolds:source?.manifolds?.map(m=>({solver:m.solverContacts,normalNs:m.normalImpulseSumNs})),velocity:f.ball.velocity});
     }
+    if(mode==='collective'&&soloCarryLockedPhase==='sprint'){
+     const decision=f.smallSidedMovementDecisions?.find(x=>x.id===id),actor=f.observedMovementPlayers.find(x=>x.id===id),control=f.collectiveControl;
+     const speed=Math.hypot(f.ball.velocity.x,f.ball.velocity.y),gap=Math.hypot(f.ball.position.x-actor.x,f.ball.position.y-actor.y);
+     const state=[decision?.kind,decision?.carryPhase,control?.kind,control?.playerId,speed>5,gap>1.15].join('|');
+     if(state!==lastSprintState||start||effective.length){sprintTransitions.push({tick:f.physicsTick,decision:decision?.kind,phase:decision?.carryPhase,control:control?.kind,sourceTick:control?.sourceTick,ballSpeedMps:speed,gapM:gap,playerSpeedMps:Math.hypot(actor.vx,actor.vy),start,applied,solverOnly:solver.length>0,bodyContact:f.smallSidedNativeBodyGuard?.lowerLegBallContacts});lastSprintState=state;}
+    }
     if(effective.length){
      const p=f.ball.position;
      if(previousTouch){gapSum+=(f.physicsTick-previousTouch.tick)/60;distanceSum+=Math.hypot(p.x-previousTouch.x,p.y-previousTouch.y);intervals++;}
@@ -874,6 +880,7 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
    if(mode==='collective')assert.ok(count+solverOnly>0,'current guarded collective Carry must actually produce a verified touch: '+shotSide+' '+soloCarryLockedPhase);
    contacts+=starts;carries+=count;passive+=passiveStarts;
    if(contactTrace.length)console.log('ME-02 Control contact trace '+JSON.stringify({mode,shotSide,contactTrace}));
+   if(sprintTransitions.length)console.log('ME-02 collective Sprint transitions '+JSON.stringify({shotSide,sprintTransitions}));
    console.log('ME-02 Carry cadence '+JSON.stringify({mode,shotSide,phase:soloCarryLockedPhase,seconds:3,starts,additionalImpulses:count,solverOnly,passiveStarts,effectiveTouches:count+solverOnly,meanIntervalS:intervals?gapSum/intervals:null,meanTouchDisplacementM:intervals?distanceSum/intervals:null,meanGapM:m?.meanGapM,peakBallSpeedMps:m?.peakBallSpeedMps,solverOnlyEstimatedImpulseSumNs:solverSum,manifoldOnlyCount,manifoldOnlyNormalImpulseSumNs:manifoldOnlySum,additionalImpulseSumNs:additionalSum}));
   }finally{lab.dispose();}
  }

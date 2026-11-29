@@ -36,3 +36,11 @@ export function goalwardCarryUnit(ball,team,polarity=1){
  const angle=Math.max(-.70,Math.min(.70,Math.atan2(-ball.y,Math.max(1.5,52.5-dir*ball.x))));
  return Object.freeze({x:dir*Math.cos(angle),y:angle===0?0:Math.sin(angle)});
 }
+
+// Shared ground-shot approach envelope. This is a range check, not a
+// promise of a clear lane or authority to execute a shot.
+export const NATIVE_GROUND_SHOT_MAX_RANGE_M=35;
+export function inNativeGroundShotRange(ball,team,polarity=1){
+ const goal=52.5*attackDirection(team,polarity);
+ return Math.abs(goal-ball.x)<=NATIVE_GROUND_SHOT_MAX_RANGE_M&&Math.abs(ball.y)<=20;
+}

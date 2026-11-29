@@ -2,7 +2,7 @@
 // No timed script, fake collision, possession, teleport or ball speed clamp.
 import {validateSoloCarryAttributes,uniformSoloCarryAttributes,
  calibrateSoloCarryKinematics,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
-import {attackDirection,goalwardCarryUnit} from './match-directions.mjs';
+import {attackDirection,goalwardCarryUnit,inNativeGroundShotRange} from './match-directions.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
 const profiles=Object.freeze({
  control:Object.freeze({
@@ -123,12 +123,16 @@ export function nearestNativeCarryOpponent(player,ball,activePlayers){
 // Deliberate acquisition of a reachable loose ground ball is a carry
 // movement intent, not an awarded possession or permission to kick.
 // Use the same live open-space geometry for every participant count.
-export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false}={}){
+export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false}={}){
  if(!carryAllowed||control?.kind!=='loose'||control.delivery||control.keeperHold||
     player?.role==='goalkeeper'||!['home','away'].includes(player?.team)||
     ![player?.x,player?.y,ball?.x,ball?.y,ball?.z,velocity?.x,velocity?.y,velocity?.z].every(Number.isFinite)||
     ball.z<.095||ball.z>.23||Math.abs(velocity.z)>.8||Math.hypot(velocity.x,velocity.y)>4.5||
     !hasNativeOpenCarrySpace(ball,opponent))return false;
+ // Do not replace the ordinary loose-ball approach in the shared shot
+ // envelope when shooting is permitted. Contact-time lane ranking still
+ // decides whether a shot, pass or carry is actually appropriate.
+ if(shotAllowed&&inNativeGroundShotRange(ball,player.team,attackPolarity))return false;
  const dir=attackDirection(player.team,attackPolarity),ahead=(ball.x-player.x)*dir,lateral=ball.y-player.y;
  return ahead>=.15&&Math.hypot(ahead,lateral)<=.90&&Math.abs(lateral)<=.40&&velocity.x*dir>=-.20;
 }

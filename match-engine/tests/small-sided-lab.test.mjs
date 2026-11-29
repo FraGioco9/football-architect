@@ -3039,3 +3039,15 @@ test('ME-02 shared loose-ball acquisition requests carry without granting contro
   assert.equal(control.kind,'loose');
  }
 });
+
+test('ME-02 loose-ball carry acquisition preserves permitted shooting approach envelope',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  const player={team,role:'forward',x:dir*29.45,y:0};
+  const input={player,ball:{x:dir*30,y:0,z:.11},velocity:{x:0,y:0,z:0},control:{kind:'loose',officialPossession:false},attackPolarity,carryAllowed:true};
+  assert.equal(nativeLooseBallCarryIntent({...input,shotAllowed:true}),false);
+  assert.equal(nativeLooseBallCarryIntent({...input,shotAllowed:false}),true);
+  assert.equal(nativeLooseBallCarryIntent({...input,shotAllowed:true,player:{...player,x:0},ball:{...input.ball,x:dir*.55}}),true);
+  assert.equal(nativeLooseBallCarryIntent({...input,shotAllowed:true,player:{...player,y:24},ball:{...input.ball,y:24}}),true);
+ }
+});
