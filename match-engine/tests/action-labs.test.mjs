@@ -910,18 +910,26 @@ test('ME-02 shared contact episodes confirm delayed impulse exactly once and rej
 });
 
 test('ME-02 U-05i shared Carry sustained native cadence across phases and mirrored variants',{timeout:120000},async()=>{
- const R=await initializeRapier(rapier),results=[];
+ const R=await initializeRapier(rapier),results=[],failures=[];
  for(const phase of ['control','moderate','sprint'])for(const shotSide of ['home','away'])for(const variantIndex of [0,1,2]){
   const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex,carryRunwayStart:true,soloCarryLockedPhase:phase,...resolveInlineActionLabOptions('carry-solo')});
   try{
    const id=shotSide+'-10',dir=shotSide==='home'?1:-1,starts=new Set(),confirmed=new Set(),touchTicks=[],touchDistances=[];
    const appliedMagnitudes=[],solverForceEstimates=[],solverManifoldOnly=[],forwardSpeedChanges=[];
-   let priorVelocity=lab.snapshot().ball.velocity,looseRun=0,maxLooseRun=0,latePeakGap=0;
+   let priorVelocity=lab.snapshot().ball.velocity,looseRun=0,maxLooseRun=0,latePeakGap=0,lastState=null;
+   const controlTrace=[];
    let lateStarts=0,lateApplied=0,lateSolver=0,lateControlled=0,lateSpeed=0,lateGap=0,latePeak=0,latePath=0,lastBall=null,previous=null;
    for(let k=1;k<=360;k++){
     const f=lab.step(),actor=f.observedMovementPlayers.find(p=>p.id===id),ball=f.ball.position;
-    if(f.nativePairedFootEvidence?.[id]?.started?.length){starts.add(k);if(k>60)lateStarts++;}
-    for(const event of projectPerformedLabActions(f,lab.focus).filter(e=>e.id===id&&e.kind==='carry')){
+    const start=f.nativePairedFootEvidence?.[id]?.started?.length>0;
+    if(start){starts.add(k);if(k>60)lateStarts++;}
+    const events=projectPerformedLabActions(f,lab.focus).filter(e=>e.id===id&&e.kind==='carry');
+    const decision=f.smallSidedMovementDecisions?.find(d=>d.id===id);
+    const state=[decision?.kind,f.collectiveControl?.kind,f.collectiveControl?.sourceTick].join('|');
+    if(state!==lastState||start||events.length){
+     controlTrace.push({tick:k,decision:decision?.kind,phase:decision?.carryPhase,control:f.collectiveControl?.kind,sourceTick:f.collectiveControl?.sourceTick,starts:f.nativePairedFootEvidence?.[id]?.started,active:f.nativePairedFootEvidence?.[id]?.active,events:events.map(e=>({source:e.source??'applied',start:e.contactStartTick??k})),action:f.action?.tick===k?f.action.action:null,ballZ:ball.z,ballSpeed:Math.hypot(f.ball.velocity.x,f.ball.velocity.y),playerSpeed:Math.hypot(actor.vx,actor.vy),gap:Math.hypot(actor.x-ball.x,actor.y-ball.y),ahead:dir*(ball.x-actor.x),lateral:ball.y-actor.y,body:f.smallSidedNativeBodyGuard?.lowerLegBallContacts});lastState=state;
+    }
+    for(const event of events){
      const key=event.contactStartTick??k;
      assert.ok(starts.has(key)&&!confirmed.has(key),'one authenticated event per real START');confirmed.add(key);
      if(k>60){
@@ -955,8 +963,10 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
    }
    assert.equal(lab.snapshot().soloCarryMeasurements.effectiveCarryTouches,confirmed.size);
    assert.equal(lab.snapshot().collectiveEffectiveCarryTouches,confirmed.size);
-   assert.ok(touchTicks.length>0,'sustained native '+phase+' touches: '+shotSide+' '+variantIndex);
-   assert.ok(lateControlled>0,'observed native control: '+phase+' '+shotSide+' '+variantIndex);
+   if(!touchTicks.length||!lateControlled){
+    failures.push({phase,shotSide,variantIndex,lateTouches:touchTicks.length,lateControlled});
+    console.log('ME-02 U-05i failed Carry control trace '+JSON.stringify({phase,shotSide,variantIndex,controlTrace}));
+   }
    assert.equal(appliedMagnitudes.length,lateApplied);
    assert.equal(solverForceEstimates.length+solverManifoldOnly.length,lateSolver);
    assert.equal(forwardSpeedChanges.length,touchTicks.length);
@@ -970,4 +980,7 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
   console.log('ME-02 U-05i sustained '+phase+' '+JSON.stringify(cases));
  }
  assert.equal(results.length,18);
+ // Keep the original two acceptance requirements for EVERY case. Report
+ // all cases before failing so the next correction targets real evidence.
+ assert.deepEqual(failures,[],'Every sustained Carry case requires real touches and observed control');
 });
