@@ -103,7 +103,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.match(html,/data-detail-positions aria-labelledby="player-detail-positions-title"/);
   assert.match(html,/<h2 id="player-detail-positions-title" data-detail-section-title="positions">Positions<\/h2>/);
   assert.match(html,/data-detail-status role="status" aria-live="polite" hidden/);
-  assert.equal((html.match(/data-detail-panel="/g)||[]).length,mode==="public"?5:2);
+  assert.deepEqual([...html.matchAll(/data-detail-panel="([^"]+)"/g)].map(match=>match[1]).sort(),(mode==='public'?['overview','info','contract','stats','matches','history']:['overview','info']).sort());
   assert.match(html,/data-detail-view="info"[^>]*aria-controls="player-detail-info-panel"/);
   for(const group of ['technical','mental','physical','goalkeeping'])assert.match(html,new RegExp('data-detail-attribute-group="'+group+'"'));
   assert.doesNotMatch(html,/data-players-filter-open|data-admin-players-confirmation/);
@@ -273,6 +273,10 @@ test('#555 default player Overview is a clean URL across initial load, tabs, leg
  normal.listeners.popstate();
  assert.equal(normal.api.currentView(),'overview','Back/Forward restores Overview');
  assert.equal(normal.path(),'/players/33');
+ normal.api.setView('contract');
+ assert.equal(normal.path(),'/players/33?view=contract');
+ normal.navigate('/players/33?view=contract');normal.listeners.popstate();
+ assert.equal(normal.api.currentView(),'contract');
  normal.api.setView('stats');
  assert.equal(normal.path(),'/players/33?view=stats','public Stats has canonical query');
  assert.equal(normal.api.currentView(),'stats');
@@ -291,6 +295,7 @@ test('#555 default player Overview is a clean URL across initial load, tabs, leg
  const preview=setup('/admin/players/preview/player?draftId=example&index=1&returnPage=2&view=overview#positions');
  preview.api.normalizeViewUrl();
  assert.equal(preview.path(),'/admin/players/preview/player?draftId=example&index=1&returnPage=2#positions','draft context and fragment remain intact');
+ preview.api.setView('contract');assert.equal(preview.api.currentView(),'overview');
  preview.api.setView('stats');
  assert.equal(preview.api.currentView(),'overview','unpublished Admin draft must not expose Stats');
  assert.equal(preview.path(),'/admin/players/preview/player?draftId=example&index=1&returnPage=2#positions');
@@ -882,5 +887,130 @@ test('#763 header reserves wider panels and identical club skeleton and loaded t
  for(const width of [320,375,390,430,620]){
   const content=width-(width<=390?52:58)-32;
   assert.ok(content/2-8>=110,'mobile panel width '+width);
+ }
+});
+
+test('#822 Contract has reserved public-only layout and canonical first-paint route',()=>{
+ const html=read('players/_shared/index.html'),preview=read('admin/players/preview/player/index.html');
+ assert.match(html,/data-detail-view="contract"[^>]*aria-controls="player-detail-contract-panel"/);
+ assert.match(html,/data-detail-panel="contract"[^>]*aria-busy="true"/);
+ assert.doesNotMatch(preview,/data-detail-view="contract"|data-detail-panel="contract"/);
+ for(const key of ["status","club","signed","start","expiry","duration","remaining","signedSalary","currentSalary","earned","paid","agent"])assert.match(html,new RegExp('data-contract-value="'+key+'"><span class="app-skeleton-bar"'));
+ assert.doesNotMatch(html.slice(html.indexOf('data-detail-panel="contract"'),html.indexOf('data-detail-panel="stats"')),/Promotion adjustment|Outstanding arrears/);
+ assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
+});
+
+test('#822 signing timestamp includes local time and Representation has a balanced divider',()=>{
+ const js=read('assets/player-detail.js'),css=read('assets/player-detail.css');
+ const begin=js.indexOf(' function contractSignedDate('),end=js.indexOf(' function renderContract(){',begin);
+ assert.ok(begin>=0&&end>begin);
+ const makeButton=()=>({dataset:{},setAttribute(){},addEventListener(){}});
+ const format=runInNewContext(js.slice(begin,end)+'\ncontractSignedDate',{document:{createElement:makeButton},hideContractTimeTooltip:()=>{}});
+ for(const locale of ['en','it','de','es','fr']){
+  const stamp='2026-11-28T17:35:00Z';
+  assert.equal(format(stamp,locale,false),new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp)));
+  const mobile=format(stamp,locale,true);
+  assert.equal(mobile.textContent,new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(stamp)));
+  assert.equal(mobile.dataset.contractTime,new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(new Date(stamp)));
+ }
+ assert.match(css,/\.app-player-contract-grid>\.app-panel>\.app-player-contract-representation\{margin:12px 0 0;padding-top:12px;border-top:3px solid var\(--line\)\}/);
+ assert.match(css,/\[data-contract-value="signed"\] \.app-skeleton-bar\{width:170px\}/);
+ assert.match(css,/\.app-player-contract-grid>\.app-panel\{min-width:0;padding-bottom:12px\}/);
+ assert.match(css,/\.app-player-contract-grid>\.app-panel>dl:last-child>\.app-player-detail-info-line:last-child\{min-height:34px;padding-bottom:0\}/);
+});
+
+test('#822 Contract displays the verified club crest and uses the independent History tab',()=>{
+ const html=read('players/_shared/index.html'),js=read('assets/player-detail.js'),css=read('assets/player-detail.css');
+ assert.doesNotMatch(html,/data-contract-history/);
+ assert.doesNotMatch(js,/data-contract-history/);
+ assert.match(html,/data-detail-view="history"[^>]*aria-controls="player-detail-history-panel"/);
+ assert.match(js,/const crest=verifiedClubCrest\(c\.clubKey,clubCatalog\?\.clubCrests\)/);
+ assert.match(js,/wrap\.append\(crestSlot\)/);
+ assert.match(js,/if\(data\.contract\?\.clubKey&&!clubCatalogResolved\)await resolveClubCatalog\(ticket,true\)/);
+ assert.match(css,/\.app-player-contract-crest\{[^}]*width:24px;height:24px/);
+ assert.equal(renderPlayerDetailPage(read('players/index.html'),'public'),html);
+});
+
+test('#822 Club crest fits the same contract row height as text-only values',()=>{
+ const css=read('assets/player-detail.css'),js=read('assets/player-detail.js');
+ assert.match(css,/\.app-player-detail-contract \.app-player-detail-info-line\{[^}]*min-height:48px/);
+ assert.match(css,/\.app-player-contract-club\{[^}]*max-width:100%;height:24px/);
+ assert.match(css,/\.app-player-contract-club \.app-player-history-link\{[^}]*text-overflow:ellipsis;white-space:nowrap;line-height:23px/);
+ assert.match(css,/\.app-player-contract-crest\{[^}]*width:24px;height:24px/);
+ assert.match(js,/img\.width=24;img\.height=24;img\.addEventListener\('error'/);
+ // 24px crest + shared 10px top/bottom padding + 1px line = 45px, within the 48px row.
+ assert.ok(24+10+10+1<=48);
+});
+
+test('#822 mobile Contract uses fixed breakpoint for all canonical compact club names and signing date',()=>{
+ const js=read('assets/player-detail.js'),css=read('assets/player-detail.css');
+ const begin=js.indexOf(' const contractCompactLayout='),end=js.indexOf(' let contractTimeTooltip=',begin);
+ assert.ok(begin>=0&&end>begin);
+ let width=621;
+ const {compact,name}=runInNewContext(js.slice(begin,end)+'\n({compact:contractCompactLayout,name:contractClubName})',{window:{matchMedia:q=>({matches:q==='(max-width:620px)'&&width<=620})}});
+ const entries=[{primaryName:'Long Football Club',compactName:'Long Club'},{primaryName:'Short FC',compactName:'Short'}];
+ for(const size of [1000,621,620,320,760]){
+  width=size;
+  for(const entry of entries)assert.equal(name(entry,'IT-1',compact()),size<=620?entry.compactName:entry.primaryName);
+ }
+ assert.doesNotMatch(js,/fitContractClubName/);
+ assert.match(js,/link\.setAttribute\('aria-label',contractClubName\(entry,c\.clubKey,false\)\)/);
+ assert.match(js,/app-players-nationality-tooltip app-player-stats-tooltip/);
+ assert.match(js,/trigger\.dataset\.contractTime/);
+ assert.match(js,/contractMedia\.addEventListener\('change',renderContract\)/);
+ assert.match(css,/\.app-player-detail-contract \.app-player-detail-info-line dt,\.app-player-detail-contract \.app-player-detail-info-line dd\{min-width:0;white-space:nowrap\}/);
+ assert.match(css,/\.app-player-contract-text,\.app-player-contract-date-trigger\{[^}]*white-space:nowrap/);
+ assert.match(css,/\.app-player-contract-grid>\.app-panel\{padding-inline:12px\}/);
+ assert.match(css,/@media\(max-width:620px\)\{\s*\.app-player-detail-contract \.app-player-detail-info-line \[data-contract-value="signed"\] \.app-skeleton-bar\{width:94px\}/);
+});
+
+test('#822 mobile Contract reserves identical full-width rows and column tracks for every data state',()=>{
+ const css=read('assets/player-detail.css');
+ const mobile=css.slice(css.lastIndexOf('@media(max-width:760px)'),css.lastIndexOf('@media(max-width:620px)'));
+ assert.match(mobile,/\.app-player-detail-contract,\.app-player-contract-grid,\.app-player-contract-grid>\.app-panel,\s*\.app-player-contract-grid \.app-player-detail-info-list,\.app-player-detail-contract \.app-player-detail-info-line\{\s*box-sizing:border-box;width:100%;min-width:0;max-width:100%;justify-self:stretch/);
+ assert.match(mobile,/\.app-player-contract-grid \.app-player-detail-info-list\{grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line\{grid-template-columns:minmax\(0,1\.05fr\) minmax\(0,1fr\);gap:6px\}/);
+ assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line dt,\.app-player-detail-contract \.app-player-detail-info-line dd\{\s*box-sizing:border-box;width:100%;min-width:0;max-width:100%;justify-self:stretch/);
+ assert.match(mobile,/dd \.app-skeleton-bar\{flex:0 1 auto;min-width:0;max-width:100%\}/);
+ assert.doesNotMatch(mobile,/aria-busy|data-state|:has\(/,'no content-dependent mobile width');
+ assert.match(css,/\.app-player-contract-crest\.app-world-club-crest-placeholder\{flex:0 0 24px;width:24px;height:24px;min-width:24px\}/);
+});
+
+test('#822 mobile Signed on tooltip button cannot enlarge the row compared with its skeleton',()=>{
+ const css=read('assets/player-detail.css');
+ const mobile=css.slice(css.lastIndexOf('@media(max-width:760px)'),css.lastIndexOf('@media(max-width:620px)'));
+ assert.match(css,/\.app-player-contract-date-trigger\.app-player-stats-header-trigger\{[^}]*width:auto;min-width:0;max-width:100%;height:24px;min-height:24px;max-height:24px;padding:0;margin:0;border:0/);
+ assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line\{height:48px;min-height:48px;max-height:48px\}/);
+ assert.match(mobile,/\.app-player-detail-contract \.app-player-detail-info-line dd\{height:24px;min-height:24px;max-height:24px;font-size:13px\}/);
+ assert.match(mobile,/\.app-player-contract-grid>\.app-panel>dl:last-child>\.app-player-detail-info-line:last-child\{height:34px;min-height:34px;max-height:34px\}/);
+});
+
+
+test('Player detail first paint selects only the URL tab before deferred scripts',()=>{
+ for(const [file,allowed] of [
+  ['players/_shared/index.html',['overview','info','contract','stats','matches','history']],
+  ['admin/players/preview/player/index.html',['overview','info']]
+ ]){
+  const html=read(file);
+  const head=html.match(/<script data-player-detail-first-paint>([^<]+)<\/script>/);
+  const nav=html.match(/<\/nav><script data-player-detail-tabs-first-paint>([^<]+)<\/script>/);
+  assert.ok(head&&nav,file+' synchronous tab bootstrap must immediately follow the navigation');
+  const all=file.startsWith('admin')?['overview','info','stats','history','progression']:['overview','info','contract','stats','matches','history','progression'];
+  for(const requested of [...all,'unknown','']){
+   const tabs=all.map(name=>({
+    dataset:{detailView:name},disabled:!allowed.includes(name),active:name==='overview',selected:name==='overview'?'true':'false',tabIndex:name==='overview'?0:-1,
+    classList:{toggle(_class,value){this.owner.active=value;}},
+    setAttribute(key,value){assert.equal(key,'aria-selected');this.selected=value;}
+   }));
+   for(const tab of tabs)tab.classList.owner=tab;
+   const document={documentElement:{dataset:{}},currentScript:{previousElementSibling:{querySelectorAll(selector){assert.equal(selector,'[data-detail-view]');return tabs;}}}};
+   const context={document,URLSearchParams,location:{search:requested?'?view='+requested:''}};
+   runInNewContext(head[1],context);runInNewContext(nav[1],context);
+   const expected=allowed.includes(requested)?requested:'overview';
+   assert.equal(document.documentElement.dataset.playerDetailView,expected);
+   assert.deepEqual(tabs.filter(tab=>tab.active).map(tab=>tab.dataset.detailView),[expected]);
+   assert.deepEqual(tabs.filter(tab=>tab.selected==='true').map(tab=>tab.dataset.detailView),[expected]);
+   assert.deepEqual(tabs.filter(tab=>tab.tabIndex===0).map(tab=>tab.dataset.detailView),[expected]);
+  }
  }
 });

@@ -31,7 +31,8 @@ test('#579 History controller receives contract source, not Stats; failures clea
  assert.match(stats,/fetchStats:readPlayerStatistics/);
  assert.doesNotMatch(stats,/fetchContracts/);
  assert.match(history,/fetchContracts:async number/);
- assert.match(history,/status:'not_supported'/);
+ assert.ok(history.includes("fetch('/api/players/'+number+'/contracts'"));
+ assert.doesNotMatch(history,/status:'not_supported'/);
  assert.doesNotMatch(history,/fetchStats|readPlayerStatistics|History unavailable/);
  assert.match(history,/\[data-player-contract-note\]/);
  assert.match(history,/\[data-player-contract-rows\]/);
