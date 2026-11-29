@@ -200,6 +200,7 @@
     "tests/app-home.test.mjs": "site-node",
     "tests/app-search.test.mjs": "site-node",
     "tests/app-subdomain-preview.test.mjs": "site-node",
+    "tests/arc-denomination.test.mjs": "site-node",
     "tests/arch-clean-02-baseline.test.mjs": "site-node",
     "tests/arch-clean-02-integration.test.mjs": "site-node",
     "tests/arch-clean-02-security.test.mjs": "site-node",

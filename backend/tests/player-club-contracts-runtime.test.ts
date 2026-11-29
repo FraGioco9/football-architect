@@ -145,7 +145,12 @@ it('signs an initial AI term atomically with certified synthetic forecast and ac
  expect((await call('POST','/sign',{...poorRequest,quoteHash:'0'.repeat(64)},undefined,'poor-club-sign-test')).data.error.code).toBe('contract_insufficient_cash_proof');
  const preview=await call('POST','/preview',request);
  expect(preview.status).toBe(200);expect(preview.data).toMatchObject({signable:true,annualSalaryArc:salaryBounds(1,rawDestinationSalaryReferenceArc(payload,10000)!).aiDemand});
- const signedRequest={...request,quoteHash:preview.data.quoteHash};
+ const modern=await call('POST','/preview',{...request,denomination:'arc2'});
+ expect(modern.status).toBe(200);
+ expect(modern.data).toEqual({...preview.data,arcDenomination:'arc-denomination-v2',annualSalaryArc:preview.data.annualSalaryArc*1000,minimumArc:preview.data.minimumArc*1000,referenceArc:preview.data.referenceArc*1000,maximumArc:preview.data.maximumArc*1000});
+ expect((await call('POST','/preview',{...request,denomination:'arc1'})).status).toBe(422);
+ expect((await call('POST','/preview',{...request,denomination:'arc2',annualSalaryArc:1})).status).toBe(422);
+ const signedRequest={...request,quoteHash:modern.data.quoteHash};
  // Existing ledger hold, synthetic only: a valid quote must not authorize
  // signing once unidentified reserved funds appear, even with ample cash.
  const holdId='fixture-unidentified-commitment';
