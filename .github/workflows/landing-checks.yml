@@ -226,11 +226,8 @@ jobs:
       - name: Site contracts (full)
         if: ${{ (needs.head-exact.outputs.mode == 'full') && !needs.head-exact.outputs.reuse }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_EVENT_NAME" = push ]; then
-            if git diff --name-only "${{ github.event.pull_request.base.sha || github.event.before }}"...HEAD -- tools/ci-opt-01-node-review.json | grep -q .; then
-              node tools/ci-run.mjs 1-landing-checks -- node tools/ci-opt-01-node-runner.mjs --benchmark
-            fi
-          fi
+          # Benchmarks are explicit diagnostics, not prerequisites for FULL.
+          # Stale reviewed inputs must fall back to the required serial lane.
           node tools/ci-run.mjs 2-landing-checks -- node tools/ci-opt-01-node-runner.mjs
       - name: Site essential contracts (FAST and TARGETED)
         if: ${{ (needs.head-exact.outputs.mode != 'full') && needs.head-exact.outputs.final_site != 'guide' && !needs.head-exact.outputs.reuse }}
