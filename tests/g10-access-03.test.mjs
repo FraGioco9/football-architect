@@ -30,14 +30,14 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
   function check(overrides={}){
    return spawnSync("bash",["-c",code],{encoding:"utf8",env:{...process.env,
     PATH:root+":"+process.env.PATH,GITHUB_EVENT_NAME:"workflow_dispatch",
-    GITHUB_REPOSITORY:"FraGioco9/football-architect",GITHUB_REF:"refs/heads/main",
+    GITHUB_REPOSITORY:"FraGioco9/football-conductor",GITHUB_REPOSITORY_ID:"1405554413",GITHUB_REF:"refs/heads/main",
     GITHUB_ACTOR:"FraGioco9",GITHUB_TRIGGERING_ACTOR:"FraGioco9",
     GITHUB_SHA:"a".repeat(40),EXPECTED_SHA:"a".repeat(40),...overrides}});
   }
   const good=check();assert.equal(good.status,0,good.stderr+good.stdout);
   for(const bad of [{GITHUB_ACTOR:"intruder"},{GITHUB_TRIGGERING_ACTOR:"intruder"},{GITHUB_TRIGGERING_ACTOR:""},
    {GITHUB_EVENT_NAME:"push"},{GITHUB_EVENT_NAME:"pull_request"},{GITHUB_REF:"refs/heads/feature"},
-   {GITHUB_REPOSITORY:"other/repository"},{EXPECTED_SHA:"main"},{EXPECTED_SHA:"b".repeat(40)},
+   {GITHUB_REPOSITORY:"other/repository"},{GITHUB_REPOSITORY:"FraGioco9/football-architect"},{GITHUB_REPOSITORY_ID:"999999999"},{GITHUB_REPOSITORY_ID:""},{EXPECTED_SHA:"main"},{EXPECTED_SHA:"b".repeat(40)},
    {GITHUB_SHA:"b".repeat(40)},{MOVED:"1"},{NO_CI:"1"},{BAD_CI:"failure"},{BAD_CI:"pending"}]){
    const result=check(bad);assert.notEqual(result.status,0,JSON.stringify(bad));
   }

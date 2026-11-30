@@ -1,4 +1,4 @@
-name: Football Architect Browser QA
+name: Football Conductor Browser QA
 on:
   push:
     branches: [main]

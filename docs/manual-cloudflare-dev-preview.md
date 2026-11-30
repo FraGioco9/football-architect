@@ -30,16 +30,16 @@ Shared DEV uses the same backend and D1 only when explicitly selected:
 node tools/dev.mjs --shared https://app.preview.footballconductor.com
 ```
 
-The legacy Vercel Preview alias and redundant Worker `football-architect-preview` must be retired only **after** canonical smoke and authenticated QA succeed. Keep the historical Vercel project and any Production-related configuration unaffected.
+The redundant Worker `football-architect-preview` was removed after canonical smoke checks; the former workers.dev endpoints are disabled. Keep historical Vercel references and any Production-related configuration unaffected.
 
-## Repository rename compatibility (issue #864)
+## Canonical repository identity (issue #864)
 
-The manual publication and Debug manifest workflows accept only the two exact repository names `FraGioco9/football-architect` and `FraGioco9/football-conductor`, both tied to the immutable GitHub repository ID `1405554413`. Existing event, owner, main ref, exact-SHA and Preview target checks remain in force. This prepares a future separately authorized rename; it does not change the canonical Preview origin, Worker, D1, secrets, or deployment authorization. GitHub redirects and external integration permissions still require post-rename verification. Do not reuse the old repository name for a different repository.
+The manual publication and Debug manifest workflows require the canonical repository `FraGioco9/football-conductor` and immutable GitHub repository ID `1405554413`. Existing event, owner, main ref, exact-SHA and Preview target checks remain in force. The former repository alias is rejected after the completed rename. This does not change the canonical Preview origin, Worker, D1, secrets, or deployment authorization.
 
 ## Current split-host Preview and legacy retirement (#864)
 
 The published public site and Guide are at https://preview.footballconductor.com. The application, API and host-only account sessions are at https://app.preview.footballconductor.com. Production hostnames remain out of scope. The existing Worker, D1 UUID, asset binding and single hourly cron are retained.
 
-The manual workflow has only one dispatch input (`expected_sha`); the application origin `https://app.preview.footballconductor.com` is fixed in both jobs and cannot be selected or overridden through dispatch inputs, with independent package verification requiring workers_dev=false and preview_urls=false. Shared DEV's optional hosted API bridge accepts only the same app origin. Legacy workers.dev endpoints are no longer supported; disabling the platform endpoint requires the separately approved deployment or infrastructure operation. Historical repository references and technical resource identities are not renamed here.
+The manual workflow has only one dispatch input (`expected_sha`); the application origin `https://app.preview.footballconductor.com` is fixed in both jobs and cannot be selected or overridden through dispatch inputs, with independent package verification requiring workers_dev=false and preview_urls=false. Shared DEV's optional hosted API bridge accepts only the same app origin. Legacy workers.dev endpoints are no longer supported and both platform endpoint flags are disabled. The account-level workers.dev suffix and D1 name remain legacy identifiers until a separately authorized infrastructure migration. Preserve database UUID, historical evidence and persistent client/data identifiers.
 
 The public host rejects API requests; safe GET/HEAD app-path redirects use the fixed app origin without carrying query tokens. App root redirects to Dashboard and Guide to the public site. Host-only cookie, exact Origin and CSRF checks are unchanged. Existing split-host deployment is the rollback baseline; do not restore D1 as part of hostname rollback. Production remains separate.

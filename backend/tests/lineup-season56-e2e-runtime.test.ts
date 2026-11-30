@@ -23,6 +23,8 @@ import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import {clearTestWorld} from './fixtures/test-world.ts';
 import {seedUnifiedOperator} from './fixtures/unified-operator.ts';
+import {handleAdmin} from '../src/http-admin.ts';
+import worker from '../src/index.ts';
 import {prepareSeason} from '../src/commands.ts';
 import {initializeAdministrativeEvents} from '../src/admin-calendar-initialize.ts';
 import {advanceAdministrativeClockLineupV1} from '../src/admin-calendar-clock-lineup-v1.ts';
@@ -59,9 +61,18 @@ beforeAll(async()=>applyD1Migrations(db,bindings.TEST_MIGRATIONS));
 
 it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives and closes with atomic rollback',async()=>{
  await clearTestWorld(db);
- const session:AdminSession=(await seedUnifiedOperator(
+ const operator=await seedUnifiedOperator(
   db,'lineup-fullseason-qa','lineup-fullseason@example.invalid',now,'8'.repeat(64)
- )).session;
+ );
+ const session:AdminSession=operator.session;
+ const origin='http://localhost:2000',httpEnv={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
+ const adminRead=(path:string,cookie=true)=>handleAdmin(new Request(origin+'/api/admin/'+path,{headers:cookie?{Cookie:operator.cookie}:{}}),httpEnv);
+ const adminPost=(path:string,body:unknown,key:string,csrf=operator.csrf,requestOrigin=origin)=>handleAdmin(new Request(origin+'/api/admin/'+path,{method:'POST',headers:{Cookie:operator.cookie,Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),httpEnv);
+ const httpOk=async(response:Promise<Response>)=>{
+  const result=await response,body=await result.json() as any;
+  expect(result.status,JSON.stringify(body).slice(0,300)).toBe(200);return body;
+ };
+ const publicGet=(path:string)=>httpOk(worker.fetch(new Request('https://example.invalid'+path),{DB:db}));
  let world:World=await readWorld(db);
  const command=()=>({expectedGeneration:world.generation,expectedRevision:world.revision});
  const advance=async(next:Promise<{world:World}>)=>{world=(await next).world;};
@@ -908,12 +919,32 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const fourthCandidate=await readQualifiedSeasonCandidate(db);
  expect(fourthCandidate.snapshot).toMatchObject({season:4,sourceSeason:3,sourceArchiveHash:thirdArchive.archiveHash});
  expect(fourthCandidate.snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).some(b=>b.clubIds.includes(trackedClub))).toBe(true);
+ const closedThird=world;
  const fourthApproval={...command(),snapshotHash:fourthCandidate.snapshot.snapshotHash};
- await advance(approveQualifiedSeasonSnapshot(db,session,fourthApproval,'lineup-season4-approval-0001',now));
+ const approvalKey='lineup-season4-approval-0001',prepareKey='lineup-season4-prepare-0001';
+ expect((await adminRead('seasons/next-candidate',false)).status).toBe(401);
+ const review=await httpOk(adminRead('seasons/next-candidate'));
+ expect(review).toMatchObject({world:closedThird,activation:{targetSeason:4,ready:false},approval:null,snapshot:{season:4,snapshotHash:fourthApproval.snapshotHash},review:{sourceSeason:3,targetSeason:4,readyForActivation:false}});
+ expect(review).not.toHaveProperty('proof');
+ expect((await adminPost('seasons/next-approve',fourthApproval,approvalKey,'0'.repeat(64))).status).toBe(403);
+ expect((await adminPost('seasons/next-approve',fourthApproval,approvalKey,operator.csrf,'https://foreign.invalid')).status).toBe(403);
+ expect(await readWorld(db)).toEqual(closedThird);
+ const approved=await httpOk(adminPost('seasons/next-approve',fourthApproval,approvalKey));
+ world=approved.world;
+ expect(world).toEqual({...closedThird,revision:closedThird.revision+1});
+ expect(await httpOk(adminPost('seasons/next-approve',fourthApproval,approvalKey))).toEqual(approved);
+ const unfunded=await httpOk(adminRead('seasons/next-candidate'));
+ expect(unfunded.activation).toMatchObject({targetSeason:4,ready:false,blockingReasons:['reward_budget_invalid']});
+ const blocked=await adminPost('seasons/next-prepare',command(),prepareKey);
+ expect(blocked.status).toBe(409);
+ expect(await blocked.json()).toMatchObject({error:{code:'reward_budget_invalid'}});
+ expect(await readWorld(db)).toEqual(world);
  await earmarkNextRewardBudget(db,localAccess(),now);
+ const fundedReview=await httpOk(adminRead('seasons/next-candidate'));
+ expect(fundedReview.activation).toMatchObject({targetSeason:4,ready:true,blockingReasons:[]});
  const fourthCommand=command();
- const fourth=await prepareQualifiedSeason(db,session,fourthCommand,'lineup-season4-prepare-0001',now);
- expect(await prepareQualifiedSeason(db,session,fourthCommand,'lineup-season4-prepare-0001',now)).toEqual(fourth);
+ const fourth=await httpOk(adminPost('seasons/next-prepare',fourthCommand,prepareKey));
+ expect(await httpOk(adminPost('seasons/next-prepare',fourthCommand,prepareKey))).toEqual(fourth);
  world=fourth.world;
  expect(world).toMatchObject({seasonNumber:4,day:0,phase:'preparing'});
  expect(await db.prepare("SELECT json_extract(payload_json,'$.age') AS age FROM generated_players WHERE id=?").bind(tracked).first()).toEqual({age:23});
@@ -945,6 +976,14 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(combined.total).toBe(matches3.total+matches4.total);
  const clubHistory=await readPublicClubHistoryLineupV1(db,trackedClub);
  expect(clubHistory.data.overviews.map(o=>o.selectedSeason)).toEqual([1,2,3,4]);
+ expect(await publicGet('/api/players/'+tracked+'/stats')).toEqual(stats4);
+ expect(await publicGet('/api/players/'+tracked+'/matches?season=4&limit=20')).toEqual(matches4);
+ expect(await publicGet('/api/clubs/'+trackedClub+'/history')).toEqual(clubHistory);
+ expect((await worker.fetch(new Request('https://example.invalid/api/players/'+tracked+'/matches?season=5'),{DB:db})).status).toBe(422);
+ const monitor=await httpOk(adminRead('economy/summary?season=2&denomination=arc2'));
+ expect(monitor.rewards.rows.map((r:{season:number})=>r.season)).toEqual([2,2,3,3]);
+ expect(monitor.arcDenomination).toBe('arc-denomination-v2');
+ expect((await adminRead('economy/summary?season=4')).status).toBe(422);
  expect(await readClosedSeasonHistory(db,1)).toEqual(firstArchive);
  expect(await readClosedSeasonHistory(db,2)).toEqual(secondArchive);
  expect(await readClosedSeasonHistory(db,3)).toEqual(thirdArchive);
