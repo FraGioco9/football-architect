@@ -130,5 +130,58 @@ class SportingReadFoundation(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("UPDATE player_match_receipt_lookup_coverage SET season_number=3")
 
+    def test_attestation_requires_matching_owner_operation_and_source(self):
+        self.closed_predecessor(50)
+        self.approval(50)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO season_membership_approval_proofs VALUES(?,?,?,?)", (GEN, 50, HASH, "op"))
+        self.db.execute("UPDATE world_state SET revision=2")
+        self.db.execute("""INSERT INTO admin_operations
+            (id,generation,idempotency_key,request_hash,account_id,command,expected_revision,resulting_revision,outcome_json,created_at)
+            VALUES('op',?,'proof-key',?,'owner','approve-qualified-season-v1',1,2,'{}',1)""", (GEN, HASH))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO season_membership_approval_proofs VALUES(?,?,?,?)", (GEN, 50, "d"*64, "op"))
+        self.db.execute("INSERT INTO season_membership_approval_proofs VALUES(?,?,?,?)", (GEN, 50, HASH, "op"))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE season_membership_approval_proofs SET source_summary_hash=?", ("e"*64,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM season_membership_approval_proofs")
+        self.db.execute("INSERT INTO world_reset_permits VALUES(?,?)", (GEN, "d"*36))
+        self.db.execute("UPDATE world_state SET generation=?,season_number=0,day=0,revision=0,phase='unstarted'", (NEW_GEN,))
+        self.db.execute("DELETE FROM season_membership_approvals")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM season_membership_approval_proofs").fetchone()[0], 0)
+
+    def test_closed_read_seal_requires_complete_lookup_and_blocks_late_receipts(self):
+        self.closed_predecessor(51)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO season_player_read_seals VALUES(?,?,?,?,?)", (GEN, 50, HASH, HASH, 1))
+        for mid in range(1, 4083):
+            self.match(mid, 50, [7] if mid % 100 == 0 else [], [], "fallback")
+        self.db.execute("INSERT INTO season_player_read_seals VALUES(?,?,?,?,?)", (GEN, 50, HASH, HASH, 1))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup WHERE player_id=7").fetchone()[0], 40)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.match(4083, 50, [7], [])
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM season_player_read_seals")
+        self.db.execute("INSERT INTO world_reset_permits VALUES(?,?)", (GEN, "d"*36))
+        self.db.execute("UPDATE world_state SET generation=?,season_number=0,day=0,revision=0,phase='unstarted'", (NEW_GEN,))
+        self.db.execute("DELETE FROM season_player_read_seals")
+        self.db.execute("DELETE FROM match_lineup_result_receipts")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup_coverage").fetchone()[0], 0)
+
+    def test_retirement_boundary_is_recorded_once_in_generation(self):
+        self.closed_predecessor(11)
+        self.db.execute("INSERT INTO generated_players VALUES(?,?)", (7, json.dumps(dict(career_status="active"))))
+        self.db.execute("UPDATE generated_players SET payload_json=? WHERE id=7", (json.dumps(dict(career_status="retired")),))
+        self.assertEqual(self.db.execute("SELECT generation,last_active_season FROM player_retirement_seasons WHERE player_id=7").fetchone(), (GEN, 10))
+        self.db.execute("UPDATE world_state SET season_number=50,day=0,phase='preparing',revision=2")
+        self.assertEqual(self.db.execute("SELECT last_active_season FROM player_retirement_seasons WHERE player_id=7").fetchone()[0], 10)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE player_retirement_seasons SET last_active_season=50")
+        self.db.execute("INSERT INTO world_reset_permits VALUES(?,?)", (GEN, "d"*36))
+        self.db.execute("UPDATE world_state SET generation=?,season_number=0,day=0,revision=0,phase='unstarted'", (NEW_GEN,))
+        self.db.execute("DELETE FROM player_retirement_seasons")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM generated_players").fetchone()[0], 1)
+
 if __name__ == "__main__":
     unittest.main()

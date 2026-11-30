@@ -119,3 +119,64 @@ describe('Player Stats career season bounds',()=>{
   expect(playerStatsCareerSeasons(2,3,5)).toEqual([2,3]);
  });
 });
+
+describe('#841 indexed long-career contracts (synthetic read rows, not a live season simulation)',()=>{
+ const gen='11111111-1111-4111-8111-111111111111',hash='a'.repeat(64);
+ const world={schemaVersion:1 as const,generation:gen,revision:250,seasonNumber:50,day:56,phase:'closed' as const};
+ it('discovers actual contiguous season rows and refuses a missing archive rather than inventing zero stats',async()=>{
+  const {readPlayerSeasonInventory}=await import('../src/closed-player-receipt-read.ts');
+  const source=Array.from({length:50},(_,i)=>({season_number:i+1,generation:gen,calendar_hash:null,verified_revision:null}));
+  const fake=(rows:any[])=>({prepare:()=>({bind:()=>({all:async()=>({results:rows})})})}) as any;
+  const inventory=await readPlayerSeasonInventory(fake(source),world,{first:1,last:50});
+  expect(inventory.map(s=>s.season)).toEqual(source.map(s=>s.season_number));
+  expect(inventory.filter(s=>s.sealed)).toEqual([]);
+  await expect(readPlayerSeasonInventory(fake(source.filter(s=>s.season_number!==10)),world,{first:1,last:50})).rejects.toMatchObject({code:'sporting_data_unavailable'});
+  expect(await readPlayerSeasonInventory(fake([]),{...world,seasonNumber:0,day:0,phase:'unstarted'}, {first:1,last:0})).toEqual([]);
+ });
+ it('projects only digest-matching indexed appearances in S1/2/3/4/5/10/50 and preserves historic clubs',async()=>{
+  const {readSealedPlayerReceiptPage,matchBoundary,encodePlayerMatchCursor,parsePlayerMatchCursor}=await import('../src/closed-player-receipt-read.ts');
+  const {hashText}=await import('../src/auth.ts');
+  const {matchIdForSlot}=await import('../src/domain/calendar/match-slot-identity.ts');
+  const filter={first:1,last:50,season:'all' as const,competition:'all'};
+  for(const season of [1,2,3,4,5,10,50]){
+   const home=season<5?'IT-1':'IT-3',away='IT-2',mid=season*100,slot='round:1:match:1';
+   const fixtureId='season:'+season+':IT-1:N01:'+home+':'+away;
+   const slotId=await matchIdForSlot({generation:gen,season,competitionId:'IT-1',phaseId:'league',slotId:slot});
+   const receipt={schemaVersion:1,authority:'official',algorithmVersion:'temporary-lineup-v1',rosterSourceDigest:hash,sourceCandidateDigest:hash,
+    fixture:{matchId:mid,generation:gen,season,day:13,fixtureId,competitionId:'IT-1',homeClubId:home,awayClubId:away,sourceHash:hash},
+    result:{algorithmVersion:'temporary-lineup-v1',matchKey:fixtureId,homeClubId:home,awayClubId:away,
+     homeGoals:1,awayGoals:0,winnerClubId:home,resolution:'regulation',extraTime:null,penalties:null,ratingVersion:'test-rating-v1',
+     home:{kind:'real_xi',starters:[{playerId:7,role:'ST'}],appearances:[{playerId:7,started:true,role:'ST',minutes:90,goals:1,rating:7.2}]},
+     away:{kind:'team_fallback',unattributedGoals:0,appearances:[]},events:[]}};
+   const json=JSON.stringify(receipt),digest=await hashText(json);
+   const entry={matchId:mid,fixtureId,receiptHash:digest,homeClubId:home,awayClubId:away,homeGoals:1,awayGoals:0,winnerClubId:home,resolution:'regulation',extraTime:null,penalties:null};
+   const row={season_number:season,day:13,public_match_id:mid,competition_id:'IT-1',generation:gen,
+    receipt_hash:digest,receipt_json:json,fixture_id:fixtureId,slot_match_id:slotId,covered_hash:digest,covered_generation:gen,covered_season:season,
+    day_calendar_hash:hash,day_generation:gen,day_entry:JSON.stringify(entry),calendar_hash:hash,
+    published_id:mid,published_generation:gen,published_season:season,published_slot_id:slotId,
+    league_id:slotId,league_generation:gen,league_season:season,league_competition:'IT-1',league_fixture:fixtureId,league_slot:slot,
+    league_marker:'N01',league_day:13,league_round:1,league_home:home,league_away:away,league_source:hash,knockout_id:null};
+   const fake=(value:any)=>({prepare:(sql:string)=>{
+    expect(sql).toContain('WITH selected AS');expect(sql).toContain('LIMIT ?');
+    return {bind:(...args:any[])=>{expect(args.at(-1)).toBe(20);return {all:async()=>({results:[value]})}}};
+   }}) as any;
+   const result=await readSealedPlayerReceiptPage(fake(row),world,7,filter,null,20);
+   expect(result[0].item).toMatchObject({matchId:String(mid),season,clubId:home,opponentId:away,performance:{minutes:90,goals:1,rating:7.2}});
+   expect(matchBoundary(result[0].item)).toEqual({season,day:13,id:mid});
+   const cursor=encodePlayerMatchCursor(result[0].item,world,filter);
+   expect(parsePlayerMatchCursor(cursor,world,filter)).toBe(mid);
+   expect(()=>parsePlayerMatchCursor(cursor,{...world,revision:251},filter)).toThrow(/stale_world/);
+   expect(()=>parsePlayerMatchCursor(cursor,world,{...filter,season})).toThrow(/invalid_public_request/);
+   for(const forged of [{...row,receipt_json:json+' '},{...row,covered_hash:hash},{...row,day_entry:null},{...row,published_generation:'obsolete'}])
+    await expect(readSealedPlayerReceiptPage(fake(forged),world,7,filter,null,20)).rejects.toMatchObject({code:'sporting_data_unavailable'});
+  }
+ });
+ it('rejects forged archive proof objects and stale/future viewed seasons',async()=>{
+  const {requireVerifiedLineupArchiveProof}=await import('../src/lineup-season-archive-proof.ts');
+  const {assertViewedSeason}=await import('../src/qualified-season-authority.ts');
+  expect(()=>requireVerifiedLineupArchiveProof({} as any)).toThrow();
+  for(const season of [1,2,3,4,5,10,50])expect(()=>assertViewedSeason(world,{...world,seasonNumber:season})).not.toThrow();
+  expect(()=>assertViewedSeason(world,{...world,seasonNumber:51})).toThrow(/stale_world/);
+  expect(()=>assertViewedSeason(world,{...world,seasonNumber:2,phase:'active',day:13})).toThrow(/stale_world/);
+ });
+});
