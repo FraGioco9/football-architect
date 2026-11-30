@@ -155,3 +155,44 @@ WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=
  WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
  AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
 BEGIN SELECT RAISE(ABORT,'qualification proof reset only'); END;
+
+-- A closed-season fast-read seal is produced only from an independently
+-- replayed, closed archive with COMPLETE derived receipt coverage. No stats
+-- or results are copied. Legacy seasons remain on the verified replay path
+-- until explicitly reconciled and attested.
+CREATE TABLE season_player_read_seals (
+ generation TEXT NOT NULL CHECK(length(generation)=36),
+ season_number INTEGER NOT NULL CHECK(typeof(season_number)='integer' AND season_number>0),
+ archive_hash TEXT NOT NULL CHECK(length(archive_hash)=64 AND archive_hash NOT GLOB '*[^0-9a-f]*'),
+ summary_hash TEXT NOT NULL CHECK(length(summary_hash)=64 AND summary_hash NOT GLOB '*[^0-9a-f]*'),
+ verified_revision INTEGER NOT NULL CHECK(typeof(verified_revision)='integer' AND verified_revision>=0),
+ PRIMARY KEY(generation,season_number),
+ FOREIGN KEY(generation,season_number) REFERENCES seasons(generation,season_number) ON DELETE RESTRICT
+);
+CREATE TRIGGER season_player_read_seal_source BEFORE INSERT ON season_player_read_seals
+WHEN NOT EXISTS (
+ SELECT 1 FROM world_state w JOIN season_archives a
+  ON a.generation=w.generation AND a.season_number=NEW.season_number
+ JOIN season_archive_summaries s ON s.season_number=a.season_number
+  AND s.generation=a.generation AND s.archive_hash=a.archive_hash
+ JOIN season_admin_events e ON e.season_number=a.season_number AND e.event_id='season:close'
+  AND e.kind='close-season' AND e.status='completed' AND e.receipt_hash=a.archive_hash
+ WHERE w.id=1 AND w.generation=NEW.generation AND w.revision=NEW.verified_revision
+ AND (a.season_number<w.season_number OR
+      (a.season_number=w.season_number AND w.phase='closed' AND w.day=56))
+ AND a.archive_hash=NEW.archive_hash AND s.summary_hash=NEW.summary_hash
+ AND a.results_count=4082 AND a.days_count=56 AND a.ties_count=54
+ AND (SELECT COUNT(*) FROM match_lineup_result_receipts r WHERE r.generation=a.generation AND r.season_number=a.season_number)=a.results_count
+ AND (SELECT COUNT(*) FROM player_match_receipt_lookup_coverage c WHERE c.generation=a.generation AND c.season_number=a.season_number)=a.results_count
+)
+BEGIN SELECT RAISE(ABORT,'closed read seal requires complete verified source'); END;
+CREATE TRIGGER season_player_read_seal_immutable BEFORE UPDATE ON season_player_read_seals
+BEGIN SELECT RAISE(ABORT,'closed read seal immutable'); END;
+CREATE TRIGGER season_player_read_seal_reset_only BEFORE DELETE ON season_player_read_seals
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'closed read seal reset only'); END;
+CREATE TRIGGER sealed_season_no_additional_receipts BEFORE INSERT ON match_lineup_result_receipts
+WHEN EXISTS(SELECT 1 FROM season_player_read_seals s WHERE s.generation=NEW.generation AND s.season_number=NEW.season_number)
+BEGIN SELECT RAISE(ABORT,'sealed season cannot gain additional receipts'); END;

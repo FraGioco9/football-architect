@@ -10,9 +10,11 @@ export async function clearTestWorld(db:Database){
    UNION SELECT generation,? FROM season_lineup_day_outcomes`)
    .bind(crypto.randomUUID(),crypto.randomUUID()),
   db.prepare('INSERT OR IGNORE INTO world_reset_permits(generation,operation_id) SELECT generation,? FROM world_state WHERE id=1').bind(crypto.randomUUID()),
+  db.prepare("UPDATE world_state SET generation=?,revision=0,season_number=0,day=0,phase='unstarted' WHERE id=1").bind(crypto.randomUUID()),
+  db.prepare('DELETE FROM season_membership_approvals'),
+  db.prepare('DELETE FROM season_player_read_seals'),
   db.prepare('DELETE FROM match_lineup_result_receipts'),
   db.prepare('DELETE FROM season_lineup_day_outcomes'),
-  db.prepare("UPDATE world_state SET generation=?,revision=0,season_number=0,day=0,phase='unstarted' WHERE id=1").bind(crypto.randomUUID()),
   db.prepare('DELETE FROM season_zero_approvals'),
   db.prepare('DELETE FROM public_match_numbers'),
   db.prepare("DELETE FROM sqlite_sequence WHERE name='public_match_numbers'"),

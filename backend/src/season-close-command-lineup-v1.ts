@@ -11,6 +11,7 @@ import {readWorld} from './world-repository.ts';
 import {preparePayrollCalendarGuards} from './payroll-settlement-command.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import {verifyLineupSeasonArchiveV1} from './lineup-season-archive-proof.ts';
+import {closedPlayerReadSealWrite} from './player-read-seal.ts';
 import {canCloseArchivedSeason,type TerminalMilestoneRow} from './domain/calendar/terminal-milestone-policy.ts';
 interface Archive {generation:string;archive_hash:string;calendar_hash:string;results_hash:string;knockout_hash:string;results_count:number;days_count:number;ties_count:number}
 interface Summary {generation:string;archive_hash:string;summary_hash:string;summary_json:string}
@@ -54,6 +55,7 @@ export async function closeSeasonLineupV1(db:Database,session:AdminSession,input
    abortUnless(db,'SELECT 1 WHERE (SELECT count(*) FROM season_admin_events WHERE season_number=? AND status=\'scheduled\' AND event_id NOT IN (\'season:close\',\'season:next-prepare\'))=0',[world.seasonNumber]),
    db.prepare("UPDATE season_admin_events SET status='completed',completed_at=?,receipt_hash=? WHERE season_number=? AND event_id='season:close' AND status='scheduled'").bind(now,archive.archive_hash,world.seasonNumber),
    db.prepare("UPDATE world_state SET phase='closed',revision=revision+1 WHERE id=1 AND generation=? AND revision=?").bind(world.generation,world.revision),
+   closedPlayerReadSealWrite(db,result.world,world.seasonNumber,proof),
    db.prepare('INSERT INTO admin_operations(id,generation,idempotency_key,request_hash,account_id,command,expected_revision,resulting_revision,outcome_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(result.operationId,world.generation,key,requestHash,session.actor.id,'close-season-v2',world.revision,result.world.revision,JSON.stringify(result),now),
   ]);
   return result;
