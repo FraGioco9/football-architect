@@ -92,6 +92,9 @@ try{
    assert.equal(await page.locator('[data-dev-dropdown=navigation-team]').isVisible(),measured.colors);
    assert.equal(await page.locator('[data-shell-context]').textContent(),measured.colors?'Subalpina Torino':'',mode+' club context only');
    assert.equal(await page.locator('[data-shell-context] a').count(),measured.colors?1:0);
+   const account=page.locator('#app-nav-profile');
+   if(mode==='Guest'){assert.equal(await account.getAttribute('data-shell-identity'),'signin');assert.equal(await account.locator('svg circle').count(),0)}
+   else if(mode!=='Default'){assert.equal(await account.getAttribute('data-shell-identity'),'account');assert.equal(await account.locator('svg circle').count(),1)}
    if(measured.colors){assert.equal(measured.primary,'#FFFFFF');assert.equal(measured.secondary,'#003953');assert.equal(new Set(measured.icons).size,measured.icons.length)}
    const items=page.locator('[data-shell-club-menu] .fa-shell-link');
    const president=mode.includes('President'),coach=mode.includes('Coach');

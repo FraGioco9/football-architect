@@ -208,6 +208,34 @@ try{
   await page.waitForURL(url=>url.pathname==='/account/login');
   assert.equal(visited.includes('/account'),false);checks++;
  }finally{await fallback.close()}
+ // Confirmed guest: hold the destination response and inspect the source page
+ // during the transition. No interim Account label, icon or extra navigation.
+ const guest=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  await guest.addInitScript(()=>sessionStorage.setItem('fa:player:anonymous:v1','1'));
+  const page=await guest.newPage(),visited=[];let sessionProbes=0,releaseLogin,loginRequested;
+  const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.route('**/api/player/session',r=>{sessionProbes++;return r.fulfill({status:401,json:{}})});
+  await page.route('**/account/login',async r=>{loginRequested();await gate;await r.continue()});
+  page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
+  await page.goto('http://app.localhost:2000/dashboard');
+  const link=page.locator('#app-nav-profile');await link.waitFor();
+  assert.equal(await link.getAttribute('data-shell-identity'),'signin');
+  const before=await link.boundingBox(),search=await page.locator('.fa-shell-search').boundingBox();
+  try{
+   await link.click({noWaitAfter:true});await requested;
+   assert.equal(await link.getAttribute('data-shell-identity'),'signin');
+   assert.equal(await link.getAttribute('aria-busy'),'true');
+   await page.evaluate(()=>window.dispatchEvent(new Event('fa:navigation-change')));
+   assert.equal(await link.getAttribute('data-shell-identity'),'signin');
+   assert.deepEqual(await link.boundingBox(),before);
+   assert.deepEqual(await page.locator('.fa-shell-search').boundingBox(),search);
+  }finally{releaseLogin()}
+  await page.waitForURL(url=>url.pathname==='/account/login');
+  assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
+  assert.equal(sessionProbes,0);assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
+ }finally{await guest.close()}
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const page=await publicProfiles.newPage(),requests=[];

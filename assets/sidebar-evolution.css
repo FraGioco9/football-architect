@@ -96,3 +96,7 @@ html .fa-shell-sidebar[data-club-colors] :is(.fa-shell-nav-group-title,.app-bran
 html .fa-shell-topbar[data-club-colors] :is(.fa-shell-time,.fa-shell-time .fa-icon){color:var(--text)}
 html .fa-shell-sidebar[data-club-colors] .fa-shell-link,
 html .fa-shell-topbar[data-club-colors] .fa-shell-link{color:var(--text)!important}
+
+/* Account and Sign in share one stable hit target; avoid native tap flashes. */
+.fa-shell-primary #app-nav-profile{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.fa-shell-primary #app-nav-profile[aria-busy=true]{cursor:progress}

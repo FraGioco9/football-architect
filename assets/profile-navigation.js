@@ -121,19 +121,25 @@
  function mount(win){
   mountAdminNavigation(win);
   const link=win.document.getElementById('app-nav-profile');if(!link)return;
-  link.href=profileDestination(false,link.href,win.document.documentElement.lang);
+  // The shared role shell owns the visible label, icon and href. Legacy
+  // surfaces still use the original safe login destination.
+  if(!link.hasAttribute('data-app-profile')||!win.document.querySelector('[data-shell-context]'))link.href=profileDestination(false,link.href,win.document.documentElement.lang);
   let pending=false;
+  const release=()=>{pending=false;link.removeAttribute('aria-busy')};
+  win.addEventListener('pageshow',event=>{if(event.persisted){release();win.dispatchEvent(new Event('fa:navigation-change'))}});
   link.addEventListener('click',async event=>{
    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    const destination=new URL(link.href,win.location.href);
    if(destination.origin!==win.location.origin)return;
    event.preventDefault();if(pending)return;pending=true;link.setAttribute('aria-busy','true');
+   let navigating=false;
+   const navigate=url=>{win.location.assign(url);navigating=true};
    const login=(confirmedAnonymous=false)=>{
     if(confirmedAnonymous){try{win.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1')}catch{/* no storage */}}
-    win.faLoginReturn?.remember();win.location.assign(profileDestination(false,destination.href,win.document.documentElement.lang));
+    win.faLoginReturn?.remember();navigate(profileDestination(false,destination.href,win.document.documentElement.lang));
    };
    // If the same tab already received a 401, avoid another auth probe.
-   try{if(win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'){login(true);return}}catch{/* no storage */}
+   try{if(win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'){login(true);return}}catch{/* no storage or navigation failure; fall back to verified session */}
    const controller=new AbortController(),timer=win.setTimeout(()=>controller.abort(),8000);
    try{
     const response=await win.fetch('/api/player/session',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
@@ -144,12 +150,12 @@
     if(response.ok){
      const value=await response.json();
      if(value?.authenticated===true&&typeof value?.actor?.id==='string'){
-      win.location.assign(profileDestination(true,destination.href,win.document.documentElement.lang));return;
+      navigate(profileDestination(true,destination.href,win.document.documentElement.lang));return;
      }
     }
     // Login restores a confirmed session if this preliminary check was unavailable.
     login();
-   }catch{login()}finally{win.clearTimeout(timer);pending=false;link.removeAttribute('aria-busy');}
+   }catch{if(!navigating)login()}finally{win.clearTimeout(timer);if(!navigating)release();}
   });
  }
  return {profileDestination,canAccessAdmin,publicPermissionsCache,mount};

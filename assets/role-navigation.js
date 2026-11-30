@@ -33,7 +33,7 @@
   const edge=e.shiftKey?items[0]:items.at(-1);
   if(doc.activeElement===edge){e.preventDefault();(e.shiftKey?items.at(-1):items[0]).focus();}
  });
- const iconPaths={"transfers":"<path d=\"M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4\"/>","roster":"<circle cx=\"9\" cy=\"7\" r=\"3\"/><path d=\"M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2\"/>","tactics":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M12 3v18\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 8h4v8H3m18-8h-4v8h4\"/>","training":"<path d=\"M4 9v6m4-9v12m8-12v12m4-9v6M4 12h4m8 0h4M8 12h8\"/>","academy":"<path d=\"m2 9 10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6m4-2v7\"/>","finances":"<path d=\"M4 20h16M6 16v-5m6 5V7m6 9V3\"/><path d=\"m4 7 5-4 4 2 7-3\"/>","inbox":"<path d=\"M3 4h18v16H3zM3 14h5l2 3h4l2-3h5\"/>","wallet":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M21 10h-6v4h6\"/><path d=\"M17 12h.01\"/>"};
+ const iconPaths={"signin":"<path d=\"M11 3h8v18h-8M11 3 6 5v14l5 2M2 12h10m-3-3 3 3-3 3\"/>","account":"<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21v-2a8 8 0 0 1 16 0v2\"/>","transfers":"<path d=\"M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4\"/>","roster":"<circle cx=\"9\" cy=\"7\" r=\"3\"/><path d=\"M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2\"/>","tactics":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M12 3v18\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 8h4v8H3m18-8h-4v8h4\"/>","training":"<path d=\"M4 9v6m4-9v12m8-12v12m4-9v6M4 12h4m8 0h4M8 12h8\"/>","academy":"<path d=\"m2 9 10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6m4-2v7\"/>","finances":"<path d=\"M4 20h16M6 16v-5m6 5V7m6 9V3\"/><path d=\"m4 7 5-4 4 2 7-3\"/>","inbox":"<path d=\"M3 4h18v16H3zM3 14h5l2 3h4l2-3h5\"/>","wallet":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M21 10h-6v4h6\"/><path d=\"M17 12h.01\"/>"};
  function icon(key){
   const node=doc.createElementNS('http://www.w3.org/2000/svg','svg');
   for(const [name,value] of Object.entries({class:'fa-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))node.setAttribute(name,value);
@@ -45,8 +45,11 @@
   if(href)el.href=href;else el.setAttribute('aria-disabled','true');
   return el;
  }
+ let shellSignature='';
  function paint(){
   const w=words[doc.documentElement.lang]||words.en,v=window.faNavigationPreview?.current();
+  const signature=JSON.stringify([doc.documentElement.lang,v]);
+  const shellChanged=signature!==shellSignature;shellSignature=signature;
   close.setAttribute('aria-label',w[12]);
   const transfers=sidebar.querySelector('[data-shell-word="transfers"]');
   if(transfers){if(!transfers.dataset.iconReady){transfers.firstElementChild.replaceWith(icon('transfers'));transfers.dataset.iconReady='true'}transfers.setAttribute('aria-label',w[0]);transfers.lastElementChild.textContent=w[0];if(location.pathname==='/transfers'){
@@ -55,17 +58,17 @@
   }}
   const context=doc.querySelector('[data-shell-context]'),clubMenu=sidebar.querySelector('[data-shell-club-menu]');
   const topbar=context?.closest('.fa-shell-topbar');
-  for(const shell of [topbar,sidebar].filter(Boolean)){
+  if(shellChanged)for(const shell of [topbar,sidebar].filter(Boolean)){
    const colors=[v?.club?.primaryColor,v?.club?.secondaryColor];
    const valid=colors.every(color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color));
    shell.toggleAttribute('data-club-colors',valid);
    for(const [i,key] of ['--club-primary','--club-secondary'].entries())valid?shell.style.setProperty(key,colors[i]):shell.style.removeProperty(key);
   }
-  if(context){
+  if(context&&shellChanged){
    context.replaceChildren();
    if(v?.club){const name=doc.createElement('strong');name.textContent=v.club.name;const link=doc.createElement('a');link.href=v.club.path+'/overview';if(v.club.crest){const crest=new Image(28,28);crest.src=v.club.crest;crest.alt='';link.append(crest)}else{const fallback=doc.createElement('span');fallback.className='shell-club-crest-fallback';fallback.setAttribute('aria-hidden','true');link.append(fallback)}link.append(name);context.append(link);}
   }
-  if(clubMenu){
+  if(clubMenu&&shellChanged){
    const world=sidebar.querySelector('[aria-labelledby="app-nav-world-title"]');if(world&&world.nextElementSibling!==clubMenu)world.after(clubMenu);
    clubMenu.replaceChildren();clubMenu.hidden=!v?.club;
    if(v?.club){
@@ -75,14 +78,21 @@
   }
   const account=doc.getElementById('app-nav-profile');
   let anonymous=false;try{anonymous=sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{}
-  if(account){
-   if(/^\/account(?:\/|$)/.test(location.pathname))account.setAttribute('aria-current','page');
-   const guest=v?!v.signedIn:anonymous;
-   account.lastElementChild.textContent=w[guest?2:1];account.setAttribute('aria-label',w[guest?2:1]);
-   account.href=guest?'/account/login':'/account';
+  if(account&&account.getAttribute('aria-busy')!=='true'){
+   const accountRoute=/^\/account\/?$/.test(location.pathname);
+   const authRoute=/^\/account\/(?:login|register|recover|verify-email)\/?$/.test(location.pathname);
+   if(accountRoute)account.setAttribute('aria-current','page');else account.removeAttribute('aria-current');
+   const guest=v?!v.signedIn:(anonymous||authRoute);
+   const state=guest?'signin':'account',label=w[guest?2:1];
+   if(account.dataset.shellIdentity!==state){account.firstElementChild.replaceWith(icon(state));account.dataset.shellIdentity=state}
+   if(account.lastElementChild.textContent!==label)account.lastElementChild.textContent=label;
+   account.setAttribute('aria-label',label);
+   const url=new URL(guest?'/account/login':'/account',location.href);
+   if(['de','es','fr','it'].includes(doc.documentElement.lang))url.searchParams.set('lang',doc.documentElement.lang);
+   account.href=url.href;
   }
-  doc.querySelectorAll('[data-future-nav]').forEach(node=>node.remove());
-  if(v?.signedIn){
+  if(shellChanged)doc.querySelectorAll('[data-future-nav]').forEach(node=>node.remove());
+  if(shellChanged&&v?.signedIn){
    const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · $ARC',null,'wallet');
    wallet.lastElementChild.textContent='$ARC';
    for(const el of [inbox,wallet]){el.dataset.futureNav='';el.title=w[11]}
