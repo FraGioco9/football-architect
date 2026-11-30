@@ -26,11 +26,22 @@
 @media(max-width:720px){
  .fa-career-shell:has(#shell-menu){grid-template-columns:minmax(0,1fr)}
  .fa-career-shell:has(#shell-menu) .fa-shell-workspace{grid-column:1}
- #shell-sidebar{display:flex;position:fixed;inset:0 auto 0 0;width:min(260px,85vw);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);z-index:100;transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform 240ms cubic-bezier(.2,.75,.25,1),visibility 0s linear 240ms}
- #shell-sidebar[data-open]{transform:translateX(0);visibility:visible;pointer-events:auto;transition:visibility 0s;animation:shell-drawer-enter 240ms cubic-bezier(.2,.75,.25,1)}
- .shell-backdrop{display:block;position:fixed;inset:0;background:#0008;z-index:99;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 240ms ease,visibility 0s linear 240ms}
- #shell-sidebar[data-open]+.shell-backdrop{opacity:1;visibility:visible;pointer-events:auto;transition:visibility 0s;animation:shell-backdrop-enter 240ms ease}
- @media(prefers-reduced-motion:reduce){#shell-sidebar,.shell-backdrop{transition:none!important;animation:none!important}}
+ #shell-sidebar{display:flex;position:fixed;inset:0 auto 0 0;width:min(260px,85vw);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);z-index:100;transform:translate3d(-100%,0,0);will-change:transform;visibility:hidden;pointer-events:none;transition:transform 320ms cubic-bezier(.2,.75,.25,1),visibility 0s linear 320ms}
+ #shell-sidebar[data-open]{transform:translate3d(0,0,0);visibility:visible;pointer-events:auto;transition:visibility 0s;animation:shell-drawer-enter 320ms cubic-bezier(.2,.75,.25,1)}
+ .shell-backdrop{display:block;position:fixed;inset:0;background:#0008;z-index:99;will-change:opacity;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 320ms ease,visibility 0s linear 320ms}
+ #shell-sidebar[data-open]+.shell-backdrop{opacity:1;visibility:visible;pointer-events:auto;transition:visibility 0s;animation:shell-backdrop-enter 320ms ease}
+ /* With the runtime loaded, reveal the closed geometry before committing the
+    open transform. This avoids coalescing visibility, focus and movement into
+    one rendered frame on mobile. Keyframes above remain the no-runtime fallback. */
+ #shell-sidebar[data-drawer-motion-ready][data-open]{animation:none;transform:translate3d(-100%,0,0);transition:transform 320ms cubic-bezier(.2,.75,.25,1),visibility 0s}
+ #shell-sidebar[data-drawer-motion-ready][data-open][data-drawer-entered]{transform:translate3d(0,0,0)}
+ #shell-sidebar[data-drawer-motion-ready][data-open]+.shell-backdrop{animation:none;opacity:0;transition:opacity 320ms ease,visibility 0s}
+ #shell-sidebar[data-drawer-motion-ready][data-open][data-drawer-entered]+.shell-backdrop{opacity:1}
+ @media(prefers-reduced-motion:reduce){
+  #shell-sidebar,.shell-backdrop{transition:none!important;animation:none!important}
+  #shell-sidebar[data-drawer-motion-ready][data-open]{transform:translate3d(0,0,0)}
+  #shell-sidebar[data-drawer-motion-ready][data-open]+.shell-backdrop{opacity:1}
+ }
  #shell-menu,.shell-close{display:grid;place-items:center;min-width:36px;height:40px;flex:none}
  .shell-close{margin-left:auto;font-size:22px}
  #shell-sidebar .fa-shell-link,#shell-sidebar .nav01-children a{width:100%;justify-content:flex-start;padding-inline:12px;gap:9px}

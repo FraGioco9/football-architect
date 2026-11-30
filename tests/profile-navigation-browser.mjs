@@ -405,7 +405,7 @@ try{
      function sample(now){
       const rect=drawer.getBoundingClientRect();
       frames.push({fraction:-rect.left/rect.width,opacity:Number(getComputedStyle(backdrop).opacity)});
-      if(now-started<400)requestAnimationFrame(sample);else resolve(frames);
+      if(now-started<650)requestAnimationFrame(sample);else resolve(frames);
      }
      requestAnimationFrame(sample);
     });
@@ -418,10 +418,13 @@ try{
    assert.ok(frames.some(f=>f.opacity>0.02&&f.opacity<0.98),'Backdrop must fade');
    assert.ok(Math.abs(frames.at(-1).fraction-(opening?0:1))<0.01,'Drawer reaches its final position');
   };
+  await page.waitForFunction(()=>document.getElementById('shell-sidebar').hasAttribute('data-drawer-motion-ready'));
   await armMotion(true);await menu.tap();await assertMotion(true);
+  assert.equal(await drawer.getAttribute('data-drawer-entered'),'');
   assert.equal(await drawer.locator('[data-nav01-clubs]').evaluate(n=>getComputedStyle(n).fontSize),'13px');
   assert.equal(await drawer.getAttribute('aria-modal'),'true');
   await armMotion(false);await page.keyboard.press('Escape');await assertMotion(false);
+  assert.equal(await drawer.getAttribute('data-drawer-entered'),null);
   await drawer.waitFor({state:'hidden'});
   assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
   await menu.click();

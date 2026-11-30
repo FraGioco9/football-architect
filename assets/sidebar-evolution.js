@@ -7,6 +7,34 @@
 // programmatic focus can inherit :focus-visible from the previous element.
 // Track input modality without changing focus, selection or native scrolling.
 if(document.getElementById('shell-menu')){
+ // Stage the entrance after the existing inline controller has updated
+ // visibility, inert and focus. No second click handler or competing route state.
+ const sidebar=document.getElementById('shell-sidebar');
+ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ if(sidebar){
+  let firstFrame=0,secondFrame=0;
+  const cancelEntrance=()=>{cancelAnimationFrame(firstFrame);cancelAnimationFrame(secondFrame);};
+  const syncMotion=()=>{
+   cancelEntrance();
+   if(!sidebar.hasAttribute('data-open')){sidebar.removeAttribute('data-drawer-entered');return;}
+   if(reducedMotion.matches){sidebar.setAttribute('data-drawer-entered','');return;}
+   sidebar.removeAttribute('data-drawer-entered');
+   // Force the revealed off-screen geometry to resolve before the next paint.
+   sidebar.getBoundingClientRect();
+   firstFrame=requestAnimationFrame(()=>{
+    secondFrame=requestAnimationFrame(()=>{
+     if(sidebar.hasAttribute('data-open'))sidebar.setAttribute('data-drawer-entered','');
+    });
+   });
+  };
+  sidebar.toggleAttribute('data-drawer-entered',sidebar.hasAttribute('data-open'));
+  sidebar.setAttribute('data-drawer-motion-ready','');
+  new MutationObserver(syncMotion).observe(sidebar,{attributes:true,attributeFilter:['data-open']});
+  reducedMotion.addEventListener('change',()=>{
+   cancelEntrance();
+   sidebar.toggleAttribute('data-drawer-entered',sidebar.hasAttribute('data-open'));
+  });
+ }
  const root=document.documentElement;
  document.addEventListener('pointerdown',()=>root.setAttribute('data-shell-pointer-focus',''),true);
  document.addEventListener('keydown',event=>{
