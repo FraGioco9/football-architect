@@ -8,7 +8,8 @@ function validateLimits(limits){
  if(!limits||typeof limits!=='object'||![
   limits.dt,limits.maxSpeed,limits.acceleration,limits.braking,
   limits.turnRate,limits.maxX,limits.maxY
- ].every(n=>finite(n)&&n>0))
+ ].every(n=>finite(n)&&n>0)||
+  (limits.arrivalToleranceM!==undefined&&(!finite(limits.arrivalToleranceM)||limits.arrivalToleranceM<0)))
   throw new TypeError('Finite positive canonical kinematic limits required');
 }
 // Equivalent to the previously inline free-space velocity and pitch-bound step.
@@ -20,7 +21,11 @@ export function advanceFreePlayerKinematics(player,target,limits){
  ].every(finite))throw new TypeError('Finite current player and target XY required');
  const dx=target.x-player.x,dy=target.y-player.y,dist=Math.hypot(dx,dy);
  const previousSpeed=Math.hypot(player.vx,player.vy);
- const speedLimit=Math.min(limits.maxSpeed,Math.sqrt(2*limits.braking*dist));
+ // Opt-in reference locomotion arrival: brake normally to zero within the
+ // destination tolerance, without position snapping or a second mover.
+ // Existing Carry and legacy callers omit this limit and keep exact behavior.
+ const arrived=limits.arrivalToleranceM>0&&dist<=limits.arrivalToleranceM;
+ const speedLimit=arrived?0:Math.min(limits.maxSpeed,Math.sqrt(2*limits.braking*dist));
  const targetVx=dist>1e-8?dx/dist*speedLimit:0;
  const targetVy=dist>1e-8?dy/dist*speedLimit:0;
  const dvx=targetVx-player.vx,dvy=targetVy-player.vy,dv=Math.hypot(dvx,dvy);

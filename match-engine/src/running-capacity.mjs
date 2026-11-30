@@ -10,3 +10,13 @@ export function referenceRunningCapacity(intensity){
  if(!Object.hasOwn(RUNNING_REFERENCE,intensity))throw new TypeError('Unknown running intensity');
  return RUNNING_REFERENCE[intensity];
 }
+
+// A 2cm provisional destination tolerance avoids discrete 60Hz limit cycles.
+// This is an arrival criterion, not a displacement or a player attribute.
+export const REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M=0.02;
+export function referenceRunningLimits(intensity,baseLimits){
+ const c=referenceRunningCapacity(intensity);
+ return Object.freeze({...baseLimits,maxSpeed:c.maxSpeedMps,
+  acceleration:c.accelerationMps2,braking:c.brakingMps2,
+  arrivalToleranceM:REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M});
+}

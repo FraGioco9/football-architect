@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {RUNNING_INTENSITIES,referenceRunningCapacity} from '../src/running-capacity.mjs';
+import {RUNNING_INTENSITIES,referenceRunningCapacity,referenceRunningLimits,REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M} from '../src/running-capacity.mjs';
 import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {advanceFreePlayerKinematics,advancePlayerOrientation} from '../src/individual-kinematics.mjs';
 import {createPlayerMovement,PLAYER_DT,PLAYER_PITCH,PLAYER_RADIUS_M,
@@ -138,4 +138,53 @@ test('ME-886 LOC-01 canonical free mover attains each shared running capacity',(
   close(peak,local.maxSpeed);close(peakAcceleration,local.acceleration);close(peakBrake,local.braking);
   assert.ok(Math.abs(home.x-20)<.01);
  }
+});
+
+test('ME-886 LOC-02A reference running arrives at true rest without snapping',()=>{
+ for(const intensity of RUNNING_INTENSITIES){
+  const local=referenceRunningLimits(intensity,limits);
+  for(const [x,y] of [[20,0],[0.01,0],[0.03,0],[3,4],[-20,15]]){
+   let p={x:0,y:0,vx:0,vy:0},mirror={...p};
+   for(let tick=0;tick<1200;tick++){
+    const prev=p;
+    p=advanceFreePlayerKinematics(p,{x,y},local);
+    mirror=advanceFreePlayerKinematics(mirror,{x:-x,y},local);
+    close(p.x,-mirror.x);close(p.y,mirror.y);
+    close(p.vx,-mirror.vx);close(p.vy,mirror.vy);
+    close(p.x-prev.x,p.vx*local.dt);close(p.y-prev.y,p.vy*local.dt);
+    assert.ok(Math.hypot(p.vx,p.vy)<=local.maxSpeed+1e-8);
+    assert.ok(Math.hypot(p.vx-prev.vx,p.vy-prev.vy)<=
+     Math.max(local.acceleration,local.braking)*local.dt+1e-8);
+   }
+   assert.ok(Math.hypot(p.x-x,p.y-y)<=REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M+1e-8);
+   assert.equal(p.vx,0);assert.equal(p.vy,0);
+   for(let tick=0;tick<60;tick++)assert.deepEqual(advanceFreePlayerKinematics(p,{x,y},local),p);
+  }
+ }
+ for(const bad of [-1,NaN,Infinity,'0.02',null])
+  assert.throws(()=>advanceFreePlayerKinematics({x:0,y:0,vx:0,vy:0},{x:1,y:0},
+   {...limits,arrivalToleranceM:bad}),TypeError);
+});
+test('ME-886 LOC-02A intensity transitions and direction changes preserve inertia',()=>{
+ let p={x:-20,y:0,vx:0,vy:0},mirror={x:20,y:0,vx:0,vy:0},heading=0,mirrorHeading=Math.PI;
+ const sequence=[['sprint',20,0,180],['slow',20,0,120],['moderate',p.x,20,180],
+  ['sprint',-20,0,360],['slow',-20,0,480]];
+ for(const [intensity,x,y,ticks] of sequence){
+  const local=referenceRunningLimits(intensity,limits);
+  for(let tick=0;tick<ticks;tick++){
+   const prev=p,oldHeading=heading;
+   p=advanceFreePlayerKinematics(p,{x,y},local);
+   mirror=advanceFreePlayerKinematics(mirror,{x:-x,y},local);
+   heading=advancePlayerOrientation(heading,p.vx,p.vy,local);
+   mirrorHeading=advancePlayerOrientation(mirrorHeading,mirror.vx,mirror.vy,local);
+   close(p.x,-mirror.x);close(p.y,mirror.y);close(p.vx,-mirror.vx);close(p.vy,mirror.vy);
+   close(headingChange(heading,Math.PI-mirrorHeading),0,1e-7);
+   close(p.x-prev.x,p.vx*local.dt);close(p.y-prev.y,p.vy*local.dt);
+   assert.ok(Math.hypot(p.vx,p.vy)<=Math.max(local.maxSpeed,Math.hypot(prev.vx,prev.vy))+1e-8);
+   assert.ok(Math.hypot(p.vx-prev.vx,p.vy-prev.vy)<=Math.max(local.acceleration,local.braking)*local.dt+1e-8);
+   assert.ok(Math.abs(headingChange(heading,oldHeading))<=local.turnRate*local.dt+1e-8);
+  }
+ }
+ assert.ok(Math.hypot(p.x+20,p.y)<=REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M+1e-8);
+ assert.equal(p.vx,0);assert.equal(p.vy,0);
 });
