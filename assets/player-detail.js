@@ -509,7 +509,14 @@
   });
  }
  function ensurePlayerHistory(){
-  if(preview||!historyHost||!id||!player||state!=='ready')return;
+  if(preview||!historyHost||state==='loading')return;
+  if(!id||!player||state!=='ready'){
+   // The detail heading/status already explains the identity failure.
+   historyHost.querySelector('[data-player-contract-rows]').replaceChildren();
+   historyHost.querySelector('[data-player-contract-note]').hidden=true;
+   historyHost.setAttribute('aria-busy','false');
+   return;
+  }
   if(historyController){historyController.render();void historyController.load();return;}
   if(historyControllerPromise)return;
   historyControllerPromise=import('/assets/player-history.mjs').then(async module=>{

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {renderPlayerDetailPage} from '../tools/render-player-detail.mjs';
 import {historyWords,projectPlayerSignedContracts,createPlayerHistoryView} from '../assets/player-history.mjs';
 import {isAllowlistedPublicPath,planPublicFiles,publicRequestFile} from '../tools/publication-guard.mjs';
@@ -81,4 +82,21 @@ test('#579 contract-only History controller renders the unsupported state withou
  assert.equal(note.hidden,false);
  assert.deepEqual(rows.children,[]);
  assert.equal(headings[3].textContent,'Data della firma');
+});
+
+test('#579 failed or missing profile settles History without a contracts request',()=>{
+ const script=read('assets/player-detail.js');
+ const start=script.indexOf(' function ensurePlayerHistory(){');
+ const ensure=script.slice(start,script.indexOf(' function render(){',start));
+ for(const state of ['error','not-found']){
+  const rows={replaceChildren(){this.cleared=true;}},note={hidden:false};
+  const host={
+   querySelector(selector){return {'[data-player-contract-rows]':rows,'[data-player-contract-note]':note}[selector];},
+   setAttribute(key,value){this[key]=value;}
+  };
+  runInNewContext(ensure+';ensurePlayerHistory()',{preview:false,historyHost:host,id:42,player:null,state});
+  assert.equal(rows.cleared,true);
+  assert.equal(host['aria-busy'],'false');
+  assert.equal(note.hidden,true);
+ }
 });
