@@ -30,27 +30,26 @@
  const backdrop=doc.createElement('div');backdrop.className='shell-backdrop';backdrop.setAttribute('aria-hidden','true');sidebar.after(backdrop);
  function drawer(open,restore=true){
   const wasOpen=sidebar.hasAttribute('data-open');
-  // Blur the old surface while it is still interactive. Commit both inert
-  // states and visibility before focusing the destination; WebKit can
-  // otherwise deliver a delayed focus loss from the previous inert change.
+  // Move focus before making its previous container inert: otherwise the
+  // browser can clear the new focus asynchronously, especially on reopen.
   const focusControl=control=>{
    control.getBoundingClientRect();
    control.focus({preventScroll:true});
   };
   if(open){
-   if(workspace.contains(doc.activeElement))doc.activeElement.blur();
    sidebar.inert=false;
    sidebar.setAttribute('data-open','');menu.setAttribute('aria-expanded','true');
    sidebar.setAttribute('role','dialog');sidebar.setAttribute('aria-modal','true');
-   workspace.inert=true;
    focusControl(close);
+   if(workspace.contains(doc.activeElement))doc.activeElement.blur();
+   workspace.inert=true;
   }else{
-   if(phone.matches&&sidebar.contains(doc.activeElement))doc.activeElement.blur();
    workspace.inert=false;
+   if(wasOpen&&restore&&phone.matches)focusControl(menu);
+   if(phone.matches&&sidebar.contains(doc.activeElement))doc.activeElement.blur();
    sidebar.removeAttribute('data-open');menu.setAttribute('aria-expanded','false');
    sidebar.inert=phone.matches;
    sidebar.removeAttribute('role');sidebar.removeAttribute('aria-modal');
-   if(wasOpen&&restore&&phone.matches)focusControl(menu);
   }
  }
  menu.onclick=()=>drawer(true);close.onclick=backdrop.onclick=()=>drawer(false);

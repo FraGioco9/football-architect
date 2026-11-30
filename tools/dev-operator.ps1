@@ -55,7 +55,7 @@ $headers=@{Origin=$Origin}
 $auth=Invoke-RestMethod -Uri "$Origin/api/admin/session" -WebSession $Session -Headers $headers -MaximumRedirection 0 -TimeoutSec 90
 $headers['X-CSRF-Token']=$auth.csrfToken
 $state=Invoke-RestMethod -Uri $Endpoint -WebSession $Session -Headers $headers -MaximumRedirection 0 -TimeoutSec 310
-if($state.pool -cne 'dev-preview' -or $state.database -cne 'football-architect-dev' -or $state.source -cne $head){throw 'Unverified DEV operator target.'}
+if($state.pool -cne 'dev-preview' -or $state.database -cne 'football-conductor-dev' -or $state.source -cne $head){throw 'Unverified DEV operator target.'}
 if($Action -eq 'status'){$state|ConvertTo-Json -Depth 100;return}
 if(-not $state.schema.ready -or $state.foreignKeyViolations -ne 0){throw 'Preflight blocked. Do not migrate or correct data from this script.'}
 $data=[ordered]@{}
