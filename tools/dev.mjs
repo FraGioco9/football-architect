@@ -39,7 +39,7 @@ export function localDevPlan({platform=process.platform,execPath=process.execPat
 /** The approved, read-only verified Preview Worker. Never relay account cookies to
  * other .workers.dev tenants: a self-declared pool handshake is not ownership proof. */
 export const SHARED_PREVIEW_TARGET='https://preview.football-architect.workers.dev';
-export const CUSTOM_PREVIEW_TARGET='https://preview.footballconductor.com';
+export const CUSTOM_PREVIEW_TARGET='https://app.preview.footballconductor.com';
 /** Parse before starting any children; never fall back to a different database. */
 export function selectDevMode(flags=[]){
  if(flags.length===0)return {mode:'remote-d1',lanAddress:null};

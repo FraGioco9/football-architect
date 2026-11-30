@@ -300,8 +300,14 @@ try{
    assert.deepEqual(frame.position,before);assert.deepEqual(frame.search,search);
   }
   assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
-  await page.waitForLoadState('networkidle');
+  // Login consumes the skip-probe marker synchronously in its own deferred
+  // controller. Unrelated world requests need not become globally idle.
+  await page.waitForFunction(()=>document.readyState==='complete'&&
+   document.documentElement.dataset.accountReady==='true'&&
+   sessionStorage.getItem('fa:player:skip-login-session-probe:v1')===null);
+  assert.equal(sessionProbes,0,'Confirmed guest must not reissue the session GET on Login');
   await page.locator('#app-nav-profile').click();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(sessionProbes,0,'Clicking Sign in on Login must not probe or reload');
   assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
  }finally{await guest.close()}
