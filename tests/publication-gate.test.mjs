@@ -162,7 +162,7 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
     /publicationAuthorized!==false/,
     /actions\/upload-artifact@v4/,
     /app\.preview\.footballconductor\.com/,
-    /6a6c7803-56d3-4e7f-bd01-752d06a32341/
+    /49fd05a0-47c1-4861-a9ca-1852e2ab11a7/
    ])assert.match(source,required,"Cloudflare package gate missing: "+required);
    assert.doesNotMatch(source,/^  (?:push|workflow_dispatch|schedule|workflow_run|repository_dispatch):/m);
    assert.doesNotMatch(source,/secrets\.|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|--remote\b|npm.*wrangler.*deploy|npx.*wrangler.*deploy|\bwrangler\s+deploy\s+(?!.*--dry-run)/i);
@@ -180,7 +180,7 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
     /actions\/upload-artifact@v4/,/actions\/download-artifact@v4/,
     /app\.preview\.footballconductor\.com/,
     /e20c88bb42826f59efea469af0f82f96/,
-    /6a6c7803-56d3-4e7f-bd01-752d06a32341/,
+    /49fd05a0-47c1-4861-a9ca-1852e2ab11a7/,
     /CLOUDFLARE_PREVIEW_API_TOKEN/,/wrangler@4\.153\.0/,/c\.name!=='preview'/,
     /--no-autoconfig --keep-vars/,/Read-only same-origin smoke checks/
    ])assert.match(source,required,"Cloudflare manual release gate missing: "+required);
@@ -194,6 +194,8 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
    const release=publish.indexOf("Deploy only to existing DEV/Preview Worker");
    assert.ok(verify>=0&&token>verify&&release>verify,"Verify package integrity before credentials and release");
    assert.match(publish,/c\.d1_databases\[0\]\.database_id!==db/);
+   assert.match(publish,/c\.d1_databases\[0\]\.database_name!=='football-conductor-dev'/);
+   assert.doesNotMatch(source,/6a6c7803-56d3-4e7f-bd01-752d06a32341|football-architect-dev/);
    assert.match(publish,/c\.assets\?\.run_worker_first!==true/);
    assert.match(publish,/\/api\/environment \/api\/world \/api\/players \/account\/login \/players/);
    assert.match(publish,/\/api\/player\/session \/api\/player\/permissions/);

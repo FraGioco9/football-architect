@@ -73,7 +73,7 @@ jobs:
             --source-sha "$EXPECTED_SHA" \
             --output "$PACKAGE_DIR" \
             --account-id e20c88bb42826f59efea469af0f82f96 \
-            --database-id 6a6c7803-56d3-4e7f-bd01-752d06a32341 \
+            --database-id 49fd05a0-47c1-4861-a9ca-1852e2ab11a7 \
             --origin "$PREVIEW_ORIGIN"
           node --experimental-strip-types --input-type=module <<'NODE'
           import {verifyPreviewPackage} from './backend/tools/prepare-preview.mts';
@@ -125,7 +125,7 @@ jobs:
           list();
           const m=JSON.parse(readFileSync(join(root,'manifest.json'),'utf8'));
           const c=JSON.parse(readFileSync(join(root,'wrangler.json'),'utf8'));
-          const db='6a6c7803-56d3-4e7f-bd01-752d06a32341';
+          const db='49fd05a0-47c1-4861-a9ca-1852e2ab11a7';
           if(m.schemaVersion!==1||m.sourceSha!==process.env.EXPECTED_SHA||!Array.isArray(m.files)||m.files.length<20||m.pool!=='dev-preview'||m.publicationAuthorized!==false||m.origin!==process.env.PREVIEW_ORIGIN)throw Error('Manifest mismatch');
           if(m.target?.accountId!==process.env.CLOUDFLARE_ACCOUNT_ID||m.target?.databaseId!==db)throw Error('Cloudflare target mismatch');
           if(JSON.stringify(actual.filter(p=>p!=='manifest.json').sort())!==JSON.stringify(m.files.map(x=>x.path).sort()))throw Error('Inventory mismatch');
@@ -136,7 +136,7 @@ jobs:
           }
           if(c.name!=='preview'||c.account_id!==process.env.CLOUDFLARE_ACCOUNT_ID||c.main!=='./bundle/preview.js'||c.no_bundle!==true||c.workers_dev!==false||c.preview_urls!==false)throw Error('Wrong Worker name');
           if(c.vars?.PLAYER_MODE!=='preview'||c.vars?.PLAYER_ORIGIN!==process.env.PREVIEW_ORIGIN||c.vars?.PLAYER_TRUSTED_SOURCE!=='cloudflare'||c.vars?.PREVIEW_SOURCE_SHA!==process.env.EXPECTED_SHA)throw Error('Wrong runtime origin');
-          if(c.d1_databases?.length!==1||c.d1_databases[0].binding!=='DB'||c.d1_databases[0].database_id!==db)throw Error('Wrong D1 binding');
+          if(c.d1_databases?.length!==1||c.d1_databases[0].binding!=='DB'||c.d1_databases[0].database_id!==db||c.d1_databases[0].database_name!=='football-conductor-dev')throw Error('Wrong D1 binding');
           if(c.assets?.binding!=='ASSETS'||c.assets?.run_worker_first!==true||c.assets?.directory!=='./assets')throw Error('Missing same-origin assets');
           if(!actual.includes('bundle/preview.js')||!actual.includes('assets/account/login/index.html')||!actual.includes('assets/players/index.html'))throw Error('Missing app');
           console.log('Verified immutable package, nonproduction Worker, D1 and frontend');

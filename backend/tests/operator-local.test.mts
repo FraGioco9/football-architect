@@ -184,7 +184,7 @@ function global:Invoke-RestMethod {
  if($Headers['Origin'] -cne 'http://app.localhost:2000' -or $Headers['X-CSRF-Token'] -cne 'synthetic-csrf' -or $MaximumRedirection -ne 0){throw 'unexpected headers'}
  if($Method -ne 'Post'){
   $global:FA791TestState.Gets++
-  return @{pool='dev-preview';database='football-architect-dev';source=$global:FA791TestState.SourceSha;schema=@{ready=$global:FA791TestState.Ready};foreignKeyViolations=0;world=@{generation=$global:FA791TestState.Gen;seasonNumber=$global:FA791TestState.Season;day=$global:FA791TestState.Day}}
+  return @{pool='dev-preview';database='football-conductor-dev';source=$global:FA791TestState.SourceSha;schema=@{ready=$global:FA791TestState.Ready};foreignKeyViolations=0;world=@{generation=$global:FA791TestState.Gen;seasonNumber=$global:FA791TestState.Season;day=$global:FA791TestState.Day}}
  }
  $global:FA791TestState.Posts++
  $request=$Body|ConvertFrom-Json
