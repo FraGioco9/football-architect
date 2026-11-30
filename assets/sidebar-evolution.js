@@ -65,6 +65,12 @@ if(document.getElementById('shell-menu')){
    cancelKeyboardRecovery();
    keyboardDestination=control===menu?close:menu;
    keyboardMode();
+   // Release focus on the departing surface before the inline drawer owner
+   // changes inert. Otherwise the browser can asynchronously invalidate
+   // focus on the new surface even after focus() initially succeeded.
+   const previous=document.activeElement;
+   if(previous===control||control===close&&sidebar.contains(previous))
+    previous.blur();
    control.click();
    keyboardMode();
    recoverKeyboardDestination();
@@ -131,9 +137,9 @@ if(document.getElementById('shell-menu')){
   // committed. Explicitly include Close in the tab order and recover focus
   // after paint without stealing an in-drawer Tab move.
   if(close)close.tabIndex=0;
-  const ensureDrawerFocus=(initial=false)=>{
+  const ensureDrawerFocus=()=>{
    if(!sidebar.hasAttribute('data-open')||!close)return;
-   if(document.activeElement!==close&&(initial||!sidebar.contains(document.activeElement)))close.focus({preventScroll:true});
+   if(document.activeElement!==close&&!sidebar.contains(document.activeElement))close.focus({preventScroll:true});
    paintKeyboardRing();
   };
   let firstFrame=0,secondFrame=0;
@@ -157,7 +163,7 @@ if(document.getElementById('shell-menu')){
    sidebar.toggleAttribute('data-drawer-entered',immediate);
    // Even reduced-motion openings need post-render focus recovery;
    // only the slide itself is skipped.
-   sidebar.getBoundingClientRect();ensureDrawerFocus(root.hasAttribute('data-shell-keyboard-focus'));recoverKeyboardDestination();
+   sidebar.getBoundingClientRect();ensureDrawerFocus();recoverKeyboardDestination();
    firstFrame=requestAnimationFrame(()=>{
     if(!sidebar.hasAttribute('data-open'))return;
     if(immediate)ensureDrawerFocus();

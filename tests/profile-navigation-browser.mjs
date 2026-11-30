@@ -419,13 +419,15 @@ try{
   const visibleKeyboardRing=async selector=>{
    try{
     await page.waitForFunction(async selector=>{
-      // Require stable real focus, attribute AND visible outline across
-      // consecutive rendered frames, not a transient pre-inert snapshot.
-      for(let frame=0;frame<3;frame++){
+      // Require uninterrupted real focus, attribute and outline over a
+      // full 700 ms rendered window, beyond the 600 ms recovery deadline.
+      // Never pass on a transient focus transfer or force focus in the test.
+      const start=performance.now();
+      do{
        await new Promise(resolve=>requestAnimationFrame(resolve));
        const el=document.querySelector(selector);
        if(!el||document.activeElement!==el||el.getAttribute('data-shell-keyboard-ring')!==''||getComputedStyle(el).outlineStyle==='none'||parseFloat(getComputedStyle(el).outlineWidth)<2)return false;
-      }
+      }while(performance.now()-start<700);
       return true;
      },selector);
    }catch(error){
@@ -439,7 +441,6 @@ try{
    }
   };
   await visibleKeyboardRing('#shell-sidebar .shell-close');
-  assert.equal(await close.getAttribute('data-shell-keyboard-ring'),'');
   await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
   await visibleKeyboardRing('#shell-menu');
   // Space must retain native button activation and keyboard focus.
