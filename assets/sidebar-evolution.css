@@ -3,8 +3,8 @@
 
 /* Match the existing sidebar link hover; no submenu-specific movement. */
 .nav01-children a{transition:background-color 150ms ease,color 150ms ease}
-.nav01-children a:not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{background:#1b3838;color:#e5f5ed}
-html[data-theme="light"] .nav01-children a:not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{background:#EAF2ED;color:#17664E}
+@media(min-width:721px) and (hover:hover) and (pointer:fine){.nav01-children a:not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{background:#1b3838;color:#e5f5ed}}
+@media(min-width:721px) and (hover:hover) and (pointer:fine){html[data-theme="light"] .nav01-children a:not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{background:#EAF2ED;color:#17664E}}
 @media(prefers-reduced-motion:reduce){.nav01-children a{transition:none}}
 
 
@@ -90,10 +90,12 @@ html[data-theme="light"] .fa-shell-sidebar[data-club-colors]{
 /* Overlay the actual club gradient, rather than replacing it with a nearly
    identical primary tint. The foreground contrast works on either theme,
    including white, black and near-identical crest palettes. */
+@media(min-width:721px) and (hover:hover) and (pointer:fine){
 html .fa-shell-sidebar[data-club-colors] :is(.fa-shell-link,.nav01-children a):not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{
  background:color-mix(in srgb,var(--text) 18%,transparent);
  color:var(--text)!important;
  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 30%,transparent)
+}
 }
 html .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-active{
  background:linear-gradient(90deg,color-mix(in srgb,var(--club-primary) 26%,var(--surface)),color-mix(in srgb,var(--club-secondary) 26%,var(--surface)));
@@ -118,3 +120,12 @@ html .fa-shell-topbar[data-club-colors] .fa-shell-link{color:var(--text)!importa
 
 /* Avoid the platform tap highlight flashing over custom navigation states. */
 .fa-shell-sidebar :is(a,button){-webkit-tap-highlight-color:transparent}
+
+/* #824: touch scrolling must not leave sticky hover or native tap rectangles.
+   Keep the route's selected appearance and keyboard-only focus indication. */
+@media(max-width:720px){
+ #shell-menu,.shell-close{ -webkit-tap-highlight-color:transparent; background:transparent;box-shadow:none;border:0 }
+ #shell-menu:focus:not(:focus-visible),.shell-close:focus:not(:focus-visible){outline:none}
+ html[data-shell-pointer-focus] #shell-menu:focus,html[data-shell-pointer-focus] #shell-sidebar :is(a,button):focus{outline:none}
+ #shell-sidebar .fa-shell-nav{-webkit-user-select:none;user-select:none}
+}

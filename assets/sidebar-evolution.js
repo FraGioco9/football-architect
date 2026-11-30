@@ -3,6 +3,16 @@
 // #581: World History is a primary World link (same icon, height and active style
 // as Competitions). Existing checked-in pages receive it once; generated History
 // ships it in the initial navigation so there is no page-specific blank slot.
+// The drawer deliberately moves focus on open/close. On touch browsers that
+// programmatic focus can inherit :focus-visible from the previous element.
+// Track input modality without changing focus, selection or native scrolling.
+if(document.getElementById('shell-menu')){
+ const root=document.documentElement;
+ document.addEventListener('pointerdown',()=>root.setAttribute('data-shell-pointer-focus',''),true);
+ document.addEventListener('keydown',event=>{
+  if(!['Shift','Control','Alt','Meta'].includes(event.key))root.removeAttribute('data-shell-pointer-focus');
+ },true);
+}
 const historyChildren=nav.querySelector('#nav01-children');
 let historyLink=nav.querySelector('[data-nav01-history]');
 // The normal generated shell already contains History. Only repair legacy shells;

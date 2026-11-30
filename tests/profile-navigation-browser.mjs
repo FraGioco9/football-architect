@@ -337,6 +337,51 @@ try{
    checks++;
   }
  }finally{await clubHover.close()}
+ // Touch drawer: no pointer highlight, including programmatic focus transfer,
+ // mobile scrolling and club-themed links. Keyboard focus remains visible.
+ const touchDrawer=await browser.newContext({viewport:{width:390,height:360},hasTouch:true,isMobile:true});
+ try{
+  const page=await touchDrawer.newPage();
+  await page.goto('http://app.localhost:2000/dashboard');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const drawer=page.locator('#shell-sidebar'),menu=page.locator('#shell-menu'),close=drawer.locator('.shell-close');
+  const inactive=drawer.locator('[data-nav01-clubs]'),selected=drawer.locator('#app-nav-dashboard');
+  const appearance=el=>el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundColor,s.backgroundImage,s.boxShadow,s.color,s.outlineStyle]});
+  const noBox=async el=>{
+   const style=await el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundColor,s.boxShadow,s.outlineStyle,s.webkitTapHighlightColor]});
+   assert.deepEqual(style.slice(0,3),['rgba(0, 0, 0, 0)','none','none']);
+   assert.equal(style[3],'rgba(0, 0, 0, 0)');
+  };
+  await menu.tap();await drawer.waitFor({state:'visible'});
+  await noBox(close);
+  for(const theme of ['dark','light'])for(const club of [false,true]){
+   await page.evaluate(({theme,club})=>{
+    document.documentElement.dataset.theme=theme;
+    const sidebar=document.getElementById('shell-sidebar');
+    sidebar.toggleAttribute('data-club-colors',club);
+    sidebar.style.setProperty('--club-primary','#B51B35');
+    sidebar.style.setProperty('--club-secondary','#F0C433');
+   },{theme,club});
+   const idle=await appearance(inactive),active=await appearance(selected);
+   await inactive.hover();
+   assert.deepEqual(await appearance(inactive),idle,'Mobile links must not show hover');
+   await drawer.locator('.fa-shell-nav').evaluate(n=>{n.scrollTop=n.scrollHeight});
+   assert.ok(await drawer.locator('.fa-shell-nav').evaluate(n=>n.scrollTop>0),'Drawer must be scrollable');
+   assert.deepEqual(await appearance(inactive),idle,'Scrolling must not highlight a link');
+   assert.deepEqual(await appearance(selected),active,'Scrolling preserves the current route');
+   await drawer.locator('.fa-shell-nav').evaluate(n=>{n.scrollTop=0});
+   await page.mouse.move(380,0);
+   checks++;
+  }
+  await close.tap();await drawer.waitFor({state:'hidden'});await noBox(menu);
+  await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');
+  assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
+  assert.notEqual(await menu.evaluate(n=>getComputedStyle(n).outlineStyle),'none','Keyboard focus must remain visible');
+  await page.keyboard.press('Enter');await drawer.waitFor({state:'visible'});
+  assert.equal(await close.evaluate(n=>document.activeElement===n),true);
+  assert.notEqual(await close.evaluate(n=>getComputedStyle(n).outlineStyle),'none');
+  await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+ }finally{await touchDrawer.close()}
  // Mobile cross-page navigation retains the drawer while the new document
  // is pending; same-page clicks do not reload the document.
  const drawerNavigation=await browser.newContext({viewport:{width:390,height:844}});
