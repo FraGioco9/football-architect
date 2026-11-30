@@ -85,6 +85,10 @@ function recordPerformedActions(frame){
  const tbody=byId('me-performed-rows'),selected=byId('me-performed-player').value;
  for(const event of events){
   if(!ids.includes(event.id)||typeof event.kind!=='string')continue;
+  // Carry exercises show confirmed actions only. The common engine still
+  // records every physical START; a delayed solver confirmation appears
+  // once as Carry at its original contact tick, never as a temporary row.
+  if(activeScene.id==='carry-solo'&&event.kind==='ball-contact')continue;
   const eventTick=event.contactStartTick??tick;
   const key=eventTick+'|'+event.id+'|'+event.kind;
   if(performedActionKeys.has(key))continue;

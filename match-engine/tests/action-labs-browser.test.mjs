@@ -164,7 +164,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   assert.ok(actionLog.carry.some(x=>x.action==='carry'));
   assert.equal(Number(flat.values[2]),actionLog.carry.filter(x=>x.action==='carry').length,
    'Carry-specific Diagnostics and performed actions must count the same confirmed native touches');
-  assert.ok(actionLog.carry.every(x=>x.player==='away-10'&&['carry','ball-contact'].includes(x.action)));
+  assert.ok(actionLog.carry.every(x=>x.player==='away-10'&&x.action==='carry'));
    assert.equal(new Set(actionLog.carry.map(x=>x.tick+'|'+x.player+'|'+x.action)).size,actionLog.carry.length);
   assert.deepEqual(actionLog.start,[]);assert.equal(actionLog.options.length,3);
   assert.ok(actionLog.all.some(x=>x.action==='pass'));
@@ -180,26 +180,45 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
 
   // The current LAB owns the Actions table; archive deliberately does not.
   // Check all six current phase/side cases before navigating to the archive.
-  for(const phase of ['control','moderate','sprint'])for(const side of ['home','away']){
+  const carryCases=['control','moderate','sprint'].flatMap(phase=>['home','away'].map(side=>({phase,side,variant:0})));
+  // Control HOME 02 has confirmed solver-only touches without an applied
+  // impulse. It must still show Carry, with no provisional contact rows.
+  carryCases.push({phase:'control',side:'home',variant:1});
+  for(const {phase,side,variant} of carryCases){
    const chosen=await evalJs(`(()=>{const el=id=>document.getElementById(id);
     el('preset-trigger').click();
     el('preset-options').querySelector('[data-value="action:carry-solo:${phase}"]').click();
     el('me-inline-side-trigger').click();
     el('me-inline-side-options').querySelector('[data-value="${side}"]').click();
+    for(let n=0;n<${variant};n++)el('me-inline-variant-next').click();
     el('me-observation-details').open=true;
     const sample=()=>({tick:el('tick').textContent,variation:el('me-inline-variant-display').textContent,
      label:el('preset-value').textContent,side:el('me-inline-side').value,
      metrics:Array.from(el('me-active-metrics').querySelectorAll('dd'),x=>x.textContent),
      performed:Array.from(el('me-performed-rows').rows,x=>({player:x.dataset.player,tick:Number(x.dataset.tick),kind:x.dataset.action}))});
-    for(let n=0;n<120;n++)el('step').click();
+    const transient=[],seen=new Map();let lastCount=0;
+    for(let n=0;n<120;n++){
+     el('step').click();
+     const current=sample();
+     const rows=current.performed;
+     const count=Number(current.metrics[2]);
+     if(rows.some(e=>e.kind!=='carry')||rows.length!==count||count<lastCount)transient.push({tick:n+1,rows,count});
+     for(const row of rows){
+      const key=row.player+'|'+row.tick;
+      if(seen.has(key)&&seen.get(key)!==row.kind)transient.push({tick:n+1,row,previous:seen.get(key)});
+      seen.set(key,row.kind);
+     }
+     lastCount=count;
+    }
     const before=sample();el('reset').click();const reset=sample();
-    el('me-observation-details').open=false;return {before,reset};
+    el('me-observation-details').open=false;return {before,reset,transient};
    })()`);
    const carries=chosen.before.performed.filter(e=>e.kind==='carry');
    assert.equal(chosen.before.label,'Carry · '+phase[0].toUpperCase()+phase.slice(1));
-   assert.equal(chosen.before.side,side);assert.equal(chosen.before.variation,'01 / 30');
+   assert.equal(chosen.before.side,side);assert.equal(chosen.before.variation,String(variant+1).padStart(2,'0')+' / 30');
    assert.match(chosen.before.tick,/^Tick 120 /);
    assert.equal(chosen.before.metrics.length,6,JSON.stringify(chosen));
+   assert.deepEqual(chosen.transient,[],'No provisional contact rows, label changes or counter disagreement at any tick');
    assert.ok(carries.length>0,'real effective touches in '+phase+' '+side+' '+JSON.stringify(chosen));
    assert.equal(Number(chosen.before.metrics[2]),carries.length,JSON.stringify(chosen));
    assert.equal(new Set(carries.map(e=>e.player+'|'+e.tick)).size,carries.length);
@@ -207,7 +226,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    assert.match(chosen.reset.tick,/^Tick 0 /);
    assert.equal(chosen.reset.performed.length,0);
    assert.equal(Number(chosen.reset.metrics[2]),0,JSON.stringify(chosen));
-   console.log('ME_628_CURRENT_CARRY_RECONCILIATION '+JSON.stringify({phase,side,...chosen}));
+   console.log('ME_628_CURRENT_CARRY_RECONCILIATION '+JSON.stringify({phase,side,variant,...chosen}));
   }
   // AERIAL-02B: exercise the actual active selector, original head action,
   // step progression and reset/replay on both sides and all three geometries.
