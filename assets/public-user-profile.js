@@ -13,7 +13,7 @@
  const render=()=>{
   const copy=copies[document.documentElement.lang]||copies.en;
   const name=state==='ready'?username:copy[0];
-  document.title=name+' — Football Architect';
+  document.title=name+' — Football Conductor';
   heading.setAttribute('aria-label',name);
   if(state==='loading'){status.textContent='';return;}
   heading.textContent=name;

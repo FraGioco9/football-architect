@@ -117,7 +117,7 @@
   }
   const slot=find('[data-match-competition-logo]');if(!slot)return;
   // Brand assets are keyed by immutable public competition IDs.
-  // Do not request an unapproved path or show an unrelated Football Architect logo.
+  // Do not request an unapproved path or show an unrelated Football Conductor logo.
   const intended=theme.logoAsset?'/'+theme.logoAsset:'';
   if(slot.dataset.matchLogoPath===intended)return;
   slot.dataset.matchLogoPath=intended;
@@ -470,7 +470,7 @@
   if(errorKind){
    root.dataset.matchLoad=errorKind==='missing'?'missing':'unavailable';
    const feedback=find('[data-match-feedback]');if(feedback){feedback.hidden=false;feedback.textContent=errorKind==='missing'?tr.notFound:tr.error}
-   document.title=tr.match+' — Football Architect';return;
+   document.title=tr.match+' — Football Conductor';return;
   }
   const pitch=find('[data-match-pitch]');if(pitch)pitch.setAttribute('aria-label',tr.pitch);
   // Do not fill unknown participants or metadata before the verified match arrives.
@@ -501,7 +501,7 @@
    const score=find('[data-match-'+side+'-score]');
    if(score)score.setAttribute('aria-hidden',String(!validScore));
   }
-  showTeam('home');showTeam('away');document.title=tr.match+' — Football Architect';
+  showTeam('home');showTeam('away');document.title=tr.match+' — Football Conductor';
  }
 
  function validMatch(item){

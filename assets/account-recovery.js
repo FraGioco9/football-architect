@@ -13,7 +13,7 @@ ui.bind(locale=>{
  for(const [id,n] of [['heading',0],['email-label',1],['request-button',2],['password-label',3],['complete-button',4],['signin-link',5]]){
   const node=document.getElementById(id);node.textContent=node.disabled&&node.tagName==='BUTTON'?t[11]:t[n];
  }
- document.title=t[0]+' — Football Architect';
+ document.title=t[0]+' — Football Conductor';
 });
 const url=new URL(location.href),token=url.searchParams.get('token'),valid=!!token&&/^[a-f0-9]{64}$/.test(token);
 // Remove the one-time secret immediately, even when the link is malformed.
