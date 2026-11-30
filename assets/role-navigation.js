@@ -86,6 +86,7 @@
   doc.querySelectorAll('[data-future-nav]').forEach(node=>node.remove());
   if(v?.signedIn){
    const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · $ARC',null,'wallet');
+   wallet.lastElementChild.textContent='$ARC';
    for(const el of [inbox,wallet]){el.dataset.futureNav='';el.title=w[11]}
    sidebar.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items')?.prepend(inbox);
    account?.before(wallet);
