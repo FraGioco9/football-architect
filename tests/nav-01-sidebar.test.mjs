@@ -181,6 +181,5 @@ test('#581: World History shares the stable first-paint sidebar on every generat
  for(const label of ['History','Geschichte','Historia','Histoire','Storia'])
   assert.ok(bootstrap.includes("'"+label+"'"),'first paint includes translation '+label);
  const css=readFileSync(new URL('../assets/sidebar-evolution.css',import.meta.url),'utf8');
- assert.match(css,/@media\(max-width:720px\)\{\.nav01-expand,\.nav01-children\{display:none!important\}\}/,
-  'mobile hides only the expandable submenu, not the primary History link');
+ assert.match(css,/#shell-sidebar \.nav01-expand\{display:inline-flex\}/,'phone drawer exposes the competition submenu');
 });

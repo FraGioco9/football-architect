@@ -72,6 +72,24 @@ async function visit(profile,path,verify){
  }finally{await context.close()}
 }
 try{
+ await visit(profiles[1],'/settings',async page=>{
+  await page.locator('.fa-dev-widget-button').click();
+  const select=page.locator('[data-dev-control="navigation-preview"]');
+  const names=await select.locator('option').evaluateAll(options=>options.map(option=>option.value));
+  assert.equal(names.length,10);
+  for(const mode of names){
+   await select.selectOption(mode);
+   const items=page.locator('[data-shell-club-menu] .fa-shell-link');
+   const president=mode.includes('President'),coach=mode.includes('Coach');
+   assert.equal(await items.count(),president?5:coach?3:0,mode);
+   if(president&&!coach){
+    const distinct=page.locator('[data-dev-control="navigation-distinct-coach"]');
+    await distinct.check();assert.equal(await items.count(),3);await distinct.uncheck();
+   }
+  }
+  await select.selectOption('Default');
+  assert.equal(await page.locator('[data-future-nav]').count(),0);
+ });
  await verifyMatchesDirectory(browser);
  await verifyPlayerMatchesNetwork(browser,{engine});
  if(engine==='webkit')checks.push({scope:'Competition player Stats',cases:await verifyCompetitionPlayerStats(browser,{engine})});

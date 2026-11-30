@@ -21,7 +21,8 @@ test('Transfers route, generator and public artifact are canonical',()=>{
  assert.match(html,/src="\/assets\/transfers-page\.mjs"/);
  const players=read('players/index.html');
  const content=read('templates/transfers-content.html');
- assert.doesNotMatch(players, /fa-transfers-from-players|href="\/transfers"/);
+ assert.match(players, /href="\/transfers" data-shell-word="transfers"/);
+ assert.doesNotMatch(players.split('<main')[1], /fa-transfers-from-players|href="\/transfers"/);
  assert.doesNotMatch(content, /href="\/players"|data-transfers-text="directory"/);
  assert.doesNotMatch(html, /fa-transfers-directory-link|data-transfers-text="directory"/);
  assert.doesNotMatch(html, /const onPlayers=path==='\/transfers'/);

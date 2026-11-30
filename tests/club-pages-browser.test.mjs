@@ -65,7 +65,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
    if(!allowed.has(file)||(refuseCrests&&file.startsWith('assets/clubs/')))throw Error('Not public');
    if(file==='clubs/_shared/identity.json'&&manifestMode!=='ok'){if(manifestMode==='bad-json'){res.writeHead(200,{'Content-Type':'application/json'});res.end('{invalid');}else{res.writeHead(503);res.end('Unavailable')}return;}
    const send=()=>{res.writeHead(200,{'Content-Type':mime[extname(file)]});res.end(readFileSync(join(artifact,file)));};
-   if(holdDeferred&&file.endsWith('.js')&&file!=='assets/theme.js')deferredResponses.push(send);else send();
+   if(holdDeferred&&file.endsWith('.js')&&!['assets/theme.js','assets/role-navigation.js'].includes(file))deferredResponses.push(send);else send();
   }catch{res.writeHead(404);res.end()}
  });
  const router=createPreviewServer();let devManifestDelay=0;

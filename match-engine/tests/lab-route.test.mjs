@@ -250,7 +250,7 @@ test('Lab sidebar preserves every canonical section and link, adding only Develo
   assert.equal(aside.replace(development,''),canonical,'existing sidebar bytes must not change');
   assert.equal((aside.match(/data-me-dev-link/g)||[]).length,1,'exactly one DEV page link');
   assert.equal(addDevelopmentToAppHtml(augmented),augmented,'idempotent injection');
-  const template='<main>before</main><!-- ME-01_CANONICAL_SIDEBAR --><main>after</main>';
+  const template='<main>before</main><!-- ME-01_CANONICAL_SIDEBAR --><header class="fa-shell-topbar"></header><main>after</main>';
   const lab=renderMatchEngineLab(template,source);
   assert.match(lab,/data-me-dev-link aria-current="page"/);
   assert.doesNotMatch(lab,/class="fa-shell-link is-active" id="app-nav-dashboard"/);

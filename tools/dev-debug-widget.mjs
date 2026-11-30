@@ -220,7 +220,7 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
    row.append(element("span","",control.label));
    const select=element("select");select.dataset.devControl=control.id;
    for(const option of control.options||[]){
-    const item=element("option","",String(option));item.value=String(option);select.append(item);
+    const item=element("option","",control.optionLabel?.(option)??String(option));item.value=String(option);select.append(item);
    }
    select.value=String(typeof control.value==="function"?control.value():control.value);
    select.dataset.previous=select.value;

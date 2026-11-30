@@ -30,7 +30,7 @@ try{
    const profile=page.locator('#app-nav-profile');await profile.waitFor();
    assert.equal(await profile.evaluate(el=>el.closest('header')!==null),true);
    assert.equal(new URL(await page.locator('.app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
-   if(language==='en')assert.equal(new URL(await profile.getAttribute('href')).searchParams.has('lang'),false);
+   if(language==='en')assert.equal(new URL(await profile.getAttribute('href'),page.url()).searchParams.has('lang'),false);
    assert.equal(await page.locator('.fa-shell-nav #app-nav-profile').count(),0);
    assert.equal(sessions,0,'Public page load does not probe player session');
    await profile.click();

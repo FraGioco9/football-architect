@@ -75,8 +75,13 @@ export function renderMatchEngineLab(html, canonicalAppPage) {
   aside = aside.replace('class="fa-shell-link" href="/dev/match-engine" data-me-dev-link',
     'class="fa-shell-link is-active" href="/dev/match-engine" data-me-dev-link aria-current="page"');
   if (!aside.includes('data-me-dev-link aria-current="page"')) throw new Error('Lab active state missing');
-  const menu=canonicalAppPage.match(/<button [^>]*id="shell-menu"[\s\S]*?<\/button>/)?.[0]||'';
-  return html.replace(PLACEHOLDER, aside).replace('<header class="fa-shell-topbar">','<header class="fa-shell-topbar">'+menu).replace('</header>','</header><script src="/assets/role-navigation.js"></script>');
+  const header=canonicalAppPage.match(/<header class="fa-shell-topbar">[\s\S]*?<\/header>/)?.[0];
+  const search=canonicalAppPage.match(/<dialog id="app-search-dialog"[\s\S]*?<\/dialog>/)?.[0];
+  if(!header||!search)throw Error('Canonical header or search dialog missing');
+  return html.replace(PLACEHOLDER,aside)
+    .replace(/<header class="fa-shell-topbar">[\s\S]*?<\/header>/,header)
+    .replace('</body>',search+'\n</body>')
+    .replace('</head>','<script defer src="/assets/app-search.js"></script>\n</head>');
 }
 
 export function labFirstPaintBootstrap(canonicalSource) {
