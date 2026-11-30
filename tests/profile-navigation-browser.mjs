@@ -48,6 +48,11 @@ try{
     }
     await page.locator('#protected[aria-busy=false]').waitFor();
     assert.equal(sessions,1,'Account performs one authoritative session GET');
+    const accountIcon=page.locator('#app-nav-profile svg');
+    assert.equal(await accountIcon.locator('circle').count(),2);
+    assert.equal(await accountIcon.locator('circle').first().getAttribute('r'),'9.5');
+    assert.equal(await accountIcon.getAttribute('width'),'18');
+    assert.equal(await accountIcon.getAttribute('height'),'18');
     assert.deepEqual(sessionOrigins,['/account']);
     await page.locator('#app-nav-profile').click();
     assert.equal(sessions,1,'clicking current Account does not reload or probe');
