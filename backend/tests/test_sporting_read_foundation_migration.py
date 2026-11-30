@@ -14,7 +14,7 @@ class SportingReadFoundation(unittest.TestCase):
         self.db = sqlite3.connect(":memory:")
         self.db.execute("PRAGMA foreign_keys=ON")
         for filename in (
-            "0001_world.sql", "0005_admin_calendar_events.sql",
+            "0001_world.sql", "0002_season_artifacts.sql", "0005_admin_calendar_events.sql",
             "0007_season_archives.sql", "0008_archive_reset_guard.sql",
             "0011_end_season_admin_events.sql", "0012_season_archive_summaries.sql",
         ):
@@ -182,6 +182,38 @@ class SportingReadFoundation(unittest.TestCase):
         self.db.execute("UPDATE world_state SET generation=?,season_number=0,day=0,revision=0,phase='unstarted'", (NEW_GEN,))
         self.db.execute("DELETE FROM player_retirement_seasons")
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM generated_players").fetchone()[0], 1)
+
+    def test_active_prefix_requires_committed_publication_and_blocks_late_receipts(self):
+        season = 50
+        self.db.execute("INSERT INTO seasons VALUES(?,?,?,?,?,1)", (season, GEN, HASH, HASH, "{}"))
+        self.db.execute("INSERT INTO season_calendars VALUES(?,?,?,?,?,1)", (season, "initial-leagues-v2", HASH, "{}", "generated"))
+        self.db.execute("UPDATE world_state SET season_number=?,day=13,phase='active',revision=9", (season,))
+        self.match(1, season, [7], [8])
+        for day in range(1,14):
+            body = json.dumps(dict(schemaVersion=2,simulationVersion="temporary-lineup-v1",season=season,generation=GEN,day=day,calendarHash=HASH,
+                results=[dict(matchId=1,receiptHash=HASH)] if day==13 else []))
+            self.db.execute("INSERT INTO season_lineup_day_outcomes VALUES(?,?,?,?,?,?,?,1)", (season,GEN,day,HASH,"temporary-lineup-v1",HASH,body))
+        args = (GEN,season,13,HASH,HASH,1,9,"prefix-op")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO season_player_read_prefixes VALUES(?,?,?,?,?,?,?,?)", args)
+        outcome = json.dumps(dict(operationId="prefix-op",world=dict(generation=GEN,seasonNumber=season,day=13,phase="active",revision=9)))
+        self.db.execute("""INSERT INTO admin_operations
+            (id,generation,idempotency_key,request_hash,account_id,command,expected_revision,resulting_revision,outcome_json,created_at)
+            VALUES('prefix-op',?,'prefix-test',?,'owner','advance-season-v1',8,9,?,1)""", (GEN,HASH,outcome))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO season_player_read_prefixes VALUES(?,?,?,?,?,?,?,?)", (GEN,season,13,HASH,HASH,0,9,"prefix-op"))
+        self.db.execute("INSERT INTO season_player_read_prefixes VALUES(?,?,?,?,?,?,?,?)", args)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.match(2,season,[7],[])
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE season_player_read_prefixes SET days_hash=?", ("d"*64,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM season_player_read_prefixes")
+        self.db.execute("INSERT INTO world_reset_permits VALUES(?,?)", (GEN,"d"*36))
+        self.db.execute("UPDATE world_state SET generation=?,season_number=0,day=0,revision=0,phase='unstarted'", (NEW_GEN,))
+        self.db.execute("DELETE FROM season_player_read_prefixes")
+        self.db.execute("DELETE FROM match_lineup_result_receipts")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM season_player_read_prefixes").fetchone()[0],0)
 
 if __name__ == "__main__":
     unittest.main()

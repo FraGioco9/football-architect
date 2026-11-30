@@ -180,3 +180,21 @@ describe('#841 indexed long-career contracts (synthetic read rows, not a live se
   expect(()=>assertViewedSeason(world,{...world,seasonNumber:2,phase:'active',day:13})).toThrow(/stale_world/);
  });
 });
+
+describe('#841 retirement uncertainty and future-season scope',()=>{
+ it('retains actual appearances and explicitly marks uncertain later zero seasons, without guessing retirement',async()=>{
+  const {flagUncertainRetirementSeasons}=await import('../src/public-sporting-read-lineup-v1.ts');
+  const row=(season:number,appearances:number)=>({season,status:'available',reason:null,provenance:{kind:'authoritative'},data:{total:{appearances}}});
+  const rows=[row(50,0),row(10,0),row(5,2),row(4,0),row(3,3)];
+  const output=flagUncertainRetirementSeasons(rows,true);
+  expect(output.slice(0,2).map(r=>[r.status,r.reason,r.data])).toEqual([
+   ['unavailable','career-boundary-unknown',null],['unavailable','career-boundary-unknown',null]]);
+  expect(output.slice(2)).toEqual(rows.slice(2));
+  expect(flagUncertainRetirementSeasons(rows,false)).toEqual(rows);
+ });
+ it('unprepared future seasons do not expose entrants, fixtures, or results',async()=>{
+  for(const season of [3,4,5,10,50]){
+   expect(await readPublicSportingSeasonLineupV1(db,'IT-1',season)).toMatchObject({status:'empty',reason:'season-not-prepared',data:null});
+  }
+ });
+});
