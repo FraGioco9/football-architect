@@ -95,10 +95,12 @@ it('reports local Worker endpoint latency for a ten-season 300-appearance career
    queries.length=0;
    const start=performance.now();
    const response=await worker.fetch(new Request('https://example.invalid'+path),{DB:observed});
-   const data=await response.json() as any;
+   const body=await response.text();
+   const data=JSON.parse(body) as any;
    const ms=performance.now()-start;
+   const bytes=new TextEncoder().encode(body).byteLength;
    expect(response.status).toBe(200);
-   return {data,ms,queries:[...queries]};
+   return {data,ms,bytes,queries:[...queries]};
   };
   const pagePath=route+'/matches?limit=20';
   const first=await get(pagePath);
@@ -114,25 +116,26 @@ it('reports local Worker endpoint latency for a ten-season 300-appearance career
     expect(data.seasons[9].data.competitions[0].clubId).toBe('IT-1');
    }},
    {name:'matches-first',path:pagePath,pages:1,check:(data:any)=>{expect(data.total).toBe(300);expect(data.items).toHaveLength(20);expect(data.items.every((m:any)=>m.season===50)).toBe(true);}},
+   {name:'matches-first-100',path:route+'/matches?limit=100',pages:1,check:(data:any)=>{expect(data.total).toBe(300);expect(data.items).toHaveLength(100);expect(data.items.slice(0,20)).toEqual(first.data.items);}},
    {name:'matches-next',path:nextPath,pages:1,check:(data:any)=>{expect(data.total).toBe(300);expect(data.items).toHaveLength(20);expect(data.items.map((m:any)=>m.season)).toEqual([...Array(10).fill(50),...Array(10).fill(49)]);}},
    {name:'matches-filtered',path:route+'/matches?season=41&competition=IT-1&limit=20',pages:1,check:(data:any)=>{expect(data.total).toBe(30);expect(data.items).toHaveLength(20);expect(data.items.every((m:any)=>m.season===41&&m.clubId==='IT-1')).toBe(true);}}
   ];
   for(const sample of cases){
    // Warm-up excluded. Measure handler + body, not fixture setup or Internet/hosted D1.
    const warm=await get(sample.path);sample.check(warm.data);
-   const times:number[]=[],counts:number[]=[];
+   const times:number[]=[],counts:number[]=[],sizes:number[]=[];
    for(let i=0;i<20;i++){
     const result=await get(sample.path);sample.check(result.data);
     expect(result.queries.filter(q=>q.includes('WITH selected AS ('))).toHaveLength(sample.pages);
     expect(result.queries.filter(q=>q.includes('FROM match_lineup_result_receipts')&&!q.includes('WITH selected AS ('))).toHaveLength(0);
     expect(result.queries.length).toBeLessThanOrEqual(20);
-    times.push(result.ms);counts.push(result.queries.length);
+    times.push(result.ms);counts.push(result.queries.length);sizes.push(result.bytes);
    }
    times.sort((a,b)=>a-b);
    const percentile=(p:number)=>times[Math.ceil(p*times.length)-1];
    expect(times.every(t=>Number.isFinite(t)&&t>=0)).toBe(true);
    expect(times.at(-1)).toBeGreaterThan(0);
-   console.log('SPORTING_READ_LATENCY '+JSON.stringify({case:sample.name,season:50,careerSeasons:10,appearances:300,samples:times.length,minMs:times[0],p50Ms:percentile(.5),p95Ms:percentile(.95),maxMs:times.at(-1),minPrepare:Math.min(...counts),maxPrepare:Math.max(...counts),receiptPages:sample.pages,rawMs:times}));
+   console.log('SPORTING_READ_LATENCY '+JSON.stringify({case:sample.name,season:50,careerSeasons:10,appearances:300,samples:times.length,minMs:times[0],p50Ms:percentile(.5),p95Ms:percentile(.95),maxMs:times.at(-1),minPrepare:Math.min(...counts),maxPrepare:Math.max(...counts),receiptPages:sample.pages,minBytes:Math.min(...sizes),maxBytes:Math.max(...sizes),rawMs:times}));
   }
   expect(await readWorld(db)).toEqual(world);
  },180000);

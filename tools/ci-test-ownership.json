@@ -94,6 +94,7 @@
     "backend/tests/player-portrait-runtime.test.ts": "backend-runtime",
     "backend/tests/player-profile.test.ts": "backend-contract",
     "backend/tests/player-registration-runtime.test.ts": "backend-runtime",
+    "backend/tests/player-sporting-latency-runtime.test.ts": "backend-runtime",
     "backend/tests/players-generation-runtime.test.ts": "backend-runtime",
     "backend/tests/opening-world-full-rehearsal.mts": "manual",
     "backend/tests/prepare-persistence.test.mts": "backend-operator",
