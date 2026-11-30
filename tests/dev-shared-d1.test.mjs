@@ -5,7 +5,7 @@ import {sharedDevPlan,startSharedDev,validateSharedPreviewTarget,selectDevMode,l
 import {readFileSync} from 'node:fs';
 import {verifySharedPreviewReadiness} from '../tools/shared-nonproduction-proxy.mjs';
 
-const target='https://preview.football-architect.workers.dev';
+const target='https://app.preview.footballconductor.com';
 function payload(value,status=200){
  return {status,headers:{'content-type':'application/json'},body:Buffer.from(JSON.stringify(value))};
 }
@@ -30,15 +30,14 @@ test('canonical DEV uses local Worker and shared D1 without a Preview deployment
 
 test('shared mode requires exact nonproduction HTTPS Worker origin, never Production or arbitrary URLs',()=>{
  assert.equal(validateSharedPreviewTarget(target),target);
- const custom='https://app.preview.footballconductor.com';
- assert.equal(validateSharedPreviewTarget(custom),custom);
- assert.deepEqual(selectDevMode(['--shared',custom]),{mode:'shared',target:custom});
+ const custom=target;
+ assert.throws(()=>validateSharedPreviewTarget('https://preview.football-architect.workers.dev'),/Shared DEV/);
  for(const bad of [custom+'/',custom+'.evil.invalid',custom+':444','https://preview.footballconductor.com','https://app.footballconductor.com','https://footballconductor.com'])assert.throws(()=>validateSharedPreviewTarget(bad),/Shared DEV/);
  assert.throws(()=>validateSharedPreviewTarget('https://football-architect-preview.example.workers.dev'),/Shared DEV/);
  for(const bad of ['','http://'+target.slice(8),'https://example.com','https://production.example.workers.dev',
   target+'/api/world',target+'/',target+'?x=1',target+'#x',target.replace('https://','https://user@'),
   target+'.evil.invalid','https://localhost','https://127.0.0.1', 'https://preview.example.invalid',
-  target.replace('football-architect','another-account')])
+  target.replace('footballconductor','another-account')])
   assert.throws(()=>validateSharedPreviewTarget(bad),/Shared DEV/);
 });
 

@@ -27,7 +27,7 @@ test('Cloudflare DEV Preview package remains behind an owner-only manual exact-h
  assert.match(workflow,/prepare-preview\.mts/);
  assert.match(workflow,/verifyPreviewPackage/);
  assert.match(workflow,/publicationAuthorized!==false/);
- assert.match(workflow,/preview\.football-architect\.workers\.dev/);
+ assert.match(workflow,/app\.preview\.footballconductor\.com/);
  assert.match(workflow,/actions\/upload-artifact@v4/);
  assert.match(workflow,/Independently verify artifact hashes/);
  assert.match(workflow,/no Cloudflare credentials/);
@@ -71,13 +71,15 @@ for(const name of repositoryWorkflows){
 test('manual release choice defaults to the app host and independently validates the selected exact origin',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/manual-cloudflare-dev-preview.yml',import.meta.url),'utf8');
  assert.ok(workflow.includes('default: https://app.preview.footballconductor.com'));
- for(const origin of ['https://preview.football-architect.workers.dev','https://app.preview.footballconductor.com'])assert.ok(workflow.includes('- '+origin));
+ assert.ok(workflow.includes('- https://app.preview.footballconductor.com'));
+ assert.ok(!workflow.includes('https://preview.football-architect.workers.dev'));
+ assert.ok(workflow.includes('c.workers_dev!==false||c.preview_urls!==false'));
  assert.equal(workflow.split('PREVIEW_ORIGIN: ${{ inputs.preview_origin }}').length-1,2);
  assert.ok(workflow.includes('--origin "$PREVIEW_ORIGIN"'));
- assert.ok(workflow.includes("if(!['https://preview.football-architect.workers.dev','https://app.preview.footballconductor.com'].includes(process.env.PREVIEW_ORIGIN))throw Error('Unapproved Preview origin')"));
+ assert.ok(workflow.includes("if(process.env.PREVIEW_ORIGIN!=='https://app.preview.footballconductor.com')throw Error('Unapproved Preview origin')"));
  const guard=workflow.split('\n').find(line=>line.trimStart().startsWith('[[ "$PREVIEW_ORIGIN"'));
  assert.ok(guard);
- if(process.platform!=='win32')for(const [origin,status] of [['https://preview.football-architect.workers.dev',0],['https://app.preview.footballconductor.com',0],['https://preview.footballconductor.com',1],['https://app.preview.footballconductor.com/',1],['https://app.preview.footballconductor.com.evil.invalid',1],['https://app.footballconductor.com',1],['',1]]){
+ if(process.platform!=='win32')for(const [origin,status] of [['https://preview.football-architect.workers.dev',1],['https://app.preview.footballconductor.com',0],['https://preview.footballconductor.com',1],['https://app.preview.footballconductor.com/',1],['https://app.preview.footballconductor.com.evil.invalid',1],['https://app.footballconductor.com',1],['',1]]){
   const run=spawnSync('bash',['-c','set -euo pipefail\n'+guard],{env:{...process.env,PREVIEW_ORIGIN:origin}});
   assert.equal(run.status,status,origin);
  }

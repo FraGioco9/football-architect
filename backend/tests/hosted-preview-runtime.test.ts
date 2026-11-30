@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest';
 import preview,{type PreviewEnv} from '../src/preview.ts';
-const origin='https://football-architect-preview.example.workers.dev';
+const origin='https://app.preview.footballconductor.com';
 const seen:Request[]=[];
 const config:PreviewEnv={PLAYER_MODE:'preview',PLAYER_ORIGIN:origin,PLAYER_TRUSTED_SOURCE:'cloudflare',ASSETS:{fetch:async(input)=>{const request=new Request(input);seen.push(request);return new Response('<!doctype html><title>Fixture</title>',{headers:{'Content-Type':'text/html','Set-Cookie':'unsafe=1','Cache-Control':'public'}})}}};
 const call=(path:string,options:RequestInit={},configuration=config)=>preview.fetch(new Request(origin+path,options),configuration);
@@ -100,14 +100,14 @@ it('custom Preview keeps a single configured origin and rejects cross-host reque
   expect((await preview.fetch(new Request(host+'/api/player/session',{method:'POST'}),env)).status).toBe(503);
  }
 });
-it('retention cron accepts only the two approved app origins and the dev-preview pool',async()=>{
- for(const approved of ['https://preview.football-architect.workers.dev','https://app.preview.footballconductor.com']){
+it('retention cron accepts only the approved app origin and the dev-preview pool',async()=>{
+ for(const approved of ['https://app.preview.footballconductor.com']){
   let writes=0;
   const db={prepare:(sql:string)=>sql.includes('SELECT pool')?{first:async()=>({pool:'dev-preview'})}:{bind:()=>({run:async()=>{writes++;return {meta:{changes:0}}}})},batch:async()=>[]};
   const env={...config,PLAYER_ORIGIN:approved,DB:db as unknown as PreviewEnv['DB']};
   await preview.scheduled({cron:'15 * * * *'},env);
   expect(writes).toBe(1);
-  for(const bad of ['https://app.footballconductor.com',approved+'.evil.invalid',approved+'/']){
+  for(const bad of ['https://preview.football-architect.workers.dev','https://preview.footballconductor.com','https://app.footballconductor.com',approved+'.evil.invalid',approved+'/']){
    await expect(preview.scheduled({cron:'15 * * * *'},{...env,PLAYER_ORIGIN:bad})).rejects.toThrow('preview_retention_unavailable');
   }
   await expect(preview.scheduled({cron:'* * * * *'},env)).rejects.toThrow('preview_retention_unavailable');
@@ -137,4 +137,12 @@ it('split Preview isolates the public site from application and API authority',a
  expect((await request('https://app.preview.footballconductor.com.evil.invalid','/')).status).toBe(503);
  expect((await request('https://app.footballconductor.com','/')).status).toBe(503);
  expect((await request(site,'//evil.invalid')).status).toBe(403);
+});
+
+it('rejects legacy and arbitrary configured origins even when the request matches them',async()=>{
+ for(const legacy of ['https://preview.football-architect.workers.dev','https://football-architect-preview.example.workers.dev','https://preview.footballconductor.com','https://app.footballconductor.com']){
+  const env={...config,PLAYER_ORIGIN:legacy};
+  expect((await preview.fetch(new Request(legacy+'/account/login'),env)).status).toBe(503);
+  expect((await preview.fetch(new Request(legacy+'/api/player/session'),env)).status).toBe(503);
+ }
 });
