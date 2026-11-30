@@ -1264,7 +1264,8 @@ export function createControlledActionLab(RAPIER,id,{
   controlSide:selectedControlSide,
   challengeSide:selectedChallengeSide,
   challengeScene:selectedChallengeSide?challengeScene:null,
-  snapshot,step,dispose});
+  // Read-only access to the same Rapier body, for native cycle diagnostics.
+  angularVelocity:()=>engine.angularVelocity(),snapshot,step,dispose});
 }
 const label=id=>id.replace('home-','Home #').replace('away-','Away #');
 const number=n=>Number(n).toFixed(2);
