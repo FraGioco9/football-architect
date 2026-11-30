@@ -1,5 +1,6 @@
 // #620 clean-stack action scenes: real same-world Rapier source only.
 import test from 'node:test';
+import {createCarryContactEpisodeAudit} from './carry-contact-episode-audit.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
@@ -1007,9 +1008,11 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
    const id=shotSide+'-10',dir=shotSide==='home'?1:-1;
    const limits=nativeReferenceCarryKinematics(phase);
    const samples=[],cycles=[],touches=[],starts=new Set(),confirmed=new Set();
+   const contactAudit=createCarryContactEpisodeAudit(shotSide);
    let pre=lab.snapshot(),cycle=null,previousControl=null,windowSpeed=0,windowGap=0,windowTicks=0,windowTouches=0;
    for(let k=1;k<=600;k++){
     const before=pre.observedMovementPlayers.find(p=>p.id===id),f=lab.step(),actor=f.observedMovementPlayers.find(p=>p.id===id);
+    contactAudit.observe(f);
     const ball=f.ball.position,v=f.ball.velocity,decision=f.smallSidedMovementDecisions?.find(d=>d.id===id);
     const speed=Math.hypot(actor.vx,actor.vy),gap=Math.hypot(ball.x-actor.x,ball.y-actor.y);
     const ahead=dir*(ball.x-actor.x),ballForward=dir*v.x,control=f.collectiveControl?.playerId===id;
@@ -1050,10 +1053,28 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
    assert.equal(pre.soloCarryMeasurements.effectiveCarryTouches,confirmed.size);
    assert.equal(pre.collectiveEffectiveCarryTouches,confirmed.size);
    assert.equal(windowTicks,540);
+   const contactReport=contactAudit.report();assert.equal(contactReport.ticks,600);
+   console.log('ME-02 U-06f locked contact episodes '+JSON.stringify({phase,shotSide,variantIndex,...contactReport}));
    results.push({phase,shotSide,variantIndex,ticks:600,windowMeanSpeedMps:windowSpeed/windowTicks,windowMeanGapM:windowGap/windowTicks,windowTouches,finalBallX:pre.ball.position.x,completedCycles:cycles.length});
    console.log('ME-02 U-06d rolling cycles '+JSON.stringify({phase,shotSide,variantIndex,touches,cycles,sampleColumns:['tick','playerSpeedMps','ballForwardMps','gapM','aheadM','recordedTargetDistanceM','referenceFreeSpeedRequestMps','controlled','decision','phase','shoeStart','confirmedTouches','netBallForwardDeltaMps'],samples}));
   }finally{lab.dispose();}
  }
  assert.equal(results.length,18);
  console.log('ME-02 U-06d ten-second summary '+JSON.stringify(results));
+});
+
+test('ME-02 U-06f episode audit separates duration, ongoing force and applied carry',()=>{
+ const audit=createCarryContactEpisodeAudit('home');
+ const row=(active,force)=>({nativeForceEventCount:force?1:0,totalReportedForceMagnitudeN:force?6:0,solverContacts:active?1:0});
+ for(let k=1;k<=5;k++){
+  const active=k<4?['left']:k===4?['right']:[];
+  audit.observe({physicsTick:k,ball:{position:{x:k*.1}},soloCarryPhase:{phase:'sprint'},nativePairedFootEvidence:{'home-10':{active,started:k===1?['left']:k===4?['right']:[]}},soloNativeFeet:{dynamics:{tick:k,worldStepBallVelocityDeltaMps:{x:.1},feet:{left:row(k<4,k<3),right:row(k===4,k===4)}}},action:k===1?{tick:k,playerId:'home-10',action:'carry',actualPhysicsImpulseApplied:true}:null});
+ }
+ const report=audit.report();
+ assert.equal(report.shoeEpisodes,2);assert.equal(report.actorEpisodes,1);
+ assert.equal(report.maxShoeContactTicks,3);assert.equal(report.maxActorContactTicks,4);
+ assert.equal(report.maxConsecutiveForceTicks,2);
+ assert.equal(report.postStartForceTicks,2);assert.equal(report.postStartSolverTicks,3);
+ assert.ok(Math.abs(report.postStartForceEstimateNs-.2)<1e-12);
+ assert.equal(report.episodes[0].appliedCarryTicks,1);
 });

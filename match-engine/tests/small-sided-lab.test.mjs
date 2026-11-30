@@ -3,6 +3,7 @@ import {resolveInlineActionLabOptions} from '../src/action-labs.mjs';
 // #628 LAB-SMALL-01: real 2–7 selected shoe-collider mini situations.
 // Genuine Rapier sample and uniform policy only; no 11v11 match or authority.
 import test from 'node:test';
+import {createCarryContactEpisodeAudit} from './carry-contact-episode-audit.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
@@ -1381,8 +1382,9 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
   try{
    let maxBallSpeedMps=0,carries=0,maxLiftM=0,blockedTicks=0;
    const phases=new Set();let transitions=0,latest=null;
+   const contactAudit=createCarryContactEpisodeAudit(side);
    for(let tick=1;tick<=180;tick++){
-    const f=lab.step();latest=f;
+    const f=lab.step();latest=f;contactAudit.observe(f);
     const actor=f.observedMovementPlayers.find(p=>p.id===side+'-10');
     if(actor.blockedBy!==null)blockedTicks++;
     const speed=Math.hypot(f.ball.velocity.x,f.ball.velocity.y);
@@ -1396,6 +1398,8 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
     if(f.action?.appliedByRapier===true&&f.action?.actualPhysicsImpulseApplied===true)
      carries++;
    }
+   const contactReport=contactAudit.report();assert.equal(contactReport.ticks,180);
+   console.log('ME-02 U-06f automatic contact episodes '+JSON.stringify({side,variantIndex,...contactReport}));
    samples.push({side,variantIndex,carries,maxBallSpeedMps,maxLiftM,
     blockedTicks,transitions,phases:[...phases],
     recontacts:latest.nativeDribbleAudit.independentRecontacts,
