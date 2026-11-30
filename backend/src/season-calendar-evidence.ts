@@ -16,7 +16,7 @@ const fail=():never=>{throw new ApiError(422,'calendar_invalid')};
 
 /** Derives and checks design event markers, never football fixtures or results. */
 export async function buildSeasonCalendarEvidence(season:number):Promise<CalendarEvidence>{
- if(!Number.isSafeInteger(season)||season<1||season>1000000)return fail();
+ if(!Number.isSafeInteger(season)||season<1)return fail();
  try{
   const source=calendarModel.createSeason(season) as {schemaVersion:number;model:string;season:number;days:Day[]};
   const days=source.days;

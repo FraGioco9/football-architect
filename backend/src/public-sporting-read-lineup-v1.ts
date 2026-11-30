@@ -627,15 +627,18 @@ export function playerStatsCareerSeasons(entrySeason:number,currentSeason:number
  * guessing a career end; future transitions record the exact boundary.
  */
 async function readCareerBounds(db:Database,world:WorldV1,playerId:number):Promise<CareerBounds>{
- const row=await db.prepare(`SELECT p.entry_season,
+ const row=await db.prepare(`SELECT p.entry_season,p.world_generation,
   json_extract(p.payload_json,'$.career_status') AS career_status,
   (SELECT last_active_season FROM player_retirement_seasons t WHERE t.generation=? AND t.player_id=p.id) AS retirement_season,
   (SELECT MIN(c.closed_tick) FROM player_signed_contracts c WHERE c.player_id=p.id AND c.world_generation=? AND c.close_reason='retirement') AS retirement_tick,
   (SELECT MAX(c.closed_tick) FROM player_signed_contracts c WHERE c.player_id=p.id AND c.world_generation=? AND c.close_reason='retirement') AS retirement_last_tick
   FROM generated_players p WHERE p.id=?`).bind(world.generation,world.generation,world.generation,playerId)
-  .first<{entry_season:number;career_status:string|null;retirement_season:number|null;retirement_tick:number|null;retirement_last_tick:number|null}>();
+  .first<{entry_season:number;world_generation:string;career_status:string|null;retirement_season:number|null;retirement_tick:number|null;retirement_last_tick:number|null}>();
  if(!row)throw new ApiError(404,'player_not_found');
  if(!Number.isSafeInteger(row.entry_season)||row.entry_season<0)return invalid();
+ // Player identities may survive Reset Season 0. An entry season from an
+ // older generation is not a career-start constraint in the new world.
+ const first=row.world_generation===world.generation?Math.max(1,row.entry_season):1;
  let end=row.retirement_season;
  if(row.retirement_tick!==null){
   if(row.retirement_tick!==row.retirement_last_tick||!Number.isSafeInteger(row.retirement_tick)||row.retirement_tick<56||row.retirement_tick%56!==0)return invalid();
@@ -643,8 +646,8 @@ async function readCareerBounds(db:Database,world:WorldV1,playerId:number):Promi
   if(end!==null&&end!==season)return invalid();
   end=season;
  }
- if(end!==null&&(!Number.isSafeInteger(end)||end<Math.max(1,row.entry_season)||end>world.seasonNumber||row.career_status!=='retired'))return invalid();
- return {first:Math.max(1,row.entry_season),last:Math.min(world.seasonNumber,end??world.seasonNumber)};
+ if(end!==null&&(!Number.isSafeInteger(end)||end<first||end>world.seasonNumber||row.career_status!=='retired'))return invalid();
+ return {first,last:Math.min(world.seasonNumber,end??world.seasonNumber)};
 }
 const sameProjectionWorld=(a:WorldV1,b:WorldV1)=>a.generation===b.generation&&a.revision===b.revision&&a.seasonNumber===b.seasonNumber&&a.day===b.day&&a.phase===b.phase;
 async function verifiedPlayerProjection(db:Database,world:WorldV1,playerId:number,season:number,matches=false){

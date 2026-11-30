@@ -194,7 +194,7 @@ export async function readSealedPlayerReceiptPage(db:Database,world:WorldV1,play
     !row.knockout_phase||!row.knockout_tie||![1,2].includes(row.knockout_leg??0)||
     row.knockout_slot!=='tie:'+row.knockout_tie+':leg:'+row.knockout_leg||!row.knockout_marker||
     !['neutral','higherOriginalTableRank'].includes(row.knockout_policy??''))return invalid();
-   slotId=row.knockout_slot;meta={kind:'knockout',phaseId:row.knockout_phase,neutral:row.knockout_policy==='neutral',
+   slotId=row.knockout_slot!;meta={kind:'knockout',phaseId:row.knockout_phase,neutral:row.knockout_policy==='neutral',
     leg:row.knockout_leg,round:row.knockout_round??13,marker:row.knockout_marker};
   }else return invalid();
   if(!hex.test(f.sourceHash)||f.fixtureId!==`season:${row.season_number}:${row.competition_id}:${meta.marker}:${f.homeClubId}:${f.awayClubId}`||
