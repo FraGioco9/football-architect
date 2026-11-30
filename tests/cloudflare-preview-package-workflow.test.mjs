@@ -43,7 +43,8 @@ for(const name of repositoryWorkflows){
   assert.match(workflow,/^\s*\[\[ "\$GITHUB_REPOSITORY" == "FraGioco9\/football-architect" \|\| "\$GITHUB_REPOSITORY" == "FraGioco9\/football-conductor" \]\] \|\| exit 1$/m);
   assert.match(workflow,/GITHUB_EVENT_NAME.*workflow_dispatch/);
   assert.match(workflow,/GITHUB_REF.*refs\/heads\/main/);
-  assert.match(workflow,/EXPECTED_SHA.*GITHUB_SHA/);
+  // Equality is symmetric, but the literal variables and fail-closed guard are mandatory.
+  assert.match(workflow,/^\s*\[\[ (?:"\$EXPECTED_SHA" == "\$GITHUB_SHA"|"\$GITHUB_SHA" == "\$EXPECTED_SHA") \]\] \|\| \{[^\n]*exit 1; \}$/m);
   assert.doesNotMatch(workflow,/^  (?:pull_request|push|schedule|workflow_run|repository_dispatch):/m);
  });
  test(name+' rejects reused names and foreign repository identities in Bash',{skip:process.platform==='win32'?'Linux CI executes the Bash matrix; Windows runs static contracts':false},()=>{
