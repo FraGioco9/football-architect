@@ -181,8 +181,11 @@ export function soloCarryTwoFootPositions(player,gait=null,{
 // still determined only by Rapier events, not this geometric proposal.
 // Recover both tracks after observed persistent native contact. Actual
 // END, not an artificial timer or contact override, restores normal gait.
-export function nativeSprintContactReleaseTargets(stance,player,ball,clearanceM,activeTicks){
- if(!Number.isInteger(activeTicks)||activeTicks<2||![player?.x,player?.y,player?.facingRad,ball?.x,ball?.y,clearanceM].every(Number.isFinite)||clearanceM<=0)return stance;
+export function nativeCarryContactReleaseTargets(stance,player,ball,clearanceM,activeTicks,phase){
+ // Preserve the certified Sprint recovery; slower control/collection
+ // allows two additional physical samples before bilateral recovery.
+ const minimumTicks=phase==='sprint'?2:phase==='control'||phase==='moderate'?4:Infinity;
+ if(!Number.isInteger(activeTicks)||activeTicks<minimumTicks||![player?.x,player?.y,player?.facingRad,ball?.x,ball?.y,clearanceM].every(Number.isFinite)||clearanceM<=0)return stance;
  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
  const lateral=-(ball.x-player.x)*s+(ball.y-player.y)*c;
  const release=(foot,side)=>{
@@ -716,9 +719,9 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
       desired=leadStance;
      }
     }else pair.receivingSupportUntil=0;
-    if(phase==='sprint'&&pair.activeTicks>=2){
+    if(phase!==null&&pair.activeTicks>=2){
      const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
-     desired=nativeSprintContactReleaseTargets(desired,p,preStepBall.position,ballCollider.radius()+profile.halfWidthM+profile.roundingM,pair.activeTicks);
+     desired=nativeCarryContactReleaseTargets(desired,p,preStepBall.position,ballCollider.radius()+profile.halfWidthM+profile.roundingM,pair.activeTicks,phase);
     }
     const recovering=releasePreviousNativePose!==null&&p.id===firstTimeShotReleaseId;
     const age=recovering?nextTick-shotRelease.strikeTick:0;

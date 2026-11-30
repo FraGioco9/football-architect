@@ -1001,7 +1001,7 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
 // U-06d: observe complete rolling cycles on the current shared engine,
 // not historical fixed-carry research. All readings are test-only.
 test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000},async()=>{
- const R=await initializeRapier(rapier),results=[];
+ const R=await initializeRapier(rapier),results=[],sprintContactRegressions=[];
  for(const phase of ['control','moderate','sprint'])for(const shotSide of ['home','away'])for(const variantIndex of [0,1,2]){
   const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex,carryRunwayStart:true,soloCarryLockedPhase:phase,...resolveInlineActionLabOptions('carry-solo')});
   try{
@@ -1055,12 +1055,15 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
    assert.equal(windowTicks,540);
    const contactReport=contactAudit.report();assert.equal(contactReport.ticks,600);
    console.log('ME-02 U-06f locked contact episodes '+JSON.stringify({phase,shotSide,variantIndex,...contactReport}));
+   if(phase==='sprint'&&(contactReport.maxActorContactTicks>2||contactReport.postStartForceTicks>0))
+    sprintContactRegressions.push({shotSide,variantIndex,maxActorContactTicks:contactReport.maxActorContactTicks,postStartForceTicks:contactReport.postStartForceTicks});
    results.push({phase,shotSide,variantIndex,ticks:600,windowMeanSpeedMps:windowSpeed/windowTicks,windowMeanGapM:windowGap/windowTicks,windowTouches,finalBallX:pre.ball.position.x,completedCycles:cycles.length});
    console.log('ME-02 U-06d rolling cycles '+JSON.stringify({phase,shotSide,variantIndex,touches,cycles,sampleColumns:['tick','playerSpeedMps','ballForwardMps','gapM','aheadM','recordedTargetDistanceM','referenceFreeSpeedRequestMps','controlled','decision','phase','shoeStart','confirmedTouches','netBallForwardDeltaMps'],samples}));
   }finally{lab.dispose();}
  }
  assert.equal(results.length,18);
  console.log('ME-02 U-06d ten-second summary '+JSON.stringify(results));
+ assert.deepEqual(sprintContactRegressions,[],'U-06g fixed Sprint contact evidence must not regress');
 });
 
 test('ME-02 U-06f episode audit separates duration, ongoing force and applied carry',()=>{

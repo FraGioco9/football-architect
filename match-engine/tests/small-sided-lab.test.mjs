@@ -1374,7 +1374,7 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
 test('#628 60 native solo Carry variants preserve real speed, contact and phase safety',
  {timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
- const samples=[];
+ const samples=[],sprintContactRegressions=[];
  for(let variantIndex=0;variantIndex<30;variantIndex++)
  for(const side of ['home','away']){
   const lab=createControlledActionLab(R,'carry-solo',{shotSide:side,
@@ -1400,6 +1400,11 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
    }
    const contactReport=contactAudit.report();assert.equal(contactReport.ticks,180);
    console.log('ME-02 U-06f automatic contact episodes '+JSON.stringify({side,variantIndex,...contactReport}));
+   // U-06g exact-head regression ceiling, not a physiological norm:
+   // no continuous episode involving Sprint may exceed the certified
+   // automatic matrix maximum of six samples / three post-START force ticks.
+   for(const e of contactReport.episodes)if(e.phases.includes('sprint')&&(e.ticks>6||e.postStartForceTicks>3))
+    sprintContactRegressions.push({side,variantIndex,startTick:e.startTick,ticks:e.ticks,postStartForceTicks:e.postStartForceTicks});
    samples.push({side,variantIndex,carries,maxBallSpeedMps,maxLiftM,
     blockedTicks,transitions,phases:[...phases],
     recontacts:latest.nativeDribbleAudit.independentRecontacts,
@@ -1452,6 +1457,7 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
    distinctTouchIntervals:distinctTouchIntervals.size,
    fastest:samples.toSorted((a,b)=>b.maxBallSpeedMps-a.maxBallSpeedMps).slice(0,5)})+'\\n');
  assert.equal(samples.length,60);
+ assert.deepEqual(sprintContactRegressions,[],'U-06g certified Sprint contact release must not regress');
  assert.equal(blockedSamples,0,'Inactive canonical identities must never block solo Carry');
  assert.ok(sprintSamples>=45,'Sprint must emerge from genuine speed/gap cues in most variants');
  assert.ok(maxTransitions<=12,'Solo Carry phases must not flicker uncontrollably');

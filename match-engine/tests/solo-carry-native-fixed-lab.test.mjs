@@ -4,7 +4,7 @@ import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier} from '../src/core.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
 import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
-import {nativeSprintContactReleaseTargets,advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
+import {nativeCarryContactReleaseTargets,advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
 import {planNativeCarryTouch} from '../src/isolated-dribble-touches.mjs';
 import {planNativeSprintRollingTorque,planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
 import {chooseNativeFixedCarryImpulse}
@@ -973,14 +973,27 @@ test('ME-02 U-06g Sprint contact recovery opens both shoe tracks only after obse
   const stance={left:at(.05,.09),right:at(-.03,-.09)},ball=at(.45,.06);
   const localSide=f=>-(f.x-p.x)*s+(f.y-p.y)*c;
   const localForward=f=>(f.x-p.x)*c+(f.y-p.y)*s;
-  assert.equal(nativeSprintContactReleaseTargets(stance,p,ball,.19,0),stance);
-  assert.equal(nativeSprintContactReleaseTargets(stance,p,ball,.19,1),stance);
-  const release=nativeSprintContactReleaseTargets(stance,p,ball,.19,2);
+  assert.equal(nativeCarryContactReleaseTargets(stance,p,ball,.19,0,'sprint'),stance);
+  assert.equal(nativeCarryContactReleaseTargets(stance,p,ball,.19,1,'sprint'),stance);
+  const release=nativeCarryContactReleaseTargets(stance,p,ball,.19,2,'sprint');
   assert.ok(localSide(release.left)-localSide(ball)>=.225-1e-9);
   assert.ok(localSide(ball)-localSide(release.right)>=.225-1e-9);
   assert.ok(Math.abs(localForward(release.left)-localForward(stance.left)+.08)<1e-9);
   assert.ok(Math.abs(localForward(release.right)-localForward(stance.right)+.08)<1e-9);
-  assert.deepEqual(nativeSprintContactReleaseTargets(stance,p,ball,.19,8),release);
-  assert.equal(nativeSprintContactReleaseTargets(stance,p,ball,.19,0),stance);
+  assert.deepEqual(nativeCarryContactReleaseTargets(stance,p,ball,.19,8,'sprint'),release);
+  assert.equal(nativeCarryContactReleaseTargets(stance,p,ball,.19,0,'sprint'),stance);
+ }
+});
+
+test('ME-02 U-06h slower Carry phases permit initial touch but recover both tracks on persistent contact',()=>{
+ for(const phase of ['control','moderate'])for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const p={x:2,y:3,facingRad},c=Math.cos(facingRad),s=Math.sin(facingRad);
+  const at=(forward,side)=>({...p,x:p.x+forward*c-side*s,y:p.y+forward*s+side*c});
+  const stance={left:at(.05,.09),right:at(-.03,-.09)},ball=at(.45,.06);
+  for(const ticks of [0,1,2,3])assert.equal(nativeCarryContactReleaseTargets(stance,p,ball,.19,ticks,phase),stance);
+  const release=nativeCarryContactReleaseTargets(stance,p,ball,.19,4,phase);
+  assert.deepEqual(release,nativeCarryContactReleaseTargets(stance,p,ball,.19,2,'sprint'));
+  assert.equal(nativeCarryContactReleaseTargets(stance,p,ball,.19,10,null),stance);
+  assert.equal(nativeCarryContactReleaseTargets(stance,p,ball,.19,0,phase),stance);
  }
 });
