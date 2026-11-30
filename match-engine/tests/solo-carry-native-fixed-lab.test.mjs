@@ -822,7 +822,9 @@ test('ME-02 Moderate rolling-ball release uses common mirrored pursuit, not a to
     close(sample(.65,2.5),configuration.ballTargetOffsetM);
     close(sample(.30,0),configuration.ballTargetOffsetM);
    }else{
-    close(sample(.65,2.5),.33);close(sample(.30,2.5),.08);close(sample(.65,0),-.18);
+    const matched=(2.5+2.4*(.65-.85))**2/(2*configuration.brakingMps2)-.65;
+    close(sample(.65,2.5),.33+(Math.max(-.50,matched)-.33)*(2/3));
+    close(sample(.30,2.5),.08);close(sample(.65,0),-.18);
    }
    const ball={x:player.x+dir*.65,y:0},velocity={x:dir*2.5,y:0};
    const shared=planNativeOpenCarryMotion({phase,player,ball,velocity,attackPolarity});
@@ -865,5 +867,19 @@ test('ME-02 U-06b shared physical launch and rolling lead exceed archived fixed 
   assert.equal(rolling.impulseNs,null);
   const expectedOld=phase==='control'?2.6:phase==='moderate'?3.55:5.8;
   assert.equal(historical.calibratedTargetSpeedMps,expectedOld);
+ }
+});
+
+
+test('ME-02 U-06c shared Sprint lets rolling ball lead and catches up without a timed gate',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*10,y:0,vx:dir*4.5,vy:0},configuration=nativeReferenceCarryKinematics('sprint');
+  const args=(gap,v)=>({phase:'sprint',configuration,player,ball:{x:player.x+dir*gap,y:0},velocity:{x:dir*v,y:0},attackPolarity});
+  const close=args(.54,4.5),wide=args(.90,4.5),rolling=nativeCarryPursuitOffset(close),old=nativeCarryPursuitOffset({...close,historicalFixedCarry:true});
+  assert.ok(rolling<old);assert.ok(rolling>=-.50);assert.ok(nativeCarryPursuitOffset(wide)+.90>rolling+.54);
+  for(const [gap,v] of [[.30,4.5],[.65,0],[.65,-2]])assert.equal(nativeCarryPursuitOffset(args(gap,v)),nativeCarryPursuitOffset({...args(gap,v),historicalFixedCarry:true}));
+  const compact=planNativeCarryPhaseImpulse({phase:'sprint',player,attackingSide:team,attackPolarity,ballVelocity:{x:dir*2,y:0},compactCarry:true});
+  const historical=planNativeCarryPhaseImpulse({phase:'sprint',player,attackingSide:team,attackPolarity,ballVelocity:{x:dir*2,y:0},historicalFixedCarry:true});
+  assert.deepEqual(compact,historical);
  }
 });

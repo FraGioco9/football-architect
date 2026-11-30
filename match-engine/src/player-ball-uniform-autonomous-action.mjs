@@ -506,7 +506,10 @@ export function selectUniformAutonomousContactAction({
    Math.hypot(ballVelocity.x,ballVelocity.y)<=8;
   const nativeCarryProposal=()=>planNativeCarryTouch({attacker:player,attackingSide:player.team,
    defender:nearestNativeCarryOpponent(player,ballPosition,actors),ballPosition,ballVelocity,attackPolarity,
-   phase:playerFrame.smallSidedMovementDecisions?.find(d=>d.id===id&&d.tick===tick&&d.kind==='carry-ball')?.carryPhase??null,...(nativeCarryParameters??{})});
+   phase:playerFrame.smallSidedMovementDecisions?.find(d=>d.id===id&&d.tick===tick&&d.kind==='carry-ball')?.carryPhase??null,
+   // Preparing an available shot needs the original compact touch, not
+   // an automatic long forward release. Same live affordance in all play.
+   compactCarry:chosenShotLane!==null,...(nativeCarryParameters??{})});
   const contextualCarryProposal=carryGeometryPossible&&liveRanking?nativeCarryProposal():null;
   const carryPossible=carryGeometryPossible&&(!liveRanking||nativeCarryImpulseAvailable(contextualCarryProposal));
   const contextualChoice=contextualAttacker?

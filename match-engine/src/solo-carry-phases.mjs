@@ -87,21 +87,22 @@ export function previousNativeCarryPhase(decisions,actorId,tick){
 const SHARED_ROLLING_TOUCH_PROFILES=Object.freeze({
  control:Object.freeze({targetSpeedMps:3.35,maxImpulseNs:1.10,spacingTicks:48,leadMps:.90,launchFraction:.82}),
  moderate:Object.freeze({targetSpeedMps:4.35,maxImpulseNs:1.50,spacingTicks:32,leadMps:1.25,launchFraction:.80}),
- sprint:Object.freeze({targetSpeedMps:6.30,maxImpulseNs:2.55,spacingTicks:82,leadMps:1.70,launchFraction:.70})
+ sprint:Object.freeze({targetSpeedMps:6.30,maxImpulseNs:2.55,spacingTicks:82,leadMps:1.70,launchFraction:.85})
 });
-export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false}={}){
+export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
     ![player.vx,player.vy,ballVelocity?.x,ballVelocity?.y].every(Number.isFinite)||
-    typeof historicalFixedCarry!=='boolean'||typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
- const profile=historicalFixedCarry?CARRY_TOUCH_PROFILES[phase]:SHARED_ROLLING_TOUCH_PROFILES[phase];
+    typeof compactCarry!=='boolean'||typeof historicalFixedCarry!=='boolean'||typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
+ const shortTouch=historicalFixedCarry||compactCarry;
+ const profile=shortTouch?CARRY_TOUCH_PROFILES[phase]:SHARED_ROLLING_TOUCH_PROFILES[phase];
  const attrs=validateSoloCarryAttributes(playerAttributes),config=calibrateSoloCarryTouch(profile,attrs);
  const forward=attackDirection(attackingSide,attackPolarity);
  const playerForward=Math.max(0,forward*player.vx),ballForward=forward*ballVelocity.x;
- const aheadAllowance=historicalFixedCarry?(phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48):profile.leadMps;
+ const aheadAllowance=shortTouch?(phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48):profile.leadMps;
  // A slow runner striking a stationary/slow ball still needs a forward
  // rolling lead. The target is bounded by the phase ceiling, and the
  // existing exclusive physical START and impulse cap remain authoritative.
- const launchFloor=historicalFixedCarry?.8:config.targetSpeedMps*profile.launchFraction;
+ const launchFloor=shortTouch?.8:config.targetSpeedMps*profile.launchFraction;
  const controlledTarget=Math.min(config.targetSpeedMps,Math.max(launchFloor,playerForward+aheadAllowance));
  const requiredDelta=controlledTarget-ballForward;
  const impulseNs=requiredDelta<=0.12?null:Object.freeze({x:forward*Math.min(config.maxImpulseNs,0.43*requiredDelta),y:0,z:0});
@@ -151,18 +152,18 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
  return movementKind==='carry-ball'&&!restartPlacement&&!recoveryLocked&&!balance&&!slide&&!shoulder&&!deliveryPlan;
 }
-export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25}={}){
+export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false}={}){
  if(!player||!hasNativeOpenCarrySpace(ball,opponent))return null;
  const selected=phase??selectNativeOpenCarryPhase({previousPhase,playerSpeedMps:Math.hypot(player.vx,player.vy),
   ballSpeedMps:Math.hypot(velocity.x,velocity.y),ballGapM:Math.hypot(player.x-ball.x,player.y-ball.y)});
  const configuration=nativeReferenceCarryKinematics(selected,playerAttributes);
  const dir=attackDirection(player.team,attackPolarity);
  const unit=opponent===null?{x:dir,y:0}:goalwardCarryUnit(ball,player.team,attackPolarity);
- const offset=nativeCarryPursuitOffset({phase:selected,configuration,player,ball,velocity,attackPolarity,sprintLeadM});
+ const offset=nativeCarryPursuitOffset({phase:selected,configuration,player,ball,velocity,attackPolarity,sprintLeadM,historicalFixedCarry});
  return Object.freeze({phase:selected,configuration,target:Object.freeze({x:Math.max(-52.06,Math.min(52.06,ball.x+unit.x*offset)),y:Math.max(-33.56,Math.min(33.56,ball.y+unit.y*offset))})});
 }
-export function nativeCarryPursuitOffset({phase,configuration,player,ball,velocity,attackPolarity=1,sprintLeadM=0.25}={}){
- if(!SOLO_CARRY_PHASES.includes(phase)||![configuration?.ballTargetOffsetM,player?.x,ball?.x,velocity?.x,velocity?.y,sprintLeadM].every(Number.isFinite)||sprintLeadM<0||sprintLeadM>0.25)throw new TypeError('Live carry pursuit geometry required');
+export function nativeCarryPursuitOffset({phase,configuration,player,ball,velocity,attackPolarity=1,sprintLeadM=0.25,historicalFixedCarry=false}={}){
+ if(typeof historicalFixedCarry!=='boolean'||!SOLO_CARRY_PHASES.includes(phase)||![configuration?.ballTargetOffsetM,player?.x,ball?.x,velocity?.x,velocity?.y,sprintLeadM].every(Number.isFinite)||sprintLeadM<0||sprintLeadM>0.25)throw new TypeError('Live carry pursuit geometry required');
  const direction=attackDirection(player.team,attackPolarity);
  const ahead=(ball.x-player.x)*direction;
  const scale=Math.max(0,Math.min(1,(ahead-0.44)/0.16));
@@ -170,6 +171,20 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  // as the gap closes or ball slows. Steering only, no touch suppression.
  const rolling=Math.max(0,Math.min(1,(velocity.x*direction-0.8)/1.2));
  const moderateOffset=-0.06-0.08*scale*rolling;
- return phase==='sprint'?(Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale):
-  phase==='moderate'?moderateOffset:configuration.ballTargetOffsetM;
+ if(phase!=='sprint')return phase==='moderate'?moderateOffset:configuration.ballTargetOffsetM;
+ const originalOffset=Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale;
+ if(historicalFixedCarry)return originalOffset;
+ // Running toward a moving ball is not the same as braking to a point.
+ // Use the same canonical stopping-distance law to request a speed that
+ // tracks the rolling ball at a larger lead, restoring catchup naturally.
+ const forward=velocity.x*direction;
+ const rollingWeight=Math.max(0,Math.min(1,(forward-1.5)/1.5));
+ const reachWeight=Math.max(0,Math.min(1,(ahead-.35)/.15));
+ const blend=rollingWeight*reachWeight;
+ const desiredGapM=.85;
+ const desiredSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-desiredGapM)));
+ const stoppingDistance=desiredSpeed**2/(2*configuration.brakingMps2);
+ // Bound the steering target, not the actual ball gap or velocity.
+ const matchedOffset=Math.max(-.50,Math.min(.50,stoppingDistance-ahead));
+ return originalOffset+(matchedOffset-originalOffset)*blend;
 }
