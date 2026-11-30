@@ -98,7 +98,7 @@ try{
    if(measured.colors){assert.equal(measured.primary,'#FFFFFF');assert.equal(measured.secondary,'#003953');assert.equal(new Set(measured.icons).size,measured.icons.length)}
    const items=page.locator('[data-shell-club-menu] .fa-shell-link');
    const president=mode.includes('President'),coach=mode.includes('Coach');
-   if(president||coach){const cone=page.locator('[data-shell-item=training] svg path');if(await cone.count())assert.equal(await cone.getAttribute('d'),'M10 3h4l5 15H5L10 3Z M8.3 8h7.4M6.7 13h10.6M3 18h18v3H3z')}
+   if(president||coach){const cone=page.locator('[data-shell-item=training] svg');assert.equal(await cone.getAttribute('viewBox'),'0 0 24 24');assert.equal(await cone.getAttribute('width'),'18');assert.equal(await cone.getAttribute('height'),'18');assert.equal(await cone.locator('path').getAttribute('d'),'M10.1 3.4a2 2 0 0 1 3.8 0L19 18H5zM8.3 8h7.4M6.6 13h10.8');assert.equal(await cone.locator('rect').getAttribute('rx'),'1')}
    assert.equal(await items.count(),president?5:coach?3:0,mode);
    if(president&&!coach){
     const distinct=page.locator('[data-dev-control="navigation-distinct-coach"]');

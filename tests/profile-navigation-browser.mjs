@@ -13,13 +13,13 @@ try{
   try{
    await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   let sessions=0, sessionLists=0;
+   let sessions=0, sessionLists=0;const sessionOrigins=[];
    const delayProfile=authenticated&&language==='en'&&width===1440;
    let releaseProfile;
    const profileGate=new Promise(resolve=>{releaseProfile=resolve;});
    await page.route('**/api/player/session',async r=>{
-    sessions++;
-    if(delayProfile&&sessions===2)await profileGate;
+    sessions++;sessionOrigins.push(new URL(r.request().frame().url()).pathname);
+    if(delayProfile&&sessions===1)await profileGate;
     await r.fulfill({status:authenticated?200:401,contentType:'application/json',body:authenticated?JSON.stringify({authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[],profile:width===1440?{username:null,nationality:null,city:null}:{username:'synthetic_player',nationality:'IT',city:'Rome'}}):'{}'});
    });
    await page.route('**/api/player/sessions',r=>{
@@ -45,6 +45,10 @@ try{
      }finally{releaseProfile();}
     }
     await page.locator('#protected[aria-busy=false]').waitFor();
+    assert.equal(sessions,1,'Account performs one authoritative session GET');
+    assert.deepEqual(sessionOrigins,['/account']);
+    await page.locator('#app-nav-profile').click();
+    assert.equal(sessions,1,'clicking current Account does not reload or probe');
     assert.equal(await page.locator('#protected .app-skeleton-bar').count(),0);
     assert.equal(await page.locator('.fa-shell-topbar').isVisible(),true);
     assert.equal(await page.locator('#fa-skip-link').getAttribute('href'),'#main-content');
@@ -151,6 +155,8 @@ try{
     assert.equal(sessionLists,0,'Profile does not request the session list');
    }else{
     await page.waitForURL(url=>url.pathname==='/account/login');
+    assert.ok(sessions<=1,'anonymous path never duplicates session GET');
+    assert.ok(sessionOrigins.every(path=>path==='/account'||path==='/account/login'),'no source session GET');
     assert.equal(new URL(page.url()).searchParams.get('next'),null);
     await page.route('**/api/player/login',r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
     await page.locator('[name=email]').fill('synthetic@example.invalid');
@@ -201,12 +207,13 @@ try{
  }finally{await tabs.close()}
  const fallback=await browser.newContext();
  try{
-  const page=await fallback.newPage(),visited=[];
+  const page=await fallback.newPage(),visited=[],origins=[];
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:503,json:{}}));
   page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
-  await page.route('**/api/player/session',r=>r.fulfill({status:404,contentType:'application/json',body:'{}'}));
+  await page.route('**/api/player/session',r=>{origins.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:404,contentType:'application/json',body:'{}'})});
   await page.goto('http://app.localhost:2000/dashboard');await page.locator('#app-nav-profile').click();
-  await page.waitForURL(url=>url.pathname==='/account/login');
-  assert.equal(visited.includes('/account'),false);checks++;
+  await page.waitForURL(url=>url.pathname==='/account');await page.locator('#login-link').waitFor();
+  assert.deepEqual(origins,['/account']);assert.deepEqual(visited,['/dashboard','/account']);assert.equal(await page.locator('#protected').isVisible(),false);checks++;
  }finally{await fallback.close()}
  // Confirmed guest: hold the destination response and inspect the source page
  // during the transition. No interim Account label, icon or extra navigation.
@@ -264,6 +271,7 @@ try{
   }finally{releaseLogin()}
   await page.waitForURL(url=>url.pathname==='/account/login');
   await page.waitForFunction(()=>document.readyState==='complete');
+  await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/player/session').length===1);
   assert.deepEqual(api,['/account/login'],'one destination restore GET');
   assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
  }finally{await unknownGuest.close()}

@@ -1,4 +1,4 @@
-/* Profile session is checked on activation; Admin menu permissions are checked once per tab refresh. */
+/* Account/Login own their session check; Admin permissions are checked once per tab refresh. */
 ((root,factory)=>{
  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
  if(root.document)api.mount(root);
@@ -128,42 +128,33 @@
   let pending=false;
   const release=()=>{pending=false;link.removeAttribute('aria-busy')};
   win.addEventListener('pageshow',event=>{if(event.persisted){release();win.dispatchEvent(new Event('fa:navigation-change'))}});
-  link.addEventListener('click',async event=>{
+  link.addEventListener('click',event=>{
    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    const destination=new URL(link.href,win.location.href);
    if(destination.origin!==win.location.origin)return;
-   event.preventDefault();if(pending)return;pending=true;link.setAttribute('aria-busy','true');
-   let navigating=false;
-   const navigate=url=>{win.location.assign(url);navigating=true};
-   const login=(confirmedAnonymous=false)=>{
-    if(confirmedAnonymous){try{win.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1')}catch{/* no storage */}}
-    win.faLoginReturn?.remember();navigate(profileDestination(false,destination.href,win.document.documentElement.lang));
-   };
-   // Sign in is a direct navigation, not a session probe. A guest UI preview
-   // is not proof of anonymity: only a real 401 hint may skip the destination's
-   // authoritative restore check. The Account path still verifies its session.
+   event.preventDefault();if(pending)return;
    let confirmedAnonymous=false;
    try{confirmedAnonymous=win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{/* no storage */}
-   if(link.dataset.shellIdentity==='signin'||confirmedAnonymous){
-    try{login(confirmedAnonymous)}finally{if(!navigating)release()}
-    return;
-   }
-   const controller=new AbortController(),timer=win.setTimeout(()=>controller.abort(),8000);
+   const signIn=link.dataset.shellIdentity==='signin'||confirmedAnonymous||destination.pathname==='/account/login';
+   const target=profileDestination(!signIn,destination.href,win.document.documentElement.lang);
+   // Clicking the current account/login destination is a no-op, not a reload.
+   if(new URL(target).pathname===win.location.pathname.replace(/\\/$/,'')&& !signIn)return;
+   if(signIn&&/^\\/account\\/login\\/?$/.test(win.location.pathname))return;
+   pending=true;link.setAttribute('aria-busy','true');
+   // Both destinations own their authoritative session GET. No preliminary
+   // session request and no session payload or credentials stored in the tab.
+   win.faLoginReturn?.remember();
    try{
-    const response=await win.fetch('/api/player/session',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
-    if(response.status===401){
-     try{win.sessionStorage.setItem('fa:player:anonymous:v1','1')}catch{/* no storage */}
-     login(true);return;
+    if(signIn){
+     win.sessionStorage.removeItem('fa:player:account-entry:v1');
+     if(confirmedAnonymous)win.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1');
+    }else{
+     win.sessionStorage.removeItem('fa:player:skip-login-session-probe:v1');
+     win.sessionStorage.setItem('fa:player:account-entry:v1','1');
     }
-    if(response.ok){
-     const value=await response.json();
-     if(value?.authenticated===true&&typeof value?.actor?.id==='string'){
-      navigate(profileDestination(true,destination.href,win.document.documentElement.lang));return;
-     }
-    }
-    // Login restores a confirmed session if this preliminary check was unavailable.
-    login();
-   }catch{if(!navigating)login()}finally{win.clearTimeout(timer);if(!navigating)release();}
+   }catch{/* no storage */}
+   try{win.location.assign(target)}catch{release()}
+
   });
  }
  return {profileDestination,canAccessAdmin,publicPermissionsCache,mount};
