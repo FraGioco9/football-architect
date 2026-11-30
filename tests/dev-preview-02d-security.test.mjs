@@ -60,7 +60,7 @@ test("02D: downloaded canonical Cloudflare Preview package fails closed on tampe
  const code=workflow.match(/      - name: Independently verify artifact hashes and Worker\/D1 binding \(no credentials used\)\n        run: \|\n          set -euo pipefail\n          node --input-type=module <<'NODE'\n([\s\S]*?)\n          NODE/)?.[1]?.replace(/^          /gm,"");
  assert.ok(code,"Extract the exact, credential-free publishing verifier from the workflow");
  const sha="a".repeat(40),origin="https://app.preview.footballconductor.com";
- const account="e20c88bb42826f59efea469af0f82f96",db="6a6c7803-56d3-4e7f-bd01-752d06a32341";
+ const account="e20c88bb42826f59efea469af0f82f96",db="49fd05a0-47c1-4861-a9ca-1852e2ab11a7";
  const hash=data=>createHash("sha256").update(data).digest("hex");
  function attempt(mutate,expected=true){sandbox(root=>{
   const target=join(root,"cloudflare-package");
@@ -76,7 +76,7 @@ test("02D: downloaded canonical Cloudflare Preview package fails closed on tampe
   const config={name:"preview",account_id:account,main:"./bundle/preview.js",
    no_bundle:true,workers_dev:false,preview_urls:false,vars:{PLAYER_MODE:"preview",PLAYER_ORIGIN:origin,
     PLAYER_TRUSTED_SOURCE:"cloudflare",PREVIEW_SOURCE_SHA:sha},
-   d1_databases:[{binding:"DB",database_name:"football-architect-dev",database_id:db}],
+   d1_databases:[{binding:"DB",database_name:"football-conductor-dev",database_id:db}],
    assets:{directory:"./assets",binding:"ASSETS",run_worker_first:true}};
   sources["wrangler.json"]=JSON.stringify(config);
   for(const [path,data] of Object.entries(sources))writeFileSync(join(target,path),data);
@@ -111,6 +111,17 @@ test("02D: downloaded canonical Cloudflare Preview package fails closed on tampe
  attempt(({manifest,save})=>{manifest.pool="production";save();},false);
  attempt(({manifest,save})=>{manifest.publicationAuthorized=true;save();},false);
  attempt(({manifest,save})=>{manifest.target.databaseId="00000000-0000-4000-8000-000000000001";save();},false);
+ // A correctly hashed package for the retired DB or mismatched name must fail closed.
+ for(const field of ["database_id","database_name"]){
+  attempt(({target,manifest,config,save})=>{
+   config.d1_databases[0][field]=field==="database_id"?"6a6c7803-56d3-4e7f-bd01-752d06a32341":"football-architect-dev";
+   if(field==="database_id")manifest.target.databaseId="6a6c7803-56d3-4e7f-bd01-752d06a32341";
+   const data=JSON.stringify(config);
+   writeFileSync(join(target,"wrangler.json"),data);
+   Object.assign(manifest.files.find(f=>f.path==="wrangler.json"),{sha256:hash(data),bytes:Buffer.byteLength(data)});
+   save();
+  },false);
+ }
  attempt(({manifest,save})=>{manifest.files[0].sha256="b".repeat(64);save();},false);
  attempt(({manifest,save})=>{manifest.files[0].path="../escape";save();},false);
  attempt(({target,config})=>{config.name="football-architect-preview";writeFileSync(join(target,"wrangler.json"),JSON.stringify(config));},false);
