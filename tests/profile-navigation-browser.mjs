@@ -208,5 +208,22 @@ try{
   await page.waitForURL(url=>url.pathname==='/account/login');
   assert.equal(visited.includes('/account'),false);checks++;
  }finally{await fallback.close()}
+ const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const page=await publicProfiles.newPage(),requests=[];
+  page.on('request',r=>requests.push(new URL(r.url()).pathname));
+  await page.route('**/api/profiles/*',r=>r.fulfill(new URL(r.request().url()).pathname.toLowerCase()==='/api/profiles/agent01'?{status:200,json:{username:'Agent01'}}:{status:404,json:{error:{code:'profile_not_found'}}}));
+  await page.goto('http://app.localhost:2000/profile/agent01');
+  await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+  assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
+  assert.equal(new URL(page.url()).pathname,'/profile/Agent01');
+  assert.equal(await page.locator('#protected,#identity,#security-panel').count(),0);
+  assert.equal(requests.includes('/api/player/account/career'),false);
+  await page.reload();await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+  assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
+  await page.goto('http://app.localhost:2000/profile/Unknown');
+  await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+  assert.equal(await page.locator('#user-profile-status').textContent(),'Profile not found');checks++;
+ }finally{await publicProfiles.close();}
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

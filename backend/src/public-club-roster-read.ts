@@ -43,7 +43,7 @@ export async function readPublicClubRosterContracts(db:Database,clubKey:string){
   INNER JOIN world_state w ON w.id=1 AND w.generation=c.world_generation
   LEFT JOIN player_agent_mandates m ON m.player_id=p.id AND m.world_generation=w.generation
    AND m.start_tick<=(${tick}) AND (m.end_tick IS NULL OR m.end_tick>(${tick}))
-  LEFT JOIN player_accounts a2 ON a2.id=m.account_id AND a2.status='active'
+  LEFT JOIN player_accounts a2 ON a2.id=m.account_id AND a2.status='active' AND a2.email_verified_at IS NOT NULL
   WHERE a.club_key=? ORDER BY p.id ASC`).bind(clubKey).all<ContractRosterRow>()).results;
  await assertOpeningPublished(db);const after=await readWorld(db);
  if(before.generation!==after.generation||before.revision!==after.revision)

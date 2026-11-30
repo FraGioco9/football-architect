@@ -82,3 +82,11 @@ it('404: real HTML only for missing documents and HEAD, never for assets or APIs
  expect((await call('/assets/a%2fb',{headers:{Accept:'text/html'}},env)).status).toBe(403);
  expect((await call('/does-not-exist',{method:'POST'},env)).status).toBe(405);
 });
+
+it('#858 hosted Preview resolves a profile to the neutral public shell',async()=>{
+ const lookedUp:string[]=[];
+ const env:PreviewEnv={...config,ASSETS:{fetch:async input=>{lookedUp.push(new URL(new Request(input).url).pathname);return new Response('<!doctype html><title>Profile</title>',{headers:{'Content-Type':'text/html'}})}}};
+ const result=await call('/profile/Agent01',{},env);
+ expect(result.status).toBe(200);expect(lookedUp).toEqual(['/profile/_shared/index.html']);
+ expect(result.headers.get('x-robots-tag')).toMatch(/noindex/);
+});

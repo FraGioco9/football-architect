@@ -324,6 +324,7 @@ export async function verifyMatchesDirectory(browser){
   // ensures the page resolves its public season and selected fixture round.
   await page.goto('http://app.localhost:2000/matches?season=1&day=15',{waitUntil:'domcontentloaded'});
   await page.locator('#md-list h2 a').nth(8).waitFor();
+  const matchesDirectoryUrl=page.url();
   const navigationCases=[
    {index:0,id:'it-1',round:2},
    {index:1,id:'it-2',round:'playoffs'},
@@ -342,7 +343,9 @@ export async function verifyMatchesDirectory(browser){
    assert.equal(String(selected.route.season),'1','Fixtures retains the selected season');
    assert.equal(selected.route.matchday,target.round,'Fixtures resolves the requested round or knockout phase');
    await page.waitForFunction(round=>document.getElementById('app-fixtures-round')?.value===String(round),target.round);
-   await page.goBack({waitUntil:'domcontentloaded'});
+   // A restored history entry can display the directory without firing DOMContentLoaded again.
+   await page.evaluate(()=>history.back());
+   await page.waitForURL(matchesDirectoryUrl,{waitUntil:'commit'});
    await page.locator('#md-list h2 a').nth(8).waitFor();
   }
 
