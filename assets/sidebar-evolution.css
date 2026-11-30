@@ -88,3 +88,11 @@ html[data-theme="light"] .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-a
  background:linear-gradient(90deg,color-mix(in srgb,var(--club-primary) 16%,var(--surface)),color-mix(in srgb,var(--club-secondary) 16%,var(--surface)))
 }
 .shell-club-crest-fallback{display:block;flex:0 0 28px;width:28px;height:28px;background:var(--surface);border:1px solid var(--border);border-radius:50%}
+
+/* White or very bright club colours can lighten the dark shell gradient.
+   Use the canonical high-contrast foreground instead of petrol-specific muted
+   navigation colours. The same foreground also works on the Light gradient. */
+html .fa-shell-sidebar[data-club-colors] :is(.fa-shell-nav-group-title,.app-brand-copy,.app-brand-copy b,.app-brand-copy small,.nav01-children a,.nav01-expand),
+html .fa-shell-topbar[data-club-colors] :is(.fa-shell-time,.fa-shell-time .fa-icon){color:var(--text)}
+html .fa-shell-sidebar[data-club-colors] .fa-shell-link,
+html .fa-shell-topbar[data-club-colors] .fa-shell-link{color:var(--text)!important}
