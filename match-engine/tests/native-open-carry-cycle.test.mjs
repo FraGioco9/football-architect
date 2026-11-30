@@ -4,6 +4,7 @@ import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOp
 import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
+import {nativeCarryActionGeometry} from '../src/player-ball-uniform-autonomous-action.mjs';
 
 test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
  for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
@@ -245,5 +246,39 @@ test('U-17 open carry corrects measured sideways velocity within the existing im
   const legacy=planNativeCarryPhaseImpulse(straight),current=planNativeCarryPhaseImpulse({...straight,unit});
   assert.equal(current.impulseNs?.x,legacy.impulseNs?.x);
   assert.equal(current.impulseNs?.y,legacy.impulseNs?.y);
+ }
+});
+
+test('U-18 live carry retains a legal action affordance up to actual goal-line crossing',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const attack=(team==='home'?1:-1)*polarity,id=team+'-10',tick=100;
+  const movement={id,tick,kind:'carry-ball',originalCanonicalMover:true,readOnly:true};
+  const args={ball:{x:attack*52.3,y:0},velocity:{x:attack,y:0},attack,liveRanking:true,playerId:id,tick,movement};
+  assert.equal(nativeCarryActionGeometry(args),true);
+  assert.equal(nativeCarryActionGeometry({...args,movement:null}),false);
+  assert.equal(nativeCarryActionGeometry({...args,movement:null,shotAllowed:false}),true);
+  assert.equal(nativeCarryActionGeometry({...args,movement:{...movement,tick:99}}),false);
+  assert.equal(nativeCarryActionGeometry({...args,ball:{x:attack*52.7,y:0}}),false);
+  assert.equal(nativeCarryActionGeometry({...args,velocity:{x:attack*9,y:0}}),false);
+  assert.equal(nativeCarryActionGeometry({...args,liveRanking:false}),false);
+ }
+});
+test('U-18 close loose ball reacquisition restores a genuine rear strike approach',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*polarity,player={team,role:'outfield',x:dir*44.001,y:0,vx:0,vy:0};
+  const ball={x:dir*44,y:0,z:.11},velocity={x:0,y:0,z:0};
+  const args={player,ball,velocity,control:{kind:'loose'},carryAllowed:true,shotAllowed:false,attackPolarity:polarity};
+  assert.equal(nativeLooseBallCarryIntent(args),true);
+  assert.equal(nativeLooseBallCarryIntent({...args,shotAllowed:true}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,control:{kind:'loose',delivery:{}}}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,opponent:{x:ball.x,y:.5}}),false);
+  const motion=planNativeOpenCarryMotion({phase,player,ball,velocity,attackPolarity:polarity});
+  assert.equal(motion.cycle.stage,'acquire');
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.ok(dir*(ball.x-motion.target.x)>=.4);
+  assert.ok(Math.hypot(motion.target.x-ball.x,motion.target.y-ball.y)>.4);
+  const aligned=planNativeOpenCarryMotion({phase,player:{...player,x:ball.x-dir*.42},ball,velocity,attackPolarity:polarity,previousCycle:motion.cycle});
+  assert.equal(aligned.cycle.stage,'strike');
+  assert.equal(aligned.cycle.strikeReady,true);
  }
 });

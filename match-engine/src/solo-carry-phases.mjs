@@ -211,7 +211,12 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
  // decides whether a shot, pass or carry is actually appropriate.
  if(shotAllowed&&inNativeGroundShotRange(ball,player.team,attackPolarity))return false;
  const dir=attackDirection(player.team,attackPolarity),ahead=(ball.x-player.x)*dir,lateral=ball.y-player.y;
- return ahead>=.15&&Math.hypot(ahead,lateral)<=(continuing?1.35:.90)&&Math.abs(lateral)<=.40&&velocity.x*dir>=-.20;
+ const gap=Math.hypot(ahead,lateral);
+ // A slow ball alongside or underneath the runner is a recovery
+ // problem, not a reason to run through it. Keep the open carry
+ // controller in charge of reacquisition when there is no shot priority.
+ const recover=(continuing||!shotAllowed)&&gap<=.85&&Math.hypot(velocity.x,velocity.y)<=2.5;
+ return recover||ahead>=.15&&gap<=(continuing?1.35:.90)&&Math.abs(lateral)<=.40&&velocity.x*dir>=-.20;
 }
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
  return movementKind==='carry-ball'&&!restartPlacement&&!recoveryLocked&&!balance&&!slide&&!shoulder&&!deliveryPlan;

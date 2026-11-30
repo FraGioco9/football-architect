@@ -54,7 +54,17 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  // virtual target on the ball's intended line, not a velocity override.
  const distance=requestedSpeed**2/(2*configuration.brakingMps2);
  const offset=-ahead+Math.sqrt(Math.max(0,distance**2-lateral**2));
- const target=ahead<.08?{x:ball.x,y:ball.y}:{x:ball.x+unit.x*offset,y:ball.y+unit.y*offset};
+ // Recover a stationary or slowly rolling ball from its rear quarter.
+ // The generic centre-to-centre chase can leave a player directly on
+ // top of the sphere, where neither shoe has a valid forward strike.
+ const reorient=ahead<.12&&gap<=.85&&Math.hypot(velocity.x,velocity.y)<=2.5;
+ let target;
+ if(reorient){
+  stage='acquire';
+  const side=Math.abs(lateral)>.035?-Math.sign(lateral):1;
+  const clearance=ahead<-.15||gap<.16?.32:0;
+  target={x:ball.x-unit.x*.42-unit.y*side*clearance,y:ball.y-unit.y*.42+unit.x*side*clearance};
+ }else target=ahead<.08?{x:ball.x,y:ball.y}:{x:ball.x+unit.x*offset,y:ball.y+unit.y*offset};
  return Object.freeze({phase,stage,witnessTick:witnessed??prior?.witnessTick??null,
   strikeReady:stage==='strike',requestedSpeedMps:requestedSpeed,releaseGapM:profile.releaseGap,
   aheadM:ahead,relativeForwardMps:forward-runner,target:Object.freeze(target)});

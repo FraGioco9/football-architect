@@ -797,12 +797,17 @@ test('ME-02 open dribble pursuit and impulse share the same goalward direction a
   const opponent={team:team==='home'?'away':'home',x:dir*20,y};
   const motion=planNativeOpenCarryMotion({player,ball,velocity,opponent,phase:'moderate',attackPolarity});
   const action=planNativeCarryTouch({attacker:player,attackingSide:team,defender:opponent,ballPosition:ball,ballVelocity:velocity,phase:motion.phase,attackPolarity});
-  const straight=planNativeCarryPhaseImpulse({phase:motion.phase,player,attackingSide:team,ballVelocity:velocity,attackPolarity});
+  const unit={x:action.desiredVelocity.x/action.phaseProposal.controlledTargetSpeedMps,y:action.desiredVelocity.y/action.phaseProposal.controlledTargetSpeedMps};
+  const expected=planNativeCarryPhaseImpulse({phase:motion.phase,player,attackingSide:team,ballVelocity:velocity,attackPolarity,unit});
   assert.ok(action.dy*y<0&&action.dx*dir>0);
-  assert.ok(Math.abs(action.magnitudeNs-Math.abs(straight.impulseNs.x))<1e-9);
-  assert.ok(Math.abs((motion.target.x-ball.x)*action.dy-(motion.target.y-ball.y)*action.dx)<1e-9);
+  assert.ok(Math.abs(action.magnitudeNs-Math.hypot(expected.impulseNs.x,expected.impulseNs.y))<1e-9);
+  assert.ok(Math.abs(action.dx-expected.impulseNs.x)<1e-9&&Math.abs(action.dy-expected.impulseNs.y)<1e-9);
+  assert.ok(action.magnitudeNs<=1.50+1e-9);
+  const post={x:velocity.x+action.dx/.43,y:velocity.y+action.dy/.43};
+  assert.ok(Math.abs(-unit.y*post.x+unit.x*post.y)<Math.abs(-unit.y*velocity.x+unit.x*velocity.y));
+  assert.ok(Math.abs((motion.target.x-ball.x)*unit.y-(motion.target.y-ball.y)*unit.x)<1e-9);
   const solo=planNativeOpenCarryMotion({player,ball,velocity,phase:'moderate',attackPolarity});
-  assert.equal(solo.target.y,ball.y);
+  assert.deepEqual(solo.target,motion.target);
  }
 });
 
