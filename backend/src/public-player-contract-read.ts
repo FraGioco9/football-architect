@@ -58,7 +58,7 @@ export async function readPublicPlayerContractAtWorld(db:Database,playerId:numbe
  AND pending.start_tick>? AND json_extract(p.payload_json,'$.career_status')='active'))
  LEFT JOIN player_agent_mandates m ON m.player_id=p.id AND m.world_generation=w.generation
  AND m.start_tick<=? AND (m.end_tick IS NULL OR m.end_tick>?)
- LEFT JOIN player_accounts a ON a.id=m.account_id AND a.status='active'
+ LEFT JOIN player_accounts a ON a.id=m.account_id AND a.status='active' AND a.email_verified_at IS NOT NULL
  WHERE w.id=1 AND p.id=?`).bind(...args).first<ContractRow>();
  if(!row)throw new ApiError(404,'player_not_found');
  const base={schemaVersion:1,playerId,season:before.seasonNumber,day:before.day};
