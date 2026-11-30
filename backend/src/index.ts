@@ -13,6 +13,7 @@ import {readPublicRosterStats,readPublicSportingSeasonLineupV1 as readPublicSpor
 import { projectWorld } from './public-projections.ts';
 import {readPublicWorldHistory} from './public-world-history.ts';
 import {readPublicPlayers,readPublicPlayer} from './public-players-read.ts';
+import {readPublicUserProfile} from './public-user-profile.ts';
 import {readPublicPlayerContractHistory} from './public-player-contract-read.ts';
 import {readPublicPlayerStatsLineupV1,readPublicPlayerMatchesLineupV1} from './public-sporting-read-lineup-v1.ts';
 import {readPublicClubRoster,readPublicClubRosterContracts} from './public-club-roster-read.ts';
@@ -47,6 +48,15 @@ export default {
     }
     if(url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/player/')&&!url.pathname.startsWith('/api/admin/')){
       try{await assertEnvironmentPool(env)}catch{return json(503,{error:{code:'environment_unavailable'}})}
+    }
+    // #858: public handle only, independently of sporting-world publication.
+    const userProfile=url.pathname.match(/^\/api\/profiles\/([A-Za-z0-9_]{3,24})$/);
+    if(userProfile){
+      const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
+      if(url.search)return json(422,{error:{code:'invalid_public_request'}});
+      try{return json(200,await readPublicUserProfile(requireDatabase(env.DB),userProfile[1]));}
+      catch(error){if(error instanceof ApiError&&error.code==='profile_not_found')return json(404,{error:{code:error.code}});
+       return json(503,{error:{code:'profile_unavailable'}});}
     }
     // #581: anonymous, archive-verified championship index, never Admin data.
     if(url.pathname==='/api/world/history'){
