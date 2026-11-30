@@ -783,23 +783,31 @@ test('ME-02 Carry runway finishes only at genuine referee boundary observation',
  }
 });
 test('ME-02 full-length Carry must enter the goal on both sides in all fixed phases', {timeout:120000},async()=>{
- const R=await initializeRapier(rapier);
+ const R=await initializeRapier(rapier),failures=[];
  for(const shotSide of ['home','away'])for(const phase of ['control','moderate','sprint']){
   const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,soloCarryLockedPhase:phase,...resolveInlineActionLabOptions('carry-solo')});
   try{
-   let f=lab.snapshot(),touches=0,lastTouchTick=0;
+   let f=lab.snapshot(),touches=0,lastTouchTick=0,wrongPhases=0,maxBodyX=0,lastMovement=null;
+   const nearGoal=[];
+   const dir=shotSide==='home'?1:-1;
    for(let k=0;k<1800&&!carryRunwayFinished(f);k++){
     f=lab.step();
+    const actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
+    const movement=f.smallSidedMovementDecisions?.find(d=>d.id===actor.id);
+    maxBodyX=Math.max(maxBodyX,dir*actor.x);
     const events=projectPerformedLabActions(f,lab.focus).filter(e=>e.kind==='carry');
-    for(const e of events){assert.equal(e.carryPhase,phase);touches++;lastTouchTick=e.contactStartTick??f.physicsTick;}
+    for(const e of events){if(e.carryPhase!==phase)wrongPhases++;touches++;lastTouchTick=e.contactStartTick??f.physicsTick;}
+    lastMovement=movement;
+    if(dir*f.ball.position.x>=49&&(events.length||k%60===0||carryRunwayFinished(f)))nearGoal.push({tick:f.physicsTick,ball:f.ball.position,velocity:f.ball.velocity,actor:{x:actor.x,y:actor.y,vx:actor.vx,vy:actor.vy},kind:movement?.kind,stage:movement?.carryCycle?.stage,target:movement?.target,bound:movement?.goalMouthBodyLimitM,starts:f.starts,touches:events.length});
    }
    const ball=f.ball.position,actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10'),event=f.refereeEvidence?.lastEvent;
-   console.log('ME-02 U-15 complete runway '+JSON.stringify({shotSide,phase,tick:f.physicsTick,ball,actor:{x:actor.x,y:actor.y},touches,lastTouchTick,event:event?.kind??null}));
-   assert.ok(touches>0,'Runway must include genuine carries');
-   assert.equal(event?.kind,'goal','Carry must physically enter goal: '+shotSide+' '+phase);
-   assert.ok((shotSide==='home'?1:-1)*ball.x>52.61,'Whole ball crosses the goal line');
+   const result={shotSide,phase,tick:f.physicsTick,ball,actor:{x:actor.x,y:actor.y},touches,lastTouchTick,wrongPhases,maxBodyX,lastMovement,event:event?.kind??null,nearGoal:nearGoal.slice(-8)};
+   console.log('ME-02 U-16 complete runway '+JSON.stringify(result));
+   if(!(touches>0&&wrongPhases===0&&event?.kind==='goal'&&dir*ball.x>52.61&&maxBodyX<=52.5+1e-8))
+    failures.push({shotSide,phase,tick:f.physicsTick,ball,actor:result.actor,touches,wrongPhases,event:result.event});
   }finally{lab.dispose();}
  }
+ assert.deepEqual(failures,[],'All six runs must physically score with genuine phase-specific carries');
 });
 
 test('ME-02 performed Carry labels reflect verified action phase and delayed START phase',()=>{

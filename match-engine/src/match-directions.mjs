@@ -47,10 +47,24 @@ export function nativeOpenCarryUnit(ball,team,polarity=1){
   goalwardCarryUnit(ball,team,polarity):Object.freeze({x:dir,y:0});
 }
 
+// Within the open goal mouth a player may reach the painted goal line.
+// The ordinary 44cm centre inset is not a physical wall across the mouth.
+// This is the same movement-bound calculation for every current carry;
+// a player already in the extra space can leave it without a forced snap.
+export function nativeCarryBodyMaxX({player,ball,target,carryActive=false,polarity=1}={}){
+ const ordinary=52.06,line=52.5;
+ const x=Math.abs(player.x);
+ const retained=Math.max(ordinary,Math.min(line,x));
+ const dir=attackDirection(player.team,polarity);
+ const goalDistance=line-dir*ball.x,forward=dir*(ball.x-player.x);
+ if(carryActive&&goalDistance>=-.11&&goalDistance<=2&&Math.abs(ball.y)<=3.55&&Math.abs(player.y)<=3.22&&
+    forward>=.08&&dir*target.x>ordinary&&dir*player.x>=49.5)return line;
+ return retained;
+}
+
 // A virtual running waypoint can extend past the ordinary body-centre
-// limit near an open goal mouth. The canonical mover STILL clips actual
-// player XY to its existing pitch bound. This avoids early braking caused
-// by treating the body-centre boundary as a stationary football target.
+// limit near an open goal mouth. The mover uses the corresponding real
+// goal-mouth body allowance, but its actual centre never exceeds the line.
 export function nativeCarryPursuitTarget({target,player,ball,unit,team,polarity=1}){
  const dir=attackDirection(team,polarity),goalDistance=52.5-dir*ball.x;
  const forward=(ball.x-player.x)*dir;

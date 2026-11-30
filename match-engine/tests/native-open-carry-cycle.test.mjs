@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
 import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase} from '../src/solo-carry-phases.mjs';
-import {nativeOpenCarryUnit,nativeCarryPursuitTarget} from '../src/match-directions.mjs';
+import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
+import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 
 test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
  for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
@@ -191,5 +192,35 @@ test('U-15 open goal-mouth virtual pursuit retains forward intent without moving
   assert.equal(nativeCarryPursuitTarget({target:{x:dir*53.2,y:4},player,ball:wide,unit:bearing,team,polarity}).x,dir*52.06);
   const behind={...ball,x:dir*51.7};
   assert.equal(nativeCarryPursuitTarget({target:{x:dir*53.2,y:0},player,ball:behind,unit,team,polarity}).x,dir*52.06);
+ }
+});
+
+test('U-16 actual goal-mouth player step can pass the old centre inset without bypassing speed or goal line',()=>{
+ const limits={dt:1/60,maxSpeed:7,acceleration:9,braking:12,turnRate:6,maxX:52.06,maxY:33.56};
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity;
+  let player={team,x:dir*52.06,y:0,vx:dir*4.5,vy:0};
+  const ball={x:dir*52.52,y:0},target={x:dir*53.2,y:0};
+  const args={player,ball,target,polarity,carryActive:true};
+  assert.equal(nativeCarryBodyMaxX(args),52.5);
+  assert.equal(nativeCarryBodyMaxX({...args,carryActive:false}),52.06);
+  assert.equal(nativeCarryBodyMaxX({...args,ball:{...ball,y:4}}),52.06);
+  assert.equal(nativeCarryBodyMaxX({...args,player:{...player,y:3.3}}),52.06);
+  assert.equal(nativeCarryBodyMaxX({...args,target:{x:dir*52,y:0}}),52.06);
+  const old=advanceFreePlayerKinematics(player,target,limits);
+  assert.equal(dir*old.x,52.06);
+  for(let k=0;k<8;k++){
+   const maxX=nativeCarryBodyMaxX({...args,player});
+   const next=advanceFreePlayerKinematics(player,target,{...limits,maxX});
+   assert.ok(Math.hypot(next.x-player.x,next.y-player.y)<=limits.maxSpeed*limits.dt+1e-8);
+   assert.ok(dir*next.x<=52.5+1e-8);
+   player={...player,...next};
+  }
+  assert.ok(dir*player.x>52.06);
+  const retained=nativeCarryBodyMaxX({...args,player,carryActive:false});
+  assert.equal(retained,Math.abs(player.x));
+  const leave=advanceFreePlayerKinematics({...player,vx:0,vy:0},{x:dir*51,y:0},{...limits,maxX:retained});
+  assert.ok(dir*leave.x<dir*player.x);
+  assert.ok(Math.abs(leave.x-player.x)<=limits.maxSpeed*limits.dt);
  }
 });
