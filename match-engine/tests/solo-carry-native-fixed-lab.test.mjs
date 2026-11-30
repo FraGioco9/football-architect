@@ -911,9 +911,9 @@ test('ME-02 U-06d3 sustained open Sprint uses existing launch ceiling only for a
   const plan=(...v)=>planNativeCarryPhaseImpulse(args(...v));
   near(plan('sprint',1.4,0).controlledTargetSpeedMps,5.355);
   near(plan('sprint',2.1,0).controlledTargetSpeedMps,5.355);
-  near(plan('sprint',3.2,2.8).controlledTargetSpeedMps,6.3);
-  near(plan('sprint',2.5,2.8).controlledTargetSpeedMps,5.8275);
-  near(plan('sprint',3.2,2).controlledTargetSpeedMps,5.8275);
+  near(plan('sprint',3.2,2.8).controlledTargetSpeedMps,5.922);
+  near(plan('sprint',2.7,2.8).controlledTargetSpeedMps,5.6385);
+  near(plan('sprint',3.2,2).controlledTargetSpeedMps,5.6385);
   near(plan('sprint',3.2,-1).controlledTargetSpeedMps,5.355);
   near(plan('control',2.8,2.2).controlledTargetSpeedMps,3.35);
   near(plan('moderate',3.2,2.8).controlledTargetSpeedMps,4.35);
@@ -921,9 +921,23 @@ test('ME-02 U-06d3 sustained open Sprint uses existing launch ceiling only for a
   assert.deepEqual(historical,plan('sprint',3.2,2.8,{compactCarry:true}));
   near(historical.controlledTargetSpeedMps,4.25);
   const sprint=plan('sprint',3.2,2.8);
-  near(dir*sprint.impulseNs.x,.43*(6.3-2.8));
+  near(dir*sprint.impulseNs.x,.43*(5.922-2.8));
   assert.ok(Math.abs(sprint.impulseNs.x)<=2.55);
   assert.equal(plan('sprint',3.2,6.3).impulseNs,null);
   assert.equal(sprint.impulseNs.y,0);assert.equal(sprint.impulseNs.z,0);
+ }
+});
+
+test('ME-02 U-06d4 Sprint push reserves planar speed headroom without changing lateral momentum',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1])for(const lateral of [0,.7,1.5,3,7]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  const plan=planNativeCarryPhaseImpulse({phase:'sprint',player:{team,vx:dir*5,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*2.8,y:lateral}});
+  const cap=6.3*.98;
+  assert.ok(plan.controlledTargetSpeedMps<=Math.sqrt(Math.max(0,cap**2-lateral**2))+1e-9);
+  if(plan.impulseNs){
+   assert.ok(Math.hypot(2.8+dir*plan.impulseNs.x/.43,lateral)<=cap+1e-9);
+   assert.equal(plan.impulseNs.y,0);
+   assert.equal(plan.impulseNs.z,0);
+  }else assert.ok(plan.controlledTargetSpeedMps<=2.92);
  }
 });

@@ -105,11 +105,17 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  // A runner already moving with a rolling ball can sustain a stronger
  // forward push than the initial acceleration touch. Keep the same
  // phase ceiling, genuine START authority and existing impulse cap.
- const runningBlend=!shortTouch&&phase==='sprint'?
-  Math.max(0,Math.min(1,(playerForward-2)/1))*Math.max(0,Math.min(1,(ballForward-1.5)/1)):0;
- const launchFraction=shortTouch?0:profile.launchFraction+(1-profile.launchFraction)*runningBlend;
+ const rollingSprint=!shortTouch&&phase==='sprint';
+ const runningBlend=rollingSprint?
+  Math.max(0,Math.min(1,(playerForward-2.4)/.6))*Math.max(0,Math.min(1,(ballForward-1.5)/1)):0;
+ const launchFraction=shortTouch?0:profile.launchFraction+(.94-profile.launchFraction)*runningBlend;
  const launchFloor=shortTouch?.8:config.targetSpeedMps*launchFraction;
- const controlledTarget=Math.min(config.targetSpeedMps,Math.max(launchFloor,playerForward+aheadAllowance));
+ // The ceiling is a planar speed budget, not an independent forward
+ // allowance. Leave 2% headroom for residual solver velocity and keep
+ // the existing lateral motion; only limit the proposed forward push.
+ const planarBudget=config.targetSpeedMps*.98;
+ const forwardCeiling=rollingSprint?Math.sqrt(Math.max(0,planarBudget**2-ballVelocity.y**2)):config.targetSpeedMps;
+ const controlledTarget=Math.min(forwardCeiling,Math.max(launchFloor,playerForward+aheadAllowance));
  const requiredDelta=controlledTarget-ballForward;
  const impulseNs=requiredDelta<=0.12?null:Object.freeze({x:forward*Math.min(config.maxImpulseNs,0.43*requiredDelta),y:0,z:0});
  return Object.freeze({phase,attributes:attrs,nativeFixedSprintLongStride,playerForwardSpeedMps:playerForward,
