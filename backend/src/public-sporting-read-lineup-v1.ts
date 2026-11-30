@@ -744,6 +744,11 @@ export async function readPublicPlayerMatchesLineupV1(
   return {...base,status:'empty' as const,reason:'season-zero',
    filters:{seasons:[],competitions:[]},items:[],nextCursor:null,total:0};
  }
+ // A positive safe integer is syntactically valid, but an explicitly
+ // requested future season is not a valid match-history filter in this world.
+ // Existing historical seasons with no appearances still return an empty page.
+ if(options.season!=='all'&&options.season>world.seasonNumber)
+  throw new ApiError(422,'invalid_public_request');
  const cursorId=parsePlayerMatchCursor(options.cursor,world,options);
  const inventory=await readPlayerSeasonInventory(db,world,bounds);
  const filter={...bounds,season:options.season,competition:options.competition};
