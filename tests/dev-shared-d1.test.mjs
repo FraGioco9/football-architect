@@ -43,8 +43,9 @@ test('shared mode requires exact nonproduction HTTPS Worker origin, never Produc
 
 test('remote D1 local Worker configuration targets the approved nonproduction resource only',()=>{
  const config=readFileSync(new URL('../backend/wrangler.shared-dev.toml',import.meta.url),'utf8');
- assert.match(config,/database_name = "football-architect-dev"/);
- assert.match(config,/database_id = "6a6c7803-56d3-4e7f-bd01-752d06a32341"/);
+ assert.match(config,/database_name = "football-conductor-dev"/);
+ assert.match(config,/database_id = "49fd05a0-47c1-4861-a9ca-1852e2ab11a7"/);
+ assert.doesNotMatch(config,/6a6c7803-56d3-4e7f-bd01-752d06a32341|football-architect-dev/);
  assert.match(config,/remote = true/);
  assert.match(config,/PLAYER_MODE = "local"/);
  assert.match(config,/PLAYER_ORIGIN = "http:\/\/app.localhost:2000"/);
@@ -70,7 +71,7 @@ test('default shared D1 executes Worker code locally; explicit offline --local i
  const dev=startLocalDev({proc,spawnChild,sharedD1:true});
  assert.equal(spawned.length,2);
  assert.deepEqual(spawned[0].args,['run','dev:shared','--prefix','backend']);
- assert.ok(messages.join('').includes('remote binding: football-architect-dev D1'));
+ assert.ok(messages.join('').includes('remote binding: football-conductor-dev D1'));
  assert.equal(spawned[1].options.env.FA_ADMIN_API_POOL,'');
  proc.emit('SIGINT');
  assert.ok(dev.children.every(c=>c.killed));

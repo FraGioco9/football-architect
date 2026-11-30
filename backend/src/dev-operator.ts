@@ -103,7 +103,7 @@ async function status(db:Database,session:AdminSession,now:number,source:string)
  const financeSummary=schema.ready?await readAdminEconomySummary(db,access):null;
  const fk=await db.prepare('PRAGMA foreign_key_check').all();
  await db.batch([...access,worldGuard(db,world)]);
- return {pool:'dev-preview',database:'football-architect-dev',source,world,schema,counts:reset.counts,
+ return {pool:'dev-preview',database:'football-conductor-dev',source,world,schema,counts:reset.counts,
   resetBlockers:reset.blockers,licenses,foreignKeyViolations:fk.results.length,
   economy:financeSummary?{status:financeSummary.status,genesis:financeSummary.genesis,rewards:financeSummary.rewards,payroll:financeSummary.payroll}:null};
 }
