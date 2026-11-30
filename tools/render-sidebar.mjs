@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const bootstrap=readFileSync(new URL('../assets/sidebar-first-paint.js',import.meta.url),'utf8').replace(/\r\n/g,'\n').trim();
 // The full navigation is static. Preferences need no deferred network request.
 export function renderSidebar(html){
- if(html.includes('data-nav01-static'))return html;
+ if(html.includes('data-nav01-static'))return html.replace(/(<script data-nav01-bootstrap>)[\s\S]*?(<\/script>)/,(_,start,end)=>start+bootstrap+end);
  const start=html.indexOf('<nav class="fa-shell-nav"');if(start<0)return html;
  const end=html.indexOf('</nav>',start)+6;
  let nav=html.slice(start,end).replace('<nav class="fa-shell-nav"','<nav class="fa-shell-nav" data-nav01-static');

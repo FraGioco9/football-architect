@@ -358,6 +358,21 @@ try{
   assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null);
   checks++;
  }finally{await drawerNavigation.close()}
+ // Delayed role runtime: the static bootstrap alone must select Transfers.
+ const firstPaint=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  const page=await firstPaint.newPage();
+  let unblock,requestSeen;
+  const gate=new Promise(r=>unblock=r),seen=new Promise(r=>requestSeen=r);
+  await page.route('**/assets/role-navigation.js',async route=>{requestSeen();await gate;await route.continue()});
+  const loading=page.goto('http://app.localhost:2000/transfers');
+  try{
+   await seen;
+   await page.waitForFunction(()=>document.querySelector('[data-shell-word="transfers"]')?.getAttribute('aria-current')==='page',{},{timeout:5000});
+   assert.equal(await page.locator('#app-nav-dashboard[aria-current]').count(),0);
+  }finally{unblock();await loading}
+  assert.equal(await page.locator('[data-shell-word="transfers"][aria-current="page"]').count(),1);checks++;
+ }finally{await firstPaint.close()}
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const page=await publicProfiles.newPage(),requests=[];
