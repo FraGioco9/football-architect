@@ -843,10 +843,13 @@ test('ME-02 U-05g shared Sprint rolling clearance follows real geometry, not a c
   const lateral=feet=>Math.abs(feet.left.y-feet.right.y);
   const rolling=soloCarryTwoFootPositions(player,gait,{rollingClearanceM:clearance});
   assert.ok(lateral(rolling)>lateral(soloCarryTwoFootPositions(player,gait)));
-  assert.ok(Math.abs(lateral(rolling)-2*clearance)<1e-9);
+  const historical=soloCarryTwoFootPositions(player,gait,{rollingClearanceM:clearance,currentCarryCycle:false});
+  assert.ok(Math.abs(lateral(historical)-2*clearance)<1e-9);
+  assert.ok(lateral(rolling)>=lateral(historical));
   for(const change of [{observedAheadM:.29},{observedBallForwardMps:0,observedBallSpeedMps:0},{observedBallForwardMps:-2,observedBallSpeedMps:2},{carryPhase:'moderate'}]){
    const changed={...gait,...change};
-   assert.deepEqual(soloCarryTwoFootPositions(player,changed,{rollingClearanceM:clearance}),soloCarryTwoFootPositions(player,changed));
+   assert.deepEqual(soloCarryTwoFootPositions(player,changed,{rollingClearanceM:clearance,currentCarryCycle:false}),soloCarryTwoFootPositions(player,changed));
+   if(changed.carryPhase==='sprint')assert.deepEqual(soloCarryTwoFootPositions(player,changed,{rollingClearanceM:clearance}),soloCarryTwoFootPositions(player,changed));
   }
   const control={...gait,carryPhase:'control'};
   assert.deepEqual(soloCarryTwoFootPositions(player,control,{rollingClearanceM:clearance,currentCarryCycle:false}),soloCarryTwoFootPositions(player,control));
@@ -1067,7 +1070,7 @@ test('ME-02 U-06l Control rolling clearance is live, mirrored and restores a rea
   const old=soloCarryTwoFootPositions(player,gait);
   const rolling=soloCarryTwoFootPositions(player,gait,options);
   assert.ok(Math.abs(spread(old)-.085)<1e-10);
-  assert.ok(Math.abs(spread(rolling)-.19)<1e-10);
+  assert.ok(spread(rolling)>=.19&&spread(rolling)<=.21+1e-10);
   const close={...gait,observedAheadM:.36,observedBallForwardMps:2,observedPlayerForwardMps:3,observedBallSpeedMps:2};
   assert.deepEqual(soloCarryTwoFootPositions(player,close,options),soloCarryTwoFootPositions(player,close));
   const stopped={...gait,observedBallForwardMps:0,observedBallSpeedMps:0};
@@ -1078,7 +1081,7 @@ test('ME-02 U-06l Control rolling clearance is live, mirrored and restores a rea
   const mid=spread(soloCarryTwoFootPositions(player,intermediate,options));
   assert.ok(mid>.085&&mid<.19);
   const moderate={...gait,carryPhase:'moderate'};
-  assert.deepEqual(soloCarryTwoFootPositions(player,moderate,options),soloCarryTwoFootPositions(player,moderate));
+  assert.deepEqual(soloCarryTwoFootPositions(player,moderate,{...options,currentCarryCycle:false}),soloCarryTwoFootPositions(player,moderate));
   assert.deepEqual(soloCarryTwoFootPositions(player,null,options),soloCarryTwoFootPositions(player,null));
  }
 });
@@ -1139,5 +1142,27 @@ test('ME-02 U-08 Sprint release and intercept intent depend on actual rolling sp
   assert.ok(speed(.7,4.9)>4.9,'runner closes on the slowing ball');
   assert.ok(speed(.7,4.9)>=5.3,'recover before jogging speed');
   assert.ok(Math.abs(nativeCarryPursuitOffset({...args(.65,4.9),historicalFixedCarry:true})-.33)<1e-9);
+ }
+});
+
+test('ME-02 U-09 separating ball gets a clear physical lane in all current carry phases',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const player={x:2,y:3,facingRad},c=Math.cos(facingRad),s=Math.sin(facingRad),clearance=.19;
+  const gait={carryPhase:phase,phaseRad:1.2,forwardM:.04,sideM:0,observedAheadM:.58,observedLateralM:.07,observedPlayerForwardMps:2.4,observedBallForwardMps:3.3,observedBallSpeedMps:3.3};
+  const options={rollingClearanceM:clearance};
+  const spread=f=>Math.abs(-(f.left.x-f.right.x)*s+(f.left.y-f.right.y)*c)/2;
+  const open=soloCarryTwoFootPositions(player,gait,options);
+  const old=soloCarryTwoFootPositions(player,gait,{...options,currentCarryCycle:false});
+  assert.ok(spread(open)>=spread(old));
+  assert.ok(spread(open)>=clearance);
+  const close={...gait,observedAheadM:.34,observedPlayerForwardMps:3.5,observedBallForwardMps:2.4,observedBallSpeedMps:2.4};
+  assert.ok(spread(soloCarryTwoFootPositions(player,close,options))<spread(open));
+  const stopped={...gait,observedBallForwardMps:0,observedBallSpeedMps:0};
+  assert.deepEqual(soloCarryTwoFootPositions(player,stopped,options),soloCarryTwoFootPositions(player,stopped,{...options,currentCarryCycle:false}));
+  const reverse={...gait,observedBallForwardMps:-2,observedBallSpeedMps:2};
+  assert.deepEqual(soloCarryTwoFootPositions(player,reverse,options),soloCarryTwoFootPositions(player,reverse,{...options,currentCarryCycle:false}));
+  const lateral=f=>-(f.x-player.x)*s+(f.y-player.y)*c;
+  assert.ok(lateral(open.left)>.07);
+  assert.ok(lateral(open.right)<.07);
  }
 });

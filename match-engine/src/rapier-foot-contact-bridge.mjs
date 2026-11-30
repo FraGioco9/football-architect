@@ -139,13 +139,23 @@ export function soloCarryTwoFootPositions(player,gait=null,{
   (1-realRecoveryNeed)*gaitClamp((gait.observedBallForwardMps-.65)/.95,0,1)*
    gaitClamp((ahead-.37)/.13,0,1):0;
  const controlTrackM=.085+Math.max(0,rollingClearanceM-.085)*controlRollingRelease;
- const lateralTrackM=gait?.carryPhase==='sprint'?sprintTrackM:
+ // An already separating rolling ball needs a clear lane in EVERY
+ // current carry phase. The old Moderate stride had no such release.
+ // Use observed relative velocity and actual reach, never elapsed time
+ // since a contact. As the runner catches up, the ordinary gait returns.
+ const separating=currentCarryCycle&&gait?.carryPhase&&rollingClearanceM>0?
+  gaitClamp((gait.observedBallForwardMps-gait.observedPlayerForwardMps-.10)/.60,0,1)*
+   gaitClamp((ahead-.37)/.12,0,1)*
+   gaitClamp((gait.observedBallForwardMps-.65)/.95,0,1):0;
+ const ordinaryTrackM=gait?.carryPhase==='sprint'?sprintTrackM:
   gait?.carryPhase==='moderate'?0.11:controlTrackM;
+ const lateralTrackM=ordinaryTrackM+
+  Math.max(0,rollingClearanceM+.02-ordinaryTrackM)*separating;
  // Shift the two-foot gait together when the ball is on one side, keeping
  // both actual shoe pads outside the rolling sphere. During a recovery,
  // release the shift so a shoe can approach and genuinely make contact.
- const runningLateralCenterM=gait?.carryPhase==='sprint'?
-  gaitClamp(lateral,-0.10,0.10)*openRun:0;
+ const runningLateralCenterM=gaitClamp(lateral,-0.10,0.10)*
+  Math.max(gait?.carryPhase==='sprint'?openRun:0,separating);
  // A planted foot must also LEAVE the ball: a deeper genuine recovery
  // step (never a forward hit) avoids both physical shoes touching at once.
  const rearwardRecovery=(gait?.carryPhase==='sprint'?1.45:
