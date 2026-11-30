@@ -323,13 +323,13 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   const current=++ticket;
   render();
   reading=(async()=>{
-   // Initial and filtered reads fetch at most one batch. Local reveal reuses
-   // that batch; only crossing its boundary requests another server cursor.
-   const payload=await fetchMatches(id,{season,competition,limit:100,cursor});
+   // Match the server page to the existing 20-row Load more increment.
+   // Fetch only the requested page, never prefetch the remaining career.
+   const payload=await fetchMatches(id,{season,competition,limit:20,cursor});
    if(current!==ticket)return;
    if(!payload||payload.providerId!=='authoritative-world'||payload.playerId!==id||
       !['available','empty','unavailable'].includes(payload.status)||
-      !Array.isArray(payload.items)||payload.items.length>100||!payload.world||!payload.filters||
+      !Array.isArray(payload.items)||payload.items.length>20||!payload.world||!payload.filters||
       !Array.isArray(payload.filters.seasons)||!Array.isArray(payload.filters.competitions)||
       payload.filters.seasons.some(n=>!Number.isSafeInteger(n)||n<1)||
       new Set(payload.filters.seasons).size!==payload.filters.seasons.length||

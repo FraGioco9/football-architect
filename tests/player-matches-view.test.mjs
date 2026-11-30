@@ -104,7 +104,7 @@ test('#720 Matches controls and row navigation follow shared site patterns',()=>
  assert.match(css,/\.app-player-matches-toolbar\{[^\n]*justify-content:flex-end/);
 });
 
-test('#720 Date header, localized shared tooltips and bounded server filter and cached reveal model',async()=>{
+test('#720 Date header, localized shared tooltips and bounded 20-row server pages and filter model',async()=>{
  const {filterPlayerMatches}=await import('../assets/player-matches.mjs');
  const matches=Array.from({length:120},(_,i)=>({
   matchId:String(120-i),season:i<60?2:1,
@@ -128,7 +128,8 @@ test('#720 Date header, localized shared tooltips and bounded server filter and 
  assert.doesNotMatch(ui,/app-player-matches-header-trigger/);
  assert.match(ui,/trigger\.setAttribute\('aria-describedby',tip\.id\)/);
  assert.match(css,/\.app-player-stats-header-trigger\{/);
- assert.match(ui,/fetchMatches\(id,\{season,competition,limit:100,cursor\}\)/);
+ assert.match(ui,/fetchMatches\(id,\{season,competition,limit:20,cursor\}\)/);
+ assert.match(ui,/payload\.items\.length>20/);
  assert.match(ui,/if\(seenCursors\.has\(payload\.nextCursor\)/);
  assert.match(ui,/count!==payload\.total/);
  const selectHandler=ui.slice(ui.indexOf('const choose=value=>'),ui.indexOf('trigger.addEventListener(\'click\'',ui.indexOf('const choose=value=>')));
