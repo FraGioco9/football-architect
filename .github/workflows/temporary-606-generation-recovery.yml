@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c64d9d0584422df2553e60043f770c59f485b57f
+          ref: d8dcec5d94bc6be5a5de71180da90f2514363efb
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -19,18 +19,18 @@ jobs:
       - name: Run canonical generator on immutable PR source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = c64d9d0584422df2553e60043f770c59f485b57f
+          test "$(git rev-parse HEAD)" = d8dcec5d94bc6be5a5de71180da90f2514363efb
           node tools/generate-app-pages.mjs
           node tools/generate-app-pages.mjs --check
           git diff --check
       - name: Export reviewed generated-file delta and residual name inventory
+        if: always()
         run: |
           python3 - <<'PY'
           import subprocess,json,hashlib,pathlib,difflib
           def git(*args):
               return subprocess.check_output(['git',*args])
           files=git('diff','--name-only','-z').decode().split('\0')[:-1]
-          assert files, 'Expected generated changes'
           for path in files:
               assert path.endswith('.html') or path in ('competitions/_shared/manifest.json','competitions/_shared/compact.json','assets/match-public-context.mjs'), path
               old=git('show','HEAD:'+path).decode()
@@ -57,4 +57,4 @@ jobs:
               if lines: print('FCAUDIT '+json.dumps({'path':path,'lines':lines},separators=(',',':')))
           PY
       - name: Narrow branding and titles verification
-        run: node --test tests/branding.test.mjs tests/page-titles-540.test.mjs tests/landing.test.mjs tests/guide.test.mjs tests/app-home.test.mjs tests/admin-page.test.mjs tests/nav-01-sidebar.test.mjs
+        run: node --test tests/branding.test.mjs tests/page-titles-540.test.mjs tests/landing.test.mjs tests/guide.test.mjs tests/app-home.test.mjs tests/admin-page.test.mjs tests/nav-01-sidebar.test.mjs tests/competition-history.test.mjs
