@@ -30,7 +30,7 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  else if(stage==='release'){
   if(ahead>=profile.releaseGap)stage='roll';
   else if(forward<=runner+.12&&forward<=pace+.35)stage='intercept';
- }else if(stage==='roll'&&forward<=pace+.20)stage='intercept';
+ }else if(stage==='roll'&&forward<=pace+.20&&forward<=runner+.12)stage='intercept';
  else if(stage==='strike'&&gap>profile.strikeGap+.10)stage='intercept';
  else if(stage==='acquire'&&ballAhead)stage='intercept';
  if((stage==='release'||stage==='roll')&&(projected>1.08||Math.abs(lateral)>.38))stage='intercept';
@@ -39,10 +39,16 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  if((stage==='acquire'||stage==='intercept')&&reachable)stage='strike';
  let requestedSpeed;
  if(stage==='release'){
-  // Let the ball roll ahead without forcing a style-specific gap.
-  requestedSpeed=clamp(forward-profile.separationSpeed,pace*.78,pace);
+  // Never accelerate merely to reach the new style's cruise speed
+  // immediately after a genuine touch. A slower moving ball must not
+  // be overtaken by the old minimum-cruise floor. Actual separation,
+  // current running momentum and the existing reach guard own release.
+  requestedSpeed=Math.min(pace,Math.max(0,forward-profile.separationSpeed),
+   Math.max(pace*.78,runner));
  }else if(stage==='roll'){
-  requestedSpeed=clamp(forward+.35*(ahead-profile.releaseGap),pace*.78,configuration.maxSpeedMps);
+  // Continue the free rolling episode until relative motion calls for
+  // interception. A nominal pace alone cannot end the rolling episode.
+  requestedSpeed=clamp(forward+.35*(ahead-profile.releaseGap),0,configuration.maxSpeedMps);
  }else if(stage==='intercept'||stage==='strike'){
   // Approach the predicted intercept, not a fixed distance behind the ball.
   const recovery=profile.catchup+Math.max(0,ahead-profile.releaseGap)*1.6;

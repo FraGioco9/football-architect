@@ -436,3 +436,29 @@ test('U-24 rear recovery persists across pace and near-side changes until real r
   assert.equal(aligned.witnessTick,15);
  }
 });
+
+test('U-25 release preserves live forward separation instead of imposing a cruise-speed floor',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*polarity,configuration=nativeReferenceCarryKinematics(phase),unit={x:dir,y:0};
+  const pace=configuration.maxSpeedMps*.88;
+  const run=(ahead,runner,forward,previous,witnessTick)=>planOpenCarryCycle({phase,configuration,player:{x:dir*5,y:0,vx:dir*runner,vy:0},
+   ball:{x:dir*(5+ahead),y:0},velocity:{x:dir*forward,y:0},unit,previous,witnessTick});
+  const quick=run(.45,pace*.90,pace+1,null,17);
+  assert.equal(quick.stage,'release');
+  assert.ok(quick.requestedSpeedMps<=pace*.90+1e-9);
+  assert.ok(quick.requestedSpeedMps<=pace+1-.55+1e-9);
+  const slow=run(.45,pace*.9,1.1,null,18);
+  assert.equal(slow.stage,'release');
+  assert.ok(slow.requestedSpeedMps<=.55+1e-9);
+  assert.equal(slow.strikeReady,false);
+  const roll=run(.76,pace*.72,pace*.95,{phase,stage:'roll',witnessTick:17},null);
+  assert.equal(roll.stage,'roll');
+  assert.equal(roll.witnessTick,17);
+  assert.equal(roll.strikeReady,false);
+  const intercept=run(.76,pace*.9,pace*.8,roll,null);
+  assert.equal(intercept.stage,'intercept');
+  const escaping=run(1.12,pace*.72,pace*.95,roll,null);
+  assert.equal(escaping.stage,'intercept');
+  assert.equal(escaping.strikeReady,false);
+ }
+});
