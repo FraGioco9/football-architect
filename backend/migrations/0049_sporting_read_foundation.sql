@@ -281,7 +281,9 @@ BEGIN SELECT RAISE(ABORT,'attested day cannot gain additional receipts'); END;
 CREATE TABLE season_club_read_projections (
  generation TEXT NOT NULL CHECK(length(generation)=36),
  season_number INTEGER NOT NULL CHECK(season_number>0),
- club_id TEXT NOT NULL,
+ club_id TEXT NOT NULL CHECK(substr(club_id,1,instr(club_id,'-')-1) IN ('IT','ENG','ES','DE','FR','PT','NL','BR')
+  AND CAST(substr(club_id,instr(club_id,'-')+1) AS INTEGER) BETWEEN 1 AND 40
+  AND CAST(CAST(substr(club_id,instr(club_id,'-')+1) AS INTEGER) AS TEXT)=substr(club_id,instr(club_id,'-')+1)),
  archive_hash TEXT NOT NULL CHECK(length(archive_hash)=64 AND archive_hash NOT GLOB '*[^0-9a-f]*'),
  summary_hash TEXT NOT NULL CHECK(length(summary_hash)=64 AND summary_hash NOT GLOB '*[^0-9a-f]*'),
  projection_hash TEXT NOT NULL CHECK(length(projection_hash)=64 AND projection_hash NOT GLOB '*[^0-9a-f]*'),
