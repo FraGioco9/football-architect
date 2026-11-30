@@ -179,6 +179,23 @@ export function soloCarryTwoFootPositions(player,gait=null,{
 // on the centreline and keep the second, supporting foot behind it.
 // Both shoes remain real, continuously moving colliders; exclusivity is
 // still determined only by Rapier events, not this geometric proposal.
+// Recover both tracks after observed persistent native contact. Actual
+// END, not an artificial timer or contact override, restores normal gait.
+export function nativeSprintContactReleaseTargets(stance,player,ball,clearanceM,activeTicks){
+ if(!Number.isInteger(activeTicks)||activeTicks<2||![player?.x,player?.y,player?.facingRad,ball?.x,ball?.y,clearanceM].every(Number.isFinite)||clearanceM<=0)return stance;
+ const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
+ const lateral=-(ball.x-player.x)*s+(ball.y-player.y)*c;
+ const release=(foot,side)=>{
+  const forward=(foot.x-player.x)*c+(foot.y-player.y)*s;
+  const sideNow=-(foot.x-player.x)*s+(foot.y-player.y)*c;
+  const edge=lateral+side*(clearanceM+.035);
+  const targetSide=side>0?Math.max(sideNow,edge):Math.min(sideNow,edge);
+  const targetForward=forward-.08;
+  return Object.freeze({...foot,x:player.x+targetForward*c-targetSide*s,y:player.y+targetForward*s+targetSide*c});
+ };
+ return Object.freeze({...stance,left:release(stance.left,1),right:release(stance.right,-1)});
+}
+
 export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null){
  if(!player||![player.x,player.y,player.facingRad].every(Number.isFinite))
   throw new TypeError('Canonical neutral shoe stance required');
@@ -539,7 +556,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    .setTranslation(pose.x,pose.y,pose.z).setRotation(pose.rotation));
   const collider=world.createCollider(shoeColliderDesc(p.id===carryReadoutId?soloShoeProfile:baseShoeProfile).setCollisionGroups(0x00010001),body);
   idsByCollider.set(collider.handle,Object.freeze({id:p.id,foot:'right'}));
-  nativePairs.set(p.id,{body,collider,actual,active:new Set(),receivingSupportUntil:0});
+  nativePairs.set(p.id,{body,collider,actual,active:new Set(),activeTicks:0,receivingSupportUntil:0});
  }
  const timeline=createFootContactTimeline(stagedFeet);
  let positions=Object.freeze(initialPlayers.map(p=>
@@ -699,6 +716,10 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
       desired=leadStance;
      }
     }else pair.receivingSupportUntil=0;
+    if(phase==='sprint'&&pair.activeTicks>=2){
+     const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
+     desired=nativeSprintContactReleaseTargets(desired,p,preStepBall.position,ballCollider.radius()+profile.halfWidthM+profile.roundingM,pair.activeTicks);
+    }
     const recovering=releasePreviousNativePose!==null&&p.id===firstTimeShotReleaseId;
     const age=recovering?nextTick-shotRelease.strikeTick:0;
     const leftTarget=recovering?nativeFirstTimeRecoveryTarget(desired.left,'left',shotRelease,age):desired.left;
@@ -790,6 +811,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    const pair=nativePairs.get(id),transition=summarizeNativeFootTransition(pair.active,events.next,events.starts);
    if(transition.actorStarted){started.add(id);next.add(id);}
    if(transition.actorEnded){ended.add(id);next.delete(id);}
+   pair.activeTicks=events.next.size?(pair.active.size?pair.activeTicks+1:1):0;
    pair.active=events.next;
    if(id===pairedCarryReadoutId||events.next.size||events.starts.size||events.ends.size){
     const foot=transition.exclusivePhysicalStart?[...events.starts][0]:null;
