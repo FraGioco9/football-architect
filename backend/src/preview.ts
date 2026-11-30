@@ -49,8 +49,8 @@ function route(url:URL){
 export default {
  async fetch(request:Request,env:PreviewEnv):Promise<Response>{
   const url=new URL(request.url);
-  const split=env.PLAYER_ORIGIN===appOrigin,site=split&&url.origin===siteOrigin;
-  if(env.PLAYER_MODE!=='preview'||env.PLAYER_TRUSTED_SOURCE!=='cloudflare'||url.protocol!=='https:'||(!site&&url.origin!==env.PLAYER_ORIGIN))return error(503,'preview_unavailable');
+  const site=url.origin===siteOrigin;
+  if(env.PLAYER_MODE!=='preview'||env.PLAYER_TRUSTED_SOURCE!=='cloudflare'||url.protocol!=='https:'||env.PLAYER_ORIGIN!==appOrigin||(!site&&url.origin!==appOrigin))return error(503,'preview_unavailable');
   if(url.pathname==='/api'||url.pathname.startsWith('/api/'))return site?error(404,'not_found'):api.fetch(request,env);
   if(!['GET','HEAD'].includes(request.method))return error(405,'method_not_allowed');
   if(url.pathname.includes('%')||url.pathname.includes('\\')||url.pathname.includes('//')||url.pathname.includes('\0'))return error(403,'forbidden');
@@ -62,7 +62,7 @@ export default {
     return new Response(null,{status:302,headers:{...privateHeaders,Location:appOrigin+url.pathname}});
    return error(404,'not_found');
   }
-  if(split&&!site&&publicDocument(url.pathname)){
+  if(!site&&publicDocument(url.pathname)){
    const landing=url.pathname.startsWith('/guide');
    const lang=url.searchParams.get('lang');
    const suffix=lang&&['en','de','es','fr','it'].includes(lang)?'?lang='+lang:'';
@@ -103,7 +103,7 @@ export default {
  async scheduled(controller:{cron:string},env:PreviewEnv):Promise<void>{
   if(controller.cron!==PREVIEW_RETENTION_CRON||env.PLAYER_MODE!=='preview'||
      env.PLAYER_TRUSTED_SOURCE!=='cloudflare'||
-     !['https://preview.football-architect.workers.dev','https://app.preview.footballconductor.com'].includes(env.PLAYER_ORIGIN??''))
+     env.PLAYER_ORIGIN!==appOrigin)
    throw new Error('preview_retention_unavailable');
   await assertEnvironmentPool(env);
   const removed=await pruneExpiredPlayerPreviews(requireDatabase(env.DB),Math.floor(Date.now()/1000));
