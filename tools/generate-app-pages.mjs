@@ -275,7 +275,9 @@ const writeFinal=(path,content)=>{
  }
 };
 // Compatibility snapshot retains its own structure; add the shared Rewards extension.
-writeFinal('competitions/_shared/index.html',augmentRewardsShell('competitions/_shared/index.html',neutralShell,competitionManifest.competitions,encode));
+// #606: migrate the preserved compatibility shell without changing its layout or technical identifiers.
+const brandedNeutralShell=neutralShell.replaceAll('Football Architect','Football Conductor').replaceAll('FOOTBALL ARCHITECT','FOOTBALL CONDUCTOR').replaceAll('<b>ARCHITECT</b>','<b>CONDUCTOR</b>');
+writeFinal('competitions/_shared/index.html',augmentRewardsShell('competitions/_shared/index.html',brandedNeutralShell,competitionManifest.competitions,encode));
 for(const page of outputPages){
  let html=page.directContent;
  if(!html){

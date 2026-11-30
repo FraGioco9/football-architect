@@ -19,7 +19,7 @@ test('#581: World History has canonical public route, assets and generated first
  for(const path of ['history/index.html','assets/world-history.js','assets/world-history.css'])
   assert.equal(isAllowlistedPublicPath(path),true,path);
  const html=read('history/index.html');
- assert.match(html,/<title>World History — Football Architect<\/title>/);
+ assert.match(html,/<title>World History — Football Conductor<\/title>/);
  assert.ok(html.includes(renderWorldHistoryPage()));
  assert.doesNotMatch(html,/id="world-history-intro"|class="fa-world-history-intro"/,'History subtitle is absent from the first paint');
  assert.doesNotMatch(read('assets/world-history.js'),/querySelector\('#world-history-intro'\)/,'runtime never addresses deleted subtitle');
