@@ -214,8 +214,12 @@ test("PUBLIC-03: only Cloudflare manual Preview uses the canonical origin and Wo
  assert.doesNotMatch(source,/^  (?:push|pull_request|schedule|workflow_run|repository_dispatch):/m);
  for(const gate of [/GITHUB_ACTOR/,/GITHUB_TRIGGERING_ACTOR/,/GITHUB_REF/,/commits\/main/,/landing-checks\.yml/,/int24-browser-qa\.yml/])
   assert.match(source,gate);
- assert.match(source,/--origin https:\/\/preview\.football-architect\.workers\.dev/);
- assert.match(source,/PREVIEW_ORIGIN: https:\/\/preview\.football-architect\.workers\.dev/);
+ assert.match(source,/--origin "\$PREVIEW_ORIGIN"/);
+  assert.match(source,/default: https:\/\/preview\.football-architect\.workers\.dev/);
+  assert.match(source,/^\s*\[\[ "\$PREVIEW_ORIGIN" == "https:\/\/preview\.football-architect\.workers\.dev" \|\| "\$PREVIEW_ORIGIN" == "https:\/\/preview\.footballconductor\.com" \]\] \|\| exit 1$/m);
+ assert.equal((source.match(/PREVIEW_ORIGIN: \$\{\{ inputs\.preview_origin \}\}/g)||[]).length,2);
+  assert.match(source,/m\.origin!==process\.env\.PREVIEW_ORIGIN/);
+  assert.match(source,/!\['https:\/\/preview\.football-architect\.workers\.dev','https:\/\/preview\.footballconductor\.com'\]\.includes\(process\.env\.PREVIEW_ORIGIN\)\)throw Error\('Unapproved Preview origin'\)/);
  assert.match(source,/c\.name!=='preview'/);
  assert.doesNotMatch(source,/football-architect-preview\.giocolifrancesco\.workers\.dev|football-architect-preview\.football-architect\.workers\.dev|VERCEL_TOKEN|vercel alias set|--prod\b/);
 });
@@ -240,7 +244,8 @@ test("PUBLIC-03: same-origin Worker serves native login, world and public assets
  const workflow=readFileSync(join(repositoryRoot,".github/workflows/manual-cloudflare-dev-preview.yml"),"utf8");
  const builder=readFileSync(join(repositoryRoot,"backend/tools/prepare-preview.mts"),"utf8");
  const launcher=readFileSync(join(repositoryRoot,"tools/dev.mjs"),"utf8");
- assert.match(builder,/t\.origin!=='https:\/\/preview\.football-architect\.workers\.dev'/);
+ assert.match(builder,/!\['https:\/\/preview\.football-architect\.workers\.dev','https:\/\/preview\.footballconductor\.com'\]\.includes\(t\.origin\)/);
+  assert.match(builder,/new URL\(t\.origin\)\.origin!==t\.origin/);
  assert.match(builder,/name:'preview'/);
  assert.doesNotMatch(builder,/name:t\.origin===|football-architect-preview/);
  assert.match(launcher,/SHARED_PREVIEW_TARGET='https:\/\/preview\.football-architect\.workers\.dev'/);
