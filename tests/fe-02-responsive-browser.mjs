@@ -87,6 +87,16 @@ try{
     await distinct.check();assert.equal(await items.count(),3);await distinct.uncheck();
    }
   }
+  await select.selectOption('President + Coach + Agent');
+  const geometry=await page.evaluate(()=>{
+   const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-control="navigation-preview"]');
+   const p=panel.getBoundingClientRect(),s=select.getBoundingClientRect(),style=getComputedStyle(select),canonical=getComputedStyle(document.querySelector('#site-language'));
+   return {overflow:panel.scrollWidth-panel.clientWidth,within:s.left>=p.left&&s.right<=p.right,height:s.height,radius:style.borderRadius,canonicalRadius:canonical.borderRadius,background:style.backgroundColor,canonicalBackground:canonical.backgroundColor};
+  });
+  assert.ok(geometry.overflow<=1&&geometry.within,JSON.stringify(geometry));
+  assert.ok(geometry.height>=43.9&&geometry.radius===geometry.canonicalRadius&&geometry.background===geometry.canonicalBackground,JSON.stringify(geometry));
+  mkdirSync("int24-browser-artifacts",{recursive:true});
+  await page.screenshot({path:"int24-browser-artifacts/debug-settings-"+engine+"-390-light.png"});
   await select.selectOption('Default');
   assert.equal(await page.locator('[data-future-nav]').count(),0);
  });
