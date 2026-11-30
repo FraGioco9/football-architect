@@ -6,6 +6,8 @@ import {clearTestWorld} from './fixtures/test-world.ts';
 import {prepareSeason} from '../src/commands.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {readWorld} from '../src/world-repository.ts';
+import {readActivePlayerReadPrefix} from '../src/active-player-read-prefix.ts';
+import {readPlayerSeasonInventory,readSealedPlayerCounts} from '../src/closed-player-receipt-read.ts';
 import {initializeAdministrativeEvents} from '../src/admin-calendar-initialize.ts';
 import {advanceAdministrativeClockLineupV1} from '../src/admin-calendar-clock-lineup-v1.ts';
 import {completeConfirmationEvent} from '../src/admin-calendar-confirm.ts';
@@ -80,6 +82,10 @@ describe('#613 new V2 public competition, club, calendar projections (unrouted)'
  it('reads published V2-only days and next day without scoring future fixtures',async()=>{
   await prepareAndPublish();
   expect(world.day).toBe(3);
+  const publishedCalendar=await db.prepare('SELECT calendar_hash FROM season_calendars WHERE season_number=1').first() as {calendar_hash:string};
+  expect(await readActivePlayerReadPrefix(db,world,publishedCalendar.calendar_hash)).toBe(true);
+  expect(await readPlayerSeasonInventory(db,world,{first:1,last:1})).toEqual([{season:1,sealed:false,indexed:true,calendarHash:publishedCalendar.calendar_hash}]);
+  expect(await readSealedPlayerCounts(db,world,7,{first:1,last:1})).toEqual([]);
   // The same published numeric match IDs are now readable with V2-only
   // result authority. Future league and reserved knockout games have no score.
   const league=(await db.prepare(
@@ -121,6 +127,8 @@ describe('#613 new V2 public competition, club, calendar projections (unrouted)'
   expect(before.data?.fixtures.every((f:any)=>f.result===null)).toBe(true);
   world=(await executeLineupLifecycleV1(db,session,'advance',cmd(),'lp-day4-00001-v2',now)).world;
   expect(world.day).toBe(4);
+  expect(await readActivePlayerReadPrefix(db,world,publishedCalendar.calendar_hash)).toBe(true);
+  await expect(readActivePlayerReadPrefix(db,world,'f'.repeat(64))).rejects.toMatchObject({code:'sporting_data_unavailable'});
   const season=await readPublicSportingSeasonLineupV1(db,'IT-1',1) as any;
   expect(season.data?.standings.rows).toHaveLength(16);
   expect(season.data?.statistics.players).toEqual([]);

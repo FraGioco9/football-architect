@@ -6,4 +6,4 @@ export interface RecordedPlayerSummary {
  mvpAwards:number|null;mvpCoveredAppearances:number;
 }
 export function aggregateFrozenPlayerSeasonStats(playerId:number, matches:Iterable<unknown>):
- {total:RecordedPlayerSummary;competitions:Array<RecordedPlayerSummary&{competitionId:string;clubId:string}>};
+ {total:RecordedPlayerSummary;ratingSum:number;competitions:Array<RecordedPlayerSummary&{competitionId:string;clubId:string}>};

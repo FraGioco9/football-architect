@@ -79,7 +79,8 @@ export function aggregateFrozenPlayerSeasonStats(playerId,frozenMatches){
   add(group.counts,recorded[0],source.mvp,clubId);
    add(total,recorded[0],source.mvp,clubId);groups.set(key,group);
  }
- return {total:finish(total),competitions:[...groups.values()]
+ // Preserve unrounded canonical rating sum for Career; no extra persisted data.
+ return {total:finish(total),ratingSum:total.ratingSum,competitions:[...groups.values()]
   // Domestic competitions precede international cups regardless of locale
   // casing/collation (IT-1 vs int-1); ties remain deterministic.
   .sort((a,b)=>Number(a.competitionId.startsWith('int-'))-Number(b.competitionId.startsWith('int-'))||

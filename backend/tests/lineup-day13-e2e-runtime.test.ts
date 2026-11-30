@@ -285,7 +285,8 @@ it('#613 day13 real XI/fallback results, atomic failure/retry, immutable V2 repl
   .items).toHaveLength(1);
  expect((await get('/api/players/1/matches?competition=int-1')).items).toHaveLength(0);
  expect((await get('/api/players/1/matches?limit=100')).items).toHaveLength(1);
- for(const unsafe of ['?season=999','?season=1&season=1','?limit=101',
+ // Later positive season IDs are permitted only once present in this world.
+ for(const unsafe of ['?season=2','?season=3','?season=50','?season=999','?season=9007199254740992','?season=0','?season=1.5','?season=1&season=1','?limit=101',
    '?competition=FAKE','?cursor=not-json','?unknown=x']){
   const response=await worker.fetch(new Request('https://example.invalid/api/players/1/matches'+unsafe),{DB:db});
   expect(response.status).toBe(422);

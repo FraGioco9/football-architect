@@ -50,3 +50,14 @@ test('#578 duplicate attribution fails closed',()=>{
  const duplicate=match(6);
  assert.throws(()=>aggregate(42,[duplicate,duplicate]),/Duplicate player/);
 });
+
+test('#841 Career source includes unrounded recorded rating sum',()=>{
+ const rows=[match(1),match(2),match(3)];
+ rows[0].receipt.result.home.appearances[0].rating=7.1;
+ rows[1].receipt.result.home.appearances[0].rating=7.1;
+ rows[2].receipt.result.home.appearances[0].rating=7.2;
+ const v=aggregate(42,rows);
+ assert.equal(v.total.averageRating,7.13);
+ assert.ok(Math.abs(v.ratingSum-21.4)<1e-9);
+ assert.equal(aggregate(42,[]).ratingSum,0);
+});

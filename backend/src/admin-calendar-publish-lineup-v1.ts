@@ -13,6 +13,7 @@ import {canonicalHash} from './catalogue-snapshot.ts';
 import {buildInitialSchedule,buildTrustedSeasonSchedule,isInitialScheduleVersion} from './initial-schedule.ts';
 import {initialDrawOutcomes} from './initial-draws.ts';
 import {planEmptyLineupPreseasonV1} from './lineup-preseason-evidence.ts';
+import {activePlayerReadPrefixWrite} from './active-player-read-prefix.ts';
 import {dueAdministrativeMilestones,type MilestoneKind} from './domain/calendar/admin-calendar-policy.ts';
 interface Stage {generation:string;algorithm_version:string;seed:string;participants_hash:string;rules_hash:string;fixtures_hash:string;fixtures_json:string}
 interface Draw {competition_id:string;stage_id:string;algorithm_version:string;seed:string;outcome_hash:string;outcome_json:string}
@@ -90,7 +91,8 @@ export async function publishInternationalCalendarLineupV1(db:Database,session:A
    ...elapsedDays.map(d=>db.prepare('INSERT INTO season_lineup_day_outcomes VALUES(?,?,?,?,?,?,?,?)').bind(world.seasonNumber,world.generation,d.day,calendarHash,'temporary-lineup-v1',d.hash,d.json,now)),
    db.prepare(`UPDATE season_admin_events SET status='completed',completed_at=?,receipt_hash=? WHERE season_number=${world.seasonNumber} AND event_id='international:calendar' AND status='scheduled' AND scheduled_day=?`).bind(now,receipt,world.day),
    db.prepare('UPDATE world_state SET revision=revision+1 WHERE id=1 AND generation=? AND revision=?').bind(world.generation,world.revision),
-   db.prepare('INSERT INTO admin_operations(id,generation,idempotency_key,request_hash,account_id,command,expected_revision,resulting_revision,outcome_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(operationId,world.generation,key,hash,session.actor.id,'publish-international-calendar-v1',world.revision,result.world.revision,JSON.stringify(result),now)
+   db.prepare('INSERT INTO admin_operations(id,generation,idempotency_key,request_hash,account_id,command,expected_revision,resulting_revision,outcome_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(operationId,world.generation,key,hash,session.actor.id,'publish-international-calendar-v1',world.revision,result.world.revision,JSON.stringify(result),now),
+   await activePlayerReadPrefixWrite(db,result.world,operationId,calendarHash,elapsedDays.map(d=>d.hash),0)
   ]);
   return result;
  }catch{
