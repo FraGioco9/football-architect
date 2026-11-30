@@ -41,12 +41,13 @@ const pendingCurrent=()=>{
  return current;
 };
 
-test('CLUB-HISTORY-08: include current season, season zero and reject unsupported future seasons',()=>{
+test('CLUB-HISTORY-08: include current season, season zero and later verified worlds',()=>{
  assert.deepEqual(clubHistorySeasons({...world,seasonNumber:0,day:0,revision:0,phase:'unstarted'}),[]);
  assert.deepEqual(clubHistorySeasons({...world,seasonNumber:1,phase:'active'}),[1]);
  assert.deepEqual(clubHistorySeasons(world),[1,2]);
  assert.deepEqual(closedClubHistorySeasons({...world,phase:'closed',day:56}),[1,2]);
- assert.throws(()=>clubHistorySeasons({...world,seasonNumber:3}),/Unsupported authoritative/);
+ for(const n of [3,4,5,10,50])assert.deepEqual(clubHistorySeasons({...world,seasonNumber:n}),Array.from({length:n},(_,i)=>i+1));
+ assert.throws(()=>clubHistorySeasons({...world,seasonNumber:-1}),/Unsupported authoritative/);
 });
 
 const compact={played:1,won:1,drawn:0,lost:0,goalsFor:2,goalsAgainst:1,goalDifference:1,cleanSheets:0};
@@ -183,3 +184,16 @@ test('CLUB-API-03: single aggregate Club History GET returns every verified seas
  }
 });
 
+
+test('#841 Club History accepts exactly 50 ordered verified seasons in one request',async()=>{
+ const later={...world,seasonNumber:50,revision:101};
+ const overviews=Array.from({length:50},(_,i)=>{
+  const season=i+1,row=overview(season,'IT-17',[{...membership(season,'IT-1',1,3),stats:compact}]);
+  return {...row,world:later,status:season===50?'partial':'available'};
+ });
+ let calls=0;
+ const read=await readClubHistory({clubKey:'IT-17',world:later,fetchJson:async()=>{calls++;return historyBatch(overviews,later)}});
+ assert.equal(calls,1);assert.equal(read.seasons.length,50);
+ assert.equal(read.seasons[49].ongoing,true);
+ await assert.rejects(readClubHistory({clubKey:'IT-17',world:later,fetchJson:async()=>historyBatch(overviews.filter(r=>r.selectedSeason!==10),later)}),/Unverified/);
+});

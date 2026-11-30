@@ -15,5 +15,15 @@ test('Season 2 preserves the 56-day world shape and uses distinct event identiti
  assert.equal(days[55].kind,'transition');
 });
 test('rejects invalid season numbers at the calendar trust boundary',async()=>{
- for(const season of [0,-1,1.5,1000001])await assert.rejects(buildSeasonCalendarEvidence(season));
+ for(const season of [0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])await assert.rejects(buildSeasonCalendarEvidence(season));
+});
+
+test('#841 calendar is not capped at an arbitrary season count',async()=>{
+ for(const season of [3,4,5,10,50,1000001,Number.MAX_SAFE_INTEGER]){
+  const evidence=await buildSeasonCalendarEvidence(season);
+  const days=JSON.parse(evidence.calendarJson).days;
+  assert.equal(evidence.season,season);
+  assert.equal(days.length,56);
+  assert.equal(days[55].id,`season:${season}:day:56`);
+ }
 });

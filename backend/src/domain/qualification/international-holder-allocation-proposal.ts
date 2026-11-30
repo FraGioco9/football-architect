@@ -13,7 +13,7 @@ export interface HolderMove {
 }
 const invalid=():never=>{throw new ApiError(422,'qualification_evidence_invalid')};
 export function proposeHolderAllocation(candidate:NextSeasonMembership,holders:readonly HolderReview[]){
- if(candidate.season!==2||candidate.status!=='provisional-results-derived'||holders.length!==2)return invalid();
+ if((!Number.isSafeInteger(candidate.season)||candidate.season<2)||candidate.status!=='provisional-results-derived'||holders.length!==2)return invalid();
  const countryIds=['IT','ENG','ES','DE','FR','PT','NL','BR'];
  const cupIds=['int-1','int-2'] as const;
  const cups=new Map<'int-1'|'int-2',string[]>(cupIds.map(id=>{

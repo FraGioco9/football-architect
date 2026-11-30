@@ -5,7 +5,8 @@ import type {ApprovedSnapshot} from './catalogue-snapshot.ts';
 import {loadApprovedSnapshot} from './approved-season-one.ts';
 import {loadApprovedSeasonTwoAuthority} from './season-two-initial-schedule.ts';
 import {abortUnless} from './command-guards.ts';
-import {ApiError} from './errors.ts';
+import {readWorld} from './world-repository.ts';
+import {assertViewedSeason,loadQualifiedSeasonAuthority} from './qualified-season-authority.ts';
 /** V2-only Season 2 authority. Exact frozen day/match/knockout source
  * guards are produced by the same independent verifier as Season 1 closure.
  * No pre-V2 score table may certify promotion or titleholder allocation.
@@ -24,8 +25,9 @@ export function seasonTwoSourceGuards(db:Database,a:Awaited<ReturnType<typeof lo
 }
 export async function loadSeasonSnapshotAuthority(db:Database,world:WorldV1):Promise<{snapshot:ApprovedSnapshot;guards:Statement[]}>{
  if(world.seasonNumber===1)return {snapshot:await loadApprovedSnapshot(),guards:[]};
- if(world.seasonNumber!==2)throw new ApiError(409,'unsupported_season');
+ if(world.seasonNumber>=3)return loadQualifiedSeasonAuthority(db,world);
+ assertViewedSeason(await readWorld(db),world);
  const authority=await loadApprovedSeasonTwoAuthority(db);
- if(authority.world.generation!==world.generation||authority.world.revision!==world.revision||authority.world.seasonNumber!==2||authority.world.phase!==world.phase||authority.world.day!==world.day)throw new ApiError(409,'stale_world');
+ assertViewedSeason(authority.world,world);
  return {snapshot:authority.snapshot,guards:seasonTwoSourceGuards(db,authority)};
 }

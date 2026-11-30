@@ -46,6 +46,7 @@ export async function buildLineupArchiveDigestV1(input:{
 }
 
 type Evidence=Awaited<ReturnType<typeof loadSeasonSportingEvidence>>;
+const verifiedArchiveProofs=new WeakSet<object>();
 export interface LineupSeasonArchiveProofV1 {
  evidence:Evidence;history:LineupSeasonReplayV1;
  rows:DayRow[];ties:TieRow[];
@@ -207,6 +208,11 @@ export async function verifyLineupSeasonArchiveV1(
    [world.seasonNumber,row.generation,row.competition_id,row.phase_id,
     row.tie_id,row.plan_hash,row.plan_json]))
  ];
- return {evidence,history,rows,ties,resultsHash,knockoutHash,archiveHash,
-  summaryJson,summaryHash,guards};
+ const proof={evidence,history,rows,ties,resultsHash,knockoutHash,archiveHash,summaryJson,summaryHash,guards};
+ verifiedArchiveProofs.add(proof);return proof;
+}
+/** An arbitrary deserialized object or self-certifying hash is not a replay proof. */
+export function requireVerifiedLineupArchiveProof(proof:LineupSeasonArchiveProofV1){
+ if(!proof||!verifiedArchiveProofs.has(proof))return invalid();
+ return proof;
 }
