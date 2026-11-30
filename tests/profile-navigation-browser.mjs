@@ -420,7 +420,7 @@ try{
    try{
     await page.waitForFunction(selector=>{
      const el=document.querySelector(selector);
-     return document.activeElement===el&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2;
+     return document.activeElement===el&&el.hasAttribute('data-shell-keyboard-ring')&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2;
     },selector);
    }catch(error){
     const state=await page.evaluate(selector=>{
@@ -437,10 +437,12 @@ try{
   await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
   await visibleKeyboardRing('#shell-menu');
   // Space must retain native button activation and keyboard focus.
-  await page.keyboard.press('Space');await drawer.waitFor({state:'visible'});
-  await visibleKeyboardRing('#shell-sidebar .shell-close');
-  await page.keyboard.press('Space');await drawer.waitFor({state:'hidden'});
-  await visibleKeyboardRing('#shell-menu');
+  for(let cycle=0;cycle<3;cycle++){
+   await page.keyboard.press('Space');await drawer.waitFor({state:'visible'});
+   await visibleKeyboardRing('#shell-sidebar .shell-close');
+   await page.keyboard.press('Space');await drawer.waitFor({state:'hidden'});
+   await visibleKeyboardRing('#shell-menu');
+  }
   // A real tap switches modality back, with no keyboard ring or tap box.
   await menu.tap();await drawer.waitFor({state:'visible'});await noBox(close);
   assert.equal(await close.getAttribute('data-shell-keyboard-ring'),null);
