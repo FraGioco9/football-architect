@@ -1,4 +1,4 @@
-import {attackDirection,validateAttackPolarity,goalwardCarryUnit} from './match-directions.mjs';
+import {attackDirection,validateAttackPolarity,goalwardCarryUnit,nativeOpenCarryUnit} from './match-directions.mjs';
 import {selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,hasNativeOpenCarrySpace} from './solo-carry-phases.mjs';
 // #628 research: proposal only; actual ball impulse needs authentic Rapier START.
 import {selectDefensiveIntervention,planNativeShotBlock,observeNativeShotBlock,selectPermittedDefensiveTouch} from './defensive-intervention-selection.mjs';
@@ -234,7 +234,7 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
    ballSpeedMps:Math.hypot(v.x,v.y),ballGapM:Math.hypot(attacker.x-b.x,attacker.y-b.y)});
   const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry});
   const dir=attackDirection(attackingSide,attackPolarity);
-  const unit=defender===null?{x:dir,y:0}:goalwardCarryUnit(b,attackingSide,attackPolarity);
+  const unit=defender===null?(historicalFixedCarry||compactCarry?{x:dir,y:0}:nativeOpenCarryUnit(b,attackingSide,attackPolarity)):goalwardCarryUnit(b,attackingSide,attackPolarity);
   // Preserve the phase impulse magnitude and forward speed guard.
   // Rotate only the proposed impulse; no post-contact steering.
   const magnitude=Math.abs(straight.impulseNs?.x??0);

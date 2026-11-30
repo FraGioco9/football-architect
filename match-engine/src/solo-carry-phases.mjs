@@ -2,7 +2,7 @@
 // No timed script, fake collision, possession, teleport or ball speed clamp.
 import {validateSoloCarryAttributes,uniformSoloCarryAttributes,
  calibrateSoloCarryKinematics,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
-import {attackDirection,goalwardCarryUnit,inNativeGroundShotRange} from './match-directions.mjs';
+import {attackDirection,goalwardCarryUnit,nativeOpenCarryUnit,nativeCarryPursuitTarget,inNativeGroundShotRange} from './match-directions.mjs';
 import {planOpenCarryCycle} from './native-open-carry-cycle.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
 const profiles=Object.freeze({
@@ -206,12 +206,12 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
   ballSpeedMps:Math.hypot(velocity.x,velocity.y),ballGapM:Math.hypot(player.x-ball.x,player.y-ball.y)});
  const configuration=nativeReferenceCarryKinematics(selected,playerAttributes);
  const dir=attackDirection(player.team,attackPolarity);
- const unit=opponent===null?{x:dir,y:0}:goalwardCarryUnit(ball,player.team,attackPolarity);
+ const unit=opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity);
  // Archived fixed research retains its original pursuit. All current
  // open-space movement now uses the same physical carry cycle.
  if(!historicalFixedCarry){
   const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick});
-  return Object.freeze({phase:selected,configuration,cycle,target:Object.freeze({x:Math.max(-52.06,Math.min(52.06,cycle.target.x)),y:Math.max(-33.56,Math.min(33.56,cycle.target.y))})});
+  return Object.freeze({phase:selected,configuration,cycle,target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});
  }
  const offset=nativeCarryPursuitOffset({phase:selected,configuration,player,ball,velocity,attackPolarity,sprintLeadM,historicalFixedCarry});
  return Object.freeze({phase:selected,configuration,target:Object.freeze({x:Math.max(-52.06,Math.min(52.06,ball.x+unit.x*offset)),y:Math.max(-33.56,Math.min(33.56,ball.y+unit.y*offset))})});

@@ -772,15 +772,33 @@ test('ME-02 Actions projection records every new native contact without inventin
  assert.deepEqual(rows({nativeKeeperStates:[{keeperId:other,distribution:{keeperId:other,tick,kind:'pass',appliedByRapier:true,actualPhysicsImpulseApplied:true,nativeGripReleased:true}}]}),[[other,'keeper-pass']]);
 });
 
-test('ME-02 Carry runway completion precedes canonical centre limit on both sides',()=>{
+test('ME-02 Carry runway finishes only at genuine referee boundary observation',()=>{
  for(const shotSide of ['home','away']){
   const dir=shotSide==='home'?1:-1,id=shotSide+'-10';
-  const f=(ballX,actorX,scenarioId='carry-solo',y=0)=>({scenarioId,shotSide,physicsTick:600,ball:{position:{x:dir*ballX,y}},observedMovementPlayers:[{id,x:dir*actorX}]});
-  assert.equal(carryRunwayFinished(f(50.49,49)),false);
-  assert.equal(carryRunwayFinished(f(50.5,49)),true);
-  assert.equal(carryRunwayFinished(f(49,50.5)),true);
-  assert.equal(carryRunwayFinished(f(51,50,'keeper-1v1')),false);
-  assert.equal(carryRunwayFinished(f(49,48,'carry-solo',34)),true);
+  const f=(ballX,actorX,event=null,scenarioId='carry-solo')=>({scenarioId,shotSide,physicsTick:600,ball:{position:{x:dir*ballX,y:0}},observedMovementPlayers:[{id,x:dir*actorX}],refereeEvidence:{lastEvent:event}});
+  for(const x of [50.49,50.5,52.06,52.5,52.6])assert.equal(carryRunwayFinished(f(x,52.06)),false);
+  assert.equal(carryRunwayFinished(f(52.62,52.06,{kind:'goal'})),true);
+  assert.equal(carryRunwayFinished(f(52.62,52.06,{kind:'goal-line'})),true);
+  assert.equal(carryRunwayFinished(f(52.62,52.06,{kind:'goal'},'keeper-1v1')),false);
+ }
+});
+test('ME-02 full-length Carry must enter the goal on both sides in all fixed phases', {timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away'])for(const phase of ['control','moderate','sprint']){
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,soloCarryLockedPhase:phase,...resolveInlineActionLabOptions('carry-solo')});
+  try{
+   let f=lab.snapshot(),touches=0,lastTouchTick=0;
+   for(let k=0;k<1800&&!carryRunwayFinished(f);k++){
+    f=lab.step();
+    const events=projectPerformedLabActions(f,lab.focus).filter(e=>e.kind==='carry');
+    for(const e of events){assert.equal(e.carryPhase,phase);touches++;lastTouchTick=e.contactStartTick??f.physicsTick;}
+   }
+   const ball=f.ball.position,actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10'),event=f.refereeEvidence?.lastEvent;
+   console.log('ME-02 U-15 complete runway '+JSON.stringify({shotSide,phase,tick:f.physicsTick,ball,actor:{x:actor.x,y:actor.y},touches,lastTouchTick,event:event?.kind??null}));
+   assert.ok(touches>0,'Runway must include genuine carries');
+   assert.equal(event?.kind,'goal','Carry must physically enter goal: '+shotSide+' '+phase);
+   assert.ok((shotSide==='home'?1:-1)*ball.x>52.61,'Whole ball crosses the goal line');
+  }finally{lab.dispose();}
  }
 });
 

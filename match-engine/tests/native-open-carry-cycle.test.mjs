@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
 import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase} from '../src/solo-carry-phases.mjs';
+import {nativeOpenCarryUnit,nativeCarryPursuitTarget} from '../src/match-directions.mjs';
 
 test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
  for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
@@ -172,5 +173,23 @@ test('U-13 witnessed rolling phase does not flicker on close contact geometry',(
   assert.equal(advanceSoloCarryPhase({...input,tick:19}).phase,phase);
   assert.equal(selectNativeOpenCarryPhase({...input,previousCycle:null}),phase==='sprint'?'moderate':'control');
   assert.equal(selectNativeOpenCarryPhase({...input,playerSpeedMps:0,ballSpeedMps:0}),phase==='sprint'?'moderate':'control');
+ }
+});
+
+
+test('U-15 open goal-mouth virtual pursuit retains forward intent without moving the actual body boundary',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity,player={team,x:dir*51.8,y:0,vx:dir*4.5,vy:0},ball={x:dir*52.3,y:0},velocity={x:dir*5,y:0};
+  const unit=nativeOpenCarryUnit(ball,team,polarity);
+  assert.equal(unit.x,dir);assert.equal(unit.y,0);
+  const target=nativeCarryPursuitTarget({target:{x:dir*53.2,y:0},player,ball,unit,team,polarity});
+  assert.ok(dir*target.x>52.06&&dir*target.x<=53.5);
+  const motion=planNativeOpenCarryMotion({phase:'sprint',player,ball,velocity,attackPolarity:polarity});
+  assert.ok(dir*motion.target.x>=dir*ball.x);
+  const wide={...ball,y:4},bearing=nativeOpenCarryUnit(wide,team,polarity);
+  assert.ok(dir*bearing.x>0&&bearing.y<0);
+  assert.equal(nativeCarryPursuitTarget({target:{x:dir*53.2,y:4},player,ball:wide,unit:bearing,team,polarity}).x,dir*52.06);
+  const behind={...ball,x:dir*51.7};
+  assert.equal(nativeCarryPursuitTarget({target:{x:dir*53.2,y:0},player,ball:behind,unit,team,polarity}).x,dir*52.06);
  }
 });

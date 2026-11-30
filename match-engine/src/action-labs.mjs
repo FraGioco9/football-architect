@@ -1731,14 +1731,10 @@ const performedActionLabels=Object.freeze({
 // Never assign actor-specific impulse from whole-ball velocity changes.
 
 
-// Finite straight-line Carry exercise: finish 2m before the goal line,
-// before the canonical mover's 52.06m centre bound reverses pursuit.
-// Observation only: no ball/player writes or official match event.
+// The Carry runway ends only on the common referee's genuine full-ball
+// boundary event. Near-goal player/ball coordinates are never completion.
 export function carryRunwayFinished(frame){
- if(frame?.scenarioId!=='carry-solo'||!['home','away'].includes(frame.shotSide)||!(frame.physicsTick>0))return false;
- const dir=frame.shotSide==='home'?1:-1;
- const ball=frame.ball?.position,actor=(frame.observedMovementPlayers??frame.players??[]).find(p=>p.id===frame.shotSide+'-10');
- return dir*ball?.x>=50.5||dir*actor?.x>=50.5||Math.abs(ball?.y)>=33.89||Math.abs(ball?.x)>=52.39;
+ return frame?.scenarioId==='carry-solo'&&!!frame.refereeEvidence?.lastEvent;
 }
 
 // Read-only current-tick projection for the modern Actions table.

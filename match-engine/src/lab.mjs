@@ -371,11 +371,11 @@ function keeperSingleShotFinished(frame){
   (audit.reboundTick!==null&&frame.physicsTick-audit.reboundTick>=24)||frame.physicsTick-audit.shotTick>=240);
 }
 const carryExerciseFinished=frame=>!archiveMode&&activeScene?.kind==='action'&&carryRunwayFinished(frame);
-const carryCompleteMessage='Runway complete · Reset for another attempt';
+const carryCompleteMessage=frame=>frame.refereeEvidence?.lastEvent?.kind==='goal'?'Goal observed · Reset for another attempt':'Ball out · Reset for another attempt';
 function advance() {
   if(activeLab){
     const old=activeLab.snapshot();
-    if(carryExerciseFinished(old)){playing=false;say(carryCompleteMessage);return;}
+    if(carryExerciseFinished(old)){playing=false;say(carryCompleteMessage(old));return;}
     if(activeScene.kind==='action'&&(old.refereeEvidence?.lastEvent||keeperSingleShotFinished(old))){
       playing=false;return;
     }
@@ -395,13 +395,13 @@ function advance() {
     history.push(snapshot);
     if(history.length>1400)history.shift();
     if(carryExerciseFinished(observed)){
-      playing=false;say(carryCompleteMessage);
+      playing=false;say(carryCompleteMessage(observed));
     }else if(keeperSingleShotFinished(observed)){
       playing=false;say('Exercise complete · Reset for another attempt');
     }else if(observed.keeperDive?.catchState?.active&&observed.keeperDive.catchState.confirmedTick!==null){
       playing=false;say('Ball held · Reset for another exercise');
     }
-    if(activeScene.kind==='action'&&observed.refereeEvidence?.lastEvent){
+    if(activeScene.kind==='action'&&observed.refereeEvidence?.lastEvent&&!carryExerciseFinished(observed)){
       playing=false;
       say('Observed physical '+observed.refereeEvidence.lastEvent.kind+
         ' · dead ball · Reset for another exercise');
@@ -416,7 +416,7 @@ function advance() {
 }
 function play() {
   if(playbackFailure){say(playbackFailure,true);return;}
-  if(carryExerciseFinished(activeLab?.snapshot())){playing=false;say(carryCompleteMessage);return;}
+  if(carryExerciseFinished(activeLab?.snapshot())){playing=false;say(carryCompleteMessage(activeLab.snapshot()));return;}
   if(activeScene?.kind==='action'&&(activeLab?.snapshot().refereeEvidence?.lastEvent||keeperSingleShotFinished(activeLab?.snapshot()))){
     playing=false;say('Exercise complete · Reset to retry');
     return;
@@ -2293,7 +2293,7 @@ byId('step').addEventListener('click', () => {
   if(playbackFailure){say(playbackFailure,true);return;}
   const before=physicsTickSnapshot?.tick;
   try{advance();render();}catch(error){reportPlaybackFailure(error);return;}
-  if(carryExerciseFinished(activeLab?.snapshot()))say(carryCompleteMessage);
+  if(carryExerciseFinished(activeLab?.snapshot()))say(carryCompleteMessage(activeLab.snapshot()));
   else if(activeScene?.kind==='action'&&activeLab?.snapshot().refereeEvidence?.lastEvent)
     say('Observed real full-ball crossing · dead ball · Reset to retry');
   else say(physicsTickSnapshot?.tick===before?
