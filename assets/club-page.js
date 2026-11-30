@@ -384,7 +384,7 @@
    // The browser tab retains the primary name regardless of the viewport-specific H1.
    const titleName=manifest.clubs.find(club=>club.countryId===selected.countryId&&club.clubId===selected.clubId)?.primaryName?.trim();
     const fallback={en:'Club',de:'Verein',es:'Club',fr:'Club',it:'Club'};
-    document.title=(titleName&&!/^(?:undefined|null|nan)$/i.test(titleName)?titleName:fallback[language()])+' — Football Architect';
+    document.title=(titleName&&!/^(?:undefined|null|nan)$/i.test(titleName)?titleName:fallback[language()])+' — Football Conductor';
    document.querySelector('.skip-link').textContent=model.copies[language()].skip;
    // Loading Roster subviews are inert anchors without href. Routing those
    // through faAppHref(null) throws and used to trigger the whole-page error.

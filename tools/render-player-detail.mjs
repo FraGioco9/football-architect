@@ -53,8 +53,8 @@ export function renderPlayerDetailPage(html,mode){
  const current=preview?'/assets/admin-players-preview.js':'/assets/players-directory.js';
  if(!result.includes(current))throw new Error('Player detail source script missing');
  result=result.replace(current,'/assets/player-detail.js')
-  .replace(preview?'<title>Admin — Players Preview':'<title>Players — Football Architect',
-           preview?'<title>Player preview':'<title>Player — Football Architect');
+  .replace(preview?'<title>Admin — Players Preview':'<title>Players — Football Conductor',
+           preview?'<title>Player preview':'<title>Player — Football Conductor');
  if(!result.includes('/assets/player-detail.css'))
   result=result.replace('</head>','  <link rel="stylesheet" href="/assets/player-detail.css">\n</head>');
  if(!result.includes('data-player-detail-first-paint'))

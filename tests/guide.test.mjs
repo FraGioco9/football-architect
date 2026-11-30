@@ -86,7 +86,7 @@ test("sidebar links, selection and hash navigation are synchronized",()=>{
   assert.equal(r.guideLinks[0].attributes["aria-current"],"location");
 });
 test("navigation, responsive layout and no duplicate language logic",()=>{
-  assert.match(html,/href="\/" aria-label="Football Architect home"/);
+  assert.match(html,/href="\/" aria-label="Football Conductor home"/);
   assert.match(html,/src="\.\.\/assets\/landing\.js"/);
   assert.match(html,/href="\.\.\/favicon\.ico"/);
   assert.match(css,/max-width:700px/);
@@ -103,7 +103,7 @@ test("ENG-ALL-ENGLISH-01 localizes Guide landmark names and document title", () 
     assert.match(html, new RegExp('data-i18n-aria="' + key + '"'));
   }
   assert.equal((html.match(/data-i18n-aria="guideSections"/g) || []).length, 2);
-  assert.match(js, /document\.title = copy\.guideTitle \+ " — Football Architect"/);
+  assert.match(js, /document\.title = copy\.guideTitle \+ " — Football Conductor"/);
   const words = {
     en: ["Guide", "Page navigation", "Guide sections"],
     de: ["Leitfaden", "Seitennavigation", "Leitfadenabschnitte"],
@@ -127,9 +127,9 @@ test("TITLE-FIX-01 localizes the Guide browser title on load and each language c
     r.trigger.fire("click");
     r.controls.find(option => option.dataset.language === lang).fire("click");
     assert.equal(r.document.documentElement.lang, lang);
-    assert.equal(r.document.title, title + " — Football Architect", "selected " + lang);
+    assert.equal(r.document.title, title + " — Football Conductor", "selected " + lang);
     const stored = render(lang);
     assert.equal(stored.document.documentElement.lang, lang);
-    assert.equal(stored.document.title, title + " — Football Architect", "saved " + lang);
+    assert.equal(stored.document.title, title + " — Football Conductor", "saved " + lang);
   }
 });

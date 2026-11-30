@@ -17,7 +17,7 @@ ui.bind(locale=>{
  button.textContent=t[submitting?4:3];
  document.getElementById('register-link').textContent=registrationText[locale];
  document.getElementById('recovery-link').textContent=recoveryText[locale];
- document.title=t[0]+' — Football Architect';
+ document.title=t[0]+' — Football Conductor';
 });
 let returning=false;
 const returnAfterLogin=()=>{if(returning)return;returning=true;location.replace(window.faLoginReturn.take())};

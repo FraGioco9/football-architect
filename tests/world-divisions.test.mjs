@@ -30,7 +30,7 @@ test("COMPETITIONS-06 keeps the index and renders approved SVG at first paint",(
  assert.equal(divisions.length,16);
  assert.equal((index.match(/class="app-division-card" href="\/competitions\/(?:it|eng|es|de|fr|pt|nl|br)-[12]\/standings/g)||[]).length,16);
  assert.ok(index.includes('data-app-i18n="navCompetitions">Competitions'));
- assert.ok(index.includes("<title>Competitions — Football Architect</title>"));
+ assert.ok(index.includes("<title>Competitions — Football Conductor</title>"));
  assert.ok(!index.includes("world/competitions/"));
  assert.ok(!existsSync(new URL("../app/world/divisions/index.html",import.meta.url)));
  assert.ok(!existsSync(new URL("../app/world/competitions/index.html",import.meta.url)));
@@ -63,7 +63,7 @@ test("COMPETITIONS-06 generates 16 complete routes with inline Compact logos",()
   const html=read(file);
   assert.equal((html.match(/shadowrootmode="open"/g)||[]).length,1,file);
   assert.ok(html.includes('<meta name="fa-division" content="'+division.id+'">'),file);
-  assert.ok(html.includes('<title>'+division.name.replaceAll("&","&amp;")+' — Football Architect</title>'),file);
+  assert.ok(html.includes('<title>'+division.name.replaceAll("&","&amp;")+' — Football Conductor</title>'),file);
   assert.ok(html.includes('src="/assets/competition-page.js" defer'),file);
   assert.ok(html.includes('data-division-variant="compact"'),file);
   assert.ok(html.includes('class="app-world-standing-table"'),file);

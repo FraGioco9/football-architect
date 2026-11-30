@@ -1,4 +1,4 @@
-# Football Architect — agent instructions
+# Football Conductor — agent instructions
 
 These instructions apply to any coding agent working in this repository. They are **guidance, not execution authorization**. Follow the current approved issue and the owner's explicit scope; if instructions conflict, stop and ask rather than assuming permission.
 

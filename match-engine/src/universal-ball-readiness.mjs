@@ -1,4 +1,4 @@
-// ME-PHYS-12: calibration eligibility for one universal Football Architect ball.
+// ME-PHYS-12: calibration eligibility for one universal Football Conductor ball.
 // Research-only evidence ledger; NEVER a gameplay force selection or a model fit.
 // Exact reported numbers come from two separate Trionda papers and a 2020
 // curve-kick paper; the three sources are not a common specimen-level dataset.
@@ -80,6 +80,6 @@ export function assessUniversalBallReadiness(sources=SINGLE_BALL_SOURCES){
     orientationSpanPercentOfMean:100*spanM/averageM,
     researchObservation:'A-90 and B-90 are two static orientations of ONE Trionda specimen; these are simulation outputs based on measured nonspinning Cd(v), NOT real measured ranges, NOT two surface profiles.',
     nextEvidenceRequest:'Same specimen: machine-readable Cd(speed), Cs/Cl(speed,spin,axis), uncertainty intervals, rotational decay and independent high-speed-camera 3D flight tracks with initial states.',
-    note:'One physical ball model for every Football Architect match is the design goal, NOT a claim that any retrieved paper already validates global Cd(v)+Magnus. No orientation/altitude or weather gameplay profiles are authorized.'
+    note:'One physical ball model for every Football Conductor match is the design goal, NOT a claim that any retrieved paper already validates global Cd(v)+Magnus. No orientation/altitude or weather gameplay profiles are authorized.'
   });
 }

@@ -30,7 +30,7 @@ ui.bind(locale=>{
  const next=translations[locale],extra=fields[locale];ui.translateStatus(t,next);ui.translateStatus(f,extra);t=next;f=extra;
  for(const [id,i] of [['title',0],['email-label',1],['password-label',2],['login-link',4]])document.getElementById(id).textContent=t[i];
  for(const [id,i] of [['username-label',0],['username-help',1],['nationality-label',2],['city-label',3]])document.getElementById(id).textContent=f[i];
- button.textContent=t[submitting?5:3];renderCountries(locale);validateCity();document.title=t[0]+' — Football Architect';
+ button.textContent=t[submitting?5:3];renderCountries(locale);validateCity();document.title=t[0]+' — Football Conductor';
 });
 country.disabled=true;
 fetch('/data/country-codes.json',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(value=>{if(!Array.isArray(value)||!value.every(c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c)))return;codes=value;renderCountries(ui.language);country.disabled=false;ui.refreshMenus()}).catch(()=>{/* Optional nationality stays empty if its static list is unavailable. */});

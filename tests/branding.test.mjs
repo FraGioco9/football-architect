@@ -9,8 +9,8 @@ const guide = read("guide/index.html");
 const css = read("assets/landing.css");
 
 test("shared branding is linked from Landing and Guide", () => {
-  assert.match(index, /href="\/" aria-label="Football Architect home"/);
-  assert.match(guide, /href="\/" aria-label="Football Architect home"/);
+  assert.match(index, /href="\/" aria-label="Football Conductor home"/);
+  assert.match(guide, /href="\/" aria-label="Football Conductor home"/);
   for (const [page, prefix] of [[index,"./"],[guide,"../"]]) {
     assert.ok(page.includes(prefix+"assets/brand/horizontal-dark.svg"));
     assert.ok(page.includes(prefix+"assets/brand/symbol-dark.svg"));
@@ -25,6 +25,10 @@ test("logo variants are self-contained path-only SVG and use approved name", () 
       const svg = read(path);
       assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
       assert.match(svg, /<path/);
+      assert.match(svg, /aria-label="Football Conductor /);
+      for (const id of ["fc-sweeps","fc-baton","fc-pitch","fc-field-markings"]) assert.ok(svg.includes('id="'+id+'"'), path+" contains "+id);
+      assert.doesNotMatch(svg, /Football Architect|M177 135A180/);
+      if (form !== "symbol") assert.equal([...svg.matchAll(/<use href="#fa-r-([A-Z])"/g)].map(m=>m[1]).join(""),"CONDUCTOR",path+" second-line lettering");
       assert.doesNotMatch(svg, /<image\b|<text\b|<script\b|data:image\/|<foreignObject/i);
     }
   }
@@ -49,7 +53,7 @@ test("compact navbar preserves keyboard focus and mobile layout", () => {
   assert.match(css, /\.brand-image-symbol\{display:block;width:44px;height:44px\}/);
   assert.match(css, /@media\(max-width:600px\)/);
   assert.match(css, /prefers-reduced-motion:reduce/);
-  assert.match(index, /<h1 id="page-title">Football Architect<\/h1>/);
+  assert.match(index, /<h1 id="page-title">Football Conductor<\/h1>/);
 });
 
 test("desktop horizontal logo fits its SVG viewBox without clipping", () => {
@@ -59,7 +63,7 @@ test("desktop horizontal logo fits its SVG viewBox without clipping", () => {
     assert.ok(match, variant+" has SVG intrinsic dimensions");
     const [x,y,w,h] = match[3].split(" ").map(Number);
     assert.deepEqual([Number(match[1]),Number(match[2])],[w,h]);
-    // Includes stroked compass (x>=90,y>=45), full wordmark (x<=1325,y<=382),
+    // Includes the conductor emblem and full wordmark (x<=1325,y<=382),
     // and deliberate margins so Chrome cannot clip artwork at the viewBox boundary.
     assert.ok(x<=90 && x+w>=1360,variant+" horizontal margins");
     assert.ok(y<=40 && y+h>=400,variant+" vertical margins");
