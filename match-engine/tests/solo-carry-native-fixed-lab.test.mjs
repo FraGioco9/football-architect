@@ -1028,3 +1028,28 @@ test('ME-02 U-06j Moderate release completes lateral withdrawal before re-entry'
   assert.equal(nativeCarryShoesOutsideBallLane(clear,null,ball,profile,radius),false);
  }
 });
+
+test('ME-02 U-06k Sprint pursues a decelerating rolling ball before jogging pace',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*10,y:0,vx:dir*4.5,vy:0};
+  const configuration=nativeReferenceCarryKinematics('sprint');
+  const args=(ahead,forward)=>({phase:'sprint',configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity});
+  const baseline=(ahead,forward)=>{
+   const scale=Math.max(0,Math.min(1,(ahead-.44)/.16));
+   const original=Math.abs(forward)<.45?-.18:.08+.25*scale;
+   const blend=Math.max(0,Math.min(1,(forward-1.5)/1.5))*Math.max(0,Math.min(1,(ahead-.35)/.15));
+   const gap=.50+.35*Math.max(0,Math.min(1,(forward-3.5)/1.5));
+   const speed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-gap)));
+   const matched=Math.max(-.50,Math.min(.50,speed**2/(2*configuration.brakingMps2)-ahead));
+   return original+(matched-original)*blend;
+  };
+  for(const ahead of [.55,.65,.75,.85])for(const forward of [3.5,4,4.5,4.9]){
+   const offset=nativeCarryPursuitOffset(args(ahead,forward));
+   assert.ok(offset>baseline(ahead,forward),'recover earlier in the observed slow-roll cycle');
+   assert.ok(offset<=.50&&offset>=-.50);
+  }
+  for(const [ahead,forward] of [[.65,5.2],[.65,5.9],[.3,4.5],[.65,0],[.65,-2]])
+   assert.ok(Math.abs(nativeCarryPursuitOffset(args(ahead,forward))-baseline(ahead,forward))<1e-10);
+  assert.ok(Math.abs(nativeCarryPursuitOffset({...args(.65,4.5),historicalFixedCarry:true})-.33)<1e-10);
+ }
+});

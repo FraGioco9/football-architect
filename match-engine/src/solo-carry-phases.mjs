@@ -216,7 +216,12 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  // This adjusts pursuit only; native contact still authorizes every touch.
  const speedBlend=Math.max(0,Math.min(1,(forward-3.5)/1.5));
  const desiredGapM=.50+.35*speedBlend;
- const desiredSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-desiredGapM)));
+ // Recover while the ball still has useful running speed instead of
+ // following its entire deceleration cycle. At fast rolling speeds the
+ // established free-roll lead remains unchanged. This is pursuit intent
+ // only; the two real shoes and contact authority remain untouched.
+ const decelerationRecovery=.80*Math.max(0,Math.min(1,(5.2-forward)/1.7));
+ const desiredSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-desiredGapM)+decelerationRecovery));
  const stoppingDistance=desiredSpeed**2/(2*configuration.brakingMps2);
  // Bound the steering target, not the actual ball gap or velocity.
  const matchedOffset=Math.max(-.50,Math.min(.50,stoppingDistance-ahead));
