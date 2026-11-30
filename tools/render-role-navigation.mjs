@@ -1,5 +1,5 @@
 const menuIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>';
-const transfers='<a class="fa-shell-link" href="/transfers" data-shell-word="transfers"><svg class="fa-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg><span>Transfers</span></a>';
+const transfers='<a class="fa-shell-link" href="/transfers" data-shell-word="transfers"><svg class="fa-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg><span>Transfers</span></a>';
 export function renderRoleNavigation(html){
  html=html.replace(/(id="app-nav-settings"[^]*?<\/a>\n)[ \t]+\n/,'$1');
  if(html.includes('id="shell-menu"')||!html.includes('class="fa-shell-topbar"'))return html;
@@ -10,6 +10,7 @@ export function renderRoleNavigation(html){
  return html.replace('            '+account+'\n','').replace(account,'')
   .replace(/<section class="fa-shell-nav-group" aria-labelledby="app-nav-home-title">[\s\S]*?<\/section>/,'<section class="fa-shell-nav-group" data-shell-club-menu hidden></section>')
   .replace(/(id="app-nav-world-title"[^>]*>[^<]*<\/h2>\s*<div class="fa-shell-nav-group-items">)/,'$1'+dashboard)
+  .replace(/(<section class="fa-shell-nav-group" data-shell-club-menu hidden><\/section>)(\s*)(<section class="fa-shell-nav-group" aria-labelledby="app-nav-world-title">[\s\S]*?<\/section>)/,'$3$2$1')
   .replace(/(<a\b[^>]*data-nav01-matches[^>]*>[\s\S]*?<\/a>)/,'$1'+transfers)
   .replace('<aside class="fa-shell-sidebar"','<aside class="fa-shell-sidebar" id="shell-sidebar"')
   .replace('<header class="fa-shell-topbar">','<header class="fa-shell-topbar"><button type="button" id="shell-menu" aria-label="Menu" aria-controls="shell-sidebar" aria-expanded="false">'+menuIcon+'</button>')

@@ -38,7 +38,32 @@ html[data-theme="light"] .nav01-children a:hover{background:#EAF2ED;color:#17664
 
 #shell-sidebar .fa-shell-link[aria-disabled=true]{cursor:default}
 #shell-sidebar [data-shell-club-menu] .fa-shell-link svg{flex:none}
-.fa-shell-primary details{position:relative}
-.shell-personal summary{display:flex;align-items:center;cursor:pointer;list-style:none}
-.shell-personal summary::-webkit-details-marker{display:none}
-.shell-personal[open]>div{position:absolute;right:0;top:100%;z-index:1;background:var(--panel,#193a3b);border:1px solid var(--fa-shell-border);border-radius:10px;padding:6px;min-width:160px}
+
+/* #824: World precedes the managed club. CSS also preserves initial visual order. */
+.fa-shell-nav>[aria-labelledby="app-nav-world-title"]{order:-2}
+.fa-shell-nav>[data-shell-club-menu]{order:-1}
+.fa-shell-primary{display:grid;grid-template-columns:112px 112px;gap:6px;flex:0 0 230px;min-width:0}
+.fa-shell-primary #app-nav-profile{grid-column:2;grid-row:1;width:100%;min-width:0;justify-content:center;gap:6px;padding-inline:6px}
+.fa-shell-primary [data-shell-item="wallet"]{grid-column:1;grid-row:1;min-width:0;width:100%;justify-content:center;padding-inline:4px;gap:5px}
+.fa-shell-primary [data-shell-item="wallet"] span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fa-shell-primary #app-nav-profile span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fa-shell-club a img{flex:none}
+.fa-shell-club a{max-width:100%}
+.fa-shell-time{flex-shrink:0}
+@media(min-width:1025px){.fa-shell-time{flex:1 1 0;min-width:0}}
+@media(max-width:1024px){
+ .fa-shell-primary{grid-template-columns:36px 44px;gap:4px;flex-basis:84px}
+ .fa-shell-primary #app-nav-profile,.fa-shell-primary [data-shell-item="wallet"]{padding:0;justify-content:center}
+ .fa-shell-primary .fa-shell-link span{display:none}
+}
+@media(max-width:420px){.fa-shell-primary{grid-template-columns:26px 36px;gap:2px;flex-basis:64px}}
+/* Keep shared search/date foregrounds readable: two approved crest colours
+   tint the theme's neutral surface without replacing its text palette. */
+html .fa-shell-topbar[data-club-colors]{
+ background:linear-gradient(110deg,color-mix(in srgb,var(--club-primary) 16%,var(--surface)),color-mix(in srgb,var(--club-secondary) 28%,var(--surface)));
+ border-bottom-color:color-mix(in srgb,var(--club-secondary) 42%,var(--border))
+}
+html[data-theme="light"] .fa-shell-topbar[data-club-colors]{
+ background:linear-gradient(110deg,color-mix(in srgb,var(--club-primary) 14%,var(--surface)),color-mix(in srgb,var(--club-secondary) 12%,var(--surface)));
+ border-bottom-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))
+}

@@ -33,10 +33,15 @@
   const edge=e.shiftKey?items[0]:items.at(-1);
   if(doc.activeElement===edge){e.preventDefault();(e.shiftKey?items.at(-1):items[0]).focus();}
  });
- function item(label,href){
-  const el=doc.createElement(href?'a':'span');el.className='fa-shell-link';el.textContent=label;
-  const icon=sidebar.querySelector('[data-nav01-clubs] svg')?.cloneNode(true);
-  if(icon)el.prepend(icon);
+ const iconPaths={"transfers":"<path d=\"M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4\"/>","roster":"<circle cx=\"9\" cy=\"7\" r=\"3\"/><path d=\"M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2\"/>","tactics":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M12 3v18\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 8h4v8H3m18-8h-4v8h4\"/>","training":"<path d=\"M4 9v6m4-9v12m8-12v12m4-9v6M4 12h4m8 0h4M8 12h8\"/>","academy":"<path d=\"m2 9 10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6m4-2v7\"/>","finances":"<path d=\"M4 20h16M6 16v-5m6 5V7m6 9V3\"/><path d=\"m4 7 5-4 4 2 7-3\"/>","inbox":"<path d=\"M3 4h18v16H3zM3 14h5l2 3h4l2-3h5\"/>","wallet":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M21 10h-6v4h6\"/><path d=\"M17 12h.01\"/>"};
+ function icon(key){
+  const node=doc.createElementNS('http://www.w3.org/2000/svg','svg');
+  for(const [name,value] of Object.entries({class:'fa-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))node.setAttribute(name,value);
+  node.innerHTML=iconPaths[key];return node;
+ }
+ function item(label,href,key){
+  const el=doc.createElement(href?'a':'span');el.className='fa-shell-link';el.dataset.shellItem=key;el.setAttribute('aria-label',label);
+  const text=doc.createElement('span');text.textContent=label;el.append(icon(key),text);
   if(href)el.href=href;else el.setAttribute('aria-disabled','true');
   return el;
  }
@@ -44,11 +49,18 @@
   const w=words[doc.documentElement.lang]||words.en,v=window.faNavigationPreview?.current();
   close.setAttribute('aria-label',w[12]);
   const transfers=sidebar.querySelector('[data-shell-word="transfers"]');
-  if(transfers){transfers.lastElementChild.textContent=w[0];if(location.pathname==='/transfers'){
+  if(transfers){if(!transfers.dataset.iconReady){transfers.firstElementChild.replaceWith(icon('transfers'));transfers.dataset.iconReady='true'}transfers.setAttribute('aria-label',w[0]);transfers.lastElementChild.textContent=w[0];if(location.pathname==='/transfers'){
    sidebar.querySelectorAll('[aria-current="page"]').forEach(el=>{el.removeAttribute('aria-current');el.classList.remove('is-active')});
    transfers.setAttribute('aria-current','page');transfers.classList.add('is-active');
   }}
   const context=doc.querySelector('[data-shell-context]'),clubMenu=sidebar.querySelector('[data-shell-club-menu]');
+  const topbar=context?.closest('.fa-shell-topbar');
+  if(topbar){
+   const colors=[v?.club?.primaryColor,v?.club?.secondaryColor];
+   const valid=colors.every(color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color));
+   topbar.toggleAttribute('data-club-colors',valid);
+   for(const [i,key] of ['--club-primary','--club-secondary'].entries())valid?topbar.style.setProperty(key,colors[i]):topbar.style.removeProperty(key);
+  }
   if(context){
    context.replaceChildren();
    const name=doc.createElement('strong');name.textContent=v?.club?.name||'Football Architect';
@@ -56,15 +68,14 @@
    else context.append(name);
   }
   if(clubMenu){
+   const world=sidebar.querySelector('[aria-labelledby="app-nav-world-title"]');if(world&&world.nextElementSibling!==clubMenu)world.after(clubMenu);
    clubMenu.replaceChildren();clubMenu.hidden=!v?.club;
    if(v?.club){
-    const heading=doc.createElement('h2');heading.className='fa-shell-nav-group-title';heading.textContent=w[3];clubMenu.append(heading,item(w[4],v.club.path+'/roster'));
-    for(const index of [...(v.coach?[5,6]:[]),...(v.president?[7,8]:[])])clubMenu.append(item(w[index],null));
+    const heading=doc.createElement('h2');heading.className='fa-shell-nav-group-title';heading.textContent=w[3];clubMenu.append(heading,item(w[4],v.club.path+'/roster','roster'));
+    for(const index of [...(v.coach?[5,6]:[]),...(v.president?[7,8]:[])])clubMenu.append(item(w[index],null,({5:'tactics',6:'training',7:'academy',8:'finances'})[index]));
    }
   }
   const account=doc.getElementById('app-nav-profile');
-  const oldMenu=account?.closest('.shell-personal');
-  if(oldMenu){oldMenu.before(account);oldMenu.remove()}
   let anonymous=false;try{anonymous=sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{}
   if(account){
    if(/^\/account(?:\/|$)/.test(location.pathname))account.setAttribute('aria-current','page');
@@ -74,15 +85,10 @@
   }
   doc.querySelectorAll('[data-future-nav]').forEach(node=>node.remove());
   if(v?.signedIn){
-   const inbox=item(w[9],null),wallet=item(w[10]+' · $ARC',null);
+   const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · $ARC',null,'wallet');
    for(const el of [inbox,wallet]){el.dataset.futureNav='';el.title=w[11]}
    sidebar.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items')?.prepend(inbox);
-   if(phone.matches&&account){
-    const details=doc.createElement('details'),summary=doc.createElement('summary'),items=doc.createElement('div');
-    details.className='shell-personal';summary.setAttribute('aria-label',w[1]);summary.append(account.firstElementChild.cloneNode(true));
-    account.before(details);items.append(account,wallet);details.append(summary,items);
-   }
-   else account?.before(wallet);
+   account?.before(wallet);
   }
  }
  drawer(false);paint();window.addEventListener('fa:navigation-change',paint);

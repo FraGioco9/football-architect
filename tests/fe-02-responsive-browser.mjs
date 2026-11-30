@@ -77,9 +77,19 @@ try{
   const select=page.locator('[data-dev-control="navigation-preview"]');
   const choose=async mode=>{await page.locator("[data-dev-dropdown=navigation-preview]").click();await page.locator("#fa-dev-navigation-preview-options [role=option]").count();await page.locator("#fa-dev-navigation-preview-options [data-value="+JSON.stringify(mode)+"]").click();await page.waitForFunction(()=>!document.querySelector("[data-dev-dropdown=navigation-preview]").disabled)};
   const names=await select.locator('option').evaluateAll(options=>options.map(option=>option.value));
-  assert.equal(names.length,10);
+  assert.deepEqual(names,['Default','Guest','No club','President','Coach','President + Coach']);
+  let baseline;
   for(const mode of names){
    await choose(mode);
+   const measured=await page.evaluate(()=>{
+    const rect=node=>{const r=node.getBoundingClientRect();return [r.x,r.width]};
+    const topbar=document.querySelector('.fa-shell-topbar'),world=document.querySelector('[aria-labelledby="app-nav-world-title"]'),club=document.querySelector('[data-shell-club-menu]');
+    return {search:rect(document.querySelector('.fa-shell-search')),account:rect(document.querySelector('#app-nav-profile')),order:world.nextElementSibling===club,colors:topbar.hasAttribute('data-club-colors'),primary:topbar.style.getPropertyValue('--club-primary'),secondary:topbar.style.getPropertyValue('--club-secondary'),icons:[...club.querySelectorAll('.fa-shell-link svg')].map(e=>e.innerHTML)};
+   });
+   baseline??={search:measured.search,account:measured.account};
+   assert.deepEqual({search:measured.search,account:measured.account},baseline,mode+' stable topbar');
+   assert.equal(measured.order,true);assert.equal(measured.colors,/President|Coach/.test(mode));
+   if(measured.colors){assert.equal(measured.primary,'#FFFFFF');assert.equal(measured.secondary,'#003953');assert.equal(new Set(measured.icons).size,measured.icons.length)}
    const items=page.locator('[data-shell-club-menu] .fa-shell-link');
    const president=mode.includes('President'),coach=mode.includes('Coach');
    assert.equal(await items.count(),president?5:coach?3:0,mode);
@@ -88,7 +98,7 @@ try{
     await distinct.check();assert.equal(await items.count(),3);await distinct.uncheck();
    }
   }
-  await choose('President + Coach + Agent');
+  await choose('President + Coach');
   const geometry=await page.evaluate(()=>{
    const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-dropdown="navigation-preview"]');
    const p=panel.getBoundingClientRect(),s=select.getBoundingClientRect(),style=getComputedStyle(select),canonical=getComputedStyle(document.querySelector('#site-language'));
@@ -99,7 +109,7 @@ try{
   mkdirSync("int24-browser-artifacts",{recursive:true});
   await page.locator('[data-dev-dropdown=navigation-preview]').click();
   const menu=page.locator('#fa-dev-navigation-preview-options');
-  assert.equal(await menu.isVisible(),true);assert.equal(await menu.locator('[aria-selected=true]').getAttribute('data-value'),'President + Coach + Agent');
+  assert.equal(await menu.isVisible(),true);assert.equal(await menu.locator('[aria-selected=true]').getAttribute('data-value'),'President + Coach');
   const menuStyle=await page.evaluate(()=>{const a=document.querySelector('#fa-dev-navigation-preview-options'),b=document.querySelector('#language-options'),r=a.getBoundingClientRect(),x=getComputedStyle(a),y=getComputedStyle(b);return {fits:r.top>=0&&r.bottom<=innerHeight+1,background:x.backgroundColor===y.backgroundColor,radius:x.borderRadius===y.borderRadius,shadow:x.boxShadow===y.boxShadow}});
   assert.deepEqual(menuStyle,{fits:true,background:true,radius:true,shadow:true});
   await page.screenshot({path:"int24-browser-artifacts/debug-settings-"+engine+"-390-light.png"});
@@ -112,7 +122,11 @@ try{
   const select=page.locator('[data-dev-control="navigation-preview"]'),distinct=page.locator('[data-dev-control="navigation-distinct-coach"]');
   const choose=async mode=>{await page.locator('[data-dev-dropdown=navigation-preview]').click();await page.locator('#fa-dev-navigation-preview-options [data-value='+JSON.stringify(mode)+']').click();await page.waitForFunction(()=>!document.querySelector('[data-dev-dropdown=navigation-preview]').disabled)};
   assert.equal(await distinct.isVisible(),false);
+  const geometryBefore=await page.locator('.fa-shell-search').boundingBox();
+  const accountBefore=await page.locator('#app-nav-profile').boundingBox();
   await choose('President');
+  assert.deepEqual(await page.locator('.fa-shell-search').boundingBox(),geometryBefore);
+  assert.deepEqual(await page.locator('#app-nav-profile').boundingBox(),accountBefore);
   assert.equal(await distinct.isVisible(),true);
   await distinct.check();
   const style=await page.evaluate(()=>{
