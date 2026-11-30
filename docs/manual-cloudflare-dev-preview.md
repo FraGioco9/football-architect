@@ -1,8 +1,8 @@
 # Canonical Football Conductor Preview — Cloudflare only
 
-**Currently published Preview URL (before split-host release):** https://preview.footballconductor.com
+**Published public Preview URL:** https://preview.footballconductor.com
 
-**Approved split-host target:** https://preview.footballconductor.com (public site and Guide); https://app.preview.footballconductor.com (application and API).
+**Published split-host architecture:** https://preview.footballconductor.com (public site and Guide); https://app.preview.footballconductor.com (application and API).
 
 **Sole manual release workflow:** [Manual Cloudflare DEV Preview](https://github.com/FraGioco9/football-conductor/actions/workflows/manual-cloudflare-dev-preview.yml). The former Manual Vercel Preview workflow has been retired; historical Vercel Preview URLs are not official application entry points.
 
@@ -36,14 +36,10 @@ The legacy Vercel Preview alias and redundant Worker `football-architect-preview
 
 The manual publication and Debug manifest workflows accept only the two exact repository names `FraGioco9/football-architect` and `FraGioco9/football-conductor`, both tied to the immutable GitHub repository ID `1405554413`. Existing event, owner, main ref, exact-SHA and Preview target checks remain in force. This prepares a future separately authorized rename; it does not change the canonical Preview origin, Worker, D1, secrets, or deployment authorization. GitHub redirects and external integration permissions still require post-rename verification. Do not reuse the old repository name for a different repository.
 
-## Approved custom-domain readiness (issue #864)
+## Current split-host Preview and legacy retirement (#864)
 
-The owner approved `footballconductor.com` (future public site), `app.footballconductor.com` (future Production app) and `preview.footballconductor.com` (DEV Preview). No domain is activated by merging this code. The currently published Preview URL remains https://preview.football-architect.workers.dev until separately approved cutover.
+The published public site and Guide are at https://preview.footballconductor.com. The application, API and host-only account sessions are at https://app.preview.footballconductor.com. Production hostnames remain out of scope. The existing Worker, D1 UUID, asset binding and single hourly cron are retained.
 
-The manual workflow now requires the exact `preview_origin` choice (legacy default), validated at packaging and independently before deployment. Both choices target the same existing Worker `preview`, D1 UUID, asset binding and single hourly cron. Do not select the custom origin before the custom-domain/TLS routing, rollback plan and release authorization are confirmed. No new Worker, production D1, or automatic DNS mutation is included. The local shared bridge accepts either explicit origin, subject to its existing environment handshake; default local development is unchanged.
+The manual workflow accepts only the exact application origin, with independent package verification requiring workers_dev=false and preview_urls=false. Shared DEV's optional hosted API bridge accepts only the same app origin. Legacy workers.dev endpoints are no longer supported; disabling the platform endpoint requires the separately approved deployment or infrastructure operation. Historical repository references and technical resource identities are not renamed here.
 
-At cutover, the Worker accepts exactly one configured `PLAYER_ORIGIN`; no cross-host session sharing, credential forwarding or mutation redirects. The legacy host fails closed once the configured origin switches. A separately reviewed legacy public-link redirect policy may be added later; outstanding account tokens/links and sessions require planned handling and reauthentication. Preserve provider credentials and verify real delivery only with separate approval. Roll back the exact Worker version and legacy origin if smoke or security checks fail; do not restore or mutate D1 as part of hostname rollback. Production remains a separate release and environment.
-
-## Split-host Preview cutover (#864)
-
-The new release defaults to the exact app origin. Attach app.preview.footballconductor.com to the existing Worker before separately authorized publication; retain the existing public custom domain. The public host serves the landing, Guide and guarded static assets only; API access is rejected. GET/HEAD legacy app paths redirect to the fixed app host without carrying any query, including recovery/verification tokens; request new account links and sign in again. App root redirects to Dashboard and Guide to the public site. Host-only session and exact Origin/CSRF checks remain unchanged. Production hostnames are not allowed. The old workers.dev choice is retained for controlled compatibility, not normal operation; retire it separately after hosted QA. Roll back to the recorded pre-split version and origin if needed. No new D1, cron, Worker, DNS changes or automatic deploy in this PR.
+The public host rejects API requests; safe GET/HEAD app-path redirects use the fixed app origin without carrying query tokens. App root redirects to Dashboard and Guide to the public site. Host-only cookie, exact Origin and CSRF checks are unchanged. Existing split-host deployment is the rollback baseline; do not restore D1 as part of hostname rollback. Production remains separate.

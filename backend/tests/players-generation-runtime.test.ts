@@ -155,10 +155,11 @@ it('scheduled Preview cleanup is bounded, idempotent and rejects non-preview dep
  const pool=await db.prepare('SELECT pool FROM account_environment_pool WHERE id=1').first<{pool:string}>();
  if(!pool)await db.prepare("INSERT INTO account_environment_pool(id,pool,initialized_at) VALUES(1,'dev-preview',?)").bind(Math.floor(Date.now()/1000)).run();
  const cronEnv={DB:db,PLAYER_MODE:'preview',PLAYER_TRUSTED_SOURCE:'cloudflare',
-  PLAYER_ORIGIN:'https://preview.football-architect.workers.dev',
+  PLAYER_ORIGIN:'https://app.preview.footballconductor.com',
   ASSETS:{fetch:async()=>new Response('unused')}};
  const ctl={cron:'15 * * * *'};
  await expect(hostedPreview.scheduled(ctl,{...cronEnv,PLAYER_MODE:'production'})).rejects.toThrow('preview_retention_unavailable');
+ await expect(hostedPreview.scheduled(ctl,{...cronEnv,PLAYER_ORIGIN:'https://preview.football-architect.workers.dev'})).rejects.toThrow('preview_retention_unavailable');
  await expect(hostedPreview.scheduled({cron:'0 * * * *'},cronEnv)).rejects.toThrow('preview_retention_unavailable');
  expect((await db.prepare("SELECT COUNT(*) AS n FROM player_generation_drafts WHERE status='preview'").first<{n:number}>())?.n).toBe(1);
  await hostedPreview.scheduled(ctl,cronEnv);

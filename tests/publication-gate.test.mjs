@@ -161,7 +161,7 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
     /verifyPreviewPackage/,
     /publicationAuthorized!==false/,
     /actions\/upload-artifact@v4/,
-    /preview\.football-architect\.workers\.dev/,
+    /app\.preview\.footballconductor\.com/,
     /6a6c7803-56d3-4e7f-bd01-752d06a32341/
    ])assert.match(source,required,"Cloudflare package gate missing: "+required);
    assert.doesNotMatch(source,/^  (?:push|workflow_dispatch|schedule|workflow_run|repository_dispatch):/m);
@@ -178,7 +178,7 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
     /persist-credentials: false/,/backend\/tools\/prepare-preview\.mts/,
     /verifyPreviewPackage/,/publicationAuthorized!==false/,
     /actions\/upload-artifact@v4/,/actions\/download-artifact@v4/,
-    /preview\.football-architect\.workers\.dev/,
+    /app\.preview\.footballconductor\.com/,
     /e20c88bb42826f59efea469af0f82f96/,
     /6a6c7803-56d3-4e7f-bd01-752d06a32341/,
     /CLOUDFLARE_PREVIEW_API_TOKEN/,/wrangler@4\.153\.0/,/c\.name!=='preview'/,
@@ -216,12 +216,12 @@ test("PUBLIC-03: only Cloudflare manual Preview uses the canonical origin and Wo
   assert.match(source,gate);
  assert.match(source,/--origin "\$PREVIEW_ORIGIN"/);
   assert.match(source,/default: https:\/\/app\.preview\.footballconductor\.com/);
-  assert.match(source,/^\s*\[\[ "\$PREVIEW_ORIGIN" == "https:\/\/preview\.football-architect\.workers\.dev" \|\| "\$PREVIEW_ORIGIN" == "https:\/\/app\.preview\.footballconductor\.com" \]\] \|\| exit 1$/m);
+  assert.match(source,/^\s*\[\[ "\$PREVIEW_ORIGIN" == "https:\/\/app\.preview\.footballconductor\.com" \]\] \|\| exit 1$/m);
  assert.equal((source.match(/PREVIEW_ORIGIN: \$\{\{ inputs\.preview_origin \}\}/g)||[]).length,2);
   assert.match(source,/m\.origin!==process\.env\.PREVIEW_ORIGIN/);
-  assert.match(source,/!\['https:\/\/preview\.football-architect\.workers\.dev','https:\/\/app\.preview\.footballconductor\.com'\]\.includes\(process\.env\.PREVIEW_ORIGIN\)\)throw Error\('Unapproved Preview origin'\)/);
+  assert.match(source,/process\.env\.PREVIEW_ORIGIN!=='https:\/\/app\.preview\.footballconductor\.com'\)throw Error\('Unapproved Preview origin'\)/);
  assert.match(source,/c\.name!=='preview'/);
- assert.doesNotMatch(source,/football-architect-preview\.giocolifrancesco\.workers\.dev|football-architect-preview\.football-architect\.workers\.dev|VERCEL_TOKEN|vercel alias set|--prod\b/);
+ assert.doesNotMatch(source,/football-architect-preview\.giocolifrancesco\.workers\.dev|football-architect-app\.preview\.footballconductor\.com|VERCEL_TOKEN|vercel alias set|--prod\b/);
 });
 test("PUBLIC-03: Cloudflare release verifies downloaded bytes before token exposure",()=>{
  const workflow=readFileSync(join(repositoryRoot,".github/workflows/manual-cloudflare-dev-preview.yml"),"utf8");
@@ -244,11 +244,13 @@ test("PUBLIC-03: same-origin Worker serves native login, world and public assets
  const workflow=readFileSync(join(repositoryRoot,".github/workflows/manual-cloudflare-dev-preview.yml"),"utf8");
  const builder=readFileSync(join(repositoryRoot,"backend/tools/prepare-preview.mts"),"utf8");
  const launcher=readFileSync(join(repositoryRoot,"tools/dev.mjs"),"utf8");
- assert.match(builder,/!\['https:\/\/preview\.football-architect\.workers\.dev','https:\/\/app\.preview\.footballconductor\.com'\]\.includes\(t\.origin\)/);
+ assert.match(builder,/t\.origin!=='https:\/\/app\.preview\.footballconductor\.com'/);
   assert.match(builder,/new URL\(t\.origin\)\.origin!==t\.origin/);
  assert.match(builder,/name:'preview'/);
+ assert.match(builder,/workers_dev:false,preview_urls:false/);
+ assert.match(workflow,/c\.workers_dev!==false\|\|c\.preview_urls!==false/);
  assert.doesNotMatch(builder,/name:t\.origin===|football-architect-preview/);
- assert.match(launcher,/SHARED_PREVIEW_TARGET='https:\/\/preview\.football-architect\.workers\.dev'/);
+ assert.match(launcher,/SHARED_PREVIEW_TARGET='https:\/\/app\.preview\.footballconductor\.com'/);
  assert.match(workflow,/\/api\/environment \/api\/world \/api\/players \/account\/login \/players/);
  assert.match(workflow,/\/api\/player\/session \/api\/player\/permissions/);
  assert.match(workflow,/c\.assets\?\.run_worker_first!==true/);

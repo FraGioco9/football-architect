@@ -29,7 +29,7 @@ node tools/dev.mjs
 node tools/dev.mjs --local
 ```
 
-This mode starts a local-only Wrangler Worker/D1 at `http://127.0.0.1:8787`, fully isolated from Cloudflare. Local migrations and owner-only permissions remain manual. The legacy `node tools/dev.mjs --shared https://preview.football-architect.workers.dev` invocation remains available to explicitly **proxy the hosted Preview Worker**, but requires its deployed API version to be up to date. This is not needed for normal development. Ctrl+C stops either mode.
+This mode starts a local-only Wrangler Worker/D1 at `http://127.0.0.1:8787`, fully isolated from Cloudflare. Local migrations and owner-only permissions remain manual. The legacy `node tools/dev.mjs --shared https://app.preview.footballconductor.com` invocation remains available to explicitly **proxy the hosted Preview Worker**, but requires its deployed API version to be up to date. This is not needed for normal development. Ctrl+C stops either mode.
 
 Optional frontend-only iPhone Safari QA on trusted Wi-Fi (replace with the PC's own private IPv4 from `ipconfig`):
 
