@@ -13,7 +13,8 @@ try{
   try{
    await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('**/api/player/permissions',r=>r.fulfill({status:authenticated?200:401,json:authenticated?{permissions:[]}:{}}));
+   let permissionReads=0;
+   await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill({status:authenticated?200:401,json:authenticated?{permissions:[]}:{}})});
    let sessions=0, sessionLists=0;const sessionOrigins=[];
    const delayProfile=authenticated&&language==='en'&&width===1440;
    let releaseProfile;
@@ -35,6 +36,8 @@ try{
    if(language==='en')assert.equal(new URL(await profile.getAttribute('href'),page.url()).searchParams.has('lang'),false);
    assert.equal(await page.locator('.fa-shell-nav #app-nav-profile').count(),0);
    assert.equal(sessions,0,'Public page load does not probe player session');
+   await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/player/permissions').length===1);
+   assert.equal(permissionReads,1,'One permission read on the public page');
    await profile.click();
    if(authenticated){
     await page.waitForURL(url=>url.pathname==='/account');
@@ -56,6 +59,7 @@ try{
     assert.deepEqual(sessionOrigins,['/account']);
     await page.locator('#app-nav-profile').click();
     assert.equal(sessions,1,'clicking current Account does not reload or probe');
+    assert.equal(permissionReads,1,'Account must not duplicate the public permission read');
     assert.equal(await page.locator('#protected .app-skeleton-bar').count(),0);
     assert.equal(await page.locator('.fa-shell-topbar').isVisible(),true);
     assert.equal(await page.locator('#fa-skip-link').getAttribute('href'),'#main-content');
@@ -268,7 +272,10 @@ try{
   }finally{releaseLogin()}
   await page.waitForURL(url=>url.pathname==='/account/login');
   assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
-  assert.equal(sessionProbes,0);assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
+  await page.waitForLoadState('networkidle');
+  await page.locator('#app-nav-profile').click();
+  assert.equal(sessionProbes,0,'Clicking Sign in on Login must not probe or reload');
+  assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
  }finally{await guest.close()}
  // A visible Sign in with an unconfirmed session (local Guest preview or
  // storage unavailable) must not issue a session request on the source page.
@@ -303,6 +310,33 @@ try{
   assert.deepEqual(api,['/account/login'],'one destination restore GET');
   assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
  }finally{await unknownGuest.close()}
+ // Club-colored sidebar: hover must remain visible for both themes and
+ // even the extreme and identical palettes; selected links must not change.
+ const clubHover=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  const page=await clubHover.newPage();
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.goto('http://app.localhost:2000/dashboard');
+  const sidebar=page.locator('#shell-sidebar'),inactive=sidebar.locator('#app-nav-settings'),active=sidebar.locator('#app-nav-dashboard');
+  const appearance=el=>el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundColor,s.backgroundImage,s.boxShadow,s.color]});
+  for(const theme of ['dark','light'])for(const colors of [['#FFFFFF','#FFFFFF'],['#000000','#000000'],['#182B2D','#182B2D'],['#B51B35','#F0C433']]){
+   await page.evaluate(({theme,colors})=>{
+    document.documentElement.dataset.theme=theme;
+    const sidebar=document.getElementById('shell-sidebar');
+    sidebar.setAttribute('data-club-colors','');
+    sidebar.style.setProperty('--club-primary',colors[0]);
+    sidebar.style.setProperty('--club-secondary',colors[1]);
+   },{theme,colors});
+   await page.mouse.move(0,0);
+   const idle=await appearance(inactive),selected=await appearance(active);
+   await inactive.hover();
+   assert.notDeepEqual(await appearance(inactive),idle,'Inactive hover must differ from idle: '+theme+' '+colors.join('/'));
+   assert.notEqual((await appearance(inactive))[2],'none','Hover must show a visible inset outline');
+   await active.hover();
+   assert.deepEqual(await appearance(active),selected,'Selected link must not change on hover');
+   checks++;
+  }
+ }finally{await clubHover.close()}
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const page=await publicProfiles.newPage(),requests=[];

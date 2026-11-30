@@ -138,8 +138,8 @@
    const signIn=link.dataset.shellIdentity==='signin'||confirmedAnonymous||destination.pathname==='/account/login';
    const target=profileDestination(!signIn,destination.href,win.document.documentElement.lang);
    // Clicking the current account/login destination is a no-op, not a reload.
-   if(new URL(target).pathname===win.location.pathname.replace(/\\/$/,'')&& !signIn)return;
-   if(signIn&&/^\\/account\\/login\\/?$/.test(win.location.pathname))return;
+   const current=win.location.pathname.replace(/\/+$/,'')||'/';
+   if(new URL(target).pathname===current)return;
    pending=true;link.setAttribute('aria-busy','true');
    // Both destinations own their authoritative session GET. No preliminary
    // session request and no session payload or credentials stored in the tab.

@@ -79,7 +79,14 @@ html[data-theme="light"] .fa-shell-sidebar[data-club-colors]{
  border-right-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))
 }
 .fa-shell-sidebar[data-club-colors] :is(.fa-shell-sidebar-head,.fa-shell-nav-secondary){border-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))}
-html .fa-shell-sidebar[data-club-colors] :is(.fa-shell-link,.nav01-children a):not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{background:color-mix(in srgb,var(--club-primary) 14%,var(--surface));color:var(--text)!important}
+/* Overlay the actual club gradient, rather than replacing it with a nearly
+   identical primary tint. The foreground contrast works on either theme,
+   including white, black and near-identical crest palettes. */
+html .fa-shell-sidebar[data-club-colors] :is(.fa-shell-link,.nav01-children a):not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{
+ background:color-mix(in srgb,var(--text) 18%,transparent);
+ color:var(--text)!important;
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 30%,transparent)
+}
 html .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-active{
  background:linear-gradient(90deg,color-mix(in srgb,var(--club-primary) 26%,var(--surface)),color-mix(in srgb,var(--club-secondary) 26%,var(--surface)));
  border-color:color-mix(in srgb,var(--club-secondary) 45%,var(--border));color:var(--text)!important;box-shadow:none
