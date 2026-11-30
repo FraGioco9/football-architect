@@ -41,6 +41,7 @@
   render();
  }
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ window.addEventListener('pagehide',()=>{++request;username=null;state='loading';host.setAttribute('aria-busy','true');heading.textContent='';render();});
  window.addEventListener('pageshow',e=>{if(e.persisted)void load()});
  render();void load();
 })();

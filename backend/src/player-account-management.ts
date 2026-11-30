@@ -80,9 +80,10 @@ export async function updatePlayerProfile(db:Database,session:Identity,input:unk
    AND EXISTS(SELECT 1 FROM player_sessions s WHERE s.account_id=a.id AND s.token_digest=?
     AND s.credential_version=a.credential_version AND s.expires_at>? AND s.last_seen_at>?)
    AND NOT EXISTS(SELECT 1 FROM player_accounts WHERE id<>a.id AND username=? COLLATE NOCASE)
+   AND NOT EXISTS(SELECT 1 FROM retired_usernames WHERE username=? COLLATE NOCASE)
   RETURNING username,nationality,city`)
   .bind(Number(hasUsername),profile.username,Number(keys.includes('nationality')),profile.nationality,
-   Number(keys.includes('city')),profile.city,now,session.actor.id,session.digest,now,now-604800,profile.username)
+   Number(keys.includes('city')),profile.city,now,session.actor.id,session.digest,now,now-604800,profile.username,profile.username)
   .first<{username:string|null;nationality:string|null;city:string|null}>();
  if(!updated)throw new ApiError(409,'profile_unavailable');
  return {profile:updated};

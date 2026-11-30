@@ -723,7 +723,7 @@
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
  }
  window.addEventListener('popstate',()=>{view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':'overview');normalizeViewUrl();render();});
- window.addEventListener('pageshow',e=>{if(preview&&e.persisted)void load();});
+ window.addEventListener('pageshow',e=>{if(e.persisted&&(preview||view==='contract'))void load();});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  normalizeViewUrl();render();void load();
 })();

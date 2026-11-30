@@ -22,7 +22,7 @@ export async function registerPlayer(db:Database,input:unknown,source:string,now
  let email:string;try{email=parseOperatorEmail(fields.email)}catch{throw new ApiError(422,'invalid_registration')}
  await reservePlayerAuthThrottle(db,'registration',email,source,now);
  // Username availability is public, but must never depend on email existence.
- const taken=await db.prepare('SELECT id FROM player_accounts WHERE username=? COLLATE NOCASE').bind(profile.username).first();
+ const taken=await db.prepare('SELECT 1 FROM player_accounts WHERE username=? COLLATE NOCASE UNION ALL SELECT 1 FROM retired_usernames WHERE username=? COLLATE NOCASE LIMIT 1').bind(profile.username,profile.username).first();
  if(taken)throw new ApiError(409,'username_unavailable');
  // Existing emails are deliberately indistinguishable from new registration.
  const exists=await db.prepare('SELECT id FROM player_accounts WHERE email_normalized=?').bind(email).first<{id:string}>();
@@ -31,14 +31,14 @@ export async function registerPlayer(db:Database,input:unknown,source:string,now
  const verifier=await hashPassword(fields.password as string);
  const id=crypto.randomUUID(),token=createOpaqueToken(),digest=await digestOpaqueToken(token);
  const inserted=await db.batch([
-  db.prepare('INSERT INTO player_accounts(id,email_normalized,password_verifier,status,created_at,updated_at,username,nationality,city) VALUES(?,?,?,\'pending\',?,?,?,?,?) ON CONFLICT DO NOTHING')
-    .bind(id,email,verifier,now,now,profile.username,profile.nationality,profile.city),
+  db.prepare('INSERT INTO player_accounts(id,email_normalized,password_verifier,status,created_at,updated_at,username,nationality,city) SELECT ?,?,?,\'pending\',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM retired_usernames WHERE username=? COLLATE NOCASE) ON CONFLICT DO NOTHING')
+    .bind(id,email,verifier,now,now,profile.username,profile.nationality,profile.city,profile.username),
   db.prepare(`INSERT INTO player_one_time_tokens(token_digest,account_id,purpose,issued_at,expires_at)
    SELECT ?,id,'verify_email',?,? FROM player_accounts
    WHERE id=? AND status='pending' AND email_verified_at IS NULL`).bind(digest,now,now+86400,id)
  ]);
  if(inserted[0].meta.changes!==1){
-  const conflict=await db.prepare('SELECT id FROM player_accounts WHERE username=? COLLATE NOCASE').bind(profile.username).first();
+  const conflict=await db.prepare('SELECT 1 FROM player_accounts WHERE username=? COLLATE NOCASE UNION ALL SELECT 1 FROM retired_usernames WHERE username=? COLLATE NOCASE LIMIT 1').bind(profile.username,profile.username).first();
   if(conflict)throw new ApiError(409,'username_unavailable');
   // Preserve generic duplicate-email behavior, including concurrent registrations.
   const duplicate=await db.prepare('SELECT id FROM player_accounts WHERE email_normalized=?').bind(email).first();
