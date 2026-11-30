@@ -1042,7 +1042,7 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
     const netForwardDelta=dir*(v.x-pre.ball.velocity.x);
     assert.ok([speed,gap,ahead,ballForward,netForwardDelta].every(Number.isFinite));
     if(k>60){windowSpeed+=speed;windowGap+=gap;windowTicks++;windowTouches+=events.length;}
-    if(cycle){cycle.samples++;cycle.playerSpeedSum+=speed;cycle.minPlayerSpeed=Math.min(cycle.minPlayerSpeed,speed);cycle.maxPlayerSpeed=Math.max(cycle.maxPlayerSpeed,speed);cycle.minBallForward=Math.min(cycle.minBallForward,ballForward);cycle.maxGap=Math.max(cycle.maxGap,gap);cycle.looseTicks+=control?0:1;if(requested!==null){cycle.requestedSum+=requested;cycle.requestedSamples++;}}
+    if(cycle){cycle.samples++;cycle.playerSpeedSum+=speed;cycle.minPlayerSpeed=Math.min(cycle.minPlayerSpeed,speed);cycle.maxPlayerSpeed=Math.max(cycle.maxPlayerSpeed,speed);cycle.minBallForward=Math.min(cycle.minBallForward,ballForward);cycle.maxGap=Math.max(cycle.maxGap,gap);cycle.minAheadM=Math.min(cycle.minAheadM,ahead);cycle.maxAheadM=Math.max(cycle.maxAheadM,ahead);cycle.freeRollTicks+=(f.nativePairedFootEvidence?.[id]?.active?.length??0)===0?1:0;cycle.separatingTicks+=ballForward-dir*actor.vx>.25?1:0;cycle.closingTicks+=dir*actor.vx-ballForward>.25?1:0;cycle.looseTicks+=control?0:1;if(requested!==null){cycle.requestedSum+=requested;cycle.requestedSamples++;}}
     for(const e of events){
      const key=e.contactStartTick??k;
      assert.ok(starts.has(key)&&!confirmed.has(key),'rolling trace must reconcile to genuine unique shoe START');
@@ -1051,9 +1051,9 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
      const touch={tick:k,startTick:key,source:e.source??'applied',ballForwardBefore:dir*pre.ball.velocity.x,ballForwardAfter:ballForward,playerSpeed:speed,gap,ahead,netForwardDelta,addedImpulseNs:impulse?Math.hypot(impulse.x,impulse.y,impulse.z):null,rollingSpin:f.action?.tick===k?f.action.nativeCarrySpin??null:null};
      touches.push(touch);
      if(cycle){
-      cycles.push({...cycle,endTick:k,intervalS:(k-cycle.startTick)/60,forwardTravelM:dir*(ball.x-cycle.startBallX),meanPlayerSpeed:cycle.playerSpeedSum/cycle.samples,meanReferenceRequest:cycle.requestedSamples?cycle.requestedSum/cycle.requestedSamples:null});
+      cycles.push({...cycle,endTick:k,intervalS:(k-cycle.startTick)/60,forwardTravelM:dir*(ball.x-cycle.startBallX),meanPlayerSpeed:cycle.playerSpeedSum/cycle.samples,meanReferenceRequest:cycle.requestedSamples?cycle.requestedSum/cycle.requestedSamples:null,forwardGapExcursionM:cycle.maxAheadM-cycle.minAheadM});
      }
-     cycle={startTick:k,startBallX:ball.x,samples:0,playerSpeedSum:0,minPlayerSpeed:speed,maxPlayerSpeed:speed,minBallForward:ballForward,maxGap:gap,looseTicks:0,requestedSum:0,requestedSamples:0};
+     cycle={startTick:k,startBallX:ball.x,samples:0,playerSpeedSum:0,minPlayerSpeed:speed,maxPlayerSpeed:speed,minBallForward:ballForward,maxGap:gap,minAheadM:ahead,maxAheadM:ahead,freeRollTicks:0,separatingTicks:0,closingTicks:0,looseTicks:0,requestedSum:0,requestedSamples:0};
     }
     // Compact 10Hz trace plus every contact and control transition;
     // cycle extrema/means above use all actual 60Hz observations.

@@ -844,10 +844,13 @@ test('ME-02 U-05g shared Sprint rolling clearance follows real geometry, not a c
   const rolling=soloCarryTwoFootPositions(player,gait,{rollingClearanceM:clearance});
   assert.ok(lateral(rolling)>lateral(soloCarryTwoFootPositions(player,gait)));
   assert.ok(Math.abs(lateral(rolling)-2*clearance)<1e-9);
-  for(const change of [{observedAheadM:.29},{observedBallForwardMps:0,observedBallSpeedMps:0},{observedBallForwardMps:-2,observedBallSpeedMps:2},{carryPhase:'moderate'},{carryPhase:'control'}]){
+  for(const change of [{observedAheadM:.29},{observedBallForwardMps:0,observedBallSpeedMps:0},{observedBallForwardMps:-2,observedBallSpeedMps:2},{carryPhase:'moderate'}]){
    const changed={...gait,...change};
    assert.deepEqual(soloCarryTwoFootPositions(player,changed,{rollingClearanceM:clearance}),soloCarryTwoFootPositions(player,changed));
   }
+  const control={...gait,carryPhase:'control'};
+  assert.deepEqual(soloCarryTwoFootPositions(player,control,{rollingClearanceM:clearance,currentCarryCycle:false}),soloCarryTwoFootPositions(player,control));
+  assert.ok(lateral(soloCarryTwoFootPositions(player,control,{rollingClearanceM:clearance}))>lateral(soloCarryTwoFootPositions(player,control)));
   const catchup={...gait,observedAheadM:.45,observedPlayerForwardMps:5};
   assert.ok(lateral(soloCarryTwoFootPositions(player,catchup,{rollingClearanceM:clearance}))<lateral(rolling));
  }
@@ -877,7 +880,7 @@ test('ME-02 U-06c shared Sprint lets rolling ball lead and catches up without a 
   const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*10,y:0,vx:dir*4.5,vy:0},configuration=nativeReferenceCarryKinematics('sprint');
   const args=(gap,v)=>({phase:'sprint',configuration,player,ball:{x:player.x+dir*gap,y:0},velocity:{x:dir*v,y:0},attackPolarity});
   const close=args(.54,4.5),wide=args(.90,4.5),rolling=nativeCarryPursuitOffset(close),old=nativeCarryPursuitOffset({...close,historicalFixedCarry:true});
-  assert.ok(rolling<old);assert.ok(rolling>=-.50);assert.ok(nativeCarryPursuitOffset(wide)+.90>rolling+.54);
+  assert.ok(rolling>old,'earlier interception at declining ball pace');assert.ok(rolling>=-.50);assert.ok(nativeCarryPursuitOffset(wide)+.90>rolling+.54);
   for(const [gap,v] of [[.30,4.5],[.65,0],[.65,-2]])assert.equal(nativeCarryPursuitOffset(args(gap,v)),nativeCarryPursuitOffset({...args(gap,v),historicalFixedCarry:true}));
   const compact=planNativeCarryPhaseImpulse({phase:'sprint',player,attackingSide:team,attackPolarity,ballVelocity:{x:dir*2,y:0},compactCarry:true});
   const historical=planNativeCarryPhaseImpulse({phase:'sprint',player,attackingSide:team,attackPolarity,ballVelocity:{x:dir*2,y:0},historicalFixedCarry:true});
@@ -895,7 +898,7 @@ test('ME-02 U-06d candidate closes on decelerating Sprint ball while preserving 
   const fixedGapOffset=(ahead,forward)=>Math.max(-.50,Math.min(.50,Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-.85)))**2/(2*configuration.brakingMps2)-ahead));
   for(const ahead of [.55,.70,.85]){
    assert.ok(offset(ahead,3.5)>fixedGapOffset(ahead,3.5),'close earlier when the ball slows');
-   assert.ok(Math.abs(offset(ahead,5.2)-fixedGapOffset(ahead,5.2))<1e-10,'preserve fast rolling lead');
+   assert.ok(offset(ahead,5.2)+ahead>0,'fast rolling lead retains a forward pursuit target');
    assert.ok(offset(ahead,4.5)>=fixedGapOffset(ahead,4.5),'smooth intermediate recovery');
    for(const forward of [0,-2])assert.equal(offset(ahead,forward),nativeCarryPursuitOffset({...args(ahead,forward),historicalFixedCarry:true}));
   }
@@ -932,7 +935,7 @@ test('ME-02 U-06d4 Sprint push reserves planar speed headroom without changing l
  for(const team of ['home','away'])for(const attackPolarity of [1,-1])for(const lateral of [0,.7,1.5,3,7]){
   const dir=(team==='home'?1:-1)*attackPolarity;
   const plan=planNativeCarryPhaseImpulse({phase:'sprint',player:{team,vx:dir*5,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*2.8,y:lateral}});
-  const cap=6.3*.98;
+  const cap=7.2*.98;
   assert.ok(plan.controlledTargetSpeedMps<=Math.sqrt(Math.max(0,cap**2-lateral**2))+1e-9);
   if(plan.impulseNs){
    assert.ok(Math.hypot(2.8+dir*plan.impulseNs.x/.43,lateral)<=cap+1e-9);
@@ -1046,9 +1049,9 @@ test('ME-02 U-06k Sprint pursues a decelerating rolling ball before jogging pace
   for(const ahead of [.55,.65,.75,.85])for(const forward of [3.5,4,4.5,4.9]){
    const offset=nativeCarryPursuitOffset(args(ahead,forward));
    assert.ok(offset>baseline(ahead,forward),'recover earlier in the observed slow-roll cycle');
-   assert.ok(offset<=.50&&offset>=-.50);
+   assert.ok(offset<=.95&&offset>=-.50);
   }
-  for(const [ahead,forward] of [[.65,5.2],[.65,5.9],[.3,4.5],[.65,0],[.65,-2]])
+  for(const [ahead,forward] of [[.3,4.5],[.65,0],[.65,-2]])
    assert.ok(Math.abs(nativeCarryPursuitOffset(args(ahead,forward))-baseline(ahead,forward))<1e-10);
   assert.ok(Math.abs(nativeCarryPursuitOffset({...args(.65,4.5),historicalFixedCarry:true})-.33)<1e-10);
  }
@@ -1110,5 +1113,31 @@ test('ME-02 U-07 shared Sprint physical shoe approach preserves ordinary steps a
   assert.equal(nativeSprintShoeApproachTarget(away,previous,ball(.25,3),profile,radius),away);
   const normal=at(.06);
   assert.equal(nativeSprintShoeApproachTarget(normal,previous,ball(.25,3),profile,radius),normal);
+ }
+});
+
+test('ME-02 U-08 established Sprint touch differs from slow launch and preserves historic research',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  const plan=(runner,ball,extra={})=>planNativeCarryPhaseImpulse({phase:'sprint',player:{team,vx:dir*runner,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*ball,y:0},...extra});
+  assert.ok(Math.abs(plan(1.4,0).controlledTargetSpeedMps-5.355)<1e-9);
+  assert.ok(plan(5,4).controlledTargetSpeedMps>=6.7);
+  assert.ok(plan(5,4).controlledTargetSpeedMps<=7.2*.98);
+  assert.ok(dir*plan(5,4).impulseNs.x>0);
+  assert.equal(plan(5,7.2).impulseNs,null);
+  assert.equal(plan(5,4,{historicalFixedCarry:true}).calibratedTargetSpeedMps,5.8);
+ }
+});
+test('ME-02 U-08 Sprint release and intercept intent depend on actual rolling speed and gap',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*10,y:0,vx:dir*5.2,vy:0};
+  const configuration=nativeReferenceCarryKinematics('sprint');
+  const args=(ahead,forward)=>({phase:'sprint',configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity});
+  const speed=(ahead,forward)=>Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*(ahead+nativeCarryPursuitOffset(args(ahead,forward)))));
+  assert.ok(speed(.52,6.7)<6.7,'ball moves ahead of the runner');
+  assert.ok(speed(.88,6.7)>speed(.52,6.7),'runner closes a wider gap');
+  assert.ok(speed(.7,4.9)>4.9,'runner closes on the slowing ball');
+  assert.ok(speed(.7,4.9)>=5.3,'recover before jogging speed');
+  assert.ok(Math.abs(nativeCarryPursuitOffset({...args(.65,4.9),historicalFixedCarry:true})-.33)<1e-9);
  }
 });

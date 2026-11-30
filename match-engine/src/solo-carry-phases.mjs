@@ -87,7 +87,7 @@ export function previousNativeCarryPhase(decisions,actorId,tick){
 const SHARED_ROLLING_TOUCH_PROFILES=Object.freeze({
  control:Object.freeze({targetSpeedMps:3.35,maxImpulseNs:1.10,spacingTicks:48,leadMps:.90,launchFraction:.82}),
  moderate:Object.freeze({targetSpeedMps:4.65,maxImpulseNs:1.50,spacingTicks:32,leadMps:1.45,launchFraction:3.48/4.65}),
- sprint:Object.freeze({targetSpeedMps:6.30,maxImpulseNs:2.55,spacingTicks:82,leadMps:1.70,launchFraction:.85})
+ sprint:Object.freeze({targetSpeedMps:7.20,maxImpulseNs:2.55,spacingTicks:82,leadMps:1.70,launchFraction:.85})
 });
 export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
@@ -108,8 +108,13 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  const rollingSprint=!shortTouch&&phase==='sprint';
  const runningBlend=rollingSprint?
   Math.max(0,Math.min(1,(playerForward-2.4)/.6))*Math.max(0,Math.min(1,(ballForward-1.5)/1)):0;
+ // Keep slow launch unchanged. A longer touch is available only to
+ // a runner already at pace, not to an actor standing still.
+ const establishedRun=rollingSprint?Math.max(0,Math.min(1,(playerForward-3.6)/1.4))*runningBlend:0;
  const launchFraction=shortTouch?0:profile.launchFraction+(.94-profile.launchFraction)*runningBlend;
- const launchFloor=shortTouch?.8:config.targetSpeedMps*launchFraction;
+ const launchFloor=shortTouch?.8:rollingSprint?
+  config.targetSpeedMps*launchFraction*(6.3/7.2+(1-6.3/7.2)*establishedRun):
+  config.targetSpeedMps*launchFraction;
  // The ceiling is a planar speed budget, not an independent forward
  // allowance. Leave 2% headroom for residual solver velocity and keep
  // the existing lateral motion; only limit the proposed forward push.
@@ -209,7 +214,12 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
   // nearby point. Preserve acquisition and the historical comparator.
   const blend=Math.max(0,Math.min(1,(forward-2.5)/1.0))*scale;
   const speed=Math.min(configuration.maxSpeedMps,Math.max(0,forward+.35+2*(ahead-.65)));
-  const target=Math.max(-.14,Math.min(.35,speed**2/(2*configuration.brakingMps2)-ahead));
+  // A fast ball first escapes the boot; then recover as it slows.
+  const fast=Math.max(0,Math.min(1,(forward-3.3)/1.1));
+  const lead=.57+.23*fast;
+  const recovery=.45*(1-fast);
+  const cycleSpeed=Math.min(configuration.maxSpeedMps,Math.max(0,forward+2.8*(ahead-lead)+recovery));
+  const target=Math.max(-.20,Math.min(.50,(speed+(cycleSpeed-speed)*blend)**2/(2*configuration.brakingMps2)-ahead));
   return moderateOffset+(target-moderateOffset)*blend;
  }
  const originalOffset=Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale;
@@ -231,9 +241,18 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  // established free-roll lead remains unchanged. This is pursuit intent
  // only; the two real shoes and contact authority remain untouched.
  const decelerationRecovery=.80*Math.max(0,Math.min(1,(5.2-forward)/1.7))*Math.max(0,Math.min(1,(forward-2.5)/.8));
- const desiredSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-desiredGapM)+decelerationRecovery));
+ const baseSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-desiredGapM)+decelerationRecovery));
+ // At running pace allow separation while the ball is fast, then
+ // intercept before it decays to jogging speed. The canonical
+ // acceleration/braking law still applies, never a ball tether.
+ const runner=Math.max(0,(player.vx??0)*direction);
+ const running=Math.max(0,Math.min(1,(runner-3.2)/1.2))*Math.max(0,Math.min(1,(forward-3.6)/1.0));
+ const fast=Math.max(0,Math.min(1,(forward-5.0)/1.7));
+ const releaseGap=.50+.45*fast;
+ const interceptBoost=.95*(1-fast);
+ const cycleSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+3.1*(ahead-releaseGap)+interceptBoost));
+ const desiredSpeed=baseSpeed+(cycleSpeed-baseSpeed)*running;
  const stoppingDistance=desiredSpeed**2/(2*configuration.brakingMps2);
- // Bound the steering target, not the actual ball gap or velocity.
- const matchedOffset=Math.max(-.50,Math.min(.50,stoppingDistance-ahead));
+ const matchedOffset=Math.max(-.50,Math.min(.50+.45*running,stoppingDistance-ahead));
  return originalOffset+(matchedOffset-originalOffset)*blend;
 }
