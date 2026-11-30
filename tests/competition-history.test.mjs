@@ -415,7 +415,7 @@ test('Stats DEV switches language through the shared live translation renderer',
  for(const lang of ['en','de','es','fr','it']){
    document.documentElement.lang=lang;
    api.renderLanguage();
-   assert.equal(document.title,api.copies[lang].navCompetitions+' — Football Architect');
+   assert.equal(document.title,api.copies[lang].navCompetitions+' — Football Conductor');
    for(const node of labels)assert.equal(node.textContent,api.copies[lang][node.dataset.appI18n]);
    assert.equal(close['aria-label'],api.copies[lang].statsDevClose);
  }

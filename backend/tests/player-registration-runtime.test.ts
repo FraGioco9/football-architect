@@ -216,7 +216,11 @@ it('permanently retires verified usernames and arbitrates concurrent claims',asy
  expect((await winner('profile',{username:'Final858'})).status).toBe(200);
  expect((await read('race858')).status).toBe(404);
  expect(await (await read('final858')).json()).toEqual({username:'Final858'});
- expect((await winner('delete',{password,confirmation:'DELETE MY ACCOUNT'})).status).toBe(200);
+ const deletion=await winner('delete',{password,confirmation:'DELETE MY ACCOUNT'});
+ const deletedBody=await deletion.json();
+ expect(deletion.status,JSON.stringify(deletedBody)).toBe(200);
+ expect(deletedBody).toEqual({deleted:true});
+ expect(await db.prepare("SELECT username FROM retired_usernames WHERE username='Final858'").first()).toEqual({username:'final858'});
  expect((await read('Final858')).status).toBe(404);
  expect((await send('/api/player/register',{email:'retire-deleted@example.invalid',password,username:'final858'},config)).status).toBe(409);
 });

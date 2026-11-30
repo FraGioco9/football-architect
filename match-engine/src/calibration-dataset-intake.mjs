@@ -17,7 +17,7 @@ export const CALIBRATION_DATASET_CANDIDATES=Object.freeze([
     source:'https://github.com/lukaszgrad/ball3d/blob/main/DATA.md',
     evidence:'Triangulated match ball 3D coordinates, velocities and segment IDs',
     specimen:'Unknown physical specimen / spin and aerodynamic map not supplied',
-    access:'Google Drive link in project DATA.md; data not imported into Football Architect',
+    access:'Google Drive link in project DATA.md; data not imported into Football Conductor',
     use:'CC BY-NC-SA 4.0 and non-commercial academic research; separate permission review required for game use',
     calibrationRole:'none',holdoutRole:'candidate-only'
   }),

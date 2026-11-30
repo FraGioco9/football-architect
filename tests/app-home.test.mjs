@@ -216,7 +216,7 @@ test("HOME-01 translates all three page titles across five supported languages",
     for(const [lang,title] of Object.entries(labels)) {
       app.document.documentElement.lang=lang;
       app.changed();
-      assert.equal(app.document.title,title+" — Football Architect");
+      assert.equal(app.document.title,title+" — Football Conductor");
       assert.ok(app.translated.some(x=>x.dataset.appI18n===view&&x.textContent===title));
       assert.ok(app.labeled.some(x=>x.dataset.appAria==="continueDisabled"&&x.attributes["aria-label"]));
     }
@@ -253,13 +253,13 @@ test("A11Y-NO-SKIP-01: skip link is absent without disturbing accessible landmar
 
 test("ENG-ALL-ENGLISH-01 localizes the app brand accessibility label", () => {
   for (const markup of Object.values(pages)) {
-    assert.match(markup, /aria-label="Football Architect home" data-app-aria="brandHome"/);
+    assert.match(markup, /aria-label="Football Conductor home" data-app-aria="brandHome"/);
     assert.equal((markup.match(/data-app-aria="brandHome"/g) || []).length, 1);
   }
   for (const label of [
-    "Football Architect home", "Football Architect – Startseite",
-    "Inicio de Football Architect", "Accueil de Football Architect",
-    "Home di Football Architect"
+    "Football Conductor home", "Football Conductor – Startseite",
+    "Inicio de Football Conductor", "Accueil de Football Conductor",
+    "Home di Football Conductor"
   ]) assert.ok(js.includes('brandHome:"' + label + '"'));
   assert.match(js, /node\.setAttribute\("aria-label", strings\[node\.dataset\.appAria\]\)/);
 });

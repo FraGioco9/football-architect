@@ -159,7 +159,7 @@ function render(){
  const s=selection(),list=el('list'),status=el('status');
  locale=Object.hasOwn(vocabulary,document.documentElement.lang)?document.documentElement.lang:'en';
  words=Object.fromEntries(vocabulary[locale].split('|').map((v,i)=>[keys[i],v]));
- el('title').textContent=words.title;document.title=words.title+' — Football Architect';
+ el('title').textContent=words.title;document.title=words.title+' — Football Conductor';
  root.querySelectorAll('[data-word]').forEach(n=>n.textContent=words[n.dataset.word]);
  el('current').textContent=words.current;
  for(const k of ['prev','next'])el(k).setAttribute('aria-label',words[k]);

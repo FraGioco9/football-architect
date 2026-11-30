@@ -111,7 +111,7 @@ ui.bind(value=>{
  document.getElementById('email-password-label').textContent=t[2];
  if(profile)renderProfile(value);
  renderCountries(value);
- document.querySelector('#login-link a').textContent=t[9];document.title=t[0]+' — Football Architect';
+ document.querySelector('#login-link a').textContent=t[9];document.title=t[0]+' — Football Conductor';
 });
 const status=document.getElementById('status'),protectedPanel=document.getElementById('protected'),login=document.getElementById('login-link');
 let csrf='';

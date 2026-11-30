@@ -69,8 +69,8 @@ test("02D: downloaded canonical Cloudflare Preview package fails closed on tampe
   mkdirSync(join(target,"assets/players"),{recursive:true});
   const sources={
    "bundle/preview.js":"export default {fetch(){return new Response('ok')}};",
-   "assets/account/login/index.html":"<html>Football Architect login</html>",
-   "assets/players/index.html":"<html>Football Architect Players</html>"
+   "assets/account/login/index.html":"<html>Football Conductor login</html>",
+   "assets/players/index.html":"<html>Football Conductor Players</html>"
   };
   for(let i=0;i<20;i++)sources["assets/fixture-"+i+".txt"]="fixture "+i;
   const config={name:"preview",account_id:account,main:"./bundle/preview.js",
