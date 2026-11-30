@@ -17,6 +17,7 @@ CREATE UNIQUE INDEX club_coach_one_pending_invite ON club_coach_invitations(club
 CREATE INDEX club_coach_invite_candidate ON club_coach_invitations(candidate_id,state);
 CREATE TRIGGER club_coach_invitation_insert_guard BEFORE INSERT ON club_coach_invitations BEGIN
  SELECT CASE WHEN NEW.state<>'pending' OR EXISTS(SELECT 1 FROM club_coach_invitations WHERE id=NEW.id)
+ OR EXISTS(SELECT 1 FROM club_coach_invitations WHERE club_key=NEW.club_key AND state='pending')
  OR NOT EXISTS(SELECT 1 FROM club_license_state l JOIN player_accounts p ON p.id=l.account_id
  JOIN player_accounts c ON c.id=NEW.candidate_id
  WHERE l.club_key=NEW.club_key AND l.account_id=NEW.president_id AND l.version=NEW.license_version

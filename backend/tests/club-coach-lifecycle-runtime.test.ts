@@ -23,12 +23,17 @@ beforeAll(async()=>{
 const request=(id:string)=>({invitationId:id,clubKey:'IT-1',candidateAccountId:c.actor.id,expectedLicenseVersion:1});
 it('requires consent and current session, handles replay, cancel, decline and revocation',async()=>{
  const id=crypto.randomUUID();
- await expect(inviteCoach(db,x,csrf,request(id),now)).rejects.toMatchObject({status:409});
+ await expect(inviteCoach(db,x,csrf,request(id),now)).rejects.toMatchObject({status:403});
  await expect(inviteCoach(db,p,'wrong',request(id),now)).rejects.toThrow();
  await expect(db.prepare("INSERT INTO club_coach_terms(id,club_key,account_id,appointed_by,license_version,accepted_at) VALUES(?,?,?,?,1,?)").bind(id,'IT-1',c.actor.id,p.actor.id,now).run()).rejects.toThrow();
  expect((await inviteCoach(db,p,csrf,request(id),now)).state).toBe('pending');
  expect((await inviteCoach(db,p,csrf,request(id),now)).state).toBe('pending');
  expect((await readAccountClubRoles(db,c.actor.id)).clubKey).toBeNull();
+ await expect(db.prepare("INSERT OR REPLACE INTO club_coach_invitations(id,club_key,president_id,candidate_id,license_version,created_at,state) VALUES(?,'IT-1',?,?,1,?,'pending')").bind(crypto.randomUUID(),p.actor.id,x.actor.id,now).run()).rejects.toThrow();
+ await db.prepare("INSERT INTO club_license_state VALUES('IT-2',?,1,1,'fixture')").bind(c.actor.id).run();
+ await expect(resolveCoachInvitation(db,c,csrf,{invitationId:id,decision:'accepted'},now+1)).rejects.toMatchObject({status:409});
+ expect((await db.prepare('SELECT state FROM club_coach_invitations WHERE id=?').bind(id).first<{state:string}>())?.state).toBe('pending');
+ await db.prepare("UPDATE club_license_state SET account_id=NULL,version=2,updated_at=? WHERE club_key='IT-2'").bind(now).run();
  await expect(resolveCoachInvitation(db,x,csrf,{invitationId:id,decision:'accepted'},now+1)).rejects.toMatchObject({status:403});
  await expect(resolveCoachInvitation(db,p,csrf,{invitationId:id,decision:'accepted'},now+1)).rejects.toMatchObject({status:403});
  expect((await resolveCoachInvitation(db,c,csrf,{invitationId:id,decision:'accepted'},now+1)).state).toBe('accepted');

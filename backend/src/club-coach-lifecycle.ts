@@ -5,7 +5,7 @@ import clubs from '../../data/clubs.json' with {type:'json'};
 import {ApiError} from './errors.ts';
 import type {Database} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
-import {clubCapabilityGuard} from './club-role-authority.ts';
+import {clubCapabilityGuard,requireClubCapability} from './club-role-authority.ts';
 import {playerRequireCsrf} from './player-auth.ts';
 import {ensureObject} from './player-account-management.ts';
 type Identity={actor:{id:string};digest:string;csrfDigest:string};
@@ -47,6 +47,7 @@ export async function inviteCoach(db:Database,s:Identity,csrf:string|null,input:
  if(!uuid(id)||typeof club!=='string'||!canonical.has(club)||!validId(candidate)||candidate===s.actor.id||!Number.isSafeInteger(version)||Number(version)<1)throw invalid();
  // Same command ID is a receipt, never a second invitation. Authorize replay
  // against the current President and exact original inputs.
+ await requireClubCapability(db,s.actor.id,club,'club.coach.appoint');
  const original=await invitation(db,id);
  if(original){
   if(original.president_id!==s.actor.id||original.club_key!==club||original.candidate_id!==candidate||original.license_version!==version)throw conflict();
