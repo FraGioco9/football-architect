@@ -384,7 +384,7 @@ try{
  }finally{await touchDrawer.close()}
  // Mobile cross-page navigation retains the drawer while the new document
  // is pending; same-page clicks do not reload the document.
- const drawerNavigation=await browser.newContext({viewport:{width:390,height:844}});
+ const drawerNavigation=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
  try{
   const page=await drawerNavigation.newPage();
   let unblock,requestSeen;
@@ -393,12 +393,35 @@ try{
   await page.goto('http://app.localhost:2000/dashboard');
   const drawer=page.locator('#shell-sidebar'),menu=page.locator('#shell-menu');
   assert.equal(await drawer.evaluate(n=>getComputedStyle(n).visibility),'hidden');
-  await menu.click();
-  await page.waitForFunction(()=>document.getElementById('shell-sidebar').getBoundingClientRect().left===0);
-  assert.match(await drawer.evaluate(n=>getComputedStyle(n).transitionProperty),/transform/);
+  // Arm the sampler before the tap. A CSS declaration alone does not prove
+  // that the drawer actually travels through intermediate positions.
+  const armMotion=opening=>page.evaluate(opening=>{
+   const drawer=document.getElementById('shell-sidebar'),backdrop=drawer.nextElementSibling;
+   window.__drawerMotion=new Promise(resolve=>{
+    const observer=new MutationObserver(()=>{
+     if(drawer.hasAttribute('data-open')!==opening)return;
+     observer.disconnect();
+     const started=performance.now(),frames=[];
+     function sample(now){
+      const rect=drawer.getBoundingClientRect();
+      frames.push({fraction:-rect.left/rect.width,opacity:Number(getComputedStyle(backdrop).opacity)});
+      if(now-started<400)requestAnimationFrame(sample);else resolve(frames);
+     }
+     requestAnimationFrame(sample);
+    });
+    observer.observe(drawer,{attributes:true,attributeFilter:['data-open']});
+   });
+  },opening);
+  const assertMotion=async opening=>{
+   const frames=await page.evaluate(()=>window.__drawerMotion);
+   assert.ok(frames.some(f=>f.fraction>0.02&&f.fraction<0.98),'Drawer must visibly travel: '+JSON.stringify(frames));
+   assert.ok(frames.some(f=>f.opacity>0.02&&f.opacity<0.98),'Backdrop must fade');
+   assert.ok(Math.abs(frames.at(-1).fraction-(opening?0:1))<0.01,'Drawer reaches its final position');
+  };
+  await armMotion(true);await menu.tap();await assertMotion(true);
   assert.equal(await drawer.locator('[data-nav01-clubs]').evaluate(n=>getComputedStyle(n).fontSize),'13px');
   assert.equal(await drawer.getAttribute('aria-modal'),'true');
-  await page.keyboard.press('Escape');
+  await armMotion(false);await page.keyboard.press('Escape');await assertMotion(false);
   await drawer.waitFor({state:'hidden'});
   assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
   await menu.click();
@@ -422,6 +445,7 @@ try{
   await page.emulateMedia({reducedMotion:'reduce'});
   await menu.click();
   assert.equal(await drawer.evaluate(n=>getComputedStyle(n).transitionDuration),'0s');
+  assert.equal(await drawer.evaluate(n=>getComputedStyle(n).animationName),'none');
   await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
   checks++;
  }finally{await drawerNavigation.close()}
