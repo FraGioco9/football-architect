@@ -102,7 +102,13 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  // A slow runner striking a stationary/slow ball still needs a forward
  // rolling lead. The target is bounded by the phase ceiling, and the
  // existing exclusive physical START and impulse cap remain authoritative.
- const launchFloor=shortTouch?.8:config.targetSpeedMps*profile.launchFraction;
+ // A runner already moving with a rolling ball can sustain a stronger
+ // forward push than the initial acceleration touch. Keep the same
+ // phase ceiling, genuine START authority and existing impulse cap.
+ const runningBlend=!shortTouch&&phase==='sprint'?
+  Math.max(0,Math.min(1,(playerForward-2)/1))*Math.max(0,Math.min(1,(ballForward-1.5)/1)):0;
+ const launchFraction=shortTouch?0:profile.launchFraction+(1-profile.launchFraction)*runningBlend;
+ const launchFloor=shortTouch?.8:config.targetSpeedMps*launchFraction;
  const controlledTarget=Math.min(config.targetSpeedMps,Math.max(launchFloor,playerForward+aheadAllowance));
  const requiredDelta=controlledTarget-ballForward;
  const impulseNs=requiredDelta<=0.12?null:Object.freeze({x:forward*Math.min(config.maxImpulseNs,0.43*requiredDelta),y:0,z:0});

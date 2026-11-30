@@ -902,3 +902,28 @@ test('ME-02 U-06d candidate closes on decelerating Sprint ball while preserving 
   assert.equal(offset(.30,4.5),nativeCarryPursuitOffset({...args(.30,4.5),historicalFixedCarry:true}));
  }
 });
+
+test('ME-02 U-06d3 sustained open Sprint uses existing launch ceiling only for an already running carrier',()=>{
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b);
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  const args=(phase,runner,ball,extra={})=>({phase,player:{team,vx:dir*runner,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*ball,y:0},...extra});
+  const plan=(...v)=>planNativeCarryPhaseImpulse(args(...v));
+  near(plan('sprint',1.4,0).controlledTargetSpeedMps,5.355);
+  near(plan('sprint',2.1,0).controlledTargetSpeedMps,5.355);
+  near(plan('sprint',3.2,2.8).controlledTargetSpeedMps,6.3);
+  near(plan('sprint',2.5,2.8).controlledTargetSpeedMps,5.8275);
+  near(plan('sprint',3.2,2).controlledTargetSpeedMps,5.8275);
+  near(plan('sprint',3.2,-1).controlledTargetSpeedMps,5.355);
+  near(plan('control',2.8,2.2).controlledTargetSpeedMps,3.35);
+  near(plan('moderate',3.2,2.8).controlledTargetSpeedMps,4.35);
+  const historical=plan('sprint',3.2,2.8,{historicalFixedCarry:true});
+  assert.deepEqual(historical,plan('sprint',3.2,2.8,{compactCarry:true}));
+  near(historical.controlledTargetSpeedMps,4.25);
+  const sprint=plan('sprint',3.2,2.8);
+  near(dir*sprint.impulseNs.x,.43*(6.3-2.8));
+  assert.ok(Math.abs(sprint.impulseNs.x)<=2.55);
+  assert.equal(plan('sprint',3.2,6.3).impulseNs,null);
+  assert.equal(sprint.impulseNs.y,0);assert.equal(sprint.impulseNs.z,0);
+ }
+});
