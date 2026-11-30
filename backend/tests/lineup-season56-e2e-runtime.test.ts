@@ -946,20 +946,28 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const fourth=await httpOk(adminPost('seasons/next-prepare',fourthCommand,prepareKey));
  expect(await httpOk(adminPost('seasons/next-prepare',fourthCommand,prepareKey))).toEqual(fourth);
  world=fourth.world;
+ // HTTP authentication touches last_seen_at using wall-clock time. The
+ // earlier deterministic fixture clock predates that touch, so direct
+ // guarded commands must resume with a fresh clock, not a stale timestamp.
+ const fourthNow=Math.floor(Date.now()/1000);
+ const liveFourthSession=await lifecycleDb.prepare("SELECT last_seen_at,expires_at FROM player_sessions WHERE token_digest=?").bind(session.unified!.sessionDigest).first<{last_seen_at:number;expires_at:number}>();
+ expect(liveFourthSession).not.toBeNull();
+ expect(liveFourthSession!.last_seen_at).toBeLessThanOrEqual(fourthNow);
+ expect(liveFourthSession!.expires_at).toBeGreaterThan(fourthNow);
  expect(world).toMatchObject({seasonNumber:4,day:0,phase:'preparing'});
  expect(await db.prepare("SELECT json_extract(payload_json,'$.age') AS age FROM generated_players WHERE id=?").bind(tracked).first()).toEqual({age:23});
- await advance(initializeAdministrativeEvents(db,session,command(),'lineup-season4-events-0001',now));
- await advance(advanceAdministrativeClockLineupV1(db,session,'start',command(),'lineup-season4-admin-start-0001',now));
+ await advance(initializeAdministrativeEvents(db,session,command(),'lineup-season4-events-0001',fourthNow));
+ await advance(advanceAdministrativeClockLineupV1(db,session,'start',command(),'lineup-season4-admin-start-0001',fourthNow));
  for(const eventId of ['domestic:entrants','international:entrants']){
-  await advance(completeConfirmationEvent(db,session,{...command(),eventId},'lineup-season4-confirm-'+eventId,now));
+  await advance(completeConfirmationEvent(db,session,{...command(),eventId},'lineup-season4-confirm-'+eventId,fourthNow));
  }
- await advance(advanceAdministrativeClockLineupV1(db,session,'advance',command(),'lineup-season4-admin-day2-0001',now));
- await advance(stageDomesticCalendar(db,session,command(),'lineup-season4-domestic-0001',now));
- await advance(advanceAdministrativeClockLineupV1(db,session,'advance',command(),'lineup-season4-admin-day3-0001',now));
- await advance(executeInternationalDraw(db,session,command(),'lineup-season4-draw-0001',now));
- await advance(publishInternationalCalendarLineupV1(db,session,command(),'lineup-season4-publish-0001',now));
+ await advance(advanceAdministrativeClockLineupV1(db,session,'advance',command(),'lineup-season4-admin-day2-0001',fourthNow));
+ await advance(stageDomesticCalendar(db,session,command(),'lineup-season4-domestic-0001',fourthNow));
+ await advance(advanceAdministrativeClockLineupV1(db,session,'advance',command(),'lineup-season4-admin-day3-0001',fourthNow));
+ await advance(executeInternationalDraw(db,session,command(),'lineup-season4-draw-0001',fourthNow));
+ await advance(publishInternationalCalendarLineupV1(db,session,command(),'lineup-season4-publish-0001',fourthNow));
  for(let day=4;day<=13;day++){
-  await advance(executeLineupLifecycleV1(db,session,'advance',command(),'lineup-season4-sport-day-'+day+'-0001',now));
+  await advance(executeLineupLifecycleV1(db,session,'advance',command(),'lineup-season4-sport-day-'+day+'-0001',fourthNow));
   expect(world.day).toBe(day);
  }
  const stats4=await readPublicPlayerStatsLineupV1(db,tracked);
