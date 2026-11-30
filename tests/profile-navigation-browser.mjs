@@ -416,10 +416,22 @@ try{
   await page.keyboard.press('Enter');await drawer.waitFor({state:'visible'});
   // Visibility may precede post-paint focus recovery in WebKit. Require
   // real focus on Close, never a synthetic focus() in the test itself.
-  const visibleKeyboardRing=selector=>page.waitForFunction(selector=>{
-   const el=document.querySelector(selector);
-   return document.activeElement===el&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2;
-  },selector);
+  const visibleKeyboardRing=async selector=>{
+   try{
+    await page.waitForFunction(selector=>{
+     const el=document.querySelector(selector);
+     return document.activeElement===el&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2;
+    },selector);
+   }catch(error){
+    const state=await page.evaluate(selector=>{
+     const el=document.querySelector(selector),style=getComputedStyle(el),sidebar=document.getElementById('shell-sidebar');
+     return {active:document.activeElement?.outerHTML.slice(0,400),target:el.outerHTML,outline:style.outline,
+      keyboard:document.documentElement.hasAttribute('data-shell-keyboard-focus'),pointer:document.documentElement.hasAttribute('data-shell-pointer-focus'),
+      open:sidebar.hasAttribute('data-open'),entered:sidebar.hasAttribute('data-drawer-entered'),inert:sidebar.inert};
+    },selector);
+    throw new Error('Keyboard ring '+selector+': '+JSON.stringify(state),{cause:error});
+   }
+  };
   await visibleKeyboardRing('#shell-sidebar .shell-close');
   assert.equal(await close.getAttribute('data-shell-keyboard-ring'),'');
   await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});

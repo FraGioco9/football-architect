@@ -17,6 +17,7 @@ if(document.getElementById('shell-menu')){
   // Keep the focus ring tied to actual focus and input intent rather than
   // WebKit's programmatic :focus-visible classification.
   const controls=[menu,close].filter(Boolean);
+  let keyboardDestination=null,pressedSpace=null;
   const paintKeyboardRing=()=>{
    for(const control of controls)control.toggleAttribute('data-shell-keyboard-ring',
     root.hasAttribute('data-shell-keyboard-focus')&&document.activeElement===control);
@@ -25,7 +26,9 @@ if(document.getElementById('shell-menu')){
    root.removeAttribute('data-shell-pointer-focus');root.setAttribute('data-shell-keyboard-focus','');
    paintKeyboardRing();
   };
-  const pointerMode=()=>{
+  const pointerMode=event=>{
+   if(!event.isTrusted)return;
+   keyboardDestination=null;pressedSpace=null;
    root.setAttribute('data-shell-pointer-focus','');root.removeAttribute('data-shell-keyboard-focus');
    paintKeyboardRing();
   };
@@ -34,19 +37,40 @@ if(document.getElementById('shell-menu')){
   document.addEventListener('focusout',event=>{
    if(controls.includes(event.target))event.target.removeAttribute('data-shell-keyboard-ring');
   },true);
-  // Handle only these two native buttons. Enter activates on keydown, Space
-  // on keyup, as native buttons do. Prevent WebKit's synthesized pointer
-  // activation from changing the input modality between key and click.
+  // Keep the intended focus destination through the rendered frames of
+  // a keyboard activation. Visibility/inert changes may temporarily move
+  // focus elsewhere, particularly when reopening immediately after Escape.
+  const recoverKeyboardDestination=()=>{
+   if(!keyboardDestination||!root.hasAttribute('data-shell-keyboard-focus'))return;
+   const expected=sidebar.hasAttribute('data-open')?close:menu;
+   if(keyboardDestination!==expected)return;
+   expected.getBoundingClientRect();
+   if(document.activeElement!==expected)expected.focus({preventScroll:true});
+   paintKeyboardRing();
+  };
+  const activateKeyboard=control=>{
+   keyboardDestination=control===menu?close:menu;
+   keyboardMode();
+   control.click();
+   keyboardMode();
+   recoverKeyboardDestination();
+  };
+  // Enter activates on keydown; Space on keyup of the same pressed button.
+  // Stop these handled keys from reaching another page-level controller.
   document.addEventListener('keydown',event=>{
    if(['Shift','Control','Alt','Meta'].includes(event.key))return;
    keyboardMode();
+   if(event.key==='Tab'){keyboardDestination=null;pressedSpace=null;return;}
    if(!controls.includes(event.target)||!['Enter',' '].includes(event.key)||event.target.disabled)return;
-   event.preventDefault();
-   if(event.key==='Enter'&&!event.repeat){event.target.click();paintKeyboardRing();}
+   event.preventDefault();event.stopPropagation();
+   if(event.key==='Enter'&&!event.repeat)activateKeyboard(event.target);
+   else if(event.key===' '&&!event.repeat)pressedSpace=event.target;
   },true);
   document.addEventListener('keyup',event=>{
-   if(event.key!==' '||!controls.includes(event.target)||event.target.disabled)return;
-   event.preventDefault();keyboardMode();event.target.click();paintKeyboardRing();
+   if(event.key!==' '||!pressedSpace)return;
+   const control=pressedSpace;pressedSpace=null;
+   event.preventDefault();event.stopPropagation();
+   if(document.activeElement===control&&!control.disabled)activateKeyboard(control);
   },true);
   // Escape belongs to the modal drawer even if its first focus attempt ran
   // before the formerly hidden surface had a rendered box. Catch it before
@@ -54,8 +78,8 @@ if(document.getElementById('shell-menu')){
   window.addEventListener('keydown',event=>{
    if(event.key!=='Escape'||!sidebar.hasAttribute('data-open')||!close)return;
    event.preventDefault();event.stopPropagation();
-   keyboardMode();
-   close.click();menu.focus({preventScroll:true});paintKeyboardRing();
+   pressedSpace=null;
+   activateKeyboard(close);
   },true);
   // WebKit can reject initial focus while inert/visibility updates are
   // committed. Explicitly include Close in the tab order and recover focus
@@ -70,19 +94,33 @@ if(document.getElementById('shell-menu')){
   const cancelEntrance=()=>{cancelAnimationFrame(firstFrame);cancelAnimationFrame(secondFrame);};
   const syncMotion=()=>{
    cancelEntrance();
-   if(!sidebar.hasAttribute('data-open')){sidebar.removeAttribute('data-drawer-entered');paintKeyboardRing();return;}
+   if(!sidebar.hasAttribute('data-open')){
+    sidebar.removeAttribute('data-drawer-entered');recoverKeyboardDestination();paintKeyboardRing();
+    if(keyboardDestination===menu){
+     firstFrame=requestAnimationFrame(()=>{
+      if(sidebar.hasAttribute('data-open'))return;
+      recoverKeyboardDestination();
+      secondFrame=requestAnimationFrame(()=>{
+       if(!sidebar.hasAttribute('data-open')){recoverKeyboardDestination();keyboardDestination=null;}
+      });
+     });
+    }
+    return;
+   }
    const immediate=reducedMotion.matches;
    sidebar.toggleAttribute('data-drawer-entered',immediate);
    // Even reduced-motion openings need post-render focus recovery;
    // only the slide itself is skipped.
-   sidebar.getBoundingClientRect();ensureDrawerFocus(root.hasAttribute('data-shell-keyboard-focus'));
+   sidebar.getBoundingClientRect();ensureDrawerFocus(root.hasAttribute('data-shell-keyboard-focus'));recoverKeyboardDestination();
    firstFrame=requestAnimationFrame(()=>{
     if(!sidebar.hasAttribute('data-open'))return;
     if(immediate)ensureDrawerFocus();
+    recoverKeyboardDestination();
     secondFrame=requestAnimationFrame(()=>{
      if(sidebar.hasAttribute('data-open')){
       sidebar.setAttribute('data-drawer-entered','');
-      sidebar.getBoundingClientRect();ensureDrawerFocus();
+      sidebar.getBoundingClientRect();ensureDrawerFocus();recoverKeyboardDestination();
+      keyboardDestination=null;
      }
     });
    });
