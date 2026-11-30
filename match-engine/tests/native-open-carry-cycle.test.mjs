@@ -325,3 +325,31 @@ test('U-20 fixed style changes only available linear push at identical stationar
   }
  }
 });
+
+test('U-21 witnessed rolling carry can choose a faster style without first opening a style-specific gap',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  for(const [previousPhase,phase,playerSpeedMps,ballSpeedMps] of [
+   ['control','moderate',1.8,1.3],['moderate','sprint',2.8,2.4]]){
+   const ballGapM=.34,previousCycle={phase:previousPhase,stage:'intercept',witnessTick:17};
+   const input={previousPhase,previousCycle,playerSpeedMps,ballSpeedMps,ballGapM};
+   assert.equal(selectNativeOpenCarryPhase(input),phase);
+   assert.equal(advanceSoloCarryPhase({...input,tick:20}).phase,phase);
+   assert.equal(advanceSoloCarryPhase({...input,tick:20,historicalKinematics:true}).phase,previousPhase==='control'?'control':'moderate');
+   const player={team,x:dir*5,y:0,vx:dir*playerSpeedMps,vy:0};
+   const ball={x:player.x+dir*ballGapM,y:0,z:.11};
+   const velocity={x:dir*ballSpeedMps,y:0,z:0};
+   const motion=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,previousPhase,previousCycle});
+   assert.equal(motion.phase,phase);
+   assert.equal(motion.cycle.witnessTick,17);
+   assert.deepEqual(motion.configuration,nativeReferenceCarryKinematics(phase));
+   for(const witness of [null,0,-1]){
+    assert.notEqual(selectNativeOpenCarryPhase({...input,previousCycle:{...previousCycle,witnessTick:witness}}),phase);
+   }
+   assert.notEqual(selectNativeOpenCarryPhase({...input,previousCycle:null}),phase);
+   assert.notEqual(selectNativeOpenCarryPhase({...input,ballGapM:.15}),phase);
+   assert.notEqual(selectNativeOpenCarryPhase({...input,ballSpeedMps:0}),phase);
+   assert.equal(advanceSoloCarryPhase({...input,tick:20,lockedPhase:previousPhase}).phase,previousPhase);
+  }
+ }
+});

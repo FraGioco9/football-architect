@@ -67,8 +67,19 @@ const CARRY_TOUCH_PROFILES=Object.freeze({
 export function selectNativeOpenCarryPhase({playerSpeedMps,ballSpeedMps,ballGapM,previousPhase=null,previousCycle=null}={}){
  if(![playerSpeedMps,ballSpeedMps,ballGapM].every(n=>Number.isFinite(n)&&n>=0)||
     previousPhase!==null&&!SOLO_CARRY_PHASES.includes(previousPhase))throw new TypeError('Observed carry phase geometry required');
- const sprint=playerSpeedMps>=2.58&&ballSpeedMps>=2.20&&ballGapM>=0.46;
- const moderate=playerSpeedMps>=1.45&&ballSpeedMps>=0.90&&ballGapM>=0.40;
+ // A witnessed close rolling ball need not first reach the old, style-
+ // specific gap to permit the runner to choose a faster running intent.
+ // This avoids a feedback loop: the slower style itself limits the speed
+ // and separation required to select the faster style. Keep unwitnessed
+ // acquisition and archived research on their original geometry gates.
+ const continuing=previousPhase!==null&&previousCycle?.phase===previousPhase&&
+  Number.isSafeInteger(previousCycle.witnessTick)&&previousCycle.witnessTick>0&&
+  ['release','roll','intercept','strike'].includes(previousCycle.stage)&&ballGapM<=1.35;
+ // Use the existing moderate drop floor as the common close-ball safety
+ // guard for witnessed promotions; no target separation or timed switch.
+ const closeRolling=continuing&&ballGapM>=0.31;
+ const sprint=playerSpeedMps>=2.58&&ballSpeedMps>=2.20&&(ballGapM>=0.46||closeRolling);
+ const moderate=playerSpeedMps>=1.45&&ballSpeedMps>=0.90&&(ballGapM>=0.40||closeRolling);
  // A newly selected carry may already be at speed; only consecutive
  // same-actor carry decisions inherit the preceding phase.
  if(previousPhase===null)return sprint?'sprint':moderate?'moderate':'control';
@@ -76,8 +87,7 @@ export function selectNativeOpenCarryPhase({playerSpeedMps,ballSpeedMps,ballGapM
  // ball at the strike/release boundary is not a reduction in running
  // pace. Retain the previous phase only while both live speeds remain
  // above the existing hysteresis floors and the ball remains reachable.
- const continuing=previousCycle?.phase===previousPhase&&Number.isSafeInteger(previousCycle.witnessTick)&&
-  ['release','roll','intercept','strike'].includes(previousCycle.stage)&&ballGapM<=1.35;
+
  if(continuing&&previousPhase==='sprint'&&playerSpeedMps>=2.45&&ballSpeedMps>=1.75)return 'sprint';
  if(continuing&&previousPhase==='moderate'&&playerSpeedMps>=1&&ballSpeedMps>=.55&&!sprint)return 'moderate';
  if(previousPhase==='control')return moderate?'moderate':'control';
