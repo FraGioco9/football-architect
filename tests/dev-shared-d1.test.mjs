@@ -30,10 +30,10 @@ test('canonical DEV uses local Worker and shared D1 without a Preview deployment
 
 test('shared mode requires exact nonproduction HTTPS Worker origin, never Production or arbitrary URLs',()=>{
  assert.equal(validateSharedPreviewTarget(target),target);
- const custom='https://preview.footballconductor.com';
+ const custom='https://app.preview.footballconductor.com';
  assert.equal(validateSharedPreviewTarget(custom),custom);
  assert.deepEqual(selectDevMode(['--shared',custom]),{mode:'shared',target:custom});
- for(const bad of [custom+'/',custom+'.evil.invalid',custom+':444','https://app.footballconductor.com','https://footballconductor.com'])assert.throws(()=>validateSharedPreviewTarget(bad),/Shared DEV/);
+ for(const bad of [custom+'/',custom+'.evil.invalid',custom+':444','https://preview.footballconductor.com','https://app.footballconductor.com','https://footballconductor.com'])assert.throws(()=>validateSharedPreviewTarget(bad),/Shared DEV/);
  assert.throws(()=>validateSharedPreviewTarget('https://football-architect-preview.example.workers.dev'),/Shared DEV/);
  for(const bad of ['','http://'+target.slice(8),'https://example.com','https://production.example.workers.dev',
   target+'/api/world',target+'/',target+'?x=1',target+'#x',target.replace('https://','https://user@'),

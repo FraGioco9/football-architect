@@ -92,7 +92,7 @@ it('#858 hosted Preview resolves a profile to the neutral public shell',async()=
 });
 
 it('custom Preview keeps a single configured origin and rejects cross-host requests',async()=>{
- const custom='https://preview.footballconductor.com',env={...config,PLAYER_ORIGIN:custom};
+ const custom='https://app.preview.footballconductor.com',env={...config,PLAYER_ORIGIN:custom};
  expect((await preview.fetch(new Request(custom+'/account/login'),env)).status).toBe(200);
  expect((await preview.fetch(new Request(custom+'/account/login/'),env)).headers.get('location')).toBe('/account/login');
  for(const host of ['https://preview.football-architect.workers.dev','https://app.footballconductor.com',custom+'.evil.invalid']){
@@ -100,8 +100,8 @@ it('custom Preview keeps a single configured origin and rejects cross-host reque
   expect((await preview.fetch(new Request(host+'/api/player/session',{method:'POST'}),env)).status).toBe(503);
  }
 });
-it('retention cron accepts only the two approved Preview origins and the dev-preview pool',async()=>{
- for(const approved of ['https://preview.football-architect.workers.dev','https://preview.footballconductor.com']){
+it('retention cron accepts only the two approved app origins and the dev-preview pool',async()=>{
+ for(const approved of ['https://preview.football-architect.workers.dev','https://app.preview.footballconductor.com']){
   let writes=0;
   const db={prepare:(sql:string)=>sql.includes('SELECT pool')?{first:async()=>({pool:'dev-preview'})}:{bind:()=>({run:async()=>{writes++;return {meta:{changes:0}}}})},batch:async()=>[]};
   const env={...config,PLAYER_ORIGIN:approved,DB:db as unknown as PreviewEnv['DB']};
@@ -114,4 +114,27 @@ it('retention cron accepts only the two approved Preview origins and the dev-pre
   await expect(preview.scheduled({cron:'15 * * * *'},{...env,PLAYER_MODE:'production'})).rejects.toThrow('preview_retention_unavailable');
   expect(writes).toBe(1);
  }
+});
+
+it('split Preview isolates the public site from application and API authority',async()=>{
+ const app='https://app.preview.footballconductor.com',site='https://preview.footballconductor.com',env={...config,PLAYER_ORIGIN:app};
+ const request=(origin:string,path:string,options:RequestInit={})=>preview.fetch(new Request(origin+path,options),env);
+ for(const path of ['/','/guide','/assets/landing.css','/favicon.svg']){
+  const r=await request(site,path,{headers:{Cookie:'private=secret',Authorization:'secret'}});
+  expect(r.status).toBe(200);expect(seen.at(-1)?.headers.get('cookie')).toBeNull();expect(seen.at(-1)?.headers.get('authorization')).toBeNull();
+ }
+ const before=seen.length;
+ for(const method of ['GET','HEAD','POST','OPTIONS'])expect((await request(site,'/api/player/session',{method})).status).toBe(404);
+ expect((await request(site,'/account/login',{method:'POST'})).status).toBe(405);
+ expect((await request(site,'/backend/wrangler.toml')).status).toBe(404);
+ expect((await request(site,'/unknown')).status).toBe(404);
+ expect((await request(site,'/players/44?token=secret')).headers.get('location')).toBe(app+'/players/44');
+ expect((await request(site,'/account/verify-email?token=secret')).headers.get('location')).toBe(app+'/account/verify-email');
+ expect((await request(app,'/?lang=it')).headers.get('location')).toBe(app+'/dashboard?lang=it');
+ expect((await request(app,'/guide?lang=it')).headers.get('location')).toBe(site+'/guide?lang=it');
+ expect(seen.length).toBe(before);
+ expect((await request(app,'/account/login')).status).toBe(200);
+ expect((await request('https://app.preview.footballconductor.com.evil.invalid','/')).status).toBe(503);
+ expect((await request('https://app.footballconductor.com','/')).status).toBe(503);
+ expect((await request(site,'//evil.invalid')).status).toBe(403);
 });
