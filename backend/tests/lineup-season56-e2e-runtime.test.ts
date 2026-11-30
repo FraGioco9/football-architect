@@ -36,7 +36,7 @@ import {closeSeasonLineupV1} from '../src/season-close-command-lineup-v1.ts';
 import {readSeasonTwoCandidate} from '../src/season-two-candidate-read.ts';
 import {readQualifiedSeasonCandidate,approveQualifiedSeasonSnapshot,qualifiedManifestSnapshot} from '../src/qualified-season-authority.ts';
 import {approveSeasonTwoSnapshot} from '../src/season-two-approval-command.ts';
-import {prepareSeasonTwo} from '../src/season-two-prepare-command.ts';
+import {prepareSeasonTwo,prepareQualifiedSeason} from '../src/season-two-prepare-command.ts';
 import {verifyLineupSeasonArchiveV1} from '../src/lineup-season-archive-proof.ts';
 import {loadSeasonSportingEvidence} from '../src/season-sporting-evidence.ts';
 import {replayLineupSeasonV1} from '../src/lineup-season-replay.ts';
@@ -74,7 +74,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const poorClub=clubKeys.find(k=>!active.has(k));
  if(!poorClub)throw Error('Missing inactive fixture club');
  const capital=Object.fromEntries(clubKeys.map(k=>[k,k===poorClub?1:125]));
- const budget=rewardCalendarBudget(),freeReserve=budget.annual;
+ const budget=rewardCalendarBudget(),freeReserve=2*budget.annual; // isolated three-season funding capacity, no DEV operation
  const stockArc=String(319*125+1+budget.annual+freeReserve);
  const rewardPin={rewardVersion:budget.version,configVersion:'synthetic-776'};
  const localAccess=()=>[economicAssert(db,'SELECT 1')]; // fixture-only authorization
@@ -109,7 +109,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(emptyEconomy.summary.status).toBe('uninitialized');
  expect(emptyEconomy.summary.rewards.rows.every(r=>r.creditedArc===null)).toBe(true);
  expect(emptyEconomy.summary.payroll.rows.every(r=>r.earnedArc===null&&r.paidArc===null)).toBe(true);
- await prepareEconomicGenesis(db,{version:rewardPin.configVersion,clubs:clubKeys.map(clubKey=>({clubKey,amountArc:capital[clubKey]})),freeReserveArc:freeReserve,issuanceLimitArc:6000000},'fixture',localAccess(),now);
+ await prepareEconomicGenesis(db,{version:rewardPin.configVersion,clubs:clubKeys.map(clubKey=>({clubKey,amountArc:capital[clubKey]})),freeReserveArc:freeReserve,issuanceLimitArc:9000000},'fixture',localAccess(),now);
  expect((await inspectEconomy()).summary.genesis).toMatchObject({status:'prepared',fundedClubs:0,plannedArc:stockArc,issuedArc:'0',clubCapitalArc:'0'});
  const openingClub=clubKeys.find(k=>active.has(k))!;
  await expect(preparePayrollAffordability(db,world,openingClub,125)).rejects.toThrow();
@@ -805,4 +805,49 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(await db.prepare('SELECT COUNT(*) AS n FROM seasons WHERE season_number>=3').first()).toEqual({n:0});
  expect(await readWorld(db)).toEqual(world);
  console.log('SPORTING_READ_REAL_PREDECESSOR '+JSON.stringify({closedSeasons:2,receipts:8164,targetApprovedSeason:3,activated:false}));
+ // #884: preparation uses the real S2 archive and approval, never synthetic
+ // authority. The funded-world gate must reject before any transition.
+ const beforeThird=world;
+ const thirdCommand=command(),thirdKey='lineup-season3-prepare-0001';
+ const priorPlayerRows=(await db.prepare("SELECT id,entry_season,payload_json FROM generated_players ORDER BY id").all<{id:number;entry_season:number;payload_json:string}>()).results;
+ const priorThirdClaims=(await db.prepare("SELECT * FROM payroll_claims ORDER BY id").all()).results;
+ await expect(prepareQualifiedSeason(db,session,thirdCommand,thirdKey,now)).rejects.toMatchObject({code:'reward_budget_invalid'});
+ expect(await readWorld(db)).toEqual(beforeThird);
+ await earmarkNextRewardBudget(db,localAccess(),now);
+ const nextPrepareCommand=command();
+ const third=await prepareQualifiedSeason(db,session,nextPrepareCommand,thirdKey,now);
+ expect(await prepareQualifiedSeason(db,session,nextPrepareCommand,thirdKey,now)).toEqual(third);
+ world=third.world;
+ expect(world).toMatchObject({seasonNumber:3,day:0,phase:'preparing'});
+ expect(await db.prepare("SELECT closed_tick,close_reason FROM player_signed_contracts WHERE id=?").bind(carryover.id).first()).toEqual({closed_tick:112,close_reason:'expiry'});
+ const aged=(await db.prepare("SELECT id,entry_season,payload_json FROM generated_players ORDER BY id").all<{id:number;entry_season:number;payload_json:string}>()).results;
+ expect(aged.map(row=>({...row,payload_json:JSON.parse(row.payload_json)}))).toEqual(priorPlayerRows.map(row=>{
+  const p=JSON.parse(row.payload_json);
+  if(p.career_status==='active'&&row.entry_season<=2){p.age++;if(p.age>=p.retirement_age)p.career_status='retired';}
+  return {...row,payload_json:p};
+ }));
+ expect((await db.prepare("SELECT * FROM payroll_claims ORDER BY id").all()).results).toEqual(priorThirdClaims);
+ expect(await readClosedSeasonHistory(db,1)).toEqual(firstArchive);
+ expect(await readClosedSeasonHistory(db,2)).toEqual(secondArchive);
+ await advance(initializeAdministrativeEvents(db,session,command(),'lineup-season3-events-0001',now));
+ await advance(advanceAdministrativeClockLineupV1(db,session,'start',command(),'lineup-season3-admin-start-0001',now));
+ for(const eventId of ['domestic:entrants','international:entrants']){
+  await advance(completeConfirmationEvent(db,session,{...command(),eventId},'lineup-season3-confirm-'+eventId,now));
+ }
+ await advance(advanceAdministrativeClockLineupV1(db,session,'advance',command(),'lineup-season3-admin-day2-0001',now));
+ await advance(stageDomesticCalendar(db,session,command(),'lineup-season3-domestic-0001',now));
+ await advance(advanceAdministrativeClockLineupV1(db,session,'advance',command(),'lineup-season3-admin-day3-0001',now));
+ await advance(executeInternationalDraw(db,session,command(),'lineup-season3-draw-0001',now));
+ await advance(publishInternationalCalendarLineupV1(db,session,command(),'lineup-season3-publish-0001',now));
+ for(let day=4;day<=13;day++){
+  await advance(executeLineupLifecycleV1(db,session,'advance',command(),'lineup-season3-sport-day-'+day+'-0001',now));
+  expect(world.day).toBe(day);
+ }
+ expect(world).toMatchObject({seasonNumber:3,day:13,phase:'active'});
+ expect(await db.prepare("SELECT COUNT(*) AS n FROM match_lineup_result_receipts WHERE season_number=3").first()).toEqual({n:128});
+ expect(await count('match_lineup_result_receipts')).toBe(8292);
+ expect(await readClosedSeasonHistory(db,1)).toEqual(firstArchive);
+ expect(await readClosedSeasonHistory(db,2)).toEqual(secondArchive);
+ expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
+ console.log('SPORTING_LIFECYCLE_QUALIFIED_PREPARE '+JSON.stringify({season:3,day:13,receipts:128,activated:true}));
 },1200000);

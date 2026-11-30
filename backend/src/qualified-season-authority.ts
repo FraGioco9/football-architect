@@ -43,7 +43,7 @@ interface AttestedApproval {
  operation_created_at:number;operation_command:string;operation_generation:string;
  archive_hash:string;calendar_hash:string;results_hash:string;knockout_hash:string;results_count:number;days_count:number;ties_count:number;
  summary_hash:string;archive_generation:string;summary_generation:string;summary_archive_hash:string;
- close_hash:string;close_status:string;prepare_hash:string;prepare_status:string;
+ close_hash:string;close_status:string;prepare_hash:string|null;prepare_status:string;
 }
 export async function qualifiedManifestSnapshot(value:unknown,target:number,sourceArchiveHash:string,snapshotHash:string):Promise<ApprovedSnapshot>{
  try{
@@ -67,8 +67,18 @@ export async function qualifiedManifestSnapshot(value:unknown,target:number,sour
  * independently completed preparation receipt. It never writes or activates.
  */
 export async function loadQualifiedSeasonAuthority(db:Database,view:WorldV1):Promise<{snapshot:ApprovedSnapshot;guards:Statement[]}>{
+ return loadAttestedQualification(db,view,false);
+}
+/** Only the current closed predecessor may authorize preparation. Pending
+ * approval is never valid authority for public/active sporting reads. */
+export async function loadQualifiedSeasonPreparationAuthority(db:Database,world:WorldV1){
+ return loadAttestedQualification(db,world,true);
+}
+async function loadAttestedQualification(db:Database,view:WorldV1,pending:boolean){
  const current=await readWorld(db);assertViewedSeason(current,view);
- if(view.seasonNumber<3)return invalid();
+ const target=pending?view.seasonNumber+1:view.seasonNumber;
+ if(target<3||!Number.isSafeInteger(target)||target>1000000000)return invalid();
+ if(pending&&(!sameWorld(current,view)||view.phase!=='closed'||view.day!==56))return invalid();
  const row=await db.prepare(`SELECT a.*,p.source_summary_hash,p.operation_id,
   o.request_hash,o.account_id,o.expected_revision,o.resulting_revision,o.outcome_json,
   o.created_at AS operation_created_at,o.command AS operation_command,o.generation AS operation_generation,
@@ -81,26 +91,26 @@ export async function loadQualifiedSeasonAuthority(db:Database,view:WorldV1):Pro
   JOIN season_archive_summaries s ON s.season_number=ar.season_number
   JOIN season_admin_events c ON c.season_number=ar.season_number AND c.event_id='season:close' AND c.kind='close-season'
   JOIN season_admin_events n ON n.season_number=ar.season_number AND n.event_id='season:next-prepare' AND n.kind='prepare-next-season'
-  WHERE a.generation=? AND a.target_season=?`).bind(view.generation,view.seasonNumber).first<AttestedApproval>();
- if(!row||row.generation!==view.generation||row.target_season!==view.seasonNumber||
+  WHERE a.generation=? AND a.target_season=?`).bind(view.generation,target).first<AttestedApproval>();
+ if(!row||row.generation!==view.generation||row.target_season!==target||
   row.archive_generation!==view.generation||row.summary_generation!==view.generation||row.operation_generation!==view.generation||
   row.operation_command!==command||row.account_id!==row.approved_by||row.operation_created_at!==row.approved_at||
   !Number.isSafeInteger(row.expected_revision)||row.expected_revision<0||row.resulting_revision!==row.expected_revision+1||
-  row.resulting_revision>=view.revision||row.results_count!==4082||row.days_count!==56||row.ties_count!==54||
+  (pending?row.resulting_revision>view.revision:row.resulting_revision>=view.revision)||row.results_count!==4082||row.days_count!==56||row.ties_count!==54||
   ![row.calendar_hash,row.results_hash,row.knockout_hash,row.source_summary_hash,row.snapshot_hash,row.source_archive_hash].every(x=>hex.test(x))||
   row.archive_hash!==row.source_archive_hash||row.summary_archive_hash!==row.archive_hash||
   row.summary_hash!==row.source_summary_hash||row.close_status!=='completed'||row.close_hash!==row.archive_hash||
-  row.prepare_status!=='completed'||row.prepare_hash!==row.snapshot_hash||
-  await canonicalHash({schemaVersion:1,season:view.seasonNumber-1,generation:view.generation,
+  (pending?(row.prepare_status!=='scheduled'||row.prepare_hash!==null):(row.prepare_status!=='completed'||row.prepare_hash!==row.snapshot_hash))||
+  await canonicalHash({schemaVersion:1,season:target-1,generation:view.generation,
    calendarHash:row.calendar_hash,resultsHash:row.results_hash,knockoutHash:row.knockout_hash,
    resultsCount:4082,daysCount:56,tiesCount:54})!==row.archive_hash||
   await approvalHash(row.approved_by,row.generation,row.expected_revision,row.snapshot_hash)!==row.request_hash)return invalid();
  let manifest:unknown,outcome:Outcome;
  try{manifest=JSON.parse(row.snapshot_json);outcome=JSON.parse(row.outcome_json)}catch{return invalid()}
  if(outcome?.operationId!==row.operation_id||outcome?.world?.generation!==view.generation||
-  outcome.world.revision!==row.resulting_revision||outcome.world.seasonNumber!==view.seasonNumber-1||
+  outcome.world.revision!==row.resulting_revision||outcome.world.seasonNumber!==target-1||
   outcome.world.phase!=='closed'||outcome.world.day!==56)return invalid();
- const snapshot=await qualifiedManifestSnapshot(manifest,view.seasonNumber,row.archive_hash,row.snapshot_hash);
+ const snapshot=await qualifiedManifestSnapshot(manifest,target,row.archive_hash,row.snapshot_hash);
  // Published season bytes are compared independently by loadSeasonSportingEvidence.
  const guards=[
   abortUnless(db,`SELECT 1 FROM season_membership_approvals a JOIN season_membership_approval_proofs p USING(generation,target_season)
@@ -114,11 +124,11 @@ export async function loadQualifiedSeasonAuthority(db:Database,view:WorldV1):Pro
    JOIN season_admin_events n ON n.season_number=ar.season_number AND n.event_id='season:next-prepare'
    WHERE ar.season_number=? AND ar.generation=? AND ar.archive_hash=? AND s.generation=ar.generation
    AND s.archive_hash=ar.archive_hash AND s.summary_hash=? AND c.status='completed' AND c.receipt_hash=ar.archive_hash
-   AND n.status='completed' AND n.receipt_hash=?`,
-   [view.seasonNumber-1,row.generation,row.archive_hash,row.source_summary_hash,row.snapshot_hash])
+   AND n.kind='prepare-next-season' AND n.status=? AND n.receipt_hash IS ?`,
+   [target-1,row.generation,row.archive_hash,row.source_summary_hash,row.prepare_status,row.prepare_hash])
  ];
  if(!sameWorld(await readWorld(db),current))return stale();
- return {snapshot,guards};
+ return {snapshot,guards,snapshotHash:row.snapshot_hash,sourceArchiveHash:row.archive_hash};
 }
 /** Rebuild candidate from independently verified sporting evidence. An existing
  * archived S2 without a new attestation can safely be approved by this path;
@@ -126,7 +136,7 @@ export async function loadQualifiedSeasonAuthority(db:Database,view:WorldV1):Pro
  */
 export async function readQualifiedSeasonCandidate(db:Database){
  const world=await readWorld(db);
- if(world.seasonNumber<2||world.phase!=='closed'||world.day!==56||!Number.isSafeInteger(world.seasonNumber+1))
+ if(world.seasonNumber<2||world.phase!=='closed'||world.day!==56||(!Number.isSafeInteger(world.seasonNumber+1)||world.seasonNumber>=1000000000))
   throw new ApiError(409,'qualification_prerequisites');
  const proof=await verifyLineupSeasonArchiveV1(db,world);
  const closed=await readClosedSeasonHistory(db,world.seasonNumber);
