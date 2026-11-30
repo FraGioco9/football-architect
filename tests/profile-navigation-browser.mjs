@@ -13,6 +13,7 @@ try{
   try{
    await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.route('**/api/player/permissions',r=>r.fulfill({status:authenticated?200:401,json:authenticated?{permissions:[]}:{}}));
    let sessions=0, sessionLists=0;const sessionOrigins=[];
    const delayProfile=authenticated&&language==='en'&&width===1440;
    let releaseProfile;
@@ -28,6 +29,7 @@ try{
    });
    await page.goto('http://app.localhost:2000/dashboard');
    const profile=page.locator('#app-nav-profile');await profile.waitFor();
+   if(!authenticated)await page.waitForFunction(()=>document.querySelector('#app-nav-profile')?.dataset.shellIdentity==='signin');
    assert.equal(await profile.evaluate(el=>el.closest('header')!==null),true);
    assert.equal(new URL(await page.locator('.app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
    if(language==='en')assert.equal(new URL(await profile.getAttribute('href'),page.url()).searchParams.has('lang'),false);
@@ -215,6 +217,26 @@ try{
   await page.waitForURL(url=>url.pathname==='/account');await page.locator('#login-link').waitFor();
   assert.deepEqual(origins,['/account']);assert.deepEqual(visited,['/dashboard','/account']);assert.equal(await page.locator('#protected').isVisible(),false);checks++;
  }finally{await fallback.close()}
+ // A session that expires after the permission hint was obtained must not
+ // trigger another session request on Login or lose the original return path.
+ const expired=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const page=await expired.newPage(),origins=[],visited=[];
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:200,json:{permissions:[]}}));
+  await page.route('**/api/player/session',r=>{origins.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:401,json:{}})});
+  page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
+  await page.goto('http://app.localhost:2000/calendar?season=1&week=3');
+  const source=new URL(page.url());
+  const account=page.locator('#app-nav-profile');
+  assert.equal(await account.getAttribute('data-shell-identity'),'account');
+  await account.click();
+  await page.waitForURL(url=>url.pathname==='/account/login');
+  await page.waitForFunction(()=>document.readyState==='complete');
+  assert.deepEqual(origins,['/account'],'expired Account has one authoritative GET; Login skips duplicate');
+  assert.deepEqual(visited,['/calendar','/account','/account/login']);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),source.pathname+source.search);
+  assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');checks++;
+ }finally{await expired.close()}
  // Confirmed guest: hold the destination response and inspect the source page
  // during the transition. No interim Account label, icon or extra navigation.
  const guest=await browser.newContext({viewport:{width:390,height:844}});
