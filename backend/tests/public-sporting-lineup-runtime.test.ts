@@ -215,7 +215,9 @@ describe('#841 isolated future-season HTTP reads',()=>{
   for(let season=1;season<=50;season++){
    const archiveHash=await canonicalHash({schemaVersion:1,season,generation:gen,calendarHash:h,
     resultsHash:h,knockoutHash:h,resultsCount:4082,daysCount:56,tiesCount:54});
-   const data={season,memberships:[],matches:[],players:[]};
+   const data={season,memberships:[{season,competitionId:'IT-1',category:'domestic',position:1,points:3,cupStatus:null,nextMatch:null,
+    leagueGoalsAgainst:0,stats:{played:1,won:1,drawn:0,lost:0,goalsFor:2,goalsAgainst:0,goalDifference:2,cleanSheets:1}}],
+    matches:[{matchId:season,venue:'home',opponent:'IT-2',scored:2,conceded:0}],players:[]};
    const projectionHash=await canonicalHash({schemaVersion:1,generation:gen,season,clubId,archiveHash,data});
    await db.batch([
     db.prepare('INSERT INTO seasons VALUES(?,?,?,?,?,1)').bind(season,gen,h,h,'{}'),
@@ -233,6 +235,7 @@ describe('#841 isolated future-season HTTP reads',()=>{
   const queries:string[]=[];
   const observed={prepare(sql:string){queries.push(sql);return db.prepare(sql)},batch(){throw Error('GET attempted a write')}} as any;
   const direct=await readPublicClubHistoryLineupV1(observed,clubId);
+  expect(direct.data.overviews[49].data).toMatchObject({season:50,memberships:[{stats:{played:1,goalsFor:2}}],matches:[{matchId:50}]});
   expect(direct.data.overviews.map(x=>x.selectedSeason)).toEqual(Array.from({length:50},(_,i)=>i+1));
   expect(queries.filter(x=>x.includes('LEFT JOIN season_club_read_projections'))).toHaveLength(7);
   expect(queries.some(x=>x.includes('match_lineup_result_receipts'))).toBe(false);
@@ -252,17 +255,17 @@ describe('#841 isolated future-season HTTP reads',()=>{
   const gen=(await readWorld(db)).generation,h='a'.repeat(64),draft=crypto.randomUUID();
   await db.prepare("INSERT INTO admin_accounts(id,email_normalized,password_verifier,created_at) VALUES('fixture-owner','future@example.invalid','fixture',1)").run();
   await db.prepare(`INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at)
-   VALUES(?,?,0,'fixture-owner','{}','[]',10,'future-fixture','committed',1,3,2)`).bind(draft,gen).run();
-  for(const season of [3,4,5,10,50]){
-   const revision=season*100,playerId=season,home=season<5?'IT-1':'IT-3',away='IT-2';
+   VALUES(?,?,0,'fixture-owner','{}','[]',12,'future-fixture','committed',1,3,2)`).bind(draft,gen).run();
+  for(const season of [3,4,5,10,49,50]){
+   const revision=season*100,playerId=season===50?49:season,home=season<5||season===49?'IT-1':'IT-3',away='IT-2';
    await db.batch([
     db.prepare('INSERT INTO seasons VALUES(?,?,?,?,?,1)').bind(season,gen,h,h,'{}'),
     db.prepare('INSERT INTO season_calendars VALUES(?,?,?,?,?,1)').bind(season,'synthetic',h,'{}','generated'),
     db.prepare("UPDATE world_state SET season_number=?,day=14,phase='active',revision=? WHERE id=1").bind(season,revision),
+    ...(season===50?[]:[db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,?,?,1)')
+     .bind(playerId,draft,gen,season,JSON.stringify({id:playerId,career_status:'active'}))]),
     db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,?,?,1)')
-     .bind(playerId,draft,gen,season,JSON.stringify({id:playerId,career_status:'active'})),
-    db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,?,?,1)')
-     .bind(playerId+100,draft,gen,season,JSON.stringify({id:playerId+100,career_status:'active'}))
+     .bind(season+100,draft,gen,season,JSON.stringify({id:season+100,career_status:'active'}))
    ]);
    const entries=new Map<number,unknown[]>();
    for(const day of [13,14]){
@@ -298,7 +301,7 @@ describe('#841 isolated future-season HTTP reads',()=>{
    ]);
    const get=async(path:string)=>{const response=await worker.fetch(new Request('https://example.invalid'+path),{DB:db});expect(response.status).toBe(200);return await response.json() as any};
    const stats=await get('/api/players/'+playerId+'/stats');
-   expect(stats.seasons).toHaveLength(1);
+   expect(stats.seasons).toHaveLength(season===50?2:1);
    expect(stats.seasons[0]).toMatchObject({season,status:'partial',data:{total:{appearances:2,minutes:180,goals:2},ratingSum:14.4,competitions:[{clubId:home,competitionId:'IT-1'}]}});
    const path='/api/players/'+playerId+'/matches?season='+season+'&limit=1';
    const page=await get(path);
@@ -306,10 +309,50 @@ describe('#841 isolated future-season HTTP reads',()=>{
    expect(typeof page.nextCursor).toBe('string');
    const next=await get(path+'&cursor='+encodeURIComponent(page.nextCursor));
    expect(next).toMatchObject({total:2,nextCursor:null,items:[{season,day:13}]});
-   expect((await get('/api/players/'+(playerId+100)+'/matches')).total).toBe(0);
-   expect((await get('/api/players/'+(playerId+100)+'/stats')).seasons[0].data.total.appearances).toBe(0);
+   expect((await get('/api/players/'+(season+100)+'/matches')).total).toBe(0);
+   expect((await get('/api/players/'+(season+100)+'/stats')).seasons[0].data.total.appearances).toBe(0);
    expect((await worker.fetch(new Request('https://example.invalid/api/players/'+playerId+'/matches?season='+(season+1)),{DB:db})).status).toBe(422);
    expect(await readWorld(db)).toEqual(world);
+   if(season===49){
+    // Isolated synthetic closed source: exercise the SQL completeness trigger
+    // with 4080 zero-appearance filler receipts, not an actual simulated year.
+    // The two selected appearances have real digest/slot/day bindings.
+    const emptyReceipt=JSON.stringify({authority:'official',algorithmVersion:'temporary-lineup-v1',fixture:{competitionId:'IT-1'},
+     result:{home:{kind:'team_fallback',appearances:[]},away:{kind:'team_fallback',appearances:[]}}});
+    for(let start=1;start<=4080;start+=256){
+     const n=Math.min(4080,start+255);
+     await db.batch([
+      db.prepare(`WITH RECURSIVE seq(i) AS (SELECT ? UNION ALL SELECT i+1 FROM seq WHERE i<?)
+       INSERT INTO public_match_numbers(id,slot_match_id,generation,season_number)
+       SELECT 100000+i,printf('m1_%032x',100000+i),?,49 FROM seq`).bind(start,n,gen),
+      db.prepare(`INSERT INTO match_lineup_result_receipts
+       SELECT id,slot_match_id,generation,season_number,15,'synthetic:season:49:fixture:'||id,'temporary-lineup-v1',?,?,1
+       FROM public_match_numbers WHERE id BETWEEN ? AND ?`).bind(h,emptyReceipt,100000+start,100000+n)
+     ]);
+    }
+    const archiveHash=await canonicalHash({schemaVersion:1,season:49,generation:gen,calendarHash:h,
+     resultsHash:h,knockoutHash:h,resultsCount:4082,daysCount:56,tiesCount:54});
+    await db.batch([
+     db.prepare("UPDATE world_state SET day=56,phase='closed',revision=revision+1 WHERE id=1"),
+     db.prepare('INSERT INTO season_archives VALUES(?,?,?,?,?,?,4082,56,54,1)').bind(49,gen,h,h,h,archiveHash),
+     db.prepare('INSERT INTO season_archive_summaries VALUES(?,?,?,?,?,1)').bind(49,gen,archiveHash,h,'{}'),
+     db.prepare(`INSERT INTO season_admin_events(season_number,event_id,kind,scope,scheduled_day,event_order,status,completed_at,receipt_hash,created_at)
+      VALUES(49,'season:close','close-season','world',56,1,'completed',1,?,1)`).bind(archiveHash),
+     db.prepare('INSERT INTO season_player_read_seals VALUES(?,?,?,?,?)').bind(gen,49,archiveHash,h,revision+1)
+    ]);
+   }
+   if(season===50){
+    expect(stats.seasons[1]).toMatchObject({season:49,status:'available',data:{total:{appearances:2,goals:2},
+     competitions:[{competitionId:'IT-1',clubId:'IT-1'}]}});
+    const all=await get('/api/players/49/matches?limit=3');
+    expect(all.total).toBe(4);
+    expect(all.items.map((m:any)=>[m.season,m.clubId])).toEqual([[50,'IT-3'],[50,'IT-3'],[49,'IT-1']]);
+    const last=await get('/api/players/49/matches?limit=3&cursor='+encodeURIComponent(all.nextCursor));
+    expect(last).toMatchObject({total:4,nextCursor:null,items:[{season:49,clubId:'IT-1',day:13}]});
+    await db.prepare('UPDATE world_state SET revision=revision+1 WHERE id=1').run();
+    const stale=await worker.fetch(new Request('https://example.invalid/api/players/49/matches?limit=3&cursor='+encodeURIComponent(all.nextCursor)),{DB:db});
+    expect(stale.status).toBe(409);
+   }
   }
- },60000);
+ },120000);
 });

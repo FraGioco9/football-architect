@@ -21,7 +21,6 @@ import {canonicalHash} from './catalogue-snapshot.ts';
 import type {KnockoutTie} from './knockout-progression.ts';
 import {replayLineupSeasonV1} from './lineup-season-replay.ts';
 import type {LineupSportingScoreV1} from './lineup-sporting-day-plan.ts';
-import type {FrozenLineupMatchV1} from './lineup-season-replay.ts';
 import type {LineupMatchResultV1} from './temporary-lineup-v1.mjs';
 import {rankLeagueTable} from './league-standings.ts';
 import {withOfficialClubMatchIds} from './public-club-fixture-match-ids.ts';

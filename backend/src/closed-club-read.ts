@@ -103,7 +103,12 @@ export async function attestClosedClubReadSeason(db:Database,current:WorldV1,sea
  if(!same(await readWorld(db),current))throw new ApiError(409,'stale_world');
  const existing=await db.prepare('SELECT archive_hash FROM season_club_read_seals WHERE generation=? AND season_number=?')
   .bind(current.generation,season).first<{archive_hash:string}>();
- if(existing)return {season,archiveHash:existing.archive_hash};
+ if(existing){
+  const archive=await readClosedSeasonHistory(db,season);
+  if(archive.archiveHash!==existing.archive_hash)return invalid();
+  if(!same(await readWorld(db),current))throw new ApiError(409,'stale_world');
+  return {season,archiveHash:archive.archiveHash};
+ }
  const proof=await verifyLineupSeasonArchiveV1(db,{...current,seasonNumber:season,day:56,phase:'closed'});
  const archive=await readClosedSeasonHistory(db,season);
  if(archive.archiveHash!==proof.archiveHash||await canonicalHash(archive.summary)!==proof.summaryHash)return invalid();
