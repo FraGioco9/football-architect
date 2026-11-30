@@ -257,7 +257,7 @@ test("PUBLIC-03: canonical Cloudflare staging uses guarded public assets, never 
  assert.match(workflow,/--source-sha "\$EXPECTED_SHA"/);
  assert.match(workflow,/--output "\$PACKAGE_DIR"/);
  assert.match(workflow,/--origin "\$PREVIEW_ORIGIN"/);
-  assert.match(workflow,/default: https:\/\/app\.preview\.footballconductor\.com/);
+  assert.match(workflow,/^\s*PREVIEW_ORIGIN: https:\/\/app\.preview\.footballconductor\.com$/m);
   assert.match(workflow,/^\s*\[\[ "\$PREVIEW_ORIGIN" == "https:\/\/app\.preview\.footballconductor\.com" \]\] \|\| exit 1$/m);
  assert.match(workflow,/verifyPreviewPackage/);
  assert.match(builder,/git\('archive',t\.sourceSha/);
