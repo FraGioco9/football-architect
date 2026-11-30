@@ -7,6 +7,7 @@ import {initializeRapier} from '../src/core.mjs';
 import {nativeObservedActionAllowed} from '../src/native-fundamental-mask.mjs';
 import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
+import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {createNativeCarryContactObserver} from '../src/native-carry-contact-events.mjs';
 import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
@@ -993,4 +994,66 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
  // Keep the original two acceptance requirements for EVERY case. Report
  // all cases before failing so the next correction targets real evidence.
  assert.deepEqual(failures,[],'Every sustained Carry case requires real touches and observed control');
+});
+
+ 
+// U-06d: observe complete rolling cycles on the current shared engine,
+// not historical fixed-carry research. All readings are test-only.
+test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier),results=[];
+ for(const phase of ['control','moderate','sprint'])for(const shotSide of ['home','away'])for(const variantIndex of [0,1,2]){
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex,carryRunwayStart:true,soloCarryLockedPhase:phase,...resolveInlineActionLabOptions('carry-solo')});
+  try{
+   const id=shotSide+'-10',dir=shotSide==='home'?1:-1;
+   const limits=nativeReferenceCarryKinematics(phase);
+   const samples=[],cycles=[],touches=[],starts=new Set(),confirmed=new Set();
+   let pre=lab.snapshot(),cycle=null,previousControl=null,windowSpeed=0,windowGap=0,windowTicks=0,windowTouches=0;
+   for(let k=1;k<=600;k++){
+    const before=pre.observedMovementPlayers.find(p=>p.id===id),f=lab.step(),actor=f.observedMovementPlayers.find(p=>p.id===id);
+    const ball=f.ball.position,v=f.ball.velocity,decision=f.smallSidedMovementDecisions?.find(d=>d.id===id);
+    const speed=Math.hypot(actor.vx,actor.vy),gap=Math.hypot(ball.x-actor.x,ball.y-actor.y);
+    const ahead=dir*(ball.x-actor.x),ballForward=dir*v.x,control=f.collectiveControl?.playerId===id;
+    const start=f.nativePairedFootEvidence?.[id]?.started?.length>0;
+    if(start)starts.add(k);
+    const events=projectPerformedLabActions(f,lab.focus).filter(e=>e.id===id&&e.kind==='carry');
+    // Reconstruct the free-space speed request from the recorded target and
+    // preceding actor coordinates, under the reference phase limits.
+    // This is not a measured internal speed or a claim that every tick
+    // used those limits; the actual post-step speed is recorded separately.
+    const targetDistance=decision?.target&&before?Math.hypot(decision.target.x-before.x,decision.target.y-before.y):null;
+    const requested=decision?.kind==='carry-ball'&&decision.carryPhase===phase&&Number.isFinite(targetDistance)?
+     Math.min(limits.maxSpeedMps,Math.sqrt(2*limits.brakingMps2*targetDistance)):null;
+    const netForwardDelta=dir*(v.x-pre.ball.velocity.x);
+    assert.ok([speed,gap,ahead,ballForward,netForwardDelta].every(Number.isFinite));
+    if(k>60){windowSpeed+=speed;windowGap+=gap;windowTicks++;windowTouches+=events.length;}
+    if(cycle){cycle.samples++;cycle.playerSpeedSum+=speed;cycle.minPlayerSpeed=Math.min(cycle.minPlayerSpeed,speed);cycle.maxPlayerSpeed=Math.max(cycle.maxPlayerSpeed,speed);cycle.minBallForward=Math.min(cycle.minBallForward,ballForward);cycle.maxGap=Math.max(cycle.maxGap,gap);cycle.looseTicks+=control?0:1;if(requested!==null){cycle.requestedSum+=requested;cycle.requestedSamples++;}}
+    for(const e of events){
+     const key=e.contactStartTick??k;
+     assert.ok(starts.has(key)&&!confirmed.has(key),'rolling trace must reconcile to genuine unique shoe START');
+     confirmed.add(key);
+     const impulse=e.source==='native-solver-contact'?null:f.action?.impulseNs;
+     const touch={tick:k,startTick:key,source:e.source??'applied',ballForwardBefore:dir*pre.ball.velocity.x,ballForwardAfter:ballForward,playerSpeed:speed,gap,ahead,netForwardDelta,addedImpulseNs:impulse?Math.hypot(impulse.x,impulse.y,impulse.z):null};
+     touches.push(touch);
+     if(cycle){
+      cycles.push({...cycle,endTick:k,intervalS:(k-cycle.startTick)/60,forwardTravelM:dir*(ball.x-cycle.startBallX),meanPlayerSpeed:cycle.playerSpeedSum/cycle.samples,meanReferenceRequest:cycle.requestedSamples?cycle.requestedSum/cycle.requestedSamples:null});
+     }
+     cycle={startTick:k,startBallX:ball.x,samples:0,playerSpeedSum:0,minPlayerSpeed:speed,maxPlayerSpeed:speed,minBallForward:ballForward,maxGap:gap,looseTicks:0,requestedSum:0,requestedSamples:0};
+    }
+    // Compact 10Hz trace plus every contact and control transition;
+    // cycle extrema/means above use all actual 60Hz observations.
+    if(k%6===0||start||events.length||previousControl!==control){
+     const round=x=>x===null?null:Math.round(x*10000)/10000;
+     samples.push([k,round(speed),round(ballForward),round(gap),round(ahead),round(targetDistance),round(requested),control?1:0,decision?.kind??null,decision?.carryPhase??null,start?1:0,events.length,round(netForwardDelta)]);
+    }
+    previousControl=control;pre=f;
+   }
+   assert.equal(pre.soloCarryMeasurements.effectiveCarryTouches,confirmed.size);
+   assert.equal(pre.collectiveEffectiveCarryTouches,confirmed.size);
+   assert.equal(windowTicks,540);
+   results.push({phase,shotSide,variantIndex,ticks:600,windowMeanSpeedMps:windowSpeed/windowTicks,windowMeanGapM:windowGap/windowTicks,windowTouches,finalBallX:pre.ball.position.x,completedCycles:cycles.length});
+   console.log('ME-02 U-06d rolling cycles '+JSON.stringify({phase,shotSide,variantIndex,touches,cycles,sampleColumns:['tick','playerSpeedMps','ballForwardMps','gapM','aheadM','recordedTargetDistanceM','referenceFreeSpeedRequestMps','controlled','decision','phase','shoeStart','confirmedTouches','netBallForwardDeltaMps'],samples}));
+  }finally{lab.dispose();}
+ }
+ assert.equal(results.length,18);
+ console.log('ME-02 U-06d ten-second summary '+JSON.stringify(results));
 });
