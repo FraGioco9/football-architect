@@ -418,10 +418,16 @@ try{
   // real focus on Close, never a synthetic focus() in the test itself.
   const visibleKeyboardRing=async selector=>{
    try{
-    await page.waitForFunction(selector=>{
-     const el=document.querySelector(selector);
-     return document.activeElement===el&&el.hasAttribute('data-shell-keyboard-ring')&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2;
-    },selector);
+    await page.waitForFunction(async selector=>{
+      // Require stable real focus, attribute AND visible outline across
+      // consecutive rendered frames, not a transient pre-inert snapshot.
+      for(let frame=0;frame<3;frame++){
+       await new Promise(resolve=>requestAnimationFrame(resolve));
+       const el=document.querySelector(selector);
+       if(!el||document.activeElement!==el||el.getAttribute('data-shell-keyboard-ring')!==''||getComputedStyle(el).outlineStyle==='none'||parseFloat(getComputedStyle(el).outlineWidth)<2)return false;
+      }
+      return true;
+     },selector);
    }catch(error){
     const state=await page.evaluate(selector=>{
      const el=document.querySelector(selector),style=getComputedStyle(el),sidebar=document.getElementById('shell-sidebar');
