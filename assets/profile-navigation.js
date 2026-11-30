@@ -69,8 +69,9 @@
    }
    paint();
   }
+  const anonymousHint=()=>{try{return win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{return false}};
   async function check(){
-   const ticket=++request;
+   const ticket=++request,previousAnonymous=anonymousHint();
    // Leave the first-paint link stable during a pending permission recheck.
    const cached=permissionsCache.read();
    if(cached!==null){show(canAccessAdmin(cached));return}
@@ -96,7 +97,7 @@
     }
     // Transient API errors do not change sidebar geometry or grant access.
    }catch{/* Offline/timeouts preserve the previous presentation hint. */}
-   finally{win.clearTimeout(timer);win.dispatchEvent?.(new Event('fa:navigation-change'))}
+   finally{win.clearTimeout(timer);if(previousAnonymous!==anonymousHint())win.dispatchEvent?.(new Event('fa:navigation-change'))}
   }
   // The Admin controller has its own fresh permission checks, including refresh
   // and revocation. Reuse that state here instead of duplicating its request.
@@ -138,8 +139,15 @@
     if(confirmedAnonymous){try{win.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1')}catch{/* no storage */}}
     win.faLoginReturn?.remember();navigate(profileDestination(false,destination.href,win.document.documentElement.lang));
    };
-   // If the same tab already received a 401, avoid another auth probe.
-   try{if(win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'){login(true);return}}catch{/* no storage or navigation failure; fall back to verified session */}
+   // Sign in is a direct navigation, not a session probe. A guest UI preview
+   // is not proof of anonymity: only a real 401 hint may skip the destination's
+   // authoritative restore check. The Account path still verifies its session.
+   let confirmedAnonymous=false;
+   try{confirmedAnonymous=win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{/* no storage */}
+   if(link.dataset.shellIdentity==='signin'||confirmedAnonymous){
+    try{login(confirmedAnonymous)}finally{if(!navigating)release()}
+    return;
+   }
    const controller=new AbortController(),timer=win.setTimeout(()=>controller.abort(),8000);
    try{
     const response=await win.fetch('/api/player/session',{credentials:'same-origin',cache:'no-store',signal:controller.signal});

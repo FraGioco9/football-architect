@@ -236,6 +236,37 @@ try{
   assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
   assert.equal(sessionProbes,0);assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
  }finally{await guest.close()}
+ // A visible Sign in with an unconfirmed session (local Guest preview or
+ // storage unavailable) must not issue a session request on the source page.
+ // Login remains responsible for a single real restore check.
+ const unknownGuest=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  await unknownGuest.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:false,president:false,coach:false,club:null})}});
+  const page=await unknownGuest.newPage(),api=[],visited=[];
+  let releaseLogin,loginRequested;
+  const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:503,json:{}}));
+  await page.route('**/api/player/session',r=>{api.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:401,json:{}})});
+  await page.route('**/account/login',async r=>{loginRequested();await gate;await r.continue()});
+  page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
+  await page.goto('http://app.localhost:2000/dashboard');
+  const link=page.locator('#app-nav-profile');
+  assert.equal(await link.getAttribute('data-shell-identity'),'signin');
+  const svg=await link.locator('svg').innerHTML();
+  assert.match(svg,/M13 4h5/);
+  const position=await link.boundingBox();
+  try{
+   await link.click({noWaitAfter:true});await requested;
+   assert.deepEqual(api,[],'Sign in has no source session GET');
+   await page.evaluate(()=>window.dispatchEvent(new Event('fa:navigation-change')));
+   assert.equal(await link.locator('svg').innerHTML(),svg);
+   assert.deepEqual(await link.boundingBox(),position);
+  }finally{releaseLogin()}
+  await page.waitForURL(url=>url.pathname==='/account/login');
+  await page.waitForFunction(()=>document.readyState==='complete');
+  assert.deepEqual(api,['/account/login'],'one destination restore GET');
+  assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
+ }finally{await unknownGuest.close()}
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const page=await publicProfiles.newPage(),requests=[];
