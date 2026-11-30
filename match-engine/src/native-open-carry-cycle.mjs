@@ -3,22 +3,22 @@
 // No clock-driven kick, hidden possession, ball transform, synthetic event,
 // or alternate physics world. The native shoe bridge owns physical contact.
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-const PROFILES=Object.freeze({
- control:Object.freeze({pace:2.75,releaseGap:.66,strikeGap:.55,separationSpeed:.32,catchup:.35}),
- moderate:Object.freeze({pace:3.85,releaseGap:.83,strikeGap:.59,separationSpeed:.65,catchup:.65}),
- sprint:Object.freeze({pace:5.75,releaseGap:1.00,strikeGap:.62,separationSpeed:1.10,catchup:.90})
-});
+// One recovery/contact geometry. Styles no longer prescribe their own
+// release distance, strike reach or catch-up gains. Running intensity is
+// already carried by the player's canonical kinematic configuration.
+const CARRY_STYLES=new Set(['control','moderate','sprint']);
+const SHARED_CARRY_GEOMETRY=Object.freeze({releaseGap:.72,strikeGap:.59,separationSpeed:.55,catchup:.65,cruiseFraction:.88});
 export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null}={}){
- const profile=PROFILES[phase];
- if(!profile||![configuration?.maxSpeedMps,configuration?.brakingMps2,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y,velocity?.x,velocity?.y,unit?.x,unit?.y].every(Number.isFinite)||configuration.brakingMps2<=0||
+ const profile=SHARED_CARRY_GEOMETRY;
+ if(!CARRY_STYLES.has(phase)||![configuration?.maxSpeedMps,configuration?.brakingMps2,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y,velocity?.x,velocity?.y,unit?.x,unit?.y].every(Number.isFinite)||configuration.brakingMps2<=0||
   Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)throw new TypeError('Real carry geometry required');
  const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const forward=velocity.x*unit.x+velocity.y*unit.y,runner=player.vx*unit.x+player.vy*unit.y;
- const gap=Math.hypot(dx,dy),pace=Math.min(configuration.maxSpeedMps,profile.pace);
+ const gap=Math.hypot(dx,dy),pace=configuration.maxSpeedMps*profile.cruiseFraction;
  const witnessed=Number.isSafeInteger(witnessTick)&&witnessTick>0?witnessTick:null;
  // A change of pace is not a new physical touch. Carry ownership of
  // the ongoing release/intercept and its authenticated witness across phases.
- const prior=PROFILES[previous?.phase]?previous:null;
+ const prior=CARRY_STYLES.has(previous?.phase)?previous:null;
  const newTouch=witnessed!==null&&witnessed!==prior?.witnessTick;
  const ballAhead=forward>.55&&ahead>0&&Math.abs(lateral)<.45;
  const projected=ahead+Math.max(0,forward-runner)*.20;
@@ -39,7 +39,7 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  if((stage==='acquire'||stage==='intercept')&&reachable)stage='strike';
  let requestedSpeed;
  if(stage==='release'){
-  // Let the ball get ahead without slowing a sprint to a walk.
+  // Let the ball roll ahead without forcing a style-specific gap.
   requestedSpeed=clamp(forward-profile.separationSpeed,pace*.78,pace);
  }else if(stage==='roll'){
   requestedSpeed=clamp(forward+.35*(ahead-profile.releaseGap),pace*.78,configuration.maxSpeedMps);

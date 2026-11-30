@@ -215,7 +215,10 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
  // A slow ball alongside or underneath the runner is a recovery
  // problem, not a reason to run through it. Keep the open carry
  // controller in charge of reacquisition when there is no shot priority.
- const recover=(continuing||!shotAllowed)&&gap<=.85&&Math.hypot(velocity.x,velocity.y)<=2.5;
+ // An unwitnessed ordinary approach may enter the rear-quarter
+ // recovery only when virtually on top of a slow ball. Wider recovery
+ // requires the previous authenticated rolling cycle.
+ const recover=(continuing&&gap<=.85||!shotAllowed&&gap<=.30)&&ahead<.12&&Math.hypot(velocity.x,velocity.y)<=2.5;
  return recover||ahead>=.15&&gap<=(continuing?1.35:.90)&&Math.abs(lateral)<=.40&&velocity.x*dir>=-.20;
 }
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){

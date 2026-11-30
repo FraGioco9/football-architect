@@ -9,8 +9,8 @@ import {nativeCarryActionGeometry} from '../src/player-ball-uniform-autonomous-a
 test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
  for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
   const configuration=nativeReferenceCarryKinematics(phase),unit={x:dir,y:0};
-  const pace={control:2.75,moderate:3.85,sprint:5.75}[phase];
-  const lead={control:.66,moderate:.83,sprint:1.00}[phase];
+  const pace=configuration.maxSpeedMps*.88;
+  const lead=.72; // common contact-clearance boundary, not a phase-specific gap
   const run=(ahead,runner,forward,previous=null,witnessTick=null)=>planOpenCarryCycle({phase,configuration,
    player:{x:dir*5,y:0,vx:dir*runner,vy:0},ball:{x:dir*(5+ahead),y:0},velocity:{x:dir*forward,y:0},unit,previous,witnessTick});
   const ready=run(.40,pace*.8,0);
@@ -280,5 +280,34 @@ test('U-18 close loose ball reacquisition restores a genuine rear strike approac
   const aligned=planNativeOpenCarryMotion({phase,player:{...player,x:ball.x-dir*.42},ball,velocity,attackPolarity:polarity,previousCycle:motion.cycle});
   assert.equal(aligned.cycle.stage,'strike');
   assert.equal(aligned.cycle.strikeReady,true);
+ }
+});
+
+test('U-19 identical live geometry and running capacity produce identical carry recovery in all styles',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity;
+  const configuration=nativeReferenceCarryKinematics('moderate');
+  for(const [ahead,lateral,runner,forward] of [[.42,0,2,0],[.45,0,3,4],[.8,0,3,3.8],[1.2,.15,3,3.6],[-.05,.03,0,0]]){
+   const run=phase=>planOpenCarryCycle({phase,configuration,player:{x:dir*5,y:0,vx:dir*runner,vy:0},ball:{x:dir*(5+ahead),y:lateral},velocity:{x:dir*forward,y:0},unit:{x:dir,y:0},previous:{phase,stage:'release',witnessTick:17},witnessTick:17});
+   const base=run('control');
+   for(const phase of ['moderate','sprint']){
+    const actual=run(phase);
+    for(const key of ['stage','strikeReady','requestedSpeedMps','releaseGapM','aheadM','relativeForwardMps','witnessTick'])assert.equal(actual[key],base[key]);
+    assert.equal(actual.target.x,base.target.x);assert.equal(actual.target.y,base.target.y);
+   }
+  }
+  const limits=['control','moderate','sprint'].map(phase=>nativeReferenceCarryKinematics(phase));
+  assert.ok(limits[0].maxSpeedMps<limits[1].maxSpeedMps&&limits[1].maxSpeedMps<limits[2].maxSpeedMps);
+ }
+});
+test('U-19 unowned recovery does not preempt normal approach outside near-overlap',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,player={team,role:'forward',x:0,y:0};
+  const args={player,ball:{x:dir*.55,y:0,z:.11},velocity:{x:0,y:0,z:0},control:{kind:'loose'},carryAllowed:true};
+  assert.equal(nativeLooseBallCarryIntent(args),true);
+  for(const change of [{ball:{...args.ball,x:dir*1.2}},{ball:{...args.ball,x:-dir*.55}},{ball:{...args.ball,y:.5}},{velocity:{...args.velocity,x:-dir}}])
+   assert.equal(nativeLooseBallCarryIntent({...args,...change}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,ball:{...args.ball,x:0},shotAllowed:false}),true);
+  assert.equal(nativeLooseBallCarryIntent({...args,ball:{...args.ball,x:-dir*.55},previousCycle:{phase:'control',stage:'strike',witnessTick:17}}),true);
  }
 });
