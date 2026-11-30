@@ -6,7 +6,10 @@ import {readAccountClubRoles,requireClubCapability,clubCapabilityGuard} from '..
 const bindings=env as any,db=bindings.DB as Database;
 const account=async(id:string)=>db.prepare("INSERT INTO player_accounts(id,email_normalized,password_verifier,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,'active',1,1)").bind(id,id+'@example.invalid','fixture').run();
 const license=(club:string,id:string|null)=>db.prepare('INSERT INTO club_license_state(club_key,account_id,version,updated_at,updated_by) VALUES(?,?,1,1,?)').bind(club,id,'fixture');
-const coach=(id:string,club:string,actor:string,president:string,version=1,accepted=10)=>db.prepare('INSERT INTO club_coach_terms(id,club_key,account_id,appointed_by,license_version,accepted_at) VALUES(?,?,?,?,?,?)').bind(id,club,actor,president,version,accepted);
+const coach=(id:string,club:string,actor:string,president:string,version=1,accepted=10)=>({run:()=>db.batch([
+ db.prepare("INSERT INTO club_coach_invitations(id,club_key,president_id,candidate_id,license_version,created_at,state) VALUES(?,?,?,?,?,?,'pending')").bind(id,club,president,actor,version,accepted),
+ db.prepare("UPDATE club_coach_invitations SET state='accepted',resolved_at=? WHERE id=?").bind(accepted,id)
+])});
 beforeAll(async()=>{
  await applyD1Migrations(bindings.DB,bindings.TEST_MIGRATIONS);
  for(const id of ['role-p','role-c','role-other','role-free'])await account(id);
