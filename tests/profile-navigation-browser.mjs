@@ -282,7 +282,8 @@ try{
   const link=page.locator('#app-nav-profile');
   assert.equal(await link.getAttribute('data-shell-identity'),'signin');
   const svg=await link.locator('svg').innerHTML();
-  assert.match(svg,/M13 4h5/);
+  assert.match(svg,/M7\.31,7L7,7\.31/);
+  assert.equal(await link.locator('svg path').getAttribute('fill-rule'),'evenodd');
   const position=await link.boundingBox();
   try{
    await link.click({noWaitAfter:true});await requested;
