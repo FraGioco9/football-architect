@@ -416,11 +416,23 @@ try{
   await page.keyboard.press('Enter');await drawer.waitFor({state:'visible'});
   // Visibility may precede post-paint focus recovery in WebKit. Require
   // real focus on Close, never a synthetic focus() in the test itself.
-  await page.waitForFunction(()=>document.activeElement===document.querySelector('#shell-sidebar .shell-close'));
-  assert.notEqual(await close.evaluate(n=>getComputedStyle(n).outlineStyle),'none');
+  const visibleKeyboardRing=selector=>page.waitForFunction(selector=>{
+   const el=document.querySelector(selector);
+   return document.activeElement===el&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2;
+  },selector);
+  await visibleKeyboardRing('#shell-sidebar .shell-close');
+  assert.equal(await close.getAttribute('data-shell-keyboard-ring'),'');
   await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
-  assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
-  assert.notEqual(await menu.evaluate(n=>getComputedStyle(n).outlineStyle),'none');
+  await visibleKeyboardRing('#shell-menu');
+  // Space must retain native button activation and keyboard focus.
+  await page.keyboard.press('Space');await drawer.waitFor({state:'visible'});
+  await visibleKeyboardRing('#shell-sidebar .shell-close');
+  await page.keyboard.press('Space');await drawer.waitFor({state:'hidden'});
+  await visibleKeyboardRing('#shell-menu');
+  // A real tap switches modality back, with no keyboard ring or tap box.
+  await menu.tap();await drawer.waitFor({state:'visible'});await noBox(close);
+  assert.equal(await close.getAttribute('data-shell-keyboard-ring'),null);
+  await close.tap();await drawer.waitFor({state:'hidden'});await noBox(menu);
  }finally{await touchDrawer.close()}
  // Mobile cross-page navigation retains the drawer while the new document
  // is pending; same-page clicks do not reload the document.

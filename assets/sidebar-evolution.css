@@ -141,9 +141,9 @@ html .fa-shell-topbar[data-club-colors] .fa-shell-link{color:var(--text)!importa
 @media(max-width:720px){
  #shell-menu,.shell-close{ -webkit-tap-highlight-color:transparent; background:transparent;box-shadow:none;border:0 }
  #shell-menu:focus:not(:focus-visible),.shell-close:focus:not(:focus-visible){outline:none}
- /* Preserve visible programmatic keyboard focus even when WebKit does
-    not propagate its native :focus-visible heuristic. */
- html[data-shell-keyboard-focus] :is(#shell-menu,.shell-close):focus{outline:2px solid var(--focus);outline-offset:2px}
  html[data-shell-pointer-focus] #shell-menu:focus,html[data-shell-pointer-focus] #shell-sidebar :is(a,button):focus{outline:none}
+ /* Explicit ring is present only while a keyboard-focused control owns
+    actual focus. No reliance on WebKit's :focus-visible heuristic. */
+ #shell-menu[data-shell-keyboard-ring],#shell-sidebar .shell-close[data-shell-keyboard-ring]{outline:2px solid var(--focus)!important;outline-offset:2px}
  #shell-sidebar .fa-shell-nav{-webkit-user-select:none;user-select:none}
 }

@@ -9,33 +9,68 @@
 if(document.getElementById('shell-menu')){
  // Stage the entrance after the existing inline controller has updated
  // visibility, inert and focus. No second click handler or competing route state.
+ const root=document.documentElement;
  const sidebar=document.getElementById('shell-sidebar');
  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  if(sidebar){
   const menu=document.getElementById('shell-menu'),close=sidebar.querySelector('.shell-close');
+  // Keep the focus ring tied to actual focus and input intent rather than
+  // WebKit's programmatic :focus-visible classification.
+  const controls=[menu,close].filter(Boolean);
+  const paintKeyboardRing=()=>{
+   for(const control of controls)control.toggleAttribute('data-shell-keyboard-ring',
+    root.hasAttribute('data-shell-keyboard-focus')&&document.activeElement===control);
+  };
+  const keyboardMode=()=>{
+   root.removeAttribute('data-shell-pointer-focus');root.setAttribute('data-shell-keyboard-focus','');
+   paintKeyboardRing();
+  };
+  const pointerMode=()=>{
+   root.setAttribute('data-shell-pointer-focus','');root.removeAttribute('data-shell-keyboard-focus');
+   paintKeyboardRing();
+  };
+  document.addEventListener('pointerdown',pointerMode,true);
+  document.addEventListener('focusin',paintKeyboardRing,true);
+  document.addEventListener('focusout',event=>{
+   if(controls.includes(event.target))event.target.removeAttribute('data-shell-keyboard-ring');
+  },true);
+  // Handle only these two native buttons. Enter activates on keydown, Space
+  // on keyup, as native buttons do. Prevent WebKit's synthesized pointer
+  // activation from changing the input modality between key and click.
+  document.addEventListener('keydown',event=>{
+   if(['Shift','Control','Alt','Meta'].includes(event.key))return;
+   keyboardMode();
+   if(!controls.includes(event.target)||!['Enter',' '].includes(event.key)||event.target.disabled)return;
+   event.preventDefault();
+   if(event.key==='Enter'&&!event.repeat){event.target.click();paintKeyboardRing();}
+  },true);
+  document.addEventListener('keyup',event=>{
+   if(event.key!==' '||!controls.includes(event.target)||event.target.disabled)return;
+   event.preventDefault();keyboardMode();event.target.click();paintKeyboardRing();
+  },true);
   // Escape belongs to the modal drawer even if its first focus attempt ran
   // before the formerly hidden surface had a rendered box. Catch it before
   // unrelated page dropdown handlers; delegate closing to the existing owner.
   window.addEventListener('keydown',event=>{
    if(event.key!=='Escape'||!sidebar.hasAttribute('data-open')||!close)return;
    event.preventDefault();event.stopPropagation();
-   document.documentElement.removeAttribute('data-shell-pointer-focus');
-   document.documentElement.setAttribute('data-shell-keyboard-focus','');
-   close.click();menu.focus({preventScroll:true});
+   keyboardMode();
+   close.click();menu.focus({preventScroll:true});paintKeyboardRing();
   },true);
   // WebKit can reject initial focus while inert/visibility updates are
   // committed. Explicitly include Close in the tab order and recover focus
   // after paint without stealing an in-drawer Tab move.
   if(close)close.tabIndex=0;
   const ensureDrawerFocus=(initial=false)=>{
-   if(!sidebar.hasAttribute('data-open')||!close||document.activeElement===close)return;
-   if(initial||!sidebar.contains(document.activeElement))close.focus({preventScroll:true});
+   if(!sidebar.hasAttribute('data-open')||!close)return;
+   if(document.activeElement!==close&&(initial||!sidebar.contains(document.activeElement)))close.focus({preventScroll:true});
+   paintKeyboardRing();
   };
   let firstFrame=0,secondFrame=0;
   const cancelEntrance=()=>{cancelAnimationFrame(firstFrame);cancelAnimationFrame(secondFrame);};
   const syncMotion=()=>{
    cancelEntrance();
-   if(!sidebar.hasAttribute('data-open')){sidebar.removeAttribute('data-drawer-entered');return;}
+   if(!sidebar.hasAttribute('data-open')){sidebar.removeAttribute('data-drawer-entered');paintKeyboardRing();return;}
    const immediate=reducedMotion.matches;
    sidebar.toggleAttribute('data-drawer-entered',immediate);
    // Even reduced-motion openings need post-render focus recovery;
@@ -60,15 +95,7 @@ if(document.getElementById('shell-menu')){
    sidebar.toggleAttribute('data-drawer-entered',sidebar.hasAttribute('data-open'));
   });
  }
- const root=document.documentElement;
- document.addEventListener('pointerdown',()=>{
-  root.setAttribute('data-shell-pointer-focus','');root.removeAttribute('data-shell-keyboard-focus');
- },true);
- document.addEventListener('keydown',event=>{
-  if(!['Shift','Control','Alt','Meta'].includes(event.key)){
-   root.removeAttribute('data-shell-pointer-focus');root.setAttribute('data-shell-keyboard-focus','');
-  }
- },true);
+
 }
 const historyChildren=nav.querySelector('#nav01-children');
 let historyLink=nav.querySelector('[data-nav01-history]');
