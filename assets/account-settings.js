@@ -83,7 +83,10 @@ const passwordLabels={
 };
 function renderProfile(locale){
  const username=profile?.username;
- document.getElementById('username-value').textContent=username||settings[8];
+ const usernameNode=document.getElementById('username-value');
+ if(typeof username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(username)){
+  const link=document.createElement('a');link.className='app-profile-username-link';link.href='/profile/'+username;link.textContent=username;usernameNode.replaceChildren(link);
+ }else usernameNode.textContent=settings[8];
  const nationality=profile?.nationality;
  const region=typeof nationality==='string'&&/^[A-Z]{2}$/.test(nationality)?nationality:'';
  const country=region&&typeof Intl.DisplayNames==='function'
