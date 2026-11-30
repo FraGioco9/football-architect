@@ -418,9 +418,26 @@ try{
   // real focus on Close, never a synthetic focus() in the test itself.
   const visibleKeyboardRing=async selector=>{
    try{
-    await page.waitForFunction(selector=>{
-     const el=document.querySelector(selector);
-     return document.activeElement===el&&el.hasAttribute('data-shell-keyboard-ring')&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2;
+    // One coherent observation must remain true past the 600ms keyboard
+    // recovery window. A transient ring followed by lost focus is a failure,
+    // not a successful wait plus a second, timing-dependent DOM read.
+    await page.waitForFunction(async selector=>{
+     const visibleRing=()=>{
+      const el=document.querySelector(selector);
+      if(!el||document.activeElement!==el||
+         el.getAttribute('data-shell-keyboard-ring')!==''||
+         !document.documentElement.hasAttribute('data-shell-keyboard-focus')||
+         document.documentElement.hasAttribute('data-shell-pointer-focus'))return false;
+      const style=getComputedStyle(el);
+      return style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=2;
+     };
+     const started=performance.now();
+     if(!visibleRing())return false;
+     do{
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(!visibleRing())return false;
+     }while(performance.now()-started<700);
+     return true;
     },selector);
    }catch(error){
     const state=await page.evaluate(selector=>{
@@ -433,7 +450,6 @@ try{
    }
   };
   await visibleKeyboardRing('#shell-sidebar .shell-close');
-  assert.equal(await close.getAttribute('data-shell-keyboard-ring'),'');
   await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
   await visibleKeyboardRing('#shell-menu');
   // Space must retain native button activation and keyboard focus.
