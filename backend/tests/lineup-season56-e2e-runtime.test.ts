@@ -929,10 +929,10 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect((await adminPost('seasons/next-approve',fourthApproval,approvalKey,'0'.repeat(64))).status).toBe(403);
  expect((await adminPost('seasons/next-approve',fourthApproval,approvalKey,operator.csrf,'https://foreign.invalid')).status).toBe(403);
  expect(await readWorld(db)).toEqual(closedThird);
- const approved=await httpOk(adminPost('seasons/next-approve',fourthApproval,approvalKey));
- world=approved.world;
+ const fourthApproved=await httpOk(adminPost('seasons/next-approve',fourthApproval,approvalKey));
+ world=fourthApproved.world;
  expect(world).toEqual({...closedThird,revision:closedThird.revision+1});
- expect(await httpOk(adminPost('seasons/next-approve',fourthApproval,approvalKey))).toEqual(approved);
+ expect(await httpOk(adminPost('seasons/next-approve',fourthApproval,approvalKey))).toEqual(fourthApproved);
  const unfunded=await httpOk(adminRead('seasons/next-candidate'));
  expect(unfunded.activation).toMatchObject({targetSeason:4,ready:false,blockingReasons:['reward_budget_invalid']});
  const blocked=await adminPost('seasons/next-prepare',command(),prepareKey);
