@@ -37,10 +37,10 @@ test('Cloudflare DEV Preview package remains behind an owner-only manual exact-h
 
 const repositoryWorkflows=['manual-cloudflare-dev-preview.yml','manual-debug-manifest-hash.yml'];
 for(const name of repositoryWorkflows){
- test(name+' binds both rename aliases to the immutable repository ID',()=>{
+ test(name+' binds the canonical repository name to the immutable repository ID',()=>{
   const workflow=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
   assert.match(workflow,/^\s*\[\[ "\$GITHUB_REPOSITORY_ID" == "1405554413" \]\] \|\| exit 1$/m);
-  assert.match(workflow,/^\s*\[\[ "\$GITHUB_REPOSITORY" == "FraGioco9\/football-architect" \|\| "\$GITHUB_REPOSITORY" == "FraGioco9\/football-conductor" \]\] \|\| exit 1$/m);
+  assert.match(workflow,/^\s*\[\[ "\$GITHUB_REPOSITORY" == "FraGioco9\/football-conductor" \]\] \|\| exit 1$/m);
   assert.match(workflow,/GITHUB_EVENT_NAME.*workflow_dispatch/);
   assert.match(workflow,/GITHUB_REF.*refs\/heads\/main/);
   // Equality is symmetric, but the literal variables and fail-closed guard are mandatory.
@@ -52,7 +52,7 @@ for(const name of repositoryWorkflows){
   const guards=workflow.split('\n').filter(line=>line.trimStart().startsWith('[[ "$GITHUB_REPOSITORY_ID"')||line.trimStart().startsWith('[[ "$GITHUB_REPOSITORY"'));
   assert.equal(guards.length,2);
   for(const [repository,id,expected] of [
-   ['FraGioco9/football-architect','1405554413',0],
+   ['FraGioco9/football-architect','1405554413',1],
    ['FraGioco9/football-conductor','1405554413',0],
    ['FraGioco9/football-architect','999999999',1],
    ['FraGioco9/football-conductor','999999999',1],
