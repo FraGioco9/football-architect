@@ -15,6 +15,7 @@ const country="(?:it|eng|es|de|fr|pt|nl|br)";
 const division=new RegExp("^/competitions/("+country+"-[12])(?:/([^/]+))?/?$");
 const cup=/^\/competitions\/(int-[12])(?:\/([^/]+))?\/?$/;
 const player=/^\/players\/([1-9][0-9]*)\/?$/;
+const userProfile=/^\/profile\/([A-Za-z0-9_]{3,24})\/?$/;
 const match=/^\/matches\/([1-9][0-9]*)\/?$/;
 const club=new RegExp("^/clubs/("+country+")/([1-9]|[1-3][0-9]|40)(?:/([^/]+))?/?$");
 const invalid=(v)=>typeof v!=="string"||v.includes("%")||v.includes("\\")||v.includes("//")||v.includes("\0");
@@ -24,6 +25,8 @@ function parseRoute(pathname){
  if(m){const view=m[2]||"overview";if(!competitionViews.includes(view))return null;const base="/competitions/"+m[1],canonical=base+"/"+view;return {kind:"competition",base,view,canonical,redirect:pathname!==canonical};}
  m=club.exec(pathname);
  if(m){const view=m[3]==="stats"?"records":m[3]||"overview";if(!clubViews.includes(view))return null;const base="/clubs/"+m[1]+"/"+m[2],canonical=base+"/"+view;return {kind:"club",base,view,canonical,redirect:pathname!==canonical};}
+ m=userProfile.exec(pathname);
+ if(m){const id=m[1],canonical="/profile/"+id;return {kind:"user-profile",id,base:canonical,canonical,redirect:pathname!==canonical};}
  m=player.exec(pathname);
  if(m&&Number.isSafeInteger(Number(m[1]))){const id=Number(m[1]),canonical="/players/"+id;return {kind:"player",id,base:canonical,canonical,redirect:pathname!==canonical};}
  m=match.exec(pathname);
@@ -34,6 +37,7 @@ function parseRoute(pathname){
  return null;
 }
 function buildRoute({kind,id,view="overview",country:clubCountry}){
+ if(kind==="user-profile"&&typeof id==="string"&&/^[A-Za-z0-9_]{3,24}$/.test(id))return "/profile/"+id;
  if(kind==="player"&&/^[1-9][0-9]*$/.test(String(id))&&Number.isSafeInteger(Number(id)))return "/players/"+id;
  if(kind==="match"&&/^[1-9][0-9]*$/.test(String(id))&&Number.isSafeInteger(Number(id)))return "/matches/"+id;
  if(kind==="competition"&&/^(?:it|eng|es|de|fr|pt|nl|br)-[12]$/.test(id)&&competitionViews.includes(view))return "/competitions/"+id+"/"+view;

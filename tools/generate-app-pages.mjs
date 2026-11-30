@@ -356,7 +356,19 @@ function renderAccountPage(content,title,scripts){
 function accountTemplate(name){
  return readFileSync(new URL("../templates/"+name+".html",import.meta.url),"utf8").replace(/\r\n/g,"\n");
 }
-writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["market-value-format.js","account-settings.js"]));
+writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["account-settings.js"]));
+// #858: derive a minimal public identity shell from the just-verified account
+// output, removing all account-specific bootstraps and private content.
+{
+ const source=readFileSync(new URL('../account/index.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ const content=accountTemplate('public-user-profile');
+ const html=source.replace(/(id="main-content" tabindex="-1">\n)[\s\S]*?(      <\/main>)/,(_,start,end)=>start+content+end)
+  .replace('  <script src="/assets/account-ui.js"></script>\n','')
+  .replace('  <script src="/assets/account-settings.js" defer></script>','  <script src="/assets/public-user-profile.js" defer></script>')
+  .replace('  <script src="/assets/competition-tabs.js" defer></script>\n','');
+ writeFinal('profile/_shared/index.html',html);
+}
+
 for(const [route,title,...scripts] of [
  ["login","Sign in","account-login.js"],
  ["register","Create an account","local-dev-inbox-link.js","account-onboarding.js"],

@@ -93,7 +93,6 @@
     "backend/tests/player-password-reset-runtime.test.ts": "backend-runtime",
     "backend/tests/player-portrait-runtime.test.ts": "backend-runtime",
     "backend/tests/player-profile.test.ts": "backend-contract",
-    "backend/tests/profile-career-read-runtime.test.ts": "backend-runtime",
     "backend/tests/player-registration-runtime.test.ts": "backend-runtime",
     "backend/tests/players-generation-runtime.test.ts": "backend-runtime",
     "backend/tests/opening-world-full-rehearsal.mts": "manual",

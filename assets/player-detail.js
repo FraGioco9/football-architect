@@ -500,7 +500,9 @@
    const node=contractHost.querySelector('[data-contract-value="'+key+'"]');if(!node)return;
    if(contractState==='loading'||(key==='club'&&c?.clubKey&&!clubCatalogResolved)){if(!node.querySelector('.app-skeleton-bar')){const bar=document.createElement('span');bar.className='app-skeleton-bar';bar.setAttribute('aria-hidden','true');node.replaceChildren(bar);}return;}
    const value=values[key]||'—';
-   if(typeof value==='string'){
+   if(key==='agent'&&!preview&&m?.kind==='human'&&typeof m.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(m.username)){
+    const link=document.createElement('a');link.className='app-player-contract-text app-player-contract-agent-link';link.href='/profile/'+m.username;link.textContent=m.username;setContent(node,link);
+   }else if(typeof value==='string'){
     const text=document.createElement('span');text.className='app-player-contract-text';text.textContent=value;
     setContent(node,text);
    }else setContent(node,value);

@@ -420,7 +420,7 @@ test('Contracts internal roster mode exposes only public signed salary and expir
  assert.match(html,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125 \$ARC<\/a>/);
  const modern=model.renderRoster('IT-1','en',model.copies.en,{source:'ready',clubKey:'IT-1',count:1,arcDenomination:'arc-denomination-v2',players:[{...row,contract:{...row.contract,currentSeasonalSalaryArc:125000}}]},'?view=contracts');
  assert.match(modern,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125K \$ARC<\/a>/);
- assert.match(modern,/Agent01/);
+ assert.match(modern,/class="club-roster-agent-link" href="\/profile\/Agent01">Agent01<\/a>/);
  assert.match(html,/Salary \/ season/);
  assert.doesNotMatch(html,/data-club-roster-control=|Annual payroll|Expiring|data-club-roster-sort="market_value_arc"/);
 });

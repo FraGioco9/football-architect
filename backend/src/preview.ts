@@ -36,6 +36,7 @@ function route(url:URL){
  if(path!==original||changedQuery)return {redirect:path+search};
  const target=parseRoute(path);
  // The classic JS registry has a runtime 'player' branch that TS may omit from its inferred union.
+ if((target?.kind as string|undefined)==='user-profile')return {file:'/profile/_shared/index.html'};
  if((target?.kind as string|undefined)==='player')return {file:'/players/_shared/index.html'};
  if((target?.kind as string|undefined)==='match')return {file:'/matches/_shared/index.html'};
  if(target?.kind==='club')return {file:'/clubs/_shared/index.html'};

@@ -26,7 +26,7 @@ const lanHostAllowed=(host,lanHosts)=>{
 const reply=(res,status,code)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:{code}}));return true};
 export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TARGET,pool=process.env.FA_ADMIN_API_POOL,send,lanEnabled=process.env.FA_DEV_LAN==='1',lanHosts=null,operatorSource=process.env.FA_DEV_OPERATOR_SOURCE}={}){
  const raw=req.url||'';
- if(!/^\/api\/(?:world(?:$|[?/#])|admin(?:\/|$)|player(?:\/|$)|competitions(?:\/|$)|calendar(?:\/|$)|local-dev(?:\/|$)|clubs(?:\/|$)|players(?:[/?]|$)|matches(?:[/?]|$))/.test(raw))return false;
+ if(!/^\/api\/(?:world(?:$|[?/#])|admin(?:\/|$)|player(?:\/|$)|competitions(?:\/|$)|calendar(?:\/|$)|local-dev(?:\/|$)|clubs(?:\/|$)|players(?:[/?]|$)|profiles(?:[/?]|$)|matches(?:[/?]|$))/.test(raw))return false;
  if(!target)return false;
  // Validate original text too: URL normalizes alternative numeric IP spellings.
  const shared=pool==='dev-preview';
@@ -82,7 +82,8 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
   /^\/api\/admin\/economy\/(?:summary|reconciliation|clubs|ledger)\?denomination=arc2$/.test(raw)||
   /^\/api\/admin\/economy\/(?:clubs\?page=[1-7]&checkpoint=[0-9a-f]{64}|ledger\?(?:cursor=[1-9][0-9]{0,14}(?:%3A|:)[0-9a-f-]{36}&)?checkpoint=[0-9a-f]{64})(?:&denomination=arc2)?$/.test(raw));
  const adminPath=economyQuery?raw.split('?')[0]:licenseAccountQuery?'/api/admin/club-licenses/accounts':contractsPath;
- const publicRead=raw==='/api/world/history'||playersRead||matchesRead||clubRoster||clubOverview||clubHistory||clubFixturesRead||/^\/api\/competitions\/(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])\/seasons\/[1-9][0-9]{0,8}$/.test(raw)||/^\/api\/calendar\/seasons\/[1-9][0-9]{0,8}\/days\/(?:[1-9]|[1-4][0-9]|5[0-6])$/.test(raw);
+ const profileRead=/^\/api\/profiles\/[A-Za-z0-9_]{3,24}$/.test(raw);
+ const publicRead=profileRead||raw==='/api/world/history'||playersRead||matchesRead||clubRoster||clubOverview||clubHistory||clubFixturesRead||/^\/api\/competitions\/(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])\/seasons\/[1-9][0-9]{0,8}$/.test(raw)||/^\/api\/calendar\/seasons\/[1-9][0-9]{0,8}\/days\/(?:[1-9]|[1-4][0-9]|5[0-6])$/.test(raw);
  // #581: exact anonymous World History archive GET (no query, suffix or cookie).
  const anonymousRead=publicRead||raw==='/api/world'||raw==='/api/world/history';
  const localClient=loopback(req.socket.remoteAddress)&&hostPattern.test(req.headers.host||'');
@@ -94,7 +95,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
   req.headers.host==='app.localhost:2000'&&target.replace(/\/$/,'')==='http://127.0.0.1:8787'&&
   typeof operatorSource==='string'&&/^[a-f0-9]{40}$/.test(operatorSource);
  if(devOperator)adminRoutes[raw]='GET|POST';
- const playerRoutes={'/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/career':'GET','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/admin/world':'GET'};
+ const playerRoutes={'/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/admin/world':'GET'};
  const inbox=raw==='/api/local-dev/inbox';
  const player=raw.startsWith('/api/player/');
  if(player&&!/^app\.localhost(?::\d{1,5})?$/.test(req.headers.host||''))return reply(res,403,'forbidden');

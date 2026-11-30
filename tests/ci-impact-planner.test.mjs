@@ -139,3 +139,147 @@ test('public inventory exact Git scan checks both revisions, including previousl
   assert.equal(exactCandidateInventory({...plan,head:mismatch}).status,'unavailable');
  }finally{process.chdir(previous);rmSync(dir,{recursive:true,force:true});}
 });
+
+test('reviewed closed unit inputs are bilateral, exact and never remove required tests',async()=>{
+ const {reviewedClosedInputs}=await import('../tools/ci-public-inventory.mjs');
+ const input={
+  'tests/admin-permissions-cache.test.mjs':'d95322af86de6053e80c095bc2c9e5ebdfb11fdb',
+  'assets/admin-permissions-cache.js':'22a8f8714dc3a65c401bf4f2dcc318920874b8ff',
+  'tests/world-calendar-model.test.mjs':'2b4ab88b84ed4e2babb7183778bef82fa09496bf',
+  'assets/world-calendar-model.js':'4ee8b318d654b22a20e9728fe0c332b662d40b68',
+  'tests/world-clock-adapter.test.mjs':'73662b353abf4f285f72ad96ae3c953eed33d9ed',
+  'assets/world-clock-adapter.js':'c22fb9a28c2d9fccbc9c8bb40e29cfb33cc0d98f'
+ };
+ const base='a'.repeat(40),head='b'.repeat(40);
+ const plan=planImpact([entry('assets/player-detail.js')],{...checked,base,head});
+ const required=Object.keys(input).filter(x=>x.startsWith('tests/'));
+ const report={authority:'shadow-only',status:'candidate',required,pendingReview:required.map(test=>({test}))};
+ const blobAt=(_,p)=>input[p];
+ const select=(p=plan,r=report,read=blobAt)=>reviewedClosedInputs(p,r,{blobAt:read}).map(x=>x.test);
+ assert.deepEqual(select(),required);
+ assert.deepEqual(report.required,required);
+ for(const side of [base,head]){
+  assert.deepEqual(select(plan,report,(ref,p)=>ref===side&&p==='assets/world-calendar-model.js'?null:input[p]),[required[0]]);
+  assert.deepEqual(select(plan,report,(ref,p)=>ref===side&&p==='tests/admin-permissions-cache.test.mjs'?'0'.repeat(40):input[p]),required.slice(1));
+ }
+ assert.deepEqual(select(plan,report,()=>{throw Error('missing tree')}),[]);
+ assert.deepEqual(select({...plan,head:null}),[]);
+ assert.deepEqual(select({...plan,changes:[...plan.changes,entry('assets/world-clock-adapter.js')]}),required.slice(0,2));
+ assert.deepEqual(select(plan,{...report,pendingReview:[]}),[]);
+ assert.deepEqual(select(plan,{...report,status:'full'}),[]);
+});
+
+test('pinned historical public replay verifies crest partitions and the real Player FULL veto',async()=>{
+ const {historyCases,replayHistory}=await import('../tools/ci-public-history.mjs');
+ const {domains}=await import('../tools/ci-impact-planner.mjs');
+ for(const [name,c] of Object.entries(historyCases)){
+  const blocked=c.mode==='full';
+  const plan=opts=>{
+   assert.deepEqual(opts,{base:c.base,head:c.head,requireCheckout:false});
+   return {base:c.base,head:c.head,mode:c.mode,areas:blocked?[]:[c.area],
+    changes:(c.paths??Array.from({length:c.files},(_,i)=>'assets/fixture-'+i+'.js')).map(p=>entry(p)),
+    selected:blocked?domains.map(domain=>({domain,reason:'backend-consumer-boundary-unverified'})):[],excluded:[]};
+  };
+  const required=Array.from({length:c.siteFiles},(_,i)=>'tests/fixture-'+i+'.test.mjs');
+  const report={authority:'shadow-only',status:blocked?'full':'candidate',area:blocked?null:c.area,
+   reason:blocked?'no-reviewed-public-candidate':'candidate',required,
+   candidate:(blocked?required:required.slice(0,-1)).map(test=>({test})),
+   pendingReview:blocked?[]:[{test:required.at(-1)}],
+   ...(blocked?{}:{reviewedClosedInputs:[{test:required.at(-1)}]})};
+  const seen=[];
+  const hasPreviewConsumer=ref=>{seen.push(ref);return true;};
+  const opts={plan,inventory:()=>report,hasPreviewConsumer};
+  const result=replayHistory(name,opts);
+  assert.equal(result.authority,'shadow-only');assert.equal(result.mode,c.mode);
+  assert.equal(result.inventory.required.length,c.siteFiles);
+  assert.deepEqual(seen,blocked?[c.base,c.head]:[]);
+  assert.throws(()=>replayHistory(name,{...opts,plan:o=>({...plan(o),head:c.base})}),/boundary unavailable/);
+  assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,status:'unavailable'})}),/inventory unavailable/);
+  if(blocked){
+   assert.equal(result.veto.consumer,'backend/src/preview.ts');
+   assert.equal(result.inventory.candidate.length,c.siteFiles);
+   assert.deepEqual(result.inventory.reviewedClosedInputs,[]);
+   for(const ref of [c.base,c.head])assert.throws(()=>replayHistory(name,{...opts,hasPreviewConsumer:r=>r!==ref}),/boundary unavailable/);
+   assert.throws(()=>replayHistory(name,{...opts,plan:o=>({...plan(o),selected:domains.map(domain=>({domain,reason:'exact-input-verification-failed'}))})}),/boundary unavailable/);
+   assert.throws(()=>replayHistory(name,{...opts,plan:o=>({...plan(o),changes:plan(o).changes.map((x,i)=>i?x:entry('assets/wrong.js'))})}),/boundary unavailable/);
+   assert.throws(()=>replayHistory(name,{...opts,plan:o=>({...plan(o),excluded:[{domain:'ongoing-world'}]})}),/boundary unavailable/);
+   assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,candidate:report.candidate.slice(1)})}),/Incomplete historical/);
+   assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,reviewedClosedInputs:[{test:required[0]}]})}),/inventory unavailable/);
+  }else{
+   assert.equal(result.veto,null);
+   assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,pendingReview:[]})}),/Incomplete historical/);
+   assert.throws(()=>replayHistory(name,{...opts,inventory:()=>({...report,reviewedClosedInputs:[{test:required[0]}]})}),/Incomplete historical/);
+  }
+ }
+ assert.throws(()=>replayHistory('unknown'),/Unknown historical/);
+});
+
+
+test('calendar-rule and Chrome timing shadow reviews pin every direct and read-only source input',async()=>{
+ const {reviewedClosedInputs}=await import('../tools/ci-public-inventory.mjs');
+ const groups={
+  "tests/calendar-rule-boundary.test.mjs": {
+    "tests/calendar-rule-boundary.test.mjs": "ccfd1706831a8802b5184a6433b5d97229d1ba1c",
+    "assets/world-calendar-model.js": "4ee8b318d654b22a20e9728fe0c332b662d40b68",
+    "assets/competition-rules.js": "0ed0deca2b2db393980c598e4102f6376452c895",
+    "data/divisions.json": "0bc151cb95c44315a86ad4322f83731c71200971"
+  },
+  "tests/chrome-profile.test.mjs": {
+    "tests/chrome-profile.test.mjs": "283c00c3fb0cf495c402472c1acd9173549ed942",
+    "tests/fixtures/chrome-profile.mjs": "d0f5a933e84c1668a8ca35e9cfc15a0f2ebd129a",
+    "tests/club-pages-browser.test.mjs": "2797092bc96996ab017865589cee1c81bc9e0297",
+    "tests/theme-browser.test.mjs": "b3cc8e8a98d04b236da86ede8eecb956078eeb62"
+  }
+};
+ const required=Object.keys(groups),inputs=Object.assign({},...Object.values(groups));
+ const base='a'.repeat(40),head='b'.repeat(40);
+ const plan={base,head,mode:'scoped',areas:['crest-projection'],changes:[{path:'assets/clubs/IT/5/crest.svg'}]};
+ const report={authority:'shadow-only',status:'candidate',required,pendingReview:required.map(test=>({test}))};
+ const select=(p=plan,read=(_,path)=>inputs[path])=>reviewedClosedInputs(p,report,{blobAt:read}).map(x=>x.test);
+ assert.deepEqual(select(),required);
+ for(const [test,group] of Object.entries(groups)){
+  for(const path of Object.keys(group)){
+   const remaining=required.filter(x=>x!==test);
+   for(const ref of [base,head])assert.deepEqual(select(plan,(r,p)=>r===ref&&p===path?null:inputs[p]),remaining);
+   assert.deepEqual(select({...plan,changes:[{path}]}),remaining);
+  }
+ }
+ assert.deepEqual(report.required,required);
+});
+
+
+test('calendar presentation shadow review covers shared inputs and leaves required inventory intact',async()=>{
+ const {reviewedClosedInputs}=await import('../tools/ci-public-inventory.mjs');
+ const groups={
+  "tests/cal-mobile-hover-01.test.mjs": {
+    "tests/cal-mobile-hover-01.test.mjs": "c064ecdf381583a1ae1d86a2d4a124f4c308b82a",
+    "assets/calendar-simplified.js": "28c9b2ea03a7e763f0521aaab2123048668132e1",
+    "assets/app.css": "4b405f7f7e4aedd124f79233179bf978cc66e435"
+  },
+  "tests/cal-week-init-01.test.mjs": {
+    "tests/cal-week-init-01.test.mjs": "b6339c97f6a20fa7489f5ee8674cf06e7e094685",
+    "assets/world-calendar.js": "642f2b28ac249aa35a62944a5938727daf0a9d24"
+  },
+  "tests/calendar-season-link.test.mjs": {
+    "tests/calendar-season-link.test.mjs": "f655eb5fd765b788c0d3c1a6bc582c32f8e3a9a3",
+    "assets/app.js": "13684ab2b855087ed85de2859c3c590969498d98",
+    "assets/routes-registry.js": "2ed48e8df39541b9ac2d622a33c779758b7dac14",
+    "assets/calendar-simplified.js": "28c9b2ea03a7e763f0521aaab2123048668132e1",
+    "tools/dev-standings-preview.mjs": "41892be9d2d78005aabe1bc04bd6a06c884d55c3",
+    "tools/dev-preview-artifact.mjs": "983e3bf3af92b54b978d04c4e11e57ac0f329ce3",
+    "assets/competition-tabs.js": "69ba4eca34c84cbe131edc5b278bd33457c73c8c"
+  }
+};
+ const required=Object.keys(groups),inputs=Object.assign({},...Object.values(groups));
+ const base='a'.repeat(40),head='b'.repeat(40);
+ const plan={base,head,mode:'scoped',areas:['crest-projection'],changes:[{path:'assets/clubs/IT/5/crest.svg'}]};
+ const report={authority:'shadow-only',status:'candidate',required,pendingReview:required.map(test=>({test}))};
+ const select=(p=plan,read=(_,path)=>inputs[path])=>reviewedClosedInputs(p,report,{blobAt:read}).map(x=>x.test);
+ assert.deepEqual(select(),required);
+ for(const path of Object.keys(inputs)){
+  const remaining=required.filter(test=>!Object.hasOwn(groups[test],path));
+  for(const ref of [base,head])assert.deepEqual(select(plan,(r,p)=>r===ref&&p===path?null:inputs[p]),remaining);
+  assert.deepEqual(select({...plan,changes:[{path}]}),remaining);
+ }
+ assert.deepEqual(report.required,required);
+});

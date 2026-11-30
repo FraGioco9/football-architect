@@ -14,11 +14,6 @@ try{
    await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let sessions=0, sessionLists=0;
-   const portraitRequests=[];
-   await page.route('**/assets/players/portraits/*.webp',async route=>{
-    portraitRequests.push(new URL(route.request().url()).pathname);
-    await route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN2sAAAAASUVORK5CYII=','base64')});
-   });
    const delayProfile=authenticated&&language==='en'&&width===1440;
    let releaseProfile;
    const profileGate=new Promise(resolve=>{releaseProfile=resolve;});
@@ -27,15 +22,6 @@ try{
     if(delayProfile&&sessions===2)await profileGate;
     await r.fulfill({status:authenticated?200:401,contentType:'application/json',body:authenticated?JSON.stringify({authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[],profile:width===1440?{username:null,nationality:null,city:null}:{username:'synthetic_player',nationality:'IT',city:'Rome'}}):'{}'});
    });
-   const delayCareer=authenticated&&language==='en'&&width===390;
-   let releaseCareer;
-   const careerGate=new Promise(resolve=>{releaseCareer=resolve;});
-   await page.route('**/api/player/account/career',async r=>{if(delayCareer)await careerGate;return r.fulfill({status:200,json:{
-    arcDenomination:'arc-denomination-v2',jobs:{status:'unavailable'},players:{status:'available',count:2,items:[
-     {playerId:42,displayName:'Alpha Player',portraitApproved:true,position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240000,expiresSeason:2,endTick:112}},
-     {playerId:43,displayName:'Beta Player',portraitApproved:false,position:'CM',age:21,status:'free_agent',contract:null}
-    ]},history:{jobsStatus:'unavailable',mandates:[{playerId:42,displayName:'Alpha Player',portraitApproved:true,startTick:0,endTick:null}]}
-   }});});
    await page.route('**/api/player/sessions',r=>{
     sessionLists++;
     return r.fulfill({status:200,contentType:'application/json',body:'{"sessions":[]}'});
@@ -74,7 +60,7 @@ try{
      assert.equal(await page.locator('#nationality-value').textContent(),country);
      assert.equal(await page.locator('#city-value').textContent(),'Rome');
     }
-    const table=await page.locator('#profile-panel > .app-profile-table:first-of-type').boundingBox();
+    const table=await page.locator('#profile-panel .app-profile-table').boundingBox();
     const layout=await page.locator('.app-profile').boundingBox();
     const title=await page.locator('#title').boundingBox();
     const signOut=await page.locator('#logout-button').boundingBox();
@@ -97,75 +83,8 @@ try{
     await page.locator('#cancel-profile-button').click();
     await page.locator('#profile-tab').focus();
     await page.keyboard.press('ArrowRight');
-    assert.equal(await page.locator('#jobs-tab').getAttribute('aria-selected'),'true');
-    assert.equal(await page.locator('#profile-panel').isVisible(),false);
-    assert.equal(new URL(page.url()).searchParams.get('view'),'jobs');
-    await page.keyboard.press('ArrowRight');
-    assert.equal(await page.locator('#players-tab').getAttribute('aria-selected'),'true');
-    const playerTable=page.locator('#players-panel .profile-career-table');
-    const widths=()=>playerTable.locator('thead th').evaluateAll(cells=>cells.map(c=>c.getBoundingClientRect().width));
-    let firstPaintWidths;
-    if(delayCareer){
-     try{
-      assert.equal(await page.locator('#career-player-rows tr[aria-hidden=true]').count(),3);
-      assert.equal(await page.locator('#career-search').isDisabled(),true);
-      firstPaintWidths=await widths();
-     }finally{releaseCareer();}
-    }
-    await page.locator('#career-player-rows a[href="/players/42"]').waitFor();
-    if(firstPaintWidths)assert.deepEqual(await widths(),firstPaintWidths,'Fixed column tracks survive hydration');
-    const scroll=page.locator('#players-panel .profile-career-scroll');
-    assert.equal(await scroll.evaluate(el=>el.scrollWidth>=el.clientWidth),true);
-    assert.ok(await scroll.evaluate(el=>el.getBoundingClientRect().right<=document.documentElement.clientWidth+1),'Table scroll stays inside viewport');
-    const alpha=page.locator('#career-player-rows tr').filter({has:page.locator('a[href="/players/42"]')});
-    const beta=page.locator('#career-player-rows tr').filter({has:page.locator('a[href="/players/43"]')});
-    assert.equal(await alpha.locator('.profile-career-portrait img').getAttribute('src'),'/assets/players/portraits/42.webp');
-    assert.equal(await beta.locator('.profile-career-portrait img').count(),0);
-    assert.equal(await beta.locator('.profile-career-portrait').getAttribute('data-portrait-state'),'missing');
-    assert.equal(await alpha.locator('a[href="/clubs/it/1/overview"]').count(),1);
-    assert.equal(await portraitRequests.some(p=>p.endsWith('/43.webp')),false);
-    const expectedSalary=await page.evaluate(lang=>window.faMarketValue.formatCompactArc(240000,lang),language);
-    assert.equal(await page.locator('#career-player-rows tr').first().locator('td').nth(4).textContent(),expectedSalary);
-    if(language==='en')assert.equal(expectedSalary,'240K $ARC');
-    if(language==='en'&&width===390){
-     await page.locator('#career-search').fill('not-a-player');
-     assert.equal(await page.locator('#career-player-rows tr').count(),0);
-     assert.equal(await page.locator('#career-players-message').textContent(),'No players match the filters.');
-     assert.deepEqual(await widths(),firstPaintWidths,'Filtering preserves column tracks');
-     await page.locator('#career-search').fill('Beta');
-     assert.equal(await page.locator('#career-player-rows tr').count(),1);
-     assert.equal(await page.locator('#career-player-rows a').first().textContent(),'Beta Player');
-     await page.locator('#career-search').fill('');
-     await page.locator('#career-status').selectOption('free_agent');
-     assert.equal(await page.locator('#career-player-rows tr').count(),1);
-     await page.locator('#career-status').selectOption('');
-     await page.locator('[data-career-sort=age]').click();
-     assert.equal(await page.locator('#career-player-rows a').first().textContent(),'Beta Player');
-     await page.locator('#players-tab').focus();
-    }
-    await page.keyboard.press('End');
-    assert.equal(await page.locator('#history-tab').getAttribute('aria-selected'),'true');
-    await page.locator('#career-history-rows a[href="/players/42"]').waitFor();
-    if(language==='en'&&width===390){
-     await page.locator('#career-history-filter').selectOption('jobs');
-     assert.equal(await page.locator('#career-history-rows tr').count(),0);
-     await page.locator('#career-history-filter').selectOption('players');
-     assert.equal(await page.locator('#career-history-rows tr').count(),1);
-     await page.goBack();
-     assert.equal(await page.locator('#players-tab').getAttribute('aria-selected'),'true');
-     await page.goForward();
-     assert.equal(await page.locator('#history-tab').getAttribute('aria-selected'),'true');
-     await page.reload();
-     await page.locator('#protected[aria-busy=false]').waitFor();
-     assert.equal(await page.locator('#history-tab').getAttribute('aria-selected'),'true');
-     assert.equal(await page.locator('#profile-panel').isVisible(),false);
-     await page.locator('#career-history-rows a[href="/players/42"]').waitFor();
-     await page.locator('#history-tab').focus();
-    }
-    await page.keyboard.press('Home');
-    assert.equal(await page.locator('#profile-tab').getAttribute('aria-selected'),'true');
-    await page.locator('#security-tab').click();
-    assert.equal(await page.locator('#security-tab').getAttribute('aria-expanded'),'true');
+    assert.equal(await page.locator('#security-tab').getAttribute('aria-selected'),'true');
+    assert.equal(await page.locator('#profile-panel .app-profile-table').isVisible(),false);
     const securityTable=page.locator('#security-panel .app-profile-table');
     assert.deepEqual(await securityTable.locator('th').evaluateAll(cells=>cells.map(cell=>cell.id)),
      ['security-email-label','security-password-label']);
@@ -191,7 +110,7 @@ try{
      await page.locator('#change-email-form [name=currentPassword]').fill('current-password-2026');
      await page.locator('#change-email-button').click();
      await page.locator('#status[data-kind=success]').filter({hasText:'both addresses'}).waitFor();
-     await page.locator('#security-tab').click();
+     await page.locator('#profile-tab').click();
      assert.equal(await page.locator('#identity').textContent(),'synthetic@example.invalid');
      let current={username:'synthetic_player',nationality:'IT',city:'Rome'};
      for(const [field,value,display] of [['username','renamed_player','renamed_player'],['city','Milan','Milan'],['nationality','FR','France']]){
@@ -289,5 +208,22 @@ try{
   await page.waitForURL(url=>url.pathname==='/account/login');
   assert.equal(visited.includes('/account'),false);checks++;
  }finally{await fallback.close()}
+ const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const page=await publicProfiles.newPage(),requests=[];
+  page.on('request',r=>requests.push(new URL(r.url()).pathname));
+  await page.route('**/api/profiles/*',r=>r.fulfill(new URL(r.request().url()).pathname.toLowerCase()==='/api/profiles/agent01'?{status:200,json:{username:'Agent01'}}:{status:404,json:{error:{code:'profile_not_found'}}}));
+  await page.goto('http://app.localhost:2000/profile/agent01');
+  await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+  assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
+  assert.equal(new URL(page.url()).pathname,'/profile/Agent01');
+  assert.equal(await page.locator('#protected,#identity,#security-panel').count(),0);
+  assert.equal(requests.includes('/api/player/account/career'),false);
+  await page.reload();await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+  assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
+  await page.goto('http://app.localhost:2000/profile/Unknown');
+  await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+  assert.equal(await page.locator('#user-profile-status').textContent(),'Profile not found');checks++;
+ }finally{await publicProfiles.close();}
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

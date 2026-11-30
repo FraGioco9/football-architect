@@ -8,7 +8,6 @@ import {registerPlayer,verifyPlayerEmail,type VerificationDelivery} from './play
 import {readAccountPermissions} from './account-permissions.ts';
 import {authorizeUnifiedAdmin} from './unified-admin-authorization.ts';
 import {readWorld} from './world-repository.ts';
-import {readProfileCareer} from './profile-career-read.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
@@ -16,7 +15,7 @@ export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:strin
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
- const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/account/career':'GET','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/admin/world':'GET'};
+ const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/admin/world':'GET'};
  const method=methods[path];if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
@@ -47,10 +46,6 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
-  if(path==='/api/player/account/career'){
-   if(new URL(request.url).search)throw new ApiError(422,'invalid_profile_request');
-   return json(200,await readProfileCareer(db,session.actor.id));
-  }
   if(path==='/api/player/account/profile'||path==='/api/player/account/change-email'){
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    const payload=await readJsonBody(request);

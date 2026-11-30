@@ -208,18 +208,3 @@ test('shared proxy enforces protected club-license route and supports full 320-c
   assert.equal(blocked.status,403);assert.equal(n,0);
  }
 });
-
-test('#582 shared private Career GET verifies pool, forwards session and preserves ARC denomination',async()=>{
- const path='/api/player/account/career',seen=[];
- const payload=Buffer.from(JSON.stringify({arcDenomination:'arc-denomination-v2',players:{items:Array.from({length:1000},(_,i)=>({playerId:i+1,displayName:'Synthetic Player',contract:{salaryPerSeasonArc:101000}}))}}));
- assert.ok(payload.length>65536);
- const send=async(url,options)=>{seen.push({url:url.href,options});return seen.length===1?context():{status:200,headers:{},body:payload}};
- const result=await run(req({path,headers:{cookie:'fa_player_local='+token}}),send);
- assert.equal(result.status,200);assert.deepEqual(result.body,payload);assert.equal(result.headers['Cache-Control'],'no-store');
- assert.equal(seen.length,2);assert.equal(seen[1].url,origin+path);
- assert.deepEqual(seen[1].options.headers,{'x-fa-expected-pool':'dev-preview',origin,cookie:'__Host-fa_player='+token});
- assert.equal(seen[1].options.limit,2097152);
- for(const [input,expected] of [[{path,method:'POST'},405],[{path:path+'?accountId=other'},403],[{path,headers:{host:'localhost:2000'}},403],[{path,headers:{origin:'https://evil.invalid'}},403]]){
-  const denied=await run(req(input),async()=>{throw Error('unexpected upstream call')});assert.equal(denied.status,expected);
- }
-});

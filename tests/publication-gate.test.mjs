@@ -341,3 +341,12 @@ test('#733: independently pinned V4.2 manifests are target-bound and hash-verifi
   assert.throws(()=>approvedPortraitPaths(root,{target:'dev-preview',expectedManifestSha256:badIdentity}),/release entry/);
  }finally{rmSync(root,{recursive:true,force:true})}
 });
+
+test('#858 stages a neutral public Profile shell, not private account data',()=>{
+ const files=planPublicFiles();
+ for(const path of ['profile/_shared/index.html','assets/public-user-profile.js'])assert.ok(files.includes(path),path);
+ const html=readFileSync(join(repositoryRoot,'profile/_shared/index.html'),'utf8');
+ assert.match(html,/data-user-profile/);
+ assert.doesNotMatch(html,/id="protected"|account-settings\.js|account-ui\.js|name="currentPassword"/);
+ assert.match(html,/noindex,nofollow/);
+});

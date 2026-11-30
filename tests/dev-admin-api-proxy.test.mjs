@@ -119,7 +119,7 @@ test('LAN opt-in serves only anonymous world and competition GETs on a verified 
    const res=response();await proxyAdminApi(lanRequest(path),res,opts);
    assert.equal(res.status,200,path);assert.equal(JSON.parse(res.body).ok,true);assert.equal(res.headers['set-cookie'],undefined);
   }
-  for(const path of ['/api/admin/world','/api/player/session','/api/player/account/career','/api/local-dev/inbox']){
+  for(const path of ['/api/admin/world','/api/player/session','/api/local-dev/inbox']){
    const res=response();await proxyAdminApi(lanRequest(path),res,opts);assert.equal(res.status,403,path);
   }
   for(const [reason,request,options] of [
@@ -169,11 +169,7 @@ test('Player bridge is app-only and enforces exact routes and methods',async()=>
   ['/api/player/login','POST','localhost:2000',403],
   ['/api/player/login','GET','app.localhost:2000',405],
   ['/api/player/unknown','POST','app.localhost:2000',404],
-  ['/api/player/register?next=evil','POST','app.localhost:2000',403],
-  ['/api/player/account/career','GET','localhost:2000',403],
-  ['/api/player/account/career','POST','app.localhost:2000',405],
-  ['/api/player/account/career?accountId=other','GET','app.localhost:2000',403],
-  ['/api/player/account/career/','GET','app.localhost:2000',404]
+  ['/api/player/register?next=evil','POST','app.localhost:2000',403]
  ]){
   const result=response();await proxyAdminApi({...req(path,'127.0.0.1',host),method},result,{target});assert.equal(result.status,expected);
  }
@@ -550,24 +546,4 @@ test('#830 denomination opt-in proxy allows only explicit canonical anonymous pl
   for(const path of ['/api/players?denomination=arc1','/api/players?denomination=arc2&denomination=arc2','/api/players/42?denomination=arc2&offset=0','/api/clubs/IT-1/roster/stats?denomination=arc2','/api/clubs/IT-1/roster?denomination=%61rc2'])assert.equal(await send(path),403);
   assert.deepEqual(seen,allowed.map(path=>({path,cookie:undefined})));
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
-});
-
-test('#582 local private Career GET forwards the session and bounded full portfolio',async()=>{
- const path='/api/player/account/career',seen=[];
- const payload=JSON.stringify({arcDenomination:'arc-denomination-v2',players:{items:Array.from({length:1000},(_,i)=>({playerId:i+1,displayName:'Synthetic Player',contract:{salaryPerSeasonArc:101000}}))}});
- assert.ok(Buffer.byteLength(payload)>65536);
- const upstream=createServer((r,res)=>{
-  seen.push({url:r.url,method:r.method,host:r.headers.host,cookie:r.headers.cookie});
-  res.writeHead(200,{'Content-Type':'application/json'});res.end(payload);
- });
- upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
- const bridge=createServer((r,res)=>proxyAdminApi(r,res,{target:'http://127.0.0.1:'+upstream.address().port}));
- bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
- try{
-  const result=await new Promise((resolve,reject)=>{
-   const r=request({hostname:'127.0.0.1',port:bridge.address().port,path,headers:{Host:'app.localhost:2000',Cookie:'fa_player_local=synthetic'}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body,cache:res.headers['cache-control']}))});r.on('error',reject);r.end();
-  });
-  assert.equal(result.status,200);assert.equal(result.body,payload);assert.equal(result.cache,'no-store');
-  assert.deepEqual(seen,[{url:path,method:'GET',host:'app.localhost:2000',cookie:'fa_player_local=synthetic'}]);
- }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))]);}
 });
