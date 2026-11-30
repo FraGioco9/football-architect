@@ -20,8 +20,8 @@ const BOOTSTRAP_TAG = /<script data-nav01-bootstrap>[\s\S]*?<\/script>/;
 const LAB_BOOTSTRAP = '<script src="/__fa_match_engine__/sidebar-first-paint.js"></script>';
 // Main prioritizes the History destination before Players. Insert the DEV
 // selection before that canonical branch, preserving the rest byte-for-byte.
-const BOOTSTRAP_SELECTED = "const selected=path==='/history'?";
-const LAB_SELECTED = "const selected=path==='/dev/match-engine'?nav.querySelector('[data-me-dev-link]'):path==='/history'?";
+const BOOTSTRAP_SELECTED = "const selected=path==='/transfers'?";
+const LAB_SELECTED = "const selected=path==='/dev/match-engine'?nav.querySelector('[data-me-dev-link]'):path==='/transfers'?";
 
 function asideRange(markup) {
   const start = markup.indexOf(SIDEBAR_START);

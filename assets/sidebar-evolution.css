@@ -12,7 +12,7 @@ html[data-theme="light"] .nav01-children a:not(.is-active):not([aria-current]):n
 .nav01-children.nav01-is-animating{overflow:hidden}
 
 /* The shared drawer leaves the entire phone viewport available to page content. */
-#shell-menu,.shell-close,.shell-backdrop[hidden],[data-shell-club-menu][hidden]{display:none}
+#shell-menu,.shell-close,.shell-backdrop,[data-shell-club-menu][hidden]{display:none}
 #shell-menu,.shell-close,.shell-wallet-menu summary{border:0;background:transparent;color:inherit;cursor:pointer}
 .fa-shell-nav{overflow-y:auto;overscroll-behavior:contain}
 .fa-shell-club a,.fa-shell-primary{display:flex;align-items:center;gap:8px;min-width:0;color:inherit}
@@ -22,14 +22,18 @@ html[data-theme="light"] .nav01-children a:not(.is-active):not([aria-current]):n
 @media(max-width:720px){
  .fa-career-shell:has(#shell-menu){grid-template-columns:minmax(0,1fr)}
  .fa-career-shell:has(#shell-menu) .fa-shell-workspace{grid-column:1}
- #shell-sidebar{display:none;position:fixed;inset:0 auto 0 0;width:min(260px,85vw);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);z-index:100}
- #shell-sidebar[data-open]{display:flex}
- .shell-backdrop{position:fixed;inset:0;background:#0008;z-index:99}
+ #shell-sidebar{display:flex;position:fixed;inset:0 auto 0 0;width:min(260px,85vw);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);z-index:100;transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform 240ms cubic-bezier(.2,.75,.25,1),visibility 0s linear 240ms}
+ #shell-sidebar[data-open]{transform:translateX(0);visibility:visible;pointer-events:auto;transition-delay:0s}
+ .shell-backdrop{display:block;position:fixed;inset:0;background:#0008;z-index:99;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 240ms ease,visibility 0s linear 240ms}
+ #shell-sidebar[data-open]+.shell-backdrop{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+ @media(prefers-reduced-motion:reduce){#shell-sidebar,.shell-backdrop{transition:none!important}}
  #shell-menu,.shell-close{display:grid;place-items:center;min-width:36px;height:40px;flex:none}
  .shell-close{margin-left:auto;font-size:22px}
  #shell-sidebar .fa-shell-link,#shell-sidebar .nav01-children a{width:100%;justify-content:flex-start;padding-inline:12px;gap:9px}
  #shell-sidebar .fa-shell-link span,#shell-sidebar .nav01-children a span,#shell-sidebar .app-brand-copy{display:inline}
- #shell-sidebar .fa-shell-nav-group-title{font-size:9px;line-height:18px;height:20px;border:0;margin:3px 0}
+ #shell-sidebar .fa-shell-link{font-size:13px;line-height:16px}
+ #shell-sidebar .nav01-children a{font-size:13px;line-height:16px;height:34px;padding-block:0;box-sizing:border-box}
+ #shell-sidebar .fa-shell-nav-group-title{font-size:11px;line-height:18px;height:20px;border:0;margin:3px 0}
  #shell-sidebar .nav01-row{display:flex}
  #shell-sidebar .nav01-expand{display:inline-flex}
  .shell-wallet-menu{position:relative;font-size:11px}

@@ -160,6 +160,7 @@ test('#581: World History shares the stable first-paint sidebar on every generat
   const html=readFileSync(new URL('../'+path,import.meta.url),'utf8');
   const nav=html.slice(html.indexOf('<nav class="fa-shell-nav"'),html.indexOf('</nav>'));
   assert.ok(nav.includes('data-nav01-static'),path+' must have a static sidebar');
+  assert.match(nav,/<a[^>]*data-nav01-guide[^>]*target="_blank"[^>]*rel="noopener noreferrer"/,path+' Guide opens separately');
   const submenu=nav.indexOf('id="nav01-children"'),end=nav.indexOf('</div>',submenu);
   const history=nav.indexOf('id="app-nav-world-history"'),explore=nav.indexOf('data-nav01="3"');
   assert.ok(submenu>0&&end>submenu&&history>end&&history<explore,path+' History must be a primary World item');

@@ -351,11 +351,12 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
   root.style.left=x+"px";root.style.top=y+"px";placePanel();
  }
  move(x,y);
- let press=null,suppressClick=false;
+ let press=null,suppressClick=false,touchHandledUntil=0;
  button.addEventListener("pointerdown",event=>{button.classList.remove("dismiss-focus");
   if(event.pointerType==="mouse"&&event.button!==0)return;
   press={id:event.pointerId,px:event.clientX,py:event.clientY,x,y,moved:false};
-  button.setPointerCapture(event.pointerId);
+  // Touch has implicit capture; avoid forcing it for a stationary tap on Safari.
+  if(event.pointerType==="mouse")button.setPointerCapture(event.pointerId);
  });
  button.addEventListener("pointermove",event=>{
   if(!press||event.pointerId!==press.id)return;
@@ -365,12 +366,18 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
  });
  button.addEventListener("pointerup",event=>{
   if(!press||event.pointerId!==press.id)return;
-  if(press.moved){
+  const moved=press.moved;
+  if(moved){
    suppressClick=true;
    try{sessionStorage.setItem(POSITION_KEY,JSON.stringify({x,y}))}catch{}
   }
   press=null;
   if(button.hasPointerCapture(event.pointerId))button.releasePointerCapture(event.pointerId);
+  // A real touch tap must not depend on a compatibility click following drag capture.
+  if(event.pointerType==="touch"){
+   touchHandledUntil=Date.now()+700;
+   if(!moved){suppressClick=false;setOpen(button.getAttribute("aria-expanded")!=="true")}
+  }
  });
  button.addEventListener("pointercancel",()=>{press=null});
  // A close may finish by animationend or by its fallback timeout. Cancel
@@ -379,7 +386,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
  function setOpen(open){
   if(pendingCloseCleanup){pendingCloseCleanup();pendingCloseCleanup=null}
   button.setAttribute("aria-expanded",String(open));
-  if(open){panel.classList.remove("is-closing");panel.hidden=false;backdrop.hidden=false;placePanel();return}
+  if(open){window.dispatchEvent(new Event("fa:debug-panel-open"));panel.classList.remove("is-closing");panel.hidden=false;backdrop.hidden=false;placePanel();return}
   openDropdown?.close();panel.classList.add("is-closing");backdrop.hidden=true;
   let timeoutId;
   const cleanup=()=>{clearTimeout(timeoutId);panel.removeEventListener("animationend",onAnimationEnd)};
@@ -404,9 +411,9 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
  panel.addEventListener("touchstart",e=>{touchStart=e.touches[0]?.clientY??null},{passive:true});
  panel.addEventListener("touchend",e=>{if(touchStart===null)return;const delta=(e.changedTouches[0]?.clientY??touchStart)-touchStart;if(delta>90&&panel.scrollTop===0)setOpen(false);touchStart=null},{passive:true});
  button.addEventListener("click",event=>{
-  if(event.detail!==0&&suppressClick){suppressClick=false;return}
+  if(event.detail!==0&&(suppressClick||Date.now()<touchHandledUntil)){suppressClick=false;return}
   suppressClick=false;
-  setOpen(panel.hidden);
+  setOpen(button.getAttribute("aria-expanded")!=="true");
  });
  document.addEventListener("pointerdown",event=>{if(openDropdown&&!openDropdown.contains(event.target))openDropdown.close()});
  panel.addEventListener("scroll",()=>openDropdown?.close(),{passive:true});

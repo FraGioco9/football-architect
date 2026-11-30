@@ -346,7 +346,24 @@ try{
   const gate=new Promise(r=>unblock=r),seen=new Promise(r=>requestSeen=r);
   await page.route('**/settings',async route=>{requestSeen();await gate;await route.continue()});
   await page.goto('http://app.localhost:2000/dashboard');
-  await page.locator('#shell-menu').click();
+  const drawer=page.locator('#shell-sidebar'),menu=page.locator('#shell-menu');
+  assert.equal(await drawer.evaluate(n=>getComputedStyle(n).visibility),'hidden');
+  await menu.click();
+  await page.waitForFunction(()=>document.getElementById('shell-sidebar').getBoundingClientRect().left===0);
+  assert.match(await drawer.evaluate(n=>getComputedStyle(n).transitionProperty),/transform/);
+  assert.equal(await drawer.locator('[data-nav01-clubs]').evaluate(n=>getComputedStyle(n).fontSize),'13px');
+  assert.equal(await drawer.getAttribute('aria-modal'),'true');
+  await page.keyboard.press('Escape');
+  await drawer.waitFor({state:'hidden'});
+  assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
+  await menu.click();
+  const guide=drawer.locator('[data-nav01-guide]');
+  assert.equal(await guide.getAttribute('target'),'_blank');
+  assert.match(await guide.getAttribute('rel'),/noopener/);
+  const popupPromise=page.waitForEvent('popup');
+  await guide.click();
+  const popup=await popupPromise;
+  try{await popup.waitForURL(url=>url.pathname==='/guide');assert.equal(new URL(page.url()).pathname,'/dashboard')}finally{await popup.close()}
   try{
    await page.locator('#app-nav-settings').click({noWaitAfter:true});await seen;
    assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),'');
@@ -356,6 +373,11 @@ try{
   await page.locator('#shell-menu').click();
   await page.locator('#app-nav-settings').click();
   assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null);
+  await drawer.waitFor({state:'hidden'});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await menu.click();
+  assert.equal(await drawer.evaluate(n=>getComputedStyle(n).transitionDuration),'0s');
+  await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
   checks++;
  }finally{await drawerNavigation.close()}
  // Hold public directory requests while checking the complete first paint.

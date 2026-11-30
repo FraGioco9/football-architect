@@ -27,19 +27,21 @@
  const close=doc.createElement('button');
  close.type='button';close.className='shell-close';close.textContent='×';
  sidebar.querySelector('.fa-shell-sidebar-head').append(close);
- const backdrop=doc.createElement('div');backdrop.className='shell-backdrop';sidebar.after(backdrop);
+ const backdrop=doc.createElement('div');backdrop.className='shell-backdrop';backdrop.setAttribute('aria-hidden','true');sidebar.after(backdrop);
  function drawer(open,restore=true){
   const wasOpen=sidebar.hasAttribute('data-open');
   sidebar.toggleAttribute('data-open',open);menu.setAttribute('aria-expanded',String(open));
-  sidebar.inert=phone.matches&&!open;workspace.inert=open;backdrop.hidden=!open;
+  sidebar.inert=phone.matches&&!open;workspace.inert=open;
   if(open){sidebar.setAttribute('role','dialog');sidebar.setAttribute('aria-modal','true');close.focus();}
   else{sidebar.removeAttribute('role');sidebar.removeAttribute('aria-modal');if(wasOpen&&restore&&phone.matches)menu.focus();}
  }
  menu.onclick=()=>drawer(true);close.onclick=backdrop.onclick=()=>drawer(false);
  phone.addEventListener('change',()=>{drawer(false);paint()});
- window.addEventListener('pageshow',()=>{drawer(false);paint()});
+ window.addEventListener('pageshow',event=>{if(event.persisted){drawer(false,false);paint()}});
  window.addEventListener('popstate',paint);
  window.addEventListener('fa:club-route-change',paint);
+ // The local Debug panel is a separate overlay outside the drawer.
+ window.addEventListener('fa:debug-panel-open',()=>{if(phone.matches)drawer(false,false)});
  // Keep the drawer visible until a cross-document navigation commits.
  // Closing it on click exposes the old page while its replacement is loading.
  sidebar.addEventListener('click',e=>{
