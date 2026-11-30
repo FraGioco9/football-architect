@@ -3,6 +3,7 @@
 import {validateSoloCarryAttributes,uniformSoloCarryAttributes,
  calibrateSoloCarryKinematics,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
 import {attackDirection,goalwardCarryUnit,inNativeGroundShotRange} from './match-directions.mjs';
+import {planOpenCarryCycle} from './native-open-carry-cycle.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
 const profiles=Object.freeze({
  control:Object.freeze({
@@ -187,13 +188,19 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
  return movementKind==='carry-ball'&&!restartPlacement&&!recoveryLocked&&!balance&&!slide&&!shoulder&&!deliveryPlan;
 }
-export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false}={}){
+export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null}={}){
  if(!player||!hasNativeOpenCarrySpace(ball,opponent))return null;
  const selected=phase??selectNativeOpenCarryPhase({previousPhase,playerSpeedMps:Math.hypot(player.vx,player.vy),
   ballSpeedMps:Math.hypot(velocity.x,velocity.y),ballGapM:Math.hypot(player.x-ball.x,player.y-ball.y)});
  const configuration=nativeReferenceCarryKinematics(selected,playerAttributes);
  const dir=attackDirection(player.team,attackPolarity);
  const unit=opponent===null?{x:dir,y:0}:goalwardCarryUnit(ball,player.team,attackPolarity);
+ // Archived fixed research retains its original pursuit. All current
+ // open-space movement now uses the same physical carry cycle.
+ if(!historicalFixedCarry){
+  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick});
+  return Object.freeze({phase:selected,configuration,cycle,target:Object.freeze({x:Math.max(-52.06,Math.min(52.06,cycle.target.x)),y:Math.max(-33.56,Math.min(33.56,cycle.target.y))})});
+ }
  const offset=nativeCarryPursuitOffset({phase:selected,configuration,player,ball,velocity,attackPolarity,sprintLeadM,historicalFixedCarry});
  return Object.freeze({phase:selected,configuration,target:Object.freeze({x:Math.max(-52.06,Math.min(52.06,ball.x+unit.x*offset)),y:Math.max(-33.56,Math.min(33.56,ball.y+unit.y*offset))})});
 }

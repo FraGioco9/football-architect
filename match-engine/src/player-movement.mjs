@@ -2744,6 +2744,8 @@ export function createPlayerMovement(options={}){
    const opponent=nearestNativeCarryOpponent(p,ball,activePlayers);
    const motion=planNativeOpenCarryMotion({player:p,ball,velocity:realBallVelocity,opponent,attackPolarity,
     previousPhase:previousNativeCarryPhase(lastSmallSidedMovementDecisions,p.id,tick),
+    previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null,
+    witnessTick:collectiveControl?.playerId===p.id?collectiveControl.sourceTick:null,
     ...(p.id===sprintPursuitRunner?.id&&options.researchSoloCarryLockedPhase!==undefined?{phase:options.researchSoloCarryLockedPhase,playerAttributes:researchCarryAttributes}:{})});
    if(motion)openCarryMotion[p.id]=motion;
    else{
@@ -2756,6 +2758,8 @@ export function createPlayerMovement(options={}){
    // can lock pace or vary lead; no ordinary LAB-specific movement.
    const motion=planNativeOpenCarryMotion({player:sprintPursuitRunner,ball,velocity:realBallVelocity,
     phase:currentSoloCarryPhase.phase,attackPolarity,
+    previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===sprintPursuitRunner.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null,
+    witnessTick:collectiveControl?.playerId===sprintPursuitRunner.id?collectiveControl.sourceTick:null,
     ...(researchCarryAttributes===null?{}:{playerAttributes:researchCarryAttributes}),
     ...(options.researchNativeFixedCarry===true?{sprintLeadM:options.researchSoloSprintPursuitLeadM??0,historicalFixedCarry:true}:{})});
    if(motion)openCarryMotion[sprintPursuitRunner.id]=motion;
@@ -3259,6 +3263,7 @@ export function createPlayerMovement(options={}){
      ...(!collectiveApproaches&&smallSided.id==='carry-solo'?{carryPhase:currentSoloCarryPhase.phase}:openCarryMotion[p.id]?{carryPhase:openCarryMotion[p.id].phase}:opposedCarryMotion[p.id]?{carryPhase:opposedCarryMotion[p.id].phase}:
       !collectiveApproaches&&smallSided.id==='dribble-1v1'&&realBallVelocity&&nativeCarryMotionHasPriority({movementKind:kind,recoveryLocked:isDuelGettingUp(duelTransition,p.id,tick+1),balance:shoulderBalance[p.id],slide:duelSlide?.actorId===p.id?duelSlide:null,shoulder:duelShoulder?.actorId===p.id?duelShoulder:null,deliveryPlan:duelInterception?.actorId===p.id?duelInterception:null})?
        {carryPhase:selectNativeOpenCarryPhase({playerSpeedMps:Math.hypot(p.vx,p.vy),ballSpeedMps:Math.hypot(realBallVelocity.x,realBallVelocity.y),ballGapM:Math.hypot(p.x-ball.x,p.y-ball.y)})}:{}),
+     ...(openCarryMotion[p.id]?.cycle?{carryCycle:openCarryMotion[p.id].cycle}:{}),
      target:Object.freeze({x:target.x,y:target.y}),
      speedMps:Math.hypot(p.vx,p.vy),
      blockedBy:p.blockedBy??null,

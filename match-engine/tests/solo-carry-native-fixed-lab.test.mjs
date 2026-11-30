@@ -829,7 +829,10 @@ test('ME-02 Moderate rolling-ball release uses common mirrored pursuit, not a to
    }
    const ball={x:player.x+dir*.65,y:0},velocity={x:dir*2.5,y:0};
    const shared=planNativeOpenCarryMotion({phase,player,ball,velocity,attackPolarity});
-   close(shared.target.x-ball.x,dir*sample(.65,2.5));close(shared.target.y,ball.y);
+   assert.equal(shared.cycle.phase,phase);close(shared.target.y,ball.y);
+   const archive=planNativeOpenCarryMotion({phase,player,ball,velocity,attackPolarity,historicalFixedCarry:true});
+   const archiveOffset=nativeCarryPursuitOffset({phase,configuration,player,ball,velocity,attackPolarity,historicalFixedCarry:true});
+   close(archive.target.x-ball.x,dir*archiveOffset);
   }
  }
 });

@@ -1,0 +1,88 @@
+// Shared open-space Carry controller: an approach to a physical strike,
+// a free rolling release, and an interception of the original ball.
+// No clock-driven kick, hidden possession, ball transform, synthetic event,
+// or alternate physics world. The native shoe bridge owns physical contact.
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const PROFILES=Object.freeze({
+ control:Object.freeze({pace:2.75,releaseGap:.66,strikeGap:.55,separationSpeed:.32,catchup:.35}),
+ moderate:Object.freeze({pace:3.85,releaseGap:.83,strikeGap:.59,separationSpeed:.65,catchup:.65}),
+ sprint:Object.freeze({pace:5.75,releaseGap:1.00,strikeGap:.62,separationSpeed:1.10,catchup:.90})
+});
+export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null}={}){
+ const profile=PROFILES[phase];
+ if(!profile||![configuration?.maxSpeedMps,configuration?.brakingMps2,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y,velocity?.x,velocity?.y,unit?.x,unit?.y].every(Number.isFinite)||configuration.brakingMps2<=0||
+  Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)throw new TypeError('Real carry geometry required');
+ const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
+ const forward=velocity.x*unit.x+velocity.y*unit.y,runner=player.vx*unit.x+player.vy*unit.y;
+ const gap=Math.hypot(dx,dy),pace=Math.min(configuration.maxSpeedMps,profile.pace);
+ const witnessed=Number.isSafeInteger(witnessTick)&&witnessTick>0?witnessTick:null;
+ const prior=previous?.phase===phase?previous:null;
+ const newTouch=witnessed!==null&&witnessed!==prior?.witnessTick;
+ const ballAhead=forward>.55&&ahead>0&&Math.abs(lateral)<.45;
+ const projected=ahead+Math.max(0,forward-runner)*.20;
+ // A witnessed touch starts release. A ball actually accelerating away
+ // after a strike attempt also cues safe running geometry, not possession.
+ let stage=prior?.stage??'acquire';
+ if(!ballAhead)stage='acquire';
+ else if(newTouch||(stage==='strike'&&forward-runner>.60&&ahead>.46))stage='release';
+ else if(stage==='release'){
+  if(ahead>=profile.releaseGap)stage='roll';
+  else if(forward<=runner+.12&&forward<=pace+.35)stage='intercept';
+ }else if(stage==='roll'&&forward<=pace+.20)stage='intercept';
+ else if(stage==='strike'&&gap>profile.strikeGap+.10)stage='intercept';
+ else if(stage==='acquire'&&ballAhead)stage='intercept';
+ if((stage==='release'||stage==='roll')&&(projected>1.08||Math.abs(lateral)>.38))stage='intercept';
+ const reachable=gap<=profile.strikeGap&&ahead>=.12&&Math.abs(lateral)<=.24&&
+  (forward<=.55||forward-runner<=.45);
+ if((stage==='acquire'||stage==='intercept')&&reachable)stage='strike';
+ let requestedSpeed;
+ if(stage==='release'){
+  // Let the ball get ahead without slowing a sprint to a walk.
+  requestedSpeed=clamp(forward-profile.separationSpeed,pace*.78,pace);
+ }else if(stage==='roll'){
+  requestedSpeed=clamp(forward+.35*(ahead-profile.releaseGap),pace*.78,configuration.maxSpeedMps);
+ }else if(stage==='intercept'||stage==='strike'){
+  // Approach the predicted intercept, not a fixed distance behind the ball.
+  const recovery=profile.catchup+Math.max(0,ahead-profile.releaseGap)*1.6;
+  requestedSpeed=forward>.55?Math.min(configuration.maxSpeedMps,Math.max(pace*.83,forward+recovery)):
+   Math.min(pace,Math.sqrt(2*configuration.brakingMps2*Math.max(.015,gap-.16)));
+ }else requestedSpeed=Math.min(pace,Math.sqrt(2*configuration.brakingMps2*Math.max(.015,gap-.16)));
+ if(!ballAhead&&ahead<.08)requestedSpeed=Math.min(pace,Math.sqrt(2*configuration.brakingMps2*gap));
+ // The canonical free mover uses a stopping-distance law. Supply a
+ // virtual target on the ball's intended line, not a velocity override.
+ const distance=requestedSpeed**2/(2*configuration.brakingMps2);
+ const offset=-ahead+Math.sqrt(Math.max(0,distance**2-lateral**2));
+ const target=ahead<.08?{x:ball.x,y:ball.y}:{x:ball.x+unit.x*offset,y:ball.y+unit.y*offset};
+ return Object.freeze({phase,stage,witnessTick:witnessed??prior?.witnessTick??null,
+  strikeReady:stage==='strike',requestedSpeedMps:requestedSpeed,releaseGapM:profile.releaseGap,
+  aheadM:ahead,relativeForwardMps:forward-runner,target:Object.freeze(target)});
+}
+
+// Foot intent is explicitly separate from the running gait. The support
+// boot cannot aim at the ball; one selected boot can approach it only in
+// the strike state. Physical Rapier START/END remains authoritative.
+export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,forwardOffsetM,cycle,foot=null,withdrawing=false}={}){
+ const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
+ const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*c+dy*s,lateral=-dx*s+dy*c;
+ const clearance=radiusM+profile.halfWidthM+profile.roundingM+.035;
+ const local=f=>({forward:(f.x-player.x)*c+(f.y-player.y)*s,side:-(f.x-player.x)*s+(f.y-player.y)*c});
+ const at=(f,forward,side)=>Object.freeze({...f,x:player.x+forward*c-side*s,y:player.y+forward*s+side*c});
+ const choose=foot??(Math.abs(lateral)>.045?(lateral>0?'left':'right'):
+  local(stance.left).forward>local(stance.right).forward?'left':'right');
+ const near=ahead>-.10&&ahead<.88&&Math.abs(lateral)<.38;
+ const strike=!withdrawing&&cycle.strikeReady&&ahead>=.12&&ahead<=.69&&Math.abs(lateral)<=.26;
+ const target=(name,sign)=>{
+  const f=stance[name],p=local(f);
+  if(strike&&name===choose){
+   const reach=forwardOffsetM+profile.halfLengthM+profile.roundingM+radiusM;
+   return at(f,clamp(ahead-reach+.015,-.09,.16),clamp(lateral,-.16,.16));
+  }
+  if(!near&&!withdrawing)return f;
+  const lane=clamp(lateral,-.10,.10)+sign*clearance;
+  const side=sign>0?Math.max(p.side,lane):Math.min(p.side,lane);
+  return at(f,Math.min(p.forward,withdrawing?-.08:strike?-.10:.015),clamp(side,-.32,.32));
+ };
+ return Object.freeze({left:target('left',1),right:target('right',-1),
+  selectedFoot:strike?choose:null,stage:withdrawing?'withdrawal':cycle.stage,
+  source:'shared-native-carry-cycle',realContactsOnly:true,physicsImposed:false});
+}
