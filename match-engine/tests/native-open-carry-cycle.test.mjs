@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {nativeReferenceCarryKinematics,planNativeOpenCarryMotion} from '../src/solo-carry-phases.mjs';
+import {keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
+import {nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion} from '../src/solo-carry-phases.mjs';
 
 test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
  for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
@@ -66,5 +66,68 @@ test('U-11 live shared movement uses cycle; historical fixed comparison has no n
   assert.equal(live.cycle.stage,'release');assert.equal(live.cycle.witnessTick,5);
   const historical=planNativeOpenCarryMotion({phase:'moderate',player,ball,velocity,historicalFixedCarry:true});
   assert.equal(historical.cycle,undefined);
+ }
+});
+
+
+test('U-12 pace transitions preserve the witnessed physical cycle and do not replay a touch',()=>{
+ for(const dir of [-1,1]){
+  const run=(phase,ahead,runner,forward,previous,witnessTick)=>planOpenCarryCycle({phase,configuration:nativeReferenceCarryKinematics(phase),
+   player:{x:dir*5,y:0,vx:dir*runner,vy:0},ball:{x:dir*(5+ahead),y:0},velocity:{x:dir*forward,y:0},unit:{x:dir,y:0},previous,witnessTick});
+  const release=run('control',.45,2,3,null,17);
+  const faster=run('moderate',.60,2.8,3.8,release,17);
+  assert.equal(faster.stage,'release');assert.equal(faster.witnessTick,17);
+  const missing=run('sprint',.65,4,5.4,faster,null);
+  assert.equal(missing.stage,'release');assert.equal(missing.witnessTick,17);
+  const roll=run('sprint',1.01,5.5,5.7,missing,17);
+  assert.equal(roll.stage,'roll');
+  const slower=run('moderate',.75,4,3.8,roll,17);
+  assert.equal(slower.stage,'intercept');assert.equal(slower.strikeReady,false);
+  const strike=run('moderate',.45,4,3,slower,17);
+  assert.equal(strike.stage,'strike');
+  const switchWhileStriking=run('sprint',.45,4,3,strike,17);
+  assert.equal(switchWhileStriking.stage,'strike');
+  assert.equal(run('sprint',.45,4,5,switchWhileStriking,31).stage,'release');
+ }
+});
+test('U-12 carry withdrawal survives a ground approach interruption but not unrelated actions',()=>{
+ const args={cycle:null,previousCycleActive:true,withdrawalPending:true,activeContact:false,movementKind:'approach-ball',grounded:true};
+ assert.equal(keepOpenCarryWithdrawal(args),true);
+ assert.equal(keepOpenCarryWithdrawal({...args,movementKind:'carry-ball'}),true);
+ assert.equal(keepOpenCarryWithdrawal({...args,withdrawalPending:false,activeContact:true}),true);
+ for(const kind of ['shot','pass-ball','press-ball','intercept-ball','getting-up','hold-pass-target',undefined])
+  assert.equal(keepOpenCarryWithdrawal({...args,movementKind:kind}),false);
+ assert.equal(keepOpenCarryWithdrawal({...args,grounded:false}),false);
+ assert.equal(keepOpenCarryWithdrawal({...args,previousCycleActive:false}),false);
+ assert.equal(keepOpenCarryWithdrawal({...args,withdrawalPending:false}),false);
+ assert.equal(keepOpenCarryWithdrawal({...args,cycle:{stage:'release'}}),true);
+});
+test('U-12 withdrawal retreats the previous physical shoe instead of advancing with the runner',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),player={x:2,y:3,facingRad};
+  const at=(f,l)=>({...player,x:player.x+f*c-l*s,y:player.y+f*s+l*c});
+  const stance={left:at(.03,.085),right:at(-.03,-.085)},profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+  const actualFeet={left:at(-.18,.05),right:at(-.20,-.08)};
+  const forward=f=>(f.x-player.x)*c+(f.y-player.y)*s;
+  const side=f=>-(f.x-player.x)*s+(f.y-player.y)*c;
+  const target=planOpenCarryShoeTargets({player,ball:at(.40,.04),stance,profile,radiusM:.11,forwardOffsetM:.22,
+   cycle:{stage:'strike',strikeReady:true},withdrawing:true,actualFeet});
+  assert.equal(target.selectedFoot,null);
+  assert.ok(forward(target.left)<=forward(actualFeet.left)-.04+1e-9);
+  assert.ok(forward(target.right)<=forward(actualFeet.right)-.04+1e-9);
+  assert.ok(side(target.left)>.20&&side(target.right)<-.17);
+ }
+});
+test('U-12 continuation pursues a loose rolling ball without granting possession or overriding a delivery',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const args={player:{team,x:dir*10,y:0,role:'outfield'},ball:{x:dir*11.2,y:0,z:.11},velocity:{x:dir*5.5,y:0,z:0},
+   control:{kind:'loose'},carryAllowed:true,previousCycle:{phase:'sprint',stage:'release',witnessTick:17}};
+  assert.equal(nativeLooseBallCarryIntent(args),true);
+  assert.equal(nativeLooseBallCarryIntent({...args,previousCycle:null}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,control:{kind:'loose',delivery:{}}}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,carryAllowed:false}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,ball:{...args.ball,z:.5}}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,opponent:{x:args.ball.x,y:0}}),false);
  }
 });

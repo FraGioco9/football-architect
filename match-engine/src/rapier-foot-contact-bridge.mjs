@@ -2,7 +2,7 @@
 // This module creates no world, assigns no player movement and never kicks.
 import {INITIAL_PLAYERS} from './player-movement.mjs';
 import {soloCarryPhaseConfiguration,SOLO_CARRY_PHASES} from './solo-carry-phases.mjs';
-import {planOpenCarryShoeTargets} from './native-open-carry-cycle.mjs';
+import {keepOpenCarryWithdrawal,planOpenCarryShoeTargets} from './native-open-carry-cycle.mjs';
 import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_FORWARD_OFFSET_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
@@ -768,8 +768,11 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      nativeStridePhases.set(p.id,gait.phaseRad);
     }else nativeStridePhases.delete(p.id);
     if(p.id===pairedCarryReadoutId)lastGaitFrequencyHz=gait?.frequencyHz??null;
-    const cycle=currentCarryCycle&&phase!==null?
-     playerFrame.smallSidedMovementDecisions?.find(d=>d.id===p.id&&d.tick===nextTick&&d.kind==='carry-ball')?.carryCycle??null:null;
+    const movement=playerFrame.smallSidedMovementDecisions?.find(d=>d.id===p.id&&d.tick===nextTick);
+    const cycle=currentCarryCycle&&phase!==null&&movement?.kind==='carry-ball'?movement.carryCycle??null:null;
+    const cycleRecovery=currentCarryCycle&&keepOpenCarryWithdrawal({cycle,previousCycleActive:pair.cycleActive,
+     withdrawalPending:pair.cycleWithdrawal,activeContact:pair.active.size>0,movementKind:movement?.kind,
+     grounded:preStepBall.position.z<=ballCollider.radius()+.12});
     const plantedStart=!cycle&&nativeCarryStartsWithNeutralStance(gait);
     const neutral=pairGeometry(p,plantedStart?null:gait,[...pair.active],preStepBall.position);
     let desired=neutral;
@@ -789,19 +792,22 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     }else pair.receivingSupportUntil=0;
     // Moderate recovery can otherwise re-enter with both shoes immediately
     // after an END while the real pads are still close to the sphere.
-    if(cycle){
+    if(cycleRecovery){
      const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
      const radius=ballCollider.radius(),feet=[actualShoeFeet[i],pair.actual];
      const position=preStepBall.position;
-     const ahead=(position.x-p.x)*Math.cos(p.facingRad)+(position.y-p.y)*Math.sin(p.facingRad);
+     const c=Math.cos(p.facingRad),s=Math.sin(p.facingRad);
+     const ahead=(position.x-p.x)*c+(position.y-p.y)*s;
+     const lateral=-(position.x-p.x)*s+(position.y-p.y)*c;
      if(pair.active.size>0)pair.cycleWithdrawal=true;
      if(pair.cycleWithdrawal&&pair.active.size===0&&
       (nativeCarryShoesOutsideBallLane(feet,p,position,profile,radius)||
-       ahead>.80&&nativeCarryShoesClearOfBall(feet,position,profile,radius)))
+       (ahead>.80||ahead<-.10||Math.abs(lateral)>.38)&&nativeCarryShoesClearOfBall(feet,position,profile,radius)))
       pair.cycleWithdrawal=false;
-     if(pair.cycleWithdrawal||!cycle.strikeReady)pair.cycleFoot=null;
+     if(pair.cycleWithdrawal||!cycle?.strikeReady)pair.cycleFoot=null;
      desired=planOpenCarryShoeTargets({player:p,ball:position,stance:desired,profile,radiusM:radius,
-      forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,cycle,foot:pair.cycleFoot,withdrawing:pair.cycleWithdrawal});
+      forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,cycle:cycle??{stage:'release',strikeReady:false},foot:pair.cycleFoot,
+      withdrawing:pair.cycleWithdrawal,actualFeet:{left:feet[0],right:feet[1]}});
      pair.cycleFoot=desired.selectedFoot;
      pair.cycleActive=true;
      pair.moderateReleasePending=false;pair.sprintReleasePending=false;
@@ -836,7 +842,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     // intent, but retain the 7 m/s total native shoe continuity limit.
     const carryApproach=(target,previous,foot)=>{
      const bounded=clampActualFoot(recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous),previous);
-     return currentCarryCycle&&!recovering&&(cycle?
+     return currentCarryCycle&&!recovering&&(cycleRecovery?
       desired.selectedFoot===foot&&!pair.cycleWithdrawal:phase==='sprint')?
       nativeSprintShoeApproachTarget(bounded,previous,preStepBall,p.id===carryReadoutId?soloShoeProfile:baseShoeProfile,ballCollider.radius()):bounded;
     };
@@ -927,6 +933,9 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    if(transition.actorEnded){ended.add(id);next.delete(id);}
    pair.activeTicks=events.next.size?(pair.active.size?pair.activeTicks+1:1):0;
    pair.active=events.next;
+   // Capture even a START and END within one native world step. Keep the
+   // withdrawal latch until real END and geometric clearance are observed.
+   if(pair.cycleActive&&events.starts.size>0)pair.cycleWithdrawal=true;
    if(id===pairedCarryReadoutId||events.next.size||events.starts.size||events.ends.size){
     const foot=transition.exclusivePhysicalStart?[...events.starts][0]:null;
     const leftIndex=initialPlayers.findIndex(p=>p.id===id);

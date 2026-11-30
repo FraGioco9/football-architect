@@ -16,7 +16,9 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  const forward=velocity.x*unit.x+velocity.y*unit.y,runner=player.vx*unit.x+player.vy*unit.y;
  const gap=Math.hypot(dx,dy),pace=Math.min(configuration.maxSpeedMps,profile.pace);
  const witnessed=Number.isSafeInteger(witnessTick)&&witnessTick>0?witnessTick:null;
- const prior=previous?.phase===phase?previous:null;
+ // A change of pace is not a new physical touch. Carry ownership of
+ // the ongoing release/intercept and its authenticated witness across phases.
+ const prior=PROFILES[previous?.phase]?previous:null;
  const newTouch=witnessed!==null&&witnessed!==prior?.witnessTick;
  const ballAhead=forward>.55&&ahead>0&&Math.abs(lateral)<.45;
  const projected=ahead+Math.max(0,forward-runner)*.20;
@@ -58,10 +60,18 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
   aheadM:ahead,relativeForwardMps:forward-runner,target:Object.freeze(target)});
 }
 
+// A temporary loss of the Carry movement proposal must not abandon an
+// unfinished physical withdrawal during an ordinary ground-ball approach.
+// A different action (shot, pass, defensive intervention) retains priority.
+export function keepOpenCarryWithdrawal({cycle,previousCycleActive,withdrawalPending,activeContact,movementKind,grounded}={}){
+ return !!cycle||!!(grounded&&previousCycleActive&&(withdrawalPending||activeContact)&&
+  (movementKind==='carry-ball'||movementKind==='approach-ball'));
+}
+
 // Foot intent is explicitly separate from the running gait. The support
 // boot cannot aim at the ball; one selected boot can approach it only in
 // the strike state. Physical Rapier START/END remains authoritative.
-export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,forwardOffsetM,cycle,foot=null,withdrawing=false}={}){
+export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,forwardOffsetM,cycle,foot=null,withdrawing=false,actualFeet=null}={}){
  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
  const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*c+dy*s,lateral=-dx*s+dy*c;
  const clearance=radiusM+profile.halfWidthM+profile.roundingM+.035;
@@ -78,8 +88,17 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
    return at(f,clamp(ahead-reach+.015,-.09,.16),clamp(lateral,-.16,.16));
   }
   if(!near&&!withdrawing)return f;
-  const lane=clamp(lateral,-.10,.10)+sign*clearance;
+  const lane=(withdrawing?lateral:clamp(lateral,-.10,.10))+sign*clearance;
   const side=sign>0?Math.max(p.side,lane):Math.min(p.side,lane);
+  if(withdrawing&&actualFeet?.[name]){
+   // Work from the actual previous collider, not the advancing player's
+   // nominal stance. Moving a 'rearward' target with a fast runner can
+   // otherwise continue to drive the ball forward for many solver steps.
+   const prior=actualFeet[name],delta=prior.facingRad-player.facingRad;
+   const previousProxyForward=local(prior).forward+forwardOffsetM*Math.cos(delta);
+   const retreat=previousProxyForward-forwardOffsetM-.04;
+   return at(f,Math.min(p.forward,-.08,retreat),clamp(side,-.42,.42));
+  }
   return at(f,Math.min(p.forward,withdrawing?-.08:strike?-.10:.015),clamp(side,-.32,.32));
  };
  return Object.freeze({left:target('left',1),right:target('right',-1),

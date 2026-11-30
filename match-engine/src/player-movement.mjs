@@ -2769,7 +2769,8 @@ export function createPlayerMovement(options={}){
    for(const p of activePlayers){
     const kind=collectiveApproaches[p.id]?.kind;
     const acquire=kind==='approach-ball'&&nativeLooseBallCarryIntent({player:p,ball:ballPosition,velocity:realBallVelocity,
-     opponent:nearestNativeCarryOpponent(p,ball,activePlayers),control:collectiveControl,attackPolarity,carryAllowed:defensiveMask.includes('carry'),shotAllowed:defensiveMask.includes('shot')});
+     opponent:nearestNativeCarryOpponent(p,ball,activePlayers),control:collectiveControl,attackPolarity,carryAllowed:defensiveMask.includes('carry'),shotAllowed:defensiveMask.includes('shot'),
+     previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null});
     if(!nativeCarryMotionHasPriority({movementKind:acquire?'carry-ball':kind,restartPlacement,
      recoveryLocked:isNativeRecoveryLocked(collectiveControl,p.id,tick+1),balance:nativeBalance[p.id],
      slide:nativeSlides[p.id],shoulder:nativeShoulders[p.id],deliveryPlan:nativeDeliveryPlans[p.id]}))continue;
