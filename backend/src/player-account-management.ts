@@ -58,9 +58,10 @@ export async function deletePlayerAccount(db:Database,session:Identity,body:unkn
  if(linked)throw new ApiError(409,'admin_transfer_required');
  const changes=await db.batch([
   abortUnless(db,"SELECT 1 FROM player_accounts a JOIN player_sessions s ON s.account_id=a.id WHERE a.id=? AND a.password_verifier=? AND a.status='active' AND a.email_verified_at IS NOT NULL AND s.token_digest=? AND s.credential_version=a.credential_version AND s.created_at>0 AND s.created_at<=? AND s.last_seen_at>=s.created_at AND s.last_seen_at<=? AND s.last_seen_at>? AND s.expires_at>? AND s.expires_at<=s.created_at+2592000 AND NOT EXISTS(SELECT 1 FROM player_admin_operator_links WHERE player_account_id=a.id)",[session.actor.id,account.password_verifier,session.digest,now,now,now-604800,now]),
-  db.prepare("DELETE FROM player_accounts WHERE id=? AND password_verifier=? AND status='active'").bind(session.actor.id,account.password_verifier)
+  db.prepare("DELETE FROM player_accounts WHERE id=? AND password_verifier=? AND status='active' RETURNING 1 AS deleted").bind(session.actor.id,account.password_verifier)
  ]);
- if(changes[1].meta.changes!==1)throw new ApiError(409,'account_changed');
+ // D1 changes can include trigger and FK cascade writes. Count only the deleted account.
+ if(changes[1].results.length!==1||changes[1].results[0]?.deleted!==1)throw new ApiError(409,'account_changed');
  return {deleted:true};
 }
 
@@ -80,9 +81,10 @@ export async function updatePlayerProfile(db:Database,session:Identity,input:unk
    AND EXISTS(SELECT 1 FROM player_sessions s WHERE s.account_id=a.id AND s.token_digest=?
     AND s.credential_version=a.credential_version AND s.expires_at>? AND s.last_seen_at>?)
    AND NOT EXISTS(SELECT 1 FROM player_accounts WHERE id<>a.id AND username=? COLLATE NOCASE)
+   AND NOT EXISTS(SELECT 1 FROM retired_usernames WHERE username=? COLLATE NOCASE)
   RETURNING username,nationality,city`)
   .bind(Number(hasUsername),profile.username,Number(keys.includes('nationality')),profile.nationality,
-   Number(keys.includes('city')),profile.city,now,session.actor.id,session.digest,now,now-604800,profile.username)
+   Number(keys.includes('city')),profile.city,now,session.actor.id,session.digest,now,now-604800,profile.username,profile.username)
   .first<{username:string|null;nationality:string|null;city:string|null}>();
  if(!updated)throw new ApiError(409,'profile_unavailable');
  return {profile:updated};

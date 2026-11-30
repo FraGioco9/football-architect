@@ -181,3 +181,46 @@ it('updates profile data and changes login email only after both addresses confi
  expect((await send('/api/player/login',{email:oldEmail,password},config)).status).toBe(401);
  expect((await send('/api/player/login',{email:newEmail,password},config)).status).toBe(200);
 });
+
+// #858: actual authenticated API writes and registration.
+it('permanently retires verified usernames and arbitrates concurrent claims',async()=>{
+ const tokens=new Map<string,string>();
+ const config={...base,PLAYER_VERIFICATION_DELIVERY:async(email:string,token:string)=>{tokens.set(email,token)}};
+ async function account(email:string,username:string){
+  expect((await send('/api/player/register',{email,password,username},config)).status).toBe(202);
+  expect((await send('/api/player/verify-email',{token:tokens.get(email)},config)).status).toBe(200);
+  const signed=await send('/api/player/login',{email,password},config);
+  expect(signed.status).toBe(200);
+  const cookie=signed.headers.get('set-cookie')!.split(';')[0],{csrfToken}=await signed.json() as {csrfToken:string};
+  return (path:string,body:unknown)=>worker.fetch(new Request(origin+'/api/player/account/'+path,{
+   method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify(body)
+  }),config);
+ }
+ const first=await account('retire-first@example.invalid','Original858');
+ const second=await account('retire-second@example.invalid','Other858');
+ const read=(username:string)=>worker.fetch(new Request(origin+'/api/profiles/'+username),config);
+ const initial=await read('original858');
+ expect(initial.status).toBe(200);expect(await initial.json()).toEqual({username:'Original858'});
+ expect((await first('profile',{username:'ORIGINAL858'})).status).toBe(200);
+ expect(await (await read('original858')).json()).toEqual({username:'ORIGINAL858'});
+ expect((await first('profile',{username:'Renamed858'})).status).toBe(200);
+ for(const old of ['Original858','ORIGINAL858','original858']){
+  const missing=await read(old);expect(missing.status).toBe(404);expect(missing.headers.get('location')).toBeNull();
+ }
+ expect((await first('profile',{username:'Original858'})).status).toBe(409);
+ expect((await second('profile',{username:'original858'})).status).toBe(409);
+ expect((await send('/api/player/register',{email:'retire-new@example.invalid',password,username:'ORIGINAL858'},config)).status).toBe(409);
+ const race=await Promise.all([first('profile',{username:'Race858'}),second('profile',{username:'race858'})]);
+ expect(race.map(r=>r.status).sort()).toEqual([200,409]);
+ const winner=race[0].status===200?first:second;
+ expect((await winner('profile',{username:'Final858'})).status).toBe(200);
+ expect((await read('race858')).status).toBe(404);
+ expect(await (await read('final858')).json()).toEqual({username:'Final858'});
+ const deletion=await winner('delete',{password,confirmation:'DELETE MY ACCOUNT'});
+ const deletedBody=await deletion.json();
+ expect(deletion.status,JSON.stringify(deletedBody)).toBe(200);
+ expect(deletedBody).toEqual({deleted:true});
+ expect(await db.prepare("SELECT username FROM retired_usernames WHERE username='Final858'").first()).toEqual({username:'final858'});
+ expect((await read('Final858')).status).toBe(404);
+ expect((await send('/api/player/register',{email:'retire-deleted@example.invalid',password,username:'final858'},config)).status).toBe(409);
+});
