@@ -1074,7 +1074,7 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
    const samples=[],cycles=[],touches=[],starts=new Set(),confirmed=new Set(),cycleStages={};
    const contactAudit=createCarryContactEpisodeAudit(shotSide);
    let pre=lab.snapshot(),preSpin=lab.angularVelocity(),cycle=null,previousControl=null,windowSpeed=0,windowGap=0,windowTicks=0,windowTouches=0;
-   const rollingEvidence=[];
+   const rollingEvidence=[];let rollingMoments=0;
    for(let k=1;k<=600;k++){
     const before=pre.observedMovementPlayers.find(p=>p.id===id),f=lab.step(),actor=f.observedMovementPlayers.find(p=>p.id===id);
     contactAudit.observe(f);
@@ -1107,6 +1107,13 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
      confirmed.add(key);
      const impulse=e.source==='native-solver-contact'?null:f.action?.impulseNs;
      const touch={tick:k,startTick:key,source:e.source??'applied',ballForwardBefore:dir*pre.ball.velocity.x,ballForwardAfter:ballForward,playerSpeed:speed,gap,ahead,netForwardDelta,addedImpulseNs:impulse?Math.hypot(impulse.x,impulse.y,impulse.z):null,rollingSpin:f.action?.tick===k?f.action.nativeCarrySpin??null:null};
+     if(touch.rollingSpin){
+      const spinEvidence=touch.rollingSpin;
+      assert.equal(f.action.nativeShoeContactVerified,true);assert.equal(f.action.actualPhysicsImpulseApplied,true);
+      assert.equal(spinEvidence.nativeContactOnly,true);assert.ok(spinEvidence.effectiveLeverArmM<=.5*BALL_RADIUS+1e-10);
+      assert.ok(Math.hypot(spinEvidence.torqueImpulseNms.x,spinEvidence.torqueImpulseNms.y)<=.5*BALL_RADIUS*touch.addedImpulseNs+1e-10);
+      assert.deepEqual(spin,spinEvidence.realPostAngularVelocity);rollingMoments++;
+     }
      touches.push({...touch,forwardSpinSpeedBeforeMps:dir*preSpin.y*BALL_RADIUS,forwardSpinSpeedAfterMps:forwardSpinSpeed,forwardSlipBeforeMps:dir*(pre.ball.velocity.x-preSpin.y*BALL_RADIUS),forwardSlipAfterMps:forwardSlip});
      if(cycle){
       cycles.push({...cycle,endTick:k,intervalS:(k-cycle.startTick)/60,forwardTravelM:dir*(ball.x-cycle.startBallX),meanPlayerSpeed:cycle.playerSpeedSum/cycle.samples,meanReferenceRequest:cycle.requestedSamples?cycle.requestedSum/cycle.requestedSamples:null,forwardGapExcursionM:cycle.maxAheadM-cycle.minAheadM});
@@ -1127,6 +1134,7 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
     previousControl=control;pre=f;preSpin=spin;
    }
    assert.equal(rollingEvidence.length,600);
+   assert.ok(rollingMoments>0,'current native rolling Carry must exercise the same-contact angular moment');
    console.log('ME-02 U-26 actual rolling evidence '+JSON.stringify({phase,shotSide,variantIndex,columns:['tick','stage','playerSpeedMps','ballForwardMps','forwardSpinSurfaceMps','forwardSlipMps','ballCentreZ','ballVerticalMps','activeShoes','controlled','confirmedTouches'],rows:rollingEvidence}));
    assert.equal(pre.soloCarryMeasurements.effectiveCarryTouches,confirmed.size);
    assert.equal(pre.collectiveEffectiveCarryTouches,confirmed.size);

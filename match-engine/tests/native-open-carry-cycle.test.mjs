@@ -1,3 +1,4 @@
+import {planNativeCarryRollingTorque} from '../src/private-physical-action-executor.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
@@ -460,5 +461,30 @@ test('U-25 release preserves live forward separation instead of imposing a cruis
   const escaping=run(1.12,pace*.72,pace*.95,roll,null);
   assert.equal(escaping.stage,'intercept');
   assert.equal(escaping.strikeReady,false);
+ }
+});
+
+test('U-27 same-impulse rolling moment has a common bound for all bearings and strengths',()=>{
+ const radius=.11,mass=.43,inertia=2/3*mass*radius**2;
+ const base={position:{z:radius},principalInertia:{x:inertia,y:inertia,z:inertia},ballRadiusM:radius};
+ for(const j of [.25,1.10,1.50,2.55])for(const angle of [0,Math.PI,Math.PI/2,-Math.PI/2,.7,-2.1]){
+  const ux=Math.cos(angle),uy=Math.sin(angle);
+  const a={...base,impulseNs:{x:j*ux,y:j*uy,z:0},velocity:{x:5*ux,y:5*uy,z:0},angularVelocity:{x:-uy/radius,y:ux/radius,z:0}};
+  const p=planNativeCarryRollingTorque(a);
+  assert.ok(p&&p.effectiveLeverArmM<=.5*radius+1e-12);
+  const t=p.torqueImpulseNms,post={x:a.angularVelocity.x+t.x/inertia,y:a.angularVelocity.y+t.y/inertia};
+  const slip=5-radius*(ux*post.y-uy*post.x);
+  assert.ok(slip>=-1e-10&&slip<4);
+  assert.ok(Math.abs(t.x*ux+t.y*uy)<1e-10);
+  assert.equal(t.z,0);
+  assert.equal(planNativeCarryRollingTorque({...a,position:{z:radius+.1}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,velocity:{...a.velocity,z:1}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,impulseNs:{...a.impulseNs,z:.1}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,angularVelocity:{x:-uy*6/radius,y:ux*6/radius,z:0}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,velocity:{x:-ux,y:-uy,z:0}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,impulseNs:{x:0,y:0,z:0}}),null);
+  const near=planNativeCarryRollingTorque({...a,angularVelocity:{x:-uy*4.99/radius,y:ux*4.99/radius,z:0}});
+  assert.ok(near&&near.effectiveLeverArmM<p.effectiveLeverArmM);
+  assert.ok(Math.abs(Math.hypot(near.torqueImpulseNms.x,near.torqueImpulseNms.y)*radius/inertia-.01)<1e-10);
  }
 });

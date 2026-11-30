@@ -243,7 +243,7 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
    magnitudeNs:magnitude,desiredVelocity:Object.freeze({x:unit.x*proposal.controlledTargetSpeedMps,y:unit.y*proposal.controlledTargetSpeedMps}),
    targetY:defender===null?b.y:0,bypassSide:0,defenderAheadM:null,pressure:0,shieldingIntent:false,fromLiveOpponent:false,
    soloCarry:false,fromLiveBallVelocity:true,genuineRapierShoeStartRequired:true,decisionOnly:true,officialPossession:false,officialMatchAction:false,
-   carryPhase:selected,phaseProposal:proposal});
+   carryPhase:selected,phaseProposal:proposal,...(!historicalFixedCarry&&!compactCarry?{rollingContact:true}:{})});
  }
  const tieSide=b.y>0?-1:1,maxImpulseNs=defender===null?0.42:0.30;
  const dir=attackDirection(attackingSide,attackPolarity);

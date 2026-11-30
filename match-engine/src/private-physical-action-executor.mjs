@@ -19,6 +19,29 @@ import {choosePhysicalReceiverSecondTouch}
  from './physical-receiver-choice-m27.mjs';
 import {calculatePhysicalReceiverReleaseTap} from './physical-receiver-tap-m30.mjs';
 
+// The moment of the same authenticated linear impulse, not a second kick.
+// Half-radius effective upper-foot lever is a provisional common contact
+// model, capped by actual post-linear-impulse slip. No phase coefficients.
+export function planNativeCarryRollingTorque({impulseNs,position,velocity,angularVelocity,principalInertia,ballRadiusM}={}){
+ if(![impulseNs?.x,impulseNs?.y,impulseNs?.z,position?.z,velocity?.x,velocity?.y,velocity?.z,
+  angularVelocity?.x,angularVelocity?.y,principalInertia?.x,principalInertia?.y,ballRadiusM].every(Number.isFinite)||
+  ballRadiusM<=0||principalInertia.x<=0||principalInertia.y<=0||
+  Math.abs(position.z-ballRadiusM)>.02||Math.abs(velocity.z)>.25||Math.abs(impulseNs.z)>1e-8)return null;
+ const j=Math.hypot(impulseNs.x,impulseNs.y);
+ if(j<=1e-8)return null;
+ const ux=impulseNs.x/j,uy=impulseNs.y/j;
+ const forward=ux*velocity.x+uy*velocity.y;
+ if(forward<=0)return null;
+ const slip=forward-ballRadiusM*(ux*angularVelocity.y-uy*angularVelocity.x);
+ if(slip<=1e-8)return null;
+ const inverseInertia=uy*uy/principalInertia.x+ux*ux/principalInertia.y;
+ const magnitude=Math.min(.5*ballRadiusM*j,slip/(ballRadiusM*inverseInertia));
+ if(!Number.isFinite(magnitude)||magnitude<=1e-9)return null;
+ return Object.freeze({source:'shared-native-carry-rolling-contact-candidate',
+  torqueImpulseNms:Object.freeze({x:-uy*magnitude,y:ux*magnitude,z:0}),
+  preTorqueForwardSlipMps:slip,effectiveLeverArmM:magnitude/j});
+}
+
 // Ballistic initial impulse only. No steering, teleport or arrival guarantee.
 // Range, height and maximum impulse are bounded provisional physics values.
 export function calculateNativeLoftedPassImpulse({origin,velocity,target,massKg}={}){
@@ -549,7 +572,18 @@ export function createPrivatePhysicalActionExecutor({
     y:chosen.impulseNs.y*passCalibration.scale,z:0
    }):contact.nativePairedFeet!==undefined?chosen.impulseNs:nativeTune?.impulseNs??chosen.impulseNs;
    ballBody.applyImpulse(impulse,true);
-   let shotSpin=null;
+   let carrySpin=null;
+    if(chosen.action==='carry'&&contact.nativePairedFeet!==undefined&&
+       !nativeFixedCarryResearch&&chosen.decisionContext?.nativeCarryTouch?.rollingContact===true){
+     const before=Object.freeze({...ballBody.angvel()});
+     const plan=planNativeCarryRollingTorque({impulseNs:impulse,position:ballBody.translation(),
+      velocity:ballBody.linvel(),angularVelocity:before,principalInertia:ballBody.principalInertia(),ballRadiusM});
+     if(plan){
+      ballBody.applyTorqueImpulse(plan.torqueImpulseNms,true);
+      carrySpin=Object.freeze({...plan,realPreAngularVelocity:before,realPostAngularVelocity:Object.freeze({...ballBody.angvel()}),nativeContactOnly:true});
+     }
+    }
+    let shotSpin=null;
    if(shotCalibration?.targetAngularVelocity){
     const before=ballBody.angvel(),inertia=ballBody.principalInertia(),target=shotCalibration.targetAngularVelocity;
     const torque={x:(target.x-before.x)*inertia.x,y:(target.y-before.y)*inertia.y,z:(target.z-before.z)*inertia.z};
@@ -566,6 +600,7 @@ export function createPrivatePhysicalActionExecutor({
     ...(passCalibration?{isolatedGroundPassCalibration:passCalibration}:{}),
     ...(crossCalibration?{isolatedCrossCalibration:crossCalibration}:{}),
     ...(shotCalibration?{labShotCalibration:shotCalibration,labShotSpin:shotSpin}:{}),
+     ...(carrySpin?{nativeCarrySpin:carrySpin}:{}),
      ...(firstTimeShot&&shotCalibration?{firstTimeShotEvidence:Object.freeze({
       source:'first-time-native-shoe-v1',priorNativeBallVelocity:Object.freeze({...priorNativeBallVelocity}),
       postSolverVelocity:shotCalibration.preImpulseVelocity,
