@@ -270,7 +270,9 @@ test('Lab-first-paint script keeps canonical navigation logic except active DEV 
   assert.ok(adapted.includes("nav.querySelector('[data-me-dev-link]')"));
   assert.ok(adapted.includes("path==='/history'?nav.querySelector('[data-nav01-history]')"),
     'canonical History link from main must remain intact');
-  assert.equal(adapted.replace("const selected=path==='/dev/match-engine'?nav.querySelector('[data-me-dev-link]'):path==='/history'?","const selected=path==='/history'?"),original);
+  assert.ok(adapted.includes("path==='/transfers'?nav.querySelector('[data-shell-word=\"transfers\"]')"),
+    'canonical Transfers link must remain intact');
+  assert.equal(adapted.replace("const selected=path==='/dev/match-engine'?nav.querySelector('[data-me-dev-link]'):path==='/transfers'?","const selected=path==='/transfers'?"),original);
 });
 
 

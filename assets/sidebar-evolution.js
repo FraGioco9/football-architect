@@ -12,18 +12,34 @@ if(document.getElementById('shell-menu')){
  const sidebar=document.getElementById('shell-sidebar');
  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  if(sidebar){
+  const menu=document.getElementById('shell-menu'),close=sidebar.querySelector('.shell-close');
+  // Escape belongs to the modal drawer even if its first focus attempt ran
+  // before the formerly hidden surface had a rendered box. Catch it before
+  // unrelated page dropdown handlers; delegate closing to the existing owner.
+  window.addEventListener('keydown',event=>{
+   if(event.key!=='Escape'||!sidebar.hasAttribute('data-open')||!close)return;
+   event.preventDefault();event.stopPropagation();
+   document.documentElement.removeAttribute('data-shell-pointer-focus');
+   close.click();menu.focus({preventScroll:true});
+  },true);
+  const ensureDrawerFocus=()=>{
+   if(!sidebar.contains(document.activeElement))close?.focus({preventScroll:true});
+  };
   let firstFrame=0,secondFrame=0;
   const cancelEntrance=()=>{cancelAnimationFrame(firstFrame);cancelAnimationFrame(secondFrame);};
   const syncMotion=()=>{
    cancelEntrance();
    if(!sidebar.hasAttribute('data-open')){sidebar.removeAttribute('data-drawer-entered');return;}
-   if(reducedMotion.matches){sidebar.setAttribute('data-drawer-entered','');return;}
+   if(reducedMotion.matches){
+    sidebar.setAttribute('data-drawer-entered','');
+    sidebar.getBoundingClientRect();ensureDrawerFocus();return;
+   }
    sidebar.removeAttribute('data-drawer-entered');
    // Force the revealed off-screen geometry to resolve before the next paint.
-   sidebar.getBoundingClientRect();
+   sidebar.getBoundingClientRect();ensureDrawerFocus();
    firstFrame=requestAnimationFrame(()=>{
     secondFrame=requestAnimationFrame(()=>{
-     if(sidebar.hasAttribute('data-open'))sidebar.setAttribute('data-drawer-entered','');
+     if(sidebar.hasAttribute('data-open')){sidebar.setAttribute('data-drawer-entered','');ensureDrawerFocus();}
     });
    });
   };

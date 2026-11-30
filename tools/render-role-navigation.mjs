@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 const roleBootstrap=readFileSync(new URL('../assets/role-navigation.js',import.meta.url),'utf8').replace(/\r\n/g,'\n').trim();
 const roleTag='<script data-role-navigation-bootstrap>'+roleBootstrap+'</script>';
 const menuIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>';
-const transfers='<a class="fa-shell-link" href="/transfers" data-shell-word="transfers"><svg class="fa-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg><span>Transfers</span></a>';
+const transfers='<a class="fa-shell-link" href="/transfers" data-shell-word="transfers"><svg class="fa-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg><span>Transfers</span></a>';
 const accountIcon="<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><circle cx=\"12\" cy=\"9\" r=\"3\"/><path d=\"M5.7 18.8a6.5 6.5 0 0 1 12.6 0\"/>";
 export function renderRoleNavigation(html){
  // Keep the first-paint icon identical to the runtime Account icon.

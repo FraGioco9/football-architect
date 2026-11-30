@@ -5,6 +5,36 @@ const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
 const browser=await playwright[process.env.FA_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&process.env.FA_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const preview=createPreviewServer({subdomains:true,devPreview:false});
 let checks=0;
+// A document navigation may detach the source execution context before the
+// held destination responds (Chromium/WebKit). Capture source state in the
+// real click task, after the production handler, and again at pagehide.
+// Preserve the held HTTP request and independently assert the destination.
+async function recordNavigationSource(page,selector,key){
+ await page.evaluate(({selector,key})=>{
+  const target=document.querySelector(selector);
+  if(!target)throw Error('Missing source target '+selector);
+  const rect=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};
+  const capture=()=>{
+   const account=document.getElementById('app-nav-profile'),drawer=document.getElementById('shell-sidebar');
+   return {identity:account.dataset.shellIdentity,busy:account.getAttribute('aria-busy'),svg:account.querySelector('svg').innerHTML,
+    position:rect(account),search:rect(document.querySelector('.fa-shell-search')),
+    drawerOpen:drawer.hasAttribute('data-open'),workspaceInert:document.querySelector('.fa-shell-workspace').inert};
+  };
+  const frames=[];
+  const save=()=>sessionStorage.setItem(key,JSON.stringify(frames));
+  target.addEventListener('click',()=>{
+   frames.push(capture());
+   window.dispatchEvent(new Event('fa:navigation-change'));
+   frames.push(capture());save();
+  },{once:true});
+  window.addEventListener('pagehide',()=>{if(frames.length){frames.push(capture());save()}},{once:true});
+ },{selector,key});
+}
+async function navigationSourceFrames(page,key){
+ const frames=await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)||'[]'),key);
+ assert.ok(frames.length>=2,'Source click and navigation-change snapshots required');
+ return frames;
+}
 try{
  preview.listen(2000,'127.0.0.1');await once(preview,'listening');
  const labels={en:'Profile',de:'Profil',es:'Perfil',fr:'Profil',it:'Profilo'};
@@ -261,16 +291,14 @@ try{
   const link=page.locator('#app-nav-profile');await link.waitFor();
   assert.equal(await link.getAttribute('data-shell-identity'),'signin');
   const before=await link.boundingBox(),search=await page.locator('.fa-shell-search').boundingBox();
-  try{
-   await link.click({noWaitAfter:true});await requested;
-   assert.equal(await link.getAttribute('data-shell-identity'),'signin');
-   assert.equal(await link.getAttribute('aria-busy'),'true');
-   await page.evaluate(()=>window.dispatchEvent(new Event('fa:navigation-change')));
-   assert.equal(await link.getAttribute('data-shell-identity'),'signin');
-   assert.deepEqual(await link.boundingBox(),before);
-   assert.deepEqual(await page.locator('.fa-shell-search').boundingBox(),search);
-  }finally{releaseLogin()}
-  await page.waitForURL(url=>url.pathname==='/account/login');
+  await recordNavigationSource(page,'#app-nav-profile','qa:guest-source');
+  const click=link.click();
+  try{await Promise.race([requested,click.then(()=>requested)]);}finally{releaseLogin()}
+  await click;await page.waitForURL(url=>url.pathname==='/account/login');
+  for(const frame of await navigationSourceFrames(page,'qa:guest-source')){
+   assert.equal(frame.identity,'signin');assert.equal(frame.busy,'true');
+   assert.deepEqual(frame.position,before);assert.deepEqual(frame.search,search);
+  }
   assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
   await page.waitForLoadState('networkidle');
   await page.locator('#app-nav-profile').click();
@@ -297,14 +325,16 @@ try{
   assert.match(svg,/M9 5\.5V4\.5/);
   assert.equal(await link.locator('svg path').getAttribute('stroke-width'),'1.8');
   const position=await link.boundingBox();
+  await recordNavigationSource(page,'#app-nav-profile','qa:unknown-guest-source');
+  const click=link.click();
   try{
-   await link.click({noWaitAfter:true});await requested;
+   await Promise.race([requested,click.then(()=>requested)]);
    assert.deepEqual(api,[],'Sign in has no source session GET');
-   await page.evaluate(()=>window.dispatchEvent(new Event('fa:navigation-change')));
-   assert.equal(await link.locator('svg').innerHTML(),svg);
-   assert.deepEqual(await link.boundingBox(),position);
   }finally{releaseLogin()}
-  await page.waitForURL(url=>url.pathname==='/account/login');
+  await click;await page.waitForURL(url=>url.pathname==='/account/login');
+  for(const frame of await navigationSourceFrames(page,'qa:unknown-guest-source')){
+   assert.equal(frame.svg,svg);assert.deepEqual(frame.position,position);
+  }
   await page.waitForFunction(()=>document.readyState==='complete');
   await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/player/session').length===1);
   assert.deepEqual(api,['/account/login'],'one destination restore GET');
@@ -435,12 +465,13 @@ try{
   await guide.click();
   const popup=await popupPromise;
   try{await popup.waitForURL(url=>url.pathname==='/guide');assert.equal(new URL(page.url()).pathname,'/dashboard')}finally{await popup.close()}
-  try{
-   await page.locator('#app-nav-settings').click({noWaitAfter:true});await seen;
-   assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),'');
-   assert.equal(await page.locator('.fa-shell-workspace').evaluate(n=>n.inert),true);
-  }finally{unblock()}
-  await page.waitForURL('**/settings');
+  await recordNavigationSource(page,'#app-nav-settings','qa:drawer-source');
+  const click=page.locator('#app-nav-settings').click();
+  try{await Promise.race([seen,click.then(()=>seen)]);}finally{unblock()}
+  await click;await page.waitForURL('**/settings');
+  for(const frame of await navigationSourceFrames(page,'qa:drawer-source')){
+   assert.equal(frame.drawerOpen,true);assert.equal(frame.workspaceInert,true);
+  }
   await page.locator('#shell-menu').click();
   await page.locator('#app-nav-settings').click();
   assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null);

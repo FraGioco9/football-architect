@@ -37,8 +37,11 @@ test("HOME-01 uses canonical static pages rather than legacy hash routing", () =
     assert.ok(markup.includes('id="app-nav-settings" href="'+settingsLink+'"'));
     assert.doesNotMatch(markup, /#calendar|#settings|app-nav-general-title/);
     assert.doesNotMatch(markup, /class="app-continue"/);
-    assert.equal((markup.match(/aria-current="page"/g) || []).length,1);
-    assert.match(markup,new RegExp('id="app-nav-'+page+'"[^>]*aria-current="page"'));
+    // Inline first-paint code also references aria-current; count actual
+    // static elements, not the JavaScript string literals.
+    const staticMarkup=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+    assert.equal((staticMarkup.match(/<a\b[^>]*aria-current="page"[^>]*>/g) || []).length,1);
+    assert.match(staticMarkup,new RegExp('id="app-nav-'+page+'"[^>]*aria-current="page"'));
   }
   assert.doesNotMatch(js, /#calendar|#settings|hashchange|window\.location\.hash|location\.replace/);
   for(const route of ["calendar","settings","dashboard"])
