@@ -91,17 +91,48 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
   const lane=(withdrawing?lateral:clamp(lateral,-.10,.10))+sign*clearance;
   const side=sign>0?Math.max(p.side,lane):Math.min(p.side,lane);
   if(withdrawing&&actualFeet?.[name]){
-   // Work from the actual previous collider, not the advancing player's
-   // nominal stance. Moving a 'rearward' target with a fast runner can
-   // otherwise continue to drive the ball forward for many solver steps.
-   const prior=actualFeet[name],delta=prior.facingRad-player.facingRad;
-   const previousProxyForward=local(prior).forward+forwardOffsetM*Math.cos(delta);
-   const retreat=previousProxyForward-forwardOffsetM-.04;
-   return at(f,Math.min(p.forward,-.08,retreat),clamp(side,-.42,.42));
+   // Retreat away from the actual sphere, not blindly backwards along
+   // the runner's heading. A shoe ahead of a ball must never retreat
+   // through it. Keep the physical shoe orientation during nearby escape.
+   const prior=actualFeet[name],pc=Math.cos(prior.facingRad),ps=Math.sin(prior.facingRad);
+   const x=prior.x+forwardOffsetM*pc,y=prior.y+forwardOffsetM*ps;
+   const dx=x-ball.x,dy=y-ball.y,d=Math.hypot(dx,dy);
+   const envelope=radiusM+Math.hypot(profile.halfLengthM,profile.halfWidthM)+profile.roundingM+.035;
+   if(d<envelope){
+    const ux=d>1e-8?dx/d:-s*sign,uy=d>1e-8?dy/d:c*sign;
+    return Object.freeze({...prior,x:prior.x+.08*ux,y:prior.y+.08*uy});
+   }
+   // Once geometrically clear, recover the ordinary lateral running
+   // lane. The swept-step guard also protects this return trajectory.
+   return at(f,Math.min(p.forward,-.08),clamp(side,-.42,.42));
   }
   return at(f,Math.min(p.forward,withdrawing?-.08:strike?-.10:.015),clamp(side,-.32,.32));
  };
  return Object.freeze({left:target('left',1),right:target('right',-1),
   selectedFoot:strike?choose:null,stage:withdrawing?'withdrawal':cycle.stage,
   source:'shared-native-carry-cycle',realContactsOnly:true,physicsImposed:false});
+}
+
+// Bound a current open-carry shoe's real proxy trajectory in the ball's
+// radial frame. The support/withdrawing boot must not deliberately close
+// the gap; the selected strike boot may close at a bounded relative pace.
+// This limits only proposed shoe translation (not Rapier, ball or events).
+export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false}={}){
+ const center=f=>({x:f.x+forwardOffsetM*Math.cos(f.facingRad),y:f.y+forwardOffsetM*Math.sin(f.facingRad)});
+ const a=center(previous),z=center(desired),dx=ball.x-a.x,dy=ball.y-a.y,d=Math.hypot(dx,dy);
+ if(d<1e-8)return desired;
+ const ux=dx/d,uy=dy/d;
+ let sx=z.x-a.x,sy=z.y-a.y;
+ const radial=sx*ux+sy*uy,ballRadial=(velocity.x*ux+velocity.y*uy)/60;
+ const envelope=radiusM+Math.hypot(profile.halfLengthM,profile.halfWidthM)+profile.roundingM;
+ if(d-envelope>Math.hypot(sx,sy)+Math.hypot(velocity.x,velocity.y)/60+.025)return desired;
+ const cap=Math.max(0,ballRadial+(strike?2/60:0));
+ if(radial<=cap)return desired;
+ // Project to a tangent/outgoing trajectory; unlike scaling a closing
+ // vector to zero, this still allows a genuine lateral release step.
+ sx-=(radial-cap)*ux;sy-=(radial-cap)*uy;
+ const c=Math.cos(desired.facingRad),s=Math.sin(desired.facingRad);
+ const lateral=Math.abs(-sx*s+sy*c),length=Math.hypot(sx,sy);
+ const q=Math.min(1,(7/60-1e-6)/Math.max(length,1e-9),(1.6/60)/Math.max(lateral,1e-9));
+ return Object.freeze({...desired,x:a.x+q*sx-forwardOffsetM*c,y:a.y+q*sy-forwardOffsetM*s});
 }

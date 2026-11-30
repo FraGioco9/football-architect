@@ -2331,7 +2331,8 @@ export function createPlayerMovement(options={}){
     ballGapM:Math.hypot(ball.x-actor.x,ball.y-actor.y),
     lockedPhase:options.researchSoloCarryLockedPhase??null,
     playerAttributes:researchCarryAttributes,
-    historicalKinematics:options.researchHistoricalCarryMotion===true
+    historicalKinematics:options.researchHistoricalCarryMotion===true,
+    previousCycle:options.researchHistoricalCarryMotion===true?null:lastSmallSidedMovementDecisions.find(d=>d.id===actor.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null
    });
   }
   if(options.researchGoalkeeperSaveSide!==undefined&&(

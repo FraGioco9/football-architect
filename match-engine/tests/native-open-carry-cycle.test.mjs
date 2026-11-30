@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion} from '../src/solo-carry-phases.mjs';
+import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
+import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase} from '../src/solo-carry-phases.mjs';
 
 test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
  for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
@@ -113,8 +113,9 @@ test('U-12 withdrawal retreats the previous physical shoe instead of advancing w
   const target=planOpenCarryShoeTargets({player,ball:at(.40,.04),stance,profile,radiusM:.11,forwardOffsetM:.22,
    cycle:{stage:'strike',strikeReady:true},withdrawing:true,actualFeet});
   assert.equal(target.selectedFoot,null);
-  assert.ok(forward(target.left)<=forward(actualFeet.left)-.04+1e-9);
-  assert.ok(forward(target.right)<=forward(actualFeet.right)-.04+1e-9);
+  // Both starting shoes in this fixture are already outside the
+  // sphere envelope; their ordinary recovery can return to the lanes.
+  assert.ok(forward(target.left)<=-.08+1e-9&&forward(target.right)<=-.08+1e-9);
   assert.ok(side(target.left)>.20&&side(target.right)<-.17);
  }
 });
@@ -129,5 +130,47 @@ test('U-12 continuation pursues a loose rolling ball without granting possession
   assert.equal(nativeLooseBallCarryIntent({...args,carryAllowed:false}),false);
   assert.equal(nativeLooseBallCarryIntent({...args,ball:{...args.ball,z:.5}}),false);
   assert.equal(nativeLooseBallCarryIntent({...args,opponent:{x:args.ball.x,y:0}}),false);
+ }
+});
+
+
+test('U-13 withdrawal escapes radially even if the actual shoe is ahead of the ball',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),player={x:2,y:3,facingRad};
+  const at=(f,l)=>({...player,x:player.x+f*c-l*s,y:player.y+f*s+l*c});
+  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02},ball=at(.30,0),stance={left:at(.03,.085),right:at(-.03,-.085)};
+  for(const sign of [-1,1]){
+   const actualFeet={left:at(.08+sign*.12,.02),right:at(.08+sign*.12,-.02)};
+   const target=planOpenCarryShoeTargets({player,ball,stance,profile,radiusM:.11,forwardOffsetM:.22,cycle:{stage:'strike',strikeReady:true},withdrawing:true,actualFeet});
+   const distance=f=>Math.hypot(f.x+.22*c-ball.x,f.y+.22*s-ball.y);
+   for(const name of ['left','right'])assert.ok(distance(target[name])>distance(actualFeet[name])+.0799);
+   assert.equal(target.selectedFoot,null);
+  }
+ }
+});
+test('U-13 non-strike swept shoe path cannot close on a nearby stationary ball',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2])for(const direction of [-1,1]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),previous={x:2,y:3,facingRad};
+  const at=(f,l)=>({...previous,x:previous.x+f*c-l*s,y:previous.y+f*s+l*c});
+  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+  const ball=at(.22+direction*.22,0),desired=at(direction*.09,.02),args={previous,desired,ball,velocity:{x:0,y:0},profile,radiusM:.11,forwardOffsetM:.22};
+  const forward=f=>((f.x-previous.x)*c+(f.y-previous.y)*s)*direction;
+  const lateral=f=>-(f.x-previous.x)*s+(f.y-previous.y)*c;
+  const safe=boundOpenCarryShoeStep(args);
+  assert.ok(forward(safe)<=1e-9);assert.ok(lateral(safe)>.0199);
+  const strike=boundOpenCarryShoeStep({...args,strike:true});
+  assert.ok(forward(strike)<=2/60+1e-9&&forward(strike)>0);
+  assert.ok(Math.hypot(strike.x-previous.x,strike.y-previous.y)<=7/60);
+  const far=boundOpenCarryShoeStep({...args,ball:at(.22+direction*2,0)});assert.equal(far,desired);
+ }
+});
+test('U-13 witnessed rolling phase does not flicker on close contact geometry',()=>{
+ for(const phase of ['moderate','sprint']){
+  const speed=phase==='sprint'?3:1.6,ballSpeedMps=phase==='sprint'?2:1.2;
+  const input={previousPhase:phase,previousCycle:{phase,stage:'strike',witnessTick:17},playerSpeedMps:speed,ballSpeedMps,ballGapM:.29};
+  assert.equal(selectNativeOpenCarryPhase(input),phase);
+  assert.equal(advanceSoloCarryPhase({...input,tick:19}).phase,phase);
+  assert.equal(selectNativeOpenCarryPhase({...input,previousCycle:null}),phase==='sprint'?'moderate':'control');
+  assert.equal(selectNativeOpenCarryPhase({...input,playerSpeedMps:0,ballSpeedMps:0}),phase==='sprint'?'moderate':'control');
  }
 });

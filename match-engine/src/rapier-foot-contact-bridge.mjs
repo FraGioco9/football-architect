@@ -2,7 +2,7 @@
 // This module creates no world, assigns no player movement and never kicks.
 import {INITIAL_PLAYERS} from './player-movement.mjs';
 import {soloCarryPhaseConfiguration,SOLO_CARRY_PHASES} from './solo-carry-phases.mjs';
-import {keepOpenCarryWithdrawal,planOpenCarryShoeTargets} from './native-open-carry-cycle.mjs';
+import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryShoeTargets} from './native-open-carry-cycle.mjs';
 import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_FORWARD_OFFSET_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
@@ -842,9 +842,13 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     // intent, but retain the 7 m/s total native shoe continuity limit.
     const carryApproach=(target,previous,foot)=>{
      const bounded=clampActualFoot(recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous),previous);
-     return currentCarryCycle&&!recovering&&(cycleRecovery?
-      desired.selectedFoot===foot&&!pair.cycleWithdrawal:phase==='sprint')?
-      nativeSprintShoeApproachTarget(bounded,previous,preStepBall,p.id===carryReadoutId?soloShoeProfile:baseShoeProfile,ballCollider.radius()):bounded;
+     const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
+     if(currentCarryCycle&&!recovering&&cycleRecovery&&preStepBall.position.z<=ballCollider.radius()+.04)
+      return boundOpenCarryShoeStep({desired:bounded,previous,ball:preStepBall.position,velocity:preStepBall.velocity,
+       profile,radiusM:ballCollider.radius(),forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,
+       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal});
+     return currentCarryCycle&&!recovering&&!cycleRecovery&&phase==='sprint'?
+      nativeSprintShoeApproachTarget(bounded,previous,preStepBall,profile,ballCollider.radius()):bounded;
     };
     const right=carryApproach(rightTarget,pair.actual,'right');
     const pose=footProxyTransform(right);

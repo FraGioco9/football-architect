@@ -28,7 +28,7 @@ export function soloCarryPhaseConfiguration(phase){
  return profiles[phase];
 }
 export function advanceSoloCarryPhase({previousPhase='control',tick,
- playerSpeedMps,ballSpeedMps,ballGapM,lockedPhase=null,playerAttributes=null,historicalKinematics=false}={}){
+ playerSpeedMps,ballSpeedMps,ballGapM,lockedPhase=null,playerAttributes=null,historicalKinematics=false,previousCycle=null}={}){
  if(typeof historicalKinematics!=='boolean'||!SOLO_CARRY_PHASES.includes(previousPhase)||
     (lockedPhase!==null&&!SOLO_CARRY_PHASES.includes(lockedPhase))||
     (lockedPhase===null&&playerAttributes!==null)||
@@ -38,7 +38,7 @@ export function advanceSoloCarryPhase({previousPhase='control',tick,
   throw new TypeError('Solo Carry phase requires original nonnegative 60Hz speed/gap');
  // Locked research constrains the available pace; automatic movement shares
  // the same observed transition policy as continuing collective carry.
- const phase=lockedPhase??selectNativeOpenCarryPhase({previousPhase,playerSpeedMps,ballSpeedMps,ballGapM});
+ const phase=lockedPhase??selectNativeOpenCarryPhase({previousPhase,playerSpeedMps,ballSpeedMps,ballGapM,previousCycle:historicalKinematics?null:previousCycle});
  const attributeInputs=lockedPhase===null?null:
   playerAttributes===null?uniformSoloCarryAttributes(50):
    validateSoloCarryAttributes(playerAttributes);
@@ -64,7 +64,7 @@ const CARRY_TOUCH_PROFILES=Object.freeze({
   spacingTicks:82})
 });
 
-export function selectNativeOpenCarryPhase({playerSpeedMps,ballSpeedMps,ballGapM,previousPhase=null}={}){
+export function selectNativeOpenCarryPhase({playerSpeedMps,ballSpeedMps,ballGapM,previousPhase=null,previousCycle=null}={}){
  if(![playerSpeedMps,ballSpeedMps,ballGapM].every(n=>Number.isFinite(n)&&n>=0)||
     previousPhase!==null&&!SOLO_CARRY_PHASES.includes(previousPhase))throw new TypeError('Observed carry phase geometry required');
  const sprint=playerSpeedMps>=2.58&&ballSpeedMps>=2.20&&ballGapM>=0.46;
@@ -72,6 +72,14 @@ export function selectNativeOpenCarryPhase({playerSpeedMps,ballSpeedMps,ballGapM
  // A newly selected carry may already be at speed; only consecutive
  // same-actor carry decisions inherit the preceding phase.
  if(previousPhase===null)return sprint?'sprint':moderate?'moderate':'control';
+ // Within the same witnessed rolling episode, a momentarily close
+ // ball at the strike/release boundary is not a reduction in running
+ // pace. Retain the previous phase only while both live speeds remain
+ // above the existing hysteresis floors and the ball remains reachable.
+ const continuing=previousCycle?.phase===previousPhase&&Number.isSafeInteger(previousCycle.witnessTick)&&
+  ['release','roll','intercept','strike'].includes(previousCycle.stage)&&ballGapM<=1.35;
+ if(continuing&&previousPhase==='sprint'&&playerSpeedMps>=2.45&&ballSpeedMps>=1.75)return 'sprint';
+ if(continuing&&previousPhase==='moderate'&&playerSpeedMps>=1&&ballSpeedMps>=.55&&!sprint)return 'moderate';
  if(previousPhase==='control')return moderate?'moderate':'control';
  if(previousPhase==='moderate')return playerSpeedMps<1.0||ballSpeedMps<0.55||ballGapM<0.31?'control':sprint?'sprint':'moderate';
  return playerSpeedMps<2.45||ballSpeedMps<1.75||ballGapM<0.38?'moderate':'sprint';
@@ -194,7 +202,7 @@ export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null
 }
 export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null}={}){
  if(!player||!hasNativeOpenCarrySpace(ball,opponent))return null;
- const selected=phase??selectNativeOpenCarryPhase({previousPhase,playerSpeedMps:Math.hypot(player.vx,player.vy),
+ const selected=phase??selectNativeOpenCarryPhase({previousPhase,previousCycle:historicalFixedCarry?null:previousCycle,playerSpeedMps:Math.hypot(player.vx,player.vy),
   ballSpeedMps:Math.hypot(velocity.x,velocity.y),ballGapM:Math.hypot(player.x-ball.x,player.y-ball.y)});
  const configuration=nativeReferenceCarryKinematics(selected,playerAttributes);
  const dir=attackDirection(player.team,attackPolarity);
