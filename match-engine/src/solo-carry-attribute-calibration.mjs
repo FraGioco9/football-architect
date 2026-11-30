@@ -58,3 +58,19 @@ export function calibrateSoloCarryTouch(base,attributes){
    (1+0.20*speed+0.12*dribble+0.05*technique)
  });
 }
+
+// Current shared running response. Speed and Dribbling describe the
+// runner's physical capacity in every style; the style base describes
+// requested intensity. Keep the existing safety cap and reference-50
+// pace exactly. No touch-spacing or gap parameter depends on this input.
+// The reused coefficients are provisional hypotheses, not ME-07 calibration.
+export function calibrateNativeCarryRunning(base,attributes){
+ const a=validateSoloCarryAttributes(attributes);
+ const speed=relative(a.speed),dribble=relative(a.dribbling);
+ return Object.freeze({
+  maxSpeedMps:Math.min(7,base.maxSpeedMps*(1+.27*speed+.04*dribble)),
+  accelerationMps2:base.accelerationMps2*(1+.12*speed+.26*dribble),
+  brakingMps2:base.brakingMps2*(1+.20*dribble),
+  ballTargetOffsetM:Math.min(-.12,base.ballTargetOffsetM)
+ });
+}

@@ -1,7 +1,7 @@
 // #628 solo Carry: evidence-only phase selection at fixed 60Hz.
 // No timed script, fake collision, possession, teleport or ball speed clamp.
 import {validateSoloCarryAttributes,uniformSoloCarryAttributes,
- calibrateSoloCarryKinematics,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
+ calibrateSoloCarryKinematics,calibrateNativeCarryRunning,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
 import {attackDirection,goalwardCarryUnit,nativeOpenCarryUnit,nativeCarryPursuitTarget,inNativeGroundShotRange} from './match-directions.mjs';
 import {planOpenCarryCycle} from './native-open-carry-cycle.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
@@ -28,8 +28,8 @@ export function soloCarryPhaseConfiguration(phase){
  return profiles[phase];
 }
 export function advanceSoloCarryPhase({previousPhase='control',tick,
- playerSpeedMps,ballSpeedMps,ballGapM,lockedPhase=null,playerAttributes=null,historicalKinematics=false,previousCycle=null}={}){
- if(typeof historicalKinematics!=='boolean'||!SOLO_CARRY_PHASES.includes(previousPhase)||
+ playerSpeedMps,ballSpeedMps,ballGapM,lockedPhase=null,playerAttributes=null,historicalKinematics=false,historicalFixedCarry=false,previousCycle=null}={}){
+ if(typeof historicalKinematics!=='boolean'||typeof historicalFixedCarry!=='boolean'||!SOLO_CARRY_PHASES.includes(previousPhase)||
     (lockedPhase!==null&&!SOLO_CARRY_PHASES.includes(lockedPhase))||
     (lockedPhase===null&&playerAttributes!==null)||
     !Number.isSafeInteger(tick)||tick<1||
@@ -42,7 +42,7 @@ export function advanceSoloCarryPhase({previousPhase='control',tick,
  const attributeInputs=lockedPhase===null?null:
   playerAttributes===null?uniformSoloCarryAttributes(50):
    validateSoloCarryAttributes(playerAttributes);
- const calibrated=historicalKinematics&&attributeInputs===null?profiles[phase]:nativeReferenceCarryKinematics(phase,attributeInputs??uniformSoloCarryAttributes(50));
+ const calibrated=historicalKinematics&&attributeInputs===null?profiles[phase]:nativeReferenceCarryKinematics(phase,attributeInputs??uniformSoloCarryAttributes(50),{historicalFixedCarry:historicalKinematics||historicalFixedCarry});
  return Object.freeze({
   tick,phase,previousPhase,changed:phase!==previousPhase,
   ...(lockedPhase!==null?{lockedPhase}:{}),
@@ -170,12 +170,13 @@ export function planNativeSprintRollingTorque({proposal,impulseNs,position,veloc
  return Object.freeze({source:'native-sprint-rolling-push-candidate',torqueImpulseNms:Object.freeze({x:0,y:direction*magnitude,z:0}),preTorqueForwardSlipMps:slipRadS*ballRadiusM,effectiveLeverArmM:magnitude/Math.abs(impulseNs.x)});
 }
 
-export function nativeReferenceCarryKinematics(phase,playerAttributes=uniformSoloCarryAttributes(50)){
- if(!SOLO_CARRY_PHASES.includes(phase))throw new TypeError('Unknown native Carry phase');
+export function nativeReferenceCarryKinematics(phase,playerAttributes=uniformSoloCarryAttributes(50),{historicalFixedCarry=false}={}){
+ if(typeof historicalFixedCarry!=='boolean'||!SOLO_CARRY_PHASES.includes(phase))throw new TypeError('Unknown native Carry phase');
  const override=phase==='moderate'?{maxSpeedMps:4.7,accelerationMps2:9,brakingMps2:11,ballTargetOffsetM:-0.30}:
   phase==='sprint'?{maxSpeedMps:7.0,accelerationMps2:14,brakingMps2:14,ballTargetOffsetM:-0.62}:null;
  const tuned=override===null?profiles[phase]:Object.freeze({...profiles[phase],...override});
- return Object.freeze({...tuned,...calibrateSoloCarryKinematics(tuned,playerAttributes)});
+ const running=historicalFixedCarry?calibrateSoloCarryKinematics(tuned,playerAttributes):calibrateNativeCarryRunning(tuned,playerAttributes);
+ return Object.freeze({...tuned,...running});
 }
 // Common conservative pressure boundary, candidate pending physical QA.
 export const NATIVE_OPEN_CARRY_GAP_M=6;
@@ -227,7 +228,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
  if(!player||!hasNativeOpenCarrySpace(ball,opponent))return null;
  const selected=phase??selectNativeOpenCarryPhase({previousPhase,previousCycle:historicalFixedCarry?null:previousCycle,playerSpeedMps:Math.hypot(player.vx,player.vy),
   ballSpeedMps:Math.hypot(velocity.x,velocity.y),ballGapM:Math.hypot(player.x-ball.x,player.y-ball.y)});
- const configuration=nativeReferenceCarryKinematics(selected,playerAttributes);
+ const configuration=nativeReferenceCarryKinematics(selected,playerAttributes,{historicalFixedCarry});
  const dir=attackDirection(player.team,attackPolarity);
  const unit=opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity);
  // Archived fixed research retains its original pursuit. All current

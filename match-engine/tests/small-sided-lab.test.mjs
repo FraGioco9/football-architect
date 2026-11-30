@@ -1375,6 +1375,7 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
  {timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  const samples=[],sprintContactRegressions=[];
+ let witnessedCarryChecks=0;
  for(let variantIndex=0;variantIndex<30;variantIndex++)
  for(const side of ['home','away']){
   const lab=createControlledActionLab(R,'carry-solo',{shotSide:side,
@@ -1384,7 +1385,13 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
    const phases=new Set();let transitions=0,latest=null;
    const contactAudit=createCarryContactEpisodeAudit(side);
    for(let tick=1;tick<=180;tick++){
+    const priorAction=latest?.action;
     const f=lab.step();latest=f;contactAudit.observe(f);
+    if(priorAction?.action==='carry'&&priorAction.playerId===side+'-10'&&priorAction.nativeShoeContactVerified===true&&priorAction.appliedByRapier===true&&priorAction.actualPhysicsImpulseApplied===true&&priorAction.decisionContext?.nativeCarryTouch?.phaseProposal){
+     const motion=f.smallSidedMovementDecisions.find(d=>d.id===side+'-10');
+     assert.equal(motion?.carryCycle?.witnessTick,priorAction.tick,'verified previous action must reach common automatic carry cycle');
+     witnessedCarryChecks++;
+    }
     const actor=f.observedMovementPlayers.find(p=>p.id===side+'-10');
     if(actor.blockedBy!==null)blockedTicks++;
     const speed=Math.hypot(f.ball.velocity.x,f.ball.velocity.y);
@@ -1457,6 +1464,7 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
    distinctTouchIntervals:distinctTouchIntervals.size,
    fastest:samples.toSorted((a,b)=>b.maxBallSpeedMps-a.maxBallSpeedMps).slice(0,5)})+'\\n');
  assert.equal(samples.length,60);
+ assert.ok(witnessedCarryChecks>0,'Automatic matrix must exercise genuine prior action handoff');
  assert.deepEqual(sprintContactRegressions,[],'U-06g certified Sprint contact release must not regress');
  assert.equal(blockedSamples,0,'Inactive canonical identities must never block solo Carry');
  assert.ok(sprintSamples>=45,'Sprint must emerge from genuine speed/gap cues in most variants');

@@ -58,3 +58,14 @@ export function createNativeCarryContactObserver(){
  }
  return Object.freeze({observe,snapshot:()=>events,clear:()=>{pending.clear();events=empty;}});
 }
+
+// Read the preceding authentic, applied Carry action as movement evidence.
+// This grants no contact, impulse, possession or action authority.
+export function nativeCarryActionWitnessTick(action,id,tick){
+ const proposal=action?.decisionContext?.nativeCarryTouch;
+ return Number.isSafeInteger(tick)&&tick>0&&typeof id==='string'&&
+  action?.tick===tick&&action.playerId===id&&action.action==='carry'&&
+  action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true&&
+  action.nativeShoeContactVerified===true&&proposal?.actorId===id&&
+  proposal.tick===tick&&phases.has(proposal.phaseProposal?.phase)?tick:null;
+}

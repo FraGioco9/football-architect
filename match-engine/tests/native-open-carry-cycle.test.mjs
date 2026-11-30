@@ -4,6 +4,8 @@ import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOp
 import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
+import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
+import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
 import {nativeCarryActionGeometry} from '../src/player-ball-uniform-autonomous-action.mjs';
 
 test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
@@ -350,6 +352,53 @@ test('U-21 witnessed rolling carry can choose a faster style without first openi
    assert.notEqual(selectNativeOpenCarryPhase({...input,ballGapM:.15}),phase);
    assert.notEqual(selectNativeOpenCarryPhase({...input,ballSpeedMps:0}),phase);
    assert.equal(advanceSoloCarryPhase({...input,tick:20,lockedPhase:previousPhase}).phase,previousPhase);
+  }
+ }
+});
+
+test('U-22 the same physical carry cycle receives the preceding verified action without collective control',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*attackPolarity,id=team+'-10',tick=17;
+  const proposal={actorId:id,tick,phaseProposal:{phase:'control'}};
+  const action={tick,playerId:id,action:'carry',appliedByRapier:true,actualPhysicsImpulseApplied:true,nativeShoeContactVerified:true,decisionContext:{nativeCarryTouch:proposal}};
+  const witness=nativeCarryActionWitnessTick(action,id,tick);
+  assert.equal(witness,tick);
+  for(const wrong of [{tick:16},{playerId:'other'},{action:'shot'},{appliedByRapier:false},{actualPhysicsImpulseApplied:false},{nativeShoeContactVerified:false},{decisionContext:{nativeCarryTouch:{...proposal,tick:16}}},{decisionContext:{nativeCarryTouch:{...proposal,actorId:'other'}}},{decisionContext:{nativeCarryTouch:{...proposal,phaseProposal:{phase:'other'}}}}])
+   assert.equal(nativeCarryActionWitnessTick({...action,...wrong},id,tick),null);
+  assert.equal(nativeCarryActionWitnessTick(null,id,tick),null);
+  const player={id,team,x:dir*5,y:0,vx:dir*1.8,vy:0},ball={x:dir*5.34,y:0,z:.11},velocity={x:dir*1.3,y:0,z:0};
+  const initial=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,phase:'control'});
+  const rolling=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,phase:'control',previousCycle:initial.cycle,witnessTick:witness});
+  assert.equal(rolling.cycle.witnessTick,tick);
+  const automatic=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,previousPhase:'control',previousCycle:rolling.cycle});
+  assert.equal(automatic.phase,'moderate');
+  assert.equal(automatic.cycle.witnessTick,tick);
+ }
+});
+
+test('U-22 shared running capacity depends on Speed and Dribbling without changing reference 50 or archived research',()=>{
+ const base=uniformSoloCarryAttributes(50);
+ for(const phase of ['control','moderate','sprint']){
+  const live=(a)=>nativeReferenceCarryKinematics(phase,a);
+  const archived=(a)=>nativeReferenceCarryKinematics(phase,a,{historicalFixedCarry:true});
+  assert.deepEqual(live(base),archived(base));
+  const slow=live({...base,speed:25}),fast=live({...base,speed:75});
+  const low=live({...base,dribbling:25}),high=live({...base,dribbling:75});
+  assert.ok(slow.maxSpeedMps<fast.maxSpeedMps&&slow.accelerationMps2<fast.accelerationMps2);
+  assert.ok(low.maxSpeedMps<high.maxSpeedMps&&low.accelerationMps2<high.accelerationMps2&&low.brakingMps2<high.brakingMps2);
+  assert.deepEqual(live({...base,agility:75,technique:75}),live(base));
+  assert.equal(low.ballTargetOffsetM,high.ballTargetOffsetM);
+  assert.ok(fast.maxSpeedMps<=7&&high.maxSpeedMps<=7);
+  const attrs=uniformSoloCarryAttributes(75);
+  const observed={previousPhase:phase,lockedPhase:phase,tick:1,playerSpeedMps:0,ballSpeedMps:0,ballGapM:.4,playerAttributes:attrs};
+  const fixed=advanceSoloCarryPhase(observed),old=advanceSoloCarryPhase({...observed,historicalFixedCarry:true});
+  for(const k of Object.keys(live(attrs))){
+   assert.equal(fixed[k],live(attrs)[k]);assert.equal(old[k],archived(attrs)[k]);
+  }
+  for(const team of ['home','away'])for(const attackPolarity of [-1,1]){
+   const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*5,y:0,vx:dir*2,vy:0},ball={x:dir*5.4,y:0,z:.11},velocity={x:dir*2,y:0,z:0};
+   assert.deepEqual(planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,phase,playerAttributes:attrs}).configuration,live(attrs));
+   assert.deepEqual(planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,phase,playerAttributes:attrs,historicalFixedCarry:true}).configuration,archived(attrs));
   }
  }
 });
