@@ -195,7 +195,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
     const sample=()=>({tick:el('tick').textContent,variation:el('me-inline-variant-display').textContent,
      label:el('preset-value').textContent,side:el('me-inline-side').value,
      metrics:Array.from(el('me-active-metrics').querySelectorAll('dd'),x=>x.textContent),
-     performed:Array.from(el('me-performed-rows').rows,x=>({player:x.dataset.player,tick:Number(x.dataset.tick),kind:x.dataset.action}))});
+     performed:Array.from(el('me-performed-rows').rows,x=>({player:x.dataset.player,tick:Number(x.dataset.tick),kind:x.dataset.action,label:x.cells[2].textContent}))});
     const transient=[],seen=new Map();let lastCount=0;
     for(let n=0;n<120;n++){
      el('step').click();
@@ -223,6 +223,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    assert.equal(Number(chosen.before.metrics[2]),carries.length,JSON.stringify(chosen));
    assert.equal(new Set(carries.map(e=>e.player+'|'+e.tick)).size,carries.length);
    assert.ok(carries.every(e=>e.player===side+'-10'&&Number.isInteger(e.tick)&&e.tick>0&&e.tick<=120));
+   assert.ok(carries.every(e=>e.label==='Carry · '+phase[0].toUpperCase()+phase.slice(1)),JSON.stringify(carries));
    assert.match(chosen.reset.tick,/^Tick 0 /);
    assert.equal(chosen.reset.performed.length,0);
    assert.equal(Number(chosen.reset.metrics[2]),0,JSON.stringify(chosen));

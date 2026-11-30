@@ -12,7 +12,7 @@ import {runSpinDecayDiagnostics} from '/__fa_match_engine__/spin-decay-qa.mjs';
 import {reviewSpinRetentionEvidence} from '/__fa_match_engine__/spin-retention-evidence.mjs';
 import {reviewLiftInputContributions} from '/__fa_match_engine__/lift-input-qa.mjs';
 import {runContactImpactDiagnostics} from '/__fa_match_engine__/contact-impact-qa.mjs';
-import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,resolveInlineActionLabOptions} from '/__fa_match_engine__/action-labs.mjs';
+import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,resolveInlineActionLabOptions,carryRunwayFinished} from '/__fa_match_engine__/action-labs.mjs';
 import {mountControlledMovementLabs,createControlledMovementLab} from '/__fa_match_engine__/movement-labs.mjs';
 import {SMALL_SIDED_VARIANT_COUNT} from '/__fa_match_engine__/small-sided-lab-scenarios.mjs';
 import {LAB_SHOT_PROFILES,LAB_SHOT_LABELS} from '/__fa_match_engine__/lab-shot-calibration.mjs';
@@ -370,9 +370,12 @@ function keeperSingleShotFinished(frame){
  return audit.shotTick!==null&&(
   (audit.reboundTick!==null&&frame.physicsTick-audit.reboundTick>=24)||frame.physicsTick-audit.shotTick>=240);
 }
+const carryExerciseFinished=frame=>!archiveMode&&activeScene?.kind==='action'&&carryRunwayFinished(frame);
+const carryCompleteMessage='Runway complete · Reset for another attempt';
 function advance() {
   if(activeLab){
     const old=activeLab.snapshot();
+    if(carryExerciseFinished(old)){playing=false;say(carryCompleteMessage);return;}
     if(activeScene.kind==='action'&&(old.refereeEvidence?.lastEvent||keeperSingleShotFinished(old))){
       playing=false;return;
     }
@@ -391,7 +394,9 @@ function advance() {
     physicsTickSnapshot=snapshot;
     history.push(snapshot);
     if(history.length>1400)history.shift();
-    if(keeperSingleShotFinished(observed)){
+    if(carryExerciseFinished(observed)){
+      playing=false;say(carryCompleteMessage);
+    }else if(keeperSingleShotFinished(observed)){
       playing=false;say('Exercise complete · Reset for another attempt');
     }else if(observed.keeperDive?.catchState?.active&&observed.keeperDive.catchState.confirmedTick!==null){
       playing=false;say('Ball held · Reset for another exercise');
@@ -411,6 +416,7 @@ function advance() {
 }
 function play() {
   if(playbackFailure){say(playbackFailure,true);return;}
+  if(carryExerciseFinished(activeLab?.snapshot())){playing=false;say(carryCompleteMessage);return;}
   if(activeScene?.kind==='action'&&(activeLab?.snapshot().refereeEvidence?.lastEvent||keeperSingleShotFinished(activeLab?.snapshot()))){
     playing=false;say('Exercise complete · Reset to retry');
     return;
@@ -2287,7 +2293,8 @@ byId('step').addEventListener('click', () => {
   if(playbackFailure){say(playbackFailure,true);return;}
   const before=physicsTickSnapshot?.tick;
   try{advance();render();}catch(error){reportPlaybackFailure(error);return;}
-  if(activeScene?.kind==='action'&&activeLab?.snapshot().refereeEvidence?.lastEvent)
+  if(carryExerciseFinished(activeLab?.snapshot()))say(carryCompleteMessage);
+  else if(activeScene?.kind==='action'&&activeLab?.snapshot().refereeEvidence?.lastEvent)
     say('Observed real full-ball crossing · dead ball · Reset to retry');
   else say(physicsTickSnapshot?.tick===before?
     'No additional physical tick · Reset to retry':

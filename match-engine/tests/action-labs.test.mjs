@@ -10,7 +10,7 @@ import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
 import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {createNativeCarryContactObserver} from '../src/native-carry-contact-events.mjs';
-import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch} from '../src/action-labs.mjs';
+import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
  const createControlledActionLab=(R,id,options={})=>createCurrentActionLab(R,id,{
   ...options,historicalEvidenceBaseline:!['shot-solo','pass-pair','cross-pair','carry-solo','dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].includes(id)
@@ -770,6 +770,31 @@ test('ME-02 Actions projection records every new native contact without inventin
  assert.deepEqual(rows({latestOrientedReception:{actorId:id,tick:tick-1,actualPhysicsImpulseApplied:true,nativeExclusiveShoeStart:true}}),[]);
  assert.deepEqual(rows({blockAudit:{blocked:true,actorId:other,contactTick:tick},starts:[other]}),[[other,'block']]);
  assert.deepEqual(rows({nativeKeeperStates:[{keeperId:other,distribution:{keeperId:other,tick,kind:'pass',appliedByRapier:true,actualPhysicsImpulseApplied:true,nativeGripReleased:true}}]}),[[other,'keeper-pass']]);
+});
+
+test('ME-02 Carry runway completion precedes canonical centre limit on both sides',()=>{
+ for(const shotSide of ['home','away']){
+  const dir=shotSide==='home'?1:-1,id=shotSide+'-10';
+  const f=(ballX,actorX,scenarioId='carry-solo',y=0)=>({scenarioId,shotSide,physicsTick:600,ball:{position:{x:dir*ballX,y}},observedMovementPlayers:[{id,x:dir*actorX}]});
+  assert.equal(carryRunwayFinished(f(50.49,49)),false);
+  assert.equal(carryRunwayFinished(f(50.5,49)),true);
+  assert.equal(carryRunwayFinished(f(49,50.5)),true);
+  assert.equal(carryRunwayFinished(f(51,50,'keeper-1v1')),false);
+  assert.equal(carryRunwayFinished(f(49,48,'carry-solo',34)),true);
+ }
+});
+
+test('ME-02 performed Carry labels reflect verified action phase and delayed START phase',()=>{
+ const id='home-10',tick=20;
+ const base={physicsTick:tick,starts:[],action:null,nativePairedFootEvidence:{},smallSidedMovementDecisions:[{id,tick,kind:'carry-ball',carryPhase:'sprint',originalCanonicalMover:true,readOnly:true}]};
+ for(const phase of ['control','moderate','sprint']){
+  const action={action:'carry',playerId:id,tick,appliedByRapier:true,actualPhysicsImpulseApplied:true,decisionContext:{nativeCarryTouch:{phaseProposal:{phase}}}};
+  const rows=projectPerformedLabActions({...base,action},[id]);
+  assert.equal(rows[0].carryPhase,phase);assert.equal(rows[0].label,'Carry · '+phase[0].toUpperCase()+phase.slice(1));
+ }
+ const delayed={id,kind:'carry',label:'Carry · Control',carryPhase:'control',tick,contactStartTick:tick-1,source:'native-solver-contact'};
+ const row=projectPerformedLabActions({...base,nativeCarryContactEvents:[delayed]},[id])[0];
+ assert.equal(row.carryPhase,'control');assert.equal(row.label,'Carry · Control');assert.equal(row.contactStartTick,tick-1);
 });
 
 test('ME-02 solver-only Carry requires current intent, exclusive START and measured force',()=>{

@@ -1,4 +1,4 @@
-import {observeSolverCarryTouch} from './native-carry-contact-events.mjs';
+import {observeSolverCarryTouch,observedCarryPhase,carryPhaseLabel} from './native-carry-contact-events.mjs';
 export {observeSolverCarryTouch};
 import {observeNativeAerialDuel} from './small-sided-native-body-guard.mjs';
 import {createDribbleShieldObserver,planDribbleDefender,resolveDuelActors} from './isolated-dribble-touches.mjs';
@@ -1731,6 +1731,16 @@ const performedActionLabels=Object.freeze({
 // Never assign actor-specific impulse from whole-ball velocity changes.
 
 
+// Finite straight-line Carry exercise: finish 2m before the goal line,
+// before the canonical mover's 52.06m centre bound reverses pursuit.
+// Observation only: no ball/player writes or official match event.
+export function carryRunwayFinished(frame){
+ if(frame?.scenarioId!=='carry-solo'||!['home','away'].includes(frame.shotSide)||!(frame.physicsTick>0))return false;
+ const dir=frame.shotSide==='home'?1:-1;
+ const ball=frame.ball?.position,actor=(frame.observedMovementPlayers??frame.players??[]).find(p=>p.id===frame.shotSide+'-10');
+ return dir*ball?.x>=50.5||dir*actor?.x>=50.5||Math.abs(ball?.y)>=33.89||Math.abs(ball?.x)>=52.39;
+}
+
 // Read-only current-tick projection for the modern Actions table.
 // Distinguish intentional effective touches from passive physical contacts.
 export function projectPerformedLabActions(frame,ids){
@@ -1740,6 +1750,7 @@ export function projectPerformedLabActions(frame,ids){
  if(action?.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true&&
     action.tick===tick&&ids.includes(action.playerId))
   events.push({id:action.playerId,kind:action.nativeVolley===true?'volley':action.passTarget?.deliveryProfile==='lofted'?'lofted-pass':action.nativeExclusiveHeadStart===true?'header-'+action.action:action.nativeExclusiveAerialControlStart===true?action.surface+'-control':action.action,
+   ...(action.action==='carry'?{carryPhase:action.decisionContext?.nativeCarryTouch?.phaseProposal?.phase??action.decisionContext?.nativeCarryTouch?.carryPhase??observedCarryPhase(frame,action.playerId)}:{}),
    label:action.nativeVolley===true?'Volley':action.passTarget?.deliveryProfile==='lofted'?(action.passTarget.loftedProfile==='switch'?'Switch of play':action.passTarget.loftedProfile==='short'?'Short lofted pass':'Lofted pass'):action.nativeExclusiveHeadStart===true?'Header · '+(performedActionLabels[action.action]??action.action):
     action.nativeExclusiveAerialControlStart===true?(action.surface==='chest'?'Chest control':'Aerial foot control'):performedActionLabels[action.action]??action.action});
  // First receiving contacts are actual native observations, not inferred
@@ -1768,7 +1779,7 @@ export function projectPerformedLabActions(frame,ids){
    const observed=events.find(e=>e.id===id&&['tackle','interception','carry'].includes(e.kind));
    if(observed?.kind==='tackle')observed.label=action.defensiveTarget?.intervention==='sliding-tackle'?'Sliding tackle contact':'Standing tackle attempt';
    else if(observed?.kind==='interception')observed.label='Interception contact';
-   else if(observed?.kind==='carry')observed.label='Carry';
+   else if(observed?.kind==='carry')observed.label=carryPhaseLabel(observed.carryPhase);
    // Passive contacts are projected once, for every LAB, below.
   }
   if(frame.defensiveSlide?.started&&frame.defensiveSlide.tick===tick)events.push({id:frame.defensiveSlide.actorId,kind:'sliding-tackle',label:'Sliding tackle attempt'});
@@ -1813,6 +1824,13 @@ export function projectPerformedLabActions(frame,ids){
  }
  for(const touch of frame.nativeCarryContactEvents??[]){
   if(touch.tick===tick&&!events.some(e=>e.id===touch.id&&e.kind==='carry'))events.push(touch);
+ }
+ // A delayed solver event retains its original START phase.
+ for(let i=0;i<events.length;i++){
+  const e=events[i];if(e.kind!=='carry')continue;
+  const phase=SOLO_CARRY_PHASES.includes(e.carryPhase)?e.carryPhase:null;
+  const shielding=e.label==='Carry · Shielding';
+  events[i]={...e,carryPhase:phase,label:carryPhaseLabel(phase)+(shielding?' · Shielding':'')};
  }
  const keys=new Set();
  return Object.freeze(events.filter(event=>{
