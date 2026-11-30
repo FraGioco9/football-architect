@@ -84,7 +84,7 @@ export function projectClubMemberships(payload,clubKey,season,world){
 // Validate all seasons in the batch before selecting the current one.
 export function projectClubHistoryOverviews(payload,clubKey,world){
  competitionIdsForClub(clubKey);
- if(!validPublicWorld(world)||world.seasonNumber>2||!isObject(payload)||
+ if(!validPublicWorld(world)||!isObject(payload)||
   payload.schemaVersion!==1||payload.providerId!=='authoritative-world'||
   payload.clubKey!==clubKey||!sameWorld(payload.world,world)||
   payload.status!=='available'||payload.reason!==null||
@@ -113,7 +113,6 @@ export async function readClubMemberships({clubKey,world,fetchJson,signal}){
   return projectClubMemberships(batch.data.inaugural,clubKey,1,world);
  }
  const season=world.seasonNumber;
- if(season>2)throw TypeError('Unsupported public season');
  const batch=await fetchJson('/api/clubs/'+clubKey+'/history',{signal});
  if(signal?.aborted)throw Error('Club read cancelled');
  const overviews=projectClubHistoryOverviews(batch,clubKey,world);

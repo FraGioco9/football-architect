@@ -3,7 +3,9 @@ import {readPublicClubRoster} from './public-club-roster-read.ts';
  * immutable lineup receipts. Wired to HTTP in the Draft/HOLD branch; not deployed.
  * Never re-simulates a match or reads current affiliations on a public GET.
  */
-import {frozenMatchPlayerStatistics} from './match-player-statistics.mjs';
+import {lineupTeamStatisticsV1,competitionPlayerIdentities,clubRosterTotals,projectClubOverviewData,enrichClubOverviewNames} from './club-sporting-projection.ts';
+export {lineupTeamStatisticsV1,deriveInternationalClubStatus,clubRosterTotals} from './club-sporting-projection.ts';
+import {readArchivedClubProjectionPage} from './closed-club-read.ts';
 import {aggregateFrozenPlayerSeasonStats} from './player-season-statistics.mjs';
 import {collectFrozenPlayerMatches,type VerifiedPlayerMatch} from './player-match-history.mjs';
 import {readPlayerSeasonInventory,readSealedPlayerCounts,readSealedPlayerReceiptPage,resolveSealedMatchBoundary,matchBoundary,compareMatchBoundary,parsePlayerMatchCursor,encodePlayerMatchCursor,type CareerBounds,type MatchBoundary} from './closed-player-receipt-read.ts';
@@ -67,129 +69,12 @@ function publicScore(result:LineupSportingScoreV1){
   extraTime:result.extraTime?{home:result.extraTime.home,away:result.extraTime.away}:null,
   penalties:result.penalties?{home:result.penalties.home,away:result.penalties.away}:null,winnerClubId:result.winnerClubId};
 }
-export function lineupTeamStatisticsV1(
- clubs:readonly string[],fixtures:readonly Fixture[],
- results:ReadonlyMap<string,LineupSportingScoreV1>,
- frozenMatches:ReadonlyMap<string,FrozenLineupMatchV1>
-){
- const teams=new Map(clubs.map(clubId=>[clubId,{clubId,played:0,won:0,drawn:0,lost:0,goalsFor:0,goalsAgainst:0,cleanSheets:0}]));
- let matchesPlayed=0,totalGoals=0;
- const players=new Map<string,{playerId:number;clubId:string;displayName:string|null;nationality:string|null;appearances:number;starts:number;subAppearances:number;minutes:number;goals:number;assists:number|null;yellowCards:number|null;redCards:number|null;cleanSheets:number|null;ratedAppearances:number;ratingSum:number;mvpAwards:number;mvpCoveredAppearances:number;
-  assistCoverage:boolean;yellowCoverage:boolean;redCoverage:boolean;subCoverage:boolean}>();
- for(const fixture of fixtures){
-  const score=results.get(fixture.id);if(!score)continue;
-  const frozen=frozenMatches.get(fixture.id);
-  if(!frozen||frozen.fixtureId!==fixture.id||!Number.isSafeInteger(frozen.matchId))
-   invalid();
-  const complete=frozen.receipt.result as unknown as LineupMatchResultV1;
-  const recorded=frozenMatchPlayerStatistics(complete);
-  for(const [kind,club] of [['home',fixture.homeClubId],['away',fixture.awayClubId]] as const){
-   const side=complete[kind],details=new Map(recorded[kind].players.map(p=>[p.playerId,p]));
-   if(!side||!Array.isArray(side.appearances))invalid();
-   for(const appearance of side.appearances){
-    if(!Number.isSafeInteger(appearance.playerId)||appearance.playerId<1||
-      typeof appearance.started!=='boolean'||!Number.isSafeInteger(appearance.minutes)||
-      appearance.minutes<1||appearance.minutes>120||
-      !Number.isSafeInteger(appearance.goals)||appearance.goals<0)invalid();
-    const key=club+':'+appearance.playerId;
-    const previous=players.get(key)??{
-     playerId:appearance.playerId,clubId:club,displayName:null,nationality:null,appearances:0,starts:0,subAppearances:0,minutes:0,goals:0,assists:0,yellowCards:0,redCards:0,cleanSheets:null,ratedAppearances:0,ratingSum:0,mvpAwards:0,mvpCoveredAppearances:0,
-     assistCoverage:true,yellowCoverage:true,redCoverage:true,subCoverage:true
-    };
-    previous.appearances++;if(appearance.started)previous.starts++;
-    previous.minutes+=appearance.minutes;
-    const detail=details.get(appearance.playerId);if(!detail)invalid();
-    previous.displayName=detail.name??previous.displayName;
-    previous.nationality=detail.nationality??previous.nationality;
-    if(detail.cleanSheets!==null)previous.cleanSheets=(previous.cleanSheets??0)+detail.cleanSheets;
-    if(detail.rating!==null){previous.ratedAppearances++;previous.ratingSum+=detail.rating;}
-     if(recorded.mvp.status!=='unavailable'){
-      previous.mvpCoveredAppearances++;
-      if(recorded.mvp.status==='awarded'&&recorded.mvp.playerId===appearance.playerId){
-       if(recorded.mvp.clubId!==club)invalid();
-       previous.mvpAwards++;
-      }
-     }
-    previous.assistCoverage&&=detail.assists!==null;
-    previous.yellowCoverage&&=detail.yellowCards!==null;
-    previous.redCoverage&&=detail.redCards!==null;
-    previous.subCoverage&&=detail.subAppearances!==null;
-    previous.assists=(previous.assists??0)+(detail.assists??0);
-    previous.yellowCards=(previous.yellowCards??0)+(detail.yellowCards??0);
-    previous.redCards=(previous.redCards??0)+(detail.redCards??0);
-    previous.subAppearances=(previous.subAppearances??0)+(detail.subAppearances??0);
-    previous.goals+=appearance.goals;players.set(key,previous);
-   }
-  }
-  const home=teams.get(fixture.homeClubId),away=teams.get(fixture.awayClubId);if(!home||!away)invalid();
-  matchesPlayed++;totalGoals+=score.homeGoals+score.awayGoals;
-  home.played++;away.played++;home.goalsFor+=score.homeGoals;home.goalsAgainst+=score.awayGoals;
-  away.goalsFor+=score.awayGoals;away.goalsAgainst+=score.homeGoals;
-  if(score.awayGoals===0)home.cleanSheets++;if(score.homeGoals===0)away.cleanSheets++;
-  // Team W/D/L describes the match score including extra time; shootouts are
-  // separate tie-resolution data and do not inflate goals or change a drawn score.
-  if(score.homeGoals>score.awayGoals){home.won++;away.lost++}
-  else if(score.homeGoals<score.awayGoals){away.won++;home.lost++}
-  else{home.drawn++;away.drawn++}
- }
- return {matchesPlayed,totalGoals,goalsPerMatch:matchesPlayed?totalGoals/matchesPlayed:0,
-  teams:[...teams.values()].map(t=>({...t,goalDifference:t.goalsFor-t.goalsAgainst})),
-  players:[...players.values()].map(({ratingSum,assistCoverage,yellowCoverage,redCoverage,subCoverage,...p})=>({
-   ...p,mvpAwards:p.mvpAwards>0||p.mvpCoveredAppearances===p.appearances?p.mvpAwards:null,
-    assists:assistCoverage?p.assists:null,
-   yellowCards:yellowCoverage?p.yellowCards:null,redCards:redCoverage?p.redCards:null,
-   subAppearances:subCoverage?p.subAppearances:null,
-   averageRating:p.ratedAppearances?Math.round(ratingSum/p.ratedAppearances*100)/100:null
-  })).sort((a,b)=>a.clubId.localeCompare(b.clubId,'en')||a.playerId-b.playerId),
-  playerStatus:'available' as const};
-}
-/** Names are read-only identity enrichment; all sporting totals and club IDs
- * remain frozen receipt evidence. A single bound ID list avoids per-player GETs
- * and current-affiliation joins, including when viewing an archived season. */
-async function competitionPlayerIdentities(db:Database,players:ReturnType<typeof lineupTeamStatisticsV1>['players']){
- const ids=[...new Set(players.filter(p=>p.displayName===null||p.nationality===null).map(p=>p.playerId))];
- if(!ids.length)return players;
- const rows=(await db.prepare(`SELECT id,
-  COALESCE(NULLIF(TRIM(json_extract(payload_json,'$.display_name')),''),
-   TRIM(json_extract(payload_json,'$.first_name')||' '||json_extract(payload_json,'$.last_name'))) AS display_name,
-  json_extract(payload_json,'$.nationality') AS nationality
-  FROM generated_players WHERE id IN (SELECT value FROM json_each(?))`)
-  .bind(JSON.stringify(ids)).all<{id:number;display_name:string|null;nationality:string|null}>()).results;
- const names=new Map(rows.map(row=>[row.id,{
-  name:typeof row.display_name==='string'&&row.display_name.trim()?row.display_name.trim():null,
-  nationality:typeof row.nationality==='string'&&/^[A-Z]{3}$/.test(row.nationality)?row.nationality:null}]));
- return players.map(player=>({...player,displayName:player.displayName??names.get(player.playerId)?.name??null,
-  nationality:player.nationality??names.get(player.playerId)?.nationality??null}));
-}
 function projectFixtures(fixtures:readonly Fixture[],plans:readonly KnockoutTie[],results:ReadonlyMap<string,LineupSportingScoreV1>){
  const metadata=new Map(plans.flatMap(plan=>plan.fixtures.map(item=>[item.fixture.id,{phaseId:plan.phaseId,tieId:plan.tieId,leg:item.leg,neutral:item.neutral}] as const)));
  return fixtures.map(f=>({...f,...(metadata.get(f.id)??{phaseId:'league',tieId:null,leg:null,neutral:false}),result:results.has(f.id)?publicScore(results.get(f.id)!):null}));
 }
 /** Verified INT-24 progress. A round is completed only by its decisive last-leg receipt.
  * Elimination freezes the attained phase; champion/runner-up require a played final. */
-export function deriveInternationalClubStatus(
- clubKey:string,rank:number,leagueComplete:boolean,
- plans:readonly KnockoutTie[],results:ReadonlyMap<string,LineupSportingScoreV1>
-):'groupStage'|'playoffs'|'quarterfinals'|'semifinals'|'final'|'winner'|'runnerUp'|null{
- if(!leagueComplete)return null;
- if(!Number.isSafeInteger(rank)||rank<1||rank>24)invalid();
- if(rank>12)return 'groupStage';
- const phases=['playoffs','quarterfinals','semifinals','final'] as const;
- let stage:typeof phases[number]=rank<=4?'quarterfinals':'playoffs';
- for(;;){
-  const tie=plans.find(p=>p.phaseId===stage&&p.fixtures.some(f=>
-   [f.fixture.homeClubId,f.fixture.awayClubId].includes(clubKey)));
-  if(!tie)return stage;
-  const decisive=tie.fixtures[tie.fixtures.length-1]?.fixture;
-  if(!decisive)invalid();
-  const result=results.get(decisive.id);
-  if(!result)return stage;
-  if(!result.winnerClubId||![decisive.homeClubId,decisive.awayClubId].includes(result.winnerClubId))invalid();
-  if(result.winnerClubId!==clubKey)return stage==='final'?'runnerUp':stage;
-  if(stage==='final')return 'winner';
-  stage=phases[phases.indexOf(stage)+1];
- }
-}
 /** Published entrants are independent of any fixture draw. A completed admin
  * receipt and the exact season snapshot both have to match server approval.
  * An unconfirmed scope must never inherit the other scope's public clubs. */
@@ -242,17 +127,6 @@ function clubEntrantsFromScopes(
  return bindings.map(b=>({competitionId:b.competitionId,
   category:b.competitionId.startsWith('int-')?'international' as const:'domestic' as const,
   season,position:null,points:0,cupStatus:null,nextMatch:null}));
-}
-export function clubRosterTotals(clubKey:string,fixtures:readonly Fixture[],
- results:ReadonlyMap<string,LineupSportingScoreV1>,frozenMatches:ReadonlyMap<string,FrozenLineupMatchV1>){
- const played=fixtures.filter(f=>results.has(f.id)&&(f.homeClubId===clubKey||f.awayClubId===clubKey));
- const complete=played.every(f=>{
-  const result=frozenMatches.get(f.id)?.receipt.result as unknown as LineupMatchResultV1|undefined;
-  return result?.[f.homeClubId===clubKey?'home':'away']?.kind==='real_xi';
- });
- const clubs=[...new Set(played.flatMap(f=>[f.homeClubId,f.awayClubId]))];
- const totals=complete?lineupTeamStatisticsV1(clubs,played,results,frozenMatches).players.filter(p=>p.clubId===clubKey):[];
- return {complete,totals};
 }
 async function readPublicProjection(db:Database,competitionId:string,selectedSeason:number,calendarDay?:number,rosterStats=false,includeClubRecords=false,dayReceiptIds?:Map<string,number>){
  const clubKey=competitionId.startsWith('club:')?competitionId.slice('club:'.length):null;
@@ -406,52 +280,7 @@ async function readPublicProjection(db:Database,competitionId:string,selectedSea
   // One validated snapshot/progression reconstructs every current club membership.
   // Avoid four independent full competition projections and their repeated D1 reads.
   if(clubKey){
-   const plans=[...state.ties.values()];
-   const affiliations=evidence.snapshot.bindings.filter(b=>b.clubIds.includes(clubKey));
-   const domestic=affiliations.filter(b=>!b.competitionId.startsWith('int-'));
-   if((affiliations.length>0&&domestic.length!==1)||affiliations.length>2||new Set(affiliations.map(b=>b.competitionId)).size!==affiliations.length)invalid();
-   const memberships=await Promise.all(affiliations.map(async binding=>{
-    const id=binding.competitionId,isInternational=id.startsWith('int-');
-    const leagueFixtures=evidence.schedule.fixtures.filter(f=>f.competitionId===id);
-    const competitionPlans=plans.filter(p=>p.competitionId===id);
-    const table=await rankLeagueTable(id,binding.clubIds,leagueFixtures,storedResults,evidence.schedule.seed,{throughDay:viewedWorld.day});
-    const row=table.find(r=>r.clubId===clubKey);if(!row)invalid();
-    const future=[...leagueFixtures,...competitionPlans.flatMap(p=>p.fixtures.map(x=>x.fixture))]
-     .filter(f=>f.day>viewedWorld.day&&!storedResults.has(f.id)&&(f.homeClubId===clubKey||f.awayClubId===clubKey))
-     .sort((a,b)=>a.day-b.day||a.id.localeCompare(b.id,'en'))[0]??null;
-    const phase=future?competitionPlans.flatMap(p=>p.fixtures.map(x=>({id:x.fixture.id,phaseId:p.phaseId}))).find(x=>x.id===future.id)?.phaseId??'league':null;
-    // Reuse the same verified match receipts already loaded for this overview.
-    // Club History needs these match totals; returning them here avoids an
-    // additional full /api/competitions/... read for each membership.
-    const matchFixtures=[...leagueFixtures,...competitionPlans.flatMap(p=>p.fixtures.map(x=>x.fixture))];
-    const verifiedTeam=lineupTeamStatisticsV1(binding.clubIds,matchFixtures,storedResults,replay.frozenMatches).teams.find(t=>t.clubId===clubKey);
-    if(!verifiedTeam||verifiedTeam.played<row.played)invalid();
-    const stats={played:verifiedTeam.played,won:verifiedTeam.won,drawn:verifiedTeam.drawn,lost:verifiedTeam.lost,
-     goalsFor:verifiedTeam.goalsFor,goalsAgainst:verifiedTeam.goalsAgainst,
-     goalDifference:verifiedTeam.goalDifference,cleanSheets:verifiedTeam.cleanSheets};
-    return {competitionId:id,category:isInternational?'international' as const:'domestic' as const,season:selectedSeason,
-     position:row.played?row.rank:null,points:row.points,
-     cupStatus:isInternational?deriveInternationalClubStatus(clubKey,row.rank,leagueFixtures.every(f=>storedResults.has(f.id)),competitionPlans,storedResults):null,
-     nextMatch:future?{day:future.day,round:future.round,phaseId:phase,homeId:future.homeClubId,awayId:future.awayClubId}:null,
-     ...(includeClubRecords&&!isInternational?{leagueGoalsAgainst:row.goalsAgainst}:{}),stats};
-   }));
-   const clubFixtures=includeClubRecords?[...evidence.schedule.fixtures,...plans.flatMap(p=>p.fixtures.map(x=>x.fixture))]
-    .filter(f=>(f.homeClubId===clubKey||f.awayClubId===clubKey)&&storedResults.has(f.id))
-    .sort((a,b)=>a.day-b.day||a.id.localeCompare(b.id,'en')):[];
-   const neutralFixtures=new Set(plans.flatMap(plan=>plan.fixtures.filter(item=>item.neutral).map(item=>item.fixture.id)));
-   const matches=clubFixtures.map(f=>{
-    const score=storedResults.get(f.id)!,home=f.homeClubId===clubKey;
-    const match=replay.frozenMatches.get(f.id);
-    if(!match)return invalid();
-    return {matchId:match.matchId,venue:neutralFixtures.has(f.id)?'neutral':home?'home':'away',opponent:home?f.awayClubId:f.homeClubId,scored:home?score.homeGoals:score.awayGoals,
-     conceded:home?score.awayGoals:score.homeGoals};
-   });
-   const roster=includeClubRecords?clubRosterTotals(clubKey,clubFixtures,storedResults,replay.frozenMatches):null;
-   const players=roster?.complete?(await competitionPlayerIdentities(db,roster.totals)).map(p=>({
-    id:p.playerId,name:p.displayName,appearances:p.appearances,goals:p.goals,assists:p.assists,clean:p.cleanSheets,
-    mvpAwards:p.mvpAwards,mvpCoveredAppearances:p.mvpCoveredAppearances
-   })):null;
-   const data={season:selectedSeason,memberships,...(includeClubRecords?{matches,players}:{})};
+   const data=await enrichClubOverviewNames(db,await projectClubOverviewData(clubKey,evidence,replay,viewedWorld.day,includeClubRecords));
    await unchanged(db,world);
    return {...base,status:viewedWorld.phase==='closed'?'available' as const:'partial' as const,reason:null,
     provenance:{kind:'authoritative',resultAuthority:'temporary-lineup-v1',sourceRef:`club:${world.generation}:season:${selectedSeason}:${evidence.calendar.calendar_hash}`},data};
@@ -565,12 +394,6 @@ export function readPublicClubOverviewLineupV1(db:Database,clubKey:string,select
 export async function readPublicClubHistoryLineupV1(db:Database,clubKey:string){
  if(!clubPattern.test(clubKey))throw new ApiError(404,'not_found');
  const world=await readWorld(db);
- if(![0,1,2].includes(world.seasonNumber)){
-  await unchanged(db,world);
-  return {schemaVersion:1 as const,providerId:'authoritative-world' as const,clubKey,world,
-   status:'unavailable' as const,reason:'unsupported-world-season',
-   provenance:{kind:'none' as const,resultAuthority:null,sourceRef:null},data:null};
- }
  if(world.seasonNumber===0){
   const zero=await readSeasonZeroAuthority(db,world);
   const scopes=[
@@ -594,10 +417,24 @@ export async function readPublicClubHistoryLineupV1(db:Database,clubKey:string){
     sourceRef:'club-history:'+world.generation+':revision:'+world.revision},
    data:{overviews:[],inaugural}};
  }
- const overviews=await Promise.all(
-  Array.from({length:world.seasonNumber},(_,i)=>i+1)
-   .map(season=>readPublicProjection(db,'club:'+clubKey,season,undefined,false,true))
- );
+ const overviews=[];
+ const closedThrough=world.phase==='closed'?world.seasonNumber:world.seasonNumber-1;
+ let after=0;
+ while(after<closedThrough){
+  const page=await readArchivedClubProjectionPage(db,world,clubKey,after,closedThrough);
+  if(!page.length)return invalid();
+  for(const entry of page){
+   if(entry.season!==after+1)return invalid();
+   const overview=entry.data?{schemaVersion:1 as const,providerId:'authoritative-world' as const,clubKey,
+    selectedSeason:entry.season,world,status:'available' as const,reason:null,
+    provenance:{kind:'authoritative' as const,resultAuthority:'temporary-lineup-v1' as const,
+     sourceRef:`club:${world.generation}:season:${entry.season}:${entry.calendarHash}`},data:await enrichClubOverviewNames(db,entry.data)}
+    :await readPublicProjection(db,'club:'+clubKey,entry.season,undefined,false,true);
+   overviews.push(overview);after=entry.season;
+  }
+ }
+ if(closedThrough<world.seasonNumber)
+  overviews.push(await readPublicProjection(db,'club:'+clubKey,world.seasonNumber,undefined,false,true));
  // Do not combine season snapshots across a reset, new generation, or advance.
  if(overviews.some(v=>v.world.generation!==world.generation||
    v.world.revision!==world.revision||v.world.seasonNumber!==world.seasonNumber||

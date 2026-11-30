@@ -275,3 +275,59 @@ CREATE TRIGGER attested_prefix_no_late_receipts BEFORE INSERT ON match_lineup_re
 WHEN EXISTS(SELECT 1 FROM season_player_read_prefixes s WHERE s.generation=NEW.generation
  AND s.season_number=NEW.season_number AND s.through_day>=NEW.day)
 BEGIN SELECT RAISE(ABORT,'attested day cannot gain additional receipts'); END;
+
+-- Compact club History/Records projection. Derived exactly once from the
+-- independently replayed archive (never an alternative sporting authority).
+CREATE TABLE season_club_read_projections (
+ generation TEXT NOT NULL CHECK(length(generation)=36),
+ season_number INTEGER NOT NULL CHECK(season_number>0),
+ club_id TEXT NOT NULL,
+ archive_hash TEXT NOT NULL CHECK(length(archive_hash)=64 AND archive_hash NOT GLOB '*[^0-9a-f]*'),
+ summary_hash TEXT NOT NULL CHECK(length(summary_hash)=64 AND summary_hash NOT GLOB '*[^0-9a-f]*'),
+ projection_hash TEXT NOT NULL CHECK(length(projection_hash)=64 AND projection_hash NOT GLOB '*[^0-9a-f]*'),
+ projection_json TEXT NOT NULL CHECK(json_valid(projection_json) AND json_type(projection_json)='object'
+  AND json_extract(projection_json,'$.season')=season_number AND json_type(projection_json,'$.memberships')='array'
+  AND json_type(projection_json,'$.matches')='array' AND json_type(projection_json,'$.players') IN ('array','null')),
+ verified_revision INTEGER NOT NULL CHECK(verified_revision>=0),
+ PRIMARY KEY(generation,club_id,season_number),
+ FOREIGN KEY(generation,season_number) REFERENCES seasons(generation,season_number) ON DELETE RESTRICT
+);
+CREATE INDEX season_club_read_by_season ON season_club_read_projections(generation,season_number);
+CREATE TABLE season_club_read_seals (
+ generation TEXT NOT NULL,season_number INTEGER NOT NULL,archive_hash TEXT NOT NULL,
+ summary_hash TEXT NOT NULL,verified_revision INTEGER NOT NULL,
+ PRIMARY KEY(generation,season_number),
+ FOREIGN KEY(generation,season_number) REFERENCES seasons(generation,season_number) ON DELETE RESTRICT
+);
+CREATE TRIGGER season_club_projection_source BEFORE INSERT ON season_club_read_projections
+WHEN EXISTS(SELECT 1 FROM season_club_read_seals s WHERE s.generation=NEW.generation AND s.season_number=NEW.season_number)
+ OR NOT EXISTS (
+ SELECT 1 FROM world_state w JOIN season_archives a ON a.generation=w.generation AND a.season_number=NEW.season_number
+ JOIN season_archive_summaries u ON u.season_number=a.season_number AND u.generation=a.generation AND u.archive_hash=a.archive_hash
+ JOIN season_admin_events e ON e.season_number=a.season_number AND e.event_id='season:close' AND e.kind='close-season'
+  AND e.status='completed' AND e.receipt_hash=a.archive_hash
+ WHERE w.id=1 AND w.generation=NEW.generation AND w.revision=NEW.verified_revision
+ AND (a.season_number<w.season_number OR (a.season_number=w.season_number AND w.phase='closed' AND w.day=56))
+ AND a.archive_hash=NEW.archive_hash AND u.summary_hash=NEW.summary_hash
+ AND a.results_count=4082 AND a.days_count=56 AND a.ties_count=54)
+BEGIN SELECT RAISE(ABORT,'club projection requires unsealed closed archive'); END;
+CREATE TRIGGER season_club_read_seal_source BEFORE INSERT ON season_club_read_seals
+WHEN NOT EXISTS (SELECT 1 FROM world_state w WHERE w.id=1 AND w.generation=NEW.generation AND w.revision=NEW.verified_revision)
+ OR (SELECT COUNT(*) FROM season_club_read_projections p WHERE p.generation=NEW.generation AND p.season_number=NEW.season_number)<>320
+ OR (SELECT COUNT(*) FROM season_club_read_projections p WHERE p.generation=NEW.generation AND p.season_number=NEW.season_number
+  AND p.archive_hash=NEW.archive_hash AND p.summary_hash=NEW.summary_hash AND p.verified_revision=NEW.verified_revision)<>320
+BEGIN SELECT RAISE(ABORT,'club read seal requires complete archive projections'); END;
+CREATE TRIGGER season_club_read_projections_immutable BEFORE UPDATE ON season_club_read_projections
+BEGIN SELECT RAISE(ABORT,'club archive read immutable'); END;
+CREATE TRIGGER season_club_read_projections_reset_only BEFORE DELETE ON season_club_read_projections
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'club archive read reset only'); END;
+CREATE TRIGGER season_club_read_seals_immutable BEFORE UPDATE ON season_club_read_seals
+BEGIN SELECT RAISE(ABORT,'club archive read immutable'); END;
+CREATE TRIGGER season_club_read_seals_reset_only BEFORE DELETE ON season_club_read_seals
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'club archive read reset only'); END;

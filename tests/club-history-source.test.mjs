@@ -41,12 +41,13 @@ const pendingCurrent=()=>{
  return current;
 };
 
-test('CLUB-HISTORY-08: include current season, season zero and reject unsupported future seasons',()=>{
+test('CLUB-HISTORY-08: include current season, season zero and later verified worlds',()=>{
  assert.deepEqual(clubHistorySeasons({...world,seasonNumber:0,day:0,revision:0,phase:'unstarted'}),[]);
  assert.deepEqual(clubHistorySeasons({...world,seasonNumber:1,phase:'active'}),[1]);
  assert.deepEqual(clubHistorySeasons(world),[1,2]);
  assert.deepEqual(closedClubHistorySeasons({...world,phase:'closed',day:56}),[1,2]);
- assert.throws(()=>clubHistorySeasons({...world,seasonNumber:3}),/Unsupported authoritative/);
+ for(const n of [3,4,5,10,50])assert.deepEqual(clubHistorySeasons({...world,seasonNumber:n}),Array.from({length:n},(_,i)=>i+1));
+ assert.throws(()=>clubHistorySeasons({...world,seasonNumber:-1}),/Unsupported authoritative/);
 });
 
 const compact={played:1,won:1,drawn:0,lost:0,goalsFor:2,goalsAgainst:1,goalDifference:1,cleanSheets:0};
