@@ -1,4 +1,4 @@
-# Football Architect — Clubs: Essential Design Specification
+# Football Conductor — Clubs: Essential Design Specification
 
 ## Club universe
 
