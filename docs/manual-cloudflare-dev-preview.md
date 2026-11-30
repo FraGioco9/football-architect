@@ -29,3 +29,7 @@ node tools/dev.mjs --shared https://preview.football-architect.workers.dev
 ```
 
 The legacy Vercel Preview alias and redundant Worker `football-architect-preview` must be retired only **after** canonical smoke and authenticated QA succeed. Keep the historical Vercel project and any Production-related configuration unaffected.
+
+## Repository rename compatibility (issue #864)
+
+The manual publication and Debug manifest workflows accept only the two exact repository names `FraGioco9/football-architect` and `FraGioco9/football-conductor`, both tied to the immutable GitHub repository ID `1405554413`. Existing event, owner, main ref, exact-SHA and Preview target checks remain in force. This prepares a future separately authorized rename; it does not change the canonical Preview origin, Worker, D1, secrets, or deployment authorization. GitHub redirects and external integration permissions still require post-rename verification. Do not reuse the old repository name for a different repository.

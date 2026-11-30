@@ -30,7 +30,10 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REPOSITORY" == FraGioco9/football-architect && "$GITHUB_REF" == refs/heads/main ]] || exit 1
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]] || exit 1
+          # GitHub keeps the repository ID across a rename; reject reused names and forks.
+          [[ "$GITHUB_REPOSITORY_ID" == "1405554413" ]] || exit 1
+          [[ "$GITHUB_REPOSITORY" == "FraGioco9/football-architect" || "$GITHUB_REPOSITORY" == "FraGioco9/football-conductor" ]] || exit 1
           [[ "$GITHUB_ACTOR" == FraGioco9 && "$GITHUB_TRIGGERING_ACTOR" == FraGioco9 ]] || exit 1
           [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
           [[ "$EXPECTED_SHA" == "$GITHUB_SHA" ]] || { echo "Dispatch must target main HEAD"; exit 1; }
