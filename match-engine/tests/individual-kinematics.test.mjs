@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {RUNNING_INTENSITIES,referenceRunningCapacity} from '../src/running-capacity.mjs';
+import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {advanceFreePlayerKinematics,advancePlayerOrientation} from '../src/individual-kinematics.mjs';
 import {createPlayerMovement,PLAYER_DT,PLAYER_PITCH,PLAYER_RADIUS_M,
  PLAYER_MIN_SEPARATION_M,PLAYER_MAX_SPEED_MPS,PLAYER_ACCEL_MPS2,
@@ -100,4 +102,40 @@ test('ME-628 M1 canonical 22-player runner deterministic with 0.98 m separation'
   assert.equal('officialMatchAction' in one,false);
  }
  assert.deepEqual(a.reset().snapshot(),createPlayerMovement().snapshot());
+});
+
+test('ME-886 LOC-01 reference running capacities are immutable and shared with current Carry',()=>{
+ const expected=[[3,6,10],[4.7,9,11],[7,14,14]];
+ assert.deepEqual(RUNNING_INTENSITIES,['slow','moderate','sprint']);
+ for(let i=0;i<RUNNING_INTENSITIES.length;i++){
+  const capacity=referenceRunningCapacity(RUNNING_INTENSITIES[i]);
+  assert.ok(Object.isFrozen(capacity));
+  assert.deepEqual(Object.keys(capacity),['maxSpeedMps','accelerationMps2','brakingMps2']);
+  assert.deepEqual(Object.values(capacity),expected[i]);
+  const carry=nativeReferenceCarryKinematics(['control','moderate','sprint'][i]);
+  for(const key of Object.keys(capacity))assert.equal(carry[key],capacity[key]);
+ }
+ for(const invalid of ['control','toString','__proto__',null,undefined])
+  assert.throws(()=>referenceRunningCapacity(invalid),TypeError);
+});
+test('ME-886 LOC-01 canonical free mover attains each shared running capacity',()=>{
+ for(const intensity of RUNNING_INTENSITIES){
+  const c=referenceRunningCapacity(intensity);
+  const local={...limits,maxSpeed:c.maxSpeedMps,acceleration:c.accelerationMps2,braking:c.brakingMps2};
+  let home={x:-20,y:0,vx:0,vy:0},away={x:20,y:0,vx:0,vy:0};
+  let peak=0,peakAcceleration=0,peakBrake=0;
+  for(let tick=0;tick<1200;tick++){
+   const prev=Math.hypot(home.vx,home.vy);
+   home=advanceFreePlayerKinematics(home,{x:20,y:0},local);
+   away=advanceFreePlayerKinematics(away,{x:-20,y:0},local);
+   const speed=Math.hypot(home.vx,home.vy);
+   peak=Math.max(peak,speed);
+   peakAcceleration=Math.max(peakAcceleration,(speed-prev)/local.dt);
+   peakBrake=Math.max(peakBrake,(prev-speed)/local.dt);
+   close(home.x,-away.x);close(home.y,away.y);close(home.vx,-away.vx);close(home.vy,away.vy);
+   assert.ok(speed<=local.maxSpeed+1e-8);
+  }
+  close(peak,local.maxSpeed);close(peakAcceleration,local.acceleration);close(peakBrake,local.braking);
+  assert.ok(Math.abs(home.x-20)<.01);
+ }
 });

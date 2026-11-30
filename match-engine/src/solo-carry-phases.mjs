@@ -4,10 +4,11 @@ import {validateSoloCarryAttributes,uniformSoloCarryAttributes,
  calibrateSoloCarryKinematics,calibrateNativeCarryRunning,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
 import {attackDirection,goalwardCarryUnit,nativeOpenCarryUnit,nativeCarryPursuitTarget,inNativeGroundShotRange} from './match-directions.mjs';
 import {planOpenCarryCycle} from './native-open-carry-cycle.mjs';
+import {referenceRunningCapacity} from './running-capacity.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
 const profiles=Object.freeze({
  control:Object.freeze({
-  label:'Control',maxSpeedMps:3.0,accelerationMps2:6,brakingMps2:10,
+  label:'Control',...referenceRunningCapacity('slow'),
   ballTargetOffsetM:-0.14,shoeFrequencyBaseHz:1.25,
   shoeFrequencySpeedHz:0.08,shoeForwardStrokeM:0.075
  }),
@@ -172,8 +173,8 @@ export function planNativeSprintRollingTorque({proposal,impulseNs,position,veloc
 
 export function nativeReferenceCarryKinematics(phase,playerAttributes=uniformSoloCarryAttributes(50),{historicalFixedCarry=false}={}){
  if(typeof historicalFixedCarry!=='boolean'||!SOLO_CARRY_PHASES.includes(phase))throw new TypeError('Unknown native Carry phase');
- const override=phase==='moderate'?{maxSpeedMps:4.7,accelerationMps2:9,brakingMps2:11,ballTargetOffsetM:-0.30}:
-  phase==='sprint'?{maxSpeedMps:7.0,accelerationMps2:14,brakingMps2:14,ballTargetOffsetM:-0.62}:null;
+ const override=phase==='moderate'?{...referenceRunningCapacity('moderate'),ballTargetOffsetM:-0.30}:
+  phase==='sprint'?{...referenceRunningCapacity('sprint'),ballTargetOffsetM:-0.62}:null;
  const tuned=override===null?profiles[phase]:Object.freeze({...profiles[phase],...override});
  const running=historicalFixedCarry?calibrateSoloCarryKinematics(tuned,playerAttributes):calibrateNativeCarryRunning(tuned,playerAttributes);
  return Object.freeze({...tuned,...running});
