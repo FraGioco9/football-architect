@@ -131,7 +131,7 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
 // Provisional effective upper-foot rolling push, not a measured contact
 // point. Native START and a real applied linear impulse remain mandatory
 // at the executor. A bounded angular impulse represents a finite lever
-// arm (at most half the radius), never a velocity setter or grass override.
+// arm (at most 0.68 of the radius), never a velocity setter or grass override.
 export function planNativeSprintRollingTorque({proposal,impulseNs,position,velocity,angularVelocity,principalInertia,ballRadiusM}={}){
  const blend=proposal?.rollingSprintPushBlend;
  if(proposal?.phase!=='sprint'||!Number.isFinite(blend)||blend<=0||blend>1||
@@ -141,7 +141,7 @@ export function planNativeSprintRollingTorque({proposal,impulseNs,position,veloc
  const direction=Math.sign(impulseNs.x);
  if(direction*velocity.x<=0)return null;
  const slipRadS=Math.max(0,direction*(velocity.x/ballRadiusM-angularVelocity.y));
- const magnitude=Math.min(principalInertia.y*slipRadS,.50*ballRadiusM*Math.abs(impulseNs.x)*blend);
+ const magnitude=Math.min(principalInertia.y*slipRadS,.68*ballRadiusM*Math.abs(impulseNs.x)*blend);
  if(magnitude<=1e-9)return null;
  return Object.freeze({source:'native-sprint-rolling-push-candidate',torqueImpulseNms:Object.freeze({x:0,y:direction*magnitude,z:0}),preTorqueForwardSlipMps:slipRadS*ballRadiusM,effectiveLeverArmM:magnitude/Math.abs(impulseNs.x)});
 }
@@ -214,12 +214,7 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
   // nearby point. Preserve acquisition and the historical comparator.
   const blend=Math.max(0,Math.min(1,(forward-2.5)/1.0))*scale;
   const speed=Math.min(configuration.maxSpeedMps,Math.max(0,forward+.35+2*(ahead-.65)));
-  // A fast ball first escapes the boot; then recover as it slows.
-  const fast=Math.max(0,Math.min(1,(forward-3.3)/1.1));
-  const lead=.57+.23*fast;
-  const recovery=.45*(1-fast);
-  const cycleSpeed=Math.min(configuration.maxSpeedMps,Math.max(0,forward+2.8*(ahead-lead)+recovery));
-  const target=Math.max(-.20,Math.min(.50,(speed+(cycleSpeed-speed)*blend)**2/(2*configuration.brakingMps2)-ahead));
+  const target=Math.max(-.14,Math.min(.35,speed**2/(2*configuration.brakingMps2)-ahead));
   return moderateOffset+(target-moderateOffset)*blend;
  }
  const originalOffset=Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale;
@@ -242,15 +237,20 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  // only; the two real shoes and contact authority remain untouched.
  const decelerationRecovery=.80*Math.max(0,Math.min(1,(5.2-forward)/1.7))*Math.max(0,Math.min(1,(forward-2.5)/.8));
  const baseSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-desiredGapM)+decelerationRecovery));
- // At running pace allow separation while the ball is fast, then
- // intercept before it decays to jogging speed. The canonical
- // acceleration/braking law still applies, never a ball tether.
+ // Do not chase each new high-speed push immediately. In established
+ // Sprint, pace the release, then intercept the decelerating ball.
+ // Relative geometry, not elapsed time, sets the transition.
  const runner=Math.max(0,(player.vx??0)*direction);
  const running=Math.max(0,Math.min(1,(runner-3.2)/1.2))*Math.max(0,Math.min(1,(forward-3.6)/1.0));
- const fast=Math.max(0,Math.min(1,(forward-5.0)/1.7));
- const releaseGap=.50+.45*fast;
- const interceptBoost=.95*(1-fast);
- const cycleSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+3.1*(ahead-releaseGap)+interceptBoost));
+ const fast=Math.max(0,Math.min(1,(forward-4.9)/.8));
+ const releaseSpeed=Math.max(4.6,Math.min(5.85,5.25+2.0*(ahead-.72)));
+ const interceptSpeed=Math.min(6.1,Math.max(0,forward+.40+2.0*(ahead-.66)));
+ // If the witnessed forward gap is about to leave reach, intercept
+ // sooner. Preserve the existing reach observer; do not extend it.
+ const projectedGap=ahead+Math.max(0,forward-runner)*.20;
+ const reachRecovery=Math.max(0,Math.min(1,(projectedGap-.98)/.15));
+ const pace=releaseSpeed*fast+interceptSpeed*(1-fast);
+ const cycleSpeed=Math.min(configuration.maxSpeedMps,pace+reachRecovery*Math.max(0,forward+.35-pace));
  const desiredSpeed=baseSpeed+(cycleSpeed-baseSpeed)*running;
  const stoppingDistance=desiredSpeed**2/(2*configuration.brakingMps2);
  const matchedOffset=Math.max(-.50,Math.min(.50+.45*running,stoppingDistance-ahead));

@@ -136,26 +136,16 @@ export function soloCarryTwoFootPositions(player,gait=null,{
  // the ball is moving ahead and there is no immediate catch-up need.
  // Keep the stationary/close receiving stance and historical geometry.
  const controlRollingRelease=currentCarryCycle&&gait?.carryPhase==='control'&&rollingClearanceM>0?
-  (1-realRecoveryNeed)*gaitClamp((gait.observedBallForwardMps-.65)/.95,0,1)*
-   gaitClamp((ahead-.37)/.13,0,1):0;
+  (1-realRecoveryNeed)*gaitClamp((gait.observedBallForwardMps-.8)/1.2,0,1)*
+   gaitClamp((ahead-.42)/.13,0,1):0;
  const controlTrackM=.085+Math.max(0,rollingClearanceM-.085)*controlRollingRelease;
- // An already separating rolling ball needs a clear lane in EVERY
- // current carry phase. The old Moderate stride had no such release.
- // Use observed relative velocity and actual reach, never elapsed time
- // since a contact. As the runner catches up, the ordinary gait returns.
- const separating=currentCarryCycle&&gait?.carryPhase&&rollingClearanceM>0?
-  gaitClamp((gait.observedBallForwardMps-gait.observedPlayerForwardMps-.10)/.60,0,1)*
-   gaitClamp((ahead-.37)/.12,0,1)*
-   gaitClamp((gait.observedBallForwardMps-.65)/.95,0,1):0;
- const ordinaryTrackM=gait?.carryPhase==='sprint'?sprintTrackM:
+ const lateralTrackM=gait?.carryPhase==='sprint'?sprintTrackM:
   gait?.carryPhase==='moderate'?0.11:controlTrackM;
- const lateralTrackM=ordinaryTrackM+
-  Math.max(0,rollingClearanceM+.02-ordinaryTrackM)*separating;
  // Shift the two-foot gait together when the ball is on one side, keeping
  // both actual shoe pads outside the rolling sphere. During a recovery,
  // release the shift so a shoe can approach and genuinely make contact.
- const runningLateralCenterM=gaitClamp(lateral,-0.10,0.10)*
-  Math.max(gait?.carryPhase==='sprint'?openRun:0,separating);
+ const runningLateralCenterM=gait?.carryPhase==='sprint'?
+  gaitClamp(lateral,-0.10,0.10)*openRun:0;
  // A planted foot must also LEAVE the ball: a deeper genuine recovery
  // step (never a forward hit) avoids both physical shoes touching at once.
  const rearwardRecovery=(gait?.carryPhase==='sprint'?1.45:
@@ -634,7 +624,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    .setTranslation(pose.x,pose.y,pose.z).setRotation(pose.rotation));
   const collider=world.createCollider(shoeColliderDesc(p.id===carryReadoutId?soloShoeProfile:baseShoeProfile).setCollisionGroups(0x00010001),body);
   idsByCollider.set(collider.handle,Object.freeze({id:p.id,foot:'right'}));
-  nativePairs.set(p.id,{body,collider,actual,active:new Set(),activeTicks:0,moderateReleasePending:false,receivingSupportUntil:0});
+  nativePairs.set(p.id,{body,collider,actual,active:new Set(),activeTicks:0,moderateReleasePending:false,sprintReleasePending:false,receivingSupportUntil:0});
  }
  const timeline=createFootContactTimeline(stagedFeet);
  let positions=Object.freeze(initialPlayers.map(p=>
@@ -798,12 +788,23 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     // after an END while the real pads are still close to the sphere.
     if(phase!=='moderate')pair.moderateReleasePending=false;
     else if(pair.activeTicks>=4)pair.moderateReleasePending=true;
-    if(phase!==null&&(pair.activeTicks>=2||pair.moderateReleasePending)){
+    if(!currentCarryCycle||phase!=='sprint')pair.sprintReleasePending=false;
+    else if(pair.activeTicks>=2)pair.sprintReleasePending=true;
+    if(phase!==null&&(pair.activeTicks>=2||pair.moderateReleasePending||pair.sprintReleasePending)){
      const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
      const radius=ballCollider.radius();
      if(pair.moderateReleasePending&&pair.active.size===0&&nativeCarryShoesOutsideBallLane([actualShoeFeet[i],pair.actual],p,preStepBall.position,profile,radius))
       pair.moderateReleasePending=false;
-     desired=nativeCarryContactReleaseTargets(desired,p,preStepBall.position,radius+profile.halfWidthM+profile.roundingM,pair.moderateReleasePending?Math.max(4,pair.activeTicks):pair.activeTicks,phase);
+     if(pair.sprintReleasePending&&pair.active.size===0){
+      const feet=[actualShoeFeet[i],pair.actual];
+      const ahead=(preStepBall.position.x-p.x)*Math.cos(p.facingRad)+(preStepBall.position.y-p.y)*Math.sin(p.facingRad);
+      if(nativeCarryShoesOutsideBallLane(feet,p,preStepBall.position,profile,radius)||
+       ahead>=.80&&nativeCarryShoesClearOfBall(feet,preStepBall.position,profile,radius))
+       pair.sprintReleasePending=false;
+     }
+     const releaseTicks=pair.moderateReleasePending?Math.max(4,pair.activeTicks):
+      pair.sprintReleasePending?Math.max(2,pair.activeTicks):pair.activeTicks;
+     desired=nativeCarryContactReleaseTargets(desired,p,preStepBall.position,radius+profile.halfWidthM+profile.roundingM,releaseTicks,phase);
     }
     const recovering=releasePreviousNativePose!==null&&p.id===firstTimeShotReleaseId;
     const age=recovering?nextTick-shotRelease.strikeTick:0;
