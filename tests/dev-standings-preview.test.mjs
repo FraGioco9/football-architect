@@ -14,7 +14,7 @@ import { runInNewContext } from "node:vm";
 const runWithModel=(source,context={})=>{context.debugEnabled??=()=>true;context.sharedPath??=false;return runInNewContext(source,Object.assign(context,{competitionModel,DEBUG_MAX_MATCHDAY:33,DEBUG_CONTROL_LIMITS}))};
 import { fileURLToPath } from "node:url";
 import { createPreviewStandings, createPreviewClubHistory } from "../tools/dev-standings-preview-data.mjs";
-import { createPreviewServer } from "../tools/dev-standings-preview.mjs";
+import { createPreviewServer, allowsNavigationPreview } from "../tools/dev-standings-preview.mjs";
 import { isAllowlistedPublicPath, planPublicFiles, stagePublicArtifact,
   assertPublicArtifact } from "../tools/publication-guard.mjs";
 
@@ -255,7 +255,7 @@ test("DEV-GATE-06: malformed and incomplete models are rejected without partial 
 });
 
 async function withServer(callback,options={}) {
-  const server = createPreviewServer(options);
+  const server = (options.serverFactory||createPreviewServer)(options);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const port = server.address().port;
@@ -606,6 +606,38 @@ test("DEV-LAN: LAN access is opt-in and limited to private IPv4 clients and host
  assert.ok(serverSource.includes('"LAN opt-in"'));
 });
 
+test("DEV-NAV-LAN: preview fixtures are available without login only in explicitly enabled local DEV",async()=>{
+ const lan={devPreview:true,subdomains:false,remote:'192.168.1.25',host:'192.168.1.10:2000',lanEnabled:true};
+ const loop={devPreview:true,subdomains:true,remote:'127.0.0.1',host:'app.localhost:2000',lanEnabled:false};
+ assert.equal(allowsNavigationPreview(lan),true);
+ assert.equal(allowsNavigationPreview(loop),true);
+ for(const deny of [{...lan,lanEnabled:false},{...lan,devPreview:false},{...lan,remote:'8.8.8.8'},{...lan,host:'attacker.example:2000'},{...lan,host:'8.8.8.8:2000'},{...loop,host:'localhost:2000'},{...loop,remote:'192.168.1.25'}])
+  assert.equal(allowsNavigationPreview(deny),false,JSON.stringify(deny));
+ // The module reads opt-in once at startup, just as the real LAN launcher does.
+ const previous=process.env.FA_DEV_LAN;
+ let lanServer;
+ try{process.env.FA_DEV_LAN='1';lanServer=(await import('../tools/dev-standings-preview.mjs?lan-navigation-test')).createPreviewServer}
+ finally{if(previous===undefined)delete process.env.FA_DEV_LAN;else process.env.FA_DEV_LAN=previous}
+ const script='/__fa_dev__/navigation-preview.js',host='192.168.1.10:2000';
+ await withServer(async get=>{
+  for(const path of ['/dashboard','/players','/clubs','/settings','/competitions/it-1/standings','/unknown']){
+   const response=await get(path,{host});
+   assert.equal(response.status,path==='/unknown'?404:200,path);
+   assert.ok(response.body.includes('src="'+script+'"'),path);
+   assert.doesNotMatch(response.body,/data-me-dev-link/,'LAN must not expose Match Engine');
+  }
+  const fixture=await get(script,{host});
+  assert.equal(fixture.status,200);assert.match(fixture.body,/window\.faDevNavigationCatalogue=/);
+  for(const name of ['navigation-preview','navigation-country','navigation-team','navigation-distinct-coach'])
+   assert.ok(fixture.body.includes(name),name);
+  assert.equal((await get('/dev/match-engine',{host})).status,404);
+  assert.equal((await get(script,{host:'attacker.example:2000'})).status,403);
+ },{serverFactory:lanServer,subdomains:false,readInitialWorld:async()=>null});
+ await withServer(async get=>{
+  assert.equal((await get(script,{host})).status,404);
+  assert.ok(!(await get('/dashboard',{host})).body.includes('src="'+script+'"'));
+ },{serverFactory:lanServer,subdomains:false,devPreview:false});
+});
 test("DEV-MATCHDAYS-TEXT: number input shares 0–33 validation, visibility and persistence with slider",()=>{
  assert.ok(widget.includes('"number"'));
  assert.ok(widget.includes('input.type="number"'));

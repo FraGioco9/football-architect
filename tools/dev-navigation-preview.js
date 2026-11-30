@@ -1,4 +1,4 @@
-// Served only by the loopback development shell. Fixture state never enters a session.
+// Served only by the local development shell (loopback or explicit private LAN opt-in). Fixture state never enters a session.
 (()=>{
  const catalogue=window.faDevNavigationCatalogue||[];delete window.faDevNavigationCatalogue;
  const byId=new Map(catalogue.map(club=>[club.id,club]));
