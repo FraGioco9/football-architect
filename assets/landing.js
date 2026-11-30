@@ -5,7 +5,7 @@
   const SUPPORTED = ["en","de","es","fr","it"];
   const messages = {
     en: {
-      language:"Language",skipMain:"Skip to main content",brandHome:"Football Architect home",guideNavigation:"Page navigation",guideSections:"Guide sections",summary:"Explore an alternative football world.",
+      language:"Language",skipMain:"Skip to main content",brandHome:"Football Conductor home",guideNavigation:"Page navigation",guideSections:"Guide sections",summary:"Explore an alternative football world.",
       enter:"Explore app preview",guide:"Guide",universe:"Football world",
       countries:"Countries",divisions:"Divisions",clubs:"Documented clubs",
       footer:"Work in progress",
@@ -15,11 +15,11 @@
       guideClubsHeading:"Clubs",
       guideDivisionsText1:"Divisions are the competitions in which clubs are organized within each country. Every country has two levels: a first division and a second division.",
       guideDivisionsText2:"Each division is designed for 16 clubs. A division describes the level of competition; it does not define a club's identity.",
-      guideClubsText1:"Clubs are the football teams in Football Architect. Each club has its own name, country and unique three-letter abbreviation.",
+      guideClubsText1:"Clubs are the football teams in Football Conductor. Each club has its own name, country and unique three-letter abbreviation.",
       guideClubsText2:"Clubs are the teams that take part in divisions. Their identity remains separate from the division in which they compete."
     },
     de: {
-      language:"Sprache",skipMain:"Zum Hauptinhalt springen",brandHome:"Football Architect – Startseite",guideNavigation:"Seitennavigation",guideSections:"Leitfadenabschnitte",summary:"Entdecke eine alternative Fußballwelt.",
+      language:"Sprache",skipMain:"Zum Hauptinhalt springen",brandHome:"Football Conductor – Startseite",guideNavigation:"Seitennavigation",guideSections:"Leitfadenabschnitte",summary:"Entdecke eine alternative Fußballwelt.",
       enter:"App-Vorschau öffnen",guide:"Leitfaden",universe:"Fußballwelt",
       countries:"Länder",divisions:"Ligen",clubs:"Dokumentierte Vereine",
       footer:"In Entwicklung",
@@ -29,11 +29,11 @@
       guideClubsHeading:"Vereine",
       guideDivisionsText1:"Ligen sind die Wettbewerbe, in denen Vereine innerhalb eines Landes organisiert werden. Jedes Land hat zwei Ebenen: eine erste und eine zweite Liga.",
       guideDivisionsText2:"Jede Liga ist für 16 Vereine vorgesehen. Die Liga beschreibt die Wettbewerbsebene, nicht die Identität eines Vereins.",
-      guideClubsText1:"Vereine sind die Fußballmannschaften in Football Architect. Jeder Verein hat einen eigenen Namen, ein Land und ein eindeutiges Kürzel aus drei Buchstaben.",
+      guideClubsText1:"Vereine sind die Fußballmannschaften in Football Conductor. Jeder Verein hat einen eigenen Namen, ein Land und ein eindeutiges Kürzel aus drei Buchstaben.",
       guideClubsText2:"Vereine nehmen an Ligawettbewerben teil. Ihre Identität bleibt unabhängig von der Liga, in der sie spielen."
     },
     es: {
-      language:"Idioma",skipMain:"Saltar al contenido principal",brandHome:"Inicio de Football Architect",guideNavigation:"Navegación de la página",guideSections:"Secciones de la guía",summary:"Explora un universo futbolístico alternativo.",
+      language:"Idioma",skipMain:"Saltar al contenido principal",brandHome:"Inicio de Football Conductor",guideNavigation:"Navegación de la página",guideSections:"Secciones de la guía",summary:"Explora un universo futbolístico alternativo.",
       enter:"Explorar vista previa de la app",guide:"Guía",universe:"Mundo del fútbol",
       countries:"Países",divisions:"Divisiones",clubs:"Clubes documentados",
       footer:"En desarrollo",
@@ -43,11 +43,11 @@
       guideClubsHeading:"Clubes",
       guideDivisionsText1:"Las divisiones son las competiciones que organizan a los clubes de cada país. Cada país tiene dos niveles: primera y segunda división.",
       guideDivisionsText2:"Cada división está pensada para 16 clubes. La división indica el nivel de competición, no la identidad del club.",
-      guideClubsText1:"Los clubes son los equipos de fútbol de Football Architect. Cada club tiene su propio nombre, país y una sigla única de tres letras.",
+      guideClubsText1:"Los clubes son los equipos de fútbol de Football Conductor. Cada club tiene su propio nombre, país y una sigla única de tres letras.",
       guideClubsText2:"Los clubes participan en las divisiones, pero su identidad es independiente de la división en la que compiten."
     },
     fr: {
-      language:"Langue",skipMain:"Aller au contenu principal",brandHome:"Accueil de Football Architect",guideNavigation:"Navigation de la page",guideSections:"Sections du guide",summary:"Explorez un univers footballistique alternatif.",
+      language:"Langue",skipMain:"Aller au contenu principal",brandHome:"Accueil de Football Conductor",guideNavigation:"Navigation de la page",guideSections:"Sections du guide",summary:"Explorez un univers footballistique alternatif.",
       enter:"Explorer l’aperçu de l’app",guide:"Guide",universe:"Univers du football",
       countries:"Pays",divisions:"Divisions",clubs:"Clubs répertoriés",
       footer:"En développement",
@@ -57,11 +57,11 @@
       guideClubsHeading:"Clubs",
       guideDivisionsText1:"Les divisions sont les compétitions qui regroupent les clubs dans chaque pays. Chaque pays comprend deux niveaux : une première et une deuxième division.",
       guideDivisionsText2:"Chaque division est prévue pour 16 clubs. Elle indique le niveau de compétition, pas l’identité d’un club.",
-      guideClubsText1:"Les clubs sont les équipes de football de Football Architect. Chaque club possède un nom, un pays et un sigle unique de trois lettres.",
+      guideClubsText1:"Les clubs sont les équipes de football de Football Conductor. Chaque club possède un nom, un pays et un sigle unique de trois lettres.",
       guideClubsText2:"Les clubs participent aux divisions, mais leur identité reste indépendante de la division dans laquelle ils évoluent."
     },
     it: {
-      language:"Lingua",skipMain:"Vai al contenuto principale",brandHome:"Home di Football Architect",guideNavigation:"Navigazione della pagina",guideSections:"Sezioni della guida",summary:"Esplora un universo calcistico alternativo.",
+      language:"Lingua",skipMain:"Vai al contenuto principale",brandHome:"Home di Football Conductor",guideNavigation:"Navigazione della pagina",guideSections:"Sezioni della guida",summary:"Esplora un universo calcistico alternativo.",
       enter:"Esplora l’anteprima dell’app",guide:"Guida",universe:"Mondo calcistico",
       countries:"Paesi",divisions:"Divisioni",clubs:"Club documentati",
       footer:"In sviluppo",
@@ -71,7 +71,7 @@
       guideClubsHeading:"Club",
       guideDivisionsText1:"Le divisioni sono le competizioni che organizzano i club all’interno di ciascun Paese. Ogni Paese ha due livelli: una prima e una seconda divisione.",
       guideDivisionsText2:"Ogni divisione è progettata per 16 club. La divisione indica il livello della competizione, non l’identità del club.",
-      guideClubsText1:"I club sono le squadre di calcio di Football Architect. Ogni club ha un proprio nome, un Paese e una sigla univoca di tre lettere.",
+      guideClubsText1:"I club sono le squadre di calcio di Football Conductor. Ogni club ha un proprio nome, un Paese e una sigla univoca di tre lettere.",
       guideClubsText2:"I club partecipano alle divisioni, ma la loro identità resta indipendente dalla divisione in cui competono."
     }
   };
@@ -122,7 +122,7 @@
       const key = node.dataset.i18nAria;
       if (Object.hasOwn(copy, key)) node.setAttribute("aria-label", copy[key]);
     }
-    if (labels.some(node => node.dataset.i18n === "guideTitle")) document.title = copy.guideTitle + " — Football Architect";
+    if (labels.some(node => node.dataset.i18n === "guideTitle")) document.title = copy.guideTitle + " — Football Conductor";
     if (persist) {
       try { window.localStorage.setItem(STORAGE_KEY, language); }
       catch { /* Language remains active if storage is unavailable. */ }

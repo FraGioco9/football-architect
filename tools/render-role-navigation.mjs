@@ -14,7 +14,7 @@ export function renderRoleNavigation(html){
   .replace(/(<a\b[^>]*data-nav01-matches[^>]*>[\s\S]*?<\/a>)/,'$1'+transfers)
   .replace('<aside class="fa-shell-sidebar"','<aside class="fa-shell-sidebar" id="shell-sidebar"')
   .replace('<header class="fa-shell-topbar">','<header class="fa-shell-topbar"><button type="button" id="shell-menu" aria-label="Menu" aria-controls="shell-sidebar" aria-expanded="false">'+menuIcon+'</button>')
-  .replace(/<div class="fa-shell-club">[\s\S]*?<\/div>/,'<div class="fa-shell-club" data-shell-context><strong>Football Architect</strong></div>')
+  .replace(/<div class="fa-shell-club">[\s\S]*?<\/div>/,'<div class="fa-shell-club" data-shell-context><strong>Football Conductor</strong></div>')
   .replace(/<div class="fa-shell-time"([\s\S]*?)<\/div>/,'<a id="app-nav-calendar" href="/calendar" class="fa-shell-time"'+(calendarActive?' aria-current="page"':'')+'$1</a>')
   .replace(/<div class="fa-shell-primary">[\s\S]*?<\/div>/,'<div class="fa-shell-primary">'+account.replace('data-nav01-profile>Profile','data-shell-account>Account')+'</div>')
   .replace('</header>','<script src="/assets/role-navigation.js"></script></header>');

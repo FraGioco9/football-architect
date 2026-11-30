@@ -546,7 +546,7 @@
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
   // Browser title depends on public entity identity, not the selected tab.
   const candidate=player&&(safeName(player.display_name)||safeName([player.first_name,player.last_name].filter(Boolean).join(' ')));
-  document.title=(preview?copy.previewTitle:state==='not-found'?copy.notFound:candidate||copy.player)+' — Football Architect';
+  document.title=(preview?copy.previewTitle:state==='not-found'?copy.notFound:candidate||copy.player)+' — Football Conductor';
   headingFallback.textContent=preview?copy.previewTitle:copy.player;
   headingFallback.hidden=state!=='loading';
   if(back){

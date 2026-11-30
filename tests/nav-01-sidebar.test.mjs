@@ -114,7 +114,7 @@ test('Explore Players comes before Clubs and opens the public directory (not Adm
  assert.ok(nav.indexOf('href="/players" data-nav01-players')>=0);
  assert.ok(nav.indexOf('href="/players"')<nav.indexOf('href="/clubs"'));
  assert.match(nav,/data-nav01="7">Players/);
- assert.match(html,/<title>Players — Football Architect<\/title>/);
+ assert.match(html,/<title>Players — Football Conductor<\/title>/);
  assert.match(html,/id="players-title"[^>]*data-app-i18n="statsDevPlayers"/);
  assert.doesNotMatch(html,/playersDirectoryEmpty|Player profiles will appear here/);
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');

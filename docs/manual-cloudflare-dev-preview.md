@@ -1,4 +1,4 @@
-# Canonical Football Architect Preview — Cloudflare only
+# Canonical Football Conductor Preview — Cloudflare only
 
 **Official Preview URL:** https://preview.football-architect.workers.dev
 
@@ -20,7 +20,7 @@ The cron requires a separately authorized manual Preview deployment; adding this
 2. The owner runs `Manual Cloudflare DEV Preview` manually from `main`, with `expected_sha` equal to that exact SHA. The GitHub Actions secret `CLOUDFLARE_PREVIEW_API_TOKEN` must exist.
 3. A secret-free job stages immutable frontend/Worker code and verifies source SHA, the public asset allowlist, target account, exact Worker name and existing D1 binding. The publishing job checks the downloaded file hashes independently, then deploys with pinned Wrangler and `--keep-vars`.
 4. Read-only smoke checks must pass at the canonical domain: `/api/environment`, `/api/world`, `/api/players/page/1`, `/account/login`, `/players`, plus unauthenticated `/api/player/session` and `/api/player/permissions` (HTTP 401, not 302, 404 or 503).
-5. Verify Football Architect login using an actual account, then world, calendar, competitions, clubs, players and permissions in the browser. Anonymous smoke checks do not prove authenticated login works.
+5. Verify Football Conductor login using an actual account, then world, calendar, competitions, clubs, players and permissions in the browser. Anonymous smoke checks do not prove authenticated login works.
 
 Shared DEV uses the same backend and D1 only when explicitly selected:
 

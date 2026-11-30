@@ -14,7 +14,7 @@ test('#540 public and protected player shells have safe, accessible first-paint 
  ]){
   const html=read(output);
   assert.equal(html,renderPlayerDetailPage(read(source),mode),'generated page drift: '+output);
-  assert.equal(pageTitle(output),fallback+' — Football Architect');
+  assert.equal(pageTitle(output),fallback+' — Football Conductor');
   assert.ok(html.includes('<span class="sr-only" data-detail-heading-fallback>'+fallback+'</span>'));
   assert.ok(html.includes('app-player-detail-name-skeleton'),'first paint must keep title geometry');
   assert.ok(html.includes('aria-labelledby="player-detail-title"'),'active landmark needs page name');
@@ -35,15 +35,15 @@ test('#540 fallback copies cover five languages without draft candidate names in
  for(const label of ['Player preview','Anteprima giocatore','Spielervorschau','Vista previa del jugador','Aperçu du joueur'])
   assert.ok(source.includes("previewTitle:'"+label+"'"),label);
  const preview=read('admin/players/preview/index.html');
- assert.equal(pageTitle('admin/players/preview/index.html'),'Player preview — Football Architect');
+ assert.equal(pageTitle('admin/players/preview/index.html'),'Player preview — Football Conductor');
  assert.match(preview,/<h1 id="admin-title" class="app-page-title">Player preview<\/h1>/);
- assert.match(read('assets/admin-players-preview.js'),/document\.title=c\.title\+' — Football Architect'/);
+ assert.match(read('assets/admin-players-preview.js'),/document\.title=c\.title\+' — Football Conductor'/);
  assert.doesNotMatch(read('admin/players/preview/player/index.html'),/<title>Admin — Player/);
 });
 
 test('#540 club first paint is neutral and populated club title has no view suffix',()=>{
  const shell=read('clubs/_shared/index.html');
- assert.equal(pageTitle('clubs/_shared/index.html'),'Club — Football Architect');
+ assert.equal(pageTitle('clubs/_shared/index.html'),'Club — Football Conductor');
  assert.match(shell,/data-club-title-fallback>Club<\/span>/);
  assert.match(shell,/club-fp-header-name/,'keep reserved skeleton');
  assert.match(shell,/const fallback=\{en:'Club',de:'Verein',es:'Club',fr:'Club',it:'Club'\}/);
@@ -59,14 +59,14 @@ test('#540 club first paint is neutral and populated club title has no view suff
 
 test('#540 existing simple page titles and JavaScript parse are preserved',()=>{
  for(const [path,title] of [
-  ['dashboard/index.html','Dashboard — Football Architect'],
-  ['calendar/index.html','Calendar — Football Architect'],
-  ['settings/index.html','Settings — Football Architect'],
-  ['players/index.html','Players — Football Architect'],
-  ['admin/calendar/index.html','Admin Calendar — Football Architect'],
-  ['admin/players/index.html','Admin Players — Football Architect'],
-  ['admin/contracts/index.html','Admin Contracts — Football Architect'],
-  ['match-engine/lab/index.html','Match Engine — Football Architect']
+  ['dashboard/index.html','Dashboard — Football Conductor'],
+  ['calendar/index.html','Calendar — Football Conductor'],
+  ['settings/index.html','Settings — Football Conductor'],
+  ['players/index.html','Players — Football Conductor'],
+  ['admin/calendar/index.html','Admin Calendar — Football Conductor'],
+  ['admin/players/index.html','Admin Players — Football Conductor'],
+  ['admin/contracts/index.html','Admin Contracts — Football Conductor'],
+  ['match-engine/lab/index.html','Match Engine — Football Conductor']
  ])assert.equal(pageTitle(path),title,path);
  for(const path of ['assets/app.js','assets/player-detail.js','assets/club-page.js','assets/admin-players-preview.js'])
   assert.doesNotThrow(()=>new Script(read(path),{filename:path}),path);

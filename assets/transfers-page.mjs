@@ -46,7 +46,7 @@ if(root){
   root.querySelector('[data-transfers-value-max-label]').textContent=label+' ('+bounds[1]+', $ARC)';
   sortButton.querySelector('[data-transfers-value-label]').textContent=label;
   sortHead.setAttribute('aria-sort',state.sort?(state.order==='desc'?'descending':'ascending'):'none');
-  document.title=c.title+' — Football Architect';
+  document.title=c.title+' — Football Conductor';
   status.textContent=notice==='loading'?c.loading:notice==='error'?c.error:notice==='stale'?c.stale:notice==='empty'?(state.name||state.position||state.valueMin||state.valueMax?c.empty:c.none):'';
   if(lastPage){count.textContent=c.count.replace('{n}',new Intl.NumberFormat(currentLocale()).format(lastPage.count));pageInfo.textContent=c.page.replace('{page}',lastPage.page).replace('{total}',lastPage.totalPages);}
  };

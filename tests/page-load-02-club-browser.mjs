@@ -463,7 +463,7 @@ try{
    assert.equal(await page.locator('#club-title [data-club-name]:visible').count(),1,'one visible canonical name at '+width+'px');
    assert.equal(await page.locator('#club-title [data-club-name]:visible').textContent(),identity[variant+'Name'],'hydrate '+variant+' Club name from manifest at '+width+'px');
    assert.equal(await page.locator('#club-title').getAttribute('aria-label'),identity.fullName,'keep accessible full club name');
-    assert.equal(await page.title(),identity.primaryName+' — Football Architect','browser title uses canonical primary name');
+    assert.equal(await page.title(),identity.primaryName+' — Football Conductor','browser title uses canonical primary name');
    assert.ok((await page.locator('.club-header .club-location').textContent()).includes(identity.city),'hydrate city from manifest');
    if(asset)assert.equal(await page.locator('.club-header .app-club-crest-image').getAttribute('src'),'/'+asset);
    if(view==='overview'){
@@ -522,7 +522,7 @@ try{
     unblock();
     await page.waitForFunction(()=>document.documentElement.dataset.clubReady==='true');
     assert.equal(await page.locator('#club-title').getAttribute('aria-label'),identity.fullName,'canonical club after refresh: '+view);
-    assert.equal(await page.title(),identity.primaryName+' — Football Architect','title after refresh: '+view);
+    assert.equal(await page.title(),identity.primaryName+' — Football Conductor','title after refresh: '+view);
     assert.equal(await page.locator('.club-tabs [aria-current="page"]').count(),1,'selected tab after refresh: '+view);
     assert.ok(refreshedRequests.includes(catalogPath),'refresh requests the correct identity catalogue: '+view);
     assert.equal(refreshedRequests.includes('/clubs/_shared/manifest.json'),false,'refresh never downloads all biographies: '+view);
