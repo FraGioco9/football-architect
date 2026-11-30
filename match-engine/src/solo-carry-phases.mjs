@@ -157,7 +157,13 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  // Leave room for a forward rolling ball; restore the original approach
  // as the gap closes or ball slows. Steering only, no touch suppression.
  const rolling=Math.max(0,Math.min(1,(velocity.x*direction-0.8)/1.2));
+ // U-06a: let a rolling ball open a genuine lead before the runner
+ // catches it again. The additional stand-off fades continuously for
+ // near/stopped/reversing balls; no timed touch suppression or ball writes.
+ // These are reference physical steering distances, not attribute tuning.
+ const rollingStandOffM=(phase==='control'?.18:phase==='moderate'?.24:.40)*scale*rolling;
  const moderateOffset=-0.06-0.08*scale*rolling;
- return phase==='sprint'?(Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale):
+ const originalOffset=phase==='sprint'?(Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale):
   phase==='moderate'?moderateOffset:configuration.ballTargetOffsetM;
+ return originalOffset-rollingStandOffM;
 }

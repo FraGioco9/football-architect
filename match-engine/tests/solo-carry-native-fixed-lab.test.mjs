@@ -815,14 +815,19 @@ test('ME-02 Moderate rolling-ball release uses common mirrored pursuit, not a to
    const player={id:team+'-10',team,x:dir*10,y:0,vx:dir*3,vy:0};
    const sample=(ahead,forward)=>nativeCarryPursuitOffset({phase,configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity});
    if(phase==='moderate'){
-    close(sample(.65,2.5),-.14);close(sample(.52,2.5),-.10);
+    close(sample(.65,2.5),-.38);close(sample(.52,2.5),-.22);
     close(sample(.30,2.5),-.06);close(sample(.65,.8),-.06);
-    close(sample(.65,-2),-.06);close(sample(.60,1.4),-.10);
+    close(sample(.65,-2),-.06);close(sample(.60,1.4),-.22);
    }else if(phase==='control'){
-    close(sample(.65,2.5),configuration.ballTargetOffsetM);
+    close(sample(.65,2.5),configuration.ballTargetOffsetM-.18);
+    close(sample(.52,2.5),configuration.ballTargetOffsetM-.09);
+    close(sample(.30,2.5),configuration.ballTargetOffsetM);
+    close(sample(.65,-2),configuration.ballTargetOffsetM);
     close(sample(.30,0),configuration.ballTargetOffsetM);
    }else{
-    close(sample(.65,2.5),.33);close(sample(.30,2.5),.08);close(sample(.65,0),-.18);
+    close(sample(.65,2.5),-.07);close(sample(.52,2.5),.005);
+    close(sample(.30,2.5),.08);close(sample(.65,0),-.18);
+    close(sample(.65,-2),.33);
    }
    const ball={x:player.x+dir*.65,y:0},velocity={x:dir*2.5,y:0};
    const shared=planNativeOpenCarryMotion({phase,player,ball,velocity,attackPolarity});
