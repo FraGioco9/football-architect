@@ -4,7 +4,7 @@ import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier} from '../src/core.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
 import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
-import {nativeCarryShoesOutsideBallLane,nativeCarryShoesClearOfBall,nativeCarryContactReleaseTargets,advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
+import {nativeSprintShoeApproachTarget,nativeCarryShoesOutsideBallLane,nativeCarryShoesClearOfBall,nativeCarryContactReleaseTargets,advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
 import {planNativeCarryTouch} from '../src/isolated-dribble-touches.mjs';
 import {planNativeSprintRollingTorque,planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
 import {chooseNativeFixedCarryImpulse}
@@ -916,7 +916,7 @@ test('ME-02 U-06d3 sustained open Sprint uses existing launch ceiling only for a
   near(plan('sprint',3.2,2).controlledTargetSpeedMps,5.6385);
   near(plan('sprint',3.2,-1).controlledTargetSpeedMps,5.355);
   near(plan('control',2.8,2.2).controlledTargetSpeedMps,3.35);
-  near(plan('moderate',3.2,2.8).controlledTargetSpeedMps,4.35);
+  near(plan('moderate',3.2,2.8).controlledTargetSpeedMps,4.65);
   const historical=plan('sprint',3.2,2.8,{historicalFixedCarry:true});
   assert.deepEqual(historical,plan('sprint',3.2,2.8,{compactCarry:true}));
   near(historical.controlledTargetSpeedMps,4.25);
@@ -1077,5 +1077,38 @@ test('ME-02 U-06l Control rolling clearance is live, mirrored and restores a rea
   const moderate={...gait,carryPhase:'moderate'};
   assert.deepEqual(soloCarryTwoFootPositions(player,moderate,options),soloCarryTwoFootPositions(player,moderate));
   assert.deepEqual(soloCarryTwoFootPositions(player,null,options),soloCarryTwoFootPositions(player,null));
+ }
+});
+
+test('ME-02 U-07 shared Moderate rolling pursuit and launch preserve acquisition',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*10,y:0,vx:dir*3.2,vy:0};
+  const configuration=nativeReferenceCarryKinematics('moderate');
+  const args=(ahead,forward)=>({phase:'moderate',configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity});
+  const old=a=>nativeCarryPursuitOffset({...a,historicalFixedCarry:true});
+  for(const [gap,forward] of [[.30,4],[.65,0],[.65,-2],[.65,2.5]])
+   assert.equal(nativeCarryPursuitOffset(args(gap,forward)),old(args(gap,forward)));
+  assert.ok(nativeCarryPursuitOffset(args(.65,3.8))>old(args(.65,3.8)));
+  const launch=planNativeCarryPhaseImpulse({phase:'moderate',player:{...player,vx:0},attackingSide:team,attackPolarity,ballVelocity:{x:0,y:0}});
+  assert.ok(Math.abs(launch.controlledTargetSpeedMps-3.48)<1e-10);
+  assert.equal(launch.calibratedTargetSpeedMps,4.65);
+ }
+});
+test('ME-02 U-07 shared Sprint physical shoe approach preserves ordinary steps and limits near closing',()=>{
+ const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.020},radius=.11;
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad);
+  const previous={x:2,y:3,facingRad};
+  const at=d=>({...previous,x:previous.x+d*c,y:previous.y+d*s});
+  const ball=(gap,speed)=>({position:{x:previous.x+(.22+gap)*c,y:previous.y+(.22+gap)*s,z:radius},velocity:{x:speed*c,y:speed*s,z:0}});
+  const desired=at(.115);
+  const corrected=nativeSprintShoeApproachTarget(desired,previous,ball(.25,3),profile,radius);
+  assert.ok(Math.abs(Math.hypot(corrected.x-previous.x,corrected.y-previous.y)-5/60)<1e-9);
+  assert.equal(nativeSprintShoeApproachTarget(desired,previous,ball(.8,3),profile,radius),desired);
+  assert.equal(nativeSprintShoeApproachTarget(desired,previous,ball(.25,0),profile,radius),desired);
+  const away=at(-.08);
+  assert.equal(nativeSprintShoeApproachTarget(away,previous,ball(.25,3),profile,radius),away);
+  const normal=at(.06);
+  assert.equal(nativeSprintShoeApproachTarget(normal,previous,ball(.25,3),profile,radius),normal);
  }
 });

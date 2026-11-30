@@ -993,6 +993,15 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
   console.log('ME-02 U-05i sustained '+phase+' '+JSON.stringify(cases));
  }
  assert.equal(results.length,18);
+ // Realism is reported separately from functional acceptance: these are
+ // provisional owner-review targets, not a reason to hide measured failures
+ // or skip browser/replay evidence on an otherwise working candidate.
+ const goals={control:{speed:[8/3.6,12/3.6],touches:[7,12],earlyMax:3},moderate:{speed:[12/3.6,17/3.6],touches:[4,7],earlyMax:3},sprint:{speed:[19/3.6,24/3.6],touches:[3,5],earlyMax:3}};
+ const realism=results.map(r=>{
+  const g=goals[r.phase],within=(n,range)=>n>=range[0]&&n<=range[1];
+  return {phase:r.phase,side:r.shotSide,variantIndex:r.variantIndex,speedMps:r.lateMeanPlayerSpeedMps,touches:r.lateTouches,earlyTouches:r.earlyTouches,gapM:r.lateMeanGapM,peakGapM:r.latePeakGapM,controlTicks:r.lateControlledTicks,checks:{pace:within(r.lateMeanPlayerSpeedMps,g.speed),cadence:within(r.lateTouches,g.touches),opening:r.earlyTouches<=g.earlyMax,control:r.lateControlledTicks>=298}};
+ });
+ console.log('ME-02 U-07 realism acceptance review '+JSON.stringify(realism));
  // Keep the original two acceptance requirements for EVERY case. Report
  // all cases before failing so the next correction targets real evidence.
  assert.deepEqual(failures,[],'Every sustained Carry case requires real touches and observed control');

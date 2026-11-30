@@ -239,6 +239,31 @@ export function nativeCarryShoesOutsideBallLane(feet,player,ball,profile,radiusM
  });
 }
 
+// Limit the proposed *shoe trajectory* when a running boot is about to
+// close on a rolling ball. A real strike remains possible; the shared
+// authenticated touch impulse supplies the intentional extra ball speed.
+// No modification of the ball, collision groups, or contact events.
+export function nativeSprintShoeApproachTarget(desired,previous,ball,profile,radiusM){
+ const before=footProxyTransform(previous),after=footProxyTransform(desired);
+ const vx=ball.velocity.x,vy=ball.velocity.y;
+ if(Math.hypot(vx,vy)<1||ball.position.z>radiusM+.04)return desired;
+ const dx=ball.position.x-before.x,dy=ball.position.y-before.y,d=Math.hypot(dx,dy);
+ if(d<1e-8)return desired;
+ const ux=dx/d,uy=dy/d,c=Math.cos(previous.facingRad),s=Math.sin(previous.facingRad);
+ const support=profile.halfLengthM*Math.abs(ux*c+uy*s)+profile.halfWidthM*Math.abs(-ux*s+uy*c)+profile.roundingM+radiusM;
+ const sx=after.x-before.x,sy=after.y-before.y;
+ const radial=sx*ux+sy*uy,ballRadial=(vx*ux+vy*uy)/60;
+ if(d-support>Math.max(0,radial-ballRadial)+.025||radial<=0)return desired;
+ // Scale the existing continuous step, keeping both total and lateral
+ // displacement within the already certified bounds. 2m/s relative
+ // closing is a provisional physical proposal, not a ball speed clamp.
+ const allowed=Math.max(0,ballRadial+2/60);
+ if(radial<=allowed)return desired;
+ const q=allowed/radial;
+ return Object.freeze({...desired,x:before.x+q*sx-FOOT_CONTACT_FORWARD_OFFSET_M*Math.cos(desired.facingRad),
+  y:before.y+q*sy-FOOT_CONTACT_FORWARD_OFFSET_M*Math.sin(desired.facingRad)});
+}
+
 export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null){
  if(!player||![player.x,player.y,player.facingRad].every(Number.isFinite))
   throw new TypeError('Canonical neutral shoe stance required');
@@ -776,12 +801,17 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     const rightTarget=recovering?nativeFirstTimeRecoveryTarget(desired.right,'right',shotRelease,age):desired.right;
     // Preserve the existing first-time release profile's 6 m/s lateral
     // intent, but retain the 7 m/s total native shoe continuity limit.
-    const right=clampActualFoot(recovering&&shotRelease.foot==='right'?rightTarget:limitSoloFootLateralMotion(rightTarget,pair.actual),pair.actual);
+    const carryApproach=(target,previous,foot)=>{
+     const bounded=clampActualFoot(recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous),previous);
+     return phase==='sprint'&&!recovering?
+      nativeSprintShoeApproachTarget(bounded,previous,preStepBall,p.id===carryReadoutId?soloShoeProfile:baseShoeProfile,ballCollider.radius()):bounded;
+    };
+    const right=carryApproach(rightTarget,pair.actual,'right');
     const pose=footProxyTransform(right);
     pair.body.setNextKinematicTranslation({x:pose.x,y:pose.y,z:pose.z});
     pair.body.setNextKinematicRotation(pose.rotation);
     pair.actual=right;
-    return clampActualFoot(recovering&&shotRelease.foot==='left'?leftTarget:limitSoloFootLateralMotion(leftTarget,actualShoeFeet[i]),actualShoeFeet[i]);
+    return carryApproach(leftTarget,actualShoeFeet[i],'left');
    }));
   }
   const rightFoot=rightDesired?

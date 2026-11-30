@@ -86,7 +86,7 @@ export function previousNativeCarryPhase(decisions,actorId,tick){
 // Archived fixed-pace A/B experiments explicitly keep their original inputs.
 const SHARED_ROLLING_TOUCH_PROFILES=Object.freeze({
  control:Object.freeze({targetSpeedMps:3.35,maxImpulseNs:1.10,spacingTicks:48,leadMps:.90,launchFraction:.82}),
- moderate:Object.freeze({targetSpeedMps:4.35,maxImpulseNs:1.50,spacingTicks:32,leadMps:1.25,launchFraction:.80}),
+ moderate:Object.freeze({targetSpeedMps:4.65,maxImpulseNs:1.50,spacingTicks:32,leadMps:1.45,launchFraction:3.48/4.65}),
  sprint:Object.freeze({targetSpeedMps:6.30,maxImpulseNs:2.55,spacingTicks:82,leadMps:1.70,launchFraction:.85})
 });
 export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false}={}){
@@ -201,7 +201,17 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  // as the gap closes or ball slows. Steering only, no touch suppression.
  const rolling=Math.max(0,Math.min(1,(velocity.x*direction-0.8)/1.2));
  const moderateOffset=-0.06-0.08*scale*rolling;
- if(phase!=='sprint')return phase==='moderate'?moderateOffset:configuration.ballTargetOffsetM;
+ if(phase==='control')return configuration.ballTargetOffsetM;
+ if(phase==='moderate'){
+  if(historicalFixedCarry)return moderateOffset;
+  const forward=velocity.x*direction;
+  // Moderate runs with a moving ball, rather than braking to a static
+  // nearby point. Preserve acquisition and the historical comparator.
+  const blend=Math.max(0,Math.min(1,(forward-2.5)/1.0))*scale;
+  const speed=Math.min(configuration.maxSpeedMps,Math.max(0,forward+.35+2*(ahead-.65)));
+  const target=Math.max(-.14,Math.min(.35,speed**2/(2*configuration.brakingMps2)-ahead));
+  return moderateOffset+(target-moderateOffset)*blend;
+ }
  const originalOffset=Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale;
  if(historicalFixedCarry)return originalOffset;
  // Running toward a moving ball is not the same as braking to a point.
@@ -220,7 +230,7 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  // following its entire deceleration cycle. At fast rolling speeds the
  // established free-roll lead remains unchanged. This is pursuit intent
  // only; the two real shoes and contact authority remain untouched.
- const decelerationRecovery=.80*Math.max(0,Math.min(1,(5.2-forward)/1.7));
+ const decelerationRecovery=.80*Math.max(0,Math.min(1,(5.2-forward)/1.7))*Math.max(0,Math.min(1,(forward-2.5)/.8));
  const desiredSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-desiredGapM)+decelerationRecovery));
  const stoppingDistance=desiredSpeed**2/(2*configuration.brakingMps2);
  // Bound the steering target, not the actual ball gap or velocity.
