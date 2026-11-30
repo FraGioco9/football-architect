@@ -345,8 +345,12 @@ export async function verifyMatchesDirectory(browser){
    await page.waitForFunction(round=>document.getElementById('app-fixtures-round')?.value===String(round),target.round);
    // A restored history entry can display the directory without firing DOMContentLoaded again.
    await page.evaluate(()=>history.back());
-   await page.waitForURL(matchesDirectoryUrl,{waitUntil:'commit'});
+   // Check the restored document rather than a provisional navigation event:
+   // WebKit can reject that event during a BFCache restoration. Never retry
+   // Back or ignore a wrong destination; require its actual URL and content.
+   await page.waitForFunction(url=>location.href===url,matchesDirectoryUrl);
    await page.locator('#md-list h2 a').nth(8).waitFor();
+   assert.equal(page.url(),matchesDirectoryUrl,'Back restores the exact Matches directory URL');
   }
 
   // The full 128-match domestic day tests DOM scale, widths, local filtering and Back cache.
