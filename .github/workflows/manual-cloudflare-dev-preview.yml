@@ -13,10 +13,10 @@ on:
         description: Explicit approved DEV Preview origin (custom domain only after cutover approval)
         required: true
         type: choice
-        default: https://preview.football-architect.workers.dev
+        default: https://app.preview.footballconductor.com
         options:
           - https://preview.football-architect.workers.dev
-          - https://preview.footballconductor.com
+          - https://app.preview.footballconductor.com
 
 permissions:
   contents: read
@@ -76,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          [[ "$PREVIEW_ORIGIN" == "https://preview.football-architect.workers.dev" || "$PREVIEW_ORIGIN" == "https://preview.footballconductor.com" ]] || exit 1
+          [[ "$PREVIEW_ORIGIN" == "https://preview.football-architect.workers.dev" || "$PREVIEW_ORIGIN" == "https://app.preview.footballconductor.com" ]] || exit 1
           node --experimental-strip-types backend/tools/prepare-preview.mts \
             --source-sha "$EXPECTED_SHA" \
             --output "$PACKAGE_DIR" \
@@ -129,7 +129,7 @@ jobs:
               if(e.isDirectory())list(rel);else if(e.isFile())actual.push(rel);else throw Error('Unexpected file');
             }
           }
-          if(!['https://preview.football-architect.workers.dev','https://preview.footballconductor.com'].includes(process.env.PREVIEW_ORIGIN))throw Error('Unapproved Preview origin');
+          if(!['https://preview.football-architect.workers.dev','https://app.preview.footballconductor.com'].includes(process.env.PREVIEW_ORIGIN))throw Error('Unapproved Preview origin');
           list();
           const m=JSON.parse(readFileSync(join(root,'manifest.json'),'utf8'));
           const c=JSON.parse(readFileSync(join(root,'wrangler.json'),'utf8'));
@@ -179,3 +179,14 @@ jobs:
             [[ "$status" == 401 ]] || { echo "Expected native auth 401 (no cookie): $path, got $status"; exit 1; }
             echo "PASS $path (unauthenticated)"
           done
+          if [[ "$PREVIEW_ORIGIN" == "https://app.preview.footballconductor.com" ]]; then
+            SITE_ORIGIN=https://preview.footballconductor.com
+            for path in / /guide; do
+              status="$(curl --silent --show-error --max-time 25 --max-redirs 0 --output /dev/null --write-out '%{http_code}' "$SITE_ORIGIN$path")"
+              [[ "$status" == 200 ]] || { echo "Unhealthy public Preview $path: HTTP $status"; exit 1; }
+            done
+            status="$(curl --silent --show-error --max-time 25 --max-redirs 0 --output /dev/null --write-out '%{http_code}' "$SITE_ORIGIN/api/environment")"
+            [[ "$status" == 404 ]] || { echo "Public Preview must not expose APIs"; exit 1; }
+            redirect="$(curl --silent --show-error --max-time 25 --max-redirs 0 --output /dev/null --write-out '%{redirect_url}' "$SITE_ORIGIN/dashboard")"
+            [[ "$redirect" == "$PREVIEW_ORIGIN/dashboard" ]] || { echo "Wrong Preview app destination"; exit 1; }
+          fi

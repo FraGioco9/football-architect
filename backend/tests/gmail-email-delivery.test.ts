@@ -9,7 +9,7 @@ const ready=()=>({PLAYER_MODE:'preview',PLAYER_TRUSTED_SOURCE:'cloudflare',PLAYE
  GMAIL_CLIENT_SECRET:'synthetic-secret',GMAIL_REFRESH_TOKEN:'synthetic-refresh'});
 const response=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status});
 describe('Preview Gmail delivery without external requests',()=>{
- for(const deliveryOrigin of [origin,'https://preview.footballconductor.com'])it('exchanges OAuth credentials and submits a localized MIME message for '+deliveryOrigin,async()=>{
+ for(const deliveryOrigin of [origin,'https://app.preview.footballconductor.com'])it('exchanges OAuth credentials and submits a localized MIME message for '+deliveryOrigin,async()=>{
   const requests:Request[]=[];
   const transport=async(input:RequestInfo|URL,init?:RequestInit)=>{
    const r=new Request(input,init);requests.push(r);
@@ -36,8 +36,8 @@ describe('Preview Gmail delivery without external requests',()=>{
   assert.ok(!mime.includes('synthetic-secret'));assert.ok(!mime.includes('synthetic-refresh'));
  });
  it('accepts the approved exact custom Preview host under the existing opt-in gates',()=>{
-  assert.equal(typeof gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:'https://preview.footballconductor.com'}).verification,'function');
-  for(const origin of ['https://preview.footballconductor.com.evil.invalid','https://preview.footballconductor.com:444','https://preview.footballconductor.com/','https://app.footballconductor.com','https://footballconductor.com','http://preview.footballconductor.com'])assert.deepEqual(gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:origin}),{});
+  assert.equal(typeof gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:'https://app.preview.footballconductor.com'}).verification,'function');
+  for(const origin of ['https://preview.footballconductor.com','https://app.preview.footballconductor.com.evil.invalid','https://app.preview.footballconductor.com:444','https://app.preview.footballconductor.com/','https://app.footballconductor.com','https://footballconductor.com','http://app.preview.footballconductor.com'])assert.deepEqual(gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:origin}),{});
   assert.equal(typeof gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:'https://preview.football-architect.workers.dev'}).verification,'function');
   assert.deepEqual(gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:'https://preview.football-architect.workers.dev.evil.invalid'}),{});
  });

@@ -14,6 +14,9 @@ function eligibleMissingDocument(request:Request,url:URL,file:string){
  const accept=request.headers.get('Accept')||'';
  return !accept||accept.includes('text/html')||accept.includes('*/*');
 }
+const appOrigin='https://app.preview.footballconductor.com', siteOrigin='https://preview.footballconductor.com';
+const publicDocument=(path:string)=>['/','/index.html','/guide','/guide/','/guide/index.html'].includes(path);
+const publicAsset=(path:string)=>path.startsWith('/assets/')||['/favicon.svg','/favicon.ico','/robots.txt'].includes(path);
 const error=(status:number,code:string)=>new Response(JSON.stringify({error:{code}}),{status,headers:{...privateHeaders,'Content-Type':'application/json; charset=utf-8'}});
 function route(url:URL){
  const original=url.pathname;
@@ -46,11 +49,25 @@ function route(url:URL){
 export default {
  async fetch(request:Request,env:PreviewEnv):Promise<Response>{
   const url=new URL(request.url);
-  if(env.PLAYER_MODE!=='preview'||env.PLAYER_TRUSTED_SOURCE!=='cloudflare'||url.protocol!=='https:'||url.origin!==env.PLAYER_ORIGIN)return error(503,'preview_unavailable');
-  if(url.pathname==='/api'||url.pathname.startsWith('/api/'))return api.fetch(request,env);
+  const split=env.PLAYER_ORIGIN===appOrigin,site=split&&url.origin===siteOrigin;
+  if(env.PLAYER_MODE!=='preview'||env.PLAYER_TRUSTED_SOURCE!=='cloudflare'||url.protocol!=='https:'||(!site&&url.origin!==env.PLAYER_ORIGIN))return error(503,'preview_unavailable');
+  if(url.pathname==='/api'||url.pathname.startsWith('/api/'))return site?error(404,'not_found'):api.fetch(request,env);
   if(!['GET','HEAD'].includes(request.method))return error(405,'method_not_allowed');
   if(url.pathname.includes('%')||url.pathname.includes('\\')||url.pathname.includes('//')||url.pathname.includes('\0'))return error(403,'forbidden');
   if(/^\/(?:backend|tools|tests|docs|__fa_dev__|\.git|\.github|\.wrangler)(?:\/|$)/.test(url.pathname))return error(404,'not_found');
+  if(site&&!publicDocument(url.pathname)&&!publicAsset(url.pathname)){
+   // Public host never serves account/app HTML or APIs. Safe GET/HEAD navigation
+   // uses a fixed destination; do not carry query tokens, cookies or credentials.
+   if(/^\/(?:dashboard|calendar|clubs|competitions|players|matches|profile|settings|account|admin)(?:\/|$)/.test(url.pathname))
+    return new Response(null,{status:302,headers:{...privateHeaders,Location:appOrigin+url.pathname}});
+   return error(404,'not_found');
+  }
+  if(split&&!site&&publicDocument(url.pathname)){
+   const landing=url.pathname.startsWith('/guide');
+   const lang=url.searchParams.get('lang');
+   const suffix=lang&&['en','de','es','fr','it'].includes(lang)?'?lang='+lang:'';
+   return new Response(null,{status:302,headers:{...privateHeaders,Location:(landing?siteOrigin+'/guide':appOrigin+'/dashboard')+suffix}});
+  }
   const target=route(url);
   if(target.redirect)return new Response(null,{status:308,headers:{...privateHeaders,Location:target.redirect}});
   try{
@@ -86,7 +103,7 @@ export default {
  async scheduled(controller:{cron:string},env:PreviewEnv):Promise<void>{
   if(controller.cron!==PREVIEW_RETENTION_CRON||env.PLAYER_MODE!=='preview'||
      env.PLAYER_TRUSTED_SOURCE!=='cloudflare'||
-     !['https://preview.football-architect.workers.dev','https://preview.footballconductor.com'].includes(env.PLAYER_ORIGIN??''))
+     !['https://preview.football-architect.workers.dev','https://app.preview.footballconductor.com'].includes(env.PLAYER_ORIGIN??''))
    throw new Error('preview_retention_unavailable');
   await assertEnvironmentPool(env);
   const removed=await pruneExpiredPlayerPreviews(requireDatabase(env.DB),Math.floor(Date.now()/1000));
