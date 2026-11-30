@@ -7,7 +7,7 @@ import {INITIAL_PLAYERS} from './player-movement.mjs';
 
 export function chooseNativeFixedCarryImpulse({
  phase,playerAttributes,player,attackingSide,ballVelocity,
- verifiedNativeExclusiveShoeStart,contactActorId,nativeFixedSprintLongStride=false
+ verifiedNativeExclusiveShoeStart,contactActorId,nativeFixedSprintLongStride=false,historicalFixedCarry=false
 }={}){
  if(typeof nativeFixedSprintLongStride!=='boolean'||
     (nativeFixedSprintLongStride&&phase!=='sprint'))
@@ -22,7 +22,7 @@ export function chooseNativeFixedCarryImpulse({
       ballVelocity?.x,ballVelocity?.y,ballVelocity?.z]
       .every(Number.isFinite))
   throw new TypeError('Real exclusive Rapier shoe and current canonical player required');
- const proposal=planNativeCarryPhaseImpulse({phase,playerAttributes,player,attackingSide,ballVelocity,nativeFixedSprintLongStride});
+ const proposal=planNativeCarryPhaseImpulse({phase,playerAttributes,player,attackingSide,ballVelocity,nativeFixedSprintLongStride,historicalFixedCarry});
  return Object.freeze({
   source:'authentic-native-two-shoe-calibrated-impulse',
   ...proposal,

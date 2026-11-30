@@ -1,4 +1,4 @@
-import {attackDirection,validateAttackPolarity} from './match-directions.mjs';
+import {attackDirection,validateAttackPolarity,inNativeGroundShotRange,NATIVE_GROUND_SHOT_MAX_RANGE_M} from './match-directions.mjs';
 import {nearestNativeCarryOpponent} from './solo-carry-phases.mjs';
 import {createNativeFundamentalMask,nativeFundamentalAllowed,nativePhysicalActionAllowed} from './native-fundamental-mask.mjs';
 // ME-PB-55 / A4.2b.1: self-contained, uniform 22-player football action
@@ -37,7 +37,7 @@ export const CROSS_LANE_MIN_CLEARANCE_M=1.4;
 
 // C2.3b: realistic medium-range attempts, with near-post lanes selected
 // only from LIVE opponent positions; this is tactical geometry, not scoring.
-export const SHOT_MAX_RANGE_M=35;
+export const SHOT_MAX_RANGE_M=NATIVE_GROUND_SHOT_MAX_RANGE_M;
 export const SHOT_HALF_GOAL_AIM_Y_M=3.1;
 const IMMEDIATE_PRESSURE_M=3.0;
 export const BASIC_KEEPER_SAVE_VERSION='actions-b02-authentic-keeper-foot-parry-v1';
@@ -52,6 +52,18 @@ export function eligibleLiveKeeperSave(player,ballPosition,ballVelocity,attackPo
   ballVelocity.x*attack<=-0.5;
 }
 // Current paired exercises rank the same live options as collective play.
+// A current canonical Carry intent is not limited to an arbitrary attacking
+// zone. Shot/pass ranking still decides among the permitted affordances;
+// the executor still requires exclusive real contact and its existing cap.
+export function nativeCarryActionGeometry({ball,velocity,attack,collective=false,liveRanking=false,movement=null,shotAllowed=true,playerId,tick}={}){
+ if(![ball?.x,ball?.y,velocity?.x,velocity?.y].every(Number.isFinite)||Math.hypot(velocity.x,velocity.y)>8)return false;
+ const current=liveRanking&&movement?.id===playerId&&movement.tick===tick&&
+  movement.kind==='carry-ball'&&movement.originalCanonicalMover===true&&movement.readOnly===true;
+ if(current||liveRanking&&!shotAllowed)
+  return Math.abs(ball.x)<=52.61&&Math.abs(ball.y)<=34.11;
+ return Math.abs(ball.y)<=20&&(collective||attack*ball.x>=-30)&&
+  attack*ball.x<=45&&Math.abs(52.5*attack-ball.x)>5;
+}
 export function nativeCarryImpulseAvailable(proposal){
  return proposal!==null&&Number.isFinite(proposal?.magnitudeNs)&&proposal.magnitudeNs>=0.025;
 }
@@ -469,8 +481,7 @@ export function selectUniformAutonomousContactAction({
   const toGoal=goalX-ballPosition.x;
   const nearestOpponentM=nearOpponent(player,player.team,actors);
   const goalTarget=Object.freeze({x:goalX,y:0});
-  const shotRange=Math.abs(toGoal)<=SHOT_MAX_RANGE_M&&
-   Math.abs(ballPosition.y)<=20;
+  const shotRange=inNativeGroundShotRange(ballPosition,player.team,attackPolarity);
   const keeperExerciseAttacker=keeperSingleShotSide===player.team&&id===player.team+'-10';
   const activeKeeperAttacker=keeperExerciseAttacker&&!pairedPhysicalSource;
   const duelIntent=activeKeeperAttacker?chooseKeeperDuelAttackIntent(ballPosition,ballVelocity,player.team,
@@ -500,14 +511,15 @@ export function selectUniformAutonomousContactAction({
    player.role!=='goalkeeper'&&!defensiveAttempt&&!collectiveTouch;
   const contextualRecipient=contextualAttacker&&permits('pass')&&requiredLoftedProfile===null?
    chooseRecipient(player,ballPosition,actors,attackPolarity):null;
+  const movement=playerFrame.smallSidedMovementDecisions?.find(d=>d.id===id&&d.tick===tick);
   const carryGeometryPossible=contextualAttacker&&permits('carry')&&allowPhysicalCarry&&
-   Math.abs(ballPosition.y)<=20&&
-   (collective||attack*ballPosition.x>=-30)&&attack*ballPosition.x<=45&&
-   Math.abs(toGoal)>5&&
-   Math.hypot(ballVelocity.x,ballVelocity.y)<=8;
+   nativeCarryActionGeometry({ball:ballPosition,velocity:ballVelocity,attack,collective,liveRanking,movement,shotAllowed:permits('shot'),playerId:id,tick});
   const nativeCarryProposal=()=>planNativeCarryTouch({attacker:player,attackingSide:player.team,
    defender:nearestNativeCarryOpponent(player,ballPosition,actors),ballPosition,ballVelocity,attackPolarity,
-   phase:playerFrame.smallSidedMovementDecisions?.find(d=>d.id===id&&d.tick===tick&&d.kind==='carry-ball')?.carryPhase??null,...(nativeCarryParameters??{})});
+   phase:(movement?.kind==='carry-ball'?movement.carryPhase:null)??playerFrame.soloCarryPhase?.lockedPhase??null,
+   // Preparing an available shot needs the original compact touch, not
+   // an automatic long forward release. Same live affordance in all play.
+   compactCarry:chosenShotLane!==null,...(nativeCarryParameters??{})});
   const contextualCarryProposal=carryGeometryPossible&&liveRanking?nativeCarryProposal():null;
   const carryPossible=carryGeometryPossible&&(!liveRanking||nativeCarryImpulseAvailable(contextualCarryProposal));
   const contextualChoice=contextualAttacker?

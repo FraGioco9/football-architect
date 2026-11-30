@@ -12,7 +12,7 @@ import {runSpinDecayDiagnostics} from '/__fa_match_engine__/spin-decay-qa.mjs';
 import {reviewSpinRetentionEvidence} from '/__fa_match_engine__/spin-retention-evidence.mjs';
 import {reviewLiftInputContributions} from '/__fa_match_engine__/lift-input-qa.mjs';
 import {runContactImpactDiagnostics} from '/__fa_match_engine__/contact-impact-qa.mjs';
-import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,resolveInlineActionLabOptions} from '/__fa_match_engine__/action-labs.mjs';
+import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,resolveInlineActionLabOptions,carryRunwayFinished} from '/__fa_match_engine__/action-labs.mjs';
 import {mountControlledMovementLabs,createControlledMovementLab} from '/__fa_match_engine__/movement-labs.mjs';
 import {SMALL_SIDED_VARIANT_COUNT} from '/__fa_match_engine__/small-sided-lab-scenarios.mjs';
 import {LAB_SHOT_PROFILES,LAB_SHOT_LABELS} from '/__fa_match_engine__/lab-shot-calibration.mjs';
@@ -49,11 +49,6 @@ let lastInlineFootballAction=null;
 let lastOnFieldAction=new Map(),lastMovementKinds=new Map();
 let onFieldDecisionEvents=[];
 let performedActionKeys=new Set();
-const performedActionLabels=Object.freeze({
- carry:'Carry',pass:'Pass',cross:'Cross',shot:'Shot',shoot:'Shot',
- clearance:'Clearance',clear:'Clearance',tackle:'Tackle',intercept:'Interception',
- save:'Save',receive:'Reception',control:'Control'
-});
 function resetPerformedActions(){
  if(archiveMode)return;
  const filter=byId('me-performed-player'),previous=filter.value;
@@ -86,63 +81,26 @@ function updatePerformedFilter(){
 }
 function recordPerformedActions(frame){
  if(archiveMode)return;
- const tick=frame.physicsTick,ids=activeLab.focus,events=[];
- const action=frame.action;
- if(action?.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true&&
-    action.tick===tick&&ids.includes(action.playerId))
-  events.push({id:action.playerId,kind:action.nativeVolley===true?'volley':action.passTarget?.deliveryProfile==='lofted'?'lofted-pass':action.nativeExclusiveHeadStart===true?'header-'+action.action:action.nativeExclusiveAerialControlStart===true?action.surface+'-control':action.action,
-   label:action.nativeVolley===true?'Volley':action.passTarget?.deliveryProfile==='lofted'?(action.passTarget.loftedProfile==='switch'?'Switch of play':action.passTarget.loftedProfile==='short'?'Short lofted pass':'Lofted pass'):action.nativeExclusiveHeadStart===true?'Header · '+(performedActionLabels[action.action]??action.action):
-    action.nativeExclusiveAerialControlStart===true?(action.surface==='chest'?'Chest control':'Aerial foot control'):performedActionLabels[action.action]??action.action});
- // First receiving contacts are actual native observations, not inferred
- // completed passes or successful possession. They have their own actor.
- const dive=frame.keeperDive;
- if(dive?.tick===tick&&dive.started)events.push({id:dive.keeperId,kind:dive.plan?.kind==='high-claim'?'high-claim':dive.plan?.kind==='challenge'?'challenge':'dive',label:dive.plan?.kind==='high-claim'?'High claim':dive.plan?.kind==='challenge'?'Challenge':'Dive'});
- if(dive?.tick===tick&&dive.contactStarted)events.push({id:dive.keeperId,kind:'glove-contact',label:'Glove contact'});
- if(dive?.highHandAction?.tick===tick&&dive.highHandAction.kind==='punch'&&dive.highHandAction.actualPhysicsImpulseApplied===true)events.push({id:dive.keeperId,kind:'punch',label:'Punch'});
- const keeper=frame.keeperShotAudit;
- if(keeper?.deflection?.tick===tick)events.push({id:keeper.keeperId,kind:'deflection',label:'Deflection'});
- if(keeper?.secondShotTick===tick){
-  const shot=events.find(e=>e.id===keeper.shooterId&&e.kind==='shot');
-  if(shot)shot.label='Rebound shot';
- }
- if(keeper?.reboundRecoveryTick===tick)events.push({id:keeper.shooterId,kind:'rebound-contact',label:'Rebound contact'});
- if(dive?.catchState?.confirmedTick===tick)events.push({id:dive.keeperId,kind:'catch',label:'Catch'});
- if(dive?.catchState?.released)events.push({id:dive.keeperId,kind:'grip-lost',label:'Grip lost'});
- // Actual actions are attributed to the acting player, not the starting role.
- if(frame.nativeDribbleAudit&&!frame.nativeDribbleAudit.soloCarry){
-  for(const id of ids){
-   const observed=events.find(e=>e.id===id&&['tackle','interception','carry'].includes(e.kind));
-   if(observed?.kind==='tackle')observed.label=action.defensiveTarget?.intervention==='sliding-tackle'?'Sliding tackle contact':'Standing tackle attempt';
-   else if(observed?.kind==='interception')observed.label='Interception contact';
-   else if(observed?.kind==='carry')observed.label='Carry';
-   else if(frame.starts?.includes(id)||frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.includes(id))
-    events.push({id,kind:'ball-contact',label:'Ball contact'});
-  }
-  if(frame.defensiveSlide?.started&&frame.defensiveSlide.tick===tick)events.push({id:frame.defensiveSlide.actorId,kind:'sliding-tackle',label:'Sliding tackle attempt'});
-  if(frame.duelTransition?.lastShoulder?.tick===tick)events.push({id:frame.duelTransition.lastShoulder.actorId,kind:'shoulder-challenge',label:'Shoulder challenge'});
-  if(frame.shieldAudit?.retained)events.push({id:frame.shieldAudit.actorId,kind:'retained-touch',label:'Retained touch'});
-  if(action?.tick===tick&&action?.decisionContext?.isolatedDribbleTouch?.shieldingIntent){
-   const carry=events.find(e=>e.kind==='carry'&&e.id===action.playerId);if(carry)carry.label='Carry · Shielding';
-  }
- }
- const pass=frame.passPairAudit?.receivingContact;
- if(pass?.realRapierShoeStart===true&&pass.contactTick===tick)
-  events.push({id:pass.receiverId,kind:'receiving-contact',
-   label:pass.cushion?'First touch':'Receiving contact'});
- const cross=frame.crossPairAudit?.firstReceivingShoeStart;
- if(cross?.realRapierShoeStart===true&&cross.tick===tick)
-  events.push({id:cross.recipientId,kind:'receiving-contact',
-   label:frame.crossPairAudit.receivingCushion?'First touch':'Receiving contact'});
+ const tick=frame.physicsTick,ids=activeLab.focus,events=projectPerformedLabActions(frame,ids);
  const tbody=byId('me-performed-rows'),selected=byId('me-performed-player').value;
  for(const event of events){
   if(!ids.includes(event.id)||typeof event.kind!=='string')continue;
-  const key=tick+'|'+event.id+'|'+event.kind;
+  // Carry exercises show confirmed actions only. The common engine still
+  // records every physical START; a delayed solver confirmation appears
+  // once as Carry at its original contact tick, never as a temporary row.
+  if(activeScene.id==='carry-solo'&&event.kind==='ball-contact')continue;
+  const eventTick=event.contactStartTick??tick;
+  const key=eventTick+'|'+event.id+'|'+event.kind;
   if(performedActionKeys.has(key))continue;
   performedActionKeys.add(key);
+  if(event.kind==='carry'&&eventTick<tick){
+   const prior=[...tbody.rows].find(row=>row.dataset.tick===String(eventTick)&&row.dataset.player===event.id&&row.dataset.action==='ball-contact');
+   if(prior){prior.dataset.action='carry';prior.cells[2].textContent=event.label;continue;}
+  }
   const row=document.createElement('tr');
-  row.dataset.tick=String(tick);row.dataset.player=event.id;row.dataset.action=event.kind;
+  row.dataset.tick=String(eventTick);row.dataset.player=event.id;row.dataset.action=event.kind;
   row.hidden=selected!==''&&selected!==event.id;
-  for(const value of [(tick*FIXED_DT).toFixed(2)+' s',humanPlayer(event.id),event.label]){
+  for(const value of [(eventTick*FIXED_DT).toFixed(2)+' s',humanPlayer(event.id),event.label]){
    const cell=document.createElement('td');cell.textContent=value;row.append(cell);
   }
   tbody.prepend(row);
@@ -359,21 +317,9 @@ function restart() {
       createControlledActionLab(rapier,id,{shotSide:side,
        variantIndex:activeVariantIndex,shotProfile:activeScene.shotProfile??'power',firstTimeShot:activeScene.firstTimeShot===true,
        ...resolveInlineActionLabOptions(id,{archiveMode,duelTackleProfile:activeScene.duelTackleProfile??'mixed'}),
-       // Visible fixed Carry now runs in a long open-space native research
-       // runway. Only actual same-world Rapier shoe STARTs authorize a push.
-       // Leave the original ordinary 22-player physics unmodified.
+       // Current Carry varies only starting state, requested phase and
+       // attributes, not research impulse or stride overrides.
        carryRunwayStart:id==='carry-solo',
-       nativeFixedCarryResearch:id==='carry-solo',
-       // Two real Rapier shoes: after a genuine collision, the active
-       // shoe clears laterally within the 60Hz physical motion caps.
-       // Adopted only for locked Sprint in this DEV Action LAB.
-       soloSprintActiveFootReleaseM:id==='carry-solo'&&
-        activeScene.soloCarryLockedPhase==='sprint'?0.06:0,
-       // The canonical runner looks farther ahead only while the original
-       // Rapier ball is still ahead; touch impulses and shoe cadence stay.
-       soloSprintPursuitLeadM:id==='carry-solo'&&
-        activeScene.soloCarryLockedPhase==='sprint'?0.25:0,
-       // Rejected long-stride remains research-only.
        soloCarryLockedPhase:activeScene.soloCarryLockedPhase??null,
        soloCarryPlayerAttributes:activeScene.soloCarryLockedPhase?
         uniformSoloCarryAttributes(Number(byId('me-inline-rating').value)):null}):
@@ -424,9 +370,12 @@ function keeperSingleShotFinished(frame){
  return audit.shotTick!==null&&(
   (audit.reboundTick!==null&&frame.physicsTick-audit.reboundTick>=24)||frame.physicsTick-audit.shotTick>=240);
 }
+const carryExerciseFinished=frame=>!archiveMode&&activeScene?.kind==='action'&&carryRunwayFinished(frame);
+const carryCompleteMessage=frame=>frame.refereeEvidence?.lastEvent?.kind==='goal'?'Goal observed · Reset for another attempt':'Ball out · Reset for another attempt';
 function advance() {
   if(activeLab){
     const old=activeLab.snapshot();
+    if(carryExerciseFinished(old)){playing=false;say(carryCompleteMessage(old));return;}
     if(activeScene.kind==='action'&&(old.refereeEvidence?.lastEvent||keeperSingleShotFinished(old))){
       playing=false;return;
     }
@@ -445,12 +394,14 @@ function advance() {
     physicsTickSnapshot=snapshot;
     history.push(snapshot);
     if(history.length>1400)history.shift();
-    if(keeperSingleShotFinished(observed)){
+    if(carryExerciseFinished(observed)){
+      playing=false;say(carryCompleteMessage(observed));
+    }else if(keeperSingleShotFinished(observed)){
       playing=false;say('Exercise complete · Reset for another attempt');
     }else if(observed.keeperDive?.catchState?.active&&observed.keeperDive.catchState.confirmedTick!==null){
       playing=false;say('Ball held · Reset for another exercise');
     }
-    if(activeScene.kind==='action'&&observed.refereeEvidence?.lastEvent){
+    if(activeScene.kind==='action'&&observed.refereeEvidence?.lastEvent&&!carryExerciseFinished(observed)){
       playing=false;
       say('Observed physical '+observed.refereeEvidence.lastEvent.kind+
         ' · dead ball · Reset for another exercise');
@@ -465,6 +416,7 @@ function advance() {
 }
 function play() {
   if(playbackFailure){say(playbackFailure,true);return;}
+  if(carryExerciseFinished(activeLab?.snapshot())){playing=false;say(carryCompleteMessage(activeLab.snapshot()));return;}
   if(activeScene?.kind==='action'&&(activeLab?.snapshot().refereeEvidence?.lastEvent||keeperSingleShotFinished(activeLab?.snapshot()))){
     playing=false;say('Exercise complete · Reset to retry');
     return;
@@ -676,7 +628,7 @@ function render() {
         (f.shotSoloAudit.crossing?' · '+(f.shotSoloAudit.crossing.goal?'goal':'miss')+
          ' · flight '+fmt(f.shotSoloAudit.crossing.timeS)+' s'+
          ' · lateral error '+fmt(f.shotSoloAudit.crossing.lateralErrorM)+' m':''):'')+
-      (f.nativeFixedCarryResearch?' · Native Carry · real two-shoe Rapier START required':'')+
+      (f.sharedLockedCarry?' · Shared native Carry · real two-shoe Rapier START required':f.nativeFixedCarryResearch?' · Native Carry · real two-shoe Rapier START required':'')+
       (f.soloSprintActiveFootReleaseM===0.06?
        ' · native active-foot release 6 cm (DEV Sprint only)':'')+
       (f.soloSprintPursuitLeadM===0.25?
@@ -690,7 +642,7 @@ function render() {
        ' · player '+fmtKmh(f.soloCarryPhase.playerSpeedMps)+' km/h'+
        ' · ball '+fmtKmh(f.soloCarryPhase.ballSpeedMps)+' km/h'+
        ' · gap '+f.soloCarryPhase.ballGapM.toFixed(2)+' m'+
-       ' · '+(f.nativeFixedCarryResearch?'native shoe-confirmed Rapier impulses ':'genuine Rapier carry impulses ')+f.soloCarryMeasurements.appliedCarryImpulses+
+       ' · '+(f.nativeFixedCarryResearch||f.sharedLockedCarry?'native shoe-confirmed Rapier impulses ':'genuine Rapier carry impulses ')+f.soloCarryMeasurements.appliedCarryImpulses+
        (f.soloCarryMeasurements?
         ' · ball forward '+f.soloCarryMeasurements.ballForwardM.toFixed(2)+' m'+
         ' · peak player '+fmtKmh(f.soloCarryMeasurements.peakPlayerSpeedMps)+' km/h'+
@@ -698,7 +650,9 @@ function render() {
         ' · mean gap '+f.soloCarryMeasurements.meanGapM.toFixed(2)+' m'+
         ' · gap >1.5m '+f.soloCarryMeasurements.observedOutOfReachTicks+' ticks'+
         ' · recoveries '+f.soloCarryMeasurements.observedRealRecoveryEpisodes+
-       (f.nativeFixedCarryResearch?
+       (f.nativeFixedCarryResearch||f.sharedLockedCarry?
+         ' · effective touches '+f.soloCarryMeasurements.effectiveCarryTouches+
+         ' · solver-only touches '+f.soloCarryMeasurements.solverOnlyCarryTouches+
          ' · native impulses last ≤2s '+f.soloCarryMeasurements.nativeRecent2sImpulseCount+
          ' · mean native impulse gap '+
           (f.soloCarryMeasurements.nativeMeanImpulseGapS===null?'—':
@@ -793,10 +747,18 @@ function renderActiveMetrics(f){
  }else if(activeScene.id==='aerial-duel'){
   const audit=f.aerialDuelAudit,heads=f.smallSidedNativeBodyGuard?.aerial??[];
   entries=[['Jumping players',String(heads.filter(h=>h.jumping).length)],['Head contacts',String(audit?.contactIds.length??0)],['First contested contact',n(audit?audit.tick*FIXED_DT:null,' s')],['Exclusive header',audit?.actorId?audit.actorId.replace('home-','HOME #').replace('away-','AWAY #'):'—'],['Result',audit?.kind==='ambiguous-contact'?'Ambiguous':audit?.kind==='exclusive-header'?'Header observed':audit?'Contact observed':'—']];
+ }else if(activeScene.id==='carry-solo'){
+  // Presentation depends on the exercise, not the physical execution mode.
+  const actor=f.observedMovementPlayers?.find(p=>p.id===f.shotSide+'-10');
+  const ball=f.ball?.position,m=f.soloCarryMeasurements;
+  entries=[['Player speed',speed(actor?Math.hypot(actor.vx,actor.vy):null)],
+   ['Ball gap',n(actor&&ball?Math.hypot(ball.x-actor.x,ball.y-actor.y):null,' m')],
+   ['Touches',count(m?.effectiveCarryTouches)],['Distance',n(m?.ballForwardM,' m')],
+   ['Peak speed',speed(m?.peakBallSpeedMps)],['Mean touch gap',n(m?.meanEffectiveTouchGapS,' s')]];
  }else if(f.collectiveControl){
   const control=f.collectiveControl,c=f.collectiveCounts;
   entries=[['Ball control',control.keeperHold?'Ball held':control.kind==='controlled'?(control.playerId.startsWith('home-')?'HOME #':'AWAY #')+control.playerId.split('-').at(-1):'Loose ball'],
-   ['Carry touches',count(c.carry)],['Passes',count(c.pass)],['Shots',count(c.shot)],['Defensive touches',count(c.tackle+c.interception)],['Keeper saves attempted',count(c.save)]];
+   ['Carry touches',count(f.collectiveEffectiveCarryTouches)],['Passes',count(c.pass)],['Shots',count(c.shot)],['Defensive touches',count(c.tackle+c.interception)],['Keeper saves attempted',count(c.save)]];
  }else if(f.blockAudit){
   const a=f.blockAudit;
   entries=[['Shot',a.shotTick===null?'—':'Observed'],['Launch speed',speed(a.shotSpeedMps)],['Defender contact',a.contactTick===null?'—':n((a.contactTick-a.shotTick)*FIXED_DT,' s')],['Incoming speed',speed(a.incomingSpeedMps)],['Outgoing speed',speed(a.outgoingSpeedMps)],['Result',a.blocked?'Blocked':a.contactTick!==null?'Contact observed':'—']];
@@ -841,8 +803,8 @@ function renderActiveMetrics(f){
  }else{
   const phase=f.soloCarryPhase,m=f.soloCarryMeasurements;
   entries=[['Player speed',speed(phase?.playerSpeedMps)],['Ball gap',n(phase?.ballGapM,' m')],
-   ['Touches',count(m?.appliedCarryImpulses)],['Distance',n(m?.ballForwardM,' m')],
-   ['Peak speed',speed(m?.peakBallSpeedMps)],['Mean touch gap',n(m?.nativeMeanImpulseGapS,' s')]];
+   ['Touches',count(m?.effectiveCarryTouches)],['Distance',n(m?.ballForwardM,' m')],
+   ['Peak speed',speed(m?.peakBallSpeedMps)],['Mean touch gap',n(m?.meanEffectiveTouchGapS,' s')]];
  }
  entries.forEach(([label,value],i)=>{
   byId('me-metric-label-'+i).textContent=label;
@@ -2331,7 +2293,8 @@ byId('step').addEventListener('click', () => {
   if(playbackFailure){say(playbackFailure,true);return;}
   const before=physicsTickSnapshot?.tick;
   try{advance();render();}catch(error){reportPlaybackFailure(error);return;}
-  if(activeScene?.kind==='action'&&activeLab?.snapshot().refereeEvidence?.lastEvent)
+  if(carryExerciseFinished(activeLab?.snapshot()))say(carryCompleteMessage(activeLab.snapshot()));
+  else if(activeScene?.kind==='action'&&activeLab?.snapshot().refereeEvidence?.lastEvent)
     say('Observed real full-ball crossing · dead ball · Reset to retry');
   else say(physicsTickSnapshot?.tick===before?
     'No additional physical tick · Reset to retry':

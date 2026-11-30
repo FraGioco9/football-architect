@@ -418,18 +418,37 @@ try{
   // real focus on Close, never a synthetic focus() in the test itself.
   const visibleKeyboardRing=async selector=>{
    try{
-    await page.waitForFunction(async selector=>{
-      // Require uninterrupted real focus, attribute and outline over a
-      // full 700 ms rendered window, beyond the 600 ms recovery deadline.
-      // Never pass on a transient focus transfer or force focus in the test.
-      const start=performance.now();
-      do{
-       await new Promise(resolve=>requestAnimationFrame(resolve));
-       const el=document.querySelector(selector);
-       if(!el||document.activeElement!==el||el.getAttribute('data-shell-keyboard-ring')!==''||getComputedStyle(el).outlineStyle==='none'||parseFloat(getComputedStyle(el).outlineWidth)<2)return false;
-      }while(performance.now()-start<700);
-      return true;
-     },selector);
+    // One coherent observation must remain true past the 600ms keyboard
+    // recovery window. A transient ring followed by lost focus is a failure,
+    // not a successful wait plus a second, timing-dependent DOM read.
+    // waitForFunction polls synchronously: an async predicate is a truthy
+    // Promise even when it eventually resolves false. Explicitly await and
+    // assert a boolean from a bounded in-page observation instead.
+    const stable=await page.evaluate(selector=>new Promise(resolve=>{
+     const visibleRing=()=>{
+      const el=document.querySelector(selector);
+      if(!el||document.activeElement!==el||
+         el.getAttribute('data-shell-keyboard-ring')!==''||
+         !document.documentElement.hasAttribute('data-shell-keyboard-focus')||
+         document.documentElement.hasAttribute('data-shell-pointer-focus'))return false;
+      const style=getComputedStyle(el);
+      return style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=2;
+     };
+     let stableSince=null,frame=0;
+     const finish=value=>{
+      cancelAnimationFrame(frame);clearTimeout(timeout);resolve(value);
+     };
+     const sample=now=>{
+      if(visibleRing()){
+       if(stableSince===null)stableSince=now;
+       if(now-stableSince>=700){finish(true);return;}
+      }else stableSince=null;
+      frame=requestAnimationFrame(sample);
+     };
+     const timeout=setTimeout(()=>finish(false),30000);
+     frame=requestAnimationFrame(sample);
+    }),selector);
+    assert.equal(stable,true,'Actual keyboard focus and ring must persist for 700ms');
    }catch(error){
     const state=await page.evaluate(selector=>{
      const el=document.querySelector(selector),style=getComputedStyle(el),sidebar=document.getElementById('shell-sidebar');
@@ -448,16 +467,16 @@ try{
    await page.keyboard.press('Space');await drawer.waitFor({state:'visible'});
    await visibleKeyboardRing('#shell-sidebar .shell-close');
    // Keep the real press/release semantics and require the drawer to stay
-    // open while Space is held. Capture a useful diagnostic on failure.
-    await page.keyboard.down('Space');
-    assert.equal(await drawer.isVisible(),true,'Space activates on release, not keydown');
-    await page.keyboard.up('Space');
-    try{await drawer.waitFor({state:'hidden'});}
-    catch(error){
-     const state=await page.evaluate(()=>({active:document.activeElement?.outerHTML.slice(0,300),open:document.getElementById('shell-sidebar').hasAttribute('data-open'),keyboard:document.documentElement.hasAttribute('data-shell-keyboard-focus')}));
-     throw new Error('Space close cycle '+cycle+': '+JSON.stringify(state),{cause:error});
-    }
-    await visibleKeyboardRing('#shell-menu');
+   // open while Space is held. Capture a useful diagnostic on failure.
+   await page.keyboard.down('Space');
+   assert.equal(await drawer.isVisible(),true,'Space activates on release, not keydown');
+   await page.keyboard.up('Space');
+   try{await drawer.waitFor({state:'hidden'});}
+   catch(error){
+   const state=await page.evaluate(()=>({active:document.activeElement?.outerHTML.slice(0,300),open:document.getElementById('shell-sidebar').hasAttribute('data-open'),keyboard:document.documentElement.hasAttribute('data-shell-keyboard-focus')}));
+   throw new Error('Space close cycle '+cycle+': '+JSON.stringify(state),{cause:error});
+   }
+   await visibleKeyboardRing('#shell-menu');
   }
   // A real tap switches modality back, with no keyboard ring or tap box.
   await menu.tap();await drawer.waitFor({state:'visible'});await noBox(close);
