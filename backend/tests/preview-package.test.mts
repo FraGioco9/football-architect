@@ -5,9 +5,11 @@ import {readD1Migrations} from '@cloudflare/vitest-plugin';
 import {createHash} from 'node:crypto';
 import {preparePreview,verifyPreviewPackage,validatePreviewTarget} from '../tools/prepare-preview.mts';
 const repository=fileURLToPath(new URL('../../',import.meta.url));
-const target={accountId:'1'.repeat(32),databaseId:'11111111-1111-4111-8111-111111111111',origin:'https://preview.football-architect.workers.dev'};
+const target={accountId:'1'.repeat(32),databaseId:'11111111-1111-4111-8111-111111111111',origin:'https://preview.footballconductor.com'};
 test('Preview target rejects Production/arbitrary origins, local UUIDs and incomplete provenance',()=>{
  assert.doesNotThrow(()=>validatePreviewTarget({...target,sourceSha:'a'.repeat(40)}));
+ assert.doesNotThrow(()=>validatePreviewTarget({...target,origin:'https://preview.football-architect.workers.dev',sourceSha:'a'.repeat(40)}));
+ for(const origin of ['https://footballconductor.com','https://app.footballconductor.com',target.origin+'.evil.invalid',target.origin+':444'])assert.throws(()=>validatePreviewTarget({...target,origin,sourceSha:'a'.repeat(40)}));
  assert.throws(()=>validatePreviewTarget({...target,origin:'https://football-architect-preview.football-architect.workers.dev',sourceSha:'a'.repeat(40)}));
  assert.throws(()=>validatePreviewTarget({...target,origin:'https://football-architect-preview.giocolifrancesco.workers.dev',sourceSha:'a'.repeat(40)}));
  for(const extra of [{origin:'https://preview.football-architect.workers.dev.evil.invalid'},{origin:'https://production.example.com'},{origin:target.origin+'/'},{origin:'http://football-architect-preview.example.workers.dev'},{origin:'https://user:pass@football-architect-preview.example.workers.dev'},{databaseId:'00000000-0000-4000-8000-000000000001'},{accountId:'bad'},{sourceSha:'HEAD'}])assert.throws(()=>validatePreviewTarget({...target,sourceSha:'a'.repeat(40),...extra}));
