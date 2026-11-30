@@ -24,6 +24,8 @@
  menu.onclick=()=>drawer(true);close.onclick=backdrop.onclick=()=>drawer(false);
  phone.addEventListener('change',()=>{drawer(false);paint()});
  window.addEventListener('pageshow',()=>{drawer(false);paint()});
+ window.addEventListener('popstate',paint);
+ window.addEventListener('fa:club-route-change',paint);
  // Keep the drawer visible until a cross-document navigation commits.
  // Closing it on click exposes the old page while its replacement is loading.
  sidebar.addEventListener('click',e=>{
@@ -83,6 +85,15 @@
     const heading=doc.createElement('h2');heading.className='fa-shell-nav-group-title';heading.textContent=w[3];clubMenu.append(heading,item(w[4],v.club.path+'/roster','roster'));
     for(const index of [...(v.coach?[5,6]:[]),...(v.president?[7,8]:[])])clubMenu.append(item(w[index],null,({5:'tactics',6:'training',7:'academy',8:'finances'})[index]));
    }
+  }
+  // A managed club's Roster is a distinct destination, not the public
+  // Clubs directory. Resolve from the URL on every paint, including tab changes.
+  const roster=clubMenu?.querySelector('[data-shell-item="roster"]');
+  if(roster){
+   const normalize=path=>path.replace(/\/+$/,'');
+   const active=normalize(location.pathname)===normalize(new URL(roster.href,location.href).pathname);
+   roster.classList.toggle('is-active',active);
+   if(active)roster.setAttribute('aria-current','page');else roster.removeAttribute('aria-current');
   }
   const account=doc.getElementById('app-nav-profile');
   let anonymous=false;try{anonymous=sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{}

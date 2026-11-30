@@ -373,6 +373,30 @@ try{
   }finally{unblock();await loading}
   assert.equal(await page.locator('[data-shell-word="transfers"][aria-current="page"]').count(),1);checks++;
  }finally{await firstPaint.close()}
+ // Sidebar selection is exact for the directory and scoped to the managed
+ // club for Roster, independently of the page used to reach it.
+ const clubSelection=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  await clubSelection.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:true,coach:true,president:false,club:{id:'IT-3',path:'/clubs/it/it-3',name:'Test club',primaryColor:'#000000',secondaryColor:'#FFFFFF'}})}});
+  const page=await clubSelection.newPage();
+  const active=()=>page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').evaluateAll(els=>els.map(el=>el.hasAttribute('data-nav01-clubs')?'clubs':el.dataset.shellItem||el.id));
+  await page.goto('http://app.localhost:2000/clubs');
+  assert.deepEqual(await active(),['clubs']);
+  await page.locator('[data-shell-item="roster"]').click();
+  await page.waitForURL('**/clubs/it/it-3/roster');
+  assert.deepEqual(await active(),['roster']);
+  await page.reload();assert.deepEqual(await active(),['roster']);
+  await page.goto('http://app.localhost:2000/clubs/it/it-3/overview');
+  assert.deepEqual(await active(),[]);
+  await page.goto('http://app.localhost:2000/clubs/it/it-5/roster');
+  assert.deepEqual(await active(),[]);
+  // Simulate an in-document club tab route change, then its history reversal.
+  await page.goto('http://app.localhost:2000/clubs/it/it-3/roster');
+  await page.evaluate(()=>{history.pushState(null,'','/clubs/it/it-3/overview');window.dispatchEvent(new Event('fa:club-route-change'))});
+  assert.deepEqual(await active(),[]);
+  await page.goBack();await page.waitForFunction(()=>document.querySelector('[data-shell-item="roster"]')?.getAttribute('aria-current')==='page');
+  assert.deepEqual(await active(),['roster']);checks++;
+ }finally{await clubSelection.close()}
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const page=await publicProfiles.newPage(),requests=[];
