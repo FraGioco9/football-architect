@@ -191,7 +191,7 @@
      }
      const data=await request(routes[action],{body,headers:{'X-CSRF-Token':csrf,'Idempotency-Key':globalThis.crypto.randomUUID()}});
      if(ticket!==epoch)return;
-     if(!validWorld(data?.world)||data.world.generation!==old.generation||data.world.revision!==old.revision+1||action==='nextPrepare'&&(data.world.seasonNumber!==2||data.world.day!==0||data.world.phase!=='preparing'))throw Error('invalid response');
+     if(!validWorld(data?.world)||data.world.generation!==old.generation||data.world.revision!==old.revision+1||action==='nextPrepare'&&(data.world.seasonNumber!==old.seasonNumber+1||data.world.day!==0||data.world.phase!=='preparing'))throw Error('invalid response');
      value.world=data.world;value.events=null;retryKey='';retryFor='';
      // The official mutation is already confirmed by its validated response.
      // A later calendar read may fail independently: retain the committed day,
