@@ -86,4 +86,14 @@ it('public username lookup excludes inactive, unverified and null profiles',asyn
  await db.prepare("UPDATE player_accounts SET username='Renamed858' WHERE id='pub-active'").run();
  await expect(readPublicUserProfile(db,'Agent858')).rejects.toMatchObject({status:404});
  expect(await readPublicUserProfile(db,'Renamed858')).toEqual({username:'Renamed858'});
+ expect(await db.prepare("SELECT username FROM retired_usernames WHERE username='AGENT858'").first()).toEqual({username:'agent858'});
+ await expect(db.prepare("UPDATE player_accounts SET username='Agent858' WHERE id='pub-active'").run()).rejects.toThrow();
+ await expect(db.prepare("UPDATE player_accounts SET username='AGENT858' WHERE id='pub-disabled'").run()).rejects.toThrow();
+ await expect(db.prepare("INSERT INTO player_accounts(id,email_normalized,password_verifier,username,created_at,updated_at) VALUES('reuse','reuse@example.invalid','fixture','Agent858',1,1)").run()).rejects.toThrow();
+ await expect(db.batch([db.prepare("UPDATE player_accounts SET username='Rollback858' WHERE id='pub-active'"),db.prepare("UPDATE player_accounts SET username='Agent858' WHERE id='pub-active'")])).rejects.toThrow();
+ expect(await readPublicUserProfile(db,'Renamed858')).toEqual({username:'Renamed858'});
+ expect(await db.prepare("SELECT username FROM retired_usernames WHERE username='Renamed858'").first()).toBeNull();
+ await db.prepare("DELETE FROM player_accounts WHERE id='pub-active'").run();
+ await expect(readPublicUserProfile(db,'Renamed858')).rejects.toMatchObject({status:404});
+ expect(await db.prepare("SELECT username FROM retired_usernames WHERE username='Renamed858'").first()).toEqual({username:'renamed858'});
 });

@@ -24,7 +24,9 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]] || exit 1
-          [[ "$GITHUB_REPOSITORY" == "FraGioco9/football-architect" ]] || exit 1
+          # GitHub keeps the repository ID across a rename; reject reused names and forks.
+          [[ "$GITHUB_REPOSITORY_ID" == "1405554413" ]] || exit 1
+          [[ "$GITHUB_REPOSITORY" == "FraGioco9/football-architect" || "$GITHUB_REPOSITORY" == "FraGioco9/football-conductor" ]] || exit 1
           [[ "$GITHUB_REF" == "refs/heads/main" ]] || exit 1
           [[ "${GITHUB_ACTOR,,}" == "fragioco9" ]] || exit 1
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1

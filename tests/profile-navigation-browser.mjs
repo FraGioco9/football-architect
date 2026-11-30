@@ -445,6 +445,28 @@ try{
   await page.locator('#app-nav-settings').click();
   assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null);
   await drawer.waitFor({state:'hidden'});
+  // Exercise cancellation before the scheduled entrance and reversal while
+  // closing. Assert the real drawer and workspace state, not only attributes.
+  await page.evaluate(()=>{
+   const menu=document.getElementById('shell-menu'),close=document.querySelector('.shell-close');
+   menu.click();close.click();menu.click();close.click();
+  });
+  await drawer.waitFor({state:'hidden'});
+  assert.equal(await drawer.getAttribute('data-drawer-entered'),null);
+  assert.equal(await drawer.evaluate(n=>n.inert),true);
+  assert.equal(await page.locator('.fa-shell-workspace').evaluate(n=>n.inert),false);
+  await page.evaluate(async()=>{
+   const menu=document.getElementById('shell-menu'),close=document.querySelector('.shell-close');
+   menu.click();
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   close.click();menu.click();
+  });
+  await page.waitForFunction(()=>{const n=document.getElementById('shell-sidebar');return n.hasAttribute('data-drawer-entered')&&Math.abs(n.getBoundingClientRect().left)<0.1});
+  assert.equal(await menu.getAttribute('aria-expanded'),'true');
+  assert.equal(await drawer.evaluate(n=>n.inert),false);
+  assert.equal(await page.locator('.fa-shell-workspace').evaluate(n=>n.inert),true);
+  await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+  checks++;
   await page.emulateMedia({reducedMotion:'reduce'});
   await menu.click();
   assert.equal(await drawer.evaluate(n=>getComputedStyle(n).transitionDuration),'0s');
@@ -507,11 +529,15 @@ try{
   await page.goBack();await page.waitForFunction(()=>document.querySelector('[data-shell-item="roster"]')?.getAttribute('aria-current')==='page');
   assert.deepEqual(await active(),['roster']);checks++;
  }finally{await clubSelection.close()}
+ for(const language of Object.keys(labels)){
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
-  const page=await publicProfiles.newPage(),requests=[];
+  await publicProfiles.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
+   const page=await publicProfiles.newPage(),requests=[];
+   let current='Agent01';
+   const missing={en:'Profile not found',it:'Profilo non trovato',de:'Profil nicht gefunden',es:'Perfil no encontrado',fr:'Profil introuvable'}[language];
   page.on('request',r=>requests.push(new URL(r.url()).pathname));
-  await page.route('**/api/profiles/*',r=>r.fulfill(new URL(r.request().url()).pathname.toLowerCase()==='/api/profiles/agent01'?{status:200,json:{username:'Agent01'}}:{status:404,json:{error:{code:'profile_not_found'}}}));
+  await page.route('**/api/profiles/*',r=>r.fulfill(new URL(r.request().url()).pathname.toLowerCase()==='/api/profiles/'+current.toLowerCase()?{status:200,json:{username:current}}:{status:404,json:{error:{code:'profile_not_found'}}}));
   await page.goto('http://app.localhost:2000/profile/agent01');
   await page.locator('[data-user-profile][aria-busy=false]').waitFor();
   assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
@@ -520,9 +546,20 @@ try{
   assert.equal(requests.includes('/api/player/account/career'),false);
   await page.reload();await page.locator('[data-user-profile][aria-busy=false]').waitFor();
   assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
-  await page.goto('http://app.localhost:2000/profile/Unknown');
-  await page.locator('[data-user-profile][aria-busy=false]').waitFor();
-  assert.equal(await page.locator('#user-profile-status').textContent(),'Profile not found');checks++;
+  current='Renamed01';
+   await page.goto('http://app.localhost:2000/profile/renamed01');
+   await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+   assert.equal(await page.locator('#user-profile-name').textContent(),'Renamed01');
+   await page.goBack();
+   await page.locator('#user-profile-status').filter({hasText:missing}).waitFor();
+   assert.equal(new URL(page.url()).pathname,'/profile/Agent01');
+   assert.equal(await page.locator('#user-profile-name').textContent(),labels[language]);
+   await page.goForward();
+   await page.locator('#user-profile-name').filter({hasText:'Renamed01'}).waitFor();
+   await page.goto('http://app.localhost:2000/profile/Unknown');
+   await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+   assert.equal(await page.locator('#user-profile-status').textContent(),missing);checks++;
  }finally{await publicProfiles.close();}
+ }
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

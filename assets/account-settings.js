@@ -217,5 +217,6 @@ emailForm.addEventListener('submit',event=>{
   ui.feedback(status,settings[10],'success');
  });
 });
+window.addEventListener('pageshow',e=>{if(e.persisted){closeEditor(false);document.getElementById('username-value').replaceChildren();void init();}});
 init();
 })();

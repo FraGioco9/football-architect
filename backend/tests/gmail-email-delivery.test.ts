@@ -9,13 +9,13 @@ const ready=()=>({PLAYER_MODE:'preview',PLAYER_TRUSTED_SOURCE:'cloudflare',PLAYE
  GMAIL_CLIENT_SECRET:'synthetic-secret',GMAIL_REFRESH_TOKEN:'synthetic-refresh'});
 const response=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status});
 describe('Preview Gmail delivery without external requests',()=>{
- it('exchanges OAuth credentials and submits a localized MIME message to the configured mailbox',async()=>{
+ for(const deliveryOrigin of [origin,'https://preview.footballconductor.com'])it('exchanges OAuth credentials and submits a localized MIME message for '+deliveryOrigin,async()=>{
   const requests:Request[]=[];
   const transport=async(input:RequestInfo|URL,init?:RequestInit)=>{
    const r=new Request(input,init);requests.push(r);
    return requests.length===1?response({access_token:'synthetic-access',token_type:'Bearer',expires_in:3600}):response({id:'synthetic-message',threadId:'synthetic-thread',labelIds:['SENT']});
   };
-  const delivery=gmailEmailDeliveries(ready(),transport);
+  const delivery=gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:deliveryOrigin},transport);
   assert.equal(typeof delivery.verification,'function');
   await delivery.verification!('tester@example.invalid',token,'it');
   assert.equal(requests.length,2);
@@ -32,10 +32,12 @@ describe('Preview Gmail delivery without external requests',()=>{
   assert.match(mime,/MIME-Version: 1.0/);assert.match(mime,/multipart\/alternative/);
   const textParts=[...mime.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+?)(?=\r\n--)/g)].map(m=>Buffer.from(m[1],'base64').toString('utf8'));
   assert.equal(textParts.length,2);
-  for(const text of textParts){assert.ok(text.includes(origin+'/account/verify-email?token='+token));assert.ok(text.includes('lang=it'))}
+  for(const text of textParts){assert.ok(text.includes(deliveryOrigin+'/account/verify-email?token='+token));assert.ok(text.includes('lang=it'))}
   assert.ok(!mime.includes('synthetic-secret'));assert.ok(!mime.includes('synthetic-refresh'));
  });
- it('accepts only the new exact Preview host under the existing opt-in gates',()=>{
+ it('accepts the approved exact custom Preview host under the existing opt-in gates',()=>{
+  assert.equal(typeof gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:'https://preview.footballconductor.com'}).verification,'function');
+  for(const origin of ['https://preview.footballconductor.com.evil.invalid','https://preview.footballconductor.com:444','https://preview.footballconductor.com/','https://app.footballconductor.com','https://footballconductor.com','http://preview.footballconductor.com'])assert.deepEqual(gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:origin}),{});
   assert.equal(typeof gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:'https://preview.football-architect.workers.dev'}).verification,'function');
   assert.deepEqual(gmailEmailDeliveries({...ready(),PLAYER_ORIGIN:'https://preview.football-architect.workers.dev.evil.invalid'}),{});
  });

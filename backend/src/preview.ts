@@ -86,7 +86,7 @@ export default {
  async scheduled(controller:{cron:string},env:PreviewEnv):Promise<void>{
   if(controller.cron!==PREVIEW_RETENTION_CRON||env.PLAYER_MODE!=='preview'||
      env.PLAYER_TRUSTED_SOURCE!=='cloudflare'||
-     env.PLAYER_ORIGIN!=='https://preview.football-architect.workers.dev')
+     !['https://preview.football-architect.workers.dev','https://preview.footballconductor.com'].includes(env.PLAYER_ORIGIN??''))
    throw new Error('preview_retention_unavailable');
   await assertEnvironmentPool(env);
   const removed=await pruneExpiredPlayerPreviews(requireDatabase(env.DB),Math.floor(Date.now()/1000));

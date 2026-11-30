@@ -90,3 +90,28 @@ it('#858 hosted Preview resolves a profile to the neutral public shell',async()=
  expect(result.status).toBe(200);expect(lookedUp).toEqual(['/profile/_shared/index.html']);
  expect(result.headers.get('x-robots-tag')).toMatch(/noindex/);
 });
+
+it('custom Preview keeps a single configured origin and rejects cross-host requests',async()=>{
+ const custom='https://preview.footballconductor.com',env={...config,PLAYER_ORIGIN:custom};
+ expect((await preview.fetch(new Request(custom+'/account/login'),env)).status).toBe(200);
+ expect((await preview.fetch(new Request(custom+'/account/login/'),env)).headers.get('location')).toBe('/account/login');
+ for(const host of ['https://preview.football-architect.workers.dev','https://app.footballconductor.com',custom+'.evil.invalid']){
+  expect((await preview.fetch(new Request(host+'/account/login'),env)).status).toBe(503);
+  expect((await preview.fetch(new Request(host+'/api/player/session',{method:'POST'}),env)).status).toBe(503);
+ }
+});
+it('retention cron accepts only the two approved Preview origins and the dev-preview pool',async()=>{
+ for(const approved of ['https://preview.football-architect.workers.dev','https://preview.footballconductor.com']){
+  let writes=0;
+  const db={prepare:(sql:string)=>sql.includes('SELECT pool')?{first:async()=>({pool:'dev-preview'})}:{bind:()=>({run:async()=>{writes++;return {meta:{changes:0}}}})},batch:async()=>[]};
+  const env={...config,PLAYER_ORIGIN:approved,DB:db as unknown as PreviewEnv['DB']};
+  await preview.scheduled({cron:'15 * * * *'},env);
+  expect(writes).toBe(1);
+  for(const bad of ['https://app.footballconductor.com',approved+'.evil.invalid',approved+'/']){
+   await expect(preview.scheduled({cron:'15 * * * *'},{...env,PLAYER_ORIGIN:bad})).rejects.toThrow('preview_retention_unavailable');
+  }
+  await expect(preview.scheduled({cron:'* * * * *'},env)).rejects.toThrow('preview_retention_unavailable');
+  await expect(preview.scheduled({cron:'15 * * * *'},{...env,PLAYER_MODE:'production'})).rejects.toThrow('preview_retention_unavailable');
+  expect(writes).toBe(1);
+ }
+});
