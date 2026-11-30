@@ -1020,7 +1020,7 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
   try{
    const id=shotSide+'-10',dir=shotSide==='home'?1:-1;
    const limits=nativeReferenceCarryKinematics(phase);
-   const samples=[],cycles=[],touches=[],starts=new Set(),confirmed=new Set();
+   const samples=[],cycles=[],touches=[],starts=new Set(),confirmed=new Set(),cycleStages={};
    const contactAudit=createCarryContactEpisodeAudit(shotSide);
    let pre=lab.snapshot(),cycle=null,previousControl=null,windowSpeed=0,windowGap=0,windowTicks=0,windowTouches=0;
    for(let k=1;k<=600;k++){
@@ -1031,6 +1031,8 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
     const ahead=dir*(ball.x-actor.x),ballForward=dir*v.x,control=f.collectiveControl?.playerId===id;
     const start=f.nativePairedFootEvidence?.[id]?.started?.length>0;
     if(start)starts.add(k);
+    const stage=decision?.carryCycle?.stage??'other';
+    cycleStages[stage]=(cycleStages[stage]??0)+1;
     const events=projectPerformedLabActions(f,lab.focus).filter(e=>e.id===id&&e.kind==='carry');
     // Reconstruct the free-space speed request from the recorded target and
     // preceding actor coordinates, under the reference phase limits.
@@ -1070,7 +1072,7 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
    console.log('ME-02 U-06f locked contact episodes '+JSON.stringify({phase,shotSide,variantIndex,...contactReport}));
    if(phase==='sprint'&&(contactReport.maxActorContactTicks>2||contactReport.postStartForceTicks>0))
     sprintContactRegressions.push({shotSide,variantIndex,maxActorContactTicks:contactReport.maxActorContactTicks,postStartForceTicks:contactReport.postStartForceTicks});
-   results.push({phase,shotSide,variantIndex,ticks:600,windowMeanSpeedMps:windowSpeed/windowTicks,windowMeanGapM:windowGap/windowTicks,windowTouches,finalBallX:pre.ball.position.x,completedCycles:cycles.length});
+   results.push({phase,shotSide,variantIndex,ticks:600,windowMeanSpeedMps:windowSpeed/windowTicks,windowMeanGapM:windowGap/windowTicks,windowTouches,finalBallX:pre.ball.position.x,completedCycles:cycles.length,cycleStages});
    console.log('ME-02 U-06d rolling cycles '+JSON.stringify({phase,shotSide,variantIndex,touches,cycles,sampleColumns:['tick','playerSpeedMps','ballForwardMps','gapM','aheadM','recordedTargetDistanceM','referenceFreeSpeedRequestMps','controlled','decision','phase','shoeStart','confirmedTouches','netBallForwardDeltaMps'],samples}));
   }finally{lab.dispose();}
  }
