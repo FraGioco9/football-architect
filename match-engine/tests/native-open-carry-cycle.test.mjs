@@ -403,28 +403,36 @@ test('U-22 shared running capacity depends on Speed and Dribbling without changi
  }
 });
 
-test('U-23 fast rolling ball reduces the extra radial strike shoe speed in shared contact geometry',()=>{
- const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
- for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2])for(const direction of [-1,1]){
-  const c=Math.cos(facingRad),s=Math.sin(facingRad),previous={x:2,y:3,facingRad};
-  const at=(f,l)=>({...previous,x:previous.x+f*c-l*s,y:previous.y+f*s+l*c});
-  const radial=f=>direction*((f.x-previous.x)*c+(f.y-previous.y)*s);
-  const ball=at(.22+direction*.22,0),desired=at(direction*7/60,0);
-  let prevClosing=Infinity;
-  for(const speed of [0,2,4,5.6,6,6.5]){
-   const velocity={x:direction*c*speed,y:direction*s*speed};
-   const args={previous,desired,ball,velocity,profile,radiusM:.11,forwardOffsetM:.22};
-   const strike=boundOpenCarryShoeStep({...args,strike:true});
-   const support=boundOpenCarryShoeStep(args);
-   const closing=radial(strike)*60-speed;
-   const allowed=Math.min(7-speed,2/(1+speed/2));
-   assert.ok(Math.abs(closing-allowed)<1e-4);
-   assert.ok(closing<=prevClosing+1e-7&&closing>0);
-   assert.ok(radial(support)*60<=speed+1e-7);
-   assert.ok(Math.hypot(strike.x-previous.x,strike.y-previous.y)<=7/60+1e-9);
-   assert.ok(Math.hypot(support.x-previous.x,support.y-previous.y)<=7/60+1e-9);
-   prevClosing=closing;
-  }
-  assert.equal(boundOpenCarryShoeStep({previous,desired,ball:at(.22+direction*2,0),velocity:{x:0,y:0},profile,radiusM:.11,forwardOffsetM:.22,strike:true}),desired);
+
+test('U-24 close strike approach brakes using live relative stopping distance in every style',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*polarity,configuration=nativeReferenceCarryKinematics(phase),unit={x:dir,y:0};
+  const run=ahead=>planOpenCarryCycle({phase,configuration,player:{x:dir*5,y:0,vx:dir*3.4,vy:0},
+   ball:{x:dir*(5+ahead),y:0},velocity:{x:dir*1.58,y:0},unit,previous:{phase,stage:'strike',witnessTick:15}});
+  const far=run(.58),near=run(.38),close=run(.30);
+  assert.equal(near.stage,'strike');assert.equal(near.strikeReady,true);
+  assert.ok(near.requestedSpeedMps<=1.58+Math.sqrt(2*configuration.brakingMps2*.08)+1e-9);
+  assert.ok(close.requestedSpeedMps<=1.58+1e-9);
+  assert.ok(near.requestedSpeedMps<=far.requestedSpeedMps);
+  assert.equal(close.witnessTick,15);
+ }
+});
+test('U-24 rear recovery persists across pace and near-side changes until real rear alignment',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity,ball={x:dir*5,y:0},velocity={x:dir*.2,y:0},unit={x:dir,y:0};
+  const run=(phase,ahead,lateral,previous)=>planOpenCarryCycle({phase,configuration:nativeReferenceCarryKinematics(phase),
+   player:{x:ball.x-dir*ahead,y:-dir*lateral,vx:0,vy:0},ball,velocity,unit,previous});
+  const overlap=run('control',.04,.01,{phase:'control',stage:'strike',witnessTick:15});
+  assert.equal(overlap.rearRecovery,true);assert.equal(overlap.strikeReady,false);
+  const side=overlap.recoverySide;
+  const changed=run('moderate',.08,-.06,overlap);
+  assert.equal(changed.recoverySide,side);
+  const behind=run('moderate',.20,.12,changed);
+  assert.equal(behind.rearRecovery,true);assert.equal(behind.strikeReady,false);
+  assert.ok(Math.abs(behind.target.y-ball.y)<1e-9);
+  assert.ok(Math.abs(dir*(ball.x-behind.target.x)-.42)<1e-9);
+  const aligned=run('control',.42,0,behind);
+  assert.equal(aligned.rearRecovery,undefined);assert.equal(aligned.stage,'strike');
+  assert.equal(aligned.witnessTick,15);
  }
 });

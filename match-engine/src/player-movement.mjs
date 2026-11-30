@@ -3151,6 +3151,11 @@ export function createPlayerMovement(options={}){
    const wantedFacing=restartPlacement&&p.id===restartPlacement.takerId&&duelBallGap<1.65?
     advancePlayerOrientation(p.facingRad,ball.x-p.x,ball.y-p.y,PLAYER_KINEMATIC_LIMITS):keeperDuel?
     advanceGoalkeeperBallOrientation(p,ball,PLAYER_KINEMATIC_LIMITS):
+    // A close rear recovery may require a short backward/side step.
+    // Keep eyes and the shoe approach toward the actual sphere, not
+    // the retreat direction. Normal carry running orientation is unchanged.
+    openCarryMotion[p.id]?.cycle?.rearRecovery===true&&duelBallGap>.12?
+     advancePlayerOrientation(p.facingRad,ball.x-p.x,ball.y-p.y,PLAYER_KINEMATIC_LIMITS):
     faceDuelBall?advancePlayerOrientation(p.facingRad,ball.x-p.x,ball.y-p.y,PLAYER_KINEMATIC_LIMITS):
     advancePlayerOrientation(p.facingRad,p.vx,p.vy,PLAYER_KINEMATIC_LIMITS);
    if(shoe){

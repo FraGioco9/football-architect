@@ -49,6 +49,15 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
   requestedSpeed=forward>.55?Math.min(configuration.maxSpeedMps,Math.max(pace*.83,forward+recovery)):
    Math.min(pace,Math.sqrt(2*configuration.brakingMps2*Math.max(.015,gap-.16)));
  }else requestedSpeed=Math.min(pace,Math.sqrt(2*configuration.brakingMps2*Math.max(.015,gap-.16)));
+ // A missed native strike must not turn interception into running
+ // through the sphere. The existing runner braking capacity determines
+ // how much closing speed is safe before the common rear contact margin.
+ // This is a relative stopping-distance bound, not a velocity override.
+ if(stage==='strike'&&ballAhead){
+  const closingRoom=Math.max(0,ahead-.30);
+  const safeForward=Math.max(0,forward)+Math.sqrt(2*configuration.brakingMps2*closingRoom);
+  requestedSpeed=Math.min(requestedSpeed,safeForward);
+ }
  if(!ballAhead&&ahead<.08)requestedSpeed=Math.min(pace,Math.sqrt(2*configuration.brakingMps2*gap));
  // The canonical free mover uses a stopping-distance law. Supply a
  // virtual target on the ball's intended line, not a velocity override.
@@ -57,15 +66,23 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  // Recover a stationary or slowly rolling ball from its rear quarter.
  // The generic centre-to-centre chase can leave a player directly on
  // top of the sphere, where neither shoe has a valid forward strike.
- const reorient=ahead<.12&&gap<=.85&&Math.hypot(velocity.x,velocity.y)<=2.5;
- let target;
+ const slowBall=Math.hypot(velocity.x,velocity.y)<=2.5;
+ const rearAligned=ahead>=.34&&Math.abs(lateral)<=.20;
+ // Preserve a geometric recovery intent until the runner is back
+ // behind the ball; changing pace or crossing the .12m trigger must
+ // not alternate rear recovery with an immediate new strike.
+ const reorient=slowBall&&gap<=.85&&
+  (ahead<.12||prior?.rearRecovery===true&&!rearAligned);
+ let target,recoverySide=null;
  if(reorient){
   stage='acquire';
-  const side=Math.abs(lateral)>.035?-Math.sign(lateral):1;
-  const clearance=ahead<-.15||gap<.16?.32:0;
-  target={x:ball.x-unit.x*.42-unit.y*side*clearance,y:ball.y-unit.y*.42+unit.x*side*clearance};
+  recoverySide=prior?.rearRecovery===true&&[1,-1].includes(prior.recoverySide)?
+   prior.recoverySide:Math.abs(lateral)>.035?-Math.sign(lateral):Math.sign(unit.x)||1;
+  const clearance=ahead<.12?.32:0;
+  target={x:ball.x-unit.x*.42-unit.y*recoverySide*clearance,y:ball.y-unit.y*.42+unit.x*recoverySide*clearance};
  }else target=ahead<.08?{x:ball.x,y:ball.y}:{x:ball.x+unit.x*offset,y:ball.y+unit.y*offset};
  return Object.freeze({phase,stage,witnessTick:witnessed??prior?.witnessTick??null,
+  ...(reorient?{rearRecovery:true,recoverySide}:{}),
   strikeReady:stage==='strike',requestedSpeedMps:requestedSpeed,releaseGapM:profile.releaseGap,
   aheadM:ahead,relativeForwardMps:forward-runner,target:Object.freeze(target)});
 }
@@ -136,15 +153,7 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  const radial=sx*ux+sy*uy,ballRadial=(velocity.x*ux+velocity.y*uy)/60;
  const envelope=radiusM+Math.hypot(profile.halfLengthM,profile.halfWidthM)+profile.roundingM;
  if(d-envelope>Math.hypot(sx,sy)+Math.hypot(velocity.x,velocity.y)/60+.025)return desired;
- // A fast rolling ball already carries substantial momentum. Limit the
- // extra radial approach of the kinematic strike shoe progressively,
- // using the observed planar speed (not the selected style or a timer).
- // At rest preserve the original 2m/s closing allowance. This is a
- // candidate contact-safety response; only the real solver and authorized
- // touch decide the resulting ball velocity.
- const ballSpeed=Math.hypot(velocity.x,velocity.y);
- const strikeClosingMps=2/(1+ballSpeed/2);
- const cap=Math.max(0,ballRadial+(strike?strikeClosingMps/60:0));
+ const cap=Math.max(0,ballRadial+(strike?2/60:0));
  if(radial<=cap)return desired;
  // Project to a tangent/outgoing trajectory; unlike scaling a closing
  // vector to zero, this still allows a genuine lateral release step.
