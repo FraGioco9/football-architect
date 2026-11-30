@@ -60,6 +60,8 @@ export async function verifyArea(page,area,{touch}){
   assert.equal(await first.getAttribute('aria-current'),'location');
  }else throw Error('Unknown browser area: '+area);
  // Follow a real visible local navigation link with the keyboard.
+ const drawer=page.locator('#shell-menu');
+ if(await drawer.isVisible())await activate(drawer);
  const nav=page.locator('a.brand-mark,a.app-brand').filter({visible:true}).first();
  const home=new URL(await nav.getAttribute('href'),page.url());
  assert.ok(['localhost','app.localhost'].includes(home.hostname)&&home.port==='2000'&&['/','/dashboard','/dashboard/'].includes(home.pathname), 'Known loopback home destination');

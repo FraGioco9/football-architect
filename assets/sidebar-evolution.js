@@ -3,6 +3,138 @@
 // #581: World History is a primary World link (same icon, height and active style
 // as Competitions). Existing checked-in pages receive it once; generated History
 // ships it in the initial navigation so there is no page-specific blank slot.
+// The drawer deliberately moves focus on open/close. On touch browsers that
+// programmatic focus can inherit :focus-visible from the previous element.
+// Track input modality without changing focus, selection or native scrolling.
+if(document.getElementById('shell-menu')){
+ // Stage the entrance after the existing inline controller has updated
+ // visibility, inert and focus. No second click handler or competing route state.
+ const root=document.documentElement;
+ const sidebar=document.getElementById('shell-sidebar');
+ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ if(sidebar){
+  const menu=document.getElementById('shell-menu'),close=sidebar.querySelector('.shell-close');
+  // Keep the focus ring tied to actual focus and input intent rather than
+  // WebKit's programmatic :focus-visible classification.
+  const controls=[menu,close].filter(Boolean);
+  let keyboardDestination=null,pressedSpace=null;
+  const paintKeyboardRing=()=>{
+   for(const control of controls)control.toggleAttribute('data-shell-keyboard-ring',
+    root.hasAttribute('data-shell-keyboard-focus')&&document.activeElement===control);
+  };
+  const keyboardMode=()=>{
+   root.removeAttribute('data-shell-pointer-focus');root.setAttribute('data-shell-keyboard-focus','');
+   paintKeyboardRing();
+  };
+  const pointerMode=event=>{
+   if(!event.isTrusted)return;
+   keyboardDestination=null;pressedSpace=null;
+   root.setAttribute('data-shell-pointer-focus','');root.removeAttribute('data-shell-keyboard-focus');
+   paintKeyboardRing();
+  };
+  document.addEventListener('pointerdown',pointerMode,true);
+  document.addEventListener('focusin',paintKeyboardRing,true);
+  document.addEventListener('focusout',event=>{
+   if(controls.includes(event.target))event.target.removeAttribute('data-shell-keyboard-ring');
+  },true);
+  // Keep the intended focus destination through the rendered frames of
+  // a keyboard activation. Visibility/inert changes may temporarily move
+  // focus elsewhere, particularly when reopening immediately after Escape.
+  const recoverKeyboardDestination=()=>{
+   if(!keyboardDestination||!root.hasAttribute('data-shell-keyboard-focus'))return;
+   const expected=sidebar.hasAttribute('data-open')?close:menu;
+   if(keyboardDestination!==expected)return;
+   expected.getBoundingClientRect();
+   if(document.activeElement!==expected)expected.focus({preventScroll:true});
+   paintKeyboardRing();
+  };
+  const activateKeyboard=control=>{
+   keyboardDestination=control===menu?close:menu;
+   keyboardMode();
+   control.click();
+   keyboardMode();
+   recoverKeyboardDestination();
+  };
+  // Enter activates on keydown; Space on keyup of the same pressed button.
+  // Stop these handled keys from reaching another page-level controller.
+  document.addEventListener('keydown',event=>{
+   if(['Shift','Control','Alt','Meta'].includes(event.key))return;
+   keyboardMode();
+   if(event.key==='Tab'){keyboardDestination=null;pressedSpace=null;return;}
+   if(!controls.includes(event.target)||!['Enter',' '].includes(event.key)||event.target.disabled)return;
+   event.preventDefault();event.stopPropagation();
+   if(event.key==='Enter'&&!event.repeat)activateKeyboard(event.target);
+   else if(event.key===' '&&!event.repeat)pressedSpace=event.target;
+  },true);
+  document.addEventListener('keyup',event=>{
+   if(event.key!==' '||!pressedSpace)return;
+   const control=pressedSpace;pressedSpace=null;
+   event.preventDefault();event.stopPropagation();
+   if(document.activeElement===control&&!control.disabled)activateKeyboard(control);
+  },true);
+  // Escape belongs to the modal drawer even if its first focus attempt ran
+  // before the formerly hidden surface had a rendered box. Catch it before
+  // unrelated page dropdown handlers; delegate closing to the existing owner.
+  window.addEventListener('keydown',event=>{
+   if(event.key!=='Escape'||!sidebar.hasAttribute('data-open')||!close)return;
+   event.preventDefault();event.stopPropagation();
+   pressedSpace=null;
+   activateKeyboard(close);
+  },true);
+  // WebKit can reject initial focus while inert/visibility updates are
+  // committed. Explicitly include Close in the tab order and recover focus
+  // after paint without stealing an in-drawer Tab move.
+  if(close)close.tabIndex=0;
+  const ensureDrawerFocus=(initial=false)=>{
+   if(!sidebar.hasAttribute('data-open')||!close)return;
+   if(document.activeElement!==close&&(initial||!sidebar.contains(document.activeElement)))close.focus({preventScroll:true});
+   paintKeyboardRing();
+  };
+  let firstFrame=0,secondFrame=0;
+  const cancelEntrance=()=>{cancelAnimationFrame(firstFrame);cancelAnimationFrame(secondFrame);};
+  const syncMotion=()=>{
+   cancelEntrance();
+   if(!sidebar.hasAttribute('data-open')){
+    sidebar.removeAttribute('data-drawer-entered');recoverKeyboardDestination();paintKeyboardRing();
+    if(keyboardDestination===menu){
+     firstFrame=requestAnimationFrame(()=>{
+      if(sidebar.hasAttribute('data-open'))return;
+      recoverKeyboardDestination();
+      secondFrame=requestAnimationFrame(()=>{
+       if(!sidebar.hasAttribute('data-open')){recoverKeyboardDestination();keyboardDestination=null;}
+      });
+     });
+    }
+    return;
+   }
+   const immediate=reducedMotion.matches;
+   sidebar.toggleAttribute('data-drawer-entered',immediate);
+   // Even reduced-motion openings need post-render focus recovery;
+   // only the slide itself is skipped.
+   sidebar.getBoundingClientRect();ensureDrawerFocus(root.hasAttribute('data-shell-keyboard-focus'));recoverKeyboardDestination();
+   firstFrame=requestAnimationFrame(()=>{
+    if(!sidebar.hasAttribute('data-open'))return;
+    if(immediate)ensureDrawerFocus();
+    recoverKeyboardDestination();
+    secondFrame=requestAnimationFrame(()=>{
+     if(sidebar.hasAttribute('data-open')){
+      sidebar.setAttribute('data-drawer-entered','');
+      sidebar.getBoundingClientRect();ensureDrawerFocus();recoverKeyboardDestination();
+      keyboardDestination=null;
+     }
+    });
+   });
+  };
+  sidebar.toggleAttribute('data-drawer-entered',sidebar.hasAttribute('data-open'));
+  sidebar.setAttribute('data-drawer-motion-ready','');
+  new MutationObserver(syncMotion).observe(sidebar,{attributes:true,attributeFilter:['data-open']});
+  reducedMotion.addEventListener('change',()=>{
+   cancelEntrance();
+   sidebar.toggleAttribute('data-drawer-entered',sidebar.hasAttribute('data-open'));
+  });
+ }
+
+}
 const historyChildren=nav.querySelector('#nav01-children');
 let historyLink=nav.querySelector('[data-nav01-history]');
 // The normal generated shell already contains History. Only repair legacy shells;
@@ -134,9 +266,9 @@ function paint(){
 }
 const path=location.pathname.replace(/^\/app(?=\/)/,'').replace(/\/+$/,'');
 const onCompetition=path==='/competitions'||path.startsWith('/competitions/');
-const onClubs=path==='/clubs'||path.startsWith('/clubs/');
+const onClubs=path==='/clubs';
 const onPlayers=path==='/players'||/^\/players\/[1-9][0-9]*$/.test(path);
-const selected=path==='/history'?nav.querySelector('[data-nav01-history]'):path.startsWith('/matches/')?null:path==='/matches'?nav.querySelector('[data-nav01-matches]'):onPlayers?nav.querySelector('[data-nav01-players]'):onClubs?nav.querySelector('[data-nav01-clubs]'):nav.querySelector('#app-nav-'+(onCompetition?'divisions':path==='/calendar'?'calendar':path==='/settings'?'settings':'dashboard'));
+const selected=path==='/transfers'?nav.querySelector('[data-shell-word="transfers"]'):path==='/history'?nav.querySelector('[data-nav01-history]'):onPlayers?nav.querySelector('[data-nav01-players]'):path==='/matches'?nav.querySelector('[data-nav01-matches]'):onClubs?nav.querySelector('[data-nav01-clubs]'):nav.querySelector('#app-nav-'+(onCompetition?'divisions':path==='/settings'?'settings':(path==='/admin'||path.startsWith('/admin/'))?'admin':path==='/dashboard'?'dashboard':''));
 for(const link of nav.querySelectorAll('.fa-shell-link')){const active=link===selected;link.classList.toggle('is-active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
 let opened=false;try{opened=sessionStorage.getItem('fa-nav01-expanded')==='true';}catch{}
 let submenuMotion=null;

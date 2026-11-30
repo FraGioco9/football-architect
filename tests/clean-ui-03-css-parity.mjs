@@ -34,6 +34,10 @@ try{
    const context=await browser.newContext({viewport:{width,height:900},colorScheme:dark?"dark":"light",reducedMotion:reducedMotion?"reduce":"no-preference"});
    try{
     await context.route("**/assets/app.css",r=>r.fulfill({status:200,contentType:"text/css",body:useBaseline?baseline:current}));
+    // Compare identical known guest chrome, not an indeterminate session
+    // icon being replaced by the asynchronous permissions response.
+    await context.addInitScript(()=>sessionStorage.setItem('fa:player:anonymous:v1','1'));
+    await context.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
     const page=await context.newPage();
     const response=await page.goto(origin+route,{waitUntil:"load",timeout:25000});
     assert.equal(response?.status(),200,route);
@@ -119,7 +123,13 @@ try{
     // FE-02 legitimately enlarges sidebar navigation hit boxes below the
      // 60px static shell header. Compare the unchanged 72px full-width chrome,
      // not the resized mobile links. FE-02 browser asserts their 44px hit area.
-     const shot=route==="/calendar"&&width===390&&!dark&&reducedMotion ? await page.screenshot({animations:"disabled",clip:{x:0,y:0,width,height:72}}) : null;
+     let shot=null;
+     if(route==="/calendar"&&width===390&&!dark&&reducedMotion){
+      await page.waitForFunction(()=>document.querySelector('#app-nav-profile')?.dataset.shellIdentity==='signin');
+      await page.mouse.move(0,100);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      shot=await page.screenshot({animations:"disabled",clip:{x:0,y:0,width,height:72}});
+     }
     return {computed,cssom,shot};
    }finally{await context.close()}
   };

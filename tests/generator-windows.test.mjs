@@ -4,11 +4,12 @@ import {mkdtempSync,cpSync,mkdirSync,readFileSync,writeFileSync,rmSync,readdirSy
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 
-const generatorFixturePaths=['404.html','backend/catalogues','clubs','tools','data','account','profile','admin','dashboard','calendar','settings','competitions','history','players','matches','transfers','templates','assets/flags','assets/competitions','assets/clubs','assets/public-image-urls.mjs','assets/matches-ball.svg','assets/world-catalog.mjs','assets/sporting-contract.js','assets/routes-registry.mjs','assets/routes-registry.js','assets/rules-registry.js','assets/club-fixtures.js','assets/club-model.js','assets/market-value-format.js','assets/club-records.js','assets/competition-model.js','assets/competition-rewards.mjs','assets/reward-arc-presentation.mjs','assets/arc-denomination.mjs','assets/arc-amount-format.mjs','assets/competition-rules.js','assets/competition-rules-view.js','assets/competition-stats.js','assets/world-calendar-model.js','assets/sidebar-evolution.js','assets/sidebar-first-paint.js','assets/match-public-context.mjs'];
+const generatorFixturePaths=['404.html','backend/catalogues','clubs','tools','data','account','profile','admin','dashboard','calendar','settings','competitions','history','players','matches','transfers','templates','assets/flags','assets/competitions','assets/clubs','assets/public-image-urls.mjs','assets/matches-ball.svg','assets/world-catalog.mjs','assets/sporting-contract.js','assets/routes-registry.mjs','assets/routes-registry.js','assets/rules-registry.js','assets/club-fixtures.js','assets/club-model.js','assets/market-value-format.js','assets/club-records.js','assets/competition-model.js','assets/competition-rewards.mjs','assets/reward-arc-presentation.mjs','assets/arc-denomination.mjs','assets/arc-amount-format.mjs','assets/competition-rules.js','assets/competition-rules-view.js','assets/competition-stats.js','assets/world-calendar-model.js','assets/sidebar-evolution.js','assets/sidebar-first-paint.js','assets/role-navigation.js','assets/match-public-context.mjs'];
 function copyGeneratorFixture(fixture){
  for(const path of generatorFixturePaths){
   const destination=join(fixture,path);mkdirSync(join(destination,'..'),{recursive:true});
@@ -16,6 +17,35 @@ function copyGeneratorFixture(fixture){
  }
 }
 
+// If parity fails, export only the exact canonical generator output for
+// changed generated files from the isolated fixture. The original failure
+// still propagates, and neither the checked-out tree nor the gate is changed.
+function reportGeneratorDrift(fixture){
+ const report=process.env.FA_CI_REPORT_DIR||(process.env.RUNNER_TEMP&&join(process.env.RUNNER_TEMP,'fa-ci-artifacts'));
+ if(!report)return;
+ const out=join(report,'generator-drift');
+ const paths=['404.html','assets/match-public-context.mjs'];
+ function walk(dir){
+  for(const entry of readdirSync(join(fixture,dir),{withFileTypes:true})){
+   const path=dir+'/'+entry.name;
+   if(entry.isDirectory())walk(path);
+   else if(/\.(?:html|json)$/.test(entry.name))paths.push(path);
+  }
+ }
+ for(const dir of ['account','admin','calendar','clubs','competitions','dashboard','history','matches','players','profile','settings','transfers'])walk(dir);
+ execFileSync(process.execPath,['tools/generate-app-pages.mjs'],{cwd:fixture,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+ const files=[];
+ for(const path of paths){
+  const before=readFileSync(join(root,path),'utf8').replace(/\r\n/g,'\n');
+  const bytes=readFileSync(join(fixture,path));
+  if(bytes.toString('utf8')===before)continue;
+  const destination=join(out,path);mkdirSync(join(destination,'..'),{recursive:true});writeFileSync(destination,bytes);
+  files.push({path,sha256:createHash('sha256').update(bytes).digest('hex')});
+ }
+ mkdirSync(out,{recursive:true});
+ writeFileSync(join(out,'manifest.json'),JSON.stringify({head:process.env.GITHUB_SHA||null,files},null,2));
+ console.log('Canonical generator drift artifact: '+files.length+' files');
+}
 test('CRLF flag sources generate the same checked-in competition HTML without rewriting artwork',()=>{
  const fixture=mkdtempSync(join(tmpdir(),'fa-crlf-flags-'));
  try{
@@ -25,7 +55,9 @@ test('CRLF flag sources generate the same checked-in competition HTML without re
    writeFileSync(path,readFileSync(path,'utf8').replace(/\r?\n/g,'\r\n'));
   }
   const flag=join(fixture,'assets/flags/gb-eng.svg'),before=readFileSync(flag);
-  const output=execFileSync(process.execPath,['tools/generate-app-pages.mjs','--check'],{cwd:fixture,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+  let output;
+  try{output=execFileSync(process.execPath,['tools/generate-app-pages.mjs','--check'],{cwd:fixture,encoding:'utf8',stdio:['ignore','pipe','pipe']});}
+  catch(error){try{reportGeneratorDrift(fixture)}catch(diagnostic){console.warn('Generator drift export failed: '+diagnostic.message)}throw error;}
   assert.match(output,/22\/22/);
   assert.deepEqual(readFileSync(flag),before,'Generation must not modify source SVG bytes');
  }finally{rmSync(fixture,{recursive:true,force:true})}

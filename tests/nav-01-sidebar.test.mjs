@@ -155,10 +155,12 @@ test('#581: World History shares the stable first-paint sidebar on every generat
   'settings/index.html','transfers/index.html'
  ];
  const bootstrap=readFileSync(new URL('../assets/sidebar-first-paint.js',import.meta.url),'utf8').trim();
+ const roleBootstrap=readFileSync(new URL('../assets/role-navigation.js',import.meta.url),'utf8').trim();
  for(const path of pages){
   const html=readFileSync(new URL('../'+path,import.meta.url),'utf8');
   const nav=html.slice(html.indexOf('<nav class="fa-shell-nav"'),html.indexOf('</nav>'));
   assert.ok(nav.includes('data-nav01-static'),path+' must have a static sidebar');
+  assert.match(nav,/<a[^>]*data-nav01-guide[^>]*target="_blank"[^>]*rel="noopener noreferrer"/,path+' Guide opens separately');
   const submenu=nav.indexOf('id="nav01-children"'),end=nav.indexOf('</div>',submenu);
   const history=nav.indexOf('id="app-nav-world-history"'),explore=nav.indexOf('data-nav01="3"');
   assert.ok(submenu>0&&end>submenu&&history>end&&history<explore,path+' History must be a primary World item');
@@ -168,6 +170,7 @@ test('#581: World History shares the stable first-paint sidebar on every generat
   assert.ok(nav.indexOf('href="/players"')<nav.indexOf('href="/clubs"'),path+' Explore order');
   const inline=html.match(/<script data-nav01-bootstrap>([\s\S]*?)<\/script>/)?.[1];
   assert.equal(inline,bootstrap,path+' first paint matches centralized sidebar controller');
+  assert.equal(html.match(/<script data-role-navigation-bootstrap>([\s\S]*?)<\/script>/)?.[1],roleBootstrap,path+' role bootstrap must not wait for another request');
   assert.ok(html.indexOf('<script data-nav01-bootstrap>')<html.indexOf('<main'),path+' bootstrap runs before content');
   if(path==='history/index.html'){
    assert.match(nav,/id="app-nav-world-history"[^>]*aria-current="page"/);
@@ -181,6 +184,5 @@ test('#581: World History shares the stable first-paint sidebar on every generat
  for(const label of ['History','Geschichte','Historia','Histoire','Storia'])
   assert.ok(bootstrap.includes("'"+label+"'"),'first paint includes translation '+label);
  const css=readFileSync(new URL('../assets/sidebar-evolution.css',import.meta.url),'utf8');
- assert.match(css,/@media\(max-width:720px\)\{\.nav01-expand,\.nav01-children\{display:none!important\}\}/,
-  'mobile hides only the expandable submenu, not the primary History link');
+ assert.match(css,/#shell-sidebar \.nav01-expand\{display:inline-flex\}/,'phone drawer exposes the competition submenu');
 });

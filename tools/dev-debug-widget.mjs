@@ -18,100 +18,66 @@ function element(tag,className,text) {
  return node;
 }
 export function createDebugWidget({controls=[],page="standings"}={}) {
- controls=[...getDebugControls("general"),...getDebugControls(page),...controls];
+ controls=[...(window.faNavigationPreview?.controls||[]),...getDebugControls("general"),...getDebugControls(page),...controls];
  if(!Array.isArray(controls)||!controls.length)return null;
  const style=element("style");
- style.textContent=[
-  ".fa-dev-widget{position:fixed;width:48px;height:48px;z-index:2147483000}",
-  ".fa-dev-widget *{box-sizing:border-box}",
-  ".fa-dev-widget-button{width:48px;height:48px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid #498a7c;border-radius:50%;",
-  "background:#184d46;color:#fff;font-size:23px;cursor:pointer;touch-action:none;user-select:none;",
-  "box-shadow:0 5px 20px #0005}",
-  ".fa-dev-widget-button:hover{background:#21665b;border-color:#8ee5c5}",
-  'html[data-theme="light"] .fa-dev-widget-button{background:#e5f4ee;color:#174a40;border-color:#398674}',
-  'html[data-theme="light"] .fa-dev-widget-button:hover{background:#cce9de;border-color:#256d5b}',
-  'html[data-theme="light"] .fa-dev-widget-panel{background:#fff;color:#18332d;border-color:#9cbdb3}',
-  ".fa-dev-widget-button:active{cursor:grabbing}",
-  ".fa-dev-widget-button:focus-visible,.fa-dev-widget-panel input:focus-visible{outline:2px solid #8ee5c5;outline-offset:3px}",
-  ".fa-dev-widget-panel{position:fixed;z-index:2147483001;box-sizing:border-box;width:min(320px,calc(100vw - 24px));max-width:min(320px,calc(100vw - 24px));padding:13px;border:1px solid #568378;",
-  "border-radius:12px;background:#17302f;color:#f3f8f5;box-shadow:0 8px 32px #0008;",
-  "font:14px/1.4 system-ui,sans-serif;max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto}",
-  ".fa-dev-widget-title{font-weight:700;margin:0 0 12px}",
-  ".fa-dev-widget-option{display:flex;align-items:center;justify-content:space-between;gap:12px}",
-  " .fa-dev-widget-option input{accent-color:#47b58d;width:20px;height:20px;flex-shrink:0;cursor:pointer}",
-  " .fa-dev-widget-option input[type=range]{width:112px;height:20px}",
-  " .fa-dev-widget-option output{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}",
-  ".fa-dev-widget-option{cursor:pointer}",
-  ".fa-dev-widget-option select,.fa-dev-widget-reset{cursor:pointer;background:#244c45;color:inherit;border:1px solid #568378;border-radius:6px;padding:5px}",
-  "html[data-theme=\"light\"] .fa-dev-widget-option select,html[data-theme=\"light\"] .fa-dev-widget-reset{background:#e5f4ee;color:#174a40}",
-  ".fa-dev-widget-reset{width:100%;margin-top:12px}",
-  ".fa-dev-select{position:relative;display:inline-flex;align-items:center;min-width:0}",
-  ".fa-dev-select select{appearance:none;-webkit-appearance:none;padding-right:28px}",
-  ".fa-dev-select>svg{position:absolute;right:7px;pointer-events:none}",
-  ".fa-dev-widget-section{margin:8px 0;border-top:1px solid #568378;padding-top:8px}",
-  ".fa-dev-widget-section summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;padding:5px 0;list-style:none}",
-  ".fa-dev-widget-section summary::-webkit-details-marker{display:none}",
-  ".fa-dev-disclosure-chevron{flex:none;transition:transform 120ms ease;transform:rotate(0deg)}",
-  ".fa-dev-widget-section[open]>summary .fa-dev-disclosure-chevron{transform:rotate(180deg)}",
-  "@media(prefers-reduced-motion:reduce){.fa-dev-disclosure-chevron{transition:none}}",
-  ".fa-dev-widget-close{display:grid;place-items:center;float:right;width:36px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:#c8d8d0;cursor:pointer}",
-  ".fa-dev-widget-close:hover{background:#244040}",
-  'html[data-theme="light"] .fa-dev-widget-close{color:#3D6555}',
-  'html[data-theme="light"] .fa-dev-widget-close:hover{background:#E8F3EB}',
-  ".fa-dev-widget-close:focus-visible{outline:2px solid #a2c0b4;outline-offset:2px}",
-  ".fa-dev-widget-backdrop{display:none;position:fixed;inset:0;z-index:2147483000}",
-  ".fa-dev-widget-panel[hidden]{display:none!important}",
-  "@media(max-width:600px){.fa-dev-widget-panel{position:fixed!important;left:0!important;top:auto!important;bottom:0;width:100vw;max-height:85dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.fa-dev-widget-backdrop:not([hidden]){display:block;position:fixed;inset:0;background:#0007;z-index:1}.fa-dev-widget-panel{z-index:2}.fa-dev-widget-button{position:relative;z-index:2}.fa-dev-widget:has(.fa-dev-widget-panel:not([hidden])){z-index:2147483000}}",
-
-  ".fa-dev-widget-panel{width:260px;padding:14px;border-color:var(--border,#568378);border-radius:14px;background:var(--surface,#17302f);color:var(--text,#f3f8f5);box-shadow:0 12px 36px #0005;font:inherit;font-size:13px;line-height:1.45;max-height:65vh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb,#63877c) transparent;transition:opacity .18s ease,transform .18s ease}",
-  ".fa-dev-widget-panel:not([hidden]){animation:fa-dev-panel-in .18s ease both}",
-  "@keyframes fa-dev-panel-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}",
-  "@keyframes fa-dev-panel-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(6px) scale(.99)}}",
-  ".fa-dev-widget-panel.is-closing{animation:fa-dev-panel-out .14s ease both}",
-  ".fa-dev-widget-backdrop{opacity:0;transition:opacity .18s ease}",
-  ".fa-dev-widget-backdrop:not([hidden]){opacity:1}",
-  ".fa-dev-widget-panel::-webkit-scrollbar{width:8px}.fa-dev-widget-panel::-webkit-scrollbar-track{background:transparent}.fa-dev-widget-panel::-webkit-scrollbar-thumb{background:var(--scroll-thumb,#63877c);border:2px solid transparent;background-clip:padding-box;border-radius:10px}",
-  ".fa-dev-widget-option input{accent-color:var(--primary,#47b58d);flex-shrink:0;cursor:pointer}",
-  ".fa-dev-widget-option input[type=checkbox]{width:20px;height:20px}",
-  ".fa-dev-widget-option input[type=range]{width:100%;min-width:70px;max-width:130px;height:24px;accent-color:var(--primary,#47b58d);cursor:pointer}",
-  ".fa-dev-widget-option input[type=number]{width:66px;min-width:58px;max-width:30%;padding:7px 5px;border:1px solid var(--border,#568378);border-radius:8px;background:var(--surface-raised,#244c45);color:var(--text,#f3f8f5);font:inherit;font-variant-numeric:tabular-nums;text-align:center}",
-  ".fa-dev-widget-option select,.fa-dev-widget-reset{cursor:pointer;background:var(--surface-raised,#244c45);color:inherit;border:1px solid var(--border,#568378);border-radius:8px;padding:8px 10px;font:inherit;transition:background .16s ease,border-color .16s ease,transform .16s ease}",
-  ".fa-dev-widget-option select{max-width:55%;min-width:0}",
-  ".fa-dev-widget-option select:focus-visible,.fa-dev-widget-option input:focus-visible,.fa-dev-widget-reset:focus-visible{outline:2px solid var(--focus,#8ee5c5);outline-offset:2px}",
-  ".fa-dev-widget-option select:hover,.fa-dev-widget-reset:hover{border-color:var(--primary,#47b58d)}",
-  ".fa-dev-widget-option input:disabled,.fa-dev-widget-reset:disabled{opacity:.6;cursor:not-allowed}",
-  ".fa-dev-widget-option[data-disabled=true]{opacity:.5}",
-  ".fa-dev-widget-option input[type=number]::-webkit-inner-spin-button,.fa-dev-widget-option input[type=number]::-webkit-outer-spin-button{opacity:1;cursor:pointer}",
-  "html[data-theme=\"light\"] .fa-dev-widget-option input[type=number]{background:var(--surface,#fff);color:var(--text,#18332d)}",
-  ".fa-dev-widget-panel{box-sizing:border-box;width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto}",
-  ".fa-dev-widget-option{box-sizing:border-box;min-width:0;gap:8px}",
-  ".fa-dev-widget-option>span{flex:0 1 42%;min-width:0;overflow-wrap:anywhere}",
-  ".fa-dev-widget-option input[type=range]{box-sizing:border-box;flex:1 1 72px;width:72px;min-width:54px;max-width:none}",
-  ".fa-dev-widget-option input[type=number]{box-sizing:border-box;flex:0 0 68px;width:68px;min-width:68px;max-width:68px;padding:6px 4px;color-scheme:dark}",
-  'html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:light}',
-  ".fa-dev-widget-option input[type=number]{appearance:textfield;-moz-appearance:textfield;padding-right:4px}",
-  ".fa-dev-widget-option input[type=number]::-webkit-inner-spin-button,.fa-dev-widget-option input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}",
-  ".fa-dev-number-wrap{position:relative;display:flex;flex:0 0 76px;width:76px;height:36px;min-width:76px;align-items:stretch;border:1px solid var(--border,#568378);border-radius:9px;background:var(--surface-raised,#244c45);overflow:hidden;box-shadow:inset 0 1px 2px #0001;transition:border-color .16s ease,box-shadow .16s ease}",
-  ".fa-dev-number-wrap:focus-within{border-color:var(--primary,#47b58d);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary,#47b58d) 20%,transparent)}",
-  ".fa-dev-number-wrap input[type=number]{box-sizing:border-box;flex:1 1 auto;width:0;min-width:0;max-width:none;height:100%;padding:4px 2px 4px 6px;border:0;border-radius:0;background:transparent;color:var(--text,#f3f8f5);font:inherit;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center;outline:none;box-shadow:none}",
-  ".fa-dev-number-wrap input[type=number]:focus{outline:none;box-shadow:none}",
-  ".fa-dev-number-spin{position:relative;flex:0 0 21px;width:21px;min-width:21px;height:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;border-left:1px solid var(--border,#568378);padding:2px;gap:1px;background:var(--surface,#17302f)}",
-  ".fa-dev-number-arrow{box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:1 1 50%;min-height:0;width:100%;margin:0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--text,#f3f8f5);cursor:pointer;touch-action:manipulation;outline:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:background .12s ease,color .12s ease}",
-  ".fa-dev-number-arrow svg{display:block;flex:none;width:10px;height:10px;overflow:visible;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round}",
-  ".fa-dev-number-arrow:hover{background:var(--surface-hover,#315d53);color:var(--primary,#47b58d)}",
-  ".fa-dev-number-arrow:active{background:var(--surface-raised,#244c45);color:var(--primary,#47b58d)}",
-  ".fa-dev-number-arrow:focus{outline:none}",
-  ".fa-dev-number-arrow:focus-visible{outline:1px solid var(--focus,#8ee5c5);outline-offset:-1px}",
-  'html[data-theme="light"] .fa-dev-number-wrap{background:var(--surface,#fff)}',
-  'html[data-theme="light"] .fa-dev-number-spin{background:var(--surface-raised,#e5f4ee)}',
-  'html[data-theme="light"] .fa-dev-number-arrow{color:var(--text,#18332d)}',
-  ".fa-dev-widget-option,.fa-dev-widget-option>span{user-select:none;-webkit-user-select:none}",
-  ".fa-dev-widget-button.dismiss-focus:focus{outline:none}",
-  ".fa-dev-widget-panel{z-index:2147482998}",
-  ".fa-dev-widget{z-index:2147482998}",
-  "@media(max-width:600px){.fa-dev-widget-panel{width:calc(100vw - 24px);max-width:calc(100vw - 24px);padding-inline:16px}.fa-dev-widget-option>span{flex-basis:40%}.fa-dev-widget-option input[type=range]{min-width:48px}.fa-dev-number-wrap{flex-basis:72px;width:72px;min-width:72px}}",
-  "@media(prefers-reduced-motion:reduce){.fa-dev-widget-panel{animation:none!important;transition:none!important}}"
- ].join("");
+ style.textContent=`
+.fa-dev-widget{position:fixed;width:48px;height:48px;z-index:2147482998}
+.fa-dev-widget *,.fa-dev-widget-panel *{box-sizing:border-box}
+.fa-dev-widget-button{display:grid;place-items:center;width:48px;height:48px;padding:0;border:1px solid var(--border);border-radius:var(--fa-radius-panel);background:var(--surface);color:var(--text);cursor:pointer;touch-action:none;user-select:none;box-shadow:var(--fa-dropdown-shadow);transition:var(--fa-field-transition)}
+.fa-dev-widget-button:hover{background:var(--fa-field-hover-bg);border-color:var(--fa-field-hover-border)}
+.fa-dev-widget-button:active{cursor:grabbing}
+.fa-dev-widget-button.dismiss-focus:focus{outline:none}
+.fa-dev-widget-panel{position:fixed;z-index:2147482998;box-sizing:border-box;width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);padding:16px;border:1px solid var(--border);border-radius:var(--fa-radius-panel);background:var(--surface);color:var(--text);box-shadow:var(--fa-dropdown-shadow);font:inherit;font-size:var(--fa-text-control);line-height:1.45;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
+.fa-dev-widget-panel[hidden],.fa-dev-widget-option[hidden]{display:none!important}
+.fa-dev-widget-panel:not([hidden]){animation:fa-dev-panel-in .18s ease both}
+@keyframes fa-dev-panel-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes fa-dev-panel-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(6px) scale(.99)}}
+.fa-dev-widget-panel.is-closing{animation:fa-dev-panel-out .14s ease both}
+.fa-dev-widget-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin-bottom:8px}
+.fa-dev-widget-title{margin:0;font-size:var(--fa-text-panel-heading);font-weight:700;line-height:1.25}
+.fa-dev-widget-section{border-top:1px solid var(--line);padding-top:8px}
+.fa-dev-widget-section summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-size:var(--fa-text-control);font-weight:650;min-height:36px;list-style:none}
+.fa-dev-widget-section summary::-webkit-details-marker{display:none}
+.fa-dev-disclosure-chevron{order:1;flex:none;color:var(--muted);transition:transform 120ms ease}
+.fa-dev-widget-section[open]>summary .fa-dev-disclosure-chevron{transform:rotate(180deg)}
+.fa-dev-widget-option{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:44px;padding:8px 0;border-top:1px solid var(--line)}
+.fa-dev-widget-option>span:first-child{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.fa-dev-widget-option[data-disabled=true]{opacity:.5}
+.fa-dev-widget-option input{accent-color:var(--primary);cursor:pointer}
+.fa-dev-widget-option input[type=checkbox]{appearance:none;-webkit-appearance:none;display:block;position:relative;flex:0 0 42px;width:42px;height:24px;margin:0;border:1px solid var(--border);border-radius:12px;background:var(--background);transition:var(--fa-field-transition)}
+.fa-dev-widget-option input[type=checkbox]::before{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform 160ms ease}
+.fa-dev-widget-option input[type=checkbox]:checked{background:var(--primary);border-color:var(--primary)}
+.fa-dev-widget-option input[type=checkbox]:checked::before{background:#fff;transform:translateX(18px)}
+.fa-dev-widget-option input[type=range]{flex:1 1 72px;width:72px;min-width:48px;max-width:100%;height:28px;margin:0;background:transparent}
+.fa-dev-widget-option:has(input[type=range])>span:first-child{flex:0 1 42%}
+.fa-dev-widget-option input[type=number]{width:76px;min-width:0;height:var(--fa-control-height-regular);padding:8px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums;text-align:center;appearance:textfield;-moz-appearance:textfield}
+.fa-dev-widget-option input[type=number]::-webkit-inner-spin-button,.fa-dev-widget-option input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+.fa-dev-widget-option:has(.fa-dev-select){display:grid;gap:6px;justify-content:stretch}
+.fa-dev-widget-option:has(.fa-dev-select)>span:first-child{font-size:var(--fa-text-control)}
+.fa-dev-select{position:relative;display:block;width:100%;min-width:0}
+.fa-dev-select .language-trigger{width:100%;min-width:0;height:var(--fa-control-height-regular);font-size:var(--fa-text-control)}
+.fa-dev-select .language-trigger>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fa-dev-dropdown-menu.language-menu{position:fixed;inset:auto;z-index:2147482999;min-width:0;overscroll-behavior:contain}
+.fa-dev-dropdown-menu .language-option{overflow-wrap:anywhere}
+.fa-dev-widget-reset{width:100%;min-height:var(--fa-control-height-regular);margin-top:12px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:700;cursor:pointer;transition:var(--fa-field-transition)}
+.fa-dev-widget-reset:hover:not(:disabled){background:var(--fa-field-hover-bg);border-color:var(--fa-field-hover-border)}
+.fa-dev-widget-option :is(input,select):disabled,.fa-dev-widget-reset:disabled{opacity:.6;cursor:not-allowed}
+.fa-dev-widget-panel :is(input,select,button,summary):focus-visible,.fa-dev-widget-button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.fa-dev-number-wrap{position:relative;display:flex;flex:0 0 76px;width:76px;min-width:76px;height:var(--fa-control-height-regular);align-items:stretch;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);overflow:hidden;transition:var(--fa-field-transition)}
+.fa-dev-number-wrap:focus-within{border-color:var(--fa-field-focus-border)}
+.fa-dev-number-wrap input[type=number]{flex:1 1 auto;width:0;min-width:0;max-width:none;height:100%;padding:4px 2px 4px 6px;border:0;border-radius:0;background:transparent;color:var(--text);font:inherit;font-weight:650;outline:none}
+.fa-dev-number-wrap input[type=number]:focus{outline:none;box-shadow:none}
+.fa-dev-number-spin{display:flex;flex:0 0 22px;min-width:22px;flex-direction:column;border-left:1px solid var(--line);padding:2px;gap:1px;background:var(--surface)}
+.fa-dev-number-arrow{display:flex;align-items:center;justify-content:center;flex:1 1 50%;min-height:0;width:100%;padding:0;border:0;border-radius:4px;background:transparent;color:var(--muted);cursor:pointer;touch-action:manipulation}
+.fa-dev-number-arrow svg{display:block;flex:none;width:12px;height:12px}
+.fa-dev-number-arrow:hover{background:var(--fa-field-hover-bg);color:var(--text)}
+.fa-dev-number-arrow:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}
+.fa-dev-widget-backdrop{display:none;position:fixed;inset:0;z-index:2147482997;background:#0007}
+html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:light}
+@media(max-width:600px){.fa-dev-widget-panel{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0;width:100%;max-width:100%;max-height:85dvh!important;border-radius:var(--fa-radius-panel) var(--fa-radius-panel) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.fa-dev-widget-backdrop:not([hidden]){display:block}.fa-dev-number-wrap{flex-basis:72px;width:72px;min-width:72px}}
+@media(prefers-reduced-motion:reduce){.fa-dev-widget-panel,.fa-dev-disclosure-chevron,.fa-dev-widget-option input{animation:none!important;transition:none!important}}
+`;
  const root=element("div","fa-dev-widget");
  const button=element("button","fa-dev-widget-button");
  button.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="10" cy="19" r="2" fill="currentColor" stroke="none"/></svg>';
@@ -123,9 +89,10 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
  panel.setAttribute("aria-label","Debug Settings");
  panel.hidden=true;
  button.setAttribute("aria-controls",panel.id);
- panel.append(element("h2","fa-dev-widget-title","Debug Settings"));
- const closeButton=element("button","fa-dev-widget-close app-search-close");closeButton.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';closeButton.type="button";closeButton.setAttribute("aria-label","Close Debug Settings");panel.prepend(closeButton);
+ const heading=element("div","fa-dev-widget-header");heading.append(element("h2","fa-dev-widget-title","Debug Settings"));panel.append(heading);
+ const closeButton=element("button","fa-dev-widget-close app-search-close");closeButton.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';closeButton.type="button";closeButton.setAttribute("aria-label","Close Debug Settings");heading.append(closeButton);
  const sections=new Map();
+ const dropdowns=new Map();let openDropdown=null;
  for(const [id,label] of [["general","All settings"]]){
   const details=element("details","fa-dev-widget-section");details.dataset.section=id;
   const summary=element("summary");summary.innerHTML='<svg class="fa-dev-disclosure-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';summary.append(document.createTextNode(label));details.append(summary);details.open=true;
@@ -216,23 +183,84 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
    row.append(input);target.append(row);continue;
   }
   if(control.type==="select"){
-   const row=element("label","fa-dev-widget-option");
-   row.append(element("span","",control.label));
-   const select=element("select");select.dataset.devControl=control.id;
-   for(const option of control.options||[]){
-    const item=element("option","",String(option));item.value=String(option);select.append(item);
+   const row=element("div","fa-dev-widget-option");row.dataset.devControlRow=control.id;
+   const label=element("span","",control.label);label.id="fa-dev-"+control.id+"-label";row.append(label);
+   const select=element("select");select.hidden=true;select.tabIndex=-1;select.dataset.devControl=control.id;select.setAttribute("aria-hidden","true");
+   const wrap=element("div","fa-dev-select language-control");
+   const trigger=element("button","language-trigger");trigger.type="button";trigger.id="fa-dev-"+control.id+"-trigger";trigger.dataset.devDropdown=control.id;
+   const value=element("span");value.id="fa-dev-"+control.id+"-value";
+   trigger.append(value);trigger.insertAdjacentHTML("beforeend",'<svg class="language-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+   const menu=element("div","language-menu fa-dev-dropdown-menu");menu.id="fa-dev-"+control.id+"-options";menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-labelledby",label.id);
+   trigger.setAttribute("role","combobox");trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");trigger.setAttribute("aria-controls",menu.id);trigger.setAttribute("aria-labelledby",label.id+" "+value.id);
+   const options=[];let signature="";
+   function rebuild(){
+    const values=typeof control.options==="function"?control.options():control.options||[];
+    const next=JSON.stringify(values);if(next===signature)return;
+    signature=next;options.length=0;select.replaceChildren();menu.replaceChildren();
+    for(const option of values){
+     const text=control.optionLabel?.(option)??String(option),item=element("option","",text);item.value=String(option);select.append(item);
+     const choice=element("div","language-option",text);choice.id=menu.id+"-"+options.length;choice.dataset.value=item.value;choice.setAttribute("role","option");choice.setAttribute("aria-selected","false");menu.append(choice);
+     const i=options.length;options.push(choice);
+     choice.addEventListener("click",()=>choose(choice));
+     choice.addEventListener("pointermove",()=>{if(!menu.hidden){active=i;updateActive()}});
+    }
    }
-   select.value=String(typeof control.value==="function"?control.value():control.value);
-   select.dataset.previous=select.value;
-   select.addEventListener("change",async()=>{
-    const previous=select.dataset.previous;
-    select.disabled=true;
-    try{if(await control.onChange(Number(select.value))===false)select.value=previous;
-     else select.dataset.previous=select.value;}
-    catch(error){select.value=previous;console.error("DEV Debug matchday change failed:",error)}
-    finally{select.disabled=false}
+   rebuild();
+   select.value=String(typeof control.value==="function"?control.value():control.value);select.dataset.previous=select.value;
+   let active=0;
+   function paint(){
+    value.textContent=select.selectedOptions[0]?.textContent||"";
+    for(const choice of options)choice.setAttribute("aria-selected",String(choice.dataset.value===select.value));
+   }
+   function updateActive(){
+    for(const [i,choice] of options.entries())choice.dataset.active=String(i===active);
+    trigger.setAttribute("aria-activedescendant",options[active].id);
+    const item=options[active],top=item.offsetTop,bottom=top+item.offsetHeight;
+    if(top<menu.scrollTop)menu.scrollTop=top;else if(bottom>menu.scrollTop+menu.clientHeight)menu.scrollTop=bottom-menu.clientHeight;
+   }
+   function close(restore=false){
+    menu.hidden=true;trigger.setAttribute("aria-expanded","false");trigger.removeAttribute("aria-activedescendant");
+    for(const choice of options)delete choice.dataset.active;
+    if(openDropdown===entry)openDropdown=null;if(restore)trigger.focus({preventScroll:true});
+   }
+   function open(){
+    if(trigger.disabled||!options.length)return;
+    openDropdown?.close();active=Math.max(0,options.findIndex(choice=>choice.dataset.value===select.value));
+    const rect=trigger.getBoundingClientRect(),vv=window.visualViewport;
+    const top=vv?.offsetTop||0,bottom=Math.min(innerHeight,top+(vv?.height||innerHeight));
+    const above=rect.top-top-14,below=bottom-rect.bottom-14,up=above>below&&below<320;
+    const maxHeight=Math.max(0,Math.min(320,up?above:below));if(maxHeight<40)return;
+    menu.style.left=rect.left+"px";menu.style.width=rect.width+"px";menu.style.maxHeight=maxHeight+"px";
+    menu.style.top=up?"auto":rect.bottom+6+"px";menu.style.bottom=up?innerHeight-rect.top+6+"px":"auto";
+    menu.hidden=false;trigger.setAttribute("aria-expanded","true");openDropdown=entry;updateActive();
+   }
+   function choose(choice){
+    select.value=choice.dataset.value;paint();close(true);select.dispatchEvent(new Event("change",{bubbles:true}));
+   }
+   const entry={close,paint,refresh(){
+    rebuild();
+    if(control.id.startsWith("navigation-")&&typeof control.value==="function"){select.value=String(control.value());select.dataset.previous=select.value}
+    paint();
+   },contains:node=>wrap.contains(node)||menu.contains(node)};
+   dropdowns.set(control.id,entry);
+   trigger.addEventListener("click",()=>menu.hidden?open():close());
+   trigger.addEventListener("keydown",event=>{
+    const key=event.key;
+    if(["ArrowDown","ArrowUp","Home","End"].includes(key)){
+     event.preventDefault();if(menu.hidden)open();if(menu.hidden)return;
+     active=key==="Home"?0:key==="End"?options.length-1:(active+(key==="ArrowDown"?1:-1)+options.length)%options.length;updateActive();
+    }else if(key==="Enter"||key===" "){
+     event.preventDefault();if(menu.hidden)open();else choose(options[active]);
+    }else if(key==="Escape"&&!menu.hidden){event.preventDefault();event.stopPropagation();close(true)}
+    else if(key==="Tab")close();
    });
-   const selectWrap=element("span","fa-dev-select");selectWrap.innerHTML='<svg class="site-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';selectWrap.prepend(select);row.append(selectWrap);target.append(row);continue;
+   select.addEventListener("change",async()=>{
+    const previous=select.dataset.previous;select.disabled=true;trigger.disabled=true;
+    try{if(await control.onChange(control.stringValue?select.value:Number(select.value))===false)select.value=previous;else select.dataset.previous=select.value}
+    catch(error){select.value=previous;console.error("DEV Debug dropdown change failed:",error)}
+    finally{select.disabled=false;trigger.disabled=false;paint();syncVisibility();if(!panel.hidden&&!trigger.disabled)trigger.focus({preventScroll:true})}
+   });
+   wrap.append(select,trigger);row.append(wrap);target.append(row);document.body.append(menu);paint();continue;
   }
   const row=element("label","fa-dev-widget-option");
   row.dataset.devControlRow=control.id;
@@ -255,7 +283,7 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
   target.append(row);
  }
  root.syncVisibility=()=>{for(const control of controls){const row=panel.querySelector(`[data-dev-control-row="${control.id}"]`);if(row){row.hidden=typeof control.visible==="function"?!control.visible():control.visible===false;const disabled=typeof control.disabled==="function"?control.disabled():control.disabled===true;row.dataset.disabled=String(disabled);if(control.disabled!==undefined)for(const input of row.querySelectorAll("input,button,select"))input.disabled=disabled}}};
- function syncVisibility(){root.syncVisibility()}
+ function syncVisibility(){root.syncVisibility();for(const dropdown of dropdowns.values())dropdown.refresh()}
  for(const details of sections.values())if(details.children.length>1)panel.append(details);
  syncVisibility();
  const backdrop=element("div","fa-dev-widget-backdrop");backdrop.hidden=true;
@@ -323,11 +351,12 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
   root.style.left=x+"px";root.style.top=y+"px";placePanel();
  }
  move(x,y);
- let press=null,suppressClick=false;
+ let press=null,suppressClick=false,touchHandledUntil=0;
  button.addEventListener("pointerdown",event=>{button.classList.remove("dismiss-focus");
   if(event.pointerType==="mouse"&&event.button!==0)return;
   press={id:event.pointerId,px:event.clientX,py:event.clientY,x,y,moved:false};
-  button.setPointerCapture(event.pointerId);
+  // Touch has implicit capture; avoid forcing it for a stationary tap on Safari.
+  if(event.pointerType==="mouse")button.setPointerCapture(event.pointerId);
  });
  button.addEventListener("pointermove",event=>{
   if(!press||event.pointerId!==press.id)return;
@@ -337,12 +366,18 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
  });
  button.addEventListener("pointerup",event=>{
   if(!press||event.pointerId!==press.id)return;
-  if(press.moved){
+  const moved=press.moved;
+  if(moved){
    suppressClick=true;
    try{sessionStorage.setItem(POSITION_KEY,JSON.stringify({x,y}))}catch{}
   }
   press=null;
   if(button.hasPointerCapture(event.pointerId))button.releasePointerCapture(event.pointerId);
+  // A real touch tap must not depend on a compatibility click following drag capture.
+  if(event.pointerType==="touch"){
+   touchHandledUntil=Date.now()+700;
+   if(!moved){suppressClick=false;setOpen(button.getAttribute("aria-expanded")!=="true")}
+  }
  });
  button.addEventListener("pointercancel",()=>{press=null});
  // A close may finish by animationend or by its fallback timeout. Cancel
@@ -351,8 +386,8 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
  function setOpen(open){
   if(pendingCloseCleanup){pendingCloseCleanup();pendingCloseCleanup=null}
   button.setAttribute("aria-expanded",String(open));
-  if(open){panel.classList.remove("is-closing");panel.hidden=false;backdrop.hidden=false;placePanel();return}
-  panel.classList.add("is-closing");backdrop.hidden=true;
+  if(open){window.dispatchEvent(new Event("fa:debug-panel-open"));panel.classList.remove("is-closing");panel.hidden=false;backdrop.hidden=false;placePanel();return}
+  openDropdown?.close();panel.classList.add("is-closing");backdrop.hidden=true;
   let timeoutId;
   const cleanup=()=>{clearTimeout(timeoutId);panel.removeEventListener("animationend",onAnimationEnd)};
   const finish=()=>{
@@ -365,24 +400,33 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
   pendingCloseCleanup=cleanup;
   timeoutId=setTimeout(finish,180);
  }
- root.resetWidgetState=()=>{try{sessionStorage.removeItem(POSITION_KEY);sessionStorage.removeItem(SECTIONS_KEY)}catch{return false}for(const section of sections.values())section.open=true;move(innerWidth-SIZE-16,innerHeight-SIZE-16);panel.scrollTop=0;placePanel();return true};
+ root.resetWidgetState=()=>{
+  window.faNavigationPreview?.reset();
+  const previewSelect=panel.querySelector('[data-dev-control="navigation-preview"]');
+  if(previewSelect){previewSelect.value=previewSelect.dataset.previous='Default';panel.querySelector('[data-dev-control="navigation-distinct-coach"]').checked=false;syncVisibility()}
+  try{sessionStorage.removeItem(POSITION_KEY);sessionStorage.removeItem(SECTIONS_KEY)}catch{return false}for(const section of sections.values())section.open=true;move(innerWidth-SIZE-16,innerHeight-SIZE-16);panel.scrollTop=0;placePanel();return true};
  closeButton.addEventListener("click",()=>setOpen(false));
  backdrop.addEventListener("click",()=>setOpen(false));
  let touchStart=null;
  panel.addEventListener("touchstart",e=>{touchStart=e.touches[0]?.clientY??null},{passive:true});
  panel.addEventListener("touchend",e=>{if(touchStart===null)return;const delta=(e.changedTouches[0]?.clientY??touchStart)-touchStart;if(delta>90&&panel.scrollTop===0)setOpen(false);touchStart=null},{passive:true});
  button.addEventListener("click",event=>{
-  if(event.detail!==0&&suppressClick){suppressClick=false;return}
+  if(event.detail!==0&&(suppressClick||Date.now()<touchHandledUntil)){suppressClick=false;return}
   suppressClick=false;
-  setOpen(panel.hidden);
+  setOpen(button.getAttribute("aria-expanded")!=="true");
  });
+ document.addEventListener("pointerdown",event=>{if(openDropdown&&!openDropdown.contains(event.target))openDropdown.close()});
+ panel.addEventListener("scroll",()=>openDropdown?.close(),{passive:true});
  document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&openDropdown){event.preventDefault();event.stopPropagation();openDropdown.close(true);return}
   if(event.key==="Escape"&&!panel.hidden&&!document.querySelector("dialog.fa-dev-stats-dialog[open]")){
    event.preventDefault();event.stopPropagation();
    setOpen(false);button.classList.add("dismiss-focus");button.focus({preventScroll:true});
   }
  });
  window.addEventListener("fa:stats-dialog-open",()=>{if(!panel.hidden)setOpen(false)});
- window.addEventListener("resize",()=>move(x,y));
+ window.addEventListener("resize",()=>{openDropdown?.close();move(x,y)});
+ window.visualViewport?.addEventListener("resize",()=>openDropdown?.close());
+ window.visualViewport?.addEventListener("scroll",()=>openDropdown?.close());
  return root;
 }

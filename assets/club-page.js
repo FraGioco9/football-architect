@@ -367,6 +367,7 @@
       // An active tab is a no-op: keep the Roster snapshot, URL and scroll position.
       if(next.view===selected.view)return;
       history.pushState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);
+      window.dispatchEvent(new Event('fa:club-route-change'));
       selected=next;paint(true);refreshClubHistory();refreshClubOverview();refreshClubRoster();
       tabs.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
      });

@@ -5,6 +5,36 @@ const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
 const browser=await playwright[process.env.FA_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&process.env.FA_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const preview=createPreviewServer({subdomains:true,devPreview:false});
 let checks=0;
+// A document navigation may detach the source execution context before the
+// held destination responds (Chromium/WebKit). Capture source state in the
+// real click task, after the production handler, and again at pagehide.
+// Preserve the held HTTP request and independently assert the destination.
+async function recordNavigationSource(page,selector,key){
+ await page.evaluate(({selector,key})=>{
+  const target=document.querySelector(selector);
+  if(!target)throw Error('Missing source target '+selector);
+  const rect=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};
+  const capture=()=>{
+   const account=document.getElementById('app-nav-profile'),drawer=document.getElementById('shell-sidebar');
+   return {identity:account.dataset.shellIdentity,busy:account.getAttribute('aria-busy'),svg:account.querySelector('svg').innerHTML,
+    position:rect(account),search:rect(document.querySelector('.fa-shell-search')),
+    drawerOpen:drawer.hasAttribute('data-open'),workspaceInert:document.querySelector('.fa-shell-workspace').inert};
+  };
+  const frames=[];
+  const save=()=>sessionStorage.setItem(key,JSON.stringify(frames));
+  target.addEventListener('click',()=>{
+   frames.push(capture());
+   window.dispatchEvent(new Event('fa:navigation-change'));
+   frames.push(capture());save();
+  },{once:true});
+  window.addEventListener('pagehide',()=>{if(frames.length){frames.push(capture());save()}},{once:true});
+ },{selector,key});
+}
+async function navigationSourceFrames(page,key){
+ const frames=await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)||'[]'),key);
+ assert.ok(frames.length>=2,'Source click and navigation-change snapshots required');
+ return frames;
+}
 try{
  preview.listen(2000,'127.0.0.1');await once(preview,'listening');
  const labels={en:'Profile',de:'Profil',es:'Perfil',fr:'Profil',it:'Profilo'};
@@ -13,13 +43,15 @@ try{
   try{
    await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   let sessions=0, sessionLists=0;
+   let permissionReads=0;
+   await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill({status:authenticated?200:401,json:authenticated?{permissions:[]}:{}})});
+   let sessions=0, sessionLists=0;const sessionOrigins=[];
    const delayProfile=authenticated&&language==='en'&&width===1440;
    let releaseProfile;
    const profileGate=new Promise(resolve=>{releaseProfile=resolve;});
    await page.route('**/api/player/session',async r=>{
-    sessions++;
-    if(delayProfile&&sessions===2)await profileGate;
+    sessions++;sessionOrigins.push(new URL(r.request().frame().url()).pathname);
+    if(delayProfile&&sessions===1)await profileGate;
     await r.fulfill({status:authenticated?200:401,contentType:'application/json',body:authenticated?JSON.stringify({authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[],profile:width===1440?{username:null,nationality:null,city:null}:{username:'synthetic_player',nationality:'IT',city:'Rome'}}):'{}'});
    });
    await page.route('**/api/player/sessions',r=>{
@@ -28,11 +60,14 @@ try{
    });
    await page.goto('http://app.localhost:2000/dashboard');
    const profile=page.locator('#app-nav-profile');await profile.waitFor();
-   assert.equal(await profile.getAttribute('aria-label'),labels[language]);
+   if(!authenticated)await page.waitForFunction(()=>document.querySelector('#app-nav-profile')?.dataset.shellIdentity==='signin');
+   assert.equal(await profile.evaluate(el=>el.closest('header')!==null),true);
    assert.equal(new URL(await page.locator('.app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
-   if(language==='en')assert.equal(new URL(await profile.getAttribute('href')).searchParams.has('lang'),false);
-   assert.equal(await page.locator('#app-nav-settings').evaluate(el=>el.nextElementSibling.id),'app-nav-profile');
+   if(language==='en')assert.equal(new URL(await profile.getAttribute('href'),page.url()).searchParams.has('lang'),false);
+   assert.equal(await page.locator('.fa-shell-nav #app-nav-profile').count(),0);
    assert.equal(sessions,0,'Public page load does not probe player session');
+   await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/player/permissions').length===1);
+   assert.equal(permissionReads,1,'One permission read on the public page');
    await profile.click();
    if(authenticated){
     await page.waitForURL(url=>url.pathname==='/account');
@@ -45,10 +80,20 @@ try{
      }finally{releaseProfile();}
     }
     await page.locator('#protected[aria-busy=false]').waitFor();
+    assert.equal(sessions,1,'Account performs one authoritative session GET');
+    const accountIcon=page.locator('#app-nav-profile svg');
+    assert.equal(await accountIcon.locator('circle').count(),2);
+    assert.equal(await accountIcon.locator('circle').first().getAttribute('r'),'9.5');
+    assert.equal(await accountIcon.getAttribute('width'),'18');
+    assert.equal(await accountIcon.getAttribute('height'),'18');
+    assert.deepEqual(sessionOrigins,['/account']);
+    await page.locator('#app-nav-profile').click();
+    assert.equal(sessions,1,'clicking current Account does not reload or probe');
+    assert.equal(permissionReads,1,'Account must not duplicate the public permission read');
     assert.equal(await page.locator('#protected .app-skeleton-bar').count(),0);
     assert.equal(await page.locator('.fa-shell-topbar').isVisible(),true);
     assert.equal(await page.locator('#fa-skip-link').getAttribute('href'),'#main-content');
-    assert.equal(await page.locator('.fa-shell-nav [aria-current="page"]').getAttribute('id'),'app-nav-profile');
+    assert.equal(await page.locator('.fa-shell-topbar #app-nav-profile[aria-current="page"]').getAttribute('id'),'app-nav-profile');
     assert.equal(await page.locator('h1').textContent(),labels[language]);
     assert.equal(await page.locator('#identity').textContent(),'synthetic@example.invalid');
     assert.equal(await page.locator('#username-row').isVisible(),true);
@@ -151,6 +196,8 @@ try{
     assert.equal(sessionLists,0,'Profile does not request the session list');
    }else{
     await page.waitForURL(url=>url.pathname==='/account/login');
+    assert.ok(sessions<=1,'anonymous path never duplicates session GET');
+    assert.ok(sessionOrigins.every(path=>path==='/account'||path==='/account/login'),'no source session GET');
     assert.equal(new URL(page.url()).searchParams.get('next'),null);
     await page.route('**/api/player/login',r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
     await page.locator('[name=email]').fill('synthetic@example.invalid');
@@ -201,13 +248,352 @@ try{
  }finally{await tabs.close()}
  const fallback=await browser.newContext();
  try{
-  const page=await fallback.newPage(),visited=[];
+  const page=await fallback.newPage(),visited=[],origins=[];
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:503,json:{}}));
   page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
-  await page.route('**/api/player/session',r=>r.fulfill({status:404,contentType:'application/json',body:'{}'}));
+  await page.route('**/api/player/session',r=>{origins.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:404,contentType:'application/json',body:'{}'})});
   await page.goto('http://app.localhost:2000/dashboard');await page.locator('#app-nav-profile').click();
-  await page.waitForURL(url=>url.pathname==='/account/login');
-  assert.equal(visited.includes('/account'),false);checks++;
+  await page.waitForURL(url=>url.pathname==='/account');await page.locator('#login-link').waitFor();
+  assert.deepEqual(origins,['/account']);assert.deepEqual(visited,['/dashboard','/account']);assert.equal(await page.locator('#protected').isVisible(),false);checks++;
  }finally{await fallback.close()}
+ // A session that expires after the permission hint was obtained must not
+ // trigger another session request on Login or lose the original return path.
+ const expired=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const page=await expired.newPage(),origins=[],visited=[];
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:200,json:{permissions:[]}}));
+  await page.route('**/api/player/session',r=>{origins.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:401,json:{}})});
+  page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
+  await page.goto('http://app.localhost:2000/calendar?season=1&week=3');
+  const source=new URL(page.url());
+  const account=page.locator('#app-nav-profile');
+  assert.equal(await account.getAttribute('data-shell-identity'),'account');
+  await account.click();
+  await page.waitForURL(url=>url.pathname==='/account/login');
+  await page.waitForFunction(()=>document.readyState==='complete');
+  assert.deepEqual(origins,['/account'],'expired Account has one authoritative GET; Login skips duplicate');
+  assert.deepEqual(visited,['/calendar','/account','/account/login']);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),source.pathname+source.search);
+  assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');checks++;
+ }finally{await expired.close()}
+ // Confirmed guest: hold the destination response and inspect the source page
+ // during the transition. No interim Account label, icon or extra navigation.
+ const guest=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  await guest.addInitScript(()=>sessionStorage.setItem('fa:player:anonymous:v1','1'));
+  const page=await guest.newPage(),visited=[];let sessionProbes=0,releaseLogin,loginRequested;
+  const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.route('**/api/player/session',r=>{sessionProbes++;return r.fulfill({status:401,json:{}})});
+  await page.route('**/account/login',async r=>{loginRequested();await gate;await r.continue()});
+  page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
+  await page.goto('http://app.localhost:2000/dashboard');
+  const link=page.locator('#app-nav-profile');await link.waitFor();
+  assert.equal(await link.getAttribute('data-shell-identity'),'signin');
+  const before=await link.boundingBox(),search=await page.locator('.fa-shell-search').boundingBox();
+  await recordNavigationSource(page,'#app-nav-profile','qa:guest-source');
+  const click=link.click();
+  try{await Promise.race([requested,click.then(()=>requested)]);}finally{releaseLogin()}
+  await click;await page.waitForURL(url=>url.pathname==='/account/login');
+  for(const frame of await navigationSourceFrames(page,'qa:guest-source')){
+   assert.equal(frame.identity,'signin');assert.equal(frame.busy,'true');
+   assert.deepEqual(frame.position,before);assert.deepEqual(frame.search,search);
+  }
+  assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
+  // Login consumes the skip-probe marker synchronously in its own deferred
+  // controller. Unrelated world requests need not become globally idle.
+  await page.waitForFunction(()=>document.readyState==='complete'&&
+   document.documentElement.dataset.accountReady==='true'&&
+   sessionStorage.getItem('fa:player:skip-login-session-probe:v1')===null);
+  assert.equal(sessionProbes,0,'Confirmed guest must not reissue the session GET on Login');
+  await page.locator('#app-nav-profile').click();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(sessionProbes,0,'Clicking Sign in on Login must not probe or reload');
+  assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
+ }finally{await guest.close()}
+ // A visible Sign in with an unconfirmed session (local Guest preview or
+ // storage unavailable) must not issue a session request on the source page.
+ // Login remains responsible for a single real restore check.
+ const unknownGuest=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  await unknownGuest.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:false,president:false,coach:false,club:null})}});
+  const page=await unknownGuest.newPage(),api=[],visited=[];
+  let releaseLogin,loginRequested;
+  const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:503,json:{}}));
+  await page.route('**/api/player/session',r=>{api.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:401,json:{}})});
+  await page.route('**/account/login',async r=>{loginRequested();await gate;await r.continue()});
+  page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
+  await page.goto('http://app.localhost:2000/dashboard');
+  const link=page.locator('#app-nav-profile');
+  assert.equal(await link.getAttribute('data-shell-identity'),'signin');
+  const svg=await link.locator('svg').innerHTML();
+  assert.match(svg,/M9 5\.5V4\.5/);
+  assert.equal(await link.locator('svg path').getAttribute('stroke-width'),'1.8');
+  const position=await link.boundingBox();
+  await recordNavigationSource(page,'#app-nav-profile','qa:unknown-guest-source');
+  const click=link.click();
+  try{
+   await Promise.race([requested,click.then(()=>requested)]);
+   assert.deepEqual(api,[],'Sign in has no source session GET');
+  }finally{releaseLogin()}
+  await click;await page.waitForURL(url=>url.pathname==='/account/login');
+  for(const frame of await navigationSourceFrames(page,'qa:unknown-guest-source')){
+   assert.equal(frame.svg,svg);assert.deepEqual(frame.position,position);
+  }
+  await page.waitForFunction(()=>document.readyState==='complete');
+  await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/player/session').length===1);
+  assert.deepEqual(api,['/account/login'],'one destination restore GET');
+  assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
+ }finally{await unknownGuest.close()}
+ // Club-colored sidebar: hover must remain visible for both themes and
+ // even the extreme and identical palettes; selected links must not change.
+ const clubHover=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  const page=await clubHover.newPage();
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.goto('http://app.localhost:2000/dashboard');
+  const sidebar=page.locator('#shell-sidebar'),inactive=sidebar.locator('#app-nav-settings'),active=sidebar.locator('#app-nav-dashboard');
+  const appearance=el=>el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundColor,s.backgroundImage,s.boxShadow,s.color]});
+  for(const theme of ['dark','light'])for(const colors of [['#FFFFFF','#FFFFFF'],['#000000','#000000'],['#182B2D','#182B2D'],['#B51B35','#F0C433']]){
+   await page.evaluate(({theme,colors})=>{
+    document.documentElement.dataset.theme=theme;
+    const sidebar=document.getElementById('shell-sidebar');
+    sidebar.setAttribute('data-club-colors','');
+    sidebar.style.setProperty('--club-primary',colors[0]);
+    sidebar.style.setProperty('--club-secondary',colors[1]);
+   },{theme,colors});
+   await page.mouse.move(0,0);
+   const idle=await appearance(inactive),selected=await appearance(active);
+   await inactive.hover();
+   assert.notDeepEqual(await appearance(inactive),idle,'Inactive hover must differ from idle: '+theme+' '+colors.join('/'));
+   assert.notEqual((await appearance(inactive))[2],'none','Hover must show a visible inset outline');
+   await active.hover();
+   assert.deepEqual(await appearance(active),selected,'Selected link must not change on hover');
+   checks++;
+  }
+ }finally{await clubHover.close()}
+ // Touch drawer: no pointer highlight, including programmatic focus transfer,
+ // mobile scrolling and club-themed links. Keyboard focus remains visible.
+ const touchDrawer=await browser.newContext({viewport:{width:390,height:360},hasTouch:true,isMobile:true});
+ try{
+  const page=await touchDrawer.newPage();
+  await page.goto('http://app.localhost:2000/dashboard');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const drawer=page.locator('#shell-sidebar'),menu=page.locator('#shell-menu'),close=drawer.locator('.shell-close');
+  const inactive=drawer.locator('[data-nav01-clubs]'),selected=drawer.locator('#app-nav-dashboard');
+  const appearance=el=>el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundColor,s.backgroundImage,s.boxShadow,s.color,s.outlineStyle]});
+  const noBox=async el=>{
+   const style=await el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundColor,s.boxShadow,s.outlineStyle,s.webkitTapHighlightColor]});
+   assert.deepEqual(style.slice(0,3),['rgba(0, 0, 0, 0)','none','none']);
+   assert.equal(style[3],'rgba(0, 0, 0, 0)');
+  };
+  await menu.tap();await drawer.waitFor({state:'visible'});
+  await noBox(close);
+  for(const theme of ['dark','light'])for(const club of [false,true]){
+   await page.evaluate(({theme,club})=>{
+    document.documentElement.dataset.theme=theme;
+    const sidebar=document.getElementById('shell-sidebar');
+    sidebar.toggleAttribute('data-club-colors',club);
+    sidebar.style.setProperty('--club-primary','#B51B35');
+    sidebar.style.setProperty('--club-secondary','#F0C433');
+   },{theme,club});
+   const idle=await appearance(inactive),active=await appearance(selected);
+   await inactive.hover();
+   assert.deepEqual(await appearance(inactive),idle,'Mobile links must not show hover');
+   await drawer.locator('.fa-shell-nav').evaluate(n=>{n.scrollTop=n.scrollHeight});
+   assert.ok(await drawer.locator('.fa-shell-nav').evaluate(n=>n.scrollTop>0),'Drawer must be scrollable');
+   assert.deepEqual(await appearance(inactive),idle,'Scrolling must not highlight a link');
+   assert.deepEqual(await appearance(selected),active,'Scrolling preserves the current route');
+   await drawer.locator('.fa-shell-nav').evaluate(n=>{n.scrollTop=0});
+   await page.mouse.move(380,0);
+   checks++;
+  }
+  await close.tap();await drawer.waitFor({state:'hidden'});await noBox(menu);
+  await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');
+  assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
+  assert.notEqual(await menu.evaluate(n=>getComputedStyle(n).outlineStyle),'none','Keyboard focus must remain visible');
+  await page.keyboard.press('Enter');await drawer.waitFor({state:'visible'});
+  // Visibility may precede post-paint focus recovery in WebKit. Require
+  // real focus on Close, never a synthetic focus() in the test itself.
+  const visibleKeyboardRing=async selector=>{
+   try{
+    await page.waitForFunction(selector=>{
+     const el=document.querySelector(selector);
+     return document.activeElement===el&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2;
+    },selector);
+   }catch(error){
+    const state=await page.evaluate(selector=>{
+     const el=document.querySelector(selector),style=getComputedStyle(el),sidebar=document.getElementById('shell-sidebar');
+     return {active:document.activeElement?.outerHTML.slice(0,400),target:el.outerHTML,outline:style.outline,
+      keyboard:document.documentElement.hasAttribute('data-shell-keyboard-focus'),pointer:document.documentElement.hasAttribute('data-shell-pointer-focus'),
+      open:sidebar.hasAttribute('data-open'),entered:sidebar.hasAttribute('data-drawer-entered'),inert:sidebar.inert};
+    },selector);
+    throw new Error('Keyboard ring '+selector+': '+JSON.stringify(state),{cause:error});
+   }
+  };
+  await visibleKeyboardRing('#shell-sidebar .shell-close');
+  assert.equal(await close.getAttribute('data-shell-keyboard-ring'),'');
+  await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+  await visibleKeyboardRing('#shell-menu');
+  // Space must retain native button activation and keyboard focus.
+  await page.keyboard.press('Space');await drawer.waitFor({state:'visible'});
+  await visibleKeyboardRing('#shell-sidebar .shell-close');
+  await page.keyboard.press('Space');await drawer.waitFor({state:'hidden'});
+  await visibleKeyboardRing('#shell-menu');
+  // A real tap switches modality back, with no keyboard ring or tap box.
+  await menu.tap();await drawer.waitFor({state:'visible'});await noBox(close);
+  assert.equal(await close.getAttribute('data-shell-keyboard-ring'),null);
+  await close.tap();await drawer.waitFor({state:'hidden'});await noBox(menu);
+ }finally{await touchDrawer.close()}
+ // Mobile cross-page navigation retains the drawer while the new document
+ // is pending; same-page clicks do not reload the document.
+ const drawerNavigation=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+ try{
+  const page=await drawerNavigation.newPage();
+  let unblock,requestSeen;
+  const gate=new Promise(r=>unblock=r),seen=new Promise(r=>requestSeen=r);
+  await page.route('**/settings',async route=>{requestSeen();await gate;await route.continue()});
+  await page.goto('http://app.localhost:2000/dashboard');
+  const drawer=page.locator('#shell-sidebar'),menu=page.locator('#shell-menu');
+  assert.equal(await drawer.evaluate(n=>getComputedStyle(n).visibility),'hidden');
+  // Arm the sampler before the tap. A CSS declaration alone does not prove
+  // that the drawer actually travels through intermediate positions.
+  const armMotion=opening=>page.evaluate(opening=>{
+   const drawer=document.getElementById('shell-sidebar'),backdrop=drawer.nextElementSibling;
+   window.__drawerMotion=new Promise(resolve=>{
+    const observer=new MutationObserver(()=>{
+     if(drawer.hasAttribute('data-open')!==opening)return;
+     observer.disconnect();
+     const started=performance.now(),frames=[];
+     function sample(now){
+      const rect=drawer.getBoundingClientRect();
+      frames.push({fraction:-rect.left/rect.width,opacity:Number(getComputedStyle(backdrop).opacity)});
+      if(now-started<650)requestAnimationFrame(sample);else resolve(frames);
+     }
+     requestAnimationFrame(sample);
+    });
+    observer.observe(drawer,{attributes:true,attributeFilter:['data-open']});
+   });
+  },opening);
+  const assertMotion=async opening=>{
+   const frames=await page.evaluate(()=>window.__drawerMotion);
+   assert.ok(frames.some(f=>f.fraction>0.02&&f.fraction<0.98),'Drawer must visibly travel: '+JSON.stringify(frames));
+   assert.ok(frames.some(f=>f.opacity>0.02&&f.opacity<0.98),'Backdrop must fade');
+   assert.ok(Math.abs(frames.at(-1).fraction-(opening?0:1))<0.01,'Drawer reaches its final position');
+  };
+  await page.waitForFunction(()=>document.getElementById('shell-sidebar').hasAttribute('data-drawer-motion-ready'));
+  await armMotion(true);await menu.tap();await assertMotion(true);
+  assert.equal(await drawer.getAttribute('data-drawer-entered'),'');
+  assert.equal(await drawer.locator('[data-nav01-clubs]').evaluate(n=>getComputedStyle(n).fontSize),'13px');
+  assert.equal(await drawer.getAttribute('aria-modal'),'true');
+  await armMotion(false);await page.keyboard.press('Escape');await assertMotion(false);
+  assert.equal(await drawer.getAttribute('data-drawer-entered'),null);
+  await drawer.waitFor({state:'hidden'});
+  assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
+  await menu.click();
+  const guide=drawer.locator('[data-nav01-guide]');
+  assert.equal(await guide.getAttribute('target'),'_blank');
+  assert.match(await guide.getAttribute('rel'),/noopener/);
+  const popupPromise=page.waitForEvent('popup');
+  await guide.click();
+  const popup=await popupPromise;
+  try{await popup.waitForURL(url=>url.pathname==='/guide');assert.equal(new URL(page.url()).pathname,'/dashboard')}finally{await popup.close()}
+  await recordNavigationSource(page,'#app-nav-settings','qa:drawer-source');
+  const click=page.locator('#app-nav-settings').click();
+  try{await Promise.race([seen,click.then(()=>seen)]);}finally{unblock()}
+  await click;await page.waitForURL('**/settings');
+  for(const frame of await navigationSourceFrames(page,'qa:drawer-source')){
+   assert.equal(frame.drawerOpen,true);assert.equal(frame.workspaceInert,true);
+  }
+  await page.locator('#shell-menu').click();
+  await page.locator('#app-nav-settings').click();
+  assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null);
+  await drawer.waitFor({state:'hidden'});
+  // Exercise cancellation before the scheduled entrance and reversal while
+  // closing. Assert the real drawer and workspace state, not only attributes.
+  await page.evaluate(()=>{
+   const menu=document.getElementById('shell-menu'),close=document.querySelector('.shell-close');
+   menu.click();close.click();menu.click();close.click();
+  });
+  await drawer.waitFor({state:'hidden'});
+  assert.equal(await drawer.getAttribute('data-drawer-entered'),null);
+  assert.equal(await drawer.evaluate(n=>n.inert),true);
+  assert.equal(await page.locator('.fa-shell-workspace').evaluate(n=>n.inert),false);
+  await page.evaluate(async()=>{
+   const menu=document.getElementById('shell-menu'),close=document.querySelector('.shell-close');
+   menu.click();
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   close.click();menu.click();
+  });
+  await page.waitForFunction(()=>{const n=document.getElementById('shell-sidebar');return n.hasAttribute('data-drawer-entered')&&Math.abs(n.getBoundingClientRect().left)<0.1});
+  assert.equal(await menu.getAttribute('aria-expanded'),'true');
+  assert.equal(await drawer.evaluate(n=>n.inert),false);
+  assert.equal(await page.locator('.fa-shell-workspace').evaluate(n=>n.inert),true);
+  await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+  checks++;
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await menu.click();
+  assert.equal(await drawer.evaluate(n=>getComputedStyle(n).transitionDuration),'0s');
+  assert.equal(await drawer.evaluate(n=>getComputedStyle(n).animationName),'none');
+  await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+  checks++;
+ }finally{await drawerNavigation.close()}
+ // Hold public directory requests while checking the complete first paint.
+ const firstPaint=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  const page=await firstPaint.newPage();
+  const world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:1,seasonNumber:2,day:15,phase:'active'};
+  let hold=false,unblock,requestSeen,worldReads=0,playerReads=0,clubReads=0;
+  let gate,seen;
+  const wait=async()=>{if(hold){requestSeen();await gate}};
+  await page.route('**/api/world',async route=>{worldReads++;await wait();await route.fulfill({json:{world}})});
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.route('**/api/players?*',async route=>{playerReads++;await wait();await route.fulfill({status:503,json:{}})});
+  await page.route('**/clubs/_shared/identity.json',async route=>{clubReads++;await wait();await route.continue()});
+  await page.goto('http://app.localhost:2000/dashboard');
+  await page.waitForFunction(()=>document.querySelector('.fa-shell-date-full')?.textContent.includes('15/56'));
+  const clock=await page.locator('.fa-shell-date-full').textContent();
+  for(const [selector,path] of [['[data-nav01-players]','/players'],['[data-nav01-clubs]','/clubs']]){
+   const before=worldReads;
+   gate=new Promise(r=>unblock=r);seen=new Promise(r=>requestSeen=r);hold=true;
+   try{
+    await page.locator(selector).click({noWaitAfter:true});await seen;
+    await page.waitForURL(url=>url.pathname===path);
+    await page.locator('.fa-shell-date-full').waitFor();
+    assert.equal(await page.locator('.fa-shell-date-full').textContent(),clock,'Clock must not reset while requests are pending');
+    assert.equal(await page.locator(selector).getAttribute('aria-current'),'page');
+    assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
+   }finally{hold=false;unblock()}
+   await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='ready');
+   assert.equal(worldReads,before+1,'One canonical World read per document');
+  }
+  assert.equal(playerReads,1);assert.equal(clubReads,1);checks++;
+ }finally{await firstPaint.close()}
+ // Sidebar selection is exact for the directory and scoped to the managed
+ // club for Roster, independently of the page used to reach it.
+ const clubSelection=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  await clubSelection.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:true,coach:true,president:false,club:{id:'IT-3',path:'/clubs/it/3',name:'Test club',primaryColor:'#000000',secondaryColor:'#FFFFFF'}})}});
+  const page=await clubSelection.newPage();
+  const active=()=>page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').evaluateAll(els=>els.map(el=>el.hasAttribute('data-nav01-clubs')?'clubs':el.dataset.shellItem||el.id));
+  await page.goto('http://app.localhost:2000/clubs');
+  assert.deepEqual(await active(),['clubs']);
+  await page.locator('[data-shell-item="roster"]').click();
+  await page.waitForURL('**/clubs/it/3/roster');
+  assert.deepEqual(await active(),['roster']);
+  await page.reload();assert.deepEqual(await active(),['roster']);
+  await page.goto('http://app.localhost:2000/clubs/it/3/overview');
+  assert.deepEqual(await active(),[]);
+  await page.goto('http://app.localhost:2000/clubs/it/5/roster');
+  assert.deepEqual(await active(),[]);
+  // Simulate an in-document club tab route change, then its history reversal.
+  await page.goto('http://app.localhost:2000/clubs/it/3/roster');
+  await page.evaluate(()=>{history.pushState(null,'','/clubs/it/3/overview');window.dispatchEvent(new Event('fa:club-route-change'))});
+  assert.deepEqual(await active(),[]);
+  await page.goBack();await page.waitForFunction(()=>document.querySelector('[data-shell-item="roster"]')?.getAttribute('aria-current')==='page');
+  assert.deepEqual(await active(),['roster']);checks++;
+ }finally{await clubSelection.close()}
  for(const language of Object.keys(labels)){
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
