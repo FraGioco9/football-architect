@@ -146,7 +146,20 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   }
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   const activePage=await evalJs("(()=>{const el=id=>document.getElementById(id),menu=el('preset-options');return {groups:[...menu.querySelectorAll('.me-scenario-group-label')].map(x=>x.textContent),choices:menu.querySelectorAll('[role=option]').length,selected:el('preset-value').textContent,visibleComboboxes:[...document.querySelectorAll('.me-toolbar [role=combobox]')].filter(x=>x.getClientRects().length>0).length,attributesHidden:el('me-inline-rating-control').hidden,diagnosticsClosed:!el('me-observation-details').open,legacyAbsent:!menu.querySelector('[data-value=drop]'),nestedMenus:el('me-observation-details').querySelectorAll('details,select,[role=combobox]').length,legacyTextHidden:el('me-inline-observation').hidden};})()");
-  assert.deepEqual(activePage,{groups:['Carry phases','Passing','Shooting','Goalkeeping','Dribbling & defending','Collective situations'],choices:38,selected:'Carry · Moderate',visibleComboboxes:3,attributesHidden:true,diagnosticsClosed:true,legacyAbsent:true,nestedMenus:0,legacyTextHidden:true});
+  assert.deepEqual(activePage,{groups:['Movement','Carry phases','Passing','Shooting','Goalkeeping','Dribbling & defending','Collective situations'],choices:44,selected:'Carry · Moderate',visibleComboboxes:3,attributesHidden:true,diagnosticsClosed:true,legacyAbsent:true,nestedMenus:0,legacyTextHidden:true});
+  const movementUI=await evalJs(`(()=>{const el=id=>document.getElementById(id);
+   const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
+   select('movement:running-sprint');el('step').click();
+   const sample=()=>({tick:el('tick').textContent,values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),summary:el('me-inline-summary').textContent});
+   const first=sample();el('reset').click();el('step').click();const replay=sample();
+   const result={first,replay,label:el('preset-value').textContent,metrics:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),elevationHidden:el('me-elevation-panel').hidden,variantsHidden:el('me-inline-variant-control').hidden,actions:el('me-performed-rows').rows.length};
+   select('action:carry-solo:moderate');return result;})()`);
+  assert.equal(movementUI.label,'Movement · Sprint');
+  assert.deepEqual(movementUI.first,movementUI.replay);
+  assert.match(movementUI.first.tick,/Tick 1\\b/);
+  assert.equal(movementUI.first.summary,'Sprint');
+  assert.deepEqual(movementUI.metrics,['Player speed','Peak speed','Acceleration','Braking','Distance','Turn']);
+  assert.equal(movementUI.elevationHidden,true);assert.equal(movementUI.variantsHidden,true);assert.equal(movementUI.actions,0);
   const toggled=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-inline-side-trigger').click();el('me-inline-side-options').querySelector('[data-value=away]').click();el('speed-trigger').click();el('speed-opt-2').click();return {side:el('me-inline-side').value,speed:el('speed').value,sideLabel:el('me-inline-side-value').textContent,speedLabel:el('speed-value').textContent,tick:el('tick').textContent};})()");
   assert.deepEqual(toggled,{side:'away',speed:'2',sideLabel:'AWAY',speedLabel:'2×',tick:'Tick 0 · 0.00 s'});
   const flat=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-observation-details').open=true;for(let i=0;i<60;i++)el('step').click();return {open:el('me-observation-details').open,labels:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),nested:el('me-observation-details').querySelectorAll('details').length};})()");
