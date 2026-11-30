@@ -13,6 +13,7 @@ export async function clearTestWorld(db:Database){
   db.prepare("UPDATE world_state SET generation=?,revision=0,season_number=0,day=0,phase='unstarted' WHERE id=1").bind(crypto.randomUUID()),
   db.prepare('DELETE FROM season_membership_approvals'),
   db.prepare('DELETE FROM season_player_read_seals'),
+  db.prepare('DELETE FROM player_retirement_seasons'),
   db.prepare('DELETE FROM match_lineup_result_receipts'),
   db.prepare('DELETE FROM season_lineup_day_outcomes'),
   db.prepare('DELETE FROM season_zero_approvals'),

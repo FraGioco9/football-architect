@@ -196,3 +196,27 @@ BEGIN SELECT RAISE(ABORT,'closed read seal reset only'); END;
 CREATE TRIGGER sealed_season_no_additional_receipts BEFORE INSERT ON match_lineup_result_receipts
 WHEN EXISTS(SELECT 1 FROM season_player_read_seals s WHERE s.generation=NEW.generation AND s.season_number=NEW.season_number)
 BEGIN SELECT RAISE(ABORT,'sealed season cannot gain additional receipts'); END;
+
+-- Exact career boundary for future lifecycle retirement writes. This does
+-- not age, retire, renew, pay or otherwise modify a player.
+CREATE TABLE player_retirement_seasons (
+ generation TEXT NOT NULL CHECK(length(generation)=36),
+ player_id INTEGER NOT NULL REFERENCES generated_players(id) ON DELETE RESTRICT,
+ last_active_season INTEGER NOT NULL CHECK(typeof(last_active_season)='integer' AND last_active_season>0),
+ PRIMARY KEY(generation,player_id)
+);
+CREATE TRIGGER record_player_retirement_season AFTER UPDATE OF payload_json ON generated_players
+WHEN json_extract(OLD.payload_json,'$.career_status')='active'
+ AND json_extract(NEW.payload_json,'$.career_status')='retired'
+ AND EXISTS(SELECT 1 FROM world_state WHERE id=1 AND phase='closed' AND day=56 AND season_number>0)
+BEGIN
+ INSERT INTO player_retirement_seasons(generation,player_id,last_active_season)
+ SELECT generation,NEW.id,season_number FROM world_state WHERE id=1;
+END;
+CREATE TRIGGER player_retirement_season_immutable BEFORE UPDATE ON player_retirement_seasons
+BEGIN SELECT RAISE(ABORT,'recorded retirement immutable'); END;
+CREATE TRIGGER player_retirement_season_reset_only BEFORE DELETE ON player_retirement_seasons
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'recorded retirement reset only'); END;

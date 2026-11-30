@@ -21,6 +21,7 @@ class SportingReadFoundation(unittest.TestCase):
             self.db.executescript((MIGRATIONS / filename).read_text())
         # Public match identity is a fixture parent, as in the 0028 schema test.
         self.db.execute("CREATE TABLE public_match_numbers(id INTEGER PRIMARY KEY)")
+        self.db.execute("CREATE TABLE generated_players(id INTEGER PRIMARY KEY, payload_json TEXT NOT NULL)")
         for filename in ("0028_match_lineup_result_receipts.sql",
                          "0029_lineup_day_outcomes.sql", "0030_world_reset_lineup_authority.sql",
                          "0049_sporting_read_foundation.sql"):

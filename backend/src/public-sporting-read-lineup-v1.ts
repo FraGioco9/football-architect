@@ -5,7 +5,8 @@ import {readPublicClubRoster} from './public-club-roster-read.ts';
  */
 import {frozenMatchPlayerStatistics} from './match-player-statistics.mjs';
 import {aggregateFrozenPlayerSeasonStats} from './player-season-statistics.mjs';
-import {collectFrozenPlayerMatches,paginateVerifiedPlayerMatches} from './player-match-history.mjs';
+import {collectFrozenPlayerMatches,type VerifiedPlayerMatch} from './player-match-history.mjs';
+import {readPlayerSeasonInventory,readSealedPlayerCounts,readSealedPlayerReceiptPage,resolveSealedMatchBoundary,matchBoundary,compareMatchBoundary,parsePlayerMatchCursor,encodePlayerMatchCursor,type CareerBounds,type MatchBoundary} from './closed-player-receipt-read.ts';
 import {ApiError} from './errors.ts';
 import type {Database} from './database.ts';
 import type {WorldV1} from './types.ts';
@@ -266,8 +267,9 @@ async function readPublicProjection(db:Database,competitionId:string,selectedSea
   await unchanged(db,world);
   return {...base,status,reason,provenance:{kind:'none',resultAuthority:null,sourceRef:null},data:null};
  };
- // A future/unimplemented viewed season must never be silently mapped to Season1.
- if(![1,2].includes(selectedSeason))return empty('unavailable','unsupported-season');
+ // Selected seasons are never silently mapped to another season. Players
+ // now have a generic verified authority; keep unrelated consumers gated.
+ if(!playerId&&![1,2].includes(selectedSeason))return empty('unavailable','unsupported-season');
  if(world.seasonNumber===0){
   if(selectedSeason!==1||!competitionPattern.test(competitionId))return empty('empty','season-not-prepared');
   const zero=await readSeasonZeroAuthority(db,world);
@@ -282,8 +284,7 @@ async function readPublicProjection(db:Database,competitionId:string,selectedSea
    provenance:{kind:'authoritative' as const,resultAuthority:'confirmed-entrants-v1' as const,
     sourceRef:`world:${world.generation}:season:0:entrants:${scope}:${zero.snapshotHash}`},data};
  }
- // Only seasons1/2 currently have a complete approved authority chain.
- if(![1,2].includes(world.seasonNumber))return empty('unavailable','unsupported-world-season');
+ if(!playerId&&![1,2].includes(world.seasonNumber))return empty('unavailable','unsupported-world-season');
  if(selectedSeason>world.seasonNumber)return empty('empty','season-not-prepared');
  const viewedWorld=selectedSeason===world.seasonNumber?world:{...world,seasonNumber:selectedSeason,day:56,phase:'closed' as const};
  try{
@@ -305,6 +306,11 @@ async function readPublicProjection(db:Database,competitionId:string,selectedSea
     return {...base,status:'partial' as const,reason:null,
      provenance:{kind:'authoritative' as const,resultAuthority:'confirmed-entrants-v1' as const,
       sourceRef:`club:${world.generation}:season:${selectedSeason}:entrants:${confirmed.participantsHash}`},data};
+   }
+   if(playerId&&selectedSeason>=3){
+    const {snapshot}=await loadSeasonSnapshotAuthority(db,viewedWorld);
+    const stored=await db.prepare('SELECT generation,participants_hash,rules_hash,snapshot_json FROM seasons WHERE season_number=?').bind(selectedSeason).first<{generation:string;participants_hash:string;rules_hash:string;snapshot_json:string}>();
+    if(!stored||stored.generation!==world.generation||stored.participants_hash!==snapshot.participantsHash||stored.rules_hash!==snapshot.rulesHash||await canonicalHash(JSON.parse(stored.snapshot_json))!==await canonicalHash(snapshot))invalid();
    }
    if(!competitionPattern.test(competitionId))return await empty('empty','calendar-unpublished');
    const entrants=await confirmedEntrantsBeforeCalendar(db,viewedWorld,competitionId);
@@ -615,87 +621,154 @@ export function playerStatsCareerSeasons(entrySeason:number,currentSeason:number
  const first=Math.max(1,entrySeason),last=Math.min(currentSeason,lastActiveSeason??currentSeason);
  return Array.from({length:Math.max(0,last-first+1)},(_,i)=>first+i);
 }
+/** Current generation only. Retired identity is not deleted. Use an exact
+ * recorded retirement tick when present, never infer from age or last match.
+ * Legacy retirements without that record retain verified seasons rather than
+ * guessing a career end; future transitions record the exact boundary.
+ */
+async function readCareerBounds(db:Database,world:WorldV1,playerId:number):Promise<CareerBounds>{
+ const row=await db.prepare(`SELECT p.entry_season,
+  json_extract(p.payload_json,'$.career_status') AS career_status,
+  (SELECT last_active_season FROM player_retirement_seasons t WHERE t.generation=? AND t.player_id=p.id) AS retirement_season,
+  (SELECT MIN(c.closed_tick) FROM player_signed_contracts c WHERE c.player_id=p.id AND c.world_generation=? AND c.close_reason='retirement') AS retirement_tick,
+  (SELECT MAX(c.closed_tick) FROM player_signed_contracts c WHERE c.player_id=p.id AND c.world_generation=? AND c.close_reason='retirement') AS retirement_last_tick
+  FROM generated_players p WHERE p.id=?`).bind(world.generation,world.generation,world.generation,playerId)
+  .first<{entry_season:number;career_status:string|null;retirement_season:number|null;retirement_tick:number|null;retirement_last_tick:number|null}>();
+ if(!row)throw new ApiError(404,'player_not_found');
+ if(!Number.isSafeInteger(row.entry_season)||row.entry_season<0)return invalid();
+ let end=row.retirement_season;
+ if(row.retirement_tick!==null){
+  if(row.retirement_tick!==row.retirement_last_tick||!Number.isSafeInteger(row.retirement_tick)||row.retirement_tick<56||row.retirement_tick%56!==0)return invalid();
+  const season=row.retirement_tick/56;
+  if(end!==null&&end!==season)return invalid();
+  end=season;
+ }
+ if(end!==null&&(!Number.isSafeInteger(end)||end<Math.max(1,row.entry_season)||end>world.seasonNumber||row.career_status!=='retired'))return invalid();
+ return {first:Math.max(1,row.entry_season),last:Math.min(world.seasonNumber,end??world.seasonNumber)};
+}
+const sameProjectionWorld=(a:WorldV1,b:WorldV1)=>a.generation===b.generation&&a.revision===b.revision&&a.seasonNumber===b.seasonNumber&&a.day===b.day&&a.phase===b.phase;
+async function verifiedPlayerProjection(db:Database,world:WorldV1,playerId:number,season:number,matches=false){
+ const item=await readPublicProjection(db,(matches?'player-matches:':'player:')+playerId,season);
+ if(!sameProjectionWorld(item.world,world))throw new ApiError(409,'stale_world');
+ if(!('reason' in item)||!('provenance' in item))return invalid();
+ return item;
+}
 export async function readPublicPlayerStatsLineupV1(db:Database,playerId:number){
  if(!Number.isSafeInteger(playerId)||playerId<1)throw new ApiError(422,'invalid_public_request');
  const world=await readWorld(db);
  await assertOpeningPublished(db);
- const exists=await db.prepare('SELECT entry_season FROM generated_players WHERE id=?').bind(playerId).first<{entry_season:number}>();
- if(!exists)throw new ApiError(404,'player_not_found');
- if(![0,1,2].includes(world.seasonNumber)){
-  await assertOpeningPublished(db);await unchanged(db,world);
-  return {schemaVersion:1 as const,providerId:'authoritative-world' as const,playerId,world,
-   status:'unavailable' as const,reason:'unsupported-world-season',seasons:[]};
+ const bounds=await readCareerBounds(db,world,playerId);
+ const inventory=await readPlayerSeasonInventory(db,world,bounds);
+ const base={schemaVersion:1 as const,providerId:'authoritative-world' as const,playerId,world};
+ // Closed archives with complete attestation are read by player index, never
+ // re-simulated or fully replayed. Keep at most ONE season's raw receipts in
+ // memory; aggregate as chronological keyset pages cross season boundaries.
+ const indexed=new Map<number,ReturnType<typeof aggregateFrozenPlayerSeasonStats>>();
+ const sealed=inventory.filter(s=>s.sealed);
+ if(sealed.length){
+  const counts=await readSealedPlayerCounts(db,world,playerId,bounds);
+  const expected=new Map<number,number>();
+  for(const row of counts)expected.set(row.season,(expected.get(row.season)??0)+row.n);
+  let after:MatchBoundary|null=null,season:number|null=null,records:unknown[]=[];
+  const flush=()=>{
+   if(season===null)return;
+   if(indexed.has(season)||records.length!==expected.get(season))return invalid();
+   indexed.set(season,aggregateFrozenPlayerSeasonStats(playerId,records));records=[];
+  };
+  for(;;){
+   const page=await readSealedPlayerReceiptPage(db,world,playerId,{...bounds,season:'all',competition:'all'},after,64);
+   for(const row of page){
+    const boundary=matchBoundary(row.item);
+    if(after&&compareMatchBoundary(boundary,after)<=0)return invalid();
+    if(row.item.season!==season){flush();season=row.item.season}
+    records.push(row.record);after=boundary;
+   }
+   if(page.length<64)break;
+  }
+  flush();
+  if(indexed.size!==expected.size)return invalid();
  }
- const eligibleSeasons=playerStatsCareerSeasons(exists.entry_season,world.seasonNumber);
- const seasons=await Promise.all(eligibleSeasons
-  .map(season=>readPublicProjection(db,'player:'+playerId,season)));
- if(seasons.some(item=>item.world.generation!==world.generation||item.world.revision!==world.revision||
-   item.world.seasonNumber!==world.seasonNumber||item.world.day!==world.day||item.world.phase!==world.phase))
-  throw new ApiError(409,'stale_world');
+ const seasons=[];
+ // Unsealed legacy archives and the current season still use independent
+ // canonical replay. Run sequentially, not one unbounded concurrent fan-out.
+ for(const row of [...inventory].reverse()){
+  if(row.sealed){
+   const stats=indexed.get(row.season)??aggregateFrozenPlayerSeasonStats(playerId,[]);
+   seasons.push({season:row.season,status:'available' as const,reason:null,
+    provenance:{kind:'authoritative' as const,resultAuthority:'temporary-lineup-v1' as const,
+     sourceRef:'player-stats:'+world.generation+':season:'+row.season+':'+row.calendarHash},
+    data:{season:row.season,...stats}});
+  }else{
+   const item=await verifiedPlayerProjection(db,world,playerId,row.season);
+   seasons.push({season:item.selectedSeason,status:item.status,reason:item.reason,provenance:item.provenance,data:item.data});
+  }
+ }
  await assertOpeningPublished(db);await unchanged(db,world);
- return {schemaVersion:1 as const,providerId:'authoritative-world' as const,playerId,world,
-  status:seasons.length===0?'empty' as const:'available' as const,reason:world.seasonNumber===0?'season-zero':seasons.length===0?'outside-career':null,
-  seasons:seasons.reverse().map(item=>{
-   // Player projections carry authority metadata; roster-only projections do not.
-   // Fail closed rather than implying verified coverage for a mismatched scope.
-   if(!('reason' in item)||!('provenance' in item))throw new ApiError(503,'sporting_data_unavailable');
-   return {season:item.selectedSeason,status:item.status,reason:item.reason,provenance:item.provenance,data:item.data};
-  })};
+ return {...base,status:seasons.length===0?'empty' as const:'available' as const,
+  reason:world.seasonNumber===0?'season-zero':seasons.length===0?'outside-career':null,seasons};
 }
 
-
-/** #712: anonymous batched, verified chronological appearances, capped at 50.
- * Page cursor binds both filters and the same canonical world generation/revision.
+/** Anonymous verified match history, one bounded closed-archive keyset page.
+ * Legacy/current fallback matches are merged in the same canonical ordering.
+ * The opaque cursor retains the existing wire format and is checked against
+ * both the filter and an actual appearance belonging to this player.
  */
 export async function readPublicPlayerMatchesLineupV1(
  db:Database,playerId:number,options:{season:'all'|number;competition:string;cursor:string|null;limit:number}
 ){
  if(!Number.isSafeInteger(playerId)||playerId<1||!options||
-  !(options.season==='all'||Number.isSafeInteger(options.season)&&options.season>=1&&options.season<=2)||
+  !(options.season==='all'||Number.isSafeInteger(options.season)&&options.season>=1)||
   !(options.competition==='all'||competitionPattern.test(options.competition))||
   !Number.isSafeInteger(options.limit)||options.limit<1||options.limit>100||
-  !(options.cursor===null||typeof options.cursor==='string'&&options.cursor.length<=512))
+  !(options.cursor===null||typeof options.cursor==='string'&&options.cursor.length>0&&options.cursor.length<=512))
   throw new ApiError(422,'invalid_public_request');
  const world=await readWorld(db);
  await assertOpeningPublished(db);
- const exists=await db.prepare('SELECT id FROM generated_players WHERE id=?').bind(playerId).first<{id:number}>();
- if(!exists)throw new ApiError(404,'player_not_found');
+ const bounds=await readCareerBounds(db,world,playerId);
  const base={schemaVersion:1 as const,providerId:'authoritative-world' as const,playerId,world};
- if(![0,1,2].includes(world.seasonNumber)){
-  await assertOpeningPublished(db);await unchanged(db,world);
-  return {...base,status:'unavailable' as const,reason:'unsupported-world-season',
-   filters:{seasons:[],competitions:[]},items:[],nextCursor:null,total:0};
- }
  if(world.seasonNumber===0){
   await assertOpeningPublished(db);await unchanged(db,world);
   return {...base,status:'empty' as const,reason:'season-zero',
    filters:{seasons:[],competitions:[]},items:[],nextCursor:null,total:0};
  }
- const seasons=await Promise.all(Array.from({length:world.seasonNumber},(_,i)=>i+1)
-  .map(season=>readPublicProjection(db,'player-matches:'+playerId,season)));
- if(seasons.some(item=>item.world.generation!==world.generation||item.world.revision!==world.revision||
-   item.world.seasonNumber!==world.seasonNumber||item.world.day!==world.day||item.world.phase!==world.phase))
-  throw new ApiError(409,'stale_world');
- if(seasons.some(item=>item.status==='unavailable')) {
-  await assertOpeningPublished(db);await unchanged(db,world);
-  return {...base,status:'unavailable' as const,reason:'incomplete-evidence',
-   filters:{seasons:[],competitions:[]},items:[],nextCursor:null,total:0};
+ const cursorId=parsePlayerMatchCursor(options.cursor,world,options);
+ const inventory=await readPlayerSeasonInventory(db,world,bounds);
+ const fallback:VerifiedPlayerMatch[]=[];
+ for(const row of inventory.filter(s=>!s.sealed)){
+  const item=await verifiedPlayerProjection(db,world,playerId,row.season,true);
+  if(item.status==='unavailable'){
+   await assertOpeningPublished(db);await unchanged(db,world);
+   return {...base,status:'unavailable' as const,reason:'incomplete-evidence',
+    filters:{seasons:[],competitions:[]},items:[],nextCursor:null,total:0};
+  }
+  const data=item.data as {matches?:VerifiedPlayerMatch[]}|null;
+  fallback.push(...(data?.matches??[]));
  }
- const matches=seasons.flatMap(item=>{
-  const data=item.data as {matches?:ReturnType<typeof collectFrozenPlayerMatches>}|null;
-  return data?.matches??[];
- });
- const optionsAvailable={seasons:[...new Set(matches.map(item=>item.season))].sort((a,b)=>b-a),
-  competitions:[...new Set(matches.map(item=>item.competitionId))].sort()};
- let page;
- try{page=paginateVerifiedPlayerMatches(matches,world,options)}
- catch(error){
-  if(error instanceof RangeError)throw new ApiError(409,'stale_world');
-  throw new ApiError(422,'invalid_public_request');
+ const counts=inventory.some(s=>s.sealed)?await readSealedPlayerCounts(db,world,playerId,bounds):[];
+ const optionsAvailable={seasons:[...new Set([...counts.map(x=>x.season),...fallback.map(x=>x.season)])].sort((a,b)=>b-a),
+  competitions:[...new Set([...counts.map(x=>x.competitionId),...fallback.map(x=>x.competitionId)])].sort()};
+ const matchesFilter=(item:{season:number;competitionId:string})=>
+  (options.season==='all'||item.season===options.season)&&(options.competition==='all'||item.competitionId===options.competition);
+ const selectedFallback=fallback.filter(matchesFilter);
+ const total=counts.filter(matchesFilter).reduce((sum,x)=>sum+x.n,selectedFallback.length);
+ if(!Number.isSafeInteger(total)||total<0)return invalid();
+ const filter={...bounds,season:options.season,competition:options.competition};
+ let after:MatchBoundary|null=null;
+ if(cursorId!==null){
+  const local=selectedFallback.find(x=>Number(x.matchId)===cursorId);
+  after=local?matchBoundary(local):await resolveSealedMatchBoundary(db,world,playerId,filter,cursorId);
+  if(!after||after.id!==cursorId||!Number.isSafeInteger(after.season)||after.season<bounds.first||after.season>bounds.last||!Number.isSafeInteger(after.day)||after.day<1||after.day>56)
+   throw new ApiError(422,'invalid_public_request');
  }
+ const indexed=counts.some(matchesFilter)?await readSealedPlayerReceiptPage(db,world,playerId,filter,after,options.limit+1):[];
+ const candidates=[...selectedFallback.filter(item=>!after||compareMatchBoundary(matchBoundary(item),after)>0),...indexed.map(x=>x.item)]
+  .sort((a,b)=>compareMatchBoundary(matchBoundary(a),matchBoundary(b)));
+ if(new Set(candidates.map(x=>x.matchId)).size!==candidates.length||!after&&candidates.length<Math.min(options.limit,total))return invalid();
+ const items=candidates.slice(0,options.limit),last=items.at(-1);
+ const nextCursor=last&&candidates.length>options.limit?encodePlayerMatchCursor(last,world,options):null;
  await assertOpeningPublished(db);await unchanged(db,world);
- return {...base,status:page.total?'available' as const:'empty' as const,reason:page.total?null:'no-appearances',
+ return {...base,status:total?'available' as const:'empty' as const,reason:total?null:'no-appearances',
   provenance:{kind:'authoritative' as const,resultAuthority:'temporary-lineup-v1' as const,
    sourceRef:'player-matches:'+world.generation+':revision:'+world.revision},
-  filters:optionsAvailable,...page};
+  filters:optionsAvailable,items,nextCursor,total};
 }
