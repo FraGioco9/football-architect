@@ -485,3 +485,15 @@ test('#697 player Stats supports Club Records deep links after async hydration',
  assert.match(source,/expanded\.add\(Number\(targetMatch\[1\]\)\)/);
  assert.match(css,/\.app-player-stats-season-row:target/);
 });
+
+test('#841 Career uses original rating sums across long careers without intermediate rounding',()=>{
+ const season=(n,sum,count)=>({season:n,status:'available',data:{ratingSum:sum,competitions:[],
+  total:{appearances:count,starts:count,subAppearances:0,minutes:90*count,goals:0,assists:0,
+   yellowCards:0,redCards:0,gkAppearances:0,cleanSheets:null,ratedAppearances:count,
+   averageRating:Math.round(sum/count*100)/100}}});
+ const rows=Array.from({length:50},(_,i)=>season(i+1,21.4,3));
+ const career=aggregateVerifiedCareerStats(rows);
+ assert.equal(career.appearances,150);
+ assert.ok(Math.abs(career.averageRating-21.4/3)<1e-9);
+ assert.equal(aggregateVerifiedCareerStats([{...rows[0],data:{...rows[0].data,ratingSum:1000}}]),null);
+});

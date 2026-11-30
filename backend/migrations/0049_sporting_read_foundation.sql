@@ -49,6 +49,7 @@ CREATE TABLE player_match_receipt_lookup (
  competition_id TEXT NOT NULL,
  PRIMARY KEY(generation,player_id,season_number,day,public_match_id)
 );
+CREATE INDEX match_lineup_receipts_by_generation_id ON match_lineup_result_receipts(generation,public_match_id);
 CREATE INDEX player_match_receipt_lookup_by_match ON player_match_receipt_lookup(public_match_id);
 CREATE INDEX player_match_receipt_lookup_by_competition
  ON player_match_receipt_lookup(generation,player_id,competition_id,season_number,day,public_match_id);
