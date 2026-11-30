@@ -93,7 +93,7 @@ try{
    assert.equal(await page.locator('[data-shell-context]').textContent(),measured.colors?'Subalpina Torino':'',mode+' club context only');
    assert.equal(await page.locator('[data-shell-context] a').count(),measured.colors?1:0);
    const account=page.locator('#app-nav-profile');
-   if(mode==='Guest'){assert.equal(await account.getAttribute('data-shell-identity'),'signin');assert.equal(await account.locator('svg circle').count(),0);assert.equal(await account.locator('svg').getAttribute('viewBox'),'0 0 24 24');assert.equal(await account.locator('svg').getAttribute('width'),'18');assert.equal(await account.locator('svg').getAttribute('height'),'18');assert.equal(await account.locator('svg path').getAttribute('d'),"M7.31,7L7,7.31L7.12,7.7L9.66,10.32L2.35,10.32L2.08,10.48L2,10.83L2.16,11.06L2.35,11.14L9.66,11.14L7.04,13.88L7.04,14.27L7.2,14.42L7.51,14.46L11.06,10.98L11.14,10.63L7.7,7.12ZM9.62,2.31L9.07,2.82L8.68,3.72L8.68,5.87L9.03,6.14L9.3,6.06L9.46,5.83L9.54,3.6L9.66,3.37L10.28,2.86L10.63,2.78L17.51,2.82L14.42,3.91L13.99,4.3L13.68,5.01L13.68,18.6L13.6,18.68L10.63,18.68L10.01,18.45L9.66,18.09L9.5,17.74L9.46,15.63L9.3,15.4L9.11,15.32L8.84,15.4L8.68,15.59L8.68,17.74L8.91,18.41L9.5,19.07L10.28,19.42L13.64,19.46L13.68,20.63L13.88,21.14L14.38,21.69L15.09,21.96L15.55,21.96L21.14,20.09L21.69,19.58L21.96,18.88L21.96,3.45L21.73,2.78L21.3,2.31L20.55,2L10.48,2ZM20.55,2.82L21.02,3.17L21.18,3.56L21.14,18.88L20.95,19.23L20.59,19.46L15.55,21.14L15.05,21.14L14.66,20.87L14.46,20.48L14.46,5.16L14.62,4.81L15.05,4.5L20.09,2.82Z");assert.equal(await account.locator('svg path').getAttribute('fill'),'currentColor')}
+   if(mode==='Guest'){assert.equal(await account.getAttribute('data-shell-identity'),'signin');assert.equal(await account.locator('svg circle').count(),0);assert.equal(await account.locator('svg').getAttribute('viewBox'),'0 0 24 24');assert.equal(await account.locator('svg').getAttribute('width'),'18');assert.equal(await account.locator('svg').getAttribute('height'),'18');assert.equal(await account.locator('svg path').getAttribute('d'),"M9 5.5V4.5A2 2 0 0 1 11 2.5H20M9 16.5V17.5A2 2 0 0 0 11 19.5H14M14 5.6Q14 4.7 14.9 4.4L19.6 2.7Q21.5 2 21.5 4V18.5Q21.5 19.5 20.6 19.8L15.6 21.5Q14 22 14 20.3Z M2.5 11H10.5M7.2 7.7 10.5 11 7.2 14.3");assert.equal(await account.locator('svg path').getAttribute('stroke-width'),'1.8');assert.equal(await account.locator('svg path').getAttribute('stroke'),'currentColor')}
    else if(mode!=='Default'){assert.equal(await account.getAttribute('data-shell-identity'),'account');assert.equal(await account.locator('svg circle').count(),1)}
    if(measured.colors){assert.equal(measured.primary,'#FFFFFF');assert.equal(measured.secondary,'#003953');assert.equal(new Set(measured.icons).size,measured.icons.length)}
    const items=page.locator('[data-shell-club-menu] .fa-shell-link');
@@ -158,6 +158,22 @@ try{
   assert.equal(await page.locator('[data-future-nav]').count(),0);
  });
  await visit(profiles[6],'/settings',async page=>{
+  async function verifySelectedHover(){
+   const selected=page.locator('#app-nav-settings');
+   assert.equal(await selected.getAttribute('aria-current'),'page');
+   const appearance=node=>{const s=getComputedStyle(node);return [s.backgroundColor,s.backgroundImage,s.color,s.borderColor,s.boxShadow]};
+   await page.mouse.move(0,0);
+   const before=await selected.evaluate(appearance);
+   await selected.hover();
+   assert.deepEqual(await selected.evaluate(appearance),before,'selected link appearance remains unchanged on hover');
+   await page.mouse.move(0,0);
+   const other=page.locator('#app-nav-dashboard');
+   const idle=await other.evaluate(appearance);
+   await other.hover();
+   assert.notDeepEqual(await other.evaluate(appearance),idle,'inactive link retains hover feedback');
+   await page.mouse.move(0,0);
+  }
+  await verifySelectedHover();
   await page.locator('.fa-dev-widget-button').click();
   const select=page.locator('[data-dev-control="navigation-preview"]'),distinct=page.locator('[data-dev-control="navigation-distinct-coach"]');
   const choose=async mode=>{await page.locator('[data-dev-dropdown=navigation-preview]').click();await page.locator('#fa-dev-navigation-preview-options [data-value='+JSON.stringify(mode)+']').click();await page.waitForFunction(()=>!document.querySelector('[data-dev-dropdown=navigation-preview]').disabled)};
@@ -182,6 +198,7 @@ try{
   mkdirSync("int24-browser-artifacts",{recursive:true});
   await page.locator('.fa-dev-widget-close').click();
   await page.locator('.fa-dev-widget-panel').waitFor({state:'hidden'});
+  await verifySelectedHover();
   await page.screenshot({path:"int24-browser-artifacts/role-shell-"+engine+"-1440-dark.png"});
   await page.locator('.fa-dev-widget-button').click();
   const trigger=page.locator('[data-dev-dropdown=navigation-preview]');await trigger.focus();await page.keyboard.press('Home');
