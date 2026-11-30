@@ -26,7 +26,7 @@ test("SH-04: necessary responsive restore layers remain intact",()=>{
 test("SH-04: generated HTML has one link normalization pass after sidebar insertion",()=>{
  const source=read("tools/generate-app-pages.mjs");
  assert.equal(count(source,"normalizeRouteLinks("),1);
- assert.ok(source.includes("content=normalizeRouteLinks(renderSidebar(content),path);"));
+ assert.ok(source.includes("content=normalizeRouteLinks(renderRoleNavigation(renderSidebar(content)),path);"));
  assert.ok(source.includes("writeOutput(page.path,html);"));
  assert.ok(source.includes("writeOutput(output.path,output.content);"));
 });

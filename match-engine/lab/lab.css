@@ -190,6 +190,9 @@ html[data-theme="light"] .me-status.error{color:#8a4040}
 @media(max-width:600px){.me-action-labs-dialog{padding:11px}.me-action-labs-toolbar>select{flex:1 1 100%}.me-action-labs-buttons{margin-left:0}.me-action-labs-buttons>.me-button{min-width:55px}}
 
 .me-page-heading{display:block}
+/* The shared header moves the LAB theme picker into the page heading. Keep it
+   on the title row when space allows, preserving the pitch's viewport budget. */
+.me-page-heading>div{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
 
 /* LAB-VAR-01: replayable pre-tick-zero geometry without a second pitch. */
 .me-variant-control{display:grid;gap:5px;flex:0 0 auto;min-width:145px}

@@ -116,19 +116,26 @@ ui.bind(value=>{
 const status=document.getElementById('status'),protectedPanel=document.getElementById('protected'),login=document.getElementById('login-link');
 let csrf='';
 const post=async(path,body)=>{const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Accept-Language':ui.language},body:JSON.stringify(body)});const result=await r.json().catch(()=>null);if(!r.ok)throw {status:r.status,code:result?.error?.code};return result};
-function redirectToLogin(){
+const accountEntryKey='fa:player:account-entry:v1';
+let fromNavigation=false;
+try{fromNavigation=sessionStorage.getItem(accountEntryKey)==='1';sessionStorage.removeItem(accountEntryKey)}catch{/* storage disabled */}
+function redirectToLogin(preserveReturn=false){
  try{
   window.sessionStorage.removeItem('fa:admin:permissions:v1');
    window.sessionStorage.removeItem('fa:admin:nav-visible:v1');
   window.sessionStorage.setItem('fa:player:anonymous:v1','1');
   window.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1');
  }catch{/* storage disabled */}
- window.faLoginReturn.remember();location.replace('/account/login')
+ if(!preserveReturn)window.faLoginReturn.remember();
+ const target=new URL('/account/login',location.origin);if(['de','es','fr','it'].includes(ui.language))target.searchParams.set('lang',ui.language);
+ location.replace(target.href)
 }
 function unauthenticated(message){csrf='';protectedPanel.hidden=true;login.hidden=false;ui.feedback(status,message);}
 async function init(){try{
- const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin();return;}if(!r.ok){unauthenticated(t[8]);return;}
- const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin();return;}
+ const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin(fromNavigation);return;}if(!r.ok){unauthenticated(t[8]);return;}
+ const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin(fromNavigation);return;}
+ if(fromNavigation){try{sessionStorage.removeItem('football-architect:login-return')}catch{/* storage disabled */}}
+ fromNavigation=false;
  csrf=value.csrfToken;
  document.getElementById('identity').textContent=value.actor.email;
  document.getElementById('security-email-value').textContent=value.actor.email;

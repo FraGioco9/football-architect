@@ -20,8 +20,8 @@ const BOOTSTRAP_TAG = /<script data-nav01-bootstrap>[\s\S]*?<\/script>/;
 const LAB_BOOTSTRAP = '<script src="/__fa_match_engine__/sidebar-first-paint.js"></script>';
 // Main prioritizes the History destination before Players. Insert the DEV
 // selection before that canonical branch, preserving the rest byte-for-byte.
-const BOOTSTRAP_SELECTED = "const selected=path==='/history'?";
-const LAB_SELECTED = "const selected=path==='/dev/match-engine'?nav.querySelector('[data-me-dev-link]'):path==='/history'?";
+const BOOTSTRAP_SELECTED = "const selected=path==='/transfers'?";
+const LAB_SELECTED = "const selected=path==='/dev/match-engine'?nav.querySelector('[data-me-dev-link]'):path==='/transfers'?";
 
 function asideRange(markup) {
   const start = markup.indexOf(SIDEBAR_START);
@@ -47,7 +47,7 @@ export function sidebarFromAppPage(html) {
   if (!range) throw new Error('Canonical generated sidebar unavailable');
   const aside = html.slice(range.start, range.end);
   if (!aside.includes('data-nav01-static') || !aside.includes('data-nav01-bootstrap') ||
-      !aside.includes('id="app-nav-profile"') || !aside.includes('id="nav01-children"'))
+      !aside.includes('id="app-nav-settings"') || !aside.includes('id="nav01-children"'))
     throw new Error('Canonical sidebar structure incomplete');
   return aside;
 }
@@ -75,7 +75,13 @@ export function renderMatchEngineLab(html, canonicalAppPage) {
   aside = aside.replace('class="fa-shell-link" href="/dev/match-engine" data-me-dev-link',
     'class="fa-shell-link is-active" href="/dev/match-engine" data-me-dev-link aria-current="page"');
   if (!aside.includes('data-me-dev-link aria-current="page"')) throw new Error('Lab active state missing');
-  return html.replace(PLACEHOLDER, aside);
+  const header=canonicalAppPage.match(/<header class="fa-shell-topbar">[\s\S]*?<\/header>/)?.[0];
+  const search=canonicalAppPage.match(/<dialog id="app-search-dialog"[\s\S]*?<\/dialog>/)?.[0];
+  if(!header||!search)throw Error('Canonical header or search dialog missing');
+  return html.replace(PLACEHOLDER,aside)
+    .replace(/<header class="fa-shell-topbar">[\s\S]*?<\/header>/,header)
+    .replace('</body>',search+'\n</body>')
+    .replace('</head>','<script defer src="/assets/app-search.js"></script>\n</head>');
 }
 
 export function labFirstPaintBootstrap(canonicalSource) {

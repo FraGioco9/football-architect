@@ -437,6 +437,18 @@
     win.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}));}
    update();
   }
+  // A confirmed 401 is a guest, unlike a denied Admin permission or a
+  // transport failure. Keep the shared Account/Sign in presentation in sync
+  // without another session probe or granting any Admin authority.
+  function rememberAnonymous(anonymous){
+   let changed=false;
+   try{
+    const key='fa:player:anonymous:v1',before=win.sessionStorage.getItem(key)==='1';
+    if(anonymous)win.sessionStorage.setItem(key,'1');else win.sessionStorage.removeItem(key);
+    changed=before!==anonymous;
+   }catch{/* storage unavailable */}
+   if(changed)win.dispatchEvent(new Event('fa:navigation-change'));
+  }
   async function check(){
    const current=++ticket;paint(false,false,false);
    host.dataset.adminAccess='pending';
@@ -445,9 +457,13 @@
     let perms=permissionCache?.read();
     if(perms==null){
      const response=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
-     if(!response.ok){if(response.status===401)permissionCache?.write([]);throw Error('permissions');}
+     if(!response.ok){
+      if(current===ticket&&response.status===401){permissionCache?.write([]);rememberAnonymous(true);}
+      throw Error('permissions');
+     }
      const data=await response.json();
      if(current!==ticket)return;
+     if(Array.isArray(data?.permissions))rememberAnonymous(false);
      perms=Array.isArray(data?.permissions)?data.permissions:[];
      permissionCache?.write(perms);
     }

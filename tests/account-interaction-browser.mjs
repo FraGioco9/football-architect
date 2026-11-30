@@ -34,7 +34,11 @@ try{
     timing.sample('route-ready',timing.now()-routeStart);
     assert.equal(new URL(page.url()).pathname.endsWith('/'),false,'Account URL is canonical');
     assert.equal(await page.locator('.fa-shell-topbar').count(),1);
-    assert.equal(await page.locator('#app-nav-profile[aria-current=page]').count(),1);
+    const account=page.locator('.fa-shell-topbar #app-nav-profile');
+    assert.equal(await account.count(),1);
+    assert.equal(await account.getAttribute('aria-current'),route==='account'?'page':null);
+    assert.equal(await account.getAttribute('data-shell-identity'),route==='account'?'account':'signin');
+    assert.equal(new URL(await account.getAttribute('href'),page.url()).pathname,route==='account'?'/account':'/account/login');
     assert.deepEqual(await page.locator('a[href]').evaluateAll(links=>links.filter(a=>a.origin===location.origin&&a.pathname!=='/'&&a.pathname.endsWith('/')).map(a=>a.href)),[],'Internal links have no trailing slash');
     assert.equal(await page.locator('html').getAttribute('lang'),language);
     assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
