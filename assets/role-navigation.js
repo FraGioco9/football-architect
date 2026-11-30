@@ -2,6 +2,20 @@
 (()=>{
  const doc=document, sidebar=doc.getElementById('shell-sidebar'), menu=doc.getElementById('shell-menu');
  if(!sidebar||!menu)return;
+ const clockKey='fa:shell-clock-handoff:v1';
+ const clockFull=doc.querySelector('.fa-shell-date-full'),clockShort=doc.querySelector('.fa-shell-date-short');
+ clockFull?.removeAttribute('data-app-i18n');
+ let clockHint=null;
+ try{
+  const raw=sessionStorage.getItem(clockKey);sessionStorage.removeItem(clockKey);
+  const hint=JSON.parse(raw||'null');
+  if(hint&&hint.path===location.pathname&&hint.lang===doc.documentElement.lang&&Date.now()-hint.at>=0&&Date.now()-hint.at<10000&&
+     typeof hint.full==='string'&&hint.full.length<=120&&typeof hint.short==='string'&&hint.short.length<=40&&
+     ['authoritative','dev'].includes(hint.source))clockHint=hint;
+ }catch{}
+ window.faShellClockHint=clockHint;
+ if(clockFull)clockFull.textContent=clockHint?.full||'—';
+ if(clockShort)clockShort.textContent=clockHint?.short||'—';
  const words={
   en:['Transfers','Account','Sign in','Club','Roster','Tactics','Training','Academy','Finances','Inbox','Personal wallet','Unavailable','Close menu'],
   de:['Transfers','Konto','Anmelden','Verein','Kader','Taktik','Training','Akademie','Finanzen','Posteingang','Persönliche Geldbörse','Nicht verfügbar','Menü schließen'],
@@ -34,6 +48,12 @@
   const target=new URL(link.href,location.href);
   if(target.href===location.href&&!target.hash){e.preventDefault();if(phone.matches)drawer(false);return}
   if(phone.matches&&target.origin===location.origin&&target.pathname===location.pathname&&target.search===location.search&&target.hash)drawer(false);
+  if(target.origin===location.origin&&target.pathname!==location.pathname){
+   const snapshot=window.faWorldState?.get?.();
+   if(snapshot?.current&&(snapshot.source==='dev'||snapshot.worldStatus==='ready')&&clockFull&&clockShort){
+    try{sessionStorage.setItem(clockKey,JSON.stringify({path:target.pathname,lang:doc.documentElement.lang,at:Date.now(),source:snapshot.source,full:clockFull.textContent,short:clockShort.textContent}))}catch{}
+   }
+  }
  });
  sidebar.addEventListener('keydown',e=>{
   if(!sidebar.hasAttribute('data-open'))return;

@@ -358,41 +358,57 @@ try{
   assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null);
   checks++;
  }finally{await drawerNavigation.close()}
- // Delayed role runtime: the static bootstrap alone must select Transfers.
+ // Hold public directory requests while checking the complete first paint.
  const firstPaint=await browser.newContext({viewport:{width:1440,height:900}});
  try{
   const page=await firstPaint.newPage();
-  let unblock,requestSeen;
-  const gate=new Promise(r=>unblock=r),seen=new Promise(r=>requestSeen=r);
-  await page.route('**/assets/role-navigation.js',async route=>{requestSeen();await gate;await route.continue()});
-  const loading=page.goto('http://app.localhost:2000/transfers');
-  try{
-   await seen;
-   await page.waitForFunction(()=>document.querySelector('[data-shell-word="transfers"]')?.getAttribute('aria-current')==='page',{},{timeout:5000});
-   assert.equal(await page.locator('#app-nav-dashboard[aria-current]').count(),0);
-  }finally{unblock();await loading}
-  assert.equal(await page.locator('[data-shell-word="transfers"][aria-current="page"]').count(),1);checks++;
+  const world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:1,seasonNumber:2,day:15,phase:'active'};
+  let hold=false,unblock,requestSeen,worldReads=0,playerReads=0,clubReads=0;
+  let gate,seen;
+  const wait=async()=>{if(hold){requestSeen();await gate}};
+  await page.route('**/api/world',async route=>{worldReads++;await wait();await route.fulfill({json:{world}})});
+  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.route('**/api/players?*',async route=>{playerReads++;await wait();await route.fulfill({status:503,json:{}})});
+  await page.route('**/clubs/_shared/identity.json',async route=>{clubReads++;await wait();await route.continue()});
+  await page.goto('http://app.localhost:2000/dashboard');
+  await page.waitForFunction(()=>document.querySelector('.fa-shell-date-full')?.textContent.includes('15/56'));
+  const clock=await page.locator('.fa-shell-date-full').textContent();
+  for(const [selector,path] of [['[data-nav01-players]','/players'],['[data-nav01-clubs]','/clubs']]){
+   const before=worldReads;
+   gate=new Promise(r=>unblock=r);seen=new Promise(r=>requestSeen=r);hold=true;
+   try{
+    await page.locator(selector).click({noWaitAfter:true});await seen;
+    await page.waitForURL(url=>url.pathname===path);
+    await page.locator('.fa-shell-date-full').waitFor();
+    assert.equal(await page.locator('.fa-shell-date-full').textContent(),clock,'Clock must not reset while requests are pending');
+    assert.equal(await page.locator(selector).getAttribute('aria-current'),'page');
+    assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
+   }finally{hold=false;unblock()}
+   await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='ready');
+   assert.equal(worldReads,before+1,'One canonical World read per document');
+  }
+  assert.equal(playerReads,1);assert.equal(clubReads,1);checks++;
  }finally{await firstPaint.close()}
  // Sidebar selection is exact for the directory and scoped to the managed
  // club for Roster, independently of the page used to reach it.
  const clubSelection=await browser.newContext({viewport:{width:1440,height:900}});
  try{
-  await clubSelection.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:true,coach:true,president:false,club:{id:'IT-3',path:'/clubs/it/it-3',name:'Test club',primaryColor:'#000000',secondaryColor:'#FFFFFF'}})}});
+  await clubSelection.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:true,coach:true,president:false,club:{id:'IT-3',path:'/clubs/it/3',name:'Test club',primaryColor:'#000000',secondaryColor:'#FFFFFF'}})}});
   const page=await clubSelection.newPage();
   const active=()=>page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').evaluateAll(els=>els.map(el=>el.hasAttribute('data-nav01-clubs')?'clubs':el.dataset.shellItem||el.id));
   await page.goto('http://app.localhost:2000/clubs');
   assert.deepEqual(await active(),['clubs']);
   await page.locator('[data-shell-item="roster"]').click();
-  await page.waitForURL('**/clubs/it/it-3/roster');
+  await page.waitForURL('**/clubs/it/3/roster');
   assert.deepEqual(await active(),['roster']);
   await page.reload();assert.deepEqual(await active(),['roster']);
-  await page.goto('http://app.localhost:2000/clubs/it/it-3/overview');
+  await page.goto('http://app.localhost:2000/clubs/it/3/overview');
   assert.deepEqual(await active(),[]);
-  await page.goto('http://app.localhost:2000/clubs/it/it-5/roster');
+  await page.goto('http://app.localhost:2000/clubs/it/5/roster');
   assert.deepEqual(await active(),[]);
   // Simulate an in-document club tab route change, then its history reversal.
-  await page.goto('http://app.localhost:2000/clubs/it/it-3/roster');
-  await page.evaluate(()=>{history.pushState(null,'','/clubs/it/it-3/overview');window.dispatchEvent(new Event('fa:club-route-change'))});
+  await page.goto('http://app.localhost:2000/clubs/it/3/roster');
+  await page.evaluate(()=>{history.pushState(null,'','/clubs/it/3/overview');window.dispatchEvent(new Event('fa:club-route-change'))});
   assert.deepEqual(await active(),[]);
   await page.goBack();await page.waitForFunction(()=>document.querySelector('[data-shell-item="roster"]')?.getAttribute('aria-current')==='page');
   assert.deepEqual(await active(),['roster']);checks++;

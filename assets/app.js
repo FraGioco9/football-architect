@@ -1788,16 +1788,21 @@
   }
   function renderWorldProgress() {
     const snapshot=window.faWorldState?.get?.(),current=snapshot?.current;
+    const hint=window.faShellClockHint;
+    // A one-shot navigation label is presentation-only; never hydrate world state.
+    // Replace it as soon as the real source settles (including failure).
+    const useHint=!!hint&&!current&&(!snapshot||snapshot.worldStatus==='pending'&&snapshot.source===hint.source)&&hint.lang===language();
+    if(hint&&!useHint)window.faShellClockHint=null;
     const strings=copies[language()],day={en:'Day',de:'Tag',es:'Día',fr:'Jour',it:'Giorno'}[language()];
-    const full=current?(snapshot.source==='dev'?'Debug · ':'')+(current.season===0?strings.noSeason:strings.historySeasonLabel+' '+current.season+' · '+day+' '+current.day+'/56'):'—';
+    const full=current?(snapshot.source==='dev'?'Debug · ':'')+(current.season===0?strings.noSeason:strings.historySeasonLabel+' '+current.season+' · '+day+' '+current.day+'/56'):(useHint?hint.full:'—');
     // Mobile is a shorter presentation of the same canonical public/dev day,
     // never a separate clock or an invented Season 1 / Day 1 fallback.
-    const compact=current?.season>0?'S'+current.season+' · '+day[0].toUpperCase()+current.day+'/56':'—';
+    const compact=current?.season>0?'S'+current.season+' · '+day[0].toUpperCase()+current.day+'/56':(useHint?hint.short:'—');
     for(const node of document.querySelectorAll('.fa-shell-date-full'))node.textContent=full;
     for(const node of document.querySelectorAll('.fa-shell-date-short'))node.textContent=compact;
     for(const node of document.querySelectorAll('.fa-shell-time')){
-      node.setAttribute('aria-label',current?full:strings.timeLabel+' —');
-      node.title=current?full:strings.timeLabel+' —';
+      node.setAttribute('aria-label',current||useHint?full:strings.timeLabel+' —');
+      node.title=current||useHint?full:strings.timeLabel+' —';
     }
   }
   function activeView() {
