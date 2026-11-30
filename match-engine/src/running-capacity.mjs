@@ -20,3 +20,21 @@ export function referenceRunningLimits(intensity,baseLimits){
   acceleration:c.accelerationMps2,braking:c.brakingMps2,
   arrivalToleranceM:REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M});
 }
+
+// Controlled ball-free inputs only; all physical integration remains in the canonical mover.
+export const RUNNING_LABELS=Object.freeze({slow:'Jog',moderate:'Run',sprint:'Sprint'});
+export const RUNNING_LAB_SCENARIOS=Object.freeze([
+ ['running-jog','Jog'],['running-run','Run'],['running-sprint','Sprint'],
+ ['running-brake','Brake'],['running-turn','Turn'],['running-pace','Change pace']
+].map(([id,title])=>Object.freeze({id,title})));
+export function runningLabIntent(id,side,tick){
+ if(!RUNNING_LAB_SCENARIOS.some(s=>s.id===id)||!['home','away'].includes(side)||
+  !Number.isSafeInteger(tick)||tick<0)throw new TypeError('Known running LAB, side and current tick required');
+ const dir=side==='home'?1:-1;
+ let intensity=id==='running-jog'?'slow':id==='running-run'?'moderate':'sprint';
+ let x=25,y=0;
+ if(id==='running-brake'&&tick>=180)x=0;
+ if(id==='running-turn'&&tick>=180){x=0;y=20;}
+ if(id==='running-pace')intensity=tick<180?'slow':tick<360?'moderate':tick<540?'sprint':'slow';
+ return Object.freeze({intensity,target:Object.freeze({x:dir*x,y})});
+}
