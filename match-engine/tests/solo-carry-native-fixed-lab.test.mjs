@@ -917,46 +917,44 @@ test('ME-02 U-06d candidate closes on decelerating Sprint ball while preserving 
  }
 });
 
-test('ME-02 U-06d3 sustained open Sprint uses existing launch ceiling only for an already running carrier',()=>{
+test('ME-02 U-20 all open styles share impulse-derived launch, running reference and planar ceiling',()=>{
  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b);
  for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
   const dir=(team==='home'?1:-1)*attackPolarity;
-  const args=(phase,runner,ball,extra={})=>({phase,player:{team,vx:dir*runner,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*ball,y:0},...extra});
-  const plan=(...v)=>planNativeCarryPhaseImpulse(args(...v));
-  near(plan('sprint',1.4,0).controlledTargetSpeedMps,5.355);
-  near(plan('sprint',2.1,0).controlledTargetSpeedMps,5.355);
-  near(plan('sprint',3.2,2.8).controlledTargetSpeedMps,5.922);
-  near(plan('sprint',2.7,2.8).controlledTargetSpeedMps,5.6385);
-  near(plan('sprint',3.2,2).controlledTargetSpeedMps,5.6385);
-  near(plan('sprint',3.2,-1).controlledTargetSpeedMps,5.355);
-  near(plan('control',2.8,2.2).controlledTargetSpeedMps,3.35);
-  near(plan('moderate',3.2,2.8).controlledTargetSpeedMps,4.65);
-  const historical=plan('sprint',3.2,2.8,{historicalFixedCarry:true});
-  assert.deepEqual(historical,plan('sprint',3.2,2.8,{compactCarry:true}));
-  near(historical.controlledTargetSpeedMps,4.25);
-  const sprint=plan('sprint',3.2,2.8);
-  near(dir*sprint.impulseNs.x,.43*(5.922-2.8));
-  assert.ok(Math.abs(sprint.impulseNs.x)<=2.55);
-  assert.equal(plan('sprint',3.2,6.3).impulseNs,null);
-  assert.equal(sprint.impulseNs.y,0);assert.equal(sprint.impulseNs.z,0);
+  for(const [phase,budget,cap] of [['control',1.10,3.35],['moderate',1.50,4.65],['sprint',2.55,7.20]]){
+   const plan=(runner,ball,extra={})=>planNativeCarryPhaseImpulse({phase,player:{team,vx:dir*runner,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*ball,y:0},...extra});
+   for(const [runner,ball] of [[0,0],[.6,0],[1.4,0],[2.7,2.8],[3.2,2],[5,4],[3.2,-1]]){
+    const proposal=plan(runner,ball),target=Math.min(cap*.98,runner+budget/.43);
+    near(proposal.controlledTargetSpeedMps,target);
+    const delta=target-ball;
+    if(delta>.12){
+     near(dir*proposal.impulseNs.x,Math.min(budget,.43*delta));
+     assert.equal(proposal.impulseNs.y,0);assert.equal(proposal.impulseNs.z,0);
+    }else assert.equal(proposal.impulseNs,null);
+   }
+   assert.equal(plan(3.2,cap).impulseNs,null);
+  }
+  const old=planNativeCarryPhaseImpulse({phase:'sprint',player:{team,vx:dir*3.2,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*2.8,y:0},historicalFixedCarry:true});
+  near(old.controlledTargetSpeedMps,4.25);
  }
 });
-
-test('ME-02 U-06d4 Sprint push reserves planar speed headroom without changing lateral momentum',()=>{
- for(const team of ['home','away'])for(const attackPolarity of [1,-1])for(const lateral of [0,.7,1.5,3,7]){
-  const dir=(team==='home'?1:-1)*attackPolarity;
-  const plan=planNativeCarryPhaseImpulse({phase:'sprint',player:{team,vx:dir*5,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*2.8,y:lateral}});
-  const cap=7.2*.98;
-  assert.ok(plan.controlledTargetSpeedMps<=Math.sqrt(Math.max(0,cap**2-lateral**2))+1e-9);
+test('ME-02 U-20 bounded vector correction uses the same planar safety budget for every style',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1])for(const [phase,budget,limit] of [['control',1.10,3.35],['moderate',1.50,4.65],['sprint',2.55,7.20]])for(const lateral of [0,.2,.7,-1.5,3,7]){
+  const dir=(team==='home'?1:-1)*attackPolarity,cap=limit*.98,velocity={x:dir*2.8,y:lateral};
+  const plan=planNativeCarryPhaseImpulse({phase,player:{team,vx:dir*5,vy:0},attackingSide:team,attackPolarity,ballVelocity:velocity});
+  assert.ok(plan.controlledTargetSpeedMps<=cap+1e-9);
   if(plan.impulseNs){
-   assert.ok(Math.hypot(2.8+dir*plan.impulseNs.x/.43,lateral)<=cap+1e-9);
-   assert.equal(plan.impulseNs.y,0);
+   assert.ok(Math.hypot(plan.impulseNs.x,plan.impulseNs.y)<=budget+1e-9);
    assert.equal(plan.impulseNs.z,0);
-  }else assert.ok(plan.controlledTargetSpeedMps<=2.92);
+   const after={x:velocity.x+plan.impulseNs.x/.43,y:lateral+plan.impulseNs.y/.43};
+   assert.ok(Math.hypot(after.x,after.y)<=Math.max(cap,Math.hypot(velocity.x,lateral))+1e-9);
+   if(Math.abs(lateral)>.25)assert.ok(Math.abs(after.y)<Math.abs(lateral));
+   else assert.equal(plan.impulseNs.y,0);
+  }
  }
 });
 
-test('ME-02 U-06e bounded Sprint rolling torque follows real linear push, not a velocity setter',()=>{
+test('ME-02 archived U-06e rolling torque diagnostic remains bounded; no current style requests it',()=>{
  const radius=.11,mass=.43,inertia=(2/3)*mass*radius**2;
  for(const dir of [1,-1]){
   const args={proposal:{phase:'sprint',rollingSprintPushBlend:1},impulseNs:{x:dir*1.2,y:0,z:0},position:{z:radius},velocity:{x:dir*5.922,z:0},angularVelocity:{y:dir*15},principalInertia:{y:inertia},ballRadiusM:radius};
@@ -976,7 +974,7 @@ test('ME-02 U-06e bounded Sprint rolling torque follows real linear push, not a 
   assert.equal(planNativeCarryPhaseImpulse({...args,compactCarry:true}).rollingSprintPushBlend,undefined);
   assert.equal(planNativeCarryPhaseImpulse({...args,historicalFixedCarry:true}).rollingSprintPushBlend,undefined);
   assert.equal(planNativeCarryPhaseImpulse({...args,ballVelocity:{x:0,y:0}}).rollingSprintPushBlend,undefined);
-  assert.equal(planNativeCarryPhaseImpulse(args).rollingSprintPushBlend,phase==='sprint'?1:undefined);
+  assert.equal(planNativeCarryPhaseImpulse(args).rollingSprintPushBlend,undefined);
  }
 });
 
@@ -1104,7 +1102,7 @@ test('ME-02 U-07 shared Moderate rolling pursuit and launch preserve acquisition
    assert.equal(nativeCarryPursuitOffset(args(gap,forward)),old(args(gap,forward)));
   assert.ok(nativeCarryPursuitOffset(args(.65,3.8))>old(args(.65,3.8)));
   const launch=planNativeCarryPhaseImpulse({phase:'moderate',player:{...player,vx:0},attackingSide:team,attackPolarity,ballVelocity:{x:0,y:0}});
-  assert.ok(Math.abs(launch.controlledTargetSpeedMps-3.48)<1e-10);
+  assert.ok(Math.abs(launch.controlledTargetSpeedMps-1.50/.43)<1e-10);
   assert.equal(launch.calibratedTargetSpeedMps,4.65);
  }
 });
@@ -1127,11 +1125,11 @@ test('ME-02 U-07 shared Sprint physical shoe approach preserves ordinary steps a
  }
 });
 
-test('ME-02 U-08 established Sprint touch differs from slow launch and preserves historic research',()=>{
+test('ME-02 U-20 Sprint launch and established run use the common impulse budget, preserving historic research',()=>{
  for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
   const dir=(team==='home'?1:-1)*attackPolarity;
   const plan=(runner,ball,extra={})=>planNativeCarryPhaseImpulse({phase:'sprint',player:{team,vx:dir*runner,vy:0},attackingSide:team,attackPolarity,ballVelocity:{x:dir*ball,y:0},...extra});
-  assert.ok(Math.abs(plan(1.4,0).controlledTargetSpeedMps-5.355)<1e-9);
+  assert.ok(Math.abs(plan(1.4,0).controlledTargetSpeedMps-7.2*.98)<1e-9);
   assert.ok(plan(5,4).controlledTargetSpeedMps>=6.7);
   assert.ok(plan(5,4).controlledTargetSpeedMps<=7.2*.98);
   assert.ok(dir*plan(5,4).impulseNs.x>0);

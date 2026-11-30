@@ -802,7 +802,7 @@ test('ME-02 full-length Carry must enter the goal on both sides in all fixed pha
    }
    const ball=f.ball.position,actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10'),event=f.refereeEvidence?.lastEvent;
    const result={shotSide,phase,tick:f.physicsTick,ball,actor:{x:actor.x,y:actor.y},touches,lastTouchTick,wrongPhases,maxBodyX,lastMovement,event:event?.kind??null,nearGoal:nearGoal.slice(-8)};
-   console.log('ME-02 U-18 complete runway '+JSON.stringify(result));
+   console.log('ME-02 U-20 complete runway '+JSON.stringify(result));
    if(!(touches>0&&wrongPhases===0&&event?.kind==='goal'&&dir*ball.x>52.61&&maxBodyX<=52.5+1e-8))
     failures.push({shotSide,phase,tick:f.physicsTick,ball,actor:result.actor,touches,wrongPhases,event:result.event});
   }finally{lab.dispose();}

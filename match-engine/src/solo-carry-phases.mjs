@@ -94,9 +94,9 @@ export function previousNativeCarryPhase(decisions,actorId,tick){
 // Current shared reference: a real strike should roll ahead of the runner.
 // Archived fixed-pace A/B experiments explicitly keep their original inputs.
 const SHARED_ROLLING_TOUCH_PROFILES=Object.freeze({
- control:Object.freeze({targetSpeedMps:3.35,maxImpulseNs:1.10,spacingTicks:48,leadMps:.90,launchFraction:.82}),
- moderate:Object.freeze({targetSpeedMps:4.65,maxImpulseNs:1.50,spacingTicks:32,leadMps:1.45,launchFraction:3.48/4.65}),
- sprint:Object.freeze({targetSpeedMps:7.20,maxImpulseNs:2.55,spacingTicks:82,leadMps:1.70,launchFraction:.85})
+ control:Object.freeze({targetSpeedMps:3.35,maxImpulseNs:1.10,spacingTicks:48}),
+ moderate:Object.freeze({targetSpeedMps:4.65,maxImpulseNs:1.50,spacingTicks:32}),
+ sprint:Object.freeze({targetSpeedMps:7.20,maxImpulseNs:2.55,spacingTicks:82})
 });
 export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
@@ -108,51 +108,40 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  const forward=attackDirection(attackingSide,attackPolarity);
  const heading=shortTouch||unit===null?{x:forward,y:0}:unit;
  if(![heading.x,heading.y].every(Number.isFinite)||Math.abs(Math.hypot(heading.x,heading.y)-1)>1e-6||heading.x*forward<=0)throw new TypeError('Forward unit carry bearing required');
- const directed=!shortTouch&&unit!==null;
  const playerForward=Math.max(0,heading.x*player.vx+heading.y*player.vy),ballForward=heading.x*ballVelocity.x+heading.y*ballVelocity.y;
  const lateral=-heading.y*ballVelocity.x+heading.x*ballVelocity.y;
- const aheadAllowance=shortTouch?(phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48):profile.leadMps;
- // A slow runner striking a stationary/slow ball still needs a forward
- // rolling lead. The target is bounded by the phase ceiling, and the
- // existing exclusive physical START and impulse cap remain authoritative.
- // A runner already moving with a rolling ball can sustain a stronger
- // forward push than the initial acceleration touch. Keep the same
- // phase ceiling, genuine START authority and existing impulse cap.
- const rollingSprint=!shortTouch&&phase==='sprint';
- const runningBlend=rollingSprint?
-  Math.max(0,Math.min(1,(playerForward-2.4)/.6))*Math.max(0,Math.min(1,(ballForward-1.5)/1)):0;
- // Keep slow launch unchanged. A longer touch is available only to
- // a runner already at pace, not to an actor standing still.
- const establishedRun=rollingSprint?Math.max(0,Math.min(1,(playerForward-3.6)/1.4))*runningBlend:0;
- const launchFraction=shortTouch?0:profile.launchFraction+(.94-profile.launchFraction)*runningBlend;
- const launchFloor=shortTouch?.8:rollingSprint?
-  config.targetSpeedMps*launchFraction*(6.3/7.2+(1-6.3/7.2)*establishedRun):
-  config.targetSpeedMps*launchFraction;
- // The ceiling is a planar speed budget, not an independent forward
- // allowance. Leave 2% headroom for residual solver velocity and keep
- // the existing lateral motion; only limit the proposed forward push.
- const planarBudget=config.targetSpeedMps*.98;
- // Preserve the straight-line phase law unless a real lateral drift
- // requires correcting the next touch. Spend the SAME impulse budget on
- // the vector difference, rather than rotating a forward-only increment.
- const correcting=directed&&(Math.abs(lateral)>.25||Math.abs(heading.y)>1e-8);
- const forwardCeiling=rollingSprint&&!correcting?Math.sqrt(Math.max(0,planarBudget**2-lateral**2)):config.targetSpeedMps;
- const controlledTarget=Math.min(forwardCeiling,Math.max(launchFloor,playerForward+aheadAllowance));
- const requiredDelta=controlledTarget-ballForward;
- let impulseNs;
- if(correcting){
-  const correction=-lateral;
-  // Do not accelerate an already faster rolling ball just to correct its
-  // direction. The finite impulse can also brake excessive forward pace.
-  const dx=heading.x*requiredDelta-heading.y*correction,dy=heading.y*requiredDelta+heading.x*correction;
-  const delta=Math.hypot(dx,dy),scale=delta>.12?Math.min(.43,config.maxImpulseNs/delta):0;
+ const massKg=.43;
+ let controlledTarget,impulseNs;
+ if(shortTouch){
+  // Preserve the explicit historical and compact comparison.
+  const lead=phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48;
+  controlledTarget=Math.min(config.targetSpeedMps,Math.max(.8,playerForward+lead));
+  const delta=controlledTarget-ballForward;
+  impulseNs=delta<=.12?null:Object.freeze({x:forward*Math.min(config.maxImpulseNs,massKg*delta),y:0,z:0});
+ }else{
+  // One live touch law for all styles. The selected impulse budget is
+  // converted to a possible velocity increment using the same ball mass.
+  // The runner's actual velocity supplies the moving reference, and the
+  // existing speed ceiling is a safety bound, not a demanded speed.
+  // No launch fraction, per-style lead, timed cadence or special spin.
+  const budget=config.maxImpulseNs;
+  const correcting=Math.abs(lateral)>.25||Math.abs(heading.y)>1e-8;
+  const planarCap=config.targetSpeedMps*.98;
+  const ceiling=correcting?planarCap:Math.sqrt(Math.max(0,planarCap**2-lateral**2));
+  controlledTarget=Math.min(ceiling,playerForward+budget/massKg);
+  const delta=controlledTarget-ballForward;
+  const dx=heading.x*delta+(correcting?heading.y*lateral:0);
+  const dy=heading.y*delta-(correcting?heading.x*lateral:0);
+  const norm=Math.hypot(dx,dy);
+  const scale=norm>.12&&(correcting||delta>.12)?Math.min(massKg,budget/norm):0;
   impulseNs=scale>0?Object.freeze({x:dx*scale,y:dy*scale,z:0}):null;
- }else impulseNs=requiredDelta<=.12?null:Object.freeze({x:heading.x*Math.min(config.maxImpulseNs,.43*requiredDelta),y:heading.y*Math.min(config.maxImpulseNs,.43*requiredDelta),z:0});
+ }
  return Object.freeze({phase,attributes:attrs,nativeFixedSprintLongStride,playerForwardSpeedMps:playerForward,
   observedPreImpulseBallForwardMps:ballForward,calibratedTargetSpeedMps:config.targetSpeedMps,
-  controlledTargetSpeedMps:controlledTarget,impulseNs,...(runningBlend>0?{rollingSprintPushBlend:runningBlend}:{})});
+  controlledTargetSpeedMps:controlledTarget,impulseNs});
 }
 
+// Archived U-06e diagnostic helper (not used by current Carry physics).
 // Provisional effective upper-foot rolling push, not a measured contact
 // point. Native START and a real applied linear impulse remain mandatory
 // at the executor. A bounded angular impulse represents a finite lever

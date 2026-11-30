@@ -311,3 +311,17 @@ test('U-19 unowned recovery does not preempt normal approach outside near-overla
   assert.equal(nativeLooseBallCarryIntent({...args,ball:{...args.ball,x:-dir*.55},previousCycle:{phase:'control',stage:'strike',witnessTick:17}}),true);
  }
 });
+
+test('U-20 fixed style changes only available linear push at identical stationary state',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity,player={team,vx:0,vy:0},ballVelocity={x:0,y:0};
+  const results=['control','moderate','sprint'].map(phase=>planNativeCarryPhaseImpulse({phase,player,attackingSide:team,attackPolarity:polarity,ballVelocity}));
+  for(const [j,budget] of [1.10,1.50,2.55].entries()){
+   const p=results[j];
+   assert.ok(Math.abs(dir*p.impulseNs.x-budget)<1e-9);
+   assert.ok(Math.abs(p.controlledTargetSpeedMps-budget/.43)<1e-9);
+   assert.equal(p.impulseNs.y,0);assert.equal(p.impulseNs.z,0);
+   assert.equal(p.rollingSprintPushBlend,undefined);
+  }
+ }
+});
