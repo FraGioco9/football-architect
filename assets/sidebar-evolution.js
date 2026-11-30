@@ -17,7 +17,10 @@ if(document.getElementById('shell-menu')){
   // Keep the focus ring tied to actual focus and input intent rather than
   // WebKit's programmatic :focus-visible classification.
   const controls=[menu,close].filter(Boolean);
-  let keyboardDestination=null,pressedSpace=null;
+  let keyboardDestination=null,pressedSpace=null,focusFrame=0;
+  const cancelKeyboardRecovery=()=>{
+   cancelAnimationFrame(focusFrame);focusFrame=0;keyboardDestination=null;
+  };
   const paintKeyboardRing=()=>{
    for(const control of controls)control.toggleAttribute('data-shell-keyboard-ring',
     root.hasAttribute('data-shell-keyboard-focus')&&document.activeElement===control);
@@ -28,14 +31,16 @@ if(document.getElementById('shell-menu')){
   };
   const pointerMode=event=>{
    if(!event.isTrusted)return;
-   keyboardDestination=null;pressedSpace=null;
+   cancelKeyboardRecovery();pressedSpace=null;
    root.setAttribute('data-shell-pointer-focus','');root.removeAttribute('data-shell-keyboard-focus');
    paintKeyboardRing();
   };
   document.addEventListener('pointerdown',pointerMode,true);
   document.addEventListener('focusin',paintKeyboardRing,true);
-  document.addEventListener('focusout',event=>{
-   if(controls.includes(event.target))event.target.removeAttribute('data-shell-keyboard-ring');
+  document.addEventListener('focusout',()=>{
+   // WebKit can deliver a deferred focusout for a control already refocused.
+   // Reconcile against the actual active element after the event, not its target.
+   queueMicrotask(paintKeyboardRing);
   },true);
   // Keep the intended focus destination through the rendered frames of
   // a keyboard activation. Visibility/inert changes may temporarily move
@@ -43,25 +48,45 @@ if(document.getElementById('shell-menu')){
   const recoverKeyboardDestination=()=>{
    if(!keyboardDestination||!root.hasAttribute('data-shell-keyboard-focus'))return;
    const expected=sidebar.hasAttribute('data-open')?close:menu;
-   if(keyboardDestination!==expected)return;
+   if(keyboardDestination!==expected||!expected)return;
+   const focused=document.activeElement;
+   // Never steal a legitimate focus move within the newly active surface.
+   if(focused!==expected&&focused&&focused!==document.body&&focused!==root&&!controls.includes(focused)){
+    cancelKeyboardRecovery();paintKeyboardRing();return;
+   }
    expected.getBoundingClientRect();
-   if(document.activeElement!==expected)expected.focus({preventScroll:true});
+   if(focused!==expected)expected.focus({preventScroll:true});
    paintKeyboardRing();
   };
   const activateKeyboard=control=>{
+   cancelKeyboardRecovery();
    keyboardDestination=control===menu?close:menu;
    keyboardMode();
    control.click();
    keyboardMode();
    recoverKeyboardDestination();
+   // Inert/visibility updates can invalidate an apparently successful focus
+   // after the two entrance frames. Keep the explicit keyboard intent through
+   // a bounded settling window, even with reduced motion. A fresh activation,
+   // Tab, other key or real pointer input cancels it immediately.
+   const deadline=performance.now()+600;
+   const settle=()=>{
+    focusFrame=0;
+    if(!keyboardDestination||!root.hasAttribute('data-shell-keyboard-focus'))return;
+    recoverKeyboardDestination();
+    if(keyboardDestination&&performance.now()<deadline)focusFrame=requestAnimationFrame(settle);
+    else cancelKeyboardRecovery();
+   };
+   focusFrame=requestAnimationFrame(settle);
   };
   // Enter activates on keydown; Space on keyup of the same pressed button.
   // Stop these handled keys from reaching another page-level controller.
   document.addEventListener('keydown',event=>{
    if(['Shift','Control','Alt','Meta'].includes(event.key))return;
    keyboardMode();
-   if(event.key==='Tab'){keyboardDestination=null;pressedSpace=null;return;}
-   if(!controls.includes(event.target)||!['Enter',' '].includes(event.key)||event.target.disabled)return;
+   if(!controls.includes(event.target)||!['Enter',' '].includes(event.key)||event.target.disabled){
+    cancelKeyboardRecovery();pressedSpace=null;return;
+   }
    event.preventDefault();event.stopPropagation();
    if(event.key==='Enter'&&!event.repeat)activateKeyboard(event.target);
    else if(event.key===' '&&!event.repeat)pressedSpace=event.target;
@@ -101,7 +126,7 @@ if(document.getElementById('shell-menu')){
       if(sidebar.hasAttribute('data-open'))return;
       recoverKeyboardDestination();
       secondFrame=requestAnimationFrame(()=>{
-       if(!sidebar.hasAttribute('data-open')){recoverKeyboardDestination();keyboardDestination=null;}
+       if(!sidebar.hasAttribute('data-open'))recoverKeyboardDestination();
       });
      });
     }
@@ -120,7 +145,6 @@ if(document.getElementById('shell-menu')){
      if(sidebar.hasAttribute('data-open')){
       sidebar.setAttribute('data-drawer-entered','');
       sidebar.getBoundingClientRect();ensureDrawerFocus();recoverKeyboardDestination();
-      keyboardDestination=null;
      }
     });
    });

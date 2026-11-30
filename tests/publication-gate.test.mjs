@@ -215,9 +215,10 @@ test("PUBLIC-03: only Cloudflare manual Preview uses the canonical origin and Wo
  for(const gate of [/GITHUB_ACTOR/,/GITHUB_TRIGGERING_ACTOR/,/GITHUB_REF/,/commits\/main/,/landing-checks\.yml/,/int24-browser-qa\.yml/])
   assert.match(source,gate);
  assert.match(source,/--origin "\$PREVIEW_ORIGIN"/);
-  assert.match(source,/default: https:\/\/app\.preview\.footballconductor\.com/);
+  assert.match(source,/^\s*PREVIEW_ORIGIN: https:\/\/app\.preview\.footballconductor\.com$/m);
   assert.match(source,/^\s*\[\[ "\$PREVIEW_ORIGIN" == "https:\/\/app\.preview\.footballconductor\.com" \]\] \|\| exit 1$/m);
- assert.equal((source.match(/PREVIEW_ORIGIN: \$\{\{ inputs\.preview_origin \}\}/g)||[]).length,2);
+ assert.equal((source.match(/^\s*PREVIEW_ORIGIN: https:\/\/app\.preview\.footballconductor\.com$/gm)||[]).length,2);
+  assert.doesNotMatch(source,/\bpreview_origin\b/);
   assert.match(source,/m\.origin!==process\.env\.PREVIEW_ORIGIN/);
   assert.match(source,/process\.env\.PREVIEW_ORIGIN!=='https:\/\/app\.preview\.footballconductor\.com'\)throw Error\('Unapproved Preview origin'\)/);
  assert.match(source,/c\.name!=='preview'/);

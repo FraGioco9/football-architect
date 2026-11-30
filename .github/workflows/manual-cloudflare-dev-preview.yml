@@ -9,13 +9,6 @@ on:
         description: Approved exact 40-character main commit SHA
         required: true
         type: string
-      preview_origin:
-        description: Explicit approved DEV Preview origin (custom domain only after cutover approval)
-        required: true
-        type: choice
-        default: https://app.preview.footballconductor.com
-        options:
-          - https://app.preview.footballconductor.com
 
 permissions:
   contents: read
@@ -71,7 +64,7 @@ jobs:
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           PACKAGE_DIR: ${{ runner.temp }}/fa-cloudflare-preview-package
-          PREVIEW_ORIGIN: ${{ inputs.preview_origin }}
+          PREVIEW_ORIGIN: https://app.preview.footballconductor.com
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
@@ -104,7 +97,7 @@ jobs:
     env:
       EXPECTED_SHA: ${{ inputs.expected_sha }}
       CLOUDFLARE_ACCOUNT_ID: e20c88bb42826f59efea469af0f82f96
-      PREVIEW_ORIGIN: ${{ inputs.preview_origin }}
+      PREVIEW_ORIGIN: https://app.preview.footballconductor.com
     steps:
       - uses: actions/download-artifact@v4
         with:
