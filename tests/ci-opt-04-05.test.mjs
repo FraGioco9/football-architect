@@ -684,3 +684,143 @@ test('trusted final Browser Guide proof requires actual dual-engine lane and can
   const s=proof[0].steps.find(s=>s.name===name);s.conclusion='success';assert.equal(check({finalBrowser:'guide'}),'MISSING');s.conclusion='skipped';
  }
 });
+
+function isolatedLifecycleProof(){
+ const wf='admin-world-checks.yml',proof=withPlan(wf,currentAdminProof());
+ proof[0].steps=proof[0].steps.filter(s=>s.name!=='Verify ongoing-world lifecycle without bootstrap');
+ proof.find(j=>j.name==='scope').steps.push({name:'Ongoing-world runs in isolated job',conclusion:'success'});
+ proof.push({name:'Isolated ongoing-world lifecycle (Node 22)',conclusion:'success',steps:[
+  'Verify exact head','Discover test ownership before expensive checks','Install isolated pinned lifecycle Worker toolchain',
+  'Verify ongoing-world lifecycle without bootstrap','Ongoing-world lane completed'].map(name=>({name,conclusion:'success'}))});
+ return proof;
+}
+test('isolated lifecycle evidence rejects missing, duplicate, failed or unmarked execution',()=>{
+ const wf='admin-world-checks.yml',proof=isolatedLifecycleProof(),lane=proof.at(-1),scope=proof.find(j=>j.name==='scope');
+ const check=()=>evaluateRun(run(),proof,sha,wf,{requirePlan:true,requireOngoing:true}).state;
+ assert.equal(check(),'PASS');
+ assert.equal(evaluateRun(run(),proof,sha,wf,{requirePlan:true}).state,'PASS');
+ for(const step of lane.steps){step.conclusion='skipped';assert.equal(check(),'MISSING',step.name);step.conclusion='success';}
+ lane.conclusion='failure';assert.equal(check(),'MISSING');lane.conclusion='success';
+ proof.push(JSON.parse(JSON.stringify(lane)));assert.equal(check(),'MISSING');proof.pop();
+ proof[0].steps.push({name:'Verify ongoing-world lifecycle without bootstrap',conclusion:'success'});assert.equal(check(),'MISSING');proof[0].steps.pop();
+ scope.steps.at(-1).conclusion='skipped';assert.equal(check(),'MISSING');scope.steps.at(-1).conclusion='success';
+ proof.pop();assert.equal(check(),'MISSING');assert.equal(evaluateRun(run(),proof,sha,wf,{requirePlan:true}).state,'MISSING');
+});
+test('isolated lifecycle skip requires trusted exclusion and explicitly skipped install and execution',()=>{
+ const wf='admin-world-checks.yml',proof=isolatedLifecycleProof(),lane=proof.at(-1),scope=proof.find(j=>j.name==='scope');
+ const check=ongoingExcluded=>evaluateRun(run(),proof,sha,wf,{requirePlan:true,requireOngoing:true,ongoingExcluded});
+ scope.steps.push({name:'Derive ongoing-world decision from trusted base',conclusion:'success'},{name:'Ongoing-world excluded by trusted dependency plan',conclusion:'success'});
+ const execution=lane.steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap');
+ const install=lane.steps.find(s=>s.name==='Install isolated pinned lifecycle Worker toolchain');
+ execution.conclusion='skipped';assert.equal(check(true).state,'MISSING');
+ install.conclusion='skipped';assert.equal(check(false).state,'MISSING');assert.equal(check(true).state,'PASS');assert.equal(check(true).ongoingExcluded,true);
+ scope.steps.at(-1).conclusion='skipped';assert.equal(check(true).state,'MISSING');
+ scope.steps.at(-1).conclusion='success';execution.conclusion='failure';assert.equal(check(true).state,'MISSING');
+});
+test('isolated lifecycle reuse-only execution cannot create independent FULL evidence',()=>{
+ const wf='admin-world-checks.yml',proof=isolatedLifecycleProof();
+ proof[0].steps.find(s=>s.name==='Execute smoke tests in actual local Worker runtime').conclusion='skipped';
+ proof.at(-1).steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap').conclusion='skipped';
+ assert.equal(evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true}).state,'REUSED');
+});
+
+test('isolated lifecycle and backend omissions require independent trusted decisions and retained integration',()=>{
+ const wf='admin-world-checks.yml',proof=isolatedLifecycleProof(),foundation=proof[0],lane=proof.at(-1),scope=proof.find(j=>j.name==='scope');
+ const add=(job,name,conclusion='success')=>job.steps.push({name,conclusion});
+ for(const name of ['Derive ongoing-world decision from trusted base','Ongoing-world excluded by trusted dependency plan','Backend foundation excluded by trusted dependency plan'])add(scope,name);
+ for(const name of ['Check current Admin and public JavaScript syntax before expensive tests','Verify CI optimization safety contracts before dependency installation'])add(foundation,name);
+ add(foundation,'Install pinned Worker toolchain without remote credentials','skipped');
+ for(const name of ['Test password and world contracts (no remote services)','Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript','Audit backend imports and cycles (read-only BE-01)','Execute smoke tests in actual local Worker runtime'])foundation.steps.find(s=>s.name===name).conclusion='skipped';
+ for(const name of ['Install isolated pinned lifecycle Worker toolchain','Verify ongoing-world lifecycle without bootstrap'])lane.steps.find(s=>s.name===name).conclusion='skipped';
+ const check=(backendExcluded=true,ongoingExcluded=true)=>evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true,backendExcluded,ongoingExcluded});
+ assert.equal(check().state,'PASS');assert.equal(check().backendExcluded,true);assert.equal(check().ongoingExcluded,true);
+ assert.notEqual(check(false).state,'PASS');assert.notEqual(check(true,false).state,'PASS');
+ for(const name of ['Final local operator persistence, restart and browser lifecycle','Account UI (chromium)','Account UI (webkit)','Admin access UI (chromium)','Admin access UI (webkit)']){
+  const job=proof.find(j=>j.name===name);job.conclusion='skipped';assert.notEqual(check().state,'PASS',name);job.conclusion='success';
+ }
+ assert.notEqual(evaluateRun(run(),proof,sha,wf,{requireOngoing:true,requirePlan:true}).state,'PASS');
+});
+
+test('Ready transition recovers fully executed exact-head Admin evidence even when trusted plan permits exclusions',async()=>{
+ const {observe}=await import('../tools/ci-full-evidence.cjs');
+ const baseSha='b'.repeat(40),prNumber=847,association=[{number:prNumber,head:{sha},base:{sha:baseSha}}];
+ const wf='admin-world-checks.yml';
+ const completed=withPlan(wf,currentAdminProof());
+ const reused=JSON.parse(JSON.stringify(completed));
+ for(const [name,marker,execution] of requirements[wf]){
+  const job=reused.find(j=>j.name===name);
+  const step=job.steps.find(s=>s.name===(execution||marker));step.conclusion='skipped';
+ }
+ const scope=reused.find(j=>j.name==='scope');
+ scope.steps.push({name:'Reuse completed exact-head FULL evidence',conclusion:'success'});
+ const old=run({id:10,pull_requests:association}),ready=run({id:20,pull_requests:association});
+ const options={prNumber,baseSha,requireOngoing:true,requirePlan:true,ongoingExcluded:true,backendExcluded:true};
+ assert.equal(evaluateRun(old,completed,sha,wf,options).state,'PASS');
+ assert.notEqual(evaluateRun(ready,reused,sha,wf,options).state,'PASS');
+ const wfs=Object.keys(requirements);
+ const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async(method,o)=>{
+  if(method==='runs')return o.workflow_id===wf?[ready,old]:[run({id:wfs.indexOf(o.workflow_id)+1,pull_requests:association})];
+  if(o.run_id===20)return reused;if(o.run_id===10)return completed;
+  const other=wfs[o.run_id-1];return withPlan(other,jobs(other));
+ }};
+ const args={github,owner:'owner',repo:'repo',sha,prNumber,baseSha,ongoingExcluded:true,backendExcluded:true};
+ let rows=await observe(args);
+ assert.equal(rows.find(r=>r.workflow===wf).run,10);assert.ok(rows.every(r=>r.state==='PASS'));
+ ready.conclusion='failure';rows=await observe(args);assert.equal(rows.find(r=>r.workflow===wf).state,'FAIL');
+ ready.conclusion='cancelled';rows=await observe(args);assert.equal(rows.find(r=>r.workflow===wf).state,'CANCELLED');
+ ready.conclusion='success';old.pull_requests=[{number:prNumber,head:{sha},base:{sha:'c'.repeat(40)}}];
+ rows=await observe(args);assert.equal(rows.find(r=>r.workflow===wf).state,'MISSING');
+ old.pull_requests=association;
+ const foundation=completed.find(j=>j.name==='Admin foundation contracts (Node 22)');
+ foundation.steps.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap').conclusion='skipped';
+ rows=await observe(args);assert.notEqual(rows.find(r=>r.workflow===wf).state,'PASS');
+});
+
+test('Admin scoped reuse requires current exact trusted plan and independent executed receipts',async()=>{
+ const {findReusable,observe}=await import('../tools/ci-full-evidence.cjs');
+ const wf='admin-world-checks.yml',baseSha='b'.repeat(40),prNumber=857,association=[{number:prNumber,head:{sha},base:{sha:baseSha}}];
+ const proof=isolatedLifecycleProof(),foundation=proof[0],lane=proof.at(-1),scope=proof.find(j=>j.name==='scope');
+ const add=(job,name,conclusion='success')=>job.steps.push({name,conclusion});
+ for(const name of ['Derive ongoing-world decision from trusted base','Ongoing-world excluded by trusted dependency plan','Backend foundation excluded by trusted dependency plan'])add(scope,name);
+ for(const name of ['Check current Admin and public JavaScript syntax before expensive tests','Verify CI optimization safety contracts before dependency installation'])add(foundation,name);
+ add(foundation,'Install pinned Worker toolchain without remote credentials','skipped');
+ for(const name of ['Test password and world contracts (no remote services)','Verify D1-compatible SQLite migration locally','Typecheck backend with pinned TypeScript','Audit backend imports and cycles (read-only BE-01)','Execute smoke tests in actual local Worker runtime'])foundation.steps.find(s=>s.name===name).conclusion='skipped';
+ for(const name of ['Install isolated pinned lifecycle Worker toolchain','Verify ongoing-world lifecycle without bootstrap'])lane.steps.find(s=>s.name===name).conclusion='skipped';
+ const old=run({id:10,pull_requests:association}),ready=run({id:20,pull_requests:association});
+ const reused=JSON.parse(JSON.stringify(proof));
+ reused[0].steps.find(s=>s.name==='Verify CI optimization safety contracts before dependency installation').conclusion='skipped';
+ reused.find(j=>j.name==='scope').steps.push({name:'Reuse completed exact-head FULL evidence',conclusion:'success'});
+ let runs=[old];
+ const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async(method,o)=>{
+  if(method==='runs')return o.workflow_id===wf?runs:[];
+  return o.run_id===20?reused:proof;
+ }};
+ const decision={base:baseSha,head:sha,ongoing:'skip',backend:'skip'};
+ const args={github,owner:'owner',repo:'repo',sha,workflow:wf,currentRun:30,prNumber,baseSha,decision};
+ assert.equal(await findReusable(args),10);
+ for(const invalid of [null,{...decision,base:'c'.repeat(40)},{...decision,head:'c'.repeat(40)},{...decision,ongoing:'run'},{...decision,backend:'run'},{...decision,backend:'invalid'}])
+  assert.equal(await findReusable({...args,decision:invalid}),null);
+ assert.equal(await findReusable({...args,prNumber:858}),null);
+ assert.equal(await findReusable({...args,baseSha:undefined}),null);
+ assert.equal(await findReusable({...args,currentRun:10}),null);
+ for(const name of ['Ongoing-world excluded by trusted dependency plan','Backend foundation excluded by trusted dependency plan']){
+  const step=scope.steps.find(s=>s.name===name);step.conclusion='skipped';
+  assert.equal(await findReusable(args),null);step.conclusion='success';
+ }
+ const retained=proof.find(j=>j.name==='Admin access UI (webkit)');
+ retained.conclusion='failure';assert.equal(await findReusable(args),null);retained.conclusion='success';
+ runs=[ready,old];assert.equal(await findReusable(args),10);
+ const rows=await observe({...args,ongoingExcluded:true,backendExcluded:true});
+ assert.equal(rows.find(row=>row.workflow===wf).run,10);
+ runs=[ready];assert.equal(await findReusable(args),null);
+ runs=[ready,old];
+ for(const conclusion of ['failure','cancelled']){ready.conclusion=conclusion;assert.equal(await findReusable(args),null);}
+ ready.conclusion=null;ready.status='in_progress';assert.equal(await findReusable(args),null);
+});
+test('Admin reuse passes only independently validated trusted plan outputs',()=>{
+ const source=readFileSync('.github/workflows/admin-world-checks.yml','utf8');
+ assert.match(source,/TRUSTED_ONGOING: \$\{\{ steps\.active\.outputs\.ongoing \}\}/);
+ assert.match(source,/TRUSTED_BACKEND: \$\{\{ steps\.active\.outputs\.backend \}\}/);
+ assert.match(source,/ongoing:process\.env\.TRUSTED_ONGOING,backend:process\.env\.TRUSTED_BACKEND/);
+ assert.ok(source.indexOf('id: active')<source.indexOf('id: reuse'));
+});
