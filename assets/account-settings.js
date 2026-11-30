@@ -232,6 +232,7 @@ const careerLocales={
  es:['Resumen','Cargos','Jugadores','Historial','Resumen de carrera','Presidente','Entrenador','Jugadores representados','Seguridad de la cuenta','Jugador','Pos','Edad','Club','Salario / temporada','Vencimiento','Estado','Rol','Inicio','Fin','Todos','Todos los clubes','Todos los estados','Buscar jugadores','Información no disponible','Los cargos aún no están disponibles.','No hay jugadores representados.','No hay mandatos registrados.','Agente libre','Con contrato','Firmado, aún no vigente','Agente','En curso','Temporada','Día','Cargando…'],
  fr:['Aperçu','Postes','Joueurs','Historique','Aperçu de carrière','Président','Entraîneur','Joueurs représentés','Sécurité du compte','Joueur','Pos','Âge','Club','Salaire / saison','Expiration','Statut','Rôle','Début','Fin','Tous','Tous les clubs','Tous les statuts','Rechercher des joueurs','Informations indisponibles','Les informations sur les postes ne sont pas encore disponibles.','Aucun joueur représenté.','Aucun mandat enregistré.','Joueur libre','Sous contrat','Signé, pas encore effectif','Agent','En cours','Saison','Jour','Chargement…']
 };
+const noMatches={en:'No players match the filters.',it:'Nessun giocatore corrisponde ai filtri.',de:'Keine Spieler entsprechen den Filtern.',es:'Ningún jugador coincide con los filtros.',fr:'Aucun joueur ne correspond aux filtres.'};
 const el=id=>document.getElementById(id);
 let career=null,careerState='loading',careerRequest=0,sortKey='player',sortDirection=1,clubNames=new Map(),publishedCrests=new Set(),failedPortraits=new Set(),failedCrests=new Set();
 const tr=key=>careerLocales[ui.language][careerKeys.indexOf(key)]||key;
@@ -269,7 +270,7 @@ function crest(key){
 }
 function identityCell(row,label,href,mark){
  const cell=row.insertCell(),wrapper=document.createElement('span'),link=document.createElement('a');
- wrapper.className='profile-career-identity';link.href=href;link.textContent=label;wrapper.append(mark,link);cell.append(wrapper);
+ wrapper.className='profile-career-identity';link.href=href;link.textContent=label;link.title=label;wrapper.append(mark,link);cell.append(wrapper);
 }
 function renderPlayers(){
  const rows=currentPlayers(),body=el('career-player-rows');
@@ -286,8 +287,8 @@ function renderPlayers(){
   appendCell(row,c?(window.faMarketValue?.formatCompactArc(c.salaryPerSeasonArc,ui.language)||'—'):'—',c?playerHref(p.playerId,'contract'):null);
   appendCell(row,c?tr('season')+' '+number(c.expiresSeason):'—',c?playerHref(p.playerId,'contract'):null);appendCell(row,tr(p.status));
  }
- el('career-player-count').textContent=careerState==='available'?number(filtered.length)+' / '+number(rows.length):'—';
- el('career-players-message').textContent=careerState!=='available'?tr('unavailable'):filtered.length?'':tr('empty');
+ el('career-player-count').textContent=careerState==='available'?(filtered.length===rows.length?number(rows.length):number(filtered.length)+' / '+number(rows.length)):'—';
+ el('career-players-message').textContent=careerState!=='available'?tr('unavailable'):filtered.length?'':rows.length?noMatches[ui.language]:tr('empty');
  document.querySelectorAll('[data-career-sort]').forEach(button=>{const selected=button.dataset.careerSort===sortKey;button.closest('th').setAttribute('aria-sort',selected?(sortDirection===1?'ascending':'descending'):'none');});
 }
 function coordinate(tick,end=false){
@@ -333,19 +334,21 @@ async function loadCareer(){
   const value=await response.json();
   if(ticket!==careerRequest)return;
   if(value?.arcDenomination!=='arc-denomination-v2'||value?.players?.status!=='available'||!Array.isArray(value.players.items)||value.players.count!==value.players.items.length||!Array.isArray(value.history?.mandates))throw Error('invalid career');
-  career=value;careerState='available';
- }catch{if(ticket!==careerRequest)return;career=null;careerState='unavailable';}
- renderCareer();
- if(careerState==='available'&&career.players.items.some(p=>p.contract)){
+  // Resolve canonical club identities before committing the first populated rows.
+  if(value.players.items.some(p=>p.contract)){
   try{
    const {publicClubIdentityCatalog}=await import('/assets/match-public-context.mjs');
    const catalog=publicClubIdentityCatalog();
-   if(ticket!==careerRequest||!Array.isArray(catalog.clubs)||catalog.clubs.length!==320)return;
+   if(ticket!==careerRequest)return;
+   if(!Array.isArray(catalog.clubs)||catalog.clubs.length!==320)throw Error('invalid club catalog');
    clubNames=new Map(catalog.clubs.map(c=>[c.countryId+'-'+c.clubId,c.primaryName]));
    publishedCrests=new Set([...clubNames.keys()].filter(key=>Object.hasOwn(catalog.clubCrests,key)&&catalog.clubCrests[key]==='assets/clubs/'+key.replace('-','/')+'/crest.svg'));
-   renderCareer();
   }catch{/* canonical club key and neutral crest remain the fallback */}
- }
+  }
+  if(ticket!==careerRequest)return;
+  career=value;careerState='available';
+ }catch{if(ticket!==careerRequest)return;career=null;careerState='unavailable';}
+ renderCareer();
 }
 ui.bind(renderCareer);
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});

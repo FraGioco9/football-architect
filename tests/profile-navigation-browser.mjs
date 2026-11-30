@@ -27,12 +27,15 @@ try{
     if(delayProfile&&sessions===2)await profileGate;
     await r.fulfill({status:authenticated?200:401,contentType:'application/json',body:authenticated?JSON.stringify({authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[],profile:width===1440?{username:null,nationality:null,city:null}:{username:'synthetic_player',nationality:'IT',city:'Rome'}}):'{}'});
    });
-   await page.route('**/api/player/account/career',r=>r.fulfill({status:200,json:{
+   const delayCareer=authenticated&&language==='en'&&width===390;
+   let releaseCareer;
+   const careerGate=new Promise(resolve=>{releaseCareer=resolve;});
+   await page.route('**/api/player/account/career',async r=>{if(delayCareer)await careerGate;return r.fulfill({status:200,json:{
     arcDenomination:'arc-denomination-v2',jobs:{status:'unavailable'},players:{status:'available',count:2,items:[
      {playerId:42,displayName:'Alpha Player',portraitApproved:true,position:'ST',age:23,status:'under_contract',contract:{clubKey:'IT-1',salaryPerSeasonArc:240000,expiresSeason:2,endTick:112}},
      {playerId:43,displayName:'Beta Player',portraitApproved:false,position:'CM',age:21,status:'free_agent',contract:null}
     ]},history:{jobsStatus:'unavailable',mandates:[{playerId:42,displayName:'Alpha Player',portraitApproved:true,startTick:0,endTick:null}]}
-   }}));
+   }});});
    await page.route('**/api/player/sessions',r=>{
     sessionLists++;
     return r.fulfill({status:200,contentType:'application/json',body:'{"sessions":[]}'});
@@ -99,7 +102,21 @@ try{
     assert.equal(new URL(page.url()).searchParams.get('view'),'jobs');
     await page.keyboard.press('ArrowRight');
     assert.equal(await page.locator('#players-tab').getAttribute('aria-selected'),'true');
+    const playerTable=page.locator('#players-panel .profile-career-table');
+    const widths=()=>playerTable.locator('thead th').evaluateAll(cells=>cells.map(c=>c.getBoundingClientRect().width));
+    let firstPaintWidths;
+    if(delayCareer){
+     try{
+      assert.equal(await page.locator('#career-player-rows tr[aria-hidden=true]').count(),3);
+      assert.equal(await page.locator('#career-search').isDisabled(),true);
+      firstPaintWidths=await widths();
+     }finally{releaseCareer();}
+    }
     await page.locator('#career-player-rows a[href="/players/42"]').waitFor();
+    if(firstPaintWidths)assert.deepEqual(await widths(),firstPaintWidths,'Fixed column tracks survive hydration');
+    const scroll=page.locator('#players-panel .profile-career-scroll');
+    assert.equal(await scroll.evaluate(el=>el.scrollWidth>=el.clientWidth),true);
+    assert.ok(await scroll.evaluate(el=>el.getBoundingClientRect().right<=document.documentElement.clientWidth+1),'Table scroll stays inside viewport');
     const alpha=page.locator('#career-player-rows tr').filter({has:page.locator('a[href="/players/42"]')});
     const beta=page.locator('#career-player-rows tr').filter({has:page.locator('a[href="/players/43"]')});
     assert.equal(await alpha.locator('.profile-career-portrait img').getAttribute('src'),'/assets/players/portraits/42.webp');
@@ -111,6 +128,10 @@ try{
     assert.equal(await page.locator('#career-player-rows tr').first().locator('td').nth(4).textContent(),expectedSalary);
     if(language==='en')assert.equal(expectedSalary,'240K $ARC');
     if(language==='en'&&width===390){
+     await page.locator('#career-search').fill('not-a-player');
+     assert.equal(await page.locator('#career-player-rows tr').count(),0);
+     assert.equal(await page.locator('#career-players-message').textContent(),'No players match the filters.');
+     assert.deepEqual(await widths(),firstPaintWidths,'Filtering preserves column tracks');
      await page.locator('#career-search').fill('Beta');
      assert.equal(await page.locator('#career-player-rows tr').count(),1);
      assert.equal(await page.locator('#career-player-rows a').first().textContent(),'Beta Player');
@@ -134,6 +155,11 @@ try{
      assert.equal(await page.locator('#players-tab').getAttribute('aria-selected'),'true');
      await page.goForward();
      assert.equal(await page.locator('#history-tab').getAttribute('aria-selected'),'true');
+     await page.reload();
+     await page.locator('#protected[aria-busy=false]').waitFor();
+     assert.equal(await page.locator('#history-tab').getAttribute('aria-selected'),'true');
+     assert.equal(await page.locator('#profile-panel').isVisible(),false);
+     await page.locator('#career-history-rows a[href="/players/42"]').waitFor();
      await page.locator('#history-tab').focus();
     }
     await page.keyboard.press('Home');

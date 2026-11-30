@@ -104,7 +104,7 @@ html[data-theme="light"] .account-body .language-trigger:hover{background:var(--
 
 /* #582: the four Profile views share the account shell and tokens. */
 .app-profile-body{max-width:none}
-#profile-panel{max-width:640px;margin-inline:auto;width:100%}
+#profile-panel,#jobs-panel{max-width:640px;margin-inline:auto;width:100%;min-width:0}
 #profile-panel h2,.profile-career-panel h2{margin:0;font-weight:600}
 #profile-panel #security-tab{justify-self:start}
 .profile-career-link{border:0;background:none;padding:0;text-align:start;color:var(--text);font:inherit;cursor:pointer}
@@ -122,8 +122,9 @@ html[data-theme="light"] .account-body .language-trigger:hover{background:var(--
 .profile-career-table th{color:var(--muted);font-weight:600}
 .profile-career-table th button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 .profile-career-table th button:disabled{cursor:default}
-.profile-career-table th[aria-sort=ascending] button::after{content:' ↑'}
-.profile-career-table th[aria-sort=descending] button::after{content:' ↓'}
+.profile-career-table th button::after{content:' ↑';display:inline-block;width:1em;visibility:hidden;text-align:end}
+.profile-career-table th[aria-sort=ascending] button::after{visibility:visible}
+.profile-career-table th[aria-sort=descending] button::after{content:' ↓';visibility:visible}
 .profile-career-skeleton{display:inline-block;width:8ch;height:.8em;vertical-align:middle;background:var(--line);border-radius:4px}
 .profile-career-message{color:var(--muted);min-height:1.6em;margin:0}
 .app-profile .app-competition-tabs{overflow-x:auto;flex-wrap:nowrap}
@@ -144,3 +145,49 @@ html[data-theme="light"] .account-body .language-trigger:hover{background:var(--
 .profile-career-scroll{overscroll-behavior-x:contain;scrollbar-width:thin}
 @media(hover:hover){.profile-career-table tbody tr:not([aria-hidden]):hover{background:var(--surface-raised)}}
 @media(max-width:480px){.profile-career-table :is(th,td){padding-inline:8px}}
+
+/* Profile-only layout: fixed column tracks, including during loading/filtering.
+   Small screens scroll inside the table, not the app shell. */
+.app-profile .app-profile-body,.app-profile #protected{min-width:0}
+#profile-panel > .app-profile-table tr:not([hidden])>th,
+#profile-panel > .app-profile-table tr:not([hidden])>td,
+#jobs-panel .app-profile-table tr>*{min-height:48px}
+#jobs-panel .app-profile-table tr>*{height:48px;box-sizing:border-box;vertical-align:middle}
+#jobs-panel h2,#profile-panel h2{font-size:var(--fa-text-control);line-height:1.5}
+.profile-career-toolbar :is(input,select){min-width:0;box-sizing:border-box}
+.profile-career-toolbar #career-player-count{min-width:9ch;text-align:end;font-variant-numeric:tabular-nums}
+.profile-career-toolbar #career-player-count .profile-career-skeleton{width:6ch}
+.profile-career-scroll{min-width:0}
+.profile-career-table{table-layout:fixed}
+#players-panel .profile-career-table{min-width:1040px}
+#players-panel .profile-career-table th:nth-child(1){width:21%}
+#players-panel .profile-career-table th:nth-child(2){width:7%}
+#players-panel .profile-career-table th:nth-child(3){width:6%}
+#players-panel .profile-career-table th:nth-child(4){width:20%}
+#players-panel .profile-career-table th:nth-child(5){width:16%}
+#players-panel .profile-career-table th:nth-child(6){width:12%}
+#players-panel .profile-career-table th:nth-child(7){width:18%}
+#history-panel .profile-career-table{min-width:720px}
+#history-panel .profile-career-table th:nth-child(1){width:15%}
+#history-panel .profile-career-table th:nth-child(2){width:35%}
+#history-panel .profile-career-table th:nth-child(3),#history-panel .profile-career-table th:nth-child(4){width:25%}
+.profile-career-table th{height:44px;box-sizing:border-box;vertical-align:middle;white-space:normal}
+.profile-career-table th button{text-align:start}
+.profile-career-table td{overflow:hidden;text-overflow:ellipsis}
+.profile-career-identity{display:flex;max-width:100%}
+.profile-career-identity a{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#players-panel .profile-career-table :is(th,td):nth-child(2),
+#players-panel .profile-career-table :is(th,td):nth-child(3){text-align:center}
+#players-panel .profile-career-table :is(th,td):nth-child(5){text-align:end;font-variant-numeric:tabular-nums}
+#players-panel .profile-career-table td:nth-child(2) .profile-career-skeleton,
+#players-panel .profile-career-table td:nth-child(3) .profile-career-skeleton{width:2.5ch}
+#players-panel .profile-career-table td:nth-child(5) .profile-career-skeleton{width:6ch}
+#players-panel .profile-career-table td:nth-child(6) .profile-career-skeleton{width:6ch}
+.account-body .profile-career-message:empty{display:block}
+.profile-career-message{overflow-wrap:anywhere}
+.profile-career-link:focus-visible,.profile-career-table :is(button,a):focus-visible,.profile-career-scroll:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+@media(max-width:480px){
+ .profile-career-toolbar input{flex-basis:100%}
+ .profile-career-toolbar select{flex:1 1 100px;max-width:100%}
+ .profile-career-toolbar #career-player-count{flex:0 0 auto}
+}
