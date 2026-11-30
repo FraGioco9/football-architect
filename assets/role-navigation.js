@@ -63,9 +63,7 @@
   }
   if(context){
    context.replaceChildren();
-   const name=doc.createElement('strong');name.textContent=v?.club?.name||'Football Conductor';
-   if(v?.club){const link=doc.createElement('a');link.href=v.club.path+'/overview';if(v.club.crest){const crest=new Image(28,28);crest.src=v.club.crest;crest.alt='';link.append(crest)}else{const fallback=doc.createElement('span');fallback.className='shell-club-crest-fallback';fallback.setAttribute('aria-hidden','true');link.append(fallback)}link.append(name);context.append(link);}
-   else context.append(name);
+   if(v?.club){const name=doc.createElement('strong');name.textContent=v.club.name;const link=doc.createElement('a');link.href=v.club.path+'/overview';if(v.club.crest){const crest=new Image(28,28);crest.src=v.club.crest;crest.alt='';link.append(crest)}else{const fallback=doc.createElement('span');fallback.className='shell-club-crest-fallback';fallback.setAttribute('aria-hidden','true');link.append(fallback)}link.append(name);context.append(link);}
   }
   if(clubMenu){
    const world=sidebar.querySelector('[aria-labelledby="app-nav-world-title"]');if(world&&world.nextElementSibling!==clubMenu)world.after(clubMenu);

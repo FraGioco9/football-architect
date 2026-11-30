@@ -2,6 +2,7 @@ const menuIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 const transfers='<a class="fa-shell-link" href="/transfers" data-shell-word="transfers"><svg class="fa-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg><span>Transfers</span></a>';
 export function renderRoleNavigation(html){
  html=html.replace(/(id="app-nav-settings"[^]*?<\/a>\n)[ \t]+\n/,'$1');
+ html=html.replace(/(<div class="fa-shell-club" data-shell-context>)<strong>Football Conductor<\/strong>(<\/div>)/g,'$1$2');
  if(html.includes('id="shell-menu"')||!html.includes('class="fa-shell-topbar"'))return html;
  const dashboard=html.match(/<a\b[^>]*id="app-nav-dashboard"[\s\S]*?<\/a>/)?.[0];
  const calendarActive=/<a[^>]*id="app-nav-calendar"[^>]*aria-current="page"/.test(html);
@@ -14,7 +15,7 @@ export function renderRoleNavigation(html){
   .replace(/(<a\b[^>]*data-nav01-matches[^>]*>[\s\S]*?<\/a>)/,'$1'+transfers)
   .replace('<aside class="fa-shell-sidebar"','<aside class="fa-shell-sidebar" id="shell-sidebar"')
   .replace('<header class="fa-shell-topbar">','<header class="fa-shell-topbar"><button type="button" id="shell-menu" aria-label="Menu" aria-controls="shell-sidebar" aria-expanded="false">'+menuIcon+'</button>')
-  .replace(/<div class="fa-shell-club">[\s\S]*?<\/div>/,'<div class="fa-shell-club" data-shell-context><strong>Football Conductor</strong></div>')
+  .replace(/<div class="fa-shell-club">[\s\S]*?<\/div>/,'<div class="fa-shell-club" data-shell-context></div>')
   .replace(/<div class="fa-shell-time"([\s\S]*?)<\/div>/,'<a id="app-nav-calendar" href="/calendar" class="fa-shell-time"'+(calendarActive?' aria-current="page"':'')+'$1</a>')
   .replace(/<div class="fa-shell-primary">[\s\S]*?<\/div>/,'<div class="fa-shell-primary">'+account.replace('data-nav01-profile>Profile','data-shell-account>Account')+'</div>')
   .replace('</header>','<script src="/assets/role-navigation.js"></script></header>');
