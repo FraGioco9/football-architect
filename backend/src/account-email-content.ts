@@ -5,11 +5,11 @@
 export type AccountEmailPurpose='verify_email'|'reset_password';
 export type AccountEmailLocale='en'|'de'|'es'|'fr'|'it';
 const copy:Record<AccountEmailLocale,Record<AccountEmailPurpose,{subject:string;action:string;detail:string}>>={
- en:{verify_email:{subject:'Verify your Football Architect email',action:'Verify email',detail:'This link expires in 24 hours.'},reset_password:{subject:'Reset your Football Architect password',action:'Reset password',detail:'This link expires in 30 minutes.'}},
- de:{verify_email:{subject:'Football Architect: E-Mail bestätigen',action:'E-Mail bestätigen',detail:'Dieser Link ist 24 Stunden gültig.'},reset_password:{subject:'Football Architect: Passwort zurücksetzen',action:'Passwort zurücksetzen',detail:'Dieser Link ist 30 Minuten gültig.'}},
- es:{verify_email:{subject:'Verifica tu correo de Football Architect',action:'Verificar correo',detail:'Este enlace caduca en 24 horas.'},reset_password:{subject:'Restablece tu contraseña de Football Architect',action:'Restablecer contraseña',detail:'Este enlace caduca en 30 minutos.'}},
- fr:{verify_email:{subject:'Vérifiez votre adresse e-mail Football Architect',action:"Vérifier l’adresse e-mail",detail:'Ce lien expire dans 24 heures.'},reset_password:{subject:'Réinitialisez votre mot de passe Football Architect',action:'Réinitialiser le mot de passe',detail:'Ce lien expire dans 30 minutes.'}},
- it:{verify_email:{subject:'Verifica la tua email Football Architect',action:'Verifica email',detail:'Questo link scade tra 24 ore.'},reset_password:{subject:'Reimposta la password Football Architect',action:'Reimposta password',detail:'Questo link scade tra 30 minuti.'}}
+ en:{verify_email:{subject:'Verify your Football Conductor email',action:'Verify email',detail:'This link expires in 24 hours.'},reset_password:{subject:'Reset your Football Conductor password',action:'Reset password',detail:'This link expires in 30 minutes.'}},
+ de:{verify_email:{subject:'Football Conductor: E-Mail bestätigen',action:'E-Mail bestätigen',detail:'Dieser Link ist 24 Stunden gültig.'},reset_password:{subject:'Football Conductor: Passwort zurücksetzen',action:'Passwort zurücksetzen',detail:'Dieser Link ist 30 Minuten gültig.'}},
+ es:{verify_email:{subject:'Verifica tu correo de Football Conductor',action:'Verificar correo',detail:'Este enlace caduca en 24 horas.'},reset_password:{subject:'Restablece tu contraseña de Football Conductor',action:'Restablecer contraseña',detail:'Este enlace caduca en 30 minutos.'}},
+ fr:{verify_email:{subject:'Vérifiez votre adresse e-mail Football Conductor',action:"Vérifier l’adresse e-mail",detail:'Ce lien expire dans 24 heures.'},reset_password:{subject:'Réinitialisez votre mot de passe Football Conductor',action:'Réinitialiser le mot de passe',detail:'Ce lien expire dans 30 minutes.'}},
+ it:{verify_email:{subject:'Verifica la tua email Football Conductor',action:'Verifica email',detail:'Questo link scade tra 24 ore.'},reset_password:{subject:'Reimposta la password Football Conductor',action:'Reimposta password',detail:'Questo link scade tra 30 minuti.'}}
 };
 export function buildAccountEmail(purpose:AccountEmailPurpose,locale:AccountEmailLocale,origin:string,token:string){
  if(purpose!=='verify_email'&&purpose!=='reset_password')throw new TypeError('invalid_purpose');

@@ -1,6 +1,6 @@
-# Football Architect
+# Football Conductor
 
-Football Architect is an in-development football-world application with generated, multilingual pages and a Cloudflare Worker/D1 backend. Player account registration/verification/recovery and unified Admin authorization are **implemented in source**, but this is **not yet a complete playable football-management career**. Implemented code does not prove that a hosted Production service or email provider is live. Protected fictional DEV/Debug results must never be treated as approved historical results.
+Football Conductor is an in-development football-world application with generated, multilingual pages and a Cloudflare Worker/D1 backend. Player account registration/verification/recovery and unified Admin authorization are **implemented in source**, but this is **not yet a complete playable football-management career**. Implemented code does not prove that a hosted Production service or email provider is live. Protected fictional DEV/Debug results must never be treated as approved historical results.
 
 ## Implemented world and interface
 
