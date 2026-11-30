@@ -620,3 +620,16 @@ test('revoked post-write events authority clears Admin permissions and data',asy
  assert.equal(c.state().message,'signedOut');
  assert.deepEqual(paths,['/api/admin/seasons/prepare','/api/admin/seasons/events']);
 });
+
+test('future season commands require exact target and current authority',()=>{
+ const closed={...world,seasonNumber:49,day:56,phase:'closed',revision:99};
+ const hash='a'.repeat(64);
+ const ev={worldGeneration:closed.generation,worldRevision:closed.revision,mode:'sporting',closure:{archived:true,days:56,ties:54},rows:[{id:'season:close',status:'completed',day:56,order:8001},{id:'season:next-prepare',status:'scheduled',day:56,order:8002}]};
+ const proposal={worldGeneration:closed.generation,worldRevision:closed.revision,snapshot:{snapshotHash:hash},approval:{snapshotHash:hash},activation:{targetSeason:50,ready:true}};
+ assert.equal(canRunCommand('nextPrepare',closed,ev,proposal),true);
+ assert.equal(canRunCommand('nextPrepare',closed,ev,{...proposal,activation:{targetSeason:51,ready:true}}),false);
+ assert.equal(canRunCommand('nextPrepare',closed,ev,{...proposal,activation:{targetSeason:50,ready:false}}),false);
+ assert.equal(canRunCommand('nextPrepare',closed,ev,{...proposal,worldRevision:98}),false);
+ const preparing={...closed,seasonNumber:50,day:0,phase:'preparing'};
+ assert.equal(canRunCommand('initialize',preparing,{...ev,mode:'legacy',calendarReady:false,rows:[]}),true);
+});

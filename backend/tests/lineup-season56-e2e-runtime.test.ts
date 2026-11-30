@@ -809,7 +809,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  // authority. The funded-world gate must reject before any transition.
  const beforeThird=world;
  const thirdCommand=command(),thirdKey='lineup-season3-prepare-0001';
- const priorPlayerRows=(await db.prepare("SELECT id,entry_season,payload_json FROM generated_players ORDER BY id").all<{id:number;entry_season:number;payload_json:string}>()).results;
+ const priorPlayerRows=(await lifecycleDb.prepare("SELECT id,entry_season,payload_json FROM generated_players ORDER BY id").all<{id:number;entry_season:number;payload_json:string}>()).results;
  const priorThirdClaims=(await db.prepare("SELECT * FROM payroll_claims ORDER BY id").all()).results;
  await expect(prepareQualifiedSeason(db,session,thirdCommand,thirdKey,now)).rejects.toMatchObject({code:'reward_budget_invalid'});
  expect(await readWorld(db)).toEqual(beforeThird);
@@ -820,7 +820,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  world=third.world;
  expect(world).toMatchObject({seasonNumber:3,day:0,phase:'preparing'});
  expect(await db.prepare("SELECT closed_tick,close_reason FROM player_signed_contracts WHERE id=?").bind(carryover.id).first()).toEqual({closed_tick:112,close_reason:'expiry'});
- const aged=(await db.prepare("SELECT id,entry_season,payload_json FROM generated_players ORDER BY id").all<{id:number;entry_season:number;payload_json:string}>()).results;
+ const aged=(await lifecycleDb.prepare("SELECT id,entry_season,payload_json FROM generated_players ORDER BY id").all<{id:number;entry_season:number;payload_json:string}>()).results;
  expect(aged.map(row=>({...row,payload_json:JSON.parse(row.payload_json)}))).toEqual(priorPlayerRows.map(row=>{
   const p=JSON.parse(row.payload_json);
   if(p.career_status==='active'&&row.entry_season<=2){p.age++;if(p.age>=p.retirement_age)p.career_status='retired';}

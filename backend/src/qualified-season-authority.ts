@@ -16,6 +16,9 @@ import {canonicalHash,snapshotHashes,validateApprovedSnapshot,type ApprovedSnaps
 import {serverCanonicalCatalogue} from './approved-season-one.ts';
 import {verifyLineupSeasonArchiveV1} from './lineup-season-archive-proof.ts';
 import {membershipCandidateFromProgression} from './domain/qualification/next-season-membership.ts';
+import {proposeHolderAllocation} from './domain/qualification/international-holder-allocation-proposal.ts';
+import {buildQualificationReviewPacket} from './domain/qualification/qualification-review-packet.ts';
+import {rewardCalendarEnrollment} from './reward-calendar-gate.ts';
 import {reviewInternationalHolders} from './domain/qualification/international-holder-review.ts';
 import {buildQualifiedSeasonSnapshot} from './season-two-snapshot.ts';
 import {readClosedSeasonHistory} from './season-archive-read.ts';
@@ -142,10 +145,11 @@ export async function readQualifiedSeasonCandidate(db:Database){
  const closed=await readClosedSeasonHistory(db,world.seasonNumber);
  if(closed.archiveHash!==proof.archiveHash||await canonicalHash(closed.summary)!==proof.summaryHash)return invalid();
  const candidate=membershipCandidateFromProgression(proof.history.progression);
- const snapshot=await buildQualifiedSeasonSnapshot(proof.archiveHash,candidate,reviewInternationalHolders(proof.history.progression,candidate));
+ const holderReview=reviewInternationalHolders(proof.history.progression,candidate);
+ const snapshot=await buildQualifiedSeasonSnapshot(proof.archiveHash,candidate,holderReview);
  if(snapshot.season!==world.seasonNumber+1)return invalid();
  if(!sameWorld(await readWorld(db),world))return stale();
- return {world,proof,snapshot};
+ return {world,proof,snapshot,candidate,holderReview};
 }
 /** Protected server primitive, not wired to live activation or a new route.
  * The caller must enforce existing Origin/CSRF and owner authorization.
@@ -184,4 +188,27 @@ export async function approveQualifiedSeasonSnapshot(db:Database,session:AdminSe
   if(!sameWorld(await readWorld(db),world))return stale();
   throw new ApiError(503,'qualification_unavailable');
  }
+}
+
+/** Same allowlisted review packet as S2; never expose proof internals. */
+export async function readQualifiedSeasonReview(db:Database){
+ const {world,proof,snapshot,candidate,holderReview}=await readQualifiedSeasonCandidate(db);
+ const holderProposal=proposeHolderAllocation(candidate,holderReview);
+ const review=await buildQualificationReviewPacket(proof.archiveHash,candidate,holderReview);
+ const row=await db.prepare('SELECT snapshot_hash,approved_at FROM season_membership_approvals WHERE generation=? AND target_season=?').bind(world.generation,snapshot.season).first<{snapshot_hash:string;approved_at:number}>();
+ if(row){
+  const authority=await loadQualifiedSeasonPreparationAuthority(db,world);
+  if(authority.snapshotHash!==snapshot.snapshotHash||row.snapshot_hash!==snapshot.snapshotHash)return invalid();
+ }
+ const prior=await db.prepare("SELECT COUNT(*) AS n FROM season_admin_events WHERE season_number=? AND kind='settle-rewards'").bind(world.seasonNumber).first<{n:number}>();
+ if(!prior||![0,2].includes(prior.n))return invalid();
+ const reasons:string[]=row?[]:['next-season-owner-approval-required'];
+ try{
+  const enrollment=await rewardCalendarEnrollment(db,{...world,seasonNumber:snapshot.season,day:0,phase:'preparing'});
+  if(prior.n===2&&!enrollment.enrolled)reasons.push('reward_budget_invalid');
+ }catch(error){if(error instanceof ApiError&&error.code==='reward_budget_invalid')reasons.push(error.code);else throw error;}
+ if(!sameWorld(await readWorld(db),world))return stale();
+ return {world,activation:{targetSeason:snapshot.season,ready:reasons.length===0,blockingReasons:reasons},
+  sourceArchiveHash:proof.archiveHash,candidate,holderReview,holderProposal,snapshot,review,
+  approval:row?{snapshotHash:row.snapshot_hash,approvedAt:row.approved_at}:null,requiresOwnerQualificationReview:!row};
 }
