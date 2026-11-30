@@ -100,6 +100,24 @@ try{
   await select.selectOption('Default');
   assert.equal(await page.locator('[data-future-nav]').count(),0);
  });
+ await visit(profiles[6],'/settings',async page=>{
+  await page.locator('.fa-dev-widget-button').click();
+  const select=page.locator('[data-dev-control="navigation-preview"]'),distinct=page.locator('[data-dev-control="navigation-distinct-coach"]');
+  assert.equal(await distinct.isVisible(),false);
+  await select.selectOption('President');
+  assert.equal(await distinct.isVisible(),true);
+  await distinct.check();
+  const style=await page.evaluate(()=>{
+   const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-control="navigation-preview"]'),canonical=document.querySelector('#site-language');
+   const p=panel.getBoundingClientRect(),s=select.getBoundingClientRect(),a=getComputedStyle(select),b=getComputedStyle(canonical);
+   return {overflow:panel.scrollWidth-panel.clientWidth,within:s.left>=p.left&&s.right<=p.right,height:s.height,radius:a.borderRadius,canonicalRadius:b.borderRadius,background:a.backgroundColor,canonicalBackground:b.backgroundColor};
+  });
+  assert.ok(style.overflow<=1&&style.within&&style.height>=43.9&&style.radius===style.canonicalRadius&&style.background===style.canonicalBackground,JSON.stringify(style));
+  mkdirSync("int24-browser-artifacts",{recursive:true});
+  await page.screenshot({path:"int24-browser-artifacts/debug-settings-"+engine+"-1440-dark.png"});
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.fa-dev-widget-button').getAttribute('aria-expanded'),'false');
+ });
  await verifyMatchesDirectory(browser);
  await verifyPlayerMatchesNetwork(browser,{engine});
  if(engine==='webkit')checks.push({scope:'Competition player Stats',cases:await verifyCompetitionPlayerStats(browser,{engine})});

@@ -635,7 +635,8 @@ test("DEV-MATCHDAYS-STYLE: numeric input occupies the former slider output posit
  assert.ok(widget.includes("@keyframes fa-dev-panel-in"));
  assert.ok(widget.includes("prefers-reduced-motion:reduce"));
  assert.ok(widget.includes("input[type=number]::-webkit-inner-spin-button"));
- assert.ok(widget.includes("var(--surface-raised"));
+ for(const token of ["--surface","--border","--line","--fa-radius-control","--fa-radius-panel","--fa-control-height-regular","--fa-field-hover-bg","--fa-dropdown-shadow"])assert.ok(widget.includes("var("+token+")"),token);
+ assert.ok(widget.includes(".fa-dev-widget-option[hidden]{display:none!important}"),"conditional rows stay hidden");
 });
 
 
