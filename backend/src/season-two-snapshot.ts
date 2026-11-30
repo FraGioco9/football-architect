@@ -9,8 +9,8 @@ import type {HolderReview} from './domain/qualification/international-holder-rev
 import {proposeHolderAllocation} from './domain/qualification/international-holder-allocation-proposal.ts';
 const invalid=():never=>{throw new ApiError(422,'qualification_evidence_invalid')};
 const countries=['IT','ENG','ES','DE','FR','PT','NL','BR'] as const;
-export async function buildSeasonTwoSnapshot(sourceArchiveHash:string,candidate:NextSeasonMembership,holders:readonly HolderReview[]){
- if(!/^[a-f0-9]{64}$/.test(sourceArchiveHash)||candidate.season!==2||candidate.status!=='provisional-results-derived')return invalid();
+export async function buildQualifiedSeasonSnapshot(sourceArchiveHash:string,candidate:NextSeasonMembership,holders:readonly HolderReview[]){
+ if(!/^[a-f0-9]{64}$/.test(sourceArchiveHash)||(!Number.isSafeInteger(candidate.season)||candidate.season<2)||candidate.status!=='provisional-results-derived')return invalid();
  const allocation=proposeHolderAllocation(candidate,holders);
  const international=new Map<string,readonly string[]>(allocation.bindings.map(b=>[b.competitionId,b.clubIds]));
  const expected=[...countries.flatMap(c=>[c+'-1',c+'-2']),'int-1','int-2'];
@@ -31,7 +31,14 @@ export async function buildSeasonTwoSnapshot(sourceArchiveHash:string,candidate:
  }
  const cups=bindings.filter(b=>b.competitionId.startsWith('int-'));
  if(new Set(cups.flatMap(b=>b.clubIds)).size!==48||holders.some(h=>!cups.find(b=>b.competitionId===h.competitionId)?.clubIds.includes(h.championClubId)))return invalid();
- const snapshot={schemaVersion:1 as const,season:2 as const,sourceSeason:1 as const,sourceArchiveHash,
+ const snapshot={schemaVersion:1 as const,season:candidate.season,sourceSeason:candidate.season-1,sourceArchiveHash,
   policyId:'int24ChampionAwareV1' as const,bindings:Object.freeze(bindings)};
  return Object.freeze({...snapshot,snapshotHash:await canonicalHash(snapshot),status:'awaiting-season-snapshot-approval' as const,readyForActivation:false as const});
+}
+
+/** Compatibility wrapper: Season 2 keeps its exact existing manifest bytes/hash. */
+export async function buildSeasonTwoSnapshot(sourceArchiveHash:string,candidate:NextSeasonMembership,holders:readonly HolderReview[]){
+ if(candidate.season!==2)return invalid();
+ const snapshot=await buildQualifiedSeasonSnapshot(sourceArchiveHash,candidate,holders);
+ return Object.freeze({...snapshot,season:2 as const,sourceSeason:1 as const});
 }

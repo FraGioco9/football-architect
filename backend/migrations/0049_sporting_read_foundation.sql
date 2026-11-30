@@ -1,0 +1,91 @@
+-- #841: additive evidence foundation. No remote activation or automatic backfill.
+-- Legacy Season 1 manifest and season_two_approvals are preserved unchanged.
+CREATE TABLE season_membership_approvals (
+ generation TEXT NOT NULL CHECK(length(generation)=36),
+ target_season INTEGER NOT NULL CHECK(target_season>=3),
+ source_archive_hash TEXT NOT NULL CHECK(length(source_archive_hash)=64 AND source_archive_hash NOT GLOB '*[^0-9a-f]*'),
+ snapshot_hash TEXT NOT NULL CHECK(length(snapshot_hash)=64 AND snapshot_hash NOT GLOB '*[^0-9a-f]*'),
+ snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json) AND json_type(snapshot_json)='object'
+  AND json_extract(snapshot_json,'$.season') IS target_season
+  AND json_extract(snapshot_json,'$.sourceSeason') IS target_season-1
+  AND json_extract(snapshot_json,'$.sourceArchiveHash') IS source_archive_hash),
+ approved_by TEXT NOT NULL REFERENCES admin_accounts(id),
+ approved_at INTEGER NOT NULL CHECK(approved_at>0),
+ PRIMARY KEY(generation,target_season)
+);
+-- Necessary database guard, not a substitute for independently verifying the
+-- previous season and owner-approved qualification manifest in the writer.
+CREATE TRIGGER season_membership_approval_source BEFORE INSERT ON season_membership_approvals
+WHEN NOT EXISTS (
+ SELECT 1 FROM world_state w JOIN season_archives a
+ ON a.generation=w.generation AND a.season_number=w.season_number
+ JOIN season_archive_summaries s ON s.season_number=a.season_number
+ AND s.generation=a.generation AND s.archive_hash=a.archive_hash
+ JOIN season_admin_events e ON e.season_number=a.season_number
+ AND e.event_id='season:close' AND e.kind='close-season' AND e.status='completed'
+ AND e.receipt_hash=a.archive_hash
+ WHERE w.id=1 AND w.generation=NEW.generation AND w.season_number=NEW.target_season-1
+ AND w.phase='closed' AND w.day=56 AND a.archive_hash=NEW.source_archive_hash
+)
+BEGIN SELECT RAISE(ABORT,'season approval source not closed'); END;
+CREATE TRIGGER season_membership_approval_immutable BEFORE UPDATE ON season_membership_approvals
+BEGIN SELECT RAISE(ABORT,'season approval immutable'); END;
+CREATE TRIGGER season_membership_approval_reset_only BEFORE DELETE ON season_membership_approvals
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'season approval reset only'); END;
+
+-- Derived navigation index ONLY: no duplicate scores, ratings or player totals.
+-- Future writes populate it in the same transaction as the immutable receipt.
+-- Existing receipts are intentionally not backfilled by this migration; no
+-- reader may assume complete coverage until bounded reconciliation is added.
+CREATE TABLE player_match_receipt_lookup (
+ generation TEXT NOT NULL CHECK(length(generation)=36),
+ player_id INTEGER NOT NULL CHECK(player_id>0),
+ season_number INTEGER NOT NULL CHECK(season_number>0),
+ day INTEGER NOT NULL CHECK(day BETWEEN 1 AND 56),
+ public_match_id INTEGER NOT NULL REFERENCES match_lineup_result_receipts(public_match_id) ON DELETE CASCADE,
+ competition_id TEXT NOT NULL,
+ PRIMARY KEY(generation,player_id,season_number,day,public_match_id)
+);
+CREATE INDEX player_match_receipt_lookup_by_match ON player_match_receipt_lookup(public_match_id);
+CREATE INDEX player_match_receipt_lookup_by_competition
+ ON player_match_receipt_lookup(generation,player_id,competition_id,season_number,day,public_match_id);
+CREATE TRIGGER player_match_receipt_lookup_source BEFORE INSERT ON player_match_receipt_lookup
+WHEN NOT EXISTS (
+ SELECT 1 FROM match_lineup_result_receipts r, json_each(r.receipt_json,'$.result.home.appearances') p
+ WHERE r.public_match_id=NEW.public_match_id AND r.generation=NEW.generation
+ AND r.season_number=NEW.season_number AND r.day=NEW.day
+ AND json_extract(r.receipt_json,'$.fixture.competitionId')=NEW.competition_id
+ AND json_extract(r.receipt_json,'$.result.home.kind')='real_xi'
+ AND json_extract(p.value,'$.playerId') IS NEW.player_id
+ UNION ALL
+ SELECT 1 FROM match_lineup_result_receipts r, json_each(r.receipt_json,'$.result.away.appearances') p
+ WHERE r.public_match_id=NEW.public_match_id AND r.generation=NEW.generation
+ AND r.season_number=NEW.season_number AND r.day=NEW.day
+ AND json_extract(r.receipt_json,'$.fixture.competitionId')=NEW.competition_id
+ AND json_extract(r.receipt_json,'$.result.away.kind')='real_xi'
+ AND json_extract(p.value,'$.playerId') IS NEW.player_id
+)
+BEGIN SELECT RAISE(ABORT,'lookup must match frozen appearance'); END;
+CREATE TRIGGER player_match_receipt_lookup_immutable BEFORE UPDATE ON player_match_receipt_lookup
+BEGIN SELECT RAISE(ABORT,'lookup immutable'); END;
+CREATE TRIGGER player_match_receipt_lookup_reset_only BEFORE DELETE ON player_match_receipt_lookup
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'lookup reset only'); END;
+CREATE TRIGGER index_frozen_player_appearances AFTER INSERT ON match_lineup_result_receipts
+BEGIN
+ INSERT INTO player_match_receipt_lookup(generation,player_id,season_number,day,public_match_id,competition_id)
+ SELECT NEW.generation,json_extract(p.value,'$.playerId'),NEW.season_number,NEW.day,NEW.public_match_id,
+ json_extract(NEW.receipt_json,'$.fixture.competitionId')
+ FROM json_each(NEW.receipt_json,'$.result.home.appearances') p
+ WHERE json_extract(NEW.receipt_json,'$.result.home.kind')='real_xi'
+ UNION ALL
+ SELECT NEW.generation,json_extract(p.value,'$.playerId'),NEW.season_number,NEW.day,NEW.public_match_id,
+ json_extract(NEW.receipt_json,'$.fixture.competitionId')
+ FROM json_each(NEW.receipt_json,'$.result.away.appearances') p
+ WHERE json_extract(NEW.receipt_json,'$.result.away.kind')='real_xi';
+END;
