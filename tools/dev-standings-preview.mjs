@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { networkInterfaces } from "node:os";
 import { isAllowlistedPublicPath, publicRequestFile } from "./publication-guard.mjs";
 import { approvedPortraitPaths } from "./portrait-release-gate.mjs";
+import {clubCrestAssets} from "./club-crest-assets.mjs";
 import { DEBUG_MODE_BOOTSTRAP, DEBUG_FIRST_PAINT, DEBUG_SEASONS, DEBUG_SEASON_BOOTSTRAP, CLUB_SUMMARY_INJECTION } from "./dev-preview-artifact.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -351,6 +352,15 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         if(!devPreview)return reject(res,404);
         if(raw==="/__fa_dev__/navigation-preview.js"&&(!subdomains||!isLoopback(remote)||req.headers.host!=="app.localhost:2000"))return reject(res,404);
         body = await safeFile(HERE, virtual);
+        if(raw==="/__fa_dev__/navigation-preview.js"){
+          const clubs=JSON.parse((await safeFile(root,"data/clubs.json")).toString("utf8"));
+          const {catalog:crests}=clubCrestAssets(root);
+          const catalogue=clubs.map(club=>{
+            const id=club.countryId+"-"+club.clubId;
+            return {id,country:club.countryId,name:club.primaryName,path:"/clubs/"+club.countryId.toLowerCase()+"/"+club.clubId,crest:crests[id]?"/"+crests[id]:null,primaryColor:club.primaryColor,secondaryColor:club.secondaryColor};
+          });
+          body=Buffer.concat([Buffer.from("window.faDevNavigationCatalogue="+JSON.stringify(catalogue)+";\n","utf8"),body]);
+        }
         type = TYPES[".mjs"];
       } else {
         const appHost = subdomains && req.headers.host === "app.localhost:2000";

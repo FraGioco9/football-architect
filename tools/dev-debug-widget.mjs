@@ -192,11 +192,20 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
    trigger.append(value);trigger.insertAdjacentHTML("beforeend",'<svg class="language-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>');
    const menu=element("div","language-menu fa-dev-dropdown-menu");menu.id="fa-dev-"+control.id+"-options";menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-labelledby",label.id);
    trigger.setAttribute("role","combobox");trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");trigger.setAttribute("aria-controls",menu.id);trigger.setAttribute("aria-labelledby",label.id+" "+value.id);
-   const options=[];
-   for(const option of control.options||[]){
-    const text=control.optionLabel?.(option)??String(option),item=element("option","",text);item.value=String(option);select.append(item);
-    const choice=element("div","language-option",text);choice.id=menu.id+"-"+options.length;choice.dataset.value=item.value;choice.setAttribute("role","option");choice.setAttribute("aria-selected","false");menu.append(choice);options.push(choice);
+   const options=[];let signature="";
+   function rebuild(){
+    const values=typeof control.options==="function"?control.options():control.options||[];
+    const next=JSON.stringify(values);if(next===signature)return;
+    signature=next;options.length=0;select.replaceChildren();menu.replaceChildren();
+    for(const option of values){
+     const text=control.optionLabel?.(option)??String(option),item=element("option","",text);item.value=String(option);select.append(item);
+     const choice=element("div","language-option",text);choice.id=menu.id+"-"+options.length;choice.dataset.value=item.value;choice.setAttribute("role","option");choice.setAttribute("aria-selected","false");menu.append(choice);
+     const i=options.length;options.push(choice);
+     choice.addEventListener("click",()=>choose(choice));
+     choice.addEventListener("pointermove",()=>{if(!menu.hidden){active=i;updateActive()}});
+    }
    }
+   rebuild();
    select.value=String(typeof control.value==="function"?control.value():control.value);select.dataset.previous=select.value;
    let active=0;
    function paint(){
@@ -228,7 +237,11 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
    function choose(choice){
     select.value=choice.dataset.value;paint();close(true);select.dispatchEvent(new Event("change",{bubbles:true}));
    }
-   const entry={close,paint,contains:node=>wrap.contains(node)||menu.contains(node)};
+   const entry={close,paint,refresh(){
+    rebuild();
+    if(control.id.startsWith("navigation-")&&typeof control.value==="function"){select.value=String(control.value());select.dataset.previous=select.value}
+    paint();
+   },contains:node=>wrap.contains(node)||menu.contains(node)};
    dropdowns.set(control.id,entry);
    trigger.addEventListener("click",()=>menu.hidden?open():close());
    trigger.addEventListener("keydown",event=>{
@@ -241,10 +254,6 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
     }else if(key==="Escape"&&!menu.hidden){event.preventDefault();event.stopPropagation();close(true)}
     else if(key==="Tab")close();
    });
-   for(const [i,choice] of options.entries()){
-    choice.addEventListener("click",()=>choose(choice));
-    choice.addEventListener("pointermove",()=>{if(!menu.hidden){active=i;updateActive()}});
-   }
    select.addEventListener("change",async()=>{
     const previous=select.dataset.previous;select.disabled=true;trigger.disabled=true;
     try{if(await control.onChange(control.stringValue?select.value:Number(select.value))===false)select.value=previous;else select.dataset.previous=select.value}
@@ -274,7 +283,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
   target.append(row);
  }
  root.syncVisibility=()=>{for(const control of controls){const row=panel.querySelector(`[data-dev-control-row="${control.id}"]`);if(row){row.hidden=typeof control.visible==="function"?!control.visible():control.visible===false;const disabled=typeof control.disabled==="function"?control.disabled():control.disabled===true;row.dataset.disabled=String(disabled);if(control.disabled!==undefined)for(const input of row.querySelectorAll("input,button,select"))input.disabled=disabled}}};
- function syncVisibility(){root.syncVisibility();for(const dropdown of dropdowns.values())dropdown.paint()}
+ function syncVisibility(){root.syncVisibility();for(const dropdown of dropdowns.values())dropdown.refresh()}
  for(const details of sections.values())if(details.children.length>1)panel.append(details);
  syncVisibility();
  const backdrop=element("div","fa-dev-widget-backdrop");backdrop.hidden=true;

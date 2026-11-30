@@ -67,3 +67,24 @@ html[data-theme="light"] .fa-shell-topbar[data-club-colors]{
  background:linear-gradient(110deg,color-mix(in srgb,var(--club-primary) 14%,var(--surface)),color-mix(in srgb,var(--club-secondary) 12%,var(--surface)));
  border-bottom-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))
 }
+
+/* The managed club palette covers both persistent shell surfaces and the mobile drawer.
+   Keep the same text palette and neutral body; only the chrome is personalized. */
+html .fa-shell-sidebar[data-club-colors]{
+ background:linear-gradient(165deg,color-mix(in srgb,var(--club-primary) 16%,var(--surface)),color-mix(in srgb,var(--club-secondary) 28%,var(--surface)));
+ border-right-color:color-mix(in srgb,var(--club-secondary) 42%,var(--border))
+}
+html[data-theme="light"] .fa-shell-sidebar[data-club-colors]{
+ background:linear-gradient(165deg,color-mix(in srgb,var(--club-primary) 14%,var(--surface)),color-mix(in srgb,var(--club-secondary) 12%,var(--surface)));
+ border-right-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))
+}
+.fa-shell-sidebar[data-club-colors] :is(.fa-shell-sidebar-head,.fa-shell-nav-secondary){border-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))}
+html .fa-shell-sidebar[data-club-colors] :is(.fa-shell-link:not([aria-disabled=true]),.nav01-children a):hover{background:color-mix(in srgb,var(--club-primary) 14%,var(--surface));color:var(--text)!important}
+html .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-active{
+ background:linear-gradient(90deg,color-mix(in srgb,var(--club-primary) 26%,var(--surface)),color-mix(in srgb,var(--club-secondary) 26%,var(--surface)));
+ border-color:color-mix(in srgb,var(--club-secondary) 45%,var(--border));color:var(--text)!important;box-shadow:none
+}
+html[data-theme="light"] .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-active{
+ background:linear-gradient(90deg,color-mix(in srgb,var(--club-primary) 16%,var(--surface)),color-mix(in srgb,var(--club-secondary) 16%,var(--surface)))
+}
+.shell-club-crest-fallback{display:block;flex:0 0 28px;width:28px;height:28px;background:var(--surface);border:1px solid var(--border);border-radius:50%}

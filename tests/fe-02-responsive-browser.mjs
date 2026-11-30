@@ -83,12 +83,13 @@ try{
    await choose(mode);
    const measured=await page.evaluate(()=>{
     const rect=node=>{const r=node.getBoundingClientRect();return [r.x,r.width]};
-    const topbar=document.querySelector('.fa-shell-topbar'),world=document.querySelector('[aria-labelledby="app-nav-world-title"]'),club=document.querySelector('[data-shell-club-menu]');
-    return {search:rect(document.querySelector('.fa-shell-search')),account:rect(document.querySelector('#app-nav-profile')),order:world.nextElementSibling===club,colors:topbar.hasAttribute('data-club-colors'),primary:topbar.style.getPropertyValue('--club-primary'),secondary:topbar.style.getPropertyValue('--club-secondary'),icons:[...club.querySelectorAll('.fa-shell-link svg')].map(e=>e.innerHTML)};
+    const topbar=document.querySelector('.fa-shell-topbar'),sidebar=document.querySelector('.fa-shell-sidebar'),world=document.querySelector('[aria-labelledby="app-nav-world-title"]'),club=document.querySelector('[data-shell-club-menu]');
+    return {search:rect(document.querySelector('.fa-shell-search')),account:rect(document.querySelector('#app-nav-profile')),order:world.nextElementSibling===club,colors:topbar.hasAttribute('data-club-colors'),sidebarColors:sidebar.hasAttribute('data-club-colors'),primary:topbar.style.getPropertyValue('--club-primary'),secondary:topbar.style.getPropertyValue('--club-secondary'),icons:[...club.querySelectorAll('.fa-shell-link svg')].map(e=>e.innerHTML)};
    });
    baseline??={search:measured.search,account:measured.account};
    assert.deepEqual({search:measured.search,account:measured.account},baseline,mode+' stable topbar');
-   assert.equal(measured.order,true);assert.equal(measured.colors,/President|Coach/.test(mode));
+   assert.equal(measured.order,true);assert.equal(measured.colors,/President|Coach/.test(mode));assert.equal(measured.sidebarColors,measured.colors);
+   assert.equal(await page.locator('[data-dev-dropdown=navigation-team]').isVisible(),measured.colors);
    if(measured.colors){assert.equal(measured.primary,'#FFFFFF');assert.equal(measured.secondary,'#003953');assert.equal(new Set(measured.icons).size,measured.icons.length)}
    const items=page.locator('[data-shell-club-menu] .fa-shell-link');
    const president=mode.includes('President'),coach=mode.includes('Coach');
@@ -99,11 +100,32 @@ try{
    }
   }
   await choose('President + Coach');
+  const pick=async (id,value)=>{
+   await page.locator('[data-dev-dropdown='+id+']').click();
+   await page.locator('#fa-dev-'+id+'-options [data-value='+JSON.stringify(value)+']').click();
+   await page.waitForFunction(id=>!document.querySelector('[data-dev-dropdown='+id+']').disabled,id);
+  };
+  assert.equal(await page.locator('[data-dev-control=navigation-country] option').count(),8);
+  assert.equal(await page.locator('[data-dev-control=navigation-team] option').count(),40);
+  await pick('navigation-country','BR');
+  assert.equal(await page.locator('[data-dev-control=navigation-team] option').count(),40);
+  await pick('navigation-team','BR-1');
+  const palette=await page.evaluate(()=>[...document.querySelectorAll('.fa-shell-topbar,.fa-shell-sidebar')].map(e=>[e.style.getPropertyValue('--club-primary'),e.style.getPropertyValue('--club-secondary'),getComputedStyle(e).backgroundImage]));
+  for(const [primary,secondary,bg] of palette){assert.equal(primary,'#9B2E35');assert.equal(secondary,'#181818');assert.match(bg,/linear-gradient/)}
+  assert.equal(await page.locator('[data-shell-context] strong').textContent(),'EC Bixiga');
+  assert.equal(await page.locator('[data-shell-item=roster]').getAttribute('href'),'/clubs/br/1/roster');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('.fa-dev-widget-button').click();
+  assert.equal(await page.locator('[data-dev-control=navigation-team]').inputValue(),'BR-1');
+  assert.equal(await page.locator('[data-shell-context] strong').textContent(),'EC Bixiga');
+  await pick('navigation-country','IT');await pick('navigation-team','IT-3');
   // Compare identical idle states, not the last clicked/hovered control against
   // an untouched language selector. The previous exact-head FE-02 failure
   // reported the canonical light hover colour (#EAF2ED) versus white.
+  await page.locator('.fa-dev-widget-title').click();
   await page.mouse.move(0,0);
   await page.evaluate(()=>document.activeElement?.blur());
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-dev-dropdown=navigation-preview]')).backgroundColor===getComputedStyle(document.querySelector('#site-language')).backgroundColor);
   const geometry=await page.evaluate(()=>{
    const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-dropdown="navigation-preview"]');
    const p=panel.getBoundingClientRect(),s=select.getBoundingClientRect(),style=getComputedStyle(select),canonical=getComputedStyle(document.querySelector('#site-language'));
@@ -122,6 +144,9 @@ try{
   await page.locator('.fa-dev-widget-close').click();
   await page.locator('.fa-dev-widget-panel').waitFor({state:'hidden'});
   await page.screenshot({path:"int24-browser-artifacts/role-shell-"+engine+"-390-light.png"});
+  await page.locator('#shell-menu').click();
+  await page.screenshot({path:"int24-browser-artifacts/role-sidebar-"+engine+"-390-light.png"});
+  await page.keyboard.press('Escape');
   await page.locator('.fa-dev-widget-button').click();
   await choose('Default');
   assert.equal(await page.locator('[data-future-nav]').count(),0);
@@ -138,8 +163,10 @@ try{
   assert.deepEqual(await page.locator('#app-nav-profile').boundingBox(),accountBefore);
   assert.equal(await distinct.isVisible(),true);
   await distinct.check();
+  await page.locator('.fa-dev-widget-title').click();
   await page.mouse.move(0,0);
   await page.evaluate(()=>document.activeElement?.blur());
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-dev-dropdown=navigation-preview]')).backgroundColor===getComputedStyle(document.querySelector('#site-language')).backgroundColor);
   const style=await page.evaluate(()=>{
    const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-dropdown="navigation-preview"]'),canonical=document.querySelector('#site-language');
    const p=panel.getBoundingClientRect(),s=select.getBoundingClientRect(),a=getComputedStyle(select),b=getComputedStyle(canonical);

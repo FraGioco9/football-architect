@@ -1,5 +1,9 @@
 // Served only by the loopback development shell. Fixture state never enters a session.
 (()=>{
+ const catalogue=window.faDevNavigationCatalogue||[];delete window.faDevNavigationCatalogue;
+ const byId=new Map(catalogue.map(club=>[club.id,club]));
+ const countries=[...new Set(catalogue.map(club=>club.country))].sort();
+ const defaultTeam=byId.has('IT-3')?'IT-3':catalogue[0]?.id;
  const options=['Default','Guest','No club','President','Coach','President + Coach'];
  const translations={
   en:['Navigation preview','Distinct human Coach','Default','Guest','No club','President','Coach'],
@@ -11,23 +15,31 @@
  const labels=()=>translations[document.documentElement.lang]||translations.en;
  const modeLabel=value=>value.split(' + ').map(role=>labels()[translations.en.indexOf(role)]).join(' + ');
  const key='fa:dev:navigation-preview';
- let mode='Default',distinct=false;
- try{const saved=JSON.parse(sessionStorage.getItem(key));const restored=({'No roles':'No club',Agent:'No club','President + Agent':'President','Coach + Agent':'Coach','President + Coach + Agent':'President + Coach'})[saved?.mode]||saved?.mode;if(options.includes(restored)){mode=restored;distinct=restored==='President'&&saved.distinct===true}}catch{}
- function change(next,other){
-  mode=options.includes(next)?next:'Default';distinct=other===true;
-  try{if(mode==='Default')sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify({mode,distinct}))}catch{}
+ let mode='Default',distinct=false,team=defaultTeam;
+ const clubMode=()=>mode.includes('President')||mode.includes('Coach');
+ const country=()=>byId.get(team)?.country;
+ const teamOptions=()=>catalogue.filter(club=>club.country===country()).sort((a,b)=>a.name.localeCompare(b.name)).map(club=>club.id);
+ const clubLabels={en:['Country','Team'],de:['Land','Verein'],es:['País','Equipo'],fr:['Pays','Équipe'],it:['Paese','Squadra']};
+ const clubLabel=index=>(clubLabels[document.documentElement.lang]||clubLabels.en)[index];
+ const countryLabel=value=>value==='ENG'?({en:'England',de:'England',es:'Inglaterra',fr:'Angleterre',it:'Inghilterra'}[document.documentElement.lang]||'England'):new Intl.DisplayNames([document.documentElement.lang||'en'],{type:'region'}).of(value);
+ try{const saved=JSON.parse(sessionStorage.getItem(key));const restored=({'No roles':'No club',Agent:'No club','President + Agent':'President','Coach + Agent':'Coach','President + Coach + Agent':'President + Coach'})[saved?.mode]||saved?.mode;if(options.includes(restored)){mode=restored;distinct=restored==='President'&&saved.distinct===true;if(byId.has(saved.team))team=saved.team}}catch{}
+ function change(next,other,nextTeam=team){
+  mode=options.includes(next)?next:'Default';distinct=other===true;if(byId.has(nextTeam))team=nextTeam;
+  try{if(mode==='Default')sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify({mode,distinct,team}))}catch{}
   window.dispatchEvent(new Event('fa:navigation-change'));
  }
  window.faNavigationPreview={
-  reset(){change('Default',false)},
+  reset(){change('Default',false,defaultTeam)},
   current(){
    if(mode==='Default')return null;
    const president=mode.includes('President'),coach=mode.includes('Coach')||(president&&!distinct);
-   const club=(president||coach)?{name:'Subalpina Torino',path:'/clubs/it/3',crest:'/assets/clubs/IT/3/crest.svg',primaryColor:'#FFFFFF',secondaryColor:'#003953'}:null;
+   const club=(president||coach)?byId.get(team)||null:null;
    return {signedIn:mode!=='Guest',president,coach,club};
   },
   controls:[
    {id:'navigation-preview',type:'select',get label(){return labels()[0]},optionLabel:modeLabel,options,value:()=>mode,onChange:value=>change(value,distinct),stringValue:true},
+   {id:'navigation-country',type:'select',get label(){return clubLabel(0)},optionLabel:countryLabel,options:countries,value:country,visible:clubMode,onChange:value=>change(mode,distinct,catalogue.find(club=>club.country===value)?.id),stringValue:true},
+   {id:'navigation-team',type:'select',get label(){return clubLabel(1)},optionLabel:id=>byId.get(id)?.name||id,options:teamOptions,value:()=>team,visible:clubMode,onChange:value=>change(mode,distinct,value),stringValue:true},
    {id:'navigation-distinct-coach',type:'switch',get label(){return labels()[1]},visible:()=>mode==='President',checked:()=>distinct,onChange:value=>change(mode,value)}
   ]
  };

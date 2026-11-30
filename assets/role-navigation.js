@@ -55,16 +55,16 @@
   }}
   const context=doc.querySelector('[data-shell-context]'),clubMenu=sidebar.querySelector('[data-shell-club-menu]');
   const topbar=context?.closest('.fa-shell-topbar');
-  if(topbar){
+  for(const shell of [topbar,sidebar].filter(Boolean)){
    const colors=[v?.club?.primaryColor,v?.club?.secondaryColor];
    const valid=colors.every(color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color));
-   topbar.toggleAttribute('data-club-colors',valid);
-   for(const [i,key] of ['--club-primary','--club-secondary'].entries())valid?topbar.style.setProperty(key,colors[i]):topbar.style.removeProperty(key);
+   shell.toggleAttribute('data-club-colors',valid);
+   for(const [i,key] of ['--club-primary','--club-secondary'].entries())valid?shell.style.setProperty(key,colors[i]):shell.style.removeProperty(key);
   }
   if(context){
    context.replaceChildren();
    const name=doc.createElement('strong');name.textContent=v?.club?.name||'Football Architect';
-   if(v?.club){const link=doc.createElement('a'),crest=new Image(28,28);link.href=v.club.path+'/overview';crest.src=v.club.crest;crest.alt='';link.append(crest,name);context.append(link);}
+   if(v?.club){const link=doc.createElement('a');link.href=v.club.path+'/overview';if(v.club.crest){const crest=new Image(28,28);crest.src=v.club.crest;crest.alt='';link.append(crest)}else{const fallback=doc.createElement('span');fallback.className='shell-club-crest-fallback';fallback.setAttribute('aria-hidden','true');link.append(fallback)}link.append(name);context.append(link);}
    else context.append(name);
   }
   if(clubMenu){
