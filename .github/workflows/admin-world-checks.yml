@@ -95,11 +95,14 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         id: reuse
         uses: actions/github-script@v7
+        env:
+          TRUSTED_ONGOING: ${{ steps.active.outputs.ongoing }}
+          TRUSTED_BACKEND: ${{ steps.active.outputs.backend }}
         with:
           script: |
             if(context.payload.pull_request?.head.repo.full_name!==context.repo.owner+'/'+context.repo.repo)return;
             const {findReusable}=require('./tools/ci-full-evidence.cjs');
-            const run=await findReusable({github,...context.repo,sha:context.payload.pull_request?.head.sha||context.sha,workflow:'admin-world-checks.yml',currentRun:context.runId,prNumber:context.payload.pull_request.number,baseSha:context.payload.pull_request.base.sha});
+            const run=await findReusable({github,...context.repo,sha:context.payload.pull_request?.head.sha||context.sha,workflow:'admin-world-checks.yml',currentRun:context.runId,prNumber:context.payload.pull_request.number,baseSha:context.payload.pull_request.base.sha,decision:{base:context.payload.pull_request.base.sha,head:context.payload.pull_request.head.sha,ongoing:process.env.TRUSTED_ONGOING,backend:process.env.TRUSTED_BACKEND}});
             core.setOutput('run_id',run||'');
             if(run)await core.summary.addRaw('Reused completed FULL evidence on identical HEAD: '+process.env.GITHUB_SERVER_URL+'/'+context.repo.owner+'/'+context.repo.repo+'/actions/runs/'+run).write();
 
