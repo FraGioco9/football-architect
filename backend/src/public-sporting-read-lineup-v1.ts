@@ -657,7 +657,7 @@ async function verifiedPlayerProjection(db:Database,world:WorldV1,playerId:numbe
 /** A retired legacy identity without an authoritative boundary still owns its
  * verified appearances. Do not infer the retirement season from age or last
  * appearance; only label a later zero/unprepared season as uncertain. */
-export function flagUncertainRetirementSeasons<T extends {season:number;status:string;reason:string|null;provenance:unknown;data:unknown}>(seasons:T[],unknownRetirement:boolean){
+export function flagUncertainRetirementSeasons<T extends {season:number;status:string;reason?:string|null;provenance:unknown;data:unknown}>(seasons:T[],unknownRetirement:boolean){
  if(!unknownRetirement)return seasons;
  const total=(row:T)=>(row.data as {total?:{appearances?:number}}|null)?.total?.appearances;
  const latest=seasons.reduce((last,row)=>typeof total(row)==='number'&&total(row)!>0?Math.max(last,row.season):last,0);
@@ -746,8 +746,33 @@ export async function readPublicPlayerMatchesLineupV1(
  }
  const cursorId=parsePlayerMatchCursor(options.cursor,world,options);
  const inventory=await readPlayerSeasonInventory(db,world,bounds);
+ const filter={...bounds,season:options.season,competition:options.competition};
+ const matchesFilter=(item:{season:number;competitionId:string})=>
+  (options.season==='all'||item.season===options.season)&&(options.competition==='all'||item.competitionId===options.competition);
+ const counts=inventory.some(s=>s.indexed)?await readSealedPlayerCounts(db,world,playerId,bounds):[];
+ const availableSeasons=new Set(counts.map(x=>x.season));
+ const availableCompetitions=new Set(counts.map(x=>x.competitionId));
+ let total=counts.filter(matchesFilter).reduce((sum,x)=>sum+x.n,0);
+ let after:MatchBoundary|null=null,cursorVerified=cursorId===null;
+ if(cursorId!==null){
+  after=await resolveSealedMatchBoundary(db,world,playerId,filter,cursorId);
+  cursorVerified=after!==null;
+  if(!after){
+   // Locate a legacy cursor by its immutable receipt identity only. This is
+   // not proof of an appearance; the verified legacy replay below must find
+   // the exact selected player/filter before a page can be returned.
+   after=await db.prepare(`SELECT season_number AS season,day,public_match_id AS id
+    FROM match_lineup_result_receipts WHERE public_match_id=? AND generation=?`)
+    .bind(cursorId,world.generation).first<MatchBoundary>();
+  }
+  if(!after||after.id!==cursorId||!Number.isSafeInteger(after.season)||after.season<bounds.first||after.season>bounds.last||
+    !Number.isSafeInteger(after.day)||after.day<1||after.day>56)throw new ApiError(422,'invalid_public_request');
+ }
+ // Legacy/unattested data still requires canonical replay, but retain only
+ // one season's receipts and at most limit+1 selected appearances globally.
+ // Filters and total are exact over the verified legacy and indexed sources.
  const fallback:VerifiedPlayerMatch[]=[];
- for(const row of inventory.filter(s=>!s.indexed)){
+ for(const row of [...inventory].reverse().filter(s=>!s.indexed)){
   const item=await verifiedPlayerProjection(db,world,playerId,row.season,true);
   if(item.status==='unavailable'){
    await assertOpeningPublished(db);await unchanged(db,world);
@@ -755,27 +780,20 @@ export async function readPublicPlayerMatchesLineupV1(
     filters:{seasons:[],competitions:[]},items:[],nextCursor:null,total:0};
   }
   const data=item.data as {matches?:VerifiedPlayerMatch[]}|null;
-  fallback.push(...(data?.matches??[]));
+  for(const match of data?.matches??[]){
+   availableSeasons.add(match.season);availableCompetitions.add(match.competitionId);
+   if(!matchesFilter(match))continue;
+   total++;
+   const boundary=matchBoundary(match);
+   if(cursorId!==null&&boundary.id===cursorId&&after&&compareMatchBoundary(boundary,after)===0)cursorVerified=true;
+   if(fallback.length<options.limit+1&&(!after||compareMatchBoundary(boundary,after)>0))fallback.push(match);
+  }
  }
- const counts=inventory.some(s=>s.indexed)?await readSealedPlayerCounts(db,world,playerId,bounds):[];
- const optionsAvailable={seasons:[...new Set([...counts.map(x=>x.season),...fallback.map(x=>x.season)])].sort((a,b)=>b-a),
-  competitions:[...new Set([...counts.map(x=>x.competitionId),...fallback.map(x=>x.competitionId)])].sort()};
- const matchesFilter=(item:{season:number;competitionId:string})=>
-  (options.season==='all'||item.season===options.season)&&(options.competition==='all'||item.competitionId===options.competition);
- const selectedFallback=fallback.filter(matchesFilter);
- const total=counts.filter(matchesFilter).reduce((sum,x)=>sum+x.n,selectedFallback.length);
+ if(!cursorVerified)throw new ApiError(422,'invalid_public_request');
  if(!Number.isSafeInteger(total)||total<0)return invalid();
- const filter={...bounds,season:options.season,competition:options.competition};
- let after:MatchBoundary|null=null;
- if(cursorId!==null){
-  const local=selectedFallback.find(x=>Number(x.matchId)===cursorId);
-  after=local?matchBoundary(local):await resolveSealedMatchBoundary(db,world,playerId,filter,cursorId);
-  if(!after||after.id!==cursorId||!Number.isSafeInteger(after.season)||after.season<bounds.first||after.season>bounds.last||!Number.isSafeInteger(after.day)||after.day<1||after.day>56)
-   throw new ApiError(422,'invalid_public_request');
- }
+ const optionsAvailable={seasons:[...availableSeasons].sort((a,b)=>b-a),competitions:[...availableCompetitions].sort()};
  const indexed=counts.some(matchesFilter)?await readSealedPlayerReceiptPage(db,world,playerId,filter,after,options.limit+1):[];
- const candidates=[...selectedFallback.filter(item=>!after||compareMatchBoundary(matchBoundary(item),after)>0),...indexed.map(x=>x.item)]
-  .sort((a,b)=>compareMatchBoundary(matchBoundary(a),matchBoundary(b)));
+ const candidates=[...fallback,...indexed.map(x=>x.item)].sort((a,b)=>compareMatchBoundary(matchBoundary(a),matchBoundary(b)));
  if(new Set(candidates.map(x=>x.matchId)).size!==candidates.length||!after&&candidates.length<Math.min(options.limit,total))return invalid();
  const items=candidates.slice(0,options.limit),last=items.at(-1);
  const nextCursor=last&&candidates.length>options.limit?encodePlayerMatchCursor(last,world,options):null;
