@@ -28,10 +28,10 @@ try{
    });
    await page.goto('http://app.localhost:2000/dashboard');
    const profile=page.locator('#app-nav-profile');await profile.waitFor();
-   assert.equal(await profile.getAttribute('aria-label'),labels[language]);
+   assert.equal(await profile.evaluate(el=>el.closest('header')!==null),true);
    assert.equal(new URL(await page.locator('.app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
    if(language==='en')assert.equal(new URL(await profile.getAttribute('href')).searchParams.has('lang'),false);
-   assert.equal(await page.locator('#app-nav-settings').evaluate(el=>el.nextElementSibling.id),'app-nav-profile');
+   assert.equal(await page.locator('.fa-shell-nav #app-nav-profile').count(),0);
    assert.equal(sessions,0,'Public page load does not probe player session');
    await profile.click();
    if(authenticated){
@@ -48,7 +48,7 @@ try{
     assert.equal(await page.locator('#protected .app-skeleton-bar').count(),0);
     assert.equal(await page.locator('.fa-shell-topbar').isVisible(),true);
     assert.equal(await page.locator('#fa-skip-link').getAttribute('href'),'#main-content');
-    assert.equal(await page.locator('.fa-shell-nav [aria-current="page"]').getAttribute('id'),'app-nav-profile');
+    assert.equal(await page.locator('.fa-shell-topbar #app-nav-profile[aria-current="page"]').getAttribute('id'),'app-nav-profile');
     assert.equal(await page.locator('h1').textContent(),labels[language]);
     assert.equal(await page.locator('#identity').textContent(),'synthetic@example.invalid');
     assert.equal(await page.locator('#username-row').isVisible(),true);

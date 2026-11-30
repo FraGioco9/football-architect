@@ -25,6 +25,7 @@ const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK;
 const PORT = 2000;
 const VIRTUAL = Object.freeze({
   "/__fa_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
+  "/__fa_dev__/navigation-preview.js": "dev-navigation-preview.js",
   "/__fa_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
   "/__fa_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
   "/__fa_dev__/dev-world-clock.mjs": "dev-world-clock.mjs",
@@ -192,7 +193,7 @@ function rewriteLocalAppShellLinks(body,enabled){
 }
 function insertLocalDevelopmentSidebar(body,enabled){
   return enabled&&body.includes('<nav class="fa-shell-nav"')
-    ?Buffer.from(addDevelopmentToAppHtml(body.toString('utf8')),'utf8')
+    ?Buffer.from(addDevelopmentToAppHtml(body.toString('utf8')).replace('</head>','<script src="/__fa_dev__/navigation-preview.js"></script></head>'),'utf8')
     :body;
 }
 async function respondMissingDocument(req,res,root,raw,context){
@@ -287,7 +288,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         let bytes = await safeFile(root, labFile);
         if (raw === '/dev/match-engine') {
           const canonicalDashboard = await safeFile(root, 'dashboard/index.html');
-          bytes = Buffer.from(renderMatchEngineLab(bytes.toString('utf8'), canonicalDashboard.toString('utf8')), 'utf8');
+          bytes = Buffer.from(renderMatchEngineLab(bytes.toString('utf8'), canonicalDashboard.toString('utf8')).replace('</head>','<script src="/__fa_dev__/navigation-preview.js"></script></head>'), 'utf8');
         }
         if (raw === '/__fa_match_engine__/sidebar-first-paint.js')
           bytes = Buffer.from(labFirstPaintBootstrap(bytes.toString('utf8')), 'utf8');
@@ -348,6 +349,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       let body, type;
       if (virtual) {
         if(!devPreview)return reject(res,404);
+        if(raw==="/__fa_dev__/navigation-preview.js"&&(!subdomains||!isLoopback(remote)||req.headers.host!=="app.localhost:2000"))return reject(res,404);
         body = await safeFile(HERE, virtual);
         type = TYPES[".mjs"];
       } else {

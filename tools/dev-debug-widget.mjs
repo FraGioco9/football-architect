@@ -18,7 +18,7 @@ function element(tag,className,text) {
  return node;
 }
 export function createDebugWidget({controls=[],page="standings"}={}) {
- controls=[...getDebugControls("general"),...getDebugControls(page),...controls];
+ controls=[...(window.faNavigationPreview?.controls||[]),...getDebugControls("general"),...getDebugControls(page),...controls];
  if(!Array.isArray(controls)||!controls.length)return null;
  const style=element("style");
  style.textContent=[
@@ -227,10 +227,10 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
    select.addEventListener("change",async()=>{
     const previous=select.dataset.previous;
     select.disabled=true;
-    try{if(await control.onChange(Number(select.value))===false)select.value=previous;
+    try{if(await control.onChange(control.stringValue?select.value:Number(select.value))===false)select.value=previous;
      else select.dataset.previous=select.value;}
     catch(error){select.value=previous;console.error("DEV Debug matchday change failed:",error)}
-    finally{select.disabled=false}
+    finally{select.disabled=false;syncVisibility()}
    });
    const selectWrap=element("span","fa-dev-select");selectWrap.innerHTML='<svg class="site-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';selectWrap.prepend(select);row.append(selectWrap);target.append(row);continue;
   }
@@ -365,7 +365,11 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
   pendingCloseCleanup=cleanup;
   timeoutId=setTimeout(finish,180);
  }
- root.resetWidgetState=()=>{try{sessionStorage.removeItem(POSITION_KEY);sessionStorage.removeItem(SECTIONS_KEY)}catch{return false}for(const section of sections.values())section.open=true;move(innerWidth-SIZE-16,innerHeight-SIZE-16);panel.scrollTop=0;placePanel();return true};
+ root.resetWidgetState=()=>{
+  window.faNavigationPreview?.reset();
+  const previewSelect=panel.querySelector('[data-dev-control="navigation-preview"]');
+  if(previewSelect){previewSelect.value=previewSelect.dataset.previous='Default';panel.querySelector('[data-dev-control="navigation-distinct-coach"]').checked=false;syncVisibility()}
+  try{sessionStorage.removeItem(POSITION_KEY);sessionStorage.removeItem(SECTIONS_KEY)}catch{return false}for(const section of sections.values())section.open=true;move(innerWidth-SIZE-16,innerHeight-SIZE-16);panel.scrollTop=0;placePanel();return true};
  closeButton.addEventListener("click",()=>setOpen(false));
  backdrop.addEventListener("click",()=>setOpen(false));
  let touchStart=null;

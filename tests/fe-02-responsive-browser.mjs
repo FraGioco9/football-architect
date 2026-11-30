@@ -100,8 +100,12 @@ try{
    assert.ok(observed.menu[0]>=observed.pane[0]-2&&observed.menu[1]<=observed.pane[1]+2,
     "Menu must fit visible scroll pane "+JSON.stringify({profile,observed}));
    if(profile.width<=390){
-    const height=await page.locator(".fa-shell-link").first().evaluate(e=>e.getBoundingClientRect().height);
+    await page.keyboard.press('Escape');
+    await page.locator('#shell-menu').click();
+    const height=await page.locator("#shell-sidebar #app-nav-dashboard").evaluate(e=>e.getBoundingClientRect().height);
     assert.ok(height>=43.9,"Sidebar mobile hit height "+height);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#shell-menu').evaluate(el=>el===document.activeElement),true);
    }
   });
  }

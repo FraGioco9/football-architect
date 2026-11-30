@@ -47,7 +47,7 @@ export function sidebarFromAppPage(html) {
   if (!range) throw new Error('Canonical generated sidebar unavailable');
   const aside = html.slice(range.start, range.end);
   if (!aside.includes('data-nav01-static') || !aside.includes('data-nav01-bootstrap') ||
-      !aside.includes('id="app-nav-profile"') || !aside.includes('id="nav01-children"'))
+      !aside.includes('id="app-nav-settings"') || !aside.includes('id="nav01-children"'))
     throw new Error('Canonical sidebar structure incomplete');
   return aside;
 }
@@ -75,7 +75,8 @@ export function renderMatchEngineLab(html, canonicalAppPage) {
   aside = aside.replace('class="fa-shell-link" href="/dev/match-engine" data-me-dev-link',
     'class="fa-shell-link is-active" href="/dev/match-engine" data-me-dev-link aria-current="page"');
   if (!aside.includes('data-me-dev-link aria-current="page"')) throw new Error('Lab active state missing');
-  return html.replace(PLACEHOLDER, aside);
+  const menu=canonicalAppPage.match(/<button [^>]*id="shell-menu"[\s\S]*?<\/button>/)?.[0]||'';
+  return html.replace(PLACEHOLDER, aside).replace('<header class="fa-shell-topbar">','<header class="fa-shell-topbar">'+menu).replace('</header>','</header><script src="/assets/role-navigation.js"></script>');
 }
 
 export function labFirstPaintBootstrap(canonicalSource) {

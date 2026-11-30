@@ -36,7 +36,7 @@ test("HOME-01 uses canonical static pages rather than legacy hash routing", () =
     assert.ok(markup.includes('id="app-nav-calendar" href="'+calendarLink+'"'));
     assert.ok(markup.includes('id="app-nav-settings" href="'+settingsLink+'"'));
     assert.doesNotMatch(markup, /#calendar|#settings|app-nav-general-title/);
-    assert.match(markup, /class="app-continue" type="button" disabled/);
+    assert.doesNotMatch(markup, /class="app-continue"/);
     assert.equal((markup.match(/aria-current="page"/g) || []).length,1);
     assert.match(markup,new RegExp('id="app-nav-'+page+'"[^>]*aria-current="page"'));
   }
@@ -218,7 +218,7 @@ test("HOME-01 translates all three page titles across five supported languages",
       app.changed();
       assert.equal(app.document.title,title+" — Football Architect");
       assert.ok(app.translated.some(x=>x.dataset.appI18n===view&&x.textContent===title));
-      assert.ok(app.labeled.some(x=>x.dataset.appAria==="continueDisabled"&&x.attributes["aria-label"]));
+      assert.ok(app.labeled.some(x=>x.dataset.appAria==="timeLabel"&&x.attributes["aria-label"]));
     }
   }
 });

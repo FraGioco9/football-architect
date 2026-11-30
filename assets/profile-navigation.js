@@ -84,6 +84,7 @@
      void response.body.cancel().catch(()=>{});
     if(ticket!==request)return;
     if(response.ok&&Array.isArray(value?.permissions)){
+     try{win.sessionStorage.removeItem('fa:player:anonymous:v1')}catch{}
      permissionsCache.write(value.permissions);
      show(canAccessAdmin(value.permissions));
     }else if(response.status===401||response.status===403){
@@ -95,7 +96,7 @@
     }
     // Transient API errors do not change sidebar geometry or grant access.
    }catch{/* Offline/timeouts preserve the previous presentation hint. */}
-   finally{win.clearTimeout(timer)}
+   finally{win.clearTimeout(timer);win.dispatchEvent?.(new Event('fa:navigation-change'))}
   }
   // The Admin controller has its own fresh permission checks, including refresh
   // and revocation. Reuse that state here instead of duplicating its request.

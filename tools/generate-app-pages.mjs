@@ -9,6 +9,7 @@ import {renderAdminLicenses} from './render-admin-licenses.mjs';
 // Generates checked-in static app pages from the shared shell (Node.js 22, no npm).
 import {renderWorldCalendar,calendarBootstrap} from "./render-world-calendar.mjs";
 import {buildRoute} from "../assets/routes-registry.mjs";
+import {renderRoleNavigation} from './render-role-navigation.mjs';
 import {renderSidebar} from "./render-sidebar.mjs";
 import {renderWorldHistoryPage} from './render-world-history.mjs';
 import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
@@ -241,7 +242,7 @@ const writeOutput=(path,content)=>{
  }
  if(path.endsWith(".html")&&!content.includes("/assets/sidebar-evolution.js"))content=content.replace("</head>","  <link rel=\"stylesheet\" href=\"/assets/sidebar-evolution.css\">\n  <script src=\"/assets/sidebar-evolution.js\" defer></script>\n"+"</head>");
  // One normalization after the sidebar is inserted also covers generated sidebar links.
- if(path.endsWith('.html'))content=normalizeRouteLinks(renderSidebar(content),path);
+ if(path.endsWith('.html'))content=normalizeRouteLinks(renderRoleNavigation(renderSidebar(content)),path);
   // Admin routes have a neutral first paint: never select Dashboard.
   // The sidebar bootstrap is injected only by renderSidebar; patch it afterwards.
   if(path.startsWith('admin/')&&path.endsWith('.html'))content=content.replace("path==='/admin'?'admin'","path.startsWith('/admin')?'admin'");
@@ -511,3 +512,6 @@ writeOutput("assets/match-public-context.mjs",renderMatchPublicContext(clubData,
  writeOutput('404.html',read('404.html').replace(group,()=>source[0])
   .replace(/const lang=\{en:\['World'[^\n]+/,read('assets/sidebar-first-paint.js').match(/const lang=\{en:\['World'[^\n]+/)[0]));
 }
+
+// Apply shared navigation to the separately maintained neutral fallback.
+writeFinal('competitions/_shared/index.html',renderRoleNavigation(neutralShell));
