@@ -20,7 +20,8 @@ ui.bind(locale=>{
  document.title=t[0]+' — Football Conductor';
 });
 let returning=false;
-const returnAfterLogin=()=>{if(returning)return;returning=true;location.replace(window.faLoginReturn.take())};
+const returnAfterLogin=()=>{if(returning)return;location.replace(window.faLoginReturn.take());returning=true};
+window.addEventListener('pageshow',event=>{if(event.persisted){returning=false;submitting=false;form.reset();button.disabled=false;button.textContent=t[3]}});
 (async()=>{
  // Profile has already received a 401. Consume this one-time marker so Login
  // does not immediately reissue the same unauthorized session request.
@@ -40,7 +41,9 @@ form.addEventListener('submit',async e=>{
   try{
    for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1'])window.sessionStorage.removeItem(key);
   }catch{/* storage disabled */}
-  form.reset();returnAfterLogin();
- }catch{ui.feedback(message,t[6]);}finally{submitting=false;button.disabled=false;button.textContent=t[3];}
+  // Keep the submitted state visible until navigation commits. Resetting the
+  // form and re-enabling Sign in here caused an intermediate idle frame.
+  returnAfterLogin();
+ }catch{ui.feedback(message,t[6]);}finally{if(!returning){submitting=false;button.disabled=false;button.textContent=t[3];}}
 });
 })();

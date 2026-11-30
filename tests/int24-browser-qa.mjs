@@ -727,8 +727,9 @@ try {
    }).map(path=>path.dataset.bracketLink);
    return {total:visible.length,expected:expected.length,missing,unexpected,misplaced};
   });
-  assert.deepEqual(connectors,{total:width<=620?0:width===1440?10:6,
-   expected:width<=620?0:width===1440?10:6,missing:[],unexpected:[],misplaced:[]},
+  // At 620px the drawer frees enough content width for two adjacent rounds.
+  const expectedLinks=width<=390?0:width===1440?10:6;
+  assert.deepEqual(connectors,{total:expectedLinks,expected:expectedLinks,missing:[],unexpected:[],misplaced:[]},
    'First-paint connections match exactly the same-row round pairs at '+width+'px');
  }
  await firstPaint.close();

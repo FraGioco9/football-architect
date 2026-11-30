@@ -36,9 +36,12 @@ test("HOME-01 uses canonical static pages rather than legacy hash routing", () =
     assert.ok(markup.includes('id="app-nav-calendar" href="'+calendarLink+'"'));
     assert.ok(markup.includes('id="app-nav-settings" href="'+settingsLink+'"'));
     assert.doesNotMatch(markup, /#calendar|#settings|app-nav-general-title/);
-    assert.match(markup, /class="app-continue" type="button" disabled/);
-    assert.equal((markup.match(/aria-current="page"/g) || []).length,1);
-    assert.match(markup,new RegExp('id="app-nav-'+page+'"[^>]*aria-current="page"'));
+    assert.doesNotMatch(markup, /class="app-continue"/);
+    // Inline first-paint code also references aria-current; count actual
+    // static elements, not the JavaScript string literals.
+    const staticMarkup=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+    assert.equal((staticMarkup.match(/<a\b[^>]*aria-current="page"[^>]*>/g) || []).length,1);
+    assert.match(staticMarkup,new RegExp('id="app-nav-'+page+'"[^>]*aria-current="page"'));
   }
   assert.doesNotMatch(js, /#calendar|#settings|hashchange|window\.location\.hash|location\.replace/);
   for(const route of ["calendar","settings","dashboard"])
@@ -218,7 +221,7 @@ test("HOME-01 translates all three page titles across five supported languages",
       app.changed();
       assert.equal(app.document.title,title+" — Football Conductor");
       assert.ok(app.translated.some(x=>x.dataset.appI18n===view&&x.textContent===title));
-      assert.ok(app.labeled.some(x=>x.dataset.appAria==="continueDisabled"&&x.attributes["aria-label"]));
+      assert.ok(app.labeled.some(x=>x.dataset.appAria==="timeLabel"&&x.attributes["aria-label"]));
     }
   }
 });

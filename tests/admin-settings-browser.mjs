@@ -97,6 +97,7 @@ try{
    assert.equal(await page.locator('#app-nav-admin').count(),allowed?1:0);
    assert.equal(permissionReads,1,'One fresh permission read per public document');
    if(allowed){
+    if(await page.locator('#shell-menu').isVisible())await page.locator('#shell-menu').click();
     await page.locator('#app-nav-admin').click();await page.waitForURL('**/admin');
     await page.locator('#app-admin[data-admin-access="granted"]').waitFor({state:'visible'});
     await page.locator('[data-admin-card="calendar"]').click();
@@ -943,19 +944,23 @@ try{
     return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({clubs,history:[]})});
    });
    await page.goto('http://app.localhost:2000/dashboard');
+   await page.locator('#shell-menu').click();
    await page.locator('#app-nav-admin').waitFor({state:'visible'});
    assert.equal(await page.evaluate(()=>sessionStorage.getItem('fa:admin:nav-visible:v1')),'1');
    for(const path of ['/clubs','/players','/matches','/account/login']){
     await page.goto('http://app.localhost:2000'+path,{waitUntil:'domcontentloaded'});
+    await page.locator('#shell-menu').click();
     assert.equal(await page.locator('#app-nav-admin').isVisible(),true,path+' Admin visible before deferred checks');
    }
    await page.goto('http://app.localhost:2000/admin/licenses');
    await page.waitForFunction(()=>document.querySelector('[data-licenses-count]')?.textContent==='320 clubs');
    assert.equal(await page.locator('#app-nav-admin[aria-current="page"]').count(),1);
    await page.goto('http://app.localhost:2000/dashboard');
+   await page.locator('#shell-menu').click();
    await page.locator('#app-nav-admin').waitFor({state:'visible'});
    authorized=false;hold=true;authGate=new Promise(resolve=>{release=resolve});
    await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#shell-menu').click();
    assert.equal(await page.locator('#app-nav-admin').isVisible(),true,'Pending fresh check must not flash away Admin');
    hold=false;release();
    await page.waitForFunction(()=>!document.getElementById('app-nav-admin'));
