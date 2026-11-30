@@ -14,7 +14,7 @@ export interface HolderReview {
 }
 const invalid=():never=>{throw new ApiError(422,'qualification_evidence_invalid')};
 export function reviewInternationalHolders<Result extends FinalizedSportingMatch>(state:Progression<Result>,candidate:NextSeasonMembership):readonly HolderReview[]{
- if(state.lastDay!==56||candidate.season!==2||state.results.size!==4082||state.ties.size!==54)return invalid();
+ if(state.lastDay!==56||(!Number.isSafeInteger(candidate.season)||candidate.season<2||candidate.season!==state.schedule.season+1)||state.results.size!==4082||state.ties.size!==54)return invalid();
  const byCup=new Map(candidate.bindings.filter(b=>b.competitionId.startsWith('int-')).map(b=>[b.competitionId,b.clubIds]));
  if(byCup.size!==2)return invalid();
  const reviews:HolderReview[]=[];

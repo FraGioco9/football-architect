@@ -29,22 +29,30 @@ export async function readSeasonArchives(db:Database){
  return {world,archives:rows.map(row=>({seasonNumber:row.season_number,calendarHash:row.calendar_hash,resultsHash:row.results_hash,knockoutHash:row.knockout_hash,archiveHash:row.archive_hash,resultsCount:row.results_count,daysCount:row.days_count,tiesCount:row.ties_count,closedAt:row.created_at,hasSportingSummary:summaryBySeason.has(row.season_number)}))};
 }
 
-/** History-facing read of finalized sporting metadata; never simulates on read.
- * An archive is available only after its independent closing event completes.
- */
+/** One closed source only; never load or parse all prior archive summaries. */
 export async function readClosedSeasonHistory(db:Database,seasonNumber:number){
  if(!Number.isSafeInteger(seasonNumber)||seasonNumber<1)throw new ApiError(422,'archive_invalid');
- const {world,archives}=await readSeasonArchives(db);
- const archive=archives.find(a=>a.seasonNumber===seasonNumber);
- if(!archive||!archive.hasSportingSummary)throw new ApiError(404,'archive_unavailable');
+ const world=await readWorld(db);
+ if(seasonNumber>world.seasonNumber)throw new ApiError(404,'archive_unavailable');
  if(seasonNumber===world.seasonNumber&&world.phase!=='closed')throw new ApiError(409,'archive_prerequisites');
- const closure=await readSeasonCloseReceipt(db,seasonNumber);
- if(!closure||closure.status!=='completed'||closure.receipt_hash!==archive.archiveHash)throw new ApiError(409,'archive_prerequisites');
- const row=await readSeasonArchiveSummary(db,seasonNumber);
- if(!row||row.generation!==world.generation||row.archive_hash!==archive.archiveHash)throw new ApiError(422,'archive_invalid');
+ const [archive,closure,row]=await Promise.all([
+  db.prepare('SELECT season_number,generation,calendar_hash,results_hash,knockout_hash,archive_hash,results_count,days_count,ties_count,created_at FROM season_archives WHERE season_number=?').bind(seasonNumber).first<ArchiveRow>(),
+  readSeasonCloseReceipt(db,seasonNumber),readSeasonArchiveSummary(db,seasonNumber)
+ ]);
+ if(!archive||!row)throw new ApiError(404,'archive_unavailable');
+ if(archive.season_number!==seasonNumber||archive.generation!==world.generation||
+    archive.results_count!==4082||archive.days_count!==56||archive.ties_count!==54||
+    !Number.isSafeInteger(archive.created_at)||archive.created_at<=0||
+    ![archive.calendar_hash,archive.results_hash,archive.knockout_hash,archive.archive_hash,row.summary_hash].every(x=>/^[a-f0-9]{64}$/.test(x))||
+    await canonicalHash({schemaVersion:1,season:seasonNumber,generation:world.generation,
+     calendarHash:archive.calendar_hash,resultsHash:archive.results_hash,knockoutHash:archive.knockout_hash,
+     resultsCount:4082,daysCount:56,tiesCount:54})!==archive.archive_hash)
+  throw new ApiError(422,'archive_invalid');
+ if(!closure||closure.status!=='completed'||closure.receipt_hash!==archive.archive_hash)throw new ApiError(409,'archive_prerequisites');
+ if(row.generation!==world.generation||row.archive_hash!==archive.archive_hash)throw new ApiError(422,'archive_invalid');
  let summary:unknown;try{summary=JSON.parse(row.summary_json)}catch{throw new ApiError(422,'archive_invalid')}
  if(await canonicalHash(summary)!==row.summary_hash)throw new ApiError(422,'archive_invalid');
  const after=await readWorld(db);
  if(after.generation!==world.generation||after.revision!==world.revision||after.seasonNumber!==world.seasonNumber||after.phase!==world.phase||after.day!==world.day)throw new ApiError(409,'stale_world');
- return {seasonNumber,archiveHash:archive.archiveHash,summary};
+ return {seasonNumber,archiveHash:archive.archive_hash,summary};
 }

@@ -123,3 +123,35 @@ BEGIN
  INSERT INTO player_match_receipt_lookup_coverage(public_match_id,generation,season_number,receipt_hash)
  VALUES(NEW.public_match_id,NEW.generation,NEW.season_number,NEW.receipt_hash);
 END;
+
+-- Independent qualification attestation, written ONLY by the verified owner
+-- approval transaction. It links the exact replay-verified archive/summary
+-- and approval request to the immutable next-season membership.
+CREATE TABLE season_membership_approval_proofs (
+ generation TEXT NOT NULL,
+ target_season INTEGER NOT NULL,
+ source_summary_hash TEXT NOT NULL CHECK(length(source_summary_hash)=64 AND source_summary_hash NOT GLOB '*[^0-9a-f]*'),
+ operation_id TEXT NOT NULL UNIQUE REFERENCES admin_operations(id),
+ PRIMARY KEY(generation,target_season),
+ FOREIGN KEY(generation,target_season) REFERENCES season_membership_approvals(generation,target_season) ON DELETE CASCADE
+);
+CREATE TRIGGER season_membership_proof_source BEFORE INSERT ON season_membership_approval_proofs
+WHEN NOT EXISTS (
+ SELECT 1 FROM season_membership_approvals a
+ JOIN season_archive_summaries s ON s.generation=a.generation AND s.season_number=a.target_season-1
+  AND s.archive_hash=a.source_archive_hash AND s.summary_hash=NEW.source_summary_hash
+ JOIN admin_operations o ON o.id=NEW.operation_id AND o.generation=a.generation
+  AND o.account_id=a.approved_by AND o.created_at=a.approved_at AND o.command='approve-qualified-season-v1'
+ JOIN world_state w ON w.id=1 AND w.generation=a.generation AND w.season_number=a.target_season-1
+  AND w.phase='closed' AND w.day=56 AND w.revision=o.resulting_revision
+ WHERE a.generation=NEW.generation AND a.target_season=NEW.target_season
+ AND o.resulting_revision=o.expected_revision+1
+)
+BEGIN SELECT RAISE(ABORT,'qualification proof requires guarded approval'); END;
+CREATE TRIGGER season_membership_proof_immutable BEFORE UPDATE ON season_membership_approval_proofs
+BEGIN SELECT RAISE(ABORT,'qualification proof immutable'); END;
+CREATE TRIGGER season_membership_proof_reset_only BEFORE DELETE ON season_membership_approval_proofs
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'qualification proof reset only'); END;
