@@ -918,13 +918,14 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
    const appliedMagnitudes=[],solverForceEstimates=[],solverManifoldOnly=[],forwardSpeedChanges=[];
    let priorVelocity=lab.snapshot().ball.velocity,looseRun=0,maxLooseRun=0,latePeakGap=0,lastState=null;
    const controlTrace=[],lateGaps=[],earlyGaps=[];
-   let earlyStarts=0,earlyTouches=0,lateBodyContactTicks=0;
+   let earlyStarts=0,earlyTouches=0,lateBodyContactTicks=0,firstTouchTick=null,secondTouchTick=null,firstTouchGapM=null,firstTouchBallSpeedMps=null,betweenFirstTouchesPeakGapM=0;
    let lateStarts=0,lateApplied=0,lateSolver=0,lateControlled=0,lateSpeed=0,lateGap=0,latePeak=0,latePath=0,lastBall=null,previous=null;
    for(let k=1;k<=360;k++){
     const f=lab.step(),actor=f.observedMovementPlayers.find(p=>p.id===id),ball=f.ball.position;
     const start=f.nativePairedFootEvidence?.[id]?.started?.length>0;
     if(start){starts.add(k);if(k>60)lateStarts++;else earlyStarts++;}
     const gap=Math.hypot(actor.x-ball.x,actor.y-ball.y);
+    if(firstTouchTick!==null&&secondTouchTick===null)betweenFirstTouchesPeakGapM=Math.max(betweenFirstTouchesPeakGapM,gap);
     if(k>60){lateGaps.push(gap);if(f.smallSidedNativeBodyGuard?.lowerLegBallContacts?.includes(id))lateBodyContactTicks++;}
     else earlyGaps.push(gap);
     const events=projectPerformedLabActions(f,lab.focus).filter(e=>e.id===id&&e.kind==='carry');
@@ -936,6 +937,8 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
     for(const event of events){
      const key=event.contactStartTick??k;
      assert.ok(starts.has(key)&&!confirmed.has(key),'one authenticated event per real START');confirmed.add(key);
+     if(firstTouchTick===null){firstTouchTick=k;firstTouchGapM=gap;firstTouchBallSpeedMps=Math.hypot(f.ball.velocity.x,f.ball.velocity.y);betweenFirstTouchesPeakGapM=gap;}
+     else if(secondTouchTick===null)secondTouchTick=k;
      if(k<=60)earlyTouches++;
      if(k>60){
       touchTicks.push(k);
@@ -978,7 +981,7 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
    const mean=values=>values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
    const sortedGaps=[...lateGaps].sort((a,b)=>a-b);
    assert.equal(sortedGaps.length,300);assert.equal(earlyGaps.length,60);
-   results.push({phase,shotSide,variantIndex,seconds:5,earlyStarts,earlyTouches,earlyMinGapM:Math.min(...earlyGaps),lateMinGapM:sortedGaps[0],lateP10GapM:sortedGaps[29],lateMedianGapM:sortedGaps[149],lateBodyContactTicks,lateGapBelow45cmTicks:lateGaps.filter(g=>g<.45).length,lateStarts,lateTouches:touchTicks.length,lateApplied,lateSolver,lateControlledTicks:lateControlled,lateMaxLooseRunTicks:maxLooseRun,lateMeanPlayerSpeedMps:lateSpeed/300,lateMeanGapM:lateGap/300,latePeakGapM:latePeakGap,latePeakBallSpeedMps:latePeak,lateBallPathM:latePath,lateMeanTouchGapS:touchTicks.length>1?(touchTicks.at(-1)-touchTicks[0])/(60*(touchTicks.length-1)):null,lateMeanTouchDistanceM:mean(touchDistances),lateMeanAdditionalImpulseNs:mean(appliedMagnitudes),lateMeanSolverForceEstimateNs:mean(solverForceEstimates),lateMeanSolverManifoldOnlyNs:mean(solverManifoldOnly),lateSolverManifoldOnlyCount:solverManifoldOnly.length,lateMeanForwardSpeedChangeMps:mean(forwardSpeedChanges),latePositiveForwardSpeedChanges:forwardSpeedChanges.filter(v=>v>0).length});
+   results.push({phase,shotSide,variantIndex,seconds:5,earlyStarts,earlyTouches,firstTouchTick,secondTouchTick,firstTouchGapM,firstTouchBallSpeedMps,betweenFirstTouchesPeakGapM,earlyMinGapM:Math.min(...earlyGaps),lateMinGapM:sortedGaps[0],lateP10GapM:sortedGaps[29],lateMedianGapM:sortedGaps[149],lateBodyContactTicks,lateGapBelow45cmTicks:lateGaps.filter(g=>g<.45).length,lateStarts,lateTouches:touchTicks.length,lateApplied,lateSolver,lateControlledTicks:lateControlled,lateMaxLooseRunTicks:maxLooseRun,lateMeanPlayerSpeedMps:lateSpeed/300,lateMeanGapM:lateGap/300,latePeakGapM:latePeakGap,latePeakBallSpeedMps:latePeak,lateBallPathM:latePath,lateMeanTouchGapS:touchTicks.length>1?(touchTicks.at(-1)-touchTicks[0])/(60*(touchTicks.length-1)):null,lateMeanTouchDistanceM:mean(touchDistances),lateMeanAdditionalImpulseNs:mean(appliedMagnitudes),lateMeanSolverForceEstimateNs:mean(solverForceEstimates),lateMeanSolverManifoldOnlyNs:mean(solverManifoldOnly),lateSolverManifoldOnlyCount:solverManifoldOnly.length,lateMeanForwardSpeedChangeMps:mean(forwardSpeedChanges),latePositiveForwardSpeedChanges:forwardSpeedChanges.filter(v=>v>0).length});
   }finally{lab.dispose();}
  }
  for(const phase of ['control','moderate','sprint']){

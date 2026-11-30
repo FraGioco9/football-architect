@@ -223,7 +223,7 @@ export function chooseDirectedDribbleTouch({attackingSide,ballPosition:b,ballVel
 // One live carry geometry for free play and locked duels. Physical
 // strength and tie-break come from live state, never a fixture seed.
 // Retain the accepted opposed-dribble ceiling and open-space ceiling.
-export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,ballPosition:b,ballVelocity:v,attackPolarity=1,phase=null,playerAttributes=undefined,nativeFixedSprintLongStride=false}={}){
+export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,ballPosition:b,ballVelocity:v,attackPolarity=1,phase=null,playerAttributes=undefined,nativeFixedSprintLongStride=false,historicalFixedCarry=false}={}){
  validateAttackPolarity(attackPolarity);
  if(!['home','away'].includes(attackingSide)||![b?.x,b?.y,v?.x,v?.y].every(Number.isFinite)||
     (defender!==null&&(defender.team===attackingSide||![defender.x,defender.y].every(Number.isFinite))))throw new TypeError('Live native carry geometry required');
@@ -232,7 +232,7 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
  if(hasNativeOpenCarrySpace(b,defender)&&attacker?.team===attackingSide&&[attacker.x,attacker.y,attacker.vx,attacker.vy].every(Number.isFinite)){
   const selected=phase??selectNativeOpenCarryPhase({playerSpeedMps:Math.hypot(attacker.vx,attacker.vy),
    ballSpeedMps:Math.hypot(v.x,v.y),ballGapM:Math.hypot(attacker.x-b.x,attacker.y-b.y)});
-  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,attackPolarity,playerAttributes,nativeFixedSprintLongStride});
+  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry});
   const dir=attackDirection(attackingSide,attackPolarity);
   const unit=defender===null?{x:dir,y:0}:goalwardCarryUnit(b,attackingSide,attackPolarity);
   // Preserve the phase impulse magnitude and forward speed guard.

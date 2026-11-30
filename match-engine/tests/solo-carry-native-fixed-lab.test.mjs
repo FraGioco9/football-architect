@@ -815,19 +815,14 @@ test('ME-02 Moderate rolling-ball release uses common mirrored pursuit, not a to
    const player={id:team+'-10',team,x:dir*10,y:0,vx:dir*3,vy:0};
    const sample=(ahead,forward)=>nativeCarryPursuitOffset({phase,configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity});
    if(phase==='moderate'){
-    close(sample(.65,2.5),-.38);close(sample(.52,2.5),-.22);
+    close(sample(.65,2.5),-.14);close(sample(.52,2.5),-.10);
     close(sample(.30,2.5),-.06);close(sample(.65,.8),-.06);
-    close(sample(.65,-2),-.06);close(sample(.60,1.4),-.22);
+    close(sample(.65,-2),-.06);close(sample(.60,1.4),-.10);
    }else if(phase==='control'){
-    close(sample(.65,2.5),configuration.ballTargetOffsetM-.18);
-    close(sample(.52,2.5),configuration.ballTargetOffsetM-.09);
-    close(sample(.30,2.5),configuration.ballTargetOffsetM);
-    close(sample(.65,-2),configuration.ballTargetOffsetM);
+    close(sample(.65,2.5),configuration.ballTargetOffsetM);
     close(sample(.30,0),configuration.ballTargetOffsetM);
    }else{
-    close(sample(.65,2.5),-.07);close(sample(.52,2.5),.005);
-    close(sample(.30,2.5),.08);close(sample(.65,0),-.18);
-    close(sample(.65,-2),.33);
+    close(sample(.65,2.5),.33);close(sample(.30,2.5),.08);close(sample(.65,0),-.18);
    }
    const ball={x:player.x+dir*.65,y:0},velocity={x:dir*2.5,y:0};
    const shared=planNativeOpenCarryMotion({phase,player,ball,velocity,attackPolarity});
@@ -854,4 +849,21 @@ test('ME-02 U-05g shared Sprint rolling clearance follows real geometry, not a c
   assert.ok(lateral(soloCarryTwoFootPositions(player,catchup,{rollingClearanceM:clearance}))<lateral(rolling));
  }
  assert.throws(()=>soloCarryTwoFootPositions({x:0,y:0,facingRad:0},null,{rollingClearanceM:-1}),TypeError);
+});
+
+
+test('ME-02 U-06b shared physical launch and rolling lead exceed archived fixed inputs without new contact authority',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*attackPolarity,actor={id:team+'-10',team,x:0,y:0,vx:dir*.6,vy:0};
+  const args={phase,player:actor,attackingSide:team,attackPolarity,ballVelocity:{x:0,y:0}};
+  const current=planNativeCarryPhaseImpulse(args),historical=planNativeCarryPhaseImpulse({...args,historicalFixedCarry:true});
+  assert.ok(current.controlledTargetSpeedMps>historical.controlledTargetSpeedMps);
+  assert.ok(dir*current.impulseNs.x>dir*historical.impulseNs.x);
+  assert.ok(current.controlledTargetSpeedMps<=current.calibratedTargetSpeedMps);
+  assert.equal(current.impulseNs.y,0);assert.equal(current.impulseNs.z,0);
+  const rolling=planNativeCarryPhaseImpulse({...args,ballVelocity:{x:dir*current.calibratedTargetSpeedMps,y:0}});
+  assert.equal(rolling.impulseNs,null);
+  const expectedOld=phase==='control'?2.6:phase==='moderate'?3.55:5.8;
+  assert.equal(historical.calibratedTargetSpeedMps,expectedOld);
+ }
 });

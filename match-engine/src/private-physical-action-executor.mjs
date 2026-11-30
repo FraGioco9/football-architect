@@ -362,7 +362,7 @@ export function createPrivatePhysicalActionExecutor({
    selectUniformAutonomousContactAction({...input,activePlayerIds,allowedFundamentals:nativeSequenceGroundMask(fundamentalMask,aerialSequence,contact.started[0],sequenceDeliveryApplied),requiredLoftedProfile:aerialSequence?.profile??null,
     nativeCarryParameters:contact.nativePairedFeet!==undefined&&playerFrame.soloCarryPhase?.lockedPhase?{
      playerAttributes:playerFrame.soloCarryPhase.carryPlayerAttributes,
-     ...(nativeFixedCarryResearch?{phase:playerFrame.soloCarryPhase.lockedPhase,nativeFixedSprintLongStride}:{})
+     ...(nativeFixedCarryResearch?{phase:playerFrame.soloCarryPhase.lockedPhase,nativeFixedSprintLongStride,historicalFixedCarry:true}:{})
     }:null,
     smallSidedDecisionContext,isolatedDribbleContext,keeperSingleShotSide,duelTransition,collectiveControl,nativeActionPolicy,attackPolarity,
     interceptionContext:interceptionPassSide===null?null:{side:interceptionPassSide,phase:interceptionPhase},
@@ -480,7 +480,7 @@ export function createPrivatePhysicalActionExecutor({
     verifiedNativeExclusiveShoeStart:
      hasExclusiveNativeShoeStart(contact,soloActorId),
     contactActorId:contact.started[0],
-    nativeFixedSprintLongStride
+    nativeFixedSprintLongStride,historicalFixedCarry:true
    }):null;
   const chosen=nativeTune?.impulseNs===null?null:originalChosen;
   if(chosen&&(!gates.passedInputGates||!pairedSourceValid||

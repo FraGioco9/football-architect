@@ -82,15 +82,27 @@ export function previousNativeCarryPhase(decisions,actorId,tick){
 }
 // Pure physical proposal. Caller must authenticate the exclusive contact;
 // this helper neither applies an impulse nor certifies a shoe event.
-export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false}={}){
+// Current shared reference: a real strike should roll ahead of the runner.
+// Archived fixed-pace A/B experiments explicitly keep their original inputs.
+const SHARED_ROLLING_TOUCH_PROFILES=Object.freeze({
+ control:Object.freeze({targetSpeedMps:3.35,maxImpulseNs:1.10,spacingTicks:48,leadMps:.90,launchFraction:.82}),
+ moderate:Object.freeze({targetSpeedMps:4.35,maxImpulseNs:1.50,spacingTicks:32,leadMps:1.25,launchFraction:.80}),
+ sprint:Object.freeze({targetSpeedMps:6.30,maxImpulseNs:2.55,spacingTicks:82,leadMps:1.70,launchFraction:.70})
+});
+export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
     ![player.vx,player.vy,ballVelocity?.x,ballVelocity?.y].every(Number.isFinite)||
-    typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
- const attrs=validateSoloCarryAttributes(playerAttributes),config=calibrateSoloCarryTouch(CARRY_TOUCH_PROFILES[phase],attrs);
+    typeof historicalFixedCarry!=='boolean'||typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
+ const profile=historicalFixedCarry?CARRY_TOUCH_PROFILES[phase]:SHARED_ROLLING_TOUCH_PROFILES[phase];
+ const attrs=validateSoloCarryAttributes(playerAttributes),config=calibrateSoloCarryTouch(profile,attrs);
  const forward=attackDirection(attackingSide,attackPolarity);
  const playerForward=Math.max(0,forward*player.vx),ballForward=forward*ballVelocity.x;
- const aheadAllowance=phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48;
- const controlledTarget=Math.min(config.targetSpeedMps,Math.max(0.8,playerForward+aheadAllowance));
+ const aheadAllowance=historicalFixedCarry?(phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48):profile.leadMps;
+ // A slow runner striking a stationary/slow ball still needs a forward
+ // rolling lead. The target is bounded by the phase ceiling, and the
+ // existing exclusive physical START and impulse cap remain authoritative.
+ const launchFloor=historicalFixedCarry?.8:config.targetSpeedMps*profile.launchFraction;
+ const controlledTarget=Math.min(config.targetSpeedMps,Math.max(launchFloor,playerForward+aheadAllowance));
  const requiredDelta=controlledTarget-ballForward;
  const impulseNs=requiredDelta<=0.12?null:Object.freeze({x:forward*Math.min(config.maxImpulseNs,0.43*requiredDelta),y:0,z:0});
  return Object.freeze({phase,attributes:attrs,nativeFixedSprintLongStride,playerForwardSpeedMps:playerForward,
@@ -157,13 +169,7 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  // Leave room for a forward rolling ball; restore the original approach
  // as the gap closes or ball slows. Steering only, no touch suppression.
  const rolling=Math.max(0,Math.min(1,(velocity.x*direction-0.8)/1.2));
- // U-06a: let a rolling ball open a genuine lead before the runner
- // catches it again. The additional stand-off fades continuously for
- // near/stopped/reversing balls; no timed touch suppression or ball writes.
- // These are reference physical steering distances, not attribute tuning.
- const rollingStandOffM=(phase==='control'?.18:phase==='moderate'?.24:.40)*scale*rolling;
  const moderateOffset=-0.06-0.08*scale*rolling;
- const originalOffset=phase==='sprint'?(Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale):
+ return phase==='sprint'?(Math.hypot(velocity.x,velocity.y)<0.45?-0.18:0.08+sprintLeadM*scale):
   phase==='moderate'?moderateOffset:configuration.ballTargetOffsetM;
- return originalOffset-rollingStandOffM;
 }
