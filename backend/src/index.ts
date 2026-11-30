@@ -163,7 +163,7 @@ export default {
       const competition=params.get('competition')??'all';
       const limitParam=params.get('limit')??'20';
       const cursor=params.get('cursor');
-      if(!(seasonParam==='all'||/^[1-2]$/.test(seasonParam))||
+      if(!(seasonParam==='all'||/^[1-9][0-9]*$/.test(seasonParam)&&Number.isSafeInteger(Number(seasonParam)))||
          !(competition==='all'||/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(competition))||
          !/^(?:[1-9][0-9]?|100)$/.test(limitParam)||
          cursor!==null&&(!cursor||cursor.length>512))

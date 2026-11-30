@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={}){
  const world={schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:15,seasonNumber:2,day:13,phase:'active'};
  const measurements=[];
- for(const total of [73,103]){
+ for(const total of [73,103,503]){
   const context=await browser.newContext({locale:'en',viewport:{width:390,height:844}});
   const page=await context.newPage(),urls=[],errors=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -20,28 +20,40 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
    await page.route('**/api/players/7/matches?*',route=>{
     const url=new URL(route.request().url()),query=url.searchParams;
     assert.equal(query.get('limit'),'100','the real frontend sends the approved batch limit');
-    assert.equal(query.get('season'),null);
-    assert.equal(query.get('competition'),null);
-    const cursor=query.get('cursor'),offset=cursor==='after-100'?100:0;
-    assert.ok(cursor===null||cursor==='after-100','no unexpected cursor');
+    const season=query.get('season'),competition=query.get('competition');
+    assert.ok(season===null||season==='1');
+    assert.equal(competition,null);
+    const cursor=query.get('cursor'),offset=cursor===null?0:Number(cursor.split('-')[1]);
+    assert.ok(Number.isSafeInteger(offset)&&offset>=0&&offset%100===0);
+    const selected=items.filter(item=>season===null||item.season===Number(season));
     urls.push(url.pathname+url.search);
     return route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',playerId:7,
-     status:'available',world,total,filters:{seasons:[1,2],competitions:['IT-1']},
-     items:items.slice(offset,offset+100),nextCursor:offset+100<total?'after-100':null}});
+     status:selected.length?'available':'empty',world,total:selected.length,filters:{seasons:[2,1],competitions:['IT-1']},
+     items:selected.slice(offset,offset+100),nextCursor:offset+100<selected.length?'after-'+(offset+100):null}});
    });
    const response=await page.goto('http://app.localhost:2000/players/7?view=matches',{waitUntil:'domcontentloaded'});
    assert.equal(response?.status(),200);
    await page.locator('[data-player-matches-rows] [data-player-match-id]').first().waitFor({state:'attached',timeout:15000});
    await page.waitForFunction(()=>document.querySelector('[data-detail-matches]')?.getAttribute('aria-busy')==='false');
-   const expected=Math.ceil(total/100);
-   assert.equal(urls.length,expected,'real browser HTTP batch count for '+total+' appearances');
+   assert.equal(urls.length,1,'first render requests only one page for '+total+' appearances');
    assert.equal(await page.locator('[data-player-matches-rows] [data-player-match-id]').count(),20);
    await page.locator('[data-player-matches-more]').click();
    assert.equal(await page.locator('[data-player-matches-rows] [data-player-match-id]').count(),40);
-   assert.equal(urls.length,expected,'Load more is purely local');
+   assert.equal(urls.length,1,'Load more within the cached batch is local');
+   if(total>100){
+    for(let shown=40;shown<100;shown+=20)await page.locator('[data-player-matches-more]').click();
+    assert.equal(urls.length,1);
+    await page.locator('[data-player-matches-more]').click();
+    await page.waitForFunction(()=>document.querySelector('[data-detail-matches]')?.getAttribute('aria-busy')==='false');
+    assert.equal(urls.length,2,'crossing cached page requests exactly one cursor');
+    assert.equal(await page.locator('[data-player-matches-rows] [data-player-match-id]').count(),Math.min(120,total));
+   }
+   const beforeFilter=urls.length;
    await page.locator('[data-player-matches-season-control] .language-trigger').click();
    await page.locator('[data-player-matches-season-control] [data-menu-value="1"]').click();
-   assert.equal(urls.length,expected,'season filters do not refetch');
+   await page.waitForFunction(()=>document.querySelector('[data-detail-matches]')?.getAttribute('aria-busy')==='false');
+   assert.equal(urls.length,beforeFilter+1,'season filter requests exactly one bounded server page');
+   assert.match(urls.at(-1),/season=1/);
    assert.deepEqual(errors,[],'no unhandled browser errors');
    measurements.push({appearances:total,httpGetCount:urls.length,distinctApiRoutes:new Set(urls.map(url=>url.split('?')[0])).size});
   }finally{await context.close()}

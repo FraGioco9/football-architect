@@ -430,3 +430,14 @@ test('Season 0 accepts only an independently receipt-gated unstarted entrants pr
  assert.ok(cache.find({competitionId:'IT-1',season:1,snapshot}));
  assert.equal(cache.find({competitionId:'IT-1',season:1,snapshot:{...snapshot,world:{...world0,revision:3}}}),null);
 });
+
+test('#841 competition projections accept later verified season identities, never a future view',()=>{
+ for(const season of [3,4,5,10,50]){
+  const raw=confirmedEntrants(),context={...ctx(),selectedSeason:season};
+  raw.selectedSeason=season;raw.world={...world,seasonNumber:season};raw.data.season=season;
+  raw.provenance.sourceRef='world:'+world.generation+':season:'+season+':entrants:'+'b'.repeat(64);
+  assert.doesNotThrow(()=>validateAuthoritativeSeason(raw,context,manifest));
+  raw.world={...raw.world,seasonNumber:season-1};
+  assert.throws(()=>validateAuthoritativeSeason(raw,context,manifest));
+ }
+});

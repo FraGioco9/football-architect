@@ -136,6 +136,6 @@ export async function validateInitialSchedule(input:unknown,snapshot:ApprovedSna
  * Not an approval boundary: only the server-owned loader may call this method.
  */
 export async function buildTrustedSeasonSchedule(snapshot:SchedulingSnapshot,seed:string,season:number):Promise<InitialSchedule>{
- if(!Number.isSafeInteger(season)||season<1||season>1000000)return fail();
+ if(!Number.isSafeInteger(season)||season<1)return fail();
  const result=await generate(snapshot,seed,season);checkInvariants(result,snapshot);return rememberSchedule(result,snapshot);
 }

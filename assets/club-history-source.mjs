@@ -7,10 +7,9 @@ const safe=n=>Number.isSafeInteger(n)&&n>=0;
 const isObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const sameWorld=(a,b)=>['generation','revision','seasonNumber','day','phase'].every(k=>a?.[k]===b?.[k]);
 
-// Public authority is currently available for seasons 1 and 2. Include the
-// current season; closed seasons continue to require sealed archive evidence.
+// Include the current season; earlier seasons require verified closed archive evidence.
 export function clubHistorySeasons(world){
- if(!validPublicWorld(world)||world.seasonNumber>2)throw TypeError('Unsupported authoritative club history world');
+ if(!validPublicWorld(world))throw TypeError('Unsupported authoritative club history world');
  return Object.freeze(Array.from({length:world.seasonNumber},(_,i)=>i+1));
 }
 // Retained for existing imports; now intentionally includes the active season.

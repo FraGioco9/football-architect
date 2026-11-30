@@ -59,7 +59,7 @@ const textTrack=child=>{
  else track.append(child);
  return track;
 };
-/** Filter only the fully downloaded, verified appearances; preserve server chronology. */
+/** Defensive view filter over verified server pages; preserve server chronology. */
 export const filterPlayerMatches=(items,season='all',competition='all')=>
  items.filter(item=>(season==='all'||item.season===season)&&
   (competition==='all'||item.competitionId===competition));
@@ -73,6 +73,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
  const more=host.querySelector('[data-player-matches-more]');
  const loadingMarkup=tbody.innerHTML;
  let status='loading',reading=null,items=[],available=null,revision=null,season='all',competition='all',visibleCount=20,ticket=0;
+ let nextCursor=null,total=null,loadingMore=false,seenCursors=new Set();
  let tooltip=null,activeHeader=null,closeTimer=null;
  let venueTooltip=null,activeVenue=null;
  const words=()=>copy[locale()]||copy.en;
@@ -186,7 +187,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   trigger.querySelector('[data-player-matches-value]').textContent=
    options.find(option=>option[0]===selectedValue)[1];
   trigger.setAttribute('aria-label',label);
-  trigger.disabled=status!=='ready'||options.length===1;
+  trigger.disabled=status!=='ready'||loadingMore||options.length===1;
   menu.setAttribute('aria-label',label);
   menu.replaceChildren(...options.map(([value,text],i)=>{
    const option=el('div',text,'language-option');
@@ -213,10 +214,12 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
    entries[last?entries.length-1:Math.max(0,selected)]?.focus();
   };
   const choose=value=>{
-   if(key==='season')season=value==='all'?'all':Number(value);
-   else competition=value;
+   const selected=key==='season'&&value!=='all'?Number(value):value;
+   const unchanged=key==='season'?season===selected:competition===selected;
    close();trigger.focus({preventScroll:true});
-   visibleCount=20;render();
+   if(unchanged||reading)return;
+   if(key==='season')season=selected;else competition=selected;
+   visibleCount=20;void requestPage(false);
   };
   trigger.addEventListener('click',()=>{if(menu.hidden)open();else close();});
   trigger.addEventListener('keydown',event=>{
@@ -288,7 +291,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   const seasonValues=available?.seasons||[],competitionValues=available?.competitions||[];
   populate(competitionControl,competitionValues,competition,w.allCompetitions,key=>competitionName?.(key)||key,w.headers[1]);
   populate(seasonControl,seasonValues,season,w.allSeasons,n=>w.season+' '+n,w.season);
-  host.setAttribute('aria-busy',String(status==='loading'));
+  host.setAttribute('aria-busy',String(status==='loading'||loadingMore));
   note.hidden=true;more.hidden=true;
   if(status==='loading'&&items.length===0){
    if(tbody.querySelector('[data-player-matches-loading]')===null)tbody.innerHTML=loadingMarkup;
@@ -297,7 +300,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   const filtered=filterPlayerMatches(items,season,competition);
   if(status==='error'||status==='unavailable'||filtered.length===0){
    const message=status==='error'?w.error:status==='unavailable'?w.unavailable:
-    items.length===0?w.empty:w.filteredEmpty;
+    season==='all'&&competition==='all'?w.empty:w.filteredEmpty;
    tbody.replaceChildren();
    const tr=el('tr','','app-player-matches-empty'),td=el('td',message);td.colSpan=13;
    tr.append(td);tbody.append(tr);note.textContent=message;return;
@@ -306,64 +309,81 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
    document.activeElement.closest?.('[data-player-match-id]')?.dataset.playerMatchId:null;
   const rows=filtered.slice(0,visibleCount).map(rowFor);tbody.replaceChildren(...rows);
   if(focusedRow)tbody.querySelector('[data-player-match-id="'+focusedRow+'"]')?.focus({preventScroll:true});
-  more.hidden=filtered.length<=visibleCount;more.textContent=w.more;
+  more.hidden=filtered.length<=visibleCount&&nextCursor===null;
+  more.disabled=loadingMore;more.textContent=w.more;
+ }
+ async function requestPage(append){
+  if(reading)return reading;
+  const cursor=append?nextCursor:null;
+  if(append&&cursor===null)return;
+  if(append)loadingMore=true;
+  else{
+   status='loading';items=[];nextCursor=null;total=null;seenCursors=new Set();
+  }
+  const current=++ticket;
+  render();
+  reading=(async()=>{
+   // Initial and filtered reads fetch at most one batch. Local reveal reuses
+   // that batch; only crossing its boundary requests another server cursor.
+   const payload=await fetchMatches(id,{season,competition,limit:100,cursor});
+   if(current!==ticket)return;
+   if(!payload||payload.providerId!=='authoritative-world'||payload.playerId!==id||
+      !['available','empty','unavailable'].includes(payload.status)||
+      !Array.isArray(payload.items)||payload.items.length>100||!payload.world||!payload.filters||
+      !Array.isArray(payload.filters.seasons)||!Array.isArray(payload.filters.competitions)||
+      payload.filters.seasons.some(n=>!Number.isSafeInteger(n)||n<1)||
+      new Set(payload.filters.seasons).size!==payload.filters.seasons.length||
+      payload.filters.competitions.some(k=>!compId.test(k))||
+      new Set(payload.filters.competitions).size!==payload.filters.competitions.length||
+      !Number.isSafeInteger(payload.total)||payload.total<0||
+      !(payload.nextCursor===null||typeof payload.nextCursor==='string'&&payload.nextCursor.length>0&&payload.nextCursor.length<=512))
+    throw TypeError('Invalid match response');
+   if(append&&(!revision||['generation','revision','seasonNumber','day','phase'].some(k=>revision[k]!==payload.world[k])||
+      total!==payload.total||JSON.stringify(available)!==JSON.stringify(payload.filters)))
+    throw TypeError('Inconsistent player matches pagination');
+   if(payload.status==='unavailable'){
+    if(payload.items.length||payload.nextCursor||payload.total)throw TypeError('Invalid unavailable state');
+    items=[];nextCursor=null;total=0;available=payload.filters;revision=payload.world;
+    status='unavailable';return;
+   }
+   const seen=new Set(items.map(item=>item.matchId));
+   for(const item of payload.items){
+    if(!numericId(item?.matchId)||seen.has(item.matchId)||
+       !Number.isSafeInteger(item.season)||item.season<1||
+       !payload.filters.seasons.includes(item.season)||!payload.filters.competitions.includes(item.competitionId)||
+       season!=='all'&&item.season!==season||competition!=='all'&&item.competitionId!==competition||
+       !Number.isSafeInteger(item.day)||item.day<1||item.day>56||!['home','away'].includes(item.side)||
+       !['home','away','neutral'].includes(item.venue)||!clubId.test(item.clubId)||!clubId.test(item.opponentId))
+     throw TypeError('Invalid match item');
+    seen.add(item.matchId);
+   }
+   const count=items.length+payload.items.length;
+   if(payload.nextCursor!==null){
+    if(seenCursors.has(payload.nextCursor)||count>=payload.total||payload.items.length===0)
+     throw TypeError('Invalid match cursor progression');
+    seenCursors.add(payload.nextCursor);
+   }else if(count!==payload.total)throw TypeError('Incomplete player match page');
+   if((payload.status==='available')!==(payload.total>0))throw TypeError('Invalid match status');
+   items=[...items,...payload.items];available=payload.filters;revision=payload.world;
+   total=payload.total;nextCursor=payload.nextCursor;status='ready';
+  })().catch(()=>{if(current===ticket){items=[];nextCursor=null;status='error';}}).finally(()=>{
+   if(current===ticket){reading=null;loadingMore=false;render();}
+  });
+  return reading;
  }
  async function load(){
   if(reading)return reading;
   if(['ready','error','unavailable'].includes(status))return;
-  status='loading';render();
-  const current=++ticket;
-  reading=(async()=>{
-   let cursor=null,total=null,world=null,filters=null,sourceStatus=null;
-   const gathered=[],seen=new Set(),seenCursors=new Set();
-   do{
-    // Acquire the complete verified set once. Filtering and "Load more" are local.
-    const payload=await fetchMatches(id,{season:'all',competition:'all',limit:100,cursor});
-    if(current!==ticket)return;
-    if(!payload||payload.providerId!=='authoritative-world'||payload.playerId!==id||
-       !['available','empty','unavailable'].includes(payload.status)||
-       !Array.isArray(payload.items)||!payload.world||!payload.filters||
-       !Array.isArray(payload.filters.seasons)||!Array.isArray(payload.filters.competitions)||
-       !Number.isSafeInteger(payload.total)||payload.total<0||
-       !(payload.nextCursor===null||typeof payload.nextCursor==='string'))
-     throw TypeError('Invalid match response');
-    if(!world){world=payload.world;filters=payload.filters;total=payload.total;sourceStatus=payload.status;}
-    else if(world.generation!==payload.world.generation||world.revision!==payload.world.revision||
-       total!==payload.total||sourceStatus!==payload.status||
-       JSON.stringify(filters)!==JSON.stringify(payload.filters))
-     throw TypeError('Inconsistent player matches pagination');
-    if(payload.status==='unavailable'){
-     if(payload.items.length||payload.nextCursor||payload.total)throw TypeError('Invalid unavailable state');
-     break;
-    }
-    for(const item of payload.items){
-     if(!numericId(item?.matchId)||seen.has(item.matchId)||
-        !Number.isSafeInteger(item.day)||!['home','away'].includes(item.side)||
-        !['home','away','neutral'].includes(item.venue)||
-        !clubId.test(item.clubId)||!clubId.test(item.opponentId))
-      throw TypeError('Invalid match item');
-     seen.add(item.matchId);gathered.push(item);
-    }
-    cursor=payload.nextCursor;
-    if(cursor){
-     if(seenCursors.has(cursor)||gathered.length>=total||payload.items.length===0)
-      throw TypeError('Invalid match cursor progression');
-     seenCursors.add(cursor);
-    }
-   }while(cursor);
-   if(current!==ticket)return;
-   if(sourceStatus!=='unavailable'&&gathered.length!==total)
-    throw TypeError('Incomplete player match set');
-   items=gathered;available=filters;revision=world;
-   status=sourceStatus==='unavailable'?'unavailable':'ready';
-  })().catch(()=>{if(current===ticket)status='error';}).finally(()=>{
-   if(current===ticket){reading=null;render();}
-  });
-  return reading;
+  return requestPage(false);
  }
  bindMenu(competitionControl,'competition');
  bindMenu(seasonControl,'season');
- more.addEventListener('click',()=>{if(status==='ready'){visibleCount+=20;render();}});
+ more.addEventListener('click',()=>{
+  if(status!=='ready'||reading)return;
+  visibleCount+=20;
+  if(visibleCount>items.length&&nextCursor!==null)void requestPage(true);
+  else render();
+ });
  host.addEventListener('click',event=>{
   const venue=event.target.closest?.('[data-player-matches-venue]');
   if(venue){showVenueTooltip(venue);return;}

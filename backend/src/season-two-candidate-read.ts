@@ -15,7 +15,7 @@ import {buildSeasonTwoSnapshot} from './season-two-snapshot.ts';
 type Archive={generation:string;calendar_hash:string;results_hash:string;knockout_hash:string;archive_hash:string;results_count:number;days_count:number;ties_count:number;created_at:number};
 export async function readSeasonTwoCandidateSource(db:Database,allowArchivedSource=false){
  const current=await readWorld(db);
- const world=allowArchivedSource&&current.seasonNumber===2?{...current,seasonNumber:1,day:56,phase:'closed' as const}:current;
+ const world=allowArchivedSource&&current.seasonNumber>=2?{...current,seasonNumber:1,day:56,phase:'closed' as const}:current;
  if(world.phase!=='closed'||world.seasonNumber!==1||world.day!==56)throw new ApiError(409,'qualification_prerequisites');
  // Season 2 membership MUST depend on the same sealed V2 replay that
  // authorized the prior season's archive and closure. Never rescore Season 1.
@@ -29,7 +29,7 @@ export async function readSeasonTwoCandidateSource(db:Database,allowArchivedSour
     archive.results_count!==4082||archive.ties_count!==54)
   throw new ApiError(422,'qualification_evidence_invalid');
  const closed=await readClosedSeasonHistory(db,1);
- if(closed.archiveHash!==proof.archiveHash)
+ if(closed.archiveHash!==proof.archiveHash||await canonicalHash(closed.summary)!==proof.summaryHash)
   throw new ApiError(422,'qualification_evidence_invalid');
  const state=proof.history.progression;
  const archiveHash=proof.archiveHash;

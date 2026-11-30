@@ -12,7 +12,7 @@ const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).for
 export const validPublicWorld=globalThis.faWorldClockAdapter.validPublicWorld;
 export function viewedSeasonState(input){
  const w=input?.world,d=input?.data,season=input?.selectedSeason;
- if(!validPublicWorld(w)||![1,2].includes(season)||!d)return null;
+ if(!validPublicWorld(w)||!Number.isSafeInteger(season)||season<1||!d)return null;
  if(w.seasonNumber===0){
   const state=d.seasonState;
   return season===1&&w.phase==='unstarted'&&d.entrantsOnly===true&&
@@ -59,7 +59,7 @@ export function validateAuthoritativeSeason(input,context,manifest){
   'world:'+w.generation+':season:'+d.season+':'+(entrantsOnly?'entrants:':'');
  const validSource=typeof p?.sourceRef==='string'&&p.sourceRef.startsWith(sourcePrefix)&&
   /^[a-f0-9]{64}$/.test(p.sourceRef.slice(sourcePrefix.length));
- if(!viewed||!(zeroEntrants||[1,2].includes(w.seasonNumber))||!object(d)||
+ if(!viewed||!(zeroEntrants||w.seasonNumber>0)||!object(d)||
     d.season!==input.selectedSeason||d.rulesVersion!==definition.rules.version||input.reason!==null||
     p?.kind!=='authoritative'||p.resultAuthority!==authority||!validSource||
     (input.status==='available')!==(viewed.phase==='closed'))fail();

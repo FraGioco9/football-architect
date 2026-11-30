@@ -41,7 +41,7 @@ import {loadSeasonSportingEvidence} from '../src/season-sporting-evidence.ts';
 import {replayLineupSeasonV1} from '../src/lineup-season-replay.ts';
 import {planLineupSportingDayV1} from '../src/lineup-sporting-day-plan.ts';
 import {readClosedSeasonHistory} from '../src/season-archive-read.ts';
-import {readPublicSportingSeasonLineupV1} from '../src/public-sporting-read-lineup-v1.ts';
+import {readPublicSportingSeasonLineupV1,readPublicClubHistoryLineupV1,readPublicClubOverviewLineupV1} from '../src/public-sporting-read-lineup-v1.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {readWorld} from '../src/world-repository.ts';
 import type {AdminSession} from '../src/auth.ts';
@@ -593,6 +593,16 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const history=await readClosedSeasonHistory(db,1);
  expect(history.archiveHash).toBe(proof.archiveHash);
  expect(history.summary).toEqual(sourceSummary);
+ // Real S1 closure independently produced compact rows in its own transaction.
+ expect(await count('season_club_read_projections')).toBe(320);
+ expect(await count('season_club_read_seals')).toBe(1);
+ const archivedClub=await readPublicClubHistoryLineupV1(db,'IT-1');
+ const directClub=await readPublicClubOverviewLineupV1(db,'IT-1',1) as any;
+ const compactClub=archivedClub.data.overviews[0] as any;
+ expect(compactClub).toMatchObject({status:'available',selectedSeason:1,world});
+ expect(compactClub.data.memberships.map(({leagueGoalsAgainst,...m}:any)=>m)).toEqual(directClub.data.memberships);
+ expect(compactClub.data.matches.length).toBe(compactClub.data.memberships.reduce((n:number,m:any)=>n+m.stats.played,0));
+ expect(await readWorld(db)).toEqual(world);
  const sport=await readPublicSportingSeasonLineupV1(db,'IT-1',1) as any;
  expect(sport.status).toBe('available');
  expect(sport.data.fixtures.every((fixture:any)=>fixture.result!==null)).toBe(true);
