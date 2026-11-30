@@ -421,7 +421,10 @@ try{
     // One coherent observation must remain true past the 600ms keyboard
     // recovery window. A transient ring followed by lost focus is a failure,
     // not a successful wait plus a second, timing-dependent DOM read.
-    await page.waitForFunction(async selector=>{
+    // waitForFunction polls synchronously: an async predicate is a truthy
+    // Promise even when it eventually resolves false. Explicitly await and
+    // assert a boolean from a bounded in-page observation instead.
+    const stable=await page.evaluate(selector=>new Promise(resolve=>{
      const visibleRing=()=>{
       const el=document.querySelector(selector);
       if(!el||document.activeElement!==el||
@@ -431,14 +434,21 @@ try{
       const style=getComputedStyle(el);
       return style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=2;
      };
-     const started=performance.now();
-     if(!visibleRing())return false;
-     do{
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-      if(!visibleRing())return false;
-     }while(performance.now()-started<700);
-     return true;
-    },selector);
+     let stableSince=null,frame=0;
+     const finish=value=>{
+      cancelAnimationFrame(frame);clearTimeout(timeout);resolve(value);
+     };
+     const sample=now=>{
+      if(visibleRing()){
+       if(stableSince===null)stableSince=now;
+       if(now-stableSince>=700){finish(true);return;}
+      }else stableSince=null;
+      frame=requestAnimationFrame(sample);
+     };
+     const timeout=setTimeout(()=>finish(false),30000);
+     frame=requestAnimationFrame(sample);
+    }),selector);
+    assert.equal(stable,true,'Actual keyboard focus and ring must persist for 700ms');
    }catch(error){
     const state=await page.evaluate(selector=>{
      const el=document.querySelector(selector),style=getComputedStyle(el),sidebar=document.getElementById('shell-sidebar');
