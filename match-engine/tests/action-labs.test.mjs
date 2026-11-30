@@ -995,6 +995,9 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
  // Keep the original two acceptance requirements for EVERY case. Report
  // all cases before failing so the next correction targets real evidence.
  assert.deepEqual(failures,[],'Every sustained Carry case requires real touches and observed control');
+ // Control continuity was 300/300 in all six Moderate variants before
+ // U-06h. Allow two boundary samples, not the 80-tick loose chase.
+ assert.deepEqual(results.filter(r=>r.phase==='moderate'&&r.lateControlledTicks<298).map(r=>({shotSide:r.shotSide,variantIndex:r.variantIndex,controlled:r.lateControlledTicks,maxLoose:r.lateMaxLooseRunTicks})),[],'Moderate must restore sustained controlled Carry');
 });
 
  

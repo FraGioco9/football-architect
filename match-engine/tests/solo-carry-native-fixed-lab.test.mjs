@@ -4,7 +4,7 @@ import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier} from '../src/core.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
 import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
-import {nativeCarryContactReleaseTargets,advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
+import {nativeCarryShoesClearOfBall,nativeCarryContactReleaseTargets,advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
 import {planNativeCarryTouch} from '../src/isolated-dribble-touches.mjs';
 import {planNativeSprintRollingTorque,planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
 import {chooseNativeFixedCarryImpulse}
@@ -995,5 +995,20 @@ test('ME-02 U-06h slower Carry phases permit initial touch but recover both trac
   assert.deepEqual(release,nativeCarryContactReleaseTargets(stance,p,ball,.19,2,'sprint'));
   assert.equal(nativeCarryContactReleaseTargets(stance,p,ball,.19,10,null),stance);
   assert.equal(nativeCarryContactReleaseTargets(stance,p,ball,.19,0,phase),stance);
+ }
+});
+
+test('ME-02 U-06i Moderate recovery requires both real shoe envelopes to clear the ball',()=>{
+ const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.020},radius=.11;
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad);
+  const ball={x:2,y:3};
+  const shoe=(forward,side)=>({x:ball.x+(forward-.22)*c-side*s,y:ball.y+(forward-.22)*s+side*c,facingRad});
+  const clear=shoe(0,.217),near=shoe(0,.184),otherClear=shoe(0,-.217),otherNear=shoe(0,-.184);
+  assert.equal(nativeCarryShoesClearOfBall([clear,otherClear],ball,profile,radius),true);
+  assert.equal(nativeCarryShoesClearOfBall([near,otherClear],ball,profile,radius),false);
+  assert.equal(nativeCarryShoesClearOfBall([clear,otherNear],ball,profile,radius),false);
+  assert.equal(nativeCarryShoesClearOfBall([shoe(-.28,.01),shoe(-.29,-.01)],ball,profile,radius),true);
+  assert.equal(nativeCarryShoesClearOfBall([clear],ball,profile,radius),false);
  }
 });

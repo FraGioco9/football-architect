@@ -199,6 +199,20 @@ export function nativeCarryContactReleaseTargets(stance,player,ball,clearanceM,a
  return Object.freeze({...stance,left:release(stance.left,1),right:release(stance.right,-1)});
 }
 
+// A collision END alone can occur before a recovering shoe has moved
+// out of the ball lane. Complete the physical withdrawal before resuming
+// the ordinary stride. No timer or suppression of actual Rapier events.
+export function nativeCarryShoesClearOfBall(feet,ball,profile,radiusM){
+ if(!Array.isArray(feet)||feet.length!==2||![ball?.x,ball?.y,profile?.halfLengthM,profile?.halfWidthM,profile?.roundingM,radiusM].every(Number.isFinite)||radiusM<=0)return false;
+ return feet.every(foot=>{
+  const pose=footProxyTransform(foot),c=Math.cos(foot.facingRad),s=Math.sin(foot.facingRad);
+  const x=ball.x-pose.x,y=ball.y-pose.y;
+  const forward=x*c+y*s,lateral=-x*s+y*c;
+  const distance=Math.hypot(Math.max(0,Math.abs(forward)-profile.halfLengthM),Math.max(0,Math.abs(lateral)-profile.halfWidthM));
+  return distance>=radiusM+profile.roundingM+.025;
+ });
+}
+
 export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null){
  if(!player||![player.x,player.y,player.facingRad].every(Number.isFinite))
   throw new TypeError('Canonical neutral shoe stance required');
@@ -559,7 +573,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    .setTranslation(pose.x,pose.y,pose.z).setRotation(pose.rotation));
   const collider=world.createCollider(shoeColliderDesc(p.id===carryReadoutId?soloShoeProfile:baseShoeProfile).setCollisionGroups(0x00010001),body);
   idsByCollider.set(collider.handle,Object.freeze({id:p.id,foot:'right'}));
-  nativePairs.set(p.id,{body,collider,actual,active:new Set(),activeTicks:0,receivingSupportUntil:0});
+  nativePairs.set(p.id,{body,collider,actual,active:new Set(),activeTicks:0,moderateReleasePending:false,receivingSupportUntil:0});
  }
  const timeline=createFootContactTimeline(stagedFeet);
  let positions=Object.freeze(initialPlayers.map(p=>
@@ -719,9 +733,16 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
       desired=leadStance;
      }
     }else pair.receivingSupportUntil=0;
-    if(phase!==null&&pair.activeTicks>=2){
+    // Moderate recovery can otherwise re-enter with both shoes immediately
+    // after an END while the real pads are still close to the sphere.
+    if(phase!=='moderate')pair.moderateReleasePending=false;
+    else if(pair.activeTicks>=4)pair.moderateReleasePending=true;
+    if(phase!==null&&(pair.activeTicks>=2||pair.moderateReleasePending)){
      const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
-     desired=nativeCarryContactReleaseTargets(desired,p,preStepBall.position,ballCollider.radius()+profile.halfWidthM+profile.roundingM,pair.activeTicks,phase);
+     const radius=ballCollider.radius();
+     if(pair.moderateReleasePending&&pair.active.size===0&&nativeCarryShoesClearOfBall([actualShoeFeet[i],pair.actual],preStepBall.position,profile,radius))
+      pair.moderateReleasePending=false;
+     desired=nativeCarryContactReleaseTargets(desired,p,preStepBall.position,radius+profile.halfWidthM+profile.roundingM,pair.moderateReleasePending?Math.max(4,pair.activeTicks):pair.activeTicks,phase);
     }
     const recovering=releasePreviousNativePose!==null&&p.id===firstTimeShotReleaseId;
     const age=recovering?nextTick-shotRelease.strikeTick:0;
