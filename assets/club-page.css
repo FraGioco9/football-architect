@@ -719,16 +719,19 @@ html:not([data-fa-fixture-hover-suspended]) .club-fixture-row.is-match-link:hove
 .club-roster{width:100%;min-width:0}
 .club-roster[hidden],.club-first-paint-roster[hidden]{display:none}
 .club-roster-empty{margin:14px 0 0;color:var(--muted);font-size:14px;line-height:1.5}
-.club-roster-view-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;height:42px;min-height:42px}
+.club-roster-view-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;height:40px;min-height:40px}
 .club-roster .club-roster-tabs{display:flex;align-items:center;flex:1 1 auto;width:auto;min-width:0;min-height:32px;gap:4px;overflow-x:auto;overflow-y:hidden;margin:0;padding:0;border:0;scrollbar-width:none;-webkit-mask-image:none;mask-image:none}
 .club-roster .club-roster-tabs .app-competition-tab{box-sizing:border-box;flex:0 0 92px;width:92px;min-width:92px;max-width:92px;height:32px;min-height:32px;padding:5px 5px;border-radius:6px;font-size:11px;line-height:1.2;cursor:pointer}
 /* Disabled from the first paint until roster data is ready. */
 .app-body .club-roster .club-roster-tabs .app-competition-tab[aria-disabled="true"]{opacity:.45;color:var(--muted);background:transparent;cursor:default;pointer-events:none}
-.club-roster-count{display:grid;align-items:center;flex:0 0 auto;height:36px;white-space:nowrap;color:var(--muted);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
+.club-roster-count{display:grid;align-items:center;flex:0 0 auto;height:32px;white-space:nowrap;color:var(--muted);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
 .club-roster-count>span{grid-area:1/1}
 .club-roster-count-width{visibility:hidden}
 .club-roster-count .app-players-count-placeholder{width:auto}
 .club-roster-table-scroll{margin-top:0}
+/* All Roster subviews share a 4px control-to-table gap. Desktop: 32px
+ * controls centered in a 40px row. Mobile: 4px after the bottom grid row. */
+@media(max-width:620px){.club-roster-view-row+.club-roster-table-scroll{margin-top:4px}}
 .club-roster-table td:nth-child(2){text-align:left;font-weight:650}
 .club-roster-table[data-players-table-mode="attributes"][data-roster-group="technical"]{min-width:1462px}
 .club-roster-table[data-players-table-mode="attributes"][data-roster-group="technical"] th:nth-child(n+4){width:calc((100% - var(--app-players-flag-width) - var(--app-players-name-width) - var(--app-players-positions-width)) / 8)}
@@ -890,3 +893,31 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
 :is(.club-records,.app-history-player-dialog) a.app-records-season-link:is(:hover,:focus-visible){
  text-decoration-line:underline;text-decoration-thickness:1px;text-underline-offset:3px;
 }
+
+/* #823: mirror Info's identity tracks, Age track and responsive minimum.
+ * The three contract-only tracks share the same total base width as Height,
+ * Foot and Market value; the same extra-width formula preserves Age exactly. */
+.app-players-table.club-roster-table[data-players-table-mode="contracts"]{
+ --app-players-age-width:78px;--club-contract-expiry-width:104px;--club-contract-salary-width:132px;--club-contract-agent-width:146px;
+ --club-contract-min-width:calc(var(--app-players-flag-width) + var(--app-players-name-width) + var(--app-players-positions-width) + var(--app-players-age-width) + var(--club-contract-expiry-width) + var(--club-contract-salary-width) + var(--club-contract-agent-width));
+ --club-contract-extra:calc((100% - var(--club-contract-min-width)) / 4);
+ min-width:var(--club-contract-min-width)
+}
+@media(max-width:720px){.app-players-table.club-roster-table[data-players-table-mode="contracts"]{--app-players-age-width:62px;--club-contract-expiry-width:90px;--club-contract-salary-width:108px;--club-contract-agent-width:124px}}
+@media(max-width:420px){.app-players-table.club-roster-table[data-players-table-mode="contracts"]{--app-players-age-width:60px;--club-contract-expiry-width:86px;--club-contract-salary-width:104px;--club-contract-agent-width:124px}}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(4){width:calc(var(--app-players-age-width) + var(--club-contract-extra))}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(5){width:calc(var(--club-contract-expiry-width) + var(--club-contract-extra))}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(6){width:calc(var(--club-contract-salary-width) + var(--club-contract-extra))}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(7){width:calc(var(--club-contract-agent-width) + var(--club-contract-extra))}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] :is(th,td):nth-child(n+4){text-align:center;white-space:nowrap}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(n+4) .app-players-sort-button{justify-content:center}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] :is(td:nth-child(6),.club-roster-agent-cell){overflow:hidden;text-overflow:ellipsis}
+
+/* #823: only the seasonal salary links to Contract; use ordinary text-link hover/focus. */
+.app-players-table .club-roster-salary-link{color:inherit;font:inherit;line-height:inherit;text-decoration:none;white-space:nowrap}
+.app-players-table .club-roster-salary-link:is(:hover,:focus-visible){text-decoration-line:underline;text-underline-offset:3px;text-decoration-thickness:1px;text-decoration-skip-ink:auto}
+.app-players-table .club-roster-salary-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+
+.app-players-table .club-roster-agent-link{color:inherit;font:inherit;text-decoration:none;white-space:nowrap}
+.app-players-table .club-roster-agent-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
+.app-players-table .club-roster-agent-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}

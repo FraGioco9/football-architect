@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { networkInterfaces } from "node:os";
 import { isAllowlistedPublicPath, publicRequestFile } from "./publication-guard.mjs";
 import { approvedPortraitPaths } from "./portrait-release-gate.mjs";
+import {clubCrestAssets} from "./club-crest-assets.mjs";
 import { DEBUG_MODE_BOOTSTRAP, DEBUG_FIRST_PAINT, DEBUG_SEASONS, DEBUG_SEASON_BOOTSTRAP, CLUB_SUMMARY_INJECTION } from "./dev-preview-artifact.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -25,6 +26,7 @@ const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK;
 const PORT = 2000;
 const VIRTUAL = Object.freeze({
   "/__fa_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
+  "/__fa_dev__/navigation-preview.js": "dev-navigation-preview.js",
   "/__fa_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
   "/__fa_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
   "/__fa_dev__/dev-world-clock.mjs": "dev-world-clock.mjs",
@@ -165,6 +167,16 @@ function allowedHost(value, subdomains) {
   const address = value.slice(0, -(String(PORT).length + 1));
   return isLoopback(address) || (!subdomains && LAN_ENABLED && isPrivateIPv4(address));
 }
+// Navigation preview is presentation-only; LAN opt-in grants the same fixture
+// controls as loopback, but never the private Match Engine laboratory.
+export function allowsNavigationPreview({devPreview,subdomains,remote,host,lanEnabled=LAN_ENABLED}){
+  if(!devPreview)return false;
+  if(subdomains)return isLoopback(remote)&&host==='app.localhost:2000';
+  if(!lanEnabled||!(isLoopback(remote)||isPrivateIPv4(remote)))return false;
+  if(typeof host!=='string'||!host.endsWith(':'+PORT))return false;
+  const address=host.slice(0,-(String(PORT).length+1));
+  return isLoopback(address)||isPrivateIPv4(address);
+}
 // Serve the public 404 document only for missing HTML navigations. Asset,
 // API, unsafe-path, forbidden and method-denied responses keep their status/type.
 function isMissingDocumentRequest(req,raw){
@@ -185,7 +197,7 @@ function rewriteLocalAppShellLinks(body,enabled){
     '";document.documentElement.dataset.faDevSiteOrigin="'+siteOrigin+'"</script>';
   return Buffer.from(body.toString("utf8").replace("</head>",config+"\n</head>")
     .replace(/(\bhref=")([^"#]+)(")/g,(all,prefix,href,quote)=>{
-      if(/^\/(?:account|dashboard|calendar|settings|admin|competitions|players|clubs|matches|history)(?:[/?#]|$)/.test(href))
+      if(/^\/(?:account|profile|dashboard|calendar|settings|admin|competitions|players|clubs|matches|history)(?:[/?#]|$)/.test(href))
         return prefix+appOrigin+href+quote;
       if(href==="/"||/^\/guide(?:[/?#]|$)/.test(href))
         return prefix+siteOrigin+(href==="/"? "":href)+quote;
@@ -197,6 +209,11 @@ function insertLocalDevelopmentSidebar(body,enabled){
     ?Buffer.from(addDevelopmentToAppHtml(body.toString('utf8')),'utf8')
     :body;
 }
+function insertNavigationPreview(body,enabled){
+  return enabled&&body.includes('<nav class="fa-shell-nav"')
+    ?Buffer.from(body.toString('utf8').replace('</head>','<script src="/__fa_dev__/navigation-preview.js"></script></head>'),'utf8')
+    :body;
+}
 async function respondMissingDocument(req,res,root,raw,context){
   if(!isMissingDocumentRequest(req,raw))return reject(res,404);
   try {
@@ -205,6 +222,7 @@ async function respondMissingDocument(req,res,root,raw,context){
     html=rewriteLocalAppShellLinks(html,(context.devPreview||context.sharedBackend)&&context.subdomains);
     html=insertLocalDevelopmentSidebar(html,context.devPreview&&context.subdomains&&
       isLoopback(context.remote)&&req.headers.host==='app.localhost:2000');
+    html=insertNavigationPreview(html,allowsNavigationPreview({...context,host:req.headers.host}));
     res.writeHead(404,{'Content-Type':'text/html; charset=utf-8',
       'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow',
       'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
@@ -289,7 +307,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         let bytes = await safeFile(root, labFile);
         if (raw === '/dev/match-engine') {
           const canonicalDashboard = await safeFile(root, 'dashboard/index.html');
-          bytes = Buffer.from(renderMatchEngineLab(bytes.toString('utf8'), canonicalDashboard.toString('utf8')), 'utf8');
+          bytes = Buffer.from(renderMatchEngineLab(bytes.toString('utf8'), canonicalDashboard.toString('utf8')).replace('</head>','<script src="/__fa_dev__/navigation-preview.js"></script></head>'), 'utf8');
         }
         if (raw === '/__fa_match_engine__/sidebar-first-paint.js')
           bytes = Buffer.from(labFirstPaintBootstrap(bytes.toString('utf8')), 'utf8');
@@ -350,7 +368,17 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       let body, type;
       if (virtual) {
         if(!devPreview)return reject(res,404);
+        if(raw==="/__fa_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         body = await safeFile(HERE, virtual);
+        if(raw==="/__fa_dev__/navigation-preview.js"){
+          const clubs=JSON.parse((await safeFile(root,"data/clubs.json")).toString("utf8"));
+          const {catalog:crests}=clubCrestAssets(root);
+          const catalogue=clubs.map(club=>{
+            const id=club.countryId+"-"+club.clubId;
+            return {id,country:club.countryId,name:club.primaryName,path:"/clubs/"+club.countryId.toLowerCase()+"/"+club.clubId,crest:crests[id]?"/"+crests[id]:null,primaryColor:club.primaryColor,secondaryColor:club.secondaryColor};
+          });
+          body=Buffer.concat([Buffer.from("window.faDevNavigationCatalogue="+JSON.stringify(catalogue)+";\n","utf8"),body]);
+        }
         type = TYPES[".mjs"];
       } else {
         const appHost = subdomains && req.headers.host === "app.localhost:2000";
@@ -434,9 +462,11 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       // Mark all preview HTML routes, including dashboard and settings, before their scripts execute.
       if(devPreview && type === TYPES[".html"]) body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'\n</head>'),"utf8");
       // Keep local Development navigation identical to the 404 document.
-      if(type===TYPES[".html"])
+      if(type===TYPES[".html"]){
         body=insertLocalDevelopmentSidebar(body,devPreview&&subdomains&&
           isLoopback(remote)&&req.headers.host==='app.localhost:2000');
+        body=insertNavigationPreview(body,allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}));
+      }
       res.writeHead(200, {
         "Content-Type": type,
         "Cache-Control": raw === "/favicon.ico" || raw === "/favicon.svg" ? "public, max-age=86400" : "no-store",

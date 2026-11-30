@@ -61,7 +61,7 @@ test('#712 API and UI use verified read, only canonical match routes, five langu
  assert.match(ui,/item\.side==='away'\?score\.awayGoals/);
  assert.match(ui,/tableTitles\[locale\(\)\]/);
  assert.match(ui,/if\(\['ready','error','unavailable'\]\.includes\(status\)\)return/);
- assert.match(ui,/visibleCount\+=20;render\(\)/);
+ assert.match(ui,/visibleCount\+=20;[\s\S]*?requestPage\(true\)/);
  for(const lang of ['en','it','de','es','fr'])assert.match(ui,new RegExp(' '+lang+':\\{headers:'));
  assert.match(controller,/import\('\/assets\/player-matches\.mjs'\)/);
  assert.match(controller,/if\(view==='matches'\)void ensurePlayerMatches\(\)/);
@@ -104,7 +104,7 @@ test('#720 Matches controls and row navigation follow shared site patterns',()=>
  assert.match(css,/\.app-player-matches-toolbar\{[^\n]*justify-content:flex-end/);
 });
 
-test('#720 Date header, localized shared tooltips and complete cached filter model',async()=>{
+test('#720 Date header, localized shared tooltips and bounded 20-row server pages and filter model',async()=>{
  const {filterPlayerMatches}=await import('../assets/player-matches.mjs');
  const matches=Array.from({length:120},(_,i)=>({
   matchId:String(120-i),season:i<60?2:1,
@@ -128,15 +128,16 @@ test('#720 Date header, localized shared tooltips and complete cached filter mod
  assert.doesNotMatch(ui,/app-player-matches-header-trigger/);
  assert.match(ui,/trigger\.setAttribute\('aria-describedby',tip\.id\)/);
  assert.match(css,/\.app-player-stats-header-trigger\{/);
- assert.match(ui,/fetchMatches\(id,\{season:'all',competition:'all',limit:100,cursor\}\)/);
- assert.match(ui,/if\(seenCursors\.has\(cursor\)/);
- assert.match(ui,/gathered\.length!==total/);
+ assert.match(ui,/fetchMatches\(id,\{season,competition,limit:20,cursor\}\)/);
+ assert.match(ui,/payload\.items\.length>20/);
+ assert.match(ui,/if\(seenCursors\.has\(payload\.nextCursor\)/);
+ assert.match(ui,/count!==payload\.total/);
  const selectHandler=ui.slice(ui.indexOf('const choose=value=>'),ui.indexOf('trigger.addEventListener(\'click\'',ui.indexOf('const choose=value=>')));
- assert.match(selectHandler,/visibleCount=20;render\(\)/);
- assert.doesNotMatch(selectHandler,/fetchMatches|load\(/);
+ assert.match(selectHandler,/visibleCount=20;void requestPage\(false\)/);
+ assert.doesNotMatch(selectHandler,/fetchMatches/);
  assert.match(ui,/const filtered=filterPlayerMatches\(items,season,competition\)/);
- assert.match(ui,/visibleCount\+=20;render\(\)/);
- assert.doesNotMatch(ui,/more\.addEventListener\([^\n]*load\(/);
+ assert.match(ui,/visibleCount\+=20;[\s\S]*?requestPage\(true\)/);
+ assert.match(ui,/visibleCount>items\.length&&nextCursor!==null/);
 });
 
 test('#720 Matches panel is isolated to Matches view at first paint and after navigation',()=>{

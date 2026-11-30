@@ -34,6 +34,7 @@ import {executeLineupLifecycleV1} from '../src/lineup-lifecycle-command.ts';
 import {archiveSeasonLineupV1} from '../src/season-archive-command-lineup-v1.ts';
 import {closeSeasonLineupV1} from '../src/season-close-command-lineup-v1.ts';
 import {readSeasonTwoCandidate} from '../src/season-two-candidate-read.ts';
+import {readQualifiedSeasonCandidate,approveQualifiedSeasonSnapshot,qualifiedManifestSnapshot} from '../src/qualified-season-authority.ts';
 import {approveSeasonTwoSnapshot} from '../src/season-two-approval-command.ts';
 import {prepareSeasonTwo} from '../src/season-two-prepare-command.ts';
 import {verifyLineupSeasonArchiveV1} from '../src/lineup-season-archive-proof.ts';
@@ -41,7 +42,7 @@ import {loadSeasonSportingEvidence} from '../src/season-sporting-evidence.ts';
 import {replayLineupSeasonV1} from '../src/lineup-season-replay.ts';
 import {planLineupSportingDayV1} from '../src/lineup-sporting-day-plan.ts';
 import {readClosedSeasonHistory} from '../src/season-archive-read.ts';
-import {readPublicSportingSeasonLineupV1} from '../src/public-sporting-read-lineup-v1.ts';
+import {readPublicSportingSeasonLineupV1,readPublicClubHistoryLineupV1,readPublicClubOverviewLineupV1} from '../src/public-sporting-read-lineup-v1.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {readWorld} from '../src/world-repository.ts';
 import type {AdminSession} from '../src/auth.ts';
@@ -593,6 +594,16 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const history=await readClosedSeasonHistory(db,1);
  expect(history.archiveHash).toBe(proof.archiveHash);
  expect(history.summary).toEqual(sourceSummary);
+ // Real S1 closure independently produced compact rows in its own transaction.
+ expect(await count('season_club_read_projections')).toBe(320);
+ expect(await count('season_club_read_seals')).toBe(1);
+ const archivedClub=await readPublicClubHistoryLineupV1(db,'IT-1');
+ const directClub=await readPublicClubOverviewLineupV1(db,'IT-1',1) as any;
+ const compactClub=archivedClub.data.overviews[0] as any;
+ expect(compactClub).toMatchObject({status:'available',selectedSeason:1,world});
+ expect(compactClub.data.memberships.map(({leagueGoalsAgainst,...m}:any)=>m)).toEqual(directClub.data.memberships);
+ expect(compactClub.data.matches.length).toBe(compactClub.data.memberships.reduce((n:number,m:any)=>n+m.stats.played,0));
+ expect(await readWorld(db)).toEqual(world);
  const sport=await readPublicSportingSeasonLineupV1(db,'IT-1',1) as any;
  expect(sport.status).toBe('available');
  expect(sport.data.fixtures.every((fixture:any)=>fixture.result!==null)).toBe(true);
@@ -750,4 +761,48 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(closedEconomy.audit.domainStatus).toBe('outside_payday');
  expect(closedEconomy.summary.rewards.rows).toEqual(finalEconomy.rewards.rows);
  expect(closedEconomy.summary.payroll.rows).toEqual(finalEconomy.payroll.rows);
+
+ // #841: cross the former fixed qualification boundary using the actual
+ // closed S2 archive produced above. This is approval evidence, NOT S3 activation.
+ const closedWorld=world;
+ expect(closedWorld).toMatchObject({seasonNumber:2,day:56,phase:'closed'});
+ const firstArchive=await readClosedSeasonHistory(db,1);
+ const secondArchive=await readClosedSeasonHistory(db,2);
+ expect(await count('match_lineup_result_receipts')).toBe(8164);
+ expect(await count('player_match_receipt_lookup_coverage')).toBe(8164);
+ expect(await count('season_player_read_seals')).toBe(2);
+ expect(await count('season_club_read_projections')).toBe(640);
+ expect(await count('season_membership_approvals')).toBe(0);
+ const nextCandidate=await readQualifiedSeasonCandidate(db);
+ expect(nextCandidate.world).toEqual(closedWorld);
+ expect(nextCandidate.proof.archiveHash).toBe(secondArchive.archiveHash);
+ expect(nextCandidate.snapshot).toMatchObject({season:3,sourceSeason:2,sourceArchiveHash:secondArchive.archiveHash,readyForActivation:false});
+ expect(nextCandidate.snapshot.bindings).toHaveLength(18);
+ expect(await readWorld(db)).toEqual(closedWorld);
+ const {snapshotHash:nextHash,status:nextStatus,readyForActivation:nextReady,...nextManifest}=nextCandidate.snapshot;
+ expect(nextStatus).toBe('awaiting-season-snapshot-approval');
+ expect(nextReady).toBe(false);
+ const checked=await qualifiedManifestSnapshot(nextManifest,3,secondArchive.archiveHash,nextHash);
+ expect(checked.bindings).toHaveLength(18);
+ const approvalCommand={...command(),snapshotHash:nextHash};
+ const wrongHash=nextHash==='0'.repeat(64)?'1'.repeat(64):'0'.repeat(64);
+ await expect(approveQualifiedSeasonSnapshot(db,session,{...approvalCommand,snapshotHash:wrongHash},'lineup-season3-wrong-hash-0001',now)).rejects.toMatchObject({code:'stale_world'});
+ expect(await count('season_membership_approvals')).toBe(0);
+ expect(await readWorld(db)).toEqual(closedWorld);
+ const nextApproval=await approveQualifiedSeasonSnapshot(db,session,approvalCommand,'lineup-season3-approval-0001',now);
+ expect(nextApproval.world).toEqual({...closedWorld,revision:closedWorld.revision+1});
+ expect(await approveQualifiedSeasonSnapshot(db,session,approvalCommand,'lineup-season3-approval-0001',now)).toEqual(nextApproval);
+ world=nextApproval.world;
+ expect(await count('season_membership_approvals')).toBe(1);
+ expect(await count('season_membership_approval_proofs')).toBe(1);
+ expect(await db.prepare("SELECT a.target_season,a.source_archive_hash,a.snapshot_hash,p.source_summary_hash,p.operation_id FROM season_membership_approvals a JOIN season_membership_approval_proofs p USING(generation,target_season) WHERE a.generation=? AND a.target_season=3").bind(world.generation).first()).toEqual({target_season:3,source_archive_hash:secondArchive.archiveHash,snapshot_hash:nextHash,source_summary_hash:nextCandidate.proof.summaryHash,operation_id:nextApproval.operationId});
+ expect(await readClosedSeasonHistory(db,1)).toEqual(firstArchive);
+ expect(await readClosedSeasonHistory(db,2)).toEqual(secondArchive);
+ expect(await count('match_lineup_result_receipts')).toBe(8164);
+ // The production preparation writer still only permits S1 -> S2.
+ // Do not seed an invented S3 activation or weaken the live gate for this test.
+ await expect(prepareSeasonTwo(db,session,command(),'lineup-season3-unsupported-prepare-0001',now)).rejects.toMatchObject({code:'qualification_prerequisites'});
+ expect(await db.prepare('SELECT COUNT(*) AS n FROM seasons WHERE season_number>=3').first()).toEqual({n:0});
+ expect(await readWorld(db)).toEqual(world);
+ console.log('SPORTING_READ_REAL_PREDECESSOR '+JSON.stringify({closedSeasons:2,receipts:8164,targetApprovedSeason:3,activated:false}));
 },1200000);

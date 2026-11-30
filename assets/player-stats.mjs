@@ -29,7 +29,7 @@ export function aggregateVerifiedCareerStats(seasons){
   ratedAppearances:0,averageRating:null,mvpAwards:0,mvpCoveredAppearances:0};
  const keys=['appearances','starts','minutes','goals','gkAppearances','ratedAppearances'];
  const optional=['subAppearances','assists','yellowCards','redCards'];
- let ratedSum=0,ratingComplete=true,keepersComplete=true;
+ let ratedSum=0,ratingComplete=true,keepersComplete=true,exactRating=true;
  const checked=new Set();
  for(const season of seasons){
   if(!Number.isSafeInteger(season?.season)||season.season<1||checked.has(season.season))return null;
@@ -62,14 +62,20 @@ export function aggregateVerifiedCareerStats(seasons){
   if(row.ratedAppearances>0){
    if(typeof row.averageRating!=='number'||!Number.isFinite(row.averageRating))
     ratingComplete=false;
-   else ratedSum+=row.averageRating*row.ratedAppearances;
+   else if(Object.hasOwn(season.data??{},'ratingSum')){
+    const sum=season.data.ratingSum;
+    if(typeof sum!=='number'||!Number.isFinite(sum)||sum<4*row.ratedAppearances-1e-8||
+      sum>10*row.ratedAppearances+1e-8||Math.abs(sum/row.ratedAppearances-row.averageRating)>0.005000001)
+     return null;
+    ratedSum+=sum;
+   }else{exactRating=false;ratedSum+=row.averageRating*row.ratedAppearances;}
   }
  }
  if(!Number.isSafeInteger(totals.appearances)||totals.appearances<totals.starts||
   !Number.isSafeInteger(totals.minutes))return null;
  totals.cleanSheets=totals.gkAppearances>0&&keepersComplete?totals.cleanSheets:null;
  totals.averageRating=ratingComplete&&totals.ratedAppearances>0
-  ?Math.round(ratedSum/totals.ratedAppearances*100)/100:null;
+  ?(exactRating?ratedSum/totals.ratedAppearances:Math.round(ratedSum/totals.ratedAppearances*100)/100):null;
  if(!totals.mvpAwards&&totals.mvpCoveredAppearances<totals.appearances)totals.mvpAwards=null;
  return totals;
 }

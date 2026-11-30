@@ -22,7 +22,7 @@ test("SEARCH-01 identical searchable top bar and native dialog on all three stat
     assert.match(source, /aria-haspopup="dialog" aria-controls="app-search-dialog"/);
     assert.match(source, /role="status" aria-live="polite"/);
     assert.ok(source.includes('src="/assets/app-search.js" defer'));
-    assert.match(source, /<div class="fa-shell-search">[\s\S]*?<div class="fa-shell-time"/);
+    assert.match(source, /<div class="fa-shell-search">[\s\S]*?<a id="app-nav-calendar" href="\/calendar" class="fa-shell-time"/);
     assert.doesNotMatch(source, /href="[^"]*#(?:calendar|settings)"/);
     assert.match(source, /<dialog id="app-search-dialog"[^>]+aria-describedby="app-search-scope"/);
     assert.match(source, /<p id="app-search-scope" class="sr-only">/);

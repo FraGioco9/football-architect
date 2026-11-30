@@ -305,7 +305,7 @@
       rulesSeasonTitle:"Season structure",
       rulesSeasonBody:"All divisions follow a globally synchronized sequence of league matchdays. Sporting outcomes are finalized after the regular season and any required play-offs or play-out have concluded. League points reset to zero each new season, while completed results remain part of competition history.",
       competitionAwardsEmpty:"No season awards are available.",
-      brandHome:"Football Architect home",
+      brandHome:"Football Conductor home",
       sidebarLabel:"Career navigation",pagesLabel:"Career pages",navHome:"Home",
       dashboard:"Dashboard",calendar:"Calendar",noClub:"No club selected",noSeason:"No active season",
       timeLabel:"Career date and phase",continue:"Continue",
@@ -337,7 +337,7 @@
       dataHeading:"Data management",
       dataText:"Import, export and career management will be available only when the save system is implemented. This preview does not create or modify careers.",
       aboutHeading:"About the game",
-      aboutText:"Football Architect features an alternative football world with real countries and fictional clubs and divisions. This page is a UI preview, not a playable game.",
+      aboutText:"Football Conductor features an alternative football world with real countries and fictional clubs and divisions. This page is a UI preview, not a playable game.",
     },
     de: {
       awardsExcellence:"Individuelle Leistungen",
@@ -642,7 +642,7 @@
       rulesSeasonTitle:"Saisonverlauf",
       rulesSeasonBody:"Alle Ligen folgen einer weltweit synchronisierten Abfolge von Spieltagen. Die sportlichen Entscheidungen stehen nach Abschluss der Ligaspiele und aller erforderlichen Aufstiegs- oder Relegationsspiele fest. Zu Saisonbeginn starten die Vereine mit null Punkten; vergangene Ergebnisse bleiben in der Wettbewerbshistorie erhalten.",
       competitionAwardsEmpty:"Es sind noch keine Saisonauszeichnungen verfügbar.",
-      brandHome:"Football Architect – Startseite",
+      brandHome:"Football Conductor – Startseite",
       sidebarLabel:"Karrierenavigation",pagesLabel:"Karriereseiten",navHome:"Start",
       dashboard:"Dashboard",calendar:"Kalender",noClub:"Kein Verein ausgewählt",noSeason:"Keine aktive Saison",
       timeLabel:"Karrieredatum und Phase",continue:"Weiter",
@@ -674,7 +674,7 @@
       dataHeading:"Datenverwaltung",
       dataText:"Import, Export und Karriereverwaltung werden erst mit dem Speichersystem verfügbar. Diese Vorschau erstellt oder ändert keine Karrieren.",
       aboutHeading:"Über das Spiel",
-      aboutText:"Football Architect zeigt eine alternative Fußballwelt mit realen Ländern sowie fiktiven Vereinen und Ligen. Dies ist eine Vorschau der Oberfläche, kein spielbares Spiel.",
+      aboutText:"Football Conductor zeigt eine alternative Fußballwelt mit realen Ländern sowie fiktiven Vereinen und Ligen. Dies ist eine Vorschau der Oberfläche, kein spielbares Spiel.",
     },
     es: {
       awardsExcellence:"Excelencia individual",
@@ -979,7 +979,7 @@
       rulesSeasonTitle:"Estructura de la temporada",
       rulesSeasonBody:"Todas las divisiones siguen una secuencia mundial sincronizada de jornadas. Los resultados deportivos se confirman tras completar la liga y las eliminatorias necesarias. Cada nueva temporada comienza con cero puntos; los resultados anteriores permanecen en el historial de la competición.",
       competitionAwardsEmpty:"Todavía no hay premios de temporada disponibles.",
-      brandHome:"Inicio de Football Architect",
+      brandHome:"Inicio de Football Conductor",
       sidebarLabel:"Navegación de carrera",pagesLabel:"Páginas de carrera",navHome:"Inicio",
       dashboard:"Panel",calendar:"Calendario",noClub:"Ningún club seleccionado",noSeason:"Sin temporada activa",
       timeLabel:"Fecha y fase de la carrera",continue:"Continuar",
@@ -1011,7 +1011,7 @@
       dataHeading:"Gestión de datos",
       dataText:"La importación, exportación y gestión de carreras estarán disponibles cuando exista el sistema de guardado. Esta vista previa no crea ni modifica carreras.",
       aboutHeading:"Acerca del juego",
-      aboutText:"Football Architect presenta un mundo futbolístico alternativo con países reales, clubes y divisiones ficticios. Esta página es una vista previa, no un juego funcional.",
+      aboutText:"Football Conductor presenta un mundo futbolístico alternativo con países reales, clubes y divisiones ficticios. Esta página es una vista previa, no un juego funcional.",
     },
     fr: {
       awardsExcellence:"Excellence individuelle",
@@ -1316,7 +1316,7 @@
       rulesSeasonTitle:"Déroulement de la saison",
       rulesSeasonBody:"Toutes les divisions suivent une séquence mondiale synchronisée de journées. Les résultats sportifs sont finalisés après le championnat et les barrages nécessaires. Les points repartent à zéro à chaque saison ; les résultats précédents restent dans l’historique de la compétition.",
       competitionAwardsEmpty:"Aucune récompense de saison n'est disponible.",
-      brandHome:"Accueil de Football Architect",
+      brandHome:"Accueil de Football Conductor",
       sidebarLabel:"Navigation de carrière",pagesLabel:"Pages de carrière",navHome:"Accueil",
       dashboard:"Tableau de bord",calendar:"Calendrier",noClub:"Aucun club sélectionné",noSeason:"Aucune saison active",
       timeLabel:"Date et phase de carrière",continue:"Continuer",
@@ -1348,7 +1348,7 @@
       dataHeading:"Gestion des données",
       dataText:"L’importation, l’exportation et la gestion des carrières seront disponibles avec le système de sauvegarde. Cet aperçu ne crée ni ne modifie de carrière.",
       aboutHeading:"À propos du jeu",
-      aboutText:"Football Architect présente un univers footballistique alternatif avec de vrais pays et des clubs et divisions fictifs. Cette page est un aperçu de l’interface, pas un jeu jouable.",
+      aboutText:"Football Conductor présente un univers footballistique alternatif avec de vrais pays et des clubs et divisions fictifs. Cette page est un aperçu de l’interface, pas un jeu jouable.",
     },
     it: {
       awardsExcellence:"Eccellenze individuali",
@@ -1653,7 +1653,7 @@
       rulesSeasonTitle:"Struttura stagionale",
       rulesSeasonBody:"Tutte le divisioni seguono una sequenza di giornate sincronizzata a livello globale. Gli esiti sportivi diventano definitivi dopo il campionato e gli eventuali playoff o playout. I punti ripartono da zero a ogni nuova stagione, mentre i risultati conclusi rimangono nella storia della competizione.",
       competitionAwardsEmpty:"Non sono ancora disponibili premi stagionali.",
-      brandHome:"Home di Football Architect",
+      brandHome:"Home di Football Conductor",
       sidebarLabel:"Navigazione carriera",pagesLabel:"Pagine della carriera",navHome:"Inizio",
       dashboard:"Dashboard",calendar:"Calendario",noClub:"Nessun club selezionato",noSeason:"Nessuna stagione attiva",
       timeLabel:"Data e fase della carriera",continue:"Continua",
@@ -1685,7 +1685,7 @@
       dataHeading:"Gestione dati",
       dataText:"Importazione, esportazione e gestione delle carriere saranno disponibili soltanto con il sistema di salvataggio. Questa anteprima non crea né modifica carriere.",
       aboutHeading:"Informazioni sul gioco",
-      aboutText:"Football Architect presenta un universo calcistico alternativo con Paesi reali e club e divisioni inventati. Questa pagina è un'anteprima dell'interfaccia, non un gioco funzionante.",
+      aboutText:"Football Conductor presenta un universo calcistico alternativo con Paesi reali e club e divisioni inventati. Questa pagina è un'anteprima dell'interfaccia, non un gioco funzionante.",
     }
   };
   const worldCountryNames = {"en":{"IT":"Italy","ENG":"England","ES":"Spain","DE":"Germany","FR":"France","PT":"Portugal","NL":"Netherlands","BR":"Brazil"},"de":{"IT":"Italien","ENG":"England","ES":"Spanien","DE":"Deutschland","FR":"Frankreich","PT":"Portugal","NL":"Niederlande","BR":"Brasilien"},"es":{"IT":"Italia","ENG":"Inglaterra","ES":"España","DE":"Alemania","FR":"Francia","PT":"Portugal","NL":"Países Bajos","BR":"Brasil"},"fr":{"IT":"Italie","ENG":"Angleterre","ES":"Espagne","DE":"Allemagne","FR":"France","PT":"Portugal","NL":"Pays-Bas","BR":"Brésil"},"it":{"IT":"Italia","ENG":"Inghilterra","ES":"Spagna","DE":"Germania","FR":"Francia","PT":"Portogallo","NL":"Paesi Bassi","BR":"Brasile"}};
@@ -1788,16 +1788,21 @@
   }
   function renderWorldProgress() {
     const snapshot=window.faWorldState?.get?.(),current=snapshot?.current;
+    const hint=window.faShellClockHint;
+    // A one-shot navigation label is presentation-only; never hydrate world state.
+    // Replace it as soon as the real source settles (including failure).
+    const useHint=!!hint&&!current&&(!snapshot||snapshot.worldStatus==='pending'&&snapshot.source===hint.source)&&hint.lang===language();
+    if(hint&&!useHint)window.faShellClockHint=null;
     const strings=copies[language()],day={en:'Day',de:'Tag',es:'Día',fr:'Jour',it:'Giorno'}[language()];
-    const full=current?(snapshot.source==='dev'?'Debug · ':'')+(current.season===0?strings.noSeason:strings.historySeasonLabel+' '+current.season+' · '+day+' '+current.day+'/56'):'—';
+    const full=current?(snapshot.source==='dev'?'Debug · ':'')+(current.season===0?strings.noSeason:strings.historySeasonLabel+' '+current.season+' · '+day+' '+current.day+'/56'):(useHint?hint.full:'—');
     // Mobile is a shorter presentation of the same canonical public/dev day,
     // never a separate clock or an invented Season 1 / Day 1 fallback.
-    const compact=current?.season>0?'S'+current.season+' · '+day[0].toUpperCase()+current.day+'/56':'—';
+    const compact=current?.season>0?'S'+current.season+' · '+day[0].toUpperCase()+current.day+'/56':(useHint?hint.short:'—');
     for(const node of document.querySelectorAll('.fa-shell-date-full'))node.textContent=full;
     for(const node of document.querySelectorAll('.fa-shell-date-short'))node.textContent=compact;
     for(const node of document.querySelectorAll('.fa-shell-time')){
-      node.setAttribute('aria-label',current?full:strings.timeLabel+' —');
-      node.title=current?full:strings.timeLabel+' —';
+      node.setAttribute('aria-label',current||useHint?full:strings.timeLabel+' —');
+      node.title=current||useHint?full:strings.timeLabel+' —';
     }
   }
   function activeView() {
@@ -1846,9 +1851,9 @@
       if (countryName) node.textContent = countryName;
     }
     const detail = document.getElementById("division-detail-name");
-    if (activeView() !== "clubs" && activeView() !== "profile" && activeView() !== "admin" && !document.querySelector?.("[data-player-detail-mode]") && !document.querySelector?.(".matches-directory") && !document.querySelector?.("[data-match-detail]")) {
+    if (activeView() !== "clubs" && activeView() !== "profile" && activeView() !== "admin" && !document.querySelector?.("[data-player-detail-mode]") && !document.querySelector?.(".matches-directory") && !document.querySelector?.("[data-match-detail]") && !document.querySelector?.("[data-user-profile]")) {
       const historyTitles={en:"World History",de:"Weltgeschichte",es:"Historia mundial",fr:"Histoire mondiale",it:"Storia mondiale"};
-      document.title=(activeView()==="history"?historyTitles[language()]:activeView() === "divisions" ? (detail?.textContent?.trim() || strings.navCompetitions) : activeView() === "players" ? strings.statsDevPlayers : activeView() === "transfers" ? "Transfers" : strings[activeView()]) + " — Football Architect";
+      document.title=(activeView()==="history"?historyTitles[language()]:activeView() === "divisions" ? (detail?.textContent?.trim() || strings.navCompetitions) : activeView() === "players" ? strings.statsDevPlayers : activeView() === "transfers" ? "Transfers" : strings[activeView()]) + " — Football Conductor";
     }
     renderWorldProgress();
   }
@@ -1862,7 +1867,7 @@
     if (divisions) divisions.hidden = current !== "divisions" && current !== "clubs" && current !== "players" && current !== "matches";
     for (const [view, link] of Object.entries(links)) {
       if (!link) continue;
-      const selected = current === view;
+      const selected = current === view && (view !== "dashboard" || !document.getElementById("shell-sidebar") || /^\/dashboard\/?$/.test(window.location.pathname));
       link.classList.toggle("is-active", selected);
       if (selected) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");

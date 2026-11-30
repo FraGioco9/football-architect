@@ -161,7 +161,7 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
     /verifyPreviewPackage/,
     /publicationAuthorized!==false/,
     /actions\/upload-artifact@v4/,
-    /preview\.football-architect\.workers\.dev/,
+    /app\.preview\.footballconductor\.com/,
     /6a6c7803-56d3-4e7f-bd01-752d06a32341/
    ])assert.match(source,required,"Cloudflare package gate missing: "+required);
    assert.doesNotMatch(source,/^  (?:push|workflow_dispatch|schedule|workflow_run|repository_dispatch):/m);
@@ -178,7 +178,7 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
     /persist-credentials: false/,/backend\/tools\/prepare-preview\.mts/,
     /verifyPreviewPackage/,/publicationAuthorized!==false/,
     /actions\/upload-artifact@v4/,/actions\/download-artifact@v4/,
-    /preview\.football-architect\.workers\.dev/,
+    /app\.preview\.footballconductor\.com/,
     /e20c88bb42826f59efea469af0f82f96/,
     /6a6c7803-56d3-4e7f-bd01-752d06a32341/,
     /CLOUDFLARE_PREVIEW_API_TOKEN/,/wrangler@4\.153\.0/,/c\.name!=='preview'/,
@@ -214,10 +214,15 @@ test("PUBLIC-03: only Cloudflare manual Preview uses the canonical origin and Wo
  assert.doesNotMatch(source,/^  (?:push|pull_request|schedule|workflow_run|repository_dispatch):/m);
  for(const gate of [/GITHUB_ACTOR/,/GITHUB_TRIGGERING_ACTOR/,/GITHUB_REF/,/commits\/main/,/landing-checks\.yml/,/int24-browser-qa\.yml/])
   assert.match(source,gate);
- assert.match(source,/--origin https:\/\/preview\.football-architect\.workers\.dev/);
- assert.match(source,/PREVIEW_ORIGIN: https:\/\/preview\.football-architect\.workers\.dev/);
+ assert.match(source,/--origin "\$PREVIEW_ORIGIN"/);
+  assert.match(source,/^\s*PREVIEW_ORIGIN: https:\/\/app\.preview\.footballconductor\.com$/m);
+  assert.match(source,/^\s*\[\[ "\$PREVIEW_ORIGIN" == "https:\/\/app\.preview\.footballconductor\.com" \]\] \|\| exit 1$/m);
+ assert.equal((source.match(/^\s*PREVIEW_ORIGIN: https:\/\/app\.preview\.footballconductor\.com$/gm)||[]).length,2);
+  assert.doesNotMatch(source,/\bpreview_origin\b/);
+  assert.match(source,/m\.origin!==process\.env\.PREVIEW_ORIGIN/);
+  assert.match(source,/process\.env\.PREVIEW_ORIGIN!=='https:\/\/app\.preview\.footballconductor\.com'\)throw Error\('Unapproved Preview origin'\)/);
  assert.match(source,/c\.name!=='preview'/);
- assert.doesNotMatch(source,/football-architect-preview\.giocolifrancesco\.workers\.dev|football-architect-preview\.football-architect\.workers\.dev|VERCEL_TOKEN|vercel alias set|--prod\b/);
+ assert.doesNotMatch(source,/football-architect-preview\.giocolifrancesco\.workers\.dev|football-architect-app\.preview\.footballconductor\.com|VERCEL_TOKEN|vercel alias set|--prod\b/);
 });
 test("PUBLIC-03: Cloudflare release verifies downloaded bytes before token exposure",()=>{
  const workflow=readFileSync(join(repositoryRoot,".github/workflows/manual-cloudflare-dev-preview.yml"),"utf8");
@@ -240,10 +245,13 @@ test("PUBLIC-03: same-origin Worker serves native login, world and public assets
  const workflow=readFileSync(join(repositoryRoot,".github/workflows/manual-cloudflare-dev-preview.yml"),"utf8");
  const builder=readFileSync(join(repositoryRoot,"backend/tools/prepare-preview.mts"),"utf8");
  const launcher=readFileSync(join(repositoryRoot,"tools/dev.mjs"),"utf8");
- assert.match(builder,/t\.origin!=='https:\/\/preview\.football-architect\.workers\.dev'/);
+ assert.match(builder,/t\.origin!=='https:\/\/app\.preview\.footballconductor\.com'/);
+  assert.match(builder,/new URL\(t\.origin\)\.origin!==t\.origin/);
  assert.match(builder,/name:'preview'/);
+ assert.match(builder,/workers_dev:false,preview_urls:false/);
+ assert.match(workflow,/c\.workers_dev!==false\|\|c\.preview_urls!==false/);
  assert.doesNotMatch(builder,/name:t\.origin===|football-architect-preview/);
- assert.match(launcher,/SHARED_PREVIEW_TARGET='https:\/\/preview\.football-architect\.workers\.dev'/);
+ assert.match(launcher,/SHARED_PREVIEW_TARGET='https:\/\/app\.preview\.footballconductor\.com'/);
  assert.match(workflow,/\/api\/environment \/api\/world \/api\/players \/account\/login \/players/);
  assert.match(workflow,/\/api\/player\/session \/api\/player\/permissions/);
  assert.match(workflow,/c\.assets\?\.run_worker_first!==true/);
@@ -340,4 +348,13 @@ test('#733: independently pinned V4.2 manifests are target-bound and hash-verifi
   const badIdentity=write({...manifest,portraits:[{...row,identitySnapshotSha256:'invalid'}]});
   assert.throws(()=>approvedPortraitPaths(root,{target:'dev-preview',expectedManifestSha256:badIdentity}),/release entry/);
  }finally{rmSync(root,{recursive:true,force:true})}
+});
+
+test('#858 stages a neutral public Profile shell, not private account data',()=>{
+ const files=planPublicFiles();
+ for(const path of ['profile/_shared/index.html','assets/public-user-profile.js'])assert.ok(files.includes(path),path);
+ const html=readFileSync(join(repositoryRoot,'profile/_shared/index.html'),'utf8');
+ assert.match(html,/data-user-profile/);
+ assert.doesNotMatch(html,/id="protected"|account-settings\.js|account-ui\.js|name="currentPassword"/);
+ assert.match(html,/noindex,nofollow/);
 });

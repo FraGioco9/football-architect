@@ -65,6 +65,13 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(refreshed.status).toBe('preview');
  expect(refreshed.candidates[0].id).toBeUndefined();
  expect(refreshed.candidates[0].market_value_arc).toBe(preview.candidates[0].market_value_arc);
+ const optIn=await request('/draft',{draftId:preview.draftId,denomination:'arc2'});
+ expect(optIn.status).toBe(200);
+ const modern=await optIn.json() as any;
+ expect(modern).toEqual({...refreshed,arcDenomination:'arc-denomination-v2',candidates:refreshed.candidates.map((candidate:any)=>({...candidate,market_value_arc:candidate.market_value_arc===null?null:candidate.market_value_arc*1000}))});
+ expect((await request('/draft',{draftId:preview.draftId,denomination:'arc1'})).status).toBe(422);
+ expect((await request('/draft',{draftId:preview.draftId,denomination:'arc2',unexpected:1})).status).toBe(422);
+ expect((await db.prepare('SELECT candidates_json FROM player_generation_drafts WHERE id=?').bind(preview.draftId).first())).toEqual(storedDraft);
  expect(refreshed.candidates[0].retirement_seed).toBeUndefined();
  expect(refreshed.candidates[0].retirement_age).toBeUndefined();
  expect(refreshed.summary.seed).toBe(preview.summary.seed);
@@ -148,10 +155,11 @@ it('scheduled Preview cleanup is bounded, idempotent and rejects non-preview dep
  const pool=await db.prepare('SELECT pool FROM account_environment_pool WHERE id=1').first<{pool:string}>();
  if(!pool)await db.prepare("INSERT INTO account_environment_pool(id,pool,initialized_at) VALUES(1,'dev-preview',?)").bind(Math.floor(Date.now()/1000)).run();
  const cronEnv={DB:db,PLAYER_MODE:'preview',PLAYER_TRUSTED_SOURCE:'cloudflare',
-  PLAYER_ORIGIN:'https://preview.football-architect.workers.dev',
+  PLAYER_ORIGIN:'https://app.preview.footballconductor.com',
   ASSETS:{fetch:async()=>new Response('unused')}};
  const ctl={cron:'15 * * * *'};
  await expect(hostedPreview.scheduled(ctl,{...cronEnv,PLAYER_MODE:'production'})).rejects.toThrow('preview_retention_unavailable');
+ await expect(hostedPreview.scheduled(ctl,{...cronEnv,PLAYER_ORIGIN:'https://preview.football-architect.workers.dev'})).rejects.toThrow('preview_retention_unavailable');
  await expect(hostedPreview.scheduled({cron:'0 * * * *'},cronEnv)).rejects.toThrow('preview_retention_unavailable');
  expect((await db.prepare("SELECT COUNT(*) AS n FROM player_generation_drafts WHERE status='preview'").first<{n:number}>())?.n).toBe(1);
  await hostedPreview.scheduled(ctl,cronEnv);

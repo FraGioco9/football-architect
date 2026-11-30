@@ -1,4 +1,4 @@
-# Football Architect — documentation index
+# Football Conductor — documentation index
 
 **Living index**, checked against `main@f9b595636d02d4a1ebfdbd967e1a97c18f2dd41d` on 2026-11-06. A SHA in this or an older report is a dated baseline, never an assertion of the latest deployment. Document classes: **CURRENT** (implemented repository contract), **OPERATIONAL** (requires separate approval to execute), **HISTORICAL** (frozen implementation/CI evidence), and **PLANNED** (not implemented). Current code does not by itself certify live Production or physical Safari/VoiceOver.
 

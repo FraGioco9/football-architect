@@ -44,3 +44,19 @@ test('anonymous public world does not depend on unified Player configuration or 
  assert.equal((await fetch('/api/player/session')).status,503);
  assert.equal((await fetch('/api/world')).status,200);
 });
+
+test('#858 public Profile projects only a valid current username and rejects other selectors',async()=>{
+ const queries:string[]=[],args:unknown[][]=[];
+ const db={prepare:(sql:string)=>{queries.push(sql);return {bind:(...values:unknown[])=>{args.push(values);return {first:async()=>values[0]==='agent01'?{username:'Agent01',email:'private@example.invalid',id:'private-id',city:'Private'}:null}}}},batch:async()=>{throw Error('read only')}};
+ const testEnv={DB:db} as unknown as Env;
+ const response=await fetch('/api/profiles/agent01',{headers:{Cookie:'private=ignored'}},testEnv);
+ assert.equal(response.status,200);assert.deepEqual(await response.json(),{username:'Agent01'});
+ assert.match(response.headers.get('cache-control')??'',/no-store/);
+ assert.match(queries[0],/^SELECT username FROM player_accounts WHERE username=\? COLLATE NOCASE AND status='active' AND email_verified_at IS NOT NULL$/);
+ assert.deepEqual(args,[['agent01']]);
+ assert.equal((await fetch('/api/profiles/unknown',undefined,testEnv)).status,404);
+ assert.equal((await fetch('/api/profiles/Agent01?email=x',undefined,testEnv)).status,422);
+ assert.equal((await fetch('/api/profiles/Agent01',{method:'POST'},testEnv)).status,405);
+ assert.equal((await fetch('/api/profiles/ab',undefined,testEnv)).status,404);
+ assert.equal((await fetch('/api/profiles/Agent01',undefined,{})).status,503);
+});

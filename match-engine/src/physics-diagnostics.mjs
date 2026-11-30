@@ -459,7 +459,7 @@ export function runSpeedDependentDragDiagnostics(RAPIER) {
   });
   return Object.freeze({
     label:'ME-PHYS-08 speed-dependent Cd(v), diagnostic only',
-    model:'piecewise-linear continuous proxy, not calibrated for Football Architect',
+    model:'piecewise-linear continuous proxy, not calibrated for Football Conductor',
     source:SPEED_DRAG_SOURCE,
     knots:SPEED_DRAG_NODES,
     trials:Object.freeze(trials),

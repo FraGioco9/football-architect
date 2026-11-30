@@ -59,7 +59,7 @@ test("02D: downloaded canonical Cloudflare Preview package fails closed on tampe
  const workflow=readFileSync(join(repositoryRoot,".github/workflows/manual-cloudflare-dev-preview.yml"),"utf8");
  const code=workflow.match(/      - name: Independently verify artifact hashes and Worker\/D1 binding \(no credentials used\)\n        run: \|\n          set -euo pipefail\n          node --input-type=module <<'NODE'\n([\s\S]*?)\n          NODE/)?.[1]?.replace(/^          /gm,"");
  assert.ok(code,"Extract the exact, credential-free publishing verifier from the workflow");
- const sha="a".repeat(40),origin="https://preview.football-architect.workers.dev";
+ const sha="a".repeat(40),origin="https://app.preview.footballconductor.com";
  const account="e20c88bb42826f59efea469af0f82f96",db="6a6c7803-56d3-4e7f-bd01-752d06a32341";
  const hash=data=>createHash("sha256").update(data).digest("hex");
  function attempt(mutate,expected=true){sandbox(root=>{
@@ -69,12 +69,12 @@ test("02D: downloaded canonical Cloudflare Preview package fails closed on tampe
   mkdirSync(join(target,"assets/players"),{recursive:true});
   const sources={
    "bundle/preview.js":"export default {fetch(){return new Response('ok')}};",
-   "assets/account/login/index.html":"<html>Football Architect login</html>",
-   "assets/players/index.html":"<html>Football Architect Players</html>"
+   "assets/account/login/index.html":"<html>Football Conductor login</html>",
+   "assets/players/index.html":"<html>Football Conductor Players</html>"
   };
   for(let i=0;i<20;i++)sources["assets/fixture-"+i+".txt"]="fixture "+i;
   const config={name:"preview",account_id:account,main:"./bundle/preview.js",
-   no_bundle:true,workers_dev:true,vars:{PLAYER_MODE:"preview",PLAYER_ORIGIN:origin,
+   no_bundle:true,workers_dev:false,preview_urls:false,vars:{PLAYER_MODE:"preview",PLAYER_ORIGIN:origin,
     PLAYER_TRUSTED_SOURCE:"cloudflare",PREVIEW_SOURCE_SHA:sha},
    d1_databases:[{binding:"DB",database_name:"football-architect-dev",database_id:db}],
    assets:{directory:"./assets",binding:"ASSETS",run_worker_first:true}};
@@ -91,6 +91,17 @@ test("02D: downloaded canonical Cloudflare Preview package fails closed on tampe
   assert.equal(result.status===0,expected,result.stderr+"\n"+result.stdout);
  });}
  attempt();
+ // Recompute the manifest hash to prove the independent policy rejects a validly
+ // hashed package that attempts to re-enable either retired endpoint.
+ for(const field of ["workers_dev","preview_urls"]){
+  attempt(({target,manifest,config,save})=>{
+   config[field]=true;
+   const data=JSON.stringify(config);
+   writeFileSync(join(target,"wrangler.json"),data);
+   Object.assign(manifest.files.find(f=>f.path==="wrangler.json"),{sha256:hash(data),bytes:Buffer.byteLength(data)});
+   save();
+  },false);
+ }
  attempt(({target})=>writeFileSync(join(target,"bundle/preview.js"),"tampered"),false);
  attempt(({target})=>writeFileSync(join(target,"assets/extra.js"),"unlisted"),false);
  attempt(({target})=>rmSync(join(target,"assets/players/index.html")),false);

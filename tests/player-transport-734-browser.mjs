@@ -31,7 +31,7 @@ async function statsCase(browser,engine){
  try{
   await context.route('**/api/world',route=>route.fulfill({json:{world}}));
   await context.route('**/api/player/permissions',route=>route.fulfill({status:401,json:{}}));
-  await context.route('**/api/players/7',route=>route.fulfill({json:{player:player(7)}}));
+  await context.route('**/api/players/7?denomination=arc2',route=>route.fulfill({headers:{'X-FA-ARC-Denomination':'arc-denomination-v2'},json:{player:player(7)}}));
   await context.route('**/api/players/7/stats',route=>route.fulfill({
    json:{playerId:7,status:'empty',seasons:[]}
   }));
@@ -94,12 +94,12 @@ async function directoryCase(browser,engine){
    });
   await context.route('**/api/world',route=>route.fulfill({json:{world}}));
   await context.route('**/api/player/permissions',route=>route.fulfill({status:401,json:{}}));
-  await context.route('**/api/players/1',route=>route.fulfill({json:{player:player(1)}}));
+  await context.route('**/api/players/1?denomination=arc2',route=>route.fulfill({headers:{'X-FA-ARC-Denomination':'arc-denomination-v2'},json:{player:player(1)}}));
   await context.route('**/api/players?*',route=>{
    const url=new URL(route.request().url()),offset=Number(url.searchParams.get('offset'));
    assert.ok([0,50,100].includes(offset),'bounded 50-player offsets');
    const players=Array.from({length:50},(_,i)=>player(offset+i+1));
-   const payload={players,count:150,page:offset/50+1,pageSize:50,totalPages:3};
+   const payload={arcDenomination:'arc-denomination-v2',players,count:150,page:offset/50+1,pageSize:50,totalPages:3};
    responseBytes.push({stage,offset,bytes:Buffer.byteLength(JSON.stringify(payload))});
    return route.fulfill({json:payload});
   });

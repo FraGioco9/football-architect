@@ -97,6 +97,7 @@ try{
    assert.equal(await page.locator('#app-nav-admin').count(),allowed?1:0);
    assert.equal(permissionReads,1,'One fresh permission read per public document');
    if(allowed){
+    if(await page.locator('#shell-menu').isVisible())await page.locator('#shell-menu').click();
     await page.locator('#app-nav-admin').click();await page.waitForURL('**/admin');
     await page.locator('#app-admin[data-admin-access="granted"]').waitFor({state:'visible'});
     await page.locator('[data-admin-card="calendar"]').click();
@@ -189,7 +190,7 @@ try{
    await page.route('**/api/admin/players/draft',route=>{
     assert.equal(route.request().method(),'POST','Admin draft read must be CSRF-protected');
     assert.equal(route.request().headers()['x-csrf-token'],'fixture-csrf');
-    assert.deepEqual(route.request().postDataJSON(),{draftId:'11111111-1111-4111-8111-111111111111'});
+    assert.deepEqual(route.request().postDataJSON(),{draftId:'11111111-1111-4111-8111-111111111111',denomination:'arc2'});
     assert.ok(currentOptions,'Preview must have been generated before it can be read');
     const candidates=[0,1].map(i=>({preview_id:'trial-000'+(i+1),
      display_name:'Luca '+(i?'Bianchi':'Rossi'),nationality:'ITA',age:18,initial_age:18,
@@ -198,7 +199,7 @@ try{
       shooting:70,crossing:60,tackling:60,marking:60,heading:60,vision:60,positioning:60,
       decisions:60,composure:60,gk_reflexes:60,gk_handling:60,gk_positioning:60,gk_aerial:60}}));
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
-     draftId:'11111111-1111-4111-8111-111111111111',status:draftCommitted?'committed':'preview',summary:{count:2,seed:currentOptions.seed,countries:{ITA:2}},
+     arcDenomination:'arc-denomination-v2',draftId:'11111111-1111-4111-8111-111111111111',status:draftCommitted?'committed':'preview',summary:{count:2,seed:currentOptions.seed,countries:{ITA:2}},
      options:currentOptions,candidates})});
    });
    await page.route('**/api/admin/players/commit',route=>{
@@ -593,13 +594,14 @@ try{
     body:JSON.stringify({permissions:['admin.access','admin.world.read']})})});
    await page.route('**/api/admin/contracts*',async r=>{
     if(r.request().method()!=='GET'){writes++;return r.fulfill({status:405,contentType:'application/json',body:'{}'})}
-    const n=Number(new URL(r.request().url()).searchParams.get('page'));
+    const query=new URL(r.request().url()).searchParams;assert.equal(query.get('denomination'),'arc2');
+     const n=Number(query.get('page'));
     if(initial){initial=false;await initialGate}
     if(n===2&&hold){hold=false;await pageGate}
     const ids=n===1?[1,2,3,4]:[51];
     const players=ids.map(id=>({id,name:'Test Player '+id,nationality:'ITA',clubKey:id===1?'IT-1':null,
-     contract:id===1?{id:7,annualSalaryArc:125,durationSeasons:2,startTick:0,endTick:112,signedAt:'2026-11-24T12:00:00.000Z'}:null}));
-    await r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({count:51,page:n,pageSize:50,totalPages:2,
+     contract:id===1?{id:7,annualSalaryArc:125000,durationSeasons:2,startTick:0,endTick:112,signedAt:'2026-11-24T12:00:00.000Z'}:null}));
+    await r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({arcDenomination:'arc-denomination-v2',count:51,page:n,pageSize:50,totalPages:2,
      worldGeneration:generation,worldRevision:0,players,clubs:[{clubKey:'IT-1',name:'Test Italian Club'}]})}).catch(()=>{});
    });
    await page.goto('http://app.localhost:2000/admin/contracts',{waitUntil:'domcontentloaded'});
@@ -618,7 +620,7 @@ try{
    assert.ok(after.widths.every((w,i)=>Math.abs(w-before.widths[i])<1));
    const signed=page.locator('[data-contracts-player="1"]');
    assert.match(await signed.innerText(),/Test Italian Club/);
-   assert.match(await signed.innerText(),/125/);
+   assert.match(await signed.innerText(),/125K \$ARC/);
    assert.match(await signed.innerText(),/S2 · D56/);
    assert.match(await page.locator('[data-contracts-player="2"]').innerText(),/Free Agent/);
    const flag=signed.locator('.app-players-nationality-flag');
@@ -670,16 +672,16 @@ try{
     if(new URL(request.url()).pathname.endsWith('/preview')){
      previews++;assert.equal(request.method(),'POST');
      assert.equal(request.headers()['x-csrf-token'],'test-csrf');
-     assert.deepEqual(request.postDataJSON(),{playerId:2,clubKey:'IT-1',durationSeasons:2,expectedGeneration:generation,expectedRevision:0});
+     assert.deepEqual(request.postDataJSON(),{playerId:2,clubKey:'IT-1',durationSeasons:2,expectedGeneration:generation,expectedRevision:0,denomination:'arc2'});
      await previewGate;
      if(previewFailure)return r.fulfill({status:previewFailure==='contract_club_ineligible'?422:409,json:{error:{code:previewFailure}}});
-     return r.fulfill({json:{playerId:2,clubKey:'IT-1',durationSeasons:2,startTick:0,endTick:112,representation:'ai',minimumArc:40,annualSalaryArc:signable?125:null,signable,...(signable?{quoteHash}:{})}})
+     return r.fulfill({json:{arcDenomination:'arc-denomination-v2',playerId:2,clubKey:'IT-1',durationSeasons:2,startTick:0,endTick:112,representation:'ai',minimumArc:40000,annualSalaryArc:signable?125000:null,signable,...(signable?{quoteHash}:{})}})
     }
-    assert.equal(request.method(),'GET');
-    await listGate;
+    assert.equal(request.method(),'GET');assert.equal(new URL(request.url()).searchParams.get('denomination'),'arc2');
+     await listGate;
     if(listFailure)return r.fulfill({status:503,json:{error:{code:'admin_unavailable'}}});
-    return r.fulfill({json:{count:2,page:1,pageSize:50,totalPages:1,worldGeneration:generation,worldRevision:signed?1:0,
-     players:[{id:1,name:'Signed Player',clubKey:'IT-1',canPrepareContract:false,contract:{id:7,annualSalaryArc:125,durationSeasons:1,startTick:0,endTick:56,signedAt:'2026-11-24T12:00:00.000Z'}},{id:2,name:'Free Player',clubKey:signed?'IT-1':null,canPrepareContract:!signed,contract:signed?{id:8,annualSalaryArc:125,durationSeasons:2,startTick:0,endTick:112,signedAt:'2026-11-24T12:00:00.000Z'}:null}],
+    return r.fulfill({json:{arcDenomination:'arc-denomination-v2',count:2,page:1,pageSize:50,totalPages:1,worldGeneration:generation,worldRevision:signed?1:0,
+     players:[{id:1,name:'Signed Player',clubKey:'IT-1',canPrepareContract:false,contract:{id:7,annualSalaryArc:125000,durationSeasons:1,startTick:0,endTick:56,signedAt:'2026-11-24T12:00:00.000Z'}},{id:2,name:'Free Player',clubKey:signed?'IT-1':null,canPrepareContract:!signed,contract:signed?{id:8,annualSalaryArc:125000,durationSeasons:2,startTick:0,endTick:112,signedAt:'2026-11-24T12:00:00.000Z'}:null}],
      clubs:[{clubKey:'IT-1',name:'Test Italian Club'}]}});
    });
    await page.goto('http://app.localhost:2000/admin/contracts',{waitUntil:'domcontentloaded'});
@@ -750,7 +752,7 @@ try{
    await form.locator('[data-contract-draft-duration]').evaluate(el=>{el.value='2';el.dispatchEvent(new Event('change',{bubbles:true}))});
    signable=true;await form.locator('[data-contract-draft-preview]').click();
    await message.filter({hasText:'Quote ready.'}).waitFor();
-   assert.equal(await form.locator('[data-contract-draft-salary]').innerText(),'125');
+   assert.equal(await form.locator('[data-contract-draft-salary]').innerText(),'125,000 $ARC');
    const signButton=form.locator('[data-contract-draft-sign]');
    assert.equal(await signButton.isEnabled(),true);
    same(desktop,await geometry());
@@ -800,7 +802,7 @@ try{
    assert.equal(await page.locator('.admin-rewards-pool [data-reward-amount]').textContent(),'—');
    await trigger.click();await menu.getByRole('option',{name:'3',exact:true}).click();
    assert.equal(await page.locator('[data-admin-rewards-season]').inputValue(),'3');
-   assert.match(await page.locator('.admin-rewards-pool [data-reward-amount]').textContent(),/2,400,000/);
+   assert.match(await page.locator('.admin-rewards-pool [data-reward-amount]').textContent(),/2\.4B \$ARC/);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.ok(await page.locator('.admin-rewards-distribution tbody tr').first().evaluate(el=>{const h=el.getBoundingClientRect().height;return h>=40&&h<=48}));
    if(width===390)assert.equal(await page.locator('.admin-rewards-distribution').evaluate(el=>el.parentElement.scrollWidth>el.parentElement.clientWidth),true);
@@ -942,19 +944,23 @@ try{
     return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({clubs,history:[]})});
    });
    await page.goto('http://app.localhost:2000/dashboard');
+   await page.locator('#shell-menu').click();
    await page.locator('#app-nav-admin').waitFor({state:'visible'});
    assert.equal(await page.evaluate(()=>sessionStorage.getItem('fa:admin:nav-visible:v1')),'1');
    for(const path of ['/clubs','/players','/matches','/account/login']){
     await page.goto('http://app.localhost:2000'+path,{waitUntil:'domcontentloaded'});
+    await page.locator('#shell-menu').click();
     assert.equal(await page.locator('#app-nav-admin').isVisible(),true,path+' Admin visible before deferred checks');
    }
    await page.goto('http://app.localhost:2000/admin/licenses');
    await page.waitForFunction(()=>document.querySelector('[data-licenses-count]')?.textContent==='320 clubs');
    assert.equal(await page.locator('#app-nav-admin[aria-current="page"]').count(),1);
    await page.goto('http://app.localhost:2000/dashboard');
+   await page.locator('#shell-menu').click();
    await page.locator('#app-nav-admin').waitFor({state:'visible'});
    authorized=false;hold=true;authGate=new Promise(resolve=>{release=resolve});
    await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#shell-menu').click();
    assert.equal(await page.locator('#app-nav-admin').isVisible(),true,'Pending fresh check must not flash away Admin');
    hold=false;release();
    await page.waitForFunction(()=>!document.getElementById('app-nav-admin'));
@@ -987,14 +993,15 @@ try{
     if(p==='/api/admin/reset/preview'){previewCalls++;assert.equal(route.request().headers()['x-csrf-token'],'fixture-csrf');return ok(route,{world,scopes:['sporting'],counts:{seasons:1},blockers:['preview_only','economic_generation_guard','contract_schema_incomplete','contract_generation_guard','sporting_history_protected','reset_prerequisites'],executable:false},write?(previewFails?503:200):403)}
     if(p.startsWith('/api/admin/economy/')){
      financeReads++;if(!finance)return ok(route,{},403);
-     if(p.endsWith('/summary'))return ok(route,{world,status:funded?'active':'uninitialized',policyVersion:funded?'fixture':null,transactionCount:funded?1:0,
-      genesis:{status:funded?'funded':'uninitialized',fundedClubs:funded?320:null,plannedArc:funded?'6000000':null,issuedArc:funded?'6000000':null,clubCapitalArc:funded?'1200000':null,plannedFreeReserveArc:funded?'2400000':null},
-      rewards:{rows:[1,2].flatMap(season=>[28,56].map(day=>({season,day,forecastArc:day===28?'676800':'1723200',creditedArc:funded?(day===28?'676800':'1723200'):null,status:funded?'recorded':'uninitialized'})))},
-      payroll:{rows:[1,2].flatMap(season=>[28,56].map(day=>({season,day,earnedArc:funded?'1000':null,paidArc:funded?'800':null,outstandingArc:funded?'200':null,arrearsArc:funded?'200':null,pendingArc:funded?'0':null,sealedClubs:funded?320:null,completedClubs:funded?320:null,status:funded?'recorded':'uninitialized'})))},
-      accounts:['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>({kind,count:funded?1:0,balanceArc:funded?'123456789012':null,heldArc:funded?'0':null,availableArc:funded?'123456789012':null}))});
-     if(p.endsWith('/reconciliation'))return ok(route,{status:funded?'core_checked':'uninitialized',report:{ok:true},domainStatus:funded?'domain_verified':'unavailable'});
-     if(p.endsWith('/ledger'))return ok(route,{checkpoint:'a'.repeat(64),nextCursor:null,rows:funded?[{occurredAt:1770000000,purpose:'REWARD',debit:'PLATFORM_RESERVE',credit:'CLUB_TREASURY',amountArc:'100'}]:[]});
-     if(p.endsWith('/clubs'))return ok(route,{checkpoint:'a'.repeat(64),page:1,pages:7,rows:[]});
+      assert.equal(new URL(route.request().url()).searchParams.get('denomination'),'arc2');
+     if(p.endsWith('/summary'))return ok(route,{arcDenomination:'arc-denomination-v2',world,status:funded?'active':'uninitialized',policyVersion:funded?'fixture':null,transactionCount:funded?1:0,
+      genesis:{status:funded?'funded':'uninitialized',fundedClubs:funded?320:null,plannedArc:funded?'6000000000':null,issuedArc:funded?'6000000000':null,clubCapitalArc:funded?'1200000000':null,plannedFreeReserveArc:funded?'2400000000':null},
+      rewards:{rows:[1,2].flatMap(season=>[28,56].map(day=>({season,day,forecastArc:day===28?'676800000':'1723200000',creditedArc:funded?(day===28?'676800000':'1723200000'):null,status:funded?'recorded':'uninitialized'})))},
+      payroll:{rows:[1,2].flatMap(season=>[28,56].map(day=>({season,day,earnedArc:funded?'1000000':null,paidArc:funded?'800000':null,outstandingArc:funded?'200000':null,arrearsArc:funded?'200000':null,pendingArc:funded?'0':null,sealedClubs:funded?320:null,completedClubs:funded?320:null,status:funded?'recorded':'uninitialized'})))},
+      accounts:['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>({kind,count:funded?1:0,balanceArc:funded?'123456789012000':null,heldArc:funded?'0':null,availableArc:funded?'123456789012000':null}))});
+     if(p.endsWith('/reconciliation'))return ok(route,{arcDenomination:'arc-denomination-v2',status:funded?'core_checked':'uninitialized',report:{ok:true},domainStatus:funded?'domain_verified':'unavailable'});
+     if(p.endsWith('/ledger'))return ok(route,{arcDenomination:'arc-denomination-v2',checkpoint:'a'.repeat(64),nextCursor:null,rows:funded?[{occurredAt:1770000000,purpose:'REWARD',debit:'PLATFORM_RESERVE',credit:'CLUB_TREASURY',amountArc:'100000'}]:[]});
+     if(p.endsWith('/clubs'))return ok(route,{arcDenomination:'arc-denomination-v2',checkpoint:'a'.repeat(64),page:1,pages:7,rows:[]});
     }
     return ok(route,{},404);
    });
@@ -1047,14 +1054,14 @@ try{
    const geometry=()=>page.locator('#inspection-panel-overview .inspection-metric').evaluateAll(nodes=>nodes.map(n=>({w:Math.round(n.getBoundingClientRect().width),h:Math.round(n.getBoundingClientRect().height)})));
    const empty=await geometry();assert.equal(empty.length,4,'Overview must contain all four metrics');
    funded=true;await page.locator('[data-inspection-refresh]').click();await inspectionReady('economy').waitFor({state:'visible'});
-   assert.equal((await reserve.textContent()).replace(/\D/g,''),'123456789012','Populated reserve must be rendered before geometry comparison');
+   assert.equal((await reserve.textContent()).replace(/\D/g,''),'123456789012000','Populated reserve must be rendered before geometry comparison');
    assert.deepEqual(await geometry(),empty,'Economy cards must not resize when populated');
    assert.match(await page.locator('[data-inspection-value="fundedClubs"]').textContent(),/320 \/ 320/);
    await page.locator('[data-inspection-tab="rewards"]').click();
    assert.equal(await page.locator('[data-inspection-value="rewards-2-56-forecastArc"]').textContent(),await page.locator('[data-inspection-value="rewards-2-56-creditedArc"]').textContent());
    await page.locator('[data-inspection-tab="payroll"]').click();
-   assert.match(await page.locator('[data-inspection-value="payroll-2-56-arrearsArc"]').textContent(),/200 ARC/);
-   assert.match(await page.locator('[data-inspection-value="payroll-2-56-pendingArc"]').textContent(),/0 ARC/);
+   assert.match(await page.locator('[data-inspection-value="payroll-2-56-arrearsArc"]').textContent(),/200,000 \$ARC/);
+   assert.match(await page.locator('[data-inspection-value="payroll-2-56-pendingArc"]').textContent(),/0 \$ARC/);
    assert.ok(await page.locator('.inspection-rehearsal-payroll').evaluate(n=>n.scrollWidth>=n.clientWidth&&n.getBoundingClientRect().right<=document.documentElement.clientWidth+1),'Payroll scroll remains inside viewport');
    await page.locator('[data-inspection-tab="overview"]').click();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

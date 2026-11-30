@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#101A1D">
-<title>Match Engine — Football Architect</title>
+<title>Match Engine — Football Conductor</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script src="/assets/theme.js"></script>
 <script src="/assets/sidebar-evolution.js" defer></script>
@@ -20,22 +20,17 @@
 <div class="fa-career-shell">
   <!-- ME-01_CANONICAL_SIDEBAR -->
   <div class="fa-shell-workspace">
-    <header class="fa-shell-topbar">
-      <div class="fa-shell-club">
-        <span class="app-crest" aria-hidden="true">3D</span>
-        <strong>Development</strong>
-      </div>
-      <div class="me-theme-picker app-theme-choices" role="group" aria-label="Appearance">
-        <button type="button" class="app-theme-choice" data-theme-choice="dark" aria-pressed="true">Dark</button>
-        <button type="button" class="app-theme-choice" data-theme-choice="light" aria-pressed="false">Light</button>
-      </div>
-    </header>
+    <header class="fa-shell-topbar"></header>
     <div class="fa-shell-content-scroll">
       <main class="app-main" id="main-content" tabindex="-1">
         <section class="app-view" aria-labelledby="lab-title">
           <div class="me-page-heading">
             <div>
               <h1 class="app-page-title" id="lab-title">Match Engine</h1>
+      <div class="me-theme-picker app-theme-choices" role="group" aria-label="Appearance">
+        <button type="button" class="app-theme-choice" data-theme-choice="dark" aria-pressed="true">Dark</button>
+        <button type="button" class="app-theme-choice" data-theme-choice="light" aria-pressed="false">Light</button>
+      </div>
             </div>
           </div>
           <p id="status" class="me-status" role="status" aria-live="polite">Loading physics…</p>
@@ -318,7 +313,7 @@
           </div>
         </section>
       </main>
-      <footer class="app-footer"><span>FOOTBALL ARCHITECT · MATCH ENGINE</span><span>DEV ONLY · NO WORLD WRITES</span></footer>
+      <footer class="app-footer"><span>FOOTBALL CONDUCTOR · MATCH ENGINE</span><span>DEV ONLY · NO WORLD WRITES</span></footer>
     </div>
   </div>
 </div>
@@ -419,7 +414,7 @@
       <table class="me-metrics-table"><thead><tr><th scope="col">Launch vx (km/h)</th><th scope="col">Time</th><th scope="col">Cd=0</th><th scope="col">Cd=0.24</th><th scope="col">Cd(v)</th></tr></thead><tbody id="metrics-speed-checkpoints"></tbody></table>
     </div>
     <p id="metrics-speed-note" class="me-hint"></p>
-    <p class="me-hint">Research: <a href="https://kjss.sports.re.kr/v.35/2/392/21" target="_blank" rel="noopener noreferrer">Hong (2024), wind tunnel and Euro 2024 ball</a>; <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-on-a-soccer-ball/" target="_blank" rel="noopener noreferrer">NASA, speed-dependent drag and drag crisis</a>. The curve is a bounded proxy, not a calibrated Football Architect ball; no wind, spin lift or Magnus.</p>
+    <p class="me-hint">Research: <a href="https://kjss.sports.re.kr/v.35/2/392/21" target="_blank" rel="noopener noreferrer">Hong (2024), wind tunnel and Euro 2024 ball</a>; <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-on-a-soccer-ball/" target="_blank" rel="noopener noreferrer">NASA, speed-dependent drag and drag crisis</a>. The curve is a bounded proxy, not a calibrated Football Conductor ball; no wind, spin lift or Magnus.</p>
   </section>
   <section aria-labelledby="metrics-magnus-title">
     <h3 id="metrics-magnus-title">ME-PHYS-09 · Magnus spin / flight A/B</h3>
@@ -476,7 +471,7 @@
   </section>
   <section aria-labelledby="metrics-universal-title">
     <h3 id="metrics-universal-title">ME-PHYS-12 · Single-ball calibration readiness gate</h3>
-    <p class="me-hint"><strong>CALIBRATION HOLD — EVIDENCE INCOMPLETE.</strong> The goal is ONE Football Architect ball for every match, not different physics by pitch or real-world brand. The provisional 430 g / 0.11 m ball and 0.80 m/s² grass model are unchanged; aerodynamics remain off in normal LAB-02 and all official simulations.</p>
+    <p class="me-hint"><strong>CALIBRATION HOLD — EVIDENCE INCOMPLETE.</strong> The goal is ONE Football Conductor ball for every match, not different physics by pitch or real-world brand. The provisional 430 g / 0.11 m ball and 0.80 m/s² grass model are unchanged; aerodynamics remain off in normal LAB-02 and all official simulations.</p>
     <canvas id="metrics-universal-range-chart" class="me-metrics-chart" width="560" height="166" role="img" aria-label="2026 Trionda same-ball fixed-orientation, modeled nonspinning 30-meter-per-second long-kick range comparison"></canvas>
     <p class="me-hint">Same Trionda specimen, two fixed orientations A-90/B-90: this is a <strong>2D model result using measured non-spinning drag</strong>, NOT measured flight ranges or a spinning-ball Magnus calibration. No orientation variants are proposed for gameplay.</p>
     <div class="me-metrics-table-scroll"><table class="me-metrics-table">
@@ -505,7 +500,7 @@
   <section aria-labelledby="metrics-ball3d-adapter-title">
     <h3 id="metrics-ball3d-adapter-title">ME-PHYS-14 · Offline 3D trajectory unit adapter</h3>
     <p class="me-hint"><strong>CONVERSION ONLY — NOT CALIBRATED OR LICENSED FOR GAME USE.</strong> A private, local-only parser can validate a user-supplied ground-truth CSV excerpt from the documented Soccer Ball 3D format. It converts x/y/z from decimeters to meters and frame numbers into seconds using the sequence's measured FPS, preserving track IDs and rejecting missing headers, duplicate frames and malformed values.</p>
-    <p class="me-hint">No file-upload interface, remote dataset fetch or source repository import is enabled. Ball identity, angular spin, commercial permission and aerodynamic coefficients remain <strong>unverified</strong>; any converted trajectory is a <strong>structural candidate</strong> for independent academic inspection, not a calibration of the universal Football Architect ball. See <a href="https://github.com/lukaszgrad/ball3d/blob/main/DATA.md" target="_blank" rel="noopener noreferrer">the upstream data conventions and non-commercial licensing</a>.</p>
+    <p class="me-hint">No file-upload interface, remote dataset fetch or source repository import is enabled. Ball identity, angular spin, commercial permission and aerodynamic coefficients remain <strong>unverified</strong>; any converted trajectory is a <strong>structural candidate</strong> for independent academic inspection, not a calibration of the universal Football Conductor ball. See <a href="https://github.com/lukaszgrad/ball3d/blob/main/DATA.md" target="_blank" rel="noopener noreferrer">the upstream data conventions and non-commercial licensing</a>.</p>
   </section>
   <section aria-labelledby="metrics-trajectory-eval-title">
     <h3 id="metrics-trajectory-eval-title">ME-PHYS-15 · Independent 3D trajectory error protocol</h3>

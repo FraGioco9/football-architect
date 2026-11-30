@@ -69,6 +69,33 @@ jobs:
           node -e 'const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(p.authority!=="shadow-only"||p.base!==process.env.PR_BASE_SHA||p.head!==process.env.PR_HEAD_SHA)process.exit(1); console.log(JSON.stringify({status:p.status,area:p.area,required:Array.isArray(p.required)?p.required.length:p.required,candidate:p.candidate.length,pendingReview:p.pendingReview.length,reason:p.reason}))' "$RUNNER_TEMP/fa-public-inventory.json"
           mkdir -p "$RUNNER_TEMP/fa-ci-artifacts"
           cp "$RUNNER_TEMP/fa-public-inventory.json" "$RUNNER_TEMP/fa-ci-artifacts/public-site-inventory.json"
+      - name: Determine whether historical public proof changed
+        if: ${{ github.event_name == 'pull_request' }}
+        id: historical
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed="$(git diff --name-only "$PR_BASE_SHA"...HEAD -- tools/ci-public-history.mjs tools/ci-public-inventory.mjs tools/ci-impact-planner.mjs tools/ci-match-engine.cjs tools/ci-selected.mjs tools/ci-test-ownership.json .github/workflows/landing-checks.yml)"
+          if [ -n "$changed" ]; then echo 'run=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Checkout pinned historical Player fixture
+        if: steps.historical.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: 842bd4a6e472806040a527767bd271e27a923c4d
+          fetch-depth: 0
+          path: fa-historical-player
+          persist-credentials: false
+      - name: Replay historical Player and crest dependencies
+        if: steps.historical.outputs.run == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/fa-ci-artifacts"
+          for case in crest-834 crest-pt4; do
+            node tools/ci-public-history.mjs "$case" > "$RUNNER_TEMP/fa-ci-artifacts/history-$case.json"
+          done
+          (cd fa-historical-player && node "$GITHUB_WORKSPACE/tools/ci-public-history.mjs" player-838) > "$RUNNER_TEMP/fa-ci-artifacts/history-player-838.json"
+          for case in player-838 crest-834 crest-pt4; do
+            node -e 'const r=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); const i=r.inventory; console.log(JSON.stringify({case:r.case,base:r.base,head:r.head,mode:r.mode,veto:r.veto,required:i.required.length,candidate:i.candidate.length,pending:i.pendingReview.length,closed:i.reviewedClosedInputs.map(x=>x.test)}))' "$RUNNER_TEMP/fa-ci-artifacts/history-$case.json"
+          done
       - name: Checkout trusted public policy
         if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, '<!-- admin-world-final-verification -->') }}
         uses: actions/checkout@v4
@@ -199,11 +226,8 @@ jobs:
       - name: Site contracts (full)
         if: ${{ (needs.head-exact.outputs.mode == 'full') && !needs.head-exact.outputs.reuse }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_EVENT_NAME" = push ]; then
-            if git diff --name-only "${{ github.event.pull_request.base.sha || github.event.before }}"...HEAD -- tools/ci-opt-01-node-review.json | grep -q .; then
-              node tools/ci-run.mjs 1-landing-checks -- node tools/ci-opt-01-node-runner.mjs --benchmark
-            fi
-          fi
+          # Benchmarks are explicit diagnostics, not prerequisites for FULL.
+          # Stale reviewed inputs must fall back to the required serial lane.
           node tools/ci-run.mjs 2-landing-checks -- node tools/ci-opt-01-node-runner.mjs
       - name: Site essential contracts (FAST and TARGETED)
         if: ${{ (needs.head-exact.outputs.mode != 'full') && needs.head-exact.outputs.final_site != 'guide' && !needs.head-exact.outputs.reuse }}

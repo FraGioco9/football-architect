@@ -101,3 +101,10 @@ html[data-theme="light"] .account-body .language-trigger:hover{background:var(--
 .app-profile-edit-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,176px);margin-inline-start:auto;gap:var(--fa-space-3)}
 .app-profile-edit-actions .cta{width:100%;min-width:0;min-height:var(--fa-control-height-compact);padding:4px clamp(3px,1vw,8px);font-size:12px}
 .app-profile-table form{margin:var(--fa-space-3) 0 0}
+
+/* #858 minimal public identity, with the final title height reserved. */
+.app-user-profile .app-page-title{min-height:1.3em;overflow-wrap:anywhere}
+.app-user-profile .app-page-title .app-skeleton-bar{display:inline-block;width:min(19ch,100%);height:.8em;margin:0;vertical-align:middle}
+.app-user-profile #user-profile-status:empty{display:none}
+.app-profile-username-link{color:inherit;text-decoration:none}
+.app-profile-username-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}

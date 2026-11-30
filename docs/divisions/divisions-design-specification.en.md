@@ -1,4 +1,4 @@
-# Football Architect — Divisions: Essential Design Specification
+# Football Conductor — Divisions: Essential Design Specification
 
 ## Division system
 

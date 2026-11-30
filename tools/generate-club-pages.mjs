@@ -70,18 +70,25 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
    fr:{title:'Effectif',tabs:['Info'],groups:['Techniques','Mentaux','Physiques','Gardien'],cols:['','Joueur','Postes','Âge','Taille','Pied'],nationality:'Nationalité'},
    it:{title:'Rosa',tabs:['Info'],groups:['Tecnici','Mentali','Fisici','Portiere'],cols:['','Giocatore','Posizioni','Età','Altezza','Piede'],nationality:'Nazionalità'}
   };
+  const renderPendingRoster=()=>{
+  const params=new URLSearchParams(location.search);
+  roster.querySelector('[data-club-roster-control]')?.remove();
   const w=words[locale],requested=params.get('view');
   const group=Object.hasOwn(keys,params.get('group'))?params.get('group'):'technical';
-  const mode=requested==='attributes'||requested==='stats'?requested:'overview';
+  const mode=requested==='attributes'||requested==='stats'||requested==='contracts'?requested:'overview';
+   const contractWords=({en:['Contracts','Expires','Salary / season','Season','Agent','AI','Human agent'],it:['Contratti','Scadenza','Stipendio / stag.','Stagione','Agente','IA','Agente umano'],de:['Verträge','Ablauf','Gehalt / Saison','Saison','Agent','KI','Menschlicher Agent'],es:['Contratos','Vence','Salario / temp.','Temporada','Agente','IA','Agente humano'],fr:['Contrats','Expiration','Salaire / saison','Saison','Agent','IA','Agent humain']})[locale];
   const wordsForRoster=rosterLabels[locale];
   roster.dataset.rosterMode=mode;
   roster.querySelector('.club-roster-count-width').textContent='99 '+({en:'players',it:'giocatori',de:'Spieler',es:'jugadores',fr:'joueurs'})[locale];
   for(const button of roster.querySelectorAll('[data-club-roster-view]')){
    const key=button.dataset.clubRosterView,active=key===(mode==='overview'?'info':mode);
-   button.textContent=key==='info'?'Info':key==='stats'?rosterTabs[locale][1]:wordsForRoster[0];
+   button.textContent=key==='info'?'Info':key==='stats'?rosterTabs[locale][1]:key==='contracts'?contractWords[0]:wordsForRoster[0];
    const query=new URLSearchParams(params);
-   query.set('view',key);if(key!=='stats')query.delete('competition');query.delete('sort');query.delete('order');
-   if(key==='attributes')query.set('group',mode==='attributes'?group:'technical');else query.delete('group');
+   query.set('view',key);if(key!=='stats')query.delete('competition');
+   const targetGroup=mode==='attributes'?group:'technical';
+   if(key==='attributes')query.set('group',targetGroup);else query.delete('group');
+   const allowed=['nationality','name','positions',...(key==='attributes'?keys[targetGroup]:key==='stats'?statKeys:key==='contracts'?['age','expiresSeason','currentSeasonalSalaryArc','agent']:['age','height','foot','market_value_arc'])];
+   if(!allowed.includes(query.get('sort'))){query.delete('sort');query.delete('order');}
    button.href=location.pathname+'?'+query;
    button.classList.toggle('is-active',active);
    button.setAttribute('aria-selected',String(active));
@@ -97,14 +104,21 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
    const value=isGroup?w.groups[Object.keys(keys).indexOf(group)]:requested==='domestic'?wordsForRoster[statKeys.length+1]:requested==='international'?wordsForRoster[statKeys.length+2]:fixtureWords.all;
    trigger.setAttribute('aria-label',label);control.querySelector('[role=listbox]').setAttribute('aria-label',label);
    trigger.querySelector('span').textContent=value;
-   trigger.disabled=true;
+   const selected=isGroup?group:['domestic','international'].includes(requested)?requested:'all';
+   trigger.value=selected;
+   const menu=control.querySelector('[role=listbox]');
+   const options=isGroup?Object.keys(keys).map((key,i)=>[key,w.groups[i]]):[['all',fixtureWords.all],['domestic',wordsForRoster[statKeys.length+1]],['international',wordsForRoster[statKeys.length+2]]];
+   menu.replaceChildren(...options.map(([key,text],i)=>{
+    const option=document.createElement('div');option.className='language-option';option.id='club-roster-'+id+'-'+i;
+    option.setAttribute('role','option');option.setAttribute('aria-selected',String(key===selected));option.dataset.menuValue=key;option.textContent=text;return option;
+   }));
    roster.querySelector('.club-roster-count').before(control);
   }
   roster.querySelector('.club-roster-tabs').setAttribute('aria-label',w.title);
   const table=roster.querySelector('table');
   table.dataset.playersTableMode=mode;table.dataset.rosterGroup=group;table.setAttribute('aria-label',w.title);
-  const fields=mode==='attributes'?[w.cols[0],w.cols[1],w.cols[2],...keys[group].map(key=>names[locale].split('|')[allAttrs.indexOf(key)])]:mode==='stats'?[...w.cols.slice(0,3),...wordsForRoster.slice(1,1+statKeys.length)]: [...w.cols,({en:'Market value',it:'Valore di mercato',de:'Marktwert',es:'Valor de mercado',fr:'Valeur marchande'})[locale]];
-  const columnSorts=mode==='attributes'?['nationality','name','positions',...keys[group]]:mode==='stats'?['nationality','name','positions',...statKeys]:['nationality','name','positions','age','height','foot','market_value_arc'];
+  const fields=mode==='attributes'?[w.cols[0],w.cols[1],w.cols[2],...keys[group].map(key=>names[locale].split('|')[allAttrs.indexOf(key)])]:mode==='stats'?[...w.cols.slice(0,3),...wordsForRoster.slice(1,1+statKeys.length)]:mode==='contracts'?[...w.cols.slice(0,4),contractWords[1],contractWords[2],contractWords[4]]: [...w.cols,({en:'Market value',it:'Valore di mercato',de:'Marktwert',es:'Valor de mercado',fr:'Valeur marchande'})[locale]];
+  const columnSorts=mode==='attributes'?['nationality','name','positions',...keys[group]]:mode==='stats'?['nationality','name','positions',...statKeys]:mode==='contracts'?['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc','agent']:['nationality','name','positions','age','height','foot','market_value_arc'];
   const sort=columnSorts.includes(params.get('sort'))?params.get('sort'):'';
   const order=sort&&['asc','desc'].includes(params.get('order'))?params.get('order'):
    sort?['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';
@@ -154,7 +168,80 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
    else if(chosen.left<bounds.left)subviewTabs.scrollLeft+=chosen.left-bounds.left;
   }
   syncSubviewFade();
-  subviewTabs.addEventListener('scroll',syncSubviewFade,{passive:true});
+  };
+  renderPendingRoster();
+  if(view==='roster'){
+   // Parser-time controls work before the deferred controller or identity fetch.
+   // The hydrated controller explicitly aborts this temporary listener set.
+   const events=new AbortController(),signal=events.signal;
+   window.faClubRosterPreboot={dispose:()=>events.abort()};
+   const chooseQuery=(query,focus)=>{
+    const next=location.pathname+'?'+query+location.hash;
+    if(next!==location.pathname+location.search+location.hash){
+     history.pushState(null,'',next);renderPendingRoster();
+    }
+    if(focus)roster.querySelector(focus)?.focus({preventScroll:true});
+   };
+   const closeMenu=()=>{
+    const trigger=roster.querySelector('[data-club-roster-control] button'),menu=roster.querySelector('[data-club-roster-control] [role=listbox]');
+    if(menu){menu.hidden=true;trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-activedescendant');for(const item of menu.children)delete item.dataset.active;}
+   };
+   const highlight=(trigger,menu,index)=>{
+    const options=[...menu.children];if(!options.length)return;
+    options.forEach(item=>delete item.dataset.active);
+    const active=options[(index+options.length)%options.length];active.dataset.active='true';trigger.setAttribute('aria-activedescendant',active.id);
+   };
+   const openMenu=(trigger,menu)=>{
+    menu.hidden=false;trigger.setAttribute('aria-expanded','true');
+    highlight(trigger,menu,Math.max(0,[...menu.children].findIndex(item=>item.dataset.menuValue===trigger.value)));
+   };
+   const chooseOption=option=>{
+    const query=new URLSearchParams(location.search),id=option.closest('[data-club-roster-control]').dataset.clubRosterControl,value=option.dataset.menuValue;
+    if(id==='group'){
+     query.set('group',value);
+     if(!['nationality','name','positions',...keys[value]].includes(query.get('sort'))){query.delete('sort');query.delete('order');}
+    }else if(value==='all')query.delete('competition');else query.set('competition',value);
+    closeMenu();chooseQuery(query,'[data-club-roster-control] button');
+   };
+   roster.addEventListener('click',event=>{
+    const tab=event.target.closest('[data-club-roster-view]');
+    if(tab){
+     if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.defaultPrevented)return;
+     event.preventDefault();event.stopPropagation();
+     chooseQuery(new URLSearchParams(tab.search),'[data-club-roster-view="'+tab.dataset.clubRosterView+'"]');return;
+    }
+    const option=event.target.closest('[data-menu-value]');
+    if(option){event.preventDefault();chooseOption(option);return;}
+    const trigger=event.target.closest('[data-club-roster-control] button');
+    if(trigger){const menu=trigger.nextElementSibling;if(menu.hidden)openMenu(trigger,menu);else closeMenu();return;}
+    const sort=event.target.closest('[data-club-roster-sort]');
+    if(sort){
+     const query=new URLSearchParams(location.search),key=sort.dataset.clubRosterSort;
+     if(query.get('sort')!==key){query.set('sort',key);query.set('order','desc');}
+     else if(query.get('order')==='desc')query.set('order','asc');else{query.delete('sort');query.delete('order');}
+     chooseQuery(query,'[data-club-roster-sort="'+key+'"]');
+    }
+   },{signal});
+   roster.addEventListener('keydown',event=>{
+    const tab=event.target.closest('[data-club-roster-view]');
+    if(tab){
+     const options=[...roster.querySelectorAll('[data-club-roster-view]')],i=options.indexOf(tab);
+     const next={ArrowRight:(i+1)%options.length,ArrowLeft:(i+options.length-1)%options.length,Home:0,End:options.length-1}[event.key];
+     if(next!==undefined){event.preventDefault();options[next].click();}
+     return;
+    }
+    const trigger=event.target.closest('[data-club-roster-control] button');if(!trigger)return;
+    const menu=trigger.nextElementSibling,options=[...menu.children],i=options.findIndex(item=>item.dataset.active==='true');
+    if(event.key==='Escape'||event.key==='Tab'){closeMenu();return;}
+    if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+     event.preventDefault();if(menu.hidden)openMenu(trigger,menu);else highlight(trigger,menu,event.key==='Home'?0:event.key==='End'?options.length-1:i+(event.key==='ArrowDown'?1:-1));
+    }else if(event.key==='Enter'||event.key===' '){
+     event.preventDefault();if(menu.hidden)openMenu(trigger,menu);else if(options[i])chooseOption(options[i]);
+    }
+   },{signal});
+   document.addEventListener('pointerdown',event=>{if(!event.target.closest('[data-club-roster-control]'))closeMenu();},{signal});
+   window.addEventListener('popstate',()=>{if(roster.isConnected&&location.pathname.match(/\/roster\/?$/))renderPendingRoster();},{signal});
+  }
  }
  const fixtures=document.querySelector('.club-fixtures');fixtures.hidden=view!=='fixtures';
  const fixtureLabels=JSON.parse(fixtures.dataset.labels)[locale];
@@ -235,7 +322,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
  const fallback={en:'Club',de:'Verein',es:'Club',fr:'Club',it:'Club'};
   const titleFallback=document.querySelector('[data-club-title-fallback]');
   if(titleFallback)titleFallback.textContent=fallback[locale];
-  document.title=fallback[locale]+' — Football Architect';
+  document.title=fallback[locale]+' — Football Conductor';
  document.documentElement.dataset.clubShellReady='true';
 }
 function buildClubShell(firstPaintScript){
@@ -314,7 +401,7 @@ export function clubOutputs({template,replacements,clubs,divisions,allocations,c
  for(const [token,value] of Object.entries({...replacements,'@@FA_WORLD_SECTION@@':staticContent}))html=html.replaceAll(token,value);
  html=html.replace('class="fa-shell-link is-active" id="app-nav-divisions"','class="fa-shell-link" id="app-nav-divisions"').replace('data-app-view="divisions" aria-current="page"','data-app-view="divisions"');
  html=html.replace('</head>','  <link rel="stylesheet" href="/assets/club-page.css">\n  <script src="/assets/club-fixtures.js" defer></script>\n  <script src="/assets/competition-history.js" defer></script>\n  <script src="/assets/club-records.js" defer></script>\n  <script src="/assets/market-value-format.js" defer></script>\n  <script src="/assets/club-model.js" defer></script>\n  <script src="/assets/club-page.js" defer></script>\n</head>');
- html=html.replace('<title>Competitions — Football Architect</title>','<title>Club — Football Architect</title>');
+ html=html.replace('<title>Competitions — Football Conductor</title>','<title>Club — Football Conductor</title>');
  html=html.replace('<body class="app-body">','<body class="app-body">\n  <a class="skip-link" href="#main-content">Skip to content</a>');
  return [{path:'clubs/_shared/index.html',content:html},
   {path:'clubs/_shared/manifest.json',content:JSON.stringify(manifest,null,2)+'\n'},

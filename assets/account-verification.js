@@ -14,7 +14,7 @@ const remaining={
  fr:'Lien confirmé. Confirmez le lien dans l’autre boîte pour terminer la modification.'
 };
 let t=translations[ui.language],locale=ui.language;
-ui.bind(lang=>{const next=translations[lang];ui.translateStatus(t,next);ui.translateStatus([remaining[locale]],[remaining[lang]]);t=next;locale=lang;document.getElementById('title').textContent=t[0];document.getElementById('login-link').textContent=t[1];document.title=t[0]+' — Football Architect';});
+ui.bind(lang=>{const next=translations[lang];ui.translateStatus(t,next);ui.translateStatus([remaining[locale]],[remaining[lang]]);t=next;locale=lang;document.getElementById('title').textContent=t[0];document.getElementById('login-link').textContent=t[1];document.title=t[0]+' — Football Conductor';});
 const status=document.getElementById('status'),url=new URL(location.href),token=url.searchParams.get('token');
 history.replaceState(null,'',location.pathname);
 if(!token||!/^[a-f0-9]{64}$/.test(token)){ui.feedback(status,t[4]);return;}

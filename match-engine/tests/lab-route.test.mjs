@@ -250,7 +250,7 @@ test('Lab sidebar preserves every canonical section and link, adding only Develo
   assert.equal(aside.replace(development,''),canonical,'existing sidebar bytes must not change');
   assert.equal((aside.match(/data-me-dev-link/g)||[]).length,1,'exactly one DEV page link');
   assert.equal(addDevelopmentToAppHtml(augmented),augmented,'idempotent injection');
-  const template='<main>before</main><!-- ME-01_CANONICAL_SIDEBAR --><main>after</main>';
+  const template='<main>before</main><!-- ME-01_CANONICAL_SIDEBAR --><header class="fa-shell-topbar"></header><main>after</main>';
   const lab=renderMatchEngineLab(template,source);
   assert.match(lab,/data-me-dev-link aria-current="page"/);
   assert.doesNotMatch(lab,/class="fa-shell-link is-active" id="app-nav-dashboard"/);
@@ -270,7 +270,9 @@ test('Lab-first-paint script keeps canonical navigation logic except active DEV 
   assert.ok(adapted.includes("nav.querySelector('[data-me-dev-link]')"));
   assert.ok(adapted.includes("path==='/history'?nav.querySelector('[data-nav01-history]')"),
     'canonical History link from main must remain intact');
-  assert.equal(adapted.replace("const selected=path==='/dev/match-engine'?nav.querySelector('[data-me-dev-link]'):path==='/history'?","const selected=path==='/history'?"),original);
+  assert.ok(adapted.includes("path==='/transfers'?nav.querySelector('[data-shell-word=\"transfers\"]')"),
+    'canonical Transfers link must remain intact');
+  assert.equal(adapted.replace("const selected=path==='/dev/match-engine'?nav.querySelector('[data-me-dev-link]'):path==='/transfers'?","const selected=path==='/transfers'?"),original);
 });
 
 

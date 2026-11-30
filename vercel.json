@@ -350,6 +350,11 @@
       "source": "/history/index.html",
       "destination": "/history",
       "permanent": true
+    },
+    {
+      "source": "/profile/:username([A-Za-z0-9_]{3,24})/",
+      "destination": "/profile/:username",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -400,6 +405,10 @@
     {
       "source": "/history",
       "destination": "/history/index.html"
+    },
+    {
+      "source": "/profile/:username([A-Za-z0-9_]{3,24})",
+      "destination": "/profile/_shared/index.html"
     }
   ],
   "headers": [

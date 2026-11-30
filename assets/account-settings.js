@@ -83,7 +83,10 @@ const passwordLabels={
 };
 function renderProfile(locale){
  const username=profile?.username;
- document.getElementById('username-value').textContent=username||settings[8];
+ const usernameNode=document.getElementById('username-value');
+ if(typeof username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(username)){
+  const link=document.createElement('a');link.className='app-profile-username-link';link.href='/profile/'+username;link.textContent=username;usernameNode.replaceChildren(link);
+ }else usernameNode.textContent=settings[8];
  const nationality=profile?.nationality;
  const region=typeof nationality==='string'&&/^[A-Z]{2}$/.test(nationality)?nationality:'';
  const country=region&&typeof Intl.DisplayNames==='function'
@@ -108,24 +111,31 @@ ui.bind(value=>{
  document.getElementById('email-password-label').textContent=t[2];
  if(profile)renderProfile(value);
  renderCountries(value);
- document.querySelector('#login-link a').textContent=t[9];document.title=t[0]+' — Football Architect';
+ document.querySelector('#login-link a').textContent=t[9];document.title=t[0]+' — Football Conductor';
 });
 const status=document.getElementById('status'),protectedPanel=document.getElementById('protected'),login=document.getElementById('login-link');
 let csrf='';
 const post=async(path,body)=>{const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Accept-Language':ui.language},body:JSON.stringify(body)});const result=await r.json().catch(()=>null);if(!r.ok)throw {status:r.status,code:result?.error?.code};return result};
-function redirectToLogin(){
+const accountEntryKey='fa:player:account-entry:v1';
+let fromNavigation=false;
+try{fromNavigation=sessionStorage.getItem(accountEntryKey)==='1';sessionStorage.removeItem(accountEntryKey)}catch{/* storage disabled */}
+function redirectToLogin(preserveReturn=false){
  try{
   window.sessionStorage.removeItem('fa:admin:permissions:v1');
    window.sessionStorage.removeItem('fa:admin:nav-visible:v1');
   window.sessionStorage.setItem('fa:player:anonymous:v1','1');
   window.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1');
  }catch{/* storage disabled */}
- window.faLoginReturn.remember();location.replace('/account/login')
+ if(!preserveReturn)window.faLoginReturn.remember();
+ const target=new URL('/account/login',location.origin);if(['de','es','fr','it'].includes(ui.language))target.searchParams.set('lang',ui.language);
+ location.replace(target.href)
 }
 function unauthenticated(message){csrf='';protectedPanel.hidden=true;login.hidden=false;ui.feedback(status,message);}
 async function init(){try{
- const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin();return;}if(!r.ok){unauthenticated(t[8]);return;}
- const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin();return;}
+ const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin(fromNavigation);return;}if(!r.ok){unauthenticated(t[8]);return;}
+ const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin(fromNavigation);return;}
+ if(fromNavigation){try{sessionStorage.removeItem('football-architect:login-return')}catch{/* storage disabled */}}
+ fromNavigation=false;
  csrf=value.csrfToken;
  document.getElementById('identity').textContent=value.actor.email;
  document.getElementById('security-email-value').textContent=value.actor.email;
@@ -207,5 +217,6 @@ emailForm.addEventListener('submit',event=>{
   ui.feedback(status,settings[10],'success');
  });
 });
+window.addEventListener('pageshow',e=>{if(e.persisted){closeEditor(false);document.getElementById('username-value').replaceChildren();void init();}});
 init();
 })();

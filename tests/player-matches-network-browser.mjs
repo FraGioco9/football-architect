@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={}){
  const world={schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:15,seasonNumber:2,day:13,phase:'active'};
  const measurements=[];
- for(const total of [73,103]){
+ for(const total of [73,103,503]){
   const context=await browser.newContext({locale:'en',viewport:{width:390,height:844}});
   const page=await context.newPage(),urls=[],errors=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -16,32 +16,59 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
   }));
   try{
    await page.route('**/api/world',route=>route.fulfill({json:{world}}));
-   await page.route('**/api/players/7',route=>route.fulfill({json:{player:{id:7,display_name:'Synthetic QA Player',first_name:'Synthetic',last_name:'Player',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:{}}}}));
+   await page.route('**/api/players/7?denomination=arc2',route=>route.fulfill({headers:{'X-FA-ARC-Denomination':'arc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic QA Player',first_name:'Synthetic',last_name:'Player',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:{}}}}));
    await page.route('**/api/players/7/matches?*',route=>{
     const url=new URL(route.request().url()),query=url.searchParams;
-    assert.equal(query.get('limit'),'100','the real frontend sends the approved batch limit');
-    assert.equal(query.get('season'),null);
-    assert.equal(query.get('competition'),null);
-    const cursor=query.get('cursor'),offset=cursor==='after-100'?100:0;
-    assert.ok(cursor===null||cursor==='after-100','no unexpected cursor');
+    assert.equal(query.get('limit'),'20','the real frontend requests only one visible batch');
+    const season=query.get('season'),competition=query.get('competition');
+    assert.ok(season===null||season==='1');
+    assert.equal(competition,null);
+    const cursor=query.get('cursor'),offset=cursor===null?0:Number(cursor.split('-')[1]);
+    assert.ok(Number.isSafeInteger(offset)&&offset>=0&&offset%20===0);
+    const selected=items.filter(item=>season===null||item.season===Number(season));
     urls.push(url.pathname+url.search);
     return route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',playerId:7,
-     status:'available',world,total,filters:{seasons:[1,2],competitions:['IT-1']},
-     items:items.slice(offset,offset+100),nextCursor:offset+100<total?'after-100':null}});
+     status:selected.length?'available':'empty',world,total:selected.length,filters:{seasons:[2,1],competitions:['IT-1']},
+     items:selected.slice(offset,offset+20),nextCursor:offset+20<selected.length?'after-'+(offset+20):null}});
    });
    const response=await page.goto('http://app.localhost:2000/players/7?view=matches',{waitUntil:'domcontentloaded'});
    assert.equal(response?.status(),200);
    await page.locator('[data-player-matches-rows] [data-player-match-id]').first().waitFor({state:'attached',timeout:15000});
    await page.waitForFunction(()=>document.querySelector('[data-detail-matches]')?.getAttribute('aria-busy')==='false');
-   const expected=Math.ceil(total/100);
-   assert.equal(urls.length,expected,'real browser HTTP batch count for '+total+' appearances');
+   assert.equal(urls.length,1,'first render requests only one page for '+total+' appearances');
    assert.equal(await page.locator('[data-player-matches-rows] [data-player-match-id]').count(),20);
-   await page.locator('[data-player-matches-more]').click();
-   assert.equal(await page.locator('[data-player-matches-rows] [data-player-match-id]').count(),40);
-   assert.equal(urls.length,expected,'Load more is purely local');
+   const more=page.locator('[data-player-matches-more]');
+   const rows=page.locator('[data-player-matches-rows] [data-player-match-id]');
+   const waitReady=()=>page.waitForFunction(()=>document.querySelector('[data-detail-matches]')?.getAttribute('aria-busy')==='false');
+   // Exercise three pages for long histories and the terminal short page for 73.
+   const clicks=total===73?3:2;
+   for(let click=1;click<=clicks;click++){
+    await more.click();
+    await waitReady();
+    assert.equal(urls.length,click+1,'each Load more requests exactly one server page');
+    assert.equal(new URL(urls.at(-1),'https://example.invalid').searchParams.get('cursor'),'after-'+(click*20));
+    assert.equal(await rows.count(),Math.min((click+1)*20,total));
+    assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(node=>node.dataset.playerMatchId)),items.slice(0,Math.min((click+1)*20,total)).map(item=>item.matchId));
+   }
+   if(total===73)assert.equal(await more.isVisible(),false,'terminal short page hides Load more');
+   else assert.equal(await more.isVisible(),true,'remaining history keeps Load more');
+   const beforeFilter=urls.length;
    await page.locator('[data-player-matches-season-control] .language-trigger').click();
    await page.locator('[data-player-matches-season-control] [data-menu-value="1"]').click();
-   assert.equal(urls.length,expected,'season filters do not refetch');
+   await page.waitForFunction(()=>document.querySelector('[data-detail-matches]')?.getAttribute('aria-busy')==='false');
+   assert.equal(urls.length,beforeFilter+1,'season filter requests exactly one bounded server page');
+   assert.match(urls.at(-1),/season=1/);
+   assert.equal(new URL(urls.at(-1),'https://example.invalid').searchParams.get('cursor'),null,'filter resets pagination');
+   const filtered=items.filter(item=>item.season===1);
+   assert.equal(await rows.count(),Math.min(20,filtered.length));
+   assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(node=>node.dataset.playerMatchId)),filtered.slice(0,20).map(item=>item.matchId));
+   await more.click();
+   await waitReady();
+   assert.equal(urls.length,beforeFilter+2,'filtered Load more requests exactly one page');
+   assert.equal(new URL(urls.at(-1),'https://example.invalid').searchParams.get('cursor'),'after-20');
+   assert.match(urls.at(-1),/season=1/);
+   assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(node=>node.dataset.playerMatchId)),filtered.slice(0,40).map(item=>item.matchId));
+   if(filtered.length<=40)assert.equal(await more.isVisible(),false);
    assert.deepEqual(errors,[],'no unhandled browser errors');
    measurements.push({appearances:total,httpGetCount:urls.length,distinctApiRoutes:new Set(urls.map(url=>url.split('?')[0])).size});
   }finally{await context.close()}

@@ -158,3 +158,16 @@ test('reviewed backend exclusion retains syntax, safety, operator integration an
  const operator=workflow.split('\n  operator-final:')[1];
  assert.doesNotMatch(operator,/outputs\.backend/);
 });
+
+test('isolated lifecycle uses an independent runner and keeps exactly one lifecycle command',()=>{
+ const lane=workflow.split('\n  ongoing-world:')[1]?.split('\n  account-browser:')[0];
+ const foundation=workflow.split('\n  password-policy:')[1]?.split('\n  ongoing-world:')[0];
+ assert.ok(lane&&foundation);assert.match(lane,/needs: scope/);assert.match(lane,/runs-on: ubuntu-24\.04/);
+ assert.match(lane,/Verify exact head/);assert.match(lane,/persist-credentials: false/);
+ assert.match(lane,/needs\.scope\.outputs\.ongoing != 'skip' && !needs\.scope\.outputs\.reuse/);
+ assert.match(lane,/npm --prefix backend ci --prefer-offline --no-audit --no-fund/);
+ assert.match(lane,/npm --prefix backend test -- tests\/lineup-season56-e2e-runtime\.test\.ts/);
+ assert.doesNotMatch(foundation,/Verify ongoing-world lifecycle without bootstrap/);
+ assert.match(foundation,/--exclude tests\/lineup-season56-e2e-runtime\.test\.ts/);
+ assert.match(workflow,/Ongoing-world runs in isolated job/);
+});

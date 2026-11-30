@@ -968,7 +968,7 @@ function renderNaturalGrassMetrics(grass) {
   byId('metrics-grass-note').textContent=
     'Observed speed slope fitted over 0.50–2.00 s, with measured max contact slip in that window. '+
     'The experimental 0.80 m/s² default is retained: the reference range does not '+
-    'justify changing the one universal Football Architect pitch coefficient.';
+    'justify changing the one universal Football Conductor pitch coefficient.';
   drawNaturalGrassComparison(grass.trials);
 }
 

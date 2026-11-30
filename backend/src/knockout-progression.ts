@@ -49,7 +49,7 @@ export interface Progression<Result extends FinalizedSportingMatch=FinalizedSpor
 export const tieKey=(t:Pick<KnockoutTie,'competitionId'|'phaseId'|'tieId'>)=>`${t.competitionId}:${t.phaseId}:${t.tieId}`;
 export function createProgression<Result extends FinalizedSportingMatch=FinalizedSportingMatch>(snapshot:ApprovedSnapshot,schedule:InitialSchedule):Progression<Result>{
  requireApprovedSnapshot(snapshot);requireGeneratedSchedule(schedule,snapshot);
- if(!Number.isSafeInteger(schedule.season)||schedule.season<1||schedule.season>1000000)return fail();
+ if(!Number.isSafeInteger(schedule.season)||schedule.season<1)return fail();
  const calendar=calendarModel.createSeason(schedule.season) as Calendar;
  contexts.set(schedule,{calendar,events:new Map(calendar.days.flatMap(d=>d.events.map(e=>[e.marker,{...e,day:d.day}])))});
  if(schedule.participantsHash!==snapshot.participantsHash||schedule.rulesHash!==snapshot.rulesHash)return fail();

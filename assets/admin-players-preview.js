@@ -167,7 +167,7 @@
  function render(){
   const t=locale(),c=tr(),actions=buttonLabels[language()]||buttonLabels.en;
   root.querySelector('#admin-title').textContent=c.title;
-  document.title=c.title+' — Football Architect';
+  document.title=c.title+' — Football Conductor';
   document.documentElement.dataset.playersView=view;document.documentElement.dataset.playersGroup=group;
   root.querySelector('[data-admin-preview-confirm-heading]').textContent=actions.heading;
   root.querySelector('[data-admin-preview-confirm-label]').textContent=c.confirm;
@@ -204,7 +204,7 @@
      addCell(row,Number.isSafeInteger(player.age)?player.age:Number.isSafeInteger(player.initial_age)?player.initial_age:'—');
      addCell(row,Number.isSafeInteger(player.height_cm)?player.height_cm+' cm':'—');
      addCell(row,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     addCell(row,window.faMarketValue?.format(player.market_value_arc,language())||'—');row.lastElementChild.className='app-market-value-col';
+     addCell(row,window.faMarketValue?.formatCompactArc(player.market_value_arc,language())||'—');row.lastElementChild.className='app-market-value-col';
     }else{
      addCell(row,positions);
      for(const key of groups[group])addCell(row,Number.isSafeInteger(player.attributes?.[key])?player.attributes[key]:'—');
@@ -245,8 +245,8 @@
    }
    // Cached UI permissions never replace backend authorization below.
    if(!['admin.access','admin.world.read','admin.world.write'].every(x=>p.includes(x)))throw new Error('permission_denied');
-   const info=await authorizedPost('/api/admin/players/draft',{draftId:id});
-   if(info?.draftId!==id||!Array.isArray(info.candidates)||info.candidates.length!==info.summary?.count||!info.options||!['preview','committed'].includes(info.status))
+   const info=await authorizedPost('/api/admin/players/draft',{draftId:id,denomination:'arc2'});
+   if(info?.arcDenomination!=='arc-denomination-v2'||info.draftId!==id||!Array.isArray(info.candidates)||info.candidates.length!==info.summary?.count||!info.options||!['preview','committed'].includes(info.status))
     throw new Error('invalid_draft');
    // Announce access only after the protected draft API has confirmed it.
    window.faAdminAccess=true;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:true}));

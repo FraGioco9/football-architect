@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
+import worker from '../src/index.ts';
+import type {Env} from '../src/index.ts';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import {marketValueIndexVersion,refreshMarketValueIndexBatch,marketValueIndexReadiness,marketValueIndexWrite,marketValueIndexUpdate} from '../src/player-market-value-index.ts';
@@ -310,6 +312,32 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
   const exact=await readPublicPlayers(db,1,{valueMin:bound,valueMax:bound,position:['CM'],sort:'market_value_arc'});
   assert.equal(exact.count,expected.filter(p=>p.value===bound).length);
   assert.ok(exact.players.every(p=>p.market_value_arc===bound));
+  const call=async(path:string)=>{
+   const response=await worker.fetch(new Request('https://example.invalid'+path),{DB:db} as Env);
+   assert.equal(response.status,200,path);
+   return await response.json() as {count:number;players:{id:number;market_value_arc:number|null}[];arcDenomination?:string};
+  };
+  for(const order of ['desc','asc'] as const){
+   for(const offset of [0,50,100]){
+    const legacy=await call('/api/players?sort=market_value_arc&order='+order+'&offset='+offset);
+    const modern=await call('/api/players?denomination=arc2&sort=market_value_arc&order='+order+'&offset='+offset);
+    assert.equal(modern.arcDenomination,'arc-denomination-v2');
+    assert.equal(legacy.arcDenomination,undefined);
+    assert.equal(modern.count,legacy.count);
+    assert.deepEqual(modern.players,legacy.players.map(x=>({...x,market_value_arc:x.market_value_arc===null?null:x.market_value_arc*1000})));
+   }
+  }
+  const converted=await call('/api/players?denomination=arc2&valueMin='+bound*1000+'&valueMax='+bound*1000+'&position=CM&sort=market_value_arc');
+  assert.equal(converted.count,exact.count);
+  assert.deepEqual(converted.players,exact.players.map(x=>({...x,market_value_arc:bound*1000})));
+  const gap=await call('/api/players?denomination=arc2&valueMin=1&valueMax=999');
+  assert.equal(gap.count,0);assert.deepEqual(gap.players,[]);
+  const detailResponse=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=arc2'),{DB:db} as Env);
+  assert.equal(detailResponse.status,200);
+  const modernDetail=await detailResponse.json() as {player:{market_value_arc:number}};
+  assert.equal(detailResponse.headers.get('X-FA-ARC-Denomination'),'arc-denomination-v2');
+  assert.deepEqual(Object.keys(modernDetail).sort(),['contract','player','representation']);
+  assert.equal(modernDetail.player.market_value_arc,expected[0].value!*1000);
   const empty=await readPublicPlayers(db,4,{sort:'market_value_arc'});
   assert.deepEqual(empty.players,[]);
   const detail=await readPublicPlayer(db,id),roster=await readPublicClubRoster(db,'IT-1');

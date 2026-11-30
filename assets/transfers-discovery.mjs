@@ -5,6 +5,7 @@
  * Not a listing, negotiability, transfer eligibility, contract, concession or
  * agent-mandate authority. Economy design remains DRAFT/HOLD in #755.
  */
+import {ARC_DENOMINATION} from './arc-denomination.mjs';
 export const TRANSFERS_DISCOVERY_PHASE = 'discovery-only';
 export const TRANSFERS_PLAYER_PAGE_SIZE = 50;
 
@@ -17,7 +18,7 @@ function validOffset(offset) {
 }
 
 /** Build a validated request that the existing public query contract accepts. */
-export function transfersDiscoveryRequest({offset = 0, name = '', position = '', valueMin = '', valueMax = '', sort = '', order = ''} = {}) {
+export function transfersDiscoveryRequest({offset = 0, name = '', position = '', valueMin = '', valueMax = '', sort = '', order = '', denomination} = {}) {
   if (!validOffset(offset)) throw new TypeError('invalid_transfers_offset');
   if (typeof name !== 'string' || (name !== '' &&
       (name !== name.normalize('NFC') || name !== name.trim() || !PLAYER_NAME.test(name))))
@@ -27,7 +28,9 @@ export function transfersDiscoveryRequest({offset = 0, name = '', position = '',
   const validBound=value=>value===''||typeof value==='string'&&/^(?:0|[1-9][0-9]{0,15})$/.test(value)&&Number.isSafeInteger(Number(value));
   if(!validBound(valueMin)||!validBound(valueMax)||(valueMin!==''&&valueMax!==''&&Number(valueMin)>Number(valueMax)))throw new TypeError('invalid_transfers_value_range');
   if(sort!==''&&sort!=='market_value_arc'||sort==='market_value_arc'&&!['asc','desc'].includes(order)||sort===''&&order!=='')throw new TypeError('invalid_transfers_sort');
+  if(denomination!==undefined&&denomination!=='arc2')throw new TypeError('invalid_transfers_denomination');
   const query = new URLSearchParams({offset: String(offset)});
+  if(denomination==='arc2')query.set('denomination','arc2');
   if (name) query.set('name', name);
   if (position) query.set('position', position);
   if(valueMin!=='')query.set('valueMin',valueMin);
@@ -53,7 +56,8 @@ export function transfersPlayerLinks(id, clubKey = null) {
  * on sale. Only the derived public market_value_arc estimate is allowed; no
  * salaries, transfer prices, balances or marketplace actions.
  */
-export function projectTransfersDiscovery(response, {offset = 0} = {}) {
+export function projectTransfersDiscovery(response, {offset = 0, denomination} = {}) {
+  if(denomination!==undefined&&denomination!=='arc2'||denomination==='arc2'&&response?.arcDenomination!==ARC_DENOMINATION.version||denomination===undefined&&response?.arcDenomination!==undefined)throw new TypeError('invalid_transfers_denomination');
   if (!validOffset(offset) || !response || !Array.isArray(response.players) ||
       !Number.isSafeInteger(response.count) || response.count < 0 ||
       !Number.isSafeInteger(response.page) || response.page !== offset / TRANSFERS_PLAYER_PAGE_SIZE + 1 ||
@@ -90,6 +94,7 @@ export function projectTransfersDiscovery(response, {offset = 0} = {}) {
   });
   return Object.freeze({
     phase: TRANSFERS_DISCOVERY_PHASE,
+    ...(denomination==='arc2'?{arcDenomination:ARC_DENOMINATION.version}:{}),
     count: response.count,
     offset,
     page: response.page,

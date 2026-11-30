@@ -12,6 +12,14 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=fals
  if(run.head_sha!==sha)return {state:'STALE'};
  if(run.event!=='pull_request')return {state:'IGNORED'};
  if(baseSha&&!run.pull_requests?.some(pr=>pr.number===prNumber&&pr.base.sha===baseSha&&pr.head.sha===sha))return {state:'STALE'};
+ // A trusted exclusion is permission to omit work, not a requirement to do so.
+ // A fully executed exact-head Admin run is stronger evidence than that scope.
+ // Revalidate it through the ordinary strict path; never accept omission markers
+ // or reuse-only receipts as if they were actual execution.
+ if(workflow==='admin-world-checks.yml'&&requireOngoing&&ongoingExcluded){
+  const complete=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing,requirePlan,ongoingExcluded:false,backendExcluded:false,finalSite,finalBrowser});
+  if(complete.state==='PASS')return complete;
+ }
  // A completed narrowed run is not FULL evidence, even if its workflow is green.
  const scopedBackend=workflow==='admin-world-checks.yml'&&requireOngoing&&backendExcluded&&ongoingExcluded;
  const required=scopedBackend?requirements[workflow].map(([job,marker,execution])=>job==='Admin foundation contracts (Node 22)'?[job,marker,'Verify CI optimization safety contracts before dependency installation']:[job,marker,execution]):requirements[workflow];
@@ -76,7 +84,11 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=fals
  }
  const operator=find('Final local operator persistence, restart and browser lifecycle');
  const rehearsal=operator?.steps?.find(s=>s.name==='Execute isolated economic rehearsal');
- if(workflow==='admin-world-checks.yml'&&requireOngoing){
+ const lifecycleJobName='Isolated ongoing-world lifecycle (Node 22)';
+ const lifecycleJobs=jobs.filter(j=>j.name===lifecycleJobName||j.name.endsWith(' / '+lifecycleJobName));
+ const splitMarker=find('scope')?.steps?.find(s=>s.name==='Ongoing-world runs in isolated job');
+ const splitLifecycle=Boolean(splitMarker||lifecycleJobs.length);
+ if(workflow==='admin-world-checks.yml'&&(requireOngoing||splitLifecycle)){
   const foundation=find('Admin foundation contracts (Node 22)');
   const ok=(job,name)=>job?.conclusion==='success'&&job.steps?.some(s=>s.name===name&&s.conclusion==='success');
   // Both isolated Admin access lanes execute independently of the account
@@ -105,7 +117,22 @@ function evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing=fals
       omitted.some(name=>foundation.steps?.find(s=>s.name===name)?.conclusion!=='skipped'))
     return {state:'MISSING',url:run.html_url};
   }else if(backendMarker||!backendSteps.every(name=>ok(foundation,name)))return {state:'MISSING',url:run.html_url};
-  const lifecycle=foundation.steps?.find(s=>s.name==='Verify ongoing-world lifecycle without bootstrap')?.conclusion;
+  const lifecycleName='Verify ongoing-world lifecycle without bootstrap';
+  const legacyLifecycle=foundation.steps?.filter(s=>s.name===lifecycleName)??[];
+  let lifecycle=legacyLifecycle[0]?.conclusion;
+  if(splitLifecycle){
+   const lane=lifecycleJobs[0];
+   const executions=lane?.steps?.filter(s=>s.name===lifecycleName)??[];
+   if(lifecycleJobs.length!==1||legacyLifecycle.length!==0||executions.length!==1||
+      !ok(find('scope'),'Ongoing-world runs in isolated job')||
+      !ok(lane,'Verify exact head')||!ok(lane,'Discover test ownership before expensive checks')||
+      !ok(lane,'Ongoing-world lane completed'))
+    return {state:'MISSING',url:run.html_url};
+   lifecycle=executions[0].conclusion;
+   const install=lane.steps.find(s=>s.name==='Install isolated pinned lifecycle Worker toolchain')?.conclusion;
+   if((lifecycle==='success'&&install!=='success')||(lifecycle==='skipped'&&install!=='skipped'))
+    return {state:'MISSING',url:run.html_url};
+  }else if(legacyLifecycle.length!==1)return {state:'MISSING',url:run.html_url};
   const excluded=ok(find('scope'),'Ongoing-world excluded by trusted dependency plan');
   if(lifecycle!=='success'){
    if(!ongoingExcluded||!excluded||lifecycle!=='skipped'||!ok(find('scope'),'Derive ongoing-world decision from trusted base'))
@@ -351,11 +378,18 @@ async function verify({github,core,context,prNumber,expected,decision=null,maxWa
   await wait(intervalMs);
  }
 }
-async function findReusable({github,owner,repo,sha,workflow,currentRun,prNumber,baseSha}){
+async function findReusable({github,owner,repo,sha,workflow,currentRun,prNumber,baseSha,decision=null}){
+ // Scoped reuse requires the current independently derived, exact-identity plan.
+ // Without that authorization, only ordinary FULL execution can be reused.
+ const trusted=workflow==='admin-world-checks.yml'&&Number.isSafeInteger(prNumber)&&prNumber>0&&
+  /^[0-9a-f]{40}$/.test(baseSha??'')&&decision?.base===baseSha&&decision.head===sha&&
+  ['run','skip'].includes(decision.ongoing)&&['run','skip'].includes(decision.backend)&&
+  (decision.backend!=='skip'||decision.ongoing==='skip');
+ const ongoingExcluded=trusted&&decision.ongoing==='skip',backendExcluded=trusted&&decision.backend==='skip';
  const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,head_sha:sha,per_page:100});
  for(const run of runs.filter(r=>r.id<Number(currentRun)&&r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
   const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-  const state=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing:workflow==='admin-world-checks.yml',requirePlan:true}).state;
+  const state=evaluateRun(run,jobs,sha,workflow,{prNumber,baseSha,requireOngoing:workflow==='admin-world-checks.yml',requirePlan:true,ongoingExcluded,backendExcluded}).state;
   if(state==='PASS')return run.id;
   if(!['NARROW','IGNORED','STALE','REUSED'].includes(state))return null;
  }

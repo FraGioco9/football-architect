@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {readPublicPlayer} from '../src/public-players-read.ts';
+import {publicArcDetail,ARC_DETAIL_HEADERS} from '../src/public-arc-players.ts';
 import type {Database} from '../src/database.ts';
 import {PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../src/footballer-public-projection.ts';
 
@@ -9,7 +10,7 @@ const payload={first_name:'Andrea',last_name:'Rossi',nationality:'ITA',secondary
  age:18,initial_age:16,career_status:'active',height_cm:180,preferred_foot:'right',primary_position:'CM',
  secondary_positions:['DM'],attributes:Object.fromEntries(PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS.map((k,i)=>[k,i+1])),
  development_aptitude:99,seed:'never-public',preview_id:'not-persisted'};
-function fixture(found=true,changed=false,clubKey:string|null=null,portraitApproved=false){
+function fixture(found=true,changed=false,clubKey:string|null=null,portraitApproved=false,contractRow:Record<string,unknown>|null={career_status:'active',contract_id:null,mandate_id:null,agent_username:null},contractError=false){
  let worldReads=0;
  const calls:{sql:string;args:unknown[]}[]=[];
  const db={prepare(sql:string){
@@ -17,9 +18,15 @@ function fixture(found=true,changed=false,clubKey:string|null=null,portraitAppro
    bind(...next:unknown[]){return stmt(next)},
    async first(){
     calls.push({sql,args});
+    if(sql.includes('payroll_claim_outstanding')){
+     assert.deepEqual(args,[clubKey===null?null:1,0,0,0,42]);
+     assert.doesNotMatch(sql,/LEFT JOIN \(\s*SELECT c\.player_id/);
+     if(contractError)throw Error('contract projection failure');
+     return contractRow;
+    }
     if(sql.includes('FROM world_state'))return {schema_version:1,generation:changed&&++worldReads>1?'650e8400-e29b-41d4-a716-446655440000':generation,revision:0,season_number:0,day:0,phase:'unstarted'};
     if(sql.includes('FROM generated_players p'))return found?{id:42,payload_json:JSON.stringify(payload),club_key:clubKey,
-     portrait_approved:portraitApproved?1:0}:null;
+     portrait_approved:portraitApproved?1:0,effective_contract_id:clubKey===null?null:1}:null;
     if(sql.includes('FROM sqlite_schema')&&args[0]==='opening_world_staging')return null;
     throw Error('Unexpected SQL: '+sql);
    },
@@ -85,4 +92,46 @@ test('approved V4.2 status is a boolean; the API contains no image path',async()
  assert.doesNotMatch(JSON.stringify(player),/assets\/players\/portraits\//);
  const {db:missing}=fixture();
  assert.equal((await readPublicPlayer(missing,42)).player.portraitApproved,false);
+});
+
+
+test('#839 profile includes public contract and representation within one revision fence',async()=>{
+ const {db,calls}=fixture();
+ const result=await readPublicPlayer(db,42);
+ assert.deepEqual(Object.keys(result).sort(),['contract','player','representation']);
+ assert.deepEqual(result.contract,{status:'free_agent'});
+ assert.deepEqual(result.representation,{kind:'ai',username:null});
+ assert.equal(calls.filter(x=>x.sql.startsWith('SELECT schema_version')).length,2);
+ assert.equal(calls.filter(x=>x.sql.includes('payroll_claim_outstanding')).length,1);
+});
+test('#839 contract-only failure leaves the valid profile available',async()=>{
+ const result=await readPublicPlayer(fixture(true,false,null,false,null,true).db,42);
+ assert.equal(result.player.id,42);
+ assert.deepEqual(result.contract,{status:'unavailable'});
+ assert.equal(result.representation,null);
+});
+test('#839 pending contract retains future club distinct from current affiliation',async()=>{
+ const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_arc:40,effective_salary_arc:40,mandate_id:null,agent_username:null,paid_arc:0};
+ const result=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
+ assert.equal(result.player.clubKey,null);
+ assert.equal(result.contract.status,'signed_pending');
+ assert.deepEqual(result.contract,{status:'signed_pending',clubKey:'IT-1',signedAt:new Date(row.signed_at_ms).toISOString(),startTick:0,endTick:112,durationSeasons:2,remainingDays:112,salaryPerSeasonArc:40,paidThisSeasonArc:0});
+ assert.doesNotMatch(JSON.stringify(result),/signedSalaryArc|earnedThisSeasonArc|currentSeasonalSalaryArc|effective_contract_id/);
+});
+
+
+test('#830 detail projection preserves three-field response, representation and absent terms',async()=>{
+ const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_arc:40,effective_salary_arc:40,mandate_id:null,agent_username:null,paid_arc:0};
+ const legacy=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
+ const modern=publicArcDetail(legacy);
+ assert.deepEqual(Object.keys(modern).sort(),['contract','player','representation']);
+ assert.deepEqual(modern.contract,{...legacy.contract,salaryPerSeasonArc:40000,paidThisSeasonArc:0});
+ assert.equal(legacy.contract.salaryPerSeasonArc,40);
+ assert.deepEqual(modern.representation,legacy.representation);
+ assert.equal(modern.player.market_value_arc,legacy.player.market_value_arc===null?null:legacy.player.market_value_arc*1000);
+ assert.equal(ARC_DETAIL_HEADERS['X-FA-ARC-Denomination'],'arc-denomination-v2');
+ const free=await readPublicPlayer(fixture().db,42);
+ assert.deepEqual(publicArcDetail(free).contract,free.contract);
+ const unavailable=await readPublicPlayer(fixture(true,false,null,false,null,true).db,42);
+ assert.deepEqual(publicArcDetail(unavailable).contract,unavailable.contract);
 });

@@ -30,7 +30,10 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REPOSITORY" == FraGioco9/football-architect && "$GITHUB_REF" == refs/heads/main ]] || exit 1
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]] || exit 1
+          # GitHub keeps the repository ID across a rename; reject reused names and forks.
+          [[ "$GITHUB_REPOSITORY_ID" == "1405554413" ]] || exit 1
+          [[ "$GITHUB_REPOSITORY" == "FraGioco9/football-architect" || "$GITHUB_REPOSITORY" == "FraGioco9/football-conductor" ]] || exit 1
           [[ "$GITHUB_ACTOR" == FraGioco9 && "$GITHUB_TRIGGERING_ACTOR" == FraGioco9 ]] || exit 1
           [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
           [[ "$EXPECTED_SHA" == "$GITHUB_SHA" ]] || { echo "Dispatch must target main HEAD"; exit 1; }
@@ -61,20 +64,22 @@ jobs:
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           PACKAGE_DIR: ${{ runner.temp }}/fa-cloudflare-preview-package
+          PREVIEW_ORIGIN: https://app.preview.footballconductor.com
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$PREVIEW_ORIGIN" == "https://app.preview.footballconductor.com" ]] || exit 1
           node --experimental-strip-types backend/tools/prepare-preview.mts \
             --source-sha "$EXPECTED_SHA" \
             --output "$PACKAGE_DIR" \
             --account-id e20c88bb42826f59efea469af0f82f96 \
             --database-id 6a6c7803-56d3-4e7f-bd01-752d06a32341 \
-            --origin https://preview.football-architect.workers.dev
+            --origin "$PREVIEW_ORIGIN"
           node --experimental-strip-types --input-type=module <<'NODE'
           import {verifyPreviewPackage} from './backend/tools/prepare-preview.mts';
           import {execFileSync} from 'node:child_process';
           const m=await verifyPreviewPackage(process.env.PACKAGE_DIR);
-          if(m.sourceSha!==process.env.EXPECTED_SHA||m.sourceTree!==execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim()||m.pool!=='dev-preview'||m.publicationAuthorized!==false)throw Error('Package source/authority mismatch');
+          if(m.sourceSha!==process.env.EXPECTED_SHA||m.sourceTree!==execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim()||m.pool!=='dev-preview'||m.publicationAuthorized!==false||m.origin!==process.env.PREVIEW_ORIGIN)throw Error('Package source/authority mismatch');
           console.log('Exact source + pool + immutability verified; no remote writes');
           NODE
       - uses: actions/upload-artifact@v4
@@ -92,7 +97,7 @@ jobs:
     env:
       EXPECTED_SHA: ${{ inputs.expected_sha }}
       CLOUDFLARE_ACCOUNT_ID: e20c88bb42826f59efea469af0f82f96
-      PREVIEW_ORIGIN: https://preview.football-architect.workers.dev
+      PREVIEW_ORIGIN: https://app.preview.footballconductor.com
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -116,6 +121,7 @@ jobs:
               if(e.isDirectory())list(rel);else if(e.isFile())actual.push(rel);else throw Error('Unexpected file');
             }
           }
+          if(process.env.PREVIEW_ORIGIN!=='https://app.preview.footballconductor.com')throw Error('Unapproved Preview origin');
           list();
           const m=JSON.parse(readFileSync(join(root,'manifest.json'),'utf8'));
           const c=JSON.parse(readFileSync(join(root,'wrangler.json'),'utf8'));
@@ -128,7 +134,7 @@ jobs:
             const bytes=readFileSync(join(root,f.path));
             if(bytes.length!==f.bytes||createHash('sha256').update(bytes).digest('hex')!==f.sha256)throw Error('Artifact hash mismatch');
           }
-          if(c.name!=='preview'||c.account_id!==process.env.CLOUDFLARE_ACCOUNT_ID||c.main!=='./bundle/preview.js'||c.no_bundle!==true||c.workers_dev!==true)throw Error('Wrong Worker name');
+          if(c.name!=='preview'||c.account_id!==process.env.CLOUDFLARE_ACCOUNT_ID||c.main!=='./bundle/preview.js'||c.no_bundle!==true||c.workers_dev!==false||c.preview_urls!==false)throw Error('Wrong Worker name');
           if(c.vars?.PLAYER_MODE!=='preview'||c.vars?.PLAYER_ORIGIN!==process.env.PREVIEW_ORIGIN||c.vars?.PLAYER_TRUSTED_SOURCE!=='cloudflare'||c.vars?.PREVIEW_SOURCE_SHA!==process.env.EXPECTED_SHA)throw Error('Wrong runtime origin');
           if(c.d1_databases?.length!==1||c.d1_databases[0].binding!=='DB'||c.d1_databases[0].database_id!==db)throw Error('Wrong D1 binding');
           if(c.assets?.binding!=='ASSETS'||c.assets?.run_worker_first!==true||c.assets?.directory!=='./assets')throw Error('Missing same-origin assets');
@@ -165,3 +171,14 @@ jobs:
             [[ "$status" == 401 ]] || { echo "Expected native auth 401 (no cookie): $path, got $status"; exit 1; }
             echo "PASS $path (unauthenticated)"
           done
+          if [[ "$PREVIEW_ORIGIN" == "https://app.preview.footballconductor.com" ]]; then
+            SITE_ORIGIN=https://preview.footballconductor.com
+            for path in / /guide; do
+              status="$(curl --silent --show-error --max-time 25 --max-redirs 0 --output /dev/null --write-out '%{http_code}' "$SITE_ORIGIN$path")"
+              [[ "$status" == 200 ]] || { echo "Unhealthy public Preview $path: HTTP $status"; exit 1; }
+            done
+            status="$(curl --silent --show-error --max-time 25 --max-redirs 0 --output /dev/null --write-out '%{http_code}' "$SITE_ORIGIN/api/environment")"
+            [[ "$status" == 404 ]] || { echo "Public Preview must not expose APIs"; exit 1; }
+            redirect="$(curl --silent --show-error --max-time 25 --max-redirs 0 --output /dev/null --write-out '%{redirect_url}' "$SITE_ORIGIN/dashboard")"
+            [[ "$redirect" == "$PREVIEW_ORIGIN/dashboard" ]] || { echo "Wrong Preview app destination"; exit 1; }
+          fi

@@ -7,20 +7,26 @@ import '../assets/world-clock-adapter.js';
 const hosting=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
 
 test('ARCH-CLEAN-02 security: approved hosting routes include exactly two Players-preview redirects',()=>{
-  assert.equal(hosting.redirects.length,45);
-  assert.equal(hosting.redirects.filter(rule=>!rule.source.startsWith('/history')).length,43,
+  assert.equal(hosting.redirects.length,46);
+  assert.equal(hosting.redirects.filter(rule=>!rule.source.startsWith('/history')&&!rule.source.startsWith('/profile/')).length,43,
    'retain the original 43 approved redirects');
   assert.deepEqual(hosting.redirects.filter(rule=>rule.source.startsWith('/history')),[{
    source:'/history/',destination:'/history',permanent:true
   },{source:'/history/index.html',destination:'/history',permanent:true}]);
+  assert.deepEqual(hosting.redirects.filter(rule=>rule.source.startsWith('/profile/')),[{
+   source:'/profile/:username([A-Za-z0-9_]{3,24})/',destination:'/profile/:username',permanent:true
+  }]);
   assert.deepEqual(hosting.redirects[0],{source:'/matches/:id([1-9][0-9]*)/',destination:'/matches/:id',permanent:true});
   for(const suffix of ['', '/', '/index.html'])assert.ok(hosting.redirects.some(rule=>rule.source.endsWith('/stats'+suffix)&&rule.destination==='/clubs/:country/:club/records'&&rule.permanent));
   for(const suffix of ['/', '/index.html'])assert.deepEqual(hosting.redirects.find(route=>route.source==='/admin/players/preview'+suffix),{source:'/admin/players/preview'+suffix,destination:'/admin/players/preview',permanent:true});
-  assert.equal(hosting.rewrites.length,12);
-  assert.equal(hosting.rewrites.filter(rule=>rule.source!=='/history').length,11,
+  assert.equal(hosting.rewrites.length,13);
+  assert.equal(hosting.rewrites.filter(rule=>rule.source!=='/history'&&!rule.source.startsWith('/profile/')).length,11,
    'retain the original 11 approved rewrites');
   assert.deepEqual(hosting.rewrites.find(rule=>rule.source==='/history'),
    {source:'/history',destination:'/history/index.html'});
+  assert.deepEqual(hosting.rewrites.filter(rule=>rule.source.startsWith('/profile/')),[{
+   source:'/profile/:username([A-Za-z0-9_]{3,24})',destination:'/profile/_shared/index.html'
+  }]);
   assert.deepEqual(hosting.rewrites[0],{source:'/matches/:id([1-9][0-9]*)',destination:'/matches/_shared/index.html'});
   assert.equal(hosting.redirects.filter(route=>route.source.startsWith('/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset)')).length,2);
   assert.equal(hosting.rewrites.filter(route=>route.source==='/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset)').length,1);
@@ -39,7 +45,7 @@ test('ARCH-CLEAN-02 security: public plan excludes DEV, repository tooling, and 
 });
 
 test('ARCH-CLEAN-02 security: invalid routes do not resolve to publishable files',()=>{
-  for(const route of ['/competitions/it-3/overview','/clubs/it/41/stats','/competitions/it-1/unknown']){
+  for(const route of ['/competitions/it-3/overview','/clubs/it/41/stats','/competitions/it-1/unknown','/profile/ab','/profile/Agent%30','/profile/a/b','/profile/Agent-01']){
     assert.equal(isAllowlistedPublicPath(publicRequestFile(route)),false,route);
   }
 });

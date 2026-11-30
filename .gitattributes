@@ -6,12 +6,14 @@ account/index.html text eol=lf
 account/*/index.html text eol=lf
 templates/account-auth-*.html text eol=lf
 templates/account-profile.html text eol=lf
+profile/_shared/index.html text eol=lf
+templates/public-user-profile.html text eol=lf
 competitions/**/index.html text eol=lf
 competitions/index.html text eol=lf
 competitions/_shared/manifest.json text eol=lf
 templates/app-page.html text eol=lf
-# Preserve the approved CSV fingerprint in Windows checkouts.
-data/clubs-registry.csv text eol=lf
+# Preserve the approved CSV's raw committed bytes (including CRLF) on every platform.
+data/clubs-registry.csv -text
 # Inline flag markup must be deterministic across Windows and Unix checkouts.
 assets/flags/*.svg text eol=lf
 # Approved SVG integrity is computed over original bytes; never convert them.

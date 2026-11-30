@@ -17,6 +17,7 @@ import {replayLineupSeasonV1,type LineupSeasonReplayV1} from './lineup-season-re
 import {planLineupSportingDayV1,type StagedLineupDayV1} from './lineup-sporting-day-plan.ts';
 import {tieKey} from './knockout-progression.ts';
 import {preparePayrollCalendarGuards} from './payroll-settlement-command.ts';
+import {activePlayerReadPrefixWrite} from './active-player-read-prefix.ts';
 
 type Evidence=Awaited<ReturnType<typeof loadSeasonSportingEvidence>>;
 interface DayRow {
@@ -181,6 +182,8 @@ export async function executeLineupLifecycleV1(
    db,session,now,world,proposal,evidence,prefixGuards,planned,
    operationId,key,requestHash,await sessionTime()
   );
+  statements.push(await activePlayerReadPrefixWrite(db,result.world,operationId,evidence.calendar.calendar_hash,
+   [...history.days.map(d=>d.hash),planned.dayEvidence.hash],planned.nextProgression.results.size));
   try{
    await db.batch(statements);
    return result;

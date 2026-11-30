@@ -38,7 +38,7 @@ export function localDevPlan({platform=process.platform,execPath=process.execPat
 
 /** The approved, read-only verified Preview Worker. Never relay account cookies to
  * other .workers.dev tenants: a self-declared pool handshake is not ownership proof. */
-export const SHARED_PREVIEW_TARGET='https://preview.football-architect.workers.dev';
+export const SHARED_PREVIEW_TARGET='https://app.preview.footballconductor.com';
 /** Parse before starting any children; never fall back to a different database. */
 export function selectDevMode(flags=[]){
  if(flags.length===0)return {mode:'remote-d1',lanAddress:null};
@@ -46,7 +46,7 @@ export function selectDevMode(flags=[]){
  if(flags.length===2&&flags[0]==='--shared')return {mode:'shared',target:validateSharedPreviewTarget(flags[1])};
  if(flags.length===1&&flags[0]==='--local')return {mode:'local',lanAddress:null};
  if(flags.length===3&&flags[0]==='--local'&&flags[1]==='--lan')return {mode:'local',lanAddress:flags[2]};
- throw Error('DEV usage: node tools/dev.mjs [--lan <private IPv4> | --local [--lan <private IPv4>] | --shared '+SHARED_PREVIEW_TARGET+']');
+ throw Error('DEV usage: node tools/dev.mjs [--lan <private IPv4> | --local [--lan <private IPv4>] | --shared ' +SHARED_PREVIEW_TARGET+']');
 }
 export function validateSharedPreviewTarget(target){
  if(target!==SHARED_PREVIEW_TARGET)

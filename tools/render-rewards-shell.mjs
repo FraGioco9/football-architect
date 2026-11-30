@@ -1,6 +1,6 @@
 // Canonical Rewards extension for generated app shells. The same pure renderer
 // supports regeneration from a verified existing shell without a second template.
-import {renderRewardCard,renderCompetitionRewards,renderAdminRewards} from './render-competition-rewards.mjs';
+import {renderRewardCard,renderCompetitionRewards,renderAdminRewards,refreshRewardAmounts} from './render-competition-rewards.mjs';
 const assets='  <link rel="stylesheet" href="/assets/competition-rewards.css">\n  <script type="module" src="/assets/rewards-ui.mjs"></script>\n';
 export const stripRewardsAssets=html=>html.replace(assets,'');
 const adminCard='<section class="app-panel admin-directory-card" data-admin-panel="rewards" aria-labelledby="admin-card-rewards-title"><h2 id="admin-card-rewards-title" data-app-i18n="competitionTabRewards">Rewards</h2><p data-app-i18n="rewardAdminDescription">Review configured competition rewards</p><a class="app-link app-link-primary" href="/admin/rewards" data-admin-card="rewards" data-app-i18n="competitionTabRewards">Rewards</a></section>';
@@ -15,17 +15,18 @@ export function augmentRewardsShell(path,html,definitions,encode){
   return replaceOnce(html,'Club Licenses</a></section></div>','Club Licenses</a></section>'+adminCard+'</div>');
  }
  if(path==='admin/rewards/index.html'){
-  if(html.includes('data-admin-rewards-content'))return html;
-  html=replaceOnce(html,'<title>Admin Contracts — Football Architect</title>','<title>Admin Rewards — Football Architect</title>');
+  if(html.includes('data-admin-rewards-content'))return refreshRewardAmounts(html);
+  html=replaceOnce(html,'<title>Admin Contracts — Football Conductor</title>','<title>Admin Rewards — Football Conductor</title>');
   html=replaceOnce(html,'<h1 id="admin-title" class="app-page-title">Contracts</h1>','<h1 id="admin-title" class="app-page-title" data-app-i18n="competitionTabRewards">Rewards</h1>');
   for(const src of ['admin-permissions-cache.js','players-nationality-tooltip.js','admin-contracts.js'])html=replaceOnce(html,'  <script src="/assets/'+src+'" defer></script>\n','');
+  html=html.replace('  <script src="/assets/market-value-format.js" defer></script>\n','');
   const begin=html.indexOf('<section class="admin-contracts" data-admin-contracts'),end=html.indexOf('\n        </section>\n      </main>',begin);
   if(begin<0||end<=begin)throw Error('Missing canonical Admin child shell');
   html=html.slice(0,begin)+renderAdminRewards(definitions,encode)+html.slice(end);
   return replaceOnce(html,'</head>',assets+'</head>');
  }
  if(path==='competitions/index.html'){
-  if(html.includes('fa-reward-card-pool'))return html;
+  if(html.includes('fa-reward-card-pool'))return refreshRewardAmounts(html);
   let count=0;
   html=html.replace(/<a class="app-division-card" href="\/competitions\/((?:it|eng|es|de|fr|pt|nl|br|int)-[12])\/standings(?:\?season=1)?">[\s\S]*?<\/a>/g,(card,id)=>{
    count++;return replaceOnce(card,'</span></a>',renderRewardCard(id)+'</span></a>');
@@ -35,7 +36,7 @@ export function augmentRewardsShell(path,html,definitions,encode){
  }
  const detail=/^competitions\/((?:it|eng|es|de|fr|pt|nl|br|int)-[12]|_shared)\/index\.html$/.exec(path);
  if(!detail)return html;
- if(html.includes('id="competition-tab-rewards"'))return html;
+ if(html.includes('id="competition-tab-rewards"'))return refreshRewardAmounts(html);
  const id=detail[1],neutral=id==='_shared';
  html=html.replaceAll('["standings","postseason","fixtures","stats","history","rules","awards"]','["standings","postseason","fixtures","stats","history","rules","awards","rewards"]')
   .replaceAll("'rules', 'awards'];","'rules', 'awards', 'rewards'];")

@@ -193,6 +193,62 @@
   host.addEventListener('keydown',e=>{if(e.key==='Escape')hideRosterStatHelp()});
   document.addEventListener('scroll',hideRosterStatHelp,true);
   window.addEventListener('resize',hideRosterStatHelp);
+  // Bind only Roster controls; full club hydration and local renders share this path.
+  const bindRosterControls=rosterTabScrollLeft=>{
+   rosterMenuEvents?.abort();
+   const control=host.querySelector('[data-club-roster-control]');
+   if(control){
+    rosterMenuEvents=new AbortController();
+    const trigger=control.querySelector('button'),menu=control.querySelector('[role=listbox]');
+    const group=control.dataset.clubRosterControl==='group';
+    const binding=window.faBindCompetitionMenu(trigger,menu,[...menu.children],value=>{
+     const query=group?model.rosterViewQuery(location.search,value):new URLSearchParams(location.search);
+     if(!group){if(value==='all')query.delete('competition');else query.set('competition',value);}
+     const next=location.pathname+'?'+query+location.hash;
+     if(next!==location.pathname+location.search+location.hash)history.pushState(null,'',next);
+     paintRoster();host.querySelector('[data-club-roster-control] button')?.focus({preventScroll:true});
+    },control,{signal:rosterMenuEvents.signal});
+    const params=new URLSearchParams(location.search);
+    binding.sync(group?model.rosterView(params):model.rosterCompetition(params));
+   }
+   const rosterTabs=host.querySelector('.club-roster-tabs');
+   if(rosterTabs){
+    if(Number.isFinite(rosterTabScrollLeft))rosterTabs.scrollLeft=rosterTabScrollLeft;
+    // On a direct URL, keep the selected category fully visible.
+    const active=rosterTabs.querySelector('[aria-selected="true"]');
+    if(active){
+     const bounds=rosterTabs.getBoundingClientRect(),selectedTab=active.getBoundingClientRect();
+     if(selectedTab.right>bounds.right)rosterTabs.scrollLeft+=selectedTab.right-bounds.right;
+     else if(selectedTab.left<bounds.left)rosterTabs.scrollLeft+=selectedTab.left-bounds.left;
+    }
+    syncRosterTabEdges();
+    rosterTabs.addEventListener('scroll',syncRosterTabEdges,{passive:true});
+   }
+  };
+  // A subview, sort or read completion must not rebuild the club shell.
+  const paintRoster=()=>{
+   const panel=host.querySelector(':scope > .club-roster');
+   if(selected.view!=='roster'||!panel){paint(true);return;}
+   hideRosterStatHelp();
+   const active=panel.contains(document.activeElement)?document.activeElement:null;
+   const tab=active?.dataset.clubRosterView,sort=active?.dataset.clubRosterSort;
+   const picker=active?.closest('[data-club-roster-control]')?.dataset.clubRosterControl;
+   const tabScroll=panel.querySelector('.club-roster-tabs')?.scrollLeft;
+   const tableScroll=panel.querySelector('.club-roster-table-scroll')?.scrollLeft;
+   const staging=document.createElement('div');
+   const lang=language();
+   staging.innerHTML=model.renderRoster(selected.countryId+'-'+selected.clubId,lang,model.copies[lang],rosterSnapshot,location.search);
+   const replacement=staging.firstElementChild;
+   for(const link of replacement.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+   panel.replaceWith(replacement);
+   const tableWrap=replacement.querySelector('.club-roster-table-scroll');
+   if(tableWrap&&Number.isFinite(tableScroll))tableWrap.scrollLeft=tableScroll;
+   bindRosterControls(tabScroll);
+   const focus=tab?replacement.querySelector('[data-club-roster-view="'+tab+'"]'):
+    sort?replacement.querySelector('[data-club-roster-sort="'+sort+'"]'):
+    picker?replacement.querySelector('[data-club-roster-control="'+picker+'"] button'):null;
+   focus?.focus({preventScroll:true});
+  };
   const paint=(preserveCrest=false,preserveFocus=false)=>{
    hideRosterStatHelp();
    const active=preserveFocus&&host.contains(document.activeElement)?document.activeElement:null;
@@ -255,35 +311,7 @@
     slot.replaceWith(window.faHistoryPlayerUI.portrait(slot.dataset.clubRecordPortrait));
    if(Number.isFinite(historyTableScroll)){const tableWrap=host.querySelector('.club-history-table-wrap');if(tableWrap)tableWrap.scrollLeft=historyTableScroll;}
    if(Number.isFinite(rosterTableScroll)){const rosterWrap=host.querySelector('.club-roster-table-scroll');if(rosterWrap)rosterWrap.scrollLeft=rosterTableScroll;}
-   rosterMenuEvents?.abort();
-   const control=host.querySelector('[data-club-roster-control]');
-   if(control){
-    rosterMenuEvents=new AbortController();
-    const trigger=control.querySelector('button'),menu=control.querySelector('[role=listbox]');
-    const group=control.dataset.clubRosterControl==='group';
-    const binding=window.faBindCompetitionMenu(trigger,menu,[...menu.children],value=>{
-     const query=group?model.rosterViewQuery(location.search,value):new URLSearchParams(location.search);
-     if(!group){if(value==='all')query.delete('competition');else query.set('competition',value);}
-     const next=location.pathname+'?'+query+location.hash;
-     if(next!==location.pathname+location.search+location.hash)history.pushState(null,'',next);
-     paint(true);host.querySelector('[data-club-roster-control] button')?.focus({preventScroll:true});
-    },control,{signal:rosterMenuEvents.signal});
-    const params=new URLSearchParams(location.search);
-    binding.sync(group?model.rosterView(params):model.rosterCompetition(params));
-   }
-   const rosterTabs=host.querySelector('.club-roster-tabs');
-   if(rosterTabs){
-    if(Number.isFinite(rosterTabScrollLeft))rosterTabs.scrollLeft=rosterTabScrollLeft;
-    // On a direct URL, keep the selected category fully visible.
-    const active=rosterTabs.querySelector('[aria-selected="true"]');
-    if(active){
-     const bounds=rosterTabs.getBoundingClientRect(),selectedTab=active.getBoundingClientRect();
-     if(selectedTab.right>bounds.right)rosterTabs.scrollLeft+=selectedTab.right-bounds.right;
-     else if(selectedTab.left<bounds.left)rosterTabs.scrollLeft+=selectedTab.left-bounds.left;
-    }
-    syncRosterTabEdges();
-    rosterTabs.addEventListener('scroll',syncRosterTabEdges,{passive:true});
-   }
+   bindRosterControls(rosterTabScrollLeft);
    syncHistoryRows();
    const historyAnchor=/^#club-history-season-([1-9][0-9]*)$/.exec(location.hash);
    if(selected.view==='history'&&historyAnchor&&['authoritative','dev'].includes(historySnapshot.source)){
@@ -339,6 +367,7 @@
       // An active tab is a no-op: keep the Roster snapshot, URL and scroll position.
       if(next.view===selected.view)return;
       history.pushState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);
+      window.dispatchEvent(new Event('fa:club-route-change'));
       selected=next;paint(true);refreshClubHistory();refreshClubOverview();refreshClubRoster();
       tabs.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
      });
@@ -356,7 +385,7 @@
    // The browser tab retains the primary name regardless of the viewport-specific H1.
    const titleName=manifest.clubs.find(club=>club.countryId===selected.countryId&&club.clubId===selected.clubId)?.primaryName?.trim();
     const fallback={en:'Club',de:'Verein',es:'Club',fr:'Club',it:'Club'};
-    document.title=(titleName&&!/^(?:undefined|null|nan)$/i.test(titleName)?titleName:fallback[language()])+' — Football Architect';
+    document.title=(titleName&&!/^(?:undefined|null|nan)$/i.test(titleName)?titleName:fallback[language()])+' — Football Conductor';
    document.querySelector('.skip-link').textContent=model.copies[language()].skip;
    // Loading Roster subviews are inert anchors without href. Routing those
    // through faAppHref(null) throws and used to trigger the whole-page error.
@@ -420,7 +449,8 @@
    }
   });
   await import('/assets/competition-tabs.js');
-  paint();
+  window.faClubRosterPreboot?.dispose();
+  paint(false,true);
   host.addEventListener('click',event=>{
    if(selected.view!=='records')return;
    const trigger=event.target.closest?.('[data-club-record-detail]');
@@ -459,7 +489,7 @@
    const next=location.pathname+'?'+params.toString()+location.hash;
    if(next===location.pathname+location.search+location.hash)return;
    history.pushState(null,'',next);
-   refreshClubRoster();paint(true);
+   refreshClubRoster(false);paintRoster();
    host.querySelector('[data-club-roster-view="'+target+'"]')?.focus({preventScroll:true});
   });
   // Identical sort cycle to /players: descending, ascending, reset.
@@ -474,7 +504,7 @@
    else if(params.get('order')==='desc')params.set('order','asc');
    else{params.delete('sort');params.delete('order');}
    history.pushState(null,'',location.pathname+'?'+params.toString()+location.hash);
-   paint(true);
+   paintRoster();
    host.querySelector('[data-club-roster-sort="'+key+'"]')?.focus({preventScroll:true});
   });
   host.addEventListener('keydown',event=>{
@@ -497,12 +527,13 @@
     history.replaceState(null,'',location.pathname+'?'+query+location.hash);
    }
   };
-  refreshClubRoster=()=>{
+  refreshClubRoster=(redraw=true)=>{
    if(selected.view!=='roster')return;
    const clubKey=selected.countryId+'-'+selected.clubId;
    const query=new URLSearchParams(location.search),stats=query.get('view')==='stats';
    const season=query.get('season');
-   const suffix=stats?'/stats'+(season!==null?'?season='+encodeURIComponent(season):''):'';
+   const contracts=query.get('view')==='contracts';
+    const suffix=stats?'/stats'+(season!==null?'?season='+encodeURIComponent(season):''):(contracts?'/contracts':'')+'?denomination=arc2';
    const cacheKey=clubKey+suffix;
    // Reuse both completed and in-flight reads when revisiting this club.
    // An unavailable response can be retried on the next Roster entry.
@@ -511,20 +542,22 @@
    if(cached){
     const changed=rosterSnapshot!==cached.snapshot;
     rosterSnapshot=cached.snapshot;canonicalRosterInfo();
-    if(changed)paint(true);
+    if(changed&&redraw)paintRoster();
     return;
    }
    const entry={controller:new AbortController(),snapshot:{source:'loading'}};
    rosterReads.set(cacheKey,entry);
    const needsPaint=rosterSnapshot.source!=='loading';
    rosterSnapshot=entry.snapshot;
-   if(needsPaint)paint(true);
+   if(needsPaint&&redraw)paintRoster();
    const {signal}=entry.controller;
    void (async()=>{
     try{
      const response=await fetch('/api/clubs/'+clubKey+'/roster'+suffix,{method:'GET',credentials:'omit',cache:'no-store',redirect:'error',signal,headers:{Accept:'application/json'}});
      if(!response.ok){const error=Error('roster_http_'+response.status);error.status=response.status;throw error;}
      const data=await response.json();
+     if(!stats&&data?.arcDenomination!=='arc-denomination-v2')throw Error('invalid_roster_denomination');
+     if(contracts&&(!Array.isArray(data?.players)||!data.players.every(p=>Number.isSafeInteger(p?.contract?.expiresSeason)&&p.contract.expiresSeason>=1&&Number.isSafeInteger(p.contract?.currentSeasonalSalaryArc)&&p.contract.currentSeasonalSalaryArc>=1&&((p.contract.representation?.kind==='ai'&&p.contract.representation.username===null)||(p.contract.representation?.kind==='human'&&(p.contract.representation.username===null||typeof p.contract.representation.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(p.contract.representation.username)))))))throw Error('invalid_roster_contracts');
      if(stats){
       const count=v=>Number.isSafeInteger(v)&&v>=0;
       const nullableCount=v=>v===null||count(v);
@@ -555,7 +588,7 @@
     }
     if(cacheKey!==rosterCacheClubKey)return;
     rosterSnapshot=entry.snapshot;
-    if(selected.view==='roster'){canonicalRosterInfo();paint(true);}
+    if(selected.view==='roster'){canonicalRosterInfo();paintRoster();}
    })();
   };
   const clearRosterReads=(statsOnly=false)=>{
@@ -575,7 +608,7 @@
    clearRosterReads(statsOnly);
    if(rosterCacheClubKey!==null)return;
    rosterSnapshot={source:'loading'};
-   if(selected.view==='roster'){paint(true);refreshClubRoster()}
+   if(selected.view==='roster'){refreshClubRoster(false);paintRoster()}
   };
   const checkRosterSignal=()=>{
    const current=rosterSignal();
@@ -595,6 +628,14 @@
    if(selected.view==='roster'&&rosterCacheClubKey===null)refreshClubRoster();
   });
   refreshClubRoster();
+  const rosterHistoryEvents=new WeakSet();
+  window.addEventListener('popstate',event=>{
+   const next=model.route(location.pathname);
+   if(selected.view!=='roster'||next?.view!=='roster'||next.base!==selected.base)return;
+   rosterHistoryEvents.add(event);
+   refreshClubRoster(false);paintRoster();
+   host.querySelector('.club-roster-tabs [aria-selected="true"]')?.focus({preventScroll:true});
+  });
   // Public source: exactly the club's two domestic candidates plus both cups.
   // Shared world ownership, strict season validation and a reset fence prevent
   // showing Season 1 memberships in Season 2 or on Debug source transitions.
@@ -772,7 +813,8 @@
    paint(false,true);
   }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('hashchange',()=>{if(selected.view==='history')paint(true);});
-  window.addEventListener('popstate',()=>{
+  window.addEventListener('popstate',event=>{
+   if(rosterHistoryEvents.has(event))return;
    const next=model.route(location.pathname);
    if(next&&next.base===selected.base){
     if(identityOnly&&next.view==='overview'){
@@ -784,11 +826,14 @@
      return;
     }
     const queryOnly=selected.view==='roster'&&next.view==='roster';
-    selected=next;paint(true);refreshClubHistory();refreshClubOverview();
-    refreshClubRoster();
+    selected=next;
     if(queryOnly){
+     refreshClubRoster(false);paintRoster();
      host.querySelector('.club-roster-tabs [aria-selected="true"]')?.focus({preventScroll:true});
-    }else host.querySelector('.club-tabs [aria-current="page"]')?.focus({preventScroll:true});
+     return;
+    }
+    paint(true);refreshClubHistory();refreshClubOverview();refreshClubRoster();
+    host.querySelector('.club-tabs [aria-current="page"]')?.focus({preventScroll:true});
    }
   });
   const crests=document.createElement('script');crests.src='/assets/club-crests.js';document.head.append(crests);

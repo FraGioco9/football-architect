@@ -52,7 +52,7 @@ function render(saved = null, deny = false) {
   const byId = {
     "language-control": control, "site-language": trigger, "language-value": languageValue,
     "language-options": menu,
-    "page-title": element({ id: "page-title", textContent: "Football Architect" })
+    "page-title": element({ id: "page-title", textContent: "Football Conductor" })
   };
   const document = {
     documentElement: { lang: "en" },
@@ -224,20 +224,20 @@ test("HOME-ENTRY-01 removes unused toast logic and retains responsive layout", (
 test("HOME-ENTRY-01 does not enable gameplay in the static Dashboard", () => {
   const dashboard = readFileSync(new URL("../dashboard/index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../assets/app.js", import.meta.url), "utf8");
-  assert.match(dashboard, /class="app-continue" type="button" disabled/);
+  assert.doesNotMatch(dashboard, /class="app-continue"/);
   assert.match(app, /No active career/);
   assert.match(html, /href="\/dashboard"/);
 });
 
 test("ENG-ALL-ENGLISH-01 keeps default English and localizes the landmark brand name", () => {
-  const page = html.match(/aria-label="Football Architect home" data-i18n-aria="brandHome"/g) || [];
+  const page = html.match(/aria-label="Football Conductor home" data-i18n-aria="brandHome"/g) || [];
   assert.equal(page.length, 1);
   const names = {
-    en: "Football Architect home",
-    de: "Football Architect – Startseite",
-    es: "Inicio de Football Architect",
-    fr: "Accueil de Football Architect",
-    it: "Home di Football Architect"
+    en: "Football Conductor home",
+    de: "Football Conductor – Startseite",
+    es: "Inicio de Football Conductor",
+    fr: "Accueil de Football Conductor",
+    it: "Home di Football Conductor"
   };
   for (const [lang, name] of Object.entries(names)) {
     assert.match(js, new RegExp('brandHome:"' + name + '"'));
@@ -248,16 +248,16 @@ test("ENG-ALL-ENGLISH-01 keeps default English and localizes the landmark brand 
 });
 
 test("TITLE-FIX-01 preserves the Landing browser title in all five languages at load and on selection", () => {
-  assert.match(html, /<h1 id="page-title">Football Architect<\/h1>/);
+  assert.match(html, /<h1 id="page-title">Football Conductor<\/h1>/);
   const r = render();
   for (const lang of languages) {
     r.trigger.fire("click");
     r.options.find(option => option.dataset.language === lang).fire("click");
     assert.equal(r.document.documentElement.lang, lang);
-    assert.equal(r.document.title, "Football Architect", "selected " + lang);
+    assert.equal(r.document.title, "Football Conductor", "selected " + lang);
     const stored = render(lang);
     assert.equal(stored.document.documentElement.lang, lang);
-    assert.equal(stored.document.title, "Football Architect", "saved " + lang);
+    assert.equal(stored.document.title, "Football Conductor", "saved " + lang);
   }
 });
 

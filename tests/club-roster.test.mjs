@@ -31,10 +31,12 @@ test('Roster generated first paint exactly matches the canonical bootstrap and S
  assert.match(generator,/wordsForRoster\[statKeys\.length\+2\]/);
 });
 
-test('Roster first paint exposes Info, Stats and Attributes and reserves five rows',()=>{
+test('Roster first paint exposes Info, Stats, Attributes and Contracts and reserves five rows',()=>{
  const html=read('clubs/_shared/index.html');
- for(const view of ['info','stats','attributes'])assert.ok(html.includes('data-club-roster-view="'+view+'"'));
- assert.equal((html.match(/data-club-roster-view="/g)||[]).length,3);
+ const section=html.match(/<section hidden class="club-roster club-first-paint-roster"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(section,'static Roster section exists');
+ const tabs=[...section.matchAll(/<a\b[^>]*data-club-roster-view="([^"]+)"/g)].map(match=>match[1]);
+ assert.deepEqual(tabs,['info','stats','attributes','contracts']);
  assert.match(html,/data-club-roster-view="stats"[^>]*>Stats<\/a>/);
  assert.doesNotMatch(html,/data-club-roster-view="stats"[^>]*>undefined<\/a>/);
  assert.equal((html.match(/class="app-players-loading-row"/g)||[]).length,5);
@@ -111,7 +113,7 @@ test('CLUB-ROSTER-01 keeps all current players, across five locales and five sub
  const pending=model.render(manifest,selected,'en','?view=attributes&group=technical',null,1,null,{source:'loading'});
  const pendingRoster=pending.match(/<section class="club-roster"[^>]*>[\s\S]*?<\/section>/)?.[0];
  assert.equal((pendingRoster.match(/aria-disabled="true"/g)||[]).length,0);
- assert.equal((pendingRoster.match(/tabindex="-1"/g)||[]).length,2);
+ assert.equal((pendingRoster.match(/tabindex="-1"/g)||[]).length,3);
  assert.match(pendingRoster,/\shref="\/clubs\/.*?\/roster\?view=/);
  assert.match(pendingRoster,/aria-busy="true"/);
  assert.equal((pending.match(/app-players-loading-row/g)||[]).length,5);
@@ -240,17 +242,18 @@ test('CLUB-ROSTER-01 clicking the already active main tab is inert without a Ros
  const js=read('assets/club-page.js');
  const match=js.match(/tabs\.addEventListener\('click',([\s\S]*?\n     \})\);/);
  assert.ok(match,'the live primary-tab click handler must be present');
- const counters={navigation:0,paint:0,history:0,overview:0,roster:0};
+ const counters={navigation:0,paint:0,history:0,overview:0,roster:0,routeChange:0};
  const selected={base:'/clubs/it/1',view:'roster'};
  const snapshot={source:'ready',count:1,players:[{id:1}]};
  const model={route:path=>({base:'/clubs/it/1',view:path.split('/').at(-1)})};
  const history={pushState:()=>counters.navigation++};
  const makeHandler=new Function(
-  'model','selected','history','paint','refreshClubHistory','refreshClubOverview','refreshClubRoster','snapshot',
+  'model','selected','history','paint','refreshClubHistory','refreshClubOverview','refreshClubRoster','snapshot','window',
   'let rosterSnapshot=snapshot; const tabs={querySelector:()=>({focus(){}})}; const handler='+match[1]+'; return {handler,getSnapshot:()=>rosterSnapshot};'
  );
  const {handler,getSnapshot}=makeHandler(model,selected,history,
-  ()=>counters.paint++,()=>counters.history++,()=>counters.overview++,()=>counters.roster++,snapshot);
+  ()=>counters.paint++,()=>counters.history++,()=>counters.overview++,()=>counters.roster++,snapshot,
+  {dispatchEvent(event){assert.equal(event.type,'fa:club-route-change');counters.routeChange++;}});
  const click=(view)=>{
   let prevented=false;
   handler({target:{closest:()=>({href:'https://example.test/clubs/it/1/'+view})},
@@ -258,24 +261,24 @@ test('CLUB-ROSTER-01 clicking the already active main tab is inert without a Ros
   return prevented;
  };
  assert.equal(click('roster'),true,'the active link must not trigger native navigation');
- assert.deepEqual(counters,{navigation:0,paint:0,history:0,overview:0,roster:0});
+ assert.deepEqual(counters,{navigation:0,paint:0,history:0,overview:0,roster:0,routeChange:0});
  assert.equal(getSnapshot(),snapshot,'loaded players must remain untouched');
  assert.equal(click('history'),true,'switching to a different view still uses client navigation');
- assert.deepEqual(counters,{navigation:1,paint:1,history:1,overview:1,roster:1});
+ assert.deepEqual(counters,{navigation:1,paint:1,history:1,overview:1,roster:1,routeChange:1});
 });
 
 test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or completed read',async()=>{
  const js=read('assets/club-page.js');
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match,'extract the real Roster request handler');
- const makeController=new Function('selected','fetch','history','location','window','paint',
+ const makeController=new Function('selected','fetch','history','location','window','paintRoster',
   'let rosterSnapshot={source:"loading"},refreshClubRoster; '+match[0]+
   '; return {refresh:()=>refreshClubRoster(),snapshot:()=>rosterSnapshot};');
  const selected={view:'roster',countryId:'IT',clubId:1};
  const location={pathname:'/clubs/it/1/roster',search:'',hash:''};
  const pending=[];let requests=0,paints=0,replaces=0;
  const fetch=(url,options)=>{
-  assert.equal(url,'/api/clubs/IT-1/roster');
+  assert.equal(url,'/api/clubs/IT-1/roster?denomination=arc2');
   assert.equal(options.method,'GET');
   requests++;
   return new Promise(resolve=>pending.push(resolve));
@@ -292,7 +295,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
  selected.view='roster';controller.refresh();
  assert.equal(requests,1,'returning during an in-flight read does not start a second request');
  const players=[{id:1,display_name:'Test Player',nationality:'IT',primary_position:'ST'}];
- pending.shift()({ok:true,json:async()=>({clubKey:'IT-1',count:1,players})});
+ pending.shift()({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:1,players})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
  assert.equal(paints,1,'the successful response renders once');
@@ -310,7 +313,7 @@ test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and
  const js=read('assets/club-page.js');
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match);
- const makeController=new Function('selected','fetch','history','location','window','paint',
+ const makeController=new Function('selected','fetch','history','location','window','paintRoster',
   'let rosterSnapshot={source:"loading"},refreshClubRoster; '+match[0]+
   '; return {refresh:()=>refreshClubRoster(),snapshot:()=>rosterSnapshot};');
  const selected={view:'roster',countryId:'IT',clubId:1};
@@ -326,7 +329,7 @@ test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and
  selected.view='history';controller.refresh();
  selected.view='roster';controller.refresh();
  assert.equal(count,2,'failed reads are retryable after returning');
- pending.shift().resolve({ok:true,json:async()=>({clubKey:'IT-1',count:0,players:[]})});
+ pending.shift().resolve({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:0,players:[]})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
  assert.equal(controller.snapshot().count,0);
@@ -336,7 +339,7 @@ test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and
  handlers.pagehide();
  controller.refresh();
  assert.equal(count,3,'pagehide clears the in-memory request identity');
- pending.shift().resolve({ok:true,json:async()=>({clubKey:'IT-1',count:0,players:[]})});
+ pending.shift().resolve({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:0,players:[]})});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot().source,'ready');
 });
@@ -347,6 +350,10 @@ test('market value is a localized numeric Info column with stable missing-last s
  const snapshot={source:'ready',clubKey:'IT-1',count:players.length,players};
  const html=model.renderRoster('IT-1','it',model.copies.it,snapshot,'?sort=market_value_arc&order=asc');
  assert.match(html,/Valore di mercato/);assert.match(html,/4\.700 \$ARC/);assert.match(html,/0 \$ARC/);
+ const modern={...snapshot,arcDenomination:'arc-denomination-v2',players:players.map(p=>({...p,market_value_arc:p.market_value_arc===null?null:p.market_value_arc*1000}))};
+ const modernHtml=model.renderRoster('IT-1','it',model.copies.it,modern,'?sort=market_value_arc&order=asc');
+ assert.match(modernHtml,/4,7 mln \$ARC/);
+ assert.deepEqual([...modernHtml.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,2,4,1]);
  assert.deepEqual([...html.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,2,4,1]);
  assert.doesNotMatch(model.renderRoster('IT-1','it',model.copies.it,snapshot,'?view=attributes&group=technical'),/data-club-roster-sort="market_value_arc"/);
 });
@@ -398,4 +405,82 @@ test('#763 Roster Overview preserves identity tracks and distributes surplus acr
    assert.equal(tracks[6]-fields[3],tracks[3]-fields[0]);
   }
  }
+});
+
+test('Contracts internal roster mode exposes only public signed salary and expiry sort keys',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ const params=new URLSearchParams('view=contracts');
+ assert.equal(model.rosterView(params),'contracts');
+ assert.deepEqual(Array.from(model.rosterSortKeys('contracts')),['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc','agent']);
+ const q=model.rosterViewQuery('?view=stats&competition=domestic&sort=goals&order=desc','contracts');
+ assert.equal(q.toString(),'view=contracts');
+ const row={id:1,display_name:'Example Player',nationality:'ITA',primary_position:'GK',secondary_positions:[],age:21,contract:{expiresSeason:2,currentSeasonalSalaryArc:125,representation:{kind:'human',username:'Agent01'}}};
+ const html=model.renderRoster('IT-1','en',model.copies.en,{source:'ready',clubKey:'IT-1',count:1,players:[row]},'?view=contracts');
+ assert.match(html,/data-roster-mode="contracts"/);assert.match(html,/Season 2/);assert.match(html,/125 \$ARC/);assert.match(html,/Agent01/);
+ assert.match(html,/class="club-roster-player-link" href="\/players\/1"/);
+ assert.match(html,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125 \$ARC<\/a>/);
+ const modern=model.renderRoster('IT-1','en',model.copies.en,{source:'ready',clubKey:'IT-1',count:1,arcDenomination:'arc-denomination-v2',players:[{...row,contract:{...row.contract,currentSeasonalSalaryArc:125000}}]},'?view=contracts');
+ assert.match(modern,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125K \$ARC<\/a>/);
+ assert.match(modern,/class="club-roster-agent-link" href="\/profile\/Agent01">Agent01<\/a>/);
+ assert.match(html,/Salary \/ season/);
+ assert.doesNotMatch(html,/data-club-roster-control=|Annual payroll|Expiring|data-club-roster-sort="market_value_arc"/);
+});
+
+test('Contracts preserves Info identity and Age tracks at every breakpoint',()=>{
+ for(const [identity,info,contracts] of [
+  [[54,248,200],[78,96,90,196],[78,104,132,146]],
+  [[32,128,112],[62,76,74,172],[62,90,108,124]],
+  [[30,120,104],[60,72,70,172],[60,86,104,124]]
+ ]){
+  const min=identity.concat(info).reduce((a,b)=>a+b,0);
+  assert.equal(identity.concat(contracts).reduce((a,b)=>a+b,0),min);
+  for(const width of [min-40,min,min+100,min+400]){
+   const extra=(Math.max(min,width)-min)/4;
+   assert.equal(info[0]+extra,contracts[0]+extra);
+  }
+ }
+ const css=read('assets/club-page.css');
+ assert.match(css,/--club-contract-extra:calc\(\(100% - var\(--club-contract-min-width\)\) \/ 4\)/);
+});
+
+test('Roster subview changes select the snapshot before one scoped render',async()=>{
+ const js=read('assets/club-page.js');
+ const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
+ assert.ok(match);
+ const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info',hash:''};
+ const pending=new Map();let paints=0;
+ const fetch=url=>{assert.ok(!pending.has(url),'one in-flight request per projection');return new Promise(resolve=>pending.set(url,resolve))};
+ const controller=new Function('selected','fetch','history','location','window','paintRoster',
+  'let rosterSnapshot={source:"loading"},refreshClubRoster; '+match[0]+'; return {refresh:refreshClubRoster,snapshot:()=>rosterSnapshot};')
+  (selected,fetch,{replaceState(){}},location,{addEventListener(){}},()=>paints++);
+ const switchTo=view=>{location.search='?view='+view;controller.refresh(false);paints++};
+ for(const view of ['info','attributes','stats','contracts','info','attributes'])switchTo(view);
+ assert.equal(pending.size,3);assert.equal(paints,6,'exactly one render per click while reads are pending');
+ const resolve=(suffix,players,extra={})=>pending.get('/api/clubs/IT-1/roster'+suffix)({ok:true,json:async()=>({clubKey:'IT-1',count:players.length,players,...extra})});
+ resolve('/contracts?denomination=arc2',[],{arcDenomination:'arc-denomination-v2'});resolve('/stats',[],{season:1,competitions:[]});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(paints,6,'offscreen results never repaint the current view');
+ assert.equal(controller.snapshot().source,'loading');
+ resolve('?denomination=arc2',[{id:1,display_name:'Test Player',nationality:'ITA',primary_position:'CM'}],{arcDenomination:'arc-denomination-v2'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(paints,7);assert.equal(controller.snapshot().source,'ready');
+ switchTo('contracts');assert.equal(controller.snapshot().count,0);assert.equal(paints,8);
+ assert.match(js,/refreshClubRoster\(false\);paintRoster\(\)/);
+ assert.match(js,/staging\.innerHTML=model\.renderRoster\(/);
+});
+
+test('all Roster views share the same 4px bottom control spacing, without dropdown-dependent CSS',()=>{
+ const css=read('assets/club-page.css');
+ assert.match(css,/\.club-roster-view-row\{[^}]*height:40px;min-height:40px\}/);
+ assert.match(css,/\.club-roster-count\{[^}]*height:32px/);
+ assert.match(css,/@media\(max-width:620px\)\{\.club-roster-view-row\+\.club-roster-table-scroll\{margin-top:4px\}\}/);
+ assert.doesNotMatch(css,/\.club-roster-view-row:has\(>\[data-club-roster-control\]\)/);
+});
+
+test('parser-time Roster navigation is local and releases its handlers at hydration',()=>{
+ const js=read('assets/club-page.js'),html=read('clubs/_shared/index.html');
+ assert.match(html,/const renderPendingRoster=\(\)=>/);
+ assert.match(html,/history\.pushState\(null,'',next\);renderPendingRoster\(\)/);
+ assert.match(html,/window\.faClubRosterPreboot=\{dispose:\(\)=>events\.abort\(\)\}/);
+ assert.match(js,/window\.faClubRosterPreboot\?\.dispose\(\);/);
 });

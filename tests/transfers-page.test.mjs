@@ -15,13 +15,14 @@ test('Transfers route, generator and public artifact are canonical',()=>{
  const gen=read('tools/generate-app-pages.mjs');
  assert.match(gen,/writeOutput\("transfers\/index\.html",html\)/);
  const html=read('transfers/index.html');
- assert.match(html,/<title>Transfers — Football Architect<\/title>/);
+ assert.match(html,/<title>Transfers — Football Conductor<\/title>/);
  assert.match(html,/id="transfers-filters"/);
  assert.match(html,/id="transfers-rows"/);
  assert.match(html,/src="\/assets\/transfers-page\.mjs"/);
  const players=read('players/index.html');
  const content=read('templates/transfers-content.html');
- assert.doesNotMatch(players, /fa-transfers-from-players|href="\/transfers"/);
+ assert.match(players, /href="\/transfers" data-shell-word="transfers"/);
+ assert.doesNotMatch(players.split('<main')[1], /fa-transfers-from-players|href="\/transfers"/);
  assert.doesNotMatch(content, /href="\/players"|data-transfers-text="directory"/);
  assert.doesNotMatch(html, /fa-transfers-directory-link|data-transfers-text="directory"/);
  assert.doesNotMatch(html, /const onPlayers=path==='\/transfers'/);
@@ -47,7 +48,7 @@ test('Transfers market value is read-only, global and reserved before hydration'
  assert.match(source,/import '\.\/market-value-format\.js'/);
  assert.equal((template.match(/fa-transfers-skeleton-value/g)||[]).length,(template.match(/class="fa-transfers-loading-row"/g)||[]).length);
  assert.match(template,/Market value \(Min, \$ARC\)/);
- assert.match(source,/valuation\.format\(player\.market_value_arc,currentLocale\(\)\)/);
+ assert.match(source,/valuation\.formatCompactArc\(player\.market_value_arc,currentLocale\(\)\)/);
  assert.match(source,/navigate\(\{\.\.\.state,sort:order\?'market_value_arc':'',order,offset:0\}\)/);
  assert.doesNotMatch(source,/\.players\.sort\(/);
 });
