@@ -136,7 +136,15 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  const radial=sx*ux+sy*uy,ballRadial=(velocity.x*ux+velocity.y*uy)/60;
  const envelope=radiusM+Math.hypot(profile.halfLengthM,profile.halfWidthM)+profile.roundingM;
  if(d-envelope>Math.hypot(sx,sy)+Math.hypot(velocity.x,velocity.y)/60+.025)return desired;
- const cap=Math.max(0,ballRadial+(strike?2/60:0));
+ // A fast rolling ball already carries substantial momentum. Limit the
+ // extra radial approach of the kinematic strike shoe progressively,
+ // using the observed planar speed (not the selected style or a timer).
+ // At rest preserve the original 2m/s closing allowance. This is a
+ // candidate contact-safety response; only the real solver and authorized
+ // touch decide the resulting ball velocity.
+ const ballSpeed=Math.hypot(velocity.x,velocity.y);
+ const strikeClosingMps=2/(1+ballSpeed/2);
+ const cap=Math.max(0,ballRadial+(strike?strikeClosingMps/60:0));
  if(radial<=cap)return desired;
  // Project to a tangent/outgoing trajectory; unlike scaling a closing
  // vector to zero, this still allows a genuine lateral release step.

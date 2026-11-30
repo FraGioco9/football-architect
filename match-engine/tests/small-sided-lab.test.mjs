@@ -1376,6 +1376,7 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
  const R=await initializeRapier(rapier);
  const samples=[],sprintContactRegressions=[];
  let witnessedCarryChecks=0;
+ const weakMotionTraces=[];
  for(let variantIndex=0;variantIndex<30;variantIndex++)
  for(const side of ['home','away']){
   const lab=createControlledActionLab(R,'carry-solo',{shotSide:side,
@@ -1384,6 +1385,7 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
    let maxBallSpeedMps=0,carries=0,maxLiftM=0,blockedTicks=0;
    const phases=new Set();let transitions=0,latest=null;
    const contactAudit=createCarryContactEpisodeAudit(side);
+   const motionTrace=[];
    for(let tick=1;tick<=180;tick++){
     const priorAction=latest?.action;
     const f=lab.step();latest=f;contactAudit.observe(f);
@@ -1404,7 +1406,15 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
     assert.ok(f.starts.every(x=>x===side+'-10'));
     if(f.action?.appliedByRapier===true&&f.action?.actualPhysicsImpulseApplied===true)
      carries++;
+    if(tick===1||tick%15===0||f.starts.length||f.soloCarryPhase.changed){
+     const motion=f.smallSidedMovementDecisions.find(d=>d.id===side+'-10');
+     motionTrace.push({tick,ball:f.ball.position,velocity:f.ball.velocity,actor:{x:actor.x,y:actor.y,vx:actor.vx,vy:actor.vy},
+      phase:f.soloCarryPhase.phase,kind:motion?.kind,cycle:motion?.carryCycle??null,starts:f.starts,
+      action:f.action?.action??null,forwardM:f.nativeDribbleAudit.ballForwardDistanceM});
+    }
    }
+   if(carries<2||latest.nativeDribbleAudit.independentRecontacts<1||latest.nativeDribbleAudit.ballForwardDistanceM<4)
+    weakMotionTraces.push({side,variantIndex,trace:motionTrace});
    const contactReport=contactAudit.report();assert.equal(contactReport.ticks,180);
    console.log('ME-02 U-06f automatic contact episodes '+JSON.stringify({side,variantIndex,...contactReport}));
    // U-06g exact-head regression ceiling, not a physiological norm:
@@ -1463,6 +1473,7 @@ test('#628 60 native solo Carry variants preserve real speed, contact and phase 
    maxRealActorBallGapM:Math.max(...samples.map(x=>x.maxRealActorBallGapM)),
    distinctTouchIntervals:distinctTouchIntervals.size,
    fastest:samples.toSorted((a,b)=>b.maxBallSpeedMps-a.maxBallSpeedMps).slice(0,5)})+'\\n');
+ for(const trace of weakMotionTraces)console.log('ME-02 U-23 weak Carry motion trace '+JSON.stringify(trace));
  assert.equal(samples.length,60);
  assert.ok(witnessedCarryChecks>0,'Automatic matrix must exercise genuine prior action handoff');
  assert.deepEqual(sprintContactRegressions,[],'U-06g certified Sprint contact release must not regress');

@@ -402,3 +402,29 @@ test('U-22 shared running capacity depends on Speed and Dribbling without changi
   }
  }
 });
+
+test('U-23 fast rolling ball reduces the extra radial strike shoe speed in shared contact geometry',()=>{
+ const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2])for(const direction of [-1,1]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),previous={x:2,y:3,facingRad};
+  const at=(f,l)=>({...previous,x:previous.x+f*c-l*s,y:previous.y+f*s+l*c});
+  const radial=f=>direction*((f.x-previous.x)*c+(f.y-previous.y)*s);
+  const ball=at(.22+direction*.22,0),desired=at(direction*7/60,0);
+  let prevClosing=Infinity;
+  for(const speed of [0,2,4,5.6,6,6.5]){
+   const velocity={x:direction*c*speed,y:direction*s*speed};
+   const args={previous,desired,ball,velocity,profile,radiusM:.11,forwardOffsetM:.22};
+   const strike=boundOpenCarryShoeStep({...args,strike:true});
+   const support=boundOpenCarryShoeStep(args);
+   const closing=radial(strike)*60-speed;
+   const allowed=Math.min(7-speed,2/(1+speed/2));
+   assert.ok(Math.abs(closing-allowed)<1e-4);
+   assert.ok(closing<=prevClosing+1e-7&&closing>0);
+   assert.ok(radial(support)*60<=speed+1e-7);
+   assert.ok(Math.hypot(strike.x-previous.x,strike.y-previous.y)<=7/60+1e-9);
+   assert.ok(Math.hypot(support.x-previous.x,support.y-previous.y)<=7/60+1e-9);
+   prevClosing=closing;
+  }
+  assert.equal(boundOpenCarryShoeStep({previous,desired,ball:at(.22+direction*2,0),velocity:{x:0,y:0},profile,radiusM:.11,forwardOffsetM:.22,strike:true}),desired);
+ }
+});
