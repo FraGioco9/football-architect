@@ -6,6 +6,7 @@ import type {Database} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {ApiError} from './errors.ts';
 import {hashText} from './auth.ts';
+import {readActivePlayerReadPrefix} from './active-player-read-prefix.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import {matchIdForSlot} from './domain/calendar/match-slot-identity.ts';
 import {collectFrozenPlayerMatches,type VerifiedPlayerMatch,type VerifiedMatchMeta} from './player-match-history.mjs';
@@ -14,7 +15,7 @@ const hex=/^[a-f0-9]{64}$/;
 const club=/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/;
 const competition=/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/;
 export type CareerBounds={first:number;last:number};
-export interface PlayerSeasonInventory{season:number;sealed:boolean;calendarHash:string|null}
+export interface PlayerSeasonInventory{season:number;sealed:boolean;indexed:boolean;calendarHash:string|null}
 interface InventoryRow {
  season_number:number;generation:string;calendar_hash:string|null;
  seal_archive_hash:string|null;seal_summary_hash:string|null;verified_revision:number|null;
@@ -57,7 +58,8 @@ export async function readPlayerSeasonInventory(db:Database,world:WorldV1,bounds
       resultsHash:row.results_hash,knockoutHash:row.knockout_hash,resultsCount:4082,daysCount:56,tiesCount:54})!==row.archive_hash)
       return invalid();
    }
-   rows.push({season:row.season_number,sealed,calendarHash:row.calendar_hash});
+   const indexed=sealed||(row.season_number===world.seasonNumber&&await readActivePlayerReadPrefix(db,world,row.calendar_hash));
+   rows.push({season:row.season_number,sealed,indexed,calendarHash:row.calendar_hash});
    after=row.season_number;
   }
   if(page.length<100)break;
@@ -89,7 +91,16 @@ function predicates(world:WorldV1,playerId:number,f:PlayerReadFilter,after:Match
  if(after){where.push('(l.season_number,l.day,l.public_match_id)<(?,?,?)');args.push(after.season,after.day,after.id)}
  return {where:where.join(' AND '),args};
 }
-const sealJoin=' JOIN season_player_read_seals s ON s.generation=l.generation AND s.season_number=l.season_number ';
+// A current prefix is eligible only for the exact published world day;
+// closed seasons require a closed seal. Both are verified by the inventory
+// before invoking these private readers, and by the final world CAS fence.
+const sealJoin=` JOIN (
+ SELECT generation,season_number,56 AS through_day FROM season_player_read_seals
+ UNION ALL
+ SELECT p.generation,p.season_number,p.through_day FROM season_player_read_prefixes p
+ JOIN world_state w ON w.id=1 AND w.phase='active' AND w.generation=p.generation
+  AND w.season_number=p.season_number AND w.day=p.through_day
+ ) s ON s.generation=l.generation AND s.season_number=l.season_number AND l.day<=s.through_day `;
 export async function readSealedPlayerCounts(db:Database,world:WorldV1,playerId:number,bounds:CareerBounds){
  const {where,args}=predicates(world,playerId,{...bounds,season:'all',competition:'all'},null);
  const counts:{season:number;competitionId:string;n:number}[]=[];

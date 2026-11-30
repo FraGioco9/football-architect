@@ -667,7 +667,7 @@ export async function readPublicPlayerStatsLineupV1(db:Database,playerId:number)
  // re-simulated or fully replayed. Keep at most ONE season's raw receipts in
  // memory; aggregate as chronological keyset pages cross season boundaries.
  const indexed=new Map<number,ReturnType<typeof aggregateFrozenPlayerSeasonStats>>();
- const sealed=inventory.filter(s=>s.sealed);
+ const sealed=inventory.filter(s=>s.indexed);
  if(sealed.length){
   const counts=await readSealedPlayerCounts(db,world,playerId,bounds);
   const expected=new Map<number,number>();
@@ -695,9 +695,9 @@ export async function readPublicPlayerStatsLineupV1(db:Database,playerId:number)
  // Unsealed legacy archives and the current season still use independent
  // canonical replay. Run sequentially, not one unbounded concurrent fan-out.
  for(const row of [...inventory].reverse()){
-  if(row.sealed){
+  if(row.indexed){
    const stats=indexed.get(row.season)??aggregateFrozenPlayerSeasonStats(playerId,[]);
-   seasons.push({season:row.season,status:'available' as const,reason:null,
+   seasons.push({season:row.season,status:row.sealed?'available' as const:'partial' as const,reason:null,
     provenance:{kind:'authoritative' as const,resultAuthority:'temporary-lineup-v1' as const,
      sourceRef:'player-stats:'+world.generation+':season:'+row.season+':'+row.calendarHash},
     data:{season:row.season,...stats}});
@@ -737,7 +737,7 @@ export async function readPublicPlayerMatchesLineupV1(
  const cursorId=parsePlayerMatchCursor(options.cursor,world,options);
  const inventory=await readPlayerSeasonInventory(db,world,bounds);
  const fallback:VerifiedPlayerMatch[]=[];
- for(const row of inventory.filter(s=>!s.sealed)){
+ for(const row of inventory.filter(s=>!s.indexed)){
   const item=await verifiedPlayerProjection(db,world,playerId,row.season,true);
   if(item.status==='unavailable'){
    await assertOpeningPublished(db);await unchanged(db,world);
@@ -747,7 +747,7 @@ export async function readPublicPlayerMatchesLineupV1(
   const data=item.data as {matches?:VerifiedPlayerMatch[]}|null;
   fallback.push(...(data?.matches??[]));
  }
- const counts=inventory.some(s=>s.sealed)?await readSealedPlayerCounts(db,world,playerId,bounds):[];
+ const counts=inventory.some(s=>s.indexed)?await readSealedPlayerCounts(db,world,playerId,bounds):[];
  const optionsAvailable={seasons:[...new Set([...counts.map(x=>x.season),...fallback.map(x=>x.season)])].sort((a,b)=>b-a),
   competitions:[...new Set([...counts.map(x=>x.competitionId),...fallback.map(x=>x.competitionId)])].sort()};
  const matchesFilter=(item:{season:number;competitionId:string})=>

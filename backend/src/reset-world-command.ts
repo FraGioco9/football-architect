@@ -44,6 +44,7 @@ export async function resetWorld(db:Database,session:AdminSession,input:ResetReq
    db.prepare('DELETE FROM season_two_approvals'),
    db.prepare('DELETE FROM season_membership_approvals WHERE generation=?').bind(world.generation),
    db.prepare('DELETE FROM season_player_read_seals WHERE generation=?').bind(world.generation),
+   db.prepare('DELETE FROM season_player_read_prefixes WHERE generation=?').bind(world.generation),
    db.prepare('DELETE FROM player_retirement_seasons WHERE generation=?').bind(world.generation),
    db.prepare('DELETE FROM season_archive_summaries'),
    db.prepare('DELETE FROM season_archives'),

@@ -220,3 +220,58 @@ WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=
  WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
  AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
 BEGIN SELECT RAISE(ABORT,'recorded retirement reset only'); END;
+
+-- Active read attestation: the existing guarded day/calendar writer publishes
+-- the exact verified prefix, with full appearance-index coverage, in its
+-- existing transaction. No fixture or score is generated here.
+CREATE TABLE season_player_read_prefixes (
+ generation TEXT NOT NULL CHECK(length(generation)=36),
+ season_number INTEGER NOT NULL CHECK(typeof(season_number)='integer' AND season_number>0),
+ through_day INTEGER NOT NULL CHECK(typeof(through_day)='integer' AND through_day BETWEEN 1 AND 56),
+ calendar_hash TEXT NOT NULL CHECK(length(calendar_hash)=64 AND calendar_hash NOT GLOB '*[^0-9a-f]*'),
+ days_hash TEXT NOT NULL CHECK(length(days_hash)=64 AND days_hash NOT GLOB '*[^0-9a-f]*'),
+ results_count INTEGER NOT NULL CHECK(typeof(results_count)='integer' AND results_count BETWEEN 0 AND 4082),
+ verified_revision INTEGER NOT NULL CHECK(typeof(verified_revision)='integer' AND verified_revision>0),
+ operation_id TEXT NOT NULL UNIQUE REFERENCES admin_operations(id),
+ PRIMARY KEY(generation,season_number,through_day),
+ FOREIGN KEY(generation,season_number) REFERENCES seasons(generation,season_number) ON DELETE RESTRICT
+);
+CREATE TRIGGER season_player_read_prefix_source BEFORE INSERT ON season_player_read_prefixes
+WHEN NOT EXISTS (
+ SELECT 1 FROM world_state w JOIN season_calendars c ON c.season_number=w.season_number
+ JOIN admin_operations o ON o.id=NEW.operation_id AND o.generation=w.generation
+  AND o.resulting_revision=w.revision AND o.expected_revision=o.resulting_revision-1
+  AND o.command IN ('publish-international-calendar-v1','advance-season-v1','start-season-v1')
+ WHERE w.id=1 AND w.generation=NEW.generation AND w.season_number=NEW.season_number
+ AND w.phase='active' AND w.day=NEW.through_day AND w.revision=NEW.verified_revision
+ AND c.calendar_hash=NEW.calendar_hash
+ AND json_extract(o.outcome_json,'$.world.generation')=w.generation
+ AND json_extract(o.outcome_json,'$.world.seasonNumber')=w.season_number
+ AND json_extract(o.outcome_json,'$.world.revision')=w.revision
+ AND json_extract(o.outcome_json,'$.world.phase')='active'
+ AND json_extract(o.outcome_json,'$.world.day')=w.day
+ AND (SELECT COUNT(*) FROM season_lineup_day_outcomes d WHERE d.generation=w.generation
+  AND d.season_number=w.season_number AND d.calendar_hash=c.calendar_hash AND d.day<=w.day)=w.day
+ AND (SELECT COUNT(*) FROM season_lineup_day_outcomes d WHERE d.generation=w.generation
+  AND d.season_number=w.season_number)=w.day
+ AND (SELECT COALESCE(SUM(json_array_length(d.outcome_json,'$.results')),0) FROM season_lineup_day_outcomes d
+  WHERE d.generation=w.generation AND d.season_number=w.season_number)=NEW.results_count
+ AND (SELECT COUNT(*) FROM match_lineup_result_receipts r WHERE r.generation=w.generation
+  AND r.season_number=w.season_number AND r.day<=w.day)=NEW.results_count
+ AND (SELECT COUNT(*) FROM match_lineup_result_receipts r WHERE r.generation=w.generation
+  AND r.season_number=w.season_number)=NEW.results_count
+ AND (SELECT COUNT(*) FROM player_match_receipt_lookup_coverage v WHERE v.generation=w.generation
+  AND v.season_number=w.season_number)=NEW.results_count
+)
+BEGIN SELECT RAISE(ABORT,'active read prefix requires verified complete publication'); END;
+CREATE TRIGGER season_player_read_prefix_immutable BEFORE UPDATE ON season_player_read_prefixes
+BEGIN SELECT RAISE(ABORT,'active read prefix immutable'); END;
+CREATE TRIGGER season_player_read_prefix_reset_only BEFORE DELETE ON season_player_read_prefixes
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'active read prefix reset only'); END;
+CREATE TRIGGER attested_prefix_no_late_receipts BEFORE INSERT ON match_lineup_result_receipts
+WHEN EXISTS(SELECT 1 FROM season_player_read_prefixes s WHERE s.generation=NEW.generation
+ AND s.season_number=NEW.season_number AND s.through_day>=NEW.day)
+BEGIN SELECT RAISE(ABORT,'attested day cannot gain additional receipts'); END;
