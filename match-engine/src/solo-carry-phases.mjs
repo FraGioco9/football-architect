@@ -181,7 +181,11 @@ export function nativeCarryPursuitOffset({phase,configuration,player,ball,veloci
  const rollingWeight=Math.max(0,Math.min(1,(forward-1.5)/1.5));
  const reachWeight=Math.max(0,Math.min(1,(ahead-.35)/.15));
  const blend=rollingWeight*reachWeight;
- const desiredGapM=.85;
+ // A fast rolling ball can lead the runner. As it slows, close the
+ // gap sooner rather than tracking a slow ball at a fixed distance.
+ // This adjusts pursuit only; native contact still authorizes every touch.
+ const speedBlend=Math.max(0,Math.min(1,(forward-3.5)/1.5));
+ const desiredGapM=.50+.35*speedBlend;
  const desiredSpeed=Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-desiredGapM)));
  const stoppingDistance=desiredSpeed**2/(2*configuration.brakingMps2);
  // Bound the steering target, not the actual ball gap or velocity.

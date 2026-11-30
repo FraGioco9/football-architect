@@ -822,7 +822,8 @@ test('ME-02 Moderate rolling-ball release uses common mirrored pursuit, not a to
     close(sample(.65,2.5),configuration.ballTargetOffsetM);
     close(sample(.30,0),configuration.ballTargetOffsetM);
    }else{
-    const matched=(2.5+2.4*(.65-.85))**2/(2*configuration.brakingMps2)-.65;
+    // The slower ball now uses the .50m recovery reference, not the .85m fast lead.
+    const matched=(2.5+2.4*(.65-.50))**2/(2*configuration.brakingMps2)-.65;
     close(sample(.65,2.5),.33+(Math.max(-.50,matched)-.33)*(2/3));
     close(sample(.30,2.5),.08);close(sample(.65,0),-.18);
    }
@@ -881,5 +882,23 @@ test('ME-02 U-06c shared Sprint lets rolling ball lead and catches up without a 
   const compact=planNativeCarryPhaseImpulse({phase:'sprint',player,attackingSide:team,attackPolarity,ballVelocity:{x:dir*2,y:0},compactCarry:true});
   const historical=planNativeCarryPhaseImpulse({phase:'sprint',player,attackingSide:team,attackPolarity,ballVelocity:{x:dir*2,y:0},historicalFixedCarry:true});
   assert.deepEqual(compact,historical);
+ }
+});
+
+test('ME-02 U-06d candidate closes on decelerating Sprint ball while preserving fast rolling lead',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  const player={team,x:dir*10,y:0,vx:dir*4.5,vy:0};
+  const configuration=nativeReferenceCarryKinematics('sprint');
+  const args=(ahead,forward)=>({phase:'sprint',configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity});
+  const offset=(ahead,forward)=>nativeCarryPursuitOffset(args(ahead,forward));
+  const fixedGapOffset=(ahead,forward)=>Math.max(-.50,Math.min(.50,Math.max(0,Math.min(configuration.maxSpeedMps,forward+2.4*(ahead-.85)))**2/(2*configuration.brakingMps2)-ahead));
+  for(const ahead of [.55,.70,.85]){
+   assert.ok(offset(ahead,3.5)>fixedGapOffset(ahead,3.5),'close earlier when the ball slows');
+   assert.ok(Math.abs(offset(ahead,5.2)-fixedGapOffset(ahead,5.2))<1e-10,'preserve fast rolling lead');
+   assert.ok(offset(ahead,4.5)>=fixedGapOffset(ahead,4.5),'smooth intermediate recovery');
+   for(const forward of [0,-2])assert.equal(offset(ahead,forward),nativeCarryPursuitOffset({...args(ahead,forward),historicalFixedCarry:true}));
+  }
+  assert.equal(offset(.30,4.5),nativeCarryPursuitOffset({...args(.30,4.5),historicalFixedCarry:true}));
  }
 });
