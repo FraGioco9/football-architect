@@ -24,7 +24,7 @@ import {publishInternationalCalendarLineupV1 as publishInternationalCalendar} fr
 import {closeSeasonLineupV1 as closeSeason} from './season-close-command-lineup-v1.ts';
 import {archiveSeasonLineupV1 as archiveSeason} from './season-archive-command-lineup-v1.ts';
 import {prepareSportingReset,executeSportingReset} from './sporting-reset-preview.ts';
-import {resetScopes,parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from './admin-inspection.ts';
+import {resetScopes,parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,parseEconomyMonitoringSeason,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from './admin-inspection.ts';
 import {economicAssert,financeSessionGuard} from './economic-ledger.ts';
 import {sessionGuard} from './command-guards.ts';
 import {readSeasonArchives,readClosedSeasonHistory} from './season-archive-read.ts';
@@ -102,7 +102,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
   }
   if(path.startsWith('/api/admin/economy/')){
    const version=splitEconomyDenomination(new URL(request.url).search);
-   if(!['/api/admin/economy/clubs','/api/admin/economy/ledger'].includes(path)&&version.query.size)throw new ApiError(422,'invalid_economy_query');
+   if(!['/api/admin/economy/clubs','/api/admin/economy/ledger','/api/admin/economy/summary'].includes(path)&&version.query.size)throw new ApiError(422,'invalid_economy_query');
    const grant=await db.prepare("SELECT 1 AS allowed FROM economic_finance_permissions WHERE account_id=? AND capability='read'").bind(player.actor.id).first();
    if(!grant)throw new ApiError(403,'permission_denied');
    // Recheck the unified actor, live finance capability and admin read/link in the same D1 batch.
@@ -120,7 +120,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
     return json(200,version.arc2?economyLedgerArc2(data):data);
    }
    if(path.endsWith('/summary')){
-    const data=await readAdminEconomySummary(db,access);
+    const data=await readAdminEconomySummary(db,access,parseEconomyMonitoringSeason(version.query));
     return json(200,version.arc2?economySummaryArc2(data):data);
    }
    const data=await readAdminEconomyReconciliation(db,access);
