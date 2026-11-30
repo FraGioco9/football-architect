@@ -75,10 +75,11 @@ try{
  await visit(profiles[1],'/settings',async page=>{
   await page.locator('.fa-dev-widget-button').click();
   const select=page.locator('[data-dev-control="navigation-preview"]');
+  const choose=async mode=>{await page.locator("[data-dev-dropdown=navigation-preview]").click();await page.locator("#fa-dev-navigation-preview-options [role=option]").count();await page.locator("#fa-dev-navigation-preview-options [data-value="+JSON.stringify(mode)+"]").click();await page.waitForFunction(()=>!document.querySelector("[data-dev-dropdown=navigation-preview]").disabled)};
   const names=await select.locator('option').evaluateAll(options=>options.map(option=>option.value));
   assert.equal(names.length,10);
   for(const mode of names){
-   await select.selectOption(mode);
+   await choose(mode);
    const items=page.locator('[data-shell-club-menu] .fa-shell-link');
    const president=mode.includes('President'),coach=mode.includes('Coach');
    assert.equal(await items.count(),president?5:coach?3:0,mode);
@@ -87,34 +88,44 @@ try{
     await distinct.check();assert.equal(await items.count(),3);await distinct.uncheck();
    }
   }
-  await select.selectOption('President + Coach + Agent');
+  await choose('President + Coach + Agent');
   const geometry=await page.evaluate(()=>{
-   const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-control="navigation-preview"]');
+   const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-dropdown="navigation-preview"]');
    const p=panel.getBoundingClientRect(),s=select.getBoundingClientRect(),style=getComputedStyle(select),canonical=getComputedStyle(document.querySelector('#site-language'));
    return {overflow:panel.scrollWidth-panel.clientWidth,within:s.left>=p.left&&s.right<=p.right,height:s.height,radius:style.borderRadius,canonicalRadius:canonical.borderRadius,background:style.backgroundColor,canonicalBackground:canonical.backgroundColor};
   });
   assert.ok(geometry.overflow<=1&&geometry.within,JSON.stringify(geometry));
   assert.ok(geometry.height>=43.9&&geometry.radius===geometry.canonicalRadius&&geometry.background===geometry.canonicalBackground,JSON.stringify(geometry));
   mkdirSync("int24-browser-artifacts",{recursive:true});
+  await page.locator('[data-dev-dropdown=navigation-preview]').click();
+  const menu=page.locator('#fa-dev-navigation-preview-options');
+  assert.equal(await menu.isVisible(),true);assert.equal(await menu.locator('[aria-selected=true]').getAttribute('data-value'),'President + Coach + Agent');
+  const menuStyle=await page.evaluate(()=>{const a=document.querySelector('#fa-dev-navigation-preview-options'),b=document.querySelector('#language-options'),r=a.getBoundingClientRect(),x=getComputedStyle(a),y=getComputedStyle(b);return {fits:r.top>=0&&r.bottom<=innerHeight+1,background:x.backgroundColor===y.backgroundColor,radius:x.borderRadius===y.borderRadius,shadow:x.boxShadow===y.boxShadow}});
+  assert.deepEqual(menuStyle,{fits:true,background:true,radius:true,shadow:true});
   await page.screenshot({path:"int24-browser-artifacts/debug-settings-"+engine+"-390-light.png"});
-  await select.selectOption('Default');
+  await page.keyboard.press('Escape');assert.equal(await menu.isVisible(),false);assert.equal(await page.locator('.fa-dev-widget-panel').isVisible(),true);
+  await choose('Default');
   assert.equal(await page.locator('[data-future-nav]').count(),0);
  });
  await visit(profiles[6],'/settings',async page=>{
   await page.locator('.fa-dev-widget-button').click();
   const select=page.locator('[data-dev-control="navigation-preview"]'),distinct=page.locator('[data-dev-control="navigation-distinct-coach"]');
+  const choose=async mode=>{await page.locator('[data-dev-dropdown=navigation-preview]').click();await page.locator('#fa-dev-navigation-preview-options [data-value='+JSON.stringify(mode)+']').click();await page.waitForFunction(()=>!document.querySelector('[data-dev-dropdown=navigation-preview]').disabled)};
   assert.equal(await distinct.isVisible(),false);
-  await select.selectOption('President');
+  await choose('President');
   assert.equal(await distinct.isVisible(),true);
   await distinct.check();
   const style=await page.evaluate(()=>{
-   const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-control="navigation-preview"]'),canonical=document.querySelector('#site-language');
+   const panel=document.querySelector('.fa-dev-widget-panel'),select=panel.querySelector('[data-dev-dropdown="navigation-preview"]'),canonical=document.querySelector('#site-language');
    const p=panel.getBoundingClientRect(),s=select.getBoundingClientRect(),a=getComputedStyle(select),b=getComputedStyle(canonical);
    return {overflow:panel.scrollWidth-panel.clientWidth,within:s.left>=p.left&&s.right<=p.right,height:s.height,radius:a.borderRadius,canonicalRadius:b.borderRadius,background:a.backgroundColor,canonicalBackground:b.backgroundColor};
   });
   assert.ok(style.overflow<=1&&style.within&&style.height>=43.9&&style.radius===style.canonicalRadius&&style.background===style.canonicalBackground,JSON.stringify(style));
   mkdirSync("int24-browser-artifacts",{recursive:true});
+  const trigger=page.locator('[data-dev-dropdown=navigation-preview]');await trigger.focus();await page.keyboard.press('Home');
+  assert.equal(await page.locator('#fa-dev-navigation-preview-options').isVisible(),true);
   await page.screenshot({path:"int24-browser-artifacts/debug-settings-"+engine+"-1440-dark.png"});
+  await page.keyboard.press('Enter');assert.equal(await select.inputValue(),'Default');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.fa-dev-widget-button').getAttribute('aria-expanded'),'false');
  });

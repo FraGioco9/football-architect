@@ -56,10 +56,12 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
 .fa-dev-widget-option:has(.fa-dev-select){display:grid;gap:6px;justify-content:stretch}
 .fa-dev-widget-option:has(.fa-dev-select)>span:first-child{font-size:var(--fa-text-control)}
 .fa-dev-select{position:relative;display:block;width:100%;min-width:0}
-.fa-dev-select select{display:block;width:100%;min-width:0;max-width:100%;height:var(--fa-control-height-regular);padding:9px 36px 9px 12px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:650;appearance:none;-webkit-appearance:none;cursor:pointer;transition:var(--fa-field-transition);text-overflow:ellipsis}
-.fa-dev-select>svg{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.fa-dev-select .language-trigger{width:100%;min-width:0;height:var(--fa-control-height-regular);font-size:var(--fa-text-control)}
+.fa-dev-select .language-trigger>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fa-dev-dropdown-menu.language-menu{position:fixed;inset:auto;z-index:2147482999;min-width:0;overscroll-behavior:contain}
+.fa-dev-dropdown-menu .language-option{overflow-wrap:anywhere}
 .fa-dev-widget-reset{width:100%;min-height:var(--fa-control-height-regular);margin-top:12px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:700;cursor:pointer;transition:var(--fa-field-transition)}
-.fa-dev-widget-option select:hover:not(:disabled),.fa-dev-widget-reset:hover:not(:disabled){background:var(--fa-field-hover-bg);border-color:var(--fa-field-hover-border)}
+.fa-dev-widget-reset:hover:not(:disabled){background:var(--fa-field-hover-bg);border-color:var(--fa-field-hover-border)}
 .fa-dev-widget-option :is(input,select):disabled,.fa-dev-widget-reset:disabled{opacity:.6;cursor:not-allowed}
 .fa-dev-widget-panel :is(input,select,button,summary):focus-visible,.fa-dev-widget-button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .fa-dev-number-wrap{position:relative;display:flex;flex:0 0 76px;width:76px;min-width:76px;height:var(--fa-control-height-regular);align-items:stretch;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);overflow:hidden;transition:var(--fa-field-transition)}
@@ -90,6 +92,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
  const heading=element("div","fa-dev-widget-header");heading.append(element("h2","fa-dev-widget-title","Debug Settings"));panel.append(heading);
  const closeButton=element("button","fa-dev-widget-close app-search-close");closeButton.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';closeButton.type="button";closeButton.setAttribute("aria-label","Close Debug Settings");heading.append(closeButton);
  const sections=new Map();
+ const dropdowns=new Map();let openDropdown=null;
  for(const [id,label] of [["general","All settings"]]){
   const details=element("details","fa-dev-widget-section");details.dataset.section=id;
   const summary=element("summary");summary.innerHTML='<svg class="fa-dev-disclosure-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';summary.append(document.createTextNode(label));details.append(summary);details.open=true;
@@ -180,23 +183,75 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
    row.append(input);target.append(row);continue;
   }
   if(control.type==="select"){
-   const row=element("label","fa-dev-widget-option");
-   row.append(element("span","",control.label));
-   const select=element("select");select.dataset.devControl=control.id;
+   const row=element("div","fa-dev-widget-option");row.dataset.devControlRow=control.id;
+   const label=element("span","",control.label);label.id="fa-dev-"+control.id+"-label";row.append(label);
+   const select=element("select");select.hidden=true;select.tabIndex=-1;select.dataset.devControl=control.id;select.setAttribute("aria-hidden","true");
+   const wrap=element("div","fa-dev-select language-control");
+   const trigger=element("button","language-trigger");trigger.type="button";trigger.id="fa-dev-"+control.id+"-trigger";trigger.dataset.devDropdown=control.id;
+   const value=element("span");value.id="fa-dev-"+control.id+"-value";
+   trigger.append(value);trigger.insertAdjacentHTML("beforeend",'<svg class="language-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+   const menu=element("div","language-menu fa-dev-dropdown-menu");menu.id="fa-dev-"+control.id+"-options";menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-labelledby",label.id);
+   trigger.setAttribute("role","combobox");trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");trigger.setAttribute("aria-controls",menu.id);trigger.setAttribute("aria-labelledby",label.id+" "+value.id);
+   const options=[];
    for(const option of control.options||[]){
-    const item=element("option","",control.optionLabel?.(option)??String(option));item.value=String(option);select.append(item);
+    const text=control.optionLabel?.(option)??String(option),item=element("option","",text);item.value=String(option);select.append(item);
+    const choice=element("div","language-option",text);choice.id=menu.id+"-"+options.length;choice.dataset.value=item.value;choice.setAttribute("role","option");choice.setAttribute("aria-selected","false");menu.append(choice);options.push(choice);
    }
-   select.value=String(typeof control.value==="function"?control.value():control.value);
-   select.dataset.previous=select.value;
-   select.addEventListener("change",async()=>{
-    const previous=select.dataset.previous;
-    select.disabled=true;
-    try{if(await control.onChange(control.stringValue?select.value:Number(select.value))===false)select.value=previous;
-     else select.dataset.previous=select.value;}
-    catch(error){select.value=previous;console.error("DEV Debug matchday change failed:",error)}
-    finally{select.disabled=false;syncVisibility()}
+   select.value=String(typeof control.value==="function"?control.value():control.value);select.dataset.previous=select.value;
+   let active=0;
+   function paint(){
+    value.textContent=select.selectedOptions[0]?.textContent||"";
+    for(const choice of options)choice.setAttribute("aria-selected",String(choice.dataset.value===select.value));
+   }
+   function updateActive(){
+    for(const [i,choice] of options.entries())choice.dataset.active=String(i===active);
+    trigger.setAttribute("aria-activedescendant",options[active].id);
+    const item=options[active],top=item.offsetTop,bottom=top+item.offsetHeight;
+    if(top<menu.scrollTop)menu.scrollTop=top;else if(bottom>menu.scrollTop+menu.clientHeight)menu.scrollTop=bottom-menu.clientHeight;
+   }
+   function close(restore=false){
+    menu.hidden=true;trigger.setAttribute("aria-expanded","false");trigger.removeAttribute("aria-activedescendant");
+    for(const choice of options)delete choice.dataset.active;
+    if(openDropdown===entry)openDropdown=null;if(restore)trigger.focus({preventScroll:true});
+   }
+   function open(){
+    if(trigger.disabled||!options.length)return;
+    openDropdown?.close();active=Math.max(0,options.findIndex(choice=>choice.dataset.value===select.value));
+    const rect=trigger.getBoundingClientRect(),vv=window.visualViewport;
+    const top=vv?.offsetTop||0,bottom=Math.min(innerHeight,top+(vv?.height||innerHeight));
+    const above=rect.top-top-14,below=bottom-rect.bottom-14,up=above>below&&below<320;
+    const maxHeight=Math.max(0,Math.min(320,up?above:below));if(maxHeight<40)return;
+    menu.style.left=rect.left+"px";menu.style.width=rect.width+"px";menu.style.maxHeight=maxHeight+"px";
+    menu.style.top=up?"auto":rect.bottom+6+"px";menu.style.bottom=up?innerHeight-rect.top+6+"px":"auto";
+    menu.hidden=false;trigger.setAttribute("aria-expanded","true");openDropdown=entry;updateActive();
+   }
+   function choose(choice){
+    select.value=choice.dataset.value;paint();close(true);select.dispatchEvent(new Event("change",{bubbles:true}));
+   }
+   const entry={close,paint,contains:node=>wrap.contains(node)||menu.contains(node)};
+   dropdowns.set(control.id,entry);
+   trigger.addEventListener("click",()=>menu.hidden?open():close());
+   trigger.addEventListener("keydown",event=>{
+    const key=event.key;
+    if(["ArrowDown","ArrowUp","Home","End"].includes(key)){
+     event.preventDefault();if(menu.hidden)open();if(menu.hidden)return;
+     active=key==="Home"?0:key==="End"?options.length-1:(active+(key==="ArrowDown"?1:-1)+options.length)%options.length;updateActive();
+    }else if(key==="Enter"||key===" "){
+     event.preventDefault();if(menu.hidden)open();else choose(options[active]);
+    }else if(key==="Escape"&&!menu.hidden){event.preventDefault();event.stopPropagation();close(true)}
+    else if(key==="Tab")close();
    });
-   const selectWrap=element("span","fa-dev-select");selectWrap.innerHTML='<svg class="site-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';selectWrap.prepend(select);row.append(selectWrap);target.append(row);continue;
+   for(const [i,choice] of options.entries()){
+    choice.addEventListener("click",()=>choose(choice));
+    choice.addEventListener("pointermove",()=>{if(!menu.hidden){active=i;updateActive()}});
+   }
+   select.addEventListener("change",async()=>{
+    const previous=select.dataset.previous;select.disabled=true;trigger.disabled=true;
+    try{if(await control.onChange(control.stringValue?select.value:Number(select.value))===false)select.value=previous;else select.dataset.previous=select.value}
+    catch(error){select.value=previous;console.error("DEV Debug dropdown change failed:",error)}
+    finally{select.disabled=false;trigger.disabled=false;paint();syncVisibility();if(!panel.hidden&&!trigger.disabled)trigger.focus({preventScroll:true})}
+   });
+   wrap.append(select,trigger);row.append(wrap);target.append(row);document.body.append(menu);paint();continue;
   }
   const row=element("label","fa-dev-widget-option");
   row.dataset.devControlRow=control.id;
@@ -219,7 +274,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
   target.append(row);
  }
  root.syncVisibility=()=>{for(const control of controls){const row=panel.querySelector(`[data-dev-control-row="${control.id}"]`);if(row){row.hidden=typeof control.visible==="function"?!control.visible():control.visible===false;const disabled=typeof control.disabled==="function"?control.disabled():control.disabled===true;row.dataset.disabled=String(disabled);if(control.disabled!==undefined)for(const input of row.querySelectorAll("input,button,select"))input.disabled=disabled}}};
- function syncVisibility(){root.syncVisibility()}
+ function syncVisibility(){root.syncVisibility();for(const dropdown of dropdowns.values())dropdown.paint()}
  for(const details of sections.values())if(details.children.length>1)panel.append(details);
  syncVisibility();
  const backdrop=element("div","fa-dev-widget-backdrop");backdrop.hidden=true;
@@ -316,7 +371,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
   if(pendingCloseCleanup){pendingCloseCleanup();pendingCloseCleanup=null}
   button.setAttribute("aria-expanded",String(open));
   if(open){panel.classList.remove("is-closing");panel.hidden=false;backdrop.hidden=false;placePanel();return}
-  panel.classList.add("is-closing");backdrop.hidden=true;
+  openDropdown?.close();panel.classList.add("is-closing");backdrop.hidden=true;
   let timeoutId;
   const cleanup=()=>{clearTimeout(timeoutId);panel.removeEventListener("animationend",onAnimationEnd)};
   const finish=()=>{
@@ -344,13 +399,18 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
   suppressClick=false;
   setOpen(panel.hidden);
  });
+ document.addEventListener("pointerdown",event=>{if(openDropdown&&!openDropdown.contains(event.target))openDropdown.close()});
+ panel.addEventListener("scroll",()=>openDropdown?.close(),{passive:true});
  document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&openDropdown){event.preventDefault();event.stopPropagation();openDropdown.close(true);return}
   if(event.key==="Escape"&&!panel.hidden&&!document.querySelector("dialog.fa-dev-stats-dialog[open]")){
    event.preventDefault();event.stopPropagation();
    setOpen(false);button.classList.add("dismiss-focus");button.focus({preventScroll:true});
   }
  });
  window.addEventListener("fa:stats-dialog-open",()=>{if(!panel.hidden)setOpen(false)});
- window.addEventListener("resize",()=>move(x,y));
+ window.addEventListener("resize",()=>{openDropdown?.close();move(x,y)});
+ window.visualViewport?.addEventListener("resize",()=>openDropdown?.close());
+ window.visualViewport?.addEventListener("scroll",()=>openDropdown?.close());
  return root;
 }
