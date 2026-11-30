@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase} from '../src/solo-carry-phases.mjs';
+import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 
@@ -222,5 +222,28 @@ test('U-16 actual goal-mouth player step can pass the old centre inset without b
   const leave=advanceFreePlayerKinematics({...player,vx:0,vy:0},{x:dir*51,y:0},{...limits,maxX:retained});
   assert.ok(dir*leave.x<dir*player.x);
   assert.ok(Math.abs(leave.x-player.x)<=limits.maxSpeed*limits.dt);
+ }
+});
+
+test('U-17 open carry corrects measured sideways velocity within the existing impulse budget',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*polarity;
+  const player={team,vx:dir*2,vy:0},ball={x:dir*30,y:0};
+  const unit=nativeOpenCarryUnit(ball,team,polarity);
+  for(const side of [-1,1]){
+   const velocity={x:dir*2,y:side*2},args={phase,player,attackingSide:team,attackPolarity:polarity,ballVelocity:velocity,unit};
+   const proposal=planNativeCarryPhaseImpulse(args);
+   assert.ok(proposal.impulseNs&&proposal.impulseNs.y*side<0);
+   assert.ok(Math.abs(velocity.y+proposal.impulseNs.y/.43)<Math.abs(velocity.y));
+   assert.ok(Math.hypot(proposal.impulseNs.x,proposal.impulseNs.y)<=({"control":1.1,"moderate":1.5,"sprint":2.55}[phase])+1e-8);
+   const historical=planNativeCarryPhaseImpulse({...args,historicalFixedCarry:true});
+   assert.ok(historical.impulseNs===null||historical.impulseNs.y===0);
+   const wide=nativeOpenCarryUnit({...ball,y:side*8},team,polarity);
+   assert.ok(wide.x*dir>0&&wide.y*side<0);
+  }
+  const straight={phase,player,attackingSide:team,attackPolarity:polarity,ballVelocity:{x:dir*2,y:0}};
+  const legacy=planNativeCarryPhaseImpulse(straight),current=planNativeCarryPhaseImpulse({...straight,unit});
+  assert.equal(current.impulseNs?.x,legacy.impulseNs?.x);
+  assert.equal(current.impulseNs?.y,legacy.impulseNs?.y);
  }
 });

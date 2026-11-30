@@ -42,8 +42,10 @@ export function goalwardCarryUnit(ball,team,polarity=1){
 // and the next authenticated ground touch; never rotate the ball itself.
 export function nativeOpenCarryUnit(ball,team,polarity=1){
  const dir=attackDirection(team,polarity);
- const distance=52.5-dir*ball.x;
- return distance>=-.11&&distance<=12&&Math.abs(ball.y)>2.8?
+ // Correct a wide lane progressively, while there is still space to
+ // change bearing. Waiting until the final 12m cannot recover a ball
+ // that has already drifted toward the touchline.
+ return Math.abs(ball.y)>2.2?
   goalwardCarryUnit(ball,team,polarity):Object.freeze({x:dir,y:0});
 }
 

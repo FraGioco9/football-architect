@@ -98,7 +98,7 @@ const SHARED_ROLLING_TOUCH_PROFILES=Object.freeze({
  moderate:Object.freeze({targetSpeedMps:4.65,maxImpulseNs:1.50,spacingTicks:32,leadMps:1.45,launchFraction:3.48/4.65}),
  sprint:Object.freeze({targetSpeedMps:7.20,maxImpulseNs:2.55,spacingTicks:82,leadMps:1.70,launchFraction:.85})
 });
-export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false}={}){
+export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
     ![player.vx,player.vy,ballVelocity?.x,ballVelocity?.y].every(Number.isFinite)||
     typeof compactCarry!=='boolean'||typeof historicalFixedCarry!=='boolean'||typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
@@ -106,7 +106,11 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  const profile=shortTouch?CARRY_TOUCH_PROFILES[phase]:SHARED_ROLLING_TOUCH_PROFILES[phase];
  const attrs=validateSoloCarryAttributes(playerAttributes),config=calibrateSoloCarryTouch(profile,attrs);
  const forward=attackDirection(attackingSide,attackPolarity);
- const playerForward=Math.max(0,forward*player.vx),ballForward=forward*ballVelocity.x;
+ const heading=shortTouch||unit===null?{x:forward,y:0}:unit;
+ if(![heading.x,heading.y].every(Number.isFinite)||Math.abs(Math.hypot(heading.x,heading.y)-1)>1e-6||heading.x*forward<=0)throw new TypeError('Forward unit carry bearing required');
+ const directed=!shortTouch&&unit!==null;
+ const playerForward=Math.max(0,heading.x*player.vx+heading.y*player.vy),ballForward=heading.x*ballVelocity.x+heading.y*ballVelocity.y;
+ const lateral=-heading.y*ballVelocity.x+heading.x*ballVelocity.y;
  const aheadAllowance=shortTouch?(phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48):profile.leadMps;
  // A slow runner striking a stationary/slow ball still needs a forward
  // rolling lead. The target is bounded by the phase ceiling, and the
@@ -128,10 +132,22 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  // allowance. Leave 2% headroom for residual solver velocity and keep
  // the existing lateral motion; only limit the proposed forward push.
  const planarBudget=config.targetSpeedMps*.98;
- const forwardCeiling=rollingSprint?Math.sqrt(Math.max(0,planarBudget**2-ballVelocity.y**2)):config.targetSpeedMps;
+ // Preserve the straight-line phase law unless a real lateral drift
+ // requires correcting the next touch. Spend the SAME impulse budget on
+ // the vector difference, rather than rotating a forward-only increment.
+ const correcting=directed&&(Math.abs(lateral)>.25||Math.abs(heading.y)>1e-8);
+ const forwardCeiling=rollingSprint&&!correcting?Math.sqrt(Math.max(0,planarBudget**2-lateral**2)):config.targetSpeedMps;
  const controlledTarget=Math.min(forwardCeiling,Math.max(launchFloor,playerForward+aheadAllowance));
  const requiredDelta=controlledTarget-ballForward;
- const impulseNs=requiredDelta<=0.12?null:Object.freeze({x:forward*Math.min(config.maxImpulseNs,0.43*requiredDelta),y:0,z:0});
+ let impulseNs;
+ if(correcting){
+  const correction=-lateral;
+  // Do not accelerate an already faster rolling ball just to correct its
+  // direction. The finite impulse can also brake excessive forward pace.
+  const dx=heading.x*requiredDelta-heading.y*correction,dy=heading.y*requiredDelta+heading.x*correction;
+  const delta=Math.hypot(dx,dy),scale=delta>.12?Math.min(.43,config.maxImpulseNs/delta):0;
+  impulseNs=scale>0?Object.freeze({x:dx*scale,y:dy*scale,z:0}):null;
+ }else impulseNs=requiredDelta<=.12?null:Object.freeze({x:heading.x*Math.min(config.maxImpulseNs,.43*requiredDelta),y:heading.y*Math.min(config.maxImpulseNs,.43*requiredDelta),z:0});
  return Object.freeze({phase,attributes:attrs,nativeFixedSprintLongStride,playerForwardSpeedMps:playerForward,
   observedPreImpulseBallForwardMps:ballForward,calibratedTargetSpeedMps:config.targetSpeedMps,
   controlledTargetSpeedMps:controlledTarget,impulseNs,...(runningBlend>0?{rollingSprintPushBlend:runningBlend}:{})});

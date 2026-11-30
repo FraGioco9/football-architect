@@ -232,13 +232,13 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
  if(hasNativeOpenCarrySpace(b,defender)&&attacker?.team===attackingSide&&[attacker.x,attacker.y,attacker.vx,attacker.vy].every(Number.isFinite)){
   const selected=phase??selectNativeOpenCarryPhase({playerSpeedMps:Math.hypot(attacker.vx,attacker.vy),
    ballSpeedMps:Math.hypot(v.x,v.y),ballGapM:Math.hypot(attacker.x-b.x,attacker.y-b.y)});
-  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry});
   const dir=attackDirection(attackingSide,attackPolarity);
   const unit=defender===null?(historicalFixedCarry||compactCarry?{x:dir,y:0}:nativeOpenCarryUnit(b,attackingSide,attackPolarity)):goalwardCarryUnit(b,attackingSide,attackPolarity);
-  // Preserve the phase impulse magnitude and forward speed guard.
-  // Rotate only the proposed impulse; no post-contact steering.
-  const magnitude=Math.abs(straight.impulseNs?.x??0);
-  const proposal=unit.y===0?straight:Object.freeze({...straight,impulseNs:straight.impulseNs===null?null:Object.freeze({x:unit.x*magnitude,y:unit.y*magnitude,z:0})});
+  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit});
+  // Archived/compact comparison retains its original scalar impulse and
+  // rotation; current open carry consumes the actual bounded vector.
+  const proposal=(historicalFixedCarry||compactCarry)&&unit.y!==0?Object.freeze({...straight,impulseNs:straight.impulseNs===null?null:Object.freeze({x:unit.x*Math.abs(straight.impulseNs.x),y:unit.y*Math.abs(straight.impulseNs.x),z:0})}):straight;
+  const magnitude=Math.hypot(proposal.impulseNs?.x??0,proposal.impulseNs?.y??0);
   return Object.freeze({version:'me-628-native-carry-geometry-v1',dx:proposal.impulseNs?.x??0,dy:proposal.impulseNs?.y??0,
    magnitudeNs:magnitude,desiredVelocity:Object.freeze({x:unit.x*proposal.controlledTargetSpeedMps,y:unit.y*proposal.controlledTargetSpeedMps}),
    targetY:defender===null?b.y:0,bypassSide:0,defenderAheadM:null,pressure:0,shieldingIntent:false,fromLiveOpponent:false,
