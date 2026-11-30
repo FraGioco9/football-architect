@@ -18,6 +18,9 @@ if(document.getElementById('shell-menu')){
   // WebKit's programmatic :focus-visible classification.
   const controls=[menu,close].filter(Boolean);
   let keyboardDestination=null,pressedSpace=null,focusFrame=0;
+  const activeControl=()=>sidebar.hasAttribute('data-open')?close:menu;
+  const neutralFocus=element=>!element||element===document.body||element===root;
+  const validControl=control=>!!control&&control===activeControl()&&!control.disabled&&!control.closest('[inert]');
   const cancelKeyboardRecovery=()=>{
    cancelAnimationFrame(focusFrame);focusFrame=0;keyboardDestination=null;
   };
@@ -40,14 +43,14 @@ if(document.getElementById('shell-menu')){
   document.addEventListener('focusout',()=>{
    // WebKit can deliver a deferred focusout for a control already refocused.
    // Reconcile against the actual active element after the event, not its target.
-   queueMicrotask(paintKeyboardRing);
+   queueMicrotask(()=>{recoverKeyboardDestination();paintKeyboardRing()});
   },true);
   // Keep the intended focus destination through the rendered frames of
   // a keyboard activation. Visibility/inert changes may temporarily move
   // focus elsewhere, particularly when reopening immediately after Escape.
   const recoverKeyboardDestination=()=>{
    if(!keyboardDestination||!root.hasAttribute('data-shell-keyboard-focus'))return;
-   const expected=sidebar.hasAttribute('data-open')?close:menu;
+   const expected=activeControl();
    if(keyboardDestination!==expected||!expected)return;
    const focused=document.activeElement;
    // Never steal a legitimate focus move within the newly active surface.
@@ -84,18 +87,36 @@ if(document.getElementById('shell-menu')){
   document.addEventListener('keydown',event=>{
    if(['Shift','Control','Alt','Meta'].includes(event.key))return;
    keyboardMode();
-   if(!controls.includes(event.target)||!['Enter',' '].includes(event.key)||event.target.disabled){
+   // An inert transition may briefly retarget keyboard events to the body.
+   // Only the pending, still-active drawer control may recover that intent;
+   // never reinterpret a key on a link, input or another focused element.
+   const control=controls.includes(event.target)?event.target:
+    neutralFocus(event.target)&&keyboardDestination===activeControl()?keyboardDestination:null;
+   if(!['Enter',' '].includes(event.key)||!validControl(control)||event.ctrlKey||event.metaKey||event.altKey){
     cancelKeyboardRecovery();pressedSpace=null;return;
    }
    event.preventDefault();event.stopPropagation();
-   if(event.key==='Enter'&&!event.repeat)activateKeyboard(event.target);
-   else if(event.key===' '&&!event.repeat)pressedSpace=event.target;
+   if(event.repeat)return;
+   if(event.key==='Enter'){pressedSpace=null;activateKeyboard(control);}
+   else{
+    // Space belongs to the exact control and drawer state at keydown.
+    // Pointer input, another key or a meaningful focus move cancels it.
+    pressedSpace={control,open:sidebar.hasAttribute('data-open')};
+    recoverKeyboardDestination();
+   }
   },true);
   document.addEventListener('keyup',event=>{
    if(event.key!==' '||!pressedSpace)return;
-   const control=pressedSpace;pressedSpace=null;
+   const {control,open}=pressedSpace;pressedSpace=null;
    event.preventDefault();event.stopPropagation();
-   if(document.activeElement===control&&!control.disabled)activateKeyboard(control);
+   const focused=document.activeElement;
+   if(root.hasAttribute('data-shell-keyboard-focus')&&validControl(control)&&
+      open===sidebar.hasAttribute('data-open')&&
+      (focused===control||neutralFocus(focused)&&keyboardDestination===control))
+    activateKeyboard(control);
+  },true);
+  document.addEventListener('focusin',event=>{
+   if(pressedSpace&&event.target!==pressedSpace.control&&!neutralFocus(event.target))pressedSpace=null;
   },true);
   // Escape belongs to the modal drawer even if its first focus attempt ran
   // before the formerly hidden surface had a rendered box. Catch it before
