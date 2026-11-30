@@ -1,6 +1,6 @@
-# Football Architect — current architecture and naming
+# Football Conductor — current architecture and naming
 
-**Living baseline:** `main@f9b595636d02d4a1ebfdbd967e1a97c18f2dd41d` (2026-11-06). [Document index](../README.md). Football Architect implements a generated multilingual UI and a D1/Cloudflare Worker backend, but not a finished manager career or automatically verified hosted Production.
+**Living baseline:** `main@f9b595636d02d4a1ebfdbd967e1a97c18f2dd41d` (2026-11-06). [Document index](../README.md). Football Conductor implements a generated multilingual UI and a D1/Cloudflare Worker backend, but not a finished manager career or automatically verified hosted Production.
 
 ## Components and authority
 

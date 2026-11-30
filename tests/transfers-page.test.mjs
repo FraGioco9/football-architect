@@ -15,7 +15,7 @@ test('Transfers route, generator and public artifact are canonical',()=>{
  const gen=read('tools/generate-app-pages.mjs');
  assert.match(gen,/writeOutput\("transfers\/index\.html",html\)/);
  const html=read('transfers/index.html');
- assert.match(html,/<title>Transfers — Football Architect<\/title>/);
+ assert.match(html,/<title>Transfers — Football Conductor<\/title>/);
  assert.match(html,/id="transfers-filters"/);
  assert.match(html,/id="transfers-rows"/);
  assert.match(html,/src="\/assets\/transfers-page\.mjs"/);

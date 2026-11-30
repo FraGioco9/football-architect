@@ -1,7 +1,7 @@
 # Division SVG Specification
 
 Status: Approved — DIV-SVG-01–20
-Project: Football Architect
+Project: Football Conductor
 Scope: Division identity artwork for 16 divisions
 
 ## Approved decisions

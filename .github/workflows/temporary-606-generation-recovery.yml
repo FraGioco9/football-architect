@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d8dcec5d94bc6be5a5de71180da90f2514363efb
+          ref: 142a8ae48daf34699e71f366eae857d5f9afde76
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -19,7 +19,7 @@ jobs:
       - name: Run canonical generator on immutable PR source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = d8dcec5d94bc6be5a5de71180da90f2514363efb
+          test "$(git rev-parse HEAD)" = 142a8ae48daf34699e71f366eae857d5f9afde76
           node tools/generate-app-pages.mjs
           node tools/generate-app-pages.mjs --check
           git diff --check
@@ -57,4 +57,4 @@ jobs:
               if lines: print('FCAUDIT '+json.dumps({'path':path,'lines':lines},separators=(',',':')))
           PY
       - name: Narrow branding and titles verification
-        run: node --test tests/branding.test.mjs tests/page-titles-540.test.mjs tests/landing.test.mjs tests/guide.test.mjs tests/app-home.test.mjs tests/admin-page.test.mjs tests/nav-01-sidebar.test.mjs tests/competition-history.test.mjs
+        run: node --test tests/branding.test.mjs tests/page-titles-540.test.mjs tests/landing.test.mjs tests/guide.test.mjs tests/app-home.test.mjs tests/admin-page.test.mjs tests/nav-01-sidebar.test.mjs tests/competition-history.test.mjs tests/transfers-page.test.mjs tests/world-divisions.test.mjs tests/world-history-page.test.mjs tests/dev-preview-02d-security.test.mjs

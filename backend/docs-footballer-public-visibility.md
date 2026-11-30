@@ -1,4 +1,4 @@
-# Football Architect — Public footballer JSON contract (proposal / DRAFT)
+# Football Conductor — Public footballer JSON contract (proposal / DRAFT)
 
 This contract covers **fictional footballers**, not registered Player accounts.
 
