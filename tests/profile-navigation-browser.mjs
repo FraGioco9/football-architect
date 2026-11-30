@@ -414,9 +414,13 @@ try{
   assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
   assert.notEqual(await menu.evaluate(n=>getComputedStyle(n).outlineStyle),'none','Keyboard focus must remain visible');
   await page.keyboard.press('Enter');await drawer.waitFor({state:'visible'});
-  assert.equal(await close.evaluate(n=>document.activeElement===n),true);
+  // Visibility may precede post-paint focus recovery in WebKit. Require
+  // real focus on Close, never a synthetic focus() in the test itself.
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#shell-sidebar .shell-close'));
   assert.notEqual(await close.evaluate(n=>getComputedStyle(n).outlineStyle),'none');
   await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+  assert.equal(await menu.evaluate(n=>document.activeElement===n),true);
+  assert.notEqual(await menu.evaluate(n=>getComputedStyle(n).outlineStyle),'none');
  }finally{await touchDrawer.close()}
  // Mobile cross-page navigation retains the drawer while the new document
  // is pending; same-page clicks do not reload the document.

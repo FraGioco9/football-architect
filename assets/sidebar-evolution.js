@@ -20,26 +20,35 @@ if(document.getElementById('shell-menu')){
    if(event.key!=='Escape'||!sidebar.hasAttribute('data-open')||!close)return;
    event.preventDefault();event.stopPropagation();
    document.documentElement.removeAttribute('data-shell-pointer-focus');
+   document.documentElement.setAttribute('data-shell-keyboard-focus','');
    close.click();menu.focus({preventScroll:true});
   },true);
-  const ensureDrawerFocus=()=>{
-   if(!sidebar.contains(document.activeElement))close?.focus({preventScroll:true});
+  // WebKit can reject initial focus while inert/visibility updates are
+  // committed. Explicitly include Close in the tab order and recover focus
+  // after paint without stealing an in-drawer Tab move.
+  if(close)close.tabIndex=0;
+  const ensureDrawerFocus=(initial=false)=>{
+   if(!sidebar.hasAttribute('data-open')||!close||document.activeElement===close)return;
+   if(initial||!sidebar.contains(document.activeElement))close.focus({preventScroll:true});
   };
   let firstFrame=0,secondFrame=0;
   const cancelEntrance=()=>{cancelAnimationFrame(firstFrame);cancelAnimationFrame(secondFrame);};
   const syncMotion=()=>{
    cancelEntrance();
    if(!sidebar.hasAttribute('data-open')){sidebar.removeAttribute('data-drawer-entered');return;}
-   if(reducedMotion.matches){
-    sidebar.setAttribute('data-drawer-entered','');
-    sidebar.getBoundingClientRect();ensureDrawerFocus();return;
-   }
-   sidebar.removeAttribute('data-drawer-entered');
-   // Force the revealed off-screen geometry to resolve before the next paint.
-   sidebar.getBoundingClientRect();ensureDrawerFocus();
+   const immediate=reducedMotion.matches;
+   sidebar.toggleAttribute('data-drawer-entered',immediate);
+   // Even reduced-motion openings need post-render focus recovery;
+   // only the slide itself is skipped.
+   sidebar.getBoundingClientRect();ensureDrawerFocus(root.hasAttribute('data-shell-keyboard-focus'));
    firstFrame=requestAnimationFrame(()=>{
+    if(!sidebar.hasAttribute('data-open'))return;
+    if(immediate)ensureDrawerFocus();
     secondFrame=requestAnimationFrame(()=>{
-     if(sidebar.hasAttribute('data-open')){sidebar.setAttribute('data-drawer-entered','');ensureDrawerFocus();}
+     if(sidebar.hasAttribute('data-open')){
+      sidebar.setAttribute('data-drawer-entered','');
+      sidebar.getBoundingClientRect();ensureDrawerFocus();
+     }
     });
    });
   };
@@ -52,9 +61,13 @@ if(document.getElementById('shell-menu')){
   });
  }
  const root=document.documentElement;
- document.addEventListener('pointerdown',()=>root.setAttribute('data-shell-pointer-focus',''),true);
+ document.addEventListener('pointerdown',()=>{
+  root.setAttribute('data-shell-pointer-focus','');root.removeAttribute('data-shell-keyboard-focus');
+ },true);
  document.addEventListener('keydown',event=>{
-  if(!['Shift','Control','Alt','Meta'].includes(event.key))root.removeAttribute('data-shell-pointer-focus');
+  if(!['Shift','Control','Alt','Meta'].includes(event.key)){
+   root.removeAttribute('data-shell-pointer-focus');root.setAttribute('data-shell-keyboard-focus','');
+  }
  },true);
 }
 const historyChildren=nav.querySelector('#nav01-children');
