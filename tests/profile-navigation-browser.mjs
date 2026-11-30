@@ -337,6 +337,27 @@ try{
    checks++;
   }
  }finally{await clubHover.close()}
+ // Mobile cross-page navigation retains the drawer while the new document
+ // is pending; same-page clicks do not reload the document.
+ const drawerNavigation=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const page=await drawerNavigation.newPage();
+  let unblock,requestSeen;
+  const gate=new Promise(r=>unblock=r),seen=new Promise(r=>requestSeen=r);
+  await page.route('**/settings',async route=>{requestSeen();await gate;await route.continue()});
+  await page.goto('http://app.localhost:2000/dashboard');
+  await page.locator('#shell-menu').click();
+  try{
+   await page.locator('#app-nav-settings').click({noWaitAfter:true});await seen;
+   assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),'');
+   assert.equal(await page.locator('.fa-shell-workspace').evaluate(n=>n.inert),true);
+  }finally{unblock()}
+  await page.waitForURL('**/settings');
+  await page.locator('#shell-menu').click();
+  await page.locator('#app-nav-settings').click();
+  assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null);
+  checks++;
+ }finally{await drawerNavigation.close()}
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const page=await publicProfiles.newPage(),requests=[];

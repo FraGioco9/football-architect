@@ -28,6 +28,14 @@
   try{if(mode==='Default')sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify({mode,distinct,team}))}catch{}
   window.dispatchEvent(new Event('fa:navigation-change'));
  }
+ // Restore the local preview palette before the browser reaches the body.
+ const root=document.documentElement;
+ const club=clubMode()?byId.get(team):null;
+ if(club&&[club.primaryColor,club.secondaryColor].every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c))){
+  root.setAttribute('data-preview-club-colors','');
+  root.style.setProperty('--club-primary',club.primaryColor);
+  root.style.setProperty('--club-secondary',club.secondaryColor);
+ }
  window.faNavigationPreview={
   reset(){change('Default',false,defaultTeam)},
   current(){

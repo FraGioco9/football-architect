@@ -59,10 +59,12 @@ html[data-theme="light"] .nav01-children a:not(.is-active):not([aria-current]):n
 @media(max-width:420px){.fa-shell-primary{grid-template-columns:26px 36px;gap:2px;flex-basis:64px}}
 /* Keep shared search/date foregrounds readable: two approved crest colours
    tint the theme's neutral surface without replacing its text palette. */
+html[data-preview-club-colors] .fa-shell-topbar,
 html .fa-shell-topbar[data-club-colors]{
  background:linear-gradient(110deg,color-mix(in srgb,var(--club-primary) 16%,var(--surface)),color-mix(in srgb,var(--club-secondary) 28%,var(--surface)));
  border-bottom-color:color-mix(in srgb,var(--club-secondary) 42%,var(--border))
 }
+html[data-theme="light"][data-preview-club-colors] .fa-shell-topbar,
 html[data-theme="light"] .fa-shell-topbar[data-club-colors]{
  background:linear-gradient(110deg,color-mix(in srgb,var(--club-primary) 14%,var(--surface)),color-mix(in srgb,var(--club-secondary) 12%,var(--surface)));
  border-bottom-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))
@@ -70,10 +72,12 @@ html[data-theme="light"] .fa-shell-topbar[data-club-colors]{
 
 /* The managed club palette covers both persistent shell surfaces and the mobile drawer.
    Keep the same text palette and neutral body; only the chrome is personalized. */
+html[data-preview-club-colors] .fa-shell-sidebar,
 html .fa-shell-sidebar[data-club-colors]{
  background:linear-gradient(165deg,color-mix(in srgb,var(--club-primary) 16%,var(--surface)),color-mix(in srgb,var(--club-secondary) 28%,var(--surface)));
  border-right-color:color-mix(in srgb,var(--club-secondary) 42%,var(--border))
 }
+html[data-theme="light"][data-preview-club-colors] .fa-shell-sidebar,
 html[data-theme="light"] .fa-shell-sidebar[data-club-colors]{
  background:linear-gradient(165deg,color-mix(in srgb,var(--club-primary) 14%,var(--surface)),color-mix(in srgb,var(--club-secondary) 12%,var(--surface)));
  border-right-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))
@@ -107,3 +111,6 @@ html .fa-shell-topbar[data-club-colors] .fa-shell-link{color:var(--text)!importa
 /* Account and Sign in share one stable hit target; avoid native tap flashes. */
 .fa-shell-primary #app-nav-profile{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .fa-shell-primary #app-nav-profile[aria-busy=true]{cursor:progress}
+
+/* Avoid the platform tap highlight flashing over custom navigation states. */
+.fa-shell-sidebar :is(a,button){-webkit-tap-highlight-color:transparent}

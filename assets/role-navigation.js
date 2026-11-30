@@ -24,7 +24,15 @@
  menu.onclick=()=>drawer(true);close.onclick=backdrop.onclick=()=>drawer(false);
  phone.addEventListener('change',()=>{drawer(false);paint()});
  window.addEventListener('pageshow',()=>{drawer(false);paint()});
- sidebar.addEventListener('click',e=>{if(e.target.closest('a[href]')&&phone.matches)drawer(false)});
+ // Keep the drawer visible until a cross-document navigation commits.
+ // Closing it on click exposes the old page while its replacement is loading.
+ sidebar.addEventListener('click',e=>{
+  const link=e.target.closest('a[href]');
+  if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||link.target&&link.target!=='_self'||link.hasAttribute('download'))return;
+  const target=new URL(link.href,location.href);
+  if(target.href===location.href&&!target.hash){e.preventDefault();if(phone.matches)drawer(false);return}
+  if(phone.matches&&target.origin===location.origin&&target.pathname===location.pathname&&target.search===location.search&&target.hash)drawer(false);
+ });
  sidebar.addEventListener('keydown',e=>{
   if(!sidebar.hasAttribute('data-open'))return;
   if(e.key==='Escape'){e.preventDefault();drawer(false);return}
@@ -100,6 +108,6 @@
    account?.before(wallet);
   }
  }
- drawer(false);paint();window.addEventListener('fa:navigation-change',paint);
+ drawer(false);paint();doc.documentElement.removeAttribute('data-preview-club-colors');doc.documentElement.style.removeProperty('--club-primary');doc.documentElement.style.removeProperty('--club-secondary');window.addEventListener('fa:navigation-change',paint);
  new MutationObserver(paint).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
 })();

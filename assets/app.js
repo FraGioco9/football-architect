@@ -1862,7 +1862,7 @@
     if (divisions) divisions.hidden = current !== "divisions" && current !== "clubs" && current !== "players" && current !== "matches";
     for (const [view, link] of Object.entries(links)) {
       if (!link) continue;
-      const selected = current === view;
+      const selected = current === view && (view !== "dashboard" || !document.getElementById("shell-sidebar") || /^\/dashboard\/?$/.test(window.location.pathname));
       link.classList.toggle("is-active", selected);
       if (selected) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
