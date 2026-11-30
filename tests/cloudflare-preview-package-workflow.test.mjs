@@ -68,13 +68,13 @@ for(const name of repositoryWorkflows){
  });
 }
 
-test('manual release choice defaults to the app host and independently validates the selected exact origin',()=>{
+test('manual release fixes the app origin with no dispatch choice and independently validates it',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/manual-cloudflare-dev-preview.yml',import.meta.url),'utf8');
- assert.ok(workflow.includes('default: https://app.preview.footballconductor.com'));
- assert.ok(workflow.includes('- https://app.preview.footballconductor.com'));
+ assert.deepEqual([...workflow.split('\npermissions:')[0].matchAll(/^      ([a-z_]+):$/gm)].map(match=>match[1]),['expected_sha']);
+ assert.doesNotMatch(workflow,/\bpreview_origin\b/);
  assert.ok(!workflow.includes('https://preview.football-architect.workers.dev'));
  assert.ok(workflow.includes('c.workers_dev!==false||c.preview_urls!==false'));
- assert.equal(workflow.split('PREVIEW_ORIGIN: ${{ inputs.preview_origin }}').length-1,2);
+ assert.equal(workflow.split('PREVIEW_ORIGIN: https://app.preview.footballconductor.com').length-1,2);
  assert.ok(workflow.includes('--origin "$PREVIEW_ORIGIN"'));
  assert.ok(workflow.includes("if(process.env.PREVIEW_ORIGIN!=='https://app.preview.footballconductor.com')throw Error('Unapproved Preview origin')"));
  const guard=workflow.split('\n').find(line=>line.trimStart().startsWith('[[ "$PREVIEW_ORIGIN"'));
