@@ -2,7 +2,7 @@
 
 **Official Preview URL:** https://preview.football-architect.workers.dev
 
-**Sole manual release workflow:** [Manual Cloudflare DEV Preview](https://github.com/FraGioco9/football-architect/actions/workflows/manual-cloudflare-dev-preview.yml). The former Manual Vercel Preview workflow has been retired; historical Vercel Preview URLs are not official application entry points.
+**Sole manual release workflow:** [Manual Cloudflare DEV Preview](https://github.com/FraGioco9/football-conductor/actions/workflows/manual-cloudflare-dev-preview.yml). The former Manual Vercel Preview workflow has been retired; historical Vercel Preview URLs are not official application entry points.
 
 ## Immutable nonproduction boundary
 
@@ -33,3 +33,11 @@ The legacy Vercel Preview alias and redundant Worker `football-architect-preview
 ## Repository rename compatibility (issue #864)
 
 The manual publication and Debug manifest workflows accept only the two exact repository names `FraGioco9/football-architect` and `FraGioco9/football-conductor`, both tied to the immutable GitHub repository ID `1405554413`. Existing event, owner, main ref, exact-SHA and Preview target checks remain in force. This prepares a future separately authorized rename; it does not change the canonical Preview origin, Worker, D1, secrets, or deployment authorization. GitHub redirects and external integration permissions still require post-rename verification. Do not reuse the old repository name for a different repository.
+
+## Approved custom-domain readiness (issue #864)
+
+The owner approved `footballconductor.com` (future public site), `app.footballconductor.com` (future Production app) and `preview.footballconductor.com` (DEV Preview). No domain is activated by merging this code. The currently published Preview URL remains https://preview.football-architect.workers.dev until separately approved cutover.
+
+The manual workflow now requires the exact `preview_origin` choice (legacy default), validated at packaging and independently before deployment. Both choices target the same existing Worker `preview`, D1 UUID, asset binding and single hourly cron. Do not select the custom origin before the custom-domain/TLS routing, rollback plan and release authorization are confirmed. No new Worker, production D1, or automatic DNS mutation is included. The local shared bridge accepts either explicit origin, subject to its existing environment handshake; default local development is unchanged.
+
+At cutover, the Worker accepts exactly one configured `PLAYER_ORIGIN`; no cross-host session sharing, credential forwarding or mutation redirects. The legacy host fails closed once the configured origin switches. A separately reviewed legacy public-link redirect policy may be added later; outstanding account tokens/links and sessions require planned handling and reauthentication. Preserve provider credentials and verify real delivery only with separate approval. Roll back the exact Worker version and legacy origin if smoke or security checks fail; do not restore or mutate D1 as part of hostname rollback. Production remains a separate release and environment.

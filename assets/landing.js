@@ -210,7 +210,7 @@
   const preview = [...document.querySelectorAll('a.cta-primary')][0];
   if (preview && document.documentElement.dataset.faDevAppOrigin) {
     preview.href = document.documentElement.dataset.faDevAppOrigin + "/dashboard";
-  } else if (preview && previewHost.startsWith("app.")) {
+  } else if (preview && (previewHost.startsWith("app.") || previewHost === "preview.footballconductor.com")) {
     preview.href = "/dashboard";
   } else if (preview && previewHost && !/^(?:localhost|::1)$/.test(previewHost) &&
       !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(previewHost) &&

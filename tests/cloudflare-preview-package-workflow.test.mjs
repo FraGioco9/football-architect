@@ -67,3 +67,18 @@ for(const name of repositoryWorkflows){
   }
  });
 }
+
+test('manual release choice keeps legacy default and independently validates the selected exact origin',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/manual-cloudflare-dev-preview.yml',import.meta.url),'utf8');
+ assert.ok(workflow.includes('default: https://preview.football-architect.workers.dev'));
+ for(const origin of ['https://preview.football-architect.workers.dev','https://preview.footballconductor.com'])assert.ok(workflow.includes('- '+origin));
+ assert.equal(workflow.split('PREVIEW_ORIGIN: ${{ inputs.preview_origin }}').length-1,2);
+ assert.ok(workflow.includes('--origin "$PREVIEW_ORIGIN"'));
+ assert.ok(workflow.includes("if(!['https://preview.football-architect.workers.dev','https://preview.footballconductor.com'].includes(process.env.PREVIEW_ORIGIN))throw Error('Unapproved Preview origin')"));
+ const guard=workflow.split('\n').find(line=>line.trimStart().startsWith('[[ "$PREVIEW_ORIGIN"'));
+ assert.ok(guard);
+ if(process.platform!=='win32')for(const [origin,status] of [['https://preview.football-architect.workers.dev',0],['https://preview.footballconductor.com',0],['https://preview.footballconductor.com/',1],['https://preview.footballconductor.com.evil.invalid',1],['https://app.footballconductor.com',1],['',1]]){
+  const run=spawnSync('bash',['-c','set -euo pipefail\n'+guard],{env:{...process.env,PREVIEW_ORIGIN:origin}});
+  assert.equal(run.status,status,origin);
+ }
+});
