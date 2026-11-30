@@ -1,3 +1,4 @@
+import {createNativeCarryContactObserver} from './native-carry-contact-events.mjs';
 import {attackDirection,nativeHalfFormationReady} from './match-directions.mjs';
 import {createNativeRestartMask,nativeRestartAllowed,planNativeGroundRestartImpulse,nativeGroundRestartContactReady} from './native-restart-policy.mjs';
 // ME-01: isolated, deterministic 3D physics core. No browser, HTTP, D1 or football-world dependencies.
@@ -725,8 +726,8 @@ export function createEngine(RAPIER, input = {}, {
   const shoeBridge=diagnosticPlayerFootContactsEnabled?
     createPrivateRapierFootContactBridge(RAPIER,world,ballCollider,stagedShoes,
      {...(sharedContactQueue?{sharedQueue:sharedContactQueue}:{}),
-      ...(pairedShoeBridge?{nativeCarryStride:true}:{}),
-      ...(pairedShoeBridge&&isolatedCarry&&smallSided.id==='carry-solo'?{
+      ...(pairedShoeBridge?{nativeCarryStride:true,currentCarryCycle:!diagnosticNativeFixedCarryResearchEnabled}:{}),
+      ...(pairedShoeBridge&&smallSided.id==='carry-solo'?{
        pairedCarryReadoutId:smallSided.side+'-10',
        soloShoeWidthScale:diagnosticSoloShoeWidthScale,
        soloShoeLengthScale:diagnosticSoloShoeLengthScale,
@@ -905,6 +906,7 @@ export function createEngine(RAPIER, input = {}, {
     const a=body.angvel();
     return Object.freeze({x:a.x,y:a.y,z:a.z});
   }
+  const carryContactObserver=pairedShoeBridge&&actionExecutor?createNativeCarryContactObserver():null;
   if(nativeMatchReferee)nativeMatchReferee.observe({physics:snapshot(),
     playerFrame:{tick:0,players:stagedShoes},foot:shoeBridge.snapshot(),solver:null});
   function step(playerFrame,restartPlacement=null) {
@@ -1054,6 +1056,13 @@ export function createEngine(RAPIER, input = {}, {
       suppressPhysicalBodyContact:smallBodyGuard?.snapshot()
        .lowerLegBallContacts.length>0||(smallBodyGuard?.snapshot().headBallContacts?.length??0)>0||(smallBodyGuard?.snapshot().aerialControlContacts?.length??0)>0||keeperDives.some(controller=>controller.snapshot().contact===true||controller.snapshot().catchState?.active===true||controller.snapshot().distribution?.tick===tick||controller.snapshot().boundedRelease?.tick===tick)
     });
+    if(carryContactObserver){
+     const reception=actionExecutor.latestReceptionSnapshot();
+     carryContactObserver.observe({physicsTick:tick,nativePairedFootEvidence:shoeBridge.snapshot().nativePairedFeet,
+      nativeActionContactSolver:shoeBridge.solver(),smallSidedMovementDecisions:playerFrame.smallSidedMovementDecisions,
+      smallSidedNativeBodyGuard:smallBodyGuard?.snapshot(),action:actionExecutor.actionSnapshot(),
+      blocked:restarting||reception?.tick===tick&&reception.actualPhysicsImpulseApplied===true||keeperSnapshots().some(k=>k.contact||k.catchState?.active||k.distribution?.tick===tick||k.boundedRelease?.tick===tick)});
+    }
     if(collectiveObserver){
      const shoe=shoeBridge.snapshot(),physical=smallBodyGuard.snapshot();
      const handStarts=hands.filter(x=>x.contactStarted).map(x=>x.keeperId);
@@ -1062,6 +1071,7 @@ export function createEngine(RAPIER, input = {}, {
       bodyStarts:[...physical.lowerLegBallStarts,...(physical.headBallStarts??[]),...(physical.aerialControlStarts??[]),...handStarts],bodyActive:[...physical.lowerLegBallContacts,...(physical.headBallContacts??[]),...(physical.aerialControlContacts??[]),...handContacts],
       ...(nativeAerialEnabled?{headStarts:physical.headBallStarts,headActive:physical.headBallContacts,aerialControlStarts:physical.aerialControlStarts,aerialControlActive:physical.aerialControlContacts}:{}),
       otherSurfaceContact:physical.lowerLegBallContacts.length>0||handContacts.length>0||hands.some(k=>k.distribution?.tick===tick||k.boundedRelease?.tick===tick),exclusiveShoeStart:hasExclusiveNativeShoeStart(shoe,shoe.started[0]),
+      nativeCarryContactEvents:carryContactObserver?.snapshot()??[],nativePairedFeet:shoe.nativePairedFeet,
       action:actionExecutor?.actionSnapshot()??null,shoulderPlans:Object.values(playerFrame.nativeShoulders??{}),torsoPairs:physical.nativeOpposingTorsoPairs,bodies:physical.bodies,beforeBallVelocity:preStepBall.velocity,afterSolverVelocity:collectiveSolverVelocity,keeperStates:hands,attackPolarity:nativeAttackPolarity});
     }
     if(duelTransition){
@@ -1254,6 +1264,7 @@ export function createEngine(RAPIER, input = {}, {
    for(const controller of keeperDives)controller.clearForDeadBall(tick);
    collectiveObserver.clearForDeadBall(tick);
    actionExecutor.clearForDeadBall(tick);
+   carryContactObserver?.clear();
    curledShotFlight=false;
   }
   // Exact physical half boundary, not a fabricated B05 goal/out event.
@@ -1547,7 +1558,8 @@ export function createEngine(RAPIER, input = {}, {
     ...(shoeBridge?{
       footContactSnapshot:()=>shoeBridge.snapshot(),
       footContactTimelineSnapshot:()=>shoeBridge.timeline(),
-      footContactSolverSnapshot:()=>shoeBridge.solver()
+      footContactSolverSnapshot:()=>shoeBridge.solver(),
+      ...(carryContactObserver?{nativeCarryContactEventsSnapshot:()=>carryContactObserver.snapshot()}:{})
     }:{}),
     ...(sharedContactQueue?{
       sharedNativeContactSnapshot:()=>{

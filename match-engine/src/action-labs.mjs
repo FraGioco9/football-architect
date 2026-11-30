@@ -1,3 +1,5 @@
+import {observeSolverCarryTouch,observedCarryPhase,carryPhaseLabel} from './native-carry-contact-events.mjs';
+export {observeSolverCarryTouch};
 import {observeNativeAerialDuel} from './small-sided-native-body-guard.mjs';
 import {createDribbleShieldObserver,planDribbleDefender,resolveDuelActors} from './isolated-dribble-touches.mjs';
 import {observeNativeShotBlock} from './defensive-intervention-selection.mjs';
@@ -82,6 +84,7 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
    latest=Object.freeze({
     tick:physics.tick,ball:physics.ball,players:frame.players,starts:foot.started,action,
     contactEvidence:physics.tick>0?Object.freeze({foot,solver:engine.footContactSolverSnapshot()}):null,
+    nativeCarryContactEvents:engine.nativeCarryContactEventsSnapshot(),
     control:engine.collectiveControlSnapshot(),keepers,reception:engine.latestLabReceptionSnapshot(),
     body:engine.smallSidedBodyGuardSnapshot(),decisions:frame.smallSidedMovementDecisions,
     activeIds:fixture.activeIds,phase,playedTicks,
@@ -126,7 +129,7 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
    phase='dead-ball-placed-awaiting-native-take';
    latest=Object.freeze({...latest,ball:engine.snapshot().ball,
     control:engine.collectiveControlSnapshot(),keepers:engine.nativeKeeperSnapshots(),
-    action:null,starts:Object.freeze([]),contactEvidence:null,reception:null,phase,
+    action:null,starts:Object.freeze([]),contactEvidence:null,nativeCarryContactEvents:Object.freeze([]),reception:null,phase,
     clock:Object.freeze({...latest.clock,phase}),referee,timeline,
     provisionalScore:timeline.provisionalScore,physicalRestart:placement,
     pendingRestart:event.restart});
@@ -139,7 +142,7 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
    phase='dead-ball-placed-awaiting-native-take';
    latest=Object.freeze({...latest,ball:engine.snapshot().ball,
     control:engine.collectiveControlSnapshot(),keepers:engine.nativeKeeperSnapshots(),
-    action:null,starts:Object.freeze([]),contactEvidence:null,reception:null,phase,
+    action:null,starts:Object.freeze([]),contactEvidence:null,nativeCarryContactEvents:Object.freeze([]),reception:null,phase,
     clock:Object.freeze({...latest.clock,phase}),referee:engine.nativeMatchRefereeSnapshot(),timeline,
     physicalRestart:placement,pendingRestart:null,attackPolarity:engine.nativeAttackPolaritySnapshot()});
    return latest;
@@ -168,7 +171,7 @@ export function resolveInlineActionLabOptions(id,{archiveMode=false,duelTacklePr
  const aerial=AERIAL_LAB_SCENARIOS.some(s=>s.id===id);
  const collectiveApproaches=aerial||(!archiveMode&&supportsNativeOpenPlay(id)&&id!=='keeper-1v1'&&duelTackleProfile==='mixed');
  return Object.freeze({
-  bodyGuardEnabled:!['carry-solo','pass-pair','cross-pair','shot-solo'].includes(id),
+  bodyGuardEnabled:collectiveApproaches||!['carry-solo','pass-pair','cross-pair','shot-solo'].includes(id),
   collectiveApproaches,
   keeperSingleShot:!archiveMode&&id==='keeper-1v1',
   directedDribble:!archiveMode&&id==='dribble-1v1'&&!collectiveApproaches,
@@ -234,9 +237,10 @@ export function createControlledActionLab(RAPIER,id,{
  if((soloCarryLockedPhase!==null&&(
     !SOLO_CARRY_PHASES.includes(soloCarryLockedPhase)||
     id!=='carry-solo'||
-    !(intentDrivenSoloCarry||nativeFixedCarryResearch)))||
+    !(intentDrivenSoloCarry||nativeFixedCarryResearch||carryRunwayStart&&!historicalCarryPhysics)))||
     (soloCarryPlayerAttributes!==null&&soloCarryLockedPhase===null))
   throw new TypeError('Fixed Carry phase is available only in intentional solo DEV LAB');
+ const sharedLockedCarry=soloCarryLockedPhase!==null&&!intentDrivenSoloCarry&&!nativeFixedCarryResearch;
  const selectedCarryAttributes=soloCarryLockedPhase===null?null:
   soloCarryPlayerAttributes===null?uniformSoloCarryAttributes(50):
    validateSoloCarryAttributes(soloCarryPlayerAttributes);
@@ -478,7 +482,7 @@ export function createControlledActionLab(RAPIER,id,{
  let intentCarryImpulseCount=0;
  const soloReadout=soloCarryLockedPhase===null?null:{
   // Read-only authenticated native action timeline; NOT solver collision forces.
-  nativeTouchTicks:[],nativeAddedImpulseSumNs:0,
+  nativeTouchTicks:[],nativeAddedImpulseSumNs:0,effectiveTouchTicks:[],solverOnlyTouches:0,
   ballStartX:engine.snapshot().ball.position.x,playerPrev:null,playerPrevV:null,
   playerPathM:0,ballPathM:0,lastBall:null,speedSum:0,gapSum:0,
   peakPlayerSpeedMps:0,peakBallSpeedMps:0,peakAccelerationMps2:0,
@@ -533,6 +537,8 @@ export function createControlledActionLab(RAPIER,id,{
  const baseFootworkObserver=basicFootwork?
   createBasicReceiveDribbleObserverB04({side:selectedControlSide,kind:id}):null;
  const collectiveCounts=collectiveApproaches?{carry:0,pass:0,shot:0,tackle:0,interception:0,save:0,other:0}:null;
+ // Keep applied action counts separate from effective native touches.
+ let collectiveSolverCarryTouches=0;
  let headerAudit=null,headerCrossAudit=null,aerialControlAudit=null,aerialDuelAudit=null,loftedPassAudit=null,volleyAudit=null,highClaimAudit=null;
  let priorRecordedBallVelocity=null;
  function record(physics,playerFrame){
@@ -564,18 +570,27 @@ export function createControlledActionLab(RAPIER,id,{
    else if(action?.action==='carry'&&interceptionAudit.phase==='intercepted')interceptionAudit=Object.freeze({...interceptionAudit,phase:'collected',carryTick:physics.tick});
    else if(interceptionAudit.phase==='flight'&&starts.includes(shotSide+'-9'))interceptionAudit=Object.freeze({...interceptionAudit,phase:'received',recipientTick:physics.tick});
   }
-  if((intentDrivenSoloCarry||nativeFixedCarryResearch)&&
+  if((intentDrivenSoloCarry||nativeFixedCarryResearch||sharedLockedCarry)&&
      action?.action==='carry'&&
      action.actualPhysicsImpulseApplied===true){
    intentCarryImpulseCount++;
-   if(nativeFixedCarryResearch&&action.nativeShoeContactVerified===true&&
+   if((nativeFixedCarryResearch||sharedLockedCarry)&&action.nativeShoeContactVerified===true&&
       foot.nativeSoloFeet?.exclusivePhysicalStart===true){
     soloReadout.nativeTouchTicks.push(physics.tick);
     soloReadout.nativeAddedImpulseSumNs+=Math.hypot(
      action.impulseNs.x,action.impulseNs.y,action.impulseNs.z);
    }
   }
+  const nativeActionContactSolver=physics.tick>0?engine.footContactSolverSnapshot():null;
+  const nativeCarryContactEvents=engine.nativeCarryContactEventsSnapshot?.()??null;
+  if(collectiveCounts&&physics.tick>0)
+   collectiveSolverCarryTouches+=(nativeCarryContactEvents??[]).filter(e=>e.tick===physics.tick&&e.kind==='carry'&&e.source==='native-solver-contact'&&e.additionalImpulseApplied===false).length;
   if(soloReadout&&physics.tick>0){
+   const id=shotSide+'-10';
+   const solverTouch=nativeCarryContactEvents?.find(e=>e.id===id)??null;
+   if(solverTouch)soloReadout.solverOnlyTouches++;
+   if(solverTouch||action?.playerId===id&&action.action==='carry'&&action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true)
+    soloReadout.effectiveTouchTicks.push(physics.tick);
    const actor=playerFrame.players.find(p=>p.id===shotSide+'-10');
    const position=physics.ball.position,velocity=physics.ball.velocity;
    const speed=Math.hypot(actor.vx,actor.vy);
@@ -634,6 +649,10 @@ export function createControlledActionLab(RAPIER,id,{
    lateMeanSpeedMps:soloReadout.lateSpeedSampleTicks?
     soloReadout.lateSpeedSum/soloReadout.lateSpeedSampleTicks:0,
    appliedCarryImpulses:intentCarryImpulseCount,
+   effectiveCarryTouches:soloReadout.effectiveTouchTicks.length,
+   solverOnlyCarryTouches:soloReadout.solverOnlyTouches,
+   meanEffectiveTouchGapS:soloReadout.effectiveTouchTicks.length>1?
+    (soloReadout.effectiveTouchTicks.at(-1)-soloReadout.effectiveTouchTicks[0])/(60*(soloReadout.effectiveTouchTicks.length-1)):null,
    // Isolate recent native impulse cadence from the cumulative source count.
    // N·s reflects only the additional action, not all Rapier solver forces.
    nativeConfirmedImpulseCount:soloReadout.nativeTouchTicks.length,
@@ -1087,9 +1106,10 @@ export function createControlledActionLab(RAPIER,id,{
    starts,action,evidence,decisionEvidence,contactContinuity,
    physicalRejectionAudit:engine.physicalRejectionAuditSnapshot?.()??null,
    nativePairedFootEvidence:foot.nativePairedFeet??null,
+   nativeActionContactSolver,nativeCarryContactEvents,
    ...(collectiveControl?{contactEvidence:physics.tick>0?Object.freeze({foot,solver:engine.footContactSolverSnapshot()}):null}:{}),
    ...(aerialLab?{headerAudit,headerCrossAudit,aerialControlAudit,aerialDuelAudit,loftedPassAudit,volleyAudit,highClaimAudit}:{}),
-   ...(collectiveControl?{collectiveControl,collectiveCounts:Object.freeze({...collectiveCounts}),nativeKeeperStates:engine.nativeKeeperSnapshots()}:{}),
+   ...(collectiveControl?{collectiveControl,collectiveCounts:Object.freeze({...collectiveCounts}),collectiveEffectiveCarryTouches:collectiveCounts.carry+collectiveSolverCarryTouches,collectiveSolverCarryTouches,nativeKeeperStates:engine.nativeKeeperSnapshots()}:{}),
     labDynamicsVersion:currentDynamics?CURRENT_LAB_DYNAMICS_VERSION:null,
     latestOrientedReception:currentDynamics?(engine.latestLabReceptionSnapshot?.()??null):null,
    ...(passPairAudit?{passPairAudit}:{}),
@@ -1114,6 +1134,7 @@ export function createControlledActionLab(RAPIER,id,{
     ...(shieldAudit?{shieldAudit}:{}),
     ...(defensivePositioning?{defensivePositioning}:{}),
     ...(directedDribble?{duelTackleProfile,duelTransition:transition,defensiveSlide:playerFrame.duelSlide??null,shoulderApproach:playerFrame.duelShoulder??null,interceptionApproach:playerFrame.duelInterception??null}:{}),
+    ...(sharedLockedCarry?{sharedLockedCarry:true,soloCarryLockedPhase,soloCarryPlayerAttributes:selectedCarryAttributes,soloCarryMeasurements}:{}),
     ...(nativeFixedCarryResearch?{
       nativeFixedCarryResearch:true,
       nativeFixedSprintLongStride,
@@ -1185,7 +1206,8 @@ export function createControlledActionLab(RAPIER,id,{
     !latest.keeperShotAudit.crossing&&!latest.keeperDive?.catchState?.active?
      {tick:prior.tick,reboundTick:latest.keeperShotAudit.reboundTick}:null,
    keeperSingleShot&&latest.keeperShotAudit?.shots===0&&!latest.keeperDive?.catchState?.active,directedDribble,
-   latest.duelTransition??null,latest.interceptionAudit??null,latest.blockAudit??null,latest.collectiveControl??null);
+   latest.duelTransition??null,latest.interceptionAudit??null,latest.blockAudit??null,latest.collectiveControl??null,
+   null,1,latest.action??null);
   const initialAfter=engine.step(frame);
    if(smallSided&&bodyGuardEnabled){
     // Only post-step original native manifolds feed the canonical mover.
@@ -1242,7 +1264,8 @@ export function createControlledActionLab(RAPIER,id,{
   controlSide:selectedControlSide,
   challengeSide:selectedChallengeSide,
   challengeScene:selectedChallengeSide?challengeScene:null,
-  snapshot,step,dispose});
+  // Read-only access to the same Rapier body, for native cycle diagnostics.
+  angularVelocity:()=>engine.angularVelocity(),snapshot,step,dispose});
 }
 const label=id=>id.replace('home-','Home #').replace('away-','Away #');
 const number=n=>Number(n).toFixed(2);
@@ -1697,4 +1720,121 @@ export function projectActiveLabDecisions(frame,focus){
    officialResult:false
   });
  }));
+}
+
+const performedActionLabels=Object.freeze({
+ carry:'Carry',pass:'Pass',cross:'Cross',shot:'Shot',shoot:'Shot',
+ clearance:'Clearance',clear:'Clearance',tackle:'Tackle',intercept:'Interception',
+ save:'Save',receive:'Reception',control:'Control'
+});
+
+// A real solver-only Carry is not a second kick. Require a current intentional
+// mover decision and an exclusive new shoe contact with measured pair force.
+// Never assign actor-specific impulse from whole-ball velocity changes.
+
+
+// The Carry runway ends only on the common referee's genuine full-ball
+// boundary event. Near-goal player/ball coordinates are never completion.
+export function carryRunwayFinished(frame){
+ return frame?.scenarioId==='carry-solo'&&!!frame.refereeEvidence?.lastEvent;
+}
+
+// Read-only current-tick projection for the modern Actions table.
+// Distinguish intentional effective touches from passive physical contacts.
+export function projectPerformedLabActions(frame,ids){
+ const tick=frame.physicsTick,events=[];
+ if(!Number.isSafeInteger(tick)||tick<=0)return Object.freeze([]);
+ const action=frame.action;
+ if(action?.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true&&
+    action.tick===tick&&ids.includes(action.playerId))
+  events.push({id:action.playerId,kind:action.nativeVolley===true?'volley':action.passTarget?.deliveryProfile==='lofted'?'lofted-pass':action.nativeExclusiveHeadStart===true?'header-'+action.action:action.nativeExclusiveAerialControlStart===true?action.surface+'-control':action.action,
+   ...(action.action==='carry'?{carryPhase:action.decisionContext?.nativeCarryTouch?.phaseProposal?.phase??action.decisionContext?.nativeCarryTouch?.carryPhase??observedCarryPhase(frame,action.playerId)}:{}),
+   label:action.nativeVolley===true?'Volley':action.passTarget?.deliveryProfile==='lofted'?(action.passTarget.loftedProfile==='switch'?'Switch of play':action.passTarget.loftedProfile==='short'?'Short lofted pass':'Lofted pass'):action.nativeExclusiveHeadStart===true?'Header · '+(performedActionLabels[action.action]??action.action):
+    action.nativeExclusiveAerialControlStart===true?(action.surface==='chest'?'Chest control':'Aerial foot control'):performedActionLabels[action.action]??action.action});
+ // First receiving contacts are actual native observations, not inferred
+ // completed passes or successful possession. They have their own actor.
+ const dives=frame.nativeKeeperStates?.length?frame.nativeKeeperStates:frame.keeperDive?[frame.keeperDive]:[];
+ for(const dive of dives){
+ if(dive?.tick===tick&&dive.started)events.push({id:dive.keeperId,kind:dive.plan?.kind==='high-claim'?'high-claim':dive.plan?.kind==='challenge'?'challenge':'dive',label:dive.plan?.kind==='high-claim'?'High claim':dive.plan?.kind==='challenge'?'Challenge':'Dive'});
+ if(dive?.tick===tick&&dive.contactStarted)events.push({id:dive.keeperId,kind:'glove-contact',label:'Glove contact'});
+ if(dive?.highHandAction?.tick===tick&&dive.highHandAction.kind==='punch'&&dive.highHandAction.actualPhysicsImpulseApplied===true)events.push({id:dive.keeperId,kind:'punch',label:'Punch'});
+ if(dive?.catchState?.confirmedTick===tick)events.push({id:dive.keeperId,kind:'catch',label:'Catch'});
+ if(dive?.tick===tick&&dive.catchState?.released)events.push({id:dive.keeperId,kind:'grip-lost',label:'Grip lost'});
+ const distribution=dive?.distribution;
+ if(distribution?.tick===tick&&distribution.appliedByRapier===true&&distribution.actualPhysicsImpulseApplied===true&&distribution.nativeGripReleased===true&&['pass','clearance'].includes(distribution.kind))
+  events.push({id:distribution.keeperId,kind:'keeper-'+distribution.kind,label:distribution.kind==='pass'?'Keeper distribution':'Keeper clearance'});
+ }
+ const keeper=frame.keeperShotAudit;
+ if(keeper?.deflection?.tick===tick)events.push({id:keeper.keeperId,kind:'deflection',label:'Deflection'});
+ if(keeper?.secondShotTick===tick){
+  const shot=events.find(e=>e.id===keeper.shooterId&&e.kind==='shot');
+  if(shot)shot.label='Rebound shot';
+ }
+ if(keeper?.reboundRecoveryTick===tick)events.push({id:keeper.shooterId,kind:'rebound-contact',label:'Rebound contact'});
+ // Actual actions are attributed to the acting player, not the starting role.
+ if(frame.nativeDribbleAudit&&!frame.nativeDribbleAudit.soloCarry){
+  for(const id of ids){
+   const observed=events.find(e=>e.id===id&&['tackle','interception','carry'].includes(e.kind));
+   if(observed?.kind==='tackle')observed.label=action.defensiveTarget?.intervention==='sliding-tackle'?'Sliding tackle contact':'Standing tackle attempt';
+   else if(observed?.kind==='interception')observed.label='Interception contact';
+   else if(observed?.kind==='carry')observed.label=carryPhaseLabel(observed.carryPhase);
+   // Passive contacts are projected once, for every LAB, below.
+  }
+  if(frame.defensiveSlide?.started&&frame.defensiveSlide.tick===tick)events.push({id:frame.defensiveSlide.actorId,kind:'sliding-tackle',label:'Sliding tackle attempt'});
+  if(frame.duelTransition?.lastShoulder?.tick===tick)events.push({id:frame.duelTransition.lastShoulder.actorId,kind:'shoulder-challenge',label:'Shoulder challenge'});
+  if(frame.shieldAudit?.retained)events.push({id:frame.shieldAudit.actorId,kind:'retained-touch',label:'Retained touch'});
+  if(action?.tick===tick&&action?.decisionContext?.isolatedDribbleTouch?.shieldingIntent){
+   const carry=events.find(e=>e.kind==='carry'&&e.id===action.playerId);if(carry)carry.label='Carry · Shielding';
+  }
+ }
+ const pass=frame.passPairAudit?.receivingContact;
+ if(pass?.realRapierShoeStart===true&&pass.contactTick===tick)
+  events.push({id:pass.receiverId,kind:'receiving-contact',
+   label:pass.cushion?'First touch':'Receiving contact'});
+ const cross=frame.crossPairAudit?.firstReceivingShoeStart;
+ if(cross?.realRapierShoeStart===true&&cross.tick===tick)
+  events.push({id:cross.recipientId,kind:'receiving-contact',
+   label:frame.crossPairAudit.receivingCushion?'First touch':'Receiving contact'});
+ // Common receiving impulse can exist without frame.action (e.g. collective play).
+ const reception=frame.latestOrientedReception;
+ if(reception?.tick===tick&&reception.actualPhysicsImpulseApplied===true&&reception.nativeExclusiveShoeStart===true&&!events.some(e=>e.id===reception.actorId&&e.kind==='receiving-contact'))
+  events.push({id:reception.actorId,kind:'receiving-contact',label:'First touch'});
+ const block=frame.blockAudit;
+ if(block?.blocked===true&&block.contactTick===tick&&ids.includes(block.actorId))
+  events.push({id:block.actorId,kind:'block',label:'Block'});
+ // Rapier paired-foot START is per shoe, including a new foot entering
+ // while the actor's other shoe remains active. Never infer a new Carry
+ // impulse from movement intent, an active contact, or a speed change.
+ // If a named physical action already accounts for the actor's contact,
+ // keep its single row. Simultaneous feet otherwise share one tick row.
+ for(const id of ids){
+  const pair=frame.nativePairedFootEvidence?.[id];
+  const shoeStart=pair?pair.started?.length>0:frame.starts?.includes(id);
+  const legStart=frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.includes(id);
+  if(!shoeStart&&!legStart)continue;
+  const represented=events.some(e=>e.id===id&&(
+   (action?.tick===tick&&action.playerId===id&&action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true)||
+   ['receiving-contact','rebound-contact','block','ball-contact'].includes(e.kind)));
+  if(!represented){
+   const carry=shoeStart&&!legStart?(Array.isArray(frame.nativeCarryContactEvents)?frame.nativeCarryContactEvents.find(e=>e.id===id&&e.tick===tick):observeSolverCarryTouch(frame,id)):null;
+   events.push(carry??{id,kind:'ball-contact',label:'Ball contact'});
+  }
+ }
+ for(const touch of frame.nativeCarryContactEvents??[]){
+  if(touch.tick===tick&&!events.some(e=>e.id===touch.id&&e.kind==='carry'))events.push(touch);
+ }
+ // A delayed solver event retains its original START phase.
+ for(let i=0;i<events.length;i++){
+  const e=events[i];if(e.kind!=='carry')continue;
+  const phase=SOLO_CARRY_PHASES.includes(e.carryPhase)?e.carryPhase:null;
+  const shielding=e.label==='Carry · Shielding';
+  events[i]={...e,carryPhase:phase,label:carryPhaseLabel(phase)+(shielding?' · Shielding':'')};
+ }
+ const keys=new Set();
+ return Object.freeze(events.filter(event=>{
+  if(!ids.includes(event.id)||typeof event.kind!=='string')return false;
+  const key=event.id+'|'+event.kind;
+  if(keys.has(key))return false;
+  keys.add(key);return true;
+ }).map(event=>Object.freeze(event)));
 }

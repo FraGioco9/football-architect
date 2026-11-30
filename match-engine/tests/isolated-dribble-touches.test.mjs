@@ -616,7 +616,7 @@ function assertCurrentNativeCarry(frame,action){
  if(d.phaseProposal){
   assert.ok(d.phaseProposal.impulseNs);
   assert.ok(Math.abs(action.impulseNs.x-d.phaseProposal.impulseNs.x)<1e-8);
-  assert.equal(action.impulseNs.y,0);
+  assert.ok(Math.abs(action.impulseNs.y-d.phaseProposal.impulseNs.y)<1e-8);
  }else assert.ok(magnitude<=(d.shieldingIntent?.18:d.fromLiveOpponent?.30:.42)+1e-8);
  return d;
 }
@@ -1379,5 +1379,29 @@ test('ME-01-QA U-03d duel diagnostics reject ambiguous same-actor surfaces and n
    const result=createDribbleTransitionObserver(side).observe({...sample,...extra});
    assert.equal(result.recovered,false);assert.equal(result.carrierId,actor);
   }
+ }
+});
+
+
+test('ME-02 dribbling resumes toward the opposing goal after evasion, for either attack end',()=>{
+ for(const attackingSide of ['home','away'])for(const attackPolarity of [1,-1])for(const y of [-8,0,8]){
+  const dir=(attackingSide==='home'?1:-1)*attackPolarity,team=attackingSide==='home'?'away':'home';
+  const b={x:dir*30,y},v={x:dir*.4,y:0},attacker={team:attackingSide,x:dir*29.6,y,vx:dir*.6,vy:0};
+  for(const distance of [2.5,8]){
+   const defender={team,x:dir*(30-distance),y};
+   const p=planNativeCarryTouch({attackingSide,attacker,defender,ballPosition:b,ballVelocity:v,attackPolarity});
+   assert.equal(p.bypassSide,0);
+   assert.ok(p.desiredVelocity.x*dir>0);
+   assert.ok(y===0?p.desiredVelocity.y===0:p.desiredVelocity.y*y<0);
+   assert.ok(p.magnitudeNs<=(p.phaseProposal?Math.hypot(p.phaseProposal.impulseNs?.x??0,p.phaseProposal.impulseNs?.y??0)+1e-9:.30));
+   assert.equal(p.genuineRapierShoeStartRequired,true);
+  }
+  const close={team,x:dir*30.5,y:y+.5};
+  const shield=planNativeCarryTouch({attackingSide,attacker,defender:close,ballPosition:b,ballVelocity:v,attackPolarity});
+  assert.equal(shield.shieldingIntent,true);
+  assert.ok(dir*shield.desiredVelocity.x>0);
+  const ahead=planNativeCarryTouch({attackingSide,attacker,defender:{team,x:dir*32,y:y+.5},ballPosition:b,ballVelocity:v,attackPolarity});
+  assert.equal(ahead.bypassSide,-1);
+  assert.ok(dir*ahead.desiredVelocity.x>0&&ahead.desiredVelocity.y<0);
  }
 });

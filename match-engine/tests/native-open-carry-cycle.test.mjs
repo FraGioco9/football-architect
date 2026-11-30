@@ -1,0 +1,490 @@
+import {planNativeCarryRollingTorque} from '../src/private-physical-action-executor.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
+import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse} from '../src/solo-carry-phases.mjs';
+import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
+import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
+import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
+import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
+import {nativeCarryActionGeometry} from '../src/player-ball-uniform-autonomous-action.mjs';
+
+test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
+  const configuration=nativeReferenceCarryKinematics(phase),unit={x:dir,y:0};
+  const pace=configuration.maxSpeedMps*.88;
+  const lead=.72; // common contact-clearance boundary, not a phase-specific gap
+  const run=(ahead,runner,forward,previous=null,witnessTick=null)=>planOpenCarryCycle({phase,configuration,
+   player:{x:dir*5,y:0,vx:dir*runner,vy:0},ball:{x:dir*(5+ahead),y:0},velocity:{x:dir*forward,y:0},unit,previous,witnessTick});
+  const ready=run(.40,pace*.8,0);
+  assert.equal(ready.stage,'strike');assert.equal(ready.witnessTick,null);
+  const release=run(.45,pace,pace+.5,ready,7);
+  assert.equal(release.stage,'release');assert.equal(release.strikeReady,false);
+  assert.ok(release.requestedSpeedMps<pace+.5);
+  const roll=run(lead+.015,pace,pace+.25,release,7);
+  assert.equal(roll.stage,'roll');assert.equal(roll.strikeReady,false);
+  const intercept=run(lead,pace,pace-.35,roll,7);
+  assert.equal(intercept.stage,'intercept');assert.ok(intercept.requestedSpeedMps>pace-.35);
+  const strike=run(.42,pace,pace-.35,intercept,7);
+  assert.equal(strike.stage,'strike');assert.equal(strike.strikeReady,true);
+  const repeat=run(.45,pace,pace+.5,strike,11);
+  assert.equal(repeat.stage,'release');assert.equal(repeat.witnessTick,11);
+  const escape=run(1.13,pace,pace+1,repeat,11);
+  assert.equal(escape.stage,'intercept');assert.equal(escape.strikeReady,false);
+  const lost=run(-.2,pace,-1,escape,null);
+  assert.equal(lost.stage,'acquire');assert.equal(lost.strikeReady,false);
+  for(const sample of [ready,release,roll,intercept,strike,repeat,escape,lost]){
+   assert.ok(Number.isFinite(sample.target.x)&&Number.isFinite(sample.target.y));
+   assert.ok(sample.requestedSpeedMps<=configuration.maxSpeedMps);
+  }
+ }
+});
+
+test('U-11 rolling and withdrawal clear both shoe tracks; only selected strike boot approaches',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),player={x:2,y:3,facingRad};
+  const at=(f,l)=>({...player,x:player.x+f*c-l*s,y:player.y+f*s+l*c});
+  const stance={left:at(.03,.085),right:at(-.03,-.085)},profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+  const args={player,ball:at(.49,.04),stance,profile,radiusM:.11,forwardOffsetM:.22};
+  const side=f=>-(f.x-player.x)*s+(f.y-player.y)*c;
+  const forward=f=>(f.x-player.x)*c+(f.y-player.y)*s;
+  for(const stage of ['release','roll','intercept']){
+   const free=planOpenCarryShoeTargets({...args,cycle:{stage,strikeReady:false}});
+   assert.equal(free.selectedFoot,null);
+   assert.ok(side(free.left)>.20&&side(free.right)<-.17);
+  }
+  const strike=planOpenCarryShoeTargets({...args,cycle:{stage:'strike',strikeReady:true},foot:'left'});
+  assert.equal(strike.selectedFoot,'left');
+  assert.ok(Math.abs(side(strike.left)-.04)<1e-9);
+  assert.ok(side(strike.right)<-.17&&forward(strike.right)<=-.10+1e-9);
+  const withdrawal=planOpenCarryShoeTargets({...args,cycle:{stage:'strike',strikeReady:true},foot:'left',withdrawing:true});
+  assert.equal(withdrawal.selectedFoot,null);
+  assert.ok(side(withdrawal.left)>.20&&side(withdrawal.right)<-.17);
+  assert.ok(forward(withdrawal.left)<=-.08+1e-9&&forward(withdrawal.right)<=-.08+1e-9);
+  const far=planOpenCarryShoeTargets({...args,ball:at(1.2,0),cycle:{stage:'roll',strikeReady:false}});
+  assert.equal(far.left,stance.left);assert.equal(far.right,stance.right);
+ }
+});
+test('U-11 live shared movement uses cycle; historical fixed comparison has no new controller',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,player={team,x:dir*10,y:0,vx:dir*3,vy:0},ball={x:dir*10.6,y:0},velocity={x:dir*3.5,y:0};
+  const live=planNativeOpenCarryMotion({phase:'moderate',player,ball,velocity,witnessTick:5});
+  assert.equal(live.cycle.stage,'release');assert.equal(live.cycle.witnessTick,5);
+  const historical=planNativeOpenCarryMotion({phase:'moderate',player,ball,velocity,historicalFixedCarry:true});
+  assert.equal(historical.cycle,undefined);
+ }
+});
+
+
+test('U-12 pace transitions preserve the witnessed physical cycle and do not replay a touch',()=>{
+ for(const dir of [-1,1]){
+  const run=(phase,ahead,runner,forward,previous,witnessTick)=>planOpenCarryCycle({phase,configuration:nativeReferenceCarryKinematics(phase),
+   player:{x:dir*5,y:0,vx:dir*runner,vy:0},ball:{x:dir*(5+ahead),y:0},velocity:{x:dir*forward,y:0},unit:{x:dir,y:0},previous,witnessTick});
+  const release=run('control',.45,2,3,null,17);
+  const faster=run('moderate',.60,2.8,3.8,release,17);
+  assert.equal(faster.stage,'release');assert.equal(faster.witnessTick,17);
+  const missing=run('sprint',.65,4,5.4,faster,null);
+  assert.equal(missing.stage,'release');assert.equal(missing.witnessTick,17);
+  const roll=run('sprint',1.01,5.5,5.7,missing,17);
+  assert.equal(roll.stage,'roll');
+  const slower=run('moderate',.75,4,3.8,roll,17);
+  assert.equal(slower.stage,'intercept');assert.equal(slower.strikeReady,false);
+  const strike=run('moderate',.45,4,3,slower,17);
+  assert.equal(strike.stage,'strike');
+  const switchWhileStriking=run('sprint',.45,4,3,strike,17);
+  assert.equal(switchWhileStriking.stage,'strike');
+  assert.equal(run('sprint',.45,4,5,switchWhileStriking,31).stage,'release');
+ }
+});
+test('U-12 carry withdrawal survives a ground approach interruption but not unrelated actions',()=>{
+ const args={cycle:null,previousCycleActive:true,withdrawalPending:true,activeContact:false,movementKind:'approach-ball',grounded:true};
+ assert.equal(keepOpenCarryWithdrawal(args),true);
+ assert.equal(keepOpenCarryWithdrawal({...args,movementKind:'carry-ball'}),true);
+ assert.equal(keepOpenCarryWithdrawal({...args,withdrawalPending:false,activeContact:true}),true);
+ for(const kind of ['shot','pass-ball','press-ball','intercept-ball','getting-up','hold-pass-target',undefined])
+  assert.equal(keepOpenCarryWithdrawal({...args,movementKind:kind}),false);
+ assert.equal(keepOpenCarryWithdrawal({...args,grounded:false}),false);
+ assert.equal(keepOpenCarryWithdrawal({...args,previousCycleActive:false}),false);
+ assert.equal(keepOpenCarryWithdrawal({...args,withdrawalPending:false}),false);
+ assert.equal(keepOpenCarryWithdrawal({...args,cycle:{stage:'release'}}),true);
+});
+test('U-12 withdrawal retreats the previous physical shoe instead of advancing with the runner',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),player={x:2,y:3,facingRad};
+  const at=(f,l)=>({...player,x:player.x+f*c-l*s,y:player.y+f*s+l*c});
+  const stance={left:at(.03,.085),right:at(-.03,-.085)},profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+  const actualFeet={left:at(-.18,.05),right:at(-.20,-.08)};
+  const forward=f=>(f.x-player.x)*c+(f.y-player.y)*s;
+  const side=f=>-(f.x-player.x)*s+(f.y-player.y)*c;
+  const target=planOpenCarryShoeTargets({player,ball:at(.40,.04),stance,profile,radiusM:.11,forwardOffsetM:.22,
+   cycle:{stage:'strike',strikeReady:true},withdrawing:true,actualFeet});
+  assert.equal(target.selectedFoot,null);
+  // Both starting shoes in this fixture are already outside the
+  // sphere envelope; their ordinary recovery can return to the lanes.
+  assert.ok(forward(target.left)<=-.08+1e-9&&forward(target.right)<=-.08+1e-9);
+  assert.ok(side(target.left)>.20&&side(target.right)<-.17);
+ }
+});
+test('U-12 continuation pursues a loose rolling ball without granting possession or overriding a delivery',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const args={player:{team,x:dir*10,y:0,role:'outfield'},ball:{x:dir*11.2,y:0,z:.11},velocity:{x:dir*5.5,y:0,z:0},
+   control:{kind:'loose'},carryAllowed:true,previousCycle:{phase:'sprint',stage:'release',witnessTick:17}};
+  assert.equal(nativeLooseBallCarryIntent(args),true);
+  assert.equal(nativeLooseBallCarryIntent({...args,previousCycle:null}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,control:{kind:'loose',delivery:{}}}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,carryAllowed:false}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,ball:{...args.ball,z:.5}}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,opponent:{x:args.ball.x,y:0}}),false);
+ }
+});
+
+
+test('U-13 withdrawal escapes radially even if the actual shoe is ahead of the ball',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),player={x:2,y:3,facingRad};
+  const at=(f,l)=>({...player,x:player.x+f*c-l*s,y:player.y+f*s+l*c});
+  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02},ball=at(.30,0),stance={left:at(.03,.085),right:at(-.03,-.085)};
+  for(const sign of [-1,1]){
+   const actualFeet={left:at(.08+sign*.12,.02),right:at(.08+sign*.12,-.02)};
+   const target=planOpenCarryShoeTargets({player,ball,stance,profile,radiusM:.11,forwardOffsetM:.22,cycle:{stage:'strike',strikeReady:true},withdrawing:true,actualFeet});
+   const distance=f=>Math.hypot(f.x+.22*c-ball.x,f.y+.22*s-ball.y);
+   for(const name of ['left','right'])assert.ok(distance(target[name])>distance(actualFeet[name])+.0799);
+   assert.equal(target.selectedFoot,null);
+  }
+ }
+});
+test('U-13 non-strike swept shoe path cannot close on a nearby stationary ball',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2])for(const direction of [-1,1]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),previous={x:2,y:3,facingRad};
+  const at=(f,l)=>({...previous,x:previous.x+f*c-l*s,y:previous.y+f*s+l*c});
+  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+  const ball=at(.22+direction*.22,0),desired=at(direction*.09,.02),args={previous,desired,ball,velocity:{x:0,y:0},profile,radiusM:.11,forwardOffsetM:.22};
+  const forward=f=>((f.x-previous.x)*c+(f.y-previous.y)*s)*direction;
+  const lateral=f=>-(f.x-previous.x)*s+(f.y-previous.y)*c;
+  const safe=boundOpenCarryShoeStep(args);
+  assert.ok(forward(safe)<=1e-9);assert.ok(lateral(safe)>.0199);
+  const strike=boundOpenCarryShoeStep({...args,strike:true});
+  assert.ok(forward(strike)<=2/60+1e-9&&forward(strike)>0);
+  assert.ok(Math.hypot(strike.x-previous.x,strike.y-previous.y)<=7/60);
+  const far=boundOpenCarryShoeStep({...args,ball:at(.22+direction*2,0)});assert.equal(far,desired);
+ }
+});
+test('U-13 witnessed rolling phase does not flicker on close contact geometry',()=>{
+ for(const phase of ['moderate','sprint']){
+  const speed=phase==='sprint'?3:1.6,ballSpeedMps=phase==='sprint'?2:1.2;
+  const input={previousPhase:phase,previousCycle:{phase,stage:'strike',witnessTick:17},playerSpeedMps:speed,ballSpeedMps,ballGapM:.29};
+  assert.equal(selectNativeOpenCarryPhase(input),phase);
+  assert.equal(advanceSoloCarryPhase({...input,tick:19}).phase,phase);
+  assert.equal(selectNativeOpenCarryPhase({...input,previousCycle:null}),phase==='sprint'?'moderate':'control');
+  assert.equal(selectNativeOpenCarryPhase({...input,playerSpeedMps:0,ballSpeedMps:0}),phase==='sprint'?'moderate':'control');
+ }
+});
+
+
+test('U-15 open goal-mouth virtual pursuit retains forward intent without moving the actual body boundary',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity,player={team,x:dir*51.8,y:0,vx:dir*4.5,vy:0},ball={x:dir*52.3,y:0},velocity={x:dir*5,y:0};
+  const unit=nativeOpenCarryUnit(ball,team,polarity);
+  assert.equal(unit.x,dir);assert.equal(unit.y,0);
+  const target=nativeCarryPursuitTarget({target:{x:dir*53.2,y:0},player,ball,unit,team,polarity});
+  assert.ok(dir*target.x>52.06&&dir*target.x<=53.5);
+  const motion=planNativeOpenCarryMotion({phase:'sprint',player,ball,velocity,attackPolarity:polarity});
+  assert.ok(dir*motion.target.x>=dir*ball.x);
+  const wide={...ball,y:4},bearing=nativeOpenCarryUnit(wide,team,polarity);
+  assert.ok(dir*bearing.x>0&&bearing.y<0);
+  assert.equal(nativeCarryPursuitTarget({target:{x:dir*53.2,y:4},player,ball:wide,unit:bearing,team,polarity}).x,dir*52.06);
+  const behind={...ball,x:dir*51.7};
+  assert.equal(nativeCarryPursuitTarget({target:{x:dir*53.2,y:0},player,ball:behind,unit,team,polarity}).x,dir*52.06);
+ }
+});
+
+test('U-16 actual goal-mouth player step can pass the old centre inset without bypassing speed or goal line',()=>{
+ const limits={dt:1/60,maxSpeed:7,acceleration:9,braking:12,turnRate:6,maxX:52.06,maxY:33.56};
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity;
+  let player={team,x:dir*52.06,y:0,vx:dir*4.5,vy:0};
+  const ball={x:dir*52.52,y:0},target={x:dir*53.2,y:0};
+  const args={player,ball,target,polarity,carryActive:true};
+  assert.equal(nativeCarryBodyMaxX(args),52.5);
+  assert.equal(nativeCarryBodyMaxX({...args,carryActive:false}),52.06);
+  assert.equal(nativeCarryBodyMaxX({...args,ball:{...ball,y:4}}),52.06);
+  assert.equal(nativeCarryBodyMaxX({...args,player:{...player,y:3.3}}),52.06);
+  assert.equal(nativeCarryBodyMaxX({...args,target:{x:dir*52,y:0}}),52.06);
+  const old=advanceFreePlayerKinematics(player,target,limits);
+  assert.equal(dir*old.x,52.06);
+  for(let k=0;k<8;k++){
+   const maxX=nativeCarryBodyMaxX({...args,player});
+   const next=advanceFreePlayerKinematics(player,target,{...limits,maxX});
+   assert.ok(Math.hypot(next.x-player.x,next.y-player.y)<=limits.maxSpeed*limits.dt+1e-8);
+   assert.ok(dir*next.x<=52.5+1e-8);
+   player={...player,...next};
+  }
+  assert.ok(dir*player.x>52.06);
+  const retained=nativeCarryBodyMaxX({...args,player,carryActive:false});
+  assert.equal(retained,Math.abs(player.x));
+  const leave=advanceFreePlayerKinematics({...player,vx:0,vy:0},{x:dir*51,y:0},{...limits,maxX:retained});
+  assert.ok(dir*leave.x<dir*player.x);
+  assert.ok(Math.abs(leave.x-player.x)<=limits.maxSpeed*limits.dt);
+ }
+});
+
+test('U-17 open carry corrects measured sideways velocity within the existing impulse budget',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*polarity;
+  const player={team,vx:dir*2,vy:0},ball={x:dir*30,y:0};
+  const unit=nativeOpenCarryUnit(ball,team,polarity);
+  for(const side of [-1,1]){
+   const velocity={x:dir*2,y:side*2},args={phase,player,attackingSide:team,attackPolarity:polarity,ballVelocity:velocity,unit};
+   const proposal=planNativeCarryPhaseImpulse(args);
+   assert.ok(proposal.impulseNs&&proposal.impulseNs.y*side<0);
+   assert.ok(Math.abs(velocity.y+proposal.impulseNs.y/.43)<Math.abs(velocity.y));
+   assert.ok(Math.hypot(proposal.impulseNs.x,proposal.impulseNs.y)<=({"control":1.1,"moderate":1.5,"sprint":2.55}[phase])+1e-8);
+   const historical=planNativeCarryPhaseImpulse({...args,historicalFixedCarry:true});
+   assert.ok(historical.impulseNs===null||historical.impulseNs.y===0);
+   const wide=nativeOpenCarryUnit({...ball,y:side*8},team,polarity);
+   assert.ok(wide.x*dir>0&&wide.y*side<0);
+  }
+  const straight={phase,player,attackingSide:team,attackPolarity:polarity,ballVelocity:{x:dir*2,y:0}};
+  const legacy=planNativeCarryPhaseImpulse(straight),current=planNativeCarryPhaseImpulse({...straight,unit});
+  assert.equal(current.impulseNs?.x,legacy.impulseNs?.x);
+  assert.equal(current.impulseNs?.y,legacy.impulseNs?.y);
+ }
+});
+
+test('U-18 live carry retains a legal action affordance up to actual goal-line crossing',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const attack=(team==='home'?1:-1)*polarity,id=team+'-10',tick=100;
+  const movement={id,tick,kind:'carry-ball',originalCanonicalMover:true,readOnly:true};
+  const args={ball:{x:attack*52.3,y:0},velocity:{x:attack,y:0},attack,liveRanking:true,playerId:id,tick,movement};
+  assert.equal(nativeCarryActionGeometry(args),true);
+  assert.equal(nativeCarryActionGeometry({...args,movement:null}),false);
+  assert.equal(nativeCarryActionGeometry({...args,movement:null,shotAllowed:false}),true);
+  assert.equal(nativeCarryActionGeometry({...args,movement:{...movement,tick:99}}),false);
+  assert.equal(nativeCarryActionGeometry({...args,ball:{x:attack*52.7,y:0}}),false);
+  assert.equal(nativeCarryActionGeometry({...args,velocity:{x:attack*9,y:0}}),false);
+  assert.equal(nativeCarryActionGeometry({...args,liveRanking:false}),false);
+ }
+});
+test('U-18 close loose ball reacquisition restores a genuine rear strike approach',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*polarity,player={team,role:'outfield',x:dir*44.001,y:0,vx:0,vy:0};
+  const ball={x:dir*44,y:0,z:.11},velocity={x:0,y:0,z:0};
+  const args={player,ball,velocity,control:{kind:'loose'},carryAllowed:true,shotAllowed:false,attackPolarity:polarity};
+  assert.equal(nativeLooseBallCarryIntent(args),true);
+  assert.equal(nativeLooseBallCarryIntent({...args,shotAllowed:true}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,control:{kind:'loose',delivery:{}}}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,opponent:{x:ball.x,y:.5}}),false);
+  const motion=planNativeOpenCarryMotion({phase,player,ball,velocity,attackPolarity:polarity});
+  assert.equal(motion.cycle.stage,'acquire');
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.ok(dir*(ball.x-motion.target.x)>=.4);
+  assert.ok(Math.hypot(motion.target.x-ball.x,motion.target.y-ball.y)>.4);
+  const aligned=planNativeOpenCarryMotion({phase,player:{...player,x:ball.x-dir*.42},ball,velocity,attackPolarity:polarity,previousCycle:motion.cycle});
+  assert.equal(aligned.cycle.stage,'strike');
+  assert.equal(aligned.cycle.strikeReady,true);
+ }
+});
+
+test('U-19 identical live geometry and running capacity produce identical carry recovery in all styles',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity;
+  const configuration=nativeReferenceCarryKinematics('moderate');
+  for(const [ahead,lateral,runner,forward] of [[.42,0,2,0],[.45,0,3,4],[.8,0,3,3.8],[1.2,.15,3,3.6],[-.05,.03,0,0]]){
+   const run=phase=>planOpenCarryCycle({phase,configuration,player:{x:dir*5,y:0,vx:dir*runner,vy:0},ball:{x:dir*(5+ahead),y:lateral},velocity:{x:dir*forward,y:0},unit:{x:dir,y:0},previous:{phase,stage:'release',witnessTick:17},witnessTick:17});
+   const base=run('control');
+   for(const phase of ['moderate','sprint']){
+    const actual=run(phase);
+    for(const key of ['stage','strikeReady','requestedSpeedMps','releaseGapM','aheadM','relativeForwardMps','witnessTick'])assert.equal(actual[key],base[key]);
+    assert.equal(actual.target.x,base.target.x);assert.equal(actual.target.y,base.target.y);
+   }
+  }
+  const limits=['control','moderate','sprint'].map(phase=>nativeReferenceCarryKinematics(phase));
+  assert.ok(limits[0].maxSpeedMps<limits[1].maxSpeedMps&&limits[1].maxSpeedMps<limits[2].maxSpeedMps);
+ }
+});
+test('U-19 unowned recovery does not preempt normal approach outside near-overlap',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,player={team,role:'forward',x:0,y:0};
+  const args={player,ball:{x:dir*.55,y:0,z:.11},velocity:{x:0,y:0,z:0},control:{kind:'loose'},carryAllowed:true};
+  assert.equal(nativeLooseBallCarryIntent(args),true);
+  for(const change of [{ball:{...args.ball,x:dir*1.2}},{ball:{...args.ball,x:-dir*.55}},{ball:{...args.ball,y:.5}},{velocity:{...args.velocity,x:-dir}}])
+   assert.equal(nativeLooseBallCarryIntent({...args,...change}),false);
+  assert.equal(nativeLooseBallCarryIntent({...args,ball:{...args.ball,x:0},shotAllowed:false}),true);
+  assert.equal(nativeLooseBallCarryIntent({...args,ball:{...args.ball,x:-dir*.55},previousCycle:{phase:'control',stage:'strike',witnessTick:17}}),true);
+ }
+});
+
+test('U-20 fixed style changes only available linear push at identical stationary state',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity,player={team,vx:0,vy:0},ballVelocity={x:0,y:0};
+  const results=['control','moderate','sprint'].map(phase=>planNativeCarryPhaseImpulse({phase,player,attackingSide:team,attackPolarity:polarity,ballVelocity}));
+  for(const [j,budget] of [1.10,1.50,2.55].entries()){
+   const p=results[j];
+   assert.ok(Math.abs(dir*p.impulseNs.x-budget)<1e-9);
+   assert.ok(Math.abs(p.controlledTargetSpeedMps-budget/.43)<1e-9);
+   assert.equal(p.impulseNs.y,0);assert.equal(p.impulseNs.z,0);
+   assert.equal(p.rollingSprintPushBlend,undefined);
+  }
+ }
+});
+
+test('U-21 witnessed rolling carry can choose a faster style without first opening a style-specific gap',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*attackPolarity;
+  for(const [previousPhase,phase,playerSpeedMps,ballSpeedMps] of [
+   ['control','moderate',1.8,1.3],['moderate','sprint',2.8,2.4]]){
+   const ballGapM=.34,previousCycle={phase:previousPhase,stage:'intercept',witnessTick:17};
+   const input={previousPhase,previousCycle,playerSpeedMps,ballSpeedMps,ballGapM};
+   assert.equal(selectNativeOpenCarryPhase(input),phase);
+   assert.equal(advanceSoloCarryPhase({...input,tick:20}).phase,phase);
+   assert.equal(advanceSoloCarryPhase({...input,tick:20,historicalKinematics:true}).phase,previousPhase==='control'?'control':'moderate');
+   const player={team,x:dir*5,y:0,vx:dir*playerSpeedMps,vy:0};
+   const ball={x:player.x+dir*ballGapM,y:0,z:.11};
+   const velocity={x:dir*ballSpeedMps,y:0,z:0};
+   const motion=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,previousPhase,previousCycle});
+   assert.equal(motion.phase,phase);
+   assert.equal(motion.cycle.witnessTick,17);
+   assert.deepEqual(motion.configuration,nativeReferenceCarryKinematics(phase));
+   for(const witness of [null,0,-1]){
+    assert.notEqual(selectNativeOpenCarryPhase({...input,previousCycle:{...previousCycle,witnessTick:witness}}),phase);
+   }
+   assert.notEqual(selectNativeOpenCarryPhase({...input,previousCycle:null}),phase);
+   assert.notEqual(selectNativeOpenCarryPhase({...input,ballGapM:.15}),phase);
+   assert.notEqual(selectNativeOpenCarryPhase({...input,ballSpeedMps:0}),phase);
+   assert.equal(advanceSoloCarryPhase({...input,tick:20,lockedPhase:previousPhase}).phase,previousPhase);
+  }
+ }
+});
+
+test('U-22 the same physical carry cycle receives the preceding verified action without collective control',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*attackPolarity,id=team+'-10',tick=17;
+  const proposal={actorId:id,tick,phaseProposal:{phase:'control'}};
+  const action={tick,playerId:id,action:'carry',appliedByRapier:true,actualPhysicsImpulseApplied:true,nativeShoeContactVerified:true,decisionContext:{nativeCarryTouch:proposal}};
+  const witness=nativeCarryActionWitnessTick(action,id,tick);
+  assert.equal(witness,tick);
+  for(const wrong of [{tick:16},{playerId:'other'},{action:'shot'},{appliedByRapier:false},{actualPhysicsImpulseApplied:false},{nativeShoeContactVerified:false},{decisionContext:{nativeCarryTouch:{...proposal,tick:16}}},{decisionContext:{nativeCarryTouch:{...proposal,actorId:'other'}}},{decisionContext:{nativeCarryTouch:{...proposal,phaseProposal:{phase:'other'}}}}])
+   assert.equal(nativeCarryActionWitnessTick({...action,...wrong},id,tick),null);
+  assert.equal(nativeCarryActionWitnessTick(null,id,tick),null);
+  const player={id,team,x:dir*5,y:0,vx:dir*1.8,vy:0},ball={x:dir*5.34,y:0,z:.11},velocity={x:dir*1.3,y:0,z:0};
+  const initial=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,phase:'control'});
+  const rolling=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,phase:'control',previousCycle:initial.cycle,witnessTick:witness});
+  assert.equal(rolling.cycle.witnessTick,tick);
+  const automatic=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,previousPhase:'control',previousCycle:rolling.cycle});
+  assert.equal(automatic.phase,'moderate');
+  assert.equal(automatic.cycle.witnessTick,tick);
+ }
+});
+
+test('U-22 shared running capacity depends on Speed and Dribbling without changing reference 50 or archived research',()=>{
+ const base=uniformSoloCarryAttributes(50);
+ for(const phase of ['control','moderate','sprint']){
+  const live=(a)=>nativeReferenceCarryKinematics(phase,a);
+  const archived=(a)=>nativeReferenceCarryKinematics(phase,a,{historicalFixedCarry:true});
+  assert.deepEqual(live(base),archived(base));
+  const slow=live({...base,speed:25}),fast=live({...base,speed:75});
+  const low=live({...base,dribbling:25}),high=live({...base,dribbling:75});
+  assert.ok(slow.maxSpeedMps<fast.maxSpeedMps&&slow.accelerationMps2<fast.accelerationMps2);
+  assert.ok(low.maxSpeedMps<high.maxSpeedMps&&low.accelerationMps2<high.accelerationMps2&&low.brakingMps2<high.brakingMps2);
+  assert.deepEqual(live({...base,agility:75,technique:75}),live(base));
+  assert.equal(low.ballTargetOffsetM,high.ballTargetOffsetM);
+  assert.ok(fast.maxSpeedMps<=7&&high.maxSpeedMps<=7);
+  const attrs=uniformSoloCarryAttributes(75);
+  const observed={previousPhase:phase,lockedPhase:phase,tick:1,playerSpeedMps:0,ballSpeedMps:0,ballGapM:.4,playerAttributes:attrs};
+  const fixed=advanceSoloCarryPhase(observed),old=advanceSoloCarryPhase({...observed,historicalFixedCarry:true});
+  for(const k of Object.keys(live(attrs))){
+   assert.equal(fixed[k],live(attrs)[k]);assert.equal(old[k],archived(attrs)[k]);
+  }
+  for(const team of ['home','away'])for(const attackPolarity of [-1,1]){
+   const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*5,y:0,vx:dir*2,vy:0},ball={x:dir*5.4,y:0,z:.11},velocity={x:dir*2,y:0,z:0};
+   assert.deepEqual(planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,phase,playerAttributes:attrs}).configuration,live(attrs));
+   assert.deepEqual(planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,phase,playerAttributes:attrs,historicalFixedCarry:true}).configuration,archived(attrs));
+  }
+ }
+});
+
+
+test('U-24 close strike approach brakes using live relative stopping distance in every style',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*polarity,configuration=nativeReferenceCarryKinematics(phase),unit={x:dir,y:0};
+  const run=ahead=>planOpenCarryCycle({phase,configuration,player:{x:dir*5,y:0,vx:dir*3.4,vy:0},
+   ball:{x:dir*(5+ahead),y:0},velocity:{x:dir*1.58,y:0},unit,previous:{phase,stage:'strike',witnessTick:15}});
+  const far=run(.58),near=run(.38),close=run(.30);
+  assert.equal(near.stage,'strike');assert.equal(near.strikeReady,true);
+  assert.ok(near.requestedSpeedMps<=1.58+Math.sqrt(2*configuration.brakingMps2*.08)+1e-9);
+  assert.ok(close.requestedSpeedMps<=1.58+1e-9);
+  assert.ok(near.requestedSpeedMps<=far.requestedSpeedMps);
+  assert.equal(close.witnessTick,15);
+ }
+});
+test('U-24 rear recovery persists across pace and near-side changes until real rear alignment',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1]){
+  const dir=(team==='home'?1:-1)*polarity,ball={x:dir*5,y:0},velocity={x:dir*.2,y:0},unit={x:dir,y:0};
+  const run=(phase,ahead,lateral,previous)=>planOpenCarryCycle({phase,configuration:nativeReferenceCarryKinematics(phase),
+   player:{x:ball.x-dir*ahead,y:-dir*lateral,vx:0,vy:0},ball,velocity,unit,previous});
+  const overlap=run('control',.04,.01,{phase:'control',stage:'strike',witnessTick:15});
+  assert.equal(overlap.rearRecovery,true);assert.equal(overlap.strikeReady,false);
+  const side=overlap.recoverySide;
+  const changed=run('moderate',.08,-.06,overlap);
+  assert.equal(changed.recoverySide,side);
+  const behind=run('moderate',.20,.12,changed);
+  assert.equal(behind.rearRecovery,true);assert.equal(behind.strikeReady,false);
+  assert.ok(Math.abs(behind.target.y-ball.y)<1e-9);
+  assert.ok(Math.abs(dir*(ball.x-behind.target.x)-.42)<1e-9);
+  const aligned=run('control',.42,0,behind);
+  assert.equal(aligned.rearRecovery,undefined);assert.equal(aligned.stage,'strike');
+  assert.equal(aligned.witnessTick,15);
+ }
+});
+
+test('U-25 release preserves live forward separation instead of imposing a cruise-speed floor',()=>{
+ for(const team of ['home','away'])for(const polarity of [-1,1])for(const phase of ['control','moderate','sprint']){
+  const dir=(team==='home'?1:-1)*polarity,configuration=nativeReferenceCarryKinematics(phase),unit={x:dir,y:0};
+  const pace=configuration.maxSpeedMps*.88;
+  const run=(ahead,runner,forward,previous,witnessTick)=>planOpenCarryCycle({phase,configuration,player:{x:dir*5,y:0,vx:dir*runner,vy:0},
+   ball:{x:dir*(5+ahead),y:0},velocity:{x:dir*forward,y:0},unit,previous,witnessTick});
+  const quick=run(.45,pace*.90,pace+1,null,17);
+  assert.equal(quick.stage,'release');
+  assert.ok(quick.requestedSpeedMps<=pace*.90+1e-9);
+  assert.ok(quick.requestedSpeedMps<=pace+1-.55+1e-9);
+  const slow=run(.45,pace*.9,1.1,null,18);
+  assert.equal(slow.stage,'release');
+  assert.ok(slow.requestedSpeedMps<=.55+1e-9);
+  assert.equal(slow.strikeReady,false);
+  const roll=run(.76,pace*.72,pace*.95,{phase,stage:'roll',witnessTick:17},null);
+  assert.equal(roll.stage,'roll');
+  assert.equal(roll.witnessTick,17);
+  assert.equal(roll.strikeReady,false);
+  const intercept=run(.76,pace*.9,pace*.8,roll,null);
+  assert.equal(intercept.stage,'intercept');
+  const escaping=run(1.12,pace*.72,pace*.95,roll,null);
+  assert.equal(escaping.stage,'intercept');
+  assert.equal(escaping.strikeReady,false);
+ }
+});
+
+test('U-27 same-impulse rolling moment has a common bound for all bearings and strengths',()=>{
+ const radius=.11,mass=.43,inertia=2/3*mass*radius**2;
+ const base={position:{z:radius},principalInertia:{x:inertia,y:inertia,z:inertia},ballRadiusM:radius};
+ for(const j of [.25,1.10,1.50,2.55])for(const angle of [0,Math.PI,Math.PI/2,-Math.PI/2,.7,-2.1]){
+  const ux=Math.cos(angle),uy=Math.sin(angle);
+  const a={...base,impulseNs:{x:j*ux,y:j*uy,z:0},velocity:{x:5*ux,y:5*uy,z:0},angularVelocity:{x:-uy/radius,y:ux/radius,z:0}};
+  const p=planNativeCarryRollingTorque(a);
+  assert.ok(p&&p.effectiveLeverArmM<=.5*radius+1e-12);
+  const t=p.torqueImpulseNms,post={x:a.angularVelocity.x+t.x/inertia,y:a.angularVelocity.y+t.y/inertia};
+  const slip=5-radius*(ux*post.y-uy*post.x);
+  assert.ok(slip>=-1e-10&&slip<4);
+  assert.ok(Math.abs(t.x*ux+t.y*uy)<1e-10);
+  assert.equal(t.z,0);
+  assert.equal(planNativeCarryRollingTorque({...a,position:{z:radius+.1}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,velocity:{...a.velocity,z:1}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,impulseNs:{...a.impulseNs,z:.1}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,angularVelocity:{x:-uy*6/radius,y:ux*6/radius,z:0}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,velocity:{x:-ux,y:-uy,z:0}}),null);
+  assert.equal(planNativeCarryRollingTorque({...a,impulseNs:{x:0,y:0,z:0}}),null);
+  const near=planNativeCarryRollingTorque({...a,angularVelocity:{x:-uy*4.99/radius,y:ux*4.99/radius,z:0}});
+  assert.ok(near&&near.effectiveLeverArmM<p.effectiveLeverArmM);
+  assert.ok(Math.abs(Math.hypot(near.torqueImpulseNms.x,near.torqueImpulseNms.y)*radius/inertia-.01)<1e-10);
+ }
+});

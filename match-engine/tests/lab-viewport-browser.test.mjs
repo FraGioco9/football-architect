@@ -2,12 +2,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createPreviewServer} from '../../tools/dev-standings-preview.mjs';
+
+function fromPortFile(text){
+ const a=typeof text==='string'?text.trim().split(/\r?\n/):[];
+ return /^[0-9]{2,5}$/.test(a[0]??'')&&Number(a[0])>0&&Number(a[0])<=65535&&
+  /^\/devtools\/browser\/[\w-]+$/.test(a[1]??'')?
+  'ws://127.0.0.1:'+a[0]+a[1]:null;
+}
 
 function chromeBinary() {
   const win=process.platform==='win32'
@@ -36,10 +43,13 @@ test('ME-01: field and OPEN advanced inputs fit normal desktop viewport heights 
   let socket=null,stderr='';
   proc.stderr.on('data',v=>stderr+=v.toString());
   try {
+    // Match the existing Action LAB Chrome startup contract. On a busy
+    // runner stderr may be delayed; the unique profile also exposes CDP.
     let endpoint;
-    for(let i=0;i<100&&!endpoint;i++){
-      endpoint=stderr.match(/DevTools listening on (ws:\/\/\S+)/)?.[1];
-      if(proc.exitCode!==null)throw Error('Chrome exited: '+stderr.slice(-900));
+    for(let i=0;i<220&&!endpoint;i++){
+      const portFile=await readFile(join(temp,'DevToolsActivePort'),'utf8').catch(()=>null);
+      endpoint=stderr.match(/DevTools listening on (ws:\/\/\S+)/)?.[1]??fromPortFile(portFile);
+      if(proc.exitCode!==null||proc.signalCode!==null)throw Error('Chrome exited: '+stderr.slice(-900));
       if(!endpoint)await delay(100);
     }
     assert.ok(endpoint,'Chrome debugger unavailable: '+stderr.slice(-900));

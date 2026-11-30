@@ -82,7 +82,8 @@ export function summarizeFootSolverEvidence(collision,forceReports,manifoldRepor
   const arr=normals.get(row.id)??[];
   arr.push(Object.freeze({
    normalWorld:normal,flipped:row.flipped,
-   geometricContacts:row.geometricContacts,solverContacts:row.solverContacts
+   geometricContacts:row.geometricContacts,solverContacts:row.solverContacts,
+   ...(finite(row.normalImpulseSumNs)&&row.normalImpulseSumNs>=0?{normalImpulseSumNs:row.normalImpulseSumNs}:{})
   }));
   normals.set(row.id,arr);
  }

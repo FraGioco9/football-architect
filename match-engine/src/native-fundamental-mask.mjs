@@ -24,6 +24,7 @@ export function nativeLabFundamentalMask({id=null,collective=false,interceptionS
  if(['keeper-high-cross','keeper-high-intercept'].includes(id))return createNativeFundamentalMask(['cross','save','pass','clearance']);
  // A no-goalkeeper dribbling duel uses the common collective engine,
  // but may only perform the duel fundamentals, not unrestricted football.
+ if(id==='carry-solo')return createNativeFundamentalMask(['carry']);
  if(collective&&id==='dribble-1v1')return createNativeDuelFundamentalMask('mixed');
  if(collective)return createNativeFundamentalMask();
  if(interceptionStart)return createNativeFundamentalMask(['pass','interception','carry','reception']);
@@ -31,7 +32,6 @@ export function nativeLabFundamentalMask({id=null,collective=false,interceptionS
  if(id==='pass-pair')return createNativeFundamentalMask(['pass','reception']);
  if(id==='cross-pair')return createNativeFundamentalMask(['cross','reception']);
  if(id==='shot-solo')return createNativeFundamentalMask(['shot']);
- if(id==='carry-solo')return createNativeFundamentalMask(['carry']);
  if(id==='dribble-1v1'){
   if(!directedDribble)return createNativeFundamentalMask(['carry']);
   return createNativeDuelFundamentalMask(duelTackleProfile);
