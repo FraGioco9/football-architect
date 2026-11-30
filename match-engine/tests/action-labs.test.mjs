@@ -1032,7 +1032,7 @@ test('ME-02 U-06d current Carry ten-second rolling-cycle trace',{timeout:120000}
      assert.ok(starts.has(key)&&!confirmed.has(key),'rolling trace must reconcile to genuine unique shoe START');
      confirmed.add(key);
      const impulse=e.source==='native-solver-contact'?null:f.action?.impulseNs;
-     const touch={tick:k,startTick:key,source:e.source??'applied',ballForwardBefore:dir*pre.ball.velocity.x,ballForwardAfter:ballForward,playerSpeed:speed,gap,ahead,netForwardDelta,addedImpulseNs:impulse?Math.hypot(impulse.x,impulse.y,impulse.z):null};
+     const touch={tick:k,startTick:key,source:e.source??'applied',ballForwardBefore:dir*pre.ball.velocity.x,ballForwardAfter:ballForward,playerSpeed:speed,gap,ahead,netForwardDelta,addedImpulseNs:impulse?Math.hypot(impulse.x,impulse.y,impulse.z):null,rollingSpin:f.action?.tick===k?f.action.nativeCarrySpin??null:null};
      touches.push(touch);
      if(cycle){
       cycles.push({...cycle,endTick:k,intervalS:(k-cycle.startTick)/60,forwardTravelM:dir*(ball.x-cycle.startBallX),meanPlayerSpeed:cycle.playerSpeedSum/cycle.samples,meanReferenceRequest:cycle.requestedSamples?cycle.requestedSum/cycle.requestedSamples:null});

@@ -120,7 +120,25 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  const impulseNs=requiredDelta<=0.12?null:Object.freeze({x:forward*Math.min(config.maxImpulseNs,0.43*requiredDelta),y:0,z:0});
  return Object.freeze({phase,attributes:attrs,nativeFixedSprintLongStride,playerForwardSpeedMps:playerForward,
   observedPreImpulseBallForwardMps:ballForward,calibratedTargetSpeedMps:config.targetSpeedMps,
-  controlledTargetSpeedMps:controlledTarget,impulseNs});
+  controlledTargetSpeedMps:controlledTarget,impulseNs,...(runningBlend>0?{rollingSprintPushBlend:runningBlend}:{})});
+}
+
+// Provisional effective upper-foot rolling push, not a measured contact
+// point. Native START and a real applied linear impulse remain mandatory
+// at the executor. A bounded angular impulse represents a finite lever
+// arm (at most half the radius), never a velocity setter or grass override.
+export function planNativeSprintRollingTorque({proposal,impulseNs,position,velocity,angularVelocity,principalInertia,ballRadiusM}={}){
+ const blend=proposal?.rollingSprintPushBlend;
+ if(proposal?.phase!=='sprint'||!Number.isFinite(blend)||blend<=0||blend>1||
+    ![impulseNs?.x,impulseNs?.y,impulseNs?.z,position?.z,velocity?.x,velocity?.z,angularVelocity?.y,principalInertia?.y,ballRadiusM].every(Number.isFinite)||
+    ballRadiusM<=0||principalInertia.y<=0||position.z<ballRadiusM-.02||position.z>ballRadiusM+.02||Math.abs(velocity.z)>.25||
+    impulseNs.y!==0||impulseNs.z!==0||impulseNs.x===0)return null;
+ const direction=Math.sign(impulseNs.x);
+ if(direction*velocity.x<=0)return null;
+ const slipRadS=Math.max(0,direction*(velocity.x/ballRadiusM-angularVelocity.y));
+ const magnitude=Math.min(principalInertia.y*slipRadS,.50*ballRadiusM*Math.abs(impulseNs.x)*blend);
+ if(magnitude<=1e-9)return null;
+ return Object.freeze({source:'native-sprint-rolling-push-candidate',torqueImpulseNms:Object.freeze({x:0,y:direction*magnitude,z:0}),preTorqueForwardSlipMps:slipRadS*ballRadiusM,effectiveLeverArmM:magnitude/Math.abs(impulseNs.x)});
 }
 
 export function nativeReferenceCarryKinematics(phase,playerAttributes=uniformSoloCarryAttributes(50)){

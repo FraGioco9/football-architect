@@ -1,4 +1,5 @@
 import {validateAttackPolarity} from './match-directions.mjs';
+import {planNativeSprintRollingTorque} from './solo-carry-phases.mjs';
 import {planNativeAerialCushion,NATIVE_AERIAL_CONTROL_VERSION,exclusiveNativeAerialStart} from './small-sided-native-body-guard.mjs';
 // Extracted #481 A4.2b.1 physical impulse boundary.
 // A private, opt-in adapter for the SAME Rapier ball body and canonical
@@ -549,6 +550,16 @@ export function createPrivatePhysicalActionExecutor({
     y:chosen.impulseNs.y*passCalibration.scale,z:0
    }):contact.nativePairedFeet!==undefined?chosen.impulseNs:nativeTune?.impulseNs??chosen.impulseNs;
    ballBody.applyImpulse(impulse,true);
+   let carrySpin=null;
+   const rollingProposal=chosen.decisionContext?.nativeCarryTouch?.phaseProposal;
+   if(chosen.action==='carry'&&rollingProposal?.rollingSprintPushBlend>0&&contact.nativePairedFeet!==undefined&&hasExclusiveNativeShoeStart(contact,chosen.playerId)){
+    const before=ballBody.angvel(),velocity=ballBody.linvel();
+    const spin=planNativeSprintRollingTorque({proposal:rollingProposal,impulseNs:impulse,position:ballBody.translation(),velocity,angularVelocity:before,principalInertia:ballBody.principalInertia(),ballRadiusM});
+    if(spin){
+     ballBody.applyTorqueImpulse(spin.torqueImpulseNms,true);
+     carrySpin=Object.freeze({...spin,angularVelocityBefore:Object.freeze({...before}),angularVelocityAfter:Object.freeze({...ballBody.angvel()}),nativeContactOnly:true});
+    }
+   }
    let shotSpin=null;
    if(shotCalibration?.targetAngularVelocity){
     const before=ballBody.angvel(),inertia=ballBody.principalInertia(),target=shotCalibration.targetAngularVelocity;
@@ -566,6 +577,7 @@ export function createPrivatePhysicalActionExecutor({
     ...(passCalibration?{isolatedGroundPassCalibration:passCalibration}:{}),
     ...(crossCalibration?{isolatedCrossCalibration:crossCalibration}:{}),
     ...(shotCalibration?{labShotCalibration:shotCalibration,labShotSpin:shotSpin}:{}),
+    ...(carrySpin?{nativeCarrySpin:carrySpin}:{}),
      ...(firstTimeShot&&shotCalibration?{firstTimeShotEvidence:Object.freeze({
       source:'first-time-native-shoe-v1',priorNativeBallVelocity:Object.freeze({...priorNativeBallVelocity}),
       postSolverVelocity:shotCalibration.preImpulseVelocity,

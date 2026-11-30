@@ -6,7 +6,7 @@ import {createControlledActionLab} from '../src/action-labs.mjs';
 import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
 import {advanceD01LiveShoeGait,soloCarryTwoFootPositions,selectNativeCarryStridePhase,nativeShoeContactProfile,summarizeNativeFootTransition,hasExclusiveNativeShoeStart} from '../src/rapier-foot-contact-bridge.mjs';
 import {planNativeCarryTouch} from '../src/isolated-dribble-touches.mjs';
-import {planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
+import {planNativeSprintRollingTorque,planNativeCarryPhaseImpulse,advanceSoloCarryPhase,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,planNativeOpenCarryMotion,hasNativeOpenCarrySpace,nearestNativeCarryOpponent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from '../src/solo-carry-phases.mjs';
 import {chooseNativeFixedCarryImpulse}
  from '../src/native-fixed-carry-impulse.mjs';
 
@@ -939,5 +939,29 @@ test('ME-02 U-06d4 Sprint push reserves planar speed headroom without changing l
    assert.equal(plan.impulseNs.y,0);
    assert.equal(plan.impulseNs.z,0);
   }else assert.ok(plan.controlledTargetSpeedMps<=2.92);
+ }
+});
+
+test('ME-02 U-06e bounded Sprint rolling torque follows real linear push, not a velocity setter',()=>{
+ const radius=.11,mass=.43,inertia=(2/3)*mass*radius**2;
+ for(const dir of [1,-1]){
+  const args={proposal:{phase:'sprint',rollingSprintPushBlend:1},impulseNs:{x:dir*1.2,y:0,z:0},position:{z:radius},velocity:{x:dir*5.922,z:0},angularVelocity:{y:dir*15},principalInertia:{y:inertia},ballRadiusM:radius};
+  const torque=planNativeSprintRollingTorque(args);
+  assert.ok(torque);assert.ok(dir*torque.torqueImpulseNms.y>0);
+  assert.ok(Math.abs(torque.torqueImpulseNms.y)<=.50*radius*1.2+1e-12);
+  assert.equal(torque.torqueImpulseNms.x,0);assert.equal(torque.torqueImpulseNms.z,0);
+  const after=dir*(args.angularVelocity.y+torque.torqueImpulseNms.y/inertia);
+  assert.ok(after<=5.922/radius+1e-9);assert.ok(after>15);
+  const partial=planNativeSprintRollingTorque({...args,proposal:{phase:'sprint',rollingSprintPushBlend:.25}});
+  assert.ok(Math.abs(partial.torqueImpulseNms.y)<Math.abs(torque.torqueImpulseNms.y));
+  for(const invalid of [{proposal:{phase:'control',rollingSprintPushBlend:1}},{proposal:{phase:'sprint'}},{position:{z:radius+.05}},{velocity:{x:dir*5.922,z:.4}},{velocity:{x:-dir*5.922,z:0}},{angularVelocity:{y:dir*60}},{impulseNs:{x:dir*1.2,y:.1,z:0}}])
+   assert.equal(planNativeSprintRollingTorque({...args,...invalid}),null);
+ }
+ for(const phase of ['control','moderate','sprint']){
+  const args={phase,player:{team:'home',vx:3.2,vy:0},attackingSide:'home',ballVelocity:{x:2.8,y:0}};
+  assert.equal(planNativeCarryPhaseImpulse({...args,compactCarry:true}).rollingSprintPushBlend,undefined);
+  assert.equal(planNativeCarryPhaseImpulse({...args,historicalFixedCarry:true}).rollingSprintPushBlend,undefined);
+  assert.equal(planNativeCarryPhaseImpulse({...args,ballVelocity:{x:0,y:0}}).rollingSprintPushBlend,undefined);
+  assert.equal(planNativeCarryPhaseImpulse(args).rollingSprintPushBlend,phase==='sprint'?1:undefined);
  }
 });
