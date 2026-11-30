@@ -86,6 +86,7 @@ class SportingReadFoundation(unittest.TestCase):
             WHERE generation=? AND player_id=? ORDER BY season_number DESC,day DESC,public_match_id DESC LIMIT 3""", (GEN, 7)).fetchall()
         self.assertEqual(rows, [(50, 8), (50, 7), (10, 6)])
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup WHERE player_id=99").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup_coverage").fetchone()[0], 8)
         plan = self.db.execute("""EXPLAIN QUERY PLAN SELECT public_match_id FROM player_match_receipt_lookup
             WHERE generation=? AND player_id=? ORDER BY season_number DESC,day DESC,public_match_id DESC LIMIT 3""", (GEN, 7)).fetchall()
         self.assertTrue(any("INDEX" in row[3] and "SEARCH" in row[3] for row in plan), plan)
@@ -99,6 +100,7 @@ class SportingReadFoundation(unittest.TestCase):
             self.match(1, 3, [7], [7])
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM match_lineup_result_receipts").fetchone()[0], 0)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup_coverage").fetchone()[0], 0)
 
     def test_generation_reset_cleans_lookup_and_generic_approval(self):
         self.closed_predecessor(3)
@@ -110,6 +112,22 @@ class SportingReadFoundation(unittest.TestCase):
         self.db.execute("DELETE FROM match_lineup_result_receipts WHERE generation=?", (GEN,))
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup").fetchone()[0], 0)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM season_membership_approvals").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup_coverage").fetchone()[0], 0)
+
+    def test_legacy_receipt_requires_complete_lookup_before_coverage(self):
+        # Simulate a receipt that existed before migration; no auto-backfill.
+        self.db.execute("DROP TRIGGER index_frozen_player_appearances")
+        self.match(1, 2, [7, 9], [])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM player_match_receipt_lookup_coverage").fetchone()[0], 0)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO player_match_receipt_lookup_coverage VALUES(?,?,?,?)", (1, GEN, 2, HASH))
+        for pid in (7, 9):
+            self.db.execute("INSERT INTO player_match_receipt_lookup VALUES(?,?,?,?,?,?)", (GEN, pid, 2, 13, 1, "IT-1"))
+        self.db.execute("INSERT INTO player_match_receipt_lookup_coverage VALUES(?,?,?,?)", (1, GEN, 2, HASH))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM player_match_receipt_lookup_coverage")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE player_match_receipt_lookup_coverage SET season_number=3")
 
 if __name__ == "__main__":
     unittest.main()

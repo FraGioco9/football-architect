@@ -38,8 +38,8 @@ BEGIN SELECT RAISE(ABORT,'season approval reset only'); END;
 
 -- Derived navigation index ONLY: no duplicate scores, ratings or player totals.
 -- Future writes populate it in the same transaction as the immutable receipt.
--- Existing receipts are intentionally not backfilled by this migration; no
--- reader may assume complete coverage until bounded reconciliation is added.
+-- Existing receipts are intentionally not backfilled by this migration; the
+-- bounded reconciliation helper must establish per-receipt coverage first.
 CREATE TABLE player_match_receipt_lookup (
  generation TEXT NOT NULL CHECK(length(generation)=36),
  player_id INTEGER NOT NULL CHECK(typeof(player_id)='integer' AND player_id>0),
@@ -76,6 +76,37 @@ WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=
  WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
  AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
 BEGIN SELECT RAISE(ABORT,'lookup reset only'); END;
+-- A receipt with zero recorded appearances also needs an explicit coverage marker.
+-- This is index completeness evidence, NEVER sporting publication authority.
+CREATE TABLE player_match_receipt_lookup_coverage (
+ public_match_id INTEGER PRIMARY KEY REFERENCES match_lineup_result_receipts(public_match_id) ON DELETE CASCADE,
+ generation TEXT NOT NULL CHECK(length(generation)=36),
+ season_number INTEGER NOT NULL CHECK(typeof(season_number)='integer' AND season_number>0),
+ receipt_hash TEXT NOT NULL CHECK(length(receipt_hash)=64 AND receipt_hash NOT GLOB '*[^0-9a-f]*')
+);
+CREATE INDEX player_match_receipt_lookup_coverage_by_season
+ ON player_match_receipt_lookup_coverage(generation,season_number,public_match_id);
+CREATE TRIGGER player_match_receipt_lookup_coverage_source
+ BEFORE INSERT ON player_match_receipt_lookup_coverage
+WHEN NOT EXISTS (
+ SELECT 1 FROM match_lineup_result_receipts r WHERE r.public_match_id=NEW.public_match_id
+ AND r.generation=NEW.generation AND r.season_number=NEW.season_number AND r.receipt_hash=NEW.receipt_hash
+ AND (SELECT COUNT(*) FROM player_match_receipt_lookup l WHERE l.public_match_id=r.public_match_id)=
+  (CASE WHEN json_extract(r.receipt_json,'$.result.home.kind')='real_xi'
+   THEN COALESCE(json_array_length(r.receipt_json,'$.result.home.appearances'),0) ELSE 0 END
+   + CASE WHEN json_extract(r.receipt_json,'$.result.away.kind')='real_xi'
+   THEN COALESCE(json_array_length(r.receipt_json,'$.result.away.appearances'),0) ELSE 0 END)
+)
+BEGIN SELECT RAISE(ABORT,'incomplete receipt lookup'); END;
+CREATE TRIGGER player_match_receipt_lookup_coverage_immutable
+ BEFORE UPDATE ON player_match_receipt_lookup_coverage
+BEGIN SELECT RAISE(ABORT,'lookup coverage immutable'); END;
+CREATE TRIGGER player_match_receipt_lookup_coverage_reset_only
+ BEFORE DELETE ON player_match_receipt_lookup_coverage
+WHEN NOT EXISTS (SELECT 1 FROM world_reset_permits p JOIN world_state w ON w.id=1
+ WHERE p.generation=OLD.generation AND w.generation<>OLD.generation
+ AND w.season_number=0 AND w.day=0 AND w.revision=0 AND w.phase='unstarted')
+BEGIN SELECT RAISE(ABORT,'lookup coverage reset only'); END;
 CREATE TRIGGER index_frozen_player_appearances AFTER INSERT ON match_lineup_result_receipts
 BEGIN
  INSERT INTO player_match_receipt_lookup(generation,player_id,season_number,day,public_match_id,competition_id)
@@ -88,4 +119,6 @@ BEGIN
  json_extract(NEW.receipt_json,'$.fixture.competitionId')
  FROM json_each(NEW.receipt_json,'$.result.away.appearances') p
  WHERE json_extract(NEW.receipt_json,'$.result.away.kind')='real_xi';
+ INSERT INTO player_match_receipt_lookup_coverage(public_match_id,generation,season_number,receipt_hash)
+ VALUES(NEW.public_match_id,NEW.generation,NEW.season_number,NEW.receipt_hash);
 END;
