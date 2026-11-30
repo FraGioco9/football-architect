@@ -2,7 +2,7 @@
 -- Legacy Season 1 manifest and season_two_approvals are preserved unchanged.
 CREATE TABLE season_membership_approvals (
  generation TEXT NOT NULL CHECK(length(generation)=36),
- target_season INTEGER NOT NULL CHECK(target_season>=3),
+ target_season INTEGER NOT NULL CHECK(typeof(target_season)='integer' AND target_season>=3),
  source_archive_hash TEXT NOT NULL CHECK(length(source_archive_hash)=64 AND source_archive_hash NOT GLOB '*[^0-9a-f]*'),
  snapshot_hash TEXT NOT NULL CHECK(length(snapshot_hash)=64 AND snapshot_hash NOT GLOB '*[^0-9a-f]*'),
  snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json) AND json_type(snapshot_json)='object'
@@ -42,8 +42,8 @@ BEGIN SELECT RAISE(ABORT,'season approval reset only'); END;
 -- reader may assume complete coverage until bounded reconciliation is added.
 CREATE TABLE player_match_receipt_lookup (
  generation TEXT NOT NULL CHECK(length(generation)=36),
- player_id INTEGER NOT NULL CHECK(player_id>0),
- season_number INTEGER NOT NULL CHECK(season_number>0),
+ player_id INTEGER NOT NULL CHECK(typeof(player_id)='integer' AND player_id>0),
+ season_number INTEGER NOT NULL CHECK(typeof(season_number)='integer' AND season_number>0),
  day INTEGER NOT NULL CHECK(day BETWEEN 1 AND 56),
  public_match_id INTEGER NOT NULL REFERENCES match_lineup_result_receipts(public_match_id) ON DELETE CASCADE,
  competition_id TEXT NOT NULL,

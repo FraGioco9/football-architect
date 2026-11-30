@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildSeasonTwoSnapshot} from '../src/season-two-snapshot.ts';
+import {buildQualifiedSeasonSnapshot,buildSeasonTwoSnapshot} from '../src/season-two-snapshot.ts';
 import type {NextSeasonMembership} from '../src/domain/qualification/next-season-membership.ts';
 import type {HolderReview} from '../src/domain/qualification/international-holder-review.ts';
 const countries=['IT','ENG','ES','DE','FR','PT','NL','BR'];
@@ -26,4 +26,20 @@ test('builds identical full 18-competition snapshot with holder slots and determ
 test('refuses missing domestic membership and archive binding',async()=>{
  await assert.rejects(buildSeasonTwoSnapshot('wrong',candidate,holders));
  await assert.rejects(buildSeasonTwoSnapshot('a'.repeat(64),{...candidate,bindings:candidate.bindings.slice(1)},holders));
+});
+
+test('#841 qualification manifest is season-neutral without granting activation',async()=>{
+ const legacy=await buildSeasonTwoSnapshot('a'.repeat(64),candidate,holders);
+ assert.deepEqual(await buildQualifiedSeasonSnapshot('a'.repeat(64),candidate,holders),legacy);
+ for(const season of [3,4,5,10,50,1000001]){
+  const manifest=await buildQualifiedSeasonSnapshot('a'.repeat(64),{...candidate,season},holders);
+  assert.equal(manifest.season,season);
+  assert.equal(manifest.sourceSeason,season-1);
+  assert.deepEqual(manifest.bindings,legacy.bindings);
+  assert.notEqual(manifest.snapshotHash,legacy.snapshotHash);
+  assert.equal(manifest.readyForActivation,false);
+  await assert.rejects(buildSeasonTwoSnapshot('a'.repeat(64),{...candidate,season},holders));
+ }
+ for(const season of [0,1,2.5,NaN,Number.MAX_SAFE_INTEGER+1])
+  await assert.rejects(buildQualifiedSeasonSnapshot('a'.repeat(64),{...candidate,season},holders));
 });
