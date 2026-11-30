@@ -15,14 +15,13 @@ import {createPreviewServer} from "../tools/dev-standings-preview.mjs";
 import {setTimeout as delay} from "node:timers/promises";
 const root=resolve(fileURLToPath(new URL("../",import.meta.url)));
 const mime={".html":"text/html",".css":"text/css",".js":"application/javascript",".mjs":"application/javascript",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".ico":"image/x-icon"};
-let clubCrestDelay=0;
+let heldCrest=null;
 const server=createServer(async(req,res)=>{
   try{
     const route=new URL(req.url,"http://localhost").pathname;
     let file=resolve(root,publicRequestFile(decodeURIComponent(route)));
     if(file!==root&&!file.startsWith(root+sep))throw Error("outside root");
     if(!extname(file))file=join(file,"index.html");
-    if(route.startsWith("/assets/clubs/")&&clubCrestDelay)await delay(clubCrestDelay);
     const bytes=await readFile(file);
     res.writeHead(200,{"Content-Type":mime[extname(file)]||"application/octet-stream","Cache-Control":"no-store"});
     res.end(bytes);
@@ -39,7 +38,14 @@ const devServer=createServer((req,res)=>{
    return end(body,...args);
   };
  }
- const pause=req.url.includes("manifest.json")?devManifestDelay:req.url.startsWith("/assets/competition-fixtures.js")?devFixturesDelay:req.url.startsWith("/assets/clubs/")?clubCrestDelay:0;
+ // The slow-image fixture is a response barrier, not a race against a timer.
+ const gate=heldCrest;
+ if(gate&&req.url.split("?")[0]==="/assets/clubs/DE/1/crest.svg"){
+  gate.requests++;
+  gate.promise.then(()=>{if(!res.destroyed)devRouter.emit("request",req,res)});
+  return;
+ }
+ const pause=req.url.includes("manifest.json")?devManifestDelay:req.url.startsWith("/assets/competition-fixtures.js")?devFixturesDelay:0;
  if(pause)setTimeout(()=>devRouter.emit("request",req,res),pause);
  else devRouter.emit("request",req,res);
 });
@@ -290,15 +296,18 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
     // Unconfirmed public pages must not mint entrants. Preserve the existing
     // detailed CSS/theme QA by injecting *explicitly fictional* unknown-stat
     // DEV rows, never interpreting the static manifest as public approval.
-    const visitUnknownStandings=async(route,theme)=>{
+    const visitUnknownStandings=async(route,theme,beforeNavigation=null)=>{
       await cmd("Page.navigate",{url:devOrigin+"/settings/"});
       await wait("document.readyState==='complete'&&!!document.getElementById('theme-"+theme+"')");
       await run("document.getElementById('theme-"+theme+"').click()");
       await run("sessionStorage.setItem('football-architect:debug-enabled','on');"+
         "sessionStorage.setItem('football-architect:standings-dev-season','1');"+
         "sessionStorage.setItem('football-architect:standings-dev-matchdays','0')");
+      beforeNavigation?.();
       await cmd("Page.navigate",{url:devOrigin+route});
-      await wait("document.readyState==='complete'&&window.faDebugEnabled===true&&"+
+      // Deferred scripts and sporting context must be ready, but the explicit
+      // image barrier may keep the document load event pending.
+      await wait((beforeNavigation?"document.readyState!=='loading'":"document.readyState==='complete'")+"&&window.faDebugEnabled===true&&"+
         "!!window.faCompetitionContext&&!!window.faCompetitionDivision&&"+
         "!!window.faStandingsMobile&&document.documentElement.dataset.faDevStandingsPending===undefined");
       const accepted=await run("(()=>{const c=window.faCompetitionContext;return window.faCompetitionContextApi.replaceSeasonData({"+
@@ -1054,22 +1063,54 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
     }
     // UI-409: known slow SVGs must keep reserved slots blank while pending and after load.
     const loadingObserver=await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`window.__crestLoadingFrames=0;window.__crestPendingLeaks=[];window.__crestLoadedLeaks=[];function loadingFrame(){for(const h of document.querySelectorAll('[data-club-crest="DE-1"]')){if(!h.getClientRects().length||getComputedStyle(h).visibility==='hidden')continue;const shield=getComputedStyle(h,'::before'),border=getComputedStyle(h).borderTopWidth;if(h.dataset.clubCrestLoaded!=='true'){window.__crestLoadingFrames++;if(shield.display!=='none'||border!=='0px')window.__crestPendingLeaks.push(h.dataset.clubCrest);}else if(shield.display!=='none'||border!=='0px')window.__crestLoadedLeaks.push(h.dataset.clubCrest)}requestAnimationFrame(loadingFrame)}requestAnimationFrame(loadingFrame);`});
-    clubCrestDelay=600;
-    for(const width of [1440,390])for(const theme of ['dark','light']){
-      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
-      await run("localStorage.setItem('football-architect:theme',"+JSON.stringify(theme)+")");
-      await visitUnknownStandings('/competitions/de-1/standings',theme);
-      await wait("[...document.querySelectorAll('.app-world-standings [data-club-crest=\"DE-1\"]')].length===2&&[...document.querySelectorAll('.app-world-standings [data-club-crest=\"DE-1\"]')].every(h=>h.dataset.clubCrestLoaded==='true')");
-      for(const refresh of [false,true]){
-        if(refresh){await run('window.__crestBeforeReload=true');await cmd('Page.reload',{ignoreCache:false});await wait("window.__crestBeforeReload!==true&&document.readyState==='complete'&&[...document.querySelectorAll('.app-world-standings [data-club-crest=\"DE-1\"]')].length===2&&[...document.querySelectorAll('.app-world-standings [data-club-crest=\"DE-1\"]')].every(h=>h.dataset.clubCrestLoaded==='true')");}
-        assert.ok(await run('window.__crestLoadingFrames>0'),'Slow SVG actually exercised the loading state');
-        assert.deepEqual(await run('window.__crestPendingLeaks'),[],'Known SVG must never show a pending shield: '+JSON.stringify({width,theme,refresh}));
-        assert.deepEqual(await run('window.__crestLoadedLeaks'),[],'Loaded SVG has no shield or border: '+JSON.stringify({width,theme,refresh}));
-        assert.equal(await run("getComputedStyle(document.querySelector('.app-world-standings [data-club-crest=\"DE-2\"]'),'::before').display==='none'"),true,'Available DE-2 crest hides its placeholder');
+    const beginSlowCrest=()=>{
+      assert.equal(heldCrest,null,'Previous slow SVG request must have been released');
+      let release;
+      const promise=new Promise(resolve=>{release=resolve});
+      heldCrest={promise,release,requests:0};
+    };
+    const releaseSlowCrest=()=>{
+      const gate=heldCrest;
+      heldCrest=null;
+      gate?.release();
+    };
+    const observeSlowCrest=async()=>{
+      await wait("window.__crestLoadingFrames>0");
+      assert.ok(heldCrest?.requests>0,'Slow SVG must reach the held HTTP response');
+      assert.deepEqual(await run('window.__crestPendingLeaks'),[],'Known SVG must never show a pending shield');
+    };
+    const loadedCrests="[...document.querySelectorAll('.app-world-standings [data-club-crest=\"DE-1\"]')].length===2&&[...document.querySelectorAll('.app-world-standings [data-club-crest=\"DE-1\"]')].every(h=>h.dataset.clubCrestLoaded==='true')";
+    await cmd('Network.enable');
+    await cmd('Network.setCacheDisabled',{cacheDisabled:true});
+    try{
+      for(const width of [1440,390])for(const theme of ['dark','light']){
+        await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
+        await run("localStorage.setItem('football-architect:theme',"+JSON.stringify(theme)+")");
+        await visitUnknownStandings('/competitions/de-1/standings',theme,beginSlowCrest);
+        for(const refresh of [false,true]){
+          if(refresh){
+            await run('window.__crestBeforeReload=true');
+            beginSlowCrest();
+            await cmd('Page.reload',{ignoreCache:false});
+            await wait("window.__crestBeforeReload!==true&&document.readyState!=='loading'&&location.pathname==='/competitions/de-1/standings'");
+          }
+          await observeSlowCrest();
+          releaseSlowCrest();
+          await wait("document.readyState==='complete'&&("+loadedCrests+")");
+          // Sample after paint as well as after load: preserve all original checks.
+          await run("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+          assert.ok(await run('window.__crestLoadingFrames>0'),'Slow SVG actually exercised the loading state: '+JSON.stringify({width,theme,refresh}));
+          assert.deepEqual(await run('window.__crestPendingLeaks'),[],'Known SVG must never show a pending shield: '+JSON.stringify({width,theme,refresh}));
+          assert.deepEqual(await run('window.__crestLoadedLeaks'),[],'Loaded SVG has no shield or border: '+JSON.stringify({width,theme,refresh}));
+          assert.equal(await run("getComputedStyle(document.querySelector('.app-world-standings [data-club-crest=\"DE-2\"]'),'::before').display==='none'"),true,'Available DE-2 crest hides its placeholder');
+        }
       }
+    }finally{
+      releaseSlowCrest();
+      await cmd('Network.setCacheDisabled',{cacheDisabled:false});
+      await cmd('Network.disable');
+      await cmd('Page.removeScriptToEvaluateOnNewDocument',{identifier:loadingObserver.identifier});
     }
-    clubCrestDelay=0;
-    await cmd('Page.removeScriptToEvaluateOnNewDocument',{identifier:loadingObserver.identifier});
     console.log('CLUB_CREST_LOADING_PASS|slow SVG; blank reserved slot while pending, no overlay after load; first paint and warm refresh; desktop/mobile; Dark/Light');
     // Refresh must preserve the club/crest association after DEV changes the ranking.
     await cmd('Page.navigate',{url:devOrigin+'/'});
