@@ -132,8 +132,15 @@ export function soloCarryTwoFootPositions(player,gait=null,{
    gaitClamp((ahead-.38)/.10,0,1):0;
  const sprintTrackM=(0.145-0.055*realRecoveryNeed)*sprintLateralTrackScale+
   Math.max(0,rollingClearanceM-.145)*rollingRelease;
+ // Control also needs free roll after a real touch. Widen only while
+ // the ball is moving ahead and there is no immediate catch-up need.
+ // Keep the stationary/close receiving stance and historical geometry.
+ const controlRollingRelease=gait?.carryPhase==='control'&&rollingClearanceM>0?
+  (1-realRecoveryNeed)*gaitClamp((gait.observedBallForwardMps-.8)/1.2,0,1)*
+   gaitClamp((ahead-.42)/.13,0,1):0;
+ const controlTrackM=.085+Math.max(0,rollingClearanceM-.085)*controlRollingRelease;
  const lateralTrackM=gait?.carryPhase==='sprint'?sprintTrackM:
-  gait?.carryPhase==='moderate'?0.11:0.085;
+  gait?.carryPhase==='moderate'?0.11:controlTrackM;
  // Shift the two-foot gait together when the ball is on one side, keeping
  // both actual shoe pads outside the rolling sphere. During a recovery,
  // release the shift so a shoe can approach and genuinely make contact.

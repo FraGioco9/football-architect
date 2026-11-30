@@ -1053,3 +1053,29 @@ test('ME-02 U-06k Sprint pursues a decelerating rolling ball before jogging pace
   assert.ok(Math.abs(nativeCarryPursuitOffset({...args(.65,4.5),historicalFixedCarry:true})-.33)<1e-10);
  }
 });
+
+test('ME-02 U-06l Control rolling clearance is live, mirrored and restores a reachable stride',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const player={x:2,y:3,facingRad},c=Math.cos(facingRad),s=Math.sin(facingRad);
+  const gait={carryPhase:'control',phaseRad:1.2,forwardM:.04,sideM:0,observedAheadM:.58,observedLateralM:0,
+   observedPlayerForwardMps:2.5,observedBallForwardMps:3,observedBallSpeedMps:3};
+  const options={rollingClearanceM:.19};
+  const spread=stance=>Math.abs(-(stance.left.x-stance.right.x)*s+(stance.left.y-stance.right.y)*c)/2;
+  const old=soloCarryTwoFootPositions(player,gait);
+  const rolling=soloCarryTwoFootPositions(player,gait,options);
+  assert.ok(Math.abs(spread(old)-.085)<1e-10);
+  assert.ok(Math.abs(spread(rolling)-.19)<1e-10);
+  const close={...gait,observedAheadM:.36,observedBallForwardMps:2,observedPlayerForwardMps:3,observedBallSpeedMps:2};
+  assert.deepEqual(soloCarryTwoFootPositions(player,close,options),soloCarryTwoFootPositions(player,close));
+  const stopped={...gait,observedBallForwardMps:0,observedBallSpeedMps:0};
+  assert.deepEqual(soloCarryTwoFootPositions(player,stopped,options),soloCarryTwoFootPositions(player,stopped));
+  const reverse={...gait,observedBallForwardMps:-2,observedBallSpeedMps:2};
+  assert.deepEqual(soloCarryTwoFootPositions(player,reverse,options),soloCarryTwoFootPositions(player,reverse));
+  const intermediate={...gait,observedAheadM:.50,observedBallForwardMps:2.2,observedBallSpeedMps:2.2,observedPlayerForwardMps:2.5};
+  const mid=spread(soloCarryTwoFootPositions(player,intermediate,options));
+  assert.ok(mid>.085&&mid<.19);
+  const moderate={...gait,carryPhase:'moderate'};
+  assert.deepEqual(soloCarryTwoFootPositions(player,moderate,options),soloCarryTwoFootPositions(player,moderate));
+  assert.deepEqual(soloCarryTwoFootPositions(player,null,options),soloCarryTwoFootPositions(player,null));
+ }
+});
