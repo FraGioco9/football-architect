@@ -14,7 +14,7 @@ CREATE TABLE club_coach_terms (
 CREATE UNIQUE INDEX club_coach_one_per_club ON club_coach_terms(club_key) WHERE ended_at IS NULL;
 CREATE UNIQUE INDEX club_coach_one_club_per_account ON club_coach_terms(account_id) WHERE ended_at IS NULL;
 CREATE TRIGGER club_coach_accept_guard BEFORE INSERT ON club_coach_terms BEGIN
- SELECT CASE WHEN NEW.ended_at IS NOT NULL OR NOT EXISTS(
+ SELECT CASE WHEN NEW.ended_at IS NOT NULL OR EXISTS(SELECT 1 FROM club_coach_terms WHERE id=NEW.id) OR NOT EXISTS(
   SELECT 1 FROM club_license_state l JOIN player_accounts p ON p.id=l.account_id
   JOIN player_accounts c ON c.id=NEW.account_id
   WHERE l.club_key=NEW.club_key AND l.account_id=NEW.appointed_by AND l.version=NEW.license_version

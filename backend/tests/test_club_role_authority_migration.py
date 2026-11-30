@@ -34,5 +34,7 @@ class ClubRolesMigration(unittest.TestCase):
    self.db.execute("UPDATE club_license_state SET account_id='coach',version=2 WHERE club_key='IT-2'")
   self.assertEqual(self.db.execute("SELECT role,source FROM club_effective_human_roles WHERE account_id='president'").fetchall(),[('president','license')])
   self.db.execute("UPDATE club_coach_terms SET ended_at=20 WHERE id='good'")
+  with self.assertRaises(sqlite3.IntegrityError):
+   self.db.execute("INSERT OR REPLACE INTO club_coach_terms VALUES('good','IT-1','coach','president',1,21,NULL)")
   self.assertEqual(set(self.db.execute("SELECT role,source FROM club_effective_human_roles WHERE account_id='president'")),{('president','license'),('coach','president_fallback')})
 if __name__=='__main__':unittest.main()
