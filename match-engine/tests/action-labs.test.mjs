@@ -973,6 +973,7 @@ test('ME-02 U-05i shared Carry sustained native cadence across phases and mirror
    }
    assert.equal(lab.snapshot().soloCarryMeasurements.effectiveCarryTouches,confirmed.size);
    assert.equal(lab.snapshot().collectiveEffectiveCarryTouches,confirmed.size);
+   if(phase==='moderate'&&lateControlled<298)console.log('ME-02 U-06j Moderate failed control trace '+JSON.stringify({phase,shotSide,variantIndex,controlTrace}));
    if(!touchTicks.length||!lateControlled){
     failures.push({phase,shotSide,variantIndex,lateTouches:touchTicks.length,lateControlled});
     console.log('ME-02 U-05i failed Carry control trace '+JSON.stringify({phase,shotSide,variantIndex,controlTrace}));

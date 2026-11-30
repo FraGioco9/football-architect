@@ -213,6 +213,25 @@ export function nativeCarryShoesClearOfBall(feet,ball,profile,radiusM){
  });
 }
 
+// A longitudinally clear shoe can still run back into the ball on the
+// very next stride. During a bilateral recovery require actual lateral
+// separation on each anatomical side, not just point-in-time pad clearance.
+export function nativeCarryShoesOutsideBallLane(feet,player,ball,profile,radiusM){
+ if(!nativeCarryShoesClearOfBall(feet,ball,profile,radiusM)||
+    !Number.isFinite(player?.facingRad))return false;
+ const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
+ const edge=radiusM+profile.halfWidthM+profile.roundingM+.025;
+ return feet.every((foot,i)=>{
+  const pose=footProxyTransform(foot);
+  const lateral=-(pose.x-ball.x)*s+(pose.y-ball.y)*c;
+  // Account for rotation of the real shoe envelope relative to this lane.
+  const angle=foot.facingRad-player.facingRad;
+  const halfWidth=profile.halfWidthM*Math.abs(Math.cos(angle))+
+   profile.halfLengthM*Math.abs(Math.sin(angle));
+  return (i===0?lateral:-lateral)>=edge-profile.halfWidthM+halfWidth;
+ });
+}
+
 export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null){
  if(!player||![player.x,player.y,player.facingRad].every(Number.isFinite))
   throw new TypeError('Canonical neutral shoe stance required');
@@ -740,7 +759,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     if(phase!==null&&(pair.activeTicks>=2||pair.moderateReleasePending)){
      const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
      const radius=ballCollider.radius();
-     if(pair.moderateReleasePending&&pair.active.size===0&&nativeCarryShoesClearOfBall([actualShoeFeet[i],pair.actual],preStepBall.position,profile,radius))
+     if(pair.moderateReleasePending&&pair.active.size===0&&nativeCarryShoesOutsideBallLane([actualShoeFeet[i],pair.actual],p,preStepBall.position,profile,radius))
       pair.moderateReleasePending=false;
      desired=nativeCarryContactReleaseTargets(desired,p,preStepBall.position,radius+profile.halfWidthM+profile.roundingM,pair.moderateReleasePending?Math.max(4,pair.activeTicks):pair.activeTicks,phase);
     }
