@@ -192,15 +192,57 @@
  function knownRosterSort(key){
   return rosterSortInfo.includes(key)||rosterSortContracts.includes(key)||statKeys.includes(key)||rosterAllAttributes.includes(key);
  }
- function rosterViewQuery(search,view){
-  const query=new URLSearchParams(search);
-  const attributes=Object.hasOwn(rosterGroups,view);
+ // Pure transition also embedded by the canonical first-paint generator.
+ // A hidden Stats sort carries its source competition, not a destination filter.
+ function rosterTransitionQuery(search,view,groups,stats,validKeys){
+  const query=new URLSearchParams(search),sort=query.get('sort');
+  const fromStats=query.get('view')==='stats';
+  const scope=query.get(fromStats?'competition':'sortCompetition');
+  const scoped=stats.includes(sort)&&['domestic','international'].includes(scope);
+  const attributes=Object.hasOwn(groups,view);
   query.set('view',attributes?'attributes':view);
-  if(view!=='stats')query.delete('competition');
+  if(view!=='stats'){
+   query.delete('competition');
+   if(scoped)query.set('sortCompetition',scope);else query.delete('sortCompetition');
+  }else{
+   if(!fromStats&&scoped)query.set('competition',scope);
+   else if(!fromStats)query.delete('competition');
+   query.delete('sortCompetition');
+  }
   if(!attributes)query.delete('group');
   else query.set('group',view);
-  if(!knownRosterSort(query.get('sort'))){query.delete('sort');query.delete('order');}
+  if(!validKeys.includes(sort)){query.delete('sort');query.delete('order');query.delete('sortCompetition');}
   return query;
+ }
+ const allRosterSortKeys=[...new Set([...rosterSortInfo,...rosterSortContracts,...statKeys,...rosterAllAttributes])];
+ function rosterViewQuery(search,view){
+  return rosterTransitionQuery(search,view,rosterGroups,statKeys,allRosterSortKeys);
+ }
+ function rosterSortScope(params){
+  if(!statKeys.includes(params.get('sort')))return 'all';
+  const scope=params.get(params.get('view')==='stats'?'competition':'sortCompetition');
+  return ['domestic','international'].includes(scope)?scope:'all';
+ }
+ function rosterSortProjection(params){
+  const key=params.get('sort'),view=rosterView(params);
+  const destination=view==='stats'||view==='contracts'?view:'info';
+  if(!knownRosterSort(key)||rosterSortCommon.includes(key)||(key==='age'&&destination==='contracts'))return null;
+  const source=statKeys.includes(key)?'stats':rosterSortContracts.includes(key)&&!rosterSortInfo.includes(key)?'contracts':'info';
+  return source===destination?null:source;
+ }
+ function rosterSortDirection(params){
+  const key=params.get('sort'),direction=params.get('order');
+  return ['asc','desc'].includes(direction)?direction:['name','nationality','positions','foot'].includes(key)?'asc':'desc';
+ }
+ function rosterScopedPlayers(snapshot,scope){
+  if(scope==='all')return snapshot.players;
+  const groupIds=(snapshot.competitions||[]).filter(id=>id.startsWith('int-')===(scope==='international'));
+  return snapshot.players.map(player=>({...player,stats:groupIds.length===1?player.competitionStats?.[groupIds[0]]??null:null}));
+ }
+ function rosterSortOrderIds(snapshot,params){
+  const key=params.get('sort');
+  if(snapshot?.source!=='ready'||!knownRosterSort(key))return null;
+  return sortedRosterPlayers(rosterScopedPlayers(snapshot,rosterSortScope(params)),key,rosterSortDirection(params)).map(p=>p.id);
  }
  function renderRoster(clubKey,lang,t,snapshot,search='',retainedOrder=null){
   const w=rosterWords[lang],params=new URLSearchParams(search);
@@ -225,9 +267,7 @@
   // localized text; unknown/loading states still reserve the table first paint.
   if(ready&&snapshot.count===0&&mode!=='contracts')
    return '<section class="club-roster" aria-busy="false" data-roster-mode="empty"><p class="club-roster-empty" role="status">'+escape(w.empty)+'</p></section>';
-  const competitions=snapshot?.competitions||[];
   const scope=rosterCompetition(params);
-  const groupIds=competitions.filter(id=>id.startsWith('int-')===(scope==='international'));
   const labels=mode==='attributes'
    ?['',w.name,w.positions,...attributeKeys.map(key=>attrNames[rosterAllAttributes.indexOf(key)])]
    :mode==='stats'?['',w.name,w.positions,...words.slice(1,1+statKeys.length)]:mode==='contracts'?['',w.name,w.positions,w.age,contractWords[1],contractWords[2],contractWords[4]]:['',w.name,w.positions,w.age,w.height,w.foot,marketUI?.label(lang)||'Market value'];
@@ -245,9 +285,7 @@
   }else{
    // At most one domestic and one international membership per club/season.
    // Use each separately aggregated projection: do not add ratings or per-90 rates.
-   const players=mode==='stats'&&scope!=='all'?snapshot.players.map(player=>({
-    ...player,stats:groupIds.length===1?player.competitionStats?.[groupIds[0]]??null:null
-   })):snapshot.players;
+   const players=mode==='stats'?rosterScopedPlayers(snapshot,scope):snapshot.players;
    const statText=(stats,key)=>{
     const value=rosterStatValue(stats,key);
     if(value===undefined||value===null)return null;
@@ -265,11 +303,11 @@
    // previous actual ID order and render only the destination records.
    const hiddenSort=sort&&!allowedSort.includes(sort);
    let ordered=sortedRosterPlayers(players,sort||'positions',sort?order:'desc');
-   if(hiddenSort&&retainedOrder?.length){
+   if(hiddenSort&&Array.isArray(retainedOrder)){
     const rank=new Map(retainedOrder.map((id,i)=>[id,i]));
     ordered=sortedRosterPlayers(players,'positions','desc').sort((a,b)=>
      (rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity)||0);
-   }else if(hiddenSort&&!players.some(player=>rosterSortValue(player,sort)!=null)){
+   }else if(hiddenSort&&rosterSortProjection(params)){
     ordered=sortedRosterPlayers(players,'positions','desc');
    }
    body=ordered.map(player=>{
@@ -564,5 +602,5 @@
    '<span data-club-name="compact">'+escape(c.compactName)+'</span></h1><p class="club-location">'+flag('header')+escape(c.city)+', '+escape(country)+'</p></div></header>'+tabs+
    content;
  }
- return {views,copies,route,ordinal,render,renderRoster,rosterLabels,rosterTabs,rosterStatHelp,rosterCompetition,rosterView,rosterViewQuery,rosterSortKeys};
+ return {views,copies,route,ordinal,render,renderRoster,rosterLabels,rosterTabs,rosterStatHelp,rosterCompetition,rosterView,rosterViewQuery,rosterSortKeys,rosterTransitionQuery,allRosterSortKeys,rosterSortScope,rosterSortProjection,rosterSortDirection,rosterSortOrderIds};
 });
