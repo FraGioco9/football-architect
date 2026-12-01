@@ -6,8 +6,8 @@ import type {HolderReview} from './international-holder-review.ts';
 import {proposeHolderAllocation} from './international-holder-allocation-proposal.ts';
 export interface QualificationReviewPacket {
  schemaVersion:1;
- sourceSeason:1;
- targetSeason:2;
+ sourceSeason:number;
+ targetSeason:number;
  sourceArchiveHash:string;
  candidateHash:string;
  qualificationPolicyId:'int24ChampionAwareV1';
@@ -21,7 +21,7 @@ export async function buildQualificationReviewPacket(archiveHash:string,candidat
  const expectedIds=[...countries.flatMap(c=>[c+'-1',c+'-2']),'int-1','int-2'];
  const ids=new Set(candidate.bindings.map(b=>b.competitionId));
  const cups=candidate.bindings.filter(b=>b.competitionId.startsWith('int-'));
- if(!/^[a-f0-9]{64}$/.test(archiveHash)||candidate.status!=='provisional-results-derived'||candidate.season!==2||
+ if(!/^[a-f0-9]{64}$/.test(archiveHash)||candidate.status!=='provisional-results-derived'||(!Number.isSafeInteger(candidate.season)||candidate.season<2)||
   candidate.bindings.length!==18||ids.size!==18||expectedIds.some(id=>!ids.has(id))||
   candidate.bindings.some(b=>!Array.isArray(b.clubIds)||b.clubIds.length!==(b.competitionId.startsWith('int-')?24:16)||new Set(b.clubIds).size!==b.clubIds.length)||
   new Set(cups.flatMap(b=>b.clubIds)).size!==48||
@@ -37,8 +37,8 @@ export async function buildQualificationReviewPacket(archiveHash:string,candidat
    h.requiresQualificationPolicyDecision!==(h.allocatedCup!==h.competitionId)))
   throw new ApiError(422,'qualification_evidence_invalid');
  const holderAllocation=proposeHolderAllocation(candidate,holders);
- const reasons=['season-two-snapshot-not-approved'];
- return Object.freeze({schemaVersion:1,sourceSeason:1,targetSeason:2,sourceArchiveHash:archiveHash,
+ const reasons=[candidate.season===2?'season-two-snapshot-not-approved':'next-season-snapshot-not-approved'];
+ return Object.freeze({schemaVersion:1,sourceSeason:candidate.season-1,targetSeason:candidate.season,sourceArchiveHash:archiveHash,
   candidateHash:await canonicalHash(candidate),holderAllocationHash:await canonicalHash(holderAllocation.bindings),qualificationPolicyId:'int24ChampionAwareV1',
   status:'requires-owner-approval',blockingReasons:Object.freeze(reasons),readyForActivation:false});
 }
