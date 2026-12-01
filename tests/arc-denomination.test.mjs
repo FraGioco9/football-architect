@@ -89,3 +89,22 @@ test('public currency branding is immutable and independent of denomination',()=
   assert.equal(formatExactCc(-101000,locale),expected);
  }
 });
+
+test('CC transport renames only explicit fields after scaling, preserving legacy evidence',async()=>{
+ const {toCcPlayers,toCcDetail,toCcContractQuote,toCcEconomyLedger,toCcEconomySummary}=await import('../backend/src/cc-read-projection.mjs');
+ const legacy={arcDenomination:'arc-denomination-v2',players:[{id:7,market_value_arc:123000},{id:8,market_value_arc:null}],count:2};
+ const snapshot=JSON.stringify(legacy);
+ assert.deepEqual(toCcPlayers(legacy),{ccDenomination:'cc-denomination-v2',players:[{id:7,market_value_cc:123000},{id:8,market_value_cc:null}],count:2});
+ assert.equal(JSON.stringify(legacy),snapshot);
+ assert.deepEqual(toCcDetail({player:legacy.players[0],contract:{salaryPerSeasonArc:101000,paidThisSeasonArc:50000,status:'signed'},representation:{id:'agent'}}),{player:{id:7,market_value_cc:123000},contract:{salaryPerSeasonCc:101000,paidThisSeasonCc:50000,status:'signed'},representation:{id:'agent'}});
+ assert.deepEqual(toCcContractQuote({arcDenomination:'arc-denomination-v2',minimumArc:40000,annualSalaryArc:null,quoteHash:'immutable'}),{ccDenomination:'cc-denomination-v2',minimumCc:40000,annualSalaryCc:null,quoteHash:'immutable'});
+ assert.deepEqual(toCcEconomyLedger({arcDenomination:'arc-denomination-v2',rows:[{amountArc:'-1000',purpose:'ARC_ACQUISITION',hash:'immutable'}]}),{ccDenomination:'cc-denomination-v2',rows:[{amountCc:'-1000',purpose:'ARC_ACQUISITION',hash:'immutable'}]});
+ const summary=toCcEconomySummary({arcDenomination:'arc-denomination-v2',accounts:[{balanceArc:'-1000',heldArc:'0',availableArc:null}],genesis:{plannedArc:'1000'},rewards:{rows:[{forecastArc:'1000',creditedArc:null}]},payroll:{rows:[{earnedArc:'1000',paidArc:'0',arrearsArc:'0'}]}});
+ assert.deepEqual(summary.accounts,[{balanceCc:'-1000',heldCc:'0',availableCc:null}]);
+ assert.deepEqual(summary.payroll.rows,[{earnedCc:'1000',paidCc:'0',arrearsCc:'0'}]);
+ assert.throws(()=>toCcPlayers({...legacy,arcDenomination:'cc-denomination-v2'}));
+ assert.throws(()=>toCcPlayers({...legacy,players:[{market_value_arc:1000,market_value_cc:1000}]}));
+ const {parsePublicPlayerQuery}=await import('../backend/src/public-players-filters.mjs');
+ assert.deepEqual(parsePublicPlayerQuery('?denomination=cc2&sort=market_value_cc&valueMin=1001'),{page:1,filters:{sort:'market_value_arc',order:'desc',valueMin:1001},denomination:'cc2'});
+ for(const q of ['?denomination=cc2&denomination=arc2','?denomination=cc2&sort=market_value_arc','?sort=market_value_cc','?denomination=%63c2'])assert.throws(()=>parsePublicPlayerQuery(q));
+});

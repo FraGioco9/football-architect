@@ -1,3 +1,4 @@
+import {toCcEconomySummary,toCcEconomyReconciliation,toCcEconomyClubs,toCcEconomyLedger,toCcContractList,toCcContractQuote,toCcDraft} from './cc-read-projection.mjs';
 import type {Database} from './database.ts';
 import {httpJson,httpError,routeMethod,readSessionCookie,readJsonBody} from './http-contract.ts';
 import {resolveAccountConfiguration} from './environment-pool.ts';
@@ -112,29 +113,29 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
      AND EXISTS(SELECT 1 FROM account_permissions q WHERE q.account_id=p.id AND q.permission='admin.world.read')`,[player.actor.id,legacyId])];
    if(path.endsWith('/clubs')){
     const data=await readAdminEconomyClubs(db,access,parseEconomyPage(version.query,'clubs'));
-    return json(200,version.arc2?economyClubsArc2(data):data);
+    return json(200,version.cc2?toCcEconomyClubs(economyClubsArc2(data)):version.arc2?economyClubsArc2(data):data);
    }
    if(path.endsWith('/ledger')){
     const data=await readAdminEconomyLedger(db,access,parseEconomyPage(version.query,'ledger'));
-    return json(200,version.arc2?economyLedgerArc2(data):data);
+    return json(200,version.cc2?toCcEconomyLedger(economyLedgerArc2(data)):version.arc2?economyLedgerArc2(data):data);
    }
    if(path.endsWith('/summary')){
     const data=await readAdminEconomySummary(db,access);
-    return json(200,version.arc2?economySummaryArc2(data):data);
+    return json(200,version.cc2?toCcEconomySummary(economySummaryArc2(data)):version.arc2?economySummaryArc2(data):data);
    }
    const data=await readAdminEconomyReconciliation(db,access);
-   return json(200,version.arc2?economyReconciliationArc2(data):data);
+   return json(200,version.cc2?toCcEconomyReconciliation(economyReconciliationArc2(data)):version.arc2?economyReconciliationArc2(data):data);
   }
   if(path==='/api/admin/players')return json(200,await listGeneratedPlayers(db));
   if(path==='/api/admin/contracts'&&request.method==='GET'){
    const query=parseContractListQuery(new URL(request.url).search),data=await readPlayerContracts(db,query);
-   return json(200,query.denomination==='arc2'?contractListArc2(data):data);
+   return json(200,query.denomination==='cc2'?toCcContractList(contractListArc2(data)):query.denomination==='arc2'?contractListArc2(data):data);
   }
   if(path==='/api/admin/contracts/preview'){
    if(new URL(request.url).search||env.PLAYER_MODE==='production')throw new ApiError(403,'permission_denied');
    const version=splitContractQuoteDenomination(await readJsonBody(request));
    const quote=await previewAdminContract(db,version.input);
-   return json(200,version.arc2?contractQuoteArc2(quote):quote);
+   return json(200,version.cc2?toCcContractQuote(contractQuoteArc2(quote)):version.arc2?contractQuoteArc2(quote):quote);
   }
   if(path==='/api/admin/contracts/sign'){
    if(new URL(request.url).search||!['local','preview'].includes(env.PLAYER_MODE??''))throw new ApiError(403,'permission_denied');
@@ -151,15 +152,16 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    if(params.size!==0||!body||typeof body!=='object'||Array.isArray(body))
     throw new ApiError(422,'invalid_players_generation');
    const input=body as Record<string,unknown>,keys=Object.keys(input).sort().join(',');
-   const arc2=keys==='denomination,draftId'&&input.denomination==='arc2';
-   if((keys!=='draftId'&&!arc2)||typeof input.draftId!=='string')throw new ApiError(422,'invalid_players_generation');
+   const scaled=keys==='denomination,draftId'&&(input.denomination==='arc2'||input.denomination==='cc2');
+   if((keys!=='draftId'&&!scaled)||typeof input.draftId!=='string')throw new ApiError(422,'invalid_players_generation');
    const data=await readPlayerGenerationDraft(db,session,input.draftId,now);
-   if(!arc2)return json(200,data);
-   return json(200,{...data,arcDenomination:ARC_DENOMINATION.version,candidates:data.candidates.map(candidate=>{
+   if(!scaled)return json(200,data);
+   const projected={...data,arcDenomination:ARC_DENOMINATION.version,candidates:data.candidates.map(candidate=>{
     const value=candidate.market_value_arc;
     if(value!==null&&(typeof value!=='number'||!Number.isSafeInteger(value)||value<0))throw new ApiError(503,'players_preview_unavailable');
     return {...candidate,market_value_arc:nullableBaseToArc(value as number|null)};
-   })});
+   })};
+   return json(200,input.denomination==='cc2'?toCcDraft(projected):projected);
   }
   if(path==='/api/admin/seasons/next-candidate')return json(200,await readSeasonTwoCandidate(db));
   if(path==='/api/admin/seasons/archives')return json(200,await readSeasonArchives(db));

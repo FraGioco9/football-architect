@@ -17,8 +17,8 @@ export function contractQuoteArc2(data:Awaited<ReturnType<typeof previewAdminCon
   ...('maximumArc' in data&&data.maximumArc!==undefined?{maximumArc:baseToArc(data.maximumArc)}:{})};
 }
 export function splitContractQuoteDenomination(input:unknown){
- if(input===null||typeof input!=='object'||Array.isArray(input)||!Object.hasOwn(input,'denomination'))return {arc2:false,input};
+ if(input===null||typeof input!=='object'||Array.isArray(input)||!Object.hasOwn(input,'denomination'))return {arc2:false,cc2:false,input};
  const {denomination,...terms}=input as Record<string,unknown>;
- if(denomination!=='arc2')throw new ApiError(422,'invalid_player_contract');
- return {arc2:true,input:terms};
+ if(denomination!=='arc2'&&denomination!=='cc2')throw new ApiError(422,'invalid_player_contract');
+ return {arc2:denomination==='arc2',cc2:denomination==='cc2',input:terms};
 }

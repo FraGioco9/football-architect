@@ -1,3 +1,4 @@
+import {toCcPlayers,toCcDetail,toCcRosterContracts,CC_DETAIL_HEADERS} from './cc-read-projection.mjs';
 import {readMatchDirectory} from './public-match-directory.ts';
 import {readPublicMatchContextV1} from './public-match-context.ts';
 import {httpJson,routeMethod} from './http-contract.ts';
@@ -202,8 +203,8 @@ export default {
     const playerDetail=url.pathname.match(/^\/api\/players\/([1-9][0-9]*)$/);
     if(playerDetail){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if((url.search&&url.search!=='?denomination=arc2')||!Number.isSafeInteger(Number(playerDetail[1])))return json(422,{error:{code:'invalid_public_request'}});
-      try{const data=await readPublicPlayer(requireDatabase(env.DB),Number(playerDetail[1]));return url.search?httpJson('public',200,publicArcDetail(data),ARC_DETAIL_HEADERS):json(200,data)}
+      if((url.search&&url.search!=='?denomination=arc2'&&url.search!=='?denomination=cc2')||!Number.isSafeInteger(Number(playerDetail[1])))return json(422,{error:{code:'invalid_public_request'}});
+      try{const data=await readPublicPlayer(requireDatabase(env.DB),Number(playerDetail[1]));return url.search==='?denomination=cc2'?httpJson('public',200,toCcDetail(publicArcDetail(data)),CC_DETAIL_HEADERS):url.search?httpJson('public',200,publicArcDetail(data),ARC_DETAIL_HEADERS):json(200,data)}
       catch(error){
         if(error instanceof ApiError&&(error.code==='player_not_found'||error.code==='stale_world'))
           return json(error.status,{error:{code:error.code}});
@@ -215,7 +216,7 @@ export default {
       let query;
       try{query=parsePublicPlayerQuery(url.search)}
       catch{return json(422,{error:{code:'invalid_public_request'}})}
-      try{const data=await readPublicPlayers(requireDatabase(env.DB),query.page,query.filters,query.denomination);return json(200,query.denomination==='arc2'?publicArcPlayers(data):data)}
+      try{const data=await readPublicPlayers(requireDatabase(env.DB),query.page,query.filters,query.denomination);return json(200,query.denomination==='cc2'?toCcPlayers(publicArcPlayers(data)):query.denomination==='arc2'?publicArcPlayers(data):data)}
       catch(error){
         if(error instanceof ApiError&&error.code==='stale_world')return json(409,{error:{code:'stale_world'}});
         return json(503,{error:{code:'players_unavailable'}});
@@ -232,11 +233,11 @@ export default {
     const roster=url.pathname.match(/^\/api\/clubs\/([^/]+)\/roster(\/contracts)?$/);
     if(roster){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if(url.search&&url.search!=='?denomination=arc2')return json(422,{error:{code:'invalid_public_request'}});
+      if(url.search&&url.search!=='?denomination=arc2'&&url.search!=='?denomination=cc2')return json(422,{error:{code:'invalid_public_request'}});
       try{
        const db=requireDatabase(env.DB);
-       if(roster[2]){const data=await readPublicClubRosterContracts(db,roster[1]);return json(200,url.search?publicArcRosterContracts(data):data)}
-       const data=await readPublicClubRoster(db,roster[1]);return json(200,url.search?publicArcPlayers(data):data);
+       if(roster[2]){const data=await readPublicClubRosterContracts(db,roster[1]);return json(200,url.search==='?denomination=cc2'?toCcRosterContracts(publicArcRosterContracts(data)):url.search?publicArcRosterContracts(data):data)}
+       const data=await readPublicClubRoster(db,roster[1]);return json(200,url.search==='?denomination=cc2'?toCcPlayers(publicArcPlayers(data)):url.search?publicArcPlayers(data):data);
       }
       catch(error){
         if(error instanceof ApiError&&['club_not_found','stale_world'].includes(error.code))

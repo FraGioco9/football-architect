@@ -36,8 +36,8 @@ export function economyLedgerArc2(data:Awaited<ReturnType<typeof readAdminEconom
 export function splitEconomyDenomination(search:string){
  const query=new URLSearchParams(search);
  const versions=query.getAll('denomination');
- if(!versions.length)return {arc2:false,query};
- if(versions.length!==1||versions[0]!=='arc2'||!/(?:^\?|&)denomination=arc2$/.test(search))throw new ApiError(422,'invalid_economy_query');
+ if(!versions.length)return {arc2:false,cc2:false,query};
+ if(versions.length!==1||!['arc2','cc2'].includes(versions[0])||!/(?:^\?|&)denomination=(?:arc2|cc2)$/.test(search))throw new ApiError(422,'invalid_economy_query');
  query.delete('denomination');
- return {arc2:true,query};
+ return {arc2:versions[0]==='arc2',cc2:versions[0]==='cc2',query};
 }
