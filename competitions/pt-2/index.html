@@ -356,7 +356,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  }
  let shellSignature='';
  function paint(){
-  const w=words[doc.documentElement.lang]||words.en,v=window.faNavigationPreview?.current();
+  const w=words[doc.documentElement.lang]||words.en,v=window.fcNavigationPreview?.current();
   const signature=JSON.stringify([doc.documentElement.lang,v]);
   const shellChanged=signature!==shellSignature;shellSignature=signature;
   close.setAttribute('aria-label',w[12]);
