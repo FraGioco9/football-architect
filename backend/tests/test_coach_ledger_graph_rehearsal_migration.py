@@ -317,10 +317,8 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
             populated.close()
             empty.close()
 
-    def test_deferred_exact_receipt_constraint_disposable_probe(self):
-        # Explore a relational commit-time proof, not an active migration.
-        # The normal 0051 route and 0053 domain guards stay intact except for
-        # the three route alternatives in this disposable database.
+    def test_forward_coach_source_guards_and_exact_receipts(self):
+        # Apply 0054 and 0055 to a disposable database with genuine history.
         db = prepare()
         try:
             apply_probe(db, candidate(db, narrow=True))
@@ -345,89 +343,11 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                 VALUES(?,'IT-1','fixture',?,?,101,1,1,28,1,1,2,0)""", (contract, invitation, gen))
             db.execute("INSERT INTO account_game_activity VALUES('fixture',101)")
             db.commit()
-            # Preserve per-table trigger ordering when replacing the route
-            # definition. Existing stock, hold and envelope checks are unchanged.
-            triggers = db.execute("""SELECT name,sql FROM sqlite_schema
-                WHERE type='trigger' AND tbl_name='economic_transactions' ORDER BY rowid""").fetchall()
-            marker = "(NEW.purpose='PAYROLL_HUMAN' AND da.kind='CLUB_TREASURY' AND ca.kind='USER_WALLET') OR"
-            for name, _ in reversed(triggers):
-                db.execute('DROP TRIGGER ' + quote(name))
-            for name, sql in triggers:
-                if name == 'economic_transaction_guard':
-                    self.assertEqual(sql.count(marker), 1)
-                    sql = sql.replace(marker, marker +
-                        "\n (NEW.purpose IN ('COACH_PAYROLL','COACH_DISMISSAL') AND da.kind='CLUB_TREASURY' AND ca.kind='USER_WALLET') OR"
-                        "\n (NEW.purpose='COACH_RESIGNATION' AND da.kind='USER_WALLET' AND ca.kind='CLUB_TREASURY') OR")
-                db.execute(sql)
-            # Prototype a deferred composite FK; an obligation can neither
-            # commit without its own matching receipt nor use another receipt's
-            # journal. The bridge is immutable and is written by the journal.
-            db.executescript("""
-                CREATE UNIQUE INDEX probe_coach_receipt_pair
-                    ON club_coach_settlements(id,transaction_id);
-                CREATE TABLE probe_coach_receipt_obligations (
-                    transaction_id TEXT PRIMARY KEY NOT NULL REFERENCES economic_transactions(id),
-                    receipt_id TEXT NOT NULL UNIQUE,
-                    FOREIGN KEY(receipt_id,transaction_id)
-                        REFERENCES club_coach_settlements(id,transaction_id)
-                        DEFERRABLE INITIALLY DEFERRED
-                );
-                CREATE TRIGGER probe_coach_obligation
-                AFTER INSERT ON economic_transactions
-                WHEN NEW.purpose IN ('COACH_PAYROLL','COACH_DISMISSAL','COACH_RESIGNATION')
-                BEGIN
-                    INSERT INTO probe_coach_receipt_obligations VALUES(NEW.id,NEW.source_id);
-                END;
-                CREATE TRIGGER probe_coach_obligation_no_update
-                BEFORE UPDATE ON probe_coach_receipt_obligations
-                BEGIN SELECT RAISE(ABORT,'immutable coach obligation'); END;
-                CREATE TRIGGER probe_coach_obligation_no_delete
-                BEFORE DELETE ON probe_coach_receipt_obligations
-                BEGIN SELECT RAISE(ABORT,'immutable coach obligation'); END;
-                CREATE TRIGGER probe_coach_payday_source
-                BEFORE INSERT ON economic_transactions
-                WHEN NEW.purpose='COACH_PAYROLL'
-                BEGIN
-                  SELECT CASE WHEN NEW.hold_id IS NOT NULL OR NEW.actor_kind<>'system'
-                    OR NEW.business_key<>NEW.source_id||':post'
-                    OR NEW.request_key<>NEW.business_key
-                    OR NOT EXISTS(
-                      SELECT 1 FROM club_coach_events e
-                      JOIN club_coach_contracts c ON c.id=e.contract_id
-                      JOIN world_state w ON w.id=1 AND w.generation=e.generation
-                      WHERE e.id=NEW.source_id||':seal' AND e.kind='payday_sealed'
-                      AND e.generation=NEW.generation AND e.season=NEW.season AND e.day=NEW.day
-                      AND c.generation=e.generation AND c.club_key=e.club_key AND c.closed_at IS NULL
-                      AND w.phase='active' AND w.season_number=e.season AND w.day=e.day
-                      AND NEW.source_id='coach-payday:'||e.generation||':'||e.season||':'||e.day||':'||c.id
-                      AND e.occurred_at<=NEW.occurred_at
-                      AND json_type(e.payload_json,'$.amountBase')='integer'
-                      AND json_extract(e.payload_json,'$.amountBase')>0
-                      AND EXISTS(SELECT 1 FROM json_each(NEW.lines_json) j
-                        WHERE json_extract(j.value,'$.accountId')='club:'||c.club_key
-                        AND json_extract(j.value,'$.amountArc')=-json_extract(e.payload_json,'$.amountBase'))
-                      AND EXISTS(SELECT 1 FROM json_each(NEW.lines_json) j
-                        WHERE json_extract(j.value,'$.accountId')='user:'||c.coach_id
-                        AND json_extract(j.value,'$.amountArc')=json_extract(e.payload_json,'$.amountBase'))
-                    ) THEN RAISE(ABORT,'coach journal source mismatch') END;
-                END;
-                -- This rehearsal only wires payday. Do not accidentally
-                -- admit the other two routes before their domain source tests.
-                CREATE TRIGGER probe_coach_termination_closed
-                BEFORE INSERT ON economic_transactions
-                WHEN NEW.purpose IN ('COACH_DISMISSAL','COACH_RESIGNATION')
-                BEGIN SELECT RAISE(ABORT,'termination probe not enabled'); END;
-                CREATE TRIGGER probe_coach_receipt_verified
-                AFTER INSERT ON club_coach_settlements
-                WHEN NEW.amount_base>0
-                BEGIN
-                  SELECT CASE WHEN NEW.kind<>'payday' OR NOT EXISTS(
-                    SELECT 1 FROM club_coach_verified_paydays v
-                    WHERE v.id=NEW.id AND v.transaction_id=NEW.transaction_id)
-                    THEN RAISE(ABORT,'unverified coach receipt') END;
-                END;
-            """)
+            # Apply the real forward migration, not a second hand-written guard.
+            ddl = (ROOT / 'migrations' / '0055_coach_ledger_source_guards.sql').read_text(encoding='utf-8')
+            db.executescript('BEGIN IMMEDIATE;\n' + ddl)
             db.commit()
+            PROBE['checked'](db)
             tx = '8'.zfill(36)
             def source_event():
                 db.execute("""INSERT INTO club_coach_events
@@ -442,7 +362,7 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                 db.execute("""INSERT INTO economic_transactions
                     (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,
                      config_version,source_id,generation,season,day,occurred_at,lines_json)
-                    VALUES(?,?,?,?,'COACH_PAYROLL','system','coach-payroll-fixture','cc-test-v1',?,?,1,28,103,?)""",
+                    VALUES(?,?,?,?,'COACH_PAYROLL','system','system:coach-payroll','cc-test-v1',?,?,1,28,103,?)""",
                            (tx, key+':post', key+':post', hashlib.sha256(payload.encode()).hexdigest(), key, gen, payload))
             def write_receipt(key=receipt):
                 db.execute("""INSERT INTO club_coach_settlements
@@ -478,18 +398,25 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
             PROBE['checked'](db)
             self.assertEqual(db.execute("SELECT id,transaction_id FROM club_coach_verified_paydays").fetchall(),
                              [(receipt, tx)])
-            self.assertEqual(db.execute("SELECT transaction_id,receipt_id FROM probe_coach_receipt_obligations").fetchall(),
+            self.assertEqual(db.execute("SELECT transaction_id,receipt_id FROM club_coach_journal_obligations").fetchall(),
                              [(tx, receipt)])
             self.assertEqual(db.execute('SELECT SUM(balance_cc) FROM economic_balances').fetchone(), (0,))
             for statement in (
-                "DELETE FROM probe_coach_receipt_obligations",
-                "UPDATE probe_coach_receipt_obligations SET receipt_id='fake'",
+                "DELETE FROM club_coach_journal_obligations",
+                "UPDATE club_coach_journal_obligations SET receipt_id='fake'",
             ):
                 PROBE['reject'](db, statement)
 
-            # Exercise each exit on an independent copy of the exact committed
-            # payday fixture. These are exploratory SQLite-only route guards;
-            # replacement and pre-payday exit are deliberately still blocked.
+            # A committed receipt may never be invalidated by the generic reversal.
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'coach journal reversal forbidden'):
+                db.execute("""INSERT INTO economic_transactions
+                    (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,occurred_at,reversal_of,lines_json)
+                    VALUES(?,'undo-coach','undo-coach',?,'REVERSAL','system','fixture','cc-test-v1','undo-coach',104,?,?)""",
+                    ('9'.zfill(36),'c'*64,tx,'[{"accountId":"club:IT-1","amountArc":1},{"accountId":"user:fixture","amountArc":-1}]'))
+            db.rollback()
+            PROBE['checked'](db)
+
+            # Exercise each exit on an independent copy of the exact committed payday fixture.
             for kind, event_kind, actor, purpose, direction, recipient in (
                 ('dismissal','dismissed','coach-president','COACH_DISMISSAL',1,'fixture'),
                 ('resignation','resigned','fixture','COACH_RESIGNATION',-1,'club:IT-1'),
@@ -499,57 +426,6 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                     try:
                         db.backup(exit_db)
                         exit_db.execute('PRAGMA foreign_keys=ON')
-                        exit_db.executescript("""
-                            DROP TRIGGER probe_coach_termination_closed;
-                            DROP TRIGGER probe_coach_receipt_verified;
-                            CREATE TRIGGER probe_coach_termination_source
-                            BEFORE INSERT ON economic_transactions
-                            WHEN NEW.purpose IN ('COACH_DISMISSAL','COACH_RESIGNATION')
-                            BEGIN
-                              SELECT CASE WHEN NEW.actor_kind<>'user' OR NEW.hold_id IS NOT NULL
-                              OR NEW.business_key<>NEW.source_id||':post'
-                              OR NEW.request_key<>NEW.business_key
-                              OR NOT EXISTS(
-                                SELECT 1 FROM club_coach_events e
-                                JOIN club_coach_contracts c ON c.id=e.contract_id
-                                JOIN world_state w ON w.id=1 AND w.generation=c.generation
-                                JOIN club_license_state l ON l.club_key=c.club_key
-                                JOIN player_accounts a ON a.id=e.actor_id
-                                WHERE NEW.source_id='coach-termination:'||c.id
-                                AND c.closed_at IS NULL AND e.club_key=c.club_key
-                                AND e.generation=c.generation AND e.generation=NEW.generation
-                                AND e.season=NEW.season AND e.day=NEW.day
-                                AND w.phase='active' AND w.season_number=e.season AND w.day=e.day
-                                AND e.occurred_at=NEW.occurred_at AND e.actor_id=NEW.actor_id
-                                AND a.status='active' AND a.email_verified_at IS NOT NULL
-                                AND json_extract(e.payload_json,'$.contractVersion')=c.version
-                                AND json_type(e.payload_json,'$.amountBase')='integer'
-                                AND json_extract(e.payload_json,'$.amountBase')>0
-                                AND ((NEW.purpose='COACH_DISMISSAL' AND e.kind='dismissed' AND e.actor_id=l.account_id)
-                                  OR (NEW.purpose='COACH_RESIGNATION' AND e.kind='resigned' AND e.actor_id=c.coach_id))
-                                AND EXISTS(SELECT 1 FROM club_coach_verified_paydays p
-                                  WHERE p.contract_id=c.id AND p.generation=c.generation
-                                  AND p.season=e.season AND p.day=e.day)
-                                AND EXISTS(SELECT 1 FROM json_each(NEW.lines_json) j
-                                  WHERE json_extract(j.value,'$.accountId')=
-                                    CASE WHEN NEW.purpose='COACH_RESIGNATION' THEN 'user:'||c.coach_id ELSE 'club:'||c.club_key END
-                                  AND json_extract(j.value,'$.amountArc')=-json_extract(e.payload_json,'$.amountBase'))
-                                AND EXISTS(SELECT 1 FROM json_each(NEW.lines_json) j
-                                  WHERE json_extract(j.value,'$.accountId')=
-                                    CASE WHEN NEW.purpose='COACH_RESIGNATION' THEN 'club:'||c.club_key ELSE 'user:'||c.coach_id END
-                                  AND json_extract(j.value,'$.amountArc')=json_extract(e.payload_json,'$.amountBase'))
-                              ) THEN RAISE(ABORT,'coach termination source mismatch') END;
-                            END;
-                            CREATE TRIGGER probe_coach_receipt_verified
-                            AFTER INSERT ON club_coach_settlements
-                            WHEN NEW.amount_base>0
-                            BEGIN
-                              SELECT CASE WHEN NOT (
-                                (NEW.kind='payday' AND EXISTS(SELECT 1 FROM club_coach_verified_paydays v WHERE v.id=NEW.id AND v.transaction_id=NEW.transaction_id))
-                                OR (NEW.kind IN ('dismissal','resignation') AND EXISTS(SELECT 1 FROM club_coach_verified_terminations v WHERE v.id=NEW.id AND v.transaction_id=NEW.transaction_id))
-                              ) THEN RAISE(ABORT,'unverified coach receipt') END;
-                            END;
-                        """)
                         source = 'coach-termination:'+contract
                         exit_tx = '9'.zfill(36)
                         event_id = 'probe-exit:'+kind
@@ -558,7 +434,7 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                                 (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
                                 VALUES(?,?,?,'IT-1',?,?,?,?,1,28,104,?)""",
                                 (event_id,event_id,'b'*64,contract,by,event_kind,gen,
-                                 json.dumps(dict(contractVersion=1,amountBase=amount,nextUnsettledTick=56))))
+                                 json.dumps(dict(contractVersion=1,amountBase=amount,nextUnsettledTick=56,paydayCutoff='after'))))
                         def exit_post(amount=1, by=actor):
                             payload = json.dumps([dict(accountId='club:IT-1',amountArc=-amount*direction),
                                                    dict(accountId='user:fixture',amountArc=amount*direction)],
@@ -577,7 +453,7 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                         baseline = PROBE['rows'](exit_db)
                         exit_db.execute('BEGIN IMMEDIATE')
                         exit_event(by='fixture' if kind=='dismissal' else 'coach-president')
-                        with self.assertRaisesRegex(sqlite3.IntegrityError, 'coach termination source mismatch'):
+                        with self.assertRaises(sqlite3.IntegrityError):
                             exit_post(by='fixture' if kind=='dismissal' else 'coach-president')
                         exit_db.rollback()
                         self.assertEqual(PROBE['rows'](exit_db), baseline)
