@@ -311,6 +311,178 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
             populated.close()
             empty.close()
 
+    def test_deferred_exact_receipt_constraint_disposable_probe(self):
+        # Explore a relational commit-time proof, not an active migration.
+        # The normal 0051 route and 0053 domain guards stay intact except for
+        # the three route alternatives in this disposable database.
+        db = prepare()
+        try:
+            apply_probe(db, candidate(db, narrow=True))
+            gen = db.execute('SELECT generation FROM world_state WHERE id=1').fetchone()[0]
+            invitation = '00000000-0000-4000-8000-000000000855'
+            contract = '00000000-0000-4000-8000-000000000856'
+            receipt = f'coach-payday:{gen}:1:28:{contract}'
+            seal = receipt + ':seal'
+            db.execute("""INSERT INTO player_accounts
+                (id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at)
+                VALUES('coach-president','coach-president@example.invalid','synthetic',1,1,'active',1,1)""")
+            db.execute("INSERT INTO club_license_state VALUES('IT-1','coach-president',1,1,'admin')")
+            db.execute("""INSERT INTO club_coach_invitations
+                (id,club_key,inviter_id,candidate_id,license_version,generation,kind,
+                 initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+                VALUES(?,'IT-1','coach-president','fixture',1,?,'appointment',1,2,0,100,604900)""",
+                       (invitation, gen))
+            db.execute("UPDATE club_coach_invitations SET status='accepted',resolved_at=101 WHERE id=?", (invitation,))
+            db.execute("""INSERT INTO club_coach_contracts
+                (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,
+                 first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+                VALUES(?,'IT-1','fixture',?,?,101,1,1,28,1,1,2,0)""", (contract, invitation, gen))
+            db.execute("INSERT INTO account_game_activity VALUES('fixture',101)")
+            db.commit()
+            # Preserve per-table trigger ordering when replacing the route
+            # definition. Existing stock, hold and envelope checks are unchanged.
+            triggers = db.execute("""SELECT name,sql FROM sqlite_schema
+                WHERE type='trigger' AND tbl_name='economic_transactions' ORDER BY rowid""").fetchall()
+            marker = "(NEW.purpose='PAYROLL_HUMAN' AND da.kind='CLUB_TREASURY' AND ca.kind='USER_WALLET') OR"
+            for name, _ in reversed(triggers):
+                db.execute('DROP TRIGGER ' + quote(name))
+            for name, sql in triggers:
+                if name == 'economic_transaction_guard':
+                    self.assertEqual(sql.count(marker), 1)
+                    sql = sql.replace(marker, marker +
+                        "\n (NEW.purpose IN ('COACH_PAYROLL','COACH_DISMISSAL') AND da.kind='CLUB_TREASURY' AND ca.kind='USER_WALLET') OR"
+                        "\n (NEW.purpose='COACH_RESIGNATION' AND da.kind='USER_WALLET' AND ca.kind='CLUB_TREASURY') OR")
+                db.execute(sql)
+            # Prototype a deferred composite FK; an obligation can neither
+            # commit without its own matching receipt nor use another receipt's
+            # journal. The bridge is immutable and is written by the journal.
+            db.executescript("""
+                CREATE UNIQUE INDEX probe_coach_receipt_pair
+                    ON club_coach_settlements(id,transaction_id);
+                CREATE TABLE probe_coach_receipt_obligations (
+                    transaction_id TEXT PRIMARY KEY NOT NULL REFERENCES economic_transactions(id),
+                    receipt_id TEXT NOT NULL UNIQUE,
+                    FOREIGN KEY(receipt_id,transaction_id)
+                        REFERENCES club_coach_settlements(id,transaction_id)
+                        DEFERRABLE INITIALLY DEFERRED
+                );
+                CREATE TRIGGER probe_coach_obligation
+                AFTER INSERT ON economic_transactions
+                WHEN NEW.purpose IN ('COACH_PAYROLL','COACH_DISMISSAL','COACH_RESIGNATION')
+                BEGIN
+                    INSERT INTO probe_coach_receipt_obligations VALUES(NEW.id,NEW.source_id);
+                END;
+                CREATE TRIGGER probe_coach_obligation_no_update
+                BEFORE UPDATE ON probe_coach_receipt_obligations
+                BEGIN SELECT RAISE(ABORT,'immutable coach obligation'); END;
+                CREATE TRIGGER probe_coach_obligation_no_delete
+                BEFORE DELETE ON probe_coach_receipt_obligations
+                BEGIN SELECT RAISE(ABORT,'immutable coach obligation'); END;
+                CREATE TRIGGER probe_coach_payday_source
+                BEFORE INSERT ON economic_transactions
+                WHEN NEW.purpose='COACH_PAYROLL'
+                BEGIN
+                  SELECT CASE WHEN NEW.hold_id IS NOT NULL OR NEW.actor_kind<>'system'
+                    OR NEW.business_key<>NEW.source_id||':post'
+                    OR NEW.request_key<>NEW.business_key
+                    OR NOT EXISTS(
+                      SELECT 1 FROM club_coach_events e
+                      JOIN club_coach_contracts c ON c.id=e.contract_id
+                      JOIN world_state w ON w.id=1 AND w.generation=e.generation
+                      WHERE e.id=NEW.source_id||':seal' AND e.kind='payday_sealed'
+                      AND e.generation=NEW.generation AND e.season=NEW.season AND e.day=NEW.day
+                      AND c.generation=e.generation AND c.club_key=e.club_key AND c.closed_at IS NULL
+                      AND w.phase='active' AND w.season_number=e.season AND w.day=e.day
+                      AND NEW.source_id='coach-payday:'||e.generation||':'||e.season||':'||e.day||':'||c.id
+                      AND e.occurred_at<=NEW.occurred_at
+                      AND json_type(e.payload_json,'$.amountBase')='integer'
+                      AND json_extract(e.payload_json,'$.amountBase')>0
+                      AND EXISTS(SELECT 1 FROM json_each(NEW.lines_json) j
+                        WHERE json_extract(j.value,'$.accountId')='club:'||c.club_key
+                        AND json_extract(j.value,'$.amountArc')=-json_extract(e.payload_json,'$.amountBase'))
+                      AND EXISTS(SELECT 1 FROM json_each(NEW.lines_json) j
+                        WHERE json_extract(j.value,'$.accountId')='user:'||c.coach_id
+                        AND json_extract(j.value,'$.amountArc')=json_extract(e.payload_json,'$.amountBase'))
+                    ) THEN RAISE(ABORT,'coach journal source mismatch') END;
+                END;
+                -- This rehearsal only wires payday. Do not accidentally
+                -- admit the other two routes before their domain source tests.
+                CREATE TRIGGER probe_coach_termination_closed
+                BEFORE INSERT ON economic_transactions
+                WHEN NEW.purpose IN ('COACH_DISMISSAL','COACH_RESIGNATION')
+                BEGIN SELECT RAISE(ABORT,'termination probe not enabled'); END;
+                CREATE TRIGGER probe_coach_receipt_verified
+                AFTER INSERT ON club_coach_settlements
+                WHEN NEW.amount_base>0
+                BEGIN
+                  SELECT CASE WHEN NEW.kind<>'payday' OR NOT EXISTS(
+                    SELECT 1 FROM club_coach_verified_paydays v
+                    WHERE v.id=NEW.id AND v.transaction_id=NEW.transaction_id)
+                    THEN RAISE(ABORT,'unverified coach receipt') END;
+                END;
+            """)
+            db.commit()
+            tx = '8'.zfill(36)
+            def source_event():
+                db.execute("""INSERT INTO club_coach_events
+                    (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+                    VALUES(?,?,?,'IT-1',?,'system:coach-payroll','payday_sealed',?,1,28,102,?)""",
+                           (seal, seal, 'a'*64, contract, gen,
+                            '{"contractVersion":1,"lastAccessAt":101,"inactive":0,"amountBase":1}'))
+            def journal(amount=1, key=receipt, direction=1):
+                payload = json.dumps([dict(accountId='club:IT-1',amountArc=-amount*direction),
+                                      dict(accountId='user:fixture',amountArc=amount*direction)],
+                                     separators=(',', ':'))
+                db.execute("""INSERT INTO economic_transactions
+                    (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,
+                     config_version,source_id,generation,season,day,occurred_at,lines_json)
+                    VALUES(?,?,?,?,'COACH_PAYROLL','system','coach-payroll-fixture','cc-test-v1',?,?,1,28,103,?)""",
+                           (tx, key+':post', key+':post', hashlib.sha256(payload.encode()).hexdigest(), key, gen, payload))
+            def write_receipt(key=receipt):
+                db.execute("""INSERT INTO club_coach_settlements
+                    (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,activity_cutoff_at,inactive,transaction_id,occurred_at)
+                    VALUES(?,?,?,'payday',?,1,28,'fixture',1,102,0,?,103)""",
+                           (key, contract, seal, gen, tx))
+            before = PROBE['rows'](db)
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'coach journal source mismatch'):
+                journal()
+            db.rollback()
+            self.assertEqual(PROBE['rows'](db), before)
+            db.execute('BEGIN IMMEDIATE')
+            source_event()
+            for amount, key in ((2, receipt), (1, receipt+'wrong')):
+                with self.assertRaisesRegex(sqlite3.IntegrityError, 'coach journal source mismatch'):
+                    journal(amount, key)
+            with self.assertRaises(sqlite3.IntegrityError):
+                journal(direction=-1)
+            journal()
+            # No receipt at transaction end: actual deferred FK commit fails.
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.commit()
+            db.rollback()
+            self.assertEqual(PROBE['rows'](db), before)
+            # A different receipt ID must not satisfy the exact composite FK.
+            db.execute('BEGIN IMMEDIATE')
+            source_event()
+            journal()
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'unverified coach receipt'):
+                write_receipt(receipt+'wrong')
+            write_receipt()
+            db.commit()
+            PROBE['checked'](db)
+            self.assertEqual(db.execute("SELECT id,transaction_id FROM club_coach_verified_paydays").fetchall(),
+                             [(receipt, tx)])
+            self.assertEqual(db.execute("SELECT transaction_id,receipt_id FROM probe_coach_receipt_obligations").fetchall(),
+                             [(tx, receipt)])
+            self.assertEqual(db.execute('SELECT SUM(balance_cc) FROM economic_balances').fetchone(), (0,))
+            for statement in (
+                "DELETE FROM probe_coach_receipt_obligations",
+                "UPDATE probe_coach_receipt_obligations SET receipt_id='fake'",
+            ):
+                PROBE['reject'](db, statement)
+        finally:
+            db.close()
+
     def test_injected_failure_rolls_back_graph_and_history(self):
         db = prepare()
         try:
