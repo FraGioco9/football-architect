@@ -318,4 +318,59 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  expect((await q('SELECT id FROM club_coach_verified_paydays WHERE id=?',secondReceipt).all()).results).toEqual([{id:secondReceipt}]);
  expect((await reconcileEconomy(db,guards.access)).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // Zero Coach receipt is still mandatory when inactivity reduces a tiny
+ // nominal installment to zero. No wallet or journal is needed for zero.
+ const third='00000000-0000-4000-8000-000000000861';
+ const thirdInvite='00000000-0000-4000-8000-000000000862';
+ const thirdReceipt='coach-payday:'+generation+':1:28:'+third;
+ const thirdSeal=thirdReceipt+':seal',cutoff=604910;
+ await db.batch([
+  q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('president-3','president-3@example.invalid','synthetic',1,1,'active',1,1)"),
+  q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('coach-3','coach-3@example.invalid','synthetic',1,1,'active',1,1)"),
+  q("INSERT INTO club_license_state VALUES('IT-3','president-3',1,1,'admin')"),
+  q(`INSERT INTO club_coach_invitations
+   (id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+   VALUES(?,'IT-3','president-3','coach-3',1,?,'appointment',1,2,0,109,604909)`,thirdInvite,generation),
+  q("UPDATE club_coach_invitations SET status='accepted',resolved_at=110 WHERE id=?",thirdInvite),
+  q(`INSERT INTO club_coach_contracts
+   (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+   VALUES(?,'IT-3','coach-3',?,?,110,1,28,28,1,1,2,0)`,third,thirdInvite,generation),
+  q("INSERT INTO account_game_activity(account_id,last_access_at) VALUES('coach-3',110) ON CONFLICT(account_id) DO UPDATE SET last_access_at=excluded.last_access_at"),
+  q(`INSERT INTO club_coach_events
+   (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+   VALUES(?,?,?,'IT-3',?,'system:coach-payroll','payday_sealed',?,1,28,?,?)`,
+   thirdSeal,thirdSeal,'a'.repeat(64),third,generation,cutoff,JSON.stringify({contractVersion:1,lastAccessAt:110,inactive:1,amountBase:0})),
+  q("INSERT INTO payroll_runs VALUES('cc-payroll-3',?,1,28,'IT-3',1,?,?)",generation,version,'a'.repeat(64)),
+  q("INSERT INTO payroll_run_milestones VALUES('cc-payroll-3','sealed',?)",'b'.repeat(64))
+ ]);
+ const thirdAfter=()=>q(`INSERT INTO club_coach_settlements
+  (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,activity_cutoff_at,inactive,transaction_id,occurred_at)
+  VALUES(?,?,?,'payday',?,1,28,'coach-3',0,?,1,NULL,?)`,thirdReceipt,third,thirdSeal,generation,cutoff,cutoff+1);
+ const zeroState=await state();
+ const journal=async()=>(await q('SELECT * FROM economic_transactions ORDER BY id').all()).results;
+ const zeroJournal=await journal();
+ const zeroInput={...guards,preconditions,configVersion:version,
+  settlement:{sealEffects:[],receiptEffects:[thirdAfter()],posting:null}};
+ await expect(commitCombinedPaydayCompletion(db,{...zeroInput,
+  completion:q("INSERT INTO payroll_run_milestones VALUES('cc-payroll-3','sealed',?)",'b'.repeat(64))},cutoff+1)).rejects.toThrow();
+ expect(await state()).toEqual(zeroState);
+ await commitCombinedPaydayCompletion(db,{...zeroInput,
+  completion:q("INSERT INTO payroll_run_milestones VALUES('cc-payroll-3','completed',?)",'c'.repeat(64))},cutoff+1);
+ expect((await q('SELECT id,transaction_id FROM club_coach_verified_paydays WHERE id=?',thirdReceipt).all()).results).toEqual([{id:thirdReceipt,transaction_id:null}]);
+ expect((await q("SELECT kind FROM payroll_run_milestones WHERE run_id='cc-payroll-3' ORDER BY kind").all()).results).toEqual([{kind:'completed'},{kind:'sealed'}]);
+ expect(await journal()).toEqual(zeroJournal);
+ // A club without any Coach retains the ordinary player-only completion.
+ await db.batch([
+  q("INSERT INTO payroll_runs VALUES('cc-payroll-4',?,1,28,'IT-4',1,?,?)",generation,version,'a'.repeat(64)),
+  q("INSERT INTO payroll_run_milestones VALUES('cc-payroll-4','sealed',?)",'b'.repeat(64))
+ ]);
+ const receiptsBefore=(await q('SELECT * FROM club_coach_settlements ORDER BY id').all()).results;
+ await commitCombinedPaydayCompletion(db,{...guards,preconditions,configVersion:version,settlement:null,
+  completion:q("INSERT INTO payroll_run_milestones VALUES('cc-payroll-4','completed',?)",'c'.repeat(64))},cutoff+1);
+ expect((await q("SELECT kind FROM payroll_run_milestones WHERE run_id='cc-payroll-4' ORDER BY kind").all()).results).toEqual([{kind:'completed'},{kind:'sealed'}]);
+ expect((await q('SELECT * FROM club_coach_settlements ORDER BY id').all()).results).toEqual(receiptsBefore);
+ expect(await journal()).toEqual(zeroJournal);
+ expect((await reconcileEconomy(db,guards.access)).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },60_000);
