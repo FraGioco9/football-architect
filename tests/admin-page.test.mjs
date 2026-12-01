@@ -325,3 +325,17 @@ test('Audit reserves both dropdown chevrons in generated HTML and provides a rea
  const css=readFileSync(new URL('../assets/admin-audit.css',import.meta.url),'utf8');
  assert.ok(css.includes('.audit-table .audit-player-link{display:inline;'));
 });
+
+
+test('Economy overview and wallets reserve all approved aggregate slots in canonical first paint',()=>{
+ const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');
+ const overview=page.slice(page.indexOf('id="inspection-panel-overview"'),page.indexOf('id="inspection-panel-clubs"'));
+ const wallets=page.slice(page.indexOf('id="inspection-panel-wallets"'),page.indexOf('id="inspection-panel-rewards"'));
+ for(const field of ['netIssued','circulation','treasuries','walletTotal','reserveBalance','reserveHeld','reserveAvailable','stock','accountCount','invalidTransactions','invalidBalances','invalidHolds','nextPayday'])assert.ok(overview.includes('data-inspection-value="'+field+'">—'),field);
+ for(const field of ['walletCount','walletTotal','walletHeld','walletAvailable'])assert.ok(wallets.includes('data-inspection-value="'+field+'">—'),field);
+ assert.equal((overview.match(/inspection-metric"/g)||[]).length,4);
+ assert.equal((wallets.match(/inspection-metric"/g)||[]).length,4);
+ assert.match(overview,/data-inspection-copy="circulationNote"/);
+ assert.match(wallets,/data-inspection-copy="walletNote"/);
+ assert.doesNotMatch(wallets,/data-inspection-list|<table|owner_id/);
+});
