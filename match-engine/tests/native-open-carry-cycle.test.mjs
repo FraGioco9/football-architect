@@ -731,3 +731,42 @@ test('#893 explicit loose-ball reacquisition preserves bounded mirrored turn and
   }
  }
 });
+
+test('#893 braking after escape uses shared incoming-side recovery without forced contact',()=>{
+ for(const team of ['home','away'])for(const phase of ['control','moderate','sprint']){
+  const dir=team==='home'?1:-1;
+  const player={team,x:dir*5,y:0,vx:dir*2,vy:0,facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*5.45,y:0},velocity={x:dir*1.5,y:0};
+  const carryIntent={phase,heading:{x:dir,y:0},stop:true};
+  const args={player,ball,velocity,carryIntent,witnessTick:7};
+  const first=planNativeOpenCarryMotion(args);
+  assert.deepEqual(first.target,{x:player.x,y:player.y},'first stop brakes the runner');
+  assert.equal(first.cycle.brakeRequested,true);
+  assert.equal(first.cycle.strikeReady,false);
+  const escaped=planNativeOpenCarryMotion({...args,ball:{x:dir*6.2,y:0},previousCycle:first.cycle});
+  assert.equal(escaped.cycle.stage,'intercept');
+  const recovered=planNativeOpenCarryMotion({...args,previousCycle:escaped.cycle});
+  assert.equal(recovered.cycle.brakeRecovery,true);
+  assert.equal(recovered.cycle.rearRecovery,true);
+  assert.equal(recovered.cycle.strikeReady,false);
+  assert.equal(recovered.cycle.witnessTick,7);
+  assert.equal(recovered.target.x,player.x);
+  assert.ok(Math.abs(recovered.target.y)>=.47);
+  assert.ok(recovered.cycle.requestedSpeedMps<=recovered.configuration.maxSpeedMps);
+  const next=planNativeOpenCarryMotion({...args,player:{...player,...recovered.target},previousCycle:recovered.cycle});
+  assert.equal(next.cycle.brakeRecovery,true);
+  assert.equal(next.cycle.turnSide,recovered.cycle.turnSide);
+  assert.ok(dir*(next.target.x-ball.x)>=.34);
+  assert.equal(next.cycle.strikeReady,false);
+  const aligned={...player,x:ball.x+dir*.42,y:0,facingRad:dir===1?Math.PI:0};
+  const incoming=planNativeOpenCarryMotion({...args,player:aligned,previousCycle:next.cycle});
+  assert.equal(incoming.cycle.strikeReady,true,'incoming physical geometry may request a cushioning contact');
+  assert.equal(incoming.cycle.brakeRecovery,undefined);
+  assert.deepEqual(incoming.target,{x:aligned.x,y:aligned.y});
+  const rest=planNativeOpenCarryMotion({...args,velocity:{x:0,y:0},previousCycle:next.cycle});
+  assert.deepEqual(rest.target,{x:player.x,y:player.y});
+  assert.equal(rest.cycle.strikeReady,false);
+  assert.equal(rest.cycle.brakeRecovery,undefined);
+  assert.deepEqual(velocity,{x:dir*1.5,y:0});
+ }
+});

@@ -342,10 +342,29 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    const incoming=Number.isFinite(player.facingRad)&&
     dx*c+dy*sn>=.12&&dx*c+dy*sn<=.69&&Math.abs(-dx*sn+dy*c)<=.26&&
     gap<=.85&&dx*velocity.x+dy*velocity.y<-.12*gap;
+   // First brake the runner. After an actual escape and pursuit, merely
+   // stopping behind a still-rolling ball cannot cushion it. Reuse the
+   // shared rear-quarter recovery on the live incoming bearing (opposite
+   // ball velocity), with no change to physical reach or impulse authority.
+   const speed=Math.hypot(velocity.x,velocity.y);
+   const recoveringStop=previousCycle?.brakeRequested===true&&
+    (previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true);
+   if(!recover&&!incoming&&recoveringStop&&speed>.12){
+    const incomingUnit={x:-velocity.x/speed,y:-velocity.y/speed};
+    const alignment=planExplicitCarryTurnRecovery({player,ball,velocity,unit:incomingUnit,configuration,
+     previous:previousCycle.brakeRecovery===true?previousCycle:null});
+    const waypoint=alignment?.target??{x:ball.x-incomingUnit.x*.42,y:ball.y-incomingUnit.y*.42};
+    const target=nativeCarryPursuitTarget({target:waypoint,player,ball,unit:incomingUnit,team:player.team,polarity:attackPolarity});
+    const distance=Math.hypot(target.x-player.x,target.y-player.y);
+    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+     cycle:Object.freeze({...cycle,...alignment,target,brakeRequested:true,brakeRecovery:true,
+      rearRecovery:true,stage:'acquire',strikeReady:false,
+      requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
+   }
    const target=recover?nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity}):
     Object.freeze({x:player.x,y:player.y});
    return Object.freeze({phase:selected,configuration,carryIntent:requested,
-    cycle:Object.freeze({...cycle,stage:recover?'intercept':incoming?'strike':'acquire',
+    cycle:Object.freeze({...cycle,brakeRequested:true,stage:recover?'intercept':incoming?'strike':'acquire',
      strikeReady:!recover&&incoming,requestedSpeedMps:recover?cycle.requestedSpeedMps:0,target}),target});
   }
   if(requested){
