@@ -1523,7 +1523,14 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    assert.ok(brakeImpulses>0,'at least one verified physical braking impulse');
    assert.ok(final.playerSpeedMps<=.12&&final.ballSpeedMps<=.12);
    assert.ok(final.gapM<=.85,'stationary ball remains physically reachable');
-   assert.ok(jointRestTicks>=30,'at least half a second of continuous joint rest at the end');
+   assert.ok(jointRestTicks>=90,'preserve at least 1.5s of sustained reachable joint rest');
+   // The current real mirrored replay peaks at 1.164m, spends 63 ticks
+   // outside .85m and ends at .411m. Freeze a conservative regression
+   // envelope, not a possession claim or universal football rule.
+   assert.ok(peakStopGapM<=1.20,'do not regress to the original 1.93m escape');
+   assert.ok(escapeTicks<=70,'bound the measured transient loss of reach');
+   assert.ok(final.gapM<=.50,'retain the measured reachable final stop');
+   assert.equal(contactDiagnostic.exclusiveWithoutImpulse,0,'no failed exclusive brake strike in this replay');
    assert.ok(peakPlayerDecelerationMps2<=nativeReferenceCarryKinematics('moderate').brakingMps2+1e-6);
   }finally{lab.dispose();}
  }
