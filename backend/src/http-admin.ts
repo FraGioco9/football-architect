@@ -1,4 +1,4 @@
-import {toCcEconomySummary,toCcEconomyReconciliation,toCcEconomyClubs,toCcEconomyLedger,toCcContractList,toCcContractQuote,toCcDraft} from './cc-read-projection.mjs';
+import {projectCcEconomySummary,projectCcEconomyReconciliation,projectCcEconomyClubs,projectCcEconomyLedger,projectCcContractList,projectCcContractQuote,projectCcDraft} from './cc-read-projection.mjs';
 import type {Database} from './database.ts';
 import {httpJson,httpError,routeMethod,readSessionCookie,readJsonBody} from './http-contract.ts';
 import {resolveAccountConfiguration} from './environment-pool.ts';
@@ -39,6 +39,9 @@ import {readClubLicenses,findLicenseAccounts,changeClubLicense} from './club-lic
 import {readQualifiedSeasonReview,approveQualifiedSeasonSnapshot} from './qualified-season-authority.ts';
 import {prepareSeasonTwo,prepareQualifiedSeason} from './season-two-prepare-command.ts';
 import {approveSeasonTwoSnapshot} from './season-two-approval-command.ts';
+function ccEconomyRead(project:(data:unknown)=>unknown,data:unknown){
+ try{return project(data)}catch{throw new ApiError(503,'admin_inspection_unavailable')}
+}
 export interface AdminEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:string;PLAYER_TRUSTED_SOURCE?:string}
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 const known=new Map([["/api/admin/inspection/access","GET"],["/api/admin/economy/clubs","GET"],["/api/admin/economy/ledger","GET"],["/api/admin/reset/options","GET"],["/api/admin/reset/preview","POST"],["/api/admin/economy/summary","GET"],["/api/admin/economy/reconciliation","GET"],['/api/admin/login','POST'],['/api/admin/session','GET'],['/api/admin/players','GET'],['/api/admin/players/preview','POST'],['/api/admin/players/draft','POST'],['/api/admin/players/commit','POST'],['/api/admin/contracts','GET'],['/api/admin/contracts/preview','POST'],['/api/admin/contracts/sign','POST'],['/api/admin/club-licenses','GET|POST'],['/api/admin/club-licenses/accounts','GET'],['/api/admin/world','GET'],['/api/admin/seasons/events','GET'],['/api/admin/seasons/season-zero/confirm','POST'],['/api/admin/seasons/archives','GET'],['/api/admin/seasons/history','GET'],['/api/admin/seasons/next-candidate','GET'],['/api/admin/seasons/next-approve','POST'],['/api/admin/seasons/next-prepare','POST'],['/api/admin/logout','POST'],['/api/admin/seasons/prepare','POST'],['/api/admin/seasons/calendar','POST'],['/api/admin/seasons/start','POST'],['/api/admin/seasons/advance','POST'],['/api/admin/seasons/events/reschedule','POST'],['/api/admin/seasons/events/initialize','POST'],['/api/admin/seasons/events/confirm','POST'],['/api/admin/seasons/events/start','POST'],['/api/admin/seasons/events/advance','POST'],['/api/admin/seasons/events/domestic-calendar','POST'],['/api/admin/seasons/events/international-draw','POST'],['/api/admin/seasons/events/international-calendar','POST'],['/api/admin/seasons/archive','POST'],['/api/admin/seasons/close','POST'],['/api/admin/world/reset','POST']]);
@@ -114,29 +117,29 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
      AND EXISTS(SELECT 1 FROM account_permissions q WHERE q.account_id=p.id AND q.permission='admin.world.read')`,[player.actor.id,legacyId])];
    if(path.endsWith('/clubs')){
     const data=await readAdminEconomyClubs(db,access,parseEconomyPage(version.query,'clubs'));
-    return json(200,version.cc2?toCcEconomyClubs(economyClubsArc2(data)):version.arc2?economyClubsArc2(data):data);
+    return json(200,version.cc2?ccEconomyRead(projectCcEconomyClubs,data):version.arc2?economyClubsArc2(data):data);
    }
    if(path.endsWith('/ledger')){
     const data=await readAdminEconomyLedger(db,access,parseEconomyPage(version.query,'ledger'));
-    return json(200,version.cc2?toCcEconomyLedger(economyLedgerArc2(data)):version.arc2?economyLedgerArc2(data):data);
+    return json(200,version.cc2?ccEconomyRead(projectCcEconomyLedger,data):version.arc2?economyLedgerArc2(data):data);
    }
    if(path.endsWith('/summary')){
     const data=await readAdminEconomySummary(db,access,parseEconomyMonitoringSeason(version.query));
-    return json(200,version.cc2?toCcEconomySummary(economySummaryArc2(data)):version.arc2?economySummaryArc2(data):data);
+    return json(200,version.cc2?ccEconomyRead(projectCcEconomySummary,data):version.arc2?economySummaryArc2(data):data);
    }
    const data=await readAdminEconomyReconciliation(db,access);
-   return json(200,version.cc2?toCcEconomyReconciliation(economyReconciliationArc2(data)):version.arc2?economyReconciliationArc2(data):data);
+   return json(200,version.cc2?ccEconomyRead(projectCcEconomyReconciliation,data):version.arc2?economyReconciliationArc2(data):data);
   }
   if(path==='/api/admin/players')return json(200,await listGeneratedPlayers(db));
   if(path==='/api/admin/contracts'&&request.method==='GET'){
    const query=parseContractListQuery(new URL(request.url).search),data=await readPlayerContracts(db,query);
-   return json(200,query.denomination==='cc2'?toCcContractList(contractListArc2(data)):query.denomination==='arc2'?contractListArc2(data):data);
+   return json(200,query.denomination==='cc2'?projectCcContractList(data):query.denomination==='arc2'?contractListArc2(data):data);
   }
   if(path==='/api/admin/contracts/preview'){
    if(new URL(request.url).search||env.PLAYER_MODE==='production')throw new ApiError(403,'permission_denied');
    const version=splitContractQuoteDenomination(await readJsonBody(request));
    const quote=await previewAdminContract(db,version.input);
-   return json(200,version.cc2?toCcContractQuote(contractQuoteArc2(quote)):version.arc2?contractQuoteArc2(quote):quote);
+   return json(200,version.cc2?projectCcContractQuote(quote):version.arc2?contractQuoteArc2(quote):quote);
   }
   if(path==='/api/admin/contracts/sign'){
    if(new URL(request.url).search||!['local','preview'].includes(env.PLAYER_MODE??''))throw new ApiError(403,'permission_denied');
@@ -157,12 +160,14 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    if((keys!=='draftId'&&!scaled)||typeof input.draftId!=='string')throw new ApiError(422,'invalid_players_generation');
    const data=await readPlayerGenerationDraft(db,session,input.draftId,now);
    if(!scaled)return json(200,data);
-   const projected={...data,arcDenomination:ARC_DENOMINATION.version,candidates:data.candidates.map(candidate=>{
+   for(const candidate of data.candidates){
     const value=candidate.market_value_arc;
     if(value!==null&&(typeof value!=='number'||!Number.isSafeInteger(value)||value<0))throw new ApiError(503,'players_preview_unavailable');
-    return {...candidate,market_value_arc:nullableBaseToArc(value as number|null)};
-   })};
-   return json(200,input.denomination==='cc2'?toCcDraft(projected):projected);
+   }
+   if(input.denomination==='cc2')return json(200,projectCcDraft(data));
+   return json(200,{...data,arcDenomination:ARC_DENOMINATION.version,candidates:data.candidates.map(candidate=>({
+    ...candidate,market_value_arc:nullableBaseToArc(candidate.market_value_arc as number|null)
+   }))});
   }
   if(path==='/api/admin/seasons/next-candidate')return json(200,(await readWorld(db)).seasonNumber<=1?await readSeasonTwoCandidate(db):await readQualifiedSeasonReview(db));
   if(path==='/api/admin/seasons/archives')return json(200,await readSeasonArchives(db));

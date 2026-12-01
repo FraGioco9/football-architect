@@ -9,3 +9,14 @@ export function toCcEconomySummary(data:unknown):unknown;
 export function toCcEconomyReconciliation(data:unknown):unknown;
 export function toCcEconomyClubs(data:unknown):unknown;
 export function toCcEconomyLedger(data:unknown):unknown;
+
+export function projectCcPlayers(data:unknown):unknown;
+export function projectCcDetail(data:unknown):unknown;
+export function projectCcRosterContracts(data:unknown):unknown;
+export function projectCcContractList(data:unknown):unknown;
+export function projectCcContractQuote(data:unknown):unknown;
+export function projectCcDraft(data:unknown):unknown;
+export function projectCcEconomySummary(data:unknown):unknown;
+export function projectCcEconomyReconciliation(data:unknown):unknown;
+export function projectCcEconomyClubs(data:unknown):unknown;
+export function projectCcEconomyLedger(data:unknown):unknown;

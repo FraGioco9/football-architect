@@ -125,3 +125,23 @@ test('#891 canonical CC denomination is numerically identical to the legacy tran
  assert.throws(()=>ccToBaseExact(1001),/cc_precision_not_supported/);
  assert.throws(()=>arcToBaseExact(1001),/arc_precision_not_supported/);
 });
+
+test('#891 CC endpoints project canonical base amounts directly and reject marked data',async()=>{
+ const p=await import('../backend/src/cc-read-projection.mjs');
+ const list={count:2,players:[{id:1,market_value_arc:123},{id:2,market_value_arc:null}]};
+ assert.deepEqual(p.projectCcPlayers(list),{count:2,players:[{id:1,market_value_cc:123000},{id:2,market_value_cc:null}],ccDenomination:'cc-denomination-v2'});
+ assert.deepEqual(p.projectCcPlayers(list),p.toCcPlayers({...list,arcDenomination:'arc-denomination-v2',players:[{id:1,market_value_arc:123000},{id:2,market_value_arc:null}]}));
+ assert.equal(list.players[0].market_value_arc,123);
+ for(const marked of [{...list,arcDenomination:'arc-denomination-v2'},{...list,ccDenomination:'cc-denomination-v2'}])assert.throws(()=>p.projectCcPlayers(marked));
+ assert.deepEqual(p.projectCcDetail({player:list.players[0],contract:{status:'free_agent'},representation:null}),{player:{id:1,market_value_cc:123000},contract:{status:'free_agent'},representation:null});
+ assert.deepEqual(p.projectCcDetail({player:list.players[0],contract:{status:'signed',salaryPerSeasonArc:101,paidThisSeasonArc:50},representation:{id:'agent'}}).contract,{status:'signed',salaryPerSeasonCc:101000,paidThisSeasonCc:50000});
+ assert.deepEqual(p.projectCcContractList({players:[{id:1,contract:{annualSalaryArc:125}},{id:2,contract:null}]}).players,[{id:1,contract:{annualSalaryCc:125000}},{id:2,contract:null}]);
+ assert.deepEqual(p.projectCcRosterContracts({players:[{...list.players[0],contract:{currentSeasonalSalaryArc:125}}]}).players,[{id:1,market_value_cc:123000,contract:{currentSeasonalSalaryCc:125000}}]);
+ assert.deepEqual(p.projectCcContractQuote({minimumArc:40,annualSalaryArc:125,quoteHash:'immutable'}),{minimumCc:40000,annualSalaryCc:125000,quoteHash:'immutable',ccDenomination:'cc-denomination-v2'});
+ assert.deepEqual(p.projectCcDraft({candidates:list.players}).candidates,[{id:1,market_value_cc:123000},{id:2,market_value_cc:null}]);
+ assert.deepEqual(p.projectCcEconomyLedger({rows:[{amountArc:'-123',purpose:'ARC_ACQUISITION',hash:'immutable'}]}),{rows:[{amountCc:'-123000',purpose:'ARC_ACQUISITION',hash:'immutable'}],ccDenomination:'cc-denomination-v2'});
+ assert.deepEqual(p.projectCcEconomyReconciliation({report:{stockArc:'123',netIssuedArc:'123'}}).report,{stockCc:'123000',netIssuedCc:'123000'});
+ assert.deepEqual(p.projectCcEconomyClubs({rows:[{balanceArc:'123',heldArc:'3',availableArc:'120'}]}).rows,[{balanceCc:'123000',heldCc:'3000',availableCc:'120000'}]);
+ for(const value of ['01','1e3','1.5','9007199254740991',1])assert.throws(()=>p.projectCcEconomyLedger({rows:[{amountArc:value}]}));
+ assert.throws(()=>p.projectCcPlayers({players:[{market_value_arc:1,market_value_cc:1000}]}));
+});
