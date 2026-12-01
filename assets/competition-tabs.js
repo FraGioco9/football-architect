@@ -117,7 +117,7 @@
   const base=routePath().base;
   const lifetime=typeof AbortController==="function"?new AbortController():null;
   let disposed=false;
-  const active=()=>!disposed&&tablist.isConnected!==false&&(window.location.pathname===base||window.location.pathname.startsWith(base+"/"));
+  const active=()=>!disposed&&tablist.isConnected!==false&&(window.location.pathname===base||window.location.pathname.startsWith(base+"/"))&&(()=>{try{return routePath().base===base}catch{return false}})();
   const cleanups=[];
   function on(target,type,callback,options){
     const guarded=event=>{if(active())callback(event);};
@@ -246,7 +246,7 @@
       url.searchParams.delete("calendarReturn");
       url.searchParams.delete("matchday");
     }
-    if(url.href!==window.location.href)window.history[replace?"replaceState":"pushState"](null,"",url.href);
+    if(url.href!==window.location.href)window.history[replace?"replaceState":"pushState"]({faCompetitionRoute:base},"",url.href);
     const index=views.indexOf(state.view);
     // Preserve the physical combobox at first paint, but reserve its value
     // until a verified public clock chooses the displayed season.

@@ -3,7 +3,9 @@
 const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players', '/matches', '/history', '/settings', '/calendar']);
 
 // A family key is not a URL; only canonical positive safe-integer match IDs match it.
-const matchFamily='/matches/:id',playerFamily='/players/:id',clubFamily='/clubs/:country/:id/:view';
+const matchFamily='/matches/:id',playerFamily='/players/:id',clubFamily='/clubs/:country/:id/:view',competitionFamily='/competitions/:id/:view';
+export function competitionRouteBase(path){return /^(\/competitions\/(?:it|eng|es|de|fr|pt|nl|br|int)-[12])\/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards)$/.exec(path)?.[1]??null;}
+function sameCompetitionRoute(from,to){const base=competitionRouteBase(from);return !!base&&base===competitionRouteBase(to);}
 export function clubRouteBase(path){
   const match=/^(\/clubs\/(?:it|eng|es|de|fr|pt|nl|br)\/(?:[1-9]|[1-3][0-9]|40))\/(?:overview|roster|fixtures|records|history)$/.exec(path);
   return match?.[1]??null;
@@ -12,6 +14,7 @@ function sameClubRoute(from,to){const base=clubRouteBase(from);return !!base&&ba
 export function persistentFamily(path){
   if(pilotPaths.has(path))return path;
   if(clubRouteBase(path))return clubFamily;
+  if(competitionRouteBase(path))return competitionFamily;
   const detail=/^\/(matches|players)\/([1-9][0-9]*)$/.exec(path);
   return detail&&Number.isSafeInteger(Number(detail[2]))?(detail[1]==='matches'?matchFamily:playerFamily):null;
 }
@@ -23,7 +26,7 @@ export function resolvePersistentTarget(from, to, adapters) {
     const source = new URL(from), target = new URL(to, source);
     if (!['http:', 'https:'].includes(source.protocol) || target.origin !== source.origin ||
         source.username || source.password || target.username || target.password ||
-        source.pathname === target.pathname || sameClubRoute(source.pathname,target.pathname) || !persistentFamily(source.pathname) ||
+        source.pathname === target.pathname || sameClubRoute(source.pathname,target.pathname) || sameCompetitionRoute(source.pathname,target.pathname) || !persistentFamily(source.pathname) ||
         !persistentFamily(target.pathname) || typeof adapters.get(persistentFamily(source.pathname)) !== 'function' ||
         typeof adapters.get(persistentFamily(target.pathname)) !== 'function') return null;
     return target;
@@ -103,6 +106,9 @@ const pilot = Object.freeze({
   '/competitions': Object.freeze({id:'app-divisions',selector:'#app-divisions.app-world-view',
     css:'/assets/competition-rewards.css',script:'/assets/rewards-ui.mjs',divisionLogos:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  [competitionFamily]: Object.freeze({id:'app-divisions',selector:'#app-divisions.app-world-view',
+    css:'/assets/competition-awards.css',extraCss:'/assets/competition-rewards.css',script:'/assets/competition-page.js',classic:true,competitionDetail:true,
+    ids:['app-divisions','app-dashboard','app-calendar','app-settings']}),
   '/players': Object.freeze({id:'app-divisions',selector:'#app-divisions[aria-labelledby="players-title"]',
     css:'/assets/app.css',script:'/assets/players-directory.js',classic:true,stripPlayersBootstrap:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
@@ -147,13 +153,13 @@ function mainSections(main, spec) {
 // innerHTML does not instantiate declarative roots; explicitly restore them
 // on detached imported nodes, after validating their narrow generated shape.
 const divisionHostStyle=':host{position:relative}svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}';
-function validateDivisionLogos(section){
-  const templates=[...section.querySelectorAll('template')];
-  if(templates.length!==16)throw Error('Missing division logos');
+function validateDivisionLogos(section,detail=false){
+  const templates=[...section.querySelectorAll(detail?'template[shadowrootmode]':'template')];
+  if(templates.length!==(detail?1:16))throw Error('Missing division logos');
   for(const template of templates){
     if(template.attributes.length!==1||template.getAttribute('shadowrootmode')!=='open'||
        !template.parentElement?.matches('.app-competition-logo-approved[data-division-variant="compact"]')||
-       template.parentElement.parentElement?.matches('a.app-division-card')!==true)
+       (detail?template.parentElement.id!=='app-competition-badge':template.parentElement.parentElement?.matches('a.app-division-card')!==true))
       throw Error('Unexpected shadow logo host');
     const parts=[...template.content.children];
     if(parts.length!==2||parts[0].localName!=='style'||parts[0].attributes.length||
@@ -175,10 +181,11 @@ function validateDivisionLogos(section){
 
 function importSection(doc,node,spec,origin){
   if(spec.divisionLogos&&node.id===spec.id)validateDivisionLogos(node);
+  if(spec.competitionDetail&&node.id===spec.id&&node.querySelector('#app-competition-badge.app-competition-logo-approved'))validateDivisionLogos(node,true);
   safeSection(node,spec,origin);
   const imported=doc.importNode(node,true);
-  if(spec.divisionLogos&&node.id===spec.id){
-    for(const template of imported.querySelectorAll('template')){
+  if((spec.divisionLogos||spec.competitionDetail)&&node.id===spec.id){
+    for(const template of imported.querySelectorAll('template[shadowrootmode]')){
       const host=template.parentElement;
       const shadow=host.attachShadow({mode:'open'});
       shadow.append(template.content);template.remove();
@@ -191,6 +198,12 @@ function safeSection(node, spec, origin) {
   for(const el of [node,...node.querySelectorAll('*')]){
     // Only the already validated canonical competition shadow templates are permitted.
     if(spec.divisionLogos&&node.id===spec.id&&el.tagName==='TEMPLATE')continue;
+    if(spec.competitionDetail&&node.id===spec.id&&el.tagName==='TEMPLATE'){
+      if(el.hasAttribute('shadowrootmode')){if(!el.parentElement?.matches('#app-competition-badge.app-competition-logo-approved'))throw Error('Unexpected shadow template');continue;}
+      if(el.attributes.length!==1||!(/^(history-authoritative|history-preview|stats-overview|stats-teams|stats-players|awards)$/.test(el.getAttribute('data-competition-skeleton')||'')||/^(league|playout|playoffs|playoffs:1|quarterfinals:1|semifinals:1|final:1)$/.test(el.getAttribute('data-fixtures-skeleton-template')||'')))throw Error('Unexpected competition skeleton template');
+      for(const child of el.content.children)safeSection(child,{...spec,competitionDetail:false},origin);
+      continue;
+    }
     if(/^(?:SCRIPT|IFRAME|FRAME|OBJECT|EMBED|BASE|LINK|META|STYLE|TEMPLATE)$/i.test(el.tagName) ||
        el.localName.includes('-'))throw Error('Unsupported executable content');
     if(el.tagName==='FORM'){
@@ -227,6 +240,37 @@ export function matchInitialScript(incoming,path){
   return node;
 }
 
+const competitionViews=['standings','postseason','fixtures','stats','history','rules','awards','rewards'];
+export function competitionDocumentIdentity(incoming,path){
+  const base=competitionRouteBase(path);if(!base)throw Error('Invalid competition route');
+  const slug=base.split('/').at(-1),id=slug.startsWith('int-')?slug:slug.toUpperCase();
+  const meta=[...incoming.querySelectorAll('meta[name="fa-competition"]')],legacy=[...incoming.querySelectorAll('meta[name="fa-division"]')],bases=[...incoming.querySelectorAll('base')];
+  if(meta.length!==1||meta[0].content!==id||legacy.length!==(slug.startsWith('int-')?0:1)||legacy.some(node=>node.content!==id)||bases.length!==1||bases[0].getAttribute('href')!==base+'/')throw Error('Wrong competition document identity');
+  return id;
+}
+function stripCompetitionBootstrap(node,id){
+  const tabs=[...node.querySelectorAll(':scope > .app-competition-tabs [role="tab"]')],panels=[...node.querySelectorAll(':scope > .app-competition-panel')];
+  if(tabs.length!==8||panels.length!==8||competitionViews.some(view=>tabs.filter(t=>t.id==='competition-tab-'+view&&t.getAttribute('aria-controls')==='competition-panel-'+view).length!==1||panels.filter(p=>p.id==='competition-panel-'+view).length!==1))throw Error('Incomplete competition views');
+  const reward=node.querySelector('[data-competition-rewards]');
+  if(reward?.getAttribute('data-competition-rewards')!==id)throw Error('Wrong rewards identity');
+  const badge=node.querySelector('#app-competition-badge');
+  if(!badge||(!id.startsWith('int-')&&!badge.matches('.app-competition-logo-approved')))throw Error('Missing competition badge');
+  const markers=['data-fa-competition-tabs-scroll-first-paint','data-fa-competition-first-paint-ready','data-fa-history-first-paint-ready','data-fa-standings-first-paint-ready','data-fa-postseason-first-paint-ready','data-fixtures-first-paint','data-fa-rewards-first-paint-ready','data-fa-competition-selected-panel-first-paint'];
+  const seen=new Set(),scripts=[...node.querySelectorAll('script')];let anonymous=0;
+  for(const script of scripts){
+    if(!script.attributes.length){
+      const code=script.textContent.trim();
+      if(code.startsWith('(()=>{const view=document.documentElement.dataset.competitionView||"standings";')||code.startsWith("(()=>{const valid=['overall','first','second','home','away','last5'],"))anonymous++;
+      else throw Error('Unexpected unmarked competition bootstrap');
+    }else{
+      const attr=script.attributes[0],key=attr.name==='data-view-skeleton-first-paint'?attr.name+':'+attr.value:attr.name;
+      if(script.attributes.length!==1||seen.has(key)||!(markers.includes(key)||['data-view-skeleton-first-paint:history','data-view-skeleton-first-paint:stats','data-view-skeleton-first-paint:awards'].includes(key)))throw Error('Unexpected competition bootstrap');
+      seen.add(key);
+    }
+    script.remove(); // Never execute fetched source.
+  }
+  if(anonymous!==2||seen.size!==11||scripts.length!==13)throw Error('Missing competition first-paint bootstrap');
+}
 function readPage(doc, html, url) {
   // Template content is inert: even detached copies of the shared logo or
   // scripts in the fetched document must not start resource loads.
@@ -243,12 +287,14 @@ function readPage(doc, html, url) {
     if(!previous||!next||previous.textContent!==next.textContent)
       throw Error('Incompatible shell version');
   }
+  const competitionId=spec.competitionDetail?competitionDocumentIdentity(incoming,url.pathname):null;
   const main=incoming.querySelector('#main-content');
   const sections=mainSections(main,spec);
   const title=incoming.querySelector('title')?.textContent.trim(),description=incoming.querySelector('meta[name="description"]')?.content;
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
+    if(spec.competitionDetail&&node.id===spec.id)stripCompetitionBootstrap(node,competitionId);
     if(spec.clubDetail&&node.id===spec.id){
       const scripts=[...node.querySelectorAll('script')];
       if(scripts.length!==1||scripts[0].attributes.length!==1||!scripts[0].hasAttribute('data-fa-club-first-paint')||
@@ -281,7 +327,7 @@ function readPage(doc, html, url) {
     return {id:node.id,node:importSection(doc,node,spec,url.origin)};
   });
   const initialScript=spec.matchDetail?matchInitialScript(incoming,url.pathname):null;
-  return {spec,content,title,description,initialScript};
+  return {spec,content,title,description,initialScript,competitionId};
 }
 
 function ensureStyle(doc, href, signal) {
@@ -381,7 +427,16 @@ async function installBrowserPilot(win,doc){
       throw Error('Unavailable Club Detail adapter');
   }
   function mountClubDetail(root){return win.faMountClubDetail(root,{mountFirstPaint:clubFirstPaint.mountClubFirstPaint,expectedCrests:clubCrests});}
-  let competitionRewards;
+  let competitionDetail,competitionRewards;
+  async function prepareCompetition(id){
+    competitionDetail??=await import('./competition-detail-dependencies.mjs');
+    return competitionDetail.prepareCompetitionDetail(id);
+  }
+  function mountCompetition(root,{preparedCompetition,initial=false}={}){
+    const handle=initial?win.faMountCompetitionPage?.():competitionDetail.mountPreparedCompetitionDetail(root,preparedCompetition);
+    if(!handle)return null;
+    return ()=>handle.dispose();
+  }
   async function prepareCompetitions(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
     if(!win.faInternationalCupsPaint)await import('./international-cups.js');
@@ -472,12 +527,13 @@ async function installBrowserPilot(win,doc){
   }
   const mountSettings=root=>root?.querySelector('#site-language')&&root.querySelector('[data-theme-choice]')?()=>{}:null;
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
-    ['/clubs',root=>win.faMountClubsDirectory(root)],[clubFamily,mountClubDetail],['/competitions',mountCompetitions],
+    ['/clubs',root=>win.faMountClubsDirectory(root)],[clubFamily,mountClubDetail],['/competitions',mountCompetitions],[competitionFamily,mountCompetition],
     ['/players',(root,options)=>win.faMountPlayersDirectory(root,options)],[playerFamily,mountPlayerDetail],['/matches',root=>matches.mountMatches(root)],
     [matchFamily,(root,options)=>win.faMountMatchDetail(root,options)],['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
   if(displayed==='/clubs')await prepareClubs();
   if(persistentFamily(displayed)===clubFamily)await prepareClubDetail();
   if(displayed==='/competitions')await prepareCompetitions();
+  if(persistentFamily(displayed)===competitionFamily){if(!win.faMountCompetitionPage||!win.faCompetitionRoute)return false;}
   if(displayed==='/players')await preparePlayers();
   if(persistentFamily(displayed)===playerFamily)await preparePlayerDetail();
   if(displayed==='/matches')await prepareMatches();
@@ -488,7 +544,7 @@ async function installBrowserPilot(win,doc){
   const initialFamily=persistentFamily(displayed);
   mainSections(main,pilot[initialFamily]);
   let dispose=mounts.get(initialFamily)(main.querySelector(pilot[initialFamily].selector),
-    {initialScript:initialFamily===matchFamily?doc.getElementById('fa-match-initial-data'):null});
+    {initial:true,initialScript:initialFamily===matchFamily?doc.getElementById('fa-match-initial-data'):null});
   if(typeof dispose!=='function')return false;
   navigationPhase='idle';
 
@@ -529,6 +585,7 @@ async function installBrowserPilot(win,doc){
       if(url.pathname==='/clubs')await prepareClubs();
       if(prepared.spec.clubDetail)await prepareClubDetail();
       if(url.pathname==='/competitions')await prepareCompetitions();
+      if(prepared.spec.competitionDetail)prepared.preparedCompetition=await prepareCompetition(prepared.competitionId);
       if(url.pathname==='/players')await preparePlayers();
       if(prepared.spec.playerDetail)await preparePlayerDetail();
       if(url.pathname==='/matches')await prepareMatches();
@@ -570,6 +627,12 @@ async function installBrowserPilot(win,doc){
     dispose();
     navigationPhase='commit:content';
     main.replaceChildren(...children);
+    for(const node of doc.querySelectorAll('meta[name="fa-competition"],meta[name="fa-division"],base[href^="/competitions/"],style[data-fa-competition-shell]'))node.remove();
+    if(prepared.spec.competitionDetail){
+      for(const [name,value] of [['fa-competition',prepared.competitionId],['fa-division',prepared.preparedCompetition.divisionId]])if(value){const meta=doc.createElement('meta');meta.name=name;meta.content=value;doc.head.append(meta);}
+      const base=doc.createElement('base');base.href=competitionRouteBase(url.pathname)+'/';doc.head.append(base);
+      const style=doc.createElement('style');style.setAttribute('data-fa-competition-shell','');style.textContent='#app-divisions{display:flex;flex-direction:column}#app-divisions>.app-competition-header{order:0}#app-divisions>#app-competition-season-unavailable{order:0}#app-divisions>.app-competition-tabs{order:1;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;margin-top:var(--app-page-section-gap,28px);padding:0 0 7px;border-bottom:1px solid var(--line)}#app-divisions>.app-competition-panel{order:2}';doc.head.append(style);
+    }
     displayed=url.pathname;lastHref=win.location.href;
     if(displayed==='/calendar')initializeCalendar(win,doc);
     doc.title=prepared.title;
@@ -580,7 +643,7 @@ async function installBrowserPilot(win,doc){
     // Club details are not the Clubs directory. The role painter below owns
     // exact managed-club Roster selection, including local tab traversal.
     const family=persistentFamily(displayed);
-    const selected=family===clubFamily?null:doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[family]);
+    const selected=family===clubFamily?null:doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions',[competitionFamily]:'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[family]);
     if(!selected&&family!==clubFamily)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);
@@ -590,7 +653,7 @@ async function installBrowserPilot(win,doc){
     // Existing role paint is signature-gated: unchanged club/logo DOM stays intact.
     win.dispatchEvent(new Event('fa:navigation-change'));
     navigationPhase='commit:mount';
-    dispose=mounts.get(persistentFamily(displayed))(main.querySelector(prepared.spec.selector),{initialScript:prepared.initialScript,historyReturn:mode==='pop'});
+    dispose=mounts.get(persistentFamily(displayed))(main.querySelector(prepared.spec.selector),{initialScript:prepared.initialScript,preparedCompetition:prepared.preparedCompetition,historyReturn:mode==='pop'});
     if(typeof dispose!=='function')throw Error('Page mount failed');
     navigationPhase='commit:focus';
     if(sidebar.hasAttribute('data-open'))sidebar.querySelector('.shell-close')?.click();
@@ -627,7 +690,15 @@ async function installBrowserPilot(win,doc){
     displayed=win.location.pathname;lastHref=win.location.href;
     doc.documentElement.dataset.persistentRoute=displayed;
   }
+  function recordCompetitionRoute(){
+    if(!sameCompetitionRoute(displayed,win.location.pathname))return;
+    displayed=win.location.pathname;lastHref=win.location.href;doc.documentElement.dataset.persistentRoute=displayed;
+  }
   function onPop(){
+    if(sameCompetitionRoute(displayed,win.location.pathname)&&displayed!==win.location.pathname){
+      coordinator.cancel();if(!win.faCompetitionRoute){win.location.reload();return;}
+      recordCompetitionRoute();return;
+    }
     if(sameClubRoute(displayed,win.location.pathname)&&displayed!==win.location.pathname){
       coordinator.cancel();
       if(main.querySelector('#club-page')?.dataset.clubDetailHistoryReady!=='true'){win.location.reload();return;}
@@ -641,6 +712,7 @@ async function installBrowserPilot(win,doc){
   doc.addEventListener('click',onClick,true);
   win.addEventListener('popstate',onPop,true);
   win.addEventListener('fa:club-route-change',recordClubRoute);
+  win.addEventListener('fa:competition-route-change',recordCompetitionRoute);
   win.addEventListener('pagehide',()=>{rememberScroll();coordinator.cancel()});
   pane.addEventListener('scroll',rememberScroll,{passive:true});
   if('scrollRestoration' in win.history)win.history.scrollRestoration='manual';

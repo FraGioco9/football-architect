@@ -1608,6 +1608,7 @@
     lifetime.dispose();
     for(const key of ownedKeys)delete window[key];
     delete document.documentElement.dataset.faStandingsKnownIdentity;
+    if(!warm)delete window.faCompetitionInitialSeason;
     if(warm||window.location.pathname!==initialPath){delete document.documentElement.dataset.competitionView;delete document.documentElement.dataset.competitionSeasonUnavailable;delete document.documentElement.dataset.faCompetitionPrepaint;}
     window.faStandingsLoading?.set('api',false);
     window.faStandingsLoading?.set('bootstrap',false);
@@ -1622,6 +1623,7 @@
   }
   const disposeLoading=window.faMountStandingsLoading?.();if(typeof disposeLoading==='function')cleanup(disposeLoading);
   handle.ready=start().catch(()=>{if(pageActive()){fail();publishSeasonReadState('unavailable');}}).finally(()=>{if(pageActive())window.faStandingsLoading?.set('bootstrap',false);});
+  if(!warm)void handle.ready.then(()=>{if(pageActive()&&window.faCompetitionRoute&&window.faDebugEnabled!==true)void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});});
   return handle;
   }
   // One route owns its listeners, observers and disposal stack. Abort/detach

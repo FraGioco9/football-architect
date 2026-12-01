@@ -135,3 +135,17 @@ test('NAV-PERSIST-01 prepared competition mount is synchronous for atomic naviga
  assert.equal(mountPreparedCompetitionDetail(null,null,{win:{}}),null);
  assert.equal(mountPreparedCompetitionDetail({isConnected:false},{},{win:{}}),null);
 });
+
+test('NAV-PERSIST-01 strict competition family, same-ID ownership and document identity',async()=>{
+ const {persistentFamily,competitionRouteBase,resolvePersistentTarget,competitionDocumentIdentity}=await import('../assets/persistent-navigation.mjs');
+ const origin='https://fa.test',family=persistentFamily('/competitions/it-1/standings'),adapters=new Map([['/dashboard',()=>{}],[family,()=>{}]]);
+ for(const country of ['it','eng','es','de','fr','pt','nl','br','int'])for(const tier of [1,2])for(const view of ['standings','postseason','fixtures','stats','history','rules','awards','rewards'])assert.equal(persistentFamily('/competitions/'+country+'-'+tier+'/'+view),family);
+ for(const path of ['/competitions/it-1','/competitions/it-1/overview','/competitions/int-3/history','/competitions/IT-1/standings','/competitions/it-1/admin'])assert.equal(competitionRouteBase(path),null);
+ assert.equal(resolvePersistentTarget(origin+'/competitions/it-1/standings',origin+'/competitions/it-1/history',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/competitions/it-1/standings',origin+'/competitions/int-2/fixtures',adapters).pathname,'/competitions/int-2/fixtures');
+ const incoming=(id,legacy,base)=>({querySelectorAll:s=>s==='meta[name="fa-competition"]'?[{content:id}]:s==='meta[name="fa-division"]'?(legacy?[{content:legacy}]:[]):[{getAttribute:()=>base}]});
+ assert.equal(competitionDocumentIdentity(incoming('IT-1','IT-1','/competitions/it-1/'),'/competitions/it-1/history'),'IT-1');
+ assert.equal(competitionDocumentIdentity(incoming('int-2',null,'/competitions/int-2/'),'/competitions/int-2/fixtures'),'int-2');
+ assert.throws(()=>competitionDocumentIdentity(incoming('IT-2','IT-2','/competitions/it-2/'),'/competitions/it-1/history'),/Wrong competition document identity/);
+ assert.throws(()=>competitionDocumentIdentity(incoming('int-2','IT-2','/competitions/int-2/'),'/competitions/int-2/history'),/Wrong competition document identity/);
+});

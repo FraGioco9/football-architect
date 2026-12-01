@@ -144,14 +144,14 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
       document.documentElement.dataset.persistentRoute===path&&
-      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
+      !!document.querySelector(path.startsWith('/competitions/')?'#app-divisions:not([hidden]) > .app-competition-tabs':({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path+
       '; '+JSON.stringify({engine,authorized,fallbackEvidence,documentRequests,errors}));
     assert.deepEqual(fallbackEvidence,[],'No native fallback during supported route navigation');
     assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
+    const active=path.startsWith('/competitions/')?'#app-nav-divisions':({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     if(path.startsWith('/clubs/')){
       const selection=await page.evaluate(path=>{
         const managed=window.faNavigationPreview?.current?.()?.club?.path;
@@ -234,8 +234,29 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.goForward({waitUntil:'commit',timeout:30000});
    await assertPersistent('/competitions');
    await assertDivisionLogos();
-   await page.goBack({waitUntil:'commit',timeout:30000});
-   await assertPersistent('/dashboard');
+   await page.locator('#app-divisions a[href*="/competitions/it-1/standings"]').first().click();
+   await assertPersistent('/competitions/it-1/standings');
+   await page.waitForFunction(()=>window.faCompetitionContext?.definition.id==='IT-1'&&!!window.faCompetitionRoute);
+   const compRoot=await page.locator('#app-divisions').elementHandle();
+   assert.equal(await page.locator('#app-competition-badge').evaluate(node=>!!node.shadowRoot?.querySelector('svg path')),true);
+   for(const view of ['fixtures','stats','history','rewards']){
+    await page.locator('#competition-tab-'+view).click();
+    await assertPersistent('/competitions/it-1/'+view);
+    await page.waitForFunction(view=>window.faCompetitionRoute?.get().view===view,view);
+    assert.equal(await compRoot.evaluate(node=>node===document.getElementById('app-divisions')),true,'same competition root '+view);
+   }
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/history');
+   await page.goForward({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/rewards');
+   await page.evaluate(()=>{const a=document.createElement('a');a.id='qa-comp-link';a.href='/competitions/int-1/fixtures?season=1&matchday=quarterfinals';a.textContent='Cup';document.querySelector('#competition-panel-rewards').prepend(a);});
+   await page.locator('#qa-comp-link').click();await assertPersistent('/competitions/int-1/fixtures');
+   await page.waitForFunction(()=>window.faCompetitionContext?.definition.id==='int-1'&&window.faCompetitionRoute?.get().view==='fixtures');
+   assert.equal(await compRoot.evaluate(node=>node.isConnected),false,'cross-competition disposes old root');
+   assert.equal(await page.locator('[data-standings-subview="last5"]').evaluate(node=>node.hidden),true);
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/rewards');
+   await page.waitForFunction(()=>window.faCompetitionContext?.definition.id==='IT-1');
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('#app-nav-dashboard').click();await assertPersistent('/dashboard');
+   assert.equal(await page.evaluate(()=>!window.faCompetitionRoute&&!window.faCompetitionContextApi&&!window.faStandingsLoading&&!document.querySelector('base[href^="/competitions/"]')),true,'competition globals and metadata retired');
    // The directory mount reproduces URL-dependent view/group skeleton and
    // closes its own popover when departing, without changing shared nodes.
    if(!authorized)await page.locator('#shell-menu').click();
