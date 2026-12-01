@@ -189,15 +189,28 @@
    if(view==='contracts')return rosterSortContracts;
   return [...rosterSortCommon,...(view==='stats'?statKeys:rosterGroups[view])];
  }
- function rosterViewQuery(search,view){
+ function rosterViewQuery(search,view,viewSorts){
   const query=new URLSearchParams(search);
+  const source=rosterView(query),key=query.get('sort'),direction=query.get('order');
+  if(viewSorts){
+   const sort=rosterSortKeys(source).includes(key)?key:'';
+   const order=sort?['asc','desc'].includes(direction)?direction:
+    ['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';
+   viewSorts.set(source,{sort,order});
+  }
   const attributes=Object.hasOwn(rosterGroups,view);
   query.set('view',attributes?'attributes':view);
   if(view!=='stats')query.delete('competition');
   if(!attributes)query.delete('group');
   else query.set('group',view);
   const allowed=rosterSortKeys(view);
-  if(!allowed.includes(query.get('sort'))){query.delete('sort');query.delete('order');}
+  if(!allowed.includes(query.get('sort'))){
+   query.delete('sort');query.delete('order');
+   const remembered=viewSorts?.get(view);
+   if(remembered&&allowed.includes(remembered.sort)&&['asc','desc'].includes(remembered.order)){
+    query.set('sort',remembered.sort);query.set('order',remembered.order);
+   }
+  }
   return query;
  }
  function renderRoster(clubKey,lang,t,snapshot,search=''){

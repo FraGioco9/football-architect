@@ -484,3 +484,21 @@ test('parser-time Roster navigation is local and releases its handlers at hydrat
  assert.match(html,/window\.faClubRosterPreboot=\{dispose:\(\)=>events\.abort\(\)\}/);
  assert.match(js,/window\.faClubRosterPreboot\?\.dispose\(\);/);
 });
+
+test('TABLE-SORT-STATE-01 Roster keeps shared sorting and remembers incompatible columns per view',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ const memory=new Map();
+ let q=model.rosterViewQuery('?view=info&sort=age&order=asc','contracts',memory);
+ assert.equal(q.get('sort'),'age');assert.equal(q.get('order'),'asc');
+ q=model.rosterViewQuery(q,'technical',memory);assert.equal(q.has('sort'),false);
+ q.set('sort','passing');q.set('order','desc');
+ q=model.rosterViewQuery(q,'stats',memory);assert.equal(q.has('sort'),false);
+ q.set('sort','goals');q.set('order','asc');
+ q=model.rosterViewQuery(q,'technical',memory);assert.equal(q.get('sort'),'passing');assert.equal(q.get('order'),'desc');
+ q=model.rosterViewQuery(q,'contracts',memory);assert.equal(q.get('sort'),'age');assert.equal(q.get('order'),'asc');
+ q=model.rosterViewQuery(q,'stats',memory);assert.equal(q.get('sort'),'goals');assert.equal(q.get('order'),'asc');
+ q.set('sort','name');q.set('order','desc');
+ q=model.rosterViewQuery(q,'info',memory);assert.equal(q.get('sort'),'name');
+ memory.clear();q.delete('sort');q.delete('order');
+ q=model.rosterViewQuery(q,'technical',memory);assert.equal(q.has('sort'),false);
+});

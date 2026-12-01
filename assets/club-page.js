@@ -3,6 +3,12 @@
  'use strict';
  const model=window.faClubModel,host=document.getElementById('club-page');
  let rosterMenuEvents=null,rosterStatTip=null,rosterStatActive=null;
+ const rosterSortMemory=new Map();
+ const rosterSorts=()=>{
+  const key=selected.countryId+'-'+selected.clubId;
+  if(!rosterSortMemory.has(key))rosterSortMemory.set(key,new Map());
+  return rosterSortMemory.get(key);
+ };
  let selected=model.route(location.pathname),competitionSnapshot={source:'loading'},historySnapshot={source:'loading'},rosterSnapshot={source:'loading'};
  let refreshClubHistory=()=>{},refreshClubOverview=()=>{},refreshClubRoster=()=>{},fixturesController=null;
  const language=()=>Object.hasOwn(model.copies,document.documentElement.lang)?document.documentElement.lang:'en';
@@ -202,7 +208,7 @@
     const trigger=control.querySelector('button'),menu=control.querySelector('[role=listbox]');
     const group=control.dataset.clubRosterControl==='group';
     const binding=window.faBindCompetitionMenu(trigger,menu,[...menu.children],value=>{
-     const query=group?model.rosterViewQuery(location.search,value):new URLSearchParams(location.search);
+     const query=group?model.rosterViewQuery(location.search,value,rosterSorts()):new URLSearchParams(location.search);
      if(!group){if(value==='all')query.delete('competition');else query.set('competition',value);}
      const next=location.pathname+'?'+query+location.hash;
      if(next!==location.pathname+location.search+location.hash)history.pushState(null,'',next);
@@ -485,7 +491,7 @@
    }
    const target=control.dataset.clubRosterView;
    event.preventDefault();
-   const params=model.rosterViewQuery(location.search,target==='attributes'?(control.closest('.club-roster').querySelector('[data-club-roster-control=group] button')?.value||'technical'):target);
+   const params=model.rosterViewQuery(location.search,target==='attributes'?(control.closest('.club-roster').querySelector('[data-club-roster-control=group] button')?.value||'technical'):target,rosterSorts());
    const next=location.pathname+'?'+params.toString()+location.hash;
    if(next===location.pathname+location.search+location.hash)return;
    history.pushState(null,'',next);
@@ -502,7 +508,7 @@
    if(!model.rosterSortKeys(model.rosterView(params)).includes(key))return;
    if(params.get('sort')!==key){params.set('sort',key);params.set('order','desc');}
    else if(params.get('order')==='desc')params.set('order','asc');
-   else{params.delete('sort');params.delete('order');}
+   else{params.delete('sort');params.delete('order');rosterSorts().clear();}
    history.pushState(null,'',location.pathname+'?'+params.toString()+location.hash);
    paintRoster();
    host.querySelector('[data-club-roster-sort="'+key+'"]')?.focus({preventScroll:true});

@@ -628,22 +628,33 @@
     }
    }
   }
+  // Keep view-specific choices local; URL and API carry only the active sort.
+  const viewSorts=new Map();
+  function switchSort(view,group){
+   const slot=(v,g)=>v==='attributes'?g:v;
+   const previous={sort:state.sort,order:state.order};
+   viewSorts.set(slot(state.view,state.group),previous);
+   const remembered=viewSorts.get(slot(view,group));
+   const next=allowedSort(view,group,previous.sort)?previous:
+    remembered&&allowedSort(view,group,remembered.sort)?remembered:{sort:'',order:''};
+   state.view=view;state.group=group;
+   state.sort=next.sort;state.order=next.order;
+   const changed=previous.sort!==next.sort||previous.order!==next.order;
+   if(changed)state.page=1;
+   return changed;
+  }
   function changeView(view){
    if(state.view===view)return;
-   state.view=view;
-   const sortCleared=!!state.sort&&!allowedSort(state.view,state.group,state.sort);
-   if(sortCleared){state.sort='';state.order='';state.page=1;}
+   const sortChanged=switchSort(view,state.group);
    syncUrl();
-   if(sortCleared)load(1);else refresh();
+   if(sortChanged)load(1);else refresh();
    revealActiveGroup();
   }
   function changeGroup(group){
    if(state.group===group)return;
-   state.group=group;
-   const sortCleared=!!state.sort&&!allowedSort(state.view,state.group,state.sort);
-   if(sortCleared){state.sort='';state.order='';state.page=1;}
+   const sortChanged=switchSort(state.view,group);
    syncUrl();
-   if(sortCleared){syncControls();load(1);}else refresh();
+   if(sortChanged){syncControls();load(1);}else refresh();
    revealActiveGroup();
   }
   // Observe the shell's actual vertical scrolling area, not the table's horizontal pane.
@@ -968,7 +979,7 @@
    if(!key||!allowedSort(state.view,state.group,key))return;
    if(state.sort!==key){state.sort=key;state.order='desc';}
    else if(state.order==='desc')state.order='asc';
-   else{state.sort='';state.order='';}
+   else{state.sort='';state.order='';viewSorts.clear();}
    state.page=1;syncUrl();load(1);
   }
   table.tHead.addEventListener('click',event=>{
