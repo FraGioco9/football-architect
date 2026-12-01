@@ -1,0 +1,46 @@
+# NAV-PERSIST-01 — shared shell lifecycle (#897)
+
+Status: first isolated primitives only; no runtime installation or publication.
+
+Baseline: main 609531f44310943c62768ea66876624292418e98. Generated pages contain a complete shell. The existing
+role-navigation clock handoff explicitly anticipates cross-document transitions.
+Changing the image cache or masking the logo cannot guarantee DOM persistence.
+
+## Initial lifecycle inventory
+
+| Owner | Observed coupling | Required before soft navigation |
+| --- | --- | --- |
+| app.js | Captures Dashboard, Calendar, Settings, Divisions and History elements once; owns shared clock and route selection | Split persistent shell paint from page-local mount, update selection on committed route without recreating controls |
+| landing.js | Captures main for skip link, language controls and translation arrays | Retarget skip link and page-local translation bindings; preserve language state |
+| theme.js | Mounts page controls on readiness; storage listener is shared | Rebind only page controls, preserve theme and brand nodes |
+| app-search.js | Retains dialog and page-dependent search entries | Keep dialog, refresh only route-dependent entries, close appropriately before navigation |
+| dashboard-overview.mjs | World subscription, global events, language observer, request controller | Explicit mount/dispose and abort stale data |
+| transfers-page.mjs | Popstate, language observer, request controller | Explicit mount/dispose, page-local URL/history contract |
+| Clubs/Competition/Players/Matches/Calendar/History | Distinct scripts and inline first-paint bootstraps | Audit each family and certify adapters individually |
+| Account/Admin/DEV/private or external routes | Security, session and origin boundaries | Native navigation until explicit security compatibility is proven |
+
+## Delivery sequence
+
+1. Isolated transaction coordinator and page resource lifetime. The proposed
+   initial allowlist is Dashboard and Transfers only, contingent on both
+   explicit adapters being registered. Neither adapter is installed by this
+   commit, so all actual routes still use their existing native navigation.
+   The new module is not in the public artifact allowlist.
+2. Refactor page controllers to explicit mount/dispose, preserve canonical
+   initial document behavior. Coordinate #894 (Transfers, app.js, publication
+   guard) and #896 (landing, theme and namespaces). Do not transplant scripts
+   from fetched HTML, execute arbitrary inline scripts or use an iframe.
+3. Build a detached, validated page payload; require same origin, expected
+   canonical route, successful response and compatible shell version.
+   Keep the same header/sidebar, brand/crest images and search nodes.
+   Dispose the outgoing page, swap only content and commit URL/title/active
+   route/focus/scroll in one synchronous handoff. No asynchronous commit.
+   On abort, supersession, error or incompatible payload, preserve native
+   navigation semantics and prevent stale commits/fallbacks.
+4. Implement a bounded pilot and test DOM identity, logo visibility, route
+   history, rapid clicks, refresh, locale/theme, drawer and security. Expand
+   family by family after real browser proof, not by guessing script lifecycle.
+
+Do not claim the visible flash is resolved until this browser integration is
+implemented and tested. Full checkout currently blocked by GitHub DNS. No
+generated markup, permissions, data, gameplay, deploy or merge in this block.

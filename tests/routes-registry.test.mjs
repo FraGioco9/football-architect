@@ -40,3 +40,66 @@ test('A03-04D: classic and CommonJS route cores expose the same immutable pure A
   const before=api.buildRoute;assert.equal(Reflect.set(api,'buildRoute',null),false);assert.equal(api.buildRoute,before);
  }
 });
+
+import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator} from '../assets/persistent-navigation.mjs';
+const origin = 'https://app.example.test';
+const registered = () => new Map([['/dashboard', async () => 'dashboard'], ['/transfers', async () => 'transfers']]);
+
+test('NAV-PERSIST-01 only explicit compatible public pilot routes are eligible', () => {
+  const adapters = registered(), from = origin + '/dashboard';
+  assert.equal(resolvePersistentTarget(from, '/transfers?lang=it#results', adapters).href, origin + '/transfers?lang=it#results');
+  for (const to of ['/dashboard?lang=it', '/account', '/account/login', '/admin', '/admin/calendar', '/api/world', '/profile/User123', '/guide', '/404', '/players/1', '/transfers/', '/%74ransfers', 'https://site.example.test/transfers', 'https://u:p@app.example.test/transfers', 'javascript:void(0)']) {
+    assert.equal(resolvePersistentTarget(from, to, adapters), null, to);
+  }
+  assert.equal(resolvePersistentTarget(origin + '/admin', '/transfers', adapters), null);
+  adapters.delete('/dashboard');
+  assert.equal(resolvePersistentTarget(from, '/transfers', adapters), null);
+});
+
+test('NAV-PERSIST-01 page disposal aborts and releases every resource once', () => {
+  const lifetime = createPageLifetime(), calls = [];
+  lifetime.own(() => calls.push('first'));
+  lifetime.own(() => {calls.push('failed'); throw Error('cleanup');});
+  lifetime.own(() => calls.push('last'));
+  assert.equal(lifetime.active(), true);
+  assert.throws(() => lifetime.dispose(), AggregateError);
+  assert.equal(lifetime.signal.aborted, true);
+  assert.equal(lifetime.active(), false);
+  lifetime.dispose();
+  lifetime.own(() => calls.push('late'));
+  assert.deepEqual(calls, ['last', 'failed', 'first', 'late']);
+});
+
+test('NAV-PERSIST-01 latest navigation alone may commit; preserve query/hash and pop mode', async () => {
+  const adapters = registered(), commits = [], failures = [], pending = [];
+  adapters.set('/transfers', ({signal}) => new Promise(resolve => pending.push({signal, resolve})));
+  const router = createNavigationCoordinator({adapters, commit: value => commits.push(value), fallback: value => failures.push(value)});
+  const first = router.navigate({from: origin+'/dashboard', to:'/transfers?name=A'});
+  const second = router.navigate({from: origin+'/dashboard', to:'/transfers?name=B#results', mode:'pop'});
+  assert.equal(pending[0].signal.aborted, true);
+  pending[1].resolve('B');
+  assert.equal(await second, 'committed');
+  pending[0].resolve('A');
+  assert.equal(await first, 'superseded');
+  assert.equal(commits.length, 1);
+  assert.equal(commits[0].url.href, origin+'/transfers?name=B#results');
+  assert.equal(commits[0].mode, 'pop');
+  assert.equal(commits[0].prepared, 'B');
+  assert.deepEqual(failures, []);
+});
+
+test('NAV-PERSIST-01 unsupported destination cancels old work, current failure falls back', async () => {
+  const adapters = registered(), commits = [], failures = [];
+  let rejectOld;
+  adapters.set('/transfers', () => new Promise((_, reject) => {rejectOld = reject;}));
+  const router = createNavigationCoordinator({adapters, commit: value => commits.push(value), fallback: value => failures.push(value)});
+  const old = router.navigate({from: origin+'/dashboard', to:'/transfers'});
+  assert.equal(await router.navigate({from: origin+'/dashboard', to:'/account'}), 'native');
+  rejectOld(Error('late failure'));
+  assert.equal(await old, 'superseded');
+  assert.deepEqual(failures, []);
+  adapters.set('/transfers', async () => {throw Error('network');});
+  assert.equal(await router.navigate({from:origin+'/dashboard', to:'/transfers'}), 'fallback');
+  assert.equal(failures.length, 1);
+  assert.deepEqual(commits, []);
+});
