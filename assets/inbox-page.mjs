@@ -86,7 +86,7 @@ export function mountInbox(root,win=window){
   const job=start();busy=true;phase='loading';if(authenticate)clearPrivate();else{skeleton(list,listSkeleton);skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');filter.disabled=prev.disabled=next.disabled=refresh.disabled=true;read.hidden=true}
   render();
   try{
-   if(authenticate||!session){const value=await request('/api/player/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value}
+   if(authenticate||!session){const value=await request('/api/player/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value;win.faInboxNavigation?.accept(value)}
    const params=new URLSearchParams({filter:filter.value,limit:'25'});if(cursors[page])params.set('cursor',cursors[page]);
    const data=await request('/api/player/inbox?'+params,job);if(!live(job))return;
    if(!Array.isArray(data.messages))throw Error('Invalid inbox list');
@@ -105,12 +105,14 @@ export function mountInbox(root,win=window){
  const listeners=[];const on=(node,event,handler)=>{node.addEventListener(event,handler);listeners.push(()=>node.removeEventListener(event,handler))};
  on(list,'click',event=>{const a=event.target.closest('a[data-message-id]');if(!a||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();void navigate(a.dataset.messageId)});
  on(back,'click',()=>{void navigate(null);filter.focus()});
+ on(login,'click',()=>win.faLoginReturn?.remember());
  on(filter,'change',()=>{cursors=[null];page=0;void load({mark:false})});
  on(refresh,'click',()=>{cursors=[null];page=0;void load({authenticate:!session,mark:false})});
  on(prev,'click',()=>{if(page>0&&!busy){page--;void load({mark:false})}});
  on(next,'click',()=>{if(nextCursor&&!busy){cursors=cursors.slice(0,page+1);cursors.push(nextCursor);page++;void load({mark:false})}});
  on(read,'click',async()=>{if(!current||busy||!session)return;const job=start(),id=current.id,want=current.readAt===null;busy=true;render();try{const changed=await request('/api/player/inbox/'+id+'/read',job,{read:want});if(!live(job))return;applyMessage(changed.message);count(changed.unreadCount);busy=false;render()}catch(error){failure(error,job)}});
  on(win,'popstate',()=>{void navigate(selectedMessage(url()),false)});
+ on(win,'fa:inbox-session-invalidated',()=>{controller?.abort();epoch++;clearPrivate();if(!suspended){cursors=[null];page=0;void load({authenticate:true,mark:false})}});
  on(win,'pagehide',()=>{suspended=true;controller?.abort();epoch++;clearPrivate();phase='loading';status.textContent=''});
  on(win,'pageshow',event=>{if(event.persisted){suspended=false;cursors=[null];page=0;void load({authenticate:true,mark:false})}});
  const observer=new win.MutationObserver(render);observer.observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});

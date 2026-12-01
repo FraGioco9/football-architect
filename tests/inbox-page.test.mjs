@@ -35,3 +35,15 @@ test('checked-in Inbox is derived byte-for-byte from the account shell',()=>{
  assert.ok(html.includes('/assets/inbox-page.mjs'));
  assert.ok(!html.includes('fixture-account'));
 });
+
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const {inboxHint}=require('../assets/profile-navigation.js');
+const storage=()=>{const values=new Map();return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)}};
+test('Inbox tab hint persists only count; cross-tab account change invalidates prior hint',()=>{
+ const localStorage=storage(),win={localStorage,sessionStorage:storage(),crypto:{randomUUID:()=> 'new-epoch'}};
+ const a=inboxHint(win),b=inboxHint({...win,sessionStorage:storage()});
+ assert.equal(a.read(),null);a.write(15);b.write(2);assert.equal(a.read().count,15);assert.equal(b.read().count,2);
+ a.invalidate();assert.equal(a.read(),null);assert.equal(b.read(),null);
+ a.write(null);assert.equal(a.read().count,null);a.clear();assert.equal(a.read(),null);
+});
