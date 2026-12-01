@@ -323,7 +323,7 @@ export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null
 // rear-quarter waypoint rather than treating a reverse kick as a turn.
 // Only movement intent: the ordinary 60Hz mover, collision handling and
 // shoe bridge still own displacement, orientation and contact.
-export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null}={}){
+export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false}={}){
  const dx=ball.x-player.x,dy=ball.y-player.y;
  const gap=Math.hypot(dx,dy),ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const continuing=previous?.turnRecovery===true||previous?.turnContactHandoff===true;
@@ -352,6 +352,16 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   along=-.42;offset=side*radius;
  }else{
   along=-.42;offset=0;
+  // Once safely behind the sphere, track its live transverse roll
+  // instead of repeatedly braking toward a point it has already left.
+  // Limit prediction to the existing .20s projection horizon, a .25m
+  // lead and the remaining lateral error. Stay at the rear quarter;
+  // neither the contact envelope nor readiness is expanded.
+  const transverse=-velocity.x*unit.y+velocity.y*unit.x;
+  if(trackRollingQuarter&&witnessed&&-side*lateral>.35&&
+     -side*transverse>.55){
+   offset=-side*Math.min(.25,Math.abs(transverse)*.20,Math.abs(lateral)-.20);
+  }
  }
  const target=Object.freeze({x:ball.x+unit.x*along-unit.y*offset,
   y:ball.y+unit.y*along+unit.x*offset});
@@ -450,7 +460,8 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*close)),target}),target});
   }
   if(requested){
-   const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous:previousCycle});
+   const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,
+    previous:previousCycle,trackRollingQuarter:true});
    if(recovery){
     const target=nativeCarryPursuitTarget({target:recovery.target,player,ball,unit,team:player.team,polarity:attackPolarity});
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,

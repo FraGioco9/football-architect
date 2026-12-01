@@ -1010,3 +1010,35 @@ test('#893 a turn retains ball-facing movement during strike readiness until a n
   assert.deepEqual(velocity,{x:0,y:0});
  }
 });
+
+test('#893 a witnessed rolling turn tracks a bounded moving rear quarter without expanding reach',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,unit={x:0,y:dir};
+  const ball={x:dir*5,y:dir*.48},velocity={x:dir*2,y:0};
+  const player={team,x:dir*4,y:0,vx:dir*1.6,vy:0,facingRad:dir*Math.PI/2};
+  const configuration=nativeReferenceCarryKinematics('control');
+  const previous={phase:'control',stage:'acquire',witnessTick:7,turnRecovery:true,turnSide:1,turnBearing:unit};
+  const args={player,ball,velocity,unit,configuration,previous};
+  const stationary=planExplicitCarryTurnRecovery(args);
+  const tracking=planExplicitCarryTurnRecovery({...args,trackRollingQuarter:true});
+  assert.ok(Math.abs(tracking.target.x-stationary.target.x-dir*.25)<1e-8);
+  assert.equal(tracking.target.y,stationary.target.y);
+  assert.ok(Math.abs((ball.y-tracking.target.y)*dir-.42)<1e-8);
+  assert.ok(tracking.requestedSpeedMps>=stationary.requestedSpeedMps);
+  assert.ok(tracking.requestedSpeedMps<=configuration.maxSpeedMps);
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:previous,
+   carryIntent:{phase:'control',heading:unit,stop:false}});
+  assert.deepEqual(motion.target,tracking.target);
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.witnessTick,7);
+  for(const changed of [{previous:{...previous,witnessTick:null}},
+    {velocity:{x:-dir*2,y:0}},{velocity:{x:dir*.2,y:0}},
+    {player:{...player,y:dir*.4}},{player:{...player,x:dir*5.7}}]){
+   const input={...args,...changed};
+   assert.deepEqual(planExplicitCarryTurnRecovery({...input,trackRollingQuarter:true}),
+    planExplicitCarryTurnRecovery(input),'no lead without live rolling-away rear-quarter geometry');
+  }
+  assert.equal(planExplicitCarryTurnRecovery({...args,trackRollingQuarter:true,player:{...player,x:dir*3}}),null);
+  assert.deepEqual(velocity,{x:dir*2,y:0});
+ }
+});
