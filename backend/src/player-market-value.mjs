@@ -1,6 +1,6 @@
 /** #763: informational DRAFT benchmark, not actual wages, prices or accounting. */
 import {ATTRIBUTES,calculatePositionSuitability} from './players-generator-core.mjs';
-import {roundPlayerMarketValueArc} from './player-market-value-rounding.mjs';
+import {roundPlayerMarketValueBaseCc} from './player-market-value-rounding.mjs';
 import {createStandardizedForecast} from './player-market-value-forecast.mjs';
 const positions=new Set('GK RB CB LB RWB LWB DM CM AM RM LM RW LW ST'.split(' '));
 export const MARKET_VALUE_CONFIG=Object.freeze({
@@ -42,16 +42,16 @@ function salaryProfile(input){
 /** #777: unrounded annual salary reference, NOT the discounted career market value.
  * Expected annual club Rewards must be supplied by a trusted versioned server forecast.
  * This pure function does not certify that forecast and never posts or signs. */
-export function rawDestinationSalaryReferenceArc(input,expectedAnnualRewardsArc){
+export function rawDestinationSalaryReferenceBaseCc(input,expectedAnnualRewardsBaseCc){
  const profile=salaryProfile(input);
- if(!profile||!Number.isFinite(expectedAnnualRewardsArc)||expectedAnnualRewardsArc<=0)return null;
+ if(!profile||!Number.isFinite(expectedAnnualRewardsBaseCc)||expectedAnnualRewardsBaseCc<=0)return null;
  const c=MARKET_VALUE_CONFIG;
- const value=c.salaryScale*c.salaryMultiplier**((profile.skill-60)/10)*(1+profile.bonus)*Math.sqrt(expectedAnnualRewardsArc/c.rewardBenchmark);
+ const value=c.salaryScale*c.salaryMultiplier**((profile.skill-60)/10)*(1+profile.bonus)*Math.sqrt(expectedAnnualRewardsBaseCc/c.rewardBenchmark);
  return Number.isFinite(value)&&value>0?value:null;
 }
 
 /** Only current public inputs are consulted; synthetic aggregate forecast is fixed by config version. */
-export function rawPlayerMarketValueArc(input){
+export function rawPlayerMarketValueBaseCc(input){
  if(!input||typeof input!=='object')return null;
  if(input.career_status==='retired')return 0;
  const profile=salaryProfile(input);if(!profile)return null;
@@ -68,6 +68,6 @@ export function rawPlayerMarketValueArc(input){
  }
  return Number.isFinite(value)&&value>=0?value:null;
 }
-export function calculatePlayerMarketValueArc(input){
- return roundPlayerMarketValueArc(rawPlayerMarketValueArc(input));
+export function calculatePlayerMarketValueBaseCc(input){
+ return roundPlayerMarketValueBaseCc(rawPlayerMarketValueBaseCc(input));
 }

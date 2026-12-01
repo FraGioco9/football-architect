@@ -1,7 +1,7 @@
 // Historical research snapshot only; original main 767bdbe3587491c1ad7db92312091a638fa5872e. Never import from Worker/runtime.
 /** #763: informational DRAFT benchmark, not actual wages, prices or accounting. */
 import {ATTRIBUTES,calculatePositionSuitability} from '../../backend/src/players-generator-core.mjs';
-import {roundPlayerMarketValueArc} from '../../backend/src/player-market-value-rounding.mjs';
+import {roundPlayerMarketValueBaseCc} from '../../backend/src/player-market-value-rounding.mjs';
 import {createStandardizedForecast} from './player-market-value-forecast.mjs';
 const positions=new Set('GK RB CB LB RWB LWB DM CM AM RM LM RW LW ST'.split(' '));
 export const MARKET_VALUE_CONFIG=Object.freeze({
@@ -53,5 +53,5 @@ export function rawPlayerMarketValueArc(input){
  return Number.isFinite(value)&&value>=0?value:null;
 }
 export function calculatePlayerMarketValueArc(input){
- return roundPlayerMarketValueArc(rawPlayerMarketValueArc(input));
+ return roundPlayerMarketValueBaseCc(rawPlayerMarketValueArc(input));
 }

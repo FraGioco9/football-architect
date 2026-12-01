@@ -30,20 +30,20 @@ export function planContractClaims(contract,mandates,season,day,effectiveAnnualS
   const a=cuts[i-1],b=cuts[i],m=effective.find(x=>x.startTick<=a&&(x.endTick===null||x.endTick>a));
   const due=earnedBetween(wage,a-origin,b-origin);
   if(due===0)continue;
-  claims.push({id:`payroll:${contract.generation}:${contract.id}:${season}:${day}:${a}:${b}`,generation:contract.generation,contractId:contract.id,playerId:contract.playerId,clubKey:contract.clubKey,season,day,fromTick:a,toTick:b,annualSalaryArc:wage,mandateId:m?.id??null,accountId:m?.accountId??null,dueArc:due,previousPaidArc:0});
+  claims.push({id:`payroll:${contract.generation}:${contract.id}:${season}:${day}:${a}:${b}`,generation:contract.generation,contractId:contract.id,playerId:contract.playerId,clubKey:contract.clubKey,season,day,fromTick:a,toTick:b,annualSalaryBaseCc:wage,mandateId:m?.id??null,accountId:m?.accountId??null,dueBaseCc:due,previousPaidBaseCc:0});
  }
  return claims;
 }
-export function allocateClubPayroll(clubKey,claims,cashArc,season,day,generation){
- key(clubKey);key(generation);integer(cashArc);
+export function allocateClubPayroll(clubKey,claims,cashBaseCc,season,day,generation){
+ key(clubKey);key(generation);integer(cashBaseCc);
  const current=period(season,day).end, seen=new Set();
  const rows=claims.map(c=>{
-  key(c.id);integer(c.dueArc,1);integer(c.previousPaidArc,0,c.dueArc);
+  key(c.id);if(['annualSalaryArc','dueArc','previousPaidArc','paidArc','arrearsArc'].some(k=>Object.hasOwn(c,k)))throw new TypeError('invalid_payroll_claim');integer(c.dueBaseCc,1);integer(c.previousPaidBaseCc,0,c.dueBaseCc);
   const due=period(c.season,c.day).end;
   if(c.clubKey!==clubKey||c.generation!==generation||due>current||seen.has(c.id))throw new Error('invalid_payroll_claim_scope');
-  seen.add(c.id);return {...c,dueTick:due,outstanding:c.dueArc-c.previousPaidArc,paidArc:0};
+  seen.add(c.id);return {...c,dueTick:due,outstanding:c.dueBaseCc-c.previousPaidBaseCc,paidBaseCc:0};
  }).sort((a,b)=>a.dueTick-b.dueTick||compare(a.id,b.id));
- let remaining=cashArc;
+ let remaining=cashBaseCc;
  for(let i=0;i<rows.length;){
   let j=i+1;while(j<rows.length&&rows[j].dueTick===rows[i].dueTick)j++;
   const group=rows.slice(i,j),sum=total(group.map(x=>x.outstanding)),budget=Math.min(remaining,sum);
@@ -51,23 +51,23 @@ export function allocateClubPayroll(clubKey,claims,cashArc,season,day,generation
    let allocated=0;
    const ranked=group.map(row=>{
     const product=BigInt(row.outstanding)*BigInt(budget);
-    row.paidArc=Number(product/BigInt(sum));allocated+=row.paidArc;
+    row.paidBaseCc=Number(product/BigInt(sum));allocated+=row.paidBaseCc;
     return {row,remainder:product%BigInt(sum)};
    }).sort((a,b)=>a.remainder===b.remainder?compare(a.row.id,b.row.id):a.remainder>b.remainder?-1:1);
-   for(let k=0;k<budget-allocated;k++)ranked[k].row.paidArc++;
+   for(let k=0;k<budget-allocated;k++)ranked[k].row.paidBaseCc++;
    remaining-=budget;
   }
   i=j;
  }
- const allocations=rows.map(({dueTick,outstanding,...row})=>({...row,arrearsArc:outstanding-row.paidArc}));
- return {clubKey,generation,season,day,cashArc,remainingCashArc:remaining,dueArc:total(rows.map(x=>x.outstanding)),paidArc:total(allocations.map(x=>x.paidArc)),arrearsArc:total(allocations.map(x=>x.arrearsArc)),allocations};
+ const allocations=rows.map(({dueTick,outstanding,...row})=>({...row,arrearsBaseCc:outstanding-row.paidBaseCc}));
+ return {clubKey,generation,season,day,cashBaseCc,remainingCashBaseCc:remaining,dueBaseCc:total(rows.map(x=>x.outstanding)),paidBaseCc:total(allocations.map(x=>x.paidBaseCc)),arrearsBaseCc:total(allocations.map(x=>x.arrearsBaseCc)),allocations};
 }
 export function nextPaydayAffordability({uncommittedCash,uncreditedGuaranteedParticipation,committedUncoveredWages,arrears,newDue}){
  const input={uncommittedCash,uncreditedGuaranteedParticipation,committedUncoveredWages,arrears,newDue};
  for(const n of Object.values(input))integer(n);
  const required=total([committedUncoveredWages,newDue]);
  const signable=canAffordNextPayday(input);
- return {signable,requiredArc:required,additionalCashHoldArc:signable?Math.min(uncommittedCash,required):0};
+ return {signable,requiredBaseCc:required,additionalCashHoldBaseCc:signable?Math.min(uncommittedCash,required):0};
 }
 
 /** Only use with authoritative, confirmed entrants and an independently guarded funded hold.

@@ -19,7 +19,7 @@ test('#777 signed-term roster projections use effective dates, never affiliation
  // Full migration chain has removed the legacy storage; unsigned players remain free.
  expect(await db.prepare("SELECT name FROM sqlite_schema WHERE name='player_club_affiliations'").first()).toBeNull();
  async function sign(id:number,club:string,start:number,key:string){
-  await db.prepare(`INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_arc,minimum_arc,reference_arc,maximum_arc,policy_version,ai_demand_arc,signing_key)
+  await db.prepare(`INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key)
    VALUES(?,?,?,?,?,1,?,125,40,100,200,'contract-draft-v1',125,?)`).bind(id,gen,club,now*1000,start,(Math.floor(start/56)+1)*56,key).run();
  }
  await sign(1,'IT-1',0,'fixture-1');
@@ -40,9 +40,9 @@ test('#777 signed-term roster projections use effective dates, never affiliation
  const detail=await readPublicPlayer(db,1),roster=await readPublicClubRoster(db,'IT-1');
  expect(detail.player.clubKey).toBe('IT-1');
  expect(roster.players.map(p=>p.id)).toEqual([1,3]);
- expect(detail.player.market_value_arc).toBe(roster.players[0].market_value_arc);
+ expect(detail.player.marketValueBaseCc).toBe(roster.players[0].marketValueBaseCc);
  expect((await readPublicClubRoster(db,'IT-40')).count).toBe(0);
- expect(JSON.stringify(directory)).not.toMatch(/annual_salary_arc|signed_mandate_id|signing_key|contract_id/);
+ expect(JSON.stringify(directory)).not.toMatch(/annual_salary_(?:arc|cc)|signed_mandate_id|signing_key|contract_id/);
  // This projection-only fixture uses the same validated bindings in both
  // seasons; no sporting progression or qualification authority is simulated.
  const snapshot=await loadApprovedSnapshot();
