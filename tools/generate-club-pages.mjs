@@ -70,6 +70,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
    fr:{title:'Effectif',tabs:['Info'],groups:['Techniques','Mentaux','Physiques','Gardien'],cols:['','Joueur','Postes','Âge','Taille','Pied'],nationality:'Nationalité'},
    it:{title:'Rosa',tabs:['Info'],groups:['Tecnici','Mentali','Fisici','Portiere'],cols:['','Giocatore','Posizioni','Età','Altezza','Piede'],nationality:'Nazionalità'}
   };
+  const knownRosterSort=key=>['nationality','name','positions','age','height','foot','market_value_cc','expiresSeason','currentSeasonalSalaryCc','agent',...statKeys,...allAttrs].includes(key);
   const renderPendingRoster=()=>{
   const params=new URLSearchParams(location.search);
   roster.querySelector('[data-club-roster-control]')?.remove();
@@ -87,8 +88,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
    query.set('view',key);if(key!=='stats')query.delete('competition');
    const targetGroup=mode==='attributes'?group:'technical';
    if(key==='attributes')query.set('group',targetGroup);else query.delete('group');
-   const allowed=['nationality','name','positions',...(key==='attributes'?keys[targetGroup]:key==='stats'?statKeys:key==='contracts'?['age','expiresSeason','currentSeasonalSalaryCc','agent']:['age','height','foot','market_value_cc'])];
-   if(!allowed.includes(query.get('sort'))){query.delete('sort');query.delete('order');}
+   if(!knownRosterSort(query.get('sort'))){query.delete('sort');query.delete('order');}
    button.href=location.pathname+'?'+query;
    button.classList.toggle('is-active',active);
    button.setAttribute('aria-selected',String(active));
@@ -200,7 +200,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
     const query=new URLSearchParams(location.search),id=option.closest('[data-club-roster-control]').dataset.clubRosterControl,value=option.dataset.menuValue;
     if(id==='group'){
      query.set('group',value);
-     if(!['nationality','name','positions',...keys[value]].includes(query.get('sort'))){query.delete('sort');query.delete('order');}
+     if(!knownRosterSort(query.get('sort'))){query.delete('sort');query.delete('order');}
     }else if(value==='all')query.delete('competition');else query.set('competition',value);
     closeMenu();chooseQuery(query,'[data-club-roster-control] button');
    };

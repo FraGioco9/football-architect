@@ -113,9 +113,9 @@ it('signs an initial AI term atomically with certified synthetic forecast and ac
  const snapshot=await loadApprovedSnapshot();
  const expectedRewardsByClub=Object.fromEntries(snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds.map(k=>[k,10000])));
  const poorClub=snapshot.bindings.find(b=>b.competitionId.endsWith('-1')&&!b.competitionId.startsWith('int-'))!.clubIds[1];
- const annual=rewardCalendarBudget().annual,freeReserveArc=1000,gross=319*2000+1+annual+freeReserveArc;
+ const annual=rewardCalendarBudget().annual,freeReserveBaseCc=1000,gross=319*2000+1+annual+freeReserveBaseCc;
  const openingContracts:OpeningContractForecast={schema:'opening-contract-forecast-v1',worldGeneration:generation,participantsHash:snapshot.participantsHash,rulesHash:snapshot.rulesHash,formulaVersion:'remaining-agent-salary-draft-v5-769',expectedRewardsByClub};
- const preparation={version,clubs:clubs.map(c=>({clubKey:c.countryId+'-'+c.clubId,amountArc:c.countryId+'-'+c.clubId===poorClub?1:2000})),freeReserveArc,issuanceLimitArc:gross,openingContracts};
+ const preparation={version,clubs:clubs.map(c=>({clubKey:c.countryId+'-'+c.clubId,amountBaseCc:c.countryId+'-'+c.clubId===poorClub?1:2000})),freeReserveBaseCc,issuanceLimitBaseCc:gross,openingContracts};
  expect(await prepareEconomicGenesis(db,preparation,'fixture',access,now)).toMatchObject({status:'prepared',funded_clubs:0});
  expect(await stepEconomicGenesis(db,access,now)).toMatchObject({funded_clubs:15});
  const partial=await call('POST','/preview',request);
@@ -126,7 +126,7 @@ it('signs an initial AI term atomically with certified synthetic forecast and ac
  expect((await call('POST','/preview',request)).data).toMatchObject({signable:false,blockers:['contract_genesis_not_ready']});
  expect(await completeEconomicGenesis(db,access,now)).toMatchObject({completed:1,funded_clubs:320,status:'funded'});
  expect(await readGenesisClubFunding(db,club,generation,access)).toMatchObject({available_cc:2000});
- expect(await reconcileEconomy(db,access)).toMatchObject({ok:true,stockArc:String(gross),netIssuedArc:String(gross)});
+ expect(await reconcileEconomy(db,access)).toMatchObject({ok:true,stockBaseCc:String(gross),netIssuedBaseCc:String(gross)});
  await expect(signInitialAiContract(db,session,request,key,Math.floor(Date.now()/1000),async()=>({...await authority(),expectedAnnualRewardsBaseCc:0}))).rejects.toMatchObject({code:'salary_reference_unavailable'});
  await expect(signInitialAiContract(db,session,request,key,Math.floor(Date.now()/1000),async()=>({...await authority(),guards:[]}))).rejects.toMatchObject({code:'salary_reference_unavailable'});
  await expect(signInitialAiContract(db,session,request,key,Math.floor(Date.now()/1000),async()=>({...await authority(),expectedAnnualRewardsBaseCc:10000000000}))).rejects.toMatchObject({code:'contract_insufficient_cash_proof'});
@@ -179,11 +179,11 @@ it('signs an initial AI term atomically with certified synthetic forecast and ac
  expect((await db.prepare('SELECT annual_salary_cc,reference_cc,duration_seasons,start_tick,scheduled_end_tick FROM player_signed_contracts WHERE player_id=2').first())).toMatchObject({annual_salary_cc:salaryBounds(1,rawDestinationSalaryReferenceBaseCc(payload,10000)!).aiDemand,duration_seasons:2,start_tick:0,scheduled_end_tick:112});
  expect((await db.prepare('SELECT COUNT(*) n FROM economic_transactions').first<{n:number}>())?.n).toBe(321);
  expect((await db.prepare('SELECT COUNT(*) n FROM player_signed_contracts').first<{n:number}>())?.n).toBe(1);
- expect(await reconcileEconomy(db,access)).toMatchObject({ok:true,stockArc:String(gross),netIssuedArc:String(gross)});
+ expect(await reconcileEconomy(db,access)).toMatchObject({ok:true,stockBaseCc:String(gross),netIssuedBaseCc:String(gross)});
  expect((await call('GET','?playerId=2')).data.players[0].clubKey).toBe(club);
  const afterProof=await preparePayrollAffordability(db,await readWorld(db),club,initialWage);
  expect(afterProof.inputs.committedUncoveredWages).toBe(Math.floor(initialWage/2));
- // 4,000 ARC annual could fit the first payday alone, but not after the
+ // 4,000 canonical base units of annual salary could fit the first payday alone, but not after the
  // existing signed obligation. Canonical payroll must count it exactly once.
  await expect(preparePayrollAffordability(db,await readWorld(db),club,4000)).rejects.toMatchObject({code:'contract_insufficient_cash_proof'});
  expect((await db.prepare('SELECT * FROM economic_holds ORDER BY id').all()).results).toEqual(holdsBefore);

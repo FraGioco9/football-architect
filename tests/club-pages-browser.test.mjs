@@ -1333,12 +1333,12 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
      holdDeferred=true;
      try{
-      await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=info'});
+      await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=info&sort=market_value_cc&order=desc'});
       await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=contracts]')!==null&&!!window.faClubRosterPreboot");
       const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster'),states=[];
        for(const view of ['stats','contracts','attributes','info','attributes']){
         panel.querySelector('[data-club-roster-view='+view+']').click();
-        states.push({active:panel.querySelector('[aria-selected=true]').dataset.clubRosterView,connected:panel.isConnected});
+        states.push({active:panel.querySelector('[aria-selected=true]').dataset.clubRosterView,connected:panel.isConnected,sort:new URLSearchParams(location.search).get('sort'),order:new URLSearchParams(location.search).get('order')});
        }
        panel.querySelector('[data-club-roster-control=group] button').click();
        panel.querySelector('[data-menu-value=mental]').click();
@@ -1346,7 +1346,8 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       })()`);
       assert.deepEqual(preboot.states.map(s=>s.active),['stats','contracts','attributes','info','attributes']);
       assert.ok(preboot.states.every(s=>s.connected),'same parser-time document at '+width);
-      assert.equal(preboot.group,'mental');assert.equal(preboot.search,'?view=attributes&group=mental');assert.notEqual(preboot.ready,'true');
+      assert.ok(preboot.states.every(s=>s.sort==='market_value_cc'&&s.order==='desc'),'hidden CC sort retained before hydration at '+width);
+       assert.equal(preboot.group,'mental');const prebootQuery=new URLSearchParams(preboot.search);assert.equal(prebootQuery.get('view'),'attributes');assert.equal(prebootQuery.get('group'),'mental');assert.equal(prebootQuery.get('sort'),'market_value_cc');assert.equal(prebootQuery.get('order'),'desc');assert.notEqual(preboot.ready,'true');
      }finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
      await wait("document.documentElement.dataset.clubReady==='true'&&document.querySelector('.club-roster-table')?.dataset.rosterGroup==='mental'");
     }
