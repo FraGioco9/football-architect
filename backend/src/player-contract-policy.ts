@@ -76,6 +76,6 @@ export function offerExpiresAt(createdAt:number):number {
 export function payrollAnnualSalarySql(season:number):string {
  if(!Number.isSafeInteger(season)||season<1)throw new RangeError('invalid_payroll_season');
  return season>=2
-  ? `COALESCE((SELECT annual_salary_arc FROM player_contract_promotion_boundaries WHERE contract_id=player_signed_contracts.id AND effective_season<=${season}),annual_salary_arc)`
-  : 'annual_salary_arc';
+  ? `COALESCE((SELECT annual_salary_cc FROM player_contract_promotion_boundaries WHERE contract_id=player_signed_contracts.id AND effective_season<=${season}),annual_salary_cc)`
+  : 'annual_salary_cc';
 }

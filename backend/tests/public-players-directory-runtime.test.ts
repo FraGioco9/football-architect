@@ -7,7 +7,7 @@ import {applyD1Migrations} from 'cloudflare:test';
 import {marketValueIndexVersion,refreshMarketValueIndexBatch,marketValueIndexReadiness,marketValueIndexWrite,marketValueIndexUpdate} from '../src/player-market-value-index.ts';
 import {readPublicPlayer,readPublicPlayers} from '../src/public-players-read.ts';
 import {readPublicClubRoster} from '../src/public-club-roster-read.ts';
-import {calculatePlayerMarketValueArc,MARKET_VALUE_CONFIG} from '../src/player-market-value.mjs';
+import {calculatePlayerMarketValueBaseCc,MARKET_VALUE_CONFIG} from '../src/player-market-value.mjs';
 import {FORECAST_EXPOSURES} from '../src/player-market-value-forecast-data.mjs';
 import {parsePublicPlayerQuery,isAllowedPublicPlayersPath} from '../src/public-players-filters.mjs';
 import {PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../src/footballer-public-projection.ts';
@@ -278,7 +278,7 @@ test('#734 Players malformed D1 batch results never publish a false empty direct
 });
 
 test('market value query allows inclusive integer bounds and global sort',()=>{
- assert.deepEqual(parsePublicPlayerQuery('?valueMin=0&valueMax=1200&sort=market_value_arc&offset=50'),{page:2,filters:{sort:'market_value_arc',order:'desc',valueMin:0,valueMax:1200}});
+ assert.deepEqual(parsePublicPlayerQuery('?valueMin=0&valueMax=1200&sort=market_value_cc&offset=50'),{page:2,filters:{sort:'market_value_cc',order:'desc',valueMin:0,valueMax:1200}});
  for(const raw of ['?valueMin=-1','?valueMin=1.2','?valueMin=01','?valueMax=9007199254740992','?valueMin=2&valueMax=1'])assert.throws(()=>parsePublicPlayerQuery(raw),/invalid_public_request/);
 });
 test('#763 indexed valuation: actual local D1 global ordering, range, parity and invalidation',async()=>{
@@ -293,57 +293,66 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
  try{
   await db.prepare('INSERT INTO generated_players(batch_id,world_generation,entry_season,payload_json,created_at) SELECT ?,?,0,j.value,? FROM json_each(?) j').bind(batch,world.generation,now,JSON.stringify(input)).run();
   const rows=(await db.prepare('SELECT id,payload_json FROM generated_players WHERE batch_id=? ORDER BY id').bind(batch).all<{id:number;payload_json:string}>()).results;
-  const expected=rows.map(row=>({id:row.id,value:calculatePlayerMarketValueArc(JSON.parse(row.payload_json))}));
+  const expected=rows.map(row=>({id:row.id,value:calculatePlayerMarketValueBaseCc(JSON.parse(row.payload_json))}));
   const id=rows[0].id;
-  await assert.rejects(readPublicPlayers(db,1,{sort:'market_value_arc'}),/players_unavailable/);
+  await assert.rejects(readPublicPlayers(db,1,{sort:'market_value_cc'}),/players_unavailable/);
   assert.equal((await refreshMarketValueIndexBatch(db)).updated,103);
   assert.equal((await refreshMarketValueIndexBatch(db)).ready,true);
   const sorted=(order:string)=>[...expected].sort((a,b)=>a.value===null||b.value===null?a.value===b.value?a.id-b.id:a.value===null?1:-1:(order==='asc'?a.value-b.value:b.value-a.value)||a.id-b.id);
   for(const order of ['desc','asc'] as const){
-   const pages=await Promise.all([1,2,3].map(page=>readPublicPlayers(db,page,{sort:'market_value_arc',order})));
+   const pages=await Promise.all([1,2,3].map(page=>readPublicPlayers(db,page,{sort:'market_value_cc',order})));
    assert.deepEqual(pages.map(p=>p.players.length),[50,50,3]);
    assert.deepEqual(pages.flatMap(p=>p.players.map(x=>x.id)),sorted(order).map(x=>x.id));
    assert.ok(pages.every(p=>p.count===103&&p.totalPages===3));
-   assert.equal(pages[2].players.at(-1)?.market_value_arc,null);
+   assert.equal(pages[2].players.at(-1)?.marketValueBaseCc,null);
   }
   const zero=await readPublicPlayers(db,1,{valueMin:0,valueMax:0});
   assert.deepEqual(zero.players.map(p=>p.id),[rows[102].id]);
   const bound=expected[10].value!;
-  const exact=await readPublicPlayers(db,1,{valueMin:bound,valueMax:bound,position:['CM'],sort:'market_value_arc'});
+  const exact=await readPublicPlayers(db,1,{valueMin:bound,valueMax:bound,position:['CM'],sort:'market_value_cc'});
   assert.equal(exact.count,expected.filter(p=>p.value===bound).length);
-  assert.ok(exact.players.every(p=>p.market_value_arc===bound));
+  assert.ok(exact.players.every(p=>p.marketValueBaseCc===bound));
   const call=async(path:string)=>{
    const response=await worker.fetch(new Request('https://example.invalid'+path),{DB:db} as Env);
    assert.equal(response.status,200,path);
-   return await response.json() as {count:number;players:{id:number;market_value_arc:number|null}[];arcDenomination?:string};
+   return await response.json() as {count:number;players:{id:number;market_value_cc:number|null}[];ccDenomination:string};
   };
   for(const order of ['desc','asc'] as const){
    for(const offset of [0,50,100]){
-    const legacy=await call('/api/players?sort=market_value_arc&order='+order+'&offset='+offset);
-    const modern=await call('/api/players?denomination=arc2&sort=market_value_arc&order='+order+'&offset='+offset);
-    assert.equal(modern.arcDenomination,'arc-denomination-v2');
-    assert.equal(legacy.arcDenomination,undefined);
-    assert.equal(modern.count,legacy.count);
-    assert.deepEqual(modern.players,legacy.players.map(x=>({...x,market_value_arc:x.market_value_arc===null?null:x.market_value_arc*1000})));
+    const canonical=await readPublicPlayers(db,offset/50+1,{sort:'market_value_cc',order});
+    const cc=await call('/api/players?sort=market_value_cc&order='+order+'&offset='+offset);
+    assert.equal(cc.ccDenomination,'cc-denomination-v2');
+    assert.equal(cc.count,canonical.count);
+    assert.deepEqual(cc.players,canonical.players.map(({marketValueBaseCc,...rest})=>({...rest,market_value_cc:marketValueBaseCc===null?null:marketValueBaseCc*1000})));
+    assert.deepEqual(await call('/api/players?denomination=cc2&sort=market_value_cc&order='+order+'&offset='+offset),cc);
    }
   }
-  const converted=await call('/api/players?denomination=arc2&valueMin='+bound*1000+'&valueMax='+bound*1000+'&position=CM&sort=market_value_arc');
+  for(const query of ['?denomination=arc2','?sort=market_value_arc','?denomination=cc2&denomination=arc2']){
+   assert.equal((await worker.fetch(new Request('https://example.invalid/api/players'+query),{DB:db} as Env)).status,422);
+  }
+  const converted=await call('/api/players?valueMin='+bound*1000+'&valueMax='+bound*1000+'&position=CM&sort=market_value_cc');
   assert.equal(converted.count,exact.count);
-  assert.deepEqual(converted.players,exact.players.map(x=>({...x,market_value_arc:bound*1000})));
-  const gap=await call('/api/players?denomination=arc2&valueMin=1&valueMax=999');
+  assert.deepEqual(converted.players,exact.players.map(({marketValueBaseCc,...x})=>({...x,market_value_cc:bound*1000})));
+  const gap=await call('/api/players?valueMin=1&valueMax=999');
   assert.equal(gap.count,0);assert.deepEqual(gap.players,[]);
-  const detailResponse=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=arc2'),{DB:db} as Env);
+  const detailResponse=await worker.fetch(new Request('https://example.invalid/api/players/'+id),{DB:db} as Env);
   assert.equal(detailResponse.status,200);
-  const modernDetail=await detailResponse.json() as {player:{market_value_arc:number}};
-  assert.equal(detailResponse.headers.get('X-FA-ARC-Denomination'),'arc-denomination-v2');
-  assert.deepEqual(Object.keys(modernDetail).sort(),['contract','player','representation']);
-  assert.equal(modernDetail.player.market_value_arc,expected[0].value!*1000);
-  const empty=await readPublicPlayers(db,4,{sort:'market_value_arc'});
+  assert.equal(detailResponse.headers.get('X-FA-CC-Denomination'),'cc-denomination-v2');
+  assert.equal(detailResponse.headers.get('X-FA-ARC-Denomination'),null);
+  const httpDetail=await detailResponse.json() as {player:{market_value_cc:number}};
+  assert.deepEqual(Object.keys(httpDetail).sort(),['contract','player','representation']);
+  assert.equal(httpDetail.player.market_value_cc,expected[0].value!*1000);
+  assert.equal(Object.hasOwn(httpDetail.player,'marketValueBaseCc'),false);
+  assert.equal(Object.hasOwn(httpDetail.player,'market_value_arc'),false);
+  const explicit=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=cc2'),{DB:db} as Env);
+  assert.equal(explicit.status,200);assert.deepEqual(await explicit.json(),httpDetail);
+  assert.equal((await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=arc2'),{DB:db} as Env)).status,422);
+  const empty=await readPublicPlayers(db,4,{sort:'market_value_cc'});
   assert.deepEqual(empty.players,[]);
   const detail=await readPublicPlayer(db,id),roster=await readPublicClubRoster(db,'IT-1');
   assert.equal(detail.player.clubKey,null,'unsigned player has no club');
   assert.equal(roster.count,0,'unsigned player is not a roster member');
-  assert.equal(detail.player.market_value_arc,expected[0].value);
+  assert.equal(detail.player.marketValueBaseCc,expected[0].value);
   assert.equal((await marketValueIndexReadiness(db,version).first<{ready:number}>())?.ready,1,'contract-free reads do not invalidate value');
   await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.retirement_seed','private','$.retirement_age',37,'$.development_aptitude',42) WHERE id=?").bind(id).run();
   assert.equal((await marketValueIndexReadiness(db,version).first<{ready:number}>())?.ready,1,'hidden fields do not invalidate value');
@@ -359,20 +368,20 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
   for(const [path,value] of [['career_status','"retired"'],['primary_position','"RW"'],['secondary_positions','["LW"]'],['attributes.passing','99']]){
    const old=(await db.prepare('SELECT input_revision FROM player_market_values WHERE player_id=?').bind(id).first<{input_revision:number}>())!;
    await db.prepare('UPDATE generated_players SET payload_json=json_set(payload_json,?,json(?)) WHERE id=?').bind('$.'+path,value,id).run();
-   const pending=await db.prepare('SELECT input_revision,config_version,market_value_arc FROM player_market_values WHERE player_id=?').bind(id).first();
-   assert.deepEqual(pending,{input_revision:old.input_revision+1,config_version:null,market_value_arc:null});
-   await assert.rejects(readPublicPlayers(db,1,{sort:'market_value_arc'}),/players_unavailable/);
+   const pending=await db.prepare('SELECT input_revision,config_version,market_value_cc FROM player_market_values WHERE player_id=?').bind(id).first();
+   assert.deepEqual(pending,{input_revision:old.input_revision+1,config_version:null,market_value_cc:null});
+   await assert.rejects(readPublicPlayers(db,1,{sort:'market_value_cc'}),/players_unavailable/);
    assert.equal((await refreshMarketValueIndexBatch(db)).updated,1);
    assert.equal((await refreshMarketValueIndexBatch(db)).ready,true);
    const fresh=await readPublicPlayer(db,id);
-   assert.equal(fresh.player.market_value_arc,0,'retired remains true zero');
+   assert.equal(fresh.player.marketValueBaseCc,0,'retired remains true zero');
   }
   await db.prepare("UPDATE player_market_values SET config_version='old-config' WHERE player_id=?").bind(id).run();
-  await assert.rejects(readPublicPlayers(db,1,{sort:'market_value_arc'}),/players_unavailable/);
+  await assert.rejects(readPublicPlayers(db,1,{sort:'market_value_cc'}),/players_unavailable/);
   assert.equal((await refreshMarketValueIndexBatch(db)).updated,1);
   assert.equal((await refreshMarketValueIndexBatch(db)).ready,true);
   for(const [order,index] of [['ASC','asc'],['DESC','desc']]){
-   const plan=(await db.prepare('EXPLAIN QUERY PLAN SELECT player_id FROM player_market_values WHERE config_version=? ORDER BY market_value_arc IS NULL ASC,market_value_arc '+order+',player_id ASC LIMIT 50').bind(version).all<{detail:string}>()).results;
+   const plan=(await db.prepare('EXPLAIN QUERY PLAN SELECT player_id FROM player_market_values WHERE config_version=? ORDER BY market_value_cc IS NULL ASC,market_value_cc '+order+',player_id ASC LIMIT 50').bind(version).all<{detail:string}>()).results;
    assert.ok(plan.some(p=>p.detail.includes('player_market_values_'+index)),JSON.stringify(plan));
    assert.ok(!plan.some(p=>p.detail.includes('TEMP B-TREE')),JSON.stringify(plan));
   }
@@ -394,7 +403,7 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
  const profiles=Array.from({length:120},(_,i)=>({...stored,age:i===119?40:16+i%24,
   career_status:i%23===0?'retired':'active',primary_position:['CM','ST','CB','RW'][i%4],
   secondary_positions:i%4===0?['DM']:[],attributes:Object.fromEntries(PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS.map((k,j)=>[k,35+(i*7+j*3)%51]))}));
- const profileJson=JSON.stringify(profiles),expected=profiles.map(p=>calculatePlayerMarketValueArc(p)),valueJson=JSON.stringify(expected);
+ const profileJson=JSON.stringify(profiles),expected=profiles.map(p=>calculatePlayerMarketValueBaseCc(p)),valueJson=JSON.stringify(expected);
  // The draft is fixture provenance only; no production generation endpoint is exercised.
  await db.prepare("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',103,'fixture','committed',?,?,?)").bind(batch,world.generation,now,now+3600,now).run();
  let populated=0;
@@ -405,26 +414,26 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
     const size=Math.min(1000,population-offset),first=start+offset+1;
     await db.batch([
      db.prepare("WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM seq WHERE i+1<?) INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) SELECT ?+i,?,?,0,json_extract(?,'$['||CAST((?+i)%120 AS INTEGER)||']'),? FROM seq").bind(size,first,batch,world.generation,profileJson,offset,now),
-     db.prepare("UPDATE player_market_values SET config_version=?,market_value_arc=json_extract(?,'$['||CAST((player_id-?-1)%120 AS INTEGER)||']') WHERE player_id>=? AND player_id<?").bind(version,valueJson,start,first,first+size)
+     db.prepare("UPDATE player_market_values SET config_version=?,market_value_cc=json_extract(?,'$['||CAST((player_id-?-1)%120 AS INTEGER)||']') WHERE player_id>=? AND player_id<?").bind(version,valueJson,start,first,first+size)
     ]);
    }
    populated=population;
    assert.equal((await marketValueIndexReadiness(db,version).first<{ready:number}>())?.ready,1);
-   const scenarios=['?sort=market_value_arc&order=desc','?sort=market_value_arc&order=asc','?sort=market_value_arc&order=asc&valueMin=100&valueMax=5000','?position=CM&sort=market_value_arc&order=asc&valueMin=100&valueMax=5000','?valueMin=100&valueMax=5000&sort=age&order=asc'];
+   const scenarios=['?sort=market_value_cc&order=desc','?sort=market_value_cc&order=asc','?sort=market_value_cc&order=asc&valueMin=100000&valueMax=5000000','?position=CM&sort=market_value_cc&order=asc&valueMin=100000&valueMax=5000000','?valueMin=100000&valueMax=5000000&sort=age&order=asc'];
    for(const query of scenarios){
     const filters=parsePublicPlayerQuery(query).filters;
     const samples:number[]=[];let responseBytes=0;
     const expectedRows=Array.from({length:population},(_,i)=>({id:start+i+1,p:profiles[i%120],value:expected[i%120]})).filter(x=>
      (!filters.position||filters.position.includes(x.p.primary_position as never))&&
-     (filters.valueMin===undefined||(x.value!==null&&x.value>=filters.valueMin))&&
-     (filters.valueMax===undefined||(x.value!==null&&x.value<=filters.valueMax)));
+     (filters.valueMin===undefined||(x.value!==null&&x.value*1000>=filters.valueMin))&&
+     (filters.valueMax===undefined||(x.value!==null&&x.value*1000<=filters.valueMax)));
     expectedRows.sort((a,b)=>{
      if(filters.sort==='age')return a.p.age-b.p.age||a.id-b.id;
      if(a.value===null||b.value===null)return a.value===b.value?a.id-b.id:a.value===null?1:-1;
      return (filters.order==='asc'?a.value-b.value:b.value-a.value)||a.id-b.id;
     });
     const sample=async(page:number)=>{
-     const t=performance.now(),result=await readPublicPlayers(db,page,filters);
+     const t=performance.now(),result=await readPublicPlayers(db,page,filters,'cc2');
      responseBytes=new TextEncoder().encode(JSON.stringify(result)).length;
      const elapsed=performance.now()-t;
      assert.equal(result.count,expectedRows.length);

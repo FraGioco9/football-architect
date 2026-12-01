@@ -15,7 +15,7 @@ export async function prepareClubCoachCutoff(db:Database,world:WorldV1,clubKey:s
  (SELECT digest FROM payroll_run_milestones WHERE run_id=r.id AND kind='completed') AS completed
  FROM payroll_runs r WHERE ${where}`;
  const queries=[{sql:`SELECT COUNT(*) AS n FROM payroll_allocation_paid p JOIN payroll_runs r ON r.id=p.run_id
- WHERE ${where} AND (p.paid_arc<>p.planned_arc OR p.reversed<>0)`,args:scope},
+ WHERE ${where} AND (p.paid_cc<>p.planned_cc OR p.reversed<>0)`,args:scope},
  {sql:"SELECT COUNT(*) AS n FROM club_coach_events WHERE generation=? AND season=? AND day=? AND club_key=? AND kind='payday_sealed'",args:scope},
  {sql:"SELECT COUNT(*) AS n FROM club_coach_settlements p JOIN club_coach_contracts c ON c.id=p.contract_id WHERE p.generation=? AND p.season=? AND p.day=? AND c.club_key=? AND p.kind='payday'",args:scope},
  {sql:"SELECT COUNT(*) AS n FROM club_coach_verified_paydays p JOIN club_coach_contracts c ON c.id=p.contract_id WHERE p.generation=? AND p.season=? AND p.day=? AND c.club_key=?",args:scope},

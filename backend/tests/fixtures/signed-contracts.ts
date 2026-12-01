@@ -2,7 +2,7 @@
 import type {Database} from '../../src/database.ts';
 export async function seedSignedTestTerm(db:Database,generation:string,id:number,club:string,startTick:number,nowSeconds:number,key:string){
  await db.prepare(`INSERT INTO player_signed_contracts
-  (player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_arc,minimum_arc,reference_arc,maximum_arc,policy_version,ai_demand_arc,signing_key)
+  (player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key)
   VALUES(?,?,?,?,?,1,?,125,40,100,200,'contract-draft-v1',125,?)`)
   .bind(id,generation,club,nowSeconds*1000,startTick,(Math.floor(startTick/56)+1)*56,key).run();
 }

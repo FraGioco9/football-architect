@@ -179,11 +179,16 @@ test('opening world end-to-end: audited 150 + 6250, all 320 treasuries, 6400 ter
   await db.batch(finance());
   // Synthetic reserve for the second annual hold; not a gameplay policy change.
   const openingSnapshot=await loadApprovedSnapshot();
-  const fundingJson=JSON.stringify({version:'synthetic-opening-world',clubs:serverCanonicalCatalogue().clubIds.map(clubKey=>({clubKey,amountArc:100000})),
-   freeReserveArc:rewardCalendarBudget().annual,issuanceLimitArc:100000000,
+  const fundingJson=JSON.stringify({version:'synthetic-opening-world',clubs:serverCanonicalCatalogue().clubIds.map(clubKey=>({clubKey,amountBaseCc:100000})),
+   freeReserveBaseCc:rewardCalendarBudget().annual,issuanceLimitBaseCc:100000000,
    expectedRewardsByClub:Object.fromEntries(openingSnapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds.map(k=>[k,1000])))});
   const preview=await invokeDevAdapter(db,session,now,planSource,'fund-preview',{planJson,fundingJson},true);
-  assert.equal(preview.annualRewardsArc,rewardCalendarBudget().annual);
+  assert.equal(preview.annualRewardsBaseCc,rewardCalendarBudget().annual);
+  assert.equal(Object.hasOwn(preview,'annualRewardsArc'),false);
+  const oldFunding=JSON.parse(fundingJson);
+  oldFunding.freeReserveArc=oldFunding.freeReserveBaseCc;
+  delete oldFunding.freeReserveBaseCc;
+  await assert.rejects(invokeDevAdapter(db,session,now,planSource,'fund-preview',{planJson,fundingJson:JSON.stringify(oldFunding)},true));
   await assert.rejects(invokeDevAdapter(db,session,now,planSource,'fund',{planJson,fundingJson,approvalHash:'0'.repeat(64)}));
   const fundingData={planJson,fundingJson,approvalHash:preview.approvalHash};
   assert.equal((await invokeDevAdapter(db,session,now,planSource,'fund',fundingData)).done,false);
@@ -196,7 +201,7 @@ test('opening world end-to-end: audited 150 + 6250, all 320 treasuries, 6400 ter
   for(let i=0;i<20;i++)await stepEconomicGenesis(db,access(),now);
   const funded=(await invokeDevAdapter(db,session,now,planSource,'fund',fundingData)).genesis;
   assert.equal(funded?.completed,1);assert.equal(funded?.funded_clubs,320);
-  assert.equal(await n(db,"SELECT COUNT(*) AS n FROM economic_balances WHERE kind='CLUB_TREASURY' AND balance_arc=100000"),320);
+  assert.equal(await n(db,"SELECT COUNT(*) AS n FROM economic_balances WHERE kind='CLUB_TREASURY' AND balance_cc=100000"),320);
   assert.equal(await n(db,'SELECT COUNT(*) AS n FROM economic_transactions'),321);
   assert.equal((await reconcileEconomy(db,access())).ok,true);
   await assert.rejects(prepareSeason(db,session,{expectedGeneration:reset.world.generation,expectedRevision:0},'opening-full-premature-prepare',await syntheticApproval(snapshots),now));
@@ -333,8 +338,8 @@ async function rehearsePublishedLifecycle(
  const key=(s:string)=>'opening-lifecycle-'+world.seasonNumber+'-'+s;
  const budget=rewardCalendarBudget(),pin={rewardVersion:budget.version,configVersion:'synthetic-opening-world'};
  const count=async(sql:string)=>(await db.prepare(sql).first<{n:number}>())!.n;
- type Term={id:number;player_id:number;club_key:string;annual_salary_arc:number;scheduled_end_tick:number;closed_tick:number|null;close_reason:string|null};
- const terms=async()=>(await db.prepare("SELECT id,player_id,club_key,annual_salary_arc,scheduled_end_tick,closed_tick,close_reason FROM player_signed_contracts ORDER BY id").all<Term>()).results;
+ type Term={id:number;player_id:number;club_key:string;annual_salary_cc:number;scheduled_end_tick:number;closed_tick:number|null;close_reason:string|null};
+ const terms=async()=>(await db.prepare("SELECT id,player_id,club_key,annual_salary_cc,scheduled_end_tick,closed_tick,close_reason FROM player_signed_contracts ORDER BY id").all<Term>()).results;
  const originalTerms=await terms();
  assert.equal(originalTerms.length,6400);
  assert.ok(originalTerms.every(t=>t.scheduled_end_tick>=112),'all opening terms cover both seasons');
@@ -376,14 +381,14 @@ async function rehearsePublishedLifecycle(
   const settlement=await invokeDevAdapter(db,session,now,source,'settle');
   assert.equal(settlement.done,true);assert.equal(settlement.stage,'reconciled');
   const report=settlement.report as Awaited<ReturnType<typeof reconcilePayrollPayday>>;
-  assert.equal(report.status,'complete');assert.equal(report.clubsComplete,320);assert.equal(report.pendingArc,0);
-  assert.equal(report.dueArc,report.paidArc+report.arrearsArc);
+  assert.equal(report.status,'complete');assert.equal(report.clubsComplete,320);assert.equal(report.pendingBaseCc,0);
+  assert.equal(report.dueBaseCc,report.paidBaseCc+report.arrearsBaseCc);
   const audit=await readAdminEconomyReconciliation(db,access()),summary=await readAdminEconomySummary(db,access());
   assert.equal(audit.report.ok,true);assert.equal(audit.domainStatus,'domain_verified');
   const row=summary.payroll.rows.find(r=>r.season===world.seasonNumber&&r.day===day)!;
-  assert.equal(row.completedClubs,320);assert.equal(row.pendingArc,'0');
-  assert.equal(row.paidArc,String(report.paidArc));
-  console.log('opening lifecycle payroll:',JSON.stringify({season:world.seasonNumber,day,clubs:report.clubsComplete,dueArc:report.dueArc,paidArc:report.paidArc,arrearsArc:report.arrearsArc}));
+  assert.equal(row.completedClubs,320);assert.equal(row.pendingBaseCc,'0');
+  assert.equal(row.paidBaseCc,String(report.paidBaseCc));
+  console.log('opening lifecycle payroll:',JSON.stringify({season:world.seasonNumber,day,clubs:report.clubsComplete,dueBaseCc:report.dueBaseCc,paidBaseCc:report.paidBaseCc,arrearsBaseCc:report.arrearsBaseCc}));
  };
  const play=async()=>{
   await fresh();
@@ -454,9 +459,9 @@ async function rehearsePublishedLifecycle(
    {batch:old.batch_id,generation:old.world_generation,entry:old.entry_season,portrait:old.snapshot_json,status:old.status,asset:old.asset_key,schema:old.schema_version,prompt:old.prompt_version});
   assert.equal(row.input_revision,old.input_revision+1);
   assert.equal(row.config_version,version);
-  assert.equal(row.market_value_arc,marketValueIndexUpdate(row.id,row.input_revision,null,JSON.parse(row.payload_json)).value);
-  if(retires)assert.equal(row.market_value_arc,0);
-  if(row.market_value_arc!==old.market_value_arc)changedValues++;
+  assert.equal(row.market_value_cc,marketValueIndexUpdate(row.id,row.input_revision,null,JSON.parse(row.payload_json)).value);
+  if(retires)assert.equal(row.market_value_cc,0);
+  if(row.market_value_cc!==old.market_value_cc)changedValues++;
  }
  assert.ok(retired.size>0);assert.ok(changedValues>0);
  const actualTerms=await terms();
@@ -473,11 +478,11 @@ async function rehearsePublishedLifecycle(
   assert.deepEqual(actualTerms[i],{...old,closed_tick:retiring||expires?56:null,close_reason:retiring?'retirement':expires?'expiry':null});
   if(!retiring&&!expires){
    const ids=eligible.get(old.club_key)??[];ids.push(old.player_id);eligible.set(old.club_key,ids);
-   expectedRates.set(old.id,promoted.has(old.club_key)?Math.max(40,old.annual_salary_arc):old.annual_salary_arc);
+   expectedRates.set(old.id,promoted.has(old.club_key)?Math.max(40,old.annual_salary_cc):old.annual_salary_cc);
   }
  }
- const adjusted=(await db.prepare("SELECT contract_id,annual_salary_arc FROM player_contract_promotion_salary ORDER BY contract_id").all<{contract_id:number;annual_salary_arc:number}>()).results;
- assert.deepEqual(adjusted,originalTerms.filter(t=>expectedRates.has(t.id)&&expectedRates.get(t.id)!>t.annual_salary_arc).map(t=>({contract_id:t.id,annual_salary_arc:40})));
+ const adjusted=(await db.prepare("SELECT contract_id,annual_salary_cc FROM player_contract_promotion_salary ORDER BY contract_id").all<{contract_id:number;annual_salary_cc:number}>()).results;
+ assert.deepEqual(adjusted,originalTerms.filter(t=>expectedRates.has(t.id)&&expectedRates.get(t.id)!>t.annual_salary_cc).map(t=>({contract_id:t.id,annual_salary_cc:40})));
  const rosterReport:{clubKey:string;players:number;primaryGK:number;eligibleGK:number}[]=[];
  for(const clubKey of serverCanonicalCatalogue().clubIds){
   const roster=await readPublicClubRoster(db,clubKey);
@@ -496,13 +501,13 @@ async function rehearsePublishedLifecycle(
  console.log('opening lifecycle actual D1 roster report:',JSON.stringify(report));
  assert.deepEqual(await payrollClaims(1),priorClaims);
  await play();
- const nextClaims=(await db.prepare("SELECT c.contract_id,c.annual_salary_arc,c.due_arc,r.day FROM payroll_claims c JOIN payroll_runs r ON r.id=c.run_id WHERE r.season=2 ORDER BY c.contract_id,r.day").all<{contract_id:number;annual_salary_arc:number;due_arc:number;day:number}>()).results;
+ const nextClaims=(await db.prepare("SELECT c.contract_id,c.annual_salary_cc,c.due_cc,r.day FROM payroll_claims c JOIN payroll_runs r ON r.id=c.run_id WHERE r.season=2 ORDER BY c.contract_id,r.day").all<{contract_id:number;annual_salary_cc:number;due_cc:number;day:number}>()).results;
  assert.equal(nextClaims.length,expectedRates.size*2);
  for(const claim of nextClaims){
   const rate=expectedRates.get(claim.contract_id);
   assert.ok(rate!==undefined);
-  assert.equal(claim.annual_salary_arc,rate);
-  assert.equal(claim.due_arc,claim.day===28?Math.floor(rate/2):rate-Math.floor(rate/2));
+  assert.equal(claim.annual_salary_cc,rate);
+  assert.equal(claim.due_cc,claim.day===28?Math.floor(rate/2):rate-Math.floor(rate/2));
  }
  assert.deepEqual(await payrollClaims(1),priorClaims);
  assert.deepEqual((await db.prepare("SELECT * FROM season_archives WHERE season_number=1").all()).results,originalArchives);

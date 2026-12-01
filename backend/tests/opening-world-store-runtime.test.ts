@@ -23,6 +23,13 @@ it('local opening journal preserves existing player, atomically rolls back and r
  await commitPlayerGeneration(db,session,{draftId:preview.draftId,confirmation:'GENERATE PLAYERS'},now);
  const initial=await readOpeningObservation(db);
  expect(initial.rows).toHaveLength(1);
+ // The historical 13-field fingerprint is positional, independent of the
+ // internal row alias. Read the physical SQL column directly as a parity oracle.
+ const original=initial.rawRows[0];
+ const persistedValue=await db.prepare('SELECT market_value_cc FROM player_market_values WHERE player_id=?').bind(original.id).first<{market_value_cc:number|null}>();
+ expect(persistedValue).not.toBeNull();
+ expect(original.market_value_cc).toBe(persistedValue!.market_value_cc);
+ expect(initial.rows[0].fingerprint).toBe(await openingDigest([original.id,original.batch_id,original.world_generation,original.entry_season,original.payload_json,original.schema_version,original.prompt_version,original.snapshot_json,original.status,original.asset_key,original.input_revision,original.config_version,persistedValue!.market_value_cc]));
  const certified=await readLocalOpeningInventory(db);
  expect(certified.players).toHaveLength(1);
  expect(certified.players[0]).toMatchObject({id:initial.rows[0].id,age:18,primaryNationality:'ITA',primaryPosition:'ST',clubKey:null,representation:'ai',hasSignedContract:false,hasSportingHistory:false,readyForReuse:true,fingerprint:initial.rows[0].fingerprint});
@@ -70,7 +77,7 @@ it('local opening journal preserves existing player, atomically rolls back and r
  for(const id of [initial.rows[0].id,after.rows[1].id]){
   await expect(db.prepare("UPDATE player_portrait_profiles SET status='rejected' WHERE player_id=?").bind(id).run()).rejects.toThrow();
   await expect(db.prepare('DELETE FROM player_portrait_profiles WHERE player_id=?').bind(id).run()).rejects.toThrow();
-  await expect(db.prepare("UPDATE player_market_values SET config_version=NULL,market_value_arc=NULL WHERE player_id=?").bind(id).run()).rejects.toThrow();
+  await expect(db.prepare("UPDATE player_market_values SET config_version=NULL,market_value_cc=NULL WHERE player_id=?").bind(id).run()).rejects.toThrow();
   await expect(db.prepare('DELETE FROM player_market_values WHERE player_id=?').bind(id).run()).rejects.toThrow();
  }
  expect((await readOpeningObservation(db)).rows).toEqual(after.rows);

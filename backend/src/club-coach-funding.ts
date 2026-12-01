@@ -1,7 +1,7 @@
 /** #855: draft shared financial admission proof on the existing ledger.
  * Must be consumed inside the exact mutation batch, including independent
  * invitation/contract/payday guards. No command currently executes it.
- * #894 changes the storage denomination names; reconcile before merge. */
+ * Uses the merged CC ledger storage names; positive Coach postings remain gated. */
 import type {Database,Statement} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {ApiError} from './errors.ts';

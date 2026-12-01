@@ -5,7 +5,7 @@ import type {Database,Statement} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {ApiError} from './errors.ts';
 import {abortUnless} from './atomic-guard.ts';
-import {ARC_LIMIT,clubTreasuryId,userWalletId,economicAssert,economicReconciliationGuard} from './economic-ledger.ts';
+import {CC_LIMIT,clubTreasuryId,userWalletId,economicAssert,economicReconciliationGuard} from './economic-ledger.ts';
 import {requireEconomicGenesisGuard} from './economic-genesis.ts';
 import {coachTerminationEvidence} from './club-coach-termination-policy.ts';
 import {prepareClubCoachCutoff} from './club-coach-cutoff.ts';
@@ -33,7 +33,7 @@ export async function prepareTerminationEvidence(db:Database,world:WorldV1,term:
  return {amounts,cutoff:cutoff?.cutoff??null,guards:[...(cutoff?.guards??[]),abortUnless(db,'SELECT 1 FROM ('+evidenceSql+') WHERE rawCount=? AND verifiedCount=? AND firstTick IS ? AND lastTick IS ? AND unpaidSeals=?',[...args,summary.rawCount,summary.verifiedCount,summary.firstTick,summary.lastTick,summary.unpaidSeals])]};
 }
 export async function prepareTerminationPosting(db:Database,world:WorldV1,term:Term,eventId:string,kind:'resignation'|'dismissal',amountBase:number,now:number){
- if(!Number.isSafeInteger(amountBase)||amountBase<0||amountBase>ARC_LIMIT)throw new ApiError(409,'coach_insufficient_settlement_funds');
+ if(!Number.isSafeInteger(amountBase)||amountBase<0||amountBase>CC_LIMIT)throw new ApiError(409,'coach_insufficient_settlement_funds');
  const receiptId='coach-termination:'+term.id,businessKey=receiptId+':post';
  const guards:Statement[]=[requireEconomicGenesisGuard(db,world.generation),economicReconciliationGuard(db),
   abortUnless(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_coach_settlements WHERE contract_id=? AND kind IN ('resignation','dismissal'))",[term.id])];
@@ -43,14 +43,14 @@ export async function prepareTerminationPosting(db:Database,world:WorldV1,term:T
  const club=clubTreasuryId(term.club_key),wallet=userWalletId(term.coach_id),debit=kind==='resignation'?wallet:club,credit=kind==='resignation'?club:wallet;
  let posting=null;
  if(amountBase>0){
-  const balanceSql="SELECT id,kind,owner_id,balance_arc,available_arc FROM economic_available_balances WHERE id=?";
+  const balanceSql="SELECT id,kind,owner_id,balance_cc,available_cc FROM economic_available_balances WHERE id=?";
   const result=await db.batch([...guards,db.prepare(balanceSql).bind(debit),db.prepare(balanceSql).bind(credit)]);
   const d=result.at(-2)!.results[0],c=result.at(-1)!.results[0];
   const matches=(b:Record<string,unknown>|undefined,id:string)=>b&&b.id===id&&b.kind===(id===club?'CLUB_TREASURY':'USER_WALLET')&&b.owner_id===(id===club?term.club_key:term.coach_id);
-  if(!matches(d,debit)||!matches(c,credit)||typeof d.available_arc!=='number'||typeof c.balance_arc!=='number')throw fail();
-  const route=coachPostingPlan({kind,amountBase,clubKey:term.club_key,coachId:term.coach_id,availableDebitBase:d.available_arc,creditBalanceBase:c.balance_arc,ledgerLimitBase:ARC_LIMIT});
-  guards.push(economicAssert(db,'SELECT 1 FROM ('+balanceSql+') WHERE kind=? AND owner_id=? AND available_arc=?',[debit,d.kind,d.owner_id,d.available_arc]),
-   economicAssert(db,'SELECT 1 FROM ('+balanceSql+') WHERE kind=? AND owner_id=? AND balance_arc=?',[credit,c.kind,c.owner_id,c.balance_arc]));
+  if(!matches(d,debit)||!matches(c,credit)||typeof d.available_cc!=='number'||typeof c.balance_cc!=='number')throw fail();
+  const route=coachPostingPlan({kind,amountBase,clubKey:term.club_key,coachId:term.coach_id,availableDebitBase:d.available_cc,creditBalanceBase:c.balance_cc,ledgerLimitBase:CC_LIMIT});
+  guards.push(economicAssert(db,'SELECT 1 FROM ('+balanceSql+') WHERE kind=? AND owner_id=? AND available_cc=?',[debit,d.kind,d.owner_id,d.available_cc]),
+   economicAssert(db,'SELECT 1 FROM ('+balanceSql+') WHERE kind=? AND owner_id=? AND balance_cc=?',[credit,c.kind,c.owner_id,c.balance_cc]));
   posting={...route,businessKey,requestKey:businessKey,sourceId:receiptId,configVersion:control.active_version,generation:world.generation,season:world.seasonNumber,day:world.day};
  }
  const recipient=kind==='resignation'?club:term.coach_id;

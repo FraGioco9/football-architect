@@ -32,6 +32,6 @@ export async function prepareCombinedPaydayFunding(db:Database,world:WorldV1,clu
  if(plan.kind==='due'&&!fresh&&plan.sealEffects.length)throw fail();
  const due=plan.kind==='due'?plan.seal.amountBase:0;
  combinedPaydayFunding(cashBase,playerOutstanding,due);
- guards.push(economicAssert(db,"SELECT 1 FROM economic_available_balances WHERE id=? AND kind='CLUB_TREASURY' AND available_arc=? AND reserved_arc=0",[clubTreasuryId(clubKey),cashBase]));
+ guards.push(economicAssert(db,"SELECT 1 FROM economic_available_balances WHERE id=? AND kind='CLUB_TREASURY' AND available_cc=? AND reserved_cc=0",[clubTreasuryId(clubKey),cashBase]));
  return {guards,sealEffects:plan.kind==='due'?plan.sealEffects:[],requiresFull:true};
 }

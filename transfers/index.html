@@ -299,8 +299,10 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   }
   if(shellChanged)doc.querySelectorAll('[data-future-nav]').forEach(node=>node.remove());
   if(shellChanged&&v?.signedIn){
-   const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · $ARC',null,'wallet');
-   wallet.lastElementChild.textContent='$ARC';
+   // Keep the inline first-paint bootstrap independent of deferred formatter loading.
+   const currencySymbol='$CC';
+   const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · '+currencySymbol,null,'wallet');
+   wallet.lastElementChild.textContent=currencySymbol;
    for(const el of [inbox,wallet]){el.dataset.futureNav='';el.title=w[11]}
    sidebar.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items')?.prepend(inbox);
    account?.before(wallet);
@@ -403,11 +405,11 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
               </select>
             </div>
             <div class="fa-transfers-field fa-transfers-value-field">
-              <label for="transfers-value-min" data-transfers-value-min-label>Market value (Min, $ARC)</label>
+              <label for="transfers-value-min" data-transfers-value-min-label>Market value (Min, $CC)</label>
               <input id="transfers-value-min" type="number" inputmode="numeric" min="0" max="9007199254740991" step="1" autocomplete="off">
             </div>
             <div class="fa-transfers-field fa-transfers-value-field">
-              <label for="transfers-value-max" data-transfers-value-max-label>Market value (Max, $ARC)</label>
+              <label for="transfers-value-max" data-transfers-value-max-label>Market value (Max, $CC)</label>
               <input id="transfers-value-max" type="number" inputmode="numeric" min="0" max="9007199254740991" step="1" autocomplete="off">
             </div>
             <div class="fa-transfers-actions">
