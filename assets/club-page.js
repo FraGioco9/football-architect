@@ -630,8 +630,9 @@
   window.addEventListener('pagehide',()=>clearRosterReads());
   // Contracts writes do not advance sporting-world revisions. A cross-tab
   // storage nonce invalidates only a previously loaded roster, not world data.
-  const rosterSignalKey='fa:roster-contracts:v1';
-  const rosterSignal=()=>{try{return localStorage.getItem(rosterSignalKey)}catch{return null}};
+  const rosterSignalKey='fc:roster-contracts:v1',legacyRosterSignalKey='fa:roster-contracts:v1';
+  // Accept the retired nonce while old tabs or producers may still use it.
+  const rosterSignal=()=>[rosterSignalKey,legacyRosterSignalKey].map(key=>{try{return localStorage.getItem(key)}catch{return null}});
   let lastRosterSignal=rosterSignal();
   const invalidateRoster=(statsOnly=false)=>{
    clearRosterReads(statsOnly);
@@ -641,12 +642,14 @@
   };
   const checkRosterSignal=()=>{
    const current=rosterSignal();
-   if(current===null||current===lastRosterSignal)return;
-   lastRosterSignal=current;invalidateRoster();
+   const changed=current.some(nonce=>nonce!==null&&!lastRosterSignal.includes(nonce));
+   lastRosterSignal=current;
+   if(changed)invalidateRoster();
   };
   window.addEventListener('storage',event=>{
-   if(event.key===rosterSignalKey)checkRosterSignal();
+   if(event.key===rosterSignalKey||event.key===legacyRosterSignalKey)checkRosterSignal();
   });
+  window.addEventListener('fc:roster-contracts-changed',checkRosterSignal);
   window.addEventListener('fa:roster-contracts-changed',checkRosterSignal);
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden)checkRosterSignal();

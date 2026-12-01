@@ -320,7 +320,7 @@
   try{const ref=new URL(document.referrer);fromGenerator=ref.origin===location.origin&&ref.pathname==='/admin/players';}catch{}
   if(fromGenerator&&history.length>1){history.back();return;}
   // Direct/replaced previews: use an ephemeral history-state handoff, no storage.
-  history.replaceState({faAdminGeneratorOptions:draft.options},'',destination.pathname+destination.search+destination.hash);
+  history.replaceState({fcAdminGeneratorOptions:draft.options},'',destination.pathname+destination.search+destination.hash);
   location.reload();
  });
  regen.addEventListener('click',()=>{void regenerate();});

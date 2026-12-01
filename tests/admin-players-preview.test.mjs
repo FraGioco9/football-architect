@@ -104,12 +104,12 @@ test('Shared nationality tooltip prefers above and respects site animation and r
 
 test('Preview Back restores only normalized generator options through transient history, not candidates',()=>{
  const generator=read('assets/admin-players.js'),preview=read('assets/admin-players-preview.js');
- assert.match(preview,/history\.replaceState\(\{faAdminGeneratorOptions:draft\.options\}/);
- assert.match(generator,/win\.history\.replaceState\(\{faAdminGeneratorOptions:selected\}/);
+ assert.match(preview,/history\.replaceState\(\{fcAdminGeneratorOptions:draft\.options\}/);
+ assert.match(generator,/win\.history\.replaceState\(\{fcAdminGeneratorOptions:selected\}/);
  assert.match(preview,/history\.back\(\)/);
  assert.doesNotMatch(preview,/history\.replaceState\(\{[^}]*candidates/);
  assert.match(preview,/location\.reload\(\)/);
- assert.match(generator,/win\.history\.state\?\.faAdminGeneratorOptions/);
+ assert.match(generator,/win\.history\.state\?\.fcAdminGeneratorOptions\?\?win\.history\.state\?\.faAdminGeneratorOptions/);
  assert.match(generator,/win\.history\.replaceState\(null/);
  assert.match(generator,/if\(key==='attributes'/);
  assert.doesNotMatch(generator,/nextSeed/);
@@ -180,4 +180,17 @@ test('TABLE-SORT-STATE-01 Admin preview changes projections without changing sor
   return [view,group,sort,order,page].join(':');
  })()`);
  assert.equal(check,'overview:mental:age:asc:2');
+});
+
+test('Generator history handoff prefers FC options and consumes legacy entries without storing candidate data',()=>{
+ const generator=read('assets/admin-players.js');
+ const expression=generator.match(/const restored=([^;]+);/)?.[1];
+ assert.ok(expression);
+ const restore=new Function('win','return '+expression);
+ const legacy={seed:'old'},canonical={seed:'new'};
+ assert.equal(restore({history:{state:{faAdminGeneratorOptions:legacy}}}),legacy);
+ assert.equal(restore({history:{state:{fcAdminGeneratorOptions:canonical,faAdminGeneratorOptions:legacy}}}),canonical);
+ assert.equal(restore({history:{state:{fcAdminGeneratorOptions:canonical}}}),canonical);
+ assert.equal(restore({history:{state:null}}),undefined);
+ assert.match(generator,/win\.history\.replaceState\(null/);
 });

@@ -142,7 +142,8 @@
   // dedicated-page round trip without leaking those values into a query string
   // or persistent browser storage.
   if(form){
-   const restored=win.history.state?.faAdminGeneratorOptions;
+   // A previous build may still own the generator history entry.
+   const restored=win.history.state?.fcAdminGeneratorOptions??win.history.state?.faAdminGeneratorOptions;
    if(restored&&typeof restored==='object'&&!Array.isArray(restored)){
     const set=(key,value)=>{
      const field=form.querySelector('[data-players-option="'+key+'"]');
@@ -391,7 +392,7 @@
       typeof data.draftId!=='string')throw Error('invalid_preview');
     draft=data;draftPage=0;
     // Preserve the selected options on this generator history entry (no storage).
-    win.history.replaceState({faAdminGeneratorOptions:selected},'',win.location.pathname+win.location.search+win.location.hash);
+    win.history.replaceState({fcAdminGeneratorOptions:selected},'',win.location.pathname+win.location.search+win.location.hash);
     win.location.assign('/admin/players/preview?draftId='+encodeURIComponent(data.draftId));
    }catch(error){
     if(active!==operation)return;

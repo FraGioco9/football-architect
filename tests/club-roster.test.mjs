@@ -635,3 +635,26 @@ test('TABLE-SORT-STATE-02 every Attributes transition derives the same order fro
  }
  assert.equal(reads.length,3,'each projection read only once');
 });
+
+test('Roster accepts FC and legacy contract invalidation nonces without duplicate reads',()=>{
+ const source=read('assets/club-page.js');
+ const start=source.indexOf('  const rosterSignalKey='),end=source.indexOf("  document.addEventListener('visibilitychange'",start);
+ assert.ok(start>=0&&end>start);
+ const fragment=source.slice(start,end);
+ const listeners=new Map(),values=new Map();
+ const localStorage={getItem:key=>values.get(key)??null};
+ const window={addEventListener:(name,fn)=>listeners.set(name,fn)};
+ let invalidations=0;
+ const mount=new Function('localStorage','window','clearRosterReads','rosterCacheClubKey','selected','refreshClubRoster','paintRoster','let rosterSnapshot;'+fragment);
+ mount(localStorage,window,()=>{invalidations++},null,{view:'roster'},()=>{},()=>{});
+ const canonical='fc:roster-contracts:v1',legacy='fa:roster-contracts:v1',storage=key=>listeners.get('storage')({key});
+ values.set(legacy,'legacy-1');storage(legacy);assert.equal(invalidations,1);
+ values.set(canonical,'legacy-1');storage(canonical);assert.equal(invalidations,1);
+ values.set(canonical,'new-2');listeners.get('fc:roster-contracts-changed')();assert.equal(invalidations,2);
+ listeners.get('fa:roster-contracts-changed')();storage(canonical);assert.equal(invalidations,2);
+ values.set(legacy,'legacy-3');listeners.get('fa:roster-contracts-changed')();assert.equal(invalidations,3);
+ values.set(canonical,'new-4');storage('unrelated');assert.equal(invalidations,3);
+ storage(canonical);assert.equal(invalidations,4);
+ values.delete(canonical);storage(canonical);assert.equal(invalidations,4);
+ values.set(canonical,'new-5');storage(canonical);assert.equal(invalidations,5);
+});
