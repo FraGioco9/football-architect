@@ -413,6 +413,11 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
    assert.ok(Object.isFrozen(x.snapshot().movementFundamentals));
    assert.throws(()=>x.placeRestart(),/verified ready boundary ticket/);
    let prior=x.snapshot().ball.position,pathM=0,ticks=0,boundary=null;
+   // #900: retain the original replay and assertions. Observe the actual
+   // shot/redirect chain and near-goal geometry without changing any input.
+   const goalTrace=[],round=n=>Number.isFinite(n)?Number(n.toFixed(5)):null;
+   const vector=v=>v?{x:round(v.x),y:round(v.y),z:round(v.z)}:null;
+   let lastKeeperState=null,lastContactIds=null;
    const carryEpisodes=new Set(),shoeStartTicks=new Set();let solverCarries=0;
    for(let k=1;k<=600;k++){
     const a=x.step(),b=y.step();
@@ -448,6 +453,29 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
     audit.observe(a);ticks=k;
     pathM+=Math.hypot(a.ball.position.x-prior.x,a.ball.position.y-prior.y);
     boundary=detectFirstFullyOutBallB05(prior,a.ball.position);
+    const keeperState=a.keepers.map(p=>({id:p.keeperId,contact:!!p.contact,held:!!p.catchState?.active}));
+    const contactIds=JSON.stringify(a.contactEvidence.foot.active??[]);
+    const keeperKey=JSON.stringify(keeperState);
+    const actualAction=a.action?.tick===a.tick?a.action:null;
+    const event=!!actualAction||a.starts.length>0||keeperKey!==lastKeeperState||contactIds!==lastContactIds||!!boundary;
+    // Every actual native action/contact transition, plus a bounded regular
+    // sample and finer sampling close to the goal line. Both ends mirrored.
+    if(event||k%30===0||Math.abs(a.ball.position.x)>49&&k%5===0){
+     const nearest=a.players.toSorted((p,q)=>Math.hypot(p.x-a.ball.position.x,p.y-a.ball.position.y)-
+      Math.hypot(q.x-a.ball.position.x,q.y-a.ball.position.y)).slice(0,4);
+     const actorIds=new Set([...nearest.map(p=>p.id),...a.keepers.map(p=>p.keeperId),...a.starts,
+      ...(actualAction?[actualAction.playerId]:[])]);
+     goalTrace.push({tick:k,prior:vector(prior),ball:vector(a.ball.position),velocity:vector(a.ball.velocity),
+      action:actualAction?{actor:actualAction.playerId,kind:actualAction.action,team:actualAction.team,
+       targetSelection:actualAction.targetSelection??null,aimY:actualAction.aimY??null,
+       impulse:vector(actualAction.appliedImpulseNs)}:null,
+      starts:a.starts,active:a.contactEvidence.foot.active??[],keeperState,
+      control:{kind:a.control.kind,actor:a.control.playerId??null},boundary:boundary?{edge:boundary.edge,goal:boundary.goal,position:vector(boundary.position)}:null,
+      actors:a.players.filter(p=>actorIds.has(p.id)).map(p=>{const d=a.decisions.find(q=>q.id===p.id);return {
+       id:p.id,x:round(p.x),y:round(p.y),vx:round(p.vx),vy:round(p.vy),kind:d?.kind??null,
+       intensity:d?.runningIntensity??null,target:vector(d?.target),blockedBy:p.blockedBy??null};})});
+    }
+    lastKeeperState=keeperKey;lastContactIds=contactIds;
     prior=a.ball.position;
     // Do not simulate an invented restart or a live action after dead ball.
     if(boundary){
@@ -540,6 +568,8 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
    const result={side,variantIndex,players:22,ticks,pathM,boundary:boundary?.edge??null,deterministic:true,solverCarries,...report};
    results.push(result);
    process.stdout.write('ME_628_UME06_FULL '+JSON.stringify(result)+'\n');
+   for(let n=0;n<goalTrace.length;n+=6)
+    console.log('ME_900_GOAL_CHAIN '+JSON.stringify({side,variantIndex,samples:goalTrace.slice(n,n+6)}));
   }catch(error){
    failures.push(new Error('UME-06 full field '+side+' variant '+variantIndex+' failed: '+error.message,{cause:error}));
    process.stdout.write('ME_628_UME06_CASE_FAIL '+JSON.stringify({side,variantIndex,message:error.message,stack:error.stack})+'\n');
