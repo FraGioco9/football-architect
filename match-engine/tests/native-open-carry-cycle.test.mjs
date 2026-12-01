@@ -527,3 +527,32 @@ test('LOC-07 a witnessed slow rolling release is intercepted instead of passivel
   assert.equal(quick.stage,'roll');assert.equal(quick.strikeReady,false);
  }
 });
+
+test('LOC-08 witnessed slow release outside strike reach may recover before nominal roll gap',()=>{
+ // Rounded live Rapier HOME 0 observations at LOC-08A ticks 11, 71, 136.
+ const samples=[
+  ['control',.64312,.43819,1.02279],
+  ['moderate',.62255,1.44719,1.98853],
+  ['sprint',.62125,2.87618,3.41634]
+ ];
+ for(const [phase,ahead,runner,forward] of samples)for(const dir of [-1,1]){
+  const configuration=nativeReferenceCarryKinematics(phase),pace=configuration.maxSpeedMps*.88;
+  const previous={phase,stage:'release',witnessTick:4};
+  const run=(gap,speed,prior=previous,witnessTick=null)=>planOpenCarryCycle({phase,configuration,
+   player:{x:dir*5,y:0,vx:dir*runner,vy:0},ball:{x:dir*(5+gap),y:0},
+   velocity:{x:dir*speed,y:0},unit:{x:dir,y:0},previous:prior,witnessTick});
+  const recovery=run(ahead,forward);
+  assert.equal(recovery.stage,'intercept');assert.equal(recovery.witnessTick,4);
+  assert.equal(recovery.strikeReady,false);
+  assert.ok(recovery.requestedSpeedMps>runner);
+  assert.ok(recovery.requestedSpeedMps<=configuration.maxSpeedMps);
+  assert.ok(recovery.requestedSpeedMps<=forward+Math.sqrt(2*configuration.brakingMps2*(ahead-.30))+1e-9);
+  // Close ball, faster roll and absent witness must not gain the early path.
+  for(const sample of [run(.55,forward),run(ahead,pace*.61),
+    run(ahead,forward,{phase,stage:'release',witnessTick:null}),
+    run(ahead,forward,previous,18)]){
+   assert.equal(sample.stage,'release');assert.equal(sample.strikeReady,false);
+  }
+  assert.equal(run(.74,forward).stage,'roll');
+ }
+});
