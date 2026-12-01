@@ -152,7 +152,7 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   const intents:LedgerIntent[]=missing.map(row=>{
    const amount=row.planned_arc-row.paid_arc,key=row.id+':'+row.paid_arc;
    return {businessKey:key,requestKey:key,purpose:row.mandate_id===null?'PAYROLL_AI':'PAYROLL_HUMAN',actorKind:'system',actorId,configVersion:policy,
-    sourceId:row.id,generation,season,day,lines:[{accountId:treasury,amountArc:-amount},{accountId:row.recipient_id,amountArc:amount}]};
+    sourceId:row.id,generation,season,day,lines:[{accountId:treasury,amountCc:-amount},{accountId:row.recipient_id,amountCc:amount}]};
   });
   await postFreshEconomicBatch(db,intents,{access:access(),
    preconditions:[...stateGuards(),...missing.map(row=>economicAssert(db,'SELECT 1 FROM payroll_allocation_paid WHERE id=? AND paid_arc=? AND reversed=0',[row.id,row.paid_arc]))],

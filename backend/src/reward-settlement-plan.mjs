@@ -91,7 +91,7 @@ export function rewardPostingIntents(plan,binding){
   businessKey:r.businessKey,requestKey:r.businessKey,purpose:'REWARD',actorKind:'system',
   actorId:binding.actorId,configVersion:binding.configVersion,sourceId,
   generation:plan.generation,season:plan.season,day:plan.day,holdId:binding.holdId,
-  lines:[{accountId:'club:'+r.clubKey,amountArc:r.amountArc},{accountId:'reserve',amountArc:-r.amountArc}]
+  lines:[{accountId:'club:'+r.clubKey,amountCc:r.amountArc},{accountId:'reserve',amountCc:-r.amountArc}]
  }));
 }
 
@@ -113,9 +113,9 @@ export function reconcileRewardPlan(plan,binding,{receipts,reversedIds,holdRemai
      r.season!==i.season||r.day!==i.day||r.hold_id!==i.holdId)return mismatch();
   let lines;try{lines=JSON.parse(r.lines_json)}catch{return mismatch()}
   if(!Array.isArray(lines)||lines.length!==i.lines.length||
-     i.lines.some(l=>!lines.some(x=>x?.accountId===l.accountId&&x.amountArc===l.amountArc)))return mismatch();
+     i.lines.some(l=>!lines.some(x=>x?.accountId===l.accountId&&x.amountArc===l.amountCc)))return mismatch();
   seen.add(i.businessKey);ids.add(r.id);
-  paidArc+=i.lines.find(l=>l.amountArc>0).amountArc;
+  paidArc+=i.lines.find(l=>l.amountCc>0).amountCc;
  }
  if(holdRemainingArc!==plan.startingHoldArc-paidArc)return mismatch();
  const missingKeys=intents.filter(i=>!seen.has(i.businessKey)).map(i=>i.businessKey);

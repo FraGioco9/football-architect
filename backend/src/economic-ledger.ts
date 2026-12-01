@@ -13,7 +13,7 @@ if(clubKeys.size!==320)throw Error('Invalid canonical club catalogue');
 const purposes=['GENESIS_RESERVE','ISSUE_RESERVE','RETIRE_RESERVE','CLUB_OPENING','REWARD','PAYROLL_HUMAN','PAYROLL_AI','YOUTH_PURCHASE','PRIMARY_MANDATE_PURCHASE','SPORTING_TRANSFER','CAPITAL_PURCHASE','ARC_ACQUISITION','MANDATE_TRADE','REVERSAL'] as const;
 type Purpose=typeof purposes[number];
 type Kind='CLUB_TREASURY'|'USER_WALLET'|'PLATFORM_RESERVE'|'ISSUANCE_CONTROL';
-type Line={accountId:string;amountArc:number};
+type Line={accountId:string;amountCc:number};
 export type LedgerIntent={
  businessKey:string;requestKey:string;purpose:Purpose;actorKind:'user'|'admin'|'system';actorId:string;
  configVersion:string;sourceId:string;generation?:string;season?:number;day?:number;
@@ -54,8 +54,8 @@ function normalize(i:LedgerIntent){
  if(scoped&&(!text(i.generation,36)||i.generation.length!==36||!bounded(i.season,0,Number.MAX_SAFE_INTEGER)||!bounded(i.day,0,56)))throw invalid();
  if(i.purpose==='REVERSAL'?(!text(i.reversalOf,36)||i.reversalOf.length!==36):i.reversalOf!==undefined)throw invalid();
  const lines=i.lines.map(l=>{
-  if(!l||!text(l.accountId,165)||!bounded(l.amountArc,-CC_LIMIT,CC_LIMIT)||l.amountArc===0)throw invalid();
-  return {accountId:l.accountId,amountCc:l.amountArc};
+  if(!l||!text(l.accountId,165)||Object.hasOwn(l,'amountArc')||!bounded(l.amountCc,-CC_LIMIT,CC_LIMIT)||l.amountCc===0)throw invalid();
+  return {accountId:l.accountId,amountCc:l.amountCc};
  }).sort((a,b)=>a.accountId<b.accountId?-1:a.accountId>b.accountId?1:0);
  if(new Set(lines.map(l=>l.accountId)).size!==lines.length||lines.reduce((sum,l)=>sum+l.amountCc,0)!==0)throw invalid();
  return {businessKey:i.businessKey,requestKey:i.requestKey,purpose:i.purpose,actorKind:i.actorKind,actorId:i.actorId,
@@ -165,14 +165,14 @@ export function financeSessionGuard(db:Database,actorId:string,sessionDigest:str
  AND EXISTS(SELECT 1 FROM account_permissions q WHERE q.account_id=a.id AND q.permission='admin.access')`,
  [capability,actorId,sessionDigest,csrfDigest,now,now,now-604800,now]);
 }
-export type EconomicHold={id:string;accountId:string;purpose:'REWARD_BUDGET'|'COMMITMENT';sourceId:string;configVersion:string;amountArc:number;actorId:string};
+export type EconomicHold={id:string;accountId:string;purpose:'REWARD_BUDGET'|'COMMITMENT';sourceId:string;configVersion:string;amountCc:number;actorId:string};
 /** Stable identity, exact replay and guard composition; amounts are reservations, not debits. */
 export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:LedgerGuards,now:number){
  requireAccess(guards);timestamp(now);
  if(!text(h.id,240)||!text(h.accountId,165)||!text(h.sourceId,240)||!text(h.configVersion,100)
- ||!text(h.actorId,160)||!bounded(h.amountArc,1,CC_LIMIT)||!['REWARD_BUDGET','COMMITMENT'].includes(h.purpose))throw invalid();
+ ||!text(h.actorId,160)||Object.hasOwn(h,'amountArc')||!bounded(h.amountCc,1,CC_LIMIT)||!['REWARD_BUDGET','COMMITMENT'].includes(h.purpose))throw invalid();
  const match=()=>db.prepare('SELECT 1 AS ok FROM economic_holds WHERE id=? AND account_id=? AND purpose=? AND source_id=? AND config_version=? AND amount_arc=? AND actor_id=?')
- .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountArc,h.actorId);
+ .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountCc,h.actorId);
  const query=()=>db.prepare('SELECT * FROM economic_open_holds WHERE id=?').bind(h.id);
  const replay=async()=>{
   const r=await db.batch([...guards.access,match(),query()]);
@@ -183,7 +183,7 @@ export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:Led
  const old=await replay();if(old)return old;
  try{
   const r=await db.batch([...guards.access,...(guards.preconditions??[]),db.prepare('INSERT INTO economic_holds VALUES(?,?,?,?,?,?,?,?)')
-   .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountArc,h.actorId,now),...(guards.effects??[]),query()]);
+   .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountCc,h.actorId,now),...(guards.effects??[]),query()]);
   return r[r.length-1].results[0];
  }catch{const existing=await replay();if(existing)return existing;throw new ApiError(409,'economic_hold_rejected');}
 }

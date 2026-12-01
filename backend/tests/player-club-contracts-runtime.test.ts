@@ -154,7 +154,7 @@ it('signs an initial AI term atomically with certified synthetic forecast and ac
  // Existing ledger hold, synthetic only: a valid quote must not authorize
  // signing once unidentified reserved funds appear, even with ample cash.
  const holdId='fixture-unidentified-commitment';
- await reserveEconomicFunds(db,{id:holdId,accountId:'club:'+club,purpose:'COMMITMENT',sourceId:holdId,configVersion:version,amountArc:1,actorId:'fixture'},{access},now);
+ await reserveEconomicFunds(db,{id:holdId,accountId:'club:'+club,purpose:'COMMITMENT',sourceId:holdId,configVersion:version,amountCc:1,actorId:'fixture'},{access},now);
  expect((await call('POST','/preview',request)).data).toMatchObject({signable:false,blockers:['payroll_commitment_hold_unavailable']});
  expect((await call('POST','/sign',signedRequest,undefined,key)).data.error.code).toBe('payroll_commitment_hold_unavailable');
  await expect(db.batch([...proof.guards])).rejects.toThrow();

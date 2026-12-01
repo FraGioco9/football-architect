@@ -26,7 +26,7 @@ function buildPlan(input,keys,budget){
  const version=input.version;
  const posting=(businessKey,purpose,sourceId,from,to,amount)=>Object.freeze({
   businessKey,requestKey:businessKey,purpose,actorKind:"system",actorId:actor,configVersion:version,sourceId,
-  lines:Object.freeze([{accountId:from,amountArc:-amount},{accountId:to,amountArc:amount}].sort((a,b)=>order(a.accountId,b.accountId)).map(Object.freeze))
+  lines:Object.freeze([{accountId:from,amountCc:-amount},{accountId:to,amountCc:amount}].sort((a,b)=>order(a.accountId,b.accountId)).map(Object.freeze))
  });
  const intents=[posting("economic-genesis:reserve","GENESIS_RESERVE","economic-genesis","issuance","reserve",grossGenesisArc),
   ...clubs.filter(c=>c.amountArc>0).map(c=>posting("economic-genesis:club:"+c.clubKey,"CLUB_OPENING",c.clubKey,"reserve","club:"+c.clubKey,c.amountArc))];
@@ -50,10 +50,10 @@ function inspectReceipts(plan,receipts){
     typeof r.request_hash!=="string"||!/^[0-9a-f]{64}$/.test(r.request_hash))fail("receipt_mismatch");
   let lines;try{lines=JSON.parse(r.lines_json)}catch{fail("receipt_mismatch")}
   if(!Array.isArray(lines)||lines.length!==i.lines.length||
-    lines.some((l,n)=>!l||l.accountId!==i.lines[n].accountId||l.amountArc!==i.lines[n].amountArc))fail("receipt_mismatch");
+    lines.some((l,n)=>!l||l.accountId!==i.lines[n].accountId||l.amountArc!==i.lines[n].amountCc))fail("receipt_mismatch");
   seen.add(r.business_key);ids.add(r.id);
   if(i.purpose==="GENESIS_RESERVE")genesisPosted=true;
-  else fundedArc+=i.lines.find(l=>l.amountArc>0).amountArc;
+  else fundedArc+=i.lines.find(l=>l.amountCc>0).amountCc;
  }
  const expectedFundedClubs=plan.intents.length-1;
  const fundedClubs=seen.size-(genesisPosted?1:0);
@@ -66,7 +66,7 @@ function inspectReceipts(plan,receipts){
 function rewardHold(plan,generation,season){
  if(typeof generation!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(generation)||!Number.isSafeInteger(season)||season<1)fail("invalid_reward_scope");
  const id=["reward-budget",generation,season,plan.rewardVersion].join(":");
- return Object.freeze({id,sourceId:id,accountId:"reserve",purpose:"REWARD_BUDGET",actorId:"reward-settlement-v1",configVersion:plan.version,amountArc:plan.annualRewardsArc});
+ return Object.freeze({id,sourceId:id,accountId:"reserve",purpose:"REWARD_BUDGET",actorId:"reward-settlement-v1",configVersion:plan.version,amountCc:plan.annualRewardsArc});
 }
 const keys=Object.freeze(clubs.map(c=>c.countryId+'-'+c.clubId));
 export function planEconomicGenesis(input){

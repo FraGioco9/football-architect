@@ -60,7 +60,7 @@ export async function readEconomicGenesis(db:Database,access:readonly Statement[
 const pinnedRules=(plan:GenesisPlan,generation:string,openingContracts?:OpeningContractForecast)=>JSON.stringify({...JSON.parse(plan.policy.rulesJson),genesisGeneration:generation,...(openingContracts===undefined?{}:{openingContracts})});
 function canonicalHold(plan:GenesisPlan,generation:string,season:number){
  const hold=planGenesisRewardHold(plan,generation,season);
- if(hold.id!==annualRewardHoldId(generation,season)||hold.amountArc!==budget.annual||plan.rewardVersion!==budget.version)throw fail();
+ if(hold.id!==annualRewardHoldId(generation,season)||hold.amountCc!==budget.annual||plan.rewardVersion!==budget.version)throw fail();
  return hold;
 }
 async function loadPlan(db:Database,access:readonly Statement[]){

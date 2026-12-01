@@ -150,12 +150,12 @@ test('Rewards routes and public static assets are explicitly allowed',async()=>{
  for(const path of ['admin/rewards/index.html','assets/rewards-ui.mjs','assets/competition-rewards.mjs','assets/competition-rewards.css'])assert.equal(isAllowlistedPublicPath(path),true,path);
 });
 
-test('literal $ARC display and no rounding of exact allocations',()=>{
- assert.equal(formatRewardAmount(864000,'en'),'864,000 $ARC');
- assert.equal(formatRewardAmount(864000,'it'),'864.000 $ARC');
- assert.equal(formatRewardAmount(0),'0 $ARC');
+test('literal $CC display and no rounding of exact allocations',()=>{
+ assert.equal(formatRewardAmount(864000,'en'),'864,000 $CC');
+ assert.equal(formatRewardAmount(864000,'it'),'864.000 $CC');
+ assert.equal(formatRewardAmount(0),'0 $CC');
  assert.equal(formatRewardAmount(1.5),'—');
- assert.equal(formatRewardAmount(133333.333,'en',{average:true}),'≈ 133,333 $ARC');
+ assert.equal(formatRewardAmount(133333.333,'en',{average:true}),'≈ 133,333 $CC');
 });
 test('sporting evidence is never confused with historical rewards or completed cup',()=>{
  const snapshot={source:'authoritative',world:{seasonNumber:2}},id='int-1';
@@ -490,6 +490,7 @@ test('future odd installment is not silently rounded by current shared schedule'
 
 
 import {planRewardSettlement,rewardPostingIntents,reconcileRewardPlan} from '../backend/src/reward-settlement-plan.mjs';
+import {encodeLedgerLinesV1} from '../backend/src/economic-evidence-codec.mjs';
 import {participationInstallments} from '../assets/competition-rewards.mjs';
 const rewardFixture=day=>{
  const clubs=JSON.parse(readFileSync(new URL('../data/clubs.json',import.meta.url),'utf8'));
@@ -508,7 +509,7 @@ const rewardFixture=day=>{
 const rewardBinding={manifestHash:'b'.repeat(64),configVersion:'synthetic',actorId:'fixture',holdId:'fixture-budget'};
 const receiptFor=(i,n)=>({id:'tx-'+n,business_key:i.businessKey,request_key:i.requestKey,purpose:i.purpose,
  actor_kind:i.actorKind,actor_id:i.actorId,config_version:i.configVersion,source_id:i.sourceId,generation:i.generation,
- season:i.season,day:i.day,hold_id:i.holdId,reversal_of:null,lines_json:JSON.stringify(i.lines)});
+ season:i.season,day:i.day,hold_id:i.holdId,reversal_of:null,lines_json:encodeLedgerLinesV1(i.lines)});
 test('#776 full-world inert planner: both paydays, exact component conservation and stable permutations',()=>{
  const first=planRewardSettlement(rewardFixture(28)),last=planRewardSettlement(rewardFixture(56));
  assert.equal(first.rows.length,304);assert.equal(last.rows.length,912);
@@ -518,7 +519,7 @@ test('#776 full-world inert planner: both paydays, exact component conservation 
  input.competitions.reverse().forEach(c=>{c.entrants.reverse();c.table.reverse();c.outcomes?.reverse()});
  assert.deepEqual(planRewardSettlement(input),last);
  const intents=rewardPostingIntents(last,rewardBinding);
- assert.equal(intents.length,888);assert.ok(intents.every(i=>i.lines.length===2&&i.lines[0].amountArc>0&&i.lines[0].amountArc+i.lines[1].amountArc===0));
+ assert.equal(intents.length,888);assert.ok(intents.every(i=>i.lines.length===2&&i.lines[0].amountCc>0&&i.lines[0].amountCc+i.lines[1].amountCc===0));
  assert.equal(new Set(intents.map(i=>i.businessKey)).size,intents.length);
  assert.ok(intents.every(i=>i.requestKey.length<=160));
  assert.deepEqual(rewardPostingIntents(last,{...rewardBinding,manifestHash:'c'.repeat(64)}).map(i=>i.businessKey),intents.map(i=>i.businessKey));
@@ -560,7 +561,7 @@ test('#776 receipt reconciliation: unknown, pending, resumed, complete, mismatch
  const receipts=intents.map(receiptFor),base={receipts:[],reversedIds:[],holdRemainingArc:plan.startingHoldArc,ledgerOk:true};
  assert.equal(reconcileRewardPlan(plan,rewardBinding).status,'unknown');
  assert.equal(reconcileRewardPlan(plan,rewardBinding,base).missingKeys.length,304);
- const partial={...base,receipts:receipts.slice(0,1),holdRemainingArc:plan.startingHoldArc-intents[0].lines[0].amountArc};
+ const partial={...base,receipts:receipts.slice(0,1),holdRemainingArc:plan.startingHoldArc-intents[0].lines[0].amountCc};
  assert.deepEqual(reconcileRewardPlan(plan,rewardBinding,partial).missingKeys,intents.slice(1).map(i=>i.businessKey));
  const complete={...base,receipts:[...receipts].reverse(),holdRemainingArc:plan.endingHoldArc};
  assert.deepEqual(reconcileRewardPlan(plan,rewardBinding,complete),{status:'complete',missingKeys:[],paidArc:plan.totalArc});

@@ -10,7 +10,7 @@ const binding=env as any,db=binding.DB as Database;
 const now=1770000000,version='synthetic-775-v1';
 const access=()=>[economicAssert(db,'SELECT 1')]; // disposable trusted fixture only
 const guards=()=>({access:access()});
-const line=(accountId:string,amountArc:number)=>({accountId,amountArc});
+const line=(accountId:string,amountCc:number)=>({accountId,amountCc});
 const intent=(key:string,purpose:LedgerIntent['purpose'],from:string,to:string,amount:number,sourceId=key):LedgerIntent=>({
  businessKey:key,requestKey:key,purpose,actorKind:'system',actorId:'fixture',configVersion:version,sourceId,
  lines:[line(from,-amount),line(to,amount)]
@@ -70,10 +70,10 @@ it('seals balanced postings, enforces atomic guards, exact retries, route and st
 });
 
 it('reserves and releases capital atomically; blocks unreserved debits and permits exact hold consumption',async()=>{
- const h={id:'season-budget',accountId:'reserve',purpose:'REWARD_BUDGET' as const,sourceId:'synthetic-season',configVersion:version,amountArc:10000,actorId:'fixture'};
+ const h={id:'season-budget',accountId:'reserve',purpose:'REWARD_BUDGET' as const,sourceId:'synthetic-season',configVersion:version,amountCc:10000,actorId:'fixture'};
  expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_arc:10000});
  expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_arc:10000});
- await expect(reserveEconomicFunds(db,{...h,amountArc:10001},guards(),now)).rejects.toMatchObject({code:'economic_idempotency_conflict'});
+ await expect(reserveEconomicFunds(db,{...h,amountCc:10001},guards(),now)).rejects.toMatchObject({code:'economic_idempotency_conflict'});
  const available=(await readEconomicBalance(db,'reserve',access()))!.available_arc;
  await expect(post(intent('reserved-debit','CAPITAL_PURCHASE','reserve','club:IT-1',available+1))).rejects.toThrow();
  const spend={...intent('held-reward','REWARD','reserve','club:IT-2',4000),holdId:h.id};
@@ -98,7 +98,7 @@ it('validates explicit multi-leg settlement and reversal without enabling club A
  expect(await balance('user:economy-seller')).toBe(950);
  await expect(post({...trade,businessKey:'bad-multi',requestKey:'bad-multi',purpose:'CAPITAL_PURCHASE'})).rejects.toThrow();
  await expect(post({...intent('partial-reverse','REVERSAL','user:economy-seller','user:economy-fixture',950),reversalOf:tx.id})).rejects.toThrow();
- await post({...trade,businessKey:'trade-reversal',requestKey:'trade-reversal',purpose:'REVERSAL',reversalOf:tx.id,lines:trade.lines.map(l=>line(l.accountId,-l.amountArc))});
+ await post({...trade,businessKey:'trade-reversal',requestKey:'trade-reversal',purpose:'REVERSAL',reversalOf:tx.id,lines:trade.lines.map(l=>line(l.accountId,-l.amountCc))});
  expect(await balance('user:economy-fixture')).toBe(1000);
  expect(await balance('user:economy-seller')).toBe(0);
 });
@@ -129,7 +129,7 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
  const binding={manifestHash:'b'.repeat(64),configVersion:version,actorId:'fixture',holdId:'synthetic-776-annual'};
  const topup=plan.annualBudgetArc-(await balance('reserve'))!;
  if(topup>0)await post(intent('fixture-776-topup','ISSUE_RESERVE','issuance','reserve',topup));
- const hold={id:binding.holdId,accountId:'reserve',purpose:'REWARD_BUDGET' as const,sourceId:'synthetic-776-season',configVersion:version,amountArc:plan.annualBudgetArc,actorId:'fixture'};
+ const hold={id:binding.holdId,accountId:'reserve',purpose:'REWARD_BUDGET' as const,sourceId:'synthetic-776-season',configVersion:version,amountCc:plan.annualBudgetArc,actorId:'fixture'};
  expect(await reserveEconomicFunds(db,hold,guards(),now)).toMatchObject({remaining_arc:plan.annualBudgetArc});
  const intents=rewardPostingIntents(plan,binding),first=intents[0];
  const initialClub=await balance(first.lines[0].accountId);
@@ -140,7 +140,7 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
  const receipts=async()=> (await db.prepare("SELECT * FROM economic_transactions WHERE purpose='REWARD' AND hold_id=?").bind(hold.id).all()).results;
  const report=async()=>reconcileRewardPlan(plan,binding,{receipts:await receipts(),reversedIds:[],holdRemainingArc:(await reserveEconomicFunds(db,hold,guards(),now)).remaining_arc as number,ledgerOk:(await reconcileEconomy(db,access())).ok});
  const partial=await report();
- expect(partial).toMatchObject({status:'pending',paidArc:first.lines[0].amountArc});
+ expect(partial).toMatchObject({status:'pending',paidArc:first.lines[0].amountCc});
  expect(partial.missingKeys).toHaveLength(303);
  // A source guard must reject a fresh posting if the expected hold/source
  // no longer matches. Test only on the synthetic fixture; this is not a
@@ -158,9 +158,9 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
  // with a stale fresh-only guard, but denied live access still fails.
  expect((await postEconomicOperation(db,second,{...guards(),preconditions:[sourceGuard('stale-source')]},now)).id).toBe(secondReceipt.id);
  await expect(postEconomicOperation(db,second,{...guards(),access:[economicAssert(db,'SELECT 1 WHERE 0')]},now)).rejects.toThrow();
- expect(await balance(second.lines[0].accountId)).toBe(secondBalance!+second.lines[0].amountArc);
+ expect(await balance(second.lines[0].accountId)).toBe(secondBalance!+second.lines[0].amountCc);
  expect((await report()).missingKeys).toHaveLength(302);
- expect(await balance(first.lines[0].accountId)).toBe(initialClub!+first.lines[0].amountArc);
+ expect(await balance(first.lines[0].accountId)).toBe(initialClub!+first.lines[0].amountCc);
  // Fixture-only cleanup of this test's hold and synthetic funding. Journal remains immutable.
  const remaining=(await reserveEconomicFunds(db,hold,guards(),now)).remaining_arc as number;
  await releaseEconomicFunds(db,'fixture-776-release',hold.id,remaining,'fixture',guards(),now);
@@ -168,7 +168,7 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
  const posted=await receipts();
  for(const [n,row] of posted.entries()){
   const i=intents.find(x=>x.businessKey===row.business_key)!;
-  await post({...intent('fixture-776-reverse-'+n,'REVERSAL',i.lines[0].accountId,'reserve',i.lines[0].amountArc),reversalOf:String(row.id)});
+  await post({...intent('fixture-776-reverse-'+n,'REVERSAL',i.lines[0].accountId,'reserve',i.lines[0].amountCc),reversalOf:String(row.id)});
  }
  if(topup>0)await post(intent('fixture-776-retire','RETIRE_RESERVE','reserve','issuance',topup));
  expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,stockArc:'2400000'});
@@ -202,4 +202,14 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  expect(await reconcileAndFreezeEconomy(db,access())).toMatchObject({ok:false});
  expect((await db.prepare('SELECT posting_enabled FROM economic_control WHERE id=1').first())?.posting_enabled).toBe(0);
  await expect(post(intent('frozen-post','PAYROLL_AI','club:IT-1','reserve',1))).rejects.toMatchObject({code:'economic_posting_disabled'});
+});
+
+// #891: active intents accept CC base amounts only; V1 evidence keeps historical JSON keys.
+test('canonical ledger rejects ARC or mixed input while preserving V1 journal bytes',async()=>{
+ const good=intent('cc-evidence-fixture','PAYROLL_AI','club:IT-1','reserve',1);
+ for(const lines of [[{accountId:'club:IT-1',amountArc:-1},{accountId:'reserve',amountArc:1}],good.lines.map(l=>({...l,amountArc:l.amountCc}))]){
+  await expect(postEconomicOperation(db,{...good,lines} as unknown as LedgerIntent,guards(),now)).rejects.toMatchObject({code:'economic_invalid_intent'});
+ }
+ const {encodeLedgerLinesV1}=await import('../src/economic-evidence-codec.mjs');
+ expect(encodeLedgerLinesV1(good.lines)).toBe(JSON.stringify([{accountId:'club:IT-1',amountArc:-1},{accountId:'reserve',amountArc:1}]));
 });

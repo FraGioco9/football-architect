@@ -34,7 +34,7 @@ it('funds only the local fixture, resumes and seals via full annual hold',async(
  const prepared=await prepareEconomicGenesis(db,preparation,'fixture',access(),now);
  const policy=(await db.prepare('SELECT rules_json FROM economic_policy_versions WHERE version=?').bind(plan.version).first<{rules_json:string}>())!;
  expect(JSON.parse(policy.rules_json).openingContracts).toEqual(openingContracts);
- expect(planGenesisRewardHold(plan,world.generation,1)).toMatchObject({id:annualRewardHoldId(world.generation,1),amountArc:rewardCalendarBudget().annual});
+ expect(planGenesisRewardHold(plan,world.generation,1)).toMatchObject({id:annualRewardHoldId(world.generation,1),amountCc:rewardCalendarBudget().annual});
  expect(prepared).toMatchObject({status:'prepared',funded_clubs:0});
  expect(await prepareEconomicGenesis(db,preparation,'fixture',access(),now)).toEqual(prepared);
  await expect(prepareEconomicGenesis(db,{...preparation,freeReserveArc:1001},'fixture',access(),now)).rejects.toThrow();
