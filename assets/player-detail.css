@@ -123,8 +123,8 @@ html:not([data-player-detail-view="stats"]) .app-player-detail-stats{display:non
  .app-player-detail-club-loading{gap:6px;min-height:80px}
  .app-player-detail-club-name-skeleton{width:92px;height:14px}
  .app-player-detail-back{grid-column:2;grid-row:3;margin-left:0;align-self:start;justify-self:start}
- /* Compact mobile tabs keep complete localized labels, including Progression. */
- .app-player-detail-tabs .app-competition-tab{flex:0 0 auto;width:max-content;min-width:68px;max-width:none;padding-inline:10px;overflow:visible;text-overflow:clip;font-size:clamp(10px,2.55vw,11px)}
+ /* Equal compact mobile tabs reserve room for the longest localized label. */
+ .app-player-detail-tabs .app-competition-tab{flex:0 0 88px;width:88px;min-width:88px;max-width:88px;padding-inline:3px;font-size:clamp(10px,2.55vw,11px)}
 }
 @media(max-width:460px){.app-player-detail-attribute-columns{grid-template-columns:minmax(0,1fr)}.app-player-detail-info-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.app-player-detail-tabs .app-competition-tab,.app-player-detail-marker-ring{transition:none!important}}

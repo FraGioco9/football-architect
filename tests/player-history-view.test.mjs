@@ -158,12 +158,11 @@ test('#579 History first paint sets fade only on scrollable edges and updates on
  assert.match(css,/\.app-player-history-scroll::\-webkit-scrollbar\{display:none\}/);
 });
 
-test('#579 owner refinement preserves desktop tab geometry and allows full mobile labels',()=>{
+test('#579 owner refinement preserves desktop tab geometry and equal compact mobile tabs',()=>{
  const css=read('assets/player-detail.css');
  const rules=[...css.matchAll(/\.app-player-detail-tabs \.app-competition-tab\{([^}]+)\}/g)].map(x=>x[1]);
  assert.equal(rules.length,2);
  for(const property of ['flex:0 0','width:','min-width:','max-width:'])assert.ok(rules[0].includes(property+' var(--fa-tab-width-regular)')||rules[0].includes(property+'var(--fa-tab-width-regular)'));
- assert.match(rules[1],/flex:0 0 auto;width:max-content;min-width:68px;max-width:none/);
- assert.match(rules[1],/overflow:visible;text-overflow:clip/);
- assert.match(css,/@media\(max-width:620px\)\{[\s\S]*?\/\* Compact mobile tabs keep complete localized labels/);
+ assert.match(rules[1],/flex:0 0 88px;width:88px;min-width:88px;max-width:88px;padding-inline:3px/);
+ assert.match(css,/@media\(max-width:620px\)\{[\s\S]*?\/\* Equal compact mobile tabs reserve room for the longest localized label/);
 });
