@@ -98,3 +98,9 @@ export async function prepareClubCapabilityGuard(db:Database,session:ClubSession
  return {world:proof.world,guards:[clubSessionGuard(db,session,now),...proof.membership,
   exactEvidenceGuard(db,clubKey,proof.row)]};
 }
+
+/** Session bootstrap must distinguish unavailable authority from no role. */
+export async function sessionClubAuthority(db:Database,accountId:string,now:number){
+ try{return {status:'available' as const,...await readAccountClubAuthority(db,accountId,now)}}
+ catch{return {status:'unavailable' as const,clubKey:null,capabilities:[]}}
+}
