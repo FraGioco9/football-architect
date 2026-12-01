@@ -1338,7 +1338,7 @@
     // This immutable shared catalogue is reusable, not owned by one route.
     let manifest;try{manifest=await manifestPromise;}catch(error){if(window.faCompetitionManifestPromise===manifestPromise)delete window.faCompetitionManifestPromise;throw error;}
     if(!pageActive())return;
-    if(!model.validManifest(manifest))throw Error("Invalid or approved competition manifest");
+    if(!model.validManifest(manifest)){if(window.faCompetitionManifestPromise===manifestPromise)delete window.faCompetitionManifestPromise;throw Error("Invalid or approved competition manifest");}
     definition=model.competitionById(manifest,routeId);
     if(!definition)throw Error("Unknown competition");
     division=definition.category==="domestic"?manifest.divisions.find(d=>d.id===routeId):null;
