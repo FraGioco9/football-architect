@@ -69,7 +69,8 @@
  if(['overview','attributes'].includes(restored.get('view')))view=restored.get('view');
  if(['technical','mental','physical','goalkeeping'].includes(restored.get('group')))group=restored.get('group');
  if(/^[1-9][0-9]{0,3}$/.test(restored.get('page')||''))page=Number(restored.get('page'))-1;
- if(['nationality','name','positions','age','height','foot','market_value_arc',...Object.values(groups).flat()].includes(restored.get('sort')))sort=restored.get('sort');
+ const restoredSort=restored.get('sort');
+ if(['nationality','name','positions','age','height','foot','market_value_cc',...Object.values(groups).flat()].includes(restoredSort))sort=restoredSort;
  if(sort)order=['asc','desc'].includes(restored.get('order'))?restored.get('order'):'asc';
  const restoreScroll=/^(0|[1-9][0-9]{0,5})$/.test(restored.get('scroll')||'')?Number(restored.get('scroll')):0;
 
@@ -81,7 +82,7 @@
   fr:{generate:'Générer',regenerate:'Régénérer',back:'Retour',heading:'Confirmer la génération',cancel:'Annuler',confirm:'Confirmer'}
  };
  const pageSize=50,rankPositions=['GK','RB','RWB','CB','LWB','LB','DM','RM','CM','LM','RW','AM','LW','ST'];
- function columns(){return view==='overview'?['nationality','name','positions','age','height','foot','market_value_arc']:['nationality','name','positions',...groups[group]];}
+ function columns(){return view==='overview'?['nationality','name','positions','age','height','foot','market_value_cc']:['nationality','name','positions',...groups[group]];}
  function colLabel(key){
   const t=locale();
   if(key==='nationality')return t.nationality;
@@ -90,7 +91,7 @@
   if(key==='positions')return t.columns[2];
   if(key==='height')return t.columns[3];
   if(key==='foot')return t.columns[4];
-  if(key==='market_value_arc')return window.faMarketValue?.label(language())||'Market value';
+  if(key==='market_value_cc')return window.faMarketValue?.label(language())||'Market value';
   return attributeName(key);
  }
  function renderHead(){
@@ -98,7 +99,7 @@
   for(const key of columns()){
    const th=document.createElement('th');th.scope='col';
    if(key==='nationality')th.className='app-players-flag-col';
-   if(key==='market_value_arc')th.className='app-market-value-col';
+   if(key==='market_value_cc')th.className='app-market-value-col';
    th.setAttribute('aria-sort',sort===key?(order==='desc'?'descending':'ascending'):'none');
    const button=document.createElement('button');button.type='button';button.className='app-players-sort-button';button.dataset.previewSort=key;
    const wrap=document.createElement('span');wrap.className='app-players-sort-label';
@@ -121,7 +122,7 @@
   if(key==='positions')return rankPositions.length-rankPositions.indexOf(player.primary_position);
   if(key==='height')return player.height_cm??-1;
   if(key==='foot')return player.preferred_foot||'';
-  if(key==='market_value_arc')return Number.isSafeInteger(player.market_value_arc)&&player.market_value_arc>=0?player.market_value_arc:null;
+  if(key==='market_value_cc')return Number.isSafeInteger(player.market_value_cc)&&player.market_value_cc>=0?player.market_value_cc:null;
   return player.attributes?.[key]??-1;
  }
  function sorted(){
@@ -130,7 +131,7 @@
   const sign=order==='desc'?-1:1;
   items.sort((a,b)=>{
    const x=value(a.player,sort),y=value(b.player,sort);
-   if(sort==='market_value_arc'&&(x===null||y===null))return x===y?a.index-b.index:x===null?1:-1;
+   if(sort==='market_value_cc'&&(x===null||y===null))return x===y?a.index-b.index:x===null?1:-1;
    const v=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),language());
    return sign*v||a.index-b.index;
   });
@@ -204,7 +205,7 @@
      addCell(row,Number.isSafeInteger(player.age)?player.age:Number.isSafeInteger(player.initial_age)?player.initial_age:'—');
      addCell(row,Number.isSafeInteger(player.height_cm)?player.height_cm+' cm':'—');
      addCell(row,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     addCell(row,window.faMarketValue?.formatCompactArc(player.market_value_arc,language())||'—');row.lastElementChild.className='app-market-value-col';
+     addCell(row,window.faMarketValue?.formatCompactCc(player.market_value_cc,language())||'—');row.lastElementChild.className='app-market-value-col';
     }else{
      addCell(row,positions);
      for(const key of groups[group])addCell(row,Number.isSafeInteger(player.attributes?.[key])?player.attributes[key]:'—');
@@ -245,8 +246,8 @@
    }
    // Cached UI permissions never replace backend authorization below.
    if(!['admin.access','admin.world.read','admin.world.write'].every(x=>p.includes(x)))throw new Error('permission_denied');
-   const info=await authorizedPost('/api/admin/players/draft',{draftId:id,denomination:'arc2'});
-   if(info?.arcDenomination!=='arc-denomination-v2'||info.draftId!==id||!Array.isArray(info.candidates)||info.candidates.length!==info.summary?.count||!info.options||!['preview','committed'].includes(info.status))
+   const info=await authorizedPost('/api/admin/players/draft',{draftId:id,denomination:'cc2'});
+   if(info?.ccDenomination!=='cc-denomination-v2'||info.draftId!==id||!Array.isArray(info.candidates)||info.candidates.length!==info.summary?.count||!info.options||!['preview','committed'].includes(info.status))
     throw new Error('invalid_draft');
    // Announce access only after the protected draft API has confirmed it.
    window.fcAdminAccess=true;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:true}));

@@ -20,9 +20,9 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
  assert.equal(fixtures.length,30,'bounded published club fixture projection');
  const payloads=new Map([
   ['/api/world',{world}],
-  [rosterPath,{schemaVersion:1,arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:1,players:[{
+  [rosterPath,{schemaVersion:1,ccDenomination:'cc-denomination-v2',clubKey:'IT-1',count:1,players:[{
    id:1001,display_name:'Synthetic Club Player',nationality:'ITA',primary_position:'CM',
-   secondary_positions:[],age:23,height_cm:178,preferred_foot:'right',attributes:{}
+   secondary_positions:[],age:23,height_cm:178,preferred_foot:'right',market_value_cc:4700000,attributes:{}
   }]}],
   [fixturePath,{schemaVersion:1,providerId:'authoritative-world',clubKey:'IT-1',
    selectedSeason:1,world,status:'partial',reason:null,
@@ -52,14 +52,14 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
   }));
   for(const [path,payload] of payloads){
    const body=JSON.stringify(payload);
-   await page.route('**'+path+(path===rosterPath?'?denomination=arc2':''),route=>route.fulfill({
+   await page.route('**'+path+(path===rosterPath?'?denomination=cc2':''),route=>route.fulfill({
     status:200,contentType:'application/json',body
    }));
   }
   const count=(part,kind)=>observed.filter(r=>r.stage===part&&r.method==='GET'&&r.path===kind).length;
   const scenarios=[
    {name:'roster',route:'/clubs/it/1/roster?view=info',api:rosterPath,
-    ready:()=>!!document.querySelector('.club-roster[aria-busy="false"] .club-roster-table')},
+    ready:()=>document.querySelector('.club-roster[aria-busy="false"] .club-roster-table')?.textContent.includes('Synthetic Club Player')===true},
    {name:'fixtures',route:'/clubs/it/1/fixtures?season=1',api:fixturePath,
     ready:()=>document.querySelectorAll('[data-club-fixture-id]').length===30}
   ];

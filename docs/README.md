@@ -17,6 +17,7 @@
 | 56-day lifecycle and historical archive | [BE-04](../backend/docs-season-lifecycle-be-04.md) |
 | Schema, repository, transaction boundaries | [BE-03](../backend/docs-d1-repositories-be-03.md) |
 | CI/QA workflows and exact-head evidence | [CI guide](ci/README.md) |
+| Currency contract (#891 task branch; not yet released) | [Conductor Credits](currency-brand-891.md) |
 
 ## AI development preparation
 
@@ -31,6 +32,8 @@
 [BRAND-CLEANUP-01 inventory and cutover proposal](brand-cleanup-895.md) tracks residual non-currency namespaces and separates active names from historical evidence. Currency work is tracked independently in #891.
 
 ## Historical and specialist references
+
+The [#830 staged denomination report](arc-denomination-830.md) and [historical youth quote sensitivity](economy-full-payroll-arc-quote.md) retain their original terminology and numerical evidence. They are not current CC transport instructions; use the currency contract above for the #891 candidate. Historical economy calibration and research snapshots retain their original units and hashes.
 
 [FE-01 design](architecture/fe-01-design-system.md), [FE-02 mobile](architecture/fe-02-responsive-mobile-ux.md), [FE-03 performance](architecture/fe-03-frontend-performance.md), [FE-04 accessibility](architecture/fe-04-accessibility-i18n.md), [FE-05 visual](architecture/fe-05-visual-regression.md) remain merged implementation ledgers; check present source before treating old Draft/HOLD as current. FE-05 covers deterministic same-SHA samples, not approved cross-commit goldens.
 

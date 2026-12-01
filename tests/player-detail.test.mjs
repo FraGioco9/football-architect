@@ -1036,7 +1036,7 @@ test('#822 Contract salary shows effective and actually paid amounts in all loca
   assert.equal(contractKeys.includes('earned'),false);
  }
  const salaryLines=js.split('\n').filter(line=>line.includes('values.currentSalary=')||line.includes('values.paid=')).join('\n');
- const values=runInNewContext(salaryLines+'\nvalues',{values:{},c:{salaryPerSeasonArc:40,paidThisSeasonArc:15},money:n=>n});
+ const values=runInNewContext(salaryLines+'\nvalues',{values:{},c:{salaryPerSeasonCc:40,paidThisSeasonCc:15},money:n=>n});
  assert.equal(values.currentSalary,40);
  assert.equal(values.paid,15);
  assert.equal(Object.keys(values).length,2);
@@ -1070,9 +1070,9 @@ test('#839 validates flat public contract and independent representation',()=>{
  const base={player:{id:42},representation:{kind:'human',username:'Agent_42'}};
  assert.equal(valid({...base,contract:{status:'free_agent'}}),true);
  assert.equal(valid({...base,contract:{status:'unavailable'},representation:null}),true);
- const contract={status:'under_contract',clubKey:'IT-1',signedAt:'2026-11-28T15:30:00Z',startTick:0,endTick:112,durationSeasons:2,remainingDays:84,salaryPerSeasonArc:40,paidThisSeasonArc:20};
+ const contract={status:'under_contract',clubKey:'IT-1',signedAt:'2026-11-28T15:30:00Z',startTick:0,endTick:112,durationSeasons:2,remainingDays:84,salaryPerSeasonCc:40,paidThisSeasonCc:20};
  assert.equal(valid({...base,contract}),true);
- assert.equal(valid({...base,contract:{...contract,salaryPerSeasonArc:-1}}),false);
+ assert.equal(valid({...base,contract:{...contract,salaryPerSeasonCc:-1}}),false);
  assert.equal(valid({...base,contract,player:{id:43}}),false);
  assert.equal(valid({...base,contract:{...contract,status:'free_agent'}}),false);
 });

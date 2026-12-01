@@ -1,4 +1,4 @@
-import {calculatePlayerMarketValueArc} from './player-market-value.mjs';
+import {calculatePlayerMarketValueBaseCc} from './player-market-value.mjs';
 /**
  * Server-only footballer wire projections.
  *
@@ -136,7 +136,7 @@ export interface PublicFootballerDirectoryRecord {
  readonly primary_position:string;
  readonly secondary_positions:readonly string[];
  readonly attributes:Readonly<Record<PublicFootballerAttribute,number>>;
- readonly market_value_arc:number|null;
+ readonly marketValueBaseCc:number|null;
 }
 export function projectPublicFootballerDirectoryRecord(
  player:InternalFootballer,context:FootballerPublicContext
@@ -166,7 +166,7 @@ export function projectPublicFootballerDirectoryRecord(
   primary_position:base.primary_position,
   secondary_positions:base.secondary_positions,
   attributes:Object.freeze(attributes),
-  market_value_arc:calculatePlayerMarketValueArc({age:base.age,career_status:base.career_status,primary_position:base.primary_position,secondary_positions:base.secondary_positions,attributes})
+  marketValueBaseCc:calculatePlayerMarketValueBaseCc({age:base.age,career_status:base.career_status,primary_position:base.primary_position,secondary_positions:base.secondary_positions,attributes})
  };
  return Object.freeze(out);
 }

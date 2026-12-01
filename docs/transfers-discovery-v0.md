@@ -13,7 +13,7 @@ Status: **implementation in Draft/HOLD** under [#587](https://github.com/FraGioc
 ## Not delivered / not authorized here
 
 - The generated /transfers page is now implemented using the existing shell, site controls, live public player data, name/position search, paginated results, 5 locales, accessible loading and empty/error states. The Transfers screen is independent of the Players directory; only individual player and club detail links are retained. No new backend endpoint.
-- No transfers, agent bids, club concessions, mandate listings, negotiations, approvals, auction, sale, escrow, wallet, ARC/EUR exchange, fees, salaries, payroll, ledger, migration, data backfill, purchases, production enablement or deployment.
+- No transfers, agent bids, club concessions, mandate listings, negotiations, approvals, auction, sale, escrow, wallet, CC/EUR exchange, fees, salaries, payroll, ledger, migration, data backfill, purchases, production enablement or deployment.
 - No V1 player–club affiliation semantics are changed. In particular, this module does not alter `player_club_affiliations`, current club authority, or world-reset persistence.
 - `#755` remains **DRAFT** and cannot be promoted to economic implementation by merging this independent read-model slice.
 
@@ -22,7 +22,7 @@ Status: **implementation in Draft/HOLD** under [#587](https://github.com/FraGioc
 1. **Transfers page**: create `/transfers` from the canonical generator, using the existing shell, filters, stable skeleton sizes, 5 locales and dark/light; add canonical routing, DEV/hosting and browser checks. Continue using only public player records. Do not label a player as for sale.
 2. **Offer availability**: specify authoritative listing/eligibility data and permissions. Do not infer it from club affiliation. Add read-only listing projection only after its rules and source are approved.
 3. **Transfers**: implement offer/negotiation, conflicts and audit only once the owner approves the contracts V2 and the financial settlement interfaces, liquidity checks and ledger from #755.
-4. **Agent/concession marketplace**: keep separate from footballer club-to-club transfers. Mandates/concessions are rights to manage/represent, **not ownership of players or club treasuries**. EUR/ARC settlement needs legal/payment review and separate explicit authorization.
+4. **Agent/concession marketplace**: keep separate from footballer club-to-club transfers. Mandates/concessions are rights to manage/represent, **not ownership of players or club treasuries**. EUR/CC settlement needs legal/payment review and separate explicit authorization.
 
 ## QA before promoting this PR
 

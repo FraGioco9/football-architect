@@ -6,12 +6,24 @@ from pathlib import Path
 
 MIGRATIONS=Path(__file__).resolve().parents[1]/'migrations'
 
+def opening_migration_orders(files):
+    """Late 0042 was supported through 0050; 0051 requires its existing triggers.
+    Exercise both upgrade histories, then apply all subsequent migrations in
+    canonical order. Never silently omit a migration from either history.
+    """
+    opening=next(p for p in files if p.name.startswith('0042_'))
+    baseline=[p for p in files if int(p.name[:4])<=50]
+    dependent=[p for p in files if int(p.name[:4])>50]
+    return (('canonical',files),
+            ('late-0042',[p for p in baseline if p!=opening]+[opening]+dependent))
+
+
 class OpeningWorldMigrationTest(unittest.TestCase):
     def test_clean_and_late_opening_migration(self):
         files=sorted(MIGRATIONS.glob('*.sql'))
-        opening=next(p for p in files if p.name.startswith('0042_'))
-        for order in (files,[p for p in files if p!=opening]+[opening]):
-            with self.subTest(late=order[-1]==opening):
+        for history,order in opening_migration_orders(files):
+            with self.subTest(history=history):
+                self.assertCountEqual(order,files)
                 db=sqlite3.connect(':memory:')
                 try:
                     db.execute('PRAGMA foreign_keys=ON')
@@ -43,8 +55,9 @@ class OpeningWorldMigrationTest(unittest.TestCase):
         files=sorted(MIGRATIONS.glob('*.sql'))
         prefix=[p for p in files if int(p.name[:4])<=41]
         later=[p for p in files if int(p.name[:4])>=42]
-        for order in (later,later[1:]+later[:1]):
-            with self.subTest(late=order[-1].name.startswith('0042_')):
+        for history,order in opening_migration_orders(later):
+            with self.subTest(history=history):
+                self.assertCountEqual(order,later)
                 db=sqlite3.connect(':memory:')
                 try:
                     db.execute('PRAGMA foreign_keys=ON')
@@ -65,6 +78,8 @@ class OpeningWorldMigrationTest(unittest.TestCase):
                     for path in order:
                         db.executescript(path.read_text(encoding='utf-8'))
                     self.assertEqual([db.execute(q).fetchall() for q in queries],original)
+                    self.assertEqual(db.execute('SELECT market_value_cc FROM player_market_values WHERE player_id=193').fetchone(),(123,))
+                    self.assertNotIn('market_value_arc',[c[1] for c in db.execute('PRAGMA table_info(player_market_values)')])
                     self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
                     self.assertEqual(db.execute('SELECT COUNT(*) FROM opening_world_staging').fetchone()[0],0)
                     self.assertEqual(db.execute('SELECT COUNT(*) FROM economic_genesis_status').fetchone()[0],0)

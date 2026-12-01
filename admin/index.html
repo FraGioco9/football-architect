@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/assets/sidebar-evolution.css">
   <script src="/assets/sidebar-evolution.js" defer></script>
   <script src="/assets/profile-navigation.js" defer></script>
+  <script src="/assets/market-value-format.js" defer></script>
   <link rel="stylesheet" href="/assets/admin-inspection.css">
   <script src="/assets/admin-inspection.js" defer></script>
   <script src="/assets/admin-monitoring.js" defer></script>
@@ -308,8 +309,10 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   }
   if(shellChanged)doc.querySelectorAll('[data-future-nav]').forEach(node=>node.remove());
   if(shellChanged&&v?.signedIn){
-   const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · $ARC',null,'wallet');
-   wallet.lastElementChild.textContent='$ARC';
+   // Keep the inline first-paint bootstrap independent of deferred formatter loading.
+   const currencySymbol='$CC';
+   const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · '+currencySymbol,null,'wallet');
+   wallet.lastElementChild.textContent=currencySymbol;
    for(const el of [inbox,wallet]){el.dataset.futureNav='';el.title=w[11]}
    sidebar.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items')?.prepend(inbox);
    account?.before(wallet);

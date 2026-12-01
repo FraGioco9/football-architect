@@ -84,7 +84,7 @@ export function pointsReference(rule,rows,tieOrder=null){
 }
 
 // Approved display symbol; no currency conversion or change to stored units.
-export const REWARD_CURRENCY = '$ARC';
+export const REWARD_CURRENCY = '$CC';
 export function formatRewardAmount(value, locale='en', {average=false}={}){
  if(!Number.isFinite(value)||value<0||(!average&&!Number.isSafeInteger(value)))return '—';
  return (average?'≈ ':'')+(average?Math.round(value):value).toLocaleString(locale)+' '+REWARD_CURRENCY;
