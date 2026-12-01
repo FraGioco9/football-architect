@@ -175,7 +175,7 @@ test('#891 retired presentation facades and pre-scaled CC adapters stay absent',
  const root=fileURLToPath(new URL('../',import.meta.url));
  const retiredFiles=['assets/arc-amount-format.mjs','assets/arc-amount-format.d.mts','assets/reward-arc-presentation.mjs','assets/arc-denomination.mjs','assets/arc-denomination.d.mts','backend/src/public-arc-players.ts','backend/src/arc-contract-projection.ts','backend/src/arc-economy-projection.ts'];
  for(const path of retiredFiles)assert.equal(existsSync(join(root,path)),false,path);
- const retired=/\b(?:formatExactArc|formatCompactArc|rewardBaseToPublicArc|toCc(?:Players|Detail|RosterContracts|ContractList|ContractQuote|Draft|EconomySummary|EconomyReconciliation|EconomyClubs|EconomyLedger))\b|arc-amount-format\.(?:mjs|d\.mts)|reward-arc-presentation\.mjs|arc-denomination\.(?:mjs|d\.mts)|(?:public-arc-players|arc-contract-projection|arc-economy-projection)\.ts/;
+ const retired=/\b(?:ARC_LIMIT|formatExactArc|formatCompactArc|rewardBaseToPublicArc|toCc(?:Players|Detail|RosterContracts|ContractList|ContractQuote|Draft|EconomySummary|EconomyReconciliation|EconomyClubs|EconomyLedger))\b|arc-amount-format\.(?:mjs|d\.mts)|reward-arc-presentation\.mjs|arc-denomination\.(?:mjs|d\.mts)|(?:public-arc-players|arc-contract-projection|arc-economy-projection)\.ts/;
  const hits=[];
  function visit(path){
   for(const entry of readdirSync(path,{withFileTypes:true})){

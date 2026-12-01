@@ -6,8 +6,6 @@ import type {Database,Statement} from './database.ts';
 import {ApiError} from './errors.ts';
 import {encodeLedgerIntentV1,encodeLedgerLinesV1} from './economic-evidence-codec.mjs';
 export const CC_LIMIT=1_000_000_000_000;
-/** Temporary caller compatibility, not a second limit. */
-export const ARC_LIMIT=CC_LIMIT;
 const clubKeys=new Set(clubs.map(c=>c.countryId+'-'+c.clubId));
 if(clubKeys.size!==320)throw Error('Invalid canonical club catalogue');
 const purposes=['GENESIS_RESERVE','ISSUE_RESERVE','RETIRE_RESERVE','CLUB_OPENING','REWARD','PAYROLL_HUMAN','PAYROLL_AI','YOUTH_PURCHASE','PRIMARY_MANDATE_PURCHASE','SPORTING_TRANSFER','CAPITAL_PURCHASE','ARC_ACQUISITION','MANDATE_TRADE','REVERSAL'] as const;
