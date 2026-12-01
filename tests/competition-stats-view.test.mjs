@@ -154,23 +154,26 @@ test('STATS-SUPPLIED: averages retain two decimals and Show all uses actual 16/2
   assert.equal(byClass(r,'app-competition-stat-value')[2].textContent,'3.00');
   buttons(r)[1].emit('click');assert.equal(byClass(r,'fa-dev-stats-expand').length,7);
   const open=byClass(r,'fa-dev-stats-expand')[0];open.focus();open.emit('click');
-  const dialog=byClass(r,'fa-dev-stats-dialog')[0];assert.equal(dialog.open,true);
+  const dialog=byClass(r,'fc-dev-stats-dialog')[0];assert.equal(dialog.open,true);
+  assert.equal(dialog.getAttribute('aria-labelledby'),'fc-dev-stats-dialog-title');
+  assert.equal(walk(dialog).find(n=>n.id===dialog.getAttribute('aria-labelledby'))?.tagName,'h3');
+  assert.equal(byClass(r,'fc-dev-stats-dialog-close').length,1);
   assert.equal(walk(dialog).filter(n=>n.tagName==='li').length,count);
   const ranks=walk(dialog).filter(n=>n.className==='fa-dev-stats-rank').map(n=>Number(n.textContent));
   assert.deepEqual(ranks.slice(0,3),[1,2,3],'recorded GD breaks equal-goals ties');
   const crests=walk(dialog).filter(n=>n.dataset.clubCrest).map(n=>n.dataset.clubCrest);
   assert.equal(new Set(crests).size,count);if(count===24){assert.ok(crests.includes('IT-1'));assert.ok(crests.includes('ENG-1'))}
   assert.ok(walk(dialog).filter(n=>n.tagName==='a').every(n=>/^\/clubs\/(it|eng|es|de|fr|pt|nl|br)\/[1-9]\d?\/overview$/.test(n.href)));
-  dialog.emit('cancel');assert.equal(byClass(r,'fa-dev-stats-dialog').length,0);assert.equal(r.document.activeElement,open);
+  dialog.emit('cancel');assert.equal(byClass(r,'fc-dev-stats-dialog').length,0);assert.equal(r.document.activeElement,open);
  }
 });
 test('STATS-LIFECYCLE: mount is idempotent, keyboard changes subviews, revisions reject stale data, updates close old dialogs',()=>{
  const r=fixture();assert.equal(typeof r.api?.mount,'function');const c=supplied('int-1',24);
  const mounted=r.api.mount(r.panel,c);assert.equal(r.api.mount(r.panel,c),mounted);assert.equal(buttons(r).length,3);
  buttons(r)[0].emit('keydown',{key:'ArrowRight'});assert.equal(byClass(r,'fa-dev-stats-team-card').length,7);assert.equal(r.document.activeElement,buttons(r)[1]);
- byClass(r,'fa-dev-stats-expand')[0].emit('click');assert.equal(byClass(r,'fa-dev-stats-dialog').length,1);
+ byClass(r,'fa-dev-stats-expand')[0].emit('click');assert.equal(byClass(r,'fc-dev-stats-dialog').length,1);
  const empty={...c,revision:3,selectedSeason:2,seasonData:null};mounted.update(empty);
- assert.equal(byClass(r,'fa-dev-stats-dialog').length,0);assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
+ assert.equal(byClass(r,'fc-dev-stats-dialog').length,0);assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
  mounted.update({...c,revision:2});assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
  mounted.destroy();assert.equal(r.panel.children.length,0);
 });
@@ -234,7 +237,7 @@ test('STATS-RECOVERY: malformed contexts clear totals and dialogs, expose an err
   buttons(r)[1].emit('click');byClass(r,'fa-dev-stats-expand')[0].emit('click');
   const next={...c,revision:2};invalid(next);
   assert.doesNotThrow(()=>mounted.update(next));
-  assert.equal(byClass(r,'fa-dev-stats-dialog').length,0);
+  assert.equal(byClass(r,'fc-dev-stats-dialog').length,0);
   assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
   assert.ok(r.nodes().some(node=>node.dataset.appI18n==='statsDevUnavailable'));
   mounted.update({...c,revision:3});assert.equal(byClass(r,'fa-dev-stats-expand').length,7);
@@ -258,7 +261,7 @@ test('A03-04E2: supplied domestic and cup rankings link verified player IDs and 
   const r=fixture(registry),c=supplied(id,count);
   c.seasonData.statistics.players=[{playerId:1,name:'Supplied Player',clubKey:'IT-1',appearances:5,starts:5,minutes:450,goals:1}];
   r.api.mount(r.panel,c);buttons(r)[1].emit('click');byClass(r,'fa-dev-stats-expand')[0].emit('click');
-  const links=walk(byClass(r,'fa-dev-stats-dialog')[0]).filter(n=>n.tagName==='a').map(n=>n.href).sort();
+  const links=walk(byClass(r,'fc-dev-stats-dialog')[0]).filter(n=>n.tagName==='a').map(n=>n.href).sort();
   const expected=c.seasonData.participants.map(club=>'/clubs/'+club.countryId.toLowerCase()+'/'+club.clubId+'/overview').sort();
   assert.deepEqual(links,expected,id);assert.ok(calls.length>=count);
   buttons(r)[2].emit('click');assert.equal(r.nodes().filter(n=>n.tagName==='a'&&n.href==='/players/1').length,3);
@@ -279,7 +282,7 @@ test('COMP-STATS-643: numeric ID breaks equal-name ties; show all preserves rank
  assert.deepEqual(first.children.map(n=>n.children[1].children[1].children[0].href),[1,2,3,4,5].map(id=>'/players/'+id));
  assert.deepEqual(first.children.map(n=>n.children[0].textContent),Array(5).fill('1'));
  byClass(r,'fa-dev-stats-expand')[0].emit('click');
- const dialog=byClass(r,'fa-dev-stats-dialog')[0];
+ const dialog=byClass(r,'fc-dev-stats-dialog')[0];
  assert.equal(walk(dialog).filter(n=>n.tagName==='li').length,7);
  assert.ok(walk(dialog).some(n=>n.className==='fa-dev-stats-club-link'&&n.textContent==='Team 02'));
  const clubLinks=walk(dialog).filter(n=>n.tagName==='a'&&n.className==='fa-dev-stats-club-link');
@@ -534,7 +537,7 @@ test('STATS-TIEBREAK: visible decimal precision, equal ranks, missing evidence, 
  const goals=byClass(seven,'fa-dev-stats-leader-card')[2];
  assert.deepEqual(walk(goals).filter(n=>n.tagName==='li').map(n=>n.children[0].textContent),['1','2','3','4','5']);
  walk(goals).find(n=>n.className==='fa-dev-stats-expand').emit('click');
- const dialog=byClass(seven,'fa-dev-stats-dialog')[0];
+ const dialog=byClass(seven,'fc-dev-stats-dialog')[0];
  assert.deepEqual(walk(dialog).filter(n=>n.tagName==='li').map(n=>n.children[0].textContent),['1','2','3','4','5','6','7']);
  assert.deepEqual(walk(dialog).filter(n=>n.tagName==='a'&&n.href?.startsWith('/players/')).map(n=>n.href),
   [1,2,3,4,5,6,7].map(id=>'/players/'+id),'Show all mirrors top-five rankings');
@@ -551,4 +554,20 @@ test('COMP-STATS-643: unavailable and low-coverage metrics always show the same 
  assert.match(css,/\.fa-dev-stats-leader-grid\{--fa-stats-row-height:60px/);
  assert.match(css,/@media\(max-width:620px\)\{\.fa-dev-stats-leader-grid\{--fa-stats-row-height:52px\}/);
  assert.match(css,/\.fa-dev-stats-leader-card>\.fa-dev-stats-empty\{[^}]*height:calc\(var\(--fa-stats-row-height\)\*5\);min-height:0;box-sizing:border-box/);
+});
+
+test('STATS-DIALOG-NAMESPACE: runtime, styles and Debug Escape guard share the canonical identifiers',()=>{
+ const source=readFileSync(new URL('../assets/competition-stats.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
+ const debug=readFileSync(new URL('../tools/dev-debug-widget.mjs',import.meta.url),'utf8');
+ for(const name of ['fc-dev-stats-dialog','fc-dev-stats-dialog-header','fc-dev-stats-dialog-close','fc-dev-stats-closing','fc-stats-dialog-out']){
+  assert.ok(source.includes(name),name+' runtime');
+  assert.ok(css.includes(name),name+' stylesheet');
+ }
+ for(const name of ['fc-stats-dialog-in','fc-stats-dialog-out','fc-stats-backdrop-in','fc-stats-backdrop-out']){
+  assert.ok(css.includes('@keyframes '+name+'{'),name+' keyframes');
+  assert.ok(css.includes('animation:'+name+' '),name+' animation use');
+ }
+ assert.ok(debug.includes('dialog.fc-dev-stats-dialog[open]'));
+ for(const text of [source,css,debug])assert.doesNotMatch(text,/\bfa-(?:dev-stats-(?:dialog(?:-(?:header|title|close))?|closing)|stats-(?:dialog|backdrop)-(?:in|out))\b/);
 });

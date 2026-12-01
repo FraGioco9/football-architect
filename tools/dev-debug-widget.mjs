@@ -434,7 +434,7 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
  panel.addEventListener("scroll",()=>openDropdown?.close(),{passive:true});
  document.addEventListener("keydown",event=>{
   if(event.key==="Escape"&&openDropdown){event.preventDefault();event.stopPropagation();openDropdown.close(true);return}
-  if(event.key==="Escape"&&!panel.hidden&&!document.querySelector("dialog.fa-dev-stats-dialog[open]")){
+  if(event.key==="Escape"&&!panel.hidden&&!document.querySelector("dialog.fc-dev-stats-dialog[open]")){
    event.preventDefault();event.stopPropagation();
    setOpen(false);button.classList.add("dismiss-focus");button.focus({preventScroll:true});
   }
