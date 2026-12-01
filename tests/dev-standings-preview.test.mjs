@@ -627,7 +627,7 @@ test("DEV-NAV-LAN: preview fixtures are available without login only in explicit
    assert.doesNotMatch(response.body,/data-me-dev-link/,'LAN must not expose Match Engine');
   }
   const fixture=await get(script,{host});
-  assert.equal(fixture.status,200);assert.match(fixture.body,/window\.faDevNavigationCatalogue=/);
+  assert.equal(fixture.status,200);assert.match(fixture.body,/window\.fcDevNavigationCatalogue=/);
   for(const name of ['navigation-preview','navigation-country','navigation-team','navigation-distinct-coach'])
    assert.ok(fixture.body.includes(name),name);
   assert.equal((await get('/dev/match-engine',{host})).status,404);
@@ -926,4 +926,29 @@ test("DEV widget storage migration preserves valid state and canonical precedenc
  data.set(key,'invalid');assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:99,y:99});assert.equal(data.has(old),false);
  data.delete(key);data.set(old,'{"x":4,"y":5}');assert.deepEqual(readDebugWidgetState({...storage,setItem(){throw Error("denied")}},key,valid),{x:4,y:5});assert.equal(data.has(old),true);
  data.set(old,'{"x":"bad","y":5}');assert.equal(readDebugWidgetState(storage,key,valid),null);
+});
+
+test("DEV navigation catalogue is consumed once through the FC private fixture global",()=>{
+ const source=read("tools/dev-navigation-preview.js").toString();
+ assert.match(serverSource,/window\.fcDevNavigationCatalogue=/);
+ assert.doesNotMatch(serverSource+source,/faDevNavigationCatalogue/);
+ const club={id:"IT-3",country:"IT",name:"Fixture club",path:"/clubs/it/3",primaryColor:"#123456",secondaryColor:"#abcdef"};
+ const values=new Map([["fc:dev:navigation-preview",JSON.stringify({mode:"President",distinct:true,team:"IT-3"})]]);
+ const colors=new Map(),attributes=new Map(),events=[];
+ const window={fcDevNavigationCatalogue:[club],dispatchEvent:event=>events.push(event.type)};
+ const document={documentElement:{lang:"en",style:{setProperty:(key,value)=>colors.set(key,value)},setAttribute:(key,value)=>attributes.set(key,value)}};
+ const sessionStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ runInNewContext(source,{window,document,sessionStorage,Intl,Event:class{constructor(type){this.type=type}}});
+ assert.equal(window.fcDevNavigationCatalogue,undefined);
+ assert.equal(window.faDevNavigationCatalogue,undefined);
+ assert.equal(window.faNavigationPreview.current().club.id,"IT-3");
+ assert.equal(window.faNavigationPreview.current().president,true);
+ assert.equal(window.faNavigationPreview.current().coach,false);
+ assert.equal(colors.get("--club-primary"),"#123456");
+ assert.equal(colors.get("--club-secondary"),"#abcdef");
+ assert.equal(attributes.has("data-preview-club-colors"),true);
+ window.faNavigationPreview.reset();
+ assert.equal(window.faNavigationPreview.current(),null);
+ assert.equal(values.has("fc:dev:navigation-preview"),false);
+ assert.deepEqual(events,["fa:navigation-change"]);
 });

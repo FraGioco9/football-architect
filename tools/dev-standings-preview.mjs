@@ -384,7 +384,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
             const id=club.countryId+"-"+club.clubId;
             return {id,country:club.countryId,name:club.primaryName,path:"/clubs/"+club.countryId.toLowerCase()+"/"+club.clubId,crest:crests[id]?"/"+crests[id]:null,primaryColor:club.primaryColor,secondaryColor:club.secondaryColor};
           });
-          body=Buffer.concat([Buffer.from("window.faDevNavigationCatalogue="+JSON.stringify(catalogue)+";\n","utf8"),body]);
+          body=Buffer.concat([Buffer.from("window.fcDevNavigationCatalogue="+JSON.stringify(catalogue)+";\n","utf8"),body]);
         }
         type = TYPES[".mjs"];
       } else {

@@ -1,6 +1,6 @@
 // Served only by the local development shell (loopback or explicit private LAN opt-in). Fixture state never enters a session.
 (()=>{
- const catalogue=window.faDevNavigationCatalogue||[];delete window.faDevNavigationCatalogue;
+ const catalogue=window.fcDevNavigationCatalogue||[];delete window.fcDevNavigationCatalogue;
  const byId=new Map(catalogue.map(club=>[club.id,club]));
  const countries=[...new Set(catalogue.map(club=>club.country))].sort();
  const defaultTeam=byId.has('IT-3')?'IT-3':catalogue[0]?.id;
