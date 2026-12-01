@@ -1,0 +1,49 @@
+/* #589: use the existing Admin fields/dropdowns, inspection table and app pagination.
+ * Only Audit-specific column widths and responsive grid geometry live here. */
+.app-admin-view .audit-panel{min-width:0}
+.app-admin-view .audit-panel .audit-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:end;margin:0}
+.app-admin-view .audit-filters>.admin-licenses-field:first-child{grid-column:auto}
+.app-admin-view .audit-filters .admin-licenses-caption{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;pointer-events:none;cursor:default}
+.app-admin-view .audit-filters :is(input,select){max-width:100%}
+.app-admin-view .audit-filters .audit-filter-actions{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:8px;min-width:0}
+.app-admin-view .audit-filters .audit-filter-actions button{margin:0;min-height:var(--fa-control-height-regular);white-space:normal}
+.app-admin-view .audit-filters .admin-licenses-dropdown .language-trigger{position:relative;padding-inline-end:38px}
+.app-admin-view .audit-filters .admin-licenses-dropdown .language-trigger>.language-chevron{position:absolute;inset-inline-end:12px;top:50%;width:16px;height:16px;margin:0;transform:translateY(-50%);pointer-events:none}
+.app-admin-view .audit-filters .admin-licenses-dropdown .language-trigger[aria-expanded="true"]>.language-chevron{transform:translateY(-50%) rotate(180deg)}
+.app-admin-view .audit-filters .admin-licenses-dropdown .admin-licenses-dropdown-value{max-width:100%}
+.app-admin-view .audit-filters input{min-width:0}
+.app-admin-view .audit-filters [data-audit-apply],.audit-panel [data-audit-refresh]{margin:0;white-space:nowrap;min-height:var(--fa-control-height-regular)}
+.audit-toolbar{display:flex;justify-content:flex-end;align-items:center;min-height:var(--fa-control-height-regular)}
+.audit-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app-admin-view .audit-panel .audit-table{height:auto;max-height:none;margin:0;overflow-x:auto;overflow-y:hidden;box-sizing:border-box}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table]{min-width:660px}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] :is(th,td){text-align:left;overflow:hidden;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding-block:2px}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] tbody tr,.app-admin-view .audit-table table.app-players-table[data-inspection-table] tbody td{height:56px;font-size:13px}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] tbody tr.audit-empty td{height:560px;text-align:center;color:var(--muted)}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] tbody td:first-child span{display:block}
+.audit-time{font-size:12px;color:var(--muted);white-space:nowrap}
+.audit-table .inspection-skeleton td:first-child .app-skeleton-bar+.app-skeleton-bar{margin-top:5px}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] th{cursor:default;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] :is(th,td):first-child{width:25%;font-weight:400}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] thead th:first-child{font-weight:700}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] th:nth-child(2){width:16%}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] th:nth-child(3){width:29%}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] th:nth-child(4){width:16%}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] th:nth-child(5){width:14%}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] .inspection-skeleton .app-skeleton-bar{display:block;height:10px;margin-inline:0 auto;width:60%}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] .inspection-skeleton td:nth-child(1) .app-skeleton-bar{width:66%}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] .inspection-skeleton td:nth-child(1) .audit-skeleton-time{width:44%}
+.app-admin-view .audit-table table.app-players-table[data-inspection-table] .inspection-skeleton td:nth-child(3) .app-skeleton-bar{width:78%}
+.audit-table .audit-operation{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.audit-table .audit-player-name{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.audit-table .audit-player-link{display:inline;white-space:nowrap;color:inherit;text-decoration:none;font-weight:650}
+.audit-table .audit-player-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:2px}
+.audit-table button[data-audit-id]{font:inherit;color:inherit;background:none;border:0;text-decoration:none;cursor:pointer;padding:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.audit-table button[data-audit-id]:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:2px}
+.audit-panel .app-players-pagination{margin:0}
+.audit-panel .app-players-page-count{display:grid;place-items:center;width:112px;min-width:112px;min-height:36px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.audit-panel .app-players-page-count .app-skeleton-bar{display:block;width:76px;height:10px;border-radius:4px;background:color-mix(in srgb,var(--muted) 22%,var(--surface))}
+@media(max-width:420px){.audit-panel .app-players-page-count{width:88px;min-width:0;white-space:normal}}
+.audit-id-dialog [data-audit-full-id]{margin:12px 0;overflow-wrap:anywhere;user-select:text}
+@media(max-width:1050px){.app-admin-view .audit-panel .audit-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.app-admin-view .audit-panel .audit-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
