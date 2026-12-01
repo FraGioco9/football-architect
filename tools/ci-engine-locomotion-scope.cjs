@@ -170,8 +170,8 @@ const approvedChanges=Object.freeze([
  [
   "tools/dev-standings-preview.mjs",
   "M",
-  "23e63b5c559314b8265b72af16f195c0b3fdf0da",
-  "84a09b48c8ce5279314af8015751824ba333e8e9"
+  "dc4239cb421b0a66f66110aa96e53b899ffa0b1e",
+  "bada9b598c60198c6c878b6092d6f1a25d967bee"
  ]
 ]);
 const validSha=s=>/^[a-f0-9]{40}$/.test(s??'');
