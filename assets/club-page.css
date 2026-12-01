@@ -924,3 +924,6 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
 /* S0-23: confirmed inaugural entrants retain a full-width identity row. */
 .club-competition-list .club-competition-entry[data-club-inaugural-entry="true"]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;row-gap:0}
 .club-competition-list .club-competition-entry[data-club-inaugural-entry="true"] .club-competition-identity{grid-column:1;grid-row:1}
+
+/* S0-24: preserve Roster navigation and count above the compact Stats notice. */
+.club-roster-preseason{text-align:center;padding:16px 0}

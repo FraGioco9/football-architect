@@ -244,7 +244,8 @@
   if(snapshot?.source!=='ready'||!knownRosterSort(key))return null;
   return sortedRosterPlayers(rosterScopedPlayers(snapshot,rosterSortScope(params)),key,rosterSortDirection(params)).map(p=>p.id);
  }
- function renderRoster(clubKey,lang,t,snapshot,search='',retainedOrder=null){
+ const rosterPreseasonCopy={en:'Statistics will be available once matches have been played.',de:'Statistiken sind verfügbar, sobald Spiele ausgetragen wurden.',es:'Las estadísticas estarán disponibles cuando se hayan disputado partidos.',fr:'Les statistiques seront disponibles lorsque des matchs auront été joués.',it:'Le statistiche saranno disponibili dopo che saranno state disputate delle partite.'};
+ function renderRoster(clubKey,lang,t,snapshot,search='',retainedOrder=null,confirmedPreseason=false){
   const w=rosterWords[lang],params=new URLSearchParams(search);
   const formatNumber=new Intl.NumberFormat(lang);
   const view=rosterView(params);
@@ -267,6 +268,13 @@
   // localized text; unknown/loading states still reserve the table first paint.
   if(ready&&snapshot.count===0&&mode!=='contracts')
    return '<section class="club-roster" aria-busy="false" data-roster-mode="empty"><p class="club-roster-empty" role="status">'+escape(w.empty)+'</p></section>';
+  // S0-24: never hide an actual squad or statistics on an unknown read.
+  const zeroStats=s=>s&&['appearances','starts','minutes','goals','ratedAppearances'].every(k=>s[k]===0)&&
+   ['subAppearances','assists','cleanSheets','yellowCards','redCards','mvpAwards','mvpCoveredAppearances'].every(k=>s[k]==null||s[k]===0)&&
+   s.averageRating===null&&s.goalsAssistsPer90===null;
+  const compactPreseason=mode==='stats'&&confirmedPreseason===true&&ready&&snapshot.count>0&&snapshot.season===0&&
+   Array.isArray(snapshot.competitions)&&snapshot.players.every(p=>zeroStats(p.stats)&&p.competitionStats&&
+    Object.values(p.competitionStats).every(s=>s===null||zeroStats(s)));
   const scope=rosterCompetition(params);
   const labels=mode==='attributes'
    ?['',w.name,w.positions,...attributeKeys.map(key=>attrNames[rosterAllAttributes.indexOf(key)])]
@@ -336,13 +344,14 @@
   if(mode==='attributes'){
    const options=Object.keys(rosterGroups).map((key,i)=>[key,w.groups[i]]);
    selector=fixtureUI.control('group',words[0],options.find(([key])=>key===group)[1],options,'club-roster');
-  }else if(mode==='stats'){
+  }else if(mode==='stats'&&!compactPreseason){
    const labels=fixtureUI.copy[lang];
    selector=fixtureUI.control('competition',labels.competition,scope==='all'?labels.all:words[scope==='international'?12:11],
     [['all',labels.all],['domestic',words[11]],['international',words[12]]],'club-roster');
   }
   return '<section class="club-roster" aria-busy="'+pending+'" data-roster-mode="'+mode+'">'+
    '<div class="club-roster-view-row"><nav class="app-competition-tabs app-players-tabs club-roster-tabs" role="tablist" aria-label="'+escape(t.roster)+'">'+viewTabs+'</nav>'+selector+'<span class="club-roster-count"><span aria-hidden="true" class="club-roster-count-width">99 '+w.many+'</span><span>'+count+'</span></span></div>'+
+   (compactPreseason?'<p class="app-competition-status club-roster-preseason" role="status">'+escape(rosterPreseasonCopy[lang])+'</p>':
    '<div class="app-players-table-scroll club-roster-table-scroll" role="region" aria-label="'+escape(t.roster)+'" tabindex="0"'+(pending?' aria-busy="true"':'')+'>'+
    '<table class="app-players-table club-roster-table" data-players-table-mode="'+mode+'" data-roster-group="'+group+'" aria-label="'+escape(t.roster)+'">'+
    columns+'<thead><tr>'+labels.map((label,i)=>{
@@ -354,9 +363,9 @@
      '<span class="app-players-sort-label">'+(i===0?'<span class="sr-only">'+escape(w.nationality)+'</span>':escape(label))+
      rosterSortChevron+'</span></button></th>';
    }).join('')+
-   '</tr></thead><tbody>'+body+'</tbody></table></div></section>';
+   '</tr></thead><tbody>'+body+'</tbody></table></div>')+'</section>';
  }
- function render(manifest,selected,language='en',search='',snapshot=null,activeSeason=null,historySnapshot=null,rosterSnapshot=null,currentWorldSeason=null,retainedRosterOrder=null,overviewProfileState='ready'){
+ function render(manifest,selected,language='en',search='',snapshot=null,activeSeason=null,historySnapshot=null,rosterSnapshot=null,currentWorldSeason=null,retainedRosterOrder=null,overviewProfileState='ready',confirmedRosterPreseason=false){
   const lang=Object.hasOwn(copies,language)?language:'en',t=copies[lang];
   const index=getIndex(manifest),c=index.clubs.get(selected.countryId+'-'+selected.clubId);
   if(!c)throw Error('Unknown club identity');
@@ -512,7 +521,7 @@
     '<section class="app-panel club-competition" aria-labelledby="club-competition-title"><h2 id="club-competition-title">'+escape(t.competition)+'</h2>'+
     effectiveCompetitionCard+'</section></div>';
   }else if(selected.view==='roster'){
-   content=renderRoster(clubKey,lang,t,rosterSnapshot,search,retainedRosterOrder);
+   content=renderRoster(clubKey,lang,t,rosterSnapshot,search,retainedRosterOrder,confirmedRosterPreseason);
   }else if(selected.view==='records'){
    content=recordsUI.render({selected,historySnapshot,language:lang,search,ordinal,index});
   }else if(selected.view==='history'){
