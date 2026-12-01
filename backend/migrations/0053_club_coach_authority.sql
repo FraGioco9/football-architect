@@ -368,7 +368,14 @@ WHEN NEW.kind='amended' AND NOT EXISTS(
  AND json_extract(NEW.payload_json,'$.previousSalaryBase')=c.annual_salary_base
  AND json_extract(NEW.payload_json,'$.annualSalaryBase')=i.annual_salary_base
  AND w.season_number=NEW.season AND w.day=NEW.day AND w.phase IN ('unstarted','active') AND w.day NOT IN (28,56)
- AND NOT EXISTS(SELECT 1 FROM club_coach_events s WHERE s.contract_id=c.id AND s.kind='payday_sealed'
-  AND NOT EXISTS(SELECT 1 FROM club_coach_verified_paydays v WHERE v.event_id=s.id))
 )
+BEGIN SELECT RAISE(ABORT,'invalid coach amendment evidence'); END;
+
+-- SQLite/D1 compiles all BEFORE INSERT trigger bodies even for other event
+-- kinds. Keep the consent and unpaid-seal checks in independent triggers so
+-- the expression tree remains below D1's depth limit. Both checks are
+-- mandatory on every amended event; neither can be bypassed.
+CREATE TRIGGER club_coach_amendment_payday_guard BEFORE INSERT ON club_coach_events
+WHEN NEW.kind='amended' AND EXISTS(SELECT 1 FROM club_coach_events s WHERE s.contract_id=NEW.contract_id AND s.kind='payday_sealed'
+ AND NOT EXISTS(SELECT 1 FROM club_coach_verified_paydays v WHERE v.event_id=s.id))
 BEGIN SELECT RAISE(ABORT,'invalid coach amendment evidence'); END;

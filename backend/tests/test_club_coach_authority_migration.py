@@ -173,5 +173,16 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         self.db.execute("UPDATE club_coach_contracts SET version=3,annual_salary_base=150")
         self.assertEqual(self.db.execute("SELECT annual_salary_base,end_season,renewal_disabled_at FROM club_coach_contracts").fetchone(),(150,2,102))
 
+    def test_event_insert_with_d1_expression_depth_limit(self):
+        # D1 caps expression trees at 100. Even an ordinary invitation event
+        # must compile all BEFORE INSERT triggers without reaching that limit.
+        self.db.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 100)
+        self.invite()
+        self.db.execute("""INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('invite','invite',?,'IT-1',?,'president','invited',?,0,0,100,'{}')""",
+          ('a'*64,INV,GEN))
+        self.assertEqual(self.db.execute("SELECT kind FROM club_coach_events").fetchone(),('invited',))
+
 if __name__ == '__main__':
     unittest.main()
