@@ -76,13 +76,13 @@ test('QA-11: loading-shell Stats selection survives hydration and season changes
   const mounted=r.api.mount(r.panel,context(id));
   assert.equal(r.panel.dataset.faStatsSelectedView,'players');
   assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
-  r.panel.emit('fa:stats-shell-selection',{detail:'teams'});
+  r.panel.emit('fc:stats-shell-selection',{detail:'teams'});
   assert.equal(r.panel.dataset.faStatsSelectedView,'teams');
   assert.equal(byClass(r,'fa-dev-stats-team-card').length,7);
   const ready=supplied(id,id==='IT-1'?16:24);ready.revision=2;mounted.update(ready);
   assert.equal(r.panel.dataset.faStatsSelectedView,'teams');
   assert.equal(byClass(r,'fa-dev-stats-top').length,7);
-  r.panel.emit('fa:stats-shell-selection',{detail:'players'});
+  r.panel.emit('fc:stats-shell-selection',{detail:'players'});
   assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
   mounted.update({...ready,revision:3,selectedSeason:2,seasonData:null});
   assert.equal(r.panel.dataset.faStatsSelectedView,'players');

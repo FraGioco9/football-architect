@@ -68,7 +68,7 @@ export function viewSkeletonFirstPaint(view){
      window.faAppRenderLanguage?.();
     }
     if(focus)panel.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
-    panel.dispatchEvent(new CustomEvent('fa:stats-shell-selection',{detail:value}));
+    panel.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));
    };
    panel.addEventListener('click',event=>{const button=selected(event);if(button)select(button.dataset.statsView,true);});
    panel.addEventListener('keydown',event=>{

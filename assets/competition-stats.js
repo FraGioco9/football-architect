@@ -251,7 +251,7 @@
     if(!views.some(([id])=>id===event.detail)||event.detail===view)return;
     removeDialog(false);view=event.detail;render();
    };
-   panel.addEventListener('fa:stats-shell-selection',onShellSelection);
+   panel.addEventListener('fc:stats-shell-selection',onShellSelection);
    views.forEach(([id,key,label],index)=>{
    const button=localized('button',key,label,'language-trigger');button.type='button';button.dataset.statsView=id;
    const select=focus=>{removeDialog(false);view=id;render();if(focus)button.focus()};
@@ -280,7 +280,7 @@
     panel.dataset.faContentRevision=String(next.revision??'');
     render();if(hadDialog)navButtons[views.findIndex(item=>item[0]===view)].focus();return true;
    },
-   destroy(){if(destroyed)return;destroyed=true;languageObserver?.disconnect();panel.removeEventListener('fa:stats-shell-selection',onShellSelection);removeDialog(false);root.remove();mounted.delete(panel)}
+   destroy(){if(destroyed)return;destroyed=true;languageObserver?.disconnect();panel.removeEventListener('fc:stats-shell-selection',onShellSelection);removeDialog(false);root.remove();mounted.delete(panel)}
   });
   mounted.set(panel,api);api.update(initial);return api;
  }

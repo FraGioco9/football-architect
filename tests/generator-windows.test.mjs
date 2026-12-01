@@ -109,3 +109,23 @@ test('CRLF serialized bootstraps check and generate canonical LF pages without h
   assert.throws(()=>run('--check'),error=>/Generated output differs from checked-in file: calendar\/index.html/.test(String(error.stderr)),'Real generated content drift must still fail');
  }finally{rmSync(fixture,{recursive:true,force:true})}
 });
+
+
+test('BRC-02 canonical template tokens and serialized Stats event share the FC namespace',()=>{
+ const template=readFileSync(join(root,'templates/app-page.html'),'utf8');
+ const app=readFileSync(join(root,'tools/generate-app-pages.mjs'),'utf8');
+ const club=readFileSync(join(root,'tools/generate-club-pages.mjs'),'utf8');
+ const tokens=[...new Set(template.match(/@@FC_[A-Z0-9_]+@@/g)||[])];
+ assert.equal(tokens.length,10);
+ for(const token of tokens)assert.ok(app.includes(token),token);
+ assert.ok(club.includes('@@FC_WORLD_SECTION@@'));
+ for(const source of [template,app,club])assert.doesNotMatch(source,/@@FA_[A-Z0-9_]+@@/);
+ const live=readFileSync(join(root,'assets/competition-stats.js'),'utf8');
+ assert.match(live,/fc:stats-shell-selection/);
+ assert.doesNotMatch(live,/fa:stats-shell-selection/);
+ for(const directory of readdirSync(join(root,'competitions'),{withFileTypes:true}).filter(entry=>entry.isDirectory())){
+  const html=readFileSync(join(root,'competitions',directory.name,'index.html'),'utf8');
+  assert.doesNotMatch(html,/fa:stats-shell-selection/);
+  assert.equal((html.match(/fc:stats-shell-selection/g)||[]).length,3,directory.name);
+ }
+});
