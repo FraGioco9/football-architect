@@ -367,8 +367,22 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   }
  }else if(ahead<.34){
   along=-.42;offset=side*radius;
+  // Once lateral clearance is established, intercept the moving ball's
+  // receiving quarter rather than following a waypoint at its speed.
+  // The prediction is the same bounded horizon as the trailing stage.
+  // Keep the side lane until the runner is actually ahead of the ball.
+  if(trackIncomingLane){
+   const rollAway=Math.max(0,-(velocity.x*unit.x+velocity.y*unit.y));
+   along-=Math.min(.85,rollAway*.25);
+   if(ahead>=.22&&-side*lateral>=.20)offset=side*.12;
+  }
  }else{
   along=-.42;offset=0;
+  if(trackIncomingLane){
+   const rollAway=Math.max(0,-(velocity.x*unit.x+velocity.y*unit.y));
+   along-=Math.min(.85,rollAway*.25);
+   offset=side*.12;
+  }
   // A slow incoming sphere needs a settled receiving boot, not a
   // sideways lunge. Brake lateral momentum at the inner quarter
   // before making the final physical approach; keep the same rear
