@@ -16,7 +16,15 @@ test('#579 History is contracts-only in generated public page; preview disabled'
  assert.equal((html.match(/class="app-player-history-row app-player-history-loading"/g)||[]).length,2);
  assert.match(html,/data-player-contract-rows/);
  assert.doesNotMatch(html,/data-player-contracts-title|>Signed contracts<\/h2>/);
- assert.match(html,/data-player-contract-heading="3">Signed on/);
+ assert.match(html,/data-player-contract-heading="2">Start season/);
+ assert.match(html,/data-player-contract-heading="3">Expiry season/);
+ assert.match(html,/data-player-contract-heading="5">Signed on/);
+ const loading=[...html.matchAll(/<tr class="app-player-history-row app-player-history-loading"[^>]*>(.*?)<\/tr>/g)];
+ for(const [,row] of loading){
+  assert.equal((row.match(/<(?:th|td)(?:\s|>)/g)||[]).length,6);
+  assert.equal((row.match(/class="app-player-contracts-season"/g)||[]).length,2);
+  assert.equal((row.match(/width:24px;height:12px/g)||[]).length,2);
+ }
  assert.doesNotMatch(html,/data-player-history-(?:rows|title|heading|description|current)/);
  assert.doesNotMatch(html,/data-detail-view="history"[^>]*disabled/);
  const preview=renderPlayerDetailPage(read('admin/players/preview/index.html'),'preview');
@@ -38,7 +46,7 @@ test('#579 History controller receives contract source, not Stats; failures clea
  assert.match(history,/\[data-player-contract-note\]/);
  assert.match(history,/\[data-player-contract-rows\]/);
  assert.match(js,/import\('\/assets\/player-history\.mjs'\)/);
- for(const locale of ['en','de','es','fr','it'])assert.equal(historyWords[locale].contractHead.length,4);
+ for(const locale of ['en','de','es','fr','it'])assert.equal(historyWords[locale].contractHead.length,6);
 });
 
 test('#579 History module ships in the published artifact',()=>{
@@ -49,10 +57,16 @@ test('#579 History module ships in the published artifact',()=>{
 
 test('#579 signed events reject fabricated date, invalid duration and invalid club',()=>{
  const payload={schemaVersion:1,playerId:12,status:'available',contracts:[
-  {id:2,clubKey:'IT-2',durationSeasons:3,signedAt:'2026-11-23T19:24:00.000Z'},
-  {id:1,clubKey:'IT-1',durationSeasons:1,signedAt:'2026-11-22T16:00:00.000Z'}
+  {id:2,clubKey:'IT-2',startSeason:10,expirySeason:12,durationSeasons:3,signedAt:'2026-11-23T19:24:00.000Z'},
+  {id:1,clubKey:'IT-1',startSeason:1,expirySeason:1,durationSeasons:1,signedAt:'2026-11-22T16:00:00.000Z'}
  ]};
  assert.deepEqual(projectPlayerSignedContracts(payload).contracts.map(x=>x.id),[2,1]);
+ assert.deepEqual(projectPlayerSignedContracts(payload).contracts.map(x=>[x.startSeason,x.expirySeason]),[[10,12],[1,1]]);
+ for(const change of [{startSeason:0},{expirySeason:9},{expirySeason:13},{expirySeason:undefined}]){
+  assert.throws(()=>projectPlayerSignedContracts({...payload,contracts:[{...payload.contracts[0],...change}]}));
+ }
+ const {startSeason,expirySeason,...legacy}=payload.contracts[0];
+ assert.deepEqual(projectPlayerSignedContracts({...payload,contracts:[legacy]}).contracts.map(x=>[x.startSeason,x.expirySeason]),[[null,null]]);
  assert.deepEqual(projectPlayerSignedContracts({...payload,status:'empty',contracts:[]}),
   {status:'empty',contracts:[]});
  assert.deepEqual(projectPlayerSignedContracts({...payload,status:'not_supported',contracts:[]}),
@@ -67,7 +81,7 @@ test('#579 signed events reject fabricated date, invalid duration and invalid cl
 
 test('#579 contract-only History controller renders the unsupported state without Stats API',async()=>{
  const node=()=>({textContent:'',hidden:true,children:[],replaceChildren(...children){this.children=children;},setAttribute(){}});
- const headings=Array.from({length:4},node),rows=node(),note=node(),attrs={};
+ const headings=Array.from({length:6},node),rows=node(),note=node(),attrs={};
  const host={
   querySelector(selector){return {'[data-player-contract-rows]':rows,'[data-player-contract-note]':note}[selector]??null;},
   querySelectorAll(selector){return selector==='[data-player-contract-heading]'?headings:[];},
@@ -81,7 +95,7 @@ test('#579 contract-only History controller renders the unsupported state withou
  assert.match(note.textContent,/firma dei contratti non è ancora disponibile/);
  assert.equal(note.hidden,false);
  assert.deepEqual(rows.children,[]);
- assert.equal(headings[3].textContent,'Data della firma');
+ assert.equal(headings[5].textContent,'Data della firma');
 });
 
 test('#579 failed or missing profile settles History without a contracts request',()=>{

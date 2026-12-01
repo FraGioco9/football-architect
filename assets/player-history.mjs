@@ -4,6 +4,8 @@ export const historyWords={
   "contractHead": [
    "Event",
    "Club",
+   "Start season",
+   "Expiry season",
    "Duration",
    "Signed on"
   ],
@@ -18,6 +20,8 @@ export const historyWords={
   "contractHead": [
    "Ereignis",
    "Verein",
+   "Beginnsaison",
+   "Ablaufsaison",
    "Laufzeit",
    "Unterzeichnet am"
   ],
@@ -32,6 +36,8 @@ export const historyWords={
   "contractHead": [
    "Evento",
    "Club",
+   "Temporada inicial",
+   "Temporada de vencimiento",
    "Duración",
    "Fecha de firma"
   ],
@@ -46,6 +52,8 @@ export const historyWords={
   "contractHead": [
    "Événement",
    "Club",
+   "Saison de début",
+   "Saison d’expiration",
    "Durée",
    "Date de signature"
   ],
@@ -60,6 +68,8 @@ export const historyWords={
   "contractHead": [
    "Evento",
    "Club",
+   "Stagione iniziale",
+   "Stagione di scadenza",
    "Durata",
    "Data della firma"
   ],
@@ -88,8 +98,14 @@ export function projectPlayerSignedContracts(payload){
    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(record.signedAt)||
    !Number.isFinite(signed.getTime())||signed.toISOString()!==record.signedAt)
    throw TypeError('Invalid signed contract event');
+  // A pre-upgrade Worker may omit both additive fields. Never guess a season from the signature.
+  const legacy=record.startSeason===undefined&&record.expirySeason===undefined;
+  if(!legacy&&(!Number.isSafeInteger(record.startSeason)||record.startSeason<1||
+   !Number.isSafeInteger(record.expirySeason)||record.expirySeason-record.startSeason+1!==record.durationSeasons))
+   throw TypeError('Invalid signed contract seasons');
   seen.add(record.id);
-  return {id:record.id,clubKey:record.clubKey,durationSeasons:record.durationSeasons,signedAt:record.signedAt};
+  return {id:record.id,clubKey:record.clubKey,startSeason:legacy?null:record.startSeason,
+   expirySeason:legacy?null:record.expirySeason,durationSeasons:record.durationSeasons,signedAt:record.signedAt};
  }).sort((a,b)=>b.signedAt.localeCompare(a.signedAt)||b.id-a.id);
  return {status:payload.status,contracts};
 }
@@ -100,7 +116,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   throw TypeError('Invalid Player History view');
  const rows=host.querySelector('[data-player-contract-rows]'),note=host.querySelector('[data-player-contract-note]');
  const headings=[...host.querySelectorAll('[data-player-contract-heading]')];
- if(!rows||!note||headings.length!==4)throw TypeError('Missing contract History structure');
+ if(!rows||!note||headings.length!==6)throw TypeError('Missing contract History structure');
  let state='loading',model=null,reading=null;
  const words=()=>historyWords[locale()]||historyWords.en;
  function clubLink(key){
@@ -135,11 +151,13 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
     img.addEventListener('error',()=>img.remove(),{once:true});crest.append(img);
    }
    identity.append(crest,clubLink(contract.clubKey));club.append(identity);
+   const start=el('td',contract.startSeason===null?'—':String(contract.startSeason),'app-player-contracts-season');
+   const expiry=el('td',contract.expirySeason===null?'—':String(contract.expirySeason),'app-player-contracts-season');
    const duration=el('td',String(contract.durationSeasons)+' '+(contract.durationSeasons===1?w.durationSingular:w.durationPlural));
    const date=el('td','','app-player-contracts-date'),time=el('time',
     new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(contract.signedAt)));
    time.dateTime=contract.signedAt;date.append(time);
-   row.append(event,club,duration,date);output.push(row);
+   row.append(event,club,start,expiry,duration,date);output.push(row);
   }
   rows.replaceChildren(...output);note.textContent='';note.hidden=true;
  }
