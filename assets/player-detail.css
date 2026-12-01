@@ -36,7 +36,7 @@
 .app-player-detail-back:hover{text-decoration:underline;text-underline-offset:3px}
 .app-player-detail-back:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .app-player-detail-tabs{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;min-width:0;margin-top:12px;padding-bottom:4px}
-.app-player-detail-tabs .app-competition-tab{flex:0 0 84px;width:84px;min-width:84px;max-width:84px;white-space:nowrap}
+.app-player-detail-tabs .app-competition-tab{flex:0 0 var(--fa-tab-width-regular);width:var(--fa-tab-width-regular);min-width:var(--fa-tab-width-regular);max-width:var(--fa-tab-width-regular);white-space:nowrap}
 .app-player-detail-tabs .app-competition-tab.is-active{background:var(--surface-raised);color:var(--text)}
 .app-player-detail-tabs .app-competition-tab:disabled{opacity:.5;cursor:default}
 .app-player-detail-tabs .app-competition-tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -123,7 +123,8 @@ html:not([data-player-detail-view="stats"]) .app-player-detail-stats{display:non
  .app-player-detail-club-loading{gap:6px;min-height:80px}
  .app-player-detail-club-name-skeleton{width:92px;height:14px}
  .app-player-detail-back{grid-column:2;grid-row:3;margin-left:0;align-self:start;justify-self:start}
- .app-player-detail-tabs .app-competition-tab{flex:0 0 78px;width:78px;min-width:78px;max-width:78px;font-size:clamp(10px,2.55vw,11px)}
+ /* Compact mobile tabs keep complete localized labels, including Progression. */
+ .app-player-detail-tabs .app-competition-tab{flex:0 0 auto;width:max-content;min-width:68px;max-width:none;padding-inline:10px;overflow:visible;text-overflow:clip;font-size:clamp(10px,2.55vw,11px)}
 }
 @media(max-width:460px){.app-player-detail-attribute-columns{grid-template-columns:minmax(0,1fr)}.app-player-detail-info-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.app-player-detail-tabs .app-competition-tab,.app-player-detail-marker-ring{transition:none!important}}
