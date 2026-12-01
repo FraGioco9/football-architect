@@ -56,7 +56,7 @@ export function mountClubFixtures({host,manifest}){
   history.pushState(null,'',url.pathname+url.search+url.hash);
   if(key==='competition'){paint();return;}
   previewSelection=null;lastKey=null;normalizeLocation();
-  const nextSelection=identity();previewSelection=nextSelection;window.dispatchEvent(new Event('fa:club-fixtures-selection'));refresh();
+  const nextSelection=identity();previewSelection=nextSelection;window.dispatchEvent(new Event('fc:club-fixtures-selection'));refresh();
  };
  function paint(){
   if(route()?.view!=='fixtures')return;
@@ -182,7 +182,7 @@ export function mountClubFixtures({host,manifest}){
  }
  state?.subscribe(refresh);
  for(const name of ['fa:source-change','fa:dev-world-day-change','fa:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();});
- window.addEventListener('fa:club-fixtures-preview',()=>{lastKey=null;refresh();});
+ window.addEventListener('fc:club-fixtures-preview',()=>{lastKey=null;refresh();});
  window.addEventListener('pagehide',()=>{abort?.abort();epoch++;cache.clear();hideTip();lastKey=null;});
  window.addEventListener('pageshow',()=>refresh());
  // Filter-only Back/Forward keeps the verified season/world identity.
@@ -215,7 +215,7 @@ export function mountClubFixtures({host,manifest}){
   // request Fixtures again, or DEV's shared History publication loops forever.
   if(route()?.view!=='fixtures'){previewSelection=null;hideTip();return;}
   const selection=identity();
-  if(selection!==previewSelection){previewSelection=selection;window.dispatchEvent(new Event('fa:club-fixtures-selection'));}
+  if(selection!==previewSelection){previewSelection=selection;window.dispatchEvent(new Event('fc:club-fixtures-selection'));}
   refresh();
  }};
 }

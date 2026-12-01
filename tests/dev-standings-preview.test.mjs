@@ -900,9 +900,19 @@ test("CLUB-HISTORY-09: protected DEV History uses real preview match totals for 
  assert.throws(()=>createPreviewClubHistory(division,id,{season:5,matchdays:0}),/Invalid DEV/);
  const devClient=read("tools/dev-competition-stats-client.mjs").toString();
  const publicClient=read("assets/club-page.js").toString();
- assert.match(devClient,/fa:club-history-preview/,'the protected DEV client publishes this History view');
- assert.match(publicClient,/fa:club-history-preview/,'the public Club shell receives only validated protected preview messages');
+ assert.match(devClient,/fc:club-history-preview/,'the protected DEV client publishes this History view');
+ assert.match(publicClient,/fc:club-history-preview/,'the public Club shell receives only validated protected preview messages');
  assert.doesNotMatch(publicClient,/__f[ac]_dev__/,'public Club controller cannot import protected Debug files');
+ const fixturesClient=read("assets/club-fixtures-controller.mjs").toString();
+ for(const name of ['competition-summary','history-preview']){
+  assert.ok(devClient.includes('fc:club-'+name));
+  assert.ok(publicClient.includes('fc:club-'+name));
+ }
+ for(const name of ['fixtures-preview','fixtures-selection']){
+  assert.ok(devClient.includes('fc:club-'+name));
+  assert.ok(fixturesClient.includes('fc:club-'+name));
+ }
+ for(const client of [devClient,publicClient,fixturesClient])assert.doesNotMatch(client,/fa:club-(competition-summary|fixtures-selection|fixtures-preview|history-preview)\b/);
 });
 
 

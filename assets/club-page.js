@@ -433,7 +433,7 @@
    }
   };
   // Isolated protected DEV summaries never override an authoritative snapshot.
-  window.addEventListener('fa:club-competition-summary',event=>{
+  window.addEventListener('fc:club-competition-summary',event=>{
    if(window.faDebugEnabled!==true||!window.faDevPreviewMode&&window.faWorldState?.get?.().source==='authoritative')return;
    const incoming=event.detail;
    if(incoming?.schemaVersion===1){
@@ -742,7 +742,7 @@
       value.provenance.sourceRef==='dev-fictional-preview'&&value.provenance.approved===false&&
       ['empty','complete'].includes(value.coverage)&&Array.isArray(value.seasons);
     };
-    window.addEventListener('fa:club-history-preview',event=>{
+    window.addEventListener('fc:club-history-preview',event=>{
      if(state.get().source!=='dev'||window.faDevPreviewMode!==true||window.faDebugEnabled!==true)return;
      if(devHistory(event.detail))publish(event.detail);
      else if(event.detail===null)publish({source:'unavailable'});
