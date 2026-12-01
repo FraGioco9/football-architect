@@ -61,11 +61,11 @@ test('public pages reuse the Admin permission snapshot across full route navigat
 test('public sidebar cannot treat malformed cached values as Admin authorization',()=>{
  const require=createRequire(import.meta.url);
  const {publicPermissionsCache}=require('../assets/profile-navigation.js');
- const data=new Map([['fa:admin:permissions:v1',JSON.stringify({version:1,permissions:['<script>']})]]);
+ const data=new Map([['fc:admin:permissions:v1',JSON.stringify({version:1,permissions:['<script>']})]]);
  const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
  const cache=publicPermissionsCache({sessionStorage:storage,performance:{getEntriesByType:()=>[{type:'navigate'}]}});
  assert.equal(cache.read(),null);
- assert.equal(data.has('fa:admin:permissions:v1'),false);
+ assert.equal(data.has('fc:admin:permissions:v1'),false);
  const nav=readFileSync(new URL('../assets/profile-navigation.js',import.meta.url),'utf8');
  assert.doesNotMatch(nav,/pageshow[^\n]*check\(/);
 });
@@ -75,12 +75,12 @@ test('anonymous Profile navigation avoids redundant 401 requests on Login',()=>{
  const login=readFileSync(new URL('../assets/account-login.js',import.meta.url),'utf8');
  const profile=readFileSync(new URL('../assets/account-settings.js',import.meta.url),'utf8');
  assert.match(nav,/else if\(accountPage\)[\s\S]*?const cached=permissionsCache\.read\(\);[\s\S]*?if\(cached!==null\)show\(canAccessAdmin\(cached\)\);else paint\(\)/);
- assert.match(nav,/fa:player:anonymous:v1/);
- assert.match(nav,/fa:player:skip-login-session-probe:v1/);
+ assert.match(nav,/fc:player:anonymous:v1/);
+ assert.match(nav,/fc:player:skip-login-session-probe:v1/);
  assert.match(login,/const skip=window\.sessionStorage\.getItem\(key\)==='1'/);
  assert.match(login,/if\(skip\)return/);
- assert.match(login,/fa:player:anonymous:v1/);
- assert.match(profile,/window\.sessionStorage\.setItem\('fa:player:skip-login-session-probe:v1','1'\)/);
+ assert.match(login,/fc:player:anonymous:v1/);
+ assert.match(profile,/window\.sessionStorage\.setItem\('fc:player:skip-login-session-probe:v1','1'\)/);
 });
 
 test('public permissions navigation releases unused 401/503 response bodies without changing authorization',async()=>{
@@ -116,7 +116,7 @@ test('Admin first-paint UI hint is separate from API authorization',()=>{
  const players=readFileSync(new URL('../assets/admin-players.js',import.meta.url),'utf8');
  const calendar=readFileSync(new URL('../assets/admin-settings.js',import.meta.url),'utf8');
  assert.match(boot,/prepaintAdmin\(\)/);
- assert.match(boot,/fa:admin:nav-visible:v1/);
+ assert.match(boot,/fc:admin:nav-visible:v1/);
  assert.match(boot,/p\.includes\('admin\.access'\).*p\.includes\('admin\.world\.read'\)/s);
  assert.match(nav,/doc\.getElementById\('app-nav-admin'\)/);
  assert.doesNotMatch(nav,/const ticket=\+\+request;show\(false\)/);

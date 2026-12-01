@@ -96,7 +96,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    if(authorized)
     await page.locator('#app-nav-admin').waitFor({state:'attached',timeout:10000});
    else
-    await page.waitForFunction(()=>sessionStorage.getItem('fa:player:anonymous:v1')==='1');
+    await page.waitForFunction(()=>sessionStorage.getItem('fc:player:anonymous:v1')==='1');
    await document('/settings','settings-same-tab',0);
    if(!authorized){
     stage='settings-local-actions';

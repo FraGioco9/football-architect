@@ -116,15 +116,16 @@ ui.bind(value=>{
 const status=document.getElementById('status'),protectedPanel=document.getElementById('protected'),login=document.getElementById('login-link');
 let csrf='';
 const post=async(path,body)=>{const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Accept-Language':ui.language},body:JSON.stringify(body)});const result=await r.json().catch(()=>null);if(!r.ok)throw {status:r.status,code:result?.error?.code};return result};
-const accountEntryKey='fa:player:account-entry:v1';
+const accountEntryKey='fc:player:account-entry:v1';
 let fromNavigation=false;
 try{fromNavigation=sessionStorage.getItem(accountEntryKey)==='1';sessionStorage.removeItem(accountEntryKey)}catch{/* storage disabled */}
 function redirectToLogin(preserveReturn=false){
  try{
-  window.sessionStorage.removeItem('fa:admin:permissions:v1');
-   window.sessionStorage.removeItem('fa:admin:nav-visible:v1');
-  window.sessionStorage.setItem('fa:player:anonymous:v1','1');
-  window.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1');
+  window.sessionStorage.removeItem('fc:admin:permissions:v1');
+  for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1','fa:player:account-entry:v1'])window.sessionStorage.removeItem(key);
+   window.sessionStorage.removeItem('fc:admin:nav-visible:v1');
+  window.sessionStorage.setItem('fc:player:anonymous:v1','1');
+  window.sessionStorage.setItem('fc:player:skip-login-session-probe:v1','1');
  }catch{/* storage disabled */}
  if(!preserveReturn)window.faLoginReturn.remember();
  const target=new URL('/account/login',location.origin);if(['de','es','fr','it'].includes(ui.language))target.searchParams.set('lang',ui.language);

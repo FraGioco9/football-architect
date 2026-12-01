@@ -16,9 +16,10 @@
  // per-tab validated UI snapshot. No sensitive credentials are cached.
  function publicPermissionsCache(win){
   if(win.faAdminPermissionsCache?.create)return win.faAdminPermissionsCache.create(win);
-  const KEY='fa:admin:permissions:v1',ANON='fa:player:anonymous:v1';
+  const KEY='fc:admin:permissions:v1',ANON='fc:player:anonymous:v1';
   let storage=null;
   try{storage=win.sessionStorage}catch{/* unavailable */}
+  for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1','fa:player:account-entry:v1']){try{storage?.removeItem(key)}catch{}}
   const clear=()=>{try{storage?.removeItem(KEY)}catch{/* no storage */}};
   try{
    const kind=win.performance?.getEntriesByType?.('navigation')?.[0]?.type;
@@ -48,7 +49,7 @@
   const onAdmin=/^\/admin(?:\/(?:calendar|contracts|licenses|rewards|economy|reset|players(?:\/preview(?:\/player)?)?))?$/.test(win.location.pathname.replace(/\/+$/,''));
   const permissionsCache=publicPermissionsCache(win);
   const accountPage=/^\/account(?:\/|$)/.test(win.location.pathname);
-  const navHint='fa:admin:nav-visible:v1';
+  const navHint='fc:admin:nav-visible:v1';
   let entry=doc.getElementById('app-nav-admin'),request=0;
   const remember=allowed=>{try{if(allowed)win.sessionStorage.setItem(navHint,'1');else win.sessionStorage.removeItem(navHint)}catch{/* hint only */}};
   function paint(){
@@ -69,7 +70,7 @@
    }
    paint();
   }
-  const anonymousHint=()=>{try{return win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{return false}};
+  const anonymousHint=()=>{try{return win.sessionStorage.getItem('fc:player:anonymous:v1')==='1'}catch{return false}};
   async function check(){
    const ticket=++request,previousAnonymous=anonymousHint();
    // Leave the first-paint link stable during a pending permission recheck.
@@ -85,13 +86,13 @@
      void response.body.cancel().catch(()=>{});
     if(ticket!==request)return;
     if(response.ok&&Array.isArray(value?.permissions)){
-     try{win.sessionStorage.removeItem('fa:player:anonymous:v1')}catch{}
+     try{win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}
      permissionsCache.write(value.permissions);
      show(canAccessAdmin(value.permissions));
     }else if(response.status===401||response.status===403){
      if(response.status===401){
       permissionsCache.write([]);
-      try{win.sessionStorage.setItem('fa:player:anonymous:v1','1')}catch{/* storage disabled */}
+      try{win.sessionStorage.setItem('fc:player:anonymous:v1','1')}catch{/* storage disabled */}
      }else permissionsCache.clear();
      show(false);
     }
@@ -134,7 +135,7 @@
    if(destination.origin!==win.location.origin)return;
    event.preventDefault();if(pending)return;
    let confirmedAnonymous=false;
-   try{confirmedAnonymous=win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{/* no storage */}
+   try{confirmedAnonymous=win.sessionStorage.getItem('fc:player:anonymous:v1')==='1'}catch{/* no storage */}
    const signIn=link.dataset.shellIdentity==='signin'||confirmedAnonymous||destination.pathname==='/account/login';
    const target=profileDestination(!signIn,destination.href,win.document.documentElement.lang);
    // Clicking the current account/login destination is a no-op, not a reload.
@@ -146,11 +147,11 @@
    win.faLoginReturn?.remember();
    try{
     if(signIn){
-     win.sessionStorage.removeItem('fa:player:account-entry:v1');
-     if(confirmedAnonymous)win.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1');
+     win.sessionStorage.removeItem('fc:player:account-entry:v1');
+     if(confirmedAnonymous)win.sessionStorage.setItem('fc:player:skip-login-session-probe:v1','1');
     }else{
-     win.sessionStorage.removeItem('fa:player:skip-login-session-probe:v1');
-     win.sessionStorage.setItem('fa:player:account-entry:v1','1');
+     win.sessionStorage.removeItem('fc:player:skip-login-session-probe:v1');
+     win.sessionStorage.setItem('fc:player:account-entry:v1','1');
     }
    }catch{/* no storage */}
    try{win.location.assign(target)}catch{release()}

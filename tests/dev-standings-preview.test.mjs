@@ -904,3 +904,16 @@ test("CLUB-HISTORY-09: protected DEV History uses real preview match totals for 
  assert.match(publicClient,/fa:club-history-preview/,'the public Club shell receives only validated protected preview messages');
  assert.doesNotMatch(publicClient,/__fa_dev__/,'public Club controller cannot import protected Debug files');
 });
+
+
+test("DEV widget storage migration preserves valid state and canonical precedence",async()=>{
+ const {readDebugWidgetState}=await import("../tools/dev-debug-widget.mjs");
+ const key="football-conductor:dev-debug-widget-position",old="football-architect:dev-debug-widget-position",valid=v=>Number.isFinite(v?.x)&&Number.isFinite(v?.y);
+ const data=new Map([[old,'{"x":12,"y":34}']]);
+ const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:12,y:34});assert.equal(data.has(old),false);assert.equal(data.get(key),'{"x":12,"y":34}');
+ data.set(old,'{"x":99,"y":99}');assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:12,y:34});
+ data.set(key,'invalid');assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:99,y:99});assert.equal(data.has(old),false);
+ data.delete(key);data.set(old,'{"x":4,"y":5}');assert.deepEqual(readDebugWidgetState({...storage,setItem(){throw Error("denied")}},key,valid),{x:4,y:5});assert.equal(data.has(old),true);
+ data.set(old,'{"x":"bad","y":5}');assert.equal(readDebugWidgetState(storage,key,valid),null);
+});

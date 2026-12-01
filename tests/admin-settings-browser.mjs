@@ -946,7 +946,7 @@ try{
    await page.goto('http://app.localhost:2000/dashboard');
    await page.locator('#shell-menu').click();
    await page.locator('#app-nav-admin').waitFor({state:'visible'});
-   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fa:admin:nav-visible:v1')),'1');
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fc:admin:nav-visible:v1')),'1');
    for(const path of ['/clubs','/players','/matches','/account/login']){
     await page.goto('http://app.localhost:2000'+path,{waitUntil:'domcontentloaded'});
     await page.locator('#shell-menu').click();
@@ -964,7 +964,7 @@ try{
    assert.equal(await page.locator('#app-nav-admin').isVisible(),true,'Pending fresh check must not flash away Admin');
    hold=false;release();
    await page.waitForFunction(()=>!document.getElementById('app-nav-admin'));
-   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fa:admin:nav-visible:v1')),null);
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fc:admin:nav-visible:v1')),null);
    await page.goto('http://app.localhost:2000/settings');
    assert.equal(await page.locator('#app-nav-admin').count(),0,'Revoked menu stays absent');
    assert.ok(permissionReads>=2);

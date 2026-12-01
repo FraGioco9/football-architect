@@ -280,7 +280,7 @@ try{
  // during the transition. No interim Account label, icon or extra navigation.
  const guest=await browser.newContext({viewport:{width:390,height:844}});
  try{
-  await guest.addInitScript(()=>sessionStorage.setItem('fa:player:anonymous:v1','1'));
+  await guest.addInitScript(()=>sessionStorage.setItem('fc:player:anonymous:v1','1'));
   const page=await guest.newPage(),visited=[];let sessionProbes=0,releaseLogin,loginRequested;
   const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
   await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
@@ -304,7 +304,7 @@ try{
   // controller. Unrelated world requests need not become globally idle.
   await page.waitForFunction(()=>document.readyState==='complete'&&
    document.documentElement.dataset.accountReady==='true'&&
-   sessionStorage.getItem('fa:player:skip-login-session-probe:v1')===null);
+   sessionStorage.getItem('fc:player:skip-login-session-probe:v1')===null);
   assert.equal(sessionProbes,0,'Confirmed guest must not reissue the session GET on Login');
   await page.locator('#app-nav-profile').click();
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));

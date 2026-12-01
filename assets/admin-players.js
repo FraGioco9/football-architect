@@ -443,7 +443,7 @@
   function rememberAnonymous(anonymous){
    let changed=false;
    try{
-    const key='fa:player:anonymous:v1',before=win.sessionStorage.getItem(key)==='1';
+    const key='fc:player:anonymous:v1',before=win.sessionStorage.getItem(key)==='1';
     if(anonymous)win.sessionStorage.setItem(key,'1');else win.sessionStorage.removeItem(key);
     changed=before!==anonymous;
    }catch{/* storage unavailable */}

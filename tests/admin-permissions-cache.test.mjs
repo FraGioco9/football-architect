@@ -35,3 +35,10 @@ test('disabled storage fails closed and cannot break Admin pages',()=>{
  const win={performance:{getEntriesByType:()=>[{type:'navigate'}]},get sessionStorage(){throw Error('denied')}};
  const c=create(win);assert.equal(c.read(),null);assert.equal(c.write(['admin.access']),false);assert.doesNotThrow(()=>c.clear());
 });
+
+
+test('legacy branded permissions cache is discarded and does not authorize or populate the new cache',()=>{
+ const s=storage();s.setItem('fa:admin:permissions:v1',JSON.stringify({version:1,permissions:['admin.access','admin.world.read']}));
+ const c=create(page(s));assert.equal(c.read(),null);assert.equal(s.getItem('fa:admin:permissions:v1'),null);assert.equal(s.getItem(KEY),null);
+ assert.equal(KEY,'fc:admin:permissions:v1');assert.equal(c.write(['admin.access']),true);assert.deepEqual(c.read(),['admin.access']);
+});

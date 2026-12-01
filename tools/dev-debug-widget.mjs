@@ -1,6 +1,21 @@
 // Reusable local-only Debug Settings. Loaded only by the loopback DEV server.
-const POSITION_KEY = "football-architect:dev-debug-widget-position";
-const SECTIONS_KEY = "football-architect:dev-debug-sections";
+const POSITION_KEY = "football-conductor:dev-debug-widget-position";
+const SECTIONS_KEY = "football-conductor:dev-debug-sections";
+const legacyKey = key => key.replace("football-conductor:", "football-architect:");
+const validPosition = value => Number.isFinite(value?.x)&&Number.isFinite(value?.y);
+const validSections = value => !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.entries(value).every(([key,v])=>!["__proto__","constructor","prototype"].includes(key)&&typeof v==="boolean");
+export function readDebugWidgetState(storage,key,valid){
+ const parse=name=>{try{const raw=storage.getItem(name);return raw===null?null:JSON.parse(raw)}catch{return null}};
+ const current=parse(key);if(valid(current))return current;
+ const old=parse(legacyKey(key));if(!valid(old))return null;
+ writeDebugWidgetState(storage,key,old);return old;
+}
+function writeDebugWidgetState(storage,key,value){
+ try{storage.setItem(key,JSON.stringify(value));storage.removeItem(legacyKey(key));return true}catch{return false}
+}
+function clearDebugWidgetState(storage,key){
+ let ok=true;for(const name of [key,legacyKey(key)]){try{storage.removeItem(name)}catch{ok=false}}return ok;
+}
 const REGISTRY = new Map();
 export function registerDebugControls(namespace, controls) {
  if(typeof namespace!=="string"||!namespace||!Array.isArray(controls))throw Error("Invalid DEV registry");
@@ -96,8 +111,8 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
  for(const [id,label] of [["general","All settings"]]){
   const details=element("details","fa-dev-widget-section");details.dataset.section=id;
   const summary=element("summary");summary.innerHTML='<svg class="fa-dev-disclosure-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';summary.append(document.createTextNode(label));details.append(summary);details.open=true;
-  try{const saved=JSON.parse(sessionStorage.getItem(SECTIONS_KEY)||"{}");if(typeof saved[id]==="boolean")details.open=saved[id]}catch{}
-  details.addEventListener("toggle",()=>{try{const saved=JSON.parse(sessionStorage.getItem(SECTIONS_KEY)||"{}");saved[id]=details.open;sessionStorage.setItem(SECTIONS_KEY,JSON.stringify(saved))}catch{}});
+  try{const saved=readDebugWidgetState(sessionStorage,SECTIONS_KEY,validSections)||{};if(typeof saved[id]==="boolean")details.open=saved[id]}catch{}
+  details.addEventListener("toggle",()=>{try{const saved=readDebugWidgetState(sessionStorage,SECTIONS_KEY,validSections)||{};saved[id]=details.open;writeDebugWidgetState(sessionStorage,SECTIONS_KEY,saved)}catch{}});
   sections.set(id,details);
  }
  for(const control of controls){
@@ -292,7 +307,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
  document.body.append(root,backdrop,panel);
  let x=innerWidth-SIZE-16,y=innerHeight-SIZE-16;
  try{
-  const saved=JSON.parse(sessionStorage.getItem(POSITION_KEY));
+  const saved=readDebugWidgetState(sessionStorage,POSITION_KEY,validPosition);
   if(Number.isFinite(saved?.x)&&Number.isFinite(saved?.y)){
    x=saved.x;y=saved.y;
   }
@@ -369,7 +384,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
   const moved=press.moved;
   if(moved){
    suppressClick=true;
-   try{sessionStorage.setItem(POSITION_KEY,JSON.stringify({x,y}))}catch{}
+   try{writeDebugWidgetState(sessionStorage,POSITION_KEY,{x,y})}catch{}
   }
   press=null;
   if(button.hasPointerCapture(event.pointerId))button.releasePointerCapture(event.pointerId);
@@ -404,7 +419,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
   window.faNavigationPreview?.reset();
   const previewSelect=panel.querySelector('[data-dev-control="navigation-preview"]');
   if(previewSelect){previewSelect.value=previewSelect.dataset.previous='Default';panel.querySelector('[data-dev-control="navigation-distinct-coach"]').checked=false;syncVisibility()}
-  try{sessionStorage.removeItem(POSITION_KEY);sessionStorage.removeItem(SECTIONS_KEY)}catch{return false}for(const section of sections.values())section.open=true;move(innerWidth-SIZE-16,innerHeight-SIZE-16);panel.scrollTop=0;placePanel();return true};
+  try{const a=clearDebugWidgetState(sessionStorage,POSITION_KEY),b=clearDebugWidgetState(sessionStorage,SECTIONS_KEY);if(!a||!b)return false}catch{return false}for(const section of sections.values())section.open=true;move(innerWidth-SIZE-16,innerHeight-SIZE-16);panel.scrollTop=0;placePanel();return true};
  closeButton.addEventListener("click",()=>setOpen(false));
  backdrop.addEventListener("click",()=>setOpen(false));
  let touchStart=null;

@@ -14,7 +14,7 @@
  };
  const labels=()=>translations[document.documentElement.lang]||translations.en;
  const modeLabel=value=>value.split(' + ').map(role=>labels()[translations.en.indexOf(role)]).join(' + ');
- const key='fa:dev:navigation-preview';
+ const key='fc:dev:navigation-preview',legacyKey='fa:dev:navigation-preview';
  let mode='Default',distinct=false,team=defaultTeam;
  const clubMode=()=>mode.includes('President')||mode.includes('Coach');
  const country=()=>byId.get(team)?.country;
@@ -22,10 +22,17 @@
  const clubLabels={en:['Country','Team'],de:['Land','Verein'],es:['País','Equipo'],fr:['Pays','Équipe'],it:['Paese','Squadra']};
  const clubLabel=index=>(clubLabels[document.documentElement.lang]||clubLabels.en)[index];
  const countryLabel=value=>value==='ENG'?({en:'England',de:'England',es:'Inglaterra',fr:'Angleterre',it:'Inghilterra'}[document.documentElement.lang]||'England'):new Intl.DisplayNames([document.documentElement.lang||'en'],{type:'region'}).of(value);
- try{const saved=JSON.parse(sessionStorage.getItem(key));const restored=({'No roles':'No club',Agent:'No club','President + Agent':'President','Coach + Agent':'Coach','President + Coach + Agent':'President + Coach'})[saved?.mode]||saved?.mode;if(options.includes(restored)){mode=restored;distinct=restored==='President'&&saved.distinct===true;if(byId.has(saved.team))team=saved.team}}catch{}
+ function restore(name){
+  try{const saved=JSON.parse(sessionStorage.getItem(name));const aliases={'No roles':'No club',Agent:'No club','President + Agent':'President','Coach + Agent':'Coach','President + Coach + Agent':'President + Coach'};const restored=Object.hasOwn(aliases,saved?.mode)?aliases[saved.mode]:saved?.mode;
+   if(!options.includes(restored))return false;
+   mode=restored;distinct=restored==='President'&&saved.distinct===true;if(byId.has(saved.team))team=saved.team;return true;
+  }catch{return false}
+ }
+ function persist(){try{if(mode==='Default')sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify({mode,distinct,team}));sessionStorage.removeItem(legacyKey)}catch{}}
+ if(!restore(key)&&restore(legacyKey))persist();
  function change(next,other,nextTeam=team){
   mode=options.includes(next)?next:'Default';distinct=other===true;if(byId.has(nextTeam))team=nextTeam;
-  try{if(mode==='Default')sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify({mode,distinct,team}))}catch{}
+  persist();
   window.dispatchEvent(new Event('fa:navigation-change'));
  }
  // Restore the local preview palette before the browser reaches the body.

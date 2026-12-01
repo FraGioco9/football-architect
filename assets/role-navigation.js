@@ -2,12 +2,12 @@
 (()=>{
  const doc=document, sidebar=doc.getElementById('shell-sidebar'), menu=doc.getElementById('shell-menu');
  if(!sidebar||!menu)return;
- const clockKey='fa:shell-clock-handoff:v1';
+ const clockKey='fc:shell-clock-handoff:v1';
  const clockFull=doc.querySelector('.fa-shell-date-full'),clockShort=doc.querySelector('.fa-shell-date-short');
  clockFull?.removeAttribute('data-app-i18n');
  let clockHint=null;
  try{
-  const raw=sessionStorage.getItem(clockKey);sessionStorage.removeItem(clockKey);
+  const raw=sessionStorage.getItem(clockKey)??sessionStorage.getItem('fa:shell-clock-handoff:v1');sessionStorage.removeItem(clockKey);sessionStorage.removeItem('fa:shell-clock-handoff:v1');
   const hint=JSON.parse(raw||'null');
   if(hint&&hint.path===location.pathname&&hint.lang===doc.documentElement.lang&&Date.now()-hint.at>=0&&Date.now()-hint.at<10000&&
      typeof hint.full==='string'&&hint.full.length<=120&&typeof hint.short==='string'&&hint.short.length<=40&&
@@ -135,7 +135,7 @@
    if(active)roster.setAttribute('aria-current','page');else roster.removeAttribute('aria-current');
   }
   const account=doc.getElementById('app-nav-profile');
-  let anonymous=false;try{anonymous=sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{}
+  let anonymous=false;try{anonymous=sessionStorage.getItem('fc:player:anonymous:v1')==='1'}catch{}
   if(account&&account.getAttribute('aria-busy')!=='true'){
    const accountRoute=/^\/account\/?$/.test(location.pathname);
    const authRoute=/^\/account\/(?:login|register|recover|verify-email)\/?$/.test(location.pathname);
