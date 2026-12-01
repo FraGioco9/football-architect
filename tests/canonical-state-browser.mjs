@@ -365,11 +365,20 @@ export async function verifyCanonicalStateBrowser(browser,engine){
      document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsBeforeFirstSeason');
    assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').textContent(),'Season 1 has not started.');
    assert.equal(await page.locator('#app-standings-compact-list .app-world-mobile-empty .app-competition-status').textContent(),'Season 1 has not started.');
+   // S0-06 — no schedule in the confirmed inaugural pre-season.
+   await page.locator('#competition-tab-fixtures').click();
+   await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesUnpublishedFirstSeason'&&
+     document.getElementById('app-fixtures-toolbar')?.hidden===true);
+   assert.equal(await page.locator('#app-fixtures-empty').textContent(),'The fixture schedule has not been published yet.');
    await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
    await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
    await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='preparing');
    assert.equal(await panel.isVisible(),false,'S1 preparation remains hidden');
+   await page.locator('#competition-tab-fixtures').click();
+   await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesUnpublishedFirstSeason'&&
+     document.getElementById('app-fixtures-toolbar')?.hidden===true);
+   await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:2,day:1,phase:'active'};
    await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
    await panel.waitFor({state:'visible'});
@@ -378,11 +387,17 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
      document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsEmpty');
    assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').textContent(),'No standings available yet.');
+   await page.locator('#competition-tab-fixtures').click();
+   await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesEmpty'&&
+     !document.getElementById('app-fixtures-empty')?.hidden);
+   assert.equal(await page.locator('#app-fixtures-empty').textContent(),'No scheduled matches or results are available.');
    await page.locator('#competition-tab-rewards').click();
    offline=true;
    await page.reload({waitUntil:'networkidle'});
    await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='unavailable');
    await panel.waitFor({state:'visible'});
+   await page.locator('#competition-tab-fixtures').click();
+   await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesEmpty');
    offline=false;checks++;
   }
   assert.deepEqual(errors,[],engine+' SH-03 browser errors');
