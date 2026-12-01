@@ -1171,6 +1171,42 @@ test('ME-02 U-06f episode audit separates duration, ongoing force and applied ca
  assert.equal(report.episodes[0].appliedCarryTicks,1);
 });
 
+// Read-only breakdown for the actual native trace; distinguish lack of
+// reachable strike, lack of START and rejection of an actual START.
+function carryContactDiagnostic(){
+ return {samples:0,strikeReadyTicks:0,bodyRecoveryTicks:0,alignedTicks:0,shoeStartTicks:0,
+  exclusiveStartTicks:0,exclusiveWithoutImpulse:0,reasons:{},peakBrake:null};
+}
+function observeCarryContactDiagnostic(out,frame,prior,actor,priorActor,intent){
+ const d=frame.smallSidedMovementDecisions?.find(x=>x.id===actor.id);
+ const pair=frame.nativePairedFootEvidence?.[actor.id];
+ const started=(pair?.started?.length??0)>0;
+ const exclusive=pair?.exclusivePhysicalStart===true;
+ const a=frame.action;
+ const applied=a?.tick===frame.physicsTick&&a.playerId===actor.id&&a.action==='carry'&&a.actualPhysicsImpulseApplied===true;
+ const facing=Math.cos(actor.facingRad)*intent.heading.x+Math.sin(actor.facingRad)*intent.heading.y;
+ const audit=frame.physicalRejectionAudit;
+ out.samples++;out.strikeReadyTicks+=Number(d?.carryCycle?.strikeReady===true);
+ out.bodyRecoveryTicks+=Number(d?.carryCycle?.rearRecovery===true);
+ out.alignedTicks+=Number(facing>=Math.SQRT1_2);
+ out.shoeStartTicks+=Number(started);out.exclusiveStartTicks+=Number(exclusive);
+ if(exclusive&&!applied){
+  out.exclusiveWithoutImpulse++;
+  const reason=typeof audit?.noActionReason==='string'?audit.noActionReason:'reason-unavailable';
+  out.reasons[reason]=(out.reasons[reason]??0)+1;
+ }
+ const previousSpeed=Math.hypot(priorActor.vx,priorActor.vy),speed=Math.hypot(actor.vx,actor.vy);
+ const brake=Math.max(0,60*(previousSpeed-speed));
+ if(!out.peakBrake||brake>out.peakBrake.mps2){
+  const before=prior.smallSidedMovementDecisions?.find(x=>x.id===actor.id);
+  out.peakBrake={tick:frame.physicsTick,mps2:brake,beforeSpeed:previousSpeed,speed,
+   beforeKind:before?.kind??null,kind:d?.kind??null,stage:d?.carryCycle?.stage??null,
+   accepted:!!d?.carryIntent,blockedBy:d?.blockedBy??null,
+   gap:Math.hypot(actor.x-frame.ball.position.x,actor.y-frame.ball.position.y),
+   shoeStart:started,exclusiveStart:exclusive,
+   lowerLegStart:frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.includes(actor.id)??false};
+ }
+}
 test('#893 real solo LAB accepts per-tick shared Carry intent without replacing Rapier',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  for(const shotSide of ['home','away']){
@@ -1214,7 +1250,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
   const lab=createCurrentActionLab(R,'carry-solo',options);
   try{
    let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
-   const origin=prior.ball.position;
+   const origin=prior.ball.position,contactDiagnostic=carryContactDiagnostic();
    for(let i=0;i<420;i++){
     const intent=carryTurnLabIntent(shotSide,i),heading=intent.heading;
     const f=lab.step(intent),p=f.observedMovementPlayers.find(p=>p.id===id);
@@ -1222,6 +1258,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     assert.ok([p.x,p.y,p.vx,p.vy,p.facingRad,f.ball.position.x,f.ball.position.y].every(Number.isFinite));
     assert.ok(Math.hypot(p.x-before.x,p.y-before.y)<=8/60+1e-5,'no player teleport');
     const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
+    if(i>=120)observeCarryContactDiagnostic(contactDiagnostic,f,prior,p,before,intent);
     if(i>=120&&d?.carryIntent){turnRequests++;assert.deepEqual(d.carryIntent.heading,heading);}
     if(d?.carryCycle?.turnRecovery){recoveryTicks++;assert.equal(d.carryCycle.strikeReady,false);}
     const action=f.action?.tick===f.physicsTick?f.action:null;
@@ -1237,7 +1274,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     prior=f;
    }
    assert.ok(turnRequests>0,'direction requests reached native movement');
-   console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral}));
+   assert.equal(contactDiagnostic.samples,300);
+   console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic}));
   }finally{lab.dispose();}
  }
 });
@@ -1354,6 +1392,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    let runAccepted=0,stopAccepted=0,brakeImpulses=0,solverTouches=0,escapeTicks=0,recoveryTicks=0;
    let peakRunPlayerMps=0,peakRunBallMps=0,peakStopGapM=0,peakPlayerDecelerationMps2=0;
    let jointRestTicks=0,longestJointRestTicks=0,runnerOnlyRestTicks=0;
+   const contactDiagnostic=carryContactDiagnostic();
    for(let i=0;i<540;i++){
     const intent=carryBrakeLabIntent(shotSide,i),frame=lab.step(intent),o=frame.carryMovementObservation;
     const p=frame.observedMovementPlayers.find(x=>x.id===id),q=previous.observedMovementPlayers.find(x=>x.id===id);
@@ -1369,6 +1408,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
      peakRunBallMps=Math.max(peakRunBallMps,o.ballSpeedMps);
      beforeStop=o;
     }else{
+     observeCarryContactDiagnostic(contactDiagnostic,frame,previous,p,q,intent);
      stopAccepted+=Number(o.accepted);
      peakStopGapM=Math.max(peakStopGapM,o.gapM);
      peakPlayerDecelerationMps2=Math.max(peakPlayerDecelerationMps2,60*Math.max(0,-(o.playerSpeedChangeMps??0)));
@@ -1394,7 +1434,8 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    assert.ok(runAccepted>0,'run intent reached canonical mover');
    assert.ok(stopAccepted>0,'stop intent reached canonical mover');
    assert.ok(beforeStop&&final&&final.requested.stop);
-   console.log('ME-893 BRAKE OBSERVATION '+JSON.stringify({shotSide,runAccepted,stopAccepted,brakeImpulses,solverTouches,
+   assert.equal(contactDiagnostic.samples,360);
+   console.log('ME-893 BRAKE OBSERVATION '+JSON.stringify({shotSide,runAccepted,stopAccepted,brakeImpulses,solverTouches,contactDiagnostic,
     escapeTicks,recoveryTicks,peakRunPlayerMps,peakRunBallMps,peakStopGapM,peakPlayerDecelerationMps2,
     longestJointRestTicks,runnerOnlyRestTicks,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
     final:{playerMps:final.playerSpeedMps,ballMps:final.ballSpeedMps,gapM:final.gapM}}));
