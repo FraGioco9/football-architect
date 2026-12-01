@@ -612,7 +612,11 @@ test('STATS-HISTORY-SHARED-NAMESPACE: portrait, selection and row height remain 
   assert.doesNotMatch(text,/fa-dev-stats-player-portrait|faStatsSelectedView|--fa-stats-row-height/);
  }
  assert.ok(source.includes('panel.dataset.fcStatsSelectedView'));
- assert.ok(skeletons.includes('panel.dataset.fcStatsSelectedView=value'));
+ const firstPaint=readFileSync(new URL('../assets/competition-first-paint.mjs',import.meta.url),'utf8');
+ assert.match(skeletons,/viewSkeletonFirstPaint\.toString\(\)/);
+ assert.ok(firstPaint.includes('panel.dataset.fcStatsSelectedView=value'));
+ assert.ok(firstPaint.includes('stats.dataset.fcStatsSelectedView=value'));
+ assert.doesNotMatch(firstPaint,/faStatsSelectedView/);
  assert.match(css,/--fc-stats-row-height:60px/);
  assert.match(css,/--fc-stats-row-height:52px/);
 });

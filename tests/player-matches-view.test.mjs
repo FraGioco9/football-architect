@@ -100,7 +100,7 @@ test('#720 Matches controls and row navigation follow shared site patterns',()=>
  assert.match(css,/\.app-player-matches-venue-icon svg/);
  assert.doesNotMatch(css,/app-player-matches-(?:toggle|chevron|details)/);
  assert.match(css,/\.app-player-matches-match-link:is\(:hover,:focus-visible\)\{text-decoration:none\}/);
- assert.match(css,/var\(--fa-shell-accent\) 11%,var\(--surface\)/);
+ assert.match(css,/var\(--fc-shell-accent\) 11%,var\(--surface\)/);
  assert.match(css,/\.app-player-matches-toolbar\{[^\n]*justify-content:flex-end/);
 });
 

@@ -180,7 +180,7 @@ test('the shared header shows canonical current progress rather than a historica
  for(const [lang,seasonLabel,dayLabel] of [['en','Season','Day'],['de','Saison','Tag'],['es','Temporada','Día'],['fr','Saison','Jour'],['it','Stagione','Giorno']]){
   const full={textContent:'stale'},short={textContent:'stale'},header={setAttribute(key,value){this[key]=value}};
   let snapshot={source:'authoritative',current:{season:2,day:21}};
-  const paint=runInNewContext(source.slice(start,end)+';renderWorldProgress',{window:{faWorldState:{get:()=>snapshot}},copies:{[lang]:{historySeasonLabel:seasonLabel,noSeason:'inactive',timeLabel:'World date'}},language:()=>lang,document:{querySelectorAll:selector=>selector==='.fa-shell-date-full'?[full]:selector==='.fa-shell-date-short'?[short]:selector==='.fa-shell-time'?[header]:[]}});
+  const paint=runInNewContext(source.slice(start,end)+';renderWorldProgress',{window:{faWorldState:{get:()=>snapshot}},copies:{[lang]:{historySeasonLabel:seasonLabel,noSeason:'inactive',timeLabel:'World date'}},language:()=>lang,document:{querySelectorAll:selector=>selector==='.fc-shell-date-full'?[full]:selector==='.fc-shell-date-short'?[short]:selector==='.fc-shell-time'?[header]:[]}});
   paint();assert.equal(full.textContent,seasonLabel+' 2 · '+dayLabel+' 21/56');
   assert.equal(short.textContent,'S2 · '+dayLabel[0]+'21/56');
   assert.equal(header['aria-label'],full.textContent,'Mobile reads the same verified world clock');

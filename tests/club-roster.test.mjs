@@ -652,10 +652,13 @@ test('Roster accepts FC and legacy contract invalidation nonces without duplicat
  const fragment=source.slice(start,end);
  const listeners=new Map(),values=new Map();
  const localStorage={getItem:key=>values.get(key)??null};
- const window={addEventListener:(name,fn)=>listeners.set(name,fn)};
+ const lifetimeSignal=new AbortController().signal;
+ const signals=new Map();let active=true;
+ const window={addEventListener:(name,fn,options)=>{listeners.set(name,fn);signals.set(name,options?.signal)}};
  let invalidations=0;
- const mount=new Function('localStorage','window','clearRosterReads','rosterCacheClubKey','selected','refreshClubRoster','paintRoster','let rosterSnapshot;'+fragment);
- mount(localStorage,window,()=>{invalidations++},null,{view:'roster'},()=>{},()=>{});
+ const mount=new Function('localStorage','window','clearRosterReads','rosterCacheClubKey','selected','refreshClubRoster','paintRoster','lifetimeSignal','isActive','let rosterSnapshot;'+fragment);
+ mount(localStorage,window,()=>{invalidations++},null,{view:'roster'},()=>{},()=>{},lifetimeSignal,()=>active);
+ assert.equal(signals.size,3);for(const signal of signals.values())assert.equal(signal,lifetimeSignal);
  const canonical='fc:roster-contracts:v1',legacy='fa:roster-contracts:v1',storage=key=>listeners.get('storage')({key});
  values.set(legacy,'legacy-1');storage(legacy);assert.equal(invalidations,1);
  values.set(canonical,'legacy-1');storage(canonical);assert.equal(invalidations,1);
@@ -666,4 +669,5 @@ test('Roster accepts FC and legacy contract invalidation nonces without duplicat
  storage(canonical);assert.equal(invalidations,4);
  values.delete(canonical);storage(canonical);assert.equal(invalidations,4);
  values.set(canonical,'new-5');storage(canonical);assert.equal(invalidations,5);
+ active=false;values.set(canonical,'new-6');storage(canonical);assert.equal(invalidations,5,'retired mount ignores late invalidations');
 });

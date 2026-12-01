@@ -8,9 +8,15 @@ import {PNG} from "pngjs";
 import pixelmatch from "pixelmatch";
 const baseSha=process.env.PR_BASE_SHA;
 assert.match(baseSha||"",/^[0-9a-f]{40}$/,"PR_BASE_SHA must be the exact PR base commit");
-const baseline=execFileSync("git",["show",baseSha+":assets/app.css"],{encoding:"utf8",maxBuffer:2e6});
+const rawBaseline=execFileSync("git",["show",baseSha+":assets/app.css"],{encoding:"utf8",maxBuffer:2e6});
 const current=readFileSync("assets/app.css","utf8");
-assert.notEqual(baseline,current,"CSS parity must compare a changed stylesheet");
+assert.notEqual(rawBaseline,current,"CSS parity must compare a changed stylesheet");
+// HEAD markup uses FC identifiers; adapt only the reviewed, one-to-one
+// identifier migrations in main's stylesheet before loading it with HEAD HTML.
+// Keep every declaration, selector structure, rule order and pixel threshold.
+const renamedCssIdentifiers=new Set(["--fa-shell-border","--fa-shell-accent",".fa-shell-time",".fa-shell-date-short",".fa-shell-date-full",".fa-shell-search",".fa-dev-stats-empty",".fa-dev-stats-nav",".fa-dev-stats-grid",".fa-dev-stats-card",".fa-dev-stats-section",".fa-dev-stats-leader-grid","--fa-stats-row-height",".fa-dev-stats-leader-card",".fa-dev-stats-top",".fa-dev-stats-player-empty",".fa-dev-stats-rank",".fa-dev-stats-expand",".fa-dev-stats-expand-placeholder",".fa-dev-stats-dialog","fa-stats-dialog-in",".fa-dev-stats-closing","fa-stats-dialog-out","fa-stats-backdrop-in","fa-stats-backdrop-out",".fa-dev-stats-dialog-header",".fa-dev-stats-dialog-close",".fa-dev-stats-team-name",".fa-dev-stats-player-portrait",".fa-dev-stats-player-label",".fa-dev-stats-club-link","--fa-stats-skeleton-value-width",".fa-dev-stats-team-card","--fa-stats-skeleton-player-name","--fa-stats-skeleton-club-name"]);
+const baseline=rawBaseline.replace(/(?:--fa-[\w-]+|\.fa-[\w-]+|\bfa-stats-(?:dialog|backdrop)-(?:in|out)\b)/g,
+ token=>renamedCssIdentifiers.has(token)?token.replace('fa-','fc-'):token);
 // Archive rows are asynchronous DEV fixtures. Verify their declarations
 // exactly match main even if an individual context has no archived rows.
 const dynamicHistorySelectors=new Set([".app-history-dev-archive-head",".app-history-dev-archive-club"]);
@@ -36,7 +42,7 @@ try{
     await context.route("**/assets/app.css",r=>r.fulfill({status:200,contentType:"text/css",body:useBaseline?baseline:current}));
     // Compare identical known guest chrome, not an indeterminate session
     // icon being replaced by the asynchronous permissions response.
-    await context.addInitScript(()=>sessionStorage.setItem('fa:player:anonymous:v1','1'));
+    await context.addInitScript(()=>sessionStorage.setItem('fc:player:anonymous:v1','1'));
     await context.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
     const page=await context.newPage();
     const response=await page.goto(origin+route,{waitUntil:"load",timeout:25000});

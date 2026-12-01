@@ -709,7 +709,7 @@ async function installBrowserPilot(win,doc){
     }
     if(displayed==='/calendar')selected.setAttribute('aria-current','page');
     // Existing role paint is signature-gated: unchanged club/logo DOM stays intact.
-    win.dispatchEvent(new Event('fa:navigation-change'));
+    win.dispatchEvent(new Event('fc:navigation-change'));
     navigationPhase='commit:mount';
     dispose=mounts.get(persistentFamily(displayed))(main.querySelector(prepared.spec.selector),{initialScript:prepared.initialScript,preparedCompetition:prepared.preparedCompetition,historyReturn:mode==='pop'});
     if(typeof dispose!=='function')throw Error('Page mount failed');

@@ -210,7 +210,7 @@ test('public Profile generator retains only canonical public Settings controls',
  assert.match(profile,/<meta name="robots" content="noindex,nofollow">/);
 });
 
-test('shared role navigation uses one event name across profile and Admin producers',()=>{
+test('shared role navigation uses one event name across profile, Admin and persistent route producers',()=>{
  const nav=readFileSync(new URL('../assets/profile-navigation.js',import.meta.url),'utf8');
  const players=readFileSync(new URL('../assets/admin-players.js',import.meta.url),'utf8');
  const role=readFileSync(new URL('../assets/role-navigation.js',import.meta.url),'utf8');
@@ -219,5 +219,7 @@ test('shared role navigation uses one event name across profile and Admin produc
  assert.match(nav,/pageshow[^\n]*new Event\('fc:navigation-change'\)/);
  assert.match(players,/if\(changed\)win\.dispatchEvent\(new Event\('fc:navigation-change'\)\)/);
  assert.match(role,/addEventListener\('fc:navigation-change',paint\)/);
- for(const source of [nav,players,role])assert.doesNotMatch(source,/['"]fa:navigation-change['"]/);
+ const persistent=readFileSync(new URL('../assets/persistent-navigation.mjs',import.meta.url),'utf8');
+ assert.match(persistent,/win\.dispatchEvent\(new Event\('fc:navigation-change'\)\)/);
+ for(const source of [nav,players,role,persistent])assert.doesNotMatch(source,/['"]fa:navigation-change['"]/);
 });
