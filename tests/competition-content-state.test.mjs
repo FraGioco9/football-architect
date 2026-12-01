@@ -39,7 +39,7 @@ test('authoritative Standings rebinds links when loading ends after published li
   'browser-only loading observer cannot block Node/fallback renderers');
  assert.match(page,/faStandingsLoading!=='true'&&[\s\S]*?provenance\?\.kind==='authoritative'\)[\s\S]*?refresh\(\)/,
   'only settled authoritative standings can rebind native match anchors');
- assert.match(page,/addEventListener\('fa:published-match-links-change',refresh\)/,
+ assert.match(page,/addEventListener\('fc:published-match-links-change',refresh\)/,
   'a settled published collection can also rebind result links');
  assert.match(fixtures,/if\(seq===fetchSequence&&pendingKey===key\)\{[\s\S]*?pendingKey=null;[\s\S]*?render\(\);syncKnockoutLinks\(\);[\s\S]*?notifyPublishedMatchLinks\(\)/,
   'only the current published request clears the pending key and rebinds Standings links');
@@ -339,7 +339,7 @@ test('MATCH-LINKS #605: standings form links use official source identities on b
   'native link clicks are not swallowed by tooltip or compact details');
  assert.match(page,/\["BUTTON","A"\]\.includes\(node\.tagName\)/,
   'keyboard Enter on anchors is not intercepted');
- assert.match(page,/fa:published-match-links-change',refresh/,'late publication updates standings');
+ assert.match(page,/fc:published-match-links-change',refresh/,'late publication updates standings');
  const css=read('assets/app.css');
  assert.match(css,/\.app-world-mobile-form a\[data-published-match\]\{cursor:pointer\}/);
 });

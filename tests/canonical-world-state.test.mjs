@@ -162,7 +162,7 @@ test('browser populated fixtures satisfy real authoritative validators before br
 test('disabled calendar clears once even when world notification re-enters selection handling',async()=>{
  const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');
  const source=readFileSync(new URL('../assets/authoritative-calendar.mjs',import.meta.url),'utf8');
- const snippet=source.slice(source.indexOf(' const reload=event=>'),source.indexOf(" window.addEventListener('fa:calendar-selection-change'"));
+ const snippet=source.slice(source.indexOf(' const reload=event=>'),source.indexOf(" window.addEventListener('fc:calendar-selection-change'"));
  let reload,cancels=0,clears=0;
  const scope={isEnabled:()=>false,disabledCleared:false,loader:{cancel(){cancels++}},payload:null,selectionKey:'',loadedSelection:'',render(){},onWorld(){clears++;reload()},getSelection:()=>({season:1,day:1})};
  reload=runInNewContext(snippet+';reload',scope);

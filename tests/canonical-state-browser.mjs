@@ -178,7 +178,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.waitForLoadState('networkidle');
   assert.equal(worldCalls,menuWorldCalls,'Focusing the Calendar does not reread the world');
   await bounded(page.evaluate(()=>new Promise(resolve=>{
-   window.addEventListener('fa:public-calendar-change',resolve,{once:true});
+   window.addEventListener('fc:public-calendar-change',resolve,{once:true});
    window.dispatchEvent(new Event('fa:world-invalidated'));
   })),'calendar menu refresh');
   assert.equal(await page.evaluate(()=>window.sh03Option===document.querySelector('#calendar-season-menu [role=option]')),true);
