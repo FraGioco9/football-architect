@@ -32,7 +32,11 @@ const evidenceSql=`SELECT l.account_id AS license_account,l.version AS license_v
  c.coach_id AS coach_account,c.id AS contract_id,c.version AS contract_version,
  c.generation AS contract_generation,c.start_season,c.start_day,c.end_season,
  CASE WHEN a.status='active' AND a.email_verified_at IS NOT NULL THEN 1 ELSE 0 END AS coach_eligible,
- g.last_access_at AS coach_last_access
+ g.last_access_at AS coach_last_access,
+ CASE WHEN EXISTS(SELECT 1 FROM club_coach_invitations i JOIN club_coach_contracts prior ON prior.id=i.expected_contract_id
+ WHERE i.id=c.invitation_id AND i.kind='renewal' AND i.status='accepted' AND prior.close_reason='expired'
+ AND prior.coach_id=c.coach_id AND prior.club_key=c.club_key AND prior.generation=c.generation
+ AND prior.end_season+1=c.start_season AND prior.closed_at=c.signed_at) THEN 1 ELSE 0 END AS successor_ready
  FROM (SELECT ? AS club_key) k
  LEFT JOIN club_license_state l ON l.club_key=k.club_key
  LEFT JOIN player_accounts p ON p.id=l.account_id
@@ -40,7 +44,7 @@ const evidenceSql=`SELECT l.account_id AS license_account,l.version AS license_v
  LEFT JOIN player_accounts a ON a.id=c.coach_id
  LEFT JOIN account_game_activity g ON g.account_id=c.coach_id`;
 const evidenceKeys=['license_account','license_version','president_eligible','coach_account','contract_id','contract_version',
- 'contract_generation','start_season','start_day','end_season','coach_eligible','coach_last_access'] as const;
+ 'contract_generation','start_season','start_day','end_season','coach_eligible','coach_last_access','successor_ready'] as const;
 function evidenceFrom(rows:unknown[]):ClubRoleEvidence{
  if(rows.length!==1||!rows[0]||typeof rows[0]!=='object'||evidenceKeys.some(k=>!Object.hasOwn(rows[0] as object,k)))throw unavailable();
  return rows[0] as ClubRoleEvidence;

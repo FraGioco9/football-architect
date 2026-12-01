@@ -48,3 +48,12 @@ test('disabled accounts cannot act and missing or impossible evidence fails clos
   assert.throws(()=>resolve({...president,...coach,...patch}),{code:'club_role_authority_unavailable'});
  }
 });
+
+test('verified negotiated successor reserves the job but cannot act before next season',()=>{
+ const next={...vacant,...president,...coach,start_season:2,end_season:3,successor_ready:1};
+ const boundary={...world,day:56};
+ assert.equal(resolveClubAuthority(next,boundary,now).formalCoach,'c');
+ assert.equal(resolveClubAuthority(next,boundary,now).coachAccount,null);
+ assert.throws(()=>resolveClubAuthority({...next,successor_ready:0},boundary,now));
+ assert.equal(resolveClubAuthority(next,{...world,seasonNumber:2},now).coachAccount,'c');
+});

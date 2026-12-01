@@ -11,6 +11,7 @@ import {coachInvitationCancelledInboxStatements} from './inbox.ts';
 import {prepareTerminationEvidence,prepareTerminationPosting} from './club-coach-termination-plans.ts';
 import {prepareCoachFunding} from './club-coach-funding.ts';
 import {coachAmendmentTerms} from './club-coach-amendment-policy.ts';
+import {prepareNegotiatedCoachSuccessor} from './club-coach-negotiated-renewal-plans.ts';
 import {readClubAuthority,prepareClubCapabilityGuard,clubSessionGuard,type ClubSessionIdentity} from './club-role-authority.ts';
 import {COACH_INVITATION_SECONDS,normalizeCoachCandidate,parseCoachTerms,invitationResolution,invitationContractMatches,invalidInvitation,staleInvitation,type InvitationEvidence} from './club-coach-invitation-policy.ts';
 
@@ -67,11 +68,11 @@ const freeCandidateGuard=(db:Database,id:string)=>abortUnless(db,`SELECT 1 FROM 
 
 /** Candidate resolution is by current canonical username, then bound to opaque account ID.
  * No check for other pending offers: invitations deliberately reserve no authority. */
-export async function prepareCoachInvitation(db:Database,session:ClubSessionIdentity,clubKey:string,username:unknown,termsInput:unknown,key:string,now:number,intent:'appointment'|'amendment'='appointment'){
+export async function prepareCoachInvitation(db:Database,session:ClubSessionIdentity,clubKey:string,username:unknown,termsInput:unknown,key:string,now:number,intent:'appointment'|'amendment'|'renewal'='appointment'){
  if(!validTime(now))throw invalidInvitation();
  const terms=parseCoachTerms(termsInput),candidateName=normalizeCoachCandidate(username);
- if(intent!=='appointment'&&intent!=='amendment')throw invalidInvitation();
- const identity=await requestIdentity(session.actor.id,key,{command:'invite',clubKey,candidateName,terms,...(intent==='amendment'?{intent}:{})});
+ if(!['appointment','amendment','renewal'].includes(intent))throw invalidInvitation();
+ const identity=await requestIdentity(session.actor.id,key,{command:'invite',clubKey,candidateName,terms,...(intent==='appointment'?{}:{intent})});
  const previous=await replay(db,session,identity,now);
  if(previous)return {replay:previous} as const;
  const proof=await prepareClubCapabilityGuard(db,session,clubKey,'coach-appointment',now);
@@ -80,10 +81,10 @@ export async function prepareCoachInvitation(db:Database,session:ClubSessionIden
  const candidate=await db.prepare("SELECT id FROM player_accounts WHERE username=? COLLATE NOCASE AND status='active' AND email_verified_at IS NOT NULL").bind(candidateName).first<{id:string}>();
  if(!candidate||candidate.id===session.actor.id)throw invalidInvitation();
  const amendmentGuards:Statement[]=[];
- if(intent==='amendment'){
+ if(intent==='amendment'||intent==='renewal'){
   const term=await db.prepare('SELECT '+incumbentFields+' FROM club_coach_contracts WHERE club_key=? AND closed_at IS NULL').bind(clubKey).first<Incumbent>();
   if(!term||term.id!==row.contract_id||term.version!==row.contract_version||candidate.id!==term.coach_id||term.generation!==proof.world.generation)throw staleInvitation();
-  coachAmendmentTerms(terms,{initialSeasons:term.initial_seasons,annualSalaryBase:term.annual_salary_base,autoRenew:term.auto_renew===1});
+  if(intent==='amendment')coachAmendmentTerms(terms,{initialSeasons:term.initial_seasons,annualSalaryBase:term.annual_salary_base,autoRenew:term.auto_renew===1});
   amendmentGuards.push(abortUnless(db,'SELECT 1 FROM club_coach_contracts WHERE closed_at IS NULL AND '+incumbentKeys.map(k=>k+' IS ?').join(' AND '),incumbentKeys.map(k=>term[k])));
  }else if(candidate.id===authority.formalCoach)throw invalidInvitation();
  const pending=await db.prepare('SELECT '+fields+" FROM club_coach_invitations WHERE club_key=? AND status='pending'").bind(clubKey).first<InvitationEvidence>();
@@ -101,7 +102,7 @@ export async function prepareCoachInvitation(db:Database,session:ClubSessionIden
    ...coachInvitationCancelledInboxStatements(db,{id:cleanupKey,invitationId:pending.id,clubKey,now,status:kind,recipients:[pending.inviter_id,pending.candidate_id]}));
  }else cleanupGuards.push(abortUnless(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_coach_invitations WHERE club_key=? AND status='pending')",[clubKey]));
  const invitation:InvitationEvidence={id:crypto.randomUUID(),club_key:clubKey,inviter_id:session.actor.id,candidate_id:candidate.id,
-  license_version:row.license_version,generation:proof.world.generation,kind:intent==='amendment'?'amendment':row.contract_id===null?'appointment':'replacement',
+  license_version:row.license_version,generation:proof.world.generation,kind:intent==='amendment'||intent==='renewal'?intent:row.contract_id===null?'appointment':'replacement',
   expected_contract_id:row.contract_id,expected_contract_version:row.contract_version,initial_seasons:terms.initialSeasons,
   annual_salary_base:terms.annualSalaryBase,auto_renew:Number(terms.autoRenew),created_at:now,expires_at:now+COACH_INVITATION_SECONDS,status:'pending',resolved_at:null};
  const guards=[...proof.guards,licenseGuard(db,invitation),incumbentGuard(db,invitation),
@@ -131,6 +132,12 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
  let contractId:string|null=null;
  let posting:Awaited<ReturnType<typeof prepareTerminationPosting>>['posting']=null;
  if(action==='accept'){
+  if(invitation.kind==='renewal'){
+   const successor=await prepareNegotiatedCoachSuccessor(db,world,invitation,now);
+   guards.push(...successor.guards);
+   effects.push(...successor.effects,event(db,identity,{clubKey:invitation.club_key,invitationId:invitation.id,contractId:successor.contractId,actor:session.actor.id,kind:'accepted',world,now,payload:{kind:'renewal',previousContractId:invitation.expected_contract_id,startSeason:successor.terms.startSeason}}));
+   return {replay:null,world,invitation,contractId:successor.contractId,posting:null,requiresEconomicProof:true,guards,effects,eventId:identity.eventId} as const;
+  }
   if(!['appointment','replacement','amendment'].includes(invitation.kind))throw unavailable();
   if(world.phase!=='active'&&world.phase!=='unstarted')throw unavailable();
   // Until a canonical same-day cutoff adapter is wired, do not infer which

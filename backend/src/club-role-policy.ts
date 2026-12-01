@@ -11,7 +11,7 @@ export type ClubRoleEvidence={
  license_account:string|null;license_version:number|null;president_eligible:number;
  coach_account:string|null;contract_id:string|null;contract_version:number|null;
  contract_generation:string|null;start_season:number|null;start_day:number|null;end_season:number|null;
- coach_eligible:number;coach_last_access:number|null;
+ coach_eligible:number;coach_last_access:number|null;successor_ready?:number;
 };
 export type ClubAuthority={
  presidentAccount:string|null;coachAccount:string|null;
@@ -31,18 +31,22 @@ export function resolveClubAuthority(row:ClubRoleEvidence,world:WorldV1,now:numb
   return {presidentAccount,coachAccount:presidentAccount,formalPresident:president,formalCoach:null,coachStatus:'none'};
  }
  const season=Math.max(1,world.seasonNumber),day=Math.max(1,world.day);
+ // The only future open term allowed is an explicitly accepted successor
+ // after the old term's verified final expiry. It reserves the job, but
+ // cannot authorize sport before its first season.
+ const successor=row.successor_ready===1&&world.day===56&&['active','closed'].includes(world.phase)&&row.start_season===season+1&&row.start_day===1;
  if(row.contract_id===null||!Number.isSafeInteger(row.contract_version)||Number(row.contract_version)<=0||
     row.contract_generation!==world.generation||
     !Number.isSafeInteger(row.start_season)||Number(row.start_season)<1||
     !Number.isSafeInteger(row.start_day)||Number(row.start_day)<1||Number(row.start_day)>56||
-    !Number.isSafeInteger(row.end_season)||Number(row.start_season)>season||Number(row.end_season)<season||
+    !Number.isSafeInteger(row.end_season)||(Number(row.start_season)>season&&!successor)||Number(row.end_season)<season||
     (row.start_season===season&&Number(row.start_day)>day))throw unavailable();
  // A reserved distinct contract is not an implicit authorization to the President.
  if(row.coach_eligible!==1)return {presidentAccount,coachAccount:null,formalPresident:president,formalCoach:coach,coachStatus:'ineligible'};
  const last=row.coach_last_access;
  if(last===null||!Number.isSafeInteger(last)||last<=0||last>now)throw unavailable();
  const inactive=now-last>=COACH_IDLE_SECONDS;
- return {presidentAccount,coachAccount:inactive?null:coach,formalPresident:president,formalCoach:coach,coachStatus:inactive?'inactive':'active'};
+ return {presidentAccount,coachAccount:inactive||successor?null:coach,formalPresident:president,formalCoach:coach,coachStatus:inactive?'inactive':'active'};
 }
 
 export function capabilitiesFor(authority:ClubAuthority,accountId:string):ClubCapability[]{

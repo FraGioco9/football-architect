@@ -379,3 +379,18 @@ CREATE TRIGGER club_coach_amendment_payday_guard BEFORE INSERT ON club_coach_eve
 WHEN NEW.kind='amended' AND EXISTS(SELECT 1 FROM club_coach_events s WHERE s.contract_id=NEW.contract_id AND s.kind='payday_sealed'
  AND NOT EXISTS(SELECT 1 FROM club_coach_verified_paydays v WHERE v.event_id=s.id))
 BEGIN SELECT RAISE(ABORT,'invalid coach amendment evidence'); END;
+
+-- A successor may start next season only from an accepted renewal invitation
+-- for the same Coach after the previous contract's genuine natural expiry.
+CREATE TRIGGER club_coach_successor_insert_guard BEFORE INSERT ON club_coach_contracts
+WHEN EXISTS(SELECT 1 FROM club_coach_invitations i WHERE i.id=NEW.invitation_id AND i.kind='renewal')
+ AND NOT EXISTS(
+ SELECT 1 FROM club_coach_invitations i JOIN club_coach_contracts prior ON prior.id=i.expected_contract_id
+ JOIN world_state w ON w.id=1 AND w.generation=NEW.generation
+ WHERE i.id=NEW.invitation_id AND i.status='accepted' AND prior.close_reason='expired'
+ AND prior.closed_at=NEW.signed_at AND prior.club_key=NEW.club_key AND prior.coach_id=NEW.coach_id
+ AND prior.generation=NEW.generation AND prior.version IN (i.expected_contract_version+1,i.expected_contract_version+2)
+ AND w.phase='active' AND w.day=56 AND w.season_number=prior.end_season
+ AND NEW.start_season=prior.end_season+1 AND NEW.start_day=1 AND NEW.first_payday_tick=prior.end_season*56+28
+ )
+BEGIN SELECT RAISE(ABORT,'invalid coach successor'); END;
