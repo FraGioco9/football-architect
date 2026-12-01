@@ -21,11 +21,12 @@ PURPOSES = ('COACH_PAYROLL', 'COACH_DISMISSAL', 'COACH_RESIGNATION')
 quote = PROBE['quote']
 
 
-def prepare():
+def prepare(with_payroll=True):
     db = PROBE['prepare_baseline']()
     try:
         PROBE['seed_signed_and_ledger'](db)
-        PROBE['seed_payroll'](db)
+        if with_payroll:
+            PROBE['seed_payroll'](db)
         for version in (51, 52, 53):
             paths = list((ROOT / 'migrations').glob(f'{version:04d}_*.sql'))
             if len(paths) != 1:
@@ -391,7 +392,7 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
             db.execute('BEGIN IMMEDIATE')
             source_event()
             journal()
-            with self.assertRaisesRegex(sqlite3.IntegrityError, 'unverified coach receipt'):
+            with self.assertRaises(sqlite3.IntegrityError):
                 write_receipt(receipt+'wrong')
             write_receipt()
             db.commit()
@@ -473,6 +474,15 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                         exit_event()
                         exit_post()
                         exit_receipt()
+                        # A receipt with no corresponding close cannot commit.
+                        with self.assertRaises(sqlite3.IntegrityError):
+                            exit_db.commit()
+                        exit_db.rollback()
+                        self.assertEqual(PROBE['rows'](exit_db), baseline)
+                        exit_db.execute('BEGIN IMMEDIATE')
+                        exit_event()
+                        exit_post()
+                        exit_receipt()
                         exit_db.execute("UPDATE club_coach_contracts SET version=2,closed_at=104,close_reason=? WHERE id=?",
                                         (event_kind,contract))
                         exit_db.commit()
@@ -486,6 +496,106 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                         exit_db.close()
         finally:
             db.close()
+
+    def test_pre_cutoff_exit_and_consensual_replacement(self):
+        for kind, actor, purpose, amount, direction, recipient in (
+            ('dismissed','coach-president','COACH_DISMISSAL',2,1,'fixture'),
+            ('resigned','fixture','COACH_RESIGNATION',1,-1,'club:IT-1'),
+            ('replaced','coach-candidate','COACH_DISMISSAL',2,1,'fixture'),
+        ):
+            with self.subTest(kind=kind):
+                db = prepare(with_payroll=False)
+                try:
+                    db.execute("UPDATE world_state SET season_number=1,day=28,phase='active',revision=1 WHERE id=1")
+                    gen = db.execute('SELECT generation FROM world_state WHERE id=1').fetchone()[0]
+                    contract = '00000000-0000-4000-8000-000000000856'
+                    invitation = '00000000-0000-4000-8000-000000000855'
+                    replacement = '00000000-0000-4000-8000-000000000857'
+                    successor = '00000000-0000-4000-8000-000000000858'
+                    for account in ('coach-president','coach-candidate'):
+                        db.execute("""INSERT INTO player_accounts
+                         (id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at)
+                         VALUES(?,?,'synthetic',1,1,'active',1,1)""", (account,account+'@example.invalid'))
+                    db.execute("INSERT INTO club_license_state VALUES('IT-1','coach-president',1,1,'admin')")
+                    db.execute("""INSERT INTO club_coach_invitations
+                     (id,club_key,inviter_id,candidate_id,license_version,generation,kind,
+                      initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+                     VALUES(?,'IT-1','coach-president','fixture',1,?,'appointment',1,2,0,100,604900)""", (invitation,gen))
+                    db.execute("UPDATE club_coach_invitations SET status='accepted',resolved_at=101 WHERE id=?", (invitation,))
+                    db.execute("""INSERT INTO club_coach_contracts
+                     (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,
+                      first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+                     VALUES(?,'IT-1','fixture',?,?,101,1,1,28,1,1,2,0)""", (contract,invitation,gen))
+                    db.execute("INSERT INTO account_game_activity VALUES('fixture',101)")
+                    if kind=='replaced':
+                        db.execute("""INSERT INTO club_coach_invitations
+                         (id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,
+                          expected_contract_version,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+                         VALUES(?,'IT-1','coach-president','coach-candidate',1,?,'replacement',?,1,1,2,0,102,604902)""", (replacement,gen,contract))
+                    db.commit()
+                    apply_probe(db,candidate(db,narrow=True))
+                    db.executescript('BEGIN IMMEDIATE;\n'+(ROOT/'migrations'/'0055_coach_ledger_source_guards.sql').read_text(encoding='utf-8'))
+                    db.commit()
+                    base=PROBE['rows'](db)
+                    event_id='coach-replaced:'+replacement if kind=='replaced' else 'coach-exit:'+kind
+                    source='coach-termination:'+contract
+                    tx='8'.zfill(36)
+                    def event(cutoff='before',next_tick=28,by=actor,accept=True):
+                        if kind=='replaced' and accept:
+                            db.execute("UPDATE club_coach_invitations SET status='accepted',resolved_at=104 WHERE id=?", (replacement,))
+                        db.execute("""INSERT INTO club_coach_events
+                         (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+                         VALUES(?,?,?,'IT-1',?,?,?,?,?,1,28,104,?)""",
+                         (event_id,event_id,'b'*64,contract,replacement if kind=='replaced' else None,by,kind,gen,
+                          json.dumps(dict(contractVersion=1,amountBase=amount,nextUnsettledTick=next_tick,paydayCutoff=cutoff))))
+                    def post(by=actor):
+                        payload=json.dumps([dict(accountId='club:IT-1',amountArc=-amount*direction),
+                                            dict(accountId='user:fixture',amountArc=amount*direction)],separators=(',',':'))
+                        db.execute("""INSERT INTO economic_transactions
+                         (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,generation,season,day,occurred_at,lines_json)
+                         VALUES(?,?,?,?,?,'user',?,'cc-test-v1',?,?,1,28,104,?)""",
+                         (tx,source+':post',source+':post',hashlib.sha256(payload.encode()).hexdigest(),purpose,by,source,gen,payload))
+                    def receipt():
+                        db.execute("""INSERT INTO club_coach_settlements
+                         (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,transaction_id,occurred_at)
+                         VALUES(?,?,?,?,?,1,28,?,?,?,104)""",
+                         (source,contract,event_id,'resignation' if kind=='resigned' else 'dismissal',gen,recipient,amount,tx))
+                    for invalid in (dict(cutoff='after',next_tick=56),dict(next_tick=56),
+                                    dict(by='fixture' if kind!='resigned' else 'coach-president')):
+                        db.execute('BEGIN IMMEDIATE')
+                        event(**invalid)
+                        with self.assertRaises(sqlite3.IntegrityError):
+                            post(by=invalid.get('by',actor))
+                        db.rollback()
+                        self.assertEqual(PROBE['rows'](db),base)
+                    if kind=='replaced':
+                        db.execute('BEGIN IMMEDIATE')
+                        event(accept=False)
+                        with self.assertRaises(sqlite3.IntegrityError):
+                            post()
+                        db.rollback()
+                        self.assertEqual(PROBE['rows'](db),base)
+                    db.execute('BEGIN IMMEDIATE')
+                    event()
+                    post()
+                    receipt()
+                    db.execute("UPDATE club_coach_contracts SET version=2,closed_at=104,close_reason=? WHERE id=?", (kind,contract))
+                    if kind=='replaced':
+                        db.execute("""INSERT INTO club_coach_contracts
+                         (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,
+                          first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+                         VALUES(?,'IT-1','coach-candidate',?,?,104,1,28,28,1,1,2,0)""", (successor,replacement,gen))
+                        db.execute("INSERT INTO account_game_activity VALUES('coach-candidate',104)")
+                    db.commit()
+                    PROBE['checked'](db)
+                    self.assertEqual(db.execute("SELECT id,transaction_id FROM club_coach_verified_terminations").fetchall(),[(source,tx)])
+                    self.assertEqual(db.execute("SELECT closed_at,close_reason FROM club_coach_contracts WHERE id=?", (contract,)).fetchone(),(104,kind))
+                    self.assertEqual(db.execute("SELECT contract_id,closed_at,close_reason FROM club_coach_exit_obligations").fetchall(),[(contract,104,kind)])
+                    if kind=='replaced':
+                        self.assertEqual(db.execute("SELECT id,coach_id FROM club_coach_contracts WHERE closed_at IS NULL").fetchall(),[(successor,'coach-candidate')])
+                    self.assertEqual(db.execute("SELECT SUM(balance_cc) FROM economic_balances").fetchone(),(0,))
+                finally:
+                    db.close()
 
     def test_injected_failure_rolls_back_graph_and_history(self):
         db = prepare()

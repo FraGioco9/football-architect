@@ -197,7 +197,7 @@ WHERE e.kind IN ('resigned','dismissed','replaced')
  AND a.status='active' AND a.email_verified_at IS NOT NULL
  AND json_type(e.payload_json,'$.contractVersion')='integer'
  AND json_extract(e.payload_json,'$.contractVersion')=c.version
- AND json_type(e.payload_json,'$.amountBase')='integer' AND json_extract(e.payload_json,'$.amountBase')>0
+ AND json_type(e.payload_json,'$.amountBase')='integer' AND json_extract(e.payload_json,'$.amountBase')>=0
  AND json_type(e.payload_json,'$.nextUnsettledTick')='integer'
  AND ((e.kind='resigned' AND e.actor_id=c.coach_id AND e.invitation_id IS NULL)
  OR (e.kind='dismissed' AND e.invitation_id IS NULL AND EXISTS(
@@ -297,3 +297,59 @@ BEGIN
   OR (NEW.kind IN ('dismissal','resignation') AND EXISTS(SELECT 1 FROM club_coach_verified_terminations v WHERE v.id=NEW.id AND v.transaction_id=NEW.transaction_id))
  ) THEN RAISE(ABORT,'unverified coach receipt') END;
 END;
+
+-- Zero-amount settlements must not bypass source or cutoff proof. Positive
+-- receipts also bind the *same* authenticated event as their journal.
+CREATE TRIGGER club_coach_termination_receipt_source BEFORE INSERT ON club_coach_settlements
+WHEN NEW.kind IN ('resignation','dismissal')
+BEGIN
+ SELECT CASE WHEN NOT EXISTS(
+  SELECT 1 FROM club_coach_termination_prefix_proof s
+  WHERE s.id=NEW.event_id AND s.contract_id=NEW.contract_id
+  AND NEW.id='coach-termination:'||s.contract_id
+  AND s.generation=NEW.generation AND s.season=NEW.season AND s.day=NEW.day
+  AND s.occurred_at=NEW.occurred_at AND s.amount_base=NEW.amount_base
+  AND ((NEW.kind='dismissal' AND s.kind IN ('dismissed','replaced'))
+    OR (NEW.kind='resignation' AND s.kind='resigned'))
+  AND (NEW.amount_base=0 OR EXISTS(SELECT 1 FROM economic_transactions t
+    WHERE t.id=NEW.transaction_id AND t.actor_kind='user' AND t.actor_id=s.actor_id
+    AND t.source_id=NEW.id))
+ ) THEN RAISE(ABORT,'coach termination receipt source mismatch') END;
+END;
+
+CREATE TRIGGER club_coach_payday_receipt_source BEFORE INSERT ON club_coach_settlements
+WHEN NEW.kind='payday'
+BEGIN
+ SELECT CASE WHEN NOT EXISTS(
+  SELECT 1 FROM club_coach_events e JOIN club_coach_contracts c ON c.id=e.contract_id
+  JOIN world_state w ON w.id=1 AND w.generation=e.generation
+  WHERE e.id=NEW.event_id AND e.id=NEW.id||':seal' AND e.kind='payday_sealed'
+  AND e.actor_id='system:coach-payroll' AND e.contract_id=NEW.contract_id
+  AND NEW.id='coach-payday:'||e.generation||':'||e.season||':'||e.day||':'||c.id
+  AND c.closed_at IS NULL AND c.generation=e.generation AND c.club_key=e.club_key
+  AND w.phase='active' AND w.season_number=e.season AND w.day=e.day
+  AND e.generation=NEW.generation AND e.season=NEW.season AND e.day=NEW.day
+ ) THEN RAISE(ABORT,'coach payday receipt source mismatch') END;
+END;
+
+-- Settlement and actual closure cannot commit independently, including a
+-- zero-compensation exit. The contract still closes *after* its receipt.
+CREATE UNIQUE INDEX club_coach_closed_term_identity ON club_coach_contracts(id,closed_at,close_reason);
+CREATE TABLE club_coach_exit_obligations (
+ receipt_id TEXT PRIMARY KEY NOT NULL REFERENCES club_coach_settlements(id),
+ contract_id TEXT NOT NULL UNIQUE,
+ closed_at INTEGER NOT NULL,
+ close_reason TEXT NOT NULL CHECK(close_reason IN ('dismissed','resigned','replaced')),
+ FOREIGN KEY(contract_id,closed_at,close_reason)
+ REFERENCES club_coach_contracts(id,closed_at,close_reason) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE TRIGGER club_coach_exit_obligation AFTER INSERT ON club_coach_settlements
+WHEN NEW.kind IN ('resignation','dismissal')
+BEGIN
+ INSERT INTO club_coach_exit_obligations
+ SELECT NEW.id,NEW.contract_id,NEW.occurred_at,e.kind FROM club_coach_events e WHERE e.id=NEW.event_id;
+END;
+CREATE TRIGGER club_coach_exit_obligation_no_update BEFORE UPDATE ON club_coach_exit_obligations
+BEGIN SELECT RAISE(ABORT,'immutable coach exit obligation'); END;
+CREATE TRIGGER club_coach_exit_obligation_no_delete BEFORE DELETE ON club_coach_exit_obligations
+BEGIN SELECT RAISE(ABORT,'immutable coach exit obligation'); END;
