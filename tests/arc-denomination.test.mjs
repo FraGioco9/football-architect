@@ -145,3 +145,23 @@ test('#891 CC endpoints project canonical base amounts directly and reject marke
  for(const value of ['01','1e3','1.5','9007199254740991',1])assert.throws(()=>p.projectCcEconomyLedger({rows:[{amountArc:value}]}));
  assert.throws(()=>p.projectCcPlayers({players:[{market_value_arc:1,market_value_cc:1000}]}));
 });
+
+test('#891 persisted V1 economic evidence retains exact ordered bytes and canonical payroll keys',async()=>{
+ const {encodeLedgerIntentV1,encodeLedgerLinesV1,payrollCompletionV1,encodeOpeningContractQuoteV1}=await import('../backend/src/economic-evidence-codec.mjs');
+ const legacy={businessKey:'fixture:1',requestKey:'fixture:1',purpose:'GENESIS_RESERVE',actorKind:'system',actorId:'fixture',
+  configVersion:'legacy-policy',sourceId:'source',generation:null,season:null,day:null,reversalOf:null,holdId:null,
+  lines:[{accountId:'issuance',amountArc:-100},{accountId:'reserve',amountArc:100}]};
+ const cc={...legacy,lines:legacy.lines.map(({accountId,amountArc})=>({accountId,amountCc:amountArc}))};
+ assert.equal(encodeLedgerLinesV1(cc.lines),JSON.stringify(legacy.lines));
+ assert.equal(encodeLedgerIntentV1(cc),JSON.stringify(legacy));
+ assert.equal(encodeLedgerIntentV1({...cc,unrelated:'not evidence'}),JSON.stringify(legacy));
+ assert.deepEqual(cc.lines,[{accountId:'issuance',amountCc:-100},{accountId:'reserve',amountCc:100}]);
+ const receipts=[{id:'posting',business_key:'key',request_hash:'a'.repeat(64),allocation_id:'allocation'}];
+ assert.deepEqual(payrollCompletionV1({runId:'payroll',seal:'b'.repeat(64),plannedCc:50,paidCc:50,arrearsCc:0,receipts}),
+  {runId:'payroll',seal:'b'.repeat(64),plannedArc:50,paidArc:50,arrearsArc:0,receipts});
+ const quote={kind:'opening-contract-quote-v1',generation:'gen',revision:4,club:'IT-1',id:193,duration:2,
+  playerPayloadHash:'a'.repeat(64),salaryFormulaVersion:'formula-v1',forecastVersion:'forecast-v1',expectedAnnualRewardsArc:1234,
+  financeVersion:'finance-v1',bounds:{minimum:40,reference:100,maximum:200,aiDemand:125},newDue:62,committed:0,availableArc:1000};
+ const {kind,expectedAnnualRewardsArc,availableArc,...terms}=quote;
+ assert.equal(encodeOpeningContractQuoteV1({...terms,expectedAnnualRewardsCc:expectedAnnualRewardsArc,availableCc:availableArc}),JSON.stringify(quote));
+});

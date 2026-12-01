@@ -7,6 +7,7 @@ import type {AdminSession} from './auth.ts';
 import {ApiError} from './errors.ts';
 import {readWorld} from './world-repository.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
+import {payrollCompletionV1} from './economic-evidence-codec.mjs';
 import {annualRewardHoldId,prepareRewardPayrollGuards} from './reward-calendar-gate.ts';
 import {requireEconomicGenesisGuard} from './economic-genesis.ts';
 import {clubTreasuryId,userWalletId,economicAssert,financeSessionGuard,economicReconciliationGuard,
@@ -134,7 +135,7 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   const plannedArc=sum('planned_arc'),paidArc=sum('paid_arc'),outstandingArc=sum('outstanding_arc');
   const arrearsArc=outstandingArc-(plannedArc-paidArc),dueArc=paidArc+outstandingArc;
   if(arrearsArc<0||![plannedArc,paidArc,outstandingArc,arrearsArc,dueArc].every(Number.isSafeInteger))return fail('payroll_total_invalid');
-  const receiptHash=await canonicalHash({runId,seal,plannedArc,paidArc,arrearsArc,receipts:t.results});
+  const receiptHash=await canonicalHash(payrollCompletionV1({runId,seal,plannedCc:plannedArc,paidCc:paidArc,arrearsCc:arrearsArc,receipts:t.results}));
   if(completed!==undefined&&(completed!==receiptHash||plannedArc!==paidArc))return fail('payroll_completion_mismatch');
   return {allocationSnapshot,seal,completed,rows,receiptHash,plannedArc,paidArc,arrearsArc,dueArc,outstandingArc};
  };

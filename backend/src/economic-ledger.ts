@@ -4,7 +4,10 @@
 import clubs from '../../data/clubs.json' with {type:'json'};
 import type {Database,Statement} from './database.ts';
 import {ApiError} from './errors.ts';
-export const ARC_LIMIT=1_000_000_000_000;
+import {encodeLedgerIntentV1,encodeLedgerLinesV1} from './economic-evidence-codec.mjs';
+export const CC_LIMIT=1_000_000_000_000;
+/** Temporary caller compatibility, not a second limit. */
+export const ARC_LIMIT=CC_LIMIT;
 const clubKeys=new Set(clubs.map(c=>c.countryId+'-'+c.clubId));
 if(clubKeys.size!==320)throw Error('Invalid canonical club catalogue');
 const purposes=['GENESIS_RESERVE','ISSUE_RESERVE','RETIRE_RESERVE','CLUB_OPENING','REWARD','PAYROLL_HUMAN','PAYROLL_AI','YOUTH_PURCHASE','PRIMARY_MANDATE_PURCHASE','SPORTING_TRANSFER','CAPITAL_PURCHASE','ARC_ACQUISITION','MANDATE_TRADE','REVERSAL'] as const;
@@ -51,10 +54,10 @@ function normalize(i:LedgerIntent){
  if(scoped&&(!text(i.generation,36)||i.generation.length!==36||!bounded(i.season,0,Number.MAX_SAFE_INTEGER)||!bounded(i.day,0,56)))throw invalid();
  if(i.purpose==='REVERSAL'?(!text(i.reversalOf,36)||i.reversalOf.length!==36):i.reversalOf!==undefined)throw invalid();
  const lines=i.lines.map(l=>{
-  if(!l||!text(l.accountId,165)||!bounded(l.amountArc,-ARC_LIMIT,ARC_LIMIT)||l.amountArc===0)throw invalid();
-  return {accountId:l.accountId,amountArc:l.amountArc};
+  if(!l||!text(l.accountId,165)||!bounded(l.amountArc,-CC_LIMIT,CC_LIMIT)||l.amountArc===0)throw invalid();
+  return {accountId:l.accountId,amountCc:l.amountArc};
  }).sort((a,b)=>a.accountId<b.accountId?-1:a.accountId>b.accountId?1:0);
- if(new Set(lines.map(l=>l.accountId)).size!==lines.length||lines.reduce((sum,l)=>sum+l.amountArc,0)!==0)throw invalid();
+ if(new Set(lines.map(l=>l.accountId)).size!==lines.length||lines.reduce((sum,l)=>sum+l.amountCc,0)!==0)throw invalid();
  return {businessKey:i.businessKey,requestKey:i.requestKey,purpose:i.purpose,actorKind:i.actorKind,actorId:i.actorId,
   configVersion:i.configVersion,sourceId:i.sourceId,generation:i.generation??null,season:i.season??null,day:i.day??null,
   reversalOf:i.reversalOf??null,holdId:i.holdId??null,lines};
@@ -74,7 +77,7 @@ async function authorizedReplay(db:Database,i:ReturnType<typeof normalize>,hash:
 }
 function sealedInsert(db:Database,i:ReturnType<typeof normalize>,hash:string,id:string,now:number){
  return db.prepare('INSERT INTO economic_transactions(id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,generation,season,day,occurred_at,reversal_of,hold_id,lines_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-  .bind(id,i.businessKey,i.requestKey,hash,i.purpose,i.actorKind,i.actorId,i.configVersion,i.sourceId,i.generation,i.season,i.day,now,i.reversalOf,i.holdId,JSON.stringify(i.lines));
+  .bind(id,i.businessKey,i.requestKey,hash,i.purpose,i.actorKind,i.actorId,i.configVersion,i.sourceId,i.generation,i.season,i.day,now,i.reversalOf,i.holdId,encodeLedgerLinesV1(i.lines));
 }
 /** Bounded fresh-only atomic batch. Caller must reconcile immutable receipts
  * and retry from journal on any failure or unknown response. Same seal as single posting. */
@@ -85,7 +88,7 @@ export async function postFreshEconomicBatch(db:Database,intents:readonly Ledger
  const normalized=intents.map(normalize);
  if(new Set(normalized.map(i=>i.businessKey)).size!==normalized.length)throw invalid();
  const generations=[...new Set(normalized.map(i=>i.generation).filter((g):g is string=>g!==null))];
- const inserts=await Promise.all(normalized.map(async i=>sealedInsert(db,i,await digest(JSON.stringify(i)),crypto.randomUUID(),now)));
+ const inserts=await Promise.all(normalized.map(async i=>sealedInsert(db,i,await digest(encodeLedgerIntentV1(i)),crypto.randomUUID(),now)));
  try{
   await db.batch([...guards.access,...generations.map(g=>economicAssert(db,'SELECT 1 FROM world_state WHERE id=1 AND generation=?',[g])),
    ...guards.preconditions,...inserts,...(guards.effects??[])]);
@@ -93,7 +96,7 @@ export async function postFreshEconomicBatch(db:Database,intents:readonly Ledger
 }
 export async function postEconomicOperation(db:Database,intent:LedgerIntent,guards:LedgerGuards,now:number):Promise<LedgerReceipt>{
  requireAccess(guards);timestamp(now);
- const i=normalize(intent),hash=await digest(JSON.stringify(i));
+ const i=normalize(intent),hash=await digest(encodeLedgerIntentV1(i));
  const existing=await authorizedReplay(db,i,hash,guards);
  if(existing)return existing;
  const id=crypto.randomUUID();
@@ -143,7 +146,7 @@ export async function readEconomicBalance(db:Database,id:string,access:readonly 
  requireAccess({access});
  const results=await db.batch([...access,db.prepare('SELECT * FROM economic_available_balances WHERE id=?').bind(id)]);
  const row=results[results.length-1].results[0] as LedgerBalance|undefined;
- if(row&&!bounded(row.balance_arc,-ARC_LIMIT,ARC_LIMIT))throw new ApiError(503,'economic_integrity_error');
+ if(row&&!bounded(row.balance_arc,-CC_LIMIT,CC_LIMIT))throw new ApiError(503,'economic_integrity_error');
  return row??null;
 }
 /** Internal finance capability check. The HTTP boundary must still validate Origin,
@@ -167,7 +170,7 @@ export type EconomicHold={id:string;accountId:string;purpose:'REWARD_BUDGET'|'CO
 export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:LedgerGuards,now:number){
  requireAccess(guards);timestamp(now);
  if(!text(h.id,240)||!text(h.accountId,165)||!text(h.sourceId,240)||!text(h.configVersion,100)
- ||!text(h.actorId,160)||!bounded(h.amountArc,1,ARC_LIMIT)||!['REWARD_BUDGET','COMMITMENT'].includes(h.purpose))throw invalid();
+ ||!text(h.actorId,160)||!bounded(h.amountArc,1,CC_LIMIT)||!['REWARD_BUDGET','COMMITMENT'].includes(h.purpose))throw invalid();
  const match=()=>db.prepare('SELECT 1 AS ok FROM economic_holds WHERE id=? AND account_id=? AND purpose=? AND source_id=? AND config_version=? AND amount_arc=? AND actor_id=?')
  .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountArc,h.actorId);
  const query=()=>db.prepare('SELECT * FROM economic_open_holds WHERE id=?').bind(h.id);
@@ -186,7 +189,7 @@ export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:Led
 }
 export async function releaseEconomicFunds(db:Database,id:string,holdId:string,amount:number,actorId:string,guards:LedgerGuards,now:number){
  requireAccess(guards);timestamp(now);
- if(!text(id,240)||id.startsWith('post:')||!text(holdId,240)||!text(actorId,160)||!bounded(amount,1,ARC_LIMIT))throw invalid();
+ if(!text(id,240)||id.startsWith('post:')||!text(holdId,240)||!text(actorId,160)||!bounded(amount,1,CC_LIMIT))throw invalid();
  const query=()=>db.prepare('SELECT * FROM economic_hold_releases WHERE id=?').bind(id);
  const replay=async()=>{
   const r=await db.batch([...guards.access,query()]);const row=r[r.length-1].results[0];
@@ -217,7 +220,7 @@ export function economicReconciliationGuard(db:Database,when?:{condition:string;
  audit_holds AS MATERIALIZED (SELECT * FROM economic_open_holds),
  audit_reserves AS MATERIALIZED (SELECT b.*,COALESCE((SELECT SUM(h.remaining_arc) FROM audit_holds h WHERE h.account_id=b.id),0) AS reserved_arc FROM audit_balances b),
  audit_available AS (SELECT r.*,r.balance_arc-r.reserved_arc AS available_arc FROM audit_reserves r) `;
- const valid="("+invalidJournal+")=0 AND ("+invalidBalances.replace('economic_available_balances','audit_available')+")=0 AND ("+invalidHolds.replace('economic_open_holds','audit_holds')+")=0 AND EXISTS(SELECT 1 FROM ("+totals.replace('economic_balances','audit_balances')+") WHERE stock=issued AND stock BETWEEN 0 AND "+ARC_LIMIT+")";
+ const valid="("+invalidJournal+")=0 AND ("+invalidBalances.replace('economic_available_balances','audit_available')+")=0 AND ("+invalidHolds.replace('economic_open_holds','audit_holds')+")=0 AND EXISTS(SELECT 1 FROM ("+totals.replace('economic_balances','audit_balances')+") WHERE stock=issued AND stock BETWEEN 0 AND "+CC_LIMIT+")";
  return economicAssert(db,snapshot+"SELECT 1 WHERE "+(when?"NOT ("+when.condition+") OR ":"")+"("+valid+")",when?.values??[]);
 }
 export async function reconcileEconomy(db:Database,access:readonly Statement[]){
@@ -226,7 +229,7 @@ export async function reconcileEconomy(db:Database,access:readonly Statement[]){
  const [j,b,h,t]=result.slice(-4).map(r=>r.results[0]);
  const invalidTransactions=Number(j?.n),invalidBalancesCount=Number(b?.n),invalidHoldsCount=Number(h?.n);
  const stock=Number(t?.stock),issued=Number(t?.issued);
- return {ok:invalidTransactions===0&&invalidBalancesCount===0&&invalidHoldsCount===0&&bounded(stock,0,ARC_LIMIT)&&bounded(issued,0,ARC_LIMIT)&&stock===issued,
+ return {ok:invalidTransactions===0&&invalidBalancesCount===0&&invalidHoldsCount===0&&bounded(stock,0,CC_LIMIT)&&bounded(issued,0,CC_LIMIT)&&stock===issued,
  invalidTransactions,invalidBalances:invalidBalancesCount,invalidHolds:invalidHoldsCount,stockArc:String(stock),netIssuedArc:String(issued),accountCount:Number(t?.account_count)};
 }
 /** Fail-closed posting switch; audit and recovery require a separately authorized

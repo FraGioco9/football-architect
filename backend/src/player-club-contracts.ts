@@ -1,6 +1,7 @@
 /** #777: protected inspection of current signed terms. No legacy assignment; protected signing preparation. */
 import clubs from '../../data/clubs.json' with {type:'json'};
 import {ApiError} from './errors.ts';
+import {encodeOpeningContractQuoteV1} from './economic-evidence-codec.mjs';
 import type {Database,Statement} from './database.ts';
 import {hashText,type AdminSession} from './auth.ts';
 import {abortUnless,sessionGuard,replay,type Outcome} from './command-guards.ts';
@@ -242,10 +243,10 @@ async function prepareInitialAiContract(db:Database,parsed:ReturnType<typeof par
   throw new ApiError(409,'payroll_affordability_unavailable');
  });
  const {inputs,financeVersion}=funding;
- const {newDue,committedUncoveredWages:committed,uncommittedCash:availableArc}=inputs;
- const quoteHash=await hashText(JSON.stringify({kind:'opening-contract-quote-v1',generation:world.generation,revision:world.revision,club,id,duration,
+ const {newDue,committedUncoveredWages:committed,uncommittedCash:availableCc}=inputs;
+ const quoteHash=await hashText(encodeOpeningContractQuoteV1({generation:world.generation,revision:world.revision,club,id,duration,
   playerPayloadHash:await hashText(player.payload_json),salaryFormulaVersion:MARKET_VALUE_CONFIG.version,forecastVersion:forecast.sourceVersion,
-  expectedAnnualRewardsArc:forecast.expectedAnnualRewardsArc,financeVersion,bounds,newDue,committed,availableArc}));
+  expectedAnnualRewardsCc:forecast.expectedAnnualRewardsArc,financeVersion,bounds,newDue,committed,availableCc}));
  return {world,club,id,duration,forecast,player,bounds,wage,funding,stageGuard,aiClubSql,quoteHash};
 }
 export async function signInitialAiContract(
