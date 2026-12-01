@@ -4,8 +4,12 @@ import {pathToFileURL} from 'node:url';
 const rules=[
  ['legacy-brand','football[ _-]?architect|architect credits',true],
  ['currency-review','architect credits|\\$ARC|X-FA-ARC|arc-denomination',true],
- ['browser-storage','football-architect:|fa:(admin|player|shell-clock|dev):|fa-nav01-expanded',false],
+ ['browser-storage','football-architect:|fa:(admin|player|shell-clock|dev):|fa-nav01-expanded|fa:roster-contracts:v[0-9]+',false],
  ['frontend-namespace','(^|[^[:alnum:]_])fa[-_:][[:alnum:]_-]+|(^|[^[:alnum:]_])fa[A-Z][[:alnum:]_]*|data-fa-|--fa-',false],
+ ['roster-signal-review','(fa|fc):roster-contracts(:v[0-9]+|-changed)',false],
+ ['shell-event-review','(fa|fc):(navigation-change|admin-access|debug-panel-open|club-route-change)',false],
+ ['competition-event-review','(fa|fc):(competition-route-change|competition-context-change|stats-dialog-open|stats-shell-selection|fictional-standings-change)',false],
+ ['world-event-review','(fa|fc):(dev-progress-change|dev-world-day-change|source-change|world-invalidated)',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];
