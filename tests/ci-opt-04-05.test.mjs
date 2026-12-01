@@ -852,6 +852,8 @@ test('ME-01 #890 scope is exact reviewed content and only the independent integr
  assert.match(workflow,/run: npm --prefix match-engine test/);
  assert.match(workflow,/run: npm --prefix match-engine run test:locomotion/);
  assert.doesNotMatch(workflow,/continue-on-error/);
+ // The #900 suffix must remain part of the parsed YAML name, not a comment.
+ assert.ok(workflow.split('\n').includes("      - name: 'Locomotion core tests (integrated goal deferred #900)'"));
 });
 test('ME-01 exact-head gate rejects unapproved or incomplete locomotion evidence',async()=>{
  const {engineEvidence}=await import('../tools/ci-full-evidence.cjs');

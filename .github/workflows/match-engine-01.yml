@@ -48,7 +48,7 @@ jobs:
       - name: Focused core and route security tests
         if: steps.engine_scope.outputs.mode == 'full'
         run: npm --prefix match-engine test
-      - name: Locomotion core tests (integrated goal deferred #900)
+      - name: 'Locomotion core tests (integrated goal deferred #900)'
         if: steps.engine_scope.outputs.mode == 'locomotion'
         run: npm --prefix match-engine run test:locomotion
       - name: Existing routing/preview regressions
