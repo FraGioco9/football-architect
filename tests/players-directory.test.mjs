@@ -236,7 +236,7 @@ test('Players view and group slugs are explicit even for both default selections
  assert.equal(run({view:'attributes',group:'technical',page:2,filters:{nationality:'ITA',foot:'right'}},'?page=1'),'/players?view=attributes&group=technical&nationality=ITA&foot=right&offset=50');
  assert.equal(run({view:'overview',group:'technical',page:3},'?page=3'),'/players?view=overview&offset=100');
  assert.equal(run({view:'overview',group:'technical',page:1},'?page=2'),'/players?view=overview','obsolete page URL is scrubbed');
- assert.equal(run({view:'overview',group:'technical',page:1,filters:{valueMin:'100000'}},'?valueMin=100'),'/players?view=overview&valueMin=100000&denomination=arc2');
+ assert.equal(run({view:'overview',group:'technical',page:1,filters:{valueMin:'100000'}},'?valueMin=100'),'/players?view=overview&valueMin=100000&denomination=cc2');
 });
 test('Players primary view controls are larger than the compact attribute subgroup controls',()=>{
  const css=read('assets/app.css');
@@ -251,14 +251,14 @@ test('Players primary view controls are larger than the compact attribute subgro
 test('#763 public Overview renders Flag Player Positions Age Height Foot Market value Club and a crest',()=>{
  const html=read('players/index.html'),gen=read('tools/generate-app-pages.mjs'),js=read('assets/players-directory.js'),css=read('assets/app.css');
  const head=html.slice(html.indexOf('<table class="app-players-table"'),html.indexOf('</thead>',html.indexOf('<table class="app-players-table"')));
- assert.deepEqual([...head.matchAll(/data-players-sort="([^"]+)"/g)].map(m=>m[1]),['nationality','name','positions','age','height','foot','market_value_arc']);
- assert.ok(head.indexOf('data-players-sort="foot"')<head.indexOf('data-players-sort="market_value_arc"'));
- assert.ok(head.indexOf('data-players-sort="market_value_arc"')<head.indexOf('app-players-club-col'));
+ assert.deepEqual([...head.matchAll(/data-players-sort="([^"]+)"/g)].map(m=>m[1]),['nationality','name','positions','age','height','foot','market_value_cc']);
+ assert.ok(head.indexOf('data-players-sort="foot"')<head.indexOf('data-players-sort="market_value_cc"'));
+ assert.ok(head.indexOf('data-players-sort="market_value_cc"')<head.indexOf('app-players-club-col'));
  assert.equal((html.match(/colspan="8"/g)||[]).length,5);
  assert.match(js,/const cols=\(\)=>state\.view==='attributes'\?3\+groups\[state\.group\]\.length:8/);
  assert.match(js,/addHeader\(t\.columns\[2\],'positions'\);\s*addHeader\(t\.columns\[1\],'age'\);addHeader\(t\.columns\[3\],'height'\);addHeader\(t\.columns\[4\],'foot'\)/);
  assert.match(js,/if\(state\.view==='overview'\)\{\s*cell\(tr,positionsShown\.join\(', '\)\|\|'—'\)/);
- assert.match(js,/cell\(tr,globalThis\.faMarketValue\?\.formatCompactArc\(player\.market_value_arc,language\(\)\)\|\|'—'\)\.classList\.add\('app-market-value-col'\);\s*clubCell\(tr,player\);\s*\}else \{/);
+ assert.match(js,/cell\(tr,globalThis\.faMarketValue\?\.formatCompactCc\(player\.market_value_cc,language\(\)\)\|\|'—'\)\.classList\.add\('app-market-value-col'\);\s*clubCell\(tr,player\);\s*\}else \{/);
  assert.match(css,/\.app-players-table\[data-players-public\]:not\(\[data-players-table-mode="attributes"\]\) col\.app-players-view-third-column\{width:var\(--app-players-positions-width\)\}/);
  assert.match(css,/\.app-players-table\[data-players-table-mode="attributes"\] col\.app-players-view-third-column\{width:var\(--app-players-positions-width\)\}/);
  assert.match(html,/while\(row\.cells\.length>2\)row\.deleteCell\(2\)/);
@@ -605,7 +605,7 @@ test('Players Apply ignores blank ranges, unchecks empty attributes, and never r
  const signature=filters=>keys.map(k=>filters[k]||'').join('|');
  const state={page:1,filters:Object.fromEntries(keys.map(k=>[k,'']))};
  const apply=new Function('filterFields','attributeMap','state','filterKeys','filterSignature',
-  'validName','arcValue','syncFilterControls','syncUrl','syncControls','closeFilterDialog','load',
+  'validName','ccValue','syncFilterControls','syncUrl','syncControls','closeFilterDialog','load',
   source+';return applyFilters;')(fields,attrs,state,keys,signature,
   value=>value.length<=80,value=>/^(?:0|[1-9][0-9]{0,15})$/.test(value)&&Number.isSafeInteger(Number(value))?value:'',()=>{},()=>{urlSync++},()=>{},()=>{closes++},()=>{loads++});
  apply();
@@ -1140,7 +1140,7 @@ test('Players aborts superseded list and Load more GETs without publishing obsol
   js.slice(begin,end),
   "return {load,appendNext,snapshot:()=>({current,loadedThrough,status,appendPending})};"
  ].join('\n'))(fetch,AbortController,rendered);
- const packet=players=>({arcDenomination:'arc-denomination-v2',page:1,pageSize:50,count:51,totalPages:2,players});
+ const packet=players=>({ccDenomination:'cc-denomination-v2',page:1,pageSize:50,count:51,totalPages:2,players});
  const first=runner.load(1),obsolete=pending[0];
  assert.equal(pending.length,1);
  const newer=runner.load(1);
@@ -1176,8 +1176,8 @@ test('#763 public overview width tracks preserve the first three columns and res
  const html=read('players/index.html'),css=read('assets/app.css'),js=read('assets/players-directory.js');
  const head=html.slice(html.indexOf('<table class="app-players-table"'),html.indexOf('</thead>',html.indexOf('<table class="app-players-table"')));
  const headers=[...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(m=>m[0].match(/data-players-sort="([^"]+)"/)?.[1]||'club');
- assert.deepEqual(headers,['nationality','name','positions','age','height','foot','market_value_arc','club']);
- assert.match(js,/addHeader\(globalThis\.faMarketValue\?\.label\(language\(\)\)\|\|'Market value','market_value_arc'\);[\s\S]*?club\.className='app-players-club-col'/);
+ assert.deepEqual(headers,['nationality','name','positions','age','height','foot','market_value_cc','club']);
+ assert.match(js,/addHeader\(globalThis\.faMarketValue\?\.label\(language\(\)\)\|\|'Market value','market_value_cc'\);[\s\S]*?club\.className='app-players-club-col'/);
  const block=css.slice(css.indexOf('/* #763: Public Overview'));
  const tracks=[...block.matchAll(/--app-players-age-width:(\d+)px;--app-players-height-width:(\d+)px;--app-players-foot-width:(\d+)px;--app-players-market-width:(\d+)px;--app-players-club-min:(\d+)px/g)].map(m=>m.slice(1).map(Number));
  assert.deepEqual(tracks,[[78,96,90,196,210],[62,76,74,172,176],[60,72,70,172,156]]);

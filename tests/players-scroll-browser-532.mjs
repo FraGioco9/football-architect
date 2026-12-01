@@ -21,7 +21,7 @@ export async function verifyPlayersScrollBrowser(browser){
      secondary_positions:[],age:24,height_cm:180,preferred_foot:'right',
      attributes:{},clubKey:null,clubName:null};
    });
-   const payload=JSON.stringify({arcDenomination:'arc-denomination-v2',players,count:total,page:offset/pageSize+1,
+   const payload=JSON.stringify({ccDenomination:'cc-denomination-v2',players,count:total,page:offset/pageSize+1,
     pageSize,totalPages:Math.ceil(total/pageSize)});
    requests.push(offset);bytes.push(Buffer.byteLength(payload));
    return route.fulfill({status:200,contentType:'application/json',body:payload});

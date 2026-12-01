@@ -35,15 +35,15 @@ test('stronger listed secondary role is the reference, not the nominal primary r
  assert.equal(value({...p,secondary_positions:['GK']}),value({...p,primary_position:'GK'}));
 });
 
-test('all public valuation surfaces share the literal $ARC token and integer grouping',async()=>{
+test('all public valuation surfaces share the literal $CC token and integer grouping',async()=>{
  const {default:formatter}=await import('../assets/market-value-format.js');
- assert.equal(formatter.format(4700,'en'),'4,700 $ARC');
- assert.equal(formatter.format(4700,'it'),'4.700 $ARC');
- assert.equal(formatter.format(0,'en'),'0 $ARC');
+ assert.equal(formatter.format(4700,'en'),'4,700 $CC');
+ assert.equal(formatter.format(4700,'it'),'4.700 $CC');
+ assert.equal(formatter.format(0,'en'),'0 $CC');
  assert.equal(formatter.format(null,'en'),'—');
  for(const locale of ['en','it','de','es','fr']){
   const formatted=formatter.format(9999999,locale);
-  assert.equal(formatted,new Intl.NumberFormat(locale,{useGrouping:'always'}).format(9999999)+' $ARC');
+  assert.equal(formatted,new Intl.NumberFormat(locale,{useGrouping:'always'}).format(9999999)+' $CC');
   assert.equal(formatted.replace(/[^0-9]/g,''),'9999999');
   assert.equal(Array.from(formatted).length,14);
  }
