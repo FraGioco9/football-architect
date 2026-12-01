@@ -30,13 +30,13 @@ const mounted=new WeakMap();
 export function mountInbox(root,win=window){
  if(mounted.has(root))return mounted.get(root);
  const doc=root.ownerDocument,by=id=>root.querySelector('#'+id),layout=by('inbox-layout'),list=by('inbox-list'),detail=by('inbox-detail'),filter=by('inbox-filter'),refresh=by('inbox-refresh'),prev=by('inbox-prev'),next=by('inbox-next'),read=by('inbox-read'),back=by('inbox-back'),status=by('inbox-status'),login=by('inbox-login');
- const listSkeleton=list.cloneNode(true),detailSkeleton=detail.cloneNode(true);
+ const listSkeleton=list.cloneNode(true),detailSkeleton=detail.cloneNode(true),pageNumber=by('inbox-page-number'),pageSkeleton=pageNumber.cloneNode(true);
  let session=null,rows=[],current=null,cursors=[null],page=0,nextCursor=null,epoch=0,controller=null,disposed=false,suspended=false,busy=false,phase='loading',detailState='select';
  const lang=()=>doc.documentElement.lang,t=()=>words[lang()]??words.en;
  const url=()=>new URL(win.location.href);
  const el=(tag,cls,value)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
  const skeleton=(node,source)=>node.replaceChildren(...Array.from(source.children,x=>x.cloneNode(true)));
- function clearPrivate(){session=null;rows=[];current=null;nextCursor=null;read.hidden=true;login.hidden=true;skeleton(list,listSkeleton);skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');layout.toggleAttribute('data-detail',!!selectedMessage(url()));filter.disabled=prev.disabled=next.disabled=refresh.disabled=true;back.hidden=!selectedMessage(url());}
+ function clearPrivate(){session=null;rows=[];current=null;nextCursor=null;skeleton(pageNumber,pageSkeleton);read.hidden=true;login.hidden=true;skeleton(list,listSkeleton);skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');layout.toggleAttribute('data-detail',!!selectedMessage(url()));filter.disabled=prev.disabled=next.disabled=refresh.disabled=true;back.hidden=!selectedMessage(url());}
  function start(){controller?.abort();controller=new win.AbortController();return {ticket:++epoch,signal:controller.signal}}
  const live=job=>!disposed&&!suspended&&job.ticket===epoch&&!job.signal.aborted;
  async function request(path,job,body){
@@ -55,7 +55,8 @@ export function mountInbox(root,win=window){
   const notice=inboxNotice(phase,detailState,lang());
   status.textContent=notice;
   status.hidden=!notice;
-  if(phase==='loading')return;
+  if(phase==='loading'){skeleton(pageNumber,pageSkeleton);return;}
+  pageNumber.textContent=phase==='ready'?new Intl.NumberFormat(lang()||'en').format(page+1):'—';
   login.hidden=phase!=='auth';layout.setAttribute('aria-busy',String(busy));
   filter.disabled=!session||busy;refresh.disabled=busy;prev.disabled=!session||busy||page===0;next.disabled=!session||busy||!nextCursor;
   if(phase!=='ready'){list.replaceChildren();detail.replaceChildren();read.hidden=true;return}
@@ -65,8 +66,9 @@ export function mountInbox(root,win=window){
    const content=messageText(m,lang()),a=el('a','inbox-entry');a.href=messageHref(url(),m.id);a.dataset.unread=String(m.readAt===null);a.dataset.messageId=m.id;
    if(id===m.id)a.setAttribute('aria-current','true');
    a.setAttribute('aria-label',content.subject+', '+content.state+', '+date(m));
-   const meta=el('div','inbox-meta');meta.append(el('span','inbox-sender',content.sender),el('time','',date(m)));meta.lastElementChild.dateTime=new Date(m.createdAt*1000).toISOString();
-   a.append(meta,el('span','inbox-subject',content.subject));list.append(a);
+   const copy=el('div','inbox-row-copy');copy.append(el('span','inbox-subject',content.subject),el('span','inbox-sender',content.sender));
+   const stamp=el('time','',date(m));stamp.dateTime=new Date(m.createdAt*1000).toISOString();
+   a.append(copy,stamp);list.append(a);
   }
   detail.replaceChildren();read.hidden=true;
   if(current&&id===current.id){

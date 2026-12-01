@@ -702,11 +702,18 @@ try{
     await page.goto(origin+'/inbox?lang='+language);await entered;
     assert.equal(await page.locator('#inbox-layout').getAttribute('aria-busy'),'true');
     assert.equal(await page.locator('#inbox-list .inbox-placeholder').count(),4);
+    assert.equal(await page.locator('[data-inbox-page] .app-panel').count(),1);
+    assert.equal(await page.locator('#inbox-status').isVisible(),false);
+    assert.equal(await page.locator('#inbox-page-number .app-skeleton-bar').count(),1);
     assert.equal(await page.locator('#inbox-list .inbox-entry').count(),0);
    }finally{hold=false;release()}
    await page.locator('#inbox-layout[aria-busy=false]').waitFor();
    assert.equal(permissionReads,1,'Inbox reuses destination session, not a second permission request');
    assert.equal(sessionReads,1);assert.equal(listReads,1);
+   assert.equal(await page.locator('#inbox-page-number').textContent(),'1');
+   assert.equal(await page.locator('#inbox-status').isVisible(),false);
+   assert.ok(await page.locator('#inbox-list .inbox-entry').evaluate(el=>el.getBoundingClientRect().height<=60),'Compact aligned message row');
+   if(width>720){const left=await page.locator('.inbox-list-panel').boundingBox(),right=await page.locator('.inbox-detail-panel').boundingBox();assert.ok(Math.abs(left.y-right.y)<1&&Math.abs(left.height-right.height)<1,'One aligned desktop workspace');}
    assert.equal(await link.getAttribute('aria-current'),'page');
    await page.locator('#inbox-list .inbox-entry').click();
    await page.waitForFunction(()=>document.querySelector('#inbox-layout')?.getAttribute('aria-busy')==='false'&&document.querySelector('#inbox-detail p')?.textContent.includes('IT-1')&&document.querySelector('#inbox-read')?.hidden===false);

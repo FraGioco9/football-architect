@@ -58,7 +58,7 @@ test('Inbox errors distinguish missing schema, missing list API and authorizatio
 });
 test('Inbox uses site-native panel and control classes',()=>{
  const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
- for(const cls of ['inbox-toolbar app-panel','app-panel inbox-list-panel','app-panel inbox-detail-panel','app-link app-link-secondary'])assert.ok(html.includes(cls),cls);
+ for(const cls of ['app-panel inbox-layout','app-players-toolbar inbox-toolbar','app-players-pagination inbox-pagination','app-players-page-button','app-link app-link-secondary'])assert.ok(html.includes(cls),cls);
 });
 
 import {inboxNotice} from '../assets/inbox-page.mjs';
@@ -73,4 +73,15 @@ test('Inbox uses skeleton-only loading with no separate status row; errors remai
  const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
  assert.ok(html.includes('id="inbox-status" role="status" aria-live="polite" hidden'));
  assert.ok(html.indexOf('id="inbox-status"')>html.indexOf('id="inbox-layout"'));
+});
+
+test('Inbox has a single workspace with compact aligned rows, native pager and skeletons',()=>{
+ const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../assets/inbox-page.css',import.meta.url),'utf8');
+ assert.equal((html.match(/class="app-panel /g)||[]).length,1);
+ assert.equal((html.match(/class="inbox-placeholder"/g)||[]).length,4);
+ assert.equal((html.match(/class="app-players-page-button"/g)||[]).length,2);
+ assert.ok(css.includes('.inbox-placeholder,.inbox-entry{display:grid;'));
+ assert.ok(css.includes('min-height:56px;'));
+ assert.ok(html.includes('id="inbox-page-number"'));
 });

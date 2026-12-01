@@ -315,27 +315,28 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
       <main class="app-main" id="main-content" tabindex="-1">
         <section class="app-view app-inbox" data-inbox-page aria-labelledby="inbox-title">
           <h1 class="app-page-title" id="inbox-title" data-inbox-text="title">Inbox</h1>
-          <div class="inbox-toolbar app-panel">
-            <label for="inbox-filter" class="sr-only" data-inbox-text="filter">Filter messages</label>
-            <select id="inbox-filter" disabled><option value="all" data-inbox-text="all">All</option><option value="unread" data-inbox-text="unread">Unread</option></select>
-            <button type="button" id="inbox-refresh" class="app-link app-link-secondary" disabled data-inbox-text="refresh">Refresh</button>
-          </div>
-          <div class="inbox-layout" id="inbox-layout" aria-busy="true">
-            <section class="app-panel inbox-list-panel" aria-label="Messages" data-inbox-label="messages">
-              <div id="inbox-list">
-                <div class="inbox-placeholder" aria-hidden="true"><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span></div>
-                <div class="inbox-placeholder" aria-hidden="true"><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span></div>
-                <div class="inbox-placeholder" aria-hidden="true"><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span></div>
-                <div class="inbox-placeholder" aria-hidden="true"><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span></div>
+          <div class="app-panel inbox-layout" id="inbox-layout" aria-busy="true">
+            <section class="inbox-list-panel" aria-label="Messages" data-inbox-label="messages">
+              <div class="app-players-toolbar inbox-toolbar">
+                <label for="inbox-filter" class="sr-only" data-inbox-text="filter">Filter messages</label>
+                <select id="inbox-filter" disabled><option value="all" data-inbox-text="all">All</option><option value="unread" data-inbox-text="unread">Unread</option></select>
+                <button type="button" id="inbox-refresh" class="app-link app-link-secondary" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg><span data-inbox-text="refresh">Refresh</span></button>
               </div>
-              <nav class="inbox-pagination" aria-label="Pagination" data-inbox-label="pagination">
-                <button type="button" id="inbox-prev" class="app-link app-link-secondary" disabled data-inbox-text="prev">Previous</button>
-                <button type="button" id="inbox-next" class="app-link app-link-secondary" disabled data-inbox-text="next">Next</button>
+              <div id="inbox-list">
+                <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><span class="app-skeleton-bar inbox-skeleton-time"></span></div>
+                <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><span class="app-skeleton-bar inbox-skeleton-time"></span></div>
+                <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><span class="app-skeleton-bar inbox-skeleton-time"></span></div>
+                <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><span class="app-skeleton-bar inbox-skeleton-time"></span></div>
+              </div>
+              <nav class="app-players-pagination inbox-pagination" aria-label="Pagination" data-inbox-label="pagination">
+                <button type="button" id="inbox-prev" class="app-players-page-button" disabled data-inbox-text="prev">Previous</button>
+                <span class="app-players-page-count" id="inbox-page-number" aria-live="polite"><span class="app-skeleton-bar" aria-hidden="true"></span></span>
+                <button type="button" id="inbox-next" class="app-players-page-button" disabled data-inbox-text="next">Next</button>
               </nav>
             </section>
-            <section class="app-panel inbox-detail-panel" aria-label="Message" data-inbox-label="message">
-              <button type="button" id="inbox-back" class="app-link app-link-secondary" data-inbox-text="back" hidden>Back to messages</button>
-              <div id="inbox-detail"><div class="inbox-placeholder inbox-detail-placeholder" aria-hidden="true"><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span></div></div>
+            <section class="inbox-detail-panel" aria-label="Message" data-inbox-label="message">
+              <button type="button" id="inbox-back" class="app-link app-link-secondary" hidden><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg><span data-inbox-text="back">Back to messages</span></button>
+              <div id="inbox-detail"><div class="inbox-detail-placeholder" aria-hidden="true"><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span></div></div>
               <button type="button" id="inbox-read" class="app-link app-link-secondary" hidden></button>
             </section>
           </div>
