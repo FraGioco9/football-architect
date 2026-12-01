@@ -66,7 +66,7 @@ const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],d
 const expandLabels={en:'Expand world navigation',de:'Weltnavigation aufklappen',es:'Expandir navegación del mundo',fr:'Développer la navigation du monde',it:'Espandi navigazione del mondo'};
 const collapseLabels={en:'Collapse world navigation',de:'Weltnavigation zuklappen',es:'Contraer navegación del mundo',fr:'Réduire la navigation du monde',it:'Comprimi navigazione del mondo'};
 const button=nav.querySelector('.nav01-expand'),submenu=nav.querySelector('#nav01-children');
-try{const saved=window.faAccountUI?.language||localStorage.getItem('football-architect:language');if(Object.hasOwn(lang,saved))document.documentElement.lang=saved;}catch{}
+try{const canonical=localStorage.getItem('football-conductor:language'),saved=window.faAccountUI?.language||(Object.hasOwn(lang,canonical)?canonical:localStorage.getItem('football-architect:language'));if(Object.hasOwn(lang,saved))document.documentElement.lang=saved;}catch{}
 function paint(){
  const locale=Object.hasOwn(lang,document.documentElement.lang)?document.documentElement.lang:'en';
  nav.querySelectorAll('[data-nav01]').forEach(el=>el.textContent=lang[locale][+el.dataset.nav01]);
@@ -84,11 +84,13 @@ function paint(){
 }
 // Admin menu visibility is a same-tab UI hint, not privileged authorization.
 function prepaintAdmin(){
+ // Legacy permission and visibility hints are discarded, not transferred.
+ for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1']){try{sessionStorage.removeItem(key)}catch{}}
  let expected=false;
  try{
-  expected=sessionStorage.getItem('fa:admin:nav-visible:v1')==='1';
+  expected=sessionStorage.getItem('fc:admin:nav-visible:v1')==='1';
   if(!expected){
-   const cached=JSON.parse(sessionStorage.getItem('fa:admin:permissions:v1')||'null');
+   const cached=JSON.parse(sessionStorage.getItem('fc:admin:permissions:v1')||'null');
    const p=cached?.permissions;
    expected=cached?.version===1&&Array.isArray(p)&&p.length<=64&&
     p.every(v=>typeof v==='string'&&/^[a-z][a-z0-9.-]{0,79}$/.test(v))&&
@@ -108,8 +110,8 @@ const onClubs=path==='/clubs';
 const onPlayers=path==='/players'||/^\/players\/[1-9][0-9]*$/.test(path);
 const selected=path==='/transfers'?nav.querySelector('[data-shell-word="transfers"]'):path==='/history'?nav.querySelector('[data-nav01-history]'):onPlayers?nav.querySelector('[data-nav01-players]'):path==='/matches'?nav.querySelector('[data-nav01-matches]'):onClubs?nav.querySelector('[data-nav01-clubs]'):nav.querySelector('#app-nav-'+(onCompetition?'divisions':path==='/settings'?'settings':(path==='/admin'||path.startsWith('/admin/'))?'admin':path==='/dashboard'?'dashboard':''));
 for(const link of nav.querySelectorAll('.fa-shell-link')){const active=link===selected;link.classList.toggle('is-active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
-let opened=false;try{opened=sessionStorage.getItem('fa-nav01-expanded')==='true';}catch{}
-function expand(state){button.setAttribute('aria-expanded',String(state));submenu.hidden=!state;try{sessionStorage.setItem('fa-nav01-expanded',String(state));}catch{}paint();}
+let opened=false;try{const saved=sessionStorage.getItem('fc-nav01-expanded'),legacy=saved==='true'||saved==='false'?saved:sessionStorage.getItem('fa-nav01-expanded');opened=legacy==='true';}catch{}
+function expand(state){button.setAttribute('aria-expanded',String(state));submenu.hidden=!state;try{sessionStorage.setItem('fc-nav01-expanded',String(state));sessionStorage.removeItem('fa-nav01-expanded');}catch{}paint();}
 button.addEventListener('click',()=>expand(button.getAttribute('aria-expanded')!=='true'));
 button.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();expand(button.getAttribute('aria-expanded')!=='true');}});
 expand(opened);
@@ -152,12 +154,12 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
 (()=>{
  const doc=document, sidebar=doc.getElementById('shell-sidebar'), menu=doc.getElementById('shell-menu');
  if(!sidebar||!menu)return;
- const clockKey='fa:shell-clock-handoff:v1';
+ const clockKey='fc:shell-clock-handoff:v1';
  const clockFull=doc.querySelector('.fa-shell-date-full'),clockShort=doc.querySelector('.fa-shell-date-short');
  clockFull?.removeAttribute('data-app-i18n');
  let clockHint=null;
  try{
-  const raw=sessionStorage.getItem(clockKey);sessionStorage.removeItem(clockKey);
+  const raw=sessionStorage.getItem(clockKey)??sessionStorage.getItem('fa:shell-clock-handoff:v1');sessionStorage.removeItem(clockKey);sessionStorage.removeItem('fa:shell-clock-handoff:v1');
   const hint=JSON.parse(raw||'null');
   if(hint&&hint.path===location.pathname&&hint.lang===doc.documentElement.lang&&Date.now()-hint.at>=0&&Date.now()-hint.at<10000&&
      typeof hint.full==='string'&&hint.full.length<=120&&typeof hint.short==='string'&&hint.short.length<=40&&
@@ -285,7 +287,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
    if(active)roster.setAttribute('aria-current','page');else roster.removeAttribute('aria-current');
   }
   const account=doc.getElementById('app-nav-profile');
-  let anonymous=false;try{anonymous=sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{}
+  let anonymous=false;try{anonymous=sessionStorage.getItem('fc:player:anonymous:v1')==='1'}catch{}
   if(account&&account.getAttribute('aria-busy')!=='true'){
    const accountRoute=/^\/account\/?$/.test(location.pathname);
    const authRoute=/^\/account\/(?:login|register|recover|verify-email)\/?$/.test(location.pathname);

@@ -131,7 +131,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // Read-only Admin uses the same world contract without granting any write capability.
   admin=true;
    // Simulate the real login handler clearing stale tab permissions after sign-in.
-   await page.evaluate(()=>sessionStorage.removeItem('fa:admin:permissions:v1'));
+   await page.evaluate(()=>sessionStorage.removeItem('fc:admin:permissions:v1'));
    await page.goto(origin+'/admin/calendar',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>document.querySelector('[data-admin-world]')?.textContent.includes('20'));
   assert.equal(await page.locator('[data-admin-prepare]').isEnabled(),false);checks++;
