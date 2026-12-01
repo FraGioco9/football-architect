@@ -1103,3 +1103,49 @@ test('Player detail early touch or keyboard input releases restoration guard and
   assert.equal(viewBar.scrollLeft,100);assert.deepEqual(writes,['100']);
  }
 });
+
+
+test('NAV-PERSIST-01 Player Detail owns its public request and refuses stale cross-player paint',async()=>{
+ const script=read('assets/player-detail.js'),requests=[],observers=[],events=[];
+ const element=()=>({dataset:{},children:[],textContent:'',hidden:false,style:{},classList:{add(){},remove(){},toggle(){}},
+  setAttribute(){},removeAttribute(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes)},
+  querySelectorAll(){return[]},querySelector(){return null},addEventListener(){},remove(){}});
+ function makeRoot(mode='public'){
+  const nodes=new Map(),panel=element();
+  panel.querySelector=selector=>{
+   if(!nodes.has(selector)){const n=element();n.parentElement=element();nodes.set(selector,n)}
+   return nodes.get(selector);
+  };
+  return {dataset:{playerDetailMode:mode},querySelector:()=>panel,panel,nodes};
+ }
+ const location={pathname:'/players/42',search:'',hash:'',get href(){return 'https://app.example.test'+this.pathname+this.search+this.hash;}};
+ const doc={documentElement:{lang:'en',dataset:{}},title:'',body:element(),querySelector:()=>null,
+  createElement:element,createElementNS:element,createTextNode:text=>({textContent:text}),
+  addEventListener:(name,fn,opts)=>events.push({name,fn,opts})};
+ const window={matchMedia:()=>({matches:false,addEventListener:(name,fn,opts)=>events.push({name,fn,opts})}),
+  addEventListener:(name,fn,opts)=>events.push({name,fn,opts}),clearTimeout(){}};
+ const history={state:null,replaceState(){throw Error('unexpected history write')},pushState(){throw Error('unexpected history write')}};
+ runInNewContext(script,{window,document:doc,location,history,URL,URLSearchParams,AbortController,
+  MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
+  fetch:(url,opts)=>new Promise(resolve=>requests.push({url,opts,resolve}))});
+ const root=makeRoot(),dispose=window.faMountPlayerDetail(root);
+ assert.equal(typeof dispose,'function');assert.equal(window.faMountPlayerDetail(root),dispose);
+ assert.equal(window.faMountPlayerDetail(makeRoot('preview')),null);
+ assert.equal(requests.length,1);assert.equal(requests[0].url,'/api/players/42?denomination=arc2');
+ assert.equal(requests[0].opts.credentials,'omit');assert.equal(observers.length,1);
+ const oldEvents=events.slice();assert.ok(oldEvents.length>=5);assert.ok(oldEvents.every(e=>e.opts.signal===requests[0].opts.signal));
+ location.pathname='/players/43';doc.title='Destination';
+ oldEvents.find(e=>e.name==='popstate').fn();observers[0].fn();
+ assert.equal(doc.title,'Destination');
+ dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);assert.equal(observers[0].disconnected,true);
+ assert.equal(doc.documentElement.dataset.playerDetailView,undefined);
+ const next=makeRoot(),disposeNext=window.faMountPlayerDetail(next);
+ assert.equal(requests.length,2);assert.equal(requests[1].url,'/api/players/43?denomination=arc2');
+ const reply=id=>({ok:true,headers:{get:()=> 'arc-denomination-v2'},json:async()=>({player:{id,display_name:'Player '+id,clubKey:null},contract:{status:'free_agent'},representation:null})});
+ requests[1].resolve(reply(43));await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(doc.title,'Player 43 — Football Conductor');
+ requests[0].resolve(reply(42));await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(doc.title,'Player 43 — Football Conductor');
+ assert.equal(doc.documentElement.dataset.playerDetailView,'overview');
+ disposeNext();assert.equal(requests[1].opts.signal.aborted,true);assert.equal(observers[1].disconnected,true);
+});

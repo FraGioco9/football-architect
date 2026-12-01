@@ -307,3 +307,9 @@ checks; the exposed public mount cannot enable preview. Dynamic routing stays
 native until the parser-time tabs bootstrap has a compatible lifetime and
 first-paint restore path, and Matches row click/keyboard activation is adapted.
 No generated HTML, API or sporting changes in this candidate.
+
+The parent lifetime regression mounts the exact controller with a held public
+read, verifies repeated mount identity and rejection of the preview root,
+changes the pathname, invokes the obsolete observer/history callback, disposes,
+mounts a second player and releases responses in reverse order. No old title,
+URL, view metadata or request may leak into the destination.
