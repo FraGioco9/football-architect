@@ -564,7 +564,7 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
 // gameplay controller. Start with a boot already raised above a rolling ball.
 // This deliberately does NOT prove that a running player's real boot can reach
 // that pose. Do not copy the prescribed trajectory into the shared engine.
-function measureRaisedSoleBrake(R,dir,{liftM=0}={}){
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24}={}){
  const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
  world.timestep=PLAYER_DT;
  const material=nativeBallGroundContactProfile();
@@ -572,7 +572,6 @@ function measureRaisedSoleBrake(R,dir,{liftM=0}={}){
   world.createCollider(R.ColliderDesc.cuboid(52.5,34,.2)
    .setTranslation(0,0,-.2).setFriction(material.groundFriction)
    .setRestitution(material.groundRestitution));
-  const initialSpeed=3.42; // measured reference Brake entry, rounded
   const body=world.createRigidBody(R.RigidBodyDesc.dynamic()
    .setTranslation(0,0,BALL_RADIUS).setLinvel(dir*initialSpeed,0,0)
    .setCcdEnabled(true));
@@ -602,8 +601,8 @@ function measureRaisedSoleBrake(R,dir,{liftM=0}={}){
    // Fixed open-loop feasibility path: lower by at most .8 m/s, retain
    // briefly, then lift. Horizontal speed sheds at the reference order
    // of magnitude. No feedback from ball position controls the shoe.
-   if(tick>5)shoeSpeed=Math.max(0,shoeSpeed-4.5*PLAYER_DT);
-   const targetZ=tick<=24?tangentHeight-.005+liftM:tangentHeight+.065+liftM;
+   if(tick>5)shoeSpeed=Math.max(0,shoeSpeed-brakingMps2*PLAYER_DT);
+   const targetZ=tick<=holdTicks?tangentHeight-.005+liftM:tangentHeight+.065+liftM;
    const nextZ=z+Math.max(-.8*PLAYER_DT,Math.min(.8*PLAYER_DT,targetZ-z));
    const nextX=x+dir*shoeSpeed*PLAYER_DT;
    maxShoeStepM=Math.max(maxShoeStepM,Math.hypot(nextX-x,nextZ-z));
@@ -636,7 +635,7 @@ function measureRaisedSoleBrake(R,dir,{liftM=0}={}){
    const post=measure();
    maxBallZ=Math.max(maxBallZ,post.z);
    minForwardSpeed=Math.min(minForwardSpeed,post.forwardMps);
-   if(began||ended||active||vertical||tick===24||tick===45||tick===90)
+   if(began||ended||active||vertical||tick===holdTicks||tick===45||tick===90)
     samples.push({tick,began,ended,active,normalZ,solverContacts,forceN,pre,post,
      shoe:{forwardX:dir*x,z,forwardMps:shoeSpeed}});
   }
@@ -667,5 +666,55 @@ test('#893 raised sole material feasibility measures real top contact and a no-c
   assert.ok(contact.forceTicks>0,'measure an actual shoe/ball force event');
   assert.ok(contact.maxShoeStepM<=7*PLAYER_DT+1e-8);
   assert.deepEqual(measureRaisedSoleBrake(R,dir),contact,'deterministic isolated physical replay');
+ }
+});
+
+// Compare speed and contact duration without changing the existing ball or
+// shoe material, normal target height, vertical rate or solver. These are
+// independent fixed shoe paths, not gameplay decisions or fitted trajectories.
+test('#893 raised sole sensitivity compares slower approaches and longer contact at unchanged material',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ const cases=[
+  {initialSpeed:3.42,brakingMps2:4.5,holdTicks:60},
+  {initialSpeed:3.42,brakingMps2:3.0,holdTicks:60},
+  {initialSpeed:3.42,brakingMps2:2.0,holdTicks:60},
+  {initialSpeed:2.0,brakingMps2:3.0,holdTicks:60},
+  {initialSpeed:2.0,brakingMps2:2.0,holdTicks:60},
+  {initialSpeed:1.0,brakingMps2:3.0,holdTicks:60},
+  {initialSpeed:1.0,brakingMps2:2.0,holdTicks:60}
+ ];
+ const summary=(r,initialSpeed)=>({
+  firstStart:r.firstStart,firstEnd:r.firstEnd,activeTicks:r.activeTicks,
+  verticalSolverTicks:r.verticalSolverTicks,forceTicks:r.forceTicks,maxForceN:r.maxForceN,
+  maxBallZ:r.maxBallZ,minForwardSpeed:r.minForwardSpeed,maxShoeStepM:r.maxShoeStepM,
+  final:r.final,
+  remainingEnergyFraction:(r.final.forwardMps**2+r.final.lateralMps**2+
+   BALL_INERTIA_KG_M2/BALL_MASS_KG*r.final.forwardSpinRadS**2)/
+   (initialSpeed**2+BALL_INERTIA_KG_M2/BALL_MASS_KG*(initialSpeed/BALL_RADIUS)**2),
+  stoppedAfterRelease:r.firstEnd!==null&&r.activeTicks>0&&
+   Math.hypot(r.final.forwardMps,r.final.lateralMps)<=.12&&
+   Math.abs(r.final.forwardSpinRadS)*BALL_RADIUS<=.12&&r.minForwardSpeed>=-.12&&
+   r.maxBallZ<=BALL_RADIUS+.04
+ });
+ for(const args of cases){
+  const home=measureRaisedSoleBrake(R,1,args),away=measureRaisedSoleBrake(R,-1,args);
+  const control=measureRaisedSoleBrake(R,1,{...args,liftM:.30});
+  const result={args,home:summary(home,args.initialSpeed),away:summary(away,args.initialSpeed),
+   control:summary(control,args.initialSpeed)};
+  console.log('ME-893 SOLE SENSITIVITY '+JSON.stringify(result));
+  assert.equal(control.firstStart,null);
+  assert.equal(control.verticalSolverTicks,0);
+  assert.equal(control.forceTicks,0);
+  for(const sample of [home,away]){
+   assert.ok(sample.firstStart!==null,'actual lowered shoe START');
+   assert.ok(sample.verticalSolverTicks>0);
+   assert.ok(sample.forceTicks>0);
+   assert.ok(sample.maxShoeStepM<=7*PLAYER_DT+1e-8);
+   assert.ok(Number.isFinite(sample.final.forwardMps)&&Number.isFinite(sample.final.forwardSpinRadS));
+  }
+  assert.ok(Math.abs(home.final.forwardMps-away.final.forwardMps)<.005,'mirrored longitudinal speed');
+  assert.ok(Math.abs(home.final.forwardSpinRadS-away.final.forwardSpinRadS)<.05,'mirrored rolling spin');
+  assert.deepEqual(measureRaisedSoleBrake(R,1,args),home,'deterministic replay');
  }
 });
