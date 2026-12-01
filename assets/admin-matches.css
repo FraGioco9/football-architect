@@ -37,3 +37,9 @@
 .admin-matches .app-players-page-count .app-skeleton-bar{display:block;width:76px;height:10px;border-radius:4px;background:color-mix(in srgb,var(--muted) 22%,var(--surface))}
 @media(max-width:620px){.app-admin-view .admin-matches .admin-matches-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.app-admin-view .admin-matches-filters>.admin-licenses-field:first-child{grid-column:1/-1}.app-admin-view .admin-matches .admin-matches-table{scrollbar-width:none}.admin-matches-table::-webkit-scrollbar{display:none}}
 @media(max-width:420px){.admin-matches .app-players-page-count{width:88px;min-width:0;white-space:normal}}
+
+/* Calendar/Fixtures directional buttons, not browser-native number spinners. */
+.app-admin-view .admin-matches-season-navigation{display:flex;align-items:center;gap:6px;min-width:0;width:100%}
+.app-admin-view .admin-matches-season-navigation input[data-matches-filter="season"]{flex:1 1 0;min-width:0;width:0;text-align:center;appearance:textfield;-moz-appearance:textfield}
+.admin-matches-season-navigation input::-webkit-inner-spin-button,.admin-matches-season-navigation input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.app-admin-view .admin-matches-season-navigation .app-fixtures-arrow{width:var(--fa-control-height-regular);min-width:var(--fa-control-height-regular)!important;height:var(--fa-control-height-regular);min-height:var(--fa-control-height-regular);margin:0}

@@ -1166,6 +1166,11 @@ try{
    assert.equal(await page.locator('[data-matches-rows] a').first().getAttribute('href'),'/matches/101');
    assert.equal(await page.locator('[data-matches-rows] .admin-matches-time').count(),1);
    assert.equal(await page.locator('[data-admin-matches] .admin-licenses-dropdown-trigger').count(),2);
+   assert.equal(await page.locator('[data-matches-season-next]').isDisabled(),true);
+   await page.locator('[data-matches-season-prev]').click();await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(requests.at(-1).season,'2');assert.equal(await page.locator('[data-matches-filter="season"]').inputValue(),'2');
+   await page.locator('[data-matches-season-next]').click();await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(requests.at(-1).season,'3');assert.equal(await page.locator('[data-matches-season-next]').isDisabled(),true);
    await page.locator('[data-matches-next]').click();await page.locator('[data-matches-rows] a[href="/matches/99"]').waitFor({state:'attached'});
    await page.locator('[data-matches-prev]').click();await page.locator('[data-matches-rows] a[href="/matches/101"]').waitFor({state:'attached'});
    await page.getByRole('combobox',{name:'Competition',exact:true}).click();
