@@ -4,16 +4,16 @@
   if(window.faMountCompetitionPage)return;
   const coldSourceUrl=document.currentScript?.src;
   let mounted=null;
-  function mountCompetitionPage({sourceUrl=coldSourceUrl,loadDependency=null}={}){
+  function mountCompetitionPage({sourceUrl=coldSourceUrl,loadDependency=null,warm=false,host=null,competitionId=null,divisionId=null}={}){
   if(mounted)return mounted;
   if(window.faCompetitionContextApi||!sourceUrl)return null;
   const requestedSeasonWasExplicit=window.location?.href?/^[1-9]\d{0,8}$/.test(new URL(window.location.href).searchParams.get('season')||''):false;
-  const routeId = document.querySelector('meta[name="fa-competition"]')?.content;
+  const routeId = warm?competitionId:document.querySelector('meta[name="fa-competition"]')?.content;
   const root = new URL("../competitions/_shared/", sourceUrl);
   const mainContent = document.getElementById("main-content");
-  const detailRoot=document.getElementById("app-divisions");
+  const detailRoot=host||document.getElementById("app-divisions");
   const initialPath=window.location.pathname,routeBase=initialPath.split("/").slice(0,3).join("/");
-  const lifetime=createCompetitionPageLifetime(()=>detailRoot?.isConnected!==false&&(window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/")));
+  const lifetime=createCompetitionPageLifetime(()=>detailRoot?.isConnected!==false&&(!warm||document.getElementById("app-divisions")===detailRoot)&&(warm?new RegExp("^"+routeBase+"/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards)$").test(window.location.pathname):(window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"))));
   const {active:pageActive,on,observe,add:cleanup}=lifetime;
   const ownedKeys=["faCompetitionContext","faCompetitionDivision","faCompetitionContextApi","faCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","faCompetitionSeasonReadState"];
 
@@ -1342,7 +1342,7 @@
     definition=model.competitionById(manifest,routeId);
     if(!definition)throw Error("Unknown competition");
     division=definition.category==="domestic"?manifest.divisions.find(d=>d.id===routeId):null;
-    const legacyId=document.querySelector('meta[name="fa-division"]')?.content;
+    const legacyId=warm?divisionId??undefined:document.querySelector('meta[name="fa-division"]')?.content;
     if(division?legacyId!==routeId:legacyId!==undefined)throw Error("Invalid domestic compatibility identity");
     const required=["app-divisions","app-competition-badge","app-competition-capacity",
       "app-standings-body","app-standings-caption","app-search-dialog","division-detail-name"];
@@ -1353,7 +1353,7 @@
     const devSeasons=(dataset.faDevSeasons||"").split(",").map(Number).filter(n=>n>=1&&n<=4);
     const seasons=activeDebugSeason===null?[1]:devSeasons.length?devSeasons.filter(n=>n<=activeDebugSeason):[1];
     if(!seasons.includes(1))seasons.push(1);
-    const initial=activeDebugSeason===null&&Number.isInteger(window.faCompetitionInitialSeason)
+    const initial=!warm&&activeDebugSeason===null&&Number.isInteger(window.faCompetitionInitialSeason)
       ?Math.max(1,window.faCompetitionInitialSeason):null;
     const choice=window.faRoutesRegistry.resolveSeasonQuery(
       new URL(window.location.href).searchParams,
@@ -1475,6 +1475,8 @@
         }[script];
         const dispose=mount?.();if(typeof dispose==="function")cleanup(dispose);
       }
+    if(definition.category==="international")window.faInternationalCupsPaint?.();
+    const disposeRewards=window.faMountCompetitionRewards?.();if(typeof disposeRewards==="function")cleanup(disposeRewards);
     on(window,'fa:competition-context-change',()=>window.faAppRenderLanguage?.());
     refreshSeasonPresentation();
     const statsPanel=document.getElementById('competition-panel-stats');
@@ -1606,12 +1608,18 @@
     lifetime.dispose();
     for(const key of ownedKeys)delete window[key];
     delete document.documentElement.dataset.faStandingsKnownIdentity;
+    if(warm||window.location.pathname!==initialPath){delete document.documentElement.dataset.competitionView;delete document.documentElement.dataset.competitionSeasonUnavailable;delete document.documentElement.dataset.faCompetitionPrepaint;}
     window.faStandingsLoading?.set('api',false);
     window.faStandingsLoading?.set('bootstrap',false);
     mounted=null;
   }
   const handle={dispose,ready:null};
   mounted=handle;
+  if(typeof detailRoot?.faDisposeCompetitionFirstPaint==="function")cleanup(detailRoot.faDisposeCompetitionFirstPaint);
+  else{
+    const coldFixtures=window.faFixturesShell,coldPreboot=window.faCompetitionPrebootTabs;
+    cleanup(()=>{if(window.faCompetitionPrebootTabs===coldPreboot)coldPreboot?.dispose?.();if(window.faFixturesShell===coldFixtures){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}});
+  }
   const disposeLoading=window.faMountStandingsLoading?.();if(typeof disposeLoading==='function')cleanup(disposeLoading);
   handle.ready=start().catch(()=>{if(pageActive()){fail();publishSeasonReadState('unavailable');}}).finally(()=>{if(pageActive())window.faStandingsLoading?.set('bootstrap',false);});
   return handle;
