@@ -1,7 +1,7 @@
 import {seasonRewardReference,rewardSeasonFinished} from './competition-rewards.mjs';
 import {formatRewardBaseAmount} from './reward-arc-presentation.mjs';
 // data-reward-amount is always an immutable base-unit source, not visible text.
-function format(){
+export function format(){
  const locale=document.documentElement.lang||'en';
  for(const node of document.querySelectorAll('[data-reward-amount]')){
   const root=node.closest('[data-competition-rewards],[data-admin-rewards]');
@@ -10,6 +10,8 @@ function format(){
  }
 }
 format();new MutationObserver(format).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+if(location.pathname==='/competitions'&&document.querySelector('#app-divisions.app-world-view'))
+ void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
 function evidence(root,key){
  root.dataset.rewardHistory=String(key==='rewardEvidenceHistory');
  for(const node of root.querySelectorAll('[data-reward-state]'))node.hidden=node.dataset.rewardState!==key;

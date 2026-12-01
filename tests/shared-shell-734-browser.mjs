@@ -123,11 +123,11 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    });
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
-      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs' })[path]),path);
+      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path);
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]' })[path];
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
@@ -157,6 +157,25 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.waitForFunction(()=>document.querySelector('#nav01-clubs input')?.value==='Torino');
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();
+   await assertPersistent('/dashboard');
+   // The directory has generated shadow-root logos; all sixteen must mount
+   // before commit and remain present on a Back/Forward return.
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('#app-nav-divisions').click();
+   await assertPersistent('/competitions');
+   const assertDivisionLogos=async()=>{
+    assert.equal(await page.locator('#app-divisions .app-competition-logo-approved[data-division-variant="compact"]').evaluateAll(nodes=>
+      nodes.filter(node=>node.shadowRoot?.querySelector('svg path')).length),16,'all canonical division shadow logos');
+    assert.equal(await page.locator('#app-divisions [data-reward-amount]').count(),18,'canonical reward labels');
+    assert.equal(await page.locator('#international-cups-heading').textContent(),'International Cups');
+   };
+   await assertDivisionLogos();
+   await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/dashboard');
+   await page.goForward({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/competitions');
+   await assertDivisionLogos();
+   await page.goBack({waitUntil:'commit',timeout:30000});
    await assertPersistent('/dashboard');
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');

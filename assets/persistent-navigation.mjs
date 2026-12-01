@@ -1,6 +1,6 @@
 // NAV-PERSIST-01: navigation primitives and bounded public browser pilot.
 // Installation is explicitly requested by supported page controllers.
-const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs']);
+const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions']);
 
 // Only explicitly registered, canonical, same-origin public routes are eligible.
 // Query/hash-only navigation belongs to the existing page controller.
@@ -81,7 +81,10 @@ const pilot = Object.freeze({
     css:'/assets/transfers-page.css',script:'/assets/transfers-page.mjs',
     ids:['app-dashboard','app-calendar','app-settings','app-transfers']}),
   '/clubs': Object.freeze({id:'app-divisions',selector:'#nav01-clubs',
-    css:'/assets/clubs-directory.css',script:'/assets/clubs-directory.js',classic:true,
+    css:'/assets/clubs-directory.css',script:'/assets/clubs-directory.js',classic:true,stripSearchBootstrap:true,
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  '/competitions': Object.freeze({id:'app-divisions',selector:'#app-divisions.app-world-view',
+    css:'/assets/competition-rewards.css',script:'/assets/rewards-ui.mjs',divisionLogos:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']})
 });
 const sharedHidden = new Set(['app-calendar','app-settings']);
@@ -100,8 +103,54 @@ function mainSections(main, spec) {
   return sections;
 }
 
+// Canonical competition cards use sixteen declarative SVG-only shadow trees.
+// innerHTML does not instantiate declarative roots; explicitly restore them
+// on detached imported nodes, after validating their narrow generated shape.
+const divisionHostStyle=':host{position:relative}svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}';
+function validateDivisionLogos(section){
+  const templates=[...section.querySelectorAll('template')];
+  if(templates.length!==16)throw Error('Missing division logos');
+  for(const template of templates){
+    if(template.attributes.length!==1||template.getAttribute('shadowrootmode')!=='open'||
+       !template.parentElement?.matches('.app-competition-logo-approved[data-division-variant="compact"]')||
+       template.parentElement.parentElement?.matches('a.app-division-card')!==true)
+      throw Error('Unexpected shadow logo host');
+    const parts=[...template.content.children];
+    if(parts.length!==2||parts[0].localName!=='style'||parts[0].attributes.length||
+       parts[0].textContent!==divisionHostStyle||parts[1].localName!=='svg')
+      throw Error('Unexpected division logo content');
+    for(const el of [parts[1],...parts[1].querySelectorAll('*')]){
+      if(el.namespaceURI!=='http://www.w3.org/2000/svg'||
+         !['svg','style','g','path'].includes(el.localName))
+        throw Error('Unexpected division SVG element');
+      for(const attr of el.attributes)
+        if(!['xmlns','version','viewBox','width','height','class','d','fill-rule'].includes(attr.name))
+          throw Error('Unexpected division SVG attribute');
+      if(el.localName==='style'&&
+         !/^(?:\s*(?:tspan\s*\{\s*white-space\s*:\s*pre\s*;?\s*\}|\.s\d+\s*\{\s*fill\s*:\s*#[0-9a-f]{6}\s*;?\s*\}))*\s*$/i.test(el.textContent))
+        throw Error('Unexpected division SVG style');
+    }
+  }
+}
+
+function importSection(doc,node,spec,origin){
+  if(spec.divisionLogos&&node.id===spec.id)validateDivisionLogos(node);
+  safeSection(node,spec,origin);
+  const imported=doc.importNode(node,true);
+  if(spec.divisionLogos&&node.id===spec.id){
+    for(const template of imported.querySelectorAll('template')){
+      const host=template.parentElement;
+      const shadow=host.attachShadow({mode:'open'});
+      shadow.append(template.content);template.remove();
+    }
+  }
+  return imported;
+}
+
 function safeSection(node, spec, origin) {
   for(const el of [node,...node.querySelectorAll('*')]){
+    // Only the already validated canonical competition shadow templates are permitted.
+    if(spec.divisionLogos&&node.id===spec.id&&el.tagName==='TEMPLATE')continue;
     if(/^(?:SCRIPT|IFRAME|FRAME|OBJECT|EMBED|BASE|LINK|META|STYLE|TEMPLATE)$/i.test(el.tagName) ||
        el.localName.includes('-'))throw Error('Unsupported executable content');
     if(el.tagName==='FORM'&&(spec.id!=='app-transfers'||el.id!=='transfers-filters'||
@@ -143,7 +192,7 @@ function readPage(doc, html, url) {
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
-    if(spec.classic&&node.id===spec.id){
+    if(spec.stripSearchBootstrap&&node.id===spec.id){
       // The directory's canonical inline script only localizes its search
       // placeholder. Its mount function now does that synchronously.
       // Remove this exact marker; never evaluate downloaded scripts.
@@ -152,8 +201,7 @@ function readPage(doc, html, url) {
          scripts[0].attributes.length!==1)throw Error('Unexpected directory bootstrap');
       scripts[0].remove();
     }
-    safeSection(node,spec,url.origin);
-    return {id:node.id,node:doc.importNode(node,true)};
+    return {id:node.id,node:importSection(doc,node,spec,url.origin)};
   });
   return {spec,content,title,description};
 }
@@ -201,9 +249,26 @@ async function installBrowserPilot(win,doc){
     if(typeof win.faMountClubsDirectory!=='function'||typeof win.faBindCompetitionMenu!=='function'||!win.faRoutesRegistry)
       throw Error('Unavailable club directory adapter');
   }
+  let competitionRewards;
+  async function prepareCompetitions(){
+    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.faInternationalCupsPaint)await import('./international-cups.js');
+    competitionRewards=await import('./rewards-ui.mjs');
+    if(typeof competitionRewards.format!=='function'||typeof win.faInternationalCupsPaint!=='function')
+      throw Error('Unavailable competitions directory adapter');
+  }
+  function mountCompetitions(root){
+    if(!root||!competitionRewards)return null;
+    // Both existing formatters operate on current document nodes, not captured
+    // page elements, and own only document-lifetime localization observers.
+    win.faInternationalCupsPaint();
+    competitionRewards.format();
+    return ()=>{};
+  }
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
-    ['/clubs',root=>win.faMountClubsDirectory(root)]]);
+    ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions]]);
   if(displayed==='/clubs')await prepareClubs();
+  if(displayed==='/competitions')await prepareCompetitions();
   if(win.location.pathname!==displayed||[...mounts.values()].some(fn=>typeof fn!=='function'))return false;
   mainSections(main,pilot[displayed]);
   let dispose=mounts.get(displayed)(main.querySelector(pilot[displayed].selector));
@@ -240,6 +305,7 @@ async function installBrowserPilot(win,doc){
       if(controller.signal.aborted||html.length>2000000)throw Error('Unavailable page payload');
       const prepared=readPage(doc,html,url);
       if(url.pathname==='/clubs')await prepareClubs();
+      if(url.pathname==='/competitions')await prepareCompetitions();
       await ensureStyle(doc,prepared.spec.css,controller.signal);
       if(controller.signal.aborted)throw Error('Navigation aborted');
       return prepared;
@@ -272,7 +338,7 @@ async function installBrowserPilot(win,doc){
     doc.querySelector('meta[name="description"]')?.setAttribute('content',prepared.description);
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=sidebar.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]' })[displayed]);
+    const selected=sidebar.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions' })[displayed]);
     if(!selected)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);

@@ -164,3 +164,13 @@ test('NAV-PERSIST-01 Clubs is eligible only when its adapter is explicitly regis
  assert.equal(resolvePersistentTarget(origin+'/clubs','/clubs/it/1/overview',adapters),null);
  assert.equal(resolvePersistentTarget(origin+'/clubs','/clubs?q=Other',adapters),null);
 });
+
+test('NAV-PERSIST-01 Competitions requires an explicit directory adapter, never a detail route',()=>{
+ const adapters=registered();
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/competitions#international',adapters),null);
+ adapters.set('/competitions',async()=> 'competitions');
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/competitions#international',adapters).href,origin+'/competitions#international');
+ assert.equal(resolvePersistentTarget(origin+'/competitions','/transfers',adapters).pathname,'/transfers');
+ assert.equal(resolvePersistentTarget(origin+'/competitions','/competitions/it-1/standings',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/competitions','/competitions#domestic',adapters),null);
+});

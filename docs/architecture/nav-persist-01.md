@@ -108,3 +108,19 @@ Dependencies are loaded on demand, while native cold loading stays unchanged.
 Browser regression covers link activation, filters, Back and DOM identity.
 Competition directory, detail and Players remain native until separately
 adapted. Recheck #894/#896 overlap when integrating. No generated HTML edits.
+
+## Competitions directory increment
+
+The public directory now uses the same router. Its existing international
+cup and reward formatters are document-scoped, dynamically query the current
+nodes and are reused rather than rerunning the whole page. The international
+cup formatter is registered once; the rewards formatter is exported for the
+explicit directory mount, without changing calculation or display semantics.
+The canonical 16 compact division logos contain SVG-only declarative shadow
+roots. Detached HTML parsing does not activate them: validate the exact
+generated host and restricted SVG/style grammar, then attach those roots to
+the imported detached cards. The general active-content rejection stays in
+place. The existing browser test covers logo roots, reward/cup labels,
+history and persistent shared nodes. Competition details remain native.
+Coordinate the formatter export with #894's currency rename. No generated
+HTML edits, no economic or sporting changes. New head browser QA pending.
