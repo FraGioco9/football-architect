@@ -16,12 +16,14 @@ test('#579 History is contracts-only in generated public page; preview disabled'
  assert.equal((html.match(/class="app-player-history-row app-player-history-loading"/g)||[]).length,2);
  assert.match(html,/data-player-contract-rows/);
  assert.doesNotMatch(html,/data-player-contracts-title|>Signed contracts<\/h2>/);
- assert.match(html,/data-player-contract-heading="2">Seasons/);
- assert.match(html,/data-player-contract-heading="3">Duration/);
- assert.match(html,/data-player-contract-heading="4">Signed on/);
+ assert.match(html,/data-player-contract-heading="0">Club/);
+ assert.match(html,/data-player-contract-heading="1">Seasons/);
+ assert.match(html,/data-player-contract-heading="2">Duration/);
+ assert.match(html,/data-player-contract-heading="3">Signed on/);
+ assert.doesNotMatch(html,/app-player-contracts-col-event|data-player-contract-heading="4"/);
  const loading=[...html.matchAll(/<tr class="app-player-history-row app-player-history-loading"[^>]*>(.*?)<\/tr>/g)];
  for(const [,row] of loading){
-  assert.equal((row.match(/<(?:th|td)(?:\s|>)/g)||[]).length,5);
+  assert.equal((row.match(/<(?:th|td)(?:\s|>)/g)||[]).length,4);
   assert.equal((row.match(/class="app-player-contracts-season"/g)||[]).length,1);
   assert.equal((row.match(/width:64px;height:12px/g)||[]).length,1);
   assert.match(row,/<span class="app-player-history-identity"><span class="app-player-history-crest" aria-hidden="true"><\/span><span class="app-skeleton-bar" style="width:105px;height:12px"/);
@@ -48,7 +50,7 @@ test('#579 History controller receives contract source, not Stats; failures clea
  assert.match(history,/\[data-player-contract-note\]/);
  assert.match(history,/\[data-player-contract-rows\]/);
  assert.match(js,/import\('\/assets\/player-history\.mjs'\)/);
- for(const locale of ['en','de','es','fr','it'])assert.equal(historyWords[locale].contractHead.length,5);
+ for(const locale of ['en','de','es','fr','it'])assert.equal(historyWords[locale].contractHead.length,4);
 });
 
 test('#579 History module ships in the published artifact',()=>{
@@ -83,7 +85,7 @@ test('#579 signed events reject fabricated date, invalid duration and invalid cl
 
 test('#579 contract-only History controller renders the unsupported state without Stats API',async()=>{
  const node=()=>({textContent:'',hidden:true,children:[],replaceChildren(...children){this.children=children;},setAttribute(){}});
- const headings=Array.from({length:5},node),rows=node(),note=node(),attrs={};
+ const headings=Array.from({length:4},node),rows=node(),note=node(),attrs={};
  const host={
   querySelector(selector){return {'[data-player-contract-rows]':rows,'[data-player-contract-note]':note}[selector]??null;},
   querySelectorAll(selector){return selector==='[data-player-contract-heading]'?headings:[];},
@@ -97,7 +99,7 @@ test('#579 contract-only History controller renders the unsupported state withou
  assert.match(note.textContent,/firma dei contratti non è ancora disponibile/);
  assert.equal(note.hidden,false);
  assert.deepEqual(rows.children,[]);
- assert.equal(headings[4].textContent,'Data della firma');
+ assert.equal(headings[3].textContent,'Data della firma');
 });
 
 test('#579 failed or missing profile settles History without a contracts request',()=>{
@@ -119,7 +121,7 @@ test('#579 failed or missing profile settles History without a contracts request
 
 test('#579 History renders compact season ranges and matching club identity',async()=>{
  const node=()=>({textContent:'',hidden:true,children:[],append(...children){this.children.push(...children)},replaceChildren(...children){this.children=children},setAttribute(){},addEventListener(){}});
- const headings=Array.from({length:5},node),rows=node(),note=node(),attrs={};
+ const headings=Array.from({length:4},node),rows=node(),note=node(),attrs={};
  const host={querySelector:s=>({'[data-player-contract-rows]':rows,'[data-player-contract-note]':note}[s]),querySelectorAll:()=>headings,setAttribute(k,v){attrs[k]=v}};
  const previous=globalThis.document;
  globalThis.document={createElement:()=>node()};
@@ -129,12 +131,29 @@ test('#579 History renders compact season ranges and matching club identity',asy
   const view=createPlayerHistoryView({host,id:12,locale:()=> 'en',clubName:()=> 'Example club',clubCrest:()=> 'assets/clubs/IT/1/crest.svg',fetchContracts:()=>({schemaVersion:1,playerId:12,status:'available',contracts})});
   await view.load();
   assert.equal(attrs['aria-busy'],'false');
-  assert.deepEqual(rows.children.map(r=>r.children.length),[5,5,5]);
-  assert.deepEqual(rows.children.map(r=>r.children[2].textContent),['S10 → S12','S1','—']);
-  const identity=rows.children[0].children[1].children[0];
+  assert.deepEqual(rows.children.map(r=>r.children.length),[4,4,4]);
+  assert.deepEqual(rows.children.map(r=>r.children[1].textContent),['S10 → S12','S1','—']);
+  const identity=rows.children[0].children[0].children[0];
   assert.equal(identity.className,'app-player-history-identity');
   assert.equal(identity.children[0].className,'app-player-history-crest app-world-club-crest-placeholder');
   assert.equal(identity.children[0].children[0].width,24);
   assert.equal(identity.children[1].textContent,'Example club');
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
+
+test('#579 History first paint sets fade only on scrollable edges and updates on scroll and resize',()=>{
+ const html=read('players/_shared/index.html'),css=read('assets/player-detail.css');
+ const bootstrap=html.match(/<script data-player-history-scroll-first-paint>([^<]+)<\/script>/)?.[1];
+ assert.ok(bootstrap);
+ const callbacks={},scroller={scrollWidth:530,clientWidth:320,scrollLeft:0,dataset:{},querySelector:()=>({}),addEventListener:(name,fn)=>{callbacks[name]=fn}};
+ const window={addEventListener:(name,fn)=>{callbacks[name]=fn}};
+ const observed=[];
+ runInNewContext(bootstrap,{document:{currentScript:{previousElementSibling:scroller}},window,ResizeObserver:class{constructor(fn){callbacks.observer=fn}observe(node){observed.push(node)}}});
+ assert.deepEqual(scroller.dataset,{canScrollLeft:'false',canScrollRight:'true'});
+ scroller.scrollLeft=100;callbacks.scroll();assert.deepEqual(scroller.dataset,{canScrollLeft:'true',canScrollRight:'true'});
+ scroller.scrollLeft=210;callbacks.scroll();assert.deepEqual(scroller.dataset,{canScrollLeft:'true',canScrollRight:'false'});
+ scroller.scrollLeft=0;scroller.clientWidth=620;callbacks.observer();assert.deepEqual(scroller.dataset,{canScrollLeft:'false',canScrollRight:'false'});
+ assert.equal(observed.length,2);
+ assert.match(css,/\.app-player-history-scroll\{[^}]*scrollbar-width:none/);
+ assert.match(css,/\.app-player-history-scroll::\-webkit-scrollbar\{display:none\}/);
 });

@@ -2,13 +2,11 @@
 export const historyWords={
  "en": {
   "contractHead": [
-   "Event",
    "Club",
    "Seasons",
    "Duration",
    "Signed on"
   ],
-  "contractEvent": "Contract signed",
   "durationSingular": "season",
   "durationPlural": "seasons",
   "contractEmpty": "No signed contracts recorded yet.",
@@ -17,13 +15,11 @@ export const historyWords={
  },
  "de": {
   "contractHead": [
-   "Ereignis",
    "Verein",
    "Saisons",
    "Laufzeit",
    "Unterzeichnet am"
   ],
-  "contractEvent": "Vertrag unterzeichnet",
   "durationSingular": "Saison",
   "durationPlural": "Saisons",
   "contractEmpty": "Noch keine unterzeichneten Verträge erfasst.",
@@ -32,13 +28,11 @@ export const historyWords={
  },
  "es": {
   "contractHead": [
-   "Evento",
    "Club",
    "Temporadas",
    "Duración",
    "Fecha de firma"
   ],
-  "contractEvent": "Contrato firmado",
   "durationSingular": "temporada",
   "durationPlural": "temporadas",
   "contractEmpty": "Aún no hay contratos firmados registrados.",
@@ -47,13 +41,11 @@ export const historyWords={
  },
  "fr": {
   "contractHead": [
-   "Événement",
    "Club",
    "Saisons",
    "Durée",
    "Date de signature"
   ],
-  "contractEvent": "Contrat signé",
   "durationSingular": "saison",
   "durationPlural": "saisons",
   "contractEmpty": "Aucun contrat signé enregistré à ce jour.",
@@ -62,13 +54,11 @@ export const historyWords={
  },
  "it": {
   "contractHead": [
-   "Evento",
    "Club",
    "Stagioni",
    "Durata",
    "Data della firma"
   ],
-  "contractEvent": "Contratto firmato",
   "durationSingular": "stagione",
   "durationPlural": "stagioni",
   "contractEmpty": "Nessun contratto firmato registrato.",
@@ -111,13 +101,14 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   throw TypeError('Invalid Player History view');
  const rows=host.querySelector('[data-player-contract-rows]'),note=host.querySelector('[data-player-contract-note]');
  const headings=[...host.querySelectorAll('[data-player-contract-heading]')];
- if(!rows||!note||headings.length!==5)throw TypeError('Missing contract History structure');
+ if(!rows||!note||headings.length!==4)throw TypeError('Missing contract History structure');
  let state='loading',model=null,reading=null;
  const words=()=>historyWords[locale()]||historyWords.en;
  function clubLink(key){
   const match=clubPattern.exec(key);
   if(!match)return el('span',key);
   const link=el('a',clubName?.(key)||key,'app-player-history-link');
+  link.title=link.textContent;
   link.href='/clubs/'+match[1].toLowerCase()+'/'+Number(match[2])+'/overview';
   return link;
  }
@@ -135,8 +126,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   const output=[];
   for(const contract of model.contracts){
    const row=el('tr','','app-player-history-row');
-   const event=el('th',w.contractEvent,'app-player-contracts-event');event.scope='row';
-   const club=el('td'),identity=el('span','','app-player-history-identity');
+   const club=el('th'),identity=el('span','','app-player-history-identity');club.scope='row';
    const crest=el('span','','app-player-history-crest app-world-club-crest-placeholder');
    crest.setAttribute('aria-hidden','true');
    const match=clubPattern.exec(contract.clubKey),asset=clubCrest?.(contract.clubKey);
@@ -152,7 +142,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
    const date=el('td','','app-player-contracts-date'),time=el('time',
     new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(contract.signedAt)));
    time.dateTime=contract.signedAt;date.append(time);
-   row.append(event,club,seasons,duration,date);output.push(row);
+   row.append(club,seasons,duration,date);output.push(row);
   }
   rows.replaceChildren(...output);note.textContent='';note.hidden=true;
  }
