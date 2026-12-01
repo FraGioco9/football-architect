@@ -317,11 +317,13 @@ export function mountCompetitionFirstPaint(host,config){
   if(next){event.preventDefault();selectStats(next,true)}
  };
  stats?.addEventListener('click',click);stats?.addEventListener('keydown',keydown);
- // The full router mounts immediately after commit; its preboot handoff is
- // optional here, and avoids a document-global listener during route changes.
+ // Keep the tabs interactive during asynchronous context/dependency loading.
+ // The canonical full router will acquire and dispose this temporary binding.
+ bootstrapCompetitionTabs();const preboot=window.faCompetitionPrebootTabs;
  delete state.faCompetitionPrepaint;
  function dispose(){
   if(disposed)return;disposed=true;stats?.removeEventListener('click',click);stats?.removeEventListener('keydown',keydown);
+  if(window.faCompetitionPrebootTabs===preboot)preboot?.dispose?.();
   if(window.faFixturesShell===fixtureShell){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}
   if(host.faDisposeCompetitionFirstPaint===dispose)delete host.faDisposeCompetitionFirstPaint;
  }

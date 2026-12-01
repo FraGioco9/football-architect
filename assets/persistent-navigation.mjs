@@ -679,6 +679,9 @@ async function installBrowserPilot(win,doc){
     if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     const link=event.target?.closest?.('a[href]');
     if(!link||link.hasAttribute('download')||(link.target&&link.target!=='_self'))return;
+    if(persistentFamily(displayed)===competitionFamily&&win.faCompetitionRoute?.followHistoryLink?.(link.href)){
+      coordinator.cancel();event.preventDefault();pane.scrollTop=0;rememberScroll();return;
+    }
     const url=resolvePersistentTarget(from(),link.href,adapters);
     if(!url||!compatibleLocale(url)){coordinator.cancel();return}
     event.preventDefault();
@@ -696,7 +699,7 @@ async function installBrowserPilot(win,doc){
   }
   function onPop(){
     if(sameCompetitionRoute(displayed,win.location.pathname)&&displayed!==win.location.pathname){
-      coordinator.cancel();if(!win.faCompetitionRoute){win.location.reload();return;}
+      coordinator.cancel();if(!win.faCompetitionRoute&&!win.faCompetitionPrebootTabs){win.location.reload();return;}
       recordCompetitionRoute();return;
     }
     if(sameClubRoute(displayed,win.location.pathname)&&displayed!==win.location.pathname){

@@ -534,3 +534,15 @@ test('NAV-PERSIST-01 Competition tabs dispose stale routes, subscriptions and sc
  freshApi.set({view:'stats'});assert.equal(s.window.location.pathname,'/competitions/it-2/stats');
  fresh();assert.equal(s.subscriptions.size,0);assert.equal(s.observers[1].disconnected,true);
 });
+
+test('NAV-PERSIST-01 History season links stay in the current competition controller',()=>{
+ const s=setup('/competitions/it-1/history?season=1',null,routeRegistry,null,2);
+ const api=s.window.faCompetitionRoute;
+ assert.equal(api.followHistoryLink('/competitions/it-1/standings?season=2'),true);
+ assert.equal(s.window.location.pathname,'/competitions/it-1/standings');
+ assert.equal(api.get().season,'2');assert.equal(api.get().view,'standings');
+ const current=s.window.location.href;
+ for(const link of ['/competitions/it-2/standings?season=1','https://other.test/competitions/it-1/standings?season=1','/competitions/it-1/standings?season=1&lang=it','/competitions/it-1/standings?season=1&season=2'])assert.equal(api.followHistoryLink(link),false);
+ assert.equal(s.window.location.href,current);
+ s.back();assert.equal(api.get().view,'history');assert.equal(api.get().season,'1');
+});
