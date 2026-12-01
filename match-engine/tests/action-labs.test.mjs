@@ -10,7 +10,7 @@ import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
 import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {createNativeCarryContactObserver} from '../src/native-carry-contact-events.mjs';
-import {CARRY_BRAKE_REQUEST_TICK,carryBrakeLabIntent,CARRY_PACE_LAB_STAGES,carryPaceLabIntent,observeExplicitCarryMovement,createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
+import {CARRY_MOVEMENT_LABS,carryMovementLabIntent,carryTurnLabIntent,CARRY_BRAKE_REQUEST_TICK,carryBrakeLabIntent,CARRY_PACE_LAB_STAGES,carryPaceLabIntent,observeExplicitCarryMovement,createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
  const createControlledActionLab=(R,id,options={})=>createCurrentActionLab(R,id,{
   ...options,historicalEvidenceBaseline:!['shot-solo','pass-pair','cross-pair','carry-solo','dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].includes(id)
@@ -1216,8 +1216,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
    const origin=prior.ball.position;
    for(let i=0;i<420;i++){
-    const heading=i<120?{x:dir,y:0}:i<300?{x:0,y:dir}:{x:-dir,y:0};
-    const intent={phase:'control',heading,stop:false};
+    const intent=carryTurnLabIntent(shotSide,i),heading=intent.heading;
     const f=lab.step(intent),p=f.observedMovementPlayers.find(p=>p.id===id);
     const before=prior.observedMovementPlayers.find(p=>p.id===id);
     assert.ok([p.x,p.y,p.vx,p.vy,p.facingRad,f.ball.position.x,f.ball.position.y].every(Number.isFinite));
@@ -1393,4 +1392,17 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
     final:{playerMps:final.playerSpeedMps,ballMps:final.ballSpeedMps,gapM:final.gapM}}));
   }finally{lab.dispose();}
  }
+});
+
+test('#893 visible Carry movement catalog selects the same shared tick requests',()=>{
+ assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks]),[['brake',540],['turn',420],['change-pace',900]]);
+ for(const side of ['home','away']){
+  const dir=side==='home'?1:-1;
+  for(const [tick,heading] of [[0,{x:dir,y:0}],[119,{x:dir,y:0}],[120,{x:0,y:dir}],[299,{x:0,y:dir}],[300,{x:-dir,y:0}]]){
+   assert.deepEqual(carryMovementLabIntent('turn',side,tick),{phase:'control',heading,stop:false});
+  }
+  assert.deepEqual(carryMovementLabIntent('brake',side,180),carryBrakeLabIntent(side,180));
+  assert.deepEqual(carryMovementLabIntent('change-pace',side,360),carryPaceLabIntent(side,360));
+ }
+ assert.throws(()=>carryMovementLabIntent('invalid','home',0));
 });

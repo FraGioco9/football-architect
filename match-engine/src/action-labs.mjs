@@ -199,6 +199,24 @@ export function carryPaceLabIntent(side,tick){
  return validateCarryMovementIntent({phase:CARRY_PACE_LAB_STAGES[Math.min(4,Math.floor(tick/180))],
   heading:{x:side==='home'?1:-1,y:0},stop:false});
 }
+export const CARRY_MOVEMENT_LABS=Object.freeze([
+ Object.freeze({id:'brake',title:'Brake',durationTicks:540}),
+ Object.freeze({id:'turn',title:'Turn',durationTicks:420}),
+ Object.freeze({id:'change-pace',title:'Change pace',durationTicks:900})
+]);
+export function carryTurnLabIntent(side,tick){
+ if(!['home','away'].includes(side)||!Number.isSafeInteger(tick)||tick<0)
+  throw new TypeError('Known Carry LAB side and nonnegative tick required');
+ const dir=side==='home'?1:-1;
+ return validateCarryMovementIntent({phase:'control',
+  heading:tick<120?{x:dir,y:0}:tick<300?{x:0,y:dir}:{x:-dir,y:0},stop:false});
+}
+export function carryMovementLabIntent(id,side,tick){
+ if(id==='brake')return carryBrakeLabIntent(side,tick);
+ if(id==='turn')return carryTurnLabIntent(side,tick);
+ if(id==='change-pace')return carryPaceLabIntent(side,tick);
+ throw new TypeError('Known Carry movement LAB required');
+}
 // Current request, canonical accepted movement and independently measured
 // physical results are different evidence. A missed acquisition is visible
 // as accepted=false, not a fictional phase transition or controlled ball.
