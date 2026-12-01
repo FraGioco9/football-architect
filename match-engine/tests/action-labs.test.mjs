@@ -1443,6 +1443,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    let runAccepted=0,stopAccepted=0,brakeImpulses=0,solverTouches=0,escapeTicks=0,recoveryTicks=0;
    let peakRunPlayerMps=0,peakRunBallMps=0,peakStopGapM=0,peakPlayerDecelerationMps2=0;
    let jointRestTicks=0,longestJointRestTicks=0,runnerOnlyRestTicks=0;
+   let firstJointRestTick=null,firstBrakeImpulseTick=null,firstRecoveryTick=null,stopPlayerPathM=0,stopBallPathM=0,peakLateralDisplacementM=0;
    const contactDiagnostic=carryContactDiagnostic(),brakeSamples=[];
    let priorBrakeKind=null,priorBrakeRecovery=null,priorEscaped=false,peakEscapeSample=null;
    for(let i=0;i<540;i++){
@@ -1461,6 +1462,9 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
      beforeStop=o;
     }else{
      observeCarryContactDiagnostic(contactDiagnostic,frame,previous,p,q,intent);
+     stopPlayerPathM+=Math.hypot(p.x-q.x,p.y-q.y);
+     stopBallPathM+=Math.hypot(frame.ball.position.x-previous.ball.position.x,frame.ball.position.y-previous.ball.position.y);
+     peakLateralDisplacementM=Math.max(peakLateralDisplacementM,Math.abs(p.y));
      stopAccepted+=Number(o.accepted);
      const d=frame.smallSidedMovementDecisions.find(d=>d.id===id);
      const cycle=d?.carryCycle;
@@ -1479,6 +1483,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
         sample.brakeRecovery!==priorBrakeRecovery||(o.gapM>.85)!==priorEscaped||sample.applied||sample.strikeReady)
       brakeSamples.push(sample);
      priorBrakeKind=sample.kind;priorBrakeRecovery=sample.brakeRecovery;priorEscaped=o.gapM>.85;
+     if(sample.brakeRecovery&&firstRecoveryTick===null)firstRecoveryTick=frame.physicsTick;
      if(o.gapM>peakStopGapM)peakEscapeSample=sample;
      peakStopGapM=Math.max(peakStopGapM,o.gapM);
      peakPlayerDecelerationMps2=Math.max(peakPlayerDecelerationMps2,60*Math.max(0,-(o.playerSpeedChangeMps??0)));
@@ -1497,6 +1502,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
       assert.ok(frame.ball.velocity.x*sample.ballVelocity.x+frame.ball.velocity.y*sample.ballVelocity.y>=-1e-7,
        'braking action does not reverse the real rolling ball');
       brakeImpulses++;
+      if(firstBrakeImpulseTick===null)firstBrakeImpulseTick=frame.physicsTick;
      }
      // Diagnostic only: a runner at rest is not proof of ball retention.
      // Use the existing brake reach/speed bounds, not a new possession rule.
@@ -1504,6 +1510,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
      const jointRest=runnerRest&&ballRest&&o.gapM<=.85;
      runnerOnlyRestTicks+=Number(runnerRest&&!jointRest);
      jointRestTicks=jointRest?jointRestTicks+1:0;
+     if(jointRestTicks===30&&firstJointRestTick===null)firstJointRestTick=frame.physicsTick-29;
      longestJointRestTicks=Math.max(longestJointRestTicks,jointRestTicks);
      final=o;
     }
@@ -1515,7 +1522,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    assert.equal(contactDiagnostic.samples,360);
    console.log('ME-893 BRAKE OBSERVATION '+JSON.stringify({shotSide,runAccepted,stopAccepted,brakeImpulses,solverTouches,contactDiagnostic,
     escapeTicks,recoveryTicks,peakRunPlayerMps,peakRunBallMps,peakStopGapM,peakPlayerDecelerationMps2,
-    longestJointRestTicks,runnerOnlyRestTicks,peakEscapeSample,brakeSamples,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
+    longestJointRestTicks,runnerOnlyRestTicks,firstJointRestTick,firstBrakeImpulseTick,firstRecoveryTick,stopPlayerPathM,stopBallPathM,peakLateralDisplacementM,peakEscapeSample,brakeSamples,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
     final:{playerMps:final.playerSpeedMps,ballMps:final.ballSpeedMps,gapM:final.gapM}}));
    // Regression envelope from the real HOME/AWAY successful replay.
    // A stationary runner alone is insufficient; require the independent

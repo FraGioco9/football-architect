@@ -351,16 +351,19 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   // runner at an unchanged position. Signed clearance also prevents
   // moving through the ball from the wrong side of a retained lane.
   along=-ahead;offset=side*radius;
-  // A fast rolling sphere can leave a runner behind while the runner
-  // is establishing the safe side lane. For an explicit Brake recovery
-  // only, follow its trailing quarter rather than a world-stationary
-  // longitudinal waypoint. Keep at least .30m of longitudinal clearance
-  // and do not advance this target while the runner is closing on it.
+  // A controlled stop must prepare the receiving side while the ball
+  // is still moving, not first stop the runner and then chase it. Follow
+  // a short prediction of the trailing quarter of the rolling sphere
+  // while establishing lateral clearance. The offset is measured in
+  // the live ball frame; canonical acceleration, braking, turn rate and
+  // the existing contact-side gate remain unchanged. No timed movement.
   const rollAway=-(velocity.x*unit.x+velocity.y*unit.y);
   const runnerAlong=-(player.vx*unit.x+player.vy*unit.y);
-  if(trackIncomingLane&&ahead<-.48&&rollAway>2.5&&rollAway>runnerAlong){
-   const relativeLead=Math.min(.12,(rollAway-runnerAlong)*.20);
-   along=Math.min(-ahead,Math.max(.30,.42-relativeLead));
+  if(trackIncomingLane&&ahead<-.30&&rollAway>1&&runnerAlong>0){
+   const closing=Math.max(0,runnerAlong-rollAway);
+   const rearMargin=Math.max(.30,Math.min(.48,.30+closing**2/(2*configuration.brakingMps2)));
+   const lead=Math.min(.85,rollAway*.25);
+   along=rearMargin-lead;
   }
  }else if(ahead<.34){
   along=-.42;offset=side*radius;
@@ -435,7 +438,13 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    const overrunRisk=closingDistance>Math.max(0,gap-.30);
    // The preceding ordinary recovery approach is movement evidence
    // only; it resumes geometric recovery, not an authenticated touch.
-   const recoveringStop=overrunRisk||priorBrakeApproach===true||previousCycle?.brakeRequested===true&&
+   // Prepare a legal receiving-side contact immediately when the runner
+   // is following a fast rolling ball. Waiting for an escape before
+   // establishing the side lane creates an avoidable stop-and-chase.
+   const trailingRoll=speed>1&&gap<=.85&&
+    dx*velocity.x+dy*velocity.y>.5*gap*speed&&
+    player.vx*velocity.x+player.vy*velocity.y>0;
+   const recoveringStop=trailingRoll||overrunRisk||priorBrakeApproach===true||previousCycle?.brakeRequested===true&&
     (recover||previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true||
      gap+Math.max(0,separating)*.20>.85);
    // Stay in the witnessed loose-ball recovery envelope; outside it
