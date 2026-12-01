@@ -188,3 +188,15 @@ test('ME-886 LOC-02A intensity transitions and direction changes preserve inerti
  assert.ok(Math.hypot(p.x+20,p.y)<=REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M+1e-8);
  assert.equal(p.vx,0);assert.equal(p.vy,0);
 });
+
+test('ME-886 LOC-03 ordinary duty intensity selection leaves action-specific duties alone',async()=>{
+ const {ordinaryOffBallRunningIntensity:pace}=await import('../src/running-capacity.mjs');
+ for(const kind of ['support-run','cover-pass','press-ball']){
+  assert.equal(pace(kind,0),'slow');assert.equal(pace(kind,1.2),'slow');
+  assert.equal(pace(kind,1.21),kind==='press-ball'?'sprint':'moderate');
+  assert.equal(pace(kind,20),kind==='press-ball'?'sprint':'moderate');
+ }
+ for(const kind of ['carry-ball','approach-ball','goalkeeping','getting-up','shoulder-challenge','intercept-ball','block-shot','aerial-approach','hold-pass-target',undefined])
+  assert.equal(pace(kind,20),null);
+ for(const bad of [-1,NaN,Infinity,'3'])assert.throws(()=>pace('support-run',bad),TypeError);
+});

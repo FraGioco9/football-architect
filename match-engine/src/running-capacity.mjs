@@ -38,3 +38,16 @@ export function runningLabIntent(id,side,tick){
  if(id==='running-pace')intensity=tick<180?'slow':tick<360?'moderate':tick<540?'sprint':'slow';
  return Object.freeze({intensity,target:Object.freeze({x:dir*x,y})});
 }
+
+// LOC-03: provisional pace selection from an EXISTING ordinary off-ball duty.
+// No target selection, action authorization or new tactical policy here.
+// A short destination uses Jog; routine support/cover uses Run; an urgent
+// press uses Sprint. Short/long boundary is derived from the distance
+// required to attain and stop from the reference Jog speed, not an attribute.
+export function ordinaryOffBallRunningIntensity(kind,distanceM){
+ if(!Number.isFinite(distanceM)||distanceM<0)throw new TypeError('Finite nonnegative destination distance required');
+ if(!['support-run','cover-pass','press-ball'].includes(kind))return null;
+ const jog=referenceRunningCapacity('slow');
+ const shortDistance=jog.maxSpeedMps**2/(2*jog.accelerationMps2)+jog.maxSpeedMps**2/(2*jog.brakingMps2);
+ return distanceM<=shortDistance?'slow':kind==='press-ball'?'sprint':'moderate';
+}

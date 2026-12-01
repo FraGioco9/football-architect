@@ -6,7 +6,7 @@ import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_M
 // 22 tactical placeholders at fixed 60Hz, using the actual ball XY position.
 // Research LAB only. No Rapier bodies, ball contact, official world or club data.
 import {advanceFreePlayerKinematics,advancePlayerOrientation,advanceGoalkeeperBallOrientation} from './individual-kinematics.mjs';
-import {runningLabIntent,referenceRunningLimits} from './running-capacity.mjs';
+import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity} from './running-capacity.mjs';
 import {advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
 import {nativeCarryActionWitnessTick} from './native-carry-contact-events.mjs';
 import {validateSoloCarryAttributes}
@@ -3099,6 +3099,7 @@ export function createPlayerMovement(options={}){
   // Per-actor actual body limits are recorded with the same-tick movement
   // decision, so native feedback and observation validate the same bounds.
   const goalMouthLimits=new Map();
+  const ordinaryRunningIntensities=new Map();
   // Fixed ordering and collision rejection make every replay byte-stable.
   for(let i=0;i<players.length;i++){
    const p=players[i],target=targets[i];
@@ -3129,7 +3130,15 @@ export function createPlayerMovement(options={}){
     !collectiveApproaches&&smallSided?.id==='dribble-1v1'&&smallActive.has(p.id)?
      recoveringDribbleBall?D01_CHASE_KINEMATIC_LIMITS:D01_KINEMATIC_LIMITS:
      PLAYER_KINEMATIC_LIMITS;
-    const baseLimits=runningIntent?referenceRunningLimits(runningIntent.intensity,PLAYER_KINEMATIC_LIMITS):restartPlacement?PLAYER_KINEMATIC_LIMITS:limits;
+    // Ordinary native support/cover/press only. Contact approach, carry,
+    // special delivery, restart, recovery and keeper duties retain priority.
+    const ordinaryIntensity=!runningIntent&&!restartPlacement&&collectiveApproaches&&smallActive.has(p.id)&&
+     p.role!=='goalkeeper'&&limits===PLAYER_KINEMATIC_LIMITS&&!openCarryMotion[p.id]&&!opposedCarryMotion[p.id]&&
+     !nativeDeliveryPlans[p.id]&&!nativeSlides[p.id]&&!nativeShoulders[p.id]&&
+     !isNativeRecoveryLocked(collectiveControl,p.id,tick+1)?
+     ordinaryOffBallRunningIntensity(collectiveApproaches[p.id]?.kind,Math.hypot(target.x-p.x,target.y-p.y)):null;
+    if(ordinaryIntensity)ordinaryRunningIntensities.set(p.id,ordinaryIntensity);
+    const baseLimits=runningIntent?referenceRunningLimits(runningIntent.intensity,PLAYER_KINEMATIC_LIMITS):restartPlacement?PLAYER_KINEMATIC_LIMITS:ordinaryIntensity?referenceRunningLimits(ordinaryIntensity,limits):limits;
     const maxX=smallSided&&smallActive.has(p.id)?
      nativeCarryBodyMaxX({player:p,ball,target,polarity:attackPolarity,
       carryActive:!restartPlacement&&!!openCarryMotion[p.id]?.cycle}):baseLimits.maxX;
@@ -3299,6 +3308,7 @@ export function createPlayerMovement(options={}){
        {carryPhase:selectNativeOpenCarryPhase({playerSpeedMps:Math.hypot(p.vx,p.vy),ballSpeedMps:Math.hypot(realBallVelocity.x,realBallVelocity.y),ballGapM:Math.hypot(p.x-ball.x,p.y-ball.y)})}:{}),
      ...(openCarryMotion[p.id]?.cycle?{carryCycle:openCarryMotion[p.id].cycle}:{}),
      ...(goalMouthLimits.has(p.id)?{goalMouthBodyLimitM:goalMouthLimits.get(p.id)}:{}),
+     ...(ordinaryRunningIntensities.has(p.id)?{runningIntensity:ordinaryRunningIntensities.get(p.id)}:{}),
      target:Object.freeze({x:target.x,y:target.y}),
      speedMps:Math.hypot(p.vx,p.vy),
      blockedBy:p.blockedBy??null,
