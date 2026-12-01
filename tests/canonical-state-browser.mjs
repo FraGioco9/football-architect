@@ -343,6 +343,35 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.locator('#competition-tab-standings').click();
   assert.equal(worldCalls,beforeTab,'in-page competition tabs must not reload /api/world');
   checks++;
+  // #915 S0-01 — public Rewards panels use canonical kickoff, independently
+  // of the route's S1 selection. The fixture API remains read-only.
+  evidence.setStage('season-zero-rewards');timing.mark('season-zero-rewards');
+  const rewardGeneration='12345678-1234-4123-8123-123456789abc';
+  for(const [id,width] of [['it-1',1440],['int-1',390]]){
+   await page.setViewportSize({width,height:844});
+   apiWorld={...world,generation:rewardGeneration,revision:0,seasonNumber:0,day:0,phase:'unstarted'};
+   await page.goto(origin+'/competitions/'+id+'/rewards?season=1',{waitUntil:'networkidle'});
+   const panel=page.locator('#competition-panel-rewards [data-season-reward-table]');
+   const legend=page.locator('#competition-panel-rewards [data-season-reward-legend]');
+   await page.waitForFunction(()=>window.faWorldState?.get().world?.seasonNumber===0&&document.querySelector('[data-season-reward-table]')?.dataset.rewardTableVisible==='false');
+   assert.equal(await panel.isVisible(),false,'S0 hides whole club panel');
+   assert.equal(await legend.isVisible(),true,'reward distribution remains visible');
+   await page.reload({waitUntil:'networkidle'});
+   assert.equal(await panel.isVisible(),false,'cold reload remains hidden');
+   apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
+   await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+   await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='preparing');
+   assert.equal(await panel.isVisible(),false,'S1 preparation remains hidden');
+   apiWorld={...apiWorld,revision:2,day:1,phase:'active'};
+   await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+   await panel.waitFor({state:'visible'});
+   assert.equal(await legend.isVisible(),true,'kickoff restores panel without removing distribution');
+   offline=true;
+   await page.reload({waitUntil:'networkidle'});
+   await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='unavailable');
+   await panel.waitFor({state:'visible'});
+   offline=false;checks++;
+  }
   assert.deepEqual(errors,[],engine+' SH-03 browser errors');
   evidence.setStage('checks-complete');timing.mark('checks-complete');
   console.log('SH-03 '+engine+' PASS: '+checks+' individual page/state checks');

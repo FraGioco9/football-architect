@@ -178,6 +178,18 @@ export function seasonRewardReference(id,context,{debug=false}={}){
  rows.sort((a,b)=>b.amount-a.amount||a.club.primaryName.localeCompare(b.club.primaryName,'en',{sensitivity:'base'})||a.id.localeCompare(b.id));
  return {rows,pending:false};
 }
+// #915 S0-01: no per-club estimates before the first sporting kickoff.
+// Keep cold/pending reads distinct from a settled failure, and never use a
+// route-selected season or a zero monetary amount as sporting authority.
+export function rewardClubTableVisible(snapshot,debug=false){
+ if(debug)return snapshot?.source==='dev'&&Number.isSafeInteger(snapshot.current?.season)&&snapshot.current.season>0;
+ if(snapshot?.source!=='authoritative')return false;
+ const world=snapshot.world;
+ if(!world)return snapshot.worldStatus==='unavailable';
+ if(world.seasonNumber===0||world.seasonNumber===1&&world.phase==='preparing')return false;
+ return Number.isSafeInteger(world.seasonNumber)&&world.seasonNumber>0;
+}
+
 // The selected season, not the global current season, controls presentation.
 // Closed archives can be identified before their results load via the verified world clock.
 export function rewardSeasonFinished(context,snapshot,model=null,debug=false){
