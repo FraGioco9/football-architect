@@ -8,9 +8,41 @@ import {digestOpaqueToken} from '../src/session-tokens.ts';
 import {playerCsrfFor} from '../src/player-auth.ts';
 import {licenseInboxStatements} from '../src/inbox.ts';
 import {handleAdmin} from '../src/http-admin.ts';
-import type {Database} from '../src/database.ts';
+import type {Database,Statement} from '../src/database.ts';
 
 const binding=env as any,db=binding.DB as Database;
+// Disposable local Worker diagnostics. Keep SQL/exception details out of the
+// HTTP response, never log bind values, do not retry failed mutations or
+// weaken the original status assertion. D1 receives only native statements.
+function traceFixtureDatabase(native:Database,failures:string[]):Database{
+ const statements=new WeakMap<Statement,{native:Statement;label:string}>();
+ const label=(sql:string)=>sql.replace(/\s+/g,' ').slice(0,200);
+ function describe(error:unknown){return error instanceof Error?error.message:String(error)}
+ function sync<T>(stage:string,action:()=>T):T{
+  try{return action()}catch(error){failures.push(stage+': '+describe(error));throw error}
+ }
+ async function checked<T>(stage:string,action:()=>Promise<T>):Promise<T>{
+  try{return await action()}catch(error){failures.push(stage+': '+describe(error));throw error}
+ }
+ function wrap(statement:Statement,name:string):Statement{
+  const result:Statement={
+   bind:(...values)=>wrap(sync('bind '+name,()=>statement.bind(...values)),name),
+   first:<T=Record<string,unknown>>()=>checked('first '+name,()=>statement.first<T>()),
+   run:<T=Record<string,unknown>>()=>checked('run '+name,()=>statement.run<T>()),
+   all:<T=Record<string,unknown>>()=>checked('all '+name,()=>statement.all<T>())
+  };
+  statements.set(result,{native:statement,label:name});return result;
+ }
+ return {
+  prepare(sql){return wrap(sync('prepare '+label(sql),()=>native.prepare(sql)),label(sql))},
+  batch(items){
+   const unwrapped=items.map(item=>statements.get(item));
+   if(unwrapped.some(item=>!item))throw new Error('Unexpected non-fixture statement');
+   return checked('batch '+unwrapped.map((item,index)=>index+':'+item!.label).join(' | '),()=>native.batch(unwrapped.map(item=>item!.native)));
+  }
+ };
+}
+
 const origin='http://app.localhost:2000';
 const now=Math.floor(Date.now()/1000);
 const actorId='license-admin-fixture',email='license-admin@example.invalid',token='b'.repeat(64);
@@ -121,15 +153,16 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect((await call('POST','',{clubKey:'IT-2',accountId,expectedAccountId:null,expectedVersion:0})).status).toBe(409);
  await db.prepare("UPDATE player_accounts SET username='coach_fixture' WHERE id=?").bind(other).run();
  const offerCall=async(path:string,body?:unknown,authToken=token,csrfToken=csrf,key=crypto.randomUUID())=>{
+  const failures:string[]=[];
   const response=await handlePlayer(new Request(origin+'/api/player/club-roles/invitations'+path,{method:body===undefined?'GET':'POST',
    headers:{Origin:origin,Cookie:'fa_player_local='+authToken,...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrfToken,'Idempotency-Key':key})},
-   body:body===undefined?undefined:JSON.stringify(body)}),service);
-  return {status:response.status,data:await response.json() as any};
+   body:body===undefined?undefined:JSON.stringify(body)}),{...service,DB:traceFixtureDatabase(db,failures)});
+  return {status:response.status,data:await response.json() as any,diagnostics:failures};
  };
  const offerBody={clubKey:'IT-1',username:'coach_fixture',terms:{initialSeasons:2,annualSalaryBase:100,autoRenew:true}};
  const requestKey=crypto.randomUUID();
  const created=await offerCall('',offerBody,token,csrf,requestKey);
- expect(created.status).toBe(200);
+ expect(created.status,JSON.stringify({error:created.data?.error,diagnostics:created.diagnostics})).toBe(200);
  expect((await offerCall('',offerBody,token,csrf,requestKey)).data).toEqual(created.data);
  const offerPath='/'+created.data.invitationId;
  expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data).toMatchObject({status:'pending',actions:['decline'],annualSalaryBase:100});
@@ -144,7 +177,8 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect((await offerCall(offerPath+'/decline',{},token,csrf)).status).toBe(404);
  expect((await offerCall(offerPath+'/accept',{},otherToken,otherCsrf)).status).toBe(404);
  expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages.filter((m:any)=>m.templateKey==='coach.invited')).toHaveLength(1);
- expect((await offerCall(offerPath+'/decline',{},otherToken,otherCsrf)).status).toBe(200);
+ const declined=await offerCall(offerPath+'/decline',{},otherToken,otherCsrf);
+ expect(declined.status,JSON.stringify({error:declined.data?.error,diagnostics:declined.diagnostics})).toBe(200);
  expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data).toMatchObject({status:'declined',actions:[]});
  expect((await db.prepare('SELECT count(*) AS n FROM club_coach_contracts').first<{n:number}>())?.n).toBe(0);
  const generation=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
