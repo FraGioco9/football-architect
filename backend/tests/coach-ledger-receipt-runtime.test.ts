@@ -47,7 +47,7 @@ it('requires the exact deferred journal receipt pair at D1 batch commit',async()
   [{id:'complete'}]
  ]);
  // A receipt for an already committed journal cannot satisfy a new pair.
- await expect(db.batch([effect('reuse'),post('t2','r2')])).rejects.toThrow();
+ await expect(db.batch([effect('reuse'),post('t2','r2'),receive('r2','t1')])).rejects.toThrow();
  expect(await snapshot()).toEqual(committed);
  await expect(db.batch([effect('late-failure'),post('t2','r2'),receive('r2','t2'),
   q('INSERT INTO coach_probe_effects VALUES(?)','complete')])).rejects.toThrow();
@@ -83,11 +83,48 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  const held=await post('held','SPORTING_TRANSFER','club:IT-1','club:IT-2',1,{holdId:'hold'});
  expect((await q('SELECT transaction_id,amount_cc FROM economic_hold_releases WHERE transaction_id=?',held.id).all()).results)
   .toEqual([{transaction_id:held.id,amount_cc:1}]);
+ // Port the already certified historical player payroll fixture to native
+ // D1 with current scalar CC column names, keeping the V1 journal codec.
+ const generation=(await q('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
+ const draft='00000000-0000-4000-8000-000000000042';
+ const playerPayload=JSON.stringify({id:193,age:18,initial_age:18,retirement_age:39,first_name:'Synthetic',last_name:'Player',career_status:'active',nationality:'ITA',attributes:{speed:50}});
+ await db.batch([
+  q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('fixture','fixture@example.invalid','synthetic',1,1,'active',1,1)"),
+  q("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[{}]',1,'fixture','committed',1,2,1)",draft,generation),
+  q('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(193,?,?,0,?,1)',draft,generation,playerPayload),
+  q("UPDATE player_market_values SET config_version='fixture',market_value_cc=123 WHERE player_id=193"),
+  q("INSERT INTO economic_accounts VALUES('user:fixture','USER_WALLET','fixture',1)"),
+  q(`INSERT INTO player_signed_contracts
+    (player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,
+     scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,
+     policy_version,ai_demand_cc,signing_key)
+    VALUES(193,?,'IT-1',1000,0,2,112,125,40,100,200,'contract-draft-v1',125,'fixture-sign')`,generation),
+  q("UPDATE world_state SET season_number=1,day=28,phase='active',revision=1 WHERE id=1")
+ ]);
+ const contract=(await q('SELECT id FROM player_signed_contracts WHERE player_id=193').first<{id:string}>())!.id;
+ await db.batch([
+  q("INSERT INTO payroll_runs VALUES('cc-payroll',?,1,28,'IT-1',1,?,?)",generation,version,'a'.repeat(64)),
+  q("INSERT INTO payroll_claims VALUES('cc-claim','cc-payroll',?,NULL,'reserve',0,28,125,62)",contract),
+  q("INSERT INTO payroll_allocations VALUES('cc-allocation','cc-payroll','cc-claim',10)"),
+  q("INSERT INTO payroll_run_milestones VALUES('cc-payroll','sealed',?)",'b'.repeat(64))
+ ]);
+ const payment=await post('payroll-fixture','PAYROLL_AI','club:IT-1','reserve',10,
+  {actorId:'payroll-settlement-v1',sourceId:'cc-allocation',generation,season:1,day:28});
+ await db.batch([
+  q("INSERT INTO payroll_payment_receipts VALUES(?,'cc-allocation')",payment.id),
+  q("INSERT INTO payroll_run_milestones VALUES('cc-payroll','completed',?)",'c'.repeat(64))
+ ]);
+ expect((await q('SELECT * FROM payroll_payment_receipts').all()).results).toHaveLength(1);
+ await post('wallet-funding','ARC_ACQUISITION','reserve','user:fixture',2);
  const snapshot=async()=>Promise.all([
   'SELECT * FROM economic_transactions ORDER BY id',
   'SELECT * FROM economic_entries ORDER BY transaction_id,line_no',
   'SELECT * FROM economic_holds ORDER BY id',
   'SELECT * FROM economic_hold_releases ORDER BY id',
+  'SELECT * FROM payroll_runs ORDER BY id',
+  'SELECT * FROM payroll_claims ORDER BY id',
+  'SELECT * FROM payroll_allocations ORDER BY id',
+  'SELECT * FROM payroll_run_milestones ORDER BY run_id,kind',
   'SELECT * FROM payroll_payment_receipts ORDER BY transaction_id',
   'SELECT * FROM club_coach_settlements ORDER BY id',
   'SELECT * FROM economic_available_balances ORDER BY id'
@@ -111,10 +148,12 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  // CHECK widened, routes still closed. Verify the raw SQL boundary, not
  // merely rejection by the TypeScript allowlist.
  for(const purpose of ['COACH_PAYROLL','COACH_DISMISSAL','COACH_RESIGNATION']){
-  const payload=JSON.stringify([{accountId:'club:IT-1',amountArc:-1},{accountId:'club:IT-2',amountArc:1}]);
+  const resignation=purpose==='COACH_RESIGNATION';
+  const payload=JSON.stringify([{accountId:resignation?'user:fixture':'club:IT-1',amountArc:-1},
+   {accountId:resignation?'club:IT-1':'user:fixture',amountArc:1}]);
   await expect(q(`INSERT INTO economic_transactions
    (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,occurred_at,lines_json)
-   VALUES(?,?,?,?,?,'system','fixture',?,?,?,?)`,'9'.repeat(36),'blocked','blocked','a'.repeat(64),purpose,version,'blocked',now,payload).run()).rejects.toThrow();
+   VALUES(?,?,?,?,?,'system','fixture',?,?,?,?)`,'9'.repeat(36),'blocked','blocked','a'.repeat(64),purpose,version,'blocked',now,payload).run()).rejects.toThrow(/economic invalid route/);
  }
  await expect(q('DELETE FROM economic_transactions WHERE id=?',old.id).run()).rejects.toThrow();
  await expect(q('UPDATE economic_entries SET amount_cc=0 WHERE transaction_id=?',old.id).run()).rejects.toThrow();
