@@ -568,7 +568,7 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
 // gameplay controller. Start with a boot already raised above a rolling ball.
 // This deliberately does NOT prove that a running player's real boot can reach
 // that pose. Do not copy the prescribed trajectory into the shared engine.
-function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false}={}){
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null}={}){
  const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
  world.timestep=PLAYER_DT;
  const material=nativeBallGroundContactProfile();
@@ -634,7 +634,7 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
    runner={actor,initial,limits,guard,support,supportCollider,supportAt,legTicks:0,
     supportTicks:0,supportStarts:0,concurrentTicks:0,bodyAheadTicks:0,minBodyBallGapM:Infinity,
     maxForwardReachM:0,maxRaisedReachM:0,maxSupportStepM:0,maxBodyDriftM:0,peakFacingErrorRad:0,
-    firstConflictTick:null,trace:[],final:null};
+    firstConflictTick:null,trace:[],final:null,runnerStopMarginM};
   }
   const samples=[];
   const measure=()=>({forwardMps:dir*body.linvel().x,lateralMps:dir*body.linvel().y,
@@ -667,7 +667,25 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
     // The existing mover alone integrates the runner's velocity/position.
     // A provisional .30m centre-to-boot offset is NOT an anatomical bound.
     const delta=dir*(x-runner.actor.x)-.30;
-    const requested=Math.max(0,Math.min(runner.limits.maxSpeed,shoeSpeed+4*delta));
+    let stopSpeedLimit=Infinity;
+    if(runnerStopMarginM!==null){
+     // The diagnostic shoe has a known open-loop trajectory. Derive
+     // its remaining travel from that command, not the future ball
+     // trace. The body must be able to stop BEHIND the resulting sole
+     // endpoint. Never teleport, increase braking capacity, or disable
+     // the original lower-leg collider. Live carry will need a causal
+     // estimate rather than this prescribed-trajectory comparator.
+     let endpoint=dir*x,futureSpeed=shoeSpeed;
+     for(let k=tick+1;k<=90+preparationTicks;k++){
+      const local=k-preparationTicks;
+      if(local<=0)futureSpeed=initialSpeed+2.2*Math.min(k,preparationTicks-k)/(preparationTicks/2);
+      else if(local>5)futureSpeed=Math.max(0,futureSpeed-brakingMps2*PLAYER_DT);
+      endpoint+=futureSpeed*PLAYER_DT;
+     }
+     const remaining=Math.max(0,endpoint-runnerStopMarginM-dir*runner.actor.x);
+     stopSpeedLimit=Math.sqrt(2*runner.limits.braking*remaining);
+    }
+    const requested=Math.max(0,Math.min(runner.limits.maxSpeed,shoeSpeed+4*delta,stopSpeedLimit));
     const distance=requested**2/(2*runner.limits.braking);
     const target={x:runner.actor.x+dir*distance,y:runner.actor.y};
     const moved=advanceFreePlayerKinematics(runner.actor,target,runner.limits);
@@ -760,7 +778,7 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
     minBodyBallGapM:runner.minBodyBallGapM,maxForwardReachM:runner.maxForwardReachM,
     maxRaisedReachM:runner.maxRaisedReachM,maxSupportStepM:runner.maxSupportStepM,
     maxBodyDriftM:runner.maxBodyDriftM,peakFacingErrorRad:runner.peakFacingErrorRad,
-    firstConflictTick:runner.firstConflictTick,final:runner.final,trace:runner.trace}}:{})};
+    firstConflictTick:runner.firstConflictTick,runnerStopMarginM:runner.runnerStopMarginM,final:runner.final,trace:runner.trace}}:{})};
  }finally{queue.free();world.free();}
 }
 
@@ -935,5 +953,32 @@ test('#893 moving runner and support shoe expose direct sole brake coordination 
    r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
   assert.ok(r.trace.length>10);
   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic body/feet/ball replay');
+ }
+});
+
+// Preserve the previous conflicting body/sole comparator; compare two
+// provisional body stopping margins using the same mover and shoe path.
+// These are fixture geometries, not accepted anatomical or gameplay limits.
+test('#893 projected body stop envelope compares exclusive sole arrest without overtake',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const runnerStopMarginM of [.42,.44]){
+  const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,withRunner:true,runnerStopMarginM};
+  for(const dir of [1,-1]){
+   const trial=measureRaisedSoleBrake(R,dir,args),r=trial.runner;
+   const result={dir,runnerStopMarginM,trial:{...trial,samples:undefined},
+    physicallyStopped:trial.postReleaseRestTicks>=15&&trial.minForwardSpeed>=-.12&&trial.maxBallZ<=BALL_RADIUS+.04,
+    exclusiveSole:trial.startCount===1&&trial.endCount===1&&trial.verticalSolverTicks>0&&trial.forceTicks>0&&
+     r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0,
+    noOvertake:r.bodyAheadTicks===0,
+    bothStopped:trial.postReleaseRestTicks>=15&&r.final.bodySpeedMps<=.12};
+   console.log('ME-893 SOLE BODY STOP ENVELOPE '+JSON.stringify(result));
+   assert.ok(trial.maxShoeStepM<=7*PLAYER_DT+1e-8);
+   assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+   assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+    r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
+   assert.equal(trial.preparationTicks,24);
+   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic native body/feet replay');
+  }
  }
 });
