@@ -169,4 +169,75 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  const next=await post('after','CAPITAL_PURCHASE','reserve','club:IT-1',1);
  await post('after-reverse','REVERSAL','club:IT-1','reserve',1,{reversalOf:next.id});
  expect(await reconcileEconomy(db,guards.access)).toEqual(audit);
+
+ // Upgrade the same populated database using the ordinary migration runner.
+ const guarded=migrations[index+1];
+ expect(guarded?.name).toBe('0055_coach_ledger_source_guards.sql');
+ await applyD1Migrations(db,[guarded]);
+ const invitation='00000000-0000-4000-8000-000000000855';
+ const term='00000000-0000-4000-8000-000000000856';
+ const receipt='coach-payday:'+generation+':1:28:'+term,seal=receipt+':seal';
+ const tx='8'.repeat(36),exitTx='9'.repeat(36),exitReceipt='coach-termination:'+term,exitEvent='coach-exit:fixture';
+ await db.batch([
+  q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('coach-president','coach-president@example.invalid','synthetic',1,1,'active',1,1)"),
+  q("INSERT INTO club_license_state VALUES('IT-1','coach-president',1,1,'admin')"),
+  q(`INSERT INTO club_coach_invitations
+   (id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+   VALUES(?,'IT-1','coach-president','fixture',1,?,'appointment',1,2,0,100,604900)`,invitation,generation),
+  q("UPDATE club_coach_invitations SET status='accepted',resolved_at=101 WHERE id=?",invitation),
+  q(`INSERT INTO club_coach_contracts
+   (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+   VALUES(?,'IT-1','fixture',?,?,101,1,1,28,1,1,2,0)`,term,invitation,generation),
+  q("INSERT INTO account_game_activity VALUES('fixture',101)")
+ ]);
+ const source=()=>q(`INSERT INTO club_coach_events
+   (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+   VALUES(?,?,?,'IT-1',?,'system:coach-payroll','payday_sealed',?,1,28,102,?)`,
+   seal,seal,'a'.repeat(64),term,generation,JSON.stringify({contractVersion:1,lastAccessAt:101,inactive:0,amountBase:1}));
+ const money=(id:string,key:string,purpose:string,actorKind:string,actor:string,amount:number,at:number,direction=1)=>
+  q(`INSERT INTO economic_transactions
+   (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,generation,season,day,occurred_at,lines_json)
+   VALUES(?,?,?,?,?,?,?,?,?,?,1,28,?,?)`,id,key+':post',key+':post','b'.repeat(64),purpose,actorKind,actor,version,key,generation,at,
+   JSON.stringify([{accountId:'club:IT-1',amountArc:-amount*direction},{accountId:'user:fixture',amountArc:amount*direction}]));
+ const payday=(key=receipt,amount=1)=>money(tx,key,'COACH_PAYROLL','system','system:coach-payroll',amount,103);
+ const payReceipt=(key=receipt)=>q(`INSERT INTO club_coach_settlements
+   (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,activity_cutoff_at,inactive,transaction_id,occurred_at)
+   VALUES(?,?,?,'payday',?,1,28,'fixture',1,102,0,?,103)`,key,term,seal,generation,tx);
+ const state=async()=>[await snapshot(),...await Promise.all([
+  'SELECT * FROM club_coach_events ORDER BY id',
+  'SELECT * FROM club_coach_contracts ORDER BY id',
+  'SELECT * FROM club_coach_journal_obligations ORDER BY transaction_id',
+  'SELECT * FROM club_coach_exit_obligations ORDER BY receipt_id'
+ ].map(async sql=>(await q(sql).all()).results))];
+ const initial=await state();
+ await expect(payday().run()).rejects.toThrow();
+ for(const bad of [[source(),payday()], [source(),payday(receipt,2)], [source(),payday(),payReceipt(receipt+'wrong')]]){
+  await expect(db.batch(bad)).rejects.toThrow();
+  expect(await state()).toEqual(initial);
+ }
+ await db.batch([source(),payday(),payReceipt()]);
+ expect((await q('SELECT id,transaction_id FROM club_coach_verified_paydays').all()).results).toEqual([{id:receipt,transaction_id:tx}]);
+ const paid=await state();
+ const dismissal=(cutoff='after',actor='coach-president')=>q(`INSERT INTO club_coach_events
+   (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+   VALUES(?,?,?,'IT-1',?,?,'dismissed',?,1,28,104,?)`,exitEvent,exitEvent,'c'.repeat(64),term,actor,generation,
+   JSON.stringify({contractVersion:1,amountBase:1,nextUnsettledTick:56,paydayCutoff:cutoff}));
+ const indemnity=(actor='coach-president')=>money(exitTx,exitReceipt,'COACH_DISMISSAL','user',actor,1,104);
+ const settle=()=>q(`INSERT INTO club_coach_settlements
+   (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,transaction_id,occurred_at)
+   VALUES(?,?,?,'dismissal',?,1,28,'fixture',1,?,104)`,exitReceipt,term,exitEvent,generation,exitTx);
+ const close=()=>q("UPDATE club_coach_contracts SET version=2,closed_at=104,close_reason='dismissed' WHERE id=? AND version=1",term);
+ for(const bad of [[dismissal('before'),indemnity()], [dismissal('after','fixture'),indemnity('fixture')],
+  [dismissal(),indemnity()], [dismissal(),indemnity(),settle()]]){
+  await expect(db.batch(bad)).rejects.toThrow();
+  expect(await state()).toEqual(paid);
+ }
+ await db.batch([dismissal(),indemnity(),settle(),close()]);
+ expect((await q('SELECT id,transaction_id FROM club_coach_verified_terminations').all()).results).toEqual([{id:exitReceipt,transaction_id:exitTx}]);
+ expect((await q('SELECT contract_id,closed_at,close_reason FROM club_coach_exit_obligations').all()).results).toEqual([{contract_id:term,closed_at:104,close_reason:'dismissed'}]);
+ expect((await q('SELECT * FROM club_coach_journal_obligations ORDER BY transaction_id').all()).results).toEqual([
+  {transaction_id:tx,receipt_id:receipt},{transaction_id:exitTx,receipt_id:exitReceipt}
+ ]);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+ expect((await reconcileEconomy(db,guards.access)).ok).toBe(true);
 },60_000);
