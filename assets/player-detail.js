@@ -258,7 +258,19 @@
  }
  function renderClub(){
   if(!player)return;
-  if(preview||player.clubKey===null){setContent(clubNode,'Free Agent');return;}
+  if(preview){setContent(clubNode,'Free Agent');return;}
+  if(player.clubKey===null){
+   const stack=document.createElement('div');stack.className='app-player-detail-club-stack';
+   const image=document.createElement('img');image.className='app-player-detail-club-crest';
+   image.alt='';image.width=72;image.height=72;
+   image.addEventListener('error',()=>{
+    const placeholder=document.createElement('span');placeholder.className='app-player-detail-club-crest-placeholder';
+    placeholder.setAttribute('aria-hidden','true');image.replaceWith(placeholder);
+   },{once:true});
+   const label=document.createElement('span');label.className='app-player-detail-club-name';
+   label.textContent=({en:'Free Agent',it:'Svincolato',de:'Vereinslos',es:'Agente libre',fr:'Sans club'})[language()]||'Free Agent';
+   stack.append(image,label);clubNode.replaceChildren(stack);image.src='/assets/players/free-agent.svg';return;
+  }
   // Unknown/unavailable affiliation is not a verified free agent.
   const key=player.clubKey;
   if(typeof key==='string'&&!clubCatalogResolved){renderClubSkeleton();return;}

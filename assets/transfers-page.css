@@ -55,3 +55,9 @@
 .fa-transfers-skeleton-value{width:13ch;max-width:100%;margin-inline:auto}
 @media(max-width:720px){.fa-transfers-table{--fc-transfers-value-width:172px;min-width:800px}}
 @media(max-width:700px){.fa-transfers-table{min-width:684px}}
+
+/* #920: reserve the same row track before and after the affiliation image loads. */
+.fa-transfers-table tbody td{height:49px}
+.fa-transfers-free-agent{display:flex;align-items:center;gap:4px;min-width:0}
+.fa-transfers-free-agent-mark{display:block;flex:0 0 24px;width:24px;height:24px}
+.fa-transfers-free-agent-mark img{display:block;width:24px;height:24px;object-fit:contain}

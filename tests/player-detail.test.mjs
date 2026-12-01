@@ -419,7 +419,8 @@ test('#535 header shows position chain, nationality/age and canonical club or Fr
  assert.match(js,/roleNode\.textContent=positionCodes\(\)\.join\(', '\)/);
  assert.match(js,/setContent\(nationalityNode,countryNode\(player\.nationality,true\)\)/);
  assert.match(js,/setContent\(ageNode,Number\.isSafeInteger\(player\.age\)/);
- assert.match(js,/player\.clubKey===null\)\{setContent\(clubNode,'Free Agent'\)/);
+ assert.match(js,/if\(player\.clubKey===null\)\{/);
+ assert.match(js,/image\.src='\/assets\/players\/free-agent\.svg'/);
  assert.match(js,/import\('\/assets\/match-public-context\.mjs'\)/);
  assert.doesNotMatch(js,/fetch\('\/clubs\/_shared\/manifest\.json'/);
  assert.match(js,/clubCatalog\.clubs\.find\(/);
@@ -459,7 +460,8 @@ test('#509 detail keeps public clubKey read-only and never guesses an absent sig
  assert.match(backend,/WHERE p\.id=\?/);
  assert.match(backend,/clubKey=row\.club_key/);
  assert.match(backend,/return \{player:\{\.\.\.projectPublicFootballerDirectoryRecord/);
- assert.match(js,/if\(preview\|\|player\.clubKey===null\)/);
+ assert.match(js,/if\(preview\)\{setContent\(clubNode,'Free Agent'\);return;\}/);
+ assert.match(js,/if\(player\.clubKey===null\)/);
  assert.match(js,/if\(!c\|\|typeof c\.primaryName!=='string'\)\{setContent\(clubNode,'—'\)/);
 });
 
@@ -1167,4 +1169,22 @@ test('NAV-PERSIST-01 warm player tabs restore by identity and dispose the origin
  assert.equal(writes.length,2);assert.ok(writes.every(([k,v])=>k==='football-conductor:player-views-scroll:/players/42'&&v==='240'));
  assert.ok(events.every(e=>e.opts.signal.aborted));assert.equal(observers[0].disconnected,true);assert.equal(bar.faDisposePlayerViewTabs,undefined);
  bar.scrollLeft=0;observers[0].fn();assert.equal(bar.scrollLeft,0);
+});
+
+test('#920 public detail shows the approved passive emblem only for explicit null affiliation',()=>{
+ const js=read('assets/player-detail.js');
+ const start=js.indexOf(' function renderClub(){'),end=js.indexOf(' async function resolveClubCatalog(',start);
+ const source=js.slice(start,end);
+ const createElement=tag=>({tag,children:[],append(...items){this.children.push(...items);},addEventListener(){},setAttribute(){}});
+ const clubNode={children:[],replaceChildren(...items){this.children=items;}};
+ for(const [lang,label] of Object.entries({en:'Free Agent',it:'Svincolato',de:'Vereinslos',es:'Agente libre',fr:'Sans club'})){
+  runInNewContext(source+'\nrenderClub();',{player:{clubKey:null},preview:false,document:{createElement},clubNode,language:()=>lang});
+  const [image,text]=clubNode.children[0].children;
+  assert.equal(image.tag,'img');assert.equal(image.src,'/assets/players/free-agent.svg');
+  assert.equal(image.alt,'');assert.equal(image.width,72);assert.equal(text.tag,'span');assert.equal(text.textContent,label);
+ }
+ for(const player of [{}, {clubKey:'invalid'}]){
+  runInNewContext(source+'\nrenderClub();',{player,preview:false,clubCatalogResolved:true,clubCatalog:{clubs:[]},clubNode,setContent:(node,value)=>node.replaceChildren(value)});
+  assert.equal(clubNode.children[0],'—');
+ }
 });
