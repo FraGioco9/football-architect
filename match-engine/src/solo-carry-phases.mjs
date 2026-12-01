@@ -294,16 +294,25 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
  const dx=ball.x-player.x,dy=ball.y-player.y;
  const gap=Math.hypot(dx,dy),ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const continuing=previous?.turnRecovery===true;
- if(gap>1.15||(!continuing&&ahead>=.12&&Math.abs(lateral)<=.26))return null;
+ // Match the existing witnessed loose-ball movement envelope. Without
+ // an authenticated rolling episode, retain the previous outer bound.
+ const witnessed=Number.isSafeInteger(previous?.witnessTick)&&previous.witnessTick>0;
+ if(gap>(witnessed?1.35:1.15)||(!continuing&&ahead>=.12&&Math.abs(lateral)<=.26))return null;
  if(continuing&&ahead>=.34&&Math.abs(lateral)<=.20)return null;
  // Side is relative to the requested heading, so rotating all the
  // geometry by pi produces the exact mirrored recovery. Keep the chosen
  // side until the rear approach is reached, instead of oscillating.
- const side=continuing&&[1,-1].includes(previous.turnSide)?previous.turnSide:
+ const sameBearing=!previous?.turnBearing||
+  previous.turnBearing.x*unit.x+previous.turnBearing.y*unit.y>=.95;
+ const side=continuing&&sameBearing&&[1,-1].includes(previous.turnSide)?previous.turnSide:
   Math.abs(lateral)>.035?-Math.sign(lateral):1;
  const radius=.48;
  let along,offset;
- if(ahead<.12&&Math.abs(lateral)<.35){
+ if(gap>.85&&ahead<.12){
+  // A far lateral/reverse recovery first catches the ball from a
+  // parallel lane, not by crossing its centre to the final rear point.
+  along=-ahead;offset=side*radius;
+ }else if(ahead<.12&&Math.abs(lateral)<.35){
   // Move sideways before crossing to the other side of the sphere.
   along=-ahead;offset=side*radius;
  }else if(ahead<.34){
@@ -314,7 +323,7 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
  const target=Object.freeze({x:ball.x+unit.x*along-unit.y*offset,
   y:ball.y+unit.y*along+unit.x*offset});
  const distance=Math.hypot(target.x-player.x,target.y-player.y);
- return Object.freeze({target,turnSide:side,turnRecovery:true,
+ return Object.freeze({target,turnSide:side,turnRecovery:true,turnBearing:Object.freeze({x:unit.x,y:unit.y}),
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
 }
@@ -373,7 +382,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     const distance=Math.hypot(target.x-player.x,target.y-player.y);
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
      cycle:Object.freeze({...cycle,...alignment,target,brakeRequested:true,brakeRecovery:true,turnSide:side,
-      turnRecovery:true,rearRecovery:true,stage:recover?'intercept':'acquire',strikeReady:false,
+      turnRecovery:true,turnBearing:Object.freeze(incomingUnit),rearRecovery:true,stage:recover?'intercept':'acquire',strikeReady:false,
       requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
    }
    const target=recover?nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity}):
@@ -404,7 +413,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     const distance=Math.hypot(target.x-player.x,target.y-player.y);
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
      cycle:Object.freeze({...cycle,target,turnRecovery:true,turnSide:previousCycle.turnSide,
-      rearRecovery:true,stage:'acquire',strikeReady:false,
+      turnBearing:Object.freeze({x:unit.x,y:unit.y}),rearRecovery:true,stage:'acquire',strikeReady:false,
       requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
    }
    const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});

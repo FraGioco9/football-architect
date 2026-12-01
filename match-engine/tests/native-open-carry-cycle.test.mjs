@@ -782,3 +782,31 @@ test('#893 braking after escape uses shared incoming-side recovery without force
   assert.deepEqual(velocity,{x:dir*1.5,y:0});
  }
 });
+
+test('#893 witnessed turn recovery uses full movement envelope without increasing strike reach',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,unit={x:-dir,y:0};
+  const player={team,x:dir*5,y:0,vx:dir*2,vy:0,facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*6.23,y:0},velocity={x:dir*2,y:0},configuration=nativeReferenceCarryKinematics('control');
+  const args={player,ball,velocity,unit,configuration};
+  assert.equal(planExplicitCarryTurnRecovery(args),null,'unwitnessed bound preserved');
+  const previous={phase:'control',stage:'intercept',witnessTick:7,turnRecovery:true,turnSide:1,turnBearing:unit};
+  const recovered=planExplicitCarryTurnRecovery({...args,previous});
+  assert.ok(recovered);
+  assert.equal(recovered.turnSide,1);
+  assert.equal(recovered.target.x,player.x,'move sideways before crossing');
+  assert.ok(Math.abs(recovered.target.y)>=.47);
+  assert.equal(planExplicitCarryTurnRecovery({...args,ball:{...ball,x:dir*6.36},previous}),null);
+  const carryIntent={phase:'control',heading:unit,stop:false};
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,carryIntent,previousCycle:previous});
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.witnessTick,7);
+  assert.equal(motion.cycle.turnRecovery,true);
+  const turn={x:0,y:dir};
+  const moved={...player,x:ball.x+dir*.4,y:0};
+  const rotated=planExplicitCarryTurnRecovery({...args,player:moved,unit:turn,
+   previous:{...previous,turnSide:1}});
+  assert.equal(rotated.turnSide,-1,'changed bearing chooses side from live geometry');
+  assert.deepEqual(rotated.turnBearing,turn);
+ }
+});
