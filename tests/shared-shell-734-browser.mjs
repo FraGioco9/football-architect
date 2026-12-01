@@ -42,6 +42,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   });
   await page.route('**/api/**',route=>{
    const url=new URL(route.request().url()),path=url.pathname;
+   if(/^\/api\/matches\/(42|43)$/.test(path)&&stage==='persistent-pilot')return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:'not_found'}})});
    const preview=path==='/api/matches';
    const players=path==='/api/players'&&stage==='persistent-pilot'&&url.searchParams.has('offset');
    const history=path==='/api/world/history'&&stage==='persistent-pilot';
@@ -134,14 +135,14 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
       document.documentElement.dataset.persistentRoute===path&&
-      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/matches':'.matches-directory:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
+      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path+
       '; '+JSON.stringify({engine,authorized,fallbackEvidence,documentRequests,errors}));
     assert.deepEqual(fallbackEvidence,[],'No native fallback during supported route navigation');
     assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
@@ -223,6 +224,19 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.locator('#md-list[aria-busy="false"]').waitFor({state:'attached'});
    await page.locator('#md-next').click();
    await page.waitForFunction(()=>new URLSearchParams(location.search).get('day')==='21');
+   // Empty synthetic directory: add only a link to exercise the real capture
+   // listener and the canonical server rewrite, not a direct router call.
+   const openMatch=async id=>{
+    await page.evaluate(id=>{const link=document.createElement('a');link.id='qa-match-link';link.href='/matches/'+id;link.textContent='Match '+id;document.querySelector('#app-divisions').append(link);},id);
+    await page.locator('#qa-match-link').click();
+    await assertPersistent('/matches/'+id);
+    await page.waitForFunction(()=>document.querySelector('[data-match-detail]')?.dataset.matchLoad==='missing');
+    assert.equal(await page.evaluate(()=>window.faClubCrestRendererReady),true);
+   };
+   await openMatch(42);await openMatch(43);
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/matches/42');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/matches');
+   assert.equal(await page.evaluate(()=>new URLSearchParams(location.search).get('day')),'21');
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('[data-nav01-history]').click();
    await assertPersistent('/history');

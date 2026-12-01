@@ -247,9 +247,11 @@
    }
    try{
     const data=await browserRequest(path,options);
+    doc.defaultView?.faInboxNavigation?.accept(data);
     if(path==='/api/player/permissions')permissionCache?.write(data?.permissions);
     return data;
    }catch(error){
+    if(error?.status===401)doc.defaultView?.faInboxNavigation?.clear();
     if(error?.status===401&&path==='/api/player/permissions')permissionCache?.write([]);
     else if(error?.status===401||error?.status===403)permissionCache?.clear();
     throw error;

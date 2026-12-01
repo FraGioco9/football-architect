@@ -901,6 +901,22 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(await count('player_match_receipt_lookup_coverage')).toBe(12246);
  expect(await count('season_player_read_seals')).toBe(3);
  expect(await count('season_club_read_projections')).toBe(960);
+ // #591: reuse the already closed S3 rehearsal; no extra season simulation.
+ const adminMatches3=await httpOk(adminRead('matches?season=3&competition=int-1&status=completed'));
+ expect(adminMatches3).toMatchObject({selectedSeason:3,competition:'int-1',status:'completed',emptyReason:null});
+ expect(adminMatches3.rows).toHaveLength(50);
+ expect(adminMatches3.rows.some((row:any)=>row.phaseId==='final'&&row.result!==null)).toBe(true);
+ expect(adminMatches3.rows.every((row:any)=>row.status==='completed'&&row.simulationVersion==='temporary-lineup-v1'&&row.homeClubId&&row.awayClubId&&Number.isSafeInteger(row.recordedAt))).toBe(true);
+ const adminMatches3Page2=await httpOk(adminRead('matches?season=3&competition=int-1&status=completed&cursor='+encodeURIComponent(adminMatches3.nextCursor)));
+ expect(new Set([...adminMatches3.rows,...adminMatches3Page2.rows].map((row:any)=>row.matchId)).size).toBe(93);
+ expect(adminMatches3Page2.nextCursor).toBeNull();
+ const historicMatches=await httpOk(adminRead('matches?season=1&competition=IT-1&status=completed'));
+ expect(historicMatches).toMatchObject({selectedSeason:1,competition:'IT-1'});
+ expect(historicMatches.rows).toHaveLength(50);
+ expect(historicMatches.rows.some((row:any)=>row.phaseId==='playout'&&row.result!==null)).toBe(true);
+ const noPendingMatches=await httpOk(adminRead('matches?season=3&status=scheduled'));
+ expect(noPendingMatches).toMatchObject({rows:[],nextCursor:null,emptyReason:'no_matches'});
+ expect(await readWorld(db)).toEqual(world);
  const tracked=trackedIds[0];
  const stats3=await readPublicPlayerStatsLineupV1(db,tracked);
  expect(stats3.seasons).toHaveLength(1);

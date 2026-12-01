@@ -225,3 +225,64 @@ adapter, reset World state, duplicate listeners or weaken the browser identity
 assertions. Regression loads the real clock first, then the real model, and
 checks projections, existing World identity, subscriber continuity and
 fail-closed lifecycle validation. Browser certification remains required.
+
+## Match detail lifecycle candidate
+
+Prepare the existing Match Detail controller for explicit mount/dispose without
+enabling its dynamic routes yet. Mount captures the canonical route identity and
+accepts only the caller's explicit initial JSON script; the existing authoritative
+match/context validation still applies. All five independent read sites share
+the page AbortSignal. Guard asynchronous continuations, language callbacks,
+portrait hydration and tooltip creation by the captured route and signal. On
+dispose disconnect observers, remove document/window/pane listeners and the
+body tooltip, clear page data. Ordinary cold startup passes its existing
+server-embedded initial script. No change to public API or sporting semantics.
+Before routing numeric IDs, audit same-origin fetched server-injected initial
+payload/identity, dynamic-path resolution, static shell/stylesheet compatibility,
+and browser tests for Match A → Match B, leave/Back and delayed reads.
+This candidate intentionally does not advance the tested PR ref while its
+nine-route exact-head CI remains queued.
+
+## Match Detail candidate reconciliation and integration audit
+
+The candidate is rebased onto the exact nine-route head b3c0c4e, with the
+controller and test bytes unchanged. The generated `matches/_shared/index.html`
+contains the expected four main sections, including the `[data-match-detail]`
+root, and no inline scripts inside main. Its canonical route is `/matches/<id>`
+with the existing safe-integer numeric identity constraint; `_shared`, trailing
+slash, arbitrary IDs and the API itself must not be accepted by the pilot.
+The static rewrite and server-embedded JSON variants must both be handled,
+validating the exact requested match identity and preserving native fallback.
+The crest dependency is not just CSS: the generated head initializes
+`window.faClubCrests` from the published canonical catalogue and the existing
+`club-crests.js` closes over that catalogue at initialization. A warm entry
+must reuse an already compatible renderer or initialize it from a validated
+canonical catalogue without executing fetched scripts or duplicating its
+body-wide observer. Do not silently drop team crests or overwrite an existing
+shared catalogue. Test cold detail, directory-to-detail, detail-to-detail,
+back/forward, no duplicate crest observers and delayed reads in both engines.
+This reconciliation is an unattached candidate; no dynamic routing or PR ref
+change until nine-route exact-head certification.
+
+## Match Detail dynamic routing candidate
+
+Register one explicit numeric Match Detail family, not a wildcard; safe integer
+canonical IDs only. Distinct matches use the same transaction with distinct URL
+identity. Reuse the canonical public identity module for crest membership, reject
+an incompatible existing catalogue, and initialize the passive crest renderer
+once. Fetched initial JSON is optional, detached, non-executable and checked for
+exact match identity before handoff; the controller retains full authority and
+context validation. Cold entry requests the same installer after its original
+mount. Existing shared shell regression adds a synthetic missing-match link
+case (42 -> 43 -> Back -> directory); no claim of real published-match or browser
+certification. Explicit modified clicks, unsupported and protected families
+remain native. This candidate stays unattached while nine-route CI runs.
+
+## Integrated Match Detail after nine-route browser certification
+
+The prior exact head ea6ceba passed the Chromium, WebKit and responsive
+browser lanes and Admin World; Site theme DEV fixtures failed selecting round 8
+(the route remained on round 1). The actual failure is not yet isolated or
+fixed; no test expectation or timeout was changed. Reconcile current main,
+including Inbox and Admin pages, then attach the prepared Match Detail family
+and its strict regression. The expanded family requires new exact-head CI.

@@ -4,7 +4,7 @@ import fixtureUI from '../assets/club-fixtures.js';
 // CLUB-01: derive public presentation data without modifying canonical inputs.
 import {clubCrestAssets} from './club-crest-assets.mjs';
 import {loadWorldCatalog} from './load-world-catalog.mjs';
-function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,statHelp,recordLabels,recordScopes){
+function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,statHelp,recordLabels,recordScopes,allSortKeys,transitionRosterQuery){
  const match=location.pathname.match(/^\/clubs\/(it|eng|es|de|fr|pt|nl|br)\/([1-9]|[1-3][0-9]|40)\/(overview|roster|fixtures|records|history)\/?$/);
  if(!match)return;
  const country=match[1],clubId=match[2],view=match[3];
@@ -83,12 +83,8 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
   for(const button of roster.querySelectorAll('[data-club-roster-view]')){
    const key=button.dataset.clubRosterView,active=key===(mode==='overview'?'info':mode);
    button.textContent=key==='info'?'Info':key==='stats'?rosterTabs[locale][1]:key==='contracts'?contractWords[0]:wordsForRoster[0];
-   const query=new URLSearchParams(params);
-   query.set('view',key);if(key!=='stats')query.delete('competition');
    const targetGroup=mode==='attributes'?group:'technical';
-   if(key==='attributes')query.set('group',targetGroup);else query.delete('group');
-   const allowed=['nationality','name','positions',...(key==='attributes'?keys[targetGroup]:key==='stats'?statKeys:key==='contracts'?['age','expiresSeason','currentSeasonalSalaryArc','agent']:['age','height','foot','market_value_arc'])];
-   if(!allowed.includes(query.get('sort'))){query.delete('sort');query.delete('order');}
+   const query=transitionRosterQuery(params,key==='attributes'?targetGroup:key,keys,statKeys,allSortKeys);
    button.href=location.pathname+'?'+query;
    button.classList.toggle('is-active',active);
    button.setAttribute('aria-selected',String(active));
@@ -196,11 +192,9 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
     highlight(trigger,menu,Math.max(0,[...menu.children].findIndex(item=>item.dataset.menuValue===trigger.value)));
    };
    const chooseOption=option=>{
-    const query=new URLSearchParams(location.search),id=option.closest('[data-club-roster-control]').dataset.clubRosterControl,value=option.dataset.menuValue;
-    if(id==='group'){
-     query.set('group',value);
-     if(!['nationality','name','positions',...keys[value]].includes(query.get('sort'))){query.delete('sort');query.delete('order');}
-    }else if(value==='all')query.delete('competition');else query.set('competition',value);
+    const id=option.closest('[data-club-roster-control]').dataset.clubRosterControl,value=option.dataset.menuValue;
+    const query=id==='group'?transitionRosterQuery(location.search,value,keys,statKeys,allSortKeys):new URLSearchParams(location.search);
+    if(id!=='group'){if(value==='all')query.delete('competition');else query.set('competition',value);}
     closeMenu();chooseQuery(query,'[data-club-roster-control] button');
    };
    roster.addEventListener('click',event=>{
@@ -219,6 +213,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
      const query=new URLSearchParams(location.search),key=sort.dataset.clubRosterSort;
      if(query.get('sort')!==key){query.set('sort',key);query.set('order','desc');}
      else if(query.get('order')==='desc')query.set('order','asc');else{query.delete('sort');query.delete('order');}
+     query.delete('sortCompetition');
      chooseQuery(query,'[data-club-roster-sort="'+key+'"]');
     }
    },{signal});
@@ -395,7 +390,7 @@ export function clubOutputs({template,replacements,clubs,divisions,allocations,c
    if(!localized||['en','de','es','fr','it'].some(lang=>!localized[lang]))throw Error('Missing club translations');
    return {...c,descriptions:localized,divisionId:catalog.getDivisionForClub(c.countryId+'-'+c.clubId)};
   })};
- const firstPaintScript='('+bootstrapClubFirstPaint.toString()+')('+[clubModel.rosterLabels,clubModel.rosterTabs,Object.fromEntries(['group','competition'].map(id=>[id,fixtureUI.control(id,'','',[],'club-roster')])),clubModel.rosterSortKeys('stats').slice(3),clubModel.rosterStatHelp,recordsUI.words,Object.fromEntries(recordsUI.seasonKeys.map((key,i)=>[key,recordsUI.careerKeys[i]]))].map(value=>JSON.stringify(value)).join(',')+');';
+ const firstPaintScript='('+bootstrapClubFirstPaint.toString()+')('+[clubModel.rosterLabels,clubModel.rosterTabs,Object.fromEntries(['group','competition'].map(id=>[id,fixtureUI.control(id,'','',[],'club-roster')])),clubModel.rosterSortKeys('stats').slice(3),clubModel.rosterStatHelp,recordsUI.words,Object.fromEntries(recordsUI.seasonKeys.map((key,i)=>[key,recordsUI.careerKeys[i]])),clubModel.allRosterSortKeys].map(value=>JSON.stringify(value)).join(',')+',('+clubModel.rosterTransitionQuery.toString()+'));';
  const staticContent=buildClubShell(firstPaintScript);
  let html=template;
  for(const [token,value] of Object.entries({...replacements,'@@FA_WORLD_SECTION@@':staticContent}))html=html.replaceAll(token,value);

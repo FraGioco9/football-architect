@@ -673,5 +673,142 @@ try{
    assert.equal(await page.locator('#user-profile-status').textContent(),missing);checks++;
  }finally{await publicProfiles.close();}
  }
+ // #588: real Inbox page, deterministic isolated HTTP fixtures only.
+ for(const [language,theme,width] of [['en','dark',1440],['de','light',390],['es','dark',320],['fr','light',1440],['it','dark',390]]){
+  const context=await browser.newContext({viewport:{width,height:844}});
+  try{
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme)},{language,theme});
+   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const origin='http://app.localhost:2000',id='00000000-0000-4000-8000-000000000001',csrf='a'.repeat(64);
+   const item={id,sender:{kind:'system'},kind:'information',category:'club_license',templateKey:'license.assigned',payload:{clubKey:'IT-1'},createdAt:1700000000,readAt:null};
+   let signedIn=true,permissionReads=0,sessionReads=0,listReads=0,writeCount=0,release,seen,progressive=false,failExtra=true,extraRequests=0,extraRelease,extraEntered;
+   const extraGate=new Promise(r=>extraRelease=r),extraSeen=new Promise(r=>extraEntered=r);
+   const allRows=[{...item},...Array.from({length:53},(_,index)=>({...item,id:'00000000-0000-4000-8000-'+String(index+2).padStart(12,'0'),createdAt:item.createdAt-index-1,readAt:1700000001}))];
+   const cursor1='1699999976.'+allRows[24].id,cursor2='1699999952.'+allRows[48].id;
+   let hold=false;const gate=new Promise(r=>release=r),entered=new Promise(r=>seen=r);
+   const count=()=>item.readAt===null?1:0;
+   await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill(signedIn?{json:{permissions:[],inboxUnreadCount:count()}}:{status:401,json:{}})});
+   await page.route('**/api/player/session',r=>{sessionReads++;return r.fulfill(signedIn?{json:{authenticated:true,actor:{id:'isolated-inbox-fixture'},csrfToken:csrf,permissions:[],inboxUnreadCount:count()}}:{status:401,json:{}})});
+   await page.route('**/api/player/inbox**',async r=>{
+    if(!signedIn)return r.fulfill({status:401,json:{}});
+    const url=new URL(r.request().url()),path=url.pathname;
+    if(path==='/api/player/inbox'){
+     listReads++;if(hold){seen();await gate}
+     if(progressive&&url.searchParams.get('filter')==='all'){
+      const cursor=url.searchParams.get('cursor');
+      if(!cursor)return r.fulfill({json:{messages:allRows.slice(0,25),unreadCount:count(),nextCursor:cursor1}});
+      if(cursor===cursor1){extraRequests++;if(failExtra){failExtra=false;return r.fulfill({status:503,json:{error:{code:'inbox_unavailable'}}})}extraEntered();await extraGate;return r.fulfill({json:{messages:allRows.slice(24,49),unreadCount:count(),nextCursor:cursor2}});}
+      if(cursor===cursor2){extraRequests++;return r.fulfill({json:{messages:allRows.slice(49),unreadCount:count(),nextCursor:null}});}
+      throw Error('Unexpected cursor '+cursor);
+     }
+     const messages=url.searchParams.get('filter')==='unread'&&!count()?[]:[{...item}];
+     return r.fulfill({json:{messages,unreadCount:count(),nextCursor:null}});
+    }
+    if(path==='/api/player/inbox/'+id)return r.fulfill({json:{message:{...item}}});
+    if(path==='/api/player/inbox/'+id+'/read'){
+     assert.equal(r.request().method(),'POST');assert.equal(r.request().headers()['x-csrf-token'],csrf);
+     const read=r.request().postDataJSON().read;assert.equal(typeof read,'boolean');writeCount++;
+     item.readAt=read?1700000001:null;return r.fulfill({json:{message:{...item},unreadCount:count()}});
+    }
+    return r.fulfill({status:404,json:{}});
+   });
+   await page.goto(origin+'/dashboard');
+   const link=page.locator('#app-nav-inbox'),badge=link.locator('.inbox-nav-count');
+   await page.waitForFunction(()=>document.querySelector('#app-nav-inbox .inbox-nav-count')?.textContent==='1');
+   assert.equal(permissionReads,1);assert.equal(sessionReads,0);
+   assert.equal(new URL(await link.getAttribute('href')).pathname,'/inbox');
+   hold=true;
+   try{
+    await page.goto(origin+'/inbox?lang='+language);await entered;
+    assert.equal(await page.locator('#inbox-layout').getAttribute('aria-busy'),'true');
+    assert.equal(await page.locator('#inbox-list .inbox-placeholder').count(),4);
+    assert.equal(await page.locator('[data-inbox-page] .app-panel').count(),1);
+    assert.equal(await page.locator('#inbox-status').isVisible(),false);
+    assert.equal(await page.locator('#inbox-more').isVisible(),false);
+    assert.equal(await page.locator('#inbox-list .inbox-entry').count(),0);
+   }finally{hold=false;release()}
+   await page.locator('#inbox-layout[aria-busy=false]').waitFor();
+   assert.equal(permissionReads,1,'Inbox reuses destination session, not a second permission request');
+   assert.equal(sessionReads,1);assert.equal(listReads,1);
+   assert.equal(await page.locator('#inbox-page-number').count(),0);
+   const geometry=await page.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    const main=document.querySelector('#main-content'),pad=parseFloat(getComputedStyle(main).paddingBottom);
+    const panel=box('#inbox-layout'),list=box('#inbox-list'),shell=box('.fa-shell-content-scroll');
+    return {panelHeight:panel.height,mainGap:Math.abs(box('#main-content').bottom-pad-panel.bottom),listGap:Math.abs(list.bottom-panel.bottom),listHeight:list.height,shellBottom:shell.bottom,panelBottom:panel.bottom};
+   });
+   assert.ok(geometry.panelHeight>420,'Inbox fills remaining vertical space');
+   assert.ok(geometry.mainGap<2,'Panel ends at the shared main content padding');
+   assert.ok(geometry.listGap<=2,'List uses space to the bottom of panel');
+   assert.ok(geometry.listHeight>300&&geometry.panelBottom<=geometry.shellBottom,'List expands within the viewport');
+   assert.equal(await page.locator('#inbox-status').isVisible(),false);
+   assert.ok(await page.locator('#inbox-list .inbox-entry').evaluate(el=>el.getBoundingClientRect().height<=60),'Compact aligned message row');
+   if(width>720){const left=await page.locator('.inbox-list-panel').boundingBox(),right=await page.locator('.inbox-detail-panel').boundingBox();assert.ok(Math.abs(left.y-right.y)<1&&Math.abs(left.height-right.height)<1,'One aligned desktop workspace');}
+   assert.equal(await link.getAttribute('aria-current'),'page');
+   await page.locator('#inbox-list .inbox-entry').click();
+   await page.waitForFunction(()=>document.querySelector('#inbox-layout')?.getAttribute('aria-busy')==='false'&&document.querySelector('#inbox-detail p')?.textContent.includes('IT-1')&&document.querySelector('#inbox-read')?.hidden===false);
+   assert.equal(writeCount,1);assert.equal(new URL(page.url()).searchParams.get('message'),id);
+   assert.equal(await badge.getAttribute('hidden'),'');
+   assert.equal(await page.locator('#inbox-detail p').textContent().then(s=>s.includes('IT-1')),true);
+   if(width<=720){assert.equal(await page.locator('.inbox-list-panel').isVisible(),false);assert.equal(await page.locator('#inbox-back').isVisible(),true)}
+   await page.locator('#inbox-read').click();
+   await page.waitForFunction(()=>document.querySelector('#app-nav-inbox .inbox-nav-count')?.textContent==='1'&&document.querySelector('#inbox-layout')?.getAttribute('aria-busy')==='false');
+   assert.equal(writeCount,2);
+   if(width<=720)await page.locator('#inbox-back').click();
+   else await page.goto(origin+'/inbox?lang='+language);
+   await page.locator('#inbox-layout[aria-busy=false]').waitFor();
+   const trigger=page.locator('#inbox-filter-trigger'),menu=page.locator('#inbox-filter-menu');
+   assert.equal(await page.locator('#inbox-filter').isVisible(),false);
+   assert.equal(await trigger.getAttribute('class'),'language-trigger');
+   const priorListReads=listReads;
+   await trigger.click();
+   assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+   await menu.waitFor();
+   assert.equal(await menu.locator('[aria-selected=true]').getAttribute('data-menu-value'),'all');
+   await trigger.press('Escape');
+   assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+   assert.equal(listReads,priorListReads);
+   await trigger.click();
+   await menu.locator('[data-menu-value=unread]').click();
+   await page.locator('#inbox-layout[aria-busy=false]').waitFor();
+   assert.equal(await page.locator('#inbox-list .inbox-entry').count(),1);
+   assert.equal(listReads,priorListReads+1,'One list request for filter change');
+   assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+   assert.equal(await menu.locator('[aria-selected=true]').getAttribute('data-menu-value'),'unread');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Inbox has no document horizontal overflow');
+   // Progressive scroll: held cursor response, one failed request/retry, duplicate ID and final exhaustion.
+   progressive=true;
+   await trigger.click();
+   await menu.locator('[data-menu-value=all]').click();
+   await page.waitForFunction(()=>document.querySelectorAll('#inbox-list .inbox-entry').length===25&&document.querySelector('#inbox-layout').getAttribute('aria-busy')==='false');
+   assert.equal(extraRequests,0,'No next batch before reaching the bottom');
+   const scrollEnd=()=>page.locator('#inbox-list').evaluate(el=>{el.scrollTop=el.scrollHeight;el.dispatchEvent(new Event('scroll'))});
+   await scrollEnd();
+   await page.locator('#inbox-retry-more').waitFor();
+   assert.equal(extraRequests,1);
+   assert.equal(await page.locator('#inbox-list .inbox-entry').count(),25);
+   await scrollEnd();await page.locator('#inbox-retry-more').click();await extraSeen;
+   try{
+    await scrollEnd();await scrollEnd();
+    await page.locator('#inbox-more .inbox-more-skeleton').waitFor();
+    assert.equal(extraRequests,2,'Only one retry in flight');
+    assert.equal(await page.locator('#inbox-list .inbox-entry').count(),25);
+   }finally{extraRelease()}
+   await page.waitForFunction(()=>document.querySelectorAll('#inbox-list .inbox-entry').length===49);
+   assert.equal(await page.locator('#inbox-list .inbox-entry').first().getAttribute('data-message-id'),id);
+   assert.equal(await page.locator('#inbox-list .inbox-entry').last().getAttribute('data-message-id'),allRows[48].id);
+   assert.ok(await page.locator('#inbox-list').evaluate(el=>el.scrollTop>0&&el.scrollHeight-el.clientHeight-el.scrollTop>112),'Append retains scroll position and does not jump to the end');
+   await scrollEnd();
+   await page.waitForFunction(()=>document.querySelectorAll('#inbox-list .inbox-entry').length===54&&document.querySelector('#inbox-more').hidden);
+   assert.equal(extraRequests,3);
+   await scrollEnd();
+   assert.equal(await page.locator('#inbox-list .inbox-entry').last().getAttribute('data-message-id'),allRows[53].id);
+   assert.equal(await page.locator('#inbox-prev,#inbox-next,#inbox-page-number').count(),0);
+   signedIn=false;await page.reload();await page.locator('#inbox-login').waitFor();
+   assert.equal(await page.locator('#inbox-list .inbox-entry').count(),0);
+   assert.equal(await page.locator('#app-nav-inbox').count(),0);
+   assert.deepEqual(errors,[]);checks++;
+  }finally{await context.close()}
+ }
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

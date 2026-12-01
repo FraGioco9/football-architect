@@ -2,6 +2,14 @@
 // Installation is explicitly requested by supported page controllers.
 const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players', '/matches', '/history', '/settings', '/calendar']);
 
+// A family key is not a URL; only canonical positive safe-integer match IDs match it.
+const matchFamily='/matches/:id';
+export function persistentFamily(path){
+  if(pilotPaths.has(path))return path;
+  const match=/^\/matches\/([1-9][0-9]*)$/.exec(path);
+  return match&&Number.isSafeInteger(Number(match[1]))?matchFamily:null;
+}
+
 // Only explicitly registered, canonical, same-origin public routes are eligible.
 // Query/hash-only navigation belongs to the existing page controller.
 export function resolvePersistentTarget(from, to, adapters) {
@@ -9,9 +17,9 @@ export function resolvePersistentTarget(from, to, adapters) {
     const source = new URL(from), target = new URL(to, source);
     if (!['http:', 'https:'].includes(source.protocol) || target.origin !== source.origin ||
         source.username || source.password || target.username || target.password ||
-        source.pathname === target.pathname || !pilotPaths.has(source.pathname) ||
-        !pilotPaths.has(target.pathname) || typeof adapters.get(source.pathname) !== 'function' ||
-        typeof adapters.get(target.pathname) !== 'function') return null;
+        source.pathname === target.pathname || !persistentFamily(source.pathname) ||
+        !persistentFamily(target.pathname) || typeof adapters.get(persistentFamily(source.pathname)) !== 'function' ||
+        typeof adapters.get(persistentFamily(target.pathname)) !== 'function') return null;
     return target;
   } catch { return null; }
 }
@@ -56,7 +64,7 @@ export function createNavigationCoordinator({adapters, commit, fallback}) {
     pending = controller;
     const current = () => pending === controller && !controller.signal.aborted;
     try {
-      const prepared = await adapters.get(url.pathname)({url, signal: controller.signal});
+      const prepared = await adapters.get(persistentFamily(url.pathname))({url, signal: controller.signal});
       if (!current()) return 'superseded';
       commit({url, mode, prepared});
       return 'committed';
@@ -91,6 +99,9 @@ const pilot = Object.freeze({
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/matches': Object.freeze({id:'app-divisions',selector:'.matches-directory',
     css:'/assets/matches-directory.css',script:'/assets/matches-directory.mjs',
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  [matchFamily]: Object.freeze({id:'app-divisions',selector:'[data-match-detail]',
+    css:'/assets/match-detail.css',script:'/assets/match-detail.js',classic:true,matchDetail:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/history': Object.freeze({id:'world-history',selector:'#world-history',
     css:'/assets/world-history.css',extraCss:'/assets/clubs-directory.css',script:'/assets/world-history.js',classic:true,
@@ -190,11 +201,25 @@ function safeSection(node, spec, origin) {
   }
 }
 
+// A server-injected initial JSON script is data only. Keep it detached and
+// require the requested identity; the controller still checks full authority.
+export function matchInitialScript(incoming,path){
+  if(persistentFamily(path)!==matchFamily)throw Error('Invalid match route');
+  const nodes=[...incoming.querySelectorAll('#fa-match-initial-data')];
+  if(!nodes.length)return null;
+  const node=nodes[0];
+  if(nodes.length!==1||node.tagName!=='SCRIPT'||node.type!=='application/json'||
+     node.attributes.length!==2||node.hasAttribute('src'))throw Error('Invalid match initial data');
+  const value=JSON.parse(node.textContent||'');
+  if(String(value?.match?.matchId)!==path.slice('/matches/'.length))throw Error('Wrong match initial identity');
+  return node;
+}
+
 function readPage(doc, html, url) {
   // Template content is inert: even detached copies of the shared logo or
   // scripts in the fetched document must not start resource loads.
   const template=doc.createElement('template');template.innerHTML=html;
-  const spec=pilot[url.pathname],incoming=template.content;
+  const spec=pilot[persistentFamily(url.pathname)],incoming=template.content;
   if(!spec||!incoming.querySelector('.fa-career-shell')||
      !incoming.querySelector('#shell-sidebar')||!incoming.querySelector('.fa-shell-topbar')||
      !incoming.querySelector('script'+(spec.classic?'':'[type="module"]')+'[src="'+spec.script+'"]')||
@@ -231,7 +256,8 @@ function readPage(doc, html, url) {
     }
     return {id:node.id,node:importSection(doc,node,spec,url.origin)};
   });
-  return {spec,content,title,description};
+  const initialScript=spec.matchDetail?matchInitialScript(incoming,url.pathname):null;
+  return {spec,content,title,description,initialScript};
 }
 
 function ensureStyle(doc, href, signal) {
@@ -302,7 +328,7 @@ async function installBrowserPilot(win,doc){
   let displayed=win.location.pathname;
   let navigationPhase='idle';
   const debugActive=()=>win.faDebugEnabled===true||win.faWorldState?.get?.().source==='dev';
-  if(debugActive()||!Object.hasOwn(pilot,displayed)||!main||!pane||!sidebar||!topbar||
+  if(debugActive()||!Object.hasOwn(pilot,persistentFamily(displayed))||!main||!pane||!sidebar||!topbar||
      typeof win.faAppRenderView!=='function'||typeof win.faSidebarPaint!=='function'||
      !shellMarkers.every(marker=>doc.querySelector('script['+marker+']')))return false;
   const [dashboard,transfers]=await Promise.all([import('./dashboard-overview.mjs'),import('./transfers-page.mjs')]);
@@ -343,6 +369,20 @@ async function installBrowserPilot(win,doc){
     matches=await import('./matches-directory.mjs');
     if(typeof matches.mountMatches!=='function'||!win.faBindCompetitionMenu)throw Error('Unavailable matches adapter');
   }
+  async function prepareMatchDetail(){
+    const {publicClubIdentityCatalog}=await import('./match-public-context.mjs');
+    const canonical=publicClubIdentityCatalog().clubCrests;
+    const ids=Object.keys(canonical).sort();
+    const existing=win.faClubCrests;
+    if(existing!==undefined){
+      const existingIds=Array.isArray(existing)?existing.slice().sort():Object.keys(existing||{}).sort();
+      if(JSON.stringify(existingIds)!==JSON.stringify(ids)||(!Array.isArray(existing)&&ids.some(id=>existing[id]!==canonical[id])))
+        throw Error('Incompatible crest catalogue');
+    }else win.faClubCrests=Object.freeze(ids);
+    if(!win.faClubCrestRendererReady)await import('./club-crests.js');
+    if(!win.faMountMatchDetail)await import('./match-detail.js');
+    if(!win.faClubCrestRendererReady||typeof win.faMountMatchDetail!=='function')throw Error('Unavailable match detail adapter');
+  }
   async function prepareHistory(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
     if(!win.faBindCompetitionMenu)await import('./competition-tabs.js');
@@ -374,16 +414,19 @@ async function installBrowserPilot(win,doc){
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
     ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions],
     ['/players',root=>win.faMountPlayersDirectory(root)],['/matches',root=>matches.mountMatches(root)],
-    ['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
+    [matchFamily,(root,options)=>win.faMountMatchDetail(root,options)],['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
   if(displayed==='/clubs')await prepareClubs();
   if(displayed==='/competitions')await prepareCompetitions();
   if(displayed==='/players')await preparePlayers();
   if(displayed==='/matches')await prepareMatches();
+  if(persistentFamily(displayed)===matchFamily)await prepareMatchDetail();
   if(displayed==='/history')await prepareHistory();
   if(displayed==='/calendar')await prepareCalendar();
   if(win.location.pathname!==displayed||[...mounts.values()].some(fn=>typeof fn!=='function'))return false;
-  mainSections(main,pilot[displayed]);
-  let dispose=mounts.get(displayed)(main.querySelector(pilot[displayed].selector));
+  const initialFamily=persistentFamily(displayed);
+  mainSections(main,pilot[initialFamily]);
+  let dispose=mounts.get(initialFamily)(main.querySelector(pilot[initialFamily].selector),
+    {initialScript:initialFamily===matchFamily?doc.getElementById('fa-match-initial-data'):null});
   if(typeof dispose!=='function')return false;
   navigationPhase='idle';
 
@@ -425,6 +468,7 @@ async function installBrowserPilot(win,doc){
       if(url.pathname==='/competitions')await prepareCompetitions();
       if(url.pathname==='/players')await preparePlayers();
       if(url.pathname==='/matches')await prepareMatches();
+      if(prepared.spec.matchDetail)await prepareMatchDetail();
       if(url.pathname==='/history')await prepareHistory();
       if(url.pathname==='/calendar')await prepareCalendar();
       navigationPhase='prepare:stylesheet';
@@ -469,7 +513,7 @@ async function installBrowserPilot(win,doc){
     navigationPhase='commit:shell-route';
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[displayed]);
+    const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[persistentFamily(displayed)]);
     if(!selected)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);
@@ -479,7 +523,7 @@ async function installBrowserPilot(win,doc){
     // Existing role paint is signature-gated: unchanged club/logo DOM stays intact.
     win.dispatchEvent(new Event('fa:navigation-change'));
     navigationPhase='commit:mount';
-    dispose=mounts.get(displayed)(main.querySelector(prepared.spec.selector));
+    dispose=mounts.get(persistentFamily(displayed))(main.querySelector(prepared.spec.selector),{initialScript:prepared.initialScript});
     if(typeof dispose!=='function')throw Error('Page mount failed');
     navigationPhase='commit:focus';
     if(sidebar.hasAttribute('data-open'))sidebar.querySelector('.shell-close')?.click();

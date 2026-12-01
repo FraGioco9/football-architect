@@ -41,7 +41,7 @@ test('A03-04D: classic and CommonJS route cores expose the same immutable pure A
  }
 });
 
-import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator, calendarEntry} from '../assets/persistent-navigation.mjs';
+import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator, calendarEntry, persistentFamily, matchInitialScript} from '../assets/persistent-navigation.mjs';
 const origin = 'https://app.example.test';
 const registered = () => new Map([['/dashboard', async () => 'dashboard'], ['/transfers', async () => 'transfers']]);
 
@@ -214,4 +214,34 @@ test('NAV-PERSIST-01 Calendar entry preserves public cold-load selection without
   assert.equal(entry.query.has('week'),explicit);
  }
  assert.equal(calendarEntry(new URL(origin+'/calendar?lang=it&day=4'),false).query.toString(),'calendarView=season&lang=it');
+});
+
+
+test('NAV-PERSIST-01 numeric match identity requires a registered family; distinct IDs may navigate',async()=>{
+ const adapters=registered(),family='/matches/:id';
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/matches/42',adapters),null);
+ adapters.set(family,async({url})=>url.pathname);
+ for(const path of ['/matches/42','/matches/9007199254740991']){
+  assert.equal(persistentFamily(path),family);
+  assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters).pathname,path);
+ }
+ for(const path of ['/matches/:id','/matches/01','/matches/0','/matches/9007199254740992','/matches/_shared','/matches/42/','/matches/%34%32','/api/matches/42','/players/42'])assert.equal(persistentFamily(path),null,path);
+ assert.equal(resolvePersistentTarget(origin+'/matches/42','/matches/43',adapters).pathname,'/matches/43');
+ assert.equal(resolvePersistentTarget(origin+'/matches/42','/matches/42#stats',adapters),null);
+ const committed=[];
+ const router=createNavigationCoordinator({adapters,commit:v=>committed.push(v),fallback:()=>assert.fail('unexpected fallback')});
+ assert.equal(await router.navigate({from:origin+'/matches/42',to:'/matches/43'}),'committed');
+ assert.equal(committed[0].prepared,'/matches/43');
+});
+
+test('NAV-PERSIST-01 embedded match JSON is inert, optional and bound to the exact ID',()=>{
+ const script=(matchId)=>({tagName:'SCRIPT',type:'application/json',attributes:[{},{}],hasAttribute:()=>false,textContent:JSON.stringify({match:{matchId}})});
+ const doc=(...nodes)=>({querySelectorAll:()=>nodes});
+ const good=script('42');
+ assert.equal(matchInitialScript(doc(),'/matches/42'),null);
+ assert.equal(matchInitialScript(doc(good),'/matches/42'),good);
+ assert.throws(()=>matchInitialScript(doc(good),'/matches/43'));
+ assert.throws(()=>matchInitialScript(doc(good,good),'/matches/42'));
+ assert.throws(()=>matchInitialScript(doc({...good,type:'text/javascript'}),'/matches/42'));
+ assert.throws(()=>matchInitialScript(doc({...good,textContent:'not JSON'}),'/matches/42'));
 });
