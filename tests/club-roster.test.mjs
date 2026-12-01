@@ -212,7 +212,7 @@ test('CLUB-ROSTER-01 orders all assigned players by the canonical pitch position
  assert.deepEqual(ids('?view=info&sort=age&order=desc'),defaultIds.slice());
  assert.deepEqual(ids('?view=attributes&group=technical&sort=passing&order=desc'),defaultIds);
  assert.deepEqual(ids('?view=attributes&group=technical&sort=passing&order=asc'),players.map(p=>p.id));
- assert.deepEqual(ids('?view=info&sort=passing&order=desc'),defaultIds,'invalid Info sort falls back to pitch order');
+ assert.deepEqual(ids('?view=info&sort=passing&order=asc'),players.map(p=>p.id),'hidden passing sort remains active');
  const sorted=render('?view=info&sort=age&order=desc');
  assert.match(sorted,/data-club-roster-sort="age"/);
  assert.match(sorted,/<th scope="col" aria-sort="descending"><button type="button" class="app-players-sort-button" data-club-roster-sort="age"/);
@@ -413,7 +413,7 @@ test('Contracts internal roster mode exposes only public signed salary and expir
  assert.equal(model.rosterView(params),'contracts');
  assert.deepEqual(Array.from(model.rosterSortKeys('contracts')),['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryCc','agent']);
  const q=model.rosterViewQuery('?view=stats&competition=domestic&sort=goals&order=desc','contracts');
- assert.equal(q.toString(),'view=contracts');
+ assert.equal(q.toString(),'view=contracts&sort=goals&order=desc');
  const row={id:1,display_name:'Example Player',nationality:'ITA',primary_position:'GK',secondary_positions:[],age:21,contract:{expiresSeason:2,currentSeasonalSalaryCc:125,representation:{kind:'human',username:'Agent01'}}};
  const html=model.renderRoster('IT-1','en',model.copies.en,{source:'ready',clubKey:'IT-1',count:1,players:[row]},'?view=contracts');
  assert.match(html,/data-roster-mode="contracts"/);assert.match(html,/Season 2/);assert.match(html,/125 \$CC/);assert.match(html,/Agent01/);
@@ -483,4 +483,18 @@ test('parser-time Roster navigation is local and releases its handlers at hydrat
  assert.match(html,/history\.pushState\(null,'',next\);renderPendingRoster\(\)/);
  assert.match(html,/window\.faClubRosterPreboot=\{dispose:\(\)=>events\.abort\(\)\}/);
  assert.match(js,/window\.faClubRosterPreboot\?\.dispose\(\);/);
+});
+
+test('TABLE-SORT-STATE-01 Roster retains hidden sort and orders fresh projection rows by prior IDs',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ let q=model.rosterViewQuery('?view=stats&competition=domestic&sort=goals&order=desc','technical');
+ assert.equal(q.get('sort'),'goals');assert.equal(q.get('order'),'desc');
+ q=model.rosterViewQuery(q,'mental');assert.equal(q.get('sort'),'goals');
+ q=model.rosterViewQuery(q,'info');assert.equal(q.get('sort'),'goals');
+ const players=[1,2,3].map(id=>({id,display_name:'New '+id,nationality:'ITA',primary_position:'CM',age:18+id,attributes:{passing:id}}));
+ const snapshot={source:'ready',clubKey:'IT-1',count:3,players};
+ const html=model.renderRoster('IT-1','en',model.copies.en,snapshot,q.toString(),[3,1,2]);
+ assert.deepEqual([...html.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,1,2]);
+ assert.match(html,/New 3/);assert.doesNotMatch(html,/aria-sort="descending"/);
+ assert.equal(model.rosterViewQuery('?view=info&sort=unknown&order=asc','stats').has('sort'),false);
 });

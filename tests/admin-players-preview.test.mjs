@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {createRequire} from 'node:module';
 import {parseRoute,buildRoute} from '../assets/routes-registry.mjs';
 import {publicRequestFile,isAllowlistedPublicPath,planPublicFiles} from '../tools/publication-guard.mjs';
@@ -166,4 +167,17 @@ test('Admin preview valuation is server-derived, localized, sortable and never p
  assert.match(detail,/returnSort.*market_value_cc/);
  assert.match(backend,/marketValueBaseCc:calculatePlayerMarketValueBaseCc/);
  assert.doesNotMatch(list,/calculatePlayerMarketValueBaseCc/);
+});
+
+test('TABLE-SORT-STATE-01 Admin preview changes projections without changing sort or page',()=>{
+ const code=read('assets/admin-players-preview.js');
+ const transition=code.slice(code.indexOf(' function setView(next){'),code.indexOf(' tabs.forEach(tab=>tab.addEventListener'));
+ const check=runInNewContext(`(function(){
+  let view='overview',group='technical',sort='age',order='asc',page=2;
+  const render=()=>{};
+  ${transition}
+  setView('attributes');setGroup('mental');setView('overview');
+  return [view,group,sort,order,page].join(':');
+ })()`);
+ assert.equal(check,'overview:mental:age:asc:2');
 });
