@@ -41,7 +41,7 @@ test('W56-08 both routes import the shared DEV clock',()=>{
  assert.match(client,/createDevWorldClock/);assert.match(client,/devWorldClock\.setDay\(n\)/);
 });
 test('W56-09 single event publication per actual change',()=>{
- const {clock,events}=make();clock.setDay(36);assert.deepEqual(events.map(e=>e.name),['fa:world-clock-snapshot','fa:dev-progress-change','fa:dev-world-day-change']);
+ const {clock,events}=make();clock.setDay(36);assert.deepEqual(events.map(e=>e.name),['fc:world-clock-snapshot','fa:dev-progress-change','fa:dev-world-day-change']);
  clock.setDay(36);assert.equal(events.length,3);assert.equal(events[1].detail.matchdays,21);
 });
 test('W56-10 failure rolls back and emits no change',()=>{
@@ -83,7 +83,7 @@ test('W56-17 season 0 has no clock snapshot or national progress and rejects Day
  assert.equal(clock.snapshot(),null);
  assert.equal(clock.nationalProgress(),0);
  assert.equal(clock.setDay(20),false);
- assert.equal(events.find(e=>e.name==='fa:world-clock-snapshot').detail,null);
+ assert.equal(events.find(e=>e.name==='fc:world-clock-snapshot').detail,null);
  clock.publish();assert.equal(events.at(-1).detail.matchdays,0);
  const reloaded=createDevWorldClock(s);assert.equal(reloaded.read().season,0);
  assert.equal(reloaded.setSeason(1),true);assert.equal(reloaded.setDay(13),true);

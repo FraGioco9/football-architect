@@ -49,5 +49,5 @@ test('A04-11: DEV clock Season 0 cannot authorize progress or generate published
  assert.equal(clock.snapshot(),null);
  assert.equal(clock.nationalProgress(),0);
  assert.equal(clock.setDay(17),false);
- assert.equal(events.find(e=>e.name==='fa:world-clock-snapshot')?.detail,null);
+ assert.equal(events.find(e=>e.name==='fc:world-clock-snapshot')?.detail,null);
 });
