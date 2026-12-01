@@ -1256,3 +1256,17 @@ test('TABLE-SORT-STATE-01 changing Players projections preserves the effective s
  assert.equal(check,'overview|mental|overview:mental|age|desc|3|url,paint,url,paint,url,paint');
  assert.match(code,/sortableOverview.has\(sortKey\)\|\|allAttrs.includes\(sortKey\)/);
 });
+
+test('#920 Players Overview uses a passive reserved emblem for explicit null, not unknown affiliation',()=>{
+ const js=read('assets/players-directory.js');
+ const start=js.indexOf('  function clubCell('),end=js.indexOf('  function playerRows(',start);
+ const source=js.slice(start,end);
+ const createElement=tag=>({tag,children:[],dataset:{},append(...items){this.children.push(...items);},addEventListener(){},setAttribute(){}});
+ const render=player=>{const tr=createElement('tr');runInNewContext(source+'\nclubCell(tr,player);',{tr,player,document:{createElement},locale:()=>({freeAgent:'Svincolato'})});return tr.children[0];};
+ const [mark,label]=render({clubKey:null}).children[0].children[0].children;
+ assert.equal(mark.children[0].src,'/assets/players/free-agent.svg');assert.equal(mark.children[0].width,24);assert.equal(mark.children[0].alt,'');
+ assert.equal(label.tag,'span');assert.equal(label.textContent,'Svincolato');assert.equal(mark.dataset.playerClubCrest,undefined);
+ assert.equal(render({}).textContent,'—');
+ assert.equal(render({clubKey:'invalid'}).textContent,'—');
+ assert.equal(render({clubKey:'IT-1',clubName:'Club'}).children[0].children[0].children[1].href,'/clubs/it/1/overview');
+});
