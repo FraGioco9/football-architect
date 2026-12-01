@@ -449,7 +449,7 @@
     if(anonymous)win.sessionStorage.setItem(key,'1');else win.sessionStorage.removeItem(key);
     changed=before!==anonymous;
    }catch{/* storage unavailable */}
-   if(changed)win.dispatchEvent(new Event('fa:navigation-change'));
+   if(changed)win.dispatchEvent(new Event('fc:navigation-change'));
   }
   async function check(){
    const current=++ticket;paint(false,false,false);

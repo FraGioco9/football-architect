@@ -121,7 +121,7 @@
    const n=event.detail?.unreadCount;
    if(n===null)clear();else if(Number.isSafeInteger(n)&&n>=0)accept({inboxUnreadCount:n});
   });
-  win.addEventListener('fa:navigation-change',paint);
+  win.addEventListener('fc:navigation-change',paint);
   win.addEventListener('popstate',paint);
   win.addEventListener('pagehide',()=>{hidden=true;paint()});
   win.addEventListener('pageshow',event=>{if(event.persisted){hidden=false;value=hint.read();paint()}});
@@ -185,7 +185,7 @@
     }
     // Transient API errors do not change sidebar geometry or grant access.
    }catch{/* Offline/timeouts preserve the previous presentation hint. */}
-   finally{win.clearTimeout(timer);if(previousAnonymous!==anonymousHint())win.dispatchEvent?.(new Event('fa:navigation-change'))}
+   finally{win.clearTimeout(timer);if(previousAnonymous!==anonymousHint())win.dispatchEvent?.(new Event('fc:navigation-change'))}
   }
   // The Admin controller has its own fresh permission checks, including refresh
   // and revocation. Reuse that state here instead of duplicating its request.
@@ -217,7 +217,7 @@
   if(!link.hasAttribute('data-app-profile')||!win.document.querySelector('[data-shell-context]'))link.href=profileDestination(false,link.href,win.document.documentElement.lang);
   let pending=false;
   const release=()=>{pending=false;link.removeAttribute('aria-busy')};
-  win.addEventListener('pageshow',event=>{if(event.persisted){release();win.dispatchEvent(new Event('fa:navigation-change'))}});
+  win.addEventListener('pageshow',event=>{if(event.persisted){release();win.dispatchEvent(new Event('fc:navigation-change'))}});
   link.addEventListener('click',event=>{
    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    const destination=new URL(link.href,win.location.href);

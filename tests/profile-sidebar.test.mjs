@@ -87,7 +87,7 @@ test('public permissions navigation releases unused 401/503 response bodies with
  const require=createRequire(import.meta.url);
  const {mount,publicPermissionsCache}=require('../assets/profile-navigation.js');
  for(const status of [401,503]){
-  const entries=new Map(),calls=[],cleaned=[],listeners=new Map();
+  const entries=new Map(),calls=[],cleaned=[],events=[],listeners=new Map();
   const storage={getItem:key=>entries.get(key)??null,setItem:(key,value)=>entries.set(key,value),removeItem:key=>entries.delete(key)};
   const win={
    document:{getElementById:id=>id==='app-nav-settings'?{href:'http://app.localhost:2000/settings'}:null},
@@ -95,6 +95,7 @@ test('public permissions navigation releases unused 401/503 response bodies with
    sessionStorage:storage,performance:{getEntriesByType:()=>[{type:'navigate'}]},
    AbortController,setTimeout,clearTimeout,
    addEventListener:(type,listener)=>listeners.set(type,listener),
+   dispatchEvent:event=>events.push(event.type),
    fetch:async path=>{
     calls.push(path);
     return {ok:false,status,body:{cancel:async()=>{cleaned.push(status)}}};
@@ -105,6 +106,7 @@ test('public permissions navigation releases unused 401/503 response bodies with
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(calls,['/api/player/permissions'],'one authorization lookup only');
   assert.deepEqual(cleaned,[status],'failed response body is released promptly');
+  assert.deepEqual(events,status===401?['fc:navigation-change']:[],'Only a changed anonymous hint notifies the canonical role shell');
   const cached=publicPermissionsCache({...win,performance:{getEntriesByType:()=>[{type:'navigate'}]}}).read();
   assert.deepEqual(cached,status===401?[]:null,
    '401 is cached as anonymous; unavailable permissions remain uncached');
@@ -133,4 +135,16 @@ test('Preview player details publish only verified Admin authorization to the si
  const source=readFileSync(new URL('../assets/player-detail.js',import.meta.url),'utf8');
  assert.match(source,/if\(preview&&\(state==='ready'\|\|state==='denied'\)\)/);
  assert.match(source,/window\.dispatchEvent\(new CustomEvent\('fc:admin-access'/);
+});
+
+test('shared role navigation uses one event name across profile and Admin producers',()=>{
+ const nav=readFileSync(new URL('../assets/profile-navigation.js',import.meta.url),'utf8');
+ const players=readFileSync(new URL('../assets/admin-players.js',import.meta.url),'utf8');
+ const role=readFileSync(new URL('../assets/role-navigation.js',import.meta.url),'utf8');
+ assert.match(nav,/addEventListener\('fc:navigation-change',paint\)/);
+ assert.match(nav,/previousAnonymous!==anonymousHint\(\).*new Event\('fc:navigation-change'\)/);
+ assert.match(nav,/pageshow[^\n]*new Event\('fc:navigation-change'\)/);
+ assert.match(players,/if\(changed\)win\.dispatchEvent\(new Event\('fc:navigation-change'\)\)/);
+ assert.match(role,/addEventListener\('fc:navigation-change',paint\)/);
+ for(const source of [nav,players,role])assert.doesNotMatch(source,/['"]fa:navigation-change['"]/);
 });
