@@ -35,7 +35,7 @@
 .app-admin-view .admin-licenses-dropdown .language-trigger:disabled{opacity:.55;cursor:default}
 .app-admin-view .admin-licenses-dropdown .admin-licenses-dropdown-value{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .app-admin-view .admin-licenses-dropdown .language-chevron{flex:none}
-.app-admin-view .admin-licenses-dropdown .language-menu{box-sizing:border-box;position:absolute;z-index:90;top:calc(100% + 6px);inset-inline:0;width:100%;min-width:0;max-height:min(320px,calc(100svh - 110px));overflow:auto;padding:5px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);box-shadow:var(--fa-dropdown-shadow)}
+.app-admin-view .admin-licenses-dropdown .language-menu{box-sizing:border-box;position:absolute;z-index:90;top:calc(100% + 6px);inset-inline:0;width:100%;min-width:0;max-height:min(320px,calc(100svh - 110px));overflow:auto;padding:5px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);box-shadow:var(--fc-dropdown-shadow)}
 .app-admin-view .admin-licenses-dropdown[data-menu-placement="above"] .language-menu{top:auto;bottom:calc(100% + 6px)}
 .app-admin-view .admin-licenses-dropdown .language-option{min-height:36px;box-sizing:border-box;padding:8px 10px;font-size:13px;overflow-wrap:anywhere}
 .app-admin-view .admin-licenses-dropdown .admin-licenses-dropdown-search{display:block;position:sticky;top:-5px;z-index:2;box-sizing:border-box;width:100%;height:38px;min-height:38px;margin:0 0 5px;padding:7px 10px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface)}
@@ -51,7 +51,7 @@ html[data-theme="light"] .app-admin-view .admin-licenses-table thead th{backgrou
 .app-admin-view .admin-licenses-table:not(.admin-licenses-history) :is(th,td):nth-child(2){width:34%;overflow-wrap:anywhere}
 .app-admin-view .admin-licenses-table:not(.admin-licenses-history) :is(th,td):nth-child(3){width:19%;white-space:nowrap}
 .app-admin-view .admin-licenses-table:not(.admin-licenses-history) :is(th,td):nth-child(4){width:13%;text-align:center}
-.app-admin-view .admin-licenses-table tbody tr.is-selected{background:var(--fa-field-hover-bg)}
+.app-admin-view .admin-licenses-table tbody tr.is-selected{background:var(--fc-field-hover-bg)}
 .app-admin-view .admin-licenses-table .admin-licenses-row-action{min-height:30px;height:30px;padding:5px 10px;white-space:nowrap}
 .app-admin-view .admin-licenses-skeleton,.app-admin-view .admin-licenses-skeleton td{height:42px}
 .app-admin-view .admin-licenses-history{min-width:760px}

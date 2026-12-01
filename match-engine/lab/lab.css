@@ -31,7 +31,7 @@ html[data-theme="light"] .me-status.error{color:#8a4040}
 .me-dropdown .language-option:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .me-button-group{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .me-button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 10px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap;cursor:pointer}
-.me-button:hover:not(:disabled){background:var(--fa-field-hover-bg);border-color:var(--fa-field-hover-border)}
+.me-button:hover:not(:disabled){background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border)}
 .me-button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .me-button.me-button-primary{background:var(--primary);border-color:var(--primary);color:#fff}
 .me-button.me-button-primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover)}
@@ -68,24 +68,24 @@ html[data-theme="light"] .me-status.error{color:#8a4040}
 /* Two-decimal spinners: the site chevron/palette, never native browser arrows.
  * Captions are inert text; only the input box and arrow buttons have interaction. */
 .me-field-caption{display:block;color:var(--muted);font-size:10px;font-weight:700;line-height:1.3;cursor:default;user-select:none;transition:none;animation:none}
-.me-number-control{display:grid;grid-template-columns:minmax(0,1fr) 22px;align-items:stretch;height:32px;min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);transition:var(--fa-field-transition)}
-.me-number-control:hover{background:var(--fa-field-hover-bg);border-color:var(--fa-field-hover-border)}
-.me-number-control:focus-within{border-color:var(--fa-field-focus-border);box-shadow:inset 0 0 0 1px var(--fa-field-focus-border)}
+.me-number-control{display:grid;grid-template-columns:minmax(0,1fr) 22px;align-items:stretch;height:32px;min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);transition:var(--fc-field-transition)}
+.me-number-control:hover{background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border)}
+.me-number-control:focus-within{border-color:var(--fc-field-focus-border);box-shadow:inset 0 0 0 1px var(--fc-field-focus-border)}
 .me-number-control input,.me-number-control input:hover,.me-number-control input:focus,.me-number-control input:focus-visible{display:block;width:100%;height:100%;min-height:0;min-width:0;padding:0 3px 0 7px;margin:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;outline:0!important;appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums;font-size:11px}
 .me-number-control input::-webkit-outer-spin-button,.me-number-control input::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}
 .me-number-arrows{display:grid;grid-template-rows:1fr 1fr;min-width:0;border-left:1px solid var(--line)}
 .me-number-arrow{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:var(--surface);color:var(--muted);font:inherit;cursor:pointer;touch-action:manipulation}
 .me-number-arrow:first-child{border-bottom:1px solid var(--line)}
-.me-number-arrow:hover:not(:disabled){background:var(--fa-field-hover-bg);color:var(--text)}
+.me-number-arrow:hover:not(:disabled){background:var(--fc-field-hover-bg);color:var(--text)}
 .me-number-arrow:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .me-number-arrow:disabled{opacity:.35;cursor:default}
 .me-number-chevron{pointer-events:none;transition:none}
 .me-number-up{transform:rotate(180deg)}
-.me-field input:hover{background:var(--fa-field-hover-bg);border-color:var(--fa-field-hover-border)}
-.me-field input:focus-visible{border-color:var(--fa-field-focus-border)}
+.me-field input:hover{background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border)}
+.me-field input:focus-visible{border-color:var(--fc-field-focus-border)}
 .me-advanced-actions{flex-wrap:nowrap;gap:6px}.me-advanced-actions .me-button{flex:1 1 0;min-width:0;min-height:34px;padding:6px 5px;font-size:11px}
 /* Read-only A/B metrics live in a modal instead of increasing the lab page height. */
-.me-metrics-dialog{box-sizing:border-box;position:fixed;width:min(640px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 36px);margin:auto;padding:18px;border:1px solid var(--border);border-radius:var(--fa-radius-panel);background:var(--surface);color:var(--text);box-shadow:var(--fa-dropdown-shadow);overflow:auto;overscroll-behavior:contain}
+.me-metrics-dialog{box-sizing:border-box;position:fixed;width:min(640px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 36px);margin:auto;padding:18px;border:1px solid var(--border);border-radius:var(--fa-radius-panel);background:var(--surface);color:var(--text);box-shadow:var(--fc-dropdown-shadow);overflow:auto;overscroll-behavior:contain}
 .me-metrics-dialog::backdrop{background:rgba(0,0,0,.65)}
 .me-metrics-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}
 .me-metrics-header h2{font-size:18px;line-height:1.3;margin:0 0 3px}
@@ -105,7 +105,7 @@ html[data-theme="light"] .me-status.error{color:#8a4040}
 .me-metrics-flight-select{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 4px}
 .me-metrics-flight-select label{color:var(--muted);font-size:11px;font-weight:700}
 .me-metrics-flight-select select{font:inherit;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--fa-radius-control);padding:6px 24px 6px 9px;min-height:32px}
-.me-metrics-flight-select select:focus-visible{outline:2px solid var(--fa-field-focus-border);outline-offset:2px}
+.me-metrics-flight-select select:focus-visible{outline:2px solid var(--fc-field-focus-border);outline-offset:2px}
 .me-metrics-chart.me-metrics-trajectory-top{aspect-ratio:560/320;max-height:none}
 .me-metrics-chart.me-metrics-trajectory-side{aspect-ratio:560/235;max-height:none}
 
@@ -115,7 +115,7 @@ html[data-theme="light"] .me-status.error{color:#8a4040}
 .me-metrics-animation-transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .me-metrics-animation-transport .me-button{min-width:64px}
 .me-metrics-animation-transport label{color:var(--muted);font-size:11px;font-weight:700}
-.me-metrics-animation-transport input[type=range]{flex:1 1 160px;min-width:100px;accent-color:var(--fa-field-focus-border)}
+.me-metrics-animation-transport input[type=range]{flex:1 1 160px;min-width:100px;accent-color:var(--fc-field-focus-border)}
 .me-metrics-animation-transport output{min-width:56px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
 #metrics-animation-topdown{aspect-ratio:560/300;max-height:none}
 #metrics-animation-elevation{aspect-ratio:560/200;max-height:none}

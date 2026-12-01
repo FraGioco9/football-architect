@@ -31,12 +31,12 @@
 | `--fa-radius-control`, `--fa-radius-panel` | 10px, 14px |
 | `--fa-control-height-regular`, `--fa-control-height-compact`, `--fa-control-height-filter` | 44px, 32px, 48px |
 | `--fa-tab-width-regular` | 112px |
-| `--fa-dropdown-shadow` | Dark `0 10px 24px rgba(0,0,0,.22)`; Light `0 10px 24px rgba(28,49,41,.13)` |
-| `--fa-field-hover-bg` | Dark #1a3738; Light #E5F1E9 |
-| `--fa-field-hover-border` | Dark #506c64; Light #67917D |
-| `--fa-field-focus-border` | Dark #84b8a4; Light #377F60 |
-| `--fa-field-error-color` | Dark #C68F8F; Light #8A4040 |
-| `--fa-field-transition` | border 160ms, shadow 180ms, background 160ms |
+| `--fc-dropdown-shadow` | Dark `0 10px 24px rgba(0,0,0,.22)`; Light `0 10px 24px rgba(28,49,41,.13)` |
+| `--fc-field-hover-bg` | Dark #1a3738; Light #E5F1E9 |
+| `--fc-field-hover-border` | Dark #506c64; Light #67917D |
+| `--fc-field-focus-border` | Dark #84b8a4; Light #377F60 |
+| `--fc-field-error-color` | Dark #C68F8F; Light #8A4040 |
+| `--fc-field-transition` | border 160ms, shadow 180ms, background 160ms |
 
 ## Deliberately not consolidated
 - `--award-*` and `--standing-outcome-color` have sporting semantic meaning, including champion, European qualification, playoff, playout and relegation bands; Calendar event palettes, final gold, national/international shades and club heraldry are protected.

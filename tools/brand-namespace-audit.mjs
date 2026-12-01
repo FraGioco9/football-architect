@@ -29,6 +29,7 @@ const rules=[
  ['shell-stats-token-review','--(fa|fc)-(shell-(border|accent)|stats-skeleton-(value-width|player-name|club-name))',false],
  ['shell-clock-search-style-review','(fa|fc)-shell-(date-full|date-short|time|search)([^[:alnum:]_-]|$)',false],
  ['local-history-transfers-token-review','--(fa|fc)-(world-history-(row|header)-height|transfers-value-width)',false],
+ ['shared-field-token-review','--(fa|fc)-(field-(hover-bg|hover-border|focus-border|error-color|transition)|dropdown-shadow)',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

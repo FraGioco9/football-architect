@@ -60,7 +60,7 @@ try{
      if(!mobile){
       await field.hover();assert.equal(await field.getAttribute('data-field-pointer-hover'),'');
       // Assert the settled hover tokens, not just the hit-test marker.
-      await page.waitForFunction(el=>{const sample=document.createElement('span');sample.style.color='var(--fa-field-hover-border)';el.after(sample);const expected=getComputedStyle(sample).color;sample.remove();return getComputedStyle(el).borderTopColor===expected},await field.elementHandle());
+      await page.waitForFunction(el=>{const sample=document.createElement('span');sample.style.color='var(--fc-field-hover-border)';el.after(sample);const expected=getComputedStyle(sample).color;sample.remove();return getComputedStyle(el).borderTopColor===expected},await field.elementHandle());
      }
      await field.fill('Synthetic_text_2026');
      if(await field.getAttribute('type')!=='email'){
