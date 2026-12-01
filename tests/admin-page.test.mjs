@@ -85,7 +85,7 @@ test('Admin directory and child pages have isolated, protected markup',async()=>
   assert.match(child,/class="app-link app-link-secondary admin-back"/);
   assert.match(child,/href="\/admin" data-admin-back/);
   assert.match(child,/aria-label="Back to Admin"/);
-  assert.match(child,/<svg[^>]*class="fa-icon"[^>]*>/);
+  assert.match(child,/<svg[^>]*class="fc-icon"[^>]*>/);
  }
  assert.doesNotMatch(calendar,/data-admin-players-form|\/assets\/admin-players\.js/);
  const {renderAdminPlayers}=await import('../tools/render-admin-settings.mjs');
@@ -249,7 +249,7 @@ test('Club licenses reuse app-native dropdowns and compact responsive table spac
  assert.match(styles,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(styles,/@media\(max-width:760px\)/);
  assert.match(styles,/min-height:30px;height:30px/);
- assert.match(styles,/--fa-radius-panel/);
+ assert.match(styles,/--fc-radius-panel/);
  assert.match(styles,/data-menu-placement="above"/);
 });
 

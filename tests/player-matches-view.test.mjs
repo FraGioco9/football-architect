@@ -243,7 +243,7 @@ test('#720 desktop/mobile crests suppress the neutral shield and share exact ima
  const css=read('assets/player-detail.css'),shared=read('assets/app.css');
  const js=read('assets/player-matches.mjs'),html=read('players/_shared/index.html');
  assert.match(shared,/\.app-players-club-mark:has\(>img\.app-players-club-crest\)::before\{display:none\}/);
- assert.match(shared,/\.app-players-club-mark::before\{[^}]*clip-path:var\(--fa-crest-shield-shape\)/);
+ assert.match(shared,/\.app-players-club-mark::before\{[^}]*clip-path:var\(--fc-crest-shield-shape\)/);
  assert.match(js,/mark\.append\(img\)/);
  assert.match(js,/img\.addEventListener\('error',\(\)=>img\.remove\(\),\{once:true\}\)/);
  assert.match(css,/\.app-player-matches-crest\{[^}]*flex:0 0 24px;width:24px;height:24px;min-width:24px/);

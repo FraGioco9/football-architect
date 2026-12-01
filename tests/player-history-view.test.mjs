@@ -162,7 +162,7 @@ test('#579 owner refinement preserves desktop tab geometry and equal compact mob
  const css=read('assets/player-detail.css');
  const rules=[...css.matchAll(/\.app-player-detail-tabs \.app-competition-tab\{([^}]+)\}/g)].map(x=>x[1]);
  assert.equal(rules.length,2);
- for(const property of ['flex:0 0','width:','min-width:','max-width:'])assert.ok(rules[0].includes(property+' var(--fa-tab-width-regular)')||rules[0].includes(property+'var(--fa-tab-width-regular)'));
+ for(const property of ['flex:0 0','width:','min-width:','max-width:'])assert.ok(rules[0].includes(property+' var(--fc-tab-width-regular)')||rules[0].includes(property+'var(--fc-tab-width-regular)'));
  assert.match(rules[1],/flex:0 0 88px;width:88px;min-width:88px;max-width:88px;padding-inline:3px/);
  assert.match(css,/@media\(max-width:620px\)\{[\s\S]*?\/\* Equal compact mobile tabs reserve room for the longest localized label/);
 });

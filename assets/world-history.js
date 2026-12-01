@@ -75,7 +75,7 @@
   value:root.querySelector('#world-history-'+id+'-value'),
   binding:null
  }));
- const contentPane=document.querySelector('.fa-shell-content-scroll');
+ const contentPane=document.querySelector('.fc-shell-content-scroll');
  function syncFilter(item){
   const selected=item.select.selectedOptions[0];
   item.value.textContent=selected?.textContent||'';

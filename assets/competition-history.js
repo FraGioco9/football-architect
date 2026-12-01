@@ -39,7 +39,7 @@
  const click=event=>{
   if(disposed)return;
   const button=event.target.closest('[data-history-record-scope]');if(!button||!panel.contains(button))return;
-  const scroller=panel.closest?.(".fa-shell-content-scroll"),top=scroller?.scrollTop,left=scroller?.scrollLeft;
+  const scroller=panel.closest?.(".fc-shell-content-scroll"),top=scroller?.scrollTop,left=scroller?.scrollLeft;
   // Use the selected scope's natural grid height: Player records must directly
   // follow Team records instead of inheriting the taller scope's empty space.
   panel.dataset.historyRecordScope=button.dataset.historyRecordScope;sync();
@@ -372,7 +372,7 @@
       row.append(info);li.append(row);list.append(li);
     }
     node.append(list);
-    const scroll=document.querySelector(".fa-shell-content-scroll");
+    const scroll=document.querySelector(".fc-shell-content-scroll");
     const previousOverflow=scroll?.style.overflow;
     const dismiss=()=>closeDialog(node);
     close.addEventListener("click",dismiss);
@@ -450,7 +450,7 @@
     }
     dialog.append(list);
     returnFocus=source;
-    lockedScroll=document.querySelector(".fa-shell-content-scroll");
+    lockedScroll=document.querySelector(".fc-shell-content-scroll");
     if(lockedScroll){oldOverflow=lockedScroll.style.overflow;lockedScroll.style.overflow="hidden";}
     showDialog(dialog);exit.focus({preventScroll:true});
   }

@@ -217,7 +217,7 @@
    document.addEventListener('keydown',e=>{if(e.key==='Escape')hideFormTooltip();},{signal});
    window.addEventListener('pagehide',hideFormTooltip,{signal});
    window.addEventListener('scroll',hideFormTooltip,{passive:true,signal});
-   document.querySelector('.fa-shell-content-scroll')?.addEventListener('scroll',hideFormTooltip,{passive:true,signal});
+   document.querySelector('.fc-shell-content-scroll')?.addEventListener('scroll',hideFormTooltip,{passive:true,signal});
   }
   const f=game.fixture;
   const name=id=>{
@@ -245,7 +245,7 @@
   formTooltipAnchor?.removeAttribute('aria-describedby');
   formTooltipAnchor=anchor;anchor.setAttribute('aria-describedby',formTooltip.id);
   const rect=anchor.getBoundingClientRect(),w=formTooltip.offsetWidth||300,h=formTooltip.offsetHeight||114;
-  const bar=Math.max(0,document.querySelector('.fa-shell-topbar')?.getBoundingClientRect().bottom||0);
+  const bar=Math.max(0,document.querySelector('.fc-shell-topbar')?.getBoundingClientRect().bottom||0);
   const minTop=Math.max(8,bar+8),maxBottom=innerHeight-8;
   const above=rect.top-h-8,below=rect.bottom+8;
   const top=above>=minTop?above:below+h<=maxBottom?below:Math.max(minTop,maxBottom-h);

@@ -175,7 +175,7 @@
   appendStatus.setAttribute('role','status');appendStatus.setAttribute('aria-live','polite');
   appendStatus.setAttribute('aria-atomic','true');sentinel.after(appendStatus);
   const announceAppend=copy=>{appendStatus.textContent=copy;};
-  const scrollPane=document.querySelector('.fa-shell-content-scroll');
+  const scrollPane=document.querySelector('.fc-shell-content-scroll');
   let state=parseLocation(),ticket=0,current=null,lastCount=null,status='loading';
   let loadedThrough=state.page,appendPending=false,appendError='',batchAbort=null;
   // A generated small identity catalogue replaces the full 320-club profile
@@ -600,7 +600,7 @@
     }
     current={...data,players};loadedThrough=restoredPage;status='ready';paint(current);
     if(hint&&restoredPage===hint.loadedThrough){
-     const pane=document.querySelector('.fa-shell-content-scroll');
+     const pane=document.querySelector('.fc-shell-content-scroll');
      if(pane)pane.scrollTop=hint.scrollTop;
      body.querySelector('a.app-player-name-link[href="/players/'+hint.playerId+'"]')?.focus({preventScroll:true});
     }
@@ -905,7 +905,7 @@
   let closeFallback=null,restoreTriggerFocus=true;
   const drawerOpen=()=>!!filterDialog?.matches(':popover-open');
   function syncDrawerTop(){
-   const header=document.querySelector('.fa-shell-topbar');
+   const header=document.querySelector('.fc-shell-topbar');
    const bottom=Math.max(0,Math.ceil(header?.getBoundingClientRect().bottom??60));
    filterDialog?.style.setProperty('--players-filter-top',bottom+'px');
   }
@@ -993,7 +993,7 @@
    if(!link||!body.contains(link)||!current)return;
    const playerId=Number(link.getAttribute('href')?.split('/').pop());
    if(!Number.isSafeInteger(playerId)||playerId<1)return;
-   const pane=document.querySelector('.fa-shell-content-scroll');
+   const pane=document.querySelector('.fc-shell-content-scroll');
    const base=history.state&&typeof history.state==='object'&&!Array.isArray(history.state)?history.state:{};
    history.replaceState({...base,faPlayersReturn:{
     source:location.pathname+location.search,startPage:state.page,loadedThrough,

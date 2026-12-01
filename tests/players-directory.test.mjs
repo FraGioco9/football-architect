@@ -469,7 +469,7 @@ test('Players native top-layer drawer and portaled dropdowns preserve outside cl
  assert.match(html,/<button type="submit" class="app-players-apply" data-players-apply>/);
  assert.match(css,/\.app-players-filter-dialog:popover-open\{display:flex;flex-direction:column;animation:players-filter-slide-in/);
  assert.match(css,/\.app-players-filter-dialog::backdrop\{background:transparent;pointer-events:none\}/);
- assert.match(css,/\.fa-shell-content-scroll\{[^}]*overflow-y:auto;scrollbar-gutter:stable/);
+ assert.match(css,/\.fc-shell-content-scroll\{[^}]*overflow-y:auto;scrollbar-gutter:stable/);
  assert.match(code,/filterDialog\.showPopover\(\)/);
  assert.match(code,/if\(drawerOpen\(\)\)filterDialog\.hidePopover\(\)/);
  assert.doesNotMatch(code,/filterDialog\.showModal\(\)/);
@@ -479,7 +479,7 @@ test('Players native top-layer drawer and portaled dropdowns preserve outside cl
  assert.match(code,/document\.addEventListener\('pointerdown',event=>\{/);
  assert.match(code,/!filterDialog\.contains\(event\.target\)&&!filterTrigger\?\.contains\(event\.target\)/);
  assert.match(code,/closeFilterDialog\(false\)/);
- assert.match(code,/document\.querySelector\('\.fa-shell-topbar'\)/);
+ assert.match(code,/document\.querySelector\('\.fc-shell-topbar'\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
 test('Players nationality and positions use searchable multi-select with secondary scopes and keyboard activation',()=>{
@@ -1070,7 +1070,7 @@ test('UI-VIEWS-01: only view/subview controls change; History content and mobile
  const index=css.lastIndexOf(marker);
  assert.ok(index>0,'isolated UI view controls block must be present');
  const viewCss=css.slice(index);
- assert.match(viewCss,/body\.app-body\{--fa-tab-width-regular:100px\}/,'all shared desktop view buttons use the narrower token');
+ assert.match(viewCss,/body\.app-body\{--fc-tab-width-regular:100px\}/,'all shared desktop view buttons use the narrower token');
  assert.match(viewCss,/body\.app-body \.app-players-tabs:not\(\.club-roster-tabs\) \.app-competition-tab\{[^}]*width:116px;min-width:116px;max-width:116px/,'Players main views shrink without modifying Roster mobile widths');
  assert.match(viewCss,/@media\(min-width:621px\)\{[\s\S]*?body\.app-body \.app-players-groups\{max-width:424px\}/,'desktop attribute subviews are more compact');
  assert.match(viewCss,/body\.app-body \.club-roster \.club-roster-tabs \.app-competition-tab\{[^}]*width:84px;min-width:84px;max-width:84px/,'desktop Roster subviews shrink');
@@ -1084,7 +1084,7 @@ test('UI-VIEWS-01: only view/subview controls change; History content and mobile
  assert.match(css,/--app-competition-tab-mobile-width:max\(92px,calc\(\(100% - 8px\)\/2\.5\)\)/,'retain the existing mobile 2.5-tab main view width');
  assert.match(club,/\.club-roster \.club-roster-tabs \.app-competition-tab\{flex:0 0 calc\(40% - 3\.2px\)/,'retain the 2.5-tab mobile Roster width');
  assert.match(css,/\.app-players-groups\[data-can-scroll-right="true"\]\{--app-tabs-fade-right:16px\}/,'keep mobile fade states');
- assert.match(detail,/\.app-player-detail-tabs \.app-competition-tab\{flex:0 0 var\(--fa-tab-width-regular\)/,'player detail views inherit shared width token');
+ assert.match(detail,/\.app-player-detail-tabs \.app-competition-tab\{flex:0 0 var\(--fc-tab-width-regular\)/,'player detail views inherit shared width token');
 });
 
 
