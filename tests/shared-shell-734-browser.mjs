@@ -20,7 +20,15 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    locale:'en-US',reducedMotion:'reduce',serviceWorkers:'block'});
   const page=await context.newPage(),requests=[],errors=[];
   let stage='setup';
+  const fallbackEvidence=[],documentRequests=[];
   page.on('pageerror',error=>errors.push(String(error.message)));
+  page.on('console',message=>{
+   if(message.text().startsWith('[NAV-PERSIST-01] fallback'))fallbackEvidence.push(message.text());
+  });
+  page.on('request',request=>{
+   if(stage==='persistent-pilot'&&request.isNavigationRequest()&&request.frame()===page.mainFrame())
+    documentRequests.push(new URL(request.url()).pathname);
+  });
   page.on('request',request=>{
    const u=new URL(request.url());
    if([origin,siteOrigin].includes(u.origin)&&(u.pathname.startsWith('/api/')||
@@ -128,7 +136,8 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
       !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/matches':'.matches-directory:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
-    assert.equal(identity,true,'same shell, logo, controls and main '+path);
+    assert.equal(identity,true,'same shell, logo, controls and main '+path+
+      '; '+JSON.stringify({engine,authorized,fallbackEvidence,documentRequests,errors}));
     const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
@@ -244,6 +253,10 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.locator('#calendar-event-dialog').waitFor({state:'visible'});
    await page.locator('.calendar-event-close').click();
    await page.locator('#calendar-event-dialog').waitFor({state:'hidden'});
+   // Native dialog close dispatch can occur after open becomes false.
+   // Observe its real focus handoff before exercising the next drawer click.
+   await page.waitForFunction(()=>!document.getElementById('calendar-event-dialog')?.open&&
+     document.activeElement?.closest?.('[data-calendar-day="22"]'));
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');

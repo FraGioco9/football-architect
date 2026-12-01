@@ -397,7 +397,9 @@ async function installBrowserPilot(win,doc){
     const values=url.searchParams.getAll('lang');
     return !debugActive()&&(!values.length||(values.length===1&&supportedLanguages.has(values[0])&&values[0]===doc.documentElement.lang));
   };
+  let navigationPhase='idle';
   async function prepare({url,signal}){
+    navigationPhase='prepare:locale';
     if(!compatibleLocale(url))throw Error('Language transition requires native navigation');
     const controller=new AbortController();
     const abort=()=>controller.abort();
@@ -405,6 +407,7 @@ async function installBrowserPilot(win,doc){
     const timeout=setTimeout(abort,10000);
     try{
       const requestURL=new URL(url.href);requestURL.hash='';
+      navigationPhase='prepare:document';
       const response=await win.fetch(requestURL.href,{method:'GET',credentials:'omit',
         redirect:'error',cache:'no-cache',headers:{Accept:'text/html'},signal:controller.signal});
       if(!response.ok||response.redirected||response.url!==requestURL.href||
@@ -412,13 +415,16 @@ async function installBrowserPilot(win,doc){
         throw Error('Incompatible page response');
       const html=await response.text();
       if(controller.signal.aborted||html.length>2000000)throw Error('Unavailable page payload');
+      navigationPhase='prepare:validate';
       const prepared=readPage(doc,html,url);
+      navigationPhase='prepare:dependencies';
       if(url.pathname==='/clubs')await prepareClubs();
       if(url.pathname==='/competitions')await prepareCompetitions();
       if(url.pathname==='/players')await preparePlayers();
       if(url.pathname==='/matches')await prepareMatches();
       if(url.pathname==='/history')await prepareHistory();
       if(url.pathname==='/calendar')await prepareCalendar();
+      navigationPhase='prepare:stylesheet';
       await ensureStyle(doc,prepared.spec.css,controller.signal);
       if(prepared.spec.extraCss)await ensureStyle(doc,prepared.spec.extraCss,controller.signal);
       if(controller.signal.aborted)throw Error('Navigation aborted');
@@ -434,6 +440,7 @@ async function installBrowserPilot(win,doc){
     else win.location.assign(url.href);
   }
   function commit({url,mode,prepared}){
+    navigationPhase='commit:validate';
     if(!compatibleLocale(url)||!main.isConnected||doc.getElementById('shell-sidebar')!==sidebar||
        doc.querySelector('.fa-shell-topbar')!==topbar||
        (mode==='pop'&&win.location.href!==url.href))throw Error('Stale shell or history');
@@ -444,13 +451,19 @@ async function installBrowserPilot(win,doc){
       return next;
     });
     rememberScroll();
-    dispose();
+    // Complete the History API operation before destroying the old controller.
+    // If a browser rejects pushState, native fallback still has the old page.
+    navigationPhase='commit:history';
     if(mode==='push'&&win.location.href!==url.href)win.history.pushState(null,'',url.href);
+    navigationPhase='commit:dispose';
+    dispose();
+    navigationPhase='commit:content';
     main.replaceChildren(...children);
     displayed=url.pathname;lastHref=win.location.href;
     if(displayed==='/calendar')initializeCalendar(win,doc);
     doc.title=prepared.title;
     doc.querySelector('meta[name="description"]')?.setAttribute('content',prepared.description);
+    navigationPhase='commit:shell-route';
     win.faAppRenderView();
     win.faSidebarPaint();
     const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[displayed]);
@@ -462,8 +475,10 @@ async function installBrowserPilot(win,doc){
     if(displayed==='/calendar')selected.setAttribute('aria-current','page');
     // Existing role paint is signature-gated: unchanged club/logo DOM stays intact.
     win.dispatchEvent(new Event('fa:navigation-change'));
+    navigationPhase='commit:mount';
     dispose=mounts.get(displayed)(main.querySelector(prepared.spec.selector));
     if(typeof dispose!=='function')throw Error('Page mount failed');
+    navigationPhase='commit:focus';
     if(sidebar.hasAttribute('data-open'))sidebar.querySelector('.shell-close')?.click();
     const dialog=doc.getElementById('app-search-dialog');
     if(dialog?.open)dialog.close();
@@ -471,8 +486,15 @@ async function installBrowserPilot(win,doc){
     if(url.hash)win.faSidebarAlignFragment?.();
     main.focus({preventScroll:true});
     rememberScroll();
+    navigationPhase='idle';
   }
-  const coordinator=createNavigationCoordinator({adapters,commit,fallback:({url,mode})=>native(url,mode)});
+  const coordinator=createNavigationCoordinator({adapters,commit,fallback:({url,mode,error})=>{
+    // Public pathnames and a finite phase only; do not log query strings,
+    // fetched payloads, account state or arbitrary exception messages.
+    const name=typeof error?.name==='string'&&/^[A-Za-z]{1,40}$/.test(error.name)?error.name:'Error';
+    console.warn('[NAV-PERSIST-01] fallback',displayed,url.pathname,mode,navigationPhase,name);
+    native(url,mode);
+  }});
   function onClick(event){
     if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     const link=event.target?.closest?.('a[href]');

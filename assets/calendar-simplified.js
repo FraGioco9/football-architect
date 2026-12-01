@@ -169,7 +169,17 @@
  dialog.addEventListener('pointerup',event=>{validBackdropClick=!!backdropStart&&event.target===dialog&&event.pointerId===backdropStart.id&&Math.hypot(event.clientX-backdropStart.x,event.clientY-backdropStart.y)<=8;backdropStart=null});
  dialog.addEventListener('pointercancel',resetPointer);
  dialog.addEventListener('click',event=>{const outside=event.target===dialog&&validBackdropClick;validBackdropClick=false;if(outside)requestClose()});
- dialog.addEventListener('close',()=>{resetPointer();if(closingTimer!==null)clearTimeout(closingTimer);closingTimer=null;dialog.classList.remove('is-closing');if(previousFocus?.isConnected){if(escapeReturn&&!keyboardOpen)previousFocus.classList.add('app-search-escape-return');else previousFocus.classList.remove('app-search-escape-return');previousFocus.focus({preventScroll:true})}escapeReturn=false});
+ dialog.addEventListener('close',()=>{
+  resetPointer();if(closingTimer!==null)clearTimeout(closingTimer);closingTimer=null;
+  dialog.classList.remove('is-closing');
+  const target=previousFocus;previousFocus=null;
+  if(active()&&target?.isConnected&&!document.getElementById('shell-sidebar')?.hasAttribute('data-open')){
+   if(escapeReturn&&!keyboardOpen)target.classList.add('app-search-escape-return');
+   else target.classList.remove('app-search-escape-return');
+   target.focus({preventScroll:true});
+  }
+  escapeReturn=false;
+ },{signal});
  root.addEventListener('focusout',event=>event.target?.classList?.remove('app-search-escape-return'));
  const names=()=>({national:calendarTexts().national,international:calendarTexts().international});
  const tooltip=document.createElement('div');tooltip.className='calendar-marker-tooltip';tooltip.hidden=true;tooltip.setAttribute('role','tooltip');document.body.append(tooltip);

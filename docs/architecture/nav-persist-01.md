@@ -173,3 +173,21 @@ existing generated bootstrap. Calendar is selected through the existing
 top-bar link, not an invented sidebar item. Authored eligibility, entry-state,
 and dual-engine overlay/history/identity regression. No generated HTML edits
 or sporting state changes; actual native/browser acceptance pending.
+
+## Nine-route CI remediation
+
+Exact head e15c5a8 Chromium core shared-shell evidence passed in both viewport
+cases, and FE-02 responsive passed in both engines. WebKit failed the DOM
+identity assertion on Calendar -> Dashboard after the day dialog closed.
+Its original log does not identify whether the click bypassed interception or
+the router fell back during preparation/commit. Retain the real identity
+assertion and native safety fallback. Harden delayed Calendar close focus
+against a newly opened drawer/departed controller; perform pushState before
+page disposal; add bounded phase/path-only fallback logging and capture
+top-level document requests in browser failure evidence. These are targeted
+hardening and diagnostic changes, not a proven WebKit root-cause fix.
+Site full contracts reported two failures: Calendar helper extraction's
+listener boundary changed with the AbortSignal, and Players source assertion
+must include its new active-route guard. Fix both without loosening the
+behavioral assertions. Do not attach Match Detail candidate f062607 until
+nine-route certification is obtained. No generated HTML or API changes.

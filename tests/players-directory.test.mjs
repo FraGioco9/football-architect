@@ -762,7 +762,7 @@ test('PLAYERS-SCROLL-01 progressive loading preserves 50-row API and URL paginat
  assert.match(js,/history\.replaceState\(\{\.\.\.base,faPlayersReturn:/,'store only position metadata for browser Back');
  assert.match(js,/navigationType==='back_forward'/,'restore only on cold history traversal');
  assert.match(js,/body\.querySelector\('a\.app-player-name-link/,'return focus to the player link');
- assert.match(js,/if\(!current\|\|appendPending\|\|appendError\|\|loadedThrough>=current\.totalPages\)return/);
+ assert.match(js,/if\(!active\(\)\|\|!current\|\|appendPending\|\|appendError\|\|loadedThrough>=current\.totalPages\)return/);
  assert.match(js,/if\(seq!==ticket\)return/,'ignore stale append responses');
  assert.match(js,/data\.players\.some\(player=>seen\.has\(player\.id\)\)/,'detect shifted OFFSET duplicates');
  assert.match(js,/new IntersectionObserver\(entries=>/,'auto-load at scroll end');

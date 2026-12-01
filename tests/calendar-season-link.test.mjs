@@ -59,7 +59,10 @@ test('CAL-SEASON-LINK-01 preview server sets DEV marker before page scripts',()=
 
 test('Calendar season 0 keeps season 1 selectable without an inactive-season message',()=>{
  const calendar=readFileSync(new URL('../assets/calendar-simplified.js',import.meta.url),'utf8');
- const snippet=calendar.slice(calendar.indexOf(' const readDebugSeason='),calendar.indexOf(" window.addEventListener('fa:dev-progress-change',updateSeason)"));
+ const start=calendar.indexOf(' const readDebugSeason=');
+ const end=calendar.indexOf(" window.addEventListener('fa:dev-progress-change',updateSeason,{signal});",start);
+ assert.ok(start>=0&&end>start,'extract only the canonical season-picker helpers');
+ const snippet=calendar.slice(start,end);
  for(const requested of ['0','1','3']){
   let href='https://example.test/calendar?season='+requested;
   const menu={dataset:{},children:[],replaceChildren(){this.children=[]},append(option){this.children.push(option)}};
