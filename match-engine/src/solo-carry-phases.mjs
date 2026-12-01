@@ -323,7 +323,7 @@ export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null
 // rear-quarter waypoint rather than treating a reverse kick as a turn.
 // Only movement intent: the ordinary 60Hz mover, collision handling and
 // shoe bridge still own displacement, orientation and contact.
-export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false}={}){
+export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false,trackIncomingLane=false}={}){
  const dx=ball.x-player.x,dy=ball.y-player.y;
  const gap=Math.hypot(dx,dy),ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const continuing=previous?.turnRecovery===true||previous?.turnContactHandoff===true;
@@ -348,6 +348,17 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   // runner at an unchanged position. Signed clearance also prevents
   // moving through the ball from the wrong side of a retained lane.
   along=-ahead;offset=side*radius;
+  // A fast rolling sphere can leave a runner behind while the runner
+  // is establishing the safe side lane. For an explicit Brake recovery
+  // only, follow its trailing quarter rather than a world-stationary
+  // longitudinal waypoint. Keep at least .30m of longitudinal clearance
+  // and do not advance this target while the runner is closing on it.
+  const rollAway=-(velocity.x*unit.x+velocity.y*unit.y);
+  const runnerAlong=-(player.vx*unit.x+player.vy*unit.y);
+  if(trackIncomingLane&&ahead<-.48&&rollAway>2.5&&rollAway>runnerAlong){
+   const relativeLead=Math.min(.12,(rollAway-runnerAlong)*.20);
+   along=Math.min(-ahead,Math.max(.30,.42-relativeLead));
+  }
  }else if(ahead<.34){
   along=-.42;offset=side*radius;
  }else{
@@ -424,7 +435,8 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     const incomingUnit={x:-velocity.x/speed,y:-velocity.y/speed};
     const alignment=planExplicitCarryTurnRecovery({player,ball,velocity,unit:incomingUnit,configuration,
      previous:previousCycle?.brakeRecovery===true?previousCycle:
-      Number.isSafeInteger(cycle.witnessTick)&&cycle.witnessTick>0?{witnessTick:cycle.witnessTick}:null});
+      Number.isSafeInteger(cycle.witnessTick)&&cycle.witnessTick>0?{witnessTick:cycle.witnessTick}:null,
+     trackIncomingLane:true});
     const ahead=dx*incomingUnit.x+dy*incomingUnit.y;
     const lateral=-dx*incomingUnit.y+dy*incomingUnit.x;
     const side=alignment?.turnSide??(previousCycle?.brakeRecovery===true&&[1,-1].includes(previousCycle.turnSide)?

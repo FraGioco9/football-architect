@@ -1042,3 +1042,36 @@ test('#893 a witnessed rolling turn tracks a bounded moving rear quarter without
   assert.deepEqual(velocity,{x:dir*2,y:0});
  }
 });
+
+test('#893 a fast escaping Brake tracks the trailing quarter while establishing clearance',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,unit={x:-dir,y:0};
+  const player={team,x:dir*5,y:0,vx:dir*2.08,vy:0,facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*5.70,y:0},velocity={x:dir*3.07,y:0};
+  const configuration=nativeReferenceCarryKinematics('moderate');
+  const previous={phase:'moderate',stage:'acquire',witnessTick:7,brakeRequested:true,
+   brakeRecovery:true,turnRecovery:true,turnSide:1,turnBearing:unit};
+  const args={player,ball,velocity,unit,configuration,previous};
+  const original=planExplicitCarryTurnRecovery(args);
+  const tracked=planExplicitCarryTurnRecovery({...args,trackIncomingLane:true});
+  assert.ok(dir*(tracked.target.x-player.x)>.25,'maintain forward progress in moving side lane');
+  assert.ok(dir*(ball.x-tracked.target.x)>=.30-1e-8,'never aim through the live ball');
+  assert.equal(tracked.target.y,original.target.y);
+  assert.ok(tracked.requestedSpeedMps>original.requestedSpeedMps);
+  assert.ok(tracked.requestedSpeedMps<=configuration.maxSpeedMps);
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:previous,
+   carryIntent:{phase:'moderate',heading:{x:dir,y:0},stop:true}});
+  assert.deepEqual(motion.target,tracked.target);
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.brakeRecovery,true);
+  assert.equal(motion.cycle.witnessTick,7);
+  for(const changed of [{velocity:{x:dir*2,y:0}},{player:{...player,vx:dir*3.2}},
+    {player:{...player,x:dir*5.3}},{player:{...player,y:-dir*.48}},
+    {velocity:{x:-dir*3.07,y:0}}]){
+   const input={...args,...changed};
+   assert.deepEqual(planExplicitCarryTurnRecovery({...input,trackIncomingLane:true}),
+    planExplicitCarryTurnRecovery(input),'retain existing recovery when not chasing fast separating roll');
+  }
+  assert.deepEqual(velocity,{x:dir*3.07,y:0});
+ }
+});

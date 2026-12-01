@@ -544,7 +544,7 @@ test('ME-01 receiving recovery chooses a support step away from the outgoing pat
 
 test('#893 explicit anatomical stance rotates with the player and preserves the default comparator',()=>{
  const player={x:1.4,y:2.6,facingRad:.37};
- const rotated={x:-player.x,y:-player.y,facingRad:player.facingRad+Math.PI};
+ const rotated={x:-player.x,y:-player.y,facingRad:player.facingRad-Math.PI};
  for(const lead of ['left','right']){
   const a=nativeNeutralShoePositions(player,null,null,null,lead);
   const b=nativeNeutralShoePositions(rotated,null,null,null,lead);
