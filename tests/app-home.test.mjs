@@ -391,3 +391,51 @@ test("PAGE-DASH-01 prioritizes Match Centre, a compact world strip and calendar"
  const guard=read("tools/publication-guard.mjs");
  for(const asset of ["dashboard-overview.mjs","dashboard-overview.css"])assert.match(guard,new RegExp(asset.replace(/\./g,"\\.")));
 });
+
+test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a late response",async()=>{
+ const source=read("assets/dashboard-overview.mjs")
+  .replace(/^import .*;\s*$/gm,"").replace(/^export /gm,"");
+ const observers=[],requests=[],subscribers=new Set();
+ const node=()=>Object.assign(new EventTarget(),{innerHTML:"skeleton",textContent:"",hidden:false,children:[],
+  setAttribute(){},append(...children){this.children.push(...children)},replaceChildren(...children){this.children=children}});
+ const makeRoot=()=>{
+  const nodes=new Map();
+  return {querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []}};
+ };
+ const world={generation:"fixture",revision:1,seasonNumber:1,day:13,phase:"active"};
+ let snapshot={worldStatus:"ready",world};
+ const win=Object.assign(new EventTarget(),{
+  faWorldState:{get:()=>snapshot,subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn)}},
+  faWorldClockAdapter:{validPublicWorld:()=>true},
+  faWorldCalendarModel:{createSeason:()=>({days:[{day:13,events:[{family:"national",round:1}]}]})}
+ });
+ const doc={documentElement:{lang:"en"},querySelector:()=>null,createElement:()=>node()};
+ const scope={document:doc,window:win,Event,AbortController,Intl,setTimeout,clearTimeout,
+  publicClubIdentityCatalog:()=>({clubs:[],clubCrests:{}}),
+  MutationObserver:class{constructor(fn){this.fn=fn;this.disconnected=false;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
+  fetch:(url,opts)=>new Promise(resolve=>requests.push({url,signal:opts.signal,resolve}))};
+ runInNewContext(source+"\nthis.mount=mountDashboard;",scope);
+ const first=makeRoot(),dispose=scope.mount(first);
+ try{
+  assert.equal(scope.mount(first),dispose);
+  assert.equal(subscribers.size,1);assert.equal(observers.length,1);assert.equal(requests.length,1);
+  const oldUpdate=[...subscribers][0],oldObserver=observers[0];
+  dispose();dispose();
+  assert.equal(requests[0].signal.aborted,true);
+  assert.equal(subscribers.size,0);assert.equal(oldObserver.disconnected,true);
+  const before=first.querySelector('[data-dash-note="world"]').textContent;
+  snapshot={worldStatus:"unavailable"};
+  oldUpdate(snapshot);oldObserver.fn();win.dispatchEvent(new Event("fa:world-invalidated"));
+  first.querySelector('[data-dash-retry]').dispatchEvent(new Event("click"));
+  requests[0].resolve({ok:true,json:async()=>({world:{...world,revision:0}})});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(first.querySelector('[data-dash-note="world"]').textContent,before);
+  assert.equal(requests.length,1);
+  snapshot={worldStatus:"ready",world};
+  const second=makeRoot(),disposeSecond=scope.mount(second);
+  try{
+   assert.equal(subscribers.size,1);assert.equal(observers.length,2);assert.equal(requests.length,2);
+  }finally{disposeSecond();requests[1]?.resolve({ok:false,status:503})}
+  assert.equal(subscribers.size,0);assert.equal(requests[1].signal.aborted,true);
+ }finally{dispose();for(const request of requests)request.resolve({ok:false,status:503})}
+});

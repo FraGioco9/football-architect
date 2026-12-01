@@ -44,3 +44,13 @@ Changing the image cache or masking the logo cannot guarantee DOM persistence.
 Do not claim the visible flash is resolved until this browser integration is
 implemented and tested. Full checkout currently blocked by GitHub DNS. No
 generated markup, permissions, data, gameplay, deploy or merge in this block.
+
+## Dashboard controller checkpoint
+
+Dashboard now has an explicit, idempotent mountDashboard(root) returning a
+page-only disposer, while ordinary document startup remains unchanged. It
+unsubscribes from the canonical World state, disconnects language observation,
+removes retry/global/page-show listeners, aborts current match reads and clears
+the timeout; late callbacks and responses cannot update the departed page.
+No router is mounted yet. Transfers and shared shell adapters remain pending;
+coordinate with active #894/#896 before modifying their overlapping paths.
