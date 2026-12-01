@@ -668,6 +668,30 @@ try{
   assert.equal(new URL(page.url()).pathname,'/profile/Agent01');
   assert.equal(await page.locator('#protected,#identity,#security-panel').count(),0);
   assert.equal(requests.includes('/api/player/account/career'),false);
+  // A directly loaded Profile must also own the persistent Settings controls,
+  // rather than only supporting warm arrival from Dashboard.
+  if(language==='en'){
+   await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
+   await page.evaluate(()=>{window.__profileColdNodes=['#shell-sidebar','.fa-shell-topbar','.app-brand-symbol','#app-nav-profile','#main-content','#app-settings'].map(s=>[s,document.querySelector(s)]);});
+   const documentRequests=[];
+   const observe=r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())documentRequests.push(new URL(r.url()).pathname)};
+   page.on('request',observe);
+   try{
+    await page.locator('#shell-menu').click();
+    await page.locator('#app-nav-settings').click();
+    await page.waitForFunction(()=>location.pathname==='/settings'&&document.documentElement.dataset.persistentRoute==='/settings');
+    await page.locator('#site-language').click();
+    await page.locator('#language-options').waitFor({state:'visible'});
+    await page.locator('#site-language').press('Escape');
+    await page.goBack({waitUntil:'commit',timeout:30000});
+    await page.waitForFunction(()=>location.pathname==='/profile/Agent01'&&document.documentElement.dataset.persistentRoute==='/profile/Agent01');
+    await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+    assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
+    assert.equal(await page.evaluate(()=>window.__profileColdNodes?.every(([s,n])=>n?.isConnected&&document.querySelector(s)===n)),true);
+    assert.deepEqual(documentRequests,[]);
+    assert.equal(await page.locator('meta[name="referrer"]').getAttribute('content'),'no-referrer');
+   }finally{page.off('request',observe)}
+  }
   await page.reload();await page.locator('[data-user-profile][aria-busy=false]').waitFor();
   assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
   current='Renamed01';

@@ -291,7 +291,12 @@ export function validatePublicProfileDocument(incoming,section){
   if(incoming.querySelector('script[src="/assets/account-ui.js"],script[src="/assets/account-settings.js"],#protected,#security-panel,#identity'))
     throw Error('Protected Profile content');
   const [heading,status]=section.children;
-  if(section.children.length!==2||!section.matches('section#app-public-profile.app-user-profile[data-user-profile][aria-labelledby="user-profile-name"][aria-busy="true"]')||
+  const exactAttrs=(el,expected)=>!!el&&el.attributes.length===Object.keys(expected).length&&Object.entries(expected).every(([name,value])=>el.getAttribute(name)===value);
+  if(!exactAttrs(section,{id:'app-public-profile',class:'app-view app-user-profile','data-user-profile':'','aria-labelledby':'user-profile-name','aria-busy':'true'})||
+     !exactAttrs(heading,{id:'user-profile-name',class:'app-page-title'})||
+     !exactAttrs(heading?.firstElementChild,{class:'app-skeleton-bar','aria-hidden':'true'})||
+     !exactAttrs(status,{id:'user-profile-status',role:'status'})||section.textContent.trim()!==''||
+     section.children.length!==2||!section.matches('section#app-public-profile.app-user-profile[data-user-profile][aria-labelledby="user-profile-name"][aria-busy="true"]')||
      heading?.tagName!=='H1'||heading.id!=='user-profile-name'||heading.children.length!==1||heading.textContent.trim()!==''||
      !heading.firstElementChild.matches('span.app-skeleton-bar[aria-hidden="true"]')||heading.firstElementChild.children.length||
      status?.tagName!=='P'||status.id!=='user-profile-status'||status.getAttribute('role')!=='status'||status.children.length||status.textContent.trim()!=='')
@@ -668,8 +673,9 @@ async function installBrowserPilot(win,doc){
     // If a browser rejects pushState, native fallback still has the old page.
     if(prepared.spec.publicProfile){
       retainProfilePrivacy(doc);
-      if(!doc.querySelector('meta[name="robots"]')){profileRobots=doc.createElement('meta');profileRobots.name='robots';profileRobots.content='noindex,nofollow';doc.head.append(profileRobots);}
-      else if(doc.querySelector('meta[name="robots"]').content!=='noindex,nofollow')throw Error('Conflicting Profile robots policy');
+      const robots=[...doc.querySelectorAll('meta[name="robots"]')];
+      if(!robots.length){profileRobots=doc.createElement('meta');profileRobots.name='robots';profileRobots.content='noindex,nofollow';doc.head.append(profileRobots);}
+      else if(robots.length!==1||robots[0].content!=='noindex,nofollow')throw Error('Conflicting Profile robots policy');
     }
     navigationPhase='commit:history';
     if(mode==='push'&&win.location.href!==url.href)win.history.pushState(null,'',url.href);

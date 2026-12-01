@@ -41,7 +41,7 @@ test('A03-04D: classic and CommonJS route cores expose the same immutable pure A
  }
 });
 
-import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator, calendarEntry, persistentFamily, matchInitialScript, clubRouteBase} from '../assets/persistent-navigation.mjs';
+import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator, calendarEntry, persistentFamily, matchInitialScript, clubRouteBase, validatePublicProfileDocument} from '../assets/persistent-navigation.mjs';
 const origin = 'https://app.example.test';
 const registered = () => new Map([['/dashboard', async () => 'dashboard'], ['/transfers', async () => 'transfers']]);
 
@@ -297,4 +297,28 @@ test('NAV-PERSIST-01 only exact public Profile handles may join the registered a
  for(const path of ['/profile/ab','/profile/a-b','/profile/1234567890123456789012345','/profile/Agent01/','/profile/%41gent01','/account','/inbox','/admin','/api/profiles/Agent01'])assert.equal(persistentFamily(path),null,path);
  assert.equal(resolvePersistentTarget(origin+'/profile/Agent01','/account',adapters),null);
  assert.equal(resolvePersistentTarget(origin+'/profile/Agent01','/profile/Second02?lang=it#record',adapters)?.href,origin+'/profile/Second02?lang=it#record');
+});
+
+
+test('NAV-PERSIST-01 public Profile document rejects protected, malformed and policy-incompatible payloads',()=>{
+ const element=(tag,attrs,children=[])=>({tagName:tag,id:attrs.id||'',attributes:Object.entries(attrs),children,textContent:'',getAttribute:k=>attrs[k]??null,matches:()=>true,get firstElementChild(){return children[0]}});
+ const fixture=()=>{
+  const span=element('SPAN',{class:'app-skeleton-bar','aria-hidden':'true'});
+  const heading=element('H1',{id:'user-profile-name',class:'app-page-title'},[span]);
+  const status=element('P',{id:'user-profile-status',role:'status'});
+  const root=element('SECTION',{id:'app-public-profile',class:'app-view app-user-profile','data-user-profile':'','aria-labelledby':'user-profile-name','aria-busy':'true'},[heading,status]);
+  const refs=[{content:'no-referrer'}],robots=[{content:'noindex,nofollow'}];
+  const doc={querySelectorAll:s=>s.includes('referrer')?refs:robots,querySelector:()=>null};
+  return {root,refs,robots,doc,span,heading,status};
+ };
+ let f=fixture();assert.doesNotThrow(()=>validatePublicProfileDocument(f.doc,f.root));
+ for(const mutate of [
+  f=>f.refs.pop(),f=>f.refs[0].content='origin',f=>f.refs.push({content:'no-referrer'}),
+  f=>f.robots[0].content='index,follow',f=>f.robots.push({content:'noindex,nofollow'}),
+  f=>f.doc.querySelector=()=>({}),f=>f.span.attributes.push(['style','background:url(https://example.invalid)']),
+  f=>f.heading.textContent='Injected identity',f=>f.status.children.push(element('SCRIPT',{})),
+  f=>f.root.children.push(element('DIV',{})),f=>f.root.textContent='Unexpected text'
+ ]){
+  f=fixture();mutate(f);assert.throws(()=>validatePublicProfileDocument(f.doc,f.root));
+ }
 });
