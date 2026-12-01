@@ -87,3 +87,14 @@ test('#763 market value headers, amounts, missing values and loading bars share 
  assert.match(transfers,/\.fa-transfers-skeleton-value\{width:13ch;max-width:100%;margin-inline:auto\}/);
  assert.doesNotMatch(transfers,/\.fa-transfers-value\{[^}]*text-align:right/);
 });
+
+test('#920 Transfers only uses the explicitly allowlisted Free Agent asset for verified null affiliation',()=>{
+ const source=read('assets/transfers-page.mjs'),css=read('assets/transfers-page.css');
+ assert.match(source,/player\.affiliation==='free-agent'&&player\.clubKey===null/);
+ assert.match(source,/image\.src='\/assets\/players\/free-agent\.svg'/);
+ assert.match(source,/else tr\.append\(makeCell\('—'\)\)/);
+ assert.match(css,/\.fa-transfers-table tbody td\{height:49px\}/);
+ assert.equal(isAllowlistedPublicPath('assets/players/free-agent.svg'),true);
+ assert.equal(publicRequestFile('/assets/players/free-agent.svg'),'assets/players/free-agent.svg');
+ assert.equal(isAllowlistedPublicPath('assets/players/other.svg'),false);
+});
