@@ -1724,3 +1724,77 @@ test('#893 existing native 1v1 observes all movement requests without overriding
   }finally{rejected.dispose();}
  }
 });
+
+test('#893 isolates the first opposed asymmetry against the unchanged native duel',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ const capture=(shotSide,explicit)=>{
+  const lab=createCurrentActionLab(R,'dribble-1v1',{shotSide,variantIndex:0,
+   ...resolveInlineActionLabOptions('dribble-1v1')});
+  const actorId=shotSide+'-10',opponentId=(shotSide==='home'?'away':'home')+'-2';
+  const role=id=>id===actorId?'attacker':id===opponentId?'defender':id??null;
+  const read=f=>{
+   const player=id=>{
+    const p=f.observedMovementPlayers.find(p=>p.id===id);
+    const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
+    const e=f.nativePairedFootEvidence?.[id];
+    return {x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad,
+     kind:d?.kind??null,target:d?.target??null,started:[...(e?.started??[])].sort(),active:[...(e?.active??[])].sort()};
+   };
+   const a=f.action?.tick===f.physicsTick?f.action:null;
+   return {tick:f.physicsTick,attacker:player(actorId),defender:player(opponentId),
+    position:f.ball.position,velocity:f.ball.velocity,
+    control:{kind:f.collectiveControl?.kind??null,owner:role(f.collectiveControl?.playerId)},
+    action:a?{kind:a.action,actor:role(a.playerId),applied:a.actualPhysicsImpulseApplied===true}:null,
+    accepted:f.carryMovementObservation?.accepted===true};
+  };
+  try{
+   const frames=[read(lab.snapshot())];
+   for(let i=0;i<240;i++)frames.push(read(lab.step(explicit?carryMovementLabIntent('brake',shotSide,i):null)));
+   return frames;
+  }finally{lab.dispose();}
+ };
+ const home=capture('home',false),away=capture('away',false);
+ const requestedHome=capture('home',true),requestedAway=capture('away',true);
+ // All explicit requests were rejected in the measured V01 duel. Until
+ // one is actually accepted, its introduction must not perturb the
+ // baseline movement or contact stream on the same side.
+ for(const [ordinary,requested] of [[home,requestedHome],[away,requestedAway]]){
+  assert.equal(ordinary.length,requested.length);
+  for(let i=0;i<ordinary.length;i++){
+   if(requested[i].accepted)break;
+   assert.deepEqual(requested[i],ordinary[i],'rejected request must not alter ordinary native duel');
+  }
+ }
+ const audit=(h,a,reflectY)=>{
+  const first={},maxDelta={};
+  const remember=(key,value,i)=>{
+   maxDelta[key]=Math.max(maxDelta[key]??0,value);
+   if(value>.001&&first[key]===undefined)first[key]={tick:i,delta:value,home:h[i],away:a[i]};
+  };
+  const delta=(p,q)=>Math.hypot(p.x+q.x,p.y+reflectY*q.y,(p.z??0)-(q.z??0));
+  const footMap=x=>reflectY===1?x:x==='left'?'right':x==='right'?'left':x;
+  for(let i=0;i<h.length;i++){
+   const p=h[i],q=a[i];assert.equal(p.tick,q.tick);
+   for(const name of ['attacker','defender']){
+    const x=p[name],y=q[name];
+    remember(name+'Position',delta(x,y),i);
+    remember(name+'Velocity',delta({x:x.vx,y:x.vy},{x:y.vx,y:y.vy}),i);
+    remember(name+'Facing',Math.hypot(Math.cos(x.facingRad)+Math.cos(y.facingRad),Math.sin(x.facingRad)+reflectY*Math.sin(y.facingRad)),i);
+    remember(name+'Decision',Number(x.kind!==y.kind),i);
+    remember(name+'TargetPresence',Number(!!x.target!==!!y.target),i);
+    if(x.target&&y.target)remember(name+'Target',delta(x.target,y.target),i);
+    for(const k of ['started','active'])
+     remember(name+k,Number(JSON.stringify(x[k])!==JSON.stringify(y[k].map(footMap).sort())),i);
+   }
+   remember('ballPosition',delta(p.position,q.position),i);
+   remember('ballVelocity',delta(p.velocity,q.velocity),i);
+   remember('control',Number(JSON.stringify(p.control)!==JSON.stringify(q.control)),i);
+   remember('action',Number(JSON.stringify(p.action)!==JSON.stringify(q.action)),i);
+  }
+  return {maxDelta,first:Object.fromEntries(Object.entries(first).map(([k,v])=>[k,{tick:v.tick,delta:v.delta}])),
+   firstPhysical:Object.entries(first).filter(([k])=>/Position|Velocity|Facing|Target$/.test(k)).sort((a,b)=>a[1].tick-b[1].tick)[0]??null,
+   firstAction:first.action??null};
+ };
+ console.log('ME-893 OPPOSED BASELINE '+JSON.stringify({initial:{home:home[0],away:away[0]},rotation:audit(home,away,1),reflection:audit(home,away,-1)}));
+ assert.ok(home.some(f=>f.action)&&away.some(f=>f.action),'diagnose a real duel, not an idle fixture');
+});
