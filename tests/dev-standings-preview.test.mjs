@@ -930,6 +930,12 @@ test("DEV widget storage migration preserves valid state and canonical precedenc
 
 test("DEV navigation catalogue is consumed once through the FC private fixture global",()=>{
  const source=read("tools/dev-navigation-preview.js").toString();
+ const widget=read("tools/dev-debug-widget.mjs").toString(),role=read("assets/role-navigation.js").toString();
+ assert.match(source,/window\.fcNavigationPreview=/);
+ assert.match(widget,/window\.fcNavigationPreview\?\.controls/);
+ assert.match(widget,/window\.fcNavigationPreview\?\.reset\(\)/);
+ assert.match(role,/window\.fcNavigationPreview\?\.current\(\)/);
+ assert.doesNotMatch(source+widget+role,/faNavigationPreview/);
  assert.match(serverSource,/window\.fcDevNavigationCatalogue=/);
  assert.doesNotMatch(serverSource+source,/faDevNavigationCatalogue/);
  const club={id:"IT-3",country:"IT",name:"Fixture club",path:"/clubs/it/3",primaryColor:"#123456",secondaryColor:"#abcdef"};
@@ -941,14 +947,14 @@ test("DEV navigation catalogue is consumed once through the FC private fixture g
  runInNewContext(source,{window,document,sessionStorage,Intl,Event:class{constructor(type){this.type=type}}});
  assert.equal(window.fcDevNavigationCatalogue,undefined);
  assert.equal(window.faDevNavigationCatalogue,undefined);
- assert.equal(window.faNavigationPreview.current().club.id,"IT-3");
- assert.equal(window.faNavigationPreview.current().president,true);
- assert.equal(window.faNavigationPreview.current().coach,false);
+ assert.equal(window.fcNavigationPreview.current().club.id,"IT-3");
+ assert.equal(window.fcNavigationPreview.current().president,true);
+ assert.equal(window.fcNavigationPreview.current().coach,false);
  assert.equal(colors.get("--club-primary"),"#123456");
  assert.equal(colors.get("--club-secondary"),"#abcdef");
  assert.equal(attributes.has("data-preview-club-colors"),true);
- window.faNavigationPreview.reset();
- assert.equal(window.faNavigationPreview.current(),null);
+ window.fcNavigationPreview.reset();
+ assert.equal(window.fcNavigationPreview.current(),null);
  assert.equal(values.has("fc:dev:navigation-preview"),false);
  assert.deepEqual(events,["fa:navigation-change"]);
 });

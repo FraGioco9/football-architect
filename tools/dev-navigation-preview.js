@@ -43,7 +43,7 @@
   root.style.setProperty('--club-primary',club.primaryColor);
   root.style.setProperty('--club-secondary',club.secondaryColor);
  }
- window.faNavigationPreview={
+ window.fcNavigationPreview={
   reset(){change('Default',false,defaultTeam)},
   current(){
    if(mode==='Default')return null;

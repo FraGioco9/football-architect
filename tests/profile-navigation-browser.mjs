@@ -316,7 +316,7 @@ try{
  // Login remains responsible for a single real restore check.
  const unknownGuest=await browser.newContext({viewport:{width:390,height:844}});
  try{
-  await unknownGuest.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:false,president:false,coach:false,club:null})}});
+  await unknownGuest.addInitScript(()=>{window.fcNavigationPreview={current:()=>({signedIn:false,president:false,coach:false,club:null})}});
   const page=await unknownGuest.newPage(),api=[],visited=[];
   let releaseLogin,loginRequested;
   const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
@@ -611,7 +611,7 @@ try{
  // club for Roster, independently of the page used to reach it.
  const clubSelection=await browser.newContext({viewport:{width:1440,height:900}});
  try{
-  await clubSelection.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:true,coach:true,president:false,club:{id:'IT-3',path:'/clubs/it/3',name:'Test club',primaryColor:'#000000',secondaryColor:'#FFFFFF'}})}});
+  await clubSelection.addInitScript(()=>{window.fcNavigationPreview={current:()=>({signedIn:true,coach:true,president:false,club:{id:'IT-3',path:'/clubs/it/3',name:'Test club',primaryColor:'#000000',secondaryColor:'#FFFFFF'}})}});
   const page=await clubSelection.newPage();
   const active=()=>page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').evaluateAll(els=>els.map(el=>el.hasAttribute('data-nav01-clubs')?'clubs':el.dataset.shellItem||el.id));
   await page.goto('http://app.localhost:2000/clubs');

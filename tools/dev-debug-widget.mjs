@@ -33,7 +33,7 @@ function element(tag,className,text) {
  return node;
 }
 export function createDebugWidget({controls=[],page="standings"}={}) {
- controls=[...(window.faNavigationPreview?.controls||[]),...getDebugControls("general"),...getDebugControls(page),...controls];
+ controls=[...(window.fcNavigationPreview?.controls||[]),...getDebugControls("general"),...getDebugControls(page),...controls];
  if(!Array.isArray(controls)||!controls.length)return null;
  const style=element("style");
  style.textContent=`
@@ -416,7 +416,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
   timeoutId=setTimeout(finish,180);
  }
  root.resetWidgetState=()=>{
-  window.faNavigationPreview?.reset();
+  window.fcNavigationPreview?.reset();
   const previewSelect=panel.querySelector('[data-dev-control="navigation-preview"]');
   if(previewSelect){previewSelect.value=previewSelect.dataset.previous='Default';panel.querySelector('[data-dev-control="navigation-distinct-coach"]').checked=false;syncVisibility()}
   try{const a=clearDebugWidgetState(sessionStorage,POSITION_KEY),b=clearDebugWidgetState(sessionStorage,SECTIONS_KEY);if(!a||!b)return false}catch{return false}for(const section of sections.values())section.open=true;move(innerWidth-SIZE-16,innerHeight-SIZE-16);panel.scrollTop=0;placePanel();return true};
