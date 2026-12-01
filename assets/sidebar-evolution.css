@@ -48,7 +48,7 @@
  #shell-sidebar .fa-shell-link span,#shell-sidebar .nav01-children a span,#shell-sidebar .app-brand-copy{display:inline}
  #shell-sidebar .fa-shell-link{font-size:13px;line-height:16px}
  #shell-sidebar .nav01-children a{font-size:13px;line-height:16px;height:34px;padding-block:0;box-sizing:border-box}
- #shell-sidebar .fa-shell-nav-group-title{font-size:11px;line-height:18px;height:20px;border:0;margin:3px 0}
+ #shell-sidebar .fc-shell-nav-group-title{font-size:11px;line-height:18px;height:20px;border:0;margin:3px 0}
  #shell-sidebar .nav01-row{display:flex}
  #shell-sidebar .nav01-expand{display:inline-flex}
  .shell-wallet-menu{position:relative;font-size:11px}
@@ -101,7 +101,7 @@ html[data-theme="light"] .fa-shell-sidebar[data-club-colors]{
  background:linear-gradient(165deg,color-mix(in srgb,var(--club-primary) 14%,var(--surface)),color-mix(in srgb,var(--club-secondary) 12%,var(--surface)));
  border-right-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))
 }
-.fa-shell-sidebar[data-club-colors] :is(.fa-shell-sidebar-head,.fa-shell-nav-secondary){border-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))}
+.fa-shell-sidebar[data-club-colors] :is(.fa-shell-sidebar-head,.fc-shell-nav-secondary){border-color:color-mix(in srgb,var(--club-secondary) 35%,var(--border))}
 /* Overlay the actual club gradient, rather than replacing it with a nearly
    identical primary tint. The foreground contrast works on either theme,
    including white, black and near-identical crest palettes. */
@@ -124,7 +124,7 @@ html[data-theme="light"] .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-a
 /* White or very bright club colours can lighten the dark shell gradient.
    Use the canonical high-contrast foreground instead of petrol-specific muted
    navigation colours. The same foreground also works on the Light gradient. */
-html .fa-shell-sidebar[data-club-colors] :is(.fa-shell-nav-group-title,.app-brand-copy,.app-brand-copy b,.app-brand-copy small,.nav01-children a,.nav01-expand),
+html .fa-shell-sidebar[data-club-colors] :is(.fc-shell-nav-group-title,.app-brand-copy,.app-brand-copy b,.app-brand-copy small,.nav01-children a,.nav01-expand),
 html .fa-shell-topbar[data-club-colors] :is(.fc-shell-time,.fc-shell-time .fa-icon){color:var(--text)}
 html .fa-shell-sidebar[data-club-colors] .fa-shell-link,
 html .fa-shell-topbar[data-club-colors] .fa-shell-link{color:var(--text)!important}

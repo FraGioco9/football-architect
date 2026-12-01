@@ -246,7 +246,7 @@ test('Lab sidebar preserves every canonical section and link, adding only Develo
   const canonical=sidebarFromAppPage(source);
   const augmented=addDevelopmentToAppHtml(source);
   const aside=sidebarFromAppPage(augmented);
-  const development=/<section class="fa-shell-nav-group" aria-labelledby="me-nav-development">[\s\S]*?<\/section>\n        /;
+  const development=/<section class="fc-shell-nav-group" aria-labelledby="me-nav-development">[\s\S]*?<\/section>\n        /;
   assert.equal(aside.replace(development,''),canonical,'existing sidebar bytes must not change');
   assert.equal((aside.match(/data-me-dev-link/g)||[]).length,1,'exactly one DEV page link');
   assert.equal(addDevelopmentToAppHtml(augmented),augmented,'idempotent injection');

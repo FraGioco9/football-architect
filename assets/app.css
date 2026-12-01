@@ -20,10 +20,10 @@ html:has(>body.app-body){overflow:hidden;scrollbar-gutter:auto}
 .app-brand-copy b{color:#64cba9}
 .app-brand-copy small{display:block;margin-top:3px;color:#7caaa0;font-size:7px;font-weight:650;letter-spacing:.16em}
 .fa-shell-nav{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:4px;padding:18px 9px 10px;min-width:0}
-.fa-shell-nav-group{display:grid;gap:3px;margin:0;min-width:0}
-.fa-shell-nav-secondary{margin-top:auto;padding-top:14px;border-top:1px solid #2e4f4c}
-.fa-shell-nav-group-title{min-height:13px;margin:0;padding:0 8px;color:#79958d;font-size:8px;font-weight:800;letter-spacing:.11em;line-height:13px;text-transform:uppercase}
-.fa-shell-nav-group-items{display:grid;gap:2px;min-width:0}
+.fc-shell-nav-group{display:grid;gap:3px;margin:0;min-width:0}
+.fc-shell-nav-secondary{margin-top:auto;padding-top:14px;border-top:1px solid #2e4f4c}
+.fc-shell-nav-group-title{min-height:13px;margin:0;padding:0 8px;color:#79958d;font-size:8px;font-weight:800;letter-spacing:.11em;line-height:13px;text-transform:uppercase}
+.fc-shell-nav-group-items{display:grid;gap:2px;min-width:0}
 .fa-shell-link{width:100%;height:34px;min-height:34px;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:0 9px;border:1px solid transparent;border-radius:11px;background:transparent;color:#b8d2c9!important;font-size:10.5px;font-weight:700;white-space:nowrap}
 .fa-shell-link .fa-icon{flex:none}
 @media(min-width:721px) and (hover:hover) and (pointer:fine){.fa-shell-link:not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{background:#1b3838;color:#e5f5ed!important}}
@@ -142,7 +142,7 @@ html[data-theme="light"] .calendar-event--international{background:#EEE8F8;color
   .app-brand-copy{font-size:10px}
   .fa-shell-nav{padding:16px 7px 9px}
   .fa-shell-link{height:33px;min-height:33px;padding-inline:8px;gap:7px;font-size:10px}
-  .fa-shell-nav-group-title{padding-inline:7px}
+  .fc-shell-nav-group-title{padding-inline:7px}
 }
 @media(max-width:800px){.app-panels,.app-settings-grid{grid-template-columns:1fr}}
 @media(max-width:720px){
@@ -153,10 +153,10 @@ html[data-theme="light"] .calendar-event--international{background:#EEE8F8;color
   .app-brand-symbol{width:31px;height:33px}
   .app-brand-copy,.fa-shell-link span{display:none}
   .fa-shell-nav{padding:10px 7px 8px;gap:2px}
-  .fa-shell-nav-group{gap:1px}
-  .fa-shell-nav-secondary{margin-top:auto;padding-top:10px}
-  .fa-shell-nav-group-title{height:5px;min-height:5px;margin:1px 4px;padding:0;border-top:1px solid #2e4f4c;font-size:0;line-height:0}
-  .fa-shell-nav-group:first-child .fa-shell-nav-group-title{border-top:0;margin-top:0}
+  .fc-shell-nav-group{gap:1px}
+  .fc-shell-nav-secondary{margin-top:auto;padding-top:10px}
+  .fc-shell-nav-group-title{height:5px;min-height:5px;margin:1px 4px;padding:0;border-top:1px solid #2e4f4c;font-size:0;line-height:0}
+  .fc-shell-nav-group:first-child .fc-shell-nav-group-title{border-top:0;margin-top:0}
   .fa-shell-link{width:44px;height:35px;min-height:35px;justify-content:center;gap:0;padding:0}
   .fa-shell-topbar{min-height:54px;gap:7px;padding:8px 10px}
   .fa-shell-club{flex:1 1 0}
@@ -179,7 +179,7 @@ html[data-theme="light"] .calendar-event--international{background:#EEE8F8;color
   .fc-shell-time{font-size:9px}
   .app-continue{width:34px;height:34px;min-height:34px}
   .fa-shell-nav{padding:10px 4px}
-  .fa-shell-nav-secondary{margin-top:auto}
+  .fc-shell-nav-secondary{margin-top:auto}
   .app-stats{gap:8px}
   .app-stats strong{font-size:22px}
   .app-panel-actions{flex-direction:column}
@@ -466,8 +466,8 @@ html[data-theme="light"] .fa-shell-sidebar{background:#E9F1ED}
 html[data-theme="light"] .app-brand-copy{color:#1D4237}
 html[data-theme="light"] .app-brand-copy b{color:#17664E}
 html[data-theme="light"] .app-brand-copy small{color:#486E60}
-html[data-theme="light"] .fa-shell-nav-secondary{border-top-color:#C8D8D0}
-html[data-theme="light"] .fa-shell-nav-group-title{color:#536C61}
+html[data-theme="light"] .fc-shell-nav-secondary{border-top-color:#C8D8D0}
+html[data-theme="light"] .fc-shell-nav-group-title{color:#536C61}
 html[data-theme="light"] .fa-shell-link{color:#315449!important}
 @media(min-width:721px) and (hover:hover) and (pointer:fine){html[data-theme="light"] .fa-shell-link:not(.is-active):not([aria-current]):not([aria-disabled=true]):hover{background:#D9E8DE;color:#154735!important}}
 html[data-theme="light"] .fa-shell-link.is-active{color:#124C37!important;background:linear-gradient(90deg,#CAE6D7,#DAEEE2);border-color:#91B9A5;box-shadow:inset 0 0 0 1px #BEDDCB}

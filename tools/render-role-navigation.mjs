@@ -4,8 +4,10 @@ const roleTag='<script data-role-navigation-bootstrap>'+roleBootstrap+'</script>
 const menuIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>';
 const transfers='<a class="fa-shell-link" href="/transfers" data-shell-word="transfers"><svg class="fa-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg><span>Transfers</span></a>';
 const accountIcon="<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><circle cx=\"12\" cy=\"9\" r=\"3\"/><path d=\"M5.7 18.8a6.5 6.5 0 0 1 12.6 0\"/>";
-const orderClub=html=>html.replace(/(<section class="fa-shell-nav-group" data-shell-club-menu hidden><\/section>)(\s*)(<section class="fa-shell-nav-group" aria-labelledby="app-nav-world-title">[\s\S]*?<\/section>)/,'$3$2$1');
+const orderClub=html=>html.replace(/(<section class="fc-shell-nav-group" data-shell-club-menu hidden><\/section>)(\s*)(<section class="fc-shell-nav-group" aria-labelledby="app-nav-world-title">[\s\S]*?<\/section>)/,'$3$2$1');
 export function renderRoleNavigation(html){
+ // The checked-in compatibility shell is also a generator input. Normalize only the four exact sidebar group classes before rendering.
+ html=html.replace(/<aside class="fa-shell-sidebar"[\s\S]*?<\/aside>/g,aside=>aside.replace(/(<(?:section|h2|div)\b[^<>]*?\bclass=")([^"]*)(")/g,(_,start,classes,end)=>start+classes.replace(/\bfa-shell-nav-(?:group(?:-title|-items)?|secondary)(?![\w-])/g,token=>token.replace('fa-','fc-'))+end));
  // The compatibility shell is itself a canonical generator input. Migrate only these exact markup classes, never script text or arbitrary FA identifiers.
  html=html.replace(/(<(?:div|a|span)\b[^<>]*?\bclass=")fa-shell-(date-full|date-short|time|search)(?=")/g,'$1fc-shell-$2');
  // Keep the first-paint icon identical to the runtime Account icon.
@@ -18,9 +20,9 @@ export function renderRoleNavigation(html){
  const account=html.match(/<a\b[^>]*id="app-nav-profile"[\s\S]*?<\/a>/)?.[0];
  if(!dashboard||!account)throw Error('Missing shared navigation source');
  return html.replace('            '+account+'\n','').replace(account,'')
-  .replace(/<section class="fa-shell-nav-group" aria-labelledby="app-nav-home-title">[\s\S]*?<\/section>/,'<section class="fa-shell-nav-group" data-shell-club-menu hidden></section>')
-  .replace(/(id="app-nav-world-title"[^>]*>[^<]*<\/h2>\s*<div class="fa-shell-nav-group-items">)/,'$1'+dashboard)
-  .replace(/(<section class="fa-shell-nav-group" data-shell-club-menu hidden><\/section>)(\s*)(<section class="fa-shell-nav-group" aria-labelledby="app-nav-world-title">[\s\S]*?<\/section>)/,'$3$2$1')
+  .replace(/<section class="fc-shell-nav-group" aria-labelledby="app-nav-home-title">[\s\S]*?<\/section>/,'<section class="fc-shell-nav-group" data-shell-club-menu hidden></section>')
+  .replace(/(id="app-nav-world-title"[^>]*>[^<]*<\/h2>\s*<div class="fc-shell-nav-group-items">)/,'$1'+dashboard)
+  .replace(/(<section class="fc-shell-nav-group" data-shell-club-menu hidden><\/section>)(\s*)(<section class="fc-shell-nav-group" aria-labelledby="app-nav-world-title">[\s\S]*?<\/section>)/,'$3$2$1')
   .replace(/(<a\b[^>]*data-nav01-matches[^>]*>[\s\S]*?<\/a>)/,'$1'+transfers)
   .replace('<aside class="fa-shell-sidebar"','<aside class="fa-shell-sidebar" id="shell-sidebar"')
   .replace('<header class="fa-shell-topbar">','<header class="fa-shell-topbar"><button type="button" id="shell-menu" aria-label="Menu" aria-controls="shell-sidebar" aria-expanded="false">'+menuIcon+'</button>')

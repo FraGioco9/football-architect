@@ -80,7 +80,7 @@
   en:['Inbox','unread messages'],de:['Posteingang','ungelesene Nachrichten'],es:['Bandeja de entrada','mensajes no leídos'],fr:['Boîte de réception','messages non lus'],it:['Posta in arrivo','messaggi non letti']
  };
  function mountInboxNavigation(win){
-  const doc=win.document,sidebar=doc.getElementById('shell-sidebar'),target=sidebar?.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items');
+  const doc=win.document,sidebar=doc.getElementById('shell-sidebar'),target=sidebar?.querySelector('.fc-shell-nav-secondary .fc-shell-nav-group-items');
   if(!target||win.fcInboxNavigation)return;
   const hint=inboxHint(win);
   try{if(win.performance?.getEntriesByType?.('navigation')?.[0]?.type==='reload')hint.clear()}catch{}

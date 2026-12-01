@@ -520,7 +520,7 @@ writeOutput("assets/match-public-context.mjs",renderMatchPublicContext(clubData,
 // Keep Explore on the standalone 404 in sync with the canonical sidebar.
 {
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replace(/\r\n/g,'\n');
- const group=/<section class="fa-shell-nav-group" aria-labelledby="nav01-world-title">[\s\S]*?<\/section>/;
+ const group=/<section class="fc-shell-nav-group" aria-labelledby="nav01-world-title">[\s\S]*?<\/section>/;
  const source=read('dashboard/index.html').match(group);
  if(!source||!group.test(read('404.html')))throw Error('Missing Explore navigation');
  writeOutput('404.html',read('404.html').replace(group,()=>source[0])

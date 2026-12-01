@@ -121,7 +121,7 @@
    const world=sidebar.querySelector('[aria-labelledby="app-nav-world-title"]');if(world&&world.nextElementSibling!==clubMenu)world.after(clubMenu);
    clubMenu.replaceChildren();clubMenu.hidden=!v?.club;
    if(v?.club){
-    const heading=doc.createElement('h2');heading.className='fa-shell-nav-group-title';heading.textContent=w[3];clubMenu.append(heading,item(w[4],v.club.path+'/roster','roster'));
+    const heading=doc.createElement('h2');heading.className='fc-shell-nav-group-title';heading.textContent=w[3];clubMenu.append(heading,item(w[4],v.club.path+'/roster','roster'));
     for(const index of [...(v.coach?[5,6]:[]),...(v.president?[7,8]:[])])clubMenu.append(item(w[index],null,({5:'tactics',6:'training',7:'academy',8:'finances'})[index]));
    }
   }
@@ -156,7 +156,7 @@
    const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · '+currencySymbol,null,'wallet');
    wallet.lastElementChild.textContent=currencySymbol;
    for(const el of [inbox,wallet]){el.dataset.futureNav='';el.title=w[11]}
-   sidebar.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items')?.prepend(inbox);
+   sidebar.querySelector('.fc-shell-nav-secondary .fc-shell-nav-group-items')?.prepend(inbox);
    account?.before(wallet);
   }
  }
