@@ -418,6 +418,9 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
    const goalTrace=[],round=n=>Number.isFinite(n)?Number(n.toFixed(5)):null;
    const vector=v=>v?{x:round(v.x),y:round(v.y),z:round(v.z)}:null;
    let lastKeeperState=null,lastContactIds=null;
+   // #900: observe the entire one-second post-pass window, not only
+   // event transitions. All evidence is from the existing native snapshot.
+   const passReleaseTrace=[];let passRelease=null,priorVelocity=x.snapshot().ball.velocity;
    const carryEpisodes=new Set(),shoeStartTicks=new Set();let solverCarries=0;
    for(let k=1;k<=600;k++){
     const a=x.step(),b=y.step();
@@ -458,6 +461,34 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
     const keeperKey=JSON.stringify(keeperState);
     const actualAction=a.action?.tick===a.tick?a.action:null;
     const event=!!actualAction||a.starts.length>0||keeperKey!==lastKeeperState||contactIds!==lastContactIds||!!boundary;
+    if(actualAction?.action==='pass'&&actualAction.actualPhysicsImpulseApplied===true){
+     passRelease={tick:k,actor:actualAction.playerId,impulse:vector(actualAction.impulseNs),
+      passTarget:actualAction.passTarget??null,
+      startedFeet:a.contactEvidence.foot.nativePairedFeet?.[actualAction.playerId]?.started??[]};
+    }
+    if(passRelease&&k-passRelease.tick<=60){
+     const actor=a.players.find(p=>p.id===passRelease.actor);
+     const decision=a.decisions.find(d=>d.id===passRelease.actor);
+     const pair=a.contactEvidence.foot.nativePairedFeet?.[passRelease.actor]??null;
+     // Solver pairs aggregate both shoes of an actor. Do not assign an
+     // aggregate impulse to a particular shoe or claim causal attribution.
+     passReleaseTrace.push({tick:k,passTick:passRelease.tick,actor:passRelease.actor,
+      ...(k===passRelease.tick?{strike:passRelease}:{}),
+      age:k-passRelease.tick,before:vector(prior),after:vector(a.ball.position),
+      priorVelocity:vector(priorVelocity),velocity:vector(a.ball.velocity),
+      actorState:actor?{x:round(actor.x),y:round(actor.y),vx:round(actor.vx),vy:round(actor.vy),
+       facingRad:round(actor.facingRad),blockedBy:actor.blockedBy??null}:null,
+      decision:decision?{kind:decision.kind,target:vector(decision.target),
+       runningIntensity:decision.runningIntensity??null}:null,
+      shoe:pair,allFootTransitions:{started:a.contactEvidence.foot.started,
+       ended:a.contactEvidence.foot.ended,active:a.contactEvidence.foot.active},
+      solverPairs:a.contactEvidence.solver.pairs,
+      action:actualAction?{actor:actualAction.playerId,kind:actualAction.action,
+       actualPhysicsImpulseApplied:actualAction.actualPhysicsImpulseApplied??null,
+       impulse:vector(actualAction.impulseNs)}:null,keeperState,
+      control:{kind:a.control.kind,actor:a.control.playerId??null}});
+    }
+    priorVelocity=a.ball.velocity;
     // Every actual native action/contact transition, plus a bounded regular
     // sample and finer sampling close to the goal line. Both ends mirrored.
     if(event||k%30===0||Math.abs(a.ball.position.x)>49&&k%5===0){
@@ -570,6 +601,8 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
    process.stdout.write('ME_628_UME06_FULL '+JSON.stringify(result)+'\n');
    for(let n=0;n<goalTrace.length;n+=6)
     console.log('ME_900_GOAL_CHAIN '+JSON.stringify({side,variantIndex,samples:goalTrace.slice(n,n+6)}));
+   for(let n=0;n<passReleaseTrace.length;n+=6)
+    console.log('ME_900_PASS_RELEASE '+JSON.stringify({side,variantIndex,samples:passReleaseTrace.slice(n,n+6)}));
   }catch(error){
    failures.push(new Error('UME-06 full field '+side+' variant '+variantIndex+' failed: '+error.message,{cause:error}));
    process.stdout.write('ME_628_UME06_CASE_FAIL '+JSON.stringify({side,variantIndex,message:error.message,stack:error.stack})+'\n');
