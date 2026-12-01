@@ -191,9 +191,10 @@ const nextPaydaySql=`SELECT e.season_number AS season,e.scheduled_day AS day,e.e
 export function selectNextEconomyPayday(world:ReturnType<typeof parseWorldV1>,rows:readonly Record<string,unknown>[]){
  if(world.seasonNumber<1||!['active','preparing'].includes(world.phase)||rows.length!==2)return null;
  if(![28,56].every(day=>rows.some(r=>r.season===world.seasonNumber&&r.day===day&&r.event_id==='rewards:'+day&&r.scope==='rewards-'+day&&r.event_order===7000&&['scheduled','completed'].includes(String(r.status)))))return null;
- for(const row of rows){
+ const ordered=[...rows].sort((a,b)=>integer(a.day)-integer(b.day));
+ if(ordered.some(row=>integer(row.completed_clubs)<0||integer(row.completed_clubs)>320||row.status==='completed'&&integer(row.day)>world.day))return null;
+ for(const row of ordered){
   const day=integer(row.day),completed=integer(row.completed_clubs);
-  if(completed<0||completed>320)return null;
   if(row.status==='scheduled')return {season:world.seasonNumber,day,status:day<world.day?'overdue':day===world.day?'settlement_pending':'scheduled'};
   if(world.phase==='active'&&day<=world.day&&completed<320)return {season:world.seasonNumber,day,status:day<world.day?'overdue':'payroll_pending'};
  }
