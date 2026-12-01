@@ -62,9 +62,9 @@ export async function executeRewardSettlementBatch(db:Database,session:AdminSess
  const inspect=async()=>{
   const reads=await db.batch([...access(),...prepared.guards,policy(),hold(),accounts(),releaseGuard(),economicReconciliationGuard(db),
    db.prepare('SELECT * FROM economic_transactions WHERE '+scope+' ORDER BY business_key').bind(...scopeArgs),
-   reversals(),db.prepare('SELECT remaining_arc FROM economic_open_holds WHERE id=?').bind(holdId)]);
+   reversals(),db.prepare('SELECT remaining_arc AS remaining_cc FROM economic_open_holds WHERE id=?').bind(holdId)]);
   const [tx,rev,h]=reads.slice(-3);
-  const receipts=tx.results,remaining=h.results[0]?.remaining_arc;
+  const receipts=tx.results,remaining=h.results[0]?.remaining_cc;
   if(typeof remaining!=='number'||!Number.isSafeInteger(remaining)||remaining<0||rev.results.length) return blocked('reward_reconciliation_mismatch');
   if(receipts.some(row=>row.day!==28&&row.day!==56||day===28&&row.day!==28))return blocked('reward_reconciliation_mismatch');
   if(day===56){

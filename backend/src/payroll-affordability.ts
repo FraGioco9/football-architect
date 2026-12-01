@@ -27,11 +27,11 @@ function affordabilityScope(world:WorldV1,club:string){
  const newStart=base+world.day,treasury=clubTreasuryId(club),generation=world.generation;
  const worldSql="SELECT 1 FROM world_state WHERE id=1 AND generation=? AND season_number=? AND day=? AND phase=? AND revision=?";
  const worldArgs=[generation,world.seasonNumber,world.day,world.phase,world.revision];
- const contractsSql=`SELECT COALESCE(json_group_array(json_array(id,start_tick,end_tick,annual_salary_arc)),'[]') AS snapshot
- FROM (SELECT id,start_tick,COALESCE(closed_tick,scheduled_end_tick) AS end_tick,${payrollAnnualSalarySql(season)} AS annual_salary_arc
+ const contractsSql=`SELECT COALESCE(json_group_array(json_array(id,start_tick,end_tick,annual_salary_cc)),'[]') AS snapshot
+ FROM (SELECT id,start_tick,COALESCE(closed_tick,scheduled_end_tick) AS end_tick,${payrollAnnualSalarySql(season)} AS annual_salary_cc
  FROM player_signed_contracts WHERE world_generation=? AND club_key=? AND start_tick<? AND COALESCE(closed_tick,scheduled_end_tick)>? ORDER BY id)`;
  const ca=[generation,club,hi,lo];
- const balanceSql="SELECT b.available_arc,b.reserved_arc,c.active_version FROM economic_available_balances b JOIN economic_control c ON c.id=1 AND c.posting_enabled=1 WHERE b.id=? AND b.kind='CLUB_TREASURY'";
+ const balanceSql="SELECT b.available_arc AS available_cc,b.reserved_arc AS reserved_cc,c.active_version FROM economic_available_balances b JOIN economic_control c ON c.id=1 AND c.posting_enabled=1 WHERE b.id=? AND b.kind='CLUB_TREASURY'";
  const arrearsSql=`SELECT COALESCE(SUM(c.outstanding_arc),0) FROM payroll_claim_outstanding c JOIN payroll_runs r ON r.id=c.run_id WHERE r.generation=? AND r.club_key=?`;
  // Every earlier payday for this generation must be completed, even when no
  // wages were due. Missing history cannot be treated as zero arrears.
@@ -62,16 +62,16 @@ function affordabilityReads(db:Database,scope:ReturnType<typeof affordabilitySco
 function calculateAffordability(scope:ReturnType<typeof affordabilityScope>,wage:number,read:Awaited<ReturnType<Database['batch']>>){
  const {base,lo,hi,newStart}=scope;
  const [cs,bs,ar]=read.slice(-3),bytes=cs.results[0]?.snapshot,rows=snapshot(bytes),balance=bs.results[0],arrears=ar.results[0]?.arrears;
- if(!balance||typeof balance.available_arc!=='number'||typeof balance.active_version!=='string'||typeof arrears!=='number'||arrears<0)return fail();
+ if(!balance||typeof balance.available_cc!=='number'||typeof balance.active_version!=='string'||typeof arrears!=='number'||arrears<0)return fail();
  // Until #801 and #802 pin a common hold ownership convention, fail closed on
  // existing reserves instead of counting an unidentified hold as wage funding.
- if(balance.reserved_arc!==0)return fail('payroll_commitment_hold_unavailable');
+ if(balance.reserved_cc!==0)return fail('payroll_commitment_hold_unavailable');
  const committed=rows.reduce((sum,[,start,end,rate])=>{
   const origin=Math.max(base,start),from=Math.max(lo,origin),to=Math.min(hi,end);
   return sum+(from<to?earnedBetween(rate,from-origin,to-origin):0);
  },0);
  const newDue=earnedBetween(wage,0,hi-newStart);
- return {bytes,balance:{available_arc:balance.available_arc,active_version:balance.active_version},arrears,committed,newDue};
+ return {bytes,balance:{available_cc:balance.available_cc,active_version:balance.active_version},arrears,committed,newDue};
 }
 
 /** Publication is a cash-only Season 0 proof. Share the global guards once
@@ -90,7 +90,7 @@ export async function verifyOpeningPayrollAffordability(db:Database,world:WorldV
   for(let j=0;j<scopes.length;j++){
    const {balance,arrears,committed,newDue}=calculateAffordability(scopes[j],0,results.slice(offset,offset+reads[j].length));
    offset+=reads[j].length;
-   if(!canAffordNextPayday({uncommittedCash:balance.available_arc,uncreditedGuaranteedParticipation:0,committedUncoveredWages:committed,arrears,newDue}))return fail('contract_insufficient_cash_proof');
+   if(!canAffordNextPayday({uncommittedCash:balance.available_cc,uncreditedGuaranteedParticipation:0,committedUncoveredWages:committed,arrears,newDue}))return fail('contract_insufficient_cash_proof');
   }
  }
 }
@@ -107,7 +107,7 @@ export async function preparePayrollAffordability(db:Database,world:WorldV1,club
  const guards:Statement[]=[...baseGuards,
   economicAssert(db,'SELECT 1 WHERE ('+contractsSql.replace(' AS snapshot','')+')=?',[...ca,bytes]),
   economicAssert(db,'SELECT 1 WHERE ('+arrearsSql+')=?',[generation,club,arrears]),
-  economicAssert(db,'SELECT 1 FROM ('+balanceSql+') WHERE available_arc=? AND reserved_arc=0 AND active_version=?',[treasury,balance.available_arc,balance.active_version])];
+  economicAssert(db,'SELECT 1 FROM ('+balanceSql+') WHERE available_cc=? AND reserved_cc=0 AND active_version=?',[treasury,balance.available_cc,balance.active_version])];
  let guaranteed=0;
  // No projected performance income. Count participation only after official
  // entrant confirmations and only if the whole upcoming installment is funded
@@ -143,7 +143,7 @@ export async function preparePayrollAffordability(db:Database,world:WorldV1,club
    }
   }
  }
- const inputs:Affordability={uncommittedCash:balance.available_arc,uncreditedGuaranteedParticipation:guaranteed,committedUncoveredWages:committed,arrears,newDue};
+ const inputs:Affordability={uncommittedCash:balance.available_cc,uncreditedGuaranteedParticipation:guaranteed,committedUncoveredWages:committed,arrears,newDue};
  if(!canAffordNextPayday(inputs))return fail('contract_insufficient_cash_proof');
  return {inputs,financeVersion:balance.active_version,guards};
 }

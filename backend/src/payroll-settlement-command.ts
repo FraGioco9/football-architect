@@ -22,7 +22,7 @@ type Run={id:string;generation:string;season:number;day:28|56;club_key:string;wo
 type ContractRow=[number,number,string,string,number,number,number];
 type MandateRow=[number,number,string,string,number,number|null];
 type AllocationRow=[string,string,number];
-type ReceiptRow={id:string;claim_id:string;planned_arc:number;paid_arc:number;reversed:number;recipient_id:string;mandate_id:number|null;outstanding_arc:number};
+type ReceiptRow={id:string;claim_id:string;planned_cc:number;paid_cc:number;reversed:number;recipient_id:string;mandate_id:number|null;outstanding_cc:number};
 const asJson=<T>(x:unknown):T=>{if(typeof x!=='string')return fail('payroll_snapshot_invalid');return JSON.parse(x) as T};
 
 /** Each call is bounded to one club and at most one sealed journal batch.
@@ -39,15 +39,15 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
  const rewardGuards=[requireEconomicGenesisGuard(db,generation),...await prepareRewardPayrollGuards(db,world,day,true)];
  const runId=['payroll',generation,season,day,clubKey].join(':');
  const lo=(season-1)*56+day-28,hi=lo+28;
- const contractsSql=`SELECT COALESCE(json_group_array(json_array(id,player_id,world_generation,club_key,start_tick,end_tick,annual_salary_arc)),'[]') AS snapshot
- FROM (SELECT id,player_id,world_generation,club_key,start_tick,COALESCE(closed_tick,scheduled_end_tick) AS end_tick,${payrollAnnualSalarySql(season)} AS annual_salary_arc
+ const contractsSql=`SELECT COALESCE(json_group_array(json_array(id,player_id,world_generation,club_key,start_tick,end_tick,annual_salary_cc)),'[]') AS snapshot
+ FROM (SELECT id,player_id,world_generation,club_key,start_tick,COALESCE(closed_tick,scheduled_end_tick) AS end_tick,${payrollAnnualSalarySql(season)} AS annual_salary_cc
  FROM player_signed_contracts WHERE world_generation=? AND club_key=? AND start_tick<? AND COALESCE(closed_tick,scheduled_end_tick)>? ORDER BY id)`;
  const mandatesSql=`SELECT COALESCE(json_group_array(json_array(id,player_id,world_generation,account_id,start_tick,end_tick)),'[]') AS snapshot
  FROM (SELECT m.id,m.player_id,m.world_generation,m.account_id,m.start_tick,m.end_tick FROM player_agent_mandates m
  WHERE m.world_generation=? AND m.start_tick<? AND COALESCE(m.end_tick,?)>?
  AND EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=m.world_generation AND c.player_id=m.player_id AND c.club_key=? AND c.start_tick<? AND COALESCE(c.closed_tick,c.scheduled_end_tick)>?) ORDER BY m.id)`;
  const ca=[generation,clubKey,hi,lo],ma=[generation,hi,hi,lo,clubKey,hi,lo];
- const allocationSql="SELECT COALESCE(json_group_array(json_array(id,claim_id,planned_arc)),'[]') AS snapshot FROM (SELECT id,claim_id,planned_arc FROM payroll_allocations WHERE run_id=? ORDER BY id)";
+ const allocationSql="SELECT COALESCE(json_group_array(json_array(id,claim_id,planned_cc)),'[]') AS snapshot FROM (SELECT id,claim_id,planned_arc AS planned_cc FROM payroll_allocations WHERE run_id=? ORDER BY id)";
  const priorGuard=()=>economicAssert(db,`SELECT 1 WHERE NOT EXISTS(
  SELECT 1 FROM season_admin_events e JOIN seasons s ON s.season_number=e.season_number
  WHERE s.generation=? AND e.kind='settle-rewards' AND (e.season_number*56+e.scheduled_day)<?
@@ -60,8 +60,8 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
  const snap=await db.batch([...guards(),db.prepare(contractsSql).bind(...ca),db.prepare(mandatesSql).bind(...ma),
   db.prepare('SELECT * FROM payroll_runs WHERE id=?').bind(runId),
   db.prepare('SELECT active_version FROM economic_control WHERE id=1 AND posting_enabled=1'),
-  db.prepare("SELECT available_arc,reserved_arc FROM economic_available_balances WHERE id=? AND kind='CLUB_TREASURY'").bind(treasury),
-  db.prepare(`SELECT c.*,r.generation,r.club_key,r.season,r.day,p.player_id FROM payroll_claim_outstanding c
+  db.prepare("SELECT available_arc AS available_cc,reserved_arc AS reserved_cc FROM economic_available_balances WHERE id=? AND kind='CLUB_TREASURY'").bind(treasury),
+  db.prepare(`SELECT c.id,c.contract_id,c.mandate_id,c.recipient_id,c.from_tick,c.to_tick,c.annual_salary_arc AS annual_salary_cc,c.due_arc AS due_cc,c.outstanding_arc AS outstanding_cc,r.generation,r.club_key,r.season,r.day,p.player_id FROM payroll_claim_outstanding c
    JOIN payroll_runs r ON r.id=c.run_id JOIN player_signed_contracts p ON p.id=c.contract_id
    WHERE r.generation=? AND r.club_key=? AND c.outstanding_arc<>0 ORDER BY r.season,r.day,c.id`).bind(generation,clubKey)]);
  const [cs,ms,rs,ps,bs,os]=snap.slice(-6);
@@ -70,10 +70,10 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
  const sourceHash=await canonicalHash({contracts,mandates});
  const policy=ps.results[0]?.active_version;
  if(typeof policy!=='string')return fail('payroll_policy_unavailable');
- const balance=bs.results[0],cash=balance?.available_arc;
+ const balance=bs.results[0],cash=balance?.available_cc;
  if(typeof cash!=='number'||!Number.isSafeInteger(cash)||cash<0)return fail('payroll_treasury_unavailable');
  // Signing hold attribution is #775/#801 territory; never mistake earmarked wages for lost liquidity.
- if(balance.reserved_arc!==0)return fail('payroll_commitment_hold_unavailable');
+ if(balance.reserved_cc!==0)return fail('payroll_commitment_hold_unavailable');
  const sourceGuards=()=>[
   economicAssert(db,'SELECT 1 WHERE ('+contractsSql.replace(' AS snapshot','')+')=?',[...ca,contractSnapshot]),
   economicAssert(db,'SELECT 1 WHERE ('+mandatesSql.replace(' AS snapshot','')+')=?',[...ma,mandateSnapshot]),
@@ -88,10 +88,10 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
    currentClaims.push(...planContractClaims(contract,history,season,day,wage));
   }
   const oldClaims=os.results.map(row=>{
-   if(typeof row.outstanding_arc!=='number'||row.outstanding_arc<=0||row.outstanding_arc>Number(row.due_arc))return fail('payroll_arrears_invalid');
+   if(typeof row.outstanding_cc!=='number'||row.outstanding_cc<=0||row.outstanding_cc>Number(row.due_cc))return fail('payroll_arrears_invalid');
    return {id:row.id,generation:row.generation,clubKey:row.club_key,contractId:row.contract_id,playerId:row.player_id,season:row.season,day:row.day,
-    fromTick:row.from_tick,toTick:row.to_tick,annualSalaryArc:row.annual_salary_arc,mandateId:row.mandate_id,
-    accountId:row.mandate_id===null?null:String(row.recipient_id).slice(5),dueArc:row.due_arc,previousPaidArc:Number(row.due_arc)-row.outstanding_arc} as PayrollClaim;
+    fromTick:row.from_tick,toTick:row.to_tick,annualSalaryArc:row.annual_salary_cc,mandateId:row.mandate_id,
+    accountId:row.mandate_id===null?null:String(row.recipient_id).slice(5),dueArc:row.due_cc,previousPaidArc:Number(row.due_cc)-row.outstanding_cc} as PayrollClaim;
   });
   // Cap payload before preparing SQL; large pathological histories fail closed, not partially published.
   const all=[...oldClaims,...currentClaims];
@@ -121,7 +121,7 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   const result=await db.batch([...guards(),...sourceGuards(),
    db.prepare(allocationSql).bind(runId),
    db.prepare('SELECT kind,digest FROM payroll_run_milestones WHERE run_id=? ORDER BY kind').bind(runId),
-   db.prepare(`SELECT p.id,p.claim_id,p.planned_arc,p.paid_arc,p.reversed,c.recipient_id,c.mandate_id,c.outstanding_arc
+   db.prepare(`SELECT p.id,p.claim_id,p.planned_arc AS planned_cc,p.paid_arc AS paid_cc,p.reversed,c.recipient_id,c.mandate_id,c.outstanding_arc AS outstanding_cc
     FROM payroll_allocation_paid p JOIN payroll_claim_outstanding c ON c.id=p.claim_id WHERE p.run_id=? ORDER BY p.id`).bind(runId),
    db.prepare(`SELECT t.id,t.business_key,t.request_hash,p.allocation_id FROM payroll_payment_receipts p
     JOIN economic_transactions t ON t.id=p.transaction_id JOIN payroll_allocations a ON a.id=p.allocation_id WHERE a.run_id=? ORDER BY t.business_key`).bind(runId)]);
@@ -130,9 +130,9 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   const seal=m.results.find(x=>x.kind==='sealed')?.digest,completed=m.results.find(x=>x.kind==='completed')?.digest;
   if(seal!==await canonicalHash({sourceHash,allocations}))return fail('payroll_plan_mismatch');
   const rows=p.results as unknown as ReceiptRow[];
-  if(rows.length!==allocations.length||rows.some(x=>x.reversed!==0||!Number.isSafeInteger(x.paid_arc)||x.paid_arc<0||x.paid_arc>x.planned_arc||x.outstanding_arc<0))return fail('payroll_receipt_mismatch');
-  const sum=(field:'planned_arc'|'paid_arc'|'outstanding_arc')=>rows.reduce((n,x)=>n+x[field],0);
-  const plannedArc=sum('planned_arc'),paidArc=sum('paid_arc'),outstandingArc=sum('outstanding_arc');
+  if(rows.length!==allocations.length||rows.some(x=>x.reversed!==0||!Number.isSafeInteger(x.paid_cc)||x.paid_cc<0||x.paid_cc>x.planned_cc||x.outstanding_cc<0))return fail('payroll_receipt_mismatch');
+  const sum=(field:'planned_cc'|'paid_cc'|'outstanding_cc')=>rows.reduce((n,x)=>n+x[field],0);
+  const plannedArc=sum('planned_cc'),paidArc=sum('paid_cc'),outstandingArc=sum('outstanding_cc');
   const arrearsArc=outstandingArc-(plannedArc-paidArc),dueArc=paidArc+outstandingArc;
   if(arrearsArc<0||![plannedArc,paidArc,outstandingArc,arrearsArc,dueArc].every(Number.isSafeInteger))return fail('payroll_total_invalid');
   const receiptHash=await canonicalHash(payrollCompletionV1({runId,seal,plannedCc:plannedArc,paidCc:paidArc,arrearsCc:arrearsArc,receipts:t.results}));
@@ -146,16 +146,16 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   economicAssert(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM payroll_run_milestones WHERE run_id=? AND kind='completed')",[runId]),
   economicAssert(db,'SELECT 1 WHERE ('+allocationSql.replace(' AS snapshot','')+')=?',[runId,state.allocationSnapshot])
  ];
- const missing=state.rows.filter(x=>x.paid_arc<x.planned_arc).slice(0,ECONOMIC_FRESH_BATCH_LIMIT);
+ const missing=state.rows.filter(x=>x.paid_cc<x.planned_cc).slice(0,ECONOMIC_FRESH_BATCH_LIMIT);
  if(missing.length){
   // Current schema supports partial receipts; this runner posts each remaining allocation once.
   const intents:LedgerIntent[]=missing.map(row=>{
-   const amount=row.planned_arc-row.paid_arc,key=row.id+':'+row.paid_arc;
+   const amount=row.planned_cc-row.paid_cc,key=row.id+':'+row.paid_cc;
    return {businessKey:key,requestKey:key,purpose:row.mandate_id===null?'PAYROLL_AI':'PAYROLL_HUMAN',actorKind:'system',actorId,configVersion:policy,
     sourceId:row.id,generation,season,day,lines:[{accountId:treasury,amountCc:-amount},{accountId:row.recipient_id,amountCc:amount}]};
   });
   await postFreshEconomicBatch(db,intents,{access:access(),
-   preconditions:[...stateGuards(),...missing.map(row=>economicAssert(db,'SELECT 1 FROM payroll_allocation_paid WHERE id=? AND paid_arc=? AND reversed=0',[row.id,row.paid_arc]))],
+   preconditions:[...stateGuards(),...missing.map(row=>economicAssert(db,'SELECT 1 FROM payroll_allocation_paid WHERE id=? AND paid_arc=? AND reversed=0',[row.id,row.paid_cc]))],
    effects:[...intents.map(i=>db.prepare('INSERT INTO payroll_payment_receipts SELECT id,? FROM economic_transactions WHERE business_key=?').bind(i.sourceId,i.businessKey)),economicReconciliationGuard(db)]},now);
   state=await inspect();
  }
@@ -228,8 +228,8 @@ async function reconcilePayrollEvidence(db:Database,world:WorldV1,access:Stateme
  if(new Set(canonicalClubs).size!==320||canonicalClubs.length!==320)return fail('payroll_club_catalogue_invalid');
  const scope=[generation,season,day],lo=(season-1)*56+day-28,hi=lo+28;
  const rewardGuards=[requireEconomicGenesisGuard(db,generation),...await prepareRewardPayrollGuards(db,world,day,true)];
- const contractsSql=`SELECT club_key,json_group_array(json_array(id,player_id,world_generation,club_key,start_tick,end_tick,annual_salary_arc)) AS snapshot
-   FROM (SELECT id,player_id,world_generation,club_key,start_tick,COALESCE(closed_tick,scheduled_end_tick) AS end_tick,${payrollAnnualSalarySql(season)} AS annual_salary_arc
+ const contractsSql=`SELECT club_key,json_group_array(json_array(id,player_id,world_generation,club_key,start_tick,end_tick,annual_salary_cc)) AS snapshot
+   FROM (SELECT id,player_id,world_generation,club_key,start_tick,COALESCE(closed_tick,scheduled_end_tick) AS end_tick,${payrollAnnualSalarySql(season)} AS annual_salary_cc
    FROM player_signed_contracts WHERE world_generation=? AND start_tick<? AND COALESCE(closed_tick,scheduled_end_tick)>? ORDER BY club_key,id) GROUP BY club_key`;
  const mandatesSql=`SELECT club_key,json_group_array(json_array(id,player_id,world_generation,account_id,start_tick,end_tick)) AS snapshot
    FROM (SELECT DISTINCT c.club_key,m.id,m.player_id,m.world_generation,m.account_id,m.start_tick,m.end_tick FROM player_agent_mandates m
@@ -247,7 +247,7 @@ async function reconcilePayrollEvidence(db:Database,world:WorldV1,access:Stateme
    (SELECT digest FROM payroll_run_milestones m WHERE m.run_id=r.id AND m.kind='sealed') AS seal,
    (SELECT digest FROM payroll_run_milestones m WHERE m.run_id=r.id AND m.kind='completed') AS completed
    FROM payroll_runs r WHERE r.generation=? AND r.season=? AND r.day=? ORDER BY r.club_key`).bind(...scope),
-  db.prepare(`SELECT p.run_id,p.id,p.claim_id,p.planned_arc,p.paid_arc,p.reversed,c.outstanding_arc
+  db.prepare(`SELECT p.run_id,p.id,p.claim_id,p.planned_arc AS planned_cc,p.paid_arc AS paid_cc,p.reversed,c.outstanding_arc AS outstanding_cc
    FROM payroll_allocation_paid p JOIN payroll_claim_outstanding c ON c.id=p.claim_id JOIN payroll_runs r ON r.id=p.run_id
    WHERE r.generation=? AND r.season=? AND r.day=? ORDER BY p.id`).bind(...scope),
   db.prepare(`SELECT a.run_id,t.id,t.business_key,t.request_hash,p.allocation_id FROM payroll_payment_receipts p
@@ -272,14 +272,14 @@ async function reconcilePayrollEvidence(db:Database,world:WorldV1,access:Stateme
   const sourceHash=await canonicalHash({contracts:contractsByClub.get(club)??[],mandates:mandatesByClub.get(club)??[]});
   if(sourceHash!==run.source_hash)return fail('payroll_source_mismatch');
   const rows=allocResult.results.filter(x=>x.run_id===id) as unknown as ReceiptRow[];
-  const allocations=rows.map(x=>[x.id,x.claim_id,x.planned_arc]);
+  const allocations=rows.map(x=>[x.id,x.claim_id,x.planned_cc]);
   if(run.seal!==await canonicalHash({sourceHash:run.source_hash,allocations}))return fail('payroll_plan_mismatch');
-  if(rows.some(x=>x.reversed!==0||![x.planned_arc,x.paid_arc,x.outstanding_arc].every(Number.isSafeInteger)||x.paid_arc<0||x.paid_arc>x.planned_arc||x.outstanding_arc<0))return fail('payroll_receipt_mismatch');
-  const planned=rows.reduce((n,x)=>n+x.planned_arc,0),paid=rows.reduce((n,x)=>n+x.paid_arc,0),
-   outstanding=rows.reduce((n,x)=>n+x.outstanding_arc,0),pending=planned-paid,arrears=outstanding-pending;
+  if(rows.some(x=>x.reversed!==0||![x.planned_cc,x.paid_cc,x.outstanding_cc].every(Number.isSafeInteger)||x.paid_cc<0||x.paid_cc>x.planned_cc||x.outstanding_cc<0))return fail('payroll_receipt_mismatch');
+  const planned=rows.reduce((n,x)=>n+x.planned_cc,0),paid=rows.reduce((n,x)=>n+x.paid_cc,0),
+   outstanding=rows.reduce((n,x)=>n+x.outstanding_cc,0),pending=planned-paid,arrears=outstanding-pending;
   if(arrears<0||![planned,paid,outstanding,pending,arrears].every(Number.isSafeInteger))return fail('payroll_total_invalid');
   const receipts=txResult.results.filter(x=>x.run_id===id).map(({run_id,...receipt})=>receipt);
-  const hash=await canonicalHash({runId:id,seal:run.seal,plannedArc:planned,paidArc:paid,arrearsArc:arrears,receipts});
+  const hash=await canonicalHash(payrollCompletionV1({runId:id,seal:run.seal,plannedCc:planned,paidCc:paid,arrearsCc:arrears,receipts}));
   if(run.completed!==null){
    if(run.completed!==hash||pending!==0)return fail('payroll_completion_mismatch');
    completedClubs.push(club);receiptHashes.push(hash);
