@@ -1497,6 +1497,10 @@
       cleanup(()=>stats.destroy());
       on(window,'fa:competition-context-change',event=>stats.update(event.detail));
       on(window,'fa:competition-route-change',()=>stats.update(window.faCompetitionContext));
+      on(window,'fa:competition-season-read-state',stats.refreshPresentation);
+      on(window,'fa:source-change',stats.refreshPresentation);
+      const unsubscribeStatsWorld=window.faWorldState?.subscribe?.(stats.refreshPresentation);
+      if(typeof unsubscribeStatsWorld==='function')cleanup(unsubscribeStatsWorld);
     }
     {
       try{
