@@ -28,8 +28,8 @@ test('ARCH-CLEAN-02 security: approved hosting routes include exactly two Player
    source:'/profile/:username([A-Za-z0-9_]{3,24})',destination:'/profile/_shared/index.html'
   }]);
   assert.deepEqual(hosting.rewrites[0],{source:'/matches/:id([1-9][0-9]*)',destination:'/matches/_shared/index.html'});
-  assert.equal(hosting.redirects.filter(route=>route.source.startsWith('/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset)')).length,2);
-  assert.equal(hosting.rewrites.filter(route=>route.source==='/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset)').length,1);
+  assert.equal(hosting.redirects.filter(route=>route.source.startsWith('/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|matches)')).length,2);
+  assert.equal(hosting.rewrites.filter(route=>route.source==='/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|matches)').length,1);
   assert.equal(hosting.rewrites.some(r=>r.destination.includes('/app/')),false);
 });
 

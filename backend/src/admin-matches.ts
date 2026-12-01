@@ -82,10 +82,10 @@ async function finish(db:Database,world:WorldV1,reader:AdminMatchReader){
  WHERE w.id=1 AND a.id=? AND o.id=? AND s.token_digest=? AND s.csrf_digest=?
  AND a.status='active' AND a.email_verified_at IS NOT NULL AND o.enabled=1 AND o.email_normalized=a.email_normalized
  AND s.credential_version=a.credential_version AND s.created_at>0 AND s.last_seen_at>=s.created_at
- AND s.last_seen_at>? AND s.expires_at>? AND s.expires_at<=s.created_at+2592000
+ AND s.last_seen_at>? AND s.last_seen_at<=? AND s.expires_at>? AND s.expires_at<=s.created_at+2592000
  AND EXISTS(SELECT 1 FROM account_permissions p WHERE p.account_id=a.id AND p.permission='admin.access')
  AND EXISTS(SELECT 1 FROM account_permissions p WHERE p.account_id=a.id AND p.permission='admin.world.read')`)
- .bind(reader.actorId,reader.legacyId,reader.sessionDigest,reader.csrfDigest,reader.now-7*86400,reader.now)
+ .bind(reader.actorId,reader.legacyId,reader.sessionDigest,reader.csrfDigest,reader.now-7*86400,reader.now,reader.now)
  .first<{generation:string;revision:number;season_number:number;day:number;phase:string}>();
  if(!row)throw new ApiError(403,'permission_denied');
  if(row.generation!==world.generation||row.revision!==world.revision||row.season_number!==world.seasonNumber||
@@ -93,6 +93,12 @@ async function finish(db:Database,world:WorldV1,reader:AdminMatchReader){
 }
 export async function readAdminMatches(db:Database,query:URLSearchParams,reader:AdminMatchReader){
  const world=await readWorld(db),filter=parseAdminMatchFilter(query,world);
+ try{return await readAdminMatchesPage(db,world,filter,reader)}catch(error){
+  if(error instanceof ApiError&&[401,403,409].includes(error.status))throw error;
+  return invalid();
+ }
+}
+async function readAdminMatchesPage(db:Database,world:WorldV1,filter:ReturnType<typeof parseAdminMatchFilter>,reader:AdminMatchReader){
  const {candidates,nextCursor}=await readAdminMatchCandidates(db,world,filter);
  const rows=[];
  if(candidates.length){
