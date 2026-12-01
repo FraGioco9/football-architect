@@ -89,3 +89,22 @@ independent document that might load its detached shell images. Active local
 Debug is explicitly excluded from the pilot to preserve its protected
 page-specific bootstraps; local role preview is independent and can exercise
 the persistent club/crest DOM when available. No change to fixture authority.
+
+## Clubs directory increment
+
+The existing two-route pilot passed the actual WebKit shared-shell browser suite
+on head 612b606a8886614d1e04e40a9a758db7fd0ba8df (job 142320747325, mobile
+and desktop with local club context, identical DOM and history; no duplicate
+World/permissions reads). Browser aggregate and FE-02 were also successful.
+The specific shared-shell check was not run by the Chromium core lane, so it
+is explicitly registered there now. This does not claim a new-head PASS.
+
+Clubs directory joins the explicit public allowlist. Its controller owns its
+identity read, observers, menu document listeners and route-local event
+listeners, with cancellation and active route guards. The fetched inline
+placeholder marker is removed (not executed); the controller performs the
+same localization before reading the existing canonical identity projection.
+Dependencies are loaded on demand, while native cold loading stays unchanged.
+Browser regression covers link activation, filters, Back and DOM identity.
+Competition directory, detail and Players remain native until separately
+adapted. Recheck #894/#896 overlap when integrating. No generated HTML edits.

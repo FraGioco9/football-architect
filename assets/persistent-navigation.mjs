@@ -1,6 +1,6 @@
 // NAV-PERSIST-01: navigation primitives and bounded public browser pilot.
-// Installation is explicitly requested only by Dashboard and Transfers.
-const pilotPaths = new Set(['/dashboard', '/transfers']);
+// Installation is explicitly requested by supported page controllers.
+const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs']);
 
 // Only explicitly registered, canonical, same-origin public routes are eligible.
 // Query/hash-only navigation belongs to the existing page controller.
@@ -72,14 +72,17 @@ export function createNavigationCoordinator({adapters, commit, fallback}) {
 }
 
 // Browser pilot: preserve shell and main identity, never evaluate downloaded
-// scripts. Only the two explicitly supported page families are registered.
+// scripts. Only explicitly supported page families are registered.
 const pilot = Object.freeze({
   '/dashboard': Object.freeze({id:'app-dashboard',selector:'.fa-dashboard-overview',
     css:'/assets/dashboard-overview.css',script:'/assets/dashboard-overview.mjs',
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/transfers': Object.freeze({id:'app-transfers',selector:'.fa-transfers',
     css:'/assets/transfers-page.css',script:'/assets/transfers-page.mjs',
-    ids:['app-dashboard','app-calendar','app-settings','app-transfers']})
+    ids:['app-dashboard','app-calendar','app-settings','app-transfers']}),
+  '/clubs': Object.freeze({id:'app-divisions',selector:'#nav01-clubs',
+    css:'/assets/clubs-directory.css',script:'/assets/clubs-directory.js',classic:true,
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']})
 });
 const sharedHidden = new Set(['app-calendar','app-settings']);
 const shellMarkers = ['data-role-navigation-bootstrap','data-nav01-bootstrap'];
@@ -124,7 +127,7 @@ function readPage(doc, html, url) {
   const spec=pilot[url.pathname],incoming=template.content;
   if(!spec||!incoming.querySelector('.fa-career-shell')||
      !incoming.querySelector('#shell-sidebar')||!incoming.querySelector('.fa-shell-topbar')||
-     !incoming.querySelector('script[type="module"][src="'+spec.script+'"]')||
+     !incoming.querySelector('script'+(spec.classic?'':'[type="module"]')+'[src="'+spec.script+'"]')||
      !incoming.querySelector('link[rel="stylesheet"][href="'+spec.css+'"]'))
     throw Error('Incompatible page document');
   for(const marker of shellMarkers){
@@ -139,6 +142,15 @@ function readPage(doc, html, url) {
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
+    if(spec.classic&&node.id===spec.id){
+      // The directory's canonical inline script only localizes its search
+      // placeholder. Its mount function now does that synchronously.
+      // Remove this exact marker; never evaluate downloaded scripts.
+      const scripts=[...node.querySelectorAll('script')];
+      if(scripts.length!==1||!scripts[0].hasAttribute('data-nav01-search-first-paint')||
+         scripts[0].attributes.length!==1)throw Error('Unexpected directory bootstrap');
+      scripts[0].remove();
+    }
     safeSection(node,spec,url.origin);
     return {id:node.id,node:doc.importNode(node,true)};
   });
@@ -181,7 +193,16 @@ async function installBrowserPilot(win,doc){
      typeof win.faAppRenderView!=='function'||typeof win.faSidebarPaint!=='function'||
      !shellMarkers.every(marker=>doc.querySelector('script['+marker+']')))return false;
   const [dashboard,transfers]=await Promise.all([import('./dashboard-overview.mjs'),import('./transfers-page.mjs')]);
-  const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers]]);
+  async function prepareClubs(){
+    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.faBindCompetitionMenu)await import('./competition-tabs.js');
+    if(!win.faMountClubsDirectory)await import('./clubs-directory.js');
+    if(typeof win.faMountClubsDirectory!=='function'||typeof win.faBindCompetitionMenu!=='function'||!win.faRoutesRegistry)
+      throw Error('Unavailable club directory adapter');
+  }
+  const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
+    ['/clubs',root=>win.faMountClubsDirectory(root)]]);
+  if(displayed==='/clubs')await prepareClubs();
   if(win.location.pathname!==displayed||[...mounts.values()].some(fn=>typeof fn!=='function'))return false;
   mainSections(main,pilot[displayed]);
   let dispose=mounts.get(displayed)(main.querySelector(pilot[displayed].selector));
@@ -217,6 +238,7 @@ async function installBrowserPilot(win,doc){
       const html=await response.text();
       if(controller.signal.aborted||html.length>2000000)throw Error('Unavailable page payload');
       const prepared=readPage(doc,html,url);
+      if(url.pathname==='/clubs')await prepareClubs();
       await ensureStyle(doc,prepared.spec.css,controller.signal);
       if(controller.signal.aborted)throw Error('Navigation aborted');
       return prepared;
@@ -249,7 +271,7 @@ async function installBrowserPilot(win,doc){
     doc.querySelector('meta[name="description"]')?.setAttribute('content',prepared.description);
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=displayed==='/dashboard'?sidebar.querySelector('#app-nav-dashboard'):sidebar.querySelector('[data-shell-word="transfers"]');
+    const selected=sidebar.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]' })[displayed]);
     if(!selected)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);

@@ -123,11 +123,11 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    });
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
-      !!document.querySelector(path==='/dashboard'?'.fa-dashboard-overview':'#app-transfers:not([hidden])'),path);
+      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path);
-    const active=path==='/dashboard'?'#app-nav-dashboard':'[data-shell-word="transfers"]';
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
@@ -140,6 +140,23 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.goForward({waitUntil:'commit',timeout:30000});
    await assertPersistent('/transfers');
    await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/dashboard');
+   // Directory lifecycle: load canonical identities, search, leave and return.
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('[data-nav01-clubs]').click();
+   await assertPersistent('/clubs');
+   await page.locator('#nav01-clubs .nav01-card').first().waitFor({state:'attached'});
+   const clubSearch=page.locator('#nav01-clubs input').first();
+   await clubSearch.fill('Torino');
+   await page.waitForFunction(()=>new URLSearchParams(location.search).get('q')==='Torino');
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('[data-shell-word="transfers"]').click();
+   await assertPersistent('/transfers');
+   await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/clubs');
+   await page.waitForFunction(()=>document.querySelector('#nav01-clubs input')?.value==='Torino');
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');
