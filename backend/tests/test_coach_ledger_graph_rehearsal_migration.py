@@ -262,6 +262,12 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
             ddl = header + 'PRAGMA defer_foreign_keys=ON;\n' + ''.join(
                 statement.rstrip(';') + ';\n' for statement in statements)
             digest = hashlib.sha256(ddl.encode('utf-8')).hexdigest()
+            # Pin the exact SQL recovered from the successful 106b1bc CI log.
+            pinned = (ROOT / 'tests' / 'fixtures' / 'coach-ledger-check-only.sql').read_bytes()
+            self.assertEqual(hashlib.sha256(pinned).hexdigest(),
+                             '30e71b4f6d1d6c77890e9b0950981a35f3cda6f026694fd38024d6b60fa16941')
+            self.assertEqual(pinned, ddl.encode('utf-8'))
+            ddl = pinned.decode('utf-8')
             for db in (empty, populated):
                 db.executescript('BEGIN IMMEDIATE;\n' + ddl)
                 self.assertTrue(db.in_transaction)
