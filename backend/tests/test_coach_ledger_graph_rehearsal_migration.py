@@ -263,7 +263,7 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                 statement.rstrip(';') + ';\n' for statement in statements)
             digest = hashlib.sha256(ddl.encode('utf-8')).hexdigest()
             # Pin the exact SQL recovered from the successful 106b1bc CI log.
-            pinned = (ROOT / 'tests' / 'fixtures' / 'coach-ledger-check-only.sql').read_bytes()
+            pinned = (ROOT / 'migrations' / '0054_coach_ledger_purposes.sql').read_bytes()
             self.assertEqual(hashlib.sha256(pinned).hexdigest(),
                              '30e71b4f6d1d6c77890e9b0950981a35f3cda6f026694fd38024d6b60fa16941')
             self.assertEqual(pinned, ddl.encode('utf-8'))

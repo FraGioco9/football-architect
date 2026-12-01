@@ -59,7 +59,15 @@ it('requires the exact deferred journal receipt pair at D1 batch commit',async()
 
 it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()=>{
  const binding=env as any,db=binding.DB as Database;
- await applyD1Migrations(db,binding.TEST_MIGRATIONS);
+ // Seed history on the previous schema; then exercise the actual migration
+ // runner on populated D1 instead of replaying the graph on a widened schema.
+ const migrations=binding.TEST_MIGRATIONS as {name:string;queries:string[]}[];
+ const target='0054_coach_ledger_purposes.sql';
+ const index=migrations.findIndex(m=>m.name===target);
+ expect(index).toBe(53);
+ const forward=migrations.slice(index,index+1);
+ expect(forward).toHaveLength(1);
+ await applyD1Migrations(db,migrations.slice(0,index));
  const statements=binding.COACH_GRAPH_PROBE_SQL as string[];
  expect(statements).toHaveLength(167);
  expect(statements[0].trim()).toBe('PRAGMA defer_foreign_keys=ON;');
@@ -139,7 +147,7 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  await expect(db.batch([...prepared(),economicAssert(db,'SELECT 1 WHERE 0')])).rejects.toThrow();
  expect(await snapshot()).toEqual(before);
  expect(await schema()).toEqual(schemaBefore);
- await db.batch(prepared());
+ await applyD1Migrations(db,forward);
  expect(await snapshot()).toEqual(before);
  expect(await reconcileEconomy(db,guards.access)).toEqual(audit);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
