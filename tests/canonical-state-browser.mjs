@@ -370,7 +370,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesUnpublishedFirstSeason'&&
      document.getElementById('app-fixtures-toolbar')?.hidden===true);
    assert.equal(await page.locator('#app-fixtures-empty').textContent(),'The fixture schedule has not been published yet.');
-   // S0-08: Overview/Teams each show one message, with subviews preserved.
+   // S0-08/S0-09: all three subviews show one message, with navigation preserved.
    await page.locator('#competition-tab-stats').click();
    const compactStats=page.locator('#fa-dev-stats .fa-dev-stats-preseason');
    await compactStats.waitFor({state:'visible'});
@@ -381,7 +381,9 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await compactStats.waitFor({state:'visible'});
    assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-team-card').count(),0);
    await page.locator('#fa-dev-stats [data-stats-view="players"]').click();
-   assert.equal(await compactStats.count(),0,'Players is a separate intervention');
+   await compactStats.waitFor({state:'visible'});
+   assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
+   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-leader-card').count(),0,'no empty player leaderboard cards before kickoff');
    await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
    await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
@@ -408,6 +410,10 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.locator('#fa-dev-stats .fa-dev-stats-card').first().waitFor({state:'visible'});
    assert.equal(await compactStats.count(),0,'active season uses ordinary statistics presentation');
    assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-card').count(),3);
+   await page.locator('#fa-dev-stats [data-stats-view="players"]').click();
+   assert.equal(await compactStats.count(),0);
+   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-leader-card').count(),8,'normal player metric cards return after kickoff');
+   await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
    await page.locator('#competition-tab-rewards').click();
    offline=true;
    await page.reload({waitUntil:'networkidle'});

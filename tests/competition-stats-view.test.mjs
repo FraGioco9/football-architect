@@ -556,7 +556,7 @@ test('COMP-STATS-643: unavailable and low-coverage metrics always show the same 
  assert.match(css,/\.fa-dev-stats-leader-card>\.fa-dev-stats-empty\{[^}]*height:calc\(var\(--fa-stats-row-height\)\*5\);min-height:0;box-sizing:border-box/);
 });
 
-test('S0-08: compact only confirmed inaugural Overview and Teams, not Players or other states',()=>{
+test('S0-08/S0-09: compact all Stats subviews only in confirmed inaugural pre-season',()=>{
  for(const id of ['IT-1','int-1','int-2']){
   const r=fixture(),c=context(id),mounted=r.api.mount(r.panel,c);
   let snapshot={source:'authoritative',worldStatus:'ready',world:{seasonNumber:0,day:0,phase:'unstarted'}};
@@ -570,7 +570,8 @@ test('S0-08: compact only confirmed inaugural Overview and Teams, not Players or
   assert.equal(compact()[0].textContent,'Statistics will be available once matches have been played.');
   assert.equal(buttons(r).length,3);assert.equal(byClass(r,'fa-dev-stats-card').length,0);
   buttons(r)[1].emit('click');assert.equal(compact().length,1);assert.equal(byClass(r,'fa-dev-stats-team-card').length,0);
-  buttons(r)[2].emit('click');assert.equal(compact().length,0);assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
+  buttons(r)[2].emit('click');assert.equal(compact().length,1);assert.equal(byClass(r,'fa-dev-stats-leader-card').length,0);
+  assert.equal(compact()[0].textContent,'Statistics will be available once matches have been played.');
   buttons(r)[1].emit('click');
   snapshot={...snapshot,world:{seasonNumber:1,day:0,phase:'preparing'}};
   mounted.refreshPresentation();assert.equal(compact().length,1);
@@ -587,6 +588,8 @@ test('S0-08: compact only confirmed inaugural Overview and Teams, not Players or
   mounted.refreshPresentation();assert.equal(compact().length,0);
   const ready=supplied(id,id==='IT-1'?16:24);ready.revision=3;mounted.update(ready);
   assert.equal(byClass(r,'fa-dev-stats-top').length,7);
+  buttons(r)[2].emit('click');assert.equal(compact().length,0);assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
+  assert.ok(byClass(r,'fa-dev-stats-empty').every(n=>n.textContent==='No players'));
   buttons(r)[0].emit('click');assert.equal(byClass(r,'app-competition-stat-value').length,3);
   mounted.destroy();
  }

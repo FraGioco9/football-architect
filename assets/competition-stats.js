@@ -211,7 +211,7 @@
    header.append(title,close);const all=create('ol',undefined,'fa-dev-stats-top');records.forEach((record,i)=>all.append(row(record,ranks[i],key,player)));current.append(header,all);
    window.dispatchEvent(new Event('fa:stats-dialog-open'));document.body.append(current);current.showModal();sync();close.focus();
   }
-  // S0-08: collapse only confirmed inaugural pre-season empty content.
+  // S0-08/S0-09: collapse only confirmed inaugural pre-season empty content.
   // An absent or failed season read alone is not evidence of no matches.
   function beforeFirstMatches(){
    const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.faCompetitionSeasonReadState,data=context?.seasonData;
@@ -227,7 +227,7 @@
   function render(){
    if(destroyed)return;
    panel.dataset.faStatsSelectedView=view;
-   const compactPreseason=view!=='players'&&beforeFirstMatches();
+   const compactPreseason=beforeFirstMatches();
    const presentation=JSON.stringify([view,invalid,stats,compactPreseason,view==='overview'?document.documentElement.lang:null]);
    if(previousPresentation===presentation&&content.firstElementChild){sync();return;}
    previousPresentation=presentation;
