@@ -3,6 +3,20 @@
  'use strict';
  const model=window.faClubModel,host=document.getElementById('club-page');
  let rosterMenuEvents=null,rosterStatTip=null,rosterStatActive=null;
+ // Keep only ordered public IDs, scoped to club and selected sort.
+ const rosterSortMemory=new Map();
+ const rosterOrderKey=params=>selected.countryId+'-'+selected.clubId+':'+params.get('sort')+':'+(params.get('order')||(['name','nationality','positions','foot'].includes(params.get('sort'))?'asc':'desc'));
+ const retainedRosterOrder=()=>{
+  const params=new URLSearchParams(location.search);
+  return params.get('sort')?rosterSortMemory.get(rosterOrderKey(params)):null;
+ };
+ const rememberRosterOrder=()=>{
+  const params=new URLSearchParams(location.search),key=params.get('sort');
+  const panel=host.querySelector(':scope > .club-roster[aria-busy=false]');
+  if(!panel||!key||!model.rosterSortKeys(model.rosterView(params)).includes(key))return;
+  const ids=[...panel.querySelectorAll('tbody .club-roster-player-link')].map(link=>Number(link.getAttribute('href')?.match(/\/players\/(\d+)$/)?.[1]));
+  if(ids.length&&ids.every(id=>Number.isSafeInteger(id)&&id>0))rosterSortMemory.set(rosterOrderKey(params),ids);
+ };
  let selected=model.route(location.pathname),competitionSnapshot={source:'loading'},historySnapshot={source:'loading'},rosterSnapshot={source:'loading'};
  let refreshClubHistory=()=>{},refreshClubOverview=()=>{},refreshClubRoster=()=>{},fixturesController=null;
  const language=()=>Object.hasOwn(model.copies,document.documentElement.lang)?document.documentElement.lang:'en';
@@ -237,10 +251,11 @@
    const tableScroll=panel.querySelector('.club-roster-table-scroll')?.scrollLeft;
    const staging=document.createElement('div');
    const lang=language();
-   staging.innerHTML=model.renderRoster(selected.countryId+'-'+selected.clubId,lang,model.copies[lang],rosterSnapshot,location.search);
+   staging.innerHTML=model.renderRoster(selected.countryId+'-'+selected.clubId,lang,model.copies[lang],rosterSnapshot,location.search,retainedRosterOrder());
    const replacement=staging.firstElementChild;
    for(const link of replacement.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
    panel.replaceWith(replacement);
+   rememberRosterOrder();
    const tableWrap=replacement.querySelector('.club-roster-table-scroll');
    if(tableWrap&&Number.isFinite(tableScroll))tableWrap.scrollLeft=tableScroll;
    bindRosterControls(tabScroll);
@@ -264,7 +279,7 @@
    const retainedFixtures=selected.view==='fixtures'?host.querySelector(':scope > .club-fixtures'):null;
    const staging=document.createElement('div');
    staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason());
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder());
    const stagedHeader=staging.querySelector('.club-header'),stagedTabs=staging.querySelector('.club-tabs');
    let header=host.querySelector(':scope > .club-header'),tabs=previousTabs;
    if(header&&stagedHeader){
@@ -312,6 +327,7 @@
    if(Number.isFinite(historyTableScroll)){const tableWrap=host.querySelector('.club-history-table-wrap');if(tableWrap)tableWrap.scrollLeft=historyTableScroll;}
    if(Number.isFinite(rosterTableScroll)){const rosterWrap=host.querySelector('.club-roster-table-scroll');if(rosterWrap)rosterWrap.scrollLeft=rosterTableScroll;}
    bindRosterControls(rosterTabScrollLeft);
+   if(selected.view==='roster')rememberRosterOrder();
    syncHistoryRows();
    const historyAnchor=/^#club-history-season-([1-9][0-9]*)$/.exec(location.hash);
    if(selected.view==='history'&&historyAnchor&&['authoritative','dev'].includes(historySnapshot.source)){
