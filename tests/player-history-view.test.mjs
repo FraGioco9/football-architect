@@ -112,7 +112,7 @@ test('#579 failed or missing profile settles History without a contracts request
    querySelector(selector){return {'[data-player-contract-rows]':rows,'[data-player-contract-note]':note}[selector];},
    setAttribute(key,value){this[key]=value;}
   };
-  runInNewContext(ensure+';ensurePlayerHistory()',{preview:false,historyHost:host,id:42,player:null,state});
+  runInNewContext(ensure+';ensurePlayerHistory()',{preview:false,historyHost:host,id:42,player:null,state,active:()=>true});
   assert.equal(rows.cleared,true);
   assert.equal(host['aria-busy'],'false');
   assert.equal(note.hidden,true);

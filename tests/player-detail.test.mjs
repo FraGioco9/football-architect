@@ -250,7 +250,7 @@ test('#555 default player Overview is a clean URL across initial load, tabs, leg
   const preview=current.pathname==='/admin/players/preview/player';
   const requested=new URLSearchParams(current.search).get('view');
   const view=requested==='info'?'info':(!preview&&requested==='stats'?'stats':'overview');
-  const context={preview,view,URL,URLSearchParams,location,history,views:[],render:()=>{},
+  const context={preview,view,URL,URLSearchParams,location,history,views:[],render:()=>{},active:()=>true,signal:undefined,
    window:{addEventListener:(name,fn)=>{listeners[name]=fn;}}};
   const api=runInNewContext(script.slice(begin,end)+'\n({setView,normalizeViewUrl,currentView:()=>view})',context);
   return {api,actions,listeners,path:()=>current.pathname+current.search+current.hash,
@@ -961,7 +961,7 @@ test('#822 mobile Contract uses fixed breakpoint for all canonical compact club 
  assert.match(js,/link\.setAttribute\('aria-label',contractClubName\(entry,c\.clubKey,false\)\)/);
  assert.match(js,/app-players-nationality-tooltip app-player-stats-tooltip/);
  assert.match(js,/trigger\.dataset\.contractTime/);
- assert.match(js,/contractMedia\.addEventListener\('change',renderContract\)/);
+ assert.match(js,/contractMedia\.addEventListener\('change',renderContract,\{signal\}\)/);
  assert.match(css,/\.app-player-detail-contract \.app-player-detail-info-line dt,\.app-player-detail-contract \.app-player-detail-info-line dd\{min-width:0;white-space:nowrap\}/);
  assert.match(css,/\.app-player-contract-text,\.app-player-contract-date-trigger\{[^}]*white-space:nowrap/);
  assert.match(css,/\.app-player-contract-grid>\.app-panel\{padding-inline:12px\}/);

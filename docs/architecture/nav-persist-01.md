@@ -295,3 +295,15 @@ responses cannot render or restart reads after disposal. The parent still uses
 native navigation; its exact-path mount, public request cancellation and the
 parser-time tab scroll bootstrap must be reconciled before enabling Player
 Detail in the persistent router. Existing sporting and Admin behavior unchanged.
+
+## Player Detail parent lifetime preparation
+
+The public detail controller now has an idempotent explicit mount with a
+captured exact pathname, one public fetch AbortSignal, stale import/response
+fences, and disposal of language observer, media/global listeners, portrait
+callbacks and contract tooltip. It disposes all three subview controllers.
+Protected preview still uses ordinary initial mount and live session/draft
+checks; the exposed public mount cannot enable preview. Dynamic routing stays
+native until the parser-time tabs bootstrap has a compatible lifetime and
+first-paint restore path, and Matches row click/keyboard activation is adapted.
+No generated HTML, API or sporting changes in this candidate.
