@@ -931,3 +931,6 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
 /* S0-25: keep picker nodes mounted for stable bindings, but hide empty preseason controls and list. */
 .club-fixtures :is(.club-fixtures-controls,.club-fixtures-list)[hidden]{display:none!important}
 .club-fixtures-notice{text-align:center;padding:16px 0}
+
+/* S0-27: one notice replaces empty inaugural Season record grids. */
+.club-records-preseason{text-align:center;padding:16px 0}

@@ -97,6 +97,15 @@
    '<button type="button" data-record-scope="'+id+'" aria-pressed="'+(scope===id)+'">'+label(key)+'</button>'
   ).join('')+'</div>';
   const loading=!valid&&!unavailable;
+  // S0-27: collapse only the verified inaugural Season record presentation.
+  const world=historySnapshot?.world;
+  const compactSeason=scope==='season'&&valid&&historySnapshot.coverage==='empty'&&
+   (world.seasonNumber===0&&world.day===0&&world.phase==='unstarted'||
+    world.seasonNumber===1&&['preparing','active'].includes(world.phase))&&
+   historySnapshot.seasons.every(s=>Array.isArray(s.memberships)&&s.memberships.every(m=>m.stats?.played===0))&&
+   historySnapshot.seasons.every(s=>!s.matches?.length&&!s.players?.some(p=>p.appearances>0));
+  if(compactSeason)return '<section class="club-records" data-record-period="'+scope+'" aria-busy="false">'+controls+
+   '<p class="club-records-note club-records-preseason" role="status">'+escape(w.noMatches)+'</p></section>';
   const data=select(valid?historySnapshot.seasons:[],scope);
   const note=valid&&historySnapshot.coverage==='empty'?w.noMatches:'';
   const historyHref=season=>selected.base+'/history#club-history-season-'+season;
