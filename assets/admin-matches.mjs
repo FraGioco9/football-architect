@@ -178,7 +178,7 @@ function mount(){
  refresh.addEventListener('click',()=>{
   if(busy||Date.now()<manualUntil)return;
   manualUntil=Date.now()+refreshCooldown;
-  clearTimeout(manualTimer);manualTimer=setTimeout(()=>{manualTimer=null;manualUntil=0;paintControls()},refreshCooldown);
+  clearTimeout(manualTimer);manualTimer=setTimeout(()=>{manualTimer=null;paintControls()},refreshCooldown);
   void load(true);
  });
  prev.addEventListener('click',()=>{if(position>0&&!busy){position--;void load()}});
