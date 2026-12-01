@@ -22,6 +22,7 @@
     "backend/tests/admin-domestic-stage-runtime.test.ts": "backend-runtime",
     "backend/tests/admin-end-season-policy.test.mts": "backend-contract",
     "backend/tests/admin-inspection-runtime.test.ts": "backend-runtime",
+    "backend/tests/admin-matches-inventory.test.ts": "backend-contract",
     "backend/tests/admin-operator-migration-runtime.test.ts": "backend-runtime",
     "backend/tests/admin-signed-contract-inspection-runtime.test.ts": "backend-runtime",
     "backend/tests/approved-season-one-runtime.test.ts": "backend-runtime",
