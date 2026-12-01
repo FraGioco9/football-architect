@@ -1311,6 +1311,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    assert.ok(turnRequests>0,'direction requests reached native movement');
    assert.equal(contactDiagnostic.samples,300);
    assert.deepEqual(turnStages.map(s=>s.ticks),[180,120]);
+   assert.ok(turnStages.every(s=>s.appliedTouches>0),'both requested turns require an independently verified physical carry action');
+   assert.ok(turnStages.every(s=>s.peakGapM<=1.35),'stay inside witnessed recovery envelope');
    console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
   }finally{lab.dispose();}
  }
@@ -1542,9 +1544,9 @@ test('#893 cumulative observation counts real consecutive ticks and never invent
  assert.throws(()=>accumulateExplicitCarryMovement(third,{...base,tick:4,actorId:'away-10'}));
 });
 
-test('#893 compares actual mirrored pre-turn movement and shoe trajectories tick by tick',{timeout:120000},async()=>{
+test('#893 certifies pre-turn rotation and audits all three mirrored Carry movement trajectories',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
- function capture(shotSide){
+ function capture(shotSide,exercise){
   const id=shotSide+'-10';
   const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,
    ...resolveInlineActionLabOptions('carry-solo')});
@@ -1569,13 +1571,14 @@ test('#893 compares actual mirrored pre-turn movement and shoe trajectories tick
      solverBallVelocity:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null};
    }
    frames.push(read(lab.snapshot()));
-   for(let i=0;i<120;i++)frames.push(read(lab.step(carryTurnLabIntent(shotSide,i))));
+   for(let i=0;i<exercise.durationTicks;i++)frames.push(read(lab.step(carryMovementLabIntent(exercise.id,shotSide,i))));
    return frames;
   }finally{lab.dispose();}
  }
- const home=capture('home'),away=capture('away');
- assert.deepEqual(capture('home'),home,'same-side reset must reproduce the evidence exactly');
- assert.equal(home.length,121);assert.equal(away.length,121);
+ for(const exercise of CARRY_MOVEMENT_LABS){
+ const home=capture('home',exercise),away=capture('away',exercise);
+ if(exercise.id==='turn')assert.deepEqual(capture('home',exercise),home,'same-side reset must reproduce the evidence exactly');
+ assert.equal(home.length,exercise.durationTicks+1);assert.equal(away.length,home.length);
  const delta=(a,b,reflectY)=>Math.hypot(a.x+b.x,a.y+reflectY*b.y,(a.z??0)-(b.z??0));
  const facing=(a,b,reflectY)=>Math.hypot(Math.cos(a)+Math.cos(b),Math.sin(a)+reflectY*Math.sin(b));
  for(const y of [1,-1]){
@@ -1591,8 +1594,9 @@ test('#893 compares actual mirrored pre-turn movement and shoe trajectories tick
   assert.ok(delta(hFirst.trace.before[foot],aFirst.trace.before[foot],1)<1e-6,
    'same anatomical shoe has rotated initial geometry');
  for(const [name,y] of [['rotation-180',1],['reflection-x',-1]]){
-  const first={},eps=.001,footMap=foot=>y===1?foot:foot==='left'?'right':'left';
+  const first={},maxDelta={},eps=.001,footMap=foot=>y===1?foot:foot==='left'?'right':'left';
   const remember=(key,value,h,a,threshold=eps)=>{
+   maxDelta[key]=Math.max(maxDelta[key]??0,value);
    if(value>threshold&&first[key]===undefined)first[key]={tick:h.tick,delta:value,home:h,away:a};
   };
   for(let i=0;i<home.length;i++){
@@ -1603,6 +1607,10 @@ test('#893 compares actual mirrored pre-turn movement and shoe trajectories tick
    remember('ballPosition',delta(h.ball.position,a.ball.position,y),h,a);
    remember('ballVelocity',delta(h.ball.velocity,a.ball.velocity,y),h,a);
    if(h.target&&a.target)remember('movementTarget',delta(h.target,a.target,y),h,a);
+   remember('targetPresence',!!h.target===!!a.target?0:1,h,a);
+   remember('tracePresence',!!h.trace===!!a.trace?0:1,h,a);
+   remember('cycleStage',h.stage===a.stage?0:1,h,a);
+   remember('strikeReady',h.ready===a.ready?0:1,h,a);
    if(h.trace&&a.trace){
     for(const phase of ['before','after'])for(const foot of ['left','right'])
      remember('shoe-'+phase+'-'+foot,delta(h.trace[phase][foot],a.trace[phase][footMap(foot)],y),h,a);
@@ -1615,8 +1623,20 @@ test('#893 compares actual mirrored pre-turn movement and shoe trajectories tick
     remember(event,JSON.stringify([...h[event]].sort())===JSON.stringify(a[event].map(footMap).sort())?0:1,h,a);
    remember('carryImpulse',h.applied===a.applied?0:1,h,a);
   }
-  console.log('ME-893 SYMMETRY OBSERVATION '+JSON.stringify({name,eps,first,
+  const appliedHome=home.filter(f=>f.applied).map(f=>f.tick);
+  const appliedAway=away.filter(f=>f.applied).map(f=>f.tick);
+  console.log('ME-893 SYMMETRY OBSERVATION '+JSON.stringify({exercise:exercise.id,name,eps,maxDelta,
+   first:Object.fromEntries(Object.entries(first).map(([k,v])=>[k,{tick:v.tick,delta:v.delta}])),
    firstHomeStart:home.find(f=>f.started.length)?.tick??null,
-   firstAwayStart:away.find(f=>f.started.length)?.tick??null}));
+   firstAwayStart:away.find(f=>f.started.length)?.tick??null,appliedHome,appliedAway}));
+  if(name==='rotation-180'){
+   if(exercise.id==='turn'){
+    assert.deepEqual(Object.keys(first).filter(k=>first[k].tick<=120),[],
+     'certified first 120 ticks must remain rotationally equivalent');
+   }
+   assert.equal(appliedHome.length,appliedAway.length,'verified carry count must remain symmetric');
+   assert.ok(appliedHome.length>0);
+  }
+ }
  }
 });
