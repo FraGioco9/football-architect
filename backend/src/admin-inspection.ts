@@ -3,7 +3,7 @@ import {ApiError} from './errors.ts';
 import type {Database,Statement} from './database.ts';
 import {parseWorldV1} from './types.ts';
 import clubs from '../../data/clubs.json' with {type:'json'};
-import {economyReconciliationStatements,parseEconomyReconciliationRows} from './economic-ledger.ts';
+import {economyReconciliationStatements,parseEconomyReconciliationRows,isEconomicPurpose} from './economic-ledger.ts';
 import {rewardCalendarBudget} from './reward-settlement-plan.mjs';
 import {prepareRewardPayrollGuards} from './reward-calendar-gate.ts';
 import {readPayrollPaydayEvidence} from './payroll-settlement-command.ts';
@@ -258,41 +258,96 @@ const fingerprint=async(row:unknown)=>{
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(row)));
  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 };
+const invalidEconomyQuery=()=>new ApiError(422,'invalid_economy_query');
+const accountKinds=['CLUB_TREASURY','USER_WALLET','PLATFORM_RESERVE','ISSUANCE_CONTROL'];
+function filterInteger(value:string|null,max:number){
+ if(value===null)return null;
+ if(!/^(0|[1-9][0-9]{0,9})$/.test(value)||Number(value)>max)throw invalidEconomyQuery();
+ return Number(value);
+}
+// Date filters use whole UTC days; the upper bound is exclusive.
+function filterDate(value:string|null){
+ if(value===null)return null;
+ if(!/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(value))throw invalidEconomyQuery();
+ const ms=Date.parse(value+'T00:00:00Z');
+ if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==value)throw invalidEconomyQuery();
+ return ms/1000;
+}
 export function parseEconomyPage(query:URLSearchParams,kind:'clubs'|'ledger'){
- const allowed=kind==='clubs'?['page','checkpoint']:['cursor','checkpoint'];
- query.forEach((_value,k)=>{if(!allowed.includes(k)||query.getAll(k).length!==1)throw new ApiError(422,'invalid_economy_query')});
+ const allowed=kind==='clubs'?['page','checkpoint','country','club','status']:['cursor','checkpoint','season','day','purpose','accountKind','reversal','from','to'];
+ query.forEach((_value,k)=>{if(!allowed.includes(k)||query.getAll(k).length!==1)throw invalidEconomyQuery()});
  const checkpoint=query.get('checkpoint');
- if(checkpoint!==null&&!/^[0-9a-f]{64}$/.test(checkpoint))throw new ApiError(422,'invalid_economy_query');
+ if(checkpoint!==null&&!/^[0-9a-f]{64}$/.test(checkpoint))throw invalidEconomyQuery();
  const page=query.get('page')??'1',cursor=query.get('cursor');
- if(!/^[1-7]$/.test(page)||cursor!==null&&!/^[1-9][0-9]{0,14}:[0-9a-f-]{36}$/i.test(cursor))throw new ApiError(422,'invalid_economy_query');
- if((page!=='1'||cursor!==null)&&checkpoint===null)throw new ApiError(422,'invalid_economy_query');
- return {page:Number(page),cursor,checkpoint};
+ if(!/^[1-7]$/.test(page)||cursor!==null&&!/^[1-9][0-9]{0,14}:[0-9a-f-]{36}$/i.test(cursor))throw invalidEconomyQuery();
+ if((page!=='1'||cursor!==null)&&checkpoint===null)throw invalidEconomyQuery();
+ const country=query.get('country'),club=query.get('club'),status=query.get('status');
+ if(country!==null&&!clubCatalogue.some(c=>c.clubKey.startsWith(country+'-'))
+  ||club!==null&&!clubCatalogue.some(c=>c.clubKey===club)
+  ||status!==null&&!['ready','uninitialized'].includes(status))throw invalidEconomyQuery();
+ const season=filterInteger(query.get('season'),1000000000),day=filterInteger(query.get('day'),56);
+ const purpose=query.get('purpose'),accountKind=query.get('accountKind'),reversal=query.get('reversal');
+ const from=filterDate(query.get('from')),to=filterDate(query.get('to'));
+ if(purpose!==null&&!isEconomicPurpose(purpose)||accountKind!==null&&!accountKinds.includes(accountKind)
+  ||reversal!==null&&!['reversal','reversed','unreversed'].includes(reversal)
+  ||from!==null&&to!==null&&from>to)throw invalidEconomyQuery();
+ return {page:Number(page),cursor,checkpoint,country,club,status,season,day,purpose,accountKind,reversal,from,to:to===null?null:to+86400};
 }
 export async function readAdminEconomyClubs(db:Database,access:readonly Statement[],query:ReturnType<typeof parseEconomyPage>){
  assertAccess(access);
- const list=clubCatalogue.slice((query.page-1)*50,query.page*50);
- const result=await db.batch([...access,db.prepare(snapshotSql),db.prepare("SELECT owner_id,balance_cc,reserved_cc,available_cc FROM economic_available_balances WHERE kind='CLUB_TREASURY' AND owner_id IN ("+list.map(()=>'?').join(',')+")").bind(...list.map(c=>c.clubKey))]);
+ const candidates=clubCatalogue.filter(c=>(query.country===null||c.clubKey.startsWith(query.country+'-'))&&(query.club===null||c.clubKey===query.club));
+ // Bounded canonical catalogue; filter account existence before pagination,
+ // and read balances only for the selected rows. A zero balance is not missing.
+ const sql=`WITH eligible AS MATERIALIZED (
+  SELECT j.key AS ordinal,j.value AS club_key,a.id AS account_id
+  FROM json_each(?) j LEFT JOIN economic_accounts a ON a.id='club:'||j.value AND a.kind='CLUB_TREASURY'
+  WHERE (? IS NULL OR (?='ready' AND a.id IS NOT NULL) OR (?='uninitialized' AND a.id IS NULL))
+ ), totals AS (SELECT COUNT(*) AS n FROM eligible),
+ page AS (SELECT * FROM eligible ORDER BY ordinal LIMIT 50 OFFSET ?)
+ SELECT totals.n,page.club_key,page.account_id,b.balance_cc,b.reserved_cc,b.available_cc
+ FROM totals LEFT JOIN page ON 1=1 LEFT JOIN economic_available_balances b ON b.id=page.account_id
+ ORDER BY page.ordinal`;
+ const result=await db.batch([...access,db.prepare(snapshotSql),db.prepare(sql).bind(JSON.stringify(candidates.map(c=>c.clubKey)),query.status,query.status,query.status,(query.page-1)*50)]);
  const [snapshot,data]=result.slice(access.length),checkpoint=await fingerprint(snapshot.results[0]);
  if(query.checkpoint!==null&&query.checkpoint!==checkpoint)throw new ApiError(409,'stale_economy_snapshot');
- return {checkpoint,page:query.page,pages:Math.ceil(clubCatalogue.length/50),rows:list.map(c=>{
-  const a=data.results.find(r=>r.owner_id===c.clubKey);
-  return {...c,status:a?'ready':'uninitialized',balanceBaseCc:a?amount(a.balance_cc):null,heldBaseCc:a?amount(a.reserved_cc):null,availableBaseCc:a?amount(a.available_cc):null};
+ const total=integer(data.results[0]?.n),pages=Math.max(1,Math.ceil(total/50));
+ if(query.page>pages)throw invalidEconomyQuery();
+ return {checkpoint,page:query.page,pages,total,rows:data.results.filter(r=>r.club_key!==null).map(a=>{
+  const c=candidates.find(c=>c.clubKey===a.club_key);
+  if(!c)throw new ApiError(503,'admin_inspection_unavailable');
+  const ready=a.account_id!==null;
+  return {...c,status:ready?'ready':'uninitialized',balanceBaseCc:ready?amount(a.balance_cc):null,heldBaseCc:ready?amount(a.reserved_cc):null,availableBaseCc:ready?amount(a.available_cc):null};
  })};
 }
 /** Redacted journal page: only account kinds, never wallet owner IDs, request keys or actor IDs. */
 export async function readAdminEconomyLedger(db:Database,access:readonly Statement[],query:ReturnType<typeof parseEconomyPage>){
  assertAccess(access);
  const split=query.cursor?.split(':');
- const rows=db.prepare(`WITH page AS (SELECT id,purpose,generation,season,day,occurred_at,reversal_of FROM economic_transactions
- WHERE (? IS NULL OR occurred_at<? OR (occurred_at=? AND id<?)) ORDER BY occurred_at DESC,id DESC LIMIT 51)
+ const where=['(? IS NULL OR t.occurred_at<? OR (t.occurred_at=? AND t.id<?))'];
+ const cursorTime=split?Number(split[0]):null;
+ const bindings:unknown[]=[cursorTime,cursorTime,cursorTime,split?.[1]??null];
+ for(const [column,value,operator] of [['t.season',query.season,'='],['t.day',query.day,'='],['t.purpose',query.purpose,'='],['t.occurred_at',query.from,'>='],['t.occurred_at',query.to,'<']] as const){
+  if(value!==null){where.push(column+operator+'?');bindings.push(value);}
+ }
+ if(query.accountKind!==null){
+  where.push('EXISTS(SELECT 1 FROM economic_entries e JOIN economic_accounts a ON a.id=e.account_id WHERE e.transaction_id=t.id AND a.kind=?)');
+  bindings.push(query.accountKind);
+ }
+ const reversed='EXISTS(SELECT 1 FROM economic_transactions v WHERE v.reversal_of=t.id)';
+ if(query.reversal==='reversal')where.push('t.reversal_of IS NOT NULL');
+ if(query.reversal==='reversed')where.push(reversed);
+ if(query.reversal==='unreversed')where.push('t.reversal_of IS NULL AND NOT '+reversed);
+ const rows=db.prepare(`WITH page AS (SELECT t.id,t.purpose,t.generation,t.season,t.day,t.occurred_at,t.reversal_of FROM economic_transactions t
+ WHERE ${where.join(' AND ')} ORDER BY t.occurred_at DESC,t.id DESC LIMIT 51)
  SELECT p.id,p.purpose,p.generation,p.season,p.day,p.occurred_at,p.reversal_of,
+ (SELECT v.id FROM economic_transactions v WHERE v.reversal_of=p.id) AS reversed_by,
  (SELECT group_concat(DISTINCT a.kind) FROM economic_entries e JOIN economic_accounts a ON a.id=e.account_id WHERE e.transaction_id=p.id AND e.amount_cc<0) AS debit,
  (SELECT group_concat(DISTINCT a.kind) FROM economic_entries e JOIN economic_accounts a ON a.id=e.account_id WHERE e.transaction_id=p.id AND e.amount_cc>0) AS credit,
  (SELECT SUM(e.amount_cc) FROM economic_entries e WHERE e.transaction_id=p.id AND e.amount_cc>0) AS amount
- FROM page p ORDER BY p.occurred_at DESC,p.id DESC`).bind(split?Number(split[0]):null,split?Number(split[0]):null,split?Number(split[0]):null,split?.[1]??null);
+ FROM page p ORDER BY p.occurred_at DESC,p.id DESC`).bind(...bindings);
  const result=await db.batch([...access,db.prepare(snapshotSql),rows]);
  const [snapshot,data]=result.slice(access.length),checkpoint=await fingerprint(snapshot.results[0]);
  if(query.checkpoint!==null&&query.checkpoint!==checkpoint)throw new ApiError(409,'stale_economy_snapshot');
  const page=data.results.slice(0,50),last=page[page.length-1];
- return {checkpoint,nextCursor:data.results.length>50?String(last.occurred_at)+':'+String(last.id):null,rows:page.map(r=>({id:r.id,purpose:r.purpose,season:r.season,day:r.day,occurredAt:r.occurred_at,reversalOf:r.reversal_of,debit:r.debit,credit:r.credit,amountBaseCc:amount(r.amount)}))};
+ return {checkpoint,nextCursor:data.results.length>50?String(last.occurred_at)+':'+String(last.id):null,rows:page.map(r=>({id:r.id,purpose:r.purpose,season:r.season,day:r.day,occurredAt:r.occurred_at,reversalOf:r.reversal_of,reversedBy:r.reversed_by,debit:r.debit,credit:r.credit,amountBaseCc:amount(r.amount)}))};
 }

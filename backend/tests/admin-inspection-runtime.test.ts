@@ -34,6 +34,11 @@ it('distinguishes missing accounts from provisioned zero and never activates fin
  expect(empty.checkpoint).toMatch(/^[a-f0-9]{64}$/);
  expect(empty.domainCheckpoint).toMatch(/^[a-f0-9]{64}$/);
  expect(empty.accounts.find(a=>a.kind==='CLUB_TREASURY')?.balanceBaseCc).toBeNull();
+ const missing=await readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams('country=IT&status=uninitialized'),'clubs'));
+ expect(missing.total).toBe(40);
+ expect(missing.rows.every(r=>r.status==='uninitialized'&&r.balanceBaseCc===null)).toBe(true);
+ const noReady=await readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams('status=ready'),'clubs'));
+ expect(noReady).toMatchObject({total:0,pages:1,rows:[]});
  await provisionClubAccounts(db,1770000000,access());
  const provisioned=await readAdminEconomySummary(db,access());
  expect(provisioned.accounts.find(a=>a.kind==='CLUB_TREASURY')).toMatchObject({count:320,balanceBaseCc:'0'});
@@ -66,6 +71,13 @@ it('paginates the canonical club catalogue and redacted ledger, rejects unsafe o
  expect(first.checkpoint).toBe((await readAdminEconomySummary(db,access())).checkpoint);
  const last=await readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams({page:'7',checkpoint:first.checkpoint}),'clubs'));
  expect(last.rows).toHaveLength(20);
+ const ready=await readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams({country:'IT',status:'ready',checkpoint:first.checkpoint}),'clubs'));
+ expect(ready.total).toBe(40);
+ expect(ready.rows.every(r=>r.clubKey.startsWith('IT-')&&r.status==='ready')).toBe(true);
+ const single=await readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams('club=IT-1'),'clubs'));
+ expect(single.rows.map(r=>r.clubKey)).toEqual(['IT-1']);
+ for(const q of ['country=XX','club=IT-999','status=unknown','club=IT-1&club=IT-2','page=0'])expect(()=>parseEconomyPage(new URLSearchParams(q),'clubs')).toThrow();
+ for(const q of ['season=-1','day=57','purpose=unknown','accountKind=private','reversal=unknown','from=2026-02-30','from=2026-03-01&to=2026-02-28','day=1&day=2'])expect(()=>parseEconomyPage(new URLSearchParams(q),'ledger')).toThrow();
  expect(()=>parseEconomyPage(new URLSearchParams({page:'2'}),'clubs')).toThrow();
  await expect(readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams({page:'2',checkpoint:'0'.repeat(64)}),'clubs'))).rejects.toMatchObject({status:409});
  const ledger=await readAdminEconomyLedger(db,access(),parseEconomyPage(new URLSearchParams(),'ledger'));
