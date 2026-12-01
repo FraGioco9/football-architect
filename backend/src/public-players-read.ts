@@ -21,7 +21,7 @@ interface RankedRow extends StoredRow {cached_market_value_cc:number|null}
 interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number;effective_contract_id:number|null}
 
 /** Count and page over the exact same server-side predicate, never a client-side 50-row filter. */
-export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={},denomination?:'arc2'|'cc2'){
+export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={},denomination?:'cc2'){
  if(!Number.isSafeInteger(page)||page<1||page>9999)throw new ApiError(422,'invalid_public_request');
  const before=await readWorld(db);await assertOpeningPublished(db);
  // Persisted player identities survive sporting world resets; the generation
@@ -117,7 +117,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
  if(valueSort||valueRange){
   const version=await marketValueIndexVersion();
   const rankedPredicates=['v.config_version=?',...predicates],rankedValues=[version,...values];
-  const bounds=(denomination==='arc2'||denomination==='cc2')?ccRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
+  const bounds=denomination==='cc2'?ccRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
   if(bounds.min!==undefined){rankedPredicates.push('v.market_value_cc>=?');rankedValues.push(bounds.min);}
   if(bounds.max!==undefined){rankedPredicates.push('v.market_value_cc<=?');rankedValues.push(bounds.max);}
   const rankedWhere=' WHERE '+rankedPredicates.join(' AND ');

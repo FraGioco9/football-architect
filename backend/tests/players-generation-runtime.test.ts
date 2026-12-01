@@ -48,8 +48,8 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(preview.candidates[0].nationality).toBe('ITA');
  expect(preview.candidates[0].primary_position).toBe('ST');
  expect(preview.candidates[0].id).toBeUndefined();
- expect(preview.candidates[0].market_value_arc).toBe(calculatePlayerMarketValueArc(preview.candidates[0]));
- expect(preview.candidates[0].market_value_arc).toBeGreaterThan(0);
+ expect(preview.candidates[0].market_value_cc).toBe(calculatePlayerMarketValueArc(preview.candidates[0])!*1000);
+ expect(preview.candidates[0].market_value_cc).toBeGreaterThan(0);
  const storedDraft=await db.prepare('SELECT candidates_json FROM player_generation_drafts WHERE id=?').bind(preview.draftId).first<{candidates_json:string}>();
  expect(JSON.parse(storedDraft!.candidates_json)[0]).not.toHaveProperty('market_value_arc');
  expect(preview.candidates[0].retirement_seed).toBeUndefined();
@@ -64,11 +64,13 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(refreshed.candidates[0]).toMatchObject({display_name:preview.candidates[0].display_name,age:preview.candidates[0].age,attributes:preview.candidates[0].attributes,preview_id:preview.candidates[0].preview_id});
  expect(refreshed.status).toBe('preview');
  expect(refreshed.candidates[0].id).toBeUndefined();
- expect(refreshed.candidates[0].market_value_arc).toBe(preview.candidates[0].market_value_arc);
- const optIn=await request('/draft',{draftId:preview.draftId,denomination:'arc2'});
+ expect(refreshed.candidates[0].market_value_cc).toBe(preview.candidates[0].market_value_cc);
+ const optIn=await request('/draft',{draftId:preview.draftId,denomination:'cc2'});
  expect(optIn.status).toBe(200);
  const modern=await optIn.json() as any;
- expect(modern).toEqual({...refreshed,arcDenomination:'arc-denomination-v2',candidates:refreshed.candidates.map((candidate:any)=>({...candidate,market_value_arc:candidate.market_value_arc===null?null:candidate.market_value_arc*1000}))});
+ expect(modern).toEqual(refreshed);
+ expect(modern.ccDenomination).toBe('cc-denomination-v2');
+ expect((await request('/draft',{draftId:preview.draftId,denomination:'arc2'})).status).toBe(422);
  expect((await request('/draft',{draftId:preview.draftId,denomination:'arc1'})).status).toBe(422);
  expect((await request('/draft',{draftId:preview.draftId,denomination:'arc2',unexpected:1})).status).toBe(422);
  expect((await db.prepare('SELECT candidates_json FROM player_generation_drafts WHERE id=?').bind(preview.draftId).first())).toEqual(storedDraft);
@@ -111,7 +113,7 @@ it('shows a server-generated preview but creates zero permanent players until ex
   expect(row).not.toHaveProperty('retirement_seed');
   const keys=Object.keys(row);
   expect(keys[keys.indexOf('age')+1]).toBe('retirement_age');
-  expect(keys.filter(k=>k!=='retirement_age')).toEqual([...Object.keys(item).filter(k=>k!=='preview_id'&&k!=='market_value_arc'),'id']);
+  expect(keys.filter(k=>k!=='retirement_age')).toEqual([...Object.keys(item).filter(k=>k!=='preview_id'&&k!=='market_value_cc'),'id']);
   expect(item).not.toHaveProperty('retirement_age');
   expect('preview_id' in row).toBe(false);
  }

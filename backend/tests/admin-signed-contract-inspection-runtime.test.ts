@@ -49,26 +49,17 @@ it('returns protected, paginated signed-term inspection and canonical club label
  expect(res.status).toBe(200);
  expect(res.data).toMatchObject({count:3,page:1,pageSize:50,totalPages:1,worldGeneration:generation,worldRevision:revision});
  expect(res.data.players).toEqual([
-  {id:1,canPrepareContract:false,name:'First1 Last1',clubKey:'IT-1',secondary_positions:[],contract:{id:expect.any(Number),annualSalaryArc:125,durationSeasons:1,startTick:0,endTick:56,signedAt:new Date(now*1000).toISOString()}},
+  {id:1,canPrepareContract:false,name:'First1 Last1',clubKey:'IT-1',secondary_positions:[],contract:{id:expect.any(Number),annualSalaryCc:125000,durationSeasons:1,startTick:0,endTick:56,signedAt:new Date(now*1000).toISOString()}},
   {id:2,canPrepareContract:true,name:'First2 Last2',clubKey:null,secondary_positions:[],contract:null},
   {id:3,canPrepareContract:true,name:'First3 Last3',clubKey:null,secondary_positions:[],contract:null}
  ]);
  expect(res.data.clubs).toHaveLength(320);
- const modern=await call('GET','?page=1&denomination=arc2');
- expect(modern.status).toBe(200);
- expect(modern.data).toEqual({...res.data,arcDenomination:'arc-denomination-v2',players:res.data.players.map((p:any)=>({...p,contract:p.contract===null?null:{...p.contract,annualSalaryArc:125000}}))});
+ expect(res.data.ccDenomination).toBe('cc-denomination-v2');
  const cc=await call('GET','?page=1&denomination=cc2');
  expect(cc.status).toBe(200);
- const {arcDenomination,...legacyProjection}=modern.data;
- expect(arcDenomination).toBe('arc-denomination-v2');
- expect(cc.data).toEqual({...legacyProjection,ccDenomination:'cc-denomination-v2',players:modern.data.players.map((p:any)=>{
-  if(p.contract===null)return p;
-  const {annualSalaryArc,...terms}=p.contract;
-  return {...p,contract:{...terms,annualSalaryCc:annualSalaryArc}};
- })});
+ expect(cc.data).toEqual(res.data);
  expect((await call('GET','?playerId=2&denomination=cc2')).data.players[0].contract).toBeNull();
- expect((await call('GET','?playerId=2&denomination=arc2')).data.players[0].contract).toBeNull();
- for(const query of ['?denomination=arc1','?denomination=arc2&denomination=arc2','?denomination=%61rc2'])expect((await call('GET',query)).status).toBe(422);
+ for(const query of ['?denomination=arc2','?denomination=arc1','?denomination=cc2&denomination=cc2','?denomination=%63c2'])expect((await call('GET',query)).status).toBe(422);
  expect(JSON.stringify(res.data)).not.toMatch(/development_aptitude|initial_age|batch_id|seed|csrfToken|signing_key|signed_mandate_id/);
  expect(res.headers.get('cache-control')).toContain('private');
  expect((await call('GET','?playerId=2')).data.players[0].contract).toBeNull();

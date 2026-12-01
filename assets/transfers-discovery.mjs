@@ -6,7 +6,6 @@ import {CC_DENOMINATION} from './cc-denomination.mjs';
  * Not a listing, negotiability, transfer eligibility, contract, concession or
  * agent-mandate authority. Economy design remains DRAFT/HOLD in #755.
  */
-import {ARC_DENOMINATION} from './arc-denomination.mjs';
 export const TRANSFERS_DISCOVERY_PHASE = 'discovery-only';
 export const TRANSFERS_PLAYER_PAGE_SIZE = 50;
 
@@ -28,9 +27,9 @@ export function transfersDiscoveryRequest({offset = 0, name = '', position = '',
     throw new TypeError('invalid_transfers_position');
   const validBound=value=>value===''||typeof value==='string'&&/^(?:0|[1-9][0-9]{0,15})$/.test(value)&&Number.isSafeInteger(Number(value));
   if(!validBound(valueMin)||!validBound(valueMax)||(valueMin!==''&&valueMax!==''&&Number(valueMin)>Number(valueMax)))throw new TypeError('invalid_transfers_value_range');
-  const valueKey=denomination==='cc2'?'market_value_cc':'market_value_arc';
+  const valueKey='market_value_cc';
   if(sort!==''&&sort!==valueKey||sort===valueKey&&!['asc','desc'].includes(order)||sort===''&&order!=='')throw new TypeError('invalid_transfers_sort');
-  if(denomination!==undefined&&!['arc2','cc2'].includes(denomination))throw new TypeError('invalid_transfers_denomination');
+  if(denomination!==undefined&&denomination!=='cc2')throw new TypeError('invalid_transfers_denomination');
   const query = new URLSearchParams({offset: String(offset)});
   if(denomination!==undefined)query.set('denomination',denomination);
   if (name) query.set('name', name);
@@ -55,11 +54,11 @@ export function transfersPlayerLinks(id, clubKey = null) {
 /**
  * Project only already-public fields. A missing affiliation means "Free Agent"
  * in the current V1 relation, NOT proof that an agent mandate or transfer is
- * on sale. Only the derived public market_value_arc estimate is allowed; no
+ * on sale. Only the derived public market_value_cc estimate is allowed; no
  * salaries, transfer prices, balances or marketplace actions.
  */
 export function projectTransfersDiscovery(response, {offset = 0, denomination} = {}) {
-  if(denomination!==undefined&&!['arc2','cc2'].includes(denomination)||denomination==='cc2'&&(response?.ccDenomination!==CC_DENOMINATION.version||response?.arcDenomination!==undefined)||denomination==='arc2'&&(response?.arcDenomination!==ARC_DENOMINATION.version||response?.ccDenomination!==undefined)||denomination===undefined&&(response?.arcDenomination!==undefined||response?.ccDenomination!==undefined))throw new TypeError('invalid_transfers_denomination');
+  if((denomination!==undefined&&denomination!=='cc2')||response?.ccDenomination!==CC_DENOMINATION.version||response?.arcDenomination!==undefined)throw new TypeError('invalid_transfers_denomination');
   if (!validOffset(offset) || !response || !Array.isArray(response.players) ||
       !Number.isSafeInteger(response.count) || response.count < 0 ||
       !Number.isSafeInteger(response.page) || response.page !== offset / TRANSFERS_PLAYER_PAGE_SIZE + 1 ||
@@ -68,7 +67,7 @@ export function projectTransfersDiscovery(response, {offset = 0, denomination} =
       response.totalPages !== Math.max(1, Math.ceil(response.count / TRANSFERS_PLAYER_PAGE_SIZE)) ||
       response.players.length > TRANSFERS_PLAYER_PAGE_SIZE)
     throw new TypeError('invalid_transfers_response');
-  const seen = new Set(), valueKey=denomination==='cc2'?'market_value_cc':'market_value_arc';
+  const seen = new Set(), valueKey='market_value_cc';
   const players = response.players.map(player => {
     if (!player || !Number.isSafeInteger(player.id) || player.id < 1 || seen.has(player.id) ||
         typeof player.display_name !== 'string' || !player.display_name.trim() ||
@@ -96,7 +95,7 @@ export function projectTransfersDiscovery(response, {offset = 0, denomination} =
   });
   return Object.freeze({
     phase: TRANSFERS_DISCOVERY_PHASE,
-    ...(denomination==='cc2'?{ccDenomination:CC_DENOMINATION.version}:denomination==='arc2'?{arcDenomination:ARC_DENOMINATION.version}:{}),
+    ccDenomination:CC_DENOMINATION.version,
     count: response.count,
     offset,
     page: response.page,

@@ -1,3 +1,11 @@
+# #891 — CC-only API cutover decision (1 Dec 2026)
+
+The owner explicitly supersedes the earlier bounded HTTP compatibility window: **no ARC API transport remains supported**. Unmarked monetary requests and requests with the current optional `cc2` marker return exactly the same CC response; ARC denomination requests and old monetary sort keys are rejected. There is no separate unscaled public response. Public monetary fields and detail response headers are CC-only; amounts continue to scale exactly once from canonical accounting integers. Worker, local/shared DEV proxy, Transfers model and their consumer tests are coordinated in the same task-branch change. No old hosted compatibility gate is a prerequisite for implementing the removal; isolated validation, controlled deployment and verified data parity remain release requirements. #830 live read-only parity is historical acceptance evidence, not a requirement to keep old routes. No remote migration, deployment or merge is authorized by this decision.
+
+Immutable V1 journal and receipt serialization, applied migrations and digest keys remain byte-preserved. These are storage/evidence formats, not alternative public API contracts. Remaining internal names and old page URL normalization must be audited separately before final acceptance.
+
+---
+
 # #891 — CC technical cutover (owner-approved implementation; Draft/HOLD)
 
 ## Scope and invariants

@@ -32,13 +32,24 @@ import {readSeasonArchives,readClosedSeasonHistory} from './season-archive-read.
 import {readSeasonTwoCandidate} from './season-two-candidate-read.ts';
 import {previewPlayerGeneration,readPlayerGenerationDraft,commitPlayerGeneration,listGeneratedPlayers} from './players-generation-command.ts';
 import {parseContractListQuery,readPlayerContracts,previewAdminContract,signAdminContract} from './player-club-contracts.ts';
-import {contractListArc2,contractQuoteArc2,splitContractQuoteDenomination} from './arc-contract-projection.ts';
-import {splitEconomyDenomination,economySummaryArc2,economyReconciliationArc2,economyClubsArc2,economyLedgerArc2} from './arc-economy-projection.ts';
-import {ARC_DENOMINATION,nullableBaseToArc} from '../../assets/arc-denomination.mjs';
 import {readClubLicenses,findLicenseAccounts,changeClubLicense} from './club-licenses.ts';
 import {readQualifiedSeasonReview,approveQualifiedSeasonSnapshot} from './qualified-season-authority.ts';
 import {prepareSeasonTwo,prepareQualifiedSeason} from './season-two-prepare-command.ts';
 import {approveSeasonTwoSnapshot} from './season-two-approval-command.ts';
+// CC is the only public monetary unit. The explicit current marker is optional.
+function economyQuery(search:string){
+ const query=new URLSearchParams(search);
+ const versions=query.getAll('denomination');
+ if(versions.length&&(versions.length!==1||versions[0]!=='cc2'||!/(?:^\?|&)denomination=cc2$/.test(search)))throw new ApiError(422,'invalid_economy_query');
+ query.delete('denomination');
+ return query;
+}
+function contractQuoteInput(input:unknown){
+ if(input===null||typeof input!=='object'||Array.isArray(input)||!Object.hasOwn(input,'denomination'))return input;
+ const {denomination,...terms}=input as Record<string,unknown>;
+ if(denomination!=='cc2')throw new ApiError(422,'invalid_player_contract');
+ return terms;
+}
 function ccEconomyRead(project:(data:unknown)=>unknown,data:unknown){
  try{return project(data)}catch{throw new ApiError(503,'admin_inspection_unavailable')}
 }
@@ -105,8 +116,8 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
     }
   }
   if(path.startsWith('/api/admin/economy/')){
-   const version=splitEconomyDenomination(new URL(request.url).search);
-   if(!['/api/admin/economy/clubs','/api/admin/economy/ledger','/api/admin/economy/summary'].includes(path)&&version.query.size)throw new ApiError(422,'invalid_economy_query');
+   const query=economyQuery(new URL(request.url).search);
+   if(!['/api/admin/economy/clubs','/api/admin/economy/ledger','/api/admin/economy/summary'].includes(path)&&query.size)throw new ApiError(422,'invalid_economy_query');
    const grant=await db.prepare("SELECT 1 AS allowed FROM economic_finance_permissions WHERE account_id=? AND capability='read'").bind(player.actor.id).first();
    if(!grant)throw new ApiError(403,'permission_denied');
    // Recheck the unified actor, live finance capability and admin read/link in the same D1 batch.
@@ -116,30 +127,29 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
      WHERE l.player_account_id=? AND l.legacy_admin_account_id=? AND a.enabled=1 AND a.email_normalized=p.email_normalized
      AND EXISTS(SELECT 1 FROM account_permissions q WHERE q.account_id=p.id AND q.permission='admin.world.read')`,[player.actor.id,legacyId])];
    if(path.endsWith('/clubs')){
-    const data=await readAdminEconomyClubs(db,access,parseEconomyPage(version.query,'clubs'));
-    return json(200,version.cc2?ccEconomyRead(projectCcEconomyClubs,data):version.arc2?economyClubsArc2(data):data);
+    const data=await readAdminEconomyClubs(db,access,parseEconomyPage(query,'clubs'));
+    return json(200,ccEconomyRead(projectCcEconomyClubs,data));
    }
    if(path.endsWith('/ledger')){
-    const data=await readAdminEconomyLedger(db,access,parseEconomyPage(version.query,'ledger'));
-    return json(200,version.cc2?ccEconomyRead(projectCcEconomyLedger,data):version.arc2?economyLedgerArc2(data):data);
+    const data=await readAdminEconomyLedger(db,access,parseEconomyPage(query,'ledger'));
+    return json(200,ccEconomyRead(projectCcEconomyLedger,data));
    }
    if(path.endsWith('/summary')){
-    const data=await readAdminEconomySummary(db,access,parseEconomyMonitoringSeason(version.query));
-    return json(200,version.cc2?ccEconomyRead(projectCcEconomySummary,data):version.arc2?economySummaryArc2(data):data);
+    const data=await readAdminEconomySummary(db,access,parseEconomyMonitoringSeason(query));
+    return json(200,ccEconomyRead(projectCcEconomySummary,data));
    }
    const data=await readAdminEconomyReconciliation(db,access);
-   return json(200,version.cc2?ccEconomyRead(projectCcEconomyReconciliation,data):version.arc2?economyReconciliationArc2(data):data);
+   return json(200,ccEconomyRead(projectCcEconomyReconciliation,data));
   }
   if(path==='/api/admin/players')return json(200,await listGeneratedPlayers(db));
   if(path==='/api/admin/contracts'&&request.method==='GET'){
    const query=parseContractListQuery(new URL(request.url).search),data=await readPlayerContracts(db,query);
-   return json(200,query.denomination==='cc2'?projectCcContractList(data):query.denomination==='arc2'?contractListArc2(data):data);
+   return json(200,projectCcContractList(data));
   }
   if(path==='/api/admin/contracts/preview'){
    if(new URL(request.url).search||env.PLAYER_MODE==='production')throw new ApiError(403,'permission_denied');
-   const version=splitContractQuoteDenomination(await readJsonBody(request));
-   const quote=await previewAdminContract(db,version.input);
-   return json(200,version.cc2?projectCcContractQuote(quote):version.arc2?contractQuoteArc2(quote):quote);
+   const quote=await previewAdminContract(db,contractQuoteInput(await readJsonBody(request)));
+   return json(200,projectCcContractQuote(quote));
   }
   if(path==='/api/admin/contracts/sign'){
    if(new URL(request.url).search||!['local','preview'].includes(env.PLAYER_MODE??''))throw new ApiError(403,'permission_denied');
@@ -156,18 +166,14 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    if(params.size!==0||!body||typeof body!=='object'||Array.isArray(body))
     throw new ApiError(422,'invalid_players_generation');
    const input=body as Record<string,unknown>,keys=Object.keys(input).sort().join(',');
-   const scaled=keys==='denomination,draftId'&&(input.denomination==='arc2'||input.denomination==='cc2');
+   const scaled=keys==='denomination,draftId'&&input.denomination==='cc2';
    if((keys!=='draftId'&&!scaled)||typeof input.draftId!=='string')throw new ApiError(422,'invalid_players_generation');
    const data=await readPlayerGenerationDraft(db,session,input.draftId,now);
-   if(!scaled)return json(200,data);
    for(const candidate of data.candidates){
     const value=candidate.market_value_arc;
     if(value!==null&&(typeof value!=='number'||!Number.isSafeInteger(value)||value<0))throw new ApiError(503,'players_preview_unavailable');
    }
-   if(input.denomination==='cc2')return json(200,projectCcDraft(data));
-   return json(200,{...data,arcDenomination:ARC_DENOMINATION.version,candidates:data.candidates.map(candidate=>({
-    ...candidate,market_value_arc:nullableBaseToArc(candidate.market_value_arc as number|null)
-   }))});
+   return json(200,projectCcDraft(data));
   }
   if(path==='/api/admin/seasons/next-candidate')return json(200,(await readWorld(db)).seasonNumber<=1?await readSeasonTwoCandidate(db):await readQualifiedSeasonReview(db));
   if(path==='/api/admin/seasons/archives')return json(200,await readSeasonArchives(db));
@@ -179,7 +185,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
   if(path==='/api/admin/seasons/events')return json(200,await readAdministrativeCalendar(db));
   // Player previews and explicit approvals have their own strict contracts; an
   // ordinary Admin calendar idempotency key is not accepted as authorization.
-  if(path==='/api/admin/players/preview')return json(200,await previewPlayerGeneration(db,session,await readJsonBody(request),now));
+  if(path==='/api/admin/players/preview')return json(200,projectCcDraft(await previewPlayerGeneration(db,session,await readJsonBody(request),now)));
   if(path==='/api/admin/players/commit')return json(200,await commitPlayerGeneration(db,session,await readJsonBody(request),now));
   if(path==='/api/admin/club-licenses'&&request.method==='POST'){
    if(new URL(request.url).search)throw new ApiError(422,'invalid_club_license');

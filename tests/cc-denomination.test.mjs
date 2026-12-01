@@ -1,52 +1,52 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ARC_DENOMINATION,MAX_BASE_FOR_PUBLIC_ARC,baseToArc,arcToBaseExact,nullableBaseToArc,arcRangeToBase} from '../assets/arc-denomination.mjs';
+import {CC_DENOMINATION,MAX_BASE_FOR_PUBLIC_CC,baseToCc,ccToBaseExact,nullableBaseToCc,ccRangeToBase} from '../assets/cc-denomination.mjs';
 import {PUBLIC_CURRENCY,formatExactCc,formatCompactCc} from '../assets/cc-amount-format.mjs';
 
 test('explicit denomination, exact signed round trips and baseline totals',()=>{
- assert.equal(ARC_DENOMINATION.arcPerBase,1000);
- assert.equal(Object.isFrozen(ARC_DENOMINATION),true);
- for(const base of [0,1,-1,20,40,752368,6198061,2400000,-4320000,10**12,MAX_BASE_FOR_PUBLIC_ARC,-MAX_BASE_FOR_PUBLIC_ARC]){
-  assert.equal(arcToBaseExact(baseToArc(base)),base);
+ assert.equal(CC_DENOMINATION.ccPerBase,1000);
+ assert.equal(Object.isFrozen(CC_DENOMINATION),true);
+ for(const base of [0,1,-1,20,40,752368,6198061,2400000,-4320000,10**12,MAX_BASE_FOR_PUBLIC_CC,-MAX_BASE_FOR_PUBLIC_CC]){
+  assert.equal(ccToBaseExact(baseToCc(base)),base);
  }
- assert.equal(baseToArc(752368),752368000);
- assert.equal(baseToArc(6198061),6198061000);
- assert.equal(baseToArc(2400000),2400000000);
- assert.equal(baseToArc(-4320000),-4320000000);
- assert.equal(nullableBaseToArc(null),null);
- assert.equal(nullableBaseToArc(10),10000);
- assert.equal(Object.is(baseToArc(-0),0),true);
+ assert.equal(baseToCc(752368),752368000);
+ assert.equal(baseToCc(6198061),6198061000);
+ assert.equal(baseToCc(2400000),2400000000);
+ assert.equal(baseToCc(-4320000),-4320000000);
+ assert.equal(nullableBaseToCc(null),null);
+ assert.equal(nullableBaseToCc(10),10000);
+ assert.equal(Object.is(baseToCc(-0),0),true);
 });
 
 test('invalid, unsafe or nonrepresentable financial input fails closed',()=>{
  for(const value of [undefined,null,'1000',NaN,Infinity,1.2,Number.MAX_SAFE_INTEGER+1]){
-  assert.throws(()=>baseToArc(value),RangeError);
-  assert.throws(()=>arcToBaseExact(value),RangeError);
+  assert.throws(()=>baseToCc(value),RangeError);
+  assert.throws(()=>ccToBaseExact(value),RangeError);
  }
- for(const value of [1,-1,999,-1001,1001])assert.throws(()=>arcToBaseExact(value),/arc_precision_not_supported/);
- for(const value of [MAX_BASE_FOR_PUBLIC_ARC+1,-MAX_BASE_FOR_PUBLIC_ARC-1])assert.throws(()=>baseToArc(value),/arc_conversion_overflow/);
- assert.throws(()=>nullableBaseToArc(undefined),RangeError);
+ for(const value of [1,-1,999,-1001,1001])assert.throws(()=>ccToBaseExact(value),/cc_precision_not_supported/);
+ for(const value of [MAX_BASE_FOR_PUBLIC_CC+1,-MAX_BASE_FOR_PUBLIC_CC-1])assert.throws(()=>baseToCc(value),/cc_conversion_overflow/);
+ assert.throws(()=>nullableBaseToCc(undefined),RangeError);
 });
 
 test('inclusive public filter bounds preserve exact integer membership',()=>{
- assert.deepEqual(arcRangeToBase(),{min:undefined,max:undefined,empty:false});
- assert.deepEqual(arcRangeToBase(1001,3000),{min:2,max:3,empty:false});
- assert.deepEqual(arcRangeToBase(1001,1999),{min:2,max:1,empty:true});
- assert.deepEqual(arcRangeToBase(0,999),{min:0,max:0,empty:false});
- assert.deepEqual(arcRangeToBase(undefined,1999),{min:undefined,max:1,empty:false});
- assert.deepEqual(arcRangeToBase(1001),{min:2,max:undefined,empty:false});
- assert.deepEqual(arcRangeToBase(Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER),{min:MAX_BASE_FOR_PUBLIC_ARC+1,max:MAX_BASE_FOR_PUBLIC_ARC,empty:true});
- for(const [min,max] of [[-1,1000],[1001,1000],[null,1000],[1.5,1000],[0,Infinity]])assert.throws(()=>arcRangeToBase(min,max),RangeError);
+ assert.deepEqual(ccRangeToBase(),{min:undefined,max:undefined,empty:false});
+ assert.deepEqual(ccRangeToBase(1001,3000),{min:2,max:3,empty:false});
+ assert.deepEqual(ccRangeToBase(1001,1999),{min:2,max:1,empty:true});
+ assert.deepEqual(ccRangeToBase(0,999),{min:0,max:0,empty:false});
+ assert.deepEqual(ccRangeToBase(undefined,1999),{min:undefined,max:1,empty:false});
+ assert.deepEqual(ccRangeToBase(1001),{min:2,max:undefined,empty:false});
+ assert.deepEqual(ccRangeToBase(Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER),{min:MAX_BASE_FOR_PUBLIC_CC+1,max:MAX_BASE_FOR_PUBLIC_CC,empty:true});
+ for(const [min,max] of [[-1,1000],[1001,1000],[null,1000],[1.5,1000],[0,Infinity]])assert.throws(()=>ccRangeToBase(min,max),RangeError);
 });
 
 test('old rounding first, then conversion: both paydays and full annual wage',()=>{
  const wage=101;
  const first=Math.floor(wage*28/56);
  const second=wage-first;
- assert.equal(baseToArc(first),50000);
- assert.equal(baseToArc(second),51000);
- assert.equal(baseToArc(first)+baseToArc(second),baseToArc(wage));
- assert.notEqual(Math.floor(baseToArc(wage)/2),baseToArc(first));
+ assert.equal(baseToCc(first),50000);
+ assert.equal(baseToCc(second),51000);
+ assert.equal(baseToCc(first)+baseToCc(second),baseToCc(wage));
+ assert.notEqual(Math.floor(baseToCc(wage)/2),baseToCc(first));
 });
 
 test('compact formatter is explicit, signed, threshold-aware and not a multiplier',()=>{
@@ -55,7 +55,7 @@ test('compact formatter is explicit, signed, threshold-aware and not a multiplie
  }
  assert.equal(formatExactCc(125500),'125,500 $CC');
  assert.equal(formatExactCc(-125500),'-125,500 $CC');
- assert.equal(formatCompactCc(baseToArc(100)),'100K $CC');
+ assert.equal(formatCompactCc(baseToCc(100)),'100K $CC');
  assert.equal(formatCompactCc(100),'100 $CC');
  for(const value of [null,undefined,'1000',NaN,Infinity,1.2,Number.MAX_SAFE_INTEGER+1]){
   assert.equal(formatCompactCc(value),'—');
@@ -82,8 +82,8 @@ test('all five locale suffixes and decimal separators; regional aliases',()=>{
 test('public currency branding is immutable and independent of denomination',()=>{
  assert.deepEqual(PUBLIC_CURRENCY,{name:'Conductor Credits',symbol:'$CC'});
  assert.ok(Object.isFrozen(PUBLIC_CURRENCY));
- assert.equal(baseToArc(101),101000);
- assert.equal(arcToBaseExact(101000),101);
+ assert.equal(baseToCc(101),101000);
+ assert.equal(ccToBaseExact(101000),101);
  for(const locale of ['en','de','es','fr','it']){
   const expected=new Intl.NumberFormat(locale,{maximumFractionDigits:0,useGrouping:true}).format(-101000)+' $CC';
   assert.equal(formatExactCc(-101000,locale),expected);
@@ -108,24 +108,13 @@ test('CC transport projects only explicit fields, preserves evidence and rejects
  assert.throws(()=>projectCcPlayers({...base,players:[{market_value_arc:1,market_value_cc:1000}]}));
  const {parsePublicPlayerQuery}=await import('../backend/src/public-players-filters.mjs');
  assert.deepEqual(parsePublicPlayerQuery('?denomination=cc2&sort=market_value_cc&valueMin=1001'),{page:1,filters:{sort:'market_value_arc',order:'desc',valueMin:1001},denomination:'cc2'});
- for(const q of ['?denomination=cc2&denomination=arc2','?denomination=cc2&sort=market_value_arc','?sort=market_value_cc','?denomination=%63c2'])assert.throws(()=>parsePublicPlayerQuery(q));
+ for(const q of ['?denomination=cc2&denomination=arc2','?denomination=cc2&sort=market_value_arc','?denomination=arc2','?denomination=%63c2'])assert.throws(()=>parsePublicPlayerQuery(q));
 });
 
-test('#891 canonical CC denomination is numerically identical to the legacy transport',async()=>{
- const {CC_DENOMINATION,MAX_BASE_FOR_PUBLIC_CC,baseToCc,ccToBaseExact,nullableBaseToCc,ccRangeToBase}=await import('../assets/cc-denomination.mjs');
+test('#891 CC denomination contract is frozen with the approved factor',()=>{
  assert.deepEqual(CC_DENOMINATION,{version:'cc-denomination-v2',baseVersion:'cc-base-v1',ccPerBase:1000});
  assert.ok(Object.isFrozen(CC_DENOMINATION));
- assert.equal(MAX_BASE_FOR_PUBLIC_CC,MAX_BASE_FOR_PUBLIC_ARC);
- for(const value of [0,1,-1,101,374604,377764,752368,6198061,2400000,-4320000,MAX_BASE_FOR_PUBLIC_CC,-MAX_BASE_FOR_PUBLIC_CC]){
-  assert.equal(baseToCc(value),baseToArc(value));
-  assert.equal(ccToBaseExact(baseToCc(value)),value);
- }
- assert.equal(nullableBaseToCc(null),null);
- for(const [min,max] of [[undefined,undefined],[1001,1999],[1001,3000],[0,999],[undefined,1999],[1001,undefined],[Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER]])assert.deepEqual(ccRangeToBase(min,max),arcRangeToBase(min,max));
- assert.throws(()=>baseToCc(MAX_BASE_FOR_PUBLIC_CC+1),/cc_conversion_overflow/);
- assert.throws(()=>baseToArc(MAX_BASE_FOR_PUBLIC_ARC+1),/arc_conversion_overflow/);
- assert.throws(()=>ccToBaseExact(1001),/cc_precision_not_supported/);
- assert.throws(()=>arcToBaseExact(1001),/arc_precision_not_supported/);
+ assert.equal(MAX_BASE_FOR_PUBLIC_CC,Math.floor(Number.MAX_SAFE_INTEGER/1000));
 });
 
 test('#891 CC endpoints project canonical base amounts directly and reject marked data',async()=>{
@@ -172,16 +161,16 @@ test('#891 retired presentation facades and pre-scaled CC adapters stay absent',
  const {join,relative}=await import('node:path');
  const {fileURLToPath}=await import('node:url');
  const root=fileURLToPath(new URL('../',import.meta.url));
- const retiredFiles=['assets/arc-amount-format.mjs','assets/arc-amount-format.d.mts','assets/reward-arc-presentation.mjs'];
+ const retiredFiles=['assets/arc-amount-format.mjs','assets/arc-amount-format.d.mts','assets/reward-arc-presentation.mjs','assets/arc-denomination.mjs','assets/arc-denomination.d.mts','backend/src/public-arc-players.ts','backend/src/arc-contract-projection.ts','backend/src/arc-economy-projection.ts'];
  for(const path of retiredFiles)assert.equal(existsSync(join(root,path)),false,path);
- const retired=/\b(?:formatExactArc|formatCompactArc|rewardBaseToPublicArc|toCc(?:Players|Detail|RosterContracts|ContractList|ContractQuote|Draft|EconomySummary|EconomyReconciliation|EconomyClubs|EconomyLedger))\b|arc-amount-format\.(?:mjs|d\.mts)|reward-arc-presentation\.mjs/;
+ const retired=/\b(?:formatExactArc|formatCompactArc|rewardBaseToPublicArc|toCc(?:Players|Detail|RosterContracts|ContractList|ContractQuote|Draft|EconomySummary|EconomyReconciliation|EconomyClubs|EconomyLedger))\b|arc-amount-format\.(?:mjs|d\.mts)|reward-arc-presentation\.mjs|arc-denomination\.(?:mjs|d\.mts)|(?:public-arc-players|arc-contract-projection|arc-economy-projection)\.ts/;
  const hits=[];
  function visit(path){
   for(const entry of readdirSync(path,{withFileTypes:true})){
    const full=join(path,entry.name),rel=relative(root,full).replaceAll('\\','/');
    if(entry.isDirectory()){
     if(!['node_modules','.git','.wrangler','dist','coverage','__pycache__'].includes(entry.name))visit(full);
-   }else if(entry.isFile()&&/\.(?:[cm]?js|[cm]?ts|html)$/.test(entry.name)&&rel!=='tests/arc-denomination.test.mjs'){
+   }else if(entry.isFile()&&/\.(?:[cm]?js|[cm]?ts|html)$/.test(entry.name)&&rel!=='tests/cc-denomination.test.mjs'){
     if(retired.test(readFileSync(full,'utf8')))hits.push(rel);
    }
   }

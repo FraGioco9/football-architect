@@ -278,7 +278,7 @@ test('#734 Players malformed D1 batch results never publish a false empty direct
 });
 
 test('market value query allows inclusive integer bounds and global sort',()=>{
- assert.deepEqual(parsePublicPlayerQuery('?valueMin=0&valueMax=1200&sort=market_value_arc&offset=50'),{page:2,filters:{sort:'market_value_arc',order:'desc',valueMin:0,valueMax:1200}});
+ assert.deepEqual(parsePublicPlayerQuery('?valueMin=0&valueMax=1200&sort=market_value_cc&offset=50'),{page:2,filters:{sort:'market_value_arc',order:'desc',valueMin:0,valueMax:1200}});
  for(const raw of ['?valueMin=-1','?valueMin=1.2','?valueMin=01','?valueMax=9007199254740992','?valueMin=2&valueMax=1'])assert.throws(()=>parsePublicPlayerQuery(raw),/invalid_public_request/);
 });
 test('#763 indexed valuation: actual local D1 global ordering, range, parity and invalidation',async()=>{
@@ -315,46 +315,37 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
   const call=async(path:string)=>{
    const response=await worker.fetch(new Request('https://example.invalid'+path),{DB:db} as Env);
    assert.equal(response.status,200,path);
-   return await response.json() as {count:number;players:{id:number;market_value_arc:number|null}[];arcDenomination?:string};
+   return await response.json() as {count:number;players:{id:number;market_value_cc:number|null}[];ccDenomination:string};
   };
   for(const order of ['desc','asc'] as const){
    for(const offset of [0,50,100]){
-    const legacy=await call('/api/players?sort=market_value_arc&order='+order+'&offset='+offset);
-    const modern=await call('/api/players?denomination=arc2&sort=market_value_arc&order='+order+'&offset='+offset);
-    const ccResponse=await worker.fetch(new Request('https://example.invalid/api/players?denomination=cc2&sort=market_value_cc&order='+order+'&offset='+offset),{DB:db} as Env);
-    assert.equal(ccResponse.status,200);
-    const cc=await ccResponse.json() as {count:number;players:{id:number;market_value_cc:number|null}[];ccDenomination:string};
+    const canonical=await readPublicPlayers(db,offset/50+1,{sort:'market_value_arc',order});
+    const cc=await call('/api/players?sort=market_value_cc&order='+order+'&offset='+offset);
     assert.equal(cc.ccDenomination,'cc-denomination-v2');
-    assert.equal(cc.count,modern.count);
-    assert.deepEqual(cc.players,modern.players.map(({market_value_arc,...rest})=>({...rest,market_value_cc:market_value_arc})));
-    assert.equal(modern.arcDenomination,'arc-denomination-v2');
-    assert.equal(legacy.arcDenomination,undefined);
-    assert.equal(modern.count,legacy.count);
-    assert.deepEqual(modern.players,legacy.players.map(x=>({...x,market_value_arc:x.market_value_arc===null?null:x.market_value_arc*1000})));
+    assert.equal(cc.count,canonical.count);
+    assert.deepEqual(cc.players,canonical.players.map(({market_value_arc,...rest})=>({...rest,market_value_cc:market_value_arc===null?null:market_value_arc*1000})));
+    assert.deepEqual(await call('/api/players?denomination=cc2&sort=market_value_cc&order='+order+'&offset='+offset),cc);
    }
   }
-  const converted=await call('/api/players?denomination=arc2&valueMin='+bound*1000+'&valueMax='+bound*1000+'&position=CM&sort=market_value_arc');
+  for(const query of ['?denomination=arc2','?sort=market_value_arc','?denomination=cc2&denomination=arc2']){
+   assert.equal((await worker.fetch(new Request('https://example.invalid/api/players'+query),{DB:db} as Env)).status,422);
+  }
+  const converted=await call('/api/players?valueMin='+bound*1000+'&valueMax='+bound*1000+'&position=CM&sort=market_value_cc');
   assert.equal(converted.count,exact.count);
-  assert.deepEqual(converted.players,exact.players.map(x=>({...x,market_value_arc:bound*1000})));
-  const gap=await call('/api/players?denomination=arc2&valueMin=1&valueMax=999');
+  assert.deepEqual(converted.players,exact.players.map(({market_value_arc,...x})=>({...x,market_value_cc:bound*1000})));
+  const gap=await call('/api/players?valueMin=1&valueMax=999');
   assert.equal(gap.count,0);assert.deepEqual(gap.players,[]);
-  const detailResponse=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=arc2'),{DB:db} as Env);
+  const detailResponse=await worker.fetch(new Request('https://example.invalid/api/players/'+id),{DB:db} as Env);
   assert.equal(detailResponse.status,200);
-  const modernDetail=await detailResponse.json() as {player:{market_value_arc:number}};
-  assert.equal(detailResponse.headers.get('X-FA-ARC-Denomination'),'arc-denomination-v2');
-  assert.deepEqual(Object.keys(modernDetail).sort(),['contract','player','representation']);
-  assert.equal(modernDetail.player.market_value_arc,expected[0].value!*1000);
-  const ccDetailResponse=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=cc2'),{DB:db} as Env);
-  assert.equal(ccDetailResponse.status,200);
-  assert.equal(ccDetailResponse.headers.get('X-FA-CC-Denomination'),'cc-denomination-v2');
-  assert.equal(ccDetailResponse.headers.get('X-FA-ARC-Denomination'),null);
-  const ccDetail=await ccDetailResponse.json() as {player:{market_value_cc:number}};
-  assert.deepEqual(Object.keys(ccDetail).sort(),['contract','player','representation']);
-  assert.equal(ccDetail.player.market_value_cc,modernDetail.player.market_value_arc);
-  assert.equal(Object.hasOwn(ccDetail.player,'market_value_arc'),false);
-  const ccGap=await worker.fetch(new Request('https://example.invalid/api/players?denomination=cc2&valueMin=1&valueMax=999'),{DB:db} as Env);
-  assert.equal(ccGap.status,200);
-  assert.equal((await ccGap.json() as {count:number}).count,0);
+  assert.equal(detailResponse.headers.get('X-FA-CC-Denomination'),'cc-denomination-v2');
+  assert.equal(detailResponse.headers.get('X-FA-ARC-Denomination'),null);
+  const httpDetail=await detailResponse.json() as {player:{market_value_cc:number}};
+  assert.deepEqual(Object.keys(httpDetail).sort(),['contract','player','representation']);
+  assert.equal(httpDetail.player.market_value_cc,expected[0].value!*1000);
+  assert.equal(Object.hasOwn(httpDetail.player,'market_value_arc'),false);
+  const explicit=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=cc2'),{DB:db} as Env);
+  assert.equal(explicit.status,200);assert.deepEqual(await explicit.json(),httpDetail);
+  assert.equal((await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=arc2'),{DB:db} as Env)).status,422);
   const empty=await readPublicPlayers(db,4,{sort:'market_value_arc'});
   assert.deepEqual(empty.players,[]);
   const detail=await readPublicPlayer(db,id),roster=await readPublicClubRoster(db,'IT-1');
@@ -427,21 +418,21 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
    }
    populated=population;
    assert.equal((await marketValueIndexReadiness(db,version).first<{ready:number}>())?.ready,1);
-   const scenarios=['?sort=market_value_arc&order=desc','?sort=market_value_arc&order=asc','?sort=market_value_arc&order=asc&valueMin=100&valueMax=5000','?position=CM&sort=market_value_arc&order=asc&valueMin=100&valueMax=5000','?valueMin=100&valueMax=5000&sort=age&order=asc'];
+   const scenarios=['?sort=market_value_cc&order=desc','?sort=market_value_cc&order=asc','?sort=market_value_cc&order=asc&valueMin=100000&valueMax=5000000','?position=CM&sort=market_value_cc&order=asc&valueMin=100000&valueMax=5000000','?valueMin=100000&valueMax=5000000&sort=age&order=asc'];
    for(const query of scenarios){
     const filters=parsePublicPlayerQuery(query).filters;
     const samples:number[]=[];let responseBytes=0;
     const expectedRows=Array.from({length:population},(_,i)=>({id:start+i+1,p:profiles[i%120],value:expected[i%120]})).filter(x=>
      (!filters.position||filters.position.includes(x.p.primary_position as never))&&
-     (filters.valueMin===undefined||(x.value!==null&&x.value>=filters.valueMin))&&
-     (filters.valueMax===undefined||(x.value!==null&&x.value<=filters.valueMax)));
+     (filters.valueMin===undefined||(x.value!==null&&x.value*1000>=filters.valueMin))&&
+     (filters.valueMax===undefined||(x.value!==null&&x.value*1000<=filters.valueMax)));
     expectedRows.sort((a,b)=>{
      if(filters.sort==='age')return a.p.age-b.p.age||a.id-b.id;
      if(a.value===null||b.value===null)return a.value===b.value?a.id-b.id:a.value===null?1:-1;
      return (filters.order==='asc'?a.value-b.value:b.value-a.value)||a.id-b.id;
     });
     const sample=async(page:number)=>{
-     const t=performance.now(),result=await readPublicPlayers(db,page,filters);
+     const t=performance.now(),result=await readPublicPlayers(db,page,filters,'cc2');
      responseBytes=new TextEncoder().encode(JSON.stringify(result)).length;
      const elapsed=performance.now()-t;
      assert.equal(result.count,expectedRows.length);

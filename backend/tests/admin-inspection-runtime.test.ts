@@ -3,7 +3,7 @@ import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import type {Database} from '../src/database.ts';
 import {economicAssert,provisionClubAccounts} from '../src/economic-ledger.ts';
-import {economyAmountArc2,economySummaryArc2,economyReconciliationArc2,economyClubsArc2,economyLedgerArc2,splitEconomyDenomination} from '../src/arc-economy-projection.ts';
+import {projectCcEconomySummary,projectCcEconomyReconciliation,projectCcEconomyClubs,projectCcEconomyLedger} from '../src/cc-read-projection.mjs';
 import {parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,parseEconomyMonitoringSeason,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from '../src/admin-inspection.ts';
 const binding=env as any,db=binding.DB as Database;
 const access=()=>[economicAssert(db,'SELECT 1')]; // trusted isolated fixture only
@@ -65,43 +65,36 @@ it('paginates the canonical club catalogue and redacted ledger, rejects unsafe o
 });
 
 
-it('#830 scales explicit accounting projections after canonical reads, retaining proof and null semantics',async()=>{
+it('scales canonical accounting projections to CC, retaining proof and null semantics',async()=>{
  const original=await readAdminEconomySummary(db,access()),before=JSON.stringify(original);
- const modern=economySummaryArc2(original);
- expect(modern.arcDenomination).toBe('arc-denomination-v2');
+ const modern=projectCcEconomySummary(original) as any;
+ expect(modern.ccDenomination).toBe('cc-denomination-v2');
  expect(modern.world).toEqual(original.world);
  expect(modern.transactionCount).toBe(original.transactionCount);
  expect(modern.policyVersion).toBe(original.policyVersion);
  expect(modern.rewards.version).toBe(original.rewards.version);
- expect(modern.rewards.rows.map(x=>x.forecastArc)).toEqual(['676800000','1723200000','676800000','1723200000']);
- expect(modern.rewards.rows.every(x=>x.creditedArc===null)).toBe(true);
- expect(modern.payroll.rows.every(x=>x.earnedArc===null&&x.paidArc===null&&x.arrearsArc===null)).toBe(true);
- expect(modern.accounts.find(a=>a.kind==='CLUB_TREASURY')).toMatchObject({count:320,balanceArc:'0'});
+ expect(modern.rewards.rows.map((x:any)=>x.forecastCc)).toEqual(['676800000','1723200000','676800000','1723200000']);
+ expect(modern.rewards.rows.every((x:any)=>x.creditedCc===null)).toBe(true);
+ expect(modern.payroll.rows.every((x:any)=>x.earnedCc===null&&x.paidCc===null&&x.arrearsCc===null)).toBe(true);
+ expect(modern.accounts.find((a:any)=>a.kind==='CLUB_TREASURY')).toMatchObject({count:320,balanceCc:'0'});
  expect(JSON.stringify(original)).toBe(before);
  const reconciliation=await readAdminEconomyReconciliation(db,access());
- expect(economyReconciliationArc2(reconciliation)).toEqual({...reconciliation,arcDenomination:'arc-denomination-v2',report:{...reconciliation.report,stockArc:economyAmountArc2(reconciliation.report.stockArc),netIssuedArc:economyAmountArc2(reconciliation.report.netIssuedArc)}});
+ const decimal=(value:string|null)=>value===null?null:String(Number(value)*1000);
+ const {stockArc,netIssuedArc,...proof}=reconciliation.report;
+ expect(projectCcEconomyReconciliation(reconciliation)).toEqual({...reconciliation,ccDenomination:'cc-denomination-v2',report:{...proof,stockCc:decimal(stockArc),netIssuedCc:decimal(netIssuedArc)}});
  const clubs=await readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams(),'clubs'));
- expect(economyClubsArc2(clubs)).toEqual({...clubs,arcDenomination:'arc-denomination-v2',rows:clubs.rows.map(x=>({...x,balanceArc:economyAmountArc2(x.balanceArc),heldArc:economyAmountArc2(x.heldArc),availableArc:economyAmountArc2(x.availableArc)}))});
+ expect(projectCcEconomyClubs(clubs)).toEqual({...clubs,ccDenomination:'cc-denomination-v2',rows:clubs.rows.map(({balanceArc,heldArc,availableArc,...x})=>({...x,balanceCc:decimal(balanceArc),heldCc:decimal(heldArc),availableCc:decimal(availableArc)}))});
  const ledger=await readAdminEconomyLedger(db,access(),parseEconomyPage(new URLSearchParams(),'ledger'));
- expect(economyLedgerArc2(ledger)).toEqual({...ledger,arcDenomination:'arc-denomination-v2'});
- // Synthetic nonzero projection: no writes or new journal entries.
- const projected=economySummaryArc2({...original,accounts:[{kind:'ISSUANCE_CONTROL',count:1,balanceArc:'-4320000',heldArc:'0',availableArc:'-4320000'}],
+ expect(projectCcEconomyLedger(ledger)).toEqual({...ledger,ccDenomination:'cc-denomination-v2'});
+ const projected=projectCcEconomySummary({...original,accounts:[{kind:'ISSUANCE_CONTROL',count:1,balanceArc:'-4320000',heldArc:'0',availableArc:'-4320000'}],
   genesis:{...original.genesis,plannedArc:'4320000',issuedArc:'2400000',clubCapitalArc:'1920000',plannedFreeReserveArc:'0'},
-  payroll:{...original.payroll,rows:original.payroll.rows.map(x=>({...x,earnedArc:'374604',paidArc:'374604',outstandingArc:'0',pendingArc:'0',arrearsArc:'0'}))}});
- expect(projected.accounts[0].balanceArc).toBe('-4320000000');
- expect(projected.genesis).toMatchObject({plannedArc:'4320000000',issuedArc:'2400000000',clubCapitalArc:'1920000000',plannedFreeReserveArc:'0'});
- expect(projected.payroll.rows[0]).toMatchObject({earnedArc:'374604000',paidArc:'374604000',outstandingArc:'0'});
- expect(economyAmountArc2('1000000000000')).toBe('1000000000000000');
- for(const invalid of ['NaN','1.5','01','-0','9007199254740991','1e3','Infinity'])expect(()=>economyAmountArc2(invalid)).toThrow();
- expect(economyAmountArc2(null)).toBeNull();
- expect(splitEconomyDenomination('?denomination=arc2').arc2).toBe(true);
- expect(splitEconomyDenomination('?denomination=cc2').cc2).toBe(true);
- expect(splitEconomyDenomination('?denomination=cc2').arc2).toBe(false);
- for(const raw of ['?denomination=arc2&denomination=cc2','?denomination=%63c2','?denomination=cc2&page=2'])expect(()=>splitEconomyDenomination(raw)).toThrow();
- const query=splitEconomyDenomination('?page=2&checkpoint='+'a'.repeat(64)+'&denomination=arc2');
- expect(query.arc2).toBe(true);
- expect(parseEconomyPage(query.query,'clubs')).toEqual({page:2,cursor:null,checkpoint:'a'.repeat(64)});
- for(const raw of ['?denomination=arc1','?denomination=%61rc2','?denomination=arc2&denomination=arc2','?denomination=arc2&page=2'])expect(()=>splitEconomyDenomination(raw)).toThrow();
+  payroll:{...original.payroll,rows:original.payroll.rows.map(x=>({...x,earnedArc:'374604',paidArc:'374604',outstandingArc:'0',pendingArc:'0',arrearsArc:'0'}))}}) as any;
+ expect(projected.accounts[0].balanceCc).toBe('-4320000000');
+ expect(projected.genesis).toMatchObject({plannedCc:'4320000000',issuedCc:'2400000000',clubCapitalCc:'1920000000',plannedFreeReserveCc:'0'});
+ expect(projected.payroll.rows[0]).toMatchObject({earnedCc:'374604000',paidCc:'374604000',outstandingCc:'0'});
+ expect(projectCcEconomyLedger({rows:[{amountArc:'1000000000000'}]})).toEqual({rows:[{amountCc:'1000000000000000'}],ccDenomination:'cc-denomination-v2'});
+ for(const invalid of ['NaN','1.5','01','-0','9007199254740991','1e3','Infinity'])expect(()=>projectCcEconomyLedger({rows:[{amountArc:invalid}]})).toThrow();
+ expect(projectCcEconomyLedger({rows:[{amountArc:null}]})).toEqual({rows:[{amountCc:null}],ccDenomination:'cc-denomination-v2'});
  expect(await readAdminEconomySummary(db,access())).toEqual(original);
 });
 
