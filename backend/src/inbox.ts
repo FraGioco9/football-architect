@@ -9,14 +9,15 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Templates are explicitly registered; unknown future content fails closed.
 const licenseTemplates=new Set(['license.assigned','license.revoked']);
 const coachEventTemplates={"inactive":"coach.inactive","reactivated":"coach.reactivated","renewal_disabled":"coach.renewal_disabled","renewed":"coach.renewed","contract_expired":"coach.contract_expired"} as const;
-const coachTerminalTemplates=new Set(['coach.invitation_cancelled','coach.invitation_expired',...Object.values(coachEventTemplates)]);
+const coachTerminalTemplates=new Set(['coach.invitation_cancelled','coach.invitation_expired','coach.invitation_declined',...Object.values(coachEventTemplates)]);
 function project(row:Row){
- const payload=JSON.parse(row.payload_json) as {clubKey?:unknown};
- if(row.sender_kind!=='system'||row.sender_ref!==null||row.kind!=='information'||!((row.category==='club_license'&&licenseTemplates.has(row.template_key))||
- (row.category==='club_coach'&&coachTerminalTemplates.has(row.template_key)))||Object.keys(payload).length!==1||typeof payload.clubKey!=='string'||
- !/^[A-Z]{2,3}-[1-9][0-9]?$/.test(payload.clubKey))throw new ApiError(503,'inbox_unavailable');
+ const payload=JSON.parse(row.payload_json) as {clubKey?:unknown;invitationId?:unknown};
+ const offer=row.category==='club_coach'&&row.template_key==='coach.invited'&&row.kind==='request';
+ const info=row.kind==='information'&&((row.category==='club_license'&&licenseTemplates.has(row.template_key))||(row.category==='club_coach'&&coachTerminalTemplates.has(row.template_key)));
+ if(row.sender_kind!=='system'||row.sender_ref!==null||(!offer&&!info)||Object.keys(payload).length!==(offer?2:1)||typeof payload.clubKey!=='string'||
+ !/^[A-Z]{2,3}-[1-9][0-9]?$/.test(payload.clubKey)||offer&&(typeof payload.invitationId!=='string'||!uuid.test(payload.invitationId)))throw new ApiError(503,'inbox_unavailable');
  return {id:row.id,sender:{kind:'system'},kind:row.kind,category:row.category,templateKey:row.template_key,
-  payload:{clubKey:payload.clubKey},createdAt:row.created_at,readAt:row.read_at};
+  payload:offer?{clubKey:payload.clubKey,invitationId:payload.invitationId}:{clubKey:payload.clubKey},createdAt:row.created_at,readAt:row.read_at};
 }
 export function inboxRoute(path:string){
  if(path==='/api/player/inbox')return {method:'GET',id:null,write:false};
@@ -135,4 +136,20 @@ export function coachContractInboxStatements(db:Database,contractId:string,clubK
   ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING`)
   .bind(template,JSON.stringify({clubKey}),event.id,event.id+':'+template,now,event.id,event.kind,contractId,clubKey,event.occurredAt);
  });
+}
+
+/** Invite/decline messages derive their recipient from the immutable offer and
+ * its matching event, never from an HTTP recipient field. */
+export function coachInvitationNoticeStatements(db:Database,event:{id:string;invitationId:string;clubKey:string;now:number;kind:'invited'|'declined'}):Statement[]{
+ const invited=event.kind==='invited',template=invited?'coach.invited':'coach.invitation_declined';
+ const payload=invited?{clubKey:event.clubKey,invitationId:event.invitationId}:{clubKey:event.clubKey};
+ return [db.prepare(`INSERT INTO inbox_messages
+ (id,recipient_account_id,sender_kind,sender_ref,kind,category,template_key,payload_json,source_type,source_id,dedupe_key,created_at)
+ SELECT ?,a.id,'system',NULL,?,'club_coach',?,?,'club_coach_event',?,?,?
+ FROM club_coach_invitations i JOIN club_coach_events e ON e.invitation_id=i.id
+ JOIN player_accounts a ON a.id=${invited?'i.candidate_id':'i.inviter_id'}
+ WHERE i.id=? AND e.id=? AND e.kind=? AND e.club_key=? AND e.occurred_at=?
+ AND i.status=? AND a.status='active' AND a.email_verified_at IS NOT NULL
+ ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING`)
+ .bind(crypto.randomUUID(),invited?'request':'information',template,JSON.stringify(payload),event.id,event.id+':'+template,event.now,event.invitationId,event.id,event.kind,event.clubKey,event.now,invited?'pending':'declined')];
 }

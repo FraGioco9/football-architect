@@ -153,3 +153,13 @@ test('Coach activity and boundary notices stay localized and category-bound',()=
   assert.throws(()=>messageText({...row,templateKey},lang));
  }
 });
+
+test('Coach invitation request and decline notice use private typed templates',()=>{
+ for(const lang of ['en','de','es','fr','it']){
+  const offer={...row,kind:'request',category:'club_coach',templateKey:'coach.invited',payload:{clubKey:'IT-1',invitationId:id}};
+  assert.ok(messageText(offer,lang).body.includes('IT-1'));
+  assert.throws(()=>messageText({...offer,kind:'information'},lang));
+  assert.throws(()=>messageText({...offer,payload:{clubKey:'IT-1',invitationId:'bad'}},lang));
+  assert.ok(messageText({...row,category:'club_coach',templateKey:'coach.invitation_declined'},lang).body.includes('IT-1'));
+ }
+});

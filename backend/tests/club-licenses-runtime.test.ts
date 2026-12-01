@@ -119,6 +119,27 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect((await call('POST','',{clubKey:'IT-40',accountId,expectedAccountId:null,expectedVersion:0})).status).toBe(403);
  expect((await call('POST','',{clubKey:'IT-1',accountId,expectedAccountId:null,expectedVersion:5})).status).toBe(200);
  expect((await call('POST','',{clubKey:'IT-2',accountId,expectedAccountId:null,expectedVersion:0})).status).toBe(409);
+ await db.prepare("UPDATE player_accounts SET username='coach_fixture' WHERE id=?").bind(other).run();
+ const offerCall=async(path:string,body?:unknown,authToken=token,csrfToken=csrf,key=crypto.randomUUID())=>{
+  const response=await handlePlayer(new Request(origin+'/api/player/club-roles/invitations'+path,{method:body===undefined?'GET':'POST',
+   headers:{Origin:origin,Cookie:'fa_player_local='+authToken,...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrfToken,'Idempotency-Key':key})},
+   body:body===undefined?undefined:JSON.stringify(body)}),service);
+  return {status:response.status,data:await response.json() as any};
+ };
+ const offerBody={clubKey:'IT-1',username:'coach_fixture',terms:{initialSeasons:2,annualSalaryBase:100,autoRenew:true}};
+ const requestKey=crypto.randomUUID();
+ const created=await offerCall('',offerBody,token,csrf,requestKey);
+ expect(created.status).toBe(200);
+ expect((await offerCall('',offerBody,token,csrf,requestKey)).data).toEqual(created.data);
+ const offerPath='/'+created.data.invitationId;
+ expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data).toMatchObject({status:'pending',actions:['decline'],annualSalaryBase:100});
+ expect((await offerCall(offerPath)).data.actions).toEqual(['cancel']);
+ expect((await offerCall(offerPath+'/decline',{},token,csrf)).status).toBe(404);
+ expect((await offerCall(offerPath+'/accept',{},otherToken,otherCsrf)).status).toBe(404);
+ expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages.filter((m:any)=>m.templateKey==='coach.invited')).toHaveLength(1);
+ expect((await offerCall(offerPath+'/decline',{},otherToken,otherCsrf)).status).toBe(200);
+ expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data).toMatchObject({status:'declined',actions:[]});
+ expect((await db.prepare('SELECT count(*) AS n FROM club_coach_contracts').first<{n:number}>())?.n).toBe(0);
  const generation=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
  const invitationId=crypto.randomUUID();
  await db.prepare(`INSERT INTO club_coach_invitations

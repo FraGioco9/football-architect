@@ -7,6 +7,7 @@ import {hashText} from './auth.ts';
 import type {Database,Statement} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {abortUnless} from './atomic-guard.ts';
+import {coachInvitationCancelledInboxStatements} from './inbox.ts';
 import {readClubAuthority,prepareClubCapabilityGuard,clubSessionGuard,type ClubSessionIdentity} from './club-role-authority.ts';
 import {COACH_INVITATION_SECONDS,normalizeCoachCandidate,parseCoachTerms,invitationResolution,invitationContractMatches,invalidInvitation,staleInvitation,type InvitationEvidence} from './club-coach-invitation-policy.ts';
 
@@ -82,7 +83,8 @@ export async function prepareCoachInvitation(db:Database,session:ClubSessionIden
   const cleanupIdentity={businessKey:cleanupKey,eventId:cleanupKey,requestHash:await hashText(JSON.stringify([pending.id,kind]))};
   cleanupGuards.push(invitationGuard(db,pending));
   cleanupEffects.push(db.prepare('UPDATE club_coach_invitations SET status=?,resolved_at=? WHERE id=?').bind(kind,now,pending.id),
-   event(db,cleanupIdentity,{clubKey,invitationId:pending.id,contractId:null,actor:session.actor.id,kind,world:proof.world,now,payload:{reason:kind==='expired'?'timeout':'stale_authority'}}));
+   event(db,cleanupIdentity,{clubKey,invitationId:pending.id,contractId:null,actor:session.actor.id,kind,world:proof.world,now,payload:{reason:kind==='expired'?'timeout':'stale_authority'}}),
+   ...coachInvitationCancelledInboxStatements(db,{id:cleanupKey,invitationId:pending.id,clubKey,now,status:kind,recipients:[pending.inviter_id,pending.candidate_id]}));
  }else cleanupGuards.push(abortUnless(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_coach_invitations WHERE club_key=? AND status='pending')",[clubKey]));
  const invitation:InvitationEvidence={id:crypto.randomUUID(),club_key:clubKey,inviter_id:session.actor.id,candidate_id:candidate.id,
   license_version:row.license_version,generation:proof.world.generation,kind:row.contract_id===null?'appointment':'replacement',
@@ -93,7 +95,7 @@ export async function prepareCoachInvitation(db:Database,session:ClubSessionIden
   ...cleanupGuards];
  const effects=[...cleanupEffects,db.prepare('INSERT INTO club_coach_invitations('+fields+') VALUES('+fieldKeys.map(()=>'?').join(',')+')').bind(...fieldKeys.map(k=>invitation[k])),
   event(db,identity,{clubKey,invitationId:invitation.id,contractId:null,actor:session.actor.id,kind:'invited',world:proof.world,now,payload:{kind:invitation.kind}})];
- return {replay:null,world:proof.world,invitation,guards,effects} as const;
+ return {replay:null,world:proof.world,invitation,guards,effects,eventId:identity.eventId} as const;
 }
 
 /** Resolution plans use immutable terms and both parties' exact authority.
@@ -135,5 +137,5 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
  effects.push(event(db,identity,{clubKey:invitation.club_key,invitationId:invitation.id,contractId,actor:session.actor.id,kind:status,world,now,payload:{}}));
  // Required funding and payday guards are deliberately not implemented here;
  // this is NOT an executable acceptance command, even for zero salary.
- return {replay:null,world,invitation,contractId,requiresEconomicProof:action==='accept',guards,effects} as const;
+ return {replay:null,world,invitation,contractId,requiresEconomicProof:action==='accept',guards,effects,eventId:identity.eventId} as const;
 }

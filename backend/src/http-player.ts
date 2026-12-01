@@ -10,6 +10,7 @@ import {authorizeUnifiedAdmin} from './unified-admin-authorization.ts';
 import {readWorld} from './world-repository.ts';
 import {sessionClubAuthority} from './club-role-authority.ts';
 import {coachNonEconomicRoute,recordInteractiveCoachAccess,disableCoachRenewal} from './club-coach-non-economic-commands.ts';
+import {coachInvitationRoute,readCoachInvitation,sendCoachInvitation,resolveCoachInvitationWithoutPayment} from './club-coach-invitation-commands.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
@@ -21,7 +22,8 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
  const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/admin/world':'GET'};
  const inbox=inboxRoute(path);
  const coach=coachNonEconomicRoute(path);
- const method=inbox?.method??coach?.method??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
+ const invitation=coachInvitationRoute(path);
+ const method=inbox?.method??coach?.method??invitation?.method??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
@@ -51,6 +53,18 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
+  if(invitation){
+   if(invitation.action==='detail')return json(200,await readCoachInvitation(db,session,invitation.id,now));
+   await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
+   const key=request.headers.get('Idempotency-Key')??'';
+   if(invitation.action==='invite'){
+    const body=ensureObject(await readJsonBody(request),['clubKey','username','terms']);
+    if(typeof body.clubKey!=='string')throw new ApiError(422,'invalid_coach_invitation');
+    return json(200,await sendCoachInvitation(db,session,body.clubKey,body.username,body.terms,key,now));
+   }
+   ensureObject(await readJsonBody(request),[]);
+   return json(200,await resolveCoachInvitationWithoutPayment(db,session,invitation.id,invitation.action,key,now));
+  }
   if(coach){
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    if(coach.kind==='activity'){
