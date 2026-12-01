@@ -1280,7 +1280,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
       turnSamples.push({tick:f.physicsTick,heading,player:{x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad},
        ball:{position:f.ball.position,velocity:f.ball.velocity},kind:d?.kind??null,
        target:d?.target??null,cycleStage:c?.stage??null,witnessTick:c?.witnessTick??null,
-       turnSide:c?.turnSide??null,turnRecovery:c?.turnRecovery===true,strikeReady:c?.strikeReady===true,
+       turnSide:c?.turnSide??null,turnRecovery:c?.turnRecovery===true,
+       turnContactHandoff:c?.turnContactHandoff===true,strikeReady:c?.strikeReady===true,
        aheadM:dx*heading.x+dy*heading.y,lateralM:-dx*heading.y+dy*heading.x,
        bodyAlignment:Math.cos(p.facingRad)*heading.x+Math.sin(p.facingRad)*heading.y,
        exclusiveStart:f.nativePairedFootEvidence?.[id]?.exclusiveFootPosition??null,
@@ -1290,6 +1291,11 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     }
     if(i>=120&&d?.carryIntent){turnRequests++;assert.deepEqual(d.carryIntent.heading,heading);}
     if(d?.carryCycle?.turnRecovery){recoveryTicks++;assert.equal(d.carryCycle.strikeReady,false);}
+    if(d?.carryCycle?.turnContactHandoff){
+     assert.equal(d.carryCycle.strikeReady,true);
+     assert.notEqual(d.carryCycle.turnRecovery,true);
+     assert.notEqual(d.carryCycle.rearRecovery,true);
+    }
     const action=f.action?.tick===f.physicsTick?f.action:null;
     if(action?.action==='carry'&&action.decisionContext?.nativeCarryTouch?.carryIntent){
      touches++;if(i>=120)turnTouches++;

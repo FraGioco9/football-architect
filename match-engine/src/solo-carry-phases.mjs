@@ -326,7 +326,7 @@ export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null
 export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null}={}){
  const dx=ball.x-player.x,dy=ball.y-player.y;
  const gap=Math.hypot(dx,dy),ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
- const continuing=previous?.turnRecovery===true;
+ const continuing=previous?.turnRecovery===true||previous?.turnContactHandoff===true;
  // Match the existing witnessed loose-ball movement envelope. Without
  // an authenticated rolling episode, retain the previous outer bound.
  const witnessed=Number.isSafeInteger(previous?.witnessTick)&&previous.witnessTick>0;
@@ -464,7 +464,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // actual body faces the next touch. Keep ball-facing orientation
    // while closing to the rear contact point instead of facing the
    // lateral retreat velocity as soon as the waypoint is reached.
-   if(facing<Math.SQRT1_2&&previousCycle?.turnRecovery===true&&
+   if(facing<Math.SQRT1_2&&(previousCycle?.turnRecovery===true||previousCycle?.turnContactHandoff===true)&&
       Math.hypot(ball.x-player.x,ball.y-player.y)<=.85){
     const target=nativeCarryPursuitTarget({target:{x:ball.x-unit.x*.42,y:ball.y-unit.y*.42},
      player,ball,unit,team:player.team,polarity:attackPolarity});
@@ -480,13 +480,16 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // immediately follow its residual lateral velocity, precisely when
    // the shoe needs to approach the sphere. The existing mover still
    // bounds the rotation; a new witness or changed bearing ends this
-   // handoff. No contact or strike permission is added here.
+   // handoff. Keep the orientation request distinct from geometric
+   // recovery: recovery never grants strike readiness, while this flag
+   // only accompanies an already-ready cycle. No contact authority added.
    const turnHandoff=cycle.strikeReady&&facing>=Math.SQRT1_2&&
-    previousCycle?.turnRecovery===true&&previousCycle.brakeRequested!==true&&
+    (previousCycle?.turnRecovery===true||previousCycle?.turnContactHandoff===true)&&
+    previousCycle.brakeRequested!==true&&
     previousCycle.turnBearing?.x*unit.x+previousCycle.turnBearing?.y*unit.y>=.95&&
     cycle.witnessTick===previousCycle.witnessTick;
    const nextCycle=facing<Math.SQRT1_2?Object.freeze({...cycle,strikeReady:false}):
-    turnHandoff?Object.freeze({...cycle,rearRecovery:true,turnRecovery:true,
+    turnHandoff?Object.freeze({...cycle,turnContactHandoff:true,
      turnSide:previousCycle.turnSide,turnBearing:Object.freeze({x:unit.x,y:unit.y})}):cycle;
    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});
   }

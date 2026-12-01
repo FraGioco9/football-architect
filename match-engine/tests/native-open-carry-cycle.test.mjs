@@ -986,20 +986,27 @@ test('#893 a turn retains ball-facing movement during strike readiness until a n
   const args={player,ball,velocity,carryIntent,previousCycle};
   const ready=planNativeOpenCarryMotion(args);
   assert.equal(ready.cycle.strikeReady,true);
-  assert.equal(ready.cycle.rearRecovery,true,'retain ball-facing orientation despite lateral running velocity');
-  assert.equal(ready.cycle.turnRecovery,true);
+  assert.equal(ready.cycle.turnContactHandoff,true,'retain ball-facing orientation despite lateral running velocity');
+  assert.notEqual(ready.cycle.turnRecovery,true,'strike readiness is not geometric recovery');
+  assert.notEqual(ready.cycle.rearRecovery,true);
   assert.equal(ready.cycle.witnessTick,7);
   const retry=planNativeOpenCarryMotion({...args,previousCycle:ready.cycle});
-  assert.equal(retry.cycle.rearRecovery,true);
+  assert.equal(retry.cycle.turnContactHandoff,true);
+  assert.notEqual(retry.cycle.turnRecovery,true);
+  const lostAlignment=planNativeOpenCarryMotion({...args,player:{...player,facingRad:dir===1?0:Math.PI},
+   previousCycle:ready.cycle});
+  assert.equal(lostAlignment.cycle.turnRecovery,true);
+  assert.equal(lostAlignment.cycle.strikeReady,false);
+  assert.notEqual(lostAlignment.cycle.turnContactHandoff,true);
   const next=planNativeOpenCarryMotion({...args,previousCycle:ready.cycle,witnessTick:8});
-  assert.equal(next.cycle.turnRecovery,undefined,'new contact witness ends the movement handoff');
+  assert.equal(next.cycle.turnContactHandoff,undefined,'new contact witness ends the movement handoff');
   assert.equal(next.cycle.witnessTick,8);
   const ordinary=planNativeOpenCarryMotion({...args,previousCycle:null});
-  assert.equal(ordinary.cycle.turnRecovery,undefined);
+  assert.equal(ordinary.cycle.turnContactHandoff,undefined);
   assert.equal(ordinary.cycle.strikeReady,ready.cycle.strikeReady);
   assert.deepEqual(ordinary.target,ready.target);
   const changed=planNativeOpenCarryMotion({...args,previousCycle:{...previousCycle,turnBearing:{x:dir,y:0}}});
-  assert.equal(changed.cycle.turnRecovery,undefined,'do not inherit handoff from an earlier bearing');
+  assert.equal(changed.cycle.turnContactHandoff,undefined,'do not inherit handoff from an earlier bearing');
   assert.deepEqual(velocity,{x:0,y:0});
  }
 });
