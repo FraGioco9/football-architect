@@ -64,7 +64,7 @@ test("Calendar first paint resolves the stored DEV season, including the selecte
  for(const path of ["tools/render-world-calendar.mjs","calendar/index.html"]){
   const html=read(path);
   assert.match(html,/window\.faDebugEnabled === true\s*&&\s*\(window\.faDevPreviewMode === true/);
-  assert.match(html,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+  assert.match(html,/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
   assert.doesNotMatch(html,/const limit=window\.faDevCalendarClockSnapshot\?\.source\?\.kind==='dev'/);
  }
  assert.match(read("assets/calendar-simplified.js"),/selectedSeason=Number\(document\.documentElement\.dataset\.calendarSeason\)\|\|null/);

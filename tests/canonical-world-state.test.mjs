@@ -121,7 +121,7 @@ test('an accepted global reset or newer revision invalidates an older coherent s
  }
 });
 test('protected shell switches OFF to real API and ON to isolated Season 0 without losing Debug progress',async()=>{
- const previous=globalThis.sessionStorage,values=new Map([['football-architect:standings-dev-season','0']]);
+ const previous=globalThis.sessionStorage,values=new Map([['football-conductor:standings-dev-season','0']]);
  globalThis.sessionStorage={getItem:k=>values.get(k)??null};
  try{
   const state=api.createWorldState(),events={};let calls=0;
@@ -130,7 +130,7 @@ test('protected shell switches OFF to real API and ON to isolated Season 0 witho
   assert.deepEqual(state.get().current,{season:0,day:0});assert.equal(calls,0);
   window.faDebugEnabled=false;await events['fa:source-change']();assert.equal(state.get().source,'authoritative');assert.deepEqual(state.get().current,{season:2,day:14});
   window.faDebugEnabled=true;await events['fa:source-change']();assert.equal(state.get().source,'dev');assert.deepEqual(state.get().current,{season:0,day:0});
-  assert.equal(values.get('football-architect:standings-dev-season'),'0');
+  assert.equal(values.get('football-conductor:standings-dev-season'),'0');
  }finally{if(previous===undefined)delete globalThis.sessionStorage;else globalThis.sessionStorage=previous}
 });
 test('focus/visibility do not poll world; explicit invalidation still fences revisions',async()=>{

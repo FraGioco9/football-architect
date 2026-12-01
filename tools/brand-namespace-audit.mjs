@@ -1,0 +1,34 @@
+// Read-only exact-commit inventory. Reports paths, never matching source text.
+import {execFileSync,spawnSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+const rules=[
+ ['legacy-brand','football[ _-]?architect|architect credits',true],
+ ['currency-review','architect credits|\\$ARC|X-FA-ARC|arc-denomination',true],
+ ['browser-storage','football-architect:|fa:(admin|player|shell-clock|dev):|fa-nav01-expanded',false],
+ ['frontend-namespace','(^|[^[:alnum:]_])fa[-_:][[:alnum:]_-]+|(^|[^[:alnum:]_])fa[A-Z][[:alnum:]_]*|data-fa-|--fa-',false],
+ ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
+ ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
+];
+const run=(root,args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',maxBuffer:32*1024*1024});
+const split=text=>text.split('\0').filter(Boolean);
+const area=path=>path.startsWith('docs/')?'documentation-review':path.startsWith('tests/')||path.includes('/tests/')?'test-review':path.startsWith('backend/')?'backend-review':path.endsWith('.html')&&!path.startsWith('templates/')?'rendered-html-review':'source-review';
+export function inventory(root,ref='HEAD'){
+ const head=run(root,['rev-parse','--verify',ref+'^{commit}']).trim();
+ if(!/^[a-f0-9]{40}$/.test(head))throw Error('Expected exact commit');
+ const paths=split(run(root,['ls-tree','-r','--name-only','-z',head]));
+ const groups=[];
+ for(const [rule,pattern,ignoreCase] of rules){
+  const result=spawnSync('git',['-C',root,'grep','-I','-l','-z','-E',...(ignoreCase?['-i']:[]),'-e',pattern,head,'--'],{encoding:'utf8',maxBuffer:32*1024*1024});
+  if(result.error||![0,1].includes(result.status))throw Error('Inventory failed: '+rule);
+  const matches=split(result.stdout).map(value=>{
+   if(!value.startsWith(head+':'))throw Error('Unexpected Git path');
+   const path=value.slice(head.length+1);return {path,area:area(path)};
+  });
+  groups.push({rule,count:matches.length,matches});
+ }
+ const filenames=paths.filter(path=>/football[ _-]?architect|(^|[\/_-])fa[-_]|__fa_dev__/i.test(path));
+ return {head,trackedPaths:paths.length,groups,filenames,classification:'Review candidates only; no automatic renaming or historical/security exclusions.'};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ console.log(JSON.stringify(inventory(process.cwd(),process.argv[2]||'HEAD'),null,2));
+}

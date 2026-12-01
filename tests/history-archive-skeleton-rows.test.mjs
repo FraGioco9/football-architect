@@ -196,7 +196,7 @@ test('All generated first-paint History pages hide the empty-archive copy until 
 });
 
 test('Only enabled Debug Season 0 uses the static History layout at first paint and on Debug changes',()=>{
- const bootstrap=(DEBUG_SEASON_BOOTSTRAP+DEBUG_MODE_BOOTSTRAP).match(/<script>(.*?)<\/script>/g)
+ const bootstrap=(DEBUG_SEASON_BOOTSTRAP+DEBUG_MODE_BOOTSTRAP).match(/<script>[\s\S]*?<\/script>/g)
   .map(script=>script.slice(8,-9)).join('\n');
  const client=readFileSync(new URL('../tools/dev-standings-preview-client.mjs',import.meta.url),'utf8');
  const sync=client.slice(client.indexOf('function syncDebugControls()'),client.indexOf('async function refreshProgress()'));

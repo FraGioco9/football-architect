@@ -135,7 +135,7 @@ test('Shared record ties keep +N adjacent to the club name without adding a card
 });
 test('Browsing seasons resolves prior/current/future days independently of Debug progress',()=>{
  assert.equal(typeof previewData.previewSeasonMatchdays,'function');
- const stored=new Map([['football-architect:standings-dev-season','2'],['football-architect:standings-dev-matchdays','13']]);
+ const stored=new Map([['football-conductor:standings-dev-season','2'],['football-conductor:standings-dev-matchdays','13']]);
  const storage={getItem:key=>stored.get(key)??null};
  const before=[...stored];
  for(const [viewed,days] of [[1,30],[2,13],[3,0],[4,0]]){
