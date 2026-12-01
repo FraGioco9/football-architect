@@ -24,7 +24,7 @@ export type LedgerGuards={
  // Access guards must be replay-safe; domain preconditions apply only to a fresh operation.
  access:readonly Statement[];preconditions?:readonly Statement[];effects?:readonly Statement[];
 };
-export type LedgerBalance={id:string;kind:Kind;owner_id:string;balance_arc:number;reserved_arc:number;available_arc:number};
+export type LedgerBalance={id:string;kind:Kind;owner_id:string;balance_cc:number;reserved_cc:number;available_cc:number};
 const invalid=()=>new ApiError(422,'economic_invalid_intent');
 const text=(x:unknown,max:number):x is string=>typeof x==='string'&&x.length>0&&x.length<=max&&x.trim()===x&&!/[\u0000-\u001f]/.test(x);
 const bounded=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -144,9 +144,9 @@ export async function provisionWallet(db:Database,userId:string,now:number,acces
 /** Protected internal read: caller supplies wallet-owner or appropriate finance read guard. */
 export async function readEconomicBalance(db:Database,id:string,access:readonly Statement[]):Promise<LedgerBalance|null>{
  requireAccess({access});
- const results=await db.batch([...access,db.prepare('SELECT * FROM economic_available_balances WHERE id=?').bind(id)]);
+ const results=await db.batch([...access,db.prepare('SELECT id,kind,owner_id,balance_arc AS balance_cc,reserved_arc AS reserved_cc,available_arc AS available_cc FROM economic_available_balances WHERE id=?').bind(id)]);
  const row=results[results.length-1].results[0] as LedgerBalance|undefined;
- if(row&&!bounded(row.balance_arc,-CC_LIMIT,CC_LIMIT))throw new ApiError(503,'economic_integrity_error');
+ if(row&&!bounded(row.balance_cc,-CC_LIMIT,CC_LIMIT))throw new ApiError(503,'economic_integrity_error');
  return row??null;
 }
 /** Internal finance capability check. The HTTP boundary must still validate Origin,
@@ -173,7 +173,7 @@ export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:Led
  ||!text(h.actorId,160)||Object.hasOwn(h,'amountArc')||!bounded(h.amountCc,1,CC_LIMIT)||!['REWARD_BUDGET','COMMITMENT'].includes(h.purpose))throw invalid();
  const match=()=>db.prepare('SELECT 1 AS ok FROM economic_holds WHERE id=? AND account_id=? AND purpose=? AND source_id=? AND config_version=? AND amount_arc=? AND actor_id=?')
  .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountCc,h.actorId);
- const query=()=>db.prepare('SELECT * FROM economic_open_holds WHERE id=?').bind(h.id);
+ const query=()=>db.prepare('SELECT id,account_id,purpose,source_id,config_version,amount_arc AS amount_cc,actor_id,created_at,remaining_arc AS remaining_cc FROM economic_open_holds WHERE id=?').bind(h.id);
  const replay=async()=>{
   const r=await db.batch([...guards.access,match(),query()]);
   if(!r[r.length-1].results.length)return null;
@@ -190,11 +190,11 @@ export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:Led
 export async function releaseEconomicFunds(db:Database,id:string,holdId:string,amount:number,actorId:string,guards:LedgerGuards,now:number){
  requireAccess(guards);timestamp(now);
  if(!text(id,240)||id.startsWith('post:')||!text(holdId,240)||!text(actorId,160)||!bounded(amount,1,CC_LIMIT))throw invalid();
- const query=()=>db.prepare('SELECT * FROM economic_hold_releases WHERE id=?').bind(id);
+ const query=()=>db.prepare('SELECT id,hold_id,amount_arc AS amount_cc,transaction_id,actor_id,created_at FROM economic_hold_releases WHERE id=?').bind(id);
  const replay=async()=>{
   const r=await db.batch([...guards.access,query()]);const row=r[r.length-1].results[0];
   if(!row)return null;
-  if(row.hold_id!==holdId||row.amount_arc!==amount||row.actor_id!==actorId||row.transaction_id!==null)throw new ApiError(409,'economic_idempotency_conflict');
+  if(row.hold_id!==holdId||row.amount_cc!==amount||row.actor_id!==actorId||row.transaction_id!==null)throw new ApiError(409,'economic_idempotency_conflict');
   return row;
  };
  const old=await replay();if(old)return old;

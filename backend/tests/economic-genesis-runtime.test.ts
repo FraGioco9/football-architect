@@ -35,10 +35,10 @@ it('funds only the local fixture, resumes and seals via full annual hold',async(
  const policy=(await db.prepare('SELECT rules_json FROM economic_policy_versions WHERE version=?').bind(plan.version).first<{rules_json:string}>())!;
  expect(JSON.parse(policy.rules_json).openingContracts).toEqual(openingContracts);
  expect(planGenesisRewardHold(plan,world.generation,1)).toMatchObject({id:annualRewardHoldId(world.generation,1),amountCc:rewardCalendarBudget().annual});
- expect(prepared).toMatchObject({status:'prepared',funded_clubs:0});
+ expect(prepared).toMatchObject({status:'prepared',funded_clubs:0,annual_rewards_cc:rewardCalendarBudget().annual,free_reserve_cc:input.freeReserveArc});
  expect(await prepareEconomicGenesis(db,preparation,'fixture',access(),now)).toEqual(prepared);
  await expect(prepareEconomicGenesis(db,{...preparation,freeReserveArc:1001},'fixture',access(),now)).rejects.toThrow();
- expect(await readEconomicBalance(db,'user:genesis-fixture',access())).toMatchObject({balance_arc:0});
+ expect(await readEconomicBalance(db,'user:genesis-fixture',access())).toMatchObject({balance_cc:0});
  await expect(readGenesisClubFunding(db,plan.clubs[0].clubKey,world.generation,access())).rejects.toThrow();
  await expect(completeEconomicGenesis(db,access(),now)).rejects.toThrow();
  await expect(reserveEconomicFunds(db,planGenesisRewardHold(plan,world.generation,1),{access:access()},now)).rejects.toThrow();
@@ -51,9 +51,9 @@ it('funds only the local fixture, resumes and seals via full annual hold',async(
  expect(await completeEconomicGenesis(db,access(),now)).toMatchObject({completed:1});
  await db.batch([requireEconomicGenesisGuard(db,world.generation)]);
  await expect(prepareEconomicGenesis(db,input,'fixture',access(),now)).rejects.toThrow();
- expect(await earmarkNextRewardBudget(db,access(),now)).toMatchObject({remaining_arc:2400000});
- expect(await readEconomicBalance(db,'reserve',access())).toMatchObject({balance_arc:2401000,reserved_arc:2400000,available_arc:1000});
- expect(await readGenesisClubFunding(db,plan.clubs[0].clubKey,world.generation,access())).toMatchObject({balance_arc:plan.clubs[0].amountArc});
+ expect(await earmarkNextRewardBudget(db,access(),now)).toMatchObject({remaining_cc:2400000});
+ expect(await readEconomicBalance(db,'reserve',access())).toMatchObject({balance_cc:2401000,reserved_cc:2400000,available_cc:1000});
+ expect(await readGenesisClubFunding(db,plan.clubs[0].clubKey,world.generation,access())).toMatchObject({balance_cc:plan.clubs[0].amountArc});
  const balances=(await db.prepare("SELECT owner_id,balance_arc FROM economic_balances WHERE kind='CLUB_TREASURY' ORDER BY owner_id").all()).results;
  expect(balances).toEqual(plan.clubs.map(c=>({owner_id:c.clubKey,balance_arc:c.amountArc})));
  expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,stockArc:'2452360',netIssuedArc:'2452360',accountCount:323});

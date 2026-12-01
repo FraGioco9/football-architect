@@ -129,7 +129,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const opening=await preparePayrollAffordability(db,world,openingClub,125);
  expect(opening.inputs).toMatchObject({uncommittedCash:125,uncreditedGuaranteedParticipation:0,committedUncoveredWages:0,arrears:0,newDue:62});
  await db.batch([...opening.guards]);
- expect(await readGenesisClubFunding(db,openingClub,world.generation,localAccess())).toMatchObject({balance_arc:125});
+ expect(await readGenesisClubFunding(db,openingClub,world.generation,localAccess())).toMatchObject({balance_cc:125});
  await expect(preparePayrollAffordability(db,world,poorClub,125)).rejects.toMatchObject({code:'contract_insufficient_cash_proof'});
  const initialTransactions=321;
  expect(await count('economic_transactions')).toBe(initialTransactions);

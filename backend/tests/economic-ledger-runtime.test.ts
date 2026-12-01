@@ -16,7 +16,7 @@ const intent=(key:string,purpose:LedgerIntent['purpose'],from:string,to:string,a
  lines:[line(from,-amount),line(to,amount)]
 });
 const post=(i:LedgerIntent)=>postEconomicOperation(db,i,guards(),now);
-const balance=async(id:string)=>(await readEconomicBalance(db,id,access()))?.balance_arc;
+const balance=async(id:string)=>(await readEconomicBalance(db,id,access()))?.balance_cc;
 beforeAll(async()=>{
  await applyD1Migrations(db,binding.TEST_MIGRATIONS);
  await provisionClubAccounts(db,now,access());
@@ -71,21 +71,21 @@ it('seals balanced postings, enforces atomic guards, exact retries, route and st
 
 it('reserves and releases capital atomically; blocks unreserved debits and permits exact hold consumption',async()=>{
  const h={id:'season-budget',accountId:'reserve',purpose:'REWARD_BUDGET' as const,sourceId:'synthetic-season',configVersion:version,amountCc:10000,actorId:'fixture'};
- expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_arc:10000});
- expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_arc:10000});
+ expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_cc:10000});
+ expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_cc:10000});
  await expect(reserveEconomicFunds(db,{...h,amountCc:10001},guards(),now)).rejects.toMatchObject({code:'economic_idempotency_conflict'});
- const available=(await readEconomicBalance(db,'reserve',access()))!.available_arc;
+ const available=(await readEconomicBalance(db,'reserve',access()))!.available_cc;
  await expect(post(intent('reserved-debit','CAPITAL_PURCHASE','reserve','club:IT-1',available+1))).rejects.toThrow();
  const spend={...intent('held-reward','REWARD','reserve','club:IT-2',4000),holdId:h.id};
  await post(spend);await post(spend);
- expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_arc:6000});
+ expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_cc:6000});
  await expect(post({...intent('overhold','REWARD','reserve','club:IT-2',6001),holdId:h.id})).rejects.toThrow();
  await expect(postEconomicOperation(db,{...intent('hold-late-fail','REWARD','reserve','club:IT-2',100),holdId:h.id},{...guards(),effects:[economicAssert(db,'SELECT 1 WHERE 0')]},now)).rejects.toThrow();
- expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_arc:6000});
- await releaseEconomicFunds(db,'release-budget',h.id,6000,'fixture',guards(),now);
- await releaseEconomicFunds(db,'release-budget',h.id,6000,'fixture',guards(),now);
- expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_arc:0});
- expect((await readEconomicBalance(db,'reserve',access()))!.reserved_arc).toBe(0);
+ expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_cc:6000});
+ expect(await releaseEconomicFunds(db,'release-budget',h.id,6000,'fixture',guards(),now)).toMatchObject({amount_cc:6000});
+ expect(await releaseEconomicFunds(db,'release-budget',h.id,6000,'fixture',guards(),now)).toMatchObject({amount_cc:6000});
+ expect(await reserveEconomicFunds(db,h,guards(),now)).toMatchObject({remaining_cc:0});
+ expect((await readEconomicBalance(db,'reserve',access()))!.reserved_cc).toBe(0);
 });
 it('validates explicit multi-leg settlement and reversal without enabling club ARC sales',async()=>{
  await db.prepare("INSERT INTO player_accounts(id,email_normalized,password_verifier,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,?,'active',?,?)")
@@ -130,7 +130,7 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
  const topup=plan.annualBudgetArc-(await balance('reserve'))!;
  if(topup>0)await post(intent('fixture-776-topup','ISSUE_RESERVE','issuance','reserve',topup));
  const hold={id:binding.holdId,accountId:'reserve',purpose:'REWARD_BUDGET' as const,sourceId:'synthetic-776-season',configVersion:version,amountCc:plan.annualBudgetArc,actorId:'fixture'};
- expect(await reserveEconomicFunds(db,hold,guards(),now)).toMatchObject({remaining_arc:plan.annualBudgetArc});
+ expect(await reserveEconomicFunds(db,hold,guards(),now)).toMatchObject({remaining_cc:plan.annualBudgetArc});
  const intents=rewardPostingIntents(plan,binding),first=intents[0];
  const initialClub=await balance(first.lines[0].accountId);
  const receipt=await post(first);
@@ -138,7 +138,7 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
  await expect(post({...first,sourceId:'changed'})).rejects.toMatchObject({code:'economic_idempotency_conflict'});
  await expect(postEconomicOperation(db,intents[1],{...guards(),effects:[economicAssert(db,'SELECT 1 WHERE 0')]},now)).rejects.toThrow();
  const receipts=async()=> (await db.prepare("SELECT * FROM economic_transactions WHERE purpose='REWARD' AND hold_id=?").bind(hold.id).all()).results;
- const report=async()=>reconcileRewardPlan(plan,binding,{receipts:await receipts(),reversedIds:[],holdRemainingArc:(await reserveEconomicFunds(db,hold,guards(),now)).remaining_arc as number,ledgerOk:(await reconcileEconomy(db,access())).ok});
+ const report=async()=>reconcileRewardPlan(plan,binding,{receipts:await receipts(),reversedIds:[],holdRemainingArc:(await reserveEconomicFunds(db,hold,guards(),now)).remaining_cc as number,ledgerOk:(await reconcileEconomy(db,access())).ok});
  const partial=await report();
  expect(partial).toMatchObject({status:'pending',paidArc:first.lines[0].amountCc});
  expect(partial.missingKeys).toHaveLength(303);
@@ -162,7 +162,7 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
  expect((await report()).missingKeys).toHaveLength(302);
  expect(await balance(first.lines[0].accountId)).toBe(initialClub!+first.lines[0].amountCc);
  // Fixture-only cleanup of this test's hold and synthetic funding. Journal remains immutable.
- const remaining=(await reserveEconomicFunds(db,hold,guards(),now)).remaining_arc as number;
+ const remaining=(await reserveEconomicFunds(db,hold,guards(),now)).remaining_cc as number;
  await releaseEconomicFunds(db,'fixture-776-release',hold.id,remaining,'fixture',guards(),now);
  // Reverse the two fixture credits explicitly before retiring any fixture top-up.
  const posted=await receipts();
@@ -205,7 +205,7 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
 });
 
 // #891: active intents accept CC base amounts only; V1 evidence keeps historical JSON keys.
-test('canonical ledger rejects ARC or mixed input while preserving V1 journal bytes',async()=>{
+it('canonical ledger rejects ARC or mixed input while preserving V1 journal bytes',async()=>{
  const good=intent('cc-evidence-fixture','PAYROLL_AI','club:IT-1','reserve',1);
  for(const lines of [[{accountId:'club:IT-1',amountArc:-1},{accountId:'reserve',amountArc:1}],good.lines.map(l=>({...l,amountArc:l.amountCc}))]){
   await expect(postEconomicOperation(db,{...good,lines} as unknown as LedgerIntent,guards(),now)).rejects.toMatchObject({code:'economic_invalid_intent'});
