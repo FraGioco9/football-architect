@@ -1151,7 +1151,20 @@ try{
     const rows=status==='awaiting_participants'?[]:[{matchId:second?'99':'101',day:13,competitionId:'IT-1',phaseId:'league',round:1,leg:null,homeClubId:'IT-1',awayClubId:'IT-2',status:'completed',result:{homeGoals:2,awayGoals:1,resolution:'regulation',extraTime:null,penalties:null},simulationVersion:'temporary-lineup-v1',recordedAt:1770000000}];
     return ok(r,{world,selectedSeason:season,competition,status,seasonRange:{first:1,last:3},rows,nextCursor:second||!rows.length?null:'fixture.cursor',emptyReason:rows.length?null:'no_matches'});
    });
-   held=true;await page.goto('http://app.localhost:2000/admin/matches',{waitUntil:'domcontentloaded'});
+   let releaseModule=()=>{};
+   const moduleGate=new Promise(resolve=>{releaseModule=resolve});
+   await page.route('**/assets/admin-matches.mjs',async route=>{await moduleGate;await route.continue()},{times:1});
+   held=true;await page.goto('http://app.localhost:2000/admin/matches',{waitUntil:'commit'});
+   await page.locator('[data-matches-dropdown-placeholder] .language-chevron').first().waitFor({state:'visible'});
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-matches-dropdown-placeholder] .language-chevron')).position==='absolute');
+   const chevrons=()=>page.locator('[data-admin-matches] :is(.language-chevron,.site-chevron)').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),b=n.closest('button').getBoundingClientRect();return [Math.round(r.x-b.x),Math.round(r.y-b.y),Math.round(r.width),Math.round(r.height)]}));
+   const firstChevrons=await chevrons();
+   assert.equal(firstChevrons.length,4);
+   assert.equal(await page.locator('[data-matches-filter="competition"]').isVisible(),false);
+   assert.equal(await page.locator('[data-matches-filter="status"]').isVisible(),false);
+   releaseModule();
+   await page.locator('[data-matches-dropdown-placeholder]').first().waitFor({state:'detached'});
+   assert.deepEqual(await chevrons(),firstChevrons,'Dropdown and season arrow geometry must survive hydration');
    const panel=page.locator('[data-admin-matches]'),table=page.locator('[data-matches-scroll]');
    await panel.waitFor({state:'visible'});
    assert.equal(await panel.getAttribute('aria-busy'),'true');
@@ -1187,6 +1200,13 @@ try{
    await page.locator('[data-matches-refresh]').click();await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
    assert.equal(requests.at(-1).status,'awaiting_participants');assert.equal(requests.at(-1).cursor,undefined);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   const afterRefresh=requests.length;
+   await page.locator('[data-matches-refresh]').evaluate(n=>{for(let i=0;i<20;i++)n.click()});
+   assert.equal(requests.length,afterRefresh,'Repeated refresh clicks must not issue new API requests during cooldown');
+   // Rapid browser reloads must collapse before the authorized request starts.
+   for(let i=0;i<3;i++){await page.reload({waitUntil:'domcontentloaded'});assert.equal(requests.length,afterRefresh)}
+   await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(requests.length,afterRefresh+1,'Only the settled reload fetches a fresh authorized page');
    denied=true;await page.locator('[data-matches-refresh]').click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
    assert.equal(await page.locator('#app-admin').isVisible(),false);assert.equal(await page.locator('[data-matches-rows] a').count(),0);
    assert.deepEqual(errors,[]);checks++;

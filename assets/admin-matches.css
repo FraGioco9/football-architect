@@ -43,3 +43,10 @@
 .app-admin-view .admin-matches-season-navigation input[data-matches-filter="season"]{flex:1 1 0;min-width:0;width:0;text-align:center;appearance:textfield;-moz-appearance:textfield}
 .admin-matches-season-navigation input::-webkit-inner-spin-button,.admin-matches-season-navigation input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .app-admin-view .admin-matches-season-navigation .app-fixtures-arrow{width:var(--fa-control-height-regular);min-width:var(--fa-control-height-regular)!important;height:var(--fa-control-height-regular);min-height:var(--fa-control-height-regular);margin:0}
+
+/* Keep the same chevron inset before/after shared dropdown initialization. */
+.app-admin-view .admin-matches-filters .admin-licenses-dropdown .language-trigger{position:relative;padding-inline-end:38px}
+.app-admin-view .admin-matches-filters .admin-licenses-dropdown .language-trigger>.language-chevron{position:absolute;inset-inline-end:12px;top:50%;width:16px;height:16px;margin:0;transform:translateY(-50%);pointer-events:none}
+.app-admin-view .admin-matches-filters .admin-licenses-dropdown .language-trigger[aria-expanded="true"]>.language-chevron{transform:translateY(-50%) rotate(180deg)}
+.app-admin-view .admin-matches-filters .admin-licenses-dropdown .admin-licenses-dropdown-value{max-width:100%}
+.app-admin-view .admin-matches-season-navigation .app-fixtures-arrow{flex:none}

@@ -18,13 +18,30 @@ function mount(){
  const permissionCache=window.faAdminPermissionsCache?.create(window);
  const skeleton=[...body.children].map(n=>n.cloneNode(true));
  const mountDropdown=window.faAdminDropdowns?.(window,'admin-matches');
- const dropdowns=mountDropdown?[mountDropdown(filters.competition,false,0),mountDropdown(filters.status,false,1)]:[];
+ // Replace the static disabled controls synchronously, with identical geometry.
+ const dropdowns=mountDropdown?['competition','status'].map((key,index)=>{
+  const select=filters[key],placeholder=select.nextElementSibling;
+  const update=mountDropdown(select,false,index);
+  if(placeholder?.hasAttribute('data-matches-dropdown-placeholder'))placeholder.remove();
+  return update;
+ }):[];
  const syncDropdowns=()=>dropdowns.forEach(update=>update());
  const competitionIds=['IT','ENG','ES','DE','FR','PT','NL','BR','int'].flatMap(c=>[c+'-1',c+'-2']);
  const catalog=new Map(competitionIds.map(id=>[id,matchPublicContext({competitionId:id}).competitions[0]]));
  const {clubs,clubCrests}=publicClubIdentityCatalog(),teams=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c]));
  const statuses=new Set(['all','scheduled','awaiting_participants','completed','evidence_unavailable']);
  let epoch=0,controller=null,busy=false,allowed=false,snapshot=null,cursors=[null],position=0,messageKey='checking',range=null;
+ // Only a per-tab timestamp is persisted; never cache private match payloads,
+ // credentials, grants or HTTP responses. The next actual read is authorized.
+ const requestStamp='fa:admin:matches:last-request:v1',refreshCooldown=2000,reloadQuiet=900;
+ let initialTimer=null,manualTimer=null,manualUntil=0;
+ const recordRequest=()=>{try{sessionStorage.setItem(requestStamp,String(Date.now()))}catch{/* storage unavailable */}};
+ function initialDelay(){
+  let reload=false;try{reload=performance.getEntriesByType('navigation')[0]?.type==='reload'}catch{}
+  if(!reload)return 0;
+  let elapsed=Infinity;try{const last=Number(sessionStorage.getItem(requestStamp));if(Number.isFinite(last)&&last>0)elapsed=Math.max(0,Date.now()-last)}catch{}
+  return Math.max(reloadQuiet,Math.min(refreshCooldown,refreshCooldown-elapsed));
+ }
  const node=(tag,text,className)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n};
  const href=path=>window.faAppHref?.(path)??path;
  const option=(value,text)=>{const o=node('option',text);o.value=value;return o};
@@ -60,7 +77,7 @@ function mount(){
   seasonPrev.disabled=busy||!allowed||!range||season<=range.first;
   seasonNext.disabled=busy||!allowed||!range||season>=range.last;
   seasonPrev.setAttribute('aria-label',t('previousSeason'));seasonNext.setAttribute('aria-label',t('nextSeason'));
-  refresh.disabled=busy;prev.disabled=busy||!allowed||!snapshot||position===0;
+  refresh.disabled=busy||Date.now()<manualUntil;prev.disabled=busy||!allowed||!snapshot||position===0;
   next.disabled=busy||!allowed||!snapshot?.nextCursor;
   syncDropdowns();
   if(snapshot)page.textContent=t('page')+' '+(position+1);
@@ -120,6 +137,7 @@ function mount(){
   return data;
  }
  async function load(reset=false){
+  if(initialTimer!==null){clearTimeout(initialTimer);initialTimer=null;}
   if(reset){cursors=[null];position=0;}
   const current=++epoch;controller?.abort();controller=new AbortController();const signal=controller.signal;
   const active=controller,timer=setTimeout(()=>active.abort(),12000);
@@ -128,6 +146,7 @@ function mount(){
    const q=new URLSearchParams({competition:selected.competition,status:selected.status});
    if(selected.season!==null)q.set('season',selected.season);
    if(cursors[position])q.set('cursor',cursors[position]);
+   recordRequest();
    const res=await fetch('/api/admin/matches?'+q,{credentials:'same-origin',cache:'no-store',signal});
    if(current!==epoch)return;
    if(!res.ok){
@@ -156,13 +175,22 @@ function mount(){
  }
  seasonPrev.addEventListener('click',()=>stepSeason(-1));
  seasonNext.addEventListener('click',()=>stepSeason(1));
- refresh.addEventListener('click',()=>void load(true));
+ refresh.addEventListener('click',()=>{
+  if(busy||Date.now()<manualUntil)return;
+  manualUntil=Date.now()+refreshCooldown;
+  clearTimeout(manualTimer);manualTimer=setTimeout(()=>{manualTimer=null;paintControls()},refreshCooldown);
+  void load(true);
+ });
  prev.addEventListener('click',()=>{if(position>0&&!busy){position--;void load()}});
  next.addEventListener('click',()=>{if(snapshot?.nextCursor&&!busy){cursors=cursors.slice(0,position+1);cursors.push(snapshot.nextCursor);position++;void load()}});
  window.addEventListener('popstate',()=>{selected=selection();syncFilters();void load(true)});
- window.addEventListener('pagehide',()=>{++epoch;controller?.abort();snapshot=null;range=null;allowed=false;busy=false;messageKey='checking';placeholder(false);host.hidden=true;host.dataset.adminAccess='pending'});
+ window.addEventListener('pagehide',()=>{++epoch;clearTimeout(initialTimer);initialTimer=null;clearTimeout(manualTimer);manualTimer=null;manualUntil=0;controller?.abort();snapshot=null;range=null;allowed=false;busy=false;messageKey='checking';placeholder(false);host.hidden=true;host.dataset.adminAccess='pending'});
  window.addEventListener('pageshow',e=>{if(e.persisted){host.hidden=false;permissionCache?.clear();selected=selection();syncFilters();void load(true)}});
  scroll.addEventListener('scroll',updateFade,{passive:true});window.addEventListener('resize',updateFade);
+ if(window.ResizeObserver){const observer=new ResizeObserver(updateFade);observer.observe(scroll);observer.observe(scroll.querySelector('table'))}
+ updateFade();
  new MutationObserver(()=>{paintCompetition();syncFilters();render()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- paintCompetition();syncFilters();access('pending');void load(true);
+ paintCompetition();syncFilters();access('pending');
+ const delay=initialDelay();
+ if(delay>0){busy=true;render();initialTimer=setTimeout(()=>{initialTimer=null;void load(true)},delay)}else void load(true);
 }
