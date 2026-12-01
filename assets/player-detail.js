@@ -2,7 +2,7 @@
 (()=>{'use strict';
  if(window.faMountPlayerDetail)return;
  const mounted=new WeakMap();
- function mount(root,{allowPreview=false,mountTabs=null}={}){
+ function mount(root,{allowPreview=false,mountTabs=null,mountHistoryScroll=null}={}){
  if(!root)return null;
  const preview=root.dataset.playerDetailMode==='preview',panel=root.querySelector('[data-player-detail]');
  if(!panel||!(root.dataset.playerDetailMode==='public'||preview&&allowPreview))return null;
@@ -58,6 +58,8 @@
  const statsHost=preview?null:panel.querySelector('[data-detail-stats]');
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
+ const historyScroll=historyHost?.querySelector('.app-player-history-scroll');
+ let disposeHistoryScroll=historyScroll?.faDisposePlayerHistoryScroll||null;
  const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
  let contractData=null,contractState='loading';
  let historyController=null,historyControllerPromise=null;
@@ -725,7 +727,7 @@
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  function dispose(){
   if(signal.aborted)return;
-  lifetime.abort();request++;observer.disconnect();resetPortrait();disposeTabs?.();
+  lifetime.abort();request++;observer.disconnect();resetPortrait();disposeTabs?.();disposeHistoryScroll?.();
   statsController?.dispose();matchesController?.dispose();historyController?.dispose();
   contractTimeTrigger?.removeAttribute('aria-describedby');
   window.clearTimeout(contractTimeClose);contractTimeTooltip?.remove();
@@ -736,9 +738,10 @@
  mounted.set(root,dispose);
  normalizeViewUrl();render();
  if(!disposeTabs&&mountTabs)disposeTabs=mountTabs(viewBar,preview,{warm:true});
+ if(!disposeHistoryScroll&&mountHistoryScroll)disposeHistoryScroll=mountHistoryScroll(historyScroll);
  void load();return dispose;
  }
- window.faMountPlayerDetail=(root,{mountTabs=null}={})=>mount(root,{mountTabs});
+ window.faMountPlayerDetail=(root,{mountTabs=null,mountHistoryScroll=null}={})=>mount(root,{mountTabs,mountHistoryScroll});
  const root=document.querySelector('[data-player-detail-mode]');
  if(root)mount(root,{allowPreview:true});
 })();

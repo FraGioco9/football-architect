@@ -54,3 +54,30 @@ export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
  viewBar.faDisposePlayerViewTabs=dispose;
  return dispose;
 }
+
+export function mountPlayerHistoryScroll(scroller){
+ if(!scroller)return null;
+ if(scroller.faDisposePlayerHistoryScroll)return scroller.faDisposePlayerHistoryScroll;
+ const lifetime=new AbortController(),signal=lifetime.signal;
+ let observer=null;
+ const sync=()=>{
+  if(signal.aborted)return;
+  const max=Math.max(0,scroller.scrollWidth-scroller.clientWidth);
+  scroller.dataset.canScrollLeft=String(max>1&&scroller.scrollLeft>1);
+  scroller.dataset.canScrollRight=String(max>1&&max-scroller.scrollLeft>1);
+ };
+ sync();
+ scroller.addEventListener('scroll',sync,{passive:true,signal});
+ window.addEventListener('resize',sync,{passive:true,signal});
+ window.addEventListener('pageshow',sync,{signal});
+ if(typeof ResizeObserver==='function'){
+  observer=new ResizeObserver(sync);observer.observe(scroller);
+  const table=scroller.querySelector('table');if(table)observer.observe(table);
+ }
+ const dispose=()=>{
+  if(signal.aborted)return;
+  lifetime.abort();observer?.disconnect();delete scroller.faDisposePlayerHistoryScroll;
+ };
+ scroller.faDisposePlayerHistoryScroll=dispose;
+ return dispose;
+}

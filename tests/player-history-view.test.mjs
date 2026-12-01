@@ -148,7 +148,7 @@ test('#579 History first paint sets fade only on scrollable edges and updates on
  const callbacks={},scroller={scrollWidth:530,clientWidth:320,scrollLeft:0,dataset:{},querySelector:()=>({}),addEventListener:(name,fn)=>{callbacks[name]=fn}};
  const window={addEventListener:(name,fn)=>{callbacks[name]=fn}};
  const observed=[];
- runInNewContext(bootstrap,{document:{currentScript:{previousElementSibling:scroller}},window,ResizeObserver:class{constructor(fn){callbacks.observer=fn}observe(node){observed.push(node)}}});
+ runInNewContext(bootstrap,{AbortController,document:{currentScript:{previousElementSibling:scroller}},window,ResizeObserver:class{constructor(fn){callbacks.observer=fn}observe(node){observed.push(node)}}});
  assert.deepEqual(scroller.dataset,{canScrollLeft:'false',canScrollRight:'true'});
  scroller.scrollLeft=100;callbacks.scroll();assert.deepEqual(scroller.dataset,{canScrollLeft:'true',canScrollRight:'true'});
  scroller.scrollLeft=210;callbacks.scroll();assert.deepEqual(scroller.dataset,{canScrollLeft:'true',canScrollRight:'false'});
@@ -178,4 +178,16 @@ test('NAV-PERSIST-01 disposed contract History cannot commit an obsolete respons
  view.dispose();view.dispose();const before=paints;
  resolve({schemaVersion:1,playerId:12,status:'empty',contracts:[]});await pending;
  view.render();await view.load();assert.equal(paints,before);assert.equal(reads,1);assert.equal(note.hidden,true);
+});
+
+
+test('NAV-PERSIST-01 History scroller has an idempotent disposable fade observer',()=>{
+ const source=read('assets/player-view-tabs.mjs').replace(/^export /gm,'');
+ const events=[],observers=[],scroller={scrollWidth:530,clientWidth:320,scrollLeft:0,dataset:{},querySelector:()=>({}),addEventListener:(name,fn,opts)=>events.push({name,fn,opts})};
+ const mount=runInNewContext(source+'\nmountPlayerHistoryScroll',{AbortController,window:{addEventListener:(name,fn,opts)=>events.push({name,fn,opts})},
+  ResizeObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
+ const dispose=mount(scroller);assert.equal(mount(scroller),dispose);assert.equal(observers.length,1);
+ scroller.scrollLeft=210;events.find(e=>e.name==='scroll').fn();assert.equal(scroller.dataset.canScrollRight,'false');
+ dispose();dispose();assert.ok(events.every(e=>e.opts.signal.aborted));assert.equal(observers[0].disconnected,true);assert.equal(scroller.faDisposePlayerHistoryScroll,undefined);
+ scroller.scrollLeft=0;observers[0].fn();assert.equal(scroller.dataset.canScrollRight,'false');
 });

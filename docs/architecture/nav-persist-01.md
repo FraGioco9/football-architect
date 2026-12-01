@@ -323,3 +323,7 @@ synchronously. AbortSignal removes global/tab listeners, disconnect the resize
 observer, fence queued frames, and save the old key even after History changes.
 Only the tab script differs in generated outputs; cold first-paint tests are
 retained and the warm lifetime has its own regression. No route registration yet.
+
+The second generated Player History scroll/fade bootstrap also shares its
+exact function with warm entry. Its resize observer and global listeners are
+now disposed by the parent; retained first-paint behavior and table geometry.
