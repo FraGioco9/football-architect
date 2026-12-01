@@ -156,7 +156,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    select('action:carry-solo:moderate');return result;})()`);
   assert.equal(movementUI.label,'Movement · Sprint');
   assert.deepEqual(movementUI.first,movementUI.replay);
-  assert.match(movementUI.first.tick,/Tick 1\\b/);
+  assert.match(movementUI.first.tick,/Tick 1\b/);
   assert.equal(movementUI.first.summary,'Sprint');
   assert.deepEqual(movementUI.metrics,['Player speed','Peak speed','Acceleration','Braking','Distance','Turn']);
   assert.equal(movementUI.elevationHidden,true);assert.equal(movementUI.variantsHidden,true);assert.equal(movementUI.actions,0);

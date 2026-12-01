@@ -255,6 +255,7 @@ test('UME-03 movement uses the same participant geometry for pair, groups and fu
  }
 });
 test('COL-01 opt-in guarded 2v1 advances with canonical movement',async()=>{
+ let runningDutyCount=0;
  const R=await initializeRapier(rapier);
  for(const side of ['home','away']){
   const lab=createControlledActionLab(R,'overload-2v1',{shotSide:side,bodyGuardEnabled:true,collectiveApproaches:true});
@@ -268,10 +269,19 @@ test('COL-01 opt-in guarded 2v1 advances with canonical movement',async()=>{
     if(f.collectiveControl.kind==='controlled')assert.ok(lab.focus.includes(f.collectiveControl.playerId));
     assert.ok(decisions.every(p=>p.originalCanonicalMover&&p.actionConfirmed===false));
     assert.ok(decisions.some(p=>p.kind==='goalkeeping'));
+    for(const d of decisions){
+     if(d.runningIntensity!==undefined){
+      assert.ok(['slow','moderate','sprint'].includes(d.runningIntensity));
+      assert.ok(['support-run','cover-pass','press-ball'].includes(d.kind));
+      assert.equal(d.carryPhase,undefined);runningDutyCount++;
+     }
+     if(d.kind==='goalkeeping'||d.kind==='carry-ball')assert.equal(d.runningIntensity,undefined);
+    }
     if(f.refereeEvidence?.lastEvent)break;
    }
   }finally{lab.dispose();}
  }
+ assert.ok(runningDutyCount>0,'ordinary native off-ball movement must use reference running pace');
 });
 // UME-06: record observed evidence only; an unobserved outcome remains
 // a coverage gap, never a successful action assigned by the fixture.
