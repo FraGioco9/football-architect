@@ -593,7 +593,9 @@ test('#893 generic Carry intent is immutable, mirrored and leaves defaults uncha
   const impulseArgs={phase:'control',player,attackingSide:team,ballVelocity:velocity,ballPosition:ball};
   assert.deepEqual(planNativeCarryPhaseImpulse(impulseArgs),planNativeCarryPhaseImpulse({...impulseArgs,carryIntent:null}));
   const coast=planNativeCarryPhaseImpulse({...impulseArgs,carryIntent:stop});
-  assert.equal(coast.impulseNs,null);
+  assert.ok(coast.impulseNs.x*dir<0);
+  assert.ok(Math.abs(coast.impulseNs.x)<=.43*2.5+1e-9);
+  assert.equal(planNativeCarryPhaseImpulse({...impulseArgs,ballPosition:null,carryIntent:stop}).impulseNs,null);
   assert.deepEqual(velocity,{x:dir*2.5,y:0},'stop intent never edits real ball velocity');
   assert.throws(()=>planNativeOpenCarryMotion({...args,carryIntent:stop,historicalFixedCarry:true}));
   assert.throws(()=>planNativeCarryPhaseImpulse({...impulseArgs,carryIntent:stop,historicalFixedCarry:true}));
@@ -612,7 +614,8 @@ test('#893 live Carry touch uses requested heading only after physical body alig
   assert.deepEqual(planNativeCarryTouch(args),planNativeCarryTouch({...args,carryIntent:null}));
   const stop={phase:'control',heading:{x:dir,y:0},stop:true};
   const coast=planNativeCarryTouch({...args,carryIntent:stop});
-  assert.equal(coast.magnitudeNs,0);
+  assert.ok(coast.magnitudeNs>0&&coast.magnitudeNs<=.43+1e-9);
+  assert.ok(coast.dx*dir<0);
   assert.equal(coast.genuineRapierShoeStartRequired,true);
   const reverse={...stop,stop:false,heading:{x:-dir,y:0}};
   assert.equal(planNativeCarryTouch({...args,carryIntent:reverse}),null);
@@ -625,5 +628,32 @@ test('#893 live Carry touch uses requested heading only after physical body alig
   assert.ok(Number.isFinite(aligned.magnitudeNs));
   assert.equal(planNativeCarryTouch({...args,carryIntent:turn,
    defender:{team:team==='home'?'away':'home',x:args.ballPosition.x,y:0.6}}),null);
+ }
+});
+
+test('#893 braking proposal removes only bounded momentum and distinguishes escaped ball',()=>{
+ for(const team of ['home','away'])for(const phase of ['control','moderate','sprint']){
+  const dir=team==='home'?1:-1,player={team,x:dir*5,y:0,vx:dir*2,vy:0,facingRad:dir===1?0:Math.PI};
+  const intent={phase,heading:{x:dir,y:0},stop:true};
+  const ball={x:dir*5.45,y:0};
+  for(const speed of [0,.1,.5,2,7]){
+   const velocity={x:dir*speed,y:speed*.1};
+   const p=planNativeCarryPhaseImpulse({phase,player,attackingSide:team,ballVelocity:velocity,ballPosition:ball,carryIntent:intent});
+   if(speed<=.1)assert.equal(p.impulseNs,null);
+   else{
+    const j=p.impulseNs,after={x:velocity.x+j.x/.43,y:velocity.y+j.y/.43};
+    assert.ok(Math.hypot(after.x,after.y)<Math.hypot(velocity.x,velocity.y));
+    assert.ok(after.x*velocity.x+after.y*velocity.y>=-1e-8);
+    assert.ok(Math.hypot(j.x,j.y)<=.43*Math.hypot(velocity.x,velocity.y)+1e-9);
+   }
+  }
+  const motion=v=>planNativeOpenCarryMotion({player,ball,velocity:v,carryIntent:intent,witnessTick:7});
+  assert.equal(motion({x:dir*2,y:0}).cycle.strikeReady,false);
+  assert.equal(motion({x:-dir*2,y:0}).cycle.strikeReady,true);
+  const far={x:dir*7,y:0};
+  const recovery=planNativeOpenCarryMotion({player,ball:far,velocity:{x:dir*2,y:0},carryIntent:intent,witnessTick:7});
+  assert.equal(recovery.cycle.stage,'intercept');assert.equal(recovery.cycle.strikeReady,false);
+  assert.equal(recovery.cycle.witnessTick,7);
+  assert.equal(planNativeCarryPhaseImpulse({phase,player,attackingSide:team,ballVelocity:{x:dir*2,y:0},ballPosition:far,carryIntent:intent}).impulseNs,null);
  }
 });

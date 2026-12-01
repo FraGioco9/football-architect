@@ -128,6 +128,28 @@ export function nativeLoftedPassContactDirectionAllowed({choice,contact,solver,b
  }
  return true;
 }
+// #893: a braking touch can only remove momentum through a genuinely
+// contacting shoe on the incoming side of the ball. Use the actual
+// Rapier contact, not a requested heading or an invented foot pose.
+export function nativeCarryBrakeContactAllowed({choice,contact,ballPosition,ballVelocity,ballMassKg,ballRadiusM}={}){
+ if(choice?.action!=='carry'||choice.decisionContext?.nativeCarryTouch?.carryIntent?.stop!==true)return true;
+ if(!hasExclusiveNativeShoeStart(contact,choice.playerId))return false;
+ const shoe=contact.nativePairedFeet?.[choice.playerId]?.exclusiveFootPosition,j=choice.impulseNs;
+ if(![shoe?.x,shoe?.y,ballPosition?.x,ballPosition?.y,ballPosition?.z,
+  ballVelocity?.x,ballVelocity?.y,ballVelocity?.z,j?.x,j?.y,j?.z,ballMassKg,ballRadiusM].every(Number.isFinite)||
+  ballMassKg<=0||ballRadiusM<=0||Math.abs(ballPosition.z-ballRadiusM)>.04||
+  Math.abs(ballVelocity.z)>.25||Math.abs(j.z)>1e-8)return false;
+ const dx=shoe.x-ballPosition.x,dy=shoe.y-ballPosition.y,gap=Math.hypot(dx,dy);
+ const speed=Math.hypot(ballVelocity.x,ballVelocity.y),magnitude=Math.hypot(j.x,j.y);
+ if(gap<=1e-8||speed<=.12||magnitude<.025)return false;
+ // Ball must be travelling toward the actual shoe and the impulse
+ // must point away from it. Decline tangential/ambiguous contacts.
+ if(dx*ballVelocity.x+dy*ballVelocity.y<.5*gap*speed||
+    dx*j.x+dy*j.y>-.5*gap*magnitude)return false;
+ const vx=ballVelocity.x+j.x/ballMassKg,vy=ballVelocity.y+j.y/ballMassKg;
+ return vx*ballVelocity.x+vy*ballVelocity.y>=-1e-8&&
+  Math.hypot(vx,vy)<speed&&j.x*ballVelocity.x+j.y*ballVelocity.y<0;
+}
 export const PRIVATE_PHYSICAL_ACTION_EXECUTOR_VERSION=
  'me-action-foundation-real-shoe-impulse-v1';
 
@@ -542,7 +564,9 @@ export function createPrivatePhysicalActionExecutor({
   const loftedContactDirectionRejected=!nativeLoftedPassContactDirectionAllowed({
    choice:originalChoice,contact,solver:proposedLoftedCalibration?shoeBridge.solver?.():null,
    ballPosition:ballBody.translation(),ballVelocity:ballBody.linvel(),ballMassKg:ballBody.mass(),calibration:proposedLoftedCalibration});
-  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected||passContactDirectionRejected||loftedContactDirectionRejected?null:originalChoice;
+  const carryBrakeRejected=!nativeCarryBrakeContactAllowed({choice:originalChoice,contact,
+   ballPosition:ballBody.translation(),ballVelocity:ballBody.linvel(),ballMassKg:ballBody.mass(),ballRadiusM});
+  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected||passContactDirectionRejected||loftedContactDirectionRejected||carryBrakeRejected?null:originalChoice;
   // The *existing* uniform policy and Rapier exclusive shoe START remain
   // the only action authority. Native phase calibration can adjust that
   // action's impulse or decline it, never generate an extra contact/action.
@@ -581,7 +605,8 @@ export function createPrivatePhysicalActionExecutor({
      restriction.action==='cross'?'isolated-cross-one-original-lofted-cross-only':'isolated-shot-one-original-shot-only'):
     carrySpacingRejected?'native-open-carry-shared-spacing':
      passContactDirectionRejected?'native-ground-pass-ray-through-contact-shoe':
-     loftedContactDirectionRejected?'native-lofted-pass-launch-into-contact-manifold':nativeTune?.impulseNs===null?
+     loftedContactDirectionRejected?'native-lofted-pass-launch-into-contact-manifold':
+     carryBrakeRejected?'native-carry-brake-contact-direction-unavailable':nativeTune?.impulseNs===null?
      'native-shoe-contact-no-extra-ball-impulse-needed':
     (gates.firstFailedGate??'not-selected-after-input-gates')
   });

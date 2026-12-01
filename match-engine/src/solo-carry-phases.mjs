@@ -161,10 +161,17 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  const massKg=.43;
  let controlledTarget,impulseNs;
  if(requested?.stop){
-  // First stage: cease propulsion while the canonical runner brakes.
-  // This is NOT a ball stop; its real rolling velocity remains untouched.
-  // Physical retention/cushioning needs an independently witnessed contact.
-  controlledTarget=0;impulseNs=null;
+  // A stop intent proposes only removal of existing horizontal momentum.
+  // The actual executor must independently verify a suitable exclusive shoe
+  // START and contact direction. A rear shoe cannot pull the ball backwards.
+  // Never reverse the observed velocity or exceed the current touch budget.
+  controlledTarget=0;
+  const speed=Math.hypot(ballVelocity.x,ballVelocity.y);
+  const reachable=ballPosition!==null&&
+   [player.x,player.y,ballPosition.x,ballPosition.y].every(Number.isFinite)&&
+   Math.hypot(ballPosition.x-player.x,ballPosition.y-player.y)<=.85;
+  const scale=reachable&&speed>.12?Math.min(massKg,config.maxImpulseNs/speed):0;
+  impulseNs=scale>0?Object.freeze({x:-ballVelocity.x*scale,y:-ballVelocity.y*scale,z:0}):null;
  }else if(shortTouch){
   // Preserve the explicit historical and compact comparison.
   const lead=phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48;
@@ -285,9 +292,21 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
  if(!historicalFixedCarry){
   const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick});
   if(requested?.stop){
-   const target=Object.freeze({x:player.x,y:player.y});
+   const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
+   // If the rolling ball escaped reach, recover via the same pursuit
+   // cycle; do not claim retention or keep chasing a synthetic target.
+   // Within reach, brake the runner and allow a cushioning attempt only
+   // when the live sphere is actually coming toward a front-facing shoe.
+   const recover=gap>.85;
+   const c=Math.cos(player.facingRad),sn=Math.sin(player.facingRad);
+   const incoming=Number.isFinite(player.facingRad)&&
+    dx*c+dy*sn>=.12&&dx*c+dy*sn<=.69&&Math.abs(-dx*sn+dy*c)<=.26&&
+    gap<=.85&&dx*velocity.x+dy*velocity.y<-.12*gap;
+   const target=recover?nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity}):
+    Object.freeze({x:player.x,y:player.y});
    return Object.freeze({phase:selected,configuration,carryIntent:requested,
-    cycle:Object.freeze({...cycle,strikeReady:false,requestedSpeedMps:0,target}),target});
+    cycle:Object.freeze({...cycle,stage:recover?'intercept':incoming?'strike':'acquire',
+     strikeReady:!recover&&incoming,requestedSpeedMps:recover?cycle.requestedSpeedMps:0,target}),target});
   }
   return Object.freeze({phase:selected,configuration,cycle,
    ...(requested?{carryIntent:requested}:{}),
