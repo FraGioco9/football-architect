@@ -64,7 +64,7 @@ test('A04-E4: actual context revision lease rejects late historical responses',(
  const input=catalogue.find(x=>x.id==='IT-1'),projection=manifest.divisions.find(x=>x.id==='IT-1');
  const window={faDevPreviewMode:true,dispatchEvent(){}};
  const api=runInNewContext(source.slice(start,end)+';definition=input;division=projection;activeDebugSeason=1;({replaceSeasonData,clearSeasonData,createContext})',{
-  model,window,input,projection,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
+  model,window,input,projection,pageActive:()=>true,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
  });
  window.faCompetitionContext=api.createContext(input,1,null,1);
  const data={season:1,rulesVersion:input.rules.version,rulesSnapshot:copy(input.rules),participants:projection.clubs,fixtures:[],results:[],statistics:null,status:'partial'};
@@ -178,7 +178,7 @@ test('A04-E4-boot: superseded DEV preparation cannot commit fixtures, postseason
   const input=catalogue.find(d=>d.id==='IT-1'),projection=manifest.divisions.find(d=>d.id==='IT-1');
   const gates=[],commits=[],errors=[],visible={fixtures:null,postseason:null,rows:null},window={faDevPreviewMode:true,dispatchEvent(){}};
   const api=runInNewContext(page.slice(cs,ce)+';definition=input;division=projection;activeDebugSeason=2;({replaceSeasonData,selectSeason,setDebugSeason,createContext})',{
-   model,window,input,projection,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
+   model,window,input,projection,pageActive:()=>true,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
   });
   window.faCompetitionContext=api.createContext(input,1,null,1);window.faCompetitionContextApi=api;
   window.faCompetitionRules=rules;

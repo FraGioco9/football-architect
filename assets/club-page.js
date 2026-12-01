@@ -1,13 +1,45 @@
 // Shared club controller: passive data loading, native page links, no career state.
-(async()=>{
+(()=>{
  'use strict';
- const model=window.faClubModel,host=document.getElementById('club-page');
+ if(window.faMountClubDetail)return;
+ const mounted=new WeakMap();
+ function mount(host,{mountFirstPaint=null,expectedCrests=null}={}){
+ const model=window.faClubModel,initial=model?.route(location.pathname);
+ if(!host||!initial)return null;
+ if(mounted.has(host))return mounted.get(host);
+ const lifetime=new AbortController(),lifetimeSignal=lifetime.signal,cleanups=[];
+ const isActive=()=>!lifetimeSignal.aborted&&model.route(location.pathname)?.base===initial.base;
+ const own=dispose=>{if(typeof dispose!=='function')return;if(lifetimeSignal.aborted)dispose();else cleanups.push(dispose);};
+ function dispose(){
+  if(lifetimeSignal.aborted)return;
+  lifetime.abort();
+  const errors=[];
+  for(const cleanup of cleanups.splice(0).reverse()){try{cleanup()}catch(error){errors.push(error)}}
+  delete document.documentElement.dataset.clubIdentityReady;delete document.documentElement.dataset.clubReady;delete document.documentElement.dataset.clubShellReady;
+  delete host.dataset?.clubDetailHistoryReady;
+  mounted.delete(host);
+  if(errors.length)throw new AggregateError(errors,'Club Detail cleanup failed');
+ }
+ mounted.set(host,dispose);
+ try{
+  try{
+   if(!host.faDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
+  }finally{own(host.faDisposeClubFirstPaint);}
+ }catch(error){dispose();throw error;}
+ if(window.faMountClubHistoryUi)own(window.faMountClubHistoryUi(host));
+ let skipLink=document.querySelector?.('.skip-link');
+ if(!skipLink&&mountFirstPaint){
+  skipLink=document.createElement('a');skipLink.className='skip-link';skipLink.href='#main-content';skipLink.textContent=model.copies.en.skip;
+  document.body.prepend(skipLink);own(()=>skipLink.remove());
+ }else if(skipLink&&!mountFirstPaint&&skipLink.parentElement===document.body)own(()=>skipLink.remove());
+ void initialize();return dispose;
+ async function initialize(){
  let rosterMenuEvents=null,rosterStatTip=null,rosterStatActive=null;
  // The order is derived exclusively from validated projection data, not DOM
  // links, labels, or a remembered rank from a previously visible table.
  let rosterOrder=null;
  const retainedRosterOrder=()=>rosterOrder;
- let selected=model.route(location.pathname),competitionSnapshot={source:'loading'},historySnapshot={source:'loading'},rosterSnapshot={source:'loading'};
+ let selected=initial,competitionSnapshot={source:'loading'},historySnapshot={source:'loading'},rosterSnapshot={source:'loading'};
  let refreshClubHistory=()=>{},refreshClubOverview=()=>{},refreshClubRoster=()=>{},fixturesController=null;
  const language=()=>Object.hasOwn(model.copies,document.documentElement.lang)?document.documentElement.lang:'en';
  const currentWorldSeason=()=>{
@@ -37,31 +69,27 @@
    const query=params.size?'?'+params:'';
    if(query!==location.search)history.replaceState(null,'',location.pathname+query+location.hash);
   }
-  const selectorScript=document.createElement('script');
-  selectorScript.type='module';selectorScript.src='/assets/provider-selectors-bootstrap.mjs';
-  document.head.append(selectorScript);
+  void import('/assets/provider-selectors-bootstrap.mjs').catch(()=>{});
   // Every view reuses the canonical static identity catalogue. Overview adds
   // only the selected club's biography and rivalries, never the full manifest.
-  const identityOnly=selected.view!=='overview';
   const manifestPath='/clubs/_shared/identity.json';
   const clubKey=selected.countryId+'-'+selected.clubId;
-  const profilePath=identityOnly?null:'/clubs/_profiles/'+clubKey+'.json';
+  const profilePath='/clubs/_profiles/'+clubKey+'.json';
   const [response,profileResponse]=await Promise.all([
-   fetch(manifestPath,{credentials:'same-origin',cache:'force-cache'}),
-   profilePath?fetch(profilePath,{credentials:'same-origin',cache:'force-cache'}):Promise.resolve(null)
+   fetch(manifestPath,{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal}),
+   selected.view==='overview'?fetch(profilePath,{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal}):Promise.resolve(null)
   ]);
+  if(!isActive())return;
   if(!response.ok)throw Error('Club identity catalogue unavailable');
-  const identity=await response.json();
+  const identity=await response.json();if(!isActive())return;
   if(identity?.schemaVersion!==1||identity.projection!=='club-identity-v1'||
      !Array.isArray(identity.clubs)||identity.clubs.length!==320||
      !Array.isArray(identity.divisions)||identity.divisions.length!==16||
      !identity.clubCrests||typeof identity.clubCrests!=='object'||
      !identity.countryFlags||typeof identity.countryFlags!=='object')
    throw Error('Invalid club identity projection');
-  let manifest=identity;
-  if(profilePath){
-   if(!profileResponse?.ok)throw Error('Club Overview profile unavailable');
-   const profile=await profileResponse.json();
+  let manifest=identity,profileState='idle';
+  const mergeProfile=profile=>{
    const base=identity.clubs.find(c=>c.countryId+'-'+c.clubId===clubKey);
    if(profile?.schemaVersion!==1||profile.projection!=='club-overview-v1'||
       profile.clubKey!==clubKey||!base||!profile.club||
@@ -71,11 +99,25 @@
       ['city','primaryName','fullName','compactName','abbr','divisionId'].some(k=>profile.club[k]!==base[k])||
       profile.rivalries.some(r=>r.clubAId!==clubKey&&r.clubBId!==clubKey))
     throw Error('Invalid canonical Club Overview profile');
-   manifest={...identity,clubs:identity.clubs.map(c=>
+   if(!['nickname','stadiumName','description'].every(key=>typeof profile.club[key]==='string')||
+      !['primaryColor','secondaryColor'].every(key=>/^#[0-9A-F]{6}$/.test(profile.club[key])))
+    throw Error('Invalid Club Overview identity fields');
+   return {...identity,clubs:identity.clubs.map(c=>
     c.countryId+'-'+c.clubId===clubKey?profile.club:c),
     rivalries:profile.rivalries};
+  };
+  if(profileResponse){
+   if(!profileResponse.ok)throw Error('Club Overview profile unavailable');
+   const profile=await profileResponse.json();if(!isActive())return;
+   manifest=mergeProfile(profile);profileState='ready';
+  }
+  if(!isActive())return;
+  if(expectedCrests){const ids=Object.keys(expectedCrests).sort();
+   if(JSON.stringify(Object.keys(manifest.clubCrests).sort())!==JSON.stringify(ids)||ids.some(id=>manifest.clubCrests[id]!==expectedCrests[id]))
+    throw Error('Incompatible canonical Club crest catalogue');
   }
   window.faClubCrests=manifest.clubCrests;
+  own(()=>{rosterMenuEvents?.abort();rosterStatActive?.removeAttribute('aria-describedby');rosterStatTip?.remove();});
   // Move already-loaded crest hosts rather than tearing down images on navigation,
   // locale changes or a sporting summary refresh. Match within the relevant panel:
   // the same club may legitimately appear more than once on a page.
@@ -142,7 +184,7 @@
    nav.dataset.canScrollLeft=String(maximum>1&&nav.scrollLeft>1);
    nav.dataset.canScrollRight=String(maximum>1&&nav.scrollLeft<maximum-1);
   };
-  window.addEventListener('resize',syncRosterTabEdges,{passive:true});
+  window.addEventListener('resize',syncRosterTabEdges,{passive:true,signal:lifetimeSignal});
   host.addEventListener('click',event=>{
    if(selected.view!=='history'||event.target.closest?.('a,input,select,textarea'))return;
    const row=event.target.closest?.('[data-club-history-summary]');
@@ -160,7 +202,7 @@
    if(rosterStatTip)rosterStatTip.hidden=true;
   };
   const showRosterStatHelp=button=>{
-   if(selected.view!=='roster'||!button||!host.contains(button))return;
+   if(!isActive()||selected.view!=='roster'||!button||!host.contains(button))return;
    const description=button.dataset.rosterStatHelp;
    if(!description)return;
    if(!rosterStatTip){
@@ -195,10 +237,11 @@
   });
   host.addEventListener('focusout',e=>{if(e.target===rosterStatActive)hideRosterStatHelp()});
   host.addEventListener('keydown',e=>{if(e.key==='Escape')hideRosterStatHelp()});
-  document.addEventListener('scroll',hideRosterStatHelp,true);
-  window.addEventListener('resize',hideRosterStatHelp);
+  document.addEventListener('scroll',hideRosterStatHelp,{capture:true,signal:lifetimeSignal});
+  window.addEventListener('resize',hideRosterStatHelp,{signal:lifetimeSignal});
   // Bind only Roster controls; full club hydration and local renders share this path.
   const bindRosterControls=rosterTabScrollLeft=>{
+   if(!isActive())return;
    rosterMenuEvents?.abort();
    const control=host.querySelector('[data-club-roster-control]');
    if(control){
@@ -231,6 +274,7 @@
   };
   // A subview, sort or read completion must not rebuild the club shell.
   const paintRoster=()=>{
+   if(!isActive())return;
    const panel=host.querySelector(':scope > .club-roster');
    if(selected.view!=='roster'||!panel){paint(true);return;}
    hideRosterStatHelp();
@@ -253,7 +297,78 @@
     picker?replacement.querySelector('[data-club-roster-control="'+picker+'"] button'):null;
    focus?.focus({preventScroll:true});
   };
+  // Fetch the scoped immutable profile only when Overview is first visited.
+  // Keep the result (including a pending read) across local tabs. The same
+  // lifetime and exact-club fence apply to cold and warm profile reads.
+  const loadOverviewProfile=()=>{
+   if(!isActive()||selected.view!=='overview'||['loading','ready'].includes(profileState))return;
+   profileState='loading';
+   void (async()=>{
+    try{
+     const response=await fetch(profilePath,{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal});
+     if(!isActive())return;
+     if(!response.ok)throw Error('Club Overview profile unavailable');
+     const profile=await response.json();if(!isActive())return;
+     manifest=mergeProfile(profile);profileState='ready';
+    }catch{
+     if(!isActive())return;
+     profileState='unavailable';
+    }
+    // Only the biography panel depends on this immutable read. Keep the
+    // competition panel, already mounted crest, tabs and their scroll intact.
+    if(selected.view==='overview')paintOverviewIdentity();
+   })();
+  };
+  const paintOverviewIdentity=()=>{
+   if(!isActive()||selected.view!=='overview')return;
+   const panel=host.querySelector('.club-identity');if(!panel)return;
+   const staging=document.createElement('template');
+   staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+   const replacement=staging.content.querySelector('.club-identity');if(!replacement)return;
+   panel.replaceWith(replacement);
+   bindDescription(replacement);
+   for(const link of replacement.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+  };
+  const bindDescription=root=>{
+   const translate=root.querySelector('[data-translate-club]');
+   if(translate)translate.addEventListener('click',()=>{
+    const description=root.querySelector('.club-description');
+    const translated=translate.getAttribute('aria-pressed')!=='true';
+    description.textContent=translated?description.dataset.translatedDescription:description.dataset.originalDescription;
+    translate.setAttribute('aria-pressed',String(translated));
+    translate.textContent=model.copies[language()][translated?'originalLabel':'translateLabel'];
+   });
+  };
+  const selectClubTab=(nextUrl,next)=>{
+   // An active tab is a no-op: retain URL, projection and scroll.
+   if(next.view===selected.view)return;
+   history.pushState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);
+   window.dispatchEvent(new Event('fa:club-route-change'));
+   selected=next;
+   if(next.view==='roster')refreshClubRoster(false);
+   refreshClubOverview();loadOverviewProfile();paint(true);refreshClubHistory();
+   if(next.view!=='roster')refreshClubRoster();
+   host.querySelector('.club-tabs [aria-current="page"]')?.focus({preventScroll:true});
+  };
+  // The managed-club name/crest in the shared top bar links to the same
+  // canonical Overview. Delegate only this queryless same-club destination;
+  // other same-club query/hash/locale routes retain their existing semantics.
+  const followOverviewLink=href=>{
+   if(!isActive()||host.dataset.clubDetailHistoryReady!=='true')return false;
+   let url;try{url=new URL(href,location.href)}catch{return false}
+   if(url.origin!==location.origin||url.username||url.password||url.search||url.hash||url.pathname!==selected.base+'/overview')return false;
+   const next=model.route(url.pathname);if(!next||next.base!==selected.base)return false;
+   selectClubTab(url,next);return true;
+  };
+  host.faFollowClubOverview=followOverviewLink;
+  own(()=>{if(host.faFollowClubOverview===followOverviewLink)delete host.faFollowClubOverview;});
+  // Club identity is hydrated once for this controller, and translated only
+  // on an actual locale change. Navigating views must not rewrite header
+  // text, crest src/attributes, or flag markup, even during API completion.
+  let headerLanguage=null;
   const paint=(preserveCrest=false,preserveFocus=false)=>{
+   if(!isActive())return;
    hideRosterStatHelp();
    const active=preserveFocus&&host.contains(document.activeElement)?document.activeElement:null;
    const activeHref=active?.getAttribute('href');
@@ -266,12 +381,15 @@
    const rosterTabScrollLeft=host.querySelector('.club-roster-tabs')?.scrollLeft;
    const rosterTableScroll=host.querySelector('.club-roster-table-scroll')?.scrollLeft;
    const retainedFixtures=selected.view==='fixtures'?host.querySelector(':scope > .club-fixtures'):null;
-   const staging=document.createElement('div');
-   staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder());
+   // Parse into an inert template: discarded copies of the existing crest
+   // must never start another image load while staging a local tab.
+   const template=document.createElement('template');
+   template.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+   const staging=template.content;
    const stagedHeader=staging.querySelector('.club-header'),stagedTabs=staging.querySelector('.club-tabs');
    let header=host.querySelector(':scope > .club-header'),tabs=previousTabs;
-   if(header&&stagedHeader){
+   if(header&&stagedHeader&&headerLanguage!==language()){
     const oldCrest=header.querySelector('.club-crest'),incoming=stagedHeader.querySelector('.club-crest');
     const currentSrc=oldCrest?.querySelector('img')?.getAttribute('src')||null;
     const expectedSrc=incoming?.querySelector('img')?.getAttribute('src')||null;
@@ -291,7 +409,8 @@
      if(existing&&next&&existing.innerHTML!==next.innerHTML)existing.innerHTML=next.innerHTML;
     }
     header.removeAttribute('aria-hidden');
-   }else if(stagedHeader){header=stagedHeader;host.prepend(header)}
+   }else if(!header&&stagedHeader){header=stagedHeader;host.prepend(header)}
+   if(header)headerLanguage=language();
    if(tabs&&stagedTabs){
     tabs.setAttribute('aria-label',stagedTabs.getAttribute('aria-label'));
     const oldLinks=[...tabs.querySelectorAll('a')],newLinks=[...stagedTabs.querySelectorAll('a')];
@@ -352,33 +471,24 @@
     if(tabs.dataset.clubInteractionsBound!=='true'){
      tabs.dataset.clubInteractionsBound='true';
      tabs.addEventListener('scroll',()=>{syncTabEdges();saveScroll(tabs.scrollLeft)},{passive:true});
-     window.addEventListener('pagehide',()=>{saveScroll(tabs.scrollLeft)});
+     const saveTabs=()=>{saveScroll(tabs.scrollLeft)};
+     own(saveTabs);
+     window.addEventListener('pagehide',saveTabs,{signal:lifetimeSignal});
      window.addEventListener('pageshow',event=>{
-      if(!event.persisted)return;
+      if(!isActive()||!event.persisted)return;
       try{const saved=readScroll(),n=Number(saved);if(saved!==null&&Number.isFinite(n)&&n>=0)tabs.scrollLeft=n}catch{}
       syncTabEdges();
-     });
+     },{signal:lifetimeSignal});
      // Overflow and fades must follow a desktop/mobile breakpoint change even
      // when scrollLeft stays at zero and therefore emits no scroll event.
-     window.addEventListener('resize',syncTabEdges,{passive:true});
+     window.addEventListener('resize',syncTabEdges,{passive:true,signal:lifetimeSignal});
      tabs.addEventListener('click',event=>{
       const link=event.target.closest?.('a');
-      if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||
+         link.hasAttribute('download')||link.target&&link.target!=='_self')return;
       const nextUrl=new URL(link.href),next=model.route(nextUrl.pathname);
-      if(!next||next.base!==selected.base)return;
-      // The full Overview biography is a separate immutable document read.
-      // Follow its native link rather than painting an incomplete view.
-      if(typeof identityOnly!=='undefined'&&identityOnly&&next.view==='overview')return;
-      event.preventDefault();
-      // An active tab is a no-op: keep the Roster snapshot, URL and scroll position.
-      if(next.view===selected.view)return;
-      history.pushState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);
-      window.dispatchEvent(new Event('fa:club-route-change'));
-      selected=next;
-      if(next.view==='roster')refreshClubRoster(false);
-      paint(true);refreshClubHistory();refreshClubOverview();
-      if(next.view!=='roster')refreshClubRoster();
-      tabs.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+      if(nextUrl.origin!==location.origin||!next||next.base!==selected.base)return;
+      event.preventDefault();selectClubTab(nextUrl,next);
      });
      tabs.addEventListener('keydown',event=>{
       const links=[...tabs.querySelectorAll('a')],i=links.indexOf(event.target);
@@ -395,19 +505,12 @@
    const titleName=manifest.clubs.find(club=>club.countryId===selected.countryId&&club.clubId===selected.clubId)?.primaryName?.trim();
     const fallback={en:'Club',de:'Verein',es:'Club',fr:'Club',it:'Club'};
     document.title=(titleName&&!/^(?:undefined|null|nan)$/i.test(titleName)?titleName:fallback[language()])+' — Football Conductor';
-   document.querySelector('.skip-link').textContent=model.copies[language()].skip;
+   if(skipLink)skipLink.textContent=model.copies[language()].skip;
    // Loading Roster subviews are inert anchors without href. Routing those
    // through faAppHref(null) throws and used to trigger the whole-page error.
    for(const link of host.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
    bindDivisionLinks(host);
-   const translate=host.querySelector('[data-translate-club]');
-   if(translate)translate.addEventListener('click',()=>{
-    const description=host.querySelector('.club-description');
-    const translated=translate.getAttribute('aria-pressed')!=='true';
-    description.textContent=translated?description.dataset.translatedDescription:description.dataset.originalDescription;
-    translate.setAttribute('aria-pressed',String(translated));
-    translate.textContent=model.copies[language()][translated?'originalLabel':'translateLabel'];
-   });
+   bindDescription(host);
    if(active){
     const replacement=activeTranslate?host.querySelector('[data-translate-club]')
      :activeHistoryToggle?host.querySelector('[data-club-history-toggle="'+activeHistoryToggle+'"]')
@@ -420,15 +523,16 @@
    fixturesController?.mount();
   };
   const applyCompetitionSnapshot=incoming=>{
+   if(!isActive())return;
    const previous=JSON.stringify(competitionSnapshot);
    if(previous===JSON.stringify(incoming))return;
    competitionSnapshot=incoming;
    const panel=host.querySelector('.club-competition');if(!panel)return;
    const focused=panel.contains(document.activeElement),href=focused?document.activeElement.getAttribute('href'):null;
-   const staging=document.createElement('div');
+   const staging=document.createElement('template');
    staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason());
-   const replacement=staging.querySelector('.club-competition');
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+   const replacement=staging.content.querySelector('.club-competition');
    if(!replacement)return;
    for(const link of replacement.querySelectorAll('a'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
    bindDivisionLinks(replacement);
@@ -441,7 +545,7 @@
   };
   // Isolated protected DEV summaries never override an authoritative snapshot.
   window.addEventListener('fc:club-competition-summary',event=>{
-   if(window.faDebugEnabled!==true||!window.faDevPreviewMode&&window.faWorldState?.get?.().source==='authoritative')return;
+   if(!isActive()||window.faDebugEnabled!==true||!window.faDevPreviewMode&&window.faWorldState?.get?.().source==='authoritative')return;
    const incoming=event.detail;
    if(incoming?.schemaVersion===1){
     const selectors=window.faProviderSelectors;
@@ -456,9 +560,10 @@
    }else if(incoming?.source==='dev'){
     applyCompetitionSnapshot(incoming);
    }
-  });
+  },{signal:lifetimeSignal});
   await import('/assets/competition-tabs.js');
-  window.faClubRosterPreboot?.dispose();
+  if(!isActive())return;
+  host.faClubRosterPreboot?.dispose();
   paint(false,true);
   host.addEventListener('click',event=>{
    if(selected.view!=='records')return;
@@ -540,7 +645,7 @@
   // Keep the destination projection and the optional source of its hidden
   // ordering separate. Only a fully resolved order may expose ready rows.
   const syncRosterSnapshot=(redraw=true)=>{
-   if(selected.view!=='roster'||!activeRosterRead)return;
+   if(!isActive()||selected.view!=='roster'||!activeRosterRead)return;
    let next=activeRosterRead.snapshot;
    const query=new URLSearchParams(location.search);
    let order=null;
@@ -595,10 +700,10 @@
        i>0&&p.id<=data.players[i-1].id||typeof p.display_name!=='string'||
        typeof p.nationality!=='string'||typeof p.primary_position!=='string'))
       throw Error('invalid_roster_response');
-     if(signal.aborted)return;
+     if(!isActive()||signal.aborted)return;
      entry.snapshot={source:'ready',...data};
     }catch(error){
-     if(signal.aborted)return;
+     if(!isActive()||signal.aborted)return;
      rosterReads.delete(cacheKey);
      entry.snapshot={source:'unavailable',status:Number.isSafeInteger(error?.status)?error.status:0};
     }
@@ -607,7 +712,7 @@
    return entry;
   };
   refreshClubRoster=(redraw=true)=>{
-   if(selected.view!=='roster')return;
+   if(!isActive()||selected.view!=='roster')return;
    const clubKey=selected.countryId+'-'+selected.clubId,query=new URLSearchParams(location.search);
    const projection=query.get('view')==='stats'?'stats':query.get('view')==='contracts'?'contracts':'info';
    const season=query.get('season');
@@ -627,7 +732,8 @@
     rosterCacheClubKey=null;activeRosterRead=null;activeRosterSortRead=null;rosterOrder=null;
    }
   };
-  window.addEventListener('pagehide',()=>clearRosterReads());
+  own(()=>clearRosterReads());
+  window.addEventListener('pagehide',()=>clearRosterReads(),{signal:lifetimeSignal});
   // Contracts writes do not advance sporting-world revisions. A cross-tab
   // storage nonce invalidates only a previously loaded roster, not world data.
   const rosterSignalKey='fc:roster-contracts:v1',legacyRosterSignalKey='fa:roster-contracts:v1';
@@ -641,6 +747,7 @@
    if(selected.view==='roster'){refreshClubRoster(false);paintRoster()}
   };
   const checkRosterSignal=()=>{
+   if(!isActive())return;
    const current=rosterSignal();
    const changed=current.some(nonce=>nonce!==null&&!lastRosterSignal.includes(nonce));
    lastRosterSignal=current;
@@ -648,31 +755,33 @@
   };
   window.addEventListener('storage',event=>{
    if(event.key===rosterSignalKey||event.key===legacyRosterSignalKey)checkRosterSignal();
-  });
-  window.addEventListener('fc:roster-contracts-changed',checkRosterSignal);
-  window.addEventListener('fa:roster-contracts-changed',checkRosterSignal);
+  },{signal:lifetimeSignal});
+  window.addEventListener('fc:roster-contracts-changed',checkRosterSignal,{signal:lifetimeSignal});
+  window.addEventListener('fa:roster-contracts-changed',checkRosterSignal,{signal:lifetimeSignal});
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden)checkRosterSignal();
-  });
+  },{signal:lifetimeSignal});
   window.addEventListener('pageshow',event=>{
-   if(!event.persisted)return;
+   if(!isActive()||!event.persisted)return;
    checkRosterSignal();
    if(selected.view==='roster'&&rosterCacheClubKey===null)refreshClubRoster();
-  });
+  },{signal:lifetimeSignal});
   refreshClubRoster();
   const rosterHistoryEvents=new WeakSet();
   window.addEventListener('popstate',event=>{
+   if(!isActive())return;
    const next=model.route(location.pathname);
    if(selected.view!=='roster'||next?.view!=='roster'||next.base!==selected.base)return;
    rosterHistoryEvents.add(event);
    refreshClubRoster(false);paintRoster();
    host.querySelector('.club-roster-tabs [aria-selected="true"]')?.focus({preventScroll:true});
-  });
+  },{signal:lifetimeSignal});
   // Public source: exactly the club's two domestic candidates plus both cups.
   // Shared world ownership, strict season validation and a reset fence prevent
   // showing Season 1 memberships in Season 2 or on Debug source transitions.
   let publicEpoch=0,publicAbort=null,lastWorldKey=null;
   const {createClubPublicReadCache}=await import('/assets/club-public-read-cache.mjs');
+  if(!isActive())return;
   const publicReadCache=createClubPublicReadCache({
    getState:()=>window.faWorldState?.get?.(),
    fetchJson:async(path,{signal}={})=>{
@@ -682,8 +791,9 @@
    }
   });
   const publicJson=publicReadCache.read;
-  window.addEventListener('fa:source-change',publicReadCache.clear);
-  window.addEventListener('pagehide',publicReadCache.clear);
+  own(publicReadCache.clear);own(()=>{publicAbort?.abort();publicEpoch++});
+  window.addEventListener('fa:source-change',publicReadCache.clear,{signal:lifetimeSignal});
+  window.addEventListener('pagehide',publicReadCache.clear,{signal:lifetimeSignal});
   const enablePublic=async()=>{
    try{
     const projection=await import('/assets/club-season-source.mjs');
@@ -691,19 +801,22 @@
     // resolve its manifest before that import finishes: subscribe only after
     // the adapter has created faWorldState, or the skeleton never settles.
     await import('/assets/world-clock-adapter.js');
+    if(!isActive())return;
     const state=window.faWorldState;
     if(!state)throw Error('Shared world state unavailable');
     let rosterWorld=state.get().world;
-    state.subscribe(({world})=>{
+    own(state.subscribe(({world})=>{
+     if(!isActive())return;
      if(rosterWorld?.generation===world?.generation&&rosterWorld?.revision===world?.revision)return;
      const previous=rosterWorld;rosterWorld=world;
      if(previous)invalidateRoster(true);
-    });
+    }));
     const sameWorld=(a,b)=>['generation','revision','seasonNumber','day','phase'].every(k=>a?.[k]===b?.[k]);
     const refresh=()=>{
      // Other Club views have no competition overview panel. Keep a completed
      // or in-flight result for when the user returns instead of refetching.
      if(selected.view!=='overview')return;
+     if(!isActive())return;
      const current=state.get(),dev=current.source==='dev'&&window.faDebugEnabled===true;
      if(dev){
       lastWorldKey=null;publicAbort?.abort();++publicEpoch;
@@ -728,13 +841,13 @@
        // The shared History endpoint supplies the current competition snapshot.
        const verified=await projection.readClubMemberships({clubKey,world,fetchJson:publicJson,signal});
        const now=state.get();
-       if(signal.aborted||epoch!==publicEpoch||now.source!=='authoritative'||
+       if(!isActive()||signal.aborted||epoch!==publicEpoch||now.source!=='authoritative'||
         now.sourceRevision!==current.sourceRevision||
         !sameWorld(now.world,world))return;
        applyCompetitionSnapshot(verified);
       }catch(error){
        const now=state.get();
-       if(!signal.aborted&&epoch===publicEpoch&&now.source==='authoritative'&&
+       if(isActive()&&!signal.aborted&&epoch===publicEpoch&&now.source==='authoritative'&&
         now.sourceRevision===current.sourceRevision&&
         sameWorld(now.world,world))
         applyCompetitionSnapshot({source:'unavailable'});
@@ -742,12 +855,12 @@
     })();
     };
     refreshClubOverview=refresh;
-    state.subscribe(refresh);
-    window.addEventListener('fa:source-change',()=>{lastWorldKey=null;refresh()});
-    window.addEventListener('pagehide',()=>{publicAbort?.abort();publicEpoch++});
+    own(state.subscribe(refresh));
+    window.addEventListener('fa:source-change',()=>{lastWorldKey=null;refresh()},{signal:lifetimeSignal});
+    window.addEventListener('pagehide',()=>{publicAbort?.abort();publicEpoch++},{signal:lifetimeSignal});
     refresh();
    }catch{
-    if(window.faWorldState?.get?.().source!=='dev')applyCompetitionSnapshot({source:'unavailable'});
+    if(isActive()&&window.faWorldState?.get?.().source!=='dev')applyCompetitionSnapshot({source:'unavailable'});
    }
   };
   void enablePublic();
@@ -757,10 +870,12 @@
    try{
     const {readClubHistory}=await import('/assets/club-history-source.mjs');
     await import('/assets/world-clock-adapter.js');
+    if(!isActive())return;
     const state=window.faWorldState;if(!state)throw Error('World state unavailable');
     let epoch=0,abort=null,lastKey=null;
+    own(()=>{abort?.abort();epoch++});
     const same=(a,b)=>['generation','revision','seasonNumber','day','phase'].every(k=>a?.[k]===b?.[k]);
-    const publish=value=>{historySnapshot=value;if(['history','records'].includes(selected.view))paint(true)};
+    const publish=value=>{if(!isActive())return;historySnapshot=value;if(['history','records'].includes(selected.view))paint(true)};
     // DEV-only preview arrives from the protected local client, never through
     // the public HTTP reader. Validate its provenance and current source/day.
     const devHistory=value=>{
@@ -773,14 +888,14 @@
       ['empty','complete'].includes(value.coverage)&&Array.isArray(value.seasons);
     };
     window.addEventListener('fc:club-history-preview',event=>{
-     if(state.get().source!=='dev'||window.faDevPreviewMode!==true||window.faDebugEnabled!==true)return;
+     if(!isActive()||state.get().source!=='dev'||window.faDevPreviewMode!==true||window.faDebugEnabled!==true)return;
      if(devHistory(event.detail))publish(event.detail);
      else if(event.detail===null)publish({source:'unavailable'});
-    });
+    },{signal:lifetimeSignal});
     const refresh=()=>{
      // Switching tabs does not invalidate a verified world snapshot. Finish
      // in-flight History reads and reuse them when returning to this tab.
-     if(!['history','records'].includes(selected.view))return;
+     if(!isActive()||!['history','records'].includes(selected.view))return;
      const current=state.get();
      if(current.source==='dev'){
       abort?.abort();abort=null;epoch++;lastKey=null;
@@ -824,34 +939,34 @@
       }
      })();
     };
-    refreshClubHistory=refresh;state.subscribe(refresh);
-    window.addEventListener('fa:source-change',()=>{lastKey=null;refresh()});
-    window.addEventListener('pagehide',()=>{abort?.abort();epoch++});
+    refreshClubHistory=refresh;own(state.subscribe(refresh));
+    window.addEventListener('fa:source-change',()=>{lastKey=null;refresh()},{signal:lifetimeSignal});
+    window.addEventListener('pagehide',()=>{abort?.abort();epoch++},{signal:lifetimeSignal});
     refresh();
-   }catch{historySnapshot={source:'unavailable'};if(['history','records'].includes(selected.view))paint(true)}
+   }catch{if(!isActive())return;historySnapshot={source:'unavailable'};if(['history','records'].includes(selected.view))paint(true)}
   };
   void enableClubHistory();
   const fixtureModule=await import('/assets/club-fixtures-controller.mjs');
+  if(!isActive())return;
   fixturesController=fixtureModule.mountClubFixtures({host,manifest});
-  fixturesController.mount();
+  own(fixturesController.dispose);fixturesController.mount();
 
   // Ignore unrelated attribute mutations and retain focus, scroll and SVG/image
   // nodes when the user changes the interface language.
   let renderedLanguage=language();
-  new MutationObserver(()=>{
+  const languageObserver=new MutationObserver(()=>{
+   if(!isActive())return;
    const nextLanguage=language();
    if(nextLanguage===renderedLanguage)return;
    renderedLanguage=nextLanguage;
    paint(false,true);
-  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  window.addEventListener('hashchange',()=>{if(selected.view==='history')paint(true);});
+  });
+  languageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});own(()=>languageObserver.disconnect());
+  window.addEventListener('hashchange',()=>{if(isActive()&&selected.view==='history')paint(true);},{signal:lifetimeSignal});
   window.addEventListener('popstate',event=>{
-   if(rosterHistoryEvents.has(event))return;
+   if(!isActive()||rosterHistoryEvents.has(event))return;
    const next=model.route(location.pathname);
    if(next&&next.base===selected.base){
-    if(identityOnly&&next.view==='overview'){
-     location.replace(location.href);return;
-    }
     if(selected.view==='records'&&next.view==='records'){
      paint(true);
      host.querySelector('[data-record-scope][aria-pressed="true"]')?.focus({preventScroll:true});
@@ -865,13 +980,15 @@
      return;
     }
     if(next.view==='roster')refreshClubRoster(false);
-    paint(true);refreshClubHistory();refreshClubOverview();
+    refreshClubOverview();loadOverviewProfile();paint(true);refreshClubHistory();
     if(next.view!=='roster')refreshClubRoster();
     host.querySelector('.club-tabs [aria-current="page"]')?.focus({preventScroll:true});
    }
-  });
-  const crests=document.createElement('script');crests.src='/assets/club-crests.js';document.head.append(crests);
+  },{signal:lifetimeSignal});
+  host.dataset.clubDetailHistoryReady='true';
+  if(!window.faClubCrestRendererReady)await import('/assets/club-crests.js');
  }catch(error){
+  if(!isActive())return;
   // A failure in a later optional reader/controller must not erase an already
   // hydrated club identity and replace it with a misleading catalog error.
   console.error('Club page initialization failed:',error);
@@ -880,5 +997,12 @@
   for(const child of [...host.children])if(!child.matches('.club-header,.club-tabs'))child.remove();
   const message=document.createElement('p');message.className='app-panel club-load-error';
   message.setAttribute('role','alert');message.textContent=model.copies[language()].error;host.append(message);
+ }
+ }
+ }
+ window.faMountClubDetail=mount;
+ const host=document.getElementById('club-page');if(host){
+  mount(host);
+  void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
  }
 })();

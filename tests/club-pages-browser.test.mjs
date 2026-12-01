@@ -858,11 +858,13 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       probe.id='club-history-link-hitbox-probe';
       const width=Math.min(380,window.innerWidth-24);
       probe.style.cssText='position:fixed;top:96px;left:12px;z-index:2147483647;background:var(--surface);width:'+width+'px';
-      probe.innerHTML='<table class="club-history-table" style="width:100%;min-width:0"><colgroup><col style="width:44px"><col></colgroup><tbody><tr class="club-history-competition-row"><td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fa-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings"><span class="club-history-competition-text">League gyp</span></a></span></th></tr></tbody></table>';
+      probe.innerHTML='<table class="club-history-table" style="width:100%;min-width:0"><colgroup><col style="width:44px"><col></colgroup><tbody><tr class="club-history-competition-row"><td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fa-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings" target="_blank"><span class="club-history-competition-text">League gyp</span></a></span></th></tr></tbody></table>';
       document.body.append(probe);
       const link=probe.querySelector('a'),cell=probe.querySelector('th'),label=probe.querySelector('.club-history-competition-text');
       const mark=probe.querySelector('.fa-competition-mark');
       window.__historyProbeClickCount=0;
+      // This detached geometry probe must not trigger the real persistent router;
+      // target=_blank retains link hit-testing while its own handler cancels navigation.
       link.addEventListener('click',e=>{e.preventDefault();window.__historyProbeClickCount++});
       const a=link.getBoundingClientRect(),c=cell.getBoundingClientRect(),t=label.getBoundingClientRect();
       const style=getComputedStyle(link);
@@ -1387,7 +1389,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      holdDeferred=true;
      try{
       await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=info&sort=market_value_cc&order=desc'});
-      await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=contracts]')!==null&&!!window.faClubRosterPreboot");
+      await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=contracts]')!==null&&!!document.getElementById('club-page')?.faClubRosterPreboot");
       const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster'),states=[];
        for(const view of ['stats','contracts','attributes','info','attributes']){
         panel.querySelector('[data-club-roster-view='+view+']').click();
@@ -1413,7 +1415,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       holdDeferred=true;
       try{
        await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=contracts&sort=currentSeasonalSalaryCc&order=desc'});
-       await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=attributes]')!==null&&!!window.faClubRosterPreboot");
+       await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=attributes]')!==null&&!!document.getElementById('club-page')?.faClubRosterPreboot");
        const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster');
         panel.querySelector('[data-club-roster-view=attributes]').click();
         panel.querySelector('[data-club-roster-control=group] button').click();

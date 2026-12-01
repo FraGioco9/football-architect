@@ -1,15 +1,24 @@
 /* Shared competition initialization for domestic and international routes. */
 (() => {
   "use strict";
-  if(window.faCompetitionContextApi)return;
-  const sourceUrl = document.currentScript?.src;
+  if(window.faMountCompetitionPage)return;
+  const coldSourceUrl=document.currentScript?.src;
+  let mounted=null;
+  function mountCompetitionPage({sourceUrl=coldSourceUrl,loadDependency=null,warm=false,host=null,competitionId=null,divisionId=null}={}){
+  if(mounted)return mounted;
+  if(window.faCompetitionContextApi||!sourceUrl)return null;
   const requestedSeasonWasExplicit=window.location?.href?/^[1-9]\d{0,8}$/.test(new URL(window.location.href).searchParams.get('season')||''):false;
-  const routeId = document.querySelector('meta[name="fa-competition"]')?.content;
+  const routeId = warm?competitionId:document.querySelector('meta[name="fa-competition"]')?.content;
   const root = new URL("../competitions/_shared/", sourceUrl);
   const mainContent = document.getElementById("main-content");
+  const detailRoot=host||document.getElementById("app-divisions");
+  const initialPath=window.location.pathname,routeBase=initialPath.split("/").slice(0,3).join("/");
+  const lifetime=createCompetitionPageLifetime(()=>detailRoot?.isConnected!==false&&(!warm||document.getElementById("app-divisions")===detailRoot)&&(warm?new RegExp("^"+routeBase+"/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards)$").test(window.location.pathname):(window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"))));
+  const {active:pageActive,on,observe,add:cleanup}=lifetime;
+  const ownedKeys=["faCompetitionContext","faCompetitionDivision","faCompetitionContextApi","faCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","faCompetitionSeasonReadState"];
 
   function fail() {
-    if (!mainContent || !document.body) return;
+    if (!pageActive()||!mainContent || !document.body) return;
     delete window.faCompetitionContext;
     delete window.faCompetitionDivision;
     delete window.faCompetitionContextApi;
@@ -47,7 +56,7 @@
       document.documentElement.removeAttribute('data-fa-competition-prepaint');
       window.faStandingsLoading?.set('bootstrap', false);
     } else mainContent.replaceChildren(message, back);
-    if(typeof MutationObserver==="function") new MutationObserver(paint).observe(document.documentElement, {attributes:true, attributeFilter:["lang"]});
+    if(typeof MutationObserver==="function")observe(MutationObserver,paint,document.documentElement,{attributes:true,attributeFilter:["lang"]});
   }
   const model=window.faCompetitionModel;
   const formLabels = {
@@ -335,10 +344,11 @@
     }
     window.faPostseason=Object.freeze({
       prepare(rows,results=null,applicable=window.faCompetitionContext?.definition) {
+        if(!pageActive())return ()=>{};
         if(applicable&&JSON.stringify(applicable.rules.phases.filter(p=>p.type==='knockout'))!==mountedPostseasonGraph){
           replacePostseason(applicable);return window.faPostseason.prepare(rows,results,applicable);
         }
-        if(rows===null){if(results!==null)throw Error("Invalid postseason standings");return()=>render(null,null)}
+        if(rows===null){if(results!==null)throw Error("Invalid postseason standings");return()=>{if(pageActive())render(null,null)}}
         if(!Array.isArray(rows)||rows.length!==definition.capacity)throw Error("Invalid postseason standings");
         const laterSeason=window.faCompetitionContext?.selectedSeason>1;
         const nextClubs=laterSeason?new Map():inauguralClubs;
@@ -360,10 +370,10 @@
         const prepared=validateResults(results,next);
         // Preparation is atomic: neither the roster nor the mounted bracket is
         // changed before all participant/result validation has succeeded.
-        return()=>{clubs=nextClubs;render(next,prepared)};
+        return()=>{if(pageActive()){clubs=nextClubs;render(next,prepared)}};
       },
       snapshot(){const previous=current,previousClubs=clubs;
-        return()=>{clubs=previousClubs;render(previous.rows,previous.results)}}
+        return()=>{if(pageActive()){clubs=previousClubs;render(previous.rows,previous.results)}}}
     });
     render(null,null);
   }
@@ -407,9 +417,10 @@
       compact.hidden = !mobile;
       full.hidden = mobile;
     }
-    if (breakpoint?.addEventListener) breakpoint.addEventListener("change", updateVisibility);
-    window.addEventListener("resize", updateVisibility);
+    if (breakpoint?.addEventListener) on(breakpoint,"change",updateVisibility);
+    on(window,"resize", updateVisibility);
     function prepare(rows) {
+      if(!pageActive())return ()=>{};
       if (!Array.isArray(rows) || rows.length !== definition.capacity)
         throw Error("Incomplete mobile standings model");
       const identities = new Set();
@@ -481,6 +492,7 @@
       });
       if (identities.size !== definition.capacity) throw Error("Invalid mobile standings size");
       return (incremental=false) => {
+        if(!pageActive())return;
         if(incremental && list.children.length===items.length){
           // Reuse club cards, expanded details and crest hosts across DEV progress changes.
           // New participants in later seasons are mounted; unchanged clubs keep
@@ -639,7 +651,8 @@
       if(tooltip.className!=="app-world-form-tooltip is-closing")
         tooltip.className="app-world-form-tooltip is-closing";
     };
-    tooltip.addEventListener("animationend",event=>{
+    cleanup(()=>{close(true);tooltip.remove?.();});
+    on(tooltip,"animationend",event=>{
       if(event.target===tooltip&&event.animationName==="app-world-tooltip-out"&&!active)hide();
     });
     const place=()=>{
@@ -685,19 +698,19 @@
       window.faAppRenderLanguage?.();
       place();
     };
-    host.addEventListener("pointerover",event=>{const node=target(event);if(node&&["mouse","pen"].includes(event.pointerType))open(node)});
-    host.addEventListener("pointerout",event=>{const node=target(event);if(node&&active===node&&!node.contains(event.relatedTarget)&&["mouse","pen"].includes(event.pointerType))close()});
+    on(host,"pointerover",event=>{const node=target(event);if(node&&["mouse","pen"].includes(event.pointerType))open(node)});
+    on(host,"pointerout",event=>{const node=target(event);if(node&&active===node&&!node.contains(event.relatedTarget)&&["mouse","pen"].includes(event.pointerType))close()});
     // A captured pointerleave also dismisses a focused mark when pointerout
     // was lost during DOM replacement or a Safari history restoration.
-    host.addEventListener("pointerleave",event=>{
+    on(host,"pointerleave",event=>{
       if(event.target===active&&["mouse","pen"].includes(event.pointerType))close();
     },true);
     // BFCache retains the tooltip DOM/state; never restore a stale hover.
-    window.addEventListener("pagehide",()=>close(true));
-    host.addEventListener("focusin",event=>{const node=target(event);if(node)open(node)});
-    host.addEventListener("focusout",event=>{const node=target(event);if(node&&active===node&&!node.contains(event.relatedTarget))close()});
-    host.addEventListener("pointerdown",event=>{const node=target(event);touchWasOpen=!!node&&["touch","pen"].includes(event.pointerType)&&active===node});
-    host.addEventListener("click",event=>{
+    on(window,"pagehide",()=>close(true));
+    on(host,"focusin",event=>{const node=target(event);if(node)open(node)});
+    on(host,"focusout",event=>{const node=target(event);if(node&&active===node&&!node.contains(event.relatedTarget))close()});
+    on(host,"pointerdown",event=>{const node=target(event);touchWasOpen=!!node&&["touch","pen"].includes(event.pointerType)&&active===node});
+    on(host,"click",event=>{
       const node=target(event);if(!node)return;
       // The native anchor handles navigation and new-tab gestures; the
       // tooltip remains available on hover/focus. Never cancel anchor clicks.
@@ -706,17 +719,17 @@
       if(touchWasOpen&&active===node)close();else open(node);
       touchWasOpen=false;
     });
-    host.addEventListener("keydown",event=>{
+    on(host,"keydown",event=>{
       const node=target(event);
       if(!node||["BUTTON","A"].includes(node.tagName)||!["Enter"," "].includes(event.key))return;
       event.preventDefault();event.stopPropagation();open(node);
     });
-    document.addEventListener("pointerdown",event=>{if(active&&!active.contains(event.target))close()});
-    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&active)close()});
-    window.addEventListener("resize",place);
-    window.addEventListener("scroll",place,{passive:true});
-    document.querySelector(".fa-shell-content-scroll")?.addEventListener("scroll",place,{passive:true});
-    document.querySelector(".app-world-standing-scroll")?.addEventListener("scroll",place,{passive:true});
+    on(document,"pointerdown",event=>{if(active&&!active.contains(event.target))close()});
+    on(document,"keydown",event=>{if(event.key==="Escape"&&active)close()});
+    on(window,"resize",place);
+    on(window,"scroll",place,{passive:true});
+    on(document.querySelector(".fa-shell-content-scroll"),"scroll",place,{passive:true});
+    on(document.querySelector(".app-world-standing-scroll"),"scroll",place,{passive:true});
     return {
       clear(){verified=new Map();close(true)},
       sync(records,rows,definition,rules){
@@ -775,10 +788,10 @@
       subviewStrip.dataset.canScrollLeft=String(maximum>1&&subviewStrip.scrollLeft>1);
       subviewStrip.dataset.canScrollRight=String(maximum>1&&subviewStrip.scrollLeft<maximum-1);
     };
-    subviewStrip?.addEventListener('scroll',syncSubviewEdges,{passive:true});
-    window.addEventListener('resize',syncSubviewEdges,{passive:true});
-    window.addEventListener('pageshow',syncSubviewEdges);
-    if(subviewStrip&&typeof ResizeObserver!=='undefined')new ResizeObserver(syncSubviewEdges).observe(subviewStrip);
+    on(subviewStrip,'scroll',syncSubviewEdges,{passive:true});
+    on(window,'resize',syncSubviewEdges,{passive:true});
+    on(window,'pageshow',syncSubviewEdges);
+    if(subviewStrip&&typeof ResizeObserver!=='undefined')observe(ResizeObserver,syncSubviewEdges,subviewStrip);
     syncSubviewEdges();
 
     const syncSubviews=()=>{
@@ -833,6 +846,7 @@
       }
     };
     function refresh(){
+      if(!pageActive())return;
       const context=window.faCompetitionContext;if(!context)return;
       syncSubviews();
       const definition=context.definition,league=definition.rules.phases.find(p=>p.rankOutcomes),roundCount=definition.metrics.phases[league.id].rounds;
@@ -995,7 +1009,7 @@
       syncSubviews();refresh();refreshSeasonPresentation();
       window.dispatchEvent(new CustomEvent('fc:standings-subview-change',{detail:{view:next}}));
     };
-    document.querySelector('.app-standings-subviews')?.addEventListener('click',event=>{
+    on(document.querySelector('.app-standings-subviews'),'click',event=>{
       const button=event.target.closest?.('[data-standings-subview]');
       if(!button||button.hidden)return;
       const next=button.dataset.standingsSubview;
@@ -1005,7 +1019,7 @@
       window.history.pushState(null,'',url.href);
       setSubview(next);
     });
-    document.querySelector('.app-standings-subviews')?.addEventListener('keydown',event=>{
+    on(document.querySelector('.app-standings-subviews'),'keydown',event=>{
       const button=event.target.closest?.('[data-standings-subview]');
       if(!button||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
       const buttons=subviewButtons.filter(x=>!x.hidden),index=buttons.indexOf(button);
@@ -1016,19 +1030,19 @@
       buttons[next].click();buttons[next].focus({preventScroll:true});
     });
     const onNavigation=()=>setSubview(readStandingsSubview());
-    window.addEventListener('popstate',onNavigation);
-    window.addEventListener('fa:competition-route-change',onNavigation);
-    window.addEventListener('fa:competition-context-change',refresh);
-    window.addEventListener('fc:published-match-links-change',refresh);
+    on(window,'popstate',onNavigation);
+    on(window,'fa:competition-route-change',onNavigation);
+    on(window,'fa:competition-context-change',refresh);
+    on(window,'fc:published-match-links-change',refresh);
     // The official collection may finish before the global season loader.
     // #659 correctly withholds match links while the table is loading.
     // Rebind verified native W/D/L anchors once that flag clears; otherwise
     // the initial tooltip-only controls can remain inert until navigation.
-    if(typeof MutationObserver==='function')new MutationObserver(()=>{
+    if(typeof MutationObserver==='function')observe(MutationObserver,()=>{
       if(document.documentElement.dataset.faStandingsLoading!=='true'&&
          window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative')
         refresh();
-    }).observe(document.documentElement,{attributes:true,
+    },document.documentElement,{attributes:true,
       attributeFilter:['data-fa-standings-loading']});
     standingsRefresh=refresh;
     refresh();
@@ -1074,7 +1088,7 @@
     const opponents = [...clubs.values()];
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
     let active = null, wasOpenOnPress = false;
-    tooltip.addEventListener("animationend",event => {
+    on(tooltip,"animationend",event => {
       if (event.target === tooltip && event.animationName === "app-world-tooltip-out" && !active) {
         tooltip.hidden = true;
         tooltip.className = "app-world-form-tooltip";
@@ -1091,6 +1105,7 @@
         tooltip.className = "app-world-form-tooltip is-closing";
       }
     }
+    cleanup(()=>{close();tooltip.remove?.();});
     function place() {
       if (!active || tooltip.hidden) return;
       const rect = active.getBoundingClientRect();
@@ -1140,45 +1155,49 @@
     }
     for (const entry of demoFormTriggers) {
       const button = entry.button;
-      button.addEventListener("pointerenter",event => {
+      on(button,"pointerenter",event => {
         if (event.pointerType === "mouse" || event.pointerType === "pen") open(entry);
       });
-      button.addEventListener("pointerleave",event => {
+      on(button,"pointerleave",event => {
         if ((event.pointerType === "mouse" || event.pointerType === "pen") &&
             active === button) close();
       });
-      button.addEventListener("focus",() => open(entry));
-      button.addEventListener("blur",() => { if (active === button) close(); });
-      button.addEventListener("pointerdown",event => {
+      on(button,"focus",() => open(entry));
+      on(button,"blur",() => { if (active === button) close(); });
+      on(button,"pointerdown",event => {
         wasOpenOnPress = (event.pointerType === "touch" || event.pointerType === "pen") && active === button;
       });
-      button.addEventListener("click",() => {
+      on(button,"click",() => {
         if (wasOpenOnPress && active === button) close();
         else open(entry);
         wasOpenOnPress = false;
       });
     }
-    document.addEventListener("pointerdown",event => {
+    on(document,"pointerdown",event => {
       if (active && event.target !== active) close();
     });
-    document.addEventListener("keydown",event => {
+    on(document,"keydown",event => {
       if (event.key === "Escape" && active) {
         close();
         event.stopPropagation();
       }
     });
-    window.addEventListener("resize",place);
-    window.addEventListener("scroll",place,{passive:true});
-    document.querySelector(".fa-shell-content-scroll")?.addEventListener("scroll",place,{passive:true});
-    document.querySelector(".app-world-standing-scroll")?.addEventListener("scroll",place,{passive:true});
+    on(window,"resize",place);
+    on(window,"scroll",place,{passive:true});
+    on(document.querySelector(".fa-shell-content-scroll"),"scroll",place,{passive:true});
+    on(document.querySelector(".app-world-standing-scroll"),"scroll",place,{passive:true});
   }
   function loadScript(url,asModule=false) {
+    if(!pageActive())return Promise.resolve();
+    if(loadDependency)return Promise.resolve(loadDependency(url,{asModule}));
     return new Promise((resolve,reject) => {
       const script = document.createElement("script");
       script.src = new URL(url,sourceUrl).href;
       if(asModule)script.type="module";
-      script.onload = resolve;
-      script.onerror = () => reject(new Error("Missing shared app script"));
+      const finish=callback=>()=>{script.onload=null;script.onerror=null;release();callback();};
+      const release=cleanup(()=>{script.onload=null;script.onerror=null;script.remove?.();resolve();});
+      script.onload = finish(resolve);
+      script.onerror = finish(()=>reject(new Error("Missing shared app script")));
       document.head.appendChild(script);
     });
   }
@@ -1217,6 +1236,7 @@
   }
   // Publish the actual season read lifecycle, not the independent world clock.
   function publishSeasonReadState(state){
+    if(!pageActive())return;
     const context=window.faCompetitionContext;
     window.faCompetitionSeasonReadState=Object.freeze({
       id:context?.definition?.id??null,season:context?.selectedSeason??null,state
@@ -1224,6 +1244,7 @@
     window.dispatchEvent(new CustomEvent('fc:competition-season-read-state',{detail:window.faCompetitionSeasonReadState}));
   }
   function publishCompetitionContext(context){
+    if(!pageActive())return;
     // The initial 16-club list is canonical only for Season 1. When the viewed
     // season changes, do not leave old names visible beneath pending skeletons.
     if(typeof document!=='undefined')document.documentElement.dataset.faStandingsKnownIdentity=
@@ -1232,21 +1253,25 @@
     window.dispatchEvent(new CustomEvent("fa:competition-context-change",{detail:context}));
   }
   function nextContext(season,data=null,{force=false}={}){
+    if(!pageActive())return;
     const current=window.faCompetitionContext;
     if(!force&&current?.selectedSeason===season&&(current.seasonData===data||data&&current.seasonData&&JSON.stringify(current.seasonData)===JSON.stringify(data)))return;
     if(!data)publicStandingsState='pending';
     publishCompetitionContext(createContext(definition,season,data,(current?.revision||0)+1));
   }
   function selectSeason(season){
+    if(!pageActive())return false;
     const current=window.faCompetitionContext;
     if(!Number.isSafeInteger(season)||season<1||!current)return false;
     if(current.selectedSeason!==season)nextContext(season);
     return true;
   }
   function clearSeasonData(){
+    if(!pageActive())return;
     if(window.faCompetitionContext)nextContext(window.faCompetitionContext.selectedSeason);
   }
   function setDebugSeason(season){
+    if(!pageActive())return false;
     // The DEV widget publishes faDevCurrentSeason even when optional
     // faDevSeasons metadata is absent. Reject public callers, but permit a
     // genuine enabled DEV source to transition to Season 0 and remove all
@@ -1272,6 +1297,7 @@
     return true;
   }
   function acceptSeasonData(data,expectedRevision,authoritative=false){
+    if(!pageActive())return false;
     const current=window.faCompetitionContext;
     if(authoritative){
       if(activeDebugSeason!==null||!current||current.revision!==expectedRevision)return false;
@@ -1304,16 +1330,19 @@
     if(segments.length<2||segments.length>3||segments[0]!=="competitions"||segments[1]!==routeId.toLowerCase()||(viewSegment&&!allowedViews.has(viewSegment)))throw Error("Route identity mismatch");
     // Share the one validated manifest read with the local DEV presenters.
     // The promise is installed synchronously before any dependent script boots.
-    const manifest=await (window.faCompetitionManifestPromise ||= (async()=>{
+    const manifestPromise=window.faCompetitionManifestPromise ||= (async()=>{
       const dataResponse=await fetch(new URL("compact.json",root),{credentials:"same-origin"});
       if(!dataResponse.ok)throw Error("Competition data unavailable");
       return model.expandCompactManifest(await dataResponse.json());
-    })());
-    if(!model.validManifest(manifest))throw Error("Invalid or approved competition manifest");
+    })();
+    // This immutable shared catalogue is reusable, not owned by one route.
+    let manifest;try{manifest=await manifestPromise;}catch(error){if(window.faCompetitionManifestPromise===manifestPromise)delete window.faCompetitionManifestPromise;throw error;}
+    if(!pageActive())return;
+    if(!model.validManifest(manifest)){if(window.faCompetitionManifestPromise===manifestPromise)delete window.faCompetitionManifestPromise;throw Error("Invalid or approved competition manifest");}
     definition=model.competitionById(manifest,routeId);
     if(!definition)throw Error("Unknown competition");
     division=definition.category==="domestic"?manifest.divisions.find(d=>d.id===routeId):null;
-    const legacyId=document.querySelector('meta[name="fa-division"]')?.content;
+    const legacyId=warm?divisionId??undefined:document.querySelector('meta[name="fa-division"]')?.content;
     if(division?legacyId!==routeId:legacyId!==undefined)throw Error("Invalid domestic compatibility identity");
     const required=["app-divisions","app-competition-badge","app-competition-capacity",
       "app-standings-body","app-standings-caption","app-search-dialog","division-detail-name"];
@@ -1324,7 +1353,7 @@
     const devSeasons=(dataset.faDevSeasons||"").split(",").map(Number).filter(n=>n>=1&&n<=4);
     const seasons=activeDebugSeason===null?[1]:devSeasons.length?devSeasons.filter(n=>n<=activeDebugSeason):[1];
     if(!seasons.includes(1))seasons.push(1);
-    const initial=activeDebugSeason===null&&Number.isInteger(window.faCompetitionInitialSeason)
+    const initial=!warm&&activeDebugSeason===null&&Number.isInteger(window.faCompetitionInitialSeason)
       ?Math.max(1,window.faCompetitionInitialSeason):null;
     const choice=window.faRoutesRegistry.resolveSeasonQuery(
       new URL(window.location.href).searchParams,
@@ -1332,14 +1361,14 @@
     const requested=choice.season??initial??Math.max(...seasons);
     window.faCompetitionContextApi=Object.freeze({selectSeason,replaceSeasonData,clearSeasonData,setDebugSeason});
     nextContext(activeDebugSeason===null&&initial!==null?Math.min(requested,initial):activeDebugSeason===null?requested:seasons.includes(requested)?requested:1);
-    await loadScript('world-calendar-model.js');
-    await loadScript('competition-rules.js');
-    await loadScript('competition-rules-view.js');
-    window.addEventListener('fa:competition-context-change',refreshSeasonPresentation);
-    window.addEventListener("fa:dev-progress-change",event=>{
+    await loadScript('world-calendar-model.js');if(!pageActive())return;
+    await loadScript('competition-rules.js');if(!pageActive())return;
+    await loadScript('competition-rules-view.js');if(!pageActive())return;
+    on(window,'fa:competition-context-change',refreshSeasonPresentation);
+    on(window,"fa:dev-progress-change",event=>{
       if(activeDebugSeason!==null)setDebugSeason(event.detail?.season);
     });
-    window.addEventListener("fa:fictional-standings-change",event=>{
+    on(window,"fa:fictional-standings-change",event=>{
       if(activeDebugSeason!==null&&event.detail?.enabled===false)clearSeasonData();
     });
     document.getElementById("division-detail-name").textContent=definition.name;
@@ -1426,6 +1455,7 @@
       project:(rows,fixtures,definition)=>projectStandings?.(rows,fixtures,definition,activeStandingsSubview)
     });
     void import(new URL('standings-subviews.mjs',sourceUrl).href).then(module=>{
+      if(!pageActive())return;
       projectStandings=module.projectStandings;
       refreshSeasonPresentation();
       window.dispatchEvent(new CustomEvent('fc:standings-subview-change',{detail:{view:activeStandingsSubview}}));
@@ -1436,34 +1466,48 @@
     // Selector module is optional to boot: never stall existing public consumers.
     void loadScript('provider-selectors-bootstrap.mjs',true).catch(()=>{});
     for (const script of ["landing.js","app.js","app-search.js","club-crests.js","competition-tabs.js","competition-history.js","competition-fixtures.js","competition-stats.js","competition-awards.js",...(definition.category==="international"?["international-cups.js"]:[])])
-      await loadScript(script);
-    window.addEventListener('fa:competition-context-change',()=>window.faAppRenderLanguage?.());
+      {await loadScript(script);if(!pageActive())return;
+        const mount={
+          "competition-tabs.js":()=>window.faMountCompetitionTabs?.(),
+          "competition-fixtures.js":()=>window.faMountCompetitionFixtures?.(),
+          "competition-history.js":()=>window.faMountCompetitionHistoryUi?.(document.getElementById("competition-panel-history")),
+          "competition-awards.js":()=>window.faMountCompetitionAwards?.()
+        }[script];
+        const dispose=mount?.();if(typeof dispose==="function")cleanup(dispose);
+      }
+    if(definition.category==="international")window.faInternationalCupsPaint?.();
+    const disposeRewards=window.faMountCompetitionRewards?.();if(typeof disposeRewards==="function")cleanup(disposeRewards);
+    on(window,'fa:competition-context-change',()=>window.faAppRenderLanguage?.());
     refreshSeasonPresentation();
     const statsPanel=document.getElementById('competition-panel-stats');
     if(statsPanel&&window.fcCompetitionStats){
       const stats=window.fcCompetitionStats.mount(statsPanel,window.faCompetitionContext);
-      window.addEventListener('fa:competition-context-change',event=>stats.update(event.detail));
-      window.addEventListener('fa:competition-route-change',()=>stats.update(window.faCompetitionContext));
+      cleanup(()=>stats.destroy());
+      on(window,'fa:competition-context-change',event=>stats.update(event.detail));
+      on(window,'fa:competition-route-change',()=>stats.update(window.faCompetitionContext));
     }
     {
       try{
         const initialExplicitSeason=requestedSeasonWasExplicit;let publicDefaultApplied=false;
         const {createAuthoritativeLoader,createCompetitionSeasonReadCache}=await import(new URL('authoritative-season.mjs',sourceUrl).href);
+        if(!pageActive())return;
         // Validated official snapshots only. Changing a view or selecting an
         // already-visited season never needs to repeat a current-world API read.
-        const seasonReadCache=createCompetitionSeasonReadCache();
+        const seasonReadCache=createCompetitionSeasonReadCache();cleanup(()=>seasonReadCache.clear());
         const {mountAuthoritativeHistory}=await import(new URL('authoritative-history.mjs',sourceUrl).href);
+        if(!pageActive())return;
         const historyPanel=document.getElementById('competition-panel-history');
         const history=historyPanel?mountAuthoritativeHistory(historyPanel,{manifest,isDev:()=>activeDebugSeason!==null,getContext:()=>window.faCompetitionContext,
           readCachedSeason:({competitionId,season,snapshot})=>seasonReadCache.find({competitionId,season,snapshot}),
           refreshRecords:()=>window.faSyncHistoryRecords?.()}):null;
-        if(history){window.addEventListener('fa:competition-context-change',history.render);window.addEventListener('fa:competition-route-change',history.render);window.addEventListener('fa:source-change',history.render);new MutationObserver(history.render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});}
+        if(history){cleanup(()=>history.destroy());on(window,'fa:competition-context-change',history.render);on(window,'fa:competition-route-change',history.render);on(window,'fa:source-change',history.render);observe(MutationObserver,history.render,document.documentElement,{attributes:true,attributeFilter:['lang']});}
 
         // Each competition view owns its empty/loading shell; no global
         // "No published season data yet" banner is inserted above standings.
-        const applySeasonReadState=state=>{publishSeasonReadState(state);if(state==='unavailable'&&!window.faWorldState?.get?.().world)history?.settleUnavailable();else history?.render();window.faStandingsLoading?.set('api',state==='loading');if(activeDebugSeason===null){publicStandingsState=state==='empty'?'empty':state==='partial'||state==='available'?'verified':'pending';if(state==='empty'||state==='unavailable')standingsRefresh?.();}/* No cross-view empty banner; retain panel-specific loading states. */};
-        const loader=createAuthoritativeLoader({manifest,getContext:()=>window.faCompetitionContext,isDev:()=>activeDebugSeason!==null,clear:clearSeasonData,
+        const applySeasonReadState=state=>{if(!pageActive())return;publishSeasonReadState(state);if(state==='unavailable'&&!window.faWorldState?.get?.().world)history?.settleUnavailable();else history?.render();window.faStandingsLoading?.set('api',state==='loading');if(activeDebugSeason===null){publicStandingsState=state==='empty'?'empty':state==='partial'||state==='available'?'verified':'pending';if(state==='empty'||state==='unavailable')standingsRefresh?.();}/* No cross-view empty banner; retain panel-specific loading states. */};
+        const loader=createAuthoritativeLoader({manifest,getContext:()=>pageActive()?window.faCompetitionContext:null,isDev:()=>!pageActive()||activeDebugSeason!==null,clear:clearSeasonData,
           commit:(data,revision,status)=>{
+            if(!pageActive())return false;
             const selectedSeason=window.faCompetitionContext?.selectedSeason;
             const accepted=acceptSeasonData(data,revision,true);
             if(accepted)seasonReadCache.remember({
@@ -1471,15 +1515,17 @@
               snapshot:window.faWorldState?.get?.(),data,status
             });
             return accepted;
-          },onWorld:world=>{window.faCompetitionRoute?.setPublicSeasonLimit(world.seasonNumber,{selectLatest:!initialExplicitSeason&&!publicDefaultApplied});publicDefaultApplied=true;},onState:applySeasonReadState,
+          },onWorld:world=>{if(!pageActive())return;window.faCompetitionRoute?.setPublicSeasonLimit(world.seasonNumber,{selectLatest:!initialExplicitSeason&&!publicDefaultApplied});publicDefaultApplied=true;},onState:applySeasonReadState,
           fetchJson:async(path,{signal})=>{const response=await fetch(path,{signal,credentials:'omit',cache:'no-store',redirect:'error'});if(!response.ok)throw Error('Season source unavailable');return response.json()}});
         // The global clock owns focus refresh. Only changed world snapshots
         // should force another season fetch, without weakening generation fencing.
         let selection='',pendingLoads=0,lifecycleEpoch=0,lastWorldReload='',lastSuccessfulRead='';
+        cleanup(()=>{lifecycleEpoch++;pendingLoads=0;loader.dispose();});
         const worldReadKey=(context,snapshot)=>JSON.stringify([context?.definition?.id,
           context?.selectedSeason,snapshot?.sourceRevision,snapshot?.world?.generation,
           snapshot?.world?.revision,snapshot?.world?.seasonNumber,snapshot?.world?.day]);
         const revalidateWorld=snapshot=>{
+          if(!pageActive())return;
           const c=window.faCompetitionContext,data=c?.seasonData;
           if(activeDebugSeason!==null||pendingLoads||!c||snapshot?.source!=='authoritative'||
              snapshot.worldStatus!=='ready'||!snapshot.world)return;
@@ -1493,22 +1539,24 @@
           lastWorldReload=token;void load();
         };
         const load=()=>{
+          if(!pageActive())return Promise.resolve(false);
           const lifecycle=lifecycleEpoch;
           pendingLoads++;
           return loader.load().then(success=>{
-            if(success)lastSuccessfulRead=worldReadKey(window.faCompetitionContext,
+            if(pageActive()&&lifecycle===lifecycleEpoch&&success)lastSuccessfulRead=worldReadKey(window.faCompetitionContext,
               window.faWorldState?.get?.());
             return success;
           }).finally(()=>{
             // A Safari BFCache pagehide may suspend an aborted request
             // indefinitely. Its completion must not consume the restored
             // document's pending-load slot or block future revalidation.
-            if(lifecycle!==lifecycleEpoch)return;
+            if(!pageActive()||lifecycle!==lifecycleEpoch)return;
             pendingLoads--;
             if(pendingLoads===0)revalidateWorld(window.faWorldState?.get?.());
           });
         };
         const select=()=>{
+          if(!pageActive())return;
           if(activeDebugSeason!==null){
             loader.cancel();seasonReadCache.clear();
             window.faStandingsLoading?.set('api',false);publishSeasonReadState('debug');return;
@@ -1532,17 +1580,18 @@
           }
           void load();
         };
-        window.addEventListener('fa:competition-context-change',select);
-        window.addEventListener('fa:source-change',()=>{
+        on(window,'fa:competition-context-change',select);
+        on(window,'fa:source-change',()=>{
           // DEV and public world generations must never share cached sporting
           // participants, historical rules, results, or match outcomes.
           seasonReadCache.clear();
           if(window.faDevPreviewMode!==true&&document.documentElement.dataset.faDevSeasons===undefined)return;
           selection='';setDebugSeason(window.faDebugEnabled!==true?null:Number(document.documentElement.dataset.faDevCurrentSeason||0));select();
         });
-        window.faWorldState?.subscribe?.(revalidateWorld);
-        window.addEventListener('pageshow',event=>{if(event.persisted)void load()});
-        window.addEventListener('pagehide',event=>{
+        const unsubscribeWorld=window.faWorldState?.subscribe?.(revalidateWorld);
+        if(typeof unsubscribeWorld==="function")cleanup(unsubscribeWorld);
+        on(window,'pageshow',event=>{if(event.persisted)void load()});
+        on(window,'pagehide',event=>{
           // BFCache restores the document and its JS state, including any
           // in-flight loading token. Cancel and release that token so match
           // links cannot remain disabled after Safari Back navigation.
@@ -1551,8 +1600,59 @@
           if(!event.persisted)loader.dispose();
         });
         select();
-      }catch{window.faStandingsLoading?.set('api',false);clearSeasonData();publishSeasonReadState('unavailable');}
+      }catch{if(pageActive()){window.faStandingsLoading?.set('api',false);clearSeasonData();publishSeasonReadState('unavailable');}}
     }
   }
-  start().catch(()=>{fail();publishSeasonReadState('unavailable');}).finally(()=>window.faStandingsLoading?.set('bootstrap',false));
+  function dispose(){
+    if(mounted!==handle)return;
+    lifetime.dispose();
+    for(const key of ownedKeys)delete window[key];
+    delete document.documentElement.dataset.faStandingsKnownIdentity;
+    if(!warm)delete window.faCompetitionInitialSeason;
+    if(warm||window.location.pathname!==initialPath){delete document.documentElement.dataset.competitionView;delete document.documentElement.dataset.competitionSeasonUnavailable;delete document.documentElement.dataset.faCompetitionPrepaint;}
+    window.faStandingsLoading?.set('api',false);
+    window.faStandingsLoading?.set('bootstrap',false);
+    mounted=null;
+  }
+  const handle={dispose,ready:null};
+  mounted=handle;
+  if(typeof detailRoot?.faDisposeCompetitionFirstPaint==="function")cleanup(detailRoot.faDisposeCompetitionFirstPaint);
+  else{
+    const coldFixtures=window.faFixturesShell,coldPreboot=window.faCompetitionPrebootTabs;
+    cleanup(()=>{if(window.faCompetitionPrebootTabs===coldPreboot)coldPreboot?.dispose?.();if(window.faFixturesShell===coldFixtures){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}});
+  }
+  const disposeLoading=window.faMountStandingsLoading?.();if(typeof disposeLoading==='function')cleanup(disposeLoading);
+  handle.ready=start().catch(()=>{if(pageActive()){fail();publishSeasonReadState('unavailable');}}).finally(()=>{if(pageActive())window.faStandingsLoading?.set('bootstrap',false);});
+  if(!warm)void handle.ready.then(()=>{if(pageActive()&&window.faCompetitionRoute&&window.faDebugEnabled!==true)void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});});
+  return handle;
+  }
+  // One route owns its listeners, observers and disposal stack. Abort/detach
+  // is supplemented by a guard because transports and queued callbacks can
+  // outlive their cancellation.
+  function createCompetitionPageLifetime(isCurrent){
+    let disposed=false;const cleanups=new Set();
+    const active=()=>!disposed&&isCurrent();
+    function add(fn){
+      if(disposed){fn();return ()=>{};}
+      cleanups.add(fn);return ()=>cleanups.delete(fn);
+    }
+    function on(target,type,callback,options){
+      if(!target)return;
+      const guarded=event=>{if(active())callback(event);};
+      target.addEventListener(type,guarded,options);
+      add(()=>target.removeEventListener?.(type,guarded,options));
+    }
+    function observe(Observer,callback,target,options){
+      const observer=new Observer(()=>{if(active())callback();});
+      observer.observe(target,options);add(()=>observer.disconnect?.());
+    }
+    function dispose(){
+      if(disposed)return;disposed=true;
+      for(const fn of [...cleanups].reverse()){try{fn();}catch(error){console.error("Competition page disposal failed",error);}}
+      cleanups.clear();
+    }
+    return Object.freeze({active,add,on,observe,dispose});
+  }
+  window.faMountCompetitionPage=mountCompetitionPage;
+  if(coldSourceUrl)mountCompetitionPage();
 })();

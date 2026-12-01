@@ -1,6 +1,13 @@
 /* #577 — Scoreboard-first match detail. Results and participants are official-only. */
 (()=>{'use strict';
- const root=document.querySelector('[data-match-detail]');if(!root)return;
+ if(window.faMountMatchDetail)return;
+ const mounted=new WeakMap();
+ function mount(root,{initialScript=null}={}){
+ if(!root)return null;
+ const existing=mounted.get(root);if(existing)return existing;
+ const lifetime=new AbortController(),signal=lifetime.signal;
+ const mountedPath=location.pathname;
+ const active=()=>!signal.aborted&&location.pathname===mountedPath;
  const copies={
   en:{match:'Match',tbd:'To be determined',round:'Round',leagueRank:'League place',tieWinner:'Winner of tie',winnerCode:'WIN',afterExtraTime:'After extra time',penaltyShootout:'Penalties',home:'Home',away:'Away',position:'Position',form:'Form',listView:'List',pitchView:'Pitch',lineup:'Lineup',player:'Player',rating:'Test rating',formW:'W',formD:'D',formL:'L',outcomeW:'Win',outcomeD:'Draw',outcomeL:'Loss',overview:'Overview',competition:'Competition',season:'Season',date:'Date',stadium:'Stadium',status:'Status',mvp:'Player of the match',mvpNone:'No award',mvpUnknown:'Not recorded',statusNames:{awaiting_participants:'Awaiting teams',scheduled:'Scheduled',in_progress:'In progress',completed:'Completed',postponed:'Postponed',cancelled:'Cancelled'},pitch:'Empty football pitch; match visualization is not yet available',notFound:'Match not found or not published.',error:'Match information is temporarily unavailable.'},
   it:{match:'Partita',tbd:'Da determinare',round:'Giornata',leagueRank:'Posizione in campionato',tieWinner:'Vincente incontro',winnerCode:'VIN',afterExtraTime:'Dopo i supplementari',penaltyShootout:'Rigori',home:'Casa',away:'Trasferta',position:'Posizione',form:'Forma',listView:'Elenco',pitchView:'Campo',lineup:'Formazione',player:'Giocatore',rating:'Voto di prova',formW:'V',formD:'N',formL:'P',outcomeW:'Vittoria',outcomeD:'Pareggio',outcomeL:'Sconfitta',overview:'Panoramica',competition:'Competizione',season:'Stagione',date:'Data',stadium:'Stadio',status:'Stato',mvp:'Migliore in campo',mvpNone:'Nessun premio',mvpUnknown:'Non registrato',statusNames:{awaiting_participants:'In attesa delle squadre',scheduled:'Programmata',in_progress:'In corso',completed:'Conclusa',postponed:'Rinviata',cancelled:'Annullata'},pitch:'Campo vuoto; visualizzazione della partita non ancora disponibile',notFound:'Partita inesistente o non pubblicata.',error:'Informazioni sulla partita temporaneamente non disponibili.'},
@@ -14,7 +21,7 @@
  const text=()=>copies[lang()];
  const find=s=>root.querySelector(s);
  const write=(s,value)=>{const node=find(s);if(node)node.textContent=String(value)};
- const matchId=(/^\/matches\/([1-9][0-9]*)$/.exec(location.pathname)||[])[1];
+ const matchId=(/^\/matches\/([1-9][0-9]*)$/.exec(mountedPath)||[])[1];
  const clubKey=value=>{const m=/^(IT|ENG|ES|DE|FR|PT|NL|BR)-([1-9]|[1-3][0-9]|40)$/.exec(value||'');return m?m[1]+'-'+Number(m[2]):null};
  const href=path=>typeof window.faAppHref==='function'?window.faAppHref(path):path;
  // Bracket slots expose typed, immutable dependencies before clubs exist.
@@ -198,7 +205,7 @@
   formTooltipAnchor=null;
  }
  function showFormTooltip(anchor,game,tr){
-  if(!anchor?.isConnected||!game?.fixture?.result)return;
+  if(!active()||!anchor?.isConnected||!game?.fixture?.result)return;
   if(!formTooltip){
    formTooltip=document.createElement('div');
    formTooltip.id='app-match-published-form-tooltip';
@@ -206,11 +213,11 @@
    formTooltip.setAttribute('role','tooltip');
    formTooltip.hidden=true;
    document.body.append(formTooltip);
-   document.addEventListener('pointerdown',e=>{if(formTooltipAnchor&&!formTooltipAnchor.contains(e.target))hideFormTooltip();});
-   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideFormTooltip();});
-   window.addEventListener('pagehide',hideFormTooltip);
-   window.addEventListener('scroll',hideFormTooltip,{passive:true});
-   document.querySelector('.fa-shell-content-scroll')?.addEventListener('scroll',hideFormTooltip,{passive:true});
+   document.addEventListener('pointerdown',e=>{if(formTooltipAnchor&&!formTooltipAnchor.contains(e.target))hideFormTooltip();},{signal});
+   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideFormTooltip();},{signal});
+   window.addEventListener('pagehide',hideFormTooltip,{signal});
+   window.addEventListener('scroll',hideFormTooltip,{passive:true,signal});
+   document.querySelector('.fa-shell-content-scroll')?.addEventListener('scroll',hideFormTooltip,{passive:true,signal});
   }
   const f=game.fixture;
   const name=id=>{
@@ -251,12 +258,12 @@
  let portraitObserver=null;
  function showApprovedPortrait(slot,id){
   const expected='/assets/players/portraits/'+id+'.webp';
-  if(!slot.isConnected||slot.dataset.matchPortraitAsset!==expected||
+  if(!active()||!slot.isConnected||slot.dataset.matchPortraitAsset!==expected||
      slot.dataset.matchPortraitId!==String(id))return;
   const img=document.createElement('img');
   img.alt='';img.loading='lazy';img.decoding='async';
-  img.onload=()=>{if(slot.contains(img))slot.dataset.photoReady='true'};
-  img.onerror=()=>{delete slot.dataset.photoReady;img.remove()};
+  img.onload=()=>{if(active()&&slot.contains(img))slot.dataset.photoReady='true'};
+  img.onerror=()=>{if(active()){delete slot.dataset.photoReady;img.remove()}};
   slot.append(img);img.src=expected;
  }
  function observePortrait(slot,id,portraitApproved){
@@ -266,6 +273,7 @@
   slot.dataset.matchPortraitAsset='/assets/players/portraits/'+id+'.webp';
   if(typeof IntersectionObserver!=='function'){showApprovedPortrait(slot,id);return;}
   if(!portraitObserver)portraitObserver=new IntersectionObserver(entries=>{
+   if(!active())return;
    for(const entry of entries)if(entry.isIntersecting){
     portraitObserver.unobserve(entry.target);
     showApprovedPortrait(entry.target,Number(entry.target.dataset.matchPortraitId));
@@ -466,6 +474,7 @@
   }
  }
  function render(){
+  if(!active())return;
   const tr=text();
   if(errorKind){
    root.dataset.matchLoad=errorKind==='missing'?'missing':'unavailable';
@@ -527,7 +536,7 @@
    typeof club.stadiumName==='string');
  }
  function embeddedMatch(){
-  const script=document.getElementById('fa-match-initial-data');
+  const script=initialScript;
   if(script?.tagName!=='SCRIPT'||script.type!=='application/json')return null;
   try{
    const value=JSON.parse(script.textContent||'');
@@ -537,33 +546,37 @@
  // For unavailable new context (e.g. early draw, reserved knockout or old backend),
  // keep both established optional reads independently. They never gate the score.
  function loadLegacyContext(item){
+  if(!active())return;
   // Both official form sources depend only on the verified match identity:
   // start in parallel; neither waits for the other.
   void fetch('/api/competitions/'+item.competitionId+'/seasons/'+item.season,
-   {credentials:'omit',cache:'no-store'})
+   {credentials:'omit',cache:'no-store',signal})
    .then(async response=>response.ok?response.json():null)
    .then(snapshot=>{
-    if(data!==item||!verifiedProjection(snapshot))return;
+    if(!active()||data!==item||!verifiedProjection(snapshot))return;
     sideProjection=snapshot;render();
    }).catch(()=>{/* Official standings unavailable; keep the result intact. */});
   void Promise.all([
    fetch('/api/matches/seasons/'+item.season+'/competitions/'+item.competitionId,
-    {credentials:'omit',cache:'no-store'}),
+    {credentials:'omit',cache:'no-store',signal}),
    import('/assets/published-match-links.mjs')
   ]).then(async ([reply,module])=>{
-   if(!reply.ok)return;
+   if(!active()||!reply.ok)return;
    const payload=await reply.json();
+   if(!active())return;
    const index=module.indexPublishedMatchLinks(payload,item.season,item.competitionId);
-   if(data===item){publishedMatchIndex=index;render();}
+   if(active()&&data===item){publishedMatchIndex=index;render();}
   }).catch(()=>{/* No fabricated match links when index is unavailable. */});
  }
  async function loadCompactContext(item){
+  if(!active())return;
   try{
    const query=new URLSearchParams({season:String(item.season),competition:item.competitionId});
    const response=await fetch('/api/matches/'+matchId+'/context?'+query,
-    {credentials:'omit',cache:'no-store'});
+    {credentials:'omit',cache:'no-store',signal});
    if(!response.ok)throw Error('Compact match context unavailable');
    const value=await response.json();
+   if(!active())return;
    if(value?.schemaVersion!==1||value.providerId!=='authoritative-world'||
       value.matchId!==matchId||value.season!==item.season||
       value.competitionId!==item.competitionId||value.day!==item.day||
@@ -578,27 +591,30 @@
    let links=null;
    if(value.published){
     const module=await import('/assets/published-match-links.mjs');
+    if(!active())return;
     links=module.indexPublishedMatchLinks(value.published,item.season,item.competitionId);
    }
-   if(data!==item)return;
+   if(!active()||data!==item)return;
    sideProjection=value.projection;
    publishedMatchIndex=links;
    render();
   }catch{
    // 404/409/503 or a malformed compact response must not lose form and
    // publication link functionality for the existing independent endpoints.
-   if(data===item)loadLegacyContext(item);
+   if(active()&&data===item)loadLegacyContext(item);
   }
  }
  async function load(){
+  if(!active())return;
   if(!numeric(matchId)){errorKind='missing';render();return}
   const preloaded=embeddedMatch();
   const reads=await Promise.allSettled([
    preloaded?Promise.resolve(preloaded.match):
-    fetch('/api/matches/'+matchId,{credentials:'omit',cache:'no-store'}).then(async r=>{if(!r.ok)throw Error(r.status===404?'missing':'error');return r.json()}),
+    fetch('/api/matches/'+matchId,{credentials:'omit',cache:'no-store',signal}).then(async r=>{if(!r.ok)throw Error(r.status===404?'missing':'error');return r.json()}),
    preloaded?Promise.resolve(null):import('/assets/match-public-context.mjs'),
    import('/assets/match-scoreboard-themes.mjs')
   ]);
+  if(!active())return;
   if(reads[2].status==='fulfilled'&&typeof reads[2].value?.resolveScoreboardTheme==='function')
    themeResolver=reads[2].value.resolveScoreboardTheme;
   if(reads[0].status!=='fulfilled'){errorKind=reads[0].reason?.message==='missing'?'missing':'error';render();return}
@@ -610,8 +626,9 @@
    clubs={clubs:context.clubs};competitions={competitions:context.competitions};
   }
   data=item;errorKind=null;render();
-  if(item.status==='completed')void fetch('/api/matches/'+matchId+'/stats',{credentials:'omit',cache:'no-store'})
-   .then(async response=>{if(!response.ok)return;const value=await response.json();
+  if(item.status==='completed')void fetch('/api/matches/'+matchId+'/stats',{credentials:'omit',cache:'no-store',signal})
+   .then(async response=>{if(!active()||!response.ok)return;const value=await response.json();
+    if(!active())return;
     if(value?.schemaVersion===1&&value.providerId==='authoritative-world'&&value.matchId===matchId&&
      value.season===item.season&&value.competitionId===item.competitionId&&value.status==='completed'&&
      value.provenance?.kind==='authoritative'&&typeof item.provenance.receiptHash==='string'&&/^[a-f0-9]{64}$/.test(item.provenance.receiptHash)&&value.provenance.receiptHash===item.provenance.receiptHash){matchStatistics=value;render();}
@@ -627,6 +644,22 @@
     void loadCompactContext(item);
   else loadLegacyContext(item);
  }
- new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- render();void load();
+ const observer=new MutationObserver(render);
+ observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ function dispose(){
+  if(signal.aborted)return;
+  lifetime.abort();observer.disconnect();portraitObserver?.disconnect();
+  hideFormTooltip();formTooltip?.remove();formTooltip=null;
+  data=matchStatistics=sideProjection=publishedMatchIndex=null;
+  mounted.delete(root);
+ }
+ mounted.set(root,dispose);
+ render();void load();return dispose;
+ }
+ window.faMountMatchDetail=mount;
+ const root=document.querySelector('[data-match-detail]');
+ if(root){
+  mount(root,{initialScript:document.getElementById('fa-match-initial-data')});
+  void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
+ }
 })();

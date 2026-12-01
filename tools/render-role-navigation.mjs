@@ -6,6 +6,8 @@ const transfers='<a class="fa-shell-link" href="/transfers" data-shell-word="tra
 const accountIcon="<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><circle cx=\"12\" cy=\"9\" r=\"3\"/><path d=\"M5.7 18.8a6.5 6.5 0 0 1 12.6 0\"/>";
 const orderClub=html=>html.replace(/(<section class="fa-shell-nav-group" data-shell-club-menu hidden><\/section>)(\s*)(<section class="fa-shell-nav-group" aria-labelledby="app-nav-world-title">[\s\S]*?<\/section>)/,'$3$2$1');
 export function renderRoleNavigation(html){
+ // The compatibility shell is itself a canonical generator input. Migrate only these exact markup classes, never script text or arbitrary FA identifiers.
+ html=html.replace(/(<(?:div|a|span)\b[^<>]*?\bclass=")fa-shell-(date-full|date-short|time|search)(?=")/g,'$1fc-shell-$2');
  // Keep the first-paint icon identical to the runtime Account icon.
  html=html.replace(/(<a\b[^>]*id="app-nav-profile"[^>]*>[\s\S]*?<\/a>)/g,link=>link.replace(/(<svg\b[^>]*>)[\s\S]*?(<\/svg>)/,'$1'+accountIcon+'$2'));
  html=html.replace(/(id="app-nav-settings"[^]*?<\/a>\n)[ \t]+\n/,'$1');
@@ -23,7 +25,7 @@ export function renderRoleNavigation(html){
   .replace('<aside class="fa-shell-sidebar"','<aside class="fa-shell-sidebar" id="shell-sidebar"')
   .replace('<header class="fa-shell-topbar">','<header class="fa-shell-topbar"><button type="button" id="shell-menu" aria-label="Menu" aria-controls="shell-sidebar" aria-expanded="false">'+menuIcon+'</button>')
   .replace(/<div class="fa-shell-club">[\s\S]*?<\/div>/,'<div class="fa-shell-club" data-shell-context></div>')
-  .replace(/<div class="fa-shell-time"([\s\S]*?)<\/div>/,'<a id="app-nav-calendar" href="/calendar" class="fa-shell-time"'+(calendarActive?' aria-current="page"':'')+'$1</a>')
+  .replace(/<div class="fc-shell-time"([\s\S]*?)<\/div>/,'<a id="app-nav-calendar" href="/calendar" class="fc-shell-time"'+(calendarActive?' aria-current="page"':'')+'$1</a>')
   .replace(/<div class="fa-shell-primary">[\s\S]*?<\/div>/,'<div class="fa-shell-primary">'+account.replace('data-nav01-profile>Profile','data-shell-account>Account')+'</div>')
   .replace('</header>',()=>roleTag+'</header>');
 }

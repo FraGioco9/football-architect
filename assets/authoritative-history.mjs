@@ -128,14 +128,15 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   const label=make('span',undefined,'app-history-dev-season');
   label.append(localized('span','historySeasonLabel','Season'),document.createTextNode(' '+season));link.append(label);
   link.addEventListener('click',event=>{
-   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+   if(disposed||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
    event.preventDefault();window.faCompetitionRoute?.set?.({season:String(season),view:'standings'},{focus:true});
    const scroll=document.querySelector('.fa-shell-content-scroll');if(scroll)scroll.scrollTop=0;
    if(document.scrollingElement)document.scrollingElement.scrollTop=0;
   });
   return link;
  };
- let collection=new Map(),generation='',running='',ready='',abort=null,finish=()=>{},counter=0;
+ const loading=window.faStandingsLoading,setReady=window.faHistorySetReady;
+ let disposed=false,collection=new Map(),generation='',running='',ready='',abort=null,finish=()=>{},counter=0;
  function reset(){
   window.faHistoryPlayerRecords?.clear();
   for(const {node,html} of cards)node.innerHTML=html;
@@ -176,12 +177,12 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
     trigger.type='button';
     trigger.setAttribute('aria-label',heading.textContent+' (+'+(record.entries.length-1)+')');
     trigger.setAttribute('aria-haspopup','dialog');
-    trigger.addEventListener('click',()=>window.faHistoryDialog.openClubs({
+    trigger.addEventListener('click',()=>{if(disposed)return;window.faHistoryDialog.openClubs({
      title:heading.textContent,
      value:positive(record.value,key),
      entries:record.entries,
      trigger,identity,seasonLink
-    }));
+    });});
     const line=holders.firstElementChild;
     const name=line.querySelector('.app-world-club-name');
     const label=make('span',undefined,'app-history-tied-club');
@@ -220,14 +221,16 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   counter++;abort?.abort();abort=null;finish();finish=()=>{};running='';
  }
  function settleUnavailable(){
+  if(disposed)return;
   // The canonical world source is independently unavailable. Render the
   // harmless static empty-record layout rather than leaving a perpetual
   // skeleton, but do not announce zero completed seasons without proof.
   if(isDev()||window.faWorldState?.get?.().source!=='authoritative'||window.faWorldState.get().world)return;
   stop();ready='';generation='';collection.clear();reset();
-  window.faHistorySetReady?.(true);
+  setReady?.(true);
  }
  function render(){
+  if(disposed)return;
   if(isDev()){stop();ready='';generation='';collection.clear();return;}
   const ctx=getContext(),data=ctx?.seasonData,clock=window.faWorldState?.get?.();
   const world=clock?.source==='authoritative'?clock.world:null,route=window.faCompetitionRoute?.get?.();
@@ -240,7 +243,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    // A new season or source invalidates the visible cards immediately, rather
    // than briefly presenting stale records or a false empty archive.
    if(ready||running){stop();ready='';reset();}
-   window.faHistorySetReady?.(false);
+   setReady?.(false);
    return;
   }
   // A completed archive view is never shared across public source revisions.
@@ -259,18 +262,18 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   const key=group+':'+world.revision+':'+completed.join(',')+':'+(own?.active?'live':fetchLive?'fetch':'archive');
   let live=own?.active?own:null;
   const records=()=>[...completed.map(n=>collection.get(n)),...(live?[live]:[])];
-  if(ready===key){refreshRecords();window.faHistorySetReady?.(true);return;}
+  if(ready===key){refreshRecords();setReady?.(true);return;}
   if(running===key)return;
   stop();
   const missing=completed.filter(n=>!collection.has(n));
   if(fetchLive)missing.push(world.seasonNumber);
   if(!missing.length){
-   paint(records());ready=key;window.faHistorySetReady?.(true);
+   paint(records());ready=key;setReady?.(true);
    return;
   }
   running=key;const seq=counter,control=new AbortController();abort=control;
-  finish=window.faStandingsLoading?.beginView?.('history')||(()=>{});
-  window.faHistorySetReady?.(false);
+  finish=loading?.beginView?.('history')||(()=>{});
+  setReady?.(false);
   (async()=>{
    try{
    for(const season of missing){
@@ -303,11 +306,11 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    reset();if(shell)shell.hidden=true;if(error)error.hidden=false;
    if(panel.dataset)panel.dataset.faHistoryReadState='unavailable';
   }finally{
-   if(seq===counter){running='';abort=null;const done=finish;finish=()=>{};done();window.faHistorySetReady?.(true)}
+   if(seq===counter){running='';abort=null;const done=finish;finish=()=>{};done();setReady?.(true)}
   }
   })();
  }
  const unsubscribe=window.faWorldState?.subscribe?.(render)||(()=>{});
  render();
- return Object.freeze({render,settleUnavailable,destroy:()=>{unsubscribe();stop();}});
+ return Object.freeze({render,settleUnavailable,destroy:()=>{if(disposed)return;disposed=true;unsubscribe();stop();collection.clear();}});
 }

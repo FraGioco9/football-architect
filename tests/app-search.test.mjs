@@ -22,7 +22,7 @@ test("SEARCH-01 identical searchable top bar and native dialog on all three stat
     assert.match(source, /aria-haspopup="dialog" aria-controls="app-search-dialog"/);
     assert.match(source, /role="status" aria-live="polite"/);
     assert.ok(source.includes('src="/assets/app-search.js" defer'));
-    assert.match(source, /<div class="fa-shell-search">[\s\S]*?<a id="app-nav-calendar" href="\/calendar" class="fa-shell-time"/);
+    assert.match(source, /<div class="fc-shell-search">[\s\S]*?<a id="app-nav-calendar" href="\/calendar" class="fc-shell-time"/);
     assert.doesNotMatch(source, /href="[^"]*#(?:calendar|settings)"/);
     assert.match(source, /<dialog id="app-search-dialog"[^>]+aria-describedby="app-search-scope"/);
     assert.match(source, /<p id="app-search-scope" class="sr-only">/);
@@ -30,7 +30,7 @@ test("SEARCH-01 identical searchable top bar and native dialog on all three stat
 });
 
 test("SEARCH-01 responsive and accessible animation contracts",()=>{
-  for(const key of [".fa-shell-search",".app-search-trigger",".app-search-dialog",".app-search-panel",
+  for(const key of [".fc-shell-search",".app-search-trigger",".app-search-dialog",".app-search-panel",
     ".app-search-results",".app-search-result:focus-visible","@keyframes app-search-in",
     "@keyframes app-search-out","@media(max-width:390px)",
     "@media(prefers-reduced-motion:reduce)"]) assert.ok(css.includes(key),key);
@@ -42,13 +42,13 @@ test("SEARCH-01 responsive and accessible animation contracts",()=>{
   assert.match(css,/\.app-search-trigger\.app-search-escape-return:focus-visible\{outline:none\}/);
   assert.match(css,/\.app-search-input-row:focus-within\{box-shadow:inset 0 -2px #718c83\}/);
   assert.doesNotMatch(css,/\.app-search-description\{/);
-  assert.match(css,/\.fa-shell-search\{flex:0 1 330px;min-width:0\}/);
-  assert.match(css,/@media\(min-width:1025px\)\{\.fa-shell-club,\.fa-shell-time\{flex:1 1 0\}\.fa-shell-time\{justify-content:flex-end\}\}/);
-  assert.match(css,/@media\(max-width:1024px\)\{\s*\.fa-shell-search\{flex:0 0 38px\}/);
+  assert.match(css,/\.fc-shell-search\{flex:0 1 330px;min-width:0\}/);
+  assert.match(css,/@media\(min-width:1025px\)\{\.fa-shell-club,\.fc-shell-time\{flex:1 1 0\}\.fc-shell-time\{justify-content:flex-end\}\}/);
+  assert.match(css,/@media\(max-width:1024px\)\{\s*\.fc-shell-search\{flex:0 0 38px\}/);
   assert.match(css,/\.app-search-results\[hidden\]\{display:none\}/);
   assert.match(css,/\.app-search-dialog\.is-closing \.app-search-panel/);
   assert.match(css,/-webkit-user-select:text;user-select:text;-webkit-touch-callout:default/);
-  assert.doesNotMatch(css,/\.fa-shell-search\{[^}]*position:fixed/);
+  assert.doesNotMatch(css,/\.fc-shell-search\{[^}]*position:fixed/);
 });
 
 test("SEARCH-01 search destinations are limited to real internal routes and heading anchors",()=>{
@@ -420,14 +420,19 @@ test("UI-WORLD resolves all canonical divisions by name and identifier",async()=
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(app.requestedUrls,["http://127.0.0.1:2000/data/divisions.json"]);
   for(const [query,path] of [
-    ["pt-1","/competitions/pt-1"],
-    ["atlantica","/competitions/pt-2"],
-    ["liga lusitana","/competitions/pt-1"],
-    ["bondsklasse","/competitions/nl-2"]
+    ["pt-1","/competitions/pt-1/standings"],
+    ["atlantica","/competitions/pt-2/standings"],
+    ["liga lusitana","/competitions/pt-1/standings"],
+    ["bondsklasse","/competitions/nl-2/standings"]
   ]){
     app.input.value=query;
     app.input.emit("input");
     assert.equal(app.links()[0]?.href,path,query);
+  }
+  for(const item of catalogue){
+    app.input.value=item.id;
+    app.input.emit("input");
+    assert.equal(app.links()[0]?.href,"/competitions/"+item.id.toLowerCase()+"/standings",item.id);
   }
   app.input.value="competitions";
   app.input.emit("input");

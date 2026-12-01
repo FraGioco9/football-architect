@@ -1,6 +1,12 @@
 /* #581: view-only World History. Never derive sporting results in the browser. */
 (()=>{'use strict';
- const root=document.getElementById('world-history');if(!root)return;
+ if(window.faMountWorldHistory)return;
+ const mounted=new WeakMap();
+ function mount(root){
+ if(!root)return null;
+ const existing=mounted.get(root);if(existing)return existing;
+ const lifetime=new AbortController(),signal=lifetime.signal;
+ const active=()=>!signal.aborted&&location.pathname.replace(/\/+$/,'')==='/history';
  const ids=['IT','ENG','ES','DE','FR','PT','NL','BR'];
  const competitionIds=ids.flatMap(c=>[1,2].map(t=>c+'-'+t)).concat('int-1','int-2');
  const clubPattern=/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/;
@@ -93,8 +99,9 @@
   item.menu.replaceChildren(...nodes);
   if(item.binding)item.binding.update(nodes);
   else item.binding=window.faBindCompetitionMenu(item.trigger,item.menu,nodes,value=>{
+   if(!active())return;
    item.select.value=value;syncFilter(item);updateUrl();
-  },item.control,{fitViewport:true,boundary:contentPane});
+  },item.control,{fitViewport:true,boundary:contentPane,signal});
   syncFilter(item);
  }
  function setFilterDisabled(disabled){
@@ -105,6 +112,7 @@
   }
  }
  function fromUrl(){
+  if(!active())return;
   const q=new URLSearchParams(location.search);
   const season=q.get('season')||'',country=q.get('country')||'',competition=q.get('competition')||'';
   seasons.value=[...seasons.options].some(o=>o.value===season)?season:'';
@@ -119,6 +127,7 @@
   syncFilters();
  }
  function updateUrl(){
+  if(!active())return;
   const query=new URLSearchParams();
   if(seasons.value)query.set('season',seasons.value);
   if(countries.value)query.set('country',countries.value);
@@ -127,6 +136,7 @@
   render();
  }
  function labels(){
+  if(!active())return;
   const w=locale();text(root.querySelector('#world-history-title'),w.title);
   for(const [id,label] of [['season',w.season],['country',w.country],['competition',w.competition]])
    text(root.querySelector('#world-history-'+id+'-label'),label);
@@ -137,6 +147,7 @@
   root.querySelector('.fa-world-history-controls').setAttribute('aria-label',w.title+' — '+w.competition);
  }
  function render(){
+  if(!active())return;
   const w=locale();
   if(loading){status.textContent='';status.hidden=true;return;}
   archive.setAttribute('aria-busy','false');
@@ -232,6 +243,7 @@
   competitionRequest??=Promise.all([
    import('./match-public-context.mjs'),import('./public-image-urls.mjs')
   ]).then(([{matchPublicContext},{competitionLogoUrl}])=>{
+   if(!active())return;
    const names=new Map(),logos=new Map();
    for(const id of competitionIds){
     const definition=matchPublicContext({competitionId:id})?.competitions?.[0];
@@ -257,14 +269,16 @@
   }
  }
  function loadIdentity(){
-  identityRequest??=fetch('/clubs/_shared/identity.json',{credentials:'omit'})
+  identityRequest??=fetch('/clubs/_shared/identity.json',{credentials:'omit',signal})
    .then(r=>r.ok?r.json():null).then(identity=>{
+    if(!active())return;
     useIdentity(identity);
     if(payload)render();
    }).catch(()=>{identityRequest=null});
   return identityRequest;
  }
  async function load(){
+  if(!active())return;
   const token=++request;
   loading=true;error=false;retry.hidden=true;
   if(debugActive()){
@@ -276,17 +290,17 @@
   setFilterDisabled(true);
   status.textContent='';status.hidden=true;
   try{
-   const reply=await fetch('/api/world/history',{credentials:'omit',cache:'no-store',redirect:'error'});
+   const reply=await fetch('/api/world/history',{credentials:'omit',cache:'no-store',redirect:'error',signal});
    if(!reply.ok)throw Error('archive unavailable');
    const data=await reply.json();
    if(!safePayload(data))throw Error('invalid archive');
-   if(token!==request||debugActive())return;
+   if(!active()||token!==request||debugActive())return;
    payload=data;
    void loadIdentity();
 
-  }catch{if(token===request&&!debugActive()){payload=null;error=true}}
+  }catch{if(active()&&token===request&&!debugActive()){payload=null;error=true}}
   finally{
-   if(token!==request||debugActive())return;
+   if(!active()||token!==request||debugActive())return;
    loading=false;
    labels();
    setFilterDisabled(error||!payload?.seasons.length);
@@ -296,20 +310,21 @@
   }
  }
  function pendingDebug(){
-  if(!debugActive())return;
+  if(!active()||!debugActive())return;
   ++request;payload=null;error=false;loading=true;
   showSkeleton();
   setFilterDisabled(true);retry.hidden=true;labels();render();
  }
  window.addEventListener('fa:source-change',()=>{
+  if(!active())return;
   expandedSeasons.clear();
   if(debugActive())pendingDebug();
   else {++request;loading=false;void load();}
- });
+ },{signal});
  for(const event of ['fa:dev-progress-change','fa:dev-world-day-change'])
-  window.addEventListener(event,pendingDebug);
+  window.addEventListener(event,pendingDebug,{signal});
  window.addEventListener('fa:dev-world-history',event=>{
-  if(!debugActive())return;
+  if(!active()||!debugActive())return;
   ++request;
   loading=false;error=!safeDebugPayload(event.detail);
   payload=error?null:event.detail;
@@ -317,14 +332,28 @@
   labels();setFilterDisabled(error||!payload?.seasons.length);
   if(!error)fromUrl();
   render();
- });
+ },{signal});
  retry.addEventListener('click',()=>{
+  if(!active())return;
   if(debugActive()){pendingDebug();window.dispatchEvent(new Event('fa:dev-world-history-retry'))}
   else void load();
- });
- window.addEventListener('popstate',()=>{if(payload){fromUrl();render()}});
- new MutationObserver(()=>{labels();render()})
-  .observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ },{signal});
+ window.addEventListener('popstate',()=>{if(active()&&payload){fromUrl();render()}},{signal});
+ const observer=new MutationObserver(()=>{if(active()){labels();render()}});
+ observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ function dispose(){
+  if(signal.aborted)return;
+  lifetime.abort();request++;observer.disconnect();
+  for(const item of filterControls)item.binding?.close();
+  mounted.delete(root);
+ }
+ mounted.set(root,dispose);
  void loadCompetitionMetadata();
- load();
+ void load();return dispose;
+ }
+ window.faMountWorldHistory=mount;
+ const root=document.getElementById('world-history');
+ if(location.pathname.replace(/\/+$/,'')==='/history'&&root){
+  mount(root);void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
+ }
 })();

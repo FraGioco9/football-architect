@@ -9,25 +9,31 @@
       (!route?.season||String(route.season)===String(context.selectedSeason));
   }
   function createStandingsLoading(update,updateView=()=>{}){
-    const pending=new Set(['bootstrap']),perView=new Map();
-    const sync=()=>update(pending.size>0);
-    const set=(source,loading)=>{loading?pending.add(source):pending.delete(source);sync();};
+    const pending=new Set(['bootstrap']),perView=new Map();let disposed=false;
+    const sync=()=>{if(!disposed)update(pending.size>0);};
+    const set=(source,loading)=>{if(disposed)return;loading?pending.add(source):pending.delete(source);sync();};
     sync();
     return Object.freeze({set,
       begin(){const token=Symbol('competition request');set(token,true);return ()=>set(token,false);},
       beginView(view){
-        if(!views.includes(view))return ()=>{};
+        if(disposed||!views.includes(view))return ()=>{};
         const tokens=perView.get(view)||new Set(),token=Symbol(view);perView.set(view,tokens);tokens.add(token);updateView(view,true);
-        return ()=>{if(tokens.delete(token))updateView(view,tokens.size>0);};
-      }
+        return ()=>{if(!disposed&&tokens.delete(token))updateView(view,tokens.size>0);};
+      },
+      dispose(){if(disposed)return;disposed=true;pending.clear();perView.clear();}
     });
   }
   if(typeof module==='object'&&module.exports)module.exports={createStandingsLoading,confirmedEmpty};
-  if(root.document){
-    let requestsLoading=true;const local={};
+  if(root.document&&!root.faMountStandingsLoading){
+    let mounted=null;
+    function mountLoading(page=root.document){
+    if(mounted)return mounted.page===page?mounted.dispose:null;
+    const byId=id=>page===root.document?root.document.getElementById(id):page.querySelector("#"+id);
+    const panels=new Map(["standings","fixtures","postseason",...views].map(view=>[view,byId("competition-panel-"+view)]));
+    let disposed=false,requestsLoading=true;const local={};
     function syncSkeleton(view,loading){
-      const panel=root.document.getElementById('competition-panel-'+view);
-      if(!panel?.querySelector||!root.document.querySelector)return;
+      const panel=panels.get(view);
+      if(!panel?.querySelector||!page.querySelector)return;
       let current=panel.querySelector('[data-competition-skeleton-root]');
       if(!loading||view!=='history'&&confirmedEmpty(panel,root.faCompetitionContext,root.faCompetitionRoute?.get?.())){current?.remove();return;}
       const preview=root.faDebugEnabled===true&&root.document.documentElement.dataset.faDevSeasons!==undefined;
@@ -38,10 +44,10 @@
         panel.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
         return;
       }
-      const selected=view==='stats'?(['overview','teams','players'].includes(panel.dataset.faStatsSelectedView)?panel.dataset.faStatsSelectedView:(panel.querySelector('[data-stats-view][aria-pressed="true"]')?.dataset.statsView||'overview')):null;
+      const selected=view==='stats'?(['overview','teams','players'].includes(panel.dataset.fcStatsSelectedView)?panel.dataset.fcStatsSelectedView:(panel.querySelector('[data-stats-view][aria-pressed="true"]')?.dataset.statsView||'overview')):null;
       const key=view==='stats'?'stats-'+selected:view==='history'?'history-preview':'awards';
       if(current?.dataset.competitionSkeletonRoot!==key){
-        const template=root.document.querySelector('template[data-competition-skeleton="'+key+'"]');
+        const template=page.querySelector('template[data-competition-skeleton="'+key+'"]');
         if(template){current?.remove();panel.append(template.content.cloneNode(true));current=panel.querySelector('[data-competition-skeleton-root]');root.faAppRenderLanguage?.();}
       }
       if(view==='history'&&current?.querySelectorAll){
@@ -62,7 +68,7 @@
           }
         }
         const progress=preview?(root.faFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.faDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
-        const day=preview?(root.faDevWorldClockSnapshot?.current?.day??progress.day):undefined,last=Number(current.dataset.skeletonLastLeagueDay),rounds=Number(current.dataset.skeletonLeagueRounds);
+        const day=preview?(root.fcDevWorldClockSnapshot?.current?.day??progress.day):undefined,last=Number(current.dataset.skeletonLastLeagueDay),rounds=Number(current.dataset.skeletonLeagueRounds);
         const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
         const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
         const archive=current.querySelector('.app-history-dev-archive');
@@ -82,9 +88,10 @@
       }
     }
     const render=()=>{
+      if(disposed)return;
       const state=root.document.documentElement.dataset;
       const loading=requestsLoading||['faDevStandingsPending','faDebugPending','faDevSeasonTransition'].some(key=>state[key]==='true');
-      const history=root.document.getElementById('competition-panel-history');
+      const history=panels.get('history');
       // A global bootstrap may settle before the History-specific provider.
       // Keep the real panel's shell until its own data/verified empty state is committed.
       const historyPending=history?.dataset.faHistoryContentReady!=='true';
@@ -93,23 +100,37 @@
       if(state.faHistoryLoading!==String(historyBusy))state.faHistoryLoading=String(historyBusy);
       for(const view of ['standings','fixtures','postseason',...views]){
         const busy=view==='history'?historyBusy:loading||Boolean(local[view]);
-        root.document.getElementById('competition-panel-'+view)?.setAttribute('aria-busy',String(busy));
+        panels.get(view)?.setAttribute('aria-busy',String(busy));
         if(views.includes(view))syncSkeleton(view,busy);
       }
     };
     // Explicit completion contract shared by public and DEV History presenters.
     // Loading CSS and DOM removal update together, so no intermediate blank frame.
-    root.faHistorySetReady=ready=>{
-      const panel=root.document.getElementById('competition-panel-history');
+    const setReady=root.faHistorySetReady=ready=>{
+      if(disposed)return;
+      const panel=panels.get('history');
       if(panel)panel.dataset.faHistoryContentReady=String(ready);
       render();
     };
-    root.faStandingsLoading=createStandingsLoading(loading=>{requestsLoading=loading;render();},(view,loading)=>{
+    const api=root.faStandingsLoading=createStandingsLoading(loading=>{requestsLoading=loading;render();},(view,loading)=>{
       local[view]=loading;root.document.documentElement.dataset['fa'+view[0].toUpperCase()+view.slice(1)+'Loading']=String(loading);render();
     });
-    new root.MutationObserver(render).observe(root.document.documentElement,{attributes:true,
+    const sourceObserver=new root.MutationObserver(render);sourceObserver.observe(root.document.documentElement,{attributes:true,
       attributeFilter:['data-fa-dev-standings-pending','data-fa-debug-pending','data-fa-dev-season-transition']});
     const observer=new root.MutationObserver(render);
-    for(const view of views){const panel=root.document.getElementById('competition-panel-'+view);if(panel)observer.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed']});}
+    for(const view of views){const panel=panels.get(view);if(panel)observer.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed']});}
+    function dispose(){
+      if(disposed)return;disposed=true;api.dispose();sourceObserver.disconnect?.();observer.disconnect?.();
+      if(root.faStandingsLoading===api){
+        delete root.faStandingsLoading;
+        for(const key of ['faStandingsLoading','faHistoryLoading','faStatsLoading','faAwardsLoading'])delete root.document.documentElement.dataset[key];
+      }
+      if(root.faHistorySetReady===setReady)delete root.faHistorySetReady;
+      if(mounted?.dispose===dispose)mounted=null;
+    }
+    mounted={page,dispose};return dispose;
+    }
+    root.faMountStandingsLoading=mountLoading;
+    if(root.document.getElementById('competition-panel-standings')||root.document.getElementById('competition-panel-history'))mountLoading();
   }
 })(typeof window==='undefined'?globalThis:window);

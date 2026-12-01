@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   // Match the Settings language combobox interaction and shared CSS classes.
-  window.faBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
+  if(!window.faBindCompetitionMenu)window.faBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
     let active=0;
     const {search,empty,boundary}=config;
     const visible=()=>options.filter(option=>!option.hidden);
@@ -55,8 +55,9 @@
       menu.hidden=false;trigger.setAttribute('aria-expanded','true');(search||trigger).focus({preventScroll:!!config.fitViewport});position();highlight();
     }
     function select(){const option=visible()[active];if(option){choose(option.dataset.menuValue);close(true)}}
-    if(config.fitViewport){boundary?.addEventListener('scroll',position,{passive:true});window.addEventListener('resize',position,{passive:true});window.addEventListener('scroll',position,{passive:true});window.visualViewport?.addEventListener('resize',position,{passive:true});window.visualViewport?.addEventListener('scroll',position,{passive:true});}
-    trigger.addEventListener('click',()=>{if(menu.hidden)open();else close(true);});
+    const passive={passive:true,signal:config.signal};
+    if(config.fitViewport){boundary?.addEventListener('scroll',position,passive);window.addEventListener('resize',position,passive);window.addEventListener('scroll',position,passive);window.visualViewport?.addEventListener('resize',position,passive);window.visualViewport?.addEventListener('scroll',position,passive);}
+    trigger.addEventListener('click',()=>{if(menu.hidden)open();else close(true);},{signal:config.signal});
     function keydown(event){
       const key=event.key;
       if(['ArrowDown','ArrowUp','Home','End'].includes(key)&&!(event.target===search&&['Home','End'].includes(key))){
@@ -69,13 +70,13 @@
       }else if(key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}
       else if(key==='Tab')close();
     }
-    trigger.addEventListener('keydown',keydown);
-    search?.addEventListener('keydown',keydown);search?.addEventListener('input',filter);
+    trigger.addEventListener('keydown',keydown,{signal:config.signal});
+    search?.addEventListener('keydown',keydown,{signal:config.signal});search?.addEventListener('input',filter,{signal:config.signal});
     const bound=new WeakSet();
     function bindOptions(){options.forEach(option=>{
       if(bound.has(option))return;bound.add(option);
-      option.addEventListener('click',()=>{const index=visible().indexOf(option);if(index>=0){active=index;select()}});
-      option.addEventListener('pointermove',()=>{const index=visible().indexOf(option);if(!menu.hidden&&index>=0){active=index;highlight()}});
+      option.addEventListener('click',()=>{const index=visible().indexOf(option);if(index>=0){active=index;select()}},{signal:config.signal});
+      option.addEventListener('pointermove',()=>{const index=visible().indexOf(option);if(!menu.hidden&&index>=0){active=index;highlight()}},{signal:config.signal});
     })}
     bindOptions();
     document.addEventListener('pointerdown',event=>{
@@ -85,7 +86,12 @@
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}},{signal:config.signal});
     return {close,update(next){close();options=next;active=0;bindOptions();if(search){search.value='';filter();}},sync(value){trigger.value=value;options.forEach(option=>option.setAttribute('aria-selected',String(option.dataset.menuValue===value)))}};
   };
-  const tablist=document.querySelector(".app-competition-tabs");
+  if(window.faMountCompetitionTabs)return;
+  let mounted=null;
+  function mountCompetitionTabs(root=document){
+  const tablist=root.querySelector(".app-competition-tabs");
+  if(mounted)return mounted.tablist===tablist?mounted.dispose:null;
+  const byId=id=>root===document?document.getElementById(id):root.querySelector("#"+id);
   const model=window.faCompetitionModel;
   if(!tablist||!model)return;
   const views=model.views.map(view=>view.id);
@@ -94,11 +100,11 @@
   let prebootFixtureRound=prebootSnapshot?.fixtureRound||null;
   // Safari may briefly restore touch focus to the active tab when a modal closes.
   for(const tab of tabs)if(tab.style)tab.style.webkitTapHighlightColor="transparent";
-  const panels=tabs.map(tab=>document.getElementById(tab.getAttribute("aria-controls")));
-  const season=document.getElementById("app-competition-season");
-  const seasonMenu=document.getElementById("app-competition-season-menu");
-  const seasonValue=document.getElementById("app-competition-season-value");
-  const unavailable=document.getElementById("app-competition-season-unavailable");
+  const panels=tabs.map(tab=>byId(tab.getAttribute("aria-controls")));
+  const season=byId("app-competition-season");
+  const seasonMenu=byId("app-competition-season-menu");
+  const seasonValue=byId("app-competition-season-value");
+  const unavailable=byId("app-competition-season-unavailable");
   if(tabs.length!==views.length||panels.some(panel=>!panel)||!season||!unavailable||!seasonMenu||!seasonValue)return;
   const routes=window.faRoutesRegistry;
   const routePath=()=>{
@@ -108,6 +114,16 @@
     if(!parsed||!['competition','cup'].includes(parsed.kind))throw new TypeError('Unknown competition route');
     return parsed;
   };
+  const base=routePath().base;
+  const lifetime=typeof AbortController==="function"?new AbortController():null;
+  let disposed=false;
+  const active=()=>!disposed&&tablist.isConnected!==false&&(window.location.pathname===base||window.location.pathname.startsWith(base+"/"))&&(()=>{try{return routePath().base===base}catch{return false}})();
+  const cleanups=[];
+  function on(target,type,callback,options){
+    const guarded=event=>{if(active())callback(event);};
+    target.addEventListener(type,guarded,options);
+    cleanups.push(()=>target.removeEventListener?.(type,guarded,options));
+  }
   const listeners=new Set();let state;
   function syncTabOverflow(){
     const maximum=Math.max(0,tablist.scrollWidth-tablist.clientWidth);
@@ -127,8 +143,8 @@
   let restoringTabScroll=true;
   let savedTabScroll=null;
   try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;let raw=sessionStorage.getItem(tabScrollKey);if(!valid(raw)){const legacy=sessionStorage.getItem(legacyTabScrollKey);if(valid(legacy)){raw=legacy;saveTabScroll(raw)}}if(valid(raw))savedTabScroll=Number(raw)}catch{}
-  tablist.addEventListener("scroll",()=>{syncTabOverflow();if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)},{passive:true});
-  window.addEventListener("pagehide",()=>{if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)});
+  on(tablist,"scroll",()=>{syncTabOverflow();if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)},{passive:true});
+  on(window,"pagehide",()=>{if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)});
   // Keep the selected view visible when viewport size or tab layout changes.
   // Refresh and same-width observers retain the exact saved tab-strip offset.
   // A genuine viewport-width change may reveal the active tab again.
@@ -139,8 +155,11 @@
     if(changed&&!restoringTabScroll)revealSelectedTab();
     else syncTabOverflow();
   };
-  window.addEventListener("resize",revealAfterRestoration);
-  if(typeof ResizeObserver!=="undefined")new ResizeObserver(revealAfterRestoration).observe(tablist);
+  on(window,"resize",revealAfterRestoration);
+  if(typeof ResizeObserver!=="undefined"){
+    const observer=new ResizeObserver(()=>{if(active())revealAfterRestoration();});
+    observer.observe(tablist);cleanups.push(()=>observer.disconnect());
+  }
   // CAL-IMP-04: validated return context; no external or legacy route.
   const rawReturn=new URL(window.location.href).searchParams.get('calendarReturn')||prebootSnapshot?.calendarReturn;
   let calendarReturn=null;
@@ -154,8 +173,8 @@
         calendarReturn=u.pathname+u.search;
     }catch{}
   }
-  const returnHost=document.getElementById('app-fixtures-toolbar');
-  if(calendarReturn&&returnHost){const a=document.createElement('a');a.href=calendarReturn;a.textContent='← Calendar';returnHost.append(a)}
+  const returnHost=byId('app-fixtures-toolbar');
+  if(calendarReturn&&returnHost){const a=document.createElement('a');a.href=calendarReturn;a.textContent='← Calendar';returnHost.append(a);cleanups.push(()=>a.remove());}
   let pendingDefaultMatchday=!new URL(window.location.href).searchParams.has("matchday")&&!prebootFixtureRound;
   let explicitSeason=false;
   // Seasons 2–4 are isolated DEV previews, never public competition seasons.
@@ -200,6 +219,7 @@
       matchday:validFixtureRound(round)?round:/^[1-9]\d*$/.test(round||"")&&validFixtureRound(Number(round))?Number(round):1};
   }
   function apply(next,{replace=false,focus=false}={}){
+    if(!active())return;
     const previousView=state?.view;
     state={...next,matchday:normalizeCupRound(next.matchday)};
     if(devSeasons.length&&window.faDebugEnabled===true&&!availableSeasons.includes(state.season)){
@@ -228,7 +248,7 @@
       url.searchParams.delete("calendarReturn");
       url.searchParams.delete("matchday");
     }
-    if(url.href!==window.location.href)window.history[replace?"replaceState":"pushState"](null,"",url.href);
+    if(url.href!==window.location.href)window.history[replace?"replaceState":"pushState"]({faCompetitionRoute:base},"",url.href);
     const index=views.indexOf(state.view);
     // Preserve the physical combobox at first paint, but reserve its value
     // until a verified public clock chooses the displayed season.
@@ -258,6 +278,7 @@
     window.dispatchEvent(new CustomEvent("fa:competition-route-change",{detail:{...state}}));
   }
   function set(patch,options){
+    if(!active())return;
     if(Object.hasOwn(patch,"matchday"))pendingDefaultMatchday=false;
     const next={...state,...patch};
     if(Object.hasOwn(patch,"season")){
@@ -268,16 +289,31 @@
       !validFixtureRound(normalizeCupRound(next.matchday)))return;
     apply(next,options);
   }
-  window.faCompetitionRoute={get:()=>({...state}),set,
+  function followHistoryLink(href){
+    if(!active())return false;
+    let target;try{target=new URL(href,window.location.href);}catch{return false;}
+    // Canonical History season links and queryless global Search results
+    // can reuse this competition controller. A bare Search result resets to
+    // the latest season; do not silently carry a calendar-return context.
+    // Other query/hash/language transitions keep native semantics.
+    const bare=target.search===''&&!calendarReturn;
+    const historical=/^[1-9]\d{0,8}$/.test(target.searchParams.get('season')||'')&&
+      [...target.searchParams.keys()].every(key=>key==='season')&&target.searchParams.getAll('season').length===1;
+    if(target.origin!==window.location.origin||target.username||target.password||target.hash||target.pathname!==base+'/standings'||
+       (!bare&&!historical))return false;
+    if(target.href!==window.location.href){window.history.pushState({faCompetitionRoute:base},'',target.href);pendingDefaultMatchday=false;apply(read(),{replace:true,focus:true});}
+    return true;
+  }
+  const routeApi=window.faCompetitionRoute={get:()=>({...state}),set,followHistoryLink,
     defaultMatchday(round){
-      if(!pendingDefaultMatchday||state.view!=="fixtures"||!(availableSeasons.includes(state.season)))return;
+      if(!active()||!pendingDefaultMatchday||state.view!=="fixtures"||!(availableSeasons.includes(state.season)))return;
       pendingDefaultMatchday=false;
       if(validFixtureRound(round))apply({...state,matchday:round},{replace:true});
     },
-    subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)}};
+    subscribe(fn){if(!active())return ()=>{};listeners.add(fn);return ()=>listeners.delete(fn)}};
   tabs.forEach((tab,index)=>{
-    tab.addEventListener("click",()=>set({view:views[index]}));
-    tab.addEventListener("keydown",event=>{
+    on(tab,"click",()=>set({view:views[index]}));
+    on(tab,"keydown",event=>{
       let next=index;
       if(event.key==="ArrowRight")next=(index+1)%tabs.length;
       else if(event.key==="ArrowLeft")next=(index-1+tabs.length)%tabs.length;
@@ -302,8 +338,9 @@
     options.forEach(option=>seasonMenu.append(option));return options;
   }
   const seasonPicker=window.faBindCompetitionMenu(season,seasonMenu,seasonOptions(),value=>set({season:value}),
-    document.getElementById("app-competition-season-control"));
-  window.faCompetitionRoute.setPublicSeasonLimit=(limit,{selectLatest=false}={})=>{
+    byId("app-competition-season-control"),{signal:lifetime?.signal});
+  routeApi.setPublicSeasonLimit=(limit,{selectLatest=false}={})=>{
+    if(!active())return false;
     if(devSeasons.length&&window.faDebugEnabled===true||!Number.isInteger(limit)||limit<0||limit>2)return false;
     serverSeason=Math.max(1,limit); // Verified public limit replaces a stale first-paint bootstrap.
     const next=Array.from({length:Math.max(1,limit)},(_,i)=>String(i+1));
@@ -316,7 +353,8 @@
     availableSeasons=next;latestSeason=availableSeasons.at(-1);
     seasonPicker.update(seasonOptions());apply({...state,season:target},{replace:true});return true;
   };
-  window.faCompetitionRoute.setSeasonLimit=limit=>{
+  routeApi.setSeasonLimit=limit=>{
+    if(!active())return false;
     if(window.faDebugEnabled!==true)return false;
     if(limit!==0&&!devSeasons.includes(String(limit)))return false;
     const inactiveChanged=(document.documentElement.dataset.faDevCurrentSeason==="0")!==(limit===0);
@@ -330,14 +368,14 @@
     apply({...state,season:explicitSeason&&validSelection?state.season:latestSeason},{replace:true});
     return true;
   };
-  window.addEventListener('fa:source-change',()=>{
+  on(window,'fa:source-change',()=>{
     if(window.faDebugEnabled!==true){
       // Switching away from Debug invalidates its clock before the public
       // /api/world response is verified. Never treat that unknown state as
       // world Season 0: it would wrongly redirect a valid Season 2 view to 1.
       // The authoritative loader's onWorld callback will apply the real limit.
       const verified=confirmedPublicWorld();
-      if(verified)window.faCompetitionRoute.setPublicSeasonLimit(verified.seasonNumber);
+      if(verified)routeApi.setPublicSeasonLimit(verified.seasonNumber);
       else{
         publicSeasonConfirmed=false;
         season.disabled=true;season.setAttribute('aria-busy','true');
@@ -345,21 +383,34 @@
         seasonValue.textContent='';seasonValue.dataset.seasonPending='true';
         document.documentElement.dataset.faCompetitionSeasonVerified='false';
       }
-    }else window.faCompetitionRoute.setSeasonLimit(Number(document.documentElement.dataset.faDevCurrentSeason||0));
+    }else routeApi.setSeasonLimit(Number(document.documentElement.dataset.faDevCurrentSeason||0));
   });
   // Handle the verified world even if an invalid/future deep link could not
   // load sporting data. A later season transition updates seasonless routes.
-  window.faWorldState?.subscribe?.(snapshot=>{
-    if(snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
+  const unsubscribe=window.faWorldState?.subscribe?.(snapshot=>{
+    if(active()&&state&&snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
       Number.isSafeInteger(snapshot.world?.seasonNumber))
-      window.faCompetitionRoute.setPublicSeasonLimit(snapshot.world.seasonNumber);
+      routeApi.setPublicSeasonLimit(snapshot.world.seasonNumber);
   });
-  window.addEventListener("popstate",()=>{
+  if(typeof unsubscribe==="function")cleanups.push(unsubscribe);
+  on(window,"popstate",()=>{
     pendingDefaultMatchday=false;
     apply(read(),{replace:true});
   });
+  function dispose(){
+    if(disposed)return;
+    if(!restoringTabScroll)try{sessionStorage.setItem(tabScrollKey,String(tablist.scrollLeft))}catch{}
+    disposed=true;lifetime?.abort();seasonPicker.close();listeners.clear();
+    while(cleanups.length)cleanups.pop()();
+    if(window.faCompetitionRoute===routeApi){
+      delete window.faCompetitionRoute;
+      for(const key of ["competitionView","competitionSeasonUnavailable","faCompetitionSeasonVerified","faTabsRestored"])delete document.documentElement.dataset[key];
+    }
+    if(mounted?.dispose===dispose)mounted=null;
+  }
+  mounted={tablist,dispose};
   window.faCompetitionPrebootTabs?.dispose?.();
-  apply(read(),{replace:true});
+  try{apply(read(),{replace:true});}catch(error){dispose();throw error;}
   prebootFixtureRound=null;
   const restoreTabScroll=()=>{
     if(savedTabScroll!==null)tablist.scrollLeft=Math.min(savedTabScroll,Math.max(0,tablist.scrollWidth-tablist.clientWidth));
@@ -368,8 +419,10 @@
   const scheduleFrame=typeof window.requestAnimationFrame==="function"?window.requestAnimationFrame.bind(window):callback=>callback();
   restoreTabScroll();
   scheduleFrame(()=>{
+    if(!active())return;
     restoreTabScroll();
     scheduleFrame(()=>{
+      if(!active())return;
       restoreTabScroll();
       restoringTabScroll=false;
       // A saved scroll offset wins over automatic active-tab visibility on refresh.
@@ -377,4 +430,8 @@
       document.documentElement.dataset.faTabsRestored="true";
     });
   });
+  return dispose;
+  }
+  window.faMountCompetitionTabs=mountCompetitionTabs;
+  mountCompetitionTabs();
 })();

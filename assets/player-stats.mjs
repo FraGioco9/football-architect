@@ -90,6 +90,7 @@ const neutralCupMark='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const clubPattern=/^(IT|ENG|ES|DE|FR|PT|NL|BR)-([1-9]|[1-3][0-9]|40)$/;
 export function createPlayerStatsView({host,id,locale,position,fetchStats,clubName,clubCrest,competitionName}){
  if(!host||!Number.isSafeInteger(id)||id<1)throw TypeError('Invalid player Stats view');
+ const lifetime=new AbortController(),signal=lifetime.signal;
  const tbody=host.querySelector('[data-detail-stats-rows]');
  const headers=[...host.querySelectorAll('[data-detail-stats-heading]')];
  const note=host.querySelector('[data-detail-stats-note]');
@@ -137,7 +138,7 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
   tooltip.style.left=Math.round(left)+'px';tooltip.style.top=Math.round(y)+'px';
  }
  function showTooltip(trigger){
-  if(!trigger||!host.contains(trigger))return;
+  if(signal.aborted||!trigger||!host.contains(trigger))return;
   const index=Number(trigger.dataset.statsHelp);
   if(!Number.isSafeInteger(index)||index<3||index>=11)return;
   if(activeHeader&&activeHeader!==trigger)activeHeader.removeAttribute('aria-describedby');
@@ -212,6 +213,7 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
   for(const td of table.querySelectorAll('tbody td'))td.setAttribute('role','cell');
  }
  function render(){
+  if(signal.aborted)return;
   headerControls();
   const w=words();
   host.setAttribute('aria-busy',String(status==='loading'));
@@ -371,17 +373,24 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
  });
  host.addEventListener('focusout',event=>{if(event.target===activeHeader)hideTooltip();});
  host.addEventListener('keydown',event=>{if(event.key==='Escape')hideTooltip();});
- document.addEventListener('scroll',hideTooltip,true);
- window.addEventListener('resize',()=>{hideTooltip();headerControls();});
- window.addEventListener('hashchange',()=>{lastRecordTarget=null;if(status==='ready')render();});
- return {render,load(){
+ document.addEventListener('scroll',hideTooltip,{capture:true,signal});
+ window.addEventListener('resize',()=>{if(!signal.aborted){hideTooltip();headerControls();}},{signal});
+ window.addEventListener('hashchange',()=>{lastRecordTarget=null;if(status==='ready')render();},{signal});
+ function dispose(){
+  if(signal.aborted)return;
+  lifetime.abort();activeHeader?.removeAttribute('aria-describedby');activeHeader=null;
+  window.clearTimeout(closeTimer);tooltip?.remove();tooltip=null;closeTimer=null;payload=null;
+ }
+ return {render,dispose,load(){
+  if(signal.aborted)return Promise.resolve();
   if(status==='ready'||reading)return reading??Promise.resolve();
   render(); // Localize header + mobile skeleton labels while the read is pending.
-  reading=Promise.resolve().then(()=>fetchStats(id)).then(value=>{
+  reading=Promise.resolve().then(()=>signal.aborted?null:fetchStats(id)).then(value=>{
+   if(signal.aborted)return;
    if(!value||value.playerId!==id||!['available','empty','unavailable'].includes(value.status)||
       !Array.isArray(value.seasons))throw TypeError('Invalid player Stats contract');
    payload=value;status='ready';render();
-  }).catch(()=>{status='error';render()}).finally(()=>{reading=null});
+  }).catch(()=>{if(!signal.aborted){status='error';render()}}).finally(()=>{reading=null});
   return reading;
  }};
 }

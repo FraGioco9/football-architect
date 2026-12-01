@@ -1,6 +1,5 @@
 /* Club pages share shell, panel, typography, theme and tab tokens with competitions. */
-/* Reduce the shell's top inset on Club pages only, before and after hydration. */
-body.app-body{--app-page-pad-top:8px}
+/* The top inset is owned exclusively by the shared app shell. */
 /* QA-16: stable first-paint Overview panels with anonymous skeleton values. */
 .club-first-paint-header .club-crest{visibility:visible}
 /* Anonymous header crest shares the circular standings loading primitive. */
@@ -651,7 +650,7 @@ body.app-body{--app-page-pad-top:8px}
 .club-fixtures-next:disabled,.club-fixtures-next:disabled:hover{opacity:.45;cursor:default;pointer-events:none;background:var(--surface);border-color:var(--border);color:var(--text);transition:none;animation:none;transform:none;box-shadow:none}
 .club-fixtures-list{margin:14px 0 0;padding:0;list-style:none;min-height:336px}
 .club-fixture-row{display:grid;grid-template-columns:minmax(180px,1.1fr) minmax(0,1.8fr) 36px 110px;gap:12px;align-items:center;min-height:64px;padding:10px 12px;box-sizing:border-box;border-bottom:1px solid var(--border);font-size:14px}
-.club-fixture-row.is-next{background:var(--surface);box-shadow:inset 3px 0 var(--fa-shell-accent)}
+.club-fixture-row.is-next{background:var(--surface);box-shadow:inset 3px 0 var(--fc-shell-accent)}
 .club-fixture-meta{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;color:var(--muted)}
 .club-fixture-meta a{color:inherit;overflow-wrap:anywhere;align-self:flex-start;width:fit-content;max-width:100%;text-decoration:none}
 .club-fixture-meta a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
@@ -673,7 +672,7 @@ body.app-body{--app-page-pad-top:8px}
 .club-fixture-row.is-match-link :is(.club-fixture-meta a,.club-fixture-opponent-name,.club-fixture-score-link,.club-fixture-venue){position:relative;z-index:2}
 html:not([data-fa-fixture-hover-suspended]) .club-fixture-row.is-match-link:hover,
 .club-fixture-row.is-match-link:has(.club-fixture-score-link:focus-visible){
- background:color-mix(in srgb,var(--fa-shell-accent) 11%,var(--surface));
+ background:color-mix(in srgb,var(--fc-shell-accent) 11%,var(--surface));
 }
 .club-fixture-score-link{display:inline-block;color:inherit;text-decoration:none}
 .club-fixture-score-link:focus-visible{outline:none}

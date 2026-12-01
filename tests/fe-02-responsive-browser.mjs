@@ -84,7 +84,7 @@ try{
    const measured=await page.evaluate(()=>{
     const rect=node=>{const r=node.getBoundingClientRect();return [r.x,r.width]};
     const topbar=document.querySelector('.fa-shell-topbar'),sidebar=document.querySelector('.fa-shell-sidebar'),world=document.querySelector('[aria-labelledby="app-nav-world-title"]'),club=document.querySelector('[data-shell-club-menu]');
-    return {search:rect(document.querySelector('.fa-shell-search')),account:rect(document.querySelector('#app-nav-profile')),order:world.nextElementSibling===club,colors:topbar.hasAttribute('data-club-colors'),sidebarColors:sidebar.hasAttribute('data-club-colors'),primary:topbar.style.getPropertyValue('--club-primary'),secondary:topbar.style.getPropertyValue('--club-secondary'),icons:[...club.querySelectorAll('.fa-shell-link svg')].map(e=>e.innerHTML)};
+    return {search:rect(document.querySelector('.fc-shell-search')),account:rect(document.querySelector('#app-nav-profile')),order:world.nextElementSibling===club,colors:topbar.hasAttribute('data-club-colors'),sidebarColors:sidebar.hasAttribute('data-club-colors'),primary:topbar.style.getPropertyValue('--club-primary'),secondary:topbar.style.getPropertyValue('--club-secondary'),icons:[...club.querySelectorAll('.fa-shell-link svg')].map(e=>e.innerHTML)};
    });
    baseline??={search:measured.search,account:measured.account};
    assert.deepEqual({search:measured.search,account:measured.account},baseline,mode+' stable topbar');
@@ -178,10 +178,10 @@ try{
   const select=page.locator('[data-dev-control="navigation-preview"]'),distinct=page.locator('[data-dev-control="navigation-distinct-coach"]');
   const choose=async mode=>{await page.locator('[data-dev-dropdown=navigation-preview]').click();await page.locator('#fc-dev-navigation-preview-options [data-value='+JSON.stringify(mode)+']').click();await page.waitForFunction(()=>!document.querySelector('[data-dev-dropdown=navigation-preview]').disabled)};
   assert.equal(await distinct.isVisible(),false);
-  const geometryBefore=await page.locator('.fa-shell-search').boundingBox();
+  const geometryBefore=await page.locator('.fc-shell-search').boundingBox();
   const accountBefore=await page.locator('#app-nav-profile').boundingBox();
   await choose('President');
-  assert.deepEqual(await page.locator('.fa-shell-search').boundingBox(),geometryBefore);
+  assert.deepEqual(await page.locator('.fc-shell-search').boundingBox(),geometryBefore);
   assert.deepEqual(await page.locator('#app-nav-profile').boundingBox(),accountBefore);
   assert.equal(await distinct.isVisible(),true);
   await distinct.check();

@@ -17,7 +17,7 @@ async function recordNavigationSource(page,selector,key){
   const capture=()=>{
    const account=document.getElementById('app-nav-profile'),drawer=document.getElementById('shell-sidebar');
    return {identity:account.dataset.shellIdentity,busy:account.getAttribute('aria-busy'),svg:account.querySelector('svg').innerHTML,
-    position:rect(account),search:rect(document.querySelector('.fa-shell-search')),
+    position:rect(account),search:rect(document.querySelector('.fc-shell-search')),
     drawerOpen:drawer.hasAttribute('data-open'),workspaceInert:document.querySelector('.fa-shell-workspace').inert};
   };
   const frames=[];
@@ -290,7 +290,7 @@ try{
   await page.goto('http://app.localhost:2000/dashboard');
   const link=page.locator('#app-nav-profile');await link.waitFor();
   assert.equal(await link.getAttribute('data-shell-identity'),'signin');
-  const before=await link.boundingBox(),search=await page.locator('.fa-shell-search').boundingBox();
+  const before=await link.boundingBox(),search=await page.locator('.fc-shell-search').boundingBox();
   await recordNavigationSource(page,'#app-nav-profile','qa:guest-source');
   const click=link.click();
   try{await Promise.race([requested,click.then(()=>requested)]);}finally{releaseLogin()}
@@ -589,21 +589,31 @@ try{
   await page.route('**/api/players?*',async route=>{playerReads++;await wait();await route.fulfill({status:503,json:{}})});
   await page.route('**/clubs/_shared/identity.json',async route=>{clubReads++;await wait();await route.continue()});
   await page.goto('http://app.localhost:2000/dashboard');
-  await page.waitForFunction(()=>document.querySelector('.fa-shell-date-full')?.textContent.includes('15/56'));
-  const clock=await page.locator('.fa-shell-date-full').textContent();
+  await page.waitForFunction(()=>document.querySelector('.fc-shell-date-full')?.textContent.includes('15/56'));
+  await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
+  const clock=await page.locator('.fc-shell-date-full').textContent();
+  assert.equal(worldReads,1,'One World read on cold Dashboard');
+  await page.evaluate(()=>{
+   window.__firstPaintShell=[...document.querySelectorAll('#shell-sidebar,.fa-shell-topbar,.app-brand-symbol,.fc-shell-date-full,#app-nav-profile')];
+  });
+  const shellUnchanged=()=>page.evaluate(()=>window.__firstPaintShell?.every(node=>node.isConnected)&&
+    [...document.querySelectorAll('#shell-sidebar,.fa-shell-topbar,.app-brand-symbol,.fc-shell-date-full,#app-nav-profile')].every((node,i)=>node===window.__firstPaintShell[i]));
   for(const [selector,path] of [['[data-nav01-players]','/players'],['[data-nav01-clubs]','/clubs']]){
    const before=worldReads;
    gate=new Promise(r=>unblock=r);seen=new Promise(r=>requestSeen=r);hold=true;
    try{
     await page.locator(selector).click({noWaitAfter:true});await seen;
     await page.waitForURL(url=>url.pathname===path);
-    await page.locator('.fa-shell-date-full').waitFor();
-    assert.equal(await page.locator('.fa-shell-date-full').textContent(),clock,'Clock must not reset while requests are pending');
+    await page.locator('.fc-shell-date-full').waitFor();
+    assert.equal(await shellUnchanged(),true,'First paint retains the same clock, logo, Account and shell nodes');
+    assert.equal(await page.locator('.fc-shell-date-full').textContent(),clock,'Clock must not reset while requests are pending');
+    assert.equal(worldReads,before,'No World read while the new directory is pending');
     assert.equal(await page.locator(selector).getAttribute('aria-current'),'page');
     assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
    }finally{hold=false;unblock()}
    await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='ready');
-   assert.equal(worldReads,before+1,'One canonical World read per document');
+   assert.equal(worldReads,before,'Same-document navigation must not repeat the canonical World read');
+   assert.equal(await shellUnchanged(),true,'First paint shell survives directory hydration');
   }
   assert.equal(playerReads,1);assert.equal(clubReads,1);checks++;
  }finally{await firstPaint.close()}
@@ -615,10 +625,22 @@ try{
   const page=await clubSelection.newPage();
   const active=()=>page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').evaluateAll(els=>els.map(el=>el.hasAttribute('data-nav01-clubs')?'clubs':el.dataset.shellItem||el.id));
   await page.goto('http://app.localhost:2000/clubs');
+  await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
   assert.deepEqual(await active(),['clubs']);
+  const retainedSidebar=await page.locator('#shell-sidebar').elementHandle();
   await page.locator('[data-shell-item="roster"]').click();
   await page.waitForURL('**/clubs/it/3/roster');
+  await page.waitForFunction(()=>document.documentElement.dataset.persistentRoute==='/clubs/it/3/roster');
+  assert.equal(await retainedSidebar.evaluate(node=>node===document.getElementById('shell-sidebar')),true,'managed Roster retains sidebar');
   assert.deepEqual(await active(),['roster']);
+  assert.equal(await page.locator('[data-nav01-clubs]').evaluate(node=>node.classList.contains('is-active')),false);
+  await page.goBack({waitUntil:'commit'});
+  await page.waitForFunction(()=>document.documentElement.dataset.persistentRoute==='/clubs');
+  assert.deepEqual(await active(),['clubs']);
+  await page.goForward({waitUntil:'commit'});
+  await page.waitForFunction(()=>document.documentElement.dataset.persistentRoute==='/clubs/it/3/roster');
+  assert.deepEqual(await active(),['roster']);
+  assert.equal(await retainedSidebar.evaluate(node=>node===document.getElementById('shell-sidebar')),true,'managed Roster history retains sidebar');
   await page.reload();assert.deepEqual(await active(),['roster']);
   await page.goto('http://app.localhost:2000/clubs/it/3/overview');
   assert.deepEqual(await active(),[]);
@@ -646,6 +668,30 @@ try{
   assert.equal(new URL(page.url()).pathname,'/profile/Agent01');
   assert.equal(await page.locator('#protected,#identity,#security-panel').count(),0);
   assert.equal(requests.includes('/api/player/account/career'),false);
+  // A directly loaded Profile must also own the persistent Settings controls,
+  // rather than only supporting warm arrival from Dashboard.
+  if(language==='en'){
+   await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
+   await page.evaluate(()=>{window.__profileColdNodes=['#shell-sidebar','.fa-shell-topbar','.app-brand-symbol','#app-nav-profile','#main-content','#app-settings'].map(s=>[s,document.querySelector(s)]);});
+   const documentRequests=[];
+   const observe=r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())documentRequests.push(new URL(r.url()).pathname)};
+   page.on('request',observe);
+   try{
+    await page.locator('#shell-menu').click();
+    await page.locator('#app-nav-settings').click();
+    await page.waitForFunction(()=>location.pathname==='/settings'&&document.documentElement.dataset.persistentRoute==='/settings');
+    await page.locator('#site-language').click();
+    await page.locator('#language-options').waitFor({state:'visible'});
+    await page.locator('#site-language').press('Escape');
+    await page.goBack({waitUntil:'commit',timeout:30000});
+    await page.waitForFunction(()=>location.pathname==='/profile/Agent01'&&document.documentElement.dataset.persistentRoute==='/profile/Agent01');
+    await page.locator('[data-user-profile][aria-busy=false]').waitFor();
+    assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
+    assert.equal(await page.evaluate(()=>window.__profileColdNodes?.every(([s,n])=>n?.isConnected&&document.querySelector(s)===n)),true);
+    assert.deepEqual(documentRequests,[]);
+    assert.equal(await page.locator('meta[name="referrer"]').getAttribute('content'),'no-referrer');
+   }finally{page.off('request',observe)}
+  }
   await page.reload();await page.locator('[data-user-profile][aria-busy=false]').waitFor();
   assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
   current='Renamed01';

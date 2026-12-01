@@ -26,6 +26,8 @@ const rules=[
  ['stats-runtime-namespace-review','(^|[^[:alnum:]_])(fa|fc)CompetitionStats|(fa|fc)-dev-stats-expand-placeholder',false],
  ['stats-view-style-review','(fa|fc)-dev-stats([^-[:alnum:]_]|$|-[[:alnum:]_-]+)',false],
  ['stats-history-shared-namespace-review','(fa|fc)-dev-stats-player-portrait|(^|[^[:alnum:]_])(fa|fc)StatsSelectedView|--(fa|fc)-stats-row-height',false],
+ ['shell-stats-token-review','--(fa|fc)-(shell-(border|accent)|stats-skeleton-(value-width|player-name|club-name))',false],
+ ['shell-clock-search-style-review','(fa|fc)-shell-(date-full|date-short|time|search)([^[:alnum:]_-]|$)',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

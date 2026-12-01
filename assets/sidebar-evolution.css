@@ -68,8 +68,8 @@
 .fa-shell-primary #app-nav-profile span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .fa-shell-club a img{flex:none}
 .fa-shell-club a{max-width:100%}
-.fa-shell-time{flex-shrink:0}
-@media(min-width:1025px){.fa-shell-time{flex:1 1 0;min-width:0}}
+.fc-shell-time{flex-shrink:0}
+@media(min-width:1025px){.fc-shell-time{flex:1 1 0;min-width:0}}
 @media(max-width:1024px){
  .fa-shell-primary{grid-template-columns:36px 44px;gap:4px;flex-basis:84px}
  .fa-shell-primary #app-nav-profile,.fa-shell-primary [data-shell-item="wallet"]{padding:0;justify-content:center}
@@ -125,7 +125,7 @@ html[data-theme="light"] .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-a
    Use the canonical high-contrast foreground instead of petrol-specific muted
    navigation colours. The same foreground also works on the Light gradient. */
 html .fa-shell-sidebar[data-club-colors] :is(.fa-shell-nav-group-title,.app-brand-copy,.app-brand-copy b,.app-brand-copy small,.nav01-children a,.nav01-expand),
-html .fa-shell-topbar[data-club-colors] :is(.fa-shell-time,.fa-shell-time .fa-icon){color:var(--text)}
+html .fa-shell-topbar[data-club-colors] :is(.fc-shell-time,.fc-shell-time .fa-icon){color:var(--text)}
 html .fa-shell-sidebar[data-club-colors] .fa-shell-link,
 html .fa-shell-topbar[data-club-colors] .fa-shell-link{color:var(--text)!important}
 

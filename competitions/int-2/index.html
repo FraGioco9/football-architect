@@ -65,7 +65,7 @@
       const rect = activeTab.getBoundingClientRect();
       if (rect.left < bounds.left + 16) bar.scrollLeft += rect.left - bounds.left - 16;
       else if (rect.right > bounds.right - 16) bar.scrollLeft += rect.right - bounds.right + 16;
-      try { sessionStorage.setItem('football-architect:competition-tabs-scroll:' + base, String(bar.scrollLeft)); } catch {}
+      try { const key='football-conductor:competition-tabs-scroll:' + base; sessionStorage.setItem(key, String(bar.scrollLeft)); sessionStorage.removeItem(key.replace('football-conductor:','football-architect:')); } catch {}
     }
     const maximum = Math.max(0, bar.scrollWidth - bar.clientWidth);
     bar.dataset.canScrollLeft = String(maximum > 1 && bar.scrollLeft > 1);
@@ -246,16 +246,16 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
     <div class="fa-shell-workspace">
       <header class="fa-shell-topbar"><button type="button" id="shell-menu" aria-label="Menu" aria-controls="shell-sidebar" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
         <div class="fa-shell-club" data-shell-context></div>
-        <div class="fa-shell-search">
+        <div class="fc-shell-search">
           <button id="app-search-trigger" class="app-search-trigger" type="button" aria-label="Search the app" aria-haspopup="dialog" aria-controls="app-search-dialog">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.2 16.2 4.2 4.2"/></svg>
             <span aria-hidden="true">Search the app</span>
           </button>
         </div>
-        <a id="app-nav-calendar" href="/calendar" class="fa-shell-time" aria-label="Career date and phase" data-app-aria="timeLabel">
+        <a id="app-nav-calendar" href="/calendar" class="fc-shell-time" aria-label="Career date and phase" data-app-aria="timeLabel">
           <svg class="fa-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>
-          <span class="fa-shell-date-full" data-app-i18n="noSeason">No active season</span>
-          <span class="fa-shell-date-short" aria-hidden="true">—</span>
+          <span class="fc-shell-date-full" data-app-i18n="noSeason">No active season</span>
+          <span class="fc-shell-date-short" aria-hidden="true">—</span>
         </a>
                 <div class="fa-shell-primary"><a class="fa-shell-link" id="app-nav-profile" href="/account" data-app-profile><svg class="fa-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9" r="3"/><path d="M5.7 18.8a6.5 6.5 0 0 1 12.6 0"/></svg><span data-shell-account>Account</span></a></div>
       <script data-role-navigation-bootstrap>// Presentation only. The local server supplies preview context before this script.
@@ -263,7 +263,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  const doc=document, sidebar=doc.getElementById('shell-sidebar'), menu=doc.getElementById('shell-menu');
  if(!sidebar||!menu)return;
  const clockKey='fc:shell-clock-handoff:v1';
- const clockFull=doc.querySelector('.fa-shell-date-full'),clockShort=doc.querySelector('.fa-shell-date-short');
+ const clockFull=doc.querySelector('.fc-shell-date-full'),clockShort=doc.querySelector('.fc-shell-date-short');
  clockFull?.removeAttribute('data-app-i18n');
  let clockHint=null;
  try{
@@ -548,7 +548,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   const devSeason=window.faDebugEnabled!==false?document.documentElement.dataset.faDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;
   const season=Number(knownSeason??1);
-  const day=window.faDevWorldClockSnapshot?.current?.day??progress.day;
+  const day=window.fcDevWorldClockSnapshot?.current?.day??progress.day;
   const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
   const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
   const archive=skeleton?.querySelector('.app-history-dev-archive');
@@ -806,7 +806,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   const devSeason=window.faDebugEnabled!==false?document.documentElement.dataset.faDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;
   const season=Number(knownSeason??1);
-  const day=window.faDevWorldClockSnapshot?.current?.day??progress.day;
+  const day=window.fcDevWorldClockSnapshot?.current?.day??progress.day;
   const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
   const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
   const archive=skeleton?.querySelector('.app-history-dev-archive');
@@ -876,7 +876,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   const devSeason=window.faDebugEnabled!==false?document.documentElement.dataset.faDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;
   const season=Number(knownSeason??1);
-  const day=window.faDevWorldClockSnapshot?.current?.day??progress.day;
+  const day=window.fcDevWorldClockSnapshot?.current?.day??progress.day;
   const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
   const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
   const archive=skeleton?.querySelector('.app-history-dev-archive');

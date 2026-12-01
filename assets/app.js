@@ -1692,11 +1692,6 @@
   // Mobile nodes are hydrated dynamically after the first language pass.
   const words = () => document.querySelectorAll("[data-app-i18n]");
   const accessible = () => document.querySelectorAll("[data-app-aria]");
-  const dashboard = document.getElementById("app-dashboard");
-  const calendar = document.getElementById("app-calendar");
-  const settings = document.getElementById("app-settings");
-  const divisions = document.getElementById("app-divisions");
-  const worldHistory = document.getElementById("world-history");
   const links = {
     dashboard: document.getElementById("app-nav-dashboard"),
     calendar: document.getElementById("app-nav-calendar"),
@@ -1798,9 +1793,9 @@
     // Mobile is a shorter presentation of the same canonical public/dev day,
     // never a separate clock or an invented Season 1 / Day 1 fallback.
     const compact=current?.season>0?'S'+current.season+' · '+day[0].toUpperCase()+current.day+'/56':(useHint?hint.short:'—');
-    for(const node of document.querySelectorAll('.fa-shell-date-full'))node.textContent=full;
-    for(const node of document.querySelectorAll('.fa-shell-date-short'))node.textContent=compact;
-    for(const node of document.querySelectorAll('.fa-shell-time')){
+    for(const node of document.querySelectorAll('.fc-shell-date-full'))node.textContent=full;
+    for(const node of document.querySelectorAll('.fc-shell-date-short'))node.textContent=compact;
+    for(const node of document.querySelectorAll('.fc-shell-time')){
       node.setAttribute('aria-label',current||useHint?full:strings.timeLabel+' —');
       node.title=current||useHint?full:strings.timeLabel+' —';
     }
@@ -1819,6 +1814,7 @@
     if (path === "/calendar") return "calendar";
     if (path === "/settings") return "settings";
     if (path === "/admin" || path.startsWith("/admin/")) return "admin";
+    if (/^\/profile\/[A-Za-z0-9_]{3,24}$/.test(path)) return "public-profile";
     if (path === "/account" || path.startsWith("/account/")) return "profile";
     if (path === "/dashboard") return "dashboard";
     return "dashboard";
@@ -1864,6 +1860,11 @@
     renderWorldProgress();
   }
   function renderView() {
+    const dashboard = document.getElementById("app-dashboard");
+    const calendar = document.getElementById("app-calendar");
+    const settings = document.getElementById("app-settings");
+    const divisions = document.getElementById("app-divisions");
+    const worldHistory = document.getElementById("world-history");
     rewriteAppLinks();
     const current = activeView();
     if (dashboard) dashboard.hidden = current !== "dashboard";
@@ -1881,11 +1882,16 @@
     renderLanguage();
   }
   window.faAppRenderLanguage = renderLanguage;
+  window.faAppRenderView = renderView;
   window.addEventListener("fa:competition-context-change",renderLanguage);
   new MutationObserver(renderLanguage).observe(document.documentElement, {
     attributes: true, attributeFilter: ["lang"]
   });
   renderView();
+  // Settings already owns its persistent language/theme controls; only
+  // request the bounded navigation installer, never rebind the shell.
+  if(window.location.pathname==='/settings')
+    void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
   // Mobile player names and scroll fades are scoped to pages with player tables.
   const mobileTablePath=(window.location.pathname||'').replace(/\/+$/,'');
   if((mobileTablePath==='/players'||mobileTablePath.startsWith('/clubs/')||

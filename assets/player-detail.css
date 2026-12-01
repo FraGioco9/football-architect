@@ -524,9 +524,9 @@ html:not([data-player-detail-view="stats"]) .app-player-detail-stats{display:non
 .app-player-matches-match-link:is(:hover,:focus-visible){text-decoration:none}
 .app-player-matches-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .app-player-matches-row[data-player-match-href]{cursor:pointer;transition:background-color .15s ease}
-.app-player-matches-row[data-player-match-href]:is(:focus-visible,:has(:focus-visible)){background:color-mix(in srgb,var(--fa-shell-accent) 11%,var(--surface))}
+.app-player-matches-row[data-player-match-href]:is(:focus-visible,:has(:focus-visible)){background:color-mix(in srgb,var(--fc-shell-accent) 11%,var(--surface))}
 @media(hover:hover) and (pointer:fine){
- .app-player-matches-row[data-player-match-href]:hover{background:color-mix(in srgb,var(--fa-shell-accent) 11%,var(--surface))}
+ .app-player-matches-row[data-player-match-href]:hover{background:color-mix(in srgb,var(--fc-shell-accent) 11%,var(--surface))}
 }
 .app-player-matches-row[data-player-match-href]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .app-player-matches-venue-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;vertical-align:middle;cursor:help}

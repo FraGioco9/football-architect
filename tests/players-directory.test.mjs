@@ -93,7 +93,7 @@ test('Players attribute groups use one horizontally scrollable mobile strip and 
  assert.match(script,/groupBar\.dataset\.canScrollLeft=String\(maximum>1&&groupBar\.scrollLeft>1\)/);
  assert.match(script,/groupBar\.dataset\.canScrollRight=String\(maximum>1&&groupBar\.scrollLeft<maximum-1\)/);
  assert.match(script,/groupBar\?\.addEventListener\('scroll',syncGroupTabEdges,\{passive:true\}\)/);
- assert.match(script,/window\.addEventListener\('resize',syncGroupTabEdges,\{passive:true\}\)/);
+ assert.match(script,/window\.addEventListener\('resize',\(\)=>\{if\(active\(\)\)syncGroupTabEdges\(\)\},\{passive:true,signal\}\)/);
  assert.match(css,/\.app-players-group\{flex:0 0 calc\(40% - 3\.2px\);[^}]*min-height:34px;height:34px;[^}]*white-space:nowrap/,'groups keep one row and expose a partial third');
  assert.match(html,/class="app-competition-tab app-players-group/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{/);
@@ -226,7 +226,7 @@ test('Players view and group slugs are explicit even for both default selections
   let current=new URL('http://localhost:2000/players'+search);
   const location={href:current.href,pathname:current.pathname,search:current.search,hash:current.hash};
   const history={state:null,pushState(_state,_unused,next){current=new URL(next,current)},replaceState(_state,_unused,next){current=new URL(next,current)}};
-  runInNewContext(code.slice(begin,end)+"\nsyncUrl('replaceState')",{state,location,history,URL,filterKeys:['nationality','position','ageMin','ageMax','foot','valueMin','valueMax']});
+  runInNewContext(code.slice(begin,end)+"\nsyncUrl('replaceState')",{state,location,history,URL,active:()=>true,filterKeys:['nationality','position','ageMin','ageMax','foot','valueMin','valueMax']});
   return current.pathname+current.search;
  };
  assert.equal(run({view:'overview',group:'technical',page:1},''),'/players?view=overview');
@@ -760,9 +760,9 @@ test('PLAYERS-SCROLL-01 progressive loading preserves 50-row API and URL paginat
  assert.match(js,/async function appendNext\(\)/);
  assert.match(js,/body\.append\(playerRows\(data\.players\)\)/);
  assert.match(js,/history\.replaceState\(\{\.\.\.base,faPlayersReturn:/,'store only position metadata for browser Back');
- assert.match(js,/navigationType==='back_forward'/,'restore only on cold history traversal');
+ assert.match(js,/\(historyReturn\|\|navigationType==='back_forward'\)/,'restore only on explicit persistent or cold history traversal');
  assert.match(js,/body\.querySelector\('a\.app-player-name-link/,'return focus to the player link');
- assert.match(js,/if\(!current\|\|appendPending\|\|appendError\|\|loadedThrough>=current\.totalPages\)return/);
+ assert.match(js,/if\(!active\(\)\|\|!current\|\|appendPending\|\|appendError\|\|loadedThrough>=current\.totalPages\)return/);
  assert.match(js,/if\(seq!==ticket\)return/,'ignore stale append responses');
  assert.match(js,/data\.players\.some\(player=>seen\.has\(player\.id\)\)/,'detect shifted OFFSET duplicates');
  assert.match(js,/new IntersectionObserver\(entries=>/,'auto-load at scroll end');
@@ -834,7 +834,7 @@ test('PLAYERS-SCROLL-01 near-end detection loads only when visible and idle',()=
  const pager={hidden:false};
  const current={totalPages:3};
  const fire=new Function('current','status','appendPending','appendError','loadedThrough','pager','scrollPane','sentinel','window','appendNext',
-  js.slice(begin,end)+';return maybeLoadOnScroll;');
+  'const active=()=>true;'+js.slice(begin,end)+';return maybeLoadOnScroll;');
  const mk=(opts={})=>fire(current,opts.status||'ready',!!opts.pending,opts.error||'',opts.through??1,pager,pane,sentinel,
    {innerHeight:600},()=>{calls++});
  mk()();assert.equal(calls,1,'inside prefetch margin');
@@ -850,6 +850,7 @@ test('PLAYERS-SCROLL-01 append behavior: EOF, concurrent requests, retry, invali
  assert.ok(begin>=0&&end>begin);
  const source=js.slice(begin,end);
  const build=(initial,next)=>new Function('initial','next',`
+  const active=()=>true;
   let current={...initial,players:[...initial.players]},loadedThrough=initial.page,ticket=0,appendPending=false,appendError='';
   let requests=0,appended=[],progressUpdates=0,focusTransfers=0,announcements=[];
   const loadMore={};
@@ -1094,6 +1095,7 @@ test('#532 rapid sort/refetch ignores superseded successful responses and failur
  assert.ok(begin>=0&&end>begin,'use production refresh implementation');
  const source=js.slice(begin,end);
  const fixture=new Function(`
+  const active=()=>true;
   let ticket=0,loadedThrough=1,current=null,status='ready',appendPending=false,appendError='',batchAbort=null,pendingReturn=null;
   const state={page:1},pending=[],painted=[],loading=[];
   const countNode=null,scroll={setAttribute(){}},body={querySelector(){return null}};
@@ -1131,6 +1133,7 @@ test('Players aborts superseded list and Load more GETs without publishing obsol
   pending.push(entry);
  });
  const runner=new Function('fetch','AbortController','painted',[
+  "let pageActive=true;const active=()=>pageActive;",
   "let state={page:1,filters:{},sort:'',order:''},ticket=0,loadedThrough=1;",
   "let current=null,lastCount=null,status='loading',appendPending=false,appendError='',batchAbort=null,pendingReturn=null;",
   "const filterKeys=[],countNode=null,scroll={setAttribute(){},focus(){}},loadMore={},document={activeElement:null},body={append(){}};",
@@ -1138,7 +1141,7 @@ test('Players aborts superseded list and Load more GETs without publishing obsol
   "const syncUrl=()=>{},renderProgress=()=>{},hydrateClubCrests=()=>{},playerRows=()=>[];",
   "const message=()=>{},announceAppend=()=>{},language=()=>'en',locale=()=>({error:'error',appendLoading:'Loading more players...',moreLoaded:'New players: {count}. Shown: {loaded} of {total}.',allLoaded:'All players loaded',changed:'Changed',loadError:'Unable to load'}),requestAnimationFrame=()=>{};",
   js.slice(begin,end),
-  "return {load,appendNext,snapshot:()=>({current,loadedThrough,status,appendPending})};"
+  "return {load,appendNext,leave:()=>{pageActive=false;},snapshot:()=>({current,loadedThrough,status,appendPending})};"
  ].join('\n'))(fetch,AbortController,rendered);
  const packet=players=>({ccDenomination:'cc-denomination-v2',page:1,pageSize:50,count:51,totalPages:2,players});
  const first=runner.load(1),obsolete=pending[0];
@@ -1159,6 +1162,11 @@ test('Players aborts superseded list and Load more GETs without publishing obsol
  assert.deepEqual(runner.snapshot().current.players.map(p=>p.id),[202]);
  assert.equal(runner.snapshot().appendPending,false);
  assert.equal(rendered.length,2,'only latest results render');
+ const leaving=runner.load(1);
+ const departing=pending[4];
+ runner.leave();departing.finish(packet([{id:303}]));await leaving;
+ assert.equal(rendered.length,2,'cross-route late response does not render');
+ await runner.load(1);assert.equal(pending.length,5,'departed controller cannot issue new GET');
 });
 
 

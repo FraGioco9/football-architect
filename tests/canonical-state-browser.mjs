@@ -107,11 +107,11 @@ export async function verifyCanonicalStateBrowser(browser,engine){
     // unrelated quiet network activity on every route/refresh pair.
     await page.waitForFunction(({lang,theme})=>
      window.faWorldState?.get().world?.seasonNumber===2&&
-     document.querySelector('.fa-shell-date-full')?.textContent?.includes('20/56')&&
+     document.querySelector('.fc-shell-date-full')?.textContent?.includes('20/56')&&
      document.documentElement.lang===lang&&document.documentElement.dataset.theme===theme,
      {lang,theme});
     timing.sample('public-world-ready',timing.now()-readyStart);
-    const state=await page.evaluate(()=>({source:window.faWorldState.get().source,current:window.faWorldState.get().current,lang:document.documentElement.lang,theme:document.documentElement.dataset.theme,overflow:document.documentElement.scrollWidth>innerWidth+2,calendar:document.getElementById('app-nav-calendar')?.getAttribute('href'),progress:document.querySelector('.fa-shell-date-full')?.textContent}));
+    const state=await page.evaluate(()=>({source:window.faWorldState.get().source,current:window.faWorldState.get().current,lang:document.documentElement.lang,theme:document.documentElement.dataset.theme,overflow:document.documentElement.scrollWidth>innerWidth+2,calendar:document.getElementById('app-nav-calendar')?.getAttribute('href'),progress:document.querySelector('.fc-shell-date-full')?.textContent}));
     assert.equal(state.source,'authoritative',path);assert.deepEqual(state.current,{season:2,day:20});assert.ok(state.progress.includes('2')&&state.progress.includes('20/56'),path+' shared header progress');
     assert.equal(state.lang,lang);assert.equal(state.theme,theme);assert.equal(state.overflow,false,path+' overflow');
     assert.equal(new URL(state.calendar,origin).searchParams.has('season'),false,path+' global sidebar must follow the implicit current season');

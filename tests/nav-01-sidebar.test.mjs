@@ -41,7 +41,7 @@ test('PERF-API-657 Explore uses the canonical scoped directory projection withou
  assert.deepEqual(small.clubs.map(c=>fields.map(field=>c[field])),
   full.clubs.map(c=>fields.map(field=>c[field])),
   'full-name/accent-insensitive search, city filters, links and division tier semantics retain 320 canonical identities');
- assert.ok(directory.includes("fetch('/clubs/_shared/identity.json')"));
+ assert.ok(directory.includes("fetch('/clubs/_shared/identity.json',{signal})"));
  assert.ok(!directory.includes("fetch('/clubs/_shared/manifest.json')"));
  assert.ok(directory.includes("m?.projection!=='club-identity-v1'"),'reject malformed/unverified projections');
 });

@@ -87,6 +87,18 @@ test("HOME-01 has one global title and spacing system, with no page pretitle or 
   assert.doesNotMatch(css,/\.app-eyebrow|\.app-intro/);
 });
 
+test("NAV-PERSIST-01 all app pages share one fixed 18px top inset, including Club Detail", () => {
+  const sources=readdirSync(new URL("../assets/",import.meta.url),{withFileTypes:true})
+    .filter(entry=>entry.isFile()&&entry.name.endsWith(".css"));
+  const declarations=sources.flatMap(entry=>
+    [...read("assets/"+entry.name).matchAll(/--app-page-pad-top\s*:\s*([^;}]+)/g)]
+      .map(match=>({file:entry.name,value:match[1].trim()})));
+  assert.deepEqual(declarations,[{file:"app.css",value:"18px"}],
+    "page-local or breakpoint styles must never override the shared inset");
+  assert.match(css,/\.app-body\{[^}]*--app-page-pad-top:18px[;}]/);
+  assert.match(css,/\.app-main\{[^}]*padding:var\(--app-page-pad-top\) var\(--app-page-pad-inline\) var\(--app-page-pad-bottom\)/);
+});
+
 test("HOME-02 TOPBAR-B keeps the topbar above the shared inset scroll area", () => {
   assert.match(css,/\.fa-shell-topbar\{position:sticky;top:0;z-index:20;flex-shrink:0;/);
   assert.match(css,/\.fa-shell-sidebar\{[^}]*position:sticky;top:0;z-index:12/);
@@ -114,7 +126,7 @@ test("HOME-01 retains bottom Settings sidebar, a clean top bar, and old shell wi
     const bar = markup.split('<header class="fa-shell-topbar">')[1].split("</header>")[0];
     assert.doesNotMatch(bar,/language-control|site-language|language-trigger/);
     assert.match(bar,/class="fa-shell-club"/);
-    assert.match(bar,/class="fa-shell-time"/);
+    assert.match(bar,/class="fc-shell-time"/);
     assert.match(bar,/class="fa-shell-primary"/);
     assert.match(markup,/class="fa-shell-nav-group fa-shell-nav-secondary"/);
     assert.doesNotMatch(markup,/id="app-nav-general-title"/);
@@ -392,6 +404,54 @@ test("PAGE-DASH-01 prioritizes Match Centre, a compact world strip and calendar"
  for(const asset of ["dashboard-overview.mjs","dashboard-overview.css"])assert.match(guard,new RegExp(asset.replace(/\./g,"\\.")));
 });
 
+test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a late response",async()=>{
+ const source=read("assets/dashboard-overview.mjs")
+  .replace(/^import .*;\s*$/gm,"").replace(/^export /gm,"");
+ const observers=[],requests=[],subscribers=new Set();
+ const node=()=>Object.assign(new EventTarget(),{innerHTML:"skeleton",textContent:"",hidden:false,children:[],
+  setAttribute(){},append(...children){this.children.push(...children)},replaceChildren(...children){this.children=children}});
+ const makeRoot=()=>{
+  const nodes=new Map();
+  return {querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []}};
+ };
+ const world={generation:"fixture",revision:1,seasonNumber:1,day:13,phase:"active"};
+ let snapshot={worldStatus:"ready",world};
+ const win=Object.assign(new EventTarget(),{
+  faWorldState:{get:()=>snapshot,subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn)}},
+  faWorldClockAdapter:{validPublicWorld:()=>true},
+  faWorldCalendarModel:{createSeason:()=>({days:[{day:13,events:[{family:"national",round:1}]}]})}
+ });
+ const doc={documentElement:{lang:"en"},querySelector:()=>null,createElement:()=>node()};
+ const scope={document:doc,window:win,Event,AbortController,Intl,setTimeout,clearTimeout,
+  publicClubIdentityCatalog:()=>({clubs:[],clubCrests:{}}),
+  MutationObserver:class{constructor(fn){this.fn=fn;this.disconnected=false;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
+  fetch:(url,opts)=>new Promise(resolve=>requests.push({url,signal:opts.signal,resolve}))};
+ runInNewContext(source+"\nthis.mount=mountDashboard;",scope);
+ const first=makeRoot(),dispose=scope.mount(first);
+ try{
+  assert.equal(scope.mount(first),dispose);
+  assert.equal(subscribers.size,1);assert.equal(observers.length,1);assert.equal(requests.length,1);
+  const oldUpdate=[...subscribers][0],oldObserver=observers[0];
+  dispose();dispose();
+  assert.equal(requests[0].signal.aborted,true);
+  assert.equal(subscribers.size,0);assert.equal(oldObserver.disconnected,true);
+  const before=first.querySelector('[data-dash-note="world"]').textContent;
+  snapshot={worldStatus:"unavailable"};
+  oldUpdate(snapshot);oldObserver.fn();win.dispatchEvent(new Event("fa:world-invalidated"));
+  first.querySelector('[data-dash-retry]').dispatchEvent(new Event("click"));
+  requests[0].resolve({ok:true,json:async()=>({world:{...world,revision:0}})});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(first.querySelector('[data-dash-note="world"]').textContent,before);
+  assert.equal(requests.length,1);
+  snapshot={worldStatus:"ready",world};
+  const second=makeRoot(),disposeSecond=scope.mount(second);
+  try{
+   assert.equal(subscribers.size,1);assert.equal(observers.length,2);assert.equal(requests.length,2);
+  }finally{disposeSecond();requests[1]?.resolve({ok:false,status:503})}
+  assert.equal(subscribers.size,0);assert.equal(requests[1].signal.aborted,true);
+ }finally{dispose();for(const request of requests)request.resolve({ok:false,status:503})}
+});
+
 test("Shell clock handoff uses the canonical FC document global and never hydrates world state",()=>{
  const role=read("assets/role-navigation.js");
  assert.match(role,/window\.fcShellClockHint=clockHint/);
@@ -417,4 +477,20 @@ test("Shell clock handoff uses the canonical FC document global and never hydrat
   const rejected=make("fc:shell-clock-handoff:v1",invalid);
   assert.equal(rejected.window.fcShellClockHint,null);assert.equal(rejected.full.textContent,"—");assert.equal(rejected.data.size,0);
  }
+});
+
+test('SHELL-CLOCK-SEARCH-NAMESPACE: first-paint and hydrated controls agree on FC selectors',()=>{
+ const template=read('templates/app-page.html'),app=read('assets/app.js'),role=read('assets/role-navigation.js');
+ const css=read('assets/app.css'),sidebar=read('assets/sidebar-evolution.css');
+ for(const name of ['fc-shell-date-full','fc-shell-date-short','fc-shell-time','fc-shell-search']){
+  assert.ok(template.includes('class="'+name+'"'));
+  assert.ok(css.includes('.'+name));
+ }
+ for(const name of ['fc-shell-date-full','fc-shell-date-short']){
+  assert.ok(role.includes("."+name));
+  assert.ok(app.includes("."+name));
+ }
+ assert.ok(app.includes('.fc-shell-time'));
+ assert.ok(sidebar.includes('.fc-shell-time'));
+ for(const source of [template,app,role,css,sidebar])assert.doesNotMatch(source,/\bfa-shell-(?:date-full|date-short|time|search)\b/);
 });

@@ -3,7 +3,7 @@
  const doc=document, sidebar=doc.getElementById('shell-sidebar'), menu=doc.getElementById('shell-menu');
  if(!sidebar||!menu)return;
  const clockKey='fc:shell-clock-handoff:v1';
- const clockFull=doc.querySelector('.fa-shell-date-full'),clockShort=doc.querySelector('.fa-shell-date-short');
+ const clockFull=doc.querySelector('.fc-shell-date-full'),clockShort=doc.querySelector('.fc-shell-date-short');
  clockFull?.removeAttribute('data-app-i18n');
  let clockHint=null;
  try{

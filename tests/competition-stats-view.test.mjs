@@ -175,7 +175,10 @@ test('STATS-LIFECYCLE: mount is idempotent, keyboard changes subviews, revisions
  const empty={...c,revision:3,selectedSeason:2,seasonData:null};mounted.update(empty);
  assert.equal(byClass(r,'fc-dev-stats-dialog').length,0);assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
  mounted.update({...c,revision:2});assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
- mounted.destroy();assert.equal(r.panel.children.length,0);
+ const oldTab=buttons(r)[1];mounted.destroy();assert.equal(r.panel.children.length,0);
+ const fresh=r.api.mount(r.panel,c),before=r.panel.dataset.fcStatsSelectedView;
+ oldTab.emit('click');oldTab.emit('keydown',{key:'ArrowRight'});assert.equal(r.panel.dataset.fcStatsSelectedView,before);
+ assert.equal(mounted.update(c),false);fresh.destroy();
 });
 test('STATS-VALIDATION: escaped names and malformed or foreign team records never manufacture rankings',()=>{
  const r=fixture();assert.equal(typeof r.api?.mount,'function');const c=supplied('int-1',24);
@@ -341,12 +344,12 @@ test('COMP-STATS-643: player rows have no hover titles; metric-sized skeletons r
  assert.equal((markup.match(/class="fc-dev-stats-player-label"/g)||[]).length,40,'five player identities per card');
  assert.equal((markup.match(/class="fc-dev-stats-club-link"/g)||[]).length,40,'club label keeps its own second row');
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-leader-card:not\(\.fc-dev-stats-team-card\):nth-child\(1\)\{--fa-stats-skeleton-value-width:8\.5ch\}/);
- assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-leader-card:not\(\.fc-dev-stats-team-card\):nth-child\(6\)\{--fa-stats-skeleton-value-width:7\.5ch\}/);
- assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-player-label \.fc-dev-stats-team-name\{[^}]*width:min\(var\(--fa-stats-skeleton-player-name\),100%\);height:1\.3em/);
- assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-player-label \.fc-dev-stats-club-link\{[^}]*width:min\(var\(--fa-stats-skeleton-club-name\),100%\);height:1\.3em/);
- assert.deepEqual([...css.matchAll(/--fa-stats-skeleton-club-name:(\d+)ch/g)].map(match=>Number(match[1])),[11,15,13,9,14],'club skeleton widths vary deterministically by rank');
- assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-team-card \.fc-dev-stats-team-name\{width:min\(var\(--fa-stats-skeleton-club-name\),100%\)\}/,'Teams and Players share the club-width pattern');
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-leader-card:not\(\.fc-dev-stats-team-card\):nth-child\(1\)\{--fc-stats-skeleton-value-width:8\.5ch\}/);
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-leader-card:not\(\.fc-dev-stats-team-card\):nth-child\(6\)\{--fc-stats-skeleton-value-width:7\.5ch\}/);
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-player-label \.fc-dev-stats-team-name\{[^}]*width:min\(var\(--fc-stats-skeleton-player-name\),100%\);height:1\.3em/);
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-player-label \.fc-dev-stats-club-link\{[^}]*width:min\(var\(--fc-stats-skeleton-club-name\),100%\);height:1\.3em/);
+ assert.deepEqual([...css.matchAll(/--fc-stats-skeleton-club-name:(\d+)ch/g)].map(match=>Number(match[1])),[11,15,13,9,14],'club skeleton widths vary deterministically by rank');
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-team-card \.fc-dev-stats-team-name\{width:min\(var\(--fc-stats-skeleton-club-name\),100%\)\}/,'Teams and Players share the club-width pattern');
 });
 
 test('COMP-STATS: rating and GK clean sheets show appearances while missing metrics stay unavailable',()=>{
@@ -612,4 +615,15 @@ test('STATS-HISTORY-SHARED-NAMESPACE: portrait, selection and row height remain 
  assert.ok(skeletons.includes('panel.dataset.fcStatsSelectedView=value'));
  assert.match(css,/--fc-stats-row-height:60px/);
  assert.match(css,/--fc-stats-row-height:52px/);
+});
+
+test('SHELL-STATS-TOKENS: canonical CSS properties preserve theme and reserved skeleton dimensions',()=>{
+ const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
+ assert.match(css,/--fc-shell-border:#294a49;--fc-shell-accent:#64cba9/);
+ assert.match(css,/html\[data-theme="light"\] \.app-body\{--fc-shell-border:#D4E0DA;--fc-shell-accent:#17664E\}/);
+ for(const path of ['app','club-page','matches-directory','player-detail']){
+  const source=readFileSync(new URL('../assets/'+path+'.css',import.meta.url),'utf8');
+  assert.doesNotMatch(source,/--fa-(?:shell-(?:border|accent)|stats-skeleton-(?:value-width|player-name|club-name))/);
+  assert.match(source,/var\(--fc-shell-accent\)/);
+ }
 });

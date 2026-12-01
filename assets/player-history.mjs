@@ -102,7 +102,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
  const rows=host.querySelector('[data-player-contract-rows]'),note=host.querySelector('[data-player-contract-note]');
  const headings=[...host.querySelectorAll('[data-player-contract-heading]')];
  if(!rows||!note||headings.length!==4)throw TypeError('Missing contract History structure');
- let state='loading',model=null,reading=null;
+ let state='loading',model=null,reading=null,disposed=false;
  const words=()=>historyWords[locale()]||historyWords.en;
  function clubLink(key){
   const match=clubPattern.exec(key);
@@ -113,6 +113,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   return link;
  }
  function render(){
+  if(disposed)return;
   const w=words();
   headings.forEach((node,i)=>{node.textContent=w.contractHead[i]});
   host.setAttribute('aria-busy',String(state==='loading'));
@@ -147,13 +148,15 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   rows.replaceChildren(...output);note.textContent='';note.hidden=true;
  }
  function load(){
+  if(disposed)return Promise.resolve();
   if(state==='ready'||reading)return reading||Promise.resolve();
   render();
-  reading=Promise.resolve().then(()=>fetchContracts(id)).then(payload=>{
+  reading=Promise.resolve().then(()=>disposed?null:fetchContracts(id)).then(payload=>{
+   if(disposed)return;
    if(payload.playerId!==id)throw TypeError('Mismatched contract identity');
    model=projectPlayerSignedContracts(payload);state='ready';render();
-  }).catch(()=>{state='error';render();}).finally(()=>{reading=null;});
+  }).catch(()=>{if(!disposed){state='error';render();}}).finally(()=>{reading=null;});
   return reading;
  }
- return {render,load};
+ return {render,load,dispose(){disposed=true;model=null;}};
 }

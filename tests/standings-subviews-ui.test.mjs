@@ -44,12 +44,12 @@ test('all supported languages have the six view labels and accessible group name
 });
 test('standings subview switch is in-memory, route-preserving and handles history',()=>{
  const start=controller.indexOf('const setSubview=next=>');
- const end=controller.indexOf("window.addEventListener('fa:competition-context-change',refresh);",start);
+ const end=controller.indexOf("on(window,'fa:competition-context-change',refresh);",start);
  const navigation=controller.slice(start,end);
  assert.ok(start>0&&end>start);
  assert.match(navigation,/history\.pushState/);
  assert.match(navigation,/url\.searchParams\.set\('table',next\)/);
- assert.match(navigation,/window\.addEventListener\('popstate'/);
+ assert.match(navigation,/on\(window,'popstate'/);
  assert.doesNotMatch(navigation,/fetch\(|\.load\(/);
  assert.match(controller,/projectStandings\?\.\(rows,data\.fixtures,definition,activeStandingsSubview\)/);
  assert.ok(controller.includes('projected.some(row=>row.played>0)'),
@@ -73,10 +73,10 @@ test('Standings mobile subview fades track both scroll edges and responsive over
  assert.match(css,/\.app-standings-subviews\{--app-tabs-fade-left:0px;--app-tabs-fade-right:16px/);
  assert.match(css,/\.app-standings-subviews\[data-can-scroll-left="true"\]\{--app-tabs-fade-left:16px\}/);
  assert.match(css,/\.app-standings-subviews\[data-can-scroll-right="false"\]\{--app-tabs-fade-right:0px\}/);
- assert.match(controller,/subviewStrip\?\.addEventListener\('scroll',syncSubviewEdges,\{passive:true\}\)/);
- assert.match(controller,/window\.addEventListener\('resize',syncSubviewEdges,\{passive:true\}\)/);
- assert.match(controller,/window\.addEventListener\('pageshow',syncSubviewEdges\)/);
- assert.match(controller,/new ResizeObserver\(syncSubviewEdges\)\.observe\(subviewStrip\)/);
+ assert.match(controller,/on\(subviewStrip,'scroll',syncSubviewEdges,\{passive:true\}\)/);
+ assert.match(controller,/on\(window,'resize',syncSubviewEdges,\{passive:true\}\)/);
+ assert.match(controller,/on\(window,'pageshow',syncSubviewEdges\)/);
+ assert.match(controller,/observe\(ResizeObserver,syncSubviewEdges,subviewStrip\)/);
  assert.match(controller,/syncSubviews=\(\)=>\{[\s\S]*?syncSubviewEdges\(\);\n    \};/);
  const source=controller.match(/const syncSubviewEdges=\(\)=>\{([\s\S]*?)\n    \};/);
  assert.ok(source,'edge sync routine remains available');
