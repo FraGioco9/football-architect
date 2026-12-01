@@ -46,15 +46,17 @@ export async function prepareCompetitionDetail(competitionId,{win=window,fetchIm
  const definition=model.competitionById(manifest,competitionId);
  if(!definition||definition.id!==competitionId)throw Error('Unknown competition');
  const config=buildFixturesShellConfig(definition,win.faCompetitionRules,win.faCompetitionRulesView,win.faWorldCalendarModel);
+ // Prepare mount entrypoints before the atomic shell commit. These libraries
+ // are inert outside their existing cold page, and already loaded on a
+ // competition route. No controller is mounted against fetched HTML.
+ for(const name of ['standings-loading.js','competition-page.js','rewards-ui.mjs'])await loadCompetitionDetailDependency(name,win);
  return Object.freeze({id:definition.id,divisionId:definition.category==='domestic'?definition.id:null,config});
 }
-export async function mountPreparedCompetitionDetail(host,prepared,{win=window}={}){
- if(!host||!prepared)return null;
+export function mountPreparedCompetitionDetail(host,prepared,{win=window}={}){
+ if(!host||!prepared||!host.isConnected||typeof win.faMountCompetitionPage!=='function'||typeof win.faMountStandingsLoading!=='function'||typeof win.faMountCompetitionRewards!=='function')return null;
  const first=mountCompetitionFirstPaint(host,prepared.config);if(typeof first!=='function')return null;
  let handle;
  try{
-  for(const name of ['standings-loading.js','competition-page.js','rewards-ui.mjs'])await loadCompetitionDetailDependency(name,win);
-  if(!host.isConnected){first();return null;}
   handle=win.faMountCompetitionPage({host,warm:true,sourceUrl:new URL('./competition-page.js',import.meta.url).href,
    competitionId:prepared.id,divisionId:prepared.divisionId,loadDependency:name=>loadCompetitionDetailDependency(name,win)});
   if(!handle){first();return null;}

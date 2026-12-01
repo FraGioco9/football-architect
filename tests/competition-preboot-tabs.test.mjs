@@ -128,3 +128,10 @@ test('NAV-PERSIST-01 trusted competition dependency registry rejects arbitrary s
  await assert.rejects(loadCompetitionDetailDependency('app.js',{}),/Persistent shell unavailable/);
  await assert.rejects(loadCompetitionDetailDependency('https://example.test/script.js',shell),/Unapproved competition dependency/);
 });
+
+test('NAV-PERSIST-01 prepared competition mount is synchronous for atomic navigation commit',async()=>{
+ const {mountPreparedCompetitionDetail}=await import('../assets/competition-detail-dependencies.mjs');
+ assert.notEqual(mountPreparedCompetitionDetail.constructor.name,'AsyncFunction');
+ assert.equal(mountPreparedCompetitionDetail(null,null,{win:{}}),null);
+ assert.equal(mountPreparedCompetitionDetail({isConnected:false},{},{win:{}}),null);
+});

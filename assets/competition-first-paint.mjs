@@ -286,13 +286,15 @@ export function mountCompetitionFirstPaint(host,config){
  bar.dataset.canScrollRight=String(maximum>1&&bar.scrollLeft<maximum-1);
  // Only canonical configuration and trusted functions; no downloaded script.
  fixturesShellBootstrap(config,resolveFixtureSelection);
- const fixtureShell=window.faFixturesShell;
+ const rawFixtureShell=window.faFixturesShell;
  // History shell depends on DEV progress and must match the cold layout.
  viewSkeletonFirstPaint('history');viewSkeletonFirstPaint('awards');
  // Stats preboot is bound locally so disposal can fence detached buttons.
  const stats=host.querySelector('#competition-panel-stats');
  let disposed=false;
  const active=()=>!disposed&&host.isConnected!==false&&route.exec(location.pathname)?.[1]===selected.id;
+ const fixtureShell=rawFixtureShell&&{select(value){if(active())rawFixtureShell.select(value);}};
+ if(fixtureShell)window.faFixturesShell=fixtureShell;
  const selectStats=(value,focus)=>{
   if(!active()||!['overview','teams','players'].includes(value)||!stats)return;
   stats.dataset.faStatsSelectedView=value;
