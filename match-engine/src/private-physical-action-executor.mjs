@@ -100,6 +100,34 @@ export function nativeGroundPassContactDirectionAllowed({choice,contact,ballPosi
  const cross=Math.abs(x*dy-y*dx)/length;
  return ahead<=0||cross>=ballRadiusM;
 }
+// #900: an upward launch can still press into the side of its contacting
+// shoe. Evaluate the calibrated outgoing 3D velocity against the current
+// real solver manifold, oriented toward the shoe by measured geometry.
+// A separating launch (including over the top of a shoe) stays eligible.
+// Missing or ambiguous manifold orientation is not a predicted collision.
+export function nativeLoftedPassContactDirectionAllowed({choice,contact,solver,ballPosition,ballVelocity,ballMassKg,calibration}={}){
+ if(choice?.action!=='pass'||choice.passTarget?.deliveryProfile!=='lofted'||
+    contact?.nativePairedFeet===undefined)return true;
+ if(!hasExclusiveNativeShoeStart(contact,choice.playerId))return false;
+ if(solver?.tick!==contact.tick||!Array.isArray(solver.pairs)||!calibration)return true;
+ const shoe=contact.nativePairedFeet[choice.playerId].exclusiveFootPosition;
+ const j=calibration.impulseNs;
+ if(![shoe?.x,shoe?.y,shoe?.z,ballPosition?.x,ballPosition?.y,ballPosition?.z,
+    ballVelocity?.x,ballVelocity?.y,ballVelocity?.z,j?.x,j?.y,j?.z,ballMassKg].every(Number.isFinite)||
+    ballMassKg<=0)return false;
+ const delta={x:shoe.x-ballPosition.x,y:shoe.y-ballPosition.y,z:shoe.z-ballPosition.z};
+ const v={x:ballVelocity.x+j.x/ballMassKg,y:ballVelocity.y+j.y/ballMassKg,z:ballVelocity.z+j.z/ballMassKg};
+ const pair=solver.pairs.find(p=>p.id===choice.playerId&&p.beganThisTick&&p.collisionActive);
+ for(const m of pair?.manifolds??[]){
+  const n=m.normalWorld;
+  if(m.geometricContacts<=0||m.solverContacts<=0||![n?.x,n?.y,n?.z].every(Number.isFinite))continue;
+  const toward=n.x*delta.x+n.y*delta.y+n.z*delta.z;
+  if(Math.abs(toward)<=1e-8)continue;
+  const inward=Math.sign(toward)*(n.x*v.x+n.y*v.y+n.z*v.z);
+  if(inward>1e-6)return false;
+ }
+ return true;
+}
 export const PRIVATE_PHYSICAL_ACTION_EXECUTOR_VERSION=
  'me-action-foundation-real-shoe-impulse-v1';
 
@@ -509,7 +537,12 @@ export function createPrivatePhysicalActionExecutor({
    !nativeOpenCarrySpacingAllowed({choice:originalChoice,lastCarry:lastSharedCarry,lastActionTick,tick:nextTick});
   const passContactDirectionRejected=!nativeGroundPassContactDirectionAllowed({
    choice:originalChoice,contact,ballPosition:ballBody.translation(),ballRadiusM});
-  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected||passContactDirectionRejected?null:originalChoice;
+  const proposedLoftedCalibration=originalChoice?.action==='pass'&&originalChoice.passTarget?.deliveryProfile==='lofted'?
+   calculateNativeLoftedPassImpulse({origin:ballBody.translation(),velocity:ballBody.linvel(),target:originalChoice.passTarget,massKg:ballBody.mass()}):null;
+  const loftedContactDirectionRejected=!nativeLoftedPassContactDirectionAllowed({
+   choice:originalChoice,contact,solver:proposedLoftedCalibration?shoeBridge.solver?.():null,
+   ballPosition:ballBody.translation(),ballVelocity:ballBody.linvel(),ballMassKg:ballBody.mass(),calibration:proposedLoftedCalibration});
+  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected||passContactDirectionRejected||loftedContactDirectionRejected?null:originalChoice;
   // The *existing* uniform policy and Rapier exclusive shoe START remain
   // the only action authority. Native phase calibration can adjust that
   // action's impulse or decline it, never generate an extra contact/action.
@@ -547,7 +580,8 @@ export function createPrivatePhysicalActionExecutor({
     fundamentalRejected?'native-fundamental-not-permitted':restrictionRejected?(restriction.action==='pass'?'isolated-pass-one-original-ground-pass-only':
      restriction.action==='cross'?'isolated-cross-one-original-lofted-cross-only':'isolated-shot-one-original-shot-only'):
     carrySpacingRejected?'native-open-carry-shared-spacing':
-     passContactDirectionRejected?'native-ground-pass-ray-through-contact-shoe':nativeTune?.impulseNs===null?
+     passContactDirectionRejected?'native-ground-pass-ray-through-contact-shoe':
+     loftedContactDirectionRejected?'native-lofted-pass-launch-into-contact-manifold':nativeTune?.impulseNs===null?
      'native-shoe-contact-no-extra-ball-impulse-needed':
     (gates.firstFailedGate??'not-selected-after-input-gates')
   });
@@ -560,7 +594,7 @@ export function createPrivatePhysicalActionExecutor({
    // Use a simple continuous distance-based boost, bounded even outside
    // the three staged distances. Direction, native START, ground/ball
    // properties and simulation clock are unchanged. This is provisional.
-   const loftedCalibration=chosen.action==='pass'&&chosen.passTarget?.deliveryProfile==='lofted'?calculateNativeLoftedPassImpulse({origin:ballBody.translation(),velocity:ballBody.linvel(),target:chosen.passTarget,massKg:ballBody.mass()}):null;
+   const loftedCalibration=chosen.action==='pass'&&chosen.passTarget?.deliveryProfile==='lofted'?proposedLoftedCalibration:null;
    if(chosen.passTarget?.deliveryProfile==='lofted'&&!loftedCalibration)throw new Error('Lofted pass outside bounded physical launch envelope');
    const passCalibration=sharedDynamics&&chosen.action==='pass'&&chosen.passTarget&&!loftedCalibration?Object.freeze({
     source:'isolated-ground-pass-distance-candidate-v3',
