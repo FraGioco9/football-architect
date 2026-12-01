@@ -8,7 +8,7 @@ import {repositoryRoot,stagePublicArtifact,assertPublicArtifact} from "../tools/
 import {stageProtectedDebugArtifact,assertProtectedDebugArtifact} from "../tools/dev-preview-artifact.mjs";
 
 test("DEV-PREVIEW-02C: public isolation, deterministic manifest and tamper rejection", () => {
- const temp=mkdtempSync(join(tmpdir(),"fa-02c-"));
+ const temp=mkdtempSync(join(tmpdir(),"fc-02c-"));
  const pub=join(temp,"public"),debug=join(temp,"debug"),debug2=join(temp,"debug2");
  try {
   const publicFiles=stagePublicArtifact(repositoryRoot,pub);

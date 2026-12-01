@@ -9,7 +9,7 @@ import {repositoryRoot,stagePublicArtifact,assertPublicArtifact} from "../tools/
 import {stageProtectedDebugArtifact,assertProtectedDebugArtifact} from "../tools/dev-preview-artifact.mjs";
 
 function sandbox(fn) {
- const root=mkdtempSync(join(tmpdir(),"fa-02d-"));
+ const root=mkdtempSync(join(tmpdir(),"fc-02d-"));
  try {fn(root);} finally {rmSync(root,{recursive:true,force:true});}
 }
 test("02D: public artifact rejects injected DEV-only content and extra files",()=>{

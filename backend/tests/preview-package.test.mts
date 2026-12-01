@@ -15,7 +15,7 @@ test('Preview target rejects Production/arbitrary origins, local UUIDs and incom
  for(const extra of [{origin:'https://preview.football-architect.workers.dev.evil.invalid'},{origin:'https://production.example.com'},{origin:target.origin+'/'},{origin:'http://football-architect-preview.example.workers.dev'},{origin:'https://user:pass@football-architect-preview.example.workers.dev'},{databaseId:'00000000-0000-4000-8000-000000000001'},{accountId:'bad'},{sourceSha:'HEAD'}])assert.throws(()=>validatePreviewTarget({...target,sourceSha:'a'.repeat(40),...extra}));
 });
 test('offline exact-snapshot preparation compiles a standalone guarded package and detects tampering',{timeout:90000},async()=>{
- const temp=await mkdtemp(join(tmpdir(),'fa-preview-package-')),source=join(temp,'source'),output=join(temp,'package');
+ const temp=await mkdtemp(join(tmpdir(),'fc-preview-package-')),source=join(temp,'source'),output=join(temp,'package');
  const git=(...args:string[])=>execFileSync('git',args,{cwd:source,encoding:'utf8',stdio:['ignore','pipe','pipe']});
  try{
   await mkdir(source);const archive=join(temp,'source.tar');execFileSync('git',['archive','HEAD','--format=tar','--output',archive],{cwd:repository});execFileSync('tar',['-xf',archive,'-C',source]);
@@ -54,7 +54,7 @@ test('offline exact-snapshot preparation compiles a standalone guarded package a
 });
 
 test('package verification rejects a self-consistent hash list with a Production config',async()=>{
- const output=await mkdtemp(join(tmpdir(),'fa-preview-policy-'));
+ const output=await mkdtemp(join(tmpdir(),'fc-preview-policy-'));
  try{
   const contents=JSON.stringify({vars:{PLAYER_MODE:'production'}});await writeFile(join(output,'wrangler.json'),contents);
   await writeFile(join(output,'manifest.json'),JSON.stringify({schemaVersion:1,sourceSha:'a'.repeat(40),sourceTree:'b'.repeat(40),pool:'dev-preview',origin:target.origin,target:{accountId:target.accountId,databaseId:target.databaseId},publicationAuthorized:false,files:[{path:'wrangler.json',sha256:createHash('sha256').update(contents).digest('hex'),bytes:Buffer.byteLength(contents)}]}));
