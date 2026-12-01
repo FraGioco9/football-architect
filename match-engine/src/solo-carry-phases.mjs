@@ -250,11 +250,13 @@ export function nearestNativeCarryOpponent(player,ball,activePlayers){
 // Deliberate acquisition of a reachable loose ground ball is a carry
 // movement intent, not an awarded possession or permission to kick.
 // Use the same live open-space geometry for every participant count.
-export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false,previousCycle=null}={}){
+export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false,previousCycle=null,carryIntent=null}={}){
+ const requested=validateCarryMovementIntent(carryIntent);
  // A previously witnessed open-space cycle may need to recover a rolling
  // ball after control is temporarily loose. This authorizes movement only.
  const continuing=Number.isSafeInteger(previousCycle?.witnessTick)&&
-  ['release','roll','intercept','strike'].includes(previousCycle.stage);
+  (['release','roll','intercept','strike'].includes(previousCycle.stage)||
+   !!requested&&previousCycle.stage==='acquire');
  if(!carryAllowed||control?.kind!=='loose'||control.delivery||control.keeperHold||
     player?.role==='goalkeeper'||!['home','away'].includes(player?.team)||
     ![player?.x,player?.y,ball?.x,ball?.y,ball?.z,velocity?.x,velocity?.y,velocity?.z].every(Number.isFinite)||
@@ -266,6 +268,12 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
  if(shotAllowed&&inNativeGroundShotRange(ball,player.team,attackPolarity))return false;
  const dir=attackDirection(player.team,attackPolarity),ahead=(ball.x-player.x)*dir,lateral=ball.y-player.y;
  const gap=Math.hypot(ahead,lateral);
+ // Explicit stop/turn may legitimately put the sphere beside or behind
+ // the original goalward line. Keep the existing bounded loose-ball
+ // approach envelope, not the legacy goalward-only alignment predicate.
+ // This is movement eligibility only: the cycle and native shoe executor
+ // still decide the real strike. Outside reach, ordinary pursuit wins.
+ if(requested)return gap<=(continuing?1.35:.90);
  // A slow ball alongside or underneath the runner is a recovery
  // problem, not a reason to run through it. Keep the open carry
  // controller in charge of reacquisition when there is no shot priority.

@@ -702,3 +702,32 @@ test('#893 pace transitions preserve actual rolling witness without synthesizing
   }
  }
 });
+
+test('#893 explicit loose-ball reacquisition preserves bounded mirrored turn and stop requests',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const player={team,role:'forward',x:0,y:0};
+  const turn={phase:'control',heading:{x:0,y:dir},stop:false};
+  const stop={phase:'moderate',heading:{x:dir,y:0},stop:true};
+  const args={player,ball:{x:-dir*.5,y:dir*.65,z:.11},velocity:{x:0,y:dir*1.5,z:0},
+   control:{kind:'loose'},carryAllowed:true};
+  assert.equal(nativeLooseBallCarryIntent(args),false,'legacy goalward path unchanged');
+  for(const carryIntent of [turn,stop]){
+   const explicit={...args,carryIntent};
+   assert.equal(nativeLooseBallCarryIntent(explicit),true);
+   const farther={...explicit,ball:{x:0,y:dir*1.2,z:.11}};
+   assert.equal(nativeLooseBallCarryIntent(farther),false,'unwitnessed reach unchanged');
+   const witnessed={...farther,previousCycle:{phase:'control',stage:'acquire',witnessTick:17}};
+   assert.equal(nativeLooseBallCarryIntent(witnessed),true);
+   assert.equal(nativeLooseBallCarryIntent({...witnessed,carryIntent:null}),false,'legacy acquire is unchanged');
+   for(const changed of [
+    {ball:{...farther.ball,y:dir*1.36}},{ball:{...farther.ball,z:.5}},
+    {velocity:{x:0,y:dir*7.3,z:0}},{velocity:{x:0,y:0,z:1}},
+    {control:{kind:'loose',delivery:{}}},{control:{kind:'loose',keeperHold:{}}},
+    {control:{kind:'controlled'}},{carryAllowed:false},{opponent:{x:0,y:dir*1.2}}
+   ])assert.equal(nativeLooseBallCarryIntent({...witnessed,...changed}),false);
+   assert.equal(nativeLooseBallCarryIntent({...explicit,player:{...player,x:dir*40},
+    ball:{x:dir*40,y:dir*.5,z:.11},shotAllowed:true}),false);
+  }
+ }
+});
