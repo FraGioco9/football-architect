@@ -15,11 +15,33 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
  validateFootContactFrame} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
-import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,nativeWidenedReceivingSupport,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
+import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,nativeWidenedReceivingSupport,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativePassShoeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence,FOOT_SOLVER_EVIDENCE_VERSION}
  from '../src/player-foot-contact-solver.mjs';
+
+test('#900 post-pass shoe recovery removes only a closing inward step, mirrored and bounded',()=>{
+ for(const sign of [1,-1]){
+  const facingRad=sign===1?0:Math.PI;
+  const previous={x:sign*0.2,y:0,facingRad};
+  const from=footProxyTransform(previous);
+  const ball={position:{x:from.x-sign*.23,y:0,z:.11},velocity:{x:sign*-1,y:0,z:0}};
+  const closing={...previous,x:previous.x-sign*.09,y:.025};
+  const recovered=nativePassShoeRecoveryTarget(closing,previous,ball);
+  const after=footProxyTransform(recovered);
+  assert.ok(Math.abs(after.x-from.x)<1e-10);
+  assert.ok(Math.abs(after.y-from.y-.025)<1e-10);
+  assert.ok(Math.hypot(after.x-from.x,after.y-from.y)<=7/60);
+  assert.equal(recovered.facingRad,facingRad);
+  assert.ok(Object.isFrozen(recovered));
+  const away={...previous,x:previous.x+sign*.09};
+  assert.equal(nativePassShoeRecoveryTarget(away,previous,ball),away);
+  assert.equal(nativePassShoeRecoveryTarget(closing,previous,{...ball,velocity:{x:sign*-12,y:0,z:0}}),closing);
+  assert.equal(nativePassShoeRecoveryTarget(closing,previous,null),closing);
+  assert.equal(nativePassShoeRecoveryTarget(closing,previous,{...ball,position:from}),closing);
+ }
+});
 
 const ordered=items=>Object.freeze(INITIAL_PLAYERS.filter(p=>
  items.has(p.id)).map(p=>p.id));
