@@ -14,7 +14,7 @@ import {it1Demo} from "./fixtures/it-1-demo.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const source=read("assets/competition-page.js");
 // The hook exists only in this Node VM, never in the browser-served code.
-const marker="  start().catch(()=>{fail();publishSeasonReadState('unavailable');}).finally(()=>window.faStandingsLoading?.set(\'bootstrap\',false));";
+const marker="  const handle={dispose,ready:null};";
 assert.equal(source.split(marker).length,2);
 const demoSource=source.replace(marker,
   "  window.__faFixtureHooks = { createStandingsRow, attachFormTooltips };\n"+marker);
@@ -837,4 +837,23 @@ test('SEASON-0 rollback: enabled DEV world transitions without optional faDevSea
  assert.equal(api.setDebugSeason(1),true,'DEV Season 1 can be reactivated');
  assert.equal(desktop.children.length,16,'DEV Season 1 can remount its provisional identities');
  assert.equal(mobile.children.length,16);
+});
+
+test('NAV-PERSIST-01 Competition page lifetime fences detached callbacks and releases resources in reverse order',()=>{
+ const begin=source.indexOf('  function createCompetitionPageLifetime('),end=source.indexOf('  window.faMountCompetitionPage=',begin);
+ const create=runInNewContext(source.slice(begin,end)+';createCompetitionPageLifetime',{console});
+ let current=true,seen=[],callback,observed;
+ const target={addEventListener(type,fn){callback=fn;},removeEventListener(type,fn){assert.equal(fn,callback);seen.push('listener removed')}};
+ class Observer{constructor(fn){observed=fn}observe(){}disconnect(){seen.push('observer disconnected')}}
+ const life=create(()=>current);
+ const release=life.add(()=>seen.push('released callback must not run'));release();
+ life.on(target,'event',()=>seen.push('event'));
+ life.observe(Observer,()=>seen.push('observer'),target);
+ life.add(()=>seen.push('provider disposed'));
+ callback();observed();assert.deepEqual(seen,['event','observer']);
+ current=false;callback();observed();assert.deepEqual(seen,['event','observer']);
+ life.dispose();life.dispose();assert.equal(life.active(),false);
+ assert.deepEqual(seen,['event','observer','provider disposed','observer disconnected','listener removed']);
+ current=true;callback();observed();assert.equal(seen.length,5);
+ const fresh=create(()=>current);fresh.on(target,'event',()=>seen.push('fresh'));callback();assert.equal(seen.at(-1),'fresh');fresh.dispose();
 });

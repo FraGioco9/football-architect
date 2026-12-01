@@ -205,7 +205,7 @@ test('QA-05 History shell stays painted when global bootstrap drops before its o
 test('QA-05 History providers publish completion only after content and DEV cleanup preserves the nested skeleton',()=>{
  const publicSource=read('assets/competition-page.js');
  const dev=read('tools/dev-standings-preview-client.mjs');
- assert.match(publicSource,/const applySeasonReadState=state=>\{publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
+ assert.match(publicSource,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
  assert.doesNotMatch(publicSource,/const applySeasonReadState=state=>\{[^}]*faHistorySetReady/,'public season loader cannot release or reset History independent loading');
  assert.doesNotMatch(publicSource,/faHistorySetReady\?\.\(state!=='loading'\)/,'History readiness belongs to its own historical data request');
  assert.match(dev,/panel\.append\(root\);window\.faSyncHistoryRecords\?\.\(\);window\.faAppRenderLanguage\?\.\(\);\s*window\.faHistorySetReady\?\.\(true\)/);
@@ -276,7 +276,7 @@ test('STANDINGS-FORM-TOOLTIP: published hover exit animates, re-hover cancels, m
    getElementById:id=>id==='competition-panel-standings'?host:
     id==='app-standings-compact-list'?list:null
   };
-  const bind=runInNewContext(bindSource,{document,window});
+  const bind=runInNewContext(bindSource,{document,window,on:(target,type,fn,options)=>target?.addEventListener(type,fn,options),cleanup:()=>{}});
   const tips=bind();
   tips.sync(new Map([['verified',{
    fixture:{homeGoals:2,awayGoals:1,round:4,kickoff:null},
