@@ -74,16 +74,33 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    r.status()===(authorized?200:401),{timeout:15000});
   const ready=async()=>page.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready',
    null,{timeout:15000});
+  // Use the common header/content origin, not glyph bounds: crest-bearing
+  // detail headers retain their approved internal alignment.
+  const assertPageInset=async label=>{
+   const layout=await page.locator('#main-content').evaluate(main=>{
+    const style=getComputedStyle(main),pane=main.closest('.fa-shell-content-scroll');
+    const topbar=document.querySelector('.fa-shell-topbar');
+    return {padding:parseFloat(style.paddingTop),token:style.getPropertyValue('--app-page-pad-top').trim(),
+     origin:main.getBoundingClientRect().top+pane.scrollTop-pane.getBoundingClientRect().top-pane.clientTop,
+     shellGap:pane.getBoundingClientRect().top-topbar.getBoundingClientRect().bottom};
+   });
+   assert.equal(layout.token,'18px',label+' global top inset token');
+   assert.equal(layout.padding,18,label+' actual main top padding');
+   assert.ok(Math.abs(layout.origin)<1,label+' main starts at scroll pane origin: '+JSON.stringify(layout));
+   assert.ok(Math.abs(layout.shellGap)<1,label+' no extra topbar gap: '+JSON.stringify(layout));
+  };
   const document=async(path,name,permissionExpected)=>{
    stage=name;
    const pendingWorld=waitWorld();
    const pendingPermission=permissionExpected?waitPermission():null;
    const response=await page.goto(origin+path,{waitUntil:'domcontentloaded',timeout:30000});
    assert.equal(response?.status(),200,name+' document');
+   await assertPageInset(name+' initial document');
    await pendingWorld;
    if(pendingPermission)await pendingPermission;
    await ready();
    await page.waitForTimeout(130);
+   await assertPageInset(name+' hydrated');
    assert.equal(count(name,'/api/world'),1,name+' world read');
    assert.equal(count(name,'/api/player/permissions'),permissionExpected?1:0,name+' permission read');
    const previews=requests.filter(r=>r.stage===name&&r.path==='/api/matches');
@@ -171,6 +188,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     }else{
       assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     }
+    await assertPageInset(path+' committed');
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
    };

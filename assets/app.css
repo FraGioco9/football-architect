@@ -9,7 +9,7 @@
 html[data-theme="light"]{--fa-crest-shield-fill:#789688}
 /* HOME-01: historical UX-SHELL proportions, adapted to the Graphite & Petrol site. */
 html:has(>body.app-body){overflow:hidden;scrollbar-gutter:auto}
-.app-body{height:100vh;height:100svh;height:100dvh;overflow:hidden;--fa-shell-border:#294a49;--fa-shell-accent:#64cba9;--app-page-pad-inline:clamp(16px,2vw,28px);--app-page-pad-top:clamp(16px,2vw,28px);--app-page-pad-bottom:40px;--app-page-section-gap:28px;--app-page-title-size:clamp(28px,3vw,40px);min-width:0}
+.app-body{height:100vh;height:100svh;height:100dvh;overflow:hidden;--fa-shell-border:#294a49;--fa-shell-accent:#64cba9;--app-page-pad-inline:clamp(16px,2vw,28px);--app-page-pad-top:18px;--app-page-pad-bottom:40px;--app-page-section-gap:28px;--app-page-title-size:clamp(28px,3vw,40px);min-width:0}
 .app-body a{color:inherit;text-decoration:none}
 .fa-career-shell{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:0;height:100vh;height:100svh;height:100dvh;overflow:hidden}
 .fa-shell-sidebar{grid-column:1;grid-row:1;position:sticky;top:0;z-index:12;height:100vh;height:100svh;height:100dvh;display:flex;flex-direction:column;min-width:0;background:#0e2026;border-right:1px solid var(--fa-shell-border)}
@@ -167,7 +167,7 @@ html[data-theme="light"] .calendar-event--international{background:#EEE8F8;color
   .fa-shell-date-short{display:inline}
   .app-continue{width:36px;height:36px;min-height:36px;padding:0}
   .app-continue span{display:none}
-  .app-body{--app-page-pad-inline:16px;--app-page-pad-top:18px;--app-page-pad-bottom:36px;--app-page-section-gap:24px}
+  .app-body{--app-page-pad-inline:16px;--app-page-pad-bottom:36px;--app-page-section-gap:24px}
   .app-settings-panel>h2,.app-settings-panel-content{padding:16px}
 }
 @media(max-width:390px){

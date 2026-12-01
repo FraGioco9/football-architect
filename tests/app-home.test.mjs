@@ -87,6 +87,18 @@ test("HOME-01 has one global title and spacing system, with no page pretitle or 
   assert.doesNotMatch(css,/\.app-eyebrow|\.app-intro/);
 });
 
+test("NAV-PERSIST-01 all app pages share one fixed 18px top inset, including Club Detail", () => {
+  const sources=readdirSync(new URL("../assets/",import.meta.url),{withFileTypes:true})
+    .filter(entry=>entry.isFile()&&entry.name.endsWith(".css"));
+  const declarations=sources.flatMap(entry=>
+    [...read("assets/"+entry.name).matchAll(/--app-page-pad-top\s*:\s*([^;}]+)/g)]
+      .map(match=>({file:entry.name,value:match[1].trim()})));
+  assert.deepEqual(declarations,[{file:"app.css",value:"18px"}],
+    "page-local or breakpoint styles must never override the shared inset");
+  assert.match(css,/\.app-body\{[^}]*--app-page-pad-top:18px[;}]/);
+  assert.match(css,/\.app-main\{[^}]*padding:var\(--app-page-pad-top\) var\(--app-page-pad-inline\) var\(--app-page-pad-bottom\)/);
+});
+
 test("HOME-02 TOPBAR-B keeps the topbar above the shared inset scroll area", () => {
   assert.match(css,/\.fa-shell-topbar\{position:sticky;top:0;z-index:20;flex-shrink:0;/);
   assert.match(css,/\.fa-shell-sidebar\{[^}]*position:sticky;top:0;z-index:12/);
