@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {createDevWorldClock} from '../tools/dev-world-clock.mjs';
 import '../assets/world-calendar-model.js';
 import '../assets/world-clock-adapter.js';
@@ -9,7 +10,7 @@ test('A05-08: protected DEV client owns world clock and dispatches public read-o
  const client=readFileSync(new URL('../tools/dev-standings-preview-client.mjs',import.meta.url),'utf8');
  assert.match(client,/import \{ createDevWorldClock, nationalProgress, DAY_KEY \} from "\.\/dev-world-clock\.mjs"/);
  assert.match(client,/createDevWorldClock\(sessionStorage,\(name,detail\)=>/);
- assert.match(client,/window\.faDevWorldClockSnapshot=detail/);
+ assert.match(client,/window\.fcDevWorldClockSnapshot=detail/);
  assert.match(client,/window\.dispatchEvent\(new CustomEvent\(name,\{detail\}\)\)/);
 });
 
@@ -30,4 +31,30 @@ test('A05-08: DEV Season 0 dispatches a null public snapshot; reactivation remai
  const normal=globalThis.faWorldClockAdapter.normalize(clock.snapshot());
  assert.deepEqual(normal.current,{season:1,day:22});
  assert.ok(globalThis.faWorldClockAdapter.project(1,clock.snapshot()).days.flatMap(d=>d.events).every(e=>e.competitions.every(c=>c.status===null)));
+});
+
+test('DEV clock snapshot uses the FC global without changing public event or calendar fallback',()=>{
+ const client=readFileSync(new URL('../tools/dev-standings-preview-client.mjs',import.meta.url),'utf8');
+ const calendar=readFileSync(new URL('../assets/calendar-simplified.js',import.meta.url),'utf8');
+ const start=client.indexOf('const devWorldClock=createDevWorldClock('),end=client.indexOf('const matchdaysForWorldDay=',start);
+ const dayStart=calendar.indexOf(' function currentDay(){'),dayEnd=calendar.indexOf(' function updateCurrentDay()',dayStart);
+ assert.ok(start>=0&&end>start&&dayStart>=0&&dayEnd>dayStart);
+ const events=[],window={faWorldCalendar:{getPublicWorld:()=>({seasonNumber:3,day:19})}},sessionStorage={getItem:()=> '12'};
+ let dispatch;
+ runInNewContext(client.slice(start,end),{window:Object.assign(window,{dispatchEvent:e=>events.push(e)}),sessionStorage,createDevWorldClock:(_,fn)=>{dispatch=fn},CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail}}});
+ const currentDay=dev=>runInNewContext(calendar.slice(dayStart,dayEnd)+';currentDay()',{dev,window,sessionStorage,selectedSeason:3});
+ const snapshot={current:{season:3,day:27}};
+ dispatch('fa:world-clock-snapshot',snapshot);
+ assert.equal(window.fcDevWorldClockSnapshot,snapshot);
+ assert.equal(window.faDevWorldClockSnapshot,undefined);
+ assert.equal(events[0].type,'fa:world-clock-snapshot');
+ assert.equal(events[0].detail,snapshot);
+ assert.equal(currentDay(true),27);
+ assert.equal(currentDay(false),19);
+ dispatch('fa:world-clock-snapshot',null);
+ assert.equal(window.fcDevWorldClockSnapshot,null);
+ assert.equal(currentDay(true),12);
+ dispatch('fa:dev-progress-change',{day:40});
+ assert.equal(window.fcDevWorldClockSnapshot,null);
+ assert.equal(events.length,3);
 });

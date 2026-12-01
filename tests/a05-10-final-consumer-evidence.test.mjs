@@ -28,7 +28,7 @@ test('A05-10 final: Stats consumes selected season provider context, not clock-d
  const stats=source('assets/competition-stats.js');
  assert.match(stats,/const current=context\?\.seasonData/);
  assert.match(stats,/context\.selectedSeason/);
- assert.doesNotMatch(stats,/faWorldClockSnapshot|faDevWorldClockSnapshot|fa:world-clock-snapshot|projectCompetition/);
+ assert.doesNotMatch(stats,/faWorldClockSnapshot|f[ac]DevWorldClockSnapshot|fa:world-clock-snapshot|projectCompetition/);
 });
 
 test('A05-10 final: History displays canonical records only after validated provider application',()=>{
@@ -36,7 +36,7 @@ test('A05-10 final: History displays canonical records only after validated prov
  assert.match(history,/applyCanonicalHistory\(payload\)\{const checked=compute\(payload\);archivedClubNames\.clear\(\);results=checked;render\(\);\}/);
  assert.match(history,/applyRecordSeasons\(seasons\)\{\s*indexHistoricalClubs\(seasons\)/);
  assert.match(history,/results=null/);
- assert.doesNotMatch(history,/faWorldClockSnapshot|faDevWorldClockSnapshot|fa:world-clock-snapshot|projectCompetition/);
+ assert.doesNotMatch(history,/faWorldClockSnapshot|f[ac]DevWorldClockSnapshot|fa:world-clock-snapshot|projectCompetition/);
 });
 
 test('A05-10 final: world progression and viewed season remain independent and result-free',()=>{

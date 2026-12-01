@@ -10,7 +10,7 @@ const FLAG = "football-conductor:standings-dev-preview";
 const SEASON_KEY = "football-conductor:standings-dev-season";
 const ROUNDS_KEY = "football-conductor:standings-dev-matchdays";
 const devWorldClock=createDevWorldClock(sessionStorage,(name,detail)=>{
-  if(name==='fa:world-clock-snapshot')window.faDevWorldClockSnapshot=detail;
+  if(name==='fa:world-clock-snapshot')window.fcDevWorldClockSnapshot=detail;
   window.dispatchEvent(new CustomEvent(name,{detail}));
 });
 const matchdaysForWorldDay=nationalProgress;
