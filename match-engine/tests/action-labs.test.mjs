@@ -1506,6 +1506,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
       assert.ok(o.ballSpeedMps<speedBefore,'real braking action reduces measured ball speed');
       assert.ok(frame.ball.velocity.x*sample.ballVelocity.x+frame.ball.velocity.y*sample.ballVelocity.y>=-1e-7,
        'braking action does not reverse the real rolling ball');
+      console.log('ME-893 BRAKE CONTACT SPIN '+JSON.stringify({shotSide,tick:frame.physicsTick,spin:frame.action.nativeCarrySpin??null}));
       brakeImpulses++;
       if(firstBrakeImpulseTick===null)firstBrakeImpulseTick=frame.physicsTick;
      }

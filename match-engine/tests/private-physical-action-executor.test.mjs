@@ -10,7 +10,7 @@ import {INITIAL_PLAYERS,PLAYER_VERSION,PLAYER_DT,createPlayerMovement} from '../
 import {footProxyTransform} from '../src/player-foot-contact.mjs';
 import {NATIVE_FUNDAMENTALS,createNativeFundamentalMask,nativeFundamentalAllowed,nativeLabFundamentalMask,nativeAerialSurfaceAllowed,createNativeDuelFundamentalMask,nativeDefensiveInterventionAllowed,nativePhysicalActionAllowed,nativeLabAerialSequence,nativeSequenceDeliveryAllowed,nativeSequenceAerialAllowed,nativeSequenceGroundMask,nativeKeeperSequenceDeliveryAllowed,nativeKeeperSequenceClaimAllowed,nativeKeeperSequenceInterrupted,selectNativeCrossProfile,nativeCrossTargetHeight,nativePendingDeliveryValid,nativeDeliveryFlight,nativeDeliveryGroundReceptionEligible} from '../src/native-fundamental-mask.mjs';
 import {selectDefensiveIntervention} from '../src/defensive-intervention-selection.mjs';
-import {createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,nativeExplicitCarryDirectionAllowed,nativeCarryBrakeContactAllowed,nativeCarryBrakeContactRejection,nativeGroundPassContactDirectionAllowed,nativeLoftedPassContactDirectionAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
+import {planNativeCarryRollingTorque,createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,nativeExplicitCarryDirectionAllowed,nativeCarryBrakeContactAllowed,nativeCarryBrakeContactRejection,nativeGroundPassContactDirectionAllowed,nativeLoftedPassContactDirectionAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
 
 test('#900 native ground pass rejects a ray through the actual exclusive shoe, not backward passes in general',()=>{
  // Real HOME 1 pass at tick 210: next tick's same-shoe normal impulse
@@ -510,5 +510,20 @@ test('#893 braking rejection evidence distinguishes physical causes without chan
    assert.equal(nativeCarryBrakeContactAllowed(sample),reason===null);
   }
   assert.equal(nativeCarryBrakeContactRejection({...input,choice:{...choice,decisionContext:{}}}),null);
+ }
+});
+
+
+test('#893 a genuine braking contact can remove rolling spin after linear arrest',()=>{
+ for(const dir of [-1,1]){
+  const radius=.11,mass=.43,speed=1.44,inertia=2/3*mass*radius**2;
+  const args={impulseNs:{x:-dir*mass*speed,y:0,z:0},position:{z:radius},velocity:{x:0,y:0,z:0},
+   angularVelocity:{x:0,y:dir*speed/radius,z:0},principalInertia:{x:inertia,y:inertia,z:inertia},ballRadiusM:radius};
+  assert.equal(planNativeCarryRollingTorque(args),null,'legacy propulsion-only path unchanged');
+  const result=planNativeCarryRollingTorque({...args,brake:true});
+  assert.ok(result);
+  assert.ok(Math.abs(args.angularVelocity.y+result.torqueImpulseNms.y/inertia)<1e-8,'remove residual rolling slip without reverse spin');
+  assert.ok(result.effectiveLeverArmM<=.75*radius+1e-9);
+  assert.equal(planNativeCarryRollingTorque({...args,brake:true,angularVelocity:{x:0,y:0,z:0}}),null);
  }
 });

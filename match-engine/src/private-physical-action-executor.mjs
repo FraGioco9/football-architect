@@ -22,7 +22,7 @@ import {calculatePhysicalReceiverReleaseTap} from './physical-receiver-tap-m30.m
 // The moment of the same authenticated linear impulse, not a second kick.
 // Half-radius effective upper-foot lever is a provisional common contact
 // model, capped by actual post-linear-impulse slip. No phase coefficients.
-export function planNativeCarryRollingTorque({impulseNs,position,velocity,angularVelocity,principalInertia,ballRadiusM}={}){
+export function planNativeCarryRollingTorque({impulseNs,position,velocity,angularVelocity,principalInertia,ballRadiusM,brake=false}={}){
  if(![impulseNs?.x,impulseNs?.y,impulseNs?.z,position?.z,velocity?.x,velocity?.y,velocity?.z,
   angularVelocity?.x,angularVelocity?.y,principalInertia?.x,principalInertia?.y,ballRadiusM].every(Number.isFinite)||
   ballRadiusM<=0||principalInertia.x<=0||principalInertia.y<=0||
@@ -31,13 +31,18 @@ export function planNativeCarryRollingTorque({impulseNs,position,velocity,angula
  if(j<=1e-8)return null;
  const ux=impulseNs.x/j,uy=impulseNs.y/j;
  const forward=ux*velocity.x+uy*velocity.y;
- if(forward<=0)return null;
+ // A genuine braking impulse points opposite the existing roll. Its
+ // post-linear velocity can be zero: the old propulsion-only guard
+ // then omitted angular deceleration, letting ground friction restore
+ // translation from residual spin. Bound the same contact moment by
+ // observed slip and a physical upper-foot lever, never set spin.
+ if(!brake&&forward<=0)return null;
  const slip=forward-ballRadiusM*(ux*angularVelocity.y-uy*angularVelocity.x);
  if(slip<=1e-8)return null;
  const inverseInertia=uy*uy/principalInertia.x+ux*ux/principalInertia.y;
- const magnitude=Math.min(.5*ballRadiusM*j,slip/(ballRadiusM*inverseInertia));
+ const magnitude=Math.min((brake?.75:.5)*ballRadiusM*j,slip/(ballRadiusM*inverseInertia));
  if(!Number.isFinite(magnitude)||magnitude<=1e-9)return null;
- return Object.freeze({source:'shared-native-carry-rolling-contact-candidate',
+ return Object.freeze({source:brake?'shared-native-carry-braking-contact-candidate':'shared-native-carry-rolling-contact-candidate',
   torqueImpulseNms:Object.freeze({x:-uy*magnitude,y:ux*magnitude,z:0}),
   preTorqueForwardSlipMps:slip,effectiveLeverArmM:magnitude/j});
 }
@@ -693,7 +698,8 @@ export function createPrivatePhysicalActionExecutor({
        !nativeFixedCarryResearch&&chosen.decisionContext?.nativeCarryTouch?.rollingContact===true){
      const before=Object.freeze({...ballBody.angvel()});
      const plan=planNativeCarryRollingTorque({impulseNs:impulse,position:ballBody.translation(),
-      velocity:ballBody.linvel(),angularVelocity:before,principalInertia:ballBody.principalInertia(),ballRadiusM});
+      velocity:ballBody.linvel(),angularVelocity:before,principalInertia:ballBody.principalInertia(),ballRadiusM,
+      brake:chosen.decisionContext?.nativeCarryTouch?.carryIntent?.stop===true});
      if(plan){
       ballBody.applyTorqueImpulse(plan.torqueImpulseNms,true);
       carrySpin=Object.freeze({...plan,realPreAngularVelocity:before,realPostAngularVelocity:Object.freeze({...ballBody.angvel()}),nativeContactOnly:true});
