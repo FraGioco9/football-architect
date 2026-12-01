@@ -140,9 +140,8 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
   }
   if(!['appointment','replacement','amendment'].includes(invitation.kind))throw unavailable();
   if(world.phase!=='active'&&world.phase!=='unstarted')throw unavailable();
-  // Same-day appointment/replacement uses the guarded admission cutoff.
-  // Salary amendments remain gated until their SQL evidence guard supports it.
-  if(invitation.kind==='amendment'&&(world.day===28||world.day===56))throw unavailable();
+  // Same-day appointments, replacements and amendments consume the exact
+  // guarded club cutoff. An in-progress settlement rejects any mutation.
   if(invitation.kind!=='amendment')guards.push(freeCandidateGuard(db,invitation.candidate_id));
   const terms=parseCoachTerms({initialSeasons:invitation.initial_seasons,annualSalaryBase:invitation.annual_salary_base,autoRenew:invitation.auto_renew===1});
   if(![0,1].includes(invitation.auto_renew))throw unavailable();
@@ -173,7 +172,7 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
     coachAmendmentTerms(terms,{initialSeasons:incumbent.initial_seasons,annualSalaryBase:incumbent.annual_salary_base,autoRenew:incumbent.auto_renew===1});
     contractId=incumbent.id;
     const amendmentId='coach-amendment:'+invitation.id;
-    const payload={previousVersion:incumbent.version,previousSalaryBase:incumbent.annual_salary_base,annualSalaryBase:terms.annualSalaryBase};
+    const payload={previousVersion:incumbent.version,previousSalaryBase:incumbent.annual_salary_base,annualSalaryBase:terms.annualSalaryBase,paydayCutoff:evidence.cutoff,nextUnsettledTick:evidence.amounts.nextUnsettledTick};
     effects.push(event(db,{eventId:amendmentId,businessKey:amendmentId,requestHash:await hashText(JSON.stringify([invitation.id,payload]))},{clubKey:invitation.club_key,invitationId:invitation.id,contractId:incumbent.id,actor:session.actor.id,kind:'amended',world,now,payload}),
      db.prepare('UPDATE club_coach_contracts SET annual_salary_base=?,version=version+1 WHERE id=? AND version=? AND closed_at IS NULL').bind(terms.annualSalaryBase,incumbent.id,incumbent.version));
    }

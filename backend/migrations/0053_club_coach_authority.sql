@@ -367,7 +367,7 @@ WHEN NEW.kind='amended' AND NOT EXISTS(
  AND json_extract(NEW.payload_json,'$.previousVersion')=c.version
  AND json_extract(NEW.payload_json,'$.previousSalaryBase')=c.annual_salary_base
  AND json_extract(NEW.payload_json,'$.annualSalaryBase')=i.annual_salary_base
- AND w.season_number=NEW.season AND w.day=NEW.day AND w.phase IN ('unstarted','active') AND w.day NOT IN (28,56)
+ AND w.season_number=NEW.season AND w.day=NEW.day AND w.phase IN ('unstarted','active')
 )
 BEGIN SELECT RAISE(ABORT,'invalid coach amendment evidence'); END;
 
@@ -379,6 +379,35 @@ CREATE TRIGGER club_coach_amendment_payday_guard BEFORE INSERT ON club_coach_eve
 WHEN NEW.kind='amended' AND EXISTS(SELECT 1 FROM club_coach_events s WHERE s.contract_id=NEW.contract_id AND s.kind='payday_sealed'
  AND NOT EXISTS(SELECT 1 FROM club_coach_verified_paydays v WHERE v.event_id=s.id))
 BEGIN SELECT RAISE(ABORT,'invalid coach amendment evidence'); END;
+
+
+-- Keep the same-day proofs independent of the consent and unpaid-seal
+-- predicates so D1 does not compile one oversized SQL expression.
+CREATE TRIGGER club_coach_amendment_cutoff_marker_guard BEFORE INSERT ON club_coach_events
+WHEN NEW.kind='amended' AND NEW.day IN (28,56)
+ AND json_extract(NEW.payload_json,'$.paydayCutoff') IS NOT 'before'
+ AND json_extract(NEW.payload_json,'$.paydayCutoff') IS NOT 'after'
+BEGIN SELECT RAISE(ABORT,'invalid coach amendment cutoff'); END;
+CREATE TRIGGER club_coach_amendment_before_guard BEFORE INSERT ON club_coach_events
+WHEN NEW.kind='amended' AND NEW.day IN (28,56) AND json_extract(NEW.payload_json,'$.paydayCutoff')='before'
+ AND EXISTS(SELECT 1 FROM payroll_runs r WHERE r.generation=NEW.generation AND r.season=NEW.season AND r.day=NEW.day AND r.club_key=NEW.club_key)
+BEGIN SELECT RAISE(ABORT,'invalid coach amendment cutoff'); END;
+CREATE TRIGGER club_coach_amendment_before_seal_guard BEFORE INSERT ON club_coach_events
+WHEN NEW.kind='amended' AND NEW.day IN (28,56) AND json_extract(NEW.payload_json,'$.paydayCutoff')='before'
+ AND EXISTS(SELECT 1 FROM club_coach_events e WHERE e.kind='payday_sealed' AND e.generation=NEW.generation
+ AND e.season=NEW.season AND e.day=NEW.day AND e.club_key=NEW.club_key)
+BEGIN SELECT RAISE(ABORT,'invalid coach amendment cutoff'); END;
+CREATE TRIGGER club_coach_amendment_after_guard BEFORE INSERT ON club_coach_events
+WHEN NEW.kind='amended' AND NEW.day IN (28,56) AND json_extract(NEW.payload_json,'$.paydayCutoff')='after'
+ AND NOT EXISTS(SELECT 1 FROM payroll_runs r JOIN payroll_run_milestones s ON s.run_id=r.id AND s.kind='sealed'
+ JOIN payroll_run_milestones d ON d.run_id=r.id AND d.kind='completed'
+ WHERE r.generation=NEW.generation AND r.season=NEW.season AND r.day=NEW.day AND r.club_key=NEW.club_key)
+BEGIN SELECT RAISE(ABORT,'invalid coach amendment cutoff'); END;
+CREATE TRIGGER club_coach_amendment_after_receipt_guard BEFORE INSERT ON club_coach_events
+WHEN NEW.kind='amended' AND NEW.day IN (28,56) AND json_extract(NEW.payload_json,'$.paydayCutoff')='after'
+ AND EXISTS(SELECT 1 FROM club_coach_contracts c WHERE c.id=NEW.contract_id AND c.first_payday_tick<=(NEW.season-1)*56+NEW.day AND c.end_season>=NEW.season)
+ AND NOT EXISTS(SELECT 1 FROM club_coach_verified_paydays p WHERE p.contract_id=NEW.contract_id AND p.generation=NEW.generation AND p.season=NEW.season AND p.day=NEW.day)
+BEGIN SELECT RAISE(ABORT,'invalid coach amendment cutoff'); END;
 
 -- A successor may start next season only from an accepted renewal invitation
 -- for the same Coach after the previous contract's genuine natural expiry.

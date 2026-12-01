@@ -16,6 +16,8 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         CREATE TABLE player_accounts(id TEXT PRIMARY KEY,status TEXT,email_verified_at INTEGER);
         CREATE TABLE economic_transactions(id TEXT PRIMARY KEY,purpose TEXT,source_id TEXT,generation TEXT,season INTEGER,day INTEGER,occurred_at INTEGER,lines_json TEXT,reversal_of TEXT);
         CREATE TABLE world_state(id INTEGER PRIMARY KEY,generation TEXT,season_number INTEGER,day INTEGER,phase TEXT);
+        CREATE TABLE payroll_runs(id TEXT PRIMARY KEY,generation TEXT,season INTEGER,day INTEGER,club_key TEXT);
+        CREATE TABLE payroll_run_milestones(run_id TEXT,kind TEXT,digest TEXT,PRIMARY KEY(run_id,kind));
         INSERT INTO player_accounts VALUES('president','active',1),('coach','active',1),('other','active',1);
         """)
         self.db.executescript((MIGRATIONS / '0035_club_licenses.sql').read_text())
@@ -183,6 +185,63 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
           VALUES('invite','invite',?,'IT-1',?,'president','invited',?,0,0,100,'{}')""",
           ('a'*64,INV,GEN))
         self.assertEqual(self.db.execute("SELECT kind FROM club_coach_events").fetchone(),('invited',))
+
+
+    def prepare_payday_amendment(self):
+        self.appoint()
+        self.db.execute("INSERT INTO account_game_activity VALUES('coach',101)")
+        self.db.execute("INSERT INTO world_state VALUES(1,?,1,28,'active')",(GEN,))
+        amendment='00000000-0000-4000-8000-000000000004'
+        self.db.execute("""INSERT INTO club_coach_invitations
+          (id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,
+          initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+          VALUES(?,'IT-1','president','coach',1,?,'amendment',?,1,2,150,1,103,604903)""",(amendment,GEN,TERM))
+        self.db.execute("UPDATE club_coach_invitations SET status='accepted',resolved_at=104 WHERE id=?",(amendment,))
+        self.db.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 100)
+        return amendment
+
+    def insert_payday_amendment(self, amendment, cutoff):
+        import json
+        self.db.execute("""INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('amend','amend',?,'IT-1',?,?,'coach','amended',?,1,28,104,?)""",
+          ('a'*64,TERM,amendment,GEN,json.dumps({"previousVersion":1,"previousSalaryBase":100,"annualSalaryBase":150,"paydayCutoff":cutoff})))
+
+    def test_payday_amendment_before_seal(self):
+        amendment=self.prepare_payday_amendment()
+        for cutoff in (None,'after'):
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.insert_payday_amendment(amendment,cutoff)
+        self.insert_payday_amendment(amendment,'before')
+        self.db.execute("UPDATE club_coach_contracts SET version=2,annual_salary_base=150")
+        self.assertEqual(self.db.execute("SELECT annual_salary_base,version FROM club_coach_contracts").fetchone(),(150,2))
+
+    def test_payday_amendment_after_verified_receipt(self):
+        amendment=self.prepare_payday_amendment()
+        self.db.execute("INSERT INTO payroll_runs VALUES('pay',?,1,28,'IT-1')",(GEN,))
+        self.db.execute("INSERT INTO payroll_run_milestones VALUES('pay','sealed',?)",('a'*64,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_payday_amendment(amendment,'before')
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_payday_amendment(amendment,'after')
+        self.db.execute("INSERT INTO payroll_run_milestones VALUES('pay','completed',?)",('b'*64,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_payday_amendment(amendment,'after')
+        self.db.execute("""INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('seal','seal',?,'IT-1',?,'system','payday_sealed',?,1,28,102,?)""",
+          ('a'*64,TERM,GEN,'{"contractVersion":1,"lastAccessAt":101,"inactive":0,"amountBase":50}'))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_payday_amendment(amendment,'after')
+        self.db.execute("INSERT INTO economic_transactions VALUES('tx','COACH_PAYROLL','receipt',?,1,28,103,?,NULL)",(GEN,'[{"accountId":"club:IT-1","amountArc":-50},{"accountId":"user:coach","amountArc":50}]'))
+        self.db.execute("""INSERT INTO club_coach_settlements
+          (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,activity_cutoff_at,inactive,transaction_id,occurred_at)
+          VALUES('receipt',?,'seal','payday',?,1,28,'coach',50,102,0,'tx',103)""",(TERM,GEN))
+        self.insert_payday_amendment(amendment,'after')
+        self.db.execute("UPDATE club_coach_contracts SET version=2,annual_salary_base=150")
+        self.assertEqual(self.db.execute("SELECT annual_salary_base,version FROM club_coach_contracts").fetchone(),(150,2))
+        self.assertEqual(self.db.execute("SELECT id FROM club_coach_verified_paydays").fetchall(),[('receipt',)])
+        self.assertEqual(self.db.execute("SELECT amount_base FROM club_coach_settlements").fetchone(),(50,))
 
 if __name__ == '__main__':
     unittest.main()
