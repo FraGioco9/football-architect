@@ -612,7 +612,7 @@ test('ME-01-QA U-01B: same selected open carry phase has the same physical impul
   const dir=attackingSide==='home'?1:-1;
   const actor={id:attackingSide+'-10',team:attackingSide,x:dir*10,y:0,vx:dir*speed,vy:0};
   const ballPosition={x:actor.x+dir*gap,y:0,z:0.11},ballVelocity={x:dir*rolling,y:0,z:0};
-  const base={phase,player:actor,attackingSide,ballVelocity};
+  const base={phase,player:actor,attackingSide,ballVelocity,ballPosition};
   const locked=chooseNativeFixedCarryImpulse({...base,playerAttributes:uniformSoloCarryAttributes(50),
    verifiedNativeExclusiveShoeStart:true,contactActorId:actor.id});
   const auto=planNativeCarryTouch({attacker:actor,attackingSide,ballPosition,ballVelocity});
@@ -623,7 +623,7 @@ test('ME-01-QA U-01B: same selected open carry phase has the same physical impul
   assert.equal(auto.genuineRapierShoeStartRequired,true);
   assert.equal(auto.officialPossession,false);
   const reversed=planNativeCarryPhaseImpulse({...base,player:{...actor,x:-actor.x,vx:-actor.vx},
-   ballVelocity:{...ballVelocity,x:-ballVelocity.x},attackPolarity:-1});
+   ballVelocity:{...ballVelocity,x:-ballVelocity.x},ballPosition:{...ballPosition,x:-ballPosition.x},attackPolarity:-1});
   assert.equal(reversed.impulseNs.x,-locked.impulseNs.x);
   assert.equal(planNativeCarryPhaseImpulse({...base,ballVelocity:{x:dir*10,y:0,z:0}}).impulseNs,null);
   assert.throws(()=>chooseNativeFixedCarryImpulse({...base,playerAttributes:uniformSoloCarryAttributes(50),
@@ -643,7 +643,7 @@ test('ME-01-QA U-01C: distant opposition shares reference movement and selected 
   for(const key of Object.keys(motion.configuration))assert.equal(motion.configuration[key],locked[key]);
   assert.deepEqual(motion,planNativeOpenCarryMotion({player,ball,velocity,attackPolarity}));
   const action=planNativeCarryTouch({attacker:player,attackingSide:team,defender:opponent,ballPosition:ball,ballVelocity:velocity,phase:motion.phase,attackPolarity});
-  assert.deepEqual(action.phaseProposal,planNativeCarryPhaseImpulse({phase,player,attackingSide:team,ballVelocity:velocity,attackPolarity}));
+  assert.deepEqual(action.phaseProposal,planNativeCarryPhaseImpulse({phase,player,attackingSide:team,ballVelocity:velocity,ballPosition:ball,attackPolarity}));
   assert.equal(action.genuineRapierShoeStartRequired,true);
   const near={...opponent,x:ball.x+dir*3};
   assert.equal(hasNativeOpenCarrySpace(ball,near),false);
@@ -798,7 +798,7 @@ test('ME-02 open dribble pursuit and impulse share the same goalward direction a
   const motion=planNativeOpenCarryMotion({player,ball,velocity,opponent,phase:'moderate',attackPolarity});
   const action=planNativeCarryTouch({attacker:player,attackingSide:team,defender:opponent,ballPosition:ball,ballVelocity:velocity,phase:motion.phase,attackPolarity});
   const unit={x:action.desiredVelocity.x/action.phaseProposal.controlledTargetSpeedMps,y:action.desiredVelocity.y/action.phaseProposal.controlledTargetSpeedMps};
-  const expected=planNativeCarryPhaseImpulse({phase:motion.phase,player,attackingSide:team,ballVelocity:velocity,attackPolarity,unit});
+  const expected=planNativeCarryPhaseImpulse({phase:motion.phase,player,attackingSide:team,ballVelocity:velocity,ballPosition:ball,attackPolarity,unit});
   assert.ok(action.dy*y<0&&action.dx*dir>0);
   assert.ok(Math.abs(action.magnitudeNs-Math.hypot(expected.impulseNs.x,expected.impulseNs.y))<1e-9);
   assert.ok(Math.abs(action.dx-expected.impulseNs.x)<1e-9&&Math.abs(action.dy-expected.impulseNs.y)<1e-9);

@@ -514,3 +514,16 @@ test('LOC-06 real release geometry bounds first touch by shared tapered catch-up
   assert.ok(faster>slow);
  }
 });
+
+test('LOC-07 a witnessed slow rolling release is intercepted instead of passively following it',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
+  const configuration=nativeReferenceCarryKinematics(phase),pace=configuration.maxSpeedMps*.88;
+  const state={phase,configuration,player:{x:dir*5,y:0,vx:dir*.25*pace,vy:0},ball:{x:dir*5.82,y:0},velocity:{x:dir*.50*pace,y:0},unit:{x:dir,y:0}};
+  const previous={phase,stage:'roll',witnessTick:17};
+  const slow=planOpenCarryCycle({...state,previous});
+  assert.equal(slow.stage,'intercept');assert.equal(slow.witnessTick,17);
+  assert.ok(slow.requestedSpeedMps>.5*pace);assert.equal(slow.strikeReady,false);
+  const quick=planOpenCarryCycle({...state,player:{...state.player,vx:dir*.8*pace},velocity:{x:dir*.95*pace,y:0},previous});
+  assert.equal(quick.stage,'roll');assert.equal(quick.strikeReady,false);
+ }
+});

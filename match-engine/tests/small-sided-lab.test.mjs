@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {createEngine,initializeRapier} from '../src/core.mjs';
-import {createPlayerMovement,INITIAL_PLAYERS,goalkeeperPosition,planNativeThrowInClearance,PLAYER_MAX_SPEED_MPS} from '../src/player-movement.mjs';
+import {createPlayerMovement,INITIAL_PLAYERS,goalkeeperPosition,planNativeThrowInClearance,planNativeRestartTakerApproach,PLAYER_MAX_SPEED_MPS} from '../src/player-movement.mjs';
 import {SMALL_SIDED_LAB_SCENARIOS,smallSidedSetup,SMALL_SIDED_VARIANT_COUNT,
  keeperDuelAttackerTarget,keeperDuelGoalkeeperTarget,planCollectiveApproaches,planCollectiveSupport,planCollectiveDefense,planNativeFootballMovement,supportsNativeOpenPlay,planNativeKeeperCloseDown,planNativeKeeperHighIntercept,NATIVE_HIGH_HAND_MAX_Z,planNativeAerialContest}
  from '../src/small-sided-lab-scenarios.mjs';
@@ -3152,5 +3152,16 @@ test('ME-02 U-05k confirmed solver-only Carry can establish control without anot
    assert.equal(observe(begin(),change).kind,'loose');
   }
   assert.equal(observe(begin(['pass'])).kind,'loose');
+ }
+});
+
+test('LOC-07 corner taker routes around a nearby opposing keeper without changing the destination',()=>{
+ for(const sx of [-1,1])for(const sy of [-1,1]){
+  const taker={id:'home-10',x:sx*48.94,y:sy*4.31,blockedBy:'away-1'},keeper={id:'away-1',x:sx*49.05,y:sy*5.28};
+  const destination={x:sx*52.06,y:sy*33.45};
+  const target=planNativeRestartTakerApproach(taker,destination,[taker,keeper]);
+  assert.notDeepEqual(target,destination);assert.ok(Math.abs(target.x)<=52.06&&Math.abs(target.y)<=33.56);
+  assert.ok(Math.hypot(target.x-keeper.x,target.y-keeper.y)>=1.0);
+  assert.deepEqual(planNativeRestartTakerApproach(taker,destination,[taker,{...keeper,y:-sy*20}]),destination);
  }
 });

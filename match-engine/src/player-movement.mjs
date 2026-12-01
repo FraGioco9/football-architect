@@ -199,6 +199,20 @@ export function planNativeThrowInClearance(player,taker,target){
  }
  return routeDuelAroundOpponent(player,taker,target).target;
 }
+// Dead-ball run-up uses the same canonical avoidance router, not a
+// teleport or a different collision rule. Resolve only nearby physical
+// obstructions, including the opposing keeper at a corner approach.
+export function planNativeRestartTakerApproach(player,target,players){
+ if(!player||!target||!Array.isArray(players))throw new TypeError('Original restart actors and target required');
+ const near=players.filter(q=>q.id!==player.id&&Math.hypot(q.x-player.x,q.y-player.y)<=2.2)
+  .sort((a,b)=>Number(b.id===player.blockedBy)-Number(a.id===player.blockedBy)||
+   Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y)||a.id.localeCompare(b.id));
+ for(const q of near){
+  const route=routeDuelAroundOpponent(player,q,target);
+  if(route.detour)return route.target;
+ }
+ return target;
+}
 function ballXY(input){
  if(!input||!finite(input.x)||!finite(input.y))
    throw new TypeError('Finite ball XY state required');
@@ -2826,7 +2840,10 @@ export function createPlayerMovement(options={}){
    if(restartPlacement){
     const at=restartPlacement.spot,dir=attackDirection(restartPlacement.assignedTeam,attackPolarity);
     if(p.id===restartPlacement.takerId&&restartPlacement.kind==='throw-in')return Object.freeze({x:clamp(at.x,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:at.y-Math.sign(at.y)*0.85});
-    if(p.id===restartPlacement.takerId&&(!halfPreparation||halfReady))return Object.freeze({x:clamp(at.x+dir*0.10,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:clamp(at.y,-PLAYER_KINEMATIC_LIMITS.maxY,PLAYER_KINEMATIC_LIMITS.maxY)});
+    if(p.id===restartPlacement.takerId&&(!halfPreparation||halfReady)){
+     const destination=Object.freeze({x:clamp(at.x+dir*0.10,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:clamp(at.y,-PLAYER_KINEMATIC_LIMITS.maxY,PLAYER_KINEMATIC_LIMITS.maxY)});
+     return ['corner','goal-kick'].includes(restartPlacement.kind)?planNativeRestartTakerApproach(p,destination,players):destination;
+    }
     // First align laterally at the original X, then traverse in separate
     // lanes, then restore the mirrored shape. No crossing traffic head-on.
     if(halfPreparation&&['enter-lanes','cross-field'].includes(nativeHalfFormationPhase)){
