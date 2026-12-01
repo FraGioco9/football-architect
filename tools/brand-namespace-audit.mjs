@@ -25,6 +25,7 @@ const rules=[
  ['stats-dialog-namespace-review','(fa|fc)-(dev-stats-(dialog(-[[:alnum:]_-]+)?|closing)|stats-(dialog|backdrop)-(in|out))',false],
  ['stats-runtime-namespace-review','(^|[^[:alnum:]_])(fa|fc)CompetitionStats|(fa|fc)-dev-stats-expand-placeholder',false],
  ['stats-view-style-review','(fa|fc)-dev-stats([^-[:alnum:]_]|$|-[[:alnum:]_-]+)',false],
+ ['stats-history-shared-namespace-review','(fa|fc)-dev-stats-player-portrait|(^|[^[:alnum:]_])(fa|fc)StatsSelectedView|--(fa|fc)-stats-row-height',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

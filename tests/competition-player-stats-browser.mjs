@@ -180,7 +180,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
     }
     else {
      assert.equal(await cards.locator('.fc-dev-stats-team-name[href="/players/58"]').count(),5);
-     const portrait=goals.locator('.fa-dev-stats-player-portrait');
+     const portrait=goals.locator('.fc-dev-stats-player-portrait');
      await portrait.locator('img').waitFor({state:'visible'});
      const crop=await portrait.evaluate(el=>({radius:getComputedStyle(el).borderRadius,overflow:getComputedStyle(el).overflow,width:el.clientWidth,height:el.clientHeight,imageWidth:el.querySelector('img').getBoundingClientRect().width,state:el.dataset.portraitState}));
      assert.equal(await portrait.evaluate(el=>el.tagName),'SPAN');

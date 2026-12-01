@@ -77,7 +77,8 @@ test('QA-11: parser-time Stats shell switches via click and keyboard before hydr
  class CustomEvent{constructor(type,opts){this.type=type;this.detail=opts.detail}}
  runInNewContext('('+viewSkeletonFirstPaint.toString()+')("stats")',{document,window:{},CustomEvent});
  handlers.click({target:button('teams')});assert.equal(current,'teams');
- assert.equal(panel.dataset.faStatsSelectedView,'teams');
+ assert.equal(panel.dataset.fcStatsSelectedView,'teams');
+ assert.equal(Object.hasOwn(panel.dataset,'faStatsSelectedView'),false);
  handlers.keydown({target:button('teams'),key:'ArrowRight',preventDefault(){}});
  assert.equal(current,'players');assert.equal(focused,'players');
  handlers.keydown({target:button('players'),key:'Home',preventDefault(){}});

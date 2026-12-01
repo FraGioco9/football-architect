@@ -245,7 +245,7 @@ test('History club skeletons occupy the hydrated team and player text slots',()=
  // Player records reuse both hydrated label rows; the second line is the club.
  assert.equal((markup.match(/class="app-competition-stat-card app-history-player-card" data-history-filled="true"/g)||[]).length,6);
  assert.equal((markup.match(/class="app-history-player-footer app-view-skeleton-record-holder history-player-placeholder"/g)||[]).length,6);
- assert.equal((markup.match(/class="fa-dev-stats-player-portrait app-view-skeleton-crest-slot"/g)||[]).length,6);
+ assert.equal((markup.match(/class="fc-dev-stats-player-portrait app-view-skeleton-crest-slot"/g)||[]).length,6);
  assert.equal((markup.match(/class="app-history-player-labels"/g)||[]).length,6);
  assert.equal((markup.match(/class="app-history-player-context"/g)||[]).length,6);
  assert.equal((markup.match(/class="app-world-standing-club-link app-view-skeleton-name-slot app-view-skeleton-player-club"/g)||[]).length,6);

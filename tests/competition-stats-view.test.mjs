@@ -72,20 +72,20 @@ test('STATS-PUBLIC: domestic and both cup contexts expose 3/7/9 empty cards with
 });
 test('QA-11: loading-shell Stats selection survives hydration and season changes across competitions',()=>{
  for(const id of ['IT-1','int-1','int-2']){
-  const r=fixture();r.panel.dataset.faStatsSelectedView='players';
+  const r=fixture();r.panel.dataset.fcStatsSelectedView='players';
   const mounted=r.api.mount(r.panel,context(id));
-  assert.equal(r.panel.dataset.faStatsSelectedView,'players');
+  assert.equal(r.panel.dataset.fcStatsSelectedView,'players');
   assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
   r.panel.emit('fc:stats-shell-selection',{detail:'teams'});
-  assert.equal(r.panel.dataset.faStatsSelectedView,'teams');
+  assert.equal(r.panel.dataset.fcStatsSelectedView,'teams');
   assert.equal(byClass(r,'fc-dev-stats-team-card').length,7);
   const ready=supplied(id,id==='IT-1'?16:24);ready.revision=2;mounted.update(ready);
-  assert.equal(r.panel.dataset.faStatsSelectedView,'teams');
+  assert.equal(r.panel.dataset.fcStatsSelectedView,'teams');
   assert.equal(byClass(r,'fc-dev-stats-top').length,7);
   r.panel.emit('fc:stats-shell-selection',{detail:'players'});
   assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
   mounted.update({...ready,revision:3,selectedSeason:2,seasonData:null});
-  assert.equal(r.panel.dataset.faStatsSelectedView,'players');
+  assert.equal(r.panel.dataset.fcStatsSelectedView,'players');
   assert.equal(byClass(r,'fc-dev-stats-top').length,0);
  }
 });
@@ -311,7 +311,7 @@ test('COMP-STATS-643: circular face photos use generic player paths and an hones
  const r=fixture(),c=supplied('int-1',24);
  c.seasonData.statistics.players=[{playerId:58,name:'Recorded Player',clubKey:'IT-1',appearances:1,starts:1,minutes:90,goals:1}];
  r.api.mount(r.panel,c);buttons(r)[2].emit('click');
- const portraits=byClass(r,'fa-dev-stats-player-portrait');assert.equal(portraits.length,3,'recorded scorer appears in Goals, Starts and Minutes');
+ const portraits=byClass(r,'fc-dev-stats-player-portrait');assert.equal(portraits.length,3,'recorded scorer appears in Goals, Starts and Minutes');
  for(const portrait of portraits){
   assert.equal(portrait.tagName,'span');assert.equal(portrait.href,undefined);
   assert.equal(portrait.dataset.portraitState,'loading');
@@ -322,8 +322,8 @@ test('COMP-STATS-643: circular face photos use generic player paths and an hones
  }
  assert.equal(r.nodes().filter(n=>n.dataset.clubCrest).length,0,'player cards must not display club logos');
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.fa-dev-stats-player-portrait\{[^}]*overflow:hidden[^}]*width:48px;height:48px[^}]*border-radius:50%/);
- assert.match(css,/\.fa-dev-stats-player-portrait img\{[^}]*width:280%[^}]*height:auto[^}]*left:50%;top:0/);
+ assert.match(css,/\.fc-dev-stats-player-portrait\{[^}]*overflow:hidden[^}]*width:48px;height:48px[^}]*border-radius:50%/);
+ assert.match(css,/\.fc-dev-stats-player-portrait img\{[^}]*width:280%[^}]*height:auto[^}]*left:50%;top:0/);
 });
 
 
@@ -392,7 +392,7 @@ test('COMP-STATS-643: empty player cards and first-paint Overview skeleton prese
  assert.ok(byClass(r,'fc-dev-stats-empty').every(n=>n.textContent==='No players'));
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  assert.match(css,/\.fc-dev-stats-player-label\{display:grid;grid-template-rows:1\.3em 1\.3em/);
- assert.match(css,/calc\(var\(--fa-stats-row-height\)\*5\) 36px/);
+ assert.match(css,/calc\(var\(--fc-stats-row-height\)\*5\) 36px/);
  for(const width of ['3ch','4ch','4.5ch'])assert.ok(css.includes('width:'+width));
  assert.equal((r.api.renderSkeleton('overview').match(/app-competition-stat-value/g)||[]).length,3);
 });
@@ -551,9 +551,9 @@ test('COMP-STATS-643: unavailable and low-coverage metrics always show the same 
  assert.equal(byClass(r,'fc-dev-stats-empty').length,8);
  assert.ok(byClass(r,'fc-dev-stats-empty').every(el=>el.dataset.appI18n==='statsDevNoPlayerData'&&el.textContent==='No players'));
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.fc-dev-stats-leader-grid\{--fa-stats-row-height:60px/);
- assert.match(css,/@media\(max-width:620px\)\{\.fc-dev-stats-leader-grid\{--fa-stats-row-height:52px\}/);
- assert.match(css,/\.fc-dev-stats-leader-card>\.fc-dev-stats-empty\{[^}]*height:calc\(var\(--fa-stats-row-height\)\*5\);min-height:0;box-sizing:border-box/);
+ assert.match(css,/\.fc-dev-stats-leader-grid\{--fc-stats-row-height:60px/);
+ assert.match(css,/@media\(max-width:620px\)\{\.fc-dev-stats-leader-grid\{--fc-stats-row-height:52px\}/);
+ assert.match(css,/\.fc-dev-stats-leader-card>\.fc-dev-stats-empty\{[^}]*height:calc\(var\(--fc-stats-row-height\)\*5\);min-height:0;box-sizing:border-box/);
 });
 
 test('STATS-DIALOG-NAMESPACE: runtime, styles and Debug Escape guard share the canonical identifiers',()=>{
@@ -597,4 +597,19 @@ test('STATS-VIEW-STYLE-NAMESPACE: first-paint skeletons and runtime empty markup
  }
  assert.match(r.api.renderEmpty(),/id="fc-dev-stats"/);
  assert.match(r.api.renderEmpty(),/fc-dev-stats-empty/);
+});
+
+test('STATS-HISTORY-SHARED-NAMESPACE: portrait, selection and row height remain synchronized',()=>{
+ const source=readFileSync(new URL('../assets/competition-stats.js',import.meta.url),'utf8');
+ const history=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
+ const skeletons=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
+ for(const text of [source,history,css,skeletons]){
+  assert.ok(text.includes('fc-dev-stats-player-portrait'));
+  assert.doesNotMatch(text,/fa-dev-stats-player-portrait|faStatsSelectedView|--fa-stats-row-height/);
+ }
+ assert.ok(source.includes('panel.dataset.fcStatsSelectedView'));
+ assert.ok(skeletons.includes('panel.dataset.fcStatsSelectedView=value'));
+ assert.match(css,/--fc-stats-row-height:60px/);
+ assert.match(css,/--fc-stats-row-height:52px/);
 });

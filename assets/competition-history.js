@@ -183,7 +183,7 @@
     return link;
   }
   function portrait(id){
-    const slot=element("span","fa-dev-stats-player-portrait");
+    const slot=element("span","fc-dev-stats-player-portrait");
     slot.setAttribute("aria-hidden","true");
     slot.dataset.portraitState="missing";
     if(!/^[1-9]\d*$/.test(id))return slot;

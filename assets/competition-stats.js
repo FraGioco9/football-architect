@@ -143,7 +143,7 @@
   const content=create('div',undefined,'fc-dev-stats-content');root.append(nav,content);
   const shell=panel.querySelector?.('[data-competition-skeleton-root]');
   if(shell)panel.replaceChildren(shell,root);else panel.replaceChildren(root);
-  let context=null,stats=null,view=views.some(([id])=>id===panel.dataset.faStatsSelectedView)?panel.dataset.faStatsSelectedView:'overview',revision=-1,dialog=null,opener=null,closeTimer=null,destroyed=false,invalid=false;
+  let context=null,stats=null,view=views.some(([id])=>id===panel.dataset.fcStatsSelectedView)?panel.dataset.fcStatsSelectedView:'overview',revision=-1,dialog=null,opener=null,closeTimer=null,destroyed=false,invalid=false;
   const navButtons=[];
   const removeDialog=(restore=true)=>{
    if(!dialog)return;const current=dialog;dialog=null;clearTimeout(closeTimer);
@@ -161,7 +161,7 @@
    const name=create('a',player?(record.name??'#'+record.playerId):record.clubName,'fc-dev-stats-team-name app-world-standing-club-link');
    name.href=player?window.faRoutesRegistry.buildRoute({kind:'player',id:record.playerId}):clubRoute;
    if(player){
-    const portrait=create('span',undefined,'fa-dev-stats-player-portrait');
+    const portrait=create('span',undefined,'fc-dev-stats-player-portrait');
     // Only the player name is interactive.
     portrait.setAttribute('aria-hidden','true');
     portrait.dataset.portraitState='loading';
@@ -212,7 +212,7 @@
   }
   let previousPresentation=null;
   function render(){
-   panel.dataset.faStatsSelectedView=view;
+   panel.dataset.fcStatsSelectedView=view;
    const presentation=JSON.stringify([view,invalid,stats,view==='overview'?document.documentElement.lang:null]);
    if(previousPresentation===presentation&&content.firstElementChild){sync();return;}
    previousPresentation=presentation;

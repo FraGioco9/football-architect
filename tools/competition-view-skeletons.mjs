@@ -11,7 +11,7 @@ const playerKeys=[["historyPlayerSeasonMvpAwards", "Most MVP awards in a season"
 const recordSkeletonName=(classes,width)=>'<span class="'+classes+' app-view-skeleton-name-slot app-view-skeleton-'+width+'"><span aria-hidden="true">Club</span>'+bar+'</span>';
 const recordSkeletonSeason=()=>'<span class="app-history-dev-season-link history-placeholder-season"><span>'+label('span','historySeasonLabel','Season')+' 1</span>'+bar+'</span>';
 const recordSkeletonHolder=player=>player
- ?'<div class="app-history-player-footer app-view-skeleton-record-holder history-player-placeholder"><span class="fa-dev-stats-player-portrait app-view-skeleton-crest-slot" aria-hidden="true"></span><div class="app-history-player-labels"><div class="app-history-player-name-row">'+recordSkeletonName('app-history-player-name app-world-standing-club-link','player-name')+'</div><div class="app-history-player-context">'+recordSkeletonName('app-world-standing-club-link','player-club')+'</div></div>'+recordSkeletonSeason()+'</div>'
+ ?'<div class="app-history-player-footer app-view-skeleton-record-holder history-player-placeholder"><span class="fc-dev-stats-player-portrait app-view-skeleton-crest-slot" aria-hidden="true"></span><div class="app-history-player-labels"><div class="app-history-player-name-row">'+recordSkeletonName('app-history-player-name app-world-standing-club-link','player-name')+'</div><div class="app-history-player-context">'+recordSkeletonName('app-world-standing-club-link','player-club')+'</div></div>'+recordSkeletonSeason()+'</div>'
  :'<div class="app-history-record-holders"><div class="app-history-dev-record-entry app-view-skeleton-record-holder history-team-placeholder"><span class="app-world-club-identity"><span class="app-world-club-crest-placeholder app-view-skeleton-crest-slot" aria-hidden="true"></span><span class="app-history-tied-club">'+recordSkeletonName('app-world-club-name app-world-standing-club-link','team-name')+'</span></span>'+recordSkeletonSeason()+'</div></div>';
 const renderRecordSkeletonCards=(items,player=false)=>'<div class="app-competition-stat-grid">'+items.map(([key,text])=>'<article class="app-competition-stat-card'+(player?' app-history-player-card':' app-history-dev-record')+'"'+(player?' data-history-filled="true"':'')+'>'+label('h5',key,text,'app-competition-stat-label')+'<strong class="app-competition-stat-value">'+bar+'</strong>'+recordSkeletonHolder(player)+'</article>').join('')+'</div>';
 function renderHistorySkeletonMarkup(d){
@@ -60,7 +60,7 @@ export function viewSkeletonFirstPaint(view){
    };
    const select=(value,focus)=>{
     if(!subviews.includes(value))return;
-    panel.dataset.faStatsSelectedView=value;
+    panel.dataset.fcStatsSelectedView=value;
     const current=panel.querySelector('[data-competition-skeleton-root]');
     if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
      const template=document.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
