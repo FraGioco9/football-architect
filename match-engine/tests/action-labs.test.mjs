@@ -1175,7 +1175,7 @@ test('ME-02 U-06f episode audit separates duration, ongoing force and applied ca
 // reachable strike, lack of START and rejection of an actual START.
 function carryContactDiagnostic(){
  return {samples:0,strikeReadyTicks:0,bodyRecoveryTicks:0,alignedTicks:0,shoeStartTicks:0,
-  exclusiveStartTicks:0,exclusiveWithoutImpulse:0,recoveryApproachTicks:0,reasons:{},peakBrake:null};
+  exclusiveStartTicks:0,exclusiveWithoutImpulse:0,recoveryApproachTicks:0,reasons:{},brakeContacts:[],peakBrake:null};
 }
 function observeCarryContactDiagnostic(out,frame,prior,actor,priorActor,intent){
  const d=frame.smallSidedMovementDecisions?.find(x=>x.id===actor.id);
@@ -1191,6 +1191,13 @@ function observeCarryContactDiagnostic(out,frame,prior,actor,priorActor,intent){
  out.bodyRecoveryTicks+=Number(d?.carryCycle?.rearRecovery===true);
  out.alignedTicks+=Number(facing>=Math.SQRT1_2);
  out.shoeStartTicks+=Number(started);out.exclusiveStartTicks+=Number(exclusive);
+ if(exclusive&&intent.stop){
+  const sample=audit?.carryBrakeContactEvidence??null;
+  out.brakeContacts.push({tick:frame.physicsTick,stage:d?.carryCycle?.stage??null,
+   strikeReady:d?.carryCycle?.strikeReady===true,applied,
+   foot:pair.started[0],player:{x:actor.x,y:actor.y,facingRad:actor.facingRad,vx:actor.vx,vy:actor.vy},
+   priorBallVelocity:prior.ball.velocity,sample});
+ }
  if(exclusive&&!applied){
   out.exclusiveWithoutImpulse++;
   const reason=typeof audit?.noActionReason==='string'?audit.noActionReason:'reason-unavailable';

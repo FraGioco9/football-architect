@@ -131,24 +131,32 @@ export function nativeLoftedPassContactDirectionAllowed({choice,contact,solver,b
 // #893: a braking touch can only remove momentum through a genuinely
 // contacting shoe on the incoming side of the ball. Use the actual
 // Rapier contact, not a requested heading or an invented foot pose.
-export function nativeCarryBrakeContactAllowed({choice,contact,ballPosition,ballVelocity,ballMassKg,ballRadiusM}={}){
- if(choice?.action!=='carry'||choice.decisionContext?.nativeCarryTouch?.carryIntent?.stop!==true)return true;
- if(!hasExclusiveNativeShoeStart(contact,choice.playerId))return false;
+// Null means the existing gate permits the candidate. A non-null
+// reason explains why it cannot be executed; no new action authority.
+export function nativeCarryBrakeContactRejection({choice,contact,ballPosition,ballVelocity,ballMassKg,ballRadiusM}={}){
+ if(choice?.action!=='carry'||choice.decisionContext?.nativeCarryTouch?.carryIntent?.stop!==true)return null;
+ if(!hasExclusiveNativeShoeStart(contact,choice.playerId))return 'no-exclusive-start';
  const shoe=contact.nativePairedFeet?.[choice.playerId]?.exclusiveFootPosition,j=choice.impulseNs;
  if(![shoe?.x,shoe?.y,ballPosition?.x,ballPosition?.y,ballPosition?.z,
   ballVelocity?.x,ballVelocity?.y,ballVelocity?.z,j?.x,j?.y,j?.z,ballMassKg,ballRadiusM].every(Number.isFinite)||
-  ballMassKg<=0||ballRadiusM<=0||Math.abs(ballPosition.z-ballRadiusM)>.04||
-  Math.abs(ballVelocity.z)>.25||Math.abs(j.z)>1e-8)return false;
+  ballMassKg<=0||ballRadiusM<=0)return 'invalid-physical-sample';
+ if(Math.abs(ballPosition.z-ballRadiusM)>.04||
+  Math.abs(ballVelocity.z)>.25||Math.abs(j.z)>1e-8)return 'not-grounded-horizontal';
  const dx=shoe.x-ballPosition.x,dy=shoe.y-ballPosition.y,gap=Math.hypot(dx,dy);
  const speed=Math.hypot(ballVelocity.x,ballVelocity.y),magnitude=Math.hypot(j.x,j.y);
- if(gap<=1e-8||speed<=.12||magnitude<.025)return false;
- // Ball must be travelling toward the actual shoe and the impulse
- // must point away from it. Decline tangential/ambiguous contacts.
- if(dx*ballVelocity.x+dy*ballVelocity.y<.5*gap*speed||
-    dx*j.x+dy*j.y>-.5*gap*magnitude)return false;
+ if(gap<=1e-8)return 'coincident-shoe-centre';
+ if(speed<=.12)return 'ball-already-slow';
+ if(magnitude<.025)return 'impulse-too-small';
+ // Preserve the actual incoming side and separating impulse tests.
+ if(dx*ballVelocity.x+dy*ballVelocity.y<.5*gap*speed)return 'shoe-not-on-incoming-side';
+ if(dx*j.x+dy*j.y>-.5*gap*magnitude)return 'impulse-not-separating';
  const vx=ballVelocity.x+j.x/ballMassKg,vy=ballVelocity.y+j.y/ballMassKg;
- return vx*ballVelocity.x+vy*ballVelocity.y>=-1e-8&&
-  Math.hypot(vx,vy)<speed&&j.x*ballVelocity.x+j.y*ballVelocity.y<0;
+ if(vx*ballVelocity.x+vy*ballVelocity.y< -1e-8)return 'would-reverse-ball';
+ if(Math.hypot(vx,vy)>=speed||j.x*ballVelocity.x+j.y*ballVelocity.y>=0)return 'would-not-reduce-momentum';
+ return null;
+}
+export function nativeCarryBrakeContactAllowed(input={}){
+ return nativeCarryBrakeContactRejection(input)===null;
 }
 // Explicit turns/pace commands may request a new bearing; they cannot
 // apply a pull through the actual shoe. Require a separating horizontal
@@ -579,8 +587,16 @@ export function createPrivatePhysicalActionExecutor({
   const loftedContactDirectionRejected=!nativeLoftedPassContactDirectionAllowed({
    choice:originalChoice,contact,solver:proposedLoftedCalibration?shoeBridge.solver?.():null,
    ballPosition:ballBody.translation(),ballVelocity:ballBody.linvel(),ballMassKg:ballBody.mass(),calibration:proposedLoftedCalibration});
-  const carryBrakeRejected=!nativeCarryBrakeContactAllowed({choice:originalChoice,contact,
-   ballPosition:ballBody.translation(),ballVelocity:ballBody.linvel(),ballMassKg:ballBody.mass(),ballRadiusM});
+  const brakeSample={choice:originalChoice,contact,ballPosition:ballBody.translation(),
+   ballVelocity:ballBody.linvel(),ballMassKg:ballBody.mass(),ballRadiusM};
+  const carryBrakeReason=nativeCarryBrakeContactRejection(brakeSample);
+  const carryBrakeRejected=carryBrakeReason!==null;
+  const brakeEvidence=originalChoice?.action==='carry'&&
+   originalChoice.decisionContext?.nativeCarryTouch?.carryIntent?.stop===true?
+   Object.freeze({reason:carryBrakeReason,playerId:originalChoice.playerId,
+    shoe:contact.nativePairedFeet?.[originalChoice.playerId]?.exclusiveFootPosition??null,
+    ballPosition:Object.freeze({...brakeSample.ballPosition}),ballVelocity:Object.freeze({...brakeSample.ballVelocity}),
+    impulse:originalChoice.impulseNs??null,ballMassKg:brakeSample.ballMassKg,ballRadiusM}):null;
   const carryDirectionRejected=!nativeExplicitCarryDirectionAllowed({choice:originalChoice,contact,
    ballPosition:ballBody.translation(),ballRadiusM});
   const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected||passContactDirectionRejected||loftedContactDirectionRejected||carryBrakeRejected||carryDirectionRejected?null:originalChoice;
@@ -609,6 +625,7 @@ export function createPrivatePhysicalActionExecutor({
    throw new Error('Rapier exclusive START and original action gates disagree');
   const currentAudit=Object.freeze({
    ...gates,actionSelected:chosen!==null,
+   ...(brakeEvidence?{carryBrakeContactEvidence:brakeEvidence}:{}),
    noActionReason:chosen?null:suppressPhysicalBodyContact?
     'small-sided-native-body-ball-contact-no-extra-shoe-impulse':
     suppressOriginalAction?
