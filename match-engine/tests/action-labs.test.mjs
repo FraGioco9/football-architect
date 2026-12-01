@@ -1443,7 +1443,8 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    let runAccepted=0,stopAccepted=0,brakeImpulses=0,solverTouches=0,escapeTicks=0,recoveryTicks=0;
    let peakRunPlayerMps=0,peakRunBallMps=0,peakStopGapM=0,peakPlayerDecelerationMps2=0;
    let jointRestTicks=0,longestJointRestTicks=0,runnerOnlyRestTicks=0;
-   const contactDiagnostic=carryContactDiagnostic();
+   const contactDiagnostic=carryContactDiagnostic(),brakeSamples=[];
+   let priorBrakeKind=null,priorBrakeRecovery=null,priorEscaped=false,peakEscapeSample=null;
    for(let i=0;i<540;i++){
     const intent=carryBrakeLabIntent(shotSide,i),frame=lab.step(intent),o=frame.carryMovementObservation;
     const p=frame.observedMovementPlayers.find(x=>x.id===id),q=previous.observedMovementPlayers.find(x=>x.id===id);
@@ -1461,6 +1462,21 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
     }else{
      observeCarryContactDiagnostic(contactDiagnostic,frame,previous,p,q,intent);
      stopAccepted+=Number(o.accepted);
+     const d=frame.smallSidedMovementDecisions.find(d=>d.id===id);
+     const cycle=d?.carryCycle;
+     const dx=frame.ball.position.x-p.x,dy=frame.ball.position.y-p.y;
+     const separating=o.gapM>1e-8?(dx*(frame.ball.velocity.x-p.vx)+dy*(frame.ball.velocity.y-p.vy))/o.gapM:0;
+     const sample={tick:frame.physicsTick,kind:d?.kind??null,stage:cycle?.stage??null,
+      target:d?.target??null,player:{x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad},
+      ball:{position:frame.ball.position,velocity:frame.ball.velocity},
+      gapM:o.gapM,separatingMps:separating,requestedSpeedMps:cycle?.requestedSpeedMps??null,
+      brakeRecovery:cycle?.brakeRecovery===true,recoveryApproach:d?.carryRecoveryApproach===true,
+      strikeReady:cycle?.strikeReady===true,applied:o.appliedCarryAction};
+     if(i===CARRY_BRAKE_REQUEST_TICK||i%15===0||sample.kind!==priorBrakeKind||
+        sample.brakeRecovery!==priorBrakeRecovery||(o.gapM>.85)!==priorEscaped||sample.applied)
+      brakeSamples.push(sample);
+     priorBrakeKind=sample.kind;priorBrakeRecovery=sample.brakeRecovery;priorEscaped=o.gapM>.85;
+     if(o.gapM>peakStopGapM)peakEscapeSample=sample;
      peakStopGapM=Math.max(peakStopGapM,o.gapM);
      peakPlayerDecelerationMps2=Math.max(peakPlayerDecelerationMps2,60*Math.max(0,-(o.playerSpeedChangeMps??0)));
      escapeTicks+=Number(o.gapM>.85);
@@ -1496,7 +1512,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    assert.equal(contactDiagnostic.samples,360);
    console.log('ME-893 BRAKE OBSERVATION '+JSON.stringify({shotSide,runAccepted,stopAccepted,brakeImpulses,solverTouches,contactDiagnostic,
     escapeTicks,recoveryTicks,peakRunPlayerMps,peakRunBallMps,peakStopGapM,peakPlayerDecelerationMps2,
-    longestJointRestTicks,runnerOnlyRestTicks,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
+    longestJointRestTicks,runnerOnlyRestTicks,peakEscapeSample,brakeSamples,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
     final:{playerMps:final.playerSpeedMps,ballMps:final.ballSpeedMps,gapM:final.gapM}}));
    // Regression envelope from the real HOME/AWAY successful replay.
    // A stationary runner alone is insufficient; require the independent
@@ -1630,11 +1646,9 @@ test('#893 certifies pre-turn rotation and audits all three mirrored Carry movem
    firstHomeStart:home.find(f=>f.started.length)?.tick??null,
    firstAwayStart:away.find(f=>f.started.length)?.tick??null,appliedHome,appliedAway}));
   if(name==='rotation-180'){
-   if(exercise.id==='turn'){
-    assert.deepEqual(Object.keys(first).filter(k=>first[k].tick<=120),[],
-     'certified first 120 ticks must remain rotationally equivalent');
-   }
-   assert.equal(appliedHome.length,appliedAway.length,'verified carry count must remain symmetric');
+   assert.deepEqual(Object.keys(first),[],
+    'full certified exercise must remain rotationally equivalent within .001');
+   assert.deepEqual(appliedHome,appliedAway,'verified carry actions must occur at identical ticks');
    assert.ok(appliedHome.length>0);
   }
  }
