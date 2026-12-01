@@ -175,9 +175,18 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  // Restrict only the near-contact kinematic target; the real solver,
  // contact START and independent braking direction gate still decide.
  const cushioning=brake&&strike&&ballRadial<0&&Math.hypot(velocity.x,velocity.y)<1;
- const cap=cushioning?ballRadial*.60:Math.max(0,ballRadial+(strike?2/60:0));
+ // The bounding circle is an early warning, not the actual contact
+ // surface. Use the existing rounded shoe's planar clearance to close
+ // the remaining free space before yielding near its physical surface.
+ // This is a conservative movement estimate, never a contact witness.
+ const pc=Math.cos(previous.facingRad),ps=Math.sin(previous.facingRad);
+ const forward=dx*pc+dy*ps,side=-dx*ps+dy*pc;
+ const clearance=Math.max(0,Math.hypot(Math.max(0,Math.abs(forward)-profile.halfLengthM),
+  Math.max(0,Math.abs(side)-profile.halfWidthM))-profile.roundingM-radiusM);
+ const relativeBudget=Math.max(-ballRadial*.40,Math.min(.9/60,Math.max(0,clearance-.003)));
+ const cap=cushioning?ballRadial+relativeBudget:Math.max(0,ballRadial+(strike?2/60:0));
  const tangent=-sx*uy+sy*ux;
- const tangentCap=cushioning?.35/60:Infinity;
+ const tangentCap=cushioning?(clearance>.015?.35:.15)/60:Infinity;
  if(radial<=cap&&Math.abs(tangent)<=tangentCap)return desired;
  // Project to a tangent/outgoing trajectory; unlike scaling a closing
  // vector to zero, this still allows a genuine lateral release step.

@@ -1113,7 +1113,12 @@ test('#893 a slow incoming Brake shoe yields along the live ball ray instead of 
   const receiving=boundOpenCarryShoeStep({...args,brake:true});
   assert.ok(dir*(ordinary.x-previous.x)>0);
   assert.ok(dir*(receiving.x-previous.x)<=-.15/60+1e-8,'cushion by yielding to the incoming roll');
-  assert.ok(Math.abs(receiving.y-previous.y)<=.35/60+1e-8);
+  assert.ok(Math.abs(receiving.y-previous.y)<=.15/60+1e-8);
+  const approach=boundOpenCarryShoeStep({...args,brake:true,ball:{x:dir*5.48,y:0}});
+  assert.ok(dir*(approach.x-previous.x)>0,'close remaining free space before cushioning');
+  assert.ok(dir*(approach.x-previous.x)<=.65/60+1e-8,'bounded relative approach before contact');
+  const intermediate=boundOpenCarryShoeStep({...args,brake:true,ball:{x:dir*5.46,y:0}});
+  assert.ok(dir*(intermediate.x-previous.x)<dir*(approach.x-previous.x));
   assert.ok(Math.hypot(receiving.x-previous.x,receiving.y-previous.y)<=7/60);
   assert.equal(receiving.facingRad,facingRad);
   for(const changed of [{velocity:{x:dir*.25,y:0}},{velocity:{x:-dir*1.5,y:0}},

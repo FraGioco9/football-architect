@@ -1471,9 +1471,12 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
       ball:{position:frame.ball.position,velocity:frame.ball.velocity},
       gapM:o.gapM,separatingMps:separating,requestedSpeedMps:cycle?.requestedSpeedMps??null,
       brakeRecovery:cycle?.brakeRecovery===true,recoveryApproach:d?.carryRecoveryApproach===true,
-      strikeReady:cycle?.strikeReady===true,applied:o.appliedCarryAction};
+      strikeReady:cycle?.strikeReady===true,applied:o.appliedCarryAction,
+      ...(cycle?.strikeReady?{actualShoes:frame.nativePairedFootEvidence?.[id]?.locomotionTrace??null,
+       preStepBall:previous.ball,postSolverVelocity:frame.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,
+       starts:frame.nativePairedFootEvidence?.[id]?.started??[]}: {})};
      if(i===CARRY_BRAKE_REQUEST_TICK||i%15===0||sample.kind!==priorBrakeKind||
-        sample.brakeRecovery!==priorBrakeRecovery||(o.gapM>.85)!==priorEscaped||sample.applied)
+        sample.brakeRecovery!==priorBrakeRecovery||(o.gapM>.85)!==priorEscaped||sample.applied||sample.strikeReady)
       brakeSamples.push(sample);
      priorBrakeKind=sample.kind;priorBrakeRecovery=sample.brakeRecovery;priorEscaped=o.gapM>.85;
      if(o.gapM>peakStopGapM)peakEscapeSample=sample;
