@@ -560,8 +560,8 @@ test("UX-02..08: DEV switch lifecycle and rollback contracts",()=>{
 test("DEV modular registry and adaptive panel contracts",()=>{
  assert.ok(widget.includes("export function registerDebugControls("));
  assert.ok(widget.includes("export function getDebugControls("));
- assert.ok(widget.includes("fa-dev-widget-section"));
- assert.ok(widget.includes("fa-dev-widget-backdrop"));
+ assert.ok(widget.includes("fc-dev-widget-section"));
+ assert.ok(widget.includes("fc-dev-widget-backdrop"));
  assert.ok(widget.includes("safe-area-inset-bottom"));
  assert.ok(widget.includes("touchend"));
  assert.ok(widget.includes("SECTIONS_KEY"));
@@ -668,7 +668,7 @@ test("DEV-MATCHDAYS-STYLE: numeric input occupies the former slider output posit
  assert.ok(widget.includes("prefers-reduced-motion:reduce"));
  assert.ok(widget.includes("input[type=number]::-webkit-inner-spin-button"));
  for(const token of ["--surface","--border","--line","--fa-radius-control","--fa-radius-panel","--fa-control-height-regular","--fa-field-hover-bg","--fa-dropdown-shadow"])assert.ok(widget.includes("var("+token+")"),token);
- assert.ok(widget.includes(".fa-dev-widget-option[hidden]{display:none!important}"),"conditional rows stay hidden");
+ assert.ok(widget.includes(".fc-dev-widget-option[hidden]{display:none!important}"),"conditional rows stay hidden");
 });
 
 
@@ -684,6 +684,18 @@ test("DEV-WIDGET-NAMESPACE: internal selectors and animations stay paired",()=>{
  assert.doesNotMatch(widget,/\bfa-dev-(?:panel-in|panel-out|number-wrap|number-spin|number-arrow|disclosure-chevron)\b/);
  assert.ok(widget.includes("@media(prefers-reduced-motion:reduce){.fa-dev-widget-panel,.fc-dev-disclosure-chevron"));
  assert.ok(widget.includes(".fc-dev-number-wrap{flex-basis:72px;width:72px;min-width:72px}"));
+});
+
+test("DEV-WIDGET-NAMESPACE: child classes remain synchronized with private DOM and responsive CSS",()=>{
+ for(const name of ["widget-header","widget-title","widget-section","widget-option","widget-reset","widget-backdrop","select","dropdown-menu"]){
+  assert.ok(widget.includes(".fc-dev-"+name),"CSS selector "+name);
+  assert.match(widget,new RegExp('element\\([^\\n]*\\bfc-dev-'+name+'\\b'),"DOM class "+name);
+ }
+ assert.ok(widget.includes('"fc-dev-widget-close app-search-close"'));
+ assert.ok(widget.includes(".fc-dev-widget-option[hidden]{display:none!important}"));
+ assert.ok(widget.includes(".fc-dev-widget-backdrop:not([hidden]){display:block}"));
+ assert.ok(widget.includes(".fc-dev-dropdown-menu.language-menu{position:fixed"));
+ assert.doesNotMatch(widget,/\bfa-dev-(?:widget-header|widget-title|widget-section|widget-option|widget-reset|widget-backdrop|widget-close|select|dropdown-menu)\b/);
 });
 
 test("STANDINGS-UX-01C: localized recent-form controls remain accessible and DEV-only",()=>{

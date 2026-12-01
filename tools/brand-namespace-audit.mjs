@@ -20,6 +20,7 @@ const rules=[
  ['dev-world-clock-snapshot-review','(^|[^[:alnum:]_])(fa|fc)DevWorldClockSnapshot',false],
  ['dev-club-stats-provider-review','(^|[^[:alnum:]_])(fa|fc)Dev(Club(Fixtures|History)(Published|Snapshot)|StatsProvider)',false],
  ['dev-widget-internal-style-review','(fa|fc)-dev-(panel-in|panel-out|number-wrap|number-spin|number-arrow|disclosure-chevron)',false],
+ ['dev-widget-child-style-review','(fa|fc)-dev-(widget-(header|title|section|option|reset|backdrop|close)|select|dropdown-menu)',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

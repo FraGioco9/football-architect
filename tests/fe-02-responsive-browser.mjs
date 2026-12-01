@@ -128,7 +128,7 @@ try{
   // Compare identical idle states, not the last clicked/hovered control against
   // an untouched language selector. The previous exact-head FE-02 failure
   // reported the canonical light hover colour (#EAF2ED) versus white.
-  await page.locator('.fa-dev-widget-title').click();
+  await page.locator('.fc-dev-widget-title').click();
   await page.mouse.move(0,0);
   await page.evaluate(()=>document.activeElement?.blur());
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-dev-dropdown=navigation-preview]')).backgroundColor===getComputedStyle(document.querySelector('#site-language')).backgroundColor);
@@ -147,7 +147,7 @@ try{
   assert.deepEqual(menuStyle,{fits:true,background:true,radius:true,shadow:true});
   await page.screenshot({path:"int24-browser-artifacts/debug-settings-"+engine+"-390-light.png"});
   await page.keyboard.press('Escape');assert.equal(await menu.isVisible(),false);assert.equal(await page.locator('.fa-dev-widget-panel').isVisible(),true);
-  await page.locator('.fa-dev-widget-close').click();
+  await page.locator('.fc-dev-widget-close').click();
   await page.locator('.fa-dev-widget-panel').waitFor({state:'hidden'});
   await page.screenshot({path:"int24-browser-artifacts/role-shell-"+engine+"-390-light.png"});
   await page.locator('#shell-menu').click();
@@ -185,7 +185,7 @@ try{
   assert.deepEqual(await page.locator('#app-nav-profile').boundingBox(),accountBefore);
   assert.equal(await distinct.isVisible(),true);
   await distinct.check();
-  await page.locator('.fa-dev-widget-title').click();
+  await page.locator('.fc-dev-widget-title').click();
   await page.mouse.move(0,0);
   await page.evaluate(()=>document.activeElement?.blur());
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-dev-dropdown=navigation-preview]')).backgroundColor===getComputedStyle(document.querySelector('#site-language')).backgroundColor);
@@ -196,7 +196,7 @@ try{
   });
   assert.ok(style.overflow<=1&&style.within&&style.height>=43.9&&style.radius===style.canonicalRadius&&style.background===style.canonicalBackground,JSON.stringify(style));
   mkdirSync("int24-browser-artifacts",{recursive:true});
-  await page.locator('.fa-dev-widget-close').click();
+  await page.locator('.fc-dev-widget-close').click();
   await page.locator('.fa-dev-widget-panel').waitFor({state:'hidden'});
   await verifySelectedHover();
   await page.screenshot({path:"int24-browser-artifacts/role-shell-"+engine+"-1440-dark.png"});
