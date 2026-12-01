@@ -23,3 +23,7 @@ The merged #843 Profile is username-only; its previous salary/career implementat
 - Live read-only #830 acceptance, including protected Admin, is still outstanding. No remote operation, issuance, deploy, calendar advancement or merge authorized.
 
 Tooling limitation: repository checkout/network and browser/hosted endpoint access unavailable in this session. GitHub code-search returned no hits despite known strings; direct source inspection only, not a comprehensive absence proof.
+
+## Technical naming checkpoint
+
+The owner subsequently required complete CC naming, not a public-only rebrand. The permanent retention recommendations in the initial table are superseded by the staged migration proposal in [currency-brand-891-cutover.md](currency-brand-891-cutover.md). Historical signed and hashed formats remain immutable. The new primary formatter function names are `formatExactCc` and `formatCompactCc`; old exports are temporary compatibility aliases pending inventory and retirement. No API or DB changes in this checkpoint.

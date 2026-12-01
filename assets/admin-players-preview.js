@@ -204,7 +204,7 @@
      addCell(row,Number.isSafeInteger(player.age)?player.age:Number.isSafeInteger(player.initial_age)?player.initial_age:'—');
      addCell(row,Number.isSafeInteger(player.height_cm)?player.height_cm+' cm':'—');
      addCell(row,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     addCell(row,window.faMarketValue?.formatCompactArc(player.market_value_arc,language())||'—');row.lastElementChild.className='app-market-value-col';
+     addCell(row,window.faMarketValue?.formatCompactCc(player.market_value_arc,language())||'—');row.lastElementChild.className='app-market-value-col';
     }else{
      addCell(row,positions);
      for(const key of groups[group])addCell(row,Number.isSafeInteger(player.attributes?.[key])?player.attributes[key]:'—');

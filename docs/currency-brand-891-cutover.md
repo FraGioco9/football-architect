@@ -1,0 +1,41 @@
+# #891 — CC technical cutover proposal (HOLD for owner review)
+
+## Scope and invariants
+
+Target Conductor Credits / CC / cc in active currency code, interfaces and data schema. No second denomination conversion. A base accounting integer remains exactly the same integer. The public scale remains 1,000, and signed annual wage rounding to Day 28/56 remains in base units before scaling. No new economic rules, issuance, ledger postings, calendar changes, or remote operations.
+
+Inspected on `da31265aa2ea38809bc4188063bb379b77f84805`: denomination helpers/declarations; public player/contract/economy projection adapters; public player read, HTTP entry and Admin HTTP; economic ledger normalization and migrations 0039/0045. This is a concrete proposed architecture, not a complete schema inventory or executable migration.
+
+## 1. Source renames, independent of persisted formats
+
+- Rename currency-specific source symbols/files and their complete import graph, test ownership, publication allowlist, generator inputs, CI archives and fixtures. Retain unrelated geometric arcs and archive/search identifiers.
+- Use CC primary formatter functions; temporary source aliases may survive only until all consumers are migrated. Remove them before final acceptance unless proven necessary for a documented legacy reader.
+- Keep numeric functions pure and unchanged. Separate public metadata from persisted version tags and immutable serialization.
+
+## 2. Versioned HTTP cutover
+
+- Introduce explicit `denomination=cc2` (same scale, not a new monetary value). Marker `ccDenomination: "cc-denomination-v2"`; Detail header `X-FA-CC-Denomination`, with exactly the existing three-field detail body.
+- CC projection maps an explicit closed list of monetary fields (market_value_cc, salaryPerSeasonCc, paidThisSeasonCc, currentSeasonalSalaryCc, annualSalaryCc, minimumCc/referenceCc/maximumCc; protected economy balances, holds, forecasts, credits, payroll and journal amount fields) from canonical base units exactly once. Preserve nulls, signs, number/string types, ordering, counts, cursors, authorization, privacy, and all nonmonetary fields. No generic recursive key rewrite.
+- Legacy unmarked and arc2 requests remain behaviorally identical during a bounded transition; do not silently relabel old responses or accept ambiguous duplicate/unknown denomination parameters. CC consumers request CC explicitly and reject wrong/missing markers; proxy forwards the corresponding allowlisted marker only. Public filter sorting/ranges and old bookmarked URLs migrate once with existing rounding and inclusive bounds. Legacy signed quote hash remains opaque and signing endpoint does not accept a replacement wage. Preserve immutable receipt fields; new display metadata is not part of historical hashes.
+- Coordinate backend, frontend and static first-paint deployment only after isolated parity and owner approval; retire old active transport after verified consumer inventory and hosted acceptance. Any external compatibility requirement is a documented owner decision, not an indefinite alias.
+
+## 3. Persistence and immutable history
+
+Observed 0039 SQL monetary columns include genesis_reserve_arc, issuance_limit_arc, amount_arc, remaining_arc, balance_arc, reserved_arc and available_arc; contract SQL reads annual_salary_arc, player index reads market_value_arc. Some names are view aliases, not physical columns. 0045 Genesis guards extract $.annualRewardsArc / $.freeReserveArc from immutable policy JSON; 0039 triggers extract $.amountArc from lines_json, and the ledger hashes JSON.stringify(normalized intent) containing amountArc and purpose codes including ARC_ACQUISITION. Renaming serialized keys or enum values in old records would invalidate hashes and replay, even if integers did not change.
+
+- Inventory all current tables, views, indexes, triggers, constraints, FKs, migrations, runtime SQL, persisted JSON formats, policy/version IDs, and digest inputs on an isolated copy. Never edit previously applied migrations.
+- Prefer additive, forward-only migration for physical column renames using SQLite ALTER TABLE RENAME COLUMN only where an isolated proof confirms constraints, references, triggers/views and exact row values; explicitly rebuild affected view aliases as needed. Do not copy/reinsert signed or ledger rows, disable guards, or perform bulk arithmetic. Update all current SQL consumers in the same reviewed candidate. Migration number allocated from actual main after active lifecycle migrations. If a column is part of a cryptographic serialization, preserve the old serialization contract independent of its storage column name.
+- Preserve historical JSON bytes, persisted policy IDs, old purpose values, request/signature hashes, idempotency keys and receipt fingerprints. Introduce explicit legacy codec for existing evidence and replays; never hash renamed objects as if they were old. For new evidence, propose a versioned CC serialization/purpose contract only after proving how new writes and existing immutability guards distinguish formats; do not reinterpret historical enums or create a new accounting asset. Historical legacy keys may remain in frozen verification/adapter code, not as the primary active currency nomenclature. Do not change ledger command protocol or triggers until exact versioned design and guards are approved.
+- Prepare an isolated snapshot of current schema/data using authorized existing evidence; compare pre/post row counts, all monetary values keyed by immutable identity, FK/integrity checks, view/trigger semantics, Genesis holds, ledger reconciliation and every historical hash, replay including mismatch rejection, both payroll installments and safe bounds. Prove negative paths, no writes from read-only endpoints, and no repeated world generation/signing. No remote access implied.
+
+## 4. Operational sequencing and rollback
+
+1. Finish #830 live read-only old-marker parity on migrated DEV before switching names.
+2. Finish safe source/presentation renames and canonical generation; review actual schema and immutable format mapping. Obtain owner approval of concrete API/schema/persistence design and any compatibility window before implementation.
+3. Isolated migration and API parity tests; independent old and new clients, rollback rehearsal on disposable copy, test exact signed/replay evidence. Check all five locales, first paint, light/dark, desktop/mobile, Chrome/WebKit, actual Safari separately. Exact-head scoped CI with existing certified evidence policy; no weakened guards.
+4. Separate owner approval for merge and for each remote migration/publication. Use existing guarded release process and a verified pre-cutover backup, freeze finance/calendar operations as a separately authorized maintenance action; never run two writers. Source/DB compatibility must be established before switching. Rollback uses compatible code and tested inverse schema migration or pre-cutover backup only if no intervening authorized writes; otherwise reconcile under owner-approved recovery plan, never erase new ledger entries.
+5. Verify live marker/amount parity; remove temporary aliases in reviewed follow-up before declaring complete rebrand. Historical exceptions allowlisted by exact path/format and reason.
+
+## Approval boundary
+
+This proposal does not authorize or implement API changes, schema changes, new ledger serialization, persistent identifier rewrites, remote D1 operations, deployment, merge or financial activity. Full schema/codec inventory and isolated proof remain required. No claim of live #830 certification.

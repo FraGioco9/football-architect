@@ -1,3 +1,4 @@
+import {PUBLIC_CURRENCY} from '../assets/arc-amount-format.mjs';
 import {competitionRewards,REWARD_IDS,rewardTotals,placementReference,participationReference,CREDIT_MILESTONES,plannedRewardInstallments} from '../assets/competition-rewards.mjs';
 import {formatRewardBaseAmount} from '../assets/reward-arc-presentation.mjs';
 const label=(key,en)=>'<span data-app-i18n="'+key+'">'+en+'</span>';
@@ -40,7 +41,7 @@ function placementDetails(r){
  const explanation='<td colspan="3" class="fa-reward-detail-note"><p>'+label(r.international?'rewardAdvancementExplanation':'rewardPlacementExplanation',r.international?'Each club receives one advancement reward, based on its final outcome.':'Each final league position has a fixed reward, shown in the table.')+'</p></td>';
  const schedule=placementReference(r);
  if(!schedule)return [explanation,'<td colspan="3" class="fa-reward-detail-note">'+label('rewardPending','Pending rules')+'</td>'];
- const heading='<td colspan="2" class="fa-reward-detail-label">'+(r.international?label('rewardOutcome','Outcome'):label('rewardRank','Rank'))+'</td><td class="fa-reward-detail-column">'+label('rewardPerClubAmount','$ARC per club')+'</td>';
+ const heading='<td colspan="2" class="fa-reward-detail-label">'+(r.international?label('rewardOutcome','Outcome'):label('rewardRank','Rank'))+'</td><td class="fa-reward-detail-column">'+'<span data-app-i18n="rewardPerClubAmount" data-currency-symbol="'+PUBLIC_CURRENCY.symbol+'">'+PUBLIC_CURRENCY.symbol+' per club</span>'+'</td>';
  return [explanation,heading,...schedule.map(x=>'<th scope="row" colspan="2" class="fa-reward-detail-label">'+(r.international?label(...names[x.id]):x.rank)+'</th><td>'+amount(x.amount)+'</td>')];
 }
 function publicMarkup(r){

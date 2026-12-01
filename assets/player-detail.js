@@ -472,7 +472,7 @@
   if(note)note.textContent=contractState==='error'||status==='unavailable'?w[24]:'';
   contractHost.setAttribute('aria-busy',String(contractState==='loading'));
   const duration=n=>n+' '+({en:n===1?'season':'seasons',it:n===1?'stagione':'stagioni',de:n===1?'Saison':'Saisons',es:n===1?'temporada':'temporadas',fr:n===1?'saison':'saisons'}[locale]||'seasons');
-  const money=n=>globalThis.faMarketValue?.formatCompactArc(n,locale)||'—';
+  const money=n=>globalThis.faMarketValue?.formatCompactCc(n,locale)||'—';
   const day=t=>w[20]+' '+(Math.floor(t/56)+1)+' · '+w[21]+' '+(t%56+1);
   const expiry=t=>t%56===0?w[22]+' '+Math.floor(t/56):day(t-1);
   const states={under_contract:w[13],signed_pending:w[14],free_agent:w[15],retired:w[16],unavailable:w[17]};
@@ -542,7 +542,7 @@
  }
  function render(){
   if(marketLabel){marketLabel.textContent=globalThis.faMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.faMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
-  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactArc(player?.market_value_arc,language())||'—');
+  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactCc(player?.market_value_arc,language())||'—');
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
   // Browser title depends on public entity identity, not the selected tab.
   const candidate=player&&(safeName(player.display_name)||safeName([player.first_name,player.last_name].filter(Boolean).join(' ')));

@@ -495,7 +495,7 @@
      cell(tr,Number.isSafeInteger(player.age)?String(player.age):'—');
      cell(tr,Number.isSafeInteger(player.height_cm)?String(player.height_cm)+' cm':'—');
      cell(tr,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     cell(tr,globalThis.faMarketValue?.formatCompactArc(player.market_value_arc,language())||'—').classList.add('app-market-value-col');
+     cell(tr,globalThis.faMarketValue?.formatCompactCc(player.market_value_arc,language())||'—').classList.add('app-market-value-col');
      clubCell(tr,player);
     }else {
      cell(tr,positionsShown.join(', ')||'—');

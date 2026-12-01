@@ -1,9 +1,9 @@
-/* #763: integer ARC display, never a browser-side valuation calculation. */
+/* #763: integer currency display, never a browser-side valuation calculation. */
 ((root,factory)=>{
  const ui=factory();root.faMarketValue=ui;
  if(typeof module!=='undefined'&&module.exports)module.exports=ui;
 })(typeof window!=='undefined'?window:globalThis,()=>{
- /** #830: presentation of PUBLIC ARC amounts only. No implicit scaling.
+ /** #830: presentation of public CC amounts only. No implicit scaling.
   * Exact financial text and compact display deliberately use separate APIs. */
  const PUBLIC_CURRENCY=Object.freeze({name:'Conductor Credits',symbol:'$CC'});
  const suffixes=Object.freeze({
@@ -26,18 +26,18 @@
  }
 
  /** Format the full signed integer, never round a confirmation or receipt. */
- function formatExactArc(value,locale='en'){
+ function formatExactCc(value,locale='en'){
   return valid(value)?localized(value,localeKey(locale),0)+' '+PUBLIC_CURRENCY.symbol:'—';
  }
 
  /** Compact amount with at most 2 decimals; round half up in magnitude, then
   * promote a rounded 1,000 to the next suffix. Null/invalid values stay absent.
   * Uses integer arithmetic so large values and threshold ties are deterministic. */
- function formatCompactArc(value,locale='en'){
+ function formatCompactCc(value,locale='en'){
   if(!valid(value))return '—';
   const key=localeKey(locale);
   const magnitude=BigInt(Math.abs(value));
-  if(magnitude<scales[0])return formatExactArc(value,key);
+  if(magnitude<scales[0])return formatExactCc(value,key);
   let index=magnitude>=scales[2]?2:magnitude>=scales[1]?1:0;
   const hundredths=scale=>(magnitude*100n+scale/2n)/scale;
   let rounded=hundredths(scales[index]);
@@ -54,6 +54,8 @@
   fr:['Valeur marchande','Commissions restantes estimées de l’agent (modèle provisoire)']
  };
  const copy=lang=>words[lang]||words.en;
- return Object.freeze({PUBLIC_CURRENCY,label:lang=>copy(lang)[0],help:lang=>copy(lang)[1],formatExactArc,formatCompactArc,
+ return Object.freeze({PUBLIC_CURRENCY,label:lang=>copy(lang)[0],help:lang=>copy(lang)[1],formatExactCc,formatCompactCc,
+  // Temporary source compatibility until all consumers have been migrated (#891).
+  formatExactArc:formatExactCc,formatCompactArc:formatCompactCc,
   format:(value,lang='en')=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(lang,{useGrouping:'always'}).format(value)+' '+PUBLIC_CURRENCY.symbol:'—'});
 });

@@ -102,7 +102,7 @@ if(root){
    if(player.clubHref){
     const club=makeCell('');const link=document.createElement('a');link.href=player.clubHref;link.textContent=player.clubName;club.append(link);tr.append(club);
    }else tr.append(makeCell(l().free,'fa-transfers-muted'));
-   tr.append(makeCell(valuation.formatCompactArc(player.market_value_arc,currentLocale()),'fa-transfers-value'));
+   tr.append(makeCell(valuation.formatCompactCc(player.market_value_arc,currentLocale()),'fa-transfers-value'));
    frag.append(tr);
   }
   rows.replaceChildren(frag);
