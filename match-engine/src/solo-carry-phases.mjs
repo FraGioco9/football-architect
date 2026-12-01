@@ -291,9 +291,9 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
 }
 // A failed Brake may leave the ball beyond acquisition reach. Keep the
 // ordinary approach duty (no carry cycle, contact or ownership grant),
-// but approach the actual rolling sphere from a trailing quarter rather
-// than the ordinary through-ball interception point. The same canonical
-// mover applies the requested running limits; do not extend carry reach.
+// but prepare the same incoming-side recovery as the reachable Brake.
+// First approach with lateral clearance; only then pass the ball.
+// The canonical mover applies the requested limits; no added reach.
 export function planExplicitCarryLooseApproach({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false,carryIntent=null}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(!requested?.stop||!nativeGroundCarryApproachEligible({player,ball,velocity,opponent,control,attackPolarity,carryAllowed,shotAllowed}))return null;
@@ -301,12 +301,19 @@ export function planExplicitCarryLooseApproach({player,ball,velocity,opponent=nu
  const gap=Math.hypot(dx,dy);
  if(gap<=.90)return null;
  const speed=Math.hypot(velocity.x,velocity.y);
- const unit=speed>.12?{x:velocity.x/speed,y:velocity.y/speed}:requested.heading;
+ // The reachable Brake uses the opposite of live ball velocity. Use
+ // that bearing here too; reversing the reference at acquisition would
+ // send the actor back into a detour from the opposite side.
+ const unit=speed>.12?{x:-velocity.x/speed,y:-velocity.y/speed}:requested.heading;
  const ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const side=Math.abs(lateral)>.035?-Math.sign(lateral):1;
- const along=ahead<.12&&-side*lateral<.35?-ahead:-.42+Math.min(.20,.18*speed);
- const target=nativeCarryPursuitTarget({target:{x:ball.x+unit.x*along-unit.y*side*.48,
-  y:ball.y+unit.y*along+unit.x*side*.48},player,ball,unit,team:player.team,polarity:attackPolarity});
+ // Far behind the sphere, approach no closer than the trailing lane
+ // margin until the lateral clearance is established. This permits
+ // forward progress without pointing through the ball.
+ const along=ahead<.12&&-side*lateral<.35?Math.min(-ahead,.75):-.42;
+ const offset=ahead<.34?side*.48:0;
+ const target=nativeCarryPursuitTarget({target:{x:ball.x+unit.x*along-unit.y*offset,
+  y:ball.y+unit.y*along+unit.x*offset},player,ball,unit,team:player.team,polarity:attackPolarity});
  return Object.freeze({target,configuration:nativeReferenceCarryKinematics(requested.phase)});
 }
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
@@ -353,7 +360,7 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
 }
-export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null}={}){
+export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&historicalFixedCarry)throw new TypeError('Explicit Carry intent is current physics only');
  if(!player||!hasNativeOpenCarrySpace(ball,opponent))return null;
@@ -389,7 +396,9 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    const closing=Math.max(0,-separating);
    const closingDistance=closing**2/(2*configuration.brakingMps2);
    const overrunRisk=closingDistance>Math.max(0,gap-.30);
-   const recoveringStop=overrunRisk||previousCycle?.brakeRequested===true&&
+   // The preceding ordinary recovery approach is movement evidence
+   // only; it resumes geometric recovery, not an authenticated touch.
+   const recoveringStop=overrunRisk||priorBrakeApproach===true||previousCycle?.brakeRequested===true&&
     (recover||previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true||
      gap+Math.max(0,separating)*.20>.85);
    // Stay in the witnessed loose-ball recovery envelope; outside it

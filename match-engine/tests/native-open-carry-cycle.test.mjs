@@ -875,15 +875,40 @@ test('#893 a lost Brake approaches from the trailing quarter without expanding C
   assert.deepEqual(approach.configuration,nativeReferenceCarryKinematics('moderate'));
   assert.equal(approach.cycle,undefined);
   assert.equal(approach.carryIntent,undefined);
+  const lane={...player,y:-dir*.48};
+  const side=planExplicitCarryLooseApproach({...args,player:lane});
+  assert.ok(dir*(side.target.x-ball.x)>.34,'advance in the cleared incoming-side lane');
+  assert.equal(side.target.y,lane.y);
   const ahead={...player,x:dir*7.7};
-  const side=planExplicitCarryLooseApproach({...args,player:ahead});
-  assert.ok(Math.abs(side.target.x-ahead.x)<1e-8,'clear laterally before crossing');
-  assert.ok(Math.abs(side.target.y)>=.47);
+  const front=planExplicitCarryLooseApproach({...args,player:ahead});
+  assert.ok(dir*(front.target.x-ball.x)>.34,'approach already on incoming side without crossing');
+  assert.equal(front.target.y,0);
   for(const changed of [{carryIntent:null},{carryIntent:{...carryIntent,stop:false}},
     {ball:{...ball,x:dir*5.8}},{ball:{...ball,z:.5}},{velocity:{...velocity,z:1}},
     {velocity:{...velocity,x:dir*4.6}},{opponent:{x:ball.x,y:.5}},
     {control:{kind:'loose',delivery:{}}},{control:{kind:'controlled'}},{carryAllowed:false},
     {shotAllowed:true,player:{...player,x:dir*39},ball:{...ball,x:dir*41}}])
    assert.equal(planExplicitCarryLooseApproach({...args,...changed}),null);
+ }
+});
+
+test('#893 braking reacquisition resumes incoming-side alignment without inventing a witness',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const player={team,role:'forward',x:dir*5,y:-dir*.48,vx:0,vy:0,facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*5.65,y:0,z:.11},velocity={x:dir*.5,y:0,z:0};
+  const carryIntent={phase:'moderate',heading:{x:dir,y:0},stop:true};
+  const args={player,ball,velocity,carryIntent};
+  const initial=planNativeOpenCarryMotion(args);
+  assert.deepEqual(initial.target,{x:player.x,y:player.y});
+  const resumed=planNativeOpenCarryMotion({...args,priorBrakeApproach:true});
+  assert.equal(resumed.cycle.brakeRecovery,true);
+  assert.equal(resumed.cycle.strikeReady,false);
+  assert.equal(resumed.cycle.witnessTick,null);
+  assert.ok(dir*(resumed.target.x-ball.x)>.34);
+  assert.equal(resumed.target.y,player.y);
+  assert.ok(resumed.cycle.requestedSpeedMps<=resumed.configuration.maxSpeedMps);
+  assert.deepEqual(planNativeOpenCarryMotion({...args,carryIntent:null,priorBrakeApproach:true}),
+   planNativeOpenCarryMotion({...args,carryIntent:null}));
  }
 });
