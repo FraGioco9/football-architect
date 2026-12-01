@@ -1129,3 +1129,21 @@ test('#893 a slow incoming Brake shoe yields along the live ball ray instead of 
   assert.deepEqual(velocity,{x:-dir*.25,y:0});
  }
 });
+
+
+test('#893 a close witnessed fast Brake prepares the receiving lane without changing the escaped recovery',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const player={team,x:dir*5,y:0,vx:dir*4.08,vy:0,facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*5.60,y:0},velocity={x:dir*3.42,y:0};
+  const carryIntent={phase:'moderate',heading:{x:dir,y:0},stop:true};
+  const result=planNativeOpenCarryMotion({player,ball,velocity,carryIntent,witnessTick:7});
+  assert.equal(result.cycle.brakeAnticipation,true);
+  assert.equal(result.cycle.strikeReady,false);
+  assert.ok(Math.abs(result.target.y)>=.47);
+  assert.equal(result.cycle.witnessTick,7);
+  const escaped=planNativeOpenCarryMotion({player,ball:{x:dir*6.2,y:0},velocity,carryIntent,witnessTick:7});
+  assert.notEqual(escaped.cycle.brakeAnticipation,true);
+  assert.deepEqual(velocity,{x:dir*3.42,y:0});
+ }
+});

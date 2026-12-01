@@ -323,7 +323,7 @@ export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null
 // rear-quarter waypoint rather than treating a reverse kick as a turn.
 // Only movement intent: the ordinary 60Hz mover, collision handling and
 // shoe bridge still own displacement, orientation and contact.
-export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false,trackIncomingLane=false}={}){
+export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false,trackIncomingLane=false,anticipateBrake=false}={}){
  const dx=ball.x-player.x,dy=ball.y-player.y;
  const gap=Math.hypot(dx,dy),ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const continuing=previous?.turnRecovery===true||previous?.turnContactHandoff===true;
@@ -359,11 +359,14 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   // the existing contact-side gate remain unchanged. No timed movement.
   const rollAway=-(velocity.x*unit.x+velocity.y*unit.y);
   const runnerAlong=-(player.vx*unit.x+player.vy*unit.y);
-  if(trackIncomingLane&&ahead<-.30&&rollAway>1&&runnerAlong>0){
+  if(anticipateBrake&&trackIncomingLane&&ahead<-.30&&rollAway>1&&runnerAlong>0){
    const closing=Math.max(0,runnerAlong-rollAway);
    const rearMargin=Math.max(.30,Math.min(.48,.30+closing**2/(2*configuration.brakingMps2)));
    const lead=Math.min(.85,rollAway*.25);
    along=rearMargin-lead;
+  }else if(trackIncomingLane&&ahead<-.48&&rollAway>2.5&&rollAway>runnerAlong){
+   const relativeLead=Math.min(.12,(rollAway-runnerAlong)*.20);
+   along=Math.min(-ahead,Math.max(.30,.42-relativeLead));
   }
  }else if(ahead<.34){
   along=-.42;offset=side*radius;
@@ -371,14 +374,14 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   // receiving quarter rather than following a waypoint at its speed.
   // The prediction is the same bounded horizon as the trailing stage.
   // Keep the side lane until the runner is actually ahead of the ball.
-  if(trackIncomingLane){
+  if(anticipateBrake&&trackIncomingLane){
    const rollAway=Math.max(0,-(velocity.x*unit.x+velocity.y*unit.y));
    along-=Math.min(.85,rollAway*.25);
    if(ahead>=.22&&-side*lateral>=.20)offset=side*.12;
   }
  }else{
   along=-.42;offset=0;
-  if(trackIncomingLane){
+  if(anticipateBrake&&trackIncomingLane){
    const rollAway=Math.max(0,-(velocity.x*unit.x+velocity.y*unit.y));
    along-=Math.min(.85,rollAway*.25);
    offset=side*.12;
@@ -455,9 +458,11 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // Prepare a legal receiving-side contact immediately when the runner
    // is following a fast rolling ball. Waiting for an escape before
    // establishing the side lane creates an avoidable stop-and-chase.
-   const trailingRoll=speed>1&&gap<=.85&&
+   const trailingRoll=speed>2.5&&gap<=.65&&Number.isFinite(player.facingRad)&&
+    Number.isSafeInteger(cycle.witnessTick)&&cycle.witnessTick>0&&
     dx*velocity.x+dy*velocity.y>.5*gap*speed&&
-    player.vx*velocity.x+player.vy*velocity.y>0;
+    player.vx*velocity.x+player.vy*velocity.y>=speed*speed;
+   const anticipateBrake=trailingRoll||previousCycle?.brakeAnticipation===true;
    const recoveringStop=trailingRoll||overrunRisk||priorBrakeApproach===true||previousCycle?.brakeRequested===true&&
     (recover||previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true||
      gap+Math.max(0,separating)*.20>.85);
@@ -469,7 +474,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     const alignment=planExplicitCarryTurnRecovery({player,ball,velocity,unit:incomingUnit,configuration,
      previous:previousCycle?.brakeRecovery===true?previousCycle:
       Number.isSafeInteger(cycle.witnessTick)&&cycle.witnessTick>0?{witnessTick:cycle.witnessTick}:null,
-     trackIncomingLane:true});
+     trackIncomingLane:true,anticipateBrake});
     const ahead=dx*incomingUnit.x+dy*incomingUnit.y;
     const lateral=-dx*incomingUnit.y+dy*incomingUnit.x;
     const side=alignment?.turnSide??(previousCycle?.brakeRecovery===true&&[1,-1].includes(previousCycle.turnSide)?
@@ -484,7 +489,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     const target=nativeCarryPursuitTarget({target:waypoint,player,ball,unit:incomingUnit,team:player.team,polarity:attackPolarity});
     const distance=Math.hypot(target.x-player.x,target.y-player.y);
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-     cycle:Object.freeze({...cycle,...alignment,target,brakeRequested:true,brakeRecovery:true,turnSide:side,
+     cycle:Object.freeze({...cycle,...alignment,target,brakeRequested:true,brakeRecovery:true,...(anticipateBrake?{brakeAnticipation:true}:{}),turnSide:side,
       turnRecovery:true,turnBearing:Object.freeze(incomingUnit),rearRecovery:true,stage:recover?'intercept':'acquire',strikeReady:false,
       requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
    }
@@ -497,7 +502,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     close>0?nativeCarryPursuitTarget({target:{x:player.x+dx/gap*close,y:player.y+dy/gap*close},
      player,ball,unit,team:player.team,polarity:attackPolarity}):Object.freeze({x:player.x,y:player.y});
    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-    cycle:Object.freeze({...cycle,brakeRequested:true,stage:recover?'intercept':incoming?'strike':'acquire',
+    cycle:Object.freeze({...cycle,brakeRequested:true,...(anticipateBrake&&speed>.12?{brakeAnticipation:true}:{}),stage:recover?'intercept':incoming?'strike':'acquire',
      ...(incoming?{rearRecovery:true,brakeRecovery:true,turnRecovery:true,
       turnBearing:Object.freeze({x:-velocity.x/speed,y:-velocity.y/speed}),
       ...(previousCycle?.brakeRecovery===true&&[1,-1].includes(previousCycle.turnSide)?{turnSide:previousCycle.turnSide}:{})}:{}),
