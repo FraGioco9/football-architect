@@ -406,4 +406,107 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  expect(await journal()).toEqual(zeroJournal);
  expect((await reconcileEconomy(db,guards.access)).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // A positive resignation uses the opposite direction from dismissal.
+ // The pending replacement has reached its original deadline, so expiry
+ // takes priority over cancellation even though the same sporting day holds.
+ const resignAt=cutoff+2,resignEvent='coach-exit:resignation-fixture';
+ const resignReceipt='coach-termination:'+second;
+ const expiredId='00000000-0000-4000-8000-000000000864';
+ await q(`INSERT INTO club_coach_invitations
+  (id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+  VALUES(?,'IT-2','president-2','next-coach',1,?,'replacement',?,1,1,2,0,108,604908)`,expiredId,generation,second).run();
+ const resignDraft=coachJournalDraft({kind:'resignation',contractId:second,eventId:resignEvent,clubKey:'IT-2',coachId:'fixture',generation,season:1,day:28,amountBase:1});
+ const resignSource=(actor='fixture')=>q(`INSERT INTO club_coach_events
+  (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+  VALUES(?,?,?,'IT-2',?,?,'resigned',?,1,28,?,?)`,resignEvent,resignEvent,'a'.repeat(64),second,actor,generation,resignAt,
+  JSON.stringify({contractVersion:1,amountBase:1,nextUnsettledTick:56,paydayCutoff:'after'}));
+ const resignAfter=()=>q(`INSERT INTO club_coach_settlements
+  (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,transaction_id,occurred_at)
+  VALUES(?,?,?,'resignation',?,1,28,'club:IT-2',1,(SELECT id FROM economic_transactions WHERE business_key=?),?)`,
+  resignReceipt,second,resignEvent,generation,resignDraft.businessKey,resignAt);
+ const resignClose=()=>q("UPDATE club_coach_contracts SET version=2,closed_at=?,close_reason='resigned' WHERE id=? AND version=1",resignAt,second);
+ const resignNotices=await prepareFinancialExitNotices(db,{clubKey:'IT-2',contractId:second,eventId:resignEvent,actorId:'fixture',
+  action:'resigned',world:{generation,seasonNumber:1,day:28},now:resignAt});
+ const resignInput={...guards,preconditions:[...preconditions,...resignNotices.guards],action:'resigned' as const,
+  contractId:second,eventId:resignEvent,actorId:'fixture',expectedVersion:1,posting:{...resignDraft,configVersion:version}};
+ const beforeResign=await state();
+ const balance=async(id:string)=>(await q('SELECT balance_cc FROM economic_available_balances WHERE id=?',id).first<{balance_cc:number}>())!.balance_cc;
+ const walletBefore=await balance('user:fixture'),treasuryBefore=await balance('club:IT-2');
+ await expect(commitCoachFinancialExit(db,{...resignInput,actorId:'president-2',beforePosting:[resignSource('president-2')],
+  afterPosting:[resignAfter(),resignClose(),...resignNotices.effects]},resignAt)).rejects.toThrow();
+ expect(await state()).toEqual(beforeResign);
+ await expect(commitCoachFinancialExit(db,{...resignInput,beforePosting:[resignSource()],
+  afterPosting:[resignAfter(),resignClose(),...resignNotices.effects,economicAssert(db,'SELECT 1 WHERE 0')]},resignAt)).rejects.toThrow();
+ expect(await state()).toEqual(beforeResign);
+ const resigned=await commitCoachFinancialExit(db,{...resignInput,beforePosting:[resignSource()],
+  afterPosting:[resignAfter(),resignClose(),...resignNotices.effects]},resignAt);
+ expect(await balance('user:fixture')).toBe(walletBefore-1);
+ expect(await balance('club:IT-2')).toBe(treasuryBefore+1);
+ expect(await q('SELECT id,transaction_id FROM club_coach_verified_terminations WHERE id=?',resignReceipt).first())
+  .toEqual({id:resignReceipt,transaction_id:resigned.transactionId});
+ expect(await q("SELECT status,resolved_at FROM club_coach_invitations WHERE id=?",expiredId).first())
+  .toEqual({status:'expired',resolved_at:resignAt});
+ expect((await q("SELECT recipient_account_id,template_key FROM inbox_messages WHERE source_id IN (?,?) ORDER BY template_key,recipient_account_id",
+  resignEvent,'coach-invitation-terminal:'+expiredId).all()).results).toEqual([
+  {recipient_account_id:'next-coach',template_key:'coach.invitation_expired'},
+  {recipient_account_id:'president-2',template_key:'coach.invitation_expired'},
+  {recipient_account_id:'fixture',template_key:'coach.resigned'},
+  {recipient_account_id:'president-2',template_key:'coach.resigned'}
+ ]);
+ // A separate unpaid appointment ends before today's cutoff with zero
+ // compensation. No wallet/treasury or artificial journal is introduced.
+ const fifth='00000000-0000-4000-8000-000000000865',fifthInvite='00000000-0000-4000-8000-000000000866';
+ const fifthEvent='coach-exit:zero-fixture',fifthReceipt='coach-termination:'+fifth,zeroAt=resignAt+2;
+ await db.batch([
+  q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('president-5','president-5@example.invalid','synthetic',1,1,'active',1,1)"),
+  q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('coach-5','coach-5@example.invalid','synthetic',1,1,'active',1,1)"),
+  q("INSERT INTO club_license_state VALUES('IT-5','president-5',1,1,'admin')"),
+  q(`INSERT INTO club_coach_invitations
+  (id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+  VALUES(?,'IT-5','president-5','coach-5',1,?,'appointment',1,0,0,?,?)`,fifthInvite,generation,resignAt,resignAt+604800),
+  q("UPDATE club_coach_invitations SET status='accepted',resolved_at=? WHERE id=?",resignAt+1,fifthInvite),
+  q(`INSERT INTO club_coach_contracts
+  (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+  VALUES(?,'IT-5','coach-5',?,?,?,1,28,28,1,1,0,0)`,fifth,fifthInvite,generation,resignAt+1)
+ ]);
+ const fifthSource=()=>q(`INSERT INTO club_coach_events
+  (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+  VALUES(?,?,?,'IT-5',?,'coach-5','resigned',?,1,28,?,?)`,fifthEvent,fifthEvent,'b'.repeat(64),fifth,generation,zeroAt,
+  JSON.stringify({contractVersion:1,amountBase:0,nextUnsettledTick:28,paydayCutoff:'before'}));
+ const fifthAfter=()=>q(`INSERT INTO club_coach_settlements
+  (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,transaction_id,occurred_at)
+  VALUES(?,?,?,'resignation',?,1,28,'club:IT-5',0,NULL,?)`,fifthReceipt,fifth,fifthEvent,generation,zeroAt);
+ const fifthClose=()=>q("UPDATE club_coach_contracts SET version=2,closed_at=?,close_reason='resigned' WHERE id=? AND version=1",zeroAt,fifth);
+ const fifthNoticeInput={clubKey:'IT-5',contractId:fifth,eventId:fifthEvent,actorId:'coach-5',action:'resigned' as const,
+  world:{generation,seasonNumber:1,day:28},now:zeroAt};
+ const absent=await prepareFinancialExitNotices(db,fifthNoticeInput);
+ const racingId='00000000-0000-4000-8000-000000000867';
+ await q(`INSERT INTO club_coach_invitations
+  (id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+  VALUES(?,'IT-5','president-5','next-coach',1,?,'replacement',?,1,1,0,0,?,?)`,racingId,generation,fifth,resignAt+1,resignAt+1+604800).run();
+ const fifthInput={...guards,action:'resigned' as const,contractId:fifth,eventId:fifthEvent,actorId:'coach-5',expectedVersion:1,posting:null};
+ const zeroExitState=await state(),zeroExitJournal=await journal();
+ await expect(commitCoachFinancialExit(db,{...fifthInput,preconditions:[...preconditions,...absent.guards],
+  beforePosting:[fifthSource()],afterPosting:[fifthAfter(),fifthClose(),...absent.effects]},zeroAt)).rejects.toThrow();
+ expect(await state()).toEqual(zeroExitState);
+ const freshNotices=await prepareFinancialExitNotices(db,fifthNoticeInput);
+ const fifthPreconditions=[...preconditions,...freshNotices.guards];
+ await expect(commitCoachFinancialExit(db,{...fifthInput,preconditions:fifthPreconditions,
+  beforePosting:[fifthSource()],afterPosting:[fifthAfter()]},zeroAt)).rejects.toThrow();
+ expect(await state()).toEqual(zeroExitState);
+ await expect(commitCoachFinancialExit(db,{...fifthInput,preconditions:fifthPreconditions,
+  beforePosting:[fifthSource()],afterPosting:[fifthAfter(),fifthClose(),...freshNotices.effects,economicAssert(db,'SELECT 1 WHERE 0')]},zeroAt)).rejects.toThrow();
+ expect(await state()).toEqual(zeroExitState);
+ expect(await commitCoachFinancialExit(db,{...fifthInput,preconditions:fifthPreconditions,
+  beforePosting:[fifthSource()],afterPosting:[fifthAfter(),fifthClose(),...freshNotices.effects]},zeroAt))
+  .toEqual({transactionId:null,receiptId:fifthReceipt});
+ expect(await q('SELECT id,transaction_id FROM club_coach_verified_terminations WHERE id=?',fifthReceipt).first())
+  .toEqual({id:fifthReceipt,transaction_id:null});
+ expect(await q("SELECT status,resolved_at FROM club_coach_invitations WHERE id=?",racingId).first())
+  .toEqual({status:'cancelled',resolved_at:zeroAt});
+ expect(await journal()).toEqual(zeroExitJournal);
+ expect((await q("SELECT id FROM economic_accounts WHERE id IN ('club:IT-5','user:coach-5')").all()).results).toEqual([]);
+ expect((await reconcileEconomy(db,guards.access)).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },60_000);
