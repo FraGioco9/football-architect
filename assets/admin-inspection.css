@@ -122,3 +122,17 @@
 [data-admin-inspection="economy"] .inspection-status-row>span{min-width:0;overflow-wrap:anywhere;flex:1}
 [data-admin-inspection="economy"] .inspection-status-row>span:last-child{text-align:end}
 @media(max-width:620px){[data-admin-inspection="economy"] .inspection-economy-note{min-block-size:5.2em;max-block-size:5.2em}}
+
+/* Static shared Admin dropdowns and filter slots; no page-level horizontal overflow. */
+.app-admin-view [data-admin-inspection="economy"] .inspection-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-width:0}
+.app-admin-view [data-admin-inspection="economy"] .inspection-filters>.admin-licenses-field:first-child{grid-column:auto}
+.inspection-filter-actions{display:flex;align-items:end;gap:8px;grid-column:1/-1;min-width:0;flex-wrap:wrap}
+.inspection-filter-actions .app-link{margin:0;min-height:var(--fa-control-height-regular)}
+.app-admin-view .inspection-table:has([data-inspection-list="clubs"]) table.app-players-table[data-inspection-table]{min-width:700px}
+.app-admin-view .inspection-table:has([data-inspection-list="clubs"]) table.app-players-table[data-inspection-table] :is(th,td):first-child{width:30%}
+.app-admin-view .inspection-table:has([data-inspection-list="ledger"]) table.app-players-table[data-inspection-table]{min-width:1200px}
+.app-admin-view .inspection-table:has([data-inspection-list="ledger"]) table.app-players-table[data-inspection-table] :is(th,td):first-child{width:17%}
+.app-admin-view .inspection-table:has([data-inspection-list="ledger"]) table.app-players-table[data-inspection-table] :is(th,td):nth-child(2),.app-admin-view .inspection-table:has([data-inspection-list="ledger"]) table.app-players-table[data-inspection-table] :is(th,td):nth-child(3){width:6%;text-align:right}
+.app-admin-view .inspection-table:has([data-inspection-list="ledger"]) table.app-players-table[data-inspection-table] :is(th,td):nth-child(n+4):nth-child(-n+7){text-align:left}
+@media(max-width:900px){.app-admin-view [data-admin-inspection="economy"] .inspection-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.app-admin-view [data-admin-inspection="economy"] .inspection-filters{gap:8px}.inspection-filter-actions .app-link{flex:1;min-width:0}}

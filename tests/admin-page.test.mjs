@@ -339,3 +339,19 @@ test('Economy overview and wallets reserve all approved aggregate slots in canon
  assert.match(wallets,/data-inspection-copy="walletNote"/);
  assert.doesNotMatch(wallets,/data-inspection-list|<table|owner_id/);
 });
+
+
+test('Economy lists reserve canonical filter controls and expanded table slots on first paint',()=>{
+ const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');
+ for(const field of ['country','club','status','season','day','purpose','accountKind','reversal','from','to'])assert.equal((page.match(new RegExp('data-inspection-filter="'+field+'"','g'))||[]).length,1,field);
+ for(const kind of ['clubs','ledger']){
+  assert.match(page,new RegExp('data-inspection-apply="'+kind+'"[^>]*disabled'));
+  assert.match(page,new RegExp('data-inspection-clear="'+kind+'"[^>]*disabled'));
+ }
+ assert.equal((page.match(/data-inspection-dropdown-placeholder/g)||[]).length,6);
+ assert.ok(page.indexOf('src="/assets/admin-licenses.js"')<page.indexOf('src="/assets/admin-inspection.js"'));
+ const clubOptions=page.slice(page.indexOf('data-inspection-filter="club"'),page.indexOf('</select>',page.indexOf('data-inspection-filter="club"')));
+ assert.equal((clubOptions.match(/<option /g)||[]).length,321);
+ assert.match(page,/data-inspection-copy="dateUtc"/);
+ assert.match(page,/data-inspection-copy="reversalState"/);
+});
