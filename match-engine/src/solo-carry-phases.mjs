@@ -475,8 +475,20 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
    }
    const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
-   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-    cycle:facing>=Math.SQRT1_2?cycle:Object.freeze({...cycle,strikeReady:false})});
+   // Retain ball-facing movement during the actual strike attempt after
+   // a turn. Dropping rearRecovery at geometric alignment makes the body
+   // immediately follow its residual lateral velocity, precisely when
+   // the shoe needs to approach the sphere. The existing mover still
+   // bounds the rotation; a new witness or changed bearing ends this
+   // handoff. No contact or strike permission is added here.
+   const turnHandoff=cycle.strikeReady&&facing>=Math.SQRT1_2&&
+    previousCycle?.turnRecovery===true&&previousCycle.brakeRequested!==true&&
+    previousCycle.turnBearing?.x*unit.x+previousCycle.turnBearing?.y*unit.y>=.95&&
+    cycle.witnessTick===previousCycle.witnessTick;
+   const nextCycle=facing<Math.SQRT1_2?Object.freeze({...cycle,strikeReady:false}):
+    turnHandoff?Object.freeze({...cycle,rearRecovery:true,turnRecovery:true,
+     turnSide:previousCycle.turnSide,turnBearing:Object.freeze({x:unit.x,y:unit.y})}):cycle;
+   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});
   }
   return Object.freeze({phase:selected,configuration,cycle,
    target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});
