@@ -1,34 +1,44 @@
-/* #588 private inbox; shared theme/control tokens and fixed first-paint panels. */
-.app-inbox{min-width:0}
+/* #588 Inbox uses the canonical app panels, controls, typography and theme. */
+.app-inbox{display:grid;gap:var(--fa-space-4);min-width:0}
 .app-inbox [hidden]{display:none!important}
-.inbox-toolbar,.inbox-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.app-inbox :is(button,select){font:inherit;color:var(--text);background:var(--background);border:1px solid var(--border);border-radius:var(--fa-radius-control);min-height:var(--fa-control-height-regular);padding:6px 12px;max-width:100%}
+.inbox-toolbar,.inbox-pagination{display:flex;align-items:center;justify-content:space-between;gap:var(--fa-space-2)}
+.inbox-toolbar.app-panel{padding:10px 14px}
+#inbox-filter{box-sizing:border-box;min-width:0;width:min(180px,55%);height:var(--fa-control-height-regular);padding:0 12px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:12px;font-weight:650}
+.app-inbox .app-link{font-family:inherit;white-space:normal;line-height:1.2}
 .app-inbox button:not(:disabled){cursor:pointer}
-.app-inbox button:disabled,.app-inbox select:disabled{opacity:.55}
-.app-inbox :is(button,select,a):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#inbox-status{min-height:1.5em;margin-block:8px;color:var(--muted);overflow-wrap:anywhere}
-.inbox-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;align-items:start}
-.inbox-list-panel,.inbox-detail-panel{border:1px solid var(--border);border-radius:var(--fa-radius-control);min-width:0;min-height:330px;overflow:hidden}
-#inbox-list{min-height:280px}
-.inbox-placeholder,.inbox-entry{display:grid;gap:7px;min-height:70px;padding:12px;border-bottom:1px solid var(--line);box-sizing:border-box}
-.inbox-placeholder .app-skeleton-bar{display:block;width:70%;height:10px}
+.app-inbox button:disabled,.app-inbox select:disabled{opacity:.45;cursor:default}
+.app-inbox :is(button,select,a):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+#inbox-status{margin:0;min-height:0;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#inbox-status:empty{display:none}
+.inbox-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--fa-space-4);align-items:stretch}
+.inbox-list-panel.app-panel,.inbox-detail-panel.app-panel{min-width:0;min-height:344px;overflow:hidden;padding:0}
+.inbox-list-panel{display:flex;flex-direction:column}
+#inbox-list{min-height:280px;flex:1}
+.inbox-placeholder,.inbox-entry{display:grid;gap:7px;min-height:70px;padding:12px 16px;border-bottom:1px solid var(--line);box-sizing:border-box;align-content:center}
+.inbox-placeholder .app-skeleton-bar{display:block;width:70%;height:10px;margin:0}
 .inbox-placeholder .app-skeleton-bar:first-child{width:42%}
-.inbox-entry{color:inherit;text-decoration:none;overflow-wrap:anywhere;position:relative}
-.inbox-entry[aria-current="true"]{background:var(--background);box-shadow:inset 3px 0 var(--focus)}
-.inbox-entry[data-unread="true"] .inbox-subject{font-weight:700}
-.inbox-entry[data-unread="true"] .inbox-sender::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--focus);margin-inline-end:6px;vertical-align:middle}
-.inbox-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.85em;color:var(--muted)}
-.inbox-pagination{padding:10px;border-top:1px solid var(--line)}
-.inbox-detail-panel{padding:16px;box-sizing:border-box}
-.inbox-detail-panel h2{font-size:var(--fa-text-panel-heading);overflow-wrap:anywhere;margin-block:0 12px}
-.inbox-detail-panel p{white-space:pre-wrap;overflow-wrap:anywhere}
+.inbox-entry{color:var(--text);text-decoration:none;overflow-wrap:anywhere;position:relative;font-size:13px;font-weight:500;line-height:1.4}
+.inbox-entry[aria-current="true"]{background:color-mix(in srgb,var(--primary) 10%,var(--surface));box-shadow:inset 3px 0 var(--primary)}
+@media(hover:hover) and (pointer:fine){.inbox-entry:hover{background:color-mix(in srgb,var(--primary) 6%,var(--surface))}.inbox-entry:hover .inbox-subject{text-decoration:underline;text-underline-offset:3px}}
+.inbox-entry[data-unread="true"] .inbox-subject{font-weight:750}
+.inbox-entry[data-unread="true"] .inbox-sender::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--primary);margin-inline-end:6px;vertical-align:middle}
+.inbox-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.inbox-pagination{padding:10px 14px;border-top:1px solid var(--line)}
+.inbox-pagination .app-link{min-height:var(--fa-control-height-regular);padding:6px 12px}
+.inbox-detail-panel.app-panel{padding:clamp(17px,2.4vw,26px);box-sizing:border-box}
+.inbox-detail-panel h2{overflow-wrap:anywhere;margin-block:0 12px}
+.inbox-detail-panel #inbox-detail>p:not(.inbox-empty){margin-top:16px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
 .inbox-detail-placeholder{border:0;padding:0;min-height:150px;align-content:start}
-.inbox-empty{padding:14px;color:var(--muted);overflow-wrap:anywhere}
+.inbox-empty{padding:16px;color:var(--muted);overflow-wrap:anywhere}
+.inbox-detail-panel .inbox-empty{padding:0}
 #inbox-read{margin-top:16px}
 #inbox-back{display:none}
+#inbox-login{justify-self:start}
 @media(max-width:720px){
+ .app-inbox,.inbox-layout{gap:var(--fa-space-3)}
  .inbox-layout{grid-template-columns:minmax(0,1fr)}
  .inbox-layout:not([data-detail]) .inbox-detail-panel,.inbox-layout[data-detail] .inbox-list-panel{display:none}
- .inbox-layout[data-detail] #inbox-back:not([hidden]){display:inline-block;margin-bottom:14px}
- .inbox-pagination button{padding-inline:8px}
+ .inbox-layout[data-detail] #inbox-back:not([hidden]){display:inline-flex;margin-bottom:14px}
+ .inbox-entry,.inbox-placeholder{padding-inline:12px}
+ .inbox-pagination .app-link{padding-inline:8px}
 }

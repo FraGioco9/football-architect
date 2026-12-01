@@ -11,7 +11,7 @@ import {readWorld} from './world-repository.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
-import {inboxRoute,listInbox,getInboxMessage,setInboxRead,sessionInboxCount} from './inbox.ts';
+import {inboxRoute,listInbox,getInboxMessage,setInboxRead,sessionInboxCount,inboxSchemaMissing} from './inbox.ts';
 export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:string;PLAYER_TRUSTED_SOURCE?:string;PLAYER_VERIFICATION_DELIVERY?:VerificationDelivery;PLAYER_RESET_DELIVERY?:VerificationDelivery}
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
@@ -82,6 +82,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   if(path==='/api/player/permissions')return json(200,{permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id)});
   return json(200,{actor:session.actor,profile:session.profile,authenticated:true,csrfToken:await playerCsrfFor(token),permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id)});
  }catch(error){
-  return httpError('account',error,'player_unavailable');
+  if(inbox&&inboxSchemaMissing(error))return json(503,{error:{code:'inbox_schema_unavailable'}});
+  return httpError('account',error,inbox?'inbox_unavailable':'player_unavailable');
  }
 }

@@ -47,3 +47,16 @@ test('Inbox tab hint persists only count; cross-tab account change invalidates p
  a.invalidate();assert.equal(a.read(),null);assert.equal(b.read(),null);
  a.write(null);assert.equal(a.read().count,null);a.clear();assert.equal(a.read(),null);
 });
+
+import {inboxFailureKind} from '../assets/inbox-page.mjs';
+test('Inbox errors distinguish missing schema, missing list API and authorization without inventing an empty inbox',()=>{
+ assert.equal(inboxFailureKind({status:503,code:'inbox_schema_unavailable'}),'schema');
+ assert.equal(inboxFailureKind({status:404,path:'/api/player/inbox'}),'api');
+ assert.equal(inboxFailureKind({status:401}),'auth');
+ assert.equal(inboxFailureKind({status:503,code:'inbox_unavailable'}),'error');
+ assert.equal(inboxFailureKind({status:404,path:'/api/player/inbox/00000000-0000-4000-8000-000000000001'}),'error');
+});
+test('Inbox uses site-native panel and control classes',()=>{
+ const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
+ for(const cls of ['inbox-toolbar app-panel','app-panel inbox-list-panel','app-panel inbox-detail-panel','app-link app-link-secondary'])assert.ok(html.includes(cls),cls);
+});
