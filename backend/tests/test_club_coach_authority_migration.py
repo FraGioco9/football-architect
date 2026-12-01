@@ -14,7 +14,8 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.executescript("""
         CREATE TABLE player_accounts(id TEXT PRIMARY KEY,status TEXT,email_verified_at INTEGER);
-        CREATE TABLE economic_transactions(id TEXT PRIMARY KEY);
+        CREATE TABLE economic_transactions(id TEXT PRIMARY KEY,purpose TEXT,source_id TEXT,generation TEXT,season INTEGER,day INTEGER,occurred_at INTEGER,lines_json TEXT,reversal_of TEXT);
+        CREATE TABLE world_state(id INTEGER PRIMARY KEY,generation TEXT,season_number INTEGER,day INTEGER,phase TEXT);
         INSERT INTO player_accounts VALUES('president','active',1),('coach','active',1),('other','active',1);
         """)
         self.db.executescript((MIGRATIONS / '0035_club_licenses.sql').read_text())
@@ -33,8 +34,8 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
     def contract(self):
         self.db.execute("""INSERT INTO club_coach_contracts
         (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,
-         initial_seasons,end_season,annual_salary_base,auto_renew)
-        VALUES(?,'IT-1','coach',?,?,101,1,1,2,2,100,1)""",(TERM,INV,GEN))
+         first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+        VALUES(?,'IT-1','coach',?,?,101,1,1,28,2,2,100,1)""",(TERM,INV,GEN))
 
     def appoint(self):
         self.invite()
@@ -92,6 +93,30 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("UPDATE account_game_activity SET last_access_at=99")
         self.db.execute("UPDATE account_game_activity SET last_access_at=101")
+
+    def test_payday_seal_and_receipt(self):
+        # Disposable fixture checks seal/receipt shape, not real ledger posting.
+        self.appoint()
+        self.db.execute("INSERT INTO account_game_activity VALUES('coach',101)")
+        self.db.execute("INSERT INTO world_state VALUES(1,?,1,28,'active')",(GEN,))
+        seal = """INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('seal','seal',?,'IT-1',?,'system','payday_sealed',?,1,28,102,?)"""
+        wrong = '{"contractVersion":1,"lastAccessAt":101,"inactive":0,"amountBase":49}'
+        correct = '{"contractVersion":1,"lastAccessAt":101,"inactive":0,"amountBase":50}'
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(seal,('a'*64,TERM,GEN,wrong))
+        self.db.execute(seal,('a'*64,TERM,GEN,correct))
+        self.db.execute("INSERT INTO economic_transactions VALUES('tx','COACH_PAYROLL','receipt',?,1,28,103,?,NULL)",(GEN,'[{"accountId":"club:IT-1","amountArc":-50},{"accountId":"user:coach","amountArc":50}]'))
+        receipt = """INSERT INTO club_coach_settlements
+          (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,activity_cutoff_at,inactive,transaction_id,occurred_at)
+          VALUES('receipt',?,'seal','payday',?,1,28,'coach',?,102,0,'tx',103)"""
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(receipt,(TERM,GEN,49))
+        self.db.execute(receipt,(TERM,GEN,50))
+        self.assertEqual(self.db.execute("SELECT id FROM club_coach_verified_paydays").fetchall(),[('receipt',)])
+        self.db.execute("INSERT INTO economic_transactions VALUES('reverse','REVERSAL','receipt',?,1,28,104,'[]','tx')",(GEN,))
+        self.assertEqual(self.db.execute("SELECT id FROM club_coach_verified_paydays").fetchall(),[])
 
 if __name__ == '__main__':
     unittest.main()

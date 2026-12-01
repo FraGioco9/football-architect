@@ -116,14 +116,18 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
  if(action==='accept'){
   if(invitation.kind!=='appointment')throw unavailable();
   if(world.phase!=='active'&&world.phase!=='unstarted')throw unavailable();
+  // Until a canonical same-day cutoff adapter is wired, do not infer which
+  // installment is owed on the payday itself.
+  if(world.day===28||world.day===56)throw unavailable();
   guards.push(freeCandidateGuard(db,invitation.candidate_id));
   const terms=parseCoachTerms({initialSeasons:invitation.initial_seasons,annualSalaryBase:invitation.annual_salary_base,autoRenew:invitation.auto_renew===1});
   if(![0,1].includes(invitation.auto_renew))throw unavailable();
   const season=Math.max(1,world.seasonNumber),day=Math.max(1,world.day);
+  const firstPaydayTick=(season-1)*56+Math.ceil(day/28)*28;
   contractId=crypto.randomUUID();
   effects.push(db.prepare(`INSERT INTO club_coach_contracts
-   (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,initial_seasons,end_season,annual_salary_base,auto_renew)
-   VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(contractId,invitation.club_key,invitation.candidate_id,invitation.id,world.generation,now,season,day,
+   (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(contractId,invitation.club_key,invitation.candidate_id,invitation.id,world.generation,now,season,day,firstPaydayTick,
    terms.initialSeasons,season+terms.initialSeasons-1,terms.annualSalaryBase,Number(terms.autoRenew)),
    db.prepare(`INSERT INTO account_game_activity(account_id,last_access_at) VALUES(?,?)
    ON CONFLICT(account_id) DO UPDATE SET last_access_at=MAX(last_access_at,excluded.last_access_at)`).bind(invitation.candidate_id,now));
