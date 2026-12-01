@@ -663,5 +663,72 @@ try{
    assert.equal(await page.locator('#user-profile-status').textContent(),missing);checks++;
  }finally{await publicProfiles.close();}
  }
+ // #588: real Inbox page, deterministic isolated HTTP fixtures only.
+ for(const [language,theme,width] of [['en','dark',1440],['de','light',390],['es','dark',320],['fr','light',1440],['it','dark',390]]){
+  const context=await browser.newContext({viewport:{width,height:844}});
+  try{
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme)},{language,theme});
+   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const origin='http://app.localhost:2000',id='00000000-0000-4000-8000-000000000001',csrf='a'.repeat(64);
+   const item={id,sender:{kind:'system'},kind:'information',category:'club_license',templateKey:'license.assigned',payload:{clubKey:'IT-1'},createdAt:1700000000,readAt:null};
+   let signedIn=true,permissionReads=0,sessionReads=0,listReads=0,writeCount=0,release,seen;
+   let hold=false;const gate=new Promise(r=>release=r),entered=new Promise(r=>seen=r);
+   const count=()=>item.readAt===null?1:0;
+   await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill(signedIn?{json:{permissions:[],inboxUnreadCount:count()}}:{status:401,json:{}})});
+   await page.route('**/api/player/session',r=>{sessionReads++;return r.fulfill(signedIn?{json:{authenticated:true,actor:{id:'isolated-inbox-fixture'},csrfToken:csrf,permissions:[],inboxUnreadCount:count()}}:{status:401,json:{}})});
+   await page.route('**/api/player/inbox**',async r=>{
+    if(!signedIn)return r.fulfill({status:401,json:{}});
+    const url=new URL(r.request().url()),path=url.pathname;
+    if(path==='/api/player/inbox'){
+     listReads++;if(hold){seen();await gate}
+     const messages=url.searchParams.get('filter')==='unread'&&!count()?[]:[{...item}];
+     return r.fulfill({json:{messages,unreadCount:count(),nextCursor:null}});
+    }
+    if(path==='/api/player/inbox/'+id)return r.fulfill({json:{message:{...item}}});
+    if(path==='/api/player/inbox/'+id+'/read'){
+     assert.equal(r.request().method(),'POST');assert.equal(r.request().headers()['x-csrf-token'],csrf);
+     const read=r.request().postDataJSON().read;assert.equal(typeof read,'boolean');writeCount++;
+     item.readAt=read?1700000001:null;return r.fulfill({json:{message:{...item},unreadCount:count()}});
+    }
+    return r.fulfill({status:404,json:{}});
+   });
+   await page.goto(origin+'/dashboard');
+   const link=page.locator('#app-nav-inbox'),badge=link.locator('.inbox-nav-count');
+   await page.waitForFunction(()=>document.querySelector('#app-nav-inbox .inbox-nav-count')?.textContent==='1');
+   assert.equal(permissionReads,1);assert.equal(sessionReads,0);
+   assert.equal(new URL(await link.getAttribute('href')).pathname,'/inbox');
+   hold=true;
+   try{
+    await page.goto(origin+'/inbox?lang='+language);await entered;
+    assert.equal(await page.locator('#inbox-layout').getAttribute('aria-busy'),'true');
+    assert.equal(await page.locator('#inbox-list .inbox-placeholder').count(),4);
+    assert.equal(await page.locator('#inbox-list .inbox-entry').count(),0);
+   }finally{hold=false;release()}
+   await page.locator('#inbox-layout[aria-busy=false]').waitFor();
+   assert.equal(permissionReads,1,'Inbox reuses destination session, not a second permission request');
+   assert.equal(sessionReads,1);assert.equal(listReads,1);
+   assert.equal(await link.getAttribute('aria-current'),'page');
+   await page.locator('#inbox-list .inbox-entry').click();
+   await page.waitForFunction(()=>document.querySelector('#inbox-layout')?.getAttribute('aria-busy')==='false'&&document.querySelector('#inbox-detail p')?.textContent.includes('IT-1')&&document.querySelector('#inbox-read')?.hidden===false);
+   assert.equal(writeCount,1);assert.equal(new URL(page.url()).searchParams.get('message'),id);
+   assert.equal(await badge.getAttribute('hidden'),'');
+   assert.equal(await page.locator('#inbox-detail p').textContent().then(s=>s.includes('IT-1')),true);
+   if(width<=720){assert.equal(await page.locator('.inbox-list-panel').isVisible(),false);assert.equal(await page.locator('#inbox-back').isVisible(),true)}
+   await page.locator('#inbox-read').click();
+   await page.waitForFunction(()=>document.querySelector('#app-nav-inbox .inbox-nav-count')?.textContent==='1'&&document.querySelector('#inbox-layout')?.getAttribute('aria-busy')==='false');
+   assert.equal(writeCount,2);
+   if(width<=720)await page.locator('#inbox-back').click();
+   else await page.goto(origin+'/inbox?lang='+language);
+   await page.locator('#inbox-layout[aria-busy=false]').waitFor();
+   await page.locator('#inbox-filter').selectOption('unread');
+   await page.locator('#inbox-layout[aria-busy=false]').waitFor();
+   assert.equal(await page.locator('#inbox-list .inbox-entry').count(),1);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Inbox has no document horizontal overflow');
+   signedIn=false;await page.reload();await page.locator('#inbox-login').waitFor();
+   assert.equal(await page.locator('#inbox-list .inbox-entry').count(),0);
+   assert.equal(await page.locator('#app-nav-inbox').count(),0);
+   assert.deepEqual(errors,[]);checks++;
+  }finally{await context.close()}
+ }
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}
