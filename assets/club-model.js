@@ -418,12 +418,12 @@
    '<span class="club-competition-next-empty">'+escape(summary?t.noUpcomingMatch:t.noScheduledMatch)+'</span>';
   // One canonical DOM row for DEV and authoritative membership data. Debug
   // Settings must affect only the values, never the competition layout.
-  const competitionRow=({id,badge,name,tier,status,nextInfo})=>
-   '<div class="club-competition-layout club-competition-entry" data-club-competition-id="'+escape(id)+'">'+
+  const competitionRow=({id,badge,name,tier,status,nextInfo,compact=false})=>
+   '<div class="club-competition-layout club-competition-entry" data-club-competition-id="'+escape(id)+'"'+(compact?' data-club-inaugural-entry="true"':'')+'>'+
    '<div class="club-competition-identity">'+badge+'<div class="club-competition-copy"><strong class="club-competition-name">'+name+'</strong>'+
    '<span class="club-competition-tier">'+escape(tier)+'</span></div></div>'+
-   '<div class="club-competition-summary"><dl class="club-competition-metrics"><div><dt>'+escape(t.statusLabel)+'</dt><dd data-club-position>'+status+'</dd></div></dl>'+
-   '<div class="club-competition-next"><span class="club-competition-label">'+escape(t.nextMatchLabel)+'</span><div class="club-competition-next-content">'+nextInfo+'</div></div></div></div>';
+   (compact?'':'<div class="club-competition-summary"><dl class="club-competition-metrics"><div><dt>'+escape(t.statusLabel)+'</dt><dd data-club-position>'+status+'</dd></div></dl>'+
+   '<div class="club-competition-next"><span class="club-competition-label">'+escape(t.nextMatchLabel)+'</span><div class="club-competition-next-content">'+nextInfo+'</div></div></div>')+'</div>';
   const competitionCard=division?'<div class="club-competition-list">'+competitionRow({
    id:division.id,badge:'<img class="club-competition-logo" src="'+escape(divisionLogo)+'" width="64" height="64" alt="">',
    name:divisionValue,tier:division.tier===1?t.tier1Label:t.tier2Label,
@@ -431,6 +431,9 @@
   })+'</div>':
    '<p class="club-competition-empty">'+escape(t.noActiveCompetitions)+'</p>';
 
+  // S0-23: verified inaugural entrants have identity but no sporting summary.
+  const inauguralEntrants=publicMemberships!==null&&snapshot.coverage==='entrants-only'&&snapshot.season===1&&snapshot.world?.day===0&&
+   (snapshot.world.seasonNumber===0&&snapshot.world.phase==='unstarted'||snapshot.world.seasonNumber===1&&snapshot.world.phase==='preparing');
   const memberCard=membership=>{
    const def=index.divisions.get(membership.competitionId),isDomestic=membership.category==='domestic';
    const title=isDomestic?(def?.name||membership.name):membership.name;
@@ -451,6 +454,7 @@
    const tier=isDomestic?(def?.tier===1?t.tier1Label:t.tier2Label):t.internationalLabel;
    return competitionRow({
     id:membership.competitionId,badge,
+    compact:inauguralEntrants&&membership.position===null&&membership.cupStatus===null&&membership.nextMatch===null&&membership.points===0,
     name:'<a class="app-link" data-club-division-link href="'+escape(target)+'">'+escape(title)+'</a>',
     tier,
     status:isDomestic||!internationalStatusLabels[lang][membership.cupStatus]
