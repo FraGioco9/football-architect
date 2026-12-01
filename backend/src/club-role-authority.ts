@@ -45,7 +45,7 @@ function evidenceFrom(rows:unknown[]):ClubRoleEvidence{
  if(rows.length!==1||!rows[0]||typeof rows[0]!=='object'||evidenceKeys.some(k=>!Object.hasOwn(rows[0] as object,k)))throw unavailable();
  return rows[0] as ClubRoleEvidence;
 }
-const exactEvidenceGuard=(db:Database,clubKey:string,row:ClubRoleEvidence)=>
+export const exactEvidenceGuard=(db:Database,clubKey:string,row:ClubRoleEvidence)=>
  abortUnless(db,'SELECT 1 FROM ('+evidenceSql+') e WHERE '+evidenceKeys.map(k=>'e.'+k+' IS ?').join(' AND '),
   [clubKey,...evidenceKeys.map(k=>row[k])]);
 

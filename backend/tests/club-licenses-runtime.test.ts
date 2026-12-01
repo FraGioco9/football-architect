@@ -134,6 +134,13 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  const offerPath='/'+created.data.invitationId;
  expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data).toMatchObject({status:'pending',actions:['decline'],annualSalaryBase:100});
  expect((await offerCall(offerPath)).data.actions).toEqual(['cancel']);
+ const accountRoles=await (await projection('/api/player/club-roles')).json() as any;
+ expect(accountRoles).toMatchObject({authority:{clubKey:'IT-1',formalPresident:true,effectiveCoach:true},canInvite:false,contract:null,
+  outgoingInvitation:{id:created.data.invitationId,candidateUsername:'coach_fixture',canCancel:true}});
+ expect(JSON.stringify(accountRoles)).not.toContain(other);
+ const candidateRoles=await (await projection('/api/player/club-roles',otherToken)).json() as any;
+ expect(candidateRoles).toMatchObject({authority:{clubKey:null},outgoingInvitation:null,canInvite:false});
+
  expect((await offerCall(offerPath+'/decline',{},token,csrf)).status).toBe(404);
  expect((await offerCall(offerPath+'/accept',{},otherToken,otherCsrf)).status).toBe(404);
  expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages.filter((m:any)=>m.templateKey==='coach.invited')).toHaveLength(1);

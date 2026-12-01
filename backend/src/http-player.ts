@@ -9,6 +9,8 @@ import {readAccountPermissions} from './account-permissions.ts';
 import {authorizeUnifiedAdmin} from './unified-admin-authorization.ts';
 import {readWorld} from './world-repository.ts';
 import {sessionClubAuthority} from './club-role-authority.ts';
+import {readClubRoleAccount} from './club-role-account-read.ts';
+import {digestOpaqueToken} from './session-tokens.ts';
 import {coachNonEconomicRoute,recordInteractiveCoachAccess,disableCoachRenewal} from './club-coach-non-economic-commands.ts';
 import {coachInvitationRoute,readCoachInvitation,sendCoachInvitation,resolveCoachInvitationWithoutPayment} from './club-coach-invitation-commands.ts';
 import {requireDatabase} from './database.ts';
@@ -19,7 +21,7 @@ export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:strin
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
- const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/admin/world':'GET'};
+ const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/club-roles':'GET','/api/player/admin/world':'GET'};
  const inbox=inboxRoute(path);
  const coach=coachNonEconomicRoute(path);
  const invitation=coachInvitationRoute(path);
@@ -42,7 +44,16 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   if(path==='/api/player/verify-email')return json(200,await verifyPlayerEmail(db,await readJsonBody(request),now));
   if(path==='/api/player/login'){
    const result=await playerLogin(db,await readJsonBody(request),c.source,now,token);
-   return json(200,{actor:result.actor,csrfToken:result.csrfToken,expiresAt:result.expiresAt},{'Set-Cookie':set(result.token)});
+   // A successful explicit sign-in is interactive access; session GET and
+   // permission polling never refresh durable Coach activity.
+   let activityStatus:'recorded'|'unavailable'|null=null;
+   try{
+    if(await db.prepare('SELECT 1 FROM club_coach_contracts WHERE coach_id=? AND closed_at IS NULL').bind(result.actor.id).first()){
+     await recordInteractiveCoachAccess(db,{actor:result.actor,digest:await digestOpaqueToken(result.token),csrfDigest:await digestOpaqueToken(result.csrfToken)},now);
+     activityStatus='recorded';
+    }
+   }catch{activityStatus='unavailable'}
+   return json(200,{actor:result.actor,csrfToken:result.csrfToken,expiresAt:result.expiresAt,...(activityStatus?{clubActivityStatus:activityStatus}:{})},{'Set-Cookie':set(result.token)});
   }
   if(path==='/api/player/logout'){
    await readJsonBody(request);
@@ -53,6 +64,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
+  if(path==='/api/player/club-roles')return json(200,await readClubRoleAccount(db,session,now));
   if(invitation){
    if(invitation.action==='detail')return json(200,await readCoachInvitation(db,session,invitation.id,now));
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
