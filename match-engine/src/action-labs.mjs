@@ -220,7 +220,7 @@ export function carryMovementLabIntent(id,side,tick){
 // Current request, canonical accepted movement and independently measured
 // physical results are different evidence. A missed acquisition is visible
 // as accepted=false, not a fictional phase transition or controlled ball.
-export function observeExplicitCarryMovement({tick,requested,actor,decision,ball,priorActor=null,priorBallVelocity=null,action=null,contactEvents=[]}={}){
+export function observeExplicitCarryMovement({tick,requested,actor,decision,ball,priorActor=null,priorBallVelocity=null,priorBallPosition=null,action=null,contactEvents=[]}={}){
  const intent=validateCarryMovementIntent(requested);
  if(!intent||!Number.isSafeInteger(tick)||tick<1||!actor?.id||
     ![actor.x,actor.y,actor.vx,actor.vy,ball?.position?.x,ball?.position?.y,
@@ -245,8 +245,40 @@ export function observeExplicitCarryMovement({tick,requested,actor,decision,ball
   playerSpeedMps,ballSpeedMps,gapM:Math.hypot(actor.x-ball.position.x,actor.y-ball.position.y),
   playerSpeedChangeMps:priorSpeed===null?null:playerSpeedMps-priorSpeed,
   ballSpeedChangeMps:priorBallSpeed===null?null:ballSpeedMps-priorBallSpeed,
+  playerStepM:[priorActor?.x,priorActor?.y].every(Number.isFinite)?Math.hypot(actor.x-priorActor.x,actor.y-priorActor.y):null,
+  ballStepM:[priorBallPosition?.x,priorBallPosition?.y].every(Number.isFinite)?Math.hypot(ball.position.x-priorBallPosition.x,ball.position.y-priorBallPosition.y):null,
+  bodyTurnRad:[actor.facingRad,priorActor?.facingRad].every(Number.isFinite)?
+   Math.abs(Math.atan2(Math.sin(actor.facingRad-priorActor.facingRad),Math.cos(actor.facingRad-priorActor.facingRad))):null,
   appliedCarryAction:executed,executedPhase:executed?action.decisionContext?.nativeCarryTouch?.phaseProposal?.phase??null:null,
   solverCarryTouches:solver.length,officialPossession:false});
+}
+// Accumulate only consecutive observed ticks. No extra physics step, no
+// touch inferred from proximity and no possession inferred from joint rest.
+export function accumulateExplicitCarryMovement(previous,o){
+ if(!o||!Number.isSafeInteger(o.tick)||o.tick<1||
+    (previous&&(previous.lastTick+1!==o.tick||previous.actorId!==o.actorId)))
+  throw new TypeError('Consecutive observed Carry ticks required');
+ const p=previous??{};
+ const effective=o.appliedCarryAction||o.solverCarryTouches>0;
+ const touches=(p.effectiveTouches??0)+Number(effective);
+ const firstTouchTick=p.firstTouchTick??(effective?o.tick:null);
+ const lastTouchTick=effective?o.tick:p.lastTouchTick??null;
+ const jointRest=o.requested.stop&&o.playerSpeedMps<=.12&&o.ballSpeedMps<=.12&&o.gapM<=.85;
+ const jointRestTicks=jointRest?(p.jointRestTicks??0)+1:0;
+ const dv=o.playerSpeedChangeMps??0;
+ return Object.freeze({actorId:o.actorId,lastTick:o.tick,samples:(p.samples??0)+1,
+  acceptedTicks:(p.acceptedTicks??0)+Number(o.accepted),
+  playerPathM:(p.playerPathM??0)+(o.playerStepM??0),ballPathM:(p.ballPathM??0)+(o.ballStepM??0),
+  totalBodyTurnRad:(p.totalBodyTurnRad??0)+(o.bodyTurnRad??0),
+  peakPlayerMps:Math.max(p.peakPlayerMps??0,o.playerSpeedMps),peakBallMps:Math.max(p.peakBallMps??0,o.ballSpeedMps),
+  peakGapM:Math.max(p.peakGapM??0,o.gapM),
+  peakAccelerationMps2:Math.max(p.peakAccelerationMps2??0,dv/FIXED_DT),
+  peakDecelerationMps2:Math.max(p.peakDecelerationMps2??0,-dv/FIXED_DT),
+  appliedTouches:(p.appliedTouches??0)+Number(o.appliedCarryAction),
+  solverTouches:(p.solverTouches??0)+o.solverCarryTouches,effectiveTouches:touches,
+  firstTouchTick,lastTouchTick,meanTouchGapS:touches>1?(lastTouchTick-firstTouchTick)*FIXED_DT/(touches-1):null,
+  jointRestTicks,longestJointRestTicks:Math.max(p.longestJointRestTicks??0,jointRestTicks),
+  officialPossession:false});
 }
 export function createControlledActionLab(RAPIER,id,{
  shotSide='home',shotLane='open',carrySide='home',controlScene='receive',
@@ -607,8 +639,8 @@ export function createControlledActionLab(RAPIER,id,{
  // Keep applied action counts separate from effective native touches.
  let collectiveSolverCarryTouches=0;
  let headerAudit=null,headerCrossAudit=null,aerialControlAudit=null,aerialDuelAudit=null,loftedPassAudit=null,volleyAudit=null,highClaimAudit=null;
- let priorRecordedBallVelocity=null;
- function record(physics,playerFrame,requestedCarry=null,priorActor=null){
+ let priorRecordedBallVelocity=null,carryMovementMeasurements=null;
+ function record(physics,playerFrame,requestedCarry=null,priorActor=null,priorBallPosition=null){
   const incomingVelocity=priorRecordedBallVelocity;
   priorRecordedBallVelocity=Object.freeze({...physics.ball.velocity});
   const foot=engine.footContactSnapshot();
@@ -1161,10 +1193,11 @@ export function createControlledActionLab(RAPIER,id,{
   const carryMovementObservation=requestedCarry?observeExplicitCarryMovement({
    tick:physics.tick,requested:requestedCarry,actor:playerFrame.players.find(p=>p.id===shotSide+'-10'),
    decision:playerFrame.smallSidedMovementDecisions?.find(d=>d.id===shotSide+'-10'),
-   ball:physics.ball,priorActor,priorBallVelocity:incomingVelocity,action,
+   ball:physics.ball,priorActor,priorBallVelocity:incomingVelocity,priorBallPosition,action,
    contactEvents:nativeCarryContactEvents??[]}):null;
+  carryMovementMeasurements=carryMovementObservation?accumulateExplicitCarryMovement(carryMovementMeasurements,carryMovementObservation):null;
   return Object.freeze({
-   ...(carryMovementObservation?{carryMovementObservation}:{}),
+   ...(carryMovementObservation?{carryMovementObservation,carryMovementMeasurements}:{}),
    scenarioId:id,shotSide:selectedShotSide,shotLane:selectedShotSide?shotLane:null,
    challengeSide:selectedChallengeSide,
    challengeScene:selectedChallengeSide?challengeScene:null,
@@ -1301,7 +1334,7 @@ export function createControlledActionLab(RAPIER,id,{
   if(after.tick!==prior.tick+1||frame.tick!==after.tick)
    throw new Error('Action LAB must preserve real canonical 60Hz ticks');
   latest=record(after,frame,requestedCarry,requestedCarry?
-   latest.observedMovementPlayers.find(p=>p.id===shotSide+'-10'):null);
+   latest.observedMovementPlayers.find(p=>p.id===shotSide+'-10'):null,requestedCarry?prior.ball.position:null);
   if(refereeMode&&latest.refereeEvidence.lastEvent?.tick===after.tick&&
      latest.refereeEvidence.lastEvent.restart.ready){
    const ticket=latest.refereeEvidence.lastEvent.restart;

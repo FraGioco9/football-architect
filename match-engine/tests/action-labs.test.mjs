@@ -10,7 +10,7 @@ import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
 import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {createNativeCarryContactObserver} from '../src/native-carry-contact-events.mjs';
-import {CARRY_MOVEMENT_LABS,carryMovementLabIntent,carryTurnLabIntent,CARRY_BRAKE_REQUEST_TICK,carryBrakeLabIntent,CARRY_PACE_LAB_STAGES,carryPaceLabIntent,observeExplicitCarryMovement,createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
+import {accumulateExplicitCarryMovement,CARRY_MOVEMENT_LABS,carryMovementLabIntent,carryTurnLabIntent,CARRY_BRAKE_REQUEST_TICK,carryBrakeLabIntent,CARRY_PACE_LAB_STAGES,carryPaceLabIntent,observeExplicitCarryMovement,createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
  const createControlledActionLab=(R,id,options={})=>createCurrentActionLab(R,id,{
   ...options,historicalEvidenceBaseline:!['shot-solo','pass-pair','cross-pair','carry-solo','dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].includes(id)
@@ -1285,7 +1285,7 @@ test('#893 real Change pace five-stage mirrored observations preserve provenance
    const stages=CARRY_PACE_LAB_STAGES.map(phase=>({phase,requestedTicks:0,acceptedTicks:0,appliedTouches:0,
     solverTouches:0,peakPlayerMps:0,peakBallMps:0,peakGapM:0,playerSpeedSum:0,ballSpeedSum:0,
     peakAccelerationMps2:0,peakDecelerationMps2:0}));
-   let previous=lab.snapshot();
+   let previous=lab.snapshot(),playerPath=0,ballPath=0,effectiveTouches=0;
    for(let i=0;i<900;i++){
     const intent=carryPaceLabIntent(shotSide,i),stage=stages[Math.floor(i/180)];
     const frame=lab.step(intent),o=frame.carryMovementObservation;
@@ -1296,6 +1296,14 @@ test('#893 real Change pace five-stage mirrored observations preserve provenance
     assert.equal(o.playerSpeedMps,Math.hypot(p.vx,p.vy));
     assert.equal(o.ballSpeedMps,Math.hypot(frame.ball.velocity.x,frame.ball.velocity.y));
     assert.equal(o.gapM,Math.hypot(p.x-frame.ball.position.x,p.y-frame.ball.position.y));
+    playerPath+=Math.hypot(p.x-q.x,p.y-q.y);
+    ballPath+=Math.hypot(frame.ball.position.x-previous.ball.position.x,frame.ball.position.y-previous.ball.position.y);
+    effectiveTouches+=Number(o.appliedCarryAction||o.solverCarryTouches>0);
+    const m=frame.carryMovementMeasurements;
+    assert.equal(m.samples,i+1);assert.equal(m.lastTick,i+1);
+    assert.ok(Math.abs(m.playerPathM-playerPath)<1e-8);
+    assert.ok(Math.abs(m.ballPathM-ballPath)<1e-8);
+    assert.equal(m.effectiveTouches,effectiveTouches);assert.equal(m.officialPossession,false);
     stage.requestedTicks++;stage.acceptedTicks+=Number(o.accepted);
     if(o.accepted)assert.equal(o.appliedPhase,stage.phase);
     else assert.equal(o.appliedPhase,null);
@@ -1405,4 +1413,25 @@ test('#893 visible Carry movement catalog selects the same shared tick requests'
   assert.deepEqual(carryMovementLabIntent('change-pace',side,360),carryPaceLabIntent(side,360));
  }
  assert.throws(()=>carryMovementLabIntent('invalid','home',0));
+});
+
+test('#893 cumulative observation counts real consecutive ticks and never invents touches',()=>{
+ const actorId='home-10',requested={phase:'moderate',heading:{x:1,y:0},stop:true};
+ const base={actorId,requested,accepted:true,playerSpeedMps:2,ballSpeedMps:3,gapM:.5,
+  playerStepM:.04,ballStepM:.05,bodyTurnRad:.1,playerSpeedChangeMps:.05,solverCarryTouches:0,appliedCarryAction:false};
+ const first=accumulateExplicitCarryMovement(null,{...base,tick:1,appliedCarryAction:true,solverCarryTouches:1});
+ assert.equal(first.effectiveTouches,1);assert.equal(first.appliedTouches,1);assert.equal(first.solverTouches,1);
+ assert.equal(first.jointRestTicks,0);assert.equal(first.meanTouchGapS,null);
+ const second=accumulateExplicitCarryMovement(first,{...base,tick:2,accepted:false,playerSpeedChangeMps:-.1});
+ assert.equal(second.effectiveTouches,1);assert.equal(second.acceptedTicks,1);
+ assert.ok(Math.abs(second.peakDecelerationMps2-6)<1e-9);
+ const third=accumulateExplicitCarryMovement(second,{...base,tick:3,playerSpeedMps:0,ballSpeedMps:0,
+  playerStepM:0,ballStepM:0,bodyTurnRad:0,playerSpeedChangeMps:0,solverCarryTouches:1});
+ assert.equal(third.effectiveTouches,2);assert.equal(third.jointRestTicks,1);assert.equal(third.officialPossession,false);
+ assert.ok(Math.abs(third.meanTouchGapS-2/60)<1e-9);
+ assert.equal(third.playerPathM,.08);assert.equal(third.ballPathM,.1);
+ assert.equal(third.totalBodyTurnRad,.2);assert.equal(first.samples,1);
+ assert.throws(()=>accumulateExplicitCarryMovement(third,{...base,tick:3}));
+ assert.throws(()=>accumulateExplicitCarryMovement(third,{...base,tick:5}));
+ assert.throws(()=>accumulateExplicitCarryMovement(third,{...base,tick:4,actorId:'away-10'}));
 });
