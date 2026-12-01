@@ -1738,7 +1738,7 @@ test('#893 isolates the first opposed asymmetry against the unchanged native due
     const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
     const e=f.nativePairedFootEvidence?.[id];
     return {x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad,
-     kind:d?.kind??null,target:d?.target??null,recoveryApproach:d?.carryRecoveryApproach===true,started:[...(e?.started??[])].sort(),active:[...(e?.active??[])].sort()};
+     kind:d?.kind??null,target:d?.target??null,recoveryApproach:d?.carryRecoveryApproach===true,blockedBy:role(d?.blockedBy),started:[...(e?.started??[])].sort(),active:[...(e?.active??[])].sort()};
    };
    const a=f.action?.tick===f.physicsTick?f.action:null;
    return {tick:f.physicsTick,attacker:player(actorId),defender:player(opponentId),
@@ -1782,6 +1782,7 @@ test('#893 isolates the first opposed asymmetry against the unchanged native due
     remember(name+'Velocity',delta({x:x.vx,y:x.vy},{x:y.vx,y:y.vy}),i);
     remember(name+'Facing',Math.hypot(Math.cos(x.facingRad)+Math.cos(y.facingRad),Math.sin(x.facingRad)+reflectY*Math.sin(y.facingRad)),i);
     remember(name+'Decision',Number(x.kind!==y.kind),i);
+    remember(name+'BlockedBy',Number(x.blockedBy!==y.blockedBy),i);
     remember(name+'TargetPresence',Number(!!x.target!==!!y.target),i);
     if(x.target&&y.target)remember(name+'Target',delta(x.target,y.target),i);
     for(const k of ['started','active'])

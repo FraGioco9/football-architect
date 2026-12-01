@@ -3144,7 +3144,10 @@ export function createPlayerMovement(options={}){
   // decision, so native feedback and observation validate the same bounds.
   const goalMouthLimits=new Map();
   const ordinaryRunningIntensities=new Map();
-  // Fixed ordering and collision rejection make every replay byte-stable.
+  // Preserve the established sequential guard outside the rotational
+  // diagnostic. In the paired trial both candidates must be evaluated
+  // against the same pre-commit geometry, never team-array precedence.
+  const pairedCandidates=[];
   for(let i=0;i<players.length;i++){
    const p=players[i],target=targets[i];
     if(runningActor&&p.id!==runningActor)continue;
@@ -3200,11 +3203,12 @@ export function createPlayerMovement(options={}){
    // Solo Carry physically has ONE actor. Inactive canonical identities
    // preserve schema/ordered IDs but are not obstacles on this pitch.
    // Every other LAB keeps the canonical 22-body separation unchanged.
-   const blocker=players.find(other=>other!==p&&
+   const findBlocker=()=>players.find(other=>other!==p&&
      (!runningActor||other.id===runningActor)&&
       (smallSided?.id!=='carry-solo'||smallActive.has(other.id))&&
      (candidate.x-other.x)**2+(candidate.y-other.y)**2<
       PLAYER_MIN_SEPARATION_M**2-1e-9);
+   const commitMovement=blocker=>{
    // Genuine selected actors still reject same-world physical overlaps.
    p.blockedBy=blocker?.id??null;
    if(blocker){p.vx=0;p.vy=0;}
@@ -3232,6 +3236,25 @@ export function createPlayerMovement(options={}){
     if(facing.clippedRad>1e-10)shoeHeadingClamps++;
     p.facingRad=facing.facingRad;
    }else p.facingRad=wantedFacing;
+   };
+   if(options.researchRotatedCarryDuel===true&&smallActive.has(p.id))
+    pairedCandidates.push({player:p,candidate,findBlocker,commitMovement});
+   else commitMovement(findBlocker());
+  }
+  if(pairedCandidates.length){
+   if(pairedCandidates.length!==2)throw new Error('Paired collision requires two physical candidates');
+   const [a,b]=pairedCandidates;
+   // Both current positions remain unchanged while checking the same
+   // canonical separation envelope. Also check the simultaneous final
+   // pair: a mutually conflicting step is rejected for both, rather
+   // than granting one side the space by iteration order. No new force,
+   // displacement, possession or successful defensive action is awarded.
+   let ab=a.findBlocker(),bb=b.findBlocker();
+   const ap=ab?a.player:a.candidate,bp=bb?b.player:b.candidate;
+   if((ap.x-bp.x)**2+(ap.y-bp.y)**2<PLAYER_MIN_SEPARATION_M**2-1e-9){
+    ab??=b.player;bb??=a.player;
+   }
+   a.commitMovement(ab);b.commitMovement(bb);
   }
   if(lastNativeShoeFrame!==null)
    lastNativeShoeFrame=players.map(p=>
