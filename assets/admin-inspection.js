@@ -49,10 +49,9 @@ const economyRequest=async path=>{
  return data;
 };
 const showAccess=(base,pageAccess)=>{host.dataset.adminAccess=pageAccess?'granted':'denied';host.hidden=!pageAccess;window.faAdminAccess=base;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}))};
-const sync=()=>{root.setAttribute('aria-busy',String(busy));if(mode==='economy')root.dataset.inspectionHydrating=String(busy&&!summary);all('[data-inspection-filter],[data-inspection-apply],[data-inspection-clear]').forEach(n=>n.disabled=!allowed||busy||statusKey==='stale');dropdowns.forEach(update=>update());paintPaydayControls();all('[data-inspection-prev],[data-inspection-next]').forEach(n=>{if(busy||!allowed||statusKey==='stale')n.disabled=true});all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
+const sync=()=>{root.setAttribute('aria-busy',String(busy));if(mode==='economy')root.dataset.inspectionHydrating=String(busy&&!summary);all('[data-inspection-filter],[data-inspection-apply],[data-inspection-clear]').forEach(n=>n.disabled=!allowed||busy||statusKey==='stale');dropdowns.forEach(update=>update());paintPaydayControls();if(mode==='economy')for(const kind of ['clubs','ledger'])paintListControls(kind);all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
 function renderList(kind){
  const page=pages[kind],body=el('[data-inspection-list="'+kind+'"]');if(!body)return;
- const prev=el('[data-inspection-prev="'+kind+'"]'),next=el('[data-inspection-next="'+kind+'"]'),caption=el('[data-inspection-page="'+kind+'"]');
  body.replaceChildren();const n=kind==='clubs'?5:8;
  function row(values){const tr=doc.createElement('tr');for(const value of values){const td=doc.createElement('td');td.textContent=value;td.title=value;tr.append(td)}body.append(tr)}
  if(!page.data&&page.error){const tr=doc.createElement('tr'),td=doc.createElement('td');tr.className='app-players-empty-row';td.colSpan=n;td.textContent=text(page.error);tr.append(td);body.append(tr)}
@@ -65,7 +64,14 @@ function renderList(kind){
    row([new Intl.DateTimeFormat(doc.documentElement.lang||'en',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'}).format(new Date(x.occurredAt*1000)),number(x.season),number(x.day),text(x.purpose),kinds(x.debit),kinds(x.credit),text(x.reversalOf?'reversal':x.reversedBy?'reversed':'unreversed'),money(x.amountCc)]);
   }
  }
- prev.disabled=busy||!allowed||statusKey==='stale'||!page.data||(kind==='clubs'?page.data.page<=1:page.history.length===0);next.disabled=busy||!allowed||statusKey==='stale'||!page.data||(kind==='clubs'?page.data.page>=page.data.pages:!page.data.nextCursor);
+ paintListControls(kind);
+}
+function paintListControls(kind){
+ const page=pages[kind],prev=el('[data-inspection-prev="'+kind+'"]'),next=el('[data-inspection-next="'+kind+'"]'),caption=el('[data-inspection-page="'+kind+'"]');
+ if(!prev||!next||!caption)return;
+ const blocked=busy||!allowed||statusKey==='stale'||!page.data;
+ prev.disabled=blocked||(kind==='clubs'?page.data.page<=1:page.history.length===0);
+ next.disabled=blocked||(kind==='clubs'?page.data.page>=page.data.pages:!page.data.nextCursor);
  caption.textContent=!page.data?'—':kind==='clubs'?page.data.page+' / '+page.data.pages+' · '+number(page.data.total)+' '+text('matches'):String(page.history.length+1);
 }
 function listRequestState(kind,state,direction,checkpoint,filters=state.filters){

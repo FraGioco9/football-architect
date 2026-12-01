@@ -982,7 +982,8 @@ try{
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    let base=true,finance=false,write=false,funded=false,previewCalls=0,financeReads=0,holdAccess=false,accessGate=null,releaseAccess=()=>{},accessEntered=false,previewFails=false;
-   let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:0,seasonNumber:0,day:0,phase:'unstarted'};const paydayRequests=[];
+   let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:0,seasonNumber:0,day:0,phase:'unstarted'};const paydayRequests=[],listRequests=[];let ledgerFailure=false,ledgerStale=false;
+   const cursor='1770000000:11111111-1111-4111-8111-111111111111';
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
    await page.route('**/api/player/permissions',route=>ok(route,{permissions:base?['admin.access','admin.world.read',...(write?['admin.world.write']:[])]:[]}));
    await page.route('**/api/world',route=>ok(route,{},503));
@@ -1011,8 +1012,20 @@ try{
        accounts:['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>({kind,count:funded?1:0,balanceCc:funded?(kind==='ISSUANCE_CONTROL'?'-370370367036000':'123456789012000'):null,heldCc:funded?'0':null,availableCc:funded?'123456789012000':null}))});
      }
      if(p.endsWith('/reconciliation'))return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint,domainCheckpoint,status:funded?'core_checked':'uninitialized',report:{ok:true,stockCc:funded?'370370367036000':null,accountCount:funded?4:0,invalidTransactions:0,invalidBalances:0,invalidHolds:0},domainStatus:funded?'domain_verified':'unavailable'});
-     if(p.endsWith('/ledger')){assert.equal(q.get('checkpoint'),checkpoint);return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint,nextCursor:null,rows:funded?[{season:2,day:56,occurredAt:1770000000,purpose:'REWARD',debit:'PLATFORM_RESERVE',credit:'CLUB_TREASURY',reversalOf:null,reversedBy:null,amountCc:'100000'}]:[]});}
-     if(p.endsWith('/clubs')){assert.equal(q.get('checkpoint'),checkpoint);return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint,page:1,pages:1,total:0,rows:[]});}
+     if(p.endsWith('/ledger')){
+      assert.equal(q.get('checkpoint'),checkpoint);listRequests.push({kind:'ledger',cursor:q.get('cursor'),day:q.get('day')});
+      if(ledgerStale)return ok(route,{error:{code:'stale_economy_snapshot'}},409);
+      if(ledgerFailure&&q.has('cursor'))return ok(route,{},503);
+      const later=q.has('cursor');if(later)assert.equal(q.get('cursor'),cursor);
+      return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint,nextCursor:funded&&!later?cursor:null,rows:funded?[{season:2,day:56,occurredAt:1770000000,purpose:'REWARD',debit:'PLATFORM_RESERVE',credit:'CLUB_TREASURY',reversalOf:null,reversedBy:later?'22222222-2222-4222-8222-222222222222':null,amountCc:later?'200000':'100000'}]:[]});
+     }
+     if(p.endsWith('/clubs')){
+      assert.equal(q.get('checkpoint'),checkpoint);
+      const pageNumber=Number(q.get('page')??1),country=q.get('country');
+      listRequests.push({kind:'clubs',page:pageNumber,country});
+      const name=country==='IT'?'Fixture Italy':pageNumber===2?'Fixture club 51':'Fixture club 1';
+      return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint,page:pageNumber,pages:country?1:2,total:country?1:51,rows:[{name,status:'ready',balanceCc:'100000',heldCc:'0',availableCc:'100000'}]});
+     }
     }
     return ok(route,{},404);
    });
@@ -1099,6 +1112,43 @@ try{
    assert.deepEqual(await page.locator('.inspection-rehearsal-payroll tbody tr td:first-child').allTextContents(),['47','47','48','48']);
    await page.locator('#inspection-panel-payroll .inspection-pagination button').last().click();await inspectionReady('economy').waitFor({state:'visible'});
    assert.deepEqual(await rewardSeasons(),['49','49','50','50']);assert.equal(paydayRequests.at(-1),49);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   // Cross-tab pagination, filtered first pages, failed cursor retry and stale checkpoint recovery.
+   const readyEconomy=()=>inspectionReady('economy').waitFor({state:'visible'});
+   const clubRows=page.locator('[data-inspection-list="clubs"]');
+   const ledgerRows=page.locator('[data-inspection-list="ledger"]');
+   await page.locator('[data-inspection-tab="clubs"]').click();await readyEconomy();
+   assert.match(await clubRows.textContent(),/Fixture club 1/);
+   const countryControl=page.locator('.admin-licenses-field').filter({has:page.locator('select[data-inspection-filter="country"]')});
+   await countryControl.getByRole('combobox').click();await countryControl.getByRole('option',{name:'Italy',exact:true}).click();
+   await page.locator('[data-inspection-apply="clubs"]').click();await readyEconomy();
+   assert.match(await clubRows.textContent(),/Fixture Italy/);assert.equal(listRequests.at(-1).country,'IT');
+   await page.locator('[data-inspection-refresh]').click();await readyEconomy();await page.waitForFunction(()=>document.querySelector('[data-inspection-list="clubs"]')?.textContent.includes('Fixture Italy'));
+   assert.equal(listRequests.at(-1).country,'IT');
+   await page.locator('[data-inspection-clear="clubs"]').click();await readyEconomy();
+   await page.locator('[data-inspection-next="clubs"]').click();await readyEconomy();
+   assert.match(await clubRows.textContent(),/Fixture club 51/);
+   await page.locator('[data-inspection-tab="ledger"]').click();await readyEconomy();
+   assert.match(await ledgerRows.textContent(),/100,000/);
+   await page.locator('[data-inspection-filter="day"]').fill('56');
+   await page.locator('[data-inspection-apply="ledger"]').click();await readyEconomy();assert.equal(listRequests.at(-1).day,'56');
+   ledgerFailure=true;await page.locator('[data-inspection-next="ledger"]').click();await readyEconomy();
+   assert.match(await ledgerRows.textContent(),/100,000/);assert.equal(await page.locator('[data-inspection-prev="ledger"]').isDisabled(),true);
+   ledgerFailure=false;await page.locator('[data-inspection-next="ledger"]').click();await readyEconomy();
+   assert.match(await ledgerRows.textContent(),/200,000/);assert.equal(listRequests.at(-1).cursor,cursor);
+   await page.locator('[data-inspection-tab="clubs"]').click();
+   assert.equal(await page.locator('[data-inspection-prev="clubs"]').isEnabled(),true,'Other list requests must not permanently disable cached pagination');
+   await page.locator('[data-inspection-prev="clubs"]').click();await readyEconomy();assert.match(await clubRows.textContent(),/Fixture club 1/);
+   await page.locator('[data-inspection-tab="rewards"]').click();await pager.locator('button').first().click();await readyEconomy();
+   await page.locator('[data-inspection-tab="ledger"]').click();
+   assert.equal(await page.locator('[data-inspection-prev="ledger"]').isEnabled(),true,'Period requests must restore cached list controls');
+   ledgerStale=true;await page.locator('[data-inspection-prev="ledger"]').click();await readyEconomy();
+   assert.equal(await page.locator('[data-inspection-summary]').getAttribute('data-inspection-state'),'stale');
+   assert.equal(await page.locator('[data-inspection-apply="ledger"]').isDisabled(),true);
+   assert.doesNotMatch(await ledgerRows.textContent(),/200,000/);
+   ledgerStale=false;await page.locator('[data-inspection-refresh]').click();await readyEconomy();
+   await page.waitForFunction(()=>document.querySelector('[data-inspection-list="ledger"]')?.textContent.includes('100,000'));
+   assert.equal(await page.locator('[data-inspection-filter="day"]').inputValue(),'56');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    world=initialWorld;
    finance=false;await page.locator('[data-inspection-refresh]').click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});

@@ -463,7 +463,16 @@
   // Only a canonical affiliation is rendered as a club link.
   function clubCell(tr,player){
    const td=document.createElement('td');td.className='app-players-club-cell';
-   if(player.clubKey===null){td.textContent=locale().freeAgent;}
+   if(player.clubKey===null){
+    const content=document.createElement('span');content.className='app-players-club-content';
+    const crest=document.createElement('span');crest.className='app-players-club-mark';crest.setAttribute('aria-hidden','true');
+    const image=document.createElement('img');image.className='app-players-club-crest';
+    image.alt='';image.width=24;image.height=24;image.loading='lazy';image.decoding='async';
+    image.addEventListener('error',()=>image.remove(),{once:true});crest.append(image);
+    const name=document.createElement('span');name.className='app-player-club-name';name.textContent=locale().freeAgent;
+    const labelAnchor=document.createElement('span');labelAnchor.className='app-players-club-label-anchor';
+    labelAnchor.append(crest,name);content.append(labelAnchor);td.append(content);image.src='/assets/players/free-agent.svg';
+   }
    else if(typeof player.clubKey==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(player.clubKey)&&
            typeof player.clubName==='string'&&player.clubName.trim()){
     const [country,id]=player.clubKey.split('-');
