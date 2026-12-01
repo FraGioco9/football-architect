@@ -25,16 +25,21 @@ const ccPlayer=row=>{
  if(Object.hasOwn(row,'market_value_arc'))throw new TypeError('invalid_cc_projection');
  return rename(row,[['marketValueBaseCc','market_value_cc']],ccInteger);
 };
+// The contract API accepts only canonical base-unit facts, never retired fields.
+function ccContract(row,pairs){
+ if(Object.keys(row).some(key=>/^(?:signedSalary|currentSeasonalSalary|earnedThisSeason|paidThisSeason|salaryPerSeason|annualSalary|minimum|reference|maximum)Arc$/.test(key)))throw new TypeError('invalid_cc_projection');
+ return rename(row,pairs,ccInteger);
+}
 const ccBalance=row=>rename(row,[['balanceArc','balanceCc'],['heldArc','heldCc'],['availableArc','availableCc']],ccDecimal);
 /** Canonical base reads only. All monetary values scale exactly once. */
 export function projectCcPlayers(data){return {...baseMarker(data),players:data.players.map(ccPlayer)};}
 export function projectCcDetail(data){
  if(Object.hasOwn(data,'arcDenomination')||Object.hasOwn(data,'ccDenomination'))throw new TypeError('invalid_cc_projection');
- return {...data,player:ccPlayer(data.player),contract:rename(data.contract,[['salaryPerSeasonArc','salaryPerSeasonCc'],['paidThisSeasonArc','paidThisSeasonCc']],ccInteger)};
+ return {...data,player:ccPlayer(data.player),contract:ccContract(data.contract,[['salaryPerSeasonBaseCc','salaryPerSeasonCc'],['paidThisSeasonBaseCc','paidThisSeasonCc']])};
 }
-export function projectCcRosterContracts(data){return {...baseMarker(data),players:data.players.map(row=>({...ccPlayer(row),contract:rename(row.contract,[['currentSeasonalSalaryArc','currentSeasonalSalaryCc']],ccInteger)}))};}
-export function projectCcContractList(data){return {...baseMarker(data),players:data.players.map(row=>({...row,contract:row.contract===null?null:rename(row.contract,[['annualSalaryArc','annualSalaryCc']],ccInteger)}))};}
-export function projectCcContractQuote(data){return rename(baseMarker(data),[['minimumArc','minimumCc'],['referenceArc','referenceCc'],['maximumArc','maximumCc'],['annualSalaryArc','annualSalaryCc']],ccInteger);}
+export function projectCcRosterContracts(data){return {...baseMarker(data),players:data.players.map(row=>({...ccPlayer(row),contract:ccContract(row.contract,[['currentSeasonalSalaryBaseCc','currentSeasonalSalaryCc']])}))};}
+export function projectCcContractList(data){return {...baseMarker(data),players:data.players.map(row=>({...row,contract:row.contract===null?null:ccContract(row.contract,[['annualSalaryBaseCc','annualSalaryCc']])}))};}
+export function projectCcContractQuote(data){return ccContract(baseMarker(data),[['minimumBaseCc','minimumCc'],['referenceBaseCc','referenceCc'],['maximumBaseCc','maximumCc'],['annualSalaryBaseCc','annualSalaryCc']]);}
 export function projectCcDraft(data){return {...baseMarker(data),candidates:data.candidates.map(ccPlayer)};}
 export function projectCcEconomySummary(data){return {...baseMarker(data),accounts:data.accounts.map(ccBalance),
  genesis:rename(data.genesis,[['plannedArc','plannedCc'],['issuedArc','issuedCc'],['clubCapitalArc','clubCapitalCc'],['plannedFreeReserveArc','plannedFreeReserveCc']],ccDecimal),

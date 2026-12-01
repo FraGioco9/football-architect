@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {roundPlayerMarketValueArc as round} from '../backend/src/player-market-value-rounding.mjs';
+import {roundPlayerMarketValueBaseCc as round} from '../backend/src/player-market-value-rounding.mjs';
 
 test('approved ARC rounding examples and magnitude transitions',()=>{
  const fixtures=[[0,0],[Number.MIN_VALUE,1],[42.3,43],[99.9,100],[100,100],[100.1,110],[543,550],[999,1000],[1000,1000],[1000.1,1100],[4148,4200],[5000,5000],[9999,10000],[10000,10000],[10000.1,11000],[25925,26000],[123450,130000],[1234500,1300000]];

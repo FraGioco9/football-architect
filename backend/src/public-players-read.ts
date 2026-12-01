@@ -222,8 +222,8 @@ export async function readPublicPlayer(db:Database,id:number){
  const contract=contractDetails&&term?{
   status:contractDetails.status,clubKey:term.clubKey,signedAt:term.signedAt,
   startTick:term.startTick,endTick:term.endTick,durationSeasons:term.durationSeasons,
-  remainingDays:term.remainingDays,salaryPerSeasonArc:term.currentSeasonalSalaryArc,
-  paidThisSeasonArc:term.paidThisSeasonArc
+  remainingDays:term.remainingDays,salaryPerSeasonBaseCc:term.currentSeasonalSalaryBaseCc,
+  paidThisSeasonBaseCc:term.paidThisSeasonBaseCc
  }:{status:contractDetails?.status??'unavailable'};
  return {player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
   clubKey,portraitApproved:row.portrait_approved===1},contract,representation:contractDetails?.representation??null};

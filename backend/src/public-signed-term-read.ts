@@ -10,7 +10,7 @@ export function publicRosterContractFacts(startTick:unknown,endTick:unknown,sala
   typeof endTick!=='number'||!Number.isSafeInteger(endTick)||endTick<=startTick||
   typeof salary!=='number'||!Number.isSafeInteger(salary)||salary<1||salary>1_000_000_000_000)
   throw new ApiError(503,'roster_unavailable');
- return {expiresSeason:Math.ceil(endTick/CONTRACT_POLICY.earningDays),currentSeasonalSalaryArc:salary};
+ return {expiresSeason:Math.ceil(endTick/CONTRACT_POLICY.earningDays),currentSeasonalSalaryBaseCc:salary};
 }
 
 /** Same public representation in individual and roster contract reads. Never expose account IDs. */

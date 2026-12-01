@@ -7,7 +7,7 @@ import {applyD1Migrations} from 'cloudflare:test';
 import {marketValueIndexVersion,refreshMarketValueIndexBatch,marketValueIndexReadiness,marketValueIndexWrite,marketValueIndexUpdate} from '../src/player-market-value-index.ts';
 import {readPublicPlayer,readPublicPlayers} from '../src/public-players-read.ts';
 import {readPublicClubRoster} from '../src/public-club-roster-read.ts';
-import {calculatePlayerMarketValueArc,MARKET_VALUE_CONFIG} from '../src/player-market-value.mjs';
+import {calculatePlayerMarketValueBaseCc,MARKET_VALUE_CONFIG} from '../src/player-market-value.mjs';
 import {FORECAST_EXPOSURES} from '../src/player-market-value-forecast-data.mjs';
 import {parsePublicPlayerQuery,isAllowedPublicPlayersPath} from '../src/public-players-filters.mjs';
 import {PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../src/footballer-public-projection.ts';
@@ -293,7 +293,7 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
  try{
   await db.prepare('INSERT INTO generated_players(batch_id,world_generation,entry_season,payload_json,created_at) SELECT ?,?,0,j.value,? FROM json_each(?) j').bind(batch,world.generation,now,JSON.stringify(input)).run();
   const rows=(await db.prepare('SELECT id,payload_json FROM generated_players WHERE batch_id=? ORDER BY id').bind(batch).all<{id:number;payload_json:string}>()).results;
-  const expected=rows.map(row=>({id:row.id,value:calculatePlayerMarketValueArc(JSON.parse(row.payload_json))}));
+  const expected=rows.map(row=>({id:row.id,value:calculatePlayerMarketValueBaseCc(JSON.parse(row.payload_json))}));
   const id=rows[0].id;
   await assert.rejects(readPublicPlayers(db,1,{sort:'market_value_cc'}),/players_unavailable/);
   assert.equal((await refreshMarketValueIndexBatch(db)).updated,103);
@@ -403,7 +403,7 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
  const profiles=Array.from({length:120},(_,i)=>({...stored,age:i===119?40:16+i%24,
   career_status:i%23===0?'retired':'active',primary_position:['CM','ST','CB','RW'][i%4],
   secondary_positions:i%4===0?['DM']:[],attributes:Object.fromEntries(PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS.map((k,j)=>[k,35+(i*7+j*3)%51]))}));
- const profileJson=JSON.stringify(profiles),expected=profiles.map(p=>calculatePlayerMarketValueArc(p)),valueJson=JSON.stringify(expected);
+ const profileJson=JSON.stringify(profiles),expected=profiles.map(p=>calculatePlayerMarketValueBaseCc(p)),valueJson=JSON.stringify(expected);
  // The draft is fixture provenance only; no production generation endpoint is exercised.
  await db.prepare("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',103,'fixture','committed',?,?,?)").bind(batch,world.generation,now,now+3600,now).run();
  let populated=0;

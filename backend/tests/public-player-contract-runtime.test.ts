@@ -32,14 +32,14 @@ test('public contract returns only effective terms and certified contract-level 
  const result=await readPublicPlayerContract(fixture(),42);
  assert.deepEqual(result,{schemaVersion:1,playerId:42,season:1,day:28,status:'under_contract',
  representation:{kind:'ai',username:null},contract:{clubKey:'IT-1',signedAt:new Date(active.signed_at_ms).toISOString(),
- startTick:0,endTick:168,durationSeasons:3,remainingDays:140,signedSalaryArc:240,
- currentSeasonalSalaryArc:240,earnedThisSeasonArc:120,paidThisSeasonArc:120}});
- assert.doesNotMatch(JSON.stringify(result),/arrears|promotionAdjustment|mandate_id|account_id|referenceArc/);
+ startTick:0,endTick:168,durationSeasons:3,remainingDays:140,signedSalaryBaseCc:240,
+ currentSeasonalSalaryBaseCc:240,earnedThisSeasonBaseCc:120,paidThisSeasonBaseCc:120}});
+ assert.doesNotMatch(JSON.stringify(result),/arrears|promotionAdjustment|mandate_id|account_id|referenceBaseCc/);
 });
 test('signed opening term is pending and does not earn salary in season zero',async()=>{
  const result=await readPublicPlayerContract(fixture({...active,paid_cc:0},0,0),42);
  assert.equal(result.status,'signed_pending');
- assert.equal(result.contract?.earnedThisSeasonArc,0);
+ assert.equal(result.contract?.earnedThisSeasonBaseCc,0);
 });
 test('confirmed free agent, retired, unavailable, and actual human representation are distinct',async()=>{
  const free=await readPublicPlayerContract(fixture({...active,contract_id:null,mandate_id:5,agent_username:'Agent_42'}),42);
@@ -50,8 +50,8 @@ test('confirmed free agent, retired, unavailable, and actual human representatio
 });
 test('midseason wage proration and effective salary use canonical cumulative arithmetic',async()=>{
  const result=await readPublicPlayerContract(fixture({...active,start_tick:14,signed_salary_cc:20,effective_salary_cc:40,paid_cc:0}),42);
- assert.equal(result.contract?.earnedThisSeasonArc,10);
- assert.equal(result.contract?.currentSeasonalSalaryArc,40);
+ assert.equal(result.contract?.earnedThisSeasonBaseCc,10);
+ assert.equal(result.contract?.currentSeasonalSalaryBaseCc,40);
 });
 test('missing, invalid, inconsistent and changed world fail closed',async()=>{
  await assert.rejects(readPublicPlayerContract(fixture(null),42),{status:404,code:'player_not_found'});

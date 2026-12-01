@@ -1,5 +1,5 @@
 import {marketValueIndexVersion} from '../src/player-market-value-index.ts';
-import {calculatePlayerMarketValueArc} from '../src/player-market-value.mjs';
+import {calculatePlayerMarketValueBaseCc} from '../src/player-market-value.mjs';
 import {beforeAll,beforeEach,it,expect} from 'vitest';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
@@ -48,7 +48,7 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(preview.candidates[0].nationality).toBe('ITA');
  expect(preview.candidates[0].primary_position).toBe('ST');
  expect(preview.candidates[0].id).toBeUndefined();
- expect(preview.candidates[0].market_value_cc).toBe(calculatePlayerMarketValueArc(preview.candidates[0])!*1000);
+ expect(preview.candidates[0].market_value_cc).toBe(calculatePlayerMarketValueBaseCc(preview.candidates[0])!*1000);
  expect(preview.candidates[0].market_value_cc).toBeGreaterThan(0);
  const storedDraft=await db.prepare('SELECT candidates_json FROM player_generation_drafts WHERE id=?').bind(preview.draftId).first<{candidates_json:string}>();
  expect(JSON.parse(storedDraft!.candidates_json)[0]).not.toHaveProperty('marketValueBaseCc');
@@ -99,7 +99,7 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(records).toHaveLength(2);
  const actual=records.map(row=>JSON.parse(row.payload_json));
  const index=(await db.prepare('SELECT player_id,config_version,market_value_cc FROM player_market_values ORDER BY player_id').all<{player_id:number;config_version:string;market_value_cc:number|null}>()).results;
- expect(index).toEqual(await Promise.all(records.map(async (row,i)=>({player_id:row.id,config_version:await marketValueIndexVersion(),market_value_cc:calculatePlayerMarketValueArc(actual[i])}))));
+ expect(index).toEqual(await Promise.all(records.map(async (row,i)=>({player_id:row.id,config_version:await marketValueIndexVersion(),market_value_cc:calculatePlayerMarketValueBaseCc(actual[i])}))));
  expect(records.every(row=>Number.isSafeInteger(row.id)&&row.id>0)).toBe(true);
  expect(records[1].id).toBe(records[0].id+1);
  for(const [i,row] of actual.entries()){

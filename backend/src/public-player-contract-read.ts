@@ -73,13 +73,13 @@ export async function readPublicPlayerContractAtWorld(db:Database,playerId:numbe
  const pending=before.seasonNumber===0||before.day===0||start_tick>tick;
  const origin=Math.max(first,start_tick);
  const elapsed=pending?0:Math.max(0,Math.min(completed,end_tick)-origin);
- const earnedArc=accruedSalary(effective_salary_cc,elapsed);
- if(paid_cc>earnedArc)throw unavailable();
+ const earnedBaseCc=accruedSalary(effective_salary_cc,elapsed);
+ if(paid_cc>earnedBaseCc)throw unavailable();
  return {...base,status:pending?'signed_pending':'under_contract',representation,contract:{
   clubKey:club_key,signedAt:new Date(signed_at_ms).toISOString(),startTick:start_tick,endTick:end_tick,
   durationSeasons:duration_seasons,remainingDays:Math.max(0,end_tick-Math.max(completed,start_tick)),
-  signedSalaryArc:signed_salary_cc,currentSeasonalSalaryArc:effective_salary_cc,
-  earnedThisSeasonArc:earnedArc,paidThisSeasonArc:paid_cc
+  signedSalaryBaseCc:signed_salary_cc,currentSeasonalSalaryBaseCc:effective_salary_cc,
+  earnedThisSeasonBaseCc:earnedBaseCc,paidThisSeasonBaseCc:paid_cc
  }};
 }
 

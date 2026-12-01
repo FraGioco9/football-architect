@@ -115,8 +115,8 @@ test('#839 pending contract retains future club distinct from current affiliatio
  const result=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
  assert.equal(result.player.clubKey,null);
  assert.equal(result.contract.status,'signed_pending');
- assert.deepEqual(result.contract,{status:'signed_pending',clubKey:'IT-1',signedAt:new Date(row.signed_at_ms).toISOString(),startTick:0,endTick:112,durationSeasons:2,remainingDays:112,salaryPerSeasonArc:40,paidThisSeasonArc:0});
- assert.doesNotMatch(JSON.stringify(result),/signedSalaryArc|earnedThisSeasonArc|currentSeasonalSalaryArc|effective_contract_id/);
+ assert.deepEqual(result.contract,{status:'signed_pending',clubKey:'IT-1',signedAt:new Date(row.signed_at_ms).toISOString(),startTick:0,endTick:112,durationSeasons:2,remainingDays:112,salaryPerSeasonBaseCc:40,paidThisSeasonBaseCc:0});
+ assert.doesNotMatch(JSON.stringify(result),/signedSalaryBaseCc|earnedThisSeasonBaseCc|currentSeasonalSalaryBaseCc|effective_contract_id/);
 });
 
 
@@ -125,9 +125,9 @@ test('#830 detail projection preserves three-field response, representation and 
  const legacy=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
  const modern=projectCcDetail(legacy) as {player:{market_value_cc:number|null};contract:unknown;representation:unknown};
  assert.deepEqual(Object.keys(modern).sort(),['contract','player','representation']);
- const {salaryPerSeasonArc,paidThisSeasonArc,...term}=legacy.contract;
+ const {salaryPerSeasonBaseCc,paidThisSeasonBaseCc,...term}=legacy.contract;
  assert.deepEqual(modern.contract,{...term,salaryPerSeasonCc:40000,paidThisSeasonCc:0});
- assert.equal(legacy.contract.salaryPerSeasonArc,40);
+ assert.equal(legacy.contract.salaryPerSeasonBaseCc,40);
  assert.deepEqual(modern.representation,legacy.representation);
  assert.equal(modern.player.market_value_cc,legacy.player.marketValueBaseCc===null?null:legacy.player.marketValueBaseCc*1000);
  assert.equal(CC_DETAIL_HEADERS['X-FA-CC-Denomination'],'cc-denomination-v2');

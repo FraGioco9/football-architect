@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ATTRIBUTES} from '../backend/src/players-generator-core.mjs';
-import {MARKET_VALUE_CONFIG,rawPlayerMarketValueArc,calculatePlayerMarketValueArc as value} from '../backend/src/player-market-value.mjs';
+import {MARKET_VALUE_CONFIG,rawPlayerMarketValueBaseCc,calculatePlayerMarketValueBaseCc as value} from '../backend/src/player-market-value.mjs';
 const player=(age=24,skill=60)=>({age,career_status:'active',primary_position:'CM',secondary_positions:[],attributes:Object.fromEntries(ATTRIBUTES.map(key=>[key,skill]))});
 test('DRAFT #769 benchmark reproduces research age and skill fixtures',()=>{
  assert.equal(MARKET_VALUE_CONFIG.agentPayoutFraction,1);
@@ -10,15 +10,15 @@ test('DRAFT #769 benchmark reproduces research age and skill fixtures',()=>{
  assert.deepEqual(MARKET_VALUE_CONFIG.divisionFloors,{1:40,2:20});
  assert.equal(MARKET_VALUE_CONFIG.version,'remaining-agent-salary-draft-v5-769');
  for(const [age,skill,raw,rounded] of [[16,50,159.329115122,160],[16,60,1091.534745799,1100],[16,70,3831.523755708,3900],[16,80,10110.472433112,11000],[24,50,71.869795179,72],[24,60,412.712498491,420],[24,70,1627.773770483,1700],[24,80,4773.905230856,4800],[32,50,38.654145957,39],[32,60,118.366321112,120],[32,70,502.384455769,510],[32,80,1501.566971357,1600],[39,50,8.455123898,9],[39,60,25.732988384,26],[39,70,107.130660978,110],[39,80,316.666431323,320]]){
-  assert.ok(Math.abs(rawPlayerMarketValueArc(player(age,skill))-raw)<.000001);
+  assert.ok(Math.abs(rawPlayerMarketValueBaseCc(player(age,skill))-raw)<.000001);
   assert.equal(value(player(age,skill)),rounded);
  }
 });
 test('hidden data never affects the public estimate; duplicate roles do not add value',()=>{
  const p=player();
- assert.equal(rawPlayerMarketValueArc({...p,development_aptitude:1,retirement_age:33,agent_type:'AI',club_id:'A',salary:1}),rawPlayerMarketValueArc({...p,development_aptitude:99,retirement_age:39,agent_type:'human',club_id:'B',salary:99999}));
+ assert.equal(rawPlayerMarketValueBaseCc({...p,development_aptitude:1,retirement_age:33,agent_type:'AI',club_id:'A',salary:1}),rawPlayerMarketValueBaseCc({...p,development_aptitude:99,retirement_age:39,agent_type:'human',club_id:'B',salary:99999}));
  assert.equal(value({...p,secondary_positions:['CM','CM']}),value(p));
- assert.ok(rawPlayerMarketValueArc({...p,secondary_positions:['DM']})>rawPlayerMarketValueArc(p));
+ assert.ok(rawPlayerMarketValueBaseCc({...p,secondary_positions:['DM']})>rawPlayerMarketValueBaseCc(p));
  assert.equal(value({...p,primary_position:'GK'}),value(p));
 });
 test('invalid and retired are distinct; current ability and survival are bounded',()=>{
