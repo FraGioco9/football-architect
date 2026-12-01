@@ -20,7 +20,7 @@ export async function initializeAdministrativeEvents(db:Database,session:AdminSe
  const saved=await replay(db,session,command,key,hash,now);if(saved)return saved;
  const world=await readWorld(db);
  if(world.generation!==command.expectedGeneration||world.revision!==command.expectedRevision)throw new ApiError(409,'stale_world');
- if(![1,2].includes(world.seasonNumber)||world.phase!=='preparing'||world.day!==0||world.revision===Number.MAX_SAFE_INTEGER)throw new ApiError(409,'calendar_event_prerequisites');
+ if((world.seasonNumber<1||world.seasonNumber>1000000000)||world.phase!=='preparing'||world.day!==0||world.revision===Number.MAX_SAFE_INTEGER)throw new ApiError(409,'calendar_event_prerequisites');
  const authority=await loadSeasonSnapshotAuthority(db,world);
  const count=(await db.prepare('SELECT count(*) AS n FROM season_admin_events WHERE season_number=?').bind(world.seasonNumber).first<{n:number}>())?.n;
  if(count!==0)throw new ApiError(409,'calendar_event_prerequisites');

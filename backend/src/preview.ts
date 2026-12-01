@@ -58,7 +58,7 @@ export default {
   if(site&&!publicDocument(url.pathname)&&!publicAsset(url.pathname)){
    // Public host never serves account/app HTML or APIs. Safe GET/HEAD navigation
    // uses a fixed destination; do not carry query tokens, cookies or credentials.
-   if(/^\/(?:dashboard|calendar|clubs|competitions|players|matches|profile|settings|account|admin)(?:\/|$)/.test(url.pathname))
+   if(/^\/(?:dashboard|calendar|clubs|competitions|players|matches|profile|settings|account|admin|inbox)(?:\/|$)/.test(url.pathname))
     return new Response(null,{status:302,headers:{...privateHeaders,Location:appOrigin+url.pathname}});
    return error(404,'not_found');
   }

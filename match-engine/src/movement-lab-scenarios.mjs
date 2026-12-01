@@ -3,6 +3,7 @@
 // No ball teleport or invented football action. The M3 post-pass scene
 // delegates genuine existing physical PASS authority to the Action LAB.
 import {CONTROL_LAB_STARTS} from './action-lab-scenarios.mjs';
+import {RUNNING_LAB_SCENARIOS} from './running-capacity.mjs';
 const scene=(seed,x,y)=>Object.freeze({
  preset:'roll',seed,x,y,z:0,vx:0,vy:0,vz:0
 });
@@ -79,6 +80,8 @@ export const MOVEMENT_LAB_SCENARIOS=Object.freeze([
    10,secondary?'M20':feedback?'M16':'M14'),
   naturalSource:true,feedback,secondary,shoeSourceEnabled:true
  })),
+ ...RUNNING_LAB_SCENARIOS.map(s=>Object.freeze({...spec(s.id,'Movement · '+s.title,
+  'One active reference-50 runner, no ball pursuit or contact. Canonical 60Hz movement.',scene('me-loc-'+s.id,0,30),10,'LOC-02B'),ballFree:true})),
 ]);
 export function movementLabScenario(id,side='home'){
  if(!['home','away'].includes(side))throw new TypeError('Known HOME/AWAY side required');

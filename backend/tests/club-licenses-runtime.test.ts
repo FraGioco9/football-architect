@@ -3,6 +3,10 @@ import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import {clearTestWorld} from './fixtures/test-world.ts';
 import {seedUnifiedAdminHttp} from './fixtures/unified-admin-http.ts';
+import {handlePlayer} from '../src/http-player.ts';
+import {digestOpaqueToken} from '../src/session-tokens.ts';
+import {playerCsrfFor} from '../src/player-auth.ts';
+import {licenseInboxStatements} from '../src/inbox.ts';
 import {handleAdmin} from '../src/http-admin.ts';
 import type {Database} from '../src/database.ts';
 
@@ -54,6 +58,65 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect(latest.data.clubs.find((c:any)=>c.clubKey==='IT-1')).toMatchObject({accountId:null,version:2});
  expect(latest.data.history).toHaveLength(2);
  const eventId=latest.data.history[0].id;
+ const inbox=async(path='',body?:unknown,authToken=token,csrfToken=csrf)=>{
+  const response=await handlePlayer(new Request(origin+'/api/player/inbox'+path,{
+   method:body===undefined?'GET':'POST',
+   headers:{Origin:origin,Cookie:'fa_player_local='+authToken,...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrfToken})},
+   body:body===undefined?undefined:JSON.stringify(body)
+  }),service);
+  return {status:response.status,data:await response.json() as any,cache:response.headers.get('Cache-Control')};
+ };
+ expect((await inbox('',undefined,'')).status).toBe(401);
+ const initial=await inbox('?limit=1');
+ expect(initial.status).toBe(200);
+ expect(initial.cache).toContain('no-store');
+ expect(initial.data.unreadCount).toBe(2);
+ const projection=async(path:string,authToken=token)=>handlePlayer(new Request(origin+path,{headers:{Cookie:'fa_player_local='+authToken}}),service);
+ expect(await (await projection('/api/player/permissions')).json()).toMatchObject({inboxUnreadCount:2});
+ expect(await (await projection('/api/player/session')).json()).toMatchObject({inboxUnreadCount:2});
+ expect(initial.data.messages).toHaveLength(1);
+ expect(initial.data.nextCursor).toBeTruthy();
+ const next=await inbox('?limit=1&cursor='+encodeURIComponent(initial.data.nextCursor));
+ expect(next.data.messages).toHaveLength(1);
+ const all=[initial.data.messages[0],next.data.messages[0]];
+ expect(all.map(m=>m.templateKey).sort()).toEqual(['license.assigned','license.revoked']);
+ expect(all.every(m=>m.sender.kind==='system'&&m.payload.clubKey==='IT-1'&&m.readAt===null)).toBe(true);
+ expect(JSON.stringify(all)).not.toContain(email);
+ expect(JSON.stringify(all)).not.toContain(accountId);
+ expect((await inbox('?filter=all&filter=unread')).status).toBe(422);
+ const id=all[0].id;
+ expect((await inbox('/'+id)).data.message.readAt).toBeNull();
+ expect((await inbox('/'+id+'/read',{read:true},token,'bad')).status).toBe(403);
+ const read=await inbox('/'+id+'/read',{read:true});
+ expect(read.status).toBe(200);
+ expect(read.data.unreadCount).toBe(1);
+ expect(await (await projection('/api/player/permissions')).json()).toMatchObject({inboxUnreadCount:1});
+ expect(read.data.message.readAt).toBeGreaterThanOrEqual(read.data.message.createdAt);
+ expect((await inbox('/'+id+'/read',{read:true})).data.message.readAt).toBe(read.data.message.readAt);
+ expect((await inbox('?filter=unread')).data.messages).toHaveLength(1);
+ expect((await inbox('/'+id+'/read',{read:false})).data.unreadCount).toBe(2);
+ const other='inbox-other-fixture',otherToken='c'.repeat(64),otherCsrf=await playerCsrfFor(otherToken);
+ await db.prepare('INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
+  .bind(other,'inbox-other@example.invalid','fixture',1,now-100,'active',now-100,now-100).run();
+ await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,?,?,?,?,?)')
+  .bind(await digestOpaqueToken(otherToken),other,1,await digestOpaqueToken(otherCsrf),now-100,now-10,now+3600).run();
+ expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages).toEqual([]);
+ expect(await (await projection('/api/player/permissions',otherToken)).json()).toMatchObject({inboxUnreadCount:0});
+ expect((await inbox('/'+id,undefined,otherToken,otherCsrf)).status).toBe(404);
+ expect((await inbox('/'+id+'/read',{read:true},otherToken,otherCsrf)).status).toBe(404);
+ const receipt=latest.data.history[0];
+ await db.batch(licenseInboxStatements(db,{id:eventId,clubKey:'IT-1',oldAccountId:accountId,newAccountId:null,now:receipt.occurredAt}));
+ expect((await inbox()).data.messages).toHaveLength(2);
+ const assignAgain={clubKey:'IT-1',accountId,expectedAccountId:null,expectedVersion:2};
+ expect((await call('POST','',assignAgain)).status).toBe(200);
+ const replace={clubKey:'IT-1',accountId:other,expectedAccountId:accountId,expectedVersion:3};
+ expect((await call('POST','',replace)).data.action).toBe('replace');
+ expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages[0].templateKey).toBe('license.assigned');
+ expect((await inbox()).data.messages).toHaveLength(4);
+ expect((await call('POST','',{clubKey:'IT-1',accountId:null,expectedAccountId:other,expectedVersion:4})).status).toBe(200);
+ await db.prepare('DELETE FROM player_accounts WHERE id=?').bind(other).run();
+ expect((await db.prepare('SELECT COUNT(*) AS count FROM inbox_messages WHERE recipient_account_id=?').bind(other).first<{count:number}>())?.count).toBe(0);
+
  await expect(db.prepare('DELETE FROM club_license_events WHERE id=?').bind(eventId).run()).rejects.toThrow();
  await db.prepare("DELETE FROM account_permissions WHERE account_id=? AND permission='admin.world.write'").bind(accountId).run();
  expect((await call('GET')).status).toBe(200);

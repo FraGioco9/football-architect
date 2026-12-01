@@ -547,3 +547,75 @@ test('#830 denomination opt-in proxy allows only explicit canonical anonymous pl
   assert.deepEqual(seen,allowed.map(path=>({path,cookie:undefined})));
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
+
+test('Monitoring bridge forwards only an exact protected GET',async()=>{
+ const seen=[];
+ const upstream=createServer((req,res)=>{seen.push([req.url,req.method,req.headers.cookie]);res.writeHead(200,{'Content-Type':'application/json'});res.end('{"checkedAt":1770000000}');});
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const target='http://127.0.0.1:'+upstream.address().port;
+ const bridge=createServer((req,res)=>proxyAdminApi(req,res,{target}));bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ try{
+  const send=(path,method='GET')=>new Promise((resolve,reject)=>{const r=request({hostname:'127.0.0.1',port:bridge.address().port,path,method,headers:{Host:'app.localhost:2000',Cookie:'synthetic=session'}},res=>{res.resume();res.on('end',()=>resolve(res.statusCode))});r.on('error',reject);r.end();});
+  assert.equal(await send('/api/admin/monitoring'),200);
+  assert.equal(await send('/api/admin/monitoring','POST'),405);
+  assert.equal(await send('/api/admin/monitoring?season=1'),403);
+  assert.equal(await send('/api/admin/monitoring-extra'),404);
+  assert.deepEqual(seen,[['/api/admin/monitoring','GET','synthetic=session']]);
+ }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
+});
+
+// #591: private path never joins the anonymous LAN transport.
+test('Admin Matches proxy forwards bounded GET filters only on loopback',async()=>{
+ const upstream=createServer((request,res)=>{
+  assert.equal(request.method,'GET');assert.ok(request.headers.cookie);
+  res.setHeader('content-type','application/json');res.end(JSON.stringify({path:request.url}));
+ });
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const target='http://127.0.0.1:'+upstream.address().port;
+ try{
+  for(const path of ['/api/admin/matches','/api/admin/matches?season=1&competition=IT-1&status=awaiting_participants','/api/admin/matches?status=evidence_unavailable']){
+   const request={...req(path),headers:{host:'localhost:2000',cookie:'fa_player_local=synthetic'},async *[Symbol.asyncIterator](){}};
+   const res=response();await proxyAdminApi(request,res,{target});assert.equal(res.status,200,path);
+   assert.equal(JSON.parse(res.body.toString()).path,path);
+  }
+  for(const path of ['/api/admin/matches?status=%31','/api/admin/matches?debug=1','/api/admin/matches?season=1#x']){
+   const res=response();await proxyAdminApi(req(path),res,{target});assert.equal(res.status,403,path);
+  }
+  const post=response();await proxyAdminApi({...req('/api/admin/matches'),method:'POST'},post,{target});assert.equal(post.status,405);
+  const lan=response();await proxyAdminApi(req('/api/admin/matches','192.168.1.30','192.168.1.10:2000'),lan,{target,lanEnabled:true,lanHosts:['192.168.1.10']});assert.equal(lan.status,403);
+ }finally{upstream.close();await once(upstream,'close')}
+});
+
+
+test('private Inbox bridge forwards only canonical list, detail and read-state paths',async()=>{
+ const seen=[];
+ const upstream=createServer(async(r,res)=>{
+  const chunks=[];for await(const chunk of r)chunks.push(chunk);
+  seen.push({url:r.url,method:r.method,cookie:r.headers.cookie,csrf:r.headers['x-csrf-token'],body:Buffer.concat(chunks).toString('utf8')});
+  res.writeHead(200,{'Content-Type':'application/json'});res.end('{}');
+ });
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const bridge=createServer((r,res)=>proxyAdminApi(r,res,{target:'http://127.0.0.1:'+upstream.address().port}));
+ bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ const id='00000000-0000-4000-8000-000000000001',base='/api/player/inbox';
+ const send=(path,method='GET',host='app.localhost:2000')=>new Promise((resolve,reject)=>{
+  const headers={Host:host,Cookie:'fa_player_local=fixture'};
+  if(method==='POST')Object.assign(headers,{Origin:'http://app.localhost:2000','Content-Type':'application/json','X-CSRF-Token':'fixture-csrf'});
+  const q=request({hostname:'127.0.0.1',port:bridge.address().port,path,method,headers},res=>{
+   res.resume();res.on('end',()=>resolve({status:res.statusCode,headers:res.headers}));
+  });q.on('error',reject);q.end(method==='POST'?'{"read":true}':undefined);
+ });
+ try{
+  for(const path of [base,base+'?filter=unread&limit=25&cursor=1.'+id,base+'/'+id]){
+   const result=await send(path);assert.equal(result.status,200);assert.equal(result.headers['cache-control'],'private, no-store, max-age=0');assert.equal(result.headers.vary,'Cookie');
+  }
+  assert.equal((await send(base+'/'+id+'/read','POST')).status,200);
+  assert.equal(seen.length,4);assert.ok(seen.every(x=>x.cookie==='fa_player_local=fixture'));assert.equal(seen.at(-1).csrf,'fixture-csrf');assert.deepEqual(JSON.parse(seen.at(-1).body),{read:true});
+  for(const path of [base+'?recipient=other',base+'?filter=all&filter=unread',base+'?limit=51',base+'/'+id+'/read?x=1',base+'/%2e%2e/session']){
+   assert.ok([403,404].includes((await send(path)).status),path);
+  }
+  assert.equal((await send(base,'POST')).status,405);
+  assert.equal((await send(base,'GET','localhost:2000')).status,403);
+  assert.equal(seen.length,4,'invalid requests never reach upstream');
+ }finally{await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
+});

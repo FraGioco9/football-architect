@@ -77,7 +77,7 @@ try{
     const path=new URL(route.request().url()).pathname;
     if(revoked)return route.fulfill({status:401,contentType:'application/json',body:'{}'});
     let data;
-    if(path==='/api/admin/inspection/access')data={reset:permissions.includes('admin.world.write'),economy:false};
+    if(path==='/api/admin/inspection/access')data={reset:permissions.includes('admin.world.write'),economy:false,monitoring:true,audit:true};
     else if(path==='/api/admin/session')data={actor:{id:'synthetic-admin',email:'admin@example.invalid'},csrfToken:'a'.repeat(64)};
     else if(path==='/api/admin/world')data={world};
     else if(path==='/api/admin/seasons/events')data={world,mode:world.seasonNumber===0?'uninitialized':'legacy',events:[],calendarReady:false};
@@ -166,7 +166,7 @@ try{
    await page.route('**/api/player/permissions',route=>{permissionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:permissionSet})})});
    await page.route('**/api/admin/**',route=>{adminCalls++;return route.fulfill({status:503,body:'not allowed'})});
    // An isolated API fixture; the real Worker/D1 transactions are tested separately.
-   await page.route('**/api/admin/inspection/access',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reset:permissionSet.includes('admin.world.write'),economy:false})}));
+   await page.route('**/api/admin/inspection/access',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reset:permissionSet.includes('admin.world.write'),economy:false,monitoring:true,audit:true})}));
    await page.route('**/api/admin/session',route=>{sessionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({actor:{id:'admin'},csrfToken:'fixture-csrf'})})});
    let currentOptions=null,draftCommitted=false;
    await page.route('**/api/admin/players/preview',route=>{
@@ -217,7 +217,7 @@ try{
    const writer=permissionSet.includes('admin.world.write');
    if(permissionSet.length===0)assert.equal(await page.locator('#main-content').innerText(),'');
    else{
-    assert.equal(await page.locator('.admin-directory-card').count(),7);
+    assert.equal(await page.locator('.admin-directory-card').count(),10);
     assert.equal(await page.locator('[data-admin-card="calendar"].app-link').isVisible(),true);
     assert.equal(await page.locator('[data-admin-card="players"].app-link').isVisible(),writer);
     assert.equal(await page.locator('[data-admin-card="contracts"].app-link').isVisible(),true);
@@ -225,6 +225,8 @@ try{
     assert.equal(await page.locator('[data-admin-card="rewards"].app-link').isVisible(),true);
     await page.locator('[data-admin-card="reset"]').waitFor({state:writer?'visible':'hidden'});
     assert.equal(await page.locator('[data-admin-card="economy"]').isVisible(),false);
+    assert.equal(await page.locator('[data-admin-card="monitoring"]').isVisible(),true);
+    assert.equal(await page.locator('[data-admin-card="matches"].app-link').isVisible(),true);
     assert.equal(await page.locator('[data-admin-panel="players"]').isVisible(),writer);
     assert.equal(await page.locator('#app-nav-dashboard.is-active,#app-nav-divisions.is-active').count(),0);
    }
@@ -980,13 +982,13 @@ try{
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    let base=true,finance=false,write=false,funded=false,previewCalls=0,financeReads=0,holdAccess=false,accessGate=null,releaseAccess=()=>{},accessEntered=false,previewFails=false;
-   const world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:0,seasonNumber:0,day:0,phase:'unstarted'};
+   let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:0,seasonNumber:0,day:0,phase:'unstarted'};const paydayRequests=[];
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
    await page.route('**/api/player/permissions',route=>ok(route,{permissions:base?['admin.access','admin.world.read',...(write?['admin.world.write']:[])]:[]}));
    await page.route('**/api/world',route=>ok(route,{},503));
    await page.route('**/api/admin/**',route=>{
     const p=new URL(route.request().url()).pathname;
-    if(p==='/api/admin/inspection/access'){if(holdAccess){accessEntered=true;return accessGate.then(()=>ok(route,{reset:write,economy:finance},base?200:403))}return ok(route,{reset:write,economy:finance},base?200:403)}
+    if(p==='/api/admin/inspection/access'){if(holdAccess){accessEntered=true;return accessGate.then(()=>ok(route,{reset:write,economy:finance,monitoring:base,audit:base},base?200:403))}return ok(route,{reset:write,economy:finance,monitoring:base,audit:base},base?200:403)}
     if(p==='/api/admin/world')return ok(route,{world});
     if(p==='/api/admin/reset/options')return ok(route,{scopes:['sporting','players','contracts','economy'],executable:false},write?200:403);
     if(p==='/api/admin/session')return ok(route,{actor:{id:'fixture'},csrfToken:'fixture-csrf'});
@@ -994,11 +996,11 @@ try{
     if(p.startsWith('/api/admin/economy/')){
      financeReads++;if(!finance)return ok(route,{},403);
       assert.equal(new URL(route.request().url()).searchParams.get('denomination'),'arc2');
-     if(p.endsWith('/summary'))return ok(route,{arcDenomination:'arc-denomination-v2',world,status:funded?'active':'uninitialized',policyVersion:funded?'fixture':null,transactionCount:funded?1:0,
+     if(p.endsWith('/summary')){const first=Number(new URL(route.request().url()).searchParams.get('season')??Math.max(1,world.seasonNumber-1));paydayRequests.push(first);return ok(route,{arcDenomination:'arc-denomination-v2',world,status:funded?'active':'uninitialized',policyVersion:funded?'fixture':null,transactionCount:funded?1:0,
       genesis:{status:funded?'funded':'uninitialized',fundedClubs:funded?320:null,plannedArc:funded?'6000000000':null,issuedArc:funded?'6000000000':null,clubCapitalArc:funded?'1200000000':null,plannedFreeReserveArc:funded?'2400000000':null},
-      rewards:{rows:[1,2].flatMap(season=>[28,56].map(day=>({season,day,forecastArc:day===28?'676800000':'1723200000',creditedArc:funded?(day===28?'676800000':'1723200000'):null,status:funded?'recorded':'uninitialized'})))},
-      payroll:{rows:[1,2].flatMap(season=>[28,56].map(day=>({season,day,earnedArc:funded?'1000000':null,paidArc:funded?'800000':null,outstandingArc:funded?'200000':null,arrearsArc:funded?'200000':null,pendingArc:funded?'0':null,sealedClubs:funded?320:null,completedClubs:funded?320:null,status:funded?'recorded':'uninitialized'})))},
-      accounts:['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>({kind,count:funded?1:0,balanceArc:funded?'123456789012000':null,heldArc:funded?'0':null,availableArc:funded?'123456789012000':null}))});
+      rewards:{rows:[first,first+1].flatMap(season=>[28,56].map(day=>({season,day,forecastArc:day===28?'676800000':'1723200000',creditedArc:funded?(day===28?'676800000':'1723200000'):null,status:funded?'recorded':'uninitialized'})))},
+      payroll:{rows:[first,first+1].flatMap(season=>[28,56].map(day=>({season,day,earnedArc:funded?'1000000':null,paidArc:funded?'800000':null,outstandingArc:funded?'200000':null,arrearsArc:funded?'200000':null,pendingArc:funded?'0':null,sealedClubs:funded?320:null,completedClubs:funded?320:null,status:funded?'recorded':'uninitialized'})))},
+      accounts:['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>({kind,count:funded?1:0,balanceArc:funded?'123456789012000':null,heldArc:funded?'0':null,availableArc:funded?'123456789012000':null}))});}
      if(p.endsWith('/reconciliation'))return ok(route,{arcDenomination:'arc-denomination-v2',status:funded?'core_checked':'uninitialized',report:{ok:true},domainStatus:funded?'domain_verified':'unavailable'});
      if(p.endsWith('/ledger'))return ok(route,{arcDenomination:'arc-denomination-v2',checkpoint:'a'.repeat(64),nextCursor:null,rows:funded?[{occurredAt:1770000000,purpose:'REWARD',debit:'PLATFORM_RESERVE',credit:'CLUB_TREASURY',amountArc:'100000'}]:[]});
      if(p.endsWith('/clubs'))return ok(route,{arcDenomination:'arc-denomination-v2',checkpoint:'a'.repeat(64),page:1,pages:7,rows:[]});
@@ -1011,9 +1013,11 @@ try{
    assert.equal(await page.locator('#app-admin').isVisible(),false);
    finance=true;write=true;
    await page.goto('http://app.localhost:2000/admin');await page.locator('[data-admin-card="economy"]').waitFor({state:'visible'});await page.locator('[data-admin-card="reset"]').waitFor({state:'visible'});
+   await page.locator('[data-admin-card="monitoring"]').waitFor({state:'visible'});
+   await page.locator('[data-admin-card="audit"]').waitFor({state:'visible'});
    const descriptions=page.locator('.admin-directory-card p');
-   assert.equal(await descriptions.count(),7,'Every Admin directory card retains its description');
-   assert.equal(await page.locator('.admin-directory-card:visible p:visible').count(),7);
+   assert.equal(await descriptions.count(),10,'Every Admin directory card retains its description');
+   assert.equal(await page.locator('.admin-directory-card:visible p:visible').count(),10);
    assert.ok(await descriptions.evaluateAll(nodes=>nodes.every(n=>n.textContent.trim()&&n.scrollHeight<=n.clientHeight+1&&n.getBoundingClientRect().bottom<=n.parentElement.querySelector('a').getBoundingClientRect().top+1)),'Descriptions must fit above navigation buttons');
    const cardSizes=await page.locator('.admin-directory-card:visible').evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().height)));
    assert.equal(new Set(cardSizes).size,1,'All Admin cards have equal height');
@@ -1065,6 +1069,24 @@ try{
    assert.ok(await page.locator('.inspection-rehearsal-payroll').evaluate(n=>n.scrollWidth>=n.clientWidth&&n.getBoundingClientRect().right<=document.documentElement.clientWidth+1),'Payroll scroll remains inside viewport');
    await page.locator('[data-inspection-tab="overview"]').click();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   // Synthetic future season read controls: fixed four slots, one request per window.
+   const initialWorld=world;world={...world,seasonNumber:50,day:28,phase:'active',revision:99};
+   await page.locator('[data-inspection-refresh]').click();await inspectionReady('economy').waitFor({state:'visible'});
+   await page.locator('[data-inspection-tab="rewards"]').click();
+   const rewardRows=page.locator('.inspection-rehearsal-rewards tbody tr');
+   const rewardSeasons=()=>rewardRows.locator('td:first-child').allTextContents();
+   assert.deepEqual(await rewardSeasons(),['49','49','50','50']);
+   const pager=page.locator('#inspection-panel-rewards .inspection-pagination');
+   assert.equal(await pager.isVisible(),true);assert.equal(await pager.locator('button').last().isDisabled(),true);
+   const nRequests=paydayRequests.length;
+   await pager.locator('button').first().click();await inspectionReady('economy').waitFor({state:'visible'});
+   assert.deepEqual(await rewardSeasons(),['47','47','48','48']);assert.deepEqual(paydayRequests.slice(nRequests),[47]);
+   await page.locator('[data-inspection-tab="payroll"]').click();
+   assert.deepEqual(await page.locator('.inspection-rehearsal-payroll tbody tr td:first-child').allTextContents(),['47','47','48','48']);
+   await page.locator('#inspection-panel-payroll .inspection-pagination button').last().click();await inspectionReady('economy').waitFor({state:'visible'});
+   assert.deepEqual(await rewardSeasons(),['49','49','50','50']);assert.equal(paydayRequests.at(-1),49);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   world=initialWorld;
    finance=false;await page.locator('[data-inspection-refresh]').click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
    assert.equal(await page.locator('#app-admin').isVisible(),false);
    assert.equal(await page.locator('[data-inspection-value="reserve"]').textContent(),'—');
@@ -1112,6 +1134,251 @@ try{
   }finally{await context.close()}
  }
 
+ // #591: synthetic transport only; canonical D13 results are covered by Worker D1.
+ for(const width of [320,1440]){
+  const context=await browser.newContext({viewport:{width,height:900},locale:'en'});
+  try{
+   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   let denied=false,held=false,release=()=>{},requests=[];
+   const world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:90,seasonNumber:3,day:28,phase:'active'};
+   const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/world',r=>ok(r,{},503));
+   await page.route('**/api/admin/matches?*',async r=>{
+    assert.equal(r.request().method(),'GET');
+    const q=new URL(r.request().url()).searchParams;
+    requests.push(Object.fromEntries(q));
+    if(held)await new Promise(resolve=>{release=resolve});
+    if(denied)return ok(r,{},403);
+    const season=Number(q.get('season')??3),competition=q.get('competition')??'all',status=q.get('status')??'all',second=q.has('cursor');
+    const rows=status==='awaiting_participants'?[]:[{matchId:second?'99':'101',day:13,competitionId:'IT-1',phaseId:'league',round:1,leg:null,homeClubId:'IT-1',awayClubId:'IT-2',status:'completed',result:{homeGoals:2,awayGoals:1,resolution:'regulation',extraTime:null,penalties:null},simulationVersion:'temporary-lineup-v1',recordedAt:1770000000}];
+    return ok(r,{world,selectedSeason:season,competition,status,seasonRange:{first:1,last:3},rows,nextCursor:second||!rows.length?null:'fixture.cursor',emptyReason:rows.length?null:'no_matches'});
+   });
+   let releaseModule=()=>{};
+   const moduleGate=new Promise(resolve=>{releaseModule=resolve});
+   await page.route('**/assets/admin-matches.mjs',async route=>{await moduleGate;await route.continue()},{times:1});
+   held=true;await page.goto('http://app.localhost:2000/admin/matches',{waitUntil:'commit'});
+   await page.locator('[data-matches-dropdown-placeholder] .language-chevron').first().waitFor({state:'visible'});
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-matches-dropdown-placeholder] .language-chevron')).position==='absolute');
+   const chevrons=()=>page.locator('[data-admin-matches] :is(.language-chevron,.site-chevron)').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),b=n.closest('button').getBoundingClientRect();return [Math.round(r.x-b.x),Math.round(r.y-b.y),Math.round(r.width),Math.round(r.height)]}));
+   const firstChevrons=await chevrons();
+   assert.equal(firstChevrons.length,4);
+   assert.equal(await page.locator('[data-matches-filter="competition"]').isVisible(),false);
+   assert.equal(await page.locator('[data-matches-filter="status"]').isVisible(),false);
+   releaseModule();
+   await page.locator('[data-matches-dropdown-placeholder]').first().waitFor({state:'detached'});
+   assert.deepEqual(await chevrons(),firstChevrons,'Dropdown and season arrow geometry must survive hydration');
+   const panel=page.locator('[data-admin-matches]'),table=page.locator('[data-matches-scroll]');
+   await panel.waitFor({state:'visible'});
+   assert.equal(await panel.getAttribute('aria-busy'),'true');
+   assert.equal(await page.locator('[data-matches-rows] .inspection-skeleton').count(),10);
+   const geometry=()=>table.evaluate(n=>{const r=n.getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)]});
+   const before=await geometry();
+   await page.waitForFunction(()=>document.querySelector('[data-admin-matches]')?.getAttribute('aria-busy')==='true');
+   for(let tries=0;!requests.length&&tries<100;tries++)await new Promise(resolve=>setTimeout(resolve,10));
+   assert.ok(requests.length);held=false;release();
+   await page.locator('#app-admin[data-admin-access="granted"] [data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.deepEqual(await geometry(),before);assert.equal(await page.locator('[data-matches-filter="season"]').inputValue(),'3');
+   assert.equal(await page.locator('[data-matches-rows] a').first().getAttribute('href'),'/matches/101');
+   assert.equal(await page.locator('[data-matches-rows] .admin-matches-time').count(),1);
+   assert.equal(await page.locator('[data-admin-matches] .admin-licenses-dropdown-trigger').count(),2);
+   assert.equal(await page.locator('[data-matches-season-next]').isDisabled(),true);
+   await page.locator('[data-matches-season-prev]').click();await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(requests.at(-1).season,'2');assert.equal(await page.locator('[data-matches-filter="season"]').inputValue(),'2');
+   await page.locator('[data-matches-season-next]').click();await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(requests.at(-1).season,'3');assert.equal(await page.locator('[data-matches-season-next]').isDisabled(),true);
+   await page.locator('[data-matches-next]').click();await page.locator('[data-matches-rows] a[href="/matches/99"]').waitFor({state:'attached'});
+   await page.locator('[data-matches-prev]').click();await page.locator('[data-matches-rows] a[href="/matches/101"]').waitFor({state:'attached'});
+   await page.getByRole('combobox',{name:'Competition',exact:true}).click();
+   await page.getByRole('option',{name:"Lega Federale",exact:true}).click();
+   await page.locator('[data-matches-rows] a[href="/matches/101"]').waitFor({state:'attached'});
+   await page.getByRole('combobox',{name:'Status',exact:true}).click();
+   await page.getByRole('option',{name:'Awaiting participants',exact:true}).click();
+   await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(await page.locator('[data-matches-rows] a').count(),0);
+   assert.equal(requests.at(-1).competition,'IT-1');assert.equal(requests.at(-1).status,'awaiting_participants');
+   assert.equal(await page.locator('[data-matches-message]').textContent(),'No matching fixtures.');
+   assert.equal(await page.locator('.admin-matches-empty td').textContent(),'No matching fixtures.');
+   assert.deepEqual(await geometry(),before);
+   await page.locator('[data-matches-refresh]').click();await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(requests.at(-1).status,'awaiting_participants');assert.equal(requests.at(-1).cursor,undefined);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   const afterRefresh=requests.length;
+   await page.locator('[data-matches-refresh]').evaluate(n=>{for(let i=0;i<20;i++)n.click()});
+   assert.equal(requests.length,afterRefresh,'Repeated refresh clicks must not issue new API requests during cooldown');
+   // Rapid browser reloads must collapse before the authorized request starts.
+   for(let i=0;i<3;i++){await page.reload({waitUntil:'commit'});assert.equal(requests.length,afterRefresh)}
+   await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(requests.length,afterRefresh+1,'Only the settled reload fetches a fresh authorized page');
+   denied=true;await page.locator('[data-matches-refresh]').click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
+   assert.equal(await page.locator('#app-admin').isVisible(),false);assert.equal(await page.locator('[data-matches-rows] a').count(),0);
+   assert.deepEqual(errors,[]);checks++;
+  }finally{await context.close()}
+ }
+
+ // #884: browser-only synthetic future qualification, no live write.
+ {
+  const context=await browser.newContext({viewport:{width:390,height:844},locale:'en'});
+  try{
+   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:90,seasonNumber:49,day:56,phase:'closed'},approved=false,ready=false,writes=0;
+   const hash='a'.repeat(64),ok=(r,data,status=200)=>r.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read','admin.world.write']}));
+   await page.route('**/api/world',r=>ok(r,{},503));
+   await page.route('**/api/admin/**',r=>{
+    const p=new URL(r.request().url()).pathname;
+    if(p.endsWith('/session'))return ok(r,{actor:{id:'fixture',email:'fixture@example.invalid'},csrfToken:hash});
+    if(p.endsWith('/inspection/access'))return ok(r,{reset:true,economy:true,monitoring:true,audit:true});
+    if(p.endsWith('/world'))return ok(r,{world});
+    if(p.endsWith('/events'))return ok(r,{world,mode:world.phase==='closed'?'sporting':'legacy',calendarReady:world.phase==='closed',closure:{archived:true,days:56,ties:54},events:world.phase==='closed'?[{id:'season:close',status:'completed',day:56,order:8001},{id:'season:next-prepare',kind:'prepare-next-season',status:'scheduled',day:56,order:8002}]:[]});
+    if(p.endsWith('/next-candidate'))return ok(r,{world,activation:{targetSeason:50,ready:approved&&ready,blockingReasons:approved?(ready?[]:['reward_budget_invalid']):['next-season-owner-approval-required']},approval:approved?{snapshotHash:hash}:null,snapshot:{season:50,snapshotHash:hash,status:'awaiting-season-snapshot-approval',readyForActivation:false},candidate:{season:50,status:'provisional-results-derived',bindings:[]},review:{sourceSeason:49,targetSeason:50,status:'requires-owner-approval',readyForActivation:false,blockingReasons:['next-season-snapshot-not-approved']},holderReview:[]});
+    if(p.endsWith('/next-approve')||p.endsWith('/next-prepare')){
+     writes++;assert.equal(r.request().headers()['x-csrf-token'],hash);
+     if(p.endsWith('/next-approve')){assert.deepEqual(r.request().postDataJSON(),{expectedGeneration:world.generation,expectedRevision:world.revision,snapshotHash:hash});approved=true;world={...world,revision:world.revision+1};}
+     else{assert.equal(approved&&ready,true);assert.deepEqual(r.request().postDataJSON(),{expectedGeneration:world.generation,expectedRevision:world.revision});world={...world,revision:world.revision+1,seasonNumber:50,day:0,phase:'preparing'};}
+     return ok(r,{world});
+    }
+    return ok(r,{},404);
+   });
+   await page.goto('http://app.localhost:2000/admin/calendar');
+   const approve=page.locator('[data-admin-next-season-approve]'),input=page.locator('[data-admin-next-season-confirm]'),prepare=page.locator('[data-admin-command="nextPrepare"]');
+   await input.waitFor({state:'visible'});
+   await page.waitForFunction(()=>!document.querySelector('[data-admin-next-season-confirm]').disabled);
+   assert.match(await approve.textContent(),/50/);
+   await input.fill('APPROVE SEASON 2');assert.equal(await approve.isDisabled(),true);
+   await input.fill('APPROVE SEASON 50');assert.equal(await approve.isEnabled(),true);
+   await approve.click();
+   await page.waitForFunction(()=>document.querySelector('[data-admin-next-season-summary]').textContent.includes('approved'));
+   assert.equal(writes,1);assert.equal(await prepare.isVisible(),false);
+   ready=true;await page.locator('[data-admin-refresh]').click();await prepare.waitFor({state:'visible'});
+   assert.match(await prepare.textContent(),/50/);await prepare.click();
+   await page.locator('[data-admin-command="initialize"]').waitFor({state:'visible'});
+   assert.equal(writes,2);assert.equal(await prepare.isVisible(),false);assert.deepEqual(errors,[]);checks++;
+  }finally{await context.close()}
+ }
+ // Monitoring: disposable HTTP fixtures, one bounded read per refresh.
+ for(const language of ['en','de','es','fr','it'])for(const theme of ['dark','light']){
+  const width=theme==='dark'?320:1440;
+  const context=await browser.newContext({viewport:{width,height:900},locale:language});
+  try{
+   await context.addInitScript(({language,theme})=>{
+    localStorage.setItem('football-architect:language',language);
+    localStorage.setItem('football-architect:theme',theme);
+   },{language,theme});
+   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+   let release,gate=new Promise(resolve=>{release=resolve}),calls=0,status=200;
+   const fixture={checkedAt:1770000000,services:{environment:'local',databasePool:'unmarked',apiResponse:'received',databaseAccess:'read_verified'},world:{seasonNumber:0,day:0,phase:'unstarted',revision:0,calendarPublished:false,sportingDaysProcessed:null,lastSportingRecordedAt:null},processing:{mode:'season-zero',completed:0,remaining:2,nextEvent:null,blocked:false,lastCompleted:null}};
+   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/world',r=>ok(r,{},503));
+   await page.route('**/api/admin/monitoring',async r=>{assert.equal(r.request().method(),'GET');calls++;if(gate)await gate;return ok(r,status===200?fixture:{error:{code:'fixture'}},status)});
+   await page.goto('http://app.localhost:2000/admin/monitoring',{waitUntil:'domcontentloaded'});
+   const panel=page.locator('[data-admin-monitoring]'),refresh=page.locator('[data-monitoring-refresh]'),value=key=>page.locator('[data-monitoring-value="'+key+'"]');
+   await value('season').waitFor({state:'visible'});
+   assert.equal(await panel.getAttribute('aria-busy'),'true');
+   assert.equal(await refresh.isDisabled(),true);
+   const geometry=()=>page.locator('[data-admin-monitoring] .monitoring-section,[data-admin-monitoring] .monitoring-row,[data-admin-monitoring] .inspection-metric').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]}));
+   const before=await geometry();
+   release();gate=null;
+   await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(await value('season').textContent(),'0');assert.equal(await value('remaining').textContent(),'2');assert.equal(calls,1);
+   assert.deepEqual(await geometry(),before,'Monitoring must preserve first-paint geometry');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   const label=await page.locator('#admin-title').textContent();assert.ok(label&&label!=='—');
+   if(language==='it')assert.equal(label,'Monitoraggio');
+   if(language==='fr')assert.equal(label,'Surveillance');
+   status=503;await refresh.click();await page.locator('#app-admin[data-admin-access="unavailable"]').waitFor({state:'attached'});
+   await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(await value('season').textContent(),'—');assert.equal(await value('db').textContent(),'—');assert.equal(calls,2);
+   status=403;await refresh.click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
+   await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(await value('remaining').textContent(),'—');assert.equal(calls,3);
+   assert.deepEqual(errors,[]);checks++;
+  }finally{await context.close()}
+ }
+ // #589: shared Audit dropdowns, passive labels and safe operation inspection.
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},locale:'en'});
+  let release=()=>{};
+  try{
+   const page=await context.newPage(),errors=[],reads=[];let denied=false,hold=true,gate=new Promise(resolve=>{release=resolve});
+   page.on('pageerror',e=>errors.push(e.message));
+   const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/world',r=>ok(r,{},503));
+   await page.route('**/api/admin/audit*',async r=>{
+    assert.equal(r.request().method(),'GET');
+    const q=new URL(r.request().url()).searchParams;reads.push(q.toString());if(hold)await gate;
+    if(denied)return ok(r,{error:{code:'permission_denied'}},403);
+    return ok(r,{finance:false,total:2,nextCursor:null,rows:[{source:'operation',id:'audit-row-001',occurredAt:1770000000,category:'calendar',operation:'advance-admin-calendar-v1',outcome:'completed',player:null},{source:'operation',id:'audit-row-002',occurredAt:1769999999,category:'players',operation:'sign-opening-slot-v1',outcome:'completed',player:{id:59001,name:'Luca Rossi'}}]});
+   });
+   await page.goto('http://app.localhost:2000/admin/audit',{waitUntil:'domcontentloaded'});
+   const root=page.locator('[data-admin-audit]'),category=page.locator('[aria-controls="admin-audit-dropdown-0"]'),operation=page.locator('[aria-controls="admin-audit-dropdown-1"]');
+   await root.locator('.inspection-skeleton').first().waitFor({state:'visible'});
+   const geometry=()=>root.evaluate(n=>{
+    const rect=s=>{const r=n.querySelector(s).getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]};
+    const table=n.querySelector('.audit-table');return {table:rect('.audit-table'),pagination:rect('[data-audit-pagination]'),filters:rect('[data-audit-filters]'),category:rect('[aria-controls="admin-audit-dropdown-0"]'),operation:rect('[aria-controls="admin-audit-dropdown-1"]'),categoryChevron:rect('[aria-controls="admin-audit-dropdown-0"] .language-chevron'),operationChevron:rect('[aria-controls="admin-audit-dropdown-1"] .language-chevron'),reset:rect('[data-audit-reset]'),apply:rect('[data-audit-apply]'),verticalOverflow:table.scrollHeight-table.clientHeight};
+   });
+   assert.equal(await root.locator('.inspection-skeleton').count(),10);
+   const initial=await geometry();assert.ok(initial.verticalOverflow<=1);
+   hold=false;release();
+   await page.locator('#app-admin[data-admin-access="granted"] [data-admin-audit][aria-busy="false"]').waitFor();
+   assert.deepEqual(await geometry(),initial,'First paint and loaded Audit geometry must match');
+   assert.equal(await category.isEnabled(),true);
+   assert.equal(await category.getAttribute('aria-label'),'Category');
+   assert.equal(await root.locator('[data-audit-rows] tr').count(),10);assert.equal(await root.locator('.audit-blank').count(),8);assert.equal(await root.locator('[data-audit-page]').innerText(),'Page 1 of 1');
+   assert.match(await root.locator('[data-audit-rows]').innerText(),/Calendar advancement/);
+   assert.equal(await root.locator('[data-audit-rows] button').count(),2,'One ID control per recorded row');
+   const caption=page.locator('#audit-category-caption'),rect=await caption.boundingBox();
+   assert.ok(rect);assert.equal(await caption.evaluate(n=>getComputedStyle(n).pointerEvents),'none');
+   await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
+   assert.equal(await category.getAttribute('aria-expanded'),'false');assert.equal(reads.length,1);
+   await category.click();await page.locator('#admin-audit-dropdown-0 [role="option"]').filter({hasText:/^Calendar$/}).click();
+   await operation.click();await page.locator('#admin-audit-dropdown-1 [role="option"]').filter({hasText:/^Calendar advancement$/}).click();
+   await root.locator('[data-audit-apply]').click();
+   await page.waitForFunction(()=>!document.querySelector('[data-audit-apply]').disabled);
+   assert.equal(reads.at(-1),'category=calendar&operation=advance-admin-calendar-v1');
+   const beforeRefresh=await geometry();hold=true;gate=new Promise(resolve=>{release=resolve});
+   await root.locator('[data-audit-refresh]').click();
+   await root.locator('.inspection-skeleton').first().waitFor();
+   assert.equal(await root.locator('.inspection-skeleton').count(),10);
+   assert.deepEqual(await geometry(),beforeRefresh,'Refresh must preserve table and pagination geometry');
+   hold=false;release();
+   await page.waitForFunction(()=>!document.querySelector('[data-audit-apply]').disabled);
+   assert.deepEqual(await geometry(),beforeRefresh);
+   assert.equal(reads.at(-1),'category=calendar&operation=advance-admin-calendar-v1');
+   // WebKit may append a layout-generated newline to a block inside a table cell.
+   assert.equal((await root.locator('[data-audit-rows] tr').first().locator('td:nth-child(3)').innerText()).trim(),'Calendar advancement');
+   assert.equal(await root.locator('[data-audit-rows] [title]').count(),0);
+   const playerLink=root.locator('.audit-player-link');assert.equal(await playerLink.count(),1);assert.equal(await playerLink.innerText(),'Luca Rossi');assert.equal(await playerLink.getAttribute('href'),'/players/59001');
+   assert.equal(await playerLink.evaluate(a=>getComputedStyle(a).display),'inline');
+   assert.equal(await playerLink.evaluate(a=>a.getBoundingClientRect().width<a.closest('td').getBoundingClientRect().width),true);
+   await root.locator('[data-audit-rows] tr').first().locator('td:nth-child(3)').click();
+   assert.equal(await root.locator('[data-audit-dialog]').isVisible(),false);
+   await root.locator('[data-audit-id]').first().click();await root.locator('[data-audit-dialog]').waitFor();
+   assert.equal(await root.locator('[data-audit-full-id]').innerText(),'audit-row-001');
+   await root.locator('[data-audit-close]').click();
+   assert.equal(await root.locator('[data-audit-dialog]').isVisible(),false);
+   await root.locator('[name="id"]').fill('unapplied-id');
+   await root.locator('[data-audit-reset]').click();
+   await page.waitForFunction(()=>!document.querySelector('[data-audit-apply]').disabled);
+   assert.equal(reads.at(-1),'');assert.equal(new URL(page.url()).search,'');
+   for(const name of ['category','operation','from','to','id'])assert.equal(await root.locator('[name="'+name+'"]').inputValue(),'');
+   assert.equal(await root.locator('[data-audit-page]').innerText(),'Page 1 of 1');
+   const localePairs=[['it','it-IT'],['de','de-DE'],['es','es-ES'],['fr','fr-FR'],['en','en-GB']];
+   for(const [language,locale] of localePairs){
+    await page.evaluate(value=>{document.documentElement.lang=value},language);
+    const expected=await page.evaluate(l=>new Intl.DateTimeFormat(l,{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(1770000000*1000)),locale);
+    assert.equal(await root.locator('[data-audit-rows] tr').first().locator('td:first-child span').first().innerText(),expected);
+   }
+   denied=true;await root.locator('[data-audit-refresh]').click();
+   await page.locator('#app-admin[data-admin-access="denied"] [data-admin-audit][aria-busy="false"]').waitFor({state:'attached'});
+   assert.equal(await root.locator('[data-audit-id]').count(),0);
+   assert.equal(await category.isDisabled(),true);
+   assert.deepEqual(errors,[]);checks++;
+  }finally{release();await context.close()}
+ }
+ timing.mark('audit-controls-complete');
  timing.mark('cases-complete');
   console.log('Dedicated Admin page browser contracts PASS: '+checks+' cases');
 }finally{

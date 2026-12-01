@@ -2,12 +2,11 @@
 export const historyWords={
  "en": {
   "contractHead": [
-   "Event",
    "Club",
+   "Seasons",
    "Duration",
    "Signed on"
   ],
-  "contractEvent": "Contract signed",
   "durationSingular": "season",
   "durationPlural": "seasons",
   "contractEmpty": "No signed contracts recorded yet.",
@@ -16,12 +15,11 @@ export const historyWords={
  },
  "de": {
   "contractHead": [
-   "Ereignis",
    "Verein",
+   "Saisons",
    "Laufzeit",
    "Unterzeichnet am"
   ],
-  "contractEvent": "Vertrag unterzeichnet",
   "durationSingular": "Saison",
   "durationPlural": "Saisons",
   "contractEmpty": "Noch keine unterzeichneten Verträge erfasst.",
@@ -30,12 +28,11 @@ export const historyWords={
  },
  "es": {
   "contractHead": [
-   "Evento",
    "Club",
+   "Temporadas",
    "Duración",
    "Fecha de firma"
   ],
-  "contractEvent": "Contrato firmado",
   "durationSingular": "temporada",
   "durationPlural": "temporadas",
   "contractEmpty": "Aún no hay contratos firmados registrados.",
@@ -44,12 +41,11 @@ export const historyWords={
  },
  "fr": {
   "contractHead": [
-   "Événement",
    "Club",
+   "Saisons",
    "Durée",
    "Date de signature"
   ],
-  "contractEvent": "Contrat signé",
   "durationSingular": "saison",
   "durationPlural": "saisons",
   "contractEmpty": "Aucun contrat signé enregistré à ce jour.",
@@ -58,12 +54,11 @@ export const historyWords={
  },
  "it": {
   "contractHead": [
-   "Evento",
    "Club",
+   "Stagioni",
    "Durata",
    "Data della firma"
   ],
-  "contractEvent": "Contratto firmato",
   "durationSingular": "stagione",
   "durationPlural": "stagioni",
   "contractEmpty": "Nessun contratto firmato registrato.",
@@ -88,8 +83,14 @@ export function projectPlayerSignedContracts(payload){
    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(record.signedAt)||
    !Number.isFinite(signed.getTime())||signed.toISOString()!==record.signedAt)
    throw TypeError('Invalid signed contract event');
+  // A pre-upgrade Worker may omit both additive fields. Never guess a season from the signature.
+  const legacy=record.startSeason===undefined&&record.expirySeason===undefined;
+  if(!legacy&&(!Number.isSafeInteger(record.startSeason)||record.startSeason<1||
+   !Number.isSafeInteger(record.expirySeason)||record.expirySeason-record.startSeason+1!==record.durationSeasons))
+   throw TypeError('Invalid signed contract seasons');
   seen.add(record.id);
-  return {id:record.id,clubKey:record.clubKey,durationSeasons:record.durationSeasons,signedAt:record.signedAt};
+  return {id:record.id,clubKey:record.clubKey,startSeason:legacy?null:record.startSeason,
+   expirySeason:legacy?null:record.expirySeason,durationSeasons:record.durationSeasons,signedAt:record.signedAt};
  }).sort((a,b)=>b.signedAt.localeCompare(a.signedAt)||b.id-a.id);
  return {status:payload.status,contracts};
 }
@@ -107,6 +108,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   const match=clubPattern.exec(key);
   if(!match)return el('span',key);
   const link=el('a',clubName?.(key)||key,'app-player-history-link');
+  link.title=link.textContent;
   link.href='/clubs/'+match[1].toLowerCase()+'/'+Number(match[2])+'/overview';
   return link;
  }
@@ -124,8 +126,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   const output=[];
   for(const contract of model.contracts){
    const row=el('tr','','app-player-history-row');
-   const event=el('th',w.contractEvent,'app-player-contracts-event');event.scope='row';
-   const club=el('td'),identity=el('span','','app-player-history-identity');
+   const club=el('th'),identity=el('span','','app-player-history-identity');club.scope='row';
    const crest=el('span','','app-player-history-crest app-world-club-crest-placeholder');
    crest.setAttribute('aria-hidden','true');
    const match=clubPattern.exec(contract.clubKey),asset=clubCrest?.(contract.clubKey);
@@ -135,11 +136,13 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
     img.addEventListener('error',()=>img.remove(),{once:true});crest.append(img);
    }
    identity.append(crest,clubLink(contract.clubKey));club.append(identity);
+   const range=contract.startSeason===null?'—':'S'+contract.startSeason+(contract.startSeason===contract.expirySeason?'':' → S'+contract.expirySeason);
+   const seasons=el('td',range,'app-player-contracts-season');
    const duration=el('td',String(contract.durationSeasons)+' '+(contract.durationSeasons===1?w.durationSingular:w.durationPlural));
    const date=el('td','','app-player-contracts-date'),time=el('time',
     new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(contract.signedAt)));
    time.dateTime=contract.signedAt;date.append(time);
-   row.append(event,club,duration,date);output.push(row);
+   row.append(club,seasons,duration,date);output.push(row);
   }
   rows.replaceChildren(...output);note.textContent='';note.hidden=true;
  }

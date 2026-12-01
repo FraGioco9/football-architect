@@ -429,7 +429,8 @@
    if(isPlayers)root.hidden=!(base&&writer);
    if(!isPlayers){
     root.querySelectorAll('[data-admin-panel="players"],[data-admin-panel="licenses"]').forEach(item=>{item.hidden=!writer});
-    root.querySelectorAll('[data-admin-panel="reset"],[data-admin-panel="economy"]').forEach(item=>{item.hidden=!base||grants[item.dataset.adminPanel]!==true||(item.dataset.adminPanel==='reset'&&!writer)});
+    root.querySelectorAll('[data-admin-panel="matches"]').forEach(item=>{item.hidden=!base});
+    root.querySelectorAll('[data-admin-panel="reset"],[data-admin-panel="economy"],[data-admin-panel="monitoring"],[data-admin-panel="audit"]').forEach(item=>{item.hidden=!base||grants[item.dataset.adminPanel]!==true||(item.dataset.adminPanel==='reset'&&!writer)});
    }
    host.hidden=!(base&&(!isPlayers||writer));
    host.dataset.adminAccess=host.hidden?'denied':'granted';
@@ -458,11 +459,12 @@
     if(perms==null){
      const response=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
      if(!response.ok){
-      if(current===ticket&&response.status===401){permissionCache?.write([]);rememberAnonymous(true);}
+      if(current===ticket&&response.status===401){permissionCache?.write([]);rememberAnonymous(true);win.faInboxNavigation?.clear();}
       throw Error('permissions');
      }
      const data=await response.json();
      if(current!==ticket)return;
+     win.faInboxNavigation?.accept(data);
      if(Array.isArray(data?.permissions))rememberAnonymous(false);
      perms=Array.isArray(data?.permissions)?data.permissions:[];
      permissionCache?.write(perms);

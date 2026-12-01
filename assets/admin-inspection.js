@@ -17,6 +17,7 @@ const el=q=>root.querySelector(q),all=q=>Array.from(root.querySelectorAll(q)),co
 let token=0,allowed=false,busy=false,summary=null,reconciliation=null,preview=null,statusKey='checking',evidenceExported=false;
 const pages={clubs:{data:null,history:[]},ledger:{data:null,history:[]}};
 let displayedWorld=null;
+const paydayControls=new Map();
 const paintSummary=()=>{status.dataset.inspectionState=statusKey||'world';status.textContent=statusKey?text(statusKey):displayedWorld?text('season')+' '+displayedWorld.seasonNumber+' · '+text('day')+' '+displayedWorld.day:'—';status.removeAttribute('data-inspection-copy')};
 const setStatus=k=>{statusKey=k;paintSummary()};
 const number=v=>v===null||v===undefined?'—':new Intl.NumberFormat(doc.documentElement.lang||'en').format(BigInt(v));
@@ -24,14 +25,14 @@ const number=v=>v===null||v===undefined?'—':new Intl.NumberFormat(doc.document
 const money=v=>v===null||v===undefined?'—':number(v)+' $ARC';
 const world=w=>{displayedWorld=w;paintSummary()};
 const setValue=(key,value)=>all('[data-inspection-value="'+key+'"]').forEach(n=>{n.textContent=value;n.title=value});
-const request=async(path,options={})=>{const res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});if(!res.ok){const e=Error('request');e.status=res.status;throw e}return res.json()};
+const request=async(path,options={})=>{const res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});if(!res.ok){if(res.status===401)window.faInboxNavigation?.clear();const e=Error('request');e.status=res.status;throw e}const data=await res.json();window.faInboxNavigation?.accept(data);return data};
 const economyRequest=async path=>{
  const data=await request(path+(path.includes('?')?'&':'?')+'denomination=arc2');
  if(data?.arcDenomination!=='arc-denomination-v2')throw Error('invalid_economy_denomination');
  return data;
 };
 const showAccess=(base,pageAccess)=>{host.dataset.adminAccess=pageAccess?'granted':'denied';host.hidden=!pageAccess;window.faAdminAccess=base;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}))};
-const sync=()=>{root.setAttribute('aria-busy',String(busy));all('[data-inspection-prev],[data-inspection-next]').forEach(n=>{if(busy)n.disabled=true});all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
+const sync=()=>{root.setAttribute('aria-busy',String(busy));paintPaydayControls();all('[data-inspection-prev],[data-inspection-next]').forEach(n=>{if(busy)n.disabled=true});all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
 function renderList(kind){
  const page=pages[kind],body=el('[data-inspection-list="'+kind+'"]');if(!body)return;
  const prev=el('[data-inspection-prev="'+kind+'"]'),next=el('[data-inspection-next="'+kind+'"]'),caption=el('[data-inspection-page="'+kind+'"]');
@@ -54,6 +55,35 @@ async function loadList(kind,direction=0){
  catch(e){if(current===token){state.data=null;state.history=oldHistory;renderList(kind);msg.textContent=text(e.status===409?'stale':e.status===403||e.status===401?'denied':'failed');if(e.status===403||e.status===401){allowed=false;clear();content.hidden=true;showAccess(e.status!==401,false);setStatus('denied')}}}
  finally{if(current===token){busy=false;sync();renderList(kind);const active=el('[data-inspection-tab][aria-selected="true"]')?.dataset.inspectionTab;if(active!==kind&&['clubs','ledger'].includes(active)&&!pages[active].data)void loadList(active)}}
 }
+function paintPaydayControls(){
+ const start=summary?.rewards?.rows?.[0]?.season;
+ const last=Math.max(1,(summary?.world?.seasonNumber??0)-1);
+ for(const {bar,prev,next,caption} of paydayControls.values()){
+  bar.hidden=last===1;
+  prev.textContent=text('previous');next.textContent=text('next');
+  caption.textContent=start?text('season')+' '+start+' – '+(start+1):'—';
+  prev.disabled=busy||!allowed||!start||start<=1;
+  next.disabled=busy||!allowed||!start||start>=last;
+ }
+}
+async function loadPaydayWindow(direction){
+ if(!allowed||busy||!summary)return;
+ const start=summary.rewards?.rows?.[0]?.season,last=Math.max(1,summary.world.seasonNumber-1);
+ if(!Number.isSafeInteger(start))return;
+ const target=Math.min(last,Math.max(1,start+direction*2));
+ if(target===start)return;
+ const current=++token;busy=true;sync();paintPaydayControls();
+ try{
+  const fresh=await economyRequest('/api/admin/economy/summary?season='+target);
+  if(current!==token)return;
+  if(fresh.world.generation!==summary.world.generation||fresh.world.revision!==summary.world.revision)throw Object.assign(Error('stale'),{status:409});
+  summary=fresh;renderEconomy();setStatus('');
+ }catch(e){if(current===token){
+  if(e.status===401||e.status===403){allowed=false;clear();content.hidden=true;showAccess(e.status!==401,false);setStatus('denied')}
+  else setStatus(e.status===409?'stale':'failed');
+ }}
+ finally{if(current===token){busy=false;sync();paintPaydayControls()}}
+}
 function renderEconomy(){
  if(!summary)return;
  const account=k=>summary.accounts.find(a=>a.kind===k),reserve=account('PLATFORM_RESERVE'),clubs=account('CLUB_TREASURY'),wallet=account('USER_WALLET'),issuance=account('ISSUANCE_CONTROL');
@@ -65,12 +95,22 @@ function renderEconomy(){
  setValue('plannedFreeReserve',money(summary.genesis?.plannedFreeReserveArc));setValue('reserveBalance',money(reserve?.balanceArc));
  setValue('reserveHeld',money(reserve?.heldArc));setValue('reserveAvailable',money(reserve?.availableArc));
  setValue('domainReconciliation',reconciliation?.domainStatus?text(reconciliation.domainStatus):'—');
- for(const kind of ['rewards','payroll'])for(const row of summary[kind]?.rows||[]){
-  for(const [key,value] of Object.entries(row)){
-   if(key==='season'||key==='day')continue;
-   setValue(kind+'-'+row.season+'-'+row.day+'-'+key,key==='status'?text(value):key.endsWith('Clubs')?value==null?'—':number(value)+' / 320':money(value));
+ for(const kind of ['rewards','payroll']){
+  const rows=summary[kind]?.rows||[];
+  const cells=all('.inspection-rehearsal-'+kind+' tbody tr');
+  for(let i=0;i<cells.length;i++){
+   const row=rows[i],slot=Math.floor(i/2)+1,day=i%2?56:28;
+   cells[i].cells[0].textContent=row?String(row.season):'—';
+   cells[i].cells[1].textContent=row?String(row.day):String(day);
+   for(const node of cells[i].querySelectorAll('[data-inspection-value]')){
+    const key=node.dataset.inspectionValue.slice((kind+'-'+slot+'-'+day+'-').length);
+    const value=row?.[key];
+    node.textContent=value==null?'—':key==='status'?text(value):key.endsWith('Clubs')?number(value)+' / 320':money(value);
+    node.title=node.textContent;
+   }
   }
  }
+ paintPaydayControls();
  setValue('clubCount',number(clubs?.count));setValue('walletCount',number(wallet?.count));setValue('held',money(clubs?.heldArc));setValue('available',money(clubs?.availableArc));setValue('transactions',number(summary.transactionCount));
  el('[data-inspection-reconciliation]').textContent=!reconciliation?'—':reconciliation.status==='uninitialized'?text('uninitialized'):text(reconciliation.report.ok?'integrityOK':'integrityError');
 }
@@ -85,7 +125,7 @@ function renderPreview(){
  if(button.disabled&&dialog.open)dialog.close();
  if(preview)world(preview.world);
 }
-function clear(){for(const page of Object.values(pages)){page.data=null;page.history=[];page.cursor=null}if(mode==='economy'){for(const kind of ['clubs','ledger']){renderList(kind);el('[data-inspection-list-status="'+kind+'"]').textContent=''}}summary=null;reconciliation=null;preview=null;evidenceExported=false;world(null);all('[data-inspection-value]').forEach(n=>{n.textContent='—';n.removeAttribute('title')});if(mode==='reset')renderPreview();else{el('[data-inspection-policy]').textContent='—';el('[data-inspection-reconciliation]').textContent='—'}}
+function clear(){for(const page of Object.values(pages)){page.data=null;page.history=[];page.cursor=null}if(mode==='economy'){for(const kind of ['clubs','ledger']){renderList(kind);el('[data-inspection-list-status="'+kind+'"]').textContent=''}}summary=null;reconciliation=null;preview=null;evidenceExported=false;world(null);paintPaydayControls();all('[data-inspection-value]').forEach(n=>{n.textContent='—';n.removeAttribute('title')});if(mode==='reset')renderPreview();else{el('[data-inspection-policy]').textContent='—';el('[data-inspection-reconciliation]').textContent='—'}}
 async function load(){
  const current=++token;let granted=false;busy=true;allowed=false;clear();sync();setStatus('checking');
  try{const permissions=await request('/api/player/permissions');if(current!==token)return;const p=permissions.permissions||[],base=p.includes('admin.access')&&p.includes('admin.world.read');if(!base){showAccess(false,false);content.hidden=true;setStatus('denied');return}
@@ -125,6 +165,18 @@ async function confirmSportingReset(){
 }
 el('[data-inspection-copy="confirm"]')?.addEventListener('click',()=>void confirmSportingReset());
 for(const kind of ['clubs','ledger']){el('[data-inspection-prev="'+kind+'"]')?.addEventListener('click',()=>void loadList(kind,-1));el('[data-inspection-next="'+kind+'"]')?.addEventListener('click',()=>void loadList(kind,1))}
+// The generated four-row tables remain fixed; reuse their slots for each
+// bounded window. Mount existing-style paging controls before loading data.
+if(mode==='economy')for(const kind of ['rewards','payroll']){
+ const table=el('.inspection-rehearsal-'+kind);if(!table)continue;
+ const bar=doc.createElement('div');bar.className='app-players-pagination inspection-pagination';bar.hidden=true;
+ const prev=doc.createElement('button'),next=doc.createElement('button'),caption=doc.createElement('span');
+ for(const b of [prev,next]){b.type='button';b.className='app-players-page-button';b.disabled=true;}
+ prev.textContent=text('previous');next.textContent=text('next');
+ caption.className='app-players-page-count';caption.setAttribute('aria-live','polite');caption.textContent='—';
+ bar.append(prev,caption,next);table.after(bar);paydayControls.set(kind,{bar,prev,next,caption});
+ prev.addEventListener('click',()=>void loadPaydayWindow(-1));next.addEventListener('click',()=>void loadPaydayWindow(1));
+}
 const tabs=all('[data-inspection-tab]');function activate(tab){for(const b of tabs){const selected=b===tab;b.setAttribute('aria-selected',String(selected));b.classList.toggle('is-active',selected);b.tabIndex=selected?0:-1;doc.getElementById(b.getAttribute('aria-controls')).hidden=!selected}const kind=tab.dataset.inspectionTab;if(allowed&&!busy&&['clubs','ledger'].includes(kind)&&!pages[kind].data)void loadList(kind)}
 tabs.forEach((b,i)=>{b.addEventListener('click',()=>activate(b));b.addEventListener('keydown',e=>{const target=e.key==='ArrowRight'?tabs[(i+1)%tabs.length]:e.key==='ArrowLeft'?tabs[(i+tabs.length-1)%tabs.length]:e.key==='Home'?tabs[0]:e.key==='End'?tabs[tabs.length-1]:null;if(target){e.preventDefault();activate(target);target.focus()}})});
 all('[data-inspection-scope]').forEach(n=>n.addEventListener('change',()=>{preview=null;evidenceExported=false;renderPreview();sync()}));el('[data-inspection-preview]')?.addEventListener('click',()=>void runPreview());el('[data-inspection-refresh]').addEventListener('click',()=>void load());

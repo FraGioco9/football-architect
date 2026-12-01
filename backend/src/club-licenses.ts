@@ -5,6 +5,8 @@ import type {Database} from './database.ts';
 import type {AdminSession} from './auth.ts';
 import {abortUnless,sessionGuard} from './command-guards.ts';
 
+import {licenseInboxStatements} from './inbox.ts';
+
 const canonical=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c.primaryName] as const));
 if(canonical.size!==320)throw Error('Invalid canonical club catalogue');
 const catalogue=Object.freeze([...canonical].map(([clubKey,name])=>({clubKey,name}))
@@ -105,10 +107,11 @@ export async function changeClubLicense(db:Database,session:AdminSession,input:u
   'ON CONFLICT(club_key) DO UPDATE SET account_id=excluded.account_id,'+
   'version=club_license_state.version+1,updated_at=excluded.updated_at,updated_by=excluded.updated_by'
  ).bind(c.clubKey,c.accountId,c.expectedVersion+1,now,session.unified!.playerId);
+ const eventId=crypto.randomUUID();
  const receipt=db.prepare(
   'INSERT INTO club_license_events(id,club_key,action,previous_account_id,account_id,operator_account_id,'+
   'previous_version,version,occurred_at) VALUES(?,?,?,?,?,?,?,?,?)'
- ).bind(crypto.randomUUID(),c.clubKey,action,old,c.accountId,session.unified!.playerId,
+ ).bind(eventId,c.clubKey,action,old,c.accountId,session.unified!.playerId,
   c.expectedVersion,c.expectedVersion+1,now);
  try{
   await schema(()=>db.batch([
@@ -116,7 +119,7 @@ export async function changeClubLicense(db:Database,session:AdminSession,input:u
    abortUnless(db,expected,expectedArgs),
    ...(c.accountId===null?[]:[abortUnless(db,
     "SELECT 1 FROM player_accounts WHERE id=? AND status='active' AND email_verified_at IS NOT NULL",[c.accountId])]),
-   mutation,receipt
+   mutation,receipt,...licenseInboxStatements(db,{id:eventId,clubKey:c.clubKey,oldAccountId:old,newAccountId:c.accountId,now})
   ]));
  }catch{
   const fresh=await current(db,c.clubKey);

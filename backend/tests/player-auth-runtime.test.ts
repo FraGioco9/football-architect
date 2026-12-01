@@ -96,7 +96,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   const signed=await login(),token=cookie(signed).split('=')[1],csrf=(await signed.json() as any).csrfToken;
   expect((await request('/api/player/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
   const empty=await request('/api/player/permissions',undefined,{Cookie:'fa_player_local='+token});
-  expect(await empty.json()).toEqual({permissions:[]});
+  expect(await empty.json()).toEqual({permissions:[],inboxUnreadCount:0});
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.read')).rejects.toMatchObject({status:403});
   await db.prepare('INSERT INTO account_permissions(account_id,permission,granted_at) VALUES (?,?,?)').bind('player-1','admin.access',Math.floor(Date.now()/1000)).run();
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.read')).rejects.toMatchObject({status:403});
@@ -182,7 +182,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   await db.prepare('INSERT INTO account_permissions(account_id,permission,granted_at) VALUES(?,?,?)')
    .bind('player-1','admin.world.read',Math.floor(Date.now()/1000)).run();
   expect((await request('/api/player/permissions',undefined,{Cookie:otherCookie})).status).toBe(200);
-  expect(await (await request('/api/player/permissions',undefined,{Cookie:otherCookie})).json()).toEqual({permissions:[]});
+  expect(await (await request('/api/player/permissions',undefined,{Cookie:otherCookie})).json()).toEqual({permissions:[],inboxUnreadCount:0});
   expect((await request('/api/player/admin/world',undefined,{Cookie:otherCookie})).status).toBe(403);
   const forbidden=await request('/api/player/account/revoke-other-sessions',{}, {Cookie:otherCookie,'X-CSRF-Token':primaryCsrf});
   expect(forbidden.status).toBe(403);

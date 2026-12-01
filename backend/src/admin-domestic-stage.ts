@@ -18,7 +18,7 @@ export async function stageDomesticCalendar(db:Database,session:AdminSession,inp
  const existing=await replay(db,session,cmd,key,hash,now);if(existing)return existing;
  const world=await readWorld(db);
  if(world.generation!==cmd.expectedGeneration||world.revision!==cmd.expectedRevision)throw new ApiError(409,'stale_world');
- if(![1,2].includes(world.seasonNumber)||world.phase!=='active'||world.day>=13||world.revision===Number.MAX_SAFE_INTEGER)throw new ApiError(409,'calendar_event_prerequisites');
+ if((world.seasonNumber<1||world.seasonNumber>1000000000)||world.phase!=='active'||world.day>=13||world.revision===Number.MAX_SAFE_INTEGER)throw new ApiError(409,'calendar_event_prerequisites');
  const rows=(await db.prepare('SELECT * FROM season_admin_events WHERE season_number=? ORDER BY scheduled_day,event_order').bind(world.seasonNumber).all<Row>()).results;
  const events=rows.map(r=>({id:r.event_id,kind:r.kind,scope:r.scope,day:r.scheduled_day,order:r.event_order,status:r.status}));
  const due=dueAdministrativeMilestones(events,world.day);

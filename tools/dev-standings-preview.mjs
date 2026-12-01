@@ -102,6 +102,7 @@ const MATCH_ENGINE_LAB = Object.freeze({
   '/__fa_match_engine__/player-movement.mjs': 'match-engine/src/player-movement.mjs',
   '/__fa_match_engine__/individual-kinematics.mjs': 'match-engine/src/individual-kinematics.mjs',
   '/__fa_match_engine__/solo-carry-phases.mjs': 'match-engine/src/solo-carry-phases.mjs',
+  '/__fa_match_engine__/running-capacity.mjs': 'match-engine/src/running-capacity.mjs',
   '/__fa_match_engine__/solo-carry-attribute-calibration.mjs': 'match-engine/src/solo-carry-attribute-calibration.mjs',
   '/__fa_match_engine__/native-shoe-body-handoff.mjs': 'match-engine/src/native-shoe-body-handoff.mjs',
   '/__fa_match_engine__/secondary-press-support-m20.mjs': 'match-engine/src/secondary-press-support-m20.mjs',
@@ -197,7 +198,7 @@ function rewriteLocalAppShellLinks(body,enabled){
     '";document.documentElement.dataset.faDevSiteOrigin="'+siteOrigin+'"</script>';
   return Buffer.from(body.toString("utf8").replace("</head>",config+"\n</head>")
     .replace(/(\bhref=")([^"#]+)(")/g,(all,prefix,href,quote)=>{
-      if(/^\/(?:account|profile|dashboard|calendar|settings|admin|competitions|players|clubs|matches|history)(?:[/?#]|$)/.test(href))
+      if(/^\/(?:account|profile|dashboard|calendar|settings|admin|competitions|players|clubs|matches|history|inbox)(?:[/?#]|$)/.test(href))
         return prefix+appOrigin+href+quote;
       if(href==="/"||/^\/guide(?:[/?#]|$)/.test(href))
         return prefix+siteOrigin+(href==="/"? "":href)+quote;
@@ -362,6 +363,10 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         const query=req.url.includes("?")?req.url.slice(req.url.indexOf("?")):"";
         res.writeHead(308,{"Location":viewSlash.canonical+query,"Cache-Control":"no-store"});
         res.end();return;
+      }
+      if(raw==='/inbox/'||raw==='/inbox/index.html'){
+        const query=req.url.includes('?')?req.url.slice(req.url.indexOf('?')):'';
+        res.writeHead(308,{Location:'/inbox'+query,'Cache-Control':'private, no-store'});res.end();return;
       }
       if(raw==='/404.html')return respondMissingDocument(req,res,root,raw,{devPreview,sharedBackend,subdomains,remote:req.socket.remoteAddress});
       const virtual = VIRTUAL[raw];

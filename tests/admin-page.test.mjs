@@ -45,7 +45,7 @@ test('Admin removes Details and retains inline protected reset with a next-day p
 
 
 test('Admin directory and child pages have isolated, protected markup',async()=>{
- for(const id of ['admin','admin/calendar','admin/players','admin/contracts','admin/licenses','admin/rewards','admin/economy','admin/reset']){
+ for(const id of ['admin','admin/calendar','admin/players','admin/contracts','admin/licenses','admin/rewards','admin/economy','admin/reset','admin/monitoring','admin/matches','admin/audit']){
   const path='/'+id,file=id+'/index.html';
   assert.equal(parseRoute(path)?.canonical,path);
   assert.equal(buildRoute({kind:'page',id}),path);
@@ -53,16 +53,16 @@ test('Admin directory and child pages have isolated, protected markup',async()=>
   assert.ok(isAllowlistedPublicPath(file),file);
   assert.ok(planPublicFiles().includes(file));
   const initial=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-  if(id==='admin/contracts'||id==='admin/rewards'||id==='admin/economy'||id==='admin/reset'){
+  if(id==='admin/contracts'||id==='admin/rewards'||id==='admin/economy'||id==='admin/reset'||id==='admin/monitoring'||id==='admin/matches'||id==='admin/audit'){
    assert.match(initial,/<section\b[^>]*id="app-admin"[^>]*data-admin-access="pending"/);
    assert.doesNotMatch(initial,/<section\b[^>]*id="app-admin"[^>]*\bhidden/);
   }else assert.match(initial,/<section\b[^>]*id="app-admin"[^>]*\bhidden/);
  }
  const home=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');
  assert.match(home,/data-admin-directory/);
- assert.equal((home.match(/class="app-panel admin-directory-card"/g)||[]).length,7,'Seven separate Admin boxes');
- assert.equal((home.match(/<p data-(?:admin-directory-copy|inspection-copy|app-i18n)="[^"]+Description">[^<]+<\/p>/g)||[]).length,7,'Each directory card retains its localized description');
- assert.equal((home.match(/class="app-link app-link-primary"/g)||[]).length,7,'Each Admin box has a clear navigation button');
+ assert.equal((home.match(/class="app-panel admin-directory-card"/g)||[]).length,10,'Ten separate Admin boxes');
+ assert.equal((home.match(/<p data-(?:admin-directory-copy|inspection-copy|monitoring-copy|admin-matches-copy|app-i18n|audit-copy)="(?:[^"]+Description|description)">[^<]+<\/p>/g)||[]).length,10,'Each directory card retains its localized description');
+ assert.equal((home.match(/class="app-link app-link-primary"/g)||[]).length,10,'Each Admin box has a clear navigation button');
  assert.match(home,/href="\/admin\/calendar"/);
  assert.match(home,/href="\/admin\/players"/);
  assert.match(home,/href="\/admin\/contracts"/);
@@ -276,3 +276,52 @@ test('Admin captions are inert and section gaps use site spacing',async()=>{
 test('Inspection routes reuse the canonical Admin shell and expose no execute controls',async()=>{const {renderAdminReset,renderAdminEconomy}=await import('../tools/render-admin-inspection.mjs');const reset=readFileSync(new URL('../admin/reset/index.html',import.meta.url),'utf8'),economy=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');assert.ok(reset.includes(renderAdminReset()));assert.ok(economy.includes(renderAdminEconomy()));assert.match(reset,/<table class="inspection-preview-table">/);assert.equal((reset.match(/data-inspection-count="/g)||[]).length,4);assert.doesNotMatch(reset,/app-players-table-scroll inspection-table/);for(const page of [reset,economy]){assert.match(page,/<p class="inspection-summary-label" data-inspection-summary data-inspection-state="checking" role="status"/);assert.equal((page.match(/data-inspection-summary/g)||[]).length,1);}assert.equal((reset.match(/data-inspection-scope disabled/g)||[]).length,4);assert.equal((economy.match(/data-inspection-tab="/g)||[]).length,6);assert.match(reset,/data-inspection-copy="confirm" disabled/);assert.doesNotMatch(reset,/data-admin-reset-confirm/);});
 
 test('Economy shares site cards, active tabs, tables and pagination without redundant headings',()=>{const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');assert.match(page,/app-competition-stat-card app-competition-stat-card--compact inspection-metric/);assert.match(page,/app-competition-tab is-active" role="tab" id="inspection-tab-overview"/);assert.equal((page.match(/class="app-players-table" data-inspection-table/g)||[]).length,4);assert.equal((page.match(/class="app-players-pagination inspection-pagination"/g)||[]).length,2);assert.doesNotMatch(page,/<h2 data-inspection-copy="reconciliation"/);assert.match(page,/inspection-status-row/);});
+
+test('Monitoring uses the canonical protected shell and static geometry without write controls',async()=>{const {renderAdminMonitoring}=await import('../tools/render-admin-monitoring.mjs');const page=readFileSync(new URL('../admin/monitoring/index.html',import.meta.url),'utf8');assert.ok(page.includes(renderAdminMonitoring()));assert.match(page,/data-admin-monitoring aria-busy="true"/);assert.match(page,/data-monitoring-refresh/);assert.equal((page.match(/data-monitoring-value="/g)||[]).length,20);assert.doesNotMatch(page,/data-admin-contracts|data-inspection-preview|data-inspection-scope|<form/);});
+
+test('Admin Matches uses the canonical protected shell, fixed skeleton and read-only filters',async()=>{
+ const {renderAdminMatches}=await import('../tools/render-admin-matches.mjs');
+ const page=readFileSync(new URL('../admin/matches/index.html',import.meta.url),'utf8');
+ assert.ok(page.includes(renderAdminMatches()));assert.match(page,/data-admin-access="pending"/);
+ assert.equal((page.match(/class="inspection-skeleton admin-matches-placeholder"/g)||[]).length,10);
+ assert.match(page,/data-matches-filter="season"/);assert.match(page,/data-matches-filter="competition"/);assert.match(page,/data-matches-filter="status"/);
+ assert.match(page,/class="admin-licenses admin-licenses-fields admin-matches-filters"/);assert.match(page,/src="\/assets\/admin-licenses\.js" defer/);assert.match(page,/data-inspection-table/);assert.match(page,/data-matches-pagination/);assert.equal((page.match(/data-matches-dropdown-placeholder>/g)||[]).length,2);assert.equal((renderAdminMatches().match(/class="language-chevron" viewBox="0 0 20 20"/g)||[]).length,2);assert.match(page,/data-matches-filter="competition" hidden tabindex="-1" aria-hidden="true" disabled/);assert.match(page,/data-matches-filter="status" hidden tabindex="-1" aria-hidden="true" disabled/);assert.match(page,/data-matches-season-prev[^>]*><svg class="site-chevron site-chevron-left"/);assert.match(page,/data-matches-season-next[^>]*><svg class="site-chevron site-chevron-right"/);
+ assert.match(page,/data-matches-refresh/);assert.match(page,/data-matches-prev/);assert.match(page,/data-matches-next/);
+ assert.doesNotMatch(page,/data-admin-contracts|data-matches-(?:simulate|retry|delete|edit)/);
+ const home=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');assert.match(home,/data-admin-panel="matches" hidden/);
+});
+
+test('Audit uses generated protected skeleton, refresh and localized read-only controls',async()=>{
+ const {renderAdminAudit}=await import('../tools/render-admin-audit.mjs');
+ const page=readFileSync(new URL('../admin/audit/index.html',import.meta.url),'utf8');
+ assert.ok(page.includes(renderAdminAudit()));assert.match(page,/data-audit-refresh/);assert.match(page,/aria-sort="descending"/);
+ assert.equal((renderAdminAudit().match(/inspection-skeleton/g)||[]).length,10);
+ assert.doesNotMatch(renderAdminAudit(),/data-admin-reset-confirm|data-inspection-preview/);
+ assert.ok(planPublicFiles().includes('assets/admin-audit.js'));assert.ok(planPublicFiles().includes('assets/admin-audit.css'));
+});
+
+test('Audit reuses Admin dropdowns and non-activating captions',async()=>{
+ const {renderAdminAudit}=await import('../tools/render-admin-audit.mjs');const html=renderAdminAudit();
+ assert.equal((html.match(/class="admin-licenses-caption"/g)||[]).length,5);
+ assert.equal((html.match(/aria-labelledby="audit-[a-z]+-caption"/g)||[]).length,5);
+ assert.doesNotMatch(html,/<label\b/);assert.match(html,/app-players-table-scroll inspection-table audit-table/);
+ const page=readFileSync(new URL('../admin/audit/index.html',import.meta.url),'utf8');assert.match(page,/assets\/admin-licenses\.js/);assert.match(page,/assets\/admin-licenses\.css/);
+ const css=readFileSync(new URL('../assets/admin-audit.css',import.meta.url),'utf8');assert.match(css,/admin-licenses-caption\{[^}]*pointer-events:none/);
+});
+
+test('Audit has ten reserved rows, standard Players pagination and no redundant status copy',async()=>{
+ const {renderAdminAudit}=await import('../tools/render-admin-audit.mjs');const html=renderAdminAudit();
+ assert.match(html,/<nav class="app-players-pagination"/);assert.match(html,/data-audit-page aria-live="polite"><span class="app-skeleton-bar"/);
+ assert.equal((html.match(/inspection-skeleton/g)||[]).length,10);assert.doesNotMatch(html,/audit-note|inspection-summary-label/);assert.match(html,/data-audit-page-size="10"/);assert.equal((html.match(/audit-skeleton-time/g)||[]).length,10);
+ const js=readFileSync(new URL('../assets/admin-audit.js',import.meta.url),'utf8');assert.doesNotMatch(js,/cell\.title=|button\.title=/);
+});
+
+test('Audit reserves both dropdown chevrons in generated HTML and provides a read-only filter reset',async()=>{
+ const {renderAdminAudit}=await import('../tools/render-admin-audit.mjs');const html=renderAdminAudit();
+ assert.equal((html.match(/data-audit-dropdown-placeholder/g)||[]).length,2);
+ assert.equal((html.match(/class="language-chevron"/g)||[]).length,2);
+ assert.match(html,/type="button" data-audit-reset data-audit-copy="resetFilters" disabled/);
+ assert.equal((html.match(/<select[^>]+ hidden tabindex="-1" aria-hidden="true" disabled/g)||[]).length,2);
+ const css=readFileSync(new URL('../assets/admin-audit.css',import.meta.url),'utf8');
+ assert.ok(css.includes('.audit-table .audit-player-link{display:inline;'));
+});

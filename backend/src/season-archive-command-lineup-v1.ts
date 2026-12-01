@@ -25,7 +25,7 @@ export async function archiveSeasonLineupV1(
  const world=await readWorld(db);
  if(world.generation!==command.expectedGeneration||
   world.revision!==command.expectedRevision)throw new ApiError(409,'stale_world');
- if(world.phase!=='active'||world.day!==56||![1,2].includes(world.seasonNumber)||
+ if(world.phase!=='active'||world.day!==56||(world.seasonNumber<1||world.seasonNumber>1000000000)||
   world.revision===Number.MAX_SAFE_INTEGER)
   throw new ApiError(409,'archive_prerequisites');
  const rewardGuards=await preparePayrollCalendarGuards(db,world,56);

@@ -41,12 +41,12 @@
       "permanent": true
     },
     {
-      "source": "/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset)/",
+      "source": "/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|monitoring|matches|audit)/",
       "destination": "/admin/:section",
       "permanent": true
     },
     {
-      "source": "/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset)/index.html",
+      "source": "/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|monitoring|matches|audit)/index.html",
       "destination": "/admin/:section",
       "permanent": true
     },
@@ -355,6 +355,16 @@
       "source": "/profile/:username([A-Za-z0-9_]{3,24})/",
       "destination": "/profile/:username",
       "permanent": true
+    },
+    {
+      "source": "/inbox/",
+      "destination": "/inbox",
+      "permanent": true
+    },
+    {
+      "source": "/inbox/index.html",
+      "destination": "/inbox",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -379,7 +389,7 @@
       "destination": "/:page/index.html"
     },
     {
-      "source": "/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset)",
+      "source": "/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|monitoring|matches|audit)",
       "destination": "/admin/:section/index.html"
     },
     {
@@ -409,6 +419,10 @@
     {
       "source": "/profile/:username([A-Za-z0-9_]{3,24})",
       "destination": "/profile/_shared/index.html"
+    },
+    {
+      "source": "/inbox",
+      "destination": "/inbox/index.html"
     }
   ],
   "headers": [
@@ -482,6 +496,27 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=60, s-maxage=60, must-revalidate"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    {
+      "source": "/inbox/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         },
         {
           "key": "X-Content-Type-Options",
