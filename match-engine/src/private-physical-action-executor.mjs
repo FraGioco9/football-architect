@@ -81,6 +81,25 @@ export function nativeOpenCarrySpacingAllowed({choice,lastCarry,lastActionTick,t
     lastCarry?.actorId!==choice.playerId||lastCarry.tick!==lastActionTick)return true;
  return tick-lastCarry.tick>=18;
 }
+// #900: decline ground passes directed through the centre of the still
+// contacting shoe. Use a conservative ball-radius core of the actual shoe,
+// never the actor's heading or attacking direction. This only declines an
+// existing impulse; a physically suitable backward pass remains possible.
+export function nativeGroundPassContactDirectionAllowed({choice,contact,ballPosition,ballRadiusM}={}){
+ if(choice?.action!=='pass'||choice.passTarget?.deliveryProfile==='lofted'||
+    contact?.nativePairedFeet===undefined)return true;
+ if(!hasExclusiveNativeShoeStart(contact,choice.playerId))return false;
+ const shoe=contact.nativePairedFeet[choice.playerId].exclusiveFootPosition;
+ const dx=choice.impulseNs?.x,dy=choice.impulseNs?.y;
+ if(![shoe?.x,shoe?.y,ballPosition?.x,ballPosition?.y,dx,dy,ballRadiusM].every(Number.isFinite)||
+    ballRadiusM<=0)return false;
+ const length=Math.hypot(dx,dy);
+ if(length<=1e-8)return false;
+ const x=shoe.x-ballPosition.x,y=shoe.y-ballPosition.y;
+ const ahead=(x*dx+y*dy)/length;
+ const cross=Math.abs(x*dy-y*dx)/length;
+ return ahead<=0||cross>=ballRadiusM;
+}
 export const PRIVATE_PHYSICAL_ACTION_EXECUTOR_VERSION=
  'me-action-foundation-real-shoe-impulse-v1';
 
@@ -488,7 +507,9 @@ export function createPrivatePhysicalActionExecutor({
   const fundamentalRejected=originalChoice!==null&&(!nativePhysicalActionAllowed(fundamentalMask,originalChoice)||!nativeSequenceDeliveryAllowed(aerialSequence,originalChoice));
   const carrySpacingRejected=contact.nativePairedFeet!==undefined&&!nativeFixedCarryResearch&&
    !nativeOpenCarrySpacingAllowed({choice:originalChoice,lastCarry:lastSharedCarry,lastActionTick,tick:nextTick});
-  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected?null:originalChoice;
+  const passContactDirectionRejected=!nativeGroundPassContactDirectionAllowed({
+   choice:originalChoice,contact,ballPosition:ballBody.translation(),ballRadiusM});
+  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected||passContactDirectionRejected?null:originalChoice;
   // The *existing* uniform policy and Rapier exclusive shoe START remain
   // the only action authority. Native phase calibration can adjust that
   // action's impulse or decline it, never generate an extra contact/action.
@@ -525,7 +546,8 @@ export function createPrivatePhysicalActionExecutor({
     deferOriginal?'m27-native-decision-defers-original-clearance':
     fundamentalRejected?'native-fundamental-not-permitted':restrictionRejected?(restriction.action==='pass'?'isolated-pass-one-original-ground-pass-only':
      restriction.action==='cross'?'isolated-cross-one-original-lofted-cross-only':'isolated-shot-one-original-shot-only'):
-    carrySpacingRejected?'native-open-carry-shared-spacing':nativeTune?.impulseNs===null?
+    carrySpacingRejected?'native-open-carry-shared-spacing':
+     passContactDirectionRejected?'native-ground-pass-ray-through-contact-shoe':nativeTune?.impulseNs===null?
      'native-shoe-contact-no-extra-ball-impulse-needed':
     (gates.firstFailedGate??'not-selected-after-input-gates')
   });

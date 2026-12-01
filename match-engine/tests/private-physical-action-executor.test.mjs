@@ -10,7 +10,34 @@ import {INITIAL_PLAYERS,PLAYER_VERSION,PLAYER_DT,createPlayerMovement} from '../
 import {footProxyTransform} from '../src/player-foot-contact.mjs';
 import {NATIVE_FUNDAMENTALS,createNativeFundamentalMask,nativeFundamentalAllowed,nativeLabFundamentalMask,nativeAerialSurfaceAllowed,createNativeDuelFundamentalMask,nativeDefensiveInterventionAllowed,nativePhysicalActionAllowed,nativeLabAerialSequence,nativeSequenceDeliveryAllowed,nativeSequenceAerialAllowed,nativeSequenceGroundMask,nativeKeeperSequenceDeliveryAllowed,nativeKeeperSequenceClaimAllowed,nativeKeeperSequenceInterrupted,selectNativeCrossProfile,nativeCrossTargetHeight,nativePendingDeliveryValid,nativeDeliveryFlight,nativeDeliveryGroundReceptionEligible} from '../src/native-fundamental-mask.mjs';
 import {selectDefensiveIntervention} from '../src/defensive-intervention-selection.mjs';
-import {createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
+import {createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,nativeGroundPassContactDirectionAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
+
+test('#900 native ground pass rejects a ray through the actual exclusive shoe, not backward passes in general',()=>{
+ // Real HOME 1 pass at tick 210: next tick's same-shoe normal impulse
+ // was 7.832287 Ns and reversed the requested ground delivery.
+ for(const sign of [1,-1]){
+  const id=sign===1?'away-4':'home-4';
+  const ballPosition={x:sign*47.76232,y:sign*2.26599,z:.10805};
+  const shoe={x:sign*47.58681869506836,y:sign*2.117241382598877,z:.09};
+  const pair={actorId:id,independentColliders:2,exclusivePhysicalStart:true,
+   started:['right'],active:['right'],exclusiveFootPosition:shoe};
+  const contact={started:[id],active:[id],nativePairedFeet:{[id]:pair}};
+  const choice={action:'pass',playerId:id,passTarget:{},impulseNs:{x:sign*-6.46325,y:sign*-4.57742,z:0}};
+  const input={choice,contact,ballPosition,ballRadiusM:.11};
+  const allowed=overrides=>nativeGroundPassContactDirectionAllowed({...input,...overrides});
+  assert.equal(allowed({}),false);
+  assert.equal(allowed({choice:{...choice,impulseNs:{x:sign*6.46325,y:sign*4.57742,z:0}}}),true);
+  const opposite={...pair,exclusiveFootPosition:{x:2*ballPosition.x-shoe.x,y:2*ballPosition.y-shoe.y,z:shoe.z}};
+  assert.equal(allowed({contact:{...contact,nativePairedFeet:{[id]:opposite}}}),true);
+  assert.equal(allowed({choice:{...choice,impulseNs:{x:sign*4.57742,y:sign*-6.46325,z:0}}}),true);
+  assert.equal(allowed({choice:{...choice,passTarget:{deliveryProfile:'lofted'}}}),true);
+  for(const action of ['carry','shot','cross','clearance'])assert.equal(allowed({choice:{...choice,action}}),true);
+  assert.equal(allowed({contact:{started:[id],active:[id]}}),true);
+  assert.equal(allowed({contact:{...contact,active:[]}}),false);
+  assert.equal(allowed({contact:{...contact,nativePairedFeet:{[id]:{...pair,exclusiveFootPosition:null}}}}),false);
+  assert.equal(allowed({choice:{...choice,impulseNs:{x:0,y:0,z:0}}}),false);
+ }
+});
 
 test('UME-05E isolated technical constraints filter the same native decision without creating actions',()=>{
  for(const [actor,receiver] of [['home-10','home-9'],['away-4','away-7'],['home-2','home-6']]){
