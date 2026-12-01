@@ -562,3 +562,35 @@ test('TABLE-SORT-STATE-02 cold hidden sort waits for its source and reuses both 
  assert.deepEqual(reads,[info,contracts]);
  assert.equal(controller.snapshot().source,'ready');
 });
+
+test('TABLE-SORT-STATE-02 source failures do not expose falsely sorted data and late source reads cannot overwrite another view',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ const js=read('assets/club-page.js');
+ const memory=js.slice(js.indexOf(' const rosterSortMemory=new Map();'),js.indexOf(' const rememberRosterOrder='));
+ const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
+ const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info&sort=currentSeasonalSalaryArc&order=desc',hash:''};
+ const pending=new Map(),reads=[];
+ const fetch=url=>{reads.push(url);return new Promise(resolve=>pending.set(url,resolve))};
+ const controller=new Function('selected','fetch','history','location','window','paintRoster','model',
+  'let rosterSnapshot={source:"loading"},refreshClubRoster; '+memory+match[0]+'; return {refresh:refreshClubRoster,snapshot:()=>rosterSnapshot,order:retainedRosterOrder};')
+  (selected,fetch,{replaceState(){}},location,{addEventListener(){}},()=>{},model);
+ const info='/api/clubs/IT-1/roster?denomination=arc2',contracts='/api/clubs/IT-1/roster/contracts?denomination=arc2';
+ const player={id:1,display_name:'Player',nationality:'ITA',primary_position:'CM',age:21};
+ const deliver=(url,players)=>pending.get(url)({ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:players.length,players})});
+ controller.refresh();
+ deliver(info,[player]);
+ pending.get(contracts)({ok:false,status:503});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(controller.snapshot().source,'unavailable');
+ assert.equal(controller.order(),null);
+ controller.refresh();
+ assert.deepEqual(reads,[info,contracts,contracts],'retry only the failed source');
+ location.search='?view=info&sort=age&order=asc';
+ controller.refresh(false);
+ assert.equal(controller.snapshot().source,'ready');
+ const ready=controller.snapshot();
+ deliver(contracts,[{...player,contract:{expiresSeason:2,currentSeasonalSalaryArc:100,representation:{kind:'ai',username:null}}}]);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(controller.snapshot(),ready,'offscreen source completion cannot repaint the current projection');
+ assert.equal(controller.order(),null);
+});
