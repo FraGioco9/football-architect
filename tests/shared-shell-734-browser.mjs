@@ -404,6 +404,18 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    assert.equal(await page.evaluate(()=>window.__profileSettings===document.getElementById('app-settings')),true);
    assert.equal(await page.locator('[data-user-profile]').count(),0);
    assert.equal(count(stage,'/api/player/account/career'),0);
+   // Global search must use the final canonical competition URL, including
+   // keyboard activation, without relying on a server redirect.
+   await page.locator('#app-search-trigger').click();
+   await page.locator('#app-search-input').fill('it-1');
+   const searchResult=page.locator('#app-search-results a.app-search-result').first();
+   await searchResult.waitFor({state:'visible'});
+   await page.waitForFunction(()=>new URL(document.querySelector('#app-search-results a.app-search-result').href,location.href).pathname==='/competitions/it-1/standings');
+   await page.locator('#app-search-input').press('Enter');
+   await assertPersistent('/competitions/it-1/standings');
+   assert.equal(await page.locator('#app-search-dialog').evaluate(node=>node.open),false);
+   await page.waitForFunction(()=>window.faCompetitionRoute?.get().view==='standings');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/dashboard');
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');
    observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub});
