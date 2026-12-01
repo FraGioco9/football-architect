@@ -4,11 +4,11 @@ import {validateSoloCarryAttributes,uniformSoloCarryAttributes,
  calibrateSoloCarryKinematics,calibrateNativeCarryRunning,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
 import {attackDirection,goalwardCarryUnit,nativeOpenCarryUnit,nativeCarryPursuitTarget,inNativeGroundShotRange} from './match-directions.mjs';
 import {planOpenCarryCycle} from './native-open-carry-cycle.mjs';
-import {referenceRunningCapacity} from './running-capacity.mjs';
+import {referenceRunningCapacity,historicalRunningCapacity} from './running-capacity.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
 const profiles=Object.freeze({
  control:Object.freeze({
-  label:'Control',...referenceRunningCapacity('slow'),
+  label:'Control',...historicalRunningCapacity('slow'),
   ballTargetOffsetM:-0.14,shoeFrequencyBaseHz:1.25,
   shoeFrequencySpeedHz:0.08,shoeForwardStrokeM:0.075
  }),
@@ -173,9 +173,10 @@ export function planNativeSprintRollingTorque({proposal,impulseNs,position,veloc
 
 export function nativeReferenceCarryKinematics(phase,playerAttributes=uniformSoloCarryAttributes(50),{historicalFixedCarry=false}={}){
  if(typeof historicalFixedCarry!=='boolean'||!SOLO_CARRY_PHASES.includes(phase))throw new TypeError('Unknown native Carry phase');
- const override=phase==='moderate'?{...referenceRunningCapacity('moderate'),ballTargetOffsetM:-0.30}:
-  phase==='sprint'?{...referenceRunningCapacity('sprint'),ballTargetOffsetM:-0.62}:null;
- const tuned=override===null?profiles[phase]:Object.freeze({...profiles[phase],...override});
+ const capacity=historicalFixedCarry?historicalRunningCapacity:referenceRunningCapacity;
+ const intensity=phase==='control'?'slow':phase;
+ const override={...capacity(intensity),ballTargetOffsetM:phase==='moderate'?-0.30:phase==='sprint'?-0.62:profiles.control.ballTargetOffsetM};
+ const tuned=Object.freeze({...profiles[phase],...override});
  const running=historicalFixedCarry?calibrateSoloCarryKinematics(tuned,playerAttributes):calibrateNativeCarryRunning(tuned,playerAttributes);
  return Object.freeze({...tuned,...running});
 }

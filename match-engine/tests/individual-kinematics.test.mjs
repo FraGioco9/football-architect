@@ -105,7 +105,7 @@ test('ME-628 M1 canonical 22-player runner deterministic with 0.98 m separation'
 });
 
 test('ME-886 LOC-01 reference running capacities are immutable and shared with current Carry',()=>{
- const expected=[[3,6,10],[4.7,9,11],[7,14,14]];
+ const expected=[[3,2.5,3.5],[4.7,3.5,4.5],[7,4.8,5.5]];
  assert.deepEqual(RUNNING_INTENSITIES,['slow','moderate','sprint']);
  for(let i=0;i<RUNNING_INTENSITIES.length;i++){
   const capacity=referenceRunningCapacity(RUNNING_INTENSITIES[i]);
@@ -192,11 +192,37 @@ test('ME-886 LOC-02A intensity transitions and direction changes preserve inerti
 test('ME-886 LOC-03 ordinary duty intensity selection leaves action-specific duties alone',async()=>{
  const {ordinaryOffBallRunningIntensity:pace}=await import('../src/running-capacity.mjs');
  for(const kind of ['support-run','cover-pass','press-ball']){
-  assert.equal(pace(kind,0),'slow');assert.equal(pace(kind,1.2),'slow');
-  assert.equal(pace(kind,1.21),kind==='press-ball'?'sprint':'moderate');
+  const jog=referenceRunningCapacity('slow');
+  const boundary=jog.maxSpeedMps**2/(2*jog.accelerationMps2)+jog.maxSpeedMps**2/(2*jog.brakingMps2);
+  assert.equal(pace(kind,0),'slow');assert.equal(pace(kind,boundary),'slow');
+  assert.equal(pace(kind,boundary+0.01),kind==='press-ball'?'sprint':'moderate');
   assert.equal(pace(kind,20),kind==='press-ball'?'sprint':'moderate');
  }
  for(const kind of ['carry-ball','approach-ball','goalkeeping','getting-up','shoulder-challenge','intercept-ball','block-shot','aerial-approach','hold-pass-target',undefined])
   assert.equal(pace(kind,20),null);
  for(const bad of [-1,NaN,Infinity,'3'])assert.throws(()=>pace('support-run',bad),TypeError);
+});
+
+test('ME-886 LOC-04 reference-50 sprint splits and stop envelope on real free mover',()=>{
+ const local=referenceRunningLimits('sprint',limits);
+ const target={x:45,y:0};
+ let p={x:0,y:0,vx:0,vy:0},at={};
+ for(let tick=1;tick<=600;tick++){
+  p=advanceFreePlayerKinematics(p,target,local);
+  if(at.cap===undefined&&p.vx>=local.maxSpeed-1e-8)at.cap=tick*local.dt;
+  for(const d of [5,10,20,30])if(at[d]===undefined&&p.x>=d)at[d]=tick*local.dt;
+ }
+ // Broad candidate engineering bounds, not asserted human population percentiles.
+ assert.ok(at.cap>=1.4&&at.cap<=1.6);
+ assert.ok(at[5]>=1.4&&at[5]<=1.55);
+ assert.ok(at[10]>=2.0&&at[10]<=2.3);
+ assert.ok(at[20]>=3.4&&at[20]<=3.8);
+ assert.ok(at[30]>=4.8&&at[30]<=5.3);
+ let q={x:0,y:0,vx:local.maxSpeed,vy:0},ticks=0;
+ while(q.vx!==0&&ticks<600){
+  q=advanceFreePlayerKinematics(q,{x:q.x,y:q.y},local);ticks++;
+ }
+ assert.equal(q.vx,0);
+ assert.ok(ticks*local.dt>=1.2&&ticks*local.dt<=1.4);
+ assert.ok(q.x>=4.2&&q.x<=4.6);
 });

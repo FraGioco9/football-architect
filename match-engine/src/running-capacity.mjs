@@ -1,11 +1,22 @@
 // #886 — shared reference-50 physical running capacities, independent of ball intent.
-// Values preserve the accepted current Carry baseline; no ME-07 calibration.
+// LOC-04: owner-authorized human-reference candidate, all attributes = 50.
+// This is an effective constant-rate approximation, not ME-07 attribute mapping.
 export const RUNNING_INTENSITIES=Object.freeze(['slow','moderate','sprint']);
 const RUNNING_REFERENCE=Object.freeze({
+ slow:Object.freeze({maxSpeedMps:3,accelerationMps2:2.5,brakingMps2:3.5}),
+ moderate:Object.freeze({maxSpeedMps:4.7,accelerationMps2:3.5,brakingMps2:4.5}),
+ sprint:Object.freeze({maxSpeedMps:7,accelerationMps2:4.8,brakingMps2:5.5})
+});
+// Frozen U-27 historical comparator, NOT an alternate live movement system.
+const HISTORICAL_RUNNING_REFERENCE=Object.freeze({
  slow:Object.freeze({maxSpeedMps:3,accelerationMps2:6,brakingMps2:10}),
  moderate:Object.freeze({maxSpeedMps:4.7,accelerationMps2:9,brakingMps2:11}),
  sprint:Object.freeze({maxSpeedMps:7,accelerationMps2:14,brakingMps2:14})
 });
+export function historicalRunningCapacity(intensity){
+ if(!Object.hasOwn(HISTORICAL_RUNNING_REFERENCE,intensity))throw new TypeError('Unknown historical running intensity');
+ return HISTORICAL_RUNNING_REFERENCE[intensity];
+}
 export function referenceRunningCapacity(intensity){
  if(!Object.hasOwn(RUNNING_REFERENCE,intensity))throw new TypeError('Unknown running intensity');
  return RUNNING_REFERENCE[intensity];

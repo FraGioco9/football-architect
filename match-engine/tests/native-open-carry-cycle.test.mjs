@@ -377,12 +377,16 @@ test('U-22 the same physical carry cycle receives the preceding verified action 
  }
 });
 
-test('U-22 shared running capacity depends on Speed and Dribbling without changing reference 50 or archived research',()=>{
+test('U-22 shared running capacity preserves frozen archived research; live reference-50 uses LOC-04',()=>{
  const base=uniformSoloCarryAttributes(50);
  for(const phase of ['control','moderate','sprint']){
   const live=(a)=>nativeReferenceCarryKinematics(phase,a);
   const archived=(a)=>nativeReferenceCarryKinematics(phase,a,{historicalFixedCarry:true});
-  assert.deepEqual(live(base),archived(base));
+  const archive50=archived(base),current=live(base);
+  assert.deepEqual([archive50.maxSpeedMps,archive50.accelerationMps2,archive50.brakingMps2],({control:[3,6,10],moderate:[4.7,9,11],sprint:[7,14,14]})[phase]);
+  assert.equal(current.maxSpeedMps,archive50.maxSpeedMps);
+  assert.ok(current.accelerationMps2<archive50.accelerationMps2&&current.brakingMps2<archive50.brakingMps2);
+  for(const key of Object.keys(archive50).filter(k=>!['accelerationMps2','brakingMps2'].includes(k)))assert.equal(current[key],archive50[key]);
   const slow=live({...base,speed:25}),fast=live({...base,speed:75});
   const low=live({...base,dribbling:25}),high=live({...base,dribbling:75});
   assert.ok(slow.maxSpeedMps<fast.maxSpeedMps&&slow.accelerationMps2<fast.accelerationMps2);
