@@ -1100,3 +1100,27 @@ test('#893 a slow incoming Brake must settle transverse momentum before striking
   assert.deepEqual(velocity,{x:dir*.25,y:0});
  }
 });
+
+test('#893 a slow incoming Brake shoe yields along the live ball ray instead of kicking into it',()=>{
+ for(const dir of [-1,1]){
+  const facingRad=dir===1?0:Math.PI;
+  const previous={x:dir*5,y:0,facingRad};
+  const desired={...previous,x:dir*5.055,y:dir*.02};
+  const ball={x:dir*5.45,y:0},velocity={x:-dir*.25,y:0};
+  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+  const args={previous,desired,ball,velocity,profile,radiusM:.11,forwardOffsetM:.22,strike:true};
+  const ordinary=boundOpenCarryShoeStep(args);
+  const receiving=boundOpenCarryShoeStep({...args,brake:true});
+  assert.ok(dir*(ordinary.x-previous.x)>0);
+  assert.ok(dir*(receiving.x-previous.x)<=-.15/60+1e-8,'cushion by yielding to the incoming roll');
+  assert.ok(Math.abs(receiving.y-previous.y)<=.35/60+1e-8);
+  assert.ok(Math.hypot(receiving.x-previous.x,receiving.y-previous.y)<=7/60);
+  assert.equal(receiving.facingRad,facingRad);
+  for(const changed of [{velocity:{x:dir*.25,y:0}},{velocity:{x:-dir*1.5,y:0}},
+    {ball:{x:dir*7,y:0}},{strike:false}]){
+   const input={...args,...changed};
+   assert.deepEqual(boundOpenCarryShoeStep({...input,brake:true}),boundOpenCarryShoeStep(input));
+  }
+  assert.deepEqual(velocity,{x:-dir*.25,y:0});
+ }
+});

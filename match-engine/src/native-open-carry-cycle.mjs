@@ -160,7 +160,7 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
 // radial frame. The support/withdrawing boot must not deliberately close
 // the gap; the selected strike boot may close at a bounded relative pace.
 // This limits only proposed shoe translation (not Rapier, ball or events).
-export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false}={}){
+export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false,brake=false}={}){
  const center=f=>({x:f.x+forwardOffsetM*Math.cos(f.facingRad),y:f.y+forwardOffsetM*Math.sin(f.facingRad)});
  const a=center(previous),z=center(desired),dx=ball.x-a.x,dy=ball.y-a.y,d=Math.hypot(dx,dy);
  if(d<1e-8)return desired;
@@ -169,11 +169,21 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  const radial=sx*ux+sy*uy,ballRadial=(velocity.x*ux+velocity.y*uy)/60;
  const envelope=radiusM+Math.hypot(profile.halfLengthM,profile.halfWidthM)+profile.roundingM;
  if(d-envelope>Math.hypot(sx,sy)+Math.hypot(velocity.x,velocity.y)/60+.025)return desired;
- const cap=Math.max(0,ballRadial+(strike?2/60:0));
- if(radial<=cap)return desired;
+ // An incoming Brake is a receiving motion, not a forward kick.
+ // Yield with the measured incoming sphere instead of driving the
+ // selected boot into it at the ordinary 2m/s closing allowance.
+ // Restrict only the near-contact kinematic target; the real solver,
+ // contact START and independent braking direction gate still decide.
+ const cushioning=brake&&strike&&ballRadial<0&&Math.hypot(velocity.x,velocity.y)<1;
+ const cap=cushioning?ballRadial*.60:Math.max(0,ballRadial+(strike?2/60:0));
+ const tangent=-sx*uy+sy*ux;
+ const tangentCap=cushioning?.35/60:Infinity;
+ if(radial<=cap&&Math.abs(tangent)<=tangentCap)return desired;
  // Project to a tangent/outgoing trajectory; unlike scaling a closing
  // vector to zero, this still allows a genuine lateral release step.
- sx-=(radial-cap)*ux;sy-=(radial-cap)*uy;
+ const safeRadial=Math.min(radial,cap);
+ const safeTangent=clamp(tangent,-tangentCap,tangentCap);
+ sx=safeRadial*ux-safeTangent*uy;sy=safeRadial*uy+safeTangent*ux;
  const c=Math.cos(desired.facingRad),s=Math.sin(desired.facingRad);
  const lateral=Math.abs(-sx*s+sy*c),length=Math.hypot(sx,sy);
  const q=Math.min(1,(7/60-1e-6)/Math.max(length,1e-9),(1.6/60)/Math.max(lateral,1e-9));
