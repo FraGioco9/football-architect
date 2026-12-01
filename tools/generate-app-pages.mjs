@@ -1,4 +1,4 @@
-import {PUBLIC_CURRENCY} from '../assets/arc-amount-format.mjs';
+import {PUBLIC_CURRENCY} from '../assets/cc-amount-format.mjs';
 import {augmentRewardsShell,stripRewardsAssets} from './render-rewards-shell.mjs';
 import {loadSeasonOnePreview} from './load-season-one-preview.mjs';
 import {bootstrapCompetitionTabs} from './competition-tab-preboot.mjs';

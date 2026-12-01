@@ -1,3 +1,4 @@
+import {CC_DENOMINATION} from './cc-denomination.mjs';
 /**
  * Transfers discovery V0 (#587).
  *
@@ -58,7 +59,7 @@ export function transfersPlayerLinks(id, clubKey = null) {
  * salaries, transfer prices, balances or marketplace actions.
  */
 export function projectTransfersDiscovery(response, {offset = 0, denomination} = {}) {
-  if(denomination!==undefined&&!['arc2','cc2'].includes(denomination)||denomination==='cc2'&&(response?.ccDenomination!=='cc-denomination-v2'||response?.arcDenomination!==undefined)||denomination==='arc2'&&(response?.arcDenomination!==ARC_DENOMINATION.version||response?.ccDenomination!==undefined)||denomination===undefined&&(response?.arcDenomination!==undefined||response?.ccDenomination!==undefined))throw new TypeError('invalid_transfers_denomination');
+  if(denomination!==undefined&&!['arc2','cc2'].includes(denomination)||denomination==='cc2'&&(response?.ccDenomination!==CC_DENOMINATION.version||response?.arcDenomination!==undefined)||denomination==='arc2'&&(response?.arcDenomination!==ARC_DENOMINATION.version||response?.ccDenomination!==undefined)||denomination===undefined&&(response?.arcDenomination!==undefined||response?.ccDenomination!==undefined))throw new TypeError('invalid_transfers_denomination');
   if (!validOffset(offset) || !response || !Array.isArray(response.players) ||
       !Number.isSafeInteger(response.count) || response.count < 0 ||
       !Number.isSafeInteger(response.page) || response.page !== offset / TRANSFERS_PLAYER_PAGE_SIZE + 1 ||
@@ -95,7 +96,7 @@ export function projectTransfersDiscovery(response, {offset = 0, denomination} =
   });
   return Object.freeze({
     phase: TRANSFERS_DISCOVERY_PHASE,
-    ...(denomination==='cc2'?{ccDenomination:'cc-denomination-v2'}:denomination==='arc2'?{arcDenomination:ARC_DENOMINATION.version}:{}),
+    ...(denomination==='cc2'?{ccDenomination:CC_DENOMINATION.version}:denomination==='arc2'?{arcDenomination:ARC_DENOMINATION.version}:{}),
     count: response.count,
     offset,
     page: response.page,

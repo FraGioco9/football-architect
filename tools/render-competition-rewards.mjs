@@ -1,6 +1,6 @@
-import {PUBLIC_CURRENCY} from '../assets/arc-amount-format.mjs';
+import {PUBLIC_CURRENCY} from '../assets/cc-amount-format.mjs';
 import {competitionRewards,REWARD_IDS,rewardTotals,placementReference,participationReference,CREDIT_MILESTONES,plannedRewardInstallments} from '../assets/competition-rewards.mjs';
-import {formatRewardBaseAmount} from '../assets/reward-arc-presentation.mjs';
+import {formatRewardBaseAmount} from '../assets/reward-cc-presentation.mjs';
 const label=(key,en)=>'<span data-app-i18n="'+key+'">'+en+'</span>';
 const amount=(v,avg=false)=>'<span data-reward-amount="'+v+'"'+(avg?' data-reward-average':'')+'>'+formatRewardBaseAmount(v,'en-GB',{average:avg})+'</span>';
 // Existing generated shells retain the canonical base amount in their data attribute.

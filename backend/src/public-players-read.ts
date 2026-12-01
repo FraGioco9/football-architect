@@ -9,7 +9,7 @@ import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {projectPublicFootballerDirectoryRecord,type InternalFootballer} from './footballer-public-projection.ts';
 import type {PublicPlayerFilters} from './public-players-filters.mjs';
 import {marketValueIndexVersion,marketValueIndexReadiness} from './player-market-value-index.ts';
-import {arcRangeToBase} from '../../assets/arc-denomination.mjs';
+import {ccRangeToBase} from '../../assets/cc-denomination.mjs';
 
 export const PUBLIC_PLAYER_PAGE_SIZE=50;
 const clubNames=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c.primaryName] as const));
@@ -117,7 +117,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
  if(valueSort||valueRange){
   const version=await marketValueIndexVersion();
   const rankedPredicates=['v.config_version=?',...predicates],rankedValues=[version,...values];
-  const bounds=(denomination==='arc2'||denomination==='cc2')?arcRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
+  const bounds=(denomination==='arc2'||denomination==='cc2')?ccRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
   if(bounds.min!==undefined){rankedPredicates.push('v.market_value_arc>=?');rankedValues.push(bounds.min);}
   if(bounds.max!==undefined){rankedPredicates.push('v.market_value_arc<=?');rankedValues.push(bounds.max);}
   const rankedWhere=' WHERE '+rankedPredicates.join(' AND ');

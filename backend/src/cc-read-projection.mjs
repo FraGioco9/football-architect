@@ -1,6 +1,7 @@
+import {CC_DENOMINATION} from '../../assets/cc-denomination.mjs';
 /** #891: temporary transition adapter. Accept ONLY the existing, already
  * scaled v2 read projection. Never scale or rewrite signed/stored evidence. */
-const version='cc-denomination-v2';
+const version=CC_DENOMINATION.version;
 export const CC_DETAIL_HEADERS=Object.freeze({'X-FA-CC-Denomination':version});
 function rename(row,pairs){
  const result={...row};

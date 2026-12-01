@@ -591,12 +591,12 @@ test('#776 canonical aggregate schedule matches per-competition installments and
 
 
 test('#830 Rewards presentation scales only completed base calculations and preserves canonical settlement',async()=>{
- const {rewardBaseToPublicArc,formatRewardBaseAmount}=await import('../assets/reward-arc-presentation.mjs');
+ const {rewardBaseToPublicCc,formatRewardBaseAmount}=await import('../assets/reward-cc-presentation.mjs');
  const {renderRewardCard,renderCompetitionRewards,renderAdminRewards,refreshRewardAmounts}=await import('../tools/render-competition-rewards.mjs');
  const {isAllowlistedPublicPath}=await import('../tools/publication-guard.mjs');
  assert.equal(rewardTotals().pool,2400000);
- assert.equal(rewardBaseToPublicArc(rewardTotals().pool),2400000000);
- assert.deepEqual(plannedRewardInstallments(rewardTotals()).map(x=>rewardBaseToPublicArc(x.total)),[676800000,1723200000]);
+ assert.equal(rewardBaseToPublicCc(rewardTotals().pool),2400000000);
+ assert.deepEqual(plannedRewardInstallments(rewardTotals()).map(x=>rewardBaseToPublicCc(x.total)),[676800000,1723200000]);
  for(const [locale,expected] of Object.entries({en:'2.4B',it:'2,4 mld',de:'2,4 Mrd.',es:'2,4 mil M',fr:'2,4 Md'}))assert.equal(formatRewardBaseAmount(2400000,locale),expected+' $CC');
  assert.equal(formatRewardBaseAmount(1723200,'en',{exact:true}),'1,723,200,000 $CC');
  assert.equal(formatRewardBaseAmount(133333.333,'en',{average:true,exact:true}),'≈ 133,333,000 $CC');
@@ -604,8 +604,8 @@ test('#830 Rewards presentation scales only completed base calculations and pres
  for(const invalid of [null,undefined,NaN,Infinity,-1,1.5,Number.MAX_SAFE_INTEGER])assert.equal(formatRewardBaseAmount(invalid),'—');
  for(const id of REWARD_IDS){
   const rule=competitionRewards(id),installments=plannedRewardInstallments(rule);
-  assert.equal(installments.reduce((n,x)=>n+rewardBaseToPublicArc(x.total),0),rewardBaseToPublicArc(rule.pool));
-  assert.equal([rule.participation,rule.points,rule.placement].reduce((n,x)=>n+rewardBaseToPublicArc(x),0),rewardBaseToPublicArc(rule.pool));
+  assert.equal(installments.reduce((n,x)=>n+rewardBaseToPublicCc(x.total),0),rewardBaseToPublicCc(rule.pool));
+  assert.equal([rule.participation,rule.points,rule.placement].reduce((n,x)=>n+rewardBaseToPublicCc(x),0),rewardBaseToPublicCc(rule.pool));
   const generated=readFileSync(new URL('../competitions/'+id.toLowerCase()+'/index.html',import.meta.url),'utf8');
   assert.equal(refreshRewardAmounts(generated),generated,id+' first paint parity');
   assert.equal(refreshRewardAmounts(renderCompetitionRewards(id)),renderCompetitionRewards(id));
@@ -621,8 +621,8 @@ test('#830 Rewards presentation scales only completed base calculations and pres
  assert.equal(refreshRewardAmounts(refreshRewardAmounts(original)),refreshRewardAmounts(original));
  for(const day of [28,56]){
   const plan=planRewardSettlement(rewardFixture(day));
-  assert.equal(plan.rows.reduce((n,row)=>n+rewardBaseToPublicArc(row.amountArc),0),rewardBaseToPublicArc(plan.totalArc));
+  assert.equal(plan.rows.reduce((n,row)=>n+rewardBaseToPublicCc(row.amountArc),0),rewardBaseToPublicCc(plan.totalArc));
   assert.equal(plan.rewardVersion,'draft-5');
  }
- for(const path of ['assets/arc-denomination.mjs','assets/arc-amount-format.mjs','assets/reward-arc-presentation.mjs'])assert.equal(isAllowlistedPublicPath(path),true,path);
+ for(const path of ['assets/cc-denomination.mjs','assets/cc-amount-format.mjs','assets/reward-cc-presentation.mjs'])assert.equal(isAllowlistedPublicPath(path),true,path);
 });

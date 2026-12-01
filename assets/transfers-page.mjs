@@ -1,5 +1,5 @@
 import './market-value-format.js';
-import {baseToArc,MAX_BASE_FOR_PUBLIC_ARC} from './arc-denomination.mjs';
+import {baseToCc,MAX_BASE_FOR_PUBLIC_CC} from './cc-denomination.mjs';
 import {TRANSFERS_PLAYER_PAGE_SIZE as PAGE_SIZE} from './transfers-discovery.mjs';
 import {transfersDiscoveryRequest,projectTransfersDiscovery} from './transfers-discovery.mjs';
 
@@ -65,7 +65,7 @@ if(root){
    if(versions.length)return '';
    // Legacy URLs were base-unit filters. Bounds beyond the public safe range
    // cannot match a representable converted value; keep the safe endpoint.
-   return String(Number(value)>MAX_BASE_FOR_PUBLIC_ARC?Number.MAX_SAFE_INTEGER:baseToArc(Number(value)));
+   return String(Number(value)>MAX_BASE_FOR_PUBLIC_CC?Number.MAX_SAFE_INTEGER:baseToCc(Number(value)));
   };
   const [valueMin,valueMax]=range(bound('valueMin'),bound('valueMax'));
   const sort=['market_value_arc','market_value_cc'].includes(params.get('sort'))?'market_value_cc':'';
