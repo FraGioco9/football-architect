@@ -181,3 +181,29 @@ test('TABLE-SORT-STATE-01 Admin preview changes projections without changing sor
  })()`);
  assert.equal(check,'overview:mental:age:asc:2');
 });
+
+test('#891 preview return navigation accepts only current sort keys, without ARC translation',()=>{
+ const source=read('assets/player-detail.js');
+ const context=source.match(/^ const context=\{[^\n]+\};$/m)?.[0];
+ const start=source.indexOf(' function previewReturnUrl(){'),end=source.indexOf('\n function countryNode(',start);
+ assert.ok(context&&start>=0&&end>start,'actual preview context and URL builder');
+ const navigate=runInNewContext(`(params)=>{
+  ${context}
+  const numeric=value=>typeof value==='string'&&/^[1-9][0-9]*$/.test(value)&&Number.isSafeInteger(Number(value));
+  const groups={technical:[]},attrKeys=['speed'];
+  ${source.slice(start,end)}
+  return previewReturnUrl();
+ }`,{URL,URLSearchParams,location:{origin:'https://fa.invalid'}});
+ for(const [key,expected] of [['market_value_cc','market_value_cc'],['age','age'],['speed','speed'],['market_value_arc',null],['unknown',null]]){
+  const params=new URLSearchParams({draftId:'fixture',returnView:'attributes',returnGroup:'technical',returnPage:'2',returnScroll:'50',returnSort:key,returnOrder:'desc'});
+  const target=new URL(navigate(params),'https://fa.invalid'),hash=new URLSearchParams(target.hash.slice(1));
+  assert.equal(target.pathname,'/admin/players/preview');
+  assert.equal(target.searchParams.get('draftId'),'fixture');
+  assert.equal(hash.get('view'),'attributes');
+  assert.equal(hash.get('group'),'technical');
+  assert.equal(hash.get('page'),'2');
+  assert.equal(hash.get('scroll'),'50');
+  assert.equal(hash.get('sort'),expected,key);
+  assert.equal(hash.get('order'),expected?'desc':null,key);
+ }
+});
