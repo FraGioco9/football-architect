@@ -2,6 +2,7 @@
 // Public generator uses integer 1..99; these four relevant source attributes
 // are all this isolated research LAB consumes. No synthetic overall rating,
 // no database access, no official match movement override.
+import {referenceRunningCapacity} from './running-capacity.mjs';
 export const SOLO_CARRY_ATTRIBUTE_KEYS=Object.freeze([
  'speed','agility','dribbling','technique'
 ]);
@@ -68,7 +69,7 @@ export function calibrateNativeCarryRunning(base,attributes){
  const a=validateSoloCarryAttributes(attributes);
  const speed=relative(a.speed),dribble=relative(a.dribbling);
  return Object.freeze({
-  maxSpeedMps:Math.min(7,base.maxSpeedMps*(1+.27*speed+.04*dribble)),
+  maxSpeedMps:Math.min(referenceRunningCapacity('sprint').maxSpeedMps,base.maxSpeedMps*(1+.27*speed+.04*dribble)),
   accelerationMps2:base.accelerationMps2*(1+.12*speed+.26*dribble),
   brakingMps2:base.brakingMps2*(1+.20*dribble),
   ballTargetOffsetM:Math.min(-.12,base.ballTargetOffsetM)

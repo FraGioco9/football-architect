@@ -4,10 +4,11 @@ import {validateSoloCarryAttributes,uniformSoloCarryAttributes,
  calibrateSoloCarryKinematics,calibrateNativeCarryRunning,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
 import {attackDirection,goalwardCarryUnit,nativeOpenCarryUnit,nativeCarryPursuitTarget,inNativeGroundShotRange} from './match-directions.mjs';
 import {planOpenCarryCycle} from './native-open-carry-cycle.mjs';
+import {referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_ACCELERATION_TAPER} from './running-capacity.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
 const profiles=Object.freeze({
  control:Object.freeze({
-  label:'Control',maxSpeedMps:3.0,accelerationMps2:6,brakingMps2:10,
+  label:'Control',...historicalRunningCapacity('slow'),
   ballTargetOffsetM:-0.14,shoeFrequencyBaseHz:1.25,
   shoeFrequencySpeedHz:0.08,shoeForwardStrokeM:0.075
  }),
@@ -108,7 +109,30 @@ const SHARED_ROLLING_TOUCH_PROFILES=Object.freeze({
  moderate:Object.freeze({targetSpeedMps:4.65,maxImpulseNs:1.50,spacingTicks:32}),
  sprint:Object.freeze({targetSpeedMps:7.20,maxImpulseNs:2.55,spacingTicks:82})
 });
-export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null}={}){
+// A live open-space touch must remain recoverable with the runner's actual
+// acceleration, not only the boot's impulse budget. Assume the released ball
+// does NOT slow down; integrate relative gap until the runner reaches its
+// speed under the shared acceleration taper. This is a conservative proposal,
+// not an imposed ball velocity or guarantee of control. Preserve the existing
+// 1.15m control envelope and reserve 0.10m for discrete/contact uncertainty.
+export function recoverableCarryReleaseSpeed({configuration,runnerForwardMps,ballGapM}={}){
+ if(![configuration?.maxSpeedMps,configuration?.accelerationMps2,runnerForwardMps,ballGapM].every(Number.isFinite)||
+    configuration.maxSpeedMps<=0||configuration.accelerationMps2<=0||runnerForwardMps<0||ballGapM<0)
+  throw new TypeError('Actual carry release geometry and running capacity required');
+ const runner=Math.min(configuration.maxSpeedMps,runnerForwardMps);
+ const room=Math.max(0,1.15-.10-ballGapM);
+ let lo=runner,hi=configuration.maxSpeedMps;
+ // Lower-bound acceleration throughout the catch-up interval using its
+ // value at the trial final speed. The relative displacement is at most
+ // deltaV²/(2*aMin), without relying on unobserved ball deceleration.
+ for(let i=0;i<32;i++){
+  const mid=(lo+hi)/2,delta=mid-runner;
+  const a=configuration.accelerationMps2*(1-REFERENCE_RUNNING_ACCELERATION_TAPER*mid/configuration.maxSpeedMps);
+  if(delta*delta/(2*a)<=room)lo=mid;else hi=mid;
+ }
+ return lo;
+}
+export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,ballPosition=null,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
     ![player.vx,player.vy,ballVelocity?.x,ballVelocity?.y].every(Number.isFinite)||
     typeof compactCarry!=='boolean'||typeof historicalFixedCarry!=='boolean'||typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
@@ -138,7 +162,10 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
   const correcting=Math.abs(lateral)>.25||Math.abs(heading.y)>1e-8;
   const planarCap=config.targetSpeedMps*.98;
   const ceiling=correcting?planarCap:Math.sqrt(Math.max(0,planarCap**2-lateral**2));
-  controlledTarget=Math.min(ceiling,playerForward+budget/massKg);
+  const reachable=ballPosition===null?Infinity:recoverableCarryReleaseSpeed({
+   configuration:nativeReferenceCarryKinematics(phase,attrs),runnerForwardMps:playerForward,
+   ballGapM:Math.hypot(ballPosition.x-player.x,ballPosition.y-player.y)});
+  controlledTarget=Math.min(ceiling,playerForward+budget/massKg,reachable);
   const delta=controlledTarget-ballForward;
   const dx=heading.x*delta+(correcting?heading.y*lateral:0);
   const dy=heading.y*delta-(correcting?heading.x*lateral:0);
@@ -172,9 +199,10 @@ export function planNativeSprintRollingTorque({proposal,impulseNs,position,veloc
 
 export function nativeReferenceCarryKinematics(phase,playerAttributes=uniformSoloCarryAttributes(50),{historicalFixedCarry=false}={}){
  if(typeof historicalFixedCarry!=='boolean'||!SOLO_CARRY_PHASES.includes(phase))throw new TypeError('Unknown native Carry phase');
- const override=phase==='moderate'?{maxSpeedMps:4.7,accelerationMps2:9,brakingMps2:11,ballTargetOffsetM:-0.30}:
-  phase==='sprint'?{maxSpeedMps:7.0,accelerationMps2:14,brakingMps2:14,ballTargetOffsetM:-0.62}:null;
- const tuned=override===null?profiles[phase]:Object.freeze({...profiles[phase],...override});
+ const capacity=historicalFixedCarry?historicalRunningCapacity:referenceRunningCapacity;
+ const intensity=phase==='control'?'slow':phase;
+ const override={...capacity(intensity),ballTargetOffsetM:phase==='moderate'?-0.30:phase==='sprint'?-0.62:profiles.control.ballTargetOffsetM};
+ const tuned=Object.freeze({...profiles[phase],...override});
  const running=historicalFixedCarry?calibrateSoloCarryKinematics(tuned,playerAttributes):calibrateNativeCarryRunning(tuned,playerAttributes);
  return Object.freeze({...tuned,...running});
 }

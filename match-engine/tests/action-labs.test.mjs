@@ -889,7 +889,10 @@ test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and add
     const start=(f.nativePairedFootEvidence?.[id]?.started?.length??0)>0;
     const effective=rows.filter(e=>e.kind==='carry'),solver=effective.filter(e=>e.source==='native-solver-contact');
     assert.equal(effective.length,applied||solver.length?1:0);
-    assert.equal(rows.filter(e=>e.kind==='ball-contact').length,start&&!effective.some(e=>e.contactStartTick===undefined||e.contactStartTick===f.physicsTick)?1:0);
+    // A real native lower-leg START is also a passive ball contact;
+    // keep the shoe episode accounting below independent of it.
+    const legStart=f.smallSidedNativeBodyGuard?.lowerLegBallStarts?.includes(id)===true;
+    assert.equal(rows.filter(e=>e.kind==='ball-contact').length,(start||legStart)&&!effective.some(e=>e.contactStartTick===undefined||e.contactStartTick===f.physicsTick)?1:0);
     if(start)pendingStarts.add(f.physicsTick);
     if(solver.length){const s=solver[0];assert.ok(!applied&&pendingStarts.delete(s.contactStartTick)&&(s.solverImpulseEstimateNs>0||s.manifoldNormalImpulseSumNs>0));assert.equal(s.tick,f.physicsTick);if(s.solverImpulseEstimateNs!==null)solverSum+=s.solverImpulseEstimateNs;else{manifoldOnlySum+=s.manifoldNormalImpulseSumNs;manifoldOnlyCount++;}solverOnly++;}
     if(applied){
