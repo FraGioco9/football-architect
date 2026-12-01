@@ -7,6 +7,9 @@ const {countries,competitionViews,clubViews}=routes;
 const raw=readFileSync(new URL("../vercel.json",import.meta.url));
 test("A03-01: complete ordered hosting rule fixture (37 redirects, 11 rewrites)",()=>{
  const config=JSON.parse(raw);
+ assert.deepEqual(config.redirects.splice(-2),[{source:'/inbox/',destination:'/inbox',permanent:true},{source:'/inbox/index.html',destination:'/inbox',permanent:true}]);
+ assert.deepEqual(config.rewrites.splice(-1),[{source:'/inbox',destination:'/inbox/index.html'}]);
+ assert.deepEqual(config.headers.at(-1),{"source":"/inbox/:path*","headers":[{"key":"Cache-Control","value":"private, no-store, max-age=0"},{"key":"Referrer-Policy","value":"no-referrer"},{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"}]});
  assert.deepEqual(config.redirects.slice(-1),[{"source":"/profile/:username([A-Za-z0-9_]{3,24})/","destination":"/profile/:username","permanent":true}]);
  assert.deepEqual(config.rewrites.slice(-1),[{"source":"/profile/:username([A-Za-z0-9_]{3,24})","destination":"/profile/_shared/index.html"}]);
  assert.deepEqual(config.redirects.slice(-3,-1),[{source:'/history/',destination:'/history',permanent:true},{source:'/history/index.html',destination:'/history',permanent:true}]);
