@@ -3,8 +3,8 @@ import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import type {Database} from '../src/database.ts';
 import {economicAssert,provisionClubAccounts} from '../src/economic-ledger.ts';
-import {projectCcEconomySummary,projectCcEconomyReconciliation,projectCcEconomyClubs,projectCcEconomyLedger} from '../src/cc-read-projection.mjs';
-import {parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,parseEconomyMonitoringSeason,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from '../src/admin-inspection.ts';
+import {projectCcEconomySummary,projectCcEconomyPeriods,projectCcEconomyReconciliation,projectCcEconomyClubs,projectCcEconomyLedger} from '../src/cc-read-projection.mjs';
+import {parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,readAdminEconomyPeriods,parseEconomySummaryQuery,selectNextEconomyPayday,parseEconomyMonitoringSeason,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from '../src/admin-inspection.ts';
 const binding=env as any,db=binding.DB as Database;
 const access=()=>[economicAssert(db,'SELECT 1')]; // trusted isolated fixture only
 beforeAll(async()=>{await applyD1Migrations(db,binding.TEST_MIGRATIONS)});
@@ -26,6 +26,7 @@ it('validates exact reset scope and never executes a reset',async()=>{
 it('distinguishes missing accounts from provisioned zero and never activates finance',async()=>{
  const empty=await readAdminEconomySummary(db,access());
  expect(empty.status).toBe('uninitialized');
+ expect(empty.nextPayday).toBeNull();
  expect(empty.genesis).toMatchObject({status:'uninitialized',fundedClubs:null,issuedBaseCc:null});
  expect(empty.rewards.rows).toHaveLength(4);
  expect(empty.rewards.rows.every(x=>x.creditedBaseCc===null&&x.status==='uninitialized')).toBe(true);
@@ -136,8 +137,34 @@ it('future monitoring is a bounded window, with explicit historical navigation a
  const earlier=await readAdminEconomySummary(db,access(),parseEconomyMonitoringSeason(new URLSearchParams('season=3')));
  expect(earlier.rewards.rows.map(r=>r.season)).toEqual([3,3,4,4]);
  expect(earlier.rewards.rows.every(r=>r.creditedBaseCc===null)).toBe(true);
+ const slice=await readAdminEconomyPeriods(db,access(),3);
+ expect(slice).toEqual({world:earlier.world,checkpoint:earlier.checkpoint,domainCheckpoint:earlier.domainCheckpoint,rewards:earlier.rewards,payroll:earlier.payroll});
+ const projected=projectCcEconomyPeriods(slice) as any;
+ expect(projected).not.toHaveProperty('accounts');
+ expect(projected).not.toHaveProperty('genesis');
+ expect(projected.payroll).toEqual((projectCcEconomySummary(earlier) as any).payroll);
+ expect(parseEconomySummaryQuery(new URLSearchParams('view=periods&season=3'))).toEqual({season:3,periodsOnly:true});
+ for(const q of ['view=periods','view=bad&season=3','view=periods&view=periods&season=3'])expect(()=>parseEconomySummaryQuery(new URLSearchParams(q))).toThrow();
+ await expect(readAdminEconomyPeriods(db,[],3)).rejects.toMatchObject({status:403});
+ await expect(readAdminEconomyPeriods(db,access(),50)).rejects.toMatchObject({code:'invalid_economy_query'});
  await expect(readAdminEconomySummary(db,access(),50)).rejects.toMatchObject({code:'invalid_economy_query'});
  for(const q of ['season=0','season=1&season=2','season=1e2','other=1'])expect(()=>parseEconomyMonitoringSeason(new URLSearchParams(q))).toThrow();
  expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toEqual({n:0});
  expect(before).not.toBeNull();
+});
+
+it('uses only persisted canonical reward enrollment for the next payday',async()=>{
+ const world=(await readAdminEconomySummary(db,access())).world;
+ const active={...world,seasonNumber:1,day:10,phase:'active' as const};
+ const events=[28,56].map(day=>({season:1,day,event_id:'rewards:'+day,scope:'rewards-'+day,event_order:7000,status:'scheduled',completed_clubs:0}));
+ expect(selectNextEconomyPayday(active,[])).toBeNull();
+ expect(selectNextEconomyPayday(active,events.slice(0,1))).toBeNull();
+ expect(selectNextEconomyPayday(active,events)).toEqual({season:1,day:28,status:'scheduled'});
+ expect(selectNextEconomyPayday({...active,day:28},events)).toMatchObject({status:'settlement_pending'});
+ const paid=[{...events[0],status:'completed',completed_clubs:319},events[1]];
+ expect(selectNextEconomyPayday({...active,day:28},paid)).toMatchObject({day:28,status:'payroll_pending'});
+ expect(selectNextEconomyPayday({...active,day:29},paid)).toMatchObject({day:28,status:'overdue'});
+ expect(selectNextEconomyPayday({...active,day:29},[{...paid[0],completed_clubs:320},paid[1]])).toMatchObject({day:56,status:'scheduled'});
+ expect(selectNextEconomyPayday({...active,seasonNumber:0,day:0,phase:'unstarted'},events)).toBeNull();
+ expect(selectNextEconomyPayday({...active,day:56,phase:'closed'},events)).toBeNull();
 });

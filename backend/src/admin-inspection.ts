@@ -67,6 +67,14 @@ export function parseEconomyMonitoringSeason(query:URLSearchParams):number|undef
  if(!/^[1-9][0-9]{0,9}$/.test(value)||Number(value)>1000000000)throw new ApiError(422,'invalid_economy_query');
  return Number(value);
 }
+export function parseEconomySummaryQuery(query:URLSearchParams){
+ const rest=new URLSearchParams(query),view=rest.get('view');
+ if(view!==null&&(view!=='periods'||rest.getAll('view').length!==1))throw new ApiError(422,'invalid_economy_query');
+ rest.delete('view');
+ const season=parseEconomyMonitoringSeason(rest);
+ if(view==='periods'&&season===undefined)throw new ApiError(422,'invalid_economy_query');
+ return {season,periodsOnly:view==='periods'};
+}
 const rewardBudget=rewardCalendarBudget();
 async function monitoringSchema(db:Database,access:readonly Statement[]){
  const rows=await db.batch([...access,db.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE type='view' AND name IN ('economic_genesis_status','payroll_allocation_paid','payroll_claim_outstanding')")]);
@@ -104,19 +112,24 @@ const domainReversals=`SELECT t.season,t.day,t.purpose,COUNT(*) AS n FROM econom
  JOIN economic_transactions t ON t.id=v.reversal_of WHERE t.generation=${currentGeneration}
  AND t.purpose IN ('REWARD','PAYROLL_AI','PAYROLL_HUMAN') AND t.season>=1
  GROUP BY t.season,t.day,t.purpose`;
-function monitoringStatements(db:Database,first?:number,allHistory=false){
+function monitoringStatements(db:Database,first?:number,allHistory=false,includeGenesis=true){
  // Keep scope within the same D1 batch as the authoritative world read.
  const start=first===undefined?'MAX(1,(SELECT season_number FROM world_state WHERE id=1)-1)':String(first);
  const bounded=(sql:string,column:string)=>allHistory?sql:sql.replace(column+'>=1',column+' BETWEEN '+start+' AND ('+start+'+1)');
+ const journal=includeGenesis?journalAmounts:journalAmounts.replace("('GENESIS_RESERVE','CLUB_OPENING','REWARD','PAYROLL_HUMAN','PAYROLL_AI')","('REWARD','PAYROLL_HUMAN','PAYROLL_AI')");
+ // For a bounded original-claim window, retain allocations in later periods
+ // for those claims, but do not rank allocations of unrelated claims.
+ const scopedClaims=allHistory?payrollClaims:payrollClaims.replace('WHERE r.generation='+currentGeneration+'\n )','WHERE r.generation='+currentGeneration+' AND EXISTS(SELECT 1 FROM payroll_claims origin JOIN payroll_runs original ON original.id=origin.run_id WHERE origin.id=a.claim_id AND original.generation='+currentGeneration+' AND original.season BETWEEN '+start+' AND ('+start+'+1))\n )');
  return [
-  db.prepare("SELECT g.generation,g.version,g.funded_clubs,g.completed,g.free_reserve_cc,g.annual_rewards_cc,p.genesis_reserve_cc FROM economic_genesis_status g JOIN economic_policy_versions p ON p.version=g.version"),
-  db.prepare(bounded(journalAmounts,'t.season')),db.prepare(bounded(rewardEvents,'e.season_number')),db.prepare(bounded(payrollCoverage,'r.season')),db.prepare(bounded(payrollClaims,'r.season')),db.prepare(bounded(domainReversals,'t.season'))
+  ...(includeGenesis?[db.prepare("SELECT g.generation,g.version,g.funded_clubs,g.completed,g.free_reserve_cc,g.annual_rewards_cc,p.genesis_reserve_cc FROM economic_genesis_status g JOIN economic_policy_versions p ON p.version=g.version")]:[]),
+  db.prepare(bounded(journal,'t.season')),db.prepare(bounded(rewardEvents,'e.season_number')),db.prepare(bounded(payrollCoverage,'r.season')),db.prepare(bounded(scopedClaims,'r.season')),db.prepare(bounded(domainReversals,'t.season'))
  ];
 }
 type MonitoringRows=Awaited<ReturnType<Database['batch']>>;
-function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<string,unknown>|undefined,rows:MonitoringRows,first?:number,allHistory=false){
- const available=rows.length===6,initialized=!!control;
- const [root,journal,events,coverage,claims,reversals]=rows.map(r=>r.results);
+function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<string,unknown>|undefined,rows:MonitoringRows,first?:number,allHistory=false,includeGenesis=true){
+ const available=rows.length===(includeGenesis?6:5),initialized=!!control;
+ const root=includeGenesis?rows[0]?.results:undefined;
+ const [journal,events,coverage,claims,reversals]=rows.slice(includeGenesis?1:0).map(r=>r.results);
  const genesis=root?.[0];
  const currentGenesis=genesis?.generation===world.generation?genesis:undefined;
  const sum=(list:Record<string,unknown>[]|undefined)=>integer((list??[]).reduce((n,r)=>n+integer(r.amount),0));
@@ -166,6 +179,26 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
  };
 }
 
+// Only persisted current-season reward events establish an upcoming payday.
+ // A recorded reward with incomplete current payroll coverage remains pending;
+ // this is not a forecast of the actual amount or a fresh settlement proof.
+const nextPaydaySql=`SELECT e.season_number AS season,e.scheduled_day AS day,e.event_id,e.scope,e.event_order,e.status,
+ (SELECT COUNT(DISTINCT r.club_key) FROM payroll_runs r JOIN payroll_run_milestones m ON m.run_id=r.id AND m.kind='completed'
+  WHERE r.generation=s.generation AND r.season=e.season_number AND r.day=e.scheduled_day) AS completed_clubs
+ FROM season_admin_events e JOIN seasons s ON s.season_number=e.season_number
+ WHERE s.generation=${currentGeneration} AND e.season_number=(SELECT season_number FROM world_state WHERE id=1) AND e.kind='settle-rewards'
+ ORDER BY e.scheduled_day,e.event_id`;
+export function selectNextEconomyPayday(world:ReturnType<typeof parseWorldV1>,rows:readonly Record<string,unknown>[]){
+ if(world.seasonNumber<1||!['active','preparing'].includes(world.phase)||rows.length!==2)return null;
+ if(![28,56].every(day=>rows.some(r=>r.season===world.seasonNumber&&r.day===day&&r.event_id==='rewards:'+day&&r.scope==='rewards-'+day&&r.event_order===7000&&['scheduled','completed'].includes(String(r.status)))))return null;
+ for(const row of rows){
+  const day=integer(row.day),completed=integer(row.completed_clubs);
+  if(completed<0||completed>320)return null;
+  if(row.status==='scheduled')return {season:world.seasonNumber,day,status:day<world.day?'overdue':day===world.day?'settlement_pending':'scheduled'};
+  if(world.phase==='active'&&day<=world.day&&completed<320)return {season:world.seasonNumber,day,status:day<world.day?'overdue':'payroll_pending'};
+ }
+ return null;
+}
 /** Balances are derived from canonical views; no user IDs or private policy JSON leave this adapter. */
 export async function readAdminEconomySummary(db:Database,access:readonly Statement[],first?:number){
  return readEconomySummary(db,access,first);
@@ -177,7 +210,7 @@ async function readEconomySummary(db:Database,access:readonly Statement[],first:
  const result=await db.batch([...access,db.prepare(worldSql),db.prepare(snapshotSql),
   db.prepare('SELECT active_version,posting_enabled FROM economic_control WHERE id=1'),
   db.prepare('SELECT kind,COUNT(*) AS n,SUM(balance_cc) AS balance,SUM(reserved_cc) AS held,SUM(available_cc) AS available FROM economic_available_balances GROUP BY kind'),
-  db.prepare('SELECT COUNT(*) AS n FROM economic_transactions'),...(monitor?[db.prepare(domainSnapshotSql),...monitoringStatements(db,first)]:[])]);
+  db.prepare('SELECT COUNT(*) AS n FROM economic_transactions'),...(monitor?[db.prepare(domainSnapshotSql),db.prepare(nextPaydaySql),...monitoringStatements(db,first)]:[])]);
  const [w,snapshot,c,b,t,...domain]=result.slice(access.length);
  const control=c.results[0];
  const accounts=['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>{
@@ -189,7 +222,22 @@ async function readEconomySummary(db:Database,access:readonly Statement[],first:
  return {world,checkpoint:await fingerprint(snapshot.results[0]),status:!control?'uninitialized':control.posting_enabled===1?'active':'frozen',
   policyVersion:control?.active_version??null,accounts,transactionCount:integer(t.results[0]?.n),
   domainCheckpoint:monitor?await fingerprint(domain[0].results[0]):null,
-  ...monitoringData(world,control,monitor?domain.slice(1):[],first)};
+  nextPayday:monitor&&control?.posting_enabled===1?selectNextEconomyPayday(world,domain[1].results):null,
+  ...monitoringData(world,control,monitor?domain.slice(2):[],first)};
+}
+/** Historical navigation reads only the bounded payday slice, no balances or Genesis. */
+export async function readAdminEconomyPeriods(db:Database,access:readonly Statement[],first:number){
+ if(!Number.isSafeInteger(first)||first<1||first>1000000000)throw new ApiError(422,'invalid_economy_query');
+ assertAccess(access);
+ const monitor=await monitoringSchema(db,access);
+ const result=await db.batch([...access,db.prepare(worldSql),db.prepare(snapshotSql),
+  db.prepare('SELECT active_version,posting_enabled FROM economic_control WHERE id=1'),
+  ...(monitor?[db.prepare(domainSnapshotSql),...monitoringStatements(db,first,false,false)]:[])]);
+ const [w,snapshot,c,...domain]=result.slice(access.length);
+ const world=parseWorldV1(w.results[0]);
+ if(first>Math.max(1,world.seasonNumber-1))throw new ApiError(422,'invalid_economy_query');
+ const {rewards,payroll}=monitoringData(world,c.results[0],monitor?domain.slice(1):[],first,false,false);
+ return {world,checkpoint:await fingerprint(snapshot.results[0]),domainCheckpoint:monitor?await fingerprint(domain[0].results[0]):null,rewards,payroll};
 }
 export async function readAdminEconomyReconciliation(db:Database,access:readonly Statement[]){
  assertAccess(access);

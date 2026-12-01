@@ -619,3 +619,18 @@ test('private Inbox bridge forwards only canonical list, detail and read-state p
   assert.equal(seen.length,4,'invalid requests never reach upstream');
  }finally{await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
+
+test('economy period and filter query envelopes stay protected and bounded',async()=>{
+ const seen=[];const upstream=createServer((request,res)=>{seen.push(request.url);res.writeHead(200,{'Content-Type':'application/json'});res.end('{}')});
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const target='http://127.0.0.1:'+upstream.address().port;
+ try{
+  const valid=['/api/admin/economy/summary?view=periods&season=1&denomination=cc2','/api/admin/economy/clubs?country=IT&status=ready&denomination=cc2','/api/admin/economy/ledger?season=0&day=0&purpose=PAYROLL_AI&from=2026-01-01&to=2026-01-02&denomination=cc2'];
+  for(const path of valid){const res=response();await proxyAdminApi(req(path),res,{target});assert.equal(res.status,200,path);}
+  assert.deepEqual(seen,valid);
+  for(const path of ['/api/admin/economy/summary?view=periods','/api/admin/economy/clubs?country=IT&country=BR','/api/admin/economy/ledger?actorId=secret','/api/admin/economy/ledger?day=57','/api/admin/economy/ledger?purpose=%50AYROLL_AI','/api/admin/economy/summary?denomination=cc2&season=1']){
+   const res=response();await proxyAdminApi(req(path),res,{target});assert.equal(res.status,403,path);
+  }
+  const lan=response();await proxyAdminApi(req(valid[0],'192.168.1.30','192.168.1.10:2000'),lan,{target,lanEnabled:true,lanHosts:['192.168.1.10']});assert.equal(lan.status,403);
+ }finally{upstream.closeAllConnections();await new Promise(r=>upstream.close(r))}
+});
