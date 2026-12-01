@@ -134,9 +134,9 @@ export async function verifyPlayersScrollBrowser(browser){
   assert.equal(new URL(page.url()).searchParams.get('sort'),'age');
   assert.equal(new URL(page.url()).searchParams.get('order'),'desc');
   assert.equal(await page.locator('[data-players-sort="age"]').count(),0);
-  await page.locator('[data-players-group="mental"]').click();
+  await page.locator('button[data-players-group="mental"]').click();
   await snapshotView('attributes','name','none',23,24);
-  assert.equal(await page.locator('[data-players-group="mental"]').getAttribute('aria-selected'),'true');
+  assert.equal(await page.locator('button[data-players-group="mental"]').getAttribute('aria-selected'),'true');
   await selectView('overview');
   await snapshotView('overview','age','descending',23,39);
   assert.equal(requests.length,beforeHidden,'hidden sort does not refetch or reorder rows');
