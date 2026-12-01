@@ -559,3 +559,113 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
  assert.equal(nativeNeutralShoePositions(rotated).leadFoot,'left');
  assert.throws(()=>nativeNeutralShoePositions(player,null,null,null,'invalid'),TypeError);
 });
+
+// #893 feasibility only: an isolated material/contact fixture, not a second
+// gameplay controller. Start with a boot already raised above a rolling ball.
+// This deliberately does NOT prove that a running player's real boot can reach
+// that pose. Do not copy the prescribed trajectory into the shared engine.
+function measureRaisedSoleBrake(R,dir,{liftM=0}={}){
+ const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
+ world.timestep=PLAYER_DT;
+ const material=nativeBallGroundContactProfile();
+ try{
+  world.createCollider(R.ColliderDesc.cuboid(52.5,34,.2)
+   .setTranslation(0,0,-.2).setFriction(material.groundFriction)
+   .setRestitution(material.groundRestitution));
+  const initialSpeed=3.42; // measured reference Brake entry, rounded
+  const body=world.createRigidBody(R.RigidBodyDesc.dynamic()
+   .setTranslation(0,0,BALL_RADIUS).setLinvel(dir*initialSpeed,0,0)
+   .setCcdEnabled(true));
+  // Initial rolling condition only. No ball setters, impulses or damping
+  // overrides after this initialization; the actual solver owns all motion.
+  body.setAngvel({x:0,y:dir*initialSpeed/BALL_RADIUS,z:0},true);
+  const ball=world.createCollider(R.ColliderDesc.ball(BALL_RADIUS)
+   .setMassProperties(BALL_MASS_KG,{x:0,y:0,z:0},
+    {x:BALL_INERTIA_KG_M2,y:BALL_INERTIA_KG_M2,z:BALL_INERTIA_KG_M2},
+    {w:1,x:0,y:0,z:0})
+   .setFriction(material.ballFriction).setRestitution(material.ballRestitution),body);
+  const profile=nativeShoeContactProfile(),rotation=footProxyTransform({x:0,y:0,facingRad:dir===1?0:Math.PI}).rotation;
+  const tangentHeight=2*BALL_RADIUS+profile.halfHeightM+profile.roundingM;
+  let x=dir*.06,z=tangentHeight+.065+liftM,shoeSpeed=initialSpeed;
+  const shoe=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+   .setTranslation(x,0,z).setRotation(rotation));
+  const collider=world.createCollider(R.ColliderDesc.roundCuboid(
+   profile.halfLengthM,profile.halfWidthM,profile.halfHeightM,profile.roundingM)
+   .setFriction(profile.friction).setRestitution(profile.restitution)
+   .setActiveEvents(R.ActiveEvents.COLLISION_EVENTS|R.ActiveEvents.CONTACT_FORCE_EVENTS),shoe);
+  let firstStart=null,firstEnd=null,active=false,activeTicks=0,verticalSolverTicks=0,forceTicks=0;
+  let maxBallZ=BALL_RADIUS,minForwardSpeed=initialSpeed,maxShoeStepM=0,maxForceN=0;
+  const samples=[];
+  const measure=()=>({forwardMps:dir*body.linvel().x,lateralMps:dir*body.linvel().y,
+   z:body.translation().z,forwardSpinRadS:dir*body.angvel().y});
+  for(let tick=1;tick<=90;tick++){
+   // Fixed open-loop feasibility path: lower by at most .8 m/s, retain
+   // briefly, then lift. Horizontal speed sheds at the reference order
+   // of magnitude. No feedback from ball position controls the shoe.
+   if(tick>5)shoeSpeed=Math.max(0,shoeSpeed-4.5*PLAYER_DT);
+   const targetZ=tick<=24?tangentHeight-.005+liftM:tangentHeight+.065+liftM;
+   const nextZ=z+Math.max(-.8*PLAYER_DT,Math.min(.8*PLAYER_DT,targetZ-z));
+   const nextX=x+dir*shoeSpeed*PLAYER_DT;
+   maxShoeStepM=Math.max(maxShoeStepM,Math.hypot(nextX-x,nextZ-z));
+   shoe.setNextKinematicTranslation({x:nextX,y:0,z:nextZ});
+   x=nextX;z=nextZ;
+   const pre=measure();
+   world.step(queue);
+   let began=false,ended=false;
+   const isPair=(a,b)=>(a===ball.handle&&b===collider.handle)||(b===ball.handle&&a===collider.handle);
+   queue.drainCollisionEvents((a,b,start)=>{
+    if(!isPair(a,b))return;
+    if(start){began=true;active=true;if(firstStart===null)firstStart=tick;}
+    else{ended=true;active=false;if(firstEnd===null)firstEnd=tick;}
+   });
+   if(active)activeTicks++;
+   let vertical=false,normalZ=0,solverContacts=0;
+   world.contactPair(ball,collider,m=>{
+    if(!m.numSolverContacts())return;
+    solverContacts+=m.numSolverContacts();
+    normalZ=Math.max(normalZ,Math.abs(m.normal().z));
+    if(Math.abs(m.normal().z)>.7)vertical=true;
+   });
+   if(vertical)verticalSolverTicks++;
+   let forceN=0;
+   queue.drainContactForceEvents(e=>{
+    if(isPair(e.collider1(),e.collider2()))forceN+=e.totalForceMagnitude();
+   });
+   if(forceN>0)forceTicks++;
+   maxForceN=Math.max(maxForceN,forceN);
+   const post=measure();
+   maxBallZ=Math.max(maxBallZ,post.z);
+   minForwardSpeed=Math.min(minForwardSpeed,post.forwardMps);
+   if(began||ended||active||vertical||tick===24||tick===45||tick===90)
+    samples.push({tick,began,ended,active,normalZ,solverContacts,forceN,pre,post,
+     shoe:{forwardX:dir*x,z,forwardMps:shoeSpeed}});
+  }
+  return {firstStart,firstEnd,activeTicks,verticalSolverTicks,forceTicks,maxForceN,maxBallZ,minForwardSpeed,
+   maxShoeStepM,final:measure(),samples};
+ }finally{queue.free();world.free();}
+}
+
+test('#893 raised sole material feasibility measures real top contact and a no-contact control',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const dir of [1,-1]){
+  const contact=measureRaisedSoleBrake(R,dir);
+  const control=measureRaisedSoleBrake(R,dir,{liftM:.30});
+  const result={dir,contact,control,
+   // These are diagnostic criteria for deciding whether this physical
+   // primitive is worth integrating, not a passing gameplay Brake.
+   observedSlowing:contact.final.forwardMps<control.final.forwardMps-.1,
+   stoppedWithoutReversal:Math.abs(contact.final.forwardMps)<=.12&&contact.minForwardSpeed>=-.12,
+   retainedGroundHeight:contact.maxBallZ<=BALL_RADIUS+.04};
+  console.log('ME-893 SOLE FEASIBILITY '+JSON.stringify(result));
+  assert.equal(control.firstStart,null,'identical high-clearance shoe must not create START');
+  assert.equal(control.activeTicks,0);
+  assert.equal(control.verticalSolverTicks,0);
+  assert.equal(control.forceTicks,0);
+  assert.ok(contact.firstStart!==null,'the lowered real shoe must physically contact the ball');
+  assert.ok(contact.verticalSolverTicks>0,'measure a predominantly vertical solver manifold, not proximity');
+  assert.ok(contact.forceTicks>0,'measure an actual shoe/ball force event');
+  assert.ok(contact.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.deepEqual(measureRaisedSoleBrake(R,dir),contact,'deterministic isolated physical replay');
+ }
+});
