@@ -41,12 +41,12 @@ function setup(options={}){
     return b;
   });
   fields.get('world-calendar').querySelectorAll=s=>s==='[data-calendar-day]'?days:rows;
-  let saved;
-  const window={faRoutesRegistry:routeRegistry,faWorldCalendarModel:model,addEventListener(){},dispatchEvent(){},faDevPreviewMode:true};
+  let saved;const emitted=[];
+  const window={faRoutesRegistry:routeRegistry,faWorldCalendarModel:model,addEventListener(){},dispatchEvent(event){emitted.push(event.type)},faDevPreviewMode:true};
   const document={documentElement:root,getElementById:id=>fields.get(id),createElement:tag=>({...element(),tagName:tag})};
   runInNewContext(runtime(),{URL,URLSearchParams,location:{href:'http://localhost/calendar?season=1&calendarView=season',pathname:'/calendar',search:'?season=1&calendarView=season'},history:{state:null,replaceState(){},pushState(){}},window,document,sessionStorage:{setItem(k,v){if(options.blocked)throw Error('blocked');saved={k,v}}},
     CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},MutationObserver:class{constructor(fn){observer=fn}observe(){}}});
-  return {window,root,fields,days,rows,language(lang){root.lang=lang;observer()},saved:()=>saved};
+  return {window,root,fields,days,rows,emitted,language(lang){root.lang=lang;observer()},saved:()=>saved};
 }
 
 test('CAL-IMP-02 generates 56 selectable days in eight weeks with international labels above national',()=>{
@@ -158,4 +158,14 @@ test('a Week link supplies its days at first paint while invalid weeks wait for 
  assert.equal(explicit.calendarWeekPending,undefined);
  const invalid=boot({search:'?calendarView=week&week=9'}).dataset;
  assert.equal(invalid.calendarWeekPending,'true');
+});
+
+
+test('BRC-02 Calendar selection dispatches the canonical event without a legacy duplicate',()=>{
+ const {days,emitted}=setup();
+ assert.ok(emitted.includes('fc:calendar-selection-change'),'initial render emits the canonical selection');
+ const before=emitted.filter(name=>name==='fc:calendar-selection-change').length;
+ days[4].emit('click');
+ assert.equal(emitted.filter(name=>name==='fc:calendar-selection-change').length,before+1);
+ assert.equal(emitted.includes('fa:calendar-selection-change'),false);
 });

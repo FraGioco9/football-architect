@@ -75,7 +75,7 @@
   selector.querySelector('#calendar-season-label').textContent=calendarTexts().season;
   root.dataset.season=String(selectedSeason);
   syncCalendarLink();
-  window.dispatchEvent(new CustomEvent('fa:calendar-selection-change'));
+  window.dispatchEvent(new CustomEvent('fc:calendar-selection-change'));
   if(typeof updateCurrentDay==='function')updateCurrentDay();
   window.faCalendarSyncWeek?.();
  }
@@ -211,9 +211,9 @@
  }
  function currentDay(){if(!dev){const world=window.faWorldCalendar?.getPublicWorld?.();return world?.seasonNumber===selectedSeason&&Number.isInteger(world.day)&&world.day>=1&&world.day<=56?world.day:0}const n=window.faDevWorldClockSnapshot?.current?.day;if(dev&&Number.isInteger(n)&&n>=1&&n<=56)return n;try{const stored=sessionStorage.getItem('football-conductor:calendar-dev-world-day');const value=stored===null?NaN:Number(stored);return Number.isInteger(value)&&value>=1&&value<=56?value:1}catch{return 1}}
  function updateCurrentDay(){const n=dev?(selectedSeason===readDebugSeason()?currentDay():0):currentDay();for(const cell of root.querySelectorAll('[data-calendar-day]')){const current=Number(cell.dataset.calendarDay)===n;if(current){cell.dataset.devCurrentDay='true';cell.setAttribute('aria-current','true')}else{delete cell.dataset.devCurrentDay;cell.removeAttribute('aria-current')}}document.querySelector('style[data-calendar-dev-highlight]')?.remove()}
- window.addEventListener('fa:public-calendar-change',()=>{updateSeason();updateCurrentDay();window.faCalendarSyncWeek?.()});
+ window.addEventListener('fc:public-calendar-change',()=>{updateSeason();updateCurrentDay();window.faCalendarSyncWeek?.()});
  window.addEventListener('fa:dev-world-day-change',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()});
   window.addEventListener('fa:world-clock-snapshot',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()});
  updateCurrentDay();
- window.dispatchEvent(new CustomEvent('fa:calendar-ui-ready'));
+ window.dispatchEvent(new CustomEvent('fc:calendar-ui-ready'));
 })();

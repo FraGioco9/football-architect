@@ -48,8 +48,8 @@ export async function mountAuthoritativeCalendar({root,document=globalThis.docum
  const fetchJson=async(path,{signal}={})=>{const r=await window.fetch(path,{signal,credentials:'omit',cache:'no-store',redirect:'error'});if(!r.ok)throw Error('Calendar unavailable');return r.json()};
  const manifest=await fetchJson('/competitions/_shared/manifest.json'),catalog=new Map(manifest.divisions.flatMap(d=>d.clubs).map(c=>[key(c),c])),names=new Map(manifest.competitions.map(c=>[c.id,c.name]));
  if(!document.getElementById('calendar-event-dialog'))await new Promise(resolve=>{
-  const finish=()=>{window.removeEventListener('fa:calendar-ui-ready',finish);document.removeEventListener('DOMContentLoaded',finish);window.removeEventListener('load',finish);resolve()};
-  window.addEventListener('fa:calendar-ui-ready',finish);document.addEventListener('DOMContentLoaded',finish);window.addEventListener('load',finish);if(document.readyState==='complete')finish();
+  const finish=()=>{window.removeEventListener('fc:calendar-ui-ready',finish);document.removeEventListener('DOMContentLoaded',finish);window.removeEventListener('load',finish);resolve()};
+  window.addEventListener('fc:calendar-ui-ready',finish);document.addEventListener('DOMContentLoaded',finish);window.addEventListener('load',finish);if(document.readyState==='complete')finish();
  });
  const dialog=document.getElementById('calendar-event-dialog'),details=document.getElementById('calendar-details-content');
  if(!dialog)throw Error('Calendar UI unavailable');
@@ -80,7 +80,7 @@ export async function mountAuthoritativeCalendar({root,document=globalThis.docum
  };
  const loader=createCalendarLoader({manifest,getSelection,fetchJson,isEnabled,clear:()=>{const s=getSelection(),key=s.season+':'+s.day;if(key!==loadedSelection){payload=null;onWorld(null);loadedSelection=key;render()}},commit:data=>{payload=data;onWorld(data.world)},onState:s=>{state=s;if(s==='unavailable'){payload=null;onWorld(null)}render()}});
  const reload=event=>{if(!isEnabled()){if(!disabledCleared){disabledCleared=true;loader.cancel();payload=null;selectionKey='';loadedSelection='';onWorld(null);render()}return;}disabledCleared=false;const s=getSelection(),next=s.season+':'+s.day+':'+window.faWorldState?.get?.().sourceRevision;if(next===selectionKey&&!event?.detail?.refresh){render();return;}selectionKey=next;void loader.load()};
- window.addEventListener('fa:calendar-selection-change',reload);
+ window.addEventListener('fc:calendar-selection-change',reload);
  window.addEventListener('fa:source-change',reload);
  window.addEventListener('focus',()=>void loader.load());
  window.addEventListener('pageshow',e=>{if(e.persisted)void loader.load()});

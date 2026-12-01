@@ -53,7 +53,7 @@
     get('selected').textContent=w.selected+': '+label(days[state.day-1],w);
     root.dataset.calendarReady='true';
     renderDetails();renderClock();
-    window.dispatchEvent(new CustomEvent('fa:calendar-selection-change'));
+    window.dispatchEvent(new CustomEvent('fc:calendar-selection-change'));
   }
   function change(patch,focus=false){
     state={...state,...patch};render();
@@ -220,7 +220,7 @@
     const world=snapshot.world;
     publicWorld=world;
     clockSnapshot=world?.day>0?clockAdapter.normalize({source:{kind:'authoritative',reference:'world:'+world.generation+':'+world.revision},current:{season:world.seasonNumber,day:world.day}}):null;
-    window.dispatchEvent(new CustomEvent('fa:public-calendar-change'));
+    window.dispatchEvent(new CustomEvent('fc:public-calendar-change'));
     const resolveWeek=pendingInitialWeek&&state.view==='week'&&manualWeekDay===null;
     if(resolveWeek)state={...state,day:currentWeekDay()};
     pendingInitialWeek=false;

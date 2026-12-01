@@ -45,7 +45,7 @@ test('CAL-IMP-02 real browser: Season/Week, 5 languages, Dark/Light, 320/390/844
   publicServer.listen(0,'127.0.0.1');devServer.listen(0,'127.0.0.1');
   await Promise.all([once(publicServer,'listening'),once(devServer,'listening')]);
   const origin='http://127.0.0.1:'+publicServer.address().port,devOrigin='http://127.0.0.1:'+devServer.address().port;
-  const profile=await mkdtemp(join(tmpdir(),'fa-calendar-browser-'));
+  const profile=await mkdtemp(join(tmpdir(),'fc-calendar-browser-'));
   const proc=spawn(binary,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-proxy-server','--disable-background-networking','--disable-extensions','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
   let stderr='',socket;proc.stderr.on('data',b=>stderr+=b.toString());
   try{
@@ -72,6 +72,7 @@ test('CAL-IMP-02 real browser: Season/Week, 5 languages, Dark/Light, 320/390/844
     const measure=()=>run(`(()=>{const root=document.getElementById('world-calendar'),visible=[...root.querySelectorAll('[data-calendar-day]')].filter(b=>b.getClientRects().length),rows=[...root.querySelectorAll('[data-week]')].filter(r=>r.getClientRects().length);return {view:document.documentElement.dataset.calendarView,selection:window.faWorldCalendar.getSelection(),rows:rows.length,visible:visible.length,scroll:root.scrollWidth,width:root.clientWidth,body:document.documentElement.scrollWidth,viewport:innerWidth,clipped:[...root.querySelectorAll('button,.calendar-event,.calendar-day-kind,.calendar-note,.calendar-selected')].filter(n=>n.getClientRects().length&&n.scrollWidth>n.clientWidth+1).map(n=>n.className+':'+n.textContent),errors:window.__calendarErrors}})()`);
     await cmd('Page.enable');await cmd('Runtime.enable');
     await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.__calendarErrors=[];addEventListener('error',e=>window.__calendarErrors.push(e.message));addEventListener('unhandledrejection',e=>window.__calendarErrors.push(String(e.reason)));"});
+    await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.__calendarNamespaceEvents=[];for(const name of ['fc:calendar-selection-change','fc:calendar-ui-ready','fc:public-calendar-change','fa:calendar-selection-change','fa:calendar-ui-ready','fa:public-calendar-change'])addEventListener(name,()=>window.__calendarNamespaceEvents.push(name));"});
     // The protected Calendar scenario deliberately opts into its DEV world.
     await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"if(location.origin==="+JSON.stringify(devOrigin)+"&&sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')"});
     const runValue=expr=>run(expr);
@@ -97,6 +98,9 @@ test('CAL-IMP-02 real browser: Season/Week, 5 languages, Dark/Light, 320/390/844
     assert.deepEqual(await visibleWeekNumbers(),['22','23','24','25','26','27','28']);
     assert.equal(await run("new URL(location.href).searchParams.get('week')"),'4');
     assert.equal(await run("document.getElementById('calendar-days').getBoundingClientRect().height"),pendingHeight);
+    const calendarEvents=await run('window.__calendarNamespaceEvents.slice()');
+    for(const name of ['fc:calendar-selection-change','fc:calendar-ui-ready','fc:public-calendar-change'])assert.ok(calendarEvents.includes(name),name+' dispatched');
+    assert.ok(calendarEvents.every(name=>name.startsWith('fc:')),'Retired calendar events are not dispatched');
     await run("document.querySelector('#calendar-season').click();document.querySelector('#calendar-week').click();document.querySelector('#calendar-next').click();window.dispatchEvent(new Event('focus'))");
     await delay(150);
     assert.equal(worldReads,1,'Cold load and view changes reuse one canonical world request');
