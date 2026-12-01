@@ -9,6 +9,7 @@ import {drawPitchMarkings} from './pitch-markings.mjs';
 import {createNaturalMovementResearchLab}
  from './natural-movement-research-lab-m21.mjs';
 import {MOVEMENT_LAB_SCENARIOS,movementLabScenario} from './movement-lab-scenarios.mjs';
+import {runningLabIntent,RUNNING_LABELS} from './running-capacity.mjs';
 const two=n=>n.toFixed(2);
 const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const encounterOrOff=id=>['body-encounter','body-encounter-off',
@@ -23,6 +24,7 @@ export function createControlledMovementLab(RAPIER,id,{side='home'}={}){
  if(!RAPIER||typeof RAPIER.World!=='function')
   throw new TypeError('Rapier required for movement LAB');
  const scene=movementLabScenario(id,side);
+ if(scene.spec.ballFree)return createBallFreeMovementLab(RAPIER,scene);
  if(scene.spec.naturalSource===true)
   return createNaturalMovementResearchLab(RAPIER,scene);
  const postPass=scene.spec.id==='post-pass';
@@ -446,6 +448,40 @@ export function createControlledMovementLab(RAPIER,id,{side='home'}={}){
  return Object.freeze({scene,snapshot,step,dispose});
 }
 
+// The existing Rapier clock remains synchronized, with its unused ball hidden
+// and no native shoe/body action enabled. Exactly one mover identity is active.
+function createBallFreeMovementLab(RAPIER,scene){
+ const engine=createEngine(RAPIER,scene.initial,{});
+ const mover=createPlayerMovement({researchRunningScenario:scene.spec.id,researchRunningSide:scene.side});
+ let latest,disposed=false,prev=null,pathM=0,maxSpeedMps=0,maxObservedBrakeMps2=0,maxAccelerationMps2=0,totalTurnRad=0;
+ function record(physical,frame){
+  const p=frame.players.find(p=>p.id===scene.focusId),speed=Math.hypot(p.vx,p.vy);
+  const intent=runningLabIntent(scene.spec.id,scene.side,Math.max(0,frame.tick-1));
+  if(prev){
+   pathM+=Math.hypot(p.x-prev.x,p.y-prev.y);
+   const change=(speed-Math.hypot(prev.vx,prev.vy))/FIXED_DT;
+   maxAccelerationMps2=Math.max(maxAccelerationMps2,change);
+   maxObservedBrakeMps2=Math.max(maxObservedBrakeMps2,-change);
+   totalTurnRad+=Math.abs(delta(p.facingRad,prev.facingRad));
+  }
+  prev=p;maxSpeedMps=Math.max(maxSpeedMps,speed);
+  const targetGapM=Math.hypot(p.x-intent.target.x,p.y-intent.target.y);
+  latest=Object.freeze({scenarioId:scene.spec.id,side:scene.side,focusId:p.id,ballFree:true,
+   tick:frame.tick,timeS:frame.tick*FIXED_DT,ball:physical.ball,players:Object.freeze([p]),
+   readout:Object.freeze({intensity:RUNNING_LABELS[intent.intensity],focusSpeedMps:speed,maxSpeedMps,pathM,
+    maxAccelerationMps2,maxObservedBrakeMps2,totalTurnRad,targetGapM,
+    stopped:frame.tick>0&&speed===0&&targetGapM<=0.02+1e-8,witnessed:pathM>0}),
+   readOnly:true,verifiedFootContact:false,officialMatchAction:false,officialPossession:false,officialMatchResult:null});
+  return latest;
+ }
+ record(engine.snapshot(),mover.snapshot());
+ return Object.freeze({scene,snapshot(){if(disposed)throw Error('Movement LAB disposed');return latest;},
+  step(){if(disposed)throw Error('Movement LAB disposed');
+   const frame=mover.step(engine.snapshot().ball.position),physical=engine.step();
+   if(frame.tick!==physical.tick)throw Error('Movement clock mismatch');
+   return record(physical,frame);
+  },dispose(){if(!disposed){disposed=true;engine.dispose();}}});
+}
 export function mountControlledMovementLabs({getRapier,onOpen,onClose}){
  const by=id=>document.getElementById(id);
  const dialog=by('movement-labs-dialog'),
@@ -485,6 +521,7 @@ export function mountControlledMovementLabs({getRapier,onOpen,onClose}){
     ctx.lineWidth=2;ctx.strokeStyle='#ffffff';ctx.stroke();
    }
   }
+  if(frame.ballFree)return;
   const p=frame.ball.position;
   ctx.beginPath();ctx.arc(X(p.x),Y(p.y),6,0,2*Math.PI);
   ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.5;
@@ -494,6 +531,7 @@ export function mountControlledMovementLabs({getRapier,onOpen,onClose}){
   if(!session)return;
   const f=session.snapshot(),m=f.readout;
   draw(f);
+  if(f.ballFree){readout.textContent=m.intensity+' · '+two(m.focusSpeedMps)+' m/s · '+two(m.pathM)+' m';status.textContent=m.stopped?'Stopped':'Ball-free movement';return;}
   if(m.naturalSource===true){
    readout.textContent='Tick '+f.tick+' · '+two(f.timeS)+'s'+
     ' · real 22-player Rapier'+

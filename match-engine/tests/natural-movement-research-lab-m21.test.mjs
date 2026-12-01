@@ -14,7 +14,9 @@ test('M21 all eight new original situations have real LAB menu entry and mirror'
  ()=>{
  const got=MOVEMENT_LAB_SCENARIOS.filter(s=>s.naturalSource);
  assert.deepEqual(got.map(x=>x.id),ids);
- assert.equal(MOVEMENT_LAB_SCENARIOS.length,30);
+ // M21 historical coverage is independent of new current movement exercises.
+ assert.equal(MOVEMENT_LAB_SCENARIOS.filter(s=>!s.ballFree).length,30);
+ assert.equal(MOVEMENT_LAB_SCENARIOS.filter(s=>s.ballFree).length,6);
  const html=readFileSync(new URL('../lab/index.html',import.meta.url),'utf8');
  for(const id of ids){
   assert.match(html,new RegExp('<option value="'+id+'">'));
