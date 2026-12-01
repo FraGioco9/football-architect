@@ -189,14 +189,65 @@ def seed_signed_and_ledger(db):
     checked(db)
 
 
-def candidate_statements(db):
+def seed_payroll(db):
+    # Synthetic completed Day 28 payment; original schema guards stay enabled.
+    generation = db.execute("SELECT generation FROM world_state WHERE id=1").fetchone()[0]
+    contract_id = db.execute("SELECT id FROM player_signed_contracts WHERE player_id=193").fetchone()[0]
+    db.execute("UPDATE world_state SET season_number=1,day=28,phase='active',revision=1 WHERE id=1")
+    db.execute("INSERT INTO payroll_runs VALUES('cc-payroll',?,1,28,'IT-1',1,'cc-test-v1',?)", (generation, 'a'*64))
+    db.execute("INSERT INTO payroll_claims VALUES('cc-claim','cc-payroll',?,NULL,'reserve',0,28,125,62)", (contract_id,))
+    db.execute("INSERT INTO payroll_allocations VALUES('cc-allocation','cc-payroll','cc-claim',10)")
+    db.execute("INSERT INTO payroll_run_milestones VALUES('cc-payroll','sealed',?)", ('b'*64,))
+    txid = '3'.zfill(36)
+    lines = json.dumps([{"accountId":"club:IT-1","amountArc":-10},{"accountId":"reserve","amountArc":10}], separators=(",",":"))
+    db.execute("""INSERT INTO economic_transactions
+        (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,generation,season,day,occurred_at,lines_json)
+        VALUES(?,'payroll-fixture','payroll-fixture',?,'PAYROLL_AI','system','payroll-settlement-v1','cc-test-v1','cc-allocation',?,1,28,1,?)""",
+        (txid, hashlib.sha256(lines.encode()).hexdigest(), generation, lines))
+    db.execute("INSERT INTO payroll_payment_receipts VALUES(?,'cc-allocation')", (txid,))
+    db.execute("INSERT INTO payroll_run_milestones VALUES('cc-payroll','completed',?)", ('c'*64,))
+    db.commit()
+    checked(db)
+
+
+def identifiers(sql):
+    return {name.lower() for token in SQL_TOKENS.finditer(sql)
+            if (name := identifier(token.group())) is not None}
+
+
+def selected_definitions(db, narrow):
+    definitions = db.execute("""SELECT type,name,tbl_name,sql FROM sqlite_schema
+        WHERE type IN ('view','trigger') AND sql IS NOT NULL ORDER BY rowid""").fetchall()
+    if not narrow:
+        return definitions
+    # Include views referencing renamed tables, even if they expose columns via
+    # SELECT *. Include transitive view consumers and triggers that reference
+    # removed views. Preserve relative order of ALL sibling triggers on every
+    # affected table. This is intentionally conservative rather than guessing
+    # whether an apparently unrelated column reference is safe.
+    tokens = {name: identifiers(sql) for _, name, _, sql in definitions}
+    affected = set(COLUMNS)
+    views = set()
+    while True:
+        additions = {name for kind, name, _, sql in definitions if kind == "view"
+                     and (renamed_sql(sql) != sql or tokens[name] & affected)}
+        if additions <= views:
+            break
+        views |= additions
+        affected |= additions
+    trigger_tables = {table for kind, name, table, sql in definitions if kind == "trigger"
+                      and (renamed_sql(sql) != sql or tokens[name] & affected)}
+    return [row for row in definitions if (row[0] == "view" and row[1] in views)
+            or (row[0] == "trigger" and row[2] in trigger_tables)]
+
+
+def candidate_statements(db, narrow=False):
     # Recreate all views/triggers in the rehearsal to avoid dangling implicit
     # view columns while SQLite validates each ALTER. This deliberately broad
     # candidate is not yet a production migration: minimize its dependency
     # perimeter before promotion. Original creation order is preserved within
     # each object type (including relative trigger order).
-    definitions = db.execute("""SELECT type,name,sql FROM sqlite_schema
-        WHERE type IN ('view','trigger') AND sql IS NOT NULL ORDER BY rowid""").fetchall()
+    definitions = [(kind, name, sql) for kind, name, _, sql in selected_definitions(db, narrow)]
     statements = ["DROP TRIGGER " + quote(name) for kind, name, _ in reversed(definitions)
                   if kind == "trigger"]
     statements += ["DROP VIEW " + quote(name) for kind, name, _ in reversed(definitions)
@@ -222,14 +273,20 @@ def reject(db, statement):
         db.execute("RELEASE negative")
 
 
-def coordinated(db):
+def coordinated(db, narrow=False, with_payroll=False, emit_sql=False):
     seed_signed_and_ledger(db)
+    if with_payroll:
+        seed_payroll(db)
     before_schema, before_rows = schema(db), rows(db)
     before_columns = {name: columns(db, name) for _, name in objects(db)}
     before_definitions = {(kind, name): sql for kind, name, _, sql in before_schema
                           if kind in ("trigger", "view")}
     expected = {(kind, name): renamed_sql(sql) for (kind, name), sql in before_definitions.items()}
-    statements = candidate_statements(db)
+    statements = candidate_statements(db, narrow)
+    all_definitions = selected_definitions(db, False)
+    selected = selected_definitions(db, narrow)
+    if narrow and len(selected) >= len(all_definitions):
+        raise AssertionError("candidate did not narrow the view/trigger perimeter")
     db.execute("SAVEPOINT coordinated_cc")
     try:
         # No DML while guards are temporarily absent; every statement is DDL.
@@ -254,7 +311,11 @@ def coordinated(db):
             raise AssertionError("hold amount changed")
         if db.execute("SELECT annual_salary_cc FROM player_signed_contracts WHERE player_id=193").fetchone() != (125,):
             raise AssertionError("signed wage changed")
-        for statement in (
+        if with_payroll and db.execute("SELECT annual_salary_cc,due_cc,outstanding_cc FROM payroll_claim_outstanding WHERE id='cc-claim'").fetchone() != (125,62,52):
+            raise AssertionError("payroll history changed")
+        if with_payroll and db.execute("SELECT planned_cc,paid_cc FROM payroll_allocation_paid WHERE id='cc-allocation'").fetchone() != (10,10):
+            raise AssertionError("payroll receipt changed")
+        negative_statements = (
             "UPDATE economic_entries SET amount_cc=amount_cc+1",
             "DELETE FROM economic_transactions",
             "UPDATE economic_holds SET amount_cc=amount_cc+1",
@@ -263,7 +324,15 @@ def coordinated(db):
             "UPDATE player_signed_contracts SET annual_salary_cc=150",
             "DELETE FROM player_signed_contracts",
             "INSERT INTO economic_hold_releases(id,hold_id,amount_cc,actor_id,created_at) VALUES('overdraw','hold',4,'fixture',1)",
-        ):
+        )
+        if with_payroll:
+            negative_statements += (
+                "UPDATE payroll_claims SET due_cc=due_cc+1",
+                "UPDATE payroll_allocations SET planned_cc=planned_cc+1",
+                "DELETE FROM payroll_payment_receipts",
+                "UPDATE payroll_run_milestones SET digest='changed'",
+            )
+        for statement in negative_statements:
             reject(db, statement)
         if rows(db) != before_rows:
             raise AssertionError("negative checks altered evidence")
@@ -273,9 +342,15 @@ def coordinated(db):
         if db.execute("SELECT remaining_cc FROM economic_open_holds WHERE id='hold'").fetchone() != (2,):
             raise AssertionError("post-rename release did not materialize")
         checked(db)
-        return {"result": "COORDINATED_REHEARSAL_PASS", "renamed_columns": sum(map(len, COLUMNS.values())),
-                "ddl_statements": len(statements), "negative_guards": 8,
-                "production_migration_certified": False}
+        candidate = "\n\n".join(s.rstrip().rstrip(";") + ";" for s in statements) + "\n"
+        result = {"result": "COORDINATED_REHEARSAL_PASS", "renamed_columns": sum(map(len, COLUMNS.values())),
+                  "ddl_statements": len(statements), "negative_guards": len(negative_statements),
+                  "recreated_objects": len(selected), "baseline_objects": len(all_definitions),
+                  "candidate_sha256": hashlib.sha256(candidate.encode()).hexdigest(),
+                  "payroll_fixture": with_payroll, "production_migration_certified": False}
+        if emit_sql:
+            result["candidate_sql"] = candidate
+        return result
     finally:
         db.execute("ROLLBACK TO coordinated_cc")
         db.execute("RELEASE coordinated_cc")
@@ -283,10 +358,10 @@ def coordinated(db):
             raise AssertionError("coordinated rollback failed to restore schema and values")
 
 
-def run_coordinated():
+def run_coordinated(narrow=False, with_payroll=False, emit_sql=False):
     db = prepare_baseline()
     try:
-        return coordinated(db)
+        return coordinated(db, narrow, with_payroll, emit_sql)
     finally:
         db.close()
 
@@ -328,7 +403,11 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ['--coordinated']:
         print(json.dumps(run_coordinated(), indent=2))
+    elif sys.argv[1:] == ['--candidate']:
+        print(json.dumps(run_coordinated(narrow=True, with_payroll=True), indent=2))
+    elif sys.argv[1:] == ['--emit-candidate']:
+        print(run_coordinated(narrow=True, with_payroll=True, emit_sql=True)['candidate_sql'], end='')
     elif not sys.argv[1:]:
         raise SystemExit(main())
     else:
-        raise SystemExit('usage: rehearse-cc-schema.py [--coordinated]')
+        raise SystemExit('usage: rehearse-cc-schema.py [--coordinated|--candidate|--emit-candidate]')

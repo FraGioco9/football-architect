@@ -17,3 +17,21 @@ class CcSchemaRehearsalTest(unittest.TestCase):
         self.assertEqual(result['renamed_columns'], 14)
         self.assertEqual(result['negative_guards'], 8)
         self.assertFalse(result['production_migration_certified'])
+
+    def test_narrowed_candidate_and_paid_history(self):
+        import hashlib
+        import json
+        result = PROBE['run_coordinated'](narrow=True, with_payroll=True, emit_sql=True)
+        self.assertEqual(result['result'], 'COORDINATED_REHEARSAL_PASS')
+        self.assertEqual(result['renamed_columns'], 14)
+        self.assertEqual(result['negative_guards'], 12)
+        self.assertLess(result['recreated_objects'], result['baseline_objects'])
+        self.assertTrue(result['payroll_fixture'])
+        self.assertFalse(result['production_migration_certified'])
+        candidate = result.pop('candidate_sql')
+        self.assertEqual(hashlib.sha256(candidate.encode()).hexdigest(), result['candidate_sha256'])
+        # Public schema-only diagnostic for reproducing the reviewed candidate
+        # without requiring a second checkout. Never output fixture data or hashes.
+        print("CC_DDL_CANDIDATE_META " + json.dumps(result, sort_keys=True))
+        for index, chunk in enumerate(candidate.splitlines(keepends=True)):
+            print("CC_DDL_CANDIDATE_LINE " + json.dumps([index, chunk]))
