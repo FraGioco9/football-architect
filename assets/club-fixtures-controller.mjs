@@ -116,6 +116,7 @@ export function mountClubFixtures({host,manifest}){
     const trigger=control.querySelector('button'),incomingTrigger=next.querySelector('button');
     trigger.setAttribute('aria-label',incomingTrigger.getAttribute('aria-label'));
     trigger.disabled=incomingTrigger.disabled;
+    if(next.closest('[hidden]'))bindings.get(id)?.close();
     next.replaceWith(control);
    }
    const focusedNext=panel.querySelector('[data-club-fixtures-next]')===document.activeElement;

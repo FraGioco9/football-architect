@@ -2067,8 +2067,10 @@ test('CLUB-FIXTURES browser: canonical reads, delayed tabs, controls, responsive
   assert.equal(await run("document.querySelector('.club-fixtures-notice')"),null,'errors add no notice');
   failFixtures=false;world={...world,revision:0,seasonNumber:0,day:0,phase:'unstarted'};
   await cmd('Page.navigate',{url:origin+'/clubs/it/1/fixtures?season=0'});await wait("location.search===''&&document.querySelector('.club-fixtures')?.dataset.clubFixturesState==='unstarted'");
-  assert.deepEqual(await run("[...document.querySelectorAll('[data-club-fixture-control=season] [data-menu-value]')].map(n=>n.dataset.menuValue)"),['1'],'world Season 0 still offers only viewed Season 1');
-  assert.equal(await run("document.querySelector('[data-club-fixtures-next]').disabled"),true,'Season 0 disables next match');
+  assert.deepEqual(await run("[...document.querySelectorAll('[data-club-fixture-control=season] [data-menu-value]')].map(n=>n.dataset.menuValue)"),['1'],'world Season 0 retains the canonical Season 1 selection');
+  assert.equal(await run("document.querySelector('.club-fixtures-controls').getClientRects().length"),0,'Season 0 hides unused fixture controls');
+  assert.equal(await run("document.querySelector('.club-fixtures-list').getClientRects().length"),0,'Season 0 hides the empty fixture list');
+  assert.equal(await run("document.querySelector('.club-fixtures-notice').textContent"),'The fixture schedule has not been published yet.');
   assert.deepEqual(await run('window.__errors'),[]);
   useDev=true;
   const devSetup=season=>"sessionStorage.setItem('football-architect:debug-enabled','on');sessionStorage.setItem('football-architect:standings-dev-preview','on');sessionStorage.setItem('football-architect:standings-dev-season','"+season+"');sessionStorage.setItem('football-architect:standings-dev-matchdays','4');sessionStorage.setItem('football-architect:calendar-dev-world-day','16');";

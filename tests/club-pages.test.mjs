@@ -1073,3 +1073,22 @@ test('NAV-PERSIST-01 lazy Club profile deduplicates reads and does not repaint a
  controller.abort();requests[1].resolve({ok:true,json:async()=>{throw Error('obsolete response must not be parsed')}});
  await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(published,[]);assert.equal(fresh.getManifest(),null);
 });
+
+test('S0-25: only verified inaugural preseason fixtures compact the controls and empty list',async()=>{
+ const {default:ui}=await import('../assets/club-fixtures.js');
+ const base={source:'authoritative',season:1,rows:[],competitions:[],coverage:'unstarted',world:{seasonNumber:0,day:0,phase:'unstarted'}};
+ const render=(snapshot,lang='en',season=1)=>ui.render({lang,season,seasons:[season],snapshot});
+ const prepared={...base,coverage:'unpublished',world:{seasonNumber:1,day:0,phase:'preparing'}};
+ for(const lang of ['en','de','es','fr','it'])for(const snapshot of [base,prepared]){
+  const html=render(snapshot,lang);
+  assert.match(html,/class="club-fixtures-controls" hidden/);
+  assert.match(html,/class="club-fixtures-list" aria-busy="false" hidden/);
+  assert.match(html,/class="app-competition-status club-fixtures-notice" role="status"/);
+ }
+ assert.match(render(base),/The fixture schedule has not been published yet\./);
+ for(const snapshot of [{...base,source:'dev'},{...base,coverage:'error'},{...base,coverage:'loading'},
+  {...prepared,coverage:'partial'},{...prepared,world:{seasonNumber:1,day:1,phase:'active'}},
+  {...prepared,season:2,world:{seasonNumber:2,day:0,phase:'preparing'}}]){
+  assert.doesNotMatch(render(snapshot),/club-fixtures-notice|club-fixtures-controls" hidden/);
+ }
+});
