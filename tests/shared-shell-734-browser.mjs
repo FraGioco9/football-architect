@@ -144,14 +144,14 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
       document.documentElement.dataset.persistentRoute===path&&
-      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
+      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path+
       '; '+JSON.stringify({engine,authorized,fallbackEvidence,documentRequests,errors}));
     assert.deepEqual(fallbackEvidence,[],'No native fallback during supported route navigation');
     assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/clubs/it/1/overview':'[data-nav01-clubs]','/clubs/it/1/roster':'[data-nav01-clubs]','/clubs/it/2/history':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
@@ -179,6 +179,23 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.goBack({waitUntil:'commit',timeout:30000});
    await assertPersistent('/clubs');
    await page.waitForFunction(()=>document.querySelector('#nav01-clubs input')?.value==='Torino');
+   // Canonical static Club identity/profile and real intra-club tabs.
+   const openClub=async path=>{
+    await page.evaluate(path=>{
+     const link=document.createElement('a');link.id='qa-club-link';link.href=path;link.textContent='Club';document.querySelector('#app-divisions').append(link);
+    },path);
+    await page.locator('#qa-club-link').click();await assertPersistent(path);
+    await page.waitForFunction(()=>document.querySelector('#club-page')?.dataset.clubDetailHistoryReady==='true');
+   };
+   await openClub('/clubs/it/1/overview');
+   const clubRoot=await page.locator('#club-page').elementHandle();
+   await page.locator('#club-page .club-tabs a[href="/clubs/it/1/roster"]').click();
+   await assertPersistent('/clubs/it/1/roster');
+   assert.equal(await clubRoot.evaluate(node=>node===document.querySelector('#club-page')),true,'intra-club tab retains controller root');
+   await openClub('/clubs/it/2/history');
+   assert.equal(await clubRoot.evaluate(node=>node.isConnected),false,'cross-club route releases old root');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/1/roster');
+   await page.waitForFunction(()=>document.querySelector('#club-page')?.dataset.clubDetailHistoryReady==='true');
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');

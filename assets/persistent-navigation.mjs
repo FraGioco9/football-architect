@@ -3,9 +3,15 @@
 const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players', '/matches', '/history', '/settings', '/calendar']);
 
 // A family key is not a URL; only canonical positive safe-integer match IDs match it.
-const matchFamily='/matches/:id',playerFamily='/players/:id';
+const matchFamily='/matches/:id',playerFamily='/players/:id',clubFamily='/clubs/:country/:id/:view';
+export function clubRouteBase(path){
+  const match=/^(\/clubs\/(?:it|eng|es|de|fr|pt|nl|br)\/(?:[1-9]|[1-3][0-9]|40))\/(?:overview|roster|fixtures|records|history)$/.exec(path);
+  return match?.[1]??null;
+}
+function sameClubRoute(from,to){const base=clubRouteBase(from);return !!base&&base===clubRouteBase(to);}
 export function persistentFamily(path){
   if(pilotPaths.has(path))return path;
+  if(clubRouteBase(path))return clubFamily;
   const detail=/^\/(matches|players)\/([1-9][0-9]*)$/.exec(path);
   return detail&&Number.isSafeInteger(Number(detail[2]))?(detail[1]==='matches'?matchFamily:playerFamily):null;
 }
@@ -17,7 +23,7 @@ export function resolvePersistentTarget(from, to, adapters) {
     const source = new URL(from), target = new URL(to, source);
     if (!['http:', 'https:'].includes(source.protocol) || target.origin !== source.origin ||
         source.username || source.password || target.username || target.password ||
-        source.pathname === target.pathname || !persistentFamily(source.pathname) ||
+        source.pathname === target.pathname || sameClubRoute(source.pathname,target.pathname) || !persistentFamily(source.pathname) ||
         !persistentFamily(target.pathname) || typeof adapters.get(persistentFamily(source.pathname)) !== 'function' ||
         typeof adapters.get(persistentFamily(target.pathname)) !== 'function') return null;
     return target;
@@ -90,6 +96,9 @@ const pilot = Object.freeze({
     ids:['app-dashboard','app-calendar','app-settings','app-transfers']}),
   '/clubs': Object.freeze({id:'app-divisions',selector:'#nav01-clubs',
     css:'/assets/clubs-directory.css',script:'/assets/clubs-directory.js',classic:true,stripSearchBootstrap:true,
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  [clubFamily]: Object.freeze({id:'app-divisions',selector:'#club-page',
+    css:'/assets/club-page.css',script:'/assets/club-page.js',classic:true,clubDetail:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/competitions': Object.freeze({id:'app-divisions',selector:'#app-divisions.app-world-view',
     css:'/assets/competition-rewards.css',script:'/assets/rewards-ui.mjs',divisionLogos:true,
@@ -240,6 +249,12 @@ function readPage(doc, html, url) {
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
+    if(spec.clubDetail&&node.id===spec.id){
+      const scripts=[...node.querySelectorAll('script')];
+      if(scripts.length!==1||scripts[0].attributes.length!==1||!scripts[0].hasAttribute('data-fa-club-first-paint')||
+         !scripts[0].closest('#club-page'))throw Error('Unexpected Club first-paint bootstrap');
+      scripts[0].remove();
+    }
     if(spec.playerDetail&&node.id===spec.id){
       const scripts=[...node.querySelectorAll('script')],markers=['data-player-detail-tabs-first-paint','data-player-history-scroll-first-paint'];
       if(scripts.length!==markers.length||scripts.some((script,i)=>script.attributes.length!==1||!script.hasAttribute(markers[i])))
@@ -348,6 +363,24 @@ async function installBrowserPilot(win,doc){
     if(typeof win.faMountClubsDirectory!=='function'||typeof win.faBindCompetitionMenu!=='function'||!win.faRoutesRegistry)
       throw Error('Unavailable club directory adapter');
   }
+  let clubFirstPaint,clubCrests;
+  async function prepareClubDetail(){
+    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.faBindCompetitionMenu)await import('./competition-tabs.js');
+    if(!win.faClubFixtures)await import('./club-fixtures.js');
+    if(!win.faClubRecords)await import('./club-records.js');
+    if(!win.faMarketValue)await import('./market-value-format.js');
+    if(!win.faClubModel)await import('./club-model.js');
+    if(!win.faMountClubHistoryUi)await import('./competition-history.js');
+    clubFirstPaint=await import('./club-first-paint.mjs');
+    clubCrests=await prepareCanonicalCrests();
+    await import('./players-mobile.js');
+    if(!win.faMountClubDetail)await import('./club-page.js');
+    if(typeof win.faMountClubDetail!=='function'||typeof win.faMountClubHistoryUi!=='function'||
+       typeof clubFirstPaint.mountClubFirstPaint!=='function'||!win.faClubFixtures||!win.faClubRecords||!win.faClubModel||!win.faMarketValue||!win.faBindCompetitionMenu)
+      throw Error('Unavailable Club Detail adapter');
+  }
+  function mountClubDetail(root){return win.faMountClubDetail(root,{mountFirstPaint:clubFirstPaint.mountClubFirstPaint,expectedCrests:clubCrests});}
   let competitionRewards;
   async function prepareCompetitions(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
@@ -391,7 +424,7 @@ async function installBrowserPilot(win,doc){
     matches=await import('./matches-directory.mjs');
     if(typeof matches.mountMatches!=='function'||!win.faBindCompetitionMenu)throw Error('Unavailable matches adapter');
   }
-  async function prepareMatchDetail(){
+  async function prepareCanonicalCrests(){
     const {publicClubIdentityCatalog}=await import('./match-public-context.mjs');
     const canonical=publicClubIdentityCatalog().clubCrests;
     const ids=Object.keys(canonical).sort();
@@ -402,6 +435,11 @@ async function installBrowserPilot(win,doc){
         throw Error('Incompatible crest catalogue');
     }else win.faClubCrests=Object.freeze(ids);
     if(!win.faClubCrestRendererReady)await import('./club-crests.js');
+    if(!win.faClubCrestRendererReady)throw Error('Unavailable crest renderer');
+    return canonical;
+  }
+  async function prepareMatchDetail(){
+    await prepareCanonicalCrests();
     if(!win.faMountMatchDetail)await import('./match-detail.js');
     if(!win.faClubCrestRendererReady||typeof win.faMountMatchDetail!=='function')throw Error('Unavailable match detail adapter');
   }
@@ -434,10 +472,11 @@ async function installBrowserPilot(win,doc){
   }
   const mountSettings=root=>root?.querySelector('#site-language')&&root.querySelector('[data-theme-choice]')?()=>{}:null;
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
-    ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions],
+    ['/clubs',root=>win.faMountClubsDirectory(root)],[clubFamily,mountClubDetail],['/competitions',mountCompetitions],
     ['/players',(root,options)=>win.faMountPlayersDirectory(root,options)],[playerFamily,mountPlayerDetail],['/matches',root=>matches.mountMatches(root)],
     [matchFamily,(root,options)=>win.faMountMatchDetail(root,options)],['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
   if(displayed==='/clubs')await prepareClubs();
+  if(persistentFamily(displayed)===clubFamily)await prepareClubDetail();
   if(displayed==='/competitions')await prepareCompetitions();
   if(displayed==='/players')await preparePlayers();
   if(persistentFamily(displayed)===playerFamily)await preparePlayerDetail();
@@ -488,6 +527,7 @@ async function installBrowserPilot(win,doc){
       const prepared=readPage(doc,html,url);
       navigationPhase='prepare:dependencies';
       if(url.pathname==='/clubs')await prepareClubs();
+      if(prepared.spec.clubDetail)await prepareClubDetail();
       if(url.pathname==='/competitions')await prepareCompetitions();
       if(url.pathname==='/players')await preparePlayers();
       if(prepared.spec.playerDetail)await preparePlayerDetail();
@@ -537,7 +577,7 @@ async function installBrowserPilot(win,doc){
     navigationPhase='commit:shell-route';
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[persistentFamily(displayed)]);
+    const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]',[clubFamily]:'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[persistentFamily(displayed)]);
     if(!selected)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);
@@ -579,7 +619,17 @@ async function installBrowserPilot(win,doc){
     rememberScroll();
     void coordinator.navigate({from:from(),to:url.href});
   }
+  function recordClubRoute(){
+    if(!sameClubRoute(displayed,win.location.pathname))return;
+    displayed=win.location.pathname;lastHref=win.location.href;
+    doc.documentElement.dataset.persistentRoute=displayed;
+  }
   function onPop(){
+    if(sameClubRoute(displayed,win.location.pathname)&&displayed!==win.location.pathname){
+      coordinator.cancel();
+      if(main.querySelector('#club-page')?.dataset.clubDetailHistoryReady!=='true'){win.location.reload();return;}
+      recordClubRoute();return; // Existing Club controller owns this traversal.
+    }
     if(win.location.pathname===displayed){coordinator.cancel();lastHref=win.location.href;return}
     const url=resolvePersistentTarget(lastHref,win.location.href,adapters);
     if(!url||!compatibleLocale(url)){coordinator.cancel();win.location.reload();return}
@@ -587,6 +637,7 @@ async function installBrowserPilot(win,doc){
   }
   doc.addEventListener('click',onClick,true);
   win.addEventListener('popstate',onPop,true);
+  win.addEventListener('fa:club-route-change',recordClubRoute);
   win.addEventListener('pagehide',()=>{rememberScroll();coordinator.cancel()});
   pane.addEventListener('scroll',rememberScroll,{passive:true});
   if('scrollRestoration' in win.history)win.history.scrollRestoration='manual';

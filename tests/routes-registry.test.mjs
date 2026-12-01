@@ -41,7 +41,7 @@ test('A03-04D: classic and CommonJS route cores expose the same immutable pure A
  }
 });
 
-import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator, calendarEntry, persistentFamily, matchInitialScript} from '../assets/persistent-navigation.mjs';
+import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator, calendarEntry, persistentFamily, matchInitialScript, clubRouteBase} from '../assets/persistent-navigation.mjs';
 const origin = 'https://app.example.test';
 const registered = () => new Map([['/dashboard', async () => 'dashboard'], ['/transfers', async () => 'transfers']]);
 
@@ -262,4 +262,26 @@ test('NAV-PERSIST-01 public player identity requires its own registered numeric 
  const router=createNavigationCoordinator({adapters,commit:v=>committed.push(v),fallback:()=>assert.fail('unexpected fallback')});
  assert.equal(await router.navigate({from:origin+'/players/42',to:'/players/43?view=history'}),'committed');
  assert.equal(committed[0].prepared,'/players/43');
+});
+
+
+test('NAV-PERSIST-01 Club Detail registers only canonical identities; intra-club paths remain locally owned',async()=>{
+ const adapters=registered(),family='/clubs/:country/:id/:view';
+ adapters.set('/clubs',async()=> 'directory');
+ assert.equal(resolvePersistentTarget(origin+'/clubs','/clubs/it/1/overview',adapters),null);
+ adapters.set(family,async({url})=>url.pathname);
+ for(const country of ['it','eng','es','de','fr','pt','nl','br'])for(const id of [1,40])for(const view of ['overview','roster','fixtures','records','history']){
+  const path='/clubs/'+country+'/'+id+'/'+view;
+  assert.equal(clubRouteBase(path),'/clubs/'+country+'/'+id);
+  assert.equal(persistentFamily(path),family);
+  assert.equal(resolvePersistentTarget(origin+'/clubs',path,adapters).pathname,path);
+ }
+ for(const path of ['/clubs/it/1','/clubs/it/01/overview','/clubs/it/0/overview','/clubs/it/41/overview','/clubs/xx/1/overview','/clubs/IT/1/overview','/clubs/it/1/stats','/clubs/it/1/overview/','/clubs/_shared/index.html','/api/clubs/it/1/history','/clubs/it/%31/overview'])assert.equal(persistentFamily(path),null,path);
+ assert.equal(resolvePersistentTarget(origin+'/clubs/it/1/overview','/clubs/it/1/roster',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/clubs/it/1/roster','/clubs/it/1/overview',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/clubs/it/1/roster','/clubs/it/2/roster',adapters).pathname,'/clubs/it/2/roster');
+ const committed=[];
+ const router=createNavigationCoordinator({adapters,commit:v=>committed.push(v),fallback:()=>assert.fail('unexpected fallback')});
+ assert.equal(await router.navigate({from:origin+'/clubs/it/1/roster',to:'/clubs/it/2/history'}),'committed');
+ assert.equal(committed[0].prepared,'/clubs/it/2/history');
 });

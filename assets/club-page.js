@@ -3,7 +3,7 @@
  'use strict';
  if(window.faMountClubDetail)return;
  const mounted=new WeakMap();
- function mount(host,{mountFirstPaint=null}={}){
+ function mount(host,{mountFirstPaint=null,expectedCrests=null}={}){
  const model=window.faClubModel,initial=model?.route(location.pathname);
  if(!host||!initial)return null;
  if(mounted.has(host))return mounted.get(host);
@@ -16,6 +16,7 @@
   const errors=[];
   for(const cleanup of cleanups.splice(0).reverse()){try{cleanup()}catch(error){errors.push(error)}}
   delete document.documentElement.dataset.clubIdentityReady;delete document.documentElement.dataset.clubReady;delete document.documentElement.dataset.clubShellReady;
+  delete host.dataset?.clubDetailHistoryReady;
   mounted.delete(host);
   if(errors.length)throw new AggregateError(errors,'Club Detail cleanup failed');
  }
@@ -26,6 +27,11 @@
   }finally{own(host.faDisposeClubFirstPaint);}
  }catch(error){dispose();throw error;}
  if(window.faMountClubHistoryUi)own(window.faMountClubHistoryUi(host));
+ let skipLink=document.querySelector?.('.skip-link');
+ if(!skipLink&&mountFirstPaint){
+  skipLink=document.createElement('a');skipLink.className='skip-link';skipLink.href='#main-content';skipLink.textContent=model.copies.en.skip;
+  document.body.prepend(skipLink);own(()=>skipLink.remove());
+ }else if(skipLink&&!mountFirstPaint&&skipLink.parentElement===document.body)own(()=>skipLink.remove());
  void initialize();return dispose;
  async function initialize(){
  let rosterMenuEvents=null,rosterStatTip=null,rosterStatActive=null;
@@ -101,6 +107,10 @@
     rivalries:profile.rivalries};
   }
   if(!isActive())return;
+  if(expectedCrests){const ids=Object.keys(expectedCrests).sort();
+   if(JSON.stringify(Object.keys(manifest.clubCrests).sort())!==JSON.stringify(ids)||ids.some(id=>manifest.clubCrests[id]!==expectedCrests[id]))
+    throw Error('Incompatible canonical Club crest catalogue');
+  }
   window.faClubCrests=manifest.clubCrests;
   own(()=>{rosterMenuEvents?.abort();rosterStatActive?.removeAttribute('aria-describedby');rosterStatTip?.remove();});
   // Move already-loaded crest hosts rather than tearing down images on navigation,
@@ -425,7 +435,7 @@
    const titleName=manifest.clubs.find(club=>club.countryId===selected.countryId&&club.clubId===selected.clubId)?.primaryName?.trim();
     const fallback={en:'Club',de:'Verein',es:'Club',fr:'Club',it:'Club'};
     document.title=(titleName&&!/^(?:undefined|null|nan)$/i.test(titleName)?titleName:fallback[language()])+' — Football Conductor';
-   document.querySelector('.skip-link').textContent=model.copies[language()].skip;
+   if(skipLink)skipLink.textContent=model.copies[language()].skip;
    // Loading Roster subviews are inert anchors without href. Routing those
    // through faAppHref(null) throws and used to trigger the whole-page error.
    for(const link of host.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
@@ -912,6 +922,7 @@
     host.querySelector('.club-tabs [aria-current="page"]')?.focus({preventScroll:true});
    }
   },{signal:lifetimeSignal});
+  host.dataset.clubDetailHistoryReady='true';
   if(!window.faClubCrestRendererReady)await import('/assets/club-crests.js');
  }catch(error){
   if(!isActive())return;
@@ -927,5 +938,8 @@
  }
  }
  window.faMountClubDetail=mount;
- const host=document.getElementById('club-page');if(host)mount(host);
+ const host=document.getElementById('club-page');if(host){
+  mount(host);
+  void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
+ }
 })();

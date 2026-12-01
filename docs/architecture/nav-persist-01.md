@@ -420,3 +420,17 @@ on a different page is inert. Club disposal closes/removes its portals,
 restores shell overflow synchronously and clears only its own public helpers.
 A queued native close event cannot unlock or focus a subsequent Club page.
 Cold Club mounting and the existing competition-only record API stay intact.
+
+## Club Detail route adapter candidate
+
+Register only canonical public Club country/ID/subview URLs. Cross-club
+navigation uses the router; same-club tabs remain owned by the existing Club
+controller, including its deliberate native Overview-only profile fallback.
+Track local route events and delegate same-club popstate only after that
+controller's history handler is ready. Strictly remove the sole generated
+bootstrap marker, import trusted dependencies and check the canonical crest
+registry shared with Match Detail. Preserve the cold/warm skip link and scope
+its removal. Add canonical route tests and a strict shell browser journey with
+real static identities, local Roster tab, cross-club History and Back.
+This candidate requires review and native browser certification before branch
+publication; no change to protected routes or sporting source authority.
