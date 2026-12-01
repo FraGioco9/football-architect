@@ -9,7 +9,9 @@ function validateLimits(limits){
   limits.dt,limits.maxSpeed,limits.acceleration,limits.braking,
   limits.turnRate,limits.maxX,limits.maxY
  ].every(n=>finite(n)&&n>0)||
-  (limits.arrivalToleranceM!==undefined&&(!finite(limits.arrivalToleranceM)||limits.arrivalToleranceM<0)))
+  (limits.arrivalToleranceM!==undefined&&(!finite(limits.arrivalToleranceM)||limits.arrivalToleranceM<0))||
+  (limits.accelerationTaper!==undefined&&(!finite(limits.accelerationTaper)||limits.accelerationTaper<0||limits.accelerationTaper>=1))||
+  (limits.turnBraking!==undefined&&typeof limits.turnBraking!=='boolean'))
   throw new TypeError('Finite positive canonical kinematic limits required');
 }
 // Equivalent to the previously inline free-space velocity and pitch-bound step.
@@ -25,11 +27,19 @@ export function advanceFreePlayerKinematics(player,target,limits){
  // destination tolerance, without position snapping or a second mover.
  // Existing Carry and legacy callers omit this limit and keep exact behavior.
  const arrived=limits.arrivalToleranceM>0&&dist<=limits.arrivalToleranceM;
- const speedLimit=arrived?0:Math.min(limits.maxSpeed,Math.sqrt(2*limits.braking*dist));
+ let speedLimit=arrived?0:Math.min(limits.maxSpeed,Math.sqrt(2*limits.braking*dist));
+ if(limits.turnBraking===true&&dist>1e-8&&previousSpeed>.05){
+  const cosine=clamp((player.vx*dx+player.vy*dy)/(previousSpeed*dist),-1,1);
+  // Brake into a change of heading; a full reversal first sheds momentum.
+  // This changes requested speed, not position, orientation or collision state.
+  speedLimit*=Math.sqrt((1+cosine)/2);
+ }
  const targetVx=dist>1e-8?dx/dist*speedLimit:0;
  const targetVy=dist>1e-8?dy/dist*speedLimit:0;
  const dvx=targetVx-player.vx,dvy=targetVy-player.vy,dv=Math.hypot(dvx,dvy);
- const maxDelta=(speedLimit<previousSpeed?limits.braking:limits.acceleration)*limits.dt;
+ const availableAcceleration=limits.accelerationTaper===undefined?limits.acceleration:
+  limits.acceleration*(1-limits.accelerationTaper*clamp(previousSpeed/limits.maxSpeed,0,1));
+ const maxDelta=(speedLimit<previousSpeed?limits.braking:availableAcceleration)*limits.dt;
  const ratio=dv>maxDelta?maxDelta/dv:1;
  let vx=player.vx+dvx*ratio,vy=player.vy+dvy*ratio;
  if(Math.hypot(vx,vy)<1e-9){vx=0;vy=0;}

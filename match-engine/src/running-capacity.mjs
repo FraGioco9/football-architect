@@ -1,11 +1,12 @@
 // #886 — shared reference-50 physical running capacities, independent of ball intent.
 // LOC-04: owner-authorized human-reference candidate, all attributes = 50.
-// This is an effective constant-rate approximation, not ME-07 attribute mapping.
+// LOC-05: speed-dependent acceleration and turn braking at reference 50.
+// This is a provisional human-motion model, not ME-07 attribute mapping.
 export const RUNNING_INTENSITIES=Object.freeze(['slow','moderate','sprint']);
 const RUNNING_REFERENCE=Object.freeze({
  slow:Object.freeze({maxSpeedMps:3,accelerationMps2:2.5,brakingMps2:3.5}),
  moderate:Object.freeze({maxSpeedMps:4.7,accelerationMps2:3.5,brakingMps2:4.5}),
- sprint:Object.freeze({maxSpeedMps:7,accelerationMps2:4.8,brakingMps2:5.5})
+ sprint:Object.freeze({maxSpeedMps:8,accelerationMps2:4.8,brakingMps2:5.5})
 });
 // Frozen U-27 historical comparator, NOT an alternate live movement system.
 const HISTORICAL_RUNNING_REFERENCE=Object.freeze({
@@ -25,11 +26,14 @@ export function referenceRunningCapacity(intensity){
 // A 2cm provisional destination tolerance avoids discrete 60Hz limit cycles.
 // This is an arrival criterion, not a displacement or a player attribute.
 export const REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M=0.02;
+// Fraction of launch acceleration lost by the reference maximum speed.
+export const REFERENCE_RUNNING_ACCELERATION_TAPER=0.65;
+export const REFERENCE_RUNNING_PHYSICS=Object.freeze({accelerationTaper:REFERENCE_RUNNING_ACCELERATION_TAPER,turnBraking:true});
 export function referenceRunningLimits(intensity,baseLimits){
  const c=referenceRunningCapacity(intensity);
  return Object.freeze({...baseLimits,maxSpeed:c.maxSpeedMps,
   acceleration:c.accelerationMps2,braking:c.brakingMps2,
-  arrivalToleranceM:REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M});
+  ...REFERENCE_RUNNING_PHYSICS,arrivalToleranceM:REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M});
 }
 
 // Controlled ball-free inputs only; all physical integration remains in the canonical mover.
@@ -59,6 +63,8 @@ export function ordinaryOffBallRunningIntensity(kind,distanceM){
  if(!Number.isFinite(distanceM)||distanceM<0)throw new TypeError('Finite nonnegative destination distance required');
  if(!['support-run','cover-pass','press-ball'].includes(kind))return null;
  const jog=referenceRunningCapacity('slow');
- const shortDistance=jog.maxSpeedMps**2/(2*jog.accelerationMps2)+jog.maxSpeedMps**2/(2*jog.brakingMps2);
+ const k=REFERENCE_RUNNING_ACCELERATION_TAPER;
+ // Integrate v/a(v) from zero to maximum, then add stopping distance.
+ const shortDistance=jog.maxSpeedMps**2/jog.accelerationMps2*(-Math.log1p(-k)-k)/k**2+jog.maxSpeedMps**2/(2*jog.brakingMps2);
  return distanceM<=shortDistance?'slow':kind==='press-ball'?'sprint':'moderate';
 }

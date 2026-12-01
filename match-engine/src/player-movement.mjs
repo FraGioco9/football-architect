@@ -6,7 +6,7 @@ import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_M
 // 22 tactical placeholders at fixed 60Hz, using the actual ball XY position.
 // Research LAB only. No Rapier bodies, ball contact, official world or club data.
 import {advanceFreePlayerKinematics,advancePlayerOrientation,advanceGoalkeeperBallOrientation} from './individual-kinematics.mjs';
-import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity} from './running-capacity.mjs';
+import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity,referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_PHYSICS} from './running-capacity.mjs';
 import {advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
 import {nativeCarryActionWitnessTick} from './native-carry-contact-events.mjs';
 import {validateSoloCarryAttributes}
@@ -36,7 +36,9 @@ export const PLAYER_DT=1/60;
 export const PLAYER_PITCH=Object.freeze({lengthM:105,widthM:68});
 export const PLAYER_RADIUS_M=0.44;
 export const PLAYER_MIN_SEPARATION_M=2*PLAYER_RADIUS_M+0.10;
-export const PLAYER_MAX_SPEED_MPS=7;
+// Canonical native-frame safety envelope; ordinary legacy/special duties
+// retain their previous 7m/s default, not an automatic speed increase.
+export const PLAYER_MAX_SPEED_MPS=referenceRunningCapacity('sprint').maxSpeedMps;
 export const PLAYER_ACCEL_MPS2=9;
 export const PLAYER_BRAKE_MPS2=12;
 export const PLAYER_TURN_RAD_PER_S=6;
@@ -133,7 +135,7 @@ export const PLAYER_OBSERVED_MOTION_THRESHOLD_MPS=0.2;
 export const PLAYER_OBSERVED_VECTOR_SECONDS=0.4;
 export const PLAYER_OBSERVED_PATH_WINDOW_TICKS=120;
 const PLAYER_KINEMATIC_LIMITS=Object.freeze({
- dt:PLAYER_DT,maxSpeed:PLAYER_MAX_SPEED_MPS,
+ dt:PLAYER_DT,maxSpeed:historicalRunningCapacity('sprint').maxSpeedMps,
  acceleration:PLAYER_ACCEL_MPS2,braking:PLAYER_BRAKE_MPS2,
  turnRate:PLAYER_TURN_RAD_PER_S,
  maxX:PLAYER_PITCH.lengthM/2-PLAYER_RADIUS_M,
@@ -159,9 +161,10 @@ const D08_SLIDE_KINEMATIC_LIMITS=Object.freeze({
 const D09_RECOVERY_KINEMATIC_LIMITS=Object.freeze({
  ...D01_CHASE_KINEMATIC_LIMITS,maxSpeed:6.5,acceleration:15,braking:15
 });
-const soloKinematicLimits=phase=>Object.freeze({
+const soloKinematicLimits=(phase,current=false)=>Object.freeze({
  ...D01_KINEMATIC_LIMITS,maxSpeed:phase.maxSpeedMps,
- acceleration:phase.accelerationMps2,braking:phase.brakingMps2
+ acceleration:phase.accelerationMps2,braking:phase.brakingMps2,
+ ...(current?REFERENCE_RUNNING_PHYSICS:{})
 });
 const baseFormation=Object.freeze([
  [-48,0],[-35,-22],[-35,-8],[-35,8],[-35,22],
@@ -3118,15 +3121,15 @@ export function createPlayerMovement(options={}){
    const gettingUp=directedDribble&&isDuelGettingUp(duelTransition,p.id,tick+1)||!!collectiveApproaches&&isDuelGettingUp(collectiveControl,p.id,tick+1);
    const balance=nativeBalance[p.id]??shoulderBalance[p.id];
    const shoulderCollection=directedDribble&&(isShoulderCollecting(duelTransition,p.id,tick+1)||isSlideCollecting(duelTransition,p.id,tick+1));
-   const limits=gettingUp?{...D01_KINEMATIC_LIMITS,braking:15}:balance?{...D01_KINEMATIC_LIMITS,maxSpeed:balance.maxSpeed,acceleration:12,braking:32}:shoulderCollection?D09_RECOVERY_KINEMATIC_LIMITS:sliding?D08_SLIDE_KINEMATIC_LIMITS:(recoveringEffective||loosePursuit)?D09_RECOVERY_KINEMATIC_LIMITS:(shoulderPursuit||blockApproach?.actorId===p.id||duelInterception?.actorId===p.id||smallSided?.interceptionStart&&p.id===smallSided.opponent+'-2')?D01_CHASE_KINEMATIC_LIMITS:openCarryMotion[p.id]?soloKinematicLimits(openCarryMotion[p.id].configuration):!collectiveApproaches&&smallSided?.id==='carry-solo'&&smallActive.has(p.id)?
+   const limits=gettingUp?{...D01_KINEMATIC_LIMITS,braking:15}:balance?{...D01_KINEMATIC_LIMITS,maxSpeed:balance.maxSpeed,acceleration:12,braking:32}:shoulderCollection?D09_RECOVERY_KINEMATIC_LIMITS:sliding?D08_SLIDE_KINEMATIC_LIMITS:(recoveringEffective||loosePursuit)?D09_RECOVERY_KINEMATIC_LIMITS:(shoulderPursuit||blockApproach?.actorId===p.id||duelInterception?.actorId===p.id||smallSided?.interceptionStart&&p.id===smallSided.opponent+'-2')?D01_CHASE_KINEMATIC_LIMITS:openCarryMotion[p.id]?soloKinematicLimits(openCarryMotion[p.id].configuration,!!openCarryMotion[p.id].cycle):!collectiveApproaches&&smallSided?.id==='carry-solo'&&smallActive.has(p.id)?
      // The old generic 6m/s/9m/s² recovery overrides the fixed phase
      // whenever a strong Sprint push opens a >1.5m gap, making Sprint
      // look like Moderate. Fixed DEV LABs keep their own bounded phase
      // limits even while chasing the real, freely rolling Rapier ball.
      options.researchSoloCarryLockedPhase!==undefined?
-      soloKinematicLimits(currentSoloCarryPhase):
+      soloKinematicLimits(currentSoloCarryPhase,options.researchHistoricalCarryMotion!==true&&options.researchNativeFixedCarry!==true):
       recoveringDribbleBall?D01_CHASE_KINEMATIC_LIMITS:
-       soloKinematicLimits(currentSoloCarryPhase):
+       soloKinematicLimits(currentSoloCarryPhase,options.researchHistoricalCarryMotion!==true&&options.researchNativeFixedCarry!==true):
     !collectiveApproaches&&smallSided?.id==='dribble-1v1'&&smallActive.has(p.id)?
      recoveringDribbleBall?D01_CHASE_KINEMATIC_LIMITS:D01_KINEMATIC_LIMITS:
      PLAYER_KINEMATIC_LIMITS;

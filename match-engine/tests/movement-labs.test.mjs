@@ -131,7 +131,7 @@ test('ME-886 LOC-02B ball-free visible sessions follow the canonical mirrored re
     assert.equal(f.officialPossession,false);assert.equal(f.officialMatchResult,null);
    }
    const end=a.snapshot(),m=end.readout;
-   assert.ok(Math.abs(m.maxSpeedMps-[3,4.7,7,7,7,7][index])<1e-8);
+   assert.ok(Math.abs(m.maxSpeedMps-[3,4.7,8,8,8,8][index])<1e-8);
    assert.equal(m.stopped,true);
    assert.ok(m.pathM>0);
    if(id==='running-turn')assert.ok(m.totalTurnRad>1);
