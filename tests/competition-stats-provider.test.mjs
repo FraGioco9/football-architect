@@ -60,3 +60,14 @@ test('STATS-PROVIDER-SEASONS: Stats consumes the selected shared season for all 
   assert.equal(r.window.faCompetitionContext.seasonData.statistics.overview.matchesPlayed,120);
  }
 });
+
+test('STATS-PROVIDER: protected startup exposes only the canonical FC provider global',async()=>{
+ const source=readFileSync(new URL('../tools/dev-competition-stats-client.mjs',import.meta.url),'utf8');
+ const startup=source.slice(source.indexOf('// Start the protected competition provider'));
+ assert.doesNotMatch(startup,/faDevStatsProvider/);
+ for(const club of [false,true]){
+  let calls=0;const window={},provider={refresh:async()=>{calls++}};
+  await runInNewContext('(async()=>{'+startup+'})()',{window,document:{getElementById:()=>club?{}:null},createStatsPreviewProvider:()=>provider});
+  assert.equal(window.fcDevStatsProvider,club?undefined:provider);assert.equal(calls,club?0:1);
+ }
+});

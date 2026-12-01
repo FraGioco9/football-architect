@@ -148,10 +148,10 @@ export function mountClubFixtures({host,manifest}){
   const publish=value=>{if(signal.aborted||seq!==epoch||key!==identity())return;snapshot=value;paint();};
   if(current.source==='dev'){
    if(window.faDevPreviewMode!==true||window.faDebugEnabled===false){publish({coverage:'unavailable',rows:[],competitions:[]});return;}
-   const value=window.faDevClubFixturesSnapshot;
+   const value=window.fcDevClubFixturesSnapshot;
    if(current.current?.season===0){publish({source:'dev',coverage:'unstarted',rows:[],competitions:[]});return;}
    if(value?.source==='dev'&&value.clubKey===clubKey&&value.season===selectedSeason&&value.currentSeason===current.current?.season&&value.day===current.current?.day&&value.provenance?.kind==='fictional'&&value.provenance.sourceRef==='dev-fictional-preview'&&value.provenance.approved===false&&Array.isArray(value.rows)&&Array.isArray(value.competitions))publish(value);
-   else if(window.faDevClubFixturesPublished)publish({coverage:'unavailable',rows:[],competitions:[]});
+   else if(window.fcDevClubFixturesPublished)publish({coverage:'unavailable',rows:[],competitions:[]});
    return;
   }
   if(!current.world||current.worldStatus!=='ready'){

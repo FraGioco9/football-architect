@@ -5,10 +5,10 @@ async function startClubSummary(){
 const enabled=()=>{try{return window.faDebugEnabled===true&&sessionStorage.getItem('football-conductor:standings-dev-preview')==='on'}catch{return false}};
 let catalogue,revision=0;
 const publish=snapshot=>window.dispatchEvent(new CustomEvent('fc:club-competition-summary',{detail:snapshot}));
-const publishFixtures=snapshot=>{window.faDevClubFixturesPublished=true;window.faDevClubFixturesSnapshot=snapshot;window.dispatchEvent(new CustomEvent('fc:club-fixtures-preview',{detail:snapshot}));};
+const publishFixtures=snapshot=>{window.fcDevClubFixturesPublished=true;window.fcDevClubFixturesSnapshot=snapshot;window.dispatchEvent(new CustomEvent('fc:club-fixtures-preview',{detail:snapshot}));};
 const publishHistory=snapshot=>{
- window.faDevClubHistoryPublished=true;
- window.faDevClubHistorySnapshot=snapshot;
+ window.fcDevClubHistoryPublished=true;
+ window.fcDevClubHistorySnapshot=snapshot;
  window.dispatchEvent(new CustomEvent('fc:club-history-preview',{detail:snapshot}));
 };
 async function refresh(){
@@ -87,5 +87,5 @@ function createStatsPreviewProvider(){
 }
 // Start the protected competition provider; Club summary uses its independent read-only adapter above.
 if(!document.getElementById('club-page')){
- const provider=createStatsPreviewProvider();window.faDevStatsProvider=provider;await provider.refresh();
+ const provider=createStatsPreviewProvider();window.fcDevStatsProvider=provider;await provider.refresh();
 }

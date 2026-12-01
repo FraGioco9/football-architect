@@ -904,6 +904,14 @@ test("CLUB-HISTORY-09: protected DEV History uses real preview match totals for 
  assert.match(publicClient,/fc:club-history-preview/,'the public Club shell receives only validated protected preview messages');
  assert.doesNotMatch(publicClient,/__f[ac]_dev__/,'public Club controller cannot import protected Debug files');
  const fixturesClient=read("assets/club-fixtures-controller.mjs").toString();
+ for(const name of ["Fixtures","History"]){
+  const consumer=name==="Fixtures"?fixturesClient:publicClient;
+  for(const suffix of ["Published","Snapshot"]){
+   assert.ok(devClient.includes("window.fcDevClub"+name+suffix));
+   assert.ok(consumer.includes("window.fcDevClub"+name+suffix));
+  }
+ }
+ assert.doesNotMatch(devClient+publicClient+fixturesClient,/faDevClub(?:Fixtures|History)(?:Published|Snapshot)/);
  for(const name of ['competition-summary','history-preview']){
   assert.ok(devClient.includes('fc:club-'+name));
   assert.ok(publicClient.includes('fc:club-'+name));
@@ -957,4 +965,22 @@ test("DEV navigation catalogue is consumed once through the FC private fixture g
  assert.equal(window.fcNavigationPreview.current(),null);
  assert.equal(values.has("fc:dev:navigation-preview"),false);
  assert.deepEqual(events,["fa:navigation-change"]);
+});
+
+test("DEV club snapshot globals preserve null publication and event ordering",()=>{
+ const source=read("tools/dev-competition-stats-client.mjs").toString();
+ const start=source.indexOf("const publishFixtures="),end=source.indexOf("async function refresh(){",start);
+ assert.ok(start>=0&&end>start);
+ const window={},events=[];
+ window.dispatchEvent=event=>events.push({type:event.type,detail:event.detail,fixtures:window.fcDevClubFixturesSnapshot,history:window.fcDevClubHistorySnapshot});
+ const publishers=runInNewContext(source.slice(start,end)+";({publishFixtures,publishHistory})",{window,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
+ const fixture={source:"dev",rows:[]},history={source:"dev",seasons:[]};
+ publishers.publishFixtures(fixture);publishers.publishHistory(history);
+ assert.equal(window.fcDevClubFixturesPublished,true);assert.equal(window.fcDevClubHistoryPublished,true);
+ assert.equal(events[0].type,"fc:club-fixtures-preview");assert.equal(events[0].fixtures,fixture);assert.equal(events[0].detail,fixture);
+ assert.equal(events[1].type,"fc:club-history-preview");assert.equal(events[1].history,history);assert.equal(events[1].detail,history);
+ publishers.publishFixtures(null);publishers.publishHistory(null);
+ assert.equal(window.fcDevClubFixturesPublished,true);assert.equal(window.fcDevClubHistoryPublished,true);
+ assert.equal(window.fcDevClubFixturesSnapshot,null);assert.equal(window.fcDevClubHistorySnapshot,null);
+ assert.equal(events[2].detail,null);assert.equal(events[3].detail,null);
 });

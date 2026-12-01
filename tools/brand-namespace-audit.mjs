@@ -17,6 +17,7 @@ const rules=[
  ['dev-navigation-preview-contract-review','(^|[^[:alnum:]_])(fa|fc)NavigationPreview',false],
  ['dev-first-paint-release-review','(^|[^[:alnum:]_])(fa|fc)DebugFirstPaintRelease',false],
  ['dev-calendar-clock-review','(^|[^[:alnum:]_])(fa|fc)DevCalendarClockSnapshot',false],
+ ['dev-club-stats-provider-review','(^|[^[:alnum:]_])(fa|fc)Dev(Club(Fixtures|History)(Published|Snapshot)|StatsProvider)',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

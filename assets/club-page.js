@@ -793,9 +793,9 @@
        if(historySnapshot.source!=='dev'||historySnapshot.currentSeason!==0||historySnapshot.coverage!=='empty')publish(empty);
        return;
       }
-      const cached=window.faDevClubHistorySnapshot;
+      const cached=window.fcDevClubHistorySnapshot;
       if(devHistory(cached)){if(historySnapshot!==cached)publish(cached);}
-      else if(window.faDevClubHistoryPublished===true&&cached===null)
+      else if(window.fcDevClubHistoryPublished===true&&cached===null)
        publish({source:'unavailable'});
       else if(historySnapshot.source!=='loading')publish({source:'loading'});
       return;
