@@ -25,10 +25,10 @@ async function visit(profile,path,verify){
   hasTouch:profile.width<=390,locale:profile.language,reducedMotion:"reduce"
  });
  await context.addInitScript(data=>{
-  localStorage.setItem("football-architect:theme",data.theme);
-  localStorage.setItem("football-architect:language",data.language);
+  localStorage.setItem("football-conductor:theme",data.theme);
+  localStorage.setItem("football-conductor:language",data.language);
   // These responsive fixtures deliberately exercise protected sporting data.
-  sessionStorage.setItem("football-architect:debug-enabled","on");
+  sessionStorage.setItem("football-conductor:debug-enabled","on");
  },profile);
  const page=await context.newPage(),errors=[];
  page.on("pageerror",error=>errors.push(String(error)));
@@ -674,7 +674,7 @@ try{
      strip&&strip.scrollWidth-strip.clientWidth>120;
    });
    await page.locator(".app-competition-tabs").evaluate(el=>{el.scrollLeft=120});
-   const storageKey="football-architect:competition-tabs-scroll:/competitions/it-1";
+   const storageKey="football-conductor:competition-tabs-scroll:/competitions/it-1";
    await page.waitForFunction(key=>{
     const strip=document.querySelector(".app-competition-tabs");
     return strip?.scrollLeft>65&&Number(sessionStorage.getItem(key))>65;
@@ -713,8 +713,8 @@ try{
  ]){
   const context=await browser.newContext({viewport:{width:sample.width,height:sample.height}});
   await context.addInitScript(({locale,theme})=>{
-   localStorage.setItem('football-architect:language',locale);
-   localStorage.setItem('football-architect:theme',theme);
+   localStorage.setItem('football-conductor:language',locale);
+   localStorage.setItem('football-conductor:theme',theme);
   },sample);
   try{
    const page=await context.newPage();

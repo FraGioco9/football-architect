@@ -14,8 +14,8 @@ try{
    await context.addInitScript(()=>{
     // This test explicitly enters fictional Debug Season 0. With Debug OFF,
     // an unavailable public API is only pending, not a verified empty result.
-    sessionStorage.setItem('football-architect:debug-enabled','on');
-    sessionStorage.setItem('football-architect:standings-dev-season','0');
+    sessionStorage.setItem('football-conductor:debug-enabled','on');
+    sessionStorage.setItem('football-conductor:standings-dev-season','0');
    });
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
@@ -59,9 +59,9 @@ try{
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
    await context.addInitScript(()=>{
-    sessionStorage.setItem('football-architect:debug-enabled','on');
-    sessionStorage.setItem('football-architect:standings-dev-season','1');
-    sessionStorage.setItem('football-architect:standings-dev-matchdays','0');
+    sessionStorage.setItem('football-conductor:debug-enabled','on');
+    sessionStorage.setItem('football-conductor:standings-dev-season','1');
+    sessionStorage.setItem('football-conductor:standings-dev-matchdays','0');
    });
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');

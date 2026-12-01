@@ -53,7 +53,7 @@ try{
  for(const submitted of [false,true])for(const [next,expected] of cases){
   const context=await browser.newContext();
   try{
-   await context.addInitScript(path=>{if(location.pathname.startsWith('/account/login'))sessionStorage.setItem('football-architect:login-return',path)},next);
+   await context.addInitScript(path=>{if(location.pathname.startsWith('/account/login'))sessionStorage.setItem('football-conductor:login-return',path)},next);
    if(submitted)await context.addCookies([{name:'anonymous',value:'1',url:origin}]);
    const page=await context.newPage();
    const outside=[];
@@ -70,7 +70,7 @@ try{
    }
    await page.locator('#destination').waitFor();
    const actual=new URL(page.url());assert.equal(actual.pathname+actual.search+actual.hash,expected,'safe return for '+next);
-   assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),null,'Return state consumed on success');
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:login-return')),null,'Return state consumed on success');
    assert.deepEqual(outside,[],'no external requests for '+next);
    assertions+=submitted?4:3;
   }finally{await context.close()}

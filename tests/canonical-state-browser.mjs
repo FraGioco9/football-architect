@@ -82,9 +82,9 @@ export async function verifyCanonicalStateBrowser(browser,engine){
  });
  await context.addInitScript(({debugPort})=>{
   let prefs={lang:'en',theme:'dark'};try{prefs=JSON.parse(window.name)||prefs}catch{}
-  localStorage.setItem('football-architect:language',prefs.lang);localStorage.setItem('football-architect:theme',prefs.theme);
-  if(sessionStorage.getItem('football-architect:standings-dev-season')===null)sessionStorage.setItem('football-architect:standings-dev-season',location.port===debugPort?'0':'4');
-  if(sessionStorage.getItem('football-architect:calendar-dev-world-day')===null)sessionStorage.setItem('football-architect:calendar-dev-world-day','1');
+  localStorage.setItem('football-conductor:language',prefs.lang);localStorage.setItem('football-conductor:theme',prefs.theme);
+  if(sessionStorage.getItem('football-conductor:standings-dev-season')===null)sessionStorage.setItem('football-conductor:standings-dev-season',location.port===debugPort?'0':'4');
+  if(sessionStorage.getItem('football-conductor:calendar-dev-world-day')===null)sessionStorage.setItem('football-conductor:calendar-dev-world-day','1');
  },{debugPort:String(debugHost.address().port)});
  let checks=0;
  const bounded=async(promise,label,ms=15000)=>{

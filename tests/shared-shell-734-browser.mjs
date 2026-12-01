@@ -28,7 +28,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     requests.push({stage,method:request.method(),path:u.pathname,search:u.search,status:null});
   });
   await context.addInitScript(()=>{
-   sessionStorage.setItem('football-architect:debug-enabled','off');
+   sessionStorage.setItem('football-conductor:debug-enabled','off');
    window.__faShellPageshow=[];
    window.addEventListener('pageshow',event=>window.__faShellPageshow.push(event.persisted));
   });

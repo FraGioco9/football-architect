@@ -24,10 +24,10 @@ export async function runArea(browser,area,engine='chromium',{afterInt24=false}=
   timing.sample('context-page-ready',timing.now()-contextStart);
   try{
    await context.addInitScript(({language,theme})=>{
-    localStorage.setItem('football-architect:language',language);
-    localStorage.setItem('football-architect:theme',theme);
+    localStorage.setItem('football-conductor:language',language);
+    localStorage.setItem('football-conductor:theme',theme);
     // Activate the protected DEV world explicitly for browser interaction QA.
-    sessionStorage.setItem('football-architect:debug-enabled','on');
+    sessionStorage.setItem('football-conductor:debug-enabled','on');
    },config);
    // The Admin denial scenario is specifically a signed-out visitor, not
    // an unavailable backend or an authenticated user without Admin rights.

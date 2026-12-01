@@ -55,8 +55,8 @@ async function fixtureContext(config){
  const ctx=await browser.newContext({viewport:{width:config.width,height:config.height},deviceScaleFactor:1,
   colorScheme:config.theme,reducedMotion:'reduce',locale:config.language,hasTouch:config.width<=390});
  await ctx.addInitScript(({language,theme})=>{
-  localStorage.setItem('football-architect:language',language);
-  localStorage.setItem('football-architect:theme',theme);
+  localStorage.setItem('football-conductor:language',language);
+  localStorage.setItem('football-conductor:theme',theme);
  },config);
  // An account session is explicitly anonymous. No real credentials or remote service are used.
  await ctx.route('**/api/player/session',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));

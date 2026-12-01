@@ -361,7 +361,7 @@ try {
  ]){
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),lang);
+  await page.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),lang);
   let release;const gate=new Promise(resolve=>release=resolve);
   const blocked=async route=>{await gate;try{await route.continue()}catch{}};
   await page.route('**/competitions/_shared/compact.json',blocked);
@@ -525,7 +525,7 @@ try {
  ]){
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(language=>localStorage.setItem('football-architect:language',language),lang);
+  await page.addInitScript(language=>localStorage.setItem('football-conductor:language',language),lang);
   let release;const gate=new Promise(resolve=>release=resolve);
   const intercepted=async route=>{await gate;try{await route.continue()}catch{}};
   await page.route('**/competitions/_shared/compact.json',intercepted);
@@ -584,7 +584,7 @@ try {
  ]){
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.addInitScript(language=>localStorage.setItem('football-architect:language',language),lang);
+  await page.addInitScript(language=>localStorage.setItem('football-conductor:language',language),lang);
   const path='/competitions/'+slug+'/'+view+'?season=1';
   try{
    const response=await page.goto(base+path,{waitUntil:"domcontentloaded"});
@@ -743,7 +743,7 @@ try {
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   // Supplied-data browser QA deliberately exercises the isolated Debug source.
-  await page.addInitScript(()=>{if(sessionStorage.getItem('football-architect:debug-enabled')===null)sessionStorage.setItem('football-architect:debug-enabled','on')});
+  await page.addInitScript(()=>{if(sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')});
   for(const view of views){
    const url=base+"/competitions/"+cup+"/"+view;
    const response=await page.goto(url,{waitUntil:"domcontentloaded"});
@@ -891,7 +891,7 @@ try {
    checks++;
   }
   for(const theme of ["dark","light"]){
-   await page.evaluate(value=>localStorage.setItem("football-architect:theme",value),theme);
+   await page.evaluate(value=>localStorage.setItem("football-conductor:theme",value),theme);
    await page.reload({waitUntil:"domcontentloaded"});
    assert.equal(await page.locator("html").getAttribute("data-theme"),theme);
    await page.waitForFunction(id=>window.faCompetitionContext?.definition?.id===id,cup);
@@ -1013,7 +1013,7 @@ try {
  // Calendar and Club; it never creates a simulated season 0.
  const page=await browser.newPage({viewport:{width:390,height:900}});
  // Season 0 scenarios explicitly opt into Debug before the first protected paint.
- await page.addInitScript(()=>{if(sessionStorage.getItem('football-architect:debug-enabled')===null)sessionStorage.setItem('football-architect:debug-enabled','on')});
+ await page.addInitScript(()=>{if(sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')});
  const zeroErrors=[];page.on("pageerror",error=>zeroErrors.push(error.message));
  page.on("console",message=>{if(message.type()==="error"){
   console.log("DEV browser console: "+message.text());
@@ -1082,8 +1082,8 @@ try {
   await page.waitForFunction(()=>document.querySelector('[data-dev-control="world-day"]')?.disabled===true);
   assert.equal(await page.locator('[data-dev-control="world-day-number"]').isDisabled(),true);
   assert.equal(await page.locator('[data-dev-control-row="world-day"] button:disabled').count(),2);
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:standings-dev-season')),'0');
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:standings-dev-matchdays')),'0');
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:standings-dev-season')),'0');
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:standings-dev-matchdays')),'0');
   if(route.startsWith('/competitions/')){
    assert.equal(await page.locator('#app-competition-season').isDisabled(),false);
    assert.equal(await page.locator('#app-competition-season-value').innerText(),'1');
@@ -1142,7 +1142,7 @@ try {
  // historical rules snapshot, scores or table. Interception is test-only.
  for(const id of ['IT-1','int-1','int-2']){
   const historyPage=await browser.newPage({viewport:{width:390,height:900}});
-  await historyPage.addInitScript(()=>{if(sessionStorage.getItem('football-architect:debug-enabled')===null)sessionStorage.setItem('football-architect:debug-enabled','on')});
+  await historyPage.addInitScript(()=>{if(sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')});
   await historyPage.route('**/competitions/_shared/compact.json',async route=>{
    const response=await route.fetch(),compact=await response.json();
    const json=competitionModel.expandCompactManifest(compact);
@@ -1220,13 +1220,13 @@ try {
  checkpoint('competition-matrix-and-history');
  // PR 318: shared domestic qualification bands, localized legends and centered form letters.
  const formPage=await browser.newPage({viewport:{width:1440,height:900}});
- await formPage.addInitScript(()=>{if(sessionStorage.getItem('football-architect:debug-enabled')===null)sessionStorage.setItem('football-architect:debug-enabled','on')});
+ await formPage.addInitScript(()=>{if(sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')});
  await formPage.goto(base+'/competitions/it-1/standings',{waitUntil:"domcontentloaded"});
  await formPage.evaluate(()=>{
-  sessionStorage.setItem('football-architect:standings-dev-preview','on');
-  sessionStorage.setItem('football-architect:standings-dev-season','2');
-  sessionStorage.setItem('football-architect:standings-dev-matchdays','15');
-  sessionStorage.removeItem('football-architect:calendar-dev-world-day');
+  sessionStorage.setItem('football-conductor:standings-dev-preview','on');
+  sessionStorage.setItem('football-conductor:standings-dev-season','2');
+  sessionStorage.setItem('football-conductor:standings-dev-matchdays','15');
+  sessionStorage.removeItem('football-conductor:calendar-dev-world-day');
   window.dispatchEvent(new Event('fa:fictional-standings-change'));
  });
  await formPage.reload({waitUntil:"domcontentloaded"});

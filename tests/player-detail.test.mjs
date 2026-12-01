@@ -59,14 +59,14 @@ test('#527 public mobile Player Detail text is centered against the portrait wit
 
 test('#502 both generated detail shells match canonical renderer and reserve first-paint fields',()=>{
  {const script=read('assets/player-detail.js'),style=read('assets/player-detail.css');
-  assert.ok(script.includes("'football-architect:player-views-scroll:'+location.pathname"),'per-player scroll storage');
+  assert.ok(script.includes("'football-conductor:player-views-scroll:'+location.pathname"),'per-player scroll storage');
   assert.ok(script.includes('viewBar.scrollLeft=n'),'restore player horizontal View scroll');
   assert.ok(script.includes("sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))"),'persist manual View scroll');
   assert.ok(script.includes("window.addEventListener('pagehide',saveViewScroll)"),'save final scroll before refresh');
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-season-row{padding-top:0}'));
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-loading .app-player-stats-skeleton-label{min-height:34px}'));
   assert.doesNotMatch(script,/localStorage|innerHTML/);
-  assert.match(script,/const viewScrollKey=preview\?null:'football-architect:player-views-scroll:'\+location\.pathname;/);
+  assert.match(script,/const viewScrollKey=preview\?null:'football-conductor:player-views-scroll:'\+location\.pathname;/);
   assert.match(script,/try\{const raw=sessionStorage\.getItem\(viewScrollKey\)/);
   assert.match(script,/sessionStorage\.setItem\(viewScrollKey,String\(viewBar\.scrollLeft\)\)/);
  }
