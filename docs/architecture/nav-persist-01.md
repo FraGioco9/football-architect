@@ -213,3 +213,15 @@ Dashboard and zero additional World GETs on either directory navigation.
 Native reload coverage is retained in the shared-shell suite. These changes
 are narrowly scoped; WebKit underlying error location still needs exact-head
 browser confirmation. No changes to protected route authority or APIs.
+
+## Calendar clock dependency-order regression
+
+Actual exact-head b3c0c4e WebKit failure identifies world-clock-adapter.js:23
+from Calendar core renderClock. The shared app initializes the clock adapter
+before its Calendar model exists; the old factory permanently captured that
+missing dependency. Resolve the read-only projection model on demand instead,
+with an explicit unavailable error when not loaded. Do not reload the clock
+adapter, reset World state, duplicate listeners or weaken the browser identity
+assertions. Regression loads the real clock first, then the real model, and
+checks projections, existing World identity, subscriber continuity and
+fail-closed lifecycle validation. Browser certification remains required.
