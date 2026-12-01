@@ -146,3 +146,12 @@ it('rejects legacy and arbitrary configured origins even when the request matche
   expect((await preview.fetch(new Request(legacy+'/api/player/session'),env)).status).toBe(503);
  }
 });
+
+it('rejects both retired and canonical private DEV paths before touching the hosted asset binding',async()=>{
+ const before=seen.length;
+ for(const prefix of ['/__fa_dev__','/__fc_dev__'])for(const suffix of ['', '/','/debug-settings.mjs','/artifact-manifest.json','/unknown.html'])for(const method of ['GET','HEAD']){
+  const response=await call(prefix+suffix,{method,headers:{Accept:'text/html'}});
+  expect(response.status).toBe(404);
+ }
+ expect(seen.length).toBe(before);
+});

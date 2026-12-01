@@ -38,7 +38,7 @@ test('ARCH-CLEAN-02 security: public plan excludes DEV, repository tooling, and 
   assert.ok(files.length>0);
   for(const file of files){
     assert.equal(isAllowlistedPublicPath(file),true,file);
-    assert.doesNotMatch(file,/^(?:__fa_dev__|tools|tests|docs|\.github)\//);
+    assert.doesNotMatch(file,/^(?:__f[ac]_dev__|tools|tests|docs|\.github)\//);
   }
   assert.equal(isAllowlistedPublicPath('tools/dev-world-clock.mjs'),false);
   assert.equal(isAllowlistedPublicPath('tests/arch-clean-02-security.test.mjs'),false);

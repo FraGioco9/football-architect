@@ -150,7 +150,7 @@ test("G10-PUBLIC-02 browser: Debug controls operate without outgoing mutations",
   assert.equal(await run("document.querySelectorAll('.calendar-day[data-calendar-day]').length"),56);
   assert.equal(await run("document.querySelector('#calendar-week-trigger').getAttribute('role')"),"combobox");
   assert.equal(await run("new URL(location.href).searchParams.has('day')"),false);
-  const status=await run("({scriptCount:performance.getEntriesByType('resource').filter(x=>x.name.includes('/__fa_dev__/')).length})");
+  const status=await run("({scriptCount:performance.getEntriesByType('resource').filter(x=>/\\/__f[ac]_dev__\\//.test(x.name)).length})");
   assert.ok(status.scriptCount>=5,"Debug module assets should load on the second division");
   assert.deepEqual(errors,[],"Browser errors across every document and navigation");
   assert.deepEqual(refused,[],"No missing/unapproved artifact requests");

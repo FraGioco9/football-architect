@@ -15,13 +15,13 @@ test('public Worker browser harness serves canonical pages without any fictional
  try{
   for(const path of ['/calendar','/competitions/it-1/history?season=1','/settings']){
    const result=await read(server,path);assert.equal(result.status,200,path);
-   assert.doesNotMatch(result.body,/window\.faDevPreviewMode=true|dataset\.faDevAppOrigin=|data-fa-dev-preview|fictional local DEV calendar|src="\/__fa_dev__\//,path);
+   assert.doesNotMatch(result.body,/window\.faDevPreviewMode=true|dataset\.faDevAppOrigin=|data-fa-dev-preview|fictional local DEV calendar|src="\/__f[ac]_dev__\//,path);
   }
   for(const view of ['history','rules']){
    const alias=await read(server,'/competitions/it-1?view='+view+'&season=1&matchday=9');
    assert.equal(alias.status,308);assert.equal(alias.location,'/competitions/it-1/'+view+'?season=1');
   }
-  assert.equal((await read(server,'/__fa_dev__/standings-client.mjs')).status,404);
+  for(const path of ['/__fa_dev__','/__fa_dev__/standings-client.mjs','/__fc_dev__','/__fc_dev__/standings-client.mjs','/__fc_dev__/unknown.html'])assert.equal((await read(server,path)).status,404,path);
   assert.equal((await read(server,'/backend/src/auth.ts')).status,404);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}
 });
@@ -30,6 +30,7 @@ test('ordinary preview retains its existing opt-in fictional environment',async(
  try{
   const result=await read(server,'/calendar');assert.equal(result.status,200);
   assert.match(result.body,/window\.faDevPreviewMode=true/);assert.match(result.body,/fictional local DEV calendar/);
-  assert.equal((await read(server,'/__fa_dev__/standings-client.mjs')).status,200);
+  assert.equal((await read(server,'/__fc_dev__/standings-client.mjs')).status,200);
+  for(const path of ['/__fa_dev__','/__fa_dev__/standings-client.mjs','/__fc_dev__','/__fc_dev__/unknown.html'])assert.equal((await read(server,path)).status,404,path);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}
 });

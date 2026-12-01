@@ -62,7 +62,7 @@ test("INT24-PUBLIC: shared rules and stats are self-contained public dependencie
   const path="assets/"+name;
   assert.ok(publicFiles.includes(path),"missing shared runtime "+path);
   const source=readFileSync(join(repositoryRoot,path),"utf8");
-  assert.doesNotMatch(source,/\/__fa_dev__\/|(?:from\s*|require\s*\()\s*["\x27][^"\x27]*(?:tools\/dev-|dev-competition-stats|dev-standings-preview)/,"protected provider imported by "+path);
+  assert.doesNotMatch(source,/\/__f[ac]_dev__\/|(?:from\s*|require\s*\()\s*["\x27][^"\x27]*(?:tools\/dev-|dev-competition-stats|dev-standings-preview)/,"protected provider imported by "+path);
  }
  for(const path of ["tools/competition-catalogue.mjs","data/international-competitions.json","backend/catalogues/season-1.participants.json","backend/catalogues/season-1.candidate.json","backend/catalogues/season-1.approval.json","backend/src/approved-season-one.ts","backend/tools/season-one-candidate.mts","tools/dev-competition-stats-data.mjs"]){
   assert.ok(!publicFiles.includes(path),"private source must not publish: "+path);
@@ -73,7 +73,7 @@ test("INT24-PUBLIC: shared rules and stats are self-contained public dependencie
   const staged=stagePublicArtifact(repositoryRoot,target);
   assert.deepEqual(assertPublicArtifact(target),staged);
   for(const name of assets)assert.ok(existsSync(join(target,"assets",name)));
-  assert.ok(!existsSync(join(target,"__fa_dev__")));
+  for(const prefix of ["__fa_dev__","__fc_dev__"])assert.ok(!existsSync(join(target,prefix)));
   assert.ok(!existsSync(join(target,"tools")));
  }finally{rmSync(root,{recursive:true,force:true})}
 });
@@ -100,7 +100,7 @@ test("PUBLIC-01: only explicit public assets are eligible; demo fixture is exclu
   assert.ok(!files.includes("assets/division-logos.js"));
  assert.ok(files.includes("assets/theme.js"),"runtime theme bootstrap must be public");
  assert.equal(files.filter(p=>/^competitions\/(?:it|eng|es|de|fr|pt|nl|br)-[12]\/index\.html$/.test(p)).length,16);
- for(const path of ["__fa_dev__/debug-settings.mjs","__fa_dev__/artifact-manifest.json",
+ for(const path of ["__fa_dev__/debug-settings.mjs","__fa_dev__/artifact-manifest.json","__fc_dev__/debug-settings.mjs","__fc_dev__/artifact-manifest.json",
                     "tools/dev-debug-settings.mjs","tools/dev-preview-artifact.mjs",
                     "tests/fixtures/it-1-demo.mjs","tests/world-competition-runtime.test.mjs",
                     "tools/publication-guard.mjs","backend/catalogues/season-1.participants.json","backend/catalogues/season-1.candidate.json","backend/catalogues/season-1.approval.json","backend/src/approved-season-one.ts","backend/tools/season-one-candidate.mts"])

@@ -10,15 +10,15 @@ import {repositoryRoot,stagePublicArtifact,assertPublicArtifact} from "../tools/
 import {stageProtectedDebugArtifact,assertProtectedDebugArtifact,CLUB_SUMMARY_INJECTION} from "../tools/dev-preview-artifact.mjs";
 
 const DEBUG_PATHS=[
-  "__fa_dev__/debug-settings.mjs",
-  "__fa_dev__/standings-client.mjs",
-  "__fa_dev__/debug-widget.mjs",
-  "__fa_dev__/dev-world-clock.mjs",
-  "__fa_dev__/standings-data.mjs",
-  "__fa_dev__/dev-standings-preview-data.mjs",
-  "__fa_dev__/stats-client.mjs",
-  "__fa_dev__/stats-data.mjs",
-  "__fa_dev__/artifact-manifest.json"
+  "__fc_dev__/debug-settings.mjs",
+  "__fc_dev__/standings-client.mjs",
+  "__fc_dev__/debug-widget.mjs",
+  "__fc_dev__/dev-world-clock.mjs",
+  "__fc_dev__/standings-data.mjs",
+  "__fc_dev__/dev-standings-preview-data.mjs",
+  "__fc_dev__/stats-client.mjs",
+  "__fc_dev__/stats-data.mjs",
+  "__fc_dev__/artifact-manifest.json"
 ].sort();
 const fields=(object,expected)=>assert.deepEqual(Object.keys(object).sort(),[...expected].sort());
 
@@ -40,20 +40,20 @@ test("G10-PUBLIC-02: staged Debug adds precisely nine protected-only paths",{tim
     assert.deepEqual(debugBytes,publicBytes,"Protected draft detail must not gain injected Debug modules");
    }else if((/^(?:dashboard|calendar|settings|admin|competitions)\//.test(path)||path==='clubs/index.html')&&path.endsWith("/index.html")){
     assert.notDeepEqual(debugBytes,publicBytes,"App HTML intentionally gains Debug entrypoints: "+path);
-    assert.match(debugBytes.toString("utf8"),/src="\/__fa_dev__\/debug-settings\.mjs"/,"Missing standings Debug entrypoint: "+path);
-    assert.match(debugBytes.toString("utf8"),/src="\/__fa_dev__\/stats-client\.mjs"/,"Missing stats Debug entrypoint: "+path);
+    assert.match(debugBytes.toString("utf8"),/src="\/__fc_dev__\/debug-settings\.mjs"/,"Missing standings Debug entrypoint: "+path);
+    assert.match(debugBytes.toString("utf8"),/src="\/__fc_dev__\/stats-client\.mjs"/,"Missing stats Debug entrypoint: "+path);
    }else if(path==="history/index.html"){
     assert.notDeepEqual(debugBytes,publicBytes,"History gains a protected-only Debug entrypoint");
     const protectedHtml=debugBytes.toString("utf8");
-    assert.match(protectedHtml,/src="\/__fa_dev__\/debug-settings\.mjs"/,"Protected History Debug Settings entrypoint missing");
-    assert.doesNotMatch(protectedHtml,/src="\/__fa_dev__\/stats-client\.mjs"/,"History must not load unrelated Stats Debug");
-    assert.doesNotMatch(publicBytes.toString("utf8"),/\/__fa_dev__\//,"Public History must not reference private Debug");
+    assert.match(protectedHtml,/src="\/__fc_dev__\/debug-settings\.mjs"/,"Protected History Debug Settings entrypoint missing");
+    assert.doesNotMatch(protectedHtml,/src="\/__f[ac]_dev__\/stats-client\.mjs"/,"History must not load unrelated Stats Debug");
+    assert.doesNotMatch(publicBytes.toString("utf8"),/\/__f[ac]_dev__\//,"Public History must not reference private Debug");
    }else if(path==="players/index.html"){
     assert.notDeepEqual(debugBytes,publicBytes,"Players page intentionally gains a protected Debug Settings entrypoint");
     const protectedHtml=debugBytes.toString("utf8");
-    assert.match(protectedHtml,/src="\/__fa_dev__\/debug-settings\.mjs"/,"Players Debug Settings entrypoint missing");
-    assert.doesNotMatch(protectedHtml,/src="\/__fa_dev__\/stats-client\.mjs"/,"Players must not load unrelated Stats Debug");
-    assert.doesNotMatch(publicBytes.toString("utf8"),/\/__fa_dev__\//,"Public Players page must never reference private Debug");
+    assert.match(protectedHtml,/src="\/__fc_dev__\/debug-settings\.mjs"/,"Players Debug Settings entrypoint missing");
+    assert.doesNotMatch(protectedHtml,/src="\/__f[ac]_dev__\/stats-client\.mjs"/,"Players must not load unrelated Stats Debug");
+    assert.doesNotMatch(publicBytes.toString("utf8"),/\/__f[ac]_dev__\//,"Public Players page must never reference private Debug");
    }else if(path==="clubs/_shared/index.html"){
     assert.equal(debugBytes.toString("utf8").replace(CLUB_SUMMARY_INJECTION+"\n",""),publicBytes.toString("utf8"));
    }else assert.deepEqual(debugBytes,publicBytes,"Inherited asset must remain byte-for-byte unchanged: "+path);
@@ -62,12 +62,12 @@ test("G10-PUBLIC-02: staged Debug adds precisely nine protected-only paths",{tim
    assert.ok(!/^(?:\.git|\.github|tools|tests|docs|templates)\//.test(path),path);
    assert.ok(!/(?:^|\/)(?:\.env|\.npmrc|credentials|secrets|private)\b/i.test(path),path);
   }
-  const manifest=JSON.parse(readFileSync(join(debugDir,"__fa_dev__/artifact-manifest.json"),"utf8"));
+  const manifest=JSON.parse(readFileSync(join(debugDir,"__fc_dev__/artifact-manifest.json"),"utf8"));
   fields(manifest,["schemaVersion","contract","files"]);
   assert.equal(manifest.contract,"protected_debug");
   assert.equal(manifest.files.length,debug.length-1);
   assert.deepEqual(manifest.files.map(entry=>entry.path).sort(),
-   debug.filter(path=>path!=="__fa_dev__/artifact-manifest.json").sort(),
+   debug.filter(path=>path!=="__fc_dev__/artifact-manifest.json").sort(),
    "Every staged file must be represented exactly once");
   for(const entry of manifest.files){
    fields(entry,["path","sha256"]);
@@ -119,7 +119,7 @@ test("G10-PUBLIC-02: staged Debug adds precisely nine protected-only paths",{tim
   const profiles=debug.filter(path=>path.startsWith("clubs/_profiles/")&&path.endsWith(".json")).sort();
   assert.equal(profiles.length,320,'all immutable Club Overview profiles must be public');
   assert.deepEqual(jsonPaths,[...profiles,
-   "__fa_dev__/artifact-manifest.json",
+   "__fc_dev__/artifact-manifest.json",
    "clubs/_shared/identity.json",
    "clubs/_shared/manifest.json",
    "competitions/_shared/compact.json",

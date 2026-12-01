@@ -147,17 +147,17 @@ test('#581 Debug: localhost injects protected widget and source; public artifact
   const local=await send('/history');
   assert.equal(local.status,200);
   assert.match(local.body,/faDevPreviewMode=true/);
-  assert.match(local.body,/\/__fa_dev__\/debug-settings\.mjs/);
+  assert.match(local.body,/\/__fc_dev__\/debug-settings\.mjs/);
   assert.match(local.body,/faDevCurrentSeason/);
-  assert.equal((local.body.match(/src="\/__fa_dev__\/debug-settings\.mjs"/g)||[]).length,1);
+  assert.equal((local.body.match(/src="\/__fc_dev__\/debug-settings\.mjs"/g)||[]).length,1);
   assert.ok(local.body.includes('id="world-history"'));
   const publicHtml=read('history/index.html');
-  assert.doesNotMatch(publicHtml,/\/__fa_dev__\//);
-  const protectedScript=await send('/__fa_dev__/standings-client.mjs');
+  assert.doesNotMatch(publicHtml,/\/__f[ac]_dev__\//);
+  const protectedScript=await send('/__fc_dev__/standings-client.mjs');
   assert.equal(protectedScript.status,200);
   assert.match(protectedScript.body,/createPreviewWorldHistory/);
   assert.match(protectedScript.body,/fa:dev-world-history/);
-  const missing=await send('/__fa_dev__/unknown-history-module.mjs');
+  const missing=await send('/__fc_dev__/unknown-history-module.mjs');
   assert.equal(missing.status,404);
  }finally{
   server.closeAllConnections();

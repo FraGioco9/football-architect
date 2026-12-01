@@ -61,7 +61,7 @@ test('INT-24 cup knockout tab uses its own label without changing domestic playo
  for(const slug of names){
   const html=read('competitions/'+slug+'/index.html');
   assert.match(html,/id="competition-tab-postseason"[^>]+data-app-i18n="competitionTabKnockouts">Knockouts<\/button>/);
-  assert.doesNotMatch(html,/\/__fa_dev__\//);
+  assert.doesNotMatch(html,/\/__f[ac]_dev__\//);
  }
  assert.match(read('competitions/it-1/index.html'),/data-app-i18n="competitionTabPlayout">Playout/);
 });
@@ -80,7 +80,7 @@ test('INT-24 DEV injects shared Debug controls on cup root and subpage routes',a
   for(const slug of names)for(const suffix of ['',...views.map(v=>'/'+v)]){
    const response=await get('/competitions/'+slug+suffix+'?season=99');
    assert.equal(response.status,200);
-   assert.match(response.body,/data-fa-dev-preview src="\/__fa_dev__\/standings-client.mjs"/);
+   assert.match(response.body,/data-fa-dev-preview src="\/__fc_dev__\/standings-client.mjs"/);
    assert.match(response.body,/dataset.faDevSeasons="1,2,3,4"/);
   }
  }finally{await new Promise(resolve=>server.close(resolve))}

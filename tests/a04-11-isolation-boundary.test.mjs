@@ -22,9 +22,9 @@ test('A04-11: only pure selectors cross the publication boundary',()=>{
  }
  const bootstrap=text('assets/provider-selectors-bootstrap.mjs');
  assert.match(bootstrap,/from '\.\/provider-selectors\.mjs'/);
- assert.doesNotMatch(bootstrap,/__fa_dev__|\/tools\/|fetch\(|sessionStorage|localStorage/);
+ assert.doesNotMatch(bootstrap,/__f[ac]_dev__|\/tools\/|fetch\(|sessionStorage|localStorage/);
  const selectors=text('assets/provider-selectors.mjs');
- assert.doesNotMatch(selectors,/__fa_dev__|\/tools\/|fetch\(|sessionStorage|localStorage/);
+ assert.doesNotMatch(selectors,/__f[ac]_dev__|\/tools\/|fetch\(|sessionStorage|localStorage/);
 });
 
 test('A04-11: calendar adapter never authorizes DEV event results',()=>{

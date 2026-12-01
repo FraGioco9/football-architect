@@ -10,7 +10,7 @@ const privateHeaders={'Cache-Control':'private, no-store, max-age=0','Referrer-P
 // the binding's own response type/status, and APIs remain in the API router.
 function eligibleMissingDocument(request:Request,url:URL,file:string){
  const path=url.pathname;
- if(!file.endsWith('.html')||/^\/(?:assets|api|backend|tools|tests|docs|__fa_dev__|\.git|\.github)(?:\/|$)/.test(path))return false;
+ if(!file.endsWith('.html')||/^\/(?:assets|api|backend|tools|tests|docs|__f[ac]_dev__|\.git|\.github)(?:\/|$)/.test(path))return false;
  const accept=request.headers.get('Accept')||'';
  return !accept||accept.includes('text/html')||accept.includes('*/*');
 }
@@ -54,7 +54,7 @@ export default {
   if(url.pathname==='/api'||url.pathname.startsWith('/api/'))return site?error(404,'not_found'):api.fetch(request,env);
   if(!['GET','HEAD'].includes(request.method))return error(405,'method_not_allowed');
   if(url.pathname.includes('%')||url.pathname.includes('\\')||url.pathname.includes('//')||url.pathname.includes('\0'))return error(403,'forbidden');
-  if(/^\/(?:backend|tools|tests|docs|__fa_dev__|\.git|\.github|\.wrangler)(?:\/|$)/.test(url.pathname))return error(404,'not_found');
+  if(/^\/(?:backend|tools|tests|docs|__f[ac]_dev__|\.git|\.github|\.wrangler)(?:\/|$)/.test(url.pathname))return error(404,'not_found');
   if(site&&!publicDocument(url.pathname)&&!publicAsset(url.pathname)){
    // Public host never serves account/app HTML or APIs. Safe GET/HEAD navigation
    // uses a fixed destination; do not carry query tokens, cookies or credentials.

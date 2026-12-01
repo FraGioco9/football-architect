@@ -25,16 +25,16 @@ const LAN_ENABLED = process.env.FC_DEV_LAN === "1";
 const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK;
 const PORT = 2000;
 const VIRTUAL = Object.freeze({
-  "/__fa_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
-  "/__fa_dev__/navigation-preview.js": "dev-navigation-preview.js",
-  "/__fa_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
-  "/__fa_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
-  "/__fa_dev__/dev-world-clock.mjs": "dev-world-clock.mjs",
-  "/__fa_dev__/standings-data.mjs": "dev-standings-preview-data.mjs",
-  "/__fa_dev__/dev-standings-preview-data.mjs": "dev-standings-preview-data.mjs",
-  "/__fa_dev__/standings-client.mjs": "dev-standings-preview-client.mjs",
-  "/__fa_dev__/stats-data.mjs": "dev-competition-stats-data.mjs",
-  "/__fa_dev__/stats-client.mjs": "dev-competition-stats-client.mjs"
+  "/__fc_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
+  "/__fc_dev__/navigation-preview.js": "dev-navigation-preview.js",
+  "/__fc_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
+  "/__fc_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
+  "/__fc_dev__/dev-world-clock.mjs": "dev-world-clock.mjs",
+  "/__fc_dev__/standings-data.mjs": "dev-standings-preview-data.mjs",
+  "/__fc_dev__/dev-standings-preview-data.mjs": "dev-standings-preview-data.mjs",
+  "/__fc_dev__/standings-client.mjs": "dev-standings-preview-client.mjs",
+  "/__fc_dev__/stats-data.mjs": "dev-competition-stats-data.mjs",
+  "/__fc_dev__/stats-client.mjs": "dev-competition-stats-client.mjs"
 });
 // ME-01: explicit loopback + app-host only. Never listed in public artifacts.
 const MATCH_ENGINE_LAB = Object.freeze({
@@ -141,8 +141,8 @@ const INJECT = [
   '<style>html[data-fa-dev-standings-pending="true"] .app-world-standing-table,html[data-fa-dev-standings-pending="true"] #app-standings-compact-list{visibility:hidden}</style>',
   // Only DEV navigation uses this; never suppress the public competition views.
   '<style>html[data-fa-dev-season-transition="true"] #competition-panel-standings{visibility:hidden!important}</style>',
-  '<script type="module" data-fa-dev-preview src="/__fa_dev__/standings-client.mjs"></script>',
-  '<script type="module" data-fa-dev-stats src="/__fa_dev__/stats-client.mjs"></script>'
+  '<script type="module" data-fa-dev-preview src="/__fc_dev__/standings-client.mjs"></script>',
+  '<script type="module" data-fa-dev-stats src="/__fc_dev__/stats-client.mjs"></script>'
 ].join("\n");
 
 function ipv4(value) {
@@ -183,7 +183,7 @@ function isMissingDocumentRequest(req,raw){
   if(!['GET','HEAD'].includes(req.method)||!raw?.startsWith('/')||
     raw.startsWith('//')||raw.includes('%')||raw.includes('\\')||
     /\.(?!html(?:$|\/))[a-z0-9]+\/?$/i.test(raw)||
-    /^\/(?:assets|api|__fa_dev__|__fa_match_engine__|dev|backend|tools|tests|docs|\.git|\.github)(?:\/|$)/.test(raw))
+    /^\/(?:assets|api|__f[ac]_dev__|__fa_match_engine__|dev|backend|tools|tests|docs|\.git|\.github)(?:\/|$)/.test(raw))
     return false;
   const accept=req.headers.accept||'';
   return !accept||accept.includes('text/html')||accept.includes('*/*');
@@ -211,7 +211,7 @@ function insertLocalDevelopmentSidebar(body,enabled){
 }
 function insertNavigationPreview(body,enabled){
   return enabled&&body.includes('<nav class="fa-shell-nav"')
-    ?Buffer.from(body.toString('utf8').replace('</head>','<script src="/__fa_dev__/navigation-preview.js"></script></head>'),'utf8')
+    ?Buffer.from(body.toString('utf8').replace('</head>','<script src="/__fc_dev__/navigation-preview.js"></script></head>'),'utf8')
     :body;
 }
 async function respondMissingDocument(req,res,root,raw,context){
@@ -299,6 +299,9 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
           raw.includes("\\") || raw.includes("\0") || /\/\.{1,2}(?:\/|$)/.test(raw)) {
         return reject(res, 403);
       }
+      // Retired DEV paths must not resolve even through a document fallback.
+      if(/^\/(?:__fa_dev__)(?:\/|$)/.test(raw))return reject(res,404);
+      if(/^\/(?:__fc_dev__)(?:\/|$)/.test(raw)&&!Object.hasOwn(VIRTUAL,raw))return reject(res,404);
       const labFile = MATCH_ENGINE_LAB[raw];
       if (labFile) {
         // Deny the laboratory in LAN, shared Dev/Preview, non-app hosts and public mode.
@@ -307,7 +310,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         let bytes = await safeFile(root, labFile);
         if (raw === '/dev/match-engine') {
           const canonicalDashboard = await safeFile(root, 'dashboard/index.html');
-          bytes = Buffer.from(renderMatchEngineLab(bytes.toString('utf8'), canonicalDashboard.toString('utf8')).replace('</head>','<script src="/__fa_dev__/navigation-preview.js"></script></head>'), 'utf8');
+          bytes = Buffer.from(renderMatchEngineLab(bytes.toString('utf8'), canonicalDashboard.toString('utf8')).replace('</head>','<script src="/__fc_dev__/navigation-preview.js"></script></head>'), 'utf8');
         }
         if (raw === '/__fa_match_engine__/sidebar-first-paint.js')
           bytes = Buffer.from(labFirstPaintBootstrap(bytes.toString('utf8')), 'utf8');
@@ -368,9 +371,9 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       let body, type;
       if (virtual) {
         if(!devPreview)return reject(res,404);
-        if(raw==="/__fa_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
+        if(raw==="/__fc_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         body = await safeFile(HERE, virtual);
-        if(raw==="/__fa_dev__/navigation-preview.js"){
+        if(raw==="/__fc_dev__/navigation-preview.js"){
           const clubs=JSON.parse((await safeFile(root,"data/clubs.json")).toString("utf8"));
           const {catalog:crests}=clubCrestAssets(root);
           const catalogue=clubs.map(club=>{
@@ -396,7 +399,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         if(devPreview&&file==="history/index.html"){
           // Protected Debug controls and fictional History projection only.
           const scripts=DEBUG_MODE_BOOTSTRAP+DEBUG_SEASON_BOOTSTRAP+
-            '<script type="module" src="/__fa_dev__/debug-settings.mjs"></script>';
+            '<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>';
           body=Buffer.from(body.toString('utf8').replace('</head>',scripts+'\n</head>'),'utf8');
         }
         if(devPreview&&file==="calendar/index.html"){
@@ -458,7 +461,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       }
       // A match navigation always returns the already reserved static shell.
       // Official identity/theme are fetched by match-detail.js after first paint.
-      if(devPreview&&['dashboard/index.html','settings/index.html','clubs/index.html','players/index.html'].includes(publicRequestFile(raw)))body=Buffer.from(body.toString('utf8').replace('</head>',DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fa_dev__/debug-settings.mjs"></script>\n</head>'),'utf8');
+      if(devPreview&&['dashboard/index.html','settings/index.html','clubs/index.html','players/index.html'].includes(publicRequestFile(raw)))body=Buffer.from(body.toString('utf8').replace('</head>',DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>\n</head>'),'utf8');
       // Mark all preview HTML routes, including dashboard and settings, before their scripts execute.
       if(devPreview && type === TYPES[".html"]) body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'\n</head>'),"utf8");
       // Keep local Development navigation identical to the 404 document.

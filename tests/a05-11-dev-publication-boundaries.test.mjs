@@ -20,7 +20,7 @@ test('A05-11 publication guard: public projections allowed, protected clocks and
 test('A05-11 public consumer entrypoints cannot import protected DEV modules',()=>{
  for(const p of ['assets/world-calendar.js','assets/competition-fixtures.js','assets/competition-stats.js','assets/competition-history.js','assets/world-clock-adapter.js','assets/world-calendar-model.js']){
   const source=read(p);
-  assert.doesNotMatch(source,/\/__fa_dev__\/|(?:import\s*|require\s*\()\s*['"][^'"]*(?:tools\/dev-|dev-competition-stats|dev-standings-preview)/,p);
+  assert.doesNotMatch(source,/\/__f[ac]_dev__\/|(?:import\s*|require\s*\()\s*['"][^'"]*(?:tools\/dev-|dev-competition-stats|dev-standings-preview)/,p);
  }
 });
 

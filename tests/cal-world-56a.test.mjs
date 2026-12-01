@@ -62,9 +62,9 @@ test('W56-13 reset persists canonical Season 0 and clears national progress',()=
 });
 test('W56-14 DEV module appears only in protected asset map',()=>{
  const source=readFileSync(new URL('../tools/dev-preview-artifact.mjs',import.meta.url),'utf8');
- assert.match(source,/__fa_dev__\/dev-world-clock\.mjs/);
+ assert.match(source,/__fc_dev__\/dev-world-clock\.mjs/);
  const local=readFileSync(new URL('../tools/dev-standings-preview.mjs',import.meta.url),'utf8');
- assert.match(local,/__fa_dev__\/dev-world-clock\.mjs/);
+ assert.match(local,/__fc_dev__\/dev-world-clock\.mjs/);
 });
 test('W56-15 Calendar sidebar season regression retained',()=>{
  const source=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');

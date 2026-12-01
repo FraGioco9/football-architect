@@ -67,9 +67,9 @@ test('CLUB-01 DEV redirects legacy URLs and serves all club views with shared De
   });req.on('error',reject);req.end();
  });
  try{
-  const entrypoint=await get('/__fa_dev__/debug-settings.mjs');
+  const entrypoint=await get('/__fc_dev__/debug-settings.mjs');
   assert.equal(entrypoint.status,200);
-  const config=await get('/__fa_dev__/dev-debug-config.mjs');
+  const config=await get('/__fc_dev__/dev-debug-config.mjs');
   assert.equal(config.status,200);assert.equal(config.body,read('tools/dev-debug-config.mjs'));
   assert.match(entrypoint.body,/import "\.\/standings-client\.mjs"/);
   for(const c of clubs){
@@ -78,7 +78,7 @@ test('CLUB-01 DEV redirects legacy URLs and serves all club views with shared De
    for(const view of clubViews){
     const page=await get(base+'/'+view);assert.equal(page.status,200);
     assert.match(page.body,/data-fa-dev-club-summary/);
-    assert.match(page.body,/__fa_dev__\/debug-settings\.mjs/);
+    assert.match(page.body,/__fc_dev__\/debug-settings\.mjs/);
     assert.doesNotMatch(page.body,/data-fa-dev-preview|standings-client/);
    }
   }

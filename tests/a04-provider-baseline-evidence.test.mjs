@@ -118,7 +118,7 @@ test('A04-E6: actual public artifact manifest excludes all protected DEV files',
    for(const dependency of dependencies(path,readFileSync(join(staged,path),'utf8')))visit(dependency,seen);
   };
   for(const file of files.filter(x=>/\.(html|js)$/.test(x)))visit(file);
-  for(const source of ['import x from "/__fa_dev__/stats.mjs";','import("../tools/dev-standings-preview-client.mjs")']){
+  for(const source of ['import x from "/__fa_dev__/stats.mjs";','import x from "/__fc_dev__/stats.mjs";','import("../tools/dev-standings-preview-client.mjs")']){
    const dependency=dependencies('assets/injected.js',source)[0];
    assert.ok(dependency);assert.throws(()=>visit(dependency),/outside public manifest/,'negative control must reject protected transitive dependencies');
   }
@@ -272,7 +272,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
     }
    }
    assert.ok(requests.length>18);
-   assert.deepEqual(requests.filter(path=>path.startsWith('/__fa_dev__/')||path.startsWith('/tools/')||path.startsWith('/tests/')),[]);
+   assert.deepEqual(requests.filter(path=>(path.startsWith('/__fa_dev__/')||path.startsWith('/__fc_dev__/'))||path.startsWith('/tools/')||path.startsWith('/tests/')),[]);
    assert.ok(requests.every(path=>path==='/api/world'||path==='/api/player/permissions'||allowed.has(publicRequestFile(path))),'every static request resolves inside the staged manifest; only the anonymous world API may be unavailable');
   });
   const division=manifest.divisions.find(d=>d.id==='IT-1'),definition=catalogue.find(d=>d.id==='IT-1');

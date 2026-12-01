@@ -26,9 +26,9 @@ const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const client = read("tools/dev-standings-preview-client.mjs").toString();
 const widget = read("tools/dev-debug-widget.mjs").toString();
 const serverSource = read("tools/dev-standings-preview.mjs").toString();
-const clientName = "/__fa_dev__/standings-client.mjs";
-const widgetName = "/__fa_dev__/debug-widget.mjs";
-const dataName = "/__fa_dev__/standings-data.mjs";
+const clientName = "/__fc_dev__/standings-client.mjs";
+const widgetName = "/__fc_dev__/debug-widget.mjs";
+const dataName = "/__fc_dev__/standings-data.mjs";
 const allIds = manifest.divisions.map(d => d.id);
 
 test("DEV competition cards open the Debug season on load, changes and reset",()=>{
@@ -229,12 +229,12 @@ test("DEV-GATE-03: ordinary public standings do not import or serve DEV fixtures
   for (const division of manifest.divisions) {
     const html = read("competitions/" + division.id.toLowerCase() +
       "/index.html").toString();
-    assert.ok(!html.includes("__fa_dev__"));
+    assert.ok(!html.includes("__fc_dev__") && !html.includes("__fa_dev__"));
     assert.ok(!html.includes("standingsPreview"));
     assert.ok(!html.includes("standings-client"));
   }
   const publicRuntime = read("assets/competition-page.js").toString();
-  assert.ok(!publicRuntime.includes("__fa_dev__"));
+  assert.ok(!publicRuntime.includes("__fc_dev__") && !publicRuntime.includes("__fa_dev__"));
   assert.ok(!publicRuntime.includes("standingsPreview"));
   assert.ok(!publicRuntime.includes("it1Demo"));
 });
@@ -376,7 +376,7 @@ test("DEV-GATE-01/03: only DEV responses inject private scripts; static source s
       "static favicon can be cached across same-origin tabs");
     assert.ok(theme.body.includes("football-architect:theme"));
     assert.ok(theme.body.includes("data-theme"));
-    assert.ok(!theme.body.includes("__fa_dev__"));
+    assert.ok(!theme.body.includes("__fc_dev__") && !theme.body.includes("__fa_dev__"));
     for (const virtual of [clientName,dataName,widgetName]) {
       const result = await get(virtual);
       assert.equal(result.status,200);
@@ -618,7 +618,7 @@ test("DEV-NAV-LAN: preview fixtures are available without login only in explicit
  let lanServer;
  try{process.env.FC_DEV_LAN='1';lanServer=(await import('../tools/dev-standings-preview.mjs?lan-navigation-test')).createPreviewServer}
  finally{if(previous===undefined)delete process.env.FC_DEV_LAN;else process.env.FC_DEV_LAN=previous}
- const script='/__fa_dev__/navigation-preview.js',host='192.168.1.10:2000';
+ const script='/__fc_dev__/navigation-preview.js',host='192.168.1.10:2000';
  await withServer(async get=>{
   for(const path of ['/dashboard','/players','/clubs','/settings','/competitions/it-1/standings','/unknown']){
    const response=await get(path,{host});
@@ -902,7 +902,7 @@ test("CLUB-HISTORY-09: protected DEV History uses real preview match totals for 
  const publicClient=read("assets/club-page.js").toString();
  assert.match(devClient,/fa:club-history-preview/,'the protected DEV client publishes this History view');
  assert.match(publicClient,/fa:club-history-preview/,'the public Club shell receives only validated protected preview messages');
- assert.doesNotMatch(publicClient,/__fa_dev__/,'public Club controller cannot import protected Debug files');
+ assert.doesNotMatch(publicClient,/__f[ac]_dev__/,'public Club controller cannot import protected Debug files');
 });
 
 

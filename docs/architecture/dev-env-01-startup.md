@@ -26,16 +26,16 @@ PowerShell from repository root, Node 22: `npm --prefix backend ci` once, then `
 | `dev-admin-api-proxy.mjs` | Bounded local Worker bridge | Invoked per request by preview server; tested in `dev-admin-api-proxy.test.mjs` and `shared-nonproduction-proxy.test.mjs`; not a standalone listener |
 | `dev-auth-local.mjs` | Legacy combined launcher | Remains a compatibility alias to `dev.mjs`; used by older Player/Admin setup instructions |
 | `dev-auth-admin.mjs` | Owner-only local Admin permissions CLI | Invokes backend operator tooling against local persistence; not a web server; remains deliberately separate |
-| `dev-competition-stats-client.mjs` | DEV browser Stats and club-summary adapter | Served by virtual `/__fa_dev__/stats-client.mjs`; imports standings preview data and stats provider |
-| `dev-competition-stats-data.mjs` | Fictional DEV Stats aggregation | Served by virtual `/__fa_dev__/stats-data.mjs`, used by Stats client and Stats DEV checks |
-| `dev-debug-config.mjs` | DEV-only control limits | Virtual `/__fa_dev__/dev-debug-config.mjs`, preview client and test contracts |
-| `dev-debug-settings.mjs` | Protected DEV module bootstrap | Virtual `/__fa_dev__/debug-settings.mjs`; imports the virtual standings client |
-| `dev-debug-widget.mjs` | Browser Debug Settings UI | Virtual `/__fa_dev__/debug-widget.mjs`, imported by standings browser client |
+| `dev-competition-stats-client.mjs` | DEV browser Stats and club-summary adapter | Served by virtual `/__fc_dev__/stats-client.mjs`; imports standings preview data and stats provider |
+| `dev-competition-stats-data.mjs` | Fictional DEV Stats aggregation | Served by virtual `/__fc_dev__/stats-data.mjs`, used by Stats client and Stats DEV checks |
+| `dev-debug-config.mjs` | DEV-only control limits | Virtual `/__fc_dev__/dev-debug-config.mjs`, preview client and test contracts |
+| `dev-debug-settings.mjs` | Protected DEV module bootstrap | Virtual `/__fc_dev__/debug-settings.mjs`; imports the virtual standings client |
+| `dev-debug-widget.mjs` | Browser Debug Settings UI | Virtual `/__fc_dev__/debug-widget.mjs`, imported by standings browser client |
 | `dev-fictional-provider.mjs` | Isolated fictional data-provider adapter | DEV provider tests; not a canonical or remote match-result source |
 | `dev-preview-artifact.mjs` | Protected Debug artifact staging and injected bootstrap | Server injection and publication-isolation tests; never part of public stage |
-| `dev-standings-preview-client.mjs` | Browser DEV season/day/standings adapter | Virtual `/__fa_dev__/standings-client.mjs`, imported by debug bootstrap and client tests |
-| `dev-standings-preview-data.mjs` | Deterministic fictional fixtures/standings | Virtual `/__fa_dev__/standings-data.mjs`, Stats adapters and DEV standings tests |
-| `dev-world-clock.mjs` | Fictional local session/world clock | Virtual `/__fa_dev__/dev-world-clock.mjs`, standings browser client and world-clock tests |
+| `dev-standings-preview-client.mjs` | Browser DEV season/day/standings adapter | Virtual `/__fc_dev__/standings-client.mjs`, imported by debug bootstrap and client tests |
+| `dev-standings-preview-data.mjs` | Deterministic fictional fixtures/standings | Virtual `/__fc_dev__/standings-data.mjs`, Stats adapters and DEV standings tests |
+| `dev-world-clock.mjs` | Fictional local session/world clock | Virtual `/__fc_dev__/dev-world-clock.mjs`, standings browser client and world-clock tests |
 
 The main dependency chain is `dev.mjs` → frontend `dev-app-preview.mjs` → `createPreviewServer` in `dev-standings-preview.mjs` → `proxyAdminApi` in `dev-admin-api-proxy.mjs` → fixed local Worker, plus a separate `npm --prefix backend run dev` child. The shared HTTPS nonproduction proxy remains an explicitly opted-in, separately secured alternative; it must never be selected by the canonical launcher.
 
