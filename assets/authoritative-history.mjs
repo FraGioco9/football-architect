@@ -128,7 +128,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   const label=make('span',undefined,'app-history-dev-season');
   label.append(localized('span','historySeasonLabel','Season'),document.createTextNode(' '+season));link.append(label);
   link.addEventListener('click',event=>{
-   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+   if(disposed||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
    event.preventDefault();window.faCompetitionRoute?.set?.({season:String(season),view:'standings'},{focus:true});
    const scroll=document.querySelector('.fa-shell-content-scroll');if(scroll)scroll.scrollTop=0;
    if(document.scrollingElement)document.scrollingElement.scrollTop=0;
@@ -177,12 +177,12 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
     trigger.type='button';
     trigger.setAttribute('aria-label',heading.textContent+' (+'+(record.entries.length-1)+')');
     trigger.setAttribute('aria-haspopup','dialog');
-    trigger.addEventListener('click',()=>window.faHistoryDialog.openClubs({
+    trigger.addEventListener('click',()=>{if(disposed)return;window.faHistoryDialog.openClubs({
      title:heading.textContent,
      value:positive(record.value,key),
      entries:record.entries,
      trigger,identity,seasonLink
-    }));
+    });});
     const line=holders.firstElementChild;
     const name=line.querySelector('.app-world-club-name');
     const label=make('span',undefined,'app-history-tied-club');
