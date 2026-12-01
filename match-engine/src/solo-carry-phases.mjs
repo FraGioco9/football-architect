@@ -382,9 +382,15 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    const recover=gap>.85;
    const c=Math.cos(player.facingRad),sn=Math.sin(player.facingRad);
    const speed=Math.hypot(velocity.x,velocity.y);
+   // A diagonal body-to-ball line can satisfy the incoming cone while
+   // the actual shoe meets the side of the rolling sphere. Complete the
+   // same rear-quarter lane alignment before proposing a strike.
+   // Keep the existing independent post-solver shoe direction gate.
    const incoming=Number.isFinite(player.facingRad)&&
     dx*c+dy*sn>=.12&&dx*c+dy*sn<=.69&&Math.abs(-dx*sn+dy*c)<=.26&&
-    gap<=.85&&speed>.12&&dx*velocity.x+dy*velocity.y<=-.5*gap*speed;
+    gap<=.85&&speed>.12&&dx*velocity.x+dy*velocity.y<=-.5*gap*speed&&
+    Math.abs(dx*velocity.y-dy*velocity.x)<=.20*speed&&
+    -(c*velocity.x+sn*velocity.y)>=Math.SQRT1_2*speed;
    // First brake the runner. After an actual escape and pursuit, merely
    // stopping behind a still-rolling ball cannot cushion it. Reuse the
    // shared rear-quarter recovery on the live incoming bearing (opposite

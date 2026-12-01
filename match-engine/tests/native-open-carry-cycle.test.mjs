@@ -941,3 +941,36 @@ test('#893 a slow incoming Brake closes only the remaining contact distance and 
   assert.deepEqual(rest.target,{x:player.x,y:player.y});
  }
 });
+
+test('#893 braking must leave the side lane before proposing an incoming contact',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const ball={x:dir*5,y:0},velocity={x:dir*.65,y:0};
+  const carryIntent={phase:'moderate',heading:{x:dir,y:0},stop:true};
+  const previousCycle={phase:'moderate',stage:'acquire',witnessTick:7,
+   brakeRequested:true,brakeRecovery:true,turnRecovery:true,turnSide:1,turnBearing:{x:-dir,y:0}};
+  const player={team,x:dir*5.30,y:-dir*.48,vx:dir*.65,vy:0,
+   facingRad:Math.atan2(dir*.48,-dir*.30)};
+  const args={player,ball,velocity,carryIntent,previousCycle};
+  // This is the observed failure geometry: the player faces the ball,
+  // but remains in the lateral lane, so a side shoe would meet it.
+  const side=planNativeOpenCarryMotion(args);
+  assert.equal(side.cycle.strikeReady,false);
+  assert.equal(side.cycle.brakeRecovery,true);
+  assert.ok(dir*(side.target.x-ball.x)>=.34);
+  assert.ok(Math.abs(side.target.y-player.y)<1e-8);
+  const quarter={...player,x:dir*5.42};
+  const centre=planNativeOpenCarryMotion({...args,player:quarter,previousCycle:side.cycle});
+  assert.equal(centre.cycle.strikeReady,false);
+  assert.ok(Math.abs(centre.target.y)<1e-8,'complete lateral alignment');
+  const aligned={...quarter,y:0,vx:0,facingRad:dir===1?Math.PI:0};
+  const ready=planNativeOpenCarryMotion({...args,player:aligned,previousCycle:centre.cycle});
+  assert.equal(ready.cycle.strikeReady,true);
+  assert.equal(ready.cycle.witnessTick,7);
+  const angled={...aligned,facingRad:dir===1?Math.PI/2:-Math.PI/2};
+  const notFacing=planNativeOpenCarryMotion({...args,player:angled,previousCycle:centre.cycle});
+  assert.equal(notFacing.cycle.strikeReady,false);
+  assert.equal(notFacing.cycle.brakeRecovery,true);
+  assert.deepEqual(velocity,{x:dir*.65,y:0});
+ }
+});
