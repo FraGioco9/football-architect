@@ -4,11 +4,11 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('Roster generated first paint exactly matches the canonical bootstrap and Stats metadata',async()=>{
- const generator=read('tools/generate-club-pages.mjs'),html=read('clubs/_shared/index.html');
+ const generator=read('assets/club-first-paint.mjs'),html=read('clubs/_shared/index.html');
  const {default:model}=await import('../assets/club-model.js');
  const embedded=html.match(/<script data-fa-club-first-paint>\((function bootstrapClubFirstPaint\([\s\S]*?\n\})\)\(([\s\S]*?)\);<\/script>/);
  assert.ok(embedded,'embedded first-paint bootstrap is present');
- const canonical=generator.match(/(function bootstrapClubFirstPaint\([\s\S]*?\n\})\nfunction buildClubShell/);
+ const canonical=generator.match(/(function bootstrapClubFirstPaint\([\s\S]*?\n\})\n\nexport function clubFirstPaintArguments/);
  assert.ok(canonical);
  assert.equal(embedded[1],canonical[1],'published HTML must be regenerated when first-paint code changes');
  const transition=model.rosterTransitionQuery.toString();
@@ -491,8 +491,8 @@ test('parser-time Roster navigation is local and releases its handlers at hydrat
  const js=read('assets/club-page.js'),html=read('clubs/_shared/index.html');
  assert.match(html,/const renderPendingRoster=\(\)=>/);
  assert.match(html,/history\.pushState\(null,'',next\);renderPendingRoster\(\)/);
- assert.match(html,/window\.faClubRosterPreboot=\{dispose:\(\)=>events\.abort\(\)\}/);
- assert.match(js,/window\.faClubRosterPreboot\?\.dispose\(\);/);
+ assert.match(html,/host\.faClubRosterPreboot=\{dispose:\(\)=>events\.abort\(\)\}/);
+ assert.match(js,/host\.faClubRosterPreboot\?\.dispose\(\);/);
 });
 
 test('TABLE-SORT-STATE-01 Roster retains hidden sort and orders fresh projection rows by prior IDs',async()=>{

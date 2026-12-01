@@ -3,7 +3,7 @@
  'use strict';
  if(window.faMountClubDetail)return;
  const mounted=new WeakMap();
- function mount(host){
+ function mount(host,{mountFirstPaint=null}={}){
  const model=window.faClubModel,initial=model?.route(location.pathname);
  if(!host||!initial)return null;
  if(mounted.has(host))return mounted.get(host);
@@ -15,11 +15,15 @@
   lifetime.abort();
   const errors=[];
   for(const cleanup of cleanups.splice(0).reverse()){try{cleanup()}catch(error){errors.push(error)}}
-  delete document.documentElement.dataset.clubIdentityReady;delete document.documentElement.dataset.clubReady;
+  delete document.documentElement.dataset.clubIdentityReady;delete document.documentElement.dataset.clubReady;delete document.documentElement.dataset.clubShellReady;
   mounted.delete(host);
   if(errors.length)throw new AggregateError(errors,'Club Detail cleanup failed');
  }
  mounted.set(host,dispose);
+ try{
+  if(!host.faDisposeClubFirstPaint&&mountFirstPaint)mountFirstPaint(host);
+  own(host.faDisposeClubFirstPaint);
+ }catch(error){dispose();throw error;}
  void initialize();return dispose;
  async function initialize(){
  let rosterMenuEvents=null,rosterStatTip=null,rosterStatActive=null;
@@ -484,7 +488,7 @@
   },{signal:lifetimeSignal});
   await import('/assets/competition-tabs.js');
   if(!isActive())return;
-  window.faClubRosterPreboot?.dispose();
+  host.faClubRosterPreboot?.dispose();
   paint(false,true);
   host.addEventListener('click',event=>{
    if(selected.view!=='records')return;

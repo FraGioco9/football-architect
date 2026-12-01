@@ -53,10 +53,10 @@ test('#560 History mobile preserves disclosure DOM, statistics and competition l
 });
 
 test('#560 table semantics are explicitly restored when CSS displays mobile grid rows',()=>{
- {const firstPaint=read('clubs/_shared/index.html'),generator=read('tools/generate-club-pages.mjs'),runtime=read('assets/club-page.js');
+ {const firstPaint=read('clubs/_shared/index.html'),generator=read('assets/club-first-paint.mjs'),runtime=read('assets/club-page.js');
   for(const source of [firstPaint,generator]){
    assert.ok(source.includes('let restoredTabScroll=false,initialTabOffset=null;'));
-   assert.ok(source.includes("window.addEventListener('pageshow',()=>{if(initialTabOffset!==null)tabs.scrollLeft=initialTabOffset},{once:true})"));
+   assert.ok(source.includes("if(!warm)window.addEventListener('pageshow',()=>{if(!lifetimeSignal.aborted&&initialTabOffset!==null)tabs.scrollLeft=initialTabOffset},{once:true,signal:lifetimeSignal})"));
    assert.ok(source.includes('if(chosen&&!restoredTabScroll)'));
   }
   assert.ok(runtime.includes("if(tabs.dataset.clubInteractionsBound!=='true')"));
@@ -139,7 +139,7 @@ test('#578 first-paint Club History skeleton matches hydrated column geometry',(
  assert.ok(css.includes('.club-history-table .club-history-total-value'));
  assert.ok(css.includes('grid-row:2;min-height:24px;width:100%;align-self:center;justify-content:center'));
  assert.ok(pending.includes('class="club-history-total-label"><span class="club-history-total-value">'));
- assert.ok(generator.includes('const historyKeys=["season","competition","result"'));
+ assert.ok(read('assets/club-first-paint.mjs').includes('const historyKeys=["season","competition","result"'));
 });
 
 test('#578 Club History hydrated values and skeletons share the same slots',async()=>{

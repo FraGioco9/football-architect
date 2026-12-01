@@ -660,7 +660,7 @@ test('CLUB-HISTORY-04: each season has one expandable total row and hidden compe
  assert.doesNotMatch(firstPaint,/data-club-history-shell/,'no nested first-paint wrapper to shift heading');
  const generator=read('tools/generate-club-pages.mjs');
  assert.doesNotMatch(generator,/data-club-history-shell/,'no regenerated wrapper');
- assert.match(generator,/other\.hidden=view!=='history'/,'History does not flash on the Roster, Fixtures or Stats first paint');
+ assert.match(read('assets/club-first-paint.mjs'),/other\.hidden=view!=='history'/,'History does not flash on the Roster, Fixtures or Stats first paint');
  assert.match(firstPaint,/other\.hidden=view!=='history'/,'generated first-paint bootstrap keeps History hidden outside its view');
  assert.match(html,/<section class="club-history" aria-busy="false"><div class="club-history-table-wrap">/,'hydrated table starts without a History heading');
  assert.doesNotMatch(html,/<section class="club-history"[^>]*><h2>/,'no hydrated History title');
@@ -856,13 +856,13 @@ test('CLUB-FIXTURES: text-only hover and overview navigation, with sized skeleto
 test('CLUB-FIXTURES: DEV season initializes from protected bootstrap, not a public guess',()=>{
  const generator=read('tools/generate-club-pages.mjs');
  const generated=read('clubs/_shared/index.html');
- assert.match(generator,/window\.faDevPreviewMode===true&&window\.faDebugEnabled!==false/);
- assert.match(generator,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
- assert.match(generator,/initial=params\.has\('season'\)\?\(valid\?Math\.min\(limit,initial\):1\):limit/);
+ assert.match(read('assets/club-first-paint.mjs'),/window\.faDevPreviewMode===true&&window\.faDebugEnabled!==false/);
+ assert.match(read('assets/club-first-paint.mjs'),/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+ assert.match(read('assets/club-first-paint.mjs'),/initial=params\.has\('season'\)\?\(valid\?Math\.min\(limit,initial\):1\):limit/);
  assert.match(generated,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
  assert.doesNotMatch(read('assets/club-page.css'),/club-fixture-season-loading/);
  assert.doesNotMatch(generated,/club-fixture-season-loading/);
- assert.match(generator,/const requested=params\.get\('season'\),valid=/);
+ assert.match(read('assets/club-first-paint.mjs'),/const requested=params\.get\('season'\),valid=/);
  assert.match(read('assets/club-fixtures-controller.mjs'),/season:displaySeason,/);
  assert.match(read('assets/club-fixtures-controller.mjs'),/currentSeason:/);
  assert.match(read('assets/club-fixtures-controller.mjs'),/explicitSeason:/);

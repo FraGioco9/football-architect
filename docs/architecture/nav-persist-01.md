@@ -391,3 +391,16 @@ club identity before delivery, and confirms no obsolete JSON parse, title or
 crest update. Explicit disposal aborts both requests, is idempotent and a new
 club uses its own signal. This is isolated simulated-environment evidence, not
 native browser certification.
+
+## Club Detail shared first paint
+
+Move the canonical generated bootstrap into an allowlisted self-contained
+module and share its exact code and argument factory with the generator and
+warm entry. Scope queries to the club host, attach the roster preboot disposer
+to that host, cancel the cold-only pageshow listener on departure; warm entry
+restores tab position synchronously and never registers a document-restoration
+callback. The parent owns preboot cleanup immediately, even while identity
+requests are pending. Keep existing parser-time roster navigation, labels,
+columns, record scope and fixture season projection. Extend the isolated CRLF
+fixture to include the new module. The generated Club HTML differs only in the
+canonical inline function; no sporting data or identity catalogue changes.
