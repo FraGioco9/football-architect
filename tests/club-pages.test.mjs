@@ -691,7 +691,7 @@ test('CLUB-HISTORY-04: each season has one expandable total row and hidden compe
  assert.doesNotMatch(script,/preferBatch|\/seasons\/.*\/overview/,'Club views use only the shared History endpoint');
  assert.match(read('backend/src/index.ts'),/readPublicClubHistory/,'backend exposes a dedicated club History projection');
  assert.match(read('assets/club-history-source.mjs'),/api\/clubs\/.*\/history/,'client reads the dedicated club History route');
- assert.match(script,/refreshClubHistory\(\);refreshClubOverview\(\)/,
+ assert.match(script,/refreshClubOverview\(\);loadOverviewProfile\(\);paint\(true\);refreshClubHistory\(\)/,
   'tab navigation restores both data readers without redundant requests');
  assert.match(script,/if\(!isActive\(\)\|\|!\['history','records'\]\.includes\(selected\.view\)\)return;/,
   'History and Records reuse the same world-verified read without aborting it when leaving either view');
@@ -897,12 +897,27 @@ test('PERF-API-657 club identity-only projection matches canonical data and rend
      model.render(full,route,locale,'?season=1'),countryId+' '+view+' '+locale);
   }
 });
-test('PERF-API-657 preserves full Overview and native navigation from a lightweight Club tab',()=>{
- const source=read('assets/club-page.js');
- assert.match(source,/const identityOnly=selected\.view!=='overview'/);
+test('PERF-API-657 loads Overview lazily without replacing a lightweight Club document',async()=>{
+ const source=read('assets/club-page.js'),css=read('assets/club-page.css');
+ assert.match(source,/selected\.view==='overview'\?fetch\(profilePath/);
  assert.match(source,/fetch\(manifestPath,\{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal\}\)/);
- assert.match(source,/if\(typeof identityOnly!=='undefined'&&identityOnly&&next\.view==='overview'\)return;/);
- assert.match(source,/if\(identityOnly&&next\.view==='overview'\)\{\s*location\.replace\(location\.href\)/);
+ assert.match(source,/\['loading','ready'\]\.includes\(profileState\)/);
+ assert.match(source,/manifest=mergeProfile\(profile\);profileState='ready'/);
+ assert.doesNotMatch(source,/identityOnly|location\.replace\(location\.href\)/);
+ assert.doesNotMatch(css,/--app-page-pad-top\s*:/);
+ assert.match(source,/if\(header&&stagedHeader&&headerLanguage!==language\(\)\)/,
+  'mounted same-locale identity must not be rewritten on tab or API completion');
+ const model=(await import('../assets/club-model.js')).default;
+ const slim=JSON.parse(read('clubs/_shared/identity.json')),route=model.route('/clubs/it/1/overview');
+ for(const locale of ['en','de','es','fr','it']){
+  const loading=model.render(slim,route,locale,'',{source:'loading'},null,null,null,null,null,'loading');
+  assert.match(loading,/class="app-panel club-identity club-first-paint-panel" aria-busy="true"/);
+  assert.match(loading,/club-fp-color-swatch/);
+  assert.doesNotMatch(loading,/class="club-description"|undefined|null|NaN/);
+  const unavailable=model.render(slim,route,locale,'',{source:'loading'},null,null,null,null,null,'unavailable');
+  assert.match(unavailable,/<p role="status">/);
+  assert.doesNotMatch(unavailable,/class="app-panel club-identity club-first-paint-panel"/);
+ }
 });
 
 test('PERF-API-657 all Club Overview profiles reproduce canonical translations and rivalries',async()=>{
@@ -932,7 +947,7 @@ test('PERF-API-657 all Club Overview profiles reproduce canonical translations a
 test('PERF-API-657 Overview never reads worldwide biographies or dynamic D1 to populate static identity',()=>{
  const source=read('assets/club-page.js');
  assert.match(source,/const manifestPath='\/clubs\/_shared\/identity\.json'/);
- assert.match(source,/const profilePath=identityOnly\?null:'\/clubs\/_profiles\/'/);
+ assert.match(source,/const profilePath='\/clubs\/_profiles\/'/);
  assert.doesNotMatch(source,/fetch\('\/clubs\/_shared\/manifest\.json'/);
  assert.match(source,/profile\.clubKey!==clubKey/);
 });
@@ -1002,4 +1017,28 @@ test('NAV-PERSIST-01 Club first paint is scoped, restores saved tabs, and releas
  assert.equal(warm.links[4].href,'/clubs/it/2/history');assert.equal(warm.nodes.get('.club-first-paint-other').hidden,false);
  assert.equal(warm.nodes.get('.club-first-paint-overview').hidden,true);assert.equal(events.length,1,'warm entry never adds cold pageshow');
  assert.equal(cold.tabs.scrollLeft,0);end();assert.equal(warm.faDisposeClubFirstPaint,undefined);
+});
+
+
+test('NAV-PERSIST-01 lazy Club profile deduplicates reads and does not repaint a departed club or tab',async()=>{
+ const source=read('assets/club-page.js');
+ const start=source.indexOf('  const loadOverviewProfile=()=>{');
+ const end=source.indexOf('  const paintOverviewIdentity=()=>{',start);
+ assert.ok(start>=0&&end>start);
+ const requests=[],published=[],controller=new AbortController();
+ const evaluate=vmRunInNewContext('(function({fetch,lifetimeSignal,mergeProfile,paintOverviewIdentity,isActive,selected}){let profileState="idle",manifest=null;const profilePath="/clubs/_profiles/IT-1.json";'+source.slice(start,end)+';return {loadOverviewProfile,getState:()=>profileState,getManifest:()=>manifest};})');
+ let active=true;const selected={view:'roster'};
+ const api=evaluate({fetch:(path,options)=>new Promise(resolve=>requests.push({path,options,resolve})),lifetimeSignal:controller.signal,mergeProfile:value=>value,paintOverviewIdentity:()=>published.push('identity'),isActive:()=>active&&!controller.signal.aborted,selected});
+ api.loadOverviewProfile();assert.equal(requests.length,0);
+ selected.view='overview';api.loadOverviewProfile();api.loadOverviewProfile();
+ assert.equal(api.getState(),'loading');assert.equal(requests.length,1);assert.equal(requests[0].options.signal,controller.signal);
+ selected.view='fixtures';requests[0].resolve({ok:true,json:async()=>({clubKey:'IT-1'})});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(api.getState(),'ready');assert.equal(api.getManifest().clubKey,'IT-1');assert.deepEqual(published,[]);
+ selected.view='overview';api.loadOverviewProfile();assert.equal(requests.length,1);
+ active=false;api.loadOverviewProfile();assert.equal(requests.length,1);
+ const fresh=evaluate({fetch:(path,options)=>new Promise(resolve=>requests.push({path,options,resolve})),lifetimeSignal:controller.signal,mergeProfile:value=>value,paintOverviewIdentity:()=>published.push('unexpected'),isActive:()=>!controller.signal.aborted,selected});
+ fresh.loadOverviewProfile();assert.equal(requests.length,2);
+ controller.abort();requests[1].resolve({ok:true,json:async()=>{throw Error('obsolete response must not be parsed')}});
+ await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(published,[]);assert.equal(fresh.getManifest(),null);
 });

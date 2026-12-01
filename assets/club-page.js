@@ -72,13 +72,12 @@
   void import('/assets/provider-selectors-bootstrap.mjs').catch(()=>{});
   // Every view reuses the canonical static identity catalogue. Overview adds
   // only the selected club's biography and rivalries, never the full manifest.
-  const identityOnly=selected.view!=='overview';
   const manifestPath='/clubs/_shared/identity.json';
   const clubKey=selected.countryId+'-'+selected.clubId;
-  const profilePath=identityOnly?null:'/clubs/_profiles/'+clubKey+'.json';
+  const profilePath='/clubs/_profiles/'+clubKey+'.json';
   const [response,profileResponse]=await Promise.all([
    fetch(manifestPath,{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal}),
-   profilePath?fetch(profilePath,{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal}):Promise.resolve(null)
+   selected.view==='overview'?fetch(profilePath,{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal}):Promise.resolve(null)
   ]);
   if(!isActive())return;
   if(!response.ok)throw Error('Club identity catalogue unavailable');
@@ -89,10 +88,8 @@
      !identity.clubCrests||typeof identity.clubCrests!=='object'||
      !identity.countryFlags||typeof identity.countryFlags!=='object')
    throw Error('Invalid club identity projection');
-  let manifest=identity;
-  if(profilePath){
-   if(!profileResponse?.ok)throw Error('Club Overview profile unavailable');
-   const profile=await profileResponse.json();if(!isActive())return;
+  let manifest=identity,profileState='idle';
+  const mergeProfile=profile=>{
    const base=identity.clubs.find(c=>c.countryId+'-'+c.clubId===clubKey);
    if(profile?.schemaVersion!==1||profile.projection!=='club-overview-v1'||
       profile.clubKey!==clubKey||!base||!profile.club||
@@ -102,9 +99,17 @@
       ['city','primaryName','fullName','compactName','abbr','divisionId'].some(k=>profile.club[k]!==base[k])||
       profile.rivalries.some(r=>r.clubAId!==clubKey&&r.clubBId!==clubKey))
     throw Error('Invalid canonical Club Overview profile');
-   manifest={...identity,clubs:identity.clubs.map(c=>
+   if(!['nickname','stadiumName','description'].every(key=>typeof profile.club[key]==='string')||
+      !['primaryColor','secondaryColor'].every(key=>/^#[0-9A-F]{6}$/.test(profile.club[key])))
+    throw Error('Invalid Club Overview identity fields');
+   return {...identity,clubs:identity.clubs.map(c=>
     c.countryId+'-'+c.clubId===clubKey?profile.club:c),
     rivalries:profile.rivalries};
+  };
+  if(profileResponse){
+   if(!profileResponse.ok)throw Error('Club Overview profile unavailable');
+   const profile=await profileResponse.json();if(!isActive())return;
+   manifest=mergeProfile(profile);profileState='ready';
   }
   if(!isActive())return;
   if(expectedCrests){const ids=Object.keys(expectedCrests).sort();
@@ -292,6 +297,76 @@
     picker?replacement.querySelector('[data-club-roster-control="'+picker+'"] button'):null;
    focus?.focus({preventScroll:true});
   };
+  // Fetch the scoped immutable profile only when Overview is first visited.
+  // Keep the result (including a pending read) across local tabs. The same
+  // lifetime and exact-club fence apply to cold and warm profile reads.
+  const loadOverviewProfile=()=>{
+   if(!isActive()||selected.view!=='overview'||['loading','ready'].includes(profileState))return;
+   profileState='loading';
+   void (async()=>{
+    try{
+     const response=await fetch(profilePath,{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal});
+     if(!isActive())return;
+     if(!response.ok)throw Error('Club Overview profile unavailable');
+     const profile=await response.json();if(!isActive())return;
+     manifest=mergeProfile(profile);profileState='ready';
+    }catch{
+     if(!isActive())return;
+     profileState='unavailable';
+    }
+    // Only the biography panel depends on this immutable read. Keep the
+    // competition panel, already mounted crest, tabs and their scroll intact.
+    if(selected.view==='overview')paintOverviewIdentity();
+   })();
+  };
+  const paintOverviewIdentity=()=>{
+   if(!isActive()||selected.view!=='overview')return;
+   const panel=host.querySelector('.club-identity');if(!panel)return;
+   const staging=document.createElement('template');
+   staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+   const replacement=staging.content.querySelector('.club-identity');if(!replacement)return;
+   panel.replaceWith(replacement);
+   bindDescription(replacement);
+   for(const link of replacement.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+  };
+  const bindDescription=root=>{
+   const translate=root.querySelector('[data-translate-club]');
+   if(translate)translate.addEventListener('click',()=>{
+    const description=root.querySelector('.club-description');
+    const translated=translate.getAttribute('aria-pressed')!=='true';
+    description.textContent=translated?description.dataset.translatedDescription:description.dataset.originalDescription;
+    translate.setAttribute('aria-pressed',String(translated));
+    translate.textContent=model.copies[language()][translated?'originalLabel':'translateLabel'];
+   });
+  };
+  const selectClubTab=(nextUrl,next)=>{
+   // An active tab is a no-op: retain URL, projection and scroll.
+   if(next.view===selected.view)return;
+   history.pushState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);
+   window.dispatchEvent(new Event('fa:club-route-change'));
+   selected=next;
+   if(next.view==='roster')refreshClubRoster(false);
+   refreshClubOverview();loadOverviewProfile();paint(true);refreshClubHistory();
+   if(next.view!=='roster')refreshClubRoster();
+   host.querySelector('.club-tabs [aria-current="page"]')?.focus({preventScroll:true});
+  };
+  // The managed-club name/crest in the shared top bar links to the same
+  // canonical Overview. Delegate only this queryless same-club destination;
+  // other same-club query/hash/locale routes retain their existing semantics.
+  const followOverviewLink=href=>{
+   if(!isActive()||host.dataset.clubDetailHistoryReady!=='true')return false;
+   let url;try{url=new URL(href,location.href)}catch{return false}
+   if(url.origin!==location.origin||url.username||url.password||url.search||url.hash||url.pathname!==selected.base+'/overview')return false;
+   const next=model.route(url.pathname);if(!next||next.base!==selected.base)return false;
+   selectClubTab(url,next);return true;
+  };
+  host.faFollowClubOverview=followOverviewLink;
+  own(()=>{if(host.faFollowClubOverview===followOverviewLink)delete host.faFollowClubOverview;});
+  // Club identity is hydrated once for this controller, and translated only
+  // on an actual locale change. Navigating views must not rewrite header
+  // text, crest src/attributes, or flag markup, even during API completion.
+  let headerLanguage=null;
   const paint=(preserveCrest=false,preserveFocus=false)=>{
    if(!isActive())return;
    hideRosterStatHelp();
@@ -306,12 +381,15 @@
    const rosterTabScrollLeft=host.querySelector('.club-roster-tabs')?.scrollLeft;
    const rosterTableScroll=host.querySelector('.club-roster-table-scroll')?.scrollLeft;
    const retainedFixtures=selected.view==='fixtures'?host.querySelector(':scope > .club-fixtures'):null;
-   const staging=document.createElement('div');
-   staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder());
+   // Parse into an inert template: discarded copies of the existing crest
+   // must never start another image load while staging a local tab.
+   const template=document.createElement('template');
+   template.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+   const staging=template.content;
    const stagedHeader=staging.querySelector('.club-header'),stagedTabs=staging.querySelector('.club-tabs');
    let header=host.querySelector(':scope > .club-header'),tabs=previousTabs;
-   if(header&&stagedHeader){
+   if(header&&stagedHeader&&headerLanguage!==language()){
     const oldCrest=header.querySelector('.club-crest'),incoming=stagedHeader.querySelector('.club-crest');
     const currentSrc=oldCrest?.querySelector('img')?.getAttribute('src')||null;
     const expectedSrc=incoming?.querySelector('img')?.getAttribute('src')||null;
@@ -331,7 +409,8 @@
      if(existing&&next&&existing.innerHTML!==next.innerHTML)existing.innerHTML=next.innerHTML;
     }
     header.removeAttribute('aria-hidden');
-   }else if(stagedHeader){header=stagedHeader;host.prepend(header)}
+   }else if(!header&&stagedHeader){header=stagedHeader;host.prepend(header)}
+   if(header)headerLanguage=language();
    if(tabs&&stagedTabs){
     tabs.setAttribute('aria-label',stagedTabs.getAttribute('aria-label'));
     const oldLinks=[...tabs.querySelectorAll('a')],newLinks=[...stagedTabs.querySelectorAll('a')];
@@ -403,22 +482,11 @@
      window.addEventListener('resize',syncTabEdges,{passive:true,signal:lifetimeSignal});
      tabs.addEventListener('click',event=>{
       const link=event.target.closest?.('a');
-      if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||
+         link.hasAttribute('download')||link.target&&link.target!=='_self')return;
       const nextUrl=new URL(link.href),next=model.route(nextUrl.pathname);
-      if(!next||next.base!==selected.base)return;
-      // The full Overview biography is a separate immutable document read.
-      // Follow its native link rather than painting an incomplete view.
-      if(typeof identityOnly!=='undefined'&&identityOnly&&next.view==='overview')return;
-      event.preventDefault();
-      // An active tab is a no-op: keep the Roster snapshot, URL and scroll position.
-      if(next.view===selected.view)return;
-      history.pushState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);
-      window.dispatchEvent(new Event('fa:club-route-change'));
-      selected=next;
-      if(next.view==='roster')refreshClubRoster(false);
-      paint(true);refreshClubHistory();refreshClubOverview();
-      if(next.view!=='roster')refreshClubRoster();
-      tabs.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+      if(nextUrl.origin!==location.origin||!next||next.base!==selected.base)return;
+      event.preventDefault();selectClubTab(nextUrl,next);
      });
      tabs.addEventListener('keydown',event=>{
       const links=[...tabs.querySelectorAll('a')],i=links.indexOf(event.target);
@@ -440,14 +508,7 @@
    // through faAppHref(null) throws and used to trigger the whole-page error.
    for(const link of host.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
    bindDivisionLinks(host);
-   const translate=host.querySelector('[data-translate-club]');
-   if(translate)translate.addEventListener('click',()=>{
-    const description=host.querySelector('.club-description');
-    const translated=translate.getAttribute('aria-pressed')!=='true';
-    description.textContent=translated?description.dataset.translatedDescription:description.dataset.originalDescription;
-    translate.setAttribute('aria-pressed',String(translated));
-    translate.textContent=model.copies[language()][translated?'originalLabel':'translateLabel'];
-   });
+   bindDescription(host);
    if(active){
     const replacement=activeTranslate?host.querySelector('[data-translate-club]')
      :activeHistoryToggle?host.querySelector('[data-club-history-toggle="'+activeHistoryToggle+'"]')
@@ -466,10 +527,10 @@
    competitionSnapshot=incoming;
    const panel=host.querySelector('.club-competition');if(!panel)return;
    const focused=panel.contains(document.activeElement),href=focused?document.activeElement.getAttribute('href'):null;
-   const staging=document.createElement('div');
+   const staging=document.createElement('template');
    staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason());
-   const replacement=staging.querySelector('.club-competition');
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+   const replacement=staging.content.querySelector('.club-competition');
    if(!replacement)return;
    for(const link of replacement.querySelectorAll('a'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
    bindDivisionLinks(replacement);
@@ -901,9 +962,6 @@
    if(!isActive()||rosterHistoryEvents.has(event))return;
    const next=model.route(location.pathname);
    if(next&&next.base===selected.base){
-    if(identityOnly&&next.view==='overview'){
-     location.replace(location.href);return;
-    }
     if(selected.view==='records'&&next.view==='records'){
      paint(true);
      host.querySelector('[data-record-scope][aria-pressed="true"]')?.focus({preventScroll:true});
@@ -917,7 +975,7 @@
      return;
     }
     if(next.view==='roster')refreshClubRoster(false);
-    paint(true);refreshClubHistory();refreshClubOverview();
+    refreshClubOverview();loadOverviewProfile();paint(true);refreshClubHistory();
     if(next.view!=='roster')refreshClubRoster();
     host.querySelector('.club-tabs [aria-current="page"]')?.focus({preventScroll:true});
    }

@@ -356,7 +356,7 @@
    }).join('')+
    '</tr></thead><tbody>'+body+'</tbody></table></div></section>';
  }
- function render(manifest,selected,language='en',search='',snapshot=null,activeSeason=null,historySnapshot=null,rosterSnapshot=null,currentWorldSeason=null,retainedRosterOrder=null){
+ function render(manifest,selected,language='en',search='',snapshot=null,activeSeason=null,historySnapshot=null,rosterSnapshot=null,currentWorldSeason=null,retainedRosterOrder=null,overviewProfileState='ready'){
   const lang=Object.hasOwn(copies,language)?language:'en',t=copies[lang];
   const index=getIndex(manifest),c=index.clubs.get(selected.countryId+'-'+selected.clubId);
   if(!c)throw Error('Unknown club identity');
@@ -478,9 +478,13 @@
   };
   let content;
   if(selected.view==='overview'){
+   const profileReady=overviewProfileState==='ready',profileUnavailable=overviewProfileState==='unavailable';
+   const pendingValue=width=>profileUnavailable?'—':'<span class="club-fp-bar" style="--club-fp-width:'+width+'%" aria-hidden="true"></span>';
    const originalLang={IT:'it',ENG:'en',ES:'es',DE:'de',FR:'fr',PT:'pt',BR:'pt',NL:'nl'}[c.countryId];
    const translationAvailable=lang!==originalLang&&typeof c.descriptions?.[lang]==='string'&&c.descriptions[lang].trim();
-   const colors='<span class="club-colors">'+swatch('primaryColor')+swatch('secondaryColor')+'</span>';
+   const colors=profileReady?'<span class="club-colors">'+swatch('primaryColor')+swatch('secondaryColor')+'</span>':
+    profileUnavailable?'—':'<span class="club-colors club-fp-colors" aria-hidden="true">'+
+    '<span class="club-color-value"><span class="club-color club-fp-color-swatch"></span><span class="club-fp-bar club-fp-hex"></span></span>'.repeat(2)+'</span>';
    const countryField='<span class="club-country-value">'+flag('identity')+' '+escape(country)+'</span>';
    const clubId=c.countryId+'-'+c.clubId;
    const rivals=(index.rivalries.get(clubId)||[]);
@@ -492,12 +496,14 @@
     return '<li><a class="app-link" href="'+routes.buildRoute({kind:'club',country:target.countryId.toLowerCase(),id:target.clubId,view:'overview'})+'">'+escape(target.primaryName)+'</a><span>'+derby+'</span></li>';
    }).join('');
    content='<div class="club-overview-layout"><div class="club-overview-main">'+
-    '<section class="app-panel club-identity" aria-labelledby="club-identity-title"><h2 id="club-identity-title">'+escape(t.identity)+'</h2>'+
-    '<dl class="club-facts">'+fact('nameLabel',escape(c.primaryName))+fact('country',countryField)+fact('city',escape(c.city))+fact('abbr',escape(c.abbr))+fact('colorsLabel',colors)+fact('nickname',escape(c.nickname))+fact('stadium',escape(c.stadiumName))+
+    '<section class="app-panel club-identity'+(!profileReady&&!profileUnavailable?' club-first-paint-panel':'')+'"'+(!profileReady&&!profileUnavailable?' aria-busy="true"':'')+' aria-labelledby="club-identity-title"><h2 id="club-identity-title">'+escape(t.identity)+'</h2>'+
+    '<dl class="club-facts">'+fact('nameLabel',escape(c.primaryName))+fact('country',countryField)+fact('city',escape(c.city))+fact('abbr',escape(c.abbr))+fact('colorsLabel',colors)+fact('nickname',profileReady?escape(c.nickname):pendingValue(65))+fact('stadium',profileReady?escape(c.stadiumName):pendingValue(84))+
     '<div class="club-fact-rivalries"><dt>'+escape(t.rivalriesLabel)+'</dt><dd>'+
-    (rivalItems?'<ul class="club-rivalries-list">'+rivalItems+'</ul>':escape(t.noRivalries))+'</dd></div>'+
-    '<div class="club-fact-description"><dt>'+escape(t.descriptionLabel)+'</dt><dd><p class="club-description" data-original-description="'+escape(c.description)+'" data-translated-description="'+escape(translationAvailable?c.descriptions[lang]:c.description)+'">'+escape(c.description)+'</p>'+
-    (translationAvailable?'<button type="button" class="club-translate-button" data-translate-club aria-pressed="false">'+escape(t.translateLabel)+'</button>':'')+'</dd></div></dl></section>'+
+    (!profileReady?pendingValue(83):rivalItems?'<ul class="club-rivalries-list">'+rivalItems+'</ul>':escape(t.noRivalries))+'</dd></div>'+
+    '<div class="club-fact-description"><dt>'+escape(t.descriptionLabel)+'</dt><dd>'+
+    (profileReady?'<p class="club-description" data-original-description="'+escape(c.description)+'" data-translated-description="'+escape(translationAvailable?c.descriptions[lang]:c.description)+'">'+escape(c.description)+'</p>'+
+     (translationAvailable?'<button type="button" class="club-translate-button" data-translate-club aria-pressed="false">'+escape(t.translateLabel)+'</button>':''):
+     profileUnavailable?'<p role="status">'+escape(t.error)+'</p>':pendingValue(90))+'</dd></div></dl></section>'+
     '</div><aside class="app-panel club-kits" aria-labelledby="club-kits-title"><h2 id="club-kits-title">'+escape(t.kitsLabel)+'</h2><p>'+escape(t.kitsPending)+'</p></aside>'+
     '<section class="app-panel club-competition" aria-labelledby="club-competition-title"><h2 id="club-competition-title">'+escape(t.competition)+'</h2>'+
     effectiveCompetitionCard+'</section></div>';

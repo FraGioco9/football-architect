@@ -32,7 +32,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   page.on('request',request=>{
    const u=new URL(request.url());
    if([origin,siteOrigin].includes(u.origin)&&(u.pathname.startsWith('/api/')||
-    u.pathname==='/data/divisions.json'))
+    u.pathname==='/data/divisions.json'||u.pathname==='/clubs/_shared/identity.json'||u.pathname.startsWith('/clubs/_profiles/')))
     requests.push({stage,method:request.method(),path:u.pathname,search:u.search,status:null});
   });
   await context.addInitScript(()=>{
@@ -59,6 +59,8 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const preview=path==='/api/matches';
    const players=path==='/api/players'&&stage==='persistent-pilot'&&url.searchParams.has('offset');
    const history=path==='/api/world/history'&&stage==='persistent-pilot';
+   const roster=/^\/api\/clubs\/(IT-[12])\/roster$/.exec(path);
+   if(roster&&stage==='persistent-pilot')return route.fulfill({status:200,json:{arcDenomination:'arc-denomination-v2',clubKey:roster[1],count:0,players:[]}});
    const body=history?{schemaVersion:1,providerId:'authoritative-world-history',provenance:{kind:'authoritative',source:'closed-season-archive'},status:'empty',world,seasons:[]}:players?{arcDenomination:'arc-denomination-v2',page:1,pageSize:50,count:0,totalPages:1,players:[]}:preview?{schemaVersion:1,providerId:'authoritative-world',world,
     selectedSeason:world.seasonNumber,day:Number(url.searchParams.get('day')),
     publication:'published',fixtures:[]}:path==='/api/world'?worldPayload:
@@ -165,7 +167,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
       document.documentElement.dataset.persistentRoute===path&&
-      !!document.querySelector(path.startsWith('/profile/')?'[data-user-profile]:not([hidden])':path.startsWith('/competitions/')?'#app-divisions:not([hidden]) > .app-competition-tabs':({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
+      !!document.querySelector(path.startsWith('/profile/')?'[data-user-profile]:not([hidden])':path.startsWith('/competitions/')?'#app-divisions:not([hidden]) > .app-competition-tabs':({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/fixtures':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/fixtures':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path+
@@ -236,6 +238,80 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    assert.equal(await clubRoot.evaluate(node=>node===document.querySelector('#club-page')),true,'intra-club Forward preserves controller root');
    await openClub('/clubs/it/2/history');
    assert.equal(await clubRoot.evaluate(node=>node.isConnected),false,'cross-club route releases old root');
+   const liteRoot=await page.locator('#club-page').elementHandle();
+   const liteHeader=await page.locator('#club-page .club-header').elementHandle();
+   const liteCrest=await page.locator('#club-page .club-header .club-crest').elementHandle();
+   await page.waitForFunction(()=>{const img=document.querySelector('#club-page .club-header .app-club-crest-image');return img?.complete&&img.naturalWidth>0});
+   const liteImage=await page.locator('#club-page .club-header .app-club-crest-image').elementHandle();
+   await page.evaluate(()=>{
+    const header=document.querySelector('#club-page .club-header');
+    const title=header.querySelector('#club-title');
+    const image=header.querySelector('.app-club-crest-image');
+    window.__qaClubIdentity={header,title,image,names:[...title.querySelectorAll('[data-club-name]')],text:title.textContent,changes:[]};
+    const state=window.__qaClubIdentity;
+    state.observer=new MutationObserver(records=>state.changes.push(...records.map(r=>r.type+':'+(r.attributeName||r.target.nodeName))));
+    state.observer.observe(header,{subtree:true,attributes:true,childList:true,characterData:true});
+   });
+   const assertClubIdentity=async label=>{
+    const state=await page.evaluate(()=>{
+     const s=window.__qaClubIdentity,header=document.querySelector('#club-page .club-header');
+     const title=header?.querySelector('#club-title');
+     return {sameHeader:header===s.header,sameTitle:title===s.title,sameImage:header?.querySelector('.app-club-crest-image')===s.image&&s.image.complete&&s.image.naturalWidth>0,
+      sameNames:s.names.every((node,i)=>node===title?.querySelectorAll('[data-club-name]')[i]),sameText:title?.textContent===s.text,
+      changes:s.changes};
+    });
+    assert.deepEqual(state,{sameHeader:true,sameTitle:true,sameImage:true,sameNames:true,sameText:true,changes:[]},label+' unchanged club header and name');
+   };
+   const identities=count(stage,'/clubs/_shared/identity.json'),profiles=count(stage,'/clubs/_profiles/IT-2.json');
+   assert.equal(profiles,0,'lightweight History has not fetched the biography');
+   await page.locator('#club-page .club-tabs a[href$="/clubs/it/2/overview"]').click();
+   await assertPersistent('/clubs/it/2/overview');
+   await page.locator('#club-page .club-description').waitFor({state:'visible'});
+   await page.waitForFunction(()=>!document.querySelector('#club-page .club-competition .club-fp-competition'));
+   assert.equal(count(stage,'/clubs/_profiles/IT-2.json'),profiles+1,'first Overview fetches only its missing static profile');
+   assert.equal(count(stage,'/clubs/_shared/identity.json'),identities,'reuse canonical identity');
+   assert.equal(await liteRoot.evaluate(node=>node===document.querySelector('#club-page')),true);
+   assert.equal(await liteHeader.evaluate(node=>node===document.querySelector('#club-page .club-header')),true);
+   assert.equal(await liteCrest.evaluate(node=>node===document.querySelector('#club-page .club-header .club-crest')),true);
+   await assertClubIdentity('first lazy Overview');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/2/history');
+   // The History/Overview readers have now both settled for the same world.
+   await page.waitForFunction(()=>document.querySelector('#club-page .club-history')?.getAttribute('aria-busy')==='false');
+   const reads=apiCount(stage);
+   await page.goForward({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/2/overview');
+   await page.locator('#club-page .club-description').waitFor({state:'visible'});
+   assert.equal(count(stage,'/clubs/_profiles/IT-2.json'),profiles+1,'no repeat static profile GET');
+   assert.equal(count(stage,'/clubs/_shared/identity.json'),identities,'no repeat identity GET');
+   assert.equal(apiCount(stage),reads,'no additional API GET returning to completed Overview');
+   assert.equal(await liteCrest.evaluate(node=>node===document.querySelector('#club-page .club-header .club-crest')),true);
+   // Exercise actual tab clicks from Roster and Fixtures; after their own
+   // reads settle, returning to cached Overview must issue no API/static GET.
+   for(const view of ['roster','fixtures']){
+    await page.locator('#club-page .club-tabs a[href$="/clubs/it/2/'+view+'"]').click();
+    await assertPersistent('/clubs/it/2/'+view);
+    if(view==='roster')await page.waitForFunction(()=>document.querySelector('#club-page .club-roster')?.getAttribute('aria-busy')==='false');
+    else await page.waitForFunction(()=>!!document.querySelector('#club-page .club-fixtures')&&!document.querySelector('#club-page .club-fixture-loading'));
+    const beforeOverview=apiCount(stage);
+    if(view==='roster'){
+     // Use the canonical queryless link outside the Club tabs too (the same
+     // route contract used by the managed-club name/crest in the top bar).
+     await page.evaluate(()=>{const link=document.createElement('a');link.id='qa-overview-return';link.href='/clubs/it/2/overview';link.textContent='Overview';document.querySelector('#club-page').append(link)});
+     await page.locator('#qa-overview-return').click();
+    }else await page.locator('#club-page .club-tabs a[href$="/clubs/it/2/overview"]').click();
+    await assertPersistent('/clubs/it/2/overview');
+    await page.locator('#club-page .club-description').waitFor({state:'visible'});
+    assert.equal(apiCount(stage),beforeOverview,'cached Overview from '+view+' starts no API reads');
+    assert.equal(count(stage,'/clubs/_profiles/IT-2.json'),profiles+1,'same club biography reused');
+    assert.equal(count(stage,'/clubs/_shared/identity.json'),identities,'same club identity reused');
+    assert.equal(await liteHeader.evaluate(node=>node===document.querySelector('#club-page .club-header')),true);
+    assert.equal(await liteImage.evaluate(node=>node===document.querySelector('#club-page .club-header .app-club-crest-image')&&node.complete&&node.naturalWidth>0),true,'exact loaded club image retained');
+    await assertClubIdentity('return from '+view);
+    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/2/'+view);
+    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/2/overview');
+   }
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/2/history');
+   await assertClubIdentity('same-club Back/Forward');
+   await page.evaluate(()=>{window.__qaClubIdentity.observer.disconnect();delete window.__qaClubIdentity;});
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/1/roster');
    await page.waitForFunction(()=>document.querySelector('#club-page')?.dataset.clubDetailHistoryReady==='true');
    if(!authorized)await page.locator('#shell-menu').click();
