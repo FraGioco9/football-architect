@@ -463,6 +463,22 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     dx*velocity.x+dy*velocity.y>.5*gap*speed&&
     player.vx*velocity.x+player.vy*velocity.y>=speed*speed;
    const anticipateBrake=trailingRoll||previousCycle?.brakeAnticipation===true;
+   // When the actual rolling ball has stopped, complete the body's
+   // deceleration relative to it. A moving receiver still has inertia:
+   // targeting its own position lets it coast away from the contact.
+   // Preserve the same .42m receiving quarter, with a small tolerance,
+   // and keep both feet in withdrawal/acquire rather than striking.
+   // This is a geometric settling intent, not evidence of possession
+   // or proof that an authenticated braking impulse has occurred.
+   if(anticipateBrake&&speed<=.12&&gap>=.44&&gap<=.85){
+    const distance=gap-.44;
+    const target=nativeCarryPursuitTarget({target:{x:player.x+dx/gap*distance,y:player.y+dy/gap*distance},
+     player,ball,unit,team:player.team,polarity:attackPolarity});
+    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+     cycle:Object.freeze({...cycle,brakeRequested:true,brakeAnticipation:true,brakeSettling:true,
+      rearRecovery:true,stage:'acquire',strikeReady:false,target,
+      requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
+   }
    const recoveringStop=trailingRoll||overrunRisk||priorBrakeApproach===true||previousCycle?.brakeRequested===true&&
     (recover||previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true||
      gap+Math.max(0,separating)*.20>.85);

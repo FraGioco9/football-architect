@@ -1147,3 +1147,24 @@ test('#893 a close witnessed fast Brake prepares the receiving lane without chan
   assert.deepEqual(velocity,{x:dir*3.42,y:0});
  }
 });
+
+
+test('#893 a completed rolling Brake settles the body within receiving reach without another strike',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const player={team,x:dir*5.56,y:0,vx:dir*1.1,vy:0,facingRad:dir===1?Math.PI:0};
+  const ball={x:dir*5,y:0},velocity={x:0,y:0};
+  const carryIntent={phase:'moderate',heading:{x:dir,y:0},stop:true};
+  const previousCycle={phase:'moderate',stage:'strike',witnessTick:7,brakeRequested:true,brakeAnticipation:true};
+  const result=planNativeOpenCarryMotion({player,ball,velocity,carryIntent,previousCycle});
+  assert.equal(result.cycle.brakeSettling,true);
+  assert.equal(result.cycle.strikeReady,false);
+  assert.equal(result.cycle.witnessTick,7);
+  assert.ok(Math.abs(result.target.x-dir*5.44)<1e-8);
+  assert.ok(result.cycle.requestedSpeedMps<=result.configuration.maxSpeedMps);
+  const rested=planNativeOpenCarryMotion({player:{...player,x:dir*5.43,vx:0},ball,velocity,carryIntent,previousCycle:result.cycle});
+  assert.equal(rested.cycle.strikeReady,false);
+  assert.deepEqual(rested.target,{x:dir*5.43,y:0});
+  assert.deepEqual(velocity,{x:0,y:0});
+ }
+});

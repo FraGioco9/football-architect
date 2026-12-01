@@ -1543,6 +1543,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    assert.ok(peakStopGapM<=1.20,'do not regress to the original 1.93m escape');
    assert.ok(escapeTicks<=70,'bound the measured transient loss of reach');
    assert.ok(final.gapM<=.50,'retain the measured reachable final stop');
+   assert.equal(brakeImpulses,1,'controlled reference Brake requires one effective braking touch');
    assert.equal(contactDiagnostic.exclusiveWithoutImpulse,0,'no failed exclusive brake strike in this replay');
    assert.ok(peakPlayerDecelerationMps2<=nativeReferenceCarryKinematics('moderate').brakingMps2+1e-6);
   }finally{lab.dispose();}
