@@ -7,6 +7,7 @@ import {env} from 'cloudflare:workers';
 import type {Database} from '../src/database.ts';
 import {applyD1Migrations} from 'cloudflare:test';
 import {coachJournalDraft} from '../src/club-coach-posting-policy.ts';
+import {commitCombinedPaydayCompletion} from '../src/club-coach-payday-funding.ts';
 import {encodeLedgerIntentV1} from '../src/economic-evidence-codec.mjs';
 import {economicAssert,postEconomicOperation,postFreshEconomicBatch,postFreshCoachSettlement,reserveEconomicFunds,reconcileEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
@@ -275,4 +276,46 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  ]);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
  expect((await reconcileEconomy(db,guards.access)).ok).toBe(true);
+
+ // Another club's empty player run is sealed but not completed. Its Coach
+ // has a real independent appointment and exactly one unit of liquidity.
+ const second='00000000-0000-4000-8000-000000000859';
+ const secondInvite='00000000-0000-4000-8000-000000000860';
+ const secondReceipt='coach-payday:'+generation+':1:28:'+second;
+ const secondSeal=secondReceipt+':seal';
+ await db.batch([
+  q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('president-2','president-2@example.invalid','synthetic',1,1,'active',1,1)"),
+  q("INSERT INTO club_license_state VALUES('IT-2','president-2',1,1,'admin')"),
+  q(`INSERT INTO club_coach_invitations
+   (id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+   VALUES(?,'IT-2','president-2','fixture',1,?,'appointment',1,2,0,105,604905)`,secondInvite,generation),
+  q("UPDATE club_coach_invitations SET status='accepted',resolved_at=106 WHERE id=?",secondInvite),
+  q(`INSERT INTO club_coach_contracts
+   (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+   VALUES(?,'IT-2','fixture',?,?,106,1,28,28,1,1,2,0)`,second,secondInvite,generation),
+  q("UPDATE account_game_activity SET last_access_at=106 WHERE account_id='fixture'"),
+  q(`INSERT INTO club_coach_events
+   (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+   VALUES(?,?,?,'IT-2',?,'system:coach-payroll','payday_sealed',?,1,28,107,?)`,
+   secondSeal,secondSeal,'d'.repeat(64),second,generation,JSON.stringify({contractVersion:1,lastAccessAt:106,inactive:0,amountBase:1})),
+  q("INSERT INTO payroll_runs VALUES('cc-payroll-2',?,1,28,'IT-2',1,?,?)",generation,version,'d'.repeat(64)),
+  q("INSERT INTO payroll_run_milestones VALUES('cc-payroll-2','sealed',?)",'e'.repeat(64))
+ ]);
+ const secondDraft=coachJournalDraft({kind:'payday',contractId:second,eventId:secondSeal,clubKey:'IT-2',coachId:'fixture',generation,season:1,day:28,amountBase:1});
+ const secondAfter=()=>q(`INSERT INTO club_coach_settlements
+  (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,activity_cutoff_at,inactive,transaction_id,occurred_at)
+  VALUES(?,?,?,'payday',?,1,28,'fixture',1,107,0,(SELECT id FROM economic_transactions WHERE business_key=?),108)`,
+  secondReceipt,second,secondSeal,generation,secondDraft.businessKey);
+ const completion=()=>q("INSERT INTO payroll_run_milestones VALUES('cc-payroll-2','completed',?)",'f'.repeat(64));
+ const pendingState=await state();
+ await expect(commitCombinedPaydayCompletion(db,{...guards,preconditions,configVersion:version,
+  settlement:{sealEffects:[],receiptEffects:[secondAfter()],posting:secondDraft},
+  completion:q("INSERT INTO payroll_run_milestones VALUES('cc-payroll-2','sealed',?)",'e'.repeat(64))},108)).rejects.toThrow();
+ expect(await state()).toEqual(pendingState);
+ await commitCombinedPaydayCompletion(db,{...guards,preconditions,configVersion:version,
+  settlement:{sealEffects:[],receiptEffects:[secondAfter()],posting:secondDraft},completion:completion()},108);
+ expect((await q("SELECT kind FROM payroll_run_milestones WHERE run_id='cc-payroll-2' ORDER BY kind").all()).results).toEqual([{kind:'completed'},{kind:'sealed'}]);
+ expect((await q('SELECT id FROM club_coach_verified_paydays WHERE id=?',secondReceipt).all()).results).toEqual([{id:secondReceipt}]);
+ expect((await reconcileEconomy(db,guards.access)).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },60_000);
