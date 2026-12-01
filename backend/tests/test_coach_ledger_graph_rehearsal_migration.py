@@ -49,9 +49,12 @@ def prepare():
         db.execute("INSERT INTO economic_accounts VALUES('user:fixture','USER_WALLET','fixture',2)")
         linked = post(6, 'SPORTING_TRANSFER', [('club:IT-1', -1), ('club:IT-2', 1)], hold='hold')
         post(7, 'ARC_ACQUISITION', [('reserve', -2), ('user:fixture', 2)])
-        db.execute("""INSERT INTO economic_hold_releases
-            (id,hold_id,amount_cc,transaction_id,actor_id,created_at)
-            VALUES('linked-release','hold',1,?,'fixture',2)""", (linked,))
+        # The canonical materialization trigger already releases the hold.
+        # Verify the exact receipt instead of attempting a duplicate insert.
+        release = db.execute("""SELECT id,hold_id,amount_cc,transaction_id,actor_id,created_at
+            FROM economic_hold_releases WHERE transaction_id=?""", (linked,)).fetchall()
+        if release != [('post:' + linked, 'hold', 1, linked, 'fixture', 2)]:
+            raise AssertionError('missing or mismatched automatic hold release')
         db.commit()
         PROBE['checked'](db)
         return db

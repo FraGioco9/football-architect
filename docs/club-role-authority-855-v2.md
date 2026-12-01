@@ -81,3 +81,6 @@ Prepared on main ee4f4d9 (14 disjoint crest paths). Registered a synthetic full 
 
 ## Checkpoint 30 — narrow graph probe candidate
 Added a narrow disposable graph-rebuild selection alongside the broad baseline: transitive dependent views and all sibling triggers on affected tables, with explicit FK graph inventory. Test requires fewer statements, identical final schema to broad rehearsal, exact pre/post rows on each isolated database, preserved per-table trigger order and FK integrity. Rollback fault injection now exercises the narrow path. This is still only a test, not pinned migration DDL or a new posting route; native evidence pending.
+
+## Checkpoint 31 — fix actual CI failure in graph fixture
+Published baseline 3113443: Site, Browser and ongoing-world passed; native migration test failed twice with economic duplicate release while preparing the synthetic ledger. 0051 economic_materialize_entries automatically writes the linked hold release on posting, so the extra insert in the fixture was wrong. Replace it with exact canonical receipt assertions (ID, hold, amount, transaction, actor, time); retain the original duplicate guard and all graph checks. Includes the prepared narrow graph test. No production code, migration or ledger policy changes. New exact-head native verification required.
