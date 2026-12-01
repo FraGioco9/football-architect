@@ -308,12 +308,12 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   Math.abs(lateral)>.035?-Math.sign(lateral):1;
  const radius=.48;
  let along,offset;
- if(gap>.85&&ahead<.12){
-  // A far lateral/reverse recovery first catches the ball from a
-  // parallel lane, not by crossing its centre to the final rear point.
-  along=-ahead;offset=side*radius;
- }else if(ahead<.12&&Math.abs(lateral)<.35){
-  // Move sideways before crossing to the other side of the sphere.
+ if(ahead<.12&&-side*lateral<.35){
+  // First establish clearance on the chosen side. Once that lane is
+  // reached, advance along it even if the ball is still outside
+  // immediate reach: holding the lateral waypoint would strand the
+  // runner at an unchanged position. Signed clearance also prevents
+  // moving through the ball from the wrong side of a retained lane.
   along=-ahead;offset=side*radius;
  }else if(ahead<.34){
   along=-.42;offset=side*radius;

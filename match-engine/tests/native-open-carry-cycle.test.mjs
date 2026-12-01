@@ -810,3 +810,28 @@ test('#893 witnessed turn recovery uses full movement envelope without increasin
   assert.deepEqual(rotated.turnBearing,turn);
  }
 });
+
+test('#893 a witnessed distant turn advances after reaching its side lane',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,unit={x:-dir,y:0};
+  const ball={x:dir*6.05,y:0},velocity={x:dir*.1,y:0};
+  const configuration=nativeReferenceCarryKinematics('control');
+  const previous={phase:'control',stage:'acquire',witnessTick:7,turnRecovery:true,turnSide:1,turnBearing:unit};
+  const player={team,x:dir*5.05,y:-dir*.48,vx:0,vy:0,facingRad:dir===1?0:Math.PI};
+  const args={player,ball,velocity,unit,configuration,previous};
+  const motion=planExplicitCarryTurnRecovery(args);
+  assert.ok(motion);
+  assert.ok(dir*(motion.target.x-player.x)>1,'side-lane arrival must advance to rear quarter');
+  assert.equal(motion.target.y,player.y,'retain lateral clearance while passing the ball');
+  assert.ok(motion.requestedSpeedMps>0);
+  assert.ok(motion.requestedSpeedMps<=configuration.maxSpeedMps);
+  const wrongSide={...player,y:dir*.48};
+  const clearance=planExplicitCarryTurnRecovery({...args,player:wrongSide});
+  assert.equal(clearance.target.x,wrongSide.x,'do not advance across the ball on the wrong side');
+  assert.ok(dir*clearance.target.y<0);
+  const planned=planNativeOpenCarryMotion({player,ball,velocity,carryIntent:{phase:'control',heading:unit,stop:false},previousCycle:previous});
+  assert.deepEqual(planned.target,motion.target);
+  assert.equal(planned.cycle.strikeReady,false);
+  assert.equal(planned.cycle.witnessTick,7);
+ }
+});
