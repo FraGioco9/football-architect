@@ -368,6 +368,9 @@
     fields.toolbar.hidden=!unresolved&&!hasSchedule;
     fields.current.hidden=!available||currentMatchday===null||selected===currentMatchday;
     fields.round.value=String(selected);fields.round.disabled=!hasSchedule||unresolved;
+    // The shortcut uses the same select() gate as arrows/round picker.
+    // Never present an actionable button while that gate rejects selection.
+    fields.current.disabled=fields.round.disabled||fields.current.hidden;
     const label=document.getElementById('app-fixtures-round-label');
     if(label)label.hidden=isPostseason;
     const selectedLabel=isPostseason?element('span','',window.faCompetitionRulesView?.fixturesChoiceLabel?.(definition,selectedChoice,document.documentElement.lang)||selectedChoice.labelKey):element('span','',String(selected));
@@ -605,7 +608,7 @@
     const card=target.closest('.app-fixture-match.is-match-link');
     card?.querySelector('.app-fixture-score-link')?.click();
   });
-  fields.current.addEventListener("click",()=>{if(!fields.current.hidden){select(currentMatchday);fields.round.focus()}});
+  fields.current.addEventListener("click",()=>{if(!fields.current.hidden&&!fields.current.disabled){select(currentMatchday);fields.round.focus()}});
   fields.previous.addEventListener("click",()=>{if(!fields.previous.disabled)select(configured[configured.findIndex(c=>c.value===selected)-1].value)});
   fields.next.addEventListener("click",()=>{if(!fields.next.disabled)select(configured[configured.findIndex(c=>c.value===selected)+1].value)});
   // Validate before returning a commit function; rejected input leaves the view intact.

@@ -1345,3 +1345,18 @@ test('PERF-API-657 confirmed unpublished draw is memoized only inside the same v
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(calls,3,'new world revision retries unpublished collection');
 });
+
+
+test('FIXTURES-05 current shortcut follows the round selection readiness gate',()=>{
+ const r=setup(),button=r.fields.get('app-fixtures-current'),round=r.fields.get('app-fixtures-round');
+ r.document.documentElement.dataset.faStandingsLoading='true';
+ r.view.prepare(schedule(divisions[0]),{currentMatchday:8})();
+ assert.equal(button.hidden,false,'reserve shortcut geometry when schedule is already available');
+ assert.equal(round.disabled,true);
+ assert.equal(button.disabled,true,'no enabled-looking shortcut that cannot select');
+ button.emit('click');assert.equal(r.route.get().matchday,1);
+ r.document.documentElement.dataset.faStandingsLoading='false';
+ r.route.set({matchday:1});
+ assert.equal(round.disabled,false);assert.equal(button.disabled,false);
+ button.emit('click');assert.equal(r.route.get().matchday,8);assert.equal(button.hidden,true);
+});

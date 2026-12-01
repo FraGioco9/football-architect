@@ -348,3 +348,19 @@ persistent pop navigation. Reuse its identity, query, page, scroll and maximum
 segment checks unchanged; ordinary pushes do not opt in. The existing transport
 suite now requires actual shell/main identity and the three expected offset reads
 on Back, with no row data persisted in browser history.
+
+## Player Detail certification corrections
+
+Site exact-head run 46698368396 reported two missing-module errors in the
+isolated CRLF generator fixture. Add the imported player tab module to the
+fixture, exercise its CRLF function source too and explicitly normalize both
+serialized player bootstrap functions to LF. Both generated player outputs
+remain byte-identical on LF input. The third failure was a 320px Light touch
+Current day action immediately after reload (theme-browser line 717), not
+the earlier Fixtures tab entry. Correct the product mismatch where Current day
+could be visible and enabled while the shared select gate rejected input;
+keep its reserved geometry and disable it until the round selector is ready.
+The touch regression still requires the exact round-8 rows; wait for genuine
+interactive readiness and hit ownership, and report control state on timeout.
+The original timeout did not record those states, so sole root cause is not
+proven. Fresh browser certification required; no retry or weakened result.
