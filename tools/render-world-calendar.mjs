@@ -10,7 +10,7 @@ export const calendarBootstrap = `(${function bootCalendar() {
   const mobile = window.matchMedia('(max-width:620px), (hover:none) and (pointer:coarse)').matches;
   const view = ['season', 'week'].includes(requestedView) ? requestedView : validWeek || mobile ? 'week' : 'season';
   const dev = window.faDebugEnabled === true &&
-    (window.faDevPreviewMode === true || window.faDevCalendarClockSnapshot?.source?.kind === 'dev');
+    (window.faDevPreviewMode === true || window.fcDevCalendarClockSnapshot?.source?.kind === 'dev');
   let currentSeason = 1, worldDay = 1;
   if (dev) {
     try {

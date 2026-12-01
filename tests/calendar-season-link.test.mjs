@@ -16,7 +16,7 @@ function scenario({dev=false,preview=false,snapshot=false,season='3',mobile=fals
  const links={calendar:link};
  const root={dataset:{...(dev?{faDevAppOrigin:'http://localhost:2000'}:{}),}};
  const document={documentElement:root,querySelectorAll:()=>[]};
- const window={faDevPreviewMode:preview,matchMedia:()=>({matches:mobile}),faDevCalendarClockSnapshot:snapshot?{source:{kind:'dev'}}:undefined};
+ const window={faDevPreviewMode:preview,matchMedia:()=>({matches:mobile}),fcDevCalendarClockSnapshot:snapshot?{source:{kind:'dev'}}:undefined};
  const sessionStorage={getItem:key=>key==='football-conductor:standings-dev-season'?season:null};
  runInNewContext(snippet+';rewriteAppLinks();',{document,window,sessionStorage,links,appHref:x=>x,siteHref:x=>x});
  return {link,listeners,storage:sessionStorage};

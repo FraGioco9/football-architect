@@ -66,6 +66,12 @@ test("DEBUG-INFRA-02: protected contract is a separately verified, nonpublic art
   assert.equal(protectedHtml.split('src="/__fc_dev__/debug-settings.mjs"').length,2);
   assert.match(protectedHtml,/__fc_dev__\/debug-settings\.mjs/);
   assert.match(protectedHtml,/__fc_dev__\/stats-client\.mjs/);
+  const calendarPublic=readFileSync(join(repositoryRoot,"calendar","index.html"),"utf8");
+  const calendarProtected=readFileSync(join(protectedPath,"calendar","index.html"),"utf8");
+  assert.doesNotMatch(calendarPublic,/window\.fcDevCalendarClockSnapshot=/);
+  assert.doesNotMatch(calendarProtected,/faDevCalendarClockSnapshot/);
+  assert.match(calendarProtected,/window\.fcDevCalendarClockSnapshot=\{source:\{kind:"dev"/);
+  assert.ok(calendarProtected.indexOf("window.fcDevCalendarClockSnapshot=")<calendarProtected.indexOf("<script data-calendar-bootstrap>"));
   const historyPublic=readFileSync(join(repositoryRoot,"history","index.html"),"utf8");
   const historyDebug=readFileSync(join(protectedPath,"history","index.html"),"utf8");
   assert.doesNotMatch(historyPublic,/__f[ac]_dev__|faDevPreviewMode=true/);
