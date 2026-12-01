@@ -94,7 +94,8 @@ function mainSections(main, spec) {
   if(sections.length!==spec.ids.length || sections.some((node,i)=>
       node.tagName!=='SECTION'||node.id!==spec.ids[i]||node.hidden!==(node.id!==spec.id)))
     throw Error('Incompatible page sections');
-  if(!sections.find(node=>node.id===spec.id)?.matches(spec.selector))
+  const page=sections.find(node=>node.id===spec.id);
+  if(!page||(!page.matches(spec.selector)&&!page.querySelector(spec.selector)))
     throw Error('Missing page controller root');
   return sections;
 }

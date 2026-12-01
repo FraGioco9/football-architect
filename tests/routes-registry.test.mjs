@@ -154,3 +154,13 @@ test('NAV-PERSIST-01 Transfers disposes requests, listeners and observers and ig
   assert.equal(requests[2].signal.aborted,true);assert.equal(observers[1].disconnected,true);
  }finally{dispose();for(const request of requests)request.resolve({ok:false,status:503})}
 });
+
+test('NAV-PERSIST-01 Clubs is eligible only when its adapter is explicitly registered',()=>{
+ const adapters=registered();
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/clubs?q=Torino',adapters),null);
+ adapters.set('/clubs',async()=> 'clubs');
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/clubs?q=Torino',adapters).href,origin+'/clubs?q=Torino');
+ assert.equal(resolvePersistentTarget(origin+'/clubs','/transfers',adapters).pathname,'/transfers');
+ assert.equal(resolvePersistentTarget(origin+'/clubs','/clubs/it/1/overview',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/clubs','/clubs?q=Other',adapters),null);
+});
