@@ -6,7 +6,9 @@ import {expect,it} from 'vitest';
 import {env} from 'cloudflare:workers';
 import type {Database} from '../src/database.ts';
 import {applyD1Migrations} from 'cloudflare:test';
-import {economicAssert,postEconomicOperation,reserveEconomicFunds,reconcileEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
+import {coachJournalDraft} from '../src/club-coach-posting-policy.ts';
+import {encodeLedgerIntentV1} from '../src/economic-evidence-codec.mjs';
+import {economicAssert,postEconomicOperation,postFreshEconomicBatch,postFreshCoachSettlement,reserveEconomicFunds,reconcileEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
 it('requires the exact deferred journal receipt pair at D1 batch commit',async()=>{
  const db=(env as any).DB as Database;
@@ -177,7 +179,8 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  const invitation='00000000-0000-4000-8000-000000000855';
  const term='00000000-0000-4000-8000-000000000856';
  const receipt='coach-payday:'+generation+':1:28:'+term,seal=receipt+':seal';
- const tx='8'.repeat(36),exitTx='9'.repeat(36),exitReceipt='coach-termination:'+term,exitEvent='coach-exit:fixture';
+ let tx='8'.repeat(36),exitTx='9'.repeat(36);
+ const exitReceipt='coach-termination:'+term,exitEvent='coach-exit:fixture';
  await db.batch([
   q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('coach-president','coach-president@example.invalid','synthetic',1,1,'active',1,1)"),
   q("INSERT INTO club_license_state VALUES('IT-1','coach-president',1,1,'admin')"),
@@ -215,7 +218,29 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
   await expect(db.batch(bad)).rejects.toThrow();
   expect(await state()).toEqual(initial);
  }
- await db.batch([source(),payday(),payReceipt()]);
+ // The old generic adapters must never accept Coach purposes, even after 0055.
+ const generic={businessKey:receipt+':post',requestKey:receipt+':post',purpose:'COACH_PAYROLL',actorKind:'system',
+  actorId:'system:coach-payroll',configVersion:version,sourceId:receipt,generation,season:1,day:28,
+  lines:[{accountId:'club:IT-1',amountCc:-1},{accountId:'user:fixture',amountCc:1}]} as unknown as LedgerIntent;
+ const preconditions=[economicAssert(db,'SELECT 1')];
+ await expect(postEconomicOperation(db,generic,guards,103)).rejects.toMatchObject({code:'economic_invalid_intent'});
+ await expect(postFreshEconomicBatch(db,[generic],{...guards,preconditions},103)).rejects.toMatchObject({code:'economic_invalid_intent'});
+ const paydayDraft=coachJournalDraft({kind:'payday',contractId:term,eventId:seal,clubKey:'IT-1',coachId:'fixture',generation,season:1,day:28,amountBase:1});
+ const payAfter=()=>q(`INSERT INTO club_coach_settlements
+  (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,activity_cutoff_at,inactive,transaction_id,occurred_at)
+  VALUES(?,?,?,'payday',?,1,28,'fixture',1,102,0,(SELECT id FROM economic_transactions WHERE business_key=?),103)`,
+  receipt,term,seal,generation,paydayDraft.businessKey);
+ const postingGuards={...guards,preconditions,beforePosting:[source()],afterPosting:[payAfter()]};
+ await expect(postFreshCoachSettlement(db,{...paydayDraft,sourceId:'forged'},{actorId:'system:coach-payroll',configVersion:version},postingGuards,103)).rejects.toMatchObject({code:'economic_invalid_intent'});
+ expect(await state()).toEqual(initial);
+ const posted=await postFreshCoachSettlement(db,paydayDraft,{actorId:'system:coach-payroll',configVersion:version},postingGuards,103);
+ tx=posted.transactionId;
+ expect(posted.receiptId).toBe(receipt);
+ const journalRow=(await q('SELECT request_hash,lines_json FROM economic_transactions WHERE id=?',tx).first<{request_hash:string;lines_json:string}>())!;
+ const bytes=encodeLedgerIntentV1({...generic,generation,season:1,day:28,reversalOf:null,holdId:null});
+ const expectedHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bytes)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+ expect(journalRow).toEqual({request_hash:expectedHash,lines_json:JSON.stringify([{accountId:'club:IT-1',amountArc:-1},{accountId:'user:fixture',amountArc:1}])});
+ expect(posted.requestHash).toBe(expectedHash);
  expect((await q('SELECT id,transaction_id FROM club_coach_verified_paydays').all()).results).toEqual([{id:receipt,transaction_id:tx}]);
  const paid=await state();
  const dismissal=(cutoff='after',actor='coach-president')=>q(`INSERT INTO club_coach_events
@@ -232,10 +257,20 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
   await expect(db.batch(bad)).rejects.toThrow();
   expect(await state()).toEqual(paid);
  }
- await db.batch([dismissal(),indemnity(),settle(),close()]);
+ const exitDraft=coachJournalDraft({kind:'dismissal',contractId:term,eventId:exitEvent,clubKey:'IT-1',coachId:'fixture',generation,season:1,day:28,amountBase:1});
+ const exitAfter=()=>q(`INSERT INTO club_coach_settlements
+  (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,transaction_id,occurred_at)
+  VALUES(?,?,?,'dismissal',?,1,28,'fixture',1,(SELECT id FROM economic_transactions WHERE business_key=?),104)`,
+  exitReceipt,term,exitEvent,generation,exitDraft.businessKey);
+ await expect(postFreshCoachSettlement(db,exitDraft,{actorId:'coach-president',configVersion:version},
+  {...guards,preconditions,beforePosting:[dismissal()],afterPosting:[exitAfter()]},104)).rejects.toMatchObject({code:'economic_coach_batch_rejected'});
+ expect(await state()).toEqual(paid);
+ const exited=await postFreshCoachSettlement(db,exitDraft,{actorId:'coach-president',configVersion:version},
+  {...guards,preconditions,beforePosting:[dismissal()],afterPosting:[exitAfter(),close()]},104);
+ exitTx=exited.transactionId;
  expect((await q('SELECT id,transaction_id FROM club_coach_verified_terminations').all()).results).toEqual([{id:exitReceipt,transaction_id:exitTx}]);
  expect((await q('SELECT contract_id,closed_at,close_reason FROM club_coach_exit_obligations').all()).results).toEqual([{contract_id:term,closed_at:104,close_reason:'dismissed'}]);
- expect((await q('SELECT * FROM club_coach_journal_obligations ORDER BY transaction_id').all()).results).toEqual([
+ expect((await q('SELECT * FROM club_coach_journal_obligations ORDER BY receipt_id').all()).results).toEqual([
   {transaction_id:tx,receipt_id:receipt},{transaction_id:exitTx,receipt_id:exitReceipt}
  ]);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
