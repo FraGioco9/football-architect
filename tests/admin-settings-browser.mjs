@@ -1204,7 +1204,7 @@ try{
    await page.locator('[data-matches-refresh]').evaluate(n=>{for(let i=0;i<20;i++)n.click()});
    assert.equal(requests.length,afterRefresh,'Repeated refresh clicks must not issue new API requests during cooldown');
    // Rapid browser reloads must collapse before the authorized request starts.
-   for(let i=0;i<3;i++){await page.reload({waitUntil:'domcontentloaded'});assert.equal(requests.length,afterRefresh)}
+   for(let i=0;i<3;i++){await page.reload({waitUntil:'commit'});assert.equal(requests.length,afterRefresh)}
    await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
    assert.equal(requests.length,afterRefresh+1,'Only the settled reload fetches a fresh authorized page');
    denied=true;await page.locator('[data-matches-refresh]').click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
