@@ -38,7 +38,7 @@ async function visit(profile,path,verify){
   if(path.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.faCompetitionContext?.definition);
   await verify(page);
   const overflow=await page.evaluate(()=>{
-   const pane=document.querySelector(".fa-shell-content-scroll");
+   const pane=document.querySelector(".fc-shell-content-scroll");
    const root=document.documentElement.scrollWidth-innerWidth;
    if(!pane)return {root,pane:0,paneShift:0,offenders:[]};
    const full=pane.scrollWidth-pane.clientWidth,original=pane.scrollLeft;
@@ -83,8 +83,8 @@ try{
    await choose(mode);
    const measured=await page.evaluate(()=>{
     const rect=node=>{const r=node.getBoundingClientRect();return [r.x,r.width]};
-    const topbar=document.querySelector('.fa-shell-topbar'),sidebar=document.querySelector('.fa-shell-sidebar'),world=document.querySelector('[aria-labelledby="app-nav-world-title"]'),club=document.querySelector('[data-shell-club-menu]');
-    return {search:rect(document.querySelector('.fc-shell-search')),account:rect(document.querySelector('#app-nav-profile')),order:world.nextElementSibling===club,colors:topbar.hasAttribute('data-club-colors'),sidebarColors:sidebar.hasAttribute('data-club-colors'),primary:topbar.style.getPropertyValue('--club-primary'),secondary:topbar.style.getPropertyValue('--club-secondary'),icons:[...club.querySelectorAll('.fa-shell-link svg')].map(e=>e.innerHTML)};
+    const topbar=document.querySelector('.fc-shell-topbar'),sidebar=document.querySelector('.fc-shell-sidebar'),world=document.querySelector('[aria-labelledby="app-nav-world-title"]'),club=document.querySelector('[data-shell-club-menu]');
+    return {search:rect(document.querySelector('.fc-shell-search')),account:rect(document.querySelector('#app-nav-profile')),order:world.nextElementSibling===club,colors:topbar.hasAttribute('data-club-colors'),sidebarColors:sidebar.hasAttribute('data-club-colors'),primary:topbar.style.getPropertyValue('--club-primary'),secondary:topbar.style.getPropertyValue('--club-secondary'),icons:[...club.querySelectorAll('.fc-shell-link svg')].map(e=>e.innerHTML)};
    });
    baseline??={search:measured.search,account:measured.account};
    assert.deepEqual({search:measured.search,account:measured.account},baseline,mode+' stable topbar');
@@ -96,7 +96,7 @@ try{
    if(mode==='Guest'){assert.equal(await account.getAttribute('data-shell-identity'),'signin');assert.equal(await account.locator('svg circle').count(),0);assert.equal(await account.locator('svg').getAttribute('viewBox'),'0 0 24 24');assert.equal(await account.locator('svg').getAttribute('width'),'18');assert.equal(await account.locator('svg').getAttribute('height'),'18');assert.equal(await account.locator('svg path').getAttribute('d'),"M9 5.5V4.5A2 2 0 0 1 11 2.5H20M9 16.5V17.5A2 2 0 0 0 11 19.5H14M14 5.6Q14 4.7 14.9 4.4L19.6 2.7Q21.5 2 21.5 4V18.5Q21.5 19.5 20.6 19.8L15.6 21.5Q14 22 14 20.3Z M2.5 11H10.5M7.2 7.7 10.5 11 7.2 14.3");assert.equal(await account.locator('svg path').getAttribute('stroke-width'),'1.8');assert.equal(await account.locator('svg path').getAttribute('stroke'),'currentColor')}
    else if(mode!=='Default'){const mail=page.locator('[data-shell-item=inbox] svg');assert.equal(await mail.getAttribute('width'),'18');assert.equal(await mail.getAttribute('height'),'18');assert.equal(await mail.getAttribute('stroke-width'),'1.8');assert.equal(await mail.locator('rect').getAttribute('rx'),'2');assert.equal(await mail.locator('path').getAttribute('d'),'m3.7 6.3 7 6a2 2 0 0 0 2.6 0l7-6');assert.equal(await account.getAttribute('data-shell-identity'),'account');assert.equal(await account.locator('svg circle').count(),2);assert.equal(await account.locator('svg circle').first().getAttribute('r'),'9.5');assert.equal(await account.locator('svg path').getAttribute('d'),'M5.7 18.8a6.5 6.5 0 0 1 12.6 0');assert.equal(await account.locator('svg').getAttribute('stroke-width'),'1.8')}
    if(measured.colors){assert.equal(measured.primary,'#FFFFFF');assert.equal(measured.secondary,'#003953');assert.equal(new Set(measured.icons).size,measured.icons.length)}
-   const items=page.locator('[data-shell-club-menu] .fa-shell-link');
+   const items=page.locator('[data-shell-club-menu] .fc-shell-link');
    const president=mode.includes('President'),coach=mode.includes('Coach');
    if(president||coach){const cone=page.locator('[data-shell-item=training] svg');assert.equal(await cone.getAttribute('viewBox'),'0 0 24 24');assert.equal(await cone.getAttribute('width'),'18');assert.equal(await cone.getAttribute('height'),'18');assert.equal(await cone.locator('path').getAttribute('d'),"M11.38,2.12L10.87,2.51L10.63,2.94L5.95,18.25L5.87,18.33L4.62,18.37L4.07,18.6L3.64,18.99L3.37,19.46L3.25,19.93L3.29,21.61L3.68,21.96L20.28,21.96L20.55,21.8L20.71,21.49L20.71,19.93L20.59,19.46L20.05,18.72L19.5,18.41L18.02,18.25L13.33,2.94L13.09,2.51L12.59,2.12L12.2,2ZM4.38,20.01L4.54,19.7L4.89,19.46L19.07,19.46L19.54,19.89L19.58,20.79L4.42,20.83ZM7.12,18.21L8.33,14.42L15.63,14.42L16.84,18.29L7.16,18.33ZM9.81,9.46L14.11,9.42L15.32,13.25L8.72,13.29L8.68,13.13ZM11.88,3.13L12.08,3.13L12.27,3.37L13.76,8.17L13.72,8.29L10.2,8.25L11.61,3.6Z");assert.equal(await cone.locator('path').getAttribute('fill-rule'),'evenodd');assert.equal(await cone.locator('path').getAttribute('stroke'),'none')}
    assert.equal(await items.count(),president?5:coach?3:0,mode);
@@ -116,7 +116,7 @@ try{
   await pick('navigation-country','BR');
   assert.equal(await page.locator('[data-dev-control=navigation-team] option').count(),40);
   await pick('navigation-team','BR-1');
-  const palette=await page.evaluate(()=>[...document.querySelectorAll('.fa-shell-topbar,.fa-shell-sidebar')].map(e=>[e.style.getPropertyValue('--club-primary'),e.style.getPropertyValue('--club-secondary'),getComputedStyle(e).backgroundImage]));
+  const palette=await page.evaluate(()=>[...document.querySelectorAll('.fc-shell-topbar,.fc-shell-sidebar')].map(e=>[e.style.getPropertyValue('--club-primary'),e.style.getPropertyValue('--club-secondary'),getComputedStyle(e).backgroundImage]));
   for(const [primary,secondary,bg] of palette){assert.equal(primary,'#9B2E35');assert.equal(secondary,'#181818');assert.match(bg,/linear-gradient/)}
   assert.equal(await page.locator('[data-shell-context] strong').textContent(),'EC Bixiga');
   assert.equal(await page.locator('[data-shell-item=roster]').getAttribute('href'),'/clubs/br/1/roster');
@@ -216,7 +216,7 @@ try{
    const trigger=page.locator("#nav01-country-trigger");
    await page.waitForFunction(()=>!document.getElementById("nav01-country-trigger")?.disabled);
    await page.evaluate(()=>{
-    const trigger=document.getElementById("nav01-country-trigger"),pane=document.querySelector(".fa-shell-content-scroll");
+    const trigger=document.getElementById("nav01-country-trigger"),pane=document.querySelector(".fc-shell-content-scroll");
     pane.scrollTop+=trigger.getBoundingClientRect().bottom-pane.getBoundingClientRect().bottom+25;
    });
    await trigger.click();
@@ -225,7 +225,7 @@ try{
    // A listbox can scroll its ancestor during open; sample after layout settles.
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    const observed=await page.evaluate(()=>{
-    const pane=document.querySelector(".fa-shell-content-scroll").getBoundingClientRect();
+    const pane=document.querySelector(".fc-shell-content-scroll").getBoundingClientRect();
     const menu=document.getElementById("nav01-country-menu").getBoundingClientRect();
     return {menu:[menu.top,menu.bottom],pane:[pane.top,pane.bottom],
      placement:document.getElementById("nav01-country-menu").dataset.menuPlacement,
@@ -535,7 +535,7 @@ try{
   const profile={width,height:844,language:"it",theme:"dark"};
   await visit(profile,"/competitions/it-1/fixtures",async page=>{
    const geometry=await page.evaluate(()=>{
-    const pane=document.querySelector(".fa-shell-content-scroll").getBoundingClientRect();
+    const pane=document.querySelector(".fc-shell-content-scroll").getBoundingClientRect();
     const controls=[".app-fixtures-navigation","#app-fixtures-previous","#app-fixtures-round","#app-fixtures-next"].map(id=>{
      const r=document.querySelector("#competition-panel-fixtures "+id).getBoundingClientRect();
      return {left:r.left,right:r.right};
@@ -550,7 +550,7 @@ try{
     const navigation=toolbar.querySelector(".app-fixtures-navigation");
     const arrows=[...navigation.querySelectorAll(".app-fixtures-arrow")];
     const selector=navigation.querySelector(".app-fixtures-select");
-    const pane=document.querySelector(".fa-shell-content-scroll").getBoundingClientRect();
+    const pane=document.querySelector(".fc-shell-content-scroll").getBoundingClientRect();
     const wasHidden=current.hidden;
     const sample=()=>{
      const bar=toolbar.getBoundingClientRect(),nav=navigation.getBoundingClientRect();
@@ -589,7 +589,7 @@ try{
    await page.locator('#app-fixtures-round').click();
    await page.waitForFunction(()=>!document.getElementById('app-fixtures-picker').hidden);
    const dropdown=await page.evaluate(()=>{
-    const menu=document.getElementById('app-fixtures-picker'),pane=document.querySelector('.fa-shell-content-scroll');
+    const menu=document.getElementById('app-fixtures-picker'),pane=document.querySelector('.fc-shell-content-scroll');
     const bounds=menu.getBoundingClientRect(),visible=pane.getBoundingClientRect();
     const x=Math.min(bounds.right-12,bounds.left+20),y=Math.min(bounds.bottom-12,bounds.top+18);
     const hit=document.elementFromPoint(x,y);
@@ -728,8 +728,8 @@ try{
     const area=main.getBoundingClientRect();
     const top=Math.min(...parts.map(rect=>rect.top)),bottom=Math.max(...parts.map(rect=>rect.bottom));
     return {locale:document.documentElement.lang,theme:document.documentElement.dataset.theme,
-      selected:[...document.querySelectorAll('.fa-shell-nav a[aria-current="page"]')].map(el=>el.id),
-      shell:!!document.querySelector('.fa-shell-sidebar')&&!!document.querySelector('.fa-shell-topbar')&&!!document.querySelector('.app-footer'),
+      selected:[...document.querySelectorAll('.fc-shell-nav a[aria-current="page"]')].map(el=>el.id),
+      shell:!!document.querySelector('.fc-shell-sidebar')&&!!document.querySelector('.fc-shell-topbar')&&!!document.querySelector('.app-footer'),
       links:[...main.querySelectorAll('a[href]')].map(el=>el.getAttribute('href')),
       x:parts.map(rect=>Math.abs(rect.left+rect.width/2-(area.left+area.width/2))),
       y:Math.abs((top+bottom)/2-(area.top+area.height/2)),

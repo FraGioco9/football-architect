@@ -62,8 +62,8 @@ test('all authentication pages render the shared app shell without an embedded l
  const {readFile}=await import('node:fs/promises');
  for(const route of ['login','register','recover','verify-email']){
   const html=await readFile(new URL('../account/'+route+'/index.html',import.meta.url),'utf8');
-  assert.match(html,/<aside class="fa-shell-sidebar"/);
-  assert.match(html,/<header class="fa-shell-topbar">/);
+  assert.match(html,/<aside class="fc-shell-sidebar"/);
+  assert.match(html,/<header class="fc-shell-topbar">/);
   assert.match(html,/<main class="app-main" id="main-content"/);
   assert.match(html,/<h1 class="app-page-title"/);
   assert.match(html,/<section class="app-panel app-authentication-card" inert/);

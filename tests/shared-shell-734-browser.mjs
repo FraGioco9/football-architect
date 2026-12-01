@@ -80,8 +80,8 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   // detail headers retain their approved internal alignment.
   const assertPageInset=async label=>{
    const layout=await page.locator('#main-content').evaluate(main=>{
-    const style=getComputedStyle(main),pane=main.closest('.fa-shell-content-scroll');
-    const topbar=document.querySelector('.fa-shell-topbar');
+    const style=getComputedStyle(main),pane=main.closest('.fc-shell-content-scroll');
+    const topbar=document.querySelector('.fc-shell-topbar');
     return {padding:parseFloat(style.paddingTop),token:style.getPropertyValue('--app-page-pad-top').trim(),
      origin:main.getBoundingClientRect().top+pane.scrollTop-pane.getBoundingClientRect().top-pane.clientTop,
      shellGap:pane.getBoundingClientRect().top-topbar.getBoundingClientRect().bottom};
@@ -153,7 +153,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     return !!window.faNavigationPreview.current()?.club;
    });
    await page.evaluate(()=>{
-    const selectors=['#shell-sidebar','.fa-shell-topbar','.app-brand-symbol',
+    const selectors=['#shell-sidebar','.fc-shell-topbar','.app-brand-symbol',
      '#app-search-trigger','#app-nav-calendar','#app-nav-profile','#main-content'];
     window.__persistentNodes=selectors.map(selector=>[selector,document.querySelector(selector)]);
     window.__persistentNodes.push(['[data-shell-context]',document.querySelector('[data-shell-context]')]);
@@ -176,12 +176,12 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
     const active=path.startsWith('/competitions/')?'#app-nav-divisions':({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     if(path.startsWith('/profile/')){
-      assert.equal(await page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').count(),0,'public Profile is not Account or Dashboard');
+      assert.equal(await page.locator('#shell-sidebar .fc-shell-link[aria-current="page"]').count(),0,'public Profile is not Account or Dashboard');
     }else if(path.startsWith('/clubs/')){
       const selection=await page.evaluate(path=>{
         const managed=window.faNavigationPreview?.current?.()?.club?.path;
         const expected=managed&&path===managed+'/roster'?['roster']:[];
-        const actual=[...document.querySelectorAll('#shell-sidebar .fa-shell-link[aria-current="page"]')].map(el=>el.dataset.shellItem||el.id||'directory');
+        const actual=[...document.querySelectorAll('#shell-sidebar .fc-shell-link[aria-current="page"]')].map(el=>el.dataset.shellItem||el.id||'directory');
         const clubs=document.querySelector('[data-nav01-clubs]');
         return {expected,actual,clubsActive:clubs.classList.contains('is-active')||clubs.hasAttribute('aria-current')};
       },path);

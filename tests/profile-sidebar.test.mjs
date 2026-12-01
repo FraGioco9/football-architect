@@ -8,15 +8,15 @@ test('shared sidebar renders Profile directly below Settings',()=>{
  const template=readFileSync(new URL('../templates/app-page.html',import.meta.url),'utf8').replace('@@FC_LINE_044@@','<a id="app-nav-settings" href="/settings">').replace('@@FC_WORLD_LINK@@','<a id="app-nav-divisions" href="/competitions">');
  const html=renderSidebar(template),settings=html.indexOf('id="app-nav-settings"'),profile=html.indexOf('id="app-nav-profile"');
  assert.ok(profile>settings);
- assert.match(html.slice(settings,profile),/Settings<\/span>\s*<\/a>\s*<a class="fa-shell-link" $/);
+ assert.match(html.slice(settings,profile),/Settings<\/span>\s*<\/a>\s*<a class="fc-shell-link" $/);
  assert.equal((html.match(/id="app-nav-profile"/g)||[]).length,1);
  assert.match(html,/id="app-nav-profile" href="\/account"/);
 });
 
 test('account uses the shared app shell with a profile table and a collapsed password form',()=>{
  const html=readFileSync(new URL('../account/index.html',import.meta.url),'utf8');
- assert.match(html,/<header class="fa-shell-topbar">/);
- assert.match(html,/<nav class="fa-shell-nav" data-nav01-static/);
+ assert.match(html,/<header class="fc-shell-topbar">/);
+ assert.match(html,/<nav class="fc-shell-nav" data-nav01-static/);
  assert.match(html,/<h1[^>]*>Profile<\/h1>/);
  assert.match(html,/id="protected" aria-busy="true" inert/);
  assert.doesNotMatch(html,/Checking your session/);

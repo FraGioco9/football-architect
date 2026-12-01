@@ -6,15 +6,15 @@ const DEV_GROUP = [
   '<section class="fc-shell-nav-group" aria-labelledby="me-nav-development">',
   '  <h2 class="fc-shell-nav-group-title" id="me-nav-development">Development</h2>',
   '  <div class="fc-shell-nav-group-items">',
-  '    <a class="fa-shell-link" href="/dev/match-engine" data-me-dev-link aria-label="Match Engine">',
-  '      <svg class="fa-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l2 4v5l3 3v5H3v-5l3-3V7l2-4Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  '    <a class="fc-shell-link" href="/dev/match-engine" data-me-dev-link aria-label="Match Engine">',
+  '      <svg class="fc-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l2 4v5l3 3v5H3v-5l3-3V7l2-4Z"/><circle cx="12" cy="12" r="3"/></svg>',
   '      <span>Match Engine</span>',
   '    </a>',
   '  </div>',
   '</section>'
 ].join('\n');
 
-const SIDEBAR_START = '<aside class="fa-shell-sidebar"';
+const SIDEBAR_START = '<aside class="fc-shell-sidebar"';
 const SIDEBAR_END = '</aside>';
 const BOOTSTRAP_TAG = /<script data-nav01-bootstrap>[\s\S]*?<\/script>/;
 const LAB_BOOTSTRAP = '<script src="/__fa_match_engine__/sidebar-first-paint.js"></script>';
@@ -33,7 +33,7 @@ function asideRange(markup) {
 
 function insertOnlyDevelopment(aside) {
   if (aside.includes('data-me-dev-link')) throw new Error('Duplicate Development entry');
-  const start = aside.indexOf('<nav class="fa-shell-nav"');
+  const start = aside.indexOf('<nav class="fc-shell-nav"');
   const end = aside.indexOf('</nav>', start);
   if (start < 0 || end < 0) throw new Error('Canonical navigation missing');
   const nav = aside.slice(start, end);
@@ -68,18 +68,18 @@ export function renderMatchEngineLab(html, canonicalAppPage) {
   // Preserve the same navigation destination as normal local app responses:
   // canonical DEV rewrites its brand/Guide links to the separate site origin.
   aside = aside.replace('class="app-brand" href="/"','class="app-brand" href="http://localhost:2000/"');
-  aside = aside.replace('class="fa-shell-link" href="/guide"','class="fa-shell-link" href="http://localhost:2000/guide"');
+  aside = aside.replace('class="fc-shell-link" href="/guide"','class="fc-shell-link" href="http://localhost:2000/guide"');
   // The canonical page marks Dashboard active at first paint. Only the lab is active here.
-  aside = aside.replace(/(<a class="fa-shell-link) is-active(" id="app-nav-dashboard")/, '$1$2');
+  aside = aside.replace(/(<a class="fc-shell-link) is-active(" id="app-nav-dashboard")/, '$1$2');
   aside = aside.replace(/(id="app-nav-dashboard"[^>]*?) aria-current="page"/, '$1');
-  aside = aside.replace('class="fa-shell-link" href="/dev/match-engine" data-me-dev-link',
-    'class="fa-shell-link is-active" href="/dev/match-engine" data-me-dev-link aria-current="page"');
+  aside = aside.replace('class="fc-shell-link" href="/dev/match-engine" data-me-dev-link',
+    'class="fc-shell-link is-active" href="/dev/match-engine" data-me-dev-link aria-current="page"');
   if (!aside.includes('data-me-dev-link aria-current="page"')) throw new Error('Lab active state missing');
-  const header=canonicalAppPage.match(/<header class="fa-shell-topbar">[\s\S]*?<\/header>/)?.[0];
+  const header=canonicalAppPage.match(/<header class="fc-shell-topbar">[\s\S]*?<\/header>/)?.[0];
   const search=canonicalAppPage.match(/<dialog id="app-search-dialog"[\s\S]*?<\/dialog>/)?.[0];
   if(!header||!search)throw Error('Canonical header or search dialog missing');
   return html.replace(PLACEHOLDER,aside)
-    .replace(/<header class="fa-shell-topbar">[\s\S]*?<\/header>/,header)
+    .replace(/<header class="fc-shell-topbar">[\s\S]*?<\/header>/,header)
     .replace('</body>',search+'\n</body>')
     .replace('</head>','<script defer src="/assets/app-search.js"></script>\n</head>');
 }

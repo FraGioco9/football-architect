@@ -142,8 +142,8 @@ test('ME-01 lab is accessible on local DEV app host with strict headers and asse
   assert.match(page.body,/role="option" tabindex="-1"/);
   assert.match(page.body,/data-theme-choice="dark"/);
   assert.match(page.body,/data-theme-choice="light"/);
-  assert.match(page.body,/class="fa-career-shell"/);
-  assert.match(page.body,/class="fa-shell-topbar"/);
+  assert.match(page.body,/class="fc-career-shell"/);
+  assert.match(page.body,/class="fc-shell-topbar"/);
   assert.match(page.body,/class="app-panel me-panel/);
   assert.match(page.body,/id="lab-title">Match Engine<\/h1>/);
   assert.match(page.body,/id="preset-trigger"/);
@@ -250,10 +250,10 @@ test('Lab sidebar preserves every canonical section and link, adding only Develo
   assert.equal(aside.replace(development,''),canonical,'existing sidebar bytes must not change');
   assert.equal((aside.match(/data-me-dev-link/g)||[]).length,1,'exactly one DEV page link');
   assert.equal(addDevelopmentToAppHtml(augmented),augmented,'idempotent injection');
-  const template='<main>before</main><!-- ME-01_CANONICAL_SIDEBAR --><header class="fa-shell-topbar"></header><main>after</main>';
+  const template='<main>before</main><!-- ME-01_CANONICAL_SIDEBAR --><header class="fc-shell-topbar"></header><main>after</main>';
   const lab=renderMatchEngineLab(template,source);
   assert.match(lab,/data-me-dev-link aria-current="page"/);
-  assert.doesNotMatch(lab,/class="fa-shell-link is-active" id="app-nav-dashboard"/);
+  assert.doesNotMatch(lab,/class="fc-shell-link is-active" id="app-nav-dashboard"/);
   assert.match(lab,/src="\/__fa_match_engine__\/sidebar-first-paint\.js"/);
   assert.match(lab,/id="app-nav-profile"/);
   assert.match(lab,/data-nav01-guide/);

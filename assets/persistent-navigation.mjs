@@ -316,8 +316,8 @@ function readPage(doc, html, url) {
   // scripts in the fetched document must not start resource loads.
   const template=doc.createElement('template');template.innerHTML=html;
   const spec=pilot[persistentFamily(url.pathname)],incoming=template.content;
-  if(!spec||!incoming.querySelector('.fa-career-shell')||
-     !incoming.querySelector('#shell-sidebar')||!incoming.querySelector('.fa-shell-topbar')||
+  if(!spec||!incoming.querySelector('.fc-career-shell')||
+     !incoming.querySelector('#shell-sidebar')||!incoming.querySelector('.fc-shell-topbar')||
      !incoming.querySelector('script'+(spec.classic?'':'[type="module"]')+'[src="'+spec.script+'"]')||
      !incoming.querySelector('link[rel="stylesheet"][href="'+spec.css+'"]'))
     throw Error('Incompatible page document');
@@ -434,8 +434,8 @@ export function installPersistentNavigation(){
 
 async function installBrowserPilot(win,doc){
   if(doc.readyState!=='complete')await new Promise(resolve=>win.addEventListener('load',resolve,{once:true}));
-  const main=doc.getElementById('main-content'),pane=main?.closest('.fa-shell-content-scroll');
-  const sidebar=doc.getElementById('shell-sidebar'),topbar=doc.querySelector('.fa-shell-topbar');
+  const main=doc.getElementById('main-content'),pane=main?.closest('.fc-shell-content-scroll');
+  const sidebar=doc.getElementById('shell-sidebar'),topbar=doc.querySelector('.fc-shell-topbar');
   let displayed=win.location.pathname;
   let navigationPhase='idle';
   const debugActive=()=>win.faDebugEnabled===true||win.faWorldState?.get?.().source==='dev';
@@ -660,7 +660,7 @@ async function installBrowserPilot(win,doc){
   function commit({url,mode,prepared}){
     navigationPhase='commit:validate';
     if(!compatibleLocale(url)||!main.isConnected||doc.getElementById('shell-sidebar')!==sidebar||
-       doc.querySelector('.fa-shell-topbar')!==topbar||
+       doc.querySelector('.fc-shell-topbar')!==topbar||
        (mode==='pop'&&win.location.href!==url.href))throw Error('Stale shell or history');
     const retained=new Map([...main.children].filter(node=>sharedHidden.has(node.id)).map(node=>[node.id,node]));
     const children=prepared.content.map(({id,node})=>{
@@ -703,7 +703,7 @@ async function installBrowserPilot(win,doc){
     const family=persistentFamily(displayed);
     const selected=family===clubFamily||family===profileFamily?null:doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions',[competitionFamily]:'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[family]);
     if(!selected&&family!==clubFamily&&family!==profileFamily)throw Error('Missing active navigation link');
-    for(const link of sidebar.querySelectorAll('.fa-shell-link')){
+    for(const link of sidebar.querySelectorAll('.fc-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);
       if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
     }

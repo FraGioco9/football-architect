@@ -149,7 +149,7 @@ html[data-theme="light"] .me-status.error{color:#8a4040}
 }
 @media(max-width:900px){.me-layout{grid-template-columns:1fr}.me-side{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.me-side{grid-template-columns:1fr}.me-theme-picker .app-theme-choice{min-width:54px;padding-inline:9px}.me-page-heading .app-page-title{font-size:clamp(26px,6vw,36px)}}
-@media(max-width:510px){.me-toolbar>.me-button-group{flex:1 1 100%;order:2}.me-toolbar>.me-button-group .me-button{flex:1 1 auto}.me-preset-control{flex:1 1 100%;order:0}.me-speed-control{order:1;flex:1 1 100%}.me-at-a-glance{gap:8px 16px}.me-field-grid{gap:6px}.fa-shell-topbar{gap:7px}.me-theme-picker{gap:4px}.me-theme-picker .app-theme-choice{min-width:42px;padding-inline:6px;font-size:10px}}
+@media(max-width:510px){.me-toolbar>.me-button-group{flex:1 1 100%;order:2}.me-toolbar>.me-button-group .me-button{flex:1 1 auto}.me-preset-control{flex:1 1 100%;order:0}.me-speed-control{order:1;flex:1 1 100%}.me-at-a-glance{gap:8px 16px}.me-field-grid{gap:6px}.fc-shell-topbar{gap:7px}.me-theme-picker{gap:4px}.me-theme-picker .app-theme-choice{min-width:42px;padding-inline:6px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.me-details-chevron{transition:none}}
 
 

@@ -112,13 +112,13 @@ test('ME-01: field and OPEN advanced inputs fit normal desktop viewport heights 
         const source="(async()=>{"+
           "document.querySelector('#advanced-settings').open="+open+";"+
           "await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));"+
-          "const pane=document.querySelector('.fa-shell-content-scroll');"+
+          "const pane=document.querySelector('.fc-shell-content-scroll');"+
           "const rect=id=>{const r=document.querySelector(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height}};"+
           "return {width:innerWidth,height:innerHeight,open:"+open+","+
           "scroll:Math.max(0,pane.scrollHeight-pane.clientHeight),"+
           "field:rect('#pitch'),main:rect('.me-main-panel'),"+
           "elevation:rect('.me-elevation-panel'),advanced:rect('#advanced-settings'),"+
-          "footer:rect('.app-footer'),pane:rect('.fa-shell-content-scroll'),"+
+          "footer:rect('.app-footer'),pane:rect('.fc-shell-content-scroll'),"+
           "expanded:document.querySelector('#advanced-settings').open,"+
           "styles:{columns:getComputedStyle(document.querySelector('.me-field-grid')).gridTemplateColumns}};"+
           "})()";

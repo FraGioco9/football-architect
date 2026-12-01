@@ -64,7 +64,7 @@
 .app-admin-view .admin-page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;flex-wrap:wrap}
 .app-admin-view .admin-page-heading .app-page-title{margin:0}
 .app-admin-view .admin-back{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:0;min-height:var(--fc-control-height-regular);padding:9px 14px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface);color:var(--text)!important;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
-.app-admin-view .admin-back .fa-icon{flex:none}
+.app-admin-view .admin-back .fc-icon{flex:none}
 .app-admin-view .admin-back:hover{background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border)}
 .app-admin-view .admin-back:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:620px){.app-admin-view .admin-directory{grid-template-columns:1fr}}

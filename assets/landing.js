@@ -77,10 +77,10 @@
   };
   // Insert a keyboard-only bypass before the site/app shell without rewriting generated HTML.
   const mainContent = document.getElementById("main-content");
-  if (mainContent?.focus && document.body?.insertBefore && !document.getElementById("fa-skip-link")) {
+  if (mainContent?.focus && document.body?.insertBefore && !document.getElementById("fc-skip-link")) {
     const skip = document.createElement("a");
-    skip.id = "fa-skip-link";
-    skip.className = "fa-skip-link";
+    skip.id = "fc-skip-link";
+    skip.className = "fc-skip-link";
     skip.href = "#main-content";
     skip.dataset.i18n = "skipMain";
     skip.textContent = (messages[document.documentElement.lang] || messages.en).skipMain;

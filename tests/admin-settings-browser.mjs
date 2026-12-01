@@ -1096,7 +1096,7 @@ try{
    // into view. Compare content-space coordinates, preserving checks of both
    // layout positions and dimensions rather than comparing viewport offsets.
    const resetGeometry=()=>page.locator('[data-admin-inspection="reset"],.inspection-result,.inspection-preview-table,.inspection-summary-label,[data-inspection-show-blockers],[data-inspection-copy="confirm"]').evaluateAll(nodes=>{
-    const scroller=nodes[0].closest('.fa-shell-content-scroll');
+    const scroller=nodes[0].closest('.fc-shell-content-scroll');
     if(!scroller)throw Error('Canonical shell scroll container missing');
     const origin=scroller.getBoundingClientRect();
     return nodes.map(n=>{const r=n.getBoundingClientRect();return [Math.round(r.x-origin.x+scroller.scrollLeft),Math.round(r.y-origin.y+scroller.scrollTop),Math.round(r.width),Math.round(r.height)]});
@@ -1111,7 +1111,7 @@ try{
    assert.equal(await summary.textContent(),'Season 0 · Day 0');
    const resetEmpty=await resetGeometry();
    // Exercise a real scroll independently of any preview response.
-   const shellScroll=page.locator('.fa-shell-content-scroll');
+   const shellScroll=page.locator('.fc-shell-content-scroll');
    const scrollTop=await shellScroll.evaluate(n=>n.scrollTop);
    await shellScroll.evaluate(n=>{n.scrollTop=n.scrollHeight});
    assert.deepEqual(await resetGeometry(),resetEmpty,'Scrolling must not change content-space geometry');

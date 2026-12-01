@@ -20,7 +20,7 @@ test("FE-02 retains FE-01 tokens, seven Calendar columns and data boundaries",()
  }
 });
 test("FE-02 grows controls only in the approved mobile layout",()=>{
- for(const rule of [".fa-shell-link{height:var(--fc-control-height-regular)",
+ for(const rule of [".fc-shell-link{height:var(--fc-control-height-regular)",
   ".app-fixtures-trigger{height:44px;min-height:44px}",
   ".app-fixtures-arrow{width:40px;min-width:40px!important}",
   "#world-calendar #calendar-controls{box-sizing:border-box;padding-inline-end:44px}",
@@ -35,7 +35,7 @@ test("FE-02 menu positioning does not acquire FE-04 interaction semantics",()=>{
  const scoped=nav.slice(a,b);
  for(const feature of ["window.visualViewport","getBoundingClientRect",
   "dataset.menuPlacement","requestAnimationFrame(positionOpenDropdowns)",
-  ".fa-shell-workspace .nav01-filter"])assert.ok(scoped.includes(feature),feature);
+  ".fc-shell-workspace .nav01-filter"])assert.ok(scoped.includes(feature),feature);
  for(const forbidden of ["setAttribute('aria-","setAttribute(\"aria-",
   "document.activeElement","preventDefault()","history.pushState"])
   assert.ok(!scoped.includes(forbidden),forbidden);

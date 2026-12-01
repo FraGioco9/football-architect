@@ -15,7 +15,7 @@ try{
    const page=await context.newPage();await page.route('**/api/player/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
    for(const route of ['register','login']){
     await page.goto('http://app.localhost:2000/account/'+route);await page.waitForFunction(()=>document.documentElement.dataset.accountReady==='true');
-    const pane=page.locator('.fa-shell-content-scroll');
+    const pane=page.locator('.fc-shell-content-scroll');
     assert.equal(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,`${route} fits the app pane at ${width}px`);
     for(const id of route==='register'?['nationality']:[]){
      const trigger=page.locator('#'+id+'-trigger');await trigger.scrollIntoViewIfNeeded();
@@ -69,7 +69,7 @@ try{
    // All authentication text and native controls must match the app font across routes and hydration.
    const typography=()=>page.evaluate(()=>{
     const root=getComputedStyle(document.documentElement).fontFamily;
-    const selectors=['.fa-shell-sidebar','.fa-shell-topbar','.app-page-title','.app-authentication-card','.app-authentication-card label','.app-authentication-card input','.app-authentication-card button','.app-authentication-card select','.app-authentication-card a'];
+    const selectors=['.fc-shell-sidebar','.fc-shell-topbar','.app-page-title','.app-authentication-card','.app-authentication-card label','.app-authentication-card input','.app-authentication-card button','.app-authentication-card select','.app-authentication-card a'];
     return {root,styles:selectors.flatMap(selector=>{
      const element=document.querySelector(selector);if(!element)return [];
      const style=getComputedStyle(element);

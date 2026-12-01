@@ -64,7 +64,7 @@ test('Season archive links retain native navigation and guard in-page Standings 
   addEventListener(kind,fn){this.events[kind]=fn}});
  const shell={scrollTop:350},page={scrollTop:180};
  const list=node('ol'),changes=[],document={documentElement:{dataset:{}},scrollingElement:page,
-  querySelector:selector=>selector==='.fa-shell-content-scroll'?shell:null,
+  querySelector:selector=>selector==='.fc-shell-content-scroll'?shell:null,
   createTextNode:text=>node('#text','',text)};
  const window={faCompetitionRoute:{get:()=>({season:'1',view:'history'}),set:(...args)=>changes.push(args)}};
  runInNewContext(helpers+client.slice(start,end),{
@@ -512,7 +512,7 @@ test('Selecting a History season guards Safari first paint before revealing Stan
  assert.ok(start>=0&&end>start,'History season navigation exists');
  for(const season of [1,2,3,4]){
   const calls=[],shell={scrollTop:280},page={scrollTop:140};
-  const document={documentElement:{dataset:{}},scrollingElement:page,querySelector:selector=>selector===".fa-shell-content-scroll"?shell:null};
+  const document={documentElement:{dataset:{}},scrollingElement:page,querySelector:selector=>selector===".fc-shell-content-scroll"?shell:null};
   const window={faCompetitionRoute:{
    get:()=>({season:'4',view:'history'}),
    set:(patch,options)=>{
@@ -655,7 +655,7 @@ test('NAV-PERSIST-01 Club record dialog has a disposable scope and releases scro
   addEventListener(name,fn){this.events[name]=fn},querySelector(){return null},focus(){focused.push(this)},
   showModal(){this.open=true},close(){this.open=false;const fn=this.events.close;if(fn)deferred.push(fn)},
   remove(){this.removed=true},hasChildNodes(){return this.children.length>0}});
- const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:s=>s==='.fa-shell-content-scroll'?scroll:null,
+ const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,
   createElement:element,createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
  const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id}};
  runInNewContext(source,{window,document});
@@ -689,7 +689,7 @@ test('NAV-PERSIST-01 Competition History disposal releases dialogs, listeners an
  const panel={id:'competition-panel-history',dataset:{},querySelectorAll:()=>[],contains:()=>true,
   addEventListener(type,fn){listeners.add(fn)},removeEventListener(type,fn){listeners.delete(fn)}};
  const document={documentElement:{lang:'en'},getElementById:id=>id===panel.id?panel:null,
-  querySelector:s=>s==='.fa-shell-content-scroll'?scroll:null,createElement:element,
+  querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,createElement:element,
   createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
  const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id},faCompetitionContext:{definition:{id:'IT-1'}}};
  runInNewContext(source,{window,document});

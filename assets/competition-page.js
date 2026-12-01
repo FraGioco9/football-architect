@@ -658,7 +658,7 @@
     const place=()=>{
       if(!active||tooltip.hidden)return;
       const rect=active.getBoundingClientRect(),width=window.innerWidth,height=window.innerHeight;
-      const bar=Math.max(0,document.querySelector(".fa-shell-topbar")?.getBoundingClientRect().bottom??0);
+      const bar=Math.max(0,document.querySelector(".fc-shell-topbar")?.getBoundingClientRect().bottom??0);
       const minTop=Math.max(8,bar+8),maxBottom=height-8,w=tooltip.offsetWidth||300,h=tooltip.offsetHeight||114;
       if(rect.bottom<=bar||rect.top>=height||rect.right<=0||rect.left>=width||maxBottom-minTop<h){close();return}
       const above=rect.top-h-8,below=rect.bottom+8;
@@ -728,7 +728,7 @@
     on(document,"keydown",event=>{if(event.key==="Escape"&&active)close()});
     on(window,"resize",place);
     on(window,"scroll",place,{passive:true});
-    on(document.querySelector(".fa-shell-content-scroll"),"scroll",place,{passive:true});
+    on(document.querySelector(".fc-shell-content-scroll"),"scroll",place,{passive:true});
     on(document.querySelector(".app-world-standing-scroll"),"scroll",place,{passive:true});
     return {
       clear(){verified=new Map();close(true)},
@@ -1112,7 +1112,7 @@
       const width = window.innerWidth, height = window.innerHeight;
       // Measure the shared, responsive topbar on every reposition. A tooltip
       // must never cross its lower edge, including while the page scrolls.
-      const topbarBottom = Math.max(0,document.querySelector(".fa-shell-topbar")
+      const topbarBottom = Math.max(0,document.querySelector(".fc-shell-topbar")
         ?.getBoundingClientRect().bottom ?? 0);
       const topLimit = Math.max(8,topbarBottom+8), bottomLimit = height-8;
       const w = tooltip.offsetWidth || 300, h = tooltip.offsetHeight || 124;
@@ -1184,7 +1184,7 @@
     });
     on(window,"resize",place);
     on(window,"scroll",place,{passive:true});
-    on(document.querySelector(".fa-shell-content-scroll"),"scroll",place,{passive:true});
+    on(document.querySelector(".fc-shell-content-scroll"),"scroll",place,{passive:true});
     on(document.querySelector(".app-world-standing-scroll"),"scroll",place,{passive:true});
   }
   function loadScript(url,asModule=false) {

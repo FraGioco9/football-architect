@@ -23,10 +23,10 @@
   fr:['Transferts','Compte','Connexion','Club','Effectif','Tactique','Entraînement','Académie','Finances','Boîte de réception','Portefeuille personnel','Indisponible','Fermer le menu'],
   it:['Trasferimenti','Account','Accedi','Club','Rosa','Tattiche','Allenamento','Academy','Finanze','Posta in arrivo','Portafoglio personale','Non disponibile','Chiudi menu']
  };
- const phone=matchMedia('(max-width:720px)'),workspace=doc.querySelector('.fa-shell-workspace');
+ const phone=matchMedia('(max-width:720px)'),workspace=doc.querySelector('.fc-shell-workspace');
  const close=doc.createElement('button');
  close.type='button';close.className='shell-close';close.textContent='×';
- sidebar.querySelector('.fa-shell-sidebar-head').append(close);
+ sidebar.querySelector('.fc-shell-sidebar-head').append(close);
  const backdrop=doc.createElement('div');backdrop.className='shell-backdrop';backdrop.setAttribute('aria-hidden','true');sidebar.after(backdrop);
  function drawer(open,restore=true){
   const wasOpen=sidebar.hasAttribute('data-open');
@@ -85,11 +85,11 @@
  const iconPaths={"signin":"<path fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M9 5.5V4.5A2 2 0 0 1 11 2.5H20M9 16.5V17.5A2 2 0 0 0 11 19.5H14M14 5.6Q14 4.7 14.9 4.4L19.6 2.7Q21.5 2 21.5 4V18.5Q21.5 19.5 20.6 19.8L15.6 21.5Q14 22 14 20.3Z M2.5 11H10.5M7.2 7.7 10.5 11 7.2 14.3\"/>","account":"<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><circle cx=\"12\" cy=\"9\" r=\"3\"/><path d=\"M5.7 18.8a6.5 6.5 0 0 1 12.6 0\"/>","transfers":"<path d=\"M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4\"/>","roster":"<circle cx=\"9\" cy=\"7\" r=\"3\"/><path d=\"M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2\"/>","tactics":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M12 3v18\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 8h4v8H3m18-8h-4v8h4\"/>","training":"<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M11.38,2.12L10.87,2.51L10.63,2.94L5.95,18.25L5.87,18.33L4.62,18.37L4.07,18.6L3.64,18.99L3.37,19.46L3.25,19.93L3.29,21.61L3.68,21.96L20.28,21.96L20.55,21.8L20.71,21.49L20.71,19.93L20.59,19.46L20.05,18.72L19.5,18.41L18.02,18.25L13.33,2.94L13.09,2.51L12.59,2.12L12.2,2ZM4.38,20.01L4.54,19.7L4.89,19.46L19.07,19.46L19.54,19.89L19.58,20.79L4.42,20.83ZM7.12,18.21L8.33,14.42L15.63,14.42L16.84,18.29L7.16,18.33ZM9.81,9.46L14.11,9.42L15.32,13.25L8.72,13.29L8.68,13.13ZM11.88,3.13L12.08,3.13L12.27,3.37L13.76,8.17L13.72,8.29L10.2,8.25L11.61,3.6Z\"/>","academy":"<path d=\"m2 9 10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6m4-2v7\"/>","finances":"<path d=\"M4 20h16M6 16v-5m6 5V7m6 9V3\"/><path d=\"m4 7 5-4 4 2 7-3\"/>","inbox":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"m3.7 6.3 7 6a2 2 0 0 0 2.6 0l7-6\"/>","wallet":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M21 10h-6v4h6\"/><path d=\"M17 12h.01\"/>"};
  function icon(key){
   const node=doc.createElementNS('http://www.w3.org/2000/svg','svg');
-  for(const [name,value] of Object.entries({class:'fa-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))node.setAttribute(name,value);
+  for(const [name,value] of Object.entries({class:'fc-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))node.setAttribute(name,value);
   node.innerHTML=iconPaths[key];return node;
  }
  function item(label,href,key){
-  const el=doc.createElement(href?'a':'span');el.className='fa-shell-link';el.dataset.shellItem=key;el.setAttribute('aria-label',label);
+  const el=doc.createElement(href?'a':'span');el.className='fc-shell-link';el.dataset.shellItem=key;el.setAttribute('aria-label',label);
   const text=doc.createElement('span');text.textContent=label;el.append(icon(key),text);
   if(href)el.href=href;else el.setAttribute('aria-disabled','true');
   return el;
@@ -106,7 +106,7 @@
    transfers.setAttribute('aria-current','page');transfers.classList.add('is-active');
   }}
   const context=doc.querySelector('[data-shell-context]'),clubMenu=sidebar.querySelector('[data-shell-club-menu]');
-  const topbar=context?.closest('.fa-shell-topbar');
+  const topbar=context?.closest('.fc-shell-topbar');
   if(shellChanged)for(const shell of [topbar,sidebar].filter(Boolean)){
    const colors=[v?.club?.primaryColor,v?.club?.secondaryColor];
    const valid=colors.every(color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color));

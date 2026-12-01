@@ -91,9 +91,9 @@
    if(!value){entry?.remove();entry=null;sidebar.removeAttribute('data-inbox-authenticated');return}
    sidebar.setAttribute('data-inbox-authenticated','');
    if(!entry||!entry.isConnected){
-    entry=doc.createElement('a');entry.id='app-nav-inbox';entry.className='fa-shell-link';entry.dataset.shellItem='inbox';
+    entry=doc.createElement('a');entry.id='app-nav-inbox';entry.className='fc-shell-link';entry.dataset.shellItem='inbox';
     const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');
-    for(const [k,v] of Object.entries({class:'fa-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))icon.setAttribute(k,v);
+    for(const [k,v] of Object.entries({class:'fc-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))icon.setAttribute(k,v);
     for(const [tag,attrs] of [['rect',{x:3,y:5,width:18,height:14,rx:2}],['path',{d:'m3.7 6.3 7 6a2 2 0 0 0 2.6 0l7-6'}]]){const el=doc.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));icon.append(el)}
     const label=doc.createElement('span');label.className='inbox-nav-label';
     const badge=doc.createElement('strong');badge.className='inbox-nav-count';badge.setAttribute('aria-hidden','true');
@@ -147,9 +147,9 @@
    remember(allowed);
    if(!allowed){entry?.remove();entry=null;return;}
    if(!entry){
-    entry=doc.createElement('a');entry.id='app-nav-admin';entry.className='fa-shell-link';
+    entry=doc.createElement('a');entry.id='app-nav-admin';entry.className='fc-shell-link';
     const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');
-    icon.setAttribute('class','fa-icon');icon.setAttribute('width','18');icon.setAttribute('height','18');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.8');icon.setAttribute('aria-hidden','true');
+    icon.setAttribute('class','fc-icon');icon.setAttribute('width','18');icon.setAttribute('height','18');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.8');icon.setAttribute('aria-hidden','true');
     const shape=doc.createElementNS('http://www.w3.org/2000/svg','path');shape.setAttribute('d','M12 3 3 7v5c0 5 4 8 9 10 5-2 9-5 9-10V7Z M8 12l3 3 5-6');icon.append(shape);
     const label=doc.createElement('span');label.textContent='Admin';entry.append(icon,label);settings.after(entry);
    }

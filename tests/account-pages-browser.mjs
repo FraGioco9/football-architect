@@ -30,7 +30,7 @@ try{
    assert.equal(await page.locator('#nationality-search').count(),0,'Nationality menu has no search field');
    assert.equal(await page.locator('html').getAttribute('lang'),language);
    if(language==='en')assert.equal(new URL(page.url()).searchParams.has('lang'),false);
-   assert.equal(new URL(await page.locator('.fa-shell-sidebar .app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
+   assert.equal(new URL(await page.locator('.fc-shell-sidebar .app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
    assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
    const panel=page.locator('main.app-main .app-authentication-card');
    assert.equal(await panel.count(),1);
