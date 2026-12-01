@@ -225,7 +225,7 @@ test('NAV-PERSIST-01 numeric match identity requires a registered family; distin
   assert.equal(persistentFamily(path),family);
   assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters).pathname,path);
  }
- for(const path of ['/matches/:id','/matches/01','/matches/0','/matches/9007199254740992','/matches/_shared','/matches/42/','/matches/%34%32','/api/matches/42','/players/42'])assert.equal(persistentFamily(path),null,path);
+ for(const path of ['/matches/:id','/matches/01','/matches/0','/matches/9007199254740992','/matches/_shared','/matches/42/','/matches/%34%32','/api/matches/42','/players/_shared'])assert.equal(persistentFamily(path),null,path);
  assert.equal(resolvePersistentTarget(origin+'/matches/42','/matches/43',adapters).pathname,'/matches/43');
  assert.equal(resolvePersistentTarget(origin+'/matches/42','/matches/42#stats',adapters),null);
  const committed=[];
@@ -244,4 +244,22 @@ test('NAV-PERSIST-01 embedded match JSON is inert, optional and bound to the exa
  assert.throws(()=>matchInitialScript(doc(good,good),'/matches/42'));
  assert.throws(()=>matchInitialScript(doc({...good,type:'text/javascript'}),'/matches/42'));
  assert.throws(()=>matchInitialScript(doc({...good,textContent:'not JSON'}),'/matches/42'));
+});
+
+
+test('NAV-PERSIST-01 public player identity requires its own registered numeric family',async()=>{
+ const adapters=registered(),family='/players/:id';
+ adapters.set('/players',async()=> 'directory');
+ assert.equal(resolvePersistentTarget(origin+'/players','/players/42',adapters),null);
+ adapters.set(family,async({url})=>url.pathname);
+ for(const path of ['/players/42','/players/9007199254740991']){
+  assert.equal(persistentFamily(path),family);
+  assert.equal(resolvePersistentTarget(origin+'/players',path,adapters).pathname,path);
+ }
+ for(const path of ['/players/:id','/players/0','/players/01','/players/9007199254740992','/players/_shared','/players/42/','/players/%34%32','/api/players/42','/admin/players/preview/player'])assert.equal(persistentFamily(path),null,path);
+ assert.equal(resolvePersistentTarget(origin+'/players/42','/players/42?view=stats',adapters),null);
+ const committed=[];
+ const router=createNavigationCoordinator({adapters,commit:v=>committed.push(v),fallback:()=>assert.fail('unexpected fallback')});
+ assert.equal(await router.navigate({from:origin+'/players/42',to:'/players/43?view=history'}),'committed');
+ assert.equal(committed[0].prepared,'/players/43');
 });

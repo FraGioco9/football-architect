@@ -43,6 +43,15 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   await page.route('**/api/**',route=>{
    const url=new URL(route.request().url()),path=url.pathname;
    if(/^\/api\/matches\/(42|43)$/.test(path)&&stage==='persistent-pilot')return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:'not_found'}})});
+   const detail=/^\/api\/players\/(42|43)(?:\/(stats|matches|contracts))?$/.exec(path);
+   if(detail&&stage==='persistent-pilot'){
+    const id=Number(detail[1]),view=detail[2];
+    const value=view==='stats'?{playerId:id,status:'empty',seasons:[]}:view==='contracts'?{schemaVersion:1,playerId:id,status:'empty',contracts:[]}:
+     view==='matches'?{playerId:id,providerId:'authoritative-world',world,status:'available',filters:{seasons:[1],competitions:['IT-1']},total:1,nextCursor:null,
+      items:[{matchId:'42',season:1,day:20,competitionId:'IT-1',side:'home',venue:'home',clubId:'IT-1',opponentId:'IT-2',result:{homeGoals:1,awayGoals:0},performance:{minutes:90,rating:7.2}}]}:
+     {player:{id,display_name:'QA Player '+id,nationality:'ITA',primary_position:'ST',secondary_positions:[],age:23,clubKey:null,portraitApproved:false},contract:{status:'free_agent'},representation:null};
+    return route.fulfill({status:200,contentType:'application/json',headers:{'X-FA-ARC-Denomination':'arc-denomination-v2'},body:JSON.stringify(value)});
+   }
    const preview=path==='/api/matches';
    const players=path==='/api/players'&&stage==='persistent-pilot'&&url.searchParams.has('offset');
    const history=path==='/api/world/history'&&stage==='persistent-pilot';
@@ -135,14 +144,14 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
       document.documentElement.dataset.persistentRoute===path&&
-      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
+      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path+
       '; '+JSON.stringify({engine,authorized,fallbackEvidence,documentRequests,errors}));
     assert.deepEqual(fallbackEvidence,[],'No native fallback during supported route navigation');
     assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
@@ -213,6 +222,31 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.waitForFunction(()=>document.documentElement.dataset.playersView==='attributes'&&
      document.documentElement.dataset.playersGroup==='mental');
    assert.equal(await page.locator('#players-filter-dialog').evaluate(node=>node.matches(':popover-open')),false);
+   // Public Player Detail: actual canonical shell, synthetic read-only identity and subviews.
+   const openPlayer=async(id,suffix='')=>{
+    await page.evaluate(({id,suffix})=>{
+     const link=document.createElement('a');link.id='qa-player-link';link.href='/players/'+id+suffix;link.textContent='Player '+id;document.querySelector('#app-divisions').append(link);
+    },{id,suffix});
+    await page.locator('#qa-player-link').click();await assertPersistent('/players/'+id);
+    await page.waitForFunction(id=>document.title==='QA Player '+id+' — Football Conductor',id);
+   };
+   await page.evaluate(()=>sessionStorage.setItem('football-architect:player-views-scroll:/players/42','100'));
+   await openPlayer(42,'?view=history');
+   await page.waitForFunction(()=>document.querySelector('[data-detail-history]')?.getAttribute('aria-busy')==='false');
+   await page.waitForFunction(()=>{const t=document.querySelector('.app-player-detail-tabs');return Math.abs(t.scrollLeft-Math.min(100,Math.max(0,t.scrollWidth-t.clientWidth)))<=1;});
+   for(const view of ['overview','info','contract','stats','matches']){
+    await page.locator('[data-detail-view="'+view+'"]').click();
+    await page.waitForFunction(view=>document.documentElement.dataset.playerDetailView===view,view);
+   }
+   await page.locator('[data-player-match-id="42"]').waitFor({state:'visible'});
+   await page.locator('[data-player-match-id="42"]').focus();
+   await page.locator('[data-player-match-id="42"]').press('Enter');
+   await assertPersistent('/matches/42');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/players/42');
+   await page.waitForFunction(()=>document.documentElement.dataset.playerDetailView==='matches'&&document.title==='QA Player 42 — Football Conductor');
+   await openPlayer(43);
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/players/42');
+   await page.waitForFunction(()=>document.documentElement.dataset.playerDetailView==='matches'&&document.title==='QA Player 42 — Football Conductor');
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');

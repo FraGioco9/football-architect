@@ -3,11 +3,11 @@
 const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players', '/matches', '/history', '/settings', '/calendar']);
 
 // A family key is not a URL; only canonical positive safe-integer match IDs match it.
-const matchFamily='/matches/:id';
+const matchFamily='/matches/:id',playerFamily='/players/:id';
 export function persistentFamily(path){
   if(pilotPaths.has(path))return path;
-  const match=/^\/matches\/([1-9][0-9]*)$/.exec(path);
-  return match&&Number.isSafeInteger(Number(match[1]))?matchFamily:null;
+  const detail=/^\/(matches|players)\/([1-9][0-9]*)$/.exec(path);
+  return detail&&Number.isSafeInteger(Number(detail[2]))?(detail[1]==='matches'?matchFamily:playerFamily):null;
 }
 
 // Only explicitly registered, canonical, same-origin public routes are eligible.
@@ -96,6 +96,9 @@ const pilot = Object.freeze({
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/players': Object.freeze({id:'app-divisions',selector:'#app-divisions[aria-labelledby="players-title"]',
     css:'/assets/app.css',script:'/assets/players-directory.js',classic:true,stripPlayersBootstrap:true,
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  [playerFamily]: Object.freeze({id:'app-divisions',selector:'[data-player-detail-mode="public"]',
+    css:'/assets/player-detail.css',script:'/assets/player-detail.js',classic:true,playerDetail:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/matches': Object.freeze({id:'app-divisions',selector:'.matches-directory',
     css:'/assets/matches-directory.css',script:'/assets/matches-directory.mjs',
@@ -237,6 +240,12 @@ function readPage(doc, html, url) {
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
+    if(spec.playerDetail&&node.id===spec.id){
+      const scripts=[...node.querySelectorAll('script')],markers=['data-player-detail-tabs-first-paint','data-player-history-scroll-first-paint'];
+      if(scripts.length!==markers.length||scripts.some((script,i)=>script.attributes.length!==1||!script.hasAttribute(markers[i])))
+        throw Error('Unexpected player detail bootstrap');
+      for(const script of scripts)script.remove();
+    }
     if(spec.stripCalendarBootstrap&&node.id===spec.id){
       const markers=['data-calendar-season-first-paint','data-calendar-arrows-first-paint','data-calendar-week-first-paint'];
       const scripts=[...node.querySelectorAll('script')];
@@ -363,6 +372,19 @@ async function installBrowserPilot(win,doc){
     if(typeof win.faMountPlayersDirectory!=='function'||!win.faPlayersNationality||!win.faMarketValue)
       throw Error('Unavailable players directory adapter');
   }
+  let playerTabs;
+  async function preparePlayerDetail(){
+    if(!win.faPlayersNationality)await import('./players-nationality-tooltip.js');
+    if(!win.faMarketValue)await import('./market-value-format.js');
+    playerTabs=await import('./player-view-tabs.mjs');
+    if(!win.faMountPlayerDetail)await import('./player-detail.js');
+    if(typeof win.faMountPlayerDetail!=='function'||typeof playerTabs.mountPlayerViewTabs!=='function'||
+      typeof playerTabs.mountPlayerHistoryScroll!=='function'||!win.faPlayersNationality||!win.faMarketValue)
+      throw Error('Unavailable player detail adapter');
+  }
+  function mountPlayerDetail(root){
+    return win.faMountPlayerDetail(root,{mountTabs:playerTabs.mountPlayerViewTabs,mountHistoryScroll:playerTabs.mountPlayerHistoryScroll});
+  }
   let matches;
   async function prepareMatches(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
@@ -413,11 +435,12 @@ async function installBrowserPilot(win,doc){
   const mountSettings=root=>root?.querySelector('#site-language')&&root.querySelector('[data-theme-choice]')?()=>{}:null;
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
     ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions],
-    ['/players',root=>win.faMountPlayersDirectory(root)],['/matches',root=>matches.mountMatches(root)],
+    ['/players',root=>win.faMountPlayersDirectory(root)],[playerFamily,mountPlayerDetail],['/matches',root=>matches.mountMatches(root)],
     [matchFamily,(root,options)=>win.faMountMatchDetail(root,options)],['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
   if(displayed==='/clubs')await prepareClubs();
   if(displayed==='/competitions')await prepareCompetitions();
   if(displayed==='/players')await preparePlayers();
+  if(persistentFamily(displayed)===playerFamily)await preparePlayerDetail();
   if(displayed==='/matches')await prepareMatches();
   if(persistentFamily(displayed)===matchFamily)await prepareMatchDetail();
   if(displayed==='/history')await prepareHistory();
@@ -467,6 +490,7 @@ async function installBrowserPilot(win,doc){
       if(url.pathname==='/clubs')await prepareClubs();
       if(url.pathname==='/competitions')await prepareCompetitions();
       if(url.pathname==='/players')await preparePlayers();
+      if(prepared.spec.playerDetail)await preparePlayerDetail();
       if(url.pathname==='/matches')await prepareMatches();
       if(prepared.spec.matchDetail)await prepareMatchDetail();
       if(url.pathname==='/history')await prepareHistory();
@@ -513,7 +537,7 @@ async function installBrowserPilot(win,doc){
     navigationPhase='commit:shell-route';
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[persistentFamily(displayed)]);
+    const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[persistentFamily(displayed)]);
     if(!selected)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);

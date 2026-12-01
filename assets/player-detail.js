@@ -743,5 +743,8 @@
  }
  window.faMountPlayerDetail=(root,{mountTabs=null,mountHistoryScroll=null}={})=>mount(root,{mountTabs,mountHistoryScroll});
  const root=document.querySelector('[data-player-detail-mode]');
- if(root)mount(root,{allowPreview:true});
+ if(root){
+  mount(root,{allowPreview:true});
+  if(root.dataset.playerDetailMode==='public')void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
+ }
 })();

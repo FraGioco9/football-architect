@@ -388,13 +388,19 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   if(visibleCount>items.length&&nextCursor!==null)void requestPage(true);
   else render();
  });
+ function openMatchRow(row,event){
+  if(signal.aborted)return;
+  const link=row.querySelector('a.app-player-matches-match-link');
+  if(link&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey)link.click();
+  else window.location.assign(row.dataset.playerMatchHref);
+ }
  host.addEventListener('click',event=>{
   const venue=event.target.closest?.('[data-player-matches-venue]');
   if(venue){showVenueTooltip(venue);return;}
   const tip=event.target.closest?.('[data-player-matches-help]');if(tip){showTooltip(tip);return;}
   if(event.defaultPrevented||event.target.closest?.('a,button,[role="option"]'))return;
   const row=event.target.closest?.('.app-player-matches-row[data-player-match-href]');
-  if(row&&tbody.contains(row))window.location.assign(row.dataset.playerMatchHref);
+  if(row&&tbody.contains(row))openMatchRow(row,event);
  });
  host.addEventListener('keydown',event=>{
   const row=event.target;
@@ -403,7 +409,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   }
   if(row.matches?.('.app-player-matches-row[data-player-match-href]')&&
      (event.key==='Enter'||event.key===' ')){
-   event.preventDefault();window.location.assign(row.dataset.playerMatchHref);
+   event.preventDefault();openMatchRow(row,event);
   }
  });
  host.addEventListener('pointerover',event=>{

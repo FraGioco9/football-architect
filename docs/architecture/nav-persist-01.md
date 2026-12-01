@@ -327,3 +327,16 @@ retained and the warm lifetime has its own regression. No route registration yet
 The second generated Player History scroll/fade bootstrap also shares its
 exact function with warm entry. Its resize observer and global listeners are
 now disposed by the parent; retained first-paint behavior and table geometry.
+
+## Player Detail persistent family integration
+
+Register only canonical public positive safe-integer `/players/:id`, with a
+separate directory adapter. Validate and strip exactly the two known generated
+inline scripts; import trusted tab/History helpers, nationality and market
+formatters, never evaluate fetched code. Cold detail requests installation;
+Admin preview stays native. Matches row and keyboard activation use its existing
+canonical link for ordinary clicks so Match Detail shares the shell. Add
+synthetic player identity, six views, tab restoration, row keyboard navigation,
+Back and distinct-ID journeys to the existing dual-engine strict shell suite.
+This expanded branch still requires fresh exact-head Site/Browser/Admin/FULL
+certification; synthetic fixtures are not real player or physical-device QA.
