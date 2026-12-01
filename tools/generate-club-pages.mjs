@@ -119,7 +119,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
   table.dataset.playersTableMode=mode;table.dataset.rosterGroup=group;table.setAttribute('aria-label',w.title);
   const fields=mode==='attributes'?[w.cols[0],w.cols[1],w.cols[2],...keys[group].map(key=>names[locale].split('|')[allAttrs.indexOf(key)])]:mode==='stats'?[...w.cols.slice(0,3),...wordsForRoster.slice(1,1+statKeys.length)]:mode==='contracts'?[...w.cols.slice(0,4),contractWords[1],contractWords[2],contractWords[4]]: [...w.cols,({en:'Market value',it:'Valore di mercato',de:'Marktwert',es:'Valor de mercado',fr:'Valeur marchande'})[locale]];
   const columnSorts=mode==='attributes'?['nationality','name','positions',...keys[group]]:mode==='stats'?['nationality','name','positions',...statKeys]:mode==='contracts'?['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryCc','agent']:['nationality','name','positions','age','height','foot','market_value_cc'];
-  const requestedSort=({market_value_arc:'market_value_cc',currentSeasonalSalaryArc:'currentSeasonalSalaryCc'})[params.get('sort')]||params.get('sort');
+  const requestedSort=params.get('sort');
   const sort=columnSorts.includes(requestedSort)?requestedSort:'';
   const order=sort&&['asc','desc'].includes(params.get('order'))?params.get('order'):
    sort?['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';

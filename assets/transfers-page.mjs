@@ -1,5 +1,4 @@
 import './market-value-format.js';
-import {baseToCc,MAX_BASE_FOR_PUBLIC_CC} from './cc-denomination.mjs';
 import {TRANSFERS_PLAYER_PAGE_SIZE as PAGE_SIZE} from './transfers-discovery.mjs';
 import {transfersDiscoveryRequest,projectTransfersDiscovery} from './transfers-discovery.mjs';
 
@@ -13,7 +12,7 @@ if(root){
  const minInput=document.getElementById('transfers-value-min'),maxInput=document.getElementById('transfers-value-max');
  const sortButton=document.getElementById('transfers-value-sort'),sortHead=sortButton.closest('th');
  const valuation=globalThis.faMarketValue;
- const arc=value=>/^(?:0|[1-9][0-9]{0,15})$/.test(value||'')&&Number.isSafeInteger(Number(value))?value:'';
+ const ccValue=value=>/^(?:0|[1-9][0-9]{0,15})$/.test(value||'')&&Number.isSafeInteger(Number(value))?value:'';
  const range=(lo,hi)=>lo&&hi&&Number(lo)>Number(hi)?['','']:[lo,hi];
  const boundLabels={en:['Min','Max'],it:['Min','Max'],de:['Min.','Max.'],es:['Mín.','Máx.'],fr:['Min.','Max.']};
  const rows=document.getElementById('transfers-rows');
@@ -59,16 +58,9 @@ if(root){
   const raw=params.get('offset')||'0';
   const offset=/^(?:0|[1-9][0-9]{0,5})$/.test(raw)&&Number(raw)<=499900&&Number(raw)%PAGE_SIZE===0?Number(raw):0;
   const versions=params.getAll('denomination');
-  const bound=key=>{
-   const value=arc(params.get(key));if(!value)return '';
-   if(versions.length===1&&['arc2','cc2'].includes(versions[0]))return value;
-   if(versions.length)return '';
-   // Legacy URLs were base-unit filters. Bounds beyond the public safe range
-   // cannot match a representable converted value; keep the safe endpoint.
-   return String(Number(value)>MAX_BASE_FOR_PUBLIC_CC?Number.MAX_SAFE_INTEGER:baseToCc(Number(value)));
-  };
+  const bound=key=>versions.length===0||(versions.length===1&&versions[0]==='cc2')?ccValue(params.get(key)):'';
   const [valueMin,valueMax]=range(bound('valueMin'),bound('valueMax'));
-  const sort=['market_value_arc','market_value_cc'].includes(params.get('sort'))?'market_value_cc':'';
+  const sort=params.get('sort')==='market_value_cc'?'market_value_cc':'';
   const order=sort?(params.get('order')==='asc'?'asc':'desc'):'';
   return {name,position,valueMin,valueMax,sort,order,offset};
  };
@@ -136,7 +128,7 @@ if(root){
   event.preventDefault();const candidate=nameInput.value.trim().normalize('NFC');
   if(candidate&& !namePattern.test(candidate)){nameInput.setCustomValidity('Invalid player name');nameInput.reportValidity();return;}
   nameInput.setCustomValidity('');
-  const [valueMin,valueMax]=range(arc(minInput.value),arc(maxInput.value));
+  const [valueMin,valueMax]=range(ccValue(minInput.value),ccValue(maxInput.value));
   navigate({...state,name:candidate,position:positionInput.value,valueMin,valueMax,offset:0});
  });
  nameInput.addEventListener('input',()=>nameInput.setCustomValidity(''));

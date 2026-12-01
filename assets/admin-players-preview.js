@@ -69,7 +69,7 @@
  if(['overview','attributes'].includes(restored.get('view')))view=restored.get('view');
  if(['technical','mental','physical','goalkeeping'].includes(restored.get('group')))group=restored.get('group');
  if(/^[1-9][0-9]{0,3}$/.test(restored.get('page')||''))page=Number(restored.get('page'))-1;
- const restoredSort=restored.get('sort')==='market_value_arc'?'market_value_cc':restored.get('sort');
+ const restoredSort=restored.get('sort');
  if(['name','nationality','positions','age','height','foot','market_value_cc',...groups[group]].includes(restoredSort))sort=restoredSort;
  if(sort&&['asc','desc'].includes(restored.get('order')))order=restored.get('order');
  const restoreScroll=/^(0|[1-9][0-9]{0,5})$/.test(restored.get('scroll')||'')?Number(restored.get('scroll')):0;

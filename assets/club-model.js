@@ -210,7 +210,7 @@
   const href=target=>base+'?'+rosterViewQuery(search,target);
   const attributeKeys=rosterGroups[group];
   const allowedSort=rosterSortKeys(view);
-  const requestedSort=({market_value_arc:'market_value_cc',currentSeasonalSalaryArc:'currentSeasonalSalaryCc'})[params.get('sort')]||params.get('sort')||'';
+  const requestedSort=params.get('sort')||'';
   const sort=allowedSort.includes(requestedSort)?requestedSort:'';
   const order=sort?['desc','asc'].includes(params.get('order'))?params.get('order'):
    ['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';

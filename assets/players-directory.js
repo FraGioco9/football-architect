@@ -90,22 +90,16 @@
    Number(rawOffset)<=499900&&Number(rawOffset)%50===0;
   const initialPage=validOffset?Number(rawOffset)/50+1:1;
   const view=p.get('view')==='attributes'?'attributes':'overview',group=Object.hasOwn(groups,p.get('group'))?p.get('group'):'technical';
-  const sortKey=p.get('sort')==='market_value_arc'?'market_value_cc':p.get('sort')||'',sort=allowedSort(view,group,sortKey)?sortKey:'';
+  const sortKey=p.get('sort')||'',sort=allowedSort(view,group,sortKey)?sortKey:'';
   const order=sort&&['asc','desc'].includes(p.get('order'))?p.get('order'):sort?preferredOrder(sort):'';
   const nationality=selectedCodes(p.get('nationality'),new Set(Object.keys(flags)));
   const position=selectedCodes(p.get('position'),positions);
   const name=p.get('name')||'';
   const attributes=p.get('attributes')||'';
-  // Old bookmarks had base-unit bounds and no denomination marker.
-  // A modern bound must be explicitly tagged; unknown/duplicate tags are not guessed.
+  // Monetary filters always contain public CC values. Reject obsolete or
+  // ambiguous denomination markers instead of converting their amounts.
   const versions=p.getAll('denomination');
-  const valueBound=key=>{
-   const value=ccValue(p.get(key));
-   if(!value)return '';
-   if(versions.length===1&&['arc2','cc2'].includes(versions[0]))return value;
-   if(versions.length)return '';
-   return String(Math.min(Number(value)*1000,Number.MAX_SAFE_INTEGER));
-  };
+  const valueBound=key=>versions.length===0||(versions.length===1&&versions[0]==='cc2')?ccValue(p.get(key)):'';
   const filters={
    name:validName(name)?name:'',
    attributes:parseAttributeString(attributes).map(item=>item.key+'_'+item.min+'_'+item.max).join(','),

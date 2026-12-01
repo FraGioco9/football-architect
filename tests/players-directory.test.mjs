@@ -236,7 +236,7 @@ test('Players view and group slugs are explicit even for both default selections
  assert.equal(run({view:'attributes',group:'technical',page:2,filters:{nationality:'ITA',foot:'right'}},'?page=1'),'/players?view=attributes&group=technical&nationality=ITA&foot=right&offset=50');
  assert.equal(run({view:'overview',group:'technical',page:3},'?page=3'),'/players?view=overview&offset=100');
  assert.equal(run({view:'overview',group:'technical',page:1},'?page=2'),'/players?view=overview','obsolete page URL is scrubbed');
- assert.equal(run({view:'overview',group:'technical',page:1,filters:{valueMin:'100000'}},'?valueMin=100'),'/players?view=overview&valueMin=100000&denomination=cc2');
+ assert.equal(run({view:'overview',group:'technical',page:1,filters:{valueMin:'100'}},'?valueMin=100'),'/players?view=overview&valueMin=100&denomination=cc2');
 });
 test('Players primary view controls are larger than the compact attribute subgroup controls',()=>{
  const css=read('assets/app.css');
@@ -395,7 +395,7 @@ test('Players collection uses a validated offset query, without changing the pub
  const server=read('backend/src/index.ts'),client=read('assets/players-directory.js'),integration=read('backend/tests/players-generation-runtime.test.ts');
  assert.ok(server.includes("if(url.pathname==='/api/players')"));
  assert.ok(server.includes('parsePublicPlayerQuery(url.search)'));
- assert.ok(server.includes('readPublicPlayers(requireDatabase(env.DB),query.page,query.filters,query.denomination)'));
+ assert.ok(server.includes('readPublicPlayers(requireDatabase(env.DB),query.page,query.filters,\'cc2\')'));
  assert.ok(!server.includes('playersPage=url.pathname.match'),'old page path should not be routed');
  assert.ok(client.includes("fetch('/api/players?'+query.toString()"));
  assert.ok(!client.includes("fetch('/api/players/page/'+page"));
@@ -455,7 +455,7 @@ test('Players first paint reads comma-separated multi values and scopes without 
  };
  runInNewContext(script,{document:doc,location:{search:'?nationality=ITA%2CENG&nationalityScope=any&position=RW%2CST&positionScope=any&ageMin=18&ageMax=29&heightMin=170&heightMax=195&foot=left&valueMin=0&valueMax=12000'},URLSearchParams});
  const actual=Object.fromEntries(fields.map(f=>[f.dataset.playersFilter,f.type==='checkbox'?(f.checked?'any':''):f.value]));
- assert.deepEqual(actual,{name:'',nationality:'ITA,ENG',nationalityScope:'any',position:'RW,ST',positionScope:'any',ageMin:'18',ageMax:'29',heightMin:'170',heightMax:'195',valueMin:'0',valueMax:'12000000',foot:'left'});
+ assert.deepEqual(actual,{name:'',nationality:'ITA,ENG',nationalityScope:'any',position:'RW,ST',positionScope:'any',ageMin:'18',ageMax:'29',heightMin:'170',heightMax:'195',valueMin:'0',valueMax:'12000',foot:'left'});
  assert.equal(pill.textContent,'9','scope flags are never counted as additional filters');
  assert.equal(title.textContent,'Filters');
  assert.equal(trigger.label,'Filters: 9 active');
