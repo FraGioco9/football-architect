@@ -1101,7 +1101,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
  // The current published lookup remains stored while UI hydration is busy;
  // no numeric link or hover/click affordance may be exposed.
  r.document.documentElement.dataset.faStandingsLoading='true';
- r.events['fa:published-match-links-change']();
+ r.events['fc:published-match-links-change']();
  assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link').length===0),
   'loading removes first/second legs and final native links');
  assert.ok(cards.every(({card})=>!card.classList.contains('is-match-link')),
@@ -1114,7 +1114,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
   .every(n=>!n.className.includes('is-match-link')));
  r.document.documentElement.dataset.faStandingsLoading='false';
  r.route.set({view:'postseason'});
- r.events['fa:published-match-links-change']();
+ r.events['fc:published-match-links-change']();
  assert.deepEqual(cards.flatMap(({card})=>card.querySelectorAll('.fa-bracket-match-link')
   .filter(x=>x.dataset.faMatchRow==='1').map(x=>x.href)),hrefs,
   'published knockout leg/final links reappear after hydration');
@@ -1196,7 +1196,7 @@ test('#605 result links: Standings and Fixtures share one exact-world collection
  assert.equal(r.window.faCompetitionMatchLinks.forFixture({...fixture,marker:'N99'},1),null);
  assert.equal(r.window.faCompetitionMatchLinks.forFixture({...fixture,sourceFixtureId:'fabricated'},1),null);
  assert.equal(r.window.faCompetitionMatchLinks.forFixture(fixture,2),null,'selected season is mandatory');
- assert.ok(r.emitted.includes('fa:published-match-links-change'),'the form presenter is notified');
+ assert.ok(r.emitted.includes('fc:published-match-links-change'),'the form presenter is notified');
  r.route.set({view:'fixtures'});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(requests,1,'switching to Fixtures does not duplicate the published request');

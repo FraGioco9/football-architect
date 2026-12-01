@@ -1090,7 +1090,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
       const projected=rowsForMode(subviewSourceRows,subviewSourceFixtures,subviewSourceDefinition);
       restore.refresh(projected,null,null,window.faStandingsMobile?.prepare(projected));
     };
-    listen(window,'fa:standings-subview-change',onSubviewChange);
+    listen(window,'fc:standings-subview-change',onSubviewChange);
     if(window.faStandingsSubViews?.get?.()&&window.faStandingsSubViews.get()!=='overall')onSubviewChange();
     publishContext();
     return restore;

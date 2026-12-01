@@ -993,7 +993,7 @@
       if(!STANDINGS_SUBVIEWS.includes(next)||next===activeStandingsSubview)return;
       activeStandingsSubview=next;
       syncSubviews();refresh();refreshSeasonPresentation();
-      window.dispatchEvent(new CustomEvent('fa:standings-subview-change',{detail:{view:next}}));
+      window.dispatchEvent(new CustomEvent('fc:standings-subview-change',{detail:{view:next}}));
     };
     document.querySelector('.app-standings-subviews')?.addEventListener('click',event=>{
       const button=event.target.closest?.('[data-standings-subview]');
@@ -1019,7 +1019,7 @@
     window.addEventListener('popstate',onNavigation);
     window.addEventListener('fa:competition-route-change',onNavigation);
     window.addEventListener('fa:competition-context-change',refresh);
-    window.addEventListener('fa:published-match-links-change',refresh);
+    window.addEventListener('fc:published-match-links-change',refresh);
     // The official collection may finish before the global season loader.
     // #659 correctly withholds match links while the table is loading.
     // Rebind verified native W/D/L anchors once that flag clears; otherwise
@@ -1221,7 +1221,7 @@
     window.faCompetitionSeasonReadState=Object.freeze({
       id:context?.definition?.id??null,season:context?.selectedSeason??null,state
     });
-    window.dispatchEvent(new CustomEvent('fa:competition-season-read-state',{detail:window.faCompetitionSeasonReadState}));
+    window.dispatchEvent(new CustomEvent('fc:competition-season-read-state',{detail:window.faCompetitionSeasonReadState}));
   }
   function publishCompetitionContext(context){
     // The initial 16-club list is canonical only for Season 1. When the viewed
@@ -1428,7 +1428,7 @@
     void import(new URL('standings-subviews.mjs',sourceUrl).href).then(module=>{
       projectStandings=module.projectStandings;
       refreshSeasonPresentation();
-      window.dispatchEvent(new CustomEvent('fa:standings-subview-change',{detail:{view:activeStandingsSubview}}));
+      window.dispatchEvent(new CustomEvent('fc:standings-subview-change',{detail:{view:activeStandingsSubview}}));
     }).catch(()=>{});
     bindSuppliedPanels(suppliedMobile);
     if(!document.querySelector('link[href="/assets/competition-awards.css"]')){const awardsStyle=document.createElement("link");awardsStyle.rel="stylesheet";awardsStyle.href="/assets/competition-awards.css";document.head.append(awardsStyle);}

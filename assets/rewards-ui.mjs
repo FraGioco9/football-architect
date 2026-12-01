@@ -80,7 +80,7 @@ if(competition){
   if(window.faCompetitionRenderDOM)window.faCompetitionRenderDOM.keyed(tbody,rows,row=>row.dataset.rewardClub);
   else tbody.replaceChildren(...rows);
  }
- for(const event of ['fa:competition-context-change','fa:competition-route-change','fa:source-change','fa:competition-season-read-state','fa:world-state-change'])window.addEventListener(event,update);
+ for(const event of ['fa:competition-context-change','fa:competition-route-change','fa:source-change','fc:competition-season-read-state','fa:world-state-change'])window.addEventListener(event,update);
  new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  update();
 }

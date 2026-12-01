@@ -65,7 +65,7 @@ test('DEV preview updates active subview on existing renderer, not another API r
    'DEV tables clear rank for empty filtered views');
  assert.ok(dev.includes("cell.textContent=number==null?'—':String(number)"),
    'DEV tables clear statistics for empty filtered views');
- assert.match(handler,/fa:standings-subview-change/);
+ assert.match(handler,/fc:standings-subview-change/);
  assert.doesNotMatch(handler,/fetch\(/);
 });
 
@@ -90,4 +90,15 @@ test('Standings mobile subview fades track both scroll edges and responsive over
  assert.deepEqual(strip.dataset,{canScrollLeft:'true',canScrollRight:'false'},'at the end only the left edge fades');
  strip.clientWidth=600;strip.scrollLeft=0;sync(strip);
  assert.deepEqual(strip.dataset,{canScrollLeft:'false',canScrollRight:'false'},'without overflow neither edge fades');
+});
+
+
+test('BRC-02 competition subview, published match link and season-read events use one canonical namespace',()=>{
+ const paths=['assets/competition-page.js','assets/competition-fixtures.js','assets/rewards-ui.mjs','tools/dev-standings-preview-client.mjs'];
+ const sources=paths.map(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'));
+ for(const source of sources)assert.doesNotMatch(source,/fa:(?:standings-subview-change|published-match-links-change|competition-season-read-state)\b/);
+ for(const [name,producer,consumer] of [['standings-subview-change',0,3],['published-match-links-change',1,0],['competition-season-read-state',0,2]]){
+  assert.ok(sources[producer].includes('fc:'+name),name+' producer');
+  assert.ok(sources[consumer].includes('fc:'+name),name+' consumer');
+ }
 });
