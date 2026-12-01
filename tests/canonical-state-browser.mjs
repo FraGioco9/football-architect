@@ -385,7 +385,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
    assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-leader-card').count(),0,'no empty player leaderboard cards before kickoff');
    await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
-   // S0-12: retain every applicable award and the pitch; hide pending chips.
+   // S0-12/S0-13: retain awards, hide pending chips and omit empty pitch.
    await page.locator('#competition-tab-awards').click();
    const awardCards=page.locator('#competition-panel-awards [data-award-id]');
    const pendingChips=page.locator('#competition-panel-awards [data-app-i18n="awardsPending"]');
@@ -393,7 +393,8 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    const awardCount=await awardCards.count();assert.ok(awardCount>0);
    assert.equal(await pendingChips.count(),awardCount);
    assert.equal(await pendingChips.first().isVisible(),false);
-   assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').isVisible(),true);
+   assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').count(),0);
+   assert.equal(await page.locator('#competition-panel-awards [data-award-id="xi"]').count(),1);
    await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
    await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
@@ -414,6 +415,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.locator('#competition-tab-awards').click();
    await pendingChips.first().waitFor({state:'visible'});
    assert.equal(await awardCards.count(),awardCount);
+   assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').isVisible(),true);
    await page.locator('#competition-tab-standings').click();
    await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
      document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsEmpty');

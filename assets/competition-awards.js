@@ -118,7 +118,8 @@ function render(context){
   }
   card.dataset.awardStatus=recipients?"available":"pending";
   card.append(medallion,title,chip);
-  if(id==="xi"){
+  // S0-13: an empty formation conveys no sporting information before kickoff.
+  if(id==="xi"&&(!preseason||recipients)){
    const pitch=el("div","fa-awards-pitch");pitch.setAttribute("aria-label","Team of the Season formation placeholder: no players have been selected");pitch.setAttribute("role","img");pitch.dataset.appAria="awardsPitchAria";
    for(const count of [1,4,3,3]){const line=el("div","fa-awards-pitch-line");for(let i=0;i<count;i++){const spot=el("span","fa-awards-pitch-player");spot.setAttribute("aria-hidden","true");line.append(spot)}pitch.append(line);}
    card.insertBefore(pitch,chip);

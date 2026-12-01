@@ -200,6 +200,24 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  window.faDebugEnabled=true;listeners['fa:source-change']();assert.equal(placeholders().length,0);
  window.faDebugEnabled=false;world={seasonNumber:1,day:1,phase:'active'};
  listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ // S0-13: the configured XI award stays present while its empty field is omitted.
+ window.faCompetitionRulesView.awardIds=()=>['xi'];
+ const descendants=entry=>[entry,...entry.children.flatMap(descendants)];
+ const pitches=()=>descendants(panel).filter(entry=>entry.className==='fa-awards-pitch');
+ const xiCards=()=>descendants(panel).filter(entry=>entry.dataset.awardId==='xi');
+ listeners['fa:source-change']();assert.equal(pitches().length,1);
+ world={seasonNumber:0,day:0,phase:'unstarted'};
+ listeners['fa:source-change']();
+ assert.equal(xiCards().length,1);assert.equal(pitches().length,0);
+ const xiRecipient={...preseason,seasonData:{...preseason.seasonData,world,awards:{xi:{recipients:[{name:'Verified recipient'}]}}}};
+ window.faCompetitionSeasonReadState.state='partial';window.faCompetitionContext=xiRecipient;changed(xiRecipient);
+ assert.equal(pitches().length,1);assert.deepEqual(chips(),['Verified recipient']);
+ window.faCompetitionSeasonReadState.state='empty';window.faCompetitionContext=empty;changed(empty);
+ assert.equal(pitches().length,0);
+ window.faCompetitionSeasonReadState.state='unavailable';listeners['fa:competition-season-read-state']();assert.equal(pitches().length,1);
+ window.faCompetitionSeasonReadState.state='empty';world={seasonNumber:1,day:0,phase:'preparing'};listeners['fa:source-change']();assert.equal(pitches().length,0);
+ world={seasonNumber:1,day:1,phase:'active'};listeners['fa:source-change']();assert.equal(pitches().length,1);
+ window.faCompetitionRulesView.awardIds=()=>['champion','player'];
  window.faCompetitionContext=initial;
  const dispose=window.faMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
  dispose();dispose();assert.equal(listeners['fa:competition-context-change'],undefined);
