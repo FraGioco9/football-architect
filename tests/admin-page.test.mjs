@@ -354,4 +354,26 @@ test('Economy lists reserve canonical filter controls and expanded table slots o
  assert.equal((clubOptions.match(/<option /g)||[]).length,321);
  assert.match(page,/data-inspection-copy="dateUtc"/);
  assert.match(page,/data-inspection-copy="reversalState"/);
+ assert.match(page,/data-inspection-hydrating="true" aria-busy="true"/);
+});
+
+
+test('Economy filtered requests are snapshot-bound and cursor proposals do not mutate the last successful page',()=>{
+ const source=readFileSync(new URL('../assets/admin-inspection.js',import.meta.url),'utf8');
+ const start=source.indexOf('function listRequestState('),end=source.indexOf('function activeList()',start);
+ assert.ok(start>=0&&end>start);
+ const propose=new Function('URLSearchParams',source.slice(start,end)+';return listRequestState;')(URLSearchParams);
+ const token='a'.repeat(64),cursor='1770000000:'+('b'.repeat(36));
+ const initial={data:{nextCursor:cursor},cursor:null,history:[],filters:{purpose:'REWARD'}};
+ const next=propose('ledger',initial,1,token);
+ assert.deepEqual(initial.history,[]);assert.equal(initial.cursor,null);
+ assert.deepEqual(next.history,[null]);assert.equal(next.cursor,cursor);
+ const query=new URLSearchParams(next.path.split('?')[1]);
+ assert.equal(query.get('cursor'),cursor);assert.equal(query.get('checkpoint'),token);assert.equal(query.get('purpose'),'REWARD');
+ const prior=propose('ledger',{...initial,...next},-1,token);
+ assert.deepEqual(prior.history,[]);assert.equal(prior.cursor,null);assert.ok(!new URLSearchParams(prior.path.split('?')[1]).has('cursor'));
+ const reset=propose('ledger',{...initial,...next},0,token,{season:'0',day:'0'});
+ assert.deepEqual(reset.history,[]);assert.equal(reset.cursor,null);assert.equal(new URLSearchParams(reset.path.split('?')[1]).get('season'),'0');
+ const clubs=propose('clubs',{data:{page:2},history:[],cursor:null,filters:{country:'IT'}},1,token);
+ const q=new URLSearchParams(clubs.path.split('?')[1]);assert.equal(q.get('page'),'3');assert.equal(q.get('country'),'IT');assert.equal(q.get('checkpoint'),token);
 });

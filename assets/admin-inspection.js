@@ -17,7 +17,7 @@ translate();if(!root){
 }
 const el=q=>root.querySelector(q),all=q=>Array.from(root.querySelectorAll(q)),content=el('[data-inspection-content]'),status=el('[data-inspection-summary]'),mode=root.dataset.adminInspection;
 let token=0,allowed=false,busy=false,summary=null,reconciliation=null,preview=null,statusKey='checking',evidenceExported=false;
-const pages={clubs:{data:null,history:[],cursor:null,filters:{}},ledger:{data:null,history:[],cursor:null,filters:{}}};
+const pages={clubs:{data:null,history:[],cursor:null,filters:{},error:null},ledger:{data:null,history:[],cursor:null,filters:{},error:null}};
 const dropdowns=[];
 let displayedWorld=null;
 const paydayControls=new Map();
@@ -47,13 +47,14 @@ const economyRequest=async path=>{
  return data;
 };
 const showAccess=(base,pageAccess)=>{host.dataset.adminAccess=pageAccess?'granted':'denied';host.hidden=!pageAccess;window.faAdminAccess=base;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}))};
-const sync=()=>{root.setAttribute('aria-busy',String(busy));all('[data-inspection-filter],[data-inspection-apply],[data-inspection-clear]').forEach(n=>n.disabled=!allowed||busy||statusKey==='stale');dropdowns.forEach(update=>update());paintPaydayControls();all('[data-inspection-prev],[data-inspection-next]').forEach(n=>{if(busy)n.disabled=true});all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
+const sync=()=>{root.setAttribute('aria-busy',String(busy));if(mode==='economy')root.dataset.inspectionHydrating=String(busy&&!summary);all('[data-inspection-filter],[data-inspection-apply],[data-inspection-clear]').forEach(n=>n.disabled=!allowed||busy||statusKey==='stale');dropdowns.forEach(update=>update());paintPaydayControls();all('[data-inspection-prev],[data-inspection-next]').forEach(n=>{if(busy||!allowed||statusKey==='stale')n.disabled=true});all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
 function renderList(kind){
  const page=pages[kind],body=el('[data-inspection-list="'+kind+'"]');if(!body)return;
  const prev=el('[data-inspection-prev="'+kind+'"]'),next=el('[data-inspection-next="'+kind+'"]'),caption=el('[data-inspection-page="'+kind+'"]');
  body.replaceChildren();const n=kind==='clubs'?5:8;
  function row(values){const tr=doc.createElement('tr');for(const value of values){const td=doc.createElement('td');td.textContent=value;td.title=value;tr.append(td)}body.append(tr)}
- if(!page.data){for(let i=0;i<5;i++){const tr=doc.createElement('tr');tr.className='inspection-skeleton';tr.setAttribute('aria-hidden','true');for(let j=0;j<n;j++){const td=doc.createElement('td');const bar=doc.createElement('span');bar.className='app-skeleton-bar';td.append(bar);tr.append(td)}body.append(tr)}}
+ if(!page.data&&page.error){const tr=doc.createElement('tr'),td=doc.createElement('td');tr.className='app-players-empty-row';td.colSpan=n;td.textContent=text(page.error);tr.append(td);body.append(tr)}
+ else if(!page.data){for(let i=0;i<5;i++){const tr=doc.createElement('tr');tr.className='inspection-skeleton';tr.setAttribute('aria-hidden','true');for(let j=0;j<n;j++){const td=doc.createElement('td');const bar=doc.createElement('span');bar.className='app-skeleton-bar';td.append(bar);tr.append(td)}body.append(tr)}}
  else if(!page.data.rows.length){const tr=doc.createElement('tr'),td=doc.createElement('td');tr.className='app-players-empty-row';td.colSpan=n;td.textContent=text(kind==='clubs'||Object.keys(page.filters).length?'noMatches':'emptyLedger');tr.append(td);body.append(tr)}
  else for(const x of page.data.rows){
   if(kind==='clubs')row([x.name,text(x.status),money(x.balanceCc),money(x.heldCc),money(x.availableCc)]);
@@ -80,15 +81,19 @@ function loadActiveList(){const active=activeList();if(active&&!pages[active].da
 function readListFilters(kind){
  const filters={};
  for(const n of all('[data-inspection-filters="'+kind+'"] [data-inspection-filter]')){
-  if(!n.checkValidity())throw Error('invalid_filter');
+  if(!n.checkValidity()||n.type==='number'&&n.value!==''&&!/^(0|[1-9][0-9]{0,9})$/.test(n.value))throw Error('invalid_filter');
   if(n.value!=='')filters[n.dataset.inspectionFilter]=n.value;
  }
  if(filters.from&&filters.to&&filters.from>filters.to)throw Error('invalid_filter');
  return filters;
 }
+function paintListFilters(kind,filters){
+ all('[data-inspection-filters="'+kind+'"] [data-inspection-filter]').forEach(n=>{n.value=filters[n.dataset.inspectionFilter]??'';});
+ dropdowns.forEach(update=>update());
+}
 function applyListFilters(kind,reset=false){
  if(!allowed||busy||statusKey==='stale')return;
- if(reset){all('[data-inspection-filters="'+kind+'"] [data-inspection-filter]').forEach(n=>n.value='');dropdowns.forEach(update=>update());}
+ if(reset)paintListFilters(kind,{});
  try{void loadList(kind,0,readListFilters(kind));}
  catch{el('[data-inspection-list-status="'+kind+'"]').textContent=text('invalidFilters');}
 }
@@ -101,12 +106,23 @@ async function loadList(kind,direction=0,filters=pages[kind].filters){
   const data=await economyRequest(proposal.path);
   if(current!==token)return;
   if(data.checkpoint!==summary.checkpoint)throw staleEconomy();
-  Object.assign(state,{data,history:proposal.history,cursor:proposal.cursor,filters:proposal.filters});
+  Object.assign(state,{data,history:proposal.history,cursor:proposal.cursor,filters:proposal.filters,error:null});
+  paintListFilters(kind,state.filters);
   msg.textContent='';
  }catch(e){if(current===token){
   if(e.status===401||e.status===403){allowed=false;clear();content.hidden=true;showAccess(e.status!==401,false);setStatus('denied');}
-  else if(e.status===409){for(const k of ['clubs','ledger']){pages[k].data=null;pages[k].history=[];pages[k].cursor=null;renderList(k);}setStatus('stale');msg.textContent=text('stale');}
-  else {msg.textContent=text('failed');}
+  else if(e.status===409){
+   state.filters=proposal.filters;
+   for(const k of ['clubs','ledger']){Object.assign(pages[k],{data:null,history:[],cursor:null,error:'stale'});renderList(k);}
+   setStatus('stale');msg.textContent=text('stale');
+  }else{
+   const key=e.status===422?'invalidFilters':'failed';
+   // A failed navigation retains the previous successful page and cursor.
+   // A failed filter application must not display rows from the old filter.
+   if(!direction)Object.assign(state,{data:null,history:[],cursor:null,filters:proposal.filters,error:key});
+   else paintListFilters(kind,state.filters);
+   msg.textContent=text(key);
+  }
  }}
  finally{if(current===token){busy=false;sync();renderList(kind);if(activeList()!==kind)loadActiveList();}}
 }
@@ -186,7 +202,7 @@ function renderPreview(){
  if(button.disabled&&dialog.open)dialog.close();
  if(preview)world(preview.world);
 }
-function clear(){for(const page of Object.values(pages)){page.data=null;page.history=[];page.cursor=null}if(mode==='economy'){for(const kind of ['clubs','ledger']){renderList(kind);el('[data-inspection-list-status="'+kind+'"]').textContent=''}}summary=null;reconciliation=null;preview=null;evidenceExported=false;world(null);paintPaydayControls();all('[data-inspection-value]').forEach(n=>{n.textContent='—';n.removeAttribute('title')});if(mode==='reset')renderPreview();else{el('[data-inspection-policy]').textContent='—';el('[data-inspection-reconciliation]').textContent='—'}}
+function clear(){for(const page of Object.values(pages)){page.data=null;page.history=[];page.cursor=null;page.error=null}if(mode==='economy'){for(const kind of ['clubs','ledger']){paintListFilters(kind,pages[kind].filters);renderList(kind);el('[data-inspection-list-status="'+kind+'"]').textContent=''}}summary=null;reconciliation=null;preview=null;evidenceExported=false;world(null);paintPaydayControls();all('[data-inspection-value]').forEach(n=>{n.textContent='—';n.removeAttribute('title')});if(mode==='reset')renderPreview();else{el('[data-inspection-policy]').textContent='—';el('[data-inspection-reconciliation]').textContent='—'}}
 async function load(){
  const current=++token;let granted=false;busy=true;allowed=false;clear();sync();setStatus('checking');
  try{const permissions=await request('/api/player/permissions');if(current!==token)return;const p=permissions.permissions||[],base=p.includes('admin.access')&&p.includes('admin.world.read');if(!base){showAccess(false,false);content.hidden=true;setStatus('denied');return}
