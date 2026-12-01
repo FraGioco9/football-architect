@@ -1137,10 +1137,11 @@ test('ME-02 U-20 Sprint launch and established run use the common impulse budget
   assert.equal(plan(5,4,{historicalFixedCarry:true}).calibratedTargetSpeedMps,5.8);
  }
 });
-test('ME-02 U-08 Sprint release and intercept intent depend on actual rolling speed and gap',()=>{
+test('ME-02 U-08 archived offset Sprint release and intercept intent depend on actual rolling speed and gap',()=>{
  for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
   const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*10,y:0,vx:dir*5.2,vy:0};
-  const configuration=nativeReferenceCarryKinematics('sprint');
+  // The metre-offset comparator is historical; preserve its original physical inputs.
+  const configuration=nativeReferenceCarryKinematics('sprint',undefined,{historicalFixedCarry:true});
   const args=(ahead,forward)=>({phase:'sprint',configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity});
   const speed=(ahead,forward)=>Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*(ahead+nativeCarryPursuitOffset(args(ahead,forward)))));
   assert.ok(speed(.52,6.7)<6.7,'ball moves ahead of the runner');
@@ -1163,14 +1164,36 @@ test('ME-02 U-10 restores stable Moderate and Control stride instead of U-09 all
   assert.ok(Math.abs(spread(old)-(phase==='control'?.085:.11))<1e-9);
  }
 });
-test('ME-02 U-10 Sprint paces free release, intercepts slowdown and respects reach',()=>{
+test('ME-02 U-10 archived offset Sprint paces free release, intercepts slowdown and respects reach',()=>{
  for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
   const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*10,y:0,vx:dir*5.5,vy:0};
-  const configuration=nativeReferenceCarryKinematics('sprint');
+  // The metre-offset comparator is historical; preserve its original physical inputs.
+  const configuration=nativeReferenceCarryKinematics('sprint',undefined,{historicalFixedCarry:true});
   const speed=(ahead,forward)=>Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*(ahead+nativeCarryPursuitOffset({phase:'sprint',configuration,player,ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity}))));
   assert.ok(speed(.55,6.7)<5.4,'avoid immediate chase of newly released ball');
   assert.ok(speed(.85,6.7)>speed(.55,6.7),'wider gap increases pursuit');
   assert.ok(speed(.70,4.7)>4.7,'intercept slowing ball');
   assert.ok(speed(.95,6.7)>speed(.75,6.7),'projected reach increases pursuit');
+ }
+});
+
+test('LOC-06 current Sprint release/intercept respects live gap and slower ball under reference-50 braking',()=>{
+ for(const team of ['home','away'])for(const attackPolarity of [1,-1]){
+  const dir=(team==='home'?1:-1)*attackPolarity,player={team,x:dir*10,y:0,vx:dir*5.2,vy:0};
+  const run=(ahead,forward,stage='roll')=>planNativeOpenCarryMotion({phase:'sprint',player,
+   ball:{x:player.x+dir*ahead,y:0},velocity:{x:dir*forward,y:0},attackPolarity,
+   previousCycle:{phase:'sprint',stage,witnessTick:17}}).cycle;
+  const release=run(.52,6.7,'release');
+  assert.equal(release.stage,'release');
+  assert.ok(release.requestedSpeedMps<=6.7-.55+1e-8);
+  const close=run(.52,6.7),wide=run(.88,6.7);
+  assert.equal(close.stage,'roll');assert.equal(wide.stage,'intercept');
+  assert.ok(wide.requestedSpeedMps>close.requestedSpeedMps);
+  for(const speed of [4.7,4.9]){
+   const recovering=run(.7,speed);
+   assert.equal(recovering.stage,'intercept');
+   assert.ok(recovering.requestedSpeedMps>speed&&recovering.requestedSpeedMps>=5.2);
+  }
+  assert.equal(run(1.12,6.7).stage,'intercept');
  }
 });
