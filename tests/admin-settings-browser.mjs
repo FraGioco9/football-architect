@@ -77,7 +77,7 @@ try{
     const path=new URL(route.request().url()).pathname;
     if(revoked)return route.fulfill({status:401,contentType:'application/json',body:'{}'});
     let data;
-    if(path==='/api/admin/inspection/access')data={reset:permissions.includes('admin.world.write'),economy:false};
+    if(path==='/api/admin/inspection/access')data={reset:permissions.includes('admin.world.write'),economy:false,monitoring:true};
     else if(path==='/api/admin/session')data={actor:{id:'synthetic-admin',email:'admin@example.invalid'},csrfToken:'a'.repeat(64)};
     else if(path==='/api/admin/world')data={world};
     else if(path==='/api/admin/seasons/events')data={world,mode:world.seasonNumber===0?'uninitialized':'legacy',events:[],calendarReady:false};
@@ -166,7 +166,7 @@ try{
    await page.route('**/api/player/permissions',route=>{permissionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:permissionSet})})});
    await page.route('**/api/admin/**',route=>{adminCalls++;return route.fulfill({status:503,body:'not allowed'})});
    // An isolated API fixture; the real Worker/D1 transactions are tested separately.
-   await page.route('**/api/admin/inspection/access',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reset:permissionSet.includes('admin.world.write'),economy:false})}));
+   await page.route('**/api/admin/inspection/access',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reset:permissionSet.includes('admin.world.write'),economy:false,monitoring:true})}));
    await page.route('**/api/admin/session',route=>{sessionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({actor:{id:'admin'},csrfToken:'fixture-csrf'})})});
    let currentOptions=null,draftCommitted=false;
    await page.route('**/api/admin/players/preview',route=>{
@@ -217,7 +217,7 @@ try{
    const writer=permissionSet.includes('admin.world.write');
    if(permissionSet.length===0)assert.equal(await page.locator('#main-content').innerText(),'');
    else{
-    assert.equal(await page.locator('.admin-directory-card').count(),7);
+    assert.equal(await page.locator('.admin-directory-card').count(),8);
     assert.equal(await page.locator('[data-admin-card="calendar"].app-link').isVisible(),true);
     assert.equal(await page.locator('[data-admin-card="players"].app-link').isVisible(),writer);
     assert.equal(await page.locator('[data-admin-card="contracts"].app-link').isVisible(),true);
@@ -225,6 +225,7 @@ try{
     assert.equal(await page.locator('[data-admin-card="rewards"].app-link').isVisible(),true);
     await page.locator('[data-admin-card="reset"]').waitFor({state:writer?'visible':'hidden'});
     assert.equal(await page.locator('[data-admin-card="economy"]').isVisible(),false);
+    assert.equal(await page.locator('[data-admin-card="monitoring"]').isVisible(),true);
     assert.equal(await page.locator('[data-admin-panel="players"]').isVisible(),writer);
     assert.equal(await page.locator('#app-nav-dashboard.is-active,#app-nav-divisions.is-active').count(),0);
    }

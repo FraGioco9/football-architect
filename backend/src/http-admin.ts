@@ -82,7 +82,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    // A missing local/remote migration is an unavailable economy, not a grant.
    const schema=await db.prepare("SELECT 1 AS present FROM sqlite_master WHERE type='table' AND name='economic_finance_permissions'").first();
    const finance=schema?await db.prepare("SELECT 1 AS allowed FROM economic_finance_permissions WHERE account_id=? AND capability='read'").bind(player.actor.id).first():null;
-   return json(200,{reset:!!write,economy:!!finance});
+   return json(200,{reset:!!write,economy:!!finance,monitoring:true});
   }
   if(path==='/api/admin/reset/options'){
    const write=await db.prepare("SELECT 1 AS allowed FROM account_permissions WHERE account_id=? AND permission='admin.world.write'").bind(player.actor.id).first();
