@@ -114,6 +114,24 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages[0].templateKey).toBe('license.assigned');
  expect((await inbox()).data.messages).toHaveLength(4);
  expect((await call('POST','',{clubKey:'IT-1',accountId:null,expectedAccountId:other,expectedVersion:4})).status).toBe(200);
+ // #855: deny inactive catalogue clubs and second licenses, and cancel a pending
+ // invitation atomically with custody revocation and recipient-only delivery.
+ expect((await call('POST','',{clubKey:'IT-40',accountId,expectedAccountId:null,expectedVersion:0})).status).toBe(403);
+ expect((await call('POST','',{clubKey:'IT-1',accountId,expectedAccountId:null,expectedVersion:5})).status).toBe(200);
+ expect((await call('POST','',{clubKey:'IT-2',accountId,expectedAccountId:null,expectedVersion:0})).status).toBe(409);
+ const generation=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
+ const invitationId=crypto.randomUUID();
+ await db.prepare(`INSERT INTO club_coach_invitations
+  (id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+  VALUES(?,'IT-1',?,?,6,?,'appointment',1,0,0,?,?)`).bind(invitationId,accountId,other,generation,now,now+604800).run();
+ expect((await call('POST','',{clubKey:'IT-1',accountId:null,expectedAccountId:accountId,expectedVersion:6})).status).toBe(200);
+ expect(await db.prepare('SELECT status FROM club_coach_invitations WHERE id=?').bind(invitationId).first()).toMatchObject({status:'cancelled'});
+ const terminal=await db.prepare("SELECT id,kind FROM club_coach_events WHERE invitation_id=?").bind(invitationId).first<{id:string;kind:string}>();
+ expect(terminal?.kind).toBe('cancelled');
+ const otherMessages=(await inbox('',undefined,otherToken,otherCsrf)).data.messages;
+ expect(otherMessages.filter((m:any)=>m.templateKey==='coach.invitation_cancelled')).toHaveLength(1);
+ expect((await inbox()).data.messages.filter((m:any)=>m.templateKey==='coach.invitation_cancelled')).toHaveLength(1);
+ expect(JSON.stringify(otherMessages)).not.toContain(accountId);
  await db.prepare('DELETE FROM player_accounts WHERE id=?').bind(other).run();
  expect((await db.prepare('SELECT COUNT(*) AS count FROM inbox_messages WHERE recipient_account_id=?').bind(other).first<{count:number}>())?.count).toBe(0);
 
