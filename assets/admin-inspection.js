@@ -25,7 +25,7 @@ const number=v=>v===null||v===undefined?'—':new Intl.NumberFormat(doc.document
 const money=v=>v===null||v===undefined?'—':number(v)+' $ARC';
 const world=w=>{displayedWorld=w;paintSummary()};
 const setValue=(key,value)=>all('[data-inspection-value="'+key+'"]').forEach(n=>{n.textContent=value;n.title=value});
-const request=async(path,options={})=>{const res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});if(!res.ok){const e=Error('request');e.status=res.status;throw e}return res.json()};
+const request=async(path,options={})=>{const res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});if(!res.ok){if(res.status===401)window.faInboxNavigation?.clear();const e=Error('request');e.status=res.status;throw e}const data=await res.json();window.faInboxNavigation?.accept(data);return data};
 const economyRequest=async path=>{
  const data=await request(path+(path.includes('?')?'&':'?')+'denomination=arc2');
  if(data?.arcDenomination!=='arc-denomination-v2')throw Error('invalid_economy_denomination');

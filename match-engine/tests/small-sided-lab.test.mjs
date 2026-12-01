@@ -389,7 +389,7 @@ function nativeReplayAudit(active){
  };
 }
 
-test('UME-06A/B full field native 22-player deterministic replay from midfield and final-third geometries',{timeout:180000},async()=>{
+async function runNativeFullFieldReplay(){
  const R=await initializeRapier(rapier),id='full-field-native',results=[],failures=[];
  for(const side of ['home','away'])for(const variantIndex of [0,1,2,3]){
   const fixture=smallSidedSetup(id,side,INITIAL_PLAYERS,{variantIndex});
@@ -610,8 +610,19 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
  }
  if(failures.length)throw new AggregateError(failures,'Independent native full-field cases failed: '+failures.map(e=>e.message).join('; '));
  assert.equal(results.length,8);
- assert.ok(results.some(r=>r.boundary==='goal'),'must independently observe an actual full-ball goal');
  assert.ok(results.some(r=>r.boundary==='touchline'),'must independently observe a real touchline exit');
+ return results;
+}
+let nativeFullFieldReplayPromise;
+const nativeFullFieldReplay=()=>nativeFullFieldReplayPromise??=runNativeFullFieldReplay();
+test('UME-06A/B full field native 22-player deterministic replay from midfield and final-third geometries',{timeout:180000},async()=>{
+ await nativeFullFieldReplay();
+});
+// Integrated goal occurrence is independent of the retained replay,
+// contact, boundary and restart checks. FULL still requires it.
+test('UME-06B integrated autonomous goal occurrence (#900)',{timeout:180000},async()=>{
+ const results=await nativeFullFieldReplay();
+ assert.ok(results.some(r=>r.boundary==='goal'),'must independently observe an actual full-ball goal');
 });
 test('UME-06D3 bounded native two halves with authentic second-half kickoff and terminal live gate',{timeout:180000},async()=>{
  const R=await initializeRapier(rapier);

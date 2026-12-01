@@ -11,12 +11,14 @@ import {readWorld} from './world-repository.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
+import {inboxRoute,listInbox,getInboxMessage,setInboxRead,sessionInboxCount,inboxSchemaMissing} from './inbox.ts';
 export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:string;PLAYER_TRUSTED_SOURCE?:string;PLAYER_VERIFICATION_DELIVERY?:VerificationDelivery;PLAYER_RESET_DELIVERY?:VerificationDelivery}
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
  const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/admin/world':'GET'};
- const method=methods[path];if(!method)return json(404,{error:{code:'not_found'}});
+ const inbox=inboxRoute(path);
+ const method=inbox?.method??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
@@ -46,6 +48,14 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
+  if(inbox){
+   const url=new URL(request.url);
+   if(inbox.write&&inbox.id){
+    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
+    return json(200,await setInboxRead(db,session,inbox.id,url,await readJsonBody(request),now));
+   }
+   return json(200,inbox.id?await getInboxMessage(db,session.actor.id,inbox.id,url):await listInbox(db,session.actor.id,url));
+  }
   if(path==='/api/player/account/profile'||path==='/api/player/account/change-email'){
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    const payload=await readJsonBody(request);
@@ -69,9 +79,10 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    const rows=await db.prepare('SELECT token_digest,created_at,last_seen_at,expires_at FROM player_sessions WHERE account_id=? AND credential_version=(SELECT credential_version FROM player_accounts WHERE id=?) AND created_at>0 AND created_at<=? AND last_seen_at>=created_at AND last_seen_at<=? AND last_seen_at>? AND expires_at>? AND expires_at<=created_at+2592000 ORDER BY created_at DESC LIMIT 100').bind(session.actor.id,session.actor.id,now,now,now-604800,now).all<{token_digest:string;created_at:number;last_seen_at:number;expires_at:number}>();
    return json(200,{sessions:rows.results.map(row=>({current:row.token_digest===session.digest,createdAt:row.created_at,lastSeenAt:row.last_seen_at,expiresAt:row.expires_at}))});
   }
-  if(path==='/api/player/permissions')return json(200,{permissions:await readAccountPermissions(db,session.actor.id)});
-  return json(200,{actor:session.actor,profile:session.profile,authenticated:true,csrfToken:await playerCsrfFor(token),permissions:await readAccountPermissions(db,session.actor.id)});
+  if(path==='/api/player/permissions')return json(200,{permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id)});
+  return json(200,{actor:session.actor,profile:session.profile,authenticated:true,csrfToken:await playerCsrfFor(token),permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id)});
  }catch(error){
-  return httpError('account',error,'player_unavailable');
+  if(inbox&&inboxSchemaMissing(error))return json(503,{error:{code:'inbox_schema_unavailable'}});
+  return httpError('account',error,inbox?'inbox_unavailable':'player_unavailable');
  }
 }

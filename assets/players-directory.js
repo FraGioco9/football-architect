@@ -90,7 +90,7 @@
    Number(rawOffset)<=499900&&Number(rawOffset)%50===0;
   const initialPage=validOffset?Number(rawOffset)/50+1:1;
   const view=p.get('view')==='attributes'?'attributes':'overview',group=Object.hasOwn(groups,p.get('group'))?p.get('group'):'technical';
-  const sortKey=p.get('sort')||'',sort=allowedSort(view,group,sortKey)?sortKey:'';
+  const sortKey=p.get('sort')||'',sort=sortableOverview.has(sortKey)||allAttrs.includes(sortKey)?sortKey:'';
   const order=sort&&['asc','desc'].includes(p.get('order'))?p.get('order'):sort?preferredOrder(sort):'';
   const nationality=selectedCodes(p.get('nationality'),new Set(Object.keys(flags)));
   const position=selectedCodes(p.get('position'),positions);
@@ -628,23 +628,16 @@
     }
    }
   }
+  // A view changes presentation only; server sorting supports all public keys.
   function changeView(view){
    if(state.view===view)return;
    state.view=view;
-   const sortCleared=!!state.sort&&!allowedSort(state.view,state.group,state.sort);
-   if(sortCleared){state.sort='';state.order='';state.page=1;}
-   syncUrl();
-   if(sortCleared)load(1);else refresh();
-   revealActiveGroup();
+   syncUrl();refresh();revealActiveGroup();
   }
   function changeGroup(group){
    if(state.group===group)return;
    state.group=group;
-   const sortCleared=!!state.sort&&!allowedSort(state.view,state.group,state.sort);
-   if(sortCleared){state.sort='';state.order='';state.page=1;}
-   syncUrl();
-   if(sortCleared){syncControls();load(1);}else refresh();
-   revealActiveGroup();
+   syncUrl();refresh();revealActiveGroup();
   }
   // Observe the shell's actual vertical scrolling area, not the table's horizontal pane.
   function maybeLoadOnScroll(){

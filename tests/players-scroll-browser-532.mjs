@@ -15,12 +15,18 @@ export async function verifyPlayersScrollBrowser(browser){
    const url=new URL(route.request().url());
    const offset=Number(url.searchParams.get('offset'));
    assert.ok(Number.isSafeInteger(offset)&&offset>=0&&offset<total&&offset%pageSize===0);
-   const players=Array.from({length:Math.min(pageSize,total-offset)},(_,i)=>{
-    const id=total-offset-i;
-    return {id,display_name:'Player '+id,nationality:'ITA',primary_position:'CM',
-     secondary_positions:[],age:24,height_cm:180,preferred_foot:'right',
-     attributes:{},clubKey:null,clubName:null};
-   });
+   const sort=url.searchParams.get('sort'),order=url.searchParams.get('order');
+   const age=id=>16+id%24;
+   const ids=Array.from({length:total},(_,i)=>total-i);
+   if(sort==='name'||sort==='age'){
+    const value=id=>sort==='name'?id:age(id);
+    ids.sort((a,b)=>(order==='asc'?1:-1)*(value(a)-value(b))||a-b);
+   }
+   const players=ids.slice(offset,offset+pageSize).map(id=>({
+    id,display_name:'Player '+String(id).padStart(4,'0'),nationality:'ITA',primary_position:'CM',
+    secondary_positions:[],age:age(id),height_cm:180,preferred_foot:'right',
+    attributes:{passing:1+id%99,vision:1+id%70},clubKey:null,clubName:null
+   }));
    const payload=JSON.stringify({arcDenomination:'arc-denomination-v2',players,count:total,page:offset/pageSize+1,
     pageSize,totalPages:Math.ceil(total/pageSize)});
    requests.push(offset);bytes.push(Buffer.byteLength(payload));
@@ -93,6 +99,51 @@ export async function verifyPlayersScrollBrowser(browser){
    responseBytes:bytes.reduce((sum,n)=>sum+n,0),
    appendMedianMs:ordered[Math.floor(ordered.length/2)],appendP95Ms:p95,snapshots};
   console.log('#532 browser-only Players diagnostic: '+JSON.stringify(diagnostics));
+  // #904: exercise real event handlers, not merely URL mutation. Assert the
+  // selected tab, actual table data, headers and effective sort together.
+  const snapshotView=async(view,key,direction,firstId,expectedCell)=>{
+   await page.waitForFunction(({view,key,direction,firstId,expectedCell})=>{
+    const table=document.querySelector('.app-players-table');
+    const active=document.querySelector('[data-players-view][aria-selected=true]');
+    const first=table?.tBodies[0]?.rows[0];
+    const header=table?.querySelector('[data-players-sort="'+key+'"]');
+    return active?.dataset.playersView===view&&document.documentElement.dataset.playersView===view&&
+     table?.dataset.playersTableMode===view&&header?.closest('th')?.getAttribute('aria-sort')===direction&&
+     first?.querySelector('a.app-player-name-link')?.getAttribute('href')==='/players/'+firstId&&
+     first?.cells[3]?.textContent===String(expectedCell);
+   },{view,key,direction,firstId,expectedCell},{timeout:15000});
+  };
+  const sortBy=key=>page.locator('[data-players-sort="'+key+'"]').click();
+  const selectView=view=>page.locator('[data-players-view="'+view+'"]').click();
+  await sortBy('name');
+  await snapshotView('overview','name','descending',1000,32);
+  await sortBy('name');
+  await snapshotView('overview','name','ascending',1,17);
+  const beforeShared=requests.length;
+  await selectView('attributes');
+  await snapshotView('attributes','name','ascending',1,2);
+  assert.equal(requests.length,beforeShared,'shared sort does not refetch the same public rows');
+  await selectView('overview');
+  await snapshotView('overview','name','ascending',1,17);
+  await sortBy('age');
+  await snapshotView('overview','age','descending',23,39);
+  const beforeHidden=requests.length;
+  await page.setViewportSize({width:390,height:844});
+  await selectView('attributes');
+  await snapshotView('attributes','name','none',23,24);
+  assert.equal(new URL(page.url()).searchParams.get('sort'),'age');
+  assert.equal(new URL(page.url()).searchParams.get('order'),'desc');
+  assert.equal(await page.locator('[data-players-sort="age"]').count(),0);
+  await page.locator('button[data-players-group="mental"]').click();
+  await snapshotView('attributes','name','none',23,24);
+  assert.equal(await page.locator('button[data-players-group="mental"]').getAttribute('aria-selected'),'true');
+  await selectView('overview');
+  await snapshotView('overview','age','descending',23,39);
+  assert.equal(requests.length,beforeHidden,'hidden sort does not refetch or reorder rows');
+  await page.goBack();
+  await snapshotView('attributes','name','none',23,24);
+  await page.goForward();
+  await snapshotView('overview','age','descending',23,39);
   return 1;
  }finally{await context.close()}
 }
