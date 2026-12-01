@@ -1,13 +1,13 @@
 // #591 — private read-only page. No demo or public-data fallback.
 import {matchPublicContext,publicClubIdentityCatalog} from './match-public-context.mjs';
 const keys=["matches","matchesDescription","season","competition","status","all","refresh","day","teams","result","simulation","recordedAt","previous","next","checking","denied","failed","stale","unstarted","unpublished","empty","scheduled","awaiting_participants","completed","evidence_unavailable","round","leg","league","promotionPlayoffs","playoffs","playout","quarterfinals","semifinals","final","tbd","page","back"];
-const translations={"en":["Matches","Inspect official fixtures and results","Season","Competition","Status","All","Refresh","Day","Teams","Result","Simulation","Recorded at","Previous","Next","Loading matches…","Access denied.","Unable to load matches.","World changed. Refresh to continue.","The world has not started.","Fixtures have not been published.","No matching fixtures.","Scheduled","Awaiting participants","Completed","Evidence unavailable","Round","Leg","League","Playoffs","Playoffs","Playout","Quarter-finals","Semi-finals","Final","TBD","Page","Back to Admin"],"it":["Partite","Consulta partite e risultati ufficiali","Stagione","Competizione","Stato","Tutte","Aggiorna","Giorno","Squadre","Risultato","Simulazione","Registrato il","Precedente","Successiva","Caricamento partite…","Accesso negato.","Impossibile caricare le partite.","Mondo aggiornato. Aggiorna per continuare.","Il mondo non è ancora iniziato.","Partite non ancora pubblicate.","Nessuna partita corrispondente.","In programma","In attesa di partecipanti","Completata","Evidenza non disponibile","Turno","Gara","Campionato","Playoff","Playoff","Playout","Quarti di finale","Semifinali","Finale","Da definire","Pagina","Torna ad Admin"],"de":["Spiele","Offizielle Spiele und Ergebnisse prüfen","Saison","Wettbewerb","Status","Alle","Aktualisieren","Spieltag","Teams","Ergebnis","Simulation","Erfasst am","Zurück","Weiter","Spiele werden geladen…","Zugriff verweigert.","Spiele konnten nicht geladen werden.","Spielwelt geändert. Bitte aktualisieren.","Die Spielwelt hat noch nicht begonnen.","Spiele noch nicht veröffentlicht.","Keine passenden Spiele.","Angesetzt","Teilnehmer offen","Abgeschlossen","Nachweis fehlt","Runde","Spiel","Liga","Playoffs","Playoffs","Playout","Viertelfinale","Halbfinale","Finale","Offen","Seite","Zurück zu Admin"],"es":["Partidos","Consultar partidos y resultados oficiales","Temporada","Competición","Estado","Todos","Actualizar","Día","Equipos","Resultado","Simulación","Registrado el","Anterior","Siguiente","Cargando partidos…","Acceso denegado.","No se pudieron cargar los partidos.","El mundo ha cambiado. Actualiza para continuar.","El mundo aún no ha comenzado.","Partidos aún sin publicar.","No hay partidos coincidentes.","Programado","Participantes pendientes","Completado","Evidencia no disponible","Ronda","Partido","Liga","Playoffs","Playoffs","Playout","Cuartos de final","Semifinales","Final","Por definir","Página","Volver a Admin"],"fr":["Matchs","Consulter les matchs et résultats officiels","Saison","Compétition","Statut","Tous","Actualiser","Jour","Équipes","Résultat","Simulation","Enregistré le","Précédent","Suivant","Chargement des matchs…","Accès refusé.","Impossible de charger les matchs.","Le monde a changé. Actualisez pour continuer.","Le monde n’a pas encore commencé.","Matchs pas encore publiés.","Aucun match correspondant.","Programmé","Participants à confirmer","Terminé","Preuve indisponible","Tour","Match","Championnat","Barrages","Barrages","Barrage de maintien","Quarts de finale","Demi-finales","Finale","À définir","Page","Retour à Admin"]};
+const translations={"en":["Matches","Inspect official fixtures and results","Season","Competition","Status","All","Refresh","Day","Teams","Result","Simulation","Recorded at (UTC)","Previous","Next","Loading matches…","Access denied.","Unable to load matches.","World changed. Refresh to continue.","The world has not started.","Fixtures have not been published.","No matching fixtures.","Scheduled","Awaiting participants","Completed","Evidence unavailable","Round","Leg","League","Playoffs","Playoffs","Playout","Quarter-finals","Semi-finals","Final","TBD","Page","Back to Admin"],"it":["Partite","Consulta partite e risultati ufficiali","Stagione","Competizione","Stato","Tutte","Aggiorna","Giorno","Squadre","Risultato","Simulazione","Registrato il (UTC)","Precedente","Successiva","Caricamento partite…","Accesso negato.","Impossibile caricare le partite.","Mondo aggiornato. Aggiorna per continuare.","Il mondo non è ancora iniziato.","Partite non ancora pubblicate.","Nessuna partita corrispondente.","In programma","In attesa di partecipanti","Completata","Evidenza non disponibile","Turno","Gara","Campionato","Playoff","Playoff","Playout","Quarti di finale","Semifinali","Finale","Da definire","Pagina","Torna ad Admin"],"de":["Spiele","Offizielle Spiele und Ergebnisse prüfen","Saison","Wettbewerb","Status","Alle","Aktualisieren","Spieltag","Teams","Ergebnis","Simulation","Erfasst am (UTC)","Zurück","Weiter","Spiele werden geladen…","Zugriff verweigert.","Spiele konnten nicht geladen werden.","Spielwelt geändert. Bitte aktualisieren.","Die Spielwelt hat noch nicht begonnen.","Spiele noch nicht veröffentlicht.","Keine passenden Spiele.","Angesetzt","Teilnehmer offen","Abgeschlossen","Nachweis fehlt","Runde","Spiel","Liga","Playoffs","Playoffs","Playout","Viertelfinale","Halbfinale","Finale","Offen","Seite","Zurück zu Admin"],"es":["Partidos","Consultar partidos y resultados oficiales","Temporada","Competición","Estado","Todos","Actualizar","Día","Equipos","Resultado","Simulación","Registrado el (UTC)","Anterior","Siguiente","Cargando partidos…","Acceso denegado.","No se pudieron cargar los partidos.","El mundo ha cambiado. Actualiza para continuar.","El mundo aún no ha comenzado.","Partidos aún sin publicar.","No hay partidos coincidentes.","Programado","Participantes pendientes","Completado","Evidencia no disponible","Ronda","Partido","Liga","Playoffs","Playoffs","Playout","Cuartos de final","Semifinales","Final","Por definir","Página","Volver a Admin"],"fr":["Matchs","Consulter les matchs et résultats officiels","Saison","Compétition","Statut","Tous","Actualiser","Jour","Équipes","Résultat","Simulation","Enregistré le (UTC)","Précédent","Suivant","Chargement des matchs…","Accès refusé.","Impossible de charger les matchs.","Le monde a changé. Actualisez pour continuer.","Le monde n’a pas encore commencé.","Matchs pas encore publiés.","Aucun match correspondant.","Programmé","Participants à confirmer","Terminé","Preuve indisponible","Tour","Match","Championnat","Barrages","Barrages","Barrage de maintien","Quarts de finale","Demi-finales","Finale","À définir","Page","Retour à Admin"]};
 const locale=()=>document.documentElement.lang?.split('-')[0]||'en';
 const t=k=>(translations[locale()]||translations.en)[keys.indexOf(k)]||k;
 const host=document.querySelector('#app-admin'),root=host?.querySelector('[data-admin-matches]');
 function translate(){
  document.querySelectorAll('[data-admin-matches-copy]').forEach(n=>{n.textContent=t(n.dataset.adminMatchesCopy)});
- if(root){host.querySelector('[data-admin-back]')?.setAttribute('aria-label',t('back'));root.querySelector('[data-matches-scroll]')?.setAttribute('aria-label',t('matches'));}
+ if(root){host.querySelector('[data-admin-back]')?.setAttribute('aria-label',t('back'));root.querySelector('[data-matches-pagination]')?.setAttribute('aria-label',t('matches'));}
 }
 if(host){translate();new MutationObserver(translate).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});}
 if(root)mount();
@@ -16,6 +16,9 @@ function mount(){
  const body=el('[data-matches-rows]'),message=el('[data-matches-message]'),refresh=el('[data-matches-refresh]'),prev=el('[data-matches-prev]'),next=el('[data-matches-next]'),page=el('[data-matches-page]'),scroll=el('[data-matches-scroll]');
  const permissionCache=window.faAdminPermissionsCache?.create(window);
  const skeleton=[...body.children].map(n=>n.cloneNode(true));
+ const mountDropdown=window.faAdminDropdowns?.(window,'admin-matches');
+ const dropdowns=mountDropdown?[mountDropdown(filters.competition,false,0),mountDropdown(filters.status,false,1)]:[];
+ const syncDropdowns=()=>dropdowns.forEach(update=>update());
  const competitionIds=['IT','ENG','ES','DE','FR','PT','NL','BR','int'].flatMap(c=>[c+'-1',c+'-2']);
  const catalog=new Map(competitionIds.map(id=>[id,matchPublicContext({competitionId:id}).competitions[0]]));
  const {clubs,clubCrests}=publicClubIdentityCatalog(),teams=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c]));
@@ -39,6 +42,7 @@ function mount(){
   filters.season.value=selected.season??(range?String(range.last):'');
   filters.competition.value=selected.competition;filters.status.value=selected.status;
   if(range){filters.season.min=String(range.first);filters.season.max=String(range.last)}
+  syncDropdowns();
  }
  function setURL(){
   const u=new URL(location.href);for(const key of ['season','competition','status','cursor'])u.searchParams.delete(key);
@@ -52,7 +56,11 @@ function mount(){
   root.setAttribute('aria-busy',String(busy));
   for(const n of Object.values(filters))n.disabled=busy||!allowed||!range;
   refresh.disabled=busy;prev.disabled=busy||!allowed||!snapshot||position===0;
-  next.disabled=busy||!allowed||!snapshot?.nextCursor;page.textContent=snapshot?t('page')+' '+(position+1):'—';
+  next.disabled=busy||!allowed||!snapshot?.nextCursor;
+  syncDropdowns();
+  if(snapshot)page.textContent=t('page')+' '+(position+1);
+  else if(busy){if(!page.querySelector('.app-skeleton-bar'))page.replaceChildren(node('span',null,'app-skeleton-bar'));}
+  else page.textContent='—';
   message.textContent=messageKey?t(messageKey):'S'+snapshot.selectedSeason+' · '+t('day')+' '+(snapshot.selectedSeason<snapshot.world.seasonNumber?56:snapshot.world.day);
  }
  function placeholder(loading){
@@ -76,16 +84,24 @@ function mount(){
   if(r.result?.penalties)result.append(node('small',r.result.penalties.home+' – '+r.result.penalties.away+' pen.'));
   else if(r.result?.extraTime)result.append(node('small','AET'));
   add('result',result);add('status',t(r.status));add('simulation',r.simulationVersion??'—');
-  const recorded=r.recordedAt===null?'—':new Intl.DateTimeFormat(locale(),{dateStyle:'short',timeStyle:'short'}).format(new Date(r.recordedAt*1000));
-  const cell=add('recordedAt',recorded);if(r.recordedAt!==null)cell.title=new Date(r.recordedAt*1000).toISOString();
+  if(r.recordedAt===null)add('recordedAt','—');
+  else{
+   const instant=new Date(r.recordedAt*1000),recorded=node('span',null,'admin-matches-recorded');
+   recorded.append(node('span',new Intl.DateTimeFormat(locale(),{dateStyle:'short',timeZone:'UTC'}).format(instant)),node('span',new Intl.DateTimeFormat(locale(),{timeStyle:'short',timeZone:'UTC',hourCycle:'h23'}).format(instant),'admin-matches-time'));
+   add('recordedAt',recorded).title=instant.toISOString();
+  }
   return tr;
  }
  const catalogName=id=>teams.get(id)?.primaryName??id;
  function updateFade(){scroll.dataset.canScrollLeft=String(scroll.scrollLeft>1);scroll.dataset.canScrollRight=String(scroll.scrollLeft+scroll.clientWidth<scroll.scrollWidth-1)}
  function render(){
-  if(!snapshot){placeholder(busy);paintControls();updateFade();return}
-  body.replaceChildren(...snapshot.rows.map(row));
-  if(snapshot.rows.length<8)body.append(...skeleton.slice(snapshot.rows.length).map(n=>{const p=n.cloneNode(true);p.classList.remove('inspection-skeleton');p.querySelectorAll('span').forEach(bar=>bar.remove());return p}));
+  if(busy){placeholder(true);}
+  else if(!snapshot?.rows.length){
+   const empty=node('tr',null,'admin-matches-empty'),cell=node('td',t(messageKey||'empty'));cell.colSpan=7;empty.append(cell);body.replaceChildren(empty);
+  }else{
+   body.replaceChildren(...snapshot.rows.map(row));
+   if(snapshot.rows.length<skeleton.length)body.append(...skeleton.slice(snapshot.rows.length).map(n=>{const p=n.cloneNode(true);p.classList.remove('inspection-skeleton');p.querySelectorAll('span').forEach(bar=>bar.remove());return p}));
+  }
   scroll.scrollTop=0;paintControls();updateFade();
  }
  const int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;

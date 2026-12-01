@@ -281,8 +281,9 @@ test('Admin Matches uses the canonical protected shell, fixed skeleton and read-
  const {renderAdminMatches}=await import('../tools/render-admin-matches.mjs');
  const page=readFileSync(new URL('../admin/matches/index.html',import.meta.url),'utf8');
  assert.ok(page.includes(renderAdminMatches()));assert.match(page,/data-admin-access="pending"/);
- assert.equal((page.match(/class="inspection-skeleton admin-matches-placeholder"/g)||[]).length,8);
+ assert.equal((page.match(/class="inspection-skeleton admin-matches-placeholder"/g)||[]).length,10);
  assert.match(page,/data-matches-filter="season"/);assert.match(page,/data-matches-filter="competition"/);assert.match(page,/data-matches-filter="status"/);
+ assert.match(page,/class="admin-licenses admin-licenses-fields admin-matches-filters"/);assert.match(page,/src="\/assets\/admin-licenses\.js" defer/);assert.match(page,/data-inspection-table/);assert.match(page,/data-matches-pagination/);
  assert.match(page,/data-matches-refresh/);assert.match(page,/data-matches-prev/);assert.match(page,/data-matches-next/);
  assert.doesNotMatch(page,/data-admin-contracts|data-matches-(?:simulate|retry|delete|edit)/);
  const home=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');assert.match(home,/data-admin-panel="matches" hidden/);

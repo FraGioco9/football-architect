@@ -1,28 +1,39 @@
-/* #591: shared Admin/table controls; fixed column and viewport geometry. */
-[data-admin-matches]{min-width:0}
-[data-admin-matches] .admin-matches-filters{display:grid;grid-template-columns:minmax(100px,.7fr) minmax(0,1.4fr) minmax(0,1.4fr);gap:12px}
-.admin-matches-filter{display:grid;gap:6px;min-width:0;font-size:var(--fa-text-control);color:var(--muted)}
-.admin-matches-filter :is(input,select){min-width:0;width:100%;height:38px;box-sizing:border-box;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--fa-radius-control);padding:0 10px}
-[data-admin-matches] .admin-matches-table{margin:0;width:100%;height:556px;max-height:556px;overflow:auto;box-sizing:border-box;scrollbar-width:thin}
-[data-admin-matches] .admin-matches-table table{min-width:1000px;table-layout:fixed}
+/* #591: follow Admin Audit, using the existing Admin fields/dropdowns,
+ * inspection table and app pagination; only Matches-specific geometry. */
+.app-admin-view .admin-matches{min-width:0}
+.app-admin-view .admin-matches .admin-matches-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin:0}
+.app-admin-view .admin-matches-filters>.admin-licenses-field:first-child{grid-column:auto}
+.app-admin-view .admin-matches-filters .admin-licenses-caption{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;pointer-events:none;cursor:default}
+.app-admin-view .admin-matches-filters :is(input,select){max-width:100%}
+.admin-matches-toolbar{display:flex;justify-content:flex-end;align-items:center;min-height:var(--fa-control-height-regular)}
+.admin-matches [data-matches-refresh]{margin:0;white-space:nowrap;min-height:var(--fa-control-height-regular)}
+.admin-matches-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app-admin-view .admin-matches .admin-matches-table{height:602px;max-height:602px;margin:0;overflow:auto;box-sizing:border-box}
+.app-admin-view .admin-matches-table table.app-players-table[data-inspection-table]{min-width:1000px;table-layout:fixed}
+.app-admin-view .admin-matches-table table.app-players-table[data-inspection-table] :is(th,td){text-align:left;overflow:hidden;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding-block:2px}
+.app-admin-view .admin-matches-table table.app-players-table[data-inspection-table] tbody :is(tr,td){height:56px;font-size:13px}
+.app-admin-view .admin-matches-table table.app-players-table[data-inspection-table] tbody tr.admin-matches-empty td{height:560px;text-align:center;color:var(--muted)}
+.app-admin-view .admin-matches-table table.app-players-table[data-inspection-table] thead th{cursor:default;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.app-admin-view .admin-matches-table table.app-players-table[data-inspection-table] :is(th,td):first-child{font-weight:400}
+.app-admin-view .admin-matches-table table.app-players-table[data-inspection-table] thead th:first-child{font-weight:700}
 .admin-matches-col-day{width:7%}.admin-matches-col-competition{width:17%}.admin-matches-col-teams{width:23%}.admin-matches-col-result{width:10%}.admin-matches-col-status{width:17%}.admin-matches-col-simulation{width:14%}.admin-matches-col-recordedAt{width:12%}
-[data-admin-matches] .admin-matches-table thead tr{height:42px}
-[data-admin-matches] .admin-matches-table tbody tr{height:64px}
-[data-admin-matches] .admin-matches-table td{height:64px;box-sizing:border-box;vertical-align:middle;font-size:var(--fa-text-control)}
-.admin-matches-competition,.admin-matches-result,.admin-matches-pair{display:grid;gap:3px;min-width:0}
+.admin-matches-competition,.admin-matches-result,.admin-matches-pair,.admin-matches-recorded{display:grid;gap:3px;min-width:0}
 .admin-matches-competition>span,.admin-matches-team>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.admin-matches-competition small,.admin-matches-result small{color:var(--muted);font-size:11px}
+.admin-matches-time,.admin-matches-competition small,.admin-matches-result small{font-size:12px;color:var(--muted)}
+.admin-matches-time{white-space:nowrap}
 .admin-matches-team{display:flex;align-items:center;gap:6px;min-width:0}
 .admin-matches-crest{display:inline-grid;place-items:center;flex:0 0 20px;width:20px;height:20px}
 .admin-matches-crest img{width:20px;height:20px;object-fit:contain}
-.admin-matches-score{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
-.admin-matches-score:hover{text-decoration:underline}
-[data-admin-matches] .admin-matches-placeholder .app-skeleton-bar{width:65%;vertical-align:middle}
-[data-admin-matches] [data-matches-col=day] .app-skeleton-bar{width:18px}
-[data-admin-matches] [data-matches-col=result] .app-skeleton-bar{width:36px}
-[data-admin-matches] .inspection-pagination{margin:0}
-[data-admin-matches] [data-matches-message]{min-width:0;min-height:2em}
-@media(max-width:620px){[data-admin-matches] .admin-matches-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.admin-matches-filter:first-child{grid-column:1/-1}[data-admin-matches] .admin-matches-table{scrollbar-width:none}[data-admin-matches] .admin-matches-table::-webkit-scrollbar{display:none}}
-[data-admin-matches] .admin-matches-table :is(th,td){padding:8px;line-height:1.2}
-[data-admin-matches] .admin-matches-table td[data-matches-col=status], [data-admin-matches] .admin-matches-table td[data-matches-col=simulation]{white-space:normal;overflow-wrap:anywhere}
-[data-admin-matches] .admin-matches-table td[data-matches-col=recordedAt]{white-space:normal}
+.admin-matches-score{color:inherit;text-decoration:none;font-weight:650;font-variant-numeric:tabular-nums}
+.admin-matches-score:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:2px}
+.app-admin-view .admin-matches-table .inspection-skeleton .app-skeleton-bar{display:block;margin-inline:0 auto!important;width:60%}
+.app-admin-view .admin-matches-table .inspection-skeleton [data-matches-col=day] .app-skeleton-bar{width:18px}
+.app-admin-view .admin-matches-table .inspection-skeleton [data-matches-col=result] .app-skeleton-bar{width:36px}
+.app-admin-view .admin-matches-table .inspection-skeleton [data-matches-col=teams] .app-skeleton-bar{width:78%}
+.app-admin-view .admin-matches-table .inspection-skeleton .admin-matches-skeleton-secondary{margin-top:5px;width:44%}
+.app-admin-view .admin-matches-table .inspection-skeleton [data-matches-col=teams] .admin-matches-skeleton-secondary{width:78%}
+.admin-matches .app-players-pagination{margin:0}
+.admin-matches .app-players-page-count{display:grid;place-items:center;width:112px;min-width:112px;min-height:36px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.admin-matches .app-players-page-count .app-skeleton-bar{display:block;width:76px;height:10px;border-radius:4px;background:color-mix(in srgb,var(--muted) 22%,var(--surface))}
+@media(max-width:620px){.app-admin-view .admin-matches .admin-matches-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.app-admin-view .admin-matches-filters>.admin-licenses-field:first-child{grid-column:1/-1}.app-admin-view .admin-matches .admin-matches-table{scrollbar-width:none}.admin-matches-table::-webkit-scrollbar{display:none}}
+@media(max-width:420px){.admin-matches .app-players-page-count{width:88px;min-width:0;white-space:normal}}
