@@ -44,9 +44,9 @@
   if(action==='archive')return w.phase==='active'&&w.day===56&&event('season:archive')?.status==='scheduled'&&ev.closure?.days===56&&ev.closure?.ties===54;
   if(action==='close')return w.phase==='active'&&w.day===56&&event('season:archive')?.status==='completed'&&event('season:close')?.status==='scheduled';
   if(action==='nextPrepare'&&!(event('season:close')?.status==='completed'&&event('season:next-prepare')?.status==='scheduled'))return false;
-  if(action==='nextPrepare')return w.seasonNumber===1&&w.phase==='closed'&&w.day===56&&ev.closure?.archived===true&&ev.closure.days===56&&ev.closure.ties===54&&proposal?.worldGeneration===w.generation&&proposal.worldRevision===w.revision&&/^[a-f0-9]{64}$/.test(proposal.snapshot?.snapshotHash||'')&&proposal.approval?.snapshotHash===proposal.snapshot.snapshotHash&&proposal.activation?.ready===true&&proposal.activation.targetSeason===2;
-  if(![1,2].includes(w.seasonNumber))return false;
-  if(action==='initialize')return [1,2].includes(w.seasonNumber)&&w.phase==='preparing'&&mode==='legacy'&&!ev.calendarReady;
+  if(action==='nextPrepare')return w.seasonNumber>=1&&w.seasonNumber<1000000000&&w.phase==='closed'&&w.day===56&&ev.closure?.archived===true&&ev.closure.days===56&&ev.closure.ties===54&&proposal?.worldGeneration===w.generation&&proposal.worldRevision===w.revision&&/^[a-f0-9]{64}$/.test(proposal.snapshot?.snapshotHash||'')&&proposal.approval?.snapshotHash===proposal.snapshot.snapshotHash&&proposal.activation?.ready===true&&proposal.activation.targetSeason===w.seasonNumber+1;
+  if(w.seasonNumber<1||w.seasonNumber>1000000000)return false;
+  if(action==='initialize')return w.phase==='preparing'&&mode==='legacy'&&!ev.calendarReady;
   if(action==='eventStart')return w.phase==='preparing'&&mode==='administrative';
   if(action==='eventAdvance')return w.phase==='active'&&w.day<12&&mode==='administrative'&&!ev.blocked&&dayComplete;
   if(action==='advance')return w.phase==='active'&&mode==='sporting'&&w.day<56&&dayComplete;
@@ -117,10 +117,10 @@
     if(postWorld)fullReadNeeded=true;else value.events=null;
    }
    if(fullReadNeeded)return worldRead(ticket);
-   if(value.world?.seasonNumber===1&&value.world.phase==='closed'){
+   if(value.world?.seasonNumber>=1&&value.world.seasonNumber<1000000000&&value.world.phase==='closed'){
     try{
      const proposal=await request('/api/admin/seasons/next-candidate');if(ticket!==epoch)return;
-     if(proposal?.world?.generation===value.world.generation&&proposal.world.revision===value.world.revision&&proposal.candidate?.status==='provisional-results-derived'&&proposal.review?.status==='requires-owner-approval'&&proposal.review.readyForActivation===false&&Array.isArray(proposal.review.blockingReasons)&&Array.isArray(proposal.holderReview)&&Array.isArray(proposal.candidate.bindings)){
+     if(proposal?.world?.generation===value.world.generation&&proposal.world.revision===value.world.revision&&(value.world.seasonNumber===1||(proposal.activation?.targetSeason===value.world.seasonNumber+1&&proposal.snapshot?.season===value.world.seasonNumber+1&&proposal.candidate?.season===value.world.seasonNumber+1&&proposal.review?.targetSeason===value.world.seasonNumber+1&&proposal.review?.sourceSeason===value.world.seasonNumber))&&proposal.candidate?.status==='provisional-results-derived'&&proposal.review?.status==='requires-owner-approval'&&proposal.review.readyForActivation===false&&Array.isArray(proposal.review.blockingReasons)&&Array.isArray(proposal.holderReview)&&Array.isArray(proposal.candidate.bindings)){
       value.seasonTwo={worldGeneration:proposal.world.generation,worldRevision:proposal.world.revision,activation:proposal.activation??null,review:proposal.review,holders:proposal.holderReview,bindings:proposal.candidate.bindings,holderProposal:proposal.holderProposal?.readyForActivation===false?proposal.holderProposal:null,snapshot:proposal.snapshot?.status==='awaiting-season-snapshot-approval'&&proposal.snapshot?.readyForActivation===false?proposal.snapshot:null,approval:proposal.approval??null};
      }
     }catch(error){if(ticket!==epoch)return;if(error?.status===401||error?.status===403&&error.code==='permission_denied')throw error;value.seasonTwo=null;}
@@ -135,8 +135,8 @@
    },
    async approveSeasonTwo(hash){
     const world=value.world,review=value.seasonTwo;
-    if(value.busy||!value.actor||!world||world.phase!=='closed'||world.seasonNumber!==1||
-       !review?.snapshot||review.approval||hash!==review.snapshot.snapshotHash)return;
+    if(value.busy||!value.actor||!world||world.phase!=='closed'||world.seasonNumber<1||world.seasonNumber>=1000000000||
+       !review?.snapshot||review.approval||review.worldGeneration!==world.generation||review.worldRevision!==world.revision||hash!==review.snapshot.snapshotHash)return;
     const ticket=++epoch;value.busy=true;value.errorCode=null;value.operation='approveSeasonTwo';emit();
     try{
      const result=await request('/api/admin/seasons/next-approve',{body:{expectedGeneration:world.generation,expectedRevision:world.revision,snapshotHash:hash},headers:{'X-CSRF-Token':csrf,'Idempotency-Key':globalThis.crypto.randomUUID()}});
@@ -191,7 +191,7 @@
      }
      const data=await request(routes[action],{body,headers:{'X-CSRF-Token':csrf,'Idempotency-Key':globalThis.crypto.randomUUID()}});
      if(ticket!==epoch)return;
-     if(!validWorld(data?.world)||data.world.generation!==old.generation||data.world.revision!==old.revision+1||action==='nextPrepare'&&(data.world.seasonNumber!==2||data.world.day!==0||data.world.phase!=='preparing'))throw Error('invalid response');
+     if(!validWorld(data?.world)||data.world.generation!==old.generation||data.world.revision!==old.revision+1||action==='nextPrepare'&&(data.world.seasonNumber!==old.seasonNumber+1||data.world.day!==0||data.world.phase!=='preparing'))throw Error('invalid response');
      value.world=data.world;value.events=null;retryKey='';retryFor='';
      // The official mutation is already confirmed by its validated response.
      // A later calendar read may fail independently: retain the committed day,
@@ -257,7 +257,9 @@
   }
   const controller=createAdminController(cachedAdminRequest,render);
   function render(state=controller.state()){
-   const text=copies[doc.documentElement.lang]||copies.en;
+   const text={...(copies[doc.documentElement.lang]||copies.en)};
+   const target=state.world?.seasonNumber>=1?state.world.seasonNumber+1:2;
+   for(const key of ['approvalPrompt','approvalButton','nextHeading','cmdnextPrepare','nextApproved'])text[key]=text[key].replace(/\b2\b/g,String(target));
    host.querySelectorAll('[data-admin-copy]').forEach(node=>node.textContent=text[node.dataset.adminCopy]);
    find('[data-admin-status]').textContent=text[state.message]||text.unavailable;
    find('[data-admin-working]').textContent=state.busy?text.working:'';
@@ -298,10 +300,12 @@
    const nextKind=state.events?.rows.find(event=>event.id===nextEvent?.id)?.kind;
    const nextLabel=nextKind?.startsWith('confirm-')?text.cmdconfirm:text[{'generate-domestic-calendar':'cmddomestic','draw-international':'cmddraw','generate-international-calendar':'cmdpublish','archive-season':'cmdarchive','close-season':'cmdclose','prepare-next-season':'cmdnextPrepare'}[nextKind]]||text.title;
    const nextSeason=find('[data-admin-next-season]'),proposal=state.seasonTwo;
-   nextSeason.hidden=!state.actor||state.world?.phase!=='closed'||state.world?.seasonNumber!==1;
+   nextSeason.hidden=!state.actor||state.world?.phase!=='closed'||state.world?.seasonNumber<1||state.world?.seasonNumber>=1000000000;
    const approvalButton=find('[data-admin-next-season-approve]'),approvalInput=find('[data-admin-next-season-confirm]');
+   const confirmationKey=state.world?.generation+':'+target+':'+(proposal?.snapshot?.snapshotHash||'');
+   if(approvalInput.dataset.qualification!==confirmationKey){approvalInput.value='';approvalInput.dataset.qualification=confirmationKey;}
    approvalInput.disabled=!proposal?.snapshot||!!proposal.approval||state.busy;
-   approvalButton.disabled=!canWrite||!proposal?.snapshot||!!proposal.approval||state.busy||approvalInput.value!=='APPROVE SEASON 2';
+   approvalButton.disabled=!canWrite||!proposal?.snapshot||!!proposal.approval||state.busy||approvalInput.value!=='APPROVE SEASON '+target;
    const summary=find('[data-admin-next-season-summary]');
    summary.textContent=proposal?(proposal.approval?text.nextApproved:text.nextReviewRequired)+' · '+proposal.bindings.length+' '+text.nextCompetitions+' · '+(proposal.snapshot?text.nextSnapshotHash+' '+proposal.snapshot.snapshotHash+' · ':'')+(proposal.approval?(proposal.activation?.blockingReasons||[]):proposal.review.blockingReasons).join(', '):text.nextReviewUnavailable;
    const holders=find('[data-admin-next-season-holders]');holders.replaceChildren();
@@ -318,8 +322,8 @@
   }
   find('[data-admin-next-season-confirm]').addEventListener('input',()=>render());
   find('[data-admin-next-season-approve]').addEventListener('click',async()=>{
-   const input=find('[data-admin-next-season-confirm]'),proposal=controller.state().seasonTwo;
-   if(input.value!=='APPROVE SEASON 2'||!proposal?.snapshot||proposal.approval)return;
+   const input=find('[data-admin-next-season-confirm]'),state=controller.state(),proposal=state.seasonTwo;
+   if(input.value!=='APPROVE SEASON '+(state.world?.seasonNumber+1)||!proposal?.snapshot||proposal.approval)return;
    input.value='';await controller.approveSeasonTwo(proposal.snapshot.snapshotHash);render();
   });
   find('[data-admin-refresh]').addEventListener('click',()=>{permissionCache?.clear();void controller.refresh()});

@@ -466,7 +466,16 @@ try{
   for(let cycle=0;cycle<3;cycle++){
    await page.keyboard.press('Space');await drawer.waitFor({state:'visible'});
    await visibleKeyboardRing('#shell-sidebar .shell-close');
-   await page.keyboard.press('Space');await drawer.waitFor({state:'hidden'});
+   // Keep the real press/release semantics and require the drawer to stay
+   // open while Space is held. Capture a useful diagnostic on failure.
+   await page.keyboard.down('Space');
+   assert.equal(await drawer.isVisible(),true,'Space activates on release, not keydown');
+   await page.keyboard.up('Space');
+   try{await drawer.waitFor({state:'hidden'});}
+   catch(error){
+   const state=await page.evaluate(()=>({active:document.activeElement?.outerHTML.slice(0,300),open:document.getElementById('shell-sidebar').hasAttribute('data-open'),keyboard:document.documentElement.hasAttribute('data-shell-keyboard-focus')}));
+   throw new Error('Space close cycle '+cycle+': '+JSON.stringify(state),{cause:error});
+   }
    await visibleKeyboardRing('#shell-menu');
   }
   // A real tap switches modality back, with no keyboard ring or tap box.

@@ -108,5 +108,71 @@ class PlayerLifecycleSeasonTwoTest(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT annual_salary_arc,due_arc,outstanding_arc FROM payroll_claim_outstanding WHERE id='old-claim'").fetchone(),(25,13,13))
         self.assertEqual(self.db.execute("SELECT annual_salary_arc,due_arc FROM payroll_claims WHERE id='new-1'").fetchone(),(40,20))
 
+class QualifiedSeasonLifecycleTest(PlayerLifecycleSeasonTwoTest):
+    """SQL guard fixtures only: real qualified approval writer tested separately."""
+    def setUp(self):
+        super().setUp()
+        self.db.executescript("""
+        CREATE TABLE season_membership_approvals(generation TEXT,target_season INTEGER,source_archive_hash TEXT,snapshot_hash TEXT);
+        CREATE TABLE season_membership_approval_proofs(generation TEXT,target_season INTEGER,source_summary_hash TEXT);
+        CREATE TABLE season_archives(generation TEXT,season_number INTEGER,archive_hash TEXT);
+        CREATE TABLE season_archive_summaries(generation TEXT,season_number INTEGER,archive_hash TEXT,summary_hash TEXT);
+        CREATE TABLE season_admin_events(season_number INTEGER,event_id TEXT,status TEXT,receipt_hash TEXT);
+        """)
+        self.db.executescript((M / '0050_player_lifecycle_all_seasons.sql').read_text())
+        self.db.commit()
+
+    def stage_third(self):
+        self.db.execute("UPDATE world_state SET phase='closed',day=56")
+        self.db.execute("INSERT INTO seasons VALUES(3,?,?)",(GEN,self.snapshot(['IT-3'],['IT-1','IT-2'])))
+        self.db.execute("INSERT INTO season_membership_approvals VALUES(?,3,'archive','snapshot')",(GEN,))
+        self.db.execute("INSERT INTO season_membership_approval_proofs VALUES(?,3,'summary')",(GEN,))
+        self.db.execute("INSERT INTO season_archives VALUES(?,2,'archive')",(GEN,))
+        self.db.execute("INSERT INTO season_archive_summaries VALUES(?,2,'archive','summary')",(GEN,))
+        self.db.execute("INSERT INTO season_admin_events VALUES(2,'season:close','completed','archive'),(2,'season:next-prepare','completed','snapshot')")
+
+    def advance_third(self):
+        self.db.execute("UPDATE world_state SET season_number=3,day=0,phase='preparing',revision=revision+1")
+
+    def test_qualified_transition_and_prospective_promotion(self):
+        self.player(6,23,40,'IT-3',3,25)
+        self.player(7,23,40,'IT-1',3,25)
+        self.player(8,38,40,'IT-3',3,25)
+        self.db.execute("INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key) VALUES(8,?,'agent',28,1,'agent-8')",(GEN,))
+        self.transition()
+        self.assertEqual(self.payload(8)['age'],39)
+        self.assertEqual(self.db.execute("SELECT contract_id FROM player_contract_promotion_salary ORDER BY contract_id").fetchall(),[(1,),(7,)])
+        self.stage_third()
+        # Staged target does not alter current-season rate.
+        self.assertEqual(self.db.execute("SELECT contract_id FROM player_contract_promotion_salary ORDER BY contract_id").fetchall(),[(1,),(7,)])
+        self.advance_third()
+        self.assertEqual(self.payload(6)['age'],25)
+        self.assertEqual(self.payload(8)['career_status'],'retired')
+        self.assertEqual(self.payload(2)['age'],40)
+        self.assertEqual(self.db.execute("SELECT end_tick FROM player_agent_mandates WHERE player_id=8").fetchone(),(112,))
+        self.assertEqual(self.db.execute("SELECT player_id,closed_tick,close_reason FROM player_signed_contracts WHERE player_id IN (1,8) ORDER BY player_id").fetchall(),[(1,112,'expiry'),(8,112,'retirement')])
+        self.assertEqual(self.db.execute("SELECT contract_id,effective_season FROM player_contract_promotion_boundaries WHERE effective_season IS NOT NULL ORDER BY contract_id").fetchall(),[(1,2),(6,3),(7,2)])
+        self.assertEqual(self.db.execute("SELECT annual_salary_arc FROM player_signed_contracts WHERE player_id=6").fetchone(),(25,))
+        self.assertEqual(self.db.execute("SELECT annual_salary_arc,due_arc,outstanding_arc FROM payroll_claim_outstanding WHERE id='old-claim'").fetchone(),(25,13,13))
+        self.db.execute("UPDATE world_state SET season_number=3")
+        self.assertEqual(self.payload(6)['age'],25)
+        self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(),[])
+
+    def test_qualified_transition_rollback_and_missing_proof(self):
+        self.transition()
+        self.stage_third()
+        self.db.commit()
+        self.db.execute("DELETE FROM season_membership_approval_proofs")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.advance_third()
+        self.db.rollback()
+        with self.assertRaises(RuntimeError):
+            with self.db:
+                self.advance_third()
+                raise RuntimeError('rollback')
+        self.assertEqual(self.payload(1)['age'],23)
+        self.assertEqual(self.db.execute("SELECT season_number FROM world_state").fetchone(),(2,))
+        self.assertIsNone(self.db.execute("SELECT closed_tick FROM player_signed_contracts WHERE player_id=1").fetchone()[0])
+
 if __name__ == '__main__':
     unittest.main()
