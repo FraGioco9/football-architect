@@ -1,7 +1,7 @@
 /* #502 — Player detail follows Club-page layout, panel and tab primitives. */
 .app-player-detail-page{width:100%;min-width:0}
 .app-player-detail-heading{display:flex;align-items:center;gap:18px;min-width:0;min-height:181px}
-.app-player-detail-portrait{width:190px;height:181px;flex:0 0 190px;display:grid;place-items:end center;position:relative;overflow:hidden;border-radius:var(--fa-radius-panel);border:0;background:var(--surface-raised);box-sizing:border-box}
+.app-player-detail-portrait{width:190px;height:181px;flex:0 0 190px;display:grid;place-items:end center;position:relative;overflow:hidden;border-radius:var(--fc-radius-panel);border:0;background:var(--surface-raised);box-sizing:border-box}
 .app-player-detail-silhouette,.app-player-detail-photo{position:absolute;inset:0;width:100%;height:100%}
 .app-player-detail-silhouette{color:var(--muted);opacity:.72}
 /* Keep the original WebP bytes; only zoom the displayed photo inside the fixed, clipped portrait slot. */
@@ -36,7 +36,7 @@
 .app-player-detail-back:hover{text-decoration:underline;text-underline-offset:3px}
 .app-player-detail-back:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .app-player-detail-tabs{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;min-width:0;margin-top:12px;padding-bottom:4px}
-.app-player-detail-tabs .app-competition-tab{flex:0 0 var(--fa-tab-width-regular);width:var(--fa-tab-width-regular);min-width:var(--fa-tab-width-regular);max-width:var(--fa-tab-width-regular);white-space:nowrap}
+.app-player-detail-tabs .app-competition-tab{flex:0 0 var(--fc-tab-width-regular);width:var(--fc-tab-width-regular);min-width:var(--fc-tab-width-regular);max-width:var(--fc-tab-width-regular);white-space:nowrap}
 .app-player-detail-tabs .app-competition-tab.is-active{background:var(--surface-raised);color:var(--text)}
 .app-player-detail-tabs .app-competition-tab:disabled{opacity:.5;cursor:default}
 .app-player-detail-tabs .app-competition-tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -540,7 +540,7 @@ html:not([data-player-detail-view="stats"]) .app-player-detail-stats{display:non
 .app-player-matches-result{font-weight:700}
 .app-player-matches-footer{min-height:28px;margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .app-player-matches-note{font-size:13px;color:var(--muted);margin:0}
-.app-player-matches-more{padding:7px 12px;border:1px solid var(--line);border-radius:var(--fa-radius-panel);background:var(--surface-raised);color:var(--text);cursor:pointer}
+.app-player-matches-more{padding:7px 12px;border:1px solid var(--line);border-radius:var(--fc-radius-panel);background:var(--surface-raised);color:var(--text);cursor:pointer}
 .app-player-matches-footer [hidden]{display:none!important}
 .app-player-matches-footer:has(>.app-player-matches-note[hidden]):has(>.app-player-matches-more[hidden]){display:none}
 .app-player-matches-empty td{height:56px;text-align:center!important;color:var(--muted)}

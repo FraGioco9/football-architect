@@ -6,7 +6,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const app=read("assets/app.css"),nav=read("assets/sidebar-evolution.js");
 test("FE-02 retains FE-01 tokens, seven Calendar columns and data boundaries",()=>{
  const theme=read("assets/landing.css");
- assert.ok(theme.includes("--fa-control-height-regular:44px"));
+ assert.ok(theme.includes("--fc-control-height-regular:44px"));
  assert.ok(app.includes(".calendar-week-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))"));
  assert.ok(app.includes(".app-fixture-stadium{min-width:0;width:320px;max-width:none;white-space:nowrap}"));
  assert.ok(app.includes("@media(min-width:621px) and (max-width:800px)"));
@@ -20,7 +20,7 @@ test("FE-02 retains FE-01 tokens, seven Calendar columns and data boundaries",()
  }
 });
 test("FE-02 grows controls only in the approved mobile layout",()=>{
- for(const rule of [".fa-shell-link{height:var(--fa-control-height-regular)",
+ for(const rule of [".fa-shell-link{height:var(--fc-control-height-regular)",
   ".app-fixtures-trigger{height:44px;min-height:44px}",
   ".app-fixtures-arrow{width:40px;min-width:40px!important}",
   "#world-calendar #calendar-controls{box-sizing:border-box;padding-inline-end:44px}",

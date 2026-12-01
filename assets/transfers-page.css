@@ -7,7 +7,7 @@
 .fa-transfers-field{display:grid;gap:7px;flex:0 1 210px;min-width:150px}
 .fa-transfers-name-field{flex:1 1 260px}
 .fa-transfers-field label{font-weight:700;color:var(--muted);font-size:12px}
-.fa-transfers-field input,.fa-transfers-field select{box-sizing:border-box;width:100%;min-width:0;height:40px;padding:0 12px;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+.fa-transfers-field input,.fa-transfers-field select{box-sizing:border-box;width:100%;min-width:0;height:40px;padding:0 12px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:13px}
 .fa-transfers-field input::placeholder{color:var(--muted);opacity:1}
 .fa-transfers-field input:focus-visible,.fa-transfers-field select:focus-visible,.fa-transfers-table-region:focus-visible,.fa-transfers button:focus-visible,.fa-transfers a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .fa-transfers-actions{display:flex;gap:8px;flex-wrap:wrap}

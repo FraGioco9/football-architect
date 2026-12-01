@@ -4,7 +4,7 @@
 .fa-world-history-control.nav01-filter{display:grid;align-content:start;gap:8px;align-self:stretch;min-width:0}
 .fa-world-history-label{font-size:13px;font-weight:650;color:var(--muted);line-height:1.4}
 .fa-world-history-control .language-control{width:100%;min-width:0}
-.fa-world-history-control .language-trigger{box-sizing:border-box;min-width:0;width:100%;height:var(--fa-control-height-filter);min-height:44px;gap:10px;justify-content:space-between;font:inherit;font-size:13px}
+.fa-world-history-control .language-trigger{box-sizing:border-box;min-width:0;width:100%;height:var(--fc-control-height-filter);min-height:44px;gap:10px;justify-content:space-between;font:inherit;font-size:13px}
 .fa-world-history-control .language-trigger:disabled{cursor:default;opacity:.7}
 .fa-world-history-control .language-trigger .nav01-filter-value{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fa-world-history-control .language-menu{inset-inline:0;max-width:100%;width:100%;min-width:0;max-height:min(320px,calc(100svh - 100px));overscroll-behavior:contain}
