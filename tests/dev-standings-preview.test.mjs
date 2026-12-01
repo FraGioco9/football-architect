@@ -707,7 +707,7 @@ test("DEV-WIDGET-NAMESPACE: root, controls and generated IDs use one namespace",
  for(const suffix of ["number","label","trigger","value","options"])assert.ok(widget.includes('id="fc-dev-"+control.id+"-'+suffix+'"'),"dynamic ID "+suffix);
  for(const reference of ['button.setAttribute("aria-controls",panel.id)','menu.setAttribute("aria-labelledby",label.id)','trigger.setAttribute("aria-controls",menu.id)','trigger.setAttribute("aria-labelledby",label.id+" "+value.id)','choice.id=menu.id+"-"+options.length','trigger.setAttribute("aria-activedescendant",options[active].id)'])assert.ok(widget.includes(reference),reference);
  assert.doesNotMatch(widget,/\bfa-dev-widget(?:\b|-)|\bfa-dev-(?=["'])/);
- assert.ok(widget.includes("dialog.fa-dev-stats-dialog[open]"),"shared Stats dialog namespace retained");
+ assert.ok(widget.includes("dialog.fc-dev-stats-dialog[open]"),"shared Stats dialog namespace retained");
 });
 
 test("STANDINGS-UX-01C: localized recent-form controls remain accessible and DEV-only",()=>{

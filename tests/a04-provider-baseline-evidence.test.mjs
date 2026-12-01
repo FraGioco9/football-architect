@@ -258,7 +258,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
   async function visit(base,id,view='stats',season=1){
    const previous=await run('window.__a04DocumentToken'),path='/competitions/'+id.toLowerCase()+'/'+view+'?season='+season;
    await cmd('Page.navigate',{url:base+path});
-   await wait("window.__a04DocumentToken!=="+JSON.stringify(previous??null)+"&&location.origin==="+JSON.stringify(base)+"&&location.pathname==="+JSON.stringify(path.split('?')[0])+"&&window.faCompetitionContext?.selectedSeason==="+season+"&&document.readyState==='complete'&&window.faCompetitionContext?.definition.id==="+JSON.stringify(id)+"&&!!window.faFixtures&&!!window.faCompetitionStats&&!!window.faHistoryPlayerRecords");
+   await wait("window.__a04DocumentToken!=="+JSON.stringify(previous??null)+"&&location.origin==="+JSON.stringify(base)+"&&location.pathname==="+JSON.stringify(path.split('?')[0])+"&&window.faCompetitionContext?.selectedSeason==="+season+"&&document.readyState==='complete'&&window.faCompetitionContext?.definition.id==="+JSON.stringify(id)+"&&!!window.faFixtures&&!!window.fcCompetitionStats&&!!window.faHistoryPlayerRecords");
   }
   const snapshot=()=>run(`(()=>{const c=window.faCompetitionContext;return {id:c.definition.id,season:c.selectedSeason,data:c.seasonData,stats:[...document.querySelectorAll('#competition-panel-stats .app-competition-stat-value')].filter(n=>!n.closest('[data-competition-skeleton-root]')).map(n=>n.textContent),fixtures:[...document.querySelectorAll('[data-fixture-match]')].map(n=>[n.dataset.fixtureMatch,n.querySelector('.app-fixture-score')?.textContent]),qualified:document.getElementById('app-postseason-bracket')?.dataset.postseasonQualified||null,history:[...document.querySelectorAll('[data-history-player-record][data-history-filled="true"]')].map(n=>n.dataset.historyPlayerRecord)}})()`);
   await t.test('E1: all 18 Static contexts expose empty Stats/Fixtures/History without protected requests',async()=>{
@@ -403,16 +403,16 @@ test('A04 browser baseline: public routes, provider states, delayed publications
      for(const data of [null,seasonData(1,0),seasonData(1,15),{...seasonData(1,15),statistics:{...seasonData(1,15).statistics,teams:[{clubKey:'IT-99'}]}},seasonData(1,30)]){
       if(data===null)await run('window.faCompetitionContextApi.clearSeasonData()');else assert.equal(await put(data),true);
       await run("document.querySelector('[data-stats-view=overview]').click()");
-      const state=await run(`(()=>{const p=document.getElementById('competition-panel-stats');return {values:[...p.querySelectorAll('.app-competition-stat-value')].map(n=>n.textContent),empty:[...p.querySelectorAll('.fa-dev-stats-empty')].map(n=>n.textContent),nav:p.querySelector('[role=group]').getAttribute('aria-label'),pressed:[...p.querySelectorAll('[data-stats-view]')].map(n=>n.getAttribute('aria-pressed')),fits:document.documentElement.scrollWidth<=innerWidth+1}})()`);
+      const state=await run(`(()=>{const p=document.getElementById('competition-panel-stats');return {values:[...p.querySelectorAll('.app-competition-stat-value')].map(n=>n.textContent),empty:[...p.querySelectorAll('.fc-dev-stats-empty')].map(n=>n.textContent),nav:p.querySelector('[role=group]').getAttribute('aria-label'),pressed:[...p.querySelectorAll('[data-stats-view]')].map(n=>n.getAttribute('aria-pressed')),fits:document.documentElement.scrollWidth<=innerWidth+1}})()`);
       const invalid=data?.statistics.teams[0]?.clubKey==='IT-99',played=data?.statistics.overview.matchesPlayed>0;
       assert.equal(state.nav,nav);assert.deepEqual(state.pressed,['true','false','false']);assert.equal(state.fits,true,lang+' '+width);
       if(!played||invalid){assert.deepEqual(state.values,[]);assert.deepEqual(state.empty,[invalid?error:empty,invalid?error:empty,invalid?error:empty])}
       else{
        assert.equal(state.values[0],String(data.statistics.overview.matchesPlayed));
-       await run("document.querySelector('[data-stats-view=teams]').click();document.querySelector('.fa-dev-stats-expand').click()");
-       assert.equal(await run("document.querySelector('.fa-dev-stats-dialog-close').getAttribute('aria-label')"),close);
-       assert.equal(await run("document.querySelector('.fa-dev-stats-dialog').getAttribute('aria-labelledby')"),'fa-dev-stats-dialog-title');
-       await run("document.querySelector('.fa-dev-stats-dialog').close()");
+       await run("document.querySelector('[data-stats-view=teams]').click();document.querySelector('.fc-dev-stats-expand').click()");
+       assert.equal(await run("document.querySelector('.fc-dev-stats-dialog-close').getAttribute('aria-label')"),close);
+       assert.equal(await run("document.querySelector('.fc-dev-stats-dialog').getAttribute('aria-labelledby')"),'fc-dev-stats-dialog-title');
+       await run("document.querySelector('.fc-dev-stats-dialog').close()");
       }
      }
     }
