@@ -176,6 +176,31 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  changed({...initial,selectedSeason:2,revision:4,seasonData:null});
  assert.equal(panel.dataset.faContentState,'unknown','refresh without a source resets certainty');
  assert.deepEqual(chips(),['PENDING','PENDING']);
+ // S0-12: the preseason gate must not hide a genuine supplied recipient.
+ let world={seasonNumber:0,day:0,phase:'unstarted'};
+ window.faWorldState={get:()=>({source:'authoritative',worldStatus:'ready',world})};
+ window.faWorldClockAdapter={sameWorld:(a,b)=>a===b};
+ window.faCompetitionSeasonReadState={id:'IT-1',season:1,state:'partial'};
+ const preseason={...initial,revision:5,seasonData:{...winnerData,provenance:{kind:'authoritative'},world}};
+ const placeholders=()=>{
+  const result=[];
+  const walk=entry=>{if(entry.dataset.awardPreseasonPlaceholder==='true')result.push(entry.textContent);for(const child of entry.children)walk(child)};
+  walk(panel);return result;
+ };
+ window.faCompetitionContext=preseason;changed(preseason);
+ assert.deepEqual(placeholders(),['PENDING'],'a supplied winner is still visible');
+ world={seasonNumber:1,day:0,phase:'preparing'};
+ const empty={...initial,revision:6,seasonData:null};
+ window.faCompetitionContext=empty;window.faCompetitionSeasonReadState.state='empty';changed(empty);
+ assert.deepEqual(placeholders(),['PENDING','PENDING']);
+ window.faCompetitionSeasonReadState.state='unavailable';listeners['fa:competition-season-read-state']();
+ assert.deepEqual(placeholders(),[],'error is not a confirmed preseason');
+ window.faCompetitionSeasonReadState.state='empty';listeners['fa:competition-season-read-state']();
+ assert.equal(placeholders().length,2);
+ window.faDebugEnabled=true;listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ window.faDebugEnabled=false;world={seasonNumber:1,day:1,phase:'active'};
+ listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ window.faCompetitionContext=initial;
  const dispose=window.faMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
  dispose();dispose();assert.equal(listeners['fa:competition-context-change'],undefined);
  const next=window.faMountCompetitionAwards(panel);assert.notEqual(next,dispose);

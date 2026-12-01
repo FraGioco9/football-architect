@@ -15,6 +15,7 @@
 .fa-awards-card-title{font-size:17px;line-height:1.3;color:#fff;margin:0}
 .fa-awards-card-pending{color:#b6c5be;font-size:13px;margin:0;line-height:1.45}
 .fa-awards-chip{margin-top:auto}
+.fa-awards-chip[data-award-preseason-placeholder="true"]{visibility:hidden}
 .fa-awards-honours .fa-awards-card-champion{grid-column:1/-1;align-items:center;text-align:center;padding:32px;min-height:240px;border-color:#857347;background:linear-gradient(145deg,#182c2c,#283329)}
 .fa-awards-card-champion .fa-awards-medallion{width:66px;height:66px;font-size:40px}
 .fa-awards-card-champion .fa-awards-card-title{font-size:24px}

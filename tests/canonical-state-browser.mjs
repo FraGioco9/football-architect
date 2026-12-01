@@ -385,11 +385,24 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
    assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-leader-card').count(),0,'no empty player leaderboard cards before kickoff');
    await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
+   // S0-12: retain every applicable award and the pitch; hide pending chips.
+   await page.locator('#competition-tab-awards').click();
+   const awardCards=page.locator('#competition-panel-awards [data-award-id]');
+   const pendingChips=page.locator('#competition-panel-awards [data-app-i18n="awardsPending"]');
+   await page.waitForFunction(()=>document.querySelector('[data-award-preseason-placeholder="true"]'));
+   const awardCount=await awardCards.count();assert.ok(awardCount>0);
+   assert.equal(await pendingChips.count(),awardCount);
+   assert.equal(await pendingChips.first().isVisible(),false);
+   assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').isVisible(),true);
    await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
    await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
    await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='preparing');
    assert.equal(await panel.isVisible(),false,'S1 preparation remains hidden');
+   await page.locator('#competition-tab-awards').click();
+   await page.waitForFunction(()=>document.querySelector('[data-award-preseason-placeholder="true"]'));
+   assert.equal(await pendingChips.first().isVisible(),false);
+   assert.equal(await awardCards.count(),awardCount);
    await page.locator('#competition-tab-fixtures').click();
    await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesUnpublishedFirstSeason'&&
      document.getElementById('app-fixtures-toolbar')?.hidden===true);
@@ -398,6 +411,9 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
    await panel.waitFor({state:'visible'});
    assert.equal(await legend.isVisible(),true,'kickoff restores panel without removing distribution');
+   await page.locator('#competition-tab-awards').click();
+   await pendingChips.first().waitFor({state:'visible'});
+   assert.equal(await awardCards.count(),awardCount);
    await page.locator('#competition-tab-standings').click();
    await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
      document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsEmpty');
