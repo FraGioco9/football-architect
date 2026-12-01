@@ -81,7 +81,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  const economyQuery=req.method==='GET'&&(
   /^\/api\/admin\/economy\/(?:summary|reconciliation|clubs|ledger)\?denomination=arc2$/.test(raw)||
   /^\/api\/admin\/economy\/(?:clubs\?page=[1-7]&checkpoint=[0-9a-f]{64}|ledger\?(?:cursor=[1-9][0-9]{0,14}(?:%3A|:)[0-9a-f-]{36}&)?checkpoint=[0-9a-f]{64})(?:&denomination=arc2)?$/.test(raw));
- const matchesAdminQuery=req.method==='GET'&&/^\/api\/admin\/matches\?(?:season|competition|status|cursor)=[A-Za-z0-9.-]+(?:&(?:season|competition|status|cursor)=[A-Za-z0-9.-]+){0,3}$/.test(raw)&&raw.length<=512;
+ const matchesAdminQuery=req.method==='GET'&&/^\/api\/admin\/matches\?(?:season|competition|status|cursor)=[A-Za-z0-9._-]+(?:&(?:season|competition|status|cursor)=[A-Za-z0-9._-]+){0,3}$/.test(raw)&&raw.length<=512;
  const adminPath=matchesAdminQuery?'/api/admin/matches':economyQuery?raw.split('?')[0]:licenseAccountQuery?'/api/admin/club-licenses/accounts':contractsPath;
  const profileRead=/^\/api\/profiles\/[A-Za-z0-9_]{3,24}$/.test(raw);
  const publicRead=profileRead||raw==='/api/world/history'||playersRead||matchesRead||clubRoster||clubOverview||clubHistory||clubFixturesRead||/^\/api\/competitions\/(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])\/seasons\/[1-9][0-9]{0,8}$/.test(raw)||/^\/api\/calendar\/seasons\/[1-9][0-9]{0,8}\/days\/(?:[1-9]|[1-4][0-9]|5[0-6])$/.test(raw);

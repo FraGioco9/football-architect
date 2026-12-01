@@ -97,6 +97,11 @@ it('enforces Admin read/write and explicit finance read on every inspection rout
  const csrf=(await session.json() as {csrfToken:string}).csrfToken;
  const preview=()=>worker.fetch(new Request(origin+'/api/admin/reset/preview',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({scopes:['sporting']})}),local);
  const caps=async()=>await (await send('/api/admin/inspection/access','GET',cookie)).json();
+ const matches=await send('/api/admin/matches','GET',cookie);
+ expect(matches.status).toBe(200);expect(await matches.json()).toMatchObject({selectedSeason:0,rows:[],nextCursor:null});
+ expect(matches.headers.get('cache-control')).toBe('private, no-store, max-age=0');
+ expect((await send('/api/admin/matches','POST',cookie)).status).toBe(405);
+ expect((await send('/api/admin/matches?status=failed','GET',cookie)).status).toBe(422);
  const financePaths=adminReads.filter(p=>p.startsWith('/api/admin/economy/'));
  expect(await caps()).toEqual({reset:true,economy:false});
  for(const path of financePaths)expect((await send(path,'GET',cookie)).status).toBe(403);
@@ -115,6 +120,9 @@ it('enforces Admin read/write and explicit finance read on every inspection rout
  expect((await send('/api/admin/reset/options','GET',cookie)).status).toBe(403);expect((await preview()).status).toBe(403);
  await db.prepare("DELETE FROM economic_finance_permissions WHERE account_id=?").bind('boundary-player').run();
  for(const path of financePaths)expect((await send(path,'GET',cookie)).status).toBe(403);
+ expect((await send('/api/admin/matches','GET',cookie)).status).toBe(200);
+ await db.prepare("DELETE FROM account_permissions WHERE account_id=? AND permission='admin.world.read'").bind('boundary-player').run();
+ expect((await send('/api/admin/matches','GET',cookie)).status).toBe(403);
  expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toMatchObject({n:0});
  expect((await send('/api/admin/reset/execute','POST',cookie)).status).toBe(404);
 });

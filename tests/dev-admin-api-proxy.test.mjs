@@ -547,3 +547,25 @@ test('#830 denomination opt-in proxy allows only explicit canonical anonymous pl
   assert.deepEqual(seen,allowed.map(path=>({path,cookie:undefined})));
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
+
+// #591: private path never joins the anonymous LAN transport.
+test('Admin Matches proxy forwards bounded GET filters only on loopback',async()=>{
+ const upstream=createServer((request,res)=>{
+  assert.equal(request.method,'GET');assert.ok(request.headers.cookie);
+  res.setHeader('content-type','application/json');res.end(JSON.stringify({path:request.url}));
+ });
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const target='http://127.0.0.1:'+upstream.address().port;
+ try{
+  for(const path of ['/api/admin/matches','/api/admin/matches?season=1&competition=IT-1&status=awaiting_participants','/api/admin/matches?status=evidence_unavailable']){
+   const request={...req(path),headers:{host:'localhost:2000',cookie:'fa_player_local=synthetic'},async *[Symbol.asyncIterator](){}};
+   const res=response();await proxyAdminApi(request,res,{target});assert.equal(res.status,200,path);
+   assert.equal(JSON.parse(res.body.toString()).path,path);
+  }
+  for(const path of ['/api/admin/matches?status=%31','/api/admin/matches?debug=1','/api/admin/matches?season=1#x']){
+   const res=response();await proxyAdminApi(req(path),res,{target});assert.equal(res.status,403,path);
+  }
+  const post=response();await proxyAdminApi({...req('/api/admin/matches'),method:'POST'},post,{target});assert.equal(post.status,405);
+  const lan=response();await proxyAdminApi(req('/api/admin/matches','192.168.1.30','192.168.1.10:2000'),lan,{target,lanEnabled:true,lanHosts:['192.168.1.10']});assert.equal(lan.status,403);
+ }finally{upstream.close();await once(upstream,'close')}
+});

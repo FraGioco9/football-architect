@@ -23,7 +23,7 @@ import {parseAdminMatchFilter,readAdminMatchCandidates,type AdminMatchCandidate}
 const invalid=():never=>{throw new ApiError(503,'admin_matches_unavailable')};
 const hex=/^[0-9a-f]{64}$/;
 const club=/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/;
-const version='temporary-lineup-v1';
+const version='temporary-lineup-v1' as const;
 type Slot=MatchRow|ReservedKnockout;
 type Receipt={public_match_id:number;slot_match_id:string;generation:string;season_number:number;day:number;
  fixture_id:string;algorithm_version:string;receipt_hash:string;receipt_json:string;created_at:number;
@@ -63,7 +63,7 @@ export async function verifyAdminMatchReceipt(row:Receipt,slot:Slot,candidate:Ad
   f.day!==slot.scheduled_day||f.fixtureId!==fixture.id||f.competitionId!==fixture.competitionId||
   f.homeClubId!==fixture.homeClubId||f.awayClubId!==fixture.awayClubId||f.sourceHash!==slot.source_hash||
   result.matchKey!==fixture.id||result.homeClubId!==fixture.homeClubId||result.awayClubId!==fixture.awayClubId)return invalid();
- const verified=await buildCandidateMatchReceiptV1(f as Parameters<typeof buildCandidateMatchReceiptV1>[0],result);
+ const verified=await buildCandidateMatchReceiptV1(f as unknown as Parameters<typeof buildCandidateMatchReceiptV1>[0],result);
  if(verified.receiptDigest!==receipt.sourceCandidateDigest||verified.schemaVersion!==receipt.schemaVersion)return invalid();
  const day=await buildLineupDayEvidenceV2({generation:slot.generation,season:slot.season_number,day:slot.scheduled_day,
   calendarHash:payload.calendarHash,dueFixtures:[{fixtureId:fixture.id,matchId:candidate.id}],
@@ -158,6 +158,9 @@ export async function readAdminMatches(db:Database,query:URLSearchParams,reader:
    if(!slot||slot.generation!==world.generation||slot.season_number!==season||
     slot.competition_id!==candidate.competition_id||slot.phase_id!==candidate.phase_id||
     slot.scheduled_day!==candidate.day||slot.round_number!==candidate.round_number||
+    !['calendar','domestic','international'].includes(slot.source_kind)||
+    slot.source_kind==='domestic'&&slot.competition_id.startsWith('int-')||
+    slot.source_kind==='international'&&!slot.competition_id.startsWith('int-')||
     !hex.test(slot.source_hash)||!Number.isSafeInteger(slot.published_at)||slot.published_at<=0||
     await matchIdForSlot({generation:world.generation,season,competitionId:slot.competition_id,phaseId:slot.phase_id,slotId:slot.slot_id})!==slot.match_id)return invalid();
    const proof=[slot.source_kind,slot.source_kind==='international'?slot.competition_id:'',slot.source_hash,slot.published_at].join(':');
