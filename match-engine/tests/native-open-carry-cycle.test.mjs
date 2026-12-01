@@ -1191,7 +1191,7 @@ test('#893 a witnessed Brake uses available closing capacity only after signed s
 });
 
 
-test('#893 an anticipatory Brake blends its side lane and sheds lead before receiving contact',()=>{
+test('#893 an anticipatory Brake preserves side clearance and tapers only receiving lead',()=>{
  for(const dir of [-1,1]){
   const unit={x:-dir,y:0},team=dir===1?'home':'away';
   const configuration=nativeReferenceCarryKinematics('moderate');
@@ -1200,9 +1200,9 @@ test('#893 an anticipatory Brake blends its side lane and sheds lead before rece
   const previous={phase:'moderate',stage:'acquire',witnessTick:7,turnRecovery:true,turnSide:1,turnBearing:unit,brakeAnticipation:true};
   const args={player,ball,velocity,unit,configuration,previous,trackIncomingLane:true,anticipateBrake:true};
   const blend=planExplicitCarryTurnRecovery(args);
-  assert.ok(Math.abs(blend.target.y+dir*.30)<1e-8,'continuous inward lane between .48 and .12');
+  assert.ok(Math.abs(blend.target.y+dir*.48)<1e-8,'retain side clearance until the established receiving threshold');
   const receiving=planExplicitCarryTurnRecovery({...args,player:{...player,x:dir*5.36,y:-dir*.27}});
-  assert.ok(Math.abs(receiving.target.x-dir*(5+.42+2.7*.25*.25))<1e-8,'taper moving lead as receiving geometry aligns');
+  assert.ok(Math.abs(receiving.target.x-dir*(5+.42+2.7*.25*(.65+.35*.25)))<1e-8,'bounded lead reduction only after receiving quarter entry');
   assert.ok(Math.abs(receiving.target.y+dir*.12)<1e-8);
   assert.ok(receiving.requestedSpeedMps<=configuration.maxSpeedMps);
   assert.deepEqual(velocity,{x:dir*2.7,y:0});
