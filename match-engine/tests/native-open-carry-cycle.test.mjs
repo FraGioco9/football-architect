@@ -687,3 +687,18 @@ test('#893 a mirrored turn approaches a rear quarter before another strike',()=>
   assert.ok(Number.isFinite(turn.target.y));
  }
 });
+
+test('#893 pace transitions preserve actual rolling witness without synthesizing a strike',()=>{
+ for(const dir of [-1,1]){
+  const team=dir===1?'home':'away',player={team,x:dir*5,y:0,vx:dir*2,vy:0,facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*5.74,y:0},velocity={x:dir*3,y:0},heading={x:dir,y:0};
+  let previous={phase:'control',stage:'roll',witnessTick:7};
+  for(const phase of ['control','moderate','sprint','moderate','control']){
+   const motion=planNativeOpenCarryMotion({player,ball,velocity,carryIntent:{phase,heading,stop:false},previousCycle:previous});
+   assert.equal(motion.phase,phase);assert.equal(motion.cycle.witnessTick,7);
+   assert.equal(motion.cycle.strikeReady,false);
+   assert.ok(motion.cycle.requestedSpeedMps<=motion.configuration.maxSpeedMps);
+   previous=motion.cycle;
+  }
+ }
+});

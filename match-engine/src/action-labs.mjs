@@ -181,6 +181,46 @@ export function resolveInlineActionLabOptions(id,{archiveMode=false,duelTacklePr
  });
 }
 
+// #893: LAB inputs only. The five 3s stages request pace changes,
+// never schedule a shoe strike, ball impulse, or guaranteed speed.
+export const CARRY_PACE_LAB_STAGES=Object.freeze(['control','moderate','sprint','moderate','control']);
+export function carryPaceLabIntent(side,tick){
+ if(!['home','away'].includes(side)||!Number.isSafeInteger(tick)||tick<0)
+  throw new TypeError('Known Carry LAB side and nonnegative tick required');
+ return validateCarryMovementIntent({phase:CARRY_PACE_LAB_STAGES[Math.min(4,Math.floor(tick/180))],
+  heading:{x:side==='home'?1:-1,y:0},stop:false});
+}
+// Current request, canonical accepted movement and independently measured
+// physical results are different evidence. A missed acquisition is visible
+// as accepted=false, not a fictional phase transition or controlled ball.
+export function observeExplicitCarryMovement({tick,requested,actor,decision,ball,priorActor=null,priorBallVelocity=null,action=null,contactEvents=[]}={}){
+ const intent=validateCarryMovementIntent(requested);
+ if(!intent||!Number.isSafeInteger(tick)||tick<1||!actor?.id||
+    ![actor.x,actor.y,actor.vx,actor.vy,ball?.position?.x,ball?.position?.y,
+     ball?.velocity?.x,ball?.velocity?.y].every(Number.isFinite))
+  throw new TypeError('Same-tick observed Carry movement sample required');
+ const applied=decision?.id===actor.id&&decision.tick===tick&&decision.kind==='carry-ball'&&
+  decision.originalCanonicalMover===true&&decision.readOnly===true&&
+  decision.carryIntent?.phase===intent.phase&&decision.carryIntent.stop===intent.stop&&
+  decision.carryIntent.heading?.x===intent.heading.x&&decision.carryIntent.heading?.y===intent.heading.y&&
+  decision.carryPhase===intent.phase;
+ const playerSpeedMps=Math.hypot(actor.vx,actor.vy),ballSpeedMps=Math.hypot(ball.velocity.x,ball.velocity.y);
+ const priorSpeed=[priorActor?.vx,priorActor?.vy].every(Number.isFinite)?Math.hypot(priorActor.vx,priorActor.vy):null;
+ const priorBallSpeed=[priorBallVelocity?.x,priorBallVelocity?.y].every(Number.isFinite)?Math.hypot(priorBallVelocity.x,priorBallVelocity.y):null;
+ const executed=action?.tick===tick&&action.playerId===actor.id&&action.action==='carry'&&
+  action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true&&action.nativeShoeContactVerified===true;
+ const solver=contactEvents.filter(e=>e.id===actor.id&&e.tick===tick&&e.kind==='carry'&&
+  e.source==='native-solver-contact'&&e.additionalImpulseApplied===false);
+ return Object.freeze({tick,actorId:actor.id,requested:intent,accepted:applied,
+  appliedPhase:applied?decision.carryPhase:null,
+  cycleStage:applied?decision.carryCycle?.stage??null:null,
+  witnessTick:applied?decision.carryCycle?.witnessTick??null:null,
+  playerSpeedMps,ballSpeedMps,gapM:Math.hypot(actor.x-ball.position.x,actor.y-ball.position.y),
+  playerSpeedChangeMps:priorSpeed===null?null:playerSpeedMps-priorSpeed,
+  ballSpeedChangeMps:priorBallSpeed===null?null:ballSpeedMps-priorBallSpeed,
+  appliedCarryAction:executed,executedPhase:executed?action.decisionContext?.nativeCarryTouch?.phaseProposal?.phase??null:null,
+  solverCarryTouches:solver.length,officialPossession:false});
+}
 export function createControlledActionLab(RAPIER,id,{
  shotSide='home',shotLane='open',carrySide='home',controlScene='receive',
  controlSide='home',controlDecisionEnabled=true,
@@ -541,7 +581,7 @@ export function createControlledActionLab(RAPIER,id,{
  let collectiveSolverCarryTouches=0;
  let headerAudit=null,headerCrossAudit=null,aerialControlAudit=null,aerialDuelAudit=null,loftedPassAudit=null,volleyAudit=null,highClaimAudit=null;
  let priorRecordedBallVelocity=null;
- function record(physics,playerFrame){
+ function record(physics,playerFrame,requestedCarry=null,priorActor=null){
   const incomingVelocity=priorRecordedBallVelocity;
   priorRecordedBallVelocity=Object.freeze({...physics.ball.velocity});
   const foot=engine.footContactSnapshot();
@@ -1091,7 +1131,13 @@ export function createControlledActionLab(RAPIER,id,{
   const contactContinuity=continuityObserver.observe({
    physics,playerFrame,foot,decisionEvidence
   });
+  const carryMovementObservation=requestedCarry?observeExplicitCarryMovement({
+   tick:physics.tick,requested:requestedCarry,actor:playerFrame.players.find(p=>p.id===shotSide+'-10'),
+   decision:playerFrame.smallSidedMovementDecisions?.find(d=>d.id===shotSide+'-10'),
+   ball:physics.ball,priorActor,priorBallVelocity:incomingVelocity,action,
+   contactEvents:nativeCarryContactEvents??[]}):null;
   return Object.freeze({
+   ...(carryMovementObservation?{carryMovementObservation}:{}),
    scenarioId:id,shotSide:selectedShotSide,shotLane:selectedShotSide?shotLane:null,
    challengeSide:selectedChallengeSide,
    challengeScene:selectedChallengeSide?challengeScene:null,
@@ -1227,7 +1273,8 @@ export function createControlledActionLab(RAPIER,id,{
   const after=sourceRestart?engine.snapshot():initialAfter;
   if(after.tick!==prior.tick+1||frame.tick!==after.tick)
    throw new Error('Action LAB must preserve real canonical 60Hz ticks');
-  latest=record(after,frame);
+  latest=record(after,frame,requestedCarry,requestedCarry?
+   latest.observedMovementPlayers.find(p=>p.id===shotSide+'-10'):null);
   if(refereeMode&&latest.refereeEvidence.lastEvent?.tick===after.tick&&
      latest.refereeEvidence.lastEvent.restart.ready){
    const ticket=latest.refereeEvidence.lastEvent.restart;

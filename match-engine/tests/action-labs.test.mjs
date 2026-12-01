@@ -10,7 +10,7 @@ import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
 import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {createNativeCarryContactObserver} from '../src/native-carry-contact-events.mjs';
-import {createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
+import {CARRY_PACE_LAB_STAGES,carryPaceLabIntent,observeExplicitCarryMovement,createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
  const createControlledActionLab=(R,id,options={})=>createCurrentActionLab(R,id,{
   ...options,historicalEvidenceBaseline:!['shot-solo','pass-pair','cross-pair','carry-solo','dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].includes(id)
@@ -1239,6 +1239,87 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    }
    assert.ok(turnRequests>0,'direction requests reached native movement');
    console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral}));
+  }finally{lab.dispose();}
+ }
+});
+
+test('#893 Change pace requests five stages without creating a contact or a measured phase',()=>{
+ assert.deepEqual(CARRY_PACE_LAB_STAGES,['control','moderate','sprint','moderate','control']);
+ for(const side of ['home','away']){
+  const dir=side==='home'?1:-1,id=side+'-10';
+  for(let i=0;i<5;i++){
+   for(const tick of [i*180,i*180+179]){
+    const intent=carryPaceLabIntent(side,tick);
+    assert.deepEqual(intent,{phase:CARRY_PACE_LAB_STAGES[i],heading:{x:dir,y:0},stop:false});
+   }
+  }
+  assert.equal(carryPaceLabIntent(side,1200).phase,'control');
+  const requested=carryPaceLabIntent(side,360);
+  const actor={id,x:0,y:0,vx:dir,vy:0};
+  const ball={position:{x:dir*.5,y:0},velocity:{x:dir*2,y:0}};
+  const data={tick:361,requested,actor,ball};
+  const absent=observeExplicitCarryMovement(data);
+  assert.equal(absent.accepted,false);assert.equal(absent.appliedPhase,null);
+  assert.equal(absent.playerSpeedMps,1);assert.equal(absent.ballSpeedMps,2);
+  assert.equal(absent.appliedCarryAction,false);
+  const decision={id,tick:361,kind:'carry-ball',carryIntent:requested,carryPhase:'sprint',
+   originalCanonicalMover:true,readOnly:true,carryCycle:{stage:'roll',witnessTick:330}};
+  const observed=observeExplicitCarryMovement({...data,decision,priorActor:{vx:dir*2,vy:0},priorBallVelocity:{x:dir,y:0}});
+  assert.equal(observed.accepted,true);assert.equal(observed.appliedPhase,'sprint');
+  assert.equal(observed.playerSpeedMps,1,'requested sprint is not measured sprint speed');
+  assert.equal(observed.playerSpeedChangeMps,-1);
+  assert.equal(observed.ballSpeedChangeMps,1);
+  assert.equal(observed.witnessTick,330);assert.equal(observed.executedPhase,null);
+  assert.equal(observed.officialPossession,false);
+  assert.equal(observeExplicitCarryMovement({...data,decision:{...decision,tick:360}}).accepted,false);
+ }
+ assert.throws(()=>carryPaceLabIntent('none',0));
+ assert.throws(()=>carryPaceLabIntent('home',-1));
+});
+
+test('#893 real Change pace five-stage mirrored observations preserve provenance',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away']){
+  const id=shotSide+'-10',opts={shotSide,variantIndex:0,carryRunwayStart:true,...resolveInlineActionLabOptions('carry-solo')};
+  const lab=createCurrentActionLab(R,'carry-solo',opts);
+  try{
+   const stages=CARRY_PACE_LAB_STAGES.map(phase=>({phase,requestedTicks:0,acceptedTicks:0,appliedTouches:0,
+    solverTouches:0,peakPlayerMps:0,peakBallMps:0,peakGapM:0,playerSpeedSum:0,ballSpeedSum:0,
+    peakAccelerationMps2:0,peakDecelerationMps2:0}));
+   let previous=lab.snapshot();
+   for(let i=0;i<900;i++){
+    const intent=carryPaceLabIntent(shotSide,i),stage=stages[Math.floor(i/180)];
+    const frame=lab.step(intent),o=frame.carryMovementObservation;
+    assert.equal(o.tick,i+1);assert.equal(o.actorId,id);assert.deepEqual(o.requested,intent);
+    assert.equal(o.officialPossession,false);
+    const p=frame.observedMovementPlayers.find(x=>x.id===id),q=previous.observedMovementPlayers.find(x=>x.id===id);
+    assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<=8/60+1e-5);
+    assert.equal(o.playerSpeedMps,Math.hypot(p.vx,p.vy));
+    assert.equal(o.ballSpeedMps,Math.hypot(frame.ball.velocity.x,frame.ball.velocity.y));
+    assert.equal(o.gapM,Math.hypot(p.x-frame.ball.position.x,p.y-frame.ball.position.y));
+    stage.requestedTicks++;stage.acceptedTicks+=Number(o.accepted);
+    if(o.accepted)assert.equal(o.appliedPhase,stage.phase);
+    else assert.equal(o.appliedPhase,null);
+    if(o.appliedCarryAction){
+     assert.equal(frame.action.nativeShoeContactVerified,true);
+     assert.equal(frame.nativePairedFootEvidence[id].exclusivePhysicalStart,true);
+     stage.appliedTouches++;
+    }
+    stage.solverTouches+=o.solverCarryTouches;
+    stage.peakPlayerMps=Math.max(stage.peakPlayerMps,o.playerSpeedMps);
+    stage.peakBallMps=Math.max(stage.peakBallMps,o.ballSpeedMps);
+    stage.peakGapM=Math.max(stage.peakGapM,o.gapM);
+    stage.playerSpeedSum+=o.playerSpeedMps;stage.ballSpeedSum+=o.ballSpeedMps;
+    stage.peakAccelerationMps2=Math.max(stage.peakAccelerationMps2,60*Math.max(0,o.playerSpeedChangeMps??0));
+    stage.peakDecelerationMps2=Math.max(stage.peakDecelerationMps2,60*Math.max(0,-(o.playerSpeedChangeMps??0)));
+    previous=frame;
+   }
+   for(const stage of stages){
+    assert.equal(stage.requestedTicks,180);
+    assert.ok(stage.acceptedTicks>=0&&stage.acceptedTicks<=180);
+   }
+   assert.ok(stages.some(s=>s.acceptedTicks>0),'intent reached shared mover');
+   console.log('ME-893 PACE OBSERVATION '+JSON.stringify({shotSide,stages:stages.map(({playerSpeedSum,ballSpeedSum,...stage})=>({...stage,meanPlayerMps:playerSpeedSum/180,meanBallMps:ballSpeedSum/180}))}));
   }finally{lab.dispose();}
  }
 });
