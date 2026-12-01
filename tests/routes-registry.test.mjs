@@ -121,7 +121,7 @@ test('NAV-PERSIST-01 Transfers disposes requests, listeners and observers and ig
  const history={replaceState(_state,_title,url){historyCalls.push(url);location.search=new URL(url,'https://app.example.test').search},
   pushState(_state,_title,url){this.replaceState(_state,_title,url)}};
  const scope={document:doc,window:win,location,history,URLSearchParams,AbortController,Intl,PAGE_SIZE:100,
-  faMarketValue:{label:()=> 'Market value'},baseToArc:n=>n,MAX_BASE_FOR_PUBLIC_ARC:1e6,
+  faMarketValue:{label:()=> 'Market value',PUBLIC_CURRENCY:Object.freeze({symbol:'$CC'})},
   transfersDiscoveryRequest:state=>'/api/players?name='+state.name,
   projectTransfersDiscovery:()=>{throw Error('obsolete response must not be projected')},
   MutationObserver:class{constructor(fn){this.fn=fn;this.disconnected=false;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},

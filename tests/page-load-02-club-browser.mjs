@@ -26,7 +26,7 @@ try{
    await page.goto(origin+'/clubs/it/1/overview',{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>document.documentElement.dataset.clubReady==='true');
    assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.app-main')).paddingTop),
-    '8px','Club page top padding remains 8px after hydration at '+width+'px');
+    '18px','Club page shares the 18px top padding after hydration at '+width+'px');
    await page.waitForFunction(()=>document.querySelector('.club-header [data-club-crest] .app-club-crest-image')?.complete);
    await page.evaluate(()=>{
     window.pageLoad02Crest=document.querySelector('.club-header [data-club-crest] .app-club-crest-image');
@@ -92,7 +92,7 @@ try{
    await page.waitForFunction(()=>document.documentElement.dataset.clubShellReady==='true');
    if(view==='roster')assert.equal(new URL(page.url()).search,rosterQuery,'first paint preserves Stats/Attributes deep links');
    assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.app-main')).paddingTop),
-    '8px','Club page top padding is 8px at first paint for '+view+' '+width+'px');
+    '18px','Club page shares the 18px top padding at first paint for '+view+' '+width+'px');
    const identity=manifest.clubs.find(c=>c.countryId===country.toUpperCase()&&c.clubId===id);
    assert.ok(identity);
    const pending=await page.evaluate(()=>({

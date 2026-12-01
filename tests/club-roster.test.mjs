@@ -246,29 +246,38 @@ test('CLUB-ROSTER-01 clicking the already active main tab is inert without a Ros
  const js=read('assets/club-page.js');
  const match=js.match(/tabs\.addEventListener\('click',([\s\S]*?\n     \})\);/);
  assert.ok(match,'the live primary-tab click handler must be present');
- const counters={navigation:0,paint:0,history:0,overview:0,roster:0,routeChange:0};
- const selected={base:'/clubs/it/1',view:'roster'};
+ const select=js.match(/  const selectClubTab=\(nextUrl,next\)=>\{[\s\S]*?\n  \};/);
+ assert.ok(select,'the real local tab selection function must be present');
+ const counters={navigation:0,paint:0,history:0,overview:0,profile:0,roster:0,routeChange:0,focus:0};
  const snapshot={source:'ready',count:1,players:[{id:1}]};
- const model={route:path=>({base:'/clubs/it/1',view:path.split('/').at(-1)})};
+ const model={route:path=>({base:path.split('/').slice(0,4).join('/'),view:path.split('/').at(-1)})};
  const history={pushState:()=>counters.navigation++};
+ const location={origin:'https://example.test'};
+ const host={querySelector:()=>({focus(){counters.focus++}})};
  const makeHandler=new Function(
-  'model','selected','history','paint','refreshClubHistory','refreshClubOverview','refreshClubRoster','snapshot','window',
-  'let rosterSnapshot=snapshot; const tabs={querySelector:()=>({focus(){}})}; const handler='+match[1]+'; return {handler,getSnapshot:()=>rosterSnapshot};'
+  'model','history','location','host','paint','refreshClubHistory','refreshClubOverview','loadOverviewProfile','refreshClubRoster','snapshot','window',
+  'let selected={base:"/clubs/it/1",view:"roster"},rosterSnapshot=snapshot; '+select[0]+'; const handler='+match[1]+'; return {handler,getSnapshot:()=>rosterSnapshot};'
  );
- const {handler,getSnapshot}=makeHandler(model,selected,history,
-  ()=>counters.paint++,()=>counters.history++,()=>counters.overview++,()=>counters.roster++,snapshot,
+ const {handler,getSnapshot}=makeHandler(model,history,location,host,
+  ()=>counters.paint++,()=>counters.history++,()=>counters.overview++,()=>counters.profile++,()=>counters.roster++,snapshot,
   {dispatchEvent(event){assert.equal(event.type,'fa:club-route-change');counters.routeChange++;}});
- const click=(view)=>{
+ const click=(view,{origin=location.origin,target='',download=false,ctrlKey=false,base='/clubs/it/1'}={})=>{
   let prevented=false;
-  handler({target:{closest:()=>({href:'https://example.test/clubs/it/1/'+view})},
-   button:0,defaultPrevented:false,preventDefault(){prevented=true}});
+  handler({target:{closest:()=>({href:origin+base+'/'+view,target,hasAttribute:name=>name==='download'&&download})},
+   button:0,ctrlKey,defaultPrevented:false,preventDefault(){prevented=true}});
   return prevented;
  };
  assert.equal(click('roster'),true,'the active link must not trigger native navigation');
- assert.deepEqual(counters,{navigation:0,paint:0,history:0,overview:0,roster:0,routeChange:0});
+ assert.deepEqual(counters,{navigation:0,paint:0,history:0,overview:0,profile:0,roster:0,routeChange:0,focus:0});
  assert.equal(getSnapshot(),snapshot,'loaded players must remain untouched');
+ for(const options of [{origin:'https://external.test'},{target:'_blank'},{download:true},{ctrlKey:true},{base:'/clubs/it/2'}]){
+  assert.equal(click('overview',options),false,'modified, foreign and cross-club links remain native');
+ }
+ assert.deepEqual(counters,{navigation:0,paint:0,history:0,overview:0,profile:0,roster:0,routeChange:0,focus:0});
  assert.equal(click('history'),true,'switching to a different view still uses client navigation');
- assert.deepEqual(counters,{navigation:1,paint:1,history:1,overview:1,roster:1,routeChange:1});
+ assert.deepEqual(counters,{navigation:1,paint:1,history:1,overview:1,profile:1,roster:1,routeChange:1,focus:1});
+ assert.equal(click('overview'),true,'Overview uses the same mounted controller');
+ assert.deepEqual(counters,{navigation:2,paint:2,history:2,overview:2,profile:2,roster:2,routeChange:2,focus:2});
 });
 
 test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or completed read',async()=>{
