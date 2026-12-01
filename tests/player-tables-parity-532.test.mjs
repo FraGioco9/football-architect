@@ -41,7 +41,8 @@ test('#532 Club Roster Info follows public Positions-before-Age while preserving
   assert.match(attrsHtml,/data-club-roster-sort="positions"/);
  }
  const shell=read('clubs/_shared/index.html'),gen=read('tools/generate-club-pages.mjs');
- for(const src of [shell,gen]){
+ assert.match(gen,/bootstrapClubFirstPaint\.toString\(\)/);
+ for(const src of [shell,read('assets/club-first-paint.mjs')]){
   assert.match(src,/else if\(index===2\)col\.className='app-players-view-third-column'/);
   assert.match(src,/\['nationality','name','positions','age','height','foot','market_value_arc'\]/);
  }

@@ -789,7 +789,11 @@ test('CLUB-FIXTURES: parser-time controls and region label are localized without
  const {default:ui}=await import('../assets/club-fixtures.js');
  assert.doesNotMatch(ui.render(),/club-fixtures-notice|Loading fixtures/);
  assert.match(ui.render(),/data-club-fixture-text="next"/);
- assert.match(read('tools/generate-club-pages.mjs'),/fixtures\.setAttribute\('aria-label',fixtureLabels\.competition\)/);
+ const generator=read('tools/generate-club-pages.mjs');
+ assert.match(generator,/bootstrapClubFirstPaint\.toString\(\)/);
+ for(const source of [read('assets/club-first-paint.mjs'),read('clubs/_shared/index.html')]){
+  assert.match(source,/fixtures\.setAttribute\('aria-label',fixtureLabels\.competition\)/);
+ }
 });
 
 test('CLUB-FIXTURES: unknown canonical season shows its label without a selector skeleton',async()=>{

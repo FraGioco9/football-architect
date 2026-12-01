@@ -577,8 +577,11 @@ async function installBrowserPilot(win,doc){
     navigationPhase='commit:shell-route';
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]',[clubFamily]:'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[persistentFamily(displayed)]);
-    if(!selected)throw Error('Missing active navigation link');
+    // Club details are not the Clubs directory. The role painter below owns
+    // exact managed-club Roster selection, including local tab traversal.
+    const family=persistentFamily(displayed);
+    const selected=family===clubFamily?null:doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[family]);
+    if(!selected&&family!==clubFamily)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);
       if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');

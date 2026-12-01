@@ -151,8 +151,20 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
       '; '+JSON.stringify({engine,authorized,fallbackEvidence,documentRequests,errors}));
     assert.deepEqual(fallbackEvidence,[],'No native fallback during supported route navigation');
     assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/clubs/it/1/overview':'[data-nav01-clubs]','/clubs/it/1/roster':'[data-nav01-clubs]','/clubs/it/2/history':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
-    assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
+    if(path.startsWith('/clubs/')){
+      const selection=await page.evaluate(path=>{
+        const managed=window.faNavigationPreview?.current?.()?.club?.path;
+        const expected=managed&&path===managed+'/roster'?['roster']:[];
+        const actual=[...document.querySelectorAll('#shell-sidebar .fa-shell-link[aria-current="page"]')].map(el=>el.dataset.shellItem||el.id||'directory');
+        const clubs=document.querySelector('[data-nav01-clubs]');
+        return {expected,actual,clubsActive:clubs.classList.contains('is-active')||clubs.hasAttribute('aria-current')};
+      },path);
+      assert.deepEqual(selection.actual,selection.expected,'exact managed Roster selection '+path);
+      assert.equal(selection.clubsActive,false,'Club detail does not select Clubs directory '+path);
+    }else{
+      assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
+    }
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
    };
