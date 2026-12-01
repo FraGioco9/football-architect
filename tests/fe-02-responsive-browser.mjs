@@ -20,13 +20,13 @@ const profiles=[
 ];
 const checks=[];
 // A managed crest must fit the existing shell, without changing its height.
-async function verifyTopbarCrest(page,expectedSize,baselineHeight){
+async function verifyTopbarCrest(page,expectedSize,baselineHeight,expectedFontSize){
  const geometry=await page.locator('[data-shell-context] a').evaluate(link=>{
   const crest=link.querySelector('img,.shell-club-crest-fallback'),bar=link.closest('.fa-shell-topbar');
   const c=crest.getBoundingClientRect(),b=bar.getBoundingClientRect(),style=getComputedStyle(bar);
-  return {width:c.width,height:c.height,barHeight:b.height,inside:c.top>=b.top+parseFloat(style.paddingTop)-1&&c.bottom<=b.bottom-parseFloat(style.paddingBottom)-parseFloat(style.borderBottomWidth)+1,fit:crest.tagName!=='IMG'||getComputedStyle(crest).objectFit==='contain'};
+  return {fontSize:getComputedStyle(link.querySelector('strong')).fontSize,width:c.width,height:c.height,barHeight:b.height,inside:c.top>=b.top+parseFloat(style.paddingTop)-1&&c.bottom<=b.bottom-parseFloat(style.paddingBottom)-parseFloat(style.borderBottomWidth)+1,fit:crest.tagName!=='IMG'||getComputedStyle(crest).objectFit==='contain'};
  });
- assert.deepEqual(geometry,{width:expectedSize,height:expectedSize,barHeight:baselineHeight,inside:true,fit:true});
+ assert.deepEqual(geometry,{fontSize:expectedFontSize+'px',width:expectedSize,height:expectedSize,barHeight:baselineHeight,inside:true,fit:true});
 }
 async function visit(profile,path,verify){
  const context=await browser.newContext({
@@ -102,7 +102,7 @@ try{
    assert.equal(await page.locator('[data-dev-dropdown=navigation-team]').isVisible(),measured.colors);
    assert.equal(await page.locator('[data-shell-context]').textContent(),measured.colors?'Subalpina Torino':'',mode+' club context only');
    assert.equal(await page.locator('[data-shell-context] a').count(),measured.colors?1:0);
-   if(measured.colors)await verifyTopbarCrest(page,36,baselineHeight);
+   if(measured.colors)await verifyTopbarCrest(page,36,baselineHeight,12);
    const account=page.locator('#app-nav-profile');
    if(mode==='Guest'){assert.equal(await account.getAttribute('data-shell-identity'),'signin');assert.equal(await account.locator('svg circle').count(),0);assert.equal(await account.locator('svg').getAttribute('viewBox'),'0 0 24 24');assert.equal(await account.locator('svg').getAttribute('width'),'18');assert.equal(await account.locator('svg').getAttribute('height'),'18');assert.equal(await account.locator('svg path').getAttribute('d'),"M9 5.5V4.5A2 2 0 0 1 11 2.5H20M9 16.5V17.5A2 2 0 0 0 11 19.5H14M14 5.6Q14 4.7 14.9 4.4L19.6 2.7Q21.5 2 21.5 4V18.5Q21.5 19.5 20.6 19.8L15.6 21.5Q14 22 14 20.3Z M2.5 11H10.5M7.2 7.7 10.5 11 7.2 14.3");assert.equal(await account.locator('svg path').getAttribute('stroke-width'),'1.8');assert.equal(await account.locator('svg path').getAttribute('stroke'),'currentColor')}
    else if(mode!=='Default'){const mail=page.locator('[data-shell-item=inbox] svg');assert.equal(await mail.getAttribute('width'),'18');assert.equal(await mail.getAttribute('height'),'18');assert.equal(await mail.getAttribute('stroke-width'),'1.8');assert.equal(await mail.locator('rect').getAttribute('rx'),'2');assert.equal(await mail.locator('path').getAttribute('d'),'m3.7 6.3 7 6a2 2 0 0 0 2.6 0l7-6');assert.equal(await account.getAttribute('data-shell-identity'),'account');assert.equal(await account.locator('svg circle').count(),2);assert.equal(await account.locator('svg circle').first().getAttribute('r'),'9.5');assert.equal(await account.locator('svg path').getAttribute('d'),'M5.7 18.8a6.5 6.5 0 0 1 12.6 0');assert.equal(await account.locator('svg').getAttribute('stroke-width'),'1.8')}
@@ -193,7 +193,7 @@ try{
   const accountBefore=await page.locator('#app-nav-profile').boundingBox();
   const baselineHeight=(await page.locator('.fa-shell-topbar').boundingBox()).height;
   await choose('President');
-  await verifyTopbarCrest(page,42,baselineHeight);
+  await verifyTopbarCrest(page,42,baselineHeight,16);
   assert.deepEqual(await page.locator('.fa-shell-search').boundingBox(),geometryBefore);
   assert.deepEqual(await page.locator('#app-nav-profile').boundingBox(),accountBefore);
   assert.equal(await distinct.isVisible(),true);
