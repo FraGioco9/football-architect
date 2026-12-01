@@ -1262,6 +1262,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
   try{
    let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
    const origin=prior.ball.position,contactDiagnostic=carryContactDiagnostic();
+   const turnSamples=[],turnStages=[{ticks:0,appliedTouches:0,peakGapM:0},{ticks:0,appliedTouches:0,peakGapM:0}];
    for(let i=0;i<420;i++){
     const intent=carryTurnLabIntent(shotSide,i),heading=intent.heading;
     const f=lab.step(intent),p=f.observedMovementPlayers.find(p=>p.id===id);
@@ -1269,7 +1270,24 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     assert.ok([p.x,p.y,p.vx,p.vy,p.facingRad,f.ball.position.x,f.ball.position.y].every(Number.isFinite));
     assert.ok(Math.hypot(p.x-before.x,p.y-before.y)<=8/60+1e-5,'no player teleport');
     const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
-    if(i>=120)observeCarryContactDiagnostic(contactDiagnostic,f,prior,p,before,intent);
+    if(i>=120){
+     observeCarryContactDiagnostic(contactDiagnostic,f,prior,p,before,intent);
+     const stage=turnStages[i<300?0:1],dx=f.ball.position.x-p.x,dy=f.ball.position.y-p.y;
+     stage.ticks++;stage.peakGapM=Math.max(stage.peakGapM,Math.hypot(dx,dy));
+     if(f.carryMovementObservation.appliedCarryAction)stage.appliedTouches++;
+     if(i===120||i===300||i%30===29||f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart){
+      const c=d?.carryCycle;
+      turnSamples.push({tick:f.physicsTick,heading,player:{x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad},
+       ball:{position:f.ball.position,velocity:f.ball.velocity},kind:d?.kind??null,
+       target:d?.target??null,cycleStage:c?.stage??null,witnessTick:c?.witnessTick??null,
+       turnSide:c?.turnSide??null,turnRecovery:c?.turnRecovery===true,strikeReady:c?.strikeReady===true,
+       aheadM:dx*heading.x+dy*heading.y,lateralM:-dx*heading.y+dy*heading.x,
+       bodyAlignment:Math.cos(p.facingRad)*heading.x+Math.sin(p.facingRad)*heading.y,
+       exclusiveStart:f.nativePairedFootEvidence?.[id]?.exclusiveFootPosition??null,
+       applied:f.carryMovementObservation.appliedCarryAction,
+       rejection:f.physicalRejectionAudit?.noActionReason??null});
+     }
+    }
     if(i>=120&&d?.carryIntent){turnRequests++;assert.deepEqual(d.carryIntent.heading,heading);}
     if(d?.carryCycle?.turnRecovery){recoveryTicks++;assert.equal(d.carryCycle.strikeReady,false);}
     const action=f.action?.tick===f.physicsTick?f.action:null;
@@ -1286,7 +1304,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    }
    assert.ok(turnRequests>0,'direction requests reached native movement');
    assert.equal(contactDiagnostic.samples,300);
-   console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic}));
+   assert.deepEqual(turnStages.map(s=>s.ticks),[180,120]);
+   console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
   }finally{lab.dispose();}
  }
 });
@@ -1370,11 +1389,24 @@ test('#893 real Change pace five-stage mirrored observations preserve provenance
     stage.peakDecelerationMps2=Math.max(stage.peakDecelerationMps2,60*Math.max(0,-(o.playerSpeedChangeMps??0)));
     previous=frame;
    }
+   // Lock the measured five-stage solo baseline, not a demanded speed.
+   // Inertia across stage boundaries is retained; no speed reset or
+   // prescribed touch count/timing is required.
    for(const stage of stages){
     assert.equal(stage.requestedTicks,180);
-    assert.ok(stage.acceptedTicks>=0&&stage.acceptedTicks<=180);
+    assert.equal(stage.acceptedTicks,180,'same explicit request stays active throughout the stage');
+    assert.ok(stage.appliedTouches>0,'every stage needs a real authorized shoe impulse');
+    const config=nativeReferenceCarryKinematics(stage.phase);
+    assert.ok(stage.peakAccelerationMps2<=config.accelerationMps2+1e-6);
+    assert.ok(stage.peakDecelerationMps2<=config.brakingMps2+1e-6);
+    assert.ok(stage.peakGapM<=1.35,'within the observed recovery envelope, not proof of possession');
    }
-   assert.ok(stages.some(s=>s.acceptedTicks>0),'intent reached shared mover');
+   for(const key of ['playerSpeedSum','ballSpeedSum']){
+    assert.ok(stages[0][key]<stages[1][key]&&stages[1][key]<stages[2][key],
+     'actual average speed rises during acceleration stages');
+    assert.ok(stages[2][key]>stages[3][key]&&stages[3][key]>stages[4][key],
+     'actual average speed falls during deceleration stages');
+   }
    console.log('ME-893 PACE OBSERVATION '+JSON.stringify({shotSide,stages:stages.map(({playerSpeedSum,ballSpeedSum,...stage})=>({...stage,meanPlayerMps:playerSpeedSum/180,meanBallMps:ballSpeedSum/180}))}));
   }finally{lab.dispose();}
  }
@@ -1429,6 +1461,14 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
      if(o.appliedCarryAction&&frame.action.decisionContext?.nativeCarryTouch?.carryIntent?.stop===true){
       assert.equal(frame.action.nativeShoeContactVerified,true);
       assert.equal(frame.nativePairedFootEvidence[id].exclusivePhysicalStart,true);
+      const sample=frame.physicalRejectionAudit?.carryBrakeContactEvidence;
+      assert.ok(sample,'original post-solver/pre-impulse physical sample required');
+      assert.equal(sample.reason,null);
+      assert.equal(sample.playerId,id);
+      const speedBefore=Math.hypot(sample.ballVelocity.x,sample.ballVelocity.y);
+      assert.ok(o.ballSpeedMps<speedBefore,'real braking action reduces measured ball speed');
+      assert.ok(frame.ball.velocity.x*sample.ballVelocity.x+frame.ball.velocity.y*sample.ballVelocity.y>=-1e-7,
+       'braking action does not reverse the real rolling ball');
       brakeImpulses++;
      }
      // Diagnostic only: a runner at rest is not proof of ball retention.
@@ -1450,6 +1490,14 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
     escapeTicks,recoveryTicks,peakRunPlayerMps,peakRunBallMps,peakStopGapM,peakPlayerDecelerationMps2,
     longestJointRestTicks,runnerOnlyRestTicks,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
     final:{playerMps:final.playerSpeedMps,ballMps:final.ballSpeedMps,gapM:final.gapM}}));
+   // Regression envelope from the real HOME/AWAY successful replay.
+   // A stationary runner alone is insufficient; require the independent
+   // physical braking action and a sustained joint rest within reach.
+   assert.ok(brakeImpulses>0,'at least one verified physical braking impulse');
+   assert.ok(final.playerSpeedMps<=.12&&final.ballSpeedMps<=.12);
+   assert.ok(final.gapM<=.85,'stationary ball remains physically reachable');
+   assert.ok(jointRestTicks>=30,'at least half a second of continuous joint rest at the end');
+   assert.ok(peakPlayerDecelerationMps2<=nativeReferenceCarryKinematics('moderate').brakingMps2+1e-6);
   }finally{lab.dispose();}
  }
 });
