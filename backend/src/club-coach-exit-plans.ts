@@ -7,10 +7,10 @@ import type {Database,Statement} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {readClubAuthority,clubSessionGuard,type ClubSessionIdentity} from './club-role-authority.ts';
 import {authorizeCoachExit,type CoachExit} from './club-coach-exit-policy.ts';
-import {coachResignationPenalty} from './club-coach-settlement-policy.ts';
-type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;annual_salary_base:number;start_season:number;start_day:number;end_season:number;signed_at:number};
+import {prepareTerminationEvidence,prepareTerminationPosting} from './club-coach-termination-plans.ts';
+type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;annual_salary_base:number;start_season:number;start_day:number;first_payday_tick:number;end_season:number;signed_at:number};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const fields='id,club_key,coach_id,generation,version,annual_salary_base,start_season,start_day,end_season,signed_at';
+const fields='id,club_key,coach_id,generation,version,annual_salary_base,start_season,start_day,first_payday_tick,end_season,signed_at';
 const keys=fields.split(',') as (keyof Term)[];
 const stale=()=>new ApiError(409,'stale_coach_contract');
 export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,input:{contractId:string;expectedVersion:number;action:CoachExit;requestKey:string;confirmed:boolean},now:number){
@@ -42,14 +42,20 @@ export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,i
    AND COALESCE((SELECT version FROM club_license_state WHERE club_key=?),0)=?
    AND (SELECT account_id FROM club_license_state WHERE club_key=?) IS ?`,[actor,term.club_key,row.license_version??0,term.club_key,row.license_account]));
  }
+ const evidence=await prepareTerminationEvidence(db,world,term);
+ guards.push(...evidence.guards);
+ const amountBase=input.action==='resigned'?evidence.amounts.resignationBase:input.action==='dismissed'?evidence.amounts.dismissalBase:0;
+ const settlement=policy.requiresSettlement?await prepareTerminationPosting(db,world,term,eventId,input.action==='resigned'?'resignation':'dismissal',amountBase,now):null;
+ if(settlement)guards.push(...settlement.guards);
  const effects=[
-  db.prepare('UPDATE club_coach_contracts SET version=version+1,closed_at=?,close_reason=? WHERE id=? AND version=? AND closed_at IS NULL').bind(now,policy.reason,term.id,term.version),
   db.prepare(`INSERT INTO club_coach_events
    (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
-   VALUES(?,?,?,?,?,NULL,?,?,?,?,?,?,?)`).bind(eventId,eventId,hash,term.club_key,term.id,actor,input.action,world.generation,world.seasonNumber,world.day,now,JSON.stringify({contractVersion:term.version}))
+   VALUES(?,?,?,?,?,NULL,?,?,?,?,?,?,?)`).bind(eventId,eventId,hash,term.club_key,term.id,actor,input.action,world.generation,world.seasonNumber,world.day,now,JSON.stringify({contractVersion:term.version,amountBase,nextUnsettledTick:evidence.amounts.nextUnsettledTick})),
+  ...(settlement?.receiptEffects??[]),
+  db.prepare('UPDATE club_coach_contracts SET version=version+1,closed_at=?,close_reason=? WHERE id=? AND version=? AND closed_at IS NULL').bind(now,policy.reason,term.id,term.version)
  ];
  return {replay:false,eventId,world,term,guards,effects,requiresSettlement:policy.requiresSettlement,
-  resignationPenaltyBase:input.action==='resigned'?coachResignationPenalty(term.annual_salary_base):null,
-  requiresDismissalCalculation:input.action==='dismissed',requiresCustodyFulfillment:input.action==='license_acquired',
+  resignationPenaltyBase:input.action==='resigned'?amountBase:null,
+  dismissalBase:input.action==='dismissed'?amountBase:null,posting:settlement?.posting??null,requiresCustodyFulfillment:input.action==='license_acquired',
   expectedLicenseVersion:row.license_version??0,expectedLicenseAccount:row.license_account} as const;
 }

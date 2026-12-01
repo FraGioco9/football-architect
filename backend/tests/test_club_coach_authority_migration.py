@@ -134,5 +134,23 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("UPDATE club_coach_contracts SET end_season=3,version=3")
 
+    def test_financial_close_requires_exact_receipt(self):
+        self.appoint()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE club_coach_contracts SET version=2,closed_at=103,close_reason='dismissed'")
+        self.db.execute("""INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('exit','exit',?,'IT-1',?,'president','dismissed',?,0,0,103,?)""",
+          ('a'*64,TERM,GEN,'{"contractVersion":1,"amountBase":200,"nextUnsettledTick":28}'))
+        self.db.execute("INSERT INTO economic_transactions VALUES('tx','COACH_DISMISSAL','receipt',?,0,0,103,?,NULL)",(GEN,'[{"accountId":"club:IT-1","amountArc":-200},{"accountId":"user:coach","amountArc":200}]'))
+        receipt = """INSERT INTO club_coach_settlements
+          (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,transaction_id,occurred_at)
+          VALUES('receipt',?,'exit','dismissal',?,0,0,?,200,'tx',103)"""
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(receipt,(TERM,GEN,'other'))
+        self.db.execute(receipt,(TERM,GEN,'coach'))
+        self.assertEqual(self.db.execute("SELECT id FROM club_coach_verified_terminations").fetchall(),[('receipt',)])
+        self.db.execute("UPDATE club_coach_contracts SET version=2,closed_at=103,close_reason='dismissed'")
+
 if __name__ == '__main__':
     unittest.main()

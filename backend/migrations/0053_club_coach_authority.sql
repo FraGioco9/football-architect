@@ -290,3 +290,54 @@ WHEN NEW.close_reason='expired' AND NOT EXISTS(
  AND e.generation=OLD.generation AND e.season=OLD.end_season AND e.day=56
  AND e.occurred_at=NEW.closed_at AND json_extract(e.payload_json,'$.previousVersion')=OLD.version)
 BEGIN SELECT RAISE(ABORT,'missing coach expiry evidence'); END;
+
+-- #855: a termination receipt identifies the actual destination. For a
+-- resignation it is the club ledger treasury ID, not a fictitious account.
+CREATE VIEW club_coach_verified_terminations AS
+ SELECT r.id,r.contract_id,r.event_id,r.transaction_id
+ FROM club_coach_settlements r JOIN club_coach_events e ON e.id=r.event_id
+ JOIN club_coach_contracts c ON c.id=r.contract_id
+ WHERE r.kind IN ('resignation','dismissal') AND e.contract_id=c.id AND e.club_key=c.club_key
+ AND e.generation=r.generation AND c.generation=r.generation AND e.season=r.season AND e.day=r.day
+ AND e.occurred_at=r.occurred_at AND json_type(e.payload_json,'$.amountBase')='integer'
+ AND json_extract(e.payload_json,'$.amountBase')=r.amount_base
+ AND ((r.kind='resignation' AND e.kind='resigned' AND r.recipient_account_id='club:'||c.club_key
+  AND r.amount_base=c.annual_salary_base/2)
+ OR (r.kind='dismissal' AND e.kind IN ('dismissed','replaced') AND r.recipient_account_id=c.coach_id))
+ AND ((r.amount_base=0 AND r.transaction_id IS NULL) OR EXISTS(
+  SELECT 1 FROM economic_transactions t WHERE t.id=r.transaction_id
+  AND t.purpose=CASE r.kind WHEN 'resignation' THEN 'COACH_RESIGNATION' ELSE 'COACH_DISMISSAL' END
+  AND t.source_id=r.id AND t.generation=r.generation AND t.season=r.season AND t.day=r.day AND t.occurred_at=r.occurred_at
+  AND json_array_length(t.lines_json)=2
+  AND EXISTS(SELECT 1 FROM json_each(t.lines_json) j
+   WHERE json_extract(j.value,'$.accountId')=CASE r.kind WHEN 'resignation' THEN 'user:'||c.coach_id ELSE 'club:'||c.club_key END
+   AND COALESCE(json_extract(j.value,'$.amountCc'),json_extract(j.value,'$.amountArc'))=-r.amount_base)
+  AND EXISTS(SELECT 1 FROM json_each(t.lines_json) j
+   WHERE json_extract(j.value,'$.accountId')=CASE r.kind WHEN 'resignation' THEN 'club:'||c.club_key ELSE 'user:'||c.coach_id END
+   AND COALESCE(json_extract(j.value,'$.amountCc'),json_extract(j.value,'$.amountArc'))=r.amount_base)
+  AND NOT EXISTS(SELECT 1 FROM economic_transactions v WHERE v.reversal_of=t.id)
+ ));
+CREATE TRIGGER club_coach_termination_receipt_guard AFTER INSERT ON club_coach_settlements
+WHEN NEW.kind IN ('resignation','dismissal')
+BEGIN
+ SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM club_coach_verified_terminations WHERE id=NEW.id)
+ OR NOT EXISTS(SELECT 1 FROM club_coach_contracts c JOIN club_coach_events e ON e.id=NEW.event_id
+ WHERE c.id=NEW.contract_id AND c.closed_at IS NULL
+ AND json_extract(e.payload_json,'$.contractVersion')=c.version
+ AND json_type(e.payload_json,'$.nextUnsettledTick')='integer'
+ AND json_extract(e.payload_json,'$.nextUnsettledTick')=
+ c.first_payday_tick+28*(SELECT COUNT(*) FROM club_coach_verified_paydays p WHERE p.contract_id=c.id AND p.generation=c.generation)
+ AND NOT EXISTS(SELECT 1 FROM club_coach_events s WHERE s.contract_id=c.id AND s.kind='payday_sealed'
+  AND NOT EXISTS(SELECT 1 FROM club_coach_verified_paydays v WHERE v.event_id=s.id))
+ AND (NEW.kind='resignation' OR NEW.amount_base=
+  (CASE WHEN json_extract(e.payload_json,'$.nextUnsettledTick')>c.end_season*56 THEN 0
+   ELSE (c.end_season-((json_extract(e.payload_json,'$.nextUnsettledTick')-1)/56+1))*c.annual_salary_base+
+    CASE WHEN json_extract(e.payload_json,'$.nextUnsettledTick')%56=0 THEN c.annual_salary_base-c.annual_salary_base/2 ELSE c.annual_salary_base END END)))
+ THEN RAISE(ABORT,'invalid coach termination receipt') END;
+END;
+CREATE TRIGGER club_coach_financial_close_guard BEFORE UPDATE ON club_coach_contracts
+WHEN NEW.close_reason IN ('resigned','dismissed','replaced') AND NOT EXISTS(
+ SELECT 1 FROM club_coach_verified_terminations v JOIN club_coach_events e ON e.id=v.event_id
+ WHERE v.contract_id=OLD.id AND e.kind=NEW.close_reason AND e.occurred_at=NEW.closed_at
+ AND json_extract(e.payload_json,'$.contractVersion')=OLD.version)
+BEGIN SELECT RAISE(ABORT,'missing coach termination settlement'); END;
