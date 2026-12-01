@@ -896,7 +896,7 @@ test('PERF-API-657 club identity-only projection matches canonical data and rend
 test('PERF-API-657 preserves full Overview and native navigation from a lightweight Club tab',()=>{
  const source=read('assets/club-page.js');
  assert.match(source,/const identityOnly=selected\.view!=='overview'/);
- assert.match(source,/fetch\(manifestPath,\{credentials:'same-origin',cache:'force-cache'\}\)/);
+ assert.match(source,/fetch\(manifestPath,\{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal\}\)/);
  assert.match(source,/if\(typeof identityOnly!=='undefined'&&identityOnly&&next\.view==='overview'\)return;/);
  assert.match(source,/if\(identityOnly&&next\.view==='overview'\)\{\s*location\.replace\(location\.href\)/);
 });
@@ -931,4 +931,37 @@ test('PERF-API-657 Overview never reads worldwide biographies or dynamic D1 to p
  assert.match(source,/const profilePath=identityOnly\?null:'\/clubs\/_profiles\/'/);
  assert.doesNotMatch(source,/fetch\('\/clubs\/_shared\/manifest\.json'/);
  assert.match(source,/profile\.clubKey!==clubKey/);
+});
+
+
+test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fences a changed club',async()=>{
+ const source=readFileSync(new URL('../assets/club-page.js',import.meta.url),'utf8'),requests=[],jsonReads=[];
+ const location={pathname:'/clubs/it/1/overview',search:'',hash:'',href:'https://app.example.test/clubs/it/1/overview'};
+ const model={route(path){const p=path.split('/');return p.length===5&&p[1]==='clubs'?{base:p.slice(0,4).join('/'),countryId:p[2].toUpperCase(),clubId:Number(p[3]),view:p[4]}:null}};
+ const document={documentElement:{dataset:{},lang:'en'},title:'Original',getElementById:()=>null};
+ const window={faClubModel:model};
+ vmRunInNewContext(source,{window,document,location,URL,URLSearchParams,AbortController,
+  history:{replaceState(){throw Error('unexpected history write')}},
+  fetch:(path,opts)=>new Promise(resolve=>requests.push({path,opts,resolve})),console});
+ const host={},dispose=window.faMountClubDetail(host);
+ assert.equal(typeof dispose,'function');assert.equal(window.faMountClubDetail(host),dispose);
+ assert.equal(requests.length,2);
+ assert.equal(requests[0].path,'/clubs/_shared/identity.json');
+ assert.equal(requests[1].path,'/clubs/_profiles/IT-1.json');
+ assert.equal(requests[0].opts.signal,requests[1].opts.signal);
+ assert.equal(requests[0].opts.signal.aborted,false);
+ location.pathname='/clubs/it/2/overview';document.title='Destination';
+ const reply=path=>({ok:true,json:async()=>{jsonReads.push(path);throw Error('stale payload must never be parsed')}});
+ for(const req of requests.slice())req.resolve(reply(req.path));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');assert.equal(window.faClubCrests,undefined);
+ dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);
+ const next=window.faMountClubDetail({});
+ assert.equal(requests.length,4);assert.equal(requests[3].path,'/clubs/_profiles/IT-2.json');
+ assert.equal(requests[2].opts.signal.aborted,false);
+ next();assert.equal(requests[2].opts.signal.aborted,true);assert.equal(requests[3].opts.signal.aborted,true);
+ for(const req of requests.slice(2))req.resolve(reply(req.path));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');
+ location.pathname='/dashboard';assert.equal(window.faMountClubDetail({}),null);
 });

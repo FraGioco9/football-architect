@@ -364,3 +364,30 @@ The touch regression still requires the exact round-8 rows; wait for genuine
 interactive readiness and hit ownership, and report control state on timeout.
 The original timeout did not record those states, so sole root cause is not
 proven. Fresh browser certification required; no retry or weakened result.
+
+## Club Detail preparation: Fixtures controller
+
+The Club Fixtures controller now owns an explicit page lifetime, exact club
+base fence, World subscription unsubscribe, public cache cancellation, pending
+catalogue fetch signal, menu document listeners, and tooltip/hover cleanup.
+Leaving a view in the same club remains supported; a different club or route
+cannot publish stale rows. Native initial mounting and DEV source authority
+are unchanged. This is a separate candidate until the Player Detail head is
+certified and the parent Club controller can own the returned disposer.
+
+## Club Detail parent lifetime candidate
+
+Explicit synchronous mount returns a disposer while catalogue and view readers
+initialize asynchronously. The scope owns identity/profile requests, roster
+projection cache, overview/history readers and shared cache, World subscriptions,
+external listeners, club tab position save, roster tooltip and Fixtures disposer.
+Exact club-base fencing allows existing intra-club navigation; asynchronous
+continuations check the scope after imports and before publication. No public
+routing enabled in this increment. Remaining: canonical parser-time bootstrap
+lifetimes, dependency/crest catalogue reconciliation and shared route adapter.
+
+Exact-source parent regression holds both immutable catalogue reads, changes
+club identity before delivery, and confirms no obsolete JSON parse, title or
+crest update. Explicit disposal aborts both requests, is idempotent and a new
+club uses its own signal. This is isolated simulated-environment evidence, not
+native browser certification.

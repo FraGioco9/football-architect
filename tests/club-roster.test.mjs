@@ -274,7 +274,7 @@ test('CLUB-ROSTER-01 clicking the already active main tab is inert without a Ros
 test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or completed read',async()=>{
  const js=read('assets/club-page.js');
  const {default:model}=await import('../assets/club-model.js');
- const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;const isActive=()=>true,own=()=>{},lifetimeSignal=undefined;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match,'extract the real Roster request handler');
  const makeController=new Function('selected','fetch','history','location','window','paintRoster','model',
@@ -318,7 +318,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
 test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and stale reads are fenced',async()=>{
  const js=read('assets/club-page.js');
  const {default:model}=await import('../assets/club-model.js');
- const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;const isActive=()=>true,own=()=>{},lifetimeSignal=undefined;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match);
  const makeController=new Function('selected','fetch','history','location','window','paintRoster','model',
@@ -454,7 +454,7 @@ test('Contracts preserves Info identity and Age tracks at every breakpoint',()=>
 test('Roster subview changes select the snapshot before one scoped render',async()=>{
  const js=read('assets/club-page.js');
  const {default:model}=await import('../assets/club-model.js');
- const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;const isActive=()=>true,own=()=>{},lifetimeSignal=undefined;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match);
  const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info',hash:''};
@@ -534,7 +534,7 @@ test('TABLE-SORT-STATE-02 retains the scope of hidden Stats sorts without changi
 test('TABLE-SORT-STATE-02 cold hidden sort waits for its source and reuses both projections',async()=>{
  const {default:model}=await import('../assets/club-model.js');
  const js=read('assets/club-page.js');
- const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;const isActive=()=>true,own=()=>{},lifetimeSignal=undefined;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match);
  const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=attributes&group=mental&sort=currentSeasonalSalaryArc&order=desc',hash:''};
@@ -570,7 +570,7 @@ test('TABLE-SORT-STATE-02 cold hidden sort waits for its source and reuses both 
 test('TABLE-SORT-STATE-02 source failures do not expose falsely sorted data and late source reads cannot overwrite another view',async()=>{
  const {default:model}=await import('../assets/club-model.js');
  const js=read('assets/club-page.js');
- const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;const isActive=()=>true,own=()=>{},lifetimeSignal=undefined;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info&sort=currentSeasonalSalaryArc&order=desc',hash:''};
  const pending=new Map(),reads=[];
@@ -603,7 +603,7 @@ test('TABLE-SORT-STATE-02 every Attributes transition derives the same order fro
  const {default:model}=await import('../assets/club-model.js');
  const js=read('assets/club-page.js');
  assert.doesNotMatch(js,/rememberRosterOrder|rosterSortMemory|rosterOrderKey/);
- const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;const isActive=()=>true,own=()=>{},lifetimeSignal=undefined;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info',hash:''};
  const reads=[];
