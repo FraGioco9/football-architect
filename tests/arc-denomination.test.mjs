@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ARC_DENOMINATION,MAX_BASE_FOR_PUBLIC_ARC,baseToArc,arcToBaseExact,nullableBaseToArc,arcRangeToBase} from '../assets/arc-denomination.mjs';
-import {PUBLIC_CURRENCY,formatExactCc,formatCompactCc} from '../assets/arc-amount-format.mjs';
+import {PUBLIC_CURRENCY,formatExactCc,formatCompactCc} from '../assets/cc-amount-format.mjs';
 
 test('explicit denomination, exact signed round trips and baseline totals',()=>{
  assert.equal(ARC_DENOMINATION.arcPerBase,1000);
@@ -107,4 +107,21 @@ test('CC transport renames only explicit fields after scaling, preserving legacy
  const {parsePublicPlayerQuery}=await import('../backend/src/public-players-filters.mjs');
  assert.deepEqual(parsePublicPlayerQuery('?denomination=cc2&sort=market_value_cc&valueMin=1001'),{page:1,filters:{sort:'market_value_arc',order:'desc',valueMin:1001},denomination:'cc2'});
  for(const q of ['?denomination=cc2&denomination=arc2','?denomination=cc2&sort=market_value_arc','?sort=market_value_cc','?denomination=%63c2'])assert.throws(()=>parsePublicPlayerQuery(q));
+});
+
+test('#891 canonical CC denomination is numerically identical to the legacy transport',async()=>{
+ const {CC_DENOMINATION,MAX_BASE_FOR_PUBLIC_CC,baseToCc,ccToBaseExact,nullableBaseToCc,ccRangeToBase}=await import('../assets/cc-denomination.mjs');
+ assert.deepEqual(CC_DENOMINATION,{version:'cc-denomination-v2',baseVersion:'cc-base-v1',ccPerBase:1000});
+ assert.ok(Object.isFrozen(CC_DENOMINATION));
+ assert.equal(MAX_BASE_FOR_PUBLIC_CC,MAX_BASE_FOR_PUBLIC_ARC);
+ for(const value of [0,1,-1,101,374604,377764,752368,6198061,2400000,-4320000,MAX_BASE_FOR_PUBLIC_CC,-MAX_BASE_FOR_PUBLIC_CC]){
+  assert.equal(baseToCc(value),baseToArc(value));
+  assert.equal(ccToBaseExact(baseToCc(value)),value);
+ }
+ assert.equal(nullableBaseToCc(null),null);
+ for(const [min,max] of [[undefined,undefined],[1001,1999],[1001,3000],[0,999],[undefined,1999],[1001,undefined],[Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER]])assert.deepEqual(ccRangeToBase(min,max),arcRangeToBase(min,max));
+ assert.throws(()=>baseToCc(MAX_BASE_FOR_PUBLIC_CC+1),/cc_conversion_overflow/);
+ assert.throws(()=>baseToArc(MAX_BASE_FOR_PUBLIC_ARC+1),/arc_conversion_overflow/);
+ assert.throws(()=>ccToBaseExact(1001),/cc_precision_not_supported/);
+ assert.throws(()=>arcToBaseExact(1001),/arc_precision_not_supported/);
 });
