@@ -8,7 +8,7 @@
 .app-admin-view .audit-filters .audit-filter-actions{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:8px;min-width:0}
 .app-admin-view .audit-filters .audit-filter-actions button{margin:0;min-height:var(--fa-control-height-regular);white-space:normal}
 .app-admin-view .audit-filters .admin-licenses-dropdown .language-trigger{position:relative;padding-inline-end:38px}
-.app-admin-view .audit-filters .admin-licenses-dropdown .language-trigger>.language-chevron{position:absolute;inset-inline-end:12px;top:50%;width:16px;height:16px;margin:0;transform:translateY(-50%);pointer-events:none}
+.app-admin-view .audit-filters .admin-licenses-dropdown .language-trigger>.language-chevron{position:absolute;inset-inline-end:12px;top:50%;width:16px;height:16px;margin:0;transform:translateY(-50%);transition:none;pointer-events:none}
 .app-admin-view .audit-filters .admin-licenses-dropdown .language-trigger[aria-expanded="true"]>.language-chevron{transform:translateY(-50%) rotate(180deg)}
 .app-admin-view .audit-filters .admin-licenses-dropdown .admin-licenses-dropdown-value{max-width:100%}
 .app-admin-view .audit-filters input{min-width:0}
