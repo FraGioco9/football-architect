@@ -987,7 +987,7 @@ try{
    await page.route('**/api/world',route=>ok(route,{},503));
    await page.route('**/api/admin/**',route=>{
     const p=new URL(route.request().url()).pathname;
-    if(p==='/api/admin/inspection/access'){if(holdAccess){accessEntered=true;return accessGate.then(()=>ok(route,{reset:write,economy:finance},base?200:403))}return ok(route,{reset:write,economy:finance},base?200:403)}
+    if(p==='/api/admin/inspection/access'){if(holdAccess){accessEntered=true;return accessGate.then(()=>ok(route,{reset:write,economy:finance,monitoring:base},base?200:403))}return ok(route,{reset:write,economy:finance,monitoring:base},base?200:403)}
     if(p==='/api/admin/world')return ok(route,{world});
     if(p==='/api/admin/reset/options')return ok(route,{scopes:['sporting','players','contracts','economy'],executable:false},write?200:403);
     if(p==='/api/admin/session')return ok(route,{actor:{id:'fixture'},csrfToken:'fixture-csrf'});
@@ -1012,9 +1012,10 @@ try{
    assert.equal(await page.locator('#app-admin').isVisible(),false);
    finance=true;write=true;
    await page.goto('http://app.localhost:2000/admin');await page.locator('[data-admin-card="economy"]').waitFor({state:'visible'});await page.locator('[data-admin-card="reset"]').waitFor({state:'visible'});
+   await page.locator('[data-admin-card="monitoring"]').waitFor({state:'visible'});
    const descriptions=page.locator('.admin-directory-card p');
-   assert.equal(await descriptions.count(),7,'Every Admin directory card retains its description');
-   assert.equal(await page.locator('.admin-directory-card:visible p:visible').count(),7);
+   assert.equal(await descriptions.count(),8,'Every Admin directory card retains its description');
+   assert.equal(await page.locator('.admin-directory-card:visible p:visible').count(),8);
    assert.ok(await descriptions.evaluateAll(nodes=>nodes.every(n=>n.textContent.trim()&&n.scrollHeight<=n.clientHeight+1&&n.getBoundingClientRect().bottom<=n.parentElement.querySelector('a').getBoundingClientRect().top+1)),'Descriptions must fit above navigation buttons');
    const cardSizes=await page.locator('.admin-directory-card:visible').evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().height)));
    assert.equal(new Set(cardSizes).size,1,'All Admin cards have equal height');
@@ -1143,7 +1144,7 @@ try{
    await page.route('**/api/admin/**',r=>{
     const p=new URL(r.request().url()).pathname;
     if(p.endsWith('/session'))return ok(r,{actor:{id:'fixture',email:'fixture@example.invalid'},csrfToken:hash});
-    if(p.endsWith('/inspection/access'))return ok(r,{reset:true,economy:true});
+    if(p.endsWith('/inspection/access'))return ok(r,{reset:true,economy:true,monitoring:true});
     if(p.endsWith('/world'))return ok(r,{world});
     if(p.endsWith('/events'))return ok(r,{world,mode:world.phase==='closed'?'sporting':'legacy',calendarReady:world.phase==='closed',closure:{archived:true,days:56,ties:54},events:world.phase==='closed'?[{id:'season:close',status:'completed',day:56,order:8001},{id:'season:next-prepare',kind:'prepare-next-season',status:'scheduled',day:56,order:8002}]:[]});
     if(p.endsWith('/next-candidate'))return ok(r,{world,activation:{targetSeason:50,ready:approved&&ready,blockingReasons:approved?(ready?[]:['reward_budget_invalid']):['next-season-owner-approval-required']},approval:approved?{snapshotHash:hash}:null,snapshot:{season:50,snapshotHash:hash,status:'awaiting-season-snapshot-approval',readyForActivation:false},candidate:{season:50,status:'provisional-results-derived',bindings:[]},review:{sourceSeason:49,targetSeason:50,status:'requires-owner-approval',readyForActivation:false,blockingReasons:['next-season-snapshot-not-approved']},holderReview:[]});
