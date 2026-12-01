@@ -1541,3 +1541,77 @@ test('#893 cumulative observation counts real consecutive ticks and never invent
  assert.throws(()=>accumulateExplicitCarryMovement(third,{...base,tick:5}));
  assert.throws(()=>accumulateExplicitCarryMovement(third,{...base,tick:4,actorId:'away-10'}));
 });
+
+test('#893 compares actual mirrored pre-turn movement and shoe trajectories tick by tick',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ function capture(shotSide){
+  const id=shotSide+'-10';
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,
+   ...resolveInlineActionLabOptions('carry-solo')});
+  try{
+   const frames=[];
+   function read(f){
+    const p=f.observedMovementPlayers.find(p=>p.id===id);
+    const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
+    const e=f.nativePairedFootEvidence?.[id],trace=e?.locomotionTrace;
+    if(trace){
+     assert.equal(trace.tick,f.physicsTick);assert.equal(trace.readOnly,true);
+     assert.ok(Object.isFrozen(trace)&&Object.isFrozen(trace.after));
+     for(const sample of [trace.before,trace.after])for(const foot of ['left','right'])
+      assert.ok([sample[foot].x,sample[foot].y,sample[foot].z].every(Number.isFinite));
+    }
+    const a=f.action?.tick===f.physicsTick&&f.action?.action==='carry'&&
+     f.action?.actualPhysicsImpulseApplied===true&&f.action?.nativeShoeContactVerified===true;
+    return {tick:f.physicsTick,player:{x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad},
+     ball:f.ball,target:d?.target??null,stage:d?.carryCycle?.stage??null,
+     ready:d?.carryCycle?.strikeReady===true,trace:trace??null,
+     started:e?.started??[],active:e?.active??[],applied:!!a,
+     solverBallVelocity:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null};
+   }
+   frames.push(read(lab.snapshot()));
+   for(let i=0;i<120;i++)frames.push(read(lab.step(carryTurnLabIntent(shotSide,i))));
+   return frames;
+  }finally{lab.dispose();}
+ }
+ const home=capture('home'),away=capture('away');
+ assert.deepEqual(capture('home'),home,'same-side reset must reproduce the evidence exactly');
+ assert.equal(home.length,121);assert.equal(away.length,121);
+ const delta=(a,b,reflectY)=>Math.hypot(a.x+b.x,a.y+reflectY*b.y,(a.z??0)-(b.z??0));
+ const facing=(a,b,reflectY)=>Math.hypot(Math.cos(a)+Math.cos(b),Math.sin(a)+reflectY*Math.sin(b));
+ for(const y of [1,-1]){
+  assert.ok(delta(home[0].player,away[0].player,y)<1e-6);
+  assert.ok(delta(home[0].ball.position,away[0].ball.position,y)<1e-6);
+  assert.ok(delta(home[0].ball.velocity,away[0].ball.velocity,y)<1e-6);
+  assert.ok(facing(home[0].player.facingRad,away[0].player.facingRad,y)<1e-6);
+ }
+ assert.ok(home.some(f=>f.trace)&&away.some(f=>f.trace),'real shoe trajectories are required');
+ for(const [name,y] of [['rotation-180',1],['reflection-x',-1]]){
+  const first={},eps=.001,footMap=foot=>y===1?foot:foot==='left'?'right':'left';
+  const remember=(key,value,h,a,threshold=eps)=>{
+   if(value>threshold&&first[key]===undefined)first[key]={tick:h.tick,delta:value,home:h,away:a};
+  };
+  for(let i=0;i<home.length;i++){
+   const h=home[i],a=away[i];assert.equal(h.tick,a.tick);
+   remember('playerPosition',delta(h.player,a.player,y),h,a);
+   remember('playerVelocity',delta({x:h.player.vx,y:h.player.vy},{x:a.player.vx,y:a.player.vy},y),h,a);
+   remember('facing',facing(h.player.facingRad,a.player.facingRad,y),h,a);
+   remember('ballPosition',delta(h.ball.position,a.ball.position,y),h,a);
+   remember('ballVelocity',delta(h.ball.velocity,a.ball.velocity,y),h,a);
+   if(h.target&&a.target)remember('movementTarget',delta(h.target,a.target,y),h,a);
+   if(h.trace&&a.trace){
+    for(const phase of ['before','after'])for(const foot of ['left','right'])
+     remember('shoe-'+phase+'-'+foot,delta(h.trace[phase][foot],a.trace[phase][footMap(foot)],y),h,a);
+    if(h.trace.phaseRad!==null&&a.trace.phaseRad!==null)
+     remember('gaitPhase',Math.abs(Math.atan2(Math.sin(h.trace.phaseRad-a.trace.phaseRad),Math.cos(h.trace.phaseRad-a.trace.phaseRad))),h,a);
+   }
+   if(h.solverBallVelocity&&a.solverBallVelocity)
+    remember('preActionBallVelocity',delta(h.solverBallVelocity,a.solverBallVelocity,y),h,a);
+   for(const event of ['started','active'])
+    remember(event,JSON.stringify([...h[event]].sort())===JSON.stringify(a[event].map(footMap).sort())?0:1,h,a);
+   remember('carryImpulse',h.applied===a.applied?0:1,h,a);
+  }
+  console.log('ME-893 SYMMETRY OBSERVATION '+JSON.stringify({name,eps,first,
+   firstHomeStart:home.find(f=>f.started.length)?.tick??null,
+   firstAwayStart:away.find(f=>f.started.length)?.tick??null}));
+ }
+});

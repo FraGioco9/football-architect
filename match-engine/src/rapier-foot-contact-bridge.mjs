@@ -653,7 +653,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
  let gaitPhaseRad=0,lastGaitFrequencyHz=null;
  const duelPhases=Object.fromEntries([...strideIds].map(id=>[id,0]));
  const nativeStridePhases=new Map();
- let pairedPreviousPoses=null;
+ let pairedPreviousPoses=null,explicitCarryTraceId=null;
  const shotReleaseIndex=firstTimeShotReleaseId===null?-1:
   initialPlayers.findIndex(p=>p.id===firstTimeShotReleaseId);
  let shotRelease=null,releasePreviousNativePose=null;
@@ -780,6 +780,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   // Paired open-play shoes use the same live phase-dependent geometry
   // as Solo Carry, and return to a neutral two-foot stance otherwise.
   if(nativeCarryStride){
+   explicitCarryTraceId=null;
    pairedPreviousPoses=Object.fromEntries([...nativePairs].map(([id,pair])=>[id,{left:vector(bodies[initialPlayers.findIndex(p=>p.id===id)].translation()),right:vector(pair.body.translation())}]));
    newFeet=Object.freeze(newFeet.map((foot,i)=>{
     const p=playerFrame.players[i],pair=nativePairs.get(p.id);
@@ -792,6 +793,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     }else nativeStridePhases.delete(p.id);
     if(p.id===pairedCarryReadoutId)lastGaitFrequencyHz=gait?.frequencyHz??null;
     const movement=playerFrame.smallSidedMovementDecisions?.find(d=>d.id===p.id&&d.tick===nextTick);
+    if(p.id===pairedCarryReadoutId&&movement?.carryIntent)explicitCarryTraceId=p.id;
     const cycle=currentCarryCycle&&phase!==null&&movement?.kind==='carry-ball'?movement.carryCycle??null:null;
     const cycleRecovery=currentCarryCycle&&keepOpenCarryWithdrawal({cycle,previousCycleActive:pair.cycleActive,
      withdrawalPending:pair.cycleWithdrawal,activeContact:pair.active.size>0,movementKind:movement?.kind,
@@ -974,7 +976,12 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      ended:Object.freeze(['left','right'].filter(f=>events.ends.has(f))),
      active:Object.freeze(['left','right'].filter(f=>events.next.has(f))),
      exclusivePhysicalStart:transition.exclusivePhysicalStart,
-     exclusiveFootPosition:foot===null?null:vector((foot==='left'?bodies[leftIndex]:pair.body).translation())});
+     exclusiveFootPosition:foot===null?null:vector((foot==='left'?bodies[leftIndex]:pair.body).translation()),
+     ...(id===explicitCarryTraceId?{locomotionTrace:Object.freeze({tick:nextTick,
+      phaseRad:nativeStridePhases.get(id)??null,
+      before:Object.freeze({...pairedPreviousPoses[id]}),
+      after:Object.freeze({left:vector(bodies[leftIndex].translation()),right:vector(pair.body.translation())}),
+      readOnly:true})}:{})});
    }
   }
   const carryEvents=pairedCarryReadoutId===null?null:pairEvents.get(pairedCarryReadoutId);
