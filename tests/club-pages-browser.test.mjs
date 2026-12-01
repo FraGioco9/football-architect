@@ -1387,7 +1387,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      holdDeferred=true;
      try{
       await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=info'});
-      await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=contracts]')!==null&&!!window.faClubRosterPreboot");
+      await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=contracts]')!==null&&!!document.getElementById('club-page')?.faClubRosterPreboot");
       const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster'),states=[];
        for(const view of ['stats','contracts','attributes','info','attributes']){
         panel.querySelector('[data-club-roster-view='+view+']').click();
@@ -1412,7 +1412,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       holdDeferred=true;
       try{
        await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=contracts&sort=currentSeasonalSalaryArc&order=desc'});
-       await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=attributes]')!==null&&!!window.faClubRosterPreboot");
+       await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=attributes]')!==null&&!!document.getElementById('club-page')?.faClubRosterPreboot");
        const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster');
         panel.querySelector('[data-club-roster-view=attributes]').click();
         panel.querySelector('[data-club-roster-control=group] button').click();

@@ -434,3 +434,8 @@ its removal. Add canonical route tests and a strict shell browser journey with
 real static identities, local Roster tab, cross-club History and Back.
 This candidate requires review and native browser certification before branch
 publication; no change to protected routes or sporting source authority.
+
+Audit: canonical Club identity and Match public crest catalogues have equal
+ID membership and paths. Browser contracts now observe the host-owned roster
+preboot marker and require same-root intra-club Back/Forward before switching
+clubs. No result or readiness expectations removed.

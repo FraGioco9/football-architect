@@ -189,9 +189,15 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    };
    await openClub('/clubs/it/1/overview');
    const clubRoot=await page.locator('#club-page').elementHandle();
-   await page.locator('#club-page .club-tabs a[href="/clubs/it/1/roster"]').click();
+   await page.locator('#club-page .club-tabs a[href$="/clubs/it/1/roster"]').click();
    await assertPersistent('/clubs/it/1/roster');
    assert.equal(await clubRoot.evaluate(node=>node===document.querySelector('#club-page')),true,'intra-club tab retains controller root');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/1/overview');
+   await page.waitForFunction(()=>document.querySelector('#club-page .club-tabs [aria-current="page"]')?.href.endsWith('/clubs/it/1/overview'));
+   assert.equal(await clubRoot.evaluate(node=>node===document.querySelector('#club-page')),true,'intra-club Back preserves controller root');
+   await page.goForward({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/1/roster');
+   await page.waitForFunction(()=>document.querySelector('#club-page .club-tabs [aria-current="page"]')?.href.endsWith('/clubs/it/1/roster'));
+   assert.equal(await clubRoot.evaluate(node=>node===document.querySelector('#club-page')),true,'intra-club Forward preserves controller root');
    await openClub('/clubs/it/2/history');
    assert.equal(await clubRoot.evaluate(node=>node.isConnected),false,'cross-club route releases old root');
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/clubs/it/1/roster');
