@@ -164,7 +164,7 @@ test('Players toolbar remains in document flow across main views and count is ou
  assert.ok(toolbar.indexOf('</nav>')<toolbar.indexOf('data-players-count'),'count must be sibling of the view-specific group nav');
  assert.ok(css.includes('html:not([data-players-view="attributes"]) .app-players-groups{visibility:hidden;pointer-events:none}'));
  assert.doesNotMatch(css,/html:not\(\[data-players-view="attributes"\]\) \.app-players-groups\{display:none/);
- assert.match(code,/function changeView\(view\)\{/);assert.match(code,/state\.view=view;/);assert.match(code,/if\(sortCleared\)load\(1\);else refresh\(\)/);
+ assert.match(code,/function changeView\(view\)\{/);assert.match(code,/state\.view=view;\s*syncUrl\(\);refresh\(\)/);
  assert.match(code,/function applyFilters\(\)/);
  assert.match(code,/const canonicalNumber=\(raw,min,max\)=>/,'age and height queries are canonicalized before Apply');
 });
@@ -1238,4 +1238,21 @@ test('#777 legacy affiliation storage must not return to executable source',()=>
  for(const dir of ['backend/src','backend/tools','assets','tools','admin'])scan(dir);
  assert.ok(inspected>100,'audit must cover actual source files');
  assert.deepEqual(offenders,[],'0041 removes legacy storage; runtime/tooling must not depend on it');
+});
+
+test('TABLE-SORT-STATE-01 changing Players projections preserves the effective sort and loaded page',()=>{
+ const code=read('assets/players-directory.js');
+ const transition=code.slice(code.indexOf('  function changeView(view){'),code.indexOf('  // Observe the shell'));
+ const check=runInNewContext(`(function(){
+  let state={view:'overview',group:'technical',sort:'age',order:'desc',page:3};
+  let active='',rendered='',url='',log=[];
+  const syncUrl=()=>{url=state.view+':'+state.group;log.push('url')};
+  const refresh=()=>{active=state.view;rendered=state.group;log.push('paint')};
+  const revealActiveGroup=()=>{};
+  ${transition}
+  changeView('attributes');changeGroup('mental');changeView('overview');
+  return [active,rendered,url,state.sort,state.order,state.page,log.join(',')].join('|');
+ })()`);
+ assert.equal(check,'overview|mental|overview:mental|age|desc|3|url,paint,url,paint,url,paint');
+ assert.match(code,/sortableOverview.has\(sortKey\)\|\|allAttrs.includes\(sortKey\)/);
 });
