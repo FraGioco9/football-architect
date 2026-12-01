@@ -2297,9 +2297,14 @@ export function createPlayerMovement(options={}){
  function step(ballPosition={x:0,y:0},priorRealPass=null,
   priorRealTap=null,realBallVelocity=null,priorKeeperRebound=null,keeperCloseDown=false,directedDribble=false,duelTransition=null,interceptionState=null,blockState=null,collectiveControl=null,restartPlacement=null,attackPolarity=1,priorNativeAction=null,carryMovementIntent=null){
   const requestedCarry=validateCarryMovementIntent(carryMovementIntent);
-  if(requestedCarry&&(smallSided?.id!=='carry-solo'||options.researchHistoricalCarryMotion===true||
+  if(requestedCarry&&(!(smallSided?.id==='carry-solo'||
+     smallSided?.id==='dribble-1v1'&&options.researchCollectiveApproaches===true&&!directedDribble)||
+     options.researchHistoricalCarryMotion===true||
      options.researchNativeFixedCarry===true||options.researchSoloCarryLockedPhase!==undefined))
-   throw new TypeError('Explicit Carry movement is limited to current unlocked solo exercise');
+   throw new TypeError('Explicit Carry movement requires current unlocked solo or collective duel');
+  // Exercise input addresses only its original attacker; never transfer
+  // a requested movement to the defender if control changes hands.
+  const explicitCarryActorId=requestedCarry?smallSided.side+'-10':null;
   validateAttackPolarity(attackPolarity);
   if(attackPolarity!==1&&(!smallSided?.fullField||options.researchCollectiveApproaches!==true||
      (!restartPlacement&&!nativePeriodSwitched)))
@@ -2779,7 +2784,7 @@ export function createPlayerMovement(options={}){
     previousPhase:previousNativeCarryPhase(lastSmallSidedMovementDecisions,p.id,tick),
     previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null,
     witnessTick:collectiveControl?.playerId===p.id?collectiveControl.sourceTick:null,
-    ...(requestedCarry&&p.id===sprintPursuitRunner?.id?{carryIntent:requestedCarry,
+    ...(requestedCarry&&p.id===explicitCarryActorId?{carryIntent:requestedCarry,
      priorBrakeApproach:requestedCarry.stop&&lastSmallSidedMovementDecisions.some(d=>d.id===p.id&&d.tick===tick&&d.kind==='approach-ball'&&d.carryRecoveryApproach===true)}:{}),
     ...(p.id===sprintPursuitRunner?.id&&options.researchSoloCarryLockedPhase!==undefined?{phase:options.researchSoloCarryLockedPhase,playerAttributes:researchCarryAttributes}:{})});
    if(motion)openCarryMotion[p.id]=motion;
@@ -2808,7 +2813,7 @@ export function createPlayerMovement(options={}){
    const activePlayers=players.filter(p=>smallActive.has(p.id));
    for(const p of activePlayers){
     const kind=collectiveApproaches[p.id]?.kind;
-    const request=requestedCarry&&p.id===sprintPursuitRunner?.id?requestedCarry:null;
+    const request=requestedCarry&&p.id===explicitCarryActorId?requestedCarry:null;
     const approach={player:p,ball:ballPosition,velocity:realBallVelocity,
      opponent:nearestNativeCarryOpponent(p,ball,activePlayers),control:collectiveControl,attackPolarity,
      carryAllowed:defensiveMask.includes('carry'),shotAllowed:defensiveMask.includes('shot'),

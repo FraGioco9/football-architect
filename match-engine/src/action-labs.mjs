@@ -1309,9 +1309,10 @@ export function createControlledActionLab(RAPIER,id,{
  function step(carryMovementIntent=null){
   if(disposed)throw new Error('Action LAB disposed');
   const requestedCarry=validateCarryMovementIntent(carryMovementIntent);
-  if(requestedCarry&&(id!=='carry-solo'||intentDrivenSoloCarry||nativeFixedCarryResearch||
+  if(requestedCarry&&(!(id==='carry-solo'||id==='dribble-1v1'&&collectiveApproaches&&bodyGuardEnabled&&!directedDribble)||
+     intentDrivenSoloCarry||nativeFixedCarryResearch||
      historicalCarryPhysics||historicalEvidenceBaseline||soloCarryLockedPhase!==null))
-   throw new TypeError('Explicit Carry movement requires current unlocked solo LAB');
+   throw new TypeError('Explicit Carry movement requires current unlocked solo or collective duel LAB');
   const prior=engine.snapshot();
   let frame=mover.step(prior.ball.position,
    spec.mode==='control'?firstPhysicalPassAction:null,

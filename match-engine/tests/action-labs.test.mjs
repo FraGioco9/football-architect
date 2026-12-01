@@ -1664,3 +1664,63 @@ test('#893 certifies pre-turn rotation and audits all three mirrored Carry movem
  }
  }
 });
+
+test('#893 existing native 1v1 observes all movement requests without overriding the opponent',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away']){
+  const actorId=shotSide+'-10',opponentId=(shotSide==='home'?'away':'home')+'-2';
+  for(const exercise of CARRY_MOVEMENT_LABS){
+   const lab=createCurrentActionLab(R,'dribble-1v1',{shotSide,variantIndex:0,
+    ...resolveInlineActionLabOptions('dribble-1v1')});
+   try{
+    let prior=lab.snapshot(),accepted=0,underPressure=0,blockedByPressure=0,defenderStarts=0,explicitImpulses=0,ordinaryImpulses=0;
+    let minOpponentGap=Infinity,peakActorGap=0;
+    const reasons={},states={},acceptedTicks=[],explicitTicks=[];
+    assert.equal(prior.physicalShoeColliderCount,4,'two independent shoes per actual participant');
+    assert.deepEqual([...prior.smallSidedParticipants].sort(),[actorId,opponentId].sort());
+    for(let i=0;i<exercise.durationTicks;i++){
+     const requested=carryMovementLabIntent(exercise.id,shotSide,i);
+     const f=lab.step(requested),o=f.carryMovementObservation;
+     const defender=prior.observedMovementPlayers.find(p=>p.id===opponentId);
+     const pressure=Math.hypot(defender.x-prior.ball.position.x,defender.y-prior.ball.position.y);
+     const d=f.smallSidedMovementDecisions.find(d=>d.id===actorId);
+     const dd=f.smallSidedMovementDecisions.find(d=>d.id===opponentId);
+     assert.equal(f.physicsTick,i+1);assert.equal(o.tick,f.physicsTick);
+     assert.equal(o.actorId,actorId);assert.deepEqual(o.requested,requested);
+     assert.equal(o.officialPossession,false);
+     assert.ok(dd&&dd.originalCanonicalMover===true,'defender retains canonical independent movement');
+     assert.equal(dd.carryIntent,undefined,'never transfer attacker request on turnover');
+     assert.ok(f.smallSidedNativeBodyGuard,'real native body feedback retained');
+     assert.ok([o.gapM,o.playerSpeedMps,o.ballSpeedMps,pressure].every(Number.isFinite));
+     minOpponentGap=Math.min(minOpponentGap,pressure);peakActorGap=Math.max(peakActorGap,o.gapM);
+     underPressure+=Number(pressure<=6);blockedByPressure+=Number(pressure<=6&&!o.accepted);
+     defenderStarts+=Number((f.nativePairedFootEvidence?.[opponentId]?.started?.length??0)>0);
+     if(o.accepted){
+      assert.ok(pressure>6,'existing open carry gate still owns explicit request acceptance');
+      assert.deepEqual(d.carryIntent,requested);assert.equal(d.carryPhase,requested.phase);
+      accepted++;acceptedTicks.push(i+1);
+     }else reasons[d?.kind??'no-decision']=(reasons[d?.kind??'no-decision']??0)+1;
+     states[dd.kind]=(states[dd.kind]??0)+1;
+     const action=f.action?.tick===f.physicsTick?f.action:null;
+     if(action?.action==='carry'&&action.decisionContext?.nativeCarryTouch?.carryIntent){
+      assert.equal(action.playerId,actorId);assert.ok(o.accepted);
+      assert.equal(action.actualPhysicsImpulseApplied,true);
+      assert.equal(action.nativeShoeContactVerified,true);
+      assert.equal(f.nativePairedFootEvidence?.[actorId]?.exclusivePhysicalStart,true);
+      explicitImpulses++;explicitTicks.push(i+1);
+     }else if(o.appliedCarryAction)ordinaryImpulses++;
+     prior=f;
+    }
+    assert.ok(underPressure>0&&blockedByPressure>0,'observe actual contested geometry without claiming explicit success');
+    console.log('ME-893 OPPOSED OBSERVATION '+JSON.stringify({shotSide,exercise:exercise.id,
+     requested:exercise.durationTicks,accepted,underPressure,blockedByPressure,defenderStarts,
+     explicitImpulses,ordinaryImpulses,minOpponentGap,peakActorGap,reasons,states,acceptedTicks,explicitTicks}));
+   }finally{lab.dispose();}
+  }
+  const rejected=createCurrentActionLab(R,'dribble-1v1',{shotSide,bodyGuardEnabled:true,directedDribble:true,collectiveApproaches:false});
+  try{
+   assert.throws(()=>rejected.step(carryTurnLabIntent(shotSide,0)),TypeError);
+   assert.equal(rejected.snapshot().physicsTick,0);
+  }finally{rejected.dispose();}
+ }
+});
