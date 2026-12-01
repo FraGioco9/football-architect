@@ -45,15 +45,35 @@
   };
  }
  // Only UI hints are stored, never messages, account IDs or credentials.
- const inboxKey='fa:inbox:hint:v1',epochKey='fa:inbox:session-epoch:v1';
+ const inboxKey='fc:inbox:hint:v1',epochKey='fc:inbox:session-epoch:v1';
+ // Temporary mixed-version bridge: old documents still observe the FA epoch.
+ // Never import a legacy account hint. Bind new hints to both epoch values.
+ const legacyInboxKey='fa:inbox:hint:v1',legacyEpochKey='fa:inbox:session-epoch:v1';
  const validCount=n=>n===null||Number.isSafeInteger(n)&&n>=0;
  function inboxHint(win){
-  const epoch=()=>{try{return win.localStorage.getItem(epochKey)||''}catch{return null}};
+  const epoch=()=>{try{return JSON.stringify([win.localStorage.getItem(epochKey)||'',win.localStorage.getItem(legacyEpochKey)||''])}catch{return null}};
+  let observed=epoch();
+  const clear=()=>{for(const key of [inboxKey,legacyInboxKey]){try{win.sessionStorage.removeItem(key)}catch{}}};
   return {
    read(){try{const e=epoch(),v=JSON.parse(win.sessionStorage.getItem(inboxKey)||'null');return e!==null&&v&&v.epoch===e&&validCount(v.count)?v:null}catch{return null}},
-   write(count){const e=epoch();try{if(e!==null&&validCount(count))win.sessionStorage.setItem(inboxKey,JSON.stringify({epoch:e,count}))}catch{}},
-   clear(){try{win.sessionStorage.removeItem(inboxKey)}catch{}},
-   invalidate(){this.clear();try{win.localStorage.setItem(epochKey,win.crypto.randomUUID())}catch{}}
+   hasStored(){try{return win.sessionStorage.getItem(inboxKey)!==null||win.sessionStorage.getItem(legacyInboxKey)!==null}catch{return false}},
+   write(count){const e=epoch();try{if(e!==null&&validCount(count)){win.sessionStorage.setItem(inboxKey,JSON.stringify({epoch:e,count}));win.sessionStorage.removeItem(legacyInboxKey)}}catch{}},
+   clear,
+   invalidate(){
+    clear();
+    // Write the same opaque marker to both namespaces. Independent attempts
+    // preserve invalidation for new or old documents if either write fails.
+    try{
+     const marker=win.crypto.randomUUID();
+     for(const key of [legacyEpochKey,epochKey]){try{win.localStorage.setItem(key,marker)}catch{}}
+    }catch{}
+    observed=epoch();
+   },
+   epochChanged(key){
+    if(key!==epochKey&&key!==legacyEpochKey&&key!==null)return false;
+    const next=epoch(),changed=key===null||next===null||next!==observed;
+    observed=next;return changed;
+   }
   };
  }
  const inboxWords={
@@ -65,7 +85,7 @@
   const hint=inboxHint(win);
   try{if(win.performance?.getEntriesByType?.('navigation')?.[0]?.type==='reload')hint.clear()}catch{}
   let value=hint.read(),entry=null,hidden=false;
-  try{if(!value&&win.sessionStorage.getItem(inboxKey)){hint.clear();win.sessionStorage.removeItem('fc:admin:permissions:v1');win.sessionStorage.removeItem('fc:player:anonymous:v1')}}catch{}
+  try{if(!value&&hint.hasStored()){hint.clear();win.sessionStorage.removeItem('fc:admin:permissions:v1');win.sessionStorage.removeItem('fc:player:anonymous:v1')}}catch{}
   const paint=()=>{
    const words=inboxWords[doc.documentElement.lang]||inboxWords.en;
    if(!value){entry?.remove();entry=null;sidebar.removeAttribute('data-inbox-authenticated');return}
@@ -105,7 +125,7 @@
   win.addEventListener('popstate',paint);
   win.addEventListener('pagehide',()=>{hidden=true;paint()});
   win.addEventListener('pageshow',event=>{if(event.persisted){hidden=false;value=hint.read();paint()}});
-  win.addEventListener('storage',event=>{if(event.key===epochKey||event.key===null){clear();try{win.sessionStorage.removeItem('fc:admin:permissions:v1');win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}win.dispatchEvent(new win.CustomEvent('fc:inbox-session-invalidated'))}});
+  win.addEventListener('storage',event=>{if(hint.epochChanged(event.key)){clear();try{win.sessionStorage.removeItem('fc:admin:permissions:v1');win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}win.dispatchEvent(new win.CustomEvent('fc:inbox-session-invalidated'))}});
   new win.MutationObserver(()=>{win.queueMicrotask(paint)}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   paint();
  }
