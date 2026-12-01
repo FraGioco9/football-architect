@@ -179,11 +179,16 @@ test('opening world end-to-end: audited 150 + 6250, all 320 treasuries, 6400 ter
   await db.batch(finance());
   // Synthetic reserve for the second annual hold; not a gameplay policy change.
   const openingSnapshot=await loadApprovedSnapshot();
-  const fundingJson=JSON.stringify({version:'synthetic-opening-world',clubs:serverCanonicalCatalogue().clubIds.map(clubKey=>({clubKey,amountArc:100000})),
-   freeReserveArc:rewardCalendarBudget().annual,issuanceLimitArc:100000000,
+  const fundingJson=JSON.stringify({version:'synthetic-opening-world',clubs:serverCanonicalCatalogue().clubIds.map(clubKey=>({clubKey,amountBaseCc:100000})),
+   freeReserveBaseCc:rewardCalendarBudget().annual,issuanceLimitBaseCc:100000000,
    expectedRewardsByClub:Object.fromEntries(openingSnapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds.map(k=>[k,1000])))});
   const preview=await invokeDevAdapter(db,session,now,planSource,'fund-preview',{planJson,fundingJson},true);
-  assert.equal(preview.annualRewardsArc,rewardCalendarBudget().annual);
+  assert.equal(preview.annualRewardsBaseCc,rewardCalendarBudget().annual);
+  assert.equal(Object.hasOwn(preview,'annualRewardsArc'),false);
+  const oldFunding=JSON.parse(fundingJson);
+  oldFunding.freeReserveArc=oldFunding.freeReserveBaseCc;
+  delete oldFunding.freeReserveBaseCc;
+  await assert.rejects(invokeDevAdapter(db,session,now,planSource,'fund-preview',{planJson,fundingJson:JSON.stringify(oldFunding)},true));
   await assert.rejects(invokeDevAdapter(db,session,now,planSource,'fund',{planJson,fundingJson,approvalHash:'0'.repeat(64)}));
   const fundingData={planJson,fundingJson,approvalHash:preview.approvalHash};
   assert.equal((await invokeDevAdapter(db,session,now,planSource,'fund',fundingData)).done,false);

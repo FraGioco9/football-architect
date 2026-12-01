@@ -67,9 +67,9 @@ async function loadPlan(db:Database,access:readonly Statement[]){
  const root=await readRoot(db,access);if(!root)throw fail();
  const r=await db.batch([...access,db.prepare('SELECT version,approved_by,genesis_reserve_cc,issuance_limit_cc,club_opening_json,rules_json FROM economic_policy_versions WHERE version=?').bind(root.version)]);
  const p=r.at(-1)!.results[0] as Policy|undefined;if(!p)throw fail();
- const plan=planEconomicGenesis({version:p.version,clubs:Object.entries(JSON.parse(p.club_opening_json)).map(([clubKey,amountArc])=>({clubKey,amountArc:amountArc as number})),freeReserveArc:root.free_reserve_cc,issuanceLimitArc:p.issuance_limit_cc});
+ const plan=planEconomicGenesis({version:p.version,clubs:Object.entries(JSON.parse(p.club_opening_json)).map(([clubKey,amountBaseCc])=>({clubKey,amountBaseCc:amountBaseCc as number})),freeReserveBaseCc:root.free_reserve_cc,issuanceLimitBaseCc:p.issuance_limit_cc});
  const openingContracts=JSON.parse(p.rules_json).openingContracts as OpeningContractForecast|undefined;
- if(p.genesis_reserve_cc!==plan.grossGenesisArc||p.club_opening_json!==plan.policy.clubOpeningJson||p.rules_json!==pinnedRules(plan,root.generation,openingContracts))throw fail();
+ if(p.genesis_reserve_cc!==plan.grossGenesisBaseCc||p.club_opening_json!==plan.policy.clubOpeningJson||p.rules_json!==pinnedRules(plan,root.generation,openingContracts))throw fail();
  return {root,plan,policy:p};
 }
 /** Explicit prepare, replay only with identical immutable policy and approving actor.
@@ -82,7 +82,7 @@ export async function prepareEconomicGenesis(db:Database,input:GenesisPreparatio
  const existing=await readRoot(db,access);
  if(existing){
   const old=await loadPlan(db,access);
-  if(old.policy.approved_by!==approvedBy||old.root.generation!==world.generation||old.policy.rules_json!==pinnedRules(plan,world.generation,openingContracts)||old.policy.club_opening_json!==plan.policy.clubOpeningJson||old.policy.issuance_limit_cc!==plan.issuanceLimitArc||old.policy.version!==plan.version)throw fail();
+  if(old.policy.approved_by!==approvedBy||old.root.generation!==world.generation||old.policy.rules_json!==pinnedRules(plan,world.generation,openingContracts)||old.policy.club_opening_json!==plan.policy.clubOpeningJson||old.policy.issuance_limit_cc!==plan.issuanceLimitBaseCc||old.policy.version!==plan.version)throw fail();
   return readEconomicGenesis(db,access);
  }
  const fresh=[...access,economicAssert(db,freshWorld,[world.generation]),economicAssert(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM economic_control) AND NOT EXISTS(SELECT 1 FROM economic_transactions) AND NOT EXISTS(SELECT 1 FROM economic_holds)')];
@@ -96,7 +96,7 @@ export async function prepareEconomicGenesis(db:Database,input:GenesisPreparatio
   for(const row of rows)await provisionWallet(db,row.id,now,fresh);
   cursor=rows.at(-1)!.id;
  }
- await db.batch([...fresh,db.prepare('INSERT INTO economic_policy_versions VALUES(?,?,?,?,?,?,?)').bind(plan.version,now,approvedBy,plan.grossGenesisArc,plan.issuanceLimitArc,plan.policy.clubOpeningJson,pinnedRules(plan,world.generation,openingContracts)),
+ await db.batch([...fresh,db.prepare('INSERT INTO economic_policy_versions VALUES(?,?,?,?,?,?,?)').bind(plan.version,now,approvedBy,plan.grossGenesisBaseCc,plan.issuanceLimitBaseCc,plan.policy.clubOpeningJson,pinnedRules(plan,world.generation,openingContracts)),
  db.prepare('INSERT INTO economic_control VALUES(1,?,1)').bind(plan.version)]);
  return readEconomicGenesis(db,access);
 }

@@ -120,7 +120,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(emptyEconomy.summary.status).toBe('uninitialized');
  expect(emptyEconomy.summary.rewards.rows.every(r=>r.creditedBaseCc===null)).toBe(true);
  expect(emptyEconomy.summary.payroll.rows.every(r=>r.earnedBaseCc===null&&r.paidBaseCc===null)).toBe(true);
- await prepareEconomicGenesis(db,{version:rewardPin.configVersion,clubs:clubKeys.map(clubKey=>({clubKey,amountArc:capital[clubKey]})),freeReserveArc:freeReserve,issuanceLimitArc:12000000},'fixture',localAccess(),now);
+ await prepareEconomicGenesis(db,{version:rewardPin.configVersion,clubs:clubKeys.map(clubKey=>({clubKey,amountBaseCc:capital[clubKey]})),freeReserveBaseCc:freeReserve,issuanceLimitBaseCc:12000000},'fixture',localAccess(),now);
  expect((await inspectEconomy()).summary.genesis).toMatchObject({status:'prepared',fundedClubs:0,plannedBaseCc:stockBaseCc,issuedBaseCc:'0',clubCapitalBaseCc:'0'});
  const openingClub=clubKeys.find(k=>active.has(k))!;
  await expect(preparePayrollAffordability(db,world,openingClub,125)).rejects.toThrow();
