@@ -242,6 +242,75 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
             broad.close()
             narrow.close()
 
+    def test_candidate_sql_is_deterministic_and_replays_legacy_posting(self):
+        # The schema-only and populated probes must generate identical bytes.
+        # Export reviewed statement bytes to exact-head CI evidence only; no
+        # active migration is created or executed outside this disposable DB.
+        populated = prepare()
+        empty = PROBE['prepare_baseline']()
+        try:
+            for version in (51, 52, 53):
+                paths = list((ROOT / 'migrations').glob(f'{version:04d}_*.sql'))
+                self.assertEqual(len(paths), 1)
+                empty.executescript(paths[0].read_text(encoding='utf-8'))
+            before_empty = PROBE['rows'](empty)
+            before_populated = PROBE['rows'](populated)
+            statements = candidate(populated, narrow=True)
+            self.assertEqual(statements, candidate(empty, narrow=True))
+            header = ('-- #855: offline CHECK-only ledger graph candidate; NOT authorized for remote use.\n'
+                      '-- Run within one FK-enforced transaction. Existing route guards remain closed.\n')
+            ddl = header + 'PRAGMA defer_foreign_keys=ON;\n' + ''.join(
+                statement.rstrip(';') + ';\n' for statement in statements)
+            digest = hashlib.sha256(ddl.encode('utf-8')).hexdigest()
+            for db in (empty, populated):
+                db.executescript('BEGIN IMMEDIATE;\n' + ddl)
+                self.assertTrue(db.in_transaction)
+                PROBE['checked'](db)
+                db.commit()
+                PROBE['checked'](db)
+            self.assertEqual(PROBE['rows'](empty), before_empty)
+            self.assertEqual(PROBE['rows'](populated), before_populated)
+            # Old ledger writes still materialize the canonical V1 envelope,
+            # and a reversal restores balances without changing old receipts.
+            balances = lambda: populated.execute(
+                'SELECT id,balance_cc,reserved_cc,available_cc FROM economic_available_balances ORDER BY id').fetchall()
+            original = balances()
+            def post(key, purpose, legs, reversal=None):
+                tx = str(key).zfill(36)
+                payload = json.dumps([dict(accountId=account, amountArc=amount)
+                                      for account, amount in legs], separators=(',', ':'))
+                populated.execute("""INSERT INTO economic_transactions
+                    (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,
+                     config_version,source_id,occurred_at,reversal_of,lines_json)
+                    VALUES(?,?,?,?,?,'system','fixture','cc-test-v1','post-rebuild',3,?,?)""",
+                                  (tx, tx, tx, hashlib.sha256(payload.encode()).hexdigest(),
+                                   purpose, reversal, payload))
+                self.assertEqual(populated.execute(
+                    'SELECT account_id,amount_cc FROM economic_entries WHERE transaction_id=? ORDER BY line_no',
+                    (tx,)).fetchall(), legs)
+                self.assertEqual(populated.execute(
+                    'SELECT lines_json FROM economic_transactions WHERE id=?', (tx,)).fetchone(), (payload,))
+                return tx
+            tx = post(8, 'CAPITAL_PURCHASE', [('reserve', -1), ('club:IT-1', 1)])
+            post(9, 'REVERSAL', [('reserve', 1), ('club:IT-1', -1)], tx)
+            self.assertEqual(balances(), original)
+            self.assertEqual(populated.execute('SELECT SUM(balance_cc) FROM economic_balances').fetchone(), (0,))
+            PROBE['checked'](populated)
+            populated.rollback()
+            self.assertEqual(PROBE['rows'](populated), before_populated)
+            # Log deterministic chunks so the next checkpoint can pin the
+            # exact certified bytes rather than re-authoring generated SQL.
+            print('COACH_GRAPH_DDL_META ' + json.dumps(
+                {'sha256': digest, 'bytes': len(ddl.encode('utf-8')), 'statements': len(statements),
+                 'chunks': (len(ddl) + 999) // 1000, 'production_migration_certified': False},
+                sort_keys=True))
+            for offset in range(0, len(ddl), 1000):
+                print('COACH_GRAPH_DDL_CHUNK ' + json.dumps(
+                    {'index': offset // 1000, 'text': ddl[offset:offset+1000]}, sort_keys=True))
+        finally:
+            populated.close()
+            empty.close()
+
     def test_injected_failure_rolls_back_graph_and_history(self):
         db = prepare()
         try:
