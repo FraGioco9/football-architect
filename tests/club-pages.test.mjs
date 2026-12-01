@@ -693,7 +693,7 @@ test('CLUB-HISTORY-04: each season has one expandable total row and hidden compe
  assert.match(read('assets/club-history-source.mjs'),/api\/clubs\/.*\/history/,'client reads the dedicated club History route');
  assert.match(script,/refreshClubHistory\(\);refreshClubOverview\(\)/,
   'tab navigation restores both data readers without redundant requests');
- assert.match(script,/if\(!\['history','records'\]\.includes\(selected\.view\)\)return;/,
+ assert.match(script,/if\(!isActive\(\)\|\|!\['history','records'\]\.includes\(selected\.view\)\)return;/,
   'History and Records reuse the same world-verified read without aborting it when leaving either view');
  const cacheSource=read('assets/club-public-read-cache.mjs');
  assert.match(cacheSource,/sourceRevision,w\.generation,w\.revision,w\.seasonNumber,w\.day,w\.phase/,
@@ -964,4 +964,38 @@ test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fenc
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');
  location.pathname='/dashboard';assert.equal(window.faMountClubDetail({}),null);
+});
+
+
+test('NAV-PERSIST-01 Club first paint is scoped, restores saved tabs, and releases cold callbacks',()=>{
+ const source=read('assets/club-first-paint.mjs').replace(/^export /gm,'');
+ const events=[],dataset={},location={pathname:'/clubs/it/1/overview',search:''};
+ const element=()=>({dataset:{},hidden:false,attrs:{},textContent:'',querySelectorAll:()=>[],querySelector:()=>null,
+  setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},classList:{toggle(){}}});
+ function makeHost(){
+  const nodes=new Map([':scope > .club-header',':scope > .club-tabs','.club-first-paint-overview','.club-first-paint-other','.club-fixtures','[data-club-title-fallback]'].map(key=>[key,element()]));
+  const tabs=nodes.get(':scope > .club-tabs');Object.assign(tabs,{scrollLeft:0,scrollWidth:600,clientWidth:320});
+  const links=['overview','roster','fixtures','records','history'].map(view=>Object.assign(element(),{dataset:{clubFirstPaintTab:view}}));
+  tabs.querySelectorAll=()=>links;tabs.querySelector=()=>links.find(a=>a.attrs['aria-current']==='page');
+  nodes.get('.club-fixtures').dataset.labels=JSON.stringify({en:{competition:'Competition',season:'Season',all:'All'}});
+  return {querySelector:s=>nodes.get(s)||null,nodes,tabs,links};
+ }
+ const cold=makeHost();
+ const document={documentElement:{lang:'en',dataset},title:'',getElementById:()=>cold,querySelector(){throw Error('unscoped query')}};
+ const bootstrap=vmRunInNewContext(source+'\nbootstrapClubFirstPaint',{window:{addEventListener:(name,fn,opts)=>events.push({name,fn,opts})},document,location,URLSearchParams,AbortController,
+  sessionStorage:{getItem:key=>key.endsWith('/1')?'120':'200'}});
+ const args=Array(9).fill(null),dispose=bootstrap(...args);
+ assert.equal(typeof dispose,'function');assert.equal(bootstrap(...args),dispose);
+ assert.equal(cold.tabs.scrollLeft,120);assert.equal(cold.links[0].attrs['aria-current'],'page');
+ assert.equal(cold.nodes.get('.club-first-paint-other').hidden,true);assert.equal(events.length,1);
+ cold.tabs.scrollLeft=0;events[0].fn();assert.equal(cold.tabs.scrollLeft,120);
+ let rosterDisposals=0;cold.faClubRosterPreboot={dispose(){rosterDisposals++}};
+ dispose();dispose();assert.equal(rosterDisposals,1);assert.equal(events[0].opts.signal.aborted,true);
+ assert.equal(cold.faDisposeClubFirstPaint,undefined);assert.equal(cold.faClubRosterPreboot,undefined);
+ cold.tabs.scrollLeft=0;events[0].fn();assert.equal(cold.tabs.scrollLeft,0);
+ location.pathname='/clubs/it/2/history';const warm=makeHost(),end=bootstrap(...args,{host:warm,warm:true});
+ assert.equal(warm.tabs.scrollLeft,200);assert.equal(warm.links[4].attrs['aria-current'],'page');
+ assert.equal(warm.links[4].href,'/clubs/it/2/history');assert.equal(warm.nodes.get('.club-first-paint-other').hidden,false);
+ assert.equal(warm.nodes.get('.club-first-paint-overview').hidden,true);assert.equal(events.length,1,'warm entry never adds cold pageshow');
+ assert.equal(cold.tabs.scrollLeft,0);end();assert.equal(warm.faDisposeClubFirstPaint,undefined);
 });

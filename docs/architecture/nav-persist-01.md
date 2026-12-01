@@ -404,3 +404,10 @@ requests are pending. Keep existing parser-time roster navigation, labels,
 columns, record scope and fixture season projection. Extend the isolated CRLF
 fixture to include the new module. The generated Club HTML differs only in the
 canonical inline function; no sporting data or identity catalogue changes.
+
+The first-paint regression executes the actual module in a simulated DOM:
+separate hosts, per-club stored scroll, one cold pageshow replay, idempotent
+dispose, roster preboot release, blocked stale callback and no new pageshow
+listener on warm entry. Parent also owns partially created preboot on failure.
+Route integration still needs the shared History modal extraction, canonical
+crest catalogue check, native fallback and intra-club history coordination.

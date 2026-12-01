@@ -21,8 +21,9 @@
  }
  mounted.set(host,dispose);
  try{
-  if(!host.faDisposeClubFirstPaint&&mountFirstPaint)mountFirstPaint(host);
-  own(host.faDisposeClubFirstPaint);
+  try{
+   if(!host.faDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
+  }finally{own(host.faDisposeClubFirstPaint);}
  }catch(error){dispose();throw error;}
  void initialize();return dispose;
  async function initialize(){
