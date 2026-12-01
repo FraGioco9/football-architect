@@ -1,5 +1,7 @@
 # Football Conductor — staged identity and migration
 
+> **Historical approved kit and activation record.** #606/#864 completed the public and DEV rebrand. The staged SVGs and the original evidence below remain unchanged as the approved historical snapshot. Active assets are in `assets/brand/`; #895 may rename internal glyph identifiers there without altering artwork.
+
 Owner-approved product name (issue #606). The kit was approved and activated in the Draft/HOLD rebrand branch; main, deployed pages, infrastructure and the economic denomination remain unchanged. The owner approved a new baton, conducting sweeps and football pitch symbol. The new mark is manually reconstructed as editable SVG groups (fc-sweeps, fc-baton, fc-pitch, fc-field-markings). The original palette, FOOTBALL outlines, layout and wordmark SVG dimensions are preserved for review; CONDUCTOR is set in outlined Inter Regular, matching the previous second-line weight. No webfont, raster, script or new runtime dependency.
 
 | Layout | Dark | Light | Mono graphite | Mono white |

@@ -27,8 +27,11 @@ test("logo variants are self-contained path-only SVG and use approved name", () 
       assert.match(svg, /<path/);
       assert.match(svg, /aria-label="Football Conductor /);
       for (const id of ["fc-sweeps","fc-baton","fc-pitch","fc-field-markings"]) assert.ok(svg.includes('id="'+id+'"'), path+" contains "+id);
-      assert.doesNotMatch(svg, /Football Architect|M177 135A180/);
-      if (form !== "symbol") assert.equal([...svg.matchAll(/<use href="#fa-r-([A-Z])"/g)].map(m=>m[1]).join(""),"CONDUCTOR",path+" second-line lettering");
+      assert.doesNotMatch(svg, /Football Architect|M177 135A180|(?:id="|href="#)fa-[br]-[A-Z]/);
+      const ids = [...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+      assert.equal(new Set(ids).size, ids.length, path+" unique IDs");
+      for (const ref of svg.matchAll(/(?:\bhref="#|url\(#)([^")]+)[")]/g)) assert.ok(ids.includes(ref[1]), path+" resolved "+ref[1]);
+      if (form !== "symbol") assert.equal([...svg.matchAll(/<use href="#fc-r-([A-Z])"/g)].map(m=>m[1]).join(""),"CONDUCTOR",path+" second-line lettering");
       assert.doesNotMatch(svg, /<image\b|<text\b|<script\b|data:image\/|<foreignObject/i);
     }
   }
@@ -67,8 +70,8 @@ test("desktop horizontal logo fits its SVG viewBox without clipping", () => {
     // and deliberate margins so Chrome cannot clip artwork at the viewBox boundary.
     assert.ok(x<=90 && x+w>=1360,variant+" horizontal margins");
     assert.ok(y<=40 && y+h>=400,variant+" vertical margins");
-    assert.match(svg, /<use href="#fa-b-L"/);
-    assert.match(svg, /<use href="#fa-r-T"/);
+    assert.match(svg, /<use href="#fc-b-L"/);
+    assert.match(svg, /<use href="#fc-r-T"/);
   }
   assert.match(css,/\.brand-mark\{[^}]*width:260px;max-width:calc\(100vw - 222px\);height:79px/);
   assert.match(css,/\.brand-image\{[^}]*object-fit:contain/);

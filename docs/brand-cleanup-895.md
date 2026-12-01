@@ -1,0 +1,38 @@
+# BRAND-CLEANUP-01 — residual namespaces and cutover proposal (#895)
+
+Baseline: main `fdec70aacf4c3bdb8c0338b06c315d7911774786`, 1 Dec 2026. Targeted connector inspection; full checkout unavailable (DNS failure). Do not treat this as exhaustive. Currency #891/#894 and infrastructure retirement #804 are separate. No runtime security or storage contract is changed by this proposal.
+
+## Naming and sequencing
+
+Proposed project prefix FC/fc, or existing neutral names where preferable. Retain historical, immutable and negative-test evidence. Never substitute arbitrary occurrences of "fa" or ordinary architecture terms.
+
+1. Complete an exact-checkout tracked-content inventory before namespace-wide edits. Coordinate overlapping source with #894 and other active PRs, especially the DEV API proxy. No currency edits here.
+2. Browser storage: introduce canonical `football-conductor:` keys. For persistent theme/language read a valid canonical value first; only on missing/invalid canonical state use a validated old value, write the canonical value successfully, then remove the old key. Retain existing default/error behavior if storage is unavailable. For session navigation preserve the existing return-path validation and consume/remove both keys; never bypass same-origin checks. Migrate debug keys only in authorized local DEV; verify debug OFF and reset. Audit inline first-paint scripts and generated shells before implementing; do not edit generated HTML by hand. Time-bound fallback until migration/release QA is certified; no blind removal of preferences.
+3. Rename frontend classes, data attributes, JS globals, IDs, event names and test selectors as an atomic dependency set; regenerate via canonical generators and verify stable first paint, all locales and responsive layout. Rename DEV paths/env variables only with every producer/consumer and operator command; deny both old and new internal path prefixes on hosted/public serving, even after retirement. No protection weakening.
+4. Security proposal below requires owner review before implementation. Keep the existing security contracts until a coordinated verified cutover. 
+5. External state verification and any account mutation are separately approved. The GitHub ruleset ID 25124023 is active, protects main, enforces deletion/non-fast-forward protection, pull requests, required status checks and linear history; no bypass actors were returned. Proposed name FC-MAIN-PROTECTION, rename only with unchanged ID/rules/conditions/actors/check contexts. Read back before/after. Codex environment actual binding remains unknown; old pilot #524 and example #504 are closed, no automation starts. Gmail sender recorded in historical docs is not verified active; verify only permitted nonsecret metadata; no email or credential changes.
+
+## Proposed security contract (review required)
+
+- Cookies: `fa_player_local` → `fc_player_local`; `__Host-fa_player` → `__Host-fc_player`. Prefer one coordinated fresh-login boundary, not ambiguous dual-cookie authority. Preserve exact host-only attributes, local/HTTPS separation, expiry, logout and no cross-origin cookie forwarding. Old cookies must not grant authority after cutover; explicitly expire old names on their own host. Require owner approval of fresh-login/session invalidation impact before activation; no destructive D1 operation. Test old/new/duplicate/mixed/foreign cookies, logout and account-wide revocation.
+- CSRF derivations: current `fa-player-csrf-v1:` and `fa-admin-csrf-v1:` generate tokens whose digests are persisted in sessions; simply changing strings can break existing sessions. Propose new versioned `fc-player-csrf-v2:` / `fc-admin-csrf-v2:` for new sessions at the coordinated fresh-login boundary. Preserve token digest storage, strict digest verification, exact Origin, credential-version and expiry protections. No rewriting stored digests, no dual acceptance without an explicit authenticated version and tests; inventory every token issue/reissue/bridge and any remaining admin compatibility first. Confirm isolated migration/rollback before actual activation; if old sessions cannot safely survive rollback require fresh login on rollback too. No mass revocation implied.
+- Non-currency headers: propose `X-FC-Expected-Pool` and `X-FC-Source-SHA` with coordinated DEV proxy, Worker, release package, browser/CI consumer and smoke-check updates. Preserve fail-closed mismatched/absent pool checks as currently required and exact source SHA verification. Reject ambiguity when both names appear. Do not accept an old header as proof of the new contract. Coordinate currency header naming with #891; no changes to #894 from this PR.
+- Deployment sequence: prepare and prove isolated local Worker/D1 and browser tests with both valid and rejected paths, align source at exact main and certify required checks, obtain separate owner review/merge/activation authorization, deploy compatible package and update DEV together; read-only hosted smoke then separately authorized authenticated acceptance. Keep prior package as rollback and require reauthentication if needed. No reset, replay, D1 rewrite or credential forwarding.
+
+## Full audit procedure (pending actual checkout)
+
+Use a clean checkout pinned to the reviewed SHA, not the online shared database. On PowerShell or a POSIX shell:
+
+```text
+git rev-parse HEAD
+git status --short
+git ls-files
+git grep -I -n -i -E 'football[ _-]?architect|architect credits|x-fa-|__host-fa_|__fa_dev__|(^|[^[:alnum:]_])fa[_-]|data-fa-|faShell|faDebug|faDev' HEAD --
+git grep -I -n -i -E 'localStorage|sessionStorage|csrf|set-cookie|postMessage|idempotency' HEAD --
+```
+
+Search generated artifacts as well as canonical sources, filename variants, remaining camel-case identifiers and serialized/hashing namespaces; review binaries visually and active PR diffs. The broad second search is for manual dependency discovery, not a renaming rule. Keep historical artifacts and negative assertions unchanged; report the path, match class, owning issue and justification for each retained item without copying sensitive values. Scan again after regeneration; distinguish absence of active names from permitted history. A zero search result from unindexed GitHub code search is not certification.
+
+## First safe source batch
+
+Active eight horizontal/vertical wordmark SVGs: rename the local outlined glyph IDs and references only (fa-b/r → fc-b/r); reverse substitution must recover the original bytes. Preserve staged historical approved kit, artwork, palette and geometry. Branding test checks correct lettering, unique/resolved local references and obsolete glyph IDs. Current operational docs distinguish closed D1 cutover and disabled historical Codex pilot from actual live state. Native generator/browser and exact-head CI not yet certified.
