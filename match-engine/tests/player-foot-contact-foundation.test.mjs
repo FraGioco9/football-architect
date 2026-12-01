@@ -13,7 +13,8 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
  FOOT_CONTACT_ROUNDING_M,FOOT_CONTACT_CENTER_HEIGHT_M,FOOT_CONTACT_FRICTION,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
- validateFootContactFrame} from '../src/player-foot-contact.mjs';
+ validateFootContactFrame,boundNativeShoeCenterStep,boundNativeShoeElevationStep,
+ NATIVE_SHOE_MAX_CENTER_HEIGHT_M,NATIVE_SHOE_MAX_VERTICAL_MPS} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
 import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,nativeWidenedReceivingSupport,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativePassShoeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
@@ -625,8 +626,11 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
    maxShoeStepM=Math.max(maxShoeStepM,Math.hypot(nextX-x,nextZ-z));
    maxVerticalShoeSpeed=Math.max(maxVerticalShoeSpeed,Math.abs(nextZ-z)/PLAYER_DT);
    maxShoeZ=Math.max(maxShoeZ,nextZ);
-   shoe.setNextKinematicTranslation({x:nextX,y:0,z:nextZ});
-   x=nextX;z=nextZ;
+   // Exercise the common XYZ limiter using the same physical fixture
+   // path. The certified trajectory is already within both bounds.
+   const bounded=boundNativeShoeCenterStep({x,y:0,z},{x:nextX,y:0,z:nextZ},verticalLimit);
+   shoe.setNextKinematicTranslation(bounded);
+   x=bounded.x;z=bounded.z;
    const pre=measure();
    world.step(queue);
    let began=false,ended=false;
@@ -781,7 +785,45 @@ test('#893 ground-to-sole preparation measures continuous lift and actual releas
   assert.ok(contact.maxVerticalShoeSpeed<=1.5+1e-8);
   assert.equal(control.firstStart,null);
   assert.equal(control.forceTicks,0);
+  assert.ok(result.clearPreparation,'no incidental contact during real ground lift');
+  assert.ok(result.stoppedAfterRelease,'measured full rest must survive last physical END');
+  assert.equal(contact.startCount,1);
+  assert.equal(contact.endCount,1);
   assert.ok(Number.isFinite(contact.final.forwardMps));
   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),contact,'deterministic physical replay');
+ }
+});
+
+// Pure shared pose limits, independent of any Brake decision or LAB.
+test('#893 optional paired shoe elevation is continuous, mirrored and preserves ordinary ground poses',()=>{
+ for(const dir of [1,-1]){
+  const ground=Object.freeze({x:dir*5,y:dir*2,facingRad:dir===1?0:Math.PI});
+  const ordinary=Object.freeze({...ground,x:ground.x+dir*.06});
+  assert.equal(boundNativeShoeElevationStep(ordinary,ground),ordinary);
+  assert.equal(footProxyTransform(ground).z,FOOT_CONTACT_CENTER_HEIGHT_M);
+  assert.throws(()=>footProxyTransform({...ground,nativeShoeCenterHeightM:.35}),RangeError);
+  assert.throws(()=>footProxyTransform({...ground,nativeShoeCenterHeightM:NaN}),RangeError);
+  assert.throws(()=>footProxyTransform({...ground,nativeShoeCenterHeightM:.08}),RangeError);
+  const target={...ground,x:ground.x+dir*.2,y:ground.y+dir*.1,nativeShoeCenterHeightM:NATIVE_SHOE_MAX_CENTER_HEIGHT_M};
+  const first=boundNativeShoeElevationStep(target,ground),before=footProxyTransform(ground),after=footProxyTransform(first);
+  assert.ok(Math.abs(after.z-before.z-NATIVE_SHOE_MAX_VERTICAL_MPS*PLAYER_DT)<1e-10);
+  assert.ok(Math.hypot(after.x-before.x,after.y-before.y,after.z-before.z)<=7*PLAYER_DT);
+  assert.ok(dir*(after.x-before.x)>0&&dir*(after.y-before.y)>0);
+  assert.ok(Math.abs((after.x-before.x)-2*(after.y-before.y))<1e-9);
+  let pose=first;
+  for(let i=0;i<20;i++)pose=boundNativeShoeElevationStep(target,pose);
+  assert.ok(Math.abs(footProxyTransform(pose).z-.34)<1e-10);
+  const lowered={x:pose.x,y:pose.y,facingRad:pose.facingRad};
+  for(let i=0;i<11;i++){
+   const prior=footProxyTransform(pose);
+   pose=boundNativeShoeElevationStep(lowered,pose);
+   const next=footProxyTransform(pose);
+   assert.ok(prior.z-next.z<=1.5*PLAYER_DT+1e-10);
+   assert.ok(next.z>=FOOT_CONTACT_CENTER_HEIGHT_M);
+  }
+  assert.equal(pose.nativeShoeCenterHeightM,undefined);
+  assert.equal(footProxyTransform(pose).z,FOOT_CONTACT_CENTER_HEIGHT_M);
+  assert.equal(boundNativeShoeElevationStep(lowered,pose),lowered);
+  assert.throws(()=>boundNativeShoeCenterStep(before,after,1.6),TypeError);
  }
 });

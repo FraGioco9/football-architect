@@ -8,7 +8,7 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
  FOOT_CONTACT_ROUNDING_M,FOOT_CONTACT_FRICTION,
  FOOT_CONTACT_RESTITUTION,footProxyTransform,
- validateFootContactFrame} from './player-foot-contact.mjs';
+ validateFootContactFrame,boundNativeShoeElevationStep} from './player-foot-contact.mjs';
 import {createFootContactTimeline} from './player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence} from './player-foot-contact-solver.mjs';
 
@@ -890,12 +890,17 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      return currentCarryCycle&&!recovering&&!cycleRecovery&&phase==='sprint'?
       nativeSprintShoeApproachTarget(bounded,previous,preStepBall,profile,ballCollider.radius()):bounded;
     };
-    const right=carryApproach(rightTarget,pair.actual,'right');
+    // Final 3D bound follows every existing planar projection. No
+    // elevation target is produced by the ordinary carry cycle yet.
+    const right=boundNativeShoeElevationStep(carryApproach(rightTarget,pair.actual,'right'),pair.actual);
     const pose=footProxyTransform(right);
+    const priorRight=footProxyTransform(pair.actual);
+    if(Math.hypot(pose.x-priorRight.x,pose.y-priorRight.y,pose.z-priorRight.z)>7/60+1e-5)
+     throw new TypeError('Paired right shoe exceeds actual 3D continuity');
     pair.body.setNextKinematicTranslation({x:pose.x,y:pose.y,z:pose.z});
     pair.body.setNextKinematicRotation(pose.rotation);
     pair.actual=right;
-    return carryApproach(leftTarget,actualShoeFeet[i],'left');
+    return boundNativeShoeElevationStep(carryApproach(leftTarget,actualShoeFeet[i],'left'),actualShoeFeet[i]);
    }));
   }
   const rightFoot=rightDesired?
@@ -905,7 +910,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    const p=poses[i];
    if(strideIds.has(initialPlayers[i].id)||nativePairs.has(initialPlayers[i].id)||i===shotReleaseIndex){
     const previous=footProxyTransform(actualShoeFeet[i]);
-    if(Math.hypot(p.x-previous.x,p.y-previous.y)>7/60+1e-5)
+    if(Math.hypot(p.x-previous.x,p.y-previous.y,p.z-previous.z)>7/60+1e-5)
      throw new TypeError('D-01 real shoe exceeds original 7m/s continuity');
    }
    bodies[i].setNextKinematicTranslation({x:p.x,y:p.y,
