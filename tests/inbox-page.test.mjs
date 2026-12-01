@@ -121,3 +121,15 @@ test('Inbox progressive batches append in order, ignore duplicates and never tri
  assert.equal(canLoadInboxMore(ready),true);
  for(const [key,value] of [['cursor',null],['busy',true],['pending',true],['failed',true],['visible',false],['remaining',113]])assert.equal(canLoadInboxMore({...ready,[key]:value}),false);
 });
+
+test('Inbox progressive loading retains scroll and exposes only a retry on failure',()=>{
+ const page=readFileSync(new URL('../assets/inbox-page.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
+ assert.ok(page.includes('consumed.has(candidate)'));
+ assert.ok(page.includes('moreController===extra'));
+ assert.ok(page.includes('list.scrollTop=scrollBeforeAppend'));
+ assert.ok(page.includes("on(list,'scroll'"));
+ assert.ok(page.includes('moreError&&!retry'));
+ assert.ok(html.includes('id="inbox-retry-more"'));
+ for(const id of ['inbox-prev','inbox-next','inbox-page-number'])assert.ok(!html.includes('id="'+id+'"'));
+});

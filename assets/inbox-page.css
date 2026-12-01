@@ -43,7 +43,7 @@
 .inbox-entry time{text-align:end;white-space:normal;overflow:visible}
 .inbox-entry time span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inbox-placeholder:last-child,.inbox-entry:last-child{border-bottom-color:transparent}
-#inbox-rows:has(>.inbox-empty){min-height:100%}
+#inbox-rows:has(>.inbox-empty){height:100%}
 #inbox-more{min-height:1px}
 .inbox-more-skeleton{display:grid;grid-template-columns:1fr 64px;gap:12px;align-items:center;min-height:56px;padding:8px 12px 8px 24px;box-sizing:border-box}
 .inbox-more-skeleton .app-skeleton-bar{margin:0;width:70%}
