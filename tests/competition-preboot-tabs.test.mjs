@@ -109,3 +109,12 @@ test('COMPETITIONS #516: all 18 generated pages install preboot before deferred 
     assert.equal((html.match(/data-fa-competition-preboot/g)||[]).length, 1, id + ': one preboot');
   }
 });
+
+test('NAV-PERSIST-01 warm competition prepaint resolves only canonical detail routes and legal subviews',async()=>{
+ const {competitionFirstPaintSelection}=await import('../assets/competition-first-paint.mjs');
+ assert.deepEqual(competitionFirstPaintSelection('/competitions/it-1/standings','?season=2&table=second'),{id:'it-1',view:'standings',table:'second',excluded:[]});
+ assert.deepEqual(competitionFirstPaintSelection('/competitions/int-2/fixtures','?matchday=final&table=last5'),{id:'int-2',view:'fixtures',table:'overall',excluded:['first','second','last5']});
+ assert.equal(competitionFirstPaintSelection('/competitions/it-1/admin',''),null);
+ assert.equal(competitionFirstPaintSelection('/competitions',''),null);
+ assert.equal(competitionFirstPaintSelection('/competitions/it-3/standings',''),null);
+});
