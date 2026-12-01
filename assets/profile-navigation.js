@@ -64,9 +64,10 @@
   const hint=inboxHint(win);
   try{if(win.performance?.getEntriesByType?.('navigation')?.[0]?.type==='reload')hint.clear()}catch{}
   let value=hint.read(),entry=null,hidden=false;
+  try{if(!value&&win.sessionStorage.getItem(inboxKey)){hint.clear();win.sessionStorage.removeItem('fa:admin:permissions:v1');win.sessionStorage.removeItem('fa:player:anonymous:v1')}}catch{}
   const paint=()=>{
    const words=inboxWords[doc.documentElement.lang]||inboxWords.en;
-   if(!value||hidden){entry?.remove();entry=null;sidebar.removeAttribute('data-inbox-authenticated');return}
+   if(!value){entry?.remove();entry=null;sidebar.removeAttribute('data-inbox-authenticated');return}
    sidebar.setAttribute('data-inbox-authenticated','');
    if(!entry||!entry.isConnected){
     entry=doc.createElement('a');entry.id='app-nav-inbox';entry.className='fa-shell-link';entry.dataset.shellItem='inbox';
@@ -77,7 +78,7 @@
     const badge=doc.createElement('strong');badge.className='inbox-nav-count';badge.setAttribute('aria-hidden','true');
     entry.append(icon,label,badge);target.prepend(entry);
    }
-   const count=value.count,show=Number.isSafeInteger(count)&&count>0,label=words[0],href=new URL('/inbox',win.location.href);
+   const count=value.count,show=!hidden&&Number.isSafeInteger(count)&&count>0,label=words[0],href=new URL('/inbox',win.location.href);
    if(['de','es','fr','it'].includes(doc.documentElement.lang))href.searchParams.set('lang',doc.documentElement.lang);
    entry.href=href.href;entry.querySelector('.inbox-nav-label').textContent=label;
    const badge=entry.querySelector('.inbox-nav-count');badge.hidden=!show;badge.textContent=show?(count>99?'99+':String(count)):'';
@@ -103,7 +104,7 @@
   win.addEventListener('popstate',paint);
   win.addEventListener('pagehide',()=>{hidden=true;paint()});
   win.addEventListener('pageshow',event=>{if(event.persisted){hidden=false;value=hint.read();paint()}});
-  win.addEventListener('storage',event=>{if(event.key===epochKey||event.key===null){clear();win.dispatchEvent(new win.CustomEvent('fa:inbox-session-invalidated'))}});
+  win.addEventListener('storage',event=>{if(event.key===epochKey||event.key===null){clear();try{win.sessionStorage.removeItem('fa:admin:permissions:v1');win.sessionStorage.removeItem('fa:player:anonymous:v1')}catch{}win.dispatchEvent(new win.CustomEvent('fa:inbox-session-invalidated'))}});
   new win.MutationObserver(()=>{win.queueMicrotask(paint)}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   paint();
  }
@@ -181,6 +182,7 @@
    if(cached!==null)show(canAccessAdmin(cached));else paint();
   }else{
    void check();
+   win.addEventListener('fa:inbox-session-invalidated',()=>{permissionsCache.clear();void check()});
    // BFCache restores keep the last tab snapshot; no redundant 401 requests.
    // A real reload creates a new document and invalidates the snapshot above.
   }

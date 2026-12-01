@@ -110,7 +110,7 @@ export function mountInbox(root,win=window){
  on(refresh,'click',()=>{cursors=[null];page=0;void load({authenticate:!session,mark:false})});
  on(prev,'click',()=>{if(page>0&&!busy){page--;void load({mark:false})}});
  on(next,'click',()=>{if(nextCursor&&!busy){cursors=cursors.slice(0,page+1);cursors.push(nextCursor);page++;void load({mark:false})}});
- on(read,'click',async()=>{if(!current||busy||!session)return;const job=start(),id=current.id,want=current.readAt===null;busy=true;render();try{const changed=await request('/api/player/inbox/'+id+'/read',job,{read:want});if(!live(job))return;applyMessage(changed.message);count(changed.unreadCount);busy=false;render()}catch(error){failure(error,job)}});
+ on(read,'click',async()=>{if(!current||busy||!session)return;const job=start(),id=current.id,want=current.readAt===null;busy=true;render();try{const changed=await request('/api/player/inbox/'+id+'/read',job,{read:want});if(!live(job))return;applyMessage(changed.message);count(changed.unreadCount);if(filter.value==='unread'&&!want){cursors=[null];page=0;void load({mark:false});return}busy=false;render()}catch(error){failure(error,job)}});
  on(win,'popstate',()=>{void navigate(selectedMessage(url()),false)});
  on(win,'fa:inbox-session-invalidated',()=>{controller?.abort();epoch++;clearPrivate();if(!suspended){cursors=[null];page=0;void load({authenticate:true,mark:false})}});
  on(win,'pagehide',()=>{suspended=true;controller?.abort();epoch++;clearPrivate();phase='loading';status.textContent=''});
