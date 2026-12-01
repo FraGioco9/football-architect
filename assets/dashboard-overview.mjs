@@ -57,6 +57,7 @@ export function mountDashboard(root){
    root.querySelectorAll('[data-dash-aria]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.dashAria)));
   }
   function blank(){
+   delete root.dataset.dashInauguralEmpty;
    for(const [k,el] of Object.entries(lists)){el.innerHTML=skeletons[k];el.setAttribute('aria-busy','true')}
    for(const name of ['recent','next','events'])write('note',name,'');
    retry.hidden=true;
@@ -149,6 +150,8 @@ export function mountDashboard(root){
     put('recent',[]);put('next',[]);
     // S0-16: the world note already explains the inaugural preseason.
     write('note','recent','');write('note','next','');
+    // S0-17: compact only settled, authoritative Season 0 lists.
+    root.dataset.dashInauguralEmpty='true';
     return;
    }
    const days=chooseDashboardDays(window.faWorldCalendarModel.createSeason(w.seasonNumber).days,w.day);
@@ -216,6 +219,7 @@ export function mountDashboard(root){
    window.removeEventListener('fa:world-invalidated',invalidated);
    window.removeEventListener('fa:source-change',invalidated);
    window.removeEventListener('pageshow',onPageShow);
+   delete root.dataset.dashInauguralEmpty;
    mountedDashboards.delete(root);
    unsubscribe?.();
   }

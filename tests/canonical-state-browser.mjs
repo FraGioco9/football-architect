@@ -151,6 +151,17 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    assert.equal(await page.locator('[data-dash-note="'+name+'"]').textContent(),'');
    assert.equal(await page.locator('[data-dash-list="'+name+'"]').getAttribute('aria-busy'),'false');
   }
+  // S0-17 — the three settled empty lists do not reserve match rows.
+  for(const width of [390,1440]){
+   await page.setViewportSize({width,height:844});
+   await page.waitForFunction(()=>document.querySelector('.fa-dashboard-overview')?.dataset.dashInauguralEmpty==='true');
+   for(const name of ['recent','next','events']){
+    const list=page.locator('[data-dash-list="'+name+'"]');
+    assert.equal(await list.evaluate(el=>el.getBoundingClientRect().height),0,'Season 0 '+name+' list has no empty height');
+   }
+   assert.equal(await page.locator('#dashboard-match-centre-heading').isVisible(),true);
+   assert.equal(await page.locator('#dashboard-events-heading').isVisible(),true);
+  }
   await page.evaluate(()=>document.documentElement.lang='it');
   await page.waitForFunction(()=>document.querySelector('[data-dash-note="world"]')?.textContent==='La stagione 1 non è ancora iniziata.');
   assert.equal(await page.locator('[data-dash-value="phase"]').textContent(),'Non iniziata');
@@ -160,6 +171,8 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
   await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='active'&&document.querySelector('[data-dash-value="phase"]')?.textContent==='In progress');
   assert.equal(await page.locator('[data-dash-note="world"]').textContent(),'');
+  assert.equal(await page.locator('.fa-dashboard-overview').getAttribute('data-dash-inaugural-empty'),null);
+  assert.equal(await page.locator('[data-dash-list="recent"]').evaluate(el=>getComputedStyle(el).minHeight),'240px');
   await page.waitForLoadState('networkidle');checks++;
   // Empty public competition refresh must preserve loaded header/crest DOM and open menus.
   await page.goto(origin+'/competitions/it-1/standings?season=1',{waitUntil:'networkidle'});
