@@ -548,6 +548,22 @@ test('#830 denomination opt-in proxy allows only explicit canonical anonymous pl
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
 
+test('Monitoring bridge forwards only an exact protected GET',async()=>{
+ const seen=[];
+ const upstream=createServer((req,res)=>{seen.push([req.url,req.method,req.headers.cookie]);res.writeHead(200,{'Content-Type':'application/json'});res.end('{"checkedAt":1770000000}');});
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const target='http://127.0.0.1:'+upstream.address().port;
+ const bridge=createServer((req,res)=>proxyAdminApi(req,res,{target}));bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ try{
+  const send=(path,method='GET')=>new Promise((resolve,reject)=>{const r=request({hostname:'127.0.0.1',port:bridge.address().port,path,method,headers:{Host:'app.localhost:2000',Cookie:'synthetic=session'}},res=>{res.resume();res.on('end',()=>resolve(res.statusCode))});r.on('error',reject);r.end();});
+  assert.equal(await send('/api/admin/monitoring'),200);
+  assert.equal(await send('/api/admin/monitoring','POST'),405);
+  assert.equal(await send('/api/admin/monitoring?season=1'),403);
+  assert.equal(await send('/api/admin/monitoring-extra'),404);
+  assert.deepEqual(seen,[['/api/admin/monitoring','GET','synthetic=session']]);
+ }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
+});
+
 // #591: private path never joins the anonymous LAN transport.
 test('Admin Matches proxy forwards bounded GET filters only on loopback',async()=>{
  const upstream=createServer((request,res)=>{

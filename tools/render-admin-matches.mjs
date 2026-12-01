@@ -19,10 +19,10 @@ export function renderAdminMatches(){
 }
 
 export function augmentMatchesDirectory(html){
- const anchor='>Reset</a></section></div>';
+ const anchor='>Reset</a></section>';
  if(!html.includes(anchor)||html.includes('data-admin-panel="matches"'))throw Error('Missing or duplicate Admin Matches directory anchor');
  const card='<section class="app-panel admin-directory-card" data-admin-panel="matches" hidden aria-labelledby="admin-card-matches-title"><h2 id="admin-card-matches-title" data-admin-matches-copy="matches">'+labels.matches+'</h2><p data-admin-matches-copy="matchesDescription">'+labels.matchesDescription+'</p><a class="app-link app-link-primary" href="/admin/matches" data-admin-card="matches" data-admin-matches-copy="matches">'+labels.matches+'</a></section>';
- return html.replace(anchor,'>Reset</a></section>'+card+'</div>').replace('</head>','  <script type="module" src="/assets/admin-matches.mjs"></script>\n</head>');
+ return html.replace(anchor,anchor+card).replace('</head>','  <script type="module" src="/assets/admin-matches.mjs"></script>\n</head>');
 }
 
 export function renderMatchesShell(html){

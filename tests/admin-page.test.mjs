@@ -45,7 +45,7 @@ test('Admin removes Details and retains inline protected reset with a next-day p
 
 
 test('Admin directory and child pages have isolated, protected markup',async()=>{
- for(const id of ['admin','admin/calendar','admin/players','admin/contracts','admin/licenses','admin/rewards','admin/economy','admin/reset','admin/matches']){
+ for(const id of ['admin','admin/calendar','admin/players','admin/contracts','admin/licenses','admin/rewards','admin/economy','admin/reset','admin/monitoring','admin/matches']){
   const path='/'+id,file=id+'/index.html';
   assert.equal(parseRoute(path)?.canonical,path);
   assert.equal(buildRoute({kind:'page',id}),path);
@@ -53,16 +53,16 @@ test('Admin directory and child pages have isolated, protected markup',async()=>
   assert.ok(isAllowlistedPublicPath(file),file);
   assert.ok(planPublicFiles().includes(file));
   const initial=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-  if(id==='admin/contracts'||id==='admin/rewards'||id==='admin/economy'||id==='admin/reset'||id==='admin/matches'){
+  if(id==='admin/contracts'||id==='admin/rewards'||id==='admin/economy'||id==='admin/reset'||id==='admin/monitoring'||id==='admin/matches'){
    assert.match(initial,/<section\b[^>]*id="app-admin"[^>]*data-admin-access="pending"/);
    assert.doesNotMatch(initial,/<section\b[^>]*id="app-admin"[^>]*\bhidden/);
   }else assert.match(initial,/<section\b[^>]*id="app-admin"[^>]*\bhidden/);
  }
  const home=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');
  assert.match(home,/data-admin-directory/);
- assert.equal((home.match(/class="app-panel admin-directory-card"/g)||[]).length,8,'Eight separate Admin boxes');
- assert.equal((home.match(/<p data-(?:admin-directory-copy|inspection-copy|app-i18n|admin-matches-copy)="[^"]+Description">[^<]+<\/p>/g)||[]).length,8,'Each directory card retains its localized description');
- assert.equal((home.match(/class="app-link app-link-primary"/g)||[]).length,8,'Each Admin box has a clear navigation button');
+ assert.equal((home.match(/class="app-panel admin-directory-card"/g)||[]).length,9,'Nine separate Admin boxes');
+ assert.equal((home.match(/<p data-(?:admin-directory-copy|inspection-copy|monitoring-copy|admin-matches-copy|app-i18n)="[^"]+Description">[^<]+<\/p>/g)||[]).length,9,'Each directory card retains its localized description');
+ assert.equal((home.match(/class="app-link app-link-primary"/g)||[]).length,9,'Each Admin box has a clear navigation button');
  assert.match(home,/href="\/admin\/calendar"/);
  assert.match(home,/href="\/admin\/players"/);
  assert.match(home,/href="\/admin\/contracts"/);
@@ -277,13 +277,15 @@ test('Inspection routes reuse the canonical Admin shell and expose no execute co
 
 test('Economy shares site cards, active tabs, tables and pagination without redundant headings',()=>{const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');assert.match(page,/app-competition-stat-card app-competition-stat-card--compact inspection-metric/);assert.match(page,/app-competition-tab is-active" role="tab" id="inspection-tab-overview"/);assert.equal((page.match(/class="app-players-table" data-inspection-table/g)||[]).length,4);assert.equal((page.match(/class="app-players-pagination inspection-pagination"/g)||[]).length,2);assert.doesNotMatch(page,/<h2 data-inspection-copy="reconciliation"/);assert.match(page,/inspection-status-row/);});
 
+test('Monitoring uses the canonical protected shell and static geometry without write controls',async()=>{const {renderAdminMonitoring}=await import('../tools/render-admin-monitoring.mjs');const page=readFileSync(new URL('../admin/monitoring/index.html',import.meta.url),'utf8');assert.ok(page.includes(renderAdminMonitoring()));assert.match(page,/data-admin-monitoring aria-busy="true"/);assert.match(page,/data-monitoring-refresh/);assert.equal((page.match(/data-monitoring-value="/g)||[]).length,20);assert.doesNotMatch(page,/data-admin-contracts|data-inspection-preview|data-inspection-scope|<form/);});
+
 test('Admin Matches uses the canonical protected shell, fixed skeleton and read-only filters',async()=>{
  const {renderAdminMatches}=await import('../tools/render-admin-matches.mjs');
  const page=readFileSync(new URL('../admin/matches/index.html',import.meta.url),'utf8');
  assert.ok(page.includes(renderAdminMatches()));assert.match(page,/data-admin-access="pending"/);
  assert.equal((page.match(/class="inspection-skeleton admin-matches-placeholder"/g)||[]).length,10);
  assert.match(page,/data-matches-filter="season"/);assert.match(page,/data-matches-filter="competition"/);assert.match(page,/data-matches-filter="status"/);
- assert.match(page,/class="admin-licenses admin-licenses-fields admin-matches-filters"/);assert.match(page,/src="\/assets\/admin-licenses\.js" defer/);assert.match(page,/data-inspection-table/);assert.match(page,/data-matches-pagination/);assert.equal((page.match(/data-matches-dropdown-placeholder>/g)||[]).length,2);assert.equal((page.match(/class="language-chevron" viewBox="0 0 20 20"/g)||[]).length,2);assert.match(page,/data-matches-filter="competition" hidden tabindex="-1" aria-hidden="true" disabled/);assert.match(page,/data-matches-filter="status" hidden tabindex="-1" aria-hidden="true" disabled/);assert.match(page,/data-matches-season-prev[^>]*><svg class="site-chevron site-chevron-left"/);assert.match(page,/data-matches-season-next[^>]*><svg class="site-chevron site-chevron-right"/);
+ assert.match(page,/class="admin-licenses admin-licenses-fields admin-matches-filters"/);assert.match(page,/src="\/assets\/admin-licenses\.js" defer/);assert.match(page,/data-inspection-table/);assert.match(page,/data-matches-pagination/);assert.equal((page.match(/data-matches-dropdown-placeholder>/g)||[]).length,2);assert.equal((renderAdminMatches().match(/class="language-chevron" viewBox="0 0 20 20"/g)||[]).length,2);assert.match(page,/data-matches-filter="competition" hidden tabindex="-1" aria-hidden="true" disabled/);assert.match(page,/data-matches-filter="status" hidden tabindex="-1" aria-hidden="true" disabled/);assert.match(page,/data-matches-season-prev[^>]*><svg class="site-chevron site-chevron-left"/);assert.match(page,/data-matches-season-next[^>]*><svg class="site-chevron site-chevron-right"/);
  assert.match(page,/data-matches-refresh/);assert.match(page,/data-matches-prev/);assert.match(page,/data-matches-next/);
  assert.doesNotMatch(page,/data-admin-contracts|data-matches-(?:simulate|retry|delete|edit)/);
  const home=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');assert.match(home,/data-admin-panel="matches" hidden/);
