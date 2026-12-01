@@ -1,6 +1,7 @@
 /* Passive club images, shared by standings, fixtures, Stats and History. */
 (() => {
  'use strict';
+ if(window.faClubCrestRendererReady)return;
  const catalog=window.faClubCrests;
  if(!catalog||typeof catalog!=='object')return;
  // Generated Match Detail uses only published IDs; older club pages still use
@@ -52,4 +53,5 @@
    else for(const node of record.addedNodes)scan(node);
   }
  }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-club-crest']});
+ window.faClubCrestRendererReady=true;
 })();

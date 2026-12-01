@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 const require=createRequire(import.meta.url);
 const model=require('../assets/world-calendar-model.js');
 globalThis.faWorldCalendarModel=model;
@@ -40,4 +42,32 @@ test('CAL-IMP-05A world state exposes pending vs unavailable to History without 
  assert.equal(state.get().worldStatus,'unavailable');
  assert.equal(state.get().world,null);
  assert.deepEqual(events,['unavailable']);
+});
+
+
+test('NAV-PERSIST-01 shared clock loaded before Calendar resolves the late model without replacing World state',()=>{
+ const clockSource=readFileSync(new URL('../assets/world-clock-adapter.js',import.meta.url),'utf8');
+ const modelSource=readFileSync(new URL('../assets/world-calendar-model.js',import.meta.url),'utf8');
+ const window={document:{}};
+ const scope={window};
+ runInNewContext(clockSource,scope);
+ const api=window.faWorldClockAdapter,state=window.faWorldState;
+ const observed=[];state.subscribe(value=>observed.push(value.worldStatus));
+ assert.equal(api.normalize(null).current,null);
+ assert.throws(()=>api.project(1,null),/World Calendar model unavailable/);
+ assert.throws(()=>api.projectCompetition(1,'IT-1',null),/World Calendar model unavailable/);
+ const ticket=state.beginRead();
+ assert.equal(state.acceptWorld({schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:4,seasonNumber:1,day:20,phase:'active'},ticket),true);
+ runInNewContext(modelSource,scope);
+ assert.equal(window.faWorldClockAdapter,api);
+ assert.equal(window.faWorldState,state);
+ assert.equal(state.get().current.day,20);
+ assert.equal(api.project(1,null).days.length,56);
+ assert.equal(api.project(1,null).days[19].relative,null);
+ const snapshot={source:{kind:'dev',reference:'fixture'},current:{season:1,day:20}};
+ assert.equal(api.project(1,snapshot).days[19].relative,'current');
+ assert.equal(api.projectCompetition(1,'IT-1',snapshot).days.length,56);
+ assert.throws(()=>api.project(1,{...snapshot,eventStates:[{status:'completed'}]}),/Lifecycle data/);
+ assert.equal(state.unavailable(state.beginRead()),true);
+ assert.equal(observed.join(','),'ready,unavailable');
 });

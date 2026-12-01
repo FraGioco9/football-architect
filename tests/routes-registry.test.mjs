@@ -40,3 +40,285 @@ test('A03-04D: classic and CommonJS route cores expose the same immutable pure A
   const before=api.buildRoute;assert.equal(Reflect.set(api,'buildRoute',null),false);assert.equal(api.buildRoute,before);
  }
 });
+
+import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator, calendarEntry, persistentFamily, matchInitialScript, clubRouteBase, validatePublicProfileDocument} from '../assets/persistent-navigation.mjs';
+const origin = 'https://app.example.test';
+const registered = () => new Map([['/dashboard', async () => 'dashboard'], ['/transfers', async () => 'transfers']]);
+
+test('NAV-PERSIST-01 only explicit compatible public pilot routes are eligible', () => {
+  const adapters = registered(), from = origin + '/dashboard';
+  assert.equal(resolvePersistentTarget(from, '/transfers?lang=it#results', adapters).href, origin + '/transfers?lang=it#results');
+  for (const to of ['/dashboard?lang=it', '/account', '/account/login', '/admin', '/admin/calendar', '/api/world', '/profile/User123', '/guide', '/404', '/players/1', '/transfers/', '/%74ransfers', 'https://site.example.test/transfers', 'https://u:p@app.example.test/transfers', 'javascript:void(0)']) {
+    assert.equal(resolvePersistentTarget(from, to, adapters), null, to);
+  }
+  assert.equal(resolvePersistentTarget(origin + '/admin', '/transfers', adapters), null);
+  adapters.delete('/dashboard');
+  assert.equal(resolvePersistentTarget(from, '/transfers', adapters), null);
+});
+
+test('NAV-PERSIST-01 page disposal aborts and releases every resource once', () => {
+  const lifetime = createPageLifetime(), calls = [];
+  lifetime.own(() => calls.push('first'));
+  lifetime.own(() => {calls.push('failed'); throw Error('cleanup');});
+  lifetime.own(() => calls.push('last'));
+  assert.equal(lifetime.active(), true);
+  assert.throws(() => lifetime.dispose(), AggregateError);
+  assert.equal(lifetime.signal.aborted, true);
+  assert.equal(lifetime.active(), false);
+  lifetime.dispose();
+  lifetime.own(() => calls.push('late'));
+  assert.deepEqual(calls, ['last', 'failed', 'first', 'late']);
+});
+
+test('NAV-PERSIST-01 latest navigation alone may commit; preserve query/hash and pop mode', async () => {
+  const adapters = registered(), commits = [], failures = [], pending = [];
+  adapters.set('/transfers', ({signal}) => new Promise(resolve => pending.push({signal, resolve})));
+  const router = createNavigationCoordinator({adapters, commit: value => commits.push(value), fallback: value => failures.push(value)});
+  const first = router.navigate({from: origin+'/dashboard', to:'/transfers?name=A'});
+  const second = router.navigate({from: origin+'/dashboard', to:'/transfers?name=B#results', mode:'pop'});
+  assert.equal(pending[0].signal.aborted, true);
+  pending[1].resolve('B');
+  assert.equal(await second, 'committed');
+  pending[0].resolve('A');
+  assert.equal(await first, 'superseded');
+  assert.equal(commits.length, 1);
+  assert.equal(commits[0].url.href, origin+'/transfers?name=B#results');
+  assert.equal(commits[0].mode, 'pop');
+  assert.equal(commits[0].prepared, 'B');
+  assert.deepEqual(failures, []);
+});
+
+test('NAV-PERSIST-01 unsupported destination cancels old work, current failure falls back', async () => {
+  const adapters = registered(), commits = [], failures = [];
+  let rejectOld;
+  adapters.set('/transfers', () => new Promise((_, reject) => {rejectOld = reject;}));
+  const router = createNavigationCoordinator({adapters, commit: value => commits.push(value), fallback: value => failures.push(value)});
+  const old = router.navigate({from: origin+'/dashboard', to:'/transfers'});
+  assert.equal(await router.navigate({from: origin+'/dashboard', to:'/account'}), 'native');
+  rejectOld(Error('late failure'));
+  assert.equal(await old, 'superseded');
+  assert.deepEqual(failures, []);
+  adapters.set('/transfers', async () => {throw Error('network');});
+  assert.equal(await router.navigate({from:origin+'/dashboard', to:'/transfers'}), 'fallback');
+  assert.equal(failures.length, 1);
+  assert.deepEqual(commits, []);
+});
+
+test('NAV-PERSIST-01 Transfers disposes requests, listeners and observers and ignores cross-route history',async()=>{
+ const source=readFileSync(new URL('../assets/transfers-page.mjs',import.meta.url),'utf8')
+  .replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'');
+ const observers=[],requests=[],historyCalls=[];
+ const node=()=>Object.assign(new EventTarget(),{innerHTML:'skeleton',textContent:'',value:'',children:[],
+  setAttribute(){},setCustomValidity(){},reportValidity(){},replaceChildren(...v){this.children=v},
+  closest(){return this},querySelector(){return this}});
+ const makeRoot=()=>{
+  const nodes=new Map();
+  return {querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []}};
+ };
+ const win=new EventTarget();
+ const location={pathname:'/transfers',search:'?name=Alice'};
+ const doc={title:'',documentElement:{lang:'en'},getElementById:()=>null};
+ const history={replaceState(_state,_title,url){historyCalls.push(url);location.search=new URL(url,'https://app.example.test').search},
+  pushState(_state,_title,url){this.replaceState(_state,_title,url)}};
+ const scope={document:doc,window:win,location,history,URLSearchParams,AbortController,Intl,PAGE_SIZE:100,
+  faMarketValue:{label:()=> 'Market value',PUBLIC_CURRENCY:Object.freeze({symbol:'$CC'})},
+  transfersDiscoveryRequest:state=>'/api/players?name='+state.name,
+  projectTransfersDiscovery:()=>{throw Error('obsolete response must not be projected')},
+  MutationObserver:class{constructor(fn){this.fn=fn;this.disconnected=false;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
+  fetch:(url,opts)=>new Promise(resolve=>requests.push({url,signal:opts.signal,resolve}))};
+ // The controller reads globalThis.faMarketValue, as in the actual browser.
+ scope.globalThis=scope;
+ runInNewContext(source+'\nthis.mount=mountTransfers;',scope);
+ const root=makeRoot(),dispose=scope.mount(root);
+ try{
+  assert.equal(scope.mount(root),dispose);assert.equal(requests.length,1);assert.equal(observers.length,1);
+  assert.equal(requests[0].url,'/api/players?name=Alice');
+  location.pathname='/dashboard';location.search='?keep=1';doc.title='Dashboard';
+  const n=historyCalls.length;
+  win.dispatchEvent(new Event('popstate'));observers[0].fn();
+  assert.equal(historyCalls.length,n);assert.equal(location.search,'?keep=1');
+  assert.equal(doc.title,'Dashboard');assert.equal(requests.length,1);
+  dispose();dispose();assert.equal(requests[0].signal.aborted,true);assert.equal(observers[0].disconnected,true);
+  requests[0].resolve({ok:true,json:async()=>({})});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(doc.title,'Dashboard');assert.equal(historyCalls.length,n);
+  location.pathname='/transfers';location.search='?name=Bob';
+  const second=makeRoot(),disposeSecond=scope.mount(second);
+  try{
+   assert.equal(requests.length,2);assert.equal(requests[1].url,'/api/players?name=Bob');
+   root.querySelector('#transfers-reset').dispatchEvent(new Event('click'));
+   observers[0].fn();assert.equal(requests.length,2);
+   win.dispatchEvent(new Event('popstate'));assert.equal(requests.length,3);
+   assert.equal(requests[1].signal.aborted,true);
+  }finally{disposeSecond()}
+  assert.equal(requests[2].signal.aborted,true);assert.equal(observers[1].disconnected,true);
+ }finally{dispose();for(const request of requests)request.resolve({ok:false,status:503})}
+});
+
+test('NAV-PERSIST-01 Clubs is eligible only when its adapter is explicitly registered',()=>{
+ const adapters=registered();
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/clubs?q=Torino',adapters),null);
+ adapters.set('/clubs',async()=> 'clubs');
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/clubs?q=Torino',adapters).href,origin+'/clubs?q=Torino');
+ assert.equal(resolvePersistentTarget(origin+'/clubs','/transfers',adapters).pathname,'/transfers');
+ assert.equal(resolvePersistentTarget(origin+'/clubs','/clubs/it/1/overview',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/clubs','/clubs?q=Other',adapters),null);
+});
+
+test('NAV-PERSIST-01 Competitions requires an explicit directory adapter, never a detail route',()=>{
+ const adapters=registered();
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/competitions#international',adapters),null);
+ adapters.set('/competitions',async()=> 'competitions');
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/competitions#international',adapters).href,origin+'/competitions#international');
+ assert.equal(resolvePersistentTarget(origin+'/competitions','/transfers',adapters).pathname,'/transfers');
+ assert.equal(resolvePersistentTarget(origin+'/competitions','/competitions/it-1/standings',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/competitions','/competitions#domestic',adapters),null);
+});
+
+test('NAV-PERSIST-01 Players directory is explicit and never authorizes player detail',()=>{
+ const adapters=registered();
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/players?view=attributes&group=mental',adapters),null);
+ adapters.set('/players',async()=> 'players');
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/players?view=attributes&group=mental',adapters).pathname,'/players');
+ assert.equal(resolvePersistentTarget(origin+'/players','/transfers',adapters).pathname,'/transfers');
+ assert.equal(resolvePersistentTarget(origin+'/players','/players/123',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/players','/players?view=overview',adapters),null);
+});
+
+test('NAV-PERSIST-01 Matches, History and Settings require explicit page adapters',()=>{
+ const adapters=registered();
+ for(const path of ['/matches','/history','/settings']){
+  assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters),null);
+  adapters.set(path,async()=>path);
+  assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters).pathname,path);
+  assert.equal(resolvePersistentTarget(origin+path,'/transfers',adapters).pathname,'/transfers');
+ }
+ assert.equal(resolvePersistentTarget(origin+'/matches','/matches/123',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/settings','/admin',adapters),null);
+});
+
+test('NAV-PERSIST-01 Calendar entry preserves public cold-load selection without DEV state',()=>{
+ const adapters=registered();
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/calendar',adapters),null);
+ adapters.set('/calendar',async()=> 'calendar');
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/calendar?calendarView=week&week=4',adapters).pathname,'/calendar');
+ for(const [suffix,mobile,view,week,season,explicit] of [
+  ['',false,'season',1,null,false],['',true,'week',1,null,false],
+  ['?week=4',false,'week',4,null,true],['?calendarView=season&week=4',true,'season',1,null,false],
+  ['?season=2&calendarView=week&week=8',false,'week',8,2,true],
+  ['?season=0&calendarView=bad&week=99',true,'week',1,null,false]
+ ]){
+  const entry=calendarEntry(new URL(origin+'/calendar'+suffix),mobile);
+  assert.equal(entry.view,view);assert.equal(entry.week,week);assert.equal(entry.season,season);
+  assert.equal(entry.explicitWeek,explicit);assert.equal(entry.query.has('season'),season!==null);
+  assert.equal(entry.query.has('week'),explicit);
+ }
+ assert.equal(calendarEntry(new URL(origin+'/calendar?lang=it&day=4'),false).query.toString(),'calendarView=season&lang=it');
+});
+
+
+test('NAV-PERSIST-01 numeric match identity requires a registered family; distinct IDs may navigate',async()=>{
+ const adapters=registered(),family='/matches/:id';
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/matches/42',adapters),null);
+ adapters.set(family,async({url})=>url.pathname);
+ for(const path of ['/matches/42','/matches/9007199254740991']){
+  assert.equal(persistentFamily(path),family);
+  assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters).pathname,path);
+ }
+ for(const path of ['/matches/:id','/matches/01','/matches/0','/matches/9007199254740992','/matches/_shared','/matches/42/','/matches/%34%32','/api/matches/42','/players/_shared'])assert.equal(persistentFamily(path),null,path);
+ assert.equal(resolvePersistentTarget(origin+'/matches/42','/matches/43',adapters).pathname,'/matches/43');
+ assert.equal(resolvePersistentTarget(origin+'/matches/42','/matches/42#stats',adapters),null);
+ const committed=[];
+ const router=createNavigationCoordinator({adapters,commit:v=>committed.push(v),fallback:()=>assert.fail('unexpected fallback')});
+ assert.equal(await router.navigate({from:origin+'/matches/42',to:'/matches/43'}),'committed');
+ assert.equal(committed[0].prepared,'/matches/43');
+});
+
+test('NAV-PERSIST-01 embedded match JSON is inert, optional and bound to the exact ID',()=>{
+ const script=(matchId)=>({tagName:'SCRIPT',type:'application/json',attributes:[{},{}],hasAttribute:()=>false,textContent:JSON.stringify({match:{matchId}})});
+ const doc=(...nodes)=>({querySelectorAll:()=>nodes});
+ const good=script('42');
+ assert.equal(matchInitialScript(doc(),'/matches/42'),null);
+ assert.equal(matchInitialScript(doc(good),'/matches/42'),good);
+ assert.throws(()=>matchInitialScript(doc(good),'/matches/43'));
+ assert.throws(()=>matchInitialScript(doc(good,good),'/matches/42'));
+ assert.throws(()=>matchInitialScript(doc({...good,type:'text/javascript'}),'/matches/42'));
+ assert.throws(()=>matchInitialScript(doc({...good,textContent:'not JSON'}),'/matches/42'));
+});
+
+
+test('NAV-PERSIST-01 public player identity requires its own registered numeric family',async()=>{
+ const adapters=registered(),family='/players/:id';
+ adapters.set('/players',async()=> 'directory');
+ assert.equal(resolvePersistentTarget(origin+'/players','/players/42',adapters),null);
+ adapters.set(family,async({url})=>url.pathname);
+ for(const path of ['/players/42','/players/9007199254740991']){
+  assert.equal(persistentFamily(path),family);
+  assert.equal(resolvePersistentTarget(origin+'/players',path,adapters).pathname,path);
+ }
+ for(const path of ['/players/:id','/players/0','/players/01','/players/9007199254740992','/players/_shared','/players/42/','/players/%34%32','/api/players/42','/admin/players/preview/player'])assert.equal(persistentFamily(path),null,path);
+ assert.equal(resolvePersistentTarget(origin+'/players/42','/players/42?view=stats',adapters),null);
+ const committed=[];
+ const router=createNavigationCoordinator({adapters,commit:v=>committed.push(v),fallback:()=>assert.fail('unexpected fallback')});
+ assert.equal(await router.navigate({from:origin+'/players/42',to:'/players/43?view=history'}),'committed');
+ assert.equal(committed[0].prepared,'/players/43');
+});
+
+
+test('NAV-PERSIST-01 Club Detail registers only canonical identities; intra-club paths remain locally owned',async()=>{
+ const adapters=registered(),family='/clubs/:country/:id/:view';
+ adapters.set('/clubs',async()=> 'directory');
+ assert.equal(resolvePersistentTarget(origin+'/clubs','/clubs/it/1/overview',adapters),null);
+ adapters.set(family,async({url})=>url.pathname);
+ for(const country of ['it','eng','es','de','fr','pt','nl','br'])for(const id of [1,40])for(const view of ['overview','roster','fixtures','records','history']){
+  const path='/clubs/'+country+'/'+id+'/'+view;
+  assert.equal(clubRouteBase(path),'/clubs/'+country+'/'+id);
+  assert.equal(persistentFamily(path),family);
+  assert.equal(resolvePersistentTarget(origin+'/clubs',path,adapters).pathname,path);
+ }
+ for(const path of ['/clubs/it/1','/clubs/it/01/overview','/clubs/it/0/overview','/clubs/it/41/overview','/clubs/xx/1/overview','/clubs/IT/1/overview','/clubs/it/1/stats','/clubs/it/1/overview/','/clubs/_shared/index.html','/api/clubs/it/1/history','/clubs/it/%31/overview'])assert.equal(persistentFamily(path),null,path);
+ assert.equal(resolvePersistentTarget(origin+'/clubs/it/1/overview','/clubs/it/1/roster',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/clubs/it/1/roster','/clubs/it/1/overview',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/clubs/it/1/roster','/clubs/it/2/roster',adapters).pathname,'/clubs/it/2/roster');
+ const committed=[];
+ const router=createNavigationCoordinator({adapters,commit:v=>committed.push(v),fallback:()=>assert.fail('unexpected fallback')});
+ assert.equal(await router.navigate({from:origin+'/clubs/it/1/roster',to:'/clubs/it/2/history'}),'committed');
+ assert.equal(committed[0].prepared,'/clubs/it/2/history');
+});
+
+
+test('NAV-PERSIST-01 only exact public Profile handles may join the registered adapter',()=>{
+ const adapters=new Map([...registered(),['/profile/:username',async()=>null]]);
+ for(const path of ['/profile/Agent01','/profile/agent_2','/profile/ABC','/profile/123456789012345678901234']){
+  assert.equal(persistentFamily(path),'/profile/:username');
+  assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters)?.pathname,path);
+  assert.equal(resolvePersistentTarget(origin+path,'/settings',new Map([...adapters,['/settings',async()=>null]]))?.pathname,'/settings');
+ }
+ for(const path of ['/profile/ab','/profile/a-b','/profile/1234567890123456789012345','/profile/Agent01/','/profile/%41gent01','/account','/inbox','/admin','/api/profiles/Agent01'])assert.equal(persistentFamily(path),null,path);
+ assert.equal(resolvePersistentTarget(origin+'/profile/Agent01','/account',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/profile/Agent01','/profile/Second02?lang=it#record',adapters)?.href,origin+'/profile/Second02?lang=it#record');
+});
+
+
+test('NAV-PERSIST-01 public Profile document rejects protected, malformed and policy-incompatible payloads',()=>{
+ const element=(tag,attrs,children=[])=>({tagName:tag,id:attrs.id||'',attributes:Object.entries(attrs),children,textContent:'',getAttribute:k=>attrs[k]??null,matches:()=>true,get firstElementChild(){return children[0]}});
+ const fixture=()=>{
+  const span=element('SPAN',{class:'app-skeleton-bar','aria-hidden':'true'});
+  const heading=element('H1',{id:'user-profile-name',class:'app-page-title'},[span]);
+  const status=element('P',{id:'user-profile-status',role:'status'});
+  const root=element('SECTION',{id:'app-public-profile',class:'app-view app-user-profile','data-user-profile':'','aria-labelledby':'user-profile-name','aria-busy':'true'},[heading,status]);
+  const refs=[{content:'no-referrer'}],robots=[{content:'noindex,nofollow'}];
+  const doc={querySelectorAll:s=>s.includes('referrer')?refs:robots,querySelector:()=>null};
+  return {root,refs,robots,doc,span,heading,status};
+ };
+ let f=fixture();assert.doesNotThrow(()=>validatePublicProfileDocument(f.doc,f.root));
+ for(const mutate of [
+  f=>f.refs.pop(),f=>f.refs[0].content='origin',f=>f.refs.push({content:'no-referrer'}),
+  f=>f.robots[0].content='index,follow',f=>f.robots.push({content:'noindex,nofollow'}),
+  f=>f.doc.querySelector=()=>({}),f=>f.span.attributes.push(['style','background:url(https://example.invalid)']),
+  f=>f.heading.textContent='Injected identity',f=>f.status.children.push(element('SCRIPT',{})),
+  f=>f.root.children.push(element('DIV',{})),f=>f.root.textContent='Unexpected text'
+ ]){
+  f=fixture();mutate(f);assert.throws(()=>validatePublicProfileDocument(f.doc,f.root));
+ }
+});

@@ -41,10 +41,11 @@ function setup(options={}){
     return b;
   });
   fields.get('world-calendar').querySelectorAll=s=>s==='[data-calendar-day]'?days:rows;
+  if(options.scoped)fields.get('world-calendar').closest=()=>({querySelector:selector=>fields.get(selector.slice(1))});
   let saved;
   const window={faRoutesRegistry:routeRegistry,faWorldCalendarModel:model,addEventListener(){},dispatchEvent(){},faDevPreviewMode:true};
-  const document={documentElement:root,getElementById:id=>fields.get(id),createElement:tag=>({...element(),tagName:tag})};
-  runInNewContext(runtime(),{URL,URLSearchParams,location:{href:'http://localhost/calendar?season=1&calendarView=season',pathname:'/calendar',search:'?season=1&calendarView=season'},history:{state:null,replaceState(){},pushState(){}},window,document,sessionStorage:{setItem(k,v){if(options.blocked)throw Error('blocked');saved={k,v}}},
+  const document={documentElement:root,getElementById:id=>options.scoped&&id!=='world-calendar'?null:fields.get(id),createElement:tag=>({...element(),tagName:tag})};
+  runInNewContext(runtime(),{AbortController,URL,URLSearchParams,location:{href:'http://localhost/calendar?season=1&calendarView=season',pathname:'/calendar',search:'?season=1&calendarView=season'},history:{state:null,replaceState(){},pushState(){}},window,document,sessionStorage:{setItem(k,v){if(options.blocked)throw Error('blocked');saved={k,v}}},
     CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},MutationObserver:class{constructor(fn){observer=fn}observe(){}}});
   return {window,root,fields,days,rows,language(lang){root.lang=lang;observer()},saved:()=>saved};
 }
@@ -158,4 +159,18 @@ test('a Week link supplies its days at first paint while invalid weeks wait for 
  assert.equal(explicit.calendarWeekPending,undefined);
  const invalid=boot({search:'?calendarView=week&week=9'}).dataset;
  assert.equal(invalid.calendarWeekPending,'true');
+});
+
+test('NAV-PERSIST-01 Calendar mount resolves controls from the new section, not stale document IDs',()=>{
+ const ui=setup({scoped:true,details:true});
+ assert.equal(ui.root.dataset.calendarReady,'true');
+ assert.equal(ui.days.length,56);
+ assert.equal(ui.fields.get('calendar-week').disabled,false);
+ assert.equal(ui.window.faWorldCalendar.setWeek(4),true);
+ assert.equal(ui.root.dataset.calendarWeek,'4');
+ assert.equal(ui.rows.filter(row=>!row.hidden).length,1);
+ assert.equal(ui.rows[3].hidden,false);
+ ui.fields.get('calendar-season').emit('click');
+ assert.equal(ui.root.dataset.calendarView,'season');
+ assert.equal(ui.rows.filter(row=>!row.hidden).length,8);
 });

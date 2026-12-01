@@ -189,12 +189,15 @@ test('QA-12: a changed current-world revision restarts the prior-season record r
    fetchJson:async (url,{signal})=>{requests.push({url,signal});return new Promise(()=>{})}
   });
   assert.equal(requests.length,1,'Season1 history read starts on canonical world revision 4');
+  const staleListener=listener;
   world.revision=5;listener();
   assert.equal(requests.length,2,'a new world revision starts a separate historical read');
   assert.equal(requests[0].signal.aborted,true,'stale History read is explicitly aborted');
   assert.equal(requests[1].signal.aborted,false);
   mounted.destroy();
   assert.equal(requests[1].signal.aborted,true);
+  world.revision=6;staleListener();mounted.render();mounted.settleUnavailable();mounted.destroy();
+  assert.equal(requests.length,2,'retired History callbacks cannot restart public reads');
  }finally{if(before===undefined)delete globalThis.window;else globalThis.window=before}
 });
 

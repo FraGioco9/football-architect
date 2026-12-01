@@ -8,6 +8,9 @@ import './competition-tabs.js';
 
 export function mountClubFixtures({host,manifest}){
  const ui=window.faClubFixtures,state=window.faWorldState;
+ const lifetime=new AbortController(),lifetimeSignal=lifetime.signal;
+ const initialRoute=window.faClubModel.route(location.pathname);
+ const active=()=>!lifetimeSignal.aborted&&!!initialRoute&&window.faClubModel.route(location.pathname)?.base===initialRoute.base;
  let panel=null,snapshot={coverage:'loading',rows:[],competitions:[]},filter='all',epoch=0,abort=null,lastKey=null,catalogue=null;
  let previewSelection=null;
  const bindings=new Map();
@@ -17,7 +20,7 @@ export function mountClubFixtures({host,manifest}){
  const season=()=>selection().season;
  const normalizeLocation=()=>{
   const chosen=selection();
-  if(!chosen.confirmed||route()?.view!=='fixtures')return;
+  if(!active()||!chosen.confirmed||route()?.view!=='fixtures')return;
   const url=new URL(location.href);
   const resolved=window.faRoutesRegistry.resolveSeasonQuery(url.searchParams,state.get().current?.season);
   if(resolved.remove){
@@ -35,7 +38,7 @@ export function mountClubFixtures({host,manifest}){
  let tipTarget=null;
  const hideTip=()=>{tipTarget?.removeAttribute('aria-describedby');tipTarget=null;tooltip.hidden=true;};
  const showTip=node=>{
-  if(!node)return;hideTip();tipTarget=node;tooltip.textContent=node.getAttribute('aria-label');tooltip.hidden=false;node.setAttribute('aria-describedby',tooltip.id);
+  if(!active()||!node)return;hideTip();tipTarget=node;tooltip.textContent=node.getAttribute('aria-label');tooltip.hidden=false;node.setAttribute('aria-describedby',tooltip.id);
   const r=node.getBoundingClientRect(),width=tooltip.offsetWidth,height=tooltip.offsetHeight;
   tooltip.style.left=Math.max(8,Math.min(innerWidth-width-8,r.left+r.width/2-width/2))+'px';
   const gap=8,edge=8,above=r.top-height-gap,below=r.bottom+gap;
@@ -45,6 +48,7 @@ export function mountClubFixtures({host,manifest}){
  };
  const navigate=(key,value)=>{
   if(snapshot.coverage==='loading')return;
+  if(!active())return;
   const chosen=season();if(chosen===null)return;
   const url=new URL(location.href);
   if(key==='season'){
@@ -59,7 +63,7 @@ export function mountClubFixtures({host,manifest}){
   const nextSelection=identity();previewSelection=nextSelection;window.dispatchEvent(new Event('fa:club-fixtures-selection'));refresh();
  };
  function paint(){
-  if(route()?.view!=='fixtures')return;
+  if(!active()||route()?.view!=='fixtures')return;
   const {season:chosen,seasons}=selection();
   const params=new URLSearchParams(location.search),displaySeason=chosen;
   const requested=params.get('competition');
@@ -87,6 +91,7 @@ export function mountClubFixtures({host,manifest}){
    panel.addEventListener('focusout',hideTip);
    panel.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip();});
    panel.addEventListener('click',e=>{const action=e.target.closest('button[data-club-fixtures-next]');if(action){
+    if(!active())return;
     const next=ui.nextFixture({snapshot,season:season(),currentSeason:state?.get?.().current?.season??null});
     if(action.disabled||!next)return;
     if(filter!=='all'&&next.competitionId!==filter){const u=new URL(location.href);u.searchParams.delete('competition');history.pushState(null,'',u.pathname+u.search);paint();}
@@ -96,7 +101,7 @@ export function mountClubFixtures({host,manifest}){
    // Native opponent and competition anchors retain their own destinations.
    // The linked score remains the focusable keyboard target; mouse clicks
    // anywhere else on a verified match row activate that same anchor.
-   if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||
+   if(!active()||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||
       e.target.closest('a,button,input,select,textarea,[role="button"]'))return;
    const card=e.target.closest('.club-fixture-row.is-match-link');
    card?.querySelector('.club-fixture-score-link')?.click();
@@ -121,7 +126,7 @@ export function mountClubFixtures({host,manifest}){
   for(const control of panel.querySelectorAll('[data-club-fixture-control]')){
    const id=control.dataset.clubFixtureControl,trigger=control.querySelector('button'),menu=control.querySelector('[role=listbox]'),options=[...menu.children];
    let binding=bindings.get(id);
-   if(!binding){binding=window.faBindCompetitionMenu(trigger,menu,options,value=>navigate(id==='season'?'season':'competition',value),control);bindings.set(id,binding);}
+   if(!binding){binding=window.faBindCompetitionMenu(trigger,menu,options,value=>navigate(id==='season'?'season':'competition',value),control,{signal:lifetimeSignal});bindings.set(id,binding);}
    else binding.update(options);
    binding.sync(String(id==='season'?chosen:filter));
   }
@@ -137,7 +142,7 @@ export function mountClubFixtures({host,manifest}){
   return JSON.stringify([season(),s?.source,s?.sourceRevision,s?.worldStatus,w?.generation,w?.revision,w?.seasonNumber,w?.day,w?.phase,s?.current?.season,s?.current?.day]);
  };
  function refresh(){
-  if(!state)return;
+  if(!state||!active())return;
   normalizeLocation();
   const key=identity();
   if(key===lastKey){paint();return;}
@@ -145,7 +150,7 @@ export function mountClubFixtures({host,manifest}){
   snapshot={coverage:'loading',rows:[],competitions:[]};paint();
   if(route()?.view!=='fixtures'){lastKey=null;return;}
   const current=state.get(),clubKey=route().countryId+'-'+route().clubId,selectedSeason=season();
-  const publish=value=>{if(signal.aborted||seq!==epoch||key!==identity())return;snapshot=value;paint();};
+  const publish=value=>{if(!active()||signal.aborted||seq!==epoch||key!==identity())return;snapshot=value;paint();};
   if(current.source==='dev'){
    if(window.faDevPreviewMode!==true||window.faDebugEnabled===false){publish({coverage:'unavailable',rows:[],competitions:[]});return;}
    const value=window.faDevClubFixturesSnapshot;
@@ -162,7 +167,7 @@ export function mountClubFixtures({host,manifest}){
    try{
     catalogue??=readClubCompetitionCatalogue({
      fetchJson:async path=>{
-      const response=await fetch(path,{credentials:'omit',redirect:'error'});
+      const response=await fetch(path,{credentials:'omit',redirect:'error',signal:lifetimeSignal});
       if(!response.ok)throw Error('Competition catalogue unavailable');
       return response.json();
      },
@@ -174,24 +179,25 @@ export function mountClubFixtures({host,manifest}){
      }
     }).catch(e=>{catalogue=null;throw e;});
     const data=await catalogue;
+    if(!active()||signal.aborted||seq!==epoch)return;
     const result=await readClubFixtures({clubKey,season:selectedSeason,world:current.world,fetchJson:cache.read,manifest:data,signal});
     // Published match IDs now arrive on the same authoritative club read.
     publish(result);
    }catch{publish({coverage:'error',rows:[],competitions:[]});}
   })();
  }
- state?.subscribe(refresh);
- for(const name of ['fa:source-change','fa:dev-world-day-change','fa:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();});
- window.addEventListener('fa:club-fixtures-preview',()=>{lastKey=null;refresh();});
- window.addEventListener('pagehide',()=>{abort?.abort();epoch++;cache.clear();hideTip();lastKey=null;});
- window.addEventListener('pageshow',()=>refresh());
+ const unsubscribe=state?.subscribe(refresh);
+ for(const name of ['fa:source-change','fa:dev-world-day-change','fa:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();},{signal:lifetimeSignal});
+ window.addEventListener('fa:club-fixtures-preview',()=>{lastKey=null;refresh();},{signal:lifetimeSignal});
+ window.addEventListener('pagehide',()=>{abort?.abort();epoch++;cache.clear();hideTip();lastKey=null;},{signal:lifetimeSignal});
+ window.addEventListener('pageshow',()=>refresh(),{signal:lifetimeSignal});
  // Filter-only Back/Forward keeps the verified season/world identity.
  // Reuse those rows without a loading flash or cancelling an in-flight read.
  // A changed season/source still refreshes via the existing identity fence.
  window.addEventListener('popstate',()=>{
   if(snapshot.coverage==='error')lastKey=null; // Explicit history navigation may retry a failed read.
   refresh();
- });
+ },{signal:lifetimeSignal});
  const moveTip=()=>{if(tipTarget===document.activeElement)showTip(tipTarget);else hideTip();};
   // A stationary mouse must not keep a stale :hover highlight while a
   // scrolling container moves fixture cards underneath it. A genuine pointer
@@ -200,16 +206,24 @@ export function mountClubFixtures({host,manifest}){
   let hoverPointerX=null,hoverPointerY=null;
   window.addEventListener('scroll',()=>{
     document.documentElement.dataset.faFixtureHoverSuspended='true';
-  },{capture:true,passive:true});
+  },{capture:true,passive:true,signal:lifetimeSignal});
   window.addEventListener('pointermove',event=>{
     if(event.pointerType!=='mouse'||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
     if(hoverPointerX!==null&&
        (Math.abs(event.clientX-hoverPointerX)>1||Math.abs(event.clientY-hoverPointerY)>1))
       delete document.documentElement.dataset.faFixtureHoverSuspended;
     hoverPointerX=event.clientX;hoverPointerY=event.clientY;
-  },{capture:true,passive:true});
- window.addEventListener('scroll',moveTip,true);window.addEventListener('resize',moveTip);
- return {mount(){
+  },{capture:true,passive:true,signal:lifetimeSignal});
+ window.addEventListener('scroll',moveTip,{capture:true,signal:lifetimeSignal});window.addEventListener('resize',moveTip,{signal:lifetimeSignal});
+ function dispose(){
+  if(lifetimeSignal.aborted)return;
+  lifetime.abort();abort?.abort();epoch++;unsubscribe?.();cache.clear();
+  for(const binding of bindings.values())binding.close();bindings.clear();
+  hideTip();tooltip.remove();delete document.documentElement.dataset.faFixtureHoverSuspended;
+  panel=null;catalogue=null;lastKey=null;previewSelection=null;
+ }
+ return {dispose,mount(){
+  if(!active())return;
   normalizeLocation();
   // History publishes a snapshot by repainting the club shell. It must not
   // request Fixtures again, or DEV's shared History publication loops forever.

@@ -1,8 +1,12 @@
 /* AWARDS-02: presentation only. No winner calculations, no fabricated recipients. */
 (() => {
 "use strict";
-const panel=document.getElementById("competition-panel-awards");
-if(!panel)return;
+if(window.faMountCompetitionAwards)return;
+const mounted=new WeakMap();
+function mountAwards(panel=document.getElementById("competition-panel-awards")){
+if(!panel)return null;
+if(mounted.has(panel))return mounted.get(panel);
+let disposed=false;
 let lastPresentation=null;
 const definitions=[
  {id:"champion",title:"Champion",key:"awardsChampion",section:"honours"},
@@ -59,6 +63,7 @@ function selectAwardState(context,visible){
  };
 }
 function render(context){
+ if(disposed||panel.isConnected===false)return;
  if(!context?.definition){panel.dataset.faContentState='unknown';panel.replaceChildren();lastPresentation=null;return;}
  let ids;
  try{ids=window.faCompetitionRulesView.awardIds(context.definition);}
@@ -112,6 +117,11 @@ function render(context){
  lastPresentation=presentation;
  window.faAppRenderLanguage?.();
 }
-window.addEventListener("fa:competition-context-change",event=>render(event.detail));
-render(window.faCompetitionContext);
+const listener=event=>render(event.detail);
+window.addEventListener("fa:competition-context-change",listener);
+const dispose=()=>{if(disposed)return;disposed=true;window.removeEventListener?.("fa:competition-context-change",listener);mounted.delete(panel);};
+mounted.set(panel,dispose);render(window.faCompetitionContext);return dispose;
+}
+window.faMountCompetitionAwards=mountAwards;
+mountAwards();
 })();

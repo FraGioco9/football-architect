@@ -18,7 +18,7 @@ function contextHarness(current){
  const start=source.indexOf('  const freeze=value=>'),end=source.indexOf('  async function start()',start);
  const window={dispatchEvent(){}};
  const api=runInNewContext(source.slice(start,end)+';definition=input;division=projection;activeDebugSeason=2;({selectSeason,replaceSeasonData,clearSeasonData,createContext})',{
-  model,window,input:current,projection:division,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
+  model,window,pageActive:()=>true,input:current,projection:division,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
  });
  window.faCompetitionContext=api.createContext(current,1,null,1);
  return {api,window};

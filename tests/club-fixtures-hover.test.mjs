@@ -106,3 +106,27 @@ test('Club Fixtures selectors remain inert through first paint and hydration',()
  assert.match(hydrated,/data-club-fixtures-state="complete"/,'loaded fixtures exit the first-paint loading gate');
  assert.doesNotMatch(hydrated,/data-club-fixtures-next disabled>/,'eligible next match remains available when resolved');
 });
+
+
+test('NAV-PERSIST-01 Club Fixtures owns its world subscription, cache, menus and tooltip lifetime',()=>{
+ const controller=readFileSync(new URL('assets/club-fixtures-controller.mjs',root),'utf8').replace(/^import .*$/gm,'').replace(/^export /gm,'');
+ const events=[],listeners=new Set(),tooltips=[],clears=[],dataset={};
+ const location={pathname:'/clubs/it/1/overview',search:'',href:'https://app.example.test/clubs/it/1/overview'};
+ const state={get:()=>({source:'authoritative',worldStatus:'loading'}),subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)}};
+ const window={faClubFixtures:{resolveSeason:()=>({confirmed:false,season:null})},faWorldState:state,
+  faClubModel:{route:path=>{const p=path.split('/');return p.length===5&&p[1]==='clubs'?{base:p.slice(0,4).join('/'),view:p[4]}:null}},
+  addEventListener:(name,fn,opts)=>events.push({name,fn,opts})};
+ const document={documentElement:{lang:'en',dataset},body:{append:node=>tooltips.push(node)},
+  createElement:()=>({hidden:false,remove(){this.removed=true}})};
+ const mount=runInNewContext(controller+'\nmountClubFixtures',{window,document,location,URL,URLSearchParams,AbortController,
+  createClubPublicReadCache:()=>({clear:()=>clears.push(true),read(){throw Error('unexpected read')}})});
+ const first=mount({host:{},manifest:{}});first.mount();
+ assert.equal(listeners.size,1);assert.equal(tooltips.length,1);assert.equal(tooltips[0].hidden,true);
+ assert.ok(events.length>=9);assert.ok(events.every(e=>e.opts.signal&&!e.opts.signal.aborted));
+ const stale=[...listeners][0];location.pathname='/clubs/it/2/fixtures';
+ stale();first.mount();assert.equal(clears.length,0);
+ dataset.faFixtureHoverSuspended='true';first.dispose();first.dispose();
+ assert.equal(listeners.size,0);assert.equal(clears.length,1);assert.equal(tooltips[0].removed,true);
+ assert.equal(dataset.faFixtureHoverSuspended,undefined);assert.ok(events.every(e=>e.opts.signal.aborted));
+ stale();first.mount();assert.equal(clears.length,1);
+});

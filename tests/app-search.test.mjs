@@ -420,14 +420,19 @@ test("UI-WORLD resolves all canonical divisions by name and identifier",async()=
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(app.requestedUrls,["http://127.0.0.1:2000/data/divisions.json"]);
   for(const [query,path] of [
-    ["pt-1","/competitions/pt-1"],
-    ["atlantica","/competitions/pt-2"],
-    ["liga lusitana","/competitions/pt-1"],
-    ["bondsklasse","/competitions/nl-2"]
+    ["pt-1","/competitions/pt-1/standings"],
+    ["atlantica","/competitions/pt-2/standings"],
+    ["liga lusitana","/competitions/pt-1/standings"],
+    ["bondsklasse","/competitions/nl-2/standings"]
   ]){
     app.input.value=query;
     app.input.emit("input");
     assert.equal(app.links()[0]?.href,path,query);
+  }
+  for(const item of catalogue){
+    app.input.value=item.id;
+    app.input.emit("input");
+    assert.equal(app.links()[0]?.href,"/competitions/"+item.id.toLowerCase()+"/standings",item.id);
   }
   app.input.value="competitions";
   app.input.emit("input");

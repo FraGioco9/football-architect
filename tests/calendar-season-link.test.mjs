@@ -59,7 +59,10 @@ test('CAL-SEASON-LINK-01 preview server sets DEV marker before page scripts',()=
 
 test('Calendar season 0 keeps season 1 selectable without an inactive-season message',()=>{
  const calendar=readFileSync(new URL('../assets/calendar-simplified.js',import.meta.url),'utf8');
- const snippet=calendar.slice(calendar.indexOf(' const readDebugSeason='),calendar.indexOf(" window.addEventListener('fa:dev-progress-change',updateSeason)"));
+ const start=calendar.indexOf(' const readDebugSeason=');
+ const end=calendar.indexOf(" window.addEventListener('fa:dev-progress-change',updateSeason,{signal});",start);
+ assert.ok(start>=0&&end>start,'extract only the canonical season-picker helpers');
+ const snippet=calendar.slice(start,end);
  for(const requested of ['0','1','3']){
   let href='https://example.test/calendar?season='+requested;
   const menu={dataset:{},children:[],replaceChildren(){this.children=[]},append(option){this.children.push(option)}};
@@ -70,7 +73,7 @@ test('Calendar season 0 keeps season 1 selectable without an inactive-season mes
   const window={dispatchEvent(){},faRoutesRegistry:routes};
   const history={replaceState(state,title,url){href=String(url)}};
   const location={get href(){return href},pathname:'/calendar',get search(){return new URL(href).search}};
-  runInNewContext(snippet+';updateSeason();',{document,window,history,location,URL,URLSearchParams,sessionStorage:{getItem:()=> '0'},seasonKey:'season',dev:true,publicDefaultApplied:false,CustomEvent:class{},menu,value,trigger,root,selector:{querySelector:()=>({})},calendarTexts:()=>({season:'Season'}),closeMenu(){},chooseSeason(){}});
+  runInNewContext(snippet+';updateSeason();',{active:()=>true,document,window,history,location,URL,URLSearchParams,sessionStorage:{getItem:()=> '0'},seasonKey:'season',dev:true,publicDefaultApplied:false,CustomEvent:class{},menu,value,trigger,root,selector:{querySelector:()=>({})},calendarTexts:()=>({season:'Season'}),closeMenu(){},chooseSeason(){}});
   assert.equal(window.faCalendarSelectedSeason(),1);
   assert.equal(value.textContent,'1');
   assert.equal(trigger.disabled,false);
@@ -80,15 +83,16 @@ test('Calendar season 0 keeps season 1 selectable without an inactive-season mes
 });
 test('first verified public season releases the pending picker, then identical updates preserve its open menu',()=>{
  const source=readFileSync(new URL('../assets/competition-tabs.js',import.meta.url),'utf8');
- const snippet=source.slice(source.indexOf('  window.faCompetitionRoute.setPublicSeasonLimit='),source.indexOf('  window.faCompetitionRoute.setSeasonLimit='));
- let updates=0,applies=0;const window={faCompetitionRoute:{}},state={season:'1'};
- runInNewContext('let publicSeasonConfirmed=false;let explicitSeason=false;\n'+snippet,{window,devSeasons:[],availableSeasons:['1','2'],latestSeason:'2',state,seasonPicker:{update(){updates++}},seasonOptions:()=>[],apply(next){applies++;state.season=next.season}});
+ const snippet=source.slice(source.indexOf('  routeApi.setPublicSeasonLimit='),source.indexOf('  routeApi.setSeasonLimit='));
+ let updates=0,applies=0,live=true;const window={faCompetitionRoute:{}},state={season:'1'};
+ runInNewContext('let publicSeasonConfirmed=false;let explicitSeason=false;\n'+snippet,{window,routeApi:window.faCompetitionRoute,active:()=>live,devSeasons:[],availableSeasons:['1','2'],latestSeason:'2',state,seasonPicker:{update(){updates++}},seasonOptions:()=>[],apply(next){applies++;state.season=next.season}});
  assert.equal(window.faCompetitionRoute.setPublicSeasonLimit(2),true);
  assert.equal(updates,1,'The first verified world update releases the pending season value');
  assert.equal(applies,1);
  assert.equal(window.faCompetitionRoute.setPublicSeasonLimit(2),true);
  assert.equal(updates,1,'Identical world updates keep an already-open menu and its options stable');
  assert.equal(applies,1);
+ live=false;assert.equal(window.faCompetitionRoute.setPublicSeasonLimit(1),false);assert.equal(applies,1);
 });
 for(const mobile of [false,true])test('public sidebar uses authoritative current season independently of the viewed season '+mobile,()=>{
  const link={dataset:{},setAttribute(k,v){this[k]=v},addEventListener(){}};

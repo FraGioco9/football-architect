@@ -65,10 +65,12 @@ test("#733: replaceable ID-based images use bounded, revalidating Vercel cache p
 
 test("INT24-PUBLIC: shared rules and stats are self-contained public dependencies",()=>{
  const publicFiles=planPublicFiles();
- const assets=["competition-model.js","competition-rules.js","competition-rules-view.js","competition-stats.js","competition-history.js","competition-page.js"];
+ const assets=["competition-model.js","competition-rules.js","competition-rules-view.js","competition-stats.js","competition-history.js","competition-page.js","competition-first-paint.mjs","competition-detail-dependencies.mjs"];
  for(const name of assets){
   const path="assets/"+name;
   assert.ok(publicFiles.includes(path),"missing shared runtime "+path);
+  assert.equal(isAllowlistedPublicPath(path),true,path);
+  assert.equal(publicRequestFile("/"+path),path);
   const source=readFileSync(join(repositoryRoot,path),"utf8");
   assert.doesNotMatch(source,/\/__fa_dev__\/|(?:from\s*|require\s*\()\s*["\x27][^"\x27]*(?:tools\/dev-|dev-competition-stats|dev-standings-preview)/,"protected provider imported by "+path);
  }
