@@ -1286,6 +1286,14 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     await run("document.querySelector('[data-club-roster-sort=positions]').click()");
     await wait("location.search==='?view=info&sort=positions&order=desc'");
     assert.equal(await run("document.querySelector('[data-club-roster-sort=positions]').closest('th').getAttribute('aria-sort')"),'descending');
+    // #904: a shared column must retain ordering while Stats actually loads its own data.
+    await run("document.querySelector('[data-club-roster-view=stats]').click()");
+    await wait("document.querySelector('.club-roster-tabs [data-club-roster-view=stats][aria-selected=true]')!==null&&document.querySelector('.club-roster[aria-busy=false][data-roster-mode=stats] tbody tr td:nth-child(5)')?.textContent==='110'");
+    assert.equal(await run("new URLSearchParams(location.search).get('sort')"),'positions');
+    assert.equal(await run("document.querySelector('[data-club-roster-sort=positions]').closest('th').getAttribute('aria-sort')"),'descending');
+    await run("document.querySelector('[data-club-roster-view=info]').click()");
+    await wait("document.querySelector('.club-roster-tabs [data-club-roster-view=info][aria-selected=true]')!==null&&document.querySelector('.club-roster[aria-busy=false][data-roster-mode=overview]')!==null");
+    assert.equal(await run("document.querySelector('[data-club-roster-sort=positions]').closest('th').getAttribute('aria-sort')"),'descending');
     // Before ANY deferred scripts are delivered, clicking subviews must stay in the same document.
     for(const width of [390,1440]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});

@@ -164,7 +164,7 @@ test('Players toolbar remains in document flow across main views and count is ou
  assert.ok(toolbar.indexOf('</nav>')<toolbar.indexOf('data-players-count'),'count must be sibling of the view-specific group nav');
  assert.ok(css.includes('html:not([data-players-view="attributes"]) .app-players-groups{visibility:hidden;pointer-events:none}'));
  assert.doesNotMatch(css,/html:not\(\[data-players-view="attributes"\]\) \.app-players-groups\{display:none/);
- assert.match(code,/function changeView\(view\)\{/);assert.match(code,/state\.view=view;state\.group=group;/);assert.match(code,/if\(sortChanged\)load\(1\);else refresh\(\)/);
+ assert.match(code,/function changeView\(view\)\{/);assert.match(code,/state\.view=view;state\.group=group;/);assert.match(code,/if\(sortChanged\)\{syncControls\(\);load\(1\);\}else refresh\(\)/);
  assert.match(code,/function applyFilters\(\)/);
  assert.match(code,/const canonicalNumber=\(raw,min,max\)=>/,'age and height queries are canonicalized before Apply');
 });
@@ -1252,4 +1252,25 @@ test('TABLE-SORT-STATE-01 Players retains shared sorts and restores hidden group
  switchSort('overview','technical');assert.equal(state.sort,'age');assert.equal(state.order,'asc');
  cycleSort('name');assert.equal(switchSort('attributes','technical'),false);assert.equal(state.sort,'name');assert.equal(state.order,'desc');
  cycleSort('name');cycleSort('name');switchSort('overview','technical');assert.equal(state.sort,'');
+});
+
+test('TABLE-SORT-STATE-01 a main view switch updates selected controls before a new data request',()=>{
+ const code=read('assets/players-directory.js');
+ const transition=code.slice(code.indexOf('  const viewSorts=new Map();'),code.indexOf('  // Observe the shell'));
+ const check=runInNewContext(`(function(){
+  const allowedSort=(v,g,k)=>k==='name'||(v==='overview'&&k==='age');
+  let state={view:'overview',group:'technical',sort:'age',order:'desc',page:2};
+  let active='',rendered='',url='',log=[];
+  const syncUrl=()=>{url=state.view;log.push('url')};
+  const syncControls=()=>{active=state.view;log.push('controls')};
+  const load=()=>{rendered=state.view;log.push('load')};
+  const refresh=()=>{syncControls();rendered=state.view;log.push('paint')};
+  const revealActiveGroup=()=>{};
+  ${transition}
+  changeView('attributes');
+  const outgoing=[active,rendered,url,state.sort,log.join(',')].join('|');
+  log=[];changeView('overview');
+  return [outgoing,[active,rendered,url,state.sort,log.join(',')].join('|')].join(';');
+ })()`);
+ assert.equal(check,'attributes|attributes|attributes||url,controls,load;overview|overview|overview|age|url,controls,load');
 });

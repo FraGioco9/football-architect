@@ -647,7 +647,7 @@
    if(state.view===view)return;
    const sortChanged=switchSort(view,state.group);
    syncUrl();
-   if(sortChanged)load(1);else refresh();
+   if(sortChanged){syncControls();load(1);}else refresh();
    revealActiveGroup();
   }
   function changeGroup(group){
