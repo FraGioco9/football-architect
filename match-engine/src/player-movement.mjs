@@ -6,6 +6,7 @@ import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_M
 // 22 tactical placeholders at fixed 60Hz, using the actual ball XY position.
 // Research LAB only. No Rapier bodies, ball contact, official world or club data.
 import {advanceFreePlayerKinematics,advancePlayerOrientation,advanceGoalkeeperBallOrientation} from './individual-kinematics.mjs';
+import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity,referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_PHYSICS} from './running-capacity.mjs';
 import {advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
 import {nativeCarryActionWitnessTick} from './native-carry-contact-events.mjs';
 import {validateSoloCarryAttributes}
@@ -35,7 +36,9 @@ export const PLAYER_DT=1/60;
 export const PLAYER_PITCH=Object.freeze({lengthM:105,widthM:68});
 export const PLAYER_RADIUS_M=0.44;
 export const PLAYER_MIN_SEPARATION_M=2*PLAYER_RADIUS_M+0.10;
-export const PLAYER_MAX_SPEED_MPS=7;
+// Canonical native-frame safety envelope; ordinary legacy/special duties
+// retain their previous 7m/s default, not an automatic speed increase.
+export const PLAYER_MAX_SPEED_MPS=referenceRunningCapacity('sprint').maxSpeedMps;
 export const PLAYER_ACCEL_MPS2=9;
 export const PLAYER_BRAKE_MPS2=12;
 export const PLAYER_TURN_RAD_PER_S=6;
@@ -132,7 +135,7 @@ export const PLAYER_OBSERVED_MOTION_THRESHOLD_MPS=0.2;
 export const PLAYER_OBSERVED_VECTOR_SECONDS=0.4;
 export const PLAYER_OBSERVED_PATH_WINDOW_TICKS=120;
 const PLAYER_KINEMATIC_LIMITS=Object.freeze({
- dt:PLAYER_DT,maxSpeed:PLAYER_MAX_SPEED_MPS,
+ dt:PLAYER_DT,maxSpeed:historicalRunningCapacity('sprint').maxSpeedMps,
  acceleration:PLAYER_ACCEL_MPS2,braking:PLAYER_BRAKE_MPS2,
  turnRate:PLAYER_TURN_RAD_PER_S,
  maxX:PLAYER_PITCH.lengthM/2-PLAYER_RADIUS_M,
@@ -158,9 +161,10 @@ const D08_SLIDE_KINEMATIC_LIMITS=Object.freeze({
 const D09_RECOVERY_KINEMATIC_LIMITS=Object.freeze({
  ...D01_CHASE_KINEMATIC_LIMITS,maxSpeed:6.5,acceleration:15,braking:15
 });
-const soloKinematicLimits=phase=>Object.freeze({
+const soloKinematicLimits=(phase,current=false)=>Object.freeze({
  ...D01_KINEMATIC_LIMITS,maxSpeed:phase.maxSpeedMps,
- acceleration:phase.accelerationMps2,braking:phase.brakingMps2
+ acceleration:phase.accelerationMps2,braking:phase.brakingMps2,
+ ...(current?REFERENCE_RUNNING_PHYSICS:{})
 });
 const baseFormation=Object.freeze([
  [-48,0],[-35,-22],[-35,-8],[-35,8],[-35,22],
@@ -194,6 +198,20 @@ export function planNativeThrowInClearance(player,taker,target){
   return Object.freeze({x:clamp(taker.x+sign*1.8,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:player.y});
  }
  return routeDuelAroundOpponent(player,taker,target).target;
+}
+// Dead-ball run-up uses the same canonical avoidance router, not a
+// teleport or a different collision rule. Resolve only nearby physical
+// obstructions, including the opposing keeper at a corner approach.
+export function planNativeRestartTakerApproach(player,target,players){
+ if(!player||!target||!Array.isArray(players))throw new TypeError('Original restart actors and target required');
+ const near=players.filter(q=>q.id!==player.id&&Math.hypot(q.x-player.x,q.y-player.y)<=2.2)
+  .sort((a,b)=>Number(b.id===player.blockedBy)-Number(a.id===player.blockedBy)||
+   Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y)||a.id.localeCompare(b.id));
+ for(const q of near){
+  const route=routeDuelAroundOpponent(player,q,target);
+  if(route.detour)return route.target;
+ }
+ return target;
 }
 function ballXY(input){
  if(!input||!finite(input.x)||!finite(input.y))
@@ -1693,7 +1711,7 @@ function teamShape(players,team,presserId){
 }
 export function createPlayerMovement(options={}){
  if(!options||typeof options!=='object'||Array.isArray(options)||
-    Reflect.ownKeys(options).some(k=>k!=='researchShotAttacker'&&
+    Reflect.ownKeys(options).some(k=>k!=='researchRunningScenario'&&k!=='researchRunningSide'&&k!=='researchShotAttacker'&&
      k!=='researchShotBall'&&k!=='researchShotBlockedLane'&&
      k!=='researchShotWideCross'&&
      k!=='researchGoalkeeperSaveSide'&&k!=='researchGoalkeeperSaveBall'&&
@@ -1727,7 +1745,10 @@ export function createPlayerMovement(options={}){
      k!=='researchUnstagedNativeBodyFeedback'&&
      k!=='researchShoeBodyHandoff'&&
      k!=='researchSecondaryPressSupport')||
+    ((Object.hasOwn(options,'researchRunningScenario')||Object.hasOwn(options,'researchRunningSide'))&&
+      (Reflect.ownKeys(options).length!==2||options.researchRunningScenario===undefined||options.researchRunningSide===undefined))||
     ((options.researchShotAttacker??null)===null&&
+     options.researchRunningScenario===undefined&&
      options.researchControlReceiver===undefined&&
      options.researchCarrySide===undefined&&
      options.researchGoalkeeperSaveSide===undefined&&
@@ -1940,6 +1961,8 @@ export function createPlayerMovement(options={}){
     options.researchBasicRestartSource):null;
  const researchCarryAttributes=options.researchSoloCarryPlayerAttributes===
   undefined?null:validateSoloCarryAttributes(options.researchSoloCarryPlayerAttributes);
+ const runningActor=options.researchRunningScenario===undefined?null:options.researchRunningSide+'-10';
+ if(runningActor)runningLabIntent(options.researchRunningScenario,options.researchRunningSide,0);
  const smallSided=options.researchSmallSidedSituation===undefined?null:
   smallSidedSetup(options.researchSmallSidedSituation,
    options.researchSmallSidedSide,INITIAL_PLAYERS,
@@ -1949,7 +1972,8 @@ export function createPlayerMovement(options={}){
  if(options.researchNativeFundamentals!==undefined&&(!smallSided||!Array.isArray(options.researchNativeFundamentals)))throw new TypeError('Native movement mask requires bounded participants');
  const boundNativeFundamentals=options.researchNativeFundamentals===undefined?null:createNativeFundamentalMask(options.researchNativeFundamentals);
  const smallActive=smallSided?new Set(smallSided.activeIds):null;
- const initial=smallSided?smallSided.staged:
+ const initial=runningActor?INITIAL_PLAYERS.map(p=>p.id===runningActor?Object.freeze({...p,
+   x:p.team==='home'?-20:20,y:0,baseX:p.team==='home'?-20:20,baseY:0}):p):smallSided?smallSided.staged:
   options.researchB06bOpeningKickoffEnabled===true?
   initialB06bOpeningLineup(INITIAL_PLAYERS):
   b05bStandby?b05bStandby.players:
@@ -2810,11 +2834,16 @@ export function createPlayerMovement(options={}){
     nativeHalfFormationPhase='ready';
   }
   const halfReady=halfPreparation&&nativeHalfFormationPhase==='ready'&&nativeHalfFormationReady(players);
+  const runningIntent=runningActor?runningLabIntent(options.researchRunningScenario,options.researchRunningSide,tick):null;
   const targets=players.map(p=>{
+   if(runningIntent)return p.id===runningActor?runningIntent.target:Object.freeze({x:p.x,y:p.y});
    if(restartPlacement){
     const at=restartPlacement.spot,dir=attackDirection(restartPlacement.assignedTeam,attackPolarity);
     if(p.id===restartPlacement.takerId&&restartPlacement.kind==='throw-in')return Object.freeze({x:clamp(at.x,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:at.y-Math.sign(at.y)*0.85});
-    if(p.id===restartPlacement.takerId&&(!halfPreparation||halfReady))return Object.freeze({x:clamp(at.x+dir*0.10,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:clamp(at.y,-PLAYER_KINEMATIC_LIMITS.maxY,PLAYER_KINEMATIC_LIMITS.maxY)});
+    if(p.id===restartPlacement.takerId&&(!halfPreparation||halfReady)){
+     const destination=Object.freeze({x:clamp(at.x+dir*0.10,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:clamp(at.y,-PLAYER_KINEMATIC_LIMITS.maxY,PLAYER_KINEMATIC_LIMITS.maxY)});
+     return ['corner','goal-kick'].includes(restartPlacement.kind)?planNativeRestartTakerApproach(p,destination,players):destination;
+    }
     // First align laterally at the original X, then traverse in separate
     // lanes, then restore the mirrored shape. No crossing traffic head-on.
     if(halfPreparation&&['enter-lanes','cross-field'].includes(nativeHalfFormationPhase)){
@@ -3090,9 +3119,11 @@ export function createPlayerMovement(options={}){
   // Per-actor actual body limits are recorded with the same-tick movement
   // decision, so native feedback and observation validate the same bounds.
   const goalMouthLimits=new Map();
+  const ordinaryRunningIntensities=new Map();
   // Fixed ordering and collision rejection make every replay byte-stable.
   for(let i=0;i<players.length;i++){
    const p=players[i],target=targets[i];
+    if(runningActor&&p.id!==runningActor)continue;
    const recoveringDribbleBall=!collectiveApproaches&&(smallSided?.id==='dribble-1v1'||smallSided?.id==='carry-solo')&&
      (duelActors?p.id===duelActors.attacker.id:p.id===smallSided.side+'-10')&&
      Math.hypot(ball.x-p.x,ball.y-p.y)>1.5;
@@ -3107,19 +3138,27 @@ export function createPlayerMovement(options={}){
    const gettingUp=directedDribble&&isDuelGettingUp(duelTransition,p.id,tick+1)||!!collectiveApproaches&&isDuelGettingUp(collectiveControl,p.id,tick+1);
    const balance=nativeBalance[p.id]??shoulderBalance[p.id];
    const shoulderCollection=directedDribble&&(isShoulderCollecting(duelTransition,p.id,tick+1)||isSlideCollecting(duelTransition,p.id,tick+1));
-   const limits=gettingUp?{...D01_KINEMATIC_LIMITS,braking:15}:balance?{...D01_KINEMATIC_LIMITS,maxSpeed:balance.maxSpeed,acceleration:12,braking:32}:shoulderCollection?D09_RECOVERY_KINEMATIC_LIMITS:sliding?D08_SLIDE_KINEMATIC_LIMITS:(recoveringEffective||loosePursuit)?D09_RECOVERY_KINEMATIC_LIMITS:(shoulderPursuit||blockApproach?.actorId===p.id||duelInterception?.actorId===p.id||smallSided?.interceptionStart&&p.id===smallSided.opponent+'-2')?D01_CHASE_KINEMATIC_LIMITS:openCarryMotion[p.id]?soloKinematicLimits(openCarryMotion[p.id].configuration):!collectiveApproaches&&smallSided?.id==='carry-solo'&&smallActive.has(p.id)?
+   const limits=gettingUp?{...D01_KINEMATIC_LIMITS,braking:15}:balance?{...D01_KINEMATIC_LIMITS,maxSpeed:balance.maxSpeed,acceleration:12,braking:32}:shoulderCollection?D09_RECOVERY_KINEMATIC_LIMITS:sliding?D08_SLIDE_KINEMATIC_LIMITS:(recoveringEffective||loosePursuit)?D09_RECOVERY_KINEMATIC_LIMITS:(shoulderPursuit||blockApproach?.actorId===p.id||duelInterception?.actorId===p.id||smallSided?.interceptionStart&&p.id===smallSided.opponent+'-2')?D01_CHASE_KINEMATIC_LIMITS:openCarryMotion[p.id]?soloKinematicLimits(openCarryMotion[p.id].configuration,!!openCarryMotion[p.id].cycle):!collectiveApproaches&&smallSided?.id==='carry-solo'&&smallActive.has(p.id)?
      // The old generic 6m/s/9m/s² recovery overrides the fixed phase
      // whenever a strong Sprint push opens a >1.5m gap, making Sprint
      // look like Moderate. Fixed DEV LABs keep their own bounded phase
      // limits even while chasing the real, freely rolling Rapier ball.
      options.researchSoloCarryLockedPhase!==undefined?
-      soloKinematicLimits(currentSoloCarryPhase):
+      soloKinematicLimits(currentSoloCarryPhase,options.researchHistoricalCarryMotion!==true&&options.researchNativeFixedCarry!==true):
       recoveringDribbleBall?D01_CHASE_KINEMATIC_LIMITS:
-       soloKinematicLimits(currentSoloCarryPhase):
+       soloKinematicLimits(currentSoloCarryPhase,options.researchHistoricalCarryMotion!==true&&options.researchNativeFixedCarry!==true):
     !collectiveApproaches&&smallSided?.id==='dribble-1v1'&&smallActive.has(p.id)?
      recoveringDribbleBall?D01_CHASE_KINEMATIC_LIMITS:D01_KINEMATIC_LIMITS:
      PLAYER_KINEMATIC_LIMITS;
-    const baseLimits=restartPlacement?PLAYER_KINEMATIC_LIMITS:limits;
+    // Ordinary native support/cover/press only. Contact approach, carry,
+    // special delivery, restart, recovery and keeper duties retain priority.
+    const ordinaryIntensity=!runningIntent&&!restartPlacement&&collectiveApproaches&&smallActive.has(p.id)&&
+     p.role!=='goalkeeper'&&limits===PLAYER_KINEMATIC_LIMITS&&!openCarryMotion[p.id]&&!opposedCarryMotion[p.id]&&
+     !nativeDeliveryPlans[p.id]&&!nativeSlides[p.id]&&!nativeShoulders[p.id]&&
+     !isNativeRecoveryLocked(collectiveControl,p.id,tick+1)?
+     ordinaryOffBallRunningIntensity(collectiveApproaches[p.id]?.kind,Math.hypot(target.x-p.x,target.y-p.y)):null;
+    if(ordinaryIntensity)ordinaryRunningIntensities.set(p.id,ordinaryIntensity);
+    const baseLimits=runningIntent?referenceRunningLimits(runningIntent.intensity,PLAYER_KINEMATIC_LIMITS):restartPlacement?PLAYER_KINEMATIC_LIMITS:ordinaryIntensity?referenceRunningLimits(ordinaryIntensity,limits):limits;
     const maxX=smallSided&&smallActive.has(p.id)?
      nativeCarryBodyMaxX({player:p,ball,target,polarity:attackPolarity,
       carryActive:!restartPlacement&&!!openCarryMotion[p.id]?.cycle}):baseLimits.maxX;
@@ -3129,14 +3168,17 @@ export function createPlayerMovement(options={}){
    if(shoe&&shoe.id!==p.id)
     throw new TypeError('M16 original shoe/player order mismatch');
    const candidate=shoe?projectNativeShoeBodyStep(p,shoe,free,{
-    dt:PLAYER_DT,maxSpeed:PLAYER_MAX_SPEED_MPS
+    // The 8m/s global frame validator is not permission to accelerate
+    // legacy duties or native body feedback beyond their old envelope.
+    dt:PLAYER_DT,maxSpeed:Math.max(PLAYER_KINEMATIC_LIMITS.maxSpeed,baseLimits.maxSpeed,Math.hypot(p.vx,p.vy))
    }):free;
    if(shoe&&candidate.clippedM>1e-10)shoePositionClamps++;
    // Solo Carry physically has ONE actor. Inactive canonical identities
    // preserve schema/ordered IDs but are not obstacles on this pitch.
    // Every other LAB keeps the canonical 22-body separation unchanged.
    const blocker=players.find(other=>other!==p&&
-     (smallSided?.id!=='carry-solo'||smallActive.has(other.id))&&
+     (!runningActor||other.id===runningActor)&&
+      (smallSided?.id!=='carry-solo'||smallActive.has(other.id))&&
      (candidate.x-other.x)**2+(candidate.y-other.y)**2<
       PLAYER_MIN_SEPARATION_M**2-1e-9);
    // Genuine selected actors still reject same-world physical overlaps.
@@ -3288,6 +3330,7 @@ export function createPlayerMovement(options={}){
        {carryPhase:selectNativeOpenCarryPhase({playerSpeedMps:Math.hypot(p.vx,p.vy),ballSpeedMps:Math.hypot(realBallVelocity.x,realBallVelocity.y),ballGapM:Math.hypot(p.x-ball.x,p.y-ball.y)})}:{}),
      ...(openCarryMotion[p.id]?.cycle?{carryCycle:openCarryMotion[p.id].cycle}:{}),
      ...(goalMouthLimits.has(p.id)?{goalMouthBodyLimitM:goalMouthLimits.get(p.id)}:{}),
+     ...(ordinaryRunningIntensities.has(p.id)?{runningIntensity:ordinaryRunningIntensities.get(p.id)}:{}),
      target:Object.freeze({x:target.x,y:target.y}),
      speedMps:Math.hypot(p.vx,p.vy),
      blockedBy:p.blockedBy??null,
@@ -3477,16 +3520,17 @@ export function createPlayerMovement(options={}){
    if(p.id!==old.id||p.team!==old.team)
     throw new TypeError('Original mover history identity mismatch');
    const bound=lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick)?.goalMouthBodyLimitM??PLAYER_KINEMATIC_LIMITS.maxX;
+   const motionCeiling=Math.max(PLAYER_KINEMATIC_LIMITS.maxSpeed,Math.hypot(p.vx,p.vy));
    if(Math.abs(n.x)>bound+1e-8||
       Math.abs(n.y)>PLAYER_KINEMATIC_LIMITS.maxY+1e-8||
       Math.hypot(n.x-old.x,n.y-old.y)>
-       PLAYER_MAX_SPEED_MPS*PLAYER_DT+1e-7)
+       motionCeiling*PLAYER_DT+1e-7)
     return reject('original-speed-or-pitch');
    if(ids.has(p.id)){
     const shoe=lastNativeShoeFrame[i];
     if(!shoe||shoe.id!==p.id||
        Math.hypot(n.x-shoe.x,n.y-shoe.y)>
-        PLAYER_MAX_SPEED_MPS*PLAYER_DT+1e-8)
+        motionCeiling*PLAYER_DT+1e-8)
      return reject('original-shoe-handoff');
    }
    for(let j=i+1;j<players.length;j++)

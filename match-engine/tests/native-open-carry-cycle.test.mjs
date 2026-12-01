@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse} from '../src/solo-carry-phases.mjs';
+import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -377,19 +377,23 @@ test('U-22 the same physical carry cycle receives the preceding verified action 
  }
 });
 
-test('U-22 shared running capacity depends on Speed and Dribbling without changing reference 50 or archived research',()=>{
+test('U-22 shared running capacity preserves frozen archived research; live reference-50 uses LOC-04',()=>{
  const base=uniformSoloCarryAttributes(50);
  for(const phase of ['control','moderate','sprint']){
   const live=(a)=>nativeReferenceCarryKinematics(phase,a);
   const archived=(a)=>nativeReferenceCarryKinematics(phase,a,{historicalFixedCarry:true});
-  assert.deepEqual(live(base),archived(base));
+  const archive50=archived(base),current=live(base);
+  assert.deepEqual([archive50.maxSpeedMps,archive50.accelerationMps2,archive50.brakingMps2],({control:[3,6,10],moderate:[4.7,9,11],sprint:[7,14,14]})[phase]);
+  assert.equal(current.maxSpeedMps,phase==='sprint'?8:archive50.maxSpeedMps);
+  assert.ok(current.accelerationMps2<archive50.accelerationMps2&&current.brakingMps2<archive50.brakingMps2);
+  for(const key of Object.keys(archive50).filter(k=>!['maxSpeedMps','accelerationMps2','brakingMps2'].includes(k)))assert.equal(current[key],archive50[key]);
   const slow=live({...base,speed:25}),fast=live({...base,speed:75});
   const low=live({...base,dribbling:25}),high=live({...base,dribbling:75});
   assert.ok(slow.maxSpeedMps<fast.maxSpeedMps&&slow.accelerationMps2<fast.accelerationMps2);
   assert.ok(low.maxSpeedMps<high.maxSpeedMps&&low.accelerationMps2<high.accelerationMps2&&low.brakingMps2<high.brakingMps2);
   assert.deepEqual(live({...base,agility:75,technique:75}),live(base));
   assert.equal(low.ballTargetOffsetM,high.ballTargetOffsetM);
-  assert.ok(fast.maxSpeedMps<=7&&high.maxSpeedMps<=7);
+  assert.ok(fast.maxSpeedMps<=8&&high.maxSpeedMps<=8);
   const attrs=uniformSoloCarryAttributes(75);
   const observed={previousPhase:phase,lockedPhase:phase,tick:1,playerSpeedMps:0,ballSpeedMps:0,ballGapM:.4,playerAttributes:attrs};
   const fixed=advanceSoloCarryPhase(observed),old=advanceSoloCarryPhase({...observed,historicalFixedCarry:true});
@@ -452,7 +456,8 @@ test('U-25 release preserves live forward separation instead of imposing a cruis
   assert.equal(slow.stage,'release');
   assert.ok(slow.requestedSpeedMps<=.55+1e-9);
   assert.equal(slow.strikeReady,false);
-  const roll=run(.76,pace*.72,pace*.95,{phase,stage:'roll',witnessTick:17},null);
+  // Keep the same sub-threshold projected gap at the higher reference cap.
+  const roll=run(.76,pace*.72,Math.min(pace*.95,pace*.72+1.5),{phase,stage:'roll',witnessTick:17},null);
   assert.equal(roll.stage,'roll');
   assert.equal(roll.witnessTick,17);
   assert.equal(roll.strikeReady,false);
@@ -486,5 +491,68 @@ test('U-27 same-impulse rolling moment has a common bound for all bearings and s
   const near=planNativeCarryRollingTorque({...a,angularVelocity:{x:-uy*4.99/radius,y:ux*4.99/radius,z:0}});
   assert.ok(near&&near.effectiveLeverArmM<p.effectiveLeverArmM);
   assert.ok(Math.abs(Math.hypot(near.torqueImpulseNms.x,near.torqueImpulseNms.y)*radius/inertia-.01)<1e-10);
+ }
+});
+
+test('LOC-06 real release geometry bounds first touch by shared tapered catch-up capacity',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
+  const team=dir===1?'home':'away',configuration=nativeReferenceCarryKinematics(phase);
+  for(const runner of [0,.23,1,2.5])for(const gap of [.35,.55,.75]){
+   const player={team,x:dir*5,y:0,vx:dir*runner,vy:0};
+   const ballPosition={x:dir*(5+gap),y:0},ballVelocity={x:0,y:0};
+   const p=planNativeCarryPhaseImpulse({phase,player,attackingSide:team,ballVelocity,ballPosition});
+   const release=recoverableCarryReleaseSpeed({configuration,runnerForwardMps:runner,ballGapM:gap});
+   assert.ok(p.controlledTargetSpeedMps<=release+1e-8);
+   assert.ok(Math.hypot(p.impulseNs?.x??0,p.impulseNs?.y??0)<=2.55+1e-8);
+   const v=Math.max(0,p.controlledTargetSpeedMps-runner);
+   const a=configuration.accelerationMps2*(1-.65*p.controlledTargetSpeedMps/configuration.maxSpeedMps);
+   assert.ok(gap+v*v/(2*a)<=1.05+1e-8);
+   if(p.impulseNs)assert.ok(dir*p.impulseNs.x>0);
+  }
+  const slow=recoverableCarryReleaseSpeed({configuration,runnerForwardMps:.23,ballGapM:.55});
+  const faster=recoverableCarryReleaseSpeed({configuration,runnerForwardMps:2.5,ballGapM:.55});
+  assert.ok(faster>slow);
+ }
+});
+
+test('LOC-07 a witnessed slow rolling release is intercepted instead of passively following it',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
+  const configuration=nativeReferenceCarryKinematics(phase),pace=configuration.maxSpeedMps*.88;
+  const state={phase,configuration,player:{x:dir*5,y:0,vx:dir*.25*pace,vy:0},ball:{x:dir*5.82,y:0},velocity:{x:dir*.50*pace,y:0},unit:{x:dir,y:0}};
+  const previous={phase,stage:'roll',witnessTick:17};
+  const slow=planOpenCarryCycle({...state,previous});
+  assert.equal(slow.stage,'intercept');assert.equal(slow.witnessTick,17);
+  assert.ok(slow.requestedSpeedMps>.5*pace);assert.equal(slow.strikeReady,false);
+  const quick=planOpenCarryCycle({...state,player:{...state.player,vx:dir*.8*pace},velocity:{x:dir*.95*pace,y:0},previous});
+  assert.equal(quick.stage,'roll');assert.equal(quick.strikeReady,false);
+ }
+});
+
+test('LOC-08 witnessed slow release outside strike reach may recover before nominal roll gap',()=>{
+ // Rounded live Rapier HOME 0 observations at LOC-08A ticks 11, 71, 136.
+ const samples=[
+  ['control',.64312,.43819,1.02279],
+  ['moderate',.62255,1.44719,1.98853],
+  ['sprint',.62125,2.87618,3.41634]
+ ];
+ for(const [phase,ahead,runner,forward] of samples)for(const dir of [-1,1]){
+  const configuration=nativeReferenceCarryKinematics(phase),pace=configuration.maxSpeedMps*.88;
+  const previous={phase,stage:'release',witnessTick:4};
+  const run=(gap,speed,prior=previous,witnessTick=null)=>planOpenCarryCycle({phase,configuration,
+   player:{x:dir*5,y:0,vx:dir*runner,vy:0},ball:{x:dir*(5+gap),y:0},
+   velocity:{x:dir*speed,y:0},unit:{x:dir,y:0},previous:prior,witnessTick});
+  const recovery=run(ahead,forward);
+  assert.equal(recovery.stage,'intercept');assert.equal(recovery.witnessTick,4);
+  assert.equal(recovery.strikeReady,false);
+  assert.ok(recovery.requestedSpeedMps>runner);
+  assert.ok(recovery.requestedSpeedMps<=configuration.maxSpeedMps);
+  assert.ok(recovery.requestedSpeedMps<=forward+Math.sqrt(2*configuration.brakingMps2*(ahead-.30))+1e-9);
+  // Close ball, faster roll and absent witness must not gain the early path.
+  for(const sample of [run(.55,forward),run(ahead,pace*.61),
+    run(ahead,forward,{phase,stage:'release',witnessTick:null}),
+    run(ahead,forward,previous,18)]){
+   assert.equal(sample.stage,'release');assert.equal(sample.strikeReady,false);
+  }
+  assert.equal(run(.74,forward).stage,'roll');
  }
 });
