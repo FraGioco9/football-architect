@@ -49,7 +49,7 @@ export function projectCcDraft(data){return {...baseMarker(data),candidates:data
 export function projectCcEconomySummary(data){return {...baseMarker(data),accounts:data.accounts.map(ccBalance),
  genesis:ccEconomyRow(data.genesis,[['plannedBaseCc','plannedCc'],['issuedBaseCc','issuedCc'],['clubCapitalBaseCc','clubCapitalCc'],['plannedFreeReserveBaseCc','plannedFreeReserveCc']]),
  rewards:{...data.rewards,rows:data.rewards.rows.map(row=>ccEconomyRow(row,[['forecastBaseCc','forecastCc'],['creditedBaseCc','creditedCc']]))},
- payroll:{...data.payroll,rows:data.payroll.rows.map(row=>ccEconomyRow(row,[['earnedBaseCc','earnedCc'],['paidBaseCc','paidCc'],['outstandingBaseCc','outstandingCc'],['pendingBaseCc','pendingCc'],['arrearsBaseCc','arrearsCc']]))}
+ payroll:{...data.payroll,rows:data.payroll.rows.map(row=>ccEconomyRow(row,[['earnedBaseCc','earnedCc'],['paidBaseCc','paidCc'],['humanPaidBaseCc','humanPaidCc'],['aiPaidBaseCc','aiPaidCc'],['outstandingBaseCc','outstandingCc'],['pendingBaseCc','pendingCc'],['arrearsBaseCc','arrearsCc']]))}
 };}
 export function projectCcEconomyReconciliation(data){return {...baseMarker(data),report:ccEconomyRow(data.report,[['stockBaseCc','stockCc'],['netIssuedBaseCc','netIssuedCc']])};}
 export function projectCcEconomyClubs(data){return {...baseMarker(data),rows:data.rows.map(ccBalance)};}

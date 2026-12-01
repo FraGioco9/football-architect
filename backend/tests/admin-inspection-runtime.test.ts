@@ -30,12 +30,14 @@ it('distinguishes missing accounts from provisioned zero and never activates fin
  expect(empty.rewards.rows).toHaveLength(4);
  expect(empty.rewards.rows.every(x=>x.creditedBaseCc===null&&x.status==='uninitialized')).toBe(true);
  expect(empty.rewards.rows.reduce((sum,x)=>sum+Number(x.forecastBaseCc),0)).toBe(4800000);
- expect(empty.payroll.rows.every(x=>x.earnedBaseCc===null&&x.paidBaseCc===null&&x.arrearsBaseCc===null)).toBe(true);
+ expect(empty.payroll.rows.every(x=>x.earnedBaseCc===null&&x.paidBaseCc===null&&x.humanPaidBaseCc===null&&x.aiPaidBaseCc===null&&x.arrearsBaseCc===null)).toBe(true);
+ expect(empty.checkpoint).toMatch(/^[a-f0-9]{64}$/);
  expect(empty.accounts.find(a=>a.kind==='CLUB_TREASURY')?.balanceBaseCc).toBeNull();
  await provisionClubAccounts(db,1770000000,access());
  const provisioned=await readAdminEconomySummary(db,access());
  expect(provisioned.accounts.find(a=>a.kind==='CLUB_TREASURY')).toMatchObject({count:320,balanceBaseCc:'0'});
  expect(provisioned.status).toBe('uninitialized');
+ expect(provisioned.checkpoint).not.toBe(empty.checkpoint);
  expect((await readAdminEconomyReconciliation(db,access())).status).toBe('uninitialized');
  expect(await db.prepare('SELECT * FROM economic_control').first()).toBeNull();
  await expect(readAdminEconomySummary(db,[])).rejects.toMatchObject({status:403});
@@ -56,12 +58,14 @@ it('reports the real 0039 generation blocker even when posting is frozen',async(
 it('paginates the canonical club catalogue and redacted ledger, rejects unsafe or stale pagination',async()=>{
  const first=await readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams(),'clubs'));
  expect(first.rows).toHaveLength(50);expect(first.pages).toBe(7);
+ expect(first.checkpoint).toBe((await readAdminEconomySummary(db,access())).checkpoint);
  const last=await readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams({page:'7',checkpoint:first.checkpoint}),'clubs'));
  expect(last.rows).toHaveLength(20);
  expect(()=>parseEconomyPage(new URLSearchParams({page:'2'}),'clubs')).toThrow();
  await expect(readAdminEconomyClubs(db,access(),parseEconomyPage(new URLSearchParams({page:'2',checkpoint:'0'.repeat(64)}),'clubs'))).rejects.toMatchObject({status:409});
  const ledger=await readAdminEconomyLedger(db,access(),parseEconomyPage(new URLSearchParams(),'ledger'));
  expect(ledger.rows).toEqual([]);expect(ledger.nextCursor).toBeNull();
+ expect(ledger.checkpoint).toBe(first.checkpoint);
 });
 
 
@@ -75,7 +79,8 @@ it('scales canonical accounting projections to CC, retaining proof and null sema
  expect(modern.rewards.version).toBe(original.rewards.version);
  expect(modern.rewards.rows.map((x:any)=>x.forecastCc)).toEqual(['676800000','1723200000','676800000','1723200000']);
  expect(modern.rewards.rows.every((x:any)=>x.creditedCc===null)).toBe(true);
- expect(modern.payroll.rows.every((x:any)=>x.earnedCc===null&&x.paidCc===null&&x.arrearsCc===null)).toBe(true);
+ expect(modern.payroll.rows.every((x:any)=>x.earnedCc===null&&x.paidCc===null&&x.humanPaidCc===null&&x.aiPaidCc===null&&x.arrearsCc===null)).toBe(true);
+ expect(modern.checkpoint).toBe(original.checkpoint);
  expect(modern.accounts.find((a:any)=>a.kind==='CLUB_TREASURY')).toMatchObject({count:320,balanceCc:'0'});
  expect(JSON.stringify(original)).toBe(before);
  const reconciliation=await readAdminEconomyReconciliation(db,access());
@@ -88,10 +93,13 @@ it('scales canonical accounting projections to CC, retaining proof and null sema
  expect(projectCcEconomyLedger(ledger)).toEqual({...ledger,ccDenomination:'cc-denomination-v2'});
  const projected=projectCcEconomySummary({...original,accounts:[{kind:'ISSUANCE_CONTROL',count:1,balanceBaseCc:'-4320000',heldBaseCc:'0',availableBaseCc:'-4320000'}],
   genesis:{...original.genesis,plannedBaseCc:'4320000',issuedBaseCc:'2400000',clubCapitalBaseCc:'1920000',plannedFreeReserveBaseCc:'0'},
-  payroll:{...original.payroll,rows:original.payroll.rows.map(x=>({...x,earnedBaseCc:'374604',paidBaseCc:'374604',outstandingBaseCc:'0',pendingBaseCc:'0',arrearsBaseCc:'0'}))}}) as any;
+  payroll:{...original.payroll,rows:original.payroll.rows.map(x=>({...x,earnedBaseCc:'374604',paidBaseCc:'374604',humanPaidBaseCc:'100000',aiPaidBaseCc:'274604',outstandingBaseCc:'0',pendingBaseCc:'0',arrearsBaseCc:'0'}))}}) as any;
  expect(projected.accounts[0].balanceCc).toBe('-4320000000');
  expect(projected.genesis).toMatchObject({plannedCc:'4320000000',issuedCc:'2400000000',clubCapitalCc:'1920000000',plannedFreeReserveCc:'0'});
- expect(projected.payroll.rows[0]).toMatchObject({earnedCc:'374604000',paidCc:'374604000',outstandingCc:'0'});
+ expect(projected.payroll.rows[0]).toMatchObject({earnedCc:'374604000',paidCc:'374604000',humanPaidCc:'100000000',aiPaidCc:'274604000',outstandingCc:'0'});
+ expect(BigInt(projected.payroll.rows[0].humanPaidCc)+BigInt(projected.payroll.rows[0].aiPaidCc)).toBe(BigInt(projected.payroll.rows[0].paidCc));
+ expect(projected.payroll.rows[0]).not.toHaveProperty('humanPaidBaseCc');
+ expect(projected.payroll.rows[0]).not.toHaveProperty('aiPaidBaseCc');
  expect(projectCcEconomyLedger({rows:[{amountBaseCc:'1000000000000'}]})).toEqual({rows:[{amountCc:'1000000000000000'}],ccDenomination:'cc-denomination-v2'});
  for(const invalid of ['NaN','1.5','01','-0','9007199254740991','1e3','Infinity'])expect(()=>projectCcEconomyLedger({rows:[{amountBaseCc:invalid}]})).toThrow();
  expect(projectCcEconomyLedger({rows:[{amountBaseCc:null}]})).toEqual({rows:[{amountCc:null}],ccDenomination:'cc-denomination-v2'});

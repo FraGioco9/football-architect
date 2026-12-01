@@ -155,7 +155,10 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
     const outstanding=c?integer(c.outstanding):0,pending=c?integer(c.pending):0;
     const invalid=!!c&&integer(c.invalid)>0||scoped(reversals,season,day).some(r=>r.purpose!=='REWARD')||completed>sealed||sealed>320||!sealed&&posted.length>0;
     return {season,day,earnedBaseCc:sealed>0?String(c?integer(c.earned):0):null,
-     paidBaseCc:hasEvidence?actual(posted):null,outstandingBaseCc:sealed>0?String(outstanding):null,
+     paidBaseCc:hasEvidence?actual(posted):null,
+     humanPaidBaseCc:hasEvidence?actual(posted.filter(r=>r.purpose==='PAYROLL_HUMAN')):null,
+     aiPaidBaseCc:hasEvidence?actual(posted.filter(r=>r.purpose==='PAYROLL_AI')):null,
+     outstandingBaseCc:sealed>0?String(outstanding):null,
      pendingBaseCc:sealed>0&&!invalid?String(pending):null,arrearsBaseCc:sealed>0&&!invalid?String(outstanding-pending):null,
      sealedClubs:available&&initialized&&reached(season,day)?sealed:null,completedClubs:available&&initialized&&reached(season,day)?completed:null,
      status:!available?'unavailable':!initialized?'uninitialized':invalid?'mismatch':completed===320?'recorded':reached(season,day)?'settlement_pending':'scheduled'};
@@ -171,11 +174,11 @@ async function readEconomySummary(db:Database,access:readonly Statement[],first:
  if(first!==undefined&&(!Number.isSafeInteger(first)||first<1||first>1000000000))throw new ApiError(422,'invalid_economy_query');
  assertAccess(access);
  const monitor=await monitoringSchema(db,access);
- const result=await db.batch([...access,db.prepare(worldSql),
+ const result=await db.batch([...access,db.prepare(worldSql),db.prepare(snapshotSql),
   db.prepare('SELECT active_version,posting_enabled FROM economic_control WHERE id=1'),
   db.prepare('SELECT kind,COUNT(*) AS n,SUM(balance_cc) AS balance,SUM(reserved_cc) AS held,SUM(available_cc) AS available FROM economic_available_balances GROUP BY kind'),
   db.prepare('SELECT COUNT(*) AS n FROM economic_transactions'),...(monitor?monitoringStatements(db,first,allHistory):[])]);
- const [w,c,b,t,...domain]=result.slice(access.length);
+ const [w,snapshot,c,b,t,...domain]=result.slice(access.length);
  const control=c.results[0];
  const accounts=['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>{
   const row=b.results.find(r=>r.kind===kind);
@@ -183,7 +186,7 @@ async function readEconomySummary(db:Database,access:readonly Statement[],first:
  });
  const world=parseWorldV1(w.results[0]);
  if(first!==undefined&&first>Math.max(1,world.seasonNumber-1))throw new ApiError(422,'invalid_economy_query');
- return {world,status:!control?'uninitialized':control.posting_enabled===1?'active':'frozen',
+ return {world,checkpoint:await fingerprint(snapshot.results[0]),status:!control?'uninitialized':control.posting_enabled===1?'active':'frozen',
   policyVersion:control?.active_version??null,accounts,transactionCount:integer(t.results[0]?.n),
   ...monitoringData(world,control,domain,first,allHistory)};
 }
