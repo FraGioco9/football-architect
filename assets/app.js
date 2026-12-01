@@ -1692,11 +1692,6 @@
   // Mobile nodes are hydrated dynamically after the first language pass.
   const words = () => document.querySelectorAll("[data-app-i18n]");
   const accessible = () => document.querySelectorAll("[data-app-aria]");
-  const dashboard = document.getElementById("app-dashboard");
-  const calendar = document.getElementById("app-calendar");
-  const settings = document.getElementById("app-settings");
-  const divisions = document.getElementById("app-divisions");
-  const worldHistory = document.getElementById("world-history");
   const links = {
     dashboard: document.getElementById("app-nav-dashboard"),
     calendar: document.getElementById("app-nav-calendar"),
@@ -1858,6 +1853,11 @@
     renderWorldProgress();
   }
   function renderView() {
+    const dashboard = document.getElementById("app-dashboard");
+    const calendar = document.getElementById("app-calendar");
+    const settings = document.getElementById("app-settings");
+    const divisions = document.getElementById("app-divisions");
+    const worldHistory = document.getElementById("world-history");
     rewriteAppLinks();
     const current = activeView();
     if (dashboard) dashboard.hidden = current !== "dashboard";
@@ -1875,6 +1875,7 @@
     renderLanguage();
   }
   window.faAppRenderLanguage = renderLanguage;
+  window.faAppRenderView = renderView;
   window.addEventListener("fa:competition-context-change",renderLanguage);
   new MutationObserver(renderLanguage).observe(document.documentElement, {
     attributes: true, attributeFilter: ["lang"]

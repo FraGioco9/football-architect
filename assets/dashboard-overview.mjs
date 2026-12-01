@@ -230,4 +230,10 @@ export function mountDashboard(root){
   }catch(error){dispose();throw error}
  }
 }
-if(typeof document!=='undefined')mountDashboard(document.querySelector('.fa-dashboard-overview'));
+if(typeof document!=='undefined'){
+ const initialRoot=document.querySelector('.fa-dashboard-overview');
+ if(initialRoot){
+  mountDashboard(initialRoot);
+  void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
+ }
+}

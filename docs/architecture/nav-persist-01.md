@@ -65,3 +65,21 @@ Currency parsing, query serialization, discovery endpoint and valuation
 formatting are unchanged. #894 modifies these currency-specific lines; its
 integration must preserve both sets of changes. No change to #894 branch.
 The ordinary document still auto-mounts; shared shell integration is pending.
+
+## First browser pilot
+
+Dashboard and Transfers request the shared navigation installer after their
+normal initial mount. The installer waits for document load and registers only
+the two explicitly supported page controllers. It validates same-origin GET
+HTML, exact canonical URL, matching inline shell bootstrap markers and expected
+page section structure; never executes response scripts. It loads the target
+page stylesheet before committing, retains the shared hidden Settings/Calendar
+nodes and the main, top bar, sidebar, logo and Search/Account DOM. It aborts
+stale preparation, disposes old page resources, commits URL and active route,
+mounts the incoming controller, and handles Back/Forward, scroll and fragments.
+A mismatched language, unsupported route, failed response or incompatible shell
+falls back to ordinary document navigation. Explicit refresh and account/admin
+routes remain native. Only the new module is added to the existing public
+artifact allowlist; no generated HTML edited. Browser identity/history and
+request-count regression is authored in the existing shared-shell suite for
+both mobile and desktop cases. Native/browser execution pending.

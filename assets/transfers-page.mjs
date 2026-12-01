@@ -88,6 +88,8 @@ export function mountTransfers(root){
  const updateLocation=(method)=>{
   if(!active())return;
   const p=new URLSearchParams();
+  const carriedLanguage=new URLSearchParams(location.search).get('lang');
+  if(['en','de','es','fr','it'].includes(carriedLanguage))p.set('lang',carriedLanguage);
   if(state.name)p.set('name',state.name);
   if(state.position)p.set('position',state.position);
   if(state.valueMin!=='')p.set('valueMin',state.valueMin);
@@ -95,8 +97,10 @@ export function mountTransfers(root){
   if(state.valueMin!==''||state.valueMax!=='')p.set('denomination','arc2');
   if(state.sort){p.set('sort',state.sort);p.set('order',state.order);}
   if(state.offset)p.set('offset',String(state.offset));
-  const nextUrl=location.pathname+(p.size?'?'+p:'');
-  if(location.pathname+location.search!==nextUrl)history[method](null,'',nextUrl);
+  const hash=location.hash||'';
+  const nextUrl=location.pathname+(p.size?'?'+p:'')+hash;
+  if(location.pathname+location.search+hash!==nextUrl)
+   history[method](method==='replaceState'?history.state:null,'',nextUrl);
  };
  const syncForm=()=>{nameInput.value=state.name;positionInput.value=state.position;minInput.value=state.valueMin;maxInput.value=state.valueMax;};
  const setLoading=()=>{
@@ -181,4 +185,10 @@ export function mountTransfers(root){
   return dispose;
  }catch(error){dispose();throw error}
 }
-if(typeof document!=='undefined')mountTransfers(document.getElementById('app-transfers'));
+if(typeof document!=='undefined'){
+ const initialRoot=document.getElementById('app-transfers');
+ if(initialRoot){
+  mountTransfers(initialRoot);
+  void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
+ }
+}

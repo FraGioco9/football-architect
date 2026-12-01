@@ -97,6 +97,42 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     await page.locator('#app-nav-admin').waitFor({state:'attached',timeout:10000});
    else
     await page.waitForFunction(()=>sessionStorage.getItem('fa:player:anonymous:v1')==='1');
+
+   // NAV-PERSIST-01: actual same-document navigation; never substitute a new
+   // document just because the logo resource is cached.
+   stage='persistent-pilot';
+   if(authorized)await page.setViewportSize({width:1280,height:800});
+   await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
+   await page.evaluate(()=>{
+    const selectors=['#shell-sidebar','.fa-shell-topbar','.app-brand-symbol',
+     '#app-search-trigger','#app-nav-calendar','#app-nav-profile','#main-content'];
+    window.__persistentNodes=selectors.map(selector=>[selector,document.querySelector(selector)]);
+    window.__persistentNodes.push(['[data-shell-context]',document.querySelector('[data-shell-context]')]);
+   });
+   const assertPersistent=async path=>{
+    await page.waitForFunction(path=>location.pathname===path&&
+      !!document.querySelector(path==='/dashboard'?'.fa-dashboard-overview':'#app-transfers:not([hidden])'),path);
+    const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
+      !!node&&node.isConnected&&document.querySelector(selector)===node));
+    assert.equal(identity,true,'same shell, logo, controls and main '+path);
+    const active=path==='/dashboard'?'#app-nav-dashboard':'[data-shell-word="transfers"]';
+    assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
+    assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
+    assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
+   };
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('[data-shell-word="transfers"]').click();
+   await assertPersistent('/transfers');
+   await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/dashboard');
+   await page.goForward({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/transfers');
+   await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/dashboard');
+   assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
+   assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');
+   observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true});
+   if(authorized)await page.setViewportSize({width:390,height:844});
    await document('/settings','settings-same-tab',0);
    if(!authorized){
     stage='settings-local-actions';

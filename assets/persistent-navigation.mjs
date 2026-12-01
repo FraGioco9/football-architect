@@ -1,5 +1,5 @@
-// NAV-PERSIST-01: isolated navigation primitives. No automatic mounting.
-// A future browser adapter owns DOM, URL/history and native navigation fallback.
+// NAV-PERSIST-01: navigation primitives and bounded public browser pilot.
+// Installation is explicitly requested only by Dashboard and Transfers.
 const pilotPaths = new Set(['/dashboard', '/transfers']);
 
 // Only explicitly registered, canonical, same-origin public routes are eligible.
@@ -69,4 +69,223 @@ export function createNavigationCoordinator({adapters, commit, fallback}) {
     }
   }
   return Object.freeze({navigate, cancel});
+}
+
+// Browser pilot: preserve shell and main identity, never evaluate downloaded
+// scripts. Only the two explicitly supported page families are registered.
+const pilot = Object.freeze({
+  '/dashboard': Object.freeze({id:'app-dashboard',selector:'.fa-dashboard-overview',
+    css:'/assets/dashboard-overview.css',script:'/assets/dashboard-overview.mjs',
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  '/transfers': Object.freeze({id:'app-transfers',selector:'.fa-transfers',
+    css:'/assets/transfers-page.css',script:'/assets/transfers-page.mjs',
+    ids:['app-dashboard','app-calendar','app-settings','app-transfers']})
+});
+const sharedHidden = new Set(['app-calendar','app-settings']);
+const shellMarkers = ['data-role-navigation-bootstrap','data-nav01-bootstrap'];
+const supportedLanguages = new Set(['en','de','es','fr','it']);
+
+function mainSections(main, spec) {
+  if(!main || main.id!=='main-content')throw Error('Missing canonical main');
+  const sections=[...main.children];
+  if(sections.length!==spec.ids.length || sections.some((node,i)=>
+      node.tagName!=='SECTION'||node.id!==spec.ids[i]||node.hidden!==(node.id!==spec.id)))
+    throw Error('Incompatible page sections');
+  if(!sections.find(node=>node.id===spec.id)?.matches(spec.selector))
+    throw Error('Missing page controller root');
+  return sections;
+}
+
+function safeSection(node, spec, origin) {
+  for(const el of [node,...node.querySelectorAll('*')]){
+    if(/^(?:SCRIPT|IFRAME|FRAME|OBJECT|EMBED|BASE|LINK|META|STYLE|TEMPLATE)$/i.test(el.tagName) ||
+       el.localName.includes('-'))throw Error('Unsupported executable content');
+    if(el.tagName==='FORM'&&(spec.id!=='app-transfers'||el.id!=='transfers-filters'||
+       el.hasAttribute('action')||!['get',''].includes((el.getAttribute('method')||'').toLowerCase())))
+      throw Error('Unsupported form');
+    for(const attr of el.attributes){
+      const name=attr.name.toLowerCase();
+      if(name.startsWith('on')||['srcdoc','formaction','srcset','ping','xlink:href'].includes(name))
+        throw Error('Unsupported active attribute');
+      if(['href','src','action'].includes(name)){
+        const url=new URL(attr.value,origin);
+        if(!['http:','https:'].includes(url.protocol)||url.username||url.password||
+           (url.origin!==origin&&!(el.tagName==='A'&&name==='href')))
+          throw Error('Unsupported content URL');
+      }
+    }
+  }
+}
+
+function readPage(doc, html, url) {
+  const spec=pilot[url.pathname], incoming=new DOMParser().parseFromString(html,'text/html');
+  if(!spec||!incoming.body.classList.contains('app-body')||
+     !incoming.querySelector('#shell-sidebar')||!incoming.querySelector('.fa-shell-topbar')||
+     !incoming.querySelector('script[type="module"][src="'+spec.script+'"]')||
+     !incoming.querySelector('link[rel="stylesheet"][href="'+spec.css+'"]'))
+    throw Error('Incompatible page document');
+  for(const marker of shellMarkers){
+    const previous=doc.querySelector('script['+marker+']');
+    const next=incoming.querySelector('script['+marker+']');
+    if(!previous||!next||previous.textContent!==next.textContent)
+      throw Error('Incompatible shell version');
+  }
+  const main=incoming.querySelector('#main-content');
+  const sections=mainSections(main,spec);
+  const title=incoming.title,description=incoming.querySelector('meta[name="description"]')?.content;
+  if(!title||typeof description!=='string')throw Error('Missing document metadata');
+  const content=sections.map(node=>{
+    if(sharedHidden.has(node.id))return {id:node.id,node:null};
+    safeSection(node,spec,url.origin);
+    return {id:node.id,node:doc.importNode(node,true)};
+  });
+  return {spec,content,title,description};
+}
+
+function ensureStyle(doc, href, signal) {
+  if(signal.aborted)return Promise.reject(Error('Navigation aborted'));
+  if(doc.querySelector('link[rel="stylesheet"][href="'+href+'"]'))return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const link=doc.createElement('link');
+    link.rel='stylesheet';link.setAttribute('href',href);
+    const finish=error=>{
+      signal.removeEventListener('abort',abort);
+      link.removeEventListener('load',loaded);link.removeEventListener('error',failed);
+      if(error){link.remove();reject(error)}else resolve();
+    };
+    const abort=()=>finish(Error('Navigation aborted'));
+    const loaded=()=>finish(null),failed=()=>finish(Error('Page stylesheet unavailable'));
+    signal.addEventListener('abort',abort,{once:true});
+    link.addEventListener('load',loaded,{once:true});link.addEventListener('error',failed,{once:true});
+    doc.head.append(link);
+  });
+}
+
+let installation;
+export function installPersistentNavigation(){
+  if(typeof window==='undefined'||typeof document==='undefined')return Promise.resolve(false);
+  if(!installation)installation=installBrowserPilot(window,document);
+  return installation;
+}
+
+async function installBrowserPilot(win,doc){
+  if(doc.readyState!=='complete')await new Promise(resolve=>win.addEventListener('load',resolve,{once:true}));
+  const main=doc.getElementById('main-content'),pane=main?.closest('.fa-shell-content-scroll');
+  const sidebar=doc.getElementById('shell-sidebar'),topbar=doc.querySelector('.fa-shell-topbar');
+  let displayed=win.location.pathname;
+  if(!Object.hasOwn(pilot,displayed)||!main||!pane||!sidebar||!topbar||
+     typeof win.faAppRenderView!=='function'||typeof win.faSidebarPaint!=='function'||
+     !shellMarkers.every(marker=>doc.querySelector('script['+marker+']')))return false;
+  const [dashboard,transfers]=await Promise.all([import('./dashboard-overview.mjs'),import('./transfers-page.mjs')]);
+  const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers]]);
+  if(win.location.pathname!==displayed||[...mounts.values()].some(fn=>typeof fn!=='function'))return false;
+  mainSections(main,pilot[displayed]);
+  let dispose=mounts.get(displayed)(main.querySelector(pilot[displayed].selector));
+  if(typeof dispose!=='function')return false;
+
+  let lastHref=win.location.href;
+  const scrollPositions=new Map();
+  function rememberScroll(){
+    if(win.location.pathname!==displayed)return;
+    lastHref=win.location.href;
+    scrollPositions.delete(lastHref);
+    scrollPositions.set(lastHref,pane.scrollTop);
+    if(scrollPositions.size>100)scrollPositions.delete(scrollPositions.keys().next().value);
+  }
+  const from=()=>win.location.pathname===displayed?win.location.href:lastHref;
+  const compatibleLocale=url=>{
+    const values=url.searchParams.getAll('lang');
+    return !values.length||(values.length===1&&supportedLanguages.has(values[0])&&values[0]===doc.documentElement.lang);
+  };
+  async function prepare({url,signal}){
+    if(!compatibleLocale(url))throw Error('Language transition requires native navigation');
+    const controller=new AbortController();
+    const abort=()=>controller.abort();
+    if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
+    const timeout=setTimeout(abort,10000);
+    try{
+      const requestURL=new URL(url.href);requestURL.hash='';
+      const response=await win.fetch(requestURL.href,{method:'GET',credentials:'omit',
+        redirect:'error',cache:'no-cache',headers:{Accept:'text/html'},signal:controller.signal});
+      if(!response.ok||response.redirected||response.url!==requestURL.href||
+         !/^text\/html(?:;|$)/i.test(response.headers.get('content-type')||''))
+        throw Error('Incompatible page response');
+      const html=await response.text();
+      if(controller.signal.aborted||html.length>2000000)throw Error('Unavailable page payload');
+      const prepared=readPage(doc,html,url);
+      await ensureStyle(doc,prepared.spec.css,controller.signal);
+      if(controller.signal.aborted)throw Error('Navigation aborted');
+      return prepared;
+    }finally{
+      clearTimeout(timeout);signal.removeEventListener('abort',abort);
+    }
+  }
+  const adapters=new Map([...mounts.keys()].map(path=>[path,prepare]));
+  function native(url,mode){
+    if(win.location.href===url.href)win.location.reload();
+    else if(mode==='pop')win.location.replace(url.href);
+    else win.location.assign(url.href);
+  }
+  function commit({url,mode,prepared}){
+    if(!compatibleLocale(url)||!main.isConnected||doc.getElementById('shell-sidebar')!==sidebar||
+       doc.querySelector('.fa-shell-topbar')!==topbar||
+       (mode==='pop'&&win.location.href!==url.href))throw Error('Stale shell or history');
+    const retained=new Map([...main.children].filter(node=>sharedHidden.has(node.id)).map(node=>[node.id,node]));
+    const children=prepared.content.map(({id,node})=>{
+      const next=node||retained.get(id);
+      if(!next)throw Error('Missing shared controls');
+      return next;
+    });
+    rememberScroll();
+    dispose();
+    if(mode==='push'&&win.location.href!==url.href)win.history.pushState(null,'',url.href);
+    main.replaceChildren(...children);
+    displayed=url.pathname;lastHref=win.location.href;
+    doc.title=prepared.title;
+    doc.querySelector('meta[name="description"]')?.setAttribute('content',prepared.description);
+    win.faAppRenderView();
+    win.faSidebarPaint();
+    const selected=displayed==='/dashboard'?sidebar.querySelector('#app-nav-dashboard'):sidebar.querySelector('[data-shell-word="transfers"]');
+    if(!selected)throw Error('Missing active navigation link');
+    for(const link of sidebar.querySelectorAll('.fa-shell-link')){
+      const active=link===selected;link.classList.toggle('is-active',active);
+      if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+    }
+    // Existing role paint is signature-gated: unchanged club/logo DOM stays intact.
+    win.dispatchEvent(new Event('fa:navigation-change'));
+    dispose=mounts.get(displayed)(main.querySelector(prepared.spec.selector));
+    if(typeof dispose!=='function')throw Error('Page mount failed');
+    if(sidebar.hasAttribute('data-open'))sidebar.querySelector('.shell-close')?.click();
+    const dialog=doc.getElementById('app-search-dialog');
+    if(dialog?.open)dialog.close();
+    pane.scrollTop=mode==='pop'?(scrollPositions.get(url.href)??0):0;
+    if(url.hash)win.faSidebarAlignFragment?.();
+    main.focus({preventScroll:true});
+    rememberScroll();
+  }
+  const coordinator=createNavigationCoordinator({adapters,commit,fallback:({url,mode})=>native(url,mode)});
+  function onClick(event){
+    if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    const link=event.target?.closest?.('a[href]');
+    if(!link||link.hasAttribute('download')||(link.target&&link.target!=='_self'))return;
+    const url=resolvePersistentTarget(from(),link.href,adapters);
+    if(!url||!compatibleLocale(url)){coordinator.cancel();return}
+    event.preventDefault();
+    rememberScroll();
+    void coordinator.navigate({from:from(),to:url.href});
+  }
+  function onPop(){
+    if(win.location.pathname===displayed){coordinator.cancel();lastHref=win.location.href;return}
+    const url=resolvePersistentTarget(lastHref,win.location.href,adapters);
+    if(!url||!compatibleLocale(url)){coordinator.cancel();win.location.reload();return}
+    void coordinator.navigate({from:lastHref,to:url.href,mode:'pop'});
+  }
+  doc.addEventListener('click',onClick,true);
+  win.addEventListener('popstate',onPop,true);
+  win.addEventListener('pagehide',()=>{rememberScroll();coordinator.cancel()});
+  pane.addEventListener('scroll',rememberScroll,{passive:true});
+  if('scrollRestoration' in win.history)win.history.scrollRestoration='manual';
+  rememberScroll();
+  doc.documentElement.dataset.persistentNavigation='ready';
+  return true;
 }
