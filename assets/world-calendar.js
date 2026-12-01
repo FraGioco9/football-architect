@@ -163,7 +163,7 @@
     // A DEV presentation fixture: this control does not touch fixtures, standings or global simulation state.
     updateClock({source:{kind:'dev',reference:'fictional calendar DEV control'},current:{season:1,day}});
   });
-  window.addEventListener?.('fa:world-clock-snapshot',event=>updateClock(event.detail));
+  window.addEventListener?.('fc:world-clock-snapshot',event=>updateClock(event.detail));
   updateClock(window.fcDevCalendarClockSnapshot??null);
   const hasLocation=()=>Boolean(window.location?.href)&&typeof URL!=='undefined';
   const returnPath=()=>{

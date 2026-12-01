@@ -239,7 +239,7 @@ test('A06-12 X04: actual Fixtures clock events scope navigation without changing
   r.events['fa:competition-context-change']();
   const supplied=JSON.stringify(data),rendered=contents(r.fields.get('app-fixtures-list'));
   const current=r.fields.get('app-fixtures-current');
-  const emit=(season,day)=>r.events['fa:world-clock-snapshot']({detail:season===null?null:{source:{kind:'dev',reference:'A06-12'},current:{season,day}}});
+  const emit=(season,day)=>r.events['fc:world-clock-snapshot']({detail:season===null?null:{source:{kind:'dev',reference:'A06-12'},current:{season,day}}});
   assert.equal(r.fields.get('app-fixtures-list').children.length,12);
   assert.ok(rendered.includes('0 – 0'),'positive supplied score must actually render');
   assert.equal(current.hidden,true);

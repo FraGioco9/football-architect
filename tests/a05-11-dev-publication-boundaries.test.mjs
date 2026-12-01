@@ -36,5 +36,5 @@ test('A05-11 fake DEV clock cannot authorize lifecycle records or persist across
  const snap=clock.snapshot();
  assert.equal(snap.source.kind,'dev');
  assert.throws(()=>adapter.projectCompetition(2,'IT-1',{...snap,eventStates:[{id:'forged',status:'completed'}]}),/Lifecycle data/);
- assert.equal(events.some(e=>e.name==='fa:world-clock-snapshot'&&e.detail===null),true);
+ assert.equal(events.some(e=>e.name==='fc:world-clock-snapshot'&&e.detail===null),true);
 });

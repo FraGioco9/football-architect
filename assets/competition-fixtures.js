@@ -903,7 +903,7 @@
     fetchSequence++;notifyPublishedMatchLinks();syncKnockoutLinks();
     if(window.faCompetitionContext?.seasonData?.provenance?.kind!=='dev')void readPublishedFixtures();
   });
-  window.addEventListener('fa:world-clock-snapshot',event=>{
+  window.addEventListener('fc:world-clock-snapshot',event=>{
     if(!international||window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative')return;
     const calendar=window.faWorldCalendarModel?.projectCompetition(window.faCompetitionContext.selectedSeason,definition.id);
     currentMatchday=calendar?displayValue(rules.currentFixtureChoice(definition,calendar,event.detail)):null;render();

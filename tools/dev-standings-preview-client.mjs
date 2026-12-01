@@ -10,7 +10,7 @@ const FLAG = "football-conductor:standings-dev-preview";
 const SEASON_KEY = "football-conductor:standings-dev-season";
 const ROUNDS_KEY = "football-conductor:standings-dev-matchdays";
 const devWorldClock=createDevWorldClock(sessionStorage,(name,detail)=>{
-  if(name==='fa:world-clock-snapshot')window.fcDevWorldClockSnapshot=detail;
+  if(name==='fc:world-clock-snapshot')window.fcDevWorldClockSnapshot=detail;
   window.dispatchEvent(new CustomEvent(name,{detail}));
 });
 const matchdaysForWorldDay=nationalProgress;
@@ -489,7 +489,7 @@ if(validPath||indexPath||clubPath||sharedPath){
     const state=window.faWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});
     window.dispatchEvent(new CustomEvent('fa:source-change'));
-    if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fa:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fa:world-clock-snapshot',{detail:null}))}
+    if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fa:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:null}))}
     syncDebugControls();return true;
    }
   },{
