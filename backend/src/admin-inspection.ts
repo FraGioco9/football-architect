@@ -131,10 +131,10 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
  return {
   genesis:{status:!available?'unavailable':!initialized?'uninitialized':!currentGenesis?'unavailable':currentGenesis.completed===1?'funded':integer(currentGenesis.funded_clubs)>0?'funding':'prepared',
    fundedClubs:currentGenesis?integer(currentGenesis.funded_clubs):null,
-   plannedArc:currentGenesis?amount(currentGenesis.genesis_reserve_cc):null,
-   issuedArc:currentGenesis?actual(journal?.filter(x=>x.purpose==='GENESIS_RESERVE')):null,
-   clubCapitalArc:currentGenesis?actual(journal?.filter(x=>x.purpose==='CLUB_OPENING')):null,
-   plannedFreeReserveArc:currentGenesis?amount(currentGenesis.free_reserve_cc):null},
+   plannedBaseCc:currentGenesis?amount(currentGenesis.genesis_reserve_cc):null,
+   issuedBaseCc:currentGenesis?actual(journal?.filter(x=>x.purpose==='GENESIS_RESERVE')):null,
+   clubCapitalBaseCc:currentGenesis?actual(journal?.filter(x=>x.purpose==='CLUB_OPENING')):null,
+   plannedFreeReserveBaseCc:currentGenesis?amount(currentGenesis.free_reserve_cc):null},
   rewards:{status:!available?'unavailable':!initialized?'uninitialized':'ready',
    version:rewardBudget.version,rows:paydays.map(({season,day})=>{
     const event=scoped(events,season,day)[0];
@@ -143,7 +143,7 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
     const paid=actual(posted);
     const reversed=scoped(reversals,season,day).some(r=>r.purpose==='REWARD');
     const observable=available&&initialized&&(!!event||posted.length>0);
-    return {season,day,forecastArc:String(forecast),creditedArc:observable?paid:null,
+    return {season,day,forecastBaseCc:String(forecast),creditedBaseCc:observable?paid:null,
      status:!available?'unavailable':!initialized?'uninitialized':reversed||event?.status==='completed'&&paid!==String(forecast)||posted.length>0&&!event?'mismatch':event?.status==='completed'?'recorded':event?(reached(season,day)?'settlement_pending':'scheduled'):'not_scheduled'};
    })},
   payroll:{status:!available?'unavailable':!initialized?'uninitialized':'ready',
@@ -154,9 +154,9 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
     const hasEvidence=available&&initialized&&(sealed>0||posted.length>0);
     const outstanding=c?integer(c.outstanding):0,pending=c?integer(c.pending):0;
     const invalid=!!c&&integer(c.invalid)>0||scoped(reversals,season,day).some(r=>r.purpose!=='REWARD')||completed>sealed||sealed>320||!sealed&&posted.length>0;
-    return {season,day,earnedArc:sealed>0?String(c?integer(c.earned):0):null,
-     paidArc:hasEvidence?actual(posted):null,outstandingArc:sealed>0?String(outstanding):null,
-     pendingArc:sealed>0&&!invalid?String(pending):null,arrearsArc:sealed>0&&!invalid?String(outstanding-pending):null,
+    return {season,day,earnedBaseCc:sealed>0?String(c?integer(c.earned):0):null,
+     paidBaseCc:hasEvidence?actual(posted):null,outstandingBaseCc:sealed>0?String(outstanding):null,
+     pendingBaseCc:sealed>0&&!invalid?String(pending):null,arrearsBaseCc:sealed>0&&!invalid?String(outstanding-pending):null,
      sealedClubs:available&&initialized&&reached(season,day)?sealed:null,completedClubs:available&&initialized&&reached(season,day)?completed:null,
      status:!available?'unavailable':!initialized?'uninitialized':invalid?'mismatch':completed===320?'recorded':reached(season,day)?'settlement_pending':'scheduled'};
    })}
@@ -179,7 +179,7 @@ async function readEconomySummary(db:Database,access:readonly Statement[],first:
  const control=c.results[0];
  const accounts=['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>{
   const row=b.results.find(r=>r.kind===kind);
-  return {kind,count:row?integer(row.n):0,balanceArc:row?amount(row.balance):null,heldArc:row?amount(row.held):null,availableArc:row?amount(row.available):null};
+  return {kind,count:row?integer(row.n):0,balanceBaseCc:row?amount(row.balance):null,heldBaseCc:row?amount(row.held):null,availableBaseCc:row?amount(row.available):null};
  });
  const world=parseWorldV1(w.results[0]);
  if(first!==undefined&&first>Math.max(1,world.seasonNumber-1))throw new ApiError(422,'invalid_economy_query');
@@ -248,7 +248,7 @@ export async function readAdminEconomyClubs(db:Database,access:readonly Statemen
  if(query.checkpoint!==null&&query.checkpoint!==checkpoint)throw new ApiError(409,'stale_economy_snapshot');
  return {checkpoint,page:query.page,pages:Math.ceil(clubCatalogue.length/50),rows:list.map(c=>{
   const a=data.results.find(r=>r.owner_id===c.clubKey);
-  return {...c,status:a?'ready':'uninitialized',balanceArc:a?amount(a.balance_cc):null,heldArc:a?amount(a.reserved_cc):null,availableArc:a?amount(a.available_cc):null};
+  return {...c,status:a?'ready':'uninitialized',balanceBaseCc:a?amount(a.balance_cc):null,heldBaseCc:a?amount(a.reserved_cc):null,availableBaseCc:a?amount(a.available_cc):null};
  })};
 }
 /** Redacted journal page: only account kinds, never wallet owner IDs, request keys or actor IDs. */
@@ -266,5 +266,5 @@ export async function readAdminEconomyLedger(db:Database,access:readonly Stateme
  const [snapshot,data]=result.slice(access.length),checkpoint=await fingerprint(snapshot.results[0]);
  if(query.checkpoint!==null&&query.checkpoint!==checkpoint)throw new ApiError(409,'stale_economy_snapshot');
  const page=data.results.slice(0,50),last=page[page.length-1];
- return {checkpoint,nextCursor:data.results.length>50?String(last.occurred_at)+':'+String(last.id):null,rows:page.map(r=>({id:r.id,purpose:r.purpose,season:r.season,day:r.day,occurredAt:r.occurred_at,reversalOf:r.reversal_of,debit:r.debit,credit:r.credit,amountArc:amount(r.amount)}))};
+ return {checkpoint,nextCursor:data.results.length>50?String(last.occurred_at)+':'+String(last.id):null,rows:page.map(r=>({id:r.id,purpose:r.purpose,season:r.season,day:r.day,occurredAt:r.occurred_at,reversalOf:r.reversal_of,debit:r.debit,credit:r.credit,amountBaseCc:amount(r.amount)}))};
 }

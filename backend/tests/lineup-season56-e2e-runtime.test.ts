@@ -86,7 +86,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  if(!poorClub)throw Error('Missing inactive fixture club');
  const capital=Object.fromEntries(clubKeys.map(k=>[k,k===poorClub?1:125]));
  const budget=rewardCalendarBudget(),freeReserve=3*budget.annual; // isolated four-season funding capacity, no DEV operation
- const stockArc=String(319*125+1+budget.annual+freeReserve);
+ const stockBaseCc=String(319*125+1+budget.annual+freeReserve);
  const rewardPin={rewardVersion:budget.version,configVersion:'synthetic-776'};
  const localAccess=()=>[economicAssert(db,'SELECT 1')]; // fixture-only authorization
  const inspectEconomy=async()=>{
@@ -104,24 +104,24 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  };
  const verifyEconomyPayday=async(season:number,day:28|56,reward:RewardPlan,paidArc:number)=>{
   const {summary,audit}=await inspectEconomy();
-  expect(summary.genesis).toMatchObject({status:'funded',fundedClubs:320,plannedArc:stockArc,issuedArc:stockArc,clubCapitalArc:String(319*125+1),plannedFreeReserveArc:String(freeReserve)});
-  expect(summary.rewards.rows.find(x=>x.season===season&&x.day===day)).toMatchObject({forecastArc:String(reward.totalArc),creditedArc:String(reward.totalArc),status:'recorded'});
+  expect(summary.genesis).toMatchObject({status:'funded',fundedClubs:320,plannedBaseCc:stockBaseCc,issuedBaseCc:stockBaseCc,clubCapitalBaseCc:String(319*125+1),plannedFreeReserveBaseCc:String(freeReserve)});
+  expect(summary.rewards.rows.find(x=>x.season===season&&x.day===day)).toMatchObject({forecastBaseCc:String(reward.totalArc),creditedBaseCc:String(reward.totalArc),status:'recorded'});
   const wages=summary.payroll.rows.find(x=>x.season===season&&x.day===day)!;
-  expect(wages).toMatchObject({paidArc:String(paidArc),sealedClubs:320,completedClubs:320,status:'recorded',pendingArc:'0'});
+  expect(wages).toMatchObject({paidBaseCc:String(paidArc),sealedClubs:320,completedClubs:320,status:'recorded',pendingBaseCc:'0'});
   const canonical=(await db.prepare("SELECT COALESCE(SUM(c.due_cc),0) AS earned,COALESCE(SUM(c.outstanding_cc),0) AS outstanding FROM payroll_claim_outstanding c JOIN payroll_runs r ON r.id=c.run_id WHERE r.generation=? AND r.season=? AND r.day=?").bind(world.generation,season,day).first())!;
-  expect(wages.earnedArc).toBe(String(canonical.earned));
-  expect(wages.outstandingArc).toBe(String(canonical.outstanding));
-  expect(wages.arrearsArc).toBe(String(canonical.outstanding));
+  expect(wages.earnedBaseCc).toBe(String(canonical.earned));
+  expect(wages.outstandingBaseCc).toBe(String(canonical.outstanding));
+  expect(wages.arrearsBaseCc).toBe(String(canonical.outstanding));
   expect(audit.domainStatus).toBe('domain_verified');
   expect(audit.report.ok).toBe(true);
   return summary;
  };
  const emptyEconomy=await inspectEconomy();
  expect(emptyEconomy.summary.status).toBe('uninitialized');
- expect(emptyEconomy.summary.rewards.rows.every(r=>r.creditedArc===null)).toBe(true);
- expect(emptyEconomy.summary.payroll.rows.every(r=>r.earnedArc===null&&r.paidArc===null)).toBe(true);
+ expect(emptyEconomy.summary.rewards.rows.every(r=>r.creditedBaseCc===null)).toBe(true);
+ expect(emptyEconomy.summary.payroll.rows.every(r=>r.earnedBaseCc===null&&r.paidBaseCc===null)).toBe(true);
  await prepareEconomicGenesis(db,{version:rewardPin.configVersion,clubs:clubKeys.map(clubKey=>({clubKey,amountArc:capital[clubKey]})),freeReserveArc:freeReserve,issuanceLimitArc:12000000},'fixture',localAccess(),now);
- expect((await inspectEconomy()).summary.genesis).toMatchObject({status:'prepared',fundedClubs:0,plannedArc:stockArc,issuedArc:'0',clubCapitalArc:'0'});
+ expect((await inspectEconomy()).summary.genesis).toMatchObject({status:'prepared',fundedClubs:0,plannedBaseCc:stockBaseCc,issuedBaseCc:'0',clubCapitalBaseCc:'0'});
  const openingClub=clubKeys.find(k=>active.has(k))!;
  await expect(preparePayrollAffordability(db,world,openingClub,125)).rejects.toThrow();
  for(let i=0;i<21;i++)await stepEconomicGenesis(db,localAccess(),now);
@@ -422,12 +422,12 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
    firstPayrollTotal=318*62+firstPaid+1;
    expect(full).toMatchObject({dueArc:firstPayrollTotal+firstArrears+61,paidArc:firstPayrollTotal,arrearsArc:firstArrears+61});
    const monitored=await verifyEconomyPayday(1,28,first.manifest.plan,firstPayrollTotal);
-   expect(monitored.payroll.rows[0]).toMatchObject({earnedArc:String(firstPayrollTotal+firstArrears+61),arrearsArc:String(firstArrears+61)});
-   expect(monitored.rewards.rows[2].creditedArc).toBeNull();
+   expect(monitored.payroll.rows[0]).toMatchObject({earnedBaseCc:String(firstPayrollTotal+firstArrears+61),arrearsBaseCc:String(firstArrears+61)});
+   expect(monitored.rewards.rows[2].creditedBaseCc).toBeNull();
    expect(await count('payroll_payment_receipts')).toBe(320);
    expect(await count('economic_transactions')).toBe(day28Transactions);
    await verifyTreasuries([first.manifest.plan]);
-   expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockArc,netIssuedArc:stockArc});
+   expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockBaseCc,netIssuedBaseCc:stockBaseCc});
   }
   if(day===29){
    if(!day28Proof)throw Error('Missing Day28 fixture proof');
@@ -498,7 +498,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  await verifyTreasuries([day28Proof.manifest.plan,finalPlan]);
  const reserve=await db.prepare("SELECT balance_cc,reserved_cc,available_cc FROM economic_available_balances WHERE id='reserve'").first();
  expect(reserve).toMatchObject({balance_cc:freeReserve+firstPayrollTotal,reserved_cc:0,available_cc:freeReserve+firstPayrollTotal});
- expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockArc,netIssuedArc:stockArc,
+ expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockBaseCc,netIssuedBaseCc:stockBaseCc,
   invalidTransactions:0,invalidBalances:0,invalidHolds:0});
  expect(await readWorld(db)).toEqual(beforeFinalReward);
  await executeRewardSettlementBatch(db,session,certifiedFinal,now,true);
@@ -517,7 +517,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(pending.paidArc).toBeGreaterThan(0);
  expect(pending.paidArc).toBeLessThan(probeDue);
  const interrupted=await inspectEconomy();
- expect(interrupted.summary.payroll.rows[1]).toMatchObject({paidArc:String(pending.paidArc),pendingArc:String(probeDue-pending.paidArc),arrearsArc:'0',status:'settlement_pending'});
+ expect(interrupted.summary.payroll.rows[1]).toMatchObject({paidBaseCc:String(pending.paidArc),pendingBaseCc:String(probeDue-pending.paidArc),arrearsBaseCc:'0',status:'settlement_pending'});
  expect(interrupted.audit.domainStatus).toBe('settlement_pending');
  expect(await count('economic_transactions')).toBe(beforePayroll+24);
  expect(await count('payroll_payment_receipts')).toBe(320+24);
@@ -544,8 +544,8 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const fullPayroll=await finishPayroll(),secondPaid=318*62+probeDue+firstArrears;
  expect(fullPayroll).toMatchObject({dueArc:secondPaid+123,paidArc:secondPaid,arrearsArc:123});
  const secondMonitored=await verifyEconomyPayday(1,56,finalPlan,secondPaid);
- expect(secondMonitored.payroll.rows[0]).toMatchObject({arrearsArc:'61',paidArc:String(firstPayrollTotal)});
- expect(secondMonitored.payroll.rows[1]).toMatchObject({arrearsArc:'62',paidArc:String(secondPaid)});
+ expect(secondMonitored.payroll.rows[0]).toMatchObject({arrearsBaseCc:'61',paidBaseCc:String(firstPayrollTotal)});
+ expect(secondMonitored.payroll.rows[1]).toMatchObject({arrearsBaseCc:'62',paidBaseCc:String(secondPaid)});
  expect(await count('payroll_runs')).toBe(640);
  expect(await count('payroll_payment_receipts')).toBe(320+318+26+1);
  expect(await db.prepare("SELECT COUNT(DISTINCT r.club_key) AS n FROM payroll_payment_receipts p JOIN payroll_allocations a ON a.id=p.allocation_id JOIN payroll_runs r ON r.id=a.run_id WHERE r.day=28").first()).toEqual({n:320});
@@ -553,7 +553,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(await db.prepare("SELECT balance_cc FROM economic_balances WHERE id=?").bind('club:'+payrollProbeClub).first()).toEqual({balance_cc:Number(balanceBeforePayroll!.balance_cc)-probeDue});
  expect(await db.prepare("SELECT balance_cc FROM economic_balances WHERE id='reserve'").first()).toEqual({balance_cc:freeReserve+firstPayrollTotal+secondPaid-31});
  expect(await db.prepare("SELECT balance_cc FROM economic_balances WHERE id=?").bind('user:'+agent).first()).toEqual({balance_cc:31});
- expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockArc,netIssuedArc:stockArc});
+ expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockBaseCc,netIssuedBaseCc:stockBaseCc});
  const sourceSummary=JSON.parse(proof.summaryJson);
  expect(sourceSummary.sourceSeason).toBe(1);
  expect(sourceSummary.divisions).toHaveLength(16);
@@ -746,8 +746,8 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
   await verifyEconomyPayday(2,day,preparedReward.manifest.plan,paid.paidArc);
  }
  const finalEconomy=(await inspectEconomy()).summary;
- expect(finalEconomy.rewards.rows.map(r=>r.creditedArc)).toEqual([String(budget.day28),String(budget.day56),String(budget.day28),String(budget.day56)]);
- expect(finalEconomy.payroll.rows.every(r=>r.completedClubs===320&&r.pendingArc==='0')).toBe(true);
+ expect(finalEconomy.rewards.rows.map(r=>r.creditedBaseCc)).toEqual([String(budget.day28),String(budget.day56),String(budget.day28),String(budget.day56)]);
+ expect(finalEconomy.payroll.rows.every(r=>r.completedClubs===320&&r.pendingBaseCc==='0')).toBe(true);
  expect((await lifecycleDb.prepare("SELECT * FROM payroll_claims WHERE run_id IN (SELECT id FROM payroll_runs WHERE season=1) ORDER BY id").all()).results).toEqual(priorClaims);
  const carriedClaims=(await lifecycleDb.prepare("SELECT r.day,c.annual_salary_cc,c.due_cc FROM payroll_claims c JOIN payroll_runs r ON r.id=c.run_id WHERE r.season=2 AND c.contract_id=? ORDER BY r.day").bind(carryover.id).all()).results;
  expect(carriedClaims).toEqual([{day:28,annual_salary_cc:125,due_cc:62},{day:56,annual_salary_cc:125,due_cc:63}]);
@@ -764,8 +764,8 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
   checkpoint=result.checkpoint;monitoredClubs.push(...result.rows);
  }
  expect(monitoredClubs).toHaveLength(320);
- for(const row of canonicalClubs)expect(monitoredClubs.find(c=>c.clubKey===row.owner_id)).toMatchObject({balanceArc:String(row.balance_cc),heldArc:String(row.reserved_cc),availableArc:String(row.available_cc)});
- expect(finalEconomy.accounts.find(a=>a.kind==='CLUB_TREASURY')?.balanceArc).toBe(String(canonicalClubs.reduce((n:number,r:any)=>n+r.balance_cc,0)));
+ for(const row of canonicalClubs)expect(monitoredClubs.find(c=>c.clubKey===row.owner_id)).toMatchObject({balanceBaseCc:String(row.balance_cc),heldBaseCc:String(row.reserved_cc),availableBaseCc:String(row.available_cc)});
+ expect(finalEconomy.accounts.find(a=>a.kind==='CLUB_TREASURY')?.balanceBaseCc).toBe(String(canonicalClubs.reduce((n:number,r:any)=>n+r.balance_cc,0)));
  await advance(archiveSeasonLineupV1(db,session,command(),'lineup-season2-archive-0001',now));
  await advance(closeSeasonLineupV1(db,session,command(),'lineup-season2-close-0001',now));
  const closedEconomy=await inspectEconomy();
@@ -888,11 +888,11 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
   await verifyEconomyPayday(3,day,reward.manifest.plan,paid.paidArc);
  }
  const thirdEconomy=(await inspectEconomy()).summary;
- expect(thirdEconomy.rewards.rows.map(r=>[r.season,r.day,r.creditedArc])).toEqual([[2,28,String(budget.day28)],[2,56,String(budget.day56)],[3,28,String(budget.day28)],[3,56,String(budget.day56)]]);
- expect(thirdEconomy.payroll.rows.every(r=>r.completedClubs===320&&r.pendingArc==='0')).toBe(true);
+ expect(thirdEconomy.rewards.rows.map(r=>[r.season,r.day,r.creditedBaseCc])).toEqual([[2,28,String(budget.day28)],[2,56,String(budget.day56)],[3,28,String(budget.day28)],[3,56,String(budget.day56)]]);
+ expect(thirdEconomy.payroll.rows.every(r=>r.completedClubs===320&&r.pendingBaseCc==='0')).toBe(true);
  const historicEconomy=await readAdminEconomySummary(db,localAccess(),1);
  expect(historicEconomy.rewards.rows).toEqual(closedEconomy.summary.rewards.rows);
- expect(historicEconomy.payroll.rows.map(r=>({season:r.season,day:r.day,earnedArc:r.earnedArc,paidArc:r.paidArc}))).toEqual(closedEconomy.summary.payroll.rows.map(r=>({season:r.season,day:r.day,earnedArc:r.earnedArc,paidArc:r.paidArc})));
+ expect(historicEconomy.payroll.rows.map(r=>({season:r.season,day:r.day,earnedBaseCc:r.earnedBaseCc,paidBaseCc:r.paidBaseCc}))).toEqual(closedEconomy.summary.payroll.rows.map(r=>({season:r.season,day:r.day,earnedBaseCc:r.earnedBaseCc,paidBaseCc:r.paidBaseCc})));
  await advance(archiveSeasonLineupV1(db,session,command(),'lineup-season3-archive-0001',now));
  await advance(closeSeasonLineupV1(db,session,command(),'lineup-season3-close-0001',now));
  expect(world).toMatchObject({seasonNumber:3,day:56,phase:'closed'});
@@ -998,7 +998,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(await readClosedSeasonHistory(db,2)).toEqual(secondArchive);
  expect(await readClosedSeasonHistory(db,3)).toEqual(thirdArchive);
  expect((await lifecycleDb.prepare("SELECT * FROM payroll_claims ORDER BY id").all()).results).toEqual(claims3);
- expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockArc,netIssuedArc:stockArc});
+ expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockBaseCc,netIssuedBaseCc:stockBaseCc});
  expect(await count('match_lineup_result_receipts')).toBe(12374);
  expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
  console.log('SPORTING_LIFECYCLE_S3_S4 '+JSON.stringify({closedSeasons:3,season:4,day:13,receipts:12374,trackedPlayer:tracked,season3Appearances:matches3.total,season4Appearances:matches4.total}));

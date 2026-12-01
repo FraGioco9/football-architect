@@ -30,7 +30,12 @@ function ccContract(row,pairs){
  if(Object.keys(row).some(key=>/^(?:signedSalary|currentSeasonalSalary|earnedThisSeason|paidThisSeason|salaryPerSeason|annualSalary|minimum|reference|maximum)Arc$/.test(key)))throw new TypeError('invalid_cc_projection');
  return rename(row,pairs,ccInteger);
 }
-const ccBalance=row=>rename(row,[['balanceArc','balanceCc'],['heldArc','heldCc'],['availableArc','availableCc']],ccDecimal);
+// Only canonical base-unit facts may enter monetary projections.
+function ccEconomyRow(row,pairs){
+ if(pairs.some(([from])=>Object.hasOwn(row,from.replace(/BaseCc$/,'Arc'))))throw new TypeError('invalid_cc_projection');
+ return rename(row,pairs,ccDecimal);
+}
+const ccBalance=row=>ccEconomyRow(row,[['balanceBaseCc','balanceCc'],['heldBaseCc','heldCc'],['availableBaseCc','availableCc']]);
 /** Canonical base reads only. All monetary values scale exactly once. */
 export function projectCcPlayers(data){return {...baseMarker(data),players:data.players.map(ccPlayer)};}
 export function projectCcDetail(data){
@@ -42,10 +47,10 @@ export function projectCcContractList(data){return {...baseMarker(data),players:
 export function projectCcContractQuote(data){return ccContract(baseMarker(data),[['minimumBaseCc','minimumCc'],['referenceBaseCc','referenceCc'],['maximumBaseCc','maximumCc'],['annualSalaryBaseCc','annualSalaryCc']]);}
 export function projectCcDraft(data){return {...baseMarker(data),candidates:data.candidates.map(ccPlayer)};}
 export function projectCcEconomySummary(data){return {...baseMarker(data),accounts:data.accounts.map(ccBalance),
- genesis:rename(data.genesis,[['plannedArc','plannedCc'],['issuedArc','issuedCc'],['clubCapitalArc','clubCapitalCc'],['plannedFreeReserveArc','plannedFreeReserveCc']],ccDecimal),
- rewards:{...data.rewards,rows:data.rewards.rows.map(row=>rename(row,[['forecastArc','forecastCc'],['creditedArc','creditedCc']],ccDecimal))},
- payroll:{...data.payroll,rows:data.payroll.rows.map(row=>rename(row,[['earnedArc','earnedCc'],['paidArc','paidCc'],['outstandingArc','outstandingCc'],['pendingArc','pendingCc'],['arrearsArc','arrearsCc']],ccDecimal))}
+ genesis:ccEconomyRow(data.genesis,[['plannedBaseCc','plannedCc'],['issuedBaseCc','issuedCc'],['clubCapitalBaseCc','clubCapitalCc'],['plannedFreeReserveBaseCc','plannedFreeReserveCc']]),
+ rewards:{...data.rewards,rows:data.rewards.rows.map(row=>ccEconomyRow(row,[['forecastBaseCc','forecastCc'],['creditedBaseCc','creditedCc']]))},
+ payroll:{...data.payroll,rows:data.payroll.rows.map(row=>ccEconomyRow(row,[['earnedBaseCc','earnedCc'],['paidBaseCc','paidCc'],['outstandingBaseCc','outstandingCc'],['pendingBaseCc','pendingCc'],['arrearsBaseCc','arrearsCc']]))}
 };}
-export function projectCcEconomyReconciliation(data){return {...baseMarker(data),report:rename(data.report,[['stockArc','stockCc'],['netIssuedArc','netIssuedCc']],ccDecimal)};}
+export function projectCcEconomyReconciliation(data){return {...baseMarker(data),report:ccEconomyRow(data.report,[['stockBaseCc','stockCc'],['netIssuedBaseCc','netIssuedCc']])};}
 export function projectCcEconomyClubs(data){return {...baseMarker(data),rows:data.rows.map(ccBalance)};}
-export function projectCcEconomyLedger(data){return {...baseMarker(data),rows:data.rows.map(row=>rename(row,[['amountArc','amountCc']],ccDecimal))};}
+export function projectCcEconomyLedger(data){return {...baseMarker(data),rows:data.rows.map(row=>ccEconomyRow(row,[['amountBaseCc','amountCc']]))};}

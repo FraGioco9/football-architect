@@ -381,8 +381,8 @@ async function rehearsePublishedLifecycle(
   const audit=await readAdminEconomyReconciliation(db,access()),summary=await readAdminEconomySummary(db,access());
   assert.equal(audit.report.ok,true);assert.equal(audit.domainStatus,'domain_verified');
   const row=summary.payroll.rows.find(r=>r.season===world.seasonNumber&&r.day===day)!;
-  assert.equal(row.completedClubs,320);assert.equal(row.pendingArc,'0');
-  assert.equal(row.paidArc,String(report.paidArc));
+  assert.equal(row.completedClubs,320);assert.equal(row.pendingBaseCc,'0');
+  assert.equal(row.paidBaseCc,String(report.paidArc));
   console.log('opening lifecycle payroll:',JSON.stringify({season:world.seasonNumber,day,clubs:report.clubsComplete,dueArc:report.dueArc,paidArc:report.paidArc,arrearsArc:report.arrearsArc}));
  };
  const play=async()=>{

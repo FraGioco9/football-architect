@@ -230,7 +230,7 @@ export async function reconcileEconomy(db:Database,access:readonly Statement[]){
  const invalidTransactions=Number(j?.n),invalidBalancesCount=Number(b?.n),invalidHoldsCount=Number(h?.n);
  const stock=Number(t?.stock),issued=Number(t?.issued);
  return {ok:invalidTransactions===0&&invalidBalancesCount===0&&invalidHoldsCount===0&&bounded(stock,0,CC_LIMIT)&&bounded(issued,0,CC_LIMIT)&&stock===issued,
- invalidTransactions,invalidBalances:invalidBalancesCount,invalidHolds:invalidHoldsCount,stockArc:String(stock),netIssuedArc:String(issued),accountCount:Number(t?.account_count)};
+ invalidTransactions,invalidBalances:invalidBalancesCount,invalidHolds:invalidHoldsCount,stockBaseCc:String(stock),netIssuedBaseCc:String(issued),accountCount:Number(t?.account_count)};
 }
 /** Fail-closed posting switch; audit and recovery require a separately authorized
  * workflow. Never automatically re-enable posting after a discrepancy.

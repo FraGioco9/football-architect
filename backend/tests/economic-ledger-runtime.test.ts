@@ -66,7 +66,7 @@ it('seals balanced postings, enforces atomic guards, exact retries, route and st
  await expect(db.prepare('UPDATE economic_entries SET amount_cc=1 WHERE transaction_id=?').bind(first.id).run()).rejects.toThrow();
  await expect(db.prepare('INSERT INTO economic_entries VALUES(?,?,?,?)').bind(first.id,2,'club:IT-1',10).run()).rejects.toThrow();
  await expect(db.prepare("UPDATE economic_policy_versions SET genesis_reserve_cc=1 WHERE version=?").bind(version).run()).rejects.toThrow();
- expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,invalidTransactions:0,invalidBalances:0,stockArc:'2400000',netIssuedArc:'2400000'});
+ expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,invalidTransactions:0,invalidBalances:0,stockBaseCc:'2400000',netIssuedBaseCc:'2400000'});
 });
 
 it('reserves and releases capital atomically; blocks unreserved debits and permits exact hold consumption',async()=>{
@@ -116,7 +116,7 @@ it('separates existing primary mandate receipts from youth and secondary trades,
  expect(await balance('reserve')).toBe(reserveBefore!+100);
  await expect(post(intent('primary-bad-route','PRIMARY_MANDATE_PURCHASE','club:IT-1','reserve',1))).rejects.toThrow();
  await expect(post(intent('primary-unfunded','PRIMARY_MANDATE_PURCHASE','user:economy-fixture','reserve',before!+1))).rejects.toThrow();
- expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,stockArc:'2400000'});
+ expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,stockBaseCc:'2400000'});
 });
 
 it('#776 consumes synthetic annual Rewards hold, resumes missing intents and reconciles through existing ledger',async()=>{
@@ -171,7 +171,7 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
   await post({...intent('fixture-776-reverse-'+n,'REVERSAL',i.lines[0].accountId,'reserve',i.lines[0].amountCc),reversalOf:String(row.id)});
  }
  if(topup>0)await post(intent('fixture-776-retire','RETIRE_RESERVE','reserve','issuance',topup));
- expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,stockArc:'2400000'});
+ expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,stockBaseCc:'2400000'});
 });
 
 it('checks dedicated live capability, blocks reset after initialization, reconciles and freezes',async()=>{
@@ -187,7 +187,7 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  await expect(readEconomicBalance(db,'reserve',guard())).rejects.toThrow();
  await expect(db.prepare('UPDATE world_state SET generation=? WHERE id=1').bind(crypto.randomUUID()).run()).rejects.toThrow();
  await db.batch([...access(),economicReconciliationGuard(db)]);
- expect(await reconcileAndFreezeEconomy(db,access())).toMatchObject({ok:true,stockArc:'2400000',netIssuedArc:'2400000'});
+ expect(await reconcileAndFreezeEconomy(db,access())).toMatchObject({ok:true,stockBaseCc:'2400000',netIssuedBaseCc:'2400000'});
  expect((await db.prepare('SELECT posting_enabled FROM economic_control WHERE id=1').first())?.posting_enabled).toBe(1);
  // Disposable fault injection: drop only the fixture's hold release immutability
  // trigger to simulate corrupt storage, not a production recovery procedure.
