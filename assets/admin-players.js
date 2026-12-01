@@ -429,6 +429,7 @@
    if(isPlayers)root.hidden=!(base&&writer);
    if(!isPlayers){
     root.querySelectorAll('[data-admin-panel="players"],[data-admin-panel="licenses"]').forEach(item=>{item.hidden=!writer});
+    root.querySelectorAll('[data-admin-panel="matches"]').forEach(item=>{item.hidden=!base});
     root.querySelectorAll('[data-admin-panel="reset"],[data-admin-panel="economy"]').forEach(item=>{item.hidden=!base||grants[item.dataset.adminPanel]!==true||(item.dataset.adminPanel==='reset'&&!writer)});
    }
    host.hidden=!(base&&(!isPlayers||writer));

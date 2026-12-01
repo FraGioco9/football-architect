@@ -18,7 +18,7 @@ import {buildCandidateMatchReceiptV1,type LineupMatchResultV1} from './temporary
 import {buildLineupDayEvidenceV2,type LineupDailyEvidenceV2,type LineupDailyMatchReceiptV1} from './lineup-day-evidence-v2.mjs';
 import type {KnockoutTie} from './knockout-progression.ts';
 import type {Fixture} from './initial-schedule.ts';
-import {parseAdminMatchFilter,readAdminMatchCandidates,type AdminMatchCandidate} from './admin-matches-inventory.ts';
+import {parseAdminMatchFilter,readAdminMatchCandidates,adminMatchCandidateQuery,type AdminMatchCandidate} from './admin-matches-inventory.ts';
 
 const invalid=():never=>{throw new ApiError(503,'admin_matches_unavailable')};
 const hex=/^[0-9a-f]{64}$/;
@@ -198,8 +198,18 @@ export async function readAdminMatches(db:Database,query:URLSearchParams,reader:
     result:evidence?.result??null,simulationVersion:evidence?.simulationVersion??null,recordedAt:evidence?.recordedAt??null});
   }
  }
+ let emptyReason:null|'unstarted'|'unpublished'|'no_matches'=null;
+ if(!rows.length){
+  if(filter.season===0)emptyReason='unstarted';
+  else if(filter.after)emptyReason='no_matches';
+  else{
+   const probe=adminMatchCandidateQuery(world,{...filter,competition:'all',status:'all',after:null});
+   const any=await db.prepare(probe.sql).bind(...probe.args.slice(0,-1),1).first();
+   emptyReason=any?'no_matches':'unpublished';
+  }
+ }
  await finish(db,world,reader);
  // No private row, receipt hash, seed, player information or actor identifier.
  return {world,selectedSeason:filter.season,competition:filter.competition,status:filter.status,
-  seasonRange:{first:world.seasonNumber===0?0:1,last:world.seasonNumber},rows,nextCursor};
+  seasonRange:{first:world.seasonNumber===0?0:1,last:world.seasonNumber},rows,nextCursor,emptyReason};
 }

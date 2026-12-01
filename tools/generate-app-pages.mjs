@@ -3,6 +3,7 @@ import {loadSeasonOnePreview} from './load-season-one-preview.mjs';
 import {bootstrapCompetitionTabs} from './competition-tab-preboot.mjs';
 import {renderAdminSettings,renderAdminPlayers,renderAdminPlayersPreview} from './render-admin-settings.mjs';
 import {renderPlayerDetailPage} from './render-player-detail.mjs';
+import {augmentMatchesDirectory,renderMatchesShell} from './render-admin-matches.mjs';
 import {augmentInspectionDirectory,renderInspectionShell} from './render-admin-inspection.mjs';
 import {renderAdminContracts} from './render-admin-contracts.mjs';
 import {renderAdminLicenses} from './render-admin-licenses.mjs';
@@ -249,10 +250,11 @@ const writeOutput=(path,content)=>{
  // Derived pages inherit the Competitions shell, but never its Rewards assets.
  content=stripRewardsAssets(content);
  content=augmentRewardsShell(path,content,competitionManifest.competitions,encode);
- if(path==='admin/index.html')content=augmentInspectionDirectory(content);
+ if(path==='admin/index.html')content=augmentMatchesDirectory(augmentInspectionDirectory(content));
  writeFinal(path,content);
  if(path==='admin/contracts/index.html'){
   const sharedShell=content.replace('  <script src="/assets/admin-licenses.js" defer></script>\n','').replace('  <link rel="stylesheet" href="/assets/admin-licenses.css">\n','');
+  writeFinal('admin/matches/index.html',renderMatchesShell(sharedShell));
   for(const mode of ['economy','reset'])writeFinal('admin/'+mode+'/index.html',renderInspectionShell(sharedShell,mode));
   writeFinal('admin/rewards/index.html',augmentRewardsShell('admin/rewards/index.html',sharedShell,competitionManifest.competitions,encode));
  }
