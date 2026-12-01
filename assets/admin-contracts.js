@@ -83,18 +83,18 @@
     if(!session.ok){reportDraft(previewError('',session.status));return}
     const {csrfToken}=await session.json();
     if(ticket!==draftEpoch||!writer||!allowed)return;
-    const res=await win.fetch('/api/admin/contracts/preview',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({...request,denomination:'arc2'})});
+    const res=await win.fetch('/api/admin/contracts/preview',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({...request,denomination:'cc2'})});
     const quote=await res.json();
     if(ticket!==draftEpoch||!writer||!allowed)return;
     if(!res.ok){reportDraft(previewError(quote?.error?.code,res.status));return}
-    if(quote.arcDenomination!=='arc-denomination-v2'||quote.playerId!==request.playerId||quote.clubKey!==request.clubKey||quote.durationSeasons!==request.durationSeasons||typeof quote.signable!=='boolean'||!Number.isSafeInteger(quote.startTick)||quote.startTick<0||!Number.isSafeInteger(quote.endTick)||quote.endTick<=quote.startTick||!['human','ai'].includes(quote.representation)||!Number.isSafeInteger(quote.minimumArc)||quote.minimumArc<=0)throw Error('preview');
+    if(quote.ccDenomination!=='cc-denomination-v2'||quote.playerId!==request.playerId||quote.clubKey!==request.clubKey||quote.durationSeasons!==request.durationSeasons||typeof quote.signable!=='boolean'||!Number.isSafeInteger(quote.startTick)||quote.startTick<0||!Number.isSafeInteger(quote.endTick)||quote.endTick<=quote.startTick||!['human','ai'].includes(quote.representation)||!Number.isSafeInteger(quote.minimumCc)||quote.minimumCc<=0)throw Error('preview');
     el('[data-contract-draft-start]').textContent=sporting(quote.startTick);
     el('[data-contract-draft-end]').textContent=sporting(quote.endTick-1);
     el('[data-contract-draft-agent]').textContent=l(quote.representation);
-    el('[data-contract-draft-minimum]').textContent=win.faMarketValue.formatExactCc(quote.minimumArc,doc.documentElement.lang||'en');
+    el('[data-contract-draft-minimum]').textContent=win.faMarketValue.formatExactCc(quote.minimumCc,doc.documentElement.lang||'en');
     if(quote.signable){
-     if(quote.representation!=='ai'||!Number.isSafeInteger(quote.annualSalaryArc)||quote.annualSalaryArc<quote.minimumArc||typeof quote.quoteHash!=='string'||!/^[a-f0-9]{64}$/.test(quote.quoteHash))throw Error('preview');
-     el('[data-contract-draft-salary]').textContent=win.faMarketValue.formatExactCc(quote.annualSalaryArc,doc.documentElement.lang||'en');
+     if(quote.representation!=='ai'||!Number.isSafeInteger(quote.annualSalaryCc)||quote.annualSalaryCc<quote.minimumCc||typeof quote.quoteHash!=='string'||!/^[a-f0-9]{64}$/.test(quote.quoteHash))throw Error('preview');
+     el('[data-contract-draft-salary]').textContent=win.faMarketValue.formatExactCc(quote.annualSalaryCc,doc.documentElement.lang||'en');
      acceptedQuote={request:{...request,quoteHash:quote.quoteHash},key:win.crypto.randomUUID()};reportDraft('quoteReady');
     }else{const blocker=quote.blockers?.[0];reportDraft(['contract_insufficient_cash_proof','contract_genesis_not_ready','contract_opening_staged','contract_opening_only','contract_human_consent_required','contract_quote_changed','contract_signing_preconditions_changed'].includes(blocker)?previewError(blocker,409):'signBlocked')}
    }catch{if(ticket===draftEpoch){clearTerms();reportDraft('previewFailed')}}
@@ -150,7 +150,7 @@
     const c=p.contract,locale=doc.documentElement.lang||'en';
     const date=c&&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(c.signedAt)):'—';
     const values=[p.clubKey===null?l('unassigned'):(clubNames.get(p.clubKey)||p.clubKey),
-     c?win.faMarketValue.formatCompactCc(c.annualSalaryArc,locale):'—',c?String(c.durationSeasons):'—',
+     c?win.faMarketValue.formatCompactCc(c.annualSalaryCc,locale):'—',c?String(c.durationSeasons):'—',
      c?sporting(c.startTick):'—',c?sporting(c.endTick-1):'—',date];
     for(const v of values){const td=doc.createElement('td');td.textContent=v;tr.append(td)}fragment.append(tr);
    }
@@ -167,10 +167,10 @@
    readAbort?.abort();const controller=new win.AbortController();readAbort=controller;
    const ticket=++epoch;draftLocked=false;draftReset();reportDraft('');loading();report('');controls();
    try{
-    const res=await win.fetch('/api/admin/contracts?page='+page+'&denomination=arc2',{credentials:'same-origin',cache:'no-store',signal:controller.signal}),data=await res.json();
+    const res=await win.fetch('/api/admin/contracts?page='+page+'&denomination=cc2',{credentials:'same-origin',cache:'no-store',signal:controller.signal}),data=await res.json();
     if(ticket!==epoch||controller.signal.aborted||!allowed)return;
     if(!res.ok){if([401,403].includes(res.status)){permissionCache?.clear();paint(false);return}throw Error('http_'+res.status)}
-    if(data?.arcDenomination!=='arc-denomination-v2'||!win.faMarketValue||!Array.isArray(data?.players)||!Array.isArray(data?.clubs)||!Number.isSafeInteger(data.page)||!Number.isSafeInteger(data.totalPages)||!Number.isSafeInteger(data.count)||data.players.some(p=>!Object.hasOwn(p,'contract')||(p.contract===null)!==(p.clubKey===null)))throw Error('invalid_contract_data');
+    if(data?.ccDenomination!=='cc-denomination-v2'||!win.faMarketValue||!Array.isArray(data?.players)||!Array.isArray(data?.clubs)||!Number.isSafeInteger(data.page)||!Number.isSafeInteger(data.totalPages)||!Number.isSafeInteger(data.count)||data.players.some(p=>!Object.hasOwn(p,'contract')||(p.contract===null)!==(p.clubKey===null)))throw Error('invalid_contract_data');
     record=data;page=data.page;render();
    }catch(e){if(ticket!==epoch||controller.signal.aborted)return;clear();rows.setAttribute('aria-busy','false');root.dataset.contractsState='error';report('loadFailed');unavailableRows('loadFailed');if(writer)reportDraft('loadFailed')}
    finally{if(readAbort===controller){readAbort=null;controls()}}

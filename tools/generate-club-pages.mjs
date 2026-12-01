@@ -87,7 +87,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
    query.set('view',key);if(key!=='stats')query.delete('competition');
    const targetGroup=mode==='attributes'?group:'technical';
    if(key==='attributes')query.set('group',targetGroup);else query.delete('group');
-   const allowed=['nationality','name','positions',...(key==='attributes'?keys[targetGroup]:key==='stats'?statKeys:key==='contracts'?['age','expiresSeason','currentSeasonalSalaryArc','agent']:['age','height','foot','market_value_arc'])];
+   const allowed=['nationality','name','positions',...(key==='attributes'?keys[targetGroup]:key==='stats'?statKeys:key==='contracts'?['age','expiresSeason','currentSeasonalSalaryCc','agent']:['age','height','foot','market_value_cc'])];
    if(!allowed.includes(query.get('sort'))){query.delete('sort');query.delete('order');}
    button.href=location.pathname+'?'+query;
    button.classList.toggle('is-active',active);
@@ -118,8 +118,9 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
   const table=roster.querySelector('table');
   table.dataset.playersTableMode=mode;table.dataset.rosterGroup=group;table.setAttribute('aria-label',w.title);
   const fields=mode==='attributes'?[w.cols[0],w.cols[1],w.cols[2],...keys[group].map(key=>names[locale].split('|')[allAttrs.indexOf(key)])]:mode==='stats'?[...w.cols.slice(0,3),...wordsForRoster.slice(1,1+statKeys.length)]:mode==='contracts'?[...w.cols.slice(0,4),contractWords[1],contractWords[2],contractWords[4]]: [...w.cols,({en:'Market value',it:'Valore di mercato',de:'Marktwert',es:'Valor de mercado',fr:'Valeur marchande'})[locale]];
-  const columnSorts=mode==='attributes'?['nationality','name','positions',...keys[group]]:mode==='stats'?['nationality','name','positions',...statKeys]:mode==='contracts'?['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryArc','agent']:['nationality','name','positions','age','height','foot','market_value_arc'];
-  const sort=columnSorts.includes(params.get('sort'))?params.get('sort'):'';
+  const columnSorts=mode==='attributes'?['nationality','name','positions',...keys[group]]:mode==='stats'?['nationality','name','positions',...statKeys]:mode==='contracts'?['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryCc','agent']:['nationality','name','positions','age','height','foot','market_value_cc'];
+  const requestedSort=({market_value_arc:'market_value_cc',currentSeasonalSalaryArc:'currentSeasonalSalaryCc'})[params.get('sort')]||params.get('sort');
+  const sort=columnSorts.includes(requestedSort)?requestedSort:'';
   const order=sort&&['asc','desc'].includes(params.get('order'))?params.get('order'):
    sort?['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';
   const colgroup=table.querySelector('colgroup');
@@ -136,7 +137,7 @@ function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,sta
    const key=columnSorts[index],active=sort===key;
    const th=document.createElement('th');th.scope='col';
    th.setAttribute('aria-sort',active?(order==='desc'?'descending':'ascending'):'none');
-   if(key==='market_value_arc')th.className='app-market-value-col';
+   if(key==='market_value_cc')th.className='app-market-value-col';
    if(index===0){th.className='app-players-flag-col';th.setAttribute('aria-label',w.nationality);}
    const button=document.createElement('button');button.type='button';button.className='app-players-sort-button';
    button.dataset.clubRosterSort=key;

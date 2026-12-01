@@ -79,6 +79,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
   }catch{return false}
  })();
  const economyQuery=req.method==='GET'&&(
+  /^\/api\/admin\/economy\/summary\?season=[1-9][0-9]{0,8}(?:&denomination=(?:arc2|cc2))?$/.test(raw)||
   /^\/api\/admin\/economy\/(?:summary|reconciliation|clubs|ledger)\?denomination=(?:arc2|cc2)$/.test(raw)||
   /^\/api\/admin\/economy\/(?:clubs\?page=[1-7]&checkpoint=[0-9a-f]{64}|ledger\?(?:cursor=[1-9][0-9]{0,14}(?:%3A|:)[0-9a-f-]{36}&)?checkpoint=[0-9a-f]{64})(?:&denomination=(?:arc2|cc2))?$/.test(raw));
  const adminPath=economyQuery?raw.split('?')[0]:licenseAccountQuery?'/api/admin/club-licenses/accounts':contractsPath;

@@ -106,3 +106,16 @@ test('#830 Transfers uses explicit public ARC transport, with no silent legacy i
  assert.equal(result.players[0].market_value_arc,4700000);
  assert.equal(result.players[0].transferAvailability,'not-published');
 });
+
+
+test('#891 CC transfers adapter is explicit and preserves already-scaled amounts',()=>{
+ assert.equal(transfersDiscoveryRequest({denomination:'cc2',valueMin:'1001',sort:'market_value_cc',order:'asc'}),'/api/players?offset=0&denomination=cc2&valueMin=1001&sort=market_value_cc&order=asc');
+ const payload=response([player({market_value_cc:4700000})],{ccDenomination:'cc-denomination-v2'});
+ const result=projectTransfersDiscovery(payload,{denomination:'cc2'});
+ assert.equal(result.ccDenomination,'cc-denomination-v2');
+ assert.equal(result.players[0].market_value_cc,4700000);
+ assert.equal(Object.hasOwn(result.players[0],'market_value_arc'),false);
+ assert.throws(()=>projectTransfersDiscovery(payload,{denomination:'arc2'}));
+ assert.throws(()=>projectTransfersDiscovery({...payload,arcDenomination:'arc-denomination-v2'},{denomination:'cc2'}));
+ assert.throws(()=>transfersDiscoveryRequest({denomination:'cc2',sort:'market_value_arc',order:'asc'}));
+});

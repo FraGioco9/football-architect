@@ -533,7 +533,7 @@
    const query=new URLSearchParams(location.search),stats=query.get('view')==='stats';
    const season=query.get('season');
    const contracts=query.get('view')==='contracts';
-    const suffix=stats?'/stats'+(season!==null?'?season='+encodeURIComponent(season):''):(contracts?'/contracts':'')+'?denomination=arc2';
+    const suffix=stats?'/stats'+(season!==null?'?season='+encodeURIComponent(season):''):(contracts?'/contracts':'')+'?denomination=cc2';
    const cacheKey=clubKey+suffix;
    // Reuse both completed and in-flight reads when revisiting this club.
    // An unavailable response can be retried on the next Roster entry.
@@ -556,8 +556,8 @@
      const response=await fetch('/api/clubs/'+clubKey+'/roster'+suffix,{method:'GET',credentials:'omit',cache:'no-store',redirect:'error',signal,headers:{Accept:'application/json'}});
      if(!response.ok){const error=Error('roster_http_'+response.status);error.status=response.status;throw error;}
      const data=await response.json();
-     if(!stats&&data?.arcDenomination!=='arc-denomination-v2')throw Error('invalid_roster_denomination');
-     if(contracts&&(!Array.isArray(data?.players)||!data.players.every(p=>Number.isSafeInteger(p?.contract?.expiresSeason)&&p.contract.expiresSeason>=1&&Number.isSafeInteger(p.contract?.currentSeasonalSalaryArc)&&p.contract.currentSeasonalSalaryArc>=1&&((p.contract.representation?.kind==='ai'&&p.contract.representation.username===null)||(p.contract.representation?.kind==='human'&&(p.contract.representation.username===null||typeof p.contract.representation.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(p.contract.representation.username)))))))throw Error('invalid_roster_contracts');
+     if(!stats&&data?.ccDenomination!=='cc-denomination-v2')throw Error('invalid_roster_denomination');
+     if(contracts&&(!Array.isArray(data?.players)||!data.players.every(p=>Number.isSafeInteger(p?.contract?.expiresSeason)&&p.contract.expiresSeason>=1&&Number.isSafeInteger(p.contract?.currentSeasonalSalaryCc)&&p.contract.currentSeasonalSalaryCc>=1&&((p.contract.representation?.kind==='ai'&&p.contract.representation.username===null)||(p.contract.representation?.kind==='human'&&(p.contract.representation.username===null||typeof p.contract.representation.username==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(p.contract.representation.username)))))))throw Error('invalid_roster_contracts');
      if(stats){
       const count=v=>Number.isSafeInteger(v)&&v>=0;
       const nullableCount=v=>v===null||count(v);
