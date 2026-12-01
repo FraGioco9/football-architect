@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {RUNNING_INTENSITIES,referenceRunningCapacity,referenceRunningLimits,REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M,REFERENCE_RUNNING_ACCELERATION_TAPER} from '../src/running-capacity.mjs';
+import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {advanceFreePlayerKinematics,advancePlayerOrientation} from '../src/individual-kinematics.mjs';
 import {createPlayerMovement,PLAYER_DT,PLAYER_PITCH,PLAYER_RADIUS_M,
  PLAYER_MIN_SEPARATION_M,PLAYER_MAX_SPEED_MPS,PLAYER_ACCEL_MPS2,
@@ -100,4 +102,149 @@ test('ME-628 M1 canonical 22-player runner deterministic with 0.98 m separation'
   assert.equal('officialMatchAction' in one,false);
  }
  assert.deepEqual(a.reset().snapshot(),createPlayerMovement().snapshot());
+});
+
+test('ME-886 LOC-01 reference running capacities are immutable and shared with current Carry',()=>{
+ const expected=[[3,2.5,3.5],[4.7,3.5,4.5],[8,4.8,5.5]];
+ assert.deepEqual(RUNNING_INTENSITIES,['slow','moderate','sprint']);
+ for(let i=0;i<RUNNING_INTENSITIES.length;i++){
+  const capacity=referenceRunningCapacity(RUNNING_INTENSITIES[i]);
+  assert.ok(Object.isFrozen(capacity));
+  assert.deepEqual(Object.keys(capacity),['maxSpeedMps','accelerationMps2','brakingMps2']);
+  assert.deepEqual(Object.values(capacity),expected[i]);
+  const carry=nativeReferenceCarryKinematics(['control','moderate','sprint'][i]);
+  for(const key of Object.keys(capacity))assert.equal(carry[key],capacity[key]);
+ }
+ for(const invalid of ['control','toString','__proto__',null,undefined])
+  assert.throws(()=>referenceRunningCapacity(invalid),TypeError);
+});
+test('ME-886 LOC-01 canonical free mover attains each shared running capacity',()=>{
+ for(const intensity of RUNNING_INTENSITIES){
+  const c=referenceRunningCapacity(intensity);
+  const local={...limits,maxSpeed:c.maxSpeedMps,acceleration:c.accelerationMps2,braking:c.brakingMps2};
+  let home={x:-20,y:0,vx:0,vy:0},away={x:20,y:0,vx:0,vy:0};
+  let peak=0,peakAcceleration=0,peakBrake=0;
+  for(let tick=0;tick<1200;tick++){
+   const prev=Math.hypot(home.vx,home.vy);
+   home=advanceFreePlayerKinematics(home,{x:20,y:0},local);
+   away=advanceFreePlayerKinematics(away,{x:-20,y:0},local);
+   const speed=Math.hypot(home.vx,home.vy);
+   peak=Math.max(peak,speed);
+   peakAcceleration=Math.max(peakAcceleration,(speed-prev)/local.dt);
+   peakBrake=Math.max(peakBrake,(prev-speed)/local.dt);
+   close(home.x,-away.x);close(home.y,away.y);close(home.vx,-away.vx);close(home.vy,away.vy);
+   assert.ok(speed<=local.maxSpeed+1e-8);
+  }
+  close(peak,local.maxSpeed);close(peakAcceleration,local.acceleration);close(peakBrake,local.braking);
+  assert.ok(Math.abs(home.x-20)<.01);
+ }
+});
+
+test('ME-886 LOC-02A reference running arrives at true rest without snapping',()=>{
+ for(const intensity of RUNNING_INTENSITIES){
+  const local=referenceRunningLimits(intensity,limits);
+  for(const [x,y] of [[20,0],[0.01,0],[0.03,0],[3,4],[-20,15]]){
+   let p={x:0,y:0,vx:0,vy:0},mirror={...p};
+   for(let tick=0;tick<1200;tick++){
+    const prev=p;
+    p=advanceFreePlayerKinematics(p,{x,y},local);
+    mirror=advanceFreePlayerKinematics(mirror,{x:-x,y},local);
+    close(p.x,-mirror.x);close(p.y,mirror.y);
+    close(p.vx,-mirror.vx);close(p.vy,mirror.vy);
+    close(p.x-prev.x,p.vx*local.dt);close(p.y-prev.y,p.vy*local.dt);
+    assert.ok(Math.hypot(p.vx,p.vy)<=local.maxSpeed+1e-8);
+    assert.ok(Math.hypot(p.vx-prev.vx,p.vy-prev.vy)<=
+     Math.max(local.acceleration,local.braking)*local.dt+1e-8);
+   }
+   assert.ok(Math.hypot(p.x-x,p.y-y)<=REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M+1e-8);
+   assert.equal(p.vx,0);assert.equal(p.vy,0);
+   for(let tick=0;tick<60;tick++)assert.deepEqual(advanceFreePlayerKinematics(p,{x,y},local),p);
+  }
+ }
+ for(const bad of [-1,NaN,Infinity,'0.02',null])
+  assert.throws(()=>advanceFreePlayerKinematics({x:0,y:0,vx:0,vy:0},{x:1,y:0},
+   {...limits,arrivalToleranceM:bad}),TypeError);
+});
+test('ME-886 LOC-02A intensity transitions and direction changes preserve inertia',()=>{
+ let p={x:-20,y:0,vx:0,vy:0},mirror={x:20,y:0,vx:0,vy:0},heading=0,mirrorHeading=Math.PI;
+ const sequence=[['sprint',20,0,180],['slow',20,0,120],['moderate',p.x,20,180],
+  ['sprint',-20,0,360],['slow',-20,0,480]];
+ for(const [intensity,x,y,ticks] of sequence){
+  const local=referenceRunningLimits(intensity,limits);
+  for(let tick=0;tick<ticks;tick++){
+   const prev=p,oldHeading=heading;
+   p=advanceFreePlayerKinematics(p,{x,y},local);
+   mirror=advanceFreePlayerKinematics(mirror,{x:-x,y},local);
+   heading=advancePlayerOrientation(heading,p.vx,p.vy,local);
+   mirrorHeading=advancePlayerOrientation(mirrorHeading,mirror.vx,mirror.vy,local);
+   close(p.x,-mirror.x);close(p.y,mirror.y);close(p.vx,-mirror.vx);close(p.vy,mirror.vy);
+   close(headingChange(heading,Math.PI-mirrorHeading),0,1e-7);
+   close(p.x-prev.x,p.vx*local.dt);close(p.y-prev.y,p.vy*local.dt);
+   assert.ok(Math.hypot(p.vx,p.vy)<=Math.max(local.maxSpeed,Math.hypot(prev.vx,prev.vy))+1e-8);
+   assert.ok(Math.hypot(p.vx-prev.vx,p.vy-prev.vy)<=Math.max(local.acceleration,local.braking)*local.dt+1e-8);
+   assert.ok(Math.abs(headingChange(heading,oldHeading))<=local.turnRate*local.dt+1e-8);
+  }
+ }
+ assert.ok(Math.hypot(p.x+20,p.y)<=REFERENCE_RUNNING_ARRIVAL_TOLERANCE_M+1e-8);
+ assert.equal(p.vx,0);assert.equal(p.vy,0);
+});
+
+test('ME-886 LOC-03 ordinary duty intensity selection leaves action-specific duties alone',async()=>{
+ const {ordinaryOffBallRunningIntensity:pace}=await import('../src/running-capacity.mjs');
+ for(const kind of ['support-run','cover-pass','press-ball']){
+  const jog=referenceRunningCapacity('slow');
+  const k=REFERENCE_RUNNING_ACCELERATION_TAPER;
+  const boundary=jog.maxSpeedMps**2/jog.accelerationMps2*(-Math.log1p(-k)-k)/k**2+jog.maxSpeedMps**2/(2*jog.brakingMps2);
+  assert.equal(pace(kind,0),'slow');assert.equal(pace(kind,boundary),'slow');
+  assert.equal(pace(kind,boundary+0.01),kind==='press-ball'?'sprint':'moderate');
+  assert.equal(pace(kind,20),kind==='press-ball'?'sprint':'moderate');
+ }
+ for(const kind of ['carry-ball','approach-ball','goalkeeping','getting-up','shoulder-challenge','intercept-ball','block-shot','aerial-approach','hold-pass-target',undefined])
+  assert.equal(pace(kind,20),null);
+ for(const bad of [-1,NaN,Infinity,'3'])assert.throws(()=>pace('support-run',bad),TypeError);
+});
+
+test('ME-886 LOC-05 reference-50 sprint splits and stop envelope on real free mover',()=>{
+ const local=referenceRunningLimits('sprint',limits);
+ const target={x:45,y:0};
+ let p={x:0,y:0,vx:0,vy:0},at={};
+ for(let tick=1;tick<=600;tick++){
+  p=advanceFreePlayerKinematics(p,target,local);
+  if(at.cap===undefined&&p.vx>=local.maxSpeed-1e-8)at.cap=tick*local.dt;
+  for(const d of [5,10,20,30])if(at[d]===undefined&&p.x>=d)at[d]=tick*local.dt;
+ }
+ // Broad candidate engineering bounds, not asserted human population percentiles.
+ assert.ok(at.cap>=2.6&&at.cap<=2.8);
+ assert.ok(at[5]>=1.5&&at[5]<=1.7);
+ assert.ok(at[10]>=2.2&&at[10]<=2.5);
+ assert.ok(at[20]>=3.4&&at[20]<=3.8);
+ assert.ok(at[30]>=4.7&&at[30]<=5.1);
+ let q={x:0,y:0,vx:local.maxSpeed,vy:0},ticks=0;
+ while(q.vx!==0&&ticks<600){
+  q=advanceFreePlayerKinematics(q,{x:q.x,y:q.y},local);ticks++;
+ }
+ assert.equal(q.vx,0);
+ assert.ok(ticks*local.dt>=1.4&&ticks*local.dt<=1.6);
+ assert.ok(q.x>=5.6&&q.x<=5.9);
+});
+
+test('ME-886 LOC-05 launch acceleration tapers and sharper turns shed more speed',()=>{
+ const local=referenceRunningLimits('sprint',limits),target={x:45,y:0};
+ let previous=Infinity;
+ for(const speed of [0,2,4,6,7.5]){
+  const p={x:0,y:0,vx:speed,vy:0};
+  const next=advanceFreePlayerKinematics(p,target,local);
+  const accel=(next.vx-speed)/local.dt;
+  assert.ok(accel>0&&accel<previous);
+  previous=accel;
+ }
+ const p={x:0,y:0,vx:8,vy:0};
+ const speedAt=angle=>{
+  let q=p;
+  const destination={x:30*Math.cos(angle),y:30*Math.sin(angle)};
+  for(let n=0;n<18;n++)q=advanceFreePlayerKinematics(q,destination,local);
+  return Math.hypot(q.vx,q.vy);
+ };
+ assert.ok(speedAt(0)>speedAt(Math.PI/2));
+ assert.ok(speedAt(Math.PI/2)>speedAt(Math.PI));
 });

@@ -17,6 +17,7 @@ import {mountControlledMovementLabs,createControlledMovementLab} from '/__fa_mat
 import {SMALL_SIDED_VARIANT_COUNT} from '/__fa_match_engine__/small-sided-lab-scenarios.mjs';
 import {LAB_SHOT_PROFILES,LAB_SHOT_LABELS} from '/__fa_match_engine__/lab-shot-calibration.mjs';
 import {SOLO_CARRY_PHASES} from '/__fa_match_engine__/solo-carry-phases.mjs';
+import {RUNNING_LAB_SCENARIOS} from '/__fa_match_engine__/running-capacity.mjs';
 import {uniformSoloCarryAttributes}
  from '/__fa_match_engine__/solo-carry-attribute-calibration.mjs';
 import {prepareFlightPlaybackPair,sampleFlightPlaybackPair,flightPlaybackWallTime} from '/__fa_match_engine__/flight-playback.mjs';
@@ -214,9 +215,10 @@ function syncScenarioSurface(){
  byId('me-inline-summary').hidden=!inline;
  byId('me-observation-details').open=false;
  byId('me-decisions-details').open=false;
+ const ballFree=activeScene?.kind==='movement'&&RUNNING_LAB_SCENARIOS.some(s=>s.id===activeScene.id);
  const showOnField=activeScene?.kind==='action';
  byId('me-decisions-panel').hidden=!archiveMode||!showOnField;
- byId('me-elevation-panel').hidden=showOnField;
+ byId('me-elevation-panel').hidden=showOnField||ballFree;
  byId('advanced-settings').hidden=inline;
  if(inline)byId('advanced-settings').open=false;
  byId('players-toggle').hidden=inline;
@@ -506,7 +508,7 @@ function topDown() {
   const {X, Y} = drawPitchMarkings(c, w, h);
   if(activeLab)drawInlinePlayers(c,X,Y);
   else if(playersShown)drawPlayers(c,X,Y);
-  if (!physicsTickSnapshot) return;
+  if (!physicsTickSnapshot||activeLab?.snapshot().ballFree) return;
   c.strokeStyle = '#ffda84'; c.lineWidth = 2.6; c.beginPath();
   history.forEach((s, i) => {
     const p = s.ball.position;
@@ -700,7 +702,7 @@ function render() {
     const shot=f.shotSoloAudit, pass=f.passPairAudit, cross=f.crossPairAudit;
     const keeper=f.keeperShotAudit;
     const mixedControl=f.duelTackleProfile==='mixed'&&f.duelTransition?.ballControl;
-    const summary=['keeper-high-cross','keeper-high-intercept'].includes(activeScene.id)?(f.highClaimAudit?.punchTick!=null?'Punch observed':f.highClaimAudit?.confirmedTick!==null&&f.highClaimAudit?.confirmedTick!==undefined?'Catch confirmed':f.highClaimAudit?.contactTick!=null?(f.keeperDive?.catchState?.active?'Securing ball':'Hand contact'):f.highClaimAudit?'High claim attempt':f.headerCrossAudit?'Cross in flight':'Waiting for cross'):activeScene.id==='volley-solo'?(f.volleyAudit?'Volley observed':f.headerCrossAudit?'Waiting for volley':'Waiting for cross'):['lofted-pass','lofted-short','lofted-switch'].includes(activeScene.id)?(f.loftedPassAudit?.receiverContact?'Receiver contact':f.loftedPassAudit?'Lofted pass in flight':'Waiting for lofted pass'):activeScene.id==='aerial-duel'?(f.aerialDuelAudit?(f.aerialDuelAudit.kind==='exclusive-header'?(f.aerialDuelAudit.team==='home'?'HOME':'AWAY')+' · Header':f.aerialDuelAudit.kind==='ambiguous-contact'?'Simultaneous contact':'Contested contact'):'Waiting for aerial duel'):f.aerialControlAudit?(f.aerialControlAudit.surface==='chest'?'Chest control':'Aerial foot control'):activeScene.id==='chest-control'?(f.headerCrossAudit?'Waiting for chest control':'Waiting for cross'):activeScene.id==='aerial-foot-control'?'Waiting for aerial foot control':f.headerAudit?'Header · '+f.headerAudit.action:activeScene.id==='header-pair'?(f.headerCrossAudit?'Waiting for header':'Waiting for cross'):f.blockAudit?(f.blockAudit.blocked?'Shot blocked':f.blockAudit.contactTick!==null?'Defender contact':f.blockAudit.phase==='flight'?'Shot in flight':'Waiting for shot'):f.interceptionAudit?({ready:'Waiting for pass',flight:'Pass in flight',intercepted:'Interception contact',collected:'Ball recovered',received:'Pass reached receiver'})[f.interceptionAudit.phase]:keeper?
+    const summary=f.ballFree?(f.readout.stopped?'Stopped':f.readout.intensity):['keeper-high-cross','keeper-high-intercept'].includes(activeScene.id)?(f.highClaimAudit?.punchTick!=null?'Punch observed':f.highClaimAudit?.confirmedTick!==null&&f.highClaimAudit?.confirmedTick!==undefined?'Catch confirmed':f.highClaimAudit?.contactTick!=null?(f.keeperDive?.catchState?.active?'Securing ball':'Hand contact'):f.highClaimAudit?'High claim attempt':f.headerCrossAudit?'Cross in flight':'Waiting for cross'):activeScene.id==='volley-solo'?(f.volleyAudit?'Volley observed':f.headerCrossAudit?'Waiting for volley':'Waiting for cross'):['lofted-pass','lofted-short','lofted-switch'].includes(activeScene.id)?(f.loftedPassAudit?.receiverContact?'Receiver contact':f.loftedPassAudit?'Lofted pass in flight':'Waiting for lofted pass'):activeScene.id==='aerial-duel'?(f.aerialDuelAudit?(f.aerialDuelAudit.kind==='exclusive-header'?(f.aerialDuelAudit.team==='home'?'HOME':'AWAY')+' · Header':f.aerialDuelAudit.kind==='ambiguous-contact'?'Simultaneous contact':'Contested contact'):'Waiting for aerial duel'):f.aerialControlAudit?(f.aerialControlAudit.surface==='chest'?'Chest control':'Aerial foot control'):activeScene.id==='chest-control'?(f.headerCrossAudit?'Waiting for chest control':'Waiting for cross'):activeScene.id==='aerial-foot-control'?'Waiting for aerial foot control':f.headerAudit?'Header · '+f.headerAudit.action:activeScene.id==='header-pair'?(f.headerCrossAudit?'Waiting for header':'Waiting for cross'):f.blockAudit?(f.blockAudit.blocked?'Shot blocked':f.blockAudit.contactTick!==null?'Defender contact':f.blockAudit.phase==='flight'?'Shot in flight':'Waiting for shot'):f.interceptionAudit?({ready:'Waiting for pass',flight:'Pass in flight',intercepted:'Interception contact',collected:'Ball recovered',received:'Pass reached receiver'})[f.interceptionAudit.phase]:keeper?
       (keeper.crossing?(keeper.crossing.kind==='goal'?'Goal observed':'Ball out'):
        f.keeperDive?.catchState?.active&&f.keeperDive.catchState.confirmedTick!==null?'Ball held':
        f.keeperDive?.catchState?.active?'Securing ball':
@@ -735,7 +737,8 @@ function renderActiveMetrics(f){
  const shot=f.shotSoloAudit,pass=f.passPairAudit,cross=f.crossPairAudit;
  let entries;
  const keeper=f.keeperShotAudit;
- if(['keeper-high-cross','keeper-high-intercept'].includes(activeScene.id)){
+ if(f.ballFree){const m=f.readout;entries=[['Player speed',speed(m.focusSpeedMps)],['Peak speed',speed(m.maxSpeedMps)],['Acceleration',n(m.maxAccelerationMps2,' m/s²')],['Braking',n(m.maxObservedBrakeMps2,' m/s²')],['Distance',n(m.pathM,' m')],['Turn',n(m.totalTurnRad,' rad')]];
+  }else if(['keeper-high-cross','keeper-high-intercept'].includes(activeScene.id)){
   const a=f.highClaimAudit;
   entries=[['Cross',f.headerCrossAudit?'Observed':'—'],['High claim',a?'Attempted':'—'],['Hand contact',a?.contactTick!=null?'Observed':'—'],['Grip',a?.punchTick!=null?'Punched away':a?.confirmedTick!=null?'Confirmed':f.keeperDive?.catchState?.active?'Pending':a?.contactTick!=null?'Not secured':'—']];
  }else if(activeScene.id==='volley-solo'){
@@ -2322,6 +2325,7 @@ function setupUnifiedScenarioMenu(){
   menu.append(node);
  };
  const groups=[
+   ...(!archiveMode?[['Movement',RUNNING_LAB_SCENARIOS.map(s=>['movement:'+s.id,'Movement · '+s.title])]]:[]),
   ['Carry phases',[
    ['action:carry-solo:control','Carry · Control'],
    ['action:carry-solo:moderate','Carry · Moderate'],
@@ -2361,19 +2365,20 @@ function setupUnifiedScenarioMenu(){
   ]]])
  ];
  const available=new Set([...byId('action-labs-choice').options].map(x=>x.value));
+  const movementAvailable=new Set([...byId('movement-labs-choice').options].map(x=>x.value));
  for(const [title,choices] of groups){
   heading(title);
   for(const [value,label] of choices){
    const parts=value.split(':');
    const [kind,id,lockedPhase=null,shotMode=null]=parts;
-   if(kind!=='action'||!available.has(id)||parts.length>4||
+   if(kind==='movement'?(archiveMode||parts.length!==2||!movementAvailable.has(id)||!RUNNING_LAB_SCENARIOS.some(s=>s.id===id)):(kind!=='action'||!available.has(id)||parts.length>4||
       (shotMode!==null&&(id!=='shot-solo'||!LAB_SHOT_PROFILES.includes(lockedPhase)||shotMode!=='first-time'))||
       (lockedPhase!==null&&
        !((id==='carry-solo'&&SOLO_CARRY_PHASES.includes(lockedPhase))||
          (id==='shot-solo'&&LAB_SHOT_PROFILES.includes(lockedPhase))||
          (!archiveMode&&id==='defender-1v1'&&lockedPhase==='block')||
          (!archiveMode&&id==='pass-pair'&&lockedPhase==='interception')||
-         (!archiveMode&&id==='dribble-1v1'&&['standing','sliding','shoulder'].includes(lockedPhase)))))
+         (!archiveMode&&id==='dribble-1v1'&&['standing','sliding','shoulder'].includes(lockedPhase))))))
     throw new Error('Missing authentic LAB scenario '+value);
    const opt=document.createElement('div');
    opt.className='language-option';

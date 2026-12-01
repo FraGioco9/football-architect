@@ -30,7 +30,17 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  else if(stage==='release'){
   if(ahead>=profile.releaseGap)stage='roll';
   else if(forward<=runner+.12&&forward<=pace+.35)stage='intercept';
- }else if(stage==='roll'&&forward<=pace+.20&&forward<=runner+.12)stage='intercept';
+  // LOC-08: a real release already outside the strike envelope need
+  // not keep braking the runner to manufacture the nominal roll gap.
+  // Use the existing slow-roll criterion before that gap is reached.
+  // No new strike is ready here; native withdrawal/START still owns it.
+  else if(Number.isSafeInteger(prior?.witnessTick)&&prior.witnessTick>0&&
+   ahead>profile.strikeGap&&forward<=pace*.60)stage='intercept';
+ }else if(stage==='roll'&&forward<=pace+.20&&(forward<=runner+.12||
+  // A witnessed, cleared release that has slowed substantially can be
+  // intercepted before the runner has matched its speed. Otherwise the
+  // roll-following waypoint keeps a slow runner behind a decelerating ball.
+  (prior?.witnessTick!=null&&ahead>=profile.releaseGap&&forward<=pace*.60)))stage='intercept';
  else if(stage==='strike'&&gap>profile.strikeGap+.10)stage='intercept';
  else if(stage==='acquire'&&ballAhead)stage='intercept';
  if((stage==='release'||stage==='roll')&&(projected>1.08||Math.abs(lateral)>.38))stage='intercept';
@@ -59,7 +69,7 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  // through the sphere. The existing runner braking capacity determines
  // how much closing speed is safe before the common rear contact margin.
  // This is a relative stopping-distance bound, not a velocity override.
- if(stage==='strike'&&ballAhead){
+ if(ballAhead&&(stage==='intercept'||stage==='strike')){
   const closingRoom=Math.max(0,ahead-.30);
   const safeForward=Math.max(0,forward)+Math.sqrt(2*configuration.brakingMps2*closingRoom);
   requestedSpeed=Math.min(requestedSpeed,safeForward);

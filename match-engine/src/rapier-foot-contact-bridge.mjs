@@ -453,6 +453,24 @@ export function planNativeFirstTimeFootRecovery({contact,actorId,ballPosition,ba
  }
  return Object.freeze({foot:paired?evidence.started[0]:null,direction});
 }
+// #900: one physical post-delivery step. Avoid driving the original
+// contacting shoe further into the departing ball. The actual preceding
+// pass/START is authenticated by the bridge; this is only a target change.
+// Keep ordinary stance when the relative radial gap is not closing.
+export function nativePassShoeRecoveryTarget(desired,previous,ball){
+ const from=footProxyTransform(previous),to=footProxyTransform(desired);
+ if(![ball?.position?.x,ball?.position?.y,ball?.velocity?.x,ball?.velocity?.y].every(Number.isFinite))return desired;
+ const dx=from.x-ball.position.x,dy=from.y-ball.position.y,gap=Math.hypot(dx,dy);
+ if(gap<=1e-8)return desired;
+ const nx=dx/gap,ny=dy/gap;
+ const sx=to.x-from.x,sy=to.y-from.y;
+ const radial=sx*nx+sy*ny;
+ const ballRadial=(ball.velocity.x*nx+ball.velocity.y*ny)/60;
+ if(radial>=0||radial>=ballRadial)return desired;
+ // Remove the inward component of the requested step; do not generate
+ // a ball impulse or force separation. Existing 7m/s clamp remains final.
+ return Object.freeze({...desired,x:desired.x-radial*nx,y:desired.y-radial*ny});
+}
 export function nativeFirstTimeRecoveryTarget(pose,foot,release,age){
  if(!release||release.foot!==foot||!Number.isSafeInteger(age)||age<1||age>6)return pose;
  const offset=[0,0.10,0.20,0.20,0.10,0,0][age]*release.direction;
@@ -647,7 +665,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   onsetBallDeltaVelocityMps:null
  });
  const live=()=>{if(disposed)throw new Error('Rapier contact bridge disposed');};
- function prepare(playerFrame,nextTick,preStepBall=null,previousStrike=null){
+ function prepare(playerFrame,nextTick,preStepBall=null,previousStrike=null,previousPass=null){
   live();
   if(nextTick!==tick+1)throw new RangeError('Nonconsecutive physical shoe tick');
   // Validate ALL actors, headings and physical displacement before mutation.
@@ -668,6 +686,11 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     throw new TypeError('First-time recovery needs the actual exclusive striking shoe');
    shotRelease=Object.freeze({strikeTick:tick,...plan});
   }
+  const passActor=nativeCarryStride&&previousPass?.tick===tick&&
+   previousPass.action==='pass'&&previousPass.appliedByRapier===true&&
+   previousPass.actualPhysicsImpulseApplied===true&&
+   hasExclusiveNativeShoeStart(current,previousPass.playerId)?previousPass.playerId:null;
+  const passFoot=passActor===null?null:current.nativePairedFeet[passActor].started[0];
   releasePreviousNativePose=shotRelease&&nextTick<=shotRelease.strikeTick+6?
    vector(releaseBody().translation()):null;
   const actor=dribbleAttackerId===null?null:
@@ -841,7 +864,10 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     // Preserve the existing first-time release profile's 6 m/s lateral
     // intent, but retain the 7 m/s total native shoe continuity limit.
     const carryApproach=(target,previous,foot)=>{
-     const bounded=clampActualFoot(recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous),previous);
+     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous);
+     const passRecovery=!recovering&&!cycleRecovery&&phase===null&&p.id===passActor&&foot===passFoot;
+     const ordinaryBounded=clampActualFoot(normalTarget,previous);
+     const bounded=passRecovery?clampActualFoot(nativePassShoeRecoveryTarget(ordinaryBounded,previous,preStepBall),previous):ordinaryBounded;
      const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
      if(currentCarryCycle&&!recovering&&cycleRecovery&&preStepBall.position.z<=ballCollider.radius()+.04)
       return boundOpenCarryShoeStep({desired:bounded,previous,ball:preStepBall.position,velocity:preStepBall.velocity,
