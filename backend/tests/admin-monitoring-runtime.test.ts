@@ -37,3 +37,12 @@ it('requires a linked verified reader but never a write or finance grant',async(
  await db.prepare("DELETE FROM account_permissions WHERE account_id=? AND permission='admin.world.read'").bind(actor.playerId).run();
  expect((await handleAdmin(req(actor.cookie),config)).status).toBe(403);
 });
+
+it('does not combine an older calendar with a new world revision',async()=>{
+ const changed:Database={prepare:sql=>db.prepare(sql),batch:async statements=>{
+  const rows=await db.batch(statements);
+  const world=rows[0]?.results[0];if(world&&typeof world.revision==='number')world.revision++;
+  return rows;
+ }};
+ await expect(readAdminMonitoring(changed,'local')).rejects.toMatchObject({code:'stale_world'});
+});

@@ -1171,6 +1171,46 @@ try{
    assert.equal(writes,2);assert.equal(await prepare.isVisible(),false);assert.deepEqual(errors,[]);checks++;
   }finally{await context.close()}
  }
+ // Monitoring: disposable HTTP fixtures, one bounded read per refresh.
+ for(const language of ['en','de','es','fr','it'])for(const theme of ['dark','light']){
+  const width=theme==='dark'?320:1440;
+  const context=await browser.newContext({viewport:{width,height:900},locale:language});
+  try{
+   await context.addInitScript(({language,theme})=>{
+    localStorage.setItem('football-architect:language',language);
+    localStorage.setItem('football-architect:theme',theme);
+   },{language,theme});
+   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+   let release,gate=new Promise(resolve=>{release=resolve}),calls=0,status=200;
+   const fixture={checkedAt:1770000000,services:{environment:'local',databasePool:'unmarked',apiResponse:'received',databaseAccess:'read_verified'},world:{seasonNumber:0,day:0,phase:'unstarted',revision:0,calendarPublished:false,sportingDaysProcessed:null,lastSportingRecordedAt:null},processing:{mode:'season-zero',completed:0,remaining:2,nextEvent:null,blocked:false,lastCompleted:null}};
+   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/world',r=>ok(r,{},503));
+   await page.route('**/api/admin/monitoring',async r=>{assert.equal(r.request().method(),'GET');calls++;if(gate)await gate;return ok(r,status===200?fixture:{error:{code:'fixture'}},status)});
+   await page.goto('http://app.localhost:2000/admin/monitoring',{waitUntil:'domcontentloaded'});
+   const panel=page.locator('[data-admin-monitoring]'),refresh=page.locator('[data-monitoring-refresh]'),value=key=>page.locator('[data-monitoring-value="'+key+'"]');
+   await value('season').waitFor({state:'visible'});
+   assert.equal(await panel.getAttribute('aria-busy'),'true');
+   assert.equal(await refresh.isDisabled(),true);
+   const geometry=()=>page.locator('[data-admin-monitoring] .monitoring-section,[data-admin-monitoring] .monitoring-row,[data-admin-monitoring] .inspection-metric').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]}));
+   const before=await geometry();
+   release();gate=null;
+   await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(await value('season').textContent(),'0');assert.equal(await value('remaining').textContent(),'2');assert.equal(calls,1);
+   assert.deepEqual(await geometry(),before,'Monitoring must preserve first-paint geometry');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   const label=await page.locator('#admin-title').textContent();assert.ok(label&&label!=='—');
+   if(language==='it')assert.equal(label,'Monitoraggio');
+   if(language==='fr')assert.equal(label,'Surveillance');
+   status=503;await refresh.click();await page.locator('#app-admin[data-admin-access="unavailable"]').waitFor({state:'attached'});
+   await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(await value('season').textContent(),'—');assert.equal(await value('db').textContent(),'—');assert.equal(calls,2);
+   status=403;await refresh.click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
+   await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
+   assert.equal(await value('remaining').textContent(),'—');assert.equal(calls,3);
+   assert.deepEqual(errors,[]);checks++;
+  }finally{await context.close()}
+ }
  timing.mark('cases-complete');
   console.log('Dedicated Admin page browser contracts PASS: '+checks+' cases');
 }finally{
