@@ -11,7 +11,11 @@ test('Roster generated first paint exactly matches the canonical bootstrap and S
  const canonical=generator.match(/(function bootstrapClubFirstPaint\([\s\S]*?\n\})\nfunction buildClubShell/);
  assert.ok(canonical);
  assert.equal(embedded[1],canonical[1],'published HTML must be regenerated when first-paint code changes');
- const [labels,tabs,menus,keys,help]=JSON.parse('['+embedded[2]+']');
+ const transition=model.rosterTransitionQuery.toString();
+ const suffix=',('+transition+')';
+ assert.ok(embedded[2].endsWith(suffix),'parser-time transition must match the canonical model function');
+ const [labels,tabs,menus,keys,help,recordWords,recordKeys,allKeys]=JSON.parse('['+embedded[2].slice(0,-suffix.length)+']');
+ assert.deepEqual(allKeys,model.allRosterSortKeys,'parser-time sort allowlist matches hydration');
  const expected=model.rosterSortKeys('stats').slice(3);
  assert.deepEqual(keys,expected,'parser-time Stats columns use the same sort keys as hydration');
  assert.equal(keys.length,10,'Stats shows ten numerical columns, never legacy four-stat headers');

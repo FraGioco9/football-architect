@@ -14,6 +14,8 @@ test("PLAYER-AUTH public artifact includes only the approved account pages and s
  for(const path of [...pages,...scripts])assert.ok(files.includes(path),"missing approved account asset: "+path);
  for(const path of ["backend/src/http-player.ts","backend/src/player-auth.ts","backend/wrangler.toml","backend/migrations/0013_player_auth.sql"])
   assert.ok(!files.includes(path),"backend data must stay private: "+path);
+ for(const path of ["inbox/index.html","assets/inbox-page.css","assets/inbox-page.mjs"])assert.ok(files.includes(path),"missing approved Inbox shell asset: "+path);
+ for(const path of ["backend/src/inbox.ts","backend/migrations/0052_inbox_messages.sql"])assert.ok(!files.includes(path),"private Inbox backend: "+path);
  const routing=JSON.parse(readFileSync(join(repositoryRoot,"vercel.json"),"utf8"));
  assert.deepEqual(routing.headers,[
   {source:"/account/:path*",headers:[
@@ -37,6 +39,12 @@ test("PLAYER-AUTH public artifact includes only the approved account pages and s
   ]},
   {source:"/assets/players/portraits/:path*",headers:[
    {key:"Cache-Control",value:"public, max-age=60, s-maxage=60, must-revalidate"},
+   {key:"X-Content-Type-Options",value:"nosniff"}
+  ]},
+  {source:"/inbox/:path*",headers:[
+   {key:"Cache-Control",value:"private, no-store, max-age=0"},
+   {key:"Referrer-Policy",value:"no-referrer"},
+   {key:"X-Robots-Tag",value:"noindex, nofollow"},
    {key:"X-Content-Type-Options",value:"nosniff"}
   ]}
  ]);
