@@ -30,8 +30,8 @@ class CcSchemaRehearsalTest(unittest.TestCase):
         self.assertFalse(result['production_migration_certified'])
         candidate = result.pop('candidate_sql')
         self.assertEqual(hashlib.sha256(candidate.encode()).hexdigest(), result['candidate_sha256'])
-        # Public schema-only diagnostic for reproducing the reviewed candidate
-        # without requiring a second checkout. Never output fixture data or hashes.
+        # Exact candidate was recovered from the previously certified job.
+        # Keep it outside migrations/ until every runtime consumer is aligned.
+        stored = Path(__file__).resolve().parents[1] / 'tools' / 'cc-schema-candidate-0051.sql'
+        self.assertEqual(stored.read_bytes(), candidate.encode('utf-8'))
         print("CC_DDL_CANDIDATE_META " + json.dumps(result, sort_keys=True))
-        for index, chunk in enumerate(candidate.splitlines(keepends=True)):
-            print("CC_DDL_CANDIDATE_LINE " + json.dumps([index, chunk]))
