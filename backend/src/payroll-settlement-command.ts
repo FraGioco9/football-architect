@@ -90,22 +90,22 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   const oldClaims=os.results.map(row=>{
    if(typeof row.outstanding_cc!=='number'||row.outstanding_cc<=0||row.outstanding_cc>Number(row.due_cc))return fail('payroll_arrears_invalid');
    return {id:row.id,generation:row.generation,clubKey:row.club_key,contractId:row.contract_id,playerId:row.player_id,season:row.season,day:row.day,
-    fromTick:row.from_tick,toTick:row.to_tick,annualSalaryArc:row.annual_salary_cc,mandateId:row.mandate_id,
-    accountId:row.mandate_id===null?null:String(row.recipient_id).slice(5),dueArc:row.due_cc,previousPaidArc:Number(row.due_cc)-row.outstanding_cc} as PayrollClaim;
+    fromTick:row.from_tick,toTick:row.to_tick,annualSalaryBaseCc:row.annual_salary_cc,mandateId:row.mandate_id,
+    accountId:row.mandate_id===null?null:String(row.recipient_id).slice(5),dueBaseCc:row.due_cc,previousPaidBaseCc:Number(row.due_cc)-row.outstanding_cc} as PayrollClaim;
   });
   // Cap payload before preparing SQL; large pathological histories fail closed, not partially published.
   const all=[...oldClaims,...currentClaims];
   if(all.length>1000)return fail('payroll_club_manifest_too_large');
   const plan=allocateClubPayroll(clubKey,all,cash,season,day,generation);
-  const allocations:AllocationRow[]=await Promise.all(plan.allocations.map(async a=>['payroll-allocation:'+await canonicalHash([runId,a.id]),a.id,a.paidArc] as AllocationRow));
+  const allocations:AllocationRow[]=await Promise.all(plan.allocations.map(async a=>['payroll-allocation:'+await canonicalHash([runId,a.id]),a.id,a.paidBaseCc] as AllocationRow));
   allocations.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
   const planHash=await canonicalHash({sourceHash,allocations});
-  const claimRows=currentClaims.map(c=>[c.id,runId,c.contractId,c.mandateId,c.accountId===null?'reserve':userWalletId(c.accountId),c.fromTick,c.toTick,c.annualSalaryArc,c.dueArc]);
+  const claimRows=currentClaims.map(c=>[c.id,runId,c.contractId,c.mandateId,c.accountId===null?'reserve':userWalletId(c.accountId),c.fromTick,c.toTick,c.annualSalaryBaseCc,c.dueBaseCc]);
   const claimJson=JSON.stringify(claimRows),allocJson=JSON.stringify(allocations);
   if(claimJson.length+allocJson.length>500000)return fail('payroll_club_manifest_too_large');
   // Seal verifies every signed-contract entitlement and every older outstanding claim.
   // CAS the old outstanding amounts as well as the treasury and source snapshot.
-  const oldJson=JSON.stringify(oldClaims.map(c=>[c.id,c.dueArc-c.previousPaidArc]));
+  const oldJson=JSON.stringify(oldClaims.map(c=>[c.id,c.dueBaseCc-c.previousPaidBaseCc]));
   await db.batch([...guards(),...sourceGuards(),
    economicAssert(db,'SELECT 1 FROM economic_available_balances WHERE id=? AND available_cc=? AND reserved_cc=0',[treasury,cash]),
    economicAssert(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(
@@ -132,12 +132,12 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   const rows=p.results as unknown as ReceiptRow[];
   if(rows.length!==allocations.length||rows.some(x=>x.reversed!==0||!Number.isSafeInteger(x.paid_cc)||x.paid_cc<0||x.paid_cc>x.planned_cc||x.outstanding_cc<0))return fail('payroll_receipt_mismatch');
   const sum=(field:'planned_cc'|'paid_cc'|'outstanding_cc')=>rows.reduce((n,x)=>n+x[field],0);
-  const plannedArc=sum('planned_cc'),paidArc=sum('paid_cc'),outstandingArc=sum('outstanding_cc');
-  const arrearsArc=outstandingArc-(plannedArc-paidArc),dueArc=paidArc+outstandingArc;
-  if(arrearsArc<0||![plannedArc,paidArc,outstandingArc,arrearsArc,dueArc].every(Number.isSafeInteger))return fail('payroll_total_invalid');
-  const receiptHash=await canonicalHash(payrollCompletionV1({runId,seal,plannedCc:plannedArc,paidCc:paidArc,arrearsCc:arrearsArc,receipts:t.results}));
-  if(completed!==undefined&&(completed!==receiptHash||plannedArc!==paidArc))return fail('payroll_completion_mismatch');
-  return {allocationSnapshot,seal,completed,rows,receiptHash,plannedArc,paidArc,arrearsArc,dueArc,outstandingArc};
+  const plannedBaseCc=sum('planned_cc'),paidBaseCc=sum('paid_cc'),outstandingBaseCc=sum('outstanding_cc');
+  const arrearsBaseCc=outstandingBaseCc-(plannedBaseCc-paidBaseCc),dueBaseCc=paidBaseCc+outstandingBaseCc;
+  if(arrearsBaseCc<0||![plannedBaseCc,paidBaseCc,outstandingBaseCc,arrearsBaseCc,dueBaseCc].every(Number.isSafeInteger))return fail('payroll_total_invalid');
+  const receiptHash=await canonicalHash(payrollCompletionV1({runId,seal,plannedCc:plannedBaseCc,paidCc:paidBaseCc,arrearsCc:arrearsBaseCc,receipts:t.results}));
+  if(completed!==undefined&&(completed!==receiptHash||plannedBaseCc!==paidBaseCc))return fail('payroll_completion_mismatch');
+  return {allocationSnapshot,seal,completed,rows,receiptHash,plannedBaseCc,paidBaseCc,arrearsBaseCc,dueBaseCc,outstandingBaseCc};
  };
  let state=await inspect();
  const stateGuards=()=>[
@@ -159,7 +159,7 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
    effects:[...intents.map(i=>db.prepare('INSERT INTO payroll_payment_receipts SELECT id,? FROM economic_transactions WHERE business_key=?').bind(i.sourceId,i.businessKey)),economicReconciliationGuard(db)]},now);
   state=await inspect();
  }
- if(state.plannedArc===state.paidArc&&state.completed===undefined){
+ if(state.plannedBaseCc===state.paidBaseCc&&state.completed===undefined){
   // Receipt and aggregate digest are derived from the journal. Completion guard
   // refuses orphan entries, missing allocations, stale world and reversals.
   await db.batch([...access(),...stateGuards(),
@@ -167,8 +167,8 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
    db.prepare("INSERT INTO payroll_run_milestones VALUES(?,'completed',?)").bind(runId,state.receiptHash)]);
   state=await inspect();
  }
- return {runId,clubKey,season,day,plannedArc:state.plannedArc,paidArc:state.paidArc,arrearsArc:state.arrearsArc,
-  dueArc:state.dueArc,outstandingArc:state.outstandingArc,status:state.completed===undefined?'pending':'complete',receiptHash:state.completed??null};
+ return {runId,clubKey,season,day,plannedBaseCc:state.plannedBaseCc,paidBaseCc:state.paidBaseCc,arrearsBaseCc:state.arrearsBaseCc,
+  dueBaseCc:state.dueBaseCc,outstandingBaseCc:state.outstandingBaseCc,status:state.completed===undefined?'pending':'complete',receiptHash:state.completed??null};
 }
 
 /** World-level read-only reconciliation. A per-club receipt is not a full payday.
@@ -264,7 +264,7 @@ async function reconcilePayrollEvidence(db:Database,world:WorldV1,access:Stateme
  const mandatesByClub=new Map(mandateResult.results.map(x=>[String(x.club_key),asJson<MandateRow[]>(x.snapshot)]));
  if([...contractsByClub.keys(),...mandatesByClub.keys()].some(c=>!canonicalClubs.includes(c)))return fail('payroll_club_catalogue_invalid');
  const runs=runsResult.results,seen=new Set<string>(),completedClubs:string[]=[],receiptHashes:string[]=[];
- let recordedDueArc=0,paidArc=0,arrearsArc=0,pendingArc=0;
+ let recordedDueBaseCc=0,paidBaseCc=0,arrearsBaseCc=0,pendingBaseCc=0;
  for(const run of runs){
   const id=String(run.id),club=String(run.club_key);
   if(!canonicalClubs.includes(club)||seen.has(club)||run.world_revision!==expectedRevision||run.policy_version!==policy||typeof run.seal!=='string')return fail('payroll_run_stale');
@@ -284,12 +284,12 @@ async function reconcilePayrollEvidence(db:Database,world:WorldV1,access:Stateme
    if(run.completed!==hash||pending!==0)return fail('payroll_completion_mismatch');
    completedClubs.push(club);receiptHashes.push(hash);
   }
-  recordedDueArc+=paid+outstanding;paidArc+=paid;arrearsArc+=arrears;pendingArc+=pending;
+  recordedDueBaseCc+=paid+outstanding;paidBaseCc+=paid;arrearsBaseCc+=arrears;pendingBaseCc+=pending;
  }
- if(![recordedDueArc,paidArc,arrearsArc,pendingArc].every(Number.isSafeInteger)||recordedDueArc!==paidArc+arrearsArc+pendingArc)return fail('payroll_total_invalid');
+ if(![recordedDueBaseCc,paidBaseCc,arrearsBaseCc,pendingBaseCc].every(Number.isSafeInteger)||recordedDueBaseCc!==paidBaseCc+arrearsBaseCc+pendingBaseCc)return fail('payroll_total_invalid');
  const missingClubs=canonicalClubs.filter(c=>!completedClubs.includes(c)),complete=missingClubs.length===0;
  const report={generation,season,day,status:complete?'complete':'pending',clubsComplete:completedClubs.length,missingClubs,
-  recordedDueArc,dueArc:complete?recordedDueArc:null,paidArc,arrearsArc,pendingArc,
+  recordedDueBaseCc,dueBaseCc:complete?recordedDueBaseCc:null,paidBaseCc,arrearsBaseCc,pendingBaseCc,
   receiptHash:complete?await canonicalHash({generation,season,day,receiptHashes}):null};
  if(!complete)return {report,guards:[] as Statement[]};
  // Immutable run/claim/allocation/completion evidence rejects new receipts

@@ -10,3 +10,6 @@ export function payrollCompletionV1(input:{runId:string;seal:unknown;plannedCc:n
  runId:string;seal:unknown;plannedArc:number;paidArc:number;arrearsArc:number;receipts:unknown
 };
 export function encodeOpeningContractQuoteV1(input:{generation:string;revision:number;club:string;id:number;duration:number;playerPayloadHash:string;salaryFormulaVersion:string;forecastVersion:string;expectedAnnualRewardsCc:number;financeVersion:string;bounds:unknown;newDue:number;committed:number;availableCc:number}):string;
+
+export function rewardManifestV1(configVersion:string,plan:import('./reward-settlement-plan.mjs').RewardPlan):unknown;
+export function rewardCompletionV1(input:{generation:string;season:number;day:28|56;manifestHash:string;priorManifestHash:string|null;holdId:string;holdRemainingBaseCc:number;paidBaseCc:number|null;receipts:readonly {id:unknown;business_key:unknown;request_hash:unknown}[]}):unknown;

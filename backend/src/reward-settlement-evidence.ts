@@ -13,6 +13,7 @@ import {verifyLineupSeasonArchiveV1,type LineupSeasonArchiveProofV1} from './lin
 import type {Progression,FinalizedSportingMatch} from './knockout-progression.ts';
 import {rankLeagueTable,type LeagueRow} from './league-standings.ts';
 import {planRewardSettlement,type RewardProjection,type RewardPlan} from './reward-settlement-plan.mjs';
+import {rewardManifestV1} from './economic-evidence-codec.mjs';
 
 const invalid=():never=>{throw new ApiError(422,'reward_evidence_invalid')};
 const stale=():never=>{throw new ApiError(409,'reward_world_stale')};
@@ -89,7 +90,7 @@ export async function buildRewardManifest(plan:RewardPlan,configVersion:string):
  if(typeof configVersion!=='string'||!configVersion||configVersion.length>100||configVersion.trim()!==configVersion||
     /[\u0000-\u001f]/.test(configVersion))return invalid();
  const body={schemaVersion:1 as const,configVersion,plan};
- return Object.freeze({...body,manifestHash:await canonicalHash(body)});
+ return Object.freeze({...body,manifestHash:await canonicalHash(rewardManifestV1(configVersion,plan))});
 }
 
 /** Exact current official payday only: no debug, backfill, closed or skipped day.

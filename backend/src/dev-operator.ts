@@ -177,7 +177,7 @@ export async function executeDevOperator(request:Request,db:Database,session:Adm
    const p=prepared.manifest.plan;
    if(prepared.worldRevision!==world.revision||p.generation!==world.generation||p.season!==world.seasonNumber||p.day!==world.day)throw blocked();
    const report=await executeRewardSettlementBatch(db,session,prepared,now,true);
-   return {stage:'rewards',done:false,paidArc:report.paidArc,pending:report.missingKeys.length};
+   return {stage:'rewards',done:false,paidBaseCc:report.paidBaseCc,pending:report.missingKeys.length};
   }
   if(event.status!=='completed')throw blocked();
   // Both canonical payroll paths verify the same live Rewards proof and ledger.
@@ -185,7 +185,7 @@ export async function executeDevOperator(request:Request,db:Database,session:Adm
   const next=await settleNextPayrollBatch(db,session,now,world);
   if(next!==null)return {stage:'payroll',done:false};
   const report=await reconcilePayrollPayday(db,session,now);
-  if(report.generation!==world.generation||report.season!==world.seasonNumber||report.day!==world.day||report.status!=='complete'||report.clubsComplete!==320||report.pendingArc!==0||!(await reconcileEconomy(db,[...read,guard])).ok)throw blocked();
+  if(report.generation!==world.generation||report.season!==world.seasonNumber||report.day!==world.day||report.status!=='complete'||report.clubsComplete!==320||report.pendingBaseCc!==0||!(await reconcileEconomy(db,[...read,guard])).ok)throw blocked();
   return {stage:'reconciled',done:true,report};
  }
  // Opening phases may never be redirected to a started season.

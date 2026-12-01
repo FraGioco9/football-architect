@@ -27,3 +27,18 @@ export function encodeOpeningContractQuoteV1(q){
   playerPayloadHash:q.playerPayloadHash,salaryFormulaVersion:q.salaryFormulaVersion,forecastVersion:q.forecastVersion,
   expectedAnnualRewardsArc:q.expectedAnnualRewardsCc,financeVersion:q.financeVersion,bounds:q.bounds,newDue:q.newDue,committed:q.committed,availableArc:q.availableCc});
 }
+
+// Rewards V1 digest preimages deliberately keep their original field names.
+// Neither the canonical plan nor the returned manifest exposes those names.
+export function rewardManifestV1(configVersion,p){
+ return {schemaVersion:1,configVersion,plan:{
+  generation:p.generation,season:p.season,day:p.day,rewardVersion:p.rewardVersion,evidenceHash:p.evidenceHash,
+  annualBudgetArc:p.annualBudgetBaseCc,startingHoldArc:p.startingHoldBaseCc,totalArc:p.totalBaseCc,endingHoldArc:p.endingHoldBaseCc,
+  rows:p.rows.map(r=>({businessKey:r.businessKey,competitionId:r.competitionId,clubKey:r.clubKey,component:r.component,amountArc:r.amountBaseCc}))
+ }};
+}
+export function rewardCompletionV1(i){
+ return {schemaVersion:1,generation:i.generation,season:i.season,day:i.day,manifestHash:i.manifestHash,
+  priorManifestHash:i.priorManifestHash,holdId:i.holdId,holdRemainingArc:i.holdRemainingBaseCc,paidArc:i.paidBaseCc,
+  receipts:i.receipts.map(row=>({id:row.id,businessKey:row.business_key,requestHash:row.request_hash}))};
+}

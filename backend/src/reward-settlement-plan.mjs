@@ -11,7 +11,7 @@ const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(x);
 const fail=code=>{throw Error('reward_'+code)};
 const boundedText=(x,max)=>typeof x==='string'&&x.length>0&&x.length<=max&&x.trim()===x&&!/[\u0000-\u001f]/.test(x);
-const total=rows=>rows.reduce((s,r)=>s+r.amountArc,0);
+const total=rows=>rows.reduce((s,r)=>s+r.amountBaseCc,0);
 
 export function planRewardSettlement(input){
  if(!input||!uuid(input.generation)||!integer(input.season)||input.season===0||
@@ -21,7 +21,7 @@ export function planRewardSettlement(input){
  const byId=new Map(input.competitions.map(c=>[c?.competitionId,c]));
  if(byId.size!==REWARD_IDS.length||REWARD_IDS.some(id=>!byId.has(id)))fail('incomplete_world');
  const domestic=new Set(),international=new Set(),rows=[];
- let expected=0,annualBudgetArc=0,startingHoldArc=0;
+ let expected=0,annualBudgetBaseCc=0,startingHoldBaseCc=0;
  for(const competitionId of REWARD_IDS){
   const rule=competitionRewards(competitionId),c=byId.get(competitionId);
   const entrants=c.entrants;
@@ -33,10 +33,10 @@ export function planRewardSettlement(input){
    global.add(k);
   }
   const amounts=[];
-  const add=(clubKey,component,amountArc)=>{
-   if(!integer(amountArc)||!membership.has(clubKey))fail('invalid_amount');
+  const add=(clubKey,component,amountBaseCc)=>{
+   if(!integer(amountBaseCc)||!membership.has(clubKey))fail('invalid_amount');
    const businessKey=['reward',generation,season,competitionId,component,clubKey,day].join(':');
-   amounts.push(Object.freeze({businessKey,competitionId,clubKey,component,amountArc}));
+   amounts.push(Object.freeze({businessKey,competitionId,clubKey,component,amountBaseCc}));
   };
   const [first,second]=participationInstallments(rule);
   for(const k of entrants)add(k,'participation',day===28?first:second);
@@ -71,40 +71,41 @@ export function planRewardSettlement(input){
    if(total(amounts.filter(a=>a.component===component))!==due[component])fail('component_mismatch');
   }
   if(total(amounts)!==due.total)fail('competition_mismatch');
-  rows.push(...amounts);expected+=due.total;annualBudgetArc+=rule.pool;
-  startingHoldArc+=day===28?rule.pool:schedule[1].total;
+  rows.push(...amounts);expected+=due.total;annualBudgetBaseCc+=rule.pool;
+  startingHoldBaseCc+=day===28?rule.pool:schedule[1].total;
  }
  if([...international].some(k=>!domestic.has(k)))fail('invalid_cup_membership');
- if(annualBudgetArc!==rewardTotals().pool||total(rows)!==expected||
+ if(annualBudgetBaseCc!==rewardTotals().pool||total(rows)!==expected||
     new Set(rows.map(r=>r.businessKey)).size!==rows.length)fail('world_mismatch');
  rows.sort((a,b)=>textOrder(a.businessKey,b.businessKey));
- return Object.freeze({generation,season,day,rewardVersion,evidenceHash,annualBudgetArc,startingHoldArc,
-  totalArc:expected,endingHoldArc:startingHoldArc-expected,rows:Object.freeze(rows)});
+ return Object.freeze({generation,season,day,rewardVersion,evidenceHash,annualBudgetBaseCc,startingHoldBaseCc,
+  totalBaseCc:expected,endingHoldBaseCc:startingHoldBaseCc-expected,rows:Object.freeze(rows)});
 }
 
 // Deterministic projection into the existing ledger contract. No authority or write.
 export function rewardPostingIntents(plan,binding){
  if(!plan||!binding||!hash(binding.manifestHash)||!boundedText(binding.configVersion,100)||
     !boundedText(binding.actorId,160)||!boundedText(binding.holdId,240))fail('invalid_binding');
+ if(!Array.isArray(plan.rows)||plan.rows.some(r=>!r||Object.hasOwn(r,'amountArc')||!integer(r.amountBaseCc)))fail('invalid_amount');
  const sourceId='reward-manifest:'+binding.manifestHash;
- return plan.rows.filter(r=>r.amountArc>0).map(r=>({
+ return plan.rows.filter(r=>r.amountBaseCc>0).map(r=>({
   businessKey:r.businessKey,requestKey:r.businessKey,purpose:'REWARD',actorKind:'system',
   actorId:binding.actorId,configVersion:binding.configVersion,sourceId,
   generation:plan.generation,season:plan.season,day:plan.day,holdId:binding.holdId,
-  lines:[{accountId:'club:'+r.clubKey,amountCc:r.amountArc},{accountId:'reserve',amountCc:-r.amountArc}]
+  lines:[{accountId:'club:'+r.clubKey,amountCc:r.amountBaseCc},{accountId:'reserve',amountCc:-r.amountBaseCc}]
  }));
 }
 
 // Caller supplies complete scope receipts and reversal references from the ledger,
 // and a guarded hold/global reconciliation read. Unknown reads MUST NOT be passed as clean.
-export function reconcileRewardPlan(plan,binding,{receipts,reversedIds,holdRemainingArc,ledgerOk}={}){
+export function reconcileRewardPlan(plan,binding,{receipts,reversedIds,holdRemainingBaseCc,ledgerOk}={}){
  const intents=rewardPostingIntents(plan,binding),expected=new Map(intents.map(i=>[i.businessKey,i]));
- if(!Array.isArray(receipts)||!Array.isArray(reversedIds)||!integer(holdRemainingArc)||typeof ledgerOk!=='boolean')
-  return {status:'unknown',missingKeys:[],paidArc:null};
- const mismatch=()=>({status:'mismatch',missingKeys:[],paidArc:null});
+ if(!Array.isArray(receipts)||!Array.isArray(reversedIds)||!integer(holdRemainingBaseCc)||typeof ledgerOk!=='boolean')
+  return {status:'unknown',missingKeys:[],paidBaseCc:null};
+ const mismatch=()=>({status:'mismatch',missingKeys:[],paidBaseCc:null});
  if(!ledgerOk)return mismatch();
  const seen=new Set(),ids=new Set(),reversed=new Set(reversedIds);
- let paidArc=0;
+ let paidBaseCc=0;
  for(const r of receipts){
   const i=expected.get(r?.business_key);
   if(!i||seen.has(i.businessKey)||!boundedText(r.id,240)||ids.has(r.id)||reversed.has(r.id)||r.reversal_of!==null||
@@ -115,11 +116,11 @@ export function reconcileRewardPlan(plan,binding,{receipts,reversedIds,holdRemai
   if(!Array.isArray(lines)||lines.length!==i.lines.length||
      i.lines.some(l=>!lines.some(x=>x?.accountId===l.accountId&&x.amountArc===l.amountCc)))return mismatch();
   seen.add(i.businessKey);ids.add(r.id);
-  paidArc+=i.lines.find(l=>l.amountCc>0).amountCc;
+  paidBaseCc+=i.lines.find(l=>l.amountCc>0).amountCc;
  }
- if(holdRemainingArc!==plan.startingHoldArc-paidArc)return mismatch();
+ if(holdRemainingBaseCc!==plan.startingHoldBaseCc-paidBaseCc)return mismatch();
  const missingKeys=intents.filter(i=>!seen.has(i.businessKey)).map(i=>i.businessKey);
- return {status:missingKeys.length?'pending':'complete',missingKeys,paidArc};
+ return {status:missingKeys.length?'pending':'complete',missingKeys,paidBaseCc};
 }
 
 /** One canonical monetary schedule for calendar and posting consumers. */

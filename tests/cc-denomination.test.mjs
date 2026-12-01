@@ -192,3 +192,19 @@ test('#891 retired presentation facades and pre-scaled CC adapters stay absent',
  const p=await import('../backend/src/cc-read-projection.mjs');
  assert.equal(Object.keys(p).some(key=>key.startsWith('toCc')),false);
 });
+
+
+test('#891 Rewards V1 manifest and completion digest preimages remain byte-equivalent',async()=>{
+ const {rewardManifestV1,rewardCompletionV1}=await import('../backend/src/economic-evidence-codec.mjs');
+ const plan={generation:'fixture',season:2,day:28,rewardVersion:'draft-5',evidenceHash:'a'.repeat(64),annualBudgetBaseCc:2400000,startingHoldBaseCc:2400000,totalBaseCc:676800,endingHoldBaseCc:1723200,rows:[{businessKey:'reward:fixture',competitionId:'IT-1',clubKey:'IT-1',component:'participation',amountBaseCc:1200}]};
+ const legacy={schemaVersion:1,configVersion:'synthetic',plan:{generation:'fixture',season:2,day:28,rewardVersion:'draft-5',evidenceHash:'a'.repeat(64),annualBudgetArc:2400000,startingHoldArc:2400000,totalArc:676800,endingHoldArc:1723200,rows:[{businessKey:'reward:fixture',competitionId:'IT-1',clubKey:'IT-1',component:'participation',amountArc:1200}]}};
+ const before=JSON.stringify(plan);
+ assert.equal(JSON.stringify(rewardManifestV1('synthetic',plan)),JSON.stringify(legacy));
+ assert.equal(JSON.stringify(plan),before);
+ const scope={generation:'fixture',season:2,day:28,manifestHash:'b'.repeat(64),priorManifestHash:null,holdId:'hold'};
+ const receipts=[{id:'posting',business_key:'reward:fixture',request_hash:'c'.repeat(64)}];
+ const input={...scope,holdRemainingBaseCc:1723200,paidBaseCc:676800,receipts};
+ const expected={schemaVersion:1,...scope,holdRemainingArc:1723200,paidArc:676800,receipts:[{id:'posting',businessKey:'reward:fixture',requestHash:'c'.repeat(64)}]};
+ assert.equal(JSON.stringify(rewardCompletionV1(input)),JSON.stringify(expected));
+ assert.equal(Object.hasOwn(plan,'totalArc'),false);
+});

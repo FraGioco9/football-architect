@@ -7,6 +7,7 @@ import {abortUnless} from './atomic-guard.ts';
 import {economicReconciliationGuard} from './economic-ledger.ts';
 import {rewardCalendarBudget} from './reward-settlement-plan.mjs';
 import {canonicalHash} from './catalogue-snapshot.ts';
+import {rewardCompletionV1} from './economic-evidence-codec.mjs';
 const budget=rewardCalendarBudget();
 export function annualRewardHoldId(generation:string,season:number){
  return ['reward-budget',generation,season,budget.version].join(':');
@@ -46,11 +47,9 @@ export function rewardCalendarCompletionGuards(db:Database,world:WorldV1,day:28|
 type DigestReceipt={id:unknown;business_key:unknown;request_hash:unknown};
 export function rewardCompletionDigest(input:{
  generation:string;season:number;day:28|56;manifestHash:string;priorManifestHash:string|null;
- holdId:string;holdRemainingArc:number;paidArc:number|null;receipts:readonly DigestReceipt[]
+ holdId:string;holdRemainingBaseCc:number;paidBaseCc:number|null;receipts:readonly DigestReceipt[]
 }){
- const {receipts,...scope}=input;
- return canonicalHash({schemaVersion:1,...scope,
-  receipts:receipts.map(row=>({id:row.id,businessKey:row.business_key,requestHash:row.request_hash}))});
+ return canonicalHash(rewardCompletionV1(input));
 }
 type ReceiptRow={id:string;business_key:string;request_hash:string;source_id:string;config_version:string;
  actor_id:string;actor_kind:string;purpose:string;generation:string;season:number;day:number;hold_id:string;request_key:string};
@@ -99,7 +98,7 @@ export async function prepareRewardPayrollGuards(db:Database,world:WorldV1,day:2
    if(!manifestHash||!hash64.test(manifestHash)||own.some(r=>r.source_id!=='reward-manifest:'+manifestHash))return invalid();
    const receiptHash=await rewardCompletionDigest({
     generation:world.generation,season:world.seasonNumber,day:payday,manifestHash,priorManifestHash,
-    holdId,holdRemainingArc:payday===28?budget.day56:0,paidArc:payday===28?budget.day28:budget.day56,
+    holdId,holdRemainingBaseCc:payday===28?budget.day56:0,paidBaseCc:payday===28?budget.day28:budget.day56,
     receipts:receipts.filter(r=>r.day<=payday)
    });
    if(event.event_id!=='rewards:'+payday||event.receipt_hash!==receiptHash)return invalid();

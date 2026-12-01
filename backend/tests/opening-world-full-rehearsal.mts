@@ -381,14 +381,14 @@ async function rehearsePublishedLifecycle(
   const settlement=await invokeDevAdapter(db,session,now,source,'settle');
   assert.equal(settlement.done,true);assert.equal(settlement.stage,'reconciled');
   const report=settlement.report as Awaited<ReturnType<typeof reconcilePayrollPayday>>;
-  assert.equal(report.status,'complete');assert.equal(report.clubsComplete,320);assert.equal(report.pendingArc,0);
-  assert.equal(report.dueArc,report.paidArc+report.arrearsArc);
+  assert.equal(report.status,'complete');assert.equal(report.clubsComplete,320);assert.equal(report.pendingBaseCc,0);
+  assert.equal(report.dueBaseCc,report.paidBaseCc+report.arrearsBaseCc);
   const audit=await readAdminEconomyReconciliation(db,access()),summary=await readAdminEconomySummary(db,access());
   assert.equal(audit.report.ok,true);assert.equal(audit.domainStatus,'domain_verified');
   const row=summary.payroll.rows.find(r=>r.season===world.seasonNumber&&r.day===day)!;
   assert.equal(row.completedClubs,320);assert.equal(row.pendingBaseCc,'0');
-  assert.equal(row.paidBaseCc,String(report.paidArc));
-  console.log('opening lifecycle payroll:',JSON.stringify({season:world.seasonNumber,day,clubs:report.clubsComplete,dueArc:report.dueArc,paidArc:report.paidArc,arrearsArc:report.arrearsArc}));
+  assert.equal(row.paidBaseCc,String(report.paidBaseCc));
+  console.log('opening lifecycle payroll:',JSON.stringify({season:world.seasonNumber,day,clubs:report.clubsComplete,dueBaseCc:report.dueBaseCc,paidBaseCc:report.paidBaseCc,arrearsBaseCc:report.arrearsBaseCc}));
  };
  const play=async()=>{
   await fresh();

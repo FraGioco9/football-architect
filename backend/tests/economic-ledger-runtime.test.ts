@@ -127,10 +127,10 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
   ...[1,2].map(t=>({competitionId:'int-'+t,entrants:countries.flatMap(c=>Array.from({length:3},(_,i)=>c+'-'+(i+1+(t-1)*3)))}))];
  const plan=planRewardSettlement({generation,season:1,day:28,rewardVersion:'draft-5',evidenceHash:'a'.repeat(64),competitions});
  const binding={manifestHash:'b'.repeat(64),configVersion:version,actorId:'fixture',holdId:'synthetic-776-annual'};
- const topup=plan.annualBudgetArc-(await balance('reserve'))!;
+ const topup=plan.annualBudgetBaseCc-(await balance('reserve'))!;
  if(topup>0)await post(intent('fixture-776-topup','ISSUE_RESERVE','issuance','reserve',topup));
- const hold={id:binding.holdId,accountId:'reserve',purpose:'REWARD_BUDGET' as const,sourceId:'synthetic-776-season',configVersion:version,amountCc:plan.annualBudgetArc,actorId:'fixture'};
- expect(await reserveEconomicFunds(db,hold,guards(),now)).toMatchObject({remaining_cc:plan.annualBudgetArc});
+ const hold={id:binding.holdId,accountId:'reserve',purpose:'REWARD_BUDGET' as const,sourceId:'synthetic-776-season',configVersion:version,amountCc:plan.annualBudgetBaseCc,actorId:'fixture'};
+ expect(await reserveEconomicFunds(db,hold,guards(),now)).toMatchObject({remaining_cc:plan.annualBudgetBaseCc});
  const intents=rewardPostingIntents(plan,binding),first=intents[0];
  const initialClub=await balance(first.lines[0].accountId);
  const receipt=await post(first);
@@ -138,9 +138,9 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
  await expect(post({...first,sourceId:'changed'})).rejects.toMatchObject({code:'economic_idempotency_conflict'});
  await expect(postEconomicOperation(db,intents[1],{...guards(),effects:[economicAssert(db,'SELECT 1 WHERE 0')]},now)).rejects.toThrow();
  const receipts=async()=> (await db.prepare("SELECT * FROM economic_transactions WHERE purpose='REWARD' AND hold_id=?").bind(hold.id).all()).results;
- const report=async()=>reconcileRewardPlan(plan,binding,{receipts:await receipts(),reversedIds:[],holdRemainingArc:(await reserveEconomicFunds(db,hold,guards(),now)).remaining_cc as number,ledgerOk:(await reconcileEconomy(db,access())).ok});
+ const report=async()=>reconcileRewardPlan(plan,binding,{receipts:await receipts(),reversedIds:[],holdRemainingBaseCc:(await reserveEconomicFunds(db,hold,guards(),now)).remaining_cc as number,ledgerOk:(await reconcileEconomy(db,access())).ok});
  const partial=await report();
- expect(partial).toMatchObject({status:'pending',paidArc:first.lines[0].amountCc});
+ expect(partial).toMatchObject({status:'pending',paidBaseCc:first.lines[0].amountCc});
  expect(partial.missingKeys).toHaveLength(303);
  // A source guard must reject a fresh posting if the expected hold/source
  // no longer matches. Test only on the synthetic fixture; this is not a
