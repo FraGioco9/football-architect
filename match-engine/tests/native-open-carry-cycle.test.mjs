@@ -8,6 +8,7 @@ import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
 import {uniformSoloCarryAttributes} from '../src/solo-carry-attribute-calibration.mjs';
 import {nativeCarryActionGeometry} from '../src/player-ball-uniform-autonomous-action.mjs';
+import {planNativeCarryTouch} from '../src/isolated-dribble-touches.mjs';
 
 test('U-11 a witnessed carry releases, rolls and intercepts from live geometry in all mirrored phases',()=>{
  for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
@@ -601,4 +602,28 @@ test('#893 generic Carry intent is immutable, mirrored and leaves defaults uncha
  for(const bad of [undefined,{}, {phase:'run',heading:{x:1,y:0},stop:false},
   {phase:'control',heading:{x:0,y:0},stop:false},{phase:'control',heading:{x:Infinity,y:0},stop:false},
   {phase:'control',heading:{x:1,y:0},stop:'yes'}])assert.throws(()=>validateCarryMovementIntent(bad));
+});
+
+test('#893 live Carry touch uses requested heading only after physical body alignment',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const attacker={team,x:dir*5,y:0,vx:dir,vy:0,facingRad:dir===1?0:Math.PI};
+  const args={attacker,attackingSide:team,ballPosition:{x:dir*5.45,y:0},ballVelocity:{x:dir,y:0},phase:'control'};
+  assert.deepEqual(planNativeCarryTouch(args),planNativeCarryTouch({...args,carryIntent:null}));
+  const stop={phase:'control',heading:{x:dir,y:0},stop:true};
+  const coast=planNativeCarryTouch({...args,carryIntent:stop});
+  assert.equal(coast.magnitudeNs,0);
+  assert.equal(coast.genuineRapierShoeStartRequired,true);
+  const reverse={...stop,stop:false,heading:{x:-dir,y:0}};
+  assert.equal(planNativeCarryTouch({...args,carryIntent:reverse}),null);
+  const turn={...stop,stop:false,heading:{x:0,y:dir}};
+  assert.equal(planNativeCarryTouch({...args,carryIntent:turn}),null);
+  const aligned=planNativeCarryTouch({...args,attacker:{...attacker,facingRad:dir*Math.PI/2},carryIntent:turn});
+  assert.deepEqual(aligned.carryIntent.heading,turn.heading);
+  assert.equal(aligned.officialPossession,false);
+  assert.equal(aligned.genuineRapierShoeStartRequired,true);
+  assert.ok(Number.isFinite(aligned.magnitudeNs));
+  assert.equal(planNativeCarryTouch({...args,carryIntent:turn,
+   defender:{team:team==='home'?'away':'home',x:args.ballPosition.x,y:0.6}}),null);
+ }
 });

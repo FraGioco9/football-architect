@@ -1170,3 +1170,38 @@ test('ME-02 U-06f episode audit separates duration, ongoing force and applied ca
  assert.ok(Math.abs(report.postStartForceEstimateNs-.2)<1e-12);
  assert.equal(report.episodes[0].appliedCarryTicks,1);
 });
+
+test('#893 real solo LAB accepts per-tick shared Carry intent without replacing Rapier',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away']){
+  const dir=shotSide==='home'?1:-1;
+  const opts={shotSide,variantIndex:0,carryRunwayStart:true,...resolveInlineActionLabOptions('carry-solo')};
+  const live=createCurrentActionLab(R,'carry-solo',opts),replay=createCurrentActionLab(R,'carry-solo',opts);
+  try{
+   assert.throws(()=>live.step({phase:'run',heading:{x:dir,y:0},stop:false}));
+   assert.equal(live.snapshot().physicsTick,0);
+   let observed=0;
+   for(let i=0;i<180;i++){
+    const intent={phase:i<60?'control':i<120?'moderate':'sprint',heading:{x:dir,y:0},stop:false};
+    const f=live.step(intent),g=replay.step(intent);
+    assert.deepEqual(f,g,'same Rapier source and intent must replay deterministically');
+    assert.equal(f.physicsTick,i+1);
+    const d=f.smallSidedMovementDecisions.find(x=>x.id===shotSide+'-10');
+    if(d?.carryIntent){
+     observed++;
+     assert.deepEqual(d.carryIntent,intent);
+     assert.equal(d.carryPhase,intent.phase);
+     assert.equal(d.originalCanonicalMover,true);
+     assert.equal(d.actionConfirmed,false);
+    }
+    const touch=f.action?.decisionContext?.nativeCarryTouch;
+    if(touch?.carryIntent){
+     assert.deepEqual(touch.carryIntent,intent);
+     assert.equal(touch.genuineRapierShoeStartRequired,true);
+    }
+    assert.equal(f.officialMatchPossession,false);
+   }
+   assert.ok(observed>0,'explicit intent reached the common mover');
+  }finally{live.dispose();replay.dispose();}
+ }
+});

@@ -30,7 +30,7 @@ import {createRealOpponentBallContestAuditM31}
 import {createPlayerMovement,INITIAL_PLAYERS} from './player-movement.mjs';
 import {SMALL_SIDED_LAB_SCENARIOS,AERIAL_LAB_SCENARIOS,smallSidedSetup,supportsNativeOpenPlay}
  from './small-sided-lab-scenarios.mjs';
-import {SOLO_CARRY_PHASES} from './solo-carry-phases.mjs';
+import {SOLO_CARRY_PHASES,validateCarryMovementIntent} from './solo-carry-phases.mjs';
 import {uniformSoloCarryAttributes,validateSoloCarryAttributes}
  from './solo-carry-attribute-calibration.mjs';
 import {drawPitchMarkings} from './pitch-markings.mjs';
@@ -1195,8 +1195,12 @@ export function createControlledActionLab(RAPIER,id,{
  }
  let latest=record(engine.snapshot(),mover.snapshot());
  function snapshot(){if(disposed)throw new Error('Action LAB disposed');return latest;}
- function step(){
+ function step(carryMovementIntent=null){
   if(disposed)throw new Error('Action LAB disposed');
+  const requestedCarry=validateCarryMovementIntent(carryMovementIntent);
+  if(requestedCarry&&(id!=='carry-solo'||intentDrivenSoloCarry||nativeFixedCarryResearch||
+     historicalCarryPhysics||historicalEvidenceBaseline||soloCarryLockedPhase!==null))
+   throw new TypeError('Explicit Carry movement requires current unlocked solo LAB');
   const prior=engine.snapshot();
   let frame=mover.step(prior.ball.position,
    spec.mode==='control'?firstPhysicalPassAction:null,
@@ -1207,7 +1211,7 @@ export function createControlledActionLab(RAPIER,id,{
      {tick:prior.tick,reboundTick:latest.keeperShotAudit.reboundTick}:null,
    keeperSingleShot&&latest.keeperShotAudit?.shots===0&&!latest.keeperDive?.catchState?.active,directedDribble,
    latest.duelTransition??null,latest.interceptionAudit??null,latest.blockAudit??null,latest.collectiveControl??null,
-   null,1,latest.action??null);
+   null,1,latest.action??null,requestedCarry);
   const initialAfter=engine.step(frame);
    if(smallSided&&bodyGuardEnabled){
     // Only post-step original native manifolds feed the canonical mover.
