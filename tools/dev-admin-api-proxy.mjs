@@ -24,7 +24,7 @@ const lanHostAllowed=(host,lanHosts)=>{
  return known.some(ip=>ipv4(ip)===ipv4(address));
 };
 const reply=(res,status,code)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:{code}}));return true};
-export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TARGET,pool=process.env.FA_ADMIN_API_POOL,send,lanEnabled=process.env.FA_DEV_LAN==='1',lanHosts=null,operatorSource=process.env.FA_DEV_OPERATOR_SOURCE}={}){
+export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TARGET,pool=process.env.FC_ADMIN_API_POOL,send,lanEnabled=process.env.FC_DEV_LAN==='1',lanHosts=null,operatorSource=process.env.FC_DEV_OPERATOR_SOURCE}={}){
  const raw=req.url||'';
  if(!/^\/api\/(?:world(?:$|[?/#])|admin(?:\/|$)|player(?:\/|$)|competitions(?:\/|$)|calendar(?:\/|$)|local-dev(?:\/|$)|clubs(?:\/|$)|players(?:[/?]|$)|profiles(?:[/?]|$)|matches(?:[/?]|$))/.test(raw))return false;
  if(!target)return false;

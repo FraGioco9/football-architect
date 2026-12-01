@@ -598,7 +598,7 @@ test("DEV-M03: matchday slider visibility, first paint value and matchdays 0–4
 
 test("DEV-LAN: LAN access is opt-in and limited to private IPv4 clients and hosts",()=>{
  const serverSource = read("tools/dev-standings-preview.mjs").toString();
- assert.ok(serverSource.includes('process.env.FA_DEV_LAN === "1"'));
+ assert.ok(serverSource.includes('process.env.FC_DEV_LAN === "1"'));
  assert.ok(serverSource.includes('const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK'));
  assert.ok(serverSource.includes("function isPrivateIPv4(value)"));
  assert.ok(serverSource.includes("if (!isLoopback(remote) && !(!subdomains && LAN_ENABLED && isPrivateIPv4(remote)))"));
@@ -614,10 +614,10 @@ test("DEV-NAV-LAN: preview fixtures are available without login only in explicit
  for(const deny of [{...lan,lanEnabled:false},{...lan,devPreview:false},{...lan,remote:'8.8.8.8'},{...lan,host:'attacker.example:2000'},{...lan,host:'8.8.8.8:2000'},{...loop,host:'localhost:2000'},{...loop,remote:'192.168.1.25'}])
   assert.equal(allowsNavigationPreview(deny),false,JSON.stringify(deny));
  // The module reads opt-in once at startup, just as the real LAN launcher does.
- const previous=process.env.FA_DEV_LAN;
+ const previous=process.env.FC_DEV_LAN;
  let lanServer;
- try{process.env.FA_DEV_LAN='1';lanServer=(await import('../tools/dev-standings-preview.mjs?lan-navigation-test')).createPreviewServer}
- finally{if(previous===undefined)delete process.env.FA_DEV_LAN;else process.env.FA_DEV_LAN=previous}
+ try{process.env.FC_DEV_LAN='1';lanServer=(await import('../tools/dev-standings-preview.mjs?lan-navigation-test')).createPreviewServer}
+ finally{if(previous===undefined)delete process.env.FC_DEV_LAN;else process.env.FC_DEV_LAN=previous}
  const script='/__fa_dev__/navigation-preview.js',host='192.168.1.10:2000';
  await withServer(async get=>{
   for(const path of ['/dashboard','/players','/clubs','/settings','/competitions/it-1/standings','/unknown']){

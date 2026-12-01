@@ -25,17 +25,17 @@ test('default selected mode uses shared remote D1, explicit --local keeps isolat
 
 test('explicit local DEV plan forces isolated Worker, dedicated origins and no remote/shared pool',()=>{
  for(const platform of ['win32','linux']){
-  const [backend,frontend]=localDevPlan({platform,execPath:'/node',env:{FA_ADMIN_API_TARGET:'https://production.example.invalid',FA_ADMIN_API_POOL:'dev-preview',FA_DEV_LAN:'1',EXTRA:'retained'}});
+  const [backend,frontend]=localDevPlan({platform,execPath:'/node',env:{FC_ADMIN_API_TARGET:'https://production.example.invalid',FC_ADMIN_API_POOL:'dev-preview',FC_DEV_LAN:'1',EXTRA:'retained'}});
   assert.equal(backend.command,platform==='win32'?'npm.cmd':'npm');
   assert.deepEqual(backend.args,['run','dev','--prefix','backend']);
   assert.equal(backend.options.shell,platform==='win32');
   assert.equal(frontend.command,'/node');
   assert.deepEqual(frontend.args,['tools/dev-app-preview.mjs']);
   for(const item of [backend,frontend]){
-   assert.equal(item.options.env.FA_ADMIN_API_TARGET,'http://127.0.0.1:8787');
-   assert.equal(item.options.env.FA_ADMIN_API_POOL,'');
-   assert.equal(item.options.env.FA_DEV_LAN,'');
-   assert.equal(item.options.env.FA_DEV_LAN_HOST,'');
+   assert.equal(item.options.env.FC_ADMIN_API_TARGET,'http://127.0.0.1:8787');
+   assert.equal(item.options.env.FC_ADMIN_API_POOL,'');
+   assert.equal(item.options.env.FC_DEV_LAN,'');
+   assert.equal(item.options.env.FC_DEV_LAN_HOST,'');
    assert.equal(item.options.env.EXTRA,'retained');
    assert.equal(item.options.stdio,'inherit');
   }
@@ -52,7 +52,7 @@ test('explicit local DEV starts both children, stops together and rejects extra 
  const {children}=startLocalDev({proc,spawnChild});
  assert.equal(children.length,2);
  assert.ok(out.join('').includes('http://app.localhost:2000'));
- assert.equal(spawned[0].options.env.FA_ADMIN_API_TARGET,'http://127.0.0.1:8787');
+ assert.equal(spawned[0].options.env.FC_ADMIN_API_TARGET,'http://127.0.0.1:8787');
  proc.emit('SIGINT');
  assert.ok(children.every(child=>child.killed));
  const bad=new EventEmitter();Object.assign(bad,{argv:['node','tools/dev.mjs','--remote']});
@@ -65,15 +65,15 @@ test('explicit Safari QA LAN binds only an owned RFC1918 interface and never exp
  for(const address of ['0.0.0.0','127.0.0.1','8.8.8.8','192.168.1.91','192.168.1.090','192.168.1.256','app.192.168.1.90','::1']){
   assert.throws(()=>validateLanAddress(address,interfaces),/LAN address/);
  }
- const [backend,frontend]=localDevPlan({lanAddress:'192.168.1.90',env:{FA_ADMIN_API_TARGET:'https://production.invalid',FA_ADMIN_API_POOL:'dev-preview',FA_DEV_LAN:'1',FA_DEV_LAN_HOST:'10.0.0.2'}});
+ const [backend,frontend]=localDevPlan({lanAddress:'192.168.1.90',env:{FC_ADMIN_API_TARGET:'https://production.invalid',FC_ADMIN_API_POOL:'dev-preview',FC_DEV_LAN:'1',FC_DEV_LAN_HOST:'10.0.0.2'}});
  for(const spec of [backend,frontend]){
-  assert.equal(spec.options.env.FA_ADMIN_API_TARGET,'http://127.0.0.1:8787');
-  assert.equal(spec.options.env.FA_ADMIN_API_POOL,'');
+  assert.equal(spec.options.env.FC_ADMIN_API_TARGET,'http://127.0.0.1:8787');
+  assert.equal(spec.options.env.FC_ADMIN_API_POOL,'');
  }
- assert.equal(backend.options.env.FA_DEV_LAN,'');
- assert.equal(backend.options.env.FA_DEV_LAN_HOST,'');
- assert.equal(frontend.options.env.FA_DEV_LAN,'1');
- assert.equal(frontend.options.env.FA_DEV_LAN_HOST,'192.168.1.90');
+ assert.equal(backend.options.env.FC_DEV_LAN,'');
+ assert.equal(backend.options.env.FC_DEV_LAN_HOST,'');
+ assert.equal(frontend.options.env.FC_DEV_LAN,'1');
+ assert.equal(frontend.options.env.FC_DEV_LAN_HOST,'192.168.1.90');
  const out=[],spawned=[];
  const proc=new EventEmitter();
  Object.assign(proc,{argv:['node','tools/dev.mjs','--local','--lan','192.168.1.90'],platform:'linux',execPath:'/node',env:{},stdout:{write:s=>out.push(s)},stderr:{write:s=>out.push(s)},exitCode:0});
@@ -85,15 +85,15 @@ test('explicit Safari QA LAN binds only an owned RFC1918 interface and never exp
  };
  const start=startLocalDev({proc,spawnChild,interfaces:()=>interfaces});
  assert.equal(start.children.length,2);
- assert.equal(spawned[0].options.env.FA_DEV_LAN,'');
- assert.equal(spawned[1].options.env.FA_DEV_LAN_HOST,'192.168.1.90');
+ assert.equal(spawned[0].options.env.FC_DEV_LAN,'');
+ assert.equal(spawned[1].options.env.FC_DEV_LAN_HOST,'192.168.1.90');
  assert.match(out.join(''),/http:\/\/192\.168\.1\.90:2000\/dashboard/);
  proc.emit('SIGINT');
  assert.ok(start.children.every(child=>child.killed));
 });
 
 test('canonical site/app routing, hard refresh, assets and local API bridge remain isolated',async()=>{
- const oldTarget=process.env.FA_ADMIN_API_TARGET,oldPool=process.env.FA_ADMIN_API_POOL;
+ const oldTarget=process.env.FC_ADMIN_API_TARGET,oldPool=process.env.FC_ADMIN_API_POOL;
  const seen=[];
  const worker=createServer((req,res)=>{
   seen.push({url:req.url,method:req.method,host:req.headers.host});
@@ -103,8 +103,8 @@ test('canonical site/app routing, hard refresh, assets and local API bridge rema
  let server;
  try{
   const workerPort=await listen(worker);
-  process.env.FA_ADMIN_API_TARGET='http://127.0.0.1:'+workerPort;
-  process.env.FA_ADMIN_API_POOL='';
+  process.env.FC_ADMIN_API_TARGET='http://127.0.0.1:'+workerPort;
+  process.env.FC_ADMIN_API_POOL='';
   server=createPreviewServer({subdomains:true});
   const port=await listen(server);
   const site=await get(port,'/','localhost:2000');
@@ -154,7 +154,7 @@ test('canonical site/app routing, hard refresh, assets and local API bridge rema
   assert.ok(seen.every(call=>call.host==='localhost:2000'||call.host==='app.localhost:2000'));
  }finally{
   if(server)await close(server);await close(worker);
-  if(oldTarget===undefined)delete process.env.FA_ADMIN_API_TARGET;else process.env.FA_ADMIN_API_TARGET=oldTarget;
-  if(oldPool===undefined)delete process.env.FA_ADMIN_API_POOL;else process.env.FA_ADMIN_API_POOL=oldPool;
+  if(oldTarget===undefined)delete process.env.FC_ADMIN_API_TARGET;else process.env.FC_ADMIN_API_TARGET=oldTarget;
+  if(oldPool===undefined)delete process.env.FC_ADMIN_API_POOL;else process.env.FC_ADMIN_API_POOL=oldPool;
  }
 });

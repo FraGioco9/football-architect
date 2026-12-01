@@ -21,7 +21,7 @@ import { DEBUG_MODE_BOOTSTRAP, DEBUG_FIRST_PAINT, DEBUG_SEASONS, DEBUG_SEASON_BO
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LOOPBACK = "127.0.0.1";
-const LAN_ENABLED = process.env.FA_DEV_LAN === "1";
+const LAN_ENABLED = process.env.FC_DEV_LAN === "1";
 const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK;
 const PORT = 2000;
 const VIRTUAL = Object.freeze({
@@ -261,10 +261,10 @@ async function safeFile(root, relativePath) {
 // Read the same canonical public endpoint used by the client before serving
 // the local HTML. This is read-only; no sessionStorage or wall-clock inference.
 async function readPublicWorldForFirstPaint(){
- const target=process.env.FA_ADMIN_API_TARGET;
+ const target=process.env.FC_ADMIN_API_TARGET;
  if(!target)return null;
  try{
-  if(process.env.FA_ADMIN_API_POOL==='dev-preview')return await readSharedPublicWorld(target);
+  if(process.env.FC_ADMIN_API_POOL==='dev-preview')return await readSharedPublicWorld(target);
   if(!/^http:\/\/(?:127\.0\.0\.1|\[::1\]):[1-9][0-9]{0,4}\/?$/.test(target))return null;
   const upstream=new URL(target);
   return await new Promise(resolve=>{
@@ -285,7 +285,7 @@ async function readPublicWorldForFirstPaint(){
 // Exported solely to test the server without opening a production or LAN socket.
 export function createPreviewServer({ root = ROOT, subdomains = false, devPreview = true,
   readInitialWorld = readPublicWorldForFirstPaint } = {}) {
-  const sharedBackend=process.env.FA_ADMIN_API_POOL==='dev-preview';
+  const sharedBackend=process.env.FC_ADMIN_API_POOL==='dev-preview';
   devPreview=devPreview&&!sharedBackend;
   return createServer(async (req, res) => {
     try {
