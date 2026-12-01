@@ -778,7 +778,7 @@ test('#893 braking after escape uses shared incoming-side recovery without force
   const incoming=planNativeOpenCarryMotion({...args,player:aligned,previousCycle:next.cycle});
   assert.equal(incoming.cycle.strikeReady,true,'incoming physical geometry may request a cushioning contact');
   assert.equal(incoming.cycle.rearRecovery,true,'keep facing the ball during the physical braking attempt');
-  assert.equal(incoming.cycle.brakeRecovery,undefined);
+  assert.equal(incoming.cycle.brakeRecovery,true,'a contact attempt is not a completed stop');
   assert.deepEqual(incoming.target,{x:aligned.x,y:aligned.y});
   const rest=planNativeOpenCarryMotion({...args,velocity:{x:0,y:0},previousCycle:next.cycle});
   assert.deepEqual(rest.target,{x:player.x,y:player.y});
@@ -910,5 +910,34 @@ test('#893 braking reacquisition resumes incoming-side alignment without inventi
   assert.ok(resumed.cycle.requestedSpeedMps<=resumed.configuration.maxSpeedMps);
   assert.deepEqual(planNativeOpenCarryMotion({...args,carryIntent:null,priorBrakeApproach:true}),
    planNativeOpenCarryMotion({...args,carryIntent:null}));
+ }
+});
+
+test('#893 a slow incoming Brake closes only the remaining contact distance and retains recovery',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const player={team,x:dir*5,y:0,vx:0,vy:0,facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*5.68,y:0},velocity={x:-dir*.25,y:0};
+  const carryIntent={phase:'moderate',heading:{x:dir,y:0},stop:true};
+  const args={player,ball,velocity,carryIntent,witnessTick:7};
+  const slow=planNativeOpenCarryMotion(args);
+  assert.equal(slow.cycle.strikeReady,true);
+  assert.equal(slow.cycle.brakeRecovery,true);
+  assert.equal(slow.cycle.witnessTick,7);
+  assert.ok(dir*(slow.target.x-player.x)>0);
+  assert.ok(dir*(slow.target.x-player.x)<.13);
+  assert.equal(slow.target.y,player.y);
+  assert.ok(slow.cycle.requestedSpeedMps<=slow.configuration.maxSpeedMps);
+  const fast=planNativeOpenCarryMotion({...args,velocity:{x:-dir*2,y:0}});
+  assert.equal(fast.cycle.strikeReady,true);
+  assert.deepEqual(fast.target,{x:player.x,y:player.y});
+  const missed=planNativeOpenCarryMotion({...args,velocity:{x:-dir*.2,y:dir*1},previousCycle:slow.cycle});
+  assert.equal(missed.cycle.strikeReady,false,'a tangential trajectory is not an incoming cushioning attempt');
+  assert.equal(missed.cycle.brakeRecovery,true,'continue alignment after a missed attempt');
+  assert.equal(missed.cycle.witnessTick,7);
+  const rest=planNativeOpenCarryMotion({...args,velocity:{x:0,y:0},previousCycle:slow.cycle});
+  assert.equal(rest.cycle.strikeReady,false);
+  assert.equal(rest.cycle.brakeRecovery,undefined);
+  assert.deepEqual(rest.target,{x:player.x,y:player.y});
  }
 });

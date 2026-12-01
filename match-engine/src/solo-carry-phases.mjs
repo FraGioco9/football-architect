@@ -381,14 +381,14 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // when the live sphere is actually coming toward a front-facing shoe.
    const recover=gap>.85;
    const c=Math.cos(player.facingRad),sn=Math.sin(player.facingRad);
+   const speed=Math.hypot(velocity.x,velocity.y);
    const incoming=Number.isFinite(player.facingRad)&&
     dx*c+dy*sn>=.12&&dx*c+dy*sn<=.69&&Math.abs(-dx*sn+dy*c)<=.26&&
-    gap<=.85&&dx*velocity.x+dy*velocity.y<-.12*gap;
+    gap<=.85&&speed>.12&&dx*velocity.x+dy*velocity.y<=-.5*gap*speed;
    // First brake the runner. After an actual escape and pursuit, merely
    // stopping behind a still-rolling ball cannot cushion it. Reuse the
    // shared rear-quarter recovery on the live incoming bearing (opposite
    // ball velocity), with no change to physical reach or impulse authority.
-   const speed=Math.hypot(velocity.x,velocity.y);
    const separating=gap>1e-8?(dx*(velocity.x-player.vx)+dy*(velocity.y-player.vy))/gap:0;
    // A runner closing too quickly cannot simply stop at the current
    // centre: relative stopping distance would consume the rear margin.
@@ -427,12 +427,21 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       turnRecovery:true,turnBearing:Object.freeze(incomingUnit),rearRecovery:true,stage:recover?'intercept':'acquire',strikeReady:false,
       requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
    }
+   // A slow incoming ball can stop before it reaches the shoe. Close
+   // only the remaining rear-contact distance after a short prediction
+   // of its live motion; fast arrivals can meet a stationary runner.
+   // Preserve the alignment episode across a failed/missed strike.
+   const close=incoming?Math.max(0,gap-.55-Math.max(0,-(dx*velocity.x+dy*velocity.y)/gap)*.18):0;
    const target=recover?nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity}):
-    Object.freeze({x:player.x,y:player.y});
-   return Object.freeze({phase:selected,configuration,carryIntent:requested,
+    close>0?nativeCarryPursuitTarget({target:{x:player.x+dx/gap*close,y:player.y+dy/gap*close},
+     player,ball,unit,team:player.team,polarity:attackPolarity}):Object.freeze({x:player.x,y:player.y});
+   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
     cycle:Object.freeze({...cycle,brakeRequested:true,stage:recover?'intercept':incoming?'strike':'acquire',
-     ...(incoming?{rearRecovery:true}:{}),
-     strikeReady:!recover&&incoming,requestedSpeedMps:recover?cycle.requestedSpeedMps:0,target}),target});
+     ...(incoming?{rearRecovery:true,brakeRecovery:true,turnRecovery:true,
+      turnBearing:Object.freeze({x:-velocity.x/speed,y:-velocity.y/speed}),
+      ...(previousCycle?.brakeRecovery===true&&[1,-1].includes(previousCycle.turnSide)?{turnSide:previousCycle.turnSide}:{})}:{}),
+     strikeReady:!recover&&incoming,requestedSpeedMps:recover?cycle.requestedSpeedMps:
+      Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*close)),target}),target});
   }
   if(requested){
    const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous:previousCycle});
