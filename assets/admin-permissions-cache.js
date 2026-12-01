@@ -1,7 +1,7 @@
 /* UI-only per-tab Admin permissions snapshot. Worker endpoints authorize each call.
  * Never store tokens, CSRF secrets, passwords or cookies in sessionStorage. */
 ((root,factory)=>{const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
- if(root.document)root.faAdminPermissionsCache=api;
+ if(root.document)root.fcAdminPermissionsCache=api;
 })(typeof window==='undefined'?globalThis:window,()=>{
  'use strict';
  const KEY='fc:admin:permissions:v1',version=1;

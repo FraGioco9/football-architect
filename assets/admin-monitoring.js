@@ -31,7 +31,7 @@
   root.setAttribute('aria-busy',String(busy));button.disabled=busy;
  };
  const access=value=>{host.dataset.adminAccess=value;host.hidden=false;
-  if(value==='granted'||value==='denied'){window.faAdminAccess=value==='granted';window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:value==='granted'}));}};
+  if(value==='granted'||value==='denied'){window.fcAdminAccess=value==='granted';window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:value==='granted'}));}};
  async function refresh(){
   if(busy)return;
   const ticket=++epoch,controller=new AbortController();active=controller;busy=true;snapshot=null;state='checking';render();

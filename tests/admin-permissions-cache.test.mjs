@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 const require=createRequire(import.meta.url);
 const {KEY,create}=require('../assets/admin-permissions-cache.js');
 function storage(){
@@ -41,4 +43,12 @@ test('legacy branded permissions cache is discarded and does not authorize or po
  const s=storage();s.setItem('fa:admin:permissions:v1',JSON.stringify({version:1,permissions:['admin.access','admin.world.read']}));
  const c=create(page(s));assert.equal(c.read(),null);assert.equal(s.getItem('fa:admin:permissions:v1'),null);assert.equal(s.getItem(KEY),null);
  assert.equal(KEY,'fc:admin:permissions:v1');assert.equal(c.write(['admin.access']),true);assert.deepEqual(c.read(),['admin.access']);
+});
+
+test('Admin permission cache exposes only the canonical document global',()=>{
+ const source=readFileSync(new URL('../assets/admin-permissions-cache.js',import.meta.url),'utf8');
+ const window={document:{}};runInNewContext(source,{window});
+ assert.equal(typeof window.fcAdminPermissionsCache.create,'function');
+ assert.equal(window.fcAdminPermissionsCache.KEY,'fc:admin:permissions:v1');
+ assert.equal(window.faAdminPermissionsCache,undefined);
 });

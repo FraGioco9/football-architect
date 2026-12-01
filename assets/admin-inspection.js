@@ -31,7 +31,7 @@ const economyRequest=async path=>{
  if(data?.arcDenomination!=='arc-denomination-v2')throw Error('invalid_economy_denomination');
  return data;
 };
-const showAccess=(base,pageAccess)=>{host.dataset.adminAccess=pageAccess?'granted':'denied';host.hidden=!pageAccess;window.faAdminAccess=base;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}))};
+const showAccess=(base,pageAccess)=>{host.dataset.adminAccess=pageAccess?'granted':'denied';host.hidden=!pageAccess;window.fcAdminAccess=base;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:base}))};
 const sync=()=>{root.setAttribute('aria-busy',String(busy));paintPaydayControls();all('[data-inspection-prev],[data-inspection-next]').forEach(n=>{if(busy)n.disabled=true});all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
 function renderList(kind){
  const page=pages[kind],body=el('[data-inspection-list="'+kind+'"]');if(!body)return;

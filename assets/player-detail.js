@@ -593,7 +593,7 @@
   renderPitch();
  }
  async function authorizedDraft(){
-  const permissionCache=window.faAdminPermissionsCache?.create(window);
+  const permissionCache=window.fcAdminPermissionsCache?.create(window);
   let rights=permissionCache?.read();
   if(!Array.isArray(rights)){
    const perms=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
@@ -661,8 +661,8 @@
   // Protected preview details confirm Admin only after their live draft read.
   if(preview&&(state==='ready'||state==='denied')){
    const allowed=state==='ready';
-   window.faAdminAccess=allowed;
-   window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}));
+   window.fcAdminAccess=allowed;
+   window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:allowed}));
   }
   if(preview)root.hidden=false;render();resolvePortrait();
   if(!preview&&(player?.clubKey||contractData?.contract?.clubKey))void resolveClubCatalog(ticket,!!contractData?.contract?.clubKey);

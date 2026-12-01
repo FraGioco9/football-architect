@@ -15,7 +15,7 @@
  // Public pages do not load the Admin-only helper, but share the same
  // per-tab validated UI snapshot. No sensitive credentials are cached.
  function publicPermissionsCache(win){
-  if(win.faAdminPermissionsCache?.create)return win.faAdminPermissionsCache.create(win);
+  if(win.fcAdminPermissionsCache?.create)return win.fcAdminPermissionsCache.create(win);
   const KEY='fc:admin:permissions:v1',ANON='fc:player:anonymous:v1';
   let storage=null;
   try{storage=win.sessionStorage}catch{/* unavailable */}
@@ -191,12 +191,12 @@
   // and revocation. Reuse that state here instead of duplicating its request.
   if(onAdmin){
    // The protected page publishes a definitive result; don't mistake pending for denial.
-   if(typeof win.faAdminAccess==='boolean')show(win.faAdminAccess);
+   if(typeof win.fcAdminAccess==='boolean')show(win.fcAdminAccess);
    else{
     const cached=permissionsCache.read();
     if(cached!==null)show(canAccessAdmin(cached));else paint();
    }
-   win.addEventListener('fa:admin-access',event=>show(event.detail===true));
+   win.addEventListener('fc:admin-access',event=>show(event.detail===true));
   }else if(accountPage){
    // Account pages reuse the menu hint without a duplicate anonymous 401.
    const cached=permissionsCache.read();

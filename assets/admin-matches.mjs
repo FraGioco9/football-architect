@@ -15,9 +15,9 @@ function mount(){
  const el=q=>root.querySelector(q),filters=Object.fromEntries([...root.querySelectorAll('[data-matches-filter]')].map(n=>[n.dataset.matchesFilter,n]));
  const body=el('[data-matches-rows]'),message=el('[data-matches-message]'),refresh=el('[data-matches-refresh]'),prev=el('[data-matches-prev]'),next=el('[data-matches-next]'),page=el('[data-matches-page]'),scroll=el('[data-matches-scroll]');
  const seasonPrev=el('[data-matches-season-prev]'),seasonNext=el('[data-matches-season-next]');
- const permissionCache=window.faAdminPermissionsCache?.create(window);
+ const permissionCache=window.fcAdminPermissionsCache?.create(window);
  const skeleton=[...body.children].map(n=>n.cloneNode(true));
- const mountDropdown=window.faAdminDropdowns?.(window,'admin-matches');
+ const mountDropdown=window.fcAdminDropdowns?.(window,'admin-matches');
  // Replace the static disabled controls synchronously, with identical geometry.
  const dropdowns=mountDropdown?['competition','status'].map((key,index)=>{
   const select=filters[key],placeholder=select.nextElementSibling;
@@ -69,7 +69,7 @@ function mount(){
   if(selected.status!=='all')u.searchParams.set('status',selected.status);
   if(u.href!==location.href)history.pushState(history.state,'',u.pathname+u.search+u.hash);
  }
- function access(state){host.hidden=state==='denied';host.dataset.adminAccess=state;if(state==='granted'||state==='denied'){window.faAdminAccess=state==='granted';window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}))}}
+ function access(state){host.hidden=state==='denied';host.dataset.adminAccess=state;if(state==='granted'||state==='denied'){window.fcAdminAccess=state==='granted';window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:allowed}))}}
  function paintControls(){
   root.setAttribute('aria-busy',String(busy));
   for(const n of Object.values(filters))n.disabled=busy||!allowed||!range;

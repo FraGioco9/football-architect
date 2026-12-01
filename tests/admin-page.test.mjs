@@ -229,7 +229,7 @@ test('Admin Contracts route uses canonical generator and the shared authorizatio
  assert.match(html,/class="app-link app-link-secondary" data-contract-draft-preview/);
  assert.match(html,/href="\/assets\/admin-licenses.css"/);
  assert.ok(html.indexOf('src="/assets/admin-licenses.js"')<html.indexOf('src="/assets/admin-contracts.js"'));
- assert.match(source,/faAdminDropdowns/);
+ assert.match(source,/fcAdminDropdowns/);
  assert.match(source,/credentials:'same-origin'/);
  assert.ok(isAllowlistedPublicPath('assets/admin-contracts.js'));
  assert.equal(parseRoute('/admin/contracts')?.canonical,'/admin/contracts');
@@ -344,4 +344,19 @@ test('Admin Matches uses the FC request stamp and preserves legacy reload thrott
  const blocked=scenario([[legacy,'9500']],true);blocked.recordRequest();assert.deepEqual([...blocked.values],[[legacy,'9500']]);
  assert.equal(scenario([[legacy,'9500']],false,'navigate').initialDelay(),0);
  assert.equal(scenario([]).initialDelay(),900);
+});
+
+test('Admin document globals and access notifications use one canonical FC contract',()=>{
+ const sources=Object.fromEntries(['admin-permissions-cache.js','admin-audit.js','admin-contracts.js','admin-inspection.js','admin-licenses.js','admin-matches.mjs','admin-monitoring.js','admin-players-preview.js','admin-players.js','admin-settings.js','player-detail.js','profile-navigation.js'].map(name=>[name,readFileSync(new URL('../assets/'+name,import.meta.url),'utf8')]));
+ assert.ok(sources['admin-permissions-cache.js'].includes('root.fcAdminPermissionsCache=api'));
+ assert.ok(sources['admin-licenses.js'].includes('root.fcAdminDropdowns=api.createDropdowns'));
+ for(const name of ['admin-contracts.js','admin-matches.mjs','admin-players-preview.js','admin-players.js','admin-settings.js','player-detail.js','profile-navigation.js'])assert.match(sources[name],/\.fcAdminPermissionsCache\?\.create/);
+ for(const name of ['admin-audit.js','admin-contracts.js','admin-matches.mjs'])assert.match(sources[name],/\.fcAdminDropdowns\?\./);
+ for(const name of ['admin-audit.js','admin-contracts.js','admin-inspection.js','admin-licenses.js','admin-matches.mjs','admin-monitoring.js','admin-players-preview.js','admin-players.js','admin-settings.js','player-detail.js']){
+  assert.match(sources[name],/\.fcAdminAccess=/);
+  assert.match(sources[name],/CustomEvent\('fc:admin-access'/);
+ }
+ assert.match(sources['profile-navigation.js'],/typeof win\.fcAdminAccess==='boolean'/);
+ assert.match(sources['profile-navigation.js'],/addEventListener\('fc:admin-access'/);
+ for(const source of Object.values(sources))assert.doesNotMatch(source,/faAdmin(?:PermissionsCache|Dropdowns|Access)|fa:admin-access/);
 });

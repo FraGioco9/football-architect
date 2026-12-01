@@ -8,7 +8,7 @@
  function mount(win){
   const doc=win.document,host=doc.querySelector('#app-admin'),root=host?.querySelector('[data-admin-contracts]');if(!root)return;
   const el=q=>root.querySelector(q),rows=el('[data-contracts-rows]'),status=el('[data-contracts-message]');
-  const permissionCache=win.faAdminPermissionsCache?.create(win);
+  const permissionCache=win.fcAdminPermissionsCache?.create(win);
   let allowed=false,writer=false,epoch=0,page=1,record=null,readAbort=null,draftEpoch=0,draftBusy=false,draftLocked=false,draftMessageKey='',listMessageKey='',acceptedQuote=null,signing=false;
   const form=el('[data-contract-draft]'),playerSelect=el('[data-contract-draft-player]'),clubSelect=el('[data-contract-draft-club]'),durationSelect=el('[data-contract-draft-duration]'),previewButton=el('[data-contract-draft-preview]'),draftMessage=el('[data-contract-draft-message]');
   const signButton=el('[data-contract-draft-sign]');
@@ -43,7 +43,7 @@
    rows.replaceChildren(fragment);
   }
 
-  const mountDropdown=win.faAdminDropdowns?.(win,'admin-contract-draft');
+  const mountDropdown=win.fcAdminDropdowns?.(win,'admin-contract-draft');
   const dropdowns=mountDropdown?[mountDropdown(playerSelect,true,0),mountDropdown(clubSelect,true,1),mountDropdown(durationSelect,false,2)]:[];
   function draftReset(){
    draftEpoch++;draftBusy=false;acceptedQuote=null;signing=false;
@@ -161,7 +161,7 @@
   }
   function translate(){root.querySelectorAll('[data-contracts-copy]').forEach(node=>{node.textContent=l(node.dataset.contractsCopy)});if(record&&!readAbort&&!signing)render();else{if(root.dataset.contractsState==='error')unavailableRows('loadFailed');controls()}reportDraft(draftMessageKey);report(listMessageKey)}
   function clear(){record=null;refreshDraft();loading();el('[data-contracts-total]').textContent='';el('[data-contracts-page]').textContent='';controls()}
-  function paint(yes){if(!yes){epoch++;readAbort?.abort();readAbort=null;writer=false;draftLocked=false;form.hidden=true;draftReset()}allowed=yes;host.hidden=!yes;root.hidden=!yes;host.dataset.adminAccess=yes?'granted':'denied';win.faAdminAccess=yes;win.dispatchEvent(new win.CustomEvent('fa:admin-access',{detail:yes}));if(!yes)clear()}
+  function paint(yes){if(!yes){epoch++;readAbort?.abort();readAbort=null;writer=false;draftLocked=false;form.hidden=true;draftReset()}allowed=yes;host.hidden=!yes;root.hidden=!yes;host.dataset.adminAccess=yes?'granted':'denied';win.fcAdminAccess=yes;win.dispatchEvent(new win.CustomEvent('fc:admin-access',{detail:yes}));if(!yes)clear()}
   async function load(){
    if(!allowed)return;
    readAbort?.abort();const controller=new win.AbortController();readAbort=controller;

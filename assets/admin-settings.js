@@ -238,7 +238,7 @@
   const players=doc.querySelector('#app-admin [data-admin-players]');
   const playerFind=s=>players?.querySelector(s);
   const playerCommand=()=>playersTrialCommand({count:playerFind('[data-admin-players-count]')?.value,seed:playerFind('[data-admin-players-seed]')?.value,suitability:playerFind('[data-admin-players-suitability]')?.value});
-  const permissionCache=doc.defaultView?.faAdminPermissionsCache?.create(doc.defaultView);
+  const permissionCache=doc.defaultView?.fcAdminPermissionsCache?.create(doc.defaultView);
   // UI-only per-tab snapshot. Each privileged Worker endpoint still reauthorizes.
   async function cachedAdminRequest(path,options){
    if(path==='/api/player/permissions'){
@@ -277,8 +277,8 @@
    page.hidden=!allowed;
    page.dataset.adminAccess=allowed?'granted':state.busy?'pending':'denied';
    if(['signedIn','signedOut','forbidden'].includes(state.message)){
-    window.faAdminAccess=allowed;
-    window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}));
+    window.fcAdminAccess=allowed;
+    window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:allowed}));
    }
    const canWrite=state.permissions.includes('admin.access')&&state.permissions.includes('admin.world.write');
    if(players){

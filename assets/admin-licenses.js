@@ -1,7 +1,7 @@
 /* Manual Admin club licenses. No consumer-side authority is inferred from the UI. */
 ((root,factory)=>{
  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
- if(root.document){root.faAdminDropdowns=api.createDropdowns;api.mount(root)}
+ if(root.document){root.fcAdminDropdowns=api.createDropdowns;api.mount(root)}
 })(typeof window==='undefined'?globalThis:window,()=>{
  'use strict';
  const labels={
@@ -134,8 +134,8 @@
   const club=el('[data-licenses-club]'),query=el('[data-licenses-query]'),account=el('[data-licenses-account]');
   const rows=el('[data-licenses-rows]'),history=el('[data-licenses-history]'),message=el('[data-licenses-message]');
   let data=null,working=false,loadCounter=0,searchCounter=0;
-  const announceAccess=allowed=>{win.faAdminAccess=allowed;
-   win.dispatchEvent(new win.CustomEvent('fa:admin-access',{detail:allowed}));};
+  const announceAccess=allowed=>{win.fcAdminAccess=allowed;
+   win.dispatchEvent(new win.CustomEvent('fc:admin-access',{detail:allowed}));};
   const locale=()=>labels[doc.documentElement.lang]||labels.en;
   const l=k=>locale()[k]||labels.en[k]||k;
   const show=(value)=>{message.textContent=value||''};

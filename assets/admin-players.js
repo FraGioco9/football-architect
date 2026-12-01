@@ -135,7 +135,7 @@
   const summary=root.querySelector('[data-admin-players-summary]'),rows=root.querySelector('[data-admin-players-rows]');
   const pagination=root.querySelector('[data-admin-players-page]'),previous=root.querySelector('[data-admin-players-prev]'),next=root.querySelector('[data-admin-players-next]');
   const committed=root.querySelector('[data-admin-players-commit-status]');
-  const permissionCache=win.faAdminPermissionsCache?.create(win);
+  const permissionCache=win.fcAdminPermissionsCache?.create(win);
   const tr=()=>({...(translations[doc.documentElement.lang]||translations.en),...(stageTranslations[doc.documentElement.lang]||stageTranslations.en)});
   // The preview returns only its approved generator *options*, never candidate
   // records, via transient same-tab history state. The full form survives the
@@ -434,8 +434,8 @@
    }
    host.hidden=!(base&&(!isPlayers||writer));
    host.dataset.adminAccess=host.hidden?'denied':'granted';
-   if(notify){win.faAdminAccess=base;
-    win.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}));}
+   if(notify){win.fcAdminAccess=base;
+    win.dispatchEvent(new CustomEvent('fc:admin-access',{detail:base}));}
    update();
   }
   // A confirmed 401 is a guest, unlike a denied Admin permission or a

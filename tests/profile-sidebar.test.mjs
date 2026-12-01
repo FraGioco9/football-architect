@@ -132,5 +132,5 @@ test('Admin first-paint UI hint is separate from API authorization',()=>{
 test('Preview player details publish only verified Admin authorization to the sidebar',()=>{
  const source=readFileSync(new URL('../assets/player-detail.js',import.meta.url),'utf8');
  assert.match(source,/if\(preview&&\(state==='ready'\|\|state==='denied'\)\)/);
- assert.match(source,/window\.dispatchEvent\(new CustomEvent\('fa:admin-access'/);
+ assert.match(source,/window\.dispatchEvent\(new CustomEvent\('fc:admin-access'/);
 });

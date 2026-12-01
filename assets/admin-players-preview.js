@@ -3,7 +3,7 @@
  const compactPlayerName=full=>{const m=/^(\S+)\s+(.+)$/u.exec(String(full||'').trim());return m&&!/^\p{L}\.$/u.test(m[1])?Array.from(m[1])[0]+'. '+m[2]:String(full||'').trim()};
  const host=document.querySelector('#app-admin'),root=host?.querySelector('[data-admin-players-preview-page]');
  if(!root)return;
- const permissionCache=window.faAdminPermissionsCache?.create(window);
+ const permissionCache=window.fcAdminPermissionsCache?.create(window);
  const groups=Object.freeze({
   technical:['passing','technique','dribbling','shooting','crossing','tackling','marking','heading'],
   mental:['vision','positioning','decisions','composure'],
@@ -249,13 +249,13 @@
    if(info?.arcDenomination!=='arc-denomination-v2'||info.draftId!==id||!Array.isArray(info.candidates)||info.candidates.length!==info.summary?.count||!info.options||!['preview','committed'].includes(info.status))
     throw new Error('invalid_draft');
    // Announce access only after the protected draft API has confirmed it.
-   window.faAdminAccess=true;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:true}));
+   window.fcAdminAccess=true;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:true}));
    draft=info;saved=info.status==='committed';
    if(saved)receipt.textContent=info.summary.count+' '+tr().saved+' · '+info.draftId;
    status='ready';feedback.textContent='';
   }catch(e){
    if(e.message==='permission_denied'||/^authorization_(401|403)$/.test(e.message)){
-    window.faAdminAccess=false;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:false}));
+    window.fcAdminAccess=false;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:false}));
    }
    status=e.message==='permission_denied'?'denied':'error';feedback.textContent=tr().error;
   }
