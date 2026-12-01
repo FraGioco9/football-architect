@@ -270,7 +270,7 @@ test('CLUB-ROSTER-01 clicking the already active main tab is inert without a Ros
 test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or completed read',async()=>{
  const js=read('assets/club-page.js');
  const {default:model}=await import('../assets/club-model.js');
- const memory=js.slice(js.indexOf(' const rosterSortMemory=new Map();'),js.indexOf(' const rememberRosterOrder='));
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match,'extract the real Roster request handler');
  const makeController=new Function('selected','fetch','history','location','window','paintRoster','model',
@@ -314,7 +314,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
 test('CLUB-ROSTER-API: empty squads are cached, transient failures can retry and stale reads are fenced',async()=>{
  const js=read('assets/club-page.js');
  const {default:model}=await import('../assets/club-model.js');
- const memory=js.slice(js.indexOf(' const rosterSortMemory=new Map();'),js.indexOf(' const rememberRosterOrder='));
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match);
  const makeController=new Function('selected','fetch','history','location','window','paintRoster','model',
@@ -450,7 +450,7 @@ test('Contracts preserves Info identity and Age tracks at every breakpoint',()=>
 test('Roster subview changes select the snapshot before one scoped render',async()=>{
  const js=read('assets/club-page.js');
  const {default:model}=await import('../assets/club-model.js');
- const memory=js.slice(js.indexOf(' const rosterSortMemory=new Map();'),js.indexOf(' const rememberRosterOrder='));
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match);
  const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info',hash:''};
@@ -530,7 +530,7 @@ test('TABLE-SORT-STATE-02 retains the scope of hidden Stats sorts without changi
 test('TABLE-SORT-STATE-02 cold hidden sort waits for its source and reuses both projections',async()=>{
  const {default:model}=await import('../assets/club-model.js');
  const js=read('assets/club-page.js');
- const memory=js.slice(js.indexOf(' const rosterSortMemory=new Map();'),js.indexOf(' const rememberRosterOrder='));
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  assert.ok(match);
  const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=attributes&group=mental&sort=currentSeasonalSalaryArc&order=desc',hash:''};
@@ -566,7 +566,7 @@ test('TABLE-SORT-STATE-02 cold hidden sort waits for its source and reuses both 
 test('TABLE-SORT-STATE-02 source failures do not expose falsely sorted data and late source reads cannot overwrite another view',async()=>{
  const {default:model}=await import('../assets/club-model.js');
  const js=read('assets/club-page.js');
- const memory=js.slice(js.indexOf(' const rosterSortMemory=new Map();'),js.indexOf(' const rememberRosterOrder='));
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
  const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
  const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info&sort=currentSeasonalSalaryArc&order=desc',hash:''};
  const pending=new Map(),reads=[];
@@ -593,4 +593,41 @@ test('TABLE-SORT-STATE-02 source failures do not expose falsely sorted data and 
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(controller.snapshot(),ready,'offscreen source completion cannot repaint the current projection');
  assert.equal(controller.order(),null);
+});
+
+test('TABLE-SORT-STATE-02 every Attributes transition derives the same order from validated source rows',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ const js=read('assets/club-page.js');
+ assert.doesNotMatch(js,/rememberRosterOrder|rosterSortMemory|rosterOrderKey/);
+ const memory='let rosterOrder=null;const retainedRosterOrder=()=>rosterOrder;';
+ const match=js.match(/  const rosterReads=new Map\(\);[\s\S]*?window\.addEventListener\('pagehide',[^\n]+\);/);
+ const selected={view:'roster',countryId:'IT',clubId:1},location={pathname:'/clubs/it/1/roster',search:'?view=info',hash:''};
+ const reads=[];
+ const players=[1,2,3].map((id,i)=>({id,display_name:'Player '+id,nationality:'ITA',primary_position:'CM',age:[19,31,24][i],attributes:{passing:[21,42,63][i],vision:[13,26,39][i]}}));
+ const metrics=goals=>({appearances:1,starts:1,subAppearances:0,minutes:90,goals,assists:0,cleanSheets:null,yellowCards:0,redCards:0,ratedAppearances:1,averageRating:7,goalsAssistsPer90:goals});
+ const fetch=async url=>{
+  reads.push(url);
+  const stats=url.includes('/stats'),contracts=url.includes('/contracts');
+  const rows=players.map((p,i)=>stats?{id:p.id,display_name:p.display_name,nationality:p.nationality,primary_position:p.primary_position,stats:metrics([5,3,2][i]),competitionStats:{'IT-1':metrics([1,3,2][i])}}:
+   contracts?{id:p.id,display_name:p.display_name,nationality:p.nationality,primary_position:p.primary_position,age:p.age,contract:{expiresSeason:2,currentSeasonalSalaryArc:[300,100,200][i],representation:{kind:'ai',username:null}}}:p);
+  return {ok:true,json:async()=>({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:3,players:rows,...(stats?{season:1,competitions:['IT-1']}:{})})};
+ };
+ const controller=new Function('selected','fetch','history','location','window','paintRoster','model',
+  'let rosterSnapshot={source:"loading"},refreshClubRoster; '+memory+match[0]+'; return {refresh:refreshClubRoster,snapshot:()=>rosterSnapshot,order:retainedRosterOrder};')
+  (selected,fetch,{replaceState(){}},location,{addEventListener(){}},()=>{},model);
+ const ids=()=>[...model.renderRoster('IT-1','en',model.copies.en,controller.snapshot(),location.search,controller.order()).matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1]));
+ for(const [query,expected] of [
+  ['view=info&sort=age&order=desc',[2,3,1]],
+  ['view=info&sort=age&order=asc',[1,3,2]],
+  ['view=stats&competition=domestic&sort=goals&order=desc',[2,3,1]],
+  ['view=contracts&sort=currentSeasonalSalaryArc&order=asc',[2,3,1]]
+ ]){
+  location.search='?'+query;controller.refresh(false);await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(ids(),expected);
+  for(const view of ['technical','mental','physical','goalkeeping']){
+   location.search='?'+model.rosterViewQuery(location.search,view);controller.refresh(false);
+   await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(ids(),expected,query+' -> '+view);
+  }
+ }
+ assert.equal(reads.length,3,'each projection read only once');
 });

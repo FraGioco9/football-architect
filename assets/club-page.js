@@ -3,21 +3,10 @@
  'use strict';
  const model=window.faClubModel,host=document.getElementById('club-page');
  let rosterMenuEvents=null,rosterStatTip=null,rosterStatActive=null;
- // Keep only ordered public IDs, scoped to club and selected sort.
- const rosterSortMemory=new Map();
- const rosterOrderKey=params=>JSON.stringify([selected.countryId+'-'+selected.clubId,params.get('sort'),
-  model.rosterSortDirection(params),params.get('season'),model.rosterSortScope(params)]);
- const retainedRosterOrder=()=>{
-  const params=new URLSearchParams(location.search);
-  return params.get('sort')?rosterSortMemory.get(rosterOrderKey(params))??null:null;
- };
- const rememberRosterOrder=()=>{
-  const params=new URLSearchParams(location.search),key=params.get('sort');
-  const panel=host.querySelector(':scope > .club-roster[aria-busy=false]');
-  if(!panel||!key||!model.rosterSortKeys(model.rosterView(params)).includes(key))return;
-  const ids=[...panel.querySelectorAll('tbody .club-roster-player-link')].map(link=>Number(link.getAttribute('href')?.match(/\/players\/(\d+)$/)?.[1]));
-  if(ids.length&&ids.every(id=>Number.isSafeInteger(id)&&id>0))rosterSortMemory.set(rosterOrderKey(params),ids);
- };
+ // The order is derived exclusively from validated projection data, not DOM
+ // links, labels, or a remembered rank from a previously visible table.
+ let rosterOrder=null;
+ const retainedRosterOrder=()=>rosterOrder;
  let selected=model.route(location.pathname),competitionSnapshot={source:'loading'},historySnapshot={source:'loading'},rosterSnapshot={source:'loading'};
  let refreshClubHistory=()=>{},refreshClubOverview=()=>{},refreshClubRoster=()=>{},fixturesController=null;
  const language=()=>Object.hasOwn(model.copies,document.documentElement.lang)?document.documentElement.lang:'en';
@@ -256,7 +245,6 @@
    const replacement=staging.firstElementChild;
    for(const link of replacement.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
    panel.replaceWith(replacement);
-   rememberRosterOrder();
    const tableWrap=replacement.querySelector('.club-roster-table-scroll');
    if(tableWrap&&Number.isFinite(tableScroll))tableWrap.scrollLeft=tableScroll;
    bindRosterControls(tabScroll);
@@ -328,7 +316,6 @@
    if(Number.isFinite(historyTableScroll)){const tableWrap=host.querySelector('.club-history-table-wrap');if(tableWrap)tableWrap.scrollLeft=historyTableScroll;}
    if(Number.isFinite(rosterTableScroll)){const rosterWrap=host.querySelector('.club-roster-table-scroll');if(rosterWrap)rosterWrap.scrollLeft=rosterTableScroll;}
    bindRosterControls(rosterTabScrollLeft);
-   if(selected.view==='roster')rememberRosterOrder();
    syncHistoryRows();
    const historyAnchor=/^#club-history-season-([1-9][0-9]*)$/.exec(location.hash);
    if(selected.view==='history'&&historyAnchor&&['authoritative','dev'].includes(historySnapshot.source)){
@@ -554,16 +541,18 @@
    if(selected.view!=='roster'||!activeRosterRead)return;
    let next=activeRosterRead.snapshot;
    const query=new URLSearchParams(location.search);
-   if(next.source==='ready'&&next.count>0&&activeRosterSortRead&&retainedRosterOrder()===null){
+   let order=null;
+   if(next.source==='ready'&&next.count>0&&activeRosterSortRead){
     const source=activeRosterSortRead.snapshot;
     if(source.source==='ready'){
-     const ids=model.rosterSortOrderIds(source,query);
-     if(ids!==null)rosterSortMemory.set(rosterOrderKey(query),ids);
-     else next={source:'unavailable',status:0};
+     order=model.rosterSortOrderIds(source,query);
+     if(order===null)next={source:'unavailable',status:0};
     }else next=source;
    }
+   const orderChanged=JSON.stringify(rosterOrder)!==JSON.stringify(order);
+   rosterOrder=order;
    if(next.source==='loading'&&rosterSnapshot.source==='loading')return;
-   const changed=rosterSnapshot!==next;
+   const changed=rosterSnapshot!==next||orderChanged;
    rosterSnapshot=next;canonicalRosterInfo();
    if(redraw&&changed)paintRoster();
   };
@@ -623,7 +612,7 @@
    activeRosterRead=readRosterProjection(clubKey,projection,season);
    rosterCacheClubKey=activeRosterRead.cacheKey;
    const source=query.has('sort')?model.rosterSortProjection(query):null;
-   activeRosterSortRead=source&&retainedRosterOrder()===null?readRosterProjection(clubKey,source,season):null;
+   activeRosterSortRead=source?readRosterProjection(clubKey,source,season):null;
    syncRosterSnapshot(redraw);
   };
   const clearRosterReads=(statsOnly=false)=>{
@@ -631,12 +620,9 @@
     if(statsOnly&&!key.includes('/stats'))continue;
     entry.controller.abort();rosterReads.delete(key);
    }
-   for(const key of rosterSortMemory.keys()){
-    if(!statsOnly||model.rosterSortKeys('stats').slice(3).includes(JSON.parse(key)[1]))rosterSortMemory.delete(key);
-   }
    const hiddenStats=selected.view==='roster'&&model.rosterSortProjection(new URLSearchParams(location.search))==='stats';
    if(!statsOnly||rosterCacheClubKey?.includes('/stats')||hiddenStats){
-    rosterCacheClubKey=null;activeRosterRead=null;activeRosterSortRead=null;
+    rosterCacheClubKey=null;activeRosterRead=null;activeRosterSortRead=null;rosterOrder=null;
    }
   };
   window.addEventListener('pagehide',()=>clearRosterReads());

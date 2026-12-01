@@ -299,11 +299,11 @@
     return value===null?'<td><span title="'+escape(words[13])+'" aria-label="'+escape(words[12])+'">—</span></td>'
      :'<td>'+escape(value)+'</td>';
    };
-   // A hidden sort can come from a different API projection. Preserve the
-   // previous actual ID order and render only the destination records.
+   // Cross-projection ranks come from the validated source rows, never
+   // from a previous table's DOM. Render only the destination records.
    const hiddenSort=sort&&!allowedSort.includes(sort);
    let ordered=sortedRosterPlayers(players,sort||'positions',sort?order:'desc');
-   if(hiddenSort&&Array.isArray(retainedOrder)){
+   if(hiddenSort&&rosterSortProjection(params)&&Array.isArray(retainedOrder)){
     const rank=new Map(retainedOrder.map((id,i)=>[id,i]));
     ordered=sortedRosterPlayers(players,'positions','desc').sort((a,b)=>
      (rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity)||0);

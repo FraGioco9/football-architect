@@ -1340,6 +1340,26 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      assert.deepEqual(await ids(),['/players/1001','/players/1003','/players/1002']);
      assert.equal(await run("new URLSearchParams(location.search).get('sort')"),'currentSeasonalSalaryArc');
      assert.equal(await run("document.querySelectorAll('.club-roster th[aria-sort=descending],.club-roster th[aria-sort=ascending]').length"),0);
+     // Exercise non-default, distinct row orders from Info and Stats as
+     // well as Contracts, including both directions and Attributes groups.
+     await visit('/clubs/it/1/roster?view=info');
+     await wait("document.querySelectorAll('.club-roster[aria-busy=false] .club-roster-player-link').length===3");
+     await run("document.querySelector('[data-club-roster-sort=age]').click()");
+     const ageDesc=['/players/1002','/players/1003','/players/1001'];
+     assert.deepEqual(await ids(),ageDesc);
+     await run("document.querySelector('[data-club-roster-view=attributes]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='42'");
+     assert.deepEqual(await ids(),ageDesc);
+     await run("document.querySelector('[data-club-roster-control=group] button').click();document.querySelector('[data-menu-value=mental]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false] tbody tr td:nth-child(4)')?.textContent==='26'");
+     assert.deepEqual(await ids(),ageDesc);
+     await run("document.querySelector('[data-club-roster-view=info]').click()");
+     await run("document.querySelector('[data-club-roster-sort=age]').click()");
+     const ageAsc=['/players/1001','/players/1003','/players/1002'];
+     assert.deepEqual(await ids(),ageAsc);
+     await run("document.querySelector('[data-club-roster-view=attributes]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='21'");
+     assert.deepEqual(await ids(),ageAsc);
      const readStart=sortedRosterRequests.length;
      await visit('/clubs/it/1/roster?view=info&season=1&sort=goals&order=desc&sortCompetition=domestic');
      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=overview] tbody tr td:nth-child(4)')?.textContent==='31'");
@@ -1356,7 +1376,10 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      await run("history.forward()");
      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=stats] tbody tr td:nth-child(6)')?.textContent==='3'");
      assert.deepEqual(await ids(),domesticIds);
-     assert.equal(sortedRosterRequests.length,readStart+2,'source and destination reads are reused across history');
+     await run("document.querySelector('[data-club-roster-view=attributes]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='42'");
+     assert.deepEqual(await ids(),domesticIds);
+     assert.equal(sortedRosterRequests.length,readStart+2,'source and destination reads are reused across history and Attributes');
     }finally{mockSortedRoster=false;}
     // Before ANY deferred scripts are delivered, clicking subviews must stay in the same document.
     for(const width of [390,1440]){
