@@ -165,7 +165,7 @@ async function loadPaydayWindow(direction){
   if(current!==token)return;
   if(!matchingEconomySnapshots(summary,fresh)||fresh.world.generation!==summary.world.generation||fresh.world.revision!==summary.world.revision)throw staleEconomy();
   if(!periodWindowMatches(fresh,target))throw Error('invalid_period_window');
-  periodData={rewards:fresh.rewards,payroll:fresh.payroll};periodStart=target;periodStatus='';renderPeriods();
+  periodData={rewards:fresh.rewards,payroll:fresh.payroll};periodStart=target===Math.max(1,summary.world.seasonNumber-1)?null:target;periodStatus='';renderPeriods();
  }catch(e){if(current===token){
   if(e.status===401||e.status===403){allowed=false;clear();content.hidden=true;showAccess(e.status!==401,false);setStatus('denied')}
   else if(e.status===409)invalidateEconomySnapshot();
@@ -237,7 +237,7 @@ async function load(){
   if(!periodWindowMatches(fresh,latest))throw Error('invalid_period_window');
   periodData={rewards:fresh.rewards,payroll:fresh.payroll};
   const desired=periodGeneration===fresh.world.generation?periodStart:null;
-  periodStart=latest;periodGeneration=fresh.world.generation;
+  periodStart=null;periodGeneration=fresh.world.generation;
   if(Number.isSafeInteger(desired)&&desired>=1&&desired<=Math.max(1,fresh.world.seasonNumber-1)&&desired!==latest){
    try{
     const earlier=await economyRequest('/api/admin/economy/summary?view=periods&season='+desired);

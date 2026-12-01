@@ -996,14 +996,23 @@ try{
     if(p.startsWith('/api/admin/economy/')){
      financeReads++;if(!finance)return ok(route,{},403);
       assert.equal(new URL(route.request().url()).searchParams.get('denomination'),'cc2');
-     if(p.endsWith('/summary')){const first=Number(new URL(route.request().url()).searchParams.get('season')??Math.max(1,world.seasonNumber-1));paydayRequests.push(first);return ok(route,{ccDenomination:'cc-denomination-v2',world,status:funded?'active':'uninitialized',policyVersion:funded?'fixture':null,transactionCount:funded?1:0,
-      genesis:{status:funded?'funded':'uninitialized',fundedClubs:funded?320:null,plannedCc:funded?'6000000000':null,issuedCc:funded?'6000000000':null,clubCapitalCc:funded?'1200000000':null,plannedFreeReserveCc:funded?'2400000000':null},
-      rewards:{rows:[first,first+1].flatMap(season=>[28,56].map(day=>({season,day,forecastCc:day===28?'676800000':'1723200000',creditedCc:funded?(day===28?'676800000':'1723200000'):null,status:funded?'recorded':'uninitialized'})))},
-      payroll:{rows:[first,first+1].flatMap(season=>[28,56].map(day=>({season,day,earnedCc:funded?'1000000':null,paidCc:funded?'800000':null,outstandingCc:funded?'200000':null,arrearsCc:funded?'200000':null,pendingCc:funded?'0':null,sealedClubs:funded?320:null,completedClubs:funded?320:null,status:funded?'recorded':'uninitialized'})))},
-      accounts:['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>({kind,count:funded?1:0,balanceCc:funded?'123456789012000':null,heldCc:funded?'0':null,availableCc:funded?'123456789012000':null}))});}
-     if(p.endsWith('/reconciliation'))return ok(route,{ccDenomination:'cc-denomination-v2',status:funded?'core_checked':'uninitialized',report:{ok:true},domainStatus:funded?'domain_verified':'unavailable'});
-     if(p.endsWith('/ledger'))return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint:'a'.repeat(64),nextCursor:null,rows:funded?[{occurredAt:1770000000,purpose:'REWARD',debit:'PLATFORM_RESERVE',credit:'CLUB_TREASURY',amountCc:'100000'}]:[]});
-     if(p.endsWith('/clubs'))return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint:'a'.repeat(64),page:1,pages:7,rows:[]});
+     const q=new URL(route.request().url()).searchParams;
+     const checkpoint=String(world.revision).padStart(63,'0')+(funded?'1':'0'),domainCheckpoint='b'.repeat(64);
+     if(p.endsWith('/summary')){
+      const first=Number(q.get('season')??Math.max(1,world.seasonNumber-1));
+      paydayRequests.push(first);
+      const periods={ccDenomination:'cc-denomination-v2',world,checkpoint,domainCheckpoint,
+       rewards:{rows:[first,first+1].flatMap(season=>[28,56].map(day=>({season,day,forecastCc:day===28?'676800000':'1723200000',creditedCc:funded?(day===28?'676800000':'1723200000'):null,status:funded?'recorded':'uninitialized'})))},
+       payroll:{rows:[first,first+1].flatMap(season=>[28,56].map(day=>({season,day,earnedCc:funded?'1000000':null,paidCc:funded?'800000':null,humanPaidCc:funded?'600000':null,aiPaidCc:funded?'200000':null,outstandingCc:funded?'200000':null,arrearsCc:funded?'200000':null,pendingCc:funded?'0':null,sealedClubs:funded?320:null,completedClubs:funded?320:null,status:funded?'recorded':'uninitialized'})))}};
+      if(q.has('season'))assert.equal(q.get('view'),'periods');
+      if(q.get('view')==='periods')return ok(route,periods);
+      return ok(route,{...periods,status:funded?'active':'uninitialized',policyVersion:funded?'fixture':null,transactionCount:funded?1:0,nextPayday:null,
+       genesis:{status:funded?'funded':'uninitialized',fundedClubs:funded?320:null,plannedCc:funded?'6000000000':null,issuedCc:funded?'6000000000':null,clubCapitalCc:funded?'1200000000':null,plannedFreeReserveCc:funded?'2400000000':null},
+       accounts:['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>({kind,count:funded?1:0,balanceCc:funded?(kind==='ISSUANCE_CONTROL'?'-370370367036000':'123456789012000'):null,heldCc:funded?'0':null,availableCc:funded?'123456789012000':null}))});
+     }
+     if(p.endsWith('/reconciliation'))return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint,domainCheckpoint,status:funded?'core_checked':'uninitialized',report:{ok:true,stockCc:funded?'370370367036000':null,accountCount:funded?4:0,invalidTransactions:0,invalidBalances:0,invalidHolds:0},domainStatus:funded?'domain_verified':'unavailable'});
+     if(p.endsWith('/ledger')){assert.equal(q.get('checkpoint'),checkpoint);return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint,nextCursor:null,rows:funded?[{season:2,day:56,occurredAt:1770000000,purpose:'REWARD',debit:'PLATFORM_RESERVE',credit:'CLUB_TREASURY',reversalOf:null,reversedBy:null,amountCc:'100000'}]:[]});}
+     if(p.endsWith('/clubs')){assert.equal(q.get('checkpoint'),checkpoint);return ok(route,{ccDenomination:'cc-denomination-v2',checkpoint,page:1,pages:1,total:0,rows:[]});}
     }
     return ok(route,{},404);
    });
@@ -1037,7 +1046,7 @@ try{
    const inspectionReady=mode=>page.locator('#app-admin[data-admin-access="granted"] [data-admin-inspection="'+mode+'"][aria-busy="false"]');
    await Promise.all([page.waitForURL('**/admin/economy'),page.locator('[data-admin-card="economy"]').click()]);
    await inspectionReady('economy').waitFor({state:'visible'});
-   const reserve=page.locator('[data-inspection-value="reserve"]');
+   const reserve=page.locator('[data-inspection-value="reserveBalance"]');
    assert.equal(await page.locator('#inspection-panel-overview .app-competition-stat-card').count(),4);
    assert.equal(await page.locator('[data-inspection-tab="overview"].is-active').count(),1);
    await page.locator('[data-inspection-tab="rewards"]').click();
@@ -1057,7 +1066,7 @@ try{
    assert.equal(await reserve.textContent(),'—');
    const geometry=()=>page.locator('#inspection-panel-overview .inspection-metric').evaluateAll(nodes=>nodes.map(n=>({w:Math.round(n.getBoundingClientRect().width),h:Math.round(n.getBoundingClientRect().height)})));
    const empty=await geometry();assert.equal(empty.length,4,'Overview must contain all four metrics');
-   funded=true;await page.locator('[data-inspection-refresh]').click();await inspectionReady('economy').waitFor({state:'visible'});
+   const initialWorld=world;funded=true;world={...world,seasonNumber:2,day:56,phase:'active',revision:1};await page.locator('[data-inspection-refresh]').click();await inspectionReady('economy').waitFor({state:'visible'});
    assert.equal((await reserve.textContent()).replace(/\D/g,''),'123456789012000','Populated reserve must be rendered before geometry comparison');
    assert.deepEqual(await geometry(),empty,'Economy cards must not resize when populated');
    assert.match(await page.locator('[data-inspection-value="fundedClubs"]').textContent(),/320 \/ 320/);
@@ -1066,11 +1075,13 @@ try{
    await page.locator('[data-inspection-tab="payroll"]').click();
    assert.match(await page.locator('[data-inspection-value="payroll-2-56-arrearsCc"]').textContent(),/200,000 \$CC/);
    assert.match(await page.locator('[data-inspection-value="payroll-2-56-pendingCc"]').textContent(),/0 \$CC/);
+   assert.match(await page.locator('[data-inspection-value="payroll-2-56-humanPaidCc"]').textContent(),/600,000 \$CC/);
+   assert.match(await page.locator('[data-inspection-value="payroll-2-56-aiPaidCc"]').textContent(),/200,000 \$CC/);
    assert.ok(await page.locator('.inspection-rehearsal-payroll').evaluate(n=>n.scrollWidth>=n.clientWidth&&n.getBoundingClientRect().right<=document.documentElement.clientWidth+1),'Payroll scroll remains inside viewport');
    await page.locator('[data-inspection-tab="overview"]').click();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    // Synthetic future season read controls: fixed four slots, one request per window.
-   const initialWorld=world;world={...world,seasonNumber:50,day:28,phase:'active',revision:99};
+   world={...world,seasonNumber:50,day:28,phase:'active',revision:99};
    await page.locator('[data-inspection-refresh]').click();await inspectionReady('economy').waitFor({state:'visible'});
    await page.locator('[data-inspection-tab="rewards"]').click();
    const rewardRows=page.locator('.inspection-rehearsal-rewards tbody tr');
@@ -1081,6 +1092,9 @@ try{
    const nRequests=paydayRequests.length;
    await pager.locator('button').first().click();await inspectionReady('economy').waitFor({state:'visible'});
    assert.deepEqual(await rewardSeasons(),['47','47','48','48']);assert.deepEqual(paydayRequests.slice(nRequests),[47]);
+   assert.equal((await reserve.textContent()).replace(/\D/g,''),'123456789012000','Period-only response must not replace the summary');
+   await page.locator('[data-inspection-refresh]').click();await inspectionReady('economy').waitFor({state:'visible'});
+   assert.deepEqual(await rewardSeasons(),['47','47','48','48'],'Historical selection survives refresh');
    await page.locator('[data-inspection-tab="payroll"]').click();
    assert.deepEqual(await page.locator('.inspection-rehearsal-payroll tbody tr td:first-child').allTextContents(),['47','47','48','48']);
    await page.locator('#inspection-panel-payroll .inspection-pagination button').last().click();await inspectionReady('economy').waitFor({state:'visible'});
@@ -1089,7 +1103,7 @@ try{
    world=initialWorld;
    finance=false;await page.locator('[data-inspection-refresh]').click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
    assert.equal(await page.locator('#app-admin').isVisible(),false);
-   assert.equal(await page.locator('[data-inspection-value="reserve"]').textContent(),'—');
+   assert.equal(await page.locator('[data-inspection-value="reserveBalance"]').textContent(),'—');
    await page.goto('http://app.localhost:2000/admin/reset');await inspectionReady('reset').waitFor({state:'visible'});
    const scopes=page.locator('[data-inspection-scope]');assert.equal(await scopes.count(),4);assert.equal(await page.locator('[data-inspection-scope]:checked').count(),0);
    // The shell, not window, scrolls when Playwright brings the preview controls
