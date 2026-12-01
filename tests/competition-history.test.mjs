@@ -316,7 +316,7 @@ test('Stats and History use a shared card with uniform bold labels and empty mes
  assert.match(css,/\.app-competition-stat-card\{[^}]*display:grid;grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) auto/);
  assert.match(css,/\.app-competition-stat-label\{[^}]*font-size:\.875rem;font-weight:700/);
  assert.match(css,/\.app-competition-stat-label\{[^}]*font-weight:700/);
- assert.match(css,/\.app-competition-stat-card>\.app-competition-empty,\.app-competition-stat-card>\.fa-dev-stats-empty\{/);
+ assert.match(css,/\.app-competition-stat-card>\.app-competition-empty,\.app-competition-stat-card>\.fc-dev-stats-empty\{/);
  assert.match(css,/\.app-competition-stat-card\{--fa-record-heading:42px;[^}]*padding:10px 12px/);
  assert.match(css,/\.app-history-record-group \.app-competition-stat-card\{box-sizing:border-box;height:180px;min-height:180px/);
  assert.doesNotMatch(css,/\.app-history-record-group \.app-competition-stat-card\{--fa-record-heading:/);
@@ -324,17 +324,17 @@ test('Stats and History use a shared card with uniform bold labels and empty mes
  assert.match(css,/@media\(max-width:650px\)\{[\s\S]*--fa-record-heading:56px/);
  assert.match(css,/\.app-history-player-card\[data-history-filled="true"\]\{[^}]*min-height:160px/);
  assert.doesNotMatch(css,/\.app-history-player-card\{[^}]*overflow:hidden/);
- assert.doesNotMatch(css,/\.fa-dev-stats-leader-card\{[^}]*height:/);
+ assert.doesNotMatch(css,/\.fc-dev-stats-leader-card\{[^}]*height:/);
 });
 test('Stats and History align label slots while their filled cards grow',()=>{
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  const dev=css;
  assert.match(css,/\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) minmax\(0,1fr\);height:auto;min-height:108px;max-height:none/);
  assert.match(css,/\.app-competition-stat-card--fluid\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) auto;[^}]*height:auto;min-height:108px;max-height:none/);
- assert.match(dev,/\.fa-dev-stats-card\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\)/);
- assert.match(dev,/\.fa-dev-stats-leader-card\{[^}]*padding:10px 12px/);
- assert.doesNotMatch(dev,/\.fa-dev-stats-leader-title\{/);
- assert.doesNotMatch(dev,/\.fa-dev-stats-card span\.app-competition-stat-label\{/);
+ assert.match(dev,/\.fc-dev-stats-card\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\)/);
+ assert.match(dev,/\.fc-dev-stats-leader-card\{[^}]*padding:10px 12px/);
+ assert.doesNotMatch(dev,/\.fc-dev-stats-leader-title\{/);
+ assert.doesNotMatch(dev,/\.fc-dev-stats-card span\.app-competition-stat-label\{/);
  assert.match(css,/\.app-competition-stat-card>\.app-competition-stat-label\{align-self:start;justify-self:stretch\}/);
 });
 test('History improved layout preserves archive navigation, confirmed records and single empty statuses',()=>{
@@ -366,13 +366,13 @@ test('History improved layout preserves archive navigation, confirmed records an
 });
 test('Stats Teams rows align rank, crest, wrapping name and numeric value without fixed card height',()=>{
  const source=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(source,/\.fa-dev-stats-top li\{[^}]*grid-template-columns:24px minmax\(0,1fr\) minmax\(3\.5ch,auto\)/);
- assert.match(source,/\.fa-dev-stats-top li>strong\{[^}]*justify-self:end;[^}]*text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums/);
- assert.match(source,/\.fa-dev-stats-top \.fa-dev-stats-team-name\{[^}]*white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere/);
- assert.match(source,/\.fa-dev-stats-top \.app-world-club-identity\{[^}]*align-items:center;min-width:0/);
- assert.match(source,/\.fa-dev-stats-top \.app-world-club-crest-placeholder\{flex-shrink:0\}/);
- assert.doesNotMatch(source,/\.fa-dev-stats-top \.app-world-club-identity>span:last-child\{overflow:hidden/);
- assert.doesNotMatch(source,/\.fa-dev-stats-top\{[^}]*overflow-y:auto/);
+ assert.match(source,/\.fc-dev-stats-top li\{[^}]*grid-template-columns:24px minmax\(0,1fr\) minmax\(3\.5ch,auto\)/);
+ assert.match(source,/\.fc-dev-stats-top li>strong\{[^}]*justify-self:end;[^}]*text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums/);
+ assert.match(source,/\.fc-dev-stats-top \.fc-dev-stats-team-name\{[^}]*white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere/);
+ assert.match(source,/\.fc-dev-stats-top \.app-world-club-identity\{[^}]*align-items:center;min-width:0/);
+ assert.match(source,/\.fc-dev-stats-top \.app-world-club-crest-placeholder\{flex-shrink:0\}/);
+ assert.doesNotMatch(source,/\.fc-dev-stats-top \.app-world-club-identity>span:last-child\{overflow:hidden/);
+ assert.doesNotMatch(source,/\.fc-dev-stats-top\{[^}]*overflow-y:auto/);
 });
 test('DEV Stats labels and messages use the five-language app dictionary',()=>{
  const app=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');

@@ -47,12 +47,12 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    timing.sample('isolated-fixture-ready',timing.now()-phaseStart);
    phaseStart=timing.now();
    const cardSizes=async selector=>page.locator(selector).evaluateAll(nodes=>nodes.map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})));
-   await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
-   const overviewFilled=await cardSizes('#fa-dev-stats .fa-dev-stats-card');
-   assert.deepEqual(await page.locator('#fa-dev-stats .fa-dev-stats-card strong').allTextContents(),
+   await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
+   const overviewFilled=await cardSizes('#fc-dev-stats .fc-dev-stats-card');
+   assert.deepEqual(await page.locator('#fc-dev-stats .fc-dev-stats-card strong').allTextContents(),
     ['8','16',width===390?'2,00':'2.00'],'Overview formats its three values in the selected language');
    const overviewShell=await page.evaluate(()=>{
-    const live=document.getElementById('fa-dev-stats');
+    const live=document.getElementById('fc-dev-stats');
     const shell=document.createElement('div');
     shell.className='app-competition-view-skeleton';
     shell.style.cssText='display:block;position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:'+live.getBoundingClientRect().width+'px';
@@ -60,11 +60,11 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
     live.parentElement.append(shell);
     try{
      const bounds=n=>({width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height});
-     const slots=host=>[...host.querySelectorAll('.fa-dev-stats-card')].map(card=>{
+     const slots=host=>[...host.querySelectorAll('.fc-dev-stats-card')].map(card=>{
       const r=card.getBoundingClientRect(),value=card.querySelector('.app-competition-stat-value').getBoundingClientRect();
       return {height:value.height,offset:value.top-r.top};
      });
-     return {cards:[...shell.querySelectorAll('.fa-dev-stats-card')].map(bounds),
+     return {cards:[...shell.querySelectorAll('.fc-dev-stats-card')].map(bounds),
       skeletonSlots:slots(shell),liveSlots:slots(live)};
     }finally{shell.remove()}
    });
@@ -72,23 +72,23 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    assert.deepEqual(overviewShell.skeletonSlots,overviewShell.liveSlots,'Overview number slots align with the skeletons');
    assert.ok(overviewShell.liveSlots.every(slot=>slot.height===50),'every Overview value has one 50px track');
    await page.evaluate(()=>{document.documentElement.lang='de'});
-   await page.waitForFunction(()=>document.querySelector('#fa-dev-stats .fa-dev-stats-card:nth-child(3) strong')?.textContent==='2,00');
+   await page.waitForFunction(()=>document.querySelector('#fc-dev-stats .fc-dev-stats-card:nth-child(3) strong')?.textContent==='2,00');
    await page.evaluate(lang=>{document.documentElement.lang=lang},width===390?'it':'en');
-   await page.waitForFunction(expected=>document.querySelector('#fa-dev-stats .fa-dev-stats-card:nth-child(3) strong')?.textContent===expected,width===390?'2,00':'2.00');
+   await page.waitForFunction(expected=>document.querySelector('#fc-dev-stats .fc-dev-stats-card:nth-child(3) strong')?.textContent===expected,width===390?'2,00':'2.00');
    timing.sample('overview-layout-and-locale',timing.now()-phaseStart);
    phaseStart=timing.now();
-   await page.locator('#fa-dev-stats [data-stats-view="teams"]').click();
-   const teamsFilled=await cardSizes('#fa-dev-stats .fa-dev-stats-team-card');
-   await page.locator('#fa-dev-stats [data-stats-view="players"]').click();
-   const cards=page.locator('#fa-dev-stats .fa-dev-stats-leader-card');
+   await page.locator('#fc-dev-stats [data-stats-view="teams"]').click();
+   const teamsFilled=await cardSizes('#fc-dev-stats .fc-dev-stats-team-card');
+   await page.locator('#fc-dev-stats [data-stats-view="players"]').click();
+   const cards=page.locator('#fc-dev-stats .fc-dev-stats-leader-card');
    const goals=cards.filter({has:page.locator('[data-app-i18n="statsDevGoals"]')});
    assert.equal(await cards.count(),8);
    assert.deepEqual(await cards.locator('h4').evaluateAll(nodes=>nodes.map(n=>n.dataset.appI18n)),['statsDevAverageRating','statsDevMvpAwards','statsDevGoals','statsDevAssists','statsDevGoalsAssists90','statsDevCleanSheets','statsDevStartsSubstitutes','statsDevMinutes']);
    assert.equal(await goals.locator('li strong').first().textContent(),'2');
    assert.equal(await goals.locator('li strong').nth(1).textContent(),'1');
-   assert.equal(await cards.filter({has:page.locator('[data-app-i18n="statsDevAssists"]')}).locator('.fa-dev-stats-empty').textContent(),width===390?'Nessun giocatore':'No players');
-   assert.equal(await goals.locator('li .fa-dev-stats-team-name[href="/players/2"]').count(),1);
-   assert.equal(await goals.locator('a.fa-dev-stats-club-link[href="/clubs/it/1/overview"]').first().textContent(),'QA Club 1');
+   assert.equal(await cards.filter({has:page.locator('[data-app-i18n="statsDevAssists"]')}).locator('.fc-dev-stats-empty').textContent(),width===390?'Nessun giocatore':'No players');
+   assert.equal(await goals.locator('li .fc-dev-stats-team-name[href="/players/2"]').count(),1);
+   assert.equal(await goals.locator('a.fc-dev-stats-club-link[href="/clubs/it/1/overview"]').first().textContent(),'QA Club 1');
    const before=await goals.boundingBox();
    const filledSizes=await cards.evaluateAll(nodes=>nodes.map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})));
    assert.ok(filledSizes.every(size=>size.height===filledSizes[0].height),'all nine player cards reserve equal height');
@@ -96,36 +96,36 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    // Off-screen first-paint oracle: all pending player cards/rows must occupy
    // the same slots as the hydrated presentation at this viewport.
    const loadingGeometry=await page.evaluate(()=>{
-    const live=document.getElementById('fa-dev-stats');
+    const live=document.getElementById('fc-dev-stats');
     const shell=document.createElement('div');
     shell.className='app-competition-view-skeleton';
     shell.style.cssText='display:block;position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:'+live.getBoundingClientRect().width+'px';
     shell.innerHTML=window.fcCompetitionStats.renderSkeleton('players');
     live.parentElement.append(shell);
     try{
-     const pending=[...shell.querySelectorAll('.fa-dev-stats-leader-card')];
-     const actual=[...live.querySelectorAll('.fa-dev-stats-leader-card')];
-     const rows=[...shell.querySelectorAll('.fa-dev-stats-top li')];
+     const pending=[...shell.querySelectorAll('.fc-dev-stats-leader-card')];
+     const actual=[...live.querySelectorAll('.fc-dev-stats-leader-card')];
+     const rows=[...shell.querySelectorAll('.fc-dev-stats-top li')];
      const bounds=node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height});
      const sample=rows[0];
      const portrait=sample.querySelector('.app-view-skeleton-crest-slot');
-     const bars=[...sample.querySelectorAll('.fa-dev-stats-player-label .app-skeleton-bar')];
+     const bars=[...sample.querySelectorAll('.fc-dev-stats-player-label .app-skeleton-bar')];
      return {cards:pending.map(bounds),liveCards:actual.map(bounds),
       rows:rows.every(row=>Math.abs(bounds(row).height-bounds(sample).height)<.1),
       rowHeight:bounds(sample).height,portrait:bounds(portrait),
       nameWidth:bounds(bars[0]).width,clubWidth:bounds(bars[1]).width,
-      clubWidths:rows.map(row=>bounds(row.querySelector('.fa-dev-stats-club-link>.app-skeleton-bar')).width),
+      clubWidths:rows.map(row=>bounds(row.querySelector('.fc-dev-stats-club-link>.app-skeleton-bar')).width),
       teamClubWidths:(()=>{
        const teamShell=document.createElement('div');
        teamShell.className='app-competition-view-skeleton';
        teamShell.style.cssText=shell.style.cssText;
        teamShell.innerHTML=window.fcCompetitionStats.renderSkeleton('teams');
        live.parentElement.append(teamShell);
-       try{return [...teamShell.querySelectorAll('.fa-dev-stats-team-card .fa-dev-stats-team-name>.app-skeleton-bar')].map(node=>bounds(node).width)}
+       try{return [...teamShell.querySelectorAll('.fc-dev-stats-team-card .fc-dev-stats-team-name>.app-skeleton-bar')].map(node=>bounds(node).width)}
        finally{teamShell.remove()}
       })(),
       valueWidths:pending.map(card=>bounds(card.querySelector('li>strong>.app-skeleton-bar')).width),
-      noTooltip:!live.querySelector('.fa-dev-stats-player-label [title]')};
+      noTooltip:!live.querySelector('.fc-dev-stats-player-label [title]')};
     }finally{shell.remove()}
    });
    assert.deepEqual(loadingGeometry.cards,filledSizes,'first-paint player cards must match their hydrated dimensions');
@@ -149,11 +149,11 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    assert.equal(loadingGeometry.noTooltip,true,'no native hover tooltip on player names or clubs');
    timing.sample('team-player-skeleton-and-leaders',timing.now()-phaseStart);
    phaseStart=timing.now();
-   const expand=goals.locator('.fa-dev-stats-expand');await expand.click();
+   const expand=goals.locator('.fc-dev-stats-expand');await expand.click();
    const dialog=page.locator('dialog[open]');
    assert.equal(await dialog.locator('li').count(),8);
-   assert.equal(await dialog.locator('.fa-dev-stats-team-name[href="/players/1"]').textContent(),'#1');
-   assert.equal(await dialog.locator('a.fa-dev-stats-club-link[href="/clubs/it/1/overview"]').count(),8,'Show all links each player to their recorded club');
+   assert.equal(await dialog.locator('.fc-dev-stats-team-name[href="/players/1"]').textContent(),'#1');
+   assert.equal(await dialog.locator('a.fc-dev-stats-club-link[href="/clubs/it/1/overview"]').count(),8,'Show all links each player to their recorded club');
    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
    timing.sample('expand-dialog-and-keyboard-close',timing.now()-phaseStart);
    phaseStart=timing.now();
@@ -161,31 +161,31 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
     await page.evaluate(mode=>window.__stats643Supply(mode),mode);
     assert.equal(await cards.count(),8);
     if(mode==='mixed'){
-     await goals.locator('.fa-dev-stats-expand').click();
+     await goals.locator('.fc-dev-stats-expand').click();
      assert.equal(await page.locator('dialog[open] li').count(),8);
      await page.keyboard.press('Escape');
     }else if(mode==='fallback'||mode==='no-games'){
      assert.equal(await cards.locator('li').count(),0);
-     assert.equal(await goals.locator('.fa-dev-stats-empty').textContent(),width===390?'Nessun giocatore':'No players');
+     assert.equal(await goals.locator('.fc-dev-stats-empty').textContent(),width===390?'Nessun giocatore':'No players');
      const emptySizes=await cards.evaluateAll(nodes=>nodes.map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})));
      assert.deepEqual(emptySizes,filledSizes,'every card must keep exactly the same dimensions without players');
      assert.equal((await goals.boundingBox()).height,before.height,'empty leaderboard keeps its populated height');
      if(mode==='no-games'){
-      await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
-      assert.deepEqual(await cardSizes('#fa-dev-stats .fa-dev-stats-card'),overviewFilled,'Overview box dimensions must match with and without data');
-      await page.locator('#fa-dev-stats [data-stats-view="teams"]').click();
-      assert.deepEqual(await cardSizes('#fa-dev-stats .fa-dev-stats-team-card'),teamsFilled,'Teams box dimensions must match with and without data');
-      await page.locator('#fa-dev-stats [data-stats-view="players"]').click();
+      await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
+      assert.deepEqual(await cardSizes('#fc-dev-stats .fc-dev-stats-card'),overviewFilled,'Overview box dimensions must match with and without data');
+      await page.locator('#fc-dev-stats [data-stats-view="teams"]').click();
+      assert.deepEqual(await cardSizes('#fc-dev-stats .fc-dev-stats-team-card'),teamsFilled,'Teams box dimensions must match with and without data');
+      await page.locator('#fc-dev-stats [data-stats-view="players"]').click();
      }
     }
     else {
-     assert.equal(await cards.locator('.fa-dev-stats-team-name[href="/players/58"]').count(),5);
+     assert.equal(await cards.locator('.fc-dev-stats-team-name[href="/players/58"]').count(),5);
      const portrait=goals.locator('.fa-dev-stats-player-portrait');
      await portrait.locator('img').waitFor({state:'visible'});
      const crop=await portrait.evaluate(el=>({radius:getComputedStyle(el).borderRadius,overflow:getComputedStyle(el).overflow,width:el.clientWidth,height:el.clientHeight,imageWidth:el.querySelector('img').getBoundingClientRect().width,state:el.dataset.portraitState}));
      assert.equal(await portrait.evaluate(el=>el.tagName),'SPAN');
      assert.equal(await goals.locator('li a').count(),2,'player name and club name have independent links');
-     assert.equal(await goals.locator('li a.fa-dev-stats-club-link[href="/clubs/it/1/overview"]').count(),1);
+     assert.equal(await goals.locator('li a.fc-dev-stats-club-link[href="/clubs/it/1/overview"]').count(),1);
      assert.equal(crop.radius,'50%');assert.equal(crop.overflow,'hidden');assert.equal(crop.width,crop.height);assert.equal(crop.state,'ready');assert.ok(crop.imageWidth>crop.width*2.7);
      mkdirSync('int24-browser-artifacts',{recursive:true});
      await page.screenshot({path:`int24-browser-artifacts/stats-643-face-${engine}-${id}-${width}.png`,fullPage:true});

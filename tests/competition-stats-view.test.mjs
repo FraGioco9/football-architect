@@ -62,12 +62,12 @@ test('STATS-PUBLIC: domestic and both cup contexts expose 3/7/9 empty cards with
  for(const id of ['IT-1','int-1','int-2']){
   const r=fixture();assert.equal(typeof r.api?.mount,'function');
   r.api.mount(r.panel,context(id));
-  assert.equal(buttons(r).length,3);assert.equal(byClass(r,'fa-dev-stats-card').length,3);
+  assert.equal(buttons(r).length,3);assert.equal(byClass(r,'fc-dev-stats-card').length,3);
   assert.equal(byClass(r,'app-competition-stat-value').length,0);
-  buttons(r)[1].emit('click');assert.equal(byClass(r,'fa-dev-stats-team-card').length,7);
-  assert.equal(byClass(r,'fa-dev-stats-top').length,0);
-  buttons(r)[2].emit('click');assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
-  assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
+  buttons(r)[1].emit('click');assert.equal(byClass(r,'fc-dev-stats-team-card').length,7);
+  assert.equal(byClass(r,'fc-dev-stats-top').length,0);
+  buttons(r)[2].emit('click');assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
+  assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
  }
 });
 test('QA-11: loading-shell Stats selection survives hydration and season changes across competitions',()=>{
@@ -75,18 +75,18 @@ test('QA-11: loading-shell Stats selection survives hydration and season changes
   const r=fixture();r.panel.dataset.faStatsSelectedView='players';
   const mounted=r.api.mount(r.panel,context(id));
   assert.equal(r.panel.dataset.faStatsSelectedView,'players');
-  assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
+  assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
   r.panel.emit('fc:stats-shell-selection',{detail:'teams'});
   assert.equal(r.panel.dataset.faStatsSelectedView,'teams');
-  assert.equal(byClass(r,'fa-dev-stats-team-card').length,7);
+  assert.equal(byClass(r,'fc-dev-stats-team-card').length,7);
   const ready=supplied(id,id==='IT-1'?16:24);ready.revision=2;mounted.update(ready);
   assert.equal(r.panel.dataset.faStatsSelectedView,'teams');
-  assert.equal(byClass(r,'fa-dev-stats-top').length,7);
+  assert.equal(byClass(r,'fc-dev-stats-top').length,7);
   r.panel.emit('fc:stats-shell-selection',{detail:'players'});
-  assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
+  assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
   mounted.update({...ready,revision:3,selectedSeason:2,seasonData:null});
   assert.equal(r.panel.dataset.faStatsSelectedView,'players');
-  assert.equal(byClass(r,'fa-dev-stats-top').length,0);
+  assert.equal(byClass(r,'fc-dev-stats-top').length,0);
  }
 });
 test('QA-11: Teams and Players loading crests match the Standings circular skeleton, not the missing-logo shield',()=>{
@@ -108,19 +108,19 @@ test('QA-11: Stats skeleton cards reserve Show all size before hydration in dome
  const r=fixture();
  for(const [view,count] of [['teams',7],['players',8]]){
   const markup=r.api.renderSkeleton(view);
-  assert.equal((markup.match(/class="fa-dev-stats-expand app-view-skeleton-stats-expand"/g)||[]).length,count,view+' reserves one footer per card');
+  assert.equal((markup.match(/class="fc-dev-stats-expand app-view-skeleton-stats-expand"/g)||[]).length,count,view+' reserves one footer per card');
   assert.equal((markup.match(/class="app-view-skeleton-stats-expand-label" data-app-i18n="statsDevShowAll">Show all<\/span>/g)||[]).length,count,view+' reserves translated button text metrics');
   for(const d of definitions){
    const page=readFileSync(new URL('../competitions/'+d.slug+'/index.html',import.meta.url),'utf8');
    const template=page.match(new RegExp('<template data-competition-skeleton="stats-'+view+'">([\\s\\S]*?)<\\/template>'))?.[1];
    assert.ok(template,d.slug+' includes '+view+' template');
-   assert.equal((template.match(/class="fa-dev-stats-expand app-view-skeleton-stats-expand"/g)||[]).length,count,d.slug+' '+view+' footer count');
+   assert.equal((template.match(/class="fc-dev-stats-expand app-view-skeleton-stats-expand"/g)||[]).length,count,d.slug+' '+view+' footer count');
   }
  }
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  assert.match(css,/\.app-competition-view-skeleton \.app-view-skeleton-stats-expand-label\{visibility:hidden\}/);
  assert.match(css,/\.app-competition-view-skeleton \.app-view-skeleton-stats-expand>\.app-skeleton-bar\{[^}]*position:absolute;/);
- assert.match(css,/\.fa-dev-stats-expand\{[^}]*margin:10px auto 0;padding:5px 9px/);
+ assert.match(css,/\.fc-dev-stats-expand\{[^}]*margin:10px auto 0;padding:5px 9px/);
 });
 
 test('STATS-OVERVIEW: three metrics keep localized numeric formats and stable empty/skeleton tracks',()=>{
@@ -136,14 +136,14 @@ test('STATS-OVERVIEW: three metrics keep localized numeric formats and stable em
  mounted.update({...c,revision:3});
  assert.deepEqual(numbers(),['12.345','30.987','2,51'],'German separators follow document language');
  const empty={...c,revision:4,seasonData:null};mounted.update(empty);
- assert.equal(byClass(r,'fa-dev-stats-card').length,3);
- assert.equal(byClass(r,'fa-dev-stats-empty').length,3);
+ assert.equal(byClass(r,'fc-dev-stats-card').length,3);
+ assert.equal(byClass(r,'fc-dev-stats-empty').length,3);
  assert.equal(byClass(r,'app-competition-stat-value').length,0,'unknown values are never formatted as zero');
  const markup=r.api.renderSkeleton('overview');
  assert.equal((markup.match(/class="app-competition-stat-value"/g)||[]).length,3);
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.fa-dev-stats-card \.app-competition-stat-value\{[^}]*align-items:center[^}]*height:50px;min-height:0/);
- assert.match(css,/\.fa-dev-stats-grid \.fa-dev-stats-card>\.fa-dev-stats-empty\{[^}]*height:50px;min-height:0;box-sizing:border-box/);
+ assert.match(css,/\.fc-dev-stats-card \.app-competition-stat-value\{[^}]*align-items:center[^}]*height:50px;min-height:0/);
+ assert.match(css,/\.fc-dev-stats-grid \.fc-dev-stats-card>\.fc-dev-stats-empty\{[^}]*height:50px;min-height:0;box-sizing:border-box/);
 });
 
 test('STATS-SUPPLIED: averages retain two decimals and Show all uses actual 16/24 identities and tied ranks',()=>{
@@ -152,14 +152,14 @@ test('STATS-SUPPLIED: averages retain two decimals and Show all uses actual 16/2
   c.seasonData.statistics.teams.forEach(team=>team.gf=5);
   r.api.mount(r.panel,c);
   assert.equal(byClass(r,'app-competition-stat-value')[2].textContent,'3.00');
-  buttons(r)[1].emit('click');assert.equal(byClass(r,'fa-dev-stats-expand').length,7);
-  const open=byClass(r,'fa-dev-stats-expand')[0];open.focus();open.emit('click');
+  buttons(r)[1].emit('click');assert.equal(byClass(r,'fc-dev-stats-expand').length,7);
+  const open=byClass(r,'fc-dev-stats-expand')[0];open.focus();open.emit('click');
   const dialog=byClass(r,'fc-dev-stats-dialog')[0];assert.equal(dialog.open,true);
   assert.equal(dialog.getAttribute('aria-labelledby'),'fc-dev-stats-dialog-title');
   assert.equal(walk(dialog).find(n=>n.id===dialog.getAttribute('aria-labelledby'))?.tagName,'h3');
   assert.equal(byClass(r,'fc-dev-stats-dialog-close').length,1);
   assert.equal(walk(dialog).filter(n=>n.tagName==='li').length,count);
-  const ranks=walk(dialog).filter(n=>n.className==='fa-dev-stats-rank').map(n=>Number(n.textContent));
+  const ranks=walk(dialog).filter(n=>n.className==='fc-dev-stats-rank').map(n=>Number(n.textContent));
   assert.deepEqual(ranks.slice(0,3),[1,2,3],'recorded GD breaks equal-goals ties');
   const crests=walk(dialog).filter(n=>n.dataset.clubCrest).map(n=>n.dataset.clubCrest);
   assert.equal(new Set(crests).size,count);if(count===24){assert.ok(crests.includes('IT-1'));assert.ok(crests.includes('ENG-1'))}
@@ -170,11 +170,11 @@ test('STATS-SUPPLIED: averages retain two decimals and Show all uses actual 16/2
 test('STATS-LIFECYCLE: mount is idempotent, keyboard changes subviews, revisions reject stale data, updates close old dialogs',()=>{
  const r=fixture();assert.equal(typeof r.api?.mount,'function');const c=supplied('int-1',24);
  const mounted=r.api.mount(r.panel,c);assert.equal(r.api.mount(r.panel,c),mounted);assert.equal(buttons(r).length,3);
- buttons(r)[0].emit('keydown',{key:'ArrowRight'});assert.equal(byClass(r,'fa-dev-stats-team-card').length,7);assert.equal(r.document.activeElement,buttons(r)[1]);
- byClass(r,'fa-dev-stats-expand')[0].emit('click');assert.equal(byClass(r,'fc-dev-stats-dialog').length,1);
+ buttons(r)[0].emit('keydown',{key:'ArrowRight'});assert.equal(byClass(r,'fc-dev-stats-team-card').length,7);assert.equal(r.document.activeElement,buttons(r)[1]);
+ byClass(r,'fc-dev-stats-expand')[0].emit('click');assert.equal(byClass(r,'fc-dev-stats-dialog').length,1);
  const empty={...c,revision:3,selectedSeason:2,seasonData:null};mounted.update(empty);
- assert.equal(byClass(r,'fc-dev-stats-dialog').length,0);assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
- mounted.update({...c,revision:2});assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
+ assert.equal(byClass(r,'fc-dev-stats-dialog').length,0);assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
+ mounted.update({...c,revision:2});assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
  mounted.destroy();assert.equal(r.panel.children.length,0);
 });
 test('STATS-VALIDATION: escaped names and malformed or foreign team records never manufacture rankings',()=>{
@@ -184,23 +184,23 @@ test('STATS-VALIDATION: escaped names and malformed or foreign team records neve
  assert.equal(r.nodes().filter(n=>n.tagName==='img').length,0);assert.ok(contents(r.panel).includes('<img onerror=x>'));
  let revision=2;
  for(const change of [c=>c.seasonData.statistics.teams[0].clubKey='IT-99',c=>c.seasonData.statistics.teams[0].ppg=NaN,c=>c.seasonData.statistics.teams[1].clubKey=c.seasonData.statistics.teams[0].clubKey]){
-  const invalid=supplied('int-1',24);invalid.revision=revision++;change(invalid);mounted.update(invalid);assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
+  const invalid=supplied('int-1',24);invalid.revision=revision++;change(invalid);mounted.update(invalid);assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
  }
 });
 test('STATS-FIRST-PAINT: all 18 generated routes contain the full empty Overview interface',()=>{
  for(const d of definitions){
   const html=readFileSync(new URL('../competitions/'+d.slug+'/index.html',import.meta.url),'utf8');
   const panel=html.split('id="competition-panel-stats"')[1].split('id="competition-panel-history"')[0];
-  assert.ok(panel.includes('id="fa-dev-stats"'));
+  assert.ok(panel.includes('id="fc-dev-stats"'));
   assert.equal((panel.match(/<button[^>]*data-stats-view=/g)||[]).length,6,d.slug+' shell and runtime buttons');
-  const [firstPaint,emptyView]=panel.split('id="fa-dev-stats"');
+  const [firstPaint,emptyView]=panel.split('id="fc-dev-stats"');
   assert.equal((firstPaint.match(/<button[^>]*data-stats-view=/g)||[]).length,3,d.slug+' clickable prepaint buttons');
   assert.equal((emptyView.match(/<button[^>]*data-stats-view=/g)||[]).length,3,d.slug+' runtime buttons');
   const skeleton=html.match(/<template data-competition-skeleton="stats-overview">([\s\S]*?)<\/template>/)?.[1];
   assert.ok(emptyView&&skeleton,d.slug+' has static Overview and reusable skeleton');
-  assert.equal((firstPaint.match(/fa-dev-stats-card"/g)||[]).length,3,d.slug+' first-paint cards');
-  assert.equal((emptyView.match(/fa-dev-stats-card"/g)||[]).length,3,d.slug+' empty Overview cards');
-  assert.equal((skeleton.match(/fa-dev-stats-card"/g)||[]).length,3,d.slug+' template cards');
+  assert.equal((firstPaint.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' first-paint cards');
+  assert.equal((emptyView.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' empty Overview cards');
+  assert.equal((skeleton.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' template cards');
  }
 });
 test('STATS-SEASON: mismatched season/rules and reused revision cannot restore old statistics',()=>{
@@ -215,10 +215,10 @@ test('STATS-PLAYERS: qualified recorded contributions populate rankings without 
  const r=fixture(),c=supplied('int-1',24);
  c.seasonData.statistics.players=[{playerId:1,name:'Supplied Player',clubKey:'IT-1',appearances:5,starts:5,minutes:450,goals:1}];
  r.api.mount(r.panel,c);buttons(r)[2].emit('click');
- assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
+ assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
  assert.ok(contents(r.panel).includes('450'));assert.ok(contents(r.panel).includes('Supplied Player'));
- assert.deepEqual(byClass(r,'fa-dev-stats-leader-title').map(n=>n.dataset.appI18n),['statsDevAverageRating','statsDevMvpAwards','statsDevGoals','statsDevAssists','statsDevGoalsAssists90','statsDevCleanSheets','statsDevStartsSubstitutes','statsDevMinutes']);
- assert.equal(byClass(r,'fa-dev-stats-top')[0].children[0].children.at(-1).textContent,'1','only recorded scoring contributions qualify');
+ assert.deepEqual(byClass(r,'fc-dev-stats-leader-title').map(n=>n.dataset.appI18n),['statsDevAverageRating','statsDevMvpAwards','statsDevGoals','statsDevAssists','statsDevGoalsAssists90','statsDevCleanSheets','statsDevStartsSubstitutes','statsDevMinutes']);
+ assert.equal(byClass(r,'fc-dev-stats-top')[0].children[0].children.at(-1).textContent,'1','only recorded scoring contributions qualify');
  assert.equal(r.nodes().filter(n=>n.tagName==='li').length,3);
 });
 test('STATS-PARTIAL: unplayed teams do not erase played statistics or enter rankings',()=>{
@@ -227,20 +227,20 @@ test('STATS-PARTIAL: unplayed teams do not erase played statistics or enter rank
  r.api.mount(r.panel,c);
  assert.equal(byClass(r,'app-competition-stat-value').length,3);
  buttons(r)[1].emit('click');
- assert.equal(byClass(r,'fa-dev-stats-top').length,7);
+ assert.equal(byClass(r,'fc-dev-stats-top').length,7);
  assert.equal(r.nodes().filter(n=>n.tagName==='li').length,14);
- assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
+ assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
 });
 test('STATS-RECOVERY: malformed contexts clear totals and dialogs, expose an error, then recover',()=>{
  for(const invalid of [c=>delete c.definition,c=>c.definition={},c=>c.revision='bad']){
   const r=fixture(),c=supplied('int-1',24),mounted=r.api.mount(r.panel,c);
-  buttons(r)[1].emit('click');byClass(r,'fa-dev-stats-expand')[0].emit('click');
+  buttons(r)[1].emit('click');byClass(r,'fc-dev-stats-expand')[0].emit('click');
   const next={...c,revision:2};invalid(next);
   assert.doesNotThrow(()=>mounted.update(next));
   assert.equal(byClass(r,'fc-dev-stats-dialog').length,0);
-  assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
+  assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
   assert.ok(r.nodes().some(node=>node.dataset.appI18n==='statsDevUnavailable'));
-  mounted.update({...c,revision:3});assert.equal(byClass(r,'fa-dev-stats-expand').length,7);
+  mounted.update({...c,revision:3});assert.equal(byClass(r,'fc-dev-stats-expand').length,7);
  }
  const r=fixture(),mounted=r.api.mount(r.panel,{revision:1,definition:{}});
  assert.equal(buttons(r).length,3);assert.ok(contents(r.panel).includes('Statistics are unavailable.'));
@@ -252,7 +252,7 @@ test('STATS-ERROR: invalid supplied records differ from an ordinary empty season
  r.api.mount(r.panel,c);
  assert.ok(r.nodes().some(node=>node.dataset.appI18n==='statsDevUnavailable'));
  assert.equal(byClass(r,'app-competition-stat-value').length,0);
- buttons(r)[2].emit('click');assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
+ buttons(r)[2].emit('click');assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
 });
 
 test('A03-04E2: supplied domestic and cup rankings link verified player IDs and recorded clubs',()=>{
@@ -260,15 +260,15 @@ test('A03-04E2: supplied domestic and cup rankings link verified player IDs and 
   const calls=[],registry=Object.freeze({...routeRegistry,buildRoute(identity){calls.push(identity);return routeRegistry.buildRoute(identity)}});
   const r=fixture(registry),c=supplied(id,count);
   c.seasonData.statistics.players=[{playerId:1,name:'Supplied Player',clubKey:'IT-1',appearances:5,starts:5,minutes:450,goals:1}];
-  r.api.mount(r.panel,c);buttons(r)[1].emit('click');byClass(r,'fa-dev-stats-expand')[0].emit('click');
+  r.api.mount(r.panel,c);buttons(r)[1].emit('click');byClass(r,'fc-dev-stats-expand')[0].emit('click');
   const links=walk(byClass(r,'fc-dev-stats-dialog')[0]).filter(n=>n.tagName==='a').map(n=>n.href).sort();
   const expected=c.seasonData.participants.map(club=>'/clubs/'+club.countryId.toLowerCase()+'/'+club.clubId+'/overview').sort();
   assert.deepEqual(links,expected,id);assert.ok(calls.length>=count);
   buttons(r)[2].emit('click');assert.equal(r.nodes().filter(n=>n.tagName==='a'&&n.href==='/players/1').length,3);
-  assert.equal(byClass(r,'fa-dev-stats-club-link').length,3);
-  assert.equal(byClass(r,'fa-dev-stats-club-link')[0].tagName,'a');
-  assert.equal(byClass(r,'fa-dev-stats-club-link')[0].textContent,'Team 01');
-  assert.ok(byClass(r,'fa-dev-stats-club-link').every(n=>n.href==='/clubs/it/1/overview'),id+' player rows and team labels navigate independently');
+  assert.equal(byClass(r,'fc-dev-stats-club-link').length,3);
+  assert.equal(byClass(r,'fc-dev-stats-club-link')[0].tagName,'a');
+  assert.equal(byClass(r,'fc-dev-stats-club-link')[0].textContent,'Team 01');
+  assert.ok(byClass(r,'fc-dev-stats-club-link').every(n=>n.href==='/clubs/it/1/overview'),id+' player rows and team labels navigate independently');
  }
 });
 
@@ -278,14 +278,14 @@ test('COMP-STATS-643: numeric ID breaks equal-name ties; show all preserves rank
   playerId:7-i,name:'Same Name',clubKey:i===0?'IT-2':'IT-1',appearances:5,starts:5,minutes:450,goals:1
  }));
  r.api.mount(r.panel,c);buttons(r)[2].emit('click');
- const first=byClass(r,'fa-dev-stats-top')[0];
+ const first=byClass(r,'fc-dev-stats-top')[0];
  assert.deepEqual(first.children.map(n=>n.children[1].children[1].children[0].href),[1,2,3,4,5].map(id=>'/players/'+id));
  assert.deepEqual(first.children.map(n=>n.children[0].textContent),Array(5).fill('1'));
- byClass(r,'fa-dev-stats-expand')[0].emit('click');
+ byClass(r,'fc-dev-stats-expand')[0].emit('click');
  const dialog=byClass(r,'fc-dev-stats-dialog')[0];
  assert.equal(walk(dialog).filter(n=>n.tagName==='li').length,7);
- assert.ok(walk(dialog).some(n=>n.className==='fa-dev-stats-club-link'&&n.textContent==='Team 02'));
- const clubLinks=walk(dialog).filter(n=>n.tagName==='a'&&n.className==='fa-dev-stats-club-link');
+ assert.ok(walk(dialog).some(n=>n.className==='fc-dev-stats-club-link'&&n.textContent==='Team 02'));
+ const clubLinks=walk(dialog).filter(n=>n.tagName==='a'&&n.className==='fc-dev-stats-club-link');
  assert.equal(clubLinks.length,7,'Show all preserves a separate club link per player');
  assert.equal(clubLinks.filter(n=>n.href==='/clubs/it/2/overview').length,1);
  assert.equal(clubLinks.filter(n=>n.href==='/clubs/it/1/overview').length,6);
@@ -331,35 +331,35 @@ test('COMP-STATS-643: player rows have no hover titles; metric-sized skeletons r
  const r=fixture(),c=supplied('IT-1',16);
  c.seasonData.statistics.players=[{playerId:58,name:'Recorded Player',clubKey:'IT-1',appearances:1,starts:1,minutes:90,goals:1}];
  r.api.mount(r.panel,c);buttons(r)[2].emit('click');
- const labels=byClass(r,'fa-dev-stats-player-label');
+ const labels=byClass(r,'fc-dev-stats-player-label');
  assert.ok(labels.length>=1,'at least one eligible recorded player row');
  for(const label of labels){
   assert.equal(label.children[0].title,undefined,'player link has no native hover tooltip');
   assert.equal(label.children[1].title,undefined,'club label has no native hover tooltip');
  }
  const markup=r.api.renderSkeleton('players');
- assert.equal((markup.match(/class="fa-dev-stats-player-label"/g)||[]).length,40,'five player identities per card');
- assert.equal((markup.match(/class="fa-dev-stats-club-link"/g)||[]).length,40,'club label keeps its own second row');
+ assert.equal((markup.match(/class="fc-dev-stats-player-label"/g)||[]).length,40,'five player identities per card');
+ assert.equal((markup.match(/class="fc-dev-stats-club-link"/g)||[]).length,40,'club label keeps its own second row');
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.app-competition-view-skeleton \.fa-dev-stats-leader-card:not\(\.fa-dev-stats-team-card\):nth-child\(1\)\{--fa-stats-skeleton-value-width:8\.5ch\}/);
- assert.match(css,/\.app-competition-view-skeleton \.fa-dev-stats-leader-card:not\(\.fa-dev-stats-team-card\):nth-child\(6\)\{--fa-stats-skeleton-value-width:7\.5ch\}/);
- assert.match(css,/\.app-competition-view-skeleton \.fa-dev-stats-player-label \.fa-dev-stats-team-name\{[^}]*width:min\(var\(--fa-stats-skeleton-player-name\),100%\);height:1\.3em/);
- assert.match(css,/\.app-competition-view-skeleton \.fa-dev-stats-player-label \.fa-dev-stats-club-link\{[^}]*width:min\(var\(--fa-stats-skeleton-club-name\),100%\);height:1\.3em/);
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-leader-card:not\(\.fc-dev-stats-team-card\):nth-child\(1\)\{--fa-stats-skeleton-value-width:8\.5ch\}/);
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-leader-card:not\(\.fc-dev-stats-team-card\):nth-child\(6\)\{--fa-stats-skeleton-value-width:7\.5ch\}/);
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-player-label \.fc-dev-stats-team-name\{[^}]*width:min\(var\(--fa-stats-skeleton-player-name\),100%\);height:1\.3em/);
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-player-label \.fc-dev-stats-club-link\{[^}]*width:min\(var\(--fa-stats-skeleton-club-name\),100%\);height:1\.3em/);
  assert.deepEqual([...css.matchAll(/--fa-stats-skeleton-club-name:(\d+)ch/g)].map(match=>Number(match[1])),[11,15,13,9,14],'club skeleton widths vary deterministically by rank');
- assert.match(css,/\.app-competition-view-skeleton \.fa-dev-stats-team-card \.fa-dev-stats-team-name\{width:min\(var\(--fa-stats-skeleton-club-name\),100%\)\}/,'Teams and Players share the club-width pattern');
+ assert.match(css,/\.app-competition-view-skeleton \.fc-dev-stats-team-card \.fc-dev-stats-team-name\{width:min\(var\(--fa-stats-skeleton-club-name\),100%\)\}/,'Teams and Players share the club-width pattern');
 });
 
 test('COMP-STATS: rating and GK clean sheets show appearances while missing metrics stay unavailable',()=>{
  const r=fixture(),c=supplied('int-1',24);
  c.seasonData.statistics.players=[{playerId:58,name:'Keeper',nationality:'ITA',clubKey:'IT-1',appearances:13,starts:10,subAppearances:3,minutes:900,goals:0,assists:null,cleanSheets:6,redCards:null,averageRating:7.25,ratedAppearances:5}];
  r.api.mount(r.panel,c);buttons(r)[2].emit('click');
- const cards=byClass(r,'fa-dev-stats-leader-card');
+ const cards=byClass(r,'fc-dev-stats-leader-card');
  assert.equal(cards[0].children[1].children[0].children.at(-1).textContent,'7.3 (5)');
  assert.equal(cards[5].children[1].children[0].children.at(-1).textContent,'6 (13)');
  assert.equal(cards[6].children[1].children[0].children.at(-1).textContent,'10 (3)');
  for(const i of [3,4,1])assert.equal(cards[i].children[1].textContent,'No players');
  assert.equal(cards[2].children[1].textContent,'No players');
- assert.ok(!byClass(r,'fa-dev-stats-leader-title').some(n=>/yellow/i.test(n.dataset.appI18n)));
+ assert.ok(!byClass(r,'fc-dev-stats-leader-title').some(n=>/yellow/i.test(n.dataset.appI18n)));
 });
 
 test('COMP-STATS-643: scoring zeros and low-coverage ratings do not enter rankings',()=>{
@@ -371,7 +371,7 @@ test('COMP-STATS-643: scoring zeros and low-coverage ratings do not enter rankin
    {playerId:2,name:'Qualified',clubKey:'IT-1',appearances:minRated,starts:minRated,minutes:90*minRated,mvpAwards:1,mvpCoveredAppearances:minRated,goals:2,assists:1,redCards:1,cleanSheets:1,averageRating:7.25,ratedAppearances:minRated,goalsAssistsPer90:0.6}
   ];
   r.api.mount(r.panel,c);buttons(r)[2].emit('click');
-  const cards=byClass(r,'fa-dev-stats-leader-card');
+  const cards=byClass(r,'fc-dev-stats-leader-card');
   assert.equal(cards.length,8);
   for(let i=0;i<8;i++){
    const list=cards[i].children[1];
@@ -388,10 +388,10 @@ test('COMP-STATS-643: scoring zeros and low-coverage ratings do not enter rankin
 test('COMP-STATS-643: empty player cards and first-paint Overview skeleton preserve metric geometry',()=>{
  const r=fixture(),c=supplied('IT-1',16);r.api.mount(r.panel,c);buttons(r)[2].emit('click');
  assert.equal(byClass(r,'fc-dev-stats-expand-placeholder').length,8);
- assert.equal(byClass(r,'fa-dev-stats-empty').length,8);
- assert.ok(byClass(r,'fa-dev-stats-empty').every(n=>n.textContent==='No players'));
+ assert.equal(byClass(r,'fc-dev-stats-empty').length,8);
+ assert.ok(byClass(r,'fc-dev-stats-empty').every(n=>n.textContent==='No players'));
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.fa-dev-stats-player-label\{display:grid;grid-template-rows:1\.3em 1\.3em/);
+ assert.match(css,/\.fc-dev-stats-player-label\{display:grid;grid-template-rows:1\.3em 1\.3em/);
  assert.match(css,/calc\(var\(--fa-stats-row-height\)\*5\) 36px/);
  for(const width of ['3ch','4ch','4.5ch'])assert.ok(css.includes('width:'+width));
  assert.equal((r.api.renderSkeleton('overview').match(/app-competition-stat-value/g)||[]).length,3);
@@ -407,7 +407,7 @@ test('COMP-STATS-643: percentages use each recorded club own played matches and 
   const other={playerId:103,name:'Two of four',clubKey:'IT-2',appearances:2,starts:2,minutes:180,goals:1,assists:1,redCards:1,cleanSheets:1,averageRating:7.2,ratedAppearances:2,goalsAssistsPer90:1};
   c.seasonData.statistics.players=[short,qualified,other];
   const mounted=r.api.mount(r.panel,c);buttons(r)[2].emit('click');
-  const cards=byClass(r,'fa-dev-stats-leader-card');
+  const cards=byClass(r,'fc-dev-stats-leader-card');
   const names=index=>contents(cards[index].children[1]);
   for(const index of [0,5,6,7]){
    assert.ok(!names(index).includes('Four of ten'),competition+' category '+index+' below 50%');
@@ -419,7 +419,7 @@ test('COMP-STATS-643: percentages use each recorded club own played matches and 
   const next=structuredClone(c.seasonData);
   next.statistics.teams.find(team=>team.clubKey==='IT-1').mp=12;
   mounted.update({...c,revision:2,seasonData:next});
-  const later=byClass(r,'fa-dev-stats-leader-card');
+  const later=byClass(r,'fc-dev-stats-leader-card');
   assert.ok(!contents(later[0].children[1]).includes('Five of ten'),'50% threshold rises as team plays');
   assert.ok(contents(later[0].children[1]).includes('Two of four'),'other club threshold is unchanged');
   assert.ok(contents(later[2].children[1]).includes('Four of ten'),'fixed one-goal requirement does not change');
@@ -444,7 +444,7 @@ test('STATS-TIEBREAK-TEAMS: all seven cards apply first and second criteria to p
   Object.assign(c.seasonData.statistics.teams[0],{clubName:'Zulu',...a});
   Object.assign(c.seasonData.statistics.teams[1],{clubName:'Alpha',...b});
   r.api.mount(r.panel,c);buttons(r)[1].emit('click');
-  const card=byClass(r,'fa-dev-stats-team-card')[keys.indexOf(key)];
+  const card=byClass(r,'fc-dev-stats-team-card')[keys.indexOf(key)];
   const rows=walk(card).filter(n=>n.tagName==='li');
   assert.equal(rows.length,2,key+' criterion '+t);
   assert.equal(walk(rows[0]).find(n=>n.tagName==='a').href,'/clubs/it/1/overview',key+' criterion '+t+' overrides alphabetic ordering');
@@ -469,7 +469,7 @@ test('STATS-TIEBREAK-PLAYERS: all eight cards use recorded player metrics, not p
   const r=fixture(),c=supplied('IT-1',16);
   c.seasonData.statistics.players=[{...base,...a,playerId:9,name:'Zulu'},{...base,...b,playerId:8,name:'Alpha'}];
   r.api.mount(r.panel,c);buttons(r)[2].emit('click');
-  const rows=walk(byClass(r,'fa-dev-stats-leader-card')[i]).filter(n=>n.tagName==='li');
+  const rows=walk(byClass(r,'fc-dev-stats-leader-card')[i]).filter(n=>n.tagName==='li');
   assert.equal(rows.length,2,'player card '+i);
   assert.equal(walk(rows[0]).find(n=>n.tagName==='a').href,'/players/9','player card '+i+' resolves ties before alphabetic names');
   assert.deepEqual(rows.map(n=>n.children[0].textContent),['1','2'],'player card '+i+' assigns distinct ranks');
@@ -487,7 +487,7 @@ test('MVP ranking uses awards, displayed rating and more minutes, then shares ra
   player(4,'Four',1,8.22,120),player(5,'Five',1,null,60)
  ];
  r.api.mount(r.panel,c);buttons(r)[2].emit('click');
- const card=byClass(r,'fa-dev-stats-leader-card').find(node=>node.children[0].dataset.appI18n==='statsDevMvpAwards');
+ const card=byClass(r,'fc-dev-stats-leader-card').find(node=>node.children[0].dataset.appI18n==='statsDevMvpAwards');
  const rows=walk(card).filter(node=>node.tagName==='li');
  assert.deepEqual(rows.map(row=>[row.children[0].textContent,walk(row).find(node=>node.tagName==='a').href]),[
   ['1','/players/1'],['2','/players/4'],['3','/players/3'],['3','/players/2'],['5','/players/5']
@@ -504,7 +504,7 @@ test('STATS-TIEBREAK: visible decimal precision, equal ranks, missing evidence, 
   r.api.mount(r.panel,c);buttons(r)[team?1:2].emit('click');return r;
  };
  const team=prepare([{clubName:'Zulu',ppg:1.231,gd:4},{clubName:'Alpha',ppg:1.234,gd:2}],true);
- const ppg=walk(byClass(team,'fa-dev-stats-team-card')[4]).filter(n=>n.tagName==='li');
+ const ppg=walk(byClass(team,'fc-dev-stats-team-card')[4]).filter(n=>n.tagName==='li');
  assert.equal(walk(ppg[0]).find(n=>n.tagName==='a').href,'/clubs/it/1/overview');
  assert.deepEqual(ppg.map(n=>n.children.at(-1).textContent),['1.23','1.23']);
  assert.deepEqual(ppg.map(n=>n.children[0].textContent),['1','2']);
@@ -512,31 +512,31 @@ test('STATS-TIEBREAK: visible decimal precision, equal ranks, missing evidence, 
   assists:1,redCards:0,cleanSheets:0,ratedAppearances:2,averageRating:7.25};
  const rating=prepare([{...base,playerId:9,name:'Zulu',averageRating:7.251,ratedAppearances:2},
   {...base,playerId:8,name:'Alpha',averageRating:7.254,ratedAppearances:1}]);
- const rated=walk(byClass(rating,'fa-dev-stats-leader-card')[0]).filter(n=>n.tagName==='li');
+ const rated=walk(byClass(rating,'fc-dev-stats-leader-card')[0]).filter(n=>n.tagName==='li');
  assert.equal(walk(rated[0]).find(n=>n.tagName==='a').href,'/players/9','equal displayed rating prioritizes coverage');
  assert.deepEqual(rated.map(n=>n.children.at(-1).textContent),['7.3 (2)','7.3 (1)']);
  const rates=prepare([
   {...base,playerId:9,name:'Zulu',appearances:3,starts:3,goals:2,assists:1,minutes:271,goalsAssistsPer90:270/271},
   {...base,playerId:8,name:'Alpha',appearances:3,starts:3,goals:2,assists:1,minutes:269,goalsAssistsPer90:270/269}
  ]);
- const contrib=walk(byClass(rates,'fa-dev-stats-leader-card')[4]).filter(n=>n.tagName==='li');
+ const contrib=walk(byClass(rates,'fc-dev-stats-leader-card')[4]).filter(n=>n.tagName==='li');
  assert.equal(walk(contrib[0]).find(n=>n.tagName==='a').href,'/players/9','equal displayed contributions choose more minutes');
  assert.deepEqual(contrib.map(n=>n.children.at(-1).textContent),['1.00','1.00']);
  const incomplete=prepare([
   {...base,playerId:9,name:'Zulu',mvpAwards:null,mvpCoveredAppearances:0,minutes:90},
   {...base,playerId:8,name:'Alpha',mvpAwards:1,mvpCoveredAppearances:1,minutes:180}
  ]);
- const awards=walk(byClass(incomplete,'fa-dev-stats-leader-card')[1]).filter(n=>n.tagName==='li');
+ const awards=walk(byClass(incomplete,'fc-dev-stats-leader-card')[1]).filter(n=>n.tagName==='li');
  assert.equal(awards.length,1);
  assert.equal(walk(awards[0]).find(n=>n.tagName==='a').href,'/players/8','verified awards survive partial coverage');
  const same=prepare([{...base,playerId:9,name:'Zulu'},{...base,playerId:8,name:'Alpha'}]);
- const tied=walk(byClass(same,'fa-dev-stats-leader-card')[2]).filter(n=>n.tagName==='li');
+ const tied=walk(byClass(same,'fc-dev-stats-leader-card')[2]).filter(n=>n.tagName==='li');
  assert.deepEqual(tied.map(n=>n.children[0].textContent),['1','1'],'identical metrics share first rank');
  assert.equal(walk(tied[0]).find(n=>n.tagName==='a').href,'/players/8','names only stabilize visual order');
  const seven=prepare(Array.from({length:7},(_,i)=>({...base,playerId:i+1,name:'Same',goals:1,minutes:90+10*i})));
- const goals=byClass(seven,'fa-dev-stats-leader-card')[2];
+ const goals=byClass(seven,'fc-dev-stats-leader-card')[2];
  assert.deepEqual(walk(goals).filter(n=>n.tagName==='li').map(n=>n.children[0].textContent),['1','2','3','4','5']);
- walk(goals).find(n=>n.className==='fa-dev-stats-expand').emit('click');
+ walk(goals).find(n=>n.className==='fc-dev-stats-expand').emit('click');
  const dialog=byClass(seven,'fc-dev-stats-dialog')[0];
  assert.deepEqual(walk(dialog).filter(n=>n.tagName==='li').map(n=>n.children[0].textContent),['1','2','3','4','5','6','7']);
  assert.deepEqual(walk(dialog).filter(n=>n.tagName==='a'&&n.href?.startsWith('/players/')).map(n=>n.href),
@@ -548,12 +548,12 @@ test('COMP-STATS-643: unavailable and low-coverage metrics always show the same 
  c.seasonData.statistics.teams.find(team=>team.clubKey==='IT-1').mp=20;
  c.seasonData.statistics.players=[{playerId:99,name:'Recorded',clubKey:'IT-1',appearances:1,starts:1,minutes:90,goals:0,assists:null,redCards:null,cleanSheets:null,averageRating:9.0,ratedAppearances:1,goalsAssistsPer90:null}];
  r.api.mount(r.panel,c);buttons(r)[2].emit('click');
- assert.equal(byClass(r,'fa-dev-stats-empty').length,8);
- assert.ok(byClass(r,'fa-dev-stats-empty').every(el=>el.dataset.appI18n==='statsDevNoPlayerData'&&el.textContent==='No players'));
+ assert.equal(byClass(r,'fc-dev-stats-empty').length,8);
+ assert.ok(byClass(r,'fc-dev-stats-empty').every(el=>el.dataset.appI18n==='statsDevNoPlayerData'&&el.textContent==='No players'));
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.fa-dev-stats-leader-grid\{--fa-stats-row-height:60px/);
- assert.match(css,/@media\(max-width:620px\)\{\.fa-dev-stats-leader-grid\{--fa-stats-row-height:52px\}/);
- assert.match(css,/\.fa-dev-stats-leader-card>\.fa-dev-stats-empty\{[^}]*height:calc\(var\(--fa-stats-row-height\)\*5\);min-height:0;box-sizing:border-box/);
+ assert.match(css,/\.fc-dev-stats-leader-grid\{--fa-stats-row-height:60px/);
+ assert.match(css,/@media\(max-width:620px\)\{\.fc-dev-stats-leader-grid\{--fa-stats-row-height:52px\}/);
+ assert.match(css,/\.fc-dev-stats-leader-card>\.fc-dev-stats-empty\{[^}]*height:calc\(var\(--fa-stats-row-height\)\*5\);min-height:0;box-sizing:border-box/);
 });
 
 test('STATS-DIALOG-NAMESPACE: runtime, styles and Debug Escape guard share the canonical identifiers',()=>{
@@ -585,4 +585,16 @@ test('STATS-RUNTIME-NAMESPACE: canonical API and dynamic spacer remain synchroni
  assert.ok(source.includes("'fc-dev-stats-expand-placeholder'"));
  assert.ok(css.includes('.fc-dev-stats-expand-placeholder{display:block;height:26px;margin:10px auto 0}'));
  for(const text of [source,page,css])assert.doesNotMatch(text,/\b(?:faCompetitionStats|fa-dev-stats-expand-placeholder)\b/);
+});
+
+test('STATS-VIEW-STYLE-NAMESPACE: first-paint skeletons and runtime empty markup use FC selectors',()=>{
+ const r=fixture();
+ for(const view of ['overview','teams','players']){
+  const markup=r.api.renderSkeleton(view);
+  assert.match(markup,/fc-dev-stats-nav/);
+  assert.match(markup,/fc-dev-stats-(?:grid|leader-grid)/);
+  assert.doesNotMatch(markup,/\bfa-dev-stats(?:-(?:nav|grid|card|leader-grid|leader-card|section|top|rank|team-name|club-link|player-label|expand|empty))?["\s]/);
+ }
+ assert.match(r.api.renderEmpty(),/id="fc-dev-stats"/);
+ assert.match(r.api.renderEmpty(),/fc-dev-stats-empty/);
 });
