@@ -4,7 +4,7 @@ import {applyD1Migrations} from 'cloudflare:test';
 import type {Database} from '../src/database.ts';
 import {economicAssert,provisionClubAccounts} from '../src/economic-ledger.ts';
 import {economyAmountArc2,economySummaryArc2,economyReconciliationArc2,economyClubsArc2,economyLedgerArc2,splitEconomyDenomination} from '../src/arc-economy-projection.ts';
-import {parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from '../src/admin-inspection.ts';
+import {parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,parseEconomyMonitoringSeason,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from '../src/admin-inspection.ts';
 const binding=env as any,db=binding.DB as Database;
 const access=()=>[economicAssert(db,'SELECT 1')]; // trusted isolated fixture only
 beforeAll(async()=>{await applyD1Migrations(db,binding.TEST_MIGRATIONS)});
@@ -103,4 +103,20 @@ it('#830 scales explicit accounting projections after canonical reads, retaining
  expect(parseEconomyPage(query.query,'clubs')).toEqual({page:2,cursor:null,checkpoint:'a'.repeat(64)});
  for(const raw of ['?denomination=arc1','?denomination=%61rc2','?denomination=arc2&denomination=arc2','?denomination=arc2&page=2'])expect(()=>splitEconomyDenomination(raw)).toThrow();
  expect(await readAdminEconomySummary(db,access())).toEqual(original);
+});
+
+it('future monitoring is a bounded window, with explicit historical navigation and no future reads',async()=>{
+ const before=await db.prepare('SELECT * FROM world_state').first();
+ // Synthetic read-only monitor fixture; no actual Season 50 activation.
+ await db.prepare("UPDATE world_state SET season_number=50,day=28,phase='active' WHERE id=1").run();
+ const latest=await readAdminEconomySummary(db,access());
+ expect(latest.rewards.rows.map(r=>[r.season,r.day])).toEqual([[49,28],[49,56],[50,28],[50,56]]);
+ expect(latest.payroll.rows.map(r=>r.season)).toEqual([49,49,50,50]);
+ const earlier=await readAdminEconomySummary(db,access(),parseEconomyMonitoringSeason(new URLSearchParams('season=3')));
+ expect(earlier.rewards.rows.map(r=>r.season)).toEqual([3,3,4,4]);
+ expect(earlier.rewards.rows.every(r=>r.creditedArc===null)).toBe(true);
+ await expect(readAdminEconomySummary(db,access(),50)).rejects.toMatchObject({code:'invalid_economy_query'});
+ for(const q of ['season=0','season=1&season=2','season=1e2','other=1'])expect(()=>parseEconomyMonitoringSeason(new URLSearchParams(q))).toThrow();
+ expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toEqual({n:0});
+ expect(before).not.toBeNull();
 });

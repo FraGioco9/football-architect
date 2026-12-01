@@ -36,3 +36,12 @@ test('refuses duplicate cups and invalid holder-state flags',async()=>{
  await assert.rejects(buildQualificationReviewPacket('a'.repeat(64),bad,holders));
  await assert.rejects(buildQualificationReviewPacket('a'.repeat(64),candidate,[{...holders[0],requiresQualificationPolicyDecision:false},holders[1]]));
 });
+
+test('generic review retains the same policy and source/target binding at Season 50',async()=>{
+ const future=await buildQualificationReviewPacket('a'.repeat(64),{...candidate,season:50},holders);
+ assert.equal(future.sourceSeason,49);
+ assert.equal(future.targetSeason,50);
+ assert.equal(future.readyForActivation,false);
+ assert.deepEqual(future.blockingReasons,['next-season-snapshot-not-approved']);
+ await assert.rejects(buildQualificationReviewPacket('a'.repeat(64),{...candidate,season:1},holders));
+});
