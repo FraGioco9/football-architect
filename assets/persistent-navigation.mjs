@@ -118,8 +118,11 @@ function safeSection(node, spec, origin) {
 }
 
 function readPage(doc, html, url) {
-  const spec=pilot[url.pathname], incoming=new DOMParser().parseFromString(html,'text/html');
-  if(!spec||!incoming.body.classList.contains('app-body')||
+  // Template content is inert: even detached copies of the shared logo or
+  // scripts in the fetched document must not start resource loads.
+  const template=doc.createElement('template');template.innerHTML=html;
+  const spec=pilot[url.pathname],incoming=template.content;
+  if(!spec||!incoming.querySelector('.fa-career-shell')||
      !incoming.querySelector('#shell-sidebar')||!incoming.querySelector('.fa-shell-topbar')||
      !incoming.querySelector('script[type="module"][src="'+spec.script+'"]')||
      !incoming.querySelector('link[rel="stylesheet"][href="'+spec.css+'"]'))
@@ -132,7 +135,7 @@ function readPage(doc, html, url) {
   }
   const main=incoming.querySelector('#main-content');
   const sections=mainSections(main,spec);
-  const title=incoming.title,description=incoming.querySelector('meta[name="description"]')?.content;
+  const title=incoming.querySelector('title')?.textContent.trim(),description=incoming.querySelector('meta[name="description"]')?.content;
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
@@ -173,7 +176,8 @@ async function installBrowserPilot(win,doc){
   const main=doc.getElementById('main-content'),pane=main?.closest('.fa-shell-content-scroll');
   const sidebar=doc.getElementById('shell-sidebar'),topbar=doc.querySelector('.fa-shell-topbar');
   let displayed=win.location.pathname;
-  if(!Object.hasOwn(pilot,displayed)||!main||!pane||!sidebar||!topbar||
+  const debugActive=()=>win.faDebugEnabled===true||win.faWorldState?.get?.().source==='dev';
+  if(debugActive()||!Object.hasOwn(pilot,displayed)||!main||!pane||!sidebar||!topbar||
      typeof win.faAppRenderView!=='function'||typeof win.faSidebarPaint!=='function'||
      !shellMarkers.every(marker=>doc.querySelector('script['+marker+']')))return false;
   const [dashboard,transfers]=await Promise.all([import('./dashboard-overview.mjs'),import('./transfers-page.mjs')]);
@@ -195,7 +199,7 @@ async function installBrowserPilot(win,doc){
   const from=()=>win.location.pathname===displayed?win.location.href:lastHref;
   const compatibleLocale=url=>{
     const values=url.searchParams.getAll('lang');
-    return !values.length||(values.length===1&&supportedLanguages.has(values[0])&&values[0]===doc.documentElement.lang);
+    return !debugActive()&&(!values.length||(values.length===1&&supportedLanguages.has(values[0])&&values[0]===doc.documentElement.lang));
   };
   async function prepare({url,signal}){
     if(!compatibleLocale(url))throw Error('Language transition requires native navigation');

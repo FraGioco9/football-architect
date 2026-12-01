@@ -103,11 +103,23 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    stage='persistent-pilot';
    if(authorized)await page.setViewportSize({width:1280,height:800});
    await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
+   const localClub=await page.evaluate(()=>{
+    const controls=window.faNavigationPreview?.controls;
+    if(!controls)return false;
+    controls.find(control=>control.id==='navigation-preview')?.onChange('President');
+    return !!window.faNavigationPreview.current()?.club;
+   });
    await page.evaluate(()=>{
     const selectors=['#shell-sidebar','.fa-shell-topbar','.app-brand-symbol',
      '#app-search-trigger','#app-nav-calendar','#app-nav-profile','#main-content'];
     window.__persistentNodes=selectors.map(selector=>[selector,document.querySelector(selector)]);
     window.__persistentNodes.push(['[data-shell-context]',document.querySelector('[data-shell-context]')]);
+    const club=document.querySelector('[data-shell-context] a');
+    if(club){
+     window.__persistentNodes.push(['[data-shell-context] a',club]);
+     const crest=club.querySelector('img');
+     if(crest)window.__persistentNodes.push(['[data-shell-context] a img',crest]);
+    }
    });
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
@@ -131,7 +143,8 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await assertPersistent('/dashboard');
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');
-   observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true});
+   observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub});
+   if(localClub)await page.evaluate(()=>window.faNavigationPreview.reset());
    if(authorized)await page.setViewportSize({width:390,height:844});
    await document('/settings','settings-same-tab',0);
    if(!authorized){

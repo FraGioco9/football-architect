@@ -83,3 +83,9 @@ routes remain native. Only the new module is added to the existing public
 artifact allowlist; no generated HTML edited. Browser identity/history and
 request-count regression is authored in the existing shared-shell suite for
 both mobile and desktop cases. Native/browser execution pending.
+
+The fetched document is parsed into inert template content rather than an
+independent document that might load its detached shell images. Active local
+Debug is explicitly excluded from the pilot to preserve its protected
+page-specific bootstraps; local role preview is independent and can exercise
+the persistent club/crest DOM when available. No change to fixture authority.
