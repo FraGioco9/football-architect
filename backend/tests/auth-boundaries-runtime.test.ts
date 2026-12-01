@@ -11,7 +11,7 @@ const local={...binding,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
 const password='auth-boundaries-test-password-2026';
 const email='boundary-player@example.invalid';
 const adminReads=[
- '/api/admin/inspection/access','/api/admin/monitoring','/api/admin/reset/options','/api/admin/economy/summary','/api/admin/economy/reconciliation','/api/admin/economy/clubs','/api/admin/economy/ledger',
+ '/api/admin/matches','/api/admin/inspection/access','/api/admin/monitoring','/api/admin/reset/options','/api/admin/economy/summary','/api/admin/economy/reconciliation','/api/admin/economy/clubs','/api/admin/economy/ledger',
  '/api/admin/players','/api/admin/session','/api/admin/world','/api/admin/seasons/events','/api/admin/seasons/archives',
  '/api/admin/seasons/history','/api/admin/seasons/next-candidate'
 ];
@@ -97,6 +97,11 @@ it('enforces Admin read/write and explicit finance read on every inspection rout
  const csrf=(await session.json() as {csrfToken:string}).csrfToken;
  const preview=()=>worker.fetch(new Request(origin+'/api/admin/reset/preview',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({scopes:['sporting']})}),local);
  const caps=async()=>await (await send('/api/admin/inspection/access','GET',cookie)).json();
+ const matches=await send('/api/admin/matches','GET',cookie);
+ expect(matches.status).toBe(200);expect(await matches.json()).toMatchObject({selectedSeason:0,rows:[],nextCursor:null});
+ expect(matches.headers.get('cache-control')).toBe('private, no-store, max-age=0');
+ expect((await send('/api/admin/matches','POST',cookie)).status).toBe(405);
+ expect((await send('/api/admin/matches?status=failed','GET',cookie)).status).toBe(422);
  const financePaths=adminReads.filter(p=>p.startsWith('/api/admin/economy/'));
  expect(await caps()).toEqual({reset:true,economy:false,monitoring:true});
  const monitoring=async()=>await send('/api/admin/monitoring','GET',cookie);
@@ -122,8 +127,10 @@ it('enforces Admin read/write and explicit finance read on every inspection rout
  for(const path of financePaths)expect((await send(path,'GET',cookie)).status).toBe(403);
  expect(await caps()).toEqual({reset:false,economy:false,monitoring:true});
  expect((await monitoring()).status).toBe(200);
+ expect((await send('/api/admin/matches','GET',cookie)).status).toBe(200);
  await db.prepare("DELETE FROM account_permissions WHERE account_id=? AND permission='admin.world.read'").bind('boundary-player').run();
  expect((await monitoring()).status).toBe(403);
+ expect((await send('/api/admin/matches','GET',cookie)).status).toBe(403);
  expect((await send('/api/admin/inspection/access','GET',cookie)).status).toBe(403);
  expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toMatchObject({n:0});
  expect((await send('/api/admin/reset/execute','POST',cookie)).status).toBe(404);
