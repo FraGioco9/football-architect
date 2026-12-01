@@ -102,6 +102,77 @@ class CcSchemaRehearsalTest(unittest.TestCase):
         finally:
             db.close()
 
+    def test_pinned_sql_after_inbox_0052_in_observed_dev_order(self):
+        """DEV already applied 0052; prove 0051 on that disposable schema."""
+        import hashlib
+        import sqlite3
+
+        migrations = Path(__file__).resolve().parents[1] / 'migrations'
+        ddl = (migrations / '0051_conductor_credits_columns.sql').read_bytes()
+        self.assertEqual(hashlib.sha256(ddl).hexdigest(),
+                         '4b54a239bec40bcfec256663fdbcf31d68afe4b66aa086b5e6ee6edaf6ef0772')
+        inbox = (migrations / '0052_inbox_messages.sql').read_text(encoding='utf-8')
+        for with_payroll in (False, True):
+            with self.subTest(with_payroll=with_payroll):
+                db = PROBE['prepare_baseline']()
+                try:
+                    PROBE['seed_signed_and_ledger'](db)
+                    if with_payroll:
+                        PROBE['seed_payroll'](db)
+                    # Reproduce the observed ordering without touching DEV.
+                    db.executescript(inbox)
+                    db.execute("""INSERT INTO inbox_messages
+                        (id,recipient_account_id,sender_kind,kind,category,template_key,
+                         payload_json,source_type,source_id,dedupe_key,created_at)
+                        VALUES(?,'fixture','system','information','fixture','fixture',
+                               '{}','fixture','fixture','fixture',1)""",
+                               ('00000000-0000-4000-8000-000000000052',))
+                    db.commit()
+                    PROBE['checked'](db)
+                    before_schema, before_rows = PROBE['schema'](db), PROBE['rows'](db)
+                    before_columns = {name: PROBE['columns'](db, name)
+                                      for _, name in PROBE['objects'](db)}
+                    before_inbox = [row for row in before_schema if row[2] == 'inbox_messages']
+                    self.assertEqual(len([row for row in before_inbox if row[3] is not None]), 3)
+                    self.assertEqual(len(before_rows['inbox_messages']), 1)
+                    self.assertEqual(db.execute('SELECT season_number,day FROM world_state WHERE id=1').fetchone(),
+                                     (1, 28) if with_payroll else (0, 0))
+
+                    # Apply the pinned DDL, not a regenerated candidate.
+                    db.executescript("BEGIN;\n" + ddl.decode('utf-8'))
+                    self.assertTrue(db.in_transaction)
+                    self.assertEqual(PROBE['rows'](db), before_rows)
+                    self.assertEqual([row for row in PROBE['schema'](db) if row[2] == 'inbox_messages'],
+                                     before_inbox)
+                    expected_columns = {name: tuple(PROBE['IDENTIFIERS'].get(col, col) for col in cols)
+                                        for name, cols in before_columns.items()}
+                    self.assertEqual({name: PROBE['columns'](db, name)
+                                      for _, name in PROBE['objects'](db)}, expected_columns)
+                    self.assertEqual(db.execute('SELECT annual_salary_cc FROM player_signed_contracts').fetchone(),
+                                     (125,))
+                    self.assertEqual(db.execute('SELECT market_value_cc FROM player_market_values').fetchone(),
+                                     (123,))
+                    self.assertEqual(db.execute('SELECT SUM(balance_cc) FROM economic_balances').fetchone(),
+                                     (0,))
+                    if with_payroll:
+                        self.assertEqual(db.execute('SELECT annual_salary_cc,due_cc,outstanding_cc FROM payroll_claim_outstanding').fetchone(),
+                                         (125, 62, 52))
+                    else:
+                        self.assertEqual(db.execute('SELECT COUNT(*) FROM payroll_claims').fetchone(), (0,))
+                    PROBE['reject'](db, 'UPDATE player_signed_contracts SET annual_salary_cc=150')
+                    PROBE['reject'](db, 'UPDATE economic_entries SET amount_cc=amount_cc+1')
+                    with self.assertRaises(sqlite3.IntegrityError):
+                        db.execute("UPDATE inbox_messages SET recipient_account_id='missing-account'")
+                    self.assertEqual(PROBE['rows'](db), before_rows)
+                    PROBE['checked'](db)
+                    db.rollback()
+                    self.assertEqual(PROBE['schema'](db), before_schema)
+                    self.assertEqual(PROBE['rows'](db), before_rows)
+                    PROBE['checked'](db)
+                finally:
+                    db.close()
+        print("CC_DEV_ORDER_REHEARSAL_PASS 0001-0050,0052,0051; synthetic Season 0 and paid-history fixtures; no remote certification")
+
     def test_runtime_sql_dependency_inventory(self):
         """Emit an exact source inventory; matches are not automatic edits."""
         import json
