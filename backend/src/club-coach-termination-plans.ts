@@ -8,6 +8,7 @@ import {abortUnless} from './atomic-guard.ts';
 import {ARC_LIMIT,clubTreasuryId,userWalletId,economicAssert,economicReconciliationGuard} from './economic-ledger.ts';
 import {requireEconomicGenesisGuard} from './economic-genesis.ts';
 import {coachTerminationEvidence} from './club-coach-termination-policy.ts';
+import {prepareClubCoachCutoff} from './club-coach-cutoff.ts';
 import {coachPostingPlan} from './club-coach-posting-policy.ts';
 type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;annual_salary_base:number;first_payday_tick:number;end_season:number};
 type Summary={rawCount:number;verifiedCount:number;firstTick:number|null;lastTick:number|null;unpaidSeals:number};
@@ -25,8 +26,11 @@ export async function prepareTerminationEvidence(db:Database,world:WorldV1,term:
  SELECT * FROM evidence`;
  const summary=await db.prepare(evidenceSql).bind(...args).first<Summary>();
  if(!summary)throw fail();
- const amounts=coachTerminationEvidence({firstPaydayTick:term.first_payday_tick,endSeason:term.end_season,season:world.seasonNumber,day:world.day,annualSalaryBase:term.annual_salary_base,summary});
- return {amounts,guards:[abortUnless(db,'SELECT 1 FROM ('+evidenceSql+') WHERE rawCount=? AND verifiedCount=? AND firstTick IS ? AND lastTick IS ? AND unpaidSeals=?',[...args,summary.rawCount,summary.verifiedCount,summary.firstTick,summary.lastTick,summary.unpaidSeals])]};
+ const currentTick=(world.seasonNumber-1)*56+world.day;
+ const due=term.first_payday_tick<=currentTick&&world.seasonNumber<=term.end_season;
+ const cutoff=world.phase==='active'&&[28,56].includes(world.day)?await prepareClubCoachCutoff(db,world,term.club_key,due?term.id:null):null;
+ const amounts=coachTerminationEvidence({firstPaydayTick:term.first_payday_tick,endSeason:term.end_season,season:world.seasonNumber,day:world.day,annualSalaryBase:term.annual_salary_base,summary,cutoff:cutoff?.cutoff});
+ return {amounts,cutoff:cutoff?.cutoff??null,guards:[...(cutoff?.guards??[]),abortUnless(db,'SELECT 1 FROM ('+evidenceSql+') WHERE rawCount=? AND verifiedCount=? AND firstTick IS ? AND lastTick IS ? AND unpaidSeals=?',[...args,summary.rawCount,summary.verifiedCount,summary.firstTick,summary.lastTick,summary.unpaidSeals])]};
 }
 export async function prepareTerminationPosting(db:Database,world:WorldV1,term:Term,eventId:string,kind:'resignation'|'dismissal',amountBase:number,now:number){
  if(!Number.isSafeInteger(amountBase)||amountBase<0||amountBase>ARC_LIMIT)throw new ApiError(409,'coach_insufficient_settlement_funds');

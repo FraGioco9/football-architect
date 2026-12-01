@@ -50,7 +50,7 @@ export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,i
  const effects=[
   db.prepare(`INSERT INTO club_coach_events
    (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
-   VALUES(?,?,?,?,?,NULL,?,?,?,?,?,?,?)`).bind(eventId,eventId,hash,term.club_key,term.id,actor,input.action,world.generation,world.seasonNumber,world.day,now,JSON.stringify({contractVersion:term.version,amountBase,nextUnsettledTick:evidence.amounts.nextUnsettledTick})),
+   VALUES(?,?,?,?,?,NULL,?,?,?,?,?,?,?)`).bind(eventId,eventId,hash,term.club_key,term.id,actor,input.action,world.generation,world.seasonNumber,world.day,now,JSON.stringify({contractVersion:term.version,amountBase,nextUnsettledTick:evidence.amounts.nextUnsettledTick,paydayCutoff:evidence.cutoff})),
   ...(settlement?.receiptEffects??[]),
   db.prepare('UPDATE club_coach_contracts SET version=version+1,closed_at=?,close_reason=? WHERE id=? AND version=? AND closed_at IS NULL').bind(now,policy.reason,term.id,term.version)
  ];

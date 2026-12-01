@@ -20,3 +20,10 @@ test('midseason appointment and fully settled final term are handled without pro
  assert.equal(coachTerminationEvidence({...base,firstPaydayTick:56,season:1,day:30}).dismissalBase,253);
  assert.equal(coachTerminationEvidence({...base,endSeason:1,season:1,day:56,summary:{rawCount:2,verifiedCount:2,firstTick:28,lastTick:56,unpaidSeals:0}}).dismissalBase,0);
 });
+
+test('verified pre-seal exit counts the current nominal installment as future',()=>{
+ assert.equal(coachTerminationEvidence({...base,season:1,day:28,cutoff:'before'}).dismissalBase,303);
+ assert.equal(coachTerminationEvidence({...base,season:1,day:56,cutoff:'before',summary:{rawCount:1,verifiedCount:1,firstTick:28,lastTick:28,unpaidSeals:0}}).dismissalBase,253);
+ assert.throws(()=>coachTerminationEvidence({...base,season:1,day:28,cutoff:'before',summary:{...empty,unpaidSeals:1}}));
+ assert.throws(()=>coachTerminationEvidence({...base,season:1,day:30,cutoff:'before'}));
+});

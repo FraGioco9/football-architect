@@ -15,7 +15,10 @@ WITH scope AS (SELECT ? AS generation,? AS season,? AS day),
   AND NOT EXISTS(SELECT 1 FROM club_coach_events e WHERE e.contract_id=c.id
    AND c.closed_at=e.occurred_at AND e.generation=c.generation
    AND e.kind=CASE c.close_reason WHEN 'expired' THEN 'contract_expired' WHEN 'new_contract' THEN 'amended' ELSE c.close_reason END
-   AND (e.season-1)*56+e.day<(s.season-1)*56+s.day)
+   AND ((e.season-1)*56+e.day<(s.season-1)*56+s.day OR
+    (e.season=s.season AND e.day=s.day AND json_extract(e.payload_json,'$.paydayCutoff')='before'
+     AND NOT EXISTS(SELECT 1 FROM club_coach_events f WHERE f.contract_id=c.id AND f.generation=s.generation
+      AND f.season=s.season AND f.day=s.day AND f.kind='payday_sealed'))))
  ), verified AS (
   SELECT v.* FROM club_coach_verified_paydays v,scope s
   WHERE v.generation=s.generation AND v.season=s.season AND v.day=s.day
