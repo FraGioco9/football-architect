@@ -401,7 +401,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
  function setOpen(open){
   if(pendingCloseCleanup){pendingCloseCleanup();pendingCloseCleanup=null}
   button.setAttribute("aria-expanded",String(open));
-  if(open){window.dispatchEvent(new Event("fa:debug-panel-open"));panel.classList.remove("is-closing");panel.hidden=false;backdrop.hidden=false;placePanel();return}
+  if(open){window.dispatchEvent(new Event("fc:debug-panel-open"));panel.classList.remove("is-closing");panel.hidden=false;backdrop.hidden=false;placePanel();return}
   openDropdown?.close();panel.classList.add("is-closing");backdrop.hidden=true;
   let timeoutId;
   const cleanup=()=>{clearTimeout(timeoutId);panel.removeEventListener("animationend",onAnimationEnd)};
@@ -439,7 +439,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
    setOpen(false);button.classList.add("dismiss-focus");button.focus({preventScroll:true});
   }
  });
- window.addEventListener("fa:stats-dialog-open",()=>{if(!panel.hidden)setOpen(false)});
+ window.addEventListener("fc:stats-dialog-open",()=>{if(!panel.hidden)setOpen(false)});
  window.addEventListener("resize",()=>{openDropdown?.close();move(x,y)});
  window.visualViewport?.addEventListener("resize",()=>openDropdown?.close());
  window.visualViewport?.addEventListener("scroll",()=>openDropdown?.close());

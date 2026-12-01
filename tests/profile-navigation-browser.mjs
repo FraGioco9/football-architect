@@ -24,7 +24,7 @@ async function recordNavigationSource(page,selector,key){
   const save=()=>sessionStorage.setItem(key,JSON.stringify(frames));
   target.addEventListener('click',()=>{
    frames.push(capture());
-   window.dispatchEvent(new Event('fa:navigation-change'));
+   window.dispatchEvent(new Event('fc:navigation-change'));
    frames.push(capture());save();
   },{once:true});
   window.addEventListener('pagehide',()=>{if(frames.length){frames.push(capture());save()}},{once:true});

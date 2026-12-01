@@ -58,7 +58,7 @@
  window.addEventListener('popstate',paint);
  window.addEventListener('fa:club-route-change',paint);
  // The local Debug panel is a separate overlay outside the drawer.
- window.addEventListener('fa:debug-panel-open',()=>{if(phone.matches)drawer(false,false)});
+ window.addEventListener('fc:debug-panel-open',()=>{if(phone.matches)drawer(false,false)});
  // Keep the drawer visible until a cross-document navigation commits.
  // Closing it on click exposes the old page while its replacement is loading.
  sidebar.addEventListener('click',e=>{
@@ -158,6 +158,6 @@
    account?.before(wallet);
   }
  }
- drawer(false);paint();doc.documentElement.removeAttribute('data-preview-club-colors');doc.documentElement.style.removeProperty('--club-primary');doc.documentElement.style.removeProperty('--club-secondary');window.addEventListener('fa:navigation-change',paint);
+ drawer(false);paint();doc.documentElement.removeAttribute('data-preview-club-colors');doc.documentElement.style.removeProperty('--club-primary');doc.documentElement.style.removeProperty('--club-secondary');window.addEventListener('fc:navigation-change',paint);
  new MutationObserver(paint).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
 })();

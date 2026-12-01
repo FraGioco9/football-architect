@@ -208,7 +208,7 @@
    });
    current.addEventListener('close',()=>{if(dialog===current){dialog=null;clearTimeout(closeTimer);current.remove();if(opener?.isConnected)opener.focus({preventScroll:true});opener=null}});
    header.append(title,close);const all=create('ol',undefined,'fa-dev-stats-top');records.forEach((record,i)=>all.append(row(record,ranks[i],key,player)));current.append(header,all);
-   window.dispatchEvent(new Event('fa:stats-dialog-open'));document.body.append(current);current.showModal();sync();close.focus();
+   window.dispatchEvent(new Event('fc:stats-dialog-open'));document.body.append(current);current.showModal();sync();close.focus();
   }
   let previousPresentation=null;
   function render(){

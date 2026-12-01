@@ -33,7 +33,7 @@
  function change(next,other,nextTeam=team){
   mode=options.includes(next)?next:'Default';distinct=other===true;if(byId.has(nextTeam))team=nextTeam;
   persist();
-  window.dispatchEvent(new Event('fa:navigation-change'));
+  window.dispatchEvent(new Event('fc:navigation-change'));
  }
  // Restore the local preview palette before the browser reaches the body.
  const root=document.documentElement;

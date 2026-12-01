@@ -964,7 +964,7 @@ test("DEV navigation catalogue is consumed once through the FC private fixture g
  window.fcNavigationPreview.reset();
  assert.equal(window.fcNavigationPreview.current(),null);
  assert.equal(values.has("fc:dev:navigation-preview"),false);
- assert.deepEqual(events,["fa:navigation-change"]);
+ assert.deepEqual(events,["fc:navigation-change"]);
 });
 
 test("DEV club snapshot globals preserve null publication and event ordering",()=>{
@@ -983,4 +983,19 @@ test("DEV club snapshot globals preserve null publication and event ordering",()
  assert.equal(window.fcDevClubFixturesPublished,true);assert.equal(window.fcDevClubHistoryPublished,true);
  assert.equal(window.fcDevClubFixturesSnapshot,null);assert.equal(window.fcDevClubHistorySnapshot,null);
  assert.equal(events[2].detail,null);assert.equal(events[3].detail,null);
+});
+
+test("DEV shell events use the canonical FC namespace consistently",()=>{
+ const role=read("assets/role-navigation.js").toString();
+ const navigation=read("tools/dev-navigation-preview.js").toString();
+ const widget=read("tools/dev-debug-widget.mjs").toString();
+ const stats=read("assets/competition-stats.js").toString();
+ for(const [name,producer,consumer] of [
+  ["navigation-change",navigation,role],["debug-panel-open",widget,role],["stats-dialog-open",stats,widget]
+ ]){
+  assert.ok(producer.includes("fc:"+name));
+  assert.ok(consumer.includes("fc:"+name));
+  assert.ok(!producer.includes("fa:"+name));
+  assert.ok(!consumer.includes("fa:"+name));
+ }
 });
