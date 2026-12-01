@@ -133,3 +133,15 @@ test('Inbox progressive loading retains scroll and exposes only a retry on failu
  assert.ok(html.includes('id="inbox-retry-more"'));
  for(const id of ['inbox-prev','inbox-next','inbox-page-number'])assert.ok(!html.includes('id="'+id+'"'));
 });
+
+test('license-driven Coach terminal notices are localized and category-bound',()=>{
+ for(const lang of ['en','de','es','fr','it']){
+  for(const templateKey of ['coach.invitation_cancelled','coach.invitation_expired']){
+   const content=messageText({...row,category:'club_coach',templateKey},lang);
+   assert.ok(content.body.includes('IT-1')&&!content.body.includes('{club}'));
+   assert.ok(content.subject&&content.category);
+   assert.throws(()=>messageText({...row,templateKey},lang));
+  }
+  assert.throws(()=>messageText({...row,category:'club_coach'},lang));
+ }
+});
