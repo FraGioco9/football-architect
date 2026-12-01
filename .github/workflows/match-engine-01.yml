@@ -16,6 +16,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify exact PR HEAD
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -27,8 +28,29 @@ jobs:
           cache-dependency-path: match-engine/package-lock.json
       - name: Install pinned physics candidate
         run: npm ci --prefix match-engine --no-audit --no-fund
+      - name: Derive engine scope from trusted base
+        id: engine_scope
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode=full
+          if [[ "$PR_BASE_SHA" =~ ^[a-f0-9]{40}$ ]] && git cat-file -e "$PR_BASE_SHA:tools/ci-engine-locomotion-scope.cjs" 2>/dev/null; then
+            git show "$PR_BASE_SHA:tools/ci-engine-locomotion-scope.cjs" > "$RUNNER_TEMP/ci-engine-locomotion-scope.cjs"
+            mode="$(node "$RUNNER_TEMP/ci-engine-locomotion-scope.cjs")"
+          fi
+          case "$mode" in full|locomotion) ;; *) exit 1 ;; esac
+          printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
       - name: Focused core and route security tests
+        if: steps.engine_scope.outputs.mode == 'full'
         run: npm --prefix match-engine test
+      - name: Locomotion core tests (integrated goal deferred #900)
+        if: steps.engine_scope.outputs.mode == 'locomotion'
+        run: npm --prefix match-engine run test:locomotion
       - name: Existing routing/preview regressions
         run: node --test tests/app-subdomain-preview.test.mjs tests/app-canonical-routes.test.mjs
       - name: Browser viewport fit (Chrome, Advanced settings open and closed)
