@@ -156,3 +156,20 @@ full calendar section is different from the hidden stub, requires an explicit
 URL/first-paint bootstrap and owns document-body dialog/tooltip, global
 calendar handles, listeners and a World subscription. Adapt these lifetimes
 before replacing that section. No sporting or economic rules changed.
+
+## Calendar increment
+
+The full Calendar now joins the nine public page families. Its two classic
+controllers expose idempotent mount/dispose; global listeners and observers
+are released, shared World subscription is unsubscribed, body dialog and
+tooltip are removed, delayed close is cancelled and page-scoped globals and
+metadata are cleared. The hidden stub is no longer retained; Settings remains
+the only retained shared section. The router removes only three canonical
+calendar first-paint markers from the inert section and initializes the
+public URL view/week/season state explicitly, without DEV reads or executing
+downloaded scripts. The existing model, season picker, clock and 56-day
+projection remain authoritative. Cold HTML/DEV startup still uses the
+existing generated bootstrap. Calendar is selected through the existing
+top-bar link, not an invented sidebar item. Authored eligibility, entry-state,
+and dual-engine overlay/history/identity regression. No generated HTML edits
+or sporting state changes; actual native/browser acceptance pending.

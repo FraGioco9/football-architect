@@ -1,6 +1,6 @@
 // NAV-PERSIST-01: navigation primitives and bounded public browser pilot.
 // Installation is explicitly requested by supported page controllers.
-const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players', '/matches', '/history', '/settings']);
+const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players', '/matches', '/history', '/settings', '/calendar']);
 
 // Only explicitly registered, canonical, same-origin public routes are eligible.
 // Query/hash-only navigation belongs to the existing page controller.
@@ -97,9 +97,14 @@ const pilot = Object.freeze({
     ids:['app-dashboard','app-calendar','app-settings','world-history']}),
   '/settings': Object.freeze({id:'app-settings',selector:'#app-settings',
     css:'/assets/app.css',script:'/assets/app.js',classic:true,
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  '/calendar': Object.freeze({id:'app-calendar',selector:'#world-calendar',
+    css:'/assets/app.css',script:'/assets/world-calendar.js',classic:true,stripCalendarBootstrap:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']})
 });
-const sharedHidden = new Set(['app-calendar','app-settings']);
+// Only Settings owns document-lifetime controls in its hidden section.
+// Calendar's hidden stub and full page have different canonical markup.
+const sharedHidden = new Set(['app-settings']);
 const shellMarkers = ['data-role-navigation-bootstrap','data-nav01-bootstrap'];
 const supportedLanguages = new Set(['en','de','es','fr','it']);
 
@@ -207,6 +212,13 @@ function readPage(doc, html, url) {
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
+    if(spec.stripCalendarBootstrap&&node.id===spec.id){
+      const markers=['data-calendar-season-first-paint','data-calendar-arrows-first-paint','data-calendar-week-first-paint'];
+      const scripts=[...node.querySelectorAll('script')];
+      if(scripts.length!==markers.length||scripts.some((script,i)=>script.attributes.length!==1||!script.hasAttribute(markers[i])))
+        throw Error('Unexpected calendar bootstrap');
+      for(const script of scripts)script.remove();
+    }
     if((spec.stripSearchBootstrap||spec.stripPlayersBootstrap)&&node.id===spec.id){
       // The directory's canonical inline script only localizes its search
       // placeholder. Its mount function now does that synchronously.
@@ -239,6 +251,41 @@ function ensureStyle(doc, href, signal) {
     link.addEventListener('load',loaded,{once:true});link.addEventListener('error',failed,{once:true});
     doc.head.append(link);
   });
+}
+
+// Public-only counterpart of the generated cold-load calendar bootstrap.
+// Keep explicit season/week semantics; never consult DEV state or invent a season.
+export function calendarEntry(url, mobile) {
+  const params=url.searchParams;
+  const requestedView=params.get('calendarView'),requestedWeek=Number(params.get('week'));
+  const validWeek=Number.isInteger(requestedWeek)&&requestedWeek>=1&&requestedWeek<=8;
+  const view=['season','week'].includes(requestedView)?requestedView:validWeek||mobile?'week':'season';
+  const explicitWeek=view==='week'&&validWeek;
+  const requested=Number(params.get('season'));
+  const season=Number.isInteger(requested)&&requested>=1&&requested<=999999999?requested:null;
+  const day=explicitWeek?(requestedWeek-1)*7+1:1;
+  const query=new URLSearchParams();
+  if(season!==null&&params.has('season'))query.set('season',String(season));
+  query.set('calendarView',view);
+  if(explicitWeek)query.set('week',String(requestedWeek));
+  if(params.has('lang'))query.set('lang',params.get('lang'));
+  return {query,day,view,week:Math.ceil(day/7),season,explicitWeek};
+}
+
+function initializeCalendar(win,doc){
+  const url=new URL(win.location.href);
+  const state=calendarEntry(url,win.matchMedia('(max-width:620px), (hover:none) and (pointer:coarse)').matches);
+  url.search=state.query.toString();
+  win.history.replaceState(win.history.state,'',url.href);
+  const data=doc.documentElement.dataset;
+  delete data.calendarWeekExplicit;delete data.calendarWeekPending;
+  if(state.explicitWeek)data.calendarWeekExplicit='true';else data.calendarWeekPending='true';
+  data.calendarDay=String(state.day);data.calendarView=state.view;data.calendarWeek=String(state.week);
+  data.calendarSeason=state.season===null?'':String(state.season);
+  const value=doc.getElementById('calendar-season-value');
+  if(value)value.textContent=data.calendarSeason;
+  const week=doc.getElementById('calendar-week-value');
+  if(week&&!data.calendarWeekPending)week.textContent='Week '+state.week;
 }
 
 let installation;
@@ -301,16 +348,36 @@ async function installBrowserPilot(win,doc){
     if(!win.faMountWorldHistory)await import('./world-history.js');
     if(typeof win.faMountWorldHistory!=='function'||!win.faBindCompetitionMenu)throw Error('Unavailable history adapter');
   }
+  async function prepareCalendar(){
+    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.faWorldCalendarModel)await import('./world-calendar-model.js');
+    if(!win.faWorldClockAdapter)await import('./world-clock-adapter.js');
+    if(!win.faMountWorldCalendar)await import('./world-calendar.js');
+    if(!win.faMountCalendarUi)await import('./calendar-simplified.js');
+    if(typeof win.faMountWorldCalendar!=='function'||typeof win.faMountCalendarUi!=='function')
+      throw Error('Unavailable calendar adapter');
+  }
+  function mountCalendar(root){
+    if(!root)return null;
+    const disposeCore=win.faMountWorldCalendar(root);
+    if(typeof disposeCore!=='function')return null;
+    try{
+      const disposeUi=win.faMountCalendarUi(root);
+      if(typeof disposeUi!=='function')throw Error('Calendar UI mount failed');
+      return ()=>{try{disposeUi()}finally{disposeCore()}};
+    }catch(error){disposeCore();throw error}
+  }
   const mountSettings=root=>root?.querySelector('#site-language')&&root.querySelector('[data-theme-choice]')?()=>{}:null;
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
     ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions],
     ['/players',root=>win.faMountPlayersDirectory(root)],['/matches',root=>matches.mountMatches(root)],
-    ['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings]]);
+    ['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
   if(displayed==='/clubs')await prepareClubs();
   if(displayed==='/competitions')await prepareCompetitions();
   if(displayed==='/players')await preparePlayers();
   if(displayed==='/matches')await prepareMatches();
   if(displayed==='/history')await prepareHistory();
+  if(displayed==='/calendar')await prepareCalendar();
   if(win.location.pathname!==displayed||[...mounts.values()].some(fn=>typeof fn!=='function'))return false;
   mainSections(main,pilot[displayed]);
   let dispose=mounts.get(displayed)(main.querySelector(pilot[displayed].selector));
@@ -351,6 +418,7 @@ async function installBrowserPilot(win,doc){
       if(url.pathname==='/players')await preparePlayers();
       if(url.pathname==='/matches')await prepareMatches();
       if(url.pathname==='/history')await prepareHistory();
+      if(url.pathname==='/calendar')await prepareCalendar();
       await ensureStyle(doc,prepared.spec.css,controller.signal);
       if(prepared.spec.extraCss)await ensureStyle(doc,prepared.spec.extraCss,controller.signal);
       if(controller.signal.aborted)throw Error('Navigation aborted');
@@ -380,16 +448,18 @@ async function installBrowserPilot(win,doc){
     if(mode==='push'&&win.location.href!==url.href)win.history.pushState(null,'',url.href);
     main.replaceChildren(...children);
     displayed=url.pathname;lastHref=win.location.href;
+    if(displayed==='/calendar')initializeCalendar(win,doc);
     doc.title=prepared.title;
     doc.querySelector('meta[name="description"]')?.setAttribute('content',prepared.description);
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=sidebar.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings' })[displayed]);
+    const selected=doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[displayed]);
     if(!selected)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);
       if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
     }
+    if(displayed==='/calendar')selected.setAttribute('aria-current','page');
     // Existing role paint is signature-gated: unchanged club/logo DOM stays intact.
     win.dispatchEvent(new Event('fa:navigation-change'));
     dispose=mounts.get(displayed)(main.querySelector(prepared.spec.selector));

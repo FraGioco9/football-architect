@@ -125,11 +125,11 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    });
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
-      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/matches':'.matches-directory:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])' })[path]),path);
+      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/matches':'.matches-directory:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path);
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings' })[path];
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
@@ -229,6 +229,31 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.locator('#theme-dark').click();
    await page.goBack({waitUntil:'commit',timeout:30000});
    await assertPersistent('/matches');
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('#app-nav-dashboard').click();
+   await assertPersistent('/dashboard');
+   // Calendar owns two page controllers and body-mounted overlays.
+   // Preserve the clock link itself and restore explicit week on history.
+   await page.locator('#app-nav-calendar').click();
+   await assertPersistent('/calendar');
+   await page.waitForFunction(()=>document.documentElement.dataset.calendarUiReady==='true');
+   assert.equal(await page.locator('#world-calendar [data-calendar-day]').count(),56);
+   await page.evaluate(()=>window.faWorldCalendar.setWeek(4));
+   await page.waitForFunction(()=>document.documentElement.dataset.calendarWeek==='4');
+   await page.locator('#world-calendar [data-calendar-day="22"]').click();
+   await page.locator('#calendar-event-dialog').waitFor({state:'visible'});
+   await page.locator('.calendar-event-close').click();
+   await page.locator('#calendar-event-dialog').waitFor({state:'hidden'});
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('#app-nav-dashboard').click();
+   await assertPersistent('/dashboard');
+   assert.equal(await page.locator('#calendar-event-dialog,.calendar-marker-tooltip').count(),0,'calendar overlays disposed');
+   assert.equal(await page.evaluate(()=>typeof window.faWorldCalendar),'undefined','calendar controller disposed');
+   await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/calendar');
+   await page.waitForFunction(()=>document.documentElement.dataset.calendarUiReady==='true'&&
+     document.documentElement.dataset.calendarWeek==='4');
+   assert.equal(await page.locator('#calendar-event-dialog').count(),1,'one calendar dialog after remount');
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');

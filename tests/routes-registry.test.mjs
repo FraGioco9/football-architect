@@ -41,7 +41,7 @@ test('A03-04D: classic and CommonJS route cores expose the same immutable pure A
  }
 });
 
-import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator} from '../assets/persistent-navigation.mjs';
+import {resolvePersistentTarget, createPageLifetime, createNavigationCoordinator, calendarEntry} from '../assets/persistent-navigation.mjs';
 const origin = 'https://app.example.test';
 const registered = () => new Map([['/dashboard', async () => 'dashboard'], ['/transfers', async () => 'transfers']]);
 
@@ -195,4 +195,23 @@ test('NAV-PERSIST-01 Matches, History and Settings require explicit page adapter
  }
  assert.equal(resolvePersistentTarget(origin+'/matches','/matches/123',adapters),null);
  assert.equal(resolvePersistentTarget(origin+'/settings','/admin',adapters),null);
+});
+
+test('NAV-PERSIST-01 Calendar entry preserves public cold-load selection without DEV state',()=>{
+ const adapters=registered();
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/calendar',adapters),null);
+ adapters.set('/calendar',async()=> 'calendar');
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/calendar?calendarView=week&week=4',adapters).pathname,'/calendar');
+ for(const [suffix,mobile,view,week,season,explicit] of [
+  ['',false,'season',1,null,false],['',true,'week',1,null,false],
+  ['?week=4',false,'week',4,null,true],['?calendarView=season&week=4',true,'season',1,null,false],
+  ['?season=2&calendarView=week&week=8',false,'week',8,2,true],
+  ['?season=0&calendarView=bad&week=99',true,'week',1,null,false]
+ ]){
+  const entry=calendarEntry(new URL(origin+'/calendar'+suffix),mobile);
+  assert.equal(entry.view,view);assert.equal(entry.week,week);assert.equal(entry.season,season);
+  assert.equal(entry.explicitWeek,explicit);assert.equal(entry.query.has('season'),season!==null);
+  assert.equal(entry.query.has('week'),explicit);
+ }
+ assert.equal(calendarEntry(new URL(origin+'/calendar?lang=it&day=4'),false).query.toString(),'calendarView=season&lang=it');
 });
