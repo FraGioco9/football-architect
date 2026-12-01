@@ -183,6 +183,15 @@ export function resolveInlineActionLabOptions(id,{archiveMode=false,duelTacklePr
 
 // #893: LAB inputs only. The five 3s stages request pace changes,
 // never schedule a shoe strike, ball impulse, or guaranteed speed.
+// Brake exercise requests a normal Moderate run for 3s and then holds
+// the stop intent. Recovery remains a shared engine decision, not a LAB event.
+export const CARRY_BRAKE_REQUEST_TICK=180;
+export function carryBrakeLabIntent(side,tick){
+ if(!['home','away'].includes(side)||!Number.isSafeInteger(tick)||tick<0)
+  throw new TypeError('Known Carry LAB side and nonnegative tick required');
+ return validateCarryMovementIntent({phase:'moderate',
+  heading:{x:side==='home'?1:-1,y:0},stop:tick>=CARRY_BRAKE_REQUEST_TICK});
+}
 export const CARRY_PACE_LAB_STAGES=Object.freeze(['control','moderate','sprint','moderate','control']);
 export function carryPaceLabIntent(side,tick){
  if(!['home','away'].includes(side)||!Number.isSafeInteger(tick)||tick<0)

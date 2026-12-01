@@ -10,7 +10,7 @@ import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
 import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
 import {createNativeCarryContactObserver} from '../src/native-carry-contact-events.mjs';
-import {CARRY_PACE_LAB_STAGES,carryPaceLabIntent,observeExplicitCarryMovement,createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
+import {CARRY_BRAKE_REQUEST_TICK,carryBrakeLabIntent,CARRY_PACE_LAB_STAGES,carryPaceLabIntent,observeExplicitCarryMovement,createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
  const createControlledActionLab=(R,id,options={})=>createCurrentActionLab(R,id,{
   ...options,historicalEvidenceBaseline:!['shot-solo','pass-pair','cross-pair','carry-solo','dribble-1v1','keeper-1v1','defender-1v1','overload-2v1','duel-2v2','duel-3v3'].includes(id)
@@ -1320,6 +1320,77 @@ test('#893 real Change pace five-stage mirrored observations preserve provenance
    }
    assert.ok(stages.some(s=>s.acceptedTicks>0),'intent reached shared mover');
    console.log('ME-893 PACE OBSERVATION '+JSON.stringify({shotSide,stages:stages.map(({playerSpeedSum,ballSpeedSum,...stage})=>({...stage,meanPlayerMps:playerSpeedSum/180,meanBallMps:ballSpeedSum/180}))}));
+  }finally{lab.dispose();}
+ }
+});
+
+test('#893 Brake requests a stop without scheduling an impulse',()=>{
+ assert.equal(CARRY_BRAKE_REQUEST_TICK,180);
+ for(const side of ['home','away']){
+  const dir=side==='home'?1:-1;
+  for(const tick of [0,179,180,181,539,1000]){
+   assert.deepEqual(carryBrakeLabIntent(side,tick),
+    {phase:'moderate',heading:{x:dir,y:0},stop:tick>=180});
+  }
+ }
+ assert.throws(()=>carryBrakeLabIntent('none',0));
+ assert.throws(()=>carryBrakeLabIntent('home',-1));
+});
+
+test('#893 real Brake trace separates player stop, rolling ball and recovery',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away']){
+  const id=shotSide+'-10',opts={shotSide,variantIndex:0,carryRunwayStart:true,...resolveInlineActionLabOptions('carry-solo')};
+  const lab=createCurrentActionLab(R,'carry-solo',opts);
+  try{
+   let previous=lab.snapshot(),beforeStop=null,final=null;
+   let runAccepted=0,stopAccepted=0,brakeImpulses=0,solverTouches=0,escapeTicks=0,recoveryTicks=0;
+   let peakRunPlayerMps=0,peakRunBallMps=0,peakStopGapM=0,peakPlayerDecelerationMps2=0;
+   let jointRestTicks=0,longestJointRestTicks=0,runnerOnlyRestTicks=0;
+   for(let i=0;i<540;i++){
+    const intent=carryBrakeLabIntent(shotSide,i),frame=lab.step(intent),o=frame.carryMovementObservation;
+    const p=frame.observedMovementPlayers.find(x=>x.id===id),q=previous.observedMovementPlayers.find(x=>x.id===id);
+    assert.equal(o.tick,i+1);assert.deepEqual(o.requested,intent);assert.equal(o.actorId,id);
+    assert.equal(o.officialPossession,false);
+    assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<=8/60+1e-5,'no player teleport');
+    assert.equal(o.playerSpeedMps,Math.hypot(p.vx,p.vy));
+    assert.equal(o.ballSpeedMps,Math.hypot(frame.ball.velocity.x,frame.ball.velocity.y));
+    assert.equal(o.gapM,Math.hypot(p.x-frame.ball.position.x,p.y-frame.ball.position.y));
+    if(!intent.stop){
+     runAccepted+=Number(o.accepted);
+     peakRunPlayerMps=Math.max(peakRunPlayerMps,o.playerSpeedMps);
+     peakRunBallMps=Math.max(peakRunBallMps,o.ballSpeedMps);
+     beforeStop=o;
+    }else{
+     stopAccepted+=Number(o.accepted);
+     peakStopGapM=Math.max(peakStopGapM,o.gapM);
+     peakPlayerDecelerationMps2=Math.max(peakPlayerDecelerationMps2,60*Math.max(0,-(o.playerSpeedChangeMps??0)));
+     escapeTicks+=Number(o.gapM>.85);
+     recoveryTicks+=Number(o.accepted&&o.cycleStage==='intercept');
+     solverTouches+=o.solverCarryTouches;
+     if(o.appliedCarryAction&&frame.action.decisionContext?.nativeCarryTouch?.carryIntent?.stop===true){
+      assert.equal(frame.action.nativeShoeContactVerified,true);
+      assert.equal(frame.nativePairedFootEvidence[id].exclusivePhysicalStart,true);
+      brakeImpulses++;
+     }
+     // Diagnostic only: a runner at rest is not proof of ball retention.
+     // Use the existing brake reach/speed bounds, not a new possession rule.
+     const runnerRest=o.playerSpeedMps<=.12,ballRest=o.ballSpeedMps<=.12;
+     const jointRest=runnerRest&&ballRest&&o.gapM<=.85;
+     runnerOnlyRestTicks+=Number(runnerRest&&!jointRest);
+     jointRestTicks=jointRest?jointRestTicks+1:0;
+     longestJointRestTicks=Math.max(longestJointRestTicks,jointRestTicks);
+     final=o;
+    }
+    previous=frame;
+   }
+   assert.ok(runAccepted>0,'run intent reached canonical mover');
+   assert.ok(stopAccepted>0,'stop intent reached canonical mover');
+   assert.ok(beforeStop&&final&&final.requested.stop);
+   console.log('ME-893 BRAKE OBSERVATION '+JSON.stringify({shotSide,runAccepted,stopAccepted,brakeImpulses,solverTouches,
+    escapeTicks,recoveryTicks,peakRunPlayerMps,peakRunBallMps,peakStopGapM,peakPlayerDecelerationMps2,
+    longestJointRestTicks,runnerOnlyRestTicks,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
+    final:{playerMps:final.playerSpeedMps,ballMps:final.ballSpeedMps,gapM:final.gapM}}));
   }finally{lab.dispose();}
  }
 });
