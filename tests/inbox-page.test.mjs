@@ -23,3 +23,15 @@ test('message URL preserves language and does not accept arbitrary identifiers',
  assert.equal(messageHref(detail,null),'/inbox?lang=it');
  assert.equal(selectedMessage(new URL('https://app.example/inbox?message=invalid')),null);
 });
+
+import {readFileSync} from 'node:fs';
+import {renderInboxPage} from '../tools/render-inbox-page.mjs';
+test('checked-in Inbox is derived byte-for-byte from the account shell',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ const html=renderInboxPage(read('account/index.html'),read('templates/inbox-content.html'));
+ assert.equal(html,read('inbox/index.html'));
+ assert.ok(html.includes('name="robots" content="noindex,nofollow"'));
+ assert.ok(!html.includes('/assets/account-settings.js'));
+ assert.ok(html.includes('/assets/inbox-page.mjs'));
+ assert.ok(!html.includes('fixture-account'));
+});

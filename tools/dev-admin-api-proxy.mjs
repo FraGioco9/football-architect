@@ -81,6 +81,12 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  const economyQuery=req.method==='GET'&&(
   /^\/api\/admin\/economy\/(?:summary|reconciliation|clubs|ledger)\?denomination=arc2$/.test(raw)||
   /^\/api\/admin\/economy\/(?:clubs\?page=[1-7]&checkpoint=[0-9a-f]{64}|ledger\?(?:cursor=[1-9][0-9]{0,14}(?:%3A|:)[0-9a-f-]{36}&)?checkpoint=[0-9a-f]{64})(?:&denomination=arc2)?$/.test(raw));
+ // Private account Inbox: only bounded canonical query values and UUID paths.
+ const inboxList=raw==='/api/player/inbox'||/^\/api\/player\/inbox\?(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})){0,2}$/.test(raw)&&(()=>{
+  const keys=raw.split('?')[1].split('&').map(v=>v.split('=')[0]);return new Set(keys).size===keys.length;
+ })();
+ const inboxDetail=/^\/api\/player\/inbox\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/read)?$/.exec(raw);
+ const inboxMethod=inboxList?'GET':inboxDetail?(inboxDetail[1]?'POST':'GET'):null;
  const adminPath=economyQuery?raw.split('?')[0]:licenseAccountQuery?'/api/admin/club-licenses/accounts':contractsPath;
  const profileRead=/^\/api\/profiles\/[A-Za-z0-9_]{3,24}$/.test(raw);
  const publicRead=profileRead||raw==='/api/world/history'||playersRead||matchesRead||clubRoster||clubOverview||clubHistory||clubFixturesRead||/^\/api\/competitions\/(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])\/seasons\/[1-9][0-9]{0,8}$/.test(raw)||/^\/api\/calendar\/seasons\/[1-9][0-9]{0,8}\/days\/(?:[1-9]|[1-4][0-9]|5[0-6])$/.test(raw);
@@ -88,7 +94,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  const anonymousRead=publicRead||raw==='/api/world'||raw==='/api/world/history';
  const localClient=loopback(req.socket.remoteAddress)&&hostPattern.test(req.headers.host||'');
  const lanPublic=lanEnabled&&anonymousRead&&req.method==='GET'&&privateIPv4(req.socket.remoteAddress)&&lanHostAllowed(req.headers.host,lanHosts);
- if(!(localClient||lanPublic)||(raw.includes('%')&&!playersRead&&!licenseAccountQuery&&!economyQuery)||raw.includes('\\')||(raw.includes('?')&&!directoryRead&&!playersRead&&!clubRoster&&!contractsListQuery&&!licenseAccountQuery&&!economyQuery)||raw.includes('#')||/\/\.{1,2}(?:\/|$)/.test(raw))return reply(res,403,'forbidden');
+ if(!(localClient||lanPublic)||(raw.includes('%')&&!playersRead&&!licenseAccountQuery&&!economyQuery)||raw.includes('\\')||(raw.includes('?')&&!directoryRead&&!playersRead&&!clubRoster&&!contractsListQuery&&!licenseAccountQuery&&!economyQuery&&!inboxList)||raw.includes('#')||/\/\.{1,2}(?:\/|$)/.test(raw))return reply(res,403,'forbidden');
  const adminRoutes={"/api/admin/inspection/access":"GET","/api/admin/economy/clubs":"GET","/api/admin/economy/ledger":"GET","/api/admin/reset/options":"GET","/api/admin/reset/preview":"POST","/api/admin/economy/summary":"GET","/api/admin/economy/reconciliation":"GET","/api/admin/club-licenses":"GET|POST","/api/admin/club-licenses/accounts":"GET","/api/admin/contracts":"GET","/api/admin/contracts/preview":"POST","/api/admin/contracts/sign":"POST","/api/admin/players":"GET","/api/admin/players/preview":"POST","/api/admin/players/draft":"POST","/api/admin/players/commit":"POST","/api/admin/session":"GET","/api/admin/login":"POST","/api/admin/logout":"POST","/api/admin/world":"GET","/api/admin/seasons/events":"GET","/api/admin/seasons/archives":"GET","/api/admin/seasons/next-candidate":"GET","/api/admin/seasons/next-approve":"POST","/api/admin/seasons/next-prepare":"POST","/api/admin/seasons/prepare":"POST","/api/admin/seasons/calendar":"POST","/api/admin/seasons/start":"POST","/api/admin/seasons/advance":"POST","/api/admin/seasons/archive":"POST","/api/admin/seasons/close":"POST","/api/admin/world/reset":"POST","/api/admin/seasons/events/initialize":"POST","/api/admin/seasons/events/start":"POST","/api/admin/seasons/events/advance":"POST","/api/admin/seasons/events/confirm":"POST","/api/admin/seasons/events/reschedule":"POST","/api/admin/seasons/events/domestic-calendar":"POST","/api/admin/seasons/events/international-draw":"POST","/api/admin/seasons/events/international-calendar":"POST"};
  // Only the explicit shared-D1 loopback launcher may proxy the operator.
  const devOperator=raw==='/api/admin/dev-operator'&&localClient&&!shared&&!lanEnabled&&
@@ -99,7 +105,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  const inbox=raw==='/api/local-dev/inbox';
  const player=raw.startsWith('/api/player/');
  if(player&&!/^app\.localhost(?::\d{1,5})?$/.test(req.headers.host||''))return reply(res,403,'forbidden');
- const method=anonymousRead||inbox?'GET':Object.hasOwn(adminRoutes,adminPath)?adminRoutes[adminPath]:Object.hasOwn(playerRoutes,raw)?playerRoutes[raw]:null;
+ const method=anonymousRead||inbox?'GET':Object.hasOwn(adminRoutes,adminPath)?adminRoutes[adminPath]:Object.hasOwn(playerRoutes,raw)?playerRoutes[raw]:inboxMethod;
  if(!method)return reply(res,404,'not_found');
  if(method==='GET|POST'?!['GET','POST'].includes(req.method):req.method!==method)return reply(res,405,'method_not_allowed');
  const chunks=[];let length=0;

@@ -6,6 +6,7 @@ import {renderPlayerDetailPage} from './render-player-detail.mjs';
 import {augmentInspectionDirectory,renderInspectionShell} from './render-admin-inspection.mjs';
 import {renderAdminContracts} from './render-admin-contracts.mjs';
 import {renderAdminLicenses} from './render-admin-licenses.mjs';
+import {renderInboxPage} from './render-inbox-page.mjs';
 // Generates checked-in static app pages from the shared shell (Node.js 22, no npm).
 import {renderWorldCalendar,calendarBootstrap} from "./render-world-calendar.mjs";
 import {buildRoute} from "../assets/routes-registry.mjs";
@@ -360,8 +361,7 @@ function accountTemplate(name){
  return readFileSync(new URL("../templates/"+name+".html",import.meta.url),"utf8").replace(/\r\n/g,"\n");
 }
 writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["account-settings.js"]));
-writeOutput("inbox/index.html",renderAccountPage(accountTemplate("inbox-content"),"Inbox",[])
- .replace("</head>",'  <link rel="stylesheet" href="/assets/inbox-page.css">\n  <script type="module" src="/assets/inbox-page.mjs"></script>\n</head>'));
+writeFinal('inbox/index.html',renderInboxPage(readFileSync(new URL('../account/index.html',import.meta.url),'utf8'),accountTemplate('inbox-content')));
 // #858: derive a minimal public identity shell from the just-verified account
 // output, removing all account-specific bootstraps and private content.
 {
