@@ -15,6 +15,7 @@ const rules=[
  ['world-event-review','(fa|fc):(dev-progress-change|dev-world-day-change|source-change|world-invalidated)',false],
  ['dev-navigation-catalogue-review','(^|[^[:alnum:]_])(fa|fc)DevNavigationCatalogue',false],
  ['dev-navigation-preview-contract-review','(^|[^[:alnum:]_])(fa|fc)NavigationPreview',false],
+ ['dev-first-paint-release-review','(^|[^[:alnum:]_])(fa|fc)DebugFirstPaintRelease',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

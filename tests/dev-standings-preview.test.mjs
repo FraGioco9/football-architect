@@ -527,7 +527,7 @@ test("DEV Season 0 releases the first-paint guard without waiting for club rows"
   validPath:['/competitions/it-1/standings','it-1'],indexPath:false,clubPath:false,
   debugSeason:0,matchdays:0,FLAG:'preview',sessionStorage:{removeItem(){}},
   syncCompetitionLinks(){},renderKey:()=>'1:0:0',
-  window:{addEventListener(){},faDebugFirstPaintRelease(){operations.push('release')}},
+  window:{addEventListener(){},fcDebugFirstPaintRelease(){operations.push('release')}},
   document:{documentElement:{dataset}},registerDebugControls(){},createDebugWidget:()=>({}),
   waitForRows(){operations.push('wait');return new Promise(()=>{})},
   setPreviewEnabled(){operations.push('toggle');return Promise.resolve(true)},

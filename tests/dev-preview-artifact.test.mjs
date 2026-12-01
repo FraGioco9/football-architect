@@ -176,6 +176,9 @@ test('DEBUG-FIRST-PAINT: DEV defaults are gated synchronously and failure cannot
   const document={documentElement:{dataset:{}}};const window={};let timeout;
   runInNewContext(script,{document,window,location:{pathname:'/competitions/eng-1'},sessionStorage:{getItem:()=>value},setTimeout:fn=>{timeout=fn;return 1},clearTimeout(){}});
   assert.equal(document.documentElement.dataset.faDebugPending,enabled?'true':undefined);
+  assert.equal(typeof window.fcDebugFirstPaintRelease,'function');
+  assert.equal(window.faDebugFirstPaintRelease,undefined);
+  if(enabled){window.fcDebugFirstPaintRelease();assert.equal(document.documentElement.dataset.faDebugPending,undefined)}
   if(enabled){timeout();assert.equal(document.documentElement.dataset.faDebugPending,undefined)}
   else assert.equal(timeout,undefined,'OFF should show the ordinary first paint immediately');
  }

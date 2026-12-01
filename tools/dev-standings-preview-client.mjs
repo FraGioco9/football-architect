@@ -505,7 +505,7 @@ if(validPath||indexPath||clubPath||sharedPath){
   widgetRoot=createDebugWidget({page:validPath?"standings":clubPath?"clubs":/^\/players(?:\/index\.html|\/)?$/.test(location.pathname)?"players":"competitions"});
   // Keep the canonical placeholders invisible until DEV results are ready.
   // A failed preview must release the guard rather than leave an empty table.
-  const reveal=()=>{delete document.documentElement.dataset.faDevStandingsPending;window.faDebugFirstPaintRelease?.()};
+  const reveal=()=>{delete document.documentElement.dataset.faDevStandingsPending;window.fcDebugFirstPaintRelease?.()};
   // Unconfirmed Season 0 intentionally has one empty row, not 16 club rows.
   if(validPath&&debugSeason>0)waitForRows().then(()=>setPreviewEnabled(debugEnabled()&&debugSeason>0)).catch(error=>console.error("DEV initial hydration failed:",error)).finally(reveal);
   else reveal();
@@ -576,7 +576,7 @@ if(validPath||indexPath||clubPath||sharedPath){
   window.addEventListener("popstate",syncHistoryPreview);
  }).catch(error => {
   delete document.documentElement.dataset.faDevStandingsPending;
-  window.faDebugFirstPaintRelease?.();
+  window.fcDebugFirstPaintRelease?.();
   console.error("DEV Debug unavailable:", error);
  });
 }
