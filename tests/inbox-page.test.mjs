@@ -58,7 +58,7 @@ test('Inbox errors distinguish missing schema, missing list API and authorizatio
 });
 test('Inbox uses site-native panel and control classes',()=>{
  const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
- for(const cls of ['app-panel inbox-layout','app-players-toolbar inbox-toolbar','app-players-pagination inbox-pagination','app-players-page-button','app-link app-link-secondary'])assert.ok(html.includes(cls),cls);
+ for(const cls of ['app-panel inbox-layout','app-players-toolbar inbox-toolbar','app-players-page-button','app-link app-link-secondary'])assert.ok(html.includes(cls),cls);
 });
 
 import {inboxNotice} from '../assets/inbox-page.mjs';
@@ -75,20 +75,21 @@ test('Inbox uses skeleton-only loading with no separate status row; errors remai
  assert.ok(html.indexOf('id="inbox-status"')>html.indexOf('id="inbox-layout"'));
 });
 
-test('Inbox has a single workspace with compact aligned rows, native pager and skeletons',()=>{
+test('Inbox has a single workspace with compact aligned rows, progressive list and skeletons',()=>{
  const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
  const css=readFileSync(new URL('../assets/inbox-page.css',import.meta.url),'utf8');
  assert.equal((html.match(/class="app-panel /g)||[]).length,1);
  assert.equal((html.match(/class="inbox-placeholder"/g)||[]).length,4);
  assert.equal((html.match(/class="app-skeleton-bar inbox-skeleton-date"/g)||[]).length,4);
  assert.equal((html.match(/class="app-skeleton-bar inbox-skeleton-time"/g)||[]).length,4);
- assert.equal((html.match(/class="app-players-page-button"/g)||[]).length,3);
+ assert.equal((html.match(/class="app-players-page-button"/g)||[]).length,2);
  assert.ok(css.includes('.inbox-placeholder,.inbox-entry{display:grid;'));
  assert.ok(css.includes('min-height:56px;'));
- assert.ok(html.includes('id="inbox-page-number"'));
+ assert.ok(html.includes('id="inbox-more" hidden'));
+ assert.ok(!html.includes('id="inbox-page-number"'));
 });
 
-test('Inbox stretches inside the shared viewport and keeps its toolbar and pager fixed',()=>{
+test('Inbox stretches inside the shared viewport and keeps its toolbar fixed',()=>{
  const css=readFileSync(new URL('../assets/inbox-page.css',import.meta.url),'utf8');
  assert.ok(css.includes('.app-main:has(>[data-inbox-page]){display:flex;flex:1 1 0;min-height:0;'));
  assert.ok(css.includes('.inbox-layout.app-panel{display:grid;flex:1 1 0;'));
@@ -110,4 +111,13 @@ test('Inbox filter reuses the shared menu binding and has final trigger and chev
  assert.ok(page.includes('win.faBindCompetitionMenu('));
  assert.ok(page.includes('if(filter.disabled||value===filter.value)return;'));
  assert.ok(generated.includes('/assets/competition-tabs.js'));
+});
+
+import {appendInboxRows,canLoadInboxMore} from '../assets/inbox-page.mjs';
+test('Inbox progressive batches append in order, ignore duplicates and never trigger concurrently',()=>{
+ const a={id:'a'},b={id:'b'},c={id:'c'};
+ assert.deepEqual(appendInboxRows([a,b],[b,c,c]),[a,b,c]);
+ const ready={cursor:'next',busy:false,pending:false,failed:false,visible:true,remaining:112};
+ assert.equal(canLoadInboxMore(ready),true);
+ for(const [key,value] of [['cursor',null],['busy',true],['pending',true],['failed',true],['visible',false],['remaining',113]])assert.equal(canLoadInboxMore({...ready,[key]:value}),false);
 });

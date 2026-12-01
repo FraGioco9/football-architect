@@ -330,17 +330,18 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
                 </div>
                 <button type="button" id="inbox-refresh" class="app-players-page-button" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg><span data-inbox-text="refresh">Refresh</span></button>
               </div>
-              <div id="inbox-list">
+              <div id="inbox-list" tabindex="0" role="region" aria-label="Messages" data-inbox-label="messages">
+                <div id="inbox-rows">
                 <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><div class="inbox-row-time"><span class="app-skeleton-bar inbox-skeleton-date"></span><span class="app-skeleton-bar inbox-skeleton-time"></span></div></div>
                 <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><div class="inbox-row-time"><span class="app-skeleton-bar inbox-skeleton-date"></span><span class="app-skeleton-bar inbox-skeleton-time"></span></div></div>
                 <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><div class="inbox-row-time"><span class="app-skeleton-bar inbox-skeleton-date"></span><span class="app-skeleton-bar inbox-skeleton-time"></span></div></div>
                 <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><div class="inbox-row-time"><span class="app-skeleton-bar inbox-skeleton-date"></span><span class="app-skeleton-bar inbox-skeleton-time"></span></div></div>
+                </div>
+                <div id="inbox-more" hidden>
+                  <div class="inbox-more-skeleton" aria-hidden="true" hidden><span class="app-skeleton-bar"></span><span class="app-skeleton-bar"></span></div>
+                  <button type="button" class="app-players-page-button" id="inbox-retry-more" data-inbox-text="retry" hidden>Try again</button>
+                </div>
               </div>
-              <nav class="app-players-pagination inbox-pagination" aria-label="Pagination" data-inbox-label="pagination">
-                <button type="button" id="inbox-prev" class="app-players-page-button" disabled data-inbox-text="prev">Previous</button>
-                <span class="app-players-page-count" id="inbox-page-number" aria-live="polite"><span class="app-skeleton-bar" aria-hidden="true"></span></span>
-                <button type="button" id="inbox-next" class="app-players-page-button" disabled data-inbox-text="next">Next</button>
-              </nav>
             </section>
             <section class="inbox-detail-panel" aria-label="Message" data-inbox-label="message">
               <button type="button" id="inbox-back" class="app-link app-link-secondary" hidden><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg><span data-inbox-text="back">Back to messages</span></button>

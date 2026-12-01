@@ -704,22 +704,22 @@ try{
     assert.equal(await page.locator('#inbox-list .inbox-placeholder').count(),4);
     assert.equal(await page.locator('[data-inbox-page] .app-panel').count(),1);
     assert.equal(await page.locator('#inbox-status').isVisible(),false);
-    assert.equal(await page.locator('#inbox-page-number .app-skeleton-bar').count(),1);
+    assert.equal(await page.locator('#inbox-more').isVisible(),false);
     assert.equal(await page.locator('#inbox-list .inbox-entry').count(),0);
    }finally{hold=false;release()}
    await page.locator('#inbox-layout[aria-busy=false]').waitFor();
    assert.equal(permissionReads,1,'Inbox reuses destination session, not a second permission request');
    assert.equal(sessionReads,1);assert.equal(listReads,1);
-   assert.equal(await page.locator('#inbox-page-number').textContent(),'1');
+   assert.equal(await page.locator('#inbox-page-number').count(),0);
    const geometry=await page.evaluate(()=>{
     const box=s=>document.querySelector(s).getBoundingClientRect();
     const main=document.querySelector('#main-content'),pad=parseFloat(getComputedStyle(main).paddingBottom);
-    const panel=box('#inbox-layout'),pager=box('.inbox-pagination'),list=box('#inbox-list'),shell=box('.fa-shell-content-scroll');
-    return {panelHeight:panel.height,mainGap:Math.abs(box('#main-content').bottom-pad-panel.bottom),pagerGap:Math.abs(pager.bottom-panel.bottom),listHeight:list.height,shellBottom:shell.bottom,panelBottom:panel.bottom};
+    const panel=box('#inbox-layout'),list=box('#inbox-list'),shell=box('.fa-shell-content-scroll');
+    return {panelHeight:panel.height,mainGap:Math.abs(box('#main-content').bottom-pad-panel.bottom),listGap:Math.abs(list.bottom-panel.bottom),listHeight:list.height,shellBottom:shell.bottom,panelBottom:panel.bottom};
    });
    assert.ok(geometry.panelHeight>420,'Inbox fills remaining vertical space');
    assert.ok(geometry.mainGap<2,'Panel ends at the shared main content padding');
-   assert.ok(geometry.pagerGap<=2,'Pager stays at bottom of panel');
+   assert.ok(geometry.listGap<=2,'List uses space to the bottom of panel');
    assert.ok(geometry.listHeight>300&&geometry.panelBottom<=geometry.shellBottom,'List expands within the viewport');
    assert.equal(await page.locator('#inbox-status').isVisible(),false);
    assert.ok(await page.locator('#inbox-list .inbox-entry').evaluate(el=>el.getBoundingClientRect().height<=60),'Compact aligned message row');
