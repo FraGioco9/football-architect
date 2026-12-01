@@ -170,7 +170,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    if((keys!=='draftId'&&!scaled)||typeof input.draftId!=='string')throw new ApiError(422,'invalid_players_generation');
    const data=await readPlayerGenerationDraft(db,session,input.draftId,now);
    for(const candidate of data.candidates){
-    const value=candidate.market_value_arc;
+    const value=candidate.marketValueBaseCc;
     if(value!==null&&(typeof value!=='number'||!Number.isSafeInteger(value)||value<0))throw new ApiError(503,'players_preview_unavailable');
    }
    return json(200,projectCcDraft(data));

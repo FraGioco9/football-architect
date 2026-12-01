@@ -112,7 +112,7 @@ test('public Worker roster route rejects query/pagination/mutations and unknown 
  assert.equal(modern.status,200);
  assert.deepEqual(await modern.json(),payload);
  const base=await readPublicClubRoster(db,'IT-1');
- assert.deepEqual(payload.players,base.players.map(({market_value_arc,...p})=>({...p,market_value_cc:market_value_arc===null?null:market_value_arc*1000})));
+ assert.deepEqual(payload.players,base.players.map(({marketValueBaseCc,...p})=>({...p,market_value_cc:marketValueBaseCc===null?null:marketValueBaseCc*1000})));
  for(const query of ['?denomination=arc2','?denomination=arc1','?denomination=cc2&denomination=cc2','?denomination=cc2&season=0','?denomination=%63c2']){
   assert.equal((await call('/api/clubs/IT-1/roster'+query)).status,422);
  }
@@ -168,6 +168,7 @@ test('Contracts route is anonymous read-only, strict and fails closed on stale w
  const current=await ok.json() as {clubKey:string;count:number;players:{market_value_cc:number|null;contract:{currentSeasonalSalaryCc:number}}[];ccDenomination:string};
  assert.equal(current.ccDenomination,'cc-denomination-v2');
  assert.equal(current.players[0].contract.currentSeasonalSalaryCc,125000);
+ assert.equal(Object.hasOwn(current.players[0],'marketValueBaseCc'),false);
  assert.equal(Object.hasOwn(current.players[0],'market_value_arc'),false);
  const modern=await call(path+'?denomination=cc2');assert.equal(modern.status,200);
  assert.deepEqual(await modern.json(),current);

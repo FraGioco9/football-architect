@@ -78,7 +78,7 @@ export function parsePublicPlayerQuery(raw=''){
     (heightMin!==undefined&&heightMax!==undefined&&heightMin>heightMax))
   throw new TypeError('invalid_public_request');
  const filters={};
- if(values.sort!==undefined){filters.sort=values.sort==='market_value_cc'?'market_value_arc':values.sort;filters.order=values.order||(['nationality','name','positions','foot'].includes(values.sort)?'asc':'desc');}
+ if(values.sort!==undefined){filters.sort=values.sort;filters.order=values.order||(['nationality','name','positions','foot'].includes(values.sort)?'asc':'desc');}
  if(values.name!==undefined)filters.name=nameValue(values.name);
  if(values.attributes!==undefined)filters.attributes=attributeValue(values.attributes);
  if(values.nationality!==undefined)filters.nationality=values.nationality.split(',');

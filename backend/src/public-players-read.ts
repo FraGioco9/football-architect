@@ -94,7 +94,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
   ...[...FILTER_ATTRIBUTE_KEYS].map(key=>[key,"json_extract(payload_json,'$.attributes."+key+"')"] as [string,string])
  ]);
  if(filters.order!==undefined&&!filters.sort)throw new ApiError(422,'invalid_public_request');
- const valueSort=filters.sort==='market_value_arc';
+ const valueSort=filters.sort==='market_value_cc';
  const valueRange=filters.valueMin!==undefined||filters.valueMax!==undefined;
  if([filters.valueMin,filters.valueMax].some(v=>v!==undefined&&(!Number.isSafeInteger(v)||v<0))||
     (filters.valueMin!==undefined&&filters.valueMax!==undefined&&filters.valueMin>filters.valueMax))throw new ApiError(422,'invalid_public_request');
@@ -148,7 +148,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
    throw new ApiError(503,'players_unavailable');
   const players=ranked.map(row=>{
    const player=project(row);
-   if(player.market_value_arc!==row.cached_market_value_cc)throw new ApiError(503,'players_unavailable');
+   if(player.marketValueBaseCc!==row.cached_market_value_cc)throw new ApiError(503,'players_unavailable');
    return player;
   });
   await assertOpeningPublished(db);const after=await readWorld(db);

@@ -92,7 +92,7 @@ test('public currency branding is immutable and independent of denomination',()=
 
 test('CC transport projects only explicit fields, preserves evidence and rejects scaled input',async()=>{
  const {projectCcPlayers,projectCcDetail,projectCcContractQuote,projectCcEconomyLedger,projectCcEconomySummary}=await import('../backend/src/cc-read-projection.mjs');
- const base={players:[{id:7,market_value_arc:123},{id:8,market_value_arc:null}],count:2};
+ const base={players:[{id:7,marketValueBaseCc:123},{id:8,marketValueBaseCc:null}],count:2};
  const snapshot=JSON.stringify(base);
  const expected={ccDenomination:'cc-denomination-v2',players:[{id:7,market_value_cc:123000},{id:8,market_value_cc:null}],count:2};
  assert.deepEqual(projectCcPlayers(base),expected);
@@ -105,9 +105,9 @@ test('CC transport projects only explicit fields, preserves evidence and rejects
  assert.deepEqual(summary.payroll.rows,[{earnedCc:'1000',paidCc:'0',arrearsCc:'0'}]);
  assert.throws(()=>projectCcPlayers(expected));
  assert.throws(()=>projectCcPlayers({...base,arcDenomination:'arc-denomination-v2'}));
- assert.throws(()=>projectCcPlayers({...base,players:[{market_value_arc:1,market_value_cc:1000}]}));
+ assert.throws(()=>projectCcPlayers({...base,players:[{marketValueBaseCc:1,market_value_cc:1000}]}));
  const {parsePublicPlayerQuery}=await import('../backend/src/public-players-filters.mjs');
- assert.deepEqual(parsePublicPlayerQuery('?denomination=cc2&sort=market_value_cc&valueMin=1001'),{page:1,filters:{sort:'market_value_arc',order:'desc',valueMin:1001},denomination:'cc2'});
+ assert.deepEqual(parsePublicPlayerQuery('?denomination=cc2&sort=market_value_cc&valueMin=1001'),{page:1,filters:{sort:'market_value_cc',order:'desc',valueMin:1001},denomination:'cc2'});
  for(const q of ['?denomination=cc2&denomination=arc2','?denomination=cc2&sort=market_value_arc','?denomination=arc2','?denomination=%63c2'])assert.throws(()=>parsePublicPlayerQuery(q));
 });
 
@@ -119,9 +119,9 @@ test('#891 CC denomination contract is frozen with the approved factor',()=>{
 
 test('#891 CC endpoints project canonical base amounts directly and reject marked data',async()=>{
  const p=await import('../backend/src/cc-read-projection.mjs');
- const list={count:2,players:[{id:1,market_value_arc:123},{id:2,market_value_arc:null}]};
+ const list={count:2,players:[{id:1,marketValueBaseCc:123},{id:2,marketValueBaseCc:null}]};
  assert.deepEqual(p.projectCcPlayers(list),{count:2,players:[{id:1,market_value_cc:123000},{id:2,market_value_cc:null}],ccDenomination:'cc-denomination-v2'});
- assert.equal(list.players[0].market_value_arc,123);
+ assert.equal(list.players[0].marketValueBaseCc,123);
  for(const marked of [{...list,arcDenomination:'arc-denomination-v2'},{...list,ccDenomination:'cc-denomination-v2'}])assert.throws(()=>p.projectCcPlayers(marked));
  assert.deepEqual(p.projectCcDetail({player:list.players[0],contract:{status:'free_agent'},representation:null}),{player:{id:1,market_value_cc:123000},contract:{status:'free_agent'},representation:null});
  assert.deepEqual(p.projectCcDetail({player:list.players[0],contract:{status:'signed',salaryPerSeasonArc:101,paidThisSeasonArc:50},representation:{id:'agent'}}).contract,{status:'signed',salaryPerSeasonCc:101000,paidThisSeasonCc:50000});
@@ -133,7 +133,9 @@ test('#891 CC endpoints project canonical base amounts directly and reject marke
  assert.deepEqual(p.projectCcEconomyReconciliation({report:{stockArc:'123',netIssuedArc:'123'}}).report,{stockCc:'123000',netIssuedCc:'123000'});
  assert.deepEqual(p.projectCcEconomyClubs({rows:[{balanceArc:'123',heldArc:'3',availableArc:'120'}]}).rows,[{balanceCc:'123000',heldCc:'3000',availableCc:'120000'}]);
  for(const value of ['01','1e3','1.5','9007199254740991',1])assert.throws(()=>p.projectCcEconomyLedger({rows:[{amountArc:value}]}));
- assert.throws(()=>p.projectCcPlayers({players:[{market_value_arc:1,market_value_cc:1000}]}));
+ assert.throws(()=>p.projectCcPlayers({players:[{marketValueBaseCc:1,market_value_cc:1000}]}));
+ assert.throws(()=>p.projectCcPlayers({players:[{market_value_arc:1}]}));
+ assert.throws(()=>p.projectCcDetail({player:{market_value_arc:1},contract:{},representation:null}));
 });
 
 test('#891 persisted V1 economic evidence retains exact ordered bytes and canonical payroll keys',async()=>{

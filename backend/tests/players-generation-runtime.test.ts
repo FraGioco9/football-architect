@@ -51,7 +51,7 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(preview.candidates[0].market_value_cc).toBe(calculatePlayerMarketValueArc(preview.candidates[0])!*1000);
  expect(preview.candidates[0].market_value_cc).toBeGreaterThan(0);
  const storedDraft=await db.prepare('SELECT candidates_json FROM player_generation_drafts WHERE id=?').bind(preview.draftId).first<{candidates_json:string}>();
- expect(JSON.parse(storedDraft!.candidates_json)[0]).not.toHaveProperty('market_value_arc');
+ expect(JSON.parse(storedDraft!.candidates_json)[0]).not.toHaveProperty('marketValueBaseCc');
  expect(preview.candidates[0].retirement_seed).toBeUndefined();
  expect(preview.candidates[0].retirement_age).toBeUndefined();
  expect(preview.candidates[0].preview_id).toMatch(/^trial-[0-9]{4}$/);

@@ -129,7 +129,7 @@ test('#830 detail projection preserves three-field response, representation and 
  assert.deepEqual(modern.contract,{...term,salaryPerSeasonCc:40000,paidThisSeasonCc:0});
  assert.equal(legacy.contract.salaryPerSeasonArc,40);
  assert.deepEqual(modern.representation,legacy.representation);
- assert.equal(modern.player.market_value_cc,legacy.player.market_value_arc===null?null:legacy.player.market_value_arc*1000);
+ assert.equal(modern.player.market_value_cc,legacy.player.marketValueBaseCc===null?null:legacy.player.marketValueBaseCc*1000);
  assert.equal(CC_DETAIL_HEADERS['X-FA-CC-Denomination'],'cc-denomination-v2');
  const free=await readPublicPlayer(fixture().db,42);
  assert.deepEqual((projectCcDetail(free) as {contract:unknown}).contract,free.contract);

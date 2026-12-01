@@ -40,7 +40,7 @@ test('#777 signed-term roster projections use effective dates, never affiliation
  const detail=await readPublicPlayer(db,1),roster=await readPublicClubRoster(db,'IT-1');
  expect(detail.player.clubKey).toBe('IT-1');
  expect(roster.players.map(p=>p.id)).toEqual([1,3]);
- expect(detail.player.market_value_arc).toBe(roster.players[0].market_value_arc);
+ expect(detail.player.marketValueBaseCc).toBe(roster.players[0].marketValueBaseCc);
  expect((await readPublicClubRoster(db,'IT-40')).count).toBe(0);
  expect(JSON.stringify(directory)).not.toMatch(/annual_salary_(?:arc|cc)|signed_mandate_id|signing_key|contract_id/);
  // This projection-only fixture uses the same validated bindings in both

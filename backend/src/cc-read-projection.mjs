@@ -21,7 +21,10 @@ function ccDecimal(value){
  if(typeof value!=='string'||!/^(-?[1-9][0-9]*|0)$/.test(value))throw new TypeError('invalid_cc_amount');
  return String(baseToCc(Number(value)));
 }
-const ccPlayer=row=>rename(row,[['market_value_arc','market_value_cc']],ccInteger);
+const ccPlayer=row=>{
+ if(Object.hasOwn(row,'market_value_arc'))throw new TypeError('invalid_cc_projection');
+ return rename(row,[['marketValueBaseCc','market_value_cc']],ccInteger);
+};
 const ccBalance=row=>rename(row,[['balanceArc','balanceCc'],['heldArc','heldCc'],['availableArc','availableCc']],ccDecimal);
 /** Canonical base reads only. All monetary values scale exactly once. */
 export function projectCcPlayers(data){return {...baseMarker(data),players:data.players.map(ccPlayer)};}

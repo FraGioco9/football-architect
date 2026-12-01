@@ -16,7 +16,7 @@ type Source=InternalFootballer&{age?:number};
 type Pending={player_id:number;input_revision:number;config_version:string|null;payload_json:string};
 type Update={id:number;revision:number;previous:string|null;value:number|null};
 export function marketValueIndexUpdate(id:number,revision:number,previous:string|null,source:Source):Update{
- return {id,revision,previous,value:projectPublicFootballerDirectoryRecord(source,{publicId:id,currentAge:source.age}).market_value_arc};
+ return {id,revision,previous,value:projectPublicFootballerDirectoryRecord(source,{publicId:id,currentAge:source.age}).marketValueBaseCc};
 }
 /** Compare-and-set on revision AND previous configuration; no stale write can
  * resurrect an invalidated value. Can be appended to an existing D1 batch. */

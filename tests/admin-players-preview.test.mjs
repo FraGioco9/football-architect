@@ -147,7 +147,7 @@ test('Committed drafts remain inspectable while automatic seeds stay unpinned',(
  const preview=read('assets/admin-players-preview.js');
  const detail=read('assets/player-detail.js');
  const backend=read('backend/src/players-generation-command.ts');
- assert.match(backend,/const candidates(?::Data\[\])?=stored\.map\(\(player,index\)=>\(\{\.\.\.player,market_value_arc:calculatePlayerMarketValueArc\(player as unknown as MarketValueInput\),preview_id:'trial-'/);
+ assert.match(backend,/const candidates(?::Data\[\])?=stored\.map\(\(player,index\)=>\(\{\.\.\.player,marketValueBaseCc:calculatePlayerMarketValueArc\(player as unknown as MarketValueInput\),preview_id:'trial-'/);
  assert.match(backend,/status:draft\.status/);
  assert.match(preview,/saved=info\.status==='committed'/);
  assert.doesNotMatch(preview,/options\.seed='fa-next-'/);
@@ -164,6 +164,6 @@ test('Admin preview valuation is server-derived, localized, sortable and never p
  assert.match(list,/faMarketValue\?\.formatCompactCc\(player.market_value_cc,language\(\)\)/);
  assert.match(list,/sort==='market_value_cc'&&\(x===null\|\|y===null\)/);
  assert.match(detail,/returnSort.*market_value_cc/);
- assert.match(backend,/market_value_arc:calculatePlayerMarketValueArc/);
+ assert.match(backend,/marketValueBaseCc:calculatePlayerMarketValueArc/);
  assert.doesNotMatch(list,/calculatePlayerMarketValueArc/);
 });
