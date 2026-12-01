@@ -140,3 +140,19 @@ headers and loading rows before the browser can paint the commit. No data or
 currency contract changes. Native cold load and detail navigation retained.
 Existing unit and dual-engine browser regressions extended; native evidence
 still pending. Coordinate #894 on currency-specific source and #896 namespace.
+
+## Matches, History and Settings increment
+
+Matches and World History now expose disposable, root-scoped controllers;
+their request lifetime, shared combobox document listeners, page observers,
+source invalidations and cross-route history are guarded by active route and
+abort signal. Matches waits on the existing shared World state with the page
+signal. History retains only canonical archive and identity reads. Settings
+reuses the hidden, already-bound language/theme section in the persistent
+document; no new preference listeners or shell restart. All three are added
+to the explicit router and dual-engine shared-shell regression. Detail routes
+remain native. Calendar is audited but not enabled in this increment: its
+full calendar section is different from the hidden stub, requires an explicit
+URL/first-paint bootstrap and owns document-body dialog/tooltip, global
+calendar handles, listeners and a World subscription. Adapt these lifetimes
+before replacing that section. No sporting or economic rules changed.

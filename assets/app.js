@@ -1881,6 +1881,10 @@
     attributes: true, attributeFilter: ["lang"]
   });
   renderView();
+  // Settings already owns its persistent language/theme controls; only
+  // request the bounded navigation installer, never rebind the shell.
+  if(window.location.pathname==='/settings')
+    void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
   // Mobile player names and scroll fades are scoped to pages with player tables.
   const mobileTablePath=(window.location.pathname||'').replace(/\/+$/,'');
   if((mobileTablePath==='/players'||mobileTablePath.startsWith('/clubs/')||

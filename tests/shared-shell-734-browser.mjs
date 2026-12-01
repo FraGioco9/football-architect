@@ -36,12 +36,13 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const url=new URL(route.request().url()),path=url.pathname;
    const preview=path==='/api/matches';
    const players=path==='/api/players'&&stage==='persistent-pilot'&&url.searchParams.has('offset');
-   const body=players?{arcDenomination:'arc-denomination-v2',page:1,pageSize:50,count:0,totalPages:1,players:[]}:preview?{schemaVersion:1,providerId:'authoritative-world',world,
+   const history=path==='/api/world/history'&&stage==='persistent-pilot';
+   const body=history?{schemaVersion:1,providerId:'authoritative-world-history',provenance:{kind:'authoritative',source:'closed-season-archive'},status:'empty',world,seasons:[]}:players?{arcDenomination:'arc-denomination-v2',page:1,pageSize:50,count:0,totalPages:1,players:[]}:preview?{schemaVersion:1,providerId:'authoritative-world',world,
     selectedSeason:world.seasonNumber,day:Number(url.searchParams.get('day')),
     publication:'published',fixtures:[]}:path==='/api/world'?worldPayload:
     path==='/api/player/permissions'?(authorized?grants:denial):
     path==='/api/player/session'?denial:null;
-   return route.fulfill({status:players||preview||path==='/api/world'||(authorized&&path==='/api/player/permissions')?200:401,
+   return route.fulfill({status:history||players||preview||path==='/api/world'||(authorized&&path==='/api/player/permissions')?200:401,
     contentType:'application/json',body:JSON.stringify(body??denial)});
   });
   const count=(when,path)=>requests.filter(r=>r.stage===when&&r.method==='GET'&&r.path===path).length;
@@ -124,11 +125,11 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    });
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
-      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table' })[path]),path);
+      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/matches':'.matches-directory:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path);
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]' })[path];
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
@@ -199,6 +200,35 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.waitForFunction(()=>document.documentElement.dataset.playersView==='attributes'&&
      document.documentElement.dataset.playersGroup==='mental');
    assert.equal(await page.locator('#players-filter-dialog').evaluate(node=>node.matches(':popover-open')),false);
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('#app-nav-dashboard').click();
+   await assertPersistent('/dashboard');
+   // Matches and History use their real directory controllers with isolated
+   // synthetic HTTP packets; Settings keeps the already bound controls.
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('[data-nav01-matches]').click();
+   await assertPersistent('/matches');
+   await page.locator('#md-list[aria-busy="false"]').waitFor({state:'attached'});
+   await page.locator('#md-next').click();
+   await page.waitForFunction(()=>new URLSearchParams(location.search).get('day')==='21');
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('[data-nav01-history]').click();
+   await assertPersistent('/history');
+   await page.locator('#world-history-archive[aria-busy="false"]').waitFor({state:'attached'});
+   await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/matches');
+   assert.equal(await page.evaluate(()=>new URLSearchParams(location.search).get('day')),'21');
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('#app-nav-settings').click();
+   await assertPersistent('/settings');
+   await page.locator('#site-language').click();
+   await page.locator('#language-options').waitFor({state:'visible'});
+   await page.locator('#site-language').press('Escape');
+   await page.locator('#theme-light').click();
+   assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');
+   await page.locator('#theme-dark').click();
+   await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/matches');
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');

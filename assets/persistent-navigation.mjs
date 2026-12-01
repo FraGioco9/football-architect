@@ -1,6 +1,6 @@
 // NAV-PERSIST-01: navigation primitives and bounded public browser pilot.
 // Installation is explicitly requested by supported page controllers.
-const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players']);
+const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players', '/matches', '/history', '/settings']);
 
 // Only explicitly registered, canonical, same-origin public routes are eligible.
 // Query/hash-only navigation belongs to the existing page controller.
@@ -88,6 +88,15 @@ const pilot = Object.freeze({
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/players': Object.freeze({id:'app-divisions',selector:'#app-divisions[aria-labelledby="players-title"]',
     css:'/assets/app.css',script:'/assets/players-directory.js',classic:true,stripPlayersBootstrap:true,
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  '/matches': Object.freeze({id:'app-divisions',selector:'.matches-directory',
+    css:'/assets/matches-directory.css',script:'/assets/matches-directory.mjs',
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  '/history': Object.freeze({id:'world-history',selector:'#world-history',
+    css:'/assets/world-history.css',extraCss:'/assets/clubs-directory.css',script:'/assets/world-history.js',classic:true,
+    ids:['app-dashboard','app-calendar','app-settings','world-history']}),
+  '/settings': Object.freeze({id:'app-settings',selector:'#app-settings',
+    css:'/assets/app.css',script:'/assets/app.js',classic:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']})
 });
 const sharedHidden = new Set(['app-calendar','app-settings']);
@@ -280,12 +289,28 @@ async function installBrowserPilot(win,doc){
     if(typeof win.faMountPlayersDirectory!=='function'||!win.faPlayersNationality||!win.faMarketValue)
       throw Error('Unavailable players directory adapter');
   }
+  let matches;
+  async function prepareMatches(){
+    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    matches=await import('./matches-directory.mjs');
+    if(typeof matches.mountMatches!=='function'||!win.faBindCompetitionMenu)throw Error('Unavailable matches adapter');
+  }
+  async function prepareHistory(){
+    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.faBindCompetitionMenu)await import('./competition-tabs.js');
+    if(!win.faMountWorldHistory)await import('./world-history.js');
+    if(typeof win.faMountWorldHistory!=='function'||!win.faBindCompetitionMenu)throw Error('Unavailable history adapter');
+  }
+  const mountSettings=root=>root?.querySelector('#site-language')&&root.querySelector('[data-theme-choice]')?()=>{}:null;
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
     ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions],
-    ['/players',root=>win.faMountPlayersDirectory(root)]]);
+    ['/players',root=>win.faMountPlayersDirectory(root)],['/matches',root=>matches.mountMatches(root)],
+    ['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings]]);
   if(displayed==='/clubs')await prepareClubs();
   if(displayed==='/competitions')await prepareCompetitions();
   if(displayed==='/players')await preparePlayers();
+  if(displayed==='/matches')await prepareMatches();
+  if(displayed==='/history')await prepareHistory();
   if(win.location.pathname!==displayed||[...mounts.values()].some(fn=>typeof fn!=='function'))return false;
   mainSections(main,pilot[displayed]);
   let dispose=mounts.get(displayed)(main.querySelector(pilot[displayed].selector));
@@ -324,7 +349,10 @@ async function installBrowserPilot(win,doc){
       if(url.pathname==='/clubs')await prepareClubs();
       if(url.pathname==='/competitions')await prepareCompetitions();
       if(url.pathname==='/players')await preparePlayers();
+      if(url.pathname==='/matches')await prepareMatches();
+      if(url.pathname==='/history')await prepareHistory();
       await ensureStyle(doc,prepared.spec.css,controller.signal);
+      if(prepared.spec.extraCss)await ensureStyle(doc,prepared.spec.extraCss,controller.signal);
       if(controller.signal.aborted)throw Error('Navigation aborted');
       return prepared;
     }finally{
@@ -356,7 +384,7 @@ async function installBrowserPilot(win,doc){
     doc.querySelector('meta[name="description"]')?.setAttribute('content',prepared.description);
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=sidebar.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]' })[displayed]);
+    const selected=sidebar.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings' })[displayed]);
     if(!selected)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);

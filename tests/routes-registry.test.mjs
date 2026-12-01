@@ -184,3 +184,15 @@ test('NAV-PERSIST-01 Players directory is explicit and never authorizes player d
  assert.equal(resolvePersistentTarget(origin+'/players','/players/123',adapters),null);
  assert.equal(resolvePersistentTarget(origin+'/players','/players?view=overview',adapters),null);
 });
+
+test('NAV-PERSIST-01 Matches, History and Settings require explicit page adapters',()=>{
+ const adapters=registered();
+ for(const path of ['/matches','/history','/settings']){
+  assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters),null);
+  adapters.set(path,async()=>path);
+  assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters).pathname,path);
+  assert.equal(resolvePersistentTarget(origin+path,'/transfers',adapters).pathname,'/transfers');
+ }
+ assert.equal(resolvePersistentTarget(origin+'/matches','/matches/123',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/settings','/admin',adapters),null);
+});
