@@ -1,14 +1,4 @@
 export const CC_DETAIL_HEADERS:Readonly<{'X-FA-CC-Denomination':'cc-denomination-v2'}>;
-export function toCcPlayers(data:unknown):unknown;
-export function toCcDetail(data:unknown):unknown;
-export function toCcRosterContracts(data:unknown):unknown;
-export function toCcContractList(data:unknown):unknown;
-export function toCcContractQuote(data:unknown):unknown;
-export function toCcDraft(data:unknown):unknown;
-export function toCcEconomySummary(data:unknown):unknown;
-export function toCcEconomyReconciliation(data:unknown):unknown;
-export function toCcEconomyClubs(data:unknown):unknown;
-export function toCcEconomyLedger(data:unknown):unknown;
 
 export function projectCcPlayers(data:unknown):unknown;
 export function projectCcDetail(data:unknown):unknown;

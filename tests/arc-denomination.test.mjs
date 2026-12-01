@@ -90,20 +90,22 @@ test('public currency branding is immutable and independent of denomination',()=
  }
 });
 
-test('CC transport renames only explicit fields after scaling, preserving legacy evidence',async()=>{
- const {toCcPlayers,toCcDetail,toCcContractQuote,toCcEconomyLedger,toCcEconomySummary}=await import('../backend/src/cc-read-projection.mjs');
- const legacy={arcDenomination:'arc-denomination-v2',players:[{id:7,market_value_arc:123000},{id:8,market_value_arc:null}],count:2};
- const snapshot=JSON.stringify(legacy);
- assert.deepEqual(toCcPlayers(legacy),{ccDenomination:'cc-denomination-v2',players:[{id:7,market_value_cc:123000},{id:8,market_value_cc:null}],count:2});
- assert.equal(JSON.stringify(legacy),snapshot);
- assert.deepEqual(toCcDetail({player:legacy.players[0],contract:{salaryPerSeasonArc:101000,paidThisSeasonArc:50000,status:'signed'},representation:{id:'agent'}}),{player:{id:7,market_value_cc:123000},contract:{salaryPerSeasonCc:101000,paidThisSeasonCc:50000,status:'signed'},representation:{id:'agent'}});
- assert.deepEqual(toCcContractQuote({arcDenomination:'arc-denomination-v2',minimumArc:40000,annualSalaryArc:null,quoteHash:'immutable'}),{ccDenomination:'cc-denomination-v2',minimumCc:40000,annualSalaryCc:null,quoteHash:'immutable'});
- assert.deepEqual(toCcEconomyLedger({arcDenomination:'arc-denomination-v2',rows:[{amountArc:'-1000',purpose:'ARC_ACQUISITION',hash:'immutable'}]}),{ccDenomination:'cc-denomination-v2',rows:[{amountCc:'-1000',purpose:'ARC_ACQUISITION',hash:'immutable'}]});
- const summary=toCcEconomySummary({arcDenomination:'arc-denomination-v2',accounts:[{balanceArc:'-1000',heldArc:'0',availableArc:null}],genesis:{plannedArc:'1000'},rewards:{rows:[{forecastArc:'1000',creditedArc:null}]},payroll:{rows:[{earnedArc:'1000',paidArc:'0',arrearsArc:'0'}]}});
+test('CC transport projects only explicit fields, preserves evidence and rejects scaled input',async()=>{
+ const {projectCcPlayers,projectCcDetail,projectCcContractQuote,projectCcEconomyLedger,projectCcEconomySummary}=await import('../backend/src/cc-read-projection.mjs');
+ const base={players:[{id:7,market_value_arc:123},{id:8,market_value_arc:null}],count:2};
+ const snapshot=JSON.stringify(base);
+ const expected={ccDenomination:'cc-denomination-v2',players:[{id:7,market_value_cc:123000},{id:8,market_value_cc:null}],count:2};
+ assert.deepEqual(projectCcPlayers(base),expected);
+ assert.equal(JSON.stringify(base),snapshot);
+ assert.deepEqual(projectCcDetail({player:base.players[0],contract:{salaryPerSeasonArc:101,paidThisSeasonArc:50,status:'signed'},representation:{id:'agent'}}),{player:{id:7,market_value_cc:123000},contract:{salaryPerSeasonCc:101000,paidThisSeasonCc:50000,status:'signed'},representation:{id:'agent'}});
+ assert.deepEqual(projectCcContractQuote({minimumArc:40,annualSalaryArc:null,quoteHash:'immutable'}),{ccDenomination:'cc-denomination-v2',minimumCc:40000,annualSalaryCc:null,quoteHash:'immutable'});
+ assert.deepEqual(projectCcEconomyLedger({rows:[{amountArc:'-1',purpose:'ARC_ACQUISITION',hash:'immutable'}]}),{ccDenomination:'cc-denomination-v2',rows:[{amountCc:'-1000',purpose:'ARC_ACQUISITION',hash:'immutable'}]});
+ const summary=projectCcEconomySummary({accounts:[{balanceArc:'-1',heldArc:'0',availableArc:null}],genesis:{plannedArc:'1'},rewards:{rows:[{forecastArc:'1',creditedArc:null}]},payroll:{rows:[{earnedArc:'1',paidArc:'0',arrearsArc:'0'}]}});
  assert.deepEqual(summary.accounts,[{balanceCc:'-1000',heldCc:'0',availableCc:null}]);
  assert.deepEqual(summary.payroll.rows,[{earnedCc:'1000',paidCc:'0',arrearsCc:'0'}]);
- assert.throws(()=>toCcPlayers({...legacy,arcDenomination:'cc-denomination-v2'}));
- assert.throws(()=>toCcPlayers({...legacy,players:[{market_value_arc:1000,market_value_cc:1000}]}));
+ assert.throws(()=>projectCcPlayers(expected));
+ assert.throws(()=>projectCcPlayers({...base,arcDenomination:'arc-denomination-v2'}));
+ assert.throws(()=>projectCcPlayers({...base,players:[{market_value_arc:1,market_value_cc:1000}]}));
  const {parsePublicPlayerQuery}=await import('../backend/src/public-players-filters.mjs');
  assert.deepEqual(parsePublicPlayerQuery('?denomination=cc2&sort=market_value_cc&valueMin=1001'),{page:1,filters:{sort:'market_value_arc',order:'desc',valueMin:1001},denomination:'cc2'});
  for(const q of ['?denomination=cc2&denomination=arc2','?denomination=cc2&sort=market_value_arc','?sort=market_value_cc','?denomination=%63c2'])assert.throws(()=>parsePublicPlayerQuery(q));
@@ -130,7 +132,6 @@ test('#891 CC endpoints project canonical base amounts directly and reject marke
  const p=await import('../backend/src/cc-read-projection.mjs');
  const list={count:2,players:[{id:1,market_value_arc:123},{id:2,market_value_arc:null}]};
  assert.deepEqual(p.projectCcPlayers(list),{count:2,players:[{id:1,market_value_cc:123000},{id:2,market_value_cc:null}],ccDenomination:'cc-denomination-v2'});
- assert.deepEqual(p.projectCcPlayers(list),p.toCcPlayers({...list,arcDenomination:'arc-denomination-v2',players:[{id:1,market_value_arc:123000},{id:2,market_value_arc:null}]}));
  assert.equal(list.players[0].market_value_arc,123);
  for(const marked of [{...list,arcDenomination:'arc-denomination-v2'},{...list,ccDenomination:'cc-denomination-v2'}])assert.throws(()=>p.projectCcPlayers(marked));
  assert.deepEqual(p.projectCcDetail({player:list.players[0],contract:{status:'free_agent'},representation:null}),{player:{id:1,market_value_cc:123000},contract:{status:'free_agent'},representation:null});
@@ -164,4 +165,29 @@ test('#891 persisted V1 economic evidence retains exact ordered bytes and canoni
   financeVersion:'finance-v1',bounds:{minimum:40,reference:100,maximum:200,aiDemand:125},newDue:62,committed:0,availableArc:1000};
  const {kind,expectedAnnualRewardsArc,availableArc,...terms}=quote;
  assert.equal(encodeOpeningContractQuoteV1({...terms,expectedAnnualRewardsCc:expectedAnnualRewardsArc,availableCc:availableArc}),JSON.stringify(quote));
+});
+
+test('#891 retired presentation facades and pre-scaled CC adapters stay absent',async()=>{
+ const {existsSync,readdirSync,readFileSync}=await import('node:fs');
+ const {join,relative}=await import('node:path');
+ const {fileURLToPath}=await import('node:url');
+ const root=fileURLToPath(new URL('../',import.meta.url));
+ const retiredFiles=['assets/arc-amount-format.mjs','assets/arc-amount-format.d.mts','assets/reward-arc-presentation.mjs'];
+ for(const path of retiredFiles)assert.equal(existsSync(join(root,path)),false,path);
+ const retired=/\b(?:formatExactArc|formatCompactArc|rewardBaseToPublicArc|toCc(?:Players|Detail|RosterContracts|ContractList|ContractQuote|Draft|EconomySummary|EconomyReconciliation|EconomyClubs|EconomyLedger))\b|arc-amount-format\.(?:mjs|d\.mts)|reward-arc-presentation\.mjs/;
+ const hits=[];
+ function visit(path){
+  for(const entry of readdirSync(path,{withFileTypes:true})){
+   const full=join(path,entry.name),rel=relative(root,full).replaceAll('\\','/');
+   if(entry.isDirectory()){
+    if(!['node_modules','.git','.wrangler','dist','coverage','__pycache__'].includes(entry.name))visit(full);
+   }else if(entry.isFile()&&/\.(?:[cm]?js|[cm]?ts|html)$/.test(entry.name)&&rel!=='tests/arc-denomination.test.mjs'){
+    if(retired.test(readFileSync(full,'utf8')))hits.push(rel);
+   }
+  }
+ }
+ for(const dir of ['assets','backend/src','backend/tools','backend/tests','tools','tests','templates'])if(existsSync(join(root,dir)))visit(join(root,dir));
+ assert.deepEqual(hits,[],'retired currency source references');
+ const p=await import('../backend/src/cc-read-projection.mjs');
+ assert.equal(Object.keys(p).some(key=>key.startsWith('toCc')),false);
 });

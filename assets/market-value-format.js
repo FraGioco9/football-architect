@@ -55,7 +55,5 @@
  };
  const copy=lang=>words[lang]||words.en;
  return Object.freeze({PUBLIC_CURRENCY,label:lang=>copy(lang)[0],help:lang=>copy(lang)[1],formatExactCc,formatCompactCc,
-  // Temporary source compatibility until all consumers have been migrated (#891).
-  formatExactArc:formatExactCc,formatCompactArc:formatCompactCc,
   format:(value,lang='en')=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(lang,{useGrouping:'always'}).format(value)+' '+PUBLIC_CURRENCY.symbol:'—'});
 });
