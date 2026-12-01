@@ -547,3 +547,37 @@ test('#830 denomination opt-in proxy allows only explicit canonical anonymous pl
   assert.deepEqual(seen,allowed.map(path=>({path,cookie:undefined})));
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
+
+
+test('private Inbox bridge forwards only canonical list, detail and read-state paths',async()=>{
+ const seen=[];
+ const upstream=createServer(async(r,res)=>{
+  const chunks=[];for await(const chunk of r)chunks.push(chunk);
+  seen.push({url:r.url,method:r.method,cookie:r.headers.cookie,csrf:r.headers['x-csrf-token'],body:Buffer.concat(chunks).toString('utf8')});
+  res.writeHead(200,{'Content-Type':'application/json'});res.end('{}');
+ });
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const bridge=createServer((r,res)=>proxyAdminApi(r,res,{target:'http://127.0.0.1:'+upstream.address().port}));
+ bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ const id='00000000-0000-4000-8000-000000000001',base='/api/player/inbox';
+ const send=(path,method='GET',host='app.localhost:2000')=>new Promise((resolve,reject)=>{
+  const headers={Host:host,Cookie:'fa_player_local=fixture'};
+  if(method==='POST')Object.assign(headers,{Origin:'http://app.localhost:2000','Content-Type':'application/json','X-CSRF-Token':'fixture-csrf'});
+  const q=request({hostname:'127.0.0.1',port:bridge.address().port,path,method,headers},res=>{
+   res.resume();res.on('end',()=>resolve({status:res.statusCode,headers:res.headers}));
+  });q.on('error',reject);q.end(method==='POST'?'{"read":true}':undefined);
+ });
+ try{
+  for(const path of [base,base+'?filter=unread&limit=25&cursor=1.'+id,base+'/'+id]){
+   const result=await send(path);assert.equal(result.status,200);assert.equal(result.headers['cache-control'],'private, no-store, max-age=0');assert.equal(result.headers.vary,'Cookie');
+  }
+  assert.equal((await send(base+'/'+id+'/read','POST')).status,200);
+  assert.equal(seen.length,4);assert.ok(seen.every(x=>x.cookie==='fa_player_local=fixture'));assert.equal(seen.at(-1).csrf,'fixture-csrf');assert.deepEqual(JSON.parse(seen.at(-1).body),{read:true});
+  for(const path of [base+'?recipient=other',base+'?filter=all&filter=unread',base+'?limit=51',base+'/'+id+'/read?x=1',base+'/%2e%2e/session']){
+   assert.ok([403,404].includes((await send(path)).status),path);
+  }
+  assert.equal((await send(base,'POST')).status,405);
+  assert.equal((await send(base,'GET','localhost:2000')).status,403);
+  assert.equal(seen.length,4,'invalid requests never reach upstream');
+ }finally{await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
+});

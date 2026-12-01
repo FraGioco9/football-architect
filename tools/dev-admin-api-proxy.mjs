@@ -125,6 +125,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
     if(res.writableEnded)return;
     if(response.statusCode>=300&&response.statusCode<400){resolve(reply(res,503,'admin_unavailable'));return}
     const out={'Content-Type':inbox&&response.headers['content-type']?.startsWith('text/html')?'text/html; charset=utf-8':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+    if(inboxMethod)Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});
     if(inbox&&response.headers['content-security-policy'])out['Content-Security-Policy']=response.headers['content-security-policy'];
     for(const key of anonymousRead?[]:['set-cookie','retry-after','allow'])if(response.headers[key]!==undefined)out[key]=response.headers[key];
     if(singlePlayer&&raw.endsWith('?denomination=arc2')&&response.headers['x-fa-arc-denomination']==='arc-denomination-v2')out['X-FA-ARC-Denomination']='arc-denomination-v2';
