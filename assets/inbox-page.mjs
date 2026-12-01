@@ -67,7 +67,9 @@ export function mountInbox(root,win=window){
    if(id===m.id)a.setAttribute('aria-current','true');
    a.setAttribute('aria-label',content.subject+', '+content.state+', '+date(m));
    const copy=el('div','inbox-row-copy');copy.append(el('span','inbox-subject',content.subject),el('span','inbox-sender',content.sender));
-   const stamp=el('time','',date(m));stamp.dateTime=new Date(m.createdAt*1000).toISOString();
+   const stamp=el('time','inbox-row-time');stamp.dateTime=new Date(m.createdAt*1000).toISOString();
+   const instant=new Date(m.createdAt*1000),locale=lang()||'en';
+   stamp.append(el('span','',new Intl.DateTimeFormat(locale,{dateStyle:'short'}).format(instant)),el('span','',new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(instant)));
    a.append(copy,stamp);list.append(a);
   }
   detail.replaceChildren();read.hidden=true;
