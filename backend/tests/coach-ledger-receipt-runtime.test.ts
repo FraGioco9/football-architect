@@ -8,7 +8,7 @@ import type {Database} from '../src/database.ts';
 import {applyD1Migrations} from 'cloudflare:test';
 import {coachJournalDraft} from '../src/club-coach-posting-policy.ts';
 import {commitCombinedPaydayCompletion} from '../src/club-coach-payday-funding.ts';
-import {commitCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
+import {commitCoachFinancialExit,prepareFinancialExitNotices} from '../src/club-coach-exit-plans.ts';
 import {encodeLedgerIntentV1} from '../src/economic-evidence-codec.mjs';
 import {economicAssert,postEconomicOperation,postFreshEconomicBatch,postFreshCoachSettlement,reserveEconomicFunds,reconcileEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
@@ -212,7 +212,9 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
   'SELECT * FROM club_coach_events ORDER BY id',
   'SELECT * FROM club_coach_contracts ORDER BY id',
   'SELECT * FROM club_coach_journal_obligations ORDER BY transaction_id',
-  'SELECT * FROM club_coach_exit_obligations ORDER BY receipt_id'
+  'SELECT * FROM club_coach_exit_obligations ORDER BY receipt_id',
+  'SELECT * FROM club_coach_invitations ORDER BY id',
+  'SELECT * FROM inbox_messages ORDER BY id'
  ].map(async sql=>(await q(sql).all()).results))];
  const initial=await state();
  await expect(payday().run()).rejects.toThrow();
@@ -244,6 +246,15 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  expect(journalRow).toEqual({request_hash:expectedHash,lines_json:JSON.stringify([{accountId:'club:IT-1',amountArc:-1},{accountId:'user:fixture',amountArc:1}])});
  expect(posted.requestHash).toBe(expectedHash);
  expect((await q('SELECT id,transaction_id FROM club_coach_verified_paydays').all()).results).toEqual([{id:receipt,transaction_id:tx}]);
+ const pendingId='00000000-0000-4000-8000-000000000863';
+ await db.batch([
+  q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES('next-coach','next-coach@example.invalid','synthetic',1,1,'active',1,1)"),
+  q(`INSERT INTO club_coach_invitations
+  (id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+  VALUES(?,'IT-1','coach-president','next-coach',1,?,'replacement',?,1,1,2,0,103,604903)`,pendingId,generation,term)
+ ]);
+ const exitNotices=await prepareFinancialExitNotices(db,{clubKey:'IT-1',contractId:term,eventId:exitEvent,actorId:'coach-president',action:'dismissed',
+  world:{generation,seasonNumber:1,day:28},now:104});
  const paid=await state();
  const dismissal=(cutoff='after',actor='coach-president')=>q(`INSERT INTO club_coach_events
    (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
@@ -267,20 +278,27 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  await expect(postFreshCoachSettlement(db,exitDraft,{actorId:'coach-president',configVersion:version},
   {...guards,preconditions,beforePosting:[dismissal()],afterPosting:[exitAfter()]},104)).rejects.toMatchObject({code:'economic_coach_batch_rejected'});
  expect(await state()).toEqual(paid);
- const exitInput={...guards,preconditions,action:'dismissed' as const,contractId:term,eventId:exitEvent,
+ const exitInput={...guards,preconditions:[...preconditions,...exitNotices.guards],action:'dismissed' as const,contractId:term,eventId:exitEvent,
   actorId:'coach-president',expectedVersion:1,posting:{...exitDraft,configVersion:version}};
  // Exercise the new trusted composer with genuine native source/receipt
  // statements. A missing close, or a late failure after close, rolls back all.
- for(const afterPosting of [[exitAfter()],[exitAfter(),close(),economicAssert(db,'SELECT 1 WHERE 0')]]){
+ for(const afterPosting of [[exitAfter()],[exitAfter(),close(),...exitNotices.effects,economicAssert(db,'SELECT 1 WHERE 0')]]){
   await expect(commitCoachFinancialExit(db,{...exitInput,beforePosting:[dismissal()],afterPosting},104)).rejects.toThrow();
   expect(await state()).toEqual(paid);
  }
  await expect(commitCoachFinancialExit(db,{...exitInput,action:'resigned',beforePosting:[dismissal()],
   afterPosting:[exitAfter(),close()]},104)).rejects.toThrow();
  expect(await state()).toEqual(paid);
- const exited=await commitCoachFinancialExit(db,{...exitInput,beforePosting:[dismissal()],afterPosting:[exitAfter(),close()]},104);
+ const exited=await commitCoachFinancialExit(db,{...exitInput,beforePosting:[dismissal()],afterPosting:[exitAfter(),close(),...exitNotices.effects]},104);
  expect(exited.transactionId).not.toBeNull();
  exitTx=exited.transactionId!;
+ expect((await q("SELECT status,resolved_at FROM club_coach_invitations WHERE id=?",pendingId).all()).results).toEqual([{status:'cancelled',resolved_at:104}]);
+ expect((await q("SELECT recipient_account_id,template_key,payload_json FROM inbox_messages ORDER BY template_key,recipient_account_id").all()).results).toEqual([
+  {recipient_account_id:'coach-president',template_key:'coach.dismissed',payload_json:'{"clubKey":"IT-1"}'},
+  {recipient_account_id:'fixture',template_key:'coach.dismissed',payload_json:'{"clubKey":"IT-1"}'},
+  {recipient_account_id:'coach-president',template_key:'coach.invitation_cancelled',payload_json:'{"clubKey":"IT-1"}'},
+  {recipient_account_id:'next-coach',template_key:'coach.invitation_cancelled',payload_json:'{"clubKey":"IT-1"}'}
+ ]);
  const completedExit=await state();
  await expect(commitCoachFinancialExit(db,{...exitInput,beforePosting:[dismissal()],afterPosting:[exitAfter(),close()]},104)).rejects.toThrow();
  expect(await state()).toEqual(completedExit);

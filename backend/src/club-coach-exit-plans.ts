@@ -10,6 +10,9 @@ import {authorizeCoachExit,type CoachExit} from './club-coach-exit-policy.ts';
 import {prepareTerminationEvidence,prepareTerminationPosting} from './club-coach-termination-plans.ts';
 import {economicReconciliationGuard,postFreshCoachSettlement} from './economic-ledger.ts';
 import type {coachJournalDraft} from './club-coach-posting-policy.ts';
+import type {WorldV1} from './types.ts';
+import type {InvitationEvidence} from './club-coach-invitation-policy.ts';
+import {coachContractInboxStatements,coachInvitationCancelledInboxStatements} from './inbox.ts';
 type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;annual_salary_base:number;start_season:number;start_day:number;first_payday_tick:number;end_season:number;signed_at:number};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const fields='id,club_key,coach_id,generation,version,annual_salary_base,start_season,start_day,first_payday_tick,end_season,signed_at';
@@ -71,6 +74,43 @@ export async function commitCoachFinancialExit(db:Database,input:{
  return {transactionId:null,receiptId:'coach-termination:'+contractId};
 }
 
+
+/** A closed incumbent invalidates outstanding proposals for that club.
+ * Guard the exact pending snapshot (including absence); expiry takes priority.
+ * These effects are only for a financial exit, never acceptance/replacement. */
+export async function prepareFinancialExitNotices(db:Database,input:{
+ clubKey:string;contractId:string;eventId:string;actorId:string;action:FinancialExit;
+ world:Pick<WorldV1,'generation'|'seasonNumber'|'day'>;now:number;
+}){
+ const {clubKey,contractId,eventId,actorId,action,world,now}=input;
+ const pendingFields='id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at,status,resolved_at';
+ const pendingKeys=pendingFields.split(',') as (keyof InvitationEvidence)[];
+ const pendingSql="SELECT "+pendingFields+" FROM club_coach_invitations WHERE club_key=? AND status='pending'";
+ const pending=await db.prepare(pendingSql).bind(clubKey).first<InvitationEvidence>();
+ const guards:Statement[]=[],effects:Statement[]=[];
+ if(pending){
+  if(now<pending.created_at)throw stale();
+  const status=now>=pending.expires_at?'expired':'cancelled';
+  const terminalId='coach-invitation-terminal:'+pending.id;
+  guards.push(abortUnless(db,'SELECT 1 FROM club_coach_invitations WHERE '+pendingKeys.map(k=>k+' IS ?').join(' AND '),pendingKeys.map(k=>pending[k])));
+  effects.push(db.prepare("UPDATE club_coach_invitations SET status=?,resolved_at=? WHERE id=? AND status='pending'").bind(status,now,pending.id),
+   db.prepare(`INSERT INTO club_coach_events
+   (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+   VALUES(?,?,?,?,NULL,?,?,?,?,?,?,?,?)`).bind(terminalId,terminalId,await hashText(JSON.stringify([pending.id,status,eventId])),clubKey,
+    pending.id,actorId,status,world.generation,world.seasonNumber,world.day,now,JSON.stringify({reason:status==='expired'?'timeout':'stale_authority',exitEventId:eventId})),
+   ...coachInvitationCancelledInboxStatements(db,{id:terminalId,invitationId:pending.id,clubKey,now,status,recipients:[pending.inviter_id,pending.candidate_id]}));
+ }else guards.push(abortUnless(db,'SELECT 1 WHERE NOT EXISTS('+pendingSql+')',[clubKey]));
+ // The notices are not authority. Require a verified closed source first.
+ effects.unshift(abortUnless(db,`SELECT 1 FROM club_coach_verified_terminations v
+ JOIN club_coach_events e ON e.id=v.event_id JOIN club_coach_contracts c ON c.id=v.contract_id
+ WHERE e.id=? AND c.id=? AND c.club_key=? AND e.kind=? AND e.actor_id=?
+ AND e.occurred_at=? AND c.closed_at=e.occurred_at AND c.close_reason=e.kind`,
+ [eventId,contractId,clubKey,action,actorId,now]));
+ effects.push(...coachContractInboxStatements(db,contractId,clubKey,[{id:eventId,kind:action,occurredAt:now}],now),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS('+pendingSql+')',[clubKey]));
+ return {guards,effects};
+}
+
 export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,input:{contractId:string;expectedVersion:number;action:CoachExit;requestKey:string;confirmed:boolean},now:number){
  if(!uuid.test(input.contractId)||!uuid.test(input.requestKey)||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<1||
  !Number.isSafeInteger(now)||now<=0||typeof input.confirmed!=='boolean'||!['resigned','dismissed','license_acquired'].includes(input.action))throw new ApiError(422,'invalid_coach_exit');
@@ -119,6 +159,11 @@ export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,i
   ...(settlement?.receiptEffects??[]),
   db.prepare('UPDATE club_coach_contracts SET version=version+1,closed_at=?,close_reason=? WHERE id=? AND version=? AND closed_at IS NULL').bind(now,policy.reason,term.id,term.version)
  ];
+ if(input.action!=='license_acquired'){
+  const notices=await prepareFinancialExitNotices(db,{clubKey:term.club_key,contractId:term.id,eventId,actorId:actor,action:input.action,world,now});
+  guards.push(...notices.guards);
+  afterPosting.push(...notices.effects);
+ }
  // Positive postings must be inserted between the event and receipt. Do not
  // expose a combined effects array to an unwired financial caller.
  return {replay:false,eventId,world,term,guards,beforePosting,afterPosting,requiresSettlement:policy.requiresSettlement,

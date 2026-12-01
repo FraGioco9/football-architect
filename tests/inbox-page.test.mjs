@@ -163,3 +163,13 @@ test('Coach invitation request and decline notice use private typed templates',(
   assert.ok(messageText({...row,category:'club_coach',templateKey:'coach.invitation_declined'},lang).body.includes('IT-1'));
  }
 });
+
+test('Coach financial closure notices are localized and cannot be request actions',()=>{
+ for(const lang of ['en','de','es','fr','it'])for(const templateKey of ['coach.resigned','coach.dismissed']){
+  const notice={...row,category:'club_coach',templateKey};
+  const content=messageText(notice,lang);
+  assert.ok(content.subject&&content.body.includes('IT-1')&&!content.body.includes('{club}'));
+  assert.throws(()=>messageText({...notice,kind:'request'},lang));
+  assert.throws(()=>messageText({...notice,category:'club_license'},lang));
+ }
+});

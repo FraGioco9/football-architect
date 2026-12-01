@@ -8,7 +8,7 @@ const columns='id,sender_kind,sender_ref,kind,category,template_key,payload_json
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Templates are explicitly registered; unknown future content fails closed.
 const licenseTemplates=new Set(['license.assigned','license.revoked']);
-const coachEventTemplates={"inactive":"coach.inactive","reactivated":"coach.reactivated","renewal_disabled":"coach.renewal_disabled","renewed":"coach.renewed","contract_expired":"coach.contract_expired"} as const;
+const coachEventTemplates={"inactive":"coach.inactive","reactivated":"coach.reactivated","renewal_disabled":"coach.renewal_disabled","renewed":"coach.renewed","contract_expired":"coach.contract_expired","resigned":"coach.resigned","dismissed":"coach.dismissed"} as const;
 const coachTerminalTemplates=new Set(['coach.invitation_cancelled','coach.invitation_expired','coach.invitation_declined',...Object.values(coachEventTemplates)]);
 function project(row:Row){
  const payload=JSON.parse(row.payload_json) as {clubKey?:unknown;invitationId?:unknown};
@@ -133,6 +133,7 @@ export function coachContractInboxStatements(db:Database,contractId:string,clubK
   JOIN player_accounts a ON (a.id=c.coach_id OR a.id=l.account_id)
   WHERE e.id=? AND e.kind=? AND e.contract_id=? AND e.club_key=? AND e.occurred_at=?
    AND a.status='active' AND a.email_verified_at IS NOT NULL
+   ${event.kind==='resigned'||event.kind==='dismissed'?"AND c.closed_at=e.occurred_at AND c.close_reason=e.kind AND EXISTS(SELECT 1 FROM club_coach_verified_terminations v WHERE v.event_id=e.id AND v.contract_id=c.id)":''}
   ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING`)
   .bind(template,JSON.stringify({clubKey}),event.id,event.id+':'+template,now,event.id,event.kind,contractId,clubKey,event.occurredAt);
  });
