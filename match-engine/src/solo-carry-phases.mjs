@@ -278,6 +278,38 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
  return movementKind==='carry-ball'&&!restartPlacement&&!recoveryLocked&&!balance&&!slide&&!shoulder&&!deliveryPlan;
 }
+// #893: when the requested line crosses the sphere, take a bounded
+// rear-quarter waypoint rather than treating a reverse kick as a turn.
+// Only movement intent: the ordinary 60Hz mover, collision handling and
+// shoe bridge still own displacement, orientation and contact.
+export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null}={}){
+ const dx=ball.x-player.x,dy=ball.y-player.y;
+ const gap=Math.hypot(dx,dy),ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
+ const continuing=previous?.turnRecovery===true;
+ if(gap>1.15||(!continuing&&ahead>=.12&&Math.abs(lateral)<=.26))return null;
+ if(continuing&&ahead>=.34&&Math.abs(lateral)<=.20)return null;
+ // Side is relative to the requested heading, so rotating all the
+ // geometry by pi produces the exact mirrored recovery. Keep the chosen
+ // side until the rear approach is reached, instead of oscillating.
+ const side=continuing&&[1,-1].includes(previous.turnSide)?previous.turnSide:
+  Math.abs(lateral)>.035?-Math.sign(lateral):1;
+ const radius=.48;
+ let along,offset;
+ if(ahead<.12&&Math.abs(lateral)<.35){
+  // Move sideways before crossing to the other side of the sphere.
+  along=-ahead;offset=side*radius;
+ }else if(ahead<.34){
+  along=-.42;offset=side*radius;
+ }else{
+  along=-.42;offset=0;
+ }
+ const target=Object.freeze({x:ball.x+unit.x*along-unit.y*offset,
+  y:ball.y+unit.y*along+unit.x*offset});
+ const distance=Math.hypot(target.x-player.x,target.y-player.y);
+ return Object.freeze({target,turnSide:side,turnRecovery:true,
+  requestedSpeedMps:Math.min(configuration.maxSpeedMps,
+   Math.sqrt(2*configuration.brakingMps2*distance))});
+}
 export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&historicalFixedCarry)throw new TypeError('Explicit Carry intent is current physics only');
@@ -308,8 +340,22 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     cycle:Object.freeze({...cycle,stage:recover?'intercept':incoming?'strike':'acquire',
      strikeReady:!recover&&incoming,requestedSpeedMps:recover?cycle.requestedSpeedMps:0,target}),target});
   }
+  if(requested){
+   const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous:previousCycle});
+   if(recovery){
+    const target=nativeCarryPursuitTarget({target:recovery.target,player,ball,unit,team:player.team,polarity:attackPolarity});
+    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+     cycle:Object.freeze({...cycle,...recovery,target,stage:'acquire',strikeReady:false,rearRecovery:true})});
+   }
+   // The old movement can retain an authenticated rolling episode across
+   // a direction change, but cannot strike until the real body aligns.
+   const facing=Number.isFinite(player.facingRad)?
+    Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
+   const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
+   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+    cycle:facing>=Math.SQRT1_2?cycle:Object.freeze({...cycle,strikeReady:false})});
+  }
   return Object.freeze({phase:selected,configuration,cycle,
-   ...(requested?{carryIntent:requested}:{}),
    target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});
  }
  const offset=nativeCarryPursuitOffset({phase:selected,configuration,player,ball,velocity,attackPolarity,sprintLeadM,historicalFixedCarry});

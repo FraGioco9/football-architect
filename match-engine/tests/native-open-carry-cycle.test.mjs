@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryTurnRecovery,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -655,5 +655,35 @@ test('#893 braking proposal removes only bounded momentum and distinguishes esca
   assert.equal(recovery.cycle.stage,'intercept');assert.equal(recovery.cycle.strikeReady,false);
   assert.equal(recovery.cycle.witnessTick,7);
   assert.equal(planNativeCarryPhaseImpulse({phase,player,attackingSide:team,ballVelocity:{x:dir*2,y:0},ballPosition:far,carryIntent:intent}).impulseNs,null);
+ }
+});
+
+test('#893 a mirrored turn approaches a rear quarter before another strike',()=>{
+ for(const dir of [-1,1]){
+  const team=dir===1?'home':'away',ball={x:dir*5.45,y:0};
+  const player={team,x:dir*5,y:0,vx:dir*2,vy:0,facingRad:dir===1?0:Math.PI};
+  const velocity={x:dir*2.5,y:0},configuration=nativeReferenceCarryKinematics('control');
+  const unit={x:-dir,y:0},intent={phase:'control',heading:unit,stop:false};
+  const args={player,ball,velocity,unit,configuration};
+  const side=planExplicitCarryTurnRecovery(args);
+  assert.equal(side.turnRecovery,true);
+  assert.equal(side.target.x,player.x,'first move sideways rather than through ball');
+  assert.ok(Math.abs(side.target.y)>=.47);
+  const midway={...player,...side.target};
+  const rear=planExplicitCarryTurnRecovery({...args,player:midway,previous:side});
+  assert.equal(rear.turnSide,side.turnSide);
+  assert.ok((ball.x-rear.target.x)*unit.x>=.34);
+  assert.equal(rear.target.y,side.target.y);
+  const aligned={...player,x:ball.x-unit.x*.42,y:0,facingRad:dir===1?Math.PI:0};
+  assert.equal(planExplicitCarryTurnRecovery({...args,player:aligned,previous:rear}),null);
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,carryIntent:intent,witnessTick:9});
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.witnessTick,9);
+  assert.equal(motion.cycle.turnRecovery,true);
+  assert.deepEqual(motion.target,side.target);
+  const lateral={phase:'control',heading:{x:0,y:dir},stop:false};
+  const turn=planNativeOpenCarryMotion({player,ball,velocity,carryIntent:lateral,witnessTick:9});
+  assert.equal(turn.cycle.strikeReady,false);
+  assert.ok(Number.isFinite(turn.target.y));
  }
 });

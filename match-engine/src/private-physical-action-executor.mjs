@@ -150,6 +150,21 @@ export function nativeCarryBrakeContactAllowed({choice,contact,ballPosition,ball
  return vx*ballVelocity.x+vy*ballVelocity.y>=-1e-8&&
   Math.hypot(vx,vy)<speed&&j.x*ballVelocity.x+j.y*ballVelocity.y<0;
 }
+// Explicit turns/pace commands may request a new bearing; they cannot
+// apply a pull through the actual shoe. Require a separating horizontal
+// impulse from the same exclusive START, not a fictional contact point.
+export function nativeExplicitCarryDirectionAllowed({choice,contact,ballPosition,ballRadiusM}={}){
+ const intent=choice?.decisionContext?.nativeCarryTouch?.carryIntent;
+ if(choice?.action!=='carry'||!intent||intent.stop===true)return true;
+ if(!hasExclusiveNativeShoeStart(contact,choice.playerId))return false;
+ const shoe=contact.nativePairedFeet?.[choice.playerId]?.exclusiveFootPosition,j=choice.impulseNs;
+ if(![shoe?.x,shoe?.y,ballPosition?.x,ballPosition?.y,ballPosition?.z,
+  j?.x,j?.y,j?.z,ballRadiusM].every(Number.isFinite)||ballRadiusM<=0||
+  Math.abs(ballPosition.z-ballRadiusM)>.04||Math.abs(j.z)>1e-8)return false;
+ const dx=ballPosition.x-shoe.x,dy=ballPosition.y-shoe.y;
+ const gap=Math.hypot(dx,dy),magnitude=Math.hypot(j.x,j.y);
+ return gap>1e-8&&magnitude>=.025&&dx*j.x+dy*j.y>.1*gap*magnitude;
+}
 export const PRIVATE_PHYSICAL_ACTION_EXECUTOR_VERSION=
  'me-action-foundation-real-shoe-impulse-v1';
 
@@ -566,7 +581,9 @@ export function createPrivatePhysicalActionExecutor({
    ballPosition:ballBody.translation(),ballVelocity:ballBody.linvel(),ballMassKg:ballBody.mass(),calibration:proposedLoftedCalibration});
   const carryBrakeRejected=!nativeCarryBrakeContactAllowed({choice:originalChoice,contact,
    ballPosition:ballBody.translation(),ballVelocity:ballBody.linvel(),ballMassKg:ballBody.mass(),ballRadiusM});
-  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected||passContactDirectionRejected||loftedContactDirectionRejected||carryBrakeRejected?null:originalChoice;
+  const carryDirectionRejected=!nativeExplicitCarryDirectionAllowed({choice:originalChoice,contact,
+   ballPosition:ballBody.translation(),ballRadiusM});
+  const originalChosen=orientedCandidate||researchCandidate||deferOriginal||restrictionRejected||fundamentalRejected||carrySpacingRejected||passContactDirectionRejected||loftedContactDirectionRejected||carryBrakeRejected||carryDirectionRejected?null:originalChoice;
   // The *existing* uniform policy and Rapier exclusive shoe START remain
   // the only action authority. Native phase calibration can adjust that
   // action's impulse or decline it, never generate an extra contact/action.
@@ -606,7 +623,8 @@ export function createPrivatePhysicalActionExecutor({
     carrySpacingRejected?'native-open-carry-shared-spacing':
      passContactDirectionRejected?'native-ground-pass-ray-through-contact-shoe':
      loftedContactDirectionRejected?'native-lofted-pass-launch-into-contact-manifold':
-     carryBrakeRejected?'native-carry-brake-contact-direction-unavailable':nativeTune?.impulseNs===null?
+     carryBrakeRejected?'native-carry-brake-contact-direction-unavailable':
+     carryDirectionRejected?'native-carry-explicit-heading-contact-direction-unavailable':nativeTune?.impulseNs===null?
      'native-shoe-contact-no-extra-ball-impulse-needed':
     (gates.firstFailedGate??'not-selected-after-input-gates')
   });

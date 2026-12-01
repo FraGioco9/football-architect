@@ -10,7 +10,7 @@ import {INITIAL_PLAYERS,PLAYER_VERSION,PLAYER_DT,createPlayerMovement} from '../
 import {footProxyTransform} from '../src/player-foot-contact.mjs';
 import {NATIVE_FUNDAMENTALS,createNativeFundamentalMask,nativeFundamentalAllowed,nativeLabFundamentalMask,nativeAerialSurfaceAllowed,createNativeDuelFundamentalMask,nativeDefensiveInterventionAllowed,nativePhysicalActionAllowed,nativeLabAerialSequence,nativeSequenceDeliveryAllowed,nativeSequenceAerialAllowed,nativeSequenceGroundMask,nativeKeeperSequenceDeliveryAllowed,nativeKeeperSequenceClaimAllowed,nativeKeeperSequenceInterrupted,selectNativeCrossProfile,nativeCrossTargetHeight,nativePendingDeliveryValid,nativeDeliveryFlight,nativeDeliveryGroundReceptionEligible} from '../src/native-fundamental-mask.mjs';
 import {selectDefensiveIntervention} from '../src/defensive-intervention-selection.mjs';
-import {createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,nativeCarryBrakeContactAllowed,nativeGroundPassContactDirectionAllowed,nativeLoftedPassContactDirectionAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
+import {createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,nativeExplicitCarryDirectionAllowed,nativeCarryBrakeContactAllowed,nativeGroundPassContactDirectionAllowed,nativeLoftedPassContactDirectionAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
 
 test('#900 native ground pass rejects a ray through the actual exclusive shoe, not backward passes in general',()=>{
  // Real HOME 1 pass at tick 210: next tick's same-shoe normal impulse
@@ -462,5 +462,24 @@ test('#893 brake rejects rear, ambiguous or energy-increasing native shoe contac
   assert.equal(allowed({choice:{...choice,impulseNs:{x:-dir*1.1,y:0,z:0}}}),false);
   assert.equal(allowed({ballPosition:{...ballPosition,z:.3}}),false);
   assert.equal(allowed({choice:{...choice,decisionContext:{}}}),true);
+ }
+});
+
+test('#893 explicit turn contact rejects pulling the sphere through a rear or side shoe',()=>{
+ for(const dir of [-1,1]){
+  const id=dir===1?'home-10':'away-10';
+  const ballPosition={x:0,y:0,z:.11};
+  const pair={actorId:id,independentColliders:2,exclusivePhysicalStart:true,
+   started:['left'],active:['left'],exclusiveFootPosition:{x:0,y:-dir*.22,z:.09}};
+  const contact={started:[id],active:[id],nativePairedFeet:{[id]:pair}};
+  const choice={action:'carry',playerId:id,impulseNs:{x:0,y:dir*.4,z:0},
+   decisionContext:{nativeCarryTouch:{carryIntent:{phase:'control',heading:{x:0,y:dir},stop:false}}}};
+  const args={choice,contact,ballPosition,ballRadiusM:.11};
+  assert.equal(nativeExplicitCarryDirectionAllowed(args),true);
+  assert.equal(nativeExplicitCarryDirectionAllowed({...args,choice:{...choice,impulseNs:{x:0,y:-dir*.4,z:0}}}),false);
+  assert.equal(nativeExplicitCarryDirectionAllowed({...args,choice:{...choice,impulseNs:{x:dir*.4,y:0,z:0}}}),false);
+  assert.equal(nativeExplicitCarryDirectionAllowed({...args,contact:{...contact,active:[]}}),false);
+  assert.equal(nativeExplicitCarryDirectionAllowed({...args,ballPosition:{...ballPosition,z:.3}}),false);
+  assert.equal(nativeExplicitCarryDirectionAllowed({...args,choice:{...choice,decisionContext:{}}}),true);
  }
 });

@@ -1205,3 +1205,40 @@ test('#893 real solo LAB accepts per-tick shared Carry intent without replacing 
   }finally{live.dispose();replay.dispose();}
  }
 });
+
+test('#893 mirrored real Carry Turn trace keeps native movement/contact provenance',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away']){
+  const dir=shotSide==='home'?1:-1,id=shotSide+'-10';
+  const options={shotSide,variantIndex:0,carryRunwayStart:true,...resolveInlineActionLabOptions('carry-solo')};
+  const lab=createCurrentActionLab(R,'carry-solo',options);
+  try{
+   let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
+   const origin=prior.ball.position;
+   for(let i=0;i<420;i++){
+    const heading=i<120?{x:dir,y:0}:i<300?{x:0,y:dir}:{x:-dir,y:0};
+    const intent={phase:'control',heading,stop:false};
+    const f=lab.step(intent),p=f.observedMovementPlayers.find(p=>p.id===id);
+    const before=prior.observedMovementPlayers.find(p=>p.id===id);
+    assert.ok([p.x,p.y,p.vx,p.vy,p.facingRad,f.ball.position.x,f.ball.position.y].every(Number.isFinite));
+    assert.ok(Math.hypot(p.x-before.x,p.y-before.y)<=8/60+1e-5,'no player teleport');
+    const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
+    if(i>=120&&d?.carryIntent){turnRequests++;assert.deepEqual(d.carryIntent.heading,heading);}
+    if(d?.carryCycle?.turnRecovery){recoveryTicks++;assert.equal(d.carryCycle.strikeReady,false);}
+    const action=f.action?.tick===f.physicsTick?f.action:null;
+    if(action?.action==='carry'&&action.decisionContext?.nativeCarryTouch?.carryIntent){
+     touches++;if(i>=120)turnTouches++;
+     assert.equal(action.nativeShoeContactVerified,true);
+     assert.equal(action.actualPhysicsImpulseApplied,true);
+     assert.equal(f.nativePairedFootEvidence[id].exclusivePhysicalStart,true);
+    }
+    peakGap=Math.max(peakGap,Math.hypot(p.x-f.ball.position.x,p.y-f.ball.position.y));
+    peakLateral=Math.max(peakLateral,Math.abs(f.ball.position.y-origin.y));
+    assert.equal(f.officialMatchPossession,false);
+    prior=f;
+   }
+   assert.ok(turnRequests>0,'direction requests reached native movement');
+   console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral}));
+  }finally{lab.dispose();}
+ }
+});
