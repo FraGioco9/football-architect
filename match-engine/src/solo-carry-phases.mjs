@@ -386,23 +386,13 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
    const headroom=Math.max(0,configuration.maxSpeedMps-rollAway);
    const extraLead=Math.min(.55,headroom*.30)*cleared*remaining;
    along-=Math.min(.85,rollAway*.25)+extraLead;
-   // Preserve the certified receiving-side entry threshold. An
-   // earlier inward blend let the rolling sphere reach the lower leg
-   // before the selected boot, despite a nominal strike-ready state.
    if(ahead>=.22&&-side*lateral>=.20)offset=side*.12;
   }
  }else{
   along=-.42;offset=0;
   if(anticipateBrake&&trackIncomingLane){
    const rollAway=Math.max(0,-(velocity.x*unit.x+velocity.y*unit.y));
-   // As the lateral receiving error disappears, shed the moving
-   // intercept lead. Otherwise the runner arrives at the strike with
-   // unnecessary forward momentum and has to walk back afterwards.
-   // Retain most of the intercept lead while the receiving boot is
-   // still being positioned. Only a modest reduction is attempted here;
-   // the signed side-lane entry and all physical contact gates stay fixed.
-   const alignmentRoom=Math.max(0,Math.min(1,(Math.abs(lateral)-.20)/.28));
-   along-=Math.min(.85,rollAway*.25)*(.65+.35*alignmentRoom);
+   along-=Math.min(.85,rollAway*.25);
    offset=side*.12;
   }
   // A slow incoming sphere needs a settled receiving boot, not a
