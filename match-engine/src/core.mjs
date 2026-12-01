@@ -136,6 +136,7 @@ export function createEngine(RAPIER, input = {}, {
   diagnosticSmallSidedSide = null,
   diagnosticSmallSidedVariantIndex = 0,
   diagnosticCarryRunwayStart = false,
+  diagnosticBodyRelativeCarryStance = false,
   diagnosticSoloShoeWidthScale = 1,
   diagnosticSoloShoeLengthScale = 1,
   diagnosticSoloRecoveryStepScale = 1,
@@ -195,6 +196,12 @@ export function createEngine(RAPIER, input = {}, {
      (diagnosticCarryRunwayStart&&
       diagnosticSmallSidedSituation!=='carry-solo'))
    throw new TypeError('Pre-kickoff runway only for solo native/intent research');
+  if(typeof diagnosticBodyRelativeCarryStance!=='boolean'||diagnosticBodyRelativeCarryStance&&
+     (diagnosticSmallSidedSituation!=='carry-solo'||!diagnosticCarryRunwayStart||
+      !diagnosticPlayerFootContactsEnabled||!diagnosticAutonomousFixtureActionEnabled||
+      diagnosticHistoricalCarryPhysics||diagnosticIntentDrivenSoloCarryEnabled||
+      diagnosticNativeFixedCarryResearchEnabled))
+   throw new TypeError('Body-relative stance requires current native Carry movement');
   if(diagnosticSmallSidedSituation===null&&diagnosticSmallSidedVariantIndex!==0)
    throw new TypeError('Small-sided variant requires a paired physical exercise');
   if(![0,0.06,0.1].includes(diagnosticSoloSprintActiveFootReleaseM)||
@@ -729,6 +736,7 @@ export function createEngine(RAPIER, input = {}, {
       ...(pairedShoeBridge?{nativeCarryStride:true,currentCarryCycle:!diagnosticNativeFixedCarryResearchEnabled}:{}),
       ...(pairedShoeBridge&&smallSided.id==='carry-solo'?{
        pairedCarryReadoutId:smallSided.side+'-10',
+       bodyRelativeCarryStance:diagnosticBodyRelativeCarryStance,
        soloShoeWidthScale:diagnosticSoloShoeWidthScale,
        soloShoeLengthScale:diagnosticSoloShoeLengthScale,
        soloRecoveryStepScale:diagnosticSoloRecoveryStepScale,

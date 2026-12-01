@@ -541,3 +541,21 @@ test('ME-01 receiving recovery chooses a support step away from the outgoing pat
   assert.deepEqual(nativeWidenedReceivingSupport(stance,p,{...ball,velocity:{x:dir*12,y:-10,z:-5}}),wide);
  }
 });
+
+test('#893 explicit anatomical stance rotates with the player and preserves the default comparator',()=>{
+ const player={x:1.4,y:2.6,facingRad:.37};
+ const rotated={x:-player.x,y:-player.y,facingRad:player.facingRad+Math.PI};
+ for(const lead of ['left','right']){
+  const a=nativeNeutralShoePositions(player,null,null,null,lead);
+  const b=nativeNeutralShoePositions(rotated,null,null,null,lead);
+  assert.equal(a.leadFoot,lead);assert.equal(b.leadFoot,lead);
+  for(const foot of ['left','right']){
+   assert.ok(Math.hypot(a[foot].x+b[foot].x,a[foot].y+b[foot].y)<1e-10);
+   const p=footProxyTransform(a[foot]),q=footProxyTransform(b[foot]);
+   assert.ok(Math.hypot(p.x+q.x,p.y+q.y,p.z-q.z)<1e-10);
+  }
+ }
+ assert.equal(nativeNeutralShoePositions(player).leadFoot,'right');
+ assert.equal(nativeNeutralShoePositions(rotated).leadFoot,'left');
+ assert.throws(()=>nativeNeutralShoePositions(player,null,null,null,'invalid'),TypeError);
+});

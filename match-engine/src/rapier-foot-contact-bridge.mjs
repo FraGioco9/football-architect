@@ -265,13 +265,16 @@ export function nativeSprintShoeApproachTarget(desired,previous,ball,profile,rad
   y:before.y+q*sy-FOOT_CONTACT_FORWARD_OFFSET_M*Math.sin(desired.facingRad)});
 }
 
-export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null){
+export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null,bodyRelativeLeadFoot=null){
  if(!player||![player.x,player.y,player.facingRad].every(Number.isFinite))
   throw new TypeError('Canonical neutral shoe stance required');
  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
- // Reflection of X exchanges anatomical left/right. For the same
- // world-Y flank use the opposite leading foot on a reflected heading.
- const lead=c>=0?'right':'left',supportSide=lead==='right'?1:-1;
+ // An explicit anatomical lead is invariant under rotation of the
+ // whole player. Preserve the certified reflected-X stance when no
+ // anatomical lead has been supplied (historical comparison/other LABs).
+ if(bodyRelativeLeadFoot!==null&&!['left','right'].includes(bodyRelativeLeadFoot))
+  throw new TypeError('Anatomical lead foot must be left or right');
+ const lead=bodyRelativeLeadFoot??(c>=0?'right':'left'),supportSide=lead==='right'?1:-1;
  const front=Object.freeze({...player});
  let support=Object.freeze({...player,
   x:player.x-.20*c-supportSide*.14*s,
@@ -483,10 +486,13 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
  soloShoeLengthScale=1,soloRecoveryStepScale=1,
  soloSprintCadenceScale=1,soloSprintLateralTrackScale=1,
  soloSprintActiveFootReleaseM=0,intentDrivenSoloCarry=false,
- firstTimeShotReleaseId=null,sharedDuelStride=false,fullFieldNative=false,nativeCarryStride=false,historicalCarryMaterial=isolatedGroundDribbleBallCentreZ!==null,pairedCarryReadoutId=null,currentCarryCycle=true}={}){
+ firstTimeShotReleaseId=null,sharedDuelStride=false,fullFieldNative=false,nativeCarryStride=false,historicalCarryMaterial=isolatedGroundDribbleBallCentreZ!==null,pairedCarryReadoutId=null,currentCarryCycle=true,bodyRelativeCarryStance=false}={}){
  if(typeof currentCarryCycle!=='boolean'||typeof historicalCarryMaterial!=='boolean'||historicalCarryMaterial&&isolatedGroundDribbleBallCentreZ===null)throw new TypeError('Historical shoe materials require original ground carry');
  const carryShoeCenterZ=historicalCarryMaterial?isolatedGroundDribbleBallCentreZ+0.018:null;
  if(pairedCarryReadoutId!==null&&(!nativeCarryStride||activePlayerIds?.length!==1||activePlayerIds[0]!==pairedCarryReadoutId||soloCarry||historicalCarryMaterial))throw new TypeError('Paired carry readout requires one current native actor');
+ if(typeof bodyRelativeCarryStance!=='boolean'||bodyRelativeCarryStance&&
+    (pairedCarryReadoutId===null||!currentCarryCycle||historicalCarryMaterial))
+  throw new TypeError('Body-relative Carry stance requires current paired Carry');
  const carryReadoutId=soloCarry?dribbleAttackerId:pairedCarryReadoutId;
  const carryResearch=carryReadoutId!==null;
  if(typeof nativeCarryStride!=='boolean'||nativeCarryStride&&(activePlayerIds===null||dribbleAttackerId!==null||sharedQueue!==null))throw new TypeError('Paired native stride requires selected physical participants without legacy overrides');
@@ -590,7 +596,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
  const nativePairs=new Map();
  const pairGeometry=(p,gait=null,activeFeet=empty,ballPosition=null)=>{
   const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
-  if(gait===null)return nativeNeutralShoePositions(p,ballPosition,profile,ballCollider.radius());
+  if(gait===null)return nativeNeutralShoePositions(p,ballPosition,profile,ballCollider.radius(),
+   bodyRelativeCarryStance&&p.id===pairedCarryReadoutId?'right':null);
   const rollingClearanceM=ballCollider.radius()+profile.halfWidthM+profile.roundingM+.01;
   return soloCarryTwoFootPositions(p,gait,{rollingClearanceM,currentCarryCycle,
    ...(p.id===pairedCarryReadoutId?{recoveryStepScale:soloRecoveryStepScale,sprintLateralTrackScale:soloSprintLateralTrackScale,nativeActiveFeet:activeFeet,sprintActiveFootReleaseM:gait.carryPhase==='sprint'?soloSprintActiveFootReleaseM:0}:{})});

@@ -322,6 +322,7 @@ function restart() {
        // Current Carry varies only starting state, requested phase and
        // attributes, not research impulse or stride overrides.
        carryRunwayStart:id==='carry-solo',
+       bodyRelativeCarryStance:!!activeScene.carryMovementLab,
        soloCarryLockedPhase:activeScene.soloCarryLockedPhase??null,
        soloCarryPlayerAttributes:activeScene.soloCarryLockedPhase?
         uniformSoloCarryAttributes(Number(byId('me-inline-rating').value)):null}):

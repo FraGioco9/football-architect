@@ -288,7 +288,7 @@ export function createControlledActionLab(RAPIER,id,{
  soloShoeLengthScale=1,soloRecoveryStepScale=1,
  soloSprintCadenceScale=1,soloSprintLateralTrackScale=1,
  soloSprintActiveFootReleaseM=0,intentDrivenSoloCarry=false,soloCarryLockedPhase=null,
- carryRunwayStart=false,nativeFixedCarryResearch=false,
+ carryRunwayStart=false,nativeFixedCarryResearch=false,bodyRelativeCarryStance=false,
  nativeFixedSprintLongStride=false,soloSprintPursuitLeadM=0,
  soloCarryPlayerAttributes=null,historicalEvidenceBaseline=false,historicalCarryPhysics=false,shotProfile='power',firstTimeShot=false
 }={}){
@@ -301,6 +301,10 @@ export function createControlledActionLab(RAPIER,id,{
  if(typeof carryRunwayStart!=='boolean'||
     (carryRunwayStart&&id!=='carry-solo'))
   throw new TypeError('Long-running pre-kickoff runway only for Solo Carry');
+ if(typeof bodyRelativeCarryStance!=='boolean'||bodyRelativeCarryStance&&
+    (id!=='carry-solo'||!carryRunwayStart||soloCarryLockedPhase!==null||
+     nativeFixedCarryResearch||intentDrivenSoloCarry||historicalEvidenceBaseline||historicalCarryPhysics))
+  throw new TypeError('Body-relative stance is restricted to current Carry movement exercises');
  if(![0,0.06,0.1].includes(soloSprintActiveFootReleaseM)||
     (soloSprintActiveFootReleaseM!==0&&(
      !nativeFixedCarryResearch||soloCarryLockedPhase!=='sprint'||
@@ -488,6 +492,7 @@ export function createControlledActionLab(RAPIER,id,{
    diagnosticSmallSidedSide:shotSide,
    diagnosticSmallSidedVariantIndex:variantIndex,
    diagnosticCarryRunwayStart:carryRunwayStart,diagnosticHistoricalCarryPhysics:historicalCarryPhysics,
+   diagnosticBodyRelativeCarryStance:bodyRelativeCarryStance,
    ...(id==='carry-solo'?{
     diagnosticSoloShoeWidthScale:soloShoeWidthScale,
     diagnosticSoloShoeLengthScale:soloShoeLengthScale,

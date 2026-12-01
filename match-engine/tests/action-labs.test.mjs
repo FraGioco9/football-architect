@@ -1222,7 +1222,7 @@ test('#893 real solo LAB accepts per-tick shared Carry intent without replacing 
  const R=await initializeRapier(rapier);
  for(const shotSide of ['home','away']){
   const dir=shotSide==='home'?1:-1;
-  const opts={shotSide,variantIndex:0,carryRunwayStart:true,...resolveInlineActionLabOptions('carry-solo')};
+  const opts={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
   const live=createCurrentActionLab(R,'carry-solo',opts),replay=createCurrentActionLab(R,'carry-solo',opts);
   try{
    assert.throws(()=>live.step({phase:'run',heading:{x:dir,y:0},stop:false}));
@@ -1257,7 +1257,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
  const R=await initializeRapier(rapier);
  for(const shotSide of ['home','away']){
   const dir=shotSide==='home'?1:-1,id=shotSide+'-10';
-  const options={shotSide,variantIndex:0,carryRunwayStart:true,...resolveInlineActionLabOptions('carry-solo')};
+  const options={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
   const lab=createCurrentActionLab(R,'carry-solo',options);
   try{
    let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
@@ -1353,7 +1353,7 @@ test('#893 Change pace requests five stages without creating a contact or a meas
 test('#893 real Change pace five-stage mirrored observations preserve provenance',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  for(const shotSide of ['home','away']){
-  const id=shotSide+'-10',opts={shotSide,variantIndex:0,carryRunwayStart:true,...resolveInlineActionLabOptions('carry-solo')};
+  const id=shotSide+'-10',opts={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
   const lab=createCurrentActionLab(R,'carry-solo',opts);
   try{
    const stages=CARRY_PACE_LAB_STAGES.map(phase=>({phase,requestedTicks:0,acceptedTicks:0,appliedTouches:0,
@@ -1434,7 +1434,7 @@ test('#893 Brake requests a stop without scheduling an impulse',()=>{
 test('#893 real Brake trace separates player stop, rolling ball and recovery',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  for(const shotSide of ['home','away']){
-  const id=shotSide+'-10',opts={shotSide,variantIndex:0,carryRunwayStart:true,...resolveInlineActionLabOptions('carry-solo')};
+  const id=shotSide+'-10',opts={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
   const lab=createCurrentActionLab(R,'carry-solo',opts);
   try{
    let previous=lab.snapshot(),beforeStop=null,final=null;
@@ -1546,7 +1546,7 @@ test('#893 compares actual mirrored pre-turn movement and shoe trajectories tick
  const R=await initializeRapier(rapier);
  function capture(shotSide){
   const id=shotSide+'-10';
-  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,
+  const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,
    ...resolveInlineActionLabOptions('carry-solo')});
   try{
    const frames=[];
@@ -1585,6 +1585,11 @@ test('#893 compares actual mirrored pre-turn movement and shoe trajectories tick
   assert.ok(facing(home[0].player.facingRad,away[0].player.facingRad,y)<1e-6);
  }
  assert.ok(home.some(f=>f.trace)&&away.some(f=>f.trace),'real shoe trajectories are required');
+ const hFirst=home.find(f=>f.trace),aFirst=away.find(f=>f.trace);
+ assert.equal(hFirst.tick,1);assert.equal(aFirst.tick,1);
+ for(const foot of ['left','right'])
+  assert.ok(delta(hFirst.trace.before[foot],aFirst.trace.before[foot],1)<1e-6,
+   'same anatomical shoe has rotated initial geometry');
  for(const [name,y] of [['rotation-180',1],['reflection-x',-1]]){
   const first={},eps=.001,footMap=foot=>y===1?foot:foot==='left'?'right':'left';
   const remember=(key,value,h,a,threshold=eps)=>{
