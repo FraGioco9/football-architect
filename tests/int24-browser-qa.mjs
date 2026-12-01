@@ -1036,8 +1036,8 @@ try {
    },{id,view});
   };
   await waitForCompetitionRuntime();
-  try{await page.waitForSelector('.fa-dev-widget-button')}catch(error){console.log("DEV state: "+JSON.stringify(await page.evaluate(()=>({url:location.href,dataset:{...document.documentElement.dataset},widgets:document.querySelectorAll('.fa-dev-widget').length}))));console.log("DEV JS errors: "+JSON.stringify(zeroErrors));throw error}
-  await page.locator('.fa-dev-widget-button').click();
+  try{await page.waitForSelector('.fc-dev-widget-button')}catch(error){console.log("DEV state: "+JSON.stringify(await page.evaluate(()=>({url:location.href,dataset:{...document.documentElement.dataset},widgets:document.querySelectorAll('.fc-dev-widget').length}))));console.log("DEV JS errors: "+JSON.stringify(zeroErrors));throw error}
+  await page.locator('.fc-dev-widget-button').click();
   const season=page.locator('[data-dev-control="season-number"]');
   assert.equal(await season.getAttribute('min'),'0');
   // Unapproved Season 0 must remove previously mounted DEV participants.
@@ -1101,7 +1101,7 @@ try {
   }
   await page.reload({waitUntil:"domcontentloaded"});
   await waitForCompetitionRuntime();
-  await page.waitForSelector('.fa-dev-widget-button');
+  await page.waitForSelector('.fc-dev-widget-button');
   if(route==='/competitions/it-1/standings')
    await assertSeasonZeroUnconfirmed('Season 0 hard refresh');
   assert.equal(await page.locator('[data-dev-control="world-day"]').isDisabled(),true);
@@ -1120,7 +1120,7 @@ try {
    assert.deepEqual(await page.locator('#calendar-season-menu [role=option]').allTextContents(),['1']);
    await page.locator('#calendar-season-picker').click();
   }
-  await page.locator('.fa-dev-widget-button').click();
+  await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="season-number"]').fill('1');
   await page.locator('[data-dev-control="season-number"]').dispatchEvent('change');
   await page.waitForFunction(()=>document.querySelector('[data-dev-control="world-day"]')?.disabled===false&&window.fcDevWorldClockSnapshot?.current?.season===1);
@@ -1202,7 +1202,7 @@ try {
   await historyPage.waitForFunction(()=>document.querySelector('[data-rule-metric="points.win"]')?.textContent==='2');
   assert.equal(await historyPage.evaluate(()=>window.faCompetitionContext.seasonData),null);
   if(id==='IT-1'){
-   await historyPage.locator('.fa-dev-widget-button').click();
+   await historyPage.locator('.fc-dev-widget-button').click();
    await historyPage.locator('[data-dev-control="season-number"]').fill('2');await historyPage.locator('[data-dev-control="season-number"]').dispatchEvent('change');
    // #531: an implicit season follows the new current Debug season. Pin the
    // historical Season 1 explicitly before asserting its archived rule snapshot.

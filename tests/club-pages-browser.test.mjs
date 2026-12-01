@@ -1525,8 +1525,8 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     assert.equal(await run("document.querySelectorAll('.club-competition .club-competition-empty,.club-competition .club-fp-competition').length"),1);
     assert.equal(await run("document.querySelector('.club-competition img,.club-competition .club-competition-status')"),null);
     await visit('/clubs/it/1/overview',devOrigin);
-    await wait("document.querySelector('.fa-dev-widget')!==null");
-    assert.equal(await run("document.querySelectorAll('.fa-dev-widget').length"),1);
+    await wait("document.querySelector('.fc-dev-widget')!==null");
+    assert.equal(await run("document.querySelectorAll('.fc-dev-widget').length"),1);
     const division=JSON.parse(readFileSync(join(artifact,'competitions/_shared/manifest.json'),'utf8')).divisions.find(d=>d.id==='IT-1');
     const current=createPreviewStandings(division,15,2),index=current.rows.findIndex(r=>r.club.clubId===1);
     const upcoming=createPreviewStandings(division,30,2).fixtures.find(f=>f.round===16&&(f.homeId===1||f.awayId===1));
@@ -1677,7 +1677,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     // Drive the actual shared widget rather than changing storage directly.
     await visit('/clubs/it/1/overview',devOrigin);
     await wait("document.querySelector('[data-dev-control=season-number]')!==null");
-    await run("document.querySelector('.fa-dev-widget-button').click()");
+    await run("document.querySelector('.fc-dev-widget-button').click()");
     await run("(()=>{const control=document.querySelector('[data-dev-control=season-number]');control.value='3';control.dispatchEvent(new Event('change',{bubbles:true}))})()");
     await wait("document.querySelector('.club-competition-next a')?.getAttribute('href').includes('matchday=')");
     assert.equal(await run("document.querySelector('.club-competition-context')"),null,'No Season/Preview caption in DEV');
@@ -1697,7 +1697,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     assert.equal(await run("[...document.querySelectorAll('[data-club-position]')].every(el=>el.textContent==='—')"),true,'Reset cannot leave a fabricated club position');
     assert.equal(await run("document.querySelector('.club-competition-next a')"),null,'Reset cannot leave a fictional next fixture');
     await visit('/clubs/br/40/history',devOrigin);
-    await wait("document.querySelector('.fa-dev-widget')!==null");
+    await wait("document.querySelector('.fc-dev-widget')!==null");
     await visit('/clubs/it/1/overview');
     await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');window.dispatchEvent(new Event('fa:fictional-standings-change'))");
     const publicSummary=await run("(()=>{const panel=document.querySelector('.club-competition');return {positions:[...panel.querySelectorAll('[data-club-position]')].map(el=>el.textContent.trim()),nextLinks:panel.querySelectorAll('.club-competition-next a').length,verifiedEntries:panel.querySelectorAll('.club-competition-entry[data-club-competition-id]').length,seasonOneLink:!!panel.querySelector('a[href^=\"/competitions/it-1/standings?season=1\"]'),loading:!!panel.querySelector('.club-fp-bar'),unavailable:!!panel.querySelector('.club-competition-empty')}})()");
@@ -1706,7 +1706,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     assert.equal(publicSummary.verifiedEntries,0,'No verified public world means no fabricated membership');
     assert.equal(publicSummary.seasonOneLink,false,'Do not fall back to Season 1 division in a public read');
     assert.ok(publicSummary.loading||publicSummary.unavailable,'Keep a truthful public loading/unavailable state');
-    assert.equal(await run("document.querySelector('.fa-dev-widget')"),null,'Public club pages never load Debug Settings');
+    assert.equal(await run("document.querySelector('.fc-dev-widget,.fa-dev-widget')"),null,'Public club pages never load Debug Settings');
     await cmd('Page.navigate',{url:origin+'/competitions/it-1/overview'});
     await wait("document.querySelector('#division-detail-name')?.textContent==='Lega Federale'");
     // A03-04C: execute frozen URLs through the real public artifact, not registry helpers.

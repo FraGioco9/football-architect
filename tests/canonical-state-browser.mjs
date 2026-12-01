@@ -192,7 +192,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.goto(debugOrigin+'/competitions/it-1/standings',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.faWorldState?.get().source==='authoritative'&&window.faWorldState.get().current?.season===2);
   assert.equal(await page.locator('[data-dev-control="debug-enabled"]').isChecked(),false);checks++;
-  await page.locator('.fa-dev-widget-button').click();
+  await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="debug-enabled"]').check();
   await page.waitForFunction(()=>window.faWorldState?.get().source==='dev'&&window.faWorldState.get().current?.season===0);
   // Protected source ignores API data and retains its own empty Season 0 after reset/reload.
@@ -206,13 +206,13 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   assert.equal(worldCalls,callsBefore,'Debug pages must not read public world');
   evidence.setStage('debug-route-matrix-complete');timing.mark('debug-route-matrix-complete');
   await page.goto(debugOrigin+'/competitions/it-1/standings',{waitUntil:'networkidle'});
-  await page.locator('.fa-dev-widget-button').click();
+  await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="season-number"]').fill('2');await page.locator('[data-dev-control="season-number"]').dispatchEvent('change');
   await page.waitForFunction(()=>window.faWorldState?.get().current?.season===2);
   await page.locator('[data-dev-control="reset-global"]').click();
   await page.waitForFunction(()=>window.faWorldState?.get().current?.season===0);
   await page.reload({waitUntil:'networkidle'});assert.equal(await page.evaluate(()=>window.faWorldState.get().current.season),0);checks++;
-  await page.locator('.fa-dev-widget-button').click();
+  await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="season-number"]').fill('2');await page.locator('[data-dev-control="season-number"]').dispatchEvent('change');
   await page.waitForFunction(()=>window.faWorldState?.get().current?.season===2);
   populated=true;
@@ -277,19 +277,19 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // The backdrop hides immediately; the panel finishes a 180ms close animation.
   // Wait for BOTH to close so the next widget click opens, rather than re-closes,
   // the panel (especially important for WebKit's fast click scheduling).
-  await page.locator('.fa-dev-widget-close').click();
-  await page.waitForFunction(()=>document.querySelector('.fa-dev-widget-backdrop')?.hidden===true&&
-    document.querySelector('.fa-dev-widget-panel')?.hidden===true);
+  await page.locator('.fc-dev-widget-close').click();
+  await page.waitForFunction(()=>document.querySelector('.fc-dev-widget-backdrop')?.hidden===true&&
+    document.querySelector('.fc-dev-widget-panel')?.hidden===true);
   // The previous closing timeout can still be pending after animationend.
   // A rapid reopen must remain open after that original deadline expires.
-  await page.locator('.fa-dev-widget-button').click();
-  await page.waitForFunction(()=>document.querySelector('.fa-dev-widget-panel')?.hidden===false);
+  await page.locator('.fc-dev-widget-button').click();
+  await page.waitForFunction(()=>document.querySelector('.fc-dev-widget-panel')?.hidden===false);
   await page.waitForTimeout(220);
-  assert.equal(await page.locator('.fa-dev-widget-panel').isVisible(),true,
+  assert.equal(await page.locator('.fc-dev-widget-panel').isVisible(),true,
     'rapidly reopened Debug Settings must survive a previous close timeout');
-  await page.locator('.fa-dev-widget-close').click();
-  await page.waitForFunction(()=>document.querySelector('.fa-dev-widget-backdrop')?.hidden===true&&
-    document.querySelector('.fa-dev-widget-panel')?.hidden===true);
+  await page.locator('.fc-dev-widget-close').click();
+  await page.waitForFunction(()=>document.querySelector('.fc-dev-widget-backdrop')?.hidden===true&&
+    document.querySelector('.fc-dev-widget-panel')?.hidden===true);
   const worldBeforeTabs=worldCalls;
   await page.locator('#competition-tab-fixtures').click();
   await page.locator('#competition-tab-stats').click();
@@ -309,9 +309,9 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // Tab/state refreshes may already leave the Debug panel open. The launcher
   // toggles visibility, so blindly clicking it would close an open panel and
   // make the next switch check wait for a hidden control indefinitely.
-  const debugPanel=page.locator('.fa-dev-widget-panel');
+  const debugPanel=page.locator('.fc-dev-widget-panel');
   if(await debugPanel.getAttribute('hidden')!==null)
-   await page.locator('.fa-dev-widget-button').click();
+   await page.locator('.fc-dev-widget-button').click();
   await debugPanel.waitFor({state:'visible'});
   await switcher.waitFor({state:'visible'});
   await switcher.check();await page.waitForFunction(()=>window.faWorldState?.get().source==='dev'&&window.faWorldState.get().current?.season===2);

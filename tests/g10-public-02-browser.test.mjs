@@ -129,8 +129,8 @@ test("G10-PUBLIC-02 browser: Debug controls operate without outgoing mutations",
   await cmd("Emulation.setFocusEmulationEnabled",{enabled:true});
   // CAL-AUDIT: the public-intended DEV widget now exposes only global Season and Day.
   await cmd("Page.navigate",{url:origin+"/competitions/it-1?season=1&view=standings"});
-  await until("document.readyState==='complete'&&!!document.querySelector('.fa-dev-widget-button')&&!!window.faCompetitionContext");
-  await run("document.querySelector('.fa-dev-widget-button').click()");
+  await until("document.readyState==='complete'&&!!document.querySelector('.fc-dev-widget-button')&&!!window.faCompetitionContext");
+  await run("document.querySelector('.fc-dev-widget-button').click()");
   await run("document.querySelector('[data-dev-control=debug-enabled]').click()");
   await until("window.faDebugEnabled===true&&document.querySelectorAll('#app-standings-body tr[data-world-club]').length===16");
   await until("!!document.querySelector('[data-dev-control=season]')&&!!document.querySelector('[data-dev-control=world-day]')");
@@ -138,7 +138,7 @@ test("G10-PUBLIC-02 browser: Debug controls operate without outgoing mutations",
   assert.equal(await run("document.querySelector('[data-dev-control=world-day]').value"),"1");
   assert.equal(await run("document.querySelector('[data-dev-control=world-day]').max"),"56");
   assert.equal(await run("document.querySelector('[data-dev-control=matchdays]')"),null);
-  assert.equal(await run("document.querySelectorAll('.fa-dev-widget-section').length"),1);
+  assert.equal(await run("document.querySelectorAll('.fc-dev-widget-section').length"),1);
   await run("(()=>{const input=document.querySelector('[data-dev-control=world-day]');input.value='26';input.dispatchEvent(new Event('change',{bubbles:true}))})()");
   await until("sessionStorage.getItem('football-conductor:calendar-dev-world-day')==='26'&&document.querySelector('[data-dev-control=world-day]').value==='26'");
   assert.equal(await run("document.querySelectorAll('#app-standings-body tr').length"),16);

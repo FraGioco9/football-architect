@@ -682,7 +682,7 @@ test("DEV-WIDGET-NAMESPACE: internal selectors and animations stay paired",()=>{
   assert.ok(widget.includes("animation:fc-dev-"+name+" "),"animation reference "+name);
  }
  assert.doesNotMatch(widget,/\bfa-dev-(?:panel-in|panel-out|number-wrap|number-spin|number-arrow|disclosure-chevron)\b/);
- assert.ok(widget.includes("@media(prefers-reduced-motion:reduce){.fa-dev-widget-panel,.fc-dev-disclosure-chevron"));
+ assert.ok(widget.includes("@media(prefers-reduced-motion:reduce){.fc-dev-widget-panel,.fc-dev-disclosure-chevron"));
  assert.ok(widget.includes(".fc-dev-number-wrap{flex-basis:72px;width:72px;min-width:72px}"));
 });
 
@@ -696,6 +696,18 @@ test("DEV-WIDGET-NAMESPACE: child classes remain synchronized with private DOM a
  assert.ok(widget.includes(".fc-dev-widget-backdrop:not([hidden]){display:block}"));
  assert.ok(widget.includes(".fc-dev-dropdown-menu.language-menu{position:fixed"));
  assert.doesNotMatch(widget,/\bfa-dev-(?:widget-header|widget-title|widget-section|widget-option|widget-reset|widget-backdrop|widget-close|select|dropdown-menu)\b/);
+});
+
+test("DEV-WIDGET-NAMESPACE: root, controls and generated IDs use one namespace",()=>{
+ for(const name of ["widget","widget-button","widget-panel"]){
+  assert.ok(widget.includes(".fc-dev-"+name),"CSS selector "+name);
+  assert.ok(widget.includes('"fc-dev-'+name+'"'),"DOM class "+name);
+ }
+ assert.ok(widget.includes('panel.id="fc-dev-widget-panel"'));
+ for(const suffix of ["number","label","trigger","value","options"])assert.ok(widget.includes('id="fc-dev-"+control.id+"-'+suffix+'"'),"dynamic ID "+suffix);
+ for(const reference of ['button.setAttribute("aria-controls",panel.id)','menu.setAttribute("aria-labelledby",label.id)','trigger.setAttribute("aria-controls",menu.id)','trigger.setAttribute("aria-labelledby",label.id+" "+value.id)','choice.id=menu.id+"-"+options.length','trigger.setAttribute("aria-activedescendant",options[active].id)'])assert.ok(widget.includes(reference),reference);
+ assert.doesNotMatch(widget,/\bfa-dev-widget(?:\b|-)|\bfa-dev-(?=["'])/);
+ assert.ok(widget.includes("dialog.fa-dev-stats-dialog[open]"),"shared Stats dialog namespace retained");
 });
 
 test("STANDINGS-UX-01C: localized recent-form controls remain accessible and DEV-only",()=>{
