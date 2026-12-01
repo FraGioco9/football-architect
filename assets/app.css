@@ -2356,3 +2356,11 @@ html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs=
 .app-players-preview-page .app-preview-cell-skeleton{display:inline-block;width:var(--preview-skeleton-width);max-width:100%;height:14px;vertical-align:middle;margin:0}
 .app-players-preview-page .app-players-loading-row td:nth-child(2),.app-players-preview-page .app-players-loading-row td:nth-child(3),.app-players-preview-page .app-players-loading-row td:nth-child(6){text-align:left}
 .app-players-preview-page .app-players-table[data-players-table-mode="overview"] :is(th,td):nth-child(4){text-align:center}
+
+/* Private Inbox navigation; no hidden placeholder when real account access is confirmed. */
+#shell-sidebar[data-inbox-authenticated] [data-shell-item="inbox"][data-future-nav]{display:none!important}
+#app-nav-inbox{position:relative}
+#app-nav-inbox .inbox-nav-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#app-nav-inbox .inbox-nav-count{flex:none;margin-inline-start:auto;min-width:18px;padding:2px 4px;box-sizing:border-box;border-radius:10px;font-size:10px;line-height:14px;text-align:center;background:#a53d43;color:#fff}
+#app-nav-inbox .inbox-nav-count[hidden]{display:none!important}
+@media(min-width:721px) and (max-width:1000px){#app-nav-inbox .inbox-nav-count{position:absolute;inset-block-start:0;inset-inline-end:0}}

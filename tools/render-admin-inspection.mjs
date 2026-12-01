@@ -1,4 +1,5 @@
 // #788/#792: derive the standard Admin child shell, never create a second app shell.
+import {renderAuditShell} from './render-admin-audit.mjs';
 const scripts='  <script src="/assets/market-value-format.js" defer></script>\n  <link rel="stylesheet" href="/assets/admin-inspection.css">\n  <script src="/assets/admin-inspection.js" defer></script>\n';
 const label=(key,copy)=>'<span data-inspection-copy="'+key+'">'+copy+'</span>';
 const field=(key,copy)=>'<div class="app-competition-stat-card app-competition-stat-card--compact inspection-metric"><span class="app-competition-stat-label" data-inspection-copy="'+key+'">'+copy+'</span><strong class="app-competition-stat-value" data-inspection-value="'+key+'">—</strong></div>';
@@ -29,6 +30,7 @@ export function augmentInspectionDirectory(html){
  return html.replace(anchor,'Rewards</a></section>'+cards+'</div>').replace(/(data-admin-panel="(?:economy|reset)")/g,'$1 hidden').replace('</head>',scripts+'</head>');
 }
 export function renderInspectionShell(html,mode){
+ if(mode==='audit')return renderAuditShell(html);
  if(!['reset','economy'].includes(mode))throw Error('Unknown Admin inspection route');
  const title=mode==='reset'?'Reset':'Economy';
  const begin=html.indexOf('<section class="admin-contracts" data-admin-contracts'),end=html.indexOf('\n        </section>\n      </main>',begin);

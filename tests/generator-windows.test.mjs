@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 
-const generatorFixturePaths=['404.html','backend/catalogues','clubs','tools','data','account','profile','admin','dashboard','calendar','settings','competitions','history','players','matches','transfers','templates','assets/flags','assets/competitions','assets/clubs','assets/public-image-urls.mjs','assets/matches-ball.svg','assets/world-catalog.mjs','assets/sporting-contract.js','assets/routes-registry.mjs','assets/routes-registry.js','assets/rules-registry.js','assets/club-fixtures.js','assets/club-model.js','assets/market-value-format.js','assets/club-records.js','assets/competition-model.js','assets/competition-rewards.mjs','assets/reward-cc-presentation.mjs','assets/cc-denomination.mjs','assets/cc-amount-format.mjs','assets/competition-rules.js','assets/competition-rules-view.js','assets/competition-stats.js','assets/world-calendar-model.js','assets/sidebar-evolution.js','assets/sidebar-first-paint.js','assets/role-navigation.js','assets/match-public-context.mjs'];
+const generatorFixturePaths=['404.html','backend/catalogues','clubs','tools','data','account','inbox','profile','admin','dashboard','calendar','settings','competitions','history','players','matches','transfers','templates','assets/flags','assets/competitions','assets/clubs','assets/public-image-urls.mjs','assets/matches-ball.svg','assets/world-catalog.mjs','assets/sporting-contract.js','assets/routes-registry.mjs','assets/routes-registry.js','assets/rules-registry.js','assets/club-fixtures.js','assets/club-model.js','assets/market-value-format.js','assets/club-records.js','assets/competition-model.js','assets/competition-rewards.mjs','assets/reward-cc-presentation.mjs','assets/cc-denomination.mjs','assets/cc-amount-format.mjs','assets/competition-rules.js','assets/competition-rules-view.js','assets/competition-stats.js','assets/world-calendar-model.js','assets/sidebar-evolution.js','assets/sidebar-first-paint.js','assets/role-navigation.js','assets/match-public-context.mjs'];
 function copyGeneratorFixture(fixture){
  for(const path of generatorFixturePaths){
   const destination=join(fixture,path);mkdirSync(join(destination,'..'),{recursive:true});
@@ -32,7 +32,7 @@ function reportGeneratorDrift(fixture){
    else if(/\.(?:html|json)$/.test(entry.name))paths.push(path);
   }
  }
- for(const dir of ['account','admin','calendar','clubs','competitions','dashboard','history','matches','players','profile','settings','transfers'])walk(dir);
+ for(const dir of ['account','admin','calendar','clubs','competitions','dashboard','history','inbox','matches','players','profile','settings','transfers'])walk(dir);
  execFileSync(process.execPath,['tools/generate-app-pages.mjs'],{cwd:fixture,encoding:'utf8',stdio:['ignore','pipe','pipe']});
  const files=[];
  for(const path of paths){
@@ -111,7 +111,7 @@ test('CRLF serialized bootstraps check and generate canonical LF pages without h
   }
   const source=join(fixture,'tools/render-world-calendar.mjs'),sourceBefore=readFileSync(source);
   assert.ok(sourceBefore.includes(Buffer.from('\r\n')),'Fixture must reproduce Windows bootstrap source');
-  const outputs=['calendar/index.html','competitions/it-1/index.html','clubs/_shared/index.html','profile/_shared/index.html'];
+  const outputs=['calendar/index.html','competitions/it-1/index.html','clubs/_shared/index.html','profile/_shared/index.html','inbox/index.html'];
   const before=outputs.map(path=>readFileSync(join(fixture,path),'utf8').replace(/\r\n/g,'\n'));
   const run=(...args)=>execFileSync(process.execPath,['tools/generate-app-pages.mjs',...args],{cwd:fixture,encoding:'utf8',stdio:['ignore','pipe','pipe']});
   assert.match(run('--check'),/22\/22/,'CRLF function source must compare equal to checked-in LF HTML');

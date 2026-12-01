@@ -77,7 +77,7 @@ try{
     const path=new URL(route.request().url()).pathname;
     if(revoked)return route.fulfill({status:401,contentType:'application/json',body:'{}'});
     let data;
-    if(path==='/api/admin/inspection/access')data={reset:permissions.includes('admin.world.write'),economy:false,monitoring:true};
+    if(path==='/api/admin/inspection/access')data={reset:permissions.includes('admin.world.write'),economy:false,monitoring:true,audit:true};
     else if(path==='/api/admin/session')data={actor:{id:'synthetic-admin',email:'admin@example.invalid'},csrfToken:'a'.repeat(64)};
     else if(path==='/api/admin/world')data={world};
     else if(path==='/api/admin/seasons/events')data={world,mode:world.seasonNumber===0?'uninitialized':'legacy',events:[],calendarReady:false};
@@ -166,7 +166,7 @@ try{
    await page.route('**/api/player/permissions',route=>{permissionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:permissionSet})})});
    await page.route('**/api/admin/**',route=>{adminCalls++;return route.fulfill({status:503,body:'not allowed'})});
    // An isolated API fixture; the real Worker/D1 transactions are tested separately.
-   await page.route('**/api/admin/inspection/access',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reset:permissionSet.includes('admin.world.write'),economy:false,monitoring:true})}));
+   await page.route('**/api/admin/inspection/access',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reset:permissionSet.includes('admin.world.write'),economy:false,monitoring:true,audit:true})}));
    await page.route('**/api/admin/session',route=>{sessionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({actor:{id:'admin'},csrfToken:'fixture-csrf'})})});
    let currentOptions=null,draftCommitted=false;
    await page.route('**/api/admin/players/preview',route=>{
@@ -217,7 +217,7 @@ try{
    const writer=permissionSet.includes('admin.world.write');
    if(permissionSet.length===0)assert.equal(await page.locator('#main-content').innerText(),'');
    else{
-    assert.equal(await page.locator('.admin-directory-card').count(),9);
+    assert.equal(await page.locator('.admin-directory-card').count(),10);
     assert.equal(await page.locator('[data-admin-card="calendar"].app-link').isVisible(),true);
     assert.equal(await page.locator('[data-admin-card="players"].app-link').isVisible(),writer);
     assert.equal(await page.locator('[data-admin-card="contracts"].app-link').isVisible(),true);
@@ -988,7 +988,7 @@ try{
    await page.route('**/api/world',route=>ok(route,{},503));
    await page.route('**/api/admin/**',route=>{
     const p=new URL(route.request().url()).pathname;
-    if(p==='/api/admin/inspection/access'){if(holdAccess){accessEntered=true;return accessGate.then(()=>ok(route,{reset:write,economy:finance,monitoring:base},base?200:403))}return ok(route,{reset:write,economy:finance,monitoring:base},base?200:403)}
+    if(p==='/api/admin/inspection/access'){if(holdAccess){accessEntered=true;return accessGate.then(()=>ok(route,{reset:write,economy:finance,monitoring:base,audit:base},base?200:403))}return ok(route,{reset:write,economy:finance,monitoring:base,audit:base},base?200:403)}
     if(p==='/api/admin/world')return ok(route,{world});
     if(p==='/api/admin/reset/options')return ok(route,{scopes:['sporting','players','contracts','economy'],executable:false},write?200:403);
     if(p==='/api/admin/session')return ok(route,{actor:{id:'fixture'},csrfToken:'fixture-csrf'});
@@ -1014,9 +1014,10 @@ try{
    finance=true;write=true;
    await page.goto('http://app.localhost:2000/admin');await page.locator('[data-admin-card="economy"]').waitFor({state:'visible'});await page.locator('[data-admin-card="reset"]').waitFor({state:'visible'});
    await page.locator('[data-admin-card="monitoring"]').waitFor({state:'visible'});
+   await page.locator('[data-admin-card="audit"]').waitFor({state:'visible'});
    const descriptions=page.locator('.admin-directory-card p');
-   assert.equal(await descriptions.count(),9,'Every Admin directory card retains its description');
-   assert.equal(await page.locator('.admin-directory-card:visible p:visible').count(),9);
+   assert.equal(await descriptions.count(),10,'Every Admin directory card retains its description');
+   assert.equal(await page.locator('.admin-directory-card:visible p:visible').count(),10);
    assert.ok(await descriptions.evaluateAll(nodes=>nodes.every(n=>n.textContent.trim()&&n.scrollHeight<=n.clientHeight+1&&n.getBoundingClientRect().bottom<=n.parentElement.querySelector('a').getBoundingClientRect().top+1)),'Descriptions must fit above navigation buttons');
    const cardSizes=await page.locator('.admin-directory-card:visible').evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().height)));
    assert.equal(new Set(cardSizes).size,1,'All Admin cards have equal height');
@@ -1227,7 +1228,7 @@ try{
    await page.route('**/api/admin/**',r=>{
     const p=new URL(r.request().url()).pathname;
     if(p.endsWith('/session'))return ok(r,{actor:{id:'fixture',email:'fixture@example.invalid'},csrfToken:hash});
-    if(p.endsWith('/inspection/access'))return ok(r,{reset:true,economy:true,monitoring:true});
+    if(p.endsWith('/inspection/access'))return ok(r,{reset:true,economy:true,monitoring:true,audit:true});
     if(p.endsWith('/world'))return ok(r,{world});
     if(p.endsWith('/events'))return ok(r,{world,mode:world.phase==='closed'?'sporting':'legacy',calendarReady:world.phase==='closed',closure:{archived:true,days:56,ties:54},events:world.phase==='closed'?[{id:'season:close',status:'completed',day:56,order:8001},{id:'season:next-prepare',kind:'prepare-next-season',status:'scheduled',day:56,order:8002}]:[]});
     if(p.endsWith('/next-candidate'))return ok(r,{world,activation:{targetSeason:50,ready:approved&&ready,blockingReasons:approved?(ready?[]:['reward_budget_invalid']):['next-season-owner-approval-required']},approval:approved?{snapshotHash:hash}:null,snapshot:{season:50,snapshotHash:hash,status:'awaiting-season-snapshot-approval',readyForActivation:false},candidate:{season:50,status:'provisional-results-derived',bindings:[]},review:{sourceSeason:49,targetSeason:50,status:'requires-owner-approval',readyForActivation:false,blockingReasons:['next-season-snapshot-not-approved']},holderReview:[]});
@@ -1295,6 +1296,89 @@ try{
    assert.deepEqual(errors,[]);checks++;
   }finally{await context.close()}
  }
+ // #589: shared Audit dropdowns, passive labels and safe operation inspection.
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},locale:'en'});
+  let release=()=>{};
+  try{
+   const page=await context.newPage(),errors=[],reads=[];let denied=false,hold=true,gate=new Promise(resolve=>{release=resolve});
+   page.on('pageerror',e=>errors.push(e.message));
+   const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/world',r=>ok(r,{},503));
+   await page.route('**/api/admin/audit*',async r=>{
+    assert.equal(r.request().method(),'GET');
+    const q=new URL(r.request().url()).searchParams;reads.push(q.toString());if(hold)await gate;
+    if(denied)return ok(r,{error:{code:'permission_denied'}},403);
+    return ok(r,{finance:false,total:2,nextCursor:null,rows:[{source:'operation',id:'audit-row-001',occurredAt:1770000000,category:'calendar',operation:'advance-admin-calendar-v1',outcome:'completed',player:null},{source:'operation',id:'audit-row-002',occurredAt:1769999999,category:'players',operation:'sign-opening-slot-v1',outcome:'completed',player:{id:59001,name:'Luca Rossi'}}]});
+   });
+   await page.goto('http://app.localhost:2000/admin/audit',{waitUntil:'domcontentloaded'});
+   const root=page.locator('[data-admin-audit]'),category=page.locator('[aria-controls="admin-audit-dropdown-0"]'),operation=page.locator('[aria-controls="admin-audit-dropdown-1"]');
+   await root.locator('.inspection-skeleton').first().waitFor({state:'visible'});
+   const geometry=()=>root.evaluate(n=>{
+    const rect=s=>{const r=n.querySelector(s).getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]};
+    const table=n.querySelector('.audit-table');return {table:rect('.audit-table'),pagination:rect('[data-audit-pagination]'),filters:rect('[data-audit-filters]'),category:rect('[aria-controls="admin-audit-dropdown-0"]'),operation:rect('[aria-controls="admin-audit-dropdown-1"]'),categoryChevron:rect('[aria-controls="admin-audit-dropdown-0"] .language-chevron'),operationChevron:rect('[aria-controls="admin-audit-dropdown-1"] .language-chevron'),reset:rect('[data-audit-reset]'),apply:rect('[data-audit-apply]'),verticalOverflow:table.scrollHeight-table.clientHeight};
+   });
+   assert.equal(await root.locator('.inspection-skeleton').count(),10);
+   const initial=await geometry();assert.ok(initial.verticalOverflow<=1);
+   hold=false;release();
+   await page.locator('#app-admin[data-admin-access="granted"] [data-admin-audit][aria-busy="false"]').waitFor();
+   assert.deepEqual(await geometry(),initial,'First paint and loaded Audit geometry must match');
+   assert.equal(await category.isEnabled(),true);
+   assert.equal(await category.getAttribute('aria-label'),'Category');
+   assert.equal(await root.locator('[data-audit-rows] tr').count(),10);assert.equal(await root.locator('.audit-blank').count(),8);assert.equal(await root.locator('[data-audit-page]').innerText(),'Page 1 of 1');
+   assert.match(await root.locator('[data-audit-rows]').innerText(),/Calendar advancement/);
+   assert.equal(await root.locator('[data-audit-rows] button').count(),2,'One ID control per recorded row');
+   const caption=page.locator('#audit-category-caption'),rect=await caption.boundingBox();
+   assert.ok(rect);assert.equal(await caption.evaluate(n=>getComputedStyle(n).pointerEvents),'none');
+   await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
+   assert.equal(await category.getAttribute('aria-expanded'),'false');assert.equal(reads.length,1);
+   await category.click();await page.locator('#admin-audit-dropdown-0 [role="option"]').filter({hasText:/^Calendar$/}).click();
+   await operation.click();await page.locator('#admin-audit-dropdown-1 [role="option"]').filter({hasText:/^Calendar advancement$/}).click();
+   await root.locator('[data-audit-apply]').click();
+   await page.waitForFunction(()=>!document.querySelector('[data-audit-apply]').disabled);
+   assert.equal(reads.at(-1),'category=calendar&operation=advance-admin-calendar-v1');
+   const beforeRefresh=await geometry();hold=true;gate=new Promise(resolve=>{release=resolve});
+   await root.locator('[data-audit-refresh]').click();
+   await root.locator('.inspection-skeleton').first().waitFor();
+   assert.equal(await root.locator('.inspection-skeleton').count(),10);
+   assert.deepEqual(await geometry(),beforeRefresh,'Refresh must preserve table and pagination geometry');
+   hold=false;release();
+   await page.waitForFunction(()=>!document.querySelector('[data-audit-apply]').disabled);
+   assert.deepEqual(await geometry(),beforeRefresh);
+   assert.equal(reads.at(-1),'category=calendar&operation=advance-admin-calendar-v1');
+   // WebKit may append a layout-generated newline to a block inside a table cell.
+   assert.equal((await root.locator('[data-audit-rows] tr').first().locator('td:nth-child(3)').innerText()).trim(),'Calendar advancement');
+   assert.equal(await root.locator('[data-audit-rows] [title]').count(),0);
+   const playerLink=root.locator('.audit-player-link');assert.equal(await playerLink.count(),1);assert.equal(await playerLink.innerText(),'Luca Rossi');assert.equal(await playerLink.getAttribute('href'),'/players/59001');
+   assert.equal(await playerLink.evaluate(a=>getComputedStyle(a).display),'inline');
+   assert.equal(await playerLink.evaluate(a=>a.getBoundingClientRect().width<a.closest('td').getBoundingClientRect().width),true);
+   await root.locator('[data-audit-rows] tr').first().locator('td:nth-child(3)').click();
+   assert.equal(await root.locator('[data-audit-dialog]').isVisible(),false);
+   await root.locator('[data-audit-id]').first().click();await root.locator('[data-audit-dialog]').waitFor();
+   assert.equal(await root.locator('[data-audit-full-id]').innerText(),'audit-row-001');
+   await root.locator('[data-audit-close]').click();
+   assert.equal(await root.locator('[data-audit-dialog]').isVisible(),false);
+   await root.locator('[name="id"]').fill('unapplied-id');
+   await root.locator('[data-audit-reset]').click();
+   await page.waitForFunction(()=>!document.querySelector('[data-audit-apply]').disabled);
+   assert.equal(reads.at(-1),'');assert.equal(new URL(page.url()).search,'');
+   for(const name of ['category','operation','from','to','id'])assert.equal(await root.locator('[name="'+name+'"]').inputValue(),'');
+   assert.equal(await root.locator('[data-audit-page]').innerText(),'Page 1 of 1');
+   const localePairs=[['it','it-IT'],['de','de-DE'],['es','es-ES'],['fr','fr-FR'],['en','en-GB']];
+   for(const [language,locale] of localePairs){
+    await page.evaluate(value=>{document.documentElement.lang=value},language);
+    const expected=await page.evaluate(l=>new Intl.DateTimeFormat(l,{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(1770000000*1000)),locale);
+    assert.equal(await root.locator('[data-audit-rows] tr').first().locator('td:first-child span').first().innerText(),expected);
+   }
+   denied=true;await root.locator('[data-audit-refresh]').click();
+   await page.locator('#app-admin[data-admin-access="denied"] [data-admin-audit][aria-busy="false"]').waitFor({state:'attached'});
+   assert.equal(await root.locator('[data-audit-id]').count(),0);
+   assert.equal(await category.isDisabled(),true);
+   assert.deepEqual(errors,[]);checks++;
+  }finally{release();await context.close()}
+ }
+ timing.mark('audit-controls-complete');
  timing.mark('cases-complete');
   console.log('Dedicated Admin page browser contracts PASS: '+checks+' cases');
 }finally{
