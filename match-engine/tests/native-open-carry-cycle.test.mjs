@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
+import {validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -555,4 +555,50 @@ test('LOC-08 witnessed slow release outside strike reach may recover before nomi
   }
   assert.equal(run(.74,forward).stage,'roll');
  }
+});
+
+test('#893 generic Carry intent is immutable, mirrored and leaves defaults unchanged',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const player={team,x:dir*5,y:0,vx:dir*2,vy:0};
+  const ball={x:dir*5.45,y:0},velocity={x:dir*2.5,y:0};
+  const args={player,ball,velocity,phase:'moderate'};
+  assert.deepEqual(planNativeOpenCarryMotion(args),planNativeOpenCarryMotion({...args,carryIntent:null}));
+  const first=planNativeOpenCarryMotion({...args,witnessTick:7});
+  for(const phase of ['control','moderate','sprint']){
+   const carryIntent={phase,heading:{x:dir,y:0},stop:false};
+   const motion=planNativeOpenCarryMotion({...args,previousCycle:first.cycle,carryIntent});
+   assert.equal(motion.phase,phase);
+   assert.equal(motion.cycle.witnessTick,7);
+   assert.deepEqual(motion.configuration,nativeReferenceCarryKinematics(phase));
+   assert.ok(Object.isFrozen(motion.carryIntent)&&Object.isFrozen(motion.carryIntent.heading));
+  }
+  for(const heading of [{x:0,y:dir},{x:-dir,y:0}]){
+   const carryIntent={phase:'control',heading,stop:false};
+   const turned=planNativeOpenCarryMotion({...args,carryIntent,previousCycle:first.cycle});
+   assert.equal(turned.cycle.witnessTick,7);
+   assert.deepEqual(turned.carryIntent.heading,heading);
+   assert.ok(Number.isFinite(turned.target.x)&&Number.isFinite(turned.target.y));
+   const proposal=planNativeCarryPhaseImpulse({phase:'control',player,attackingSide:team,
+    ballVelocity:velocity,ballPosition:ball,carryIntent});
+   assert.ok(proposal.impulseNs===null||Number.isFinite(Math.hypot(proposal.impulseNs.x,proposal.impulseNs.y)));
+  }
+  const stop={phase:'control',heading:{x:dir,y:0},stop:true};
+  const braking=planNativeOpenCarryMotion({...args,carryIntent:stop,previousCycle:first.cycle});
+  assert.deepEqual(braking.target,{x:player.x,y:player.y});
+  assert.equal(braking.cycle.requestedSpeedMps,0);
+  assert.equal(braking.cycle.strikeReady,false);
+  assert.equal(braking.cycle.witnessTick,7);
+  const impulseArgs={phase:'control',player,attackingSide:team,ballVelocity:velocity,ballPosition:ball};
+  assert.deepEqual(planNativeCarryPhaseImpulse(impulseArgs),planNativeCarryPhaseImpulse({...impulseArgs,carryIntent:null}));
+  const coast=planNativeCarryPhaseImpulse({...impulseArgs,carryIntent:stop});
+  assert.equal(coast.impulseNs,null);
+  assert.deepEqual(velocity,{x:dir*2.5,y:0},'stop intent never edits real ball velocity');
+  assert.throws(()=>planNativeOpenCarryMotion({...args,carryIntent:stop,historicalFixedCarry:true}));
+  assert.throws(()=>planNativeCarryPhaseImpulse({...impulseArgs,carryIntent:stop,historicalFixedCarry:true}));
+  assert.throws(()=>planNativeCarryPhaseImpulse({...impulseArgs,carryIntent:{...stop,phase:'sprint'}}));
+ }
+ for(const bad of [undefined,{}, {phase:'run',heading:{x:1,y:0},stop:false},
+  {phase:'control',heading:{x:0,y:0},stop:false},{phase:'control',heading:{x:Infinity,y:0},stop:false},
+  {phase:'control',heading:{x:1,y:0},stop:'yes'}])assert.throws(()=>validateCarryMovementIntent(bad));
 });

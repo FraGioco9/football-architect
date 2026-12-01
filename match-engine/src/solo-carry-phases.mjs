@@ -6,6 +6,17 @@ import {attackDirection,goalwardCarryUnit,nativeOpenCarryUnit,nativeCarryPursuit
 import {planOpenCarryCycle} from './native-open-carry-cycle.mjs';
 import {referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_ACCELERATION_TAPER} from './running-capacity.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
+// #893: a requested football movement, never a contact or possession grant.
+// World-space heading is a unit vector, independent of the attacked goal.
+// null retains the exact original autonomous/archived behavior.
+export function validateCarryMovementIntent(intent){
+ if(intent===null)return null;
+ if(!intent||!SOLO_CARRY_PHASES.includes(intent.phase)||
+    typeof intent.stop!=='boolean'||![intent.heading?.x,intent.heading?.y].every(Number.isFinite)||
+    Math.abs(Math.hypot(intent.heading.x,intent.heading.y)-1)>1e-6)
+  throw new TypeError('Carry movement intent requires phase, unit heading and stop flag');
+ return Object.freeze({phase:intent.phase,heading:Object.freeze({x:intent.heading.x,y:intent.heading.y}),stop:intent.stop});
+}
 const profiles=Object.freeze({
  control:Object.freeze({
   label:'Control',...historicalRunningCapacity('slow'),
@@ -132,21 +143,29 @@ export function recoverableCarryReleaseSpeed({configuration,runnerForwardMps,bal
  }
  return lo;
 }
-export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,ballPosition=null,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null}={}){
+export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,ballPosition=null,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null,carryIntent=null}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
     ![player.vx,player.vy,ballVelocity?.x,ballVelocity?.y].every(Number.isFinite)||
     typeof compactCarry!=='boolean'||typeof historicalFixedCarry!=='boolean'||typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
  const shortTouch=historicalFixedCarry||compactCarry;
+ const requested=validateCarryMovementIntent(carryIntent);
+ if(requested&&(shortTouch||nativeFixedSprintLongStride||requested.phase!==phase))
+  throw new TypeError('Explicit Carry intent requires the matching current rolling phase');
  const profile=shortTouch?CARRY_TOUCH_PROFILES[phase]:SHARED_ROLLING_TOUCH_PROFILES[phase];
  const attrs=validateSoloCarryAttributes(playerAttributes),config=calibrateSoloCarryTouch(profile,attrs);
  const forward=attackDirection(attackingSide,attackPolarity);
- const heading=shortTouch||unit===null?{x:forward,y:0}:unit;
- if(![heading.x,heading.y].every(Number.isFinite)||Math.abs(Math.hypot(heading.x,heading.y)-1)>1e-6||heading.x*forward<=0)throw new TypeError('Forward unit carry bearing required');
+ const heading=requested?.heading??(shortTouch||unit===null?{x:forward,y:0}:unit);
+ if(![heading.x,heading.y].every(Number.isFinite)||Math.abs(Math.hypot(heading.x,heading.y)-1)>1e-6||(!requested&&heading.x*forward<=0))throw new TypeError('Forward unit carry bearing required');
  const playerForward=Math.max(0,heading.x*player.vx+heading.y*player.vy),ballForward=heading.x*ballVelocity.x+heading.y*ballVelocity.y;
  const lateral=-heading.y*ballVelocity.x+heading.x*ballVelocity.y;
  const massKg=.43;
  let controlledTarget,impulseNs;
- if(shortTouch){
+ if(requested?.stop){
+  // First stage: cease propulsion while the canonical runner brakes.
+  // This is NOT a ball stop; its real rolling velocity remains untouched.
+  // Physical retention/cushioning needs an independently witnessed contact.
+  controlledTarget=0;impulseNs=null;
+ }else if(shortTouch){
   // Preserve the explicit historical and compact comparison.
   const lead=phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48;
   controlledTarget=Math.min(config.targetSpeedMps,Math.max(.8,playerForward+lead));
@@ -252,18 +271,27 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
  return movementKind==='carry-ball'&&!restartPlacement&&!recoveryLocked&&!balance&&!slide&&!shoulder&&!deliveryPlan;
 }
-export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null}={}){
+export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null}={}){
+ const requested=validateCarryMovementIntent(carryIntent);
+ if(requested&&historicalFixedCarry)throw new TypeError('Explicit Carry intent is current physics only');
  if(!player||!hasNativeOpenCarrySpace(ball,opponent))return null;
- const selected=phase??selectNativeOpenCarryPhase({previousPhase,previousCycle:historicalFixedCarry?null:previousCycle,playerSpeedMps:Math.hypot(player.vx,player.vy),
+ const selected=requested?.phase??phase??selectNativeOpenCarryPhase({previousPhase,previousCycle:historicalFixedCarry?null:previousCycle,playerSpeedMps:Math.hypot(player.vx,player.vy),
   ballSpeedMps:Math.hypot(velocity.x,velocity.y),ballGapM:Math.hypot(player.x-ball.x,player.y-ball.y)});
  const configuration=nativeReferenceCarryKinematics(selected,playerAttributes,{historicalFixedCarry});
  const dir=attackDirection(player.team,attackPolarity);
- const unit=opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity);
+ const unit=requested?.heading??(opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity));
  // Archived fixed research retains its original pursuit. All current
  // open-space movement now uses the same physical carry cycle.
  if(!historicalFixedCarry){
   const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick});
-  return Object.freeze({phase:selected,configuration,cycle,target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});
+  if(requested?.stop){
+   const target=Object.freeze({x:player.x,y:player.y});
+   return Object.freeze({phase:selected,configuration,carryIntent:requested,
+    cycle:Object.freeze({...cycle,strikeReady:false,requestedSpeedMps:0,target}),target});
+  }
+  return Object.freeze({phase:selected,configuration,cycle,
+   ...(requested?{carryIntent:requested}:{}),
+   target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});
  }
  const offset=nativeCarryPursuitOffset({phase:selected,configuration,player,ball,velocity,attackPolarity,sprintLeadM,historicalFixedCarry});
  return Object.freeze({phase:selected,configuration,target:Object.freeze({x:Math.max(-52.06,Math.min(52.06,ball.x+unit.x*offset)),y:Math.max(-33.56,Math.min(33.56,ball.y+unit.y*offset))})});
