@@ -1,3 +1,5 @@
+> **Namespace migration (#895):** for the FC DEV candidate, use `FC_ADMIN_API_TARGET` in place of the older name in the dated examples below. Prefer the canonical launcher documented in `docs/architecture/dev-env-01-startup.md`; explicit `--local` selects isolated D1. The earlier dated operational records are retained as evidence, not current activation authorization.
+
 ## Current sporting progression —29 October2026
 
 Season1 automatic sporting advancement now supports all56 days,including domestic playoffs/playout and INT24 knockouts. This supersedes the earlier day35/day36 integration boundary below. Day56 remains active;closure,archives,next-season qualifications,public sporting projections,complete console/reset and production release gates are still open. Immutable past initial-league fixtures,draws and scores are preserved. Exact-source evidence is reconciled in #315/#326.

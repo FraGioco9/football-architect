@@ -14,10 +14,11 @@ test("DEV-PREVIEW-02C: public isolation, deterministic manifest and tamper rejec
   const publicFiles=stagePublicArtifact(repositoryRoot,pub);
   assertPublicArtifact(pub);
   assert.ok(publicFiles.length>0);
-  assert.equal(publicFiles.some(p=>p.startsWith("__fc_dev__/")),false);
+  assert.equal(publicFiles.some(p=>/^__f[ac]_dev__\//.test(p)),false);
   const debugFiles=stageProtectedDebugArtifact(repositoryRoot,debug);
   assertProtectedDebugArtifact(debug);
   assert.ok(debugFiles.includes("__fc_dev__/artifact-manifest.json"));
+  assert.equal(debugFiles.some(p=>p.startsWith("__fa_dev__/")),false);
   assert.ok(debugFiles.includes("__fc_dev__/debug-settings.mjs"));
   for(const path of publicFiles) {
    const a=readFileSync(join(pub,path)),b=readFileSync(join(debug,path));

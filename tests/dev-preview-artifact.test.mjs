@@ -137,7 +137,7 @@ test("DEBUG-INFRA-05: Cloudflare publishes only the public contract, not protect
  assert.doesNotMatch(workflow,/artifact_contract:|expected_debug_manifest_sha256:|stageProtectedDebugArtifact|assertProtectedDebugArtifact|protected_debug/);
  assert.doesNotMatch(builder,/stageProtectedDebugArtifact|assertProtectedDebugArtifact|__f[ac]_dev__/);
  assert.ok(planProtectedDebugFiles().some(p=>p.startsWith("__fc_dev__/")));
- assert.ok(!planPublicFiles().some(p=>p.startsWith("__fc_dev__/")));
+ assert.ok(!planPublicFiles().some(p=>/^__f[ac]_dev__\//.test(p)));
  assert.doesNotMatch(workflow,/^  (?:push|pull_request|schedule|workflow_run|repository_dispatch):/m);
 });
 
@@ -273,7 +273,7 @@ test("PUBLIC-03: canonical Cloudflare staging uses guarded public assets, never 
   assert.ok(existsSync(join(publicPath,'404.html')));
   assert.ok(existsSync(join(protectedPath,'404.html')));
   assert.deepEqual(assertProtectedDebugArtifact(protectedPath),planProtectedDebugFiles());
-  assert.equal(existsSync(join(publicPath,"__fc_dev__")),false);
+  for(const prefix of ["__fa_dev__","__fc_dev__"])assert.equal(existsSync(join(publicPath,prefix)),false);
   assert.ok(existsSync(join(protectedPath,"__fc_dev__/debug-settings.mjs")));
   writeFileSync(join(publicPath,"assets/competition-page.js"),"tampered");
   assert.throws(()=>assertPublicArtifact(publicPath),/source mismatch|mismatch|fixture/i);
@@ -293,7 +293,7 @@ test('Club competition summaries are injected only into DEV/protected club HTML'
   assert.match(privateHtml,/data-fa-dev-club-summary/);
   assert.match(privateHtml,/__fc_dev__\/debug-settings\.mjs/);
   assert.doesNotMatch(privateHtml,/__f[ac]_dev__\/standings-client/);
-  assert.equal(existsSync(join(publicPath,'__fc_dev__/club-summary.mjs')),false);
+  for(const prefix of ['__fa_dev__','__fc_dev__'])assert.equal(existsSync(join(publicPath,prefix,'club-summary.mjs')),false);
   assert.equal(existsSync(join(protectedPath,'__fc_dev__/stats-client.mjs')),true);
  }finally{rmSync(root,{recursive:true,force:true})}
 });
