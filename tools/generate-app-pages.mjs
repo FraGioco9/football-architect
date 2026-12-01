@@ -360,6 +360,8 @@ function accountTemplate(name){
  return readFileSync(new URL("../templates/"+name+".html",import.meta.url),"utf8").replace(/\r\n/g,"\n");
 }
 writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["account-settings.js"]));
+writeOutput("inbox/index.html",renderAccountPage(accountTemplate("inbox-content"),"Inbox",[])
+ .replace("</head>",'  <link rel="stylesheet" href="/assets/inbox-page.css">\n  <script type="module" src="/assets/inbox-page.mjs"></script>\n</head>'));
 // #858: derive a minimal public identity shell from the just-verified account
 // output, removing all account-specific bootstraps and private content.
 {
