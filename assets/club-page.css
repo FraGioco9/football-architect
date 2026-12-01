@@ -932,5 +932,5 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
 .club-fixtures :is(.club-fixtures-controls,.club-fixtures-list)[hidden]{display:none!important}
 .club-fixtures-notice{text-align:center;padding:16px 0}
 
-/* S0-27: one notice replaces empty inaugural Season record grids. */
+/* S0-27/S0-28: one notice replaces empty inaugural record grids in both scopes. */
 .club-records-preseason{text-align:center;padding:16px 0}
