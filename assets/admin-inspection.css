@@ -138,3 +138,13 @@
 @media(max-width:620px){.app-admin-view [data-admin-inspection="economy"] .inspection-filters{gap:8px}.inspection-filter-actions .app-link{flex:1;min-width:0}}
 
 [data-admin-inspection="economy"] .inspection-pagination .app-players-page-count{white-space:normal;overflow-wrap:anywhere;text-align:center}
+
+/* Period-only requests preserve the previous consistent rows and all summary cards. */
+[data-admin-inspection="economy"] .inspection-period-note{margin:0;color:var(--muted);font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+[data-admin-inspection="economy"] [data-inspection-period-message]{min-block-size:2.8em;block-size:2.8em;max-block-size:2.8em;line-height:1.4;overflow:auto;overflow-wrap:anywhere;color:var(--muted);font-size:13px;margin:0}
+[data-admin-inspection="economy"][data-inspection-period-loading=true] .inspection-rehearsal{opacity:.65}
+[data-admin-inspection="economy"][data-inspection-hydrating=true] .inspection-rehearsal td{color:transparent;position:relative}
+[data-admin-inspection="economy"][data-inspection-hydrating=true] .inspection-rehearsal td::after{content:"";position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);width:50%;height:10px;border-radius:4px;background:color-mix(in srgb,var(--muted) 22%,var(--surface))}
+.app-admin-view .inspection-rehearsal-payroll table.app-players-table[data-inspection-table]{min-width:1660px}
+.app-admin-view .inspection-rehearsal-payroll table.app-players-table[data-inspection-table] :is(th,td):first-child{width:5%}
+.app-admin-view .inspection-rehearsal-payroll table.app-players-table[data-inspection-table] :is(th,td):nth-child(2){width:4%}

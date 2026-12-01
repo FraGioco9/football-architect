@@ -155,13 +155,13 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
     const forecast=day===28?rewardBudget.day28:rewardBudget.day56;
     const paid=actual(posted);
     const reversed=scoped(reversals,season,day).some(r=>r.purpose==='REWARD');
-    const observable=available&&initialized&&(!!event||posted.length>0);
+    const observable=available&&initialized&&(event?.status==='completed'||posted.length>0);
     return {season,day,forecastBaseCc:String(forecast),creditedBaseCc:observable?paid:null,
      status:!available?'unavailable':!initialized?'uninitialized':reversed||event?.status==='completed'&&paid!==String(forecast)||posted.length>0&&!event?'mismatch':event?.status==='completed'?'recorded':event?(reached(season,day)?'settlement_pending':'scheduled'):'not_scheduled'};
    })},
   payroll:{status:!available?'unavailable':!initialized?'uninitialized':'ready',
    rows:paydays.map(({season,day})=>{
-    const c=scoped(claims,season,day)[0],v=scoped(coverage,season,day)[0];
+    const c=scoped(claims,season,day)[0],v=scoped(coverage,season,day)[0],event=scoped(events,season,day)[0];
     const sealed=v?integer(v.sealed):0,completed=v?integer(v.completed):0;
     const posted=scoped(journal,season,day).filter(r=>r.purpose==='PAYROLL_AI'||r.purpose==='PAYROLL_HUMAN');
     const hasEvidence=available&&initialized&&(sealed>0||posted.length>0);
@@ -173,8 +173,8 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
      aiPaidBaseCc:hasEvidence?actual(posted.filter(r=>r.purpose==='PAYROLL_AI')):null,
      outstandingBaseCc:sealed>0?String(outstanding):null,
      pendingBaseCc:sealed>0&&!invalid?String(pending):null,arrearsBaseCc:sealed>0&&!invalid?String(outstanding-pending):null,
-     sealedClubs:available&&initialized&&reached(season,day)?sealed:null,completedClubs:available&&initialized&&reached(season,day)?completed:null,
-     status:!available?'unavailable':!initialized?'uninitialized':invalid?'mismatch':completed===320?'recorded':reached(season,day)?'settlement_pending':'scheduled'};
+     sealedClubs:available&&initialized&&(hasEvidence||!!event&&reached(season,day))?sealed:null,completedClubs:available&&initialized&&(hasEvidence||!!event&&reached(season,day))?completed:null,
+     status:!available?'unavailable':!initialized?'uninitialized':invalid?'mismatch':completed===320?'recorded':!event&&!hasEvidence?'not_scheduled':reached(season,day)?'settlement_pending':'scheduled'};
    })}
  };
 }

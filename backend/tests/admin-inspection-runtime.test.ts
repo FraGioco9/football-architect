@@ -60,6 +60,7 @@ it('reports the real 0039 generation blocker even when posting is frozen',async(
  expect((await previewAdminReset(db,access(),['sporting'])).blockers).toContain('economic_generation_guard');
  const summary=await readAdminEconomySummary(db,access());
  expect(summary.status).toBe('frozen');
+ expect(summary.payroll.rows.every(x=>x.status==='not_scheduled'&&x.sealedClubs===null&&x.completedClubs===null)).toBe(true);
  expect(summary.genesis.status).toBe('unavailable');
  expect(summary.rewards.rows.every(x=>x.creditedBaseCc===null)).toBe(true);
  await readAdminEconomyReconciliation(db,access());
