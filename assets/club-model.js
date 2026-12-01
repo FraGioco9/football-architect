@@ -189,31 +189,20 @@
    if(view==='contracts')return rosterSortContracts;
   return [...rosterSortCommon,...(view==='stats'?statKeys:rosterGroups[view])];
  }
- function rosterViewQuery(search,view,viewSorts){
+ function knownRosterSort(key){
+  return rosterSortInfo.includes(key)||rosterSortContracts.includes(key)||statKeys.includes(key)||rosterAllAttributes.includes(key);
+ }
+ function rosterViewQuery(search,view){
   const query=new URLSearchParams(search);
-  const source=rosterView(query),key=query.get('sort'),direction=query.get('order');
-  if(viewSorts){
-   const sort=rosterSortKeys(source).includes(key)?key:'';
-   const order=sort?['asc','desc'].includes(direction)?direction:
-    ['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';
-   viewSorts.set(source,{sort,order});
-  }
   const attributes=Object.hasOwn(rosterGroups,view);
   query.set('view',attributes?'attributes':view);
   if(view!=='stats')query.delete('competition');
   if(!attributes)query.delete('group');
   else query.set('group',view);
-  const allowed=rosterSortKeys(view);
-  if(!allowed.includes(query.get('sort'))){
-   query.delete('sort');query.delete('order');
-   const remembered=viewSorts?.get(view);
-   if(remembered&&allowed.includes(remembered.sort)&&['asc','desc'].includes(remembered.order)){
-    query.set('sort',remembered.sort);query.set('order',remembered.order);
-   }
-  }
+  if(!knownRosterSort(query.get('sort'))){query.delete('sort');query.delete('order');}
   return query;
  }
- function renderRoster(clubKey,lang,t,snapshot,search=''){
+ function renderRoster(clubKey,lang,t,snapshot,search='',retainedOrder=null){
   const w=rosterWords[lang],params=new URLSearchParams(search);
   const formatNumber=new Intl.NumberFormat(lang);
   const view=rosterView(params);
@@ -224,7 +213,7 @@
   const attributeKeys=rosterGroups[group];
   const allowedSort=rosterSortKeys(view);
   const requestedSort=params.get('sort')||'';
-  const sort=allowedSort.includes(requestedSort)?requestedSort:'';
+  const sort=knownRosterSort(requestedSort)?requestedSort:'';
   const order=sort?['desc','asc'].includes(params.get('order'))?params.get('order'):
    ['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';
   const attrNames=rosterAttributeNames[lang].split('|');
@@ -272,7 +261,18 @@
     return value===null?'<td><span title="'+escape(words[13])+'" aria-label="'+escape(words[12])+'">—</span></td>'
      :'<td>'+escape(value)+'</td>';
    };
-   body=sortedRosterPlayers(players,sort||'positions',sort?order:'desc').map(player=>{
+   // A hidden sort can come from a different API projection. Preserve the
+   // previous actual ID order and render only the destination records.
+   const hiddenSort=sort&&!allowedSort.includes(sort);
+   let ordered=sortedRosterPlayers(players,sort||'positions',sort?order:'desc');
+   if(hiddenSort&&retainedOrder?.length){
+    const rank=new Map(retainedOrder.map((id,i)=>[id,i]));
+    ordered=sortedRosterPlayers(players,'positions','desc').sort((a,b)=>
+     (rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity)||0);
+   }else if(hiddenSort&&!players.some(player=>rosterSortValue(player,sort)!=null)){
+    ordered=sortedRosterPlayers(players,'positions','desc');
+   }
+   body=ordered.map(player=>{
     const id=Number(player.id),country=player.nationality;
     const code=Object.hasOwn(rosterFlags,country)?rosterFlags[country]:null;
     const flag=code?'<img class="app-players-nationality-flag" src="/assets/flags/'+escape(code)+'.svg" width="20" height="15" alt="'+escape(country)+'" title="'+escape(country)+'">':escape(country||'');
@@ -318,7 +318,7 @@
    }).join('')+
    '</tr></thead><tbody>'+body+'</tbody></table></div></section>';
  }
- function render(manifest,selected,language='en',search='',snapshot=null,activeSeason=null,historySnapshot=null,rosterSnapshot=null,currentWorldSeason=null){
+ function render(manifest,selected,language='en',search='',snapshot=null,activeSeason=null,historySnapshot=null,rosterSnapshot=null,currentWorldSeason=null,retainedRosterOrder=null){
   const lang=Object.hasOwn(copies,language)?language:'en',t=copies[lang];
   const index=getIndex(manifest),c=index.clubs.get(selected.countryId+'-'+selected.clubId);
   if(!c)throw Error('Unknown club identity');
@@ -464,7 +464,7 @@
     '<section class="app-panel club-competition" aria-labelledby="club-competition-title"><h2 id="club-competition-title">'+escape(t.competition)+'</h2>'+
     effectiveCompetitionCard+'</section></div>';
   }else if(selected.view==='roster'){
-   content=renderRoster(clubKey,lang,t,rosterSnapshot,search);
+   content=renderRoster(clubKey,lang,t,rosterSnapshot,search,retainedRosterOrder);
   }else if(selected.view==='records'){
    content=recordsUI.render({selected,historySnapshot,language:lang,search,ordinal,index});
   }else if(selected.view==='history'){
