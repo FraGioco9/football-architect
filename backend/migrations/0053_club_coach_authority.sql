@@ -119,19 +119,27 @@ CREATE TRIGGER club_license_coach_update_guard BEFORE UPDATE OF account_id ON cl
 WHEN NEW.account_id IS NOT NULL AND EXISTS(
  SELECT 1 FROM club_coach_contracts c WHERE c.coach_id=NEW.account_id AND c.closed_at IS NULL)
 BEGIN SELECT RAISE(ABORT,'account has coach contract'); END;
--- Initial milestone supports close and irreversible renewal opt-out only.
--- Extension/amendment writers and their receipt guards will be added together.
+-- Contract extensions require a source-bound annual renewal event; ordinary
+-- changes must never restore a disabled clause or alter agreed compensation.
 CREATE TRIGGER club_coach_contract_update_guard BEFORE UPDATE ON club_coach_contracts
 WHEN OLD.closed_at IS NOT NULL OR NEW.version<>OLD.version+1
  OR NEW.id IS NOT OLD.id OR NEW.club_key IS NOT OLD.club_key OR NEW.coach_id IS NOT OLD.coach_id
  OR NEW.invitation_id IS NOT OLD.invitation_id OR NEW.generation IS NOT OLD.generation
  OR NEW.signed_at IS NOT OLD.signed_at OR NEW.start_season IS NOT OLD.start_season
  OR NEW.start_day IS NOT OLD.start_day OR NEW.first_payday_tick IS NOT OLD.first_payday_tick OR NEW.initial_seasons IS NOT OLD.initial_seasons
- OR NEW.end_season IS NOT OLD.end_season OR NEW.annual_salary_base IS NOT OLD.annual_salary_base
+ OR NEW.annual_salary_base IS NOT OLD.annual_salary_base
+ OR (NEW.end_season IS NOT OLD.end_season AND NOT (
+  NEW.end_season=OLD.end_season+1 AND OLD.auto_renew=1 AND OLD.renewal_disabled_at IS NULL
+  AND NEW.renewal_disabled_at IS NULL AND NEW.closed_at IS NULL
+  AND EXISTS(SELECT 1 FROM club_coach_events e WHERE e.contract_id=OLD.id
+   AND e.kind='renewed' AND e.generation=OLD.generation AND e.season=OLD.end_season AND e.day=56
+   AND json_extract(e.payload_json,'$.previousVersion')=OLD.version
+   AND json_extract(e.payload_json,'$.endSeason')=NEW.end_season)
+ ))
  OR NEW.auto_renew IS NOT OLD.auto_renew
  OR (OLD.renewal_disabled_at IS NOT NULL AND
  (NEW.renewal_disabled_at IS NOT OLD.renewal_disabled_at OR NEW.renewal_disabled_reason IS NOT OLD.renewal_disabled_reason))
- OR (NEW.closed_at IS NULL AND NEW.renewal_disabled_at IS OLD.renewal_disabled_at)
+ OR (NEW.closed_at IS NULL AND NEW.renewal_disabled_at IS OLD.renewal_disabled_at AND NEW.end_season=OLD.end_season)
 BEGIN SELECT RAISE(ABORT,'invalid coach contract transition'); END;
 CREATE TRIGGER club_coach_contract_no_delete BEFORE DELETE ON club_coach_contracts
 BEGIN SELECT RAISE(ABORT,'immutable coach contract'); END;
@@ -253,3 +261,32 @@ CREATE VIEW club_coach_verified_paydays AS
    AND COALESCE(json_extract(j.value,'$.amountCc'),json_extract(j.value,'$.amountArc'))=r.amount_base)
   AND NOT EXISTS(SELECT 1 FROM economic_transactions v WHERE v.reversal_of=t.id)
  ));
+
+CREATE UNIQUE INDEX club_coach_boundary_event_once
+ ON club_coach_events(contract_id,generation,season) WHERE kind IN ('renewed','contract_expired');
+CREATE TRIGGER club_coach_boundary_event_guard BEFORE INSERT ON club_coach_events
+WHEN NEW.kind IN ('renewed','contract_expired')
+BEGIN
+ SELECT CASE WHEN NEW.day<>56 OR NEW.contract_id IS NULL OR NOT EXISTS(
+ SELECT 1 FROM club_coach_contracts c JOIN account_game_activity g ON g.account_id=c.coach_id
+ JOIN world_state w ON w.id=1 AND w.generation=c.generation
+ WHERE c.id=NEW.contract_id AND c.club_key=NEW.club_key AND c.generation=NEW.generation
+ AND c.closed_at IS NULL AND c.end_season=NEW.season
+ AND w.season_number=NEW.season AND w.day=56 AND w.phase='active'
+ AND NEW.occurred_at>=g.last_access_at AND g.last_access_at>=c.signed_at
+ AND json_extract(NEW.payload_json,'$.previousVersion')=c.version
+ AND (c.first_payday_tick>NEW.season*56 OR EXISTS(
+  SELECT 1 FROM club_coach_verified_paydays p WHERE p.contract_id=c.id AND p.generation=c.generation
+   AND p.season=NEW.season AND p.day=56))
+ AND ((NEW.kind='renewed' AND c.auto_renew=1 AND c.renewal_disabled_at IS NULL
+  AND NEW.occurred_at-g.last_access_at<604800 AND json_extract(NEW.payload_json,'$.endSeason')=c.end_season+1)
+ OR (NEW.kind='contract_expired' AND (c.auto_renew=0 OR c.renewal_disabled_at IS NOT NULL
+  OR NEW.occurred_at-g.last_access_at>=604800) AND json_extract(NEW.payload_json,'$.endSeason')=c.end_season))
+ ) THEN RAISE(ABORT,'invalid coach season boundary') END;
+END;
+CREATE TRIGGER club_coach_natural_expiry_guard BEFORE UPDATE ON club_coach_contracts
+WHEN NEW.close_reason='expired' AND NOT EXISTS(
+ SELECT 1 FROM club_coach_events e WHERE e.contract_id=OLD.id AND e.kind='contract_expired'
+ AND e.generation=OLD.generation AND e.season=OLD.end_season AND e.day=56
+ AND e.occurred_at=NEW.closed_at AND json_extract(e.payload_json,'$.previousVersion')=OLD.version)
+BEGIN SELECT RAISE(ABORT,'missing coach expiry evidence'); END;

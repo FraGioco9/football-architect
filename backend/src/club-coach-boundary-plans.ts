@@ -1,0 +1,57 @@
+/** #855: per-contract final-season transition plans. No public/admin route yet.
+ * Compose with authenticated Admin access, Inbox delivery and calendar guards.
+ * Renewal funding must be proven in the same mutation batch. */
+import type {Database,Statement} from './database.ts';
+import {ApiError} from './errors.ts';
+import {hashText} from './auth.ts';
+import {abortUnless} from './atomic-guard.ts';
+import {readClubAuthority} from './club-role-authority.ts';
+import {prepareCoachPaydayCalendarGuards} from './club-coach-calendar-guards.ts';
+import {preparePayrollCalendarGuards} from './payroll-settlement-command.ts';
+import {coachActivityDecision,coachSeasonEndDecision} from './club-coach-lifecycle-policy.ts';
+import {prepareCoachActivityObservation} from './club-coach-activity-plans.ts';
+import {prepareRenewalFunding} from './club-coach-renewal-funding.ts';
+
+type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;signed_at:number;end_season:number;annual_salary_base:number;auto_renew:number;renewal_disabled_at:number|null;last_access_at:number};
+const sql=`SELECT c.id,c.club_key,c.coach_id,c.generation,c.version,c.signed_at,c.end_season,c.annual_salary_base,c.auto_renew,c.renewal_disabled_at,g.last_access_at
+ FROM club_coach_contracts c JOIN account_game_activity g ON g.account_id=c.coach_id
+ WHERE c.id=? AND c.closed_at IS NULL`;
+const keys=['id','club_key','coach_id','generation','version','signed_at','end_season','annual_salary_base','auto_renew','renewal_disabled_at','last_access_at'] as const;
+const unavailable=()=>new ApiError(409,'coach_season_boundary_pending');
+export async function prepareCoachSeasonBoundary(db:Database,contractId:string,now:number){
+ if(!contractId||!Number.isSafeInteger(now)||now<=0)throw unavailable();
+ const term=await db.prepare(sql).bind(contractId).first<Term>();
+ if(!term)throw unavailable();
+ const {world,row,membership}=await readClubAuthority(db,term.club_key,now);
+ if(world.phase!=='active'||world.day!==56||world.seasonNumber!==term.end_season||term.generation!==world.generation||
+ row.contract_id!==term.id||row.contract_version!==term.version||row.coach_last_access!==term.last_access_at||
+ term.last_access_at<term.signed_at||![0,1].includes(term.auto_renew))throw unavailable();
+ const guards:Statement[]=[...membership,...await preparePayrollCalendarGuards(db,world,56),...await prepareCoachPaydayCalendarGuards(db,world,56),
+ abortUnless(db,'SELECT 1 FROM ('+sql+') t WHERE '+keys.map(k=>'t.'+k+' IS ?').join(' AND '),[contractId,...keys.map(k=>term[k])])];
+ const activity=coachActivityDecision({lastAccessAt:term.last_access_at,now,verifiedAccess:false,autoRenew:term.auto_renew===1,renewalDisabledAt:term.renewal_disabled_at});
+ const needsRenewal=term.auto_renew===1&&term.renewal_disabled_at===null&&!activity.inactive;
+ if(needsRenewal)guards.push(...await prepareRenewalFunding(db,world,term.club_key,term.id,term.version,term.annual_salary_base));
+ const decision=coachSeasonEndDecision({season:world.seasonNumber,day:world.day,endSeason:term.end_season,
+ finalPaydaySettled:true,autoRenew:term.auto_renew===1,renewalDisabledAt:term.renewal_disabled_at,inactivityGap:activity.inactive,affordabilityProven:needsRenewal});
+ if(decision.kind!=='renew'&&decision.kind!=='expire')throw unavailable();
+ const observation=await prepareCoachActivityObservation(db,term.coach_id,now);
+ if(observation.contractId!==term.id)throw unavailable();
+ guards.push(...observation.guards);
+ // Observation may irreversibly disable renewal and increment the version.
+ // Its guards refer to the original row, while the boundary event refers to
+ // the exact state after those effects.
+ const version=term.version+(activity.disableRenewalAt===null?0:1);
+ const kind=decision.kind==='renew'?'renewed':'contract_expired';
+ const endSeason=decision.kind==='renew'?decision.endSeason:term.end_season;
+ const id='coach-boundary:'+await hashText(JSON.stringify([term.id,term.generation,term.end_season]));
+ const payload=JSON.stringify({previousVersion:version,endSeason});
+ const hash=await hashText(JSON.stringify([id,kind,payload]));
+ guards.push(abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_coach_events WHERE id=?)',[id]));
+ const event=db.prepare(`INSERT INTO club_coach_events
+ (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+ VALUES(?,?,?,?,?,NULL,'system:coach-boundary',?,?,?,?,?,?)`).bind(id,id,hash,term.club_key,term.id,kind,world.generation,world.seasonNumber,56,now,payload);
+ const mutation=decision.kind==='renew'
+ ?db.prepare('UPDATE club_coach_contracts SET end_season=?,version=version+1 WHERE id=? AND version=? AND closed_at IS NULL').bind(endSeason,term.id,version)
+ :db.prepare("UPDATE club_coach_contracts SET closed_at=?,close_reason='expired',version=version+1 WHERE id=? AND version=? AND closed_at IS NULL").bind(now,term.id,version);
+ return {world,clubKey:term.club_key,coachId:term.coach_id,kind,eventId:id,guards,effects:[...observation.effects,event,mutation],activityEvents:observation.events};
+}

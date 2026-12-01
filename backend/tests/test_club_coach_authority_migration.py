@@ -118,5 +118,21 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         self.db.execute("INSERT INTO economic_transactions VALUES('reverse','REVERSAL','receipt',?,1,28,104,'[]','tx')",(GEN,))
         self.assertEqual(self.db.execute("SELECT id FROM club_coach_verified_paydays").fetchall(),[])
 
+    def test_boundary_requires_final_payday_and_cannot_reactivate(self):
+        self.appoint()
+        self.db.execute("INSERT INTO account_game_activity VALUES('coach',101)")
+        self.db.execute("INSERT INTO world_state VALUES(1,?,2,56,'active')",(GEN,))
+        event = """INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('renew','renew',?,'IT-1',?,'system','renewed',?,2,56,103,?)"""
+        payload = '{"previousVersion":1,"endSeason":3}'
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(event,('a'*64,TERM,GEN,payload))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE club_coach_contracts SET end_season=3,version=2")
+        self.db.execute("UPDATE club_coach_contracts SET version=2,renewal_disabled_at=102,renewal_disabled_reason='coach'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE club_coach_contracts SET end_season=3,version=3")
+
 if __name__ == '__main__':
     unittest.main()

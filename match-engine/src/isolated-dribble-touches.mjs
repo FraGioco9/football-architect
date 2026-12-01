@@ -234,7 +234,7 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
    ballSpeedMps:Math.hypot(v.x,v.y),ballGapM:Math.hypot(attacker.x-b.x,attacker.y-b.y)});
   const dir=attackDirection(attackingSide,attackPolarity);
   const unit=defender===null?(historicalFixedCarry||compactCarry?{x:dir,y:0}:nativeOpenCarryUnit(b,attackingSide,attackPolarity)):goalwardCarryUnit(b,attackingSide,attackPolarity);
-  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit});
+  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,ballPosition:b,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit});
   // Archived/compact comparison retains its original scalar impulse and
   // rotation; current open carry consumes the actual bounded vector.
   const proposal=(historicalFixedCarry||compactCarry)&&unit.y!==0?Object.freeze({...straight,impulseNs:straight.impulseNs===null?null:Object.freeze({x:unit.x*Math.abs(straight.impulseNs.x),y:unit.y*Math.abs(straight.impulseNs.x),z:0})}):straight;

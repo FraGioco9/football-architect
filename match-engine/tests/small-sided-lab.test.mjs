@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {createEngine,initializeRapier} from '../src/core.mjs';
-import {createPlayerMovement,INITIAL_PLAYERS,goalkeeperPosition,planNativeThrowInClearance} from '../src/player-movement.mjs';
+import {createPlayerMovement,INITIAL_PLAYERS,goalkeeperPosition,planNativeThrowInClearance,planNativeRestartTakerApproach,PLAYER_MAX_SPEED_MPS} from '../src/player-movement.mjs';
 import {SMALL_SIDED_LAB_SCENARIOS,smallSidedSetup,SMALL_SIDED_VARIANT_COUNT,
  keeperDuelAttackerTarget,keeperDuelGoalkeeperTarget,planCollectiveApproaches,planCollectiveSupport,planCollectiveDefense,planNativeFootballMovement,supportsNativeOpenPlay,planNativeKeeperCloseDown,planNativeKeeperHighIntercept,NATIVE_HIGH_HAND_MAX_Z,planNativeAerialContest}
  from '../src/small-sided-lab-scenarios.mjs';
@@ -255,6 +255,7 @@ test('UME-03 movement uses the same participant geometry for pair, groups and fu
  }
 });
 test('COL-01 opt-in guarded 2v1 advances with canonical movement',async()=>{
+ let runningDutyCount=0;
  const R=await initializeRapier(rapier);
  for(const side of ['home','away']){
   const lab=createControlledActionLab(R,'overload-2v1',{shotSide:side,bodyGuardEnabled:true,collectiveApproaches:true});
@@ -268,10 +269,19 @@ test('COL-01 opt-in guarded 2v1 advances with canonical movement',async()=>{
     if(f.collectiveControl.kind==='controlled')assert.ok(lab.focus.includes(f.collectiveControl.playerId));
     assert.ok(decisions.every(p=>p.originalCanonicalMover&&p.actionConfirmed===false));
     assert.ok(decisions.some(p=>p.kind==='goalkeeping'));
+    for(const d of decisions){
+     if(d.runningIntensity!==undefined){
+      assert.ok(['slow','moderate','sprint'].includes(d.runningIntensity));
+      assert.ok(['support-run','cover-pass','press-ball'].includes(d.kind));
+      assert.equal(d.carryPhase,undefined);runningDutyCount++;
+     }
+     if(d.kind==='goalkeeping'||d.kind==='carry-ball')assert.equal(d.runningIntensity,undefined);
+    }
     if(f.refereeEvidence?.lastEvent)break;
    }
   }finally{lab.dispose();}
  }
+ assert.ok(runningDutyCount>0,'ordinary native off-ball movement must use reference running pace');
 });
 // UME-06: record observed evidence only; an unobserved outcome remains
 // a coverage gap, never a successful action assigned by the fixture.
@@ -323,7 +333,7 @@ function nativeReplayAudit(active){
     const p=actors[i];
     assert.ok([p.x,p.y,p.vx,p.vy].every(Number.isFinite));
     peakSpeed=Math.max(peakSpeed,Math.hypot(p.vx,p.vy));
-    assert.ok(Math.hypot(p.vx,p.vy)<=7+1e-5,'canonical player speed bound');
+    assert.ok(Math.hypot(p.vx,p.vy)<=PLAYER_MAX_SPEED_MPS+1e-5,'canonical player speed bound');
     for(let j=i+1;j<actors.length;j++){
      const gap=Math.hypot(p.x-actors[j].x,p.y-actors[j].y);
      minSeparation=Math.min(minSeparation,gap);
@@ -403,6 +413,14 @@ async function runNativeFullFieldReplay(){
    assert.ok(Object.isFrozen(x.snapshot().movementFundamentals));
    assert.throws(()=>x.placeRestart(),/verified ready boundary ticket/);
    let prior=x.snapshot().ball.position,pathM=0,ticks=0,boundary=null;
+   // #900: retain the original replay and assertions. Observe the actual
+   // shot/redirect chain and near-goal geometry without changing any input.
+   const goalTrace=[],round=n=>Number.isFinite(n)?Number(n.toFixed(5)):null;
+   const vector=v=>v?{x:round(v.x),y:round(v.y),z:round(v.z)}:null;
+   let lastKeeperState=null,lastContactIds=null;
+   // #900: observe the entire one-second post-pass window, not only
+   // event transitions. All evidence is from the existing native snapshot.
+   const passReleaseTrace=[];let passRelease=null,priorVelocity=x.snapshot().ball.velocity;
    const carryEpisodes=new Set(),shoeStartTicks=new Set();let solverCarries=0;
    for(let k=1;k<=600;k++){
     const a=x.step(),b=y.step();
@@ -438,6 +456,57 @@ async function runNativeFullFieldReplay(){
     audit.observe(a);ticks=k;
     pathM+=Math.hypot(a.ball.position.x-prior.x,a.ball.position.y-prior.y);
     boundary=detectFirstFullyOutBallB05(prior,a.ball.position);
+    const keeperState=a.keepers.map(p=>({id:p.keeperId,contact:!!p.contact,held:!!p.catchState?.active}));
+    const contactIds=JSON.stringify(a.contactEvidence.foot.active??[]);
+    const keeperKey=JSON.stringify(keeperState);
+    const actualAction=a.action?.tick===a.tick?a.action:null;
+    const event=!!actualAction||a.starts.length>0||keeperKey!==lastKeeperState||contactIds!==lastContactIds||!!boundary;
+    if(actualAction?.action==='pass'&&actualAction.actualPhysicsImpulseApplied===true){
+     passRelease={tick:k,actor:actualAction.playerId,impulse:vector(actualAction.impulseNs),
+      passTarget:actualAction.passTarget??null,
+      startedFeet:a.contactEvidence.foot.nativePairedFeet?.[actualAction.playerId]?.started??[]};
+    }
+    if(passRelease&&k-passRelease.tick<=60){
+     const actor=a.players.find(p=>p.id===passRelease.actor);
+     const decision=a.decisions.find(d=>d.id===passRelease.actor);
+     const pair=a.contactEvidence.foot.nativePairedFeet?.[passRelease.actor]??null;
+     // Solver pairs aggregate both shoes of an actor. Do not assign an
+     // aggregate impulse to a particular shoe or claim causal attribution.
+     passReleaseTrace.push({tick:k,passTick:passRelease.tick,actor:passRelease.actor,
+      ...(k===passRelease.tick?{strike:passRelease}:{}),
+      age:k-passRelease.tick,before:vector(prior),after:vector(a.ball.position),
+      priorVelocity:vector(priorVelocity),velocity:vector(a.ball.velocity),
+      actorState:actor?{x:round(actor.x),y:round(actor.y),vx:round(actor.vx),vy:round(actor.vy),
+       facingRad:round(actor.facingRad),blockedBy:actor.blockedBy??null}:null,
+      decision:decision?{kind:decision.kind,target:vector(decision.target),
+       runningIntensity:decision.runningIntensity??null}:null,
+      shoe:pair,allFootTransitions:{started:a.contactEvidence.foot.started,
+       ended:a.contactEvidence.foot.ended,active:a.contactEvidence.foot.active},
+      solverPairs:a.contactEvidence.solver.pairs,
+      action:actualAction?{actor:actualAction.playerId,kind:actualAction.action,
+       actualPhysicsImpulseApplied:actualAction.actualPhysicsImpulseApplied??null,
+       impulse:vector(actualAction.impulseNs)}:null,keeperState,
+      control:{kind:a.control.kind,actor:a.control.playerId??null}});
+    }
+    priorVelocity=a.ball.velocity;
+    // Every actual native action/contact transition, plus a bounded regular
+    // sample and finer sampling close to the goal line. Both ends mirrored.
+    if(event||k%30===0||Math.abs(a.ball.position.x)>49&&k%5===0){
+     const nearest=a.players.toSorted((p,q)=>Math.hypot(p.x-a.ball.position.x,p.y-a.ball.position.y)-
+      Math.hypot(q.x-a.ball.position.x,q.y-a.ball.position.y)).slice(0,4);
+     const actorIds=new Set([...nearest.map(p=>p.id),...a.keepers.map(p=>p.keeperId),...a.starts,
+      ...(actualAction?[actualAction.playerId]:[])]);
+     goalTrace.push({tick:k,prior:vector(prior),ball:vector(a.ball.position),velocity:vector(a.ball.velocity),
+      action:actualAction?{actor:actualAction.playerId,kind:actualAction.action,team:actualAction.team,
+       targetSelection:actualAction.targetSelection??null,aimY:actualAction.aimY??null,
+       impulse:vector(actualAction.appliedImpulseNs)}:null,
+      starts:a.starts,active:a.contactEvidence.foot.active??[],keeperState,
+      control:{kind:a.control.kind,actor:a.control.playerId??null},boundary:boundary?{edge:boundary.edge,goal:boundary.goal,position:vector(boundary.position)}:null,
+      actors:a.players.filter(p=>actorIds.has(p.id)).map(p=>{const d=a.decisions.find(q=>q.id===p.id);return {
+       id:p.id,x:round(p.x),y:round(p.y),vx:round(p.vx),vy:round(p.vy),kind:d?.kind??null,
+       intensity:d?.runningIntensity??null,target:vector(d?.target),blockedBy:p.blockedBy??null};})});
+    }
+    lastKeeperState=keeperKey;lastContactIds=contactIds;
     prior=a.ball.position;
     // Do not simulate an invented restart or a live action after dead ball.
     if(boundary){
@@ -530,6 +599,10 @@ async function runNativeFullFieldReplay(){
    const result={side,variantIndex,players:22,ticks,pathM,boundary:boundary?.edge??null,deterministic:true,solverCarries,...report};
    results.push(result);
    process.stdout.write('ME_628_UME06_FULL '+JSON.stringify(result)+'\n');
+   for(let n=0;n<goalTrace.length;n+=6)
+    console.log('ME_900_GOAL_CHAIN '+JSON.stringify({side,variantIndex,samples:goalTrace.slice(n,n+6)}));
+   for(let n=0;n<passReleaseTrace.length;n+=6)
+    console.log('ME_900_PASS_RELEASE '+JSON.stringify({side,variantIndex,samples:passReleaseTrace.slice(n,n+6)}));
   }catch(error){
    failures.push(new Error('UME-06 full field '+side+' variant '+variantIndex+' failed: '+error.message,{cause:error}));
    process.stdout.write('ME_628_UME06_CASE_FAIL '+JSON.stringify({side,variantIndex,message:error.message,stack:error.stack})+'\n');
@@ -1299,6 +1372,10 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
    let carries=0,releaseRecontacts=0,playerSpeedSum=0,maximumBallSpeed=0,
     minimumObservedSpeed=Infinity;
    const observedPhases=new Set(),phaseTransitions=[];
+   // LOC-08: read-only per-tick evidence for a slow live Carry. Emit only
+   // on speed failure, in bounded chunks so no single log line is huge.
+   const motionTrace=[];
+   const rounded=n=>Number.isFinite(n)?Number(n.toFixed(5)):null;
    let maxObservedActorSpeedMps=0,maxObservedGapM=0,maxObservedBallSpeedMps=0;
    let paceEligibleTicks=0,spaceEligibleTicks=0;
    for(let tick=1;tick<=180;tick++){
@@ -1318,6 +1395,21 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
     if(f.soloCarryPhase.changed)
      phaseTransitions.push({tick:f.physicsTick,to:f.soloCarryPhase.phase});
     playerSpeedSum+=speed;minimumObservedSpeed=Math.min(minimumObservedSpeed,speed);
+    const motion=f.smallSidedMovementDecisions.find(d=>d.id===side+'-10');
+    const cycle=motion?.carryCycle;
+    motionTrace.push([
+     f.physicsTick,f.soloCarryPhase.phase,cycle?.stage??null,cycle?.witnessTick??null,
+     rounded(actor.x),rounded(actor.y),rounded(actor.vx),rounded(actor.vy),
+     rounded(f.ball.position.x),rounded(f.ball.position.y),
+     rounded(f.ball.velocity.x),rounded(f.ball.velocity.y),
+     rounded(f.soloCarryPhase.ballGapM),rounded(cycle?.requestedSpeedMps),
+     rounded(cycle?.aheadM),rounded(cycle?.relativeForwardMps),
+     rounded(cycle?.target?.x),rounded(cycle?.target?.y),
+     cycle?.strikeReady??null,cycle?.rearRecovery??false,
+     motion?.kind??null,f.starts.includes(side+'-10'),f.action?.action??null,
+     rounded(f.action?.decisionContext?.nativeCarryTouch?.phaseProposal?.controlledTargetSpeedMps),
+     f.nativeDribbleAudit.independentRecontacts
+    ]);
     maximumBallSpeed=Math.max(maximumBallSpeed,Math.hypot(f.ball.velocity.x,f.ball.velocity.y));
     assert.equal(f.genuinePhysicalPlayerCount,1);
     assert.deepEqual(f.smallSidedNativeBodyGuard.selectedColliderIds,[side+'-10']);
@@ -1366,6 +1458,20 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
    })+'\\n');
    assert.ok(maximumBallSpeed<=nativeReferenceCarrySpeedLimit()+1e-6,
     'Current paired ball speed must respect the common reference phase target');
+   if(playerSpeedSum/180<2.35){
+    const fields=['tick','phase','stage','witnessTick','actorX','actorY','actorVx','actorVy',
+     'ballX','ballY','ballVx','ballVy','gapM','requestedSpeedMps','aheadM','relativeForwardMps',
+     'targetX','targetY','strikeReady','rearRecovery','movementKind','nativeStart','action',
+     'actionTargetSpeedMps','recontacts'];
+    console.log('ME_886_LOC08_SLOW_CARRY_HEADER '+JSON.stringify({
+     side,variantIndex,meanPlayerSpeedMps:playerSpeedSum/180,requiredMeanMps:2.35,
+     observedTicks:motionTrace.length,fields
+    }));
+    for(let i=0;i<motionTrace.length;i+=15)
+     console.log('ME_886_LOC08_SLOW_CARRY_TRACE '+JSON.stringify({
+      side,variantIndex,samples:motionTrace.slice(i,i+15)
+     }));
+   }
    assert.ok(playerSpeedSum/180>=2.35,
     'Solo movement should no longer appear stalled at walking pace');
    process.stdout.write('ME_628_SOLO_CARRY_REAL '+JSON.stringify({
@@ -3153,5 +3259,16 @@ test('ME-02 U-05k confirmed solver-only Carry can establish control without anot
    assert.equal(observe(begin(),change).kind,'loose');
   }
   assert.equal(observe(begin(['pass'])).kind,'loose');
+ }
+});
+
+test('LOC-07 corner taker routes around a nearby opposing keeper without changing the destination',()=>{
+ for(const sx of [-1,1])for(const sy of [-1,1]){
+  const taker={id:'home-10',x:sx*48.94,y:sy*4.31,blockedBy:'away-1'},keeper={id:'away-1',x:sx*49.05,y:sy*5.28};
+  const destination={x:sx*52.06,y:sy*33.45};
+  const target=planNativeRestartTakerApproach(taker,destination,[taker,keeper]);
+  assert.notDeepEqual(target,destination);assert.ok(Math.abs(target.x)<=52.06&&Math.abs(target.y)<=33.56);
+  assert.ok(Math.hypot(target.x-keeper.x,target.y-keeper.y)>=1.0);
+  assert.deepEqual(planNativeRestartTakerApproach(taker,destination,[taker,{...keeper,y:-sy*20}]),destination);
  }
 });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier,createEngine} from '../src/core.mjs';
-import {INITIAL_PLAYERS,PLAYER_VERSION} from '../src/player-movement.mjs';
+import {INITIAL_PLAYERS,PLAYER_VERSION,PLAYER_MAX_SPEED_MPS} from '../src/player-movement.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
 import {SMALL_SIDED_LAB_SCENARIOS} from '../src/small-sided-lab-scenarios.mjs';
 import {createSmallSidedNativeBodyGuard,SMALL_SIDED_BODY_VERSION,
@@ -135,7 +135,7 @@ test('#628 body guard remains selected-only, exact-tick and deterministic in all
      assert.equal(x.officialMatchResult,null);
      const live=x.observedMovementPlayers;
      for(let i=0;i<live.length;i++){
-      assert.ok(Math.hypot(live[i].vx,live[i].vy)<=7+1e-7);
+      assert.ok(Math.hypot(live[i].vx,live[i].vy)<=PLAYER_MAX_SPEED_MPS+1e-7);
       for(let j=i+1;j<live.length;j++)
        assert.ok(Math.hypot(live[i].x-live[j].x,
         live[i].y-live[j].y)>=.98-1e-7);
