@@ -31,12 +31,24 @@ export function mountInbox(root,win=window){
  if(mounted.has(root))return mounted.get(root);
  const doc=root.ownerDocument,by=id=>root.querySelector('#'+id),layout=by('inbox-layout'),list=by('inbox-list'),detail=by('inbox-detail'),filter=by('inbox-filter'),refresh=by('inbox-refresh'),prev=by('inbox-prev'),next=by('inbox-next'),read=by('inbox-read'),back=by('inbox-back'),status=by('inbox-status'),login=by('inbox-login');
  const listSkeleton=list.cloneNode(true),detailSkeleton=detail.cloneNode(true),pageNumber=by('inbox-page-number'),pageSkeleton=pageNumber.cloneNode(true);
+ const filterControl=by('inbox-filter-control'),filterTrigger=by('inbox-filter-trigger'),filterMenu=by('inbox-filter-menu'),filterLabel=by('inbox-filter-value');
+ const dropdownAbort=new win.AbortController();
+ const filterBinding=win.faBindCompetitionMenu(filterTrigger,filterMenu,[...filterMenu.querySelectorAll('[data-menu-value]')],value=>{
+  if(filter.disabled||value===filter.value)return;
+  filter.value=value;filter.dispatchEvent(new win.Event('change',{bubbles:true}));
+ },filterControl,{fitViewport:true,boundary:layout,signal:dropdownAbort.signal});
+ function syncFilter(){
+  filterBinding.sync(filter.value);
+  filterLabel.textContent=filter.selectedOptions[0]?.textContent??'';
+  filterTrigger.disabled=filter.disabled;
+  if(filter.disabled)filterBinding.close();
+ }
  let session=null,rows=[],current=null,cursors=[null],page=0,nextCursor=null,epoch=0,controller=null,disposed=false,suspended=false,busy=false,phase='loading',detailState='select';
  const lang=()=>doc.documentElement.lang,t=()=>words[lang()]??words.en;
  const url=()=>new URL(win.location.href);
  const el=(tag,cls,value)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
  const skeleton=(node,source)=>node.replaceChildren(...Array.from(source.children,x=>x.cloneNode(true)));
- function clearPrivate(){session=null;rows=[];current=null;nextCursor=null;skeleton(pageNumber,pageSkeleton);read.hidden=true;login.hidden=true;skeleton(list,listSkeleton);skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');layout.toggleAttribute('data-detail',!!selectedMessage(url()));filter.disabled=prev.disabled=next.disabled=refresh.disabled=true;back.hidden=!selectedMessage(url());}
+ function clearPrivate(){session=null;rows=[];current=null;nextCursor=null;skeleton(pageNumber,pageSkeleton);read.hidden=true;login.hidden=true;skeleton(list,listSkeleton);skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');layout.toggleAttribute('data-detail',!!selectedMessage(url()));filter.disabled=prev.disabled=next.disabled=refresh.disabled=true;back.hidden=!selectedMessage(url());syncFilter();}
  function start(){controller?.abort();controller=new win.AbortController();return {ticket:++epoch,signal:controller.signal}}
  const live=job=>!disposed&&!suspended&&job.ticket===epoch&&!job.signal.aborted;
  async function request(path,job,body){
@@ -55,10 +67,11 @@ export function mountInbox(root,win=window){
   const notice=inboxNotice(phase,detailState,lang());
   status.textContent=notice;
   status.hidden=!notice;
-  if(phase==='loading'){skeleton(pageNumber,pageSkeleton);return;}
+  if(phase==='loading'){syncFilter();skeleton(pageNumber,pageSkeleton);return;}
   pageNumber.textContent=phase==='ready'?new Intl.NumberFormat(lang()||'en').format(page+1):'—';
   login.hidden=phase!=='auth';layout.setAttribute('aria-busy',String(busy));
   filter.disabled=!session||busy;refresh.disabled=busy;prev.disabled=!session||busy||page===0;next.disabled=!session||busy||!nextCursor;
+  syncFilter();
   if(phase!=='ready'){list.replaceChildren();detail.replaceChildren();read.hidden=true;return}
   list.replaceChildren();
   if(!rows.length)list.append(el('p','inbox-empty',filter.value==='unread'?w.emptyUnread:w.empty));
@@ -120,7 +133,7 @@ export function mountInbox(root,win=window){
  }
  const listeners=[];const on=(node,event,handler)=>{node.addEventListener(event,handler);listeners.push(()=>node.removeEventListener(event,handler))};
  on(list,'click',event=>{const a=event.target.closest('a[data-message-id]');if(!a||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();void navigate(a.dataset.messageId)});
- on(back,'click',()=>{void navigate(null);filter.focus()});
+ on(back,'click',()=>{void navigate(null);filterTrigger.focus({preventScroll:true})});
  on(login,'click',()=>win.faLoginReturn?.remember());
  on(filter,'change',()=>{cursors=[null];page=0;void load({mark:false})});
  on(refresh,'click',()=>{cursors=[null];page=0;void load({authenticate:!session,mark:false})});
@@ -132,7 +145,7 @@ export function mountInbox(root,win=window){
  on(win,'pagehide',()=>{suspended=true;controller?.abort();epoch++;clearPrivate();phase='loading';status.textContent='';status.hidden=true});
  on(win,'pageshow',event=>{if(event.persisted){suspended=false;cursors=[null];page=0;void load({authenticate:true,mark:false})}});
  const observer=new win.MutationObserver(render);observer.observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
- const dispose=()=>{disposed=true;controller?.abort();epoch++;observer.disconnect();listeners.forEach(f=>f());clearPrivate();mounted.delete(root)};
+ const dispose=()=>{disposed=true;filterBinding.close();dropdownAbort.abort();controller?.abort();epoch++;observer.disconnect();listeners.forEach(f=>f());clearPrivate();mounted.delete(root)};
  mounted.set(root,dispose);void load({authenticate:true});return dispose;
 }
 if(typeof document!=='undefined'){const root=document.querySelector('[data-inbox-page]');if(root)mountInbox(root)}

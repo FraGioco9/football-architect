@@ -7,6 +7,5 @@ export function renderInboxPage(accountHtml,content){
  return source.replace(main,(_,start,end)=>start+content.replace(/\r\n/g,'\n')+end)
   .replace('<title>Profile — Football Conductor</title>','<title>Inbox — Football Conductor</title>')
   .replace('  <script src="/assets/account-ui.js"></script>\n','')
-  .replace('  <script src="/assets/competition-tabs.js" defer></script>\n','')
   .replace(settings,'  <link rel="stylesheet" href="/assets/inbox-page.css">\n  <script type="module" src="/assets/inbox-page.mjs"></script>\n');
 }

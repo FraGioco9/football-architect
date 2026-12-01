@@ -20,6 +20,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <link rel="stylesheet" href="/assets/account.css">
+  <script src="/assets/competition-tabs.js" defer></script>
   <link rel="stylesheet" href="/assets/inbox-page.css">
   <script type="module" src="/assets/inbox-page.mjs"></script>
   <link rel="stylesheet" href="/assets/sidebar-evolution.css">
@@ -318,9 +319,16 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
           <div class="app-panel inbox-layout" id="inbox-layout" aria-busy="true">
             <section class="inbox-list-panel" aria-label="Messages" data-inbox-label="messages">
               <div class="app-players-toolbar inbox-toolbar">
-                <label for="inbox-filter" class="sr-only" data-inbox-text="filter">Filter messages</label>
-                <select id="inbox-filter" disabled><option value="all" data-inbox-text="all">All</option><option value="unread" data-inbox-text="unread">Unread</option></select>
-                <button type="button" id="inbox-refresh" class="app-link app-link-secondary" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg><span data-inbox-text="refresh">Refresh</span></button>
+                <span id="inbox-filter-label" class="sr-only" data-inbox-text="filter">Filter messages</span>
+                <div class="language-control inbox-filter-control" id="inbox-filter-control">
+                  <select id="inbox-filter" disabled hidden tabindex="-1" aria-hidden="true"><option value="all" data-inbox-text="all">All</option><option value="unread" data-inbox-text="unread">Unread</option></select>
+                  <button type="button" class="language-trigger" id="inbox-filter-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="inbox-filter-menu" aria-labelledby="inbox-filter-label inbox-filter-value" disabled><span id="inbox-filter-value" data-inbox-text="all">All</span><svg class="language-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  <div class="language-menu" id="inbox-filter-menu" role="listbox" aria-labelledby="inbox-filter-label" hidden>
+                    <div class="language-option" id="inbox-filter-all" role="option" aria-selected="true" data-menu-value="all" data-inbox-text="all">All</div>
+                    <div class="language-option" id="inbox-filter-unread" role="option" aria-selected="false" data-menu-value="unread" data-inbox-text="unread">Unread</div>
+                  </div>
+                </div>
+                <button type="button" id="inbox-refresh" class="app-players-page-button" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg><span data-inbox-text="refresh">Refresh</span></button>
               </div>
               <div id="inbox-list">
                 <div class="inbox-placeholder" aria-hidden="true"><div class="inbox-row-copy"><span class="app-skeleton-bar inbox-skeleton-subject"></span><span class="app-skeleton-bar inbox-skeleton-sender"></span></div><div class="inbox-row-time"><span class="app-skeleton-bar inbox-skeleton-date"></span><span class="app-skeleton-bar inbox-skeleton-time"></span></div></div>

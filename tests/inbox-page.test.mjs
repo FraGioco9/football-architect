@@ -82,7 +82,7 @@ test('Inbox has a single workspace with compact aligned rows, native pager and s
  assert.equal((html.match(/class="inbox-placeholder"/g)||[]).length,4);
  assert.equal((html.match(/class="app-skeleton-bar inbox-skeleton-date"/g)||[]).length,4);
  assert.equal((html.match(/class="app-skeleton-bar inbox-skeleton-time"/g)||[]).length,4);
- assert.equal((html.match(/class="app-players-page-button"/g)||[]).length,2);
+ assert.equal((html.match(/class="app-players-page-button"/g)||[]).length,3);
  assert.ok(css.includes('.inbox-placeholder,.inbox-entry{display:grid;'));
  assert.ok(css.includes('min-height:56px;'));
  assert.ok(html.includes('id="inbox-page-number"'));
@@ -97,4 +97,17 @@ test('Inbox stretches inside the shared viewport and keeps its toolbar and pager
  assert.ok(css.includes('min-height:52px;flex-shrink:0;'));
  assert.ok(css.includes('.inbox-detail-panel{min-width:0;min-height:0;'));
  assert.ok(!css.includes('min-height:224px'));
+});
+
+test('Inbox filter reuses the shared menu binding and has final trigger and chevron at first paint',()=>{
+ const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../assets/inbox-page.mjs',import.meta.url),'utf8');
+ const generated=readFileSync(new URL('../inbox/index.html',import.meta.url),'utf8');
+ assert.ok(html.includes('class="language-trigger" id="inbox-filter-trigger" role="combobox"'));
+ assert.ok(html.includes('class="language-menu" id="inbox-filter-menu" role="listbox"'));
+ assert.ok(html.includes('class="language-chevron"'));
+ assert.ok(html.includes('id="inbox-filter" disabled hidden tabindex="-1" aria-hidden="true"'));
+ assert.ok(page.includes('win.faBindCompetitionMenu('));
+ assert.ok(page.includes('if(filter.disabled||value===filter.value)return;'));
+ assert.ok(generated.includes('/assets/competition-tabs.js'));
 });
