@@ -60,3 +60,17 @@ test('Inbox uses site-native panel and control classes',()=>{
  const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
  for(const cls of ['inbox-toolbar app-panel','app-panel inbox-list-panel','app-panel inbox-detail-panel','app-link app-link-secondary'])assert.ok(html.includes(cls),cls);
 });
+
+import {inboxNotice} from '../assets/inbox-page.mjs';
+test('Inbox uses skeleton-only loading with no separate status row; errors remain localized',()=>{
+ for(const lang of ['en','de','es','fr','it']){
+  assert.equal(inboxNotice('loading','loading',lang),'');
+  assert.equal(inboxNotice('ready','select',lang),'');
+  assert.ok(inboxNotice('schema','select',lang));
+  assert.ok(inboxNotice('auth','select',lang));
+  assert.ok(inboxNotice('ready','missing',lang));
+ }
+ const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
+ assert.ok(html.includes('id="inbox-status" role="status" aria-live="polite" hidden'));
+ assert.ok(html.indexOf('id="inbox-status"')>html.indexOf('id="inbox-layout"'));
+});

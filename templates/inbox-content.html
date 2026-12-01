@@ -5,7 +5,6 @@
             <select id="inbox-filter" disabled><option value="all" data-inbox-text="all">All</option><option value="unread" data-inbox-text="unread">Unread</option></select>
             <button type="button" id="inbox-refresh" class="app-link app-link-secondary" disabled data-inbox-text="refresh">Refresh</button>
           </div>
-          <p id="inbox-status" role="status" aria-live="polite"></p>
           <div class="inbox-layout" id="inbox-layout" aria-busy="true">
             <section class="app-panel inbox-list-panel" aria-label="Messages" data-inbox-label="messages">
               <div id="inbox-list">
@@ -25,5 +24,6 @@
               <button type="button" id="inbox-read" class="app-link app-link-secondary" hidden></button>
             </section>
           </div>
+          <p id="inbox-status" role="status" aria-live="polite" hidden></p>
           <a id="inbox-login" class="app-link app-link-primary" href="/account/login" hidden data-inbox-text="signIn">Sign in</a>
         </section>
