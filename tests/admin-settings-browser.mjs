@@ -1205,10 +1205,14 @@ try{
    const afterRefresh=requests.length;
    await page.locator('[data-matches-refresh]').evaluate(n=>{for(let i=0;i<20;i++)n.click()});
    assert.equal(requests.length,afterRefresh,'Repeated refresh clicks must not issue new API requests during cooldown');
+   // A previous build may have recorded the throttle in the old namespace.
+   await page.evaluate(()=>{sessionStorage.removeItem('fc:admin:matches:last-request:v1');sessionStorage.setItem('fa:admin:matches:last-request:v1',String(Date.now()))});
    // Rapid browser reloads must collapse before the authorized request starts.
    for(let i=0;i<3;i++){await page.reload({waitUntil:'commit'});assert.equal(requests.length,afterRefresh)}
    await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
    assert.equal(requests.length,afterRefresh+1,'Only the settled reload fetches a fresh authorized page');
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fa:admin:matches:last-request:v1')),null);
+   assert.ok(Number(await page.evaluate(()=>sessionStorage.getItem('fc:admin:matches:last-request:v1')))>0);
    denied=true;await page.locator('[data-matches-refresh]').click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
    assert.equal(await page.locator('#app-admin').isVisible(),false);assert.equal(await page.locator('[data-matches-rows] a').count(),0);
    assert.deepEqual(errors,[]);checks++;

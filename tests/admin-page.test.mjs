@@ -290,3 +290,23 @@ test('Admin Matches uses the canonical protected shell, fixed skeleton and read-
  assert.doesNotMatch(page,/data-admin-contracts|data-matches-(?:simulate|retry|delete|edit)/);
  const home=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');assert.match(home,/data-admin-panel="matches" hidden/);
 });
+
+test('Admin Matches uses the FC request stamp and preserves legacy reload throttling without caching private data',()=>{
+ const source=readFileSync(new URL('../assets/admin-matches.mjs',import.meta.url),'utf8');
+ const start=source.indexOf(" const requestStamp="),end=source.indexOf(" const node=",start);
+ assert.ok(start>=0&&end>start);
+ const make=new Function('sessionStorage','performance','Date',source.slice(start,end)+';return {initialDelay,recordRequest}');
+ const canonical='fc:admin:matches:last-request:v1',legacy='fa:admin:matches:last-request:v1';
+ const now=10000;
+ const scenario=(entries,blocked=false,type='reload')=>{
+  const values=new Map(entries);
+  const api=make({getItem:key=>values.get(key)??null,setItem:(key,value)=>{if(blocked)throw Error('blocked');values.set(key,value)},removeItem:key=>values.delete(key)}, {getEntriesByType:()=>[{type}]},{now:()=>now});
+  return {values,...api};
+ };
+ const migrated=scenario([[legacy,'9500']]);assert.equal(migrated.initialDelay(),1500);migrated.recordRequest();assert.deepEqual([...migrated.values],[[canonical,'10000']]);
+ const both=scenario([[canonical,'7000'],[legacy,'9900']]);assert.equal(both.initialDelay(),900);
+ const invalid=scenario([[canonical,'invalid'],[legacy,'9900']]);assert.equal(invalid.initialDelay(),900);
+ const blocked=scenario([[legacy,'9500']],true);blocked.recordRequest();assert.deepEqual([...blocked.values],[[legacy,'9500']]);
+ assert.equal(scenario([[legacy,'9500']],false,'navigate').initialDelay(),0);
+ assert.equal(scenario([]).initialDelay(),900);
+});
