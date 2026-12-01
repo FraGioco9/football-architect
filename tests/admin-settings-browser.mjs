@@ -1172,7 +1172,7 @@ try{
    assert.equal(writes,2);assert.equal(await prepare.isVisible(),false);assert.deepEqual(errors,[]);checks++;
   }finally{await context.close()}
  }
- // Monitoring: disposable HTTP fixtures, one bounded read per refresh.
+ // Monitoring: disposable HTTP fixtures, one bounded read per cooldown.
  for(const language of ['en','de','es','fr','it'])for(const theme of ['dark','light']){
   const width=theme==='dark'?320:1440;
   const context=await browser.newContext({viewport:{width,height:900},locale:language});
@@ -1198,17 +1198,32 @@ try{
    release();gate=null;
    await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
    assert.equal(await value('season').textContent(),'0');assert.equal(await value('remaining').textContent(),'2');assert.equal(calls,1);
+   // Rapid clicks after a successful response must not start another read.
+   await refresh.evaluate(button=>{for(let i=0;i<20;i++)button.click()});
+   assert.equal(calls,1);assert.equal(await value('season').textContent(),'0');
    assert.deepEqual(await geometry(),before,'Monitoring must preserve first-paint geometry');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    const label=await page.locator('#admin-title').textContent();assert.ok(label&&label!=='—');
    if(language==='it')assert.equal(label,'Monitoraggio');
    if(language==='fr')assert.equal(label,'Surveillance');
+   // Exercise actual browser reloads once per engine; protected values are not cached.
+   let expectedCalls=1;
+   if(language==='en'&&theme==='dark'){
+    const last=await page.evaluate(()=>Number(sessionStorage.getItem('fa:admin:monitoring:last-attempt:v1')));
+    for(let i=0;i<3;i++)await page.reload({waitUntil:'domcontentloaded'});
+    await panel.waitFor({state:'attached'});
+    if(await page.evaluate(last=>Date.now()-last<5000,last)){
+     assert.equal(calls,1);assert.equal(await value('season').textContent(),'—');
+    }
+    await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
+    expectedCalls++;assert.equal(calls,expectedCalls);
+   }
    status=503;await refresh.click();await page.locator('#app-admin[data-admin-access="unavailable"]').waitFor({state:'attached'});
    await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
-   assert.equal(await value('season').textContent(),'—');assert.equal(await value('db').textContent(),'—');assert.equal(calls,2);
+   assert.equal(await value('season').textContent(),'—');assert.equal(await value('db').textContent(),'—');assert.equal(calls,expectedCalls+1);
    status=403;await refresh.click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
    await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
-   assert.equal(await value('remaining').textContent(),'—');assert.equal(calls,3);
+   assert.equal(await value('remaining').textContent(),'—');assert.equal(calls,expectedCalls+2);
    assert.deepEqual(errors,[]);checks++;
   }finally{await context.close()}
  }

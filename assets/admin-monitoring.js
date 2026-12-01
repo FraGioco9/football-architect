@@ -11,7 +11,24 @@
  if(!root){new MutationObserver(translate).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});return;}
  const button=root.querySelector('[data-monitoring-refresh]'),status=root.querySelector('[data-monitoring-status]');
  const values=Array.from(root.querySelectorAll('[data-monitoring-value]'));
- let snapshot=null,state='checking',busy=false,active=null,epoch=0;
+ // Persist only the last request start, never protected response data.
+ const interval=5000,key='fa:admin:monitoring:last-attempt:v1';
+ let snapshot=null,state='checking',busy=false,active=null,epoch=0,lastAttempt=0,initialTimer=null,unlockTimer=null;
+ const remaining=()=>{
+  const now=Date.now();let stored=0;
+  try{stored=Number(window.sessionStorage.getItem(key))||0}catch{/* storage disabled */}
+  const last=Math.max(lastAttempt,Number.isSafeInteger(stored)&&stored<=now?stored:0);
+  return last>0&&last<=now?Math.max(0,interval-(now-last)):0;
+ };
+ const recordAttempt=()=>{
+  lastAttempt=Date.now();
+  try{window.sessionStorage.setItem(key,String(lastAttempt))}catch{/* in-memory fallback */}
+ };
+ const cancelTimers=()=>{
+  if(initialTimer!==null)window.clearTimeout(initialTimer);
+  if(unlockTimer!==null)window.clearTimeout(unlockTimer);
+  initialTimer=unlockTimer=null;
+ };
  const num=v=>Number.isSafeInteger(v)&&v>=0?new Intl.NumberFormat(locale()).format(v):t('unknown');
  const date=v=>Number.isSafeInteger(v)&&v>0?new Intl.DateTimeFormat(locale(),{dateStyle:'short',timeStyle:'short'}).format(new Date(v*1000)):t('notRecorded');
  const yesno=v=>v===true?t('yes'):v===false?t('no'):t('unknown');
@@ -28,13 +45,16 @@
    nextDay:n?num(n.day):t('notApplicable'),nextReady:n?yesno(n.ready):t('notApplicable'),blocked:yesno(p.blocked),
    lastEvent:l?t(l.kind):t('none'),lastAt:l?date(l.completedAt):t('notRecorded')}:{};
   for(const node of values){const v=data[node.dataset.monitoringValue]??'—';node.textContent=v;node.title=v;}
-  root.setAttribute('aria-busy',String(busy));button.disabled=busy;
+  root.setAttribute('aria-busy',String(busy));button.disabled=busy||remaining()>0;
  };
  const access=value=>{host.dataset.adminAccess=value;host.hidden=false;
   if(value==='granted'||value==='denied'){window.faAdminAccess=value==='granted';window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:value==='granted'}));}};
  async function refresh(){
-  if(busy)return;
+  if(busy||remaining()>0)return;
+  recordAttempt();
   const ticket=++epoch,controller=new AbortController();active=controller;busy=true;snapshot=null;state='checking';render();
+  if(unlockTimer!==null)window.clearTimeout(unlockTimer);
+  unlockTimer=window.setTimeout(()=>{unlockTimer=null;render()},interval);
   const timeout=window.setTimeout(()=>controller.abort(),8000);
   try{
    const response=await fetch('/api/admin/monitoring',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
@@ -49,9 +69,17 @@
    access(e.status===401||e.status===403?'denied':'unavailable');
   }finally{window.clearTimeout(timeout);if(ticket===epoch){busy=false;active=null;render();}}
  }
+ // A navigation or reload needs one fresh authorized read. Delay it if a
+ // request recently started; repeated reloads do not reset the stored deadline.
+ function initialRead(){
+  const delay=remaining();
+  if(!delay){busy=false;void refresh();return;}
+  busy=true;render();
+  initialTimer=window.setTimeout(()=>{initialTimer=null;initialRead()},delay);
+ }
  button.addEventListener('click',()=>void refresh());
  new MutationObserver(render).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
- window.addEventListener('pagehide',()=>{++epoch;active?.abort();active=null;snapshot=null;busy=false;state='checking';host.hidden=true;host.dataset.adminAccess='pending';render();});
- window.addEventListener('pageshow',event=>{if(event.persisted){host.hidden=false;void refresh();}});
- void refresh();
+ window.addEventListener('pagehide',()=>{++epoch;cancelTimers();active?.abort();active=null;snapshot=null;busy=false;state='checking';host.hidden=true;host.dataset.adminAccess='pending';render();});
+ window.addEventListener('pageshow',event=>{if(event.persisted){host.hidden=false;initialRead();}});
+ initialRead();
 })();
