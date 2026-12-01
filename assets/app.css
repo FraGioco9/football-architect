@@ -5,8 +5,8 @@
  * Keep source order: later refinements intentionally override earlier rules.
  * Compact declarations and media bodies retain existing source contracts.
  */
-:root{--fa-flag-width:20px;--fa-flag-height:16px;--fa-crest-shield-shape:polygon(50% 1%,91% 16%,90% 59%,79% 80%,50% 99%,21% 80%,10% 59%,9% 16%);--fa-crest-shield-fill:#7F9F96}
-html[data-theme="light"]{--fa-crest-shield-fill:#789688}
+:root{--fc-flag-width:20px;--fc-flag-height:16px;--fc-crest-shield-shape:polygon(50% 1%,91% 16%,90% 59%,79% 80%,50% 99%,21% 80%,10% 59%,9% 16%);--fc-crest-shield-fill:#7F9F96}
+html[data-theme="light"]{--fc-crest-shield-fill:#789688}
 /* HOME-01: historical UX-SHELL proportions, adapted to the Graphite & Petrol site. */
 html:has(>body.app-body){overflow:hidden;scrollbar-gutter:auto}
 .app-body{height:100vh;height:100svh;height:100dvh;overflow:hidden;--fc-shell-border:#294a49;--fc-shell-accent:#64cba9;--app-page-pad-inline:clamp(16px,2vw,28px);--app-page-pad-top:18px;--app-page-pad-bottom:40px;--app-page-section-gap:28px;--app-page-title-size:clamp(28px,3vw,40px);min-width:0}
@@ -248,7 +248,7 @@ html[data-theme="light"] .calendar-event--international{background:#EEE8F8;color
 .app-world-countries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:var(--app-page-section-gap)}
 .app-world-country{min-width:0;padding:16px 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .app-world-country h2{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:16px;font-weight:750}
-.app-world-flag-frame{display:inline-flex;align-items:center;justify-content:center;width:var(--fa-flag-width);height:var(--fa-flag-height);flex:none}
+.app-world-flag-frame{display:inline-flex;align-items:center;justify-content:center;width:var(--fc-flag-width);height:var(--fc-flag-height);flex:none}
 .app-world-flag{display:block;width:100%;height:100%;flex:none;object-fit:contain;border:0;border-radius:0;clip-path:none}
 .app-world-grid{display:grid;gap:2px}
 .app-division-card{display:flex;align-items:center;gap:11px;min-width:0;min-height:0;padding:3px 12px;border-radius:8px}
@@ -340,7 +340,7 @@ html[data-theme="light"] .calendar-event--international{background:#EEE8F8;color
 .app-world-standing-table tr>*:last-child{width:140px;min-width:140px;max-width:140px}
 .app-world-club-identity{display:flex;align-items:center;gap:8px;min-width:0}
 .app-world-club-crest-placeholder{display:grid;place-items:center;position:relative;flex:0 0 48px;width:48px;height:48px;box-sizing:border-box;border:0;border-radius:0;background:transparent}
-.app-world-club-crest-placeholder::before{content:"";display:block;width:85%;height:90%;background:var(--fa-crest-shield-fill);clip-path:var(--fa-crest-shield-shape);opacity:.78}
+.app-world-club-crest-placeholder::before{content:"";display:block;width:85%;height:90%;background:var(--fc-crest-shield-fill);clip-path:var(--fc-crest-shield-shape);opacity:.78}
 .app-world-club-name{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:11.5px;font-weight:650;line-height:1.35}
 .app-world-stat-unknown{color:var(--muted)}
 @media(max-width:1024px){.app-world-countries{grid-template-columns:1fr}}
@@ -671,17 +671,17 @@ html[data-competition-season-unavailable="true"] .app-competition-panel{display:
 /* Statistics and History: shared cards and record layouts. */
 /* Single card primitive for Stats/History; variants own only their required height. */
 .app-competition-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.app-competition-stat-card{--fa-record-heading:42px;box-sizing:border-box;display:grid;grid-template-rows:minmax(var(--fa-record-heading),max-content) auto;align-content:start;gap:4px;min-width:0;padding:10px 12px;border:1px solid rgba(128,145,145,.14);border-radius:12px}
+.app-competition-stat-card{--fc-record-heading:42px;box-sizing:border-box;display:grid;grid-template-rows:minmax(var(--fc-record-heading),max-content) auto;align-content:start;gap:4px;min-width:0;padding:10px 12px;border:1px solid rgba(128,145,145,.14);border-radius:12px}
 .app-competition-stat-label{min-width:0;position:static;margin:0;padding:0;border:0;font-family:inherit;font-size:.875rem;font-weight:700;line-height:1.2;letter-spacing:normal;text-transform:none;color:var(--muted);overflow-wrap:anywhere;hyphens:auto}
 .app-competition-stat-card>.app-competition-stat-label{align-self:start;justify-self:stretch}
 .app-competition-stat-value{display:block;align-self:start;margin:0;font-size:clamp(1.25rem,2.5vw,1.8rem);line-height:1.25;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .app-competition-stat-card>.app-competition-empty,.app-competition-stat-card>.fc-dev-stats-empty{align-self:start;justify-self:stretch;max-width:100%;margin:0!important;padding:0!important;color:var(--muted);font-size:.78rem;line-height:1.3;text-align:left;opacity:1;overflow-wrap:anywhere}
-.app-competition-stat-card--compact{grid-template-rows:minmax(var(--fa-record-heading),max-content) minmax(0,1fr);height:auto;min-height:108px;max-height:none;overflow:visible}
+.app-competition-stat-card--compact{grid-template-rows:minmax(var(--fc-record-heading),max-content) minmax(0,1fr);height:auto;min-height:108px;max-height:none;overflow:visible}
 .app-competition-stat-card--compact>.app-competition-stat-label{overflow-wrap:anywhere}
-.app-competition-stat-card--fluid{grid-template-rows:minmax(var(--fa-record-heading),max-content) auto;height:auto;min-height:108px;max-height:none;overflow:visible}
+.app-competition-stat-card--fluid{grid-template-rows:minmax(var(--fc-record-heading),max-content) auto;height:auto;min-height:108px;max-height:none;overflow:visible}
 .app-competition-empty{font-size:.85rem;opacity:.65}
 .app-competition-empty-row{display:block!important;margin:0;font-size:.85rem;opacity:.65;text-align:center;padding:18px 8px!important}
-@media(max-width:650px){.app-competition-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-competition-stat-card{--fa-record-heading:56px}}
+@media(max-width:650px){.app-competition-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-competition-stat-card{--fc-record-heading:56px}}
 @media(max-width:360px){.app-competition-stat-grid{grid-template-columns:1fr}}
 
 /* Local History follows existing competition rows, identities and standings. */
@@ -787,7 +787,7 @@ html[data-theme="light"] .app-history-dev-season-button:hover{background:#E7F4EB
 
 /* Populated records retain a 160px minimum, and grow for verified metadata. */
 .app-history-player-card{min-height:180px}
-.app-history-player-card[data-history-filled="true"]{grid-template-rows:minmax(var(--fa-record-heading),max-content) auto minmax(0,1fr);min-height:160px!important}
+.app-history-player-card[data-history-filled="true"]{grid-template-rows:minmax(var(--fc-record-heading),max-content) auto minmax(0,1fr);min-height:160px!important}
 .app-history-player-card[data-history-filled="true"] .app-history-player-footer{align-self:end}
 .app-history-player-footer{align-self:end}
 .app-history-player-footer{display:grid;gap:4px;min-width:0}
@@ -849,19 +849,19 @@ html .app-world-club-crest-placeholder[data-club-crest-loaded="true"]{border-col
 /* PAGE-LOAD-04 B02: one crest loading primitive for Standings, Clubs,
    Fixtures and Stats. Geometry is set by each containing slot. */
 /* This loading token is independent of the responsive postseason bracket rules. */
-:root{--fa-crest-skeleton-fill:color-mix(in srgb,var(--muted) 12%,var(--surface))}
+:root{--fc-crest-skeleton-fill:color-mix(in srgb,var(--muted) 12%,var(--surface))}
 .app-world-club-crest-placeholder.fa-crest-loading,
 #competition-panel-fixtures .app-fixtures-skeleton-crest{display:grid;place-items:center}
 .app-world-club-crest-placeholder.fa-crest-loading::before,
 .app-world-club-crest-placeholder.fa-crest-loading[data-club-crest-pending="true"]::before,
 #competition-panel-fixtures .app-fixtures-skeleton-crest::before{
  content:"";display:block;width:85%;height:auto;aspect-ratio:1;border-radius:50%;
- clip-path:none;background:var(--fa-crest-skeleton-fill);opacity:1;
+ clip-path:none;background:var(--fc-crest-skeleton-fill);opacity:1;
 }
 .app-world-club-crest-placeholder.fa-crest-loading[data-club-crest-loaded="true"]::before{display:none}
 .app-world-club-crest-placeholder.fa-crest-loading[data-club-crest-fallback="true"]::before{
  display:block;width:85%;height:90%;aspect-ratio:auto;border-radius:0;
- clip-path:var(--fa-crest-shield-shape);background:var(--fa-crest-shield-fill);opacity:.78;
+ clip-path:var(--fc-crest-shield-shape);background:var(--fc-crest-shield-fill);opacity:.78;
 }
 
 /* Respect hidden standings while DEV prepares the reordered rows on refresh. */
@@ -920,26 +920,26 @@ html[data-theme] .app-world-standing-table tbody tr[data-standing-outcome]>:firs
 .fa-bracket-round{position:relative;display:grid;grid-template-rows:32px 1fr;min-width:0;gap:10px}
 .fa-bracket-round>h3{display:grid;place-items:center;min-height:28px;margin:0;padding:4px 6px;border-radius:4px;background:color-mix(in srgb,var(--surface) 70%,var(--border) 30%);color:var(--text);font-size:11px;font-weight:750;line-height:1.25;letter-spacing:.03em;text-align:center;text-transform:uppercase}
 .fa-bracket-ties{display:grid;grid-auto-rows:1fr;gap:8px}
-.fa-bracket-tie{--fa-bracket-score-inset:18px;min-width:0;height:138px;align-self:center}
-.fa-bracket-card{--fa-bracket-score-width:26px;box-sizing:border-box;height:120px;display:grid;grid-template-rows:repeat(2,1fr);padding-inline-start:10px;padding-inline-end:calc(var(--fa-bracket-score-inset) - 1px);border:1px solid var(--border);border-radius:5px;background:var(--surface)}
-.fa-bracket-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,var(--fa-bracket-score-width));align-items:center;gap:4px;min-height:0}
-.fa-bracket-single{grid-template-columns:minmax(0,1fr) var(--fa-bracket-score-width)}
+.fa-bracket-tie{--fc-bracket-score-inset:18px;min-width:0;height:138px;align-self:center}
+.fa-bracket-card{--fc-bracket-score-width:26px;box-sizing:border-box;height:120px;display:grid;grid-template-rows:repeat(2,1fr);padding-inline-start:10px;padding-inline-end:calc(var(--fc-bracket-score-inset) - 1px);border:1px solid var(--border);border-radius:5px;background:var(--surface)}
+.fa-bracket-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,var(--fc-bracket-score-width));align-items:center;gap:4px;min-height:0}
+.fa-bracket-single{grid-template-columns:minmax(0,1fr) var(--fc-bracket-score-width)}
 .fa-bracket-row+.fa-bracket-row{border-top:1px solid var(--line)}
 .fa-bracket-identity{min-width:0}
-.fa-bracket-team{--fa-bracket-crest-size:28px;display:flex;align-items:center;gap:8px;min-width:0;color:var(--text);font-size:15px;line-height:1.4;white-space:nowrap}
+.fa-bracket-team{--fc-bracket-crest-size:28px;display:flex;align-items:center;gap:8px;min-width:0;color:var(--text);font-size:15px;line-height:1.4;white-space:nowrap}
 .fa-bracket-team>:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .fa-bracket-team>strong{flex:none}
 .fa-bracket-team .app-world-club-crest-placeholder,
-html[data-fa-standings-loading="true"] .fa-bracket-team:not(:has([data-club-crest]))::before{flex:0 0 var(--fa-bracket-crest-size);width:var(--fa-bracket-crest-size);height:var(--fa-bracket-crest-size)}
+html[data-fa-standings-loading="true"] .fa-bracket-team:not(:has([data-club-crest]))::before{flex:0 0 var(--fc-bracket-crest-size);width:var(--fc-bracket-crest-size);height:var(--fc-bracket-crest-size)}
 html[data-fa-standings-loading="true"] .fa-bracket-team:not(:has([data-club-crest]))>*{display:none}
 html[data-fa-standings-loading="true"] .fa-bracket-team:not(:has([data-club-crest]))::before,
 html .fa-bracket-team .app-world-club-crest-placeholder[data-club-crest-pending="true"]{border-radius:50%;background:color-mix(in srgb,var(--muted) 12%,var(--surface))}
 html[data-fa-standings-loading="true"] .fa-bracket-team:not(:has([data-club-crest]))::before{content:""}
 html[data-fa-standings-loading="true"] .fa-bracket-team:not(:has([data-club-crest]))::after{content:"";flex:0 1 112px;min-width:0;height:13px;border-radius:4px;background:color-mix(in srgb,var(--muted) 22%,var(--surface))}
-.fa-bracket-score{box-sizing:border-box;display:grid;place-items:center;inline-size:var(--fa-bracket-score-width);block-size:28px;border:1px solid var(--line);border-radius:4px;background:color-mix(in srgb,var(--surface) 86%,var(--muted) 14%);color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none;transition:background-color .15s ease,border-color .15s ease}
+.fa-bracket-score{box-sizing:border-box;display:grid;place-items:center;inline-size:var(--fc-bracket-score-width);block-size:28px;border:1px solid var(--line);border-radius:4px;background:color-mix(in srgb,var(--surface) 86%,var(--muted) 14%);color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none;transition:background-color .15s ease,border-color .15s ease}
 .fa-bracket-row[data-postseason-winner="true"] .fa-bracket-team{font-weight:750}
 .fa-bracket-row[data-postseason-winner="true"] .fa-bracket-score{color:var(--focus)}
-.fa-bracket-resolution{margin:2px 0 0;margin-inline-end:var(--fa-bracket-score-inset);color:var(--muted);font-size:12px;line-height:1.3;text-align:end}
+.fa-bracket-resolution{margin:2px 0 0;margin-inline-end:var(--fc-bracket-score-inset);color:var(--muted);font-size:12px;line-height:1.3;text-align:end}
 .fa-bracket-resolution strong{margin-inline-start:5px;color:var(--text)}
 
 .app-fixture-stage{list-style:none;margin:14px 0 2px}
@@ -1169,15 +1169,15 @@ svg.site-chevron>path{translate:0 .5px}
 .fc-dev-stats-nav button:focus:not(:focus-visible){outline:none;box-shadow:none}
 .fc-dev-stats-nav button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .fc-dev-stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.fc-dev-stats-card.app-competition-stat-card--compact{display:grid;grid-template-rows:minmax(var(--fa-record-heading),max-content) 50px;gap:4px;min-width:0;padding:10px 12px;border:1px solid rgba(128,145,145,.14);border-radius:12px}
+.fc-dev-stats-card.app-competition-stat-card--compact{display:grid;grid-template-rows:minmax(var(--fc-record-heading),max-content) 50px;gap:4px;min-width:0;padding:10px 12px;border:1px solid rgba(128,145,145,.14);border-radius:12px}
 .fc-dev-stats-card strong{display:block;font-size:clamp(1.25rem,2.5vw,1.8rem);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 /* Overview uses one stable 50px numeric track for values, empty copy and first-paint bars. */
 .fc-dev-stats-card .app-competition-stat-value{display:flex;align-items:center;align-self:stretch;height:50px;min-height:0}
 .fc-dev-stats-section{margin:0 0 20px}
 .fc-dev-stats-leader-grid{--fc-stats-row-height:60px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .fc-dev-stats-leader-card{min-width:0;border:1px solid rgba(128,145,145,.14);border-radius:12px;padding:10px 12px;background:transparent}
-.fc-dev-stats-leader-card.app-competition-stat-card--compact{padding:10px 12px;grid-template-rows:minmax(var(--fa-record-heading),max-content) minmax(0,1fr)}
-.fc-dev-stats-leader-card:is(.app-competition-stat-card--compact,.app-competition-stat-card--fluid){grid-template-rows:minmax(var(--fa-record-heading),max-content) calc(var(--fc-stats-row-height)*5) 36px}
+.fc-dev-stats-leader-card.app-competition-stat-card--compact{padding:10px 12px;grid-template-rows:minmax(var(--fc-record-heading),max-content) minmax(0,1fr)}
+.fc-dev-stats-leader-card:is(.app-competition-stat-card--compact,.app-competition-stat-card--fluid){grid-template-rows:minmax(var(--fc-record-heading),max-content) calc(var(--fc-stats-row-height)*5) 36px}
 .fc-dev-stats-top{list-style:none;min-width:0;margin:0;padding:0}
 .fc-dev-stats-leader-card>.fc-dev-stats-top{height:calc(var(--fc-stats-row-height)*5)}
 .fc-dev-stats-top li{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(3.5ch,auto);align-items:center;column-gap:8px;min-width:0;height:var(--fc-stats-row-height);min-height:var(--fc-stats-row-height);box-sizing:border-box;padding:5px 0;border-bottom:1px solid rgba(128,145,145,.2)}
@@ -1250,7 +1250,7 @@ svg.site-chevron>path{translate:0 .5px}
 .app-rules-outcome{padding:7px 10px;border-radius:5px}
 .app-rules-metric{padding:9px 12px}
 .app-rules-metric dd{font-size:19px}
-.app-world-flag-frame{width:var(--fa-flag-width);height:var(--fa-flag-height);aspect-ratio:5/4}
+.app-world-flag-frame{width:var(--fc-flag-width);height:var(--fc-flag-height);aspect-ratio:5/4}
 .app-world-flag{width:100%;height:100%;object-fit:contain}
 
 /* UI-HOVER-02: Search-derived hover applies only to actual editable fields, not cards, labels or feedback. */
@@ -1286,7 +1286,7 @@ svg.site-chevron>path{translate:0 .5px}
 }
 .app-standings-skeleton tr>:nth-child(2) :is([data-skeleton-identity-placeholder],.app-skeleton-bar)::before{
  content:"";flex:0 0 48px;height:48px;border-radius:50%;
- background:var(--fa-crest-skeleton-fill);
+ background:var(--fc-crest-skeleton-fill);
 }
 .app-standings-skeleton tr>:nth-child(2) :is([data-skeleton-identity-placeholder],.app-skeleton-bar)::after{
  content:"";flex:1 1 auto;min-width:0;height:10px;border-radius:4px;
@@ -1423,7 +1423,7 @@ html:is([data-fa-dev-standings-pending="true"],[data-fa-debug-pending="true"],[d
 .app-competition-view-skeleton .fc-dev-stats-grid .fc-dev-stats-card:nth-child(2) .app-competition-stat-value>.app-skeleton-bar{width:4ch}
 .app-competition-view-skeleton .fc-dev-stats-grid .fc-dev-stats-card:nth-child(3) .app-competition-stat-value>.app-skeleton-bar{width:4.5ch}
 /* Stats loading uses the same anonymous circular crest skeleton as Standings, not the missing-logo shield. */
-.app-view-skeleton-crest-slot{display:block;flex:0 0 48px;width:48px;height:48px;border-radius:50%;background:var(--fa-crest-skeleton-fill)}
+.app-view-skeleton-crest-slot{display:block;flex:0 0 48px;width:48px;height:48px;border-radius:50%;background:var(--fc-crest-skeleton-fill)}
 .app-competition-view-skeleton .fc-dev-stats-team-name{width:110px;max-width:100%;min-width:0}
 .app-competition-view-skeleton .fc-dev-stats-rank{width:12px}
 .app-competition-view-skeleton .fc-dev-stats-top li>strong{width:3.5ch;display:flex;align-items:center;min-height:1.3em}
@@ -1766,7 +1766,7 @@ html[data-theme="light"] .app-players-header>.app-page-title{color:var(--text)}
 /* Keep the wrapper transparent to the approved desktop flex layout. */
 .app-players-club-label-anchor{display:contents}
 .app-players-club-mark{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 24px;width:24px;height:24px;overflow:hidden}
-.app-players-club-mark::before{content:"";display:block;width:20px;height:23px;clip-path:var(--fa-crest-shield-shape);background:var(--muted);opacity:.45}
+.app-players-club-mark::before{content:"";display:block;width:20px;height:23px;clip-path:var(--fc-crest-shield-shape);background:var(--muted);opacity:.45}
 /* Only display the neutral shield when no validated real crest image exists.
    This applies equally to Players Directory, Player Stats and Player Matches. */
 .app-players-club-mark:has(>img.app-players-club-crest)::before{display:none}
@@ -2070,13 +2070,13 @@ body.app-body .app-players-tabs:not(.club-roster-tabs) .app-competition-tab{
  .app-players-table :is(th,td){padding-inline:7px}
  .app-players-table :is(th,td):first-child{padding-inline:4px}
  .app-players-table-scroll{
-  --fa-table-fade-left:0px;--fa-table-fade-right:16px;
-  -webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fa-table-fade-left),#000 calc(100% - var(--fa-table-fade-right)),transparent);
-  mask-image:linear-gradient(to right,transparent,#000 var(--fa-table-fade-left),#000 calc(100% - var(--fa-table-fade-right)),transparent)
+  --fc-table-fade-left:0px;--fc-table-fade-right:16px;
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fc-table-fade-left),#000 calc(100% - var(--fc-table-fade-right)),transparent);
+  mask-image:linear-gradient(to right,transparent,#000 var(--fc-table-fade-left),#000 calc(100% - var(--fc-table-fade-right)),transparent)
  }
- .app-players-table-scroll[data-can-scroll-left="true"]{--fa-table-fade-left:16px}
- .app-players-table-scroll[data-can-scroll-right="true"]{--fa-table-fade-right:16px}
- .app-players-table-scroll[data-can-scroll-right="false"]{--fa-table-fade-right:0px}
+ .app-players-table-scroll[data-can-scroll-left="true"]{--fc-table-fade-left:16px}
+ .app-players-table-scroll[data-can-scroll-right="true"]{--fc-table-fade-right:16px}
+ .app-players-table-scroll[data-can-scroll-right="false"]{--fc-table-fade-right:0px}
 }
 
 /* #574: mobile labels from render-time attributes; desktop text and full
@@ -2149,9 +2149,9 @@ body.app-body .app-players-tabs:not(.club-roster-tabs) .app-competition-tab{
 .fa-bracket-match-link{position:absolute;z-index:2;display:block;block-size:28px;cursor:pointer;pointer-events:auto}
 .fa-bracket-match-link[data-fa-match-row="1"]{inset-block-start:calc(25% - 14px)}
 .fa-bracket-match-link[data-fa-match-row="2"]{inset-block-start:calc(75% - 14px)}
-.fa-bracket-match-link[data-fa-match-leg="1"]{inset-inline-end:calc(var(--fa-bracket-score-inset) + var(--fa-bracket-score-width) + 3px);width:var(--fa-bracket-score-width)}
+.fa-bracket-match-link[data-fa-match-leg="1"]{inset-inline-end:calc(var(--fc-bracket-score-inset) + var(--fc-bracket-score-width) + 3px);width:var(--fc-bracket-score-width)}
 .fa-bracket-match-link[data-fa-match-leg="2"],
-.fa-bracket-card[data-fa-match-legs="1"] .fa-bracket-match-link[data-fa-match-leg="1"]{inset-inline-end:calc(var(--fa-bracket-score-inset) - 1px);width:var(--fa-bracket-score-width)}
+.fa-bracket-card[data-fa-match-legs="1"] .fa-bracket-match-link[data-fa-match-leg="1"]{inset-inline-end:calc(var(--fc-bracket-score-inset) - 1px);width:var(--fc-bracket-score-width)}
 /* The shared html[data-fa-standings-loading] rule disables the anchors while loading. */
 .fa-bracket-match-link:focus-visible{outline:none}
 .fa-bracket-card .fa-bracket-identity a{position:relative;z-index:3}
@@ -2204,7 +2204,7 @@ html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs=
 
 .app-history-player-name-row a,.app-history-player-holders a{width:fit-content;max-width:100%;text-underline-offset:.16em}
 /* A record has the same three slots before and after the season response. */
-.app-history-record-group .app-competition-stat-card{grid-template-rows:minmax(var(--fa-record-heading),max-content) auto minmax(0,1fr)}
+.app-history-record-group .app-competition-stat-card{grid-template-rows:minmax(var(--fc-record-heading),max-content) auto minmax(0,1fr)}
 .app-history-record-group .app-competition-stat-value>.app-skeleton-bar{width:2.4ch;height:.7em;max-width:100%}
 .app-history-player-footer,.app-history-dialog-player,.history-team-placeholder,.history-player-placeholder{display:flex;align-items:center;gap:8px;min-width:0}
 .app-history-record-holders,.app-history-player-footer,.history-team-placeholder,.history-player-placeholder{align-self:end}
@@ -2248,7 +2248,7 @@ html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs=
 /* Record skeletons borrow hydrated team/player DOM and typography instead of
    approximating the club line with a separate flex layout. */
 .app-competition-view-skeleton .app-world-club-crest-placeholder.app-view-skeleton-crest-slot{
- background:var(--fa-crest-skeleton-fill);border-radius:50%
+ background:var(--fc-crest-skeleton-fill);border-radius:50%
 }
 .app-competition-view-skeleton .app-world-club-crest-placeholder.app-view-skeleton-crest-slot::before{content:none}
 .app-competition-view-skeleton .app-view-skeleton-name-slot{
@@ -2269,7 +2269,7 @@ html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs=
    row; the card's fixed value/holder rows remain identical to first paint. */
 #competition-panel-history .app-history-dev-record{
  grid-template-columns:minmax(0,1fr) auto;
- grid-template-rows:minmax(var(--fa-record-heading),max-content) auto minmax(0,1fr)
+ grid-template-rows:minmax(var(--fc-record-heading),max-content) auto minmax(0,1fr)
 }
 #competition-panel-history .app-history-dev-record>.app-competition-stat-label{grid-column:1/-1;grid-row:1}
 #competition-panel-history .app-history-dev-record>.app-competition-stat-value{grid-column:1;grid-row:2;min-width:0}

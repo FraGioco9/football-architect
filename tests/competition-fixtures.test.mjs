@@ -1130,15 +1130,15 @@ test('#605 published Postseason bracket gives each leg its own official match li
  const css=read('assets/app.css');
  assert.match(read('assets/competition-fixtures.js'),/attributeFilter:\['lang','data-fa-standings-loading'\]/);
  assert.match(css,/html\[data-fa-standings-loading="true"\] :is\(\.app-fixture-score-link,\.app-fixture-native-link,\.fa-bracket-match-link\)\{pointer-events:none\}/);
- assert.match(css,/\.fa-bracket-tie\{--fa-bracket-score-inset:18px;min-width:0;height:138px;/,
+ assert.match(css,/\.fa-bracket-tie\{--fc-bracket-score-inset:18px;min-width:0;height:138px;/,
   'outer tie size remains fixed');
- assert.match(css,/\.fa-bracket-card\{--fa-bracket-score-width:26px;box-sizing:border-box;height:120px;/,
+ assert.match(css,/\.fa-bracket-card\{--fc-bracket-score-width:26px;box-sizing:border-box;height:120px;/,
   'large cards retain their original 120px height');
- assert.match(css,/\.fa-bracket-score\{box-sizing:border-box;display:grid;place-items:center;inline-size:var\(--fa-bracket-score-width\);block-size:28px;border:1px solid/,
+ assert.match(css,/\.fa-bracket-score\{box-sizing:border-box;display:grid;place-items:center;inline-size:var\(--fc-bracket-score-width\);block-size:28px;border:1px solid/,
   'fixed result boxes exist before score hydration');
- assert.match(css,/\.fa-bracket-match-link\[data-fa-match-leg="1"\]\{inset-inline-end:calc\(var\(--fa-bracket-score-inset\) \+ var\(--fa-bracket-score-width\) \+ 3px\);width:var\(--fa-bracket-score-width\)\}/,
+ assert.match(css,/\.fa-bracket-match-link\[data-fa-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) \+ var\(--fc-bracket-score-width\) \+ 3px\);width:var\(--fc-bracket-score-width\)\}/,
   'first-leg hit area aligns with the first score column');
- assert.match(css,/\.fa-bracket-card\[data-fa-match-legs="1"\] \.fa-bracket-match-link\[data-fa-match-leg="1"\]\{inset-inline-end:calc\(var\(--fa-bracket-score-inset\) - 1px\);width:var\(--fa-bracket-score-width\)\}/,
+ assert.match(css,/\.fa-bracket-card\[data-fa-match-legs="1"\] \.fa-bracket-match-link\[data-fa-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) - 1px\);width:var\(--fc-bracket-score-width\)\}/,
   'single-leg hit area aligns with the rightmost score column');
  assert.match(css,/\.fa-bracket-match-link\{position:absolute;z-index:2;display:block;block-size:28px;cursor:pointer;pointer-events:auto\}/,
   'real anchors own score-box hit areas, not Safari-fragile pseudo elements');

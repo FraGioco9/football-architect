@@ -87,7 +87,7 @@ html[data-theme="light"] .nav01-filter .language-trigger[aria-expanded="true"]{b
 .nav01-crest{position:relative;box-sizing:border-box;display:block;flex-shrink:0;border:0;border-radius:0;background:transparent}
 .nav01-crest::before{content:"";position:absolute;display:none}
 /* The shield is an explicit missing/failed-image fallback, never a loading state. */
-.nav01-crest[data-club-crest-fallback="true"]::before{display:block;left:7.5%;top:5%;width:85%;height:90%;background:var(--fa-crest-shield-fill);clip-path:var(--fa-crest-shield-shape);opacity:.78}
+.nav01-crest[data-club-crest-fallback="true"]::before{display:block;left:7.5%;top:5%;width:85%;height:90%;background:var(--fc-crest-shield-fill);clip-path:var(--fc-crest-shield-shape);opacity:.78}
 .nav01-crest:has(>.nav01-crest-image):not([data-club-crest-loaded="true"])::before{display:block;left:50%;top:50%;transform:translate(-50%,-50%);clip-path:none}
 .nav01-crest:not([data-club-crest-loaded="true"])>.nav01-crest-image{visibility:hidden}
 .nav01-crest[data-club-crest-loaded="true"]::before{display:none}
@@ -101,7 +101,7 @@ html[data-theme="light"] .nav01-filter .language-trigger[aria-expanded="true"]{b
 .nav01-card.nav01-skeleton-card>.nav01-skeleton-crest::after{content:none;display:none}
 /* One visual crest-loading primitive on initial paint and after manifest hydration. */
 .nav01-crest:has(>.nav01-crest-image):not([data-club-crest-loaded="true"])::before,
-.nav01-skeleton-crest-disc{display:block;width:85%;height:auto;max-height:100%;aspect-ratio:1;border-radius:50%;background:var(--fa-crest-skeleton-fill);opacity:1}
+.nav01-skeleton-crest-disc{display:block;width:85%;height:auto;max-height:100%;aspect-ratio:1;border-radius:50%;background:var(--fc-crest-skeleton-fill);opacity:1}
 .nav01-card.nav01-skeleton-card>.nav01-skeleton-copy{display:block;min-width:0;flex:1}
 .nav01-card.nav01-skeleton-card .nav01-skeleton-bar{display:block;min-width:0;border-radius:4px;background:color-mix(in srgb,var(--muted) 32%,var(--surface));opacity:1}
 .nav01-card.nav01-skeleton-card .nav01-skeleton-name{display:flex;align-items:center;min-height:1.35em;line-height:1.35}

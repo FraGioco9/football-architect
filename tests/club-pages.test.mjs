@@ -361,7 +361,7 @@ test('CLUBS-CREST: first-paint and image-pending logos use the same circular ske
  const css=read('assets/clubs-directory.css');
  const shared=css.match(/\.nav01-crest:has\(>\.nav01-crest-image\):not\(\[data-club-crest-loaded="true"\]\)::before,\s*\.nav01-skeleton-crest-disc\{([^}]+)\}/)?.[1];
  assert.ok(shared,'one CSS rule must style both crest loading phases');
- for(const declaration of ['width:85%','aspect-ratio:1','border-radius:50%','background:var(--fa-crest-skeleton-fill)','opacity:1'])
+ for(const declaration of ['width:85%','aspect-ratio:1','border-radius:50%','background:var(--fc-crest-skeleton-fill)','opacity:1'])
   assert.ok(shared.includes(declaration),'shared crest skeleton missing '+declaration);
  assert.match(css,/\.nav01-crest\[data-club-crest-loaded="true"\]::before\{display:none\}/,'loaded crest must hide skeleton');
  assert.match(css,/\.nav01-card\.nav01-skeleton-card>\.nav01-skeleton-crest::after\{content:none;display:none\}/,'anonymous cards must not draw a second layer');
@@ -385,7 +385,7 @@ test('PAGE-LOAD-04 B02: Club and Fixtures reuse the standings circular crest loa
  const shell=read('clubs/_shared/index.html'),styles=read('assets/app.css'),club=read('assets/club-model.js');
  assert.match(shell,/club-crest fa-crest-loading/,'anonymous Club header reserves a shared circular crest');
  assert.match(club,/club-crest fa-crest-loading/,'hydrated Club header keeps the loading slot');
- assert.match(styles,/--fa-crest-skeleton-fill/,'shared token defines the circle');
+ assert.match(styles,/--fc-crest-skeleton-fill/,'shared token defines the circle');
  assert.match(styles,/app-fixtures-skeleton-crest::before/,'Fixtures uses the same primitive');
  assert.ok(read('assets/competition-fixtures.js').includes("app-world-club-crest-placeholder'+(club?' fa-crest-loading':''"),
   'loaded Fixtures enable the shared circle only for known club crests');

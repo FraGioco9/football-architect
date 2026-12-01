@@ -31,6 +31,7 @@ const rules=[
  ['local-history-transfers-token-review','--(fa|fc)-(world-history-(row|header)-height|transfers-value-width)',false],
  ['shared-field-token-review','--(fa|fc)-(field-(hover-bg|hover-border|focus-border|error-color|transition)|dropdown-shadow)',false],
  ['shared-layout-token-review','--(fa|fc)-(text-(body|control|panel-heading)|space-[234]|radius-(control|panel)|control-height-(regular|compact|filter)|tab-width-regular)',false],
+ ['domain-css-token-review','--(fa|fc)-(flag-(width|height)|crest-(shield-(shape|fill)|skeleton-fill)|record-heading|bracket-(score-(inset|width)|crest-size)|table-fade-(left|right))',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

@@ -156,13 +156,13 @@ html:not([data-player-detail-view="stats"]) .app-player-detail-stats{display:non
 .app-player-contracts-date{white-space:nowrap}
 .app-player-history-scroll{
  width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-x:contain;
- --fa-table-fade-left:0px;--fa-table-fade-right:0px;scroll-padding-inline:16px;
- -webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fa-table-fade-left),#000 calc(100% - var(--fa-table-fade-right)),transparent);
- mask-image:linear-gradient(to right,transparent,#000 var(--fa-table-fade-left),#000 calc(100% - var(--fa-table-fade-right)),transparent)
+ --fc-table-fade-left:0px;--fc-table-fade-right:0px;scroll-padding-inline:16px;
+ -webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fc-table-fade-left),#000 calc(100% - var(--fc-table-fade-right)),transparent);
+ mask-image:linear-gradient(to right,transparent,#000 var(--fc-table-fade-left),#000 calc(100% - var(--fc-table-fade-right)),transparent)
 }
 .app-player-history-scroll::-webkit-scrollbar{display:none}
-.app-player-history-scroll[data-can-scroll-left="true"]{--fa-table-fade-left:16px}
-.app-player-history-scroll[data-can-scroll-right="true"]{--fa-table-fade-right:16px}
+.app-player-history-scroll[data-can-scroll-left="true"]{--fc-table-fade-left:16px}
+.app-player-history-scroll[data-can-scroll-right="true"]{--fc-table-fade-right:16px}
 .app-player-history-scroll:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .app-player-history-table{width:100%;min-width:610px;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .app-player-history-table tr{height:56px}
@@ -183,7 +183,7 @@ html:not([data-player-detail-view="stats"]) .app-player-detail-stats{display:non
 .app-player-history-note[hidden]{display:none}
 .app-player-history-loading .app-skeleton-bar{display:inline-block;max-width:100%;vertical-align:middle;margin:0}
 /* Reserve the same crest slot as the loaded row, independently of global crest-loading visibility. */
-.app-player-history-loading .app-player-history-crest::before{content:'';display:block;width:85%;aspect-ratio:1;border-radius:50%;background:var(--fa-crest-skeleton-fill)}
+.app-player-history-loading .app-player-history-crest::before{content:'';display:block;width:85%;aspect-ratio:1;border-radius:50%;background:var(--fc-crest-skeleton-fill)}
 /* The name, not the combined crest/name group, anchors the loading bar. */
 .app-player-history-loading .app-player-history-identity>.app-skeleton-bar{flex:none;margin:0;max-width:calc(100% - 32px)}
 @media(max-width:620px){
@@ -516,7 +516,7 @@ html:not([data-player-detail-view="stats"]) .app-player-detail-stats{display:non
 }
 .app-player-matches-loading .app-player-matches-skeleton-crest::before{
  content:"";display:block;width:85%;aspect-ratio:1;border-radius:50%;
- clip-path:none;background:var(--fa-crest-skeleton-fill);
+ clip-path:none;background:var(--fc-crest-skeleton-fill);
 }
 .app-player-matches-link{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);text-decoration:none;vertical-align:middle}
 .app-player-matches-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}

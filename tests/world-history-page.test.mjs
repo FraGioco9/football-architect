@@ -436,7 +436,7 @@ test("#753: club skeleton uses the site's neutral circular crest loading primiti
  assert.equal((renderer.match(/class="app-world-club-crest-placeholder fa-crest-loading fa-world-history-club-crest" aria-hidden="true"/g)||[]).length,18);
  assert.match(shared,/\.app-world-club-crest-placeholder\.fa-crest-loading::before,/,
   'reuse existing loading style from Standings, Clubs, Fixtures and Stats');
- assert.match(shared,/border-radius:50%;\s*clip-path:none;background:var\(--fa-crest-skeleton-fill\)/,
+ assert.match(shared,/border-radius:50%;\s*clip-path:none;background:var\(--fc-crest-skeleton-fill\)/,
   'shared crest placeholder remains circular and neutral');
  assert.match(css,/\.fa-world-history-row \.fa-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/,
   'club loading geometry is the same 29px slot as hydrated crests');
@@ -453,7 +453,7 @@ test('#581: club crest shield reuses the shared site primitive at the final 29px
  assert.match(js,/crestSlot\.dataset\.clubCrestLoaded='true'/);
  assert.match(js,/img\.addEventListener\('error'/);
  assert.match(css,/\.fa-world-history-row \.fa-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/);
- assert.match(shared,/\.app-world-club-crest-placeholder::before\{[^}]*clip-path:var\(--fa-crest-shield-shape\)/);
+ assert.match(shared,/\.app-world-club-crest-placeholder::before\{[^}]*clip-path:var\(--fc-crest-shield-shape\)/);
  assert.match(shared,/\.app-world-club-crest-placeholder\[data-club-crest-pending="true"\]::before/);
  assert.match(shared,/\.app-world-club-crest-placeholder\[data-club-crest-loaded="true"\]>.app-club-crest-image/);
 });

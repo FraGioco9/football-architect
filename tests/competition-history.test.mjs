@@ -313,15 +313,15 @@ test('History scope does not retain the previous grid height and preserves avail
 });
 test('Stats and History use a shared card with uniform bold labels and empty messages',()=>{
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.app-competition-stat-card\{[^}]*display:grid;grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) auto/);
+ assert.match(css,/\.app-competition-stat-card\{[^}]*display:grid;grid-template-rows:minmax\(var\(--fc-record-heading\),max-content\) auto/);
  assert.match(css,/\.app-competition-stat-label\{[^}]*font-size:\.875rem;font-weight:700/);
  assert.match(css,/\.app-competition-stat-label\{[^}]*font-weight:700/);
  assert.match(css,/\.app-competition-stat-card>\.app-competition-empty,\.app-competition-stat-card>\.fc-dev-stats-empty\{/);
- assert.match(css,/\.app-competition-stat-card\{--fa-record-heading:42px;[^}]*padding:10px 12px/);
+ assert.match(css,/\.app-competition-stat-card\{--fc-record-heading:42px;[^}]*padding:10px 12px/);
  assert.match(css,/\.app-history-record-group \.app-competition-stat-card\{box-sizing:border-box;height:180px;min-height:180px/);
- assert.doesNotMatch(css,/\.app-history-record-group \.app-competition-stat-card\{--fa-record-heading:/);
+ assert.doesNotMatch(css,/\.app-history-record-group \.app-competition-stat-card\{--fc-record-heading:/);
  assert.match(css,/\.app-history-record-group \.app-competition-stat-card:has\(\.app-competition-stat-value\)\{min-height:160px/);
- assert.match(css,/@media\(max-width:650px\)\{[\s\S]*--fa-record-heading:56px/);
+ assert.match(css,/@media\(max-width:650px\)\{[\s\S]*--fc-record-heading:56px/);
  assert.match(css,/\.app-history-player-card\[data-history-filled="true"\]\{[^}]*min-height:160px/);
  assert.doesNotMatch(css,/\.app-history-player-card\{[^}]*overflow:hidden/);
  assert.doesNotMatch(css,/\.fc-dev-stats-leader-card\{[^}]*height:/);
@@ -329,9 +329,9 @@ test('Stats and History use a shared card with uniform bold labels and empty mes
 test('Stats and History align label slots while their filled cards grow',()=>{
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  const dev=css;
- assert.match(css,/\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) minmax\(0,1fr\);height:auto;min-height:108px;max-height:none/);
- assert.match(css,/\.app-competition-stat-card--fluid\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) auto;[^}]*height:auto;min-height:108px;max-height:none/);
- assert.match(dev,/\.fc-dev-stats-card\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\)/);
+ assert.match(css,/\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fc-record-heading\),max-content\) minmax\(0,1fr\);height:auto;min-height:108px;max-height:none/);
+ assert.match(css,/\.app-competition-stat-card--fluid\{[^}]*grid-template-rows:minmax\(var\(--fc-record-heading\),max-content\) auto;[^}]*height:auto;min-height:108px;max-height:none/);
+ assert.match(dev,/\.fc-dev-stats-card\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fc-record-heading\),max-content\)/);
  assert.match(dev,/\.fc-dev-stats-leader-card\{[^}]*padding:10px 12px/);
  assert.doesNotMatch(dev,/\.fc-dev-stats-leader-title\{/);
  assert.doesNotMatch(dev,/\.fc-dev-stats-card span\.app-competition-stat-label\{/);
@@ -563,7 +563,7 @@ test('Optional +N stays beside the name while player and club lines match the sk
  };
  // Team records use the same three rows for tied/untied values and skeletons.
  assertRule('#competition-panel-history .app-history-dev-record',[
-  'grid-template-rows:minmax(var(--fa-record-heading),max-content) auto minmax(0,1fr)'
+  'grid-template-rows:minmax(var(--fc-record-heading),max-content) auto minmax(0,1fr)'
  ]);
  assertRule('#competition-panel-history .app-history-dev-record>.app-history-record-holders',[
   'grid-column:1/-1','grid-row:3','align-self:end'
