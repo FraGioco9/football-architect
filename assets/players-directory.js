@@ -1,6 +1,8 @@
 /* Public Players directory: approved public D1 projection and stable two-view layout. */
 (() => {
  'use strict';
+ if(window.faMountPlayersDirectory)return;
+ const mounted=new WeakMap();
  const compactPlayerName=full=>{
   const m=/^(\S+)\s+(.+)$/u.exec(String(full||'').trim());
   return m&&!/^\p{L}\.$/u.test(m[1])?Array.from(m[1])[0]+'. '+m[2]:String(full||'').trim();
@@ -125,26 +127,31 @@
    filters
   };
  }
- function init(){
-  const table=document.querySelector('.app-players-table'),scroll=table?.closest('.app-players-table-scroll');
-  if(!table||!table.tBodies.length||!scroll)return;
-  const body=table.tBodies[0],countNode=document.querySelector('[data-players-count]');
-  const filterPanel=document.querySelector('.app-players-filters');
-  const filterFields=[...document.querySelectorAll('.app-players-filters [data-players-filter]')];
-  const dropdowns=[...document.querySelectorAll('.app-players-filter-select')];
-  const reset=document.querySelector('[data-players-reset]');
-  const filterTrigger=document.querySelector('[data-players-filter-open]');
-  const filterTriggerLabel=document.querySelector('[data-players-filter-trigger-label]');
-  const filterActive=document.querySelector('[data-players-filter-active]');
-  const filterDialog=document.querySelector('#players-filter-dialog');
-  const filterForm=document.querySelector('[data-players-filter-form]');
-  const filterClose=document.querySelector('[data-players-filter-close]');
-  const filterApply=document.querySelector('[data-players-apply]');
-  const filterTitle=document.querySelector('[data-players-filter-title]');
-  const filterDescription=document.querySelector('[data-players-filter-description]');
-  const filterAgeRange=document.querySelector('[data-players-age-range]');
-  const tabs=[...document.querySelectorAll('.app-players-tabs [data-players-view]')],groupTabs=[...document.querySelectorAll('.app-players-groups [data-players-group]')];
-  const groupBar=document.querySelector('.app-players-groups');
+ function init(root){
+  if(!root)return null;
+  const existing=mounted.get(root);if(existing)return existing;
+  const table=root.querySelector('.app-players-table'),scroll=table?.closest('.app-players-table-scroll');
+  if(!table||!table.tBodies.length||!scroll)return null;
+  const lifetime=new AbortController(),signal=lifetime.signal;
+  const active=()=>!signal.aborted&&location.pathname.replace(/\/+$/,'')==='/players';
+  const observers=[];
+  const body=table.tBodies[0],countNode=root.querySelector('[data-players-count]');
+  const filterPanel=root.querySelector('.app-players-filters');
+  const filterFields=[...root.querySelectorAll('.app-players-filters [data-players-filter]')];
+  const dropdowns=[...root.querySelectorAll('.app-players-filter-select')];
+  const reset=root.querySelector('[data-players-reset]');
+  const filterTrigger=root.querySelector('[data-players-filter-open]');
+  const filterTriggerLabel=root.querySelector('[data-players-filter-trigger-label]');
+  const filterActive=root.querySelector('[data-players-filter-active]');
+  const filterDialog=root.querySelector('#players-filter-dialog');
+  const filterForm=root.querySelector('[data-players-filter-form]');
+  const filterClose=root.querySelector('[data-players-filter-close]');
+  const filterApply=root.querySelector('[data-players-apply]');
+  const filterTitle=root.querySelector('[data-players-filter-title]');
+  const filterDescription=root.querySelector('[data-players-filter-description]');
+  const filterAgeRange=root.querySelector('[data-players-age-range]');
+  const tabs=[...root.querySelectorAll('.app-players-tabs [data-players-view]')],groupTabs=[...root.querySelectorAll('.app-players-groups [data-players-group]')];
+  const groupBar=root.querySelector('.app-players-groups');
   const syncGroupTabEdges=()=>{
    if(!groupBar)return;
    const maximum=Math.max(0,groupBar.scrollWidth-groupBar.clientWidth);
@@ -187,7 +194,7 @@
     .then(manifest=>Array.isArray(manifest.clubs)&&manifest.clubs.length===320&&manifest.clubCrests&&typeof manifest.clubCrests==='object'?manifest:null)
     .catch(()=>null);
    void clubCrestsPromise.then(manifest=>{
-    if(!manifest||table.dataset.playersTableMode!=='overview')return;
+    if(!active()||!manifest||table.dataset.playersTableMode!=='overview')return;
     const catalog=manifest.clubCrests;
     const shortNames=new Map(manifest.clubs.filter(c=>c&&Number.isSafeInteger(c.clubId)&&
       typeof c.countryId==='string'&&typeof c.compactName==='string'&&c.compactName.trim())
@@ -226,6 +233,7 @@
   }
   function filterSignature(filters){return filterKeys.map(key=>filters?.[key]||'').join('|')}
   function syncUrl(mode='pushState'){
+   if(!active())return;
    const url=new URL(location.href);
    for(const name of ['view','group','page','offset','sort','order','denomination',...filterKeys])url.searchParams.delete(name);
    url.searchParams.set('view',state.view);
@@ -237,10 +245,10 @@
    if(url.pathname+url.search+url.hash!==location.pathname+location.search+location.hash)
     history[mode](history.state,'',url.pathname+url.search+url.hash);
   }
-  const filterSections=[...document.querySelectorAll('[data-players-filter-section]')];
-  const scopeLabels=[...document.querySelectorAll('[data-players-scope-label]')];
-  const attributeItems=[...document.querySelectorAll('[data-players-attribute-item]')];
-  const attributeCategories=[...document.querySelectorAll('[data-players-attribute-category]')];
+  const filterSections=[...root.querySelectorAll('[data-players-filter-section]')];
+  const scopeLabels=[...root.querySelectorAll('[data-players-scope-label]')];
+  const attributeItems=[...root.querySelectorAll('[data-players-attribute-item]')];
+  const attributeCategories=[...root.querySelectorAll('[data-players-attribute-category]')];
   const attributeMap=new Map(attributeItems.map(item=>{
    const key=item.dataset.playersAttributeItem;
    return [key,{item,check:item.querySelector('[data-players-attribute-enable]'),range:item.querySelector('[data-players-attribute-range]'),
@@ -327,7 +335,7 @@
    if(filterTitle)filterTitle.textContent=t.title;
    filterClose?.setAttribute('aria-label',t.close);
    filterAgeRange?.setAttribute('aria-label',t.ageRange);
-   document.querySelector('[data-players-height-range]')?.setAttribute('aria-label',t.heightRange);
+   root.querySelector('[data-players-height-range]')?.setAttribute('aria-label',t.heightRange);
    if(filterApply)filterApply.textContent=t.apply;
    if(filterTriggerLabel)filterTriggerLabel.textContent=t.button;
    const selectedCount=totalFilterCount(state.filters);
@@ -341,7 +349,7 @@
     const key=field.dataset.playersFilter,selected=state.filters?.[key]||'';
     if(field.type==='checkbox')field.checked=selected==='any';
     else if(field.value!==selected)field.value=selected;
-    const label=field.closest('.app-players-filter-control')?.querySelector('[data-players-filter-label]')||(key==='name'?document.querySelector('[data-players-filter-label="name"]'):null);
+    const label=field.closest('.app-players-filter-control')?.querySelector('[data-players-filter-label]')||(key==='name'?root.querySelector('[data-players-filter-label="name"]'):null);
     if(label)label.textContent=labels[labelKeys.indexOf(key)]||'';
     if(field.tagName==='SELECT'){
      field.options[0].textContent=t.all;
@@ -552,6 +560,7 @@
    return data;
   }
   async function load(page){
+   if(!active())return;
    const seq=++ticket;
    // A new sort/filter/page supersedes initial reads, restored batches and Load more.
    // The existing ticket still fences late responses if transport abort races.
@@ -565,6 +574,7 @@
    try{
     const data=await fetchBatch(page);
     if(seq!==ticket)return;
+     if(!active())return;
     if(page>data.totalPages&&data.players.length===0){
      state.page=1;syncUrl('replaceState');await load(1);return;
     }
@@ -578,6 +588,7 @@
       let batch;
       try{batch=await fetchBatch(nextPage)}catch{break}
       if(seq!==ticket)return;
+     if(!active())return;
       if(batch.count!==data.count||batch.totalPages!==data.totalPages||batch.pageSize!==data.pageSize||
          batch.players.length===0||batch.players.some(player=>seen.has(player.id)))break;
       players=players.concat(batch.players);restoredPage=nextPage;
@@ -591,11 +602,11 @@
      body.querySelector('a.app-player-name-link[href="/players/'+hint.playerId+'"]')?.focus({preventScroll:true});
     }
    }catch{
-    if(seq===ticket){status='error';message(locale().error);renderProgress();scroll.setAttribute('aria-busy','false');if(countNode)countNode.replaceChildren()}
+    if(seq===ticket&&active()){status='error';message(locale().error);renderProgress();scroll.setAttribute('aria-busy','false');if(countNode)countNode.replaceChildren()}
    }
   }
   async function appendNext(){
-   if(!current||appendPending||appendError||loadedThrough>=current.totalPages)return;
+   if(!active()||!current||appendPending||appendError||loadedThrough>=current.totalPages)return;
    const seq=ticket,nextPage=loadedThrough+1;
    const oldCount=current.count,oldTotalPages=current.totalPages,oldPageSize=current.pageSize;
    const seen=new Set(current.players.map(player=>player.id));
@@ -604,7 +615,8 @@
    appendPending=true;appendError='';renderProgress();announceAppend(locale().appendLoading);
    try{
     const data=await fetchBatch(nextPage);
-    if(seq!==ticket)return; // A filter, sort, page or world refresh superseded this request.
+    if(seq!==ticket)return;
+     if(!active())return; // A filter, sort, page or world refresh superseded this request.
     if(data.count!==oldCount||data.totalPages!==oldTotalPages||data.pageSize!==oldPageSize||
        data.players.length===0||data.players.some(player=>seen.has(player.id))){
      appendError='stale';return; // OFFSET list changed; require a fresh first segment.
@@ -619,9 +631,9 @@
      .replace('{total}',format.format(current.count));
     announceAppend(loadedThrough>=current.totalPages?statusCopy+' '+locale().allLoaded:statusCopy);
    }catch(error){
-    if(seq===ticket)appendError=error?.message==='stale_world'?'stale':'network';
+    if(seq===ticket&&active())appendError=error?.message==='stale_world'?'stale':'network';
    }finally{
-    if(seq===ticket){
+    if(seq===ticket&&active()){
      appendPending=false;renderProgress();
      if(appendError)announceAppend(appendError==='stale'?locale().changed:locale().loadError);
      if(typeof requestAnimationFrame==='function')requestAnimationFrame(maybeLoadOnScroll);
@@ -648,7 +660,7 @@
   }
   // Observe the shell's actual vertical scrolling area, not the table's horizontal pane.
   function maybeLoadOnScroll(){
-   if(!current||status!=='ready'||appendPending||appendError||
+   if(!active()||!current||status!=='ready'||appendPending||appendError||
       loadedThrough>=current.totalPages||pager.hidden)return;
    const bottom=scrollPane?.getBoundingClientRect().bottom??window.innerHeight;
    const edge=sentinel.getBoundingClientRect();
@@ -658,16 +670,16 @@
    const observer=new IntersectionObserver(entries=>{
     if(entries.some(entry=>entry.isIntersecting))maybeLoadOnScroll();
    },{root:scrollPane||null,rootMargin:'0px 0px 120px 0px',threshold:0});
-   observer.observe(sentinel);
+   observers.push(observer);observer.observe(sentinel);
   }else{
    let framePending=false;
    (scrollPane||window).addEventListener('scroll',()=>{
     if(framePending)return;
     framePending=true;
     requestAnimationFrame(()=>{framePending=false;maybeLoadOnScroll();});
-   },{passive:true});
+   },{passive:true,signal});
   }
-  window.addEventListener('resize',maybeLoadOnScroll,{passive:true});
+  window.addEventListener('resize',maybeLoadOnScroll,{passive:true,signal});
   // Shared site combobox presentation (language-trigger / language-menu / language-option).
   // Keep focus on the trigger and expose the active option via aria-activedescendant.
   let openDropdown=null;
@@ -936,18 +948,18 @@
   });
   // A click outside closes the drawer, but still reaches the original target.
   document.addEventListener('pointerdown',event=>{
-   if(drawerOpen()&&!filterDialog.contains(event.target)&&!filterTrigger?.contains(event.target))
+   if(active()&&drawerOpen()&&!filterDialog.contains(event.target)&&!filterTrigger?.contains(event.target))
     closeFilterDialog(false);
-  },true);
+  },{capture:true,signal});
   document.addEventListener('keydown',event=>{
-   if(!drawerOpen()||event.key!=='Escape')return;
+   if(!active()||!drawerOpen()||event.key!=='Escape')return;
    event.preventDefault();
    if(openDropdown){closeDropdown(openDropdown,true);return;}
    closeFilterDialog();
-  });
+  },{signal});
   window.addEventListener('resize',()=>{
-   if(drawerOpen()){syncDrawerTop();closeDropdown(openDropdown);}
-  });
+   if(active()&&drawerOpen()){syncDrawerTop();closeDropdown(openDropdown);}
+  },{signal});
   tabs.forEach(tab=>tab.addEventListener('click',event=>{event.preventDefault();changeView(tab.dataset.playersView)}));
   groupTabs.forEach(tab=>tab.addEventListener('click',()=>changeGroup(tab.dataset.playersGroup)));
   function keyboardTab(event,nodes,change,key){
@@ -957,12 +969,15 @@
    const next=event.key==='Home'?0:event.key==='End'?nodes.length-1:(current+(event.key==='ArrowRight'?1:-1)+nodes.length)%nodes.length;
    nodes[next].focus();change(nodes[next].dataset[key]);
   }
-  const tabsBar=document.querySelector('.app-players-tabs');
+  const tabsBar=root.querySelector('.app-players-tabs');
   tabsBar?.addEventListener('keydown',event=>keyboardTab(event,tabs,changeView,'playersView'));
   groupBar?.addEventListener('keydown',event=>keyboardTab(event,groupTabs,changeGroup,'playersGroup'));
   groupBar?.addEventListener('scroll',syncGroupTabEdges,{passive:true});
-  window.addEventListener('resize',syncGroupTabEdges,{passive:true});
-  if(groupBar&&typeof ResizeObserver!=='undefined')new ResizeObserver(syncGroupTabEdges).observe(groupBar);
+  window.addEventListener('resize',()=>{if(active())syncGroupTabEdges()},{passive:true,signal});
+  if(groupBar&&typeof ResizeObserver!=='undefined'){
+   const observer=new ResizeObserver(()=>{if(active())syncGroupTabEdges()});
+   observers.push(observer);observer.observe(groupBar);
+  }
   // Delegate to the table header, which is recreated on view and locale changes.
   function cycleSort(key){
    if(!key||!allowedSort(state.view,state.group,key))return;
@@ -995,16 +1010,41 @@
    appendError='';appendNext();
   });
   window.addEventListener('popstate',()=>{
+   if(!active())return;
    if(drawerOpen()){restoreTriggerFocus=false;finishFilterClose();}
    const next=parseLocation(),changed=next.page!==state.page||next.sort!==state.sort||next.order!==state.order||filterSignature(next.filters)!==filterSignature(state.filters);
    state=next;syncControls();syncUrl('replaceState');
    revealActiveGroup();
    if(changed)load(state.page);else paint(current); // Preserve loaded batches on view-only history navigation.
-  });
-  new MutationObserver(()=>{syncControls();revealActiveGroup();if(current)paint(current);else{renderHead();if(status==='loading')showLoadingRows();else message(locale()[status]);if(status==='loading'&&countNode)countNode.replaceChildren(Object.assign(document.createElement('span'),{className:'app-players-count-placeholder'}));}})
-   .observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  },{signal});
+  const languageObserver=new MutationObserver(()=>{if(!active())return;syncControls();revealActiveGroup();if(current)paint(current);else{renderHead();if(status==='loading')showLoadingRows();else message(locale()[status]);if(status==='loading'&&countNode)countNode.replaceChildren(Object.assign(document.createElement('span'),{className:'app-players-count-placeholder'}));}});
+  observers.push(languageObserver);
+  languageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  function dispose(){
+   if(signal.aborted)return;
+   lifetime.abort();ticket++;batchAbort?.abort();batchAbort=null;current=null;status='disposed';
+   for(const observer of observers)observer.disconnect();
+   for(const section of filterDialog?.querySelectorAll('details')||[]){
+    const motion=expandAnimations.get(section);if(motion){motion.onfinish=null;motion.cancel();}
+   }
+   restoreTriggerFocus=false;finishFilterClose();
+   window.faPlayersNationality?.hide?.();
+   delete document.documentElement.dataset.playersView;
+   delete document.documentElement.dataset.playersGroup;
+   pager.remove();sentinel.remove();appendStatus.remove();
+   mounted.delete(root);
+  }
+  mounted.set(root,dispose);
   syncControls();revealActiveGroup();syncUrl('replaceState');load(state.page);
+  return dispose;
  }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
- else init();
+ window.faMountPlayersDirectory=init;
+ function start(){
+  const root=document.querySelector('#app-divisions[aria-labelledby="players-title"]');
+  if(location.pathname.replace(/\/+$/,'')!=='/players'||!root)return;
+  init(root);
+  void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
+ else start();
 })();

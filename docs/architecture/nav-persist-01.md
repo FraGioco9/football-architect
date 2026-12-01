@@ -124,3 +124,19 @@ place. The existing browser test covers logo roots, reward/cup labels,
 history and persistent shared nodes. Competition details remain native.
 Coordinate the formatter export with #894's currency rename. No generated
 HTML edits, no economic or sporting changes. New head browser QA pending.
+
+## Players directory increment
+
+The existing directory controller is now root-scoped and explicitly disposable.
+Disposal aborts batched reads, invalidates late callbacks, releases global
+listeners and observers, closes the filter popover and its timer/animations,
+clears page-specific view/group metadata, and releases generated paging nodes.
+Active-route guards fence cross-route popstate and asynchronous crest hydration.
+The shared mobile table helper notices detached scrollers; nationality tooltip
+is hidden on departure. Neither helper reinitializes per page. The fetched
+Players first-paint script is removed, never executed; normal synchronous
+controller initialization restores the canonical URL view, group, filters,
+headers and loading rows before the browser can paint the commit. No data or
+currency contract changes. Native cold load and detail navigation retained.
+Existing unit and dual-engine browser regressions extended; native evidence
+still pending. Coordinate #894 on currency-specific source and #896 namespace.

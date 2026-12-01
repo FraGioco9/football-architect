@@ -1,6 +1,6 @@
 // NAV-PERSIST-01: navigation primitives and bounded public browser pilot.
 // Installation is explicitly requested by supported page controllers.
-const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions']);
+const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players']);
 
 // Only explicitly registered, canonical, same-origin public routes are eligible.
 // Query/hash-only navigation belongs to the existing page controller.
@@ -85,6 +85,9 @@ const pilot = Object.freeze({
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/competitions': Object.freeze({id:'app-divisions',selector:'#app-divisions.app-world-view',
     css:'/assets/competition-rewards.css',script:'/assets/rewards-ui.mjs',divisionLogos:true,
+    ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  '/players': Object.freeze({id:'app-divisions',selector:'#app-divisions[aria-labelledby="players-title"]',
+    css:'/assets/app.css',script:'/assets/players-directory.js',classic:true,stripPlayersBootstrap:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']})
 });
 const sharedHidden = new Set(['app-calendar','app-settings']);
@@ -153,9 +156,12 @@ function safeSection(node, spec, origin) {
     if(spec.divisionLogos&&node.id===spec.id&&el.tagName==='TEMPLATE')continue;
     if(/^(?:SCRIPT|IFRAME|FRAME|OBJECT|EMBED|BASE|LINK|META|STYLE|TEMPLATE)$/i.test(el.tagName) ||
        el.localName.includes('-'))throw Error('Unsupported executable content');
-    if(el.tagName==='FORM'&&(spec.id!=='app-transfers'||el.id!=='transfers-filters'||
-       el.hasAttribute('action')||!['get',''].includes((el.getAttribute('method')||'').toLowerCase())))
-      throw Error('Unsupported form');
+    if(el.tagName==='FORM'){
+      const knownForm=spec.id==='app-transfers'&&el.id==='transfers-filters'||
+        spec.stripPlayersBootstrap&&el.matches('form.app-players-filter-form[data-players-filter-form]');
+      if(!knownForm||el.hasAttribute('action')||!['get',''].includes((el.getAttribute('method')||'').toLowerCase()))
+        throw Error('Unsupported form');
+    }
     for(const attr of el.attributes){
       const name=attr.name.toLowerCase();
       if(name.startsWith('on')||['srcdoc','formaction','srcset','ping','xlink:href'].includes(name))
@@ -192,12 +198,13 @@ function readPage(doc, html, url) {
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
-    if(spec.stripSearchBootstrap&&node.id===spec.id){
+    if((spec.stripSearchBootstrap||spec.stripPlayersBootstrap)&&node.id===spec.id){
       // The directory's canonical inline script only localizes its search
       // placeholder. Its mount function now does that synchronously.
       // Remove this exact marker; never evaluate downloaded scripts.
       const scripts=[...node.querySelectorAll('script')];
-      if(scripts.length!==1||!scripts[0].hasAttribute('data-nav01-search-first-paint')||
+      const marker=spec.stripPlayersBootstrap?'data-players-first-paint':'data-nav01-search-first-paint';
+      if(scripts.length!==1||!scripts[0].hasAttribute(marker)||
          scripts[0].attributes.length!==1)throw Error('Unexpected directory bootstrap');
       scripts[0].remove();
     }
@@ -265,10 +272,20 @@ async function installBrowserPilot(win,doc){
     competitionRewards.format();
     return ()=>{};
   }
+  async function preparePlayers(){
+    if(!win.faPlayersNationality)await import('./players-nationality-tooltip.js');
+    if(!win.faMarketValue)await import('./market-value-format.js');
+    await import('./players-mobile.js');
+    if(!win.faMountPlayersDirectory)await import('./players-directory.js');
+    if(typeof win.faMountPlayersDirectory!=='function'||!win.faPlayersNationality||!win.faMarketValue)
+      throw Error('Unavailable players directory adapter');
+  }
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
-    ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions]]);
+    ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions],
+    ['/players',root=>win.faMountPlayersDirectory(root)]]);
   if(displayed==='/clubs')await prepareClubs();
   if(displayed==='/competitions')await prepareCompetitions();
+  if(displayed==='/players')await preparePlayers();
   if(win.location.pathname!==displayed||[...mounts.values()].some(fn=>typeof fn!=='function'))return false;
   mainSections(main,pilot[displayed]);
   let dispose=mounts.get(displayed)(main.querySelector(pilot[displayed].selector));
@@ -306,6 +323,7 @@ async function installBrowserPilot(win,doc){
       const prepared=readPage(doc,html,url);
       if(url.pathname==='/clubs')await prepareClubs();
       if(url.pathname==='/competitions')await prepareCompetitions();
+      if(url.pathname==='/players')await preparePlayers();
       await ensureStyle(doc,prepared.spec.css,controller.signal);
       if(controller.signal.aborted)throw Error('Navigation aborted');
       return prepared;
@@ -338,7 +356,7 @@ async function installBrowserPilot(win,doc){
     doc.querySelector('meta[name="description"]')?.setAttribute('content',prepared.description);
     win.faAppRenderView();
     win.faSidebarPaint();
-    const selected=sidebar.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions' })[displayed]);
+    const selected=sidebar.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]' })[displayed]);
     if(!selected)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);

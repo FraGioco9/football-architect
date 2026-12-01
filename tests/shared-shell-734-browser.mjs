@@ -35,12 +35,13 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   await page.route('**/api/**',route=>{
    const url=new URL(route.request().url()),path=url.pathname;
    const preview=path==='/api/matches';
-   const body=preview?{schemaVersion:1,providerId:'authoritative-world',world,
+   const players=path==='/api/players'&&stage==='persistent-pilot'&&url.searchParams.has('offset');
+   const body=players?{arcDenomination:'arc-denomination-v2',page:1,pageSize:50,count:0,totalPages:1,players:[]}:preview?{schemaVersion:1,providerId:'authoritative-world',world,
     selectedSeason:world.seasonNumber,day:Number(url.searchParams.get('day')),
     publication:'published',fixtures:[]}:path==='/api/world'?worldPayload:
     path==='/api/player/permissions'?(authorized?grants:denial):
     path==='/api/player/session'?denial:null;
-   return route.fulfill({status:preview||path==='/api/world'||(authorized&&path==='/api/player/permissions')?200:401,
+   return route.fulfill({status:players||preview||path==='/api/world'||(authorized&&path==='/api/player/permissions')?200:401,
     contentType:'application/json',body:JSON.stringify(body??denial)});
   });
   const count=(when,path)=>requests.filter(r=>r.stage===when&&r.method==='GET'&&r.path===path).length;
@@ -123,11 +124,11 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    });
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
-      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])' })[path]),path);
+      !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path);
-    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions' })[path];
+    const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');
     assert.equal(await page.locator('.app-brand-symbol').evaluate(node=>node.complete&&node.naturalWidth>0),true,'brand image loaded');
@@ -176,6 +177,30 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await assertPersistent('/competitions');
    await assertDivisionLogos();
    await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/dashboard');
+   // The directory mount reproduces URL-dependent view/group skeleton and
+   // closes its own popover when departing, without changing shared nodes.
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('[data-nav01-players]').click();
+   await assertPersistent('/players');
+   await page.locator('[data-players-view="attributes"]').click();
+   await page.locator('[data-players-group="mental"]').click();
+   await page.waitForFunction(()=>document.documentElement.dataset.playersView==='attributes'&&
+     document.documentElement.dataset.playersGroup==='mental');
+   await page.locator('[data-players-filter-open]').click();
+   await page.locator('#players-filter-dialog').waitFor({state:'visible'});
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('[data-shell-word="transfers"]').click();
+   await assertPersistent('/transfers');
+   assert.equal(await page.locator('#players-filter-dialog').count(),0,'departed drawer removed');
+   assert.equal(await page.evaluate(()=>document.documentElement.hasAttribute('data-players-view')),false,'departed view metadata cleared');
+   await page.goBack({waitUntil:'commit',timeout:30000});
+   await assertPersistent('/players');
+   await page.waitForFunction(()=>document.documentElement.dataset.playersView==='attributes'&&
+     document.documentElement.dataset.playersGroup==='mental');
+   assert.equal(await page.locator('#players-filter-dialog').evaluate(node=>node.matches(':popover-open')),false);
+   if(!authorized)await page.locator('#shell-menu').click();
+   await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');

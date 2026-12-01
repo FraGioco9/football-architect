@@ -174,3 +174,13 @@ test('NAV-PERSIST-01 Competitions requires an explicit directory adapter, never 
  assert.equal(resolvePersistentTarget(origin+'/competitions','/competitions/it-1/standings',adapters),null);
  assert.equal(resolvePersistentTarget(origin+'/competitions','/competitions#domestic',adapters),null);
 });
+
+test('NAV-PERSIST-01 Players directory is explicit and never authorizes player detail',()=>{
+ const adapters=registered();
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/players?view=attributes&group=mental',adapters),null);
+ adapters.set('/players',async()=> 'players');
+ assert.equal(resolvePersistentTarget(origin+'/dashboard','/players?view=attributes&group=mental',adapters).pathname,'/players');
+ assert.equal(resolvePersistentTarget(origin+'/players','/transfers',adapters).pathname,'/transfers');
+ assert.equal(resolvePersistentTarget(origin+'/players','/players/123',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/players','/players?view=overview',adapters),null);
+});
