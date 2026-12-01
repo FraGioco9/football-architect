@@ -95,6 +95,202 @@ def attempt(db, name, old, baseline_schema, baseline_rows):
     return {"table": name, "from": old, "to": new, "result": "BLOCKED" if error else "ISOLATED_PROBE_PASS", "error": error}
 
 
+# Coordinated DDL candidate for disposable databases only. Keep quoted JSON
+# paths, version tags, enum values, comments, and evidence literals untouched.
+import re
+import hashlib
+
+IDENTIFIERS = {name: name.removesuffix("_arc") + "_cc"
+               for group in (COLUMNS, ALIASES) for names in group.values()
+               for name in names}
+SQL_TOKENS = re.compile(r"--[^\n]*|/\*[\s\S]*?\*/|'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|`(?:``|[^`])*`|\[[^\]]*\]|[A-Za-z_][A-Za-z0-9_]*|[\s\S]")
+
+
+def identifier(token):
+    if token.startswith('"') and token.endswith('"'):
+        return token[1:-1].replace('""', '"')
+    if token.startswith('[') and token.endswith(']'):
+        return token[1:-1]
+    if token.startswith('`') and token.endswith('`'):
+        return token[1:-1].replace('``', '`')
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", token):
+        return token
+    return None
+
+
+def renamed_sql(sql):
+    def replace(match):
+        token = match.group()
+        name = identifier(token)
+        replacement = IDENTIFIERS.get(name)
+        if replacement is None:
+            return token
+        if token[0] in ('"', '[', '`'):
+            return token[0] + replacement + token[-1]
+        return replacement
+    return SQL_TOKENS.sub(replace, sql)
+
+
+def prepare_baseline():
+    db = sqlite3.connect(":memory:")
+    try:
+        db.execute("PRAGMA foreign_keys=ON")
+        paths = sorted(MIGRATIONS.glob("*.sql"))
+        if [int(p.name[:4]) for p in paths] != list(range(1, BASELINE + 1)):
+            raise RuntimeError("migration inventory changed; review and update baseline before probing")
+        for path in paths:
+            db.executescript(path.read_text(encoding="utf-8"))
+        seed_player(db)
+        checked(db)
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
+def seed_signed_and_ledger(db):
+    # Synthetic historical data written through the original schema guards.
+    # This is not the deployed Genesis policy or an authorization to fund it.
+    generation = db.execute("SELECT generation FROM world_state WHERE id=1").fetchone()[0]
+    db.executemany("INSERT INTO economic_accounts VALUES(?,?,?,1)", [
+        ("issuance", "ISSUANCE_CONTROL", "platform"),
+        ("reserve", "PLATFORM_RESERVE", "platform"),
+        ("club:IT-1", "CLUB_TREASURY", "IT-1"),
+    ])
+    db.execute("INSERT INTO economic_policy_versions VALUES('cc-test-v1',1,'fixture',100,200,?, '{}')",
+               (json.dumps({"IT-1": 20}),))
+    db.execute("INSERT INTO economic_control VALUES(1,'cc-test-v1',1)")
+    for index, purpose, source, lines in [
+        (1, "GENESIS_RESERVE", "fixture", [("issuance", -100), ("reserve", 100)]),
+        (2, "CLUB_OPENING", "IT-1", [("reserve", -20), ("club:IT-1", 20)]),
+    ]:
+        key = str(index)
+        payload = json.dumps([dict(accountId=account, amountArc=amount) for account, amount in lines],
+                             separators=(",", ":"))
+        # This is a synthetic digest fixture, not a reconstruction of the runtime request hash.
+        digest = hashlib.sha256(payload.encode()).hexdigest()
+        db.execute("""INSERT INTO economic_transactions
+            (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,occurred_at,lines_json)
+            VALUES(?,?,?,?,?,'system','fixture','cc-test-v1',?,1,?)""",
+                   (key.zfill(36), key, key, digest, purpose, source, payload))
+    db.execute("""INSERT INTO economic_holds
+        (id,account_id,purpose,source_id,config_version,amount_arc,actor_id,created_at)
+        VALUES('hold','club:IT-1','COMMITMENT','fixture','cc-test-v1',5,'fixture',1)""")
+    db.execute("""INSERT INTO economic_hold_releases
+        (id,hold_id,amount_arc,actor_id,created_at)
+        VALUES('release','hold',2,'fixture',1)""")
+    db.execute("""INSERT INTO player_signed_contracts
+        (player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,
+         scheduled_end_tick,annual_salary_arc,minimum_arc,reference_arc,maximum_arc,
+         policy_version,ai_demand_arc,signing_key)
+        VALUES(193,?,'IT-1',1000,0,2,112,125,40,100,200,'contract-draft-v1',125,'fixture-sign')""",
+               (generation,))
+    db.commit()
+    checked(db)
+
+
+def candidate_statements(db):
+    # Recreate all views/triggers in the rehearsal to avoid dangling implicit
+    # view columns while SQLite validates each ALTER. This deliberately broad
+    # candidate is not yet a production migration: minimize its dependency
+    # perimeter before promotion. Original creation order is preserved within
+    # each object type (including relative trigger order).
+    definitions = db.execute("""SELECT type,name,sql FROM sqlite_schema
+        WHERE type IN ('view','trigger') AND sql IS NOT NULL ORDER BY rowid""").fetchall()
+    statements = ["DROP TRIGGER " + quote(name) for kind, name, _ in reversed(definitions)
+                  if kind == "trigger"]
+    statements += ["DROP VIEW " + quote(name) for kind, name, _ in reversed(definitions)
+                   if kind == "view"]
+    statements += ["ALTER TABLE " + quote(table) + " RENAME COLUMN " + quote(old) +
+                   " TO " + quote(IDENTIFIERS[old])
+                   for table, names in COLUMNS.items() for old in names]
+    statements += [renamed_sql(sql) for kind, _, sql in definitions if kind == "view"]
+    statements += [renamed_sql(sql) for kind, _, sql in definitions if kind == "trigger"]
+    return statements
+
+
+def reject(db, statement):
+    db.execute("SAVEPOINT negative")
+    try:
+        try:
+            db.execute(statement)
+        except sqlite3.IntegrityError:
+            return
+        raise AssertionError("guard unexpectedly accepted: " + statement)
+    finally:
+        db.execute("ROLLBACK TO negative")
+        db.execute("RELEASE negative")
+
+
+def coordinated(db):
+    seed_signed_and_ledger(db)
+    before_schema, before_rows = schema(db), rows(db)
+    before_columns = {name: columns(db, name) for _, name in objects(db)}
+    before_definitions = {(kind, name): sql for kind, name, _, sql in before_schema
+                          if kind in ("trigger", "view")}
+    expected = {(kind, name): renamed_sql(sql) for (kind, name), sql in before_definitions.items()}
+    statements = candidate_statements(db)
+    db.execute("SAVEPOINT coordinated_cc")
+    try:
+        # No DML while guards are temporarily absent; every statement is DDL.
+        # execute(), not executescript(), preserves the SAVEPOINT.
+        for statement in statements:
+            db.execute(statement)
+        checked(db)
+        if rows(db) != before_rows:
+            raise AssertionError("coordinated rename changed table or view values")
+        after_columns = {name: columns(db, name) for _, name in objects(db)}
+        expected_columns = {name: tuple(IDENTIFIERS.get(col, col) for col in cols)
+                            for name, cols in before_columns.items()}
+        if after_columns != expected_columns:
+            raise AssertionError("unexpected column layout after coordinated rename")
+        after_definitions = {(kind, name): sql for kind, name, _, sql in schema(db)
+                             if kind in ("trigger", "view")}
+        if after_definitions != expected:
+            raise AssertionError("view or trigger definitions differ from reviewed token rename")
+        if db.execute("SELECT SUM(balance_cc) FROM economic_balances").fetchone()[0] != 0:
+            raise AssertionError("ledger imbalance")
+        if db.execute("SELECT remaining_cc FROM economic_open_holds WHERE id='hold'").fetchone() != (3,):
+            raise AssertionError("hold amount changed")
+        if db.execute("SELECT annual_salary_cc FROM player_signed_contracts WHERE player_id=193").fetchone() != (125,):
+            raise AssertionError("signed wage changed")
+        for statement in (
+            "UPDATE economic_entries SET amount_cc=amount_cc+1",
+            "DELETE FROM economic_transactions",
+            "UPDATE economic_holds SET amount_cc=amount_cc+1",
+            "UPDATE economic_hold_releases SET amount_cc=amount_cc+1",
+            "UPDATE economic_policy_versions SET genesis_reserve_cc=genesis_reserve_cc+1",
+            "UPDATE player_signed_contracts SET annual_salary_cc=150",
+            "DELETE FROM player_signed_contracts",
+            "INSERT INTO economic_hold_releases(id,hold_id,amount_cc,actor_id,created_at) VALUES('overdraw','hold',4,'fixture',1)",
+        ):
+            reject(db, statement)
+        if rows(db) != before_rows:
+            raise AssertionError("negative checks altered evidence")
+        # A new valid release after all guards have been recreated proves
+        # that the formerly problematic dependency works for a real insert.
+        db.execute("INSERT INTO economic_hold_releases(id,hold_id,amount_cc,actor_id,created_at) VALUES('second-release','hold',1,'fixture',1)")
+        if db.execute("SELECT remaining_cc FROM economic_open_holds WHERE id='hold'").fetchone() != (2,):
+            raise AssertionError("post-rename release did not materialize")
+        checked(db)
+        return {"result": "COORDINATED_REHEARSAL_PASS", "renamed_columns": sum(map(len, COLUMNS.values())),
+                "ddl_statements": len(statements), "negative_guards": 8,
+                "production_migration_certified": False}
+    finally:
+        db.execute("ROLLBACK TO coordinated_cc")
+        db.execute("RELEASE coordinated_cc")
+        if schema(db) != before_schema or rows(db) != before_rows:
+            raise AssertionError("coordinated rollback failed to restore schema and values")
+
+
+def run_coordinated():
+    db = prepare_baseline()
+    try:
+        return coordinated(db)
+    finally:
+        db.close()
+
+
 def main():
     db = sqlite3.connect(":memory:")
     try:
@@ -129,4 +325,10 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import sys
+    if sys.argv[1:] == ['--coordinated']:
+        print(json.dumps(run_coordinated(), indent=2))
+    elif not sys.argv[1:]:
+        raise SystemExit(main())
+    else:
+        raise SystemExit('usage: rehearse-cc-schema.py [--coordinated]')
