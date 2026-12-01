@@ -1,0 +1,206 @@
+"""Offline #855 ledger purpose graph-rebuild probe, NOT a migration.
+
+Runs only against a fresh synthetic SQLite database using checked-in
+0001..0053. Existing route guards intentionally remain unchanged, so new
+Coach purposes cannot be posted even if the table CHECK is extended.
+"""
+import hashlib
+import json
+import runpy
+import sqlite3
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PROBE = runpy.run_path(str(ROOT / 'tools' / 'rehearse-cc-schema.py'))
+PARENT = 'economic_transactions'
+CHILDREN = ('economic_entries', 'economic_hold_releases',
+            'payroll_payment_receipts', 'club_coach_settlements')
+GRAPH = (PARENT, *CHILDREN)
+PURPOSES = ('COACH_PAYROLL', 'COACH_DISMISSAL', 'COACH_RESIGNATION')
+quote = PROBE['quote']
+
+
+def prepare():
+    db = PROBE['prepare_baseline']()
+    try:
+        PROBE['seed_signed_and_ledger'](db)
+        PROBE['seed_payroll'](db)
+        for version in (51, 52, 53):
+            paths = list((ROOT / 'migrations').glob(f'{version:04d}_*.sql'))
+            if len(paths) != 1:
+                raise AssertionError('unexpected migration inventory')
+            db.executescript(paths[0].read_text(encoding='utf-8'))
+        # Additional genuine old-purpose transactions exercise the self FK.
+        def post(key, purpose, legs, reversal=None, hold=None):
+            tx = str(key).zfill(36)
+            payload = json.dumps([dict(accountId=account, amountArc=amount)
+                                  for account, amount in legs], separators=(',', ':'))
+            db.execute("""INSERT INTO economic_transactions
+                (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,
+                 config_version,source_id,occurred_at,reversal_of,hold_id,lines_json)
+                VALUES(?,?,?,?,?,'system','fixture','cc-test-v1','coach-graph-probe',2,?,?,?)""",
+                       (tx, tx, tx, hashlib.sha256(payload.encode()).hexdigest(),
+                        purpose, reversal, hold, payload))
+            return tx
+        original = post(4, 'CAPITAL_PURCHASE', [('reserve', -1), ('club:IT-1', 1)])
+        post(5, 'REVERSAL', [('reserve', 1), ('club:IT-1', -1)], original)
+        linked = post(6, 'PAYROLL_AI', [('club:IT-1', -1), ('reserve', 1)], hold='hold')
+        db.execute("""INSERT INTO economic_hold_releases
+            (id,hold_id,amount_cc,transaction_id,actor_id,created_at)
+            VALUES('linked-release','hold',1,?,'fixture',2)""", (linked,))
+        db.commit()
+        PROBE['checked'](db)
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
+def inbound(db):
+    result = set()
+    for _, name in PROBE['objects'](db):
+        for row in db.execute('PRAGMA foreign_key_list(' + quote(name) + ')'):
+            if row[2] in GRAPH:
+                result.add((name, row[2]))
+    return result
+
+
+def normalized_definition(sql):
+    # SQLite quotes identifiers when it rewrites references on ALTER RENAME.
+    # Normalize identifier tokens only, never string literals or comments.
+    def replace(token):
+        name = PROBE['identifier'](token.group())
+        return name if name is not None else token.group()
+    return PROBE['SQL_TOKENS'].sub(replace, sql)
+
+
+def extend_purpose(sql):
+    marker = "'MANDATE_TRADE','REVERSAL'))"
+    if sql.count(marker) != 1 or any(p in sql for p in PURPOSES):
+        raise AssertionError('unexpected economic purpose CHECK')
+    return sql.replace(marker, "'MANDATE_TRADE','REVERSAL'," +
+                       ','.join("'" + p + "'" for p in PURPOSES) + '))')
+
+
+def candidate(db):
+    expected = {(PARENT, PARENT), *((name, PARENT) for name in CHILDREN)}
+    if inbound(db) != expected:
+        raise AssertionError('ledger FK graph changed; review before rebuilding')
+    definitions = PROBE['schema'](db)
+    # First rehearsal removes all views/triggers in the same transaction:
+    # avoid a dangling transitive view on ALTER. Narrow the set before a
+    # migration is proposed; preserve original creation order for siblings.
+    ordered = db.execute("""SELECT type,name,tbl_name,sql FROM sqlite_schema
+        WHERE type IN ('view','trigger') AND sql IS NOT NULL ORDER BY rowid""").fetchall()
+    tables = {name: sql for kind, name, _, sql in definitions
+              if kind == 'table' and name in GRAPH}
+    if set(tables) != set(GRAPH):
+        raise AssertionError('missing ledger graph table')
+    shadow = {name: '__coach_probe_' + name for name in GRAPH}
+    if any(name in {row[1] for row in definitions} for name in shadow.values()):
+        raise AssertionError('shadow table exists')
+    statements = ['DROP TRIGGER ' + quote(name) for kind, name, _, _ in reversed(ordered)
+                  if kind == 'trigger']
+    statements += ['DROP VIEW ' + quote(name) for kind, name, _, _ in reversed(ordered)
+                   if kind == 'view']
+    for name in GRAPH:
+        sql = tables[name]
+        if name == PARENT:
+            sql = extend_purpose(sql)
+        # Replace table identifier tokens in table definitions only.
+        # This handles the parent self reference and child FK targets.
+        def remap(token):
+            value = PROBE['identifier'](token.group())
+            return quote(shadow[value]) if value in shadow else token.group()
+        statements.append(PROBE['SQL_TOKENS'].sub(remap, sql))
+        columns = ','.join(quote(col) for col in PROBE['columns'](db, name))
+        statements.append(f'INSERT INTO {quote(shadow[name])} ({columns}) '
+                          f'SELECT {columns} FROM {quote(name)}')
+    statements += ['DROP TABLE ' + quote(name) for name in reversed(GRAPH)]
+    statements += [f'ALTER TABLE {quote(shadow[name])} RENAME TO {quote(name)}'
+                   for name in GRAPH]
+    statements += [sql for kind, _, table, sql in definitions
+                   if kind == 'index' and table in GRAPH and sql is not None]
+    statements += [sql for kind, _, _, sql in ordered if kind == 'view']
+    statements += [sql for kind, _, _, sql in ordered if kind == 'trigger']
+    return statements
+
+
+def apply_probe(db, statements, fail_after_drop=False):
+    if db.in_transaction or db.execute('PRAGMA foreign_keys').fetchone() != (1,):
+        raise AssertionError('isolated FK-enforced transaction required')
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        db.execute('PRAGMA defer_foreign_keys=ON')
+        for statement in statements:
+            db.execute(statement)
+            if fail_after_drop and statement == 'DROP TABLE ' + quote(PARENT):
+                raise RuntimeError('injected graph rollback')
+        PROBE['checked'](db)
+        db.commit()
+        PROBE['checked'](db)
+    except BaseException:
+        db.rollback()
+        raise
+
+
+class CoachLedgerGraphRehearsalTest(unittest.TestCase):
+    def test_graph_rebuild_preserves_historical_receipts_and_guards(self):
+        db = prepare()
+        try:
+            before_rows = PROBE['rows'](db)
+            before_schema = PROBE['schema'](db)
+            self.assertGreater(len(before_rows['payroll_payment_receipts']), 0)
+            self.assertGreater(len(before_rows['economic_hold_releases']), 1)
+            self.assertTrue(any(row[14] is not None for row in before_rows[PARENT]))
+            before_fks = inbound(db)
+            statements = candidate(db)
+            apply_probe(db, statements)
+            self.assertEqual(PROBE['rows'](db), before_rows)
+            self.assertEqual(inbound(db), before_fks)
+            self.assertEqual(db.execute('PRAGMA foreign_keys').fetchone(), (1,))
+            after_schema = PROBE['schema'](db)
+            expected = [(kind, name, table, extend_purpose(sql) if name == PARENT
+                         and kind == 'table' else sql)
+                        for kind, name, table, sql in before_schema]
+            def normalized(rows):
+                return [(kind, name, table, normalized_definition(sql) if sql else None)
+                        for kind, name, table, sql in rows]
+            self.assertEqual(normalized(after_schema), normalized(expected))
+            for statement in (
+                "UPDATE economic_transactions SET request_hash='x'",
+                "DELETE FROM economic_entries",
+                "DELETE FROM economic_hold_releases",
+                "DELETE FROM payroll_payment_receipts",
+            ):
+                PROBE['reject'](db, statement)
+            # Even after CHECK widening the old route trigger must still reject
+            # all new purposes. Domain authorization is a separate checkpoint.
+            for purpose in PURPOSES:
+                with self.assertRaisesRegex(sqlite3.IntegrityError, 'economic invalid route'):
+                    db.execute("""INSERT INTO economic_transactions
+                        (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,
+                         config_version,source_id,occurred_at,lines_json)
+                        VALUES(?,?,?,?,?,'system','fixture','cc-test-v1','probe',3,?)""",
+                               ('7'.zfill(36), 'blocked', 'blocked', 'a'*64, purpose,
+                                '[{"accountId":"reserve","amountArc":-1},{"accountId":"club:IT-1","amountArc":1}]'))
+            db.rollback()
+            self.assertEqual(PROBE['rows'](db), before_rows)
+        finally:
+            db.close()
+
+    def test_injected_failure_rolls_back_graph_and_history(self):
+        db = prepare()
+        try:
+            before = (PROBE['schema'](db), PROBE['rows'](db))
+            with self.assertRaisesRegex(RuntimeError, 'injected graph rollback'):
+                apply_probe(db, candidate(db), fail_after_drop=True)
+            self.assertEqual((PROBE['schema'](db), PROBE['rows'](db)), before)
+            PROBE['checked'](db)
+        finally:
+            db.close()
+
+
+if __name__ == '__main__':
+    unittest.main()
