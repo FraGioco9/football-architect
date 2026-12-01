@@ -66,6 +66,7 @@ export const filterPlayerMatches=(items,season='all',competition='all')=>
 
 export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,clubCrest,competitionName}){
  if(!host||!Number.isSafeInteger(id)||id<1)throw TypeError('Invalid Player Matches view');
+ const lifetime=new AbortController(),signal=lifetime.signal;
  const tbody=host.querySelector('[data-player-matches-rows]');
  const seasonControl=host.querySelector('[data-player-matches-season-control]');
  const competitionControl=host.querySelector('[data-player-matches-competition-control]');
@@ -95,7 +96,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   },130);
  }
  function showTooltip(trigger){
-  if(!trigger||!host.contains(trigger))return;
+  if(signal.aborted||!trigger||!host.contains(trigger))return;
   const index=Number(trigger.dataset.playerMatchesHelp),w=words();
   if(!Number.isSafeInteger(index)||index<6||index>=w.headers.length)return;
   if(activeHeader&&activeHeader!==trigger)activeHeader.removeAttribute('aria-describedby');
@@ -120,7 +121,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   if(venueTooltip)venueTooltip.hidden=true;
  }
  function showVenueTooltip(trigger){
-  if(!trigger||!host.contains(trigger))return;
+  if(signal.aborted||!trigger||!host.contains(trigger))return;
   if(activeVenue!==trigger)hideVenueTooltip();
   activeVenue=trigger;const tip=venueTooltipNode();
   tip.textContent=trigger.getAttribute('aria-label')||'';tip.hidden=false;
@@ -244,7 +245,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
     if(current>=0)choose(entries[current].dataset.menuValue);
    }else if(event.key==='Tab')close();
   });
-  document.addEventListener('pointerdown',event=>{if(!control.contains(event.target))close();});
+  document.addEventListener('pointerdown',event=>{if(!control.contains(event.target))close();},{signal});
  }
 
  function rowFor(item){
@@ -284,6 +285,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   return tr;
  }
  function render(){
+  if(signal.aborted)return;
   hideVenueTooltip();
   const w=words();
   host.querySelector('.app-player-matches-table').setAttribute('aria-label',tableTitles[locale()]||tableTitles.en);
@@ -313,6 +315,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   more.disabled=loadingMore;more.textContent=w.more;
  }
  async function requestPage(append){
+  if(signal.aborted)return Promise.resolve();
   if(reading)return reading;
   const cursor=append?nextCursor:null;
   if(append&&cursor===null)return;
@@ -372,6 +375,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   return reading;
  }
  async function load(){
+  if(signal.aborted)return;
   if(reading)return reading;
   if(['ready','error','unavailable'].includes(status))return;
   return requestPage(false);
@@ -428,8 +432,14 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   hideTooltip();
   if(activeVenue===document.activeElement)showVenueTooltip(activeVenue);
   else hideVenueTooltip();
- },true);
- window.addEventListener('resize',()=>{hideTooltip();hideVenueTooltip();renderHeaders();});
- window.addEventListener('pagehide',hideVenueTooltip);
- return {render,load};
+ },{capture:true,signal});
+ window.addEventListener('resize',()=>{if(!signal.aborted){hideTooltip();hideVenueTooltip();renderHeaders();}},{signal});
+ window.addEventListener('pagehide',hideVenueTooltip,{signal});
+ function dispose(){
+  if(signal.aborted)return;
+  lifetime.abort();ticket++;activeHeader?.removeAttribute('aria-describedby');activeHeader=null;
+  hideVenueTooltip();window.clearTimeout(closeTimer);tooltip?.remove();venueTooltip?.remove();
+  tooltip=venueTooltip=closeTimer=null;items=[];nextCursor=null;available=null;revision=null;
+ }
+ return {render,load,dispose};
 }

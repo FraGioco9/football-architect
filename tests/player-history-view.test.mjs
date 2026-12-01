@@ -166,3 +166,16 @@ test('#579 owner refinement preserves desktop tab geometry and equal compact mob
  assert.match(rules[1],/flex:0 0 88px;width:88px;min-width:88px;max-width:88px;padding-inline:3px/);
  assert.match(css,/@media\(max-width:620px\)\{[\s\S]*?\/\* Equal compact mobile tabs reserve room for the longest localized label/);
 });
+
+
+test('NAV-PERSIST-01 disposed contract History cannot commit an obsolete response or start another read',async()=>{
+ let resolve,reads=0,paints=0;
+ const node=()=>({textContent:'',hidden:true,children:[],replaceChildren(...v){this.children=v;paints++;},setAttribute(){}});
+ const rows=node(),note=node(),headings=Array.from({length:4},node);
+ const host={querySelector:s=>s==='[data-player-contract-rows]'?rows:note,querySelectorAll:()=>headings,setAttribute(){paints++;}};
+ const view=createPlayerHistoryView({host,id:12,locale:()=> 'en',fetchContracts:()=>{reads++;return new Promise(r=>resolve=r);}});
+ const pending=view.load();await Promise.resolve();assert.equal(reads,1);
+ view.dispose();view.dispose();const before=paints;
+ resolve({schemaVersion:1,playerId:12,status:'empty',contracts:[]});await pending;
+ view.render();await view.load();assert.equal(paints,before);assert.equal(reads,1);assert.equal(note.hidden,true);
+});

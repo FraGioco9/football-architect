@@ -286,3 +286,12 @@ browser lanes and Admin World; Site theme DEV fixtures failed selecting round 8
 fixed; no test expectation or timeout was changed. Reconcile current main,
 including Inbox and Admin pages, then attach the prepared Match Detail family
 and its strict regression. The expanded family requires new exact-head CI.
+
+## Player Detail subview lifetime preparation
+
+Stats, Matches and contract History now expose idempotent disposal. Global
+listeners, timers and tooltip portals are owned by their controller, and late
+responses cannot render or restart reads after disposal. The parent still uses
+native navigation; its exact-path mount, public request cancellation and the
+parser-time tab scroll bootstrap must be reconciled before enabling Player
+Detail in the persistent router. Existing sporting and Admin behavior unchanged.
