@@ -546,3 +546,20 @@ test('NAV-PERSIST-01 History season links stay in the current competition contro
  assert.equal(s.window.location.href,current);
  s.back();assert.equal(api.get().view,'history');assert.equal(api.get().season,'1');
 });
+
+test('NAV-PERSIST-01 bare Search standings use the latest season and preserve same-competition history',()=>{
+ const s=setup('/competitions/it-1/history?season=1',null,routeRegistry,null,2);
+ const api=s.window.faCompetitionRoute;
+ assert.equal(api.followHistoryLink('/competitions/it-1/standings'),true);
+ assert.equal(s.window.location.pathname,'/competitions/it-1/standings');
+ assert.equal(s.window.location.search,'');
+ assert.equal(api.get().season,'2');
+ assert.equal(api.get().view,'standings');
+ assert.equal(api.followHistoryLink('/competitions/it-1/standings?lang=it'),false);
+ assert.equal(api.followHistoryLink('/competitions/it-1/standings#header'),false);
+ s.back();assert.equal(api.get().view,'history');assert.equal(api.get().season,'1');
+ s.forward();assert.equal(api.get().view,'standings');assert.equal(api.get().season,'2');
+ const calendar=encodeURIComponent('/calendar?season=1&day=3&calendarView=week&competition=all');
+ const c=setup('/competitions/it-1/fixtures?season=1&matchday=2&calendarReturn='+calendar,null,routeRegistry,null,2);
+ assert.equal(c.window.faCompetitionRoute.followHistoryLink('/competitions/it-1/standings'),false,'calendar return context requires native navigation');
+});

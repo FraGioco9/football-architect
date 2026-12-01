@@ -415,11 +415,59 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await assertPersistent('/competitions/it-1/standings');
    assert.equal(await page.locator('#app-search-dialog').evaluate(node=>node.open),false);
    await page.waitForFunction(()=>window.faCompetitionRoute?.get().view==='standings');
+   const searchCompetitionRoot=await page.locator('#app-divisions').elementHandle();
+   await page.locator('#competition-tab-fixtures').click();await assertPersistent('/competitions/it-1/fixtures');
+   await page.locator('#app-search-trigger').click();
+   await page.locator('#app-search-input').fill('it-1');
+   await page.waitForFunction(()=>new URL(document.querySelector('#app-search-results a.app-search-result').href,location.href).pathname==='/competitions/it-1/standings');
+   await page.locator('#app-search-input').press('Enter');
+   await assertPersistent('/competitions/it-1/standings');
+   assert.equal(await searchCompetitionRoot.evaluate(node=>node===document.getElementById('app-divisions')),true,'same competition Search keeps controller root');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/fixtures');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/standings');
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/dashboard');
+   // A slow first document read must not overwrite the next completed route.
+   let releaseSlow,markSlowDone;
+   const slowGate=new Promise(resolve=>{releaseSlow=resolve});
+   const slowDone=new Promise(resolve=>{markSlowDone=resolve});
+   const holdTransfer=async route=>{
+    if(route.request().isNavigationRequest())return route.continue();
+    try{await slowGate;await route.abort()}catch{}finally{markSlowDone()}
+   };
+   await page.route('**/transfers',holdTransfer);
+   try{
+    await page.evaluate(()=>{
+     for(const [id,path] of [['qa-slow-route','/transfers'],['qa-fast-route','/settings']]){
+      const a=document.createElement('a');a.id=id;a.href=path;a.textContent=id;document.querySelector('#app-dashboard').prepend(a);
+     }
+    });
+    const slowRead=page.waitForRequest(request=>new URL(request.url()).pathname==='/transfers'&&!request.isNavigationRequest(),{timeout:15000});
+    await page.locator('#qa-slow-route').click();await slowRead;
+    assert.equal(new URL(page.url()).pathname,'/dashboard');
+    await page.locator('#qa-fast-route').click();await assertPersistent('/settings');
+    releaseSlow();await slowDone;
+    await assertPersistent('/settings');
+    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/dashboard');
+   }finally{releaseSlow();await page.unroute('**/transfers',holdTransfer)}
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');
    observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub});
    if(localClub)await page.evaluate(()=>window.faNavigationPreview.reset());
+   // A deliberately failed public document GET must fall back exactly once
+   // to the native document, not leave a half-mounted shell or stale page.
+   stage='persistent-fallback';
+   const failTransfer=route=>route.request().isNavigationRequest()?route.continue():route.fulfill({status:503,contentType:'text/html',body:'Unavailable'});
+   await page.route('**/transfers',failTransfer);
+   try{
+    const nativeRead=page.waitForRequest(request=>request.isNavigationRequest()&&request.frame()===page.mainFrame()&&new URL(request.url()).pathname==='/transfers',{timeout:15000});
+    await page.evaluate(()=>{const a=document.createElement('a');a.id='qa-fallback-route';a.href='/transfers';a.textContent='Transfers';document.querySelector('#app-dashboard').prepend(a)});
+    await page.locator('#qa-fallback-route').click();await nativeRead;
+    await page.waitForFunction(()=>location.pathname==='/transfers'&&!!document.querySelector('.fa-transfers')&&!window.__persistentNodes);
+    assert.equal(fallbackEvidence.length,1,'one bounded native fallback');
+    assert.match(fallbackEvidence[0],/\/dashboard \/transfers push prepare:document/);
+    await ready();
+    observations.push({case:'persistent-fallback',viewport:authorized?'desktop':'mobile',nativeDocument:true});
+   }finally{await page.unroute('**/transfers',failTransfer)}
    if(authorized)await page.setViewportSize({width:390,height:844});
    await document('/settings','settings-same-tab',0);
    if(!authorized){

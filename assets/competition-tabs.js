@@ -290,10 +290,15 @@
   function followHistoryLink(href){
     if(!active())return false;
     let target;try{target=new URL(href,window.location.href);}catch{return false;}
-    // These are the canonical History season links. Other URL transitions
-    // (language, calendar-return, arbitrary query/hash) keep native semantics.
+    // Canonical History season links and queryless global Search results
+    // can reuse this competition controller. A bare Search result resets to
+    // the latest season; do not silently carry a calendar-return context.
+    // Other query/hash/language transitions keep native semantics.
+    const bare=target.search===''&&!calendarReturn;
+    const historical=/^[1-9]\d{0,8}$/.test(target.searchParams.get('season')||'')&&
+      [...target.searchParams.keys()].every(key=>key==='season')&&target.searchParams.getAll('season').length===1;
     if(target.origin!==window.location.origin||target.username||target.password||target.hash||target.pathname!==base+'/standings'||
-       !/^[1-9]\d{0,8}$/.test(target.searchParams.get('season')||'')||[...target.searchParams.keys()].some(key=>key!=='season')||target.searchParams.getAll('season').length!==1)return false;
+       (!bare&&!historical))return false;
     if(target.href!==window.location.href){window.history.pushState({faCompetitionRoute:base},'',target.href);pendingDefaultMatchday=false;apply(read(),{replace:true,focus:true});}
     return true;
   }
