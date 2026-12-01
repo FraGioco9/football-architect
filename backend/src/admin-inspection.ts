@@ -3,7 +3,7 @@ import {ApiError} from './errors.ts';
 import type {Database,Statement} from './database.ts';
 import {parseWorldV1} from './types.ts';
 import clubs from '../../data/clubs.json' with {type:'json'};
-import {reconcileEconomy} from './economic-ledger.ts';
+import {economyReconciliationStatements,parseEconomyReconciliationRows} from './economic-ledger.ts';
 import {rewardCalendarBudget} from './reward-settlement-plan.mjs';
 import {prepareRewardPayrollGuards} from './reward-calendar-gate.ts';
 import {readPayrollPaydayEvidence} from './payroll-settlement-command.ts';
@@ -168,16 +168,16 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
 
 /** Balances are derived from canonical views; no user IDs or private policy JSON leave this adapter. */
 export async function readAdminEconomySummary(db:Database,access:readonly Statement[],first?:number){
- return readEconomySummary(db,access,first,false);
+ return readEconomySummary(db,access,first);
 }
-async function readEconomySummary(db:Database,access:readonly Statement[],first:number|undefined,allHistory:boolean){
+async function readEconomySummary(db:Database,access:readonly Statement[],first:number|undefined){
  if(first!==undefined&&(!Number.isSafeInteger(first)||first<1||first>1000000000))throw new ApiError(422,'invalid_economy_query');
  assertAccess(access);
  const monitor=await monitoringSchema(db,access);
  const result=await db.batch([...access,db.prepare(worldSql),db.prepare(snapshotSql),
   db.prepare('SELECT active_version,posting_enabled FROM economic_control WHERE id=1'),
   db.prepare('SELECT kind,COUNT(*) AS n,SUM(balance_cc) AS balance,SUM(reserved_cc) AS held,SUM(available_cc) AS available FROM economic_available_balances GROUP BY kind'),
-  db.prepare('SELECT COUNT(*) AS n FROM economic_transactions'),...(monitor?monitoringStatements(db,first,allHistory):[])]);
+  db.prepare('SELECT COUNT(*) AS n FROM economic_transactions'),...(monitor?[db.prepare(domainSnapshotSql),...monitoringStatements(db,first)]:[])]);
  const [w,snapshot,c,b,t,...domain]=result.slice(access.length);
  const control=c.results[0];
  const accounts=['PLATFORM_RESERVE','CLUB_TREASURY','USER_WALLET','ISSUANCE_CONTROL'].map(kind=>{
@@ -188,47 +188,72 @@ async function readEconomySummary(db:Database,access:readonly Statement[],first:
  if(first!==undefined&&first>Math.max(1,world.seasonNumber-1))throw new ApiError(422,'invalid_economy_query');
  return {world,checkpoint:await fingerprint(snapshot.results[0]),status:!control?'uninitialized':control.posting_enabled===1?'active':'frozen',
   policyVersion:control?.active_version??null,accounts,transactionCount:integer(t.results[0]?.n),
-  ...monitoringData(world,control,domain,first,allHistory)};
+  domainCheckpoint:monitor?await fingerprint(domain[0].results[0]):null,
+  ...monitoringData(world,control,monitor?domain.slice(1):[],first)};
 }
 export async function readAdminEconomyReconciliation(db:Database,access:readonly Statement[]){
  assertAccess(access);
- // Read-only existing core audit. A clean empty ledger is not a funded world.
- const report=await reconcileEconomy(db,access);
- const summary=await readEconomySummary(db,access,undefined,true);
- const {world}=summary;
- const base={status:summary.status==='uninitialized'?'uninitialized':'core_checked',report};
- // Historical rows report recorded completion, not a fresh proof. The existing
- // domain verifiers require the live payday/revision and cannot be replayed
- // against a later world without changing their safety contract.
+ const monitor=await monitoringSchema(db,access);
+ // Keep core totals, period evidence and both snapshot tokens in one batch.
+ // No second account aggregation or financial mutation is needed.
+ const result=await db.batch([...access,db.prepare(worldSql),db.prepare(snapshotSql),
+  db.prepare('SELECT active_version,posting_enabled FROM economic_control WHERE id=1'),
+  ...economyReconciliationStatements(db),...(monitor?[db.prepare(domainSnapshotSql),...monitoringStatements(db,undefined,true)]:[])]);
+ const [w,snapshot,c,...rest]=result.slice(access.length);
+ const world=parseWorldV1(w.results[0]),control=c.results[0];
+ const report=parseEconomyReconciliationRows(rest.slice(0,4));
+ const status=!control?'uninitialized':control.posting_enabled===1?'active':'frozen';
+ const checkpoint=await fingerprint(snapshot.results[0]);
+ const domainCheckpoint=monitor?await fingerprint(rest[4].results[0]):null;
+ const summary=monitoringData(world,control,monitor?rest.slice(5):[],undefined,true);
+ const base={status:status==='uninitialized'?'uninitialized':'core_checked',report,checkpoint,domainCheckpoint};
+ // Historical rows report recorded completion, not a fresh proof.
  const mismatch=[...summary.rewards.rows,...summary.payroll.rows].some(r=>r.status==='mismatch');
- if(mismatch||summary.status!=='uninitialized'&&!report.ok)return {...base,domainStatus:'mismatch'};
- if(summary.genesis.status!=='funded'||summary.status!=='active')return {...base,domainStatus:'unavailable'};
+ if(mismatch||status!=='uninitialized'&&!report.ok)return {...base,domainStatus:'mismatch'};
+ if(summary.genesis.status!=='funded'||status!=='active')return {...base,domainStatus:'unavailable'};
  if(world.phase!=='active'||(world.day!==28&&world.day!==56)||world.seasonNumber<1||world.seasonNumber>1000000000)
   return {...base,domainStatus:'outside_payday'};
+ // Live domain verifiers perform additional reads; reject a mixed snapshot
+ // after those reads rather than describing concurrent progress as corruption.
+ const finish=async(domainStatus:string)=>{
+  const checked=await db.batch([...access,db.prepare(snapshotSql),db.prepare(domainSnapshotSql)]);
+  if(await fingerprint(checked.at(-2)!.results[0])!==checkpoint||await fingerprint(checked.at(-1)!.results[0])!==domainCheckpoint)
+   throw new ApiError(409,'stale_economy_snapshot');
+  return {...base,domainStatus};
+ };
  if(world.day===56){
   const archived=await db.batch([...access,db.prepare("SELECT 1 FROM admin_operations WHERE generation=? AND command='archive-season-v2' AND resulting_revision=?").bind(world.generation,world.revision)]);
-  if(archived.at(-1)!.results.length)return {...base,domainStatus:'outside_payday'};
+  if(archived.at(-1)!.results.length)return finish('outside_payday');
  }
  const reward=summary.rewards.rows.find(r=>r.season===world.seasonNumber&&r.day===world.day);
- if(reward?.status!=='recorded')return {...base,domainStatus:'settlement_pending'};
+ if(reward?.status!=='recorded')return finish('settlement_pending');
+ let domainStatus:string;
  try{
   const guards=await prepareRewardPayrollGuards(db,world,world.day,true);
   await db.batch([...access,...guards]);
   const payroll=await readPayrollPaydayEvidence(db,world,[...access,...guards]);
-  return {...base,domainStatus:payroll.status==='complete'?'domain_verified':'settlement_pending'};
+  domainStatus=payroll.status==='complete'?'domain_verified':'settlement_pending';
  }catch(error){
-  // No automatic freeze or settlement, even on discrepancy. Permission and
-  // storage errors remain errors rather than being presented as a clean audit.
-  if(error instanceof ApiError&&error.status===409){
-   await db.batch([...access,db.prepare(worldSql)]);
-   return {...base,domainStatus:'mismatch'};
-  }
-  throw error;
+  if(!(error instanceof ApiError)||error.status!==409)throw error;
+  domainStatus='mismatch';
  }
+ return finish(domainStatus);
 }
 
 const clubCatalogue=clubs.map(c=>({clubKey:c.countryId+'-'+c.clubId,name:c.primaryName})).sort((a,b)=>a.clubKey.localeCompare(b.clubKey,'en',{numeric:true}));
 const snapshotSql="SELECT (SELECT generation FROM world_state WHERE id=1) AS generation,(SELECT revision FROM world_state WHERE id=1) AS revision,(SELECT COUNT(*) FROM economic_accounts) AS accounts,(SELECT COUNT(*) FROM economic_transactions) AS transactions,(SELECT COUNT(*) FROM economic_holds) AS holds,(SELECT COUNT(*) FROM economic_hold_releases) AS releases,(SELECT active_version FROM economic_control WHERE id=1) AS policy,(SELECT posting_enabled FROM economic_control WHERE id=1) AS posting";
+// Payroll rows and milestones are append-only; reward event changes also
+// have canonical world revision guards. Keep this separate from the ledger
+// token so older schemas remain explicitly unavailable, not fabricated.
+const domainSnapshotSql=`SELECT
+ (SELECT COUNT(*) FROM payroll_runs) AS runs,
+ (SELECT COUNT(*) FROM payroll_claims) AS claims,
+ (SELECT COUNT(*) FROM payroll_allocations) AS allocations,
+ (SELECT COUNT(*) FROM payroll_run_milestones) AS milestones,
+ (SELECT COUNT(*) FROM payroll_payment_receipts) AS receipts,
+ (SELECT COUNT(*) FROM season_admin_events WHERE kind='settle-rewards') AS events,
+ (SELECT COUNT(*) FROM season_admin_events WHERE kind='settle-rewards' AND status='completed') AS completed,
+ (SELECT COUNT(*) FROM admin_operations WHERE command='archive-season-v2') AS archives`;
 const fingerprint=async(row:unknown)=>{
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(row)));
  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');

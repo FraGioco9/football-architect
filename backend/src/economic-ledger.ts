@@ -221,14 +221,22 @@ export function economicReconciliationGuard(db:Database,when?:{condition:string;
  const valid="("+invalidJournal+")=0 AND ("+invalidBalances.replace('economic_available_balances','audit_available')+")=0 AND ("+invalidHolds.replace('economic_open_holds','audit_holds')+")=0 AND EXISTS(SELECT 1 FROM ("+totals.replace('economic_balances','audit_balances')+") WHERE stock=issued AND stock BETWEEN 0 AND "+CC_LIMIT+")";
  return economicAssert(db,snapshot+"SELECT 1 WHERE "+(when?"NOT ("+when.condition+") OR ":"")+"("+valid+")",when?.values??[]);
 }
-export async function reconcileEconomy(db:Database,access:readonly Statement[]){
- requireAccess({access});
- const result=await db.batch([...access,db.prepare(invalidJournal),db.prepare(invalidBalances),db.prepare(invalidHolds),db.prepare(totals)]);
- const [j,b,h,t]=result.slice(-4).map(r=>r.results[0]);
+/** Compose the same read-only core audit with an authorized snapshot batch. */
+export function economyReconciliationStatements(db:Database):Statement[]{
+ return [db.prepare(invalidJournal),db.prepare(invalidBalances),db.prepare(invalidHolds),db.prepare(totals)];
+}
+export function parseEconomyReconciliationRows(result:Awaited<ReturnType<Database['batch']>>){
+ if(result.length!==4)throw new ApiError(503,'admin_inspection_unavailable');
+ const [j,b,h,t]=result.map(r=>r.results[0]);
  const invalidTransactions=Number(j?.n),invalidBalancesCount=Number(b?.n),invalidHoldsCount=Number(h?.n);
  const stock=Number(t?.stock),issued=Number(t?.issued);
  return {ok:invalidTransactions===0&&invalidBalancesCount===0&&invalidHoldsCount===0&&bounded(stock,0,CC_LIMIT)&&bounded(issued,0,CC_LIMIT)&&stock===issued,
  invalidTransactions,invalidBalances:invalidBalancesCount,invalidHolds:invalidHoldsCount,stockBaseCc:String(stock),netIssuedBaseCc:String(issued),accountCount:Number(t?.account_count)};
+}
+export async function reconcileEconomy(db:Database,access:readonly Statement[]){
+ requireAccess({access});
+ const result=await db.batch([...access,...economyReconciliationStatements(db)]);
+ return parseEconomyReconciliationRows(result.slice(access.length));
 }
 /** Fail-closed posting switch; audit and recovery require a separately authorized
  * workflow. Never automatically re-enable posting after a discrepancy.
