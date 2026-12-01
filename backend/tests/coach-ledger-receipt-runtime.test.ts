@@ -5,6 +5,8 @@
 import {expect,it} from 'vitest';
 import {env} from 'cloudflare:workers';
 import type {Database} from '../src/database.ts';
+import {applyD1Migrations} from 'cloudflare:test';
+import {economicAssert,postEconomicOperation,reserveEconomicFunds,reconcileEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
 it('requires the exact deferred journal receipt pair at D1 batch commit',async()=>{
  const db=(env as any).DB as Database;
@@ -54,3 +56,70 @@ it('requires the exact deferred journal receipt pair at D1 batch commit',async()
  await expect(q("UPDATE coach_probe_obligations SET receipt_id='fake'").run()).rejects.toThrow();
  expect(await snapshot()).toEqual(committed);
 });
+
+it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()=>{
+ const binding=env as any,db=binding.DB as Database;
+ await applyD1Migrations(db,binding.TEST_MIGRATIONS);
+ const statements=binding.COACH_GRAPH_PROBE_SQL as string[];
+ expect(statements).toHaveLength(167);
+ expect(statements[0].trim()).toBe('PRAGMA defer_foreign_keys=ON;');
+ const q=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args);
+ const now=1000,version='coach-graph-d1-fixture';
+ const guards={access:[economicAssert(db,'SELECT 1')]};
+ for(const [id,kind,owner] of [['issuance','ISSUANCE_CONTROL','platform'],['reserve','PLATFORM_RESERVE','platform'],
+  ['club:IT-1','CLUB_TREASURY','IT-1'],['club:IT-2','CLUB_TREASURY','IT-2']])
+  await q('INSERT INTO economic_accounts VALUES(?,?,?,?)',id,kind,owner,now).run();
+ await q('INSERT INTO economic_policy_versions VALUES(?,?,?,?,?,?,?)',version,now,'fixture',100,200,JSON.stringify({'IT-1':20}),'{}').run();
+ await q('INSERT INTO economic_control VALUES(1,?,1)',version).run();
+ const post=(key:string,purpose:LedgerIntent['purpose'],from:string,to:string,amountCc:number,extra:Partial<LedgerIntent>={})=>
+  postEconomicOperation(db,{businessKey:key,requestKey:key,purpose,actorKind:'system',actorId:'fixture',
+   configVersion:version,sourceId:key,lines:[{accountId:from,amountCc:-amountCc},{accountId:to,amountCc}],...extra},guards,now);
+ await post('genesis','GENESIS_RESERVE','issuance','reserve',100);
+ await post('opening','CLUB_OPENING','reserve','club:IT-1',20,{sourceId:'IT-1'});
+ const old=await post('capital','CAPITAL_PURCHASE','reserve','club:IT-1',1);
+ await post('reverse','REVERSAL','club:IT-1','reserve',1,{reversalOf:old.id});
+ await reserveEconomicFunds(db,{id:'hold',accountId:'club:IT-1',purpose:'COMMITMENT',sourceId:'fixture',
+  configVersion:version,amountCc:5,actorId:'fixture'},guards,now);
+ const held=await post('held','SPORTING_TRANSFER','club:IT-1','club:IT-2',1,{holdId:'hold'});
+ expect((await q('SELECT transaction_id,amount_cc FROM economic_hold_releases WHERE transaction_id=?',held.id).all()).results)
+  .toEqual([{transaction_id:held.id,amount_cc:1}]);
+ const snapshot=async()=>Promise.all([
+  'SELECT * FROM economic_transactions ORDER BY id',
+  'SELECT * FROM economic_entries ORDER BY transaction_id,line_no',
+  'SELECT * FROM economic_holds ORDER BY id',
+  'SELECT * FROM economic_hold_releases ORDER BY id',
+  'SELECT * FROM payroll_payment_receipts ORDER BY transaction_id',
+  'SELECT * FROM club_coach_settlements ORDER BY id',
+  'SELECT * FROM economic_available_balances ORDER BY id'
+ ].map(async sql=>(await q(sql).all()).results));
+ const schema=async()=>(await q("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").all()).results;
+ const before=await snapshot(),schemaBefore=await schema();
+ const audit=await reconcileEconomy(db,guards.access);
+ expect(audit.ok).toBe(true);
+ // Intentional failure at the end proves the entire graph and its guards
+ // roll back as a unit. Do not split this operation into separate batches.
+ const prepared=()=>statements.map(sql=>db.prepare(sql));
+ await expect(db.batch([...prepared(),economicAssert(db,'SELECT 1 WHERE 0')])).rejects.toThrow();
+ expect(await snapshot()).toEqual(before);
+ expect(await schema()).toEqual(schemaBefore);
+ await db.batch(prepared());
+ expect(await snapshot()).toEqual(before);
+ expect(await reconcileEconomy(db,guards.access)).toEqual(audit);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+ const ddl=(await q("SELECT sql FROM sqlite_schema WHERE type='table' AND name='economic_transactions'").first<{sql:string}>())!.sql;
+ for(const purpose of ['COACH_PAYROLL','COACH_DISMISSAL','COACH_RESIGNATION'])expect(ddl).toContain(purpose);
+ // CHECK widened, routes still closed. Verify the raw SQL boundary, not
+ // merely rejection by the TypeScript allowlist.
+ for(const purpose of ['COACH_PAYROLL','COACH_DISMISSAL','COACH_RESIGNATION']){
+  const payload=JSON.stringify([{accountId:'club:IT-1',amountArc:-1},{accountId:'club:IT-2',amountArc:1}]);
+  await expect(q(`INSERT INTO economic_transactions
+   (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,occurred_at,lines_json)
+   VALUES(?,?,?,?,?,'system','fixture',?,?,?,?)`,'9'.repeat(36),'blocked','blocked','a'.repeat(64),purpose,version,'blocked',now,payload).run()).rejects.toThrow();
+ }
+ await expect(q('DELETE FROM economic_transactions WHERE id=?',old.id).run()).rejects.toThrow();
+ await expect(q('UPDATE economic_entries SET amount_cc=0 WHERE transaction_id=?',old.id).run()).rejects.toThrow();
+ expect(await snapshot()).toEqual(before);
+ const next=await post('after','CAPITAL_PURCHASE','reserve','club:IT-1',1);
+ await post('after-reverse','REVERSAL','club:IT-1','reserve',1,{reversalOf:next.id});
+ expect(await reconcileEconomy(db,guards.access)).toEqual(audit);
+},60_000);
