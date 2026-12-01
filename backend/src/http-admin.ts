@@ -19,6 +19,7 @@ import {completeConfirmationEvent} from './admin-calendar-confirm.ts';
 import {confirmSeasonZeroEntrants} from './season-zero-entrants.ts';
 import {advanceAdministrativeClockLineupV1 as advanceAdministrativeClock} from './admin-calendar-clock-lineup-v1.ts';
 import {readAdministrativeCalendar} from './admin-calendar-read.ts';
+import {readAdminMatches} from './admin-matches.ts';
 import {parseMonitoringQuery,readAdminMonitoring} from './admin-monitoring.ts';
 import {stageDomesticCalendar} from './admin-domestic-stage.ts';
 import {executeInternationalDraw} from './admin-international-draw.ts';
@@ -37,12 +38,13 @@ import {contractListArc2,contractQuoteArc2,splitContractQuoteDenomination} from 
 import {splitEconomyDenomination,economySummaryArc2,economyReconciliationArc2,economyClubsArc2,economyLedgerArc2} from './arc-economy-projection.ts';
 import {ARC_DENOMINATION,nullableBaseToArc} from '../../assets/arc-denomination.mjs';
 import {readClubLicenses,findLicenseAccounts,changeClubLicense} from './club-licenses.ts';
+import {sessionInboxCount} from './inbox.ts';
 import {readQualifiedSeasonReview,approveQualifiedSeasonSnapshot} from './qualified-season-authority.ts';
 import {prepareSeasonTwo,prepareQualifiedSeason} from './season-two-prepare-command.ts';
 import {approveSeasonTwoSnapshot} from './season-two-approval-command.ts';
 export interface AdminEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:string;PLAYER_TRUSTED_SOURCE?:string}
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
-const known=new Map([["/api/admin/audit","GET"],["/api/admin/monitoring","GET"],["/api/admin/inspection/access","GET"],["/api/admin/economy/clubs","GET"],["/api/admin/economy/ledger","GET"],["/api/admin/reset/options","GET"],["/api/admin/reset/preview","POST"],["/api/admin/economy/summary","GET"],["/api/admin/economy/reconciliation","GET"],['/api/admin/login','POST'],['/api/admin/session','GET'],['/api/admin/players','GET'],['/api/admin/players/preview','POST'],['/api/admin/players/draft','POST'],['/api/admin/players/commit','POST'],['/api/admin/contracts','GET'],['/api/admin/contracts/preview','POST'],['/api/admin/contracts/sign','POST'],['/api/admin/club-licenses','GET|POST'],['/api/admin/club-licenses/accounts','GET'],['/api/admin/world','GET'],['/api/admin/seasons/events','GET'],['/api/admin/seasons/season-zero/confirm','POST'],['/api/admin/seasons/archives','GET'],['/api/admin/seasons/history','GET'],['/api/admin/seasons/next-candidate','GET'],['/api/admin/seasons/next-approve','POST'],['/api/admin/seasons/next-prepare','POST'],['/api/admin/logout','POST'],['/api/admin/seasons/prepare','POST'],['/api/admin/seasons/calendar','POST'],['/api/admin/seasons/start','POST'],['/api/admin/seasons/advance','POST'],['/api/admin/seasons/events/reschedule','POST'],['/api/admin/seasons/events/initialize','POST'],['/api/admin/seasons/events/confirm','POST'],['/api/admin/seasons/events/start','POST'],['/api/admin/seasons/events/advance','POST'],['/api/admin/seasons/events/domestic-calendar','POST'],['/api/admin/seasons/events/international-draw','POST'],['/api/admin/seasons/events/international-calendar','POST'],['/api/admin/seasons/archive','POST'],['/api/admin/seasons/close','POST'],['/api/admin/world/reset','POST']]);
+const known=new Map([["/api/admin/audit","GET"],["/api/admin/matches","GET"],["/api/admin/monitoring","GET"],["/api/admin/inspection/access","GET"],["/api/admin/economy/clubs","GET"],["/api/admin/economy/ledger","GET"],["/api/admin/reset/options","GET"],["/api/admin/reset/preview","POST"],["/api/admin/economy/summary","GET"],["/api/admin/economy/reconciliation","GET"],['/api/admin/login','POST'],['/api/admin/session','GET'],['/api/admin/players','GET'],['/api/admin/players/preview','POST'],['/api/admin/players/draft','POST'],['/api/admin/players/commit','POST'],['/api/admin/contracts','GET'],['/api/admin/contracts/preview','POST'],['/api/admin/contracts/sign','POST'],['/api/admin/club-licenses','GET|POST'],['/api/admin/club-licenses/accounts','GET'],['/api/admin/world','GET'],['/api/admin/seasons/events','GET'],['/api/admin/seasons/season-zero/confirm','POST'],['/api/admin/seasons/archives','GET'],['/api/admin/seasons/history','GET'],['/api/admin/seasons/next-candidate','GET'],['/api/admin/seasons/next-approve','POST'],['/api/admin/seasons/next-prepare','POST'],['/api/admin/logout','POST'],['/api/admin/seasons/prepare','POST'],['/api/admin/seasons/calendar','POST'],['/api/admin/seasons/start','POST'],['/api/admin/seasons/advance','POST'],['/api/admin/seasons/events/reschedule','POST'],['/api/admin/seasons/events/initialize','POST'],['/api/admin/seasons/events/confirm','POST'],['/api/admin/seasons/events/start','POST'],['/api/admin/seasons/events/advance','POST'],['/api/admin/seasons/events/domestic-calendar','POST'],['/api/admin/seasons/events/international-draw','POST'],['/api/admin/seasons/events/international-calendar','POST'],['/api/admin/seasons/archive','POST'],['/api/admin/seasons/close','POST'],['/api/admin/world/reset','POST']]);
 export type DevOperatorHandler=(request:Request,db:Database,session:AdminSession,now:number)=>Promise<unknown>;
 export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevOperatorHandler):Promise<Response>{
  const path=new URL(request.url).pathname,method=known.get(path)??(devOperator&&path==='/api/admin/dev-operator'?'GET|POST':undefined);
@@ -71,8 +73,9 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    credentialVersion:legacy.credential_version,csrfDigest:player.csrfDigest,
    unified:{playerId:player.actor.id,sessionDigest:player.digest,csrfDigest:player.csrfDigest}};
   if(devOperator&&path==='/api/admin/dev-operator')return json(200,await devOperator(request,db,session,now));
-  if(path==='/api/admin/session')return json(200,{actor:player.actor,csrfToken:await playerCsrfFor(playerToken)});
+  if(path==='/api/admin/session')return json(200,{actor:player.actor,csrfToken:await playerCsrfFor(playerToken),inboxUnreadCount:await sessionInboxCount(db,player.actor.id)});
   if(path==='/api/admin/audit')return json(200,await readAdminAudit(db,{actorId:player.actor.id,legacyId,sessionDigest:player.digest,csrfDigest:player.csrfDigest,now},parseAuditQuery(new URL(request.url).searchParams)));
+  if(path==='/api/admin/matches')return json(200,await readAdminMatches(db,new URL(request.url).searchParams,{actorId:player.actor.id,legacyId,sessionDigest:player.digest,csrfDigest:player.csrfDigest,now}));
   if(path==='/api/admin/monitoring'){
    parseMonitoringQuery(new URL(request.url).searchParams);
    return json(200,await readAdminMonitoring(db,env.PLAYER_MODE));
@@ -150,7 +153,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
   }
   if(path==='/api/admin/club-licenses'&&request.method==='GET'){
    if(new URL(request.url).search)throw new ApiError(422,'invalid_club_license');
-   return json(200,await readClubLicenses(db));
+   return json(200,{...await readClubLicenses(db),inboxUnreadCount:await sessionInboxCount(db,player.actor.id)});
   }
   if(path==='/api/admin/club-licenses/accounts')
    return json(200,await findLicenseAccounts(db,new URL(request.url).search));

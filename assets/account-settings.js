@@ -120,6 +120,7 @@ const accountEntryKey='fa:player:account-entry:v1';
 let fromNavigation=false;
 try{fromNavigation=sessionStorage.getItem(accountEntryKey)==='1';sessionStorage.removeItem(accountEntryKey)}catch{/* storage disabled */}
 function redirectToLogin(preserveReturn=false){
+ window.faInboxNavigation?.invalidate();
  try{
   window.sessionStorage.removeItem('fa:admin:permissions:v1');
    window.sessionStorage.removeItem('fa:admin:nav-visible:v1');
@@ -136,6 +137,7 @@ async function init(){try{
  const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin(fromNavigation);return;}
  if(fromNavigation){try{sessionStorage.removeItem('football-architect:login-return')}catch{/* storage disabled */}}
  fromNavigation=false;
+ window.faInboxNavigation?.accept(value);
  csrf=value.csrfToken;
  document.getElementById('identity').textContent=value.actor.email;
  document.getElementById('security-email-value').textContent=value.actor.email;
