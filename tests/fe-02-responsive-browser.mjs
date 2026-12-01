@@ -100,7 +100,7 @@ try{
    assert.deepEqual({search:measured.search,account:measured.account},baseline,mode+' stable topbar');
    assert.equal(measured.order,true);assert.equal(measured.colors,/President|Coach/.test(mode));assert.equal(measured.sidebarColors,measured.colors);
    assert.equal(await page.locator('[data-dev-dropdown=navigation-team]').isVisible(),measured.colors);
-   assert.equal(await page.locator('[data-shell-context]').textContent(),measured.colors?'Subalpina Torino':'',mode+' club context only');
+   assert.equal(await page.locator('[data-shell-context]').textContent(),measured.colors?'Subalpina':'',mode+' club context only');
    assert.equal(await page.locator('[data-shell-context] a').count(),measured.colors?1:0);
    if(measured.colors)await verifyTopbarCrest(page,36,baselineHeight,12);
    const account=page.locator('#app-nav-profile');
@@ -117,6 +117,14 @@ try{
    }
   }
   await choose('President + Coach');
+  const clubName=page.locator('[data-shell-context] strong');
+  assert.equal(await page.locator('[data-shell-context] a').getAttribute('aria-label'),'Subalpina Torino');
+  for(const [width,label] of [[481,'Subalpina Torino'],[480,'Subalpina'],[390,'Subalpina']]){
+   await page.setViewportSize({width,height:844});
+   await page.waitForFunction(label=>document.querySelector('[data-shell-context] strong')?.textContent===label,label);
+   assert.equal(await clubName.textContent(),label);
+   assert.equal(await page.locator('[data-shell-context] a').getAttribute('aria-label'),'Subalpina Torino');
+  }
   const pick=async (id,value)=>{
    await page.locator('[data-dev-dropdown='+id+']').click();
    await page.locator('#fa-dev-'+id+'-options [data-value='+JSON.stringify(value)+']').click();
@@ -129,12 +137,12 @@ try{
   await pick('navigation-team','BR-1');
   const palette=await page.evaluate(()=>[...document.querySelectorAll('.fa-shell-topbar,.fa-shell-sidebar')].map(e=>[e.style.getPropertyValue('--club-primary'),e.style.getPropertyValue('--club-secondary'),getComputedStyle(e).backgroundImage]));
   for(const [primary,secondary,bg] of palette){assert.equal(primary,'#9B2E35');assert.equal(secondary,'#181818');assert.match(bg,/linear-gradient/)}
-  assert.equal(await page.locator('[data-shell-context] strong').textContent(),'EC Bixiga');
+  assert.equal(await page.locator('[data-shell-context] strong').textContent(),'Bixiga');
   assert.equal(await page.locator('[data-shell-item=roster]').getAttribute('href'),'/clubs/br/1/roster');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('.fa-dev-widget-button').click();
   assert.equal(await page.locator('[data-dev-control=navigation-team]').inputValue(),'BR-1');
-  assert.equal(await page.locator('[data-shell-context] strong').textContent(),'EC Bixiga');
+  assert.equal(await page.locator('[data-shell-context] strong').textContent(),'Bixiga');
   await pick('navigation-country','IT');await pick('navigation-team','IT-3');
   // Compare identical idle states, not the last clicked/hovered control against
   // an untouched language selector. The previous exact-head FE-02 failure
@@ -194,6 +202,7 @@ try{
   const baselineHeight=(await page.locator('.fa-shell-topbar').boundingBox()).height;
   await choose('President');
   await verifyTopbarCrest(page,42,baselineHeight,16);
+  assert.equal(await page.locator('[data-shell-context] strong').textContent(),'Subalpina Torino');
   assert.deepEqual(await page.locator('.fa-shell-search').boundingBox(),geometryBefore);
   assert.deepEqual(await page.locator('#app-nav-profile').boundingBox(),accountBefore);
   assert.equal(await distinct.isVisible(),true);

@@ -25,7 +25,7 @@
 .fa-shell-club a img{object-fit:contain}
 .fa-shell-club a strong{font-size:16px;line-height:1.2}
 @media(max-width:720px){.fa-shell-club a{--shell-club-crest-size:36px}.fa-shell-club a strong{font-size:13px}}
-@media(max-width:390px){.fa-shell-club a strong{font-size:12px}}
+@media(max-width:390px){.fa-shell-club a strong{font-size:12px;max-width:none}}
 .fa-shell-link[aria-disabled=true]{opacity:.55;cursor:default}
 .fa-shell-primary #app-nav-profile{width:auto}
 @media(max-width:720px){
