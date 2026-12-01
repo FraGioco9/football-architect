@@ -19,6 +19,7 @@ const rules=[
  ['dev-calendar-clock-review','(^|[^[:alnum:]_])(fa|fc)DevCalendarClockSnapshot',false],
  ['dev-world-clock-snapshot-review','(^|[^[:alnum:]_])(fa|fc)DevWorldClockSnapshot',false],
  ['dev-club-stats-provider-review','(^|[^[:alnum:]_])(fa|fc)Dev(Club(Fixtures|History)(Published|Snapshot)|StatsProvider)',false],
+ ['dev-widget-internal-style-review','(fa|fc)-dev-(panel-in|panel-out|number-wrap|number-spin|number-arrow|disclosure-chevron)',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

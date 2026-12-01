@@ -653,8 +653,8 @@ test("DEV-MATCHDAYS-TEXT: number input shares 0–33 validation, visibility and 
 
 test("DEV-MATCHDAYS-STYLE: numeric input occupies the former slider output position",()=>{
  assert.ok(widget.includes('row.append(input,numberWrap)'));
- assert.ok(widget.includes('const spin=element("span","fa-dev-number-spin")'));
- assert.ok(widget.includes('element("button","fa-dev-number-arrow")'));
+ assert.ok(widget.includes('const spin=element("span","fc-dev-number-spin")'));
+ assert.ok(widget.includes('element("button","fc-dev-number-arrow")'));
  assert.ok(widget.includes('number.dataset.devControl=control.id+"-number"'));
  const start=client.indexOf('registerDebugControls("general",['),end=client.indexOf('  widgetRoot=createDebugWidget',start);
  let controls;
@@ -664,13 +664,27 @@ test("DEV-MATCHDAYS-STYLE: numeric input occupies the former slider output posit
  assert.ok(!client.includes('id:"matchdays-number"'),"no separate numeric row");
  assert.ok(client.includes('input.dataset.previous=String(value)'));
  assert.ok(widget.includes("scrollbar-width:thin;scrollbar-color:var(--scroll-thumb"));
- assert.ok(widget.includes("@keyframes fa-dev-panel-in"));
+ assert.ok(widget.includes("@keyframes fc-dev-panel-in"));
  assert.ok(widget.includes("prefers-reduced-motion:reduce"));
  assert.ok(widget.includes("input[type=number]::-webkit-inner-spin-button"));
  for(const token of ["--surface","--border","--line","--fa-radius-control","--fa-radius-panel","--fa-control-height-regular","--fa-field-hover-bg","--fa-dropdown-shadow"])assert.ok(widget.includes("var("+token+")"),token);
  assert.ok(widget.includes(".fa-dev-widget-option[hidden]{display:none!important}"),"conditional rows stay hidden");
 });
 
+
+test("DEV-WIDGET-NAMESPACE: internal selectors and animations stay paired",()=>{
+ for(const name of ["number-wrap","number-spin","number-arrow","disclosure-chevron"]){
+  assert.ok(widget.includes(".fc-dev-"+name),"CSS selector "+name);
+  assert.ok(widget.includes('"fc-dev-'+name+'"'),"DOM class "+name);
+ }
+ for(const name of ["panel-in","panel-out"]){
+  assert.ok(widget.includes("@keyframes fc-dev-"+name+"{"),"keyframes "+name);
+  assert.ok(widget.includes("animation:fc-dev-"+name+" "),"animation reference "+name);
+ }
+ assert.doesNotMatch(widget,/\bfa-dev-(?:panel-in|panel-out|number-wrap|number-spin|number-arrow|disclosure-chevron)\b/);
+ assert.ok(widget.includes("@media(prefers-reduced-motion:reduce){.fa-dev-widget-panel,.fc-dev-disclosure-chevron"));
+ assert.ok(widget.includes(".fc-dev-number-wrap{flex-basis:72px;width:72px;min-width:72px}"));
+});
 
 test("STANDINGS-UX-01C: localized recent-form controls remain accessible and DEV-only",()=>{
  const client=read("tools/dev-standings-preview-client.mjs").toString();

@@ -45,17 +45,17 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
 .fa-dev-widget-button.dismiss-focus:focus{outline:none}
 .fa-dev-widget-panel{position:fixed;z-index:2147482998;box-sizing:border-box;width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);padding:16px;border:1px solid var(--border);border-radius:var(--fa-radius-panel);background:var(--surface);color:var(--text);box-shadow:var(--fa-dropdown-shadow);font:inherit;font-size:var(--fa-text-control);line-height:1.45;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
 .fa-dev-widget-panel[hidden],.fa-dev-widget-option[hidden]{display:none!important}
-.fa-dev-widget-panel:not([hidden]){animation:fa-dev-panel-in .18s ease both}
-@keyframes fa-dev-panel-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes fa-dev-panel-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(6px) scale(.99)}}
-.fa-dev-widget-panel.is-closing{animation:fa-dev-panel-out .14s ease both}
+.fa-dev-widget-panel:not([hidden]){animation:fc-dev-panel-in .18s ease both}
+@keyframes fc-dev-panel-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes fc-dev-panel-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(6px) scale(.99)}}
+.fa-dev-widget-panel.is-closing{animation:fc-dev-panel-out .14s ease both}
 .fa-dev-widget-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin-bottom:8px}
 .fa-dev-widget-title{margin:0;font-size:var(--fa-text-panel-heading);font-weight:700;line-height:1.25}
 .fa-dev-widget-section{border-top:1px solid var(--line);padding-top:8px}
 .fa-dev-widget-section summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-size:var(--fa-text-control);font-weight:650;min-height:36px;list-style:none}
 .fa-dev-widget-section summary::-webkit-details-marker{display:none}
-.fa-dev-disclosure-chevron{order:1;flex:none;color:var(--muted);transition:transform 120ms ease}
-.fa-dev-widget-section[open]>summary .fa-dev-disclosure-chevron{transform:rotate(180deg)}
+.fc-dev-disclosure-chevron{order:1;flex:none;color:var(--muted);transition:transform 120ms ease}
+.fa-dev-widget-section[open]>summary .fc-dev-disclosure-chevron{transform:rotate(180deg)}
 .fa-dev-widget-option{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:44px;padding:8px 0;border-top:1px solid var(--line)}
 .fa-dev-widget-option>span:first-child{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .fa-dev-widget-option[data-disabled=true]{opacity:.5}
@@ -79,19 +79,19 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
 .fa-dev-widget-reset:hover:not(:disabled){background:var(--fa-field-hover-bg);border-color:var(--fa-field-hover-border)}
 .fa-dev-widget-option :is(input,select):disabled,.fa-dev-widget-reset:disabled{opacity:.6;cursor:not-allowed}
 .fa-dev-widget-panel :is(input,select,button,summary):focus-visible,.fa-dev-widget-button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.fa-dev-number-wrap{position:relative;display:flex;flex:0 0 76px;width:76px;min-width:76px;height:var(--fa-control-height-regular);align-items:stretch;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);overflow:hidden;transition:var(--fa-field-transition)}
-.fa-dev-number-wrap:focus-within{border-color:var(--fa-field-focus-border)}
-.fa-dev-number-wrap input[type=number]{flex:1 1 auto;width:0;min-width:0;max-width:none;height:100%;padding:4px 2px 4px 6px;border:0;border-radius:0;background:transparent;color:var(--text);font:inherit;font-weight:650;outline:none}
-.fa-dev-number-wrap input[type=number]:focus{outline:none;box-shadow:none}
-.fa-dev-number-spin{display:flex;flex:0 0 22px;min-width:22px;flex-direction:column;border-left:1px solid var(--line);padding:2px;gap:1px;background:var(--surface)}
-.fa-dev-number-arrow{display:flex;align-items:center;justify-content:center;flex:1 1 50%;min-height:0;width:100%;padding:0;border:0;border-radius:4px;background:transparent;color:var(--muted);cursor:pointer;touch-action:manipulation}
-.fa-dev-number-arrow svg{display:block;flex:none;width:12px;height:12px}
-.fa-dev-number-arrow:hover{background:var(--fa-field-hover-bg);color:var(--text)}
-.fa-dev-number-arrow:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}
+.fc-dev-number-wrap{position:relative;display:flex;flex:0 0 76px;width:76px;min-width:76px;height:var(--fa-control-height-regular);align-items:stretch;border:1px solid var(--border);border-radius:var(--fa-radius-control);background:var(--surface);overflow:hidden;transition:var(--fa-field-transition)}
+.fc-dev-number-wrap:focus-within{border-color:var(--fa-field-focus-border)}
+.fc-dev-number-wrap input[type=number]{flex:1 1 auto;width:0;min-width:0;max-width:none;height:100%;padding:4px 2px 4px 6px;border:0;border-radius:0;background:transparent;color:var(--text);font:inherit;font-weight:650;outline:none}
+.fc-dev-number-wrap input[type=number]:focus{outline:none;box-shadow:none}
+.fc-dev-number-spin{display:flex;flex:0 0 22px;min-width:22px;flex-direction:column;border-left:1px solid var(--line);padding:2px;gap:1px;background:var(--surface)}
+.fc-dev-number-arrow{display:flex;align-items:center;justify-content:center;flex:1 1 50%;min-height:0;width:100%;padding:0;border:0;border-radius:4px;background:transparent;color:var(--muted);cursor:pointer;touch-action:manipulation}
+.fc-dev-number-arrow svg{display:block;flex:none;width:12px;height:12px}
+.fc-dev-number-arrow:hover{background:var(--fa-field-hover-bg);color:var(--text)}
+.fc-dev-number-arrow:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}
 .fa-dev-widget-backdrop{display:none;position:fixed;inset:0;z-index:2147482997;background:#0007}
 html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:light}
-@media(max-width:600px){.fa-dev-widget-panel{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0;width:100%;max-width:100%;max-height:85dvh!important;border-radius:var(--fa-radius-panel) var(--fa-radius-panel) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.fa-dev-widget-backdrop:not([hidden]){display:block}.fa-dev-number-wrap{flex-basis:72px;width:72px;min-width:72px}}
-@media(prefers-reduced-motion:reduce){.fa-dev-widget-panel,.fa-dev-disclosure-chevron,.fa-dev-widget-option input{animation:none!important;transition:none!important}}
+@media(max-width:600px){.fa-dev-widget-panel{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0;width:100%;max-width:100%;max-height:85dvh!important;border-radius:var(--fa-radius-panel) var(--fa-radius-panel) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.fa-dev-widget-backdrop:not([hidden]){display:block}.fc-dev-number-wrap{flex-basis:72px;width:72px;min-width:72px}}
+@media(prefers-reduced-motion:reduce){.fa-dev-widget-panel,.fc-dev-disclosure-chevron,.fa-dev-widget-option input{animation:none!important;transition:none!important}}
 `;
  const root=element("div","fa-dev-widget");
  const button=element("button","fa-dev-widget-button");
@@ -110,7 +110,7 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
  const dropdowns=new Map();let openDropdown=null;
  for(const [id,label] of [["general","All settings"]]){
   const details=element("details","fa-dev-widget-section");details.dataset.section=id;
-  const summary=element("summary");summary.innerHTML='<svg class="fa-dev-disclosure-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';summary.append(document.createTextNode(label));details.append(summary);details.open=true;
+  const summary=element("summary");summary.innerHTML='<svg class="fc-dev-disclosure-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';summary.append(document.createTextNode(label));details.append(summary);details.open=true;
   try{const saved=readDebugWidgetState(sessionStorage,SECTIONS_KEY,validSections)||{};if(typeof saved[id]==="boolean")details.open=saved[id]}catch{}
   details.addEventListener("toggle",()=>{try{const saved=readDebugWidgetState(sessionStorage,SECTIONS_KEY,validSections)||{};saved[id]=details.open;writeDebugWidgetState(sessionStorage,SECTIONS_KEY,saved)}catch{}});
   sections.set(id,details);
@@ -136,14 +136,14 @@ html[data-theme="light"] .fa-dev-widget-option input[type=number]{color-scheme:l
    row.append(element("span","",control.label));
    const input=element("input");input.type="range";input.min=String(control.min??0);input.max=String(control.max??100);input.step=String(control.step??1);
    input.value=String(typeof control.value==="function"?control.value():control.value??input.min);input.dataset.devControl=control.id;input.dataset.previous=input.value;input.setAttribute("aria-label",control.label);
-   const numberWrap=element("div","fa-dev-number-wrap");
+   const numberWrap=element("div","fc-dev-number-wrap");
    const number=element("input");number.type="number";number.min=input.min;number.max=input.max;number.step=input.step;
    number.inputMode="numeric";number.value=input.value;number.dataset.devControl=control.id+"-number";number.dataset.previous=number.value;
    number.id="fa-dev-"+control.id+"-number";number.setAttribute("aria-label",control.label+" value");
    numberWrap.append(number);
-   const spin=element("span","fa-dev-number-spin");
+   const spin=element("span","fc-dev-number-spin");
    for(const [direction,label] of [[1,"Increase "+control.label.toLowerCase()],[-1,"Decrease "+control.label.toLowerCase()]]){
-    const arrow=element("button","fa-dev-number-arrow");arrow.type="button";arrow.dataset.step=String(direction);arrow.setAttribute("aria-label",label);
+    const arrow=element("button","fc-dev-number-arrow");arrow.type="button";arrow.dataset.step=String(direction);arrow.setAttribute("aria-label",label);
     arrow.innerHTML='<svg class="site-chevron'+(direction===1?' site-chevron-up':'')+'" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     arrow.addEventListener("pointerdown",event=>{event.preventDefault();event.stopPropagation()});
     arrow.addEventListener("click",event=>{
