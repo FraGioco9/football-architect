@@ -58,17 +58,18 @@ test('#527 public mobile Player Detail text is centered against the portrait wit
 });
 
 test('#502 both generated detail shells match canonical renderer and reserve first-paint fields',()=>{
- {const script=read('assets/player-detail.js'),style=read('assets/player-detail.css');
-  assert.ok(script.includes("'football-architect:player-views-scroll:'+location.pathname"),'per-player scroll storage');
-  assert.ok(script.includes('viewBar.scrollLeft=n'),'restore player horizontal View scroll');
-  assert.ok(script.includes("sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))"),'persist manual View scroll');
-  assert.ok(script.includes("window.addEventListener('pagehide',saveViewScroll)"),'save final scroll before refresh');
+ {const script=read('assets/player-detail.js'),style=read('assets/player-detail.css'),bootstrap=read('tools/render-player-detail.mjs');
+  assert.ok(bootstrap.includes("'football-architect:player-views-scroll:'+location.pathname"),'per-player scroll storage');
+  assert.ok(bootstrap.includes('viewBar.scrollLeft=n'),'restore player horizontal View scroll');
+  assert.ok(bootstrap.includes("sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))"),'persist manual View scroll');
+  assert.ok(bootstrap.includes("window.addEventListener('pagehide',saveViewScroll)"),'save final scroll before refresh');
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-season-row{padding-top:0}'));
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-loading .app-player-stats-skeleton-label{min-height:34px}'));
   assert.doesNotMatch(script,/localStorage|innerHTML/);
-  assert.match(script,/const viewScrollKey=preview\?null:'football-architect:player-views-scroll:'\+location\.pathname;/);
-  assert.match(script,/try\{const raw=sessionStorage\.getItem\(viewScrollKey\)/);
-  assert.match(script,/sessionStorage\.setItem\(viewScrollKey,String\(viewBar\.scrollLeft\)\)/);
+  assert.match(bootstrap,/const viewScrollKey=preview\?null:'football-architect:player-views-scroll:'\+location\.pathname;/);
+  assert.match(bootstrap,/try\{const raw=sessionStorage\.getItem\(viewScrollKey\)/);
+  assert.doesNotMatch(script,/restoreViewScroll|viewScrollKey|saveViewScroll/);
+  assert.match(bootstrap,/sessionStorage\.setItem\(viewScrollKey,String\(viewBar\.scrollLeft\)\)/);
  }
 
  for(const [src,output,mode] of [
@@ -1006,8 +1007,9 @@ test('Player detail first paint selects only the URL tab before deferred scripts
     setAttribute(key,value){assert.equal(key,'aria-selected');this.selected=value;}
    }));
    for(const tab of tabs)tab.classList.owner=tab;
-   const document={documentElement:{dataset:{}},currentScript:{previousElementSibling:{querySelectorAll(selector){assert.equal(selector,'[data-detail-view]');return tabs;}}}};
-   const context={document,URLSearchParams,location:{search:requested?'?view='+requested:''}};
+   const viewBar={dataset:{},scrollWidth:0,clientWidth:0,scrollLeft:0,addEventListener(){},querySelectorAll(selector){assert.equal(selector,'[data-detail-view]');return tabs;}};
+   const document={documentElement:{dataset:{}},currentScript:{previousElementSibling:viewBar}};
+   const context={document,URLSearchParams,location:{search:requested?'?view='+requested:'',pathname:'/players/12'},sessionStorage:{getItem:()=>null},window:{addEventListener(){}}};
    runInNewContext(head[1],context);runInNewContext(nav[1],context);
    const expected=allowed.includes(requested)?requested:'overview';
    assert.equal(document.documentElement.dataset.playerDetailView,expected);
@@ -1072,4 +1074,32 @@ test('#839 validates flat public contract and independent representation',()=>{
  assert.equal(valid({...base,contract:{...contract,salaryPerSeasonArc:-1}}),false);
  assert.equal(valid({...base,contract,player:{id:43}}),false);
  assert.equal(valid({...base,contract:{...contract,status:'free_agent'}}),false);
+});
+
+test('Player detail restores saved tab scroll and fades at parser time, without overwriting on Safari startup reset',()=>{
+ const html=read('players/_shared/index.html');
+ const bootstrap=html.match(/<\/nav><script data-player-detail-tabs-first-paint>([^<]+)<\/script>/)?.[1];
+ assert.ok(bootstrap);
+ const events={},frames=[],writes=[];
+ const viewBar={dataset:{},scrollWidth:640,clientWidth:320,scrollLeft:0,querySelectorAll:()=>[],addEventListener:(name,fn)=>{events[name]=fn}};
+ const context={document:{documentElement:{dataset:{playerDetailView:'history'}},currentScript:{previousElementSibling:viewBar}},location:{pathname:'/players/12'},window:{addEventListener:(name,fn)=>{events[name]=fn}},sessionStorage:{getItem(key){assert.equal(key,'football-architect:player-views-scroll:/players/12');return '200';},setItem:(key,value)=>writes.push(value)},requestAnimationFrame:fn=>frames.push(fn)};
+ runInNewContext(bootstrap,context);
+ assert.equal(viewBar.scrollLeft,200,'restored before deferred script');
+ assert.deepEqual(viewBar.dataset,{canScrollLeft:'true',canScrollRight:'true'});
+ viewBar.scrollLeft=0;events.scroll();assert.equal(viewBar.scrollLeft,200);assert.deepEqual(writes,[]);
+ frames.shift()();events.pageshow({persisted:false});
+ viewBar.scrollLeft=0;frames.shift()();assert.equal(viewBar.scrollLeft,200);
+ viewBar.scrollLeft=260;events.scroll();assert.deepEqual(writes,['260']);
+ events.pagehide();assert.deepEqual(writes,['260','260']);
+ viewBar.scrollLeft=120;events.pageshow({persisted:true});assert.equal(viewBar.scrollLeft,120,'BFCache retains current offset');
+});
+test('Player detail early touch or keyboard input releases restoration guard and no-overflow clamps saved offset',()=>{
+ const bootstrap=read('players/_shared/index.html').match(/<\/nav><script data-player-detail-tabs-first-paint>([^<]+)<\/script>/)[1];
+ for(const scenario of ['touchstart','keydown','fit']){
+  const events={},frames=[],writes=[],viewBar={dataset:{},scrollWidth:scenario==='fit'?320:640,clientWidth:320,scrollLeft:0,querySelectorAll:()=>[],addEventListener:(name,fn)=>{events[name]=fn}};
+  runInNewContext(bootstrap,{document:{documentElement:{dataset:{}},currentScript:{previousElementSibling:viewBar}},location:{pathname:'/players/12'},window:{addEventListener:(name,fn)=>{events[name]=fn}},sessionStorage:{getItem:()=> '200',setItem:(k,v)=>writes.push(v)},requestAnimationFrame:fn=>frames.push(fn)});
+  if(scenario==='fit'){assert.equal(viewBar.scrollLeft,0);assert.deepEqual(viewBar.dataset,{canScrollLeft:'false',canScrollRight:'false'});continue;}
+  events[scenario]();viewBar.scrollLeft=100;events.scroll();frames.shift()();events.pageshow({persisted:false});
+  assert.equal(viewBar.scrollLeft,100);assert.deepEqual(writes,['100']);
+ }
 });

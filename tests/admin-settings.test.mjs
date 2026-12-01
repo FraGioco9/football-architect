@@ -620,3 +620,39 @@ test('revoked post-write events authority clears Admin permissions and data',asy
  assert.equal(c.state().message,'signedOut');
  assert.deepEqual(paths,['/api/admin/seasons/prepare','/api/admin/seasons/events']);
 });
+
+test('future season commands require exact target and current authority',()=>{
+ const closed={...world,seasonNumber:49,day:56,phase:'closed',revision:99};
+ const hash='a'.repeat(64);
+ const ev={worldGeneration:closed.generation,worldRevision:closed.revision,mode:'sporting',closure:{archived:true,days:56,ties:54},rows:[{id:'season:close',status:'completed',day:56,order:8001},{id:'season:next-prepare',status:'scheduled',day:56,order:8002}]};
+ const proposal={worldGeneration:closed.generation,worldRevision:closed.revision,snapshot:{snapshotHash:hash},approval:{snapshotHash:hash},activation:{targetSeason:50,ready:true}};
+ assert.equal(canRunCommand('nextPrepare',closed,ev,proposal),true);
+ assert.equal(canRunCommand('nextPrepare',closed,ev,{...proposal,activation:{targetSeason:51,ready:true}}),false);
+ assert.equal(canRunCommand('nextPrepare',closed,ev,{...proposal,activation:{targetSeason:50,ready:false}}),false);
+ assert.equal(canRunCommand('nextPrepare',closed,ev,{...proposal,worldRevision:98}),false);
+ const preparing={...closed,seasonNumber:50,day:0,phase:'preparing'};
+ assert.equal(canRunCommand('initialize',preparing,{...ev,mode:'legacy',calendarReady:false,rows:[]}),true);
+});
+
+test('future next-prepare accepts only the exact successor receipt',async()=>{
+ for(const returnedSeason of [50,51]){
+  const hash='a'.repeat(64),closed={...world,seasonNumber:49,day:56,phase:'closed',revision:90};
+  let current=closed,writes=0;
+  const c=createAdminController(async(path,options)=>{
+   if(path.endsWith('/session'))return session;
+   if(path.endsWith('/world'))return {world:current};
+   if(path.endsWith('/events'))return {world:current,mode:current.phase==='closed'?'sporting':'legacy',calendarReady:current.phase==='closed',closure:{archived:true,days:56,ties:54},events:current.phase==='closed'?[{id:'season:close',status:'completed',day:56,order:8001},{id:'season:next-prepare',status:'scheduled',day:56,order:8002}]:[]};
+   if(path.endsWith('/next-candidate'))return {world:closed,activation:{targetSeason:50,ready:true},approval:{snapshotHash:hash},snapshot:{season:50,snapshotHash:hash,status:'awaiting-season-snapshot-approval',readyForActivation:false},candidate:{season:50,status:'provisional-results-derived',bindings:[]},review:{sourceSeason:49,targetSeason:50,status:'requires-owner-approval',readyForActivation:false,blockingReasons:[]},holderReview:[]};
+   if(path.endsWith('/next-prepare')){
+    writes++;assert.deepEqual(options.body,{expectedGeneration:closed.generation,expectedRevision:closed.revision});
+    current={...closed,seasonNumber:returnedSeason,day:0,phase:'preparing',revision:91};
+    return {world:current};
+   }
+   throw Error(path);
+  },()=>{});
+  await c.refresh();await c.command('nextPrepare');
+  assert.equal(writes,1);
+  assert.equal(c.state().world.seasonNumber,returnedSeason===50?50:49);
+  assert.equal(c.state().operation,returnedSeason===50?'completed':'blocked');
+ }
+});

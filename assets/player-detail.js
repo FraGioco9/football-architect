@@ -55,38 +55,14 @@
  let historyController=null,historyControllerPromise=null;
  let matchesController=null,matchesControllerPromise=null;
  let statsController=null,statsControllerPromise=null;
- // Safari does not consistently restore nested horizontal scroll on refresh.
- // Use the player path rather than ?view= so a view change shares its position.
- const viewScrollKey=preview?null:'football-architect:player-views-scroll:'+location.pathname;
- const restoreViewScroll=()=>{
-  if(!viewBar||!viewScrollKey)return null;
-  try{const raw=sessionStorage.getItem(viewScrollKey),n=Number(raw);
-   if(raw!==null&&Number.isFinite(n)&&n>=0){viewBar.scrollLeft=n;return n}
-  }catch{}
-  return null;
- };
- const saveViewScroll=()=>{
-  if(!viewBar||!viewScrollKey)return;
-  try{sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))}catch{}
- };
- // Keep the startup snapshot until pageshow: a browser-native nested-scroll
- // reset can otherwise emit a scroll event and overwrite the saved offset.
- const initialViewScroll=restoreViewScroll();
- let viewScrollReady=false;
+ // The parser-time tab bootstrap owns scroll restoration and persistence.
+ // Recompute edges after localized labels and view state are updated.
  const syncViewEdges=()=>{
   if(!viewBar)return;
   const max=Math.max(0,viewBar.scrollWidth-viewBar.clientWidth);
   viewBar.dataset.canScrollLeft=String(max>1&&viewBar.scrollLeft>1);
-  viewBar.dataset.canScrollRight=String(max>1&&viewBar.scrollLeft<max-1);
+  viewBar.dataset.canScrollRight=String(max>1&&max-viewBar.scrollLeft>1);
  };
- viewBar?.addEventListener('scroll',()=>{syncViewEdges();if(viewScrollReady)saveViewScroll()},{passive:true});
- window.addEventListener('resize',syncViewEdges,{passive:true});
- window.addEventListener('pagehide',saveViewScroll);
- window.addEventListener('pageshow',event=>{
-  if(!event.persisted&&initialViewScroll!==null&&viewBar)viewBar.scrollLeft=initialViewScroll;
-  viewScrollReady=true;
-  syncViewEdges();
- });
  const groups=Object.freeze({technical:['passing','technique','dribbling','shooting','crossing','tackling','marking','heading'],mental:['vision','positioning','decisions','composure'],physical:['speed','strength','stamina','agility'],goalkeeping:['gk_reflexes','gk_handling','gk_positioning','gk_aerial']});
  const attrKeys=['speed','strength','stamina','agility','passing','technique','dribbling','shooting','crossing','tackling','marking','heading','vision','positioning','decisions','composure','gk_reflexes','gk_handling','gk_positioning','gk_aerial'];
  const attrLabels={
@@ -509,7 +485,14 @@
   });
  }
  function ensurePlayerHistory(){
-  if(preview||!historyHost||!id||!player||state!=='ready')return;
+  if(preview||!historyHost||state==='loading')return;
+  if(!id||!player||state!=='ready'){
+   // The detail heading/status already explains the identity failure.
+   historyHost.querySelector('[data-player-contract-rows]').replaceChildren();
+   historyHost.querySelector('[data-player-contract-note]').hidden=true;
+   historyHost.setAttribute('aria-busy','false');
+   return;
+  }
   if(historyController){historyController.render();void historyController.load();return;}
   if(historyControllerPromise)return;
   historyControllerPromise=import('/assets/player-history.mjs').then(async module=>{
