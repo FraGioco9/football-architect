@@ -711,6 +711,16 @@ try{
    assert.equal(permissionReads,1,'Inbox reuses destination session, not a second permission request');
    assert.equal(sessionReads,1);assert.equal(listReads,1);
    assert.equal(await page.locator('#inbox-page-number').textContent(),'1');
+   const geometry=await page.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    const main=document.querySelector('#main-content'),pad=parseFloat(getComputedStyle(main).paddingBottom);
+    const panel=box('#inbox-layout'),pager=box('.inbox-pagination'),list=box('#inbox-list'),shell=box('.fa-shell-content-scroll');
+    return {panelHeight:panel.height,mainGap:Math.abs(box('#main-content').bottom-pad-panel.bottom),pagerGap:Math.abs(pager.bottom-panel.bottom),listHeight:list.height,shellBottom:shell.bottom,panelBottom:panel.bottom};
+   });
+   assert.ok(geometry.panelHeight>420,'Inbox fills remaining vertical space');
+   assert.ok(geometry.mainGap<2,'Panel ends at the shared main content padding');
+   assert.ok(geometry.pagerGap<=2,'Pager stays at bottom of panel');
+   assert.ok(geometry.listHeight>300&&geometry.panelBottom<=geometry.shellBottom,'List expands within the viewport');
    assert.equal(await page.locator('#inbox-status').isVisible(),false);
    assert.ok(await page.locator('#inbox-list .inbox-entry').evaluate(el=>el.getBoundingClientRect().height<=60),'Compact aligned message row');
    if(width>720){const left=await page.locator('.inbox-list-panel').boundingBox(),right=await page.locator('.inbox-detail-panel').boundingBox();assert.ok(Math.abs(left.y-right.y)<1&&Math.abs(left.height-right.height)<1,'One aligned desktop workspace');}

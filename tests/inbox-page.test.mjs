@@ -87,3 +87,14 @@ test('Inbox has a single workspace with compact aligned rows, native pager and s
  assert.ok(css.includes('min-height:56px;'));
  assert.ok(html.includes('id="inbox-page-number"'));
 });
+
+test('Inbox stretches inside the shared viewport and keeps its toolbar and pager fixed',()=>{
+ const css=readFileSync(new URL('../assets/inbox-page.css',import.meta.url),'utf8');
+ assert.ok(css.includes('.app-main:has(>[data-inbox-page]){display:flex;flex:1 1 0;min-height:0;'));
+ assert.ok(css.includes('.inbox-layout.app-panel{display:grid;flex:1 1 0;'));
+ assert.ok(css.includes('grid-template-rows:minmax(0,1fr)'));
+ assert.ok(css.includes('#inbox-list{min-height:0;flex:1 1 0;overflow-y:auto;'));
+ assert.ok(css.includes('min-height:52px;flex-shrink:0;'));
+ assert.ok(css.includes('.inbox-detail-panel{min-width:0;min-height:0;'));
+ assert.ok(!css.includes('min-height:224px'));
+});
