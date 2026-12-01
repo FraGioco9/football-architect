@@ -191,3 +191,25 @@ listener boundary changed with the AbortSignal, and Players source assertion
 must include its new active-route guard. Fix both without loosening the
 behavioral assertions. Do not attach Match Detail candidate f062607 until
 nine-route certification is obtained. No generated HTML or API changes.
+
+## Nine-route follow-up on aligned head
+
+The exact 5e9cc12 Chromium core and responsive jobs passed. WebKit emitted
+`commit:mount TypeError` on ENTRY into Calendar; the subsequent Dashboard
+assertion exposed the intervening native fallback. The prior close-focus
+hypothesis therefore does not identify this mount error. Scope Calendar
+control lookup to its newly mounted section, avoid moving an already aligned
+season picker, guard missing public World data, and advertise Calendar-ready
+only after the UI has initialized. Add separate core/UI mount phase and
+allowlisted source file/line-only failure evidence. Record the route only
+after the complete same-document commit; the browser assertions check both
+no fallback and no document requests after each supported activation.
+
+Account matrix failed on both engines because its legacy first-paint test
+required one new World GET per directory change. Keep the held directory
+read, verify the clock/Account/brand/shell node identity during the hold and
+after hydration, and explicitly require exactly one World GET on cold
+Dashboard and zero additional World GETs on either directory navigation.
+Native reload coverage is retained in the shared-shell suite. These changes
+are narrowly scoped; WebKit underlying error location still needs exact-head
+browser confirmation. No changes to protected route authority or APIs.

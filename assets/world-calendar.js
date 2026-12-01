@@ -14,7 +14,9 @@
   let clockSnapshot=null,publicWorld=null;
   const buttons=[...calendar.querySelectorAll('[data-calendar-day]')];
   const rows=[...calendar.querySelectorAll('[data-week]')];
-  const get=id=>document.getElementById('calendar-'+id);
+  const section=calendar.closest?.('#app-calendar')??calendar;
+  const get=id=>typeof section.querySelector==='function'
+    ?section.querySelector('#calendar-'+id):document.getElementById('calendar-'+id);
   const words={
     en:{season:'Season',week:'Week',plan:'Season plan',cycle:'56 days · 8 weeks',view:'Calendar view',navigation:'Week navigation',previous:'Previous week',next:'Next week',day:'Day',days:'Days',selected:'Selected',preseason:'Preseason',pause:'Pause',transition:'Transition',official:'Official events',national:'Domestic round',international:'International round',federationFinal:'Federation Cup final',sovereignFinal:'Sovereign Cup final',key:'N · National   I · International   FC / SC · Cup finals   — · Pause   T · Transition'},
     de:{season:'Saison',week:'Woche',plan:'Saisonplan',cycle:'56 Tage · 8 Wochen',view:'Kalenderansicht',navigation:'Wochennavigation',previous:'Vorherige Woche',next:'Nächste Woche',day:'Tag',days:'Tage',selected:'Ausgewählt',preseason:'Saisonvorbereitung',pause:'Pause',transition:'Übergang',official:'Offizielle Ereignisse',national:'Nationaler Spieltag',international:'Internationale Runde',federationFinal:'Finale des Federation Cup',sovereignFinal:'Finale des Sovereign Cup',key:'N · National   I · International   FC / SC · Pokalfinals   — · Pause   T · Übergang'},

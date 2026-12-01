@@ -133,11 +133,14 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    });
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
+      document.documentElement.dataset.persistentRoute===path&&
       !!document.querySelector(({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/matches':'.matches-directory:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path+
       '; '+JSON.stringify({engine,authorized,fallbackEvidence,documentRequests,errors}));
+    assert.deepEqual(fallbackEvidence,[],'No native fallback during supported route navigation');
+    assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
     const active=({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/matches':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
     assert.equal(await page.locator('#shell-sidebar').getAttribute('data-open'),null,'drawer closed on commit');

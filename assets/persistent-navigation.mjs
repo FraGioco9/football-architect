@@ -300,6 +300,7 @@ async function installBrowserPilot(win,doc){
   const main=doc.getElementById('main-content'),pane=main?.closest('.fa-shell-content-scroll');
   const sidebar=doc.getElementById('shell-sidebar'),topbar=doc.querySelector('.fa-shell-topbar');
   let displayed=win.location.pathname;
+  let navigationPhase='idle';
   const debugActive=()=>win.faDebugEnabled===true||win.faWorldState?.get?.().source==='dev';
   if(debugActive()||!Object.hasOwn(pilot,displayed)||!main||!pane||!sidebar||!topbar||
      typeof win.faAppRenderView!=='function'||typeof win.faSidebarPaint!=='function'||
@@ -359,9 +360,11 @@ async function installBrowserPilot(win,doc){
   }
   function mountCalendar(root){
     if(!root)return null;
+    navigationPhase='commit:calendar-core';
     const disposeCore=win.faMountWorldCalendar(root);
     if(typeof disposeCore!=='function')return null;
     try{
+      navigationPhase='commit:calendar-ui';
       const disposeUi=win.faMountCalendarUi(root);
       if(typeof disposeUi!=='function')throw Error('Calendar UI mount failed');
       return ()=>{try{disposeUi()}finally{disposeCore()}};
@@ -382,6 +385,7 @@ async function installBrowserPilot(win,doc){
   mainSections(main,pilot[displayed]);
   let dispose=mounts.get(displayed)(main.querySelector(pilot[displayed].selector));
   if(typeof dispose!=='function')return false;
+  navigationPhase='idle';
 
   let lastHref=win.location.href;
   const scrollPositions=new Map();
@@ -397,7 +401,6 @@ async function installBrowserPilot(win,doc){
     const values=url.searchParams.getAll('lang');
     return !debugActive()&&(!values.length||(values.length===1&&supportedLanguages.has(values[0])&&values[0]===doc.documentElement.lang));
   };
-  let navigationPhase='idle';
   async function prepare({url,signal}){
     navigationPhase='prepare:locale';
     if(!compatibleLocale(url))throw Error('Language transition requires native navigation');
@@ -486,13 +489,16 @@ async function installBrowserPilot(win,doc){
     if(url.hash)win.faSidebarAlignFragment?.();
     main.focus({preventScroll:true});
     rememberScroll();
+    doc.documentElement.dataset.persistentRoute=displayed;
     navigationPhase='idle';
   }
   const coordinator=createNavigationCoordinator({adapters,commit,fallback:({url,mode,error})=>{
     // Public pathnames and a finite phase only; do not log query strings,
     // fetched payloads, account state or arbitrary exception messages.
     const name=typeof error?.name==='string'&&/^[A-Za-z]{1,40}$/.test(error.name)?error.name:'Error';
-    console.warn('[NAV-PERSIST-01] fallback',displayed,url.pathname,mode,navigationPhase,name);
+    const frames=[...String(error?.stack||'').matchAll(/\b(?:world-calendar|calendar-simplified|world-clock-adapter|world-calendar-model|persistent-navigation|app)\.(?:mjs|js):\d{1,6}:\d{1,6}/g)]
+      .slice(0,4).map(match=>match[0]).join(',');
+    console.warn('[NAV-PERSIST-01] fallback',displayed,url.pathname,mode,navigationPhase,name,frames);
     native(url,mode);
   }});
   function onClick(event){
@@ -517,6 +523,7 @@ async function installBrowserPilot(win,doc){
   pane.addEventListener('scroll',rememberScroll,{passive:true});
   if('scrollRestoration' in win.history)win.history.scrollRestoration='manual';
   rememberScroll();
+  doc.documentElement.dataset.persistentRoute=displayed;
   doc.documentElement.dataset.persistentNavigation='ready';
   return true;
 }

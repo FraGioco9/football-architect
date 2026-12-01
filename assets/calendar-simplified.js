@@ -6,6 +6,9 @@
  function mount(root){
  if(!root)return null;
  const existing=mounted.get(root);if(existing)return existing;
+ const section=root.closest('#app-calendar');
+ if(!section)throw Error('Missing calendar section');
+ const get=id=>section.querySelector('#'+id);
  const lifetime=new AbortController(),signal=lifetime.signal;
  const active=()=>!signal.aborted&&location.pathname.replace(/\/+$/,'')==='/calendar';
  const observers=[];
@@ -22,11 +25,12 @@
  const debugMode=()=>window.faDebugEnabled===true&&(window.faDevPreviewMode===true||window.faDevCalendarClockSnapshot?.source?.kind==='dev');
  let dev=debugMode();
  const publicSeasonLimit=()=>Math.max(1,window.faWorldCalendar?.getPublicWorld?.()?.seasonNumber||1);
- const selector=document.querySelector('#app-calendar > .calendar-season-picker')||document.createElement('div');
+ const selector=section.querySelector(':scope > .calendar-season-picker')||document.createElement('div');
  selector.className='calendar-season-picker app-competition-season';
  if(!selector.hasChildNodes())selector.innerHTML='<span id="calendar-season-label">Season</span><div class="language-control" id="calendar-season-control"><button type="button" id="calendar-season-picker" class="language-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="calendar-season-menu" aria-labelledby="calendar-season-label calendar-season-value"><span id="calendar-season-value"></span><svg class="language-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="calendar-season-menu" class="language-menu" role="listbox" aria-labelledby="calendar-season-label" hidden></div></div>';
  const trigger=selector.querySelector('#calendar-season-picker'),menu=selector.querySelector('#calendar-season-menu'),value=selector.querySelector('#calendar-season-value');
- document.getElementById('calendar-title')?.after(selector);
+ const title=get('calendar-title');
+ if(title&&title.nextElementSibling!==selector)title.after(selector);
  function closeMenu(){menu.hidden=true;trigger.setAttribute('aria-expanded','false')}
  function chooseSeason(n){if(!active())return;explicitSelection=n!==(dev?Math.max(1,readDebugSeason()):publicSeasonLimit());selectedSeason=n;queueMicrotask(updateCurrentDay);const url=new URL(location.href);url.search=calendarQuery(n,url.searchParams);history.replaceState(history.state,'',url);updateSeason();closeMenu();trigger.focus()}
  trigger.addEventListener('click',()=>{menu.hidden=!menu.hidden;trigger.setAttribute('aria-expanded',String(!menu.hidden))});
@@ -96,17 +100,17 @@
  if(new URL(location.href).searchParams.has('day')){const url=new URL(location.href);url.searchParams.delete('day');history.replaceState(history.state,'',url)}
  updateSeason();
  // Fixtures-style week navigation: arrows, menu and current-week shortcut.
- const weekControls=document.getElementById('calendar-controls');
+ const weekControls=get('calendar-controls');
  if(weekControls){
   weekControls.classList.add('app-fixtures-navigation');
   const toolbar=root.querySelector('.calendar-toolbar');
   if(toolbar&&weekControls.previousElementSibling!==toolbar)toolbar.after(weekControls);
-  const prev=document.getElementById('calendar-previous'),next=document.getElementById('calendar-next'),label=document.getElementById('calendar-week-label');
+  const prev=get('calendar-previous'),next=get('calendar-next'),label=get('calendar-week-label');
   for(const arrow of [prev,next]){arrow.classList.add('language-trigger','app-fixtures-arrow');arrow.classList.remove('app-fixtures-current');arrow.innerHTML='<svg class="site-chevron site-chevron-'+(arrow===prev?'left':'right')+'" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
   const wrap=weekControls.querySelector('.app-fixtures-select')||document.createElement('div');wrap.className='language-control app-fixtures-select';
   if(!wrap.querySelector('#calendar-week-trigger'))wrap.innerHTML='<button type="button" class="language-trigger app-fixtures-trigger" id="calendar-week-trigger" role="combobox" aria-haspopup="listbox" aria-controls="calendar-week-menu" aria-expanded="false"><span id="calendar-week-value">Week</span><svg class="language-chevron" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="language-menu" id="calendar-week-menu" role="listbox" hidden></div>';
   const weekTrigger=wrap.querySelector('#calendar-week-trigger'),weekMenu=wrap.querySelector('#calendar-week-menu'),weekValue=wrap.querySelector('#calendar-week-value');
-  const currentWeekShortcutButton=document.getElementById('calendar-current-week')||document.createElement('button');currentWeekShortcutButton.type='button';currentWeekShortcutButton.id='calendar-current-week';currentWeekShortcutButton.className='language-trigger app-fixtures-current';currentWeekShortcutButton.setAttribute('aria-label','Current week');currentWeekShortcutButton.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.6 8.4M3 4v6h6"/></svg><span>Current week</span>';
+  const currentWeekShortcutButton=get('calendar-current-week')||document.createElement('button');currentWeekShortcutButton.type='button';currentWeekShortcutButton.id='calendar-current-week';currentWeekShortcutButton.className='language-trigger app-fixtures-current';currentWeekShortcutButton.setAttribute('aria-label','Current week');currentWeekShortcutButton.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.6 8.4M3 4v6h6"/></svg><span>Current week</span>';
   const currentWeek=()=>Math.ceil(currentDay()/7);
   const jump=n=>{window.faWorldCalendar?.setWeek(n);closeWeek();syncWeek();weekTrigger.focus()};
   const closeWeek=()=>{weekMenu.hidden=true;weekTrigger.setAttribute('aria-expanded','false')};
@@ -121,7 +125,7 @@
   label.hidden=true;if(wrap.parentElement!==weekControls)prev.after(wrap);if(currentWeekShortcutButton.parentElement!==weekControls)next.after(currentWeekShortcutButton);
   const syncControls=()=>{if(!active())return;const showing=document.documentElement.dataset.calendarView==='week';weekControls.hidden=!showing;weekControls.style.display=showing?'flex':'none';syncWeek()};
   observe(()=>{syncControls();syncCalendarLink()},['data-calendar-view','data-calendar-week','data-calendar-week-pending']);
-  for(const mode of ['calendar-season','calendar-week'])document.getElementById(mode)?.addEventListener('click',()=>queueMicrotask(syncControls));
+  for(const mode of ['calendar-season','calendar-week'])get(mode)?.addEventListener('click',()=>queueMicrotask(syncControls));
   function syncWeek(){
    if(!active())return;
    const state=window.faWorldCalendar?.getSelection?.();
@@ -144,7 +148,6 @@
   window.addEventListener('fa:dev-progress-change',()=>queueMicrotask(syncWeek),{signal});
   syncControls();
  }
- document.documentElement.dataset.calendarUiReady='true';
  const dialog=document.createElement('dialog');
  dialog.id='calendar-event-dialog';
  dialog.className='calendar-event-dialog app-search-dialog';
@@ -230,12 +233,13 @@
   marker.addEventListener('focusout',()=>{tooltip.hidden=true});
   marker.addEventListener('click',()=>{tooltip.hidden=true});
  }
- function currentDay(){if(!dev){const world=window.faWorldCalendar?.getPublicWorld?.();return world?.seasonNumber===selectedSeason&&Number.isInteger(world.day)&&world.day>=1&&world.day<=56?world.day:0}const n=window.faDevWorldClockSnapshot?.current?.day;if(dev&&Number.isInteger(n)&&n>=1&&n<=56)return n;try{const stored=sessionStorage.getItem('football-architect:calendar-dev-world-day');const value=stored===null?NaN:Number(stored);return Number.isInteger(value)&&value>=1&&value<=56?value:1}catch{return 1}}
+ function currentDay(){if(!dev){const world=window.faWorldCalendar?.getPublicWorld?.();return world&&world.seasonNumber===selectedSeason&&Number.isInteger(world.day)&&world.day>=1&&world.day<=56?world.day:0}const n=window.faDevWorldClockSnapshot?.current?.day;if(dev&&Number.isInteger(n)&&n>=1&&n<=56)return n;try{const stored=sessionStorage.getItem('football-architect:calendar-dev-world-day');const value=stored===null?NaN:Number(stored);return Number.isInteger(value)&&value>=1&&value<=56?value:1}catch{return 1}}
  function updateCurrentDay(){if(!active())return;const n=dev?(selectedSeason===readDebugSeason()?currentDay():0):currentDay();for(const cell of root.querySelectorAll('[data-calendar-day]')){const current=Number(cell.dataset.calendarDay)===n;if(current){cell.dataset.devCurrentDay='true';cell.setAttribute('aria-current','true')}else{delete cell.dataset.devCurrentDay;cell.removeAttribute('aria-current')}}document.querySelector('style[data-calendar-dev-highlight]')?.remove()}
  window.addEventListener('fa:public-calendar-change',()=>{updateSeason();updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
  window.addEventListener('fa:dev-world-day-change',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
  window.addEventListener('fa:world-clock-snapshot',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
  updateCurrentDay();
+ document.documentElement.dataset.calendarUiReady='true';
  window.dispatchEvent(new CustomEvent('fa:calendar-ui-ready'));
  function dispose(){
   if(signal.aborted)return;
