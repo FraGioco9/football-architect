@@ -134,3 +134,65 @@ test('Preview player details publish only verified Admin authorization to the si
  assert.match(source,/if\(preview&&\(state==='ready'\|\|state==='denied'\)\)/);
  assert.match(source,/window\.dispatchEvent\(new CustomEvent\('fa:admin-access'/);
 });
+
+test('public Profile owns its request and BFCache lifetime without publishing stale identities',async()=>{
+ const source=readFileSync(new URL('../assets/public-user-profile.js',import.meta.url),'utf8');
+ const listeners=new Map(),reads=[],observers=[],events=[];
+ const node=()=>({textContent:'',attrs:new Map(),setAttribute(k,v){this.attrs.set(k,v)},replaceChildren(){this.textContent=''}});
+ function root(){
+  const heading=node(),status=node();
+  return {...node(),isConnected:true,heading,status,matches:s=>s==='[data-user-profile]',querySelector:s=>s==='#user-profile-name'?heading:s==='#user-profile-status'?status:null};
+ }
+ let host=root();
+ const location=new URL('https://app.example.test/profile/agent01?lang=it#record');
+ const document={title:'',documentElement:{lang:'it'},querySelector:()=>host,createElement:node};
+ const history={state:{keep:true},replaceState(state,_title,url){assert.equal(state,this.state);location.href=url.href}};
+ const window={addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:(type,fn)=>{if(listeners.get(type)===fn)listeners.delete(type)},dispatchEvent:e=>events.push(e.type)};
+ class Observer{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.closed=true}}
+ const fetch=(path,options)=>new Promise(resolve=>reads.push({path,options,resolve}));
+ runInNewContext(source,{window,document,location,history,URL,AbortController,Event:class{constructor(type){this.type=type}},MutationObserver:Observer,fetch});
+ const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+ const response=username=>({ok:true,status:200,json:async()=>({username})});
+ const old=host,dispose=window.faMountPublicProfile(old);
+ assert.equal(window.faMountPublicProfile(old),dispose);
+ assert.equal(reads.length,1);
+ assert.equal(reads[0].options.credentials,'omit');
+ assert.equal(reads[0].options.cache,'no-store');
+ assert.equal(reads[0].options.referrerPolicy,'no-referrer');
+ const obsoleteHide=listeners.get('pagehide'),obsoleteShow=listeners.get('pageshow');
+ location.pathname='/profile/second02';
+ observers[0].fn();obsoleteHide();obsoleteShow({persisted:true});
+ assert.equal(reads.length,1);
+ dispose();dispose();
+ assert.equal(reads[0].options.signal.aborted,true);
+ assert.equal(observers[0].closed,true);
+ assert.equal(listeners.size,0);
+ old.isConnected=false;host=root();
+ const disposeNext=window.faMountPublicProfile(host);
+ assert.equal(reads[1].path,'/api/profiles/second02');
+ reads[1].resolve(response('Second02'));await flush();
+ assert.equal(host.heading.textContent,'Second02');
+ assert.equal(location.pathname,'/profile/Second02');
+ assert.equal(location.search,'?lang=it');
+ assert.equal(location.hash,'#record');
+ assert.equal(events.join(','),'fa:profile-route-change');
+ reads[0].resolve(response('Agent01'));await flush();
+ assert.equal(document.title,'Second02 — Football Conductor');
+ assert.equal(old.heading.textContent,'');
+ assert.equal(reads.length,2);
+ listeners.get('pagehide')();
+ assert.equal(host.heading.textContent,'');
+ assert.equal(host.attrs.get('aria-busy'),'true');
+ listeners.get('pageshow')({persisted:true});
+ assert.equal(reads[2].path,'/api/profiles/Second02');
+ reads[2].resolve({ok:false,status:404});await flush();
+ assert.equal(host.status.textContent,'Profilo non trovato');
+ assert.equal(host.heading.textContent,'Profilo');
+ assert.equal(host.attrs.get('aria-busy'),'false');
+ document.documentElement.lang='de';observers[1].fn();
+ assert.equal(host.status.textContent,'Profil nicht gefunden');
+ disposeNext();
+ location.pathname='/account';host=root();
+ assert.equal(window.faMountPublicProfile(host),undefined);
+ assert.equal(reads.length,3);
+});
