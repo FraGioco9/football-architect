@@ -140,27 +140,28 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
   }
   if(!['appointment','replacement','amendment'].includes(invitation.kind))throw unavailable();
   if(world.phase!=='active'&&world.phase!=='unstarted')throw unavailable();
-  // Until a canonical same-day cutoff adapter is wired, do not infer which
-  // installment is owed on the payday itself.
-  if(world.day===28||world.day===56)throw unavailable();
+  // Same-day appointment/replacement uses the guarded admission cutoff.
+  // Salary amendments remain gated until their SQL evidence guard supports it.
+  if(invitation.kind==='amendment'&&(world.day===28||world.day===56))throw unavailable();
   if(invitation.kind!=='amendment')guards.push(freeCandidateGuard(db,invitation.candidate_id));
   const terms=parseCoachTerms({initialSeasons:invitation.initial_seasons,annualSalaryBase:invitation.annual_salary_base,autoRenew:invitation.auto_renew===1});
   if(![0,1].includes(invitation.auto_renew))throw unavailable();
   const season=Math.max(1,world.seasonNumber),day=Math.max(1,world.day);
-  const firstPaydayTick=(season-1)*56+Math.ceil(day/28)*28;
   let immediateDebitBase=0;
   let incumbent:Incumbent|null=null;
+  let incumbentCutoff:null|'before'|'after'=null;
   if(invitation.kind!=='appointment'){
    incumbent=await db.prepare('SELECT '+incumbentFields+' FROM club_coach_contracts WHERE id=? AND closed_at IS NULL').bind(invitation.expected_contract_id).first<Incumbent>();
    if(!incumbent||incumbent.version!==invitation.expected_contract_version||incumbent.club_key!==invitation.club_key||incumbent.generation!==world.generation)throw staleInvitation();
    guards.push(abortUnless(db,'SELECT 1 FROM club_coach_contracts WHERE closed_at IS NULL AND '+incumbentKeys.map(k=>k+' IS ?').join(' AND '),incumbentKeys.map(k=>incumbent![k])));
    const evidence=await prepareTerminationEvidence(db,world,incumbent);
    guards.push(...evidence.guards);
+   incumbentCutoff=evidence.cutoff;
    if(invitation.kind==='replacement'){
     if(incumbent.coach_id===invitation.candidate_id)throw staleInvitation();
     immediateDebitBase=evidence.amounts.dismissalBase;
     const replacedId='coach-replaced:'+invitation.id;
-    const payload={contractVersion:incumbent.version,amountBase:immediateDebitBase,nextUnsettledTick:evidence.amounts.nextUnsettledTick};
+    const payload={contractVersion:incumbent.version,amountBase:immediateDebitBase,nextUnsettledTick:evidence.amounts.nextUnsettledTick,paydayCutoff:evidence.cutoff};
     const settlement=await prepareTerminationPosting(db,world,incumbent,replacedId,'dismissal',immediateDebitBase,now);
     posting=settlement.posting;
     guards.push(...settlement.guards);
@@ -180,7 +181,9 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
   if(invitation.kind!=='amendment')contractId=crypto.randomUUID();
   const funding=await prepareCoachFunding(db,world,invitation.club_key,{expectedIncumbentId:incumbent?.id??null,immediateDebitBase,
    nextCoach:{id:contractId!,startSeason:season,startDay:day,endSeason:invitation.kind==='amendment'?incumbent!.end_season:season+terms.initialSeasons-1,annualSalaryBase:terms.annualSalaryBase}});
+  if(incumbent&&funding.cutoff!==incumbentCutoff)throw staleInvitation();
   guards.push(...funding.guards);
+  const firstPaydayTick=funding.firstPaydayTick;
   if(invitation.kind!=='amendment')effects.push(db.prepare(`INSERT INTO club_coach_contracts
    (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(contractId,invitation.club_key,invitation.candidate_id,invitation.id,world.generation,now,season,day,firstPaydayTick,

@@ -36,3 +36,13 @@ test('full settlement requires available debit and recipient capacity, never spl
  assert.throws(()=>coachPostingPlan({...route,kind:'dismissal',creditBalanceBase:980}),{code:'coach_insufficient_settlement_funds'});
  assert.throws(()=>coachPostingPlan({...route,kind:'dismissal',amountBase:1001,availableDebitBase:1000}),{code:'coach_insufficient_settlement_funds'});
 });
+
+test('post-cutoff admission excludes already settled installments and elapsed player claims',()=>{
+ const after=evaluateCoachFunding({...base,cashBase:151,next:{season:1,day:56},players:[{...player,endTick:56}],coaches:[{...coach,startDay:28,endSeason:1,annualSalaryBase:101}]});
+ assert.equal(after.affordable,true);
+ assert.deepEqual(after.periods.map(p=>[p.playerBase,p.coachBase,p.remainingBase]),[['100','51','0']]);
+ const final=evaluateCoachFunding({...base,cashBase:0,next:{season:2,day:28},players:[],coaches:[{...coach,startDay:56,endSeason:1,annualSalaryBase:101}]});
+ assert.equal(final.affordable,true);
+ assert.deepEqual(final.periods.map(p=>p.coachBase),['0']);
+ assert.equal(evaluateCoachFunding({...base,cashBase:150,next:{season:1,day:56},players:[{...player,endTick:56}],coaches:[{...coach,startDay:28,endSeason:1,annualSalaryBase:101}]}).affordable,false);
+});
