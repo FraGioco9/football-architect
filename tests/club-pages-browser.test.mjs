@@ -1327,6 +1327,15 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=contracts]')!==null");
      assert.deepEqual(await ids(),['/players/1001','/players/1003','/players/1002']);
      assert.equal(await run("document.querySelector('[data-club-roster-sort=currentSeasonalSalaryArc]').closest('th').getAttribute('aria-sort')"),'descending');
+     // #906: refresh a real hidden-sort URL, reconstruct ranks from the
+     // existing Contracts projection, and retain destination values.
+     await run("document.querySelector('[data-club-roster-view=attributes]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes]')!==null");
+     await cmd('Page.reload',{ignoreCache:true});
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='21'");
+     assert.deepEqual(await ids(),['/players/1001','/players/1003','/players/1002']);
+     assert.equal(await run("new URLSearchParams(location.search).get('sort')"),'currentSeasonalSalaryArc');
+     assert.equal(await run("document.querySelectorAll('.club-roster th[aria-sort=descending],.club-roster th[aria-sort=ascending]').length"),0);
     }finally{mockSortedRoster=false;}
     // Before ANY deferred scripts are delivered, clicking subviews must stay in the same document.
     for(const width of [390,1440]){
@@ -1350,6 +1359,28 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      }finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
      await wait("document.documentElement.dataset.clubReady==='true'&&document.querySelector('.club-roster-table')?.dataset.rosterGroup==='mental'");
     }
+    // #906: preserve a hidden sort through parser-time view and group changes,
+    // with no deferred scripts and no source projection values yet.
+    mockSortedRoster=true;
+    try{
+     for(const width of [390,1440]){
+      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
+      holdDeferred=true;
+      try{
+       await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=contracts&sort=currentSeasonalSalaryArc&order=desc'});
+       await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=attributes]')!==null&&!!window.faClubRosterPreboot");
+       const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster');
+        panel.querySelector('[data-club-roster-view=attributes]').click();
+        panel.querySelector('[data-club-roster-control=group] button').click();
+        panel.querySelector('[data-menu-value=mental]').click();
+        return {sort:new URLSearchParams(location.search).get('sort'),order:new URLSearchParams(location.search).get('order'),group:panel.querySelector('table').dataset.rosterGroup,active:panel.querySelector('[data-club-roster-view][aria-selected=true]').dataset.clubRosterView,sorted:panel.querySelectorAll('th[aria-sort=descending],th[aria-sort=ascending]').length};
+       })()`);
+       assert.deepEqual(preboot,{sort:'currentSeasonalSalaryArc',order:'desc',group:'mental',active:'attributes',sorted:0});
+      }finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
+      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='13'");
+      assert.deepEqual(await run("[...document.querySelectorAll('.club-roster-player-link')].map(a=>a.getAttribute('href'))"),['/players/1001','/players/1003','/players/1002']);
+     }
+    }finally{mockSortedRoster=false;}
     // Rapid subview changes must finish locally before the held roster API resolves.
     mockReadyRoster=false;
     for(const width of [390,1440]){
