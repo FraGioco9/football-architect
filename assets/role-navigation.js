@@ -13,7 +13,7 @@
      typeof hint.full==='string'&&hint.full.length<=120&&typeof hint.short==='string'&&hint.short.length<=40&&
      ['authoritative','dev'].includes(hint.source))clockHint=hint;
  }catch{}
- window.faShellClockHint=clockHint;
+ window.fcShellClockHint=clockHint;
  if(clockFull)clockFull.textContent=clockHint?.full||'—';
  if(clockShort)clockShort.textContent=clockHint?.short||'—';
  const words={

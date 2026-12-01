@@ -391,3 +391,30 @@ test("PAGE-DASH-01 prioritizes Match Centre, a compact world strip and calendar"
  const guard=read("tools/publication-guard.mjs");
  for(const asset of ["dashboard-overview.mjs","dashboard-overview.css"])assert.match(guard,new RegExp(asset.replace(/\./g,"\\.")));
 });
+
+test("Shell clock handoff uses the canonical FC document global and never hydrates world state",()=>{
+ const role=read("assets/role-navigation.js");
+ assert.match(role,/window\.fcShellClockHint=clockHint/);
+ assert.match(js,/const hint=window\.fcShellClockHint;/);
+ assert.match(js,/if\(hint&&!useHint\)window\.fcShellClockHint=null/);
+ assert.doesNotMatch(role+js,/faShellClockHint/);
+ const start=role.indexOf(" const clockKey="),end=role.indexOf(" const words=",start);
+ assert.ok(start>=0&&end>start);
+ const mount=new Function("doc","window","sessionStorage","location","Date",role.slice(start,end));
+ const make=(key,hint)=>{
+  const data=new Map([[key,JSON.stringify(hint)]]),full={},short={},window={};
+  const doc={documentElement:{lang:"en"},querySelector:q=>q.endsWith("full")?full:short};
+  full.removeAttribute=()=>{};
+  mount(doc,window,{getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k)},{pathname:"/dashboard"},{now:()=>10000});
+  return {data,full,short,window};
+ };
+ const hint={path:"/dashboard",lang:"en",at:9999,source:"authoritative",full:"Season 3",short:"S3"};
+ const canonical=make("fc:shell-clock-handoff:v1",hint);
+ assert.deepEqual(canonical.window.fcShellClockHint,hint);assert.equal(canonical.full.textContent,"Season 3");
+ assert.equal(canonical.short.textContent,"S3");assert.equal(canonical.data.size,0);
+ const legacy=make("fa:shell-clock-handoff:v1",hint);assert.deepEqual(legacy.window.fcShellClockHint,hint);assert.equal(legacy.data.size,0);
+ for(const invalid of [{...hint,at:0},{...hint,path:"/other"},{...hint,source:"unknown"},{...hint,lang:"it"}]){
+  const rejected=make("fc:shell-clock-handoff:v1",invalid);
+  assert.equal(rejected.window.fcShellClockHint,null);assert.equal(rejected.full.textContent,"—");assert.equal(rejected.data.size,0);
+ }
+});
