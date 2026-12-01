@@ -324,6 +324,7 @@
     "tests/history-archive-skeleton-rows.test.mjs": "site-node",
     "tests/hosted-preview-origins.test.mjs": "site-node",
     "tests/int24-browser-qa.mjs": "browser",
+    "tests/inbox-page.test.mjs": "site-node",
     "tests/international-cups-ui.test.mjs": "site-node",
     "tests/landing.test.mjs": "site-node",
     "tests/lineup-day-evidence-v2.test.mjs": "site-node",

@@ -30,6 +30,11 @@ export async function unreadCount(db:Database,accountId:string){
  const row=await db.prepare('SELECT COUNT(*) AS count FROM inbox_messages WHERE recipient_account_id=? AND read_at IS NULL').bind(accountId).first<{count:number}>();
  return row?.count??0;
 }
+// A not-yet-applied schema must never break unrelated account authentication.
+// Null is unavailable, not zero; Inbox itself still fails closed.
+export async function sessionInboxCount(db:Database,accountId:string):Promise<number|null>{
+ try{return await unreadCount(db,accountId)}catch{return null}
+}
 export async function listInbox(db:Database,accountId:string,url:URL){
  query(url,['filter','limit','cursor']);
  const filter=url.searchParams.get('filter')??'all',limitRaw=url.searchParams.get('limit')??'25';

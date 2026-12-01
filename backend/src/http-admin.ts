@@ -35,6 +35,7 @@ import {contractListArc2,contractQuoteArc2,splitContractQuoteDenomination} from 
 import {splitEconomyDenomination,economySummaryArc2,economyReconciliationArc2,economyClubsArc2,economyLedgerArc2} from './arc-economy-projection.ts';
 import {ARC_DENOMINATION,nullableBaseToArc} from '../../assets/arc-denomination.mjs';
 import {readClubLicenses,findLicenseAccounts,changeClubLicense} from './club-licenses.ts';
+import {sessionInboxCount} from './inbox.ts';
 import {readQualifiedSeasonReview,approveQualifiedSeasonSnapshot} from './qualified-season-authority.ts';
 import {prepareSeasonTwo,prepareQualifiedSeason} from './season-two-prepare-command.ts';
 import {approveSeasonTwoSnapshot} from './season-two-approval-command.ts';
@@ -69,7 +70,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
    credentialVersion:legacy.credential_version,csrfDigest:player.csrfDigest,
    unified:{playerId:player.actor.id,sessionDigest:player.digest,csrfDigest:player.csrfDigest}};
   if(devOperator&&path==='/api/admin/dev-operator')return json(200,await devOperator(request,db,session,now));
-  if(path==='/api/admin/session')return json(200,{actor:player.actor,csrfToken:await playerCsrfFor(playerToken)});
+  if(path==='/api/admin/session')return json(200,{actor:player.actor,csrfToken:await playerCsrfFor(playerToken),inboxUnreadCount:await sessionInboxCount(db,player.actor.id)});
   if(path==='/api/admin/world')return json(200,{world:await readWorld(db)});
   if(path==='/api/admin/inspection/access'){
    if(new URL(request.url).search)throw new ApiError(422,'invalid_inspection_query');
@@ -143,7 +144,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
   }
   if(path==='/api/admin/club-licenses'&&request.method==='GET'){
    if(new URL(request.url).search)throw new ApiError(422,'invalid_club_license');
-   return json(200,await readClubLicenses(db));
+   return json(200,{...await readClubLicenses(db),inboxUnreadCount:await sessionInboxCount(db,player.actor.id)});
   }
   if(path==='/api/admin/club-licenses/accounts')
    return json(200,await findLicenseAccounts(db,new URL(request.url).search));

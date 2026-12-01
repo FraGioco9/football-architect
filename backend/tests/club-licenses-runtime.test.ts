@@ -71,6 +71,9 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect(initial.status).toBe(200);
  expect(initial.cache).toContain('no-store');
  expect(initial.data.unreadCount).toBe(2);
+ const projection=async(path:string,authToken=token)=>handlePlayer(new Request(origin+path,{headers:{Cookie:'fa_player_local='+authToken}}),service);
+ expect(await (await projection('/api/player/permissions')).json()).toMatchObject({inboxUnreadCount:2});
+ expect(await (await projection('/api/player/session')).json()).toMatchObject({inboxUnreadCount:2});
  expect(initial.data.messages).toHaveLength(1);
  expect(initial.data.nextCursor).toBeTruthy();
  const next=await inbox('?limit=1&cursor='+encodeURIComponent(initial.data.nextCursor));
@@ -87,6 +90,7 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  const read=await inbox('/'+id+'/read',{read:true});
  expect(read.status).toBe(200);
  expect(read.data.unreadCount).toBe(1);
+ expect(await (await projection('/api/player/permissions')).json()).toMatchObject({inboxUnreadCount:1});
  expect(read.data.message.readAt).toBeGreaterThanOrEqual(read.data.message.createdAt);
  expect((await inbox('/'+id+'/read',{read:true})).data.message.readAt).toBe(read.data.message.readAt);
  expect((await inbox('?filter=unread')).data.messages).toHaveLength(1);
@@ -97,6 +101,7 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,?,?,?,?,?)')
   .bind(await digestOpaqueToken(otherToken),other,1,await digestOpaqueToken(otherCsrf),now-100,now-10,now+3600).run();
  expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages).toEqual([]);
+ expect(await (await projection('/api/player/permissions',otherToken)).json()).toMatchObject({inboxUnreadCount:0});
  expect((await inbox('/'+id,undefined,otherToken,otherCsrf)).status).toBe(404);
  expect((await inbox('/'+id+'/read',{read:true},otherToken,otherCsrf)).status).toBe(404);
  const receipt=latest.data.history[0];
