@@ -340,3 +340,11 @@ synthetic player identity, six views, tab restoration, row keyboard navigation,
 Back and distinct-ID journeys to the existing dual-engine strict shell suite.
 This expanded branch still requires fresh exact-head Site/Browser/Admin/FULL
 certification; synthetic fixtures are not real player or physical-device QA.
+
+## Players directory history replay
+
+The existing bounded Players return hint is valid for both native and explicit
+persistent pop navigation. Reuse its identity, query, page, scroll and maximum
+segment checks unchanged; ordinary pushes do not opt in. The existing transport
+suite now requires actual shell/main identity and the three expected offset reads
+on Back, with no row data persisted in browser history.

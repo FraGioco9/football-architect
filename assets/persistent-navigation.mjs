@@ -435,7 +435,7 @@ async function installBrowserPilot(win,doc){
   const mountSettings=root=>root?.querySelector('#site-language')&&root.querySelector('[data-theme-choice]')?()=>{}:null;
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
     ['/clubs',root=>win.faMountClubsDirectory(root)],['/competitions',mountCompetitions],
-    ['/players',root=>win.faMountPlayersDirectory(root)],[playerFamily,mountPlayerDetail],['/matches',root=>matches.mountMatches(root)],
+    ['/players',(root,options)=>win.faMountPlayersDirectory(root,options)],[playerFamily,mountPlayerDetail],['/matches',root=>matches.mountMatches(root)],
     [matchFamily,(root,options)=>win.faMountMatchDetail(root,options)],['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
   if(displayed==='/clubs')await prepareClubs();
   if(displayed==='/competitions')await prepareCompetitions();
@@ -547,7 +547,7 @@ async function installBrowserPilot(win,doc){
     // Existing role paint is signature-gated: unchanged club/logo DOM stays intact.
     win.dispatchEvent(new Event('fa:navigation-change'));
     navigationPhase='commit:mount';
-    dispose=mounts.get(persistentFamily(displayed))(main.querySelector(prepared.spec.selector),{initialScript:prepared.initialScript});
+    dispose=mounts.get(persistentFamily(displayed))(main.querySelector(prepared.spec.selector),{initialScript:prepared.initialScript,historyReturn:mode==='pop'});
     if(typeof dispose!=='function')throw Error('Page mount failed');
     navigationPhase='commit:focus';
     if(sidebar.hasAttribute('data-open'))sidebar.querySelector('.shell-close')?.click();

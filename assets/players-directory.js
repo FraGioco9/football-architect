@@ -127,7 +127,7 @@
    filters
   };
  }
- function init(root){
+ function init(root,{historyReturn=false}={}){
   if(!root)return null;
   const existing=mounted.get(root);if(existing)return existing;
   const table=root.querySelector('.app-players-table'),scroll=table?.closest('.app-players-table-scroll');
@@ -219,7 +219,7 @@
   // Only the starting page is a permalink. No player data enters history state.
   const navigationType=performance.getEntriesByType?.('navigation')?.[0]?.type;
   const savedReturn=history.state?.faPlayersReturn;
-  let pendingReturn=navigationType==='back_forward'&&savedReturn?.source===location.pathname+location.search&&
+  let pendingReturn=(historyReturn||navigationType==='back_forward')&&savedReturn?.source===location.pathname+location.search&&
    savedReturn.startPage===state.page&&Number.isSafeInteger(savedReturn.loadedThrough)&&
    savedReturn.loadedThrough>=state.page&&savedReturn.loadedThrough<=state.page+4&&
    Number.isSafeInteger(savedReturn.playerId)&&savedReturn.playerId>0&&

@@ -122,6 +122,8 @@ async function directoryCase(browser,engine){
    .map(r=>new URLSearchParams(r.query).get('offset')),['50','100'],
    'exactly one offset GET per append');
   stage='detail';
+  await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
+  await page.evaluate(()=>{window.__qaDirectoryShell=document.querySelector('#shell-sidebar');window.__qaDirectoryMain=document.querySelector('#main-content');});
   await page.locator('a.app-player-name-link[href="/players/1"]').first().click();
   await page.waitForURL(url=>url.pathname==='/players/1');
   await page.waitForFunction(()=>document.querySelector('[data-detail-name]')?.textContent?.includes('Synthetic QA Player 1'));
@@ -129,15 +131,17 @@ async function directoryCase(browser,engine){
   await page.goBack({waitUntil:'commit',timeout:30000});
   await page.waitForURL(url=>url.pathname==='/players');
   await loaded(150);
+  const persistent=await page.evaluate(()=>window.__qaDirectoryShell===document.querySelector('#shell-sidebar')&&window.__qaDirectoryMain===document.querySelector('#main-content')&&document.documentElement.dataset.persistentRoute==='/players');
+  assert.equal(persistent,true,'Player Detail and Back must preserve the same shell and main');
   const hit=await page.evaluate(()=>window.__faPlayerPageShows?.includes(true)===true);
   const offsets=requests.filter(r=>r.path==='/api/players'&&r.stage==='back')
    .map(r=>new URLSearchParams(r.query).get('offset'));
-  // This classifies the actual browser outcome rather than claiming that
-  // each browser always has a BFCache miss.
-  assert.deepEqual(offsets,hit?[]:['0','50','100'],
-   'BFCache hit keeps rows; cold Back replays three valid 50-player segments');
+  // Same-document Back reconstructs only the bounded public batches using the
+  // existing validated history metadata; it never stores player rows in history.
+  assert.deepEqual(offsets,['0','50','100'],
+   'Persistent Back replays three valid 50-player segments');
   assert.deepEqual(errors,[],'Player directory has no JS page errors');
-  return {engine,case:'players-directory-back',bfcacheHit:hit,
+  return {engine,case:'players-directory-back',bfcacheHit:hit,persistent,
    initialDirectoryGets:1,appendGets:2,returnDirectoryGets:offsets.length,
    distinctDirectoryApiRoutes:1,returnOffsets:offsets,
    syntheticApiBytes:responseBytes,requests};
