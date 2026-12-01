@@ -331,7 +331,10 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
  // an authenticated rolling episode, retain the previous outer bound.
  const witnessed=Number.isSafeInteger(previous?.witnessTick)&&previous.witnessTick>0;
  if(gap>(witnessed?1.35:1.15)||(!continuing&&ahead>=.12&&Math.abs(lateral)<=.26))return null;
- if(continuing&&ahead>=.34&&Math.abs(lateral)<=.20)return null;
+ const slowIncomingLane=trackIncomingLane&&Math.hypot(velocity.x,velocity.y)<1;
+ const runnerLateral=Math.abs(-player.vx*unit.y+player.vy*unit.x);
+ if(continuing&&ahead>=.34&&Math.abs(lateral)<=.20&&
+    !(slowIncomingLane&&runnerLateral>.65))return null;
  // Side is relative to the requested heading, so rotating all the
  // geometry by pi produces the exact mirrored recovery. Keep the chosen
  // side until the rear approach is reached, instead of oscillating.
@@ -363,6 +366,11 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   along=-.42;offset=side*radius;
  }else{
   along=-.42;offset=0;
+  // A slow incoming sphere needs a settled receiving boot, not a
+  // sideways lunge. Brake lateral momentum at the inner quarter
+  // before making the final physical approach; keep the same rear
+  // margin and never widen the strike envelope.
+  if(slowIncomingLane)offset=side*.12;
   // Once safely behind the sphere, track its live transverse roll
   // instead of repeatedly braking toward a point it has already left.
   // Limit prediction to the existing .20s projection horizon, a .25m
@@ -407,7 +415,9 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // the actual shoe meets the side of the rolling sphere. Complete the
    // same rear-quarter lane alignment before proposing a strike.
    // Keep the existing independent post-solver shoe direction gate.
+   const lateralRunnerMps=speed>.12?Math.abs(player.vx*velocity.y-player.vy*velocity.x)/speed:0;
    const incoming=Number.isFinite(player.facingRad)&&
+    (speed>=1||lateralRunnerMps<=.65)&&
     dx*c+dy*sn>=.12&&dx*c+dy*sn<=.69&&Math.abs(-dx*sn+dy*c)<=.26&&
     gap<=.85&&speed>.12&&dx*velocity.x+dy*velocity.y<=-.5*gap*speed&&
     Math.abs(dx*velocity.y-dy*velocity.x)<=.20*speed&&

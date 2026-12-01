@@ -962,7 +962,7 @@ test('#893 braking must leave the side lane before proposing an incoming contact
   const quarter={...player,x:dir*5.42};
   const centre=planNativeOpenCarryMotion({...args,player:quarter,previousCycle:side.cycle});
   assert.equal(centre.cycle.strikeReady,false);
-  assert.ok(Math.abs(centre.target.y)<1e-8,'complete lateral alignment');
+  assert.ok(Math.abs(centre.target.y+dir*.12)<1e-8,'settle at inner quarter before completing lateral alignment');
   const aligned={...quarter,y:0,vx:0,facingRad:dir===1?Math.PI:0};
   const ready=planNativeOpenCarryMotion({...args,player:aligned,previousCycle:centre.cycle});
   assert.equal(ready.cycle.strikeReady,true);
@@ -1073,5 +1073,30 @@ test('#893 a fast escaping Brake tracks the trailing quarter while establishing 
     planExplicitCarryTurnRecovery(input),'retain existing recovery when not chasing fast separating roll');
   }
   assert.deepEqual(velocity,{x:dir*3.07,y:0});
+ }
+});
+
+test('#893 a slow incoming Brake must settle transverse momentum before striking',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1;
+  const ball={x:dir*5,y:0},velocity={x:dir*.25,y:0};
+  const carryIntent={phase:'moderate',heading:{x:dir,y:0},stop:true};
+  const previousCycle={phase:'moderate',stage:'acquire',witnessTick:7,
+   brakeRequested:true,brakeRecovery:true,turnRecovery:true,turnSide:1,turnBearing:{x:-dir,y:0}};
+  const player={team,x:dir*5.42,y:-dir*.13,vx:dir*.23,vy:dir*1.01,
+   facingRad:Math.atan2(dir*.13,-dir*.42)};
+  const args={player,ball,velocity,carryIntent,previousCycle};
+  const fast=planNativeOpenCarryMotion(args);
+  assert.equal(fast.cycle.strikeReady,false);
+  assert.equal(fast.cycle.brakeRecovery,true);
+  assert.equal(fast.cycle.witnessTick,7);
+  assert.ok(Math.abs(fast.target.y+dir*.12)<1e-8);
+  assert.ok(Math.abs(fast.target.x-dir*5.42)<1e-8);
+  const settled=planNativeOpenCarryMotion({...args,player:{...player,vy:dir*.4}});
+  assert.equal(settled.cycle.strikeReady,true);
+  assert.equal(settled.cycle.witnessTick,7);
+  const fastBall=planNativeOpenCarryMotion({...args,velocity:{x:dir*1.5,y:0}});
+  assert.equal(fastBall.cycle.strikeReady,true);
+  assert.deepEqual(velocity,{x:dir*.25,y:0});
  }
 });
