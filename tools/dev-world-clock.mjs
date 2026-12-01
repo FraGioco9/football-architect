@@ -1,7 +1,7 @@
 /* CAL-WORLD-56A: DEV-only world progress; never included in the public artifact. */
-export const SEASON_KEY='football-architect:standings-dev-season';
-export const DAY_KEY='football-architect:calendar-dev-world-day';
-export const ROUNDS_KEY='football-architect:standings-dev-matchdays';
+export const SEASON_KEY='football-conductor:standings-dev-season';
+export const DAY_KEY='football-conductor:calendar-dev-world-day';
+export const ROUNDS_KEY='football-conductor:standings-dev-matchdays';
 export const NATIONAL_DAYS=Object.freeze([13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,34,35,37,39,40,42,44,45,47,49,50,52,53,54]);
 const valid=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 const stored=(storage,key,min,max,fallback)=>{

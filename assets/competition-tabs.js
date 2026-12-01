@@ -121,12 +121,14 @@
     else if(rect.right>bounds.right-16)tablist.scrollLeft+=rect.right-bounds.right+16;
     syncTabOverflow();
   }
-  const tabScrollKey="football-architect:competition-tabs-scroll:"+new URL(window.location.href).pathname.replace(/\/(standings|postseason|fixtures|stats|history|rules|awards|rewards|overview|teams)\/?$/,"");
+  const tabScrollKey="football-conductor:competition-tabs-scroll:"+new URL(window.location.href).pathname.replace(/\/(standings|postseason|fixtures|stats|history|rules|awards|rewards|overview|teams)\/?$/,"");
+  const legacyTabScrollKey=tabScrollKey.replace('football-conductor:','football-architect:');
+  const saveTabScroll=value=>{try{sessionStorage.setItem(tabScrollKey,String(value));sessionStorage.removeItem(legacyTabScrollKey)}catch{}};
   let restoringTabScroll=true;
   let savedTabScroll=null;
-  try{const raw=sessionStorage.getItem(tabScrollKey);if(raw!==null&&Number.isFinite(Number(raw)))savedTabScroll=Math.max(0,Number(raw))}catch{}
-  tablist.addEventListener("scroll",()=>{syncTabOverflow();if(restoringTabScroll)return;try{sessionStorage.setItem(tabScrollKey,String(tablist.scrollLeft))}catch{}},{passive:true});
-  window.addEventListener("pagehide",()=>{if(restoringTabScroll)return;try{sessionStorage.setItem(tabScrollKey,String(tablist.scrollLeft))}catch{}});
+  try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;let raw=sessionStorage.getItem(tabScrollKey);if(!valid(raw)){const legacy=sessionStorage.getItem(legacyTabScrollKey);if(valid(legacy)){raw=legacy;saveTabScroll(raw)}}if(valid(raw))savedTabScroll=Number(raw)}catch{}
+  tablist.addEventListener("scroll",()=>{syncTabOverflow();if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)},{passive:true});
+  window.addEventListener("pagehide",()=>{if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)});
   // Keep the selected view visible when viewport size or tab layout changes.
   // Refresh and same-width observers retain the exact saved tab-strip offset.
   // A genuine viewport-width change may reveal the active tab again.

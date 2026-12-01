@@ -11,7 +11,7 @@
   it:{final:'finale',season:'Stagione',week:'Settimana',currentWeek:'Settimana attuale',day:'Giorno',national:'Giornata nazionale',international:'Turno internazionale',postseason:'Playoff / playout · gara',competitions:'Competizioni',pending:'Calendario partite e risultati non ancora disponibili.',preseason:'Prestagione',transition:'Transizione di stagione',empty:'Nessun evento ufficiale.'}
  };
  const calendarTexts=()=>locales[document.documentElement.lang]||locales.en;
- const seasonKey='football-architect:standings-dev-season';
+ const seasonKey='football-conductor:standings-dev-season';
  const debugMode=()=>window.faDebugEnabled===true&&(window.faDevPreviewMode===true||window.faDevCalendarClockSnapshot?.source?.kind==='dev');
  let dev=debugMode();
  const publicSeasonLimit=()=>Math.max(1,window.faWorldCalendar?.getPublicWorld?.()?.seasonNumber||1);
@@ -209,7 +209,7 @@
   marker.addEventListener('focusout',()=>{tooltip.hidden=true});
   marker.addEventListener('click',()=>{tooltip.hidden=true});
  }
- function currentDay(){if(!dev){const world=window.faWorldCalendar?.getPublicWorld?.();return world?.seasonNumber===selectedSeason&&Number.isInteger(world.day)&&world.day>=1&&world.day<=56?world.day:0}const n=window.faDevWorldClockSnapshot?.current?.day;if(dev&&Number.isInteger(n)&&n>=1&&n<=56)return n;try{const stored=sessionStorage.getItem('football-architect:calendar-dev-world-day');const value=stored===null?NaN:Number(stored);return Number.isInteger(value)&&value>=1&&value<=56?value:1}catch{return 1}}
+ function currentDay(){if(!dev){const world=window.faWorldCalendar?.getPublicWorld?.();return world?.seasonNumber===selectedSeason&&Number.isInteger(world.day)&&world.day>=1&&world.day<=56?world.day:0}const n=window.faDevWorldClockSnapshot?.current?.day;if(dev&&Number.isInteger(n)&&n>=1&&n<=56)return n;try{const stored=sessionStorage.getItem('football-conductor:calendar-dev-world-day');const value=stored===null?NaN:Number(stored);return Number.isInteger(value)&&value>=1&&value<=56?value:1}catch{return 1}}
  function updateCurrentDay(){const n=dev?(selectedSeason===readDebugSeason()?currentDay():0):currentDay();for(const cell of root.querySelectorAll('[data-calendar-day]')){const current=Number(cell.dataset.calendarDay)===n;if(current){cell.dataset.devCurrentDay='true';cell.setAttribute('aria-current','true')}else{delete cell.dataset.devCurrentDay;cell.removeAttribute('aria-current')}}document.querySelector('style[data-calendar-dev-highlight]')?.remove()}
  window.addEventListener('fa:public-calendar-change',()=>{updateSeason();updateCurrentDay();window.faCalendarSyncWeek?.()});
  window.addEventListener('fa:dev-world-day-change',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()});

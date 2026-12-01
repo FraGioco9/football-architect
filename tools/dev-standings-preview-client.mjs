@@ -6,9 +6,9 @@ import { DEBUG_CONTROL_LIMITS } from "./dev-debug-config.mjs";
 import { createDevWorldClock, nationalProgress, DAY_KEY } from "./dev-world-clock.mjs";
 
 const debugEnabled=()=>window.faDebugEnabled===true;
-const FLAG = "football-architect:standings-dev-preview";
-const SEASON_KEY = "football-architect:standings-dev-season";
-const ROUNDS_KEY = "football-architect:standings-dev-matchdays";
+const FLAG = "football-conductor:standings-dev-preview";
+const SEASON_KEY = "football-conductor:standings-dev-season";
+const ROUNDS_KEY = "football-conductor:standings-dev-matchdays";
 const devWorldClock=createDevWorldClock(sessionStorage,(name,detail)=>{
   if(name==='fa:world-clock-snapshot')window.faDevWorldClockSnapshot=detail;
   window.dispatchEvent(new CustomEvent(name,{detail}));
@@ -17,7 +17,7 @@ const matchdaysForWorldDay=nationalProgress;
 function readWorldDay(){try{if(sessionStorage.getItem(DAY_KEY)===null)return null}catch{return null}return devWorldClock.read().day}
 
 function readMatchdays(){
- try{if(sessionStorage.getItem("football-architect:standings-dev-season")==="0")return 0}catch{}
+ try{if(sessionStorage.getItem("football-conductor:standings-dev-season")==="0")return 0}catch{}
  const day=typeof readWorldDay==='function'?readWorldDay():null;if(day!==null)return matchdaysForWorldDay(day);
  try{const raw=sessionStorage.getItem(ROUNDS_KEY);if(raw===null)return 0;
   const value=Number(raw);return Number.isInteger(value)&&value>=0&&value<=DEBUG_MAX_MATCHDAY?value:0;
@@ -468,7 +468,7 @@ if(historyPath){
  for(const event of ['fa:source-change','fa:dev-progress-change','fa:dev-world-day-change','fa:dev-world-history-retry','pageshow'])
   window.addEventListener(event,refreshWorldHistory);
  window.addEventListener('storage',event=>{
-  if(event.key?.startsWith('football-architect:'))void refreshWorldHistory();
+  if(event.key?.startsWith('football-conductor:'))void refreshWorldHistory();
  });
  void refreshWorldHistory();
 }
@@ -483,7 +483,7 @@ if(validPath||indexPath||clubPath||sharedPath){
   registerDebugControls("general",[{
    type:'switch',id:'debug-enabled',label:'Debug',scope:'general',checked:debugEnabled,onChange:async enabled=>{
     if(!enabled&&validPath&&isPreviewEnabled()&&!await setPreviewEnabled(false))return false;
-    try{sessionStorage.setItem('football-architect:debug-enabled',enabled?'on':'off')}catch{return false}
+    try{sessionStorage.setItem('football-conductor:debug-enabled',enabled?'on':'off')}catch{return false}
     progressRevision++;window.faDebugEnabled=enabled;
     syncCompetitionLinks();
     const state=window.faWorldState,clock=devWorldClock.read();
@@ -496,7 +496,7 @@ if(validPath||indexPath||clubPath||sharedPath){
    type:"range",id:"season",label:"Season",...DEBUG_CONTROL_LIMITS.season,scope:"general",
    value:()=>debugSeason,disabled:()=>!debugEnabled(),onChange:setSeason
   },{type:"range",id:"world-day",label:"Day",...DEBUG_CONTROL_LIMITS.worldDay,scope:"general",disabled:()=>!debugEnabled()||debugSeason===0,
-   value:()=>{try{const n=Number(sessionStorage.getItem("football-architect:calendar-dev-world-day"));return Number.isInteger(n)&&n>=1&&n<=56?n:1}catch{return 1}},
+   value:()=>{try{const n=Number(sessionStorage.getItem("football-conductor:calendar-dev-world-day"));return Number.isInteger(n)&&n>=1&&n<=56?n:1}catch{return 1}},
    onChange:async n=>{if(debugSeason===0||!Number.isInteger(n)||n<1||n>56)return false;const target=matchdaysForWorldDay(n),previousMatchdays=matchdays;if(!await setMatchdays(target))return false;if(!devWorldClock.setDay(n)){if(target!==previousMatchdays)await setMatchdays(previousMatchdays);return false}syncDebugControls();return true}
   },{type:"button",id:"reset-global",label:"Reset all",scope:"general",onChange:async()=>{
    if(!await resetPreview())return false;

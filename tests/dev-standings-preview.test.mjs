@@ -695,7 +695,7 @@ test("STANDINGS-UX-01C: localized recent-form controls remain accessible and DEV
  assert.ok(css.includes(".app-world-form-control:focus-visible"));
  assert.ok(css.includes(".app-world-form-control.app-world-form-last .app-world-form-glyph"));
  assert.ok(css.includes("@media(prefers-reduced-motion:reduce)"));
- assert.ok(client.includes('const FLAG = "football-architect:standings-dev-preview"'));
+ assert.ok(client.includes('const FLAG = "football-conductor:standings-dev-preview"'));
  assert.ok(client.includes("function isPreviewEnabled()"));
  assert.ok(read(".github/workflows/landing-checks.yml").toString().includes("node tools/ci-opt-01-node-runner.mjs"));
 });

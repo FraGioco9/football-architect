@@ -303,7 +303,7 @@ test('FIXTURES prepaint progress is injected only for enabled local/protected De
  const script=DEBUG_SEASON_BOOTSTRAP.match(/<script>([\s\S]*?)<\/script>/)[1];
  for(const disabled of [false,true]){
   const window={},dataset={};
-  const values={'football-architect:standings-dev-season':'3','football-architect:standings-dev-matchdays':'16','football-architect:calendar-dev-world-day':'28','football-architect:debug-enabled':disabled?'off':'on'};
+  const values={'football-conductor:standings-dev-season':'3','football-conductor:standings-dev-matchdays':'16','football-conductor:calendar-dev-world-day':'28','football-conductor:debug-enabled':disabled?'off':'on'};
   runInNewContext(script,{window,document:{documentElement:{dataset}},sessionStorage:{getItem:key=>values[key]??null}});
   assert.equal(dataset.faDevCurrentSeason,'3');
   if(disabled)assert.equal(window.faFixturesInitialProgress,undefined);
@@ -315,8 +315,8 @@ test('DEBUG-549: absent, invalid and blocked preferences initialize OFF; only ex
  const {DEBUG_MODE_BOOTSTRAP,DEBUG_SEASON_BOOTSTRAP}=await import('../tools/dev-preview-artifact.mjs');
  const script=html=>html.slice(html.indexOf('<script>')+8,html.indexOf('</script>'));
  for(const [stored,expected] of [[null,false],['off',false],['on',true],['true',false],['false',false],['',false],['ON',false]]){
-  const window={},dataset={},values=new Map([['football-architect:standings-dev-season','3'],['football-architect:calendar-dev-world-day','28'],['football-architect:standings-dev-matchdays','16']]);
-  if(stored!==null)values.set('football-architect:debug-enabled',stored);
+  const window={},dataset={},values=new Map([['football-conductor:standings-dev-season','3'],['football-conductor:calendar-dev-world-day','28'],['football-conductor:standings-dev-matchdays','16']]);
+  if(stored!==null)values.set('football-conductor:debug-enabled',stored);
   const sessionStorage={getItem:key=>values.get(key)??null};
   runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});
   runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window,document:{documentElement:{dataset}},sessionStorage});
@@ -331,4 +331,18 @@ test('DEBUG-549: absent, invalid and blocked preferences initialize OFF; only ex
  runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window:noStorage,document:{documentElement:{dataset}},sessionStorage:{getItem(){throw Error('blocked')}}});
  assert.equal(noStorage.faFixturesInitialProgress,undefined);
  assert.equal(dataset.faHistoryStatic,'false');
+});
+
+
+test('protected Debug bootstrap migrates validated legacy state, without overriding canonical OFF',async()=>{
+ const {DEBUG_MODE_BOOTSTRAP,DEBUG_SEASON_BOOTSTRAP}=await import('../tools/dev-preview-artifact.mjs');
+ const script=html=>html.slice(html.indexOf('<script>')+8,html.indexOf('</script>'));
+ const old='football-architect:',key='football-conductor:';
+ const values=new Map([[old+'debug-enabled','on'],[old+'standings-dev-season','3'],[old+'calendar-dev-world-day','28'],[old+'standings-dev-matchdays','16'],[old+'standings-dev-preview','on']]);
+ const sessionStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const window={},dataset={};runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});
+ runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window,sessionStorage,document:{documentElement:{dataset}}});
+ assert.equal(window.faDebugEnabled,true);assert.equal(dataset.faDevCurrentSeason,'3');assert.equal(window.faFixturesInitialProgress.day,28);assert.equal(values.get(key+'standings-dev-preview'),'on');assert.equal([...values.keys()].some(k=>k.startsWith(old)),false);
+ values.set(key+'debug-enabled','off');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});assert.equal(window.faDebugEnabled,false);
+ values.delete(key+'debug-enabled');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage:{...sessionStorage,setItem(){throw Error('blocked')}}});assert.equal(window.faDebugEnabled,false);assert.equal(values.get(old+'debug-enabled'),'on');
 });

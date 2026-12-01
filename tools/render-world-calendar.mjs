@@ -14,10 +14,10 @@ export const calendarBootstrap = `(${function bootCalendar() {
   let currentSeason = 1, worldDay = 1;
   if (dev) {
     try {
-      const raw = sessionStorage.getItem('football-architect:standings-dev-season');
+      const raw = sessionStorage.getItem('football-conductor:standings-dev-season');
       const storedSeason = raw ? Number(raw) : 1;
       if (Number.isInteger(storedSeason) && storedSeason >= 0 && storedSeason <= 4) currentSeason = storedSeason;
-      const storedDay = Number(sessionStorage.getItem('football-architect:calendar-dev-world-day'));
+      const storedDay = Number(sessionStorage.getItem('football-conductor:calendar-dev-world-day'));
       if (Number.isInteger(storedDay) && storedDay >= 1 && storedDay <= 56) worldDay = storedDay;
     } catch {}
   }

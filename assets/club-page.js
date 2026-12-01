@@ -14,7 +14,7 @@
   const resolved=window.faRoutesRegistry.resolveSeasonQuery(location.search,currentWorldSeason());
   if(resolved.season!==null)return resolved.season;
   if(window.faDevPreviewMode===true&&window.faDebugEnabled===true){
-   try{const raw=sessionStorage.getItem('football-architect:standings-dev-season'),n=raw===null?NaN:Number(raw);
+   try{const raw=sessionStorage.getItem('football-conductor:standings-dev-season'),n=raw===null?NaN:Number(raw);
     if(Number.isInteger(n)&&n>=1&&n<=4)return n}catch{}
   }
   const current=Number(window.faWorldState?.get?.().current?.season);
@@ -328,12 +328,14 @@
    }
    host.dataset.clubBase=selected.base;
    if(tabs){
-    const key='football-architect:club-tabs-scroll:'+selected.base;
+    const key='football-conductor:club-tabs-scroll:'+selected.base,legacyKey='football-architect:club-tabs-scroll:'+selected.base;
+    const saveScroll=value=>{try{sessionStorage.setItem(key,String(value));sessionStorage.removeItem(legacyKey)}catch{}};
+    const readScroll=()=>{try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;const raw=sessionStorage.getItem(key);if(valid(raw))return raw;const old=sessionStorage.getItem(legacyKey);if(valid(old)){saveScroll(old);return old}}catch{}return null};
     // First hydration must prefer the stored manual scroll, not the transient
     // parser-time scrollLeft=0. Later paints preserve the current DOM offset.
     let restored=false;
     if(tabs.dataset.clubInteractionsBound!=='true')try{
-     const saved=sessionStorage.getItem(key),n=Number(saved);
+     const saved=readScroll(),n=Number(saved);
      if(saved!==null&&Number.isFinite(n)&&n>=0){tabs.scrollLeft=n;restored=true}
     }catch{}
     if(!restored&&Number.isFinite(tabScrollLeft))tabs.scrollLeft=tabScrollLeft;
@@ -345,11 +347,11 @@
     syncTabEdges();
     if(tabs.dataset.clubInteractionsBound!=='true'){
      tabs.dataset.clubInteractionsBound='true';
-     tabs.addEventListener('scroll',()=>{syncTabEdges();try{sessionStorage.setItem(key,String(tabs.scrollLeft))}catch{}},{passive:true});
-     window.addEventListener('pagehide',()=>{try{sessionStorage.setItem(key,String(tabs.scrollLeft))}catch{}});
+     tabs.addEventListener('scroll',()=>{syncTabEdges();saveScroll(tabs.scrollLeft)},{passive:true});
+     window.addEventListener('pagehide',()=>{saveScroll(tabs.scrollLeft)});
      window.addEventListener('pageshow',event=>{
       if(!event.persisted)return;
-      try{const saved=sessionStorage.getItem(key),n=Number(saved);if(saved!==null&&Number.isFinite(n)&&n>=0)tabs.scrollLeft=n}catch{}
+      try{const saved=readScroll(),n=Number(saved);if(saved!==null&&Number.isFinite(n)&&n>=0)tabs.scrollLeft=n}catch{}
       syncTabEdges();
      });
      // Overflow and fades must follow a desktop/mobile breakpoint change even

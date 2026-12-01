@@ -36,7 +36,7 @@ function setup(path='/competitions/it-1/',devSeason=null,registry=routeRegistry,
   replaceState(a,b,url){stack[cursor]=new URL(url,stack[cursor])},
   pushState(a,b,url){stack.splice(cursor+1);stack.push(new URL(url,stack[cursor]));cursor++}},
   dispatchEvent(){},addEventListener(k,fn){events[k]=fn}};
- runInNewContext(source,{document,window,URL,sessionStorage:{getItem(key){scrollKeys.push(key);return key.startsWith('football-architect:competition-tabs-scroll:')&&restoredScroll!==null?String(restoredScroll):null},setItem(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
+ runInNewContext(source,{document,window,URL,sessionStorage:{getItem(key){scrollKeys.push(key);return key.startsWith('football-conductor:competition-tabs-scroll:')&&restoredScroll!==null?String(restoredScroll):null},setItem(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  return {window,tabs,fields,tablist,events,contextSeasons,scrollKeys,back(){cursor--;events.popstate()},forward(){cursor++;events.popstate()},count:()=>stack.length};
 }
 test('COMPETITIONS #516: a parser-time selection hands fixture context to the full router without extra navigation',()=>{
@@ -443,7 +443,7 @@ test('A03-04E: legacy tab-scroll storage keys remain distinct from canonical pat
   ['/competitions/it-1/','/competitions/it-1/'],
   ['/competitions/it-1/index.html','/competitions/it-1/index.html'],
   ['/competitions/int-1/fixtures','/competitions/int-1']
- ])assert.equal(setup(path).scrollKeys[0],'football-architect:competition-tabs-scroll:'+key,path);
+ ])assert.equal(setup(path).scrollKeys[0],'football-conductor:competition-tabs-scroll:'+key,path);
 });
 
 test('validated public world updates season choices without changing an explicit historical view',()=>{

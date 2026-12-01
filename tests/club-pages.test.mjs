@@ -432,7 +432,7 @@ test('SAF-05 club league links open the selected season without an unparameteriz
  assert.equal((html.match(/data-club-division-link href="\/competitions\/it-1\/standings"/g)||[]).length,1);
  const requested=model.render(manifest,selected,'en','?season=2',null,3);
  assert.equal((requested.match(/data-club-division-link href="\/competitions\/it-1\/standings\?season=2"/g)||[]).length,1);
- assert.match(read('assets/club-page.js'),/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+ assert.match(read('assets/club-page.js'),/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
 });
 
 test('FE-03: directory filters reuse keyed cards once hydrated without parsing on each filter',()=>{
@@ -857,9 +857,9 @@ test('CLUB-FIXTURES: DEV season initializes from protected bootstrap, not a publ
  const generator=read('tools/generate-club-pages.mjs');
  const generated=read('clubs/_shared/index.html');
  assert.match(generator,/window\.faDevPreviewMode===true&&window\.faDebugEnabled!==false/);
- assert.match(generator,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+ assert.match(generator,/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
  assert.match(generator,/initial=params\.has\('season'\)\?\(valid\?Math\.min\(limit,initial\):1\):limit/);
- assert.match(generated,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+ assert.match(generated,/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
  assert.doesNotMatch(read('assets/club-page.css'),/club-fixture-season-loading/);
  assert.doesNotMatch(generated,/club-fixture-season-loading/);
  assert.match(generator,/const requested=params\.get\('season'\),valid=/);

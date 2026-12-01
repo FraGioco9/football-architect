@@ -5,12 +5,26 @@ import {join,resolve,dirname,sep} from "node:path";
 import {repositoryRoot,planPublicFiles,listFiles} from "./publication-guard.mjs";
 
 export const ARTIFACT_CONTRACTS=Object.freeze(["public","protected_debug"]);
-export const DEBUG_MODE_BOOTSTRAP='<script>window.faDevPreviewMode=true;try{window.faDebugEnabled=sessionStorage.getItem("football-architect:debug-enabled")==="on"}catch{window.faDebugEnabled=false}</script>';
+// This function runs only in the protected DEV bootstrap, before any Debug reader.
+function migrateDebugStorage() {
+ const integer=(value,min,max)=>typeof value==="string"&&value.trim()!==""&&Number.isInteger(Number(value))&&Number(value)>=min&&Number(value)<=max;
+ const rules={"debug-enabled":v=>v==="on"||v==="off","standings-dev-preview":v=>v==="on","standings-dev-season":v=>integer(v,0,4),"calendar-dev-world-day":v=>integer(v,1,56),"standings-dev-matchdays":v=>integer(v,0,33)};
+ for(const [suffix,valid] of Object.entries(rules)){
+  const key="football-conductor:"+suffix,old="football-architect:"+suffix;
+  try{
+   if(sessionStorage.getItem(key)!==null){sessionStorage.removeItem(old);continue}
+   const value=sessionStorage.getItem(old);
+   if(valid(value)){sessionStorage.setItem(key,value);sessionStorage.removeItem(old)}
+  }catch{/* Blocked storage cannot enable Debug. Keep an unpersisted legacy value. */}
+ }
+}
+const DEBUG_STORAGE_MIGRATION='('+migrateDebugStorage.toString()+')();';
+export const DEBUG_MODE_BOOTSTRAP='<script>'+DEBUG_STORAGE_MIGRATION+'window.faDevPreviewMode=true;try{window.faDebugEnabled=sessionStorage.getItem("football-conductor:debug-enabled")==="on"}catch{window.faDebugEnabled=false}</script>';
 export const DEBUG_SEASONS=Object.freeze([1,2,3,4]); // Fictional Preview only, never official competition history.
-export const DEBUG_SEASON_BOOTSTRAP='<script>document.documentElement.dataset.faDevDefaultSeason="1";document.documentElement.dataset.faDevSeasons="'+DEBUG_SEASONS.join(",")+'";(()=>{let season=1,enabled=false;try{enabled=sessionStorage.getItem("football-architect:debug-enabled")==="on";const raw=sessionStorage.getItem("football-architect:standings-dev-season"),value=raw===null||raw.trim()===""?NaN:Number(raw);if(Number.isInteger(value)&&value>=0&&value<=4)season=value}catch{}document.documentElement.dataset.faDevCurrentSeason=String(season);document.documentElement.dataset.faHistoryStatic=String(season===0&&enabled);try{if(enabled){const read=(key,min,max,fallback)=>{const raw=sessionStorage.getItem(key),n=raw===null||raw.trim()===""?NaN:Number(raw);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback};window.faFixturesInitialProgress={currentSeason:season,day:read("football-architect:calendar-dev-world-day",1,56,null),matchdays:read("football-architect:standings-dev-matchdays",0,33,0)}}}catch{}})()</script>';
+export const DEBUG_SEASON_BOOTSTRAP='<script>'+DEBUG_STORAGE_MIGRATION+'document.documentElement.dataset.faDevDefaultSeason="1";document.documentElement.dataset.faDevSeasons="'+DEBUG_SEASONS.join(",")+'";(()=>{let season=1,enabled=false;try{enabled=sessionStorage.getItem("football-conductor:debug-enabled")==="on";const raw=sessionStorage.getItem("football-conductor:standings-dev-season"),value=raw===null||raw.trim()===""?NaN:Number(raw);if(Number.isInteger(value)&&value>=0&&value<=4)season=value}catch{}document.documentElement.dataset.faDevCurrentSeason=String(season);document.documentElement.dataset.faHistoryStatic=String(season===0&&enabled);try{if(enabled){const read=(key,min,max,fallback)=>{const raw=sessionStorage.getItem(key),n=raw===null||raw.trim()===""?NaN:Number(raw);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback};window.faFixturesInitialProgress={currentSeason:season,day:read("football-conductor:calendar-dev-world-day",1,56,null),matchdays:read("football-conductor:standings-dev-matchdays",0,33,0)}}}catch{}})()</script>';
 const MANIFEST="__fa_dev__/artifact-manifest.json";
 // Injected only into DEV responses/artifacts, before the body can paint.
-export const DEBUG_FIRST_PAINT="<style>html[data-fa-debug-pending=\"true\"] .app-world-standings{visibility:hidden}</style><script>(()=>{let timer;const release=()=>{delete document.documentElement.dataset.faDebugPending;clearTimeout(timer)};window.faDebugFirstPaintRelease=release;try{if(sessionStorage.getItem('football-architect:debug-enabled')==='on'&&/^\\/competitions\\/(?:it|eng|es|de|fr|pt|nl|br)-[12](?:\\/(?:index\\.html)?)?$/.test(location.pathname)){document.documentElement.dataset.faDebugPending=\"true\";timer=setTimeout(release,10000)}}catch{release()}})();</script>";
+export const DEBUG_FIRST_PAINT="<style>html[data-fa-debug-pending=\"true\"] .app-world-standings{visibility:hidden}</style><script>"+DEBUG_STORAGE_MIGRATION+"(()=>{let timer;const release=()=>{delete document.documentElement.dataset.faDebugPending;clearTimeout(timer)};window.faDebugFirstPaintRelease=release;try{if(sessionStorage.getItem('football-conductor:debug-enabled')==='on'&&/^\\/competitions\\/(?:it|eng|es|de|fr|pt|nl|br)-[12](?:\\/(?:index\\.html)?)?$/.test(location.pathname)){document.documentElement.dataset.faDebugPending=\"true\";timer=setTimeout(release,10000)}}catch{release()}})();</script>";
 export const CLUB_SUMMARY_INJECTION=DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fa_dev__/debug-settings.mjs"></script><script type="module" data-fa-dev-club-summary src="/__fa_dev__/stats-client.mjs"></script>';
 const INJECTION=DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fa_dev__/debug-settings.mjs"></script><script type="module" src="/__fa_dev__/stats-client.mjs"></script>';
 const DEBUG_ASSETS=Object.freeze([

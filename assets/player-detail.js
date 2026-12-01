@@ -57,17 +57,20 @@
  let statsController=null,statsControllerPromise=null;
  // Safari does not consistently restore nested horizontal scroll on refresh.
  // Use the player path rather than ?view= so a view change shares its position.
- const viewScrollKey=preview?null:'football-architect:player-views-scroll:'+location.pathname;
+ const viewScrollKey=preview?null:'football-conductor:player-views-scroll:'+location.pathname;
+ const legacyViewScrollKey=preview?null:'football-architect:player-views-scroll:'+location.pathname;
  const restoreViewScroll=()=>{
   if(!viewBar||!viewScrollKey)return null;
-  try{const raw=sessionStorage.getItem(viewScrollKey),n=Number(raw);
-   if(raw!==null&&Number.isFinite(n)&&n>=0){viewBar.scrollLeft=n;return n}
+  try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;
+   let raw=sessionStorage.getItem(viewScrollKey);
+   if(!valid(raw)){const legacy=sessionStorage.getItem(legacyViewScrollKey);if(valid(legacy)){raw=legacy;try{sessionStorage.setItem(viewScrollKey,legacy);sessionStorage.removeItem(legacyViewScrollKey)}catch{}}}
+   if(valid(raw)){const n=Number(raw);viewBar.scrollLeft=n;return n}
   }catch{}
   return null;
  };
  const saveViewScroll=()=>{
   if(!viewBar||!viewScrollKey)return;
-  try{sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))}catch{}
+  try{sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft));sessionStorage.removeItem(legacyViewScrollKey)}catch{}
  };
  // Keep the startup snapshot until pageshow: a browser-native nested-scroll
  // reset can otherwise emit a scroll event and overwrite the saved offset.
