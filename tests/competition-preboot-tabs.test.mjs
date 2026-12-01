@@ -146,6 +146,9 @@ test('NAV-PERSIST-01 strict competition family, same-ID ownership and document i
  const incoming=(id,legacy,base)=>({querySelectorAll:s=>s==='meta[name="fa-competition"]'?[{content:id}]:s==='meta[name="fa-division"]'?(legacy?[{content:legacy}]:[]):[{getAttribute:()=>base}]});
  assert.equal(competitionDocumentIdentity(incoming('IT-1','IT-1','/competitions/it-1/'),'/competitions/it-1/history'),'IT-1');
  assert.equal(competitionDocumentIdentity(incoming('int-2',null,'/competitions/int-2/'),'/competitions/int-2/fixtures'),'int-2');
+ const local='http://app.localhost:2000';
+ assert.equal(competitionDocumentIdentity(incoming('IT-1','IT-1',local+'/competitions/it-1/'),'/competitions/it-1/standings',local),'IT-1');
+ for(const href of ['http://localhost:2000/competitions/it-1/','https://other.test/competitions/it-1/',local+'/competitions/it-2/',local+'/competitions/it-1/?x=1'])assert.throws(()=>competitionDocumentIdentity(incoming('IT-1','IT-1',href),'/competitions/it-1/standings',local),/Wrong competition document identity/);
  assert.throws(()=>competitionDocumentIdentity(incoming('IT-2','IT-2','/competitions/it-2/'),'/competitions/it-1/history'),/Wrong competition document identity/);
  assert.throws(()=>competitionDocumentIdentity(incoming('int-2','IT-2','/competitions/int-2/'),'/competitions/int-2/history'),/Wrong competition document identity/);
 });

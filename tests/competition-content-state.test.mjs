@@ -41,7 +41,7 @@ test('authoritative Standings rebinds links when loading ends after published li
   'only settled authoritative standings can rebind native match anchors');
  assert.match(page,/on\(window,'fa:published-match-links-change',refresh\)/,
   'a settled published collection can also rebind result links');
- assert.match(fixtures,/if\(seq===fetchSequence&&pendingKey===key\)\{[\s\S]*?pendingKey=null;[\s\S]*?render\(\);syncKnockoutLinks\(\);[\s\S]*?notifyPublishedMatchLinks\(\)/,
+ assert.match(fixtures,/if\(active\(\)&&seq===fetchSequence&&pendingKey===key\)\{[\s\S]*?pendingKey=null;[\s\S]*?render\(\);syncKnockoutLinks\(\);[\s\S]*?notifyPublishedMatchLinks\(\)/,
   'only the current published request clears the pending key and rebinds Standings links');
 });
 

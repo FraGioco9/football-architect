@@ -73,10 +73,10 @@ test('Standings mobile subview fades track both scroll edges and responsive over
  assert.match(css,/\.app-standings-subviews\{--app-tabs-fade-left:0px;--app-tabs-fade-right:16px/);
  assert.match(css,/\.app-standings-subviews\[data-can-scroll-left="true"\]\{--app-tabs-fade-left:16px\}/);
  assert.match(css,/\.app-standings-subviews\[data-can-scroll-right="false"\]\{--app-tabs-fade-right:0px\}/);
- assert.match(controller,/subviewStrip\?\.addEventListener\('scroll',syncSubviewEdges,\{passive:true\}\)/);
- assert.match(controller,/window\.addEventListener\('resize',syncSubviewEdges,\{passive:true\}\)/);
- assert.match(controller,/window\.addEventListener\('pageshow',syncSubviewEdges\)/);
- assert.match(controller,/new ResizeObserver\(syncSubviewEdges\)\.observe\(subviewStrip\)/);
+ assert.match(controller,/on\(subviewStrip,'scroll',syncSubviewEdges,\{passive:true\}\)/);
+ assert.match(controller,/on\(window,'resize',syncSubviewEdges,\{passive:true\}\)/);
+ assert.match(controller,/on\(window,'pageshow',syncSubviewEdges\)/);
+ assert.match(controller,/observe\(ResizeObserver,syncSubviewEdges,subviewStrip\)/);
  assert.match(controller,/syncSubviews=\(\)=>\{[\s\S]*?syncSubviewEdges\(\);\n    \};/);
  const source=controller.match(/const syncSubviewEdges=\(\)=>\{([\s\S]*?)\n    \};/);
  assert.ok(source,'edge sync routine remains available');

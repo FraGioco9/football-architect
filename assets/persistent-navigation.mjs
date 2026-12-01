@@ -241,14 +241,18 @@ export function matchInitialScript(incoming,path){
 }
 
 const competitionViews=['standings','postseason','fixtures','stats','history','rules','awards','rewards'];
-export function competitionDocumentIdentity(incoming,path){
+export function competitionDocumentIdentity(incoming,path,origin=null){
   const base=competitionRouteBase(path);if(!base)throw Error('Invalid competition route');
   const slug=base.split('/').at(-1),id=slug.startsWith('int-')?slug:slug.toUpperCase();
   const meta=[...incoming.querySelectorAll('meta[name="fa-competition"]')],legacy=[...incoming.querySelectorAll('meta[name="fa-division"]')],bases=[...incoming.querySelectorAll('base')];
-  if(meta.length!==1||meta[0].content!==id||legacy.length!==(slug.startsWith('int-')?0:1)||legacy.some(node=>node.content!==id)||bases.length!==1||bases[0].getAttribute('href')!==base+'/')throw Error('Wrong competition document identity');
+  const href=bases.length===1?bases[0].getAttribute('href'):null;
+  // The local subdomain server rewrites root-relative href attributes,
+  // including <base>. Accept only the exact requested same-origin equivalent.
+  if(meta.length!==1||meta[0].content!==id||legacy.length!==(slug.startsWith('int-')?0:1)||legacy.some(node=>node.content!==id)||bases.length!==1||
+     !(href===base+'/'||origin&&href===origin+base+'/'))throw Error('Wrong competition document identity');
   return id;
 }
-function stripCompetitionBootstrap(node,id){
+function stripCompetitionBootstrap(node,id,origin){
   const tabs=[...node.querySelectorAll(':scope > .app-competition-tabs [role="tab"]')],panels=[...node.querySelectorAll(':scope > .app-competition-panel')];
   if(tabs.length!==8||panels.length!==8||competitionViews.some(view=>tabs.filter(t=>t.id==='competition-tab-'+view&&t.getAttribute('aria-controls')==='competition-panel-'+view).length!==1||panels.filter(p=>p.id==='competition-panel-'+view).length!==1))throw Error('Incomplete competition views');
   const reward=node.querySelector('[data-competition-rewards]');
@@ -256,7 +260,7 @@ function stripCompetitionBootstrap(node,id){
   const badge=node.querySelector('#app-competition-badge');
   if(!badge||(!id.startsWith('int-')&&!badge.matches('.app-competition-logo-approved')))throw Error('Missing competition badge');
   const markers=['data-fa-competition-tabs-scroll-first-paint','data-fa-competition-first-paint-ready','data-fa-history-first-paint-ready','data-fa-standings-first-paint-ready','data-fa-postseason-first-paint-ready','data-fixtures-first-paint','data-fa-rewards-first-paint-ready','data-fa-competition-selected-panel-first-paint'];
-  const seen=new Set(),scripts=[...node.querySelectorAll('script')];let anonymous=0;
+  const seen=new Set(),scripts=[...node.querySelectorAll('script')];let anonymous=0,localSeason=0;
   for(const script of scripts){
     if(!script.attributes.length){
       const code=script.textContent.trim();
@@ -264,12 +268,15 @@ function stripCompetitionBootstrap(node,id){
       else throw Error('Unexpected unmarked competition bootstrap');
     }else{
       const attr=script.attributes[0],key=attr.name==='data-view-skeleton-first-paint'?attr.name+':'+attr.value:attr.name;
+      // DEV-only parser hint is injected after the season value. Strip it;
+      // warm public state comes exclusively from the verified World clock.
+      if(key==='data-fa-competition-season-first-paint'&&script.attributes.length===1&&!localSeason&&['http://app.localhost:2000','http://localhost:2000'].includes(origin)&&script.textContent.startsWith('(function(){if(window.faDebugEnabled!==true||!document.documentElement.dataset.faDevSeasons)return;')){localSeason++;script.remove();continue;}
       if(script.attributes.length!==1||seen.has(key)||!(markers.includes(key)||['data-view-skeleton-first-paint:history','data-view-skeleton-first-paint:stats','data-view-skeleton-first-paint:awards'].includes(key)))throw Error('Unexpected competition bootstrap');
       seen.add(key);
     }
     script.remove(); // Never execute fetched source.
   }
-  if(anonymous!==2||seen.size!==11||scripts.length!==13)throw Error('Missing competition first-paint bootstrap');
+  if(anonymous!==2||seen.size!==11||scripts.length!==13+localSeason)throw Error('Missing competition first-paint bootstrap');
 }
 function readPage(doc, html, url) {
   // Template content is inert: even detached copies of the shared logo or
@@ -287,14 +294,14 @@ function readPage(doc, html, url) {
     if(!previous||!next||previous.textContent!==next.textContent)
       throw Error('Incompatible shell version');
   }
-  const competitionId=spec.competitionDetail?competitionDocumentIdentity(incoming,url.pathname):null;
+  const competitionId=spec.competitionDetail?competitionDocumentIdentity(incoming,url.pathname,url.origin):null;
   const main=incoming.querySelector('#main-content');
   const sections=mainSections(main,spec);
   const title=incoming.querySelector('title')?.textContent.trim(),description=incoming.querySelector('meta[name="description"]')?.content;
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
     if(sharedHidden.has(node.id))return {id:node.id,node:null};
-    if(spec.competitionDetail&&node.id===spec.id)stripCompetitionBootstrap(node,competitionId);
+    if(spec.competitionDetail&&node.id===spec.id)stripCompetitionBootstrap(node,competitionId,url.origin);
     if(spec.clubDetail&&node.id===spec.id){
       const scripts=[...node.querySelectorAll('script')];
       if(scripts.length!==1||scripts[0].attributes.length!==1||!scripts[0].hasAttribute('data-fa-club-first-paint')||
@@ -627,7 +634,8 @@ async function installBrowserPilot(win,doc){
     dispose();
     navigationPhase='commit:content';
     main.replaceChildren(...children);
-    for(const node of doc.querySelectorAll('meta[name="fa-competition"],meta[name="fa-division"],base[href^="/competitions/"],style[data-fa-competition-shell]'))node.remove();
+    if(competitionRouteBase(displayed))for(const node of doc.querySelectorAll('base[href]'))node.remove();
+    for(const node of doc.querySelectorAll('meta[name="fa-competition"],meta[name="fa-division"],style[data-fa-competition-shell]'))node.remove();
     if(prepared.spec.competitionDetail){
       for(const [name,value] of [['fa-competition',prepared.competitionId],['fa-division',prepared.preparedCompetition.divisionId]])if(value){const meta=doc.createElement('meta');meta.name=name;meta.content=value;doc.head.append(meta);}
       const base=doc.createElement('base');base.href=competitionRouteBase(url.pathname)+'/';doc.head.append(base);
