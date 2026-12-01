@@ -1,4 +1,18 @@
-# #891 — Currency branding compatibility checkpoint
+# #891 — Conductor Credits currency contract (Draft/HOLD)
+
+## Current task-branch contract — 1 December 2026
+
+On task-branch baseline `692266c`, the sole public currency is **Conductor Credits ($CC)**. This is implemented source, not a deployment or final certification. The owner has rejected a legacy API compatibility window. Unmarked monetary requests and requests with the optional current `denomination=cc2` marker use the same public CC projection; obsolete monetary markers and sort keys are rejected. The response marker is `ccDenomination: "cc-denomination-v2"`; Player Detail retains its three-field body and uses `X-FA-CC-Denomination`. The current public monetary keys and their explicit conversions are owned by [cc-read-projection.mjs](../backend/src/cc-read-projection.mjs). No alternative unscaled public monetary response is supported.
+
+Canonical accounting integers remain unchanged. The public conversion is exactly 1,000 CC per base unit, using [cc-denomination.mjs](../assets/cc-denomination.mjs); format already-public amounts with [cc-amount-format.mjs](../assets/cc-amount-format.mjs). Do not apply a second conversion or recalculate signed terms, ledger entries, or rewards. Migration 0051 renames physical monetary columns, not amounts. Historical V1 serialization and hashes retain their original keys, including the ordered signed-opening-contract row preimage in the bootstrap persistence module and the economic evidence codecs. Rejection tests for retired transport identifiers are not compatibility implementations.
+
+The earlier [#830 denomination report](arc-denomination-830.md) and [youth quote sensitivity](economy-full-payroll-arc-quote.md) are historical records, not current transport or pricing instructions. Preserve their original units, values and evidence. The [technical cutover record](currency-brand-891-cutover.md) records the superseding owner decision and staged migration evidence. Historical calibration snapshots and applied migrations must not be renamed or rewritten simply for terminology consistency.
+
+**Outstanding:** exhaustive source/fixture/configuration inventory; canonical HTML parity; exact-head native tests, isolated D1 and FULL evidence; five-locale visual QA; separate live read-only #830 acceptance and authorized coordinated activation. No remote migration, deployment or merge is implied by this documentation.
+
+---
+
+## Historical initial branding checkpoint (superseded where inconsistent)
 
 Baseline: `c878e6450ef142acf615aac991fb2522b4e2cc2f`. Owner-approved public name: **Conductor Credits ($CC)**. This is a partial source checkpoint, not a certified rebrand or release. No additional multiplication, conversion, financial rounding, database or API modification.
 

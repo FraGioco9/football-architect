@@ -2,6 +2,10 @@
 
 > **Living contract — REPO-04 #358, 2026-11-06.** The current section describes reviewed repository source at `main@f9b595636d02d4a1ebfdbd967e1a97c18f2dd41d`. Dates, SHA baselines, Draft/HOLD labels and gates in the following original record are **historical evidence**, not today's release state. No merge/deploy/remote D1 authorization is implied.
 
+## Currency boundary (#891 candidate)
+
+For the CC-only candidate, see the [currency contract](../docs/currency-brand-891.md) and its explicit projection owner. Earlier staged denomination examples do not describe an alternative supported transport. Candidate source is not proof of hosted activation.
+
 ## Current public, Player and Admin HTTP contract
 
 `backend/src/index.ts` dispatches public routes; `http-player.ts`, `http-admin.ts` and `http-contract.ts` own methods, envelopes, errors, auth and origin rules. This is a **source-implemented endpoint inventory**, not permission to call hosted endpoints.

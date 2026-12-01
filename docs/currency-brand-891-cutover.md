@@ -6,7 +6,9 @@ Immutable V1 journal and receipt serialization, applied migrations and digest ke
 
 ---
 
-# #891 — CC technical cutover (owner-approved implementation; Draft/HOLD)
+# #891 — Historical staged cutover proposal and implementation checkpoints (Draft/HOLD)
+
+The following dated checkpoints preserve the earlier proposal and evidence. Where they describe temporary legacy transport, source aliases or bookmark conversion, the CC-only decision above supersedes them. See [current currency contract](currency-brand-891.md).
 
 ## Scope and invariants
 
