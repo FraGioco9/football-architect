@@ -9,7 +9,7 @@ import {CC_LIMIT,clubTreasuryId,userWalletId,economicAssert,economicReconciliati
 import {requireEconomicGenesisGuard} from './economic-genesis.ts';
 import {coachTerminationEvidence} from './club-coach-termination-policy.ts';
 import {prepareClubCoachCutoff} from './club-coach-cutoff.ts';
-import {coachPostingPlan} from './club-coach-posting-policy.ts';
+import {coachJournalDraft,coachPostingPlan} from './club-coach-posting-policy.ts';
 type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;annual_salary_base:number;first_payday_tick:number;end_season:number};
 type Summary={rawCount:number;verifiedCount:number;firstTick:number|null;lastTick:number|null;unpaidSeals:number};
 const fail=()=>new ApiError(409,'coach_termination_evidence_invalid');
@@ -51,7 +51,10 @@ export async function prepareTerminationPosting(db:Database,world:WorldV1,term:T
   const route=coachPostingPlan({kind,amountBase,clubKey:term.club_key,coachId:term.coach_id,availableDebitBase:d.available_cc,creditBalanceBase:c.balance_cc,ledgerLimitBase:CC_LIMIT});
   guards.push(economicAssert(db,'SELECT 1 FROM ('+balanceSql+') WHERE kind=? AND owner_id=? AND available_cc=?',[debit,d.kind,d.owner_id,d.available_cc]),
    economicAssert(db,'SELECT 1 FROM ('+balanceSql+') WHERE kind=? AND owner_id=? AND balance_cc=?',[credit,c.kind,c.owner_id,c.balance_cc]));
-  posting={...route,businessKey,requestKey:businessKey,sourceId:receiptId,configVersion:control.active_version,generation:world.generation,season:world.seasonNumber,day:world.day};
+  const draft=coachJournalDraft({kind,contractId:term.id,eventId,clubKey:term.club_key,coachId:term.coach_id,amountBase,
+   generation:world.generation,season:world.seasonNumber,day:world.day});
+  if(draft.businessKey!==businessKey||draft.sourceId!==receiptId||draft.debit!==route.debit||draft.credit!==route.credit)throw fail();
+  posting={...draft,configVersion:control.active_version};
  }
  const recipient=kind==='resignation'?club:term.coach_id;
  const receipt=db.prepare(`INSERT INTO club_coach_settlements

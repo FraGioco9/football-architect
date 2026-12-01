@@ -13,6 +13,7 @@ import {requireEconomicGenesisGuard} from './economic-genesis.ts';
 import {prepareCoachActivityObservation} from './club-coach-activity-plans.ts';
 import {coachContractInboxStatements} from './inbox.ts';
 import {coachPaydayEligible,coachPaydayIdentity,createCoachPaydaySeal,readCoachPaydaySeal} from './club-coach-payday-policy.ts';
+import {coachJournalDraft} from './club-coach-posting-policy.ts';
 type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;signed_at:number;first_payday_tick:number;end_season:number;annual_salary_base:number;last_access_at:number};
 type Event={id:string;occurred_at:number;payload_json:string;request_hash:string;contract_id:string;club_key:string;generation:string;season:number;day:number;kind:string};
 const fail=()=>new ApiError(409,'coach_payday_evidence_invalid');
@@ -75,7 +76,7 @@ export async function prepareCoachPaydaySettlement(db:Database,clubKey:string,no
  const receiptEffects=[receipt,abortUnless(db,verifySql,verifyArgs)];
  // When the seal is new, the coordinator can seal and settle in one batch;
  // if it commits only the seal, it must reread the plan before posting.
- const posting=seal.amountBase===0?null:{purpose:'COACH_PAYROLL' as const,businessKey:identity.businessKey,sourceId:identity.receiptId,
-  generation:term.generation,season:p.season,day:p.day,lines:[{accountId:'club:'+clubKey,amountBase:-seal.amountBase},{accountId:'user:'+term.coach_id,amountBase:seal.amountBase}]};
+ const posting=seal.amountBase===0?null:coachJournalDraft({kind:'payday',contractId:term.id,eventId:identity.sealId,
+  generation:term.generation,season:p.season,day:p.day,clubKey,coachId:term.coach_id,amountBase:seal.amountBase});
  return {kind:'due' as const,guards,sealEffects,receiptEffects,posting,receiptId:identity.receiptId,seal,cutoffAt,coachId:term.coach_id};
 }
