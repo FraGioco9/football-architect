@@ -584,7 +584,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
    };
    const select=(value,focus)=>{
     if(!subviews.includes(value))return;
-    panel.dataset.faStatsSelectedView=value;
+    panel.dataset.fcStatsSelectedView=value;
     const current=panel.querySelector('[data-competition-skeleton-root]');
     if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
      const template=document.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
@@ -700,7 +700,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
    };
    const select=(value,focus)=>{
     if(!subviews.includes(value))return;
-    panel.dataset.faStatsSelectedView=value;
+    panel.dataset.fcStatsSelectedView=value;
     const current=panel.querySelector('[data-competition-skeleton-root]');
     if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
      const template=document.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
@@ -769,7 +769,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
    };
    const select=(value,focus)=>{
     if(!subviews.includes(value))return;
-    panel.dataset.faStatsSelectedView=value;
+    panel.dataset.fcStatsSelectedView=value;
     const current=panel.querySelector('[data-competition-skeleton-root]');
     if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
      const template=document.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
