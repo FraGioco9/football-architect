@@ -116,3 +116,9 @@
 .app-admin-view .inspection-rehearsal table.app-players-table[data-inspection-table] :is(th,td):nth-child(2){width:6%}
 .inspection-rehearsal td[data-inspection-value]{font-variant-numeric:tabular-nums}
 .inspection-status-row [data-inspection-value]{text-align:right;color:var(--text);font-weight:650}
+
+/* Fixed slots for localized aggregate notes and long payday descriptions. */
+[data-admin-inspection="economy"] .inspection-economy-note{box-sizing:border-box;min-block-size:3.9em;max-block-size:3.9em;line-height:1.3;overflow:auto;color:var(--muted);font-size:13px;margin:0}
+[data-admin-inspection="economy"] .inspection-status-row>span{min-width:0;overflow-wrap:anywhere;flex:1}
+[data-admin-inspection="economy"] .inspection-status-row>span:last-child{text-align:end}
+@media(max-width:620px){[data-admin-inspection="economy"] .inspection-economy-note{min-block-size:5.2em;max-block-size:5.2em}}
