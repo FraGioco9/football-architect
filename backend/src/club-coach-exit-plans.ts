@@ -47,14 +47,18 @@ export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,i
  const amountBase=input.action==='resigned'?evidence.amounts.resignationBase:input.action==='dismissed'?evidence.amounts.dismissalBase:0;
  const settlement=policy.requiresSettlement?await prepareTerminationPosting(db,world,term,eventId,input.action==='resigned'?'resignation':'dismissal',amountBase,now):null;
  if(settlement)guards.push(...settlement.guards);
- const effects=[
+ const beforePosting=[
   db.prepare(`INSERT INTO club_coach_events
    (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
-   VALUES(?,?,?,?,?,NULL,?,?,?,?,?,?,?)`).bind(eventId,eventId,hash,term.club_key,term.id,actor,input.action,world.generation,world.seasonNumber,world.day,now,JSON.stringify({contractVersion:term.version,amountBase,nextUnsettledTick:evidence.amounts.nextUnsettledTick,paydayCutoff:evidence.cutoff})),
+   VALUES(?,?,?,?,?,NULL,?,?,?,?,?,?,?)`).bind(eventId,eventId,hash,term.club_key,term.id,actor,input.action,world.generation,world.seasonNumber,world.day,now,JSON.stringify({contractVersion:term.version,amountBase,nextUnsettledTick:evidence.amounts.nextUnsettledTick,paydayCutoff:evidence.cutoff}))
+ ];
+ const afterPosting=[
   ...(settlement?.receiptEffects??[]),
   db.prepare('UPDATE club_coach_contracts SET version=version+1,closed_at=?,close_reason=? WHERE id=? AND version=? AND closed_at IS NULL').bind(now,policy.reason,term.id,term.version)
  ];
- return {replay:false,eventId,world,term,guards,effects,requiresSettlement:policy.requiresSettlement,
+ // Positive postings must be inserted between the event and receipt. Do not
+ // expose a combined effects array to an unwired financial caller.
+ return {replay:false,eventId,world,term,guards,beforePosting,afterPosting,requiresSettlement:policy.requiresSettlement,
   resignationPenaltyBase:input.action==='resigned'?amountBase:null,
   dismissalBase:input.action==='dismissed'?amountBase:null,posting:settlement?.posting??null,requiresCustodyFulfillment:input.action==='license_acquired',
   expectedLicenseVersion:row.license_version??0,expectedLicenseAccount:row.license_account} as const;

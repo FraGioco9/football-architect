@@ -1,7 +1,8 @@
 /** #855: settlement composition for one due Coach contract.
  * No HTTP route or direct execution: the coordinator must establish combined
  * player/Coach funding BEFORE sealing either payroll and add Admin access.
- * The positive posting intent is denomination-neutral pending #894. */
+ * The positive posting intent remains denomination-neutral until the Coach
+ * purpose guard and atomic coordinator are certified. */
 import type {Database,Statement} from './database.ts';
 import {ApiError} from './errors.ts';
 import {hashText} from './auth.ts';

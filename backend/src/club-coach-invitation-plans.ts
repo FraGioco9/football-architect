@@ -131,6 +131,7 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
  const effects=[db.prepare('UPDATE club_coach_invitations SET status=?,resolved_at=? WHERE id=?').bind(status,now,invitation.id)];
  let contractId:string|null=null;
  let posting:Awaited<ReturnType<typeof prepareTerminationPosting>>['posting']=null;
+ let postingBoundary:number|null=null;
  if(action==='accept'){
   if(invitation.kind==='renewal'){
    const successor=await prepareNegotiatedCoachSuccessor(db,world,invitation,now);
@@ -164,8 +165,9 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
     const settlement=await prepareTerminationPosting(db,world,incumbent,replacedId,'dismissal',immediateDebitBase,now);
     posting=settlement.posting;
     guards.push(...settlement.guards);
-    effects.push(event(db,{eventId:replacedId,businessKey:replacedId,requestHash:await hashText(JSON.stringify([invitation.id,payload]))},{clubKey:invitation.club_key,invitationId:invitation.id,contractId:incumbent.id,actor:session.actor.id,kind:'replaced',world,now,payload}),
-     ...settlement.receiptEffects,
+    effects.push(event(db,{eventId:replacedId,businessKey:replacedId,requestHash:await hashText(JSON.stringify([invitation.id,payload]))},{clubKey:invitation.club_key,invitationId:invitation.id,contractId:incumbent.id,actor:session.actor.id,kind:'replaced',world,now,payload}));
+    if(posting)postingBoundary=effects.length;
+    effects.push(...settlement.receiptEffects,
      db.prepare("UPDATE club_coach_contracts SET version=version+1,closed_at=?,close_reason='replaced' WHERE id=? AND version=? AND closed_at IS NULL").bind(now,incumbent.id,incumbent.version));
    }else{
     if(incumbent.coach_id!==invitation.candidate_id)throw staleInvitation();
@@ -193,5 +195,10 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
  effects.push(event(db,identity,{clubKey:invitation.club_key,invitationId:invitation.id,contractId,actor:session.actor.id,kind:status,world,now,payload:{}}));
  // All economic acceptance effects remain unwired until journal purpose
  // support, final cutoff and notice integration are certified together.
- return {replay:null,world,invitation,contractId,posting,requiresEconomicProof:action==='accept',guards,effects,eventId:identity.eventId} as const;
+ if(posting){
+  if(postingBoundary===null||postingBoundary<1||postingBoundary>=effects.length)throw unavailable();
+  return {replay:null,world,invitation,contractId,posting,requiresEconomicProof:true,guards,
+   effects:[] as Statement[],beforePosting:effects.slice(0,postingBoundary),afterPosting:effects.slice(postingBoundary),eventId:identity.eventId} as const;
+ }
+ return {replay:null,world,invitation,contractId,posting:null,requiresEconomicProof:action==='accept',guards,effects,eventId:identity.eventId} as const;
 }
