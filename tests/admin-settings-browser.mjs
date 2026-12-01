@@ -1264,7 +1264,8 @@ try{
    await page.waitForFunction(()=>!document.querySelector('[data-audit-apply]').disabled);
    assert.deepEqual(await geometry(),beforeRefresh);
    assert.equal(reads.at(-1),'category=calendar&operation=advance-admin-calendar-v1');
-   assert.equal(await root.locator('[data-audit-rows] tr').first().locator('td:nth-child(3)').innerText(),'Calendar advancement');
+   // WebKit may append a layout-generated newline to a block inside a table cell.
+   assert.equal((await root.locator('[data-audit-rows] tr').first().locator('td:nth-child(3)').innerText()).trim(),'Calendar advancement');
    assert.equal(await root.locator('[data-audit-rows] [title]').count(),0);
    const playerLink=root.locator('.audit-player-link');assert.equal(await playerLink.count(),1);assert.equal(await playerLink.innerText(),'Luca Rossi');assert.equal(await playerLink.getAttribute('href'),'/players/59001');
    assert.equal(await playerLink.evaluate(a=>getComputedStyle(a).display),'inline');
