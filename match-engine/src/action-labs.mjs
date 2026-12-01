@@ -302,7 +302,7 @@ export function createControlledActionLab(RAPIER,id,{
     (carryRunwayStart&&id!=='carry-solo'))
   throw new TypeError('Long-running pre-kickoff runway only for Solo Carry');
  if(typeof bodyRelativeCarryStance!=='boolean'||bodyRelativeCarryStance&&
-    (id!=='carry-solo'||!carryRunwayStart||soloCarryLockedPhase!==null||
+    (!(id==='carry-solo'&&carryRunwayStart||id==='dribble-1v1'&&collectiveApproaches&&bodyGuardEnabled&&!directedDribble)||soloCarryLockedPhase!==null||
      nativeFixedCarryResearch||intentDrivenSoloCarry||historicalEvidenceBaseline||historicalCarryPhysics))
   throw new TypeError('Body-relative stance is restricted to current Carry movement exercises');
  if(![0,0.06,0.1].includes(soloSprintActiveFootReleaseM)||
@@ -379,7 +379,7 @@ export function createControlledActionLab(RAPIER,id,{
   throw new TypeError('Sprint cadence and lateral-tracking research require guarded solo Carry');
  const smallSided=spec.mode==='situation'?
   smallSidedSetup(id,shotSide,INITIAL_PLAYERS,{
-   variantIndex,carryRunwayStart,tapInStart:shotProfile==='tap-in',firstTimeShot,shoulderStart:duelTackleProfile==='shoulder',interceptionStart:duelTackleProfile==='interception',blockStart:duelTackleProfile==='block'
+   variantIndex,carryRunwayStart,rotatedCarryDuel:bodyRelativeCarryStance&&id==='dribble-1v1',tapInStart:shotProfile==='tap-in',firstTimeShot,shoulderStart:duelTackleProfile==='shoulder',interceptionStart:duelTackleProfile==='interception',blockStart:duelTackleProfile==='block'
   }):null;
  const refereeMode=spec.mode==='referee';
  if(typeof historicalEvidenceBaseline!=='boolean'||(historicalEvidenceBaseline&&smallSided))
@@ -546,6 +546,7 @@ export function createControlledActionLab(RAPIER,id,{
    ...(firstTimeShot?{researchFirstTimeShot:true}:{}),
    ...(variantIndex>0?{researchSmallSidedVariantIndex:variantIndex}:{}),
    ...(carryRunwayStart?{researchCarryRunwayStart:true}:{}),
+   ...(bodyRelativeCarryStance&&id==='dribble-1v1'?{researchRotatedCarryDuel:true}:{}),
    ...(nativeFixedCarryResearch?{researchNativeFixedCarry:true}:{}),
    ...(id==='carry-solo'&&(historicalCarryPhysics||intentDrivenSoloCarry)?{researchHistoricalCarryMotion:true}:{}),
    ...(soloSprintPursuitLeadM!==0?{

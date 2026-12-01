@@ -360,9 +360,10 @@ export function getSmallSidedScenario(id){
 // unrestricted native football. This metadata never enters the action scores.
 export function supportsNativeOpenPlay(id){return byId.get(id)?.nativeOpenPlay===true;}
 export function smallSidedSetup(id,side,canonicalPlayers,{
- variantIndex=0,carryRunwayStart=false,tapInStart=false,firstTimeShot=false,shoulderStart=false,interceptionStart=false,blockStart=false
+ variantIndex=0,carryRunwayStart=false,tapInStart=false,firstTimeShot=false,shoulderStart=false,interceptionStart=false,blockStart=false,rotatedCarryDuel=false
 }={}){
  const d=getSmallSidedScenario(id);
+ if(typeof rotatedCarryDuel!=='boolean'||rotatedCarryDuel&&(id!=='dribble-1v1'||shoulderStart||interceptionStart||blockStart||carryRunwayStart))throw new TypeError('Rotated geometry requires current Carry duel');
  if(typeof blockStart!=='boolean'||blockStart&&(id!=='defender-1v1'||shoulderStart||interceptionStart))throw new TypeError('Block requires three original players');
  if(typeof interceptionStart!=='boolean'||(interceptionStart&&(id!=='pass-pair'||shoulderStart)))throw new TypeError('Interception start requires isolated rolling 1v1');
  if(typeof shoulderStart!=='boolean'||(shoulderStart&&id!=='dribble-1v1'))
@@ -412,7 +413,7 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
   return freeze(canonicalPlayers.map(p=>{
    if(!activeIds.includes(p.id))return p;
    const [x,y]=positions.get(p.id);
-   return freeze({...p,x:dir*x,y,baseX:dir*x,baseY:y,
+   return freeze({...p,x:dir*x,y:rotatedCarryDuel?dir*y:y,baseX:dir*x,baseY:rotatedCarryDuel?dir*y:y,
     vx:0,vy:0,blockedBy:null,...(shoulderStart?{facingRad:dir===1?0:Math.PI}:{})});
   }));
  }
@@ -696,7 +697,7 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
   ...(blockStart?{blockStart:true}:{}),
   ball:freeze({preset:'roll',
    seed:'me-small-'+id+(variantIndex===0?'':'-v'+variantIndex)+'-'+side,
-   x:dir*ballX,y:ballY,z:0,vx:0,vy:0,vz:0}),
+   x:dir*ballX,y:rotatedCarryDuel?dir*ballY:ballY,z:0,vx:0,vy:0,vz:0}),
   genuinePhysicalPlayers:activeIds.length,
   officialMatchResult:null
  });

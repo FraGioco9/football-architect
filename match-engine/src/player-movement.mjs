@@ -1726,7 +1726,7 @@ export function createPlayerMovement(options={}){
      k!=='researchB06bNativeShotSide'&&
      k!=='researchSmallSidedSituation'&&k!=='researchSmallSidedSide'&&
      k!=='researchSmallSidedVariantIndex'&&k!=='researchCollectiveApproaches'&&k!=='researchShoulderStart'&&k!=='researchInterceptionStart'&&k!=='researchBlockStart'&&k!=='researchTapInStart'&&k!=='researchFirstTimeShot'&&
-     k!=='researchNativeFundamentals'&&k!=='researchCarryRunwayStart'&&
+     k!=='researchNativeFundamentals'&&k!=='researchCarryRunwayStart'&&k!=='researchRotatedCarryDuel'&&
      k!=='researchNativeFixedCarry'&&k!=='researchHistoricalCarryMotion'&&
      k!=='researchSoloSprintPursuitLeadM'&&
      k!=='researchSoloCarryLockedPhase'&&
@@ -1893,6 +1893,7 @@ export function createPlayerMovement(options={}){
         (options.researchSoloCarryPlayerAttributes===undefined?0:1)+
         (options.researchNativeFundamentals===undefined?0:1)+
         (options.researchCarryRunwayStart===true?1:0)+
+         (options.researchRotatedCarryDuel===true?1:0)+
         (options.researchNativeFixedCarry===true?1:0)+
         (options.researchHistoricalCarryMotion===true?1:0)+
         (options.researchSoloSprintPursuitLeadM===undefined?0:1)))||
@@ -1916,6 +1917,7 @@ export function createPlayerMovement(options={}){
     (options.researchTapInStart!==undefined&&(options.researchTapInStart!==true||options.researchSmallSidedSituation!=='shot-solo'))||
     (options.researchSmallSidedVariantIndex!==undefined&&
      options.researchSmallSidedSituation===undefined)||
+    (options.researchRotatedCarryDuel!==undefined&&(options.researchRotatedCarryDuel!==true||options.researchSmallSidedSituation!=='dribble-1v1'||options.researchCollectiveApproaches!==true||options.researchSmallSidedBodyFeedback!==true))||
     (options.researchCarryRunwayStart!==undefined&&
      (options.researchCarryRunwayStart!==true||
       options.researchSmallSidedSituation!=='carry-solo'))||
@@ -1967,7 +1969,7 @@ export function createPlayerMovement(options={}){
   smallSidedSetup(options.researchSmallSidedSituation,
    options.researchSmallSidedSide,INITIAL_PLAYERS,
    {variantIndex:options.researchSmallSidedVariantIndex??0,
-    carryRunwayStart:options.researchCarryRunwayStart===true,tapInStart:options.researchTapInStart===true,firstTimeShot:options.researchFirstTimeShot===true,shoulderStart:options.researchShoulderStart===true,interceptionStart:options.researchInterceptionStart===true,blockStart:options.researchBlockStart===true});
+    carryRunwayStart:options.researchCarryRunwayStart===true,rotatedCarryDuel:options.researchRotatedCarryDuel===true,tapInStart:options.researchTapInStart===true,firstTimeShot:options.researchFirstTimeShot===true,shoulderStart:options.researchShoulderStart===true,interceptionStart:options.researchInterceptionStart===true,blockStart:options.researchBlockStart===true});
  if(smallSided?.fullField&&options.researchCollectiveApproaches!==true)throw new TypeError('Full field requires native open play movement');
  if(options.researchNativeFundamentals!==undefined&&(!smallSided||!Array.isArray(options.researchNativeFundamentals)))throw new TypeError('Native movement mask requires bounded participants');
  const boundNativeFundamentals=options.researchNativeFundamentals===undefined?null:createNativeFundamentalMask(options.researchNativeFundamentals);

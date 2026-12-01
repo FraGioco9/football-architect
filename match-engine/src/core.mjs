@@ -197,7 +197,7 @@ export function createEngine(RAPIER, input = {}, {
       diagnosticSmallSidedSituation!=='carry-solo'))
    throw new TypeError('Pre-kickoff runway only for solo native/intent research');
   if(typeof diagnosticBodyRelativeCarryStance!=='boolean'||diagnosticBodyRelativeCarryStance&&
-     (diagnosticSmallSidedSituation!=='carry-solo'||!diagnosticCarryRunwayStart||
+     (!(diagnosticSmallSidedSituation==='carry-solo'&&diagnosticCarryRunwayStart||diagnosticSmallSidedSituation==='dribble-1v1'&&diagnosticCollectiveActions&&diagnosticSmallSidedBodyGuardEnabled&&!diagnosticDirectedDribble)||
       !diagnosticPlayerFootContactsEnabled||!diagnosticAutonomousFixtureActionEnabled||
       diagnosticHistoricalCarryPhysics||diagnosticIntentDrivenSoloCarryEnabled||
       diagnosticNativeFixedCarryResearchEnabled))
@@ -303,7 +303,7 @@ export function createEngine(RAPIER, input = {}, {
    smallSidedSetup(diagnosticSmallSidedSituation,
     diagnosticSmallSidedSide,INITIAL_PLAYERS,
     {variantIndex:diagnosticSmallSidedVariantIndex,
-     carryRunwayStart:diagnosticCarryRunwayStart,tapInStart:diagnosticIsolatedShotProfile==='tap-in',firstTimeShot:diagnosticFirstTimeShot,shoulderStart:diagnosticDuelTackleProfile==='shoulder',interceptionStart:diagnosticDuelTackleProfile==='interception',blockStart:diagnosticDuelTackleProfile==='block'});
+     carryRunwayStart:diagnosticCarryRunwayStart,rotatedCarryDuel:diagnosticBodyRelativeCarryStance&&diagnosticSmallSidedSituation==='dribble-1v1',tapInStart:diagnosticIsolatedShotProfile==='tap-in',firstTimeShot:diagnosticFirstTimeShot,shoulderStart:diagnosticDuelTackleProfile==='shoulder',interceptionStart:diagnosticDuelTackleProfile==='interception',blockStart:diagnosticDuelTackleProfile==='block'});
    if(!diagnosticPlayerFootContactsEnabled||
       !diagnosticAutonomousFixtureActionEnabled||
       diagnosticPlayerBodyCollidersEnabled||diagnosticSharedContactEventsEnabled||
@@ -530,7 +530,7 @@ export function createEngine(RAPIER, input = {}, {
   smallSidedSetup(diagnosticSmallSidedSituation,
    diagnosticSmallSidedSide,INITIAL_PLAYERS,
    {variantIndex:diagnosticSmallSidedVariantIndex,
-     carryRunwayStart:diagnosticCarryRunwayStart,tapInStart:diagnosticIsolatedShotProfile==='tap-in',firstTimeShot:diagnosticFirstTimeShot,shoulderStart:diagnosticDuelTackleProfile==='shoulder',interceptionStart:diagnosticDuelTackleProfile==='interception',blockStart:diagnosticDuelTackleProfile==='block'});
+     carryRunwayStart:diagnosticCarryRunwayStart,rotatedCarryDuel:diagnosticBodyRelativeCarryStance&&diagnosticSmallSidedSituation==='dribble-1v1',tapInStart:diagnosticIsolatedShotProfile==='tap-in',firstTimeShot:diagnosticFirstTimeShot,shoulderStart:diagnosticDuelTackleProfile==='shoulder',interceptionStart:diagnosticDuelTackleProfile==='interception',blockStart:diagnosticDuelTackleProfile==='block'});
  // Locked carry exercises keep their experimental physical setup. Open
  // play uses the same ordinary ball and shoe physics for every fixture.
  const isolatedCarry=!diagnosticCollectiveActions&&(smallSided?.id==='dribble-1v1'||smallSided?.id==='carry-solo');
@@ -733,10 +733,9 @@ export function createEngine(RAPIER, input = {}, {
   const shoeBridge=diagnosticPlayerFootContactsEnabled?
     createPrivateRapierFootContactBridge(RAPIER,world,ballCollider,stagedShoes,
      {...(sharedContactQueue?{sharedQueue:sharedContactQueue}:{}),
-      ...(pairedShoeBridge?{nativeCarryStride:true,currentCarryCycle:!diagnosticNativeFixedCarryResearchEnabled}:{}),
+      ...(pairedShoeBridge?{nativeCarryStride:true,currentCarryCycle:!diagnosticNativeFixedCarryResearchEnabled,bodyRelativeCarryStance:diagnosticBodyRelativeCarryStance}:{}),
       ...(pairedShoeBridge&&smallSided.id==='carry-solo'?{
        pairedCarryReadoutId:smallSided.side+'-10',
-       bodyRelativeCarryStance:diagnosticBodyRelativeCarryStance,
        soloShoeWidthScale:diagnosticSoloShoeWidthScale,
        soloShoeLengthScale:diagnosticSoloShoeLengthScale,
        soloRecoveryStepScale:diagnosticSoloRecoveryStepScale,

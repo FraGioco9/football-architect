@@ -1727,8 +1727,8 @@ test('#893 existing native 1v1 observes all movement requests without overriding
 
 test('#893 isolates the first opposed asymmetry against the unchanged native duel',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
- const capture=(shotSide,explicit)=>{
-  const lab=createCurrentActionLab(R,'dribble-1v1',{shotSide,variantIndex:0,
+ const capture=(shotSide,explicit,rotated=false)=>{
+  const lab=createCurrentActionLab(R,'dribble-1v1',{shotSide,variantIndex:0,bodyRelativeCarryStance:rotated,
    ...resolveInlineActionLabOptions('dribble-1v1')});
   const actorId=shotSide+'-10',opponentId=(shotSide==='home'?'away':'home')+'-2';
   const role=id=>id===actorId?'attacker':id===opponentId?'defender':id??null;
@@ -1797,5 +1797,10 @@ test('#893 isolates the first opposed asymmetry against the unchanged native due
    firstAction:first.action??null};
  };
  console.log('ME-893 OPPOSED BASELINE '+JSON.stringify({prefix,initial:{home:home[0],away:away[0]},rotation:audit(home,away,1),reflection:audit(home,away,-1)}));
+ const rotatedHome=capture('home',false,true),rotatedAway=capture('away',false,true);
+ for(const actor of ['attacker','defender']){
+  assert.ok(Math.hypot(rotatedHome[0][actor].x+rotatedAway[0][actor].x,rotatedHome[0][actor].y+rotatedAway[0][actor].y)<1e-8,'same anatomical starting geometry');
+ }
+ console.log('ME-893 OPPOSED ROTATED '+JSON.stringify(audit(rotatedHome,rotatedAway,1)));
  assert.ok(home.some(f=>f.action)&&away.some(f=>f.action),'diagnose a real duel, not an idle fixture');
 });
