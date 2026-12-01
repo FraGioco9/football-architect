@@ -25,6 +25,7 @@
    if(!host.faDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
   }finally{own(host.faDisposeClubFirstPaint);}
  }catch(error){dispose();throw error;}
+ if(window.faMountClubHistoryUi)own(window.faMountClubHistoryUi(host));
  void initialize();return dispose;
  async function initialize(){
  let rosterMenuEvents=null,rosterStatTip=null,rosterStatActive=null;

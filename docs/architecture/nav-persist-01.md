@@ -411,3 +411,12 @@ dispose, roster preboot release, blocked stale callback and no new pageshow
 listener on warm entry. Parent also owns partially created preboot on failure.
 Route integration still needs the shared History modal extraction, canonical
 crest catalogue check, native fallback and intra-club history coordination.
+
+## Club record popup lifetime
+
+Keep the existing competition History computation and dialog presentation.
+Expose a separate idempotent Club host mount; importing the trusted script
+on a different page is inert. Club disposal closes/removes its portals,
+restores shell overflow synchronously and clears only its own public helpers.
+A queued native close event cannot unlock or focus a subsequent Club page.
+Cold Club mounting and the existing competition-only record API stay intact.

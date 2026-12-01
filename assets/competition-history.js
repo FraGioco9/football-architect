@@ -45,8 +45,13 @@
 /* HISTORY-UI-11 player record contract: no fictional or incomplete data. */
 (() => {
   "use strict";
-  const panel=document.getElementById("competition-panel-history");
-  if(!panel&&!document.getElementById("club-page"))return;
+  if(window.faMountClubHistoryUi)return;
+  const clubScopes=new WeakMap();
+  function mount(panel,clubHost=null){
+  if(!panel&&!clubHost)return null;
+  if(clubHost&&clubScopes.has(clubHost))return clubScopes.get(clubHost);
+  let disposed=false;
+  const clubDialogs=new Map();
   const competitionId=window.faCompetitionContext?.definition.id||document.querySelector('meta[name="fa-competition"]')?.content;
   const fields={
     seasonGoals:["goals",true],seasonAssists:["assists",true],
@@ -304,7 +309,7 @@
   // Shared modal for verified club ties in both DEV previews and normal History.
   // Keep formatting, focus, modal animations and scroll handling identical.
   function openClubDialog({title,value,entries,trigger,identity,seasonLink}){
-    if(!Array.isArray(entries)||!entries.length)return;
+    if(disposed||!Array.isArray(entries)||!entries.length)return;
     const grouped=new Map();
     for(const {club,season} of entries){
       if(!club)continue;
@@ -353,26 +358,31 @@
     close.addEventListener("click",dismiss);
     node.addEventListener("cancel",event=>{event.preventDefault();dismiss();});
     node.addEventListener("click",event=>{if(event.target===node)dismiss();});
-    node.addEventListener("close",()=>{
+    const release=()=>{
+      if(!clubDialogs.has(node))return;
+      clubDialogs.delete(node);
       if(scroll)scroll.style.overflow=previousOverflow;
-      node.remove();trigger?.focus?.({preventScroll:true});
-    },{once:true});
+      node.remove();if(!disposed)trigger?.focus?.({preventScroll:true});
+    };
+    clubDialogs.set(node,release);
+    node.addEventListener("close",release,{once:true});
     document.body.append(node);
     window.faAppRenderLanguage?.();
     if(scroll)scroll.style.overflow="hidden";
     showDialog(node);close.focus({preventScroll:true});
   }
-  window.faHistoryDialog={show:showDialog,close:closeDialog,header:dialogHeader,openClubs:openClubDialog};
+  const dialogApi={show:showDialog,close:closeDialog,header:dialogHeader,openClubs:openClubDialog};
+  window.faHistoryDialog=dialogApi;
   function close(){if(dialog)closeDialog(dialog);}
   function openPlayers(record,source,{showClub=true,seasonHref=null}={}){
-    if(!record?.holders?.length)return;
+    if(disposed||!record?.holders?.length)return;
     if(!dialog){
       dialog=element("dialog","app-history-player-dialog");
       dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
       dialog.addEventListener("click",event=>{if(event.target===dialog)close();});
       dialog.addEventListener("close",()=>{
         if(lockedScroll){lockedScroll.style.overflow=oldOverflow;lockedScroll=null;}
-        returnFocus?.focus({preventScroll:true});returnFocus=null;
+        if(!disposed)returnFocus?.focus({preventScroll:true});returnFocus=null;
       });
       document.body.append(dialog);
     }
@@ -424,8 +434,24 @@
     if(lockedScroll){oldOverflow=lockedScroll.style.overflow;lockedScroll.style.overflow="hidden";}
     showDialog(dialog);exit.focus({preventScroll:true});
   }
-  window.faHistoryPlayerUI={portrait,openPlayers,responsivePlayerName};
-  if(!panel)return;
+  const playerApi={portrait,openPlayers,responsivePlayerName};
+  window.faHistoryPlayerUI=playerApi;
+  if(!panel){
+    const dispose=()=>{
+      if(disposed)return;
+      disposed=true;returnFocus=null;
+      if(lockedScroll){lockedScroll.style.overflow=oldOverflow;lockedScroll=null;}
+      if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null;}
+      for(const [node,release] of [...clubDialogs].reverse()){
+        if(node.open)node.close();release();
+      }
+      if(window.faHistoryDialog===dialogApi)delete window.faHistoryDialog;
+      if(window.faHistoryPlayerUI===playerApi)delete window.faHistoryPlayerUI;
+      clubScopes.delete(clubHost);
+    };
+    clubScopes.set(clubHost,dispose);
+    return dispose;
+  }
   panel.addEventListener("click",event=>{
     const trigger=event.target.closest("[data-history-detail]");
     if(trigger&&panel.contains(trigger))openPlayers(results?.[trigger.dataset.historyDetail],trigger);
@@ -474,4 +500,12 @@
     clear(){archivedClubNames.clear();partial=false;results=null;render();}
   });
   render();
+  }
+  window.faMountClubHistoryUi=host=>host&&host.id==='club-page'?mount(null,host):null;
+  const panel=document.getElementById("competition-panel-history");
+  if(panel)mount(panel);
+  else{
+    const host=document.getElementById("club-page");
+    if(host)window.faMountClubHistoryUi(host);
+  }
 })();

@@ -645,3 +645,35 @@ test('Player club subtitles sit 4px lower without moving the player names or fir
  const markup=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
  assert.match(markup,/app-history-player-context/);
 });
+
+
+test('NAV-PERSIST-01 Club record dialog has a disposable scope and releases scroll without stale focus',()=>{
+ const source=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');
+ const portal=[],scroll={style:{overflow:'auto'}},deferred=[],focused=[];
+ const element=tag=>({tag,children:[],dataset:{},attrs:{},events:{},open:false,textContent:'',style:{},
+  setAttribute(k,v){this.attrs[k]=v},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},
+  addEventListener(name,fn){this.events[name]=fn},querySelector(){return null},focus(){focused.push(this)},
+  showModal(){this.open=true},close(){this.open=false;const fn=this.events.close;if(fn)deferred.push(fn)},
+  remove(){this.removed=true},hasChildNodes(){return this.children.length>0}});
+ const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:s=>s==='.fa-shell-content-scroll'?scroll:null,
+  createElement:element,createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
+ const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id}};
+ runInNewContext(source,{window,document});
+ assert.equal(window.faHistoryPlayerUI,undefined,'import without Club is inert');
+ assert.equal(window.faMountClubHistoryUi({id:'other'}),null);
+ const host={id:'club-page'},dispose=window.faMountClubHistoryUi(host);
+ assert.equal(window.faMountClubHistoryUi(host),dispose);
+ const api=window.faHistoryPlayerUI,trigger={closest:()=>({querySelector:()=>({textContent:'Goals'})}),focus(){focused.push(this)}};
+ const record={value:7,holders:[{id:42,name:'Player Test',clubs:[{clubId:'IT-1',season:1}]}]};
+ api.openPlayers(record,trigger,{showClub:false,seasonHref:(id,season)=>'/players/'+id+'?view=stats#player-stats-season-'+season});
+ assert.equal(portal.length,1);assert.equal(portal[0].open,true);assert.equal(scroll.style.overflow,'hidden');
+ dispose();dispose();assert.equal(scroll.style.overflow,'auto');assert.equal(portal[0].open,false);assert.equal(portal[0].removed,true);
+ assert.equal(window.faHistoryPlayerUI,undefined);assert.equal(window.faHistoryDialog,undefined);
+ const count=focused.length;
+ const next=window.faMountClubHistoryUi({id:'club-page'});window.faHistoryPlayerUI.openPlayers(record,trigger,{showClub:false});
+ assert.equal(scroll.style.overflow,'hidden');for(const fn of deferred.splice(0))fn();
+ assert.equal(scroll.style.overflow,'hidden','obsolete close cannot unlock a later dialog');
+ assert.equal(focused.includes(trigger),false);assert.equal(focused.length,count+1);
+ api.openPlayers(record,trigger,{showClub:false});assert.equal(portal.length,2,'disposed API cannot reopen a dialog');
+ next();assert.equal(scroll.style.overflow,'auto');
+});
