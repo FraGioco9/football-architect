@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" version="1.1" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="crest-title crest-description">
+  <title id="crest-title">Free Agent</title>
+  <desc id="crest-description">Football Conductor free agent emblem. A plain white football jersey on a symmetrical graphite shield with a silver border. Colors: #17262B, #C0C0C0 and #FFFFFF. Transparent background, 1024 by 1024.</desc>
+  <g id="layer-01-shield" inkscape:groupmode="layer" inkscape:label="01 | Shield">
+    <path id="shield-outer-silver" fill="#C0C0C0" d="M512 80 C630 132 744 152 864 152 V480 C864 690 725 838 512 944 C299 838 160 690 160 480 V152 C280 152 394 132 512 80 Z"/>
+    <path id="shield-inner-graphite" fill="#17262B" d="M512 132 C620 177 718 197 816 200 V480 C816 662 699 795 512 890 C325 795 208 662 208 480 V200 C306 197 404 177 512 132 Z"/>
+  </g>
+  <g id="layer-02-jersey" inkscape:groupmode="layer" inkscape:label="02 | Unmarked Football Jersey">
+    <path id="jersey-white" fill="#FFFFFF" d="M420 300 H451 C464 327 485 344 512 344 C539 344 560 327 573 300 H604 L728 371 L678 485 L610 452 V701 H414 V452 L346 485 L296 371 Z"/>
+  </g>
+</svg>
