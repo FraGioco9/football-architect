@@ -1298,6 +1298,10 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
    let carries=0,releaseRecontacts=0,playerSpeedSum=0,maximumBallSpeed=0,
     minimumObservedSpeed=Infinity;
    const observedPhases=new Set(),phaseTransitions=[];
+   // LOC-08: read-only per-tick evidence for a slow live Carry. Emit only
+   // on speed failure, in bounded chunks so no single log line is huge.
+   const motionTrace=[];
+   const rounded=n=>Number.isFinite(n)?Number(n.toFixed(5)):null;
    let maxObservedActorSpeedMps=0,maxObservedGapM=0,maxObservedBallSpeedMps=0;
    let paceEligibleTicks=0,spaceEligibleTicks=0;
    for(let tick=1;tick<=180;tick++){
@@ -1317,6 +1321,21 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
     if(f.soloCarryPhase.changed)
      phaseTransitions.push({tick:f.physicsTick,to:f.soloCarryPhase.phase});
     playerSpeedSum+=speed;minimumObservedSpeed=Math.min(minimumObservedSpeed,speed);
+    const motion=f.smallSidedMovementDecisions.find(d=>d.id===side+'-10');
+    const cycle=motion?.carryCycle;
+    motionTrace.push([
+     f.physicsTick,f.soloCarryPhase.phase,cycle?.stage??null,cycle?.witnessTick??null,
+     rounded(actor.x),rounded(actor.y),rounded(actor.vx),rounded(actor.vy),
+     rounded(f.ball.position.x),rounded(f.ball.position.y),
+     rounded(f.ball.velocity.x),rounded(f.ball.velocity.y),
+     rounded(f.soloCarryPhase.ballGapM),rounded(cycle?.requestedSpeedMps),
+     rounded(cycle?.aheadM),rounded(cycle?.relativeForwardMps),
+     rounded(cycle?.target?.x),rounded(cycle?.target?.y),
+     cycle?.strikeReady??null,cycle?.rearRecovery??false,
+     motion?.kind??null,f.starts.includes(side+'-10'),f.action?.action??null,
+     rounded(f.action?.decisionContext?.nativeCarryTouch?.phaseProposal?.controlledTargetSpeedMps),
+     f.nativeDribbleAudit.independentRecontacts
+    ]);
     maximumBallSpeed=Math.max(maximumBallSpeed,Math.hypot(f.ball.velocity.x,f.ball.velocity.y));
     assert.equal(f.genuinePhysicalPlayerCount,1);
     assert.deepEqual(f.smallSidedNativeBodyGuard.selectedColliderIds,[side+'-10']);
@@ -1365,6 +1384,20 @@ test('#628 solo Carry has one Rapier actor and repeated genuine shoe actions, HO
    })+'\\n');
    assert.ok(maximumBallSpeed<=nativeReferenceCarrySpeedLimit()+1e-6,
     'Current paired ball speed must respect the common reference phase target');
+   if(playerSpeedSum/180<2.35){
+    const fields=['tick','phase','stage','witnessTick','actorX','actorY','actorVx','actorVy',
+     'ballX','ballY','ballVx','ballVy','gapM','requestedSpeedMps','aheadM','relativeForwardMps',
+     'targetX','targetY','strikeReady','rearRecovery','movementKind','nativeStart','action',
+     'actionTargetSpeedMps','recontacts'];
+    console.log('ME_886_LOC08_SLOW_CARRY_HEADER '+JSON.stringify({
+     side,variantIndex,meanPlayerSpeedMps:playerSpeedSum/180,requiredMeanMps:2.35,
+     observedTicks:motionTrace.length,fields
+    }));
+    for(let i=0;i<motionTrace.length;i+=15)
+     console.log('ME_886_LOC08_SLOW_CARRY_TRACE '+JSON.stringify({
+      side,variantIndex,samples:motionTrace.slice(i,i+15)
+     }));
+   }
    assert.ok(playerSpeedSum/180>=2.35,
     'Solo movement should no longer appear stalled at walking pace');
    process.stdout.write('ME_628_SOLO_CARRY_REAL '+JSON.stringify({
