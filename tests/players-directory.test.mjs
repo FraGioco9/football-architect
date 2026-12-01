@@ -682,7 +682,7 @@ test('Players column buttons provide persistent URL ordering on complete server-
  assert.match(js,/function cycleSort\(key\)/);
  assert.match(js,/if\(state\.sort!==key\)\{state\.sort=key;state\.order='desc';\}/);
  assert.match(js,/else if\(state\.order==='desc'\)state\.order='asc'/);
- assert.match(js,/else\{state\.sort='';state\.order='';\}/);
+ assert.match(js,/else\{state\.sort='';state\.order='';viewSorts\.clear\(\);\}/);
  assert.match(css,/\.app-players-sort-chevron\{[^}]*visibility:hidden;opacity:0;transform:translateY\(-50%\) rotate\(0deg\);transform-origin:50% 50%/);
  assert.match(css,/\.app-players-table th\[aria-sort="ascending"\] \.app-players-sort-chevron\{transform:translateY\(-50%\) rotate\(180deg\)\}/);
  assert.match(html,/class="app-players-sort-chevron"/);
