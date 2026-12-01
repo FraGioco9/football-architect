@@ -160,7 +160,7 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
 // radial frame. The support/withdrawing boot must not deliberately close
 // the gap; the selected strike boot may close at a bounded relative pace.
 // This limits only proposed shoe translation (not Rapier, ball or events).
-export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false,brake=false}={}){
+export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false,brake=false,bodyStep=null}={}){
  const center=f=>({x:f.x+forwardOffsetM*Math.cos(f.facingRad),y:f.y+forwardOffsetM*Math.sin(f.facingRad)});
  const a=center(previous),z=center(desired),dx=ball.x-a.x,dy=ball.y-a.y,d=Math.hypot(dx,dy);
  if(d<1e-8)return desired;
@@ -174,7 +174,7 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  // selected boot into it at the ordinary 2m/s closing allowance.
  // Restrict only the near-contact kinematic target; the real solver,
  // contact START and independent braking direction gate still decide.
- const cushioning=brake&&strike&&ballRadial<0&&Math.hypot(velocity.x,velocity.y)<1;
+ const cushioning=brake&&strike&&ballRadial<0;
  // The bounding circle is an early warning, not the actual contact
  // surface. Use the existing rounded shoe's planar clearance to close
  // the remaining free space before yielding near its physical surface.
@@ -195,6 +195,9 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  sx=safeRadial*ux-safeTangent*uy;sy=safeRadial*uy+safeTangent*ux;
  const c=Math.cos(desired.facingRad),s=Math.sin(desired.facingRad);
  const lateral=Math.abs(-sx*s+sy*c),length=Math.hypot(sx,sy);
- const q=Math.min(1,(7/60-1e-6)/Math.max(length,1e-9),(1.6/60)/Math.max(lateral,1e-9));
+ // The ball-clearance projection must not reintroduce a world-space
+ // lateral cap that strands both shoes behind a translating body.
+ const bodyLateral=brake&&bodyStep!==null?Math.abs(-bodyStep.x*s+bodyStep.y*c):0;
+ const q=Math.min(1,(7/60-1e-6)/Math.max(length,1e-9),(1.6/60+bodyLateral)/Math.max(lateral,1e-9));
  return Object.freeze({...desired,x:a.x+q*sx-forwardOffsetM*c,y:a.y+q*sy-forwardOffsetM*s});
 }

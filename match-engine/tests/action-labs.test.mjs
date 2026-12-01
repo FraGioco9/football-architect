@@ -1443,7 +1443,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    let runAccepted=0,stopAccepted=0,brakeImpulses=0,solverTouches=0,escapeTicks=0,recoveryTicks=0;
    let peakRunPlayerMps=0,peakRunBallMps=0,peakStopGapM=0,peakPlayerDecelerationMps2=0;
    let jointRestTicks=0,longestJointRestTicks=0,runnerOnlyRestTicks=0;
-   let firstJointRestTick=null,firstBrakeImpulseTick=null,firstRecoveryTick=null,stopPlayerPathM=0,stopBallPathM=0,peakLateralDisplacementM=0;
+   let firstJointRestTick=null,firstBrakeImpulseTick=null,firstRecoveryTick=null,stopPlayerPathM=0,stopBallPathM=0,peakLateralDisplacementM=0,peakShoeBodyGapM=0;
    const contactDiagnostic=carryContactDiagnostic(),brakeSamples=[];
    let priorBrakeKind=null,priorBrakeRecovery=null,priorEscaped=false,peakEscapeSample=null;
    for(let i=0;i<540;i++){
@@ -1465,6 +1465,11 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
      stopPlayerPathM+=Math.hypot(p.x-q.x,p.y-q.y);
      stopBallPathM+=Math.hypot(frame.ball.position.x-previous.ball.position.x,frame.ball.position.y-previous.ball.position.y);
      peakLateralDisplacementM=Math.max(peakLateralDisplacementM,Math.abs(p.y));
+     const shoeTrace=frame.nativePairedFootEvidence?.[id]?.locomotionTrace;
+     for(const foot of ['left','right'])if(shoeTrace?.after?.[foot]){
+      const shoe=shoeTrace.after[foot];
+      peakShoeBodyGapM=Math.max(peakShoeBodyGapM,Math.hypot(shoe.x-p.x,shoe.y-p.y));
+     }
      stopAccepted+=Number(o.accepted);
      const d=frame.smallSidedMovementDecisions.find(d=>d.id===id);
      const cycle=d?.carryCycle;
@@ -1522,7 +1527,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    assert.equal(contactDiagnostic.samples,360);
    console.log('ME-893 BRAKE OBSERVATION '+JSON.stringify({shotSide,runAccepted,stopAccepted,brakeImpulses,solverTouches,contactDiagnostic,
     escapeTicks,recoveryTicks,peakRunPlayerMps,peakRunBallMps,peakStopGapM,peakPlayerDecelerationMps2,
-    longestJointRestTicks,runnerOnlyRestTicks,firstJointRestTick,firstBrakeImpulseTick,firstRecoveryTick,stopPlayerPathM,stopBallPathM,peakLateralDisplacementM,peakEscapeSample,brakeSamples,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
+    longestJointRestTicks,runnerOnlyRestTicks,firstJointRestTick,firstBrakeImpulseTick,firstRecoveryTick,stopPlayerPathM,stopBallPathM,peakLateralDisplacementM,peakShoeBodyGapM,peakEscapeSample,brakeSamples,beforeStop:{playerMps:beforeStop.playerSpeedMps,ballMps:beforeStop.ballSpeedMps,gapM:beforeStop.gapM},
     final:{playerMps:final.playerSpeedMps,ballMps:final.ballSpeedMps,gapM:final.gapM}}));
    // Regression envelope from the real HOME/AWAY successful replay.
    // A stationary runner alone is insufficient; require the independent

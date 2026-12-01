@@ -714,13 +714,17 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   // foot into a 7 m/s lateral paddle. Genuine side-step motion is limited
   // to 1.6 m/s in the solo research source; forward running retains the
   // original 7 m/s whole-shoe continuity bound and Rapier collision solver.
-  const limitSoloFootLateralMotion=(desired,previous)=>{
+  const limitSoloFootLateralMotion=(desired,previous,bodyStep=null)=>{
    if(!soloCarry&&!nativeCarryStride)return desired;
    const before=footProxyTransform(previous);
    const after=footProxyTransform(desired);
    const si=Math.sin(desired.facingRad),c=Math.cos(desired.facingRad);
    const lateralDelta=-(after.x-before.x)*si+(after.y-before.y)*c;
-   const clipped=gaitClamp(lateralDelta,-1.6/60,1.6/60);
+   // For a receiving Brake the body can travel sideways relative to its
+   // ball-facing orientation. Limit the boot's stride RELATIVE to that
+   // actual body translation, not its total world-space lateral travel.
+   const bodyLateral=bodyStep===null?0:-bodyStep.x*si+bodyStep.y*c;
+   const clipped=bodyLateral+gaitClamp(lateralDelta-bodyLateral,-1.6/60,1.6/60);
    const excess=lateralDelta-clipped;
    if(Math.abs(excess)<=1e-12)return desired;
    return Object.freeze({...desired,
@@ -873,7 +877,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     // Preserve the existing first-time release profile's 6 m/s lateral
     // intent, but retain the 7 m/s total native shoe continuity limit.
     const carryApproach=(target,previous,foot)=>{
-     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous);
+     const brakeBodyStep=cycle?.brakeRequested===true?{x:p.vx/60,y:p.vy/60}:null;
+     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous,brakeBodyStep);
      const passRecovery=!recovering&&!cycleRecovery&&phase===null&&p.id===passActor&&foot===passFoot;
      const ordinaryBounded=clampActualFoot(normalTarget,previous);
      const bounded=passRecovery?clampActualFoot(nativePassShoeRecoveryTarget(ordinaryBounded,previous,preStepBall),previous):ordinaryBounded;
@@ -881,7 +886,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      if(currentCarryCycle&&!recovering&&cycleRecovery&&preStepBall.position.z<=ballCollider.radius()+.04)
       return boundOpenCarryShoeStep({desired:bounded,previous,ball:preStepBall.position,velocity:preStepBall.velocity,
        profile,radiusM:ballCollider.radius(),forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,
-       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal,brake:cycle?.brakeRequested===true});
+       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal,brake:cycle?.brakeRequested===true,bodyStep:brakeBodyStep});
      return currentCarryCycle&&!recovering&&!cycleRecovery&&phase==='sprint'?
       nativeSprintShoeApproachTarget(bounded,previous,preStepBall,profile,ballCollider.radius()):bounded;
     };
