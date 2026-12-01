@@ -69,7 +69,7 @@
  if(['overview','attributes'].includes(restored.get('view')))view=restored.get('view');
  if(['technical','mental','physical','goalkeeping'].includes(restored.get('group')))group=restored.get('group');
  if(/^[1-9][0-9]{0,3}$/.test(restored.get('page')||''))page=Number(restored.get('page'))-1;
- if(columns().includes(restored.get('sort')))sort=restored.get('sort');
+ if(['nationality','name','positions','age','height','foot','market_value_arc',...Object.values(groups).flat()].includes(restored.get('sort')))sort=restored.get('sort');
  if(sort)order=['asc','desc'].includes(restored.get('order'))?restored.get('order'):'asc';
  const restoreScroll=/^(0|[1-9][0-9]{0,5})$/.test(restored.get('scroll')||'')?Number(restored.get('scroll')):0;
 
@@ -291,20 +291,9 @@
   const index=event.key==='Home'?0:event.key==='End'?tabs.length-1:(current+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
   tabs[index].focus();fn(tabs[index].dataset[field]);
  }
- const viewSorts=new Map();
- function switchSort(nextView,nextGroup){
-  const slot=(v,g)=>v==='attributes'?g:v;
-  const previous={sort,order};
-  viewSorts.set(slot(view,group),previous);
-  view=nextView;group=nextGroup;
-  const remembered=viewSorts.get(slot(view,group));
-  const next=columns().includes(previous.sort)?previous:
-   remembered&&columns().includes(remembered.sort)?remembered:{sort:'',order:''};
-  sort=next.sort;order=next.order;
-  if(previous.sort!==sort||previous.order!==order)page=0;
- }
- function setView(next){if(view===next)return;switchSort(next,group);render();}
- function setGroup(next){if(group===next)return;switchSort(view,next);render();}
+ // Draft rows contain every sortable field, independent of the visible projection.
+ function setView(next){if(view===next)return;view=next;render();}
+ function setGroup(next){if(group===next)return;group=next;render();}
  tabs.forEach(tab=>tab.addEventListener('click',()=>setView(tab.dataset.adminPreviewView)));
  groupTabs.forEach(tab=>tab.addEventListener('click',()=>setGroup(tab.dataset.adminPreviewGroup)));
  root.querySelector('[data-admin-preview-tabs]').addEventListener('keydown',e=>keyTabs(e,tabs,'adminPreviewView',setView));
@@ -312,7 +301,7 @@
  table.tHead.addEventListener('click',e=>{
   const key=e.target.closest?.('[data-preview-sort]')?.dataset.previewSort;
   if(!key)return;
-  if(sort!==key){sort=key;order='desc';}else if(order==='desc'){order='asc';}else{sort='';order='';viewSorts.clear();}
+  if(sort!==key){sort=key;order='desc';}else if(order==='desc'){order='asc';}else{sort='';order='';}
   page=0;render();
  });
  prev.addEventListener('click',()=>{if(draft&&page>0){page--;render();}});

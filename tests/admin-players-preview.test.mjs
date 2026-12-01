@@ -169,20 +169,15 @@ test('Admin preview valuation is server-derived, localized, sortable and never p
  assert.doesNotMatch(list,/calculatePlayerMarketValueArc/);
 });
 
-test('TABLE-SORT-STATE-01 Admin preview preserves shared sort and restores unavailable selections',()=>{
+test('TABLE-SORT-STATE-01 Admin preview changes projections without changing sort or page',()=>{
  const code=read('assets/admin-players-preview.js');
- const transition=code.slice(code.indexOf(' const viewSorts=new Map();'),code.indexOf(' tabs.forEach(tab=>tab.addEventListener'));
- const verify=runInNewContext(`(function(){
-  let view='overview',group='technical',sort='name',order='asc',page=2;
-  const columns=()=>view==='overview'?['name','age']:['name',group==='technical'?'passing':'vision'];
+ const transition=code.slice(code.indexOf(' function setView(next){'),code.indexOf(' tabs.forEach(tab=>tab.addEventListener'));
+ const check=runInNewContext(`(function(){
+  let view='overview',group='technical',sort='age',order='asc',page=2;
   const render=()=>{};
   ${transition}
-  return {setView,setGroup,select:(key,dir)=>{sort=key;order=dir;},read:()=>[sort,order,page].join(':')};
+  setView('attributes');setGroup('mental');setView('overview');
+  return [view,group,sort,order,page].join(':');
  })()`);
- verify.setView('attributes');assert.equal(verify.read(),'name:asc:2');
- verify.select('passing','desc');verify.setGroup('mental');assert.equal(verify.read(),'::0');
- verify.select('vision','asc');verify.setGroup('technical');assert.equal(verify.read(),'passing:desc:0');
- verify.setGroup('mental');assert.equal(verify.read(),'vision:asc:0');
- verify.setView('overview');assert.equal(verify.read(),'name:asc:0');
- assert.match(code,/viewSorts\.clear\(\)/);
+ assert.equal(check,'overview:mental:age:asc:2');
 });

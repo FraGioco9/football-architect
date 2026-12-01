@@ -127,24 +127,21 @@ export async function verifyPlayersScrollBrowser(browser){
   await snapshotView('overview','name','ascending',1,17);
   await sortBy('age');
   await snapshotView('overview','age','descending',23,39);
-  await selectView('attributes');
-  await snapshotView('attributes','name','ascending',1,2);
-  assert.equal(await page.locator('[data-players-sort="age"]').count(),0);
-  await selectView('overview');
-  // Name is a valid shared column in Overview; therefore it is retained.
-  await snapshotView('overview','name','ascending',1,17);
-  // Clear memory, then exercise the incompatible-column reload path and return.
-  await sortBy('name');
-  await snapshotView('overview','name','none',1000,32);
-  await sortBy('age');
-  await snapshotView('overview','age','descending',23,39);
+  const beforeHidden=requests.length;
   await page.setViewportSize({width:390,height:844});
   await selectView('attributes');
-  await snapshotView('attributes','name','none',1000,11);
+  await snapshotView('attributes','name','none',23,24);
+  assert.equal(new URL(page.url()).searchParams.get('sort'),'age');
+  assert.equal(new URL(page.url()).searchParams.get('order'),'desc');
+  assert.equal(await page.locator('[data-players-sort="age"]').count(),0);
+  await page.locator('[data-players-group="mental"]').click();
+  await snapshotView('attributes','name','none',23,24);
+  assert.equal(await page.locator('[data-players-group="mental"]').getAttribute('aria-selected'),'true');
   await selectView('overview');
   await snapshotView('overview','age','descending',23,39);
+  assert.equal(requests.length,beforeHidden,'hidden sort does not refetch or reorder rows');
   await page.goBack();
-  await snapshotView('attributes','name','none',1000,11);
+  await snapshotView('attributes','name','none',23,24);
   await page.goForward();
   await snapshotView('overview','age','descending',23,39);
   return 1;

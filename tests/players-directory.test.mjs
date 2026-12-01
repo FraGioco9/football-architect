@@ -164,7 +164,7 @@ test('Players toolbar remains in document flow across main views and count is ou
  assert.ok(toolbar.indexOf('</nav>')<toolbar.indexOf('data-players-count'),'count must be sibling of the view-specific group nav');
  assert.ok(css.includes('html:not([data-players-view="attributes"]) .app-players-groups{visibility:hidden;pointer-events:none}'));
  assert.doesNotMatch(css,/html:not\(\[data-players-view="attributes"\]\) \.app-players-groups\{display:none/);
- assert.match(code,/function changeView\(view\)\{/);assert.match(code,/state\.view=view;state\.group=group;/);assert.match(code,/if\(sortChanged\)\{syncControls\(\);load\(1\);\}else refresh\(\)/);
+ assert.match(code,/function changeView\(view\)\{/);assert.match(code,/state\.view=view;\s*syncUrl\(\);refresh\(\)/);
  assert.match(code,/function applyFilters\(\)/);
  assert.match(code,/const canonicalNumber=\(raw,min,max\)=>/,'age and height queries are canonicalized before Apply');
 });
@@ -682,7 +682,7 @@ test('Players column buttons provide persistent URL ordering on complete server-
  assert.match(js,/function cycleSort\(key\)/);
  assert.match(js,/if\(state\.sort!==key\)\{state\.sort=key;state\.order='desc';\}/);
  assert.match(js,/else if\(state\.order==='desc'\)state\.order='asc'/);
- assert.match(js,/else\{state\.sort='';state\.order='';viewSorts\.clear\(\);\}/);
+ assert.match(js,/else\{state\.sort='';state\.order='';\}/);
  assert.match(css,/\.app-players-sort-chevron\{[^}]*visibility:hidden;opacity:0;transform:translateY\(-50%\) rotate\(0deg\);transform-origin:50% 50%/);
  assert.match(css,/\.app-players-table th\[aria-sort="ascending"\] \.app-players-sort-chevron\{transform:translateY\(-50%\) rotate\(180deg\)\}/);
  assert.match(html,/class="app-players-sort-chevron"/);
@@ -1232,45 +1232,19 @@ test('#777 legacy affiliation storage must not return to executable source',()=>
  assert.deepEqual(offenders,[],'0041 removes legacy storage; runtime/tooling must not depend on it');
 });
 
-test('TABLE-SORT-STATE-01 Players retains shared sorts and restores hidden group selections',()=>{
+test('TABLE-SORT-STATE-01 changing Players projections preserves the effective sort and loaded page',()=>{
  const code=read('assets/players-directory.js');
- const transition=code.slice(code.indexOf('  const viewSorts=new Map();'),code.indexOf('  function changeView(view){'));
- const cycle=code.slice(code.indexOf('  function cycleSort(key){'),code.indexOf('  table.tHead.addEventListener',code.indexOf('  function cycleSort(key){')));
- const verify=runInNewContext(`(function(){
-  const allowedSort=(v,g,k)=>['name','positions','nationality'].includes(k)||(v==='overview'?k==='age':g==='technical'?k==='passing':g==='mental'?k==='vision':false);
-  let state={view:'overview',group:'technical',sort:'age',order:'asc',page:3};
-  const syncUrl=()=>{},load=()=>{};
-  ${transition}
-  ${cycle}
-  return {state,switchSort,cycleSort};
- })()`);
- const {state,switchSort,cycleSort}=verify;
- assert.equal(switchSort('attributes','technical'),true);assert.equal(state.sort,'');assert.equal(state.page,1);
- cycleSort('passing');assert.equal(state.order,'desc');
- switchSort('attributes','mental');assert.equal(state.sort,'');
- cycleSort('vision');switchSort('attributes','technical');assert.equal(state.sort,'passing');
- switchSort('overview','technical');assert.equal(state.sort,'age');assert.equal(state.order,'asc');
- cycleSort('name');assert.equal(switchSort('attributes','technical'),false);assert.equal(state.sort,'name');assert.equal(state.order,'desc');
- cycleSort('name');cycleSort('name');switchSort('overview','technical');assert.equal(state.sort,'');
-});
-
-test('TABLE-SORT-STATE-01 a main view switch updates selected controls before a new data request',()=>{
- const code=read('assets/players-directory.js');
- const transition=code.slice(code.indexOf('  const viewSorts=new Map();'),code.indexOf('  // Observe the shell'));
+ const transition=code.slice(code.indexOf('  function changeView(view){'),code.indexOf('  // Observe the shell'));
  const check=runInNewContext(`(function(){
-  const allowedSort=(v,g,k)=>k==='name'||(v==='overview'&&k==='age');
-  let state={view:'overview',group:'technical',sort:'age',order:'desc',page:2};
+  let state={view:'overview',group:'technical',sort:'age',order:'desc',page:3};
   let active='',rendered='',url='',log=[];
-  const syncUrl=()=>{url=state.view;log.push('url')};
-  const syncControls=()=>{active=state.view;log.push('controls')};
-  const load=()=>{rendered=state.view;log.push('load')};
-  const refresh=()=>{syncControls();rendered=state.view;log.push('paint')};
+  const syncUrl=()=>{url=state.view+':'+state.group;log.push('url')};
+  const refresh=()=>{active=state.view;rendered=state.group;log.push('paint')};
   const revealActiveGroup=()=>{};
   ${transition}
-  changeView('attributes');
-  const outgoing=[active,rendered,url,state.sort,log.join(',')].join('|');
-  log=[];changeView('overview');
-  return [outgoing,[active,rendered,url,state.sort,log.join(',')].join('|')].join(';');
+  changeView('attributes');changeGroup('mental');changeView('overview');
+  return [active,rendered,url,state.sort,state.order,state.page,log.join(',')].join('|');
  })()`);
- assert.equal(check,'attributes|attributes|attributes||url,controls,load;overview|overview|overview|age|url,controls,load');
+ assert.equal(check,'overview|mental|overview:mental|age|desc|3|url,paint,url,paint,url,paint');
+ assert.match(code,/sortableOverview.has\(sortKey\)\|\|allAttrs.includes\(sortKey\)/);
 });
