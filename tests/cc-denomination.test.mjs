@@ -218,3 +218,52 @@ test('#891 first-paint wallet uses the canonical public currency symbol for text
  assert.ok(source.includes("wallet.lastElementChild.textContent=currencySymbol;"));
  assert.doesNotMatch(source,/\$ARC\b/);
 });
+
+test('#891 tracked repository currency reference inventory (read-only diagnostic)',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const {readFileSync,lstatSync}=await import('node:fs');
+ const {join,extname}=await import('node:path');
+ const {fileURLToPath}=await import('node:url');
+ const root=fileURLToPath(new URL('../',import.meta.url));
+ // Only tracked paths: no local environment files, dependencies or credentials.
+ const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});
+ const head=git('rev-parse','HEAD').trim();
+ const paths=[...new Set(git('ls-files','-z').split('\0').filter(Boolean))].sort();
+ assert.ok(paths.includes('assets/cc-denomination.mjs')&&paths.includes('backend/migrations/0051_conductor_credits_columns.sql'));
+ const patterns={
+  publicSymbol:/\$ARC\b/g,
+  oldName:/\bArchitect Credits\b/gi,
+  uppercase:/\bARC(?:_[A-Z0-9_]+)?\b/g,
+  physical:/\b[A-Za-z0-9_]*_arc(?:_[A-Za-z0-9_]+)?\b/g,
+  camel:/\b(?:[A-Za-z][A-Za-z0-9]*Arc[A-Za-z0-9]*|arc[A-Z][A-Za-z0-9]*)\b/g,
+  transport:/\barc2\b|\barc-(?:denomination|amount-format|contract-projection|economy-projection)\b/gi,
+  lowercase:/\barc\b/g
+ };
+ const binaryExtensions=new Set(['.png','.webp','.ico','.jpg','.jpeg','.gif','.woff','.woff2','.ttf','.zip','.pdf']);
+ const skipped=[],rows=[];
+ let scanned=0;
+ for(const path of paths){
+  const full=join(root,path),stat=lstatSync(full);
+  if(!stat.isFile()||binaryExtensions.has(extname(path).toLowerCase())){skipped.push(path);continue;}
+  const bytes=readFileSync(full);
+  if(bytes.includes(0)){skipped.push(path);continue;}
+  const source=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  scanned++;
+  const counts={},firstLines={};
+  let lineNo=0;
+  for(const line of source.split(/\r?\n/)){
+   lineNo++;
+   for(const [kind,pattern] of Object.entries(patterns)){
+    pattern.lastIndex=0;
+    let n=0;while(pattern.exec(line)!==null)n++;
+    if(n){counts[kind]=(counts[kind]||0)+n;(firstLines[kind]??=[]);if(firstLines[kind].length<8)firstLines[kind].push(lineNo);}
+   }
+  }
+  if(Object.keys(counts).length)rows.push({path,counts,firstLines});
+ }
+ // Never emit source lines or matched values. Categories overlap and include geometric arcs.
+ for(const row of rows)console.log('CC_REFERENCE_INVENTORY '+JSON.stringify(row));
+ console.log('CC_REFERENCE_INVENTORY_META '+JSON.stringify({head,tracked:paths.length,scanned,skipped,matchingFiles:rows.length,classification:'lexical candidates only; historical and noncurrency references require review'}));
+ assert.equal(scanned+skipped.length,paths.length);
+ assert.ok(rows.some(row=>row.path==='backend/src/economic-evidence-codec.mjs'),'historical evidence must be inventoried');
+});
