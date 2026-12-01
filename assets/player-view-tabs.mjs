@@ -1,0 +1,56 @@
+export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
+ if(!viewBar)return null;
+ if(viewBar.faDisposePlayerViewTabs)return viewBar.faDisposePlayerViewTabs;
+ const lifetime=new AbortController(),signal=lifetime.signal;
+ let observer=null;
+ for(const tab of viewBar.querySelectorAll('[data-detail-view]')){
+  const selected=!tab.disabled&&tab.dataset.detailView===document.documentElement.dataset.playerDetailView;
+  tab.classList.toggle('is-active',selected);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
+ }
+ const viewScrollKey=preview?null:'football-architect:player-views-scroll:'+location.pathname;
+ let saved=null;
+ if(viewScrollKey){
+  try{const raw=sessionStorage.getItem(viewScrollKey),n=Number(raw);
+   if(raw!==null&&Number.isFinite(n)&&n>=0)saved=n;
+  }catch{}
+ }
+ let restoring=saved!==null;
+ const maxScroll=()=>Math.max(0,viewBar.scrollWidth-viewBar.clientWidth);
+ const syncViewEdges=()=>{
+  const max=maxScroll();
+  viewBar.dataset.canScrollLeft=String(max>1&&viewBar.scrollLeft>1);
+  viewBar.dataset.canScrollRight=String(max>1&&max-viewBar.scrollLeft>1);
+ };
+ const restore=()=>{
+  if(signal.aborted)return;
+  if(restoring){const n=Math.min(saved,maxScroll());if(Math.abs(viewBar.scrollLeft-n)>0.5)viewBar.scrollLeft=n;}
+  syncViewEdges();
+ };
+ const saveViewScroll=()=>{
+  if(signal.aborted||!viewScrollKey||restoring)return;
+  try{sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))}catch{}
+ };
+ // Parser-time measurement and restoration precede the deferred controller and API.
+ restore();
+ // Native nested-scroll resets during startup must not overwrite the saved offset.
+ viewBar.addEventListener('scroll',()=>{if(restoring)restore();else{syncViewEdges();saveViewScroll();}},{passive:true,signal});
+ const release=()=>{if(signal.aborted)return;restoring=false;syncViewEdges();};
+ for(const event of ['pointerdown','touchstart','wheel','keydown'])viewBar.addEventListener(event,release,{passive:true,signal});
+ window.addEventListener('resize',restore,{passive:true,signal});
+ window.addEventListener('pagehide',saveViewScroll,{signal});
+ window.addEventListener('pageshow',event=>{
+  if(signal.aborted)return;
+  if(event.persisted){release();return;}
+  restore();
+  if(restoring)requestAnimationFrame(()=>{restore();release();});
+ },{signal});
+ if(restoring)requestAnimationFrame(()=>{restore();if(warm)release();});
+ if(typeof ResizeObserver==='function'){observer=new ResizeObserver(restore);observer.observe(viewBar);}
+ const dispose=()=>{
+  if(signal.aborted)return;
+  saveViewScroll();lifetime.abort();observer?.disconnect();
+  delete viewBar.faDisposePlayerViewTabs;
+ };
+ viewBar.faDisposePlayerViewTabs=dispose;
+ return dispose;
+}

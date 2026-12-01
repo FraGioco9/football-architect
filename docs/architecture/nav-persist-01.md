@@ -313,3 +313,13 @@ read, verifies repeated mount identity and rejection of the preview root,
 changes the pathname, invokes the obsolete observer/history callback, disposes,
 mounts a second player and releases responses in reverse order. No old title,
 URL, view metadata or request may leak into the destination.
+
+## Player tab bootstrap lifetime
+
+Extract the same parser-time function into a public, self-contained module;
+the generator embeds its exact function source for public and protected cold
+entry. Warm entry imports that function and restores the captured player key
+synchronously. AbortSignal removes global/tab listeners, disconnect the resize
+observer, fence queued frames, and save the old key even after History changes.
+Only the tab script differs in generated outputs; cold first-paint tests are
+retained and the warm lifetime has its own regression. No route registration yet.

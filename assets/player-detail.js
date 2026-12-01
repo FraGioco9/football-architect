@@ -2,7 +2,7 @@
 (()=>{'use strict';
  if(window.faMountPlayerDetail)return;
  const mounted=new WeakMap();
- function mount(root,{allowPreview=false}={}){
+ function mount(root,{allowPreview=false,mountTabs=null}={}){
  if(!root)return null;
  const preview=root.dataset.playerDetailMode==='preview',panel=root.querySelector('[data-player-detail]');
  if(!panel||!(root.dataset.playerDetailMode==='public'||preview&&allowPreview))return null;
@@ -54,6 +54,7 @@
  const back=preview?panel.querySelector('[data-detail-back]'):null,statusNode=panel.querySelector('[data-detail-status]');
  const views=[...panel.querySelectorAll('[data-detail-view]')];
  const viewBar=panel.querySelector('.app-player-detail-tabs');
+ let disposeTabs=viewBar?.faDisposePlayerViewTabs||null;
  const statsHost=preview?null:panel.querySelector('[data-detail-stats]');
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
@@ -724,7 +725,7 @@
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  function dispose(){
   if(signal.aborted)return;
-  lifetime.abort();request++;observer.disconnect();resetPortrait();
+  lifetime.abort();request++;observer.disconnect();resetPortrait();disposeTabs?.();
   statsController?.dispose();matchesController?.dispose();historyController?.dispose();
   contractTimeTrigger?.removeAttribute('aria-describedby');
   window.clearTimeout(contractTimeClose);contractTimeTooltip?.remove();
@@ -733,9 +734,11 @@
   mounted.delete(root);
  }
  mounted.set(root,dispose);
- normalizeViewUrl();render();void load();return dispose;
+ normalizeViewUrl();render();
+ if(!disposeTabs&&mountTabs)disposeTabs=mountTabs(viewBar,preview,{warm:true});
+ void load();return dispose;
  }
- window.faMountPlayerDetail=root=>mount(root);
+ window.faMountPlayerDetail=(root,{mountTabs=null}={})=>mount(root,{mountTabs});
  const root=document.querySelector('[data-player-detail-mode]');
  if(root)mount(root,{allowPreview:true});
 })();

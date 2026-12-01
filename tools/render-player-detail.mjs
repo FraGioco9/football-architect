@@ -1,47 +1,4 @@
-function initializePlayerViewTabs(preview){
- const viewBar=document.currentScript.previousElementSibling;
- for(const tab of viewBar.querySelectorAll('[data-detail-view]')){
-  const selected=!tab.disabled&&tab.dataset.detailView===document.documentElement.dataset.playerDetailView;
-  tab.classList.toggle('is-active',selected);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
- }
- const viewScrollKey=preview?null:'football-architect:player-views-scroll:'+location.pathname;
- let saved=null;
- if(viewScrollKey){
-  try{const raw=sessionStorage.getItem(viewScrollKey),n=Number(raw);
-   if(raw!==null&&Number.isFinite(n)&&n>=0)saved=n;
-  }catch{}
- }
- let restoring=saved!==null;
- const maxScroll=()=>Math.max(0,viewBar.scrollWidth-viewBar.clientWidth);
- const syncViewEdges=()=>{
-  const max=maxScroll();
-  viewBar.dataset.canScrollLeft=String(max>1&&viewBar.scrollLeft>1);
-  viewBar.dataset.canScrollRight=String(max>1&&max-viewBar.scrollLeft>1);
- };
- const restore=()=>{
-  if(restoring){const n=Math.min(saved,maxScroll());if(Math.abs(viewBar.scrollLeft-n)>0.5)viewBar.scrollLeft=n;}
-  syncViewEdges();
- };
- const saveViewScroll=()=>{
-  if(!viewScrollKey||restoring)return;
-  try{sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))}catch{}
- };
- // Parser-time measurement and restoration precede the deferred controller and API.
- restore();
- // Native nested-scroll resets during startup must not overwrite the saved offset.
- viewBar.addEventListener('scroll',()=>{if(restoring)restore();else{syncViewEdges();saveViewScroll();}},{passive:true});
- const release=()=>{restoring=false;syncViewEdges();};
- for(const event of ['pointerdown','touchstart','wheel','keydown'])viewBar.addEventListener(event,release,{passive:true});
- window.addEventListener('resize',restore,{passive:true});
- window.addEventListener('pagehide',saveViewScroll);
- window.addEventListener('pageshow',event=>{
-  if(event.persisted){release();return;}
-  restore();
-  if(restoring)requestAnimationFrame(()=>{restore();release();});
- });
- if(restoring)requestAnimationFrame(restore);
- if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(restore);observer.observe(viewBar);}
-}
+import {mountPlayerViewTabs} from '../assets/player-view-tabs.mjs';
 /* #502: Club-style player profile Overview, with reserved first-paint geometry. */
 const groupFields={"technical":["passing","technique","dribbling","shooting","crossing","tackling","marking","heading"],"mental":["vision","positioning","decisions","composure"],"physical":["speed","strength","stamina","agility"],"goalkeeping":["gk_reflexes","gk_handling","gk_positioning","gk_aerial"]};
 const infoFields=["nationality","secondary_nationality","age","height_cm","preferred_foot"];
@@ -76,7 +33,7 @@ function detailPanel(preview){
   +'<div class="app-player-detail-affiliation"><div class="app-player-detail-affiliation-content" data-detail-club><span class="app-player-detail-club-loading" aria-hidden="true"><span class="app-skeleton-bar app-player-detail-club-logo-skeleton"></span><span class="app-skeleton-bar app-player-detail-club-name-skeleton"></span></span></div></div>'
   +'</div>'
   +(preview?'<a class="app-player-detail-back" data-detail-back href="/admin/players">Back to preview</a>':'')+'</header>\n'
-  +'<nav class="app-competition-tabs club-tabs app-player-detail-tabs" role="tablist" aria-label="Player views">'+viewTabs+'</nav><script data-player-detail-tabs-first-paint>('+initializePlayerViewTabs.toString()+')('+String(preview)+');</script>\n'
+  +'<nav class="app-competition-tabs club-tabs app-player-detail-tabs" role="tablist" aria-label="Player views">'+viewTabs+'</nav><script data-player-detail-tabs-first-paint>('+mountPlayerViewTabs.toString()+')(document.currentScript.previousElementSibling,'+String(preview)+');</script>\n'
   +'<div class="app-player-detail-overview" id="player-detail-overview-panel" data-detail-panel="overview" role="tabpanel" aria-labelledby="player-detail-overview-tab">'
   +'<div class="app-player-detail-top">'
   +'<section class="app-panel app-player-detail-positions" data-detail-positions aria-labelledby="player-detail-positions-title"><h2 id="player-detail-positions-title" data-detail-section-title="positions">Positions</h2>'
