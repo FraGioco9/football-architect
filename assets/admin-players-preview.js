@@ -69,8 +69,8 @@
  if(['overview','attributes'].includes(restored.get('view')))view=restored.get('view');
  if(['technical','mental','physical','goalkeeping'].includes(restored.get('group')))group=restored.get('group');
  if(/^[1-9][0-9]{0,3}$/.test(restored.get('page')||''))page=Number(restored.get('page'))-1;
- if(['name','nationality','positions','age','height','foot','market_value_arc',...groups[group]].includes(restored.get('sort')))sort=restored.get('sort');
- if(sort&&['asc','desc'].includes(restored.get('order')))order=restored.get('order');
+ if(['nationality','name','positions','age','height','foot','market_value_arc',...Object.values(groups).flat()].includes(restored.get('sort')))sort=restored.get('sort');
+ if(sort)order=['asc','desc'].includes(restored.get('order'))?restored.get('order'):'asc';
  const restoreScroll=/^(0|[1-9][0-9]{0,5})$/.test(restored.get('scroll')||'')?Number(restored.get('scroll')):0;
 
  const buttonLabels={
@@ -291,8 +291,9 @@
   const index=event.key==='Home'?0:event.key==='End'?tabs.length-1:(current+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
   tabs[index].focus();fn(tabs[index].dataset[field]);
  }
- function setView(next){if(view===next)return;view=next;sort='';order='';page=0;render();}
- function setGroup(next){if(group===next)return;group=next;sort='';order='';page=0;render();}
+ // Draft rows contain every sortable field, independent of the visible projection.
+ function setView(next){if(view===next)return;view=next;render();}
+ function setGroup(next){if(group===next)return;group=next;render();}
  tabs.forEach(tab=>tab.addEventListener('click',()=>setView(tab.dataset.adminPreviewView)));
  groupTabs.forEach(tab=>tab.addEventListener('click',()=>setGroup(tab.dataset.adminPreviewGroup)));
  root.querySelector('[data-admin-preview-tabs]').addEventListener('keydown',e=>keyTabs(e,tabs,'adminPreviewView',setView));
