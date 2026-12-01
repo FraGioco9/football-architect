@@ -16,6 +16,9 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  validateFootContactFrame,boundNativeShoeCenterStep,boundNativeShoeElevationStep,
  NATIVE_SHOE_MAX_CENTER_HEIGHT_M,NATIVE_SHOE_MAX_VERTICAL_MPS} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
+import {advanceFreePlayerKinematics,advancePlayerOrientation} from '../src/individual-kinematics.mjs';
+import {referenceRunningLimits} from '../src/running-capacity.mjs';
+import {createSmallSidedNativeBodyGuard} from '../src/small-sided-native-body-guard.mjs';
 import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,nativeWidenedReceivingSupport,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativePassShoeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
@@ -565,7 +568,7 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
 // gameplay controller. Start with a boot already raised above a rolling ball.
 // This deliberately does NOT prove that a running player's real boot can reach
 // that pose. Do not copy the prescribed trajectory into the shared engine.
-function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false}={}){
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false}={}){
  const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
  world.timestep=PLAYER_DT;
  const material=nativeBallGroundContactProfile();
@@ -606,6 +609,33 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
   let lastEnd=null,startCount=0,endCount=0,preparationContactTicks=0,preparationForceTicks=0;
   let maxVerticalShoeSpeed=0,maxShoeZ=z,postReleaseRestTicks=0,firstRestTick=null;
   let preparationEnd=null;
+  // Extend the isolated fixture with the *existing* free kinematic mover
+  // and native body guard in the same Rapier world. No new gameplay
+  // controller, ball authority or fixed game timing is introduced.
+  let runner=null;
+  if(withRunner){
+   const actorId=dir===1?'home-10':'away-10';
+   const initial=INITIAL_PLAYERS.map(p=>p.id===actorId?
+    {...p,x:dir*-.6072160865736572,y:0,vx:dir*4.088294649124121,vy:0,facingRad:dir===1?0:Math.PI}:
+    {...p,vx:0,vy:0});
+   const actor=initial.find(p=>p.id===actorId);
+   const limits=referenceRunningLimits('moderate',{dt:PLAYER_DT,turnRate:6,maxX:52.06,maxY:33.56});
+   const guard=createSmallSidedNativeBodyGuard(R,world,ball,initial,[actorId]);
+   const supportAt={x:actor.x-dir*.05,y:dir*.22,z:FOOT_CONTACT_CENTER_HEIGHT_M};
+   const support=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+    .setTranslation(supportAt.x,supportAt.y,supportAt.z).setRotation(rotation));
+   const supportCollider=world.createCollider(R.ColliderDesc.roundCuboid(
+    profile.halfLengthM,profile.halfWidthM,profile.halfHeightM,profile.roundingM)
+    .setFriction(profile.friction).setRestitution(profile.restitution)
+    .setCollisionGroups(0x00010001).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS),support);
+   // Match the native shoe/leg filters: both contact the real ball, but
+   // neither shoe contacts the leg proxy. Keep the leg collider enabled.
+   collider.setCollisionGroups(0x00010001);
+   runner={actor,initial,limits,guard,support,supportCollider,supportAt,legTicks:0,
+    supportTicks:0,supportStarts:0,concurrentTicks:0,bodyAheadTicks:0,minBodyBallGapM:Infinity,
+    maxForwardReachM:0,maxRaisedReachM:0,maxSupportStepM:0,maxBodyDriftM:0,peakFacingErrorRad:0,
+    firstConflictTick:null,trace:[],final:null};
+  }
   const samples=[];
   const measure=()=>({forwardMps:dir*body.linvel().x,lateralMps:dir*body.linvel().y,
    z:body.translation().z,forwardSpinRadS:dir*body.angvel().y});
@@ -632,10 +662,32 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
    shoe.setNextKinematicTranslation(bounded);
    x=bounded.x;z=bounded.z;
    const pre=measure();
+   if(runner){
+    // Diagnostic steering target derived from the planned shoe path.
+    // The existing mover alone integrates the runner's velocity/position.
+    // A provisional .30m centre-to-boot offset is NOT an anatomical bound.
+    const delta=dir*(x-runner.actor.x)-.30;
+    const requested=Math.max(0,Math.min(runner.limits.maxSpeed,shoeSpeed+4*delta));
+    const distance=requested**2/(2*runner.limits.braking);
+    const target={x:runner.actor.x+dir*distance,y:runner.actor.y};
+    const moved=advanceFreePlayerKinematics(runner.actor,target,runner.limits);
+    runner.actor={...runner.actor,...moved,facingRad:advancePlayerOrientation(
+     runner.actor.facingRad,moved.vx,moved.vy,runner.limits)};
+    const frame={version:PLAYER_VERSION,tick,players:runner.initial.map(p=>p.id===runner.actor.id?runner.actor:p)};
+    runner.guard.prepare(frame,tick);
+    const supportTarget={x:runner.actor.x-dir*.05,y:dir*.22,z:FOOT_CONTACT_CENTER_HEIGHT_M};
+    const supportNext=boundNativeShoeCenterStep(runner.supportAt,supportTarget);
+    runner.maxSupportStepM=Math.max(runner.maxSupportStepM,Math.hypot(
+     supportNext.x-runner.supportAt.x,supportNext.y-runner.supportAt.y,supportNext.z-runner.supportAt.z));
+    runner.support.setNextKinematicTranslation(supportNext);
+    runner.supportAt=supportNext;
+   }
    world.step(queue);
    let began=false,ended=false;
    const isPair=(a,b)=>(a===ball.handle&&b===collider.handle)||(b===ball.handle&&a===collider.handle);
    queue.drainCollisionEvents((a,b,start)=>{
+    if(runner&&start&&((a===ball.handle&&b===runner.supportCollider.handle)||
+     (b===ball.handle&&a===runner.supportCollider.handle)))runner.supportStarts++;
     if(!isPair(a,b))return;
     if(start){began=true;active=true;startCount++;if(firstStart===null)firstStart=tick;}
     else{ended=true;active=false;endCount++;lastEnd=tick;if(firstEnd===null)firstEnd=tick;}
@@ -657,6 +709,33 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
    if(forceN>0){forceTicks++;if(preparing)preparationForceTicks++;}
    maxForceN=Math.max(maxForceN,forceN);
    const post=measure();
+   if(runner){
+    const evidence=runner.guard.observe(tick),nativeBody=evidence.bodies[0];
+    const pos=nativeBody.position,ballAt=body.translation(),shoeAt=shoe.translation();
+    let supportContact=false;
+    world.contactPair(ball,runner.supportCollider,m=>{
+     if(m.numContacts()>0&&m.numSolverContacts()>0)supportContact=true;
+    });
+    const leg=evidence.lowerLegBallContacts.length>0;
+    if(leg)runner.legTicks++;
+    if(supportContact)runner.supportTicks++;
+    if(active&&(leg||supportContact))runner.concurrentTicks++;
+    if((leg||supportContact)&&runner.firstConflictTick===null)runner.firstConflictTick=tick;
+    const gap=dir*(ballAt.x-pos.x),reach=dir*(shoeAt.x-pos.x);
+    runner.minBodyBallGapM=Math.min(runner.minBodyBallGapM,gap);
+    if(gap<0)runner.bodyAheadTicks++;
+    runner.maxForwardReachM=Math.max(runner.maxForwardReachM,Math.abs(reach));
+    runner.maxRaisedReachM=Math.max(runner.maxRaisedReachM,Math.hypot(
+     shoeAt.x-pos.x,shoeAt.y-pos.y,shoeAt.z-FOOT_CONTACT_CENTER_HEIGHT_M));
+    runner.maxBodyDriftM=Math.max(runner.maxBodyDriftM,nativeBody.originalCanonicalDriftM);
+    const v=nativeBody.velocity,vm=Math.hypot(v.x,v.y);
+    if(vm>.05)runner.peakFacingErrorRad=Math.max(runner.peakFacingErrorRad,Math.acos(Math.max(-1,Math.min(1,
+     (Math.cos(runner.actor.facingRad)*v.x+Math.sin(runner.actor.facingRad)*v.y)/vm))));
+    runner.final={bodySpeedMps:vm,bodyForwardX:dir*pos.x,ballGapM:gap,soleForwardReachM:reach,leg,supportContact};
+    if(tick===1||tick%6===0||began||ended||evidence.lowerLegBallStarts.length)
+     runner.trace.push({tick,...runner.final,ballMps:post.forwardMps,shoeZ:shoeAt.z,active,
+      canonicalSpeedMps:Math.hypot(runner.actor.vx,runner.actor.vy)});
+   }
    const spin=body.angvel(),linear=body.linvel();
    const rest=Math.hypot(linear.x,linear.y,linear.z)<=.12&&
     BALL_RADIUS*Math.hypot(spin.x,spin.y,spin.z)<=.12&&
@@ -675,7 +754,13 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
   return {firstStart,firstEnd,activeTicks,verticalSolverTicks,forceTicks,maxForceN,maxBallZ,minForwardSpeed,
    maxShoeStepM,initialShoe,preparationTicks,preparationEnd,preparationContactTicks,preparationForceTicks,
    maxVerticalShoeSpeed,maxShoeZ,startCount,endCount,lastEnd,activeAtEnd:active,firstRestTick,postReleaseRestTicks,
-   final:measure(),samples};
+   final:measure(),samples,...(runner?{runner:{
+    legTicks:runner.legTicks,supportTicks:runner.supportTicks,supportStarts:runner.supportStarts,
+    concurrentTicks:runner.concurrentTicks,bodyAheadTicks:runner.bodyAheadTicks,
+    minBodyBallGapM:runner.minBodyBallGapM,maxForwardReachM:runner.maxForwardReachM,
+    maxRaisedReachM:runner.maxRaisedReachM,maxSupportStepM:runner.maxSupportStepM,
+    maxBodyDriftM:runner.maxBodyDriftM,peakFacingErrorRad:runner.peakFacingErrorRad,
+    firstConflictTick:runner.firstConflictTick,final:runner.final,trace:runner.trace}}:{})};
  }finally{queue.free();world.free();}
 }
 
@@ -825,5 +910,30 @@ test('#893 optional paired shoe elevation is continuous, mirrored and preserves 
   assert.equal(footProxyTransform(pose).z,FOOT_CONTACT_CENTER_HEIGHT_M);
   assert.equal(boundNativeShoeElevationStep(lowered,pose),lowered);
   assert.throws(()=>boundNativeShoeCenterStep(before,after,1.6),TypeError);
+ }
+});
+
+// A coordinated physical feasibility measurement: actual native body guard,
+// original moving player kinematics, a second real shoe and a sole in ONE
+// isolated Rapier world. Diagnostic trajectory only, no activation of the
+// direct Brake cycle. Report failure if the body/sole geometry is unsuitable.
+test('#893 moving runner and support shoe expose direct sole brake coordination limits',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,withRunner:true};
+ for(const dir of [1,-1]){
+  const trial=measureRaisedSoleBrake(R,dir,args),r=trial.runner;
+  const result={dir,trial:{...trial,samples:undefined},
+   physicallyStopped:trial.postReleaseRestTicks>=15&&trial.minForwardSpeed>=-.12&&trial.maxBallZ<=BALL_RADIUS+.04,
+   exclusiveSole:r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0,
+   noOvertake:r.bodyAheadTicks===0,
+   bothStopped:trial.postReleaseRestTicks>=15&&r.final.bodySpeedMps<=.12};
+  console.log('ME-893 SOLE RUNNER COORDINATION '+JSON.stringify(result));
+  assert.ok(trial.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+   r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
+  assert.ok(r.trace.length>10);
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic body/feet/ball replay');
  }
 });
