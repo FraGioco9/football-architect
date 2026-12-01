@@ -676,6 +676,14 @@ test('#893 a mirrored turn approaches a rear quarter before another strike',()=>
   assert.equal(rear.target.y,side.target.y);
   const aligned={...player,x:ball.x-unit.x*.42,y:0,facingRad:dir===1?Math.PI:0};
   assert.equal(planExplicitCarryTurnRecovery({...args,player:aligned,previous:rear}),null);
+  const unaligned={...aligned,facingRad:player.facingRad,vx:0,vy:0};
+  const wait=planNativeOpenCarryMotion({player:unaligned,ball,velocity,carryIntent:intent,
+   previousCycle:{...rear,phase:'control',stage:'acquire',witnessTick:9}});
+  assert.equal(wait.cycle.rearRecovery,true);
+  assert.equal(wait.cycle.turnRecovery,true);
+  assert.equal(wait.cycle.strikeReady,false);
+  assert.equal(wait.cycle.witnessTick,9);
+  assert.ok(Math.hypot(wait.target.x-unaligned.x,wait.target.y-unaligned.y)<1e-8);
   const motion=planNativeOpenCarryMotion({player,ball,velocity,carryIntent:intent,witnessTick:9});
   assert.equal(motion.cycle.strikeReady,false);
   assert.equal(motion.cycle.witnessTick,9);
@@ -745,6 +753,10 @@ test('#893 braking after escape uses shared incoming-side recovery without force
   assert.equal(first.cycle.strikeReady,false);
   const escaped=planNativeOpenCarryMotion({...args,ball:{x:dir*6.2,y:0},previousCycle:first.cycle});
   assert.equal(escaped.cycle.stage,'intercept');
+  assert.equal(escaped.cycle.brakeRecovery,true);
+  assert.equal(escaped.cycle.strikeReady,false);
+  assert.ok(Math.abs(escaped.target.y)>=.47,'catch up outside the rolling sphere lane');
+  assert.ok(dir*escaped.target.x>dir*player.x);
   const recovered=planNativeOpenCarryMotion({...args,previousCycle:escaped.cycle});
   assert.equal(recovered.cycle.brakeRecovery,true);
   assert.equal(recovered.cycle.rearRecovery,true);

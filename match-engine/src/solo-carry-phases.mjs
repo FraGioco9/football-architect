@@ -347,18 +347,33 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // shared rear-quarter recovery on the live incoming bearing (opposite
    // ball velocity), with no change to physical reach or impulse authority.
    const speed=Math.hypot(velocity.x,velocity.y);
+   const separating=gap>1e-8?(dx*(velocity.x-player.vx)+dy*(velocity.y-player.vy))/gap:0;
    const recoveringStop=previousCycle?.brakeRequested===true&&
-    (previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true);
-   if(!recover&&!incoming&&recoveringStop&&speed>.12){
+    (recover||previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true||
+     gap+Math.max(0,separating)*.20>.85);
+   // Stay in the witnessed loose-ball recovery envelope; outside it
+   // ordinary pursuit remains available. Do not wait until a central
+   // chase has already brought the runner underneath the sphere.
+   if(!incoming&&recoveringStop&&speed>.12&&gap<=1.35){
     const incomingUnit={x:-velocity.x/speed,y:-velocity.y/speed};
     const alignment=planExplicitCarryTurnRecovery({player,ball,velocity,unit:incomingUnit,configuration,
      previous:previousCycle.brakeRecovery===true?previousCycle:null});
-    const waypoint=alignment?.target??{x:ball.x-incomingUnit.x*.42,y:ball.y-incomingUnit.y*.42};
+    const ahead=dx*incomingUnit.x+dy*incomingUnit.y;
+    const lateral=-dx*incomingUnit.y+dy*incomingUnit.x;
+    const side=alignment?.turnSide??(previousCycle.brakeRecovery===true&&[1,-1].includes(previousCycle.turnSide)?
+     previousCycle.turnSide:Math.abs(lateral)>.035?-Math.sign(lateral):1);
+    // Outside immediate reach, catch up in a parallel lane behind the
+    // rolling sphere. Once reachable, use the same rear-quarter planner.
+    // Avoid a centre-to-centre intercept, which the shoe cannot execute.
+    const waypoint=recover&&ahead<.12?
+     {x:ball.x+incomingUnit.x*.42-incomingUnit.y*side*.48,
+      y:ball.y+incomingUnit.y*.42+incomingUnit.x*side*.48}:
+     alignment?.target??{x:ball.x-incomingUnit.x*.42,y:ball.y-incomingUnit.y*.42};
     const target=nativeCarryPursuitTarget({target:waypoint,player,ball,unit:incomingUnit,team:player.team,polarity:attackPolarity});
     const distance=Math.hypot(target.x-player.x,target.y-player.y);
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-     cycle:Object.freeze({...cycle,...alignment,target,brakeRequested:true,brakeRecovery:true,
-      rearRecovery:true,stage:'acquire',strikeReady:false,
+     cycle:Object.freeze({...cycle,...alignment,target,brakeRequested:true,brakeRecovery:true,turnSide:side,
+      turnRecovery:true,rearRecovery:true,stage:recover?'intercept':'acquire',strikeReady:false,
       requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
    }
    const target=recover?nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity}):
@@ -378,6 +393,20 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // a direction change, but cannot strike until the real body aligns.
    const facing=Number.isFinite(player.facingRad)?
     Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
+   // A geometric rear-quarter recovery is not complete until the
+   // actual body faces the next touch. Keep ball-facing orientation
+   // while closing to the rear contact point instead of facing the
+   // lateral retreat velocity as soon as the waypoint is reached.
+   if(facing<Math.SQRT1_2&&previousCycle?.turnRecovery===true&&
+      Math.hypot(ball.x-player.x,ball.y-player.y)<=.85){
+    const target=nativeCarryPursuitTarget({target:{x:ball.x-unit.x*.42,y:ball.y-unit.y*.42},
+     player,ball,unit,team:player.team,polarity:attackPolarity});
+    const distance=Math.hypot(target.x-player.x,target.y-player.y);
+    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+     cycle:Object.freeze({...cycle,target,turnRecovery:true,turnSide:previousCycle.turnSide,
+      rearRecovery:true,stage:'acquire',strikeReady:false,
+      requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
+   }
    const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
     cycle:facing>=Math.SQRT1_2?cycle:Object.freeze({...cycle,strikeReady:false})});
