@@ -5,8 +5,10 @@
  if(root.document)root.faAccountUI=api.mount(root);
 })(typeof window==='undefined'?globalThis:window,()=>{
  'use strict';
- const languages=['en','de','es','fr','it'],key='football-architect:language';
+ const languages=['en','de','es','fr','it'],key='football-conductor:language',legacyKey='football-architect:language';
  const supported=value=>languages.includes(value);
+ function saveLanguage(storage,value){try{storage.setItem(key,value);storage.removeItem(legacyKey)}catch{/* Current document still changes language. */}}
+ function readSavedLanguage(storage){try{const current=storage.getItem(key);if(supported(current))return current;const legacy=storage.getItem(legacyKey);if(supported(legacy)){saveLanguage(storage,legacy);return legacy;}}catch{/* Storage is optional. */}return null;}
  const resolveLanguage=(explicit,saved)=>supported(explicit)?explicit:supported(saved)?saved:'en';
  function accountTarget(href,language){
   const url=new URL(href);
@@ -23,7 +25,7 @@
  }
  function mount(win){
   const doc=win.document,url=new URL(win.location.href);
-  let saved;try{saved=win.localStorage.getItem(key)}catch{/* Storage is optional. */}
+  let saved;try{saved=readSavedLanguage(win.localStorage)}catch{/* Storage is optional. */}
   let language=resolveLanguage(url.searchParams.get('lang'),saved),redirecting=false;
   const target=accountTarget(url.href,language);
   if(new URL(target).origin!==url.origin){
@@ -79,7 +81,7 @@
   }
   function choose(value){
    language=resolveLanguage(value,null);doc.documentElement.lang=language;
-   try{win.localStorage.setItem(key,language)}catch{/* Current document still changes language. */}
+   try{saveLanguage(win.localStorage,language)}catch{/* Storage is optional. */}
    // Keep reloads in the chosen language; one-time tokens are never reintroduced.
    const current=new URL(win.location.href);current.pathname=current.pathname.replace(/\/index\.html$/,'').replace(/\/+$/,'');current.searchParams.delete('next');if(language==='en')current.searchParams.delete('lang');else current.searchParams.set('lang',language);
    win.history.replaceState(null,'',current.pathname+current.search);
@@ -210,5 +212,5 @@
   }
   return {get language(){return language},redirecting,bind(callback){callbacks.add(callback);callback(language)},translateStatus,choose,refreshMenus,feedback,fieldError,nextStep};
  }
- return {accountTarget,resolveLanguage,mount};
+ return {accountTarget,resolveLanguage,readSavedLanguage,mount};
 });

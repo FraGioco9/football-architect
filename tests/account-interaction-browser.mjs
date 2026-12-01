@@ -17,7 +17,7 @@ try{
   const contextStart=timing.now();
   const context=await browser.newContext({viewport:{width:mobile?390:1440,height:1000},isMobile:mobile,hasTouch:mobile});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme);},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage();timing.sample('context-page-ready',timing.now()-contextStart);const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/api/player/**',r=>{
     const path=new URL(r.request().url()).pathname;

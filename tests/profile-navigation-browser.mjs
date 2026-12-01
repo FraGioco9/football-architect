@@ -41,7 +41,7 @@ try{
  for(const language of Object.keys(labels))for(const width of [320,390,1440])for(const authenticated of [false,true]){
   const context=await browser.newContext({viewport:{width,height:900}});
   try{
-   await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
+   await context.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let permissionReads=0;
    await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill({status:authenticated?200:401,json:authenticated?{permissions:[]}:{}})});
@@ -224,7 +224,7 @@ try{
    await page.locator('[name=email]').fill('synthetic@example.invalid');
    await page.locator('[name=password]').fill('synthetic-password-123');
    await page.locator('#submit').click();
-   if(attempt===0){await page.locator('#message[data-kind="error"]').filter({hasText:/credentials/i}).waitFor();assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),new URL(previous).pathname+new URL(previous).search);}
+   if(attempt===0){await page.locator('#message[data-kind="error"]').filter({hasText:/credentials/i}).waitFor();assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:login-return')),new URL(previous).pathname+new URL(previous).search);}
   }
   await page.waitForURL(previous);checks++;
  }finally{await journey.close()}
@@ -273,7 +273,7 @@ try{
   await page.waitForFunction(()=>document.readyState==='complete');
   assert.deepEqual(origins,['/account'],'expired Account has one authoritative GET; Login skips duplicate');
   assert.deepEqual(visited,['/calendar','/account','/account/login']);
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),source.pathname+source.search);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:login-return')),source.pathname+source.search);
   assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');checks++;
  }finally{await expired.close()}
  // Confirmed guest: hold the destination response and inspect the source page
@@ -634,7 +634,7 @@ try{
  for(const language of Object.keys(labels)){
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
-  await publicProfiles.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
+  await publicProfiles.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),language);
    const page=await publicProfiles.newPage(),requests=[];
    let current='Agent01';
    const missing={en:'Profile not found',it:'Profilo non trovato',de:'Profil nicht gefunden',es:'Perfil no encontrado',fr:'Profil introuvable'}[language];

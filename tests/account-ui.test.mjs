@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
-const {accountTarget,resolveLanguage}=require('../assets/account-ui.js');
+const {accountTarget,resolveLanguage,readSavedLanguage}=require('../assets/account-ui.js');
 test('account entry uses app host and carries only supported language and one-time tokens without a visible return destination',()=>{
  assert.equal(accountTarget('http://localhost:2000/account/login/?next=%2Fsettings%2F','it'),'http://app.localhost:2000/account/login?lang=it');
  assert.equal(accountTarget('https://www.example.com/account/register/?origin=https://evil.invalid','de'),'https://app.example.com/account/register?lang=de');
@@ -71,4 +71,16 @@ test('all authentication pages render the shared app shell without an embedded l
   assert.match(html,/<meta name="referrer" content="no-referrer">/);
   assert.match(html,/<meta name="robots" content="noindex,nofollow">/);
  }
+});
+
+
+test('account language migration prefers valid canonical values and never removes legacy on failed write',()=>{
+ const key='football-conductor:language',old='football-architect:language';
+ const values=new Map([[old,'fr']]);
+ const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ assert.equal(readSavedLanguage(storage),'fr');assert.equal(values.get(key),'fr');assert.equal(values.has(old),false);
+ values.set(old,'it');assert.equal(readSavedLanguage(storage),'fr');
+ values.set(key,'invalid');assert.equal(readSavedLanguage(storage),'it');assert.equal(values.has(old),false);
+ values.delete(key);values.set(old,'de');assert.equal(readSavedLanguage({...storage,setItem(){throw Error('denied')}}),'de');assert.equal(values.get(old),'de');
+ assert.equal(readSavedLanguage({getItem(){throw Error('denied')}}),null);
 });

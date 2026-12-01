@@ -30,7 +30,7 @@ function render(saved = null) {
     addEventListener(){}};
   const store = new Map(saved === null ? [] : [["football-architect:language",saved]]);
   const callbacks = {};
-  const window={localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},location:{hash:""},addEventListener:(k,cb)=>{callbacks[k]=cb;}};
+  const window={localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},location:{hash:""},addEventListener:(k,cb)=>{callbacks[k]=cb;}};
   runInNewContext(js,{document,window},{timeout:2000});
   return {document,controls,labels,trigger,menu,value,store,guideLinks,window,callbacks};
 }
@@ -59,7 +59,7 @@ test("same Landing language menu supports all five translations on Guide",()=>{
     r.trigger.fire("click");
     r.controls[i].fire("click");
     assert.equal(r.document.documentElement.lang,lang);
-    assert.equal(r.store.get("football-architect:language"),lang);
+    assert.equal(r.store.get("football-conductor:language"),lang);
     for(const label of r.labels)assert.ok(label.textContent.length>0,label.dataset.i18n);
   }
   assert.equal(render("de").labels.find(l=>l.dataset.i18n==="guideClubsHeading").textContent,"Vereine");

@@ -1,10 +1,23 @@
 // UI-THEME #96 — shared, dark-default preference loaded before CSS.
 (() => {
   "use strict";
-  const KEY = "football-architect:theme";
+  const KEY = "football-conductor:theme";
+  const LEGACY_KEY = "football-architect:theme";
+  const supported = value => value === "light" || value === "dark";
+  function persist(value) {
+    try { window.localStorage.setItem(KEY, value); window.localStorage.removeItem(LEGACY_KEY); }
+    catch { /* The current document still uses the selected theme. */ }
+  }
   const valid = value => value === "light" ? "light" : "dark";
   let theme = "dark";
-  try { theme = valid(window.localStorage.getItem(KEY)); }
+  try {
+    const saved = window.localStorage.getItem(KEY);
+    if (supported(saved)) theme = saved;
+    else {
+      const legacy = window.localStorage.getItem(LEGACY_KEY);
+      if (supported(legacy)) { theme = legacy; persist(legacy); }
+    }
+  }
   catch { /* Storage can be unavailable in private browsing. */ }
   function paint(value) {
     theme = valid(value);
@@ -22,7 +35,7 @@
   // Native label activation must reach associated inputs.
   // Enhanced custom-select buttons preserve their independent handlers.
   // Login returns stay in this tab, never in an account URL or persistent storage.
-  const returnKey='football-architect:login-return';
+  const returnKey='football-conductor:login-return',legacyReturnKey='football-architect:login-return';
   function safeReturn(raw){
     if(typeof raw!=='string'||!raw.startsWith('/')||raw.startsWith('//')||/[\\\x00-\x20]/.test(raw)||raw.split(/[?#]/)[0].includes('%'))return '/account';
     try{
@@ -32,16 +45,26 @@
       return path+url.search+url.hash;
     }catch{return '/account';}
   }
+  function clearReturn(){for(const key of [returnKey,legacyReturnKey]){try{sessionStorage.removeItem(key)}catch{}}}
+  function readReturn(){
+    try{
+      const current=sessionStorage.getItem(returnKey);if(current!==null)return current;
+      const legacy=sessionStorage.getItem(legacyReturnKey);
+      if(legacy){try{sessionStorage.setItem(returnKey,safeReturn(legacy));sessionStorage.removeItem(legacyReturnKey)}catch{}}
+      return legacy;
+    }catch{return null;}
+  }
   window.faLoginReturn={
-    remember(){try{sessionStorage.setItem(returnKey,location.pathname+location.search+location.hash)}catch{}},
+    clear:clearReturn,
+    remember(){try{sessionStorage.setItem(returnKey,location.pathname+location.search+location.hash);sessionStorage.removeItem(legacyReturnKey)}catch{}},
     peek(){
-      let raw;try{raw=sessionStorage.getItem(returnKey)}catch{}
+      let raw=readReturn();
       if(!raw&&document.referrer){try{const ref=new URL(document.referrer);if(ref.origin===location.origin&&!/^\/account(?:\/|$)/.test(ref.pathname))raw=ref.pathname+ref.search+ref.hash}catch{}}
       const target=safeReturn(raw);
       return target==='/account'?'/dashboard':target;
     },
     take(){
-      let raw;try{raw=sessionStorage.getItem(returnKey);sessionStorage.removeItem(returnKey)}catch{}
+      let raw=readReturn();clearReturn();
       if(!raw&&document.referrer){try{const ref=new URL(document.referrer);if(ref.origin===location.origin)raw=ref.pathname+ref.search+ref.hash}catch{}}
       return safeReturn(raw);
     }
@@ -58,8 +81,7 @@
     for (const button of document.querySelectorAll("[data-theme-choice]"))
       button.addEventListener("click", () => {
         paint(button.dataset.themeChoice);
-        try { window.localStorage.setItem(KEY, theme); }
-        catch { /* Theme remains active in the current document. */ }
+        persist(theme);
       });
   }
   // The competition renderer inserts its shared body after DOMContentLoaded.

@@ -21,7 +21,7 @@ try{
  for(const language of ['en','de','es','fr','it'])for(const theme of ['dark','light'])for(const width of [320,390,1440]){
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme);},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/api/player/session',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    let payload;
@@ -56,7 +56,7 @@ try{
  }
  const context=await browser.newContext();
  try{
-  await context.addInitScript(()=>{if(location.hostname==='localhost')localStorage.setItem('football-architect:language','fr');});
+  await context.addInitScript(()=>{if(location.hostname==='localhost')localStorage.setItem('football-conductor:language','fr');});
   const page=await context.newPage();let siteApi=0;
   await page.route('**/api/player/**',r=>{if(new URL(r.request().url()).hostname==='localhost')siteApi++;return r.fulfill({status:401,body:'{}',contentType:'application/json'});});
   await page.goto('http://localhost:2000/account/login/');

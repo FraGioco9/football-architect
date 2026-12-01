@@ -10,7 +10,7 @@ try{
  for(const language of ['en','de','es','fr','it'])for(const theme of ['dark','light'])for(const width of [320,1440]){
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme);},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let writes=0,status=202;
    await page.route('**/api/player/session',r=>r.fulfill({status:401,body:'{}'}));
@@ -60,7 +60,7 @@ try{
  for(const language of ['en','de','es','fr','it']){
   const context=await browser.newContext();
   try{
-   await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
+   await context.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),language);
    const page=await context.newPage();let status=202;
    await page.route('**/api/player/password-reset/request',r=>r.fulfill({status,body:'{}',contentType:'application/json'}));
    await page.route('**/api/player/password-reset/complete',r=>r.fulfill({status:200,body:'{}',contentType:'application/json'}));

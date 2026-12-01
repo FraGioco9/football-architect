@@ -134,7 +134,7 @@ function unauthenticated(message){csrf='';protectedPanel.hidden=true;login.hidde
 async function init(){try{
  const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin(fromNavigation);return;}if(!r.ok){unauthenticated(t[8]);return;}
  const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin(fromNavigation);return;}
- if(fromNavigation){try{sessionStorage.removeItem('football-architect:login-return')}catch{/* storage disabled */}}
+ if(fromNavigation)window.faLoginReturn.clear();
  fromNavigation=false;
  csrf=value.csrfToken;
  document.getElementById('identity').textContent=value.actor.email;

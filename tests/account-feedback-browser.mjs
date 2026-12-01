@@ -11,7 +11,7 @@ try{
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
    await context.addInitScript(language=>{
-    localStorage.setItem('football-architect:language',language);window.accountFrames=[];
+    localStorage.setItem('football-conductor:language',language);window.accountFrames=[];
     const sample=()=>{const el=document.querySelector('.app-authentication-body');if(el&&getComputedStyle(document.body).visibility==='visible'){const r=el.getBoundingClientRect();window.accountFrames.push([r.x,r.y,r.width]);}requestAnimationFrame(sample);};requestAnimationFrame(sample);
    },lang);
    const page=await context.newPage();let writes=0;
@@ -45,7 +45,7 @@ try{
  for(const lang of Object.keys(required))for(const status of [200,400,503]){
   const context=await browser.newContext();
   try{
-   await context.addInitScript(language=>localStorage.setItem('football-architect:language',language),lang);
+   await context.addInitScript(language=>localStorage.setItem('football-conductor:language',language),lang);
    const page=await context.newPage();let calls=0;
    await page.route('**/api/player/verify-email',r=>{
     calls++;assert.equal(r.request().postDataJSON().token,'a'.repeat(64));

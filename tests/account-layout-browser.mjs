@@ -11,7 +11,7 @@ try{
  await runIndependentAccountMatrix(['en','de','es','fr','it'],['dark','light'],[[1366,768],[390,844],[320,568]],async({language,theme,variant:[width,height]})=>{
   const context=await browser.newContext({viewport:{width,height}});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme)},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme)},{language,theme});
    const page=await context.newPage();await page.route('**/api/player/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
    for(const route of ['register','login']){
     await page.goto('http://app.localhost:2000/account/'+route);await page.waitForFunction(()=>document.documentElement.dataset.accountReady==='true');
@@ -37,8 +37,8 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844}});
   try{
    await context.addInitScript(({language})=>{
-    localStorage.setItem('football-architect:language',language);
-    sessionStorage.setItem('football-architect:login-return','/calendar?season=2&calendarView=week');
+    localStorage.setItem('football-conductor:language',language);
+    sessionStorage.setItem('football-conductor:login-return','/calendar?season=2&calendarView=week');
    },{language});
    const page=await context.newPage();
    await page.route('**/api/player/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
@@ -82,7 +82,7 @@ try{
    assert.deepEqual(await typography(),before,route+' keeps identical typography after locale activation');
    assert.equal(await page.locator('html').getAttribute('lang'),language==='it'?'en':'it');
    assert.equal(new URL(page.url()).searchParams.has('next'),false);
-   assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),'/calendar?season=2&calendarView=week');
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:login-return')),'/calendar?season=2&calendarView=week');
    checks++;
   }finally{await context.close();}
  }
