@@ -1530,9 +1530,12 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
     "s.value="+JSON.stringify(side)+";s.dispatchEvent(new Event('change',{bubbles:true}));"+
     "for(let t=0;t<35;t++)document.getElementById('movement-labs-step').click();"+
     "return {choice:c.value,side:s.value,total:c.options.length,"+
+    "running:Array.from(c.options,o=>o.value).filter(id=>id.startsWith('running-')),"+
     "status:document.getElementById('movement-labs-status').textContent,"+
     "readout:document.getElementById('movement-labs-readout').textContent};})()");
-   assert.equal(sample.total,30,'all implemented original scenes visible');
+   assert.equal(sample.total,36,'30 original scenes plus six ball-free movement LABs visible');
+   assert.deepEqual(sample.running,['running-jog','running-run','running-sprint',
+    'running-brake','running-turn','running-pace']);
    assert.equal(sample.choice,choice);
    assert.equal(sample.side,side);
    assert.match(sample.readout,/^Tick 35 /);
