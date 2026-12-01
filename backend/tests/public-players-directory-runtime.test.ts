@@ -321,6 +321,12 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
    for(const offset of [0,50,100]){
     const legacy=await call('/api/players?sort=market_value_arc&order='+order+'&offset='+offset);
     const modern=await call('/api/players?denomination=arc2&sort=market_value_arc&order='+order+'&offset='+offset);
+    const ccResponse=await worker.fetch(new Request('https://example.invalid/api/players?denomination=cc2&sort=market_value_cc&order='+order+'&offset='+offset),{DB:db} as Env);
+    assert.equal(ccResponse.status,200);
+    const cc=await ccResponse.json() as {count:number;players:{id:number;market_value_cc:number|null}[];ccDenomination:string};
+    assert.equal(cc.ccDenomination,'cc-denomination-v2');
+    assert.equal(cc.count,modern.count);
+    assert.deepEqual(cc.players,modern.players.map(({market_value_arc,...rest})=>({...rest,market_value_cc:market_value_arc})));
     assert.equal(modern.arcDenomination,'arc-denomination-v2');
     assert.equal(legacy.arcDenomination,undefined);
     assert.equal(modern.count,legacy.count);
@@ -338,6 +344,17 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
   assert.equal(detailResponse.headers.get('X-FA-ARC-Denomination'),'arc-denomination-v2');
   assert.deepEqual(Object.keys(modernDetail).sort(),['contract','player','representation']);
   assert.equal(modernDetail.player.market_value_arc,expected[0].value!*1000);
+  const ccDetailResponse=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=cc2'),{DB:db} as Env);
+  assert.equal(ccDetailResponse.status,200);
+  assert.equal(ccDetailResponse.headers.get('X-FA-CC-Denomination'),'cc-denomination-v2');
+  assert.equal(ccDetailResponse.headers.get('X-FA-ARC-Denomination'),null);
+  const ccDetail=await ccDetailResponse.json() as {player:{market_value_cc:number}};
+  assert.deepEqual(Object.keys(ccDetail).sort(),['contract','player','representation']);
+  assert.equal(ccDetail.player.market_value_cc,modernDetail.player.market_value_arc);
+  assert.equal(Object.hasOwn(ccDetail.player,'market_value_arc'),false);
+  const ccGap=await worker.fetch(new Request('https://example.invalid/api/players?denomination=cc2&valueMin=1&valueMax=999'),{DB:db} as Env);
+  assert.equal(ccGap.status,200);
+  assert.equal((await ccGap.json() as {count:number}).count,0);
   const empty=await readPublicPlayers(db,4,{sort:'market_value_arc'});
   assert.deepEqual(empty.players,[]);
   const detail=await readPublicPlayer(db,id),roster=await readPublicClubRoster(db,'IT-1');

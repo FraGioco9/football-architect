@@ -95,6 +95,9 @@ it('#830 scales explicit accounting projections after canonical reads, retaining
  for(const invalid of ['NaN','1.5','01','-0','9007199254740991','1e3','Infinity'])expect(()=>economyAmountArc2(invalid)).toThrow();
  expect(economyAmountArc2(null)).toBeNull();
  expect(splitEconomyDenomination('?denomination=arc2').arc2).toBe(true);
+ expect(splitEconomyDenomination('?denomination=cc2').cc2).toBe(true);
+ expect(splitEconomyDenomination('?denomination=cc2').arc2).toBe(false);
+ for(const raw of ['?denomination=arc2&denomination=cc2','?denomination=%63c2','?denomination=cc2&page=2'])expect(()=>splitEconomyDenomination(raw)).toThrow();
  const query=splitEconomyDenomination('?page=2&checkpoint='+'a'.repeat(64)+'&denomination=arc2');
  expect(query.arc2).toBe(true);
  expect(parseEconomyPage(query.query,'clubs')).toEqual({page:2,cursor:null,checkpoint:'a'.repeat(64)});
