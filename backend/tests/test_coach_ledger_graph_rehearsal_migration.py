@@ -45,7 +45,10 @@ def prepare():
             return tx
         original = post(4, 'CAPITAL_PURCHASE', [('reserve', -1), ('club:IT-1', 1)])
         post(5, 'REVERSAL', [('reserve', 1), ('club:IT-1', -1)], original)
-        linked = post(6, 'PAYROLL_AI', [('club:IT-1', -1), ('reserve', 1)], hold='hold')
+        db.execute("INSERT INTO economic_accounts VALUES('club:IT-2','CLUB_TREASURY','IT-2',2)")
+        db.execute("INSERT INTO economic_accounts VALUES('user:fixture','USER_WALLET','fixture',2)")
+        linked = post(6, 'SPORTING_TRANSFER', [('club:IT-1', -1), ('club:IT-2', 1)], hold='hold')
+        post(7, 'ARC_ACQUISITION', [('reserve', -2), ('user:fixture', 2)])
         db.execute("""INSERT INTO economic_hold_releases
             (id,hold_id,amount_cc,transaction_id,actor_id,created_at)
             VALUES('linked-release','hold',1,?,'fixture',2)""", (linked,))
@@ -153,6 +156,7 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
             before_schema = PROBE['schema'](db)
             self.assertGreater(len(before_rows['payroll_payment_receipts']), 0)
             self.assertGreater(len(before_rows['economic_hold_releases']), 1)
+            self.assertTrue(any(row[13] is not None for row in before_rows[PARENT]))
             self.assertTrue(any(row[14] is not None for row in before_rows[PARENT]))
             before_fks = inbound(db)
             statements = candidate(db)
@@ -178,13 +182,14 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
             # Even after CHECK widening the old route trigger must still reject
             # all new purposes. Domain authorization is a separate checkpoint.
             for purpose in PURPOSES:
+                legs = [('user:fixture', -1), ('club:IT-1', 1)] if purpose == 'COACH_RESIGNATION' else [('club:IT-1', -1), ('user:fixture', 1)]
+                payload = json.dumps([dict(accountId=account, amountArc=amount) for account, amount in legs], separators=(',', ':'))
                 with self.assertRaisesRegex(sqlite3.IntegrityError, 'economic invalid route'):
                     db.execute("""INSERT INTO economic_transactions
                         (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,
                          config_version,source_id,occurred_at,lines_json)
                         VALUES(?,?,?,?,?,'system','fixture','cc-test-v1','probe',3,?)""",
-                               ('7'.zfill(36), 'blocked', 'blocked', 'a'*64, purpose,
-                                '[{"accountId":"reserve","amountArc":-1},{"accountId":"club:IT-1","amountArc":1}]'))
+                               ('8'.zfill(36), 'blocked', 'blocked', 'a'*64, purpose, payload))
             db.rollback()
             self.assertEqual(PROBE['rows'](db), before_rows)
         finally:
