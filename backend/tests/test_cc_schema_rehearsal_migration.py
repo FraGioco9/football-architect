@@ -30,9 +30,8 @@ class CcSchemaRehearsalTest(unittest.TestCase):
         self.assertFalse(result['production_migration_certified'])
         candidate = result.pop('candidate_sql')
         self.assertEqual(hashlib.sha256(candidate.encode()).hexdigest(), result['candidate_sha256'])
-        # Exact candidate was recovered from the previously certified job.
-        # Keep it outside migrations/ until every runtime consumer is aligned.
-        stored = Path(__file__).resolve().parents[1] / 'tools' / 'cc-schema-candidate-0051.sql'
+        # The active forward migration must be the exact native-certified artifact.
+        stored = Path(__file__).resolve().parents[1] / 'migrations' / '0051_conductor_credits_columns.sql'
         self.assertEqual(stored.read_bytes(), candidate.encode('utf-8'))
         print("CC_DDL_CANDIDATE_META " + json.dumps(result, sort_keys=True))
 
@@ -42,7 +41,7 @@ class CcSchemaRehearsalTest(unittest.TestCase):
         import json
         import sqlite3
 
-        candidate = Path(__file__).resolve().parents[1] / 'tools' / 'cc-schema-candidate-0051.sql'
+        candidate = Path(__file__).resolve().parents[1] / 'migrations' / '0051_conductor_credits_columns.sql'
         ddl = candidate.read_bytes()
         self.assertEqual(hashlib.sha256(ddl).hexdigest(),
                          '4b54a239bec40bcfec256663fdbcf31d68afe4b66aa086b5e6ee6edaf6ef0772')
@@ -52,11 +51,15 @@ class CcSchemaRehearsalTest(unittest.TestCase):
             PROBE['seed_payroll'](db)
             before_schema, before_rows = PROBE['schema'](db), PROBE['rows'](db)
             historic = db.execute("SELECT id,request_hash,lines_json FROM economic_transactions ORDER BY id").fetchall()
+            signed = db.execute('SELECT * FROM player_signed_contracts ORDER BY id')
+            signed_v1 = [dict(zip([c[0] for c in signed.description], row)) for row in signed.fetchall()]
             # SQLite executescript commits any prior transaction, so start a new
             # explicit transaction in the script. Only the disposable DB is used.
             db.executescript("BEGIN;\n" + ddl.decode('utf-8'))
             self.assertTrue(db.in_transaction)
             self.assertEqual(PROBE['rows'](db), before_rows)
+            signed = db.execute('SELECT id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc AS annual_salary_arc,minimum_cc AS minimum_arc,reference_cc AS reference_arc,maximum_cc AS maximum_arc,policy_version,signed_mandate_id,ai_demand_cc AS ai_demand_arc,signing_key,closed_tick,close_reason FROM player_signed_contracts ORDER BY id')
+            self.assertEqual([dict(zip([c[0] for c in signed.description], row)) for row in signed.fetchall()], signed_v1)
             self.assertEqual(db.execute("SELECT id,request_hash,lines_json FROM economic_transactions ORDER BY id").fetchall(), historic)
             balances = lambda: db.execute("SELECT id,balance_cc,reserved_cc,available_cc FROM economic_available_balances ORDER BY id").fetchall()
             original_balances = balances()
@@ -124,8 +127,13 @@ class CcSchemaRehearsalTest(unittest.TestCase):
                         hits.setdefault(name, []).append(line_no)
                 if hits:
                     inventory[source.relative_to(root).as_posix()] = hits
-        self.assertIn('backend/src/economic-ledger.ts', inventory)
-        self.assertIn('backend/src/player-market-value-index.ts', inventory)
+        # Old physical columns must not survive in the canonical ledger/Genesis SQL.
+        for path in ('backend/src/economic-ledger.ts', 'backend/src/economic-genesis.ts',
+                     'backend/src/payroll-affordability.ts', 'backend/src/payroll-settlement-command.ts',
+                     'backend/src/reward-settlement-command.ts', 'backend/src/admin-inspection.ts'):
+            self.assertNotIn(path, inventory)
+        # The frozen signed digest still has its original V1 field names.
+        self.assertIn('backend/src/opening-world-operator.ts', inventory)
         for path, hits in sorted(inventory.items()):
             print("CC_SQL_DEPENDENCIES " + json.dumps({"path": path, "identifiers": hits}, sort_keys=True))
         print("CC_SQL_DEPENDENCY_META " + json.dumps({"files": len(inventory), "scope": "backend runtime/tools/tests and root tools; unclassified lexical matches, not a completeness or migration certificate"}, sort_keys=True))

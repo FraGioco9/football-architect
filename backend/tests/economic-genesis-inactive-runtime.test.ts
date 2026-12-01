@@ -26,7 +26,7 @@ it('resumes and seals a plan with 64 unfunded inactive treasuries',async()=>{
  expect(await completeEconomicGenesis(db,access(),now)).toMatchObject({funded_clubs:256,completed:1});
  expect(await stepEconomicGenesis(db,access(),now)).toMatchObject({completed:1});
  await db.batch([requireEconomicGenesisGuard(db,world.generation)]);
- const balances=await db.prepare("SELECT COUNT(*) AS total,SUM(balance_arc=0) AS unpaid FROM economic_balances WHERE kind='CLUB_TREASURY'").first();
+ const balances=await db.prepare("SELECT COUNT(*) AS total,SUM(balance_cc=0) AS unpaid FROM economic_balances WHERE kind='CLUB_TREASURY'").first();
  expect(balances).toMatchObject({total:320,unpaid:64});
  expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toMatchObject({n:257});
  expect(await reconcileEconomy(db,access())).toMatchObject({ok:true});

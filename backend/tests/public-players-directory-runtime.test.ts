@@ -376,8 +376,8 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
   for(const [path,value] of [['career_status','"retired"'],['primary_position','"RW"'],['secondary_positions','["LW"]'],['attributes.passing','99']]){
    const old=(await db.prepare('SELECT input_revision FROM player_market_values WHERE player_id=?').bind(id).first<{input_revision:number}>())!;
    await db.prepare('UPDATE generated_players SET payload_json=json_set(payload_json,?,json(?)) WHERE id=?').bind('$.'+path,value,id).run();
-   const pending=await db.prepare('SELECT input_revision,config_version,market_value_arc FROM player_market_values WHERE player_id=?').bind(id).first();
-   assert.deepEqual(pending,{input_revision:old.input_revision+1,config_version:null,market_value_arc:null});
+   const pending=await db.prepare('SELECT input_revision,config_version,market_value_cc FROM player_market_values WHERE player_id=?').bind(id).first();
+   assert.deepEqual(pending,{input_revision:old.input_revision+1,config_version:null,market_value_cc:null});
    await assert.rejects(readPublicPlayers(db,1,{sort:'market_value_arc'}),/players_unavailable/);
    assert.equal((await refreshMarketValueIndexBatch(db)).updated,1);
    assert.equal((await refreshMarketValueIndexBatch(db)).ready,true);
@@ -389,7 +389,7 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
   assert.equal((await refreshMarketValueIndexBatch(db)).updated,1);
   assert.equal((await refreshMarketValueIndexBatch(db)).ready,true);
   for(const [order,index] of [['ASC','asc'],['DESC','desc']]){
-   const plan=(await db.prepare('EXPLAIN QUERY PLAN SELECT player_id FROM player_market_values WHERE config_version=? ORDER BY market_value_arc IS NULL ASC,market_value_arc '+order+',player_id ASC LIMIT 50').bind(version).all<{detail:string}>()).results;
+   const plan=(await db.prepare('EXPLAIN QUERY PLAN SELECT player_id FROM player_market_values WHERE config_version=? ORDER BY market_value_cc IS NULL ASC,market_value_cc '+order+',player_id ASC LIMIT 50').bind(version).all<{detail:string}>()).results;
    assert.ok(plan.some(p=>p.detail.includes('player_market_values_'+index)),JSON.stringify(plan));
    assert.ok(!plan.some(p=>p.detail.includes('TEMP B-TREE')),JSON.stringify(plan));
   }
@@ -422,7 +422,7 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
     const size=Math.min(1000,population-offset),first=start+offset+1;
     await db.batch([
      db.prepare("WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM seq WHERE i+1<?) INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) SELECT ?+i,?,?,0,json_extract(?,'$['||CAST((?+i)%120 AS INTEGER)||']'),? FROM seq").bind(size,first,batch,world.generation,profileJson,offset,now),
-     db.prepare("UPDATE player_market_values SET config_version=?,market_value_arc=json_extract(?,'$['||CAST((player_id-?-1)%120 AS INTEGER)||']') WHERE player_id>=? AND player_id<?").bind(version,valueJson,start,first,first+size)
+     db.prepare("UPDATE player_market_values SET config_version=?,market_value_cc=json_extract(?,'$['||CAST((player_id-?-1)%120 AS INTEGER)||']') WHERE player_id>=? AND player_id<?").bind(version,valueJson,start,first,first+size)
     ]);
    }
    populated=population;

@@ -118,19 +118,19 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
   const version=await marketValueIndexVersion();
   const rankedPredicates=['v.config_version=?',...predicates],rankedValues=[version,...values];
   const bounds=(denomination==='arc2'||denomination==='cc2')?ccRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
-  if(bounds.min!==undefined){rankedPredicates.push('v.market_value_arc>=?');rankedValues.push(bounds.min);}
-  if(bounds.max!==undefined){rankedPredicates.push('v.market_value_arc<=?');rankedValues.push(bounds.max);}
+  if(bounds.min!==undefined){rankedPredicates.push('v.market_value_cc>=?');rankedValues.push(bounds.min);}
+  if(bounds.max!==undefined){rankedPredicates.push('v.market_value_cc<=?');rankedValues.push(bounds.max);}
   const rankedWhere=' WHERE '+rankedPredicates.join(' AND ');
   const base=' FROM player_market_values v';
   const join=' JOIN generated_players p ON p.id=v.player_id';
   const countRanked='SELECT COUNT(*) AS n'+base+(predicates.length?join:'')+rankedWhere;
   const rankedOrder=valueSort
-   ?'v.market_value_arc IS NULL ASC,v.market_value_arc '+(filters.order==='asc'?'ASC':'DESC')+',v.player_id ASC'
+   ?'v.market_value_cc IS NULL ASC,v.market_value_cc '+(filters.order==='asc'?'ASC':'DESC')+',v.player_id ASC'
    :sortExpression?sortExpression+' COLLATE NOCASE '+(filters.order==='desc'?'DESC':'ASC')+',p.id ASC':'v.player_id DESC';
   const outerOrder=rankedOrder.replaceAll('v.','ranked.');
-  const pageRanked='WITH ranked AS (SELECT v.player_id,v.market_value_arc'+base+
+  const pageRanked='WITH ranked AS (SELECT v.player_id,v.market_value_cc'+base+
    (predicates.length||sortExpression?join:'')+rankedWhere+' ORDER BY '+rankedOrder+' LIMIT ? OFFSET ?) '+
-   'SELECT p.id,p.payload_json,a.club_key,ranked.market_value_arc AS cached_market_value_cc FROM ranked JOIN generated_players p ON p.id=ranked.player_id '+
+   'SELECT p.id,p.payload_json,a.club_key,ranked.market_value_cc AS cached_market_value_cc FROM ranked JOIN generated_players p ON p.id=ranked.player_id '+
    'LEFT JOIN '+CURRENT_PLAYER_CONTRACTS_SQL+' a ON a.player_id=p.id ORDER BY '+outerOrder;
   // Readiness, count and ranked page share a single transaction snapshot.
   // Public GET never fills a cache or returns a partial/stale ranking.

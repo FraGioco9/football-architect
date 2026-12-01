@@ -135,7 +135,7 @@ def prepare_baseline():
     db = sqlite3.connect(":memory:")
     try:
         db.execute("PRAGMA foreign_keys=ON")
-        paths = sorted(MIGRATIONS.glob("*.sql"))
+        paths = sorted(p for p in MIGRATIONS.glob("*.sql") if int(p.name[:4]) <= BASELINE)
         if [int(p.name[:4]) for p in paths] != list(range(1, BASELINE + 1)):
             raise RuntimeError("migration inventory changed; review and update baseline before probing")
         for path in paths:
@@ -370,7 +370,7 @@ def main():
     db = sqlite3.connect(":memory:")
     try:
         db.execute("PRAGMA foreign_keys=ON")
-        paths = sorted(MIGRATIONS.glob("*.sql"))
+        paths = sorted(p for p in MIGRATIONS.glob("*.sql") if int(p.name[:4]) <= BASELINE)
         if [int(p.name[:4]) for p in paths] != list(range(1, BASELINE + 1)):
             raise RuntimeError("migration inventory changed; review and update baseline before probing")
         for path in paths:

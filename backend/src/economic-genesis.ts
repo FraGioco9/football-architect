@@ -16,7 +16,7 @@ type Policy={version:string;approved_by:string;genesis_reserve_cc:number;issuanc
 const fail=()=>new ApiError(409,'economic_genesis_not_ready');
 function authorized(access:readonly Statement[]){if(!access.length)throw new ApiError(403,'economic_authority_required');}
 const freshWorld="SELECT 1 FROM world_state WHERE id=1 AND generation=? AND phase='unstarted' AND season_number=0 AND day=0 AND revision=0";
-const rootSql='SELECT version,generation,reward_version,annual_rewards_arc AS annual_rewards_cc,free_reserve_arc AS free_reserve_cc,posting_enabled,funded_clubs,expected_funded_clubs,completed FROM economic_genesis_status';
+const rootSql='SELECT version,generation,reward_version,annual_rewards_cc,free_reserve_cc,posting_enabled,funded_clubs,expected_funded_clubs,completed FROM economic_genesis_status';
 /** Approved #801 input metadata only, not cash or a computed wage. */
 export type OpeningContractForecast=Readonly<{
  schema:'opening-contract-forecast-v1';worldGeneration:string;participantsHash:string;rulesHash:string;
@@ -44,7 +44,7 @@ async function readRoot(db:Database,access:readonly Statement[]){
  return (r.at(-1)!.results[0]??null) as Root|null;
 }
 export function requireEconomicGenesisGuard(db:Database,generation:string):Statement{
- return economicAssert(db,"SELECT 1 FROM economic_genesis_status g JOIN world_state w ON w.id=1 AND w.generation=g.generation WHERE g.generation=? AND g.completed=1 AND g.funded_clubs=g.expected_funded_clubs AND g.posting_enabled=1 AND g.reward_version=? AND g.annual_rewards_arc=? AND (w.season_number<>0 OR EXISTS(SELECT 1 FROM economic_open_holds h WHERE h.id=? AND h.remaining_arc=g.annual_rewards_arc))",[generation,budget.version,budget.annual,annualRewardHoldId(generation,1)]);
+ return economicAssert(db,"SELECT 1 FROM economic_genesis_status g JOIN world_state w ON w.id=1 AND w.generation=g.generation WHERE g.generation=? AND g.completed=1 AND g.funded_clubs=g.expected_funded_clubs AND g.posting_enabled=1 AND g.reward_version=? AND g.annual_rewards_cc=? AND (w.season_number<>0 OR EXISTS(SELECT 1 FROM economic_open_holds h WHERE h.id=? AND h.remaining_cc=g.annual_rewards_cc))",[generation,budget.version,budget.annual,annualRewardHoldId(generation,1)]);
 }
 /** For #801/#797: no wage calculation, no optimistic Rewards counted as spendable. */
 export async function readGenesisClubFunding(db:Database,clubKey:string,generation:string,access:readonly Statement[]){
@@ -65,7 +65,7 @@ function canonicalHold(plan:GenesisPlan,generation:string,season:number){
 }
 async function loadPlan(db:Database,access:readonly Statement[]){
  const root=await readRoot(db,access);if(!root)throw fail();
- const r=await db.batch([...access,db.prepare('SELECT version,approved_by,genesis_reserve_arc AS genesis_reserve_cc,issuance_limit_arc AS issuance_limit_cc,club_opening_json,rules_json FROM economic_policy_versions WHERE version=?').bind(root.version)]);
+ const r=await db.batch([...access,db.prepare('SELECT version,approved_by,genesis_reserve_cc,issuance_limit_cc,club_opening_json,rules_json FROM economic_policy_versions WHERE version=?').bind(root.version)]);
  const p=r.at(-1)!.results[0] as Policy|undefined;if(!p)throw fail();
  const plan=planEconomicGenesis({version:p.version,clubs:Object.entries(JSON.parse(p.club_opening_json)).map(([clubKey,amountArc])=>({clubKey,amountArc:amountArc as number})),freeReserveArc:root.free_reserve_cc,issuanceLimitArc:p.issuance_limit_cc});
  const openingContracts=JSON.parse(p.rules_json).openingContracts as OpeningContractForecast|undefined;

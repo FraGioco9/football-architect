@@ -39,7 +39,7 @@ export async function executeRewardSettlementBatch(db:Database,session:AdminSess
   WHERE c.id=1 AND c.posting_enabled=1 AND c.active_version=? AND json_extract(p.rules_json,'$.rewardVersion')=?`,
   [manifest.configVersion,plan.rewardVersion]);
  const hold=()=>economicAssert(db,`SELECT 1 FROM economic_holds WHERE id=? AND source_id=? AND account_id='reserve'
-  AND purpose='REWARD_BUDGET' AND config_version=? AND amount_arc=? AND actor_id=?`,
+  AND purpose='REWARD_BUDGET' AND config_version=? AND amount_cc=? AND actor_id=?`,
   [holdId,holdId,manifest.configVersion,plan.annualBudgetArc,actorId]);
  const treasuries=JSON.stringify([...new Set(plan.rows.map(r=>'club:'+r.clubKey))]);
  const accounts=()=>economicAssert(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(
@@ -50,19 +50,19 @@ export async function executeRewardSettlementBatch(db:Database,session:AdminSess
   SELECT 1 FROM economic_transactions t WHERE t.hold_id=? AND NOT EXISTS(
    SELECT 1 FROM economic_hold_releases h JOIN economic_entries e ON e.transaction_id=t.id AND e.account_id='reserve'
    WHERE h.transaction_id=t.id AND h.id='post:'||t.id AND h.hold_id=t.hold_id
-   AND h.amount_arc=-e.amount_arc AND h.actor_id=t.actor_id AND h.created_at=t.occurred_at))
+   AND h.amount_cc=-e.amount_cc AND h.actor_id=t.actor_id AND h.created_at=t.occurred_at))
   AND NOT EXISTS(SELECT 1 FROM economic_hold_releases h WHERE h.hold_id=? AND NOT EXISTS(
    SELECT 1 FROM economic_transactions t WHERE t.id=h.transaction_id AND t.hold_id=h.hold_id AND t.purpose='REWARD'))`,[holdId,holdId]);
  const stateGuards=(receiptCount:number,remaining:number)=>[
   ...prepared.guards,policy(),hold(),accounts(),releaseGuard(),
   economicAssert(db,'SELECT 1 WHERE (SELECT COUNT(*) FROM economic_transactions WHERE '+scope+')=?',[...scopeArgs,receiptCount]),
-  economicAssert(db,'SELECT 1 FROM economic_open_holds WHERE id=? AND remaining_arc=?',[holdId,remaining]),
+  economicAssert(db,'SELECT 1 FROM economic_open_holds WHERE id=? AND remaining_cc=?',[holdId,remaining]),
   economicAssert(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM economic_transactions WHERE reversal_of IN (SELECT id FROM economic_transactions WHERE '+scope+'))',scopeArgs)
  ];
  const inspect=async()=>{
   const reads=await db.batch([...access(),...prepared.guards,policy(),hold(),accounts(),releaseGuard(),economicReconciliationGuard(db),
    db.prepare('SELECT * FROM economic_transactions WHERE '+scope+' ORDER BY business_key').bind(...scopeArgs),
-   reversals(),db.prepare('SELECT remaining_arc AS remaining_cc FROM economic_open_holds WHERE id=?').bind(holdId)]);
+   reversals(),db.prepare('SELECT remaining_cc FROM economic_open_holds WHERE id=?').bind(holdId)]);
   const [tx,rev,h]=reads.slice(-3);
   const receipts=tx.results,remaining=h.results[0]?.remaining_cc;
   if(typeof remaining!=='number'||!Number.isSafeInteger(remaining)||remaining<0||rev.results.length) return blocked('reward_reconciliation_mismatch');

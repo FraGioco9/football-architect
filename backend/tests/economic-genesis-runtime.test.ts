@@ -54,8 +54,8 @@ it('funds only the local fixture, resumes and seals via full annual hold',async(
  expect(await earmarkNextRewardBudget(db,access(),now)).toMatchObject({remaining_cc:2400000});
  expect(await readEconomicBalance(db,'reserve',access())).toMatchObject({balance_cc:2401000,reserved_cc:2400000,available_cc:1000});
  expect(await readGenesisClubFunding(db,plan.clubs[0].clubKey,world.generation,access())).toMatchObject({balance_cc:plan.clubs[0].amountArc});
- const balances=(await db.prepare("SELECT owner_id,balance_arc FROM economic_balances WHERE kind='CLUB_TREASURY' ORDER BY owner_id").all()).results;
- expect(balances).toEqual(plan.clubs.map(c=>({owner_id:c.clubKey,balance_arc:c.amountArc})));
+ const balances=(await db.prepare("SELECT owner_id,balance_cc FROM economic_balances WHERE kind='CLUB_TREASURY' ORDER BY owner_id").all()).results;
+ expect(balances).toEqual(plan.clubs.map(c=>({owner_id:c.clubKey,balance_cc:c.amountArc})));
  expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,stockArc:'2452360',netIssuedArc:'2452360',accountCount:323});
  expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toMatchObject({n:321});
  await db.prepare("UPDATE world_state SET season_number=1,phase='preparing',revision=1 WHERE id=1").run();

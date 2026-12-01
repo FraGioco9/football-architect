@@ -196,7 +196,7 @@ test('opening world end-to-end: audited 150 + 6250, all 320 treasuries, 6400 ter
   for(let i=0;i<20;i++)await stepEconomicGenesis(db,access(),now);
   const funded=(await invokeDevAdapter(db,session,now,planSource,'fund',fundingData)).genesis;
   assert.equal(funded?.completed,1);assert.equal(funded?.funded_clubs,320);
-  assert.equal(await n(db,"SELECT COUNT(*) AS n FROM economic_balances WHERE kind='CLUB_TREASURY' AND balance_arc=100000"),320);
+  assert.equal(await n(db,"SELECT COUNT(*) AS n FROM economic_balances WHERE kind='CLUB_TREASURY' AND balance_cc=100000"),320);
   assert.equal(await n(db,'SELECT COUNT(*) AS n FROM economic_transactions'),321);
   assert.equal((await reconcileEconomy(db,access())).ok,true);
   await assert.rejects(prepareSeason(db,session,{expectedGeneration:reset.world.generation,expectedRevision:0},'opening-full-premature-prepare',await syntheticApproval(snapshots),now));
@@ -333,8 +333,8 @@ async function rehearsePublishedLifecycle(
  const key=(s:string)=>'opening-lifecycle-'+world.seasonNumber+'-'+s;
  const budget=rewardCalendarBudget(),pin={rewardVersion:budget.version,configVersion:'synthetic-opening-world'};
  const count=async(sql:string)=>(await db.prepare(sql).first<{n:number}>())!.n;
- type Term={id:number;player_id:number;club_key:string;annual_salary_arc:number;scheduled_end_tick:number;closed_tick:number|null;close_reason:string|null};
- const terms=async()=>(await db.prepare("SELECT id,player_id,club_key,annual_salary_arc,scheduled_end_tick,closed_tick,close_reason FROM player_signed_contracts ORDER BY id").all<Term>()).results;
+ type Term={id:number;player_id:number;club_key:string;annual_salary_cc:number;scheduled_end_tick:number;closed_tick:number|null;close_reason:string|null};
+ const terms=async()=>(await db.prepare("SELECT id,player_id,club_key,annual_salary_cc,scheduled_end_tick,closed_tick,close_reason FROM player_signed_contracts ORDER BY id").all<Term>()).results;
  const originalTerms=await terms();
  assert.equal(originalTerms.length,6400);
  assert.ok(originalTerms.every(t=>t.scheduled_end_tick>=112),'all opening terms cover both seasons');
@@ -473,11 +473,11 @@ async function rehearsePublishedLifecycle(
   assert.deepEqual(actualTerms[i],{...old,closed_tick:retiring||expires?56:null,close_reason:retiring?'retirement':expires?'expiry':null});
   if(!retiring&&!expires){
    const ids=eligible.get(old.club_key)??[];ids.push(old.player_id);eligible.set(old.club_key,ids);
-   expectedRates.set(old.id,promoted.has(old.club_key)?Math.max(40,old.annual_salary_arc):old.annual_salary_arc);
+   expectedRates.set(old.id,promoted.has(old.club_key)?Math.max(40,old.annual_salary_cc):old.annual_salary_cc);
   }
  }
- const adjusted=(await db.prepare("SELECT contract_id,annual_salary_arc FROM player_contract_promotion_salary ORDER BY contract_id").all<{contract_id:number;annual_salary_arc:number}>()).results;
- assert.deepEqual(adjusted,originalTerms.filter(t=>expectedRates.has(t.id)&&expectedRates.get(t.id)!>t.annual_salary_arc).map(t=>({contract_id:t.id,annual_salary_arc:40})));
+ const adjusted=(await db.prepare("SELECT contract_id,annual_salary_cc FROM player_contract_promotion_salary ORDER BY contract_id").all<{contract_id:number;annual_salary_cc:number}>()).results;
+ assert.deepEqual(adjusted,originalTerms.filter(t=>expectedRates.has(t.id)&&expectedRates.get(t.id)!>t.annual_salary_cc).map(t=>({contract_id:t.id,annual_salary_cc:40})));
  const rosterReport:{clubKey:string;players:number;primaryGK:number;eligibleGK:number}[]=[];
  for(const clubKey of serverCanonicalCatalogue().clubIds){
   const roster=await readPublicClubRoster(db,clubKey);
@@ -496,13 +496,13 @@ async function rehearsePublishedLifecycle(
  console.log('opening lifecycle actual D1 roster report:',JSON.stringify(report));
  assert.deepEqual(await payrollClaims(1),priorClaims);
  await play();
- const nextClaims=(await db.prepare("SELECT c.contract_id,c.annual_salary_arc,c.due_arc,r.day FROM payroll_claims c JOIN payroll_runs r ON r.id=c.run_id WHERE r.season=2 ORDER BY c.contract_id,r.day").all<{contract_id:number;annual_salary_arc:number;due_arc:number;day:number}>()).results;
+ const nextClaims=(await db.prepare("SELECT c.contract_id,c.annual_salary_cc,c.due_cc,r.day FROM payroll_claims c JOIN payroll_runs r ON r.id=c.run_id WHERE r.season=2 ORDER BY c.contract_id,r.day").all<{contract_id:number;annual_salary_cc:number;due_cc:number;day:number}>()).results;
  assert.equal(nextClaims.length,expectedRates.size*2);
  for(const claim of nextClaims){
   const rate=expectedRates.get(claim.contract_id);
   assert.ok(rate!==undefined);
-  assert.equal(claim.annual_salary_arc,rate);
-  assert.equal(claim.due_arc,claim.day===28?Math.floor(rate/2):rate-Math.floor(rate/2));
+  assert.equal(claim.annual_salary_cc,rate);
+  assert.equal(claim.due_cc,claim.day===28?Math.floor(rate/2):rate-Math.floor(rate/2));
  }
  assert.deepEqual(await payrollClaims(1),priorClaims);
  assert.deepEqual((await db.prepare("SELECT * FROM season_archives WHERE season_number=1").all()).results,originalArchives);

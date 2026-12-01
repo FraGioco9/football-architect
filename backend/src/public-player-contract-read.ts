@@ -44,10 +44,10 @@ export async function readPublicPlayerContractAtWorld(db:Database,playerId:numbe
  const row=await db.prepare(`SELECT json_extract(p.payload_json,'$.career_status') AS career_status,
  c.id AS contract_id,c.club_key,c.signed_at_ms,c.start_tick,
  ${PUBLIC_EFFECTIVE_END_SQL} AS end_tick,
- c.duration_seasons,c.annual_salary_arc AS signed_salary_cc,
+ c.duration_seasons,c.annual_salary_cc AS signed_salary_cc,
  ${PUBLIC_EFFECTIVE_SALARY_SQL} AS effective_salary_cc,
  m.id AS mandate_id,a.username AS agent_username,
- COALESCE((SELECT SUM(pc.due_arc-pc.outstanding_arc)
+ COALESCE((SELECT SUM(pc.due_cc-pc.outstanding_cc)
  FROM payroll_claim_outstanding pc JOIN payroll_runs pr ON pr.id=pc.run_id
  WHERE pc.contract_id=c.id AND pr.generation=w.generation AND pr.season=w.season_number),0) AS paid_cc
  FROM generated_players p CROSS JOIN world_state w

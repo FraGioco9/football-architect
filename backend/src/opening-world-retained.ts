@@ -86,7 +86,7 @@ export function retainedCatalogueGuards(db:Database,before:Awaited<ReturnType<ty
  AND q.prompt_version IS json_extract(j.value,'$.prompt_version') AND q.snapshot_json IS json_extract(j.value,'$.snapshot_json')
  AND q.status IS json_extract(j.value,'$.status') AND q.asset_key IS json_extract(j.value,'$.asset_key')
  AND v.input_revision IS json_extract(j.value,'$.input_revision') AND v.config_version IS json_extract(j.value,'$.config_version')
- AND v.market_value_arc IS json_extract(j.value,'$.market_value_cc')))`,[JSON.stringify(before.rawRows.slice(i,i+25))]));
+ AND v.market_value_cc IS json_extract(j.value,'$.market_value_cc')))`,[JSON.stringify(before.rawRows.slice(i,i+25))]));
  return guards;
 }
 

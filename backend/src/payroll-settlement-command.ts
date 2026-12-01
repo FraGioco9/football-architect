@@ -47,7 +47,7 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
  WHERE m.world_generation=? AND m.start_tick<? AND COALESCE(m.end_tick,?)>?
  AND EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=m.world_generation AND c.player_id=m.player_id AND c.club_key=? AND c.start_tick<? AND COALESCE(c.closed_tick,c.scheduled_end_tick)>?) ORDER BY m.id)`;
  const ca=[generation,clubKey,hi,lo],ma=[generation,hi,hi,lo,clubKey,hi,lo];
- const allocationSql="SELECT COALESCE(json_group_array(json_array(id,claim_id,planned_cc)),'[]') AS snapshot FROM (SELECT id,claim_id,planned_arc AS planned_cc FROM payroll_allocations WHERE run_id=? ORDER BY id)";
+ const allocationSql="SELECT COALESCE(json_group_array(json_array(id,claim_id,planned_cc)),'[]') AS snapshot FROM (SELECT id,claim_id,planned_cc FROM payroll_allocations WHERE run_id=? ORDER BY id)";
  const priorGuard=()=>economicAssert(db,`SELECT 1 WHERE NOT EXISTS(
  SELECT 1 FROM season_admin_events e JOIN seasons s ON s.season_number=e.season_number
  WHERE s.generation=? AND e.kind='settle-rewards' AND (e.season_number*56+e.scheduled_day)<?
@@ -60,10 +60,10 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
  const snap=await db.batch([...guards(),db.prepare(contractsSql).bind(...ca),db.prepare(mandatesSql).bind(...ma),
   db.prepare('SELECT * FROM payroll_runs WHERE id=?').bind(runId),
   db.prepare('SELECT active_version FROM economic_control WHERE id=1 AND posting_enabled=1'),
-  db.prepare("SELECT available_arc AS available_cc,reserved_arc AS reserved_cc FROM economic_available_balances WHERE id=? AND kind='CLUB_TREASURY'").bind(treasury),
-  db.prepare(`SELECT c.id,c.contract_id,c.mandate_id,c.recipient_id,c.from_tick,c.to_tick,c.annual_salary_arc AS annual_salary_cc,c.due_arc AS due_cc,c.outstanding_arc AS outstanding_cc,r.generation,r.club_key,r.season,r.day,p.player_id FROM payroll_claim_outstanding c
+  db.prepare("SELECT available_cc,reserved_cc FROM economic_available_balances WHERE id=? AND kind='CLUB_TREASURY'").bind(treasury),
+  db.prepare(`SELECT c.id,c.contract_id,c.mandate_id,c.recipient_id,c.from_tick,c.to_tick,c.annual_salary_cc,c.due_cc,c.outstanding_cc,r.generation,r.club_key,r.season,r.day,p.player_id FROM payroll_claim_outstanding c
    JOIN payroll_runs r ON r.id=c.run_id JOIN player_signed_contracts p ON p.id=c.contract_id
-   WHERE r.generation=? AND r.club_key=? AND c.outstanding_arc<>0 ORDER BY r.season,r.day,c.id`).bind(generation,clubKey)]);
+   WHERE r.generation=? AND r.club_key=? AND c.outstanding_cc<>0 ORDER BY r.season,r.day,c.id`).bind(generation,clubKey)]);
  const [cs,ms,rs,ps,bs,os]=snap.slice(-6);
  const contractSnapshot=cs.results[0]?.snapshot,mandateSnapshot=ms.results[0]?.snapshot;
  const contracts=asJson<ContractRow[]>(contractSnapshot),mandates=asJson<MandateRow[]>(mandateSnapshot);
@@ -107,9 +107,9 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   // CAS the old outstanding amounts as well as the treasury and source snapshot.
   const oldJson=JSON.stringify(oldClaims.map(c=>[c.id,c.dueArc-c.previousPaidArc]));
   await db.batch([...guards(),...sourceGuards(),
-   economicAssert(db,'SELECT 1 FROM economic_available_balances WHERE id=? AND available_arc=? AND reserved_arc=0',[treasury,cash]),
+   economicAssert(db,'SELECT 1 FROM economic_available_balances WHERE id=? AND available_cc=? AND reserved_cc=0',[treasury,cash]),
    economicAssert(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(
-    SELECT 1 FROM payroll_claim_outstanding c WHERE c.id=json_extract(j.value,'$[0]') AND c.outstanding_arc=json_extract(j.value,'$[1]')))`,[oldJson]),
+    SELECT 1 FROM payroll_claim_outstanding c WHERE c.id=json_extract(j.value,'$[0]') AND c.outstanding_cc=json_extract(j.value,'$[1]')))`,[oldJson]),
    db.prepare('INSERT INTO payroll_runs VALUES(?,?,?,?,?,?,?,?)').bind(runId,generation,season,day,clubKey,world.revision,policy,sourceHash),
    db.prepare(`INSERT INTO payroll_claims SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]'),json_extract(value,'$[8]') FROM json_each(?)`).bind(claimJson),
    db.prepare(`INSERT INTO payroll_allocations SELECT json_extract(value,'$[0]'),?,json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?)`).bind(runId,allocJson),
@@ -121,7 +121,7 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   const result=await db.batch([...guards(),...sourceGuards(),
    db.prepare(allocationSql).bind(runId),
    db.prepare('SELECT kind,digest FROM payroll_run_milestones WHERE run_id=? ORDER BY kind').bind(runId),
-   db.prepare(`SELECT p.id,p.claim_id,p.planned_arc AS planned_cc,p.paid_arc AS paid_cc,p.reversed,c.recipient_id,c.mandate_id,c.outstanding_arc AS outstanding_cc
+   db.prepare(`SELECT p.id,p.claim_id,p.planned_cc,p.paid_cc,p.reversed,c.recipient_id,c.mandate_id,c.outstanding_cc
     FROM payroll_allocation_paid p JOIN payroll_claim_outstanding c ON c.id=p.claim_id WHERE p.run_id=? ORDER BY p.id`).bind(runId),
    db.prepare(`SELECT t.id,t.business_key,t.request_hash,p.allocation_id FROM payroll_payment_receipts p
     JOIN economic_transactions t ON t.id=p.transaction_id JOIN payroll_allocations a ON a.id=p.allocation_id WHERE a.run_id=? ORDER BY t.business_key`).bind(runId)]);
@@ -155,7 +155,7 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
     sourceId:row.id,generation,season,day,lines:[{accountId:treasury,amountCc:-amount},{accountId:row.recipient_id,amountCc:amount}]};
   });
   await postFreshEconomicBatch(db,intents,{access:access(),
-   preconditions:[...stateGuards(),...missing.map(row=>economicAssert(db,'SELECT 1 FROM payroll_allocation_paid WHERE id=? AND paid_arc=? AND reversed=0',[row.id,row.paid_cc]))],
+   preconditions:[...stateGuards(),...missing.map(row=>economicAssert(db,'SELECT 1 FROM payroll_allocation_paid WHERE id=? AND paid_cc=? AND reversed=0',[row.id,row.paid_cc]))],
    effects:[...intents.map(i=>db.prepare('INSERT INTO payroll_payment_receipts SELECT id,? FROM economic_transactions WHERE business_key=?').bind(i.sourceId,i.businessKey)),economicReconciliationGuard(db)]},now);
   state=await inspect();
  }
@@ -163,7 +163,7 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   // Receipt and aggregate digest are derived from the journal. Completion guard
   // refuses orphan entries, missing allocations, stale world and reversals.
   await db.batch([...access(),...stateGuards(),
-   economicAssert(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM payroll_allocation_paid WHERE run_id=? AND (paid_arc<>planned_arc OR reversed<>0))",[runId]),
+   economicAssert(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM payroll_allocation_paid WHERE run_id=? AND (paid_cc<>planned_cc OR reversed<>0))",[runId]),
    db.prepare("INSERT INTO payroll_run_milestones VALUES(?,'completed',?)").bind(runId,state.receiptHash)]);
   state=await inspect();
  }
@@ -247,7 +247,7 @@ async function reconcilePayrollEvidence(db:Database,world:WorldV1,access:Stateme
    (SELECT digest FROM payroll_run_milestones m WHERE m.run_id=r.id AND m.kind='sealed') AS seal,
    (SELECT digest FROM payroll_run_milestones m WHERE m.run_id=r.id AND m.kind='completed') AS completed
    FROM payroll_runs r WHERE r.generation=? AND r.season=? AND r.day=? ORDER BY r.club_key`).bind(...scope),
-  db.prepare(`SELECT p.run_id,p.id,p.claim_id,p.planned_arc AS planned_cc,p.paid_arc AS paid_cc,p.reversed,c.outstanding_arc AS outstanding_cc
+  db.prepare(`SELECT p.run_id,p.id,p.claim_id,p.planned_cc,p.paid_cc,p.reversed,c.outstanding_cc
    FROM payroll_allocation_paid p JOIN payroll_claim_outstanding c ON c.id=p.claim_id JOIN payroll_runs r ON r.id=p.run_id
    WHERE r.generation=? AND r.season=? AND r.day=? ORDER BY p.id`).bind(...scope),
   db.prepare(`SELECT a.run_id,t.id,t.business_key,t.request_hash,p.allocation_id FROM payroll_payment_receipts p

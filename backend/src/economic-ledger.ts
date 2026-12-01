@@ -144,7 +144,7 @@ export async function provisionWallet(db:Database,userId:string,now:number,acces
 /** Protected internal read: caller supplies wallet-owner or appropriate finance read guard. */
 export async function readEconomicBalance(db:Database,id:string,access:readonly Statement[]):Promise<LedgerBalance|null>{
  requireAccess({access});
- const results=await db.batch([...access,db.prepare('SELECT id,kind,owner_id,balance_arc AS balance_cc,reserved_arc AS reserved_cc,available_arc AS available_cc FROM economic_available_balances WHERE id=?').bind(id)]);
+ const results=await db.batch([...access,db.prepare('SELECT id,kind,owner_id,balance_cc,reserved_cc,available_cc FROM economic_available_balances WHERE id=?').bind(id)]);
  const row=results[results.length-1].results[0] as LedgerBalance|undefined;
  if(row&&!bounded(row.balance_cc,-CC_LIMIT,CC_LIMIT))throw new ApiError(503,'economic_integrity_error');
  return row??null;
@@ -171,9 +171,9 @@ export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:Led
  requireAccess(guards);timestamp(now);
  if(!text(h.id,240)||!text(h.accountId,165)||!text(h.sourceId,240)||!text(h.configVersion,100)
  ||!text(h.actorId,160)||Object.hasOwn(h,'amountArc')||!bounded(h.amountCc,1,CC_LIMIT)||!['REWARD_BUDGET','COMMITMENT'].includes(h.purpose))throw invalid();
- const match=()=>db.prepare('SELECT 1 AS ok FROM economic_holds WHERE id=? AND account_id=? AND purpose=? AND source_id=? AND config_version=? AND amount_arc=? AND actor_id=?')
+ const match=()=>db.prepare('SELECT 1 AS ok FROM economic_holds WHERE id=? AND account_id=? AND purpose=? AND source_id=? AND config_version=? AND amount_cc=? AND actor_id=?')
  .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountCc,h.actorId);
- const query=()=>db.prepare('SELECT id,account_id,purpose,source_id,config_version,amount_arc AS amount_cc,actor_id,created_at,remaining_arc AS remaining_cc FROM economic_open_holds WHERE id=?').bind(h.id);
+ const query=()=>db.prepare('SELECT id,account_id,purpose,source_id,config_version,amount_cc,actor_id,created_at,remaining_cc FROM economic_open_holds WHERE id=?').bind(h.id);
  const replay=async()=>{
   const r=await db.batch([...guards.access,match(),query()]);
   if(!r[r.length-1].results.length)return null;
@@ -190,7 +190,7 @@ export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:Led
 export async function releaseEconomicFunds(db:Database,id:string,holdId:string,amount:number,actorId:string,guards:LedgerGuards,now:number){
  requireAccess(guards);timestamp(now);
  if(!text(id,240)||id.startsWith('post:')||!text(holdId,240)||!text(actorId,160)||!bounded(amount,1,CC_LIMIT))throw invalid();
- const query=()=>db.prepare('SELECT id,hold_id,amount_arc AS amount_cc,transaction_id,actor_id,created_at FROM economic_hold_releases WHERE id=?').bind(id);
+ const query=()=>db.prepare('SELECT id,hold_id,amount_cc,transaction_id,actor_id,created_at FROM economic_hold_releases WHERE id=?').bind(id);
  const replay=async()=>{
   const r=await db.batch([...guards.access,query()]);const row=r[r.length-1].results[0];
   if(!row)return null;
@@ -207,10 +207,10 @@ export async function releaseEconomicFunds(db:Database,id:string,holdId:string,a
 /** Aggregate audit in one snapshot: no unbounded result set crosses the D1 boundary.
  * SQL still scans indexed history; benchmark at production volume before activation.
  */
-const invalidJournal="SELECT COUNT(*) AS n FROM economic_transactions t WHERE (SELECT COUNT(*)<>json_array_length(t.lines_json) OR COALESCE(SUM(amount_arc),0)<>0 FROM economic_entries e WHERE e.transaction_id=t.id) OR EXISTS(SELECT 1 FROM json_each(t.lines_json) j WHERE NOT EXISTS(SELECT 1 FROM economic_entries e WHERE e.transaction_id=t.id AND e.line_no=j.key AND e.account_id=json_extract(j.value,'$.accountId') AND e.amount_arc=json_extract(j.value,'$.amountArc')))";
-const invalidBalances="SELECT COUNT(*) AS n FROM economic_available_balances WHERE balance_arc NOT BETWEEN CASE WHEN kind='ISSUANCE_CONTROL' THEN -1000000000000 ELSE 0 END AND CASE WHEN kind='ISSUANCE_CONTROL' THEN 0 ELSE 1000000000000 END OR reserved_arc<0 OR (kind<>'ISSUANCE_CONTROL' AND available_arc<0)";
-const invalidHolds="SELECT COUNT(*) AS n FROM economic_open_holds WHERE remaining_arc<0 OR remaining_arc>amount_arc";
-const totals="SELECT COUNT(*) AS account_count,COALESCE(SUM(CASE WHEN kind<>'ISSUANCE_CONTROL' THEN balance_arc ELSE 0 END),0) AS stock,COALESCE(-SUM(CASE WHEN kind='ISSUANCE_CONTROL' THEN balance_arc ELSE 0 END),0) AS issued FROM economic_balances";
+const invalidJournal="SELECT COUNT(*) AS n FROM economic_transactions t WHERE (SELECT COUNT(*)<>json_array_length(t.lines_json) OR COALESCE(SUM(amount_cc),0)<>0 FROM economic_entries e WHERE e.transaction_id=t.id) OR EXISTS(SELECT 1 FROM json_each(t.lines_json) j WHERE NOT EXISTS(SELECT 1 FROM economic_entries e WHERE e.transaction_id=t.id AND e.line_no=j.key AND e.account_id=json_extract(j.value,'$.accountId') AND e.amount_cc=json_extract(j.value,'$.amountArc')))";
+const invalidBalances="SELECT COUNT(*) AS n FROM economic_available_balances WHERE balance_cc NOT BETWEEN CASE WHEN kind='ISSUANCE_CONTROL' THEN -1000000000000 ELSE 0 END AND CASE WHEN kind='ISSUANCE_CONTROL' THEN 0 ELSE 1000000000000 END OR reserved_cc<0 OR (kind<>'ISSUANCE_CONTROL' AND available_cc<0)";
+const invalidHolds="SELECT COUNT(*) AS n FROM economic_open_holds WHERE remaining_cc<0 OR remaining_cc>amount_cc";
+const totals="SELECT COUNT(*) AS account_count,COALESCE(SUM(CASE WHEN kind<>'ISSUANCE_CONTROL' THEN balance_cc ELSE 0 END),0) AS stock,COALESCE(-SUM(CASE WHEN kind='ISSUANCE_CONTROL' THEN balance_cc ELSE 0 END),0) AS issued FROM economic_balances";
 /** Enforce the existing canonical aggregate audit inside a domain write batch. */
 export function economicReconciliationGuard(db:Database,when?:{condition:string;values:unknown[]}){
  // Materialize only within this SQL statement, never across transactions.
@@ -218,8 +218,8 @@ export function economicReconciliationGuard(db:Database,when?:{condition:string;
  // a growing account balance and hold release sum for each predicate and total.
  const snapshot=`WITH audit_balances AS MATERIALIZED (SELECT * FROM economic_balances),
  audit_holds AS MATERIALIZED (SELECT * FROM economic_open_holds),
- audit_reserves AS MATERIALIZED (SELECT b.*,COALESCE((SELECT SUM(h.remaining_arc) FROM audit_holds h WHERE h.account_id=b.id),0) AS reserved_arc FROM audit_balances b),
- audit_available AS (SELECT r.*,r.balance_arc-r.reserved_arc AS available_arc FROM audit_reserves r) `;
+ audit_reserves AS MATERIALIZED (SELECT b.*,COALESCE((SELECT SUM(h.remaining_cc) FROM audit_holds h WHERE h.account_id=b.id),0) AS reserved_cc FROM audit_balances b),
+ audit_available AS (SELECT r.*,r.balance_cc-r.reserved_cc AS available_cc FROM audit_reserves r) `;
  const valid="("+invalidJournal+")=0 AND ("+invalidBalances.replace('economic_available_balances','audit_available')+")=0 AND ("+invalidHolds.replace('economic_open_holds','audit_holds')+")=0 AND EXISTS(SELECT 1 FROM ("+totals.replace('economic_balances','audit_balances')+") WHERE stock=issued AND stock BETWEEN 0 AND "+CC_LIMIT+")";
  return economicAssert(db,snapshot+"SELECT 1 WHERE "+(when?"NOT ("+when.condition+") OR ":"")+"("+valid+")",when?.values??[]);
 }

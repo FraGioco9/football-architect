@@ -22,7 +22,7 @@ export function marketValueIndexUpdate(id:number,revision:number,previous:string
  * resurrect an invalidated value. Can be appended to an existing D1 batch. */
 export function marketValueIndexWrite(db:Database,version:string,updates:readonly Update[]){
  return db.prepare(`UPDATE player_market_values AS v
-  SET config_version=?,market_value_arc=json_extract(j.value,'$.value')
+  SET config_version=?,market_value_cc=json_extract(j.value,'$.value')
   FROM json_each(?) AS j
   WHERE v.player_id=json_extract(j.value,'$.id')
    AND v.input_revision=json_extract(j.value,'$.revision')

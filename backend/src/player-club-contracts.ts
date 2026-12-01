@@ -67,8 +67,8 @@ const listSql=`SELECT p.id,
  json_extract(p.payload_json,'$.secondary_positions') AS secondary_positions,
  CASE WHEN json_extract(p.payload_json,'$.career_status')='active' AND NOT EXISTS(SELECT 1 FROM player_signed_contracts pending WHERE pending.player_id=p.id AND pending.closed_tick IS NULL) THEN 1 ELSE 0 END AS can_prepare,
  a.club_key,a.contract_id,CASE WHEN (SELECT season_number FROM world_state WHERE id=1)>=2
-  THEN COALESCE((SELECT annual_salary_arc FROM player_contract_promotion_salary WHERE contract_id=c.id),c.annual_salary_arc)
-  ELSE c.annual_salary_arc END AS annual_salary_cc,c.duration_seasons,c.start_tick,
+  THEN COALESCE((SELECT annual_salary_cc FROM player_contract_promotion_salary WHERE contract_id=c.id),c.annual_salary_cc)
+  ELSE c.annual_salary_cc END AS annual_salary_cc,c.duration_seasons,c.start_tick,
  MIN(c.scheduled_end_tick,COALESCE(c.closed_tick,c.scheduled_end_tick)) AS end_tick,c.signed_at_ms
  FROM generated_players p
  LEFT JOIN ${CURRENT_PLAYER_CONTRACTS_SQL} a ON a.player_id=p.id
@@ -281,7 +281,7 @@ export async function signInitialAiContract(
    abortUnless(db,"SELECT 1 FROM generated_players WHERE id=? AND world_generation=? AND entry_season=0 AND payload_json=? AND NOT EXISTS(SELECT 1 FROM player_signed_contracts WHERE player_id=?) AND NOT EXISTS(SELECT 1 FROM player_agent_mandates WHERE player_id=?)",[id,world.generation,player.payload_json,id,id]),
    ...funding.guards,
    ...(openingRunKey===undefined?[]:[audit]),
-   db.prepare("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_arc,minimum_arc,reference_arc,maximum_arc,policy_version,ai_demand_arc,signing_key) VALUES(?,?,?,?,0,?,?,?,?,?,?,?,?,?)")
+   db.prepare("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(?,?,?,?,0,?,?,?,?,?,?,?,?,?)")
     .bind(id,world.generation,club,now*1000,duration,duration*56,wage,bounds.minimum,bounds.reference,bounds.maximum,CONTRACT_POLICY.version,wage,'initial:'+world.generation+':'+id),
    db.prepare('UPDATE world_state SET revision=revision+1 WHERE id=1 AND generation=? AND revision=?').bind(world.generation,world.revision),
    ...(openingRunKey===undefined?[audit]:[]),

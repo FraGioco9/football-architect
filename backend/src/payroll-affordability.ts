@@ -31,8 +31,8 @@ function affordabilityScope(world:WorldV1,club:string){
  FROM (SELECT id,start_tick,COALESCE(closed_tick,scheduled_end_tick) AS end_tick,${payrollAnnualSalarySql(season)} AS annual_salary_cc
  FROM player_signed_contracts WHERE world_generation=? AND club_key=? AND start_tick<? AND COALESCE(closed_tick,scheduled_end_tick)>? ORDER BY id)`;
  const ca=[generation,club,hi,lo];
- const balanceSql="SELECT b.available_arc AS available_cc,b.reserved_arc AS reserved_cc,c.active_version FROM economic_available_balances b JOIN economic_control c ON c.id=1 AND c.posting_enabled=1 WHERE b.id=? AND b.kind='CLUB_TREASURY'";
- const arrearsSql=`SELECT COALESCE(SUM(c.outstanding_arc),0) FROM payroll_claim_outstanding c JOIN payroll_runs r ON r.id=c.run_id WHERE r.generation=? AND r.club_key=?`;
+ const balanceSql="SELECT b.available_cc,b.reserved_cc,c.active_version FROM economic_available_balances b JOIN economic_control c ON c.id=1 AND c.posting_enabled=1 WHERE b.id=? AND b.kind='CLUB_TREASURY'";
+ const arrearsSql=`SELECT COALESCE(SUM(c.outstanding_cc),0) FROM payroll_claim_outstanding c JOIN payroll_runs r ON r.id=c.run_id WHERE r.generation=? AND r.club_key=?`;
  // Every earlier payday for this generation must be completed, even when no
  // wages were due. Missing history cannot be treated as zero arrears.
  const historySql=`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM seasons s JOIN season_admin_events d ON d.season_number=s.season_number AND d.kind='settle-rewards'
@@ -43,7 +43,7 @@ function affordabilityScope(world:WorldV1,club:string){
  SELECT 1 FROM payroll_run_milestones m WHERE m.run_id=r.id AND m.kind='completed'))
  AND NOT EXISTS(SELECT 1 FROM payroll_allocation_paid a JOIN payroll_runs r ON r.id=a.run_id WHERE r.generation=? AND r.club_key=? AND a.reversed<>0)
  AND NOT EXISTS(SELECT 1 FROM economic_transactions t JOIN economic_entries e ON e.transaction_id=t.id
- WHERE e.account_id=? AND e.amount_arc<0 AND t.purpose IN ('PAYROLL_HUMAN','PAYROLL_AI') AND NOT EXISTS(SELECT 1 FROM payroll_payment_receipts p WHERE p.transaction_id=t.id))`;
+ WHERE e.account_id=? AND e.amount_cc<0 AND t.purpose IN ('PAYROLL_HUMAN','PAYROLL_AI') AND NOT EXISTS(SELECT 1 FROM payroll_payment_receipts p WHERE p.transaction_id=t.id))`;
  const ha=[generation,season*56+day,club,generation,club,generation,club,treasury];
  const openingSql="SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM player_signed_contracts WHERE club_key=? AND (world_generation<>? OR start_tick<>0 OR closed_tick IS NOT NULL))";
  return {opening,season,day,base,lo,hi,newStart,treasury,generation,worldSql,worldArgs,contractsSql,ca,balanceSql,arrearsSql,historySql,ha,openingSql,club};
@@ -130,7 +130,7 @@ export async function preparePayrollAffordability(db:Database,world:WorldV1,club
    const budget=rewardCalendarBudget(),holdId=annualRewardHoldId(generation,season),remaining=day===28?budget.annual:budget.day56;
    const fundedSql=`SELECT 1 FROM economic_open_holds h JOIN economic_policy_versions p ON p.version=h.config_version
    WHERE h.id=? AND h.source_id=h.id AND h.account_id='reserve' AND h.actor_id='reward-settlement-v1' AND h.purpose='REWARD_BUDGET'
-   AND h.config_version=? AND h.amount_arc=? AND h.remaining_arc=? AND json_extract(p.rules_json,'$.rewardVersion')=?
+   AND h.config_version=? AND h.amount_cc=? AND h.remaining_cc=? AND json_extract(p.rules_json,'$.rewardVersion')=?
    AND EXISTS(SELECT 1 FROM season_admin_events e WHERE e.season_number=? AND e.event_id=? AND e.kind='settle-rewards' AND e.scheduled_day=? AND e.status='scheduled')
    AND NOT EXISTS(SELECT 1 FROM economic_transactions t WHERE t.purpose='REWARD' AND t.generation=? AND t.season=? AND t.day>=?)
    AND NOT EXISTS(SELECT 1 FROM economic_hold_releases WHERE hold_id=h.id AND transaction_id IS NULL)

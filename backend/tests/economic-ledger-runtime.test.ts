@@ -63,9 +63,9 @@ it('seals balanced postings, enforces atomic guards, exact retries, route and st
  expect(retries[0].id).toBe(retries[1].id);
  expect(await balance('club:IT-1')).toBe(700);
  await expect(db.prepare('DELETE FROM economic_transactions WHERE id=?').bind(first.id).run()).rejects.toThrow();
- await expect(db.prepare('UPDATE economic_entries SET amount_arc=1 WHERE transaction_id=?').bind(first.id).run()).rejects.toThrow();
+ await expect(db.prepare('UPDATE economic_entries SET amount_cc=1 WHERE transaction_id=?').bind(first.id).run()).rejects.toThrow();
  await expect(db.prepare('INSERT INTO economic_entries VALUES(?,?,?,?)').bind(first.id,2,'club:IT-1',10).run()).rejects.toThrow();
- await expect(db.prepare("UPDATE economic_policy_versions SET genesis_reserve_arc=1 WHERE version=?").bind(version).run()).rejects.toThrow();
+ await expect(db.prepare("UPDATE economic_policy_versions SET genesis_reserve_cc=1 WHERE version=?").bind(version).run()).rejects.toThrow();
  expect(await reconcileEconomy(db,access())).toMatchObject({ok:true,invalidTransactions:0,invalidBalances:0,stockArc:'2400000',netIssuedArc:'2400000'});
 });
 
@@ -195,7 +195,7 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  await db.prepare("DELETE FROM economic_hold_releases WHERE id='release-budget'").run();
  // Lost release leaves a still-covered reservation; force a detected deficit.
  await db.prepare('DROP TRIGGER economic_hold_no_update').run();
- await db.prepare("UPDATE economic_holds SET amount_arc=1000000000000 WHERE id='season-budget'").run();
+ await db.prepare("UPDATE economic_holds SET amount_cc=1000000000000 WHERE id='season-budget'").run();
  await expect(db.batch([...access(),economicReconciliationGuard(db)])).rejects.toThrow();
  await expect(db.batch([...access(),economicReconciliationGuard(db,{condition:'1',values:[]})])).rejects.toThrow();
  await db.batch([...access(),economicReconciliationGuard(db,{condition:'0',values:[]})]);

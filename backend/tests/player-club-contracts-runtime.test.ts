@@ -125,7 +125,7 @@ it('signs an initial AI term atomically with certified synthetic forecast and ac
  for(let i=0;i<20;i++)await stepEconomicGenesis(db,access,now);
  expect((await call('POST','/preview',request)).data).toMatchObject({signable:false,blockers:['contract_genesis_not_ready']});
  expect(await completeEconomicGenesis(db,access,now)).toMatchObject({completed:1,funded_clubs:320,status:'funded'});
- expect(await readGenesisClubFunding(db,club,generation,access)).toMatchObject({available_arc:2000});
+ expect(await readGenesisClubFunding(db,club,generation,access)).toMatchObject({available_cc:2000});
  expect(await reconcileEconomy(db,access)).toMatchObject({ok:true,stockArc:String(gross),netIssuedArc:String(gross)});
  await expect(signInitialAiContract(db,session,request,key,Math.floor(Date.now()/1000),async()=>({...await authority(),expectedAnnualRewardsArc:0}))).rejects.toMatchObject({code:'salary_reference_unavailable'});
  await expect(signInitialAiContract(db,session,request,key,Math.floor(Date.now()/1000),async()=>({...await authority(),guards:[]}))).rejects.toMatchObject({code:'salary_reference_unavailable'});
@@ -174,7 +174,7 @@ it('signs an initial AI term atomically with certified synthetic forecast and ac
  const audit=await db.prepare('SELECT outcome_json FROM admin_operations WHERE id=?').bind(result.operationId).first<{outcome_json:string}>();
  expect(JSON.parse(audit!.outcome_json).contract).toMatchObject({salaryFormulaVersion:'remaining-agent-salary-draft-v5-769',forecastVersion:expect.stringMatching(/^opening-forecast:[a-f0-9]{64}$/),expectedAnnualRewardsArc:10000,financeVersion:version,availableArc:2000});
  expect((await call('POST','/sign',signedRequest,undefined,key)).data).toEqual(result);
- expect((await db.prepare('SELECT annual_salary_arc,reference_arc,duration_seasons,start_tick,scheduled_end_tick FROM player_signed_contracts WHERE player_id=2').first())).toMatchObject({annual_salary_arc:salaryBounds(1,rawDestinationSalaryReferenceArc(payload,10000)!).aiDemand,duration_seasons:2,start_tick:0,scheduled_end_tick:112});
+ expect((await db.prepare('SELECT annual_salary_cc,reference_cc,duration_seasons,start_tick,scheduled_end_tick FROM player_signed_contracts WHERE player_id=2').first())).toMatchObject({annual_salary_cc:salaryBounds(1,rawDestinationSalaryReferenceArc(payload,10000)!).aiDemand,duration_seasons:2,start_tick:0,scheduled_end_tick:112});
  expect((await db.prepare('SELECT COUNT(*) n FROM economic_transactions').first<{n:number}>())?.n).toBe(321);
  expect((await db.prepare('SELECT COUNT(*) n FROM player_signed_contracts').first<{n:number}>())?.n).toBe(1);
  expect(await reconcileEconomy(db,access)).toMatchObject({ok:true,stockArc:String(gross),netIssuedArc:String(gross)});

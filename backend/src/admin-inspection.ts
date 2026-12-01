@@ -73,8 +73,8 @@ async function monitoringSchema(db:Database,access:readonly Statement[]){
  return rows.at(-1)!.results[0]?.n===3;
 }
 const currentGeneration="(SELECT generation FROM world_state WHERE id=1)";
-const journalAmounts=`SELECT t.season,t.day,t.purpose,SUM(e.amount_arc) AS amount
- FROM economic_transactions t JOIN economic_entries e ON e.transaction_id=t.id AND e.amount_arc>0
+const journalAmounts=`SELECT t.season,t.day,t.purpose,SUM(e.amount_cc) AS amount
+ FROM economic_transactions t JOIN economic_entries e ON e.transaction_id=t.id AND e.amount_cc>0
  WHERE t.purpose IN ('GENESIS_RESERVE','CLUB_OPENING','REWARD','PAYROLL_HUMAN','PAYROLL_AI')
  AND (t.purpose IN ('GENESIS_RESERVE','CLUB_OPENING') OR (t.generation=${currentGeneration} AND t.season>=1 AND t.day IN (28,56)))
  AND NOT EXISTS(SELECT 1 FROM economic_transactions v WHERE v.reversal_of=t.id)
@@ -90,13 +90,13 @@ const payrollCoverage=`SELECT r.season,r.day,COUNT(*) AS sealed,
 // Claims are attributed to their original payday; a later allocation pays
 // the same claim, not a second wage. Only its latest allocation can be pending.
 const payrollClaims=`WITH latest AS (
- SELECT a.claim_id,a.planned_arc-a.paid_arc AS pending,a.reversed,
+ SELECT a.claim_id,a.planned_cc-a.paid_cc AS pending,a.reversed,
  ROW_NUMBER() OVER(PARTITION BY a.claim_id ORDER BY r.season DESC,r.day DESC) AS rn
  FROM payroll_allocation_paid a JOIN payroll_runs r ON r.id=a.run_id
  WHERE r.generation=${currentGeneration}
- ) SELECT r.season,r.day,SUM(c.due_arc) AS earned,SUM(c.outstanding_arc) AS outstanding,
+ ) SELECT r.season,r.day,SUM(c.due_cc) AS earned,SUM(c.outstanding_cc) AS outstanding,
  SUM(COALESCE(l.pending,0)) AS pending,
- SUM(CASE WHEN c.outstanding_arc<0 OR l.claim_id IS NULL OR l.reversed<>0 OR l.pending<0 OR l.pending>c.outstanding_arc THEN 1 ELSE 0 END) AS invalid
+ SUM(CASE WHEN c.outstanding_cc<0 OR l.claim_id IS NULL OR l.reversed<>0 OR l.pending<0 OR l.pending>c.outstanding_cc THEN 1 ELSE 0 END) AS invalid
  FROM payroll_claim_outstanding c JOIN payroll_runs r ON r.id=c.run_id
  LEFT JOIN latest l ON l.claim_id=c.id AND l.rn=1
  WHERE r.generation=${currentGeneration} AND r.season>=1 GROUP BY r.season,r.day`;
@@ -109,7 +109,7 @@ function monitoringStatements(db:Database,first?:number,allHistory=false){
  const start=first===undefined?'MAX(1,(SELECT season_number FROM world_state WHERE id=1)-1)':String(first);
  const bounded=(sql:string,column:string)=>allHistory?sql:sql.replace(column+'>=1',column+' BETWEEN '+start+' AND ('+start+'+1)');
  return [
-  db.prepare("SELECT g.generation,g.version,g.funded_clubs,g.completed,g.free_reserve_arc,g.annual_rewards_arc,p.genesis_reserve_arc FROM economic_genesis_status g JOIN economic_policy_versions p ON p.version=g.version"),
+  db.prepare("SELECT g.generation,g.version,g.funded_clubs,g.completed,g.free_reserve_cc,g.annual_rewards_cc,p.genesis_reserve_cc FROM economic_genesis_status g JOIN economic_policy_versions p ON p.version=g.version"),
   db.prepare(bounded(journalAmounts,'t.season')),db.prepare(bounded(rewardEvents,'e.season_number')),db.prepare(bounded(payrollCoverage,'r.season')),db.prepare(bounded(payrollClaims,'r.season')),db.prepare(bounded(domainReversals,'t.season'))
  ];
 }
@@ -131,10 +131,10 @@ function monitoringData(world:ReturnType<typeof parseWorldV1>,control:Record<str
  return {
   genesis:{status:!available?'unavailable':!initialized?'uninitialized':!currentGenesis?'unavailable':currentGenesis.completed===1?'funded':integer(currentGenesis.funded_clubs)>0?'funding':'prepared',
    fundedClubs:currentGenesis?integer(currentGenesis.funded_clubs):null,
-   plannedArc:currentGenesis?amount(currentGenesis.genesis_reserve_arc):null,
+   plannedArc:currentGenesis?amount(currentGenesis.genesis_reserve_cc):null,
    issuedArc:currentGenesis?actual(journal?.filter(x=>x.purpose==='GENESIS_RESERVE')):null,
    clubCapitalArc:currentGenesis?actual(journal?.filter(x=>x.purpose==='CLUB_OPENING')):null,
-   plannedFreeReserveArc:currentGenesis?amount(currentGenesis.free_reserve_arc):null},
+   plannedFreeReserveArc:currentGenesis?amount(currentGenesis.free_reserve_cc):null},
   rewards:{status:!available?'unavailable':!initialized?'uninitialized':'ready',
    version:rewardBudget.version,rows:paydays.map(({season,day})=>{
     const event=scoped(events,season,day)[0];
@@ -173,7 +173,7 @@ async function readEconomySummary(db:Database,access:readonly Statement[],first:
  const monitor=await monitoringSchema(db,access);
  const result=await db.batch([...access,db.prepare(worldSql),
   db.prepare('SELECT active_version,posting_enabled FROM economic_control WHERE id=1'),
-  db.prepare('SELECT kind,COUNT(*) AS n,SUM(balance_arc) AS balance,SUM(reserved_arc) AS held,SUM(available_arc) AS available FROM economic_available_balances GROUP BY kind'),
+  db.prepare('SELECT kind,COUNT(*) AS n,SUM(balance_cc) AS balance,SUM(reserved_cc) AS held,SUM(available_cc) AS available FROM economic_available_balances GROUP BY kind'),
   db.prepare('SELECT COUNT(*) AS n FROM economic_transactions'),...(monitor?monitoringStatements(db,first,allHistory):[])]);
  const [w,c,b,t,...domain]=result.slice(access.length);
  const control=c.results[0];
@@ -243,12 +243,12 @@ export function parseEconomyPage(query:URLSearchParams,kind:'clubs'|'ledger'){
 export async function readAdminEconomyClubs(db:Database,access:readonly Statement[],query:ReturnType<typeof parseEconomyPage>){
  assertAccess(access);
  const list=clubCatalogue.slice((query.page-1)*50,query.page*50);
- const result=await db.batch([...access,db.prepare(snapshotSql),db.prepare("SELECT owner_id,balance_arc,reserved_arc,available_arc FROM economic_available_balances WHERE kind='CLUB_TREASURY' AND owner_id IN ("+list.map(()=>'?').join(',')+")").bind(...list.map(c=>c.clubKey))]);
+ const result=await db.batch([...access,db.prepare(snapshotSql),db.prepare("SELECT owner_id,balance_cc,reserved_cc,available_cc FROM economic_available_balances WHERE kind='CLUB_TREASURY' AND owner_id IN ("+list.map(()=>'?').join(',')+")").bind(...list.map(c=>c.clubKey))]);
  const [snapshot,data]=result.slice(access.length),checkpoint=await fingerprint(snapshot.results[0]);
  if(query.checkpoint!==null&&query.checkpoint!==checkpoint)throw new ApiError(409,'stale_economy_snapshot');
  return {checkpoint,page:query.page,pages:Math.ceil(clubCatalogue.length/50),rows:list.map(c=>{
   const a=data.results.find(r=>r.owner_id===c.clubKey);
-  return {...c,status:a?'ready':'uninitialized',balanceArc:a?amount(a.balance_arc):null,heldArc:a?amount(a.reserved_arc):null,availableArc:a?amount(a.available_arc):null};
+  return {...c,status:a?'ready':'uninitialized',balanceArc:a?amount(a.balance_cc):null,heldArc:a?amount(a.reserved_cc):null,availableArc:a?amount(a.available_cc):null};
  })};
 }
 /** Redacted journal page: only account kinds, never wallet owner IDs, request keys or actor IDs. */
@@ -258,9 +258,9 @@ export async function readAdminEconomyLedger(db:Database,access:readonly Stateme
  const rows=db.prepare(`WITH page AS (SELECT id,purpose,generation,season,day,occurred_at,reversal_of FROM economic_transactions
  WHERE (? IS NULL OR occurred_at<? OR (occurred_at=? AND id<?)) ORDER BY occurred_at DESC,id DESC LIMIT 51)
  SELECT p.id,p.purpose,p.generation,p.season,p.day,p.occurred_at,p.reversal_of,
- (SELECT group_concat(DISTINCT a.kind) FROM economic_entries e JOIN economic_accounts a ON a.id=e.account_id WHERE e.transaction_id=p.id AND e.amount_arc<0) AS debit,
- (SELECT group_concat(DISTINCT a.kind) FROM economic_entries e JOIN economic_accounts a ON a.id=e.account_id WHERE e.transaction_id=p.id AND e.amount_arc>0) AS credit,
- (SELECT SUM(e.amount_arc) FROM economic_entries e WHERE e.transaction_id=p.id AND e.amount_arc>0) AS amount
+ (SELECT group_concat(DISTINCT a.kind) FROM economic_entries e JOIN economic_accounts a ON a.id=e.account_id WHERE e.transaction_id=p.id AND e.amount_cc<0) AS debit,
+ (SELECT group_concat(DISTINCT a.kind) FROM economic_entries e JOIN economic_accounts a ON a.id=e.account_id WHERE e.transaction_id=p.id AND e.amount_cc>0) AS credit,
+ (SELECT SUM(e.amount_cc) FROM economic_entries e WHERE e.transaction_id=p.id AND e.amount_cc>0) AS amount
  FROM page p ORDER BY p.occurred_at DESC,p.id DESC`).bind(split?Number(split[0]):null,split?Number(split[0]):null,split?Number(split[0]):null,split?.[1]??null);
  const result=await db.batch([...access,db.prepare(snapshotSql),rows]);
  const [snapshot,data]=result.slice(access.length),checkpoint=await fingerprint(snapshot.results[0]);
