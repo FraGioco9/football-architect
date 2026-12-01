@@ -1,4 +1,4 @@
-# #891 — CC technical cutover proposal (HOLD for owner review)
+# #891 — CC technical cutover (owner-approved implementation; Draft/HOLD)
 
 ## Scope and invariants
 
@@ -39,3 +39,27 @@ Observed 0039 SQL monetary columns include genesis_reserve_arc, issuance_limit_a
 ## Approval boundary
 
 This proposal does not authorize or implement API changes, schema changes, new ledger serialization, persistent identifier rewrites, remote D1 operations, deployment, merge or financial activity. Full schema/codec inventory and isolated proof remain required. No claim of live #830 certification.
+
+
+## Post-#885 schema inventory checkpoint (1 Dec 2026)
+
+Owner approved the staged technical approach. Main `fdec70a` merged into the task branch at `6796100`; lifecycle monitoring through season 50 and beyond must be preserved. Source checkpoint `3e8bae099c2f3dd63b8453430d13db86b6b85c40` has active frontend CC v2 consumers, explicit legacy URL compatibility, and revised test fixtures; native test execution and generated artifacts are still pending.
+
+Static review of migrations 0037, 0039, 0040, 0042–0047 and 0050 identified the following physical monetary columns (all remain base-unit integers, not public scaled amounts). Proposed renames change suffix only, never values:
+
+| Table | Current columns (each `_arc` → `_cc`) |
+| --- | --- |
+| player_market_values | market_value_arc |
+| economic_policy_versions | genesis_reserve_arc, issuance_limit_arc |
+| economic_entries | amount_arc |
+| economic_holds | amount_arc |
+| economic_hold_releases | amount_arc |
+| player_signed_contracts | annual_salary_arc, minimum_arc, reference_arc, maximum_arc, ai_demand_arc |
+| payroll_claims | annual_salary_arc, due_arc |
+| payroll_allocations | planned_arc |
+
+Dependent explicit view aliases require separate treatment: economic_open_holds.remaining_arc; economic_balances.balance_arc; economic_available_balances.reserved_arc / available_arc; payroll_allocation_paid.paid_arc; payroll_claim_outstanding.outstanding_arc; economic_genesis_status.annual_rewards_arc / free_reserve_arc; player_contract_promotion_salary.annual_salary_arc. Views that select `*` (including open holds and allocation/claim projections) also change inherited column names. 0042 opening-world publication and immutable index/contract guards, 0047 Genesis guards and 0050 all-season lifecycle/payroll guards must be included in the dependency proof. The exact current schema must be replayed from all migrations before DDL implementation; static inspection alone is not certification.
+
+Protected historical formats: 0039 `lines_json` contains `amountArc` and purpose enum `ARC_ACQUISITION`; 0042 opening contract evidence has `annualSalaryArc`; 0045/0047 `rules_json` contains `annualRewardsArc` / `freeReserveArc`. Preserve historical JSON byte-for-byte, legacy hash/replay identities, all applied SQL migrations and immutable rows. A versioned codec for future newly signed/posted records must have explicit guards and replay tests before that write format is changed. Do not blanket-replace strings in historical SQL or serialized evidence.
+
+Next persistence checkpoint: inventory the runtime SQL/canonical codecs, replay full schema in isolated SQLite, construct tested forward DDL and dependency updates, compare all monetary columns, trigger/view definitions and digests before/after, and verify rollback on disposable data. No SQL migration has been authored or applied in this checkpoint; no remote D1 operation authorized. No new approval of the naming decision is required; merge/deploy/remote operations still require separate permission.
