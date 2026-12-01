@@ -357,7 +357,13 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // ball velocity), with no change to physical reach or impulse authority.
    const speed=Math.hypot(velocity.x,velocity.y);
    const separating=gap>1e-8?(dx*(velocity.x-player.vx)+dy*(velocity.y-player.vy))/gap:0;
-   const recoveringStop=previousCycle?.brakeRequested===true&&
+   // A runner closing too quickly cannot simply stop at the current
+   // centre: relative stopping distance would consume the rear margin.
+   // Begin a lateral recovery before running underneath the sphere.
+   const closing=Math.max(0,-separating);
+   const closingDistance=closing**2/(2*configuration.brakingMps2);
+   const overrunRisk=closingDistance>Math.max(0,gap-.30);
+   const recoveringStop=overrunRisk||previousCycle?.brakeRequested===true&&
     (recover||previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true||
      gap+Math.max(0,separating)*.20>.85);
    // Stay in the witnessed loose-ball recovery envelope; outside it
@@ -366,18 +372,19 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    if(!incoming&&recoveringStop&&speed>.12&&gap<=1.35){
     const incomingUnit={x:-velocity.x/speed,y:-velocity.y/speed};
     const alignment=planExplicitCarryTurnRecovery({player,ball,velocity,unit:incomingUnit,configuration,
-     previous:previousCycle.brakeRecovery===true?previousCycle:null});
+     previous:previousCycle?.brakeRecovery===true?previousCycle:
+      Number.isSafeInteger(cycle.witnessTick)&&cycle.witnessTick>0?{witnessTick:cycle.witnessTick}:null});
     const ahead=dx*incomingUnit.x+dy*incomingUnit.y;
     const lateral=-dx*incomingUnit.y+dy*incomingUnit.x;
-    const side=alignment?.turnSide??(previousCycle.brakeRecovery===true&&[1,-1].includes(previousCycle.turnSide)?
+    const side=alignment?.turnSide??(previousCycle?.brakeRecovery===true&&[1,-1].includes(previousCycle.turnSide)?
      previousCycle.turnSide:Math.abs(lateral)>.035?-Math.sign(lateral):1);
-    // Outside immediate reach, catch up in a parallel lane behind the
-    // rolling sphere. Once reachable, use the same rear-quarter planner.
-    // Avoid a centre-to-centre intercept, which the shoe cannot execute.
-    const waypoint=recover&&ahead<.12?
-     {x:ball.x+incomingUnit.x*.42-incomingUnit.y*side*.48,
-      y:ball.y+incomingUnit.y*.42+incomingUnit.x*side*.48}:
-     alignment?.target??{x:ball.x-incomingUnit.x*.42,y:ball.y-incomingUnit.y*.42};
+    // Use the same signed side-lane progression as a turn. In the
+    // unwitnessed outer band, still establish lateral clearance before
+    // advancing. Neither route crosses the sphere to reach its front.
+    const along=ahead<.12&&-side*lateral<.35?-ahead:-.42;
+    const offset=ahead<.34?side*.48:0;
+    const waypoint=alignment?.target??{x:ball.x+incomingUnit.x*along-incomingUnit.y*offset,
+     y:ball.y+incomingUnit.y*along+incomingUnit.x*offset};
     const target=nativeCarryPursuitTarget({target:waypoint,player,ball,unit:incomingUnit,team:player.team,polarity:attackPolarity});
     const distance=Math.hypot(target.x-player.x,target.y-player.y);
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
@@ -389,6 +396,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     Object.freeze({x:player.x,y:player.y});
    return Object.freeze({phase:selected,configuration,carryIntent:requested,
     cycle:Object.freeze({...cycle,brakeRequested:true,stage:recover?'intercept':incoming?'strike':'acquire',
+     ...(incoming?{rearRecovery:true}:{}),
      strikeReady:!recover&&incoming,requestedSpeedMps:recover?cycle.requestedSpeedMps:0,target}),target});
   }
   if(requested){
