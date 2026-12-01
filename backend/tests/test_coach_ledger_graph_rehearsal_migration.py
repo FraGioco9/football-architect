@@ -480,6 +480,128 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
                 "UPDATE probe_coach_receipt_obligations SET receipt_id='fake'",
             ):
                 PROBE['reject'](db, statement)
+
+            # Exercise each exit on an independent copy of the exact committed
+            # payday fixture. These are exploratory SQLite-only route guards;
+            # replacement and pre-payday exit are deliberately still blocked.
+            for kind, event_kind, actor, purpose, direction, recipient in (
+                ('dismissal','dismissed','coach-president','COACH_DISMISSAL',1,'fixture'),
+                ('resignation','resigned','fixture','COACH_RESIGNATION',-1,'club:IT-1'),
+            ):
+                with self.subTest(kind=kind):
+                    exit_db = sqlite3.connect(':memory:')
+                    try:
+                        db.backup(exit_db)
+                        exit_db.execute('PRAGMA foreign_keys=ON')
+                        exit_db.executescript("""
+                            DROP TRIGGER probe_coach_termination_closed;
+                            DROP TRIGGER probe_coach_receipt_verified;
+                            CREATE TRIGGER probe_coach_termination_source
+                            BEFORE INSERT ON economic_transactions
+                            WHEN NEW.purpose IN ('COACH_DISMISSAL','COACH_RESIGNATION')
+                            BEGIN
+                              SELECT CASE WHEN NEW.actor_kind<>'user' OR NEW.hold_id IS NOT NULL
+                              OR NEW.business_key<>NEW.source_id||':post'
+                              OR NEW.request_key<>NEW.business_key
+                              OR NOT EXISTS(
+                                SELECT 1 FROM club_coach_events e
+                                JOIN club_coach_contracts c ON c.id=e.contract_id
+                                JOIN world_state w ON w.id=1 AND w.generation=c.generation
+                                JOIN club_license_state l ON l.club_key=c.club_key
+                                JOIN player_accounts a ON a.id=e.actor_id
+                                WHERE NEW.source_id='coach-termination:'||c.id
+                                AND c.closed_at IS NULL AND e.club_key=c.club_key
+                                AND e.generation=c.generation AND e.generation=NEW.generation
+                                AND e.season=NEW.season AND e.day=NEW.day
+                                AND w.phase='active' AND w.season_number=e.season AND w.day=e.day
+                                AND e.occurred_at=NEW.occurred_at AND e.actor_id=NEW.actor_id
+                                AND a.status='active' AND a.email_verified_at IS NOT NULL
+                                AND json_extract(e.payload_json,'$.contractVersion')=c.version
+                                AND json_type(e.payload_json,'$.amountBase')='integer'
+                                AND json_extract(e.payload_json,'$.amountBase')>0
+                                AND ((NEW.purpose='COACH_DISMISSAL' AND e.kind='dismissed' AND e.actor_id=l.account_id)
+                                  OR (NEW.purpose='COACH_RESIGNATION' AND e.kind='resigned' AND e.actor_id=c.coach_id))
+                                AND EXISTS(SELECT 1 FROM club_coach_verified_paydays p
+                                  WHERE p.contract_id=c.id AND p.generation=c.generation
+                                  AND p.season=e.season AND p.day=e.day)
+                                AND EXISTS(SELECT 1 FROM json_each(NEW.lines_json) j
+                                  WHERE json_extract(j.value,'$.accountId')=
+                                    CASE WHEN NEW.purpose='COACH_RESIGNATION' THEN 'user:'||c.coach_id ELSE 'club:'||c.club_key END
+                                  AND json_extract(j.value,'$.amountArc')=-json_extract(e.payload_json,'$.amountBase'))
+                                AND EXISTS(SELECT 1 FROM json_each(NEW.lines_json) j
+                                  WHERE json_extract(j.value,'$.accountId')=
+                                    CASE WHEN NEW.purpose='COACH_RESIGNATION' THEN 'club:'||c.club_key ELSE 'user:'||c.coach_id END
+                                  AND json_extract(j.value,'$.amountArc')=json_extract(e.payload_json,'$.amountBase'))
+                              ) THEN RAISE(ABORT,'coach termination source mismatch') END;
+                            END;
+                            CREATE TRIGGER probe_coach_receipt_verified
+                            AFTER INSERT ON club_coach_settlements
+                            WHEN NEW.amount_base>0
+                            BEGIN
+                              SELECT CASE WHEN NOT (
+                                (NEW.kind='payday' AND EXISTS(SELECT 1 FROM club_coach_verified_paydays v WHERE v.id=NEW.id AND v.transaction_id=NEW.transaction_id))
+                                OR (NEW.kind IN ('dismissal','resignation') AND EXISTS(SELECT 1 FROM club_coach_verified_terminations v WHERE v.id=NEW.id AND v.transaction_id=NEW.transaction_id))
+                              ) THEN RAISE(ABORT,'unverified coach receipt') END;
+                            END;
+                        """)
+                        source = 'coach-termination:'+contract
+                        exit_tx = '9'.zfill(36)
+                        event_id = 'probe-exit:'+kind
+                        def exit_event(by=actor, amount=1):
+                            exit_db.execute("""INSERT INTO club_coach_events
+                                (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+                                VALUES(?,?,?,'IT-1',?,?,?,?,1,28,104,?)""",
+                                (event_id,event_id,'b'*64,contract,by,event_kind,gen,
+                                 json.dumps(dict(contractVersion=1,amountBase=amount,nextUnsettledTick=56))))
+                        def exit_post(amount=1, by=actor):
+                            payload = json.dumps([dict(accountId='club:IT-1',amountArc=-amount*direction),
+                                                   dict(accountId='user:fixture',amountArc=amount*direction)],
+                                                  separators=(',', ':'))
+                            exit_db.execute("""INSERT INTO economic_transactions
+                                (id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,
+                                 config_version,source_id,generation,season,day,occurred_at,lines_json)
+                                VALUES(?,?,?,?,?,'user',?,'cc-test-v1',?,?,1,28,104,?)""",
+                                (exit_tx,source+':post',source+':post',hashlib.sha256(payload.encode()).hexdigest(),
+                                 purpose,by,source,gen,payload))
+                        def exit_receipt(amount=1):
+                            exit_db.execute("""INSERT INTO club_coach_settlements
+                                (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,transaction_id,occurred_at)
+                                VALUES(?,?,?,?,?,1,28,?,?,?,104)""",
+                                (source,contract,event_id,kind,gen,recipient,amount,exit_tx))
+                        baseline = PROBE['rows'](exit_db)
+                        exit_db.execute('BEGIN IMMEDIATE')
+                        exit_event(by='fixture' if kind=='dismissal' else 'coach-president')
+                        with self.assertRaisesRegex(sqlite3.IntegrityError, 'coach termination source mismatch'):
+                            exit_post(by='fixture' if kind=='dismissal' else 'coach-president')
+                        exit_db.rollback()
+                        self.assertEqual(PROBE['rows'](exit_db), baseline)
+                        exit_db.execute('BEGIN IMMEDIATE')
+                        exit_event(amount=2)
+                        exit_post(amount=2)
+                        # Matching journal direction alone does not authorize an
+                        # overpayment: the original 0053 receipt guard checks
+                        # the exact remaining salary or resignation penalty.
+                        with self.assertRaises(sqlite3.IntegrityError):
+                            exit_receipt(amount=2)
+                        with self.assertRaises(sqlite3.IntegrityError):
+                            exit_db.commit()
+                        exit_db.rollback()
+                        self.assertEqual(PROBE['rows'](exit_db), baseline)
+                        exit_db.execute('BEGIN IMMEDIATE')
+                        exit_event()
+                        exit_post()
+                        exit_receipt()
+                        exit_db.execute("UPDATE club_coach_contracts SET version=2,closed_at=104,close_reason=? WHERE id=?",
+                                        (event_kind,contract))
+                        exit_db.commit()
+                        PROBE['checked'](exit_db)
+                        self.assertEqual(exit_db.execute("SELECT id,transaction_id FROM club_coach_verified_terminations").fetchall(),
+                                         [(source,exit_tx)])
+                        self.assertEqual(exit_db.execute("SELECT closed_at,close_reason FROM club_coach_contracts WHERE id=?", (contract,)).fetchone(),
+                                         (104,event_kind))
+                        self.assertEqual(exit_db.execute('SELECT SUM(balance_cc) FROM economic_balances').fetchone(), (0,))
+                    finally:
+                        exit_db.close()
         finally:
             db.close()
 
