@@ -11,6 +11,7 @@ import {preparePayrollCalendarGuards} from './payroll-settlement-command.ts';
 import {coachActivityDecision,coachSeasonEndDecision} from './club-coach-lifecycle-policy.ts';
 import {prepareCoachActivityObservation} from './club-coach-activity-plans.ts';
 import {prepareRenewalFunding} from './club-coach-renewal-funding.ts';
+import {coachContractInboxStatements} from './inbox.ts';
 
 type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;signed_at:number;end_season:number;annual_salary_base:number;auto_renew:number;renewal_disabled_at:number|null;last_access_at:number};
 const sql=`SELECT c.id,c.club_key,c.coach_id,c.generation,c.version,c.signed_at,c.end_season,c.annual_salary_base,c.auto_renew,c.renewal_disabled_at,g.last_access_at
@@ -53,5 +54,5 @@ export async function prepareCoachSeasonBoundary(db:Database,contractId:string,n
  const mutation=decision.kind==='renew'
  ?db.prepare('UPDATE club_coach_contracts SET end_season=?,version=version+1 WHERE id=? AND version=? AND closed_at IS NULL').bind(endSeason,term.id,version)
  :db.prepare("UPDATE club_coach_contracts SET closed_at=?,close_reason='expired',version=version+1 WHERE id=? AND version=? AND closed_at IS NULL").bind(now,term.id,version);
- return {world,clubKey:term.club_key,coachId:term.coach_id,kind,eventId:id,guards,effects:[...observation.effects,event,mutation],activityEvents:observation.events};
+ return {world,clubKey:term.club_key,coachId:term.coach_id,kind,eventId:id,guards,effects:[...observation.effects,event,mutation,...coachContractInboxStatements(db,term.id,term.club_key,[...observation.events,{id,kind,occurredAt:now}],now)],activityEvents:observation.events};
 }

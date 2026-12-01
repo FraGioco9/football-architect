@@ -8,7 +8,8 @@ const columns='id,sender_kind,sender_ref,kind,category,template_key,payload_json
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Templates are explicitly registered; unknown future content fails closed.
 const licenseTemplates=new Set(['license.assigned','license.revoked']);
-const coachTerminalTemplates=new Set(['coach.invitation_cancelled','coach.invitation_expired']);
+const coachEventTemplates={"inactive":"coach.inactive","reactivated":"coach.reactivated","renewal_disabled":"coach.renewal_disabled","renewed":"coach.renewed","contract_expired":"coach.contract_expired"} as const;
+const coachTerminalTemplates=new Set(['coach.invitation_cancelled','coach.invitation_expired',...Object.values(coachEventTemplates)]);
 function project(row:Row){
  const payload=JSON.parse(row.payload_json) as {clubKey?:unknown};
  if(row.sender_kind!=='system'||row.sender_ref!==null||row.kind!=='information'||!((row.category==='club_license'&&licenseTemplates.has(row.template_key))||
@@ -112,4 +113,26 @@ export function coachInvitationCancelledInboxStatements(db:Database,event:{id:st
   "WHERE a.id=? AND a.status='active' AND a.email_verified_at IS NOT NULL AND i.status=e.kind "+
   "ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING")
   .bind(crypto.randomUUID(),template,JSON.stringify({clubKey:event.clubKey}),event.id,event.id+':'+template,event.now,event.invitationId,event.id,event.status,event.clubKey,recipient));
+}
+
+/** Source-bound private notices. Resolve the current President and contractual
+ * Coach in the transaction, not from caller-provided recipient IDs. */
+export function coachContractInboxStatements(db:Database,contractId:string,clubKey:string,events:readonly {id:string;kind:string;occurredAt:number}[],now:number):Statement[]{
+ return events.map(event=>{
+  const template=coachEventTemplates[event.kind as keyof typeof coachEventTemplates];
+  if(!template||!Number.isSafeInteger(now)||now<event.occurredAt)throw new ApiError(503,'coach_lifecycle_unavailable');
+  // SQLite randomblob UUID is only a delivery ID, not an authority secret.
+  // Generate recipient UUIDs independently in SQL for the bounded two rows.
+  return db.prepare(`INSERT INTO inbox_messages
+  (id,recipient_account_id,sender_kind,sender_ref,kind,category,template_key,payload_json,source_type,source_id,dedupe_key,created_at)
+  SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-8'||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6))),
+   a.id,'system',NULL,'information','club_coach',?,?,'club_coach_event',?,?,?
+  FROM club_coach_events e JOIN club_coach_contracts c ON c.id=e.contract_id
+  LEFT JOIN club_license_state l ON l.club_key=c.club_key
+  JOIN player_accounts a ON (a.id=c.coach_id OR a.id=l.account_id)
+  WHERE e.id=? AND e.kind=? AND e.contract_id=? AND e.club_key=? AND e.occurred_at=?
+   AND a.status='active' AND a.email_verified_at IS NOT NULL
+  ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING`)
+  .bind(template,JSON.stringify({clubKey}),event.id,event.id+':'+template,now,event.id,event.kind,contractId,clubKey,event.occurredAt);
+ });
 }

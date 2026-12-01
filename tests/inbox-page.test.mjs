@@ -145,3 +145,11 @@ test('license-driven Coach terminal notices are localized and category-bound',()
   assert.throws(()=>messageText({...row,category:'club_coach'},lang));
  }
 });
+
+test('Coach activity and boundary notices stay localized and category-bound',()=>{
+ for(const lang of ['en','de','es','fr','it'])for(const templateKey of ['coach.inactive','coach.reactivated','coach.renewal_disabled','coach.renewed','coach.contract_expired']){
+  const content=messageText({...row,category:'club_coach',templateKey},lang);
+  assert.ok(content.subject&&content.body.includes('IT-1')&&!content.body.includes('{club}'));
+  assert.throws(()=>messageText({...row,templateKey},lang));
+ }
+});

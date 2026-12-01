@@ -96,7 +96,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   const signed=await login(),token=cookie(signed).split('=')[1],csrf=(await signed.json() as any).csrfToken;
   expect((await request('/api/player/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
   const empty=await request('/api/player/permissions',undefined,{Cookie:'fa_player_local='+token});
-  expect(await empty.json()).toEqual({permissions:[],inboxUnreadCount:0});
+  expect(await empty.json()).toEqual({permissions:[],inboxUnreadCount:0,clubAuthority:{status:'available',clubKey:null,formalPresident:false,formalCoach:false,effectivePresident:false,effectiveCoach:false,coachStatus:null,capabilities:[]}});
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.read')).rejects.toMatchObject({status:403});
   await db.prepare('INSERT INTO account_permissions(account_id,permission,granted_at) VALUES (?,?,?)').bind('player-1','admin.access',Math.floor(Date.now()/1000)).run();
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.read')).rejects.toMatchObject({status:403});
@@ -135,6 +135,17 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   expect((await request('/api/player/logout',{}, {Cookie:c,'X-CSRF-Token':'0'.repeat(64)})).status).toBe(403);
   expect((await request('/api/player/logout',{}, {Cookie:c,'X-CSRF-Token':data.csrfToken})).status).toBe(200);
   expect((await request('/api/player/session',undefined,{Cookie:c})).status).toBe(401);
+ });
+ it('records only explicit authenticated interactive activity requests',async()=>{
+   const signed=await login(),c=cookie(signed),data=await signed.json() as any;
+   const path='/api/player/club-roles/activity';
+   expect((await request(path,undefined,{Cookie:c})).status).toBe(405);
+   expect((await request(path,{}, {Cookie:c})).status).toBe(403);
+   expect((await request(path,{now:1},{Cookie:c,'X-CSRF-Token':data.csrfToken})).status).toBe(422);
+   const result=await request(path,{}, {Cookie:c,'X-CSRF-Token':data.csrfToken});
+   expect(result.status).toBe(200);
+   expect(await result.json()).toEqual({clubAuthority:{status:'available',clubKey:null,formalPresident:false,formalCoach:false,effectivePresident:false,effectiveCoach:false,coachStatus:null,capabilities:[]}});
+   expect(await db.prepare("SELECT 1 FROM account_game_activity WHERE account_id='player-1'").first()).toBeNull();
  });
  it('keeps only the current session after explicit other-device revocation',async()=>{
   const first=await login(),firstCookie=cookie(first),firstToken=(await first.json() as any).csrfToken;
@@ -182,7 +193,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   await db.prepare('INSERT INTO account_permissions(account_id,permission,granted_at) VALUES(?,?,?)')
    .bind('player-1','admin.world.read',Math.floor(Date.now()/1000)).run();
   expect((await request('/api/player/permissions',undefined,{Cookie:otherCookie})).status).toBe(200);
-  expect(await (await request('/api/player/permissions',undefined,{Cookie:otherCookie})).json()).toEqual({permissions:[],inboxUnreadCount:0});
+  expect(await (await request('/api/player/permissions',undefined,{Cookie:otherCookie})).json()).toEqual({permissions:[],inboxUnreadCount:0,clubAuthority:{status:'available',clubKey:null,formalPresident:false,formalCoach:false,effectivePresident:false,effectiveCoach:false,coachStatus:null,capabilities:[]}});
   expect((await request('/api/player/admin/world',undefined,{Cookie:otherCookie})).status).toBe(403);
   const forbidden=await request('/api/player/account/revoke-other-sessions',{}, {Cookie:otherCookie,'X-CSRF-Token':primaryCsrf});
   expect(forbidden.status).toBe(403);

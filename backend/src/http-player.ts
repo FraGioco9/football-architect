@@ -9,6 +9,7 @@ import {readAccountPermissions} from './account-permissions.ts';
 import {authorizeUnifiedAdmin} from './unified-admin-authorization.ts';
 import {readWorld} from './world-repository.ts';
 import {sessionClubAuthority} from './club-role-authority.ts';
+import {coachNonEconomicRoute,recordInteractiveCoachAccess,disableCoachRenewal} from './club-coach-non-economic-commands.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
@@ -19,7 +20,8 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
  const path=new URL(request.url).pathname;
  const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/admin/world':'GET'};
  const inbox=inboxRoute(path);
- const method=inbox?.method??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
+ const coach=coachNonEconomicRoute(path);
+ const method=inbox?.method??coach?.method??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
@@ -49,6 +51,16 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
+  if(coach){
+   await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
+   if(coach.kind==='activity'){
+    ensureObject(await readJsonBody(request),[]);
+    return json(200,await recordInteractiveCoachAccess(db,session,now));
+   }
+   const body=ensureObject(await readJsonBody(request),['expectedVersion']);
+   if(!Number.isSafeInteger(body.expectedVersion)||Number(body.expectedVersion)<1)throw new ApiError(422,'invalid_coach_contract');
+   return json(200,await disableCoachRenewal(db,session,coach.contractId,Number(body.expectedVersion),now));
+  }
   if(inbox){
    const url=new URL(request.url);
    if(inbox.write&&inbox.id){
