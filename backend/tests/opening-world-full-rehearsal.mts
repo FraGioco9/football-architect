@@ -454,9 +454,9 @@ async function rehearsePublishedLifecycle(
    {batch:old.batch_id,generation:old.world_generation,entry:old.entry_season,portrait:old.snapshot_json,status:old.status,asset:old.asset_key,schema:old.schema_version,prompt:old.prompt_version});
   assert.equal(row.input_revision,old.input_revision+1);
   assert.equal(row.config_version,version);
-  assert.equal(row.market_value_arc,marketValueIndexUpdate(row.id,row.input_revision,null,JSON.parse(row.payload_json)).value);
-  if(retires)assert.equal(row.market_value_arc,0);
-  if(row.market_value_arc!==old.market_value_arc)changedValues++;
+  assert.equal(row.market_value_cc,marketValueIndexUpdate(row.id,row.input_revision,null,JSON.parse(row.payload_json)).value);
+  if(retires)assert.equal(row.market_value_cc,0);
+  if(row.market_value_cc!==old.market_value_cc)changedValues++;
  }
  assert.ok(retired.size>0);assert.ok(changedValues>0);
  const actualTerms=await terms();

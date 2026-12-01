@@ -111,7 +111,7 @@ test('#839 contract-only failure leaves the valid profile available',async()=>{
  assert.equal(result.representation,null);
 });
 test('#839 pending contract retains future club distinct from current affiliation',async()=>{
- const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_arc:40,effective_salary_arc:40,mandate_id:null,agent_username:null,paid_arc:0};
+ const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_cc:40,effective_salary_cc:40,mandate_id:null,agent_username:null,paid_cc:0};
  const result=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
  assert.equal(result.player.clubKey,null);
  assert.equal(result.contract.status,'signed_pending');
@@ -121,7 +121,7 @@ test('#839 pending contract retains future club distinct from current affiliatio
 
 
 test('#830 detail projection preserves three-field response, representation and absent terms',async()=>{
- const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_arc:40,effective_salary_arc:40,mandate_id:null,agent_username:null,paid_arc:0};
+ const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_cc:40,effective_salary_cc:40,mandate_id:null,agent_username:null,paid_cc:0};
  const legacy=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
  const modern=publicArcDetail(legacy);
  assert.deepEqual(Object.keys(modern).sort(),['contract','player','representation']);

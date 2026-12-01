@@ -5,8 +5,8 @@ import {readPublicPlayerContract} from '../src/public-player-contract-read.ts';
 
 const generation='550e8400-e29b-41d4-a716-446655440000';
 const active={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,
- start_tick:0,end_tick:168,duration_seasons:3,signed_salary_arc:240,effective_salary_arc:240,
- mandate_id:null,agent_username:null,paid_arc:120};
+ start_tick:0,end_tick:168,duration_seasons:3,signed_salary_cc:240,effective_salary_cc:240,
+ mandate_id:null,agent_username:null,paid_cc:120};
 function fixture(row:Record<string,unknown>|null=active,season=1,day=28,changed=false){
  let reads=0;
  const db={prepare(sql:string){
@@ -37,7 +37,7 @@ test('public contract returns only effective terms and certified contract-level 
  assert.doesNotMatch(JSON.stringify(result),/arrears|promotionAdjustment|mandate_id|account_id|referenceArc/);
 });
 test('signed opening term is pending and does not earn salary in season zero',async()=>{
- const result=await readPublicPlayerContract(fixture({...active,paid_arc:0},0,0),42);
+ const result=await readPublicPlayerContract(fixture({...active,paid_cc:0},0,0),42);
  assert.equal(result.status,'signed_pending');
  assert.equal(result.contract?.earnedThisSeasonArc,0);
 });
@@ -49,13 +49,13 @@ test('confirmed free agent, retired, unavailable, and actual human representatio
  assert.equal((await readPublicPlayerContract(fixture({...active,career_status:'unknown'}),42)).status,'unavailable');
 });
 test('midseason wage proration and effective salary use canonical cumulative arithmetic',async()=>{
- const result=await readPublicPlayerContract(fixture({...active,start_tick:14,signed_salary_arc:20,effective_salary_arc:40,paid_arc:0}),42);
+ const result=await readPublicPlayerContract(fixture({...active,start_tick:14,signed_salary_cc:20,effective_salary_cc:40,paid_cc:0}),42);
  assert.equal(result.contract?.earnedThisSeasonArc,10);
  assert.equal(result.contract?.currentSeasonalSalaryArc,40);
 });
 test('missing, invalid, inconsistent and changed world fail closed',async()=>{
  await assert.rejects(readPublicPlayerContract(fixture(null),42),{status:404,code:'player_not_found'});
  await assert.rejects(readPublicPlayerContract(fixture(),0),{status:422,code:'invalid_public_request'});
- await assert.rejects(readPublicPlayerContract(fixture({...active,paid_arc:121}),42),{status:503,code:'player_contract_unavailable'});
+ await assert.rejects(readPublicPlayerContract(fixture({...active,paid_cc:121}),42),{status:503,code:'player_contract_unavailable'});
  await assert.rejects(readPublicPlayerContract(fixture(active,1,28,true),42),{status:409,code:'stale_world'});
 });

@@ -23,6 +23,13 @@ it('local opening journal preserves existing player, atomically rolls back and r
  await commitPlayerGeneration(db,session,{draftId:preview.draftId,confirmation:'GENERATE PLAYERS'},now);
  const initial=await readOpeningObservation(db);
  expect(initial.rows).toHaveLength(1);
+ // The historical 13-field fingerprint is positional, independent of the
+ // internal row alias. Read the original SQL column directly as a parity oracle.
+ const original=initial.rawRows[0];
+ const legacyValue=await db.prepare('SELECT market_value_arc FROM player_market_values WHERE player_id=?').bind(original.id).first<{market_value_arc:number|null}>();
+ expect(legacyValue).not.toBeNull();
+ expect(original.market_value_cc).toBe(legacyValue!.market_value_arc);
+ expect(initial.rows[0].fingerprint).toBe(await openingDigest([original.id,original.batch_id,original.world_generation,original.entry_season,original.payload_json,original.schema_version,original.prompt_version,original.snapshot_json,original.status,original.asset_key,original.input_revision,original.config_version,legacyValue!.market_value_arc]));
  const certified=await readLocalOpeningInventory(db);
  expect(certified.players).toHaveLength(1);
  expect(certified.players[0]).toMatchObject({id:initial.rows[0].id,age:18,primaryNationality:'ITA',primaryPosition:'ST',clubKey:null,representation:'ai',hasSignedContract:false,hasSportingHistory:false,readyForReuse:true,fingerprint:initial.rows[0].fingerprint});

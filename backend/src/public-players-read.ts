@@ -17,7 +17,7 @@ if(clubNames.size!==320)throw Error('Invalid canonical club catalogue');
 const FILTER_ATTRIBUTE_KEYS=new Set('passing technique dribbling shooting crossing tackling marking heading vision positioning decisions composure speed strength stamina agility gk_reflexes gk_handling gk_positioning gk_aerial'.split(' '));
 interface StoredPlayer extends InternalFootballer {age?:number}
 interface StoredRow {id:number;payload_json:string;club_key:string|null}
-interface RankedRow extends StoredRow {cached_market_value_arc:number|null}
+interface RankedRow extends StoredRow {cached_market_value_cc:number|null}
 interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number;effective_contract_id:number|null}
 
 /** Count and page over the exact same server-side predicate, never a client-side 50-row filter. */
@@ -130,7 +130,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
   const outerOrder=rankedOrder.replaceAll('v.','ranked.');
   const pageRanked='WITH ranked AS (SELECT v.player_id,v.market_value_arc'+base+
    (predicates.length||sortExpression?join:'')+rankedWhere+' ORDER BY '+rankedOrder+' LIMIT ? OFFSET ?) '+
-   'SELECT p.id,p.payload_json,a.club_key,ranked.market_value_arc AS cached_market_value_arc FROM ranked JOIN generated_players p ON p.id=ranked.player_id '+
+   'SELECT p.id,p.payload_json,a.club_key,ranked.market_value_arc AS cached_market_value_cc FROM ranked JOIN generated_players p ON p.id=ranked.player_id '+
    'LEFT JOIN '+CURRENT_PLAYER_CONTRACTS_SQL+' a ON a.player_id=p.id ORDER BY '+outerOrder;
   // Readiness, count and ranked page share a single transaction snapshot.
   // Public GET never fills a cache or returns a partial/stale ranking.
@@ -148,7 +148,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
    throw new ApiError(503,'players_unavailable');
   const players=ranked.map(row=>{
    const player=project(row);
-   if(player.market_value_arc!==row.cached_market_value_arc)throw new ApiError(503,'players_unavailable');
+   if(player.market_value_arc!==row.cached_market_value_cc)throw new ApiError(503,'players_unavailable');
    return player;
   });
   await assertOpeningPublished(db);const after=await readWorld(db);
