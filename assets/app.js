@@ -1811,6 +1811,7 @@
     const path = (window.location.pathname || "").replace(/\/+$/, "");
     if (path === "/matches" || /^\/matches\/[1-9][0-9]*$/.test(path)) return "matches";
     if (path === "/transfers") return "transfers";
+    if (path === "/inbox") return "inbox";
     if (path === "/players" || /^\/players\/[1-9][0-9]*$/.test(path)) return "players";
     if (path === "/clubs" || path.startsWith("/clubs/")) return "clubs";
     if (path === "/competitions" || path.startsWith("/competitions/")) return "divisions";
@@ -1851,7 +1852,7 @@
       if (countryName) node.textContent = countryName;
     }
     const detail = document.getElementById("division-detail-name");
-    if (activeView() !== "clubs" && activeView() !== "profile" && activeView() !== "admin" && !document.querySelector?.("[data-player-detail-mode]") && !document.querySelector?.(".matches-directory") && !document.querySelector?.("[data-match-detail]") && !document.querySelector?.("[data-user-profile]")) {
+    if (activeView() !== "clubs" && activeView() !== "profile" && activeView() !== "inbox" && activeView() !== "admin" && !document.querySelector?.("[data-player-detail-mode]") && !document.querySelector?.(".matches-directory") && !document.querySelector?.("[data-match-detail]") && !document.querySelector?.("[data-user-profile]")) {
       const historyTitles={en:"World History",de:"Weltgeschichte",es:"Historia mundial",fr:"Histoire mondiale",it:"Storia mondiale"};
       document.title=(activeView()==="history"?historyTitles[language()]:activeView() === "divisions" ? (detail?.textContent?.trim() || strings.navCompetitions) : activeView() === "players" ? strings.statsDevPlayers : activeView() === "transfers" ? "Transfers" : strings[activeView()]) + " — Football Conductor";
     }

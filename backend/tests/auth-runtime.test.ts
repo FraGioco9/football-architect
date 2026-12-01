@@ -101,7 +101,7 @@ describe('Unified Admin HTTP contract — replacement for the legacy login',()=>
   expect(c).toMatch(/^fa_player_local=[a-f0-9]{64}$/);
   const restored=await request('/api/admin/session',undefined,{Cookie:c});
   expect(restored.status).toBe(200);
-  expect(await restored.json()).toEqual({actor:{id:'operator-player',email},csrfToken:token});
+  expect(await restored.json()).toEqual({actor:{id:'operator-player',email},csrfToken:token,inboxUnreadCount:0});
   expect((await request('/api/admin/world',undefined,{Cookie:c})).status).toBe(200);
   expect((await request('/api/world')).status).toBe(200);
   expect((await request('/api/admin/world')).status).toBe(401);

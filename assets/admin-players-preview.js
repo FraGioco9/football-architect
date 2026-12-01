@@ -239,8 +239,8 @@
    let p=permissionCache?.read();
    if(p===null||p===undefined){
     const permitted=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
-    if(!permitted.ok){if(permitted.status===401)permissionCache?.write([]);throw new Error('permission_denied');}
-    const data=await permitted.json();p=Array.isArray(data.permissions)?data.permissions:[];
+    if(!permitted.ok){if(permitted.status===401){permissionCache?.write([]);window.faInboxNavigation?.clear()}throw new Error('permission_denied');}
+    const data=await permitted.json();window.faInboxNavigation?.accept(data);p=Array.isArray(data.permissions)?data.permissions:[];
     permissionCache?.write(p);
    }
    // Cached UI permissions never replace backend authorization below.

@@ -335,6 +335,23 @@ it('#613 day13 real XI/fallback results, atomic failure/retry, immutable V2 repl
  ),adminEnv);
  expect(calendarRead.status).toBe(200);
  expect((await calendarRead.json() as any).closure.days).toBe(13);
+ // #591: reuse this actual, canonical D13 world; no duplicate rehearsal.
+ const matchesRead=async(query:string)=>{
+  const res=await handleAdmin(new Request('http://localhost:2000/api/admin/matches?'+query,{headers:{Cookie:operator.cookie}}),adminEnv);
+  expect(res.status).toBe(200);return await res.json() as any;
+ };
+ const completed=await matchesRead('season=1&competition=IT-1&status=completed');
+ expect(completed.rows).toHaveLength(8);
+ expect(completed.rows.find((row:any)=>row.matchId===String(full.public_id))).toMatchObject({status:'completed',day:13,homeClubId:full.home_club_id,awayClubId:full.away_club_id,result:{homeGoals:a.result.homeGoals,awayGoals:a.result.awayGoals},simulationVersion:'temporary-lineup-v1'});
+ expect(completed.rows.every((row:any)=>Number.isSafeInteger(row.recordedAt)&&!('receiptHash' in row)&&!('receipt_json' in row))).toBe(true);
+ const page1=await matchesRead('season=1&status=completed');expect(page1.rows).toHaveLength(50);expect(page1.nextCursor).toBeTruthy();
+ const page2=await matchesRead('season=1&status=completed&cursor='+encodeURIComponent(page1.nextCursor));
+ expect(page2.rows).toHaveLength(50);expect(new Set([...page1.rows,...page2.rows].map((row:any)=>row.matchId)).size).toBe(100);
+ const pending=await matchesRead('season=1&competition=IT-1&status=awaiting_participants');
+ expect(pending.rows).toHaveLength(2);expect(pending.rows.every((row:any)=>row.homeClubId===null&&row.awayClubId===null&&row.result===null&&row.recordedAt===null)).toBe(true);
+ const scheduled=await matchesRead('season=1&competition=IT-1&status=scheduled');
+ expect(scheduled.rows).toHaveLength(50);expect(scheduled.rows.every((row:any)=>row.day>13&&row.result===null&&row.simulationVersion===null)).toBe(true);
+ expect(await readWorld(db)).toEqual(world);
  // Both direct score-only calendar generation and old season start must
  // stay retired. Only explicit V2 Admin milestones can begin a season.
  for(const retiredPath of ['calendar','start']){

@@ -4,9 +4,12 @@ import {bootstrapCompetitionTabs} from './competition-tab-preboot.mjs';
 import {renderAdminSettings,renderAdminPlayers,renderAdminPlayersPreview} from './render-admin-settings.mjs';
 import {renderPlayerDetailPage} from './render-player-detail.mjs';
 import {augmentInspectionDirectory,renderInspectionShell} from './render-admin-inspection.mjs';
+import {augmentMatchesDirectory,renderMatchesShell} from './render-admin-matches.mjs';
+import {augmentAuditDirectory} from './render-admin-audit.mjs';
 import {augmentMonitoringDirectory,renderMonitoringShell} from './render-admin-monitoring.mjs';
 import {renderAdminContracts} from './render-admin-contracts.mjs';
 import {renderAdminLicenses} from './render-admin-licenses.mjs';
+import {renderInboxPage} from './render-inbox-page.mjs';
 // Generates checked-in static app pages from the shared shell (Node.js 22, no npm).
 import {renderWorldCalendar,calendarBootstrap} from "./render-world-calendar.mjs";
 import {buildRoute} from "../assets/routes-registry.mjs";
@@ -250,12 +253,13 @@ const writeOutput=(path,content)=>{
  // Derived pages inherit the Competitions shell, but never its Rewards assets.
  content=stripRewardsAssets(content);
  content=augmentRewardsShell(path,content,competitionManifest.competitions,encode);
- if(path==='admin/index.html')content=augmentMonitoringDirectory(augmentInspectionDirectory(content));
+ if(path==='admin/index.html')content=augmentAuditDirectory(augmentMatchesDirectory(augmentMonitoringDirectory(augmentInspectionDirectory(content))));
  writeFinal(path,content);
  if(path==='admin/contracts/index.html'){
   const sharedShell=content.replace('  <script src="/assets/admin-licenses.js" defer></script>\n','').replace('  <link rel="stylesheet" href="/assets/admin-licenses.css">\n','');
-  for(const mode of ['economy','reset'])writeFinal('admin/'+mode+'/index.html',renderInspectionShell(sharedShell,mode));
+  for(const mode of ['economy','reset','audit'])writeFinal('admin/'+mode+'/index.html',renderInspectionShell(sharedShell,mode));
   writeFinal('admin/monitoring/index.html',renderMonitoringShell(sharedShell));
+  writeFinal('admin/matches/index.html',renderMatchesShell(sharedShell));
   writeFinal('admin/rewards/index.html',augmentRewardsShell('admin/rewards/index.html',sharedShell,competitionManifest.competitions,encode));
  }
 };
@@ -362,6 +366,7 @@ function accountTemplate(name){
  return readFileSync(new URL("../templates/"+name+".html",import.meta.url),"utf8").replace(/\r\n/g,"\n");
 }
 writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["account-settings.js"]));
+writeFinal('inbox/index.html',renderInboxPage(readFileSync(new URL('../account/index.html',import.meta.url),'utf8'),accountTemplate('inbox-content')));
 // #858: derive a minimal public identity shell from the just-verified account
 // output, removing all account-specific bootstraps and private content.
 {
