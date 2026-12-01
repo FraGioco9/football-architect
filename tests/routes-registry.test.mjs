@@ -285,3 +285,16 @@ test('NAV-PERSIST-01 Club Detail registers only canonical identities; intra-club
  assert.equal(await router.navigate({from:origin+'/clubs/it/1/roster',to:'/clubs/it/2/history'}),'committed');
  assert.equal(committed[0].prepared,'/clubs/it/2/history');
 });
+
+
+test('NAV-PERSIST-01 only exact public Profile handles may join the registered adapter',()=>{
+ const adapters=new Map([...registered(),['/profile/:username',async()=>null]]);
+ for(const path of ['/profile/Agent01','/profile/agent_2','/profile/ABC','/profile/123456789012345678901234']){
+  assert.equal(persistentFamily(path),'/profile/:username');
+  assert.equal(resolvePersistentTarget(origin+'/dashboard',path,adapters)?.pathname,path);
+  assert.equal(resolvePersistentTarget(origin+path,'/settings',new Map([...adapters,['/settings',async()=>null]]))?.pathname,'/settings');
+ }
+ for(const path of ['/profile/ab','/profile/a-b','/profile/1234567890123456789012345','/profile/Agent01/','/profile/%41gent01','/account','/inbox','/admin','/api/profiles/Agent01'])assert.equal(persistentFamily(path),null,path);
+ assert.equal(resolvePersistentTarget(origin+'/profile/Agent01','/account',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/profile/Agent01','/profile/Second02?lang=it#record',adapters)?.href,origin+'/profile/Second02?lang=it#record');
+});

@@ -1814,6 +1814,7 @@
     if (path === "/calendar") return "calendar";
     if (path === "/settings") return "settings";
     if (path === "/admin" || path.startsWith("/admin/")) return "admin";
+    if (/^\/profile\/[A-Za-z0-9_]{3,24}$/.test(path)) return "public-profile";
     if (path === "/account" || path.startsWith("/account/")) return "profile";
     if (path === "/dashboard") return "dashboard";
     return "dashboard";

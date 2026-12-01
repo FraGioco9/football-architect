@@ -371,7 +371,11 @@ writeFinal('inbox/index.html',renderInboxPage(readFileSync(new URL('../account/i
 // output, removing all account-specific bootstraps and private content.
 {
  const source=readFileSync(new URL('../account/index.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
- const content=accountTemplate('public-user-profile');
+ const dashboard=readFileSync(new URL('../dashboard/index.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ // Preserve the canonical document-lifetime public Settings controls, not Account controls.
+ const settings=dashboard.match(/^        <section id="app-settings"[\s\S]*?^        <\/section>\n/m)?.[0];
+ if(!settings||!settings.includes('id="site-language"')||!settings.includes('data-theme-choice='))throw Error('Missing canonical Settings shell');
+ const content=accountTemplate('public-user-profile')+settings;
  const html=source.replace(/(id="main-content" tabindex="-1">\n)[\s\S]*?(      <\/main>)/,(_,start,end)=>start+content+end)
   .replace('  <script src="/assets/account-ui.js"></script>\n','')
   .replace('  <script src="/assets/account-settings.js" defer></script>','  <script src="/assets/public-user-profile.js" defer></script>')

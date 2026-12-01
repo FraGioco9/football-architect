@@ -42,6 +42,10 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   });
   await page.route('**/api/**',route=>{
    const url=new URL(route.request().url()),path=url.pathname;
+   if(/^\/api\/profiles\/(agent01|Agent01|Unknown)$/.test(path)&&stage==='persistent-pilot'){
+    assert.equal(route.request().headers()['referer'],undefined,'public handle read omits referrer');
+    return route.fulfill(path.endsWith('/Unknown')?{status:404,json:{error:{code:'profile_not_found'}}}:{status:200,json:{username:'Agent01'}});
+   }
    if(/^\/api\/matches\/(42|43)$/.test(path)&&stage==='persistent-pilot')return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:'not_found'}})});
    const detail=/^\/api\/players\/(42|43)(?:\/(stats|matches|contracts))?$/.exec(path);
    if(detail&&stage==='persistent-pilot'){
@@ -144,7 +148,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
       document.documentElement.dataset.persistentRoute===path&&
-      !!document.querySelector(path.startsWith('/competitions/')?'#app-divisions:not([hidden]) > .app-competition-tabs':({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
+      !!document.querySelector(path.startsWith('/profile/')?'[data-user-profile]:not([hidden])':path.startsWith('/competitions/')?'#app-divisions:not([hidden]) > .app-competition-tabs':({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path+
@@ -152,7 +156,9 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     assert.deepEqual(fallbackEvidence,[],'No native fallback during supported route navigation');
     assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
     const active=path.startsWith('/competitions/')?'#app-nav-divisions':({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
-    if(path.startsWith('/clubs/')){
+    if(path.startsWith('/profile/')){
+      assert.equal(await page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').count(),0,'public Profile is not Account or Dashboard');
+    }else if(path.startsWith('/clubs/')){
       const selection=await page.evaluate(path=>{
         const managed=window.faNavigationPreview?.current?.()?.club?.path;
         const expected=managed&&path===managed+'/roster'?['roster']:[];
@@ -377,6 +383,27 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');
+   // Public username profile is distinct from authenticated Account.
+   const openProfile=async handle=>{
+    await page.evaluate(handle=>{const link=document.createElement('a');link.id='qa-public-profile-link';link.href='/profile/'+handle;link.textContent=handle;document.querySelector('#main-content > section:not([hidden])').append(link);},handle);
+    await page.locator('#qa-public-profile-link').click();
+    await page.waitForFunction(handle=>location.pathname.toLowerCase()===('/profile/'+handle).toLowerCase()&&document.querySelector('[data-user-profile]')?.getAttribute('aria-busy')==='false',handle);
+   };
+   await page.evaluate(()=>{window.__profileSettings=document.getElementById('app-settings');});
+   await openProfile('agent01');await assertPersistent('/profile/Agent01');
+   assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
+   assert.equal(await page.locator('meta[name="referrer"]').getAttribute('content'),'no-referrer');
+   assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'),'noindex,nofollow');
+   assert.equal(await page.locator('#protected,#identity,#security-panel').count(),0);
+   await openProfile('Unknown');await assertPersistent('/profile/Unknown');
+   assert.equal(await page.locator('#user-profile-status').textContent(),'Profile not found');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/profile/Agent01');
+   await page.locator('[data-user-profile][aria-busy="false"]').waitFor({state:'attached'});
+   assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
+   await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/dashboard');
+   assert.equal(await page.evaluate(()=>window.__profileSettings===document.getElementById('app-settings')),true);
+   assert.equal(await page.locator('[data-user-profile]').count(),0);
+   assert.equal(count(stage,'/api/player/account/career'),0);
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');
    observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub});

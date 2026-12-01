@@ -73,5 +73,5 @@
  mounted.set(host,dispose);render();void load();return dispose;
  }
  window.faMountPublicProfile=mountPublicProfile;
- mountPublicProfile();
+ if(mountPublicProfile())void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
 })();

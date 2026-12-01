@@ -3,7 +3,9 @@
 const pilotPaths = new Set(['/dashboard', '/transfers', '/clubs', '/competitions', '/players', '/matches', '/history', '/settings', '/calendar']);
 
 // A family key is not a URL; only canonical positive safe-integer match IDs match it.
-const matchFamily='/matches/:id',playerFamily='/players/:id',clubFamily='/clubs/:country/:id/:view',competitionFamily='/competitions/:id/:view';
+const matchFamily='/matches/:id',playerFamily='/players/:id',clubFamily='/clubs/:country/:id/:view',competitionFamily='/competitions/:id/:view',profileFamily='/profile/:username';
+function profileIdentity(path){return /^\/profile\/([A-Za-z0-9_]{3,24})$/.exec(path)?.[1]?.toLowerCase()??null;}
+function sameProfileIdentity(from,to){const id=profileIdentity(from);return !!id&&id===profileIdentity(to);}
 export function competitionRouteBase(path){return /^(\/competitions\/(?:it|eng|es|de|fr|pt|nl|br|int)-[12])\/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards)$/.exec(path)?.[1]??null;}
 function sameCompetitionRoute(from,to){const base=competitionRouteBase(from);return !!base&&base===competitionRouteBase(to);}
 export function clubRouteBase(path){
@@ -15,6 +17,7 @@ export function persistentFamily(path){
   if(pilotPaths.has(path))return path;
   if(clubRouteBase(path))return clubFamily;
   if(competitionRouteBase(path))return competitionFamily;
+  if(profileIdentity(path))return profileFamily;
   const detail=/^\/(matches|players)\/([1-9][0-9]*)$/.exec(path);
   return detail&&Number.isSafeInteger(Number(detail[2]))?(detail[1]==='matches'?matchFamily:playerFamily):null;
 }
@@ -121,6 +124,8 @@ const pilot = Object.freeze({
   [matchFamily]: Object.freeze({id:'app-divisions',selector:'[data-match-detail]',
     css:'/assets/match-detail.css',script:'/assets/match-detail.js',classic:true,matchDetail:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
+  [profileFamily]: Object.freeze({id:'app-public-profile',selector:'[data-user-profile]',css:'/assets/account.css',script:'/assets/public-user-profile.js',classic:true,publicProfile:true,
+    ids:['app-public-profile','app-settings']}),
   '/history': Object.freeze({id:'world-history',selector:'#world-history',
     css:'/assets/world-history.css',extraCss:'/assets/clubs-directory.css',script:'/assets/world-history.js',classic:true,
     ids:['app-dashboard','app-calendar','app-settings','world-history']}),
@@ -278,6 +283,29 @@ function stripCompetitionBootstrap(node,id,origin){
   }
   if(anonymous!==2||seen.size!==11||scripts.length!==13+localSeason)throw Error('Missing competition first-paint bootstrap');
 }
+// The anonymous username document carries an explicit privacy policy.
+export function validatePublicProfileDocument(incoming,section){
+  const referrers=[...incoming.querySelectorAll('meta[name="referrer"]')],robots=[...incoming.querySelectorAll('meta[name="robots"]')];
+  if(referrers.length!==1||referrers[0].content!=='no-referrer'||robots.length!==1||robots[0].content!=='noindex,nofollow')
+    throw Error('Missing public Profile privacy policy');
+  if(incoming.querySelector('script[src="/assets/account-ui.js"],script[src="/assets/account-settings.js"],#protected,#security-panel,#identity'))
+    throw Error('Protected Profile content');
+  const [heading,status]=section.children;
+  if(section.children.length!==2||!section.matches('section#app-public-profile.app-user-profile[data-user-profile][aria-labelledby="user-profile-name"][aria-busy="true"]')||
+     heading?.tagName!=='H1'||heading.id!=='user-profile-name'||heading.children.length!==1||heading.textContent.trim()!==''||
+     !heading.firstElementChild.matches('span.app-skeleton-bar[aria-hidden="true"]')||heading.firstElementChild.children.length||
+     status?.tagName!=='P'||status.id!=='user-profile-status'||status.getAttribute('role')!=='status'||status.children.length||status.textContent.trim()!=='')
+    throw Error('Incompatible public Profile skeleton');
+}
+// A document that has displayed a profile retains the stricter referrer policy
+// until native reload, including same-document history and outgoing links.
+function retainProfilePrivacy(doc){
+  const metas=[...doc.querySelectorAll('meta[name="referrer"]')];
+  if(metas.length>1)throw Error('Conflicting referrer policy');
+  const meta=metas[0]||doc.createElement('meta');
+  if(!metas.length)meta.name='referrer';
+  meta.content='no-referrer';if(!metas.length)doc.head.append(meta);
+}
 function readPage(doc, html, url) {
   // Template content is inert: even detached copies of the shared logo or
   // scripts in the fetched document must not start resource loads.
@@ -297,6 +325,7 @@ function readPage(doc, html, url) {
   const competitionId=spec.competitionDetail?competitionDocumentIdentity(incoming,url.pathname,url.origin):null;
   const main=incoming.querySelector('#main-content');
   const sections=mainSections(main,spec);
+  if(spec.publicProfile)validatePublicProfileDocument(incoming,sections[0]);
   const title=incoming.querySelector('title')?.textContent.trim(),description=incoming.querySelector('meta[name="description"]')?.content;
   if(!title||typeof description!=='string')throw Error('Missing document metadata');
   const content=sections.map(node=>{
@@ -505,6 +534,10 @@ async function installBrowserPilot(win,doc){
     if(!win.faMountMatchDetail)await import('./match-detail.js');
     if(!win.faClubCrestRendererReady||typeof win.faMountMatchDetail!=='function')throw Error('Unavailable match detail adapter');
   }
+  async function prepareProfile(){
+    if(!win.faMountPublicProfile)await import('./public-user-profile.js');
+    if(typeof win.faMountPublicProfile!=='function')throw Error('Unavailable public Profile adapter');
+  }
   async function prepareHistory(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
     if(!win.faBindCompetitionMenu)await import('./competition-tabs.js');
@@ -536,7 +569,7 @@ async function installBrowserPilot(win,doc){
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
     ['/clubs',root=>win.faMountClubsDirectory(root)],[clubFamily,mountClubDetail],['/competitions',mountCompetitions],[competitionFamily,mountCompetition],
     ['/players',(root,options)=>win.faMountPlayersDirectory(root,options)],[playerFamily,mountPlayerDetail],['/matches',root=>matches.mountMatches(root)],
-    [matchFamily,(root,options)=>win.faMountMatchDetail(root,options)],['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
+    [matchFamily,(root,options)=>win.faMountMatchDetail(root,options)],[profileFamily,root=>win.faMountPublicProfile(root)],['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
   if(displayed==='/clubs')await prepareClubs();
   if(persistentFamily(displayed)===clubFamily)await prepareClubDetail();
   if(displayed==='/competitions')await prepareCompetitions();
@@ -545,8 +578,10 @@ async function installBrowserPilot(win,doc){
   if(persistentFamily(displayed)===playerFamily)await preparePlayerDetail();
   if(displayed==='/matches')await prepareMatches();
   if(persistentFamily(displayed)===matchFamily)await prepareMatchDetail();
+  if(persistentFamily(displayed)===profileFamily)await prepareProfile();
   if(displayed==='/history')await prepareHistory();
   if(displayed==='/calendar')await prepareCalendar();
+  if(sameProfileIdentity(displayed,win.location.pathname))displayed=win.location.pathname;
   if(win.location.pathname!==displayed||[...mounts.values()].some(fn=>typeof fn!=='function'))return false;
   const initialFamily=persistentFamily(displayed);
   mainSections(main,pilot[initialFamily]);
@@ -556,6 +591,7 @@ async function installBrowserPilot(win,doc){
   navigationPhase='idle';
 
   let lastHref=win.location.href;
+  let profileRobots=null;
   const scrollPositions=new Map();
   function rememberScroll(){
     if(win.location.pathname!==displayed)return;
@@ -580,7 +616,8 @@ async function installBrowserPilot(win,doc){
       const requestURL=new URL(url.href);requestURL.hash='';
       navigationPhase='prepare:document';
       const response=await win.fetch(requestURL.href,{method:'GET',credentials:'omit',
-        redirect:'error',cache:'no-cache',headers:{Accept:'text/html'},signal:controller.signal});
+        redirect:'error',cache:'no-cache',headers:{Accept:'text/html'},signal:controller.signal,
+        ...(persistentFamily(url.pathname)===profileFamily||persistentFamily(displayed)===profileFamily?{referrerPolicy:'no-referrer'}:{})});
       if(!response.ok||response.redirected||response.url!==requestURL.href||
          !/^text\/html(?:;|$)/i.test(response.headers.get('content-type')||''))
         throw Error('Incompatible page response');
@@ -597,6 +634,7 @@ async function installBrowserPilot(win,doc){
       if(prepared.spec.playerDetail)await preparePlayerDetail();
       if(url.pathname==='/matches')await prepareMatches();
       if(prepared.spec.matchDetail)await prepareMatchDetail();
+      if(prepared.spec.publicProfile)await prepareProfile();
       if(url.pathname==='/history')await prepareHistory();
       if(url.pathname==='/calendar')await prepareCalendar();
       navigationPhase='prepare:stylesheet';
@@ -628,12 +666,18 @@ async function installBrowserPilot(win,doc){
     rememberScroll();
     // Complete the History API operation before destroying the old controller.
     // If a browser rejects pushState, native fallback still has the old page.
+    if(prepared.spec.publicProfile){
+      retainProfilePrivacy(doc);
+      if(!doc.querySelector('meta[name="robots"]')){profileRobots=doc.createElement('meta');profileRobots.name='robots';profileRobots.content='noindex,nofollow';doc.head.append(profileRobots);}
+      else if(doc.querySelector('meta[name="robots"]').content!=='noindex,nofollow')throw Error('Conflicting Profile robots policy');
+    }
     navigationPhase='commit:history';
     if(mode==='push'&&win.location.href!==url.href)win.history.pushState(null,'',url.href);
     navigationPhase='commit:dispose';
     dispose();
     navigationPhase='commit:content';
     main.replaceChildren(...children);
+    if(!prepared.spec.publicProfile&&profileRobots){profileRobots.remove();profileRobots=null;}
     if(competitionRouteBase(displayed))for(const node of doc.querySelectorAll('base[href]'))node.remove();
     for(const node of doc.querySelectorAll('meta[name="fa-competition"],meta[name="fa-division"],style[data-fa-competition-shell]'))node.remove();
     if(prepared.spec.competitionDetail){
@@ -651,8 +695,8 @@ async function installBrowserPilot(win,doc){
     // Club details are not the Clubs directory. The role painter below owns
     // exact managed-club Roster selection, including local tab traversal.
     const family=persistentFamily(displayed);
-    const selected=family===clubFamily?null:doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions',[competitionFamily]:'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[family]);
-    if(!selected&&family!==clubFamily)throw Error('Missing active navigation link');
+    const selected=family===clubFamily||family===profileFamily?null:doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions',[competitionFamily]:'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[family]);
+    if(!selected&&family!==clubFamily&&family!==profileFamily)throw Error('Missing active navigation link');
     for(const link of sidebar.querySelectorAll('.fa-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);
       if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
@@ -680,7 +724,8 @@ async function installBrowserPilot(win,doc){
     const name=typeof error?.name==='string'&&/^[A-Za-z]{1,40}$/.test(error.name)?error.name:'Error';
     const frames=[...String(error?.stack||'').matchAll(/\b(?:world-calendar|calendar-simplified|world-clock-adapter|world-calendar-model|persistent-navigation|app)\.(?:mjs|js):\d{1,6}:\d{1,6}/g)]
       .slice(0,4).map(match=>match[0]).join(',');
-    console.warn('[NAV-PERSIST-01] fallback',displayed,url.pathname,mode,navigationPhase,name,frames);
+    const diagnosticPath=path=>persistentFamily(path)===profileFamily?profileFamily:path;
+    console.warn('[NAV-PERSIST-01] fallback',diagnosticPath(displayed),diagnosticPath(url.pathname),mode,navigationPhase,name,frames);
     native(url,mode);
   }});
   function onClick(event){
@@ -705,6 +750,10 @@ async function installBrowserPilot(win,doc){
     if(!sameCompetitionRoute(displayed,win.location.pathname))return;
     displayed=win.location.pathname;lastHref=win.location.href;doc.documentElement.dataset.persistentRoute=displayed;
   }
+  function recordProfileRoute(){
+    if(!sameProfileIdentity(displayed,win.location.pathname))return;
+    displayed=win.location.pathname;lastHref=win.location.href;doc.documentElement.dataset.persistentRoute=displayed;
+  }
   function onPop(){
     if(sameCompetitionRoute(displayed,win.location.pathname)&&displayed!==win.location.pathname){
       coordinator.cancel();if(!win.faCompetitionRoute&&!win.faCompetitionPrebootTabs){win.location.reload();return;}
@@ -724,6 +773,7 @@ async function installBrowserPilot(win,doc){
   win.addEventListener('popstate',onPop,true);
   win.addEventListener('fa:club-route-change',recordClubRoute);
   win.addEventListener('fa:competition-route-change',recordCompetitionRoute);
+  win.addEventListener('fa:profile-route-change',recordProfileRoute);
   win.addEventListener('pagehide',()=>{rememberScroll();coordinator.cancel()});
   pane.addEventListener('scroll',rememberScroll,{passive:true});
   if('scrollRestoration' in win.history)win.history.scrollRestoration='manual';

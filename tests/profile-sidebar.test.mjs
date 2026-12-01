@@ -196,3 +196,14 @@ test('public Profile owns its request and BFCache lifetime without publishing st
  assert.equal(window.faMountPublicProfile(host),undefined);
  assert.equal(reads.length,3);
 });
+
+test('public Profile generator retains only canonical public Settings controls',()=>{
+ const profile=readFileSync(new URL('../profile/_shared/index.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ const dashboard=readFileSync(new URL('../dashboard/index.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ const section=html=>html.match(/^        <section id="app-settings"[\s\S]*?^        <\/section>\n/m)?.[0];
+ assert.ok(section(profile));assert.equal(section(profile),section(dashboard));
+ assert.match(profile,/<section id="app-public-profile" class="app-view app-user-profile" data-user-profile/);
+ assert.doesNotMatch(profile,/id="(?:protected|identity|security-panel)"|src="\/assets\/(?:account-ui|account-settings)\.js"/);
+ assert.match(profile,/<meta name="referrer" content="no-referrer">/);
+ assert.match(profile,/<meta name="robots" content="noindex,nofollow">/);
+});
