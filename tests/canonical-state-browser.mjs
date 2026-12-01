@@ -141,8 +141,26 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.evaluate(()=>new Promise(resolve=>{document.documentElement.lang='it';requestAnimationFrame(resolve)}));
   assert.equal(await page.evaluate(()=>window.faWorldState.get().world.seasonNumber),0,'cached Admin render cannot undo a public reset');checks++;
   evidence.setStage('admin-world-reset-complete');timing.mark('admin-world-reset-complete');
-  apiWorld=world;admin=false;
+  admin=false;
   await page.evaluate(()=>window.name=JSON.stringify({lang:'en',theme:'dark'}));
+  // S0-16 — exactly one explanation of the authoritative unstarted season.
+  await page.goto(origin+'/dashboard',{waitUntil:'networkidle'});
+  await page.waitForFunction(()=>window.faWorldState?.get().world?.seasonNumber===0&&document.querySelector('[data-dash-note="world"]')?.textContent==='Season 1 has not started.');
+  assert.equal(await page.locator('[data-dash-value="phase"]').textContent(),'Not started');
+  for(const name of ['recent','next']){
+   assert.equal(await page.locator('[data-dash-note="'+name+'"]').textContent(),'');
+   assert.equal(await page.locator('[data-dash-list="'+name+'"]').getAttribute('aria-busy'),'false');
+  }
+  await page.evaluate(()=>document.documentElement.lang='it');
+  await page.waitForFunction(()=>document.querySelector('[data-dash-note="world"]')?.textContent==='La stagione 1 non è ancora iniziata.');
+  assert.equal(await page.locator('[data-dash-value="phase"]').textContent(),'Non iniziata');
+  await page.evaluate(()=>document.documentElement.lang='en');
+  await page.waitForFunction(()=>document.querySelector('[data-dash-note="world"]')?.textContent==='Season 1 has not started.');
+  apiWorld=world;
+  await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+  await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='active'&&document.querySelector('[data-dash-value="phase"]')?.textContent==='In progress');
+  assert.equal(await page.locator('[data-dash-note="world"]').textContent(),'');
+  await page.waitForLoadState('networkidle');checks++;
   // Empty public competition refresh must preserve loaded header/crest DOM and open menus.
   await page.goto(origin+'/competitions/it-1/standings?season=1',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.faCompetitionRoute?.get().season==='1'&&window.faWorldState?.get().current?.season===2);
