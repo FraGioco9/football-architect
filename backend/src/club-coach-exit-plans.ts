@@ -1,4 +1,4 @@
-/** Unwired exit plans. NEVER commit these effects separately from the required
+/** Internal exit plans and authenticated financial command. NEVER commit these effects separately from the required
  * ledger, payday, invitation/Inbox and (for acquisition) custody fulfillment.
  * This module does not grant custody or authorize a commercial transaction. */
 import {ApiError} from './errors.ts';
@@ -111,12 +111,20 @@ export async function prepareFinancialExitNotices(db:Database,input:{
  return {guards,effects};
 }
 
-export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,input:{contractId:string;expectedVersion:number;action:CoachExit;requestKey:string;confirmed:boolean},now:number){
- if(!uuid.test(input.contractId)||!uuid.test(input.requestKey)||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<1||
- !Number.isSafeInteger(now)||now<=0||typeof input.confirmed!=='boolean'||!['resigned','dismissed','license_acquired'].includes(input.action))throw new ApiError(422,'invalid_coach_exit');
+
+type ExitInput={contractId:string;expectedVersion:number;action:CoachExit;requestKey:string;confirmed:boolean};
+function validateExitInput(input:ExitInput,now:number){
+ if(!input||typeof input.contractId!=='string'||typeof input.requestKey!=='string'||
+ !uuid.test(input.contractId)||!uuid.test(input.requestKey)||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<1||
+ !Number.isSafeInteger(input.expectedVersion+1)||!Number.isSafeInteger(now)||now<=0||
+ typeof input.confirmed!=='boolean'||!['resigned','dismissed','license_acquired'].includes(input.action))throw new ApiError(422,'invalid_coach_exit');
+}
+async function exitIdentity(actor:string,input:ExitInput){
+ return {eventId:'coach-exit:'+await hashText(JSON.stringify([actor,input.requestKey.toLowerCase()])),
+ hash:await hashText(JSON.stringify([input.contractId,input.expectedVersion,input.action,input.confirmed]))};
+}
+async function readExitReplay(db:Database,session:ClubSessionIdentity,input:ExitInput,now:number,eventId:string,hash:string){
  const actor=session.actor.id;
- const eventId='coach-exit:'+await hashText(JSON.stringify([actor,input.requestKey.toLowerCase()]));
- const hash=await hashText(JSON.stringify([input.contractId,input.expectedVersion,input.action,input.confirmed]));
  const prior=await db.batch([clubSessionGuard(db,session,now),db.prepare('SELECT actor_id,request_hash,contract_id,kind FROM club_coach_events WHERE id=?').bind(eventId)]);
  if(prior[1].results.length){
   const row=prior[1].results[0];
@@ -126,8 +134,16 @@ export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,i
     financialExitProof(db,eventId,input.contractId,input.action,actor,input.expectedVersion)]);
    if(evidence[1].results.length!==1)throw new ApiError(409,'coach_termination_evidence_invalid');
   }
-  return {replay:true,eventId} as const;
+  return true;
  }
+ return false;
+}
+
+export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,input:ExitInput,now:number){
+ validateExitInput(input,now);
+ const actor=session.actor.id;
+ const {eventId,hash}=await exitIdentity(actor,input);
+ if(await readExitReplay(db,session,input,now,eventId,hash))return {replay:true,eventId} as const;
  const term=await db.prepare('SELECT '+fields+' FROM club_coach_contracts WHERE id=? AND closed_at IS NULL').bind(input.contractId).first<Term>();
  if(!term||term.version!==input.expectedVersion)throw stale();
  const {world,row,authority,membership}=await readClubAuthority(db,term.club_key,now);
@@ -170,4 +186,30 @@ export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,i
   resignationPenaltyBase:input.action==='resigned'?amountBase:null,
   dismissalBase:input.action==='dismissed'?amountBase:null,posting:settlement?.posting??null,requiresCustodyFulfillment:input.action==='license_acquired',
   expectedLicenseVersion:row.license_version??0,expectedLicenseAccount:row.license_account} as const;
+}
+
+/** Trusted application command. An eventual HTTP adapter must first enforce
+ * Origin, submitted CSRF, session authentication and explicit request parsing.
+ * The command accepts no arbitrary statements or amount from the caller.
+ * Acquisition remains outside this adapter. No public route calls it yet. */
+export async function executeCoachFinancialExit(db:Database,session:ClubSessionIdentity,input:Omit<ExitInput,'action'>&{action:FinancialExit},now:number){
+ validateExitInput(input,now);
+ if(!['resigned','dismissed'].includes(input.action))throw new ApiError(422,'invalid_coach_exit');
+ const result={contractId:input.contractId,kind:input.action,version:input.expectedVersion+1};
+ const {eventId,hash}=await exitIdentity(session.actor.id,input);
+ try{
+  const plan=await prepareCoachExit(db,session,input,now);
+  if(plan.replay)return result;
+  if(!plan.requiresSettlement||plan.requiresCustodyFulfillment)throw stale();
+  await commitCoachFinancialExit(db,{action:input.action,contractId:plan.term.id,eventId:plan.eventId,
+   actorId:session.actor.id,expectedVersion:plan.term.version,access:[clubSessionGuard(db,session,now)],
+   preconditions:plan.guards,beforePosting:plan.beforePosting,afterPosting:plan.afterPosting,posting:plan.posting},now);
+  return result;
+ }catch(error){
+  // A concurrent identical request or a lost commit response may have
+  // completed already. Reauthenticate and verify the exact immutable source;
+  // never rerun the writer or infer success from a closed contract alone.
+  if(await readExitReplay(db,session,input,now,eventId,hash))return result;
+  throw error;
+ }
 }
