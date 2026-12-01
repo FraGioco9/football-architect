@@ -1168,3 +1168,24 @@ test('#893 a completed rolling Brake settles the body within receiving reach wit
   assert.deepEqual(velocity,{x:0,y:0});
  }
 });
+
+
+test('#893 a witnessed Brake uses available closing capacity only after signed side clearance',()=>{
+ for(const dir of [-1,1]){
+  const unit={x:-dir,y:0},team=dir===1?'home':'away';
+  const configuration=nativeReferenceCarryKinematics('moderate');
+  const ball={x:dir*5,y:0},velocity={x:dir*2.7,y:0};
+  const player={team,x:dir*4.85,y:-dir*.48,vx:dir*3.1,vy:0,facingRad:dir===1?0:Math.PI};
+  const previous={phase:'moderate',stage:'acquire',witnessTick:7,turnRecovery:true,turnSide:1,turnBearing:unit,brakeAnticipation:true};
+  const args={player,ball,velocity,unit,configuration,previous,trackIncomingLane:true,anticipateBrake:true};
+  const intercepted=planExplicitCarryTurnRecovery(args);
+  assert.ok(dir*(intercepted.target.x-ball.x)>.42+2.7*.25,'use bounded extra forward lead once clear');
+  assert.ok(dir*(intercepted.target.x-ball.x)<=.42+.85+.55+1e-8);
+  assert.ok(Math.abs(intercepted.target.y+dir*.48)<1e-8,'keep physical side clearance');
+  assert.ok(intercepted.requestedSpeedMps<=configuration.maxSpeedMps);
+  const handoff=planExplicitCarryTurnRecovery({...args,player:{...player,x:dir*5.25}});
+  assert.ok(Math.abs(handoff.target.x-dir*(5+.42+2.7*.25))<1e-8,'remove extra lead at receiving handoff');
+  assert.ok(Math.abs(handoff.target.y+dir*.12)<1e-8);
+  assert.deepEqual(velocity,{x:dir*2.7,y:0});
+ }
+});

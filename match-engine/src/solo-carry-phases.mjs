@@ -376,7 +376,16 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   // Keep the side lane until the runner is actually ahead of the ball.
   if(anticipateBrake&&trackIncomingLane){
    const rollAway=Math.max(0,-(velocity.x*unit.x+velocity.y*unit.y));
-   along-=Math.min(.85,rollAway*.25);
+   // With actual signed lateral clearance established, use the runner's
+   // available closing capacity instead of merely matching ball speed.
+   // Taper the extra intercept lead as the body enters the receiving
+   // quarter so it can brake before contact rather than overshoot it.
+   // Keep the original short lead before clearance and at handoff.
+   const cleared=Math.max(0,Math.min(1,(-side*lateral-.35)/.10));
+   const remaining=Math.max(0,Math.min(1,(.22-ahead)/.34));
+   const headroom=Math.max(0,configuration.maxSpeedMps-rollAway);
+   const extraLead=Math.min(.55,headroom*.30)*cleared*remaining;
+   along-=Math.min(.85,rollAway*.25)+extraLead;
    if(ahead>=.22&&-side*lateral>=.20)offset=side*.12;
   }
  }else{
