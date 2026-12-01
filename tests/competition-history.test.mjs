@@ -240,8 +240,8 @@ test('History player records resolve archived club names across seasons and coun
  helpers.indexHistoricalClubs([]);
  assert.equal(helpers.clubName('DE-1'),null,'Old archive names are cleared when the history source changes');
  assert.match(source,/\[\.\.\.archivedClubNames\]/,'Archive identity updates invalidate render caching');
- assert.match(source,/applyRecordSeasons\(seasons\)\{\s*indexHistoricalClubs\(seasons\)/);
- assert.match(source,/clear\(\)\{archivedClubNames\.clear\(\)/);
+ assert.match(source,/applyRecordSeasons\(seasons\)\{\s*if\(disposed\)return;\s*indexHistoricalClubs\(seasons\)/);
+ assert.match(source,/clear\(\)\{if\(disposed\)return;archivedClubNames\.clear\(\)/);
 });
 test('Public History shows a single empty message only for scopes without verified records',()=>{
  const source=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');

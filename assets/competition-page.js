@@ -1467,10 +1467,13 @@
     void loadScript('provider-selectors-bootstrap.mjs',true).catch(()=>{});
     for (const script of ["landing.js","app.js","app-search.js","club-crests.js","competition-tabs.js","competition-history.js","competition-fixtures.js","competition-stats.js","competition-awards.js",...(definition.category==="international"?["international-cups.js"]:[])])
       {await loadScript(script);if(!pageActive())return;
-        if(script==="competition-tabs.js"||script==="competition-fixtures.js"){
-          const dispose=script==="competition-tabs.js"?window.faMountCompetitionTabs?.():window.faMountCompetitionFixtures?.();
-          if(typeof dispose==="function")cleanup(dispose);
-        }
+        const mount={
+          "competition-tabs.js":()=>window.faMountCompetitionTabs?.(),
+          "competition-fixtures.js":()=>window.faMountCompetitionFixtures?.(),
+          "competition-history.js":()=>window.faMountCompetitionHistoryUi?.(document.getElementById("competition-panel-history")),
+          "competition-awards.js":()=>window.faMountCompetitionAwards?.()
+        }[script];
+        const dispose=mount?.();if(typeof dispose==="function")cleanup(dispose);
       }
     on(window,'fa:competition-context-change',()=>window.faAppRenderLanguage?.());
     refreshSeasonPresentation();
@@ -1609,6 +1612,7 @@
   }
   const handle={dispose,ready:null};
   mounted=handle;
+  const disposeLoading=window.faMountStandingsLoading?.();if(typeof disposeLoading==='function')cleanup(disposeLoading);
   handle.ready=start().catch(()=>{if(pageActive()){fail();publishSeasonReadState('unavailable');}}).finally(()=>{if(pageActive())window.faStandingsLoading?.set('bootstrap',false);});
   return handle;
   }
