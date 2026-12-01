@@ -11,12 +11,14 @@ import {readWorld} from './world-repository.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
+import {inboxRoute,listInbox,getInboxMessage,setInboxRead} from './inbox.ts';
 export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:string;PLAYER_TRUSTED_SOURCE?:string;PLAYER_VERIFICATION_DELIVERY?:VerificationDelivery;PLAYER_RESET_DELIVERY?:VerificationDelivery}
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
  const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/admin/world':'GET'};
- const method=methods[path];if(!method)return json(404,{error:{code:'not_found'}});
+ const inbox=inboxRoute(path);
+ const method=inbox?.method??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
@@ -46,6 +48,14 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
+  if(inbox){
+   const url=new URL(request.url);
+   if(inbox.write&&inbox.id){
+    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
+    return json(200,await setInboxRead(db,session,inbox.id,url,await readJsonBody(request),now));
+   }
+   return json(200,inbox.id?await getInboxMessage(db,session.actor.id,inbox.id,url):await listInbox(db,session.actor.id,url));
+  }
   if(path==='/api/player/account/profile'||path==='/api/player/account/change-email'){
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    const payload=await readJsonBody(request);
