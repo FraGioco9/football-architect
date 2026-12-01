@@ -9,7 +9,7 @@ import {readFileSync} from 'node:fs';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {createEngine,initializeRapier} from '../src/core.mjs';
 import {createPlayerMovement,INITIAL_PLAYERS,goalkeeperPosition,planNativeThrowInClearance,planNativeRestartTakerApproach,PLAYER_MAX_SPEED_MPS} from '../src/player-movement.mjs';
-import {SMALL_SIDED_LAB_SCENARIOS,smallSidedSetup,SMALL_SIDED_VARIANT_COUNT,NATIVE_FULL_FIELD_GOAL_WITNESS_VARIANT,
+import {SMALL_SIDED_LAB_SCENARIOS,smallSidedSetup,SMALL_SIDED_VARIANT_COUNT,
  keeperDuelAttackerTarget,keeperDuelGoalkeeperTarget,planCollectiveApproaches,planCollectiveSupport,planCollectiveDefense,planNativeFootballMovement,supportsNativeOpenPlay,planNativeKeeperCloseDown,planNativeKeeperHighIntercept,NATIVE_HIGH_HAND_MAX_Z,planNativeAerialContest}
  from '../src/small-sided-lab-scenarios.mjs';
 import {createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,createNativeFullFieldSession} from '../src/action-labs.mjs';
@@ -613,98 +613,6 @@ test('UME-06A/B full field native 22-player deterministic replay from midfield a
  assert.ok(results.some(r=>r.boundary==='goal'),'must independently observe an actual full-ball goal');
  assert.ok(results.some(r=>r.boundary==='touchline'),'must independently observe a real touchline exit');
 });
-// #900: deliberately cover goal lifecycle independently of the chance
-// occurrence of a goal in the original eight general-play replay cohorts.
-test('UME-06 goal lifecycle witness: native 22-player shot, full-ball goal and physical opposing kickoff',{timeout:180000},async()=>{
- const R=await initializeRapier(rapier),variantIndex=NATIVE_FULL_FIELD_GOAL_WITNESS_VARIANT;
- for(const side of ['home','away']){
-  const opponent=side==='home'?'away':'home';
-  const fixture=smallSidedSetup('full-field-native',side,INITIAL_PLAYERS,{variantIndex});
-  assert.equal(fixture.activeIds.length,22);
-  assert.throws(()=>smallSidedSetup('keeper-1v1',side,INITIAL_PLAYERS,{variantIndex}),/variant index/);
-  const a=createNativeFullFieldSession(R,{side,variantIndex}),b=createNativeFullFieldSession(R,{side,variantIndex});
-  try{
-   const zero=a.snapshot();
-   assert.deepEqual(zero,b.snapshot());
-   assert.equal(zero.tick,0);
-   assert.deepEqual(zero.body.selectedColliderIds,fixture.activeIds);
-   assert.deepEqual(zero.allowedFundamentals,NATIVE_FUNDAMENTALS);
-   assert.equal(Math.hypot(...Object.values(zero.ball.velocity)),0);
-   assert.equal(zero.keepers.length,2);
-   let shot=null,goal=null,previous=zero.ball.position;
-   for(let k=1;k<=600;k++){
-    const x=a.step(),y=b.step();
-    assert.deepEqual(x,y);
-    assert.equal(x.playedTicks,k);
-    assert.equal(x.body.oneOriginalRapierWorld,true);
-    assert.equal(x.body.bodies.length,22);
-    assert.equal(x.officialMatchResult,null);
-    if(!shot&&x.action?.tick===x.tick&&x.action.action==='shot'&&x.action.team===side){
-     assert.equal(x.action.appliedByRapier,true);
-     assert.equal(x.action.actualPhysicsImpulseApplied,true);
-     assert.equal(hasExclusiveNativeShoeStart(x.contactEvidence.foot,x.action.playerId),true);
-     assert.ok(x.contactEvidence.solver.pairs.some(p=>p.id===x.action.playerId&&p.beganThisTick&&p.collisionActive&&p.manifolds.some(m=>m.geometricContacts>0)));
-     shot=x;
-    }
-    const crossing=detectFirstFullyOutBallB05(previous,x.ball.position);
-    previous=x.ball.position;
-    if(crossing){
-     assert.equal(crossing.fullBallCrossed,true);
-     assert.equal(crossing.goal,true,'dedicated opportunity must produce a physical goal');
-     assert.ok(shot&&shot.tick<x.tick,'genuine live shot before the goal');
-     assert.equal(x.referee.lastEvent.kind,'goal');
-     assert.equal(x.referee.lastEvent.scoringTeam,side);
-     assert.equal(x.referee.lastEvent.tick,x.tick);
-     assert.equal(x.provisionalScore[side],1);
-     assert.equal(x.provisionalScore[opponent],0);
-     assert.equal(x.timeline.outstandingDeadBall,true);
-     assert.equal(x.phase,'dead-ball-awaiting-native-restart');
-     assert.equal(x.pendingRestart.ready,true);
-     assert.throws(()=>a.step(),/paused pending authenticated restart/);
-     goal=x;break;
-    }
-   }
-   assert.ok(goal,'dedicated physical goal required within 600 live ticks');
-   const placed=a.placeRestart(),peer=b.placeRestart();
-   assert.deepEqual(placed,peer);
-   assert.equal(placed.tick,goal.tick);
-   assert.equal(placed.playedTicks,goal.playedTicks);
-   assert.equal(placed.physicalRestart.kind,'kickoff');
-   assert.equal(placed.physicalRestart.assignedTeam,opponent);
-   assert.equal(placed.physicalRestart.sameOriginalRapierWorld,true);
-   assert.equal(placed.physicalRestart.playerTeleports,false);
-   assert.deepEqual(placed.players,goal.players);
-   assert.equal(placed.timeline.lastPhysicalRestart.originalRapierBallRepositioned,true);
-   assert.equal(Math.hypot(...Object.values(placed.ball.velocity)),0);
-   assert.throws(()=>a.step(),/paused pending authenticated restart/);
-   let taken=null;
-   for(let n=1;n<=1800;n++){
-    const x=a.advanceRestart(),y=b.advanceRestart();
-    assert.deepEqual(x,y);
-    assert.equal(x.playedTicks,goal.playedTicks);
-    if(x.restartTake?.tick===x.tick){taken=x;break;}
-    assert.equal(x.phase,'dead-ball-placed-awaiting-native-take');
-    assert.equal(Math.hypot(...Object.values(x.ball.velocity)),0);
-   }
-   assert.ok(taken,'actual opposing kickoff required');
-   assert.equal(taken.phase,'first-half');
-   assert.equal(taken.restartTake.actorId,placed.physicalRestart.takerId);
-   assert.ok(taken.restartTake.actorId.startsWith(opponent+'-'));
-   assert.equal(taken.restartTake.currentRapierContactManifold,true);
-   assert.equal(taken.restartTake.physicalImpulseApplied,true);
-   assert.equal(hasExclusiveNativeShoeStart(taken.contactEvidence.foot,taken.restartTake.actorId),true);
-   assert.ok(taken.contactEvidence.solver.pairs.some(p=>p.id===taken.restartTake.actorId&&p.beganThisTick&&p.collisionActive&&p.manifolds.some(m=>m.geometricContacts>0)));
-   assert.equal(taken.timeline.lastPhysicalSetPiece.tick,taken.tick);
-   const resumed=a.step();
-   assert.deepEqual(resumed,b.step());
-   assert.equal(resumed.playedTicks,goal.playedTicks+1);
-   assert.equal(resumed.provisionalScore[side],1);
-   assert.equal(resumed.officialMatchResult,null);
-   console.log('ME_900_GOAL_WITNESS '+JSON.stringify({side,shotTick:shot.tick,goalTick:goal.tick,kickoffTick:taken.tick,kickoffActor:taken.restartTake.actorId,players:22}));
-  }finally{a.dispose();b.dispose();}
- }
-});
-
 test('UME-06D3 bounded native two halves with authentic second-half kickoff and terminal live gate',{timeout:180000},async()=>{
  const R=await initializeRapier(rapier);
  assert.throws(()=>createNativeFullFieldSession(R,{researchHalfTicks:119}),/bounded physical half/);

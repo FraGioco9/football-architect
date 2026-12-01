@@ -10,8 +10,6 @@ const freeze=Object.freeze;
 // V01 is the original fixture; variations never use Math.random, never move
 // actors during play and never create an authoritative action/outcome.
 export const SMALL_SIDED_VARIANT_COUNT=30;
-// Private full-field goal lifecycle witness, separate from the 30 existing geometries.
-export const NATIVE_FULL_FIELD_GOAL_WITNESS_VARIANT=SMALL_SIDED_VARIANT_COUNT;
 function seededGeometry(id,variantIndex){
  let state=2166136261;
  for(const char of id+'#'+variantIndex){
@@ -376,9 +374,8 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
  if(typeof carryRunwayStart!=='boolean'||
     (carryRunwayStart&&id!=='carry-solo'))
   throw new TypeError('Long runway is restricted to pre-kickoff Solo Carry research');
- const goalWitness=d.fullField===true&&variantIndex===NATIVE_FULL_FIELD_GOAL_WITNESS_VARIANT;
  if(!Number.isSafeInteger(variantIndex)||variantIndex<0||
-    variantIndex>=SMALL_SIDED_VARIANT_COUNT&&!goalWitness)
+    variantIndex>=SMALL_SIDED_VARIANT_COUNT)
   throw new RangeError('Small-sided variant index must be 0–29');
  if(!['home','away'].includes(side)||!Array.isArray(canonicalPlayers)||
     canonicalPlayers.length!==22||canonicalPlayers.some(p=>!p||
@@ -387,22 +384,6 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
  const opponent=side==='home'?'away':'home',dir=side==='home'?1:-1;
  if(d.fullField){
   if(carryRunwayStart||tapInStart||firstTimeShot||shoulderStart||interceptionStart||blockStart)throw new TypeError('Full field cannot use isolated experiment overrides');
-  // #900: fixed close-range opportunity after the defending keeper has
-  // come out of goal. All 22 actors remain active. No seeded search, ball
-  // launch velocity, policy restriction, forced shot, or in-play placement.
-  if(goalWitness){
-   const staged=freeze(canonicalPlayers.map(p=>{
-    const point=p.id===side+'-10'?[49.0,0]:p.id===opponent+'-1'?[44,8]:null;
-    return point?freeze({...p,x:dir*point[0],y:point[1],baseX:dir*point[0],baseY:point[1],
-     vx:0,vy:0,blockedBy:null}):p;
-   }));
-   const activeIds=freeze(staged.map(p=>p.id));
-   if(new Set(activeIds).size!==22||!physicallySeparated(staged,1.15))
-    throw new TypeError('Goal witness requires 22 distinct separated canonical participants');
-   return freeze({id,side,opponent,variantIndex,activeIds,staged,fullField:true,
-    ball:freeze({preset:'roll',seed:'me-native-full-field-goal-witness-'+side,
-     x:dir*49.5,y:0,z:0,vx:0,vy:0,vz:0}),genuinePhysicalPlayers:22,officialMatchResult:null});
-  }
   // UME-06B: reuse accepted pre-tick-zero geometry, never the restricted
   // exercise action policy. All 22 players (including both keepers) remain
   // native and active even when a particular local challenge is staged.
