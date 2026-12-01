@@ -127,7 +127,14 @@ WHEN OLD.closed_at IS NOT NULL OR NEW.version<>OLD.version+1
  OR NEW.invitation_id IS NOT OLD.invitation_id OR NEW.generation IS NOT OLD.generation
  OR NEW.signed_at IS NOT OLD.signed_at OR NEW.start_season IS NOT OLD.start_season
  OR NEW.start_day IS NOT OLD.start_day OR NEW.first_payday_tick IS NOT OLD.first_payday_tick OR NEW.initial_seasons IS NOT OLD.initial_seasons
- OR NEW.annual_salary_base IS NOT OLD.annual_salary_base
+ OR (NEW.annual_salary_base IS NOT OLD.annual_salary_base AND NOT (
+  NEW.closed_at IS NULL AND NEW.end_season=OLD.end_season
+  AND NEW.renewal_disabled_at IS OLD.renewal_disabled_at AND NEW.renewal_disabled_reason IS OLD.renewal_disabled_reason
+  AND EXISTS(SELECT 1 FROM club_coach_events e WHERE e.contract_id=OLD.id AND e.kind='amended'
+   AND e.generation=OLD.generation AND json_extract(e.payload_json,'$.previousVersion')=OLD.version
+   AND json_extract(e.payload_json,'$.previousSalaryBase')=OLD.annual_salary_base
+   AND json_extract(e.payload_json,'$.annualSalaryBase')=NEW.annual_salary_base)
+ ))
  OR (NEW.end_season IS NOT OLD.end_season AND NOT (
   NEW.end_season=OLD.end_season+1 AND OLD.auto_renew=1 AND OLD.renewal_disabled_at IS NULL
   AND NEW.renewal_disabled_at IS NULL AND NEW.closed_at IS NULL
@@ -139,7 +146,7 @@ WHEN OLD.closed_at IS NOT NULL OR NEW.version<>OLD.version+1
  OR NEW.auto_renew IS NOT OLD.auto_renew
  OR (OLD.renewal_disabled_at IS NOT NULL AND
  (NEW.renewal_disabled_at IS NOT OLD.renewal_disabled_at OR NEW.renewal_disabled_reason IS NOT OLD.renewal_disabled_reason))
- OR (NEW.closed_at IS NULL AND NEW.renewal_disabled_at IS OLD.renewal_disabled_at AND NEW.end_season=OLD.end_season)
+ OR (NEW.closed_at IS NULL AND NEW.renewal_disabled_at IS OLD.renewal_disabled_at AND NEW.end_season=OLD.end_season AND NEW.annual_salary_base=OLD.annual_salary_base)
 BEGIN SELECT RAISE(ABORT,'invalid coach contract transition'); END;
 CREATE TRIGGER club_coach_contract_no_delete BEFORE DELETE ON club_coach_contracts
 BEGIN SELECT RAISE(ABORT,'immutable coach contract'); END;
@@ -341,3 +348,27 @@ WHEN NEW.close_reason IN ('resigned','dismissed','replaced') AND NOT EXISTS(
  WHERE v.contract_id=OLD.id AND e.kind=NEW.close_reason AND e.occurred_at=NEW.closed_at
  AND json_extract(e.payload_json,'$.contractVersion')=OLD.version)
 BEGIN SELECT RAISE(ABORT,'missing coach termination settlement'); END;
+
+-- Consent to a new salary is distinct from a new contract. Original duration,
+-- end season and irreversible opt-out remain unchanged.
+CREATE UNIQUE INDEX club_coach_amendment_event_once ON club_coach_events(invitation_id) WHERE kind='amended';
+CREATE TRIGGER club_coach_amendment_event_guard BEFORE INSERT ON club_coach_events
+WHEN NEW.kind='amended' AND NOT EXISTS(
+ SELECT 1 FROM club_coach_contracts c JOIN club_coach_invitations i ON i.id=NEW.invitation_id
+ JOIN club_license_state l ON l.club_key=c.club_key
+ JOIN world_state w ON w.id=1 AND w.generation=c.generation
+ WHERE c.id=NEW.contract_id AND c.closed_at IS NULL AND i.kind='amendment' AND i.status='accepted'
+ AND i.expected_contract_id=c.id AND i.expected_contract_version=c.version AND i.club_key=c.club_key
+ AND i.generation=c.generation AND NEW.generation=c.generation AND NEW.club_key=c.club_key
+ AND i.candidate_id=c.coach_id AND NEW.actor_id=c.coach_id AND i.resolved_at=NEW.occurred_at
+ AND l.account_id=i.inviter_id AND l.version=i.license_version
+ AND i.initial_seasons=c.initial_seasons AND i.auto_renew=c.auto_renew
+ AND i.annual_salary_base<>c.annual_salary_base
+ AND json_extract(NEW.payload_json,'$.previousVersion')=c.version
+ AND json_extract(NEW.payload_json,'$.previousSalaryBase')=c.annual_salary_base
+ AND json_extract(NEW.payload_json,'$.annualSalaryBase')=i.annual_salary_base
+ AND w.season_number=NEW.season AND w.day=NEW.day AND w.phase IN ('unstarted','active') AND w.day NOT IN (28,56)
+ AND NOT EXISTS(SELECT 1 FROM club_coach_events s WHERE s.contract_id=c.id AND s.kind='payday_sealed'
+  AND NOT EXISTS(SELECT 1 FROM club_coach_verified_paydays v WHERE v.event_id=s.id))
+)
+BEGIN SELECT RAISE(ABORT,'invalid coach amendment evidence'); END;

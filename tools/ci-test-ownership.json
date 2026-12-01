@@ -46,6 +46,7 @@
     "backend/tests/club-coach-funding-policy.test.ts": "backend-contract",
     "backend/tests/club-coach-exit-policy.test.ts": "backend-contract",
     "backend/tests/club-coach-termination-policy.test.ts": "backend-contract",
+    "backend/tests/club-coach-amendment-policy.test.ts": "backend-contract",
     "backend/tests/command-contract.test.ts": "backend-contract",
     "backend/tests/csrf-policy.test.ts": "backend-contract",
     "backend/tests/d1-integration.test.ts": "backend-runtime",

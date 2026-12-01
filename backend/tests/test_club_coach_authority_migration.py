@@ -152,5 +152,26 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT id FROM club_coach_verified_terminations").fetchall(),[('receipt',)])
         self.db.execute("UPDATE club_coach_contracts SET version=2,closed_at=103,close_reason='dismissed'")
 
+    def test_amendment_preserves_term_and_irreversible_opt_out(self):
+        self.appoint()
+        self.db.execute("INSERT INTO world_state VALUES(1,?,1,10,'active')",(GEN,))
+        self.db.execute("UPDATE club_coach_contracts SET version=2,renewal_disabled_at=102,renewal_disabled_reason='coach'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE club_coach_contracts SET version=3,annual_salary_base=150")
+        amendment='00000000-0000-4000-8000-000000000004'
+        self.db.execute("""INSERT INTO club_coach_invitations
+          (id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,
+          initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+          VALUES(?,'IT-1','president','coach',1,?,'amendment',?,2,2,150,1,103,604903)""",(amendment,GEN,TERM))
+        self.db.execute("UPDATE club_coach_invitations SET status='accepted',resolved_at=104 WHERE id=?",(amendment,))
+        self.db.execute("""INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('amend','amend',?,'IT-1',?,?,'coach','amended',?,1,10,104,?)""",
+          ('a'*64,TERM,amendment,GEN,'{"previousVersion":2,"previousSalaryBase":100,"annualSalaryBase":150}'))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE club_coach_contracts SET version=3,annual_salary_base=150,renewal_disabled_at=NULL,renewal_disabled_reason=NULL")
+        self.db.execute("UPDATE club_coach_contracts SET version=3,annual_salary_base=150")
+        self.assertEqual(self.db.execute("SELECT annual_salary_base,end_season,renewal_disabled_at FROM club_coach_contracts").fetchone(),(150,2,102))
+
 if __name__ == '__main__':
     unittest.main()
