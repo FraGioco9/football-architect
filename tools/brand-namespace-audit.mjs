@@ -6,6 +6,7 @@ const rules=[
  ['currency-review','architect credits|\\$ARC|X-FA-ARC|arc-denomination',true],
  ['browser-storage','football-architect:|fa:(admin|player|shell-clock|dev):|fa-nav01-expanded|fa:roster-contracts:v[0-9]+',false],
  ['frontend-namespace','(^|[^[:alnum:]_])fa[-_:][[:alnum:]_-]+|(^|[^[:alnum:]_])fa[A-Z][[:alnum:]_]*|data-fa-|--fa-',false],
+ ['inbox-namespace-review','(fa|fc):inbox[-:]|(^|[^[:alnum:]_])(fa|fc)InboxNavigation',false],
  ['roster-signal-review','(fa|fc):roster-contracts(:v[0-9]+|-changed)',false],
  ['shell-event-review','(fa|fc):(navigation-change|admin-access|debug-panel-open|club-route-change)',false],
  ['competition-event-review','(fa|fc):(competition-route-change|competition-context-change|stats-dialog-open|stats-shell-selection|fictional-standings-change)',false],

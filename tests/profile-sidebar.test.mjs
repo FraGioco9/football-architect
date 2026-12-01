@@ -101,7 +101,7 @@ test('public permissions navigation releases unused 401/503 response bodies with
    }
   };
   mount(win);
-  assert.equal(typeof listeners.get('fa:inbox-session-invalidated'),'function');
+  assert.equal(typeof listeners.get('fc:inbox-session-invalidated'),'function');
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(calls,['/api/player/permissions'],'one authorization lookup only');
   assert.deepEqual(cleaned,[status],'failed response body is released promptly');

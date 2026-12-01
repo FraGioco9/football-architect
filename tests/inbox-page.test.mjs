@@ -133,3 +133,20 @@ test('Inbox progressive loading retains scroll and exposes only a retry on failu
  assert.ok(html.includes('id="inbox-retry-more"'));
  for(const id of ['inbox-prev','inbox-next','inbox-page-number'])assert.ok(!html.includes('id="'+id+'"'));
 });
+
+test('Inbox navigation and session invalidation use the canonical FC document namespace',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const nav=read('assets/profile-navigation.js'),page=read('assets/inbox-page.mjs'),login=read('assets/account-login.js'),settings=read('assets/account-settings.js');
+ assert.ok(nav.includes("win.fcInboxNavigation={accept,clear,invalidate}"));
+ assert.ok(nav.includes("win.addEventListener('fc:inbox-count'"));
+ assert.ok(page.includes("new win.CustomEvent('fc:inbox-count',{detail:{unreadCount:n}})"));
+ assert.ok(page.includes("new win.CustomEvent('fc:inbox-count',{detail:{unreadCount:null}})"));
+ assert.ok(nav.includes("new win.CustomEvent('fc:inbox-session-invalidated')"));
+ assert.ok(nav.includes("win.addEventListener('fc:inbox-session-invalidated',()=>{permissionsCache.clear();void check()})"));
+ assert.ok(page.includes("on(win,'fc:inbox-session-invalidated',()=>{controller?.abort();epoch++;clearPrivate();if(!suspended){void load({authenticate:true,mark:false})}})"));
+ assert.ok(login.includes('window.fcInboxNavigation?.invalidate()'));
+ assert.ok(settings.includes('window.fcInboxNavigation?.invalidate()'));
+ assert.ok(settings.includes('window.fcInboxNavigation?.accept(value)'));
+ assert.ok(page.includes('win.fcInboxNavigation?.accept(value)'));
+ for(const source of [nav,page,login,settings])assert.doesNotMatch(source,/faInboxNavigation|fa:inbox-(?:count|session-invalidated)/);
+});

@@ -74,7 +74,7 @@ export function mountInbox(root,win=window){
   if(!res.ok){const data=await res.json().catch(()=>null);throw {status:res.status,code:data?.error?.code,path:path.split('?')[0]}}
   return res.json();
  }
- function count(n){if(Number.isSafeInteger(n)&&n>=0)win.dispatchEvent(new win.CustomEvent('fa:inbox-count',{detail:{unreadCount:n}}))}
+ function count(n){if(Number.isSafeInteger(n)&&n>=0)win.dispatchEvent(new win.CustomEvent('fc:inbox-count',{detail:{unreadCount:n}}))}
  function date(m){return new Intl.DateTimeFormat(lang()||'en',{dateStyle:'medium',timeStyle:'short'}).format(new Date(m.createdAt*1000))}
  function render(){
   const w=t();for(const n of root.querySelectorAll('[data-inbox-text]'))n.textContent=w[n.dataset.inboxText];
@@ -156,7 +156,7 @@ export function mountInbox(root,win=window){
  function failure(error,job){
   if(!live(job))return;
   clearPrivate();phase=inboxFailureKind(error);busy=false;render();
-  if(phase==='auth')win.dispatchEvent(new win.CustomEvent('fa:inbox-count',{detail:{unreadCount:null}}));
+  if(phase==='auth')win.dispatchEvent(new win.CustomEvent('fc:inbox-count',{detail:{unreadCount:null}}));
  }
  function applyMessage(message){messageText(message,lang());current=message;rows=rows.map(m=>m.id===message.id?message:m);if(filter.value==='unread'&&message.readAt!==null)rows=rows.filter(m=>m.id!==message.id)}
  async function open(id,job,mark=true){
@@ -174,7 +174,7 @@ export function mountInbox(root,win=window){
   const job=start();busy=true;phase='loading';if(authenticate)clearPrivate();else{resetList();skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');filter.disabled=refresh.disabled=true;read.hidden=true}
   render();
   try{
-   if(authenticate||!session){const value=await request('/api/player/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value;win.faInboxNavigation?.accept(value)}
+   if(authenticate||!session){const value=await request('/api/player/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value;win.fcInboxNavigation?.accept(value)}
    const params=new URLSearchParams({filter:filter.value,limit:'25'});
    const data=await request('/api/player/inbox?'+params,job);if(!live(job))return;
    if(!Array.isArray(data.messages))throw Error('Invalid inbox list');
@@ -201,7 +201,7 @@ export function mountInbox(root,win=window){
  on(win,'resize',scheduleMore);
  on(read,'click',async()=>{if(!current||busy||!session)return;const job=start(),id=current.id,want=current.readAt===null;busy=true;render();try{const changed=await request('/api/player/inbox/'+id+'/read',job,{read:want});if(!live(job))return;applyMessage(changed.message);count(changed.unreadCount);if(filter.value==='unread'&&!want){void load({mark:false});return}busy=false;render()}catch(error){failure(error,job)}});
  on(win,'popstate',()=>{void navigate(selectedMessage(url()),false)});
- on(win,'fa:inbox-session-invalidated',()=>{controller?.abort();epoch++;clearPrivate();if(!suspended){void load({authenticate:true,mark:false})}});
+ on(win,'fc:inbox-session-invalidated',()=>{controller?.abort();epoch++;clearPrivate();if(!suspended){void load({authenticate:true,mark:false})}});
  on(win,'pagehide',()=>{suspended=true;controller?.abort();epoch++;phase='loading';clearPrivate();status.textContent='';status.hidden=true});
  on(win,'pageshow',event=>{if(event.persisted){suspended=false;void load({authenticate:true,mark:false})}});
  const observer=new win.MutationObserver(render);observer.observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});

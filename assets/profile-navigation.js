@@ -61,7 +61,7 @@
  };
  function mountInboxNavigation(win){
   const doc=win.document,sidebar=doc.getElementById('shell-sidebar'),target=sidebar?.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items');
-  if(!target||win.faInboxNavigation)return;
+  if(!target||win.fcInboxNavigation)return;
   const hint=inboxHint(win);
   try{if(win.performance?.getEntriesByType?.('navigation')?.[0]?.type==='reload')hint.clear()}catch{}
   let value=hint.read(),entry=null,hidden=false;
@@ -96,8 +96,8 @@
   }
   function clear(){value=null;hint.clear();paint()}
   function invalidate(){hint.invalidate();clear()}
-  win.faInboxNavigation={accept,clear,invalidate};
-  win.addEventListener('fa:inbox-count',event=>{
+  win.fcInboxNavigation={accept,clear,invalidate};
+  win.addEventListener('fc:inbox-count',event=>{
    const n=event.detail?.unreadCount;
    if(n===null)clear();else if(Number.isSafeInteger(n)&&n>=0)accept({inboxUnreadCount:n});
   });
@@ -105,7 +105,7 @@
   win.addEventListener('popstate',paint);
   win.addEventListener('pagehide',()=>{hidden=true;paint()});
   win.addEventListener('pageshow',event=>{if(event.persisted){hidden=false;value=hint.read();paint()}});
-  win.addEventListener('storage',event=>{if(event.key===epochKey||event.key===null){clear();try{win.sessionStorage.removeItem('fc:admin:permissions:v1');win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}win.dispatchEvent(new win.CustomEvent('fa:inbox-session-invalidated'))}});
+  win.addEventListener('storage',event=>{if(event.key===epochKey||event.key===null){clear();try{win.sessionStorage.removeItem('fc:admin:permissions:v1');win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}win.dispatchEvent(new win.CustomEvent('fc:inbox-session-invalidated'))}});
   new win.MutationObserver(()=>{win.queueMicrotask(paint)}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   paint();
  }
@@ -152,12 +152,12 @@
     if(ticket!==request)return;
     if(response.ok&&Array.isArray(value?.permissions)){
      try{win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}
-     win.faInboxNavigation?.accept(value);
+     win.fcInboxNavigation?.accept(value);
      permissionsCache.write(value.permissions);
      show(canAccessAdmin(value.permissions));
     }else if(response.status===401||response.status===403){
      if(response.status===401){
-      win.faInboxNavigation?.clear();
+      win.fcInboxNavigation?.clear();
       permissionsCache.write([]);
       try{win.sessionStorage.setItem('fc:player:anonymous:v1','1')}catch{/* storage disabled */}
      }else permissionsCache.clear();
@@ -183,7 +183,7 @@
    if(cached!==null)show(canAccessAdmin(cached));else paint();
   }else{
    void check();
-   win.addEventListener('fa:inbox-session-invalidated',()=>{permissionsCache.clear();void check()});
+   win.addEventListener('fc:inbox-session-invalidated',()=>{permissionsCache.clear();void check()});
    // BFCache restores keep the last tab snapshot; no redundant 401 requests.
    // A real reload creates a new document and invalidates the snapshot above.
   }
