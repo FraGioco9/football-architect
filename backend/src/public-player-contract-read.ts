@@ -89,17 +89,21 @@ export async function readPublicPlayerContractHistory(db:Database,playerId:numbe
  const before=await readWorld(db);await assertOpeningPublished(db);
  const exists=await db.prepare('SELECT id FROM generated_players WHERE id=?').bind(playerId).first<{id:number}>();
  if(!exists)throw new ApiError(404,'player_not_found');
- const rows=(await db.prepare('SELECT c.id,c.club_key,c.duration_seasons,c.signed_at_ms FROM player_signed_contracts c WHERE c.player_id=? ORDER BY c.signed_at_ms DESC,c.id DESC').bind(playerId).all<{id:number;club_key:string;duration_seasons:number;signed_at_ms:number}>()).results;
+ const rows=(await db.prepare('SELECT c.id,c.club_key,c.duration_seasons,c.signed_at_ms,c.start_tick,c.scheduled_end_tick FROM player_signed_contracts c WHERE c.player_id=? ORDER BY c.signed_at_ms DESC,c.id DESC').bind(playerId).all<{id:number;club_key:string;duration_seasons:number;signed_at_ms:number;start_tick:number;scheduled_end_tick:number}>()).results;
  await assertOpeningPublished(db);const after=await readWorld(db);
  if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
  const seen=new Set<number>();
  const contracts=rows.map(row=>{
   if(!valid(row.id,1)||seen.has(row.id)||typeof row.club_key!=='string'||!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(row.club_key)
    ||!valid(row.duration_seasons,1)||row.duration_seasons>3||!valid(row.signed_at_ms,1)||!Number.isFinite(new Date(row.signed_at_ms).getTime()))throw unavailable();
+  // History records the term as signed, not a later release or retirement adjustment.
+  if(!valid(row.start_tick)||!valid(row.scheduled_end_tick,1)||row.scheduled_end_tick<=row.start_tick)throw unavailable();
+  const startSeason=Math.floor(row.start_tick/DAYS)+1,expirySeason=Math.ceil(row.scheduled_end_tick/DAYS);
+  if(expirySeason-startSeason+1!==row.duration_seasons)throw unavailable();
   const signedAt=new Date(row.signed_at_ms).toISOString();
   if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(signedAt))throw unavailable();
   seen.add(row.id);
-  return {id:row.id,clubKey:row.club_key,durationSeasons:row.duration_seasons,signedAt};
+  return {id:row.id,clubKey:row.club_key,startSeason,expirySeason,durationSeasons:row.duration_seasons,signedAt};
  });
  return {schemaVersion:1,playerId,status:contracts.length?'available':'empty',contracts};
 }
