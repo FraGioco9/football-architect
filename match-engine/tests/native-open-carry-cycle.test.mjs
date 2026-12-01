@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse} from '../src/solo-carry-phases.mjs';
+import {advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -456,7 +456,8 @@ test('U-25 release preserves live forward separation instead of imposing a cruis
   assert.equal(slow.stage,'release');
   assert.ok(slow.requestedSpeedMps<=.55+1e-9);
   assert.equal(slow.strikeReady,false);
-  const roll=run(.76,pace*.72,pace*.95,{phase,stage:'roll',witnessTick:17},null);
+  // Keep the same sub-threshold projected gap at the higher reference cap.
+  const roll=run(.76,pace*.72,Math.min(pace*.95,pace*.72+1.5),{phase,stage:'roll',witnessTick:17},null);
   assert.equal(roll.stage,'roll');
   assert.equal(roll.witnessTick,17);
   assert.equal(roll.strikeReady,false);
@@ -490,5 +491,26 @@ test('U-27 same-impulse rolling moment has a common bound for all bearings and s
   const near=planNativeCarryRollingTorque({...a,angularVelocity:{x:-uy*4.99/radius,y:ux*4.99/radius,z:0}});
   assert.ok(near&&near.effectiveLeverArmM<p.effectiveLeverArmM);
   assert.ok(Math.abs(Math.hypot(near.torqueImpulseNms.x,near.torqueImpulseNms.y)*radius/inertia-.01)<1e-10);
+ }
+});
+
+test('LOC-06 real release geometry bounds first touch by shared tapered catch-up capacity',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1]){
+  const team=dir===1?'home':'away',configuration=nativeReferenceCarryKinematics(phase);
+  for(const runner of [0,.23,1,2.5])for(const gap of [.35,.55,.75]){
+   const player={team,x:dir*5,y:0,vx:dir*runner,vy:0};
+   const ballPosition={x:dir*(5+gap),y:0},ballVelocity={x:0,y:0};
+   const p=planNativeCarryPhaseImpulse({phase,player,attackingSide:team,ballVelocity,ballPosition});
+   const release=recoverableCarryReleaseSpeed({configuration,runnerForwardMps:runner,ballGapM:gap});
+   assert.ok(p.controlledTargetSpeedMps<=release+1e-8);
+   assert.ok(Math.hypot(p.impulseNs?.x??0,p.impulseNs?.y??0)<=2.55+1e-8);
+   const v=Math.max(0,p.controlledTargetSpeedMps-runner);
+   const a=configuration.accelerationMps2*(1-.65*p.controlledTargetSpeedMps/configuration.maxSpeedMps);
+   assert.ok(gap+v*v/(2*a)<=1.05+1e-8);
+   if(p.impulseNs)assert.ok(dir*p.impulseNs.x>0);
+  }
+  const slow=recoverableCarryReleaseSpeed({configuration,runnerForwardMps:.23,ballGapM:.55});
+  const faster=recoverableCarryReleaseSpeed({configuration,runnerForwardMps:2.5,ballGapM:.55});
+  assert.ok(faster>slow);
  }
 });

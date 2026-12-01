@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {createEngine,initializeRapier} from '../src/core.mjs';
-import {createPlayerMovement,INITIAL_PLAYERS,goalkeeperPosition,planNativeThrowInClearance} from '../src/player-movement.mjs';
+import {createPlayerMovement,INITIAL_PLAYERS,goalkeeperPosition,planNativeThrowInClearance,PLAYER_MAX_SPEED_MPS} from '../src/player-movement.mjs';
 import {SMALL_SIDED_LAB_SCENARIOS,smallSidedSetup,SMALL_SIDED_VARIANT_COUNT,
  keeperDuelAttackerTarget,keeperDuelGoalkeeperTarget,planCollectiveApproaches,planCollectiveSupport,planCollectiveDefense,planNativeFootballMovement,supportsNativeOpenPlay,planNativeKeeperCloseDown,planNativeKeeperHighIntercept,NATIVE_HIGH_HAND_MAX_Z,planNativeAerialContest}
  from '../src/small-sided-lab-scenarios.mjs';
@@ -333,7 +333,7 @@ function nativeReplayAudit(active){
     const p=actors[i];
     assert.ok([p.x,p.y,p.vx,p.vy].every(Number.isFinite));
     peakSpeed=Math.max(peakSpeed,Math.hypot(p.vx,p.vy));
-    assert.ok(Math.hypot(p.vx,p.vy)<=7+1e-5,'canonical player speed bound');
+    assert.ok(Math.hypot(p.vx,p.vy)<=PLAYER_MAX_SPEED_MPS+1e-5,'canonical player speed bound');
     for(let j=i+1;j<actors.length;j++){
      const gap=Math.hypot(p.x-actors[j].x,p.y-actors[j].y);
      minSeparation=Math.min(minSeparation,gap);

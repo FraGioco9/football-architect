@@ -59,7 +59,7 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  // through the sphere. The existing runner braking capacity determines
  // how much closing speed is safe before the common rear contact margin.
  // This is a relative stopping-distance bound, not a velocity override.
- if(stage==='strike'&&ballAhead){
+ if(ballAhead&&(stage==='intercept'||stage==='strike')){
   const closingRoom=Math.max(0,ahead-.30);
   const safeForward=Math.max(0,forward)+Math.sqrt(2*configuration.brakingMps2*closingRoom);
   requestedSpeed=Math.min(requestedSpeed,safeForward);

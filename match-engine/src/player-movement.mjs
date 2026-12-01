@@ -3151,7 +3151,9 @@ export function createPlayerMovement(options={}){
    if(shoe&&shoe.id!==p.id)
     throw new TypeError('M16 original shoe/player order mismatch');
    const candidate=shoe?projectNativeShoeBodyStep(p,shoe,free,{
-    dt:PLAYER_DT,maxSpeed:PLAYER_MAX_SPEED_MPS
+    // The 8m/s global frame validator is not permission to accelerate
+    // legacy duties or native body feedback beyond their old envelope.
+    dt:PLAYER_DT,maxSpeed:Math.max(PLAYER_KINEMATIC_LIMITS.maxSpeed,baseLimits.maxSpeed,Math.hypot(p.vx,p.vy))
    }):free;
    if(shoe&&candidate.clippedM>1e-10)shoePositionClamps++;
    // Solo Carry physically has ONE actor. Inactive canonical identities
@@ -3501,16 +3503,17 @@ export function createPlayerMovement(options={}){
    if(p.id!==old.id||p.team!==old.team)
     throw new TypeError('Original mover history identity mismatch');
    const bound=lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick)?.goalMouthBodyLimitM??PLAYER_KINEMATIC_LIMITS.maxX;
+   const motionCeiling=Math.max(PLAYER_KINEMATIC_LIMITS.maxSpeed,Math.hypot(p.vx,p.vy));
    if(Math.abs(n.x)>bound+1e-8||
       Math.abs(n.y)>PLAYER_KINEMATIC_LIMITS.maxY+1e-8||
       Math.hypot(n.x-old.x,n.y-old.y)>
-       PLAYER_MAX_SPEED_MPS*PLAYER_DT+1e-7)
+       motionCeiling*PLAYER_DT+1e-7)
     return reject('original-speed-or-pitch');
    if(ids.has(p.id)){
     const shoe=lastNativeShoeFrame[i];
     if(!shoe||shoe.id!==p.id||
        Math.hypot(n.x-shoe.x,n.y-shoe.y)>
-        PLAYER_MAX_SPEED_MPS*PLAYER_DT+1e-8)
+        motionCeiling*PLAYER_DT+1e-8)
      return reject('original-shoe-handoff');
    }
    for(let j=i+1;j<players.length;j++)
