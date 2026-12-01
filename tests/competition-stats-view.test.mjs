@@ -172,7 +172,10 @@ test('STATS-LIFECYCLE: mount is idempotent, keyboard changes subviews, revisions
  const empty={...c,revision:3,selectedSeason:2,seasonData:null};mounted.update(empty);
  assert.equal(byClass(r,'fa-dev-stats-dialog').length,0);assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
  mounted.update({...c,revision:2});assert.equal(byClass(r,'fa-dev-stats-expand').length,0);
- mounted.destroy();assert.equal(r.panel.children.length,0);
+ const oldTab=buttons(r)[1];mounted.destroy();assert.equal(r.panel.children.length,0);
+ const fresh=r.api.mount(r.panel,c),before=r.panel.dataset.faStatsSelectedView;
+ oldTab.emit('click');oldTab.emit('keydown',{key:'ArrowRight'});assert.equal(r.panel.dataset.faStatsSelectedView,before);
+ assert.equal(mounted.update(c),false);fresh.destroy();
 });
 test('STATS-VALIDATION: escaped names and malformed or foreign team records never manufacture rankings',()=>{
  const r=fixture();assert.equal(typeof r.api?.mount,'function');const c=supplied('int-1',24);

@@ -9,9 +9,11 @@ const base=process.env.PR_BASE_SHA;
 assert.match(base||"",/^[0-9a-f]{40}$/);
 const files=["assets/landing.css","assets/app.css","assets/account.css","assets/clubs-directory.css","assets/club-page.css","assets/competition-awards.css","assets/admin-settings.css"];
 const changes=new Map();
+const insetIntro={app:false,club:false};
 for(const file of files){
  let older=execFileSync("git",["show",base+":"+file],{encoding:"utf8",maxBuffer:3e6});
  const newer=readFileSync(file,"utf8");
+ const changed=older!==newer;
  // Normalize only the approved #532 sitewide 25x20 -> 20x16 flag change.
  // The rest of the PR-base CSS, geometry and focus comparisons remain strict.
  if(file==="assets/app.css"){
@@ -24,7 +26,25 @@ for(const file of files){
    older=older.replace(oldRoot,newRoot).replace(oldFrame,newFrame);
   }
  }
- if(older!==newer)changes.set("/"+file,{before:older,after:newer});
+ // #897 owner-approved global 18px page inset. Normalize exactly the old
+ // declaration and removed breakpoint/Club override in the baseline, not
+ // measured rectangles or whole selectors. Every other CSS property and
+ // pixel/geometry/focus comparison remains strict, including shell chrome.
+ const token=/--app-page-pad-top\s*:\s*([^;}]+)/g;
+ if(file==="assets/app.css"&&older.includes("--app-page-pad-top:clamp(16px,2vw,28px)")&&newer.includes("--app-page-pad-top:18px")){
+  assert.deepEqual([...older.matchAll(token)].map(m=>m[1]),["clamp(16px,2vw,28px)","18px"],"FE-01 exact old inset declarations");
+  assert.deepEqual([...newer.matchAll(token)].map(m=>m[1]),["18px"],"FE-01 one fixed inset declaration");
+  older=older.replace("--app-page-pad-top:clamp(16px,2vw,28px)","--app-page-pad-top:18px")
+   .replace("--app-page-pad-inline:16px;--app-page-pad-top:18px;","--app-page-pad-inline:16px;");
+  insetIntro.app=true;
+ }
+ if(file==="assets/club-page.css"&&older.includes("body.app-body{--app-page-pad-top:8px}")&&![...newer.matchAll(token)].length){
+  assert.ok(insetIntro.app,"Club override removal must accompany the approved shared inset");
+  assert.deepEqual([...older.matchAll(token)].map(m=>m[1]),["8px"],"FE-01 exact old Club inset declaration");
+  older=older.replace("body.app-body{--app-page-pad-top:8px}\n","");
+  insetIntro.club=true;
+ }
+ if(changed)changes.set("/"+file,{before:older,after:newer});
 }
 assert.ok(changes.size,"FE-01 CSS source was not changed");
 // Authentication is intentionally redesigned in PR #478: its first-paint, typography,
@@ -88,6 +108,10 @@ try{
     if(route.path.startsWith('/clubs/')&&route.path!='/clubs')await page.waitForFunction(()=>document.documentElement.dataset.clubReady==='true');
     if(route.path==='/clubs')await page.waitForFunction(()=>!document.getElementById('nav01-country-trigger')?.disabled);
     await page.evaluate(async()=>{await document.fonts.ready});
+    if(insetIntro.app&&!route.site){
+     assert.equal(await page.locator('#main-content').evaluate(el=>getComputedStyle(el).paddingTop),'18px',
+      "FE-01 approved fixed page inset "+route.path+" "+profile.width+" "+stage);
+    }
     const collect=()=>page.evaluate(data=>{
      const result={};
      for(const selector of data.selectors){

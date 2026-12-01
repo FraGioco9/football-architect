@@ -1,6 +1,5 @@
 /* Club pages share shell, panel, typography, theme and tab tokens with competitions. */
-/* Reduce the shell's top inset on Club pages only, before and after hydration. */
-body.app-body{--app-page-pad-top:8px}
+/* The top inset is owned exclusively by the shared app shell. */
 /* QA-16: stable first-paint Overview panels with anonymous skeleton values. */
 .club-first-paint-header .club-crest{visibility:visible}
 /* Anonymous header crest shares the circular standings loading primitive. */

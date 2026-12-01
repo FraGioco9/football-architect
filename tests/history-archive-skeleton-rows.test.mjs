@@ -42,7 +42,7 @@ test('unresolved public season preserves exactly one archive slot until count is
 
 test('Loading History always reserves an archive skeleton until completed seasons are verified',()=>{
  const loading=readFileSync(new URL('../assets/standings-loading.js',import.meta.url),'utf8');
- const firstPaint=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
+ const firstPaint=readFileSync(new URL('../assets/competition-first-paint.mjs',import.meta.url),'utf8');
  assert.match(loading,/knownSeason=\(preview\?/);
  assert.match(loading,/season=Number\(knownSeason\?\?1\)/);
  assert.doesNotMatch(loading,/if\(completed===0&&knownCompleted\)/);
@@ -56,7 +56,7 @@ test('Loading History always reserves an archive skeleton until completed season
 
 test('Season 0 uses the DEV archive shell rather than published Hall of Champions',()=>{
  const loading=readFileSync(new URL('../assets/standings-loading.js',import.meta.url),'utf8');
- const firstPaint=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
+ const firstPaint=readFileSync(new URL('../assets/competition-first-paint.mjs',import.meta.url),'utf8');
  assert.match(loading,/history-preview/);
  assert.doesNotMatch(loading,/view==='history'&&preview&&season===0\)\{current\?\.remove\(\)/);
  assert.match(firstPaint,/if\(template&&skeleton\)skeleton\.replaceWith\(template\.content\.cloneNode\(true\)\)/);
@@ -109,7 +109,8 @@ test('Archive skeleton never guesses four rows and only adds separators between 
  const generator=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
  const loading=readFileSync(new URL('../assets/standings-loading.js',import.meta.url),'utf8');
  assert.match(generator,/Array\.from\(\{length:1\},\(_,i\)=>'<li data-skeleton-archive-row=/);
- assert.match(generator,/const needed=knownCompleted\?Math\.max\(1,completed\):1/);
+ const firstPaint=readFileSync(new URL('../assets/competition-first-paint.mjs',import.meta.url),'utf8');
+ assert.match(firstPaint,/const needed=knownCompleted\?Math\.max\(1,completed\):1/);
  assert.match(loading,/const needed=knownCompleted\?Math\.max\(1,completed\):1/);
  assert.match(css,/\.app-view-skeleton-history-archive \.app-history-dev-archive li\{border-bottom:0\}/);
  assert.match(css,/\.app-view-skeleton-history-archive \.app-history-dev-archive li:not\(\[hidden\]\)~li:not\(\[hidden\]\)\{border-top:1px solid var\(--line\)\}/);
@@ -159,7 +160,7 @@ test('History first paint hides the static empty copy until its own historical p
  const publicPage=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
  assert.match(css,/html:not\(\[data-fa-history-loading="false"\]\) #competition-panel-history>\.app-competition-view-skeleton\{display:block\}/);
  assert.match(css,/html:not\(\[data-fa-history-loading="false"\]\) #competition-panel-history>\.app-history-empty\{[^}]*visibility:hidden/);
- assert.match(publicPage,/const applySeasonReadState=state=>\{publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
+ assert.match(publicPage,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
  assert.doesNotMatch(publicPage,/faHistorySetReady\?\.\(state!=='loading'\)/);
 });
 
@@ -167,8 +168,8 @@ test('History first paint hides the static empty copy until its own historical p
 test('A cached verified historical archive restores History readiness after a new current-season provider refresh',()=>{
  const source=readFileSync(new URL('../assets/authoritative-history.mjs',import.meta.url),'utf8');
  const page=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
- assert.match(source,/if\(ready===key\)\{refreshRecords\(\);window\.faHistorySetReady\?\.\(true\);return;\}/);
- assert.match(page,/const applySeasonReadState=state=>\{publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
+ assert.match(source,/if\(ready===key\)\{refreshRecords\(\);setReady\?\.\(true\);return;\}/);
+ assert.match(page,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
 });
 
 

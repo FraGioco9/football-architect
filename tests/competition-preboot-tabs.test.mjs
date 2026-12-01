@@ -109,3 +109,46 @@ test('COMPETITIONS #516: all 18 generated pages install preboot before deferred 
     assert.equal((html.match(/data-fa-competition-preboot/g)||[]).length, 1, id + ': one preboot');
   }
 });
+
+test('NAV-PERSIST-01 warm competition prepaint resolves only canonical detail routes and legal subviews',async()=>{
+ const {competitionFirstPaintSelection}=await import('../assets/competition-first-paint.mjs');
+ assert.deepEqual(competitionFirstPaintSelection('/competitions/it-1/standings','?season=2&table=second'),{id:'it-1',view:'standings',table:'second',excluded:[]});
+ assert.deepEqual(competitionFirstPaintSelection('/competitions/int-2/fixtures','?matchday=final&table=last5'),{id:'int-2',view:'fixtures',table:'overall',excluded:['first','second','last5']});
+ assert.equal(competitionFirstPaintSelection('/competitions/it-1/admin',''),null);
+ assert.equal(competitionFirstPaintSelection('/competitions',''),null);
+ assert.equal(competitionFirstPaintSelection('/competitions/it-3/standings',''),null);
+});
+
+test('NAV-PERSIST-01 trusted competition dependency registry rejects arbitrary scripts',async()=>{
+ const {isCompetitionDetailDependency,loadCompetitionDetailDependency}=await import('../assets/competition-detail-dependencies.mjs');
+ for(const name of ['landing.js','app.js','app-search.js','competition-model.js','competition-page.js','international-cups.js','rewards-ui.mjs'])assert.equal(isCompetitionDetailDependency(name),true,name);
+ for(const name of ['https://example.test/script.js','../app.js','admin-world.js','__proto__','constructor'])assert.equal(isCompetitionDetailDependency(name),false,name);
+ const shell={faAppRenderView(){},faAppRenderLanguage(){}};
+ await loadCompetitionDetailDependency('app.js',shell);
+ await assert.rejects(loadCompetitionDetailDependency('app.js',{}),/Persistent shell unavailable/);
+ await assert.rejects(loadCompetitionDetailDependency('https://example.test/script.js',shell),/Unapproved competition dependency/);
+});
+
+test('NAV-PERSIST-01 prepared competition mount is synchronous for atomic navigation commit',async()=>{
+ const {mountPreparedCompetitionDetail}=await import('../assets/competition-detail-dependencies.mjs');
+ assert.notEqual(mountPreparedCompetitionDetail.constructor.name,'AsyncFunction');
+ assert.equal(mountPreparedCompetitionDetail(null,null,{win:{}}),null);
+ assert.equal(mountPreparedCompetitionDetail({isConnected:false},{},{win:{}}),null);
+});
+
+test('NAV-PERSIST-01 strict competition family, same-ID ownership and document identity',async()=>{
+ const {persistentFamily,competitionRouteBase,resolvePersistentTarget,competitionDocumentIdentity}=await import('../assets/persistent-navigation.mjs');
+ const origin='https://fa.test',family=persistentFamily('/competitions/it-1/standings'),adapters=new Map([['/dashboard',()=>{}],[family,()=>{}]]);
+ for(const country of ['it','eng','es','de','fr','pt','nl','br','int'])for(const tier of [1,2])for(const view of ['standings','postseason','fixtures','stats','history','rules','awards','rewards'])assert.equal(persistentFamily('/competitions/'+country+'-'+tier+'/'+view),family);
+ for(const path of ['/competitions/it-1','/competitions/it-1/overview','/competitions/int-3/history','/competitions/IT-1/standings','/competitions/it-1/admin'])assert.equal(competitionRouteBase(path),null);
+ assert.equal(resolvePersistentTarget(origin+'/competitions/it-1/standings',origin+'/competitions/it-1/history',adapters),null);
+ assert.equal(resolvePersistentTarget(origin+'/competitions/it-1/standings',origin+'/competitions/int-2/fixtures',adapters).pathname,'/competitions/int-2/fixtures');
+ const incoming=(id,legacy,base)=>({querySelectorAll:s=>s==='meta[name="fa-competition"]'?[{content:id}]:s==='meta[name="fa-division"]'?(legacy?[{content:legacy}]:[]):[{getAttribute:()=>base}]});
+ assert.equal(competitionDocumentIdentity(incoming('IT-1','IT-1','/competitions/it-1/'),'/competitions/it-1/history'),'IT-1');
+ assert.equal(competitionDocumentIdentity(incoming('int-2',null,'/competitions/int-2/'),'/competitions/int-2/fixtures'),'int-2');
+ const local='http://app.localhost:2000';
+ assert.equal(competitionDocumentIdentity(incoming('IT-1','IT-1',local+'/competitions/it-1/'),'/competitions/it-1/standings',local),'IT-1');
+ for(const href of ['http://localhost:2000/competitions/it-1/','https://other.test/competitions/it-1/',local+'/competitions/it-2/',local+'/competitions/it-1/?x=1'])assert.throws(()=>competitionDocumentIdentity(incoming('IT-1','IT-1',href),'/competitions/it-1/standings',local),/Wrong competition document identity/);
+ assert.throws(()=>competitionDocumentIdentity(incoming('IT-2','IT-2','/competitions/it-2/'),'/competitions/it-1/history'),/Wrong competition document identity/);
+ assert.throws(()=>competitionDocumentIdentity(incoming('int-2','IT-2','/competitions/int-2/'),'/competitions/int-2/history'),/Wrong competition document identity/);
+});

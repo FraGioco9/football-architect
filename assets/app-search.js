@@ -30,7 +30,9 @@
     ["section","app-theme-heading","themeHelp","/settings#app-theme-heading"]
   ];
   // Read canonical division identities from the same-origin static catalogue.
-  if (document.getElementById("divisions-title")) entries.push(["page","divisions-title","navCompetitions","/competitions"]);
+  // Resolve the label at render time: the current page can change without
+  // remounting Search. Missing labels are already excluded by render().
+  entries.push(["page","divisions-title","navCompetitions","/competitions"]);
   const divisionEntries = [];
   const fold = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase().trim();
   const words = () => translations[document.documentElement.lang] || translations.en;
@@ -68,7 +70,7 @@
       const score = !query ? 0 : name === query || fold(item.id) === query ? 4
         : name.startsWith(query) ? 3
         : name.includes(query) ? 2 : searchable.includes(query) ? 1 : 0;
-      return {kind:"division",label,detail,href:window.faRoutesRegistry?.buildRoute({kind:"competition",id:item.id.toLowerCase(),view:"standings"}).replace(/\/standings$/,"") || "/competitions/" + item.id.toLowerCase(),score};
+      return {kind:"division",label,detail,href:window.faRoutesRegistry?.buildRoute({kind:"competition",id:item.id.toLowerCase(),view:"standings"}) || "/competitions/" + item.id.toLowerCase() + "/standings",score};
     })].filter(item => item.label && item.score > 0)
       .sort((a,b) => b.score - a.score).slice(0,8);
     const nodes = matches.map(item => {

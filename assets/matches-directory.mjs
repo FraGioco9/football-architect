@@ -3,7 +3,12 @@ import './competition-tabs.js';
 import {matchPublicContext,publicClubIdentityCatalog} from './match-public-context.mjs';
 import {resolveScoreboardTheme} from './match-scoreboard-themes.mjs';
 
-const root=document.querySelector('.matches-directory');
+const mountedMatches=new WeakMap();
+export function mountMatches(root){
+if(!root)return null;
+const existing=mountedMatches.get(root);if(existing)return existing;
+const lifetime=new AbortController(),signal=lifetime.signal;
+const active=()=>!signal.aborted&&location.pathname.replace(/\/+$/,'')==='/matches';
 const el=id=>root.querySelector('#md-'+id);
 const countries=['IT','ENG','ES','DE','FR','PT','NL','BR','int'];
 const competitions=countries.flatMap(c=>[1,2].map(n=>matchPublicContext({competitionId:c+'-'+n}).competitions[0]));
@@ -70,7 +75,7 @@ function options(id,items,value){
   });
   menu.replaceChildren(...choices);
   if(picker)picker.binding.update(choices);
-  else picker={binding:window.faBindCompetitionMenu(trigger,menu,choices,choice=>chooseFilter(id,choice),trigger.parentElement,{fitViewport:true,boundary:root.closest('.fa-shell-content-scroll')})};
+  else picker={binding:window.faBindCompetitionMenu(trigger,menu,choices,choice=>chooseFilter(id,choice),trigger.parentElement,{fitViewport:true,boundary:root.closest('.fa-shell-content-scroll'),signal})};
   picker.key=key;
   menus.set(id,picker);
  }
@@ -90,6 +95,7 @@ function selection(){
  return {season:selectedSeason,day,country,competition,q:(params.get('q')||'').slice(0,100),ids};
 }
 function updateURL(changes,replace=false){
+ if(!active())return;
  const params=new URLSearchParams(location.search);
  for(const [k,v] of Object.entries(changes)){if(v)params.set(k,v);else params.delete(k)}
  const href='/matches'+(params.size?'?'+params:'');
@@ -156,6 +162,7 @@ function fixture(f){
 }
 const fold=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 function render(){
+ if(!active())return;
  const s=selection(),list=el('list'),status=el('status');
  locale=Object.hasOwn(vocabulary,document.documentElement.lang)?document.documentElement.lang:'en';
  words=Object.fromEntries(vocabulary[locale].split('|').map((v,i)=>[keys[i],v]));
@@ -242,11 +249,12 @@ function validDirectoryPayload(data,s){
  return true;
 }
 async function get(path){
- const response=await fetch(path,{credentials:'omit',cache:'no-store'});
+ const response=await fetch(path,{credentials:'omit',cache:'no-store',signal});
  if(!response.ok)throw Error(String(response.status));
  return response.json();
 }
 async function refresh(){
+ if(!active())return;
  const s=selection();
  if(!world||!s.season){render();return}
  const params=new URLSearchParams(location.search);
@@ -269,10 +277,10 @@ async function refresh(){
   if(!entry.data){
    state='loading';render();
    const data=await entry.request;
-   if(ticket!==epoch)return;
+   if(ticket!==epoch||!active())return;
    if(!window.faWorldClockAdapter.sameWorld(data.world,world)){
     cache.delete(id);
-    dispatchEvent(new Event('fa:world-invalidated'));
+    window.dispatchEvent(new Event('fa:world-invalidated'));
     return;
    }
    if(!validDirectoryPayload(data,s))throw Error('Invalid directory');
@@ -281,26 +289,28 @@ async function refresh(){
   state=entry.data.publication;rows=entry.data.fixtures;loaded=id;
  }catch{
   if(cache.get(id)===entry)cache.delete(id);
-  if(ticket!==epoch)return;
+  if(ticket!==epoch||!active())return;
   state='error';
  }
- if(ticket===epoch){pending='';render()}
+ if(ticket===epoch&&active()){pending='';render()}
 }
 async function start(){
+ if(!active())return;
  const ticket=++epoch;world=null;pending=loaded='';state='loading';render();
  try{
   // Reuse the shell's canonical world GET in authoritative mode, keep Debug fallback.
   const snapshot=window.faWorldState?.get?.();
   const nextWorld=snapshot?.source==='dev'
    ?(await get('/api/world')).world
-   :await window.faWorldState.waitForWorld();
-  if(ticket!==epoch)return;
+   :await window.faWorldState.waitForWorld({signal});
+  if(ticket!==epoch||!active())return;
   if(!window.faWorldClockAdapter.validPublicWorld(nextWorld))throw Error('Invalid world');
   if(!window.faWorldClockAdapter.sameWorld(cacheWorld,nextWorld))dayCache=new Map();
   cacheWorld=nextWorld;world=nextWorld;state=world.seasonNumber?'loading':'zero';await refresh();
- }catch{if(ticket===epoch){state='error';render()}}
+ }catch{if(ticket===epoch&&active()){state='error';render()}}
 }
 function chooseFilter(key,value){
+ if(!active())return;
  const changes={[key]:value};
  if(key==='country'&&value&&!el('competition').value.startsWith(value+'-'))changes.competition='';
  if(key==='season')changes.day=Number(value)===world.seasonNumber?Math.max(1,world.day):1;
@@ -308,19 +318,35 @@ function chooseFilter(key,value){
 }
 // A scroll can synthesize pointer events at the same position.
 let pointerX,pointerY;
-window.addEventListener('scroll',()=>{root.dataset.scrolling='true'},{capture:true,passive:true});
+window.addEventListener('scroll',()=>{if(active())root.dataset.scrolling='true'},{capture:true,passive:true,signal});
 window.addEventListener('pointermove',event=>{
- if(event.pointerType!=='mouse')return;
+ if(!active()||event.pointerType!=='mouse')return;
  if(pointerX!==event.clientX||pointerY!==event.clientY)delete root.dataset.scrolling;
  pointerX=event.clientX;pointerY=event.clientY;
-},{passive:true});
+},{passive:true,signal});
 el('q').oninput=()=>updateURL({q:el('q').value},true);
 el('prev').onclick=()=>updateURL({day:selection().day-1});
 el('next').onclick=()=>updateURL({day:selection().day+1});
 el('current').onclick=()=>updateURL({season:'',day:''});
-addEventListener('popstate',refresh);
-addEventListener('fa:source-change',()=>{dayCache=new Map();queueMicrotask(start)});
-addEventListener('fa:world-invalidated',()=>{dayCache=new Map();queueMicrotask(start)});
-addEventListener('pageshow',e=>{if(e.persisted)queueMicrotask(start)});
-new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-start();
+window.addEventListener('popstate',refresh,{signal});
+window.addEventListener('fa:source-change',()=>{dayCache=new Map();queueMicrotask(start)},{signal});
+window.addEventListener('fa:world-invalidated',()=>{dayCache=new Map();queueMicrotask(start)},{signal});
+window.addEventListener('pageshow',e=>{if(e.persisted)queueMicrotask(start)},{signal});
+const observer=new MutationObserver(render);
+observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+function dispose(){
+ if(signal.aborted)return;
+ lifetime.abort();epoch++;observer.disconnect();dayCache.clear();
+ for(const picker of menus.values())picker.binding.close();
+ menus.clear();
+ el('q').oninput=null;
+ for(const id of ['prev','next','current'])el(id).onclick=null;
+ mountedMatches.delete(root);
+}
+mountedMatches.set(root,dispose);
+void start();return dispose;
+}
+if(typeof document!=='undefined'&&location.pathname.replace(/\/+$/,'')==='/matches'){
+ const root=document.querySelector('.matches-directory');
+ if(root){mountMatches(root);void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{})}
+}

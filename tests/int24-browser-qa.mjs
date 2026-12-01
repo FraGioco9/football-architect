@@ -1,4 +1,5 @@
 import {verifyCompetitionPlayerStats} from './competition-player-stats-browser.mjs';
+import {verifySharedShellNetwork} from './shared-shell-734-browser.mjs';
 import {verifyCanonicalStateBrowser} from './canonical-state-browser.mjs';
 import {createPreviewStandings} from '../tools/dev-standings-preview-data.mjs';
 import {readFileSync} from 'node:fs';
@@ -43,6 +44,8 @@ try {
  checkpoint('compact-network');
  checks+=await verifyCompetitionPlayerStats(browser,{engine:'chromium'});
  checkpoint('player-stats');
+ checks+=await verifySharedShellNetwork(browser,{engine:'chromium'});
+ checkpoint('shared-shell-navigation');
  checks+=await verifyPlayersScrollBrowser(browser);
  checkpoint('players-scroll');
  // #605 / #656 — actual browser navigation for official Standings forms.

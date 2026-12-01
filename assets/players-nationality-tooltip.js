@@ -1,5 +1,6 @@
 /* Shared nationality names and accessible tooltip across public and Admin Players tables. */
 (()=>{'use strict';
+ if(window.faPlayersNationality)return;
  const flags=Object.freeze({
   ESP:'es',ARG:'ar',FRA:'fr',ENG:'gb-eng',POR:'pt',BRA:'br',MAR:'ma',BEL:'be',NED:'nl',MEX:'mx',
   COL:'co',SUI:'ch',GER:'de',CRO:'hr',ITA:'it',USA:'us',JPN:'jp',SEN:'sn',NOR:'no',URU:'uy',
@@ -60,5 +61,5 @@
  document.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);
  new MutationObserver(()=>{if(active){active.alt=name(active.dataset.playerCountry);if(tip)tip.textContent=active.alt;position();}})
   .observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- window.faPlayersNationality=Object.freeze({flags,name});
+ window.faPlayersNationality=Object.freeze({flags,name,hide});
 })();

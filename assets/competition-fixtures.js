@@ -1,6 +1,10 @@
 /* Competition fixtures: display supplied schedules only; never generate sporting data. */
 (() => {
   "use strict";
+  if(window.faMountCompetitionFixtures)return;
+  let mounted=null;
+  function mountCompetitionFixtures(pageRoot=document){
+  const byId=id=>pageRoot===document?document.getElementById(id):pageRoot.querySelector("#"+id);
   const model=window.faCompetitionModel;
   const rules=window.faCompetitionRules;let definition=window.faCompetitionContext?.definition;
   if(!definition||!rules)return;
@@ -9,16 +13,31 @@
   let {rounds:roundCount,matches:matchCount,matchesPerRound}=definition.metrics.phases[league.id];
   const division=window.faCompetitionDivision;
   const fields=Object.fromEntries(["toolbar","current","round","previous","next","list","empty","summary"]
-    .map(key=>[key,document.getElementById("app-fixtures-"+key)]));
+    .map(key=>[key,byId("app-fixtures-"+key)]));
   if(Object.values(fields).some(field=>!field))return;
   const international=definition.category==='international';
   let clubs=new Map((division?.clubs||[]).map(club=>[international?rules.clubKey(club):club.clubId,club]));
   const navigation=window.faCompetitionRoute;
   const devSeasons=(document.documentElement.dataset.faDevSeasons||"").split(",").filter(value=>/^[1-9]\d*$/.test(value));
   const availableSeasons=new Set(["1",...devSeasons]);
-  const picker=document.getElementById("app-fixtures-picker");
-  const number=document.getElementById("app-fixtures-round-number");
+  const picker=byId("app-fixtures-picker");
+  const number=byId("app-fixtures-round-number");
   if(!navigation||!picker||!number)return;
+  if(mounted)return mounted.picker===picker?mounted.dispose:null;
+  const routeBase="/competitions/"+definition.id.toLowerCase();
+  const lifetime=typeof AbortController==="function"?new AbortController():null;
+  let disposed=false;
+  const active=()=>!disposed&&picker.isConnected!==false&&window.faCompetitionRoute===navigation&&(!window.location||window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"));
+  const cleanups=[];
+  function on(target,type,callback,options){
+    const guarded=event=>{if(active())callback(event);};
+    target.addEventListener(type,guarded,options);
+    cleanups.push(()=>target.removeEventListener?.(type,guarded,options));
+  }
+  function observe(callback,options){
+    const observer=new MutationObserver(()=>{if(active())callback();});
+    observer.observe(document.documentElement,options);cleanups.push(()=>observer.disconnect?.());
+  }
   let choices=[...picker.querySelectorAll("[data-fixture-round-choice]")];
   const displayChoices=d=>window.faCompetitionRulesView.fixturesDisplayChoices(d);
   const displayValue=value=>window.faCompetitionRulesView.fixturesDisplayValue(definition,value);
@@ -43,7 +62,7 @@
   };
   // Match navigation requires both finished UI hydration and a fully read
   // official collection. A pending request must not expose old verified IDs.
-  const matchLinksReady=()=>document.documentElement.dataset.faStandingsLoading!=='true'&&pendingKey===null;
+  const matchLinksReady=()=>active()&&document.documentElement.dataset.faStandingsLoading!=='true'&&pendingKey===null;
   let menuHasPostseason=false;
   // The same official list powers Fixtures, Postseason and Standings forms.
   // A reference must belong to this exact selected season and world revision.
@@ -69,9 +88,9 @@
     // Never accept an invented numeric ID: it must occur in the committed list.
     return typeof game.matchId==='string'&&publishedIds.has(game.matchId)?game.matchId:null;
   }
-  window.faCompetitionMatchLinks=Object.freeze({forFixture:officialMatchId});
+  const matchLinks=window.faCompetitionMatchLinks=Object.freeze({forFixture:officialMatchId});
   function notifyPublishedMatchLinks(){
-    if(typeof window.dispatchEvent==='function'&&typeof Event==='function')
+    if(active()&&typeof window.dispatchEvent==='function'&&typeof Event==='function')
       window.dispatchEvent(new Event('fa:published-match-links-change'));
   }
   // Preserve each club crest host (and its loaded image) when the matchday changes.
@@ -80,9 +99,9 @@
   // DOM-only unit stubs have no layout primitives and keep their original path.
   const fixtureScrollBoundary=document.querySelector('.fa-shell-content-scroll');
   const roundMenu=window.faBindCompetitionMenu(fields.round,picker,choices,value=>select(value),
-    document.querySelector(".app-fixtures-select"),{
+    pageRoot.querySelector(".app-fixtures-select"),{
       fitViewport:Boolean(fixtureScrollBoundary&&typeof picker.getBoundingClientRect==='function'),
-      boundary:fixtureScrollBoundary
+      boundary:fixtureScrollBoundary,signal:lifetime?.signal
     });
   const element=(tag,cls="",text="")=>{
     const item=document.createElement(tag);item.className=cls;item.textContent=text;return item;
@@ -342,6 +361,7 @@
     return item;
   }
   function render(){
+    if(!active())return;
     const supplied=window.faCompetitionContext?.seasonData;
     const authoritative=supplied?.provenance?.kind==='authoritative'&&String(supplied.season)===navigation.get().season;
     const available=rounds!==null&&(authoritative||availableSeasons.has(navigation.get().season)||
@@ -368,7 +388,10 @@
     fields.toolbar.hidden=!unresolved&&!hasSchedule;
     fields.current.hidden=!available||currentMatchday===null||selected===currentMatchday;
     fields.round.value=String(selected);fields.round.disabled=!hasSchedule||unresolved;
-    const label=document.getElementById('app-fixtures-round-label');
+    // The shortcut uses the same select() gate as arrows/round picker.
+    // Never present an actionable button while that gate rejects selection.
+    fields.current.disabled=fields.round.disabled||fields.current.hidden;
+    const label=byId('app-fixtures-round-label');
     if(label)label.hidden=isPostseason;
     const selectedLabel=isPostseason?element('span','',window.faCompetitionRulesView?.fixturesChoiceLabel?.(definition,selectedChoice,document.documentElement.lang)||selectedChoice.labelKey):element('span','',String(selected));
     if(isPostseason)selectedLabel.dataset.competitionFixtureChoice=String(selectedChoice.value);
@@ -472,7 +495,7 @@
     const absent=matching&&data.fixtures===null&&!hasSchedule;
     const emptyRound=available&&((international&&!next.some(item=>item.dataset.fixtureMatch))||
       (!international&&!isPostseason&&matches.length===0));
-    const panel=document.getElementById('competition-panel-fixtures');
+    const panel=byId('competition-panel-fixtures');
     const confirmedEmpty=Boolean(absent||emptyRound||(!available&&!unresolved));
     if(panel){
       panel.dataset.faContentState=confirmedEmpty?'empty':available?'available':'unknown';
@@ -483,13 +506,15 @@
     window.faAppRenderLanguage?.();
   }
   function select(value){
+    if(!active())return;
     if(fields.round.disabled)return;
     const round=/^[1-9]\d*$/.test(String(value))?Number(value):value;
     if(validChoice(round)){
       navigation.set({matchday:displayValue(round)});
     }
   }
-  navigation.subscribe(route=>{
+  const unsubscribeRoute=navigation.subscribe(route=>{
+    if(!active())return;
     selected=route.matchday;
     if(route.view==="fixtures"&&rounds!==null){
       navigation.defaultMatchday(currentMatchday??1);
@@ -498,6 +523,7 @@
     roundMenu.close();render();
     if(['standings','fixtures','postseason'].includes(route.view))void readPublishedFixtures();
   });
+  if(typeof unsubscribeRoute==="function")cleanups.push(unsubscribeRoute);
   // Knockout bracket scores represent *different matches* for each leg.
   // Use the already-verified public competition collection, not club IDs or
   // inferred pairings. Both single- and two-leg ties expose only score-box
@@ -510,7 +536,8 @@
     it:['Apri partita','Andata','Ritorno','Partita unica']
   };
   function syncKnockoutLinks(){
-    const root=document.getElementById('app-postseason-bracket');
+    if(!active())return;
+    const root=byId('app-postseason-bracket');
     if(!root?.querySelectorAll)return;
     const source=window.faWorldState?.get?.(),world=source?.world,route=navigation.get();
     const liveKey=publishedWorldKey(route.season,source);
@@ -570,13 +597,13 @@
   // The bracket is recreated when season rules change. Defer sync until the
   // last synchronous context listener has completed its DOM commit.
   const bracketAfterContext=()=>void Promise.resolve().then(syncKnockoutLinks);
-  window.addEventListener('fa:competition-context-change',bracketAfterContext);
-  window.addEventListener('fa:source-change',bracketAfterContext);
-  window.addEventListener('fa:published-match-links-change',syncKnockoutLinks);
-  window.addEventListener('fa:competition-route-change',bracketAfterContext);
+  on(window,'fa:competition-context-change',bracketAfterContext);
+  on(window,'fa:source-change',bracketAfterContext);
+  on(window,'fa:published-match-links-change',syncKnockoutLinks);
+  on(window,'fa:competition-route-change',bracketAfterContext);
   // Locale changes do not replace the bracket itself; update the link's
   // accessible leg label in place without fetching the match list again.
-  new MutationObserver(syncKnockoutLinks).observe(document.documentElement,{
+  observe(syncKnockoutLinks,{
     attributes:true,attributeFilter:['lang','data-fa-standings-loading']
   });
   // Keep the score as the native focusable anchor, but let a primary click
@@ -587,17 +614,17 @@
   // displacement (not a scroll-generated pointermove at the same coordinates)
   // restores hover. Keyboard focus highlighting is independent.
   let hoverPointerX=null,hoverPointerY=null;
-  window.addEventListener('scroll',()=>{
+  on(window,'scroll',()=>{
     document.documentElement.dataset.faFixtureHoverSuspended='true';
   },{capture:true,passive:true});
-  window.addEventListener('pointermove',event=>{
+  on(window,'pointermove',event=>{
     if(event.pointerType!=='mouse'||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
     if(hoverPointerX!==null&&
        (Math.abs(event.clientX-hoverPointerX)>1||Math.abs(event.clientY-hoverPointerY)>1))
       delete document.documentElement.dataset.faFixtureHoverSuspended;
     hoverPointerX=event.clientX;hoverPointerY=event.clientY;
   },{capture:true,passive:true});
-  fields.list.addEventListener('click',event=>{
+  on(fields.list,'click',event=>{
     if(!matchLinksReady()||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||
        event.shiftKey||event.altKey)return;
     const target=event.target;
@@ -605,12 +632,13 @@
     const card=target.closest('.app-fixture-match.is-match-link');
     card?.querySelector('.app-fixture-score-link')?.click();
   });
-  fields.current.addEventListener("click",()=>{if(!fields.current.hidden){select(currentMatchday);fields.round.focus()}});
-  fields.previous.addEventListener("click",()=>{if(!fields.previous.disabled)select(configured[configured.findIndex(c=>c.value===selected)-1].value)});
-  fields.next.addEventListener("click",()=>{if(!fields.next.disabled)select(configured[configured.findIndex(c=>c.value===selected)+1].value)});
+  on(fields.current,"click",()=>{if(!fields.current.hidden&&!fields.current.disabled){select(currentMatchday);fields.round.focus()}});
+  on(fields.previous,"click",()=>{if(!fields.previous.disabled)select(configured[configured.findIndex(c=>c.value===selected)-1].value)});
+  on(fields.next,"click",()=>{if(!fields.next.disabled)select(configured[configured.findIndex(c=>c.value===selected)+1].value)});
   // Validate before returning a commit function; rejected input leaves the view intact.
-  window.faFixtures={
+  const api=window.faFixtures={
     prepare(fixtures,{currentMatchday:current=null,postseason:games=[],definition:applicable=window.faCompetitionContext?.definition,participants=null}={}){
+      if(!active())return ()=>{};
       updateDefinition(applicable);
       // Future domestic seasons can promote clubs outside the inaugural 16.
       // Validate against the selected season's supplied membership, not the
@@ -630,17 +658,20 @@
       }finally{clubs=previousClubs;}
       // The stage is selectable before participating clubs are known.
       return ()=>{
+        if(!active())return;
         clubs=nextClubs;rounds=next;postseason=post;currentMatchday=next&&current!==null?displayValue(current):null;selected=navigation.get().matchday;
         navigation.defaultMatchday(currentMatchday??1);
         render();
       };
     },
     snapshot(){const previous=rounds,current=currentMatchday,post=postseason,previousClubs=clubs;return ()=>{
+      if(!active())return;
       clubs=previousClubs;rounds=previous;postseason=post;currentMatchday=current;selected=navigation.get().matchday;render()};}
   };
-  new MutationObserver(render).observe(document.documentElement,
+  observe(render,
     {attributes:true,attributeFilter:["lang","data-fa-standings-loading"]});
   function contextChanged(){
+    if(!active())return;
     updateDefinition(window.faCompetitionContext?.definition);
     const context=window.faCompetitionContext,data=context?.seasonData;
     if(!international&&data&&data.provenance?.kind!=='authoritative')return; // The protected domestic adapter commits transactionally through prepare().
@@ -726,6 +757,7 @@
 
   /** Read only the officially committed draw, even before worldwide publication. */
   async function readPublishedFixtures(){
+    if(!active())return;
     const context=window.faCompetitionContext,source=window.faWorldState?.get?.();
     const route=navigation.get(),season=Number(route.season);
     if(!['standings','fixtures','postseason'].includes(route.view)||source?.source!=='authoritative'||source?.worldStatus!=='ready'||!source.world||
@@ -733,6 +765,7 @@
        season>source.world.seasonNumber)return;
     const key=publishedWorldKey(season,source);
     if(key===publishedKey||key===pendingKey)return;
+    if(pendingKey!==null){fetchSequence++;pendingKey=null;publishedAbort?.abort();publishedAbort=null;}
     const cacheKey=[source.sourceRevision,key].join(':');
     const cached=publishedCache.get(cacheKey);
     if(cached){
@@ -771,12 +804,14 @@
     try{
       const response=await fetch('/api/matches/seasons/'+season+'/competitions/'+definition.id,
        {credentials:'omit',cache:'no-store',redirect:'error',signal:requestController?.signal});
+      if(!active()||seq!==fetchSequence)return;
       if(response.status===404){
         if(seq===fetchSequence){publishedKey=key;rememberPublished(cacheKey,{missing:true});}
         return;
       }
       if(!response.ok)throw Error('Published fixtures unavailable');
       const data=await response.json(),count=international?72:240;
+      if(!active()||seq!==fetchSequence)return;
       if(data?.schemaVersion!==1||data.providerId!=='authoritative-world'||data.status!=='published'||
          data.season!==season||data.competitionId!==definition.id||
          data.provenance?.kind!=='authoritative'||!Array.isArray(data.fixtures))throw Error('Invalid public fixtures');
@@ -829,7 +864,7 @@
       // The catalogue read can outlive an admin advance, source toggle, or
       // route change. Fence the commit AFTER every awaited dependency.
       const latest=window.faWorldState?.get?.();
-      if(seq!==fetchSequence||latest?.source!=='authoritative'||latest.worldStatus!=='ready'||
+      if(!active()||seq!==fetchSequence||latest?.source!=='authoritative'||latest.worldStatus!=='ready'||
          key!==publishedWorldKey(season,latest)||
          navigation.get().season!==String(season)||
          window.faCompetitionContext?.selectedSeason!==season)return;
@@ -851,8 +886,8 @@
       notifyPublishedMatchLinks();
       syncKnockoutLinks();
     }catch{
-      if(seq===fetchSequence){publishedSeason=null;publishedKey=null;publishedIds.clear();publishedLookup=null;notifyPublishedMatchLinks();syncKnockoutLinks();}
-    }finally{if(seq===fetchSequence&&pendingKey===key){
+      if(active()&&seq===fetchSequence){publishedSeason=null;publishedKey=null;publishedIds.clear();publishedLookup=null;notifyPublishedMatchLinks();syncKnockoutLinks();}
+    }finally{if(active()&&seq===fetchSequence&&pendingKey===key){
       pendingKey=null;publishedAbort=null;render();syncKnockoutLinks();
       // In the combined #656/#659 source, resolve Standings native links
       // only after pendingKey is cleared; otherwise W/D/L stays inert.
@@ -863,11 +898,12 @@
   // The world can become ready AFTER Fixtures mounted. Source-change is not
   // emitted on every initial /api/world completion, so subscribe directly.
   // The published-key fence prevents duplicate requests on repeated updates.
-  window.faWorldState?.subscribe?.(snapshot=>{
+  const unsubscribeWorld=window.faWorldState?.subscribe?.(snapshot=>{
+    if(!active())return;
     if(snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||!snapshot.world){
       if(publishedKey!==null||pendingKey!==null||publishedLookup!==null){
         publishedSeason=null;publishedKey=null;pendingKey=null;
-        publishedLookup=null;publishedIds.clear();fetchSequence++;notifyPublishedMatchLinks();syncKnockoutLinks();
+        publishedLookup=null;publishedIds.clear();fetchSequence++;publishedAbort?.abort();publishedAbort=null;notifyPublishedMatchLinks();syncKnockoutLinks();
       }
       render();
       return;
@@ -876,39 +912,52 @@
     const activeKey=publishedWorldKey(navigation.get().season,snapshot);
     if(publishedKey!==null&&publishedKey!==activeKey){
       publishedSeason=null;publishedKey=null;publishedLookup=null;
-      publishedIds.clear();fetchSequence++;
+      publishedIds.clear();fetchSequence++;pendingKey=null;publishedAbort?.abort();publishedAbort=null;
       notifyPublishedMatchLinks();
     }
     syncKnockoutLinks();
     if(['standings','fixtures','postseason'].includes(navigation.get().view))void readPublishedFixtures();
   });
+  if(typeof unsubscribeWorld==="function")cleanups.push(unsubscribeWorld);
   // Safari may keep this document alive in its Back/Forward cache while a
   // published-match fetch is suspended. Retire only the unfinished request;
   // already verified same-world IDs remain cached, with no extra list read.
-  window.addEventListener('pagehide',()=>{
+  on(window,'pagehide',()=>{
     if(pendingKey!==null){
       fetchSequence++;pendingKey=null;publishedAbort?.abort();publishedAbort=null;
     }
   });
-  window.addEventListener('pageshow',event=>{
+  on(window,'pageshow',event=>{
     if(!event.persisted)return;
     delete document.documentElement.dataset.faFixtureHoverSuspended;
     render();syncKnockoutLinks();notifyPublishedMatchLinks();
     void readPublishedFixtures();
   });
-  window.addEventListener('fa:competition-context-change',contextChanged);
-  window.addEventListener('fa:source-change',()=>{
+  on(window,'fa:competition-context-change',contextChanged);
+  on(window,'fa:source-change',()=>{
     publishedCache.clear();
     publishedSeason=null;publishedIds.clear();publishedLookup=null;publishedKey=null;pendingKey=null;
-    fetchSequence++;notifyPublishedMatchLinks();syncKnockoutLinks();
+    fetchSequence++;publishedAbort?.abort();publishedAbort=null;notifyPublishedMatchLinks();syncKnockoutLinks();
     if(window.faCompetitionContext?.seasonData?.provenance?.kind!=='dev')void readPublishedFixtures();
   });
-  window.addEventListener('fa:world-clock-snapshot',event=>{
+  on(window,'fa:world-clock-snapshot',event=>{
     if(!international||window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative')return;
     const calendar=window.faWorldCalendarModel?.projectCompetition(window.faCompetitionContext.selectedSeason,definition.id);
     currentMatchday=calendar?displayValue(rules.currentFixtureChoice(definition,calendar,event.detail)):null;render();
   });
-  contextChanged();
-  render();
-  syncKnockoutLinks();
+  function dispose(){
+    if(disposed)return;
+    disposed=true;fetchSequence++;pendingKey=null;publishedAbort?.abort();publishedAbort=null;
+    lifetime?.abort();roundMenu.close();while(cleanups.length)cleanups.pop()();
+    publishedCache.clear();publishedIds.clear();publishedLookup=null;crestHosts.clear();
+    if(window.faFixtures===api){delete window.faFixtures;delete document.documentElement.dataset.faFixtureHoverSuspended;}
+    if(window.faCompetitionMatchLinks===matchLinks)delete window.faCompetitionMatchLinks;
+    if(mounted?.dispose===dispose)mounted=null;
+  }
+  mounted={picker,dispose};
+  try{contextChanged();render();syncKnockoutLinks();}catch(error){dispose();throw error;}
+  return dispose;
+  }
+  window.faMountCompetitionFixtures=mountCompetitionFixtures;
+  mountCompetitionFixtures();
 })();

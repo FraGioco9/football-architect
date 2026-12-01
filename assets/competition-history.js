@@ -1,7 +1,13 @@
 // History record scope is shared by the public empty state and the DEV preview.
 (() => {
- const panel=document.getElementById("competition-panel-history");if(!panel?.querySelectorAll)return;
+ if(window.faMountCompetitionHistoryScope)return;
+ const scopes=new WeakMap();
+ function mountScope(panel){
+ if(!panel?.querySelectorAll)return null;
+ if(scopes.has(panel))return scopes.get(panel);
+ let disposed=false;
  const sync=()=>{
+  if(disposed)return;
   const scope=panel.dataset.historyRecordScope==="all-time"?"all-time":"season";
   panel.dataset.historyRecordScope=scope;
   for(const button of panel.querySelectorAll('[data-history-record-scope]'))button.setAttribute("aria-pressed",String(button.dataset.historyRecordScope===scope));
@@ -30,23 +36,40 @@
    }
   }
  };
- panel.addEventListener("click",event=>{
+ const click=event=>{
+  if(disposed)return;
   const button=event.target.closest('[data-history-record-scope]');if(!button||!panel.contains(button))return;
   const scroller=panel.closest?.(".fa-shell-content-scroll"),top=scroller?.scrollTop,left=scroller?.scrollLeft;
   // Use the selected scope's natural grid height: Player records must directly
   // follow Team records instead of inheriting the taller scope's empty space.
   panel.dataset.historyRecordScope=button.dataset.historyRecordScope;sync();
   if(scroller){scroller.scrollTop=top;scroller.scrollLeft=left;}
- });
- window.faSyncHistoryRecords=sync;sync();
+ };
+ panel.addEventListener("click",click);
+ const dispose=()=>{
+  if(disposed)return;disposed=true;panel.removeEventListener?.("click",click);
+  if(window.faSyncHistoryRecords===sync)delete window.faSyncHistoryRecords;
+  scopes.delete(panel);
+ };
+ scopes.set(panel,dispose);window.faSyncHistoryRecords=sync;sync();return dispose;
+ }
+ window.faMountCompetitionHistoryScope=mountScope;
+ mountScope(document.getElementById("competition-panel-history"));
 })();
 
 
 /* HISTORY-UI-11 player record contract: no fictional or incomplete data. */
 (() => {
   "use strict";
-  const panel=document.getElementById("competition-panel-history");
-  if(!panel&&!document.getElementById("club-page"))return;
+  if(window.faMountClubHistoryUi)return;
+  const clubScopes=new WeakMap(),competitionScopes=new WeakMap();
+  function mount(panel,clubHost=null){
+  if(!panel&&!clubHost)return null;
+  if(clubHost&&clubScopes.has(clubHost))return clubScopes.get(clubHost);
+  if(panel&&competitionScopes.has(panel))return competitionScopes.get(panel);
+  const scopeDispose=panel?window.faMountCompetitionHistoryScope(panel):null;
+  let disposed=false;
+  const clubDialogs=new Map();
   const competitionId=window.faCompetitionContext?.definition.id||document.querySelector('meta[name="fa-competition"]')?.content;
   const fields={
     seasonGoals:["goals",true],seasonAssists:["assists",true],
@@ -211,6 +234,7 @@
     return responsivePlayerName(link);
   }
   function render(){
+    if(disposed||!panel)return;
     const context=window.faCompetitionContext;
     const clubs=context?.seasonData?.participants||(context?.definition?.category==='domestic'?window.faCompetitionDivision?.clubs:[])||[];
     const presentation=JSON.stringify([document.documentElement.lang,partial,results,clubs.map(c=>[c.countryId,c.clubId,c.primaryName]),[...archivedClubNames]]);
@@ -281,15 +305,16 @@
   const frames=[{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"translateY(0)"}];
   const closing=new WeakSet();
   function showDialog(node){
+    if(disposed)return;
     node.showModal();
     if(animated(node))node.animate(frames,{duration:160,easing:"ease-out"});
   }
   function closeDialog(node){
-    if(!node.open||closing.has(node))return;
+    if(disposed||!node.open||closing.has(node))return;
     if(!animated(node)){node.close();return;}
     closing.add(node);
     node.animate(frames,{direction:"reverse",duration:130,easing:"ease-in",fill:"backwards"}).finished
-      .catch(()=>{}).then(()=>{closing.delete(node);if(node.open)node.close();});
+      .catch(()=>{}).then(()=>{closing.delete(node);if(!disposed&&node.open)node.close();});
   }
   function dialogHeader(title){
     const header=element("div","app-history-player-dialog-header");
@@ -304,7 +329,7 @@
   // Shared modal for verified club ties in both DEV previews and normal History.
   // Keep formatting, focus, modal animations and scroll handling identical.
   function openClubDialog({title,value,entries,trigger,identity,seasonLink}){
-    if(!Array.isArray(entries)||!entries.length)return;
+    if(disposed||!Array.isArray(entries)||!entries.length)return;
     const grouped=new Map();
     for(const {club,season} of entries){
       if(!club)continue;
@@ -353,26 +378,31 @@
     close.addEventListener("click",dismiss);
     node.addEventListener("cancel",event=>{event.preventDefault();dismiss();});
     node.addEventListener("click",event=>{if(event.target===node)dismiss();});
-    node.addEventListener("close",()=>{
+    const release=()=>{
+      if(!clubDialogs.has(node))return;
+      clubDialogs.delete(node);
       if(scroll)scroll.style.overflow=previousOverflow;
-      node.remove();trigger?.focus?.({preventScroll:true});
-    },{once:true});
+      node.remove();if(!disposed)trigger?.focus?.({preventScroll:true});
+    };
+    clubDialogs.set(node,release);
+    node.addEventListener("close",release,{once:true});
     document.body.append(node);
     window.faAppRenderLanguage?.();
     if(scroll)scroll.style.overflow="hidden";
     showDialog(node);close.focus({preventScroll:true});
   }
-  window.faHistoryDialog={show:showDialog,close:closeDialog,header:dialogHeader,openClubs:openClubDialog};
+  const dialogApi={show:showDialog,close:closeDialog,header:dialogHeader,openClubs:openClubDialog};
+  window.faHistoryDialog=dialogApi;
   function close(){if(dialog)closeDialog(dialog);}
   function openPlayers(record,source,{showClub=true,seasonHref=null}={}){
-    if(!record?.holders?.length)return;
+    if(disposed||!record?.holders?.length)return;
     if(!dialog){
       dialog=element("dialog","app-history-player-dialog");
       dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
       dialog.addEventListener("click",event=>{if(event.target===dialog)close();});
       dialog.addEventListener("close",()=>{
         if(lockedScroll){lockedScroll.style.overflow=oldOverflow;lockedScroll=null;}
-        returnFocus?.focus({preventScroll:true});returnFocus=null;
+        if(!disposed)returnFocus?.focus({preventScroll:true});returnFocus=null;
       });
       document.body.append(dialog);
     }
@@ -424,19 +454,45 @@
     if(lockedScroll){oldOverflow=lockedScroll.style.overflow;lockedScroll.style.overflow="hidden";}
     showDialog(dialog);exit.focus({preventScroll:true});
   }
-  window.faHistoryPlayerUI={portrait,openPlayers,responsivePlayerName};
-  if(!panel)return;
-  panel.addEventListener("click",event=>{
+  const playerApi={portrait,openPlayers,responsivePlayerName};
+  window.faHistoryPlayerUI=playerApi;
+  let syncRecords=null,recordsApi=null,recordClick=null;
+  const dispose=()=>{
+      if(disposed)return;
+      disposed=true;returnFocus=null;
+      if(lockedScroll){lockedScroll.style.overflow=oldOverflow;lockedScroll=null;}
+      if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null;}
+      for(const [node,release] of [...clubDialogs].reverse()){
+        if(node.open)node.close();release();
+      }
+      if(window.faHistoryDialog===dialogApi)delete window.faHistoryDialog;
+      if(window.faHistoryPlayerUI===playerApi)delete window.faHistoryPlayerUI;
+      if(panel){
+        panel.removeEventListener?.("click",recordClick);
+        if(window.faSyncHistoryRecords===syncRecords)delete window.faSyncHistoryRecords;
+        if(window.faHistoryPlayerRecords===recordsApi)delete window.faHistoryPlayerRecords;
+        scopeDispose?.();competitionScopes.delete(panel);
+        archivedClubNames.clear();results=null;previousCards=null;previousPresentation=null;
+      }else clubScopes.delete(clubHost);
+    };
+  if(!panel){
+    clubScopes.set(clubHost,dispose);
+    return dispose;
+  }
+  recordClick=event=>{
+    if(disposed)return;
     const trigger=event.target.closest("[data-history-detail]");
     if(trigger&&panel.contains(trigger))openPlayers(results?.[trigger.dataset.historyDetail],trigger);
-  });
+  };
+  panel.addEventListener("click",recordClick);
   const previous=window.faSyncHistoryRecords;
-  window.faSyncHistoryRecords=()=>{previous?.();render();};
-  window.faHistoryPlayerRecords=Object.freeze({
+  syncRecords=window.faSyncHistoryRecords=()=>{if(!disposed){previous?.();render();}};
+  recordsApi=window.faHistoryPlayerRecords=Object.freeze({
     // The caller must supply approved, complete canonical player statistics.
     // The existing DEV fixture generator contains no player-level statistics.
-    applyCanonicalHistory(payload){const checked=compute(payload);archivedClubNames.clear();results=checked;render();},
+    applyCanonicalHistory(payload){if(disposed)return;const checked=compute(payload);archivedClubNames.clear();results=checked;render();},
     applyRecordSeasons(seasons){
+      if(disposed)return;
       indexHistoricalClubs(seasons);
       results={};
       partial=seasons.some(s=>s.playerCoverage===false||!Array.isArray(s.players));
@@ -471,7 +527,16 @@
       }
       render();
     },
-    clear(){archivedClubNames.clear();partial=false;results=null;render();}
+    clear(){if(disposed)return;archivedClubNames.clear();partial=false;results=null;render();}
   });
-  render();
+  competitionScopes.set(panel,dispose);render();return dispose;
+  }
+  window.faMountCompetitionHistoryUi=panel=>panel&&panel.id==="competition-panel-history"?mount(panel):null;
+  window.faMountClubHistoryUi=host=>host&&host.id==='club-page'?mount(null,host):null;
+  const panel=document.getElementById("competition-panel-history");
+  if(panel)mount(panel);
+  else{
+    const host=document.getElementById("club-page");
+    if(host)window.faMountClubHistoryUi(host);
+  }
 })();
