@@ -45,7 +45,7 @@ test('Admin removes Details and retains inline protected reset with a next-day p
 
 
 test('Admin directory and child pages have isolated, protected markup',async()=>{
- for(const id of ['admin','admin/calendar','admin/players','admin/contracts','admin/licenses','admin/rewards','admin/economy','admin/reset','admin/monitoring','admin/matches']){
+ for(const id of ['admin','admin/calendar','admin/players','admin/contracts','admin/licenses','admin/rewards','admin/economy','admin/reset','admin/monitoring','admin/matches','admin/audit']){
   const path='/'+id,file=id+'/index.html';
   assert.equal(parseRoute(path)?.canonical,path);
   assert.equal(buildRoute({kind:'page',id}),path);
@@ -53,16 +53,16 @@ test('Admin directory and child pages have isolated, protected markup',async()=>
   assert.ok(isAllowlistedPublicPath(file),file);
   assert.ok(planPublicFiles().includes(file));
   const initial=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-  if(id==='admin/contracts'||id==='admin/rewards'||id==='admin/economy'||id==='admin/reset'||id==='admin/monitoring'||id==='admin/matches'){
+  if(id==='admin/contracts'||id==='admin/rewards'||id==='admin/economy'||id==='admin/reset'||id==='admin/monitoring'||id==='admin/matches'||id==='admin/audit'){
    assert.match(initial,/<section\b[^>]*id="app-admin"[^>]*data-admin-access="pending"/);
    assert.doesNotMatch(initial,/<section\b[^>]*id="app-admin"[^>]*\bhidden/);
   }else assert.match(initial,/<section\b[^>]*id="app-admin"[^>]*\bhidden/);
  }
  const home=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');
  assert.match(home,/data-admin-directory/);
- assert.equal((home.match(/class="app-panel admin-directory-card"/g)||[]).length,9,'Nine separate Admin boxes');
- assert.equal((home.match(/<p data-(?:admin-directory-copy|inspection-copy|monitoring-copy|admin-matches-copy|app-i18n)="[^"]+Description">[^<]+<\/p>/g)||[]).length,9,'Each directory card retains its localized description');
- assert.equal((home.match(/class="app-link app-link-primary"/g)||[]).length,9,'Each Admin box has a clear navigation button');
+ assert.equal((home.match(/class="app-panel admin-directory-card"/g)||[]).length,10,'Ten separate Admin boxes');
+ assert.equal((home.match(/<p data-(?:admin-directory-copy|inspection-copy|monitoring-copy|admin-matches-copy|app-i18n|audit-copy)="(?:[^"]+Description|description)">[^<]+<\/p>/g)||[]).length,10,'Each directory card retains its localized description');
+ assert.equal((home.match(/class="app-link app-link-primary"/g)||[]).length,10,'Each Admin box has a clear navigation button');
  assert.match(home,/href="\/admin\/calendar"/);
  assert.match(home,/href="\/admin\/players"/);
  assert.match(home,/href="\/admin\/contracts"/);
@@ -289,6 +289,41 @@ test('Admin Matches uses the canonical protected shell, fixed skeleton and read-
  assert.match(page,/data-matches-refresh/);assert.match(page,/data-matches-prev/);assert.match(page,/data-matches-next/);
  assert.doesNotMatch(page,/data-admin-contracts|data-matches-(?:simulate|retry|delete|edit)/);
  const home=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');assert.match(home,/data-admin-panel="matches" hidden/);
+});
+
+test('Audit uses generated protected skeleton, refresh and localized read-only controls',async()=>{
+ const {renderAdminAudit}=await import('../tools/render-admin-audit.mjs');
+ const page=readFileSync(new URL('../admin/audit/index.html',import.meta.url),'utf8');
+ assert.ok(page.includes(renderAdminAudit()));assert.match(page,/data-audit-refresh/);assert.match(page,/aria-sort="descending"/);
+ assert.equal((renderAdminAudit().match(/inspection-skeleton/g)||[]).length,10);
+ assert.doesNotMatch(renderAdminAudit(),/data-admin-reset-confirm|data-inspection-preview/);
+ assert.ok(planPublicFiles().includes('assets/admin-audit.js'));assert.ok(planPublicFiles().includes('assets/admin-audit.css'));
+});
+
+test('Audit reuses Admin dropdowns and non-activating captions',async()=>{
+ const {renderAdminAudit}=await import('../tools/render-admin-audit.mjs');const html=renderAdminAudit();
+ assert.equal((html.match(/class="admin-licenses-caption"/g)||[]).length,5);
+ assert.equal((html.match(/aria-labelledby="audit-[a-z]+-caption"/g)||[]).length,5);
+ assert.doesNotMatch(html,/<label\b/);assert.match(html,/app-players-table-scroll inspection-table audit-table/);
+ const page=readFileSync(new URL('../admin/audit/index.html',import.meta.url),'utf8');assert.match(page,/assets\/admin-licenses\.js/);assert.match(page,/assets\/admin-licenses\.css/);
+ const css=readFileSync(new URL('../assets/admin-audit.css',import.meta.url),'utf8');assert.match(css,/admin-licenses-caption\{[^}]*pointer-events:none/);
+});
+
+test('Audit has ten reserved rows, standard Players pagination and no redundant status copy',async()=>{
+ const {renderAdminAudit}=await import('../tools/render-admin-audit.mjs');const html=renderAdminAudit();
+ assert.match(html,/<nav class="app-players-pagination"/);assert.match(html,/data-audit-page aria-live="polite"><span class="app-skeleton-bar"/);
+ assert.equal((html.match(/inspection-skeleton/g)||[]).length,10);assert.doesNotMatch(html,/audit-note|inspection-summary-label/);assert.match(html,/data-audit-page-size="10"/);assert.equal((html.match(/audit-skeleton-time/g)||[]).length,10);
+ const js=readFileSync(new URL('../assets/admin-audit.js',import.meta.url),'utf8');assert.doesNotMatch(js,/cell\.title=|button\.title=/);
+});
+
+test('Audit reserves both dropdown chevrons in generated HTML and provides a read-only filter reset',async()=>{
+ const {renderAdminAudit}=await import('../tools/render-admin-audit.mjs');const html=renderAdminAudit();
+ assert.equal((html.match(/data-audit-dropdown-placeholder/g)||[]).length,2);
+ assert.equal((html.match(/class="language-chevron"/g)||[]).length,2);
+ assert.match(html,/type="button" data-audit-reset data-audit-copy="resetFilters" disabled/);
+ assert.equal((html.match(/<select[^>]+ hidden tabindex="-1" aria-hidden="true" disabled/g)||[]).length,2);
+ const css=readFileSync(new URL('../assets/admin-audit.css',import.meta.url),'utf8');
+ assert.ok(css.includes('.audit-table .audit-player-link{display:inline;'));
 });
 
 test('Admin Matches uses the FC request stamp and preserves legacy reload throttling without caching private data',()=>{

@@ -42,19 +42,23 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
  assert.ok(allowed.has('assets/club-public-read-cache.mjs'),'shared Club HTTP cache module must be published');
  let refuseCrests=false,holdDeferred=false,manifestMode='ok',mockEmptyRoster=false,mockReadyRoster=false,holdRosterResponse=false;const deferredResponses=[],blockedRosterResponses=[];
  let mockSortedRoster=false;
+ const sortedRosterRequests=[];
  const rosterRequests={info:0,stats:0};
  const server=createServer((req,res)=>{
   try{
    const path=new URL(req.url,'http://localhost').pathname;
-   if(mockSortedRoster&&['/api/clubs/IT-1/roster','/api/clubs/IT-1/roster/contracts'].includes(path)){
-    const contracts=path.endsWith('/contracts');
+   if(mockSortedRoster&&['/api/clubs/IT-1/roster','/api/clubs/IT-1/roster/contracts','/api/clubs/IT-1/roster/stats'].includes(path)){
+    sortedRosterRequests.push(req.url);
+    const contracts=path.endsWith('/contracts'),stats=path.endsWith('/stats');
+    const metrics=goals=>({appearances:1,starts:1,subAppearances:0,minutes:90,goals,assists:0,cleanSheets:null,yellowCards:0,redCards:0,ratedAppearances:1,averageRating:7,goalsAssistsPer90:goals});
     const players=[1001,1002,1003].map((id,i)=>({
      id,display_name:'Sorted Player '+id,nationality:'ITA',primary_position:'CM',secondary_positions:[],age:[19,31,24][i],
      ...(contracts?{contract:{expiresSeason:2,currentSeasonalSalaryArc:[300000,100000,200000][i],representation:{kind:'ai',username:null}}}:
+      stats?{stats:metrics([5,3,2][i]),competitionStats:{'IT-1':metrics([1,3,2][i]),'int-1':metrics([4,0,0][i])}}:
       {height_cm:180,preferred_foot:'right',attributes:{passing:[21,42,63][i],vision:[13,26,39][i]}})
     }));
     res.writeHead(200,{'Content-Type':'application/json'});
-    res.end(JSON.stringify({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:3,players}));return;
+    res.end(JSON.stringify({arcDenomination:'arc-denomination-v2',clubKey:'IT-1',count:3,players,...(stats?{season:Number(new URL(req.url,'http://localhost').searchParams.get('season')||1),competitions:['IT-1','int-1']}:{})}));return;
    }
    if(path==='/api/clubs/IT-1/roster')rosterRequests.info++;
    if(path==='/api/clubs/IT-1/roster/stats'){
@@ -1327,6 +1331,55 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=contracts]')!==null");
      assert.deepEqual(await ids(),['/players/1001','/players/1003','/players/1002']);
      assert.equal(await run("document.querySelector('[data-club-roster-sort=currentSeasonalSalaryArc]').closest('th').getAttribute('aria-sort')"),'descending');
+     // #906: refresh a real hidden-sort URL, reconstruct ranks from the
+     // existing Contracts projection, and retain destination values.
+     await run("document.querySelector('[data-club-roster-view=attributes]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes]')!==null");
+     await cmd('Page.reload',{ignoreCache:true});
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='21'");
+     assert.deepEqual(await ids(),['/players/1001','/players/1003','/players/1002']);
+     assert.equal(await run("new URLSearchParams(location.search).get('sort')"),'currentSeasonalSalaryArc');
+     assert.equal(await run("document.querySelectorAll('.club-roster th[aria-sort=descending],.club-roster th[aria-sort=ascending]').length"),0);
+     // Exercise non-default, distinct row orders from Info and Stats as
+     // well as Contracts, including both directions and Attributes groups.
+     await visit('/clubs/it/1/roster?view=info');
+     await wait("document.querySelectorAll('.club-roster[aria-busy=false] .club-roster-player-link').length===3");
+     await run("document.querySelector('[data-club-roster-sort=age]').click()");
+     const ageDesc=['/players/1002','/players/1003','/players/1001'];
+     assert.deepEqual(await ids(),ageDesc);
+     await run("document.querySelector('[data-club-roster-view=attributes]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='42'");
+     assert.deepEqual(await ids(),ageDesc);
+     await run("document.querySelector('[data-club-roster-control=group] button').click();document.querySelector('[data-menu-value=mental]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false] tbody tr td:nth-child(4)')?.textContent==='26'");
+     assert.deepEqual(await ids(),ageDesc);
+     await run("document.querySelector('[data-club-roster-view=info]').click()");
+     await run("document.querySelector('[data-club-roster-sort=age]').click()");
+     const ageAsc=['/players/1001','/players/1003','/players/1002'];
+     assert.deepEqual(await ids(),ageAsc);
+     await run("document.querySelector('[data-club-roster-view=attributes]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='21'");
+     assert.deepEqual(await ids(),ageAsc);
+     const readStart=sortedRosterRequests.length;
+     await visit('/clubs/it/1/roster?view=info&season=1&sort=goals&order=desc&sortCompetition=domestic');
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=overview] tbody tr td:nth-child(4)')?.textContent==='31'");
+     const domesticIds=['/players/1002','/players/1003','/players/1001'];
+     assert.deepEqual(await ids(),domesticIds,'hidden Domestic goals order differs from All goals order');
+     assert.deepEqual(sortedRosterRequests.slice(readStart).sort(),['/api/clubs/IT-1/roster/stats?season=1','/api/clubs/IT-1/roster?denomination=arc2'].sort());
+     await run("document.querySelector('[data-club-roster-view=stats]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=stats] tbody tr td:nth-child(6)')?.textContent==='3'");
+     assert.deepEqual(await ids(),domesticIds);
+     assert.equal(await run("new URLSearchParams(location.search).get('competition')"),'domestic');
+     await run("history.back()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=overview] tbody tr td:nth-child(4)')?.textContent==='31'");
+     assert.deepEqual(await ids(),domesticIds);
+     await run("history.forward()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=stats] tbody tr td:nth-child(6)')?.textContent==='3'");
+     assert.deepEqual(await ids(),domesticIds);
+     await run("document.querySelector('[data-club-roster-view=attributes]').click()");
+     await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='42'");
+     assert.deepEqual(await ids(),domesticIds);
+     assert.equal(sortedRosterRequests.length,readStart+2,'source and destination reads are reused across history and Attributes');
     }finally{mockSortedRoster=false;}
     // Before ANY deferred scripts are delivered, clicking subviews must stay in the same document.
     for(const width of [390,1440]){
@@ -1350,6 +1403,28 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      }finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
      await wait("document.documentElement.dataset.clubReady==='true'&&document.querySelector('.club-roster-table')?.dataset.rosterGroup==='mental'");
     }
+    // #906: preserve a hidden sort through parser-time view and group changes,
+    // with no deferred scripts and no source projection values yet.
+    mockSortedRoster=true;
+    try{
+     for(const width of [390,1440]){
+      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
+      holdDeferred=true;
+      try{
+       await cmd('Page.navigate',{url:origin+'/clubs/it/1/roster?view=contracts&sort=currentSeasonalSalaryArc&order=desc'});
+       await wait("document.querySelector('.club-first-paint-roster:not([hidden]) [data-club-roster-view=attributes]')!==null&&!!window.faClubRosterPreboot");
+       const preboot=await run(`(()=>{const panel=document.querySelector('.club-first-paint-roster');
+        panel.querySelector('[data-club-roster-view=attributes]').click();
+        panel.querySelector('[data-club-roster-control=group] button').click();
+        panel.querySelector('[data-menu-value=mental]').click();
+        return {sort:new URLSearchParams(location.search).get('sort'),order:new URLSearchParams(location.search).get('order'),group:panel.querySelector('table').dataset.rosterGroup,active:panel.querySelector('[data-club-roster-view][aria-selected=true]').dataset.clubRosterView,sorted:panel.querySelectorAll('th[aria-sort=descending],th[aria-sort=ascending]').length};
+       })()`);
+       assert.deepEqual(preboot,{sort:'currentSeasonalSalaryArc',order:'desc',group:'mental',active:'attributes',sorted:0});
+      }finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
+      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=attributes] tbody tr td:nth-child(4)')?.textContent==='13'");
+      assert.deepEqual(await run("[...document.querySelectorAll('.club-roster-player-link')].map(a=>a.getAttribute('href'))"),['/players/1001','/players/1003','/players/1002']);
+     }
+    }finally{mockSortedRoster=false;}
     // Rapid subview changes must finish locally before the held roster API resolves.
     mockReadyRoster=false;
     for(const width of [390,1440]){

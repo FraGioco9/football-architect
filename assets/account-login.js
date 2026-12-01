@@ -38,6 +38,7 @@ form.addEventListener('submit',async e=>{
  try{
   const r=await fetch('/api/player/login',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:String(values.get('email')||''),password})});
   if(!r.ok){ui.feedback(message,r.status===401?t[5]:r.status===429?t[7]:t[6]);return;}
+  window.faInboxNavigation?.invalidate();
   try{
    for(const key of ['fc:admin:permissions:v1','fc:admin:nav-visible:v1','fc:player:anonymous:v1','fc:player:skip-login-session-probe:v1'])window.sessionStorage.removeItem(key);
    for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1','fa:player:account-entry:v1'])window.sessionStorage.removeItem(key);
