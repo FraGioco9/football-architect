@@ -86,7 +86,7 @@ def extend_purpose(sql):
                        ','.join("'" + p + "'" for p in PURPOSES) + '))')
 
 
-def candidate(db):
+def candidate(db, narrow=False):
     expected = {(PARENT, PARENT), *((name, PARENT) for name in CHILDREN)}
     if inbound(db) != expected:
         raise AssertionError('ledger FK graph changed; review before rebuilding')
@@ -96,6 +96,23 @@ def candidate(db):
     # migration is proposed; preserve original creation order for siblings.
     ordered = db.execute("""SELECT type,name,tbl_name,sql FROM sqlite_schema
         WHERE type IN ('view','trigger') AND sql IS NOT NULL ORDER BY rowid""").fetchall()
+    if narrow:
+        # Views depending on the rebuilt graph, then transitive consumers.
+        tokens = {name: PROBE['identifiers'](sql) for _, name, _, sql in ordered}
+        affected = set(GRAPH)
+        while True:
+            added = {name for kind, name, _, _ in ordered
+                     if kind == 'view' and tokens[name] & affected}
+            if added <= affected:
+                break
+            affected |= added
+        # All sibling triggers on an affected table retain creation order.
+        trigger_tables = {table for kind, name, table, _ in ordered
+                          if kind == 'trigger' and
+                          (table in GRAPH or tokens[name] & affected)}
+        ordered = [row for row in ordered if
+                   (row[0] == 'view' and row[1] in affected) or
+                   (row[0] == 'trigger' and row[2] in trigger_tables)]
     tables = {name: sql for kind, name, _, sql in definitions
               if kind == 'table' and name in GRAPH}
     if set(tables) != set(GRAPH):
@@ -195,12 +212,39 @@ class CoachLedgerGraphRehearsalTest(unittest.TestCase):
         finally:
             db.close()
 
+    def test_narrow_rebuild_matches_broad_and_preserves_trigger_order(self):
+        broad, narrow = prepare(), prepare()
+        try:
+            # Prepare once per isolated DB; world generations can differ,
+            # so compare each row snapshot to its own baseline.
+            before = PROBE['rows'](narrow)
+            before_broad = PROBE['rows'](broad)
+            def trigger_order(db):
+                groups = {}
+                for name, table in db.execute("SELECT name,tbl_name FROM sqlite_schema WHERE type='trigger' ORDER BY rowid"):
+                    groups.setdefault(table, []).append(name)
+                return groups
+            ordering = trigger_order(narrow)
+            full, scoped = candidate(broad), candidate(narrow, narrow=True)
+            self.assertLess(len(scoped), len(full))
+            apply_probe(broad, full)
+            apply_probe(narrow, scoped)
+            self.assertEqual(PROBE['rows'](broad), before_broad)
+            self.assertEqual(PROBE['rows'](narrow), before)
+            self.assertEqual(PROBE['schema'](narrow), PROBE['schema'](broad))
+            self.assertEqual(trigger_order(narrow), ordering)
+            self.assertEqual(inbound(narrow), inbound(broad))
+            PROBE['checked'](narrow)
+        finally:
+            broad.close()
+            narrow.close()
+
     def test_injected_failure_rolls_back_graph_and_history(self):
         db = prepare()
         try:
             before = (PROBE['schema'](db), PROBE['rows'](db))
             with self.assertRaisesRegex(RuntimeError, 'injected graph rollback'):
-                apply_probe(db, candidate(db), fail_after_drop=True)
+                apply_probe(db, candidate(db, narrow=True), fail_after_drop=True)
             self.assertEqual((PROBE['schema'](db), PROBE['rows'](db)), before)
             PROBE['checked'](db)
         finally:
