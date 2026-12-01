@@ -29,7 +29,7 @@ import {manifestDigest,reserveRetainedFirst} from '../../tools/world-bootstrap-7
 const MAX_BYTES=8*1024*1024;
 const invalid=()=>new ApiError(422,'dev_operator_invalid');
 const blocked=()=>new ApiError(409,'dev_operator_prerequisites');
-const requiredMigrations=['0042_opening_world_runs.sql','0043_reward_calendar_milestones.sql','0044_payroll_obligations.sql','0045_economic_genesis_guards.sql','0046_player_lifecycle_season_two.sql','0047_zero_inactive_opening_capital.sql'];
+const requiredMigrations=['0042_opening_world_runs.sql','0043_reward_calendar_milestones.sql','0044_payroll_obligations.sql','0045_economic_genesis_guards.sql','0046_player_lifecycle_season_two.sql','0047_zero_inactive_opening_capital.sql','0051_conductor_credits_columns.sql'];
 const requiredObjects=['opening_world_runs','opening_world_staging','economic_genesis_status','payroll_runs','payroll_claim_outstanding','player_contract_promotion_salary','player_lifecycle_season_two'];
 const readActions=['fit-preview','prepare','fund-preview','roster-check'] as const;
 const writeActions=['rebase','fund','populate','sign','publish','settle','reserve-next','refresh-values'] as const;
@@ -110,16 +110,16 @@ async function status(db:Database,session:AdminSession,now:number,source:string)
 async function fundingInput(data:Record<string,unknown>,world:WorldV1):Promise<GenesisPreparationInput>{
  const raw=jsonValue(data.fundingJson);
  if(!isObject(raw))throw invalid();
- exact(raw,['version','clubs','freeReserveArc','issuanceLimitArc','expectedRewardsByClub']);
+ exact(raw,['version','clubs','freeReserveBaseCc','issuanceLimitBaseCc','expectedRewardsByClub']);
  const snapshot=await loadApprovedSnapshot();
- const base={version:raw.version,clubs:raw.clubs,freeReserveArc:raw.freeReserveArc,issuanceLimitArc:raw.issuanceLimitArc} as GenesisPreparationInput;
+ const base={version:raw.version,clubs:raw.clubs,freeReserveBaseCc:raw.freeReserveBaseCc,issuanceLimitBaseCc:raw.issuanceLimitBaseCc} as GenesisPreparationInput;
  // The owner supplies amounts/forecast; the server supplies the canonical version and snapshot pins.
  const normalized=await normalizeOpeningForecast({schema:'opening-contract-forecast-v1',worldGeneration:world.generation,
   participantsHash:snapshot.participantsHash,rulesHash:snapshot.rulesHash,formulaVersion:MARKET_VALUE_CONFIG.version,
   expectedRewardsByClub:raw.expectedRewardsByClub as Record<string,number>},world.generation);
  if(!normalized)throw blocked();
  const plan=planEconomicGenesis(base);
- return {version:plan.version,clubs:plan.clubs,freeReserveArc:plan.freeReserveArc,issuanceLimitArc:plan.issuanceLimitArc,openingContracts:normalized};
+ return {version:plan.version,clubs:plan.clubs,freeReserveBaseCc:plan.freeReserveBaseCc,issuanceLimitBaseCc:plan.issuanceLimitBaseCc,openingContracts:normalized};
 }
 export async function executeDevOperator(request:Request,db:Database,session:AdminSession,now:number,source:string){
  if(new URL(request.url).search)throw invalid();
@@ -177,7 +177,7 @@ export async function executeDevOperator(request:Request,db:Database,session:Adm
    const p=prepared.manifest.plan;
    if(prepared.worldRevision!==world.revision||p.generation!==world.generation||p.season!==world.seasonNumber||p.day!==world.day)throw blocked();
    const report=await executeRewardSettlementBatch(db,session,prepared,now,true);
-   return {stage:'rewards',done:false,paidArc:report.paidArc,pending:report.missingKeys.length};
+   return {stage:'rewards',done:false,paidBaseCc:report.paidBaseCc,pending:report.missingKeys.length};
   }
   if(event.status!=='completed')throw blocked();
   // Both canonical payroll paths verify the same live Rewards proof and ledger.
@@ -185,7 +185,7 @@ export async function executeDevOperator(request:Request,db:Database,session:Adm
   const next=await settleNextPayrollBatch(db,session,now,world);
   if(next!==null)return {stage:'payroll',done:false};
   const report=await reconcilePayrollPayday(db,session,now);
-  if(report.generation!==world.generation||report.season!==world.seasonNumber||report.day!==world.day||report.status!=='complete'||report.clubsComplete!==320||report.pendingArc!==0||!(await reconcileEconomy(db,[...read,guard])).ok)throw blocked();
+  if(report.generation!==world.generation||report.season!==world.seasonNumber||report.day!==world.day||report.status!=='complete'||report.clubsComplete!==320||report.pendingBaseCc!==0||!(await reconcileEconomy(db,[...read,guard])).ok)throw blocked();
   return {stage:'reconciled',done:true,report};
  }
  // Opening phases may never be redirected to a started season.
@@ -210,8 +210,8 @@ export async function executeDevOperator(request:Request,db:Database,session:Adm
   if(opening.reused!==150||opening.newPlayers!==6250)throw blocked();
   const input=await fundingInput(data,world),plan=planEconomicGenesis(input);
   const approvalHash=manifestDigest({runKey:opening.runKey,input});
-  if(action==='fund-preview')return {approvalHash,version:plan.version,clubCapitalArc:plan.clubCapitalArc,clubs:plan.clubs,
-    freeReserveArc:plan.freeReserveArc,annualRewardsArc:plan.annualRewardsArc,grossGenesisArc:plan.grossGenesisArc,issuanceLimitArc:plan.issuanceLimitArc,forecast:input.openingContracts};
+  if(action==='fund-preview')return {approvalHash,version:plan.version,clubCapitalBaseCc:plan.clubCapitalBaseCc,clubs:plan.clubs,
+    freeReserveBaseCc:plan.freeReserveBaseCc,annualRewardsBaseCc:plan.annualRewardsBaseCc,grossGenesisBaseCc:plan.grossGenesisBaseCc,issuanceLimitBaseCc:plan.issuanceLimitBaseCc,forecast:input.openingContracts};
   if(data.approvalHash!==approvalHash)throw blocked();
   const access=[sessionGuard(db,session,now),...finance(db,session,now,'read','fund','reserve'),guard];
   const prior=await readEconomicGenesis(db,access);

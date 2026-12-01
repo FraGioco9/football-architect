@@ -7,7 +7,7 @@ const {tmpdir}=require('node:os');
 const {join,resolve}=require('node:path');
 const inputs=['backend/src','backend/migrations','backend/catalogues','backend/tools','backend/package.json',
  'backend/package-lock.json','backend/tsconfig.json','backend/wrangler.toml','backend/tests/opening-world-full-rehearsal.mts',
- 'backend/tests/fixtures','data','tools/world-bootstrap-791','assets/competition-rewards.mjs','assets/arc-denomination.mjs','assets/arc-denomination.d.mts','assets/routes-registry.mjs',
+ 'backend/tests/fixtures','data','tools/world-bootstrap-791','assets/competition-rewards.mjs','assets/cc-denomination.mjs','assets/cc-denomination.d.mts','assets/routes-registry.mjs',
  'assets/sporting-contract.js','assets/world-calendar-model.js','tools/match-first-paint.mjs','assets/match-references.mjs',
  'assets/match-public-context.mjs','assets/match-scoreboard-themes.mjs','assets/public-image-urls.mjs','docs/architecture',
  'tools/ci-economic-inputs.cjs','.gitattributes'];

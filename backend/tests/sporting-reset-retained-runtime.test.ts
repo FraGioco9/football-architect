@@ -36,10 +36,10 @@ it('preserves 150 players, license custody and empty treasury accounts through t
  await expect(executeSportingReset(db,session,{...request(initial),previewToken:'0'.repeat(64)},'reset-preview-invalid-0001',now)).rejects.toMatchObject({status:409});
  await expect(executeSportingReset(db,session,request(initial),'reset-preview-expired-0001',now+301)).rejects.toMatchObject({status:409});
  // A market value change does not advance the world revision; the preview must still expire.
- const first=values[0] as {player_id:number;market_value_arc:number};
- await db.prepare('UPDATE player_market_values SET market_value_arc=? WHERE player_id=?').bind(first.market_value_arc+1,first.player_id).run();
+ const first=values[0] as {player_id:number;market_value_cc:number};
+ await db.prepare('UPDATE player_market_values SET market_value_cc=? WHERE player_id=?').bind(first.market_value_cc+1,first.player_id).run();
  await expect(executeSportingReset(db,session,request(initial),'reset-preview-value-00001',now)).rejects.toMatchObject({status:409});
- await db.prepare('UPDATE player_market_values SET market_value_arc=? WHERE player_id=?').bind(first.market_value_arc,first.player_id).run();
+ await db.prepare('UPDATE player_market_values SET market_value_cc=? WHERE player_id=?').bind(first.market_value_cc,first.player_id).run();
  const preLicense=await prepareSportingReset(db,session,now);
  await changeClubLicense(db,session,{clubKey:'IT-1',accountId:session.unified!.playerId,expectedAccountId:null,expectedVersion:0},now);
  await expect(executeSportingReset(db,session,request(preLicense),'reset-preview-license-0001',now)).rejects.toMatchObject({status:409});

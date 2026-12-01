@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import * as rewards from '../assets/competition-rewards.mjs';
 import {MARKET_VALUE_CONFIG as salary} from '../backend/src/player-market-value.mjs';
-import {roundPlayerMarketValueArc as round} from '../backend/src/player-market-value-rounding.mjs';
+import {roundPlayerMarketValueBaseCc as round} from '../backend/src/player-market-value-rounding.mjs';
 import {makeCalibration as cal} from './club-license-calibration.mjs';
 import {buildCareer} from './economy-career-recycling.mjs';
 const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));

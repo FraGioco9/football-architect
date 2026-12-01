@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {readPublicPlayer} from '../src/public-players-read.ts';
-import {publicArcDetail,ARC_DETAIL_HEADERS} from '../src/public-arc-players.ts';
+import {projectCcDetail,CC_DETAIL_HEADERS} from '../src/cc-read-projection.mjs';
 import type {Database} from '../src/database.ts';
 import {PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../src/footballer-public-projection.ts';
 
@@ -111,27 +111,28 @@ test('#839 contract-only failure leaves the valid profile available',async()=>{
  assert.equal(result.representation,null);
 });
 test('#839 pending contract retains future club distinct from current affiliation',async()=>{
- const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_arc:40,effective_salary_arc:40,mandate_id:null,agent_username:null,paid_arc:0};
+ const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_cc:40,effective_salary_cc:40,mandate_id:null,agent_username:null,paid_cc:0};
  const result=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
  assert.equal(result.player.clubKey,null);
  assert.equal(result.contract.status,'signed_pending');
- assert.deepEqual(result.contract,{status:'signed_pending',clubKey:'IT-1',signedAt:new Date(row.signed_at_ms).toISOString(),startTick:0,endTick:112,durationSeasons:2,remainingDays:112,salaryPerSeasonArc:40,paidThisSeasonArc:0});
- assert.doesNotMatch(JSON.stringify(result),/signedSalaryArc|earnedThisSeasonArc|currentSeasonalSalaryArc|effective_contract_id/);
+ assert.deepEqual(result.contract,{status:'signed_pending',clubKey:'IT-1',signedAt:new Date(row.signed_at_ms).toISOString(),startTick:0,endTick:112,durationSeasons:2,remainingDays:112,salaryPerSeasonBaseCc:40,paidThisSeasonBaseCc:0});
+ assert.doesNotMatch(JSON.stringify(result),/signedSalaryBaseCc|earnedThisSeasonBaseCc|currentSeasonalSalaryBaseCc|effective_contract_id/);
 });
 
 
 test('#830 detail projection preserves three-field response, representation and absent terms',async()=>{
- const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_arc:40,effective_salary_arc:40,mandate_id:null,agent_username:null,paid_arc:0};
+ const row={career_status:'active',contract_id:1,club_key:'IT-1',signed_at_ms:1700000000000,start_tick:0,end_tick:112,duration_seasons:2,signed_salary_cc:40,effective_salary_cc:40,mandate_id:null,agent_username:null,paid_cc:0};
  const legacy=await readPublicPlayer(fixture(true,false,null,false,row).db,42);
- const modern=publicArcDetail(legacy);
+ const modern=projectCcDetail(legacy) as {player:{market_value_cc:number|null};contract:unknown;representation:unknown};
  assert.deepEqual(Object.keys(modern).sort(),['contract','player','representation']);
- assert.deepEqual(modern.contract,{...legacy.contract,salaryPerSeasonArc:40000,paidThisSeasonArc:0});
- assert.equal(legacy.contract.salaryPerSeasonArc,40);
+ const {salaryPerSeasonBaseCc,paidThisSeasonBaseCc,...term}=legacy.contract;
+ assert.deepEqual(modern.contract,{...term,salaryPerSeasonCc:40000,paidThisSeasonCc:0});
+ assert.equal(legacy.contract.salaryPerSeasonBaseCc,40);
  assert.deepEqual(modern.representation,legacy.representation);
- assert.equal(modern.player.market_value_arc,legacy.player.market_value_arc===null?null:legacy.player.market_value_arc*1000);
- assert.equal(ARC_DETAIL_HEADERS['X-FA-ARC-Denomination'],'arc-denomination-v2');
+ assert.equal(modern.player.market_value_cc,legacy.player.marketValueBaseCc===null?null:legacy.player.marketValueBaseCc*1000);
+ assert.equal(CC_DETAIL_HEADERS['X-FA-CC-Denomination'],'cc-denomination-v2');
  const free=await readPublicPlayer(fixture().db,42);
- assert.deepEqual(publicArcDetail(free).contract,free.contract);
+ assert.deepEqual((projectCcDetail(free) as {contract:unknown}).contract,free.contract);
  const unavailable=await readPublicPlayer(fixture(true,false,null,false,null,true).db,42);
- assert.deepEqual(publicArcDetail(unavailable).contract,unavailable.contract);
+ assert.deepEqual((projectCcDetail(unavailable) as {contract:unknown}).contract,unavailable.contract);
 });

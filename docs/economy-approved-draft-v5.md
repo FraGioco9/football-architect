@@ -2,6 +2,10 @@
 
 Owner approved the 2.4M seasonal Rewards/full human salary payout/90% youth price/5% secondary marketplace fee/top D1 EUR300/indefinite license configuration after #769/#770 research. Owner expressly deferred inactivity rules. Editable until launch; design approval only. Current main and #767 may still implement v3/v4 values; do not retroactively alter historical results or treat this document as an implementation, checkout, migration, deployment or merge authorization.
 
+## Denomination precedence — #891 (1 December 2026)
+
+The current public name is **Conductor Credits ($CC)**. All dated numerical settings and research amounts below use the original accounting base-unit denomination unless explicitly identified otherwise; they are retained as policy/calibration evidence, not current public prices or API fields. The #891 candidate displays 1,000 CC per canonical base unit (for example, the original 100-base-unit-per-EUR reference corresponds to 100,000 CC per EUR, not a new exchange rate). Do not apply a second conversion or rewrite original hashes, forecasts or recorded results. For public/API naming and exact conversion use [the current currency contract](currency-brand-891.md). This clarification does not approve any new economic parameter, checkout or release.
+
 ## Current policy precedence — latest owner-approved #775 (24 November 2026)
 
 The latest [#775](https://github.com/FraGioco9/football-architect/issues/775) overrides every inconsistent historical design note, price table, research assumption and script in this PR. Common editable DRAFT target, not permission to activate money or mutate D1.
