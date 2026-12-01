@@ -4,8 +4,7 @@ export const historyWords={
   "contractHead": [
    "Event",
    "Club",
-   "Start season",
-   "Expiry season",
+   "Seasons",
    "Duration",
    "Signed on"
   ],
@@ -20,8 +19,7 @@ export const historyWords={
   "contractHead": [
    "Ereignis",
    "Verein",
-   "Beginnsaison",
-   "Ablaufsaison",
+   "Saisons",
    "Laufzeit",
    "Unterzeichnet am"
   ],
@@ -36,8 +34,7 @@ export const historyWords={
   "contractHead": [
    "Evento",
    "Club",
-   "Temporada inicial",
-   "Temporada de vencimiento",
+   "Temporadas",
    "Duración",
    "Fecha de firma"
   ],
@@ -52,8 +49,7 @@ export const historyWords={
   "contractHead": [
    "Événement",
    "Club",
-   "Saison de début",
-   "Saison d’expiration",
+   "Saisons",
    "Durée",
    "Date de signature"
   ],
@@ -68,8 +64,7 @@ export const historyWords={
   "contractHead": [
    "Evento",
    "Club",
-   "Stagione iniziale",
-   "Stagione di scadenza",
+   "Stagioni",
    "Durata",
    "Data della firma"
   ],
@@ -116,7 +111,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   throw TypeError('Invalid Player History view');
  const rows=host.querySelector('[data-player-contract-rows]'),note=host.querySelector('[data-player-contract-note]');
  const headings=[...host.querySelectorAll('[data-player-contract-heading]')];
- if(!rows||!note||headings.length!==6)throw TypeError('Missing contract History structure');
+ if(!rows||!note||headings.length!==5)throw TypeError('Missing contract History structure');
  let state='loading',model=null,reading=null;
  const words=()=>historyWords[locale()]||historyWords.en;
  function clubLink(key){
@@ -151,13 +146,13 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
     img.addEventListener('error',()=>img.remove(),{once:true});crest.append(img);
    }
    identity.append(crest,clubLink(contract.clubKey));club.append(identity);
-   const start=el('td',contract.startSeason===null?'—':String(contract.startSeason),'app-player-contracts-season');
-   const expiry=el('td',contract.expirySeason===null?'—':String(contract.expirySeason),'app-player-contracts-season');
+   const range=contract.startSeason===null?'—':'S'+contract.startSeason+(contract.startSeason===contract.expirySeason?'':' → S'+contract.expirySeason);
+   const seasons=el('td',range,'app-player-contracts-season');
    const duration=el('td',String(contract.durationSeasons)+' '+(contract.durationSeasons===1?w.durationSingular:w.durationPlural));
    const date=el('td','','app-player-contracts-date'),time=el('time',
     new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(contract.signedAt)));
    time.dateTime=contract.signedAt;date.append(time);
-   row.append(event,club,start,expiry,duration,date);output.push(row);
+   row.append(event,club,seasons,duration,date);output.push(row);
   }
   rows.replaceChildren(...output);note.textContent='';note.hidden=true;
  }
