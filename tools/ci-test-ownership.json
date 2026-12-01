@@ -41,6 +41,7 @@
     "backend/tests/club-coach-invitation-policy.test.ts": "backend-contract",
     "backend/tests/club-coach-lifecycle-policy.test.ts": "backend-contract",
     "backend/tests/club-coach-settlement-policy.test.ts": "backend-contract",
+    "backend/tests/club-coach-exit-policy.test.ts": "backend-contract",
     "backend/tests/command-contract.test.ts": "backend-contract",
     "backend/tests/csrf-policy.test.ts": "backend-contract",
     "backend/tests/d1-integration.test.ts": "backend-runtime",
