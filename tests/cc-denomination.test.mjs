@@ -208,3 +208,13 @@ test('#891 Rewards V1 manifest and completion digest preimages remain byte-equiv
  assert.equal(JSON.stringify(rewardCompletionV1(input)),JSON.stringify(expected));
  assert.equal(Object.hasOwn(plan,'totalArc'),false);
 });
+
+
+test('#891 first-paint wallet uses the canonical public currency symbol for text and accessible label',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../assets/role-navigation.js',import.meta.url),'utf8');
+ assert.ok(source.includes("const currencySymbol='"+PUBLIC_CURRENCY.symbol+"';"));
+ assert.ok(source.includes("wallet=item(w[10]+' · '+currencySymbol,null,'wallet')"));
+ assert.ok(source.includes("wallet.lastElementChild.textContent=currencySymbol;"));
+ assert.doesNotMatch(source,/\$ARC\b/);
+});
