@@ -278,3 +278,54 @@ test('Inspection routes reuse the canonical Admin shell and expose no execute co
 test('Economy shares site cards, active tabs, tables and pagination without redundant headings',()=>{const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');assert.match(page,/app-competition-stat-card app-competition-stat-card--compact inspection-metric/);assert.match(page,/app-competition-tab is-active" role="tab" id="inspection-tab-overview"/);assert.equal((page.match(/class="app-players-table" data-inspection-table/g)||[]).length,4);assert.equal((page.match(/class="app-players-pagination inspection-pagination"/g)||[]).length,2);assert.doesNotMatch(page,/<h2 data-inspection-copy="reconciliation"/);assert.match(page,/inspection-status-row/);});
 
 test('Monitoring uses the canonical protected shell and static geometry without write controls',async()=>{const {renderAdminMonitoring}=await import('../tools/render-admin-monitoring.mjs');const page=readFileSync(new URL('../admin/monitoring/index.html',import.meta.url),'utf8');assert.ok(page.includes(renderAdminMonitoring()));assert.match(page,/data-admin-monitoring aria-busy="true"/);assert.match(page,/data-monitoring-refresh/);assert.equal((page.match(/data-monitoring-value="/g)||[]).length,20);assert.doesNotMatch(page,/data-admin-contracts|data-inspection-preview|data-inspection-scope|<form/);});
+
+test('Monitoring coalesces rapid refresh and reload requests without caching protected responses',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=readFileSync(new URL('../assets/admin-monitoring.js',import.meta.url),'utf8');
+ const key='fa:admin:monitoring:last-attempt:v1',storage=new Map(),timers=new Map(),requests=[];
+ let now=1770000000000,sequence=0,calls=0;
+ const fixture={checkedAt:1770000000,services:{environment:'local',databasePool:'unmarked',apiResponse:'received',databaseAccess:'read_verified'},world:{seasonNumber:0,day:0,phase:'unstarted',revision:0,calendarPublished:false,sportingDaysProcessed:null,lastSportingRecordedAt:null},processing:{mode:'season-zero',completed:0,remaining:2,nextEvent:null,blocked:false,lastCompleted:null}};
+ const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+ async function advance(ms){
+  const target=now+ms;
+  for(;;){
+   const next=[...timers].filter(([,v])=>v.time<=target).sort((a,b)=>a[1].time-b[1].time)[0];
+   if(!next)break;
+   now=next[1].time;timers.delete(next[0]);next[1].fn();await flush();
+  }
+  now=target;await flush();
+ }
+ function mount(storageBlocked=false){
+  const events={},button={disabled:true,addEventListener:(k,fn)=>button.click=fn},status={},value={dataset:{monitoringValue:'season'},textContent:'—'};
+  const root={querySelector:q=>q.includes('refresh')?button:status,querySelectorAll:()=>[value],setAttribute:(k,v)=>root.busy=v};
+  const host={querySelector:q=>q.includes('monitoring')?root:null,querySelectorAll:()=>[],dataset:{},hidden:true};
+  const document={querySelector:()=>host,documentElement:{lang:'en'}};
+  const window={sessionStorage:{
+   getItem:k=>{if(storageBlocked)throw Error('disabled');return storage.get(k)??null},
+   setItem:(k,v)=>{if(storageBlocked)throw Error('disabled');storage.set(k,v)}
+  },setTimeout:(fn,ms)=>{const id=++sequence;timers.set(id,{fn,time:now+ms});return id},clearTimeout:id=>timers.delete(id),addEventListener:(k,fn)=>events[k]=fn,dispatchEvent:()=>{}};
+  const fetch=(url,options)=>{assert.equal(url,'/api/admin/monitoring');assert.equal(options.cache,'no-store');calls++;return new Promise(resolve=>requests.push({resolve,signal:options.signal}))};
+  runInNewContext(source,{document,window,fetch,AbortController,MutationObserver:class{observe(){}},CustomEvent:class{},Date:class extends Date{static now(){return now}}});
+  return {button,value,host,events};
+ }
+ async function respond(status=200){requests.shift().resolve({ok:status===200,status,json:async()=>fixture});await flush()}
+ let page=mount();assert.equal(calls,1);
+ for(let i=0;i<20;i++)page.button.click();
+ assert.equal(calls,1);await respond();
+ assert.equal(page.value.textContent,'0');assert.equal(page.button.disabled,true);
+ for(let i=0;i<20;i++)page.button.click();
+ assert.equal(calls,1);assert.deepEqual([...storage],[[key,String(now)]]);
+ await advance(1000);page.events.pagehide();assert.equal(page.value.textContent,'—');
+ page=mount();assert.equal(calls,1);
+ await advance(1000);page.events.pagehide();page=mount();assert.equal(calls,1);
+ await advance(2999);assert.equal(calls,1);await advance(1);assert.equal(calls,2);
+ await respond(403);assert.equal(page.host.dataset.adminAccess,'denied');assert.equal(page.value.textContent,'—');
+ await advance(5000);assert.equal(page.button.disabled,false);assert.equal(calls,2);
+ page.button.click();assert.equal(calls,3);page.events.pagehide();assert.equal(requests[0].signal.aborted,true);
+ await respond();assert.equal(page.value.textContent,'—');
+ page.events.pageshow({persisted:true});assert.equal(calls,3);
+ await advance(5000);assert.equal(calls,4);await respond();
+ await advance(5000);assert.equal(calls,4);page.events.pagehide();
+ page=mount(true);assert.equal(calls,5);await respond();page.button.click();assert.equal(calls,5);
+ page.events.pagehide();
+});

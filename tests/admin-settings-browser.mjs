@@ -1209,12 +1209,8 @@ try{
    // Exercise actual browser reloads once per engine; protected values are not cached.
    let expectedCalls=1;
    if(language==='en'&&theme==='dark'){
-    const last=await page.evaluate(()=>Number(sessionStorage.getItem('fa:admin:monitoring:last-attempt:v1')));
-    for(let i=0;i<3;i++)await page.reload({waitUntil:'domcontentloaded'});
+    await page.reload({waitUntil:'domcontentloaded'});
     await panel.waitFor({state:'attached'});
-    if(await page.evaluate(last=>Date.now()-last<5000,last)){
-     assert.equal(calls,1);assert.equal(await value('season').textContent(),'—');
-    }
     await page.locator('[data-admin-monitoring][aria-busy="false"]').waitFor({state:'visible'});
     expectedCalls++;assert.equal(calls,expectedCalls);
    }
