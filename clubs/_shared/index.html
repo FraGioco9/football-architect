@@ -452,6 +452,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
    fr:{title:'Effectif',tabs:['Info'],groups:['Techniques','Mentaux','Physiques','Gardien'],cols:['','Joueur','Postes','Âge','Taille','Pied'],nationality:'Nationalité'},
    it:{title:'Rosa',tabs:['Info'],groups:['Tecnici','Mentali','Fisici','Portiere'],cols:['','Giocatore','Posizioni','Età','Altezza','Piede'],nationality:'Nazionalità'}
   };
+  const knownRosterSort=key=>['nationality','name','positions','age','height','foot','market_value_cc','expiresSeason','currentSeasonalSalaryCc','agent',...statKeys,...allAttrs].includes(key);
   const renderPendingRoster=()=>{
   const params=new URLSearchParams(location.search);
   roster.querySelector('[data-club-roster-control]')?.remove();
@@ -469,8 +470,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
    query.set('view',key);if(key!=='stats')query.delete('competition');
    const targetGroup=mode==='attributes'?group:'technical';
    if(key==='attributes')query.set('group',targetGroup);else query.delete('group');
-   const allowed=['nationality','name','positions',...(key==='attributes'?keys[targetGroup]:key==='stats'?statKeys:key==='contracts'?['age','expiresSeason','currentSeasonalSalaryCc','agent']:['age','height','foot','market_value_cc'])];
-   if(!allowed.includes(query.get('sort'))){query.delete('sort');query.delete('order');}
+   if(!knownRosterSort(query.get('sort'))){query.delete('sort');query.delete('order');}
    button.href=location.pathname+'?'+query;
    button.classList.toggle('is-active',active);
    button.setAttribute('aria-selected',String(active));
@@ -501,7 +501,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   table.dataset.playersTableMode=mode;table.dataset.rosterGroup=group;table.setAttribute('aria-label',w.title);
   const fields=mode==='attributes'?[w.cols[0],w.cols[1],w.cols[2],...keys[group].map(key=>names[locale].split('|')[allAttrs.indexOf(key)])]:mode==='stats'?[...w.cols.slice(0,3),...wordsForRoster.slice(1,1+statKeys.length)]:mode==='contracts'?[...w.cols.slice(0,4),contractWords[1],contractWords[2],contractWords[4]]: [...w.cols,({en:'Market value',it:'Valore di mercato',de:'Marktwert',es:'Valor de mercado',fr:'Valeur marchande'})[locale]];
   const columnSorts=mode==='attributes'?['nationality','name','positions',...keys[group]]:mode==='stats'?['nationality','name','positions',...statKeys]:mode==='contracts'?['nationality','name','positions','age','expiresSeason','currentSeasonalSalaryCc','agent']:['nationality','name','positions','age','height','foot','market_value_cc'];
-  const requestedSort=({market_value_arc:'market_value_cc',currentSeasonalSalaryArc:'currentSeasonalSalaryCc'})[params.get('sort')]||params.get('sort');
+  const requestedSort=params.get('sort');
   const sort=columnSorts.includes(requestedSort)?requestedSort:'';
   const order=sort&&['asc','desc'].includes(params.get('order'))?params.get('order'):
    sort?['name','nationality','positions','foot'].includes(sort)?'asc':'desc':'';
@@ -582,7 +582,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
     const query=new URLSearchParams(location.search),id=option.closest('[data-club-roster-control]').dataset.clubRosterControl,value=option.dataset.menuValue;
     if(id==='group'){
      query.set('group',value);
-     if(!['nationality','name','positions',...keys[value]].includes(query.get('sort'))){query.delete('sort');query.delete('order');}
+     if(!knownRosterSort(query.get('sort'))){query.delete('sort');query.delete('order');}
     }else if(value==='all')query.delete('competition');else query.set('competition',value);
     closeMenu();chooseQuery(query,'[data-club-roster-control] button');
    };

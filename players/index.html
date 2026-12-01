@@ -456,7 +456,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
            const groups={technical:['passing','technique','dribbling','shooting','crossing','tackling','marking','heading'],mental:['vision','positioning','decisions','composure'],physical:['speed','strength','stamina','agility'],goalkeeping:['gk_reflexes','gk_handling','gk_positioning','gk_aerial']};
            const group=Object.hasOwn(groups,params.get('group'))?params.get('group'):'technical';
            const possibleSorts=new Set(['nationality','name','age','positions','height','foot','market_value_cc',...groups[group]]);
-           const requestedSort=params.get('sort')==='market_value_arc'?'market_value_cc':params.get('sort')||'';
+           const requestedSort=params.get('sort')||'';
            const sort=requestedSort&&possibleSorts.has(requestedSort)&&(view==='attributes'?['nationality','name','positions',...groups[group]].includes(requestedSort):['nationality','name','age','positions','height','foot','market_value_cc'].includes(requestedSort))?requestedSort:'';
            const order=sort&&['asc','desc'].includes(params.get('order'))?params.get('order'):['nationality','name','positions','foot'].includes(sort)?'asc':'desc';
            document.documentElement.dataset.playersView=view;document.documentElement.dataset.playersGroup=group;
@@ -475,9 +475,9 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
             }
             return value;
            };
-           const arc=value=>/^(?:0|[1-9][0-9]{0,15})$/.test(value||'')&&Number.isSafeInteger(Number(value))?value:'';
+           const ccValue=value=>/^(?:0|[1-9][0-9]{0,15})$/.test(value||'')&&Number.isSafeInteger(Number(value))?value:'';
            const versions=params.getAll('denomination');
-           const valueBound=key=>{const value=arc(params.get(key));if(!value)return '';if(versions.length===1&&['arc2','cc2'].includes(versions[0]))return value;if(versions.length)return '';return String(Math.min(Number(value)*1000,Number.MAX_SAFE_INTEGER));};
+           const valueBound=key=>versions.length===0||(versions.length===1&&versions[0]==='cc2')?ccValue(params.get(key)):'';
            const filters={
             name:(params.get('name')||'').slice(0,80),
             attributes:safeAttr(params.get('attributes')),
