@@ -1738,7 +1738,7 @@ test('#893 isolates the first opposed asymmetry against the unchanged native due
     const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
     const e=f.nativePairedFootEvidence?.[id];
     return {x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad,
-     kind:d?.kind??null,target:d?.target??null,started:[...(e?.started??[])].sort(),active:[...(e?.active??[])].sort()};
+     kind:d?.kind??null,target:d?.target??null,recoveryApproach:d?.carryRecoveryApproach===true,started:[...(e?.started??[])].sort(),active:[...(e?.active??[])].sort()};
    };
    const a=f.action?.tick===f.physicsTick?f.action:null;
    return {tick:f.physicsTick,attacker:player(actorId),defender:player(opponentId),
@@ -1755,15 +1755,16 @@ test('#893 isolates the first opposed asymmetry against the unchanged native due
  };
  const home=capture('home',false),away=capture('away',false);
  const requestedHome=capture('home',true),requestedAway=capture('away',true);
- // All explicit requests were rejected in the measured V01 duel. Until
- // one is actually accepted, its introduction must not perturb the
- // baseline movement or contact stream on the same side.
- for(const [ordinary,requested] of [[home,requestedHome],[away,requestedAway]]){
+ // A requested Brake can produce a legitimate movement-only recovery
+ // while the readout still rejects Carry acquisition. Compare the exact
+ // no-effect prefix only; report recovery separately from accepted Carry.
+ const prefix=[];
+ for(const [side,ordinary,requested] of [['home',home,requestedHome],['away',away,requestedAway]]){
   assert.equal(ordinary.length,requested.length);
-  for(let i=0;i<ordinary.length;i++){
-   if(requested[i].accepted)break;
-   assert.deepEqual(requested[i],ordinary[i],'rejected request must not alter ordinary native duel');
-  }
+  const firstEffect=requested.findIndex(f=>f.accepted||f.attacker.recoveryApproach);
+  const count=firstEffect<0?requested.length:firstEffect;
+  prefix.push({side,identicalTicks:count-1,firstEffect:firstEffect<0?null:{tick:requested[firstEffect].tick,accepted:requested[firstEffect].accepted,recoveryApproach:requested[firstEffect].attacker.recoveryApproach}});
+  for(let i=0;i<count;i++)assert.deepEqual(requested[i],ordinary[i],'request without accepted Carry or recovery motion must not alter native duel');
  }
  const audit=(h,a,reflectY)=>{
   const first={},maxDelta={};
@@ -1795,6 +1796,6 @@ test('#893 isolates the first opposed asymmetry against the unchanged native due
    firstPhysical:Object.entries(first).filter(([k])=>/Position|Velocity|Facing|Target$/.test(k)).sort((a,b)=>a[1].tick-b[1].tick)[0]??null,
    firstAction:first.action??null};
  };
- console.log('ME-893 OPPOSED BASELINE '+JSON.stringify({initial:{home:home[0],away:away[0]},rotation:audit(home,away,1),reflection:audit(home,away,-1)}));
+ console.log('ME-893 OPPOSED BASELINE '+JSON.stringify({prefix,initial:{home:home[0],away:away[0]},rotation:audit(home,away,1),reflection:audit(home,away,-1)}));
  assert.ok(home.some(f=>f.action)&&away.some(f=>f.action),'diagnose a real duel, not an idle fixture');
 });
