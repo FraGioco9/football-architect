@@ -8,11 +8,69 @@ import {abortUnless} from './atomic-guard.ts';
 import {readClubAuthority,clubSessionGuard,type ClubSessionIdentity} from './club-role-authority.ts';
 import {authorizeCoachExit,type CoachExit} from './club-coach-exit-policy.ts';
 import {prepareTerminationEvidence,prepareTerminationPosting} from './club-coach-termination-plans.ts';
+import {economicReconciliationGuard,postFreshCoachSettlement} from './economic-ledger.ts';
+import type {coachJournalDraft} from './club-coach-posting-policy.ts';
 type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;annual_salary_base:number;start_season:number;start_day:number;first_payday_tick:number;end_season:number;signed_at:number};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const fields='id,club_key,coach_id,generation,version,annual_salary_base,start_season,start_day,first_payday_tick,end_season,signed_at';
 const keys=fields.split(',') as (keyof Term)[];
 const stale=()=>new ApiError(409,'stale_coach_contract');
+
+type FinancialExit='resigned'|'dismissed';
+/** Immutable end-state proof: a matching exit event alone is not a successful
+ * request. Require the exact verified settlement and its actual closure. */
+function financialExitProof(db:Database,eventId:string,contractId:string,action:FinancialExit,actorId:string,expectedVersion:number){
+ return db.prepare(`SELECT v.id AS receiptId,v.transaction_id AS transactionId,r.amount_base AS amountBase
+ FROM club_coach_verified_terminations v
+ JOIN club_coach_settlements r ON r.id=v.id
+ JOIN club_coach_events e ON e.id=v.event_id
+ JOIN club_coach_exit_obligations o ON o.receipt_id=v.id AND o.contract_id=v.contract_id
+ JOIN club_coach_contracts c ON c.id=o.contract_id AND c.closed_at=o.closed_at AND c.close_reason=o.close_reason
+ WHERE v.id=? AND v.event_id=? AND v.contract_id=? AND e.kind=? AND e.actor_id=?
+ AND json_extract(e.payload_json,'$.contractVersion')=? AND c.version=?
+ AND c.close_reason=e.kind AND c.closed_at=e.occurred_at
+ AND (r.amount_base=0 OR EXISTS(SELECT 1 FROM club_coach_journal_obligations j
+ WHERE j.receipt_id=v.id AND j.transaction_id=v.transaction_id))`)
+ .bind('coach-termination:'+contractId,eventId,contractId,action,actorId,expectedVersion,expectedVersion+1);
+}
+/** Internal fresh-only financial closure composer. Not an HTTP command or a
+ * commercial custody fulfillment. The caller must supply the prepared exact
+ * authorization, cutoff and balance guards and all domain side effects,
+ * including pending-invitation cleanup and notices, in the same batch.
+ * A subsequent command must not expose this before those effects are wired. */
+export async function commitCoachFinancialExit(db:Database,input:{
+ action:FinancialExit;contractId:string;eventId:string;actorId:string;expectedVersion:number;
+ access:readonly Statement[];preconditions:readonly Statement[];
+ beforePosting:readonly Statement[];afterPosting:readonly Statement[];
+ posting:(ReturnType<typeof coachJournalDraft>&{configVersion:string})|null;
+},now:number){
+ const {action,contractId,eventId,actorId,expectedVersion,posting}=input;
+ if(!['resigned','dismissed'].includes(action)||!uuid.test(contractId)||!actorId||!eventId||
+ !Number.isSafeInteger(expectedVersion)||expectedVersion<1||!Number.isSafeInteger(expectedVersion+1)||
+ !Number.isSafeInteger(now)||now<=0||!input.access.length||!input.preconditions.length||
+ !input.beforePosting.length||!input.afterPosting.length)throw stale();
+ if(posting&&(posting.contractId!==contractId||posting.eventId!==eventId||
+ posting.purpose!==(action==='resigned'?'COACH_RESIGNATION':'COACH_DISMISSAL')))throw stale();
+ const proofSql=`SELECT 1 FROM club_coach_verified_terminations v
+ JOIN club_coach_settlements r ON r.id=v.id
+ JOIN club_coach_events e ON e.id=v.event_id
+ JOIN club_coach_exit_obligations o ON o.receipt_id=v.id AND o.contract_id=v.contract_id
+ JOIN club_coach_contracts c ON c.id=o.contract_id AND c.closed_at=o.closed_at AND c.close_reason=o.close_reason
+ WHERE v.id=? AND v.event_id=? AND v.contract_id=? AND e.kind=? AND e.actor_id=?
+ AND json_extract(e.payload_json,'$.contractVersion')=? AND c.version=?
+ AND c.close_reason=e.kind AND c.closed_at=e.occurred_at AND c.closed_at=?
+ AND r.amount_base=? AND (r.transaction_id IS NULL)=?
+ AND (r.amount_base=0 OR EXISTS(SELECT 1 FROM club_coach_journal_obligations j
+ WHERE j.receipt_id=v.id AND j.transaction_id=v.transaction_id))`;
+ const proof=abortUnless(db,proofSql,['coach-termination:'+contractId,eventId,contractId,action,actorId,
+  expectedVersion,expectedVersion+1,now,posting?.amountBase??0,posting===null?1:0]);
+ const effects=[...input.afterPosting,proof,economicReconciliationGuard(db)];
+ if(posting)return postFreshCoachSettlement(db,posting,{actorId,configVersion:posting.configVersion},
+  {access:input.access,preconditions:input.preconditions,beforePosting:input.beforePosting,afterPosting:effects},now);
+ await db.batch([...input.access,...input.preconditions,...input.beforePosting,...effects]);
+ return {transactionId:null,receiptId:'coach-termination:'+contractId};
+}
+
 export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,input:{contractId:string;expectedVersion:number;action:CoachExit;requestKey:string;confirmed:boolean},now:number){
  if(!uuid.test(input.contractId)||!uuid.test(input.requestKey)||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<1||
  !Number.isSafeInteger(now)||now<=0||typeof input.confirmed!=='boolean'||!['resigned','dismissed','license_acquired'].includes(input.action))throw new ApiError(422,'invalid_coach_exit');
@@ -23,6 +81,11 @@ export async function prepareCoachExit(db:Database,session:ClubSessionIdentity,i
  if(prior[1].results.length){
   const row=prior[1].results[0];
   if(row.actor_id!==actor||row.request_hash!==hash||row.contract_id!==input.contractId||row.kind!==input.action)throw new ApiError(409,'coach_request_conflict');
+  if(input.action!=='license_acquired'){
+   const evidence=await db.batch([clubSessionGuard(db,session,now),
+    financialExitProof(db,eventId,input.contractId,input.action,actor,input.expectedVersion)]);
+   if(evidence[1].results.length!==1)throw new ApiError(409,'coach_termination_evidence_invalid');
+  }
   return {replay:true,eventId} as const;
  }
  const term=await db.prepare('SELECT '+fields+' FROM club_coach_contracts WHERE id=? AND closed_at IS NULL').bind(input.contractId).first<Term>();

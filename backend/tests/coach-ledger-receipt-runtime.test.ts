@@ -8,6 +8,7 @@ import type {Database} from '../src/database.ts';
 import {applyD1Migrations} from 'cloudflare:test';
 import {coachJournalDraft} from '../src/club-coach-posting-policy.ts';
 import {commitCombinedPaydayCompletion} from '../src/club-coach-payday-funding.ts';
+import {commitCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
 import {encodeLedgerIntentV1} from '../src/economic-evidence-codec.mjs';
 import {economicAssert,postEconomicOperation,postFreshEconomicBatch,postFreshCoachSettlement,reserveEconomicFunds,reconcileEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
@@ -266,9 +267,23 @@ it('replays the exact CHECK-only graph fixture in one isolated D1 batch',async()
  await expect(postFreshCoachSettlement(db,exitDraft,{actorId:'coach-president',configVersion:version},
   {...guards,preconditions,beforePosting:[dismissal()],afterPosting:[exitAfter()]},104)).rejects.toMatchObject({code:'economic_coach_batch_rejected'});
  expect(await state()).toEqual(paid);
- const exited=await postFreshCoachSettlement(db,exitDraft,{actorId:'coach-president',configVersion:version},
-  {...guards,preconditions,beforePosting:[dismissal()],afterPosting:[exitAfter(),close()]},104);
- exitTx=exited.transactionId;
+ const exitInput={...guards,preconditions,action:'dismissed' as const,contractId:term,eventId:exitEvent,
+  actorId:'coach-president',expectedVersion:1,posting:{...exitDraft,configVersion:version}};
+ // Exercise the new trusted composer with genuine native source/receipt
+ // statements. A missing close, or a late failure after close, rolls back all.
+ for(const afterPosting of [[exitAfter()],[exitAfter(),close(),economicAssert(db,'SELECT 1 WHERE 0')]]){
+  await expect(commitCoachFinancialExit(db,{...exitInput,beforePosting:[dismissal()],afterPosting},104)).rejects.toThrow();
+  expect(await state()).toEqual(paid);
+ }
+ await expect(commitCoachFinancialExit(db,{...exitInput,action:'resigned',beforePosting:[dismissal()],
+  afterPosting:[exitAfter(),close()]},104)).rejects.toThrow();
+ expect(await state()).toEqual(paid);
+ const exited=await commitCoachFinancialExit(db,{...exitInput,beforePosting:[dismissal()],afterPosting:[exitAfter(),close()]},104);
+ expect(exited.transactionId).not.toBeNull();
+ exitTx=exited.transactionId!;
+ const completedExit=await state();
+ await expect(commitCoachFinancialExit(db,{...exitInput,beforePosting:[dismissal()],afterPosting:[exitAfter(),close()]},104)).rejects.toThrow();
+ expect(await state()).toEqual(completedExit);
  expect((await q('SELECT id,transaction_id FROM club_coach_verified_terminations').all()).results).toEqual([{id:exitReceipt,transaction_id:exitTx}]);
  expect((await q('SELECT contract_id,closed_at,close_reason FROM club_coach_exit_obligations').all()).results).toEqual([{contract_id:term,closed_at:104,close_reason:'dismissed'}]);
  expect((await q('SELECT * FROM club_coach_journal_obligations ORDER BY receipt_id').all()).results).toEqual([
