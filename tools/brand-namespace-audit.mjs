@@ -23,6 +23,7 @@ const rules=[
  ['dev-widget-child-style-review','(fa|fc)-dev-(widget-(header|title|section|option|reset|backdrop|close)|select|dropdown-menu)',false],
  ['dev-widget-root-id-review','(fa|fc)-dev-(widget|navigation-preview-options|[^[:space:]]+-number)',false],
  ['stats-dialog-namespace-review','(fa|fc)-(dev-stats-(dialog(-[[:alnum:]_-]+)?|closing)|stats-(dialog|backdrop)-(in|out))',false],
+ ['stats-runtime-namespace-review','(^|[^[:alnum:]_])(fa|fc)CompetitionStats|(fa|fc)-dev-stats-expand-placeholder',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

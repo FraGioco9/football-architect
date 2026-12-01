@@ -1440,8 +1440,8 @@
     window.addEventListener('fa:competition-context-change',()=>window.faAppRenderLanguage?.());
     refreshSeasonPresentation();
     const statsPanel=document.getElementById('competition-panel-stats');
-    if(statsPanel&&window.faCompetitionStats){
-      const stats=window.faCompetitionStats.mount(statsPanel,window.faCompetitionContext);
+    if(statsPanel&&window.fcCompetitionStats){
+      const stats=window.fcCompetitionStats.mount(statsPanel,window.faCompetitionContext);
       window.addEventListener('fa:competition-context-change',event=>stats.update(event.detail));
       window.addEventListener('fa:competition-route-change',()=>stats.update(window.faCompetitionContext));
     }

@@ -1,6 +1,6 @@
 /* Public statistics presentation. Providers supply data; this module never simulates matches. */
 ((root,factory)=>{
- const api=factory();root.faCompetitionStats=api;
+ const api=factory();root.fcCompetitionStats=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,()=>{
  'use strict';
@@ -234,7 +234,7 @@
      if(records.length){const top=create('ol',undefined,'fa-dev-stats-top');records.slice(0,5).forEach((record,i)=>top.append(row(record,ranks[i],key,player)));card.append(top)}
      else card.append(empty(player));
      if(records.length>5){const expand=localized('button','statsDevShowAll','Show all','fa-dev-stats-expand');expand.type='button';expand.addEventListener('click',()=>showAll(expand,records,ranks,key,labelKey,label,player));card.append(expand)}
-     else{const spacer=create('span',undefined,'fa-dev-stats-expand-placeholder');spacer.setAttribute('aria-hidden','true');card.append(spacer)}
+     else{const spacer=create('span',undefined,'fc-dev-stats-expand-placeholder');spacer.setAttribute('aria-hidden','true');card.append(spacer)}
      grid.append(card);
     }
     section.append(grid);content.append(section);

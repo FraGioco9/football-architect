@@ -25,7 +25,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    // only to the presentation API after its asynchronous reader is suspended.
    await page.route('**/api/**',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
    await page.goto('http://app.localhost:2000/competitions/'+id+'/stats?season=1',{waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>window.faCompetitionContextApi&&window.faCompetitionContext?.selectedSeason===1&&window.faCompetitionStats);
+   await page.waitForFunction(()=>window.faCompetitionContextApi&&window.faCompetitionContext?.selectedSeason===1&&window.fcCompetitionStats);
    timing.sample('public-bootstrap-ready',timing.now()-phaseStart);
    phaseStart=timing.now();
    assert.equal(await page.evaluate(()=>{window.faDevPreviewMode=true;return window.faCompetitionContextApi.setDebugSeason(1)}),true);
@@ -56,7 +56,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
     const shell=document.createElement('div');
     shell.className='app-competition-view-skeleton';
     shell.style.cssText='display:block;position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:'+live.getBoundingClientRect().width+'px';
-    shell.innerHTML=window.faCompetitionStats.renderSkeleton('overview');
+    shell.innerHTML=window.fcCompetitionStats.renderSkeleton('overview');
     live.parentElement.append(shell);
     try{
      const bounds=n=>({width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height});
@@ -100,7 +100,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
     const shell=document.createElement('div');
     shell.className='app-competition-view-skeleton';
     shell.style.cssText='display:block;position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:'+live.getBoundingClientRect().width+'px';
-    shell.innerHTML=window.faCompetitionStats.renderSkeleton('players');
+    shell.innerHTML=window.fcCompetitionStats.renderSkeleton('players');
     live.parentElement.append(shell);
     try{
      const pending=[...shell.querySelectorAll('.fa-dev-stats-leader-card')];
@@ -119,7 +119,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
        const teamShell=document.createElement('div');
        teamShell.className='app-competition-view-skeleton';
        teamShell.style.cssText=shell.style.cssText;
-       teamShell.innerHTML=window.faCompetitionStats.renderSkeleton('teams');
+       teamShell.innerHTML=window.fcCompetitionStats.renderSkeleton('teams');
        live.parentElement.append(teamShell);
        try{return [...teamShell.querySelectorAll('.fa-dev-stats-team-card .fa-dev-stats-team-name>.app-skeleton-bar')].map(node=>bounds(node).width)}
        finally{teamShell.remove()}

@@ -30,7 +30,7 @@ function fixture(registry=routeRegistry){
  const window={faRoutesRegistry:registry,faAppRenderLanguage(){},matchMedia:()=>({matches:true}),dispatchEvent(){},requestAnimationFrame:fn=>fn()};
  let source='';try{source=readFileSync(new URL('../assets/competition-stats.js',import.meta.url),'utf8')}catch{}
  runInNewContext(source,{window,document,setTimeout,clearTimeout,requestAnimationFrame:fn=>fn(),Event:class{constructor(type){this.type=type}}});
- return {api:window.faCompetitionStats,document,panel,window,nodes:()=>walk(document.body)};
+ return {api:window.fcCompetitionStats,document,panel,window,nodes:()=>walk(document.body)};
 }
 const context=(id='IT-1',revision=1)=>({definition:definitions.find(d=>d.id===id),selectedSeason:1,revision,seasonData:null});
 const contents=node=>node.textContent+node.children.map(contents).join('');
@@ -380,14 +380,14 @@ test('COMP-STATS-643: scoring zeros and low-coverage ratings do not enter rankin
    assert.ok(contents(list).includes('Qualified'));
    assert.ok(!contents(list).includes('One Match'));
   }
-  assert.equal(byClass(r,'fa-dev-stats-expand-placeholder').length,8);
+  assert.equal(byClass(r,'fc-dev-stats-expand-placeholder').length,8);
   assert.equal(r.nodes().filter(n=>n.tagName==='a'&&n.href==='/players/2').length,8);
   assert.equal(r.nodes().filter(n=>n.tagName==='a'&&n.href==='/clubs/it/1/overview').length,8,'every qualified player leaderboard row links its recorded club');
  }
 });
 test('COMP-STATS-643: empty player cards and first-paint Overview skeleton preserve metric geometry',()=>{
  const r=fixture(),c=supplied('IT-1',16);r.api.mount(r.panel,c);buttons(r)[2].emit('click');
- assert.equal(byClass(r,'fa-dev-stats-expand-placeholder').length,8);
+ assert.equal(byClass(r,'fc-dev-stats-expand-placeholder').length,8);
  assert.equal(byClass(r,'fa-dev-stats-empty').length,8);
  assert.ok(byClass(r,'fa-dev-stats-empty').every(n=>n.textContent==='No players'));
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
@@ -570,4 +570,19 @@ test('STATS-DIALOG-NAMESPACE: runtime, styles and Debug Escape guard share the c
  }
  assert.ok(debug.includes('dialog.fc-dev-stats-dialog[open]'));
  for(const text of [source,css,debug])assert.doesNotMatch(text,/\bfa-(?:dev-stats-(?:dialog(?:-(?:header|title|close))?|closing)|stats-(?:dialog|backdrop)-(?:in|out))\b/);
+});
+
+test('STATS-RUNTIME-NAMESPACE: canonical API and dynamic spacer remain synchronized',()=>{
+ const r=fixture();
+ assert.equal(typeof r.api?.mount,'function');
+ assert.equal(r.window.fcCompetitionStats,r.api);
+ assert.equal(Object.hasOwn(r.window,'faCompetitionStats'),false);
+ const page=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../assets/competition-stats.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
+ assert.ok(page.includes('statsPanel&&window.fcCompetitionStats'));
+ assert.ok(page.includes('window.fcCompetitionStats.mount(statsPanel,window.faCompetitionContext)'));
+ assert.ok(source.includes("'fc-dev-stats-expand-placeholder'"));
+ assert.ok(css.includes('.fc-dev-stats-expand-placeholder{display:block;height:26px;margin:10px auto 0}'));
+ for(const text of [source,page,css])assert.doesNotMatch(text,/\b(?:faCompetitionStats|fa-dev-stats-expand-placeholder)\b/);
 });

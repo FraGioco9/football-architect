@@ -860,7 +860,7 @@ try {
     assert.deepEqual(brokenRanks,[],'seed rank digits must stay on one line at '+width+'px');
    }
    if(view==='stats'){
-    await page.waitForFunction(()=>Boolean(window.faCompetitionStats));
+    await page.waitForFunction(()=>Boolean(window.fcCompetitionStats));
     assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-card').count(),3);
     assert.equal(await page.locator('#fa-dev-stats .app-competition-stat-value').count(),0);
     await page.locator('[data-stats-view="teams"]').click();
@@ -878,7 +878,7 @@ try {
   }
   await page.goto(base+"/competitions/"+cup,{waitUntil:"domcontentloaded"});
   await page.waitForFunction(id=>window.faCompetitionContext?.definition?.id===id,cup);
-  await page.waitForFunction(()=>Boolean(window.faCompetitionStats)&&
+  await page.waitForFunction(()=>Boolean(window.fcCompetitionStats)&&
    document.querySelectorAll('#fa-dev-stats [data-stats-view]').length===3);
   for(const [lang,label] of Object.entries(languages)){
    await page.evaluate(lang=>{document.documentElement.lang=lang},lang);
