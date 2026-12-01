@@ -358,6 +358,14 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    assert.equal(await legend.isVisible(),true,'reward distribution remains visible');
    await page.reload({waitUntil:'networkidle'});
    assert.equal(await panel.isVisible(),false,'cold reload remains hidden');
+   // #915 S0-04: a confirmed empty public read uses the preseason copy on
+   // desktop and mobile, but verified entrant rows never gain a new notice.
+   await page.locator('#competition-tab-standings').click();
+   await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
+     document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsBeforeFirstSeason');
+   assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').textContent(),'Season 1 has not started.');
+   assert.equal(await page.locator('#app-standings-compact-list .app-world-mobile-empty .app-competition-status').textContent(),'Season 1 has not started.');
+   await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
    await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
    await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='preparing');
@@ -366,6 +374,11 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
    await panel.waitFor({state:'visible'});
    assert.equal(await legend.isVisible(),true,'kickoff restores panel without removing distribution');
+   await page.locator('#competition-tab-standings').click();
+   await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
+     document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsEmpty');
+   assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').textContent(),'No standings available yet.');
+   await page.locator('#competition-tab-rewards').click();
    offline=true;
    await page.reload({waitUntil:'networkidle'});
    await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='unavailable');

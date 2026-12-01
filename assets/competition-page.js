@@ -815,7 +815,15 @@
     };capture();
     let graph=JSON.stringify(definition.rules.phases.filter(p=>p.type==='knockout'));
     let suppliedOwned=false;
-    const empty=()=>{
+    const emptyMessage=()=>{
+      const snapshot=window.faWorldState?.get?.(),world=snapshot?.world;
+      const beforeFirstSeason=activeDebugSeason===null&&window.faDebugEnabled!==true&&
+        publicStandingsState==='empty'&&snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
+        (world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing');
+      return beforeFirstSeason?['competitionStandingsBeforeFirstSeason','Season 1 has not started.']:
+        ['competitionStandingsEmpty','No standings available yet.'];
+    };
+    const empty=(allowPreseason=false)=>{
       if(definition.category==='domestic')window.faPostseason?.prepare(null)();
       // Only explicitly enabled fictional seasons may show provisional clubs.
       // Real entrants require independent verified Admin confirmation.
@@ -823,13 +831,14 @@
         const rows=division.clubs.map(club=>({club,played:null,won:null,drawn:null,lost:null,gf:null,ga:null,gd:null,pts:null,recent:[]}));
         renderDOM.keyed(tbody,division.clubs.map(club=>createStandingsRow(club)),row=>row.dataset.worldClub);mobile.prepare(rows)(true);publishedFormTips?.clear();suppliedOwned=false;return;
       }
+      const [messageKey,messageText]=allowPreseason?emptyMessage():['competitionStandingsEmpty','No standings available yet.'];
       const row=document.createElement('tr'),cell=document.createElement('td');row.className='app-standings-empty-row';cell.colSpan=11;
-      cell.className='app-competition-empty-row';cell.dataset.appI18n='competitionStandingsEmpty';cell.textContent='No standings available yet.';row.appendChild(cell);tbody.replaceChildren(row);
+      cell.className='app-competition-empty-row';cell.dataset.appI18n=messageKey;cell.textContent=messageText;row.appendChild(cell);tbody.replaceChildren(row);
       // At mobile widths the desktop table is CSS-hidden: preserve the same
       // translated empty state instead of silently replacing it with nothing.
       const li=document.createElement('li');li.className='app-world-mobile-item app-world-mobile-empty';
       const message=document.createElement('p');message.className='app-competition-status';
-      message.dataset.appI18n='competitionStandingsEmpty';message.textContent='No standings available yet.';
+      message.dataset.appI18n=messageKey;message.textContent=messageText;
       li.appendChild(message);
       document.getElementById('app-standings-compact-list')?.replaceChildren(li);
       publishedFormTips?.clear();suppliedOwned=false;window.faAppRenderLanguage?.();
@@ -870,11 +879,14 @@
         }else{
           const expectedRows=mode==='debug-preview'?division.clubs.length:1;
           const wrongShell=(tbody.rows?.length??tbody.children?.length??0)!==expectedRows;
-          if(suppliedOwned||wrongShell)empty();
+          const wrongMessage=mode==='empty'&&(
+            tbody.querySelector('.app-competition-empty-row')?.dataset.appI18n!==emptyMessage()[0]||
+            document.querySelector('#app-standings-compact-list .app-world-mobile-empty .app-competition-status')?.dataset.appI18n!==emptyMessage()[0]);
+          if(suppliedOwned||wrongShell||wrongMessage)empty(true);
         }
         return;
       }
-      if(!data){resetBracket();empty();return;}
+      if(!data){resetBracket();empty(true);return;}
       try{
         const clubs=new Map(data.participants.map(club=>[rules.clubKey(club),club]));
         if(clubs.size!==definition.capacity||[...clubs.values()].some(club=>typeof club.primaryName!=='string'||!club.primaryName.trim()))throw Error('Invalid supplied participants');
