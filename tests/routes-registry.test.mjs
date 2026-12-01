@@ -103,3 +103,54 @@ test('NAV-PERSIST-01 unsupported destination cancels old work, current failure f
   assert.equal(failures.length, 1);
   assert.deepEqual(commits, []);
 });
+
+test('NAV-PERSIST-01 Transfers disposes requests, listeners and observers and ignores cross-route history',async()=>{
+ const source=readFileSync(new URL('../assets/transfers-page.mjs',import.meta.url),'utf8')
+  .replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'');
+ const observers=[],requests=[],historyCalls=[];
+ const node=()=>Object.assign(new EventTarget(),{innerHTML:'skeleton',textContent:'',value:'',children:[],
+  setAttribute(){},setCustomValidity(){},reportValidity(){},replaceChildren(...v){this.children=v},
+  closest(){return this},querySelector(){return this}});
+ const makeRoot=()=>{
+  const nodes=new Map();
+  return {querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []}};
+ };
+ const win=new EventTarget();
+ const location={pathname:'/transfers',search:'?name=Alice'};
+ const doc={title:'',documentElement:{lang:'en'},getElementById:()=>null};
+ const history={replaceState(_state,_title,url){historyCalls.push(url);location.search=new URL(url,'https://app.example.test').search},
+  pushState(_state,_title,url){this.replaceState(_state,_title,url)}};
+ const scope={document:doc,window:win,location,history,URLSearchParams,AbortController,Intl,PAGE_SIZE:100,
+  faMarketValue:{label:()=> 'Market value'},baseToArc:n=>n,MAX_BASE_FOR_PUBLIC_ARC:1e6,
+  transfersDiscoveryRequest:state=>'/api/players?name='+state.name,
+  projectTransfersDiscovery:()=>{throw Error('obsolete response must not be projected')},
+  MutationObserver:class{constructor(fn){this.fn=fn;this.disconnected=false;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
+  fetch:(url,opts)=>new Promise(resolve=>requests.push({url,signal:opts.signal,resolve}))};
+ // The controller reads globalThis.faMarketValue, as in the actual browser.
+ scope.globalThis=scope;
+ runInNewContext(source+'\nthis.mount=mountTransfers;',scope);
+ const root=makeRoot(),dispose=scope.mount(root);
+ try{
+  assert.equal(scope.mount(root),dispose);assert.equal(requests.length,1);assert.equal(observers.length,1);
+  assert.equal(requests[0].url,'/api/players?name=Alice');
+  location.pathname='/dashboard';location.search='?keep=1';doc.title='Dashboard';
+  const n=historyCalls.length;
+  win.dispatchEvent(new Event('popstate'));observers[0].fn();
+  assert.equal(historyCalls.length,n);assert.equal(location.search,'?keep=1');
+  assert.equal(doc.title,'Dashboard');assert.equal(requests.length,1);
+  dispose();dispose();assert.equal(requests[0].signal.aborted,true);assert.equal(observers[0].disconnected,true);
+  requests[0].resolve({ok:true,json:async()=>({})});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(doc.title,'Dashboard');assert.equal(historyCalls.length,n);
+  location.pathname='/transfers';location.search='?name=Bob';
+  const second=makeRoot(),disposeSecond=scope.mount(second);
+  try{
+   assert.equal(requests.length,2);assert.equal(requests[1].url,'/api/players?name=Bob');
+   root.querySelector('#transfers-reset').dispatchEvent(new Event('click'));
+   observers[0].fn();assert.equal(requests.length,2);
+   win.dispatchEvent(new Event('popstate'));assert.equal(requests.length,3);
+   assert.equal(requests[1].signal.aborted,true);
+  }finally{disposeSecond()}
+  assert.equal(requests[2].signal.aborted,true);assert.equal(observers[1].disconnected,true);
+ }finally{dispose();for(const request of requests)request.resolve({ok:false,status:503})}
+});

@@ -54,3 +54,14 @@ removes retry/global/page-show listeners, aborts current match reads and clears
 the timeout; late callbacks and responses cannot update the departed page.
 No router is mounted yet. Transfers and shared shell adapters remain pending;
 coordinate with active #894/#896 before modifying their overlapping paths.
+
+## Transfers controller checkpoint
+
+Transfers exposes mountTransfers(root) with a root-scoped, idempotent lifetime.
+Disposal aborts requests, invalidates request tickets, removes local/popstate
+listeners and disconnects the language observer. A cross-route popstate must
+never let the departed Transfers controller rewrite the incoming URL/title.
+Currency parsing, query serialization, discovery endpoint and valuation
+formatting are unchanged. #894 modifies these currency-specific lines; its
+integration must preserve both sets of changes. No change to #894 branch.
+The ordinary document still auto-mounts; shared shell integration is pending.
