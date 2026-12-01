@@ -14,6 +14,7 @@ if(root)mount();
 function mount(){
  const el=q=>root.querySelector(q),filters=Object.fromEntries([...root.querySelectorAll('[data-matches-filter]')].map(n=>[n.dataset.matchesFilter,n]));
  const body=el('[data-matches-rows]'),message=el('[data-matches-message]'),refresh=el('[data-matches-refresh]'),prev=el('[data-matches-prev]'),next=el('[data-matches-next]'),page=el('[data-matches-page]'),scroll=el('[data-matches-scroll]');
+ const permissionCache=window.faAdminPermissionsCache?.create(window);
  const skeleton=[...body.children].map(n=>n.cloneNode(true));
  const competitionIds=['IT','ENG','ES','DE','FR','PT','NL','BR','int'].flatMap(c=>[c+'-1',c+'-2']);
  const catalog=new Map(competitionIds.map(id=>[id,matchPublicContext({competitionId:id}).competitions[0]]));
@@ -35,7 +36,7 @@ function mount(){
  }
  let selected=selection();
  function syncFilters(){
-  filters.season.value=selected.season??(snapshot?String(snapshot.selectedSeason):'');
+  filters.season.value=selected.season??(range?String(range.last):'');
   filters.competition.value=selected.competition;filters.status.value=selected.status;
   if(range){filters.season.min=String(range.first);filters.season.max=String(range.last)}
  }
@@ -46,13 +47,13 @@ function mount(){
   if(selected.status!=='all')u.searchParams.set('status',selected.status);
   if(u.href!==location.href)history.pushState(history.state,'',u.pathname+u.search+u.hash);
  }
- function access(state){host.hidden=false;host.dataset.adminAccess=state;if(state==='granted'||state==='denied'){window.faAdminAccess=state==='granted';window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}))}}
+ function access(state){host.hidden=state==='denied';host.dataset.adminAccess=state;if(state==='granted'||state==='denied'){window.faAdminAccess=state==='granted';window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}))}}
  function paintControls(){
   root.setAttribute('aria-busy',String(busy));
   for(const n of Object.values(filters))n.disabled=busy||!allowed||!range;
   refresh.disabled=busy;prev.disabled=busy||!allowed||!snapshot||position===0;
   next.disabled=busy||!allowed||!snapshot?.nextCursor;page.textContent=snapshot?t('page')+' '+(position+1):'—';
-  message.textContent=messageKey?t(messageKey):'S'+snapshot.selectedSeason+' · '+t('day')+' '+snapshot.world.day;
+  message.textContent=messageKey?t(messageKey):'S'+snapshot.selectedSeason+' · '+t('day')+' '+(snapshot.selectedSeason<snapshot.world.seasonNumber?56:snapshot.world.day);
  }
  function placeholder(loading){
   body.replaceChildren(...skeleton.map(row=>{const n=row.cloneNode(true);n.classList.toggle('inspection-skeleton',loading);if(!loading)n.querySelectorAll('span').forEach(bar=>bar.remove());return n}));
@@ -100,7 +101,7 @@ function mount(){
  async function load(reset=false){
   if(reset){cursors=[null];position=0;}
   const current=++epoch;controller?.abort();controller=new AbortController();const signal=controller.signal;
-  const timer=setTimeout(()=>controller?.abort(),12000);
+  const active=controller,timer=setTimeout(()=>active.abort(),12000);
   snapshot=null;busy=true;messageKey='checking';render();
   try{
    const q=new URLSearchParams({competition:selected.competition,status:selected.status});
@@ -109,8 +110,8 @@ function mount(){
    const res=await fetch('/api/admin/matches?'+q,{credentials:'same-origin',cache:'no-store',signal});
    if(current!==epoch)return;
    if(!res.ok){
-    if(res.status===401||res.status===403){allowed=false;range=null;window.faAdminPermissionsCache?.clear?.();access('denied');messageKey='denied';}
-    else messageKey=res.status===409?'stale':'failed';
+    if(res.status===401||res.status===403){allowed=false;range=null;permissionCache?.clear();access('denied');messageKey='denied';}
+    else {if(!allowed&&res.status!==422)access('pending');messageKey=res.status===409?'stale':'failed';}
     return;
    }
    const data=validate(await res.json());if(current!==epoch)return;
@@ -131,7 +132,7 @@ function mount(){
  next.addEventListener('click',()=>{if(snapshot?.nextCursor&&!busy){cursors=cursors.slice(0,position+1);cursors.push(snapshot.nextCursor);position++;void load()}});
  window.addEventListener('popstate',()=>{selected=selection();syncFilters();void load(true)});
  window.addEventListener('pagehide',()=>{++epoch;controller?.abort();snapshot=null;range=null;allowed=false;busy=false;messageKey='checking';placeholder(false);host.hidden=true;host.dataset.adminAccess='pending'});
- window.addEventListener('pageshow',e=>{if(e.persisted){host.hidden=false;selected=selection();syncFilters();void load(true)}});
+ window.addEventListener('pageshow',e=>{if(e.persisted){host.hidden=false;permissionCache?.clear();selected=selection();syncFilters();void load(true)}});
  scroll.addEventListener('scroll',updateFade,{passive:true});window.addEventListener('resize',updateFade);
  new MutationObserver(()=>{paintCompetition();syncFilters();render()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  paintCompetition();syncFilters();access('pending');void load(true);
