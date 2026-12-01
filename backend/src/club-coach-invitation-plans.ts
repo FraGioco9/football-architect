@@ -1,0 +1,135 @@
+/** #855: transaction plans only. No HTTP entry point, no execution helper.
+ * Every eventual writer must commit guards, domain effects, Inbox delivery and
+ * the required economic proof/settlement together. In particular, never
+ * execute acceptance effects as a standalone D1 batch. */
+import {ApiError} from './errors.ts';
+import {hashText} from './auth.ts';
+import type {Database,Statement} from './database.ts';
+import type {WorldV1} from './types.ts';
+import {abortUnless} from './atomic-guard.ts';
+import {readClubAuthority,prepareClubCapabilityGuard,clubSessionGuard,type ClubSessionIdentity} from './club-role-authority.ts';
+import {COACH_INVITATION_SECONDS,normalizeCoachCandidate,parseCoachTerms,invitationResolution,invitationContractMatches,invalidInvitation,staleInvitation,type InvitationEvidence} from './club-coach-invitation-policy.ts';
+
+const fields='id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at,status,resolved_at';
+const fieldKeys=fields.split(',') as (keyof InvitationEvidence)[];
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const unavailable=()=>new ApiError(503,'coach_invitation_unavailable');
+const missing=()=>new ApiError(404,'coach_invitation_not_found');
+const validTime=(now:number)=>Number.isSafeInteger(now)&&now>0&&Number.isSafeInteger(now+COACH_INVITATION_SECONDS);
+function requireKey(key:string){
+ if(typeof key!=='string'||!uuid.test(key))throw invalidInvitation();
+ return key.toLowerCase();
+}
+async function requestIdentity(actor:string,key:string,body:unknown){
+ const businessKey='coach-invitation:'+await hashText(JSON.stringify([actor,requireKey(key)]));
+ return {businessKey,eventId:businessKey,requestHash:await hashText(JSON.stringify(body))};
+}
+type RequestIdentity=Awaited<ReturnType<typeof requestIdentity>>;
+async function replay(db:Database,session:ClubSessionIdentity,identity:RequestIdentity,now:number){
+ const rows=await db.batch([clubSessionGuard(db,session,now),db.prepare(
+ 'SELECT id,actor_id,request_hash,invitation_id,contract_id,kind FROM club_coach_events WHERE business_key=?').bind(identity.businessKey)]);
+ const row=rows[1].results[0];
+ if(!row)return null;
+ if(row.actor_id!==session.actor.id||row.request_hash!==identity.requestHash)throw new ApiError(409,'coach_request_conflict');
+ return {invitationId:String(row.invitation_id),contractId:row.contract_id===null?null:String(row.contract_id),kind:String(row.kind)};
+}
+function event(db:Database,identity:RequestIdentity,row:{clubKey:string;invitationId:string;contractId:string|null;actor:string;kind:string;world:WorldV1;now:number;payload:object}){
+ return db.prepare(`INSERT INTO club_coach_events
+ (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(identity.eventId,identity.businessKey,identity.requestHash,row.clubKey,row.contractId,
+ row.invitationId,row.actor,row.kind,row.world.generation,row.world.seasonNumber,row.world.day,row.now,JSON.stringify(row.payload));
+}
+function invitationGuard(db:Database,row:InvitationEvidence){
+ return abortUnless(db,'SELECT 1 FROM club_coach_invitations WHERE '+fieldKeys.map(k=>k+' IS ?').join(' AND '),fieldKeys.map(k=>row[k]));
+}
+function licenseGuard(db:Database,row:InvitationEvidence){
+ return abortUnless(db,`SELECT 1 FROM club_license_state l JOIN player_accounts a ON a.id=l.account_id
+ WHERE l.club_key=? AND l.version=? AND l.account_id=? AND a.status='active' AND a.email_verified_at IS NOT NULL`,
+ [row.club_key,row.license_version,row.inviter_id]);
+}
+function incumbentGuard(db:Database,row:InvitationEvidence){
+ return abortUnless(db,`SELECT 1 WHERE
+ ((? IS NULL AND NOT EXISTS(SELECT 1 FROM club_coach_contracts WHERE club_key=? AND closed_at IS NULL))
+ OR EXISTS(SELECT 1 FROM club_coach_contracts WHERE id=? AND version=? AND club_key=? AND generation=? AND closed_at IS NULL))`,
+ [row.expected_contract_id,row.club_key,row.expected_contract_id,row.expected_contract_version,row.club_key,row.generation]);
+}
+const freeCandidateGuard=(db:Database,id:string)=>abortUnless(db,`SELECT 1 FROM player_accounts a WHERE a.id=?
+ AND a.status='active' AND a.email_verified_at IS NOT NULL
+ AND NOT EXISTS(SELECT 1 FROM club_license_state l WHERE l.account_id=a.id)
+ AND NOT EXISTS(SELECT 1 FROM club_coach_contracts c WHERE c.coach_id=a.id AND c.closed_at IS NULL)`,[id]);
+
+/** Candidate resolution is by current canonical username, then bound to opaque account ID.
+ * No check for other pending offers: invitations deliberately reserve no authority. */
+export async function prepareCoachInvitation(db:Database,session:ClubSessionIdentity,clubKey:string,username:unknown,termsInput:unknown,key:string,now:number){
+ if(!validTime(now))throw invalidInvitation();
+ const terms=parseCoachTerms(termsInput),candidateName=normalizeCoachCandidate(username);
+ const identity=await requestIdentity(session.actor.id,key,{command:'invite',clubKey,candidateName,terms});
+ const previous=await replay(db,session,identity,now);
+ if(previous)return {replay:previous} as const;
+ const proof=await prepareClubCapabilityGuard(db,session,clubKey,'coach-appointment',now);
+ const {row,authority}=await readClubAuthority(db,clubKey,now);
+ if(authority.formalPresident!==session.actor.id||row.license_version===null)throw staleInvitation();
+ const candidate=await db.prepare("SELECT id FROM player_accounts WHERE username=? COLLATE NOCASE AND status='active' AND email_verified_at IS NOT NULL").bind(candidateName).first<{id:string}>();
+ if(!candidate||candidate.id===session.actor.id||candidate.id===authority.formalCoach)throw invalidInvitation();
+ const pending=await db.prepare('SELECT '+fields+" FROM club_coach_invitations WHERE club_key=? AND status='pending'").bind(clubKey).first<InvitationEvidence>();
+ const cleanupGuards:Statement[]=[],cleanupEffects:Statement[]=[];
+ if(pending){
+  const stale=pending.generation!==proof.world.generation||pending.license_version!==row.license_version||pending.inviter_id!==session.actor.id||
+   !invitationContractMatches(pending,row.contract_id,row.contract_version);
+  if(!stale&&now<pending.expires_at)throw new ApiError(409,'coach_invitation_pending');
+  const kind=now>=pending.expires_at?'expired':'cancelled';
+  const cleanupKey='coach-invitation-terminal:'+pending.id;
+  const cleanupIdentity={businessKey:cleanupKey,eventId:cleanupKey,requestHash:await hashText(JSON.stringify([pending.id,kind]))};
+  cleanupGuards.push(invitationGuard(db,pending));
+  cleanupEffects.push(db.prepare('UPDATE club_coach_invitations SET status=?,resolved_at=? WHERE id=?').bind(kind,now,pending.id),
+   event(db,cleanupIdentity,{clubKey,invitationId:pending.id,contractId:null,actor:session.actor.id,kind,world:proof.world,now,payload:{reason:kind==='expired'?'timeout':'stale_authority'}}));
+ }else cleanupGuards.push(abortUnless(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_coach_invitations WHERE club_key=? AND status='pending')",[clubKey]));
+ const invitation:InvitationEvidence={id:crypto.randomUUID(),club_key:clubKey,inviter_id:session.actor.id,candidate_id:candidate.id,
+  license_version:row.license_version,generation:proof.world.generation,kind:row.contract_id===null?'appointment':'replacement',
+  expected_contract_id:row.contract_id,expected_contract_version:row.contract_version,initial_seasons:terms.initialSeasons,
+  annual_salary_base:terms.annualSalaryBase,auto_renew:Number(terms.autoRenew),created_at:now,expires_at:now+COACH_INVITATION_SECONDS,status:'pending',resolved_at:null};
+ const guards=[...proof.guards,licenseGuard(db,invitation),incumbentGuard(db,invitation),
+  abortUnless(db,"SELECT 1 FROM player_accounts WHERE id=? AND username=? COLLATE NOCASE AND status='active' AND email_verified_at IS NOT NULL",[candidate.id,candidateName]),
+  ...cleanupGuards];
+ const effects=[...cleanupEffects,db.prepare('INSERT INTO club_coach_invitations('+fields+') VALUES('+fieldKeys.map(()=>'?').join(',')+')').bind(...fieldKeys.map(k=>invitation[k])),
+  event(db,identity,{clubKey,invitationId:invitation.id,contractId:null,actor:session.actor.id,kind:'invited',world:proof.world,now,payload:{kind:invitation.kind}})];
+ return {replay:null,world:proof.world,invitation,guards,effects} as const;
+}
+
+/** Resolution plans use immutable terms and both parties' exact authority.
+ * Replacement acceptance is intentionally blocked until the ledger settlement
+ * implementation can pay the incumbent and replace the term atomically. */
+export async function prepareCoachInvitationResolution(db:Database,session:ClubSessionIdentity,invitationId:string,action:'accept'|'decline'|'cancel',key:string,now:number){
+ if(!validTime(now)||!uuid.test(invitationId)||!['accept','decline','cancel'].includes(action))throw invalidInvitation();
+ const identity=await requestIdentity(session.actor.id,key,{command:action,invitationId});
+ const previous=await replay(db,session,identity,now);
+ if(previous)return {replay:previous} as const;
+ const invitation=await db.prepare('SELECT '+fields+' FROM club_coach_invitations WHERE id=?').bind(invitationId).first<InvitationEvidence>();
+ if(!invitation)throw missing();
+ const status=invitationResolution(invitation,session.actor.id,action,now);
+ const {world,row,membership}=await readClubAuthority(db,invitation.club_key,now);
+ if(world.generation!==invitation.generation||row.license_account!==invitation.inviter_id||row.license_version!==invitation.license_version||
+  !invitationContractMatches(invitation,row.contract_id,row.contract_version))throw staleInvitation();
+ const guards=[clubSessionGuard(db,session,now),...membership,invitationGuard(db,invitation),licenseGuard(db,invitation),incumbentGuard(db,invitation)];
+ const effects=[db.prepare('UPDATE club_coach_invitations SET status=?,resolved_at=? WHERE id=?').bind(status,now,invitation.id)];
+ let contractId:string|null=null;
+ if(action==='accept'){
+  if(invitation.kind!=='appointment')throw unavailable();
+  if(world.phase!=='active'&&world.phase!=='unstarted')throw unavailable();
+  guards.push(freeCandidateGuard(db,invitation.candidate_id));
+  const terms=parseCoachTerms({initialSeasons:invitation.initial_seasons,annualSalaryBase:invitation.annual_salary_base,autoRenew:invitation.auto_renew===1});
+  if(![0,1].includes(invitation.auto_renew))throw unavailable();
+  const season=Math.max(1,world.seasonNumber),day=Math.max(1,world.day);
+  contractId=crypto.randomUUID();
+  effects.push(db.prepare(`INSERT INTO club_coach_contracts
+   (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,initial_seasons,end_season,annual_salary_base,auto_renew)
+   VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(contractId,invitation.club_key,invitation.candidate_id,invitation.id,world.generation,now,season,day,
+   terms.initialSeasons,season+terms.initialSeasons-1,terms.annualSalaryBase,Number(terms.autoRenew)),
+   db.prepare(`INSERT INTO account_game_activity(account_id,last_access_at) VALUES(?,?)
+   ON CONFLICT(account_id) DO UPDATE SET last_access_at=MAX(last_access_at,excluded.last_access_at)`).bind(invitation.candidate_id,now));
+ }
+ effects.push(event(db,identity,{clubKey:invitation.club_key,invitationId:invitation.id,contractId,actor:session.actor.id,kind:status,world,now,payload:{}}));
+ // Required funding and payday guards are deliberately not implemented here;
+ // this is NOT an executable acceptance command, even for zero salary.
+ return {replay:null,world,invitation,contractId,requiresEconomicProof:action==='accept',guards,effects} as const;
+}
