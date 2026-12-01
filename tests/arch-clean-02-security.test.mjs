@@ -34,8 +34,8 @@ test('ARCH-CLEAN-02 security: approved hosting routes include exactly two Player
    source:'/inbox',destination:'/inbox/index.html'
   }]);
   assert.deepEqual(hosting.rewrites[0],{source:'/matches/:id([1-9][0-9]*)',destination:'/matches/_shared/index.html'});
-  assert.equal(hosting.redirects.filter(route=>route.source.startsWith('/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|monitoring|matches)')).length,2);
-  assert.equal(hosting.rewrites.filter(route=>route.source==='/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|monitoring|matches)').length,1);
+  assert.equal(hosting.redirects.filter(route=>route.source.startsWith('/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|monitoring|matches|audit)')).length,2);
+  assert.equal(hosting.rewrites.filter(route=>route.source==='/admin/:section(calendar|players|contracts|licenses|rewards|economy|reset|monitoring|matches|audit)').length,1);
   assert.equal(hosting.rewrites.some(r=>r.destination.includes('/app/')),false);
   assert.equal(publicRequestFile('/admin/monitoring'),'admin/monitoring/index.html');
   assert.equal(isAllowlistedPublicPath(publicRequestFile('/admin/monitoring')),true);
