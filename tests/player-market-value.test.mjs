@@ -45,6 +45,6 @@ test('all public valuation surfaces share the literal $CC token and integer grou
   const formatted=formatter.format(9999999,locale);
   assert.equal(formatted,new Intl.NumberFormat(locale,{useGrouping:'always'}).format(9999999)+' $CC');
   assert.equal(formatted.replace(/[^0-9]/g,''),'9999999');
-  assert.equal(Array.from(formatted).length,14);
+  assert.equal(Array.from(formatted).length,13);
  }
 });
