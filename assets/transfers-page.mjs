@@ -42,8 +42,8 @@ if(root){
   for(const node of root.querySelectorAll('[data-transfers-placeholder]'))node.placeholder=c[node.dataset.transfersPlaceholder]||'';
   region.setAttribute('aria-label',c.region);root.querySelector('[data-transfers-pager-label]').setAttribute('aria-label',c.pager);
   const label=valuation.label(currentLocale()),bounds=boundLabels[currentLocale()]||boundLabels.en;
-  root.querySelector('[data-transfers-value-min-label]').textContent=label+' ('+bounds[0]+', $ARC)';
-  root.querySelector('[data-transfers-value-max-label]').textContent=label+' ('+bounds[1]+', $ARC)';
+  root.querySelector('[data-transfers-value-min-label]').textContent=label+' ('+bounds[0]+', '+valuation.PUBLIC_CURRENCY.symbol+')';
+  root.querySelector('[data-transfers-value-max-label]').textContent=label+' ('+bounds[1]+', '+valuation.PUBLIC_CURRENCY.symbol+')';
   sortButton.querySelector('[data-transfers-value-label]').textContent=label;
   sortHead.setAttribute('aria-sort',state.sort?(state.order==='desc'?'descending':'ascending'):'none');
   document.title=c.title+' — Football Conductor';

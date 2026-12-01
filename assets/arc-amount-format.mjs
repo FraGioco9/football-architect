@@ -3,4 +3,4 @@
  * No implicit monetary conversion. */
 import * as shared from './market-value-format.js';
 const formatter=shared.default??globalThis.faMarketValue;
-export const {formatExactArc,formatCompactArc}=formatter;
+export const {PUBLIC_CURRENCY,formatExactArc,formatCompactArc}=formatter;

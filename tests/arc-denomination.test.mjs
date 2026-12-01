@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ARC_DENOMINATION,MAX_BASE_FOR_PUBLIC_ARC,baseToArc,arcToBaseExact,nullableBaseToArc,arcRangeToBase} from '../assets/arc-denomination.mjs';
-import {formatExactArc,formatCompactArc} from '../assets/arc-amount-format.mjs';
+import {PUBLIC_CURRENCY,formatExactArc,formatCompactArc} from '../assets/arc-amount-format.mjs';
 
 test('explicit denomination, exact signed round trips and baseline totals',()=>{
  assert.equal(ARC_DENOMINATION.arcPerBase,1000);
@@ -51,12 +51,12 @@ test('old rounding first, then conversion: both paydays and full annual wage',()
 
 test('compact formatter is explicit, signed, threshold-aware and not a multiplier',()=>{
  for(const [n,out] of [[0,'0'],[999,'999'],[1000,'1K'],[100000,'100K'],[125500,'125.5K'],[999994,'999.99K'],[999995,'1M'],[1000000,'1M'],[1005000,'1.01M'],[999995000,'1B'],[2400000000,'2.4B'],[-125500,'-125.5K']]){
-  assert.equal(formatCompactArc(n),out+' $ARC');
+  assert.equal(formatCompactArc(n),out+' $CC');
  }
- assert.equal(formatExactArc(125500),'125,500 $ARC');
- assert.equal(formatExactArc(-125500),'-125,500 $ARC');
- assert.equal(formatCompactArc(baseToArc(100)),'100K $ARC');
- assert.equal(formatCompactArc(100),'100 $ARC');
+ assert.equal(formatExactArc(125500),'125,500 $CC');
+ assert.equal(formatExactArc(-125500),'-125,500 $CC');
+ assert.equal(formatCompactArc(baseToArc(100)),'100K $CC');
+ assert.equal(formatCompactArc(100),'100 $CC');
  for(const value of [null,undefined,'1000',NaN,Infinity,1.2,Number.MAX_SAFE_INTEGER+1]){
   assert.equal(formatCompactArc(value),'—');
   assert.equal(formatExactArc(value),'—');
@@ -72,9 +72,20 @@ test('all five locale suffixes and decimal separators; regional aliases',()=>{
  fr:['100 k','1,25 M','2,4 Md'],
  };
  for(const [locale,amounts] of Object.entries(expected)){
-  [100000,1250000,2400000000].forEach((value,i)=>assert.equal(formatCompactArc(value,locale),amounts[i]+' $ARC'));
-  assert.equal(formatExactArc(1234567,locale),new Intl.NumberFormat(locale,{maximumFractionDigits:0,useGrouping:true}).format(1234567)+' $ARC');
+  [100000,1250000,2400000000].forEach((value,i)=>assert.equal(formatCompactArc(value,locale),amounts[i]+' $CC'));
+  assert.equal(formatExactArc(1234567,locale),new Intl.NumberFormat(locale,{maximumFractionDigits:0,useGrouping:true}).format(1234567)+' $CC');
  }
- assert.equal(formatCompactArc(1250000,'it-IT'),'1,25 mln $ARC');
- assert.equal(formatCompactArc(1250000,'unknown'),'1.25M $ARC');
+ assert.equal(formatCompactArc(1250000,'it-IT'),'1,25 mln $CC');
+ assert.equal(formatCompactArc(1250000,'unknown'),'1.25M $CC');
+});
+
+test('public currency branding is immutable and independent of denomination',()=>{
+ assert.deepEqual(PUBLIC_CURRENCY,{name:'Conductor Credits',symbol:'$CC'});
+ assert.ok(Object.isFrozen(PUBLIC_CURRENCY));
+ assert.equal(baseToArc(101),101000);
+ assert.equal(arcToBaseExact(101000),101);
+ for(const locale of ['en','de','es','fr','it']){
+  const expected=new Intl.NumberFormat(locale,{maximumFractionDigits:0,useGrouping:true}).format(-101000)+' $CC';
+  assert.equal(formatExactArc(-101000,locale),expected);
+ }
 });

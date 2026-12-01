@@ -5,6 +5,7 @@
 })(typeof window!=='undefined'?window:globalThis,()=>{
  /** #830: presentation of PUBLIC ARC amounts only. No implicit scaling.
   * Exact financial text and compact display deliberately use separate APIs. */
+ const PUBLIC_CURRENCY=Object.freeze({name:'Conductor Credits',symbol:'$CC'});
  const suffixes=Object.freeze({
   en:Object.freeze(['K','M','B']),
   it:Object.freeze([' mila',' mln',' mld']),
@@ -26,7 +27,7 @@
 
  /** Format the full signed integer, never round a confirmation or receipt. */
  function formatExactArc(value,locale='en'){
-  return valid(value)?localized(value,localeKey(locale),0)+' $ARC':'—';
+  return valid(value)?localized(value,localeKey(locale),0)+' '+PUBLIC_CURRENCY.symbol:'—';
  }
 
  /** Compact amount with at most 2 decimals; round half up in magnitude, then
@@ -42,7 +43,7 @@
   let rounded=hundredths(scales[index]);
   if(rounded>=100000n&&index<2)rounded=hundredths(scales[++index]);
   const number=Number(rounded)/100*(value<0?-1:1);
-  return localized(number,key,2)+suffixes[key][index]+' $ARC';
+  return localized(number,key,2)+suffixes[key][index]+' '+PUBLIC_CURRENCY.symbol;
  }
 
  const words={
@@ -53,6 +54,6 @@
   fr:['Valeur marchande','Commissions restantes estimées de l’agent (modèle provisoire)']
  };
  const copy=lang=>words[lang]||words.en;
- return Object.freeze({label:lang=>copy(lang)[0],help:lang=>copy(lang)[1],formatExactArc,formatCompactArc,
-  format:(value,lang='en')=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(lang,{useGrouping:'always'}).format(value)+' $ARC':'—'});
+ return Object.freeze({PUBLIC_CURRENCY,label:lang=>copy(lang)[0],help:lang=>copy(lang)[1],formatExactArc,formatCompactArc,
+  format:(value,lang='en')=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(lang,{useGrouping:'always'}).format(value)+' '+PUBLIC_CURRENCY.symbol:'—'});
 });

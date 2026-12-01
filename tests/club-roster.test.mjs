@@ -349,10 +349,10 @@ test('market value is a localized numeric Info column with stable missing-last s
  const players=[{id:1,market_value_arc:null},{id:2,market_value_arc:4700},{id:3,market_value_arc:0},{id:4,market_value_arc:4700}].map(p=>({...p,display_name:'Player '+p.id,nationality:'ITA',age:24,primary_position:'CM',height_cm:180,preferred_foot:'right'}));
  const snapshot={source:'ready',clubKey:'IT-1',count:players.length,players};
  const html=model.renderRoster('IT-1','it',model.copies.it,snapshot,'?sort=market_value_arc&order=asc');
- assert.match(html,/Valore di mercato/);assert.match(html,/4\.700 \$ARC/);assert.match(html,/0 \$ARC/);
+ assert.match(html,/Valore di mercato/);assert.match(html,/4\.700 \$CC/);assert.match(html,/0 \$CC/);
  const modern={...snapshot,arcDenomination:'arc-denomination-v2',players:players.map(p=>({...p,market_value_arc:p.market_value_arc===null?null:p.market_value_arc*1000}))};
  const modernHtml=model.renderRoster('IT-1','it',model.copies.it,modern,'?sort=market_value_arc&order=asc');
- assert.match(modernHtml,/4,7 mln \$ARC/);
+ assert.match(modernHtml,/4,7 mln \$CC/);
  assert.deepEqual([...modernHtml.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,2,4,1]);
  assert.deepEqual([...html.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[3,2,4,1]);
  assert.doesNotMatch(model.renderRoster('IT-1','it',model.copies.it,snapshot,'?view=attributes&group=technical'),/data-club-roster-sort="market_value_arc"/);
@@ -373,7 +373,7 @@ test('#763 Roster Overview matches Players columns except the redundant Club col
   const loaded=model.renderRoster('IT-1',lang,model.copies[lang],snapshot,'');
   assert.deepEqual(headerKeys(loaded),expected);
   assert.equal((loaded.match(/<td(?:\s|>)/g)||[]).length,7);
-  assert.match(loaded,/\$ARC<\/td><\/tr>/);
+  assert.match(loaded,/\$CC<\/td><\/tr>/);
   assert.doesNotMatch(loaded,/app-players-club-col|app-players-club-cell|data-club-roster-sort="(?:undefined|club)"/);
   for(const view of ['stats','attributes'])assert.doesNotMatch(model.renderRoster('IT-1',lang,model.copies[lang],snapshot,'?view='+view),/app-market-value-col|app-players-club-col|app-players-club-cell/);
  }
@@ -416,11 +416,11 @@ test('Contracts internal roster mode exposes only public signed salary and expir
  assert.equal(q.toString(),'view=contracts');
  const row={id:1,display_name:'Example Player',nationality:'ITA',primary_position:'GK',secondary_positions:[],age:21,contract:{expiresSeason:2,currentSeasonalSalaryArc:125,representation:{kind:'human',username:'Agent01'}}};
  const html=model.renderRoster('IT-1','en',model.copies.en,{source:'ready',clubKey:'IT-1',count:1,players:[row]},'?view=contracts');
- assert.match(html,/data-roster-mode="contracts"/);assert.match(html,/Season 2/);assert.match(html,/125 \$ARC/);assert.match(html,/Agent01/);
+ assert.match(html,/data-roster-mode="contracts"/);assert.match(html,/Season 2/);assert.match(html,/125 \$CC/);assert.match(html,/Agent01/);
  assert.match(html,/class="club-roster-player-link" href="\/players\/1"/);
- assert.match(html,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125 \$ARC<\/a>/);
+ assert.match(html,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125 \$CC<\/a>/);
  const modern=model.renderRoster('IT-1','en',model.copies.en,{source:'ready',clubKey:'IT-1',count:1,arcDenomination:'arc-denomination-v2',players:[{...row,contract:{...row.contract,currentSeasonalSalaryArc:125000}}]},'?view=contracts');
- assert.match(modern,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125K \$ARC<\/a>/);
+ assert.match(modern,/class="club-roster-salary-link" href="\/players\/1\?view=contract">125K \$CC<\/a>/);
  assert.match(modern,/class="club-roster-agent-link" href="\/profile\/Agent01">Agent01<\/a>/);
  assert.match(html,/Salary \/ season/);
  assert.doesNotMatch(html,/data-club-roster-control=|Annual payroll|Expiring|data-club-roster-sort="market_value_arc"/);

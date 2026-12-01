@@ -597,10 +597,10 @@ test('#830 Rewards presentation scales only completed base calculations and pres
  assert.equal(rewardTotals().pool,2400000);
  assert.equal(rewardBaseToPublicArc(rewardTotals().pool),2400000000);
  assert.deepEqual(plannedRewardInstallments(rewardTotals()).map(x=>rewardBaseToPublicArc(x.total)),[676800000,1723200000]);
- for(const [locale,expected] of Object.entries({en:'2.4B',it:'2,4 mld',de:'2,4 Mrd.',es:'2,4 mil M',fr:'2,4 Md'}))assert.equal(formatRewardBaseAmount(2400000,locale),expected+' $ARC');
- assert.equal(formatRewardBaseAmount(1723200,'en',{exact:true}),'1,723,200,000 $ARC');
- assert.equal(formatRewardBaseAmount(133333.333,'en',{average:true,exact:true}),'≈ 133,333,000 $ARC');
- assert.equal(formatRewardBaseAmount(0),'0 $ARC');
+ for(const [locale,expected] of Object.entries({en:'2.4B',it:'2,4 mld',de:'2,4 Mrd.',es:'2,4 mil M',fr:'2,4 Md'}))assert.equal(formatRewardBaseAmount(2400000,locale),expected+' $CC');
+ assert.equal(formatRewardBaseAmount(1723200,'en',{exact:true}),'1,723,200,000 $CC');
+ assert.equal(formatRewardBaseAmount(133333.333,'en',{average:true,exact:true}),'≈ 133,333,000 $CC');
+ assert.equal(formatRewardBaseAmount(0),'0 $CC');
  for(const invalid of [null,undefined,NaN,Infinity,-1,1.5,Number.MAX_SAFE_INTEGER])assert.equal(formatRewardBaseAmount(invalid),'—');
  for(const id of REWARD_IDS){
   const rule=competitionRewards(id),installments=plannedRewardInstallments(rule);
@@ -615,9 +615,9 @@ test('#830 Rewards presentation scales only completed base calculations and pres
   const generated=readFileSync(new URL('../'+path,import.meta.url),'utf8');
   assert.equal(refreshRewardAmounts(generated),generated,path+' first paint parity');
  }
- assert.match(renderAdminRewards([],String),/data-reward-amount="2400000">2\.4B \$ARC/);
- const original='<span data-reward-amount="160000">160,000 $ARC</span>';
- assert.equal(refreshRewardAmounts(original),'<span data-reward-amount="160000">160M $ARC</span>');
+ assert.match(renderAdminRewards([],String),/data-reward-amount="2400000">2\.4B \$CC/);
+ const original='<span data-reward-amount="160000">160,000 $CC</span>';
+ assert.equal(refreshRewardAmounts(original),'<span data-reward-amount="160000">160M $CC</span>');
  assert.equal(refreshRewardAmounts(refreshRewardAmounts(original)),refreshRewardAmounts(original));
  for(const day of [28,56]){
   const plan=planRewardSettlement(rewardFixture(day));
