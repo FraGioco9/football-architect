@@ -30,8 +30,8 @@ test('#532 Club Roster Info follows public Positions-before-Age while preserving
   const html=model.render(manifest,club,language,'?view=info',null,1,null,snap);
   const table=html.slice(html.indexOf('<table class="app-players-table club-roster-table"'));
   assert.deepEqual([...table.matchAll(/data-club-roster-sort="([^"]+)"/g)].slice(0,7).map(x=>x[1]),
-   ['nationality','name','positions','age','height','foot','market_value_arc'],language+' header order');
-  const marketHeader=[...table.matchAll(/<th\b[^>]*>[\s\S]*?<\/th>/g)].find(m=>m[0].includes('data-club-roster-sort="market_value_arc"'))?.[0];
+   ['nationality','name','positions','age','height','foot','market_value_cc'],language+' header order');
+  const marketHeader=[...table.matchAll(/<th\b[^>]*>[\s\S]*?<\/th>/g)].find(m=>m[0].includes('data-club-roster-sort="market_value_cc"'))?.[0];
   assert.ok(marketHeader,language+' market value header');
   assert.doesNotMatch(marketHeader,/\b(?:title|data-roster-stat-help)\s*=/,language+' market value header has no tooltip');
   assert.match(table,/<colgroup><col class="app-players-flag-column"><col class="app-players-name-column"><col class="app-players-view-third-column">/);
@@ -44,10 +44,10 @@ test('#532 Club Roster Info follows public Positions-before-Age while preserving
  assert.match(gen,/bootstrapClubFirstPaint\.toString\(\)/);
  for(const src of [shell,read('assets/club-first-paint.mjs')]){
   assert.match(src,/else if\(index===2\)col\.className='app-players-view-third-column'/);
-  assert.match(src,/\['nationality','name','positions','age','height','foot','market_value_arc'\]/);
+  assert.match(src,/\['nationality','name','positions','age','height','foot','market_value_cc'\]/);
  }
  assert.deepEqual([...shell.matchAll(/data-club-roster-sort="([^"]+)"/g)].slice(0,7).map(x=>x[1]),
-  ['nationality','name','positions','age','height','foot','market_value_arc']);
+  ['nationality','name','positions','age','height','foot','market_value_cc']);
  assert.equal((shell.match(/class="app-players-loading-row"/g)||[]).length,5);
  const css=read('assets/app.css');
  assert.match(css,/\.app-players-table:not\(\[data-players-public\]\):not\(\[data-players-table-mode="attributes"\]\) col\.app-players-view-third-column\{width:var\(--app-players-positions-width\)\}/);
@@ -62,10 +62,10 @@ test('#532 Admin preview retains protected draft flow and common player column o
  assert.match(preview,/<th scope="col">Player<\/th><th scope="col">Positions<\/th><th scope="col">Age<\/th>/);
  assert.equal((preview.match(/class="app-players-loading-row"/g)||[]).length,5);
  const js=read('assets/admin-players-preview.js');
- assert.match(js,/view==='overview'\?\['nationality','name','positions','age','height','foot','market_value_arc'\]/);
+ assert.match(js,/view==='overview'\?\['nationality','name','positions','age','height','foot','market_value_cc'\]/);
  assert.match(js,/if\(view==='overview'\)\{\s*addCell\(row,positions\);\s*addCell\(row,Number\.isSafeInteger\(player\.age\)/);
  assert.match(js,/target\.searchParams\.set\('draftId',id\)/);
- assert.match(js,/authorizedPost\('\/api\/admin\/players\/draft',\{draftId:id,denomination:'arc2'\}\)/);
+ assert.match(js,/authorizedPost\('\/api\/admin\/players\/draft',\{draftId:id,denomination:'cc2'\}\)/);
  assert.match(read('assets/app.css'),/\.app-players-table:not\(\[data-players-public\]\):not\(\[data-players-table-mode="attributes"\]\) th:nth-child\(3\)\{width:var\(--app-players-positions-width\)\}/);
 });
 
@@ -81,7 +81,7 @@ test('#777 Admin Contracts aligns signed-term columns and read-only first paint'
  for(const row of rows)assert.equal((row.match(/<td\b/g)||[]).length,8);
  const js=read('assets/admin-contracts.js'),css=read('assets/admin-settings.css');
  assert.match(js,/const c=p\.contract/);
- assert.match(js,/c\.annualSalaryArc/);
+ assert.match(js,/c\.annualSalaryCc/);
  assert.match(js,/c\.durationSeasons/);
  assert.match(js,/c\.startTick/);
  assert.match(js,/c\.endTick-1/);
@@ -95,10 +95,10 @@ test('#777 Admin Contracts aligns signed-term columns and read-only first paint'
 
 test('Market value table headings do not attach the valuation tooltip',()=>{
  const surfaces=[
-  ['assets/players-directory.js','players/index.html','data-players-sort="market_value_arc"'],
+  ['assets/players-directory.js','players/index.html','data-players-sort="market_value_cc"'],
   ['assets/admin-players-preview.js','admin/players/preview/index.html','class="app-market-value-col"'],
   ['assets/transfers-page.mjs','transfers/index.html','id="transfers-value-sort"'],
-  ['assets/club-model.js','clubs/_shared/index.html','data-club-roster-sort="market_value_arc"']
+  ['assets/club-model.js','clubs/_shared/index.html','data-club-roster-sort="market_value_cc"']
  ];
  for(const [source,page,marker] of surfaces){
   assert.doesNotMatch(read(source),/\b(?:faMarketValue|marketUI|valuation)\?*\.help\s*\(/,source);

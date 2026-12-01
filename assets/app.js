@@ -146,7 +146,7 @@
       rewardOutcome:"Outcome",
       rewardClubs:"Clubs",
       rewardWeight:"Weight",
-      rewardPerClubAmount:"$ARC per club",
+      rewardPerClubAmount:"{currency} per club",
       rewardRank:"Rank",
       rewardCreditSchedule:"Planned payments",
       rewardPaymentDay:"Payment",
@@ -483,7 +483,7 @@
       rewardOutcome:"Ergebnis",
       rewardClubs:"Vereine",
       rewardWeight:"Gewicht",
-      rewardPerClubAmount:"$ARC pro Verein",
+      rewardPerClubAmount:"{currency} pro Verein",
       rewardRank:"Rang",
       rewardCreditSchedule:"Geplante Zahlungen",
       rewardPaymentDay:"Zahlung",
@@ -820,7 +820,7 @@
       rewardOutcome:"Resultado",
       rewardClubs:"Clubes",
       rewardWeight:"Peso",
-      rewardPerClubAmount:"$ARC por club",
+      rewardPerClubAmount:"{currency} por club",
       rewardRank:"Posición",
       rewardCreditSchedule:"Pagos previstos",
       rewardPaymentDay:"Pago",
@@ -1157,7 +1157,7 @@
       rewardOutcome:"Résultat",
       rewardClubs:"Clubs",
       rewardWeight:"Poids",
-      rewardPerClubAmount:"$ARC par club",
+      rewardPerClubAmount:"{currency} par club",
       rewardRank:"Rang",
       rewardCreditSchedule:"Versements prévus",
       rewardPaymentDay:"Versement",
@@ -1494,7 +1494,7 @@
       rewardOutcome:"Esito",
       rewardClubs:"Club",
       rewardWeight:"Peso",
-      rewardPerClubAmount:"$ARC per club",
+      rewardPerClubAmount:"{currency} per club",
       rewardRank:"Posizione",
       rewardCreditSchedule:"Pagamenti previsti",
       rewardPaymentDay:"Pagamento",
@@ -1837,7 +1837,12 @@
       if(definition)for(const node of document.querySelectorAll('[data-competition-outcome]'))node.textContent=runtime.faCompetitionRulesView[node.hasAttribute('data-competition-legend')?'legendLabel':'outcomeLabel'](definition,{kind:node.dataset.competitionOutcome,targetPhaseId:node.dataset.competitionTarget},language());
     }
     for (const node of words()) {
-      if (Object.hasOwn(strings, node.dataset.appI18n)) node.textContent = strings[node.dataset.appI18n];
+      if (Object.hasOwn(strings, node.dataset.appI18n)) {
+        const copy=strings[node.dataset.appI18n];
+        if(node.dataset.appI18n==='rewardPerClubAmount'){
+          if(node.dataset.currencySymbol)node.textContent=copy.replace('{currency}',node.dataset.currencySymbol);
+        }else node.textContent=copy;
+      }
     }
     for (const node of accessible()) {
       if (Object.hasOwn(strings, node.dataset.appAria)) node.setAttribute("aria-label", strings[node.dataset.appAria]);

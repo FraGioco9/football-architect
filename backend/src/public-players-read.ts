@@ -9,7 +9,7 @@ import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
 import {projectPublicFootballerDirectoryRecord,type InternalFootballer} from './footballer-public-projection.ts';
 import type {PublicPlayerFilters} from './public-players-filters.mjs';
 import {marketValueIndexVersion,marketValueIndexReadiness} from './player-market-value-index.ts';
-import {arcRangeToBase} from '../../assets/arc-denomination.mjs';
+import {ccRangeToBase} from '../../assets/cc-denomination.mjs';
 
 export const PUBLIC_PLAYER_PAGE_SIZE=50;
 const clubNames=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c.primaryName] as const));
@@ -17,11 +17,11 @@ if(clubNames.size!==320)throw Error('Invalid canonical club catalogue');
 const FILTER_ATTRIBUTE_KEYS=new Set('passing technique dribbling shooting crossing tackling marking heading vision positioning decisions composure speed strength stamina agility gk_reflexes gk_handling gk_positioning gk_aerial'.split(' '));
 interface StoredPlayer extends InternalFootballer {age?:number}
 interface StoredRow {id:number;payload_json:string;club_key:string|null}
-interface RankedRow extends StoredRow {cached_market_value_arc:number|null}
+interface RankedRow extends StoredRow {cached_market_value_cc:number|null}
 interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number;effective_contract_id:number|null}
 
 /** Count and page over the exact same server-side predicate, never a client-side 50-row filter. */
-export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={},denomination?:'arc2'){
+export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={},denomination?:'cc2'){
  if(!Number.isSafeInteger(page)||page<1||page>9999)throw new ApiError(422,'invalid_public_request');
  const before=await readWorld(db);await assertOpeningPublished(db);
  // Persisted player identities survive sporting world resets; the generation
@@ -94,7 +94,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
   ...[...FILTER_ATTRIBUTE_KEYS].map(key=>[key,"json_extract(payload_json,'$.attributes."+key+"')"] as [string,string])
  ]);
  if(filters.order!==undefined&&!filters.sort)throw new ApiError(422,'invalid_public_request');
- const valueSort=filters.sort==='market_value_arc';
+ const valueSort=filters.sort==='market_value_cc';
  const valueRange=filters.valueMin!==undefined||filters.valueMax!==undefined;
  if([filters.valueMin,filters.valueMax].some(v=>v!==undefined&&(!Number.isSafeInteger(v)||v<0))||
     (filters.valueMin!==undefined&&filters.valueMax!==undefined&&filters.valueMin>filters.valueMax))throw new ApiError(422,'invalid_public_request');
@@ -117,20 +117,20 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
  if(valueSort||valueRange){
   const version=await marketValueIndexVersion();
   const rankedPredicates=['v.config_version=?',...predicates],rankedValues=[version,...values];
-  const bounds=denomination==='arc2'?arcRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
-  if(bounds.min!==undefined){rankedPredicates.push('v.market_value_arc>=?');rankedValues.push(bounds.min);}
-  if(bounds.max!==undefined){rankedPredicates.push('v.market_value_arc<=?');rankedValues.push(bounds.max);}
+  const bounds=denomination==='cc2'?ccRangeToBase(filters.valueMin,filters.valueMax):{min:filters.valueMin,max:filters.valueMax};
+  if(bounds.min!==undefined){rankedPredicates.push('v.market_value_cc>=?');rankedValues.push(bounds.min);}
+  if(bounds.max!==undefined){rankedPredicates.push('v.market_value_cc<=?');rankedValues.push(bounds.max);}
   const rankedWhere=' WHERE '+rankedPredicates.join(' AND ');
   const base=' FROM player_market_values v';
   const join=' JOIN generated_players p ON p.id=v.player_id';
   const countRanked='SELECT COUNT(*) AS n'+base+(predicates.length?join:'')+rankedWhere;
   const rankedOrder=valueSort
-   ?'v.market_value_arc IS NULL ASC,v.market_value_arc '+(filters.order==='asc'?'ASC':'DESC')+',v.player_id ASC'
+   ?'v.market_value_cc IS NULL ASC,v.market_value_cc '+(filters.order==='asc'?'ASC':'DESC')+',v.player_id ASC'
    :sortExpression?sortExpression+' COLLATE NOCASE '+(filters.order==='desc'?'DESC':'ASC')+',p.id ASC':'v.player_id DESC';
   const outerOrder=rankedOrder.replaceAll('v.','ranked.');
-  const pageRanked='WITH ranked AS (SELECT v.player_id,v.market_value_arc'+base+
+  const pageRanked='WITH ranked AS (SELECT v.player_id,v.market_value_cc'+base+
    (predicates.length||sortExpression?join:'')+rankedWhere+' ORDER BY '+rankedOrder+' LIMIT ? OFFSET ?) '+
-   'SELECT p.id,p.payload_json,a.club_key,ranked.market_value_arc AS cached_market_value_arc FROM ranked JOIN generated_players p ON p.id=ranked.player_id '+
+   'SELECT p.id,p.payload_json,a.club_key,ranked.market_value_cc AS cached_market_value_cc FROM ranked JOIN generated_players p ON p.id=ranked.player_id '+
    'LEFT JOIN '+CURRENT_PLAYER_CONTRACTS_SQL+' a ON a.player_id=p.id ORDER BY '+outerOrder;
   // Readiness, count and ranked page share a single transaction snapshot.
   // Public GET never fills a cache or returns a partial/stale ranking.
@@ -148,7 +148,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
    throw new ApiError(503,'players_unavailable');
   const players=ranked.map(row=>{
    const player=project(row);
-   if(player.market_value_arc!==row.cached_market_value_arc)throw new ApiError(503,'players_unavailable');
+   if(player.marketValueBaseCc!==row.cached_market_value_cc)throw new ApiError(503,'players_unavailable');
    return player;
   });
   await assertOpeningPublished(db);const after=await readWorld(db);
@@ -222,8 +222,8 @@ export async function readPublicPlayer(db:Database,id:number){
  const contract=contractDetails&&term?{
   status:contractDetails.status,clubKey:term.clubKey,signedAt:term.signedAt,
   startTick:term.startTick,endTick:term.endTick,durationSeasons:term.durationSeasons,
-  remainingDays:term.remainingDays,salaryPerSeasonArc:term.currentSeasonalSalaryArc,
-  paidThisSeasonArc:term.paidThisSeasonArc
+  remainingDays:term.remainingDays,salaryPerSeasonBaseCc:term.currentSeasonalSalaryBaseCc,
+  paidThisSeasonBaseCc:term.paidThisSeasonBaseCc
  }:{status:contractDetails?.status??'unavailable'};
  return {player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
   clubKey,portraitApproved:row.portrait_approved===1},contract,representation:contractDetails?.representation??null};

@@ -141,7 +141,7 @@
   if(Object.hasOwn(groups,context.returnGroup))hash.set('group',context.returnGroup);
   if(numeric(context.returnPage)&&Number(context.returnPage)<=1000)hash.set('page',context.returnPage);
   if(context.returnScroll&&/^(0|[1-9][0-9]{0,5})$/.test(context.returnScroll))hash.set('scroll',context.returnScroll);
-  if(context.returnSort&&['name','nationality','positions','age','height','foot','market_value_arc',...attrKeys].includes(context.returnSort)){
+  if(context.returnSort&&['name','nationality','positions','age','height','foot','market_value_cc',...attrKeys].includes(context.returnSort)){
    hash.set('sort',context.returnSort);
    if(['asc','desc'].includes(context.returnOrder))hash.set('order',context.returnOrder);
   }
@@ -397,8 +397,8 @@
   if(['free_agent','retired','unavailable'].includes(c.status))return Object.keys(c).length===1;
   return typeof c.clubKey==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(c.clubKey)
     &&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))
-    &&['startTick','endTick','durationSeasons','remainingDays','salaryPerSeasonArc','paidThisSeasonArc'].every(k=>contractInteger(c[k]))
-    &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.salaryPerSeasonArc>0;
+    &&['startTick','endTick','durationSeasons','remainingDays','salaryPerSeasonCc','paidThisSeasonCc'].every(k=>contractInteger(c[k]))
+    &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.salaryPerSeasonCc>0;
  }
  // The same fixed mobile breakpoint applies to every club and signing timestamp.
  const contractCompactLayout=()=>window.matchMedia('(max-width:620px)').matches;
@@ -460,7 +460,7 @@
   if(note)note.textContent=contractState==='error'||status==='unavailable'?w[24]:'';
   contractHost.setAttribute('aria-busy',String(contractState==='loading'));
   const duration=n=>n+' '+({en:n===1?'season':'seasons',it:n===1?'stagione':'stagioni',de:n===1?'Saison':'Saisons',es:n===1?'temporada':'temporadas',fr:n===1?'saison':'saisons'}[locale]||'seasons');
-  const money=n=>globalThis.faMarketValue?.formatCompactArc(n,locale)||'—';
+  const money=n=>globalThis.faMarketValue?.formatCompactCc(n,locale)||'—';
   const day=t=>w[20]+' '+(Math.floor(t/56)+1)+' · '+w[21]+' '+(t%56+1);
   const expiry=t=>t%56===0?w[22]+' '+Math.floor(t/56):day(t-1);
   const states={under_contract:w[13],signed_pending:w[14],free_agent:w[15],retired:w[16],unavailable:w[17]};
@@ -470,8 +470,8 @@
    values.signed=contractSignedDate(c.signedAt,locale,compact);
    values.start=day(c.startTick);values.expiry=expiry(c.endTick);values.duration=duration(c.durationSeasons);
    values.remaining=new Intl.NumberFormat(locale,{style:'unit',unit:'day',unitDisplay:'long'}).format(c.remainingDays);
-   values.currentSalary=money(c.salaryPerSeasonArc);
-   values.paid=money(c.paidThisSeasonArc);
+   values.currentSalary=money(c.salaryPerSeasonCc);
+   values.paid=money(c.paidThisSeasonCc);
    const entry=clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===c.clubKey);
    const match=c.clubKey.split('-'),link=document.createElement('a');link.className='app-player-history-link';link.href='/clubs/'+match[0].toLowerCase()+'/'+match[1]+'/overview';
    link.textContent=contractClubName(entry,c.clubKey,compact);
@@ -539,7 +539,7 @@
  function render(){
   if(!active())return;
   if(marketLabel){marketLabel.textContent=globalThis.faMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.faMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
-  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactArc(player?.market_value_arc,language())||'—');
+  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactCc(player?.market_value_cc,language())||'—');
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
   // Browser title depends on public entity identity, not the selected tab.
   const candidate=player&&(safeName(player.display_name)||safeName([player.first_name,player.last_name].filter(Boolean).join(' ')));
@@ -620,16 +620,16 @@
   if(!session.ok){permissionCache?.clear();throw Error('denied');}
   const csrf=(await session.json()).csrfToken;
   if(typeof csrf!=='string'||!csrf)throw Error('denied');
-  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId,denomination:'arc2'})});
+  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId,denomination:'cc2'})});
   if(!resp.ok){if(resp.status===401||resp.status===403)permissionCache?.clear();throw Error(resp.status===401||resp.status===403?'denied':'expired');}
   const draft=await resp.json();
-  if(draft.arcDenomination!=='arc-denomination-v2'||draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
+  if(draft.ccDenomination!=='cc-denomination-v2'||draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
   const p=draft.candidates[Number(context.index)-1];
   // Legacy snapshots never contained preview_id; verified draft and index suffice.
   if(!p||(p.preview_id!==undefined&&p.preview_id!=='trial-'+String(context.index).padStart(4,'0')))throw Error('expired');
   previewCommitted=draft.status==='committed';
   // Explicit public/detail projection. Never retain internal options or metadata.
-  const permitted=['first_name','last_name','display_name','nationality','secondary_nationality','age','height_cm','preferred_foot','primary_position','secondary_positions','career_status','market_value_arc'];
+  const permitted=['first_name','last_name','display_name','nationality','secondary_nationality','age','height_cm','preferred_foot','primary_position','secondary_positions','career_status','market_value_cc'];
   const projected=Object.fromEntries(permitted.filter(k=>Object.hasOwn(p,k)).map(k=>[k,p[k]]));
   projected.attributes=Object.fromEntries(attrKeys.filter(k=>Number.isSafeInteger(p.attributes?.[k])).map(k=>[k,p.attributes[k]]));
   return projected;
@@ -659,9 +659,9 @@
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group'].includes(k))))throw Error('not-found');
    const response=preview?{player:await authorizedDraft()}:await (async()=>{
-    const res=await fetch('/api/players/'+id+'?denomination=arc2',{credentials:'omit',cache:'no-store',signal});
+    const res=await fetch('/api/players/'+id+'?denomination=cc2',{credentials:'omit',cache:'no-store',signal});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
-    if(res.headers.get('X-FA-ARC-Denomination')!=='arc-denomination-v2')throw Error('error');
+    if(res.headers.get('X-FA-CC-Denomination')!=='cc-denomination-v2')throw Error('error');
     return await res.json();
    })();
    if(!active()||ticket!==request)return;

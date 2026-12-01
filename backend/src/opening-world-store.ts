@@ -22,17 +22,17 @@ type Slot={slotKey:string;age:number;primaryNationality:string;primaryPosition:s
 type Intent={slotKey:string;kind:'reuse';playerId:number}|{slotKey:string;kind:'generate';slot:Slot;privateRetirementAge:number};
 type Entry={slotKey:string;kind:'reuse'|'generate';playerId:number;fingerprint:string};
 type Receipt={runKey:string;index:number;requestHash:string;beforeHighWater:number;afterHighWater:number;entries:Entry[]};
-type SnapshotRow={id:number;batch_id:string;world_generation:string;entry_season:number;payload_json:string;schema_version:string;prompt_version:string;snapshot_json:string;status:string;asset_key:string|null;input_revision:number;config_version:string|null;market_value_arc:number|null};
+type SnapshotRow={id:number;batch_id:string;world_generation:string;entry_season:number;payload_json:string;schema_version:string;prompt_version:string;snapshot_json:string;status:string;asset_key:string|null;input_revision:number;config_version:string|null;market_value_cc:number|null};
 const insist=(ok:unknown,message:string)=>{if(!ok)throw Error(message)};
 const isHash=(x:string)=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
 export async function openingDigest(value:unknown){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)));
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
-function tuple(r:SnapshotRow){return [r.id,r.batch_id,r.world_generation,r.entry_season,r.payload_json,r.schema_version,r.prompt_version,r.snapshot_json,r.status,r.asset_key,r.input_revision,r.config_version,r.market_value_arc]}
+function tuple(r:SnapshotRow){return [r.id,r.batch_id,r.world_generation,r.entry_season,r.payload_json,r.schema_version,r.prompt_version,r.snapshot_json,r.status,r.asset_key,r.input_revision,r.config_version,r.market_value_cc]}
 export async function fingerprint(r:SnapshotRow):Promise<Fingerprint>{return {id:r.id,fingerprint:await openingDigest(tuple(r))}}
 const selectRows=`SELECT p.id,p.batch_id,p.world_generation,p.entry_season,p.payload_json,
- q.schema_version,q.prompt_version,q.snapshot_json,q.status,q.asset_key,v.input_revision,v.config_version,v.market_value_arc
+ q.schema_version,q.prompt_version,q.snapshot_json,q.status,q.asset_key,v.input_revision,v.config_version,v.market_value_cc
  FROM generated_players p LEFT JOIN player_portrait_profiles q ON q.player_id=p.id LEFT JOIN player_market_values v ON v.player_id=p.id`;
 const highWaterSql="SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name='generated_players'),0) AS n";
 export async function readOpeningObservation(db:Database){
@@ -130,7 +130,7 @@ export async function commitLocalOpeningBatch(db:Database,session:AdminSession,r
   payload.id=id;
   const portrait=await buildFamilyV42PortraitSnapshotForPlayer({...candidate,id,name_origins:resolveCatalogueNameOrigins(candidate)});
   const update=marketValueIndexUpdate(id,0,null,candidate);
-  const row={id,batch_id:draftId!,world_generation:root.worldGeneration,entry_season:0,payload_json:JSON.stringify(payload),schema_version:portrait.schema_version,prompt_version:portrait.prompt_version,snapshot_json:JSON.stringify(portrait),status:'pending',asset_key:null,input_revision:0,config_version:indexVersion,market_value_arc:update.value};
+  const row={id,batch_id:draftId!,world_generation:root.worldGeneration,entry_season:0,payload_json:JSON.stringify(payload),schema_version:portrait.schema_version,prompt_version:portrait.prompt_version,snapshot_json:JSON.stringify(portrait),status:'pending',asset_key:null,input_revision:0,config_version:indexVersion,market_value_cc:update.value};
   records.push(candidate);newRows.push(row);snapshots.push(portrait);updates.push(update);
   entries.push({slotKey:e.slotKey,kind:e.kind,playerId:id,fingerprint:(await fingerprint(row)).fingerprint});
  }
@@ -148,7 +148,7 @@ export async function commitLocalOpeningBatch(db:Database,session:AdminSession,r
    AND q.prompt_version IS json_extract(j.value,'$.prompt_version') AND q.snapshot_json IS json_extract(j.value,'$.snapshot_json')
    AND q.status IS json_extract(j.value,'$.status') AND q.asset_key IS json_extract(j.value,'$.asset_key')
    AND v.input_revision IS json_extract(j.value,'$.input_revision') AND v.config_version IS json_extract(j.value,'$.config_version')
-   AND v.market_value_arc IS json_extract(j.value,'$.market_value_arc')))`,[JSON.stringify(reusedRows)]));
+   AND v.market_value_cc IS json_extract(j.value,'$.market_value_cc')))`,[JSON.stringify(reusedRows)]));
  if(draftId){
   // Private retirement is in the permanent payload only; ordinary draft JSON is sanitized.
   statements.push(db.prepare("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,?,?,?,?,?,'committed',?,?,?)")

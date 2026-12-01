@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import * as rewards from '../assets/competition-rewards.mjs';
 import {MARKET_VALUE_CONFIG as salary} from '../backend/src/player-market-value.mjs';
-import {roundPlayerMarketValueArc as round} from '../backend/src/player-market-value-rounding.mjs';
+import {roundPlayerMarketValueBaseCc as round} from '../backend/src/player-market-value-rounding.mjs';
 import {makeCalibration as cal} from './club-license-calibration.mjs';
 import {buildCareer as build} from './economy-career-recycling.mjs';
 import {noStaff} from './economy-no-staff.mjs';

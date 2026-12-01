@@ -54,14 +54,14 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
      view==='matches'?{playerId:id,providerId:'authoritative-world',world,status:'available',filters:{seasons:[1],competitions:['IT-1']},total:1,nextCursor:null,
       items:[{matchId:'42',season:1,day:20,competitionId:'IT-1',side:'home',venue:'home',clubId:'IT-1',opponentId:'IT-2',result:{homeGoals:1,awayGoals:0},performance:{minutes:90,rating:7.2}}]}:
      {player:{id,display_name:'QA Player '+id,nationality:'ITA',primary_position:'ST',secondary_positions:[],age:23,clubKey:null,portraitApproved:false},contract:{status:'free_agent'},representation:null};
-    return route.fulfill({status:200,contentType:'application/json',headers:{'X-FA-ARC-Denomination':'arc-denomination-v2'},body:JSON.stringify(value)});
+    return route.fulfill({status:200,contentType:'application/json',headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},body:JSON.stringify(value)});
    }
    const preview=path==='/api/matches';
    const players=path==='/api/players'&&stage==='persistent-pilot'&&url.searchParams.has('offset');
    const history=path==='/api/world/history'&&stage==='persistent-pilot';
    const roster=/^\/api\/clubs\/(IT-[12])\/roster$/.exec(path);
-   if(roster&&stage==='persistent-pilot')return route.fulfill({status:200,json:{arcDenomination:'arc-denomination-v2',clubKey:roster[1],count:0,players:[]}});
-   const body=history?{schemaVersion:1,providerId:'authoritative-world-history',provenance:{kind:'authoritative',source:'closed-season-archive'},status:'empty',world,seasons:[]}:players?{arcDenomination:'arc-denomination-v2',page:1,pageSize:50,count:0,totalPages:1,players:[]}:preview?{schemaVersion:1,providerId:'authoritative-world',world,
+   if(roster&&stage==='persistent-pilot')return route.fulfill({status:200,json:{ccDenomination:'cc-denomination-v2',clubKey:roster[1],count:0,players:[]}});
+   const body=history?{schemaVersion:1,providerId:'authoritative-world-history',provenance:{kind:'authoritative',source:'closed-season-archive'},status:'empty',world,seasons:[]}:players?{ccDenomination:'cc-denomination-v2',page:1,pageSize:50,count:0,totalPages:1,players:[]}:preview?{schemaVersion:1,providerId:'authoritative-world',world,
     selectedSeason:world.seasonNumber,day:Number(url.searchParams.get('day')),
     publication:'published',fixtures:[]}:path==='/api/world'?worldPayload:
     path==='/api/player/permissions'?(authorized?grants:denial):

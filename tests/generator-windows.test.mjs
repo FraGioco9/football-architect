@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 
-const generatorFixturePaths=['404.html','backend/catalogues','clubs','tools','data','account','inbox','profile','admin','dashboard','calendar','settings','competitions','history','players','matches','transfers','templates','assets/flags','assets/competitions','assets/clubs','assets/public-image-urls.mjs','assets/matches-ball.svg','assets/world-catalog.mjs','assets/sporting-contract.js','assets/routes-registry.mjs','assets/routes-registry.js','assets/rules-registry.js','assets/club-fixtures.js','assets/club-model.js','assets/market-value-format.js','assets/club-records.js','assets/competition-model.js','assets/competition-rewards.mjs','assets/reward-arc-presentation.mjs','assets/arc-denomination.mjs','assets/arc-amount-format.mjs','assets/competition-rules.js','assets/competition-rules-view.js','assets/competition-stats.js','assets/world-calendar-model.js','assets/sidebar-evolution.js','assets/sidebar-first-paint.js','assets/role-navigation.js','assets/match-public-context.mjs','assets/player-view-tabs.mjs','assets/club-first-paint.mjs','assets/competition-first-paint.mjs'];
+const generatorFixturePaths=['404.html','backend/catalogues','clubs','tools','data','account','inbox','profile','admin','dashboard','calendar','settings','competitions','history','players','matches','transfers','templates','assets/flags','assets/competitions','assets/clubs','assets/public-image-urls.mjs','assets/matches-ball.svg','assets/world-catalog.mjs','assets/sporting-contract.js','assets/routes-registry.mjs','assets/routes-registry.js','assets/rules-registry.js','assets/club-fixtures.js','assets/club-model.js','assets/market-value-format.js','assets/club-records.js','assets/competition-model.js','assets/competition-rewards.mjs','assets/reward-cc-presentation.mjs','assets/cc-denomination.mjs','assets/cc-amount-format.mjs','assets/competition-rules.js','assets/competition-rules-view.js','assets/competition-stats.js','assets/world-calendar-model.js','assets/sidebar-evolution.js','assets/sidebar-first-paint.js','assets/role-navigation.js','assets/match-public-context.mjs','assets/player-view-tabs.mjs','assets/club-first-paint.mjs','assets/competition-first-paint.mjs'];
 function copyGeneratorFixture(fixture){
  for(const path of generatorFixturePaths){
   const destination=join(fixture,path);mkdirSync(join(destination,'..'),{recursive:true});
@@ -40,7 +40,21 @@ function reportGeneratorDrift(fixture){
   const bytes=readFileSync(join(fixture,path));
   if(bytes.toString('utf8')===before)continue;
   const destination=join(out,path);mkdirSync(join(destination,'..'),{recursive:true});writeFileSync(destination,bytes);
-  files.push({path,sha256:createHash('sha256').update(bytes).digest('hex')});
+  const sha256=createHash('sha256').update(bytes).digest('hex');
+  files.push({path,sha256});
+  // Emit the actual canonical generator result as a deterministic, bounded
+  // delta as well as the artifact. Consumers must verify both hashes.
+  // This is a failure diagnostic, not a way to bypass generation parity.
+  const after=bytes.toString('utf8');
+  let prefix=0,suffix=0;
+  while(prefix<before.length&&prefix<after.length&&before[prefix]===after[prefix])prefix++;
+  while(suffix<before.length-prefix&&suffix<after.length-prefix&&before[before.length-1-suffix]===after[after.length-1-suffix])suffix++;
+  const replacement=after.slice(prefix,after.length-suffix);
+  const oldHash=createHash('sha256').update(before).digest('hex');
+  const chunks=[];
+  for(let offset=0;offset<replacement.length;offset+=4000)chunks.push(replacement.slice(offset,offset+4000));
+  console.log('GENERATOR_DRIFT_META '+JSON.stringify({path,oldHash,sha256,prefix,suffix,chunks:chunks.length}));
+  chunks.forEach((chunk,index)=>console.log('GENERATOR_DRIFT_CHUNK '+JSON.stringify({path,index,chunk})));
  }
  mkdirSync(out,{recursive:true});
  writeFileSync(join(out,'manifest.json'),JSON.stringify({head:process.env.GITHUB_SHA||null,files},null,2));

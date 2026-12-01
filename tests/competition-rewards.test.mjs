@@ -150,12 +150,12 @@ test('Rewards routes and public static assets are explicitly allowed',async()=>{
  for(const path of ['admin/rewards/index.html','assets/rewards-ui.mjs','assets/competition-rewards.mjs','assets/competition-rewards.css'])assert.equal(isAllowlistedPublicPath(path),true,path);
 });
 
-test('literal $ARC display and no rounding of exact allocations',()=>{
- assert.equal(formatRewardAmount(864000,'en'),'864,000 $ARC');
- assert.equal(formatRewardAmount(864000,'it'),'864.000 $ARC');
- assert.equal(formatRewardAmount(0),'0 $ARC');
+test('literal $CC display and no rounding of exact allocations',()=>{
+ assert.equal(formatRewardAmount(864000,'en'),'864,000 $CC');
+ assert.equal(formatRewardAmount(864000,'it'),'864.000 $CC');
+ assert.equal(formatRewardAmount(0),'0 $CC');
  assert.equal(formatRewardAmount(1.5),'—');
- assert.equal(formatRewardAmount(133333.333,'en',{average:true}),'≈ 133,333 $ARC');
+ assert.equal(formatRewardAmount(133333.333,'en',{average:true}),'≈ 133,333 $CC');
 });
 test('sporting evidence is never confused with historical rewards or completed cup',()=>{
  const snapshot={source:'authoritative',world:{seasonNumber:2}},id='int-1';
@@ -490,6 +490,7 @@ test('future odd installment is not silently rounded by current shared schedule'
 
 
 import {planRewardSettlement,rewardPostingIntents,reconcileRewardPlan} from '../backend/src/reward-settlement-plan.mjs';
+import {encodeLedgerLinesV1} from '../backend/src/economic-evidence-codec.mjs';
 import {participationInstallments} from '../assets/competition-rewards.mjs';
 const rewardFixture=day=>{
  const clubs=JSON.parse(readFileSync(new URL('../data/clubs.json',import.meta.url),'utf8'));
@@ -508,17 +509,17 @@ const rewardFixture=day=>{
 const rewardBinding={manifestHash:'b'.repeat(64),configVersion:'synthetic',actorId:'fixture',holdId:'fixture-budget'};
 const receiptFor=(i,n)=>({id:'tx-'+n,business_key:i.businessKey,request_key:i.requestKey,purpose:i.purpose,
  actor_kind:i.actorKind,actor_id:i.actorId,config_version:i.configVersion,source_id:i.sourceId,generation:i.generation,
- season:i.season,day:i.day,hold_id:i.holdId,reversal_of:null,lines_json:JSON.stringify(i.lines)});
+ season:i.season,day:i.day,hold_id:i.holdId,reversal_of:null,lines_json:encodeLedgerLinesV1(i.lines)});
 test('#776 full-world inert planner: both paydays, exact component conservation and stable permutations',()=>{
  const first=planRewardSettlement(rewardFixture(28)),last=planRewardSettlement(rewardFixture(56));
  assert.equal(first.rows.length,304);assert.equal(last.rows.length,912);
- assert.deepEqual([first.totalArc,last.totalArc,first.annualBudgetArc],[676800,1723200,2400000]);
- assert.deepEqual([first.startingHoldArc,first.endingHoldArc,last.startingHoldArc,last.endingHoldArc],[2400000,1723200,1723200,0]);
+ assert.deepEqual([first.totalBaseCc,last.totalBaseCc,first.annualBudgetBaseCc],[676800,1723200,2400000]);
+ assert.deepEqual([first.startingHoldBaseCc,first.endingHoldBaseCc,last.startingHoldBaseCc,last.endingHoldBaseCc],[2400000,1723200,1723200,0]);
  const input=rewardFixture(56);
  input.competitions.reverse().forEach(c=>{c.entrants.reverse();c.table.reverse();c.outcomes?.reverse()});
  assert.deepEqual(planRewardSettlement(input),last);
  const intents=rewardPostingIntents(last,rewardBinding);
- assert.equal(intents.length,888);assert.ok(intents.every(i=>i.lines.length===2&&i.lines[0].amountArc>0&&i.lines[0].amountArc+i.lines[1].amountArc===0));
+ assert.equal(intents.length,888);assert.ok(intents.every(i=>i.lines.length===2&&i.lines[0].amountCc>0&&i.lines[0].amountCc+i.lines[1].amountCc===0));
  assert.equal(new Set(intents.map(i=>i.businessKey)).size,intents.length);
  assert.ok(intents.every(i=>i.requestKey.length<=160));
  assert.deepEqual(rewardPostingIntents(last,{...rewardBinding,manifestHash:'c'.repeat(64)}).map(i=>i.businessKey),intents.map(i=>i.businessKey));
@@ -541,8 +542,8 @@ test('#776 rank wins equal remainder, independent of club identity or input orde
  cup.table.sort((a,b)=>a.rank-b.rank);
  const plan=planRewardSettlement(input),pointRows=plan.rows.filter(r=>r.competitionId==='int-1'&&r.component==='points');
  const expected=pointsReference(competitionRewards('int-1'),cup.table.map(t=>({id:t.clubId,weight:t.points})),cup.table.map(t=>t.clubId));
- assert.deepEqual(Object.fromEntries(pointRows.map(r=>[r.clubKey,r.amountArc])),Object.fromEntries([...expected.allocations].sort((a,b)=>a.id<b.id?-1:1).map(r=>[r.id,r.amount])));
- const byClub=new Map(pointRows.map(r=>[r.clubKey,r.amountArc]));
+ assert.deepEqual(Object.fromEntries(pointRows.map(r=>[r.clubKey,r.amountBaseCc])),Object.fromEntries([...expected.allocations].sort((a,b)=>a.id<b.id?-1:1).map(r=>[r.id,r.amount])));
+ const byClub=new Map(pointRows.map(r=>[r.clubKey,r.amountBaseCc]));
  assert.equal(byClub.get(cup.table[1].clubId),2384);
  assert.equal(byClub.get(cup.table[10].clubId),2384);
  assert.equal(byClub.get(cup.table[11].clubId),2383);
@@ -557,14 +558,14 @@ test('#776 future odd award splits per club, never by rounding the aggregate',()
 });
 test('#776 receipt reconciliation: unknown, pending, resumed, complete, mismatch and reversal',()=>{
  const plan=planRewardSettlement(rewardFixture(28)),intents=rewardPostingIntents(plan,rewardBinding);
- const receipts=intents.map(receiptFor),base={receipts:[],reversedIds:[],holdRemainingArc:plan.startingHoldArc,ledgerOk:true};
+ const receipts=intents.map(receiptFor),base={receipts:[],reversedIds:[],holdRemainingBaseCc:plan.startingHoldBaseCc,ledgerOk:true};
  assert.equal(reconcileRewardPlan(plan,rewardBinding).status,'unknown');
  assert.equal(reconcileRewardPlan(plan,rewardBinding,base).missingKeys.length,304);
- const partial={...base,receipts:receipts.slice(0,1),holdRemainingArc:plan.startingHoldArc-intents[0].lines[0].amountArc};
+ const partial={...base,receipts:receipts.slice(0,1),holdRemainingBaseCc:plan.startingHoldBaseCc-intents[0].lines[0].amountCc};
  assert.deepEqual(reconcileRewardPlan(plan,rewardBinding,partial).missingKeys,intents.slice(1).map(i=>i.businessKey));
- const complete={...base,receipts:[...receipts].reverse(),holdRemainingArc:plan.endingHoldArc};
- assert.deepEqual(reconcileRewardPlan(plan,rewardBinding,complete),{status:'complete',missingKeys:[],paidArc:plan.totalArc});
- for(const bad of [{...complete,holdRemainingArc:0},{...complete,ledgerOk:false},{...complete,reversedIds:[receipts[0].id]},
+ const complete={...base,receipts:[...receipts].reverse(),holdRemainingBaseCc:plan.endingHoldBaseCc};
+ assert.deepEqual(reconcileRewardPlan(plan,rewardBinding,complete),{status:'complete',missingKeys:[],paidBaseCc:plan.totalBaseCc});
+ for(const bad of [{...complete,holdRemainingBaseCc:0},{...complete,ledgerOk:false},{...complete,reversedIds:[receipts[0].id]},
   {...complete,receipts:[...receipts,receipts[0]]},{...complete,receipts:[{...receipts[0],source_id:'changed'},...receipts.slice(1)]},
   {...complete,receipts:[{...receipts[0],lines_json:'[]'},...receipts.slice(1)]}])
   assert.equal(reconcileRewardPlan(plan,rewardBinding,bad).status,'mismatch');
@@ -591,21 +592,21 @@ test('#776 canonical aggregate schedule matches per-competition installments and
 
 
 test('#830 Rewards presentation scales only completed base calculations and preserves canonical settlement',async()=>{
- const {rewardBaseToPublicArc,formatRewardBaseAmount}=await import('../assets/reward-arc-presentation.mjs');
+ const {rewardBaseToPublicCc,formatRewardBaseAmount}=await import('../assets/reward-cc-presentation.mjs');
  const {renderRewardCard,renderCompetitionRewards,renderAdminRewards,refreshRewardAmounts}=await import('../tools/render-competition-rewards.mjs');
  const {isAllowlistedPublicPath}=await import('../tools/publication-guard.mjs');
  assert.equal(rewardTotals().pool,2400000);
- assert.equal(rewardBaseToPublicArc(rewardTotals().pool),2400000000);
- assert.deepEqual(plannedRewardInstallments(rewardTotals()).map(x=>rewardBaseToPublicArc(x.total)),[676800000,1723200000]);
- for(const [locale,expected] of Object.entries({en:'2.4B',it:'2,4 mld',de:'2,4 Mrd.',es:'2,4 mil M',fr:'2,4 Md'}))assert.equal(formatRewardBaseAmount(2400000,locale),expected+' $ARC');
- assert.equal(formatRewardBaseAmount(1723200,'en',{exact:true}),'1,723,200,000 $ARC');
- assert.equal(formatRewardBaseAmount(133333.333,'en',{average:true,exact:true}),'≈ 133,333,000 $ARC');
- assert.equal(formatRewardBaseAmount(0),'0 $ARC');
+ assert.equal(rewardBaseToPublicCc(rewardTotals().pool),2400000000);
+ assert.deepEqual(plannedRewardInstallments(rewardTotals()).map(x=>rewardBaseToPublicCc(x.total)),[676800000,1723200000]);
+ for(const [locale,expected] of Object.entries({en:'2.4B',it:'2,4 mld',de:'2,4 Mrd.',es:'2,4 mil M',fr:'2,4 Md'}))assert.equal(formatRewardBaseAmount(2400000,locale),expected+' $CC');
+ assert.equal(formatRewardBaseAmount(1723200,'en',{exact:true}),'1,723,200,000 $CC');
+ assert.equal(formatRewardBaseAmount(133333.333,'en',{average:true,exact:true}),'≈ 133,333,000 $CC');
+ assert.equal(formatRewardBaseAmount(0),'0 $CC');
  for(const invalid of [null,undefined,NaN,Infinity,-1,1.5,Number.MAX_SAFE_INTEGER])assert.equal(formatRewardBaseAmount(invalid),'—');
  for(const id of REWARD_IDS){
   const rule=competitionRewards(id),installments=plannedRewardInstallments(rule);
-  assert.equal(installments.reduce((n,x)=>n+rewardBaseToPublicArc(x.total),0),rewardBaseToPublicArc(rule.pool));
-  assert.equal([rule.participation,rule.points,rule.placement].reduce((n,x)=>n+rewardBaseToPublicArc(x),0),rewardBaseToPublicArc(rule.pool));
+  assert.equal(installments.reduce((n,x)=>n+rewardBaseToPublicCc(x.total),0),rewardBaseToPublicCc(rule.pool));
+  assert.equal([rule.participation,rule.points,rule.placement].reduce((n,x)=>n+rewardBaseToPublicCc(x),0),rewardBaseToPublicCc(rule.pool));
   const generated=readFileSync(new URL('../competitions/'+id.toLowerCase()+'/index.html',import.meta.url),'utf8');
   assert.equal(refreshRewardAmounts(generated),generated,id+' first paint parity');
   assert.equal(refreshRewardAmounts(renderCompetitionRewards(id)),renderCompetitionRewards(id));
@@ -615,14 +616,14 @@ test('#830 Rewards presentation scales only completed base calculations and pres
   const generated=readFileSync(new URL('../'+path,import.meta.url),'utf8');
   assert.equal(refreshRewardAmounts(generated),generated,path+' first paint parity');
  }
- assert.match(renderAdminRewards([],String),/data-reward-amount="2400000">2\.4B \$ARC/);
- const original='<span data-reward-amount="160000">160,000 $ARC</span>';
- assert.equal(refreshRewardAmounts(original),'<span data-reward-amount="160000">160M $ARC</span>');
+ assert.match(renderAdminRewards([],String),/data-reward-amount="2400000">2\.4B \$CC/);
+ const original='<span data-reward-amount="160000">160,000 $CC</span>';
+ assert.equal(refreshRewardAmounts(original),'<span data-reward-amount="160000">160M $CC</span>');
  assert.equal(refreshRewardAmounts(refreshRewardAmounts(original)),refreshRewardAmounts(original));
  for(const day of [28,56]){
   const plan=planRewardSettlement(rewardFixture(day));
-  assert.equal(plan.rows.reduce((n,row)=>n+rewardBaseToPublicArc(row.amountArc),0),rewardBaseToPublicArc(plan.totalArc));
+  assert.equal(plan.rows.reduce((n,row)=>n+rewardBaseToPublicCc(row.amountBaseCc),0),rewardBaseToPublicCc(plan.totalBaseCc));
   assert.equal(plan.rewardVersion,'draft-5');
  }
- for(const path of ['assets/arc-denomination.mjs','assets/arc-amount-format.mjs','assets/reward-arc-presentation.mjs'])assert.equal(isAllowlistedPublicPath(path),true,path);
+ for(const path of ['assets/cc-denomination.mjs','assets/cc-amount-format.mjs','assets/reward-cc-presentation.mjs'])assert.equal(isAllowlistedPublicPath(path),true,path);
 });

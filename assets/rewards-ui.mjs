@@ -1,5 +1,5 @@
 import {seasonRewardReference,rewardSeasonFinished} from './competition-rewards.mjs';
-import {formatRewardBaseAmount} from './reward-arc-presentation.mjs';
+import {formatRewardBaseAmount} from './reward-cc-presentation.mjs';
 // data-reward-amount is always an immutable base-unit source, not visible text.
 export function format(){
  const locale=document.documentElement.lang||'en';
