@@ -1175,7 +1175,7 @@ test('ME-02 U-06f episode audit separates duration, ongoing force and applied ca
 // reachable strike, lack of START and rejection of an actual START.
 function carryContactDiagnostic(){
  return {samples:0,strikeReadyTicks:0,bodyRecoveryTicks:0,alignedTicks:0,shoeStartTicks:0,
-  exclusiveStartTicks:0,exclusiveWithoutImpulse:0,reasons:{},peakBrake:null};
+  exclusiveStartTicks:0,exclusiveWithoutImpulse:0,recoveryApproachTicks:0,reasons:{},peakBrake:null};
 }
 function observeCarryContactDiagnostic(out,frame,prior,actor,priorActor,intent){
  const d=frame.smallSidedMovementDecisions?.find(x=>x.id===actor.id);
@@ -1187,6 +1187,7 @@ function observeCarryContactDiagnostic(out,frame,prior,actor,priorActor,intent){
  const facing=Math.cos(actor.facingRad)*intent.heading.x+Math.sin(actor.facingRad)*intent.heading.y;
  const audit=frame.physicalRejectionAudit;
  out.samples++;out.strikeReadyTicks+=Number(d?.carryCycle?.strikeReady===true);
+ if(d?.carryRecoveryApproach){out.recoveryApproachTicks++;assert.equal(d.kind,'approach-ball');assert.equal(d.carryCycle,undefined);assert.equal(d.carryIntent,undefined);}
  out.bodyRecoveryTicks+=Number(d?.carryCycle?.rearRecovery===true);
  out.alignedTicks+=Number(facing>=Math.SQRT1_2);
  out.shoeStartTicks+=Number(started);out.exclusiveStartTicks+=Number(exclusive);
@@ -1204,7 +1205,10 @@ function observeCarryContactDiagnostic(out,frame,prior,actor,priorActor,intent){
    accepted:!!d?.carryIntent,blockedBy:d?.blockedBy??null,
    gap:Math.hypot(actor.x-frame.ball.position.x,actor.y-frame.ball.position.y),
    shoeStart:started,exclusiveStart:exclusive,
-   lowerLegStart:frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.includes(actor.id)??false};
+   lowerLegStart:frame.smallSidedNativeBodyGuard?.lowerLegBallStarts?.includes(actor.id)??false,
+   lowerLegActive:frame.smallSidedNativeBodyGuard?.lowerLegBallContacts?.includes(actor.id)??false,
+   bodyFeedback:frame.smallSidedPhysicalFeedback??null,
+   recoveryApproach:d?.carryRecoveryApproach===true};
  }
 }
 test('#893 real solo LAB accepts per-tick shared Carry intent without replacing Rapier',{timeout:120000},async()=>{

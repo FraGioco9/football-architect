@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryTurnRecovery,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -858,5 +858,32 @@ test('#893 a close overrun risk triggers lateral braking recovery without a stri
   assert.equal(slower.cycle.brakeRecovery,undefined);
   assert.deepEqual(slower.target,{x:player.x,y:player.y});
   assert.deepEqual(velocity,{x:dir*.5,y:0});
+ }
+});
+
+test('#893 a lost Brake approaches from the trailing quarter without expanding Carry acquisition',()=>{
+ for(const team of ['home','away']){
+  const dir=team==='home'?1:-1,player={team,role:'forward',x:dir*5,y:0};
+  const carryIntent={phase:'moderate',heading:{x:dir,y:0},stop:true};
+  const ball={x:dir*6.6,y:0,z:.11},velocity={x:dir*2,y:0,z:0};
+  const args={player,ball,velocity,carryIntent,control:{kind:'loose'},carryAllowed:true};
+  assert.equal(nativeLooseBallCarryIntent(args),false);
+  const approach=planExplicitCarryLooseApproach(args);
+  assert.ok(approach);
+  assert.ok(dir*(approach.target.x-ball.x)<0,'approach stays behind live rolling ball');
+  assert.ok(Math.abs(approach.target.y)>=.47);
+  assert.deepEqual(approach.configuration,nativeReferenceCarryKinematics('moderate'));
+  assert.equal(approach.cycle,undefined);
+  assert.equal(approach.carryIntent,undefined);
+  const ahead={...player,x:dir*7.7};
+  const side=planExplicitCarryLooseApproach({...args,player:ahead});
+  assert.ok(Math.abs(side.target.x-ahead.x)<1e-8,'clear laterally before crossing');
+  assert.ok(Math.abs(side.target.y)>=.47);
+  for(const changed of [{carryIntent:null},{carryIntent:{...carryIntent,stop:false}},
+    {ball:{...ball,x:dir*5.8}},{ball:{...ball,z:.5}},{velocity:{...velocity,z:1}},
+    {velocity:{...velocity,x:dir*4.6}},{opponent:{x:ball.x,y:.5}},
+    {control:{kind:'loose',delivery:{}}},{control:{kind:'controlled'}},{carryAllowed:false},
+    {shotAllowed:true,player:{...player,x:dir*39},ball:{...ball,x:dir*41}}])
+   assert.equal(planExplicitCarryLooseApproach({...args,...changed}),null);
  }
 });

@@ -247,6 +247,20 @@ export function nearestNativeCarryOpponent(player,ball,activePlayers){
 }
 // A carry phase is a movement intent, not permission to override recovery,
 // an already selected physical intervention, a delivery or a restart.
+// Share the loose-ground-ball safety and priority gates between actual
+// Carry acquisition and a movement-only recovery approach.
+function nativeGroundCarryApproachEligible({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false,continuing=false}){
+ if(!carryAllowed||control?.kind!=='loose'||control.delivery||control.keeperHold||
+    player?.role==='goalkeeper'||!['home','away'].includes(player?.team)||
+    ![player?.x,player?.y,ball?.x,ball?.y,ball?.z,velocity?.x,velocity?.y,velocity?.z].every(Number.isFinite)||
+    ball.z<.095||ball.z>.23||Math.abs(velocity.z)>.8||Math.hypot(velocity.x,velocity.y)>(continuing?7.2:4.5)||
+    !hasNativeOpenCarrySpace(ball,opponent))return false;
+ // Do not replace the ordinary loose-ball approach in the shared shot
+ // envelope when shooting is permitted. Contact-time lane ranking still
+ // decides whether a shot, pass or carry is actually appropriate.
+ if(shotAllowed&&inNativeGroundShotRange(ball,player.team,attackPolarity))return false;
+ return true;
+}
 // Deliberate acquisition of a reachable loose ground ball is a carry
 // movement intent, not an awarded possession or permission to kick.
 // Use the same live open-space geometry for every participant count.
@@ -257,15 +271,7 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
  const continuing=Number.isSafeInteger(previousCycle?.witnessTick)&&
   (['release','roll','intercept','strike'].includes(previousCycle.stage)||
    !!requested&&previousCycle.stage==='acquire');
- if(!carryAllowed||control?.kind!=='loose'||control.delivery||control.keeperHold||
-    player?.role==='goalkeeper'||!['home','away'].includes(player?.team)||
-    ![player?.x,player?.y,ball?.x,ball?.y,ball?.z,velocity?.x,velocity?.y,velocity?.z].every(Number.isFinite)||
-    ball.z<.095||ball.z>.23||Math.abs(velocity.z)>.8||Math.hypot(velocity.x,velocity.y)>(continuing?7.2:4.5)||
-    !hasNativeOpenCarrySpace(ball,opponent))return false;
- // Do not replace the ordinary loose-ball approach in the shared shot
- // envelope when shooting is permitted. Contact-time lane ranking still
- // decides whether a shot, pass or carry is actually appropriate.
- if(shotAllowed&&inNativeGroundShotRange(ball,player.team,attackPolarity))return false;
+ if(!nativeGroundCarryApproachEligible({player,ball,velocity,opponent,control,attackPolarity,carryAllowed,shotAllowed,continuing}))return false;
  const dir=attackDirection(player.team,attackPolarity),ahead=(ball.x-player.x)*dir,lateral=ball.y-player.y;
  const gap=Math.hypot(ahead,lateral);
  // Explicit stop/turn may legitimately put the sphere beside or behind
@@ -282,6 +288,26 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
  // requires the previous authenticated rolling cycle.
  const recover=(continuing&&gap<=.85||!shotAllowed&&gap<=.30)&&ahead<.12&&Math.hypot(velocity.x,velocity.y)<=2.5;
  return recover||ahead>=.15&&gap<=(continuing?1.35:.90)&&Math.abs(lateral)<=.40&&velocity.x*dir>=-.20;
+}
+// A failed Brake may leave the ball beyond acquisition reach. Keep the
+// ordinary approach duty (no carry cycle, contact or ownership grant),
+// but approach the actual rolling sphere from a trailing quarter rather
+// than the ordinary through-ball interception point. The same canonical
+// mover applies the requested running limits; do not extend carry reach.
+export function planExplicitCarryLooseApproach({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false,carryIntent=null}={}){
+ const requested=validateCarryMovementIntent(carryIntent);
+ if(!requested?.stop||!nativeGroundCarryApproachEligible({player,ball,velocity,opponent,control,attackPolarity,carryAllowed,shotAllowed}))return null;
+ const dx=ball.x-player.x,dy=ball.y-player.y;
+ const gap=Math.hypot(dx,dy);
+ if(gap<=.90)return null;
+ const speed=Math.hypot(velocity.x,velocity.y);
+ const unit=speed>.12?{x:velocity.x/speed,y:velocity.y/speed}:requested.heading;
+ const ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
+ const side=Math.abs(lateral)>.035?-Math.sign(lateral):1;
+ const along=ahead<.12&&-side*lateral<.35?-ahead:-.42+Math.min(.20,.18*speed);
+ const target=nativeCarryPursuitTarget({target:{x:ball.x+unit.x*along-unit.y*side*.48,
+  y:ball.y+unit.y*along+unit.x*side*.48},player,ball,unit,team:player.team,polarity:attackPolarity});
+ return Object.freeze({target,configuration:nativeReferenceCarryKinematics(requested.phase)});
 }
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
  return movementKind==='carry-ball'&&!restartPlacement&&!recoveryLocked&&!balance&&!slide&&!shoulder&&!deliveryPlan;
