@@ -124,7 +124,7 @@ test('Players first paint never selects or replaces the html root despite its st
   });
   const views=['overview','attributes','contracts'].map(playersView=>element({playersView}));
   const groups=['technical','mental','physical','goalkeeping'].map(playersGroup=>element({playersGroup}));
-  const row={cells:[{},{},{},{},{},{},{},{}],deleteCell(i){this.cells.splice(i,1)},append(node){this.cells.push(node)}};
+  const row={cells:Array.from({length:9},()=>({})),deleteCell(i){this.cells.splice(i,1)},append(node){this.cells.push(node)}};
   const table={tHead:{rows:[row]},tBodies:[{rows:[{cells:[{colSpan:9}]}]}],dataset:{}};
   const document={
    documentElement:root,
@@ -439,7 +439,7 @@ test('Players first paint reads comma-separated multi values and scopes without 
  assert.ok(script);
  const keys=['name','nationality','nationalityScope','position','positionScope','ageMin','ageMax','heightMin','heightMax','valueMin','valueMax','foot'];
  const fields=keys.map(key=>({dataset:{playersFilter:key},value:'',type:key.endsWith('Scope')?'checkbox':'text',checked:false}));
- const row={cells:[{},{},{},{},{},{},{},{}],deleteCell(i){this.cells.splice(i,1)},append(node){this.cells.push(node)}};
+ const row={cells:Array.from({length:9},()=>({})),deleteCell(i){this.cells.splice(i,1)},append(node){this.cells.push(node)}};
  const pill={hidden:true,textContent:''},trigger={label:'',setAttribute(name,value){if(name==='aria-label')this.label=value}},title={textContent:''};
  const doc={
   documentElement:{lang:'en',dataset:{}},
@@ -523,7 +523,9 @@ test('Players SQL count/page share identical secondary and multiple filters with
  // Player identities survive world reset: no filters means no WHERE clause.
  assert.match(sql,/const where=predicates\.length\?' WHERE '\+predicates\.join\(' AND '\):''/);
  assert.match(sql,/SELECT COUNT\(\*\) AS n FROM generated_players'\+where/);
- assert.match(sql,/SELECT p\.id,p\.payload_json,a\.club_key FROM generated_players p LEFT JOIN '\+CURRENT_PLAYER_CONTRACTS_SQL\+' a ON a\.player_id=p\.id'\+where/);
+ assert.match(sql,/SELECT p\.id,p\.payload_json,a\.club_key'\+summarySelect\+' FROM generated_players p LEFT JOIN '\+CURRENT_PLAYER_CONTRACTS_SQL\+' a ON a\.player_id=p\.id'\+summaryJoin\+where/);
+ assert.match(sql,/const summarySelect=includeSummary\?DIRECTORY_CONTRACT_SUMMARY_SELECT:'';/);
+ assert.match(sql,/const summaryJoin=includeSummary\?DIRECTORY_CONTRACT_SUMMARY_JOIN:'';/);
  assert.doesNotMatch(sql,/WHERE world_generation=\?/);
  assert.match(sql,/:\'id DESC\'/,'default public sorting follows descending numeric IDs');
  assert.doesNotMatch(sql,/:\'created_at DESC,id ASC\'/);
