@@ -14,6 +14,7 @@ import {clubTreasuryId,userWalletId,economicAssert,financeSessionGuard,economicR
  postFreshEconomicBatch,ECONOMIC_FRESH_BATCH_LIMIT,type LedgerIntent} from './economic-ledger.ts';
 import {payrollAnnualSalarySql} from './player-contract-policy.ts';
 import {planContractClaims,allocateClubPayroll,type PayrollClaim,type PayrollContract,type PayrollMandate} from './payroll-plan.mjs';
+import {prepareCombinedPaydayFunding,commitCombinedPaydayCompletion} from './club-coach-payday-funding.ts';
 
 const actorId='payroll-settlement-v1';
 const canonicalClubs=clubs.map(c=>c.countryId+'-'+c.clubId).sort();
@@ -96,7 +97,9 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   // Cap payload before preparing SQL; large pathological histories fail closed, not partially published.
   const all=[...oldClaims,...currentClaims];
   if(all.length>1000)return fail('payroll_club_manifest_too_large');
+  const combined=await prepareCombinedPaydayFunding(db,world,clubKey,now,cash,all.map(c=>c.dueBaseCc-c.previousPaidBaseCc),true);
   const plan=allocateClubPayroll(clubKey,all,cash,season,day,generation);
+  if(combined.requiresFull&&plan.arrearsBaseCc!==0)return fail('coach_payday_insufficient_combined_funds');
   const allocations:AllocationRow[]=await Promise.all(plan.allocations.map(async a=>['payroll-allocation:'+await canonicalHash([runId,a.id]),a.id,a.paidBaseCc] as AllocationRow));
   allocations.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
   const planHash=await canonicalHash({sourceHash,allocations});
@@ -106,10 +109,12 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
   // Seal verifies every signed-contract entitlement and every older outstanding claim.
   // CAS the old outstanding amounts as well as the treasury and source snapshot.
   const oldJson=JSON.stringify(oldClaims.map(c=>[c.id,c.dueBaseCc-c.previousPaidBaseCc]));
-  await db.batch([...guards(),...sourceGuards(),
+  await db.batch([...guards(),...sourceGuards(),...combined.guards,
+   ...(combined.requiresFull?[economicAssert(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM payroll_claim_outstanding c JOIN payroll_runs r ON r.id=c.run_id WHERE r.generation=? AND r.club_key=? AND c.outstanding_cc<>0)=?`,[generation,clubKey,oldClaims.length])]:[]),
    economicAssert(db,'SELECT 1 FROM economic_available_balances WHERE id=? AND available_cc=? AND reserved_cc=0',[treasury,cash]),
    economicAssert(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(
     SELECT 1 FROM payroll_claim_outstanding c WHERE c.id=json_extract(j.value,'$[0]') AND c.outstanding_cc=json_extract(j.value,'$[1]')))`,[oldJson]),
+   ...combined.sealEffects,
    db.prepare('INSERT INTO payroll_runs VALUES(?,?,?,?,?,?,?,?)').bind(runId,generation,season,day,clubKey,world.revision,policy,sourceHash),
    db.prepare(`INSERT INTO payroll_claims SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]'),json_extract(value,'$[8]') FROM json_each(?)`).bind(claimJson),
    db.prepare(`INSERT INTO payroll_allocations SELECT json_extract(value,'$[0]'),?,json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?)`).bind(runId,allocJson),
@@ -148,6 +153,11 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
  ];
  const missing=state.rows.filter(x=>x.paid_cc<x.planned_cc).slice(0,ECONOMIC_FRESH_BATCH_LIMIT);
  if(missing.length){
+  const currentCash=await db.prepare("SELECT available_cc FROM economic_available_balances WHERE id=? AND reserved_cc=0").bind(treasury).first<{available_cc:number}>();
+  if(!currentCash)return fail('payroll_treasury_unavailable');
+  const combined=await prepareCombinedPaydayFunding(db,world,clubKey,now,currentCash.available_cc,state.rows.map(x=>x.outstanding_cc),false);
+  if(combined.requiresFull&&state.arrearsBaseCc!==0)return fail('coach_payday_insufficient_combined_funds');
+  const remainingGuard=combined.requiresFull?[economicAssert(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM payroll_allocation_paid WHERE run_id=? AND reversed<>0) AND (SELECT COALESCE(SUM(c.outstanding_cc),0) FROM payroll_allocation_paid p JOIN payroll_claim_outstanding c ON c.id=p.claim_id WHERE p.run_id=?)=?`,[runId,runId,state.outstandingBaseCc])]:[];
   // Current schema supports partial receipts; this runner posts each remaining allocation once.
   const intents:LedgerIntent[]=missing.map(row=>{
    const amount=row.planned_cc-row.paid_cc,key=row.id+':'+row.paid_cc;
@@ -155,16 +165,22 @@ export async function settleClubPayrollBatch(db:Database,session:AdminSession,cl
     sourceId:row.id,generation,season,day,lines:[{accountId:treasury,amountCc:-amount},{accountId:row.recipient_id,amountCc:amount}]};
   });
   await postFreshEconomicBatch(db,intents,{access:access(),
-   preconditions:[...stateGuards(),...missing.map(row=>economicAssert(db,'SELECT 1 FROM payroll_allocation_paid WHERE id=? AND paid_cc=? AND reversed=0',[row.id,row.paid_cc]))],
+   preconditions:[...stateGuards(),...combined.guards,...remainingGuard,...missing.map(row=>economicAssert(db,'SELECT 1 FROM payroll_allocation_paid WHERE id=? AND paid_cc=? AND reversed=0',[row.id,row.paid_cc]))],
    effects:[...intents.map(i=>db.prepare('INSERT INTO payroll_payment_receipts SELECT id,? FROM economic_transactions WHERE business_key=?').bind(i.sourceId,i.businessKey)),economicReconciliationGuard(db)]},now);
   state=await inspect();
  }
  if(state.plannedBaseCc===state.paidBaseCc&&state.completed===undefined){
   // Receipt and aggregate digest are derived from the journal. Completion guard
   // refuses orphan entries, missing allocations, stale world and reversals.
-  await db.batch([...access(),...stateGuards(),
-   economicAssert(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM payroll_allocation_paid WHERE run_id=? AND (paid_cc<>planned_cc OR reversed<>0))",[runId]),
-   db.prepare("INSERT INTO payroll_run_milestones VALUES(?,'completed',?)").bind(runId,state.receiptHash)]);
+  const currentCash=await db.prepare("SELECT available_cc FROM economic_available_balances WHERE id=? AND reserved_cc=0").bind(treasury).first<{available_cc:number}>();
+  if(!currentCash)return fail('payroll_treasury_unavailable');
+  const combined=await prepareCombinedPaydayFunding(db,world,clubKey,now,currentCash.available_cc,state.rows.map(x=>x.outstanding_cc),false);
+  if(combined.requiresFull&&state.arrearsBaseCc!==0)return fail('coach_payday_insufficient_combined_funds');
+  await commitCombinedPaydayCompletion(db,{access:access(),configVersion:policy,settlement:combined.settlement,
+   preconditions:[...stateGuards(),...combined.guards,
+    economicAssert(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM payroll_allocation_paid WHERE run_id=? AND (paid_cc<>planned_cc OR reversed<>0))",[runId]),
+    ...(combined.requiresFull?[economicAssert(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM payroll_allocation_paid p JOIN payroll_claim_outstanding c ON c.id=p.claim_id WHERE p.run_id=? AND c.outstanding_cc<>0)",[runId])]:[])],
+   completion:db.prepare("INSERT INTO payroll_run_milestones VALUES(?,'completed',?)").bind(runId,state.receiptHash)},now);
   state=await inspect();
  }
  return {runId,clubKey,season,day,plannedBaseCc:state.plannedBaseCc,paidBaseCc:state.paidBaseCc,arrearsBaseCc:state.arrearsBaseCc,

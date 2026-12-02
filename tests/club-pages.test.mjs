@@ -707,8 +707,8 @@ test('CLUB-HISTORY-04: each season has one expandable total row and hidden compe
  });
  assert.match(devSeasonZero,/role="status">No games played<\/p>/);
  assert.doesNotMatch(devSeasonZero,/<table /,'Season 0 has a notice, not an empty table');
- assert.match(css,/margin:0 0 14px/,'desktop name/location spacing');
- assert.match(css,/font-size:clamp\(1\.2rem,4\.8vw,1\.5rem\);margin-bottom:10px/,'mobile name/location spacing');
+ assert.match(css,/\.club-header h1\{[^}]*margin:0 0 8px\}/,'desktop name/location spacing');
+ assert.match(css,/\.club-header h1\{font-size:clamp\(1\.2rem,4\.8vw,1\.5rem\);margin-bottom:6px\}/,'mobile name/location spacing');
 });
 
 test('CLUB-FIXTURES renderer: localized controls, opponent-only rows, venues and shootouts',async()=>{
