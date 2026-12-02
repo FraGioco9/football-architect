@@ -1,5 +1,5 @@
-/** #855: non-financial invitation commands only. An accepted contract requires
- * the separate economic admission/settlement path, never this adapter. */
+/** #855: invitation routing and non-financial commands. Acceptance is
+ * delegated by the HTTP handler to the separate atomic economic command. */
 import type {Database} from './database.ts';
 import {ApiError} from './errors.ts';
 import {prepareCoachInvitation,prepareCoachInvitationResolution} from './club-coach-invitation-plans.ts';
@@ -9,9 +9,9 @@ import {coachInvitationNoticeStatements,coachInvitationCancelledInboxStatements}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function coachInvitationRoute(path:string){
  if(path==='/api/player/club-roles/invitations')return {method:'POST',action:'invite' as const,id:null};
- const m=/^\/api\/player\/club-roles\/invitations\/([^/]+)(?:\/(decline|cancel))?$/.exec(path);
+ const m=/^\/api\/player\/club-roles\/invitations\/([^/]+)(?:\/(accept|decline|cancel))?$/.exec(path);
  if(!m||!uuid.test(m[1]))return null;
- return m[2]?{method:'POST',action:m[2] as 'decline'|'cancel',id:m[1]}:{method:'GET',action:'detail' as const,id:m[1]};
+ return m[2]?{method:'POST',action:m[2] as 'accept'|'decline'|'cancel',id:m[1]}:{method:'GET',action:'detail' as const,id:m[1]};
 }
 export async function readCoachInvitation(db:Database,session:ClubSessionIdentity,id:string,now:number){
  const result=await db.batch([clubSessionGuard(db,session,now),db.prepare("SELECT * FROM club_coach_invitations WHERE id=? AND (candidate_id=? OR inviter_id=?)").bind(id,session.actor.id,session.actor.id)]);
@@ -26,7 +26,12 @@ export async function readCoachInvitation(db:Database,session:ClubSessionIdentit
    try{
     const {world,row,authority}=await readClubAuthority(db,i.club_key,now);
     if(world.generation!==i.generation||row.license_account!==i.inviter_id||row.license_version!==i.license_version||!invitationContractMatches(i,row.contract_id,row.contract_version)||authority.presidentAccount!==i.inviter_id)status='stale';
-    else actions.push(session.actor.id===i.candidate_id?'decline':'cancel');
+    else if(session.actor.id===i.candidate_id){
+     actions.push('decline');
+     // This is an action hint, not a financial or cutoff proof. The actual
+     // POST independently checks all evidence; no reservation on GET.
+     if(i.kind==='renewal'?world.phase==='active'&&world.day===56:['active','unstarted'].includes(world.phase))actions.push('accept');
+    }else actions.push('cancel');
    }catch{status='unavailable'}
   }
  }

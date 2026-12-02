@@ -9,13 +9,14 @@ import {provisionWallet,economicAssert,reconcileEconomy} from '../src/economic-l
 import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
 import {executeCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
 import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.ts';
+import {handlePlayer} from '../src/http-player.ts';
 import {sendCoachInvitation,resolveCoachInvitationWithoutPayment} from '../src/club-coach-invitation-commands.ts';
 
 it('executes authenticated financial exits in a genuinely funded opening world',async()=>{
  const binding=env as any,db=binding.DB as Database;
  await applyD1Migrations(db,binding.TEST_MIGRATIONS);
  const q=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args);
- const now=10000;
+ const now=Math.floor(Date.now()/1000)-60;
  // Explicitly prove the test starts before any funding or world progression.
  expect(await q('SELECT season_number,day,revision,phase FROM world_state WHERE id=1').first())
   .toEqual({season_number:0,day:0,revision:0,phase:'unstarted'});
@@ -25,12 +26,13 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  await fundOpeningFixture(db,now);
  const generation=(await q('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
  const session=async(id:string)=>{
-  const digest=await digestOpaqueToken(createOpaqueToken()),csrfDigest=await digestOpaqueToken(createOpaqueToken());
+  const token=createOpaqueToken(),csrfToken=createOpaqueToken();
+  const digest=await digestOpaqueToken(token),csrfDigest=await digestOpaqueToken(csrfToken);
   await db.batch([
    q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?, 'synthetic',1,?,'active',?,?)",id,id+'@example.invalid',now,now,now),
    q("INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)",digest,id,csrfDigest,now,now,now+3600)
   ]);
-  return {actor:{id},digest,csrfDigest};
+  return {actor:{id},digest,csrfDigest,token,csrfToken};
  };
  const president=await session('exit-president'),coach=await session('exit-coach'),outsider=await session('exit-outsider');
  await q("INSERT INTO club_license_state VALUES('IT-1','exit-president',1,?,'admin')",now).run();
@@ -155,6 +157,55 @@ it('executes authenticated financial exits in a genuinely funded opening world',
   .toEqual({coach_id:'exit-outsider',closed_at:null});
  expect((await q('SELECT COUNT(*) AS n FROM economic_transactions').first<{n:number}>())!.n).toBe(countBeforeZero);
  expect(await executeCoachNewTermAcceptance(db,next,replacement.invitationId,replaceKey,now+22)).toEqual(replaced);
+ expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // Exercise actual HTTP security boundary using the same funded world.
+ const origin='http://localhost:2000',env={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
+ const post=(path:string,who:typeof president,body:unknown,key:string,csrf=who.csrfToken,requestOrigin=origin)=>
+  handlePlayer(new Request(origin+'/api/player/club-roles/'+path,{method:'POST',headers:{Cookie:'fa_player_local='+who.token,Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),env);
+ const get=(path:string,who:typeof president)=>handlePlayer(new Request(origin+'/api/player/club-roles/'+path,{headers:{Cookie:'fa_player_local='+who.token}}),env);
+ const exitPath='contracts/'+replacedZero.contractId+'/dismiss',exitKey=crypto.randomUUID(),body={expectedVersion:1,confirmed:true};
+ const beforeHttp=await snapshot();
+ expect((await get(exitPath,president)).status).toBe(405);
+ expect((await post(exitPath,president,body,exitKey,'invalid')).status).toBe(403);
+ expect((await post(exitPath,president,body,exitKey,president.csrfToken,'https://foreign.invalid')).status).toBe(403);
+ expect((await post(exitPath,president,{...body,amountBase:0},exitKey)).status).toBe(422);
+ expect((await post(exitPath,president,{...body,confirmed:false},exitKey)).status).toBe(422);
+ expect((await post(exitPath,outsider,body,exitKey)).status).toBe(403);
+ expect(await snapshot()).toEqual(beforeHttp);
+ const closed=await post(exitPath,president,body,exitKey);
+ expect(closed.status).toBe(200);
+ expect(await closed.json()).toEqual({contractId:replacedZero.contractId,kind:'dismissed',version:2});
+ const afterHttp=await snapshot();
+ expect(await (await post(exitPath,president,body,exitKey)).json()).toEqual({contractId:replacedZero.contractId,kind:'dismissed',version:2});
+ expect(await snapshot()).toEqual(afterHttp);
+ const offerBody={clubKey:'IT-1',username:'exit_next',terms:{initialSeasons:1,annualSalaryBase:2,autoRenew:false}};
+ expect((await post('invitations',president,{...offerBody,intent:'amendment'},crypto.randomUUID())).status).toBe(422);
+ expect((await post('invitations',president,{...offerBody,amountBase:3},crypto.randomUUID())).status).toBe(422);
+ const response=await post('invitations',president,offerBody,crypto.randomUUID());
+ expect(response.status).toBe(200);
+ const newOffer=await response.json() as {invitationId:string};
+ const acceptPath='invitations/'+newOffer.invitationId+'/accept',httpKey=crypto.randomUUID();
+ const detail=await get('invitations/'+newOffer.invitationId,next);
+ expect(detail.status).toBe(200);
+ expect((await detail.json() as {actions:string[]}).actions).toContain('accept');
+ const pendingHttp=await snapshot();
+ expect((await get(acceptPath,next)).status).toBe(405);
+ expect((await post(acceptPath,next,{},httpKey,'invalid')).status).toBe(403);
+ expect((await post(acceptPath,president,{},httpKey)).status).toBe(404);
+ expect((await post(acceptPath,next,{annualSalaryBase:3},httpKey)).status).toBe(422);
+ expect(await snapshot()).toEqual(pendingHttp);
+ const signedHttp=await post(acceptPath,next,{},httpKey);
+ expect(signedHttp.status).toBe(200);
+ expect(signedHttp.headers.get('Cache-Control')).toContain('private');
+ const acceptedHttp=await signedHttp.json() as {contractId:string;kind:string};
+ expect(acceptedHttp.kind).toBe('accepted');
+ expect(await q('SELECT annual_salary_base,coach_id,closed_at FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first())
+  .toEqual({annual_salary_base:2,coach_id:'exit-next',closed_at:null});
+ const afterSigned=await snapshot();
+ expect(await (await post(acceptPath,next,{},httpKey)).json()).toEqual(acceptedHttp);
+ expect(await snapshot()).toEqual(afterSigned);
  expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);
