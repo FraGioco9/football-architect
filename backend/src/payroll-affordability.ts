@@ -11,6 +11,8 @@ import {rewardCalendarBudget} from './reward-settlement-plan.mjs';
 import {loadSeasonSnapshotAuthority} from './season-snapshot-authority.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import {guaranteedParticipationForClub} from './payroll-plan.mjs';
+import {prepareClubCoachCutoff} from './club-coach-cutoff.ts';
+import {coachAdmissionPeriod,type CoachCutoff} from './club-coach-cutoff-policy.ts';
 
 export type PayrollAffordabilityProof={inputs:Affordability;financeVersion:string;guards:readonly Statement[]};
 const fail=(code='payroll_affordability_unavailable'):never=>{throw new ApiError(409,code)};
@@ -20,11 +22,13 @@ const snapshot=(value:unknown):Contract[]=>{
  return JSON.parse(value) as Contract[];
 };
 
-function affordabilityScope(world:WorldV1,club:string){
+function affordabilityScope(world:WorldV1,club:string,cutoff:CoachCutoff|null=null){
  const opening=world.phase==='unstarted'&&world.seasonNumber===0&&world.day===0;
- if(!opening&&(world.phase!=='active'||world.seasonNumber<1||world.day<1||world.day===28||world.day>=56))return fail();
- const season=opening?1:world.seasonNumber,day:28|56=world.day<28?28:56,base=(season-1)*56,lo=base+day-28,hi=base+day;
- const newStart=base+world.day,treasury=clubTreasuryId(club),generation=world.generation;
+ if(!opening&&(world.phase!=='active'||world.seasonNumber<1||world.day<1||world.day>56||([28,56].includes(world.day)!==(cutoff!==null))))return fail();
+ if(opening&&cutoff!==null)return fail();
+ const period=coachAdmissionPeriod(opening?1:world.seasonNumber,Math.max(1,world.day),cutoff);
+ const {season,day}=period.next,base=(season-1)*56,lo=base+day-28,hi=base+day;
+ const newStart=season>world.seasonNumber&&!opening?base:base+world.day,treasury=clubTreasuryId(club),generation=world.generation;
  const worldSql="SELECT 1 FROM world_state WHERE id=1 AND generation=? AND season_number=? AND day=? AND phase=? AND revision=?";
  const worldArgs=[generation,world.seasonNumber,world.day,world.phase,world.revision];
  const contractsSql=`SELECT COALESCE(json_group_array(json_array(id,start_tick,end_tick,annual_salary_cc)),'[]') AS snapshot
@@ -99,9 +103,22 @@ export async function verifyOpeningPayrollAffordability(db:Database,world:WorldV
  * Returned predicates MUST run atomically with signing; not a request-supplied proof.
  * Genesis readiness uses the canonical #802 guard; the caller still owns signing authority. */
 export async function preparePayrollAffordability(db:Database,world:WorldV1,club:string,wage:number):Promise<PayrollAffordabilityProof>{
- const scope=affordabilityScope(world,club);
+ return preparePayrollAffordabilityForScope(db,world,club,wage,null,[]);
+}
+
+/** Internal Coach admission only. The existing player signing entry point
+ * remains unchanged and cannot supply a cutoff or bypass its day restriction. */
+export async function prepareCoachAdmissionPayrollAffordability(db:Database,world:WorldV1,club:string,dueContractId:string|null){
+ const evidence=world.phase==='active'&&[28,56].includes(world.day)?await prepareClubCoachCutoff(db,world,club,dueContractId):null;
+ const cutoff=evidence?.cutoff??null;
+ const period=coachAdmissionPeriod(Math.max(1,world.seasonNumber),Math.max(1,world.day),cutoff);
+ const proof=await preparePayrollAffordabilityForScope(db,world,club,0,cutoff,evidence?.guards??[]);
+ return {...proof,...period,cutoff};
+}
+async function preparePayrollAffordabilityForScope(db:Database,world:WorldV1,club:string,wage:number,cutoff:CoachCutoff|null,cutoffGuards:readonly Statement[]):Promise<PayrollAffordabilityProof>{
+ const scope=affordabilityScope(world,club,cutoff);
  const {opening,season,day,treasury,generation,contractsSql,ca,balanceSql,arrearsSql}=scope;
- const baseGuards=[...sharedAffordabilityGuards(db,scope),...clubAffordabilityGuards(db,scope,club)];
+ const baseGuards=[...cutoffGuards,...sharedAffordabilityGuards(db,scope),...clubAffordabilityGuards(db,scope,club)];
  const read=await db.batch([...baseGuards,...affordabilityReads(db,scope)]);
  const {bytes,balance,arrears,committed,newDue}=calculateAffordability(scope,wage,read);
  const guards:Statement[]=[...baseGuards,
@@ -112,7 +129,8 @@ export async function preparePayrollAffordability(db:Database,world:WorldV1,club
  // No projected performance income. Count participation only after official
  // entrant confirmations and only if the whole upcoming installment is funded
  // and has not started posting. Otherwise cash-only is conservative.
- if(!opening){
+ // The next season has no verified current-season participation proof.
+ if(!opening&&season===world.seasonNumber){
   const eventSql="SELECT event_id,kind,scope,scheduled_day,completed_at,receipt_hash FROM season_admin_events WHERE season_number=? AND event_id IN ('domestic:entrants','international:entrants') AND status='completed' ORDER BY event_id";
   const confirmed=(await db.prepare(eventSql).bind(season).all()).results;
   if(confirmed.length===2){

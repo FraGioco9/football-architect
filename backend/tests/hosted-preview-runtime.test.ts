@@ -35,6 +35,24 @@ it('canonical redirects preserve approved season/query state and remove legacy v
   const r=await call(path);expect(r.status).toBe(308);expect(r.headers.get('location')).toBe(target);
  }
 });
+it('S0-05: retired competition Overview and Teams paths return the real 404 without redirects',async()=>{
+ const lookedUp:string[]=[];
+ const env:PreviewEnv={...config,ASSETS:{fetch:async input=>{
+  const path=new URL(new Request(input).url).pathname;lookedUp.push(path);
+  return new Response(path==='/404.html'?'<!doctype html><a href="/dashboard">Go to Dashboard</a>':'unexpected competition shell',{status:200,headers:{'Content-Type':'text/html'}});
+ }}};
+ for(const id of [...['it','eng','es','de','fr','pt','nl','br'].flatMap(c=>[c+'-1',c+'-2']),'int-1','int-2'])
+  for(const view of ['overview','teams'])for(const suffix of ['','/','/index.html']){
+   const path='/competitions/'+id+'/'+view+suffix+'?season=1&view=standings';
+   const page=await call(path,{headers:{Accept:'text/html'}},env);
+   expect(page.status,path).toBe(404);expect(page.headers.get('location'),path).toBeNull();
+   expect(await page.text()).toContain('href="/dashboard"');expect(lookedUp.at(-1)).toBe('/404.html');
+   const head=await call(path,{method:'HEAD',headers:{Accept:'text/html'}},env);
+   expect(head.status,path).toBe(404);expect(await head.text()).toBe('');
+  }
+ const before=lookedUp.length;expect((await call('/competitions/it-1/overview',{headers:{Accept:'application/json'}},env)).status).toBe(404);expect(lookedUp.length).toBe(before);
+ const root=await call('/competitions/it-1?season=1');expect(root.status).toBe(308);expect(root.headers.get('location')).toBe('/competitions/it-1/standings?season=1');
+});
 it('API requests never fall through to assets, even for browser navigation',async()=>{
  const before=seen.length;const r=await call('/api/player/session',{headers:{'Sec-Fetch-Mode':'navigate'}});expect(r.status).toBe(503);expect(seen.length).toBe(before);
  expect((await call('/api/unknown')).status).toBe(503);expect(seen.length).toBe(before);

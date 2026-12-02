@@ -628,6 +628,8 @@ test("DEV-NAV-LAN: preview fixtures are available without login only in explicit
   }
   const fixture=await get(script,{host});
   assert.equal(fixture.status,200);assert.match(fixture.body,/window\.faDevNavigationCatalogue=/);
+  const catalogue=JSON.parse(fixture.body.split('\n')[0].slice('window.faDevNavigationCatalogue='.length,-1));
+  assert.equal(catalogue.find(club=>club.id==='IT-3')?.compactName,'Subalpina');
   for(const name of ['navigation-preview','navigation-country','navigation-team','navigation-distinct-coach'])
    assert.ok(fixture.body.includes(name),name);
   assert.equal((await get('/dev/match-engine',{host})).status,404);

@@ -211,16 +211,31 @@
    header.append(title,close);const all=create('ol',undefined,'fa-dev-stats-top');records.forEach((record,i)=>all.append(row(record,ranks[i],key,player)));current.append(header,all);
    window.dispatchEvent(new Event('fa:stats-dialog-open'));document.body.append(current);current.showModal();sync();close.focus();
   }
+  // S0-08/S0-09: collapse only confirmed inaugural pre-season empty content.
+  // An absent or failed season read alone is not evidence of no matches.
+  function beforeFirstMatches(){
+   const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.faCompetitionSeasonReadState,data=context?.seasonData;
+   if(invalid||stats||window.faDebugEnabled===true||context?.selectedSeason!==1||
+      snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||
+      !(world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing')||
+      read?.id!==context.definition.id||read.season!==1)return false;
+   if(read.state==='empty')return data==null;
+   return ['partial','available'].includes(read.state)&&data?.season===1&&data.provenance?.kind==='authoritative'&&
+    data.statistics?.overview?.matchesPlayed===0&&window.faWorldClockAdapter?.sameWorld(data.world,world)===true;
+  }
   let previousPresentation=null;
   function render(){
    if(destroyed)return;
    panel.dataset.faStatsSelectedView=view;
-   const presentation=JSON.stringify([view,invalid,stats,view==='overview'?document.documentElement.lang:null]);
+   const compactPreseason=beforeFirstMatches();
+   const presentation=JSON.stringify([view,invalid,stats,compactPreseason,view==='overview'?document.documentElement.lang:null]);
    if(previousPresentation===presentation&&content.firstElementChild){sync();return;}
    previousPresentation=presentation;
    for(let i=0;i<navButtons.length;i++){const active=views[i][0]===view;navButtons[i].setAttribute('aria-pressed',active);navButtons[i].tabIndex=active?0:-1;}
    content.replaceChildren();
-   if(view==='overview'){
+   if(compactPreseason){
+    content.append(localized('p','statsDevBeforeFirstMatches','Statistics will be available once matches have been played.','app-competition-status fa-dev-stats-preseason'));
+   }else if(view==='overview'){
     const grid=create('div',undefined,'app-competition-stat-grid fa-dev-stats-grid');
     for(const [key,labelKey,label] of overview){const card=create('div',undefined,'app-competition-stat-card app-competition-stat-card--compact fa-dev-stats-card');card.append(localized('span',labelKey,label,'app-competition-stat-label'),stats?create('strong',overviewNumber(key,stats.overview[key]),'app-competition-stat-value'):empty());grid.append(card)}
     content.append(grid);
@@ -265,6 +280,7 @@
    });navButtons.push(button);nav.append(button);
   });
   const api=Object.freeze({
+   refreshPresentation:render,
    update(next){
     if(destroyed||Number.isSafeInteger(next?.revision)&&next.revision<revision)return false;
     const valid=next&&Number.isSafeInteger(next.revision)&&next.revision>=0&&text(next.definition?.id)&&count(next.definition.capacity)&&next.definition.capacity>0&&text(next.definition.rules?.version)&&Number.isSafeInteger(next.selectedSeason)&&next.selectedSeason>0;

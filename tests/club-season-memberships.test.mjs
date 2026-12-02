@@ -212,7 +212,8 @@ test('QA-16: Season 0 club memberships come only from separately confirmed scope
  const manifest=JSON.parse(read('clubs/_shared/manifest.json'));
  const html=model.render(manifest,model.route('/clubs/it/17/overview'),'en','',loaded,0);
  assert.match(html,/data-club-competition-id="IT-2"/);
- assert.match(html,/data-club-position>—<\/dd>/);
+ assert.match(html,/data-club-competition-id="IT-2" data-club-inaugural-entry="true"/,'Confirmed inaugural entrant retains its identity in the compact row');
+ assert.doesNotMatch(html,/data-club-position|class="club-competition-next"/,'No redundant position or next-match summary before kickoff');
  assert.doesNotMatch(html,/data-club-competition-id="int-[12]"/);
  assert.equal(projectClubMemberships(unconfirmed,'IT-17',1,zero).coverage,'unpublished');
  assert.throws(()=>projectClubMemberships({...domestic,
@@ -227,7 +228,13 @@ test('QA-16: Season 0 club memberships come only from separately confirmed scope
  assert.deepEqual(projectClubMemberships(internationalOnly,'IT-17',1,zero).memberships.map(m=>m.competitionId),['int-1']);
  const active={...zero,seasonNumber:1,day:1,phase:'active'};
  const activeEntrants={...domestic,world:active};
- assert.equal(projectClubMemberships(activeEntrants,'IT-17',1,active).coverage,'entrants-only');
+ const activeProjection=projectClubMemberships(activeEntrants,'IT-17',1,active);
+ assert.equal(activeProjection.coverage,'entrants-only');
+ const activeHtml=model.render(manifest,model.route('/clubs/it/17/overview'),'en','',activeProjection,1);
+ assert.match(activeHtml,/data-club-competition-id="IT-2"/);
+ assert.doesNotMatch(activeHtml,/data-club-inaugural-entry/,'The compact exception ends at kickoff');
+ assert.match(activeHtml,/data-club-position>—<\/dd>/,'Active entrants-only rows restore the canonical unknown position');
+ assert.match(activeHtml,/class="club-competition-next"/,'Active rows restore the next-match summary');
 });
 test('QA-16: first paint panels, flags and short anonymous skeletons are preserved',()=>{
  const html=read('clubs/_shared/index.html'),generator=read('tools/generate-club-pages.mjs'),css=read('assets/club-page.css');

@@ -131,7 +131,7 @@ const TYPES = {
   ".png": "image/png",
   ".webp": "image/webp"
 };
-const DETAIL = /^\/competitions\/(it|eng|es|de|fr|pt|nl|br)-[12](?:\/(?:overview|standings|postseason|fixtures|stats|history|rules|awards|rewards|teams|index\.html)?)?$/;
+const DETAIL = /^\/competitions\/(it|eng|es|de|fr|pt|nl|br)-[12](?:\/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards|index\.html)?)?$/;
 const CUP_DETAIL = /^\/competitions\/(int-1|int-2)(?:\/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards|index\.html)?)?$/;
 const DEV_SEASONS = DEBUG_SEASONS; // Shared fictional DEV/Debug catalogue; never official history.
 const defaultDevSeason = "1";
@@ -350,7 +350,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         const query=req.url.includes("?")?req.url.slice(req.url.indexOf("?")):"";
         const legacy=new URLSearchParams(query);
         const allowed=new Set(["standings","postseason","fixtures","stats","history","rules","awards","rewards"]);
-        const next=allowed.has(legacy.get("view"))?legacy.get("view"):"overview";
+        const next=allowed.has(legacy.get("view"))?legacy.get("view"):"standings";
         legacy.delete("view");
         if(next==="history"||next==="rules"||next==="rewards")legacy.delete("matchday");
         const suffix=legacy.toString();
@@ -380,7 +380,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
           const {catalog:crests}=clubCrestAssets(root);
           const catalogue=clubs.map(club=>{
             const id=club.countryId+"-"+club.clubId;
-            return {id,country:club.countryId,name:club.primaryName,path:"/clubs/"+club.countryId.toLowerCase()+"/"+club.clubId,crest:crests[id]?"/"+crests[id]:null,primaryColor:club.primaryColor,secondaryColor:club.secondaryColor};
+            return {id,country:club.countryId,name:club.primaryName,compactName:club.compactName,path:"/clubs/"+club.countryId.toLowerCase()+"/"+club.clubId,crest:crests[id]?"/"+crests[id]:null,primaryColor:club.primaryColor,secondaryColor:club.secondaryColor};
           });
           body=Buffer.concat([Buffer.from("window.faDevNavigationCatalogue="+JSON.stringify(catalogue)+";\n","utf8"),body]);
         }

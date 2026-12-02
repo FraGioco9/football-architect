@@ -141,8 +141,39 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.evaluate(()=>new Promise(resolve=>{document.documentElement.lang='it';requestAnimationFrame(resolve)}));
   assert.equal(await page.evaluate(()=>window.faWorldState.get().world.seasonNumber),0,'cached Admin render cannot undo a public reset');checks++;
   evidence.setStage('admin-world-reset-complete');timing.mark('admin-world-reset-complete');
-  apiWorld=world;admin=false;
+  admin=false;
   await page.evaluate(()=>window.name=JSON.stringify({lang:'en',theme:'dark'}));
+  // S0-16 — exactly one explanation of the authoritative unstarted season.
+  await page.goto(origin+'/dashboard',{waitUntil:'networkidle'});
+  await page.waitForFunction(()=>window.faWorldState?.get().world?.seasonNumber===0&&document.querySelector('[data-dash-note="world"]')?.textContent==='Season 1 has not started.');
+  assert.equal(await page.locator('[data-dash-value="phase"]').textContent(),'Not started');
+  for(const name of ['recent','next']){
+   assert.equal(await page.locator('[data-dash-note="'+name+'"]').textContent(),'');
+   assert.equal(await page.locator('[data-dash-list="'+name+'"]').getAttribute('aria-busy'),'false');
+  }
+  // S0-17 — the three settled empty lists do not reserve match rows.
+  for(const width of [390,1440]){
+   await page.setViewportSize({width,height:844});
+   await page.waitForFunction(()=>document.querySelector('.fa-dashboard-overview')?.dataset.dashInauguralEmpty==='true');
+   for(const name of ['recent','next','events']){
+    const list=page.locator('[data-dash-list="'+name+'"]');
+    assert.equal(await list.evaluate(el=>el.getBoundingClientRect().height),0,'Season 0 '+name+' list has no empty height');
+   }
+   assert.equal(await page.locator('#dashboard-match-centre-heading').isVisible(),true);
+   assert.equal(await page.locator('#dashboard-events-heading').isVisible(),true);
+  }
+  await page.evaluate(()=>document.documentElement.lang='it');
+  await page.waitForFunction(()=>document.querySelector('[data-dash-note="world"]')?.textContent==='La stagione 1 non è ancora iniziata.');
+  assert.equal(await page.locator('[data-dash-value="phase"]').textContent(),'Non iniziata');
+  await page.evaluate(()=>document.documentElement.lang='en');
+  await page.waitForFunction(()=>document.querySelector('[data-dash-note="world"]')?.textContent==='Season 1 has not started.');
+  apiWorld=world;
+  await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+  await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='active'&&document.querySelector('[data-dash-value="phase"]')?.textContent==='In progress');
+  assert.equal(await page.locator('[data-dash-note="world"]').textContent(),'');
+  assert.equal(await page.locator('.fa-dashboard-overview').getAttribute('data-dash-inaugural-empty'),null);
+  assert.equal(await page.locator('[data-dash-list="recent"]').evaluate(el=>getComputedStyle(el).minHeight),'240px');
+  await page.waitForLoadState('networkidle');checks++;
   // Empty public competition refresh must preserve loaded header/crest DOM and open menus.
   await page.goto(origin+'/competitions/it-1/standings?season=1',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.faCompetitionRoute?.get().season==='1'&&window.faWorldState?.get().current?.season===2);
@@ -343,6 +374,104 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.locator('#competition-tab-standings').click();
   assert.equal(worldCalls,beforeTab,'in-page competition tabs must not reload /api/world');
   checks++;
+  // #915 S0-01 — public Rewards panels use canonical kickoff, independently
+  // of the route's S1 selection. The fixture API remains read-only.
+  evidence.setStage('season-zero-rewards');timing.mark('season-zero-rewards');
+  const rewardGeneration='12345678-1234-4123-8123-123456789abc';
+  for(const [id,width] of [['it-1',1440],['int-1',390]]){
+   await page.setViewportSize({width,height:844});
+   apiWorld={...world,generation:rewardGeneration,revision:0,seasonNumber:0,day:0,phase:'unstarted'};
+   await page.goto(origin+'/competitions/'+id+'/rewards?season=1',{waitUntil:'networkidle'});
+   const panel=page.locator('#competition-panel-rewards [data-season-reward-table]');
+   const legend=page.locator('#competition-panel-rewards [data-season-reward-legend]');
+   await page.waitForFunction(()=>window.faWorldState?.get().world?.seasonNumber===0&&document.querySelector('[data-season-reward-table]')?.dataset.rewardTableVisible==='false');
+   assert.equal(await panel.isVisible(),false,'S0 hides whole club panel');
+   assert.equal(await legend.isVisible(),true,'reward distribution remains visible');
+   await page.reload({waitUntil:'networkidle'});
+   assert.equal(await panel.isVisible(),false,'cold reload remains hidden');
+   // #915 S0-04: a confirmed empty public read uses the preseason copy on
+   // desktop and mobile, but verified entrant rows never gain a new notice.
+   await page.locator('#competition-tab-standings').click();
+   await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
+     document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsBeforeFirstSeason');
+   assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').textContent(),'Season 1 has not started.');
+   assert.equal(await page.locator('#app-standings-compact-list .app-world-mobile-empty .app-competition-status').textContent(),'Season 1 has not started.');
+   // S0-06 — no schedule in the confirmed inaugural pre-season.
+   await page.locator('#competition-tab-fixtures').click();
+   await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesUnpublishedFirstSeason'&&
+     document.getElementById('app-fixtures-toolbar')?.hidden===true);
+   assert.equal(await page.locator('#app-fixtures-empty').textContent(),'The fixture schedule has not been published yet.');
+   // S0-08/S0-09: all three subviews show one message, with navigation preserved.
+   await page.locator('#competition-tab-stats').click();
+   const compactStats=page.locator('#fa-dev-stats .fa-dev-stats-preseason');
+   await compactStats.waitFor({state:'visible'});
+   assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
+   assert.equal(await page.locator('#fa-dev-stats [data-stats-view]').count(),3);
+   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-card').count(),0);
+   await page.locator('#fa-dev-stats [data-stats-view="teams"]').click();
+   await compactStats.waitFor({state:'visible'});
+   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-team-card').count(),0);
+   await page.locator('#fa-dev-stats [data-stats-view="players"]').click();
+   await compactStats.waitFor({state:'visible'});
+   assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
+   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-leader-card').count(),0,'no empty player leaderboard cards before kickoff');
+   await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
+   // S0-12/S0-13: retain awards, hide pending chips and omit empty pitch.
+   await page.locator('#competition-tab-awards').click();
+   const awardCards=page.locator('#competition-panel-awards [data-award-id]');
+   const pendingChips=page.locator('#competition-panel-awards [data-app-i18n="awardsPending"]');
+   await page.waitForFunction(()=>document.querySelector('[data-award-preseason-placeholder="true"]'));
+   const awardCount=await awardCards.count();assert.ok(awardCount>0);
+   assert.equal(await pendingChips.count(),awardCount);
+   assert.equal(await pendingChips.first().isVisible(),false);
+   assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').count(),0);
+   assert.equal(await page.locator('#competition-panel-awards [data-award-id="xi"]').count(),1);
+   await page.locator('#competition-tab-rewards').click();
+   apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
+   await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+   await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='preparing');
+   assert.equal(await panel.isVisible(),false,'S1 preparation remains hidden');
+   await page.locator('#competition-tab-awards').click();
+   await page.waitForFunction(()=>document.querySelector('[data-award-preseason-placeholder="true"]'));
+   assert.equal(await pendingChips.first().isVisible(),false);
+   assert.equal(await awardCards.count(),awardCount);
+   await page.locator('#competition-tab-fixtures').click();
+   await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesUnpublishedFirstSeason'&&
+     document.getElementById('app-fixtures-toolbar')?.hidden===true);
+   await page.locator('#competition-tab-rewards').click();
+   apiWorld={...apiWorld,revision:2,day:1,phase:'active'};
+   await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+   await panel.waitFor({state:'visible'});
+   assert.equal(await legend.isVisible(),true,'kickoff restores panel without removing distribution');
+   await page.locator('#competition-tab-awards').click();
+   await pendingChips.first().waitFor({state:'visible'});
+   assert.equal(await awardCards.count(),awardCount);
+   assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').isVisible(),true);
+   await page.locator('#competition-tab-standings').click();
+   await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
+     document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsEmpty');
+   assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').textContent(),'No standings available yet.');
+   await page.locator('#competition-tab-fixtures').click();
+   await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesEmpty'&&
+     !document.getElementById('app-fixtures-empty')?.hidden);
+   assert.equal(await page.locator('#app-fixtures-empty').textContent(),'No scheduled matches or results are available.');
+   await page.locator('#competition-tab-stats').click();
+   await page.locator('#fa-dev-stats .fa-dev-stats-card').first().waitFor({state:'visible'});
+   assert.equal(await compactStats.count(),0,'active season uses ordinary statistics presentation');
+   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-card').count(),3);
+   await page.locator('#fa-dev-stats [data-stats-view="players"]').click();
+   assert.equal(await compactStats.count(),0);
+   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-leader-card').count(),8,'normal player metric cards return after kickoff');
+   await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
+   await page.locator('#competition-tab-rewards').click();
+   offline=true;
+   await page.reload({waitUntil:'networkidle'});
+   await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='unavailable');
+   await panel.waitFor({state:'visible'});
+   await page.locator('#competition-tab-fixtures').click();
+   await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesEmpty');
+   offline=false;checks++;
+  }
   assert.deepEqual(errors,[],engine+' SH-03 browser errors');
   evidence.setStage('checks-complete');timing.mark('checks-complete');
   console.log('SH-03 '+engine+' PASS: '+checks+' individual page/state checks');

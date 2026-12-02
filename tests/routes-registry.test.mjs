@@ -10,6 +10,16 @@ test("A03: all division, cup and club identities round-trip deterministically",(
 test("A03: malformed, unsupported and ambiguous URLs fail closed",()=>{
  for(const path of ["/competitions/it-3","/competitions/IT-1/fixtures","/competitions/int-1/overview","/competitions/int-1","/clubs/it/0","/clubs/it/01","/clubs/it/41","/clubs/zz/1/overview","/clubs/it/%31/overview","/clubs/it/1//overview","/app/competitions/it-1","/competitions/it-1/nope"])assert.equal(parseRoute(path),null,path);
  assert.throws(()=>buildRoute({kind:"cup",id:"int-1",view:"teams"}));
+ for(const c of countries)for(const tier of [1,2]){
+  const id=c+"-"+tier,base="/competitions/"+id;
+  assert.equal(parseRoute(base).canonical,base+"/standings");
+  assert.equal(buildRoute({kind:"competition",id}),base+"/standings");
+  for(const view of ["overview","teams"]){
+   assert.equal(parseRoute(base+"/"+view),null);
+   assert.equal(parseRoute(base+"/"+view+"/"),null);
+   assert.throws(()=>buildRoute({kind:"competition",id,view}));
+  }
+ }
  assert.throws(()=>buildRoute({kind:"club",country:"it",id:"01",view:"overview"}));
 });
 
@@ -34,7 +44,7 @@ test('A03-04D: classic and CommonJS route cores expose the same immutable pure A
    assert.deepEqual(plain(api.resolveRouteIdentity(path)),esm.resolveRouteIdentity(path),path);
    assert.equal(api.canonicalizeRoute(path),esm.canonicalizeRoute(path),path);
   }
-  for(const identity of [{kind:'club',country:'br',id:40,view:'history'},{kind:'competition',id:'it-1',view:'overview'},{kind:'cup',id:'int-2',view:'fixtures'},{kind:'page',id:'calendar'}])assert.equal(api.buildRoute(identity),esm.buildRoute(identity));
+  for(const identity of [{kind:'club',country:'br',id:40,view:'history'},{kind:'competition',id:'it-1',view:'standings'},{kind:'cup',id:'int-2',view:'fixtures'},{kind:'page',id:'calendar'}])assert.equal(api.buildRoute(identity),esm.buildRoute(identity));
   assert.throws(()=>api.buildRoute({kind:'cup',id:'int-1',view:'teams'}),{name:'TypeError'});
   assert.throws(()=>api.buildRoute({kind:'club',country:'it',id:'01'}),{name:'TypeError'});
   const before=api.buildRoute;assert.equal(Reflect.set(api,'buildRoute',null),false);assert.equal(api.buildRoute,before);

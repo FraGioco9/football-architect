@@ -6,7 +6,7 @@
   const messages = {
     en: {
       language:"Language",skipMain:"Skip to main content",brandHome:"Football Conductor home",guideNavigation:"Page navigation",guideSections:"Guide sections",summary:"Explore an alternative football world.",
-      enter:"Explore app preview",guide:"Guide",universe:"Football world",
+      enter:"Explore the app",guide:"Guide",universe:"Football world",
       countries:"Countries",divisions:"Divisions",clubs:"Documented clubs",
       footer:"Work in progress",
       guideTitle:"Guide",
@@ -16,11 +16,11 @@
       guideDivisionsText1:"Divisions are the competitions in which clubs are organized within each country. Every country has two levels: a first division and a second division.",
       guideDivisionsText2:"Each division is designed for 16 clubs. A division describes the level of competition; it does not define a club's identity.",
       guideClubsText1:"Clubs are the football teams in Football Conductor. Each club has its own name, country and unique three-letter abbreviation.",
-      guideClubsText2:"Clubs are the teams that take part in divisions. Their identity remains separate from the division in which they compete."
+      guideClubsText2:"Active clubs take part in divisions. A club’s identity remains separate from the division in which it competes."
     },
     de: {
       language:"Sprache",skipMain:"Zum Hauptinhalt springen",brandHome:"Football Conductor – Startseite",guideNavigation:"Seitennavigation",guideSections:"Leitfadenabschnitte",summary:"Entdecke eine alternative Fußballwelt.",
-      enter:"App-Vorschau öffnen",guide:"Leitfaden",universe:"Fußballwelt",
+      enter:"App entdecken",guide:"Leitfaden",universe:"Fußballwelt",
       countries:"Länder",divisions:"Ligen",clubs:"Dokumentierte Vereine",
       footer:"In Entwicklung",
       guideTitle:"Leitfaden",
@@ -30,11 +30,11 @@
       guideDivisionsText1:"Ligen sind die Wettbewerbe, in denen Vereine innerhalb eines Landes organisiert werden. Jedes Land hat zwei Ebenen: eine erste und eine zweite Liga.",
       guideDivisionsText2:"Jede Liga ist für 16 Vereine vorgesehen. Die Liga beschreibt die Wettbewerbsebene, nicht die Identität eines Vereins.",
       guideClubsText1:"Vereine sind die Fußballmannschaften in Football Conductor. Jeder Verein hat einen eigenen Namen, ein Land und ein eindeutiges Kürzel aus drei Buchstaben.",
-      guideClubsText2:"Vereine nehmen an Ligawettbewerben teil. Ihre Identität bleibt unabhängig von der Liga, in der sie spielen."
+      guideClubsText2:"Aktive Vereine nehmen an Ligawettbewerben teil. Die Identität eines Vereins bleibt unabhängig von der Liga, in der er spielt."
     },
     es: {
       language:"Idioma",skipMain:"Saltar al contenido principal",brandHome:"Inicio de Football Conductor",guideNavigation:"Navegación de la página",guideSections:"Secciones de la guía",summary:"Explora un universo futbolístico alternativo.",
-      enter:"Explorar vista previa de la app",guide:"Guía",universe:"Mundo del fútbol",
+      enter:"Explorar la aplicación",guide:"Guía",universe:"Mundo del fútbol",
       countries:"Países",divisions:"Divisiones",clubs:"Clubes documentados",
       footer:"En desarrollo",
       guideTitle:"Guía",
@@ -44,11 +44,11 @@
       guideDivisionsText1:"Las divisiones son las competiciones que organizan a los clubes de cada país. Cada país tiene dos niveles: primera y segunda división.",
       guideDivisionsText2:"Cada división está pensada para 16 clubes. La división indica el nivel de competición, no la identidad del club.",
       guideClubsText1:"Los clubes son los equipos de fútbol de Football Conductor. Cada club tiene su propio nombre, país y una sigla única de tres letras.",
-      guideClubsText2:"Los clubes participan en las divisiones, pero su identidad es independiente de la división en la que compiten."
+      guideClubsText2:"Los clubes activos participan en las divisiones. La identidad de un club es independiente de la división en la que compite."
     },
     fr: {
       language:"Langue",skipMain:"Aller au contenu principal",brandHome:"Accueil de Football Conductor",guideNavigation:"Navigation de la page",guideSections:"Sections du guide",summary:"Explorez un univers footballistique alternatif.",
-      enter:"Explorer l’aperçu de l’app",guide:"Guide",universe:"Univers du football",
+      enter:"Explorer l’application",guide:"Guide",universe:"Univers du football",
       countries:"Pays",divisions:"Divisions",clubs:"Clubs répertoriés",
       footer:"En développement",
       guideTitle:"Guide",
@@ -58,11 +58,11 @@
       guideDivisionsText1:"Les divisions sont les compétitions qui regroupent les clubs dans chaque pays. Chaque pays comprend deux niveaux : une première et une deuxième division.",
       guideDivisionsText2:"Chaque division est prévue pour 16 clubs. Elle indique le niveau de compétition, pas l’identité d’un club.",
       guideClubsText1:"Les clubs sont les équipes de football de Football Conductor. Chaque club possède un nom, un pays et un sigle unique de trois lettres.",
-      guideClubsText2:"Les clubs participent aux divisions, mais leur identité reste indépendante de la division dans laquelle ils évoluent."
+      guideClubsText2:"Les clubs actifs participent aux divisions. L’identité d’un club reste indépendante de la division dans laquelle il évolue."
     },
     it: {
       language:"Lingua",skipMain:"Vai al contenuto principale",brandHome:"Home di Football Conductor",guideNavigation:"Navigazione della pagina",guideSections:"Sezioni della guida",summary:"Esplora un universo calcistico alternativo.",
-      enter:"Esplora l’anteprima dell’app",guide:"Guida",universe:"Mondo calcistico",
+      enter:"Esplora l’app",guide:"Guida",universe:"Mondo calcistico",
       countries:"Paesi",divisions:"Divisioni",clubs:"Club documentati",
       footer:"In sviluppo",
       guideTitle:"Guida",
@@ -72,7 +72,7 @@
       guideDivisionsText1:"Le divisioni sono le competizioni che organizzano i club all’interno di ciascun Paese. Ogni Paese ha due livelli: una prima e una seconda divisione.",
       guideDivisionsText2:"Ogni divisione è progettata per 16 club. La divisione indica il livello della competizione, non l’identità del club.",
       guideClubsText1:"I club sono le squadre di calcio di Football Conductor. Ogni club ha un proprio nome, un Paese e una sigla univoca di tre lettere.",
-      guideClubsText2:"I club partecipano alle divisioni, ma la loro identità resta indipendente dalla divisione in cui competono."
+      guideClubsText2:"I club attivi partecipano alle divisioni. L’identità di un club resta indipendente dalla divisione in cui compete."
     }
   };
   // Insert a keyboard-only bypass before the site/app shell without rewriting generated HTML.

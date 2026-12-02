@@ -6,6 +6,7 @@ import type {AdminSession} from './auth.ts';
 import {abortUnless,sessionGuard} from './command-guards.ts';
 
 import {licenseInboxStatements} from './inbox.ts';
+import {assertLicenseCandidate,prepareLicenseCoachTransition} from './club-license-coach-transition.ts';
 
 const canonical=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c.primaryName] as const));
 if(canonical.size!==320)throw Error('Invalid canonical club catalogue');
@@ -108,6 +109,7 @@ export async function changeClubLicense(db:Database,session:AdminSession,input:u
   'version=club_license_state.version+1,updated_at=excluded.updated_at,updated_by=excluded.updated_by'
  ).bind(c.clubKey,c.accountId,c.expectedVersion+1,now,session.unified!.playerId);
  const eventId=crypto.randomUUID();
+ const transition=await prepareLicenseCoachTransition(db,{clubKey:c.clubKey,accountId:c.accountId,operatorId:session.unified!.playerId,now,licenseEventId:eventId});
  const receipt=db.prepare(
   'INSERT INTO club_license_events(id,club_key,action,previous_account_id,account_id,operator_account_id,'+
   'previous_version,version,occurred_at) VALUES(?,?,?,?,?,?,?,?,?)'
@@ -119,7 +121,7 @@ export async function changeClubLicense(db:Database,session:AdminSession,input:u
    abortUnless(db,expected,expectedArgs),
    ...(c.accountId===null?[]:[abortUnless(db,
     "SELECT 1 FROM player_accounts WHERE id=? AND status='active' AND email_verified_at IS NOT NULL",[c.accountId])]),
-   mutation,receipt,...licenseInboxStatements(db,{id:eventId,clubKey:c.clubKey,oldAccountId:old,newAccountId:c.accountId,now})
+   ...transition.guards,mutation,receipt,...transition.effects,...licenseInboxStatements(db,{id:eventId,clubKey:c.clubKey,oldAccountId:old,newAccountId:c.accountId,now})
   ]));
  }catch{
   const fresh=await current(db,c.clubKey);
@@ -127,6 +129,7 @@ export async function changeClubLicense(db:Database,session:AdminSession,input:u
    throw new ApiError(409,'stale_club_license');
   if(c.accountId!==null&&!await eligible(db,c.accountId))
    throw new ApiError(422,'license_account_ineligible');
+  if(c.accountId!==null)await assertLicenseCandidate(db,c.clubKey,c.accountId);
   throw new ApiError(503,'club_license_unavailable');
  }
  return {clubKey:c.clubKey,accountId:c.accountId,version:c.expectedVersion+1,action,occurredAt:now};

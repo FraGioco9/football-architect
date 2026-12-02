@@ -296,6 +296,28 @@ test('#578 toggling Stats keeps the same chevron node as Club History',async()=>
   lang='it';view.render();
   assert.equal(headers[3].querySelector('[data-stats-help]').textContent,statsWords.it.headers[3]);
   assert.equal(tbody.children[2].hidden,true);
+  assert.equal(host.attrs['data-player-stats-empty'],'false');
+  view.dispose();
+  const make=fetchStats=>createPlayerStatsView({host,id:42,position:()=> 'ST',locale:()=>lang,fetchStats});
+  const empty=make(async()=>({playerId:42,status:'empty',seasons:[]}));
+  const readEmpty=empty.load();
+  assert.equal(host.attrs['data-player-stats-empty'],'false','loading preserves table shell');
+  await readEmpty;
+  for(const locale of Object.keys(statsWords)){
+   lang=locale;empty.render();
+   assert.equal(host.attrs['data-player-stats-empty'],'true');
+   assert.equal(tbody.children.length,0);
+   assert.equal(note.hidden,false);
+   assert.equal(note.textContent,statsWords[locale].empty);
+  }
+  empty.dispose();
+  assert.equal(host.attrs['data-player-stats-empty'],'false');
+  for(const fetchStats of [async()=>({playerId:42,status:'unavailable',seasons:[]}),
+   async()=>{throw Error('offline')},async()=>({playerId:42,status:'available',seasons:[]})]){
+   const next=make(fetchStats);await next.load();
+   assert.equal(host.attrs['data-player-stats-empty'],'false','unavailable and unconfirmed states retain the table');
+   next.dispose();
+  }
  }finally{globalThis.document=originalDocument;globalThis.window=originalWindow}
 });
 

@@ -23,6 +23,7 @@ const vocabulary={
  fr:'Matchs|Saison|Journée sportive|Jour actuel|Pays|Compétition|Rechercher une équipe|Tous|International|Angleterre|Jour précédent|Jour suivant|Aucun match ce jour.|Aucun match correspondant.|Matchs pas encore publiés.|Publication en cours.|Le monde n’a pas encore démarré.|Matchs indisponibles.|Réessayer|Programmé|À déterminer|Rang|Vainqueur|Tour|Manche|Terrain neutre|Championnat|Barrages|Maintien|Quarts de finale|Demi-finales|Finale|Chargement des matchs|Vainqueur du barrage|Vainqueur|Vainqueur de demi-finale|Vainqueur du quart de finale|QF|DF'
 };
 const keys='title season day current country competition search all international england prev next empty filtered unpublished partial zero unavailable retry scheduled tbd rank winner round leg neutral league playoffs playout quarterfinals semifinals final loading playoffWinner playoffSlot semifinalWinner quarterfinalWinner quarterfinalShort semifinalShort'.split(' ');
+const firstSeasonNotStarted={en:'Season 1 has not started.',it:'La stagione 1 non è ancora iniziata.',de:'Saison 1 hat noch nicht begonnen.',es:'La temporada 1 aún no ha comenzado.',fr:'La saison 1 n’a pas encore commencé.'};
 let words,locale,world=null,rows=[],state='loading',epoch=0,loaded='',pending='';
 let dayCache=new Map(),cacheWorld=null;
 const skeleton=el('list').innerHTML;
@@ -178,11 +179,20 @@ function render(){
  el('prev').disabled=!s.season||s.day<=1;el('next').disabled=!s.season||s.day>=56;
  el('current').disabled=!world?.seasonNumber||(s.season===world.seasonNumber&&s.day===Math.max(1,world.day));
  el('season').disabled=!world?.seasonNumber;el('day').disabled=!s.season;
+ // S0-19: only the settled canonical inaugural world may compact this page.
+ const snapshot=window.faWorldState?.get?.();
+ const compact=state==='zero'&&world?.seasonNumber===0&&world.phase==='unstarted'&&
+  snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
+  window.faWorldClockAdapter.sameWorld(world,snapshot.world)&&window.faDebugEnabled!==true;
+ if(compact){
+  for(const picker of menus.values())picker.binding.close();
+  root.dataset.matchesInauguralEmpty='true';
+ }else delete root.dataset.matchesInauguralEmpty;
  list.setAttribute('aria-busy',String(state==='loading'));
  if(state==='loading'){list.innerHTML=skeleton;status.textContent='';return}
  list.replaceChildren();status.textContent='';
  if(state==='error'){const retry=node('button',words.retry);retry.onclick=()=>start();status.append(words.unavailable+' ',retry);return}
- if(['zero','unpublished','unavailable'].includes(state)){status.textContent=words[state];return}
+ if(['zero','unpublished','unavailable'].includes(state)){status.textContent=compact?firstSeasonNotStarted[locale]:words[state];return}
  const needle=fold(s.q);
  for(const c of s.ids){
   if(s.competition&&c.id!==s.competition)continue;
@@ -341,6 +351,7 @@ function dispose(){
  menus.clear();
  el('q').oninput=null;
  for(const id of ['prev','next','current'])el(id).onclick=null;
+ delete root.dataset.matchesInauguralEmpty;
  mountedMatches.delete(root);
 }
 mountedMatches.set(root,dispose);

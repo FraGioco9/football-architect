@@ -634,3 +634,52 @@ test('economy period and filter query envelopes stay protected and bounded',asyn
   const lan=response();await proxyAdminApi(req(valid[0],'192.168.1.30','192.168.1.10:2000'),lan,{target,lanEnabled:true,lanHosts:['192.168.1.10']});assert.equal(lan.status,403);
  }finally{upstream.closeAllConnections();await new Promise(r=>upstream.close(r))}
 });
+
+test('#675 Season 0 confirmations use the exact protected POST through the local DEV proxy',async()=>{
+ const path='/api/admin/seasons/season-zero/confirm',seen=[];
+ const upstream=createServer(async(r,res)=>{
+  const chunks=[];for await(const chunk of r)chunks.push(chunk);
+  seen.push({path:r.url,method:r.method,headers:r.headers,body:Buffer.concat(chunks).toString('utf8')});
+  const allowed=r.headers.cookie==='fa_player_local=fixture'&&r.headers['x-csrf-token']==='fixture-csrf';
+  res.writeHead(allowed?200:401,{'Content-Type':'application/json'});
+  res.end(allowed?'{"world":{"seasonNumber":0,"phase":"unstarted","day":0}}':'{"error":{"code":"unauthorized"}}');
+ });
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const target='http://127.0.0.1:'+upstream.address().port;
+ const options={target,pool:'',lanEnabled:false};
+ const bodyFor=(scope,expectedRevision)=>JSON.stringify({scope,expectedGeneration:'fixture-generation',expectedRevision,snapshotHash:'a'.repeat(64)});
+ const post=(body,headers={},url=path)=>({...req(url,'127.0.0.1','app.localhost:2000'),method:'POST',
+  headers:{host:'app.localhost:2000',origin:'http://app.localhost:2000','content-type':'application/json',...headers},
+  async *[Symbol.asyncIterator](){yield Buffer.from(body)}});
+ const credentials={cookie:'fa_player_local=fixture','x-csrf-token':'fixture-csrf','idempotency-key':'fixture-confirmation','x-forwarded-for':'untrusted'};
+ try{
+  for(const [scope,revision] of [['domestic',0],['international',1]]){
+   const body=bodyFor(scope,revision),res=response();
+   await proxyAdminApi(post(body,credentials),res,options);
+   assert.equal(res.status,200,scope);
+   assert.deepEqual(JSON.parse(res.body.toString()),{world:{seasonNumber:0,phase:'unstarted',day:0}});
+   const forwarded=seen.at(-1);
+   assert.equal(forwarded.path,path);assert.equal(forwarded.method,'POST');
+   assert.equal(forwarded.body,body);
+   for(const name of ['origin','content-type','cookie','x-csrf-token','idempotency-key'])
+    assert.equal(forwarded.headers[name],post(body,credentials).headers[name],name);
+   assert.equal(forwarded.headers['x-forwarded-for'],undefined);
+  }
+  const denied=response();
+  await proxyAdminApi(post(bodyFor('domestic',0)),denied,options);
+  assert.equal(denied.status,401,'the Worker authentication rejection is not masked');
+  assert.equal(seen.length,3);
+  for(const [request,status] of [
+   [req(path),405],[{...req(path),method:'PUT'},405],
+   [post('{}',credentials,path+'/'),404],[post('{}',credentials,path+'/extra'),404],
+   [post('{}',credentials,path+'?scope=domestic'),403],
+   [post('{}',credentials,path.replace('confirm','%63onfirm')),403],
+   [{...post('{}',credentials),socket:{remoteAddress:'192.168.1.30'},headers:{...post('{}',credentials).headers,host:'192.168.1.10:2000'}},403],
+   [post('x'.repeat(4097),credentials),413]
+  ]){
+   const res=response();await proxyAdminApi(request,res,{...options,lanEnabled:true,lanHosts:['192.168.1.10']});
+   assert.equal(res.status,status,request.method+' '+request.url);
+  }
+  assert.equal(seen.length,3,'rejected methods, paths, LAN and oversized bodies never reach the Worker');
+ }finally{upstream.closeAllConnections();await new Promise(resolve=>upstream.close(resolve))}
+});

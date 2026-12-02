@@ -52,6 +52,8 @@
 .fa-dashboard-overview .fa-dashboard-note{min-height:16px;margin:9px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
 .fa-dashboard-overview .fa-dashboard-note:empty{display:none}
 .fa-dashboard-overview .fa-dash-agenda-list{min-height:174px;padding-top:9px}
+/* S0-17: no reserved empty-list height after confirmed inaugural preseason. */
+.fa-dashboard-overview[data-dash-inaugural-empty="true"] .fa-dashboard-list[aria-busy="false"]:empty{min-height:0;padding:0}
 .fa-dashboard-overview .fa-dash-agenda-list a{justify-content:flex-start}
 .fa-dashboard-overview .fa-dash-agenda-date{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:46px;min-height:42px;border:1px solid var(--dash-line);border-radius:6px;background:var(--surface)}
 .fa-dashboard-overview .fa-dash-agenda-date small{color:var(--muted);font-size:9px;font-weight:750}

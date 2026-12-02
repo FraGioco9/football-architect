@@ -103,6 +103,21 @@ test('404: localized error is a real HTTP error, with one Dashboard link and no 
    assert.match(result.body,/<header class="fa-shell-topbar"/);
    assert.equal(result.headers.location,undefined,'no automatic redirect');
   }
+  // S0-05: explicit retired competition pages are hard 404s, never standings aliases.
+  for(const id of [...['it','eng','es','de','fr','pt','nl','br'].flatMap(c=>[c+'-1',c+'-2']),'int-1','int-2'])
+   for(const view of ['overview','teams'])for(const suffix of ['','/','/index.html']){
+    const path='/competitions/'+id+'/'+view+suffix;
+    for(const query of ['','?season=1&view=standings']){
+     const result=await get(path+query);
+     assert.equal(result.status,404,path+query);
+     assert.equal(result.headers.location,undefined,path+query);
+     assert.match(result.headers['content-type'],/^text\/html;/,path);
+     assert.match(result.body,/href="\/dashboard"/,path);
+    }
+    const head=await get(path,'HEAD');assert.equal(head.status,404,path);assert.equal(head.body,'');
+   }
+  assert.equal((await get('/competitions/it-1/standings')).status,200);
+  assert.equal((await get('/clubs/it/1/overview')).status,200);
   const head=await get('/a-missing-page','HEAD');
   assert.equal(head.status,404);assert.equal(head.body,'');
   const asset=await get('/assets/missing.js','GET','*/*');

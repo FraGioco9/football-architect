@@ -54,7 +54,7 @@ it('local Worker with shared dev-preview D1 signs into the same existing account
  expect((await session.json() as any).authenticated).toBe(true);
  const permissions=await localCall('/api/player/permissions',undefined,{Cookie:localCookie});
  expect(permissions.status).toBe(200);
- expect(await permissions.json()).toEqual({permissions:[],inboxUnreadCount:0});
+ expect(await permissions.json()).toEqual({permissions:[],inboxUnreadCount:0,clubAuthority:{status:'available',clubKey:null,formalPresident:false,formalCoach:false,effectivePresident:false,effectiveCoach:false,coachStatus:null,capabilities:[]}});
  // Do not enable a local-only inbox or unverified registrations on the shared online pool.
  const registration=await localCall('/api/player/register',{email:'another@example.invalid',password,username:'another-user'});
  expect(registration.status).toBe(503);
