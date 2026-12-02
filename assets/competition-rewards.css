@@ -42,6 +42,10 @@
 /* Public Rewards uses the existing competition panel rhythm and club identity. */
 #competition-panel-rewards>.fa-rewards{display:grid;gap:16px;margin:0;min-width:0;width:100%}
 #competition-panel-rewards .fa-rewards>.app-panel{padding:0;border:0;border-radius:0;background:transparent;min-width:0}
+/* The initial static shell cannot know whether the world has started.
+   Reveal only this trailing panel after the canonical source is resolved. */
+#competition-panel-rewards [data-season-reward-table]:not([data-reward-table-visible="true"]),
+#competition-panel-rewards [data-season-reward-table][hidden]{display:none}
 #competition-panel-rewards .fa-reward-heading{align-items:center;gap:6px 12px;margin:0;min-height:26px}
 #competition-panel-rewards .fa-reward-heading h2{margin:0;font-size:16px;font-weight:750;line-height:1.4;letter-spacing:normal;color:var(--text)}
 #competition-panel-rewards .fa-reward-total{font-size:19px;font-weight:750;line-height:1.2;text-align:right;margin-inline-start:auto}
