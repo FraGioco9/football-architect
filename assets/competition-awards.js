@@ -78,7 +78,7 @@ function render(context){
  if(disposed||panel.isConnected===false)return;
  if(!context?.definition){panel.dataset.faContentState='unknown';panel.replaceChildren();lastPresentation=null;return;}
  let ids;
- try{ids=window.faCompetitionRulesView.awardIds(context.definition);}
+ try{ids=window.fcCompetitionRulesView.awardIds(context.definition);}
  catch{panel.dataset.faContentState="unknown";panel.replaceChildren(el("p","app-competition-status","No season awards are available.","competitionAwardsEmpty"));lastPresentation=null;return;}
  const byId=new Map(definitions.map(item=>[item.id,item]));
  const visible=ids.map(id=>byId.get(id));

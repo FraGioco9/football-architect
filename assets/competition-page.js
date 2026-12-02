@@ -140,7 +140,7 @@
     if(typeof activeStandingsSubview==='string'&&activeStandingsSubview!=='overall')return '';
     const selected=window.faCompetitionContext?.definition||definition;
     if(!Number.isInteger(position)||position<1||!selected||position>selected.capacity)return '';
-    const outcome=window.faCompetitionRulesView.standingsOutcomes(selected).find(o=>position>=o.from&&position<=o.to);
+    const outcome=window.fcCompetitionRulesView.standingsOutcomes(selected).find(o=>position>=o.from&&position<=o.to);
     return window.faCompetitionRules.outcomeStyle(outcome?.kind);
   }
   function decorateStanding(row, position) {
@@ -163,8 +163,8 @@
       if(row.dataset.standingRank!==undefined)decorateStanding(row,Number(row.dataset.standingRank));
     }
     const selected=window.faCompetitionContext?.definition,host=document.querySelector('.app-standings-legend'),list=host?.querySelector?.('ul');
-    if(!selected||!list||!window.faCompetitionRulesView)return;
-    const outcomes=window.faCompetitionRulesView.standingsLegendOutcomes(selected);
+    if(!selected||!list||!window.fcCompetitionRulesView)return;
+    const outcomes=window.fcCompetitionRulesView.standingsLegendOutcomes(selected);
     host.hidden=activeStandingsSubview!=='overall'||!outcomes.length||!hasPlayedLeagueMatches(window.faCompetitionContext?.seasonData);
     const signature=JSON.stringify([document.documentElement.lang,selected.id,outcomes]);
     if(list.dataset.faLegendSignature===signature)return;
@@ -174,7 +174,7 @@
       const label=document.createElement('span');label.className='app-standings-legend-label';label.id='standings-outcome-'+style;
       const range=document.createElement('strong');range.className='app-standings-legend-range';range.textContent=outcome.from===outcome.to?String(outcome.from):outcome.from+'–'+outcome.to;
       const text=document.createElement('span');text.dataset.competitionOutcome=outcome.kind;text.dataset.competitionLegend='';if(outcome.targetPhaseId)text.dataset.competitionTarget=outcome.targetPhaseId;
-      text.textContent=window.faCompetitionRulesView.legendLabel(selected,outcome,document.documentElement.lang);
+      text.textContent=window.fcCompetitionRulesView.legendLabel(selected,outcome,document.documentElement.lang);
       label.append(range,' ',text);li.append(swatch,label);return li;
     }));
     list.dataset.faLegendSignature=signature;
@@ -379,8 +379,8 @@
   }
   function replacePostseason(selected){
     const panel=document.getElementById('competition-panel-postseason');
-    if(!panel||!window.faCompetitionRulesView?.renderPostseason)throw Error('Unavailable knockout presentation');
-    panel.innerHTML=window.faCompetitionRulesView.renderPostseason(selected);
+    if(!panel||!window.fcCompetitionRulesView?.renderPostseason)throw Error('Unavailable knockout presentation');
+    panel.innerHTML=window.fcCompetitionRulesView.renderPostseason(selected);
     if(selected.category==='domestic')createPostseason(division,selected);
     mountedPostseasonGraph=JSON.stringify(selected.rules.phases.filter(p=>p.type==='knockout'));
   }
@@ -861,7 +861,7 @@
       const definition=context.definition,league=definition.rules.phases.find(p=>p.rankOutcomes),roundCount=definition.metrics.phases[league.id].rounds;
       const nextGraph=JSON.stringify(definition.rules.phases.filter(p=>p.type==='knockout'));
       const panel=document.getElementById('competition-panel-postseason');
-      if(nextGraph!==graph&&panel&&window.faCompetitionRulesView?.renderPostseason){
+      if(nextGraph!==graph&&panel&&window.fcCompetitionRulesView?.renderPostseason){
         if(nextGraph!==mountedPostseasonGraph)replacePostseason(definition);
         graph=nextGraph;capture();
       }

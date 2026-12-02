@@ -39,8 +39,8 @@
     observer.observe(document.documentElement,options);cleanups.push(()=>observer.disconnect?.());
   }
   let choices=[...picker.querySelectorAll("[data-fixture-round-choice]")];
-  const displayChoices=d=>window.faCompetitionRulesView.fixturesDisplayChoices(d);
-  const displayValue=value=>window.faCompetitionRulesView.fixturesDisplayValue(definition,value);
+  const displayChoices=d=>window.fcCompetitionRulesView.fixturesDisplayChoices(d);
+  const displayValue=value=>window.fcCompetitionRulesView.fixturesDisplayValue(definition,value);
   let configured=displayChoices(definition),stage=international?null:configured.find(c=>typeof c.value==='string')?.value;
   let stageKey=stage==='playout'?'competitionTabPlayout':'competitionTabPlayoffs';
   const validRound=value=>Number.isInteger(value)&&value>=1&&value<=roundCount;
@@ -128,7 +128,7 @@
       const option=element('div','language-option');option.id='app-fixtures-round-option-'+choice.value;
       option.dataset.menuValue=String(choice.value);option.dataset.fixtureRoundChoice=String(choice.value);option.setAttribute('role','option');
       if(typeof choice.value==='number')option.append(word('fixturesMatchday','Matchday'),element('span','',' '+choice.round));
-      else{const label=element('span','',window.faCompetitionRulesView?.fixturesChoiceLabel?.(definition,choice,document.documentElement.lang)||choice.labelKey);label.dataset.competitionFixtureChoice=String(choice.value);option.append(label);}
+      else{const label=element('span','',window.fcCompetitionRulesView?.fixturesChoiceLabel?.(definition,choice,document.documentElement.lang)||choice.labelKey);label.dataset.competitionFixtureChoice=String(choice.value);option.append(label);}
       return option;
     });
     picker.replaceChildren(...choices);postChoice=choices.find(choice=>choice.dataset.fixtureRoundChoice===stage)||element('div','language-option');
@@ -393,7 +393,7 @@
     fields.current.disabled=fields.round.disabled||fields.current.hidden;
     const label=byId('app-fixtures-round-label');
     if(label)label.hidden=isPostseason;
-    const selectedLabel=isPostseason?element('span','',window.faCompetitionRulesView?.fixturesChoiceLabel?.(definition,selectedChoice,document.documentElement.lang)||selectedChoice.labelKey):element('span','',String(selected));
+    const selectedLabel=isPostseason?element('span','',window.fcCompetitionRulesView?.fixturesChoiceLabel?.(definition,selectedChoice,document.documentElement.lang)||selectedChoice.labelKey):element('span','',String(selected));
     if(isPostseason)selectedLabel.dataset.competitionFixtureChoice=String(selectedChoice.value);
     window.faFixturesShell?.select(selected);
     if(!number.firstElementChild?.isEqualNode?.(selectedLabel))number.replaceChildren(selectedLabel);
