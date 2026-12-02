@@ -447,7 +447,7 @@ function setPreviewEnabled(enabled) {
 // official archive fetch. Never modify the public API or fabricate INT cup winners.
 if(historyPath){
  let historyToken=0,historyManifestPromise=null;
- const publishHistory=detail=>window.dispatchEvent(new CustomEvent('fa:dev-world-history',{detail}));
+ const publishHistory=detail=>window.dispatchEvent(new CustomEvent('fc:dev-world-history',{detail}));
  async function refreshWorldHistory(){
   const token=++historyToken;
   if(!debugEnabled()){publishHistory(null);return}
@@ -465,7 +465,7 @@ if(historyPath){
    if(token===historyToken&&debugEnabled())publishHistory({source:'dev',error:true});
   }
  }
- for(const event of ['fa:source-change','fc:dev-progress-change','fc:dev-world-day-change','fa:dev-world-history-retry','pageshow'])
+ for(const event of ['fa:source-change','fc:dev-progress-change','fc:dev-world-day-change','fc:dev-world-history-retry','pageshow'])
   window.addEventListener(event,refreshWorldHistory);
  window.addEventListener('storage',event=>{
   if(event.key?.startsWith('football-conductor:'))void refreshWorldHistory();
@@ -696,8 +696,8 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     }));
     // Same verified fixture projection for public and DEV Standings subviews.
     const rowsForMode=(sourceRows,sourceFixtures,sourceDefinition)=>{
-      if(!window.faStandingsSubViews||window.faStandingsSubViews.get?.()==='overall')return sourceRows;
-      const projected=window.faStandingsSubViews?.project?.(sourceRows,sourceFixtures,sourceDefinition);
+      if(!window.fcStandingsSubViews||window.fcStandingsSubViews.get?.()==='overall')return sourceRows;
+      const projected=window.fcStandingsSubViews?.project?.(sourceRows,sourceFixtures,sourceDefinition);
       if(!projected)throw Error('Unverified DEV standings split');
       return projected;
     };
@@ -735,13 +735,13 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     if(postResults.final)postFixtures.push({round:33,kickoff:null,...postResults.final});
     const commitFixtures=typeof fixturesApi?.prepare==="function"
       ?fixturesApi.prepare(fixtureData,{currentMatchday:currentRound,postseason:postFixtures,definition,participants:division.clubs}):null;
-    const restorePostseason=window.faPostseason?.snapshot();
-    const commitPostseason=window.faPostseason?.prepare(rows,postResults,definition);
+    const restorePostseason=window.fcPostseason?.snapshot();
+    const commitPostseason=window.fcPostseason?.prepare(rows,postResults,definition);
     // Fast path: reuse the mounted standings DOM, tooltip handlers and club crests.
     // The original preview cleanup remains active for eventual DEV disable/reset.
     const displayRows=rowsForMode(rows,fixtureData,definition);
     if(restorePrevious?.refresh && restorePrevious.refresh(displayRows,commitFixtures,commitPostseason,
-      window.faStandingsMobile?.prepare(displayRows))){
+      window.fcStandingsMobile?.prepare(displayRows))){
       restorePrevious.setSubviewSource?.(rows,fixtureData,definition);
       publishContext();return restorePrevious;
     }
@@ -757,7 +757,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     rows.forEach((r, position) => {
       const tr = node("tr");
       tr.dataset.worldClub = r.club.countryId + "-" + r.club.clubId;
-      window.faStandingsOutcomes?.decorate(tr, position + 1);
+      window.fcStandingsOutcomes?.decorate(tr, position + 1);
       const value = (text, cls = "app-world-stat-value") => {
         const td = node("td", cls, String(text));
         tr.appendChild(td);
@@ -797,7 +797,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
       throw Error("Incomplete DEV standings rendering");
     }
     // Prepare mobile from the validated fixture model before changing the table.
-    const mobile = window.faStandingsMobile;
+    const mobile = window.fcStandingsMobile;
     if (typeof mobile?.prepare !== "function") throw Error("Mobile standings unavailable");
     const commitMobile = mobile.prepare(rows);
 
@@ -1028,7 +1028,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
         const row=nextRows[index],id=row.club.countryId+"-"+row.club.clubId;
         const tr=desktop.get(id);
         const rank=row.played==null?null:index+1;
-        window.faStandingsOutcomes?.decorate(tr,rank);
+        window.fcStandingsOutcomes?.decorate(tr,rank);
         tr.cells[0].textContent=rank==null?'—':String(rank);
         tr.cells[0].className=rank==null?'app-world-stat-unknown':'app-world-stat-value';
         const numbers=[row.played,row.won,row.drawn,row.lost,row.gf,row.ga,
@@ -1088,10 +1088,10 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     const onSubviewChange=()=>{
       if(restored)return;
       const projected=rowsForMode(subviewSourceRows,subviewSourceFixtures,subviewSourceDefinition);
-      restore.refresh(projected,null,null,window.faStandingsMobile?.prepare(projected));
+      restore.refresh(projected,null,null,window.fcStandingsMobile?.prepare(projected));
     };
     listen(window,'fc:standings-subview-change',onSubviewChange);
-    if(window.faStandingsSubViews?.get?.()&&window.faStandingsSubViews.get()!=='overall')onSubviewChange();
+    if(window.fcStandingsSubViews?.get?.()&&window.fcStandingsSubViews.get()!=='overall')onSubviewChange();
     publishContext();
     return restore;
     } catch(error){restore();throw error}

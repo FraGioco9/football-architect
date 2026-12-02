@@ -327,7 +327,7 @@
  },{signal});
  for(const event of ['fc:dev-progress-change','fc:dev-world-day-change'])
   window.addEventListener(event,pendingDebug,{signal});
- window.addEventListener('fa:dev-world-history',event=>{
+ window.addEventListener('fc:dev-world-history',event=>{
   if(!active()||!debugActive())return;
   ++request;
   loading=false;error=!safeDebugPayload(event.detail);
@@ -339,7 +339,7 @@
  },{signal});
  retry.addEventListener('click',()=>{
   if(!active())return;
-  if(debugActive()){pendingDebug();window.dispatchEvent(new Event('fa:dev-world-history-retry'))}
+  if(debugActive()){pendingDebug();window.dispatchEvent(new Event('fc:dev-world-history-retry'))}
   else void load();
  },{signal});
  window.addEventListener('popstate',()=>{if(active()&&payload){fromUrl();render()}},{signal});
