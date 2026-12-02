@@ -20,12 +20,14 @@
  const locale=()=>copy[document.documentElement.lang]||copy.en;
  const seasons=root.querySelector('#world-history-season'),countries=root.querySelector('#world-history-country'),comps=root.querySelector('#world-history-competition');
  const archive=root.querySelector('#world-history-archive'),status=root.querySelector('#world-history-status'),retry=root.querySelector('#world-history-retry');
+ const filterGroup=root.querySelector('.fa-world-history-controls');
  let payload=null,clubNames=new Map(),clubCrests=new Map(),competitionNames=new Map(),competitionLogos=new Map(),loading=false,error=false,request=0;
  // User toggles survive filter, locale and identity refreshes; defaults are view-local.
  const expandedSeasons=new Map();
  // Keep the exact server-rendered skeleton for all pending public/Debug loads.
  const skeletonMarkup=archive.innerHTML;
  const showSkeleton=()=>{
+  filterGroup.hidden=false;
   archive.setAttribute('aria-busy','true');
   archive.innerHTML=skeletonMarkup;
   if(debugActive())for(const row of [...archive.querySelectorAll('.fa-world-history-skeleton-row')].slice(16))row.remove();
@@ -149,6 +151,8 @@
  function render(){
   if(!active())return;
   const w=locale();
+  // S0-21: only a successful empty official archive hides its filters.
+  filterGroup.hidden=!loading&&!error&&!debugActive()&&payload?.status==='empty'&&payload.seasons.length===0;
   if(loading){status.textContent='';status.hidden=true;return;}
   archive.setAttribute('aria-busy','false');
   if(error){status.textContent=debugActive()?w.debugError:w.error;status.hidden=false;archive.replaceChildren();return;}
@@ -236,7 +240,7 @@
   status.hidden=wanted.length>0;
   if(!wanted.length)status.textContent=payload.seasons.length===0?
    (debugActive()?payload.world.seasonNumber===0?w.debugUnstarted:w.debugEmpty:
-    payload.world.seasonNumber===0?w.unstarted:w.empty):w.filtered;
+    w.empty):w.filtered;
  }
  let competitionRequest=null;
  function loadCompetitionMetadata(){
@@ -343,7 +347,7 @@
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  function dispose(){
   if(signal.aborted)return;
-  lifetime.abort();request++;observer.disconnect();
+  lifetime.abort();request++;observer.disconnect();filterGroup.hidden=false;
   for(const item of filterControls)item.binding?.close();
   mounted.delete(root);
  }

@@ -116,8 +116,14 @@
    !['complete','partial'].includes(snapshot?.coverage)||!Number.isSafeInteger(snapshot?.day))return null;
   return snapshot.rows?.find(row=>row.goalsFor===null&&row.day>snapshot.day)??null;
  }
+ const unpublishedFirstSeason={en:'The fixture schedule has not been published yet.',de:'Der Spielplan wurde noch nicht veröffentlicht.',es:'El calendario de partidos aún no se ha publicado.',fr:'Le calendrier des matchs n’a pas encore été publié.',it:'Il calendario delle partite non è ancora stato pubblicato.'};
  function render({manifest={clubs:[]},lang='en',season=null,currentSeason=null,explicitSeason=false,seasons=[],filter='all',snapshot={coverage:'loading',rows:[],competitions:[]}}={}){
   const t=copy[lang]||copy.en,rows=snapshot.rows||[],competitions=snapshot.competitions||[],pending=snapshot.coverage==='loading';
+  // S0-25: only verified inaugural preseason snapshots compact the fixture list.
+  const world=snapshot.world;
+  const compact=snapshot.source==='authoritative'&&season===1&&snapshot.season===1&&rows.length===0&&competitions.length===0&&
+   world?.day===0&&(snapshot.coverage==='unstarted'&&world.seasonNumber===0&&world.phase==='unstarted'||
+    snapshot.coverage==='unpublished'&&world.seasonNumber===1&&world.phase==='preparing');
   const compName=id=>competitions.find(d=>d.id===id)?.name||manifest.divisions?.find(d=>d.id===id)?.name||({'int-1':'Sovereign Cup','int-2':'Federation Cup'}[id])||id;
   const options=[['all',t.all],...competitions.map(d=>[d.id,compName(d.id)])];
   const next=nextFixture({snapshot,season,currentSeason});
@@ -149,7 +155,8 @@
    const nativeHit=canOpenMatch?'<a class="club-fixture-native-link" href="/matches/'+esc(row.matchId)+'" tabindex="-1" aria-hidden="true"></a>':'';
    return '<li class="club-fixture-row'+(row===next?' is-next':'')+(canOpenMatch?' is-match-link':'')+'" data-club-fixture-id="'+esc(row.id)+'"'+(row===next?' data-club-fixture-next tabindex="-1"':'')+'><span class="club-fixture-meta"><span>'+esc(t.day)+' '+row.day+'</span><a href="'+esc(compHref)+'">'+esc(compName(row.competitionId))+' · '+esc(stage)+'</a></span>'+'<span class="club-fixture-opponent">'+opponent+'</span>'+'<span class="club-fixture-venue" role="img" tabindex="0" data-club-venue="'+row.venue+'" aria-label="'+esc(venueLabel)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'+icons[row.venue]+'</svg></span><span class="club-fixture-result">'+scoreContent+'<small>'+esc(status)+(played&&row.penalties?' '+row.penalties.for+'–'+row.penalties.against:'')+'</small></span>'+nativeHit+'</li>';
   }).join('');
-  return '<section class="club-fixtures" data-club-fixtures-state="'+esc(snapshot.coverage)+'" data-club-fixtures-source="'+esc(snapshot.source||'unknown')+'" aria-label="'+esc(t.competition)+'"><div class="club-fixtures-controls">'+toolbar+'</div><ul class="club-fixtures-list" aria-busy="'+pending+'">'+body+'</ul></section>';
+  return '<section class="club-fixtures" data-club-fixtures-state="'+esc(snapshot.coverage)+'" data-club-fixtures-source="'+esc(snapshot.source||'unknown')+'" aria-label="'+esc(t.competition)+'"><div class="club-fixtures-controls"'+(compact?' hidden':'')+'>'+toolbar+'</div><ul class="club-fixtures-list" aria-busy="'+pending+'"'+(compact?' hidden':'')+'>'+body+'</ul>'+
+   (compact?'<p class="app-competition-status club-fixtures-notice" role="status">'+esc(unpublishedFirstSeason[lang]||unpublishedFirstSeason.en)+'</p>':'')+'</section>';
  }
  function resolveSeason({current=null,requested=null,remembered=null}={}){
   const confirmed=Number.isSafeInteger(current)&&current>=0;

@@ -46,6 +46,11 @@
   const value=window.faWorldState?.get?.().current?.season;
   return Number.isSafeInteger(value)&&value>=0?Math.max(1,value):null;
  };
+ const rosterPreseason=()=>{
+  const state=window.faWorldState?.get?.(),world=state?.world;
+  return window.fcDebugEnabled!==true&&state?.source==='authoritative'&&state.worldStatus==='ready'&&
+   world?.seasonNumber===0&&world.day===0&&world.phase==='unstarted';
+ };
  const competitionSeason=()=>{
   const resolved=window.faRoutesRegistry.resolveSeasonQuery(location.search,currentWorldSeason());
   if(resolved.season!==null)return resolved.season;
@@ -285,7 +290,7 @@
    const tableScroll=panel.querySelector('.club-roster-table-scroll')?.scrollLeft;
    const staging=document.createElement('div');
    const lang=language();
-   staging.innerHTML=model.renderRoster(selected.countryId+'-'+selected.clubId,lang,model.copies[lang],rosterSnapshot,location.search,retainedRosterOrder());
+   staging.innerHTML=model.renderRoster(selected.countryId+'-'+selected.clubId,lang,model.copies[lang],rosterSnapshot,location.search,retainedRosterOrder(),rosterPreseason());
    const replacement=staging.firstElementChild;
    for(const link of replacement.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
    panel.replaceWith(replacement);
@@ -324,7 +329,7 @@
    const panel=host.querySelector('.club-identity');if(!panel)return;
    const staging=document.createElement('template');
    staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason());
    const replacement=staging.content.querySelector('.club-identity');if(!replacement)return;
    panel.replaceWith(replacement);
    bindDescription(replacement);
@@ -385,7 +390,7 @@
    // must never start another image load while staging a local tab.
    const template=document.createElement('template');
    template.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason());
    const staging=template.content;
    const stagedHeader=staging.querySelector('.club-header'),stagedTabs=staging.querySelector('.club-tabs');
    let header=host.querySelector(':scope > .club-header'),tabs=previousTabs;
@@ -531,7 +536,7 @@
    const focused=panel.contains(document.activeElement),href=focused?document.activeElement.getAttribute('href'):null;
    const staging=document.createElement('template');
    staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState);
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason());
    const replacement=staging.content.querySelector('.club-competition');
    if(!replacement)return;
    for(const link of replacement.querySelectorAll('a'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
@@ -804,13 +809,23 @@
     if(!isActive())return;
     const state=window.faWorldState;
     if(!state)throw Error('Shared world state unavailable');
-    let rosterWorld=state.get().world;
+    let rosterWorld=state.get().world,wasRosterPreseason=rosterPreseason();
+    const updateRosterPresentation=()=>{
+     if(!isActive())return;
+     const compact=rosterPreseason(),changed=compact!==wasRosterPreseason;
+     wasRosterPreseason=compact;
+     if(changed&&selected.view==='roster'&&new URLSearchParams(location.search).get('view')==='stats')paintRoster();
+    };
     own(state.subscribe(({world})=>{
      if(!isActive())return;
-     if(rosterWorld?.generation===world?.generation&&rosterWorld?.revision===world?.revision)return;
-     const previous=rosterWorld;rosterWorld=world;
-     if(previous)invalidateRoster(true);
+     if(rosterWorld?.generation!==world?.generation||rosterWorld?.revision!==world?.revision){
+      const previous=rosterWorld;rosterWorld=world;
+      if(previous)invalidateRoster(true);
+     }
+     updateRosterPresentation();
     }));
+    window.addEventListener('fa:source-change',updateRosterPresentation,{signal:lifetimeSignal});
+    if(wasRosterPreseason&&selected.view==='roster'&&new URLSearchParams(location.search).get('view')==='stats')paintRoster();
     const sameWorld=(a,b)=>['generation','revision','seasonNumber','day','phase'].every(k=>a?.[k]===b?.[k]);
     const refresh=()=>{
      // Other Club views have no competition overview panel. Keep a completed

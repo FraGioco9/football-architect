@@ -1,4 +1,4 @@
-import {seasonRewardReference,rewardSeasonFinished} from './competition-rewards.mjs';
+import {seasonRewardReference,rewardSeasonFinished,rewardClubTableVisible} from './competition-rewards.mjs';
 import {formatRewardBaseAmount} from './reward-cc-presentation.mjs';
 // data-reward-amount is always an immutable base-unit source, not visible text.
 export function format(){
@@ -43,9 +43,21 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
   if(!active())return;
   const context=window.faCompetitionContext,read=window.fcCompetitionSeasonReadState;
   const debug=window.fcDebugEnabled===true;
+  const snapshot=window.faWorldState?.get?.();
+  const visible=rewardClubTableVisible(snapshot,debug);
+  tablePanel.hidden=!visible;
+  tablePanel.dataset.rewardTableVisible=String(visible);
+  if(!visible){
+   signature='';
+   if(!tbody.querySelector('[data-reward-placeholder]'))tbody.innerHTML=placeholder;
+   delete tbody.dataset.rewardUnavailable;
+   table.setAttribute('aria-busy','false');
+   status.hidden=true;
+   return;
+  }
   const model=seasonRewardReference(competition.dataset.competitionRewards,context,{debug});
   const locale=document.documentElement.lang||'en';
-  const finished=rewardSeasonFinished(context,window.faWorldState?.get?.(),model,debug);
+  const finished=rewardSeasonFinished(context,snapshot,model,debug);
   const headingKey=finished?'competitionTabRewards':'rewardSeasonEstimate';
   if(heading.dataset.appI18n!==headingKey){
    heading.dataset.appI18n=headingKey;
