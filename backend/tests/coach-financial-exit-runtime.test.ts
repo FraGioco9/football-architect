@@ -113,7 +113,14 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const offered=await offer(2,now+13),acceptKey=crypto.randomUUID(),beforeAcceptance=await snapshot();
  await expect(executeCoachNewTermAcceptance(db,president,offered.invitationId,acceptKey,now+14)).rejects.toMatchObject({code:'coach_invitation_not_found'});
  expect(await snapshot()).toEqual(beforeAcceptance);
+ // A late private-notice failure must also roll back wallet creation.
+ await q("CREATE TRIGGER fail_coach_accept_notice BEFORE INSERT ON inbox_messages WHEN NEW.template_key='coach.appointment_accepted' BEGIN SELECT RAISE(ABORT,'fixture acceptance rollback'); END").run();
+ try{await expect(executeCoachNewTermAcceptance(db,outsider,offered.invitationId,acceptKey,now+14)).rejects.toThrow()}
+ finally{await q('DROP TRIGGER fail_coach_accept_notice').run()}
+ expect(await snapshot()).toEqual(beforeAcceptance);
+ expect(await q("SELECT id FROM economic_accounts WHERE id='user:exit-outsider'").first()).toBeNull();
  const accepted=await executeCoachNewTermAcceptance(db,outsider,offered.invitationId,acceptKey,now+14);
+ expect(await balance('user:exit-outsider')).toBe(0);
  expect(accepted).toMatchObject({invitationId:offered.invitationId,kind:'accepted'});
  expect(await q('SELECT coach_id,annual_salary_base,version,closed_at FROM club_coach_contracts WHERE id=?',accepted.contractId).first())
   .toEqual({coach_id:'exit-outsider',annual_salary_base:2,version:1,closed_at:null});
@@ -127,16 +134,17 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 
- // Replace the funded incumbent. A missing wallet must not be interpreted
- // as zero compensation, nor may the new term be signed first.
+ // Replace the funded incumbent whose wallet was provisioned atomically.
+ // A late replacement failure must roll back the old term and journal.
  const next=await session('exit-next');
  await q("UPDATE player_accounts SET username='exit_next' WHERE id='exit-next'").run();
  const replacement=await sendCoachInvitation(db,president,'IT-1','exit_next',
   {initialSeasons:1,annualSalaryBase:0,autoRenew:false},crypto.randomUUID(),now+16);
  const replaceKey=crypto.randomUUID(),beforeReplacement=await snapshot();
- await expect(executeCoachNewTermAcceptance(db,next,replacement.invitationId,replaceKey,now+17)).rejects.toThrow();
+ await q("CREATE TRIGGER fail_coach_replacement_term BEFORE INSERT ON club_coach_contracts WHEN NEW.coach_id='exit-next' BEGIN SELECT RAISE(ABORT,'fixture replacement rollback'); END").run();
+ try{await expect(executeCoachNewTermAcceptance(db,next,replacement.invitationId,replaceKey,now+17)).rejects.toThrow()}
+ finally{await q('DROP TRIGGER fail_coach_replacement_term').run()}
  expect(await snapshot()).toEqual(beforeReplacement);
- await provisionWallet(db,outsider.actor.id,now+17,[economicAssert(db,'SELECT 1')]);
  const replacementCash=await balance('club:IT-1'),oldWallet=await balance('user:exit-outsider');
  const replaced=await executeCoachNewTermAcceptance(db,next,replacement.invitationId,replaceKey,now+18);
  expect(replaced).toMatchObject({invitationId:replacement.invitationId,kind:'accepted'});

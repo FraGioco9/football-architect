@@ -211,12 +211,19 @@ export async function provisionClubAccounts(db:Database,now:number,access:readon
   ).bind(id,kind,owner,now,id))]);
  }
 }
-export async function provisionWallet(db:Database,userId:string,now:number,access:readonly Statement[]){
- timestamp(now);requireAccess({access});
+/** Compose the existing zero-grant wallet provisioning in a caller's
+ * authenticated atomic transaction. This is not a standalone authorization. */
+export function walletProvisionStatements(db:Database,userId:string,now:number):Statement[]{
+ timestamp(now);
  const id=userWalletId(userId);
- await db.batch([...access,economicAssert(db,"SELECT 1 FROM player_accounts WHERE id=? AND status='active' AND email_verified_at IS NOT NULL",[userId]),
-  db.prepare("INSERT INTO economic_accounts(id,kind,owner_id,created_at) SELECT ?,'USER_WALLET',?,? WHERE NOT EXISTS(SELECT 1 FROM economic_accounts WHERE id=?)").bind(id,userId,now,id)]);
- return id;
+ return [economicAssert(db,"SELECT 1 FROM player_accounts WHERE id=? AND status='active' AND email_verified_at IS NOT NULL",[userId]),
+  db.prepare("INSERT INTO economic_accounts(id,kind,owner_id,created_at) SELECT ?,'USER_WALLET',?,? WHERE NOT EXISTS(SELECT 1 FROM economic_accounts WHERE id=?)").bind(id,userId,now,id),
+  economicAssert(db,"SELECT 1 FROM economic_accounts WHERE id=? AND kind='USER_WALLET' AND owner_id=?",[id,userId])];
+}
+export async function provisionWallet(db:Database,userId:string,now:number,access:readonly Statement[]){
+ requireAccess({access});
+ await db.batch([...access,...walletProvisionStatements(db,userId,now)]);
+ return userWalletId(userId);
 }
 /** Protected internal read: caller supplies wallet-owner or appropriate finance read guard. */
 export async function readEconomicBalance(db:Database,id:string,access:readonly Statement[]):Promise<LedgerBalance|null>{

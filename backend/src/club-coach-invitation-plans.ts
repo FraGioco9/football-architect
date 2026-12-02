@@ -8,7 +8,7 @@ import type {Database,Statement} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {coachInvitationCancelledInboxStatements,coachContractInboxStatements} from './inbox.ts';
-import {economicAssert,economicReconciliationGuard,postFreshCoachSettlement} from './economic-ledger.ts';
+import {economicAssert,economicReconciliationGuard,postFreshCoachSettlement,walletProvisionStatements} from './economic-ledger.ts';
 import {prepareTerminationEvidence,prepareTerminationPosting} from './club-coach-termination-plans.ts';
 import {prepareCoachFunding} from './club-coach-funding.ts';
 import {assertCoachSalaryImmutable} from './club-coach-amendment-policy.ts';
@@ -290,7 +290,10 @@ export async function executeCoachNewTermAcceptance(db:Database,session:ClubSess
   const freshProof=economicAssert(db,acceptedNewTermSql+
    " AND i.kind=? AND c.id=? AND c.closed_at IS NULL AND c.version=1 AND c.annual_salary_base=i.annual_salary_base AND c.end_season=c.start_season+i.initial_seasons-1",
    [...args,i.kind,c]);
-  const effects:Statement[]=[freshProof,...acceptedKindGuards(db,i.kind,invitationId,c,identity.eventId),
+  // A positive newly signed wage must have its existing or newly provisioned
+  // wallet before the same acceptance batch commits. No journal issuance,
+  // grant, separate transaction or mutation of the agreed salary.
+  const effects:Statement[]=[...(i.annual_salary_base>0?walletProvisionStatements(db,i.candidate_id,now):[]),freshProof,...acceptedKindGuards(db,i.kind,invitationId,c,identity.eventId),
    ...coachContractInboxStatements(db,c,i.club_key,[{id:plan.eventId,kind:'accepted',occurredAt:now}],now)];
   if(i.kind==='replacement'){
    if(!i.expected_contract_id)throw staleInvitation();
