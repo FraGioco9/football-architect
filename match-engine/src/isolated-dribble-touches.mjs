@@ -85,14 +85,15 @@ export function createNativeBallControlObserver(activeIds,outfieldIds,allowedFun
    }
   }
   // A confirmed uninterrupted native shoe episode can establish the same
-  // provisional control as an applied Carry. No second impulse is needed.
+  // provisional control as an applied Carry. A verified sole Brake also
+  // retains physical control evidence without being a forward carry touch.
   // Restrict new solver-only acquisition to open space; retain existing
   // witnesses, delivery/reception priority and ordinary live geometry.
   if(!witness&&!real&&!latest.delivery&&!delivery&&!latest.keeperHold&&mask.includes('carry')&&
      !otherSurfaceContact&&!bodyStarts.length&&!bodyActive.length&&!headStarts.length&&!headActive.length&&
      !aerialControlStarts.length&&!aerialControlActive.length&&!(action?.tick===tick)&&nativeCarryContactEvents.length===1){
    const event=nativeCarryContactEvents[0],actor=participants.find(p=>p.id===event.id),pair=nativePairedFeet?.[event.id];
-   if(actor&&event.kind==='carry'&&event.source==='native-solver-contact'&&event.additionalImpulseApplied===false&&
+   if(actor&&['carry','brake'].includes(event.kind)&&event.source==='native-solver-contact'&&event.additionalImpulseApplied===false&&
       event.tick===tick&&Number.isSafeInteger(event.contactStartTick)&&event.contactStartTick>0&&event.contactStartTick<=tick&&
       (Number.isFinite(event.solverImpulseEstimateNs)&&event.solverImpulseEstimateNs>0||
        Number.isFinite(event.manifoldNormalImpulseSumNs)&&event.manifoldNormalImpulseSumNs>0)&&

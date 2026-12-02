@@ -868,6 +868,29 @@ test('ME-02 solver-only Carry requires current intent, exclusive START and measu
  assert.notEqual(applied[0].source,'native-solver-contact');
 });
 
+test('#893 solver sole contact is Brake only with exact selected vertical evidence',()=>{
+ const id='home-10',tick=1,foot='left';
+ const decision={id,tick,kind:'carry-ball',carryPhase:'moderate',originalCanonicalMover:true,readOnly:true,
+  soleBrakeTrial:{dispatched:true,status:'active',stage:'lower',selectedFoot:foot}};
+ const sample={actorId:id,tick,feet:{left:{active:true,verticalSolverContacts:1},right:{active:false,solverContacts:0}}};
+ const frame={physicsTick:tick,action:null,smallSidedMovementDecisions:[decision],nativeSoleBrakeSample:sample,
+  nativePairedFootEvidence:{[id]:{started:[foot],active:[foot],exclusivePhysicalStart:true}},
+  nativeActionContactSolver:{tick,pairs:[{id,rapierForceReported:true,derivedNetImpulseMagnitudeNs:.12,manifolds:[{solverContacts:1}]}]}};
+ const event=createNativeCarryContactObserver().observe(frame)[0];
+ assert.equal(event.kind,'brake');assert.equal(event.label,'Brake · Sole contact');
+ assert.equal(event.carryPhase,null);assert.equal(event.contactStartTick,tick);
+ assert.equal(event.additionalImpulseApplied,false);
+ assert.equal(observeSolverCarryTouch(frame,id).kind,'brake');
+ for(const bad of [null,{...sample,tick:0},{...sample,feet:{...sample.feet,left:{active:true,verticalSolverContacts:0}}},
+  {...sample,feet:{...sample.feet,right:{active:true,solverContacts:1}}}]){
+  const invalid={...frame,nativeSoleBrakeSample:bad};
+  assert.deepEqual(createNativeCarryContactObserver().observe(invalid),[]);
+  assert.equal(observeSolverCarryTouch(invalid,id),null);
+ }
+ const ordinary={...frame,smallSidedMovementDecisions:[{...decision,soleBrakeTrial:null}]};
+ assert.equal(createNativeCarryContactObserver().observe(ordinary)[0].kind,'carry');
+});
+
 test('ME-02 actual Carry LAB reconciles native STARTs, effective touches and additional impulses', {timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  let contacts=0,carries=0,passive=0;
@@ -1647,7 +1670,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   try{
    let dispatched=0,maxHeight=0,maxStep=0,priorStatus=null,terminal=null,maxReach=0;
    let minGap=Infinity,bodyContactTicks=0,supportContactTicks=0,firstReleasedRestTick=null,jointStopWitnessTick=null;
-   const transitions=[],alignmentSamples=[];
+   const transitions=[],alignmentSamples=[],brakeContacts=[];
    for(let i=0;i<540;i++){
     const frame=lab.step(carryBrakeLabIntent(shotSide,i));
     const d=frame.smallSidedMovementDecisions.find(x=>x.id===id),trial=d?.soleBrakeTrial;
@@ -1684,6 +1707,14 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
     assert.ok(Math.abs(after.z-before.z)<=1.5/60+1e-5);
     assert.ok(after.z<=.34+1e-5);
     assert.ok(!frame.action?.actualPhysicsImpulseApplied,'sole stage cannot execute a horizontal kick');
+    const performed=projectPerformedLabActions(frame,lab.focus);
+    assert.ok(!performed.some(e=>e.kind==='carry'),'a dispatched sole arrest is never a forward Carry');
+    assert.equal(frame.carryMovementObservation.solverCarryTouches,0);
+    for(const e of performed.filter(e=>e.kind==='brake')){
+     assert.equal(e.source,'native-solver-contact');assert.equal(e.foot,trial.selectedFoot);
+     assert.equal(e.additionalImpulseApplied,false);assert.equal(e.label,'Brake · Sole contact');
+     brakeContacts.push(e.contactStartTick);
+    }
     if(trial.status==='rest-observed'){
      terminal=trial.status;
      if(firstReleasedRestTick===null)firstReleasedRestTick=frame.physicsTick;
@@ -1692,7 +1723,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
      assert.ok(frame.carryMovementObservation.ballSpeedMps<=.12&&frame.carryMovementObservation.playerSpeedMps<=.12);
     }
    }
-   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,jointStopWitnessTick,firstReleasedRestTick,terminal,transitions,alignmentSamples};
+   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,jointStopWitnessTick,firstReleasedRestTick,terminal,transitions,alignmentSamples,brakeContacts};
    results.push(result);
    console.log('ME-893 LIVE SOLE TRIAL '+JSON.stringify(result));
    assert.ok(dispatched>0,'candidate must actually dispatch through the paired bridge');
@@ -1704,6 +1735,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
  // mirrored traces in the log before enforcing the actual acceptance gate.
  for(const result of results){
   assert.equal(result.terminal,'rest-observed',result.shotSide+' requires a controlled stop, not recovery');
+  assert.deepEqual(result.brakeContacts,[result.transitions.find(t=>t.verticalWitnessTick!==null).verticalWitnessTick],'one authentic sole Brake row, at its original START');
   assert.equal(result.bodyContactTicks,0,'no competing lower-leg contact');
   assert.equal(result.supportContactTicks,0,'no competing support-foot contact');
   assert.ok(result.jointStopWitnessTick>180&&result.jointStopWitnessTick<=360,'genuine joint rest under vertical contact within original arrest deadline');

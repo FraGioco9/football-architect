@@ -698,7 +698,7 @@ export function createControlledActionLab(RAPIER,id,{
    collectiveSolverCarryTouches+=(nativeCarryContactEvents??[]).filter(e=>e.tick===physics.tick&&e.kind==='carry'&&e.source==='native-solver-contact'&&e.additionalImpulseApplied===false).length;
   if(soloReadout&&physics.tick>0){
    const id=shotSide+'-10';
-   const solverTouch=nativeCarryContactEvents?.find(e=>e.id===id)??null;
+   const solverTouch=nativeCarryContactEvents?.find(e=>e.id===id&&e.kind==='carry')??null;
    if(solverTouch)soloReadout.solverOnlyTouches++;
    if(solverTouch||action?.playerId===id&&action.action==='carry'&&action.appliedByRapier===true&&action.actualPhysicsImpulseApplied===true)
     soloReadout.effectiveTouchTicks.push(physics.tick);
@@ -1948,7 +1948,7 @@ export function projectPerformedLabActions(frame,ids){
   }
  }
  for(const touch of frame.nativeCarryContactEvents??[]){
-  if(touch.tick===tick&&!events.some(e=>e.id===touch.id&&e.kind==='carry'))events.push(touch);
+  if(touch.tick===tick&&!events.some(e=>e.id===touch.id&&e.kind===touch.kind))events.push(touch);
  }
  // A delayed solver event retains its original START phase.
  for(let i=0;i<events.length;i++){

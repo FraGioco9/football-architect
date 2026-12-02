@@ -1067,7 +1067,9 @@ export function createEngine(RAPIER, input = {}, {
     });
     if(carryContactObserver){
      const reception=actionExecutor.latestReceptionSnapshot();
-     carryContactObserver.observe({physicsTick:tick,nativePairedFootEvidence:shoeBridge.snapshot().nativePairedFeet,
+     const soleBrakeActor=playerFrame.smallSidedMovementDecisions?.find(d=>d.soleBrakeTrial?.dispatched===true);
+      carryContactObserver.observe({physicsTick:tick,nativePairedFootEvidence:shoeBridge.snapshot().nativePairedFeet,
+       ...(soleBrakeActor?{nativeSoleBrakeSample:shoeBridge.nativeSoleBrakeObservation(soleBrakeActor.id)}:{}),
       nativeActionContactSolver:shoeBridge.solver(),smallSidedMovementDecisions:playerFrame.smallSidedMovementDecisions,
       smallSidedNativeBodyGuard:smallBodyGuard?.snapshot(),action:actionExecutor.actionSnapshot(),
       blocked:restarting||reception?.tick===tick&&reception.actualPhysicsImpulseApplied===true||keeperSnapshots().some(k=>k.contact||k.catchState?.active||k.distribution?.tick===tick||k.boundedRelease?.tick===tick)});
