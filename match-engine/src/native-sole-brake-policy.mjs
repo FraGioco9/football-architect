@@ -13,11 +13,11 @@ const stages=new Set(['lift','lower','brake','raise-release','retract','return-g
 function finite(...values){return values.every(Number.isFinite);}
 export function proposeNativeSoleBrakeShoe({stage,shoeForwardM,shoeZ,shoeSpeedMps,
  ballForwardM,ballSpeedMps,bodyForwardM,bodySpeedMps,active,vertical,restTicks,
- tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt,alignedTrailingSole=false}){
+ tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt,alignedTrailingSole=false,loweringAllowed=true}){
  if(!stages.has(stage)||!finite(shoeForwardM,shoeZ,shoeSpeedMps,ballForwardM,ballSpeedMps,
   bodyForwardM,bodySpeedMps,tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt)||
   ballSpeedMps<0||bodySpeedMps<0||brakingMps2<=0||dt<=0||withdrawalClearanceM<=0||
-  typeof active!=='boolean'||typeof vertical!=='boolean'||typeof alignedTrailingSole!=='boolean'||!Number.isSafeInteger(restTicks)||restTicks<0)
+  typeof active!=='boolean'||typeof vertical!=='boolean'||typeof alignedTrailingSole!=='boolean'||typeof loweringAllowed!=='boolean'||!Number.isSafeInteger(restTicks)||restTicks<0)
   throw new TypeError('Finite causal sole Brake sample required');
  const transitions=[];
  const setStage=next=>{if(stage!==next){transitions.push(next);stage=next;}};
@@ -30,7 +30,7 @@ export function proposeNativeSoleBrakeShoe({stage,shoeForwardM,shoeZ,shoeSpeedMp
  // This authorizes only lowering; real solver contact is still required.
  const longitudinallyAligned=Math.abs(leadError)<=.025||
   alignedTrailingSole&&lead>=-LEAD_BAND_M&&lead<=.085;
- if(stage==='lift'&&shoeZ>=raise-1e-8&&longitudinallyAligned&&Math.abs(relative)<=.20)setStage('lower');
+ if(stage==='lift'&&loweringAllowed&&shoeZ>=raise-1e-8&&longitudinallyAligned&&Math.abs(relative)<=.20)setStage('lower');
  if(stage==='lower'&&active)setStage(vertical?'brake':'raise-release');
  if(stage==='brake'&&(!active||restTicks>=3&&Math.abs(shoeSpeedMps)<=.02&&bodySpeedMps<=.12))setStage('raise-release');
  if(stage==='raise-release'&&!active&&shoeZ>=raise-1e-8&&bodySpeedMps<=.12)setStage('retract');
@@ -140,6 +140,24 @@ export function proposeNativeSoleBrakeEntry({sample,tick,player,intent,ballPosit
  // anatomical limit from the isolated .67m research trajectory.
 export const SOLE_BRAKE_TRIAL_FORWARD_REACH_M=.38;
 const clampTrial=(n,a,b)=>Math.max(a,Math.min(b,n));
+// Project the earliest plausible ball arrest from the completed physical
+// sample. Use the existing runner deceleration and the existing 9m/s²
+// ball projection, not a stronger runner brake or a ball command.
+// The .30m separation is the existing shared body projection margin.
+// Include one canonical step of response delay. This is a conservative
+// planning check, not a collision guarantee or an anatomical limit.
+export function nativeSoleBrakeLandingBudget({gapM,bodySpeedMps,ballSpeedMps,brakingMps2,descentTimeS}){
+ if(!finite(gapM,bodySpeedMps,ballSpeedMps,brakingMps2,descentTimeS)||
+    bodySpeedMps<0||ballSpeedMps<0||brakingMps2<=0||descentTimeS<0)
+  throw new TypeError('Finite native sole landing budget required');
+ const bodyStopM=bodySpeedMps*bodySpeedMps/(2*brakingMps2)+bodySpeedMps/60;
+ const ballStopM=ballSpeedMps*descentTimeS+
+  ballSpeedMps*ballSpeedMps/(2*BALL_STOP_PROJECTION_MPS2);
+ const finalGapM=gapM+ballStopM-bodyStopM;
+ const availableM=Math.max(0,gapM+ballStopM-.30);
+ const speedLimitMps=Math.max(0,Math.sqrt((brakingMps2/60)**2+2*brakingMps2*availableM)-brakingMps2/60);
+ return Object.freeze({allowed:finalGapM>=.30,finalGapM,speedLimitMps});
+}
 export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,player,intent,configuration,tick}={}){
  const fail=reason=>Object.freeze({status:'fallback',reason,dispatched:false});
  if(previous?.status==='fallback')return intent?.stop?previous:null;
@@ -194,11 +212,20 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
    position.z<raise-1e-5?{x:position.x,y:position.y,z:raise}:retreat,0);
  }
  const stage=previous?.stage??'lift';
+ const rollingSpeed=Math.max(0,forward(v));
+ // The high sole can contact before reaching its nominal .005m
+ // compression target. Estimate travel to the actual sphere top,
+ // not all the way to that target. The solver still owns real START.
+ const contactHeight=ball.z+sample.ballRadiusM+sample.shoeHalfHeightM+sample.shoeRoundingM;
+ const descentTimeS=Math.max(0,(position.z-contactHeight)/.8-1/60);
+ const landingBudget=nativeSoleBrakeLandingBudget({gapM:ballAhead,bodySpeedMps:Math.max(0,forward({x:player.vx,y:player.vy})),
+  ballSpeedMps:rollingSpeed,brakingMps2:configuration.brakingMps2,descentTimeS});
  const shoe=proposeNativeSoleBrakeShoe({stage,shoeForwardM:worldForward,shoeZ:position.z,
   shoeSpeedMps:forward(foot.velocity),ballForwardM:forward(ball),ballSpeedMps:Math.max(0,forward(v)),
   bodyForwardM:forward(player),bodySpeedMps:bodySpeed,active:foot.active,vertical:contact,restTicks,
   tangentHeightM:tangent,groundHeightM:ground,withdrawalClearanceM:clearance,
   brakingMps2:configuration.brakingMps2,dt:1/60,
+  loweringAllowed:landingBudget.allowed,
   alignedTrailingSole:Math.abs(lateral(ball)-worldLateral)<=.025&&
    Math.abs(worldForward-forward(ball))<=sample.shoeHalfLengthM-.015&&
    Math.cos(player.facingRad)*u.x+Math.sin(player.facingRad)*u.y>=.99});
@@ -220,7 +247,6 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  // the difference in stopping distance BEFORE lowering the sole, using
  // the existing conservative ball-stop projection. Keep the same
  // movement limits, reach cap, and original grass/ball solver.
- const rollingSpeed=Math.max(0,forward(v));
  const preContact=shoe.stage==='lift'||shoe.stage==='lower';
  const bodyEndpoint=preContact&&shoe.plannedEndpoint!==null?
   shoe.plannedEndpoint-Math.max(0,rollingSpeed**2/(2*configuration.brakingMps2)-
@@ -236,5 +262,14 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
   const releasedRestTicks=(previous?.releasedRestTicks??0)+1;
   return command('done',releasedRestTicks>=30?'rest-observed':'released-pending',null,target,0,releasedRestTicks);
  }
- return command(shoe.stage,'active',null,target,body.distanceM);
+ // Once the sole is aligned, do not continue a forward run that
+ // cannot stop within the projected landing budget. Until it is
+ // aligned, retain the approach law: no premature full-body stop.
+ const nearAlignment=position.z>=raise-1e-5&&
+  Math.abs(worldForward-forward(ball))<=sample.shoeHalfLengthM&&
+  Math.abs(lateral(ball)-worldLateral)<=.025;
+ const landingSpeedLimit=preContact&&(nearAlignment||shoe.stage==='lower')?
+  landingBudget.speedLimitMps:configuration.maxSpeedMps;
+ const bodyDistance=Math.min(body.distanceM,landingSpeedLimit**2/(2*configuration.brakingMps2));
+ return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget});
 }

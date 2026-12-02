@@ -1625,6 +1625,19 @@ test('#893 sole Brake mover opt-in is restricted to current guarded solo Carry',
  ])assert.throws(()=>createPlayerMovement(invalid),TypeError);
 });
 
+test('#893 sole landing budget rejects an unsafe relative stopping distance',async()=>{
+ const {nativeSoleBrakeLandingBudget}=await import('../src/native-sole-brake-policy.mjs');
+ const unsafe=nativeSoleBrakeLandingBudget({gapM:.411,bodySpeedMps:3.1569,ballSpeedMps:3.0437,
+  brakingMps2:4.5,descentTimeS:.07});
+ assert.equal(unsafe.allowed,false);
+ assert.ok(unsafe.speedLimitMps<3.1569);
+ const safe=nativeSoleBrakeLandingBudget({gapM:.43,bodySpeedMps:2.2,ballSpeedMps:2.6,
+  brakingMps2:4.5,descentTimeS:.07});
+ assert.equal(safe.allowed,true);
+ assert.ok(safe.finalGapM>=.30);
+ assert.throws(()=>nativeSoleBrakeLandingBudget({gapM:.4,bodySpeedMps:3,ballSpeedMps:3,brakingMps2:0,descentTimeS:.07}),TypeError);
+});
+
 test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){
@@ -1664,7 +1677,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
       leadM:(after.x-ball.x)*u.x+(after.y-ball.y)*u.y,
       lateralM:-(after.x-ball.x)*u.y+(after.y-ball.y)*u.x,
       z:after.z,relativeForwardMps:60*((after.x-before.x)*u.x+(after.y-before.y)*u.y)-(v.x*u.x+v.y*u.y),
-      bodyGapM:frame.carryMovementObservation.gapM});
+      bodyGapM:frame.carryMovementObservation.gapM,landingBudget:trial.landingBudget??null});
     }
     assert.ok(step<=7/60+1e-5);
     assert.ok(Math.abs(after.z-before.z)<=1.5/60+1e-5);
