@@ -1670,6 +1670,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   try{
    let dispatched=0,maxHeight=0,maxStep=0,priorStatus=null,terminal=null,maxReach=0;
    let minGap=Infinity,bodyContactTicks=0,supportContactTicks=0,firstReleasedRestTick=null,jointStopWitnessTick=null;
+   let exactRestTick=null,groundedTick=null;
    const transitions=[],alignmentSamples=[],brakeContacts=[];
    for(let i=0;i<540;i++){
     const frame=lab.step(carryBrakeLabIntent(shotSide,i));
@@ -1685,6 +1686,8 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
     if(!trial.dispatched){terminal=trial.status;continue;}
     dispatched++;
     jointStopWitnessTick=trial.jointStopWitnessTick??jointStopWitnessTick;
+    if(jointStopWitnessTick!==null&&exactRestTick===null&&frame.carryMovementObservation.playerSpeedMps<=1e-5&&frame.carryMovementObservation.ballSpeedMps<=1e-5)exactRestTick=frame.physicsTick;
+    if(groundedTick===null&&['released-pending','rest-observed'].includes(trial.status))groundedTick=frame.physicsTick;
     minGap=Math.min(minGap,frame.carryMovementObservation.gapM);
     bodyContactTicks+=Number((frame.smallSidedNativeBodyGuard?.lowerLegBallContacts??[]).includes(id));
     const support=trial.selectedFoot==='left'?'right':'left';
@@ -1701,7 +1704,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
       leadM:(after.x-ball.x)*u.x+(after.y-ball.y)*u.y,
       lateralM:-(after.x-ball.x)*u.y+(after.y-ball.y)*u.x,
       z:after.z,relativeForwardMps:60*((after.x-before.x)*u.x+(after.y-before.y)*u.y)-(v.x*u.x+v.y*u.y),
-      bodyGapM:frame.carryMovementObservation.gapM,landingBudget:trial.landingBudget??null});
+      bodyGapM:frame.carryMovementObservation.gapM,landingBudget:trial.landingBudget??null,landingPreparation:trial.landingPreparation??null});
     }
     assert.ok(step<=7/60+1e-5);
     assert.ok(Math.abs(after.z-before.z)<=1.5/60+1e-5);
@@ -1723,7 +1726,9 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
      assert.ok(frame.carryMovementObservation.ballSpeedMps<=.12&&frame.carryMovementObservation.playerSpeedMps<=.12);
     }
    }
-   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,jointStopWitnessTick,firstReleasedRestTick,terminal,transitions,alignmentSamples,brakeContacts};
+   const elapsed=t=>t===null?null:t-180;
+   const timing={contactTicks:elapsed(brakeContacts[0]??null),exactRestTicks:elapsed(exactRestTick),groundedTicks:elapsed(groundedTick)};
+   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,jointStopWitnessTick,firstReleasedRestTick,terminal,transitions,alignmentSamples,brakeContacts,timing};
    results.push(result);
    console.log('ME-893 LIVE SOLE TRIAL '+JSON.stringify(result));
    assert.ok(dispatched>0,'candidate must actually dispatch through the paired bridge');
@@ -1740,6 +1745,12 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   assert.equal(result.supportContactTicks,0,'no competing support-foot contact');
   assert.ok(result.jointStopWitnessTick>180&&result.jointStopWitnessTick<=360,'genuine joint rest under vertical contact within original arrest deadline');
   assert.ok(result.firstReleasedRestTick>result.jointStopWitnessTick&&result.firstReleasedRestTick-result.jointStopWitnessTick<=90+1,'bounded grounded release and sustained rest');
+  // Strict improvement versus the previously certified 120/144/190
+  // ticks. The owner-facing design goals 42/72/96 remain separate
+  // from physical acceptance and must be assessed from real traces.
+  assert.ok(result.timing.contactTicks!==null&&result.timing.contactTicks<120,'sole contact must improve on 2.00s');
+  assert.ok(result.timing.exactRestTicks!==null&&result.timing.exactRestTicks<144,'exact joint arrest must improve on 2.40s');
+  assert.ok(result.timing.groundedTicks!==null&&result.timing.groundedTicks<190,'grounded release must improve on 3.17s');
  }
 });
 

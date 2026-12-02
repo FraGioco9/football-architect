@@ -244,7 +244,12 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  const side=selectedFoot==='left'?1:-1;
  const targetLateral=['retract','return-ground','done'].includes(shoe.stage)?
   lateral(player)+side*.22:lateral(ball);
- const dz=clampTrial(shoe.targetZ-position.z,-shoe.verticalLimit/60,shoe.verticalLimit/60);
+ // Once the sole has already withdrawn clear of the sphere, return
+ // to the ground using the existing lift-speed envelope rather than
+ // the slow contact-descent speed. No change during actual contact.
+ const verticalLimit=shoe.stage==='return-ground'&&!foot.active&&
+  planarGap>=clearance?1.5:shoe.verticalLimit;
+ const dz=clampTrial(shoe.targetZ-position.z,-verticalLimit/60,verticalLimit/60);
  const forwardStep=shoe.shoeSpeedMps/60;
  const lateralStep=clampTrial(targetLateral-worldLateral,-1.6/60,1.6/60);
  const budget=Math.sqrt(Math.max(0,(7/60-1e-6)**2-dz*dz));
@@ -273,14 +278,23 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
   const releasedRestTicks=(previous?.releasedRestTicks??0)+1;
   return command('done',releasedRestTicks>=30?'rest-observed':'released-pending',null,target,0,releasedRestTicks);
  }
- // Once the sole is aligned, do not continue a forward run that
- // cannot stop within the projected landing budget. Until it is
- // aligned, retain the approach law: no premature full-body stop.
+ // Begin preparing the body while the ball enters the reachable
+ // trailing-sole window, not only after the elevated foot has caught
+ // up. A small response reserve avoids tracking the landing gate
+ // from its unsafe side. Fade the reserve outside that window so
+ // the runner can still close on a ball beyond reach. Do not change
+ // the actual lowering gate or any native acceleration/reach limit.
  const nearAlignment=position.z>=raise-1e-5&&
   Math.abs(worldForward-forward(ball))<=sample.shoeHalfLengthM&&
   Math.abs(lateral(ball)-worldLateral)<=.025;
- const landingSpeedLimit=preContact&&(nearAlignment||shoe.stage==='lower')?
-  landingBudget.speedLimitMps:configuration.maxSpeedMps;
+ const approachEnd=SOLE_BRAKE_TRIAL_FORWARD_REACH_M+LEAD_BAND_M;
+ const approachWeight=clampTrial((approachEnd+.03-ballAhead)/.04,0,1);
+ const landingWeight=preContact?(nearAlignment||shoe.stage==='lower'?1:approachWeight):0;
+ const responseReserve=2*configuration.brakingMps2/60;
+ const preparedSpeed=Math.max(0,landingBudget.speedLimitMps-responseReserve);
+ const landingSpeedLimit=configuration.maxSpeedMps-
+  landingWeight*Math.max(0,configuration.maxSpeedMps-preparedSpeed);
  const bodyDistance=Math.min(body.distanceM,landingSpeedLimit**2/(2*configuration.brakingMps2));
- return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget});
+ return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget,
+  landingPreparation:Object.freeze({weight:landingWeight,preparedSpeedMps:preparedSpeed,commandedLimitMps:landingSpeedLimit})});
 }

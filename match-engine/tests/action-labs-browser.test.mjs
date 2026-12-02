@@ -190,7 +190,9 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   assert.ok(visibleBrake.states.includes('Brake · Sole contact'));
   assert.ok(visibleBrake.states.includes('Brake · Verifying released rest'));
   assert.ok(!visibleBrake.states.includes('Brake · Recovery'));
-  assert.deepEqual(visibleBrake.actions.filter(e=>e.kind==='brake'),[{tick:300,kind:'brake',label:'Brake · Sole contact'}]);
+  const arrestRows=visibleBrake.actions.filter(e=>e.kind==='brake');
+  assert.equal(arrestRows.length,1);assert.equal(arrestRows[0].label,'Brake · Sole contact');
+  assert.ok(arrestRows[0].tick>180&&arrestRows[0].tick<300,'real sole START must improve on the previous 5.00s absolute time');
   assert.ok(!visibleBrake.actions.some(e=>e.kind==='carry'&&e.tick>180));
   process.stdout.write('ME_893_VISIBLE_BRAKE '+JSON.stringify(visibleBrake)+'\\n');
   const toggled=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-inline-side-trigger').click();el('me-inline-side-options').querySelector('[data-value=away]').click();el('speed-trigger').click();el('speed-opt-2').click();return {side:el('me-inline-side').value,speed:el('speed').value,sideLabel:el('me-inline-side-value').textContent,speedLabel:el('speed-value').textContent,tick:el('tick').textContent};})()");
