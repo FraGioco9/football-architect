@@ -72,11 +72,11 @@
     },
     {
       "source": "/competitions/:division((?:it|eng|es|de|fr|pt|nl|br)-[12])",
-      "destination": "/competitions/:division/overview",
+      "destination": "/competitions/:division/standings",
       "permanent": true
     },
     {
-      "source": "/competitions/:division((?:it|eng|es|de|fr|pt|nl|br)-[12])/:view(overview|standings|postseason|fixtures|stats|history|rules|awards|rewards|teams)/",
+      "source": "/competitions/:division((?:it|eng|es|de|fr|pt|nl|br)-[12])/:view(standings|postseason|fixtures|stats|history|rules|awards|rewards)/",
       "destination": "/competitions/:division/:view",
       "permanent": true
     },
@@ -401,7 +401,7 @@
       "destination": "/competitions/:division/index.html"
     },
     {
-      "source": "/competitions/:division((?:it|eng|es|de|fr|pt|nl|br)-[12])/:view(overview|standings|postseason|fixtures|stats|history|rules|awards|rewards|teams)",
+      "source": "/competitions/:division((?:it|eng|es|de|fr|pt|nl|br)-[12])/:view(standings|postseason|fixtures|stats|history|rules|awards|rewards)",
       "destination": "/competitions/:division/index.html"
     },
     {

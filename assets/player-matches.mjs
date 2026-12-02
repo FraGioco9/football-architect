@@ -64,6 +64,13 @@ export const filterPlayerMatches=(items,season='all',competition='all')=>
  items.filter(item=>(season==='all'||item.season===season)&&
   (competition==='all'||item.competitionId===competition));
 
+// S0-33: a validated empty unfiltered career has no useful filters or table.
+export function compactEmptyPlayerMatches({status,season,competition,items,total,nextCursor,available,revision}){
+ return status==='ready'&&season==='all'&&competition==='all'&&items.length===0&&total===0&&nextCursor===null&&
+  !!revision&&Array.isArray(available?.seasons)&&available.seasons.length===0&&
+  Array.isArray(available?.competitions)&&available.competitions.length===0;
+}
+
 export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,clubCrest,competitionName}){
  if(!host||!Number.isSafeInteger(id)||id<1)throw TypeError('Invalid Player Matches view');
  const lifetime=new AbortController(),signal=lifetime.signal;
@@ -295,6 +302,16 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   populate(seasonControl,seasonValues,season,w.allSeasons,n=>w.season+' '+n,w.season);
   host.setAttribute('aria-busy',String(status==='loading'||loadingMore));
   note.hidden=true;more.hidden=true;
+  const compact=compactEmptyPlayerMatches({status,season,competition,items,total,nextCursor,available,revision});
+  host.setAttribute('data-player-matches-empty',String(compact));
+  if(compact){
+   hideTooltip();
+   for(const control of [seasonControl,competitionControl]){
+    control.querySelector('[role="listbox"]').hidden=true;
+    control.querySelector('.language-trigger').setAttribute('aria-expanded','false');
+   }
+   tbody.replaceChildren();note.textContent=w.empty;note.hidden=false;return;
+  }
   if(status==='loading'&&items.length===0){
    if(tbody.querySelector('[data-player-matches-loading]')===null)tbody.innerHTML=loadingMarkup;
    note.textContent=w.loading;return;
@@ -443,7 +460,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
  window.addEventListener('pagehide',hideVenueTooltip,{signal});
  function dispose(){
   if(signal.aborted)return;
-  lifetime.abort();ticket++;activeHeader?.removeAttribute('aria-describedby');activeHeader=null;
+  lifetime.abort();host.setAttribute('data-player-matches-empty','false');ticket++;activeHeader?.removeAttribute('aria-describedby');activeHeader=null;
   hideVenueTooltip();window.clearTimeout(closeTimer);tooltip?.remove();venueTooltip?.remove();
   tooltip=venueTooltip=closeTimer=null;items=[];nextCursor=null;available=null;revision=null;
  }
