@@ -40,6 +40,7 @@ const rules=[
  ['dev-mode-season-review','(fa|fc)(DebugEnabled|DevPreviewMode|DevSeasons|DevCurrentSeason|DevDefaultSeason)|data-(fa|fc)-dev-seasons',false],
  ['dev-first-paint-pending-review','(fa|fc)(DevStandingsPending|DebugPending|DevSeasonTransition)|data-(fa|fc)-(dev-standings-pending|debug-pending|dev-season-transition)',false],
  ['dev-origin-dataset-review','(fa|fc)Dev(App|Site)Origin|data-(fa|fc)-dev-(app|site)-origin',false],
+ ['lab-private-route-review','__f[ac]_match_engine__',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];
