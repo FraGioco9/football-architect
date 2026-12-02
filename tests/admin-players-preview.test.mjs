@@ -207,3 +207,11 @@ test('#891 preview return navigation accepts only current sort keys, without ARC
   assert.equal(hash.get('order'),expected?'desc':null,key);
  }
 });
+
+ test('#915 S0-53 generation preview errors use localized retry copy, not raw diagnostic codes',()=>{
+ const source=read('assets/admin-players.js');
+ for(const copy of ["Unable to generate preview. Please try again.","Impossibile generare l’anteprima. Riprova.","Vorschau fehlgeschlagen. Bitte erneut versuchen.","No se pudo generar la vista previa. Inténtalo de nuevo.","Impossible de générer l’aperçu. Veuillez réessayer."])assert.ok(source.includes("previewError:'"+copy+"'"),copy);
+ assert.ok(source.includes('feedback.textContent=tr().previewError;'));
+ assert.doesNotMatch(source,/feedback\.textContent=tr\(\)\.previewError\s*\+/);
+ assert.ok(source.includes("if(error.message.startsWith('authorization_'))paint(false,false);"));
+ });
