@@ -37,6 +37,7 @@ const rules=[
  ['shell-structure-review','(fa|fc)-(career-shell|shell-(sidebar(-head)?|workspace|content-scroll|topbar|club|primary|nav|link)|icon|skip-link)([^[:alnum:]_-]|$)',false],
  ['lab-private-test-prefix-review','(fa|fc)-(me01-viewport|action-labs)-',false],
  ['dev-script-marker-review','data-(fa|fc)-dev-(club-summary|preview|stats)',false],
+ ['dev-mode-season-review','(fa|fc)(DebugEnabled|DevPreviewMode|DevSeasons|DevCurrentSeason|DevDefaultSeason)|data-(fa|fc)-dev-seasons',false],
  ['dev-first-paint-pending-review','(fa|fc)(DevStandingsPending|DebugPending|DevSeasonTransition)|data-(fa|fc)-(dev-standings-pending|debug-pending|dev-season-transition)',false],
  ['dev-origin-dataset-review','(fa|fc)Dev(App|Site)Origin|data-(fa|fc)-dev-(app|site)-origin',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],

@@ -43,7 +43,7 @@ function setup(options={}){
   fields.get('world-calendar').querySelectorAll=s=>s==='[data-calendar-day]'?days:rows;
   if(options.scoped)fields.get('world-calendar').closest=()=>({querySelector:selector=>fields.get(selector.slice(1))});
   let saved;const emitted=[];
-  const window={faRoutesRegistry:routeRegistry,faWorldCalendarModel:model,addEventListener(){},dispatchEvent(event){emitted.push(event.type)},faDevPreviewMode:true};
+  const window={faRoutesRegistry:routeRegistry,faWorldCalendarModel:model,addEventListener(){},dispatchEvent(event){emitted.push(event.type)},fcDevPreviewMode:true};
   const document={documentElement:root,getElementById:id=>options.scoped&&id!=='world-calendar'?null:fields.get(id),createElement:tag=>({...element(),tagName:tag})};
   runInNewContext(runtime(),{AbortController,URL,URLSearchParams,location:{href:'http://localhost/calendar?season=1&calendarView=season',pathname:'/calendar',search:'?season=1&calendarView=season'},history:{state:null,replaceState(){},pushState(){}},window,document,sessionStorage:{setItem(k,v){if(options.blocked)throw Error('blocked');saved={k,v}}},
     CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},MutationObserver:class{constructor(fn){observer=fn}observe(){}}});

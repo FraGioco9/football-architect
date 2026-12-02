@@ -860,7 +860,7 @@ test('CLUB-FIXTURES: text-only hover and overview navigation, with sized skeleto
 test('CLUB-FIXTURES: DEV season initializes from protected bootstrap, not a public guess',()=>{
  const generator=read('tools/generate-club-pages.mjs');
  const generated=read('clubs/_shared/index.html');
- assert.match(read('assets/club-first-paint.mjs'),/window\.faDevPreviewMode===true&&window\.faDebugEnabled!==false/);
+ assert.match(read('assets/club-first-paint.mjs'),/window\.fcDevPreviewMode===true&&window\.fcDebugEnabled!==false/);
  assert.match(read('assets/club-first-paint.mjs'),/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
  assert.match(read('assets/club-first-paint.mjs'),/initial=params\.has\('season'\)\?\(valid\?Math\.min\(limit,initial\):1\):limit/);
  assert.match(generated,/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);

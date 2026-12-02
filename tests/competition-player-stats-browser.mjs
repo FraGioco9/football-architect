@@ -28,7 +28,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    await page.waitForFunction(()=>window.faCompetitionContextApi&&window.faCompetitionContext?.selectedSeason===1&&window.fcCompetitionStats);
    timing.sample('public-bootstrap-ready',timing.now()-phaseStart);
    phaseStart=timing.now();
-   assert.equal(await page.evaluate(()=>{window.faDevPreviewMode=true;return window.faCompetitionContextApi.setDebugSeason(1)}),true);
+   assert.equal(await page.evaluate(()=>{window.fcDevPreviewMode=true;return window.faCompetitionContextApi.setDebugSeason(1)}),true);
    await page.evaluate(()=>{
     const c=window.faCompetitionContext,capacity=c.definition.capacity,countries=['IT','ENG','ES','DE','FR','PT','NL','BR'];
     const participants=Array.from({length:capacity},(_,i)=>({countryId:capacity===16?'IT':countries[Math.floor(i/3)],clubId:capacity===16?i+1:i%3+1,primaryName:'QA Club '+(i+1)}));

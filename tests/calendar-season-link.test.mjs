@@ -16,7 +16,7 @@ function scenario({dev=false,preview=false,snapshot=false,season='3',mobile=fals
  const links={calendar:link};
  const root={dataset:{...(dev?{faDevAppOrigin:'http://localhost:2000'}:{}),}};
  const document={documentElement:root,querySelectorAll:()=>[]};
- const window={faDevPreviewMode:preview,matchMedia:()=>({matches:mobile}),fcDevCalendarClockSnapshot:snapshot?{source:{kind:'dev'}}:undefined};
+ const window={fcDevPreviewMode:preview,matchMedia:()=>({matches:mobile}),fcDevCalendarClockSnapshot:snapshot?{source:{kind:'dev'}}:undefined};
  const sessionStorage={getItem:key=>key==='football-conductor:standings-dev-season'?season:null};
  runInNewContext(snippet+';rewriteAppLinks();',{document,window,sessionStorage,links,appHref:x=>x,siteHref:x=>x});
  return {link,listeners,storage:sessionStorage};
@@ -53,7 +53,7 @@ for(const mobile of [false,true])test('CAL-SEASON-LINK-01 localhost DEV without 
 test('CAL-SEASON-LINK-01 preview server sets DEV marker before page scripts',()=>{
  const server=readFileSync(new URL('../tools/dev-standings-preview.mjs',import.meta.url),'utf8');
  assert.ok(server.includes('DEBUG_MODE_BOOTSTRAP'));
- const artifact=readFileSync(new URL('../tools/dev-preview-artifact.mjs',import.meta.url),'utf8');assert.ok(artifact.includes('window.faDevPreviewMode=true'));
+ const artifact=readFileSync(new URL('../tools/dev-preview-artifact.mjs',import.meta.url),'utf8');assert.ok(artifact.includes('window.fcDevPreviewMode=true'));
 });
 
 

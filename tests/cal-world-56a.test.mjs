@@ -125,6 +125,6 @@ test('W56-21 first-paint Debug bootstrap distinguishes an explicit 0 from absent
  for(const raw of [null,'','bad','0','1','3']){
   const document={documentElement:{dataset:{}}};
   runInNewContext(source,{document,sessionStorage:{getItem:()=>raw}});
-  assert.equal(document.documentElement.dataset.faDevCurrentSeason,raw==='0'?'0':raw==='3'?'3':'1');
+  assert.equal(document.documentElement.dataset.fcDevCurrentSeason,raw==='0'?'0':raw==='3'?'3':'1');
  }
 });

@@ -192,7 +192,7 @@ test('QA-05 History shell stays painted when global bootstrap drops before its o
   setAttribute(key,value){this.attributes[key]=value}};
  const dataset={faStandingsLoading:'true',faHistoryLoading:'true'};
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
- const window={document,faDebugEnabled:false,MutationObserver:class {observe(){}}};
+ const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
  assert.equal(typeof window.faHistorySetReady,'function');
  window.faStandingsLoading.set('bootstrap',false);
@@ -226,7 +226,7 @@ test('QA-12: History waits for the current-season API after archives are ready',
  const panel={dataset:{},querySelector(selector){return selector==='[data-competition-skeleton-root]'?skeleton:null},setAttribute(){}};
  const dataset={faHistoryLoading:'true'};
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
- const window={document,faDebugEnabled:false,MutationObserver:class {observe(){}}};
+ const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
  window.faStandingsLoading.set('api',true);
  assert.equal(dataset.faStandingsLoading,'true');

@@ -57,7 +57,7 @@ test("DEBUG-INFRA-02: protected contract is a separately verified, nonpublic art
   const playersProtected=readFileSync(join(protectedPath,"players","index.html"),"utf8");
   assert.doesNotMatch(playersPublic,/\/__f[ac]_dev__\/debug-settings/);
   assert.match(playersProtected,/src="\/__fc_dev__\/debug-settings\.mjs"/);
-  assert.match(playersProtected,/faDevPreviewMode=true/);
+  assert.match(playersProtected,/fcDevPreviewMode=true/);
   assert.equal(playersProtected.split('src="/__fc_dev__/debug-settings.mjs"').length,2);
   const protectedHtml=readFileSync(join(protectedPath,"dashboard","index.html"),"utf8");
   const originalHtml=readFileSync(join(repositoryRoot,"dashboard","index.html"),"utf8");
@@ -74,9 +74,9 @@ test("DEBUG-INFRA-02: protected contract is a separately verified, nonpublic art
   assert.ok(calendarProtected.indexOf("window.fcDevCalendarClockSnapshot=")<calendarProtected.indexOf("<script data-calendar-bootstrap>"));
   const historyPublic=readFileSync(join(repositoryRoot,"history","index.html"),"utf8");
   const historyDebug=readFileSync(join(protectedPath,"history","index.html"),"utf8");
-  assert.doesNotMatch(historyPublic,/__f[ac]_dev__|faDevPreviewMode=true/);
-  assert.match(historyDebug,/faDevPreviewMode=true/);
-  assert.match(historyDebug,/faDevCurrentSeason/);
+  assert.doesNotMatch(historyPublic,/__f[ac]_dev__|(?:fa|fc)DevPreviewMode=true/);
+  assert.match(historyDebug,/fcDevPreviewMode=true/);
+  assert.match(historyDebug,/fcDevCurrentSeason/);
   assert.match(historyDebug,/src="\/__fc_dev__\/debug-settings\.mjs"/);
   assert.equal(historyDebug.split('src="/__fc_dev__/debug-settings.mjs"').length,2);
   const landing=readFileSync(join(protectedPath,"index.html"));
@@ -214,17 +214,17 @@ test("DEBUG-SEASONS-01: protected Preview supports four fictional seasons withou
     const path=join(directory,division+"-"+tier,"index.html");
     const html=readFileSync(join(protectedPath,path),"utf8");
     const original=readFileSync(join(publicPath,path),"utf8");
-    const season='document.documentElement.dataset.faDevSeasons="1,2,3,4"';
+    const season='document.documentElement.dataset.fcDevSeasons="1,2,3,4"';
     assert.ok(html.includes(season),path+" must bootstrap DEV seasons");
     assert.ok(html.indexOf(season)<html.indexOf('src="/__fc_dev__/debug-settings.mjs"'),
       path+" must bootstrap seasons before Debug modules");
-    assert.doesNotMatch(original,/\.dataset\.faDevSeasons\s*=(?!=)/,
+    assert.doesNotMatch(original,/\.dataset\.(?:fa|fc)DevSeasons\s*=(?!=)/,
       path+" public HTML must not initialize Debug seasons");
     assert.ok(!original.includes("/__fc_dev__/") && !original.includes("/__fa_dev__/"),
       path+" public HTML must remain clean");
    }
   for(const path of ["dashboard/index.html","settings/index.html"]){
-   assert.ok(!readFileSync(join(protectedPath,path),"utf8").includes("faDevSeasons"),
+   assert.ok(!readFileSync(join(protectedPath,path),"utf8").includes("fcDevSeasons"),
     path+" must not enable competition seasons");
   }
  }finally{rmSync(root,{recursive:true,force:true})}
@@ -246,7 +246,7 @@ test("DEBUG-SEASONS-02: standings route resolver preserves Seasons 1–4 for the
  const resolve=(script,season,routed,override=null,data="1,2,3,4")=>{
   const url=new URL("https://example.test/competitions/it-1?season="+season);
   return runInNewContext("let routeSeasonOverride="+JSON.stringify(override)+";\n"+script+"\nselectedSeason()",{
-   URL,URLSearchParams,debugSeason:1,document:{documentElement:{dataset:{faDevSeasons:data}}},
+   URL,URLSearchParams,debugSeason:1,document:{documentElement:{dataset:{fcDevSeasons:data}}},
    window:{location:{href:url.href},faCompetitionRoute:{get:()=>({season:routed})}},
    location:{href:url.href,search:url.search}
   });
@@ -314,7 +314,7 @@ test('FIXTURES prepaint progress is injected only for enabled local/protected De
   const window={},dataset={};
   const values={'football-conductor:standings-dev-season':'3','football-conductor:standings-dev-matchdays':'16','football-conductor:calendar-dev-world-day':'28','football-conductor:debug-enabled':disabled?'off':'on'};
   runInNewContext(script,{window,document:{documentElement:{dataset}},sessionStorage:{getItem:key=>values[key]??null}});
-  assert.equal(dataset.faDevCurrentSeason,'3');
+  assert.equal(dataset.fcDevCurrentSeason,'3');
   if(disabled)assert.equal(window.faFixturesInitialProgress,undefined);
   else assert.deepEqual(JSON.parse(JSON.stringify(window.faFixturesInitialProgress)),{currentSeason:3,matchdays:16,day:28});
  }
@@ -329,13 +329,13 @@ test('DEBUG-549: absent, invalid and blocked preferences initialize OFF; only ex
   const sessionStorage={getItem:key=>values.get(key)??null};
   runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});
   runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window,document:{documentElement:{dataset}},sessionStorage});
-  assert.equal(window.faDebugEnabled,expected,'stored='+stored);
+  assert.equal(window.fcDebugEnabled,expected,'stored='+stored);
   assert.equal(dataset.faHistoryStatic,'false');
   assert.equal(window.faFixturesInitialProgress===undefined,!expected);
  }
  const window={};
  runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage:{getItem(){throw Error('blocked')}}});
- assert.equal(window.faDebugEnabled,false,'blocked session storage must not enable Debug');
+ assert.equal(window.fcDebugEnabled,false,'blocked session storage must not enable Debug');
  const noStorage={},dataset={};
  runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window:noStorage,document:{documentElement:{dataset}},sessionStorage:{getItem(){throw Error('blocked')}}});
  assert.equal(noStorage.faFixturesInitialProgress,undefined);
@@ -351,7 +351,7 @@ test('protected Debug bootstrap migrates validated legacy state, without overrid
  const sessionStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  const window={},dataset={};runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});
  runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window,sessionStorage,document:{documentElement:{dataset}}});
- assert.equal(window.faDebugEnabled,true);assert.equal(dataset.faDevCurrentSeason,'3');assert.equal(window.faFixturesInitialProgress.day,28);assert.equal(values.get(key+'standings-dev-preview'),'on');assert.equal([...values.keys()].some(k=>k.startsWith(old)),false);
- values.set(key+'debug-enabled','off');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});assert.equal(window.faDebugEnabled,false);
- values.delete(key+'debug-enabled');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage:{...sessionStorage,setItem(){throw Error('blocked')}}});assert.equal(window.faDebugEnabled,false);assert.equal(values.get(old+'debug-enabled'),'on');
+ assert.equal(window.fcDebugEnabled,true);assert.equal(dataset.fcDevCurrentSeason,'3');assert.equal(window.faFixturesInitialProgress.day,28);assert.equal(values.get(key+'standings-dev-preview'),'on');assert.equal([...values.keys()].some(k=>k.startsWith(old)),false);
+ values.set(key+'debug-enabled','off');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});assert.equal(window.fcDebugEnabled,false);
+ values.delete(key+'debug-enabled');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage:{...sessionStorage,setItem(){throw Error('blocked')}}});assert.equal(window.fcDebugEnabled,false);assert.equal(values.get(old+'debug-enabled'),'on');
 });

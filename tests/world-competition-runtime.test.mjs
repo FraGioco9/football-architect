@@ -219,7 +219,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
   events:{},activeElement:null,
   addEventListener(name,fn){(this.events[name]??=[]).push(fn)},
   emit(name,event){for(const fn of this.events[name]??[])fn(event)},
-  documentElement:{dataset:devSeason===null?{}:withoutDevSeasons?{faDevCurrentSeason:String(devSeason)}:{faDevSeasons:"1,2,3,4",faDevCurrentSeason:String(devSeason)}},
+  documentElement:{dataset:devSeason===null?{}:withoutDevSeasons?{fcDevCurrentSeason:String(devSeason)}:{fcDevSeasons:"1,2,3,4",fcDevCurrentSeason:String(devSeason)}},
   currentScript:{src:root+"/assets/competition-page.js"},
   head:{
    append(...assets){for(const asset of assets)this.appendChild(asset)},
@@ -256,7 +256,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
    return {ok:true,json:async()=>compactForVM(data)};
   return {ok:false};
  };
- const window={faDebugEnabled:devSeason!==null,faRoutesRegistry:routeRegistry,faCompetitionModel:competitionModel,faCompetitionRules:competitionRules,faCompetitionRulesView:competitionRulesView,location,innerWidth:390,innerHeight:600,events:{},
+ const window={fcDebugEnabled:devSeason!==null,faRoutesRegistry:routeRegistry,faCompetitionModel:competitionModel,faCompetitionRules:competitionRules,faCompetitionRulesView:competitionRulesView,location,innerWidth:390,innerHeight:600,events:{},
   addEventListener(name,fn){(this.events[name]??=[]).push(fn)},
   dispatchEvent(event){this.emit(event.type,event)},
   emit(name,event){for(const fn of this.events[name]??[])fn(event)}};
@@ -713,7 +713,7 @@ test('CONTEXT: a changed season invalidates pending provider revisions and clear
  assert.equal(api.replaceSeasonData({...payload,season:2},old),false,'late work cannot publish');
  assert.ok(seen.length>=2);assert.ok(seen.every(Object.isFrozen));
  const revision=r.window.faCompetitionContext.revision;
- r.document.documentElement.dataset.faDevCurrentSeason='0';
+ r.document.documentElement.dataset.fcDevCurrentSeason='0';
  r.window.emit('fc:dev-progress-change',{detail:{season:0}});
  assert.equal(r.window.faCompetitionContext.selectedSeason,1);
  assert.equal(r.window.faCompetitionContext.seasonData,null);
@@ -824,7 +824,7 @@ test('POSTSEASON: supplied domestic results populate the same cards and clear on
  }
 });
 
-test('SEASON-0 rollback: enabled DEV world transitions without optional faDevSeasons metadata',async()=>{
+test('SEASON-0 rollback: enabled DEV world transitions without optional fcDevSeasons metadata',async()=>{
  const r=await simulate({division:divisionsForTest('IT-1'),devSeason:1,withoutDevSeasons:true});
  const api=r.window.faCompetitionContextApi,desktop=r.fields.get('app-standings-body'),mobile=r.fields.get('app-standings-compact-list');
  assert.equal(desktop.children.length,16,'explicit DEV Season 1 has its provisional club rows');

@@ -29,10 +29,10 @@ function setup(path='/competitions/it-1/',devSeason=null,registry=routeRegistry,
  Object.defineProperty(tablist,'scrollLeft',{get:()=>scroll,set:value=>scroll=Math.max(0,Math.min(380,value))});
  tablist.querySelectorAll=()=>tabs;tablist.getBoundingClientRect=()=>({left:0,right:240});
  tabs.forEach((tab,i)=>tab.getBoundingClientRect=()=>({left:i*104-scroll,right:i*104+100-scroll}));
- const document={addEventListener(){},documentElement:{dataset:devSeason!==null?{faDevSeasons:'1,2,3,4',faDevCurrentSeason:String(devSeason)}:{}},getElementById:id=>fields.get(id),querySelector:()=>tablist,
+ const document={addEventListener(){},documentElement:{dataset:devSeason!==null?{fcDevSeasons:'1,2,3,4',fcDevCurrentSeason:String(devSeason)}:{}},getElementById:id=>fields.get(id),querySelector:()=>tablist,
  createElement(){const node=item();node.remove=()=>{menu.options=menu.options.filter(item=>item!==node)};return node}};
  const definition=definitions.find(d=>path.includes('/'+d.slug+'/')||path.includes('/'+d.slug+'?'));
- const window={faDebugEnabled:devSeason!==null,faCompetitionInitialSeason:initialPublicSeason,faCompetitionPrebootTabs:prebootSnapshot?{snapshot:()=>prebootSnapshot,dispose(){this.disposed=true}}:undefined,faRoutesRegistry:registry,faCompetitionRules:rules,faCompetitionContext:definition?{definition}:null,faCompetitionContextApi:{selectSeason:season=>contextSeasons.push(Number(season))},faCompetitionModel:competitionModel,get location(){return stack[cursor]},history:{
+ const window={fcDebugEnabled:devSeason!==null,faCompetitionInitialSeason:initialPublicSeason,faCompetitionPrebootTabs:prebootSnapshot?{snapshot:()=>prebootSnapshot,dispose(){this.disposed=true}}:undefined,faRoutesRegistry:registry,faCompetitionRules:rules,faCompetitionContext:definition?{definition}:null,faCompetitionContextApi:{selectSeason:season=>contextSeasons.push(Number(season))},faCompetitionModel:competitionModel,get location(){return stack[cursor]},history:{
   replaceState(a,b,url){stack[cursor]=new URL(url,stack[cursor])},
   pushState(a,b,url){stack.splice(cursor+1);stack.push(new URL(url,stack[cursor]));cursor++}},
   dispatchEvent(){},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn){removed.push(k);delete events[k]}}};
@@ -330,7 +330,7 @@ test('DEV future seasons clamp to progress while unresolved public URLs keep the
 
 test('Debug OFF defers clamping until public world is actually verified',()=>{
  const s=setup('/competitions/it-1/fixtures?season=2&matchday=9');
- s.window.faDebugEnabled=false;
+ s.window.fcDebugEnabled=false;
  s.window.faWorldState={get:()=>({source:'authoritative',world:null})};
  s.events['fa:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'2',

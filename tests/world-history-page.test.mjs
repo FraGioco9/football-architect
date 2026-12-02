@@ -146,9 +146,9 @@ test('#581 Debug: localhost injects protected widget and source; public artifact
  try{
   const local=await send('/history');
   assert.equal(local.status,200);
-  assert.match(local.body,/faDevPreviewMode=true/);
+  assert.match(local.body,/fcDevPreviewMode=true/);
   assert.match(local.body,/\/__fc_dev__\/debug-settings\.mjs/);
-  assert.match(local.body,/faDevCurrentSeason/);
+  assert.match(local.body,/fcDevCurrentSeason/);
   assert.equal((local.body.match(/src="\/__fc_dev__\/debug-settings\.mjs"/g)||[]).length,1);
   assert.ok(local.body.includes('id="world-history"'));
   const publicHtml=read('history/index.html');

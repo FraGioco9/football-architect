@@ -39,7 +39,7 @@ test("DEV calendar local bootstrap uses the same canonical clock global as the p
  const html=new Function('DEBUG_MODE_BOOTSTRAP',serverSource.slice(start,end)+';return bootstrap;')('');
  assert.ok(html.startsWith('<script>')&&html.endsWith('</script>'));
  for(const enabled of [true,false,undefined]){
-  const window={faDebugEnabled:enabled};
+  const window={fcDebugEnabled:enabled};
   new Function('window',html.slice(8,-9))(window);
   assert.equal(window.fcDevCalendarClockSnapshot?.source.kind==='dev',enabled===true);
   assert.equal(window.fcDevCalendarClockSnapshot?.current.season===1,enabled===true);
