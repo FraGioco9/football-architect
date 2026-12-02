@@ -1710,7 +1710,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     assert.equal(publicSummary.seasonOneLink,false,'Do not fall back to Season 1 division in a public read');
     assert.ok(publicSummary.loading||publicSummary.unavailable,'Keep a truthful public loading/unavailable state');
     assert.equal(await run("document.querySelector('.fa-dev-widget')"),null,'Public club pages never load Debug Settings');
-    await cmd('Page.navigate',{url:origin+'/competitions/it-1/overview'});
+    await cmd('Page.navigate',{url:origin+'/competitions/it-1/standings'});
     await wait("document.querySelector('#division-detail-name')?.textContent==='Lega Federale'");
     // A03-04C: execute frozen URLs through the real public artifact, not registry helpers.
     const baseline=JSON.parse(readFileSync(new URL('./fixtures/a03-browser-routes.json',import.meta.url),'utf8'));

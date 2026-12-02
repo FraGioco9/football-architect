@@ -6,6 +6,7 @@ import type {Database,Statement} from './database.ts';
 import {hashText,type AdminSession} from './auth.ts';
 import {abortUnless,sessionGuard,replay,type Outcome} from './command-guards.ts';
 import {preparePayrollAffordability} from './payroll-affordability.ts';
+import {prepareExistingCoachCommitments} from './club-coach-funding.ts';
 import {requireEconomicGenesisGuard} from './economic-genesis.ts';
 import {MARKET_VALUE_CONFIG,rawDestinationSalaryReferenceBaseCc,type MarketValueInput} from './player-market-value.mjs';
 import type {WorldV1} from './types.ts';
@@ -146,7 +147,7 @@ export async function previewAdminContract(db:Database,input:unknown){
   const prepared=await prepareInitialAiContract(db,parseInitialContract(input),readOpeningSalaryAuthority);
   // Execute the read-only assertion statements together; there are no domain
   // effects here. The signing command repeats the complete preflight and CAS.
-  await db.batch([prepared.stageGuard,...prepared.forecast.guards,...prepared.funding.guards,abortUnless(db,"SELECT 1 FROM world_state WHERE id=1 AND generation=? AND revision=?",[world.generation,world.revision])]);
+  await db.batch([prepared.stageGuard,...prepared.forecast.guards,...prepared.funding.guards,...prepared.coachFundingGuards,abortUnless(db,"SELECT 1 FROM world_state WHERE id=1 AND generation=? AND revision=?",[world.generation,world.revision])]);
   return {...base,annualSalaryBaseCc:prepared.wage,referenceBaseCc:prepared.bounds.reference,maximumBaseCc:prepared.bounds.maximum,quoteHash:prepared.quoteHash,signable:true,blockers:[]};
  }catch(error){
   if(error instanceof ApiError&&error.code==='stale_world')throw error;
@@ -242,12 +243,13 @@ async function prepareInitialAiContract(db:Database,parsed:ReturnType<typeof par
   if(current.generation!==world.generation||current.revision!==world.revision)throw new ApiError(409,'stale_world');
   throw new ApiError(409,'payroll_affordability_unavailable');
  });
+ const coachFundingGuards=await prepareExistingCoachCommitments(db,club,0,{startTick:0,endTick:duration*56,annualSalaryBase:wage},world);
  const {inputs,financeVersion}=funding;
  const {newDue,committedUncoveredWages:committed,uncommittedCash:availableCc}=inputs;
  const quoteHash=await hashText(encodeOpeningContractQuoteV1({generation:world.generation,revision:world.revision,club,id,duration,
   playerPayloadHash:await hashText(player.payload_json),salaryFormulaVersion:MARKET_VALUE_CONFIG.version,forecastVersion:forecast.sourceVersion,
   expectedAnnualRewardsCc:forecast.expectedAnnualRewardsBaseCc,financeVersion,bounds,newDue,committed,availableCc}));
- return {world,club,id,duration,forecast,player,bounds,wage,funding,stageGuard,aiClubSql,quoteHash};
+ return {world,club,id,duration,forecast,player,bounds,wage,funding,coachFundingGuards,stageGuard,aiClubSql,quoteHash};
 }
 export async function signInitialAiContract(
  db:Database,session:AdminSession,input:unknown,keyInput:string|null,now:number,authority:OpeningSalaryAuthority,expectedQuoteHash?:string,openingRunKey?:string
@@ -263,7 +265,7 @@ export async function signInitialAiContract(
   const concurrent=await replay(db,session,cmd,key,hash,now);if(concurrent)return concurrent;
   throw error;
  }
- const {world,forecast,player,bounds,wage,funding,stageGuard,aiClubSql,quoteHash}=prepared;
+ const {world,forecast,player,bounds,wage,funding,coachFundingGuards,stageGuard,aiClubSql,quoteHash}=prepared;
  const {inputs,financeVersion}=funding;
  if(expectedQuoteHash!==undefined&&expectedQuoteHash!==quoteHash)throw new ApiError(409,'contract_quote_changed');
  const operationId=crypto.randomUUID(),result:Outcome={operationId,world:{...world,revision:world.revision+1}};
@@ -279,7 +281,7 @@ export async function signInitialAiContract(
    ...forecast.guards,stageGuard,
    abortUnless(db,aiClubSql,[club]),
    abortUnless(db,"SELECT 1 FROM generated_players WHERE id=? AND world_generation=? AND entry_season=0 AND payload_json=? AND NOT EXISTS(SELECT 1 FROM player_signed_contracts WHERE player_id=?) AND NOT EXISTS(SELECT 1 FROM player_agent_mandates WHERE player_id=?)",[id,world.generation,player.payload_json,id,id]),
-   ...funding.guards,
+   ...funding.guards,...coachFundingGuards,
    ...(openingRunKey===undefined?[]:[audit]),
    db.prepare("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(?,?,?,?,0,?,?,?,?,?,?,?,?,?)")
     .bind(id,world.generation,club,now*1000,duration,duration*56,wage,bounds.minimum,bounds.reference,bounds.maximum,CONTRACT_POLICY.version,wage,'initial:'+world.generation+':'+id),

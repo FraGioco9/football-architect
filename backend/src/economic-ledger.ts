@@ -4,6 +4,8 @@
 import clubs from '../../data/clubs.json' with {type:'json'};
 import type {Database,Statement} from './database.ts';
 import {ApiError} from './errors.ts';
+import {coachJournalDraft,type CoachPostingPurpose} from './club-coach-posting-policy.ts';
+import {prepareExistingCoachCommitments} from './club-coach-funding.ts';
 import {encodeLedgerIntentV1,encodeLedgerLinesV1} from './economic-evidence-codec.mjs';
 export const CC_LIMIT=1_000_000_000_000;
 const clubKeys=new Set(clubs.map(c=>c.countryId+'-'+c.clubId));
@@ -44,12 +46,18 @@ async function digest(value:string){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
  return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
-function normalize(i:LedgerIntent){
- if(!i||!text(i.businessKey,240)||!text(i.requestKey,160)||!purposes.includes(i.purpose)
+type CoachIntent=Omit<LedgerIntent,'purpose'|'reversalOf'|'holdId'> & {
+ purpose:CoachPostingPurpose;generation:string;season:number;day:number;reversalOf?:never;holdId?:never;
+};
+const coachPurposes:readonly CoachPostingPurpose[]=['COACH_PAYROLL','COACH_DISMISSAL','COACH_RESIGNATION'];
+function normalize(i:LedgerIntent|CoachIntent,domain:'legacy'|'coach'='legacy'){
+ if(!i||!text(i.businessKey,240)||!text(i.requestKey,160)||
+ !(domain==='coach'?coachPurposes.includes(i.purpose as CoachPostingPurpose):purposes.includes(i.purpose as Purpose))
  ||!['user','admin','system'].includes(i.actorKind)||!text(i.actorId,160)||!text(i.configVersion,100)||!text(i.sourceId,240)
  ||!Array.isArray(i.lines)||i.lines.length<2||i.lines.length>(['MANDATE_TRADE','REVERSAL'].includes(i.purpose)?3:2)
  ||(i.holdId!==undefined&&!text(i.holdId,240)))throw invalid();
- const scoped=i.generation!==undefined||i.season!==undefined||i.day!==undefined;
+ const scoped=domain==='coach'||i.generation!==undefined||i.season!==undefined||i.day!==undefined;
+ if(domain==='coach'&&(i.holdId!==undefined||i.reversalOf!==undefined))throw invalid();
  if(scoped&&(!text(i.generation,36)||i.generation.length!==36||!bounded(i.season,0,Number.MAX_SAFE_INTEGER)||!bounded(i.day,0,56)))throw invalid();
  if(i.purpose==='REVERSAL'?(!text(i.reversalOf,36)||i.reversalOf.length!==36):i.reversalOf!==undefined)throw invalid();
  const lines=i.lines.map(l=>{
@@ -78,20 +86,89 @@ function sealedInsert(db:Database,i:ReturnType<typeof normalize>,hash:string,id:
  return db.prepare('INSERT INTO economic_transactions(id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,generation,season,day,occurred_at,reversal_of,hold_id,lines_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
   .bind(id,i.businessKey,i.requestKey,hash,i.purpose,i.actorKind,i.actorId,i.configVersion,i.sourceId,i.generation,i.season,i.day,now,i.reversalOf,i.holdId,encodeLedgerLinesV1(i.lines));
 }
+/** Aggregate non-payroll debits across the entire atomic batch. Do not count
+ * simultaneous credits as speculative funding. Player payroll uses its own
+ * existing combined Coach/player settlement coordinator. */
+async function outgoingCoachGuards(db:Database,intents:readonly ReturnType<typeof normalize>[]):Promise<Statement[]>{
+ const debits=new Map<string,bigint>();
+ for(const i of intents){
+  if(i.purpose==='PAYROLL_HUMAN'||i.purpose==='PAYROLL_AI')continue;
+  for(const line of i.lines)if(line.amountCc<0&&line.accountId.startsWith('club:')){
+   const club=line.accountId.slice(5);
+   if(clubTreasuryId(club)!==line.accountId)throw invalid();
+   debits.set(club,(debits.get(club)??0n)-BigInt(line.amountCc));
+  }
+ }
+ const guards:Statement[]=[];
+ for(const [club,amount] of debits){
+  if(amount>BigInt(CC_LIMIT))throw invalid();
+  guards.push(...await prepareExistingCoachCommitments(db,club,Number(amount)));
+ }
+ return guards;
+}
 /** Bounded fresh-only atomic batch. Caller must reconcile immutable receipts
  * and retry from journal on any failure or unknown response. Same seal as single posting. */
 export const ECONOMIC_FRESH_BATCH_LIMIT=24;
 export async function postFreshEconomicBatch(db:Database,intents:readonly LedgerIntent[],guards:LedgerGuards,now:number){
  requireAccess(guards);timestamp(now);
  if(!Array.isArray(intents)||!intents.length||intents.length>ECONOMIC_FRESH_BATCH_LIMIT||!guards.preconditions?.length)throw invalid();
- const normalized=intents.map(normalize);
+ const normalized=intents.map(i=>normalize(i));
  if(new Set(normalized.map(i=>i.businessKey)).size!==normalized.length)throw invalid();
  const generations=[...new Set(normalized.map(i=>i.generation).filter((g):g is string=>g!==null))];
  const inserts=await Promise.all(normalized.map(async i=>sealedInsert(db,i,await digest(encodeLedgerIntentV1(i)),crypto.randomUUID(),now)));
  try{
   await db.batch([...guards.access,...generations.map(g=>economicAssert(db,'SELECT 1 FROM world_state WHERE id=1 AND generation=?',[g])),
-   ...guards.preconditions,...inserts,...(guards.effects??[])]);
+   ...guards.preconditions,...await outgoingCoachGuards(db,normalized),...inserts,...(guards.effects??[])]);
  }catch{throw new ApiError(409,'economic_batch_rejected');}
+}
+/** #855: a separate internal, fresh-only writer for positive Coach settlements.
+ * Generic journal APIs still reject all three Coach purposes. Only trusted
+ * domain adapters can supply statements; never accept them from HTTP input.
+ * The migration independently requires exact source, receipt and exit closure.
+ * On uncertain response, callers must reconcile their immutable domain receipt
+ * before retrying. Zero settlements use a separate domain batch without journal.
+ */
+export async function postFreshCoachSettlement(db:Database,draft:ReturnType<typeof coachJournalDraft>,
+ authorization:{actorId:string;configVersion:string},guards:{
+ access:readonly Statement[];preconditions:readonly Statement[];
+ beforePosting:readonly Statement[];afterPosting:readonly Statement[];
+ },now:number){
+ requireAccess(guards);timestamp(now);
+ if(!draft||!authorization||!guards.preconditions?.length||!Array.isArray(guards.beforePosting)||
+ !Array.isArray(guards.afterPosting)||!guards.afterPosting.length)throw invalid();
+ const kind=draft.purpose==='COACH_PAYROLL'?'payday':draft.purpose==='COACH_DISMISSAL'?'dismissal':
+  draft.purpose==='COACH_RESIGNATION'?'resignation':null;
+ if(!kind)throw invalid();
+ const club=kind==='resignation'?draft.credit:draft.debit,wallet=kind==='resignation'?draft.debit:draft.credit;
+ if(typeof club!=='string'||!club.startsWith('club:')||typeof wallet!=='string'||!wallet.startsWith('user:'))throw invalid();
+ const clubKey=club.slice(5),coachId=wallet.slice(5);
+ if(clubTreasuryId(clubKey)!==club||userWalletId(coachId)!==wallet)throw invalid();
+ const canonical=coachJournalDraft({kind,contractId:draft.contractId,eventId:draft.eventId,clubKey,coachId,
+  amountBase:draft.amountBase,generation:draft.generation,season:draft.season,day:draft.day});
+ if(draft.purpose!==canonical.purpose||draft.sourceId!==canonical.sourceId||draft.businessKey!==canonical.businessKey||
+ draft.requestKey!==canonical.requestKey||draft.debit!==canonical.debit||draft.credit!==canonical.credit||
+ JSON.stringify(draft.lines)!==JSON.stringify(canonical.lines)||
+ (kind==='payday'&&authorization.actorId!=='system:coach-payroll')||
+ (kind!=='payday'&&authorization.actorId.startsWith('system:')))throw invalid();
+ const i=normalize({businessKey:canonical.businessKey,requestKey:canonical.requestKey,purpose:canonical.purpose,
+  actorKind:kind==='payday'?'system':'user',actorId:authorization.actorId,configVersion:authorization.configVersion,
+  sourceId:canonical.sourceId,generation:canonical.generation,season:canonical.season,day:canonical.day,
+  lines:canonical.lines.map(l=>({accountId:l.accountId,amountCc:l.amountBase}))},'coach');
+ const hash=await digest(encodeLedgerIntentV1(i)),id=crypto.randomUUID();
+ const receiptView=kind==='payday'?'club_coach_verified_paydays':'club_coach_verified_terminations';
+ const receiptProof=economicAssert(db,`SELECT 1 FROM ${receiptView} v JOIN club_coach_journal_obligations o
+  ON o.transaction_id=v.transaction_id AND o.receipt_id=v.id
+  WHERE v.id=? AND v.event_id=? AND v.contract_id=? AND v.transaction_id=?`,
+  [canonical.sourceId,canonical.eventId,canonical.contractId,id]);
+ const exitProof=kind==='payday'?[]:[economicAssert(db,`SELECT 1 FROM club_coach_exit_obligations o
+  JOIN club_coach_contracts c ON c.id=o.contract_id AND c.closed_at=o.closed_at AND c.close_reason=o.close_reason
+  WHERE o.receipt_id=? AND o.contract_id=?`,[canonical.sourceId,canonical.contractId])];
+ try{
+  await db.batch([...guards.access,economicAssert(db,'SELECT 1 FROM world_state WHERE id=1 AND generation=? AND season_number=? AND day=?',
+   [canonical.generation,canonical.season,canonical.day]),...guards.preconditions,...guards.beforePosting,
+   sealedInsert(db,i,hash,id,now),...guards.afterPosting,receiptProof,...exitProof]);
+ }catch{throw new ApiError(409,'economic_coach_batch_rejected');}
+ return {transactionId:id,receiptId:canonical.sourceId,requestHash:hash};
 }
 export async function postEconomicOperation(db:Database,intent:LedgerIntent,guards:LedgerGuards,now:number):Promise<LedgerReceipt>{
  requireAccess(guards);timestamp(now);
@@ -103,7 +180,7 @@ export async function postEconomicOperation(db:Database,intent:LedgerIntent,guar
  // A sporting source must still belong to the current generation at posting.
  const generationGuard=i.generation===null?[]:[economicAssert(db,'SELECT 1 FROM world_state WHERE id=1 AND generation=?',[i.generation])];
  try{
-  const result=await db.batch([...guards.access,...generationGuard,...(guards.preconditions??[]),insert,...(guards.effects??[]),
+  const result=await db.batch([...guards.access,...generationGuard,...(guards.preconditions??[]),...await outgoingCoachGuards(db,[i]),insert,...(guards.effects??[]),
    db.prepare('SELECT * FROM economic_transactions WHERE id=?').bind(id)]);
   const receipt=result[result.length-1].results[0] as LedgerReceipt|undefined;
   if(!receipt)throw Error('Missing economic receipt');
@@ -113,6 +190,7 @@ export async function postEconomicOperation(db:Database,intent:LedgerIntent,guar
   const replay=await authorizedReplay(db,i,hash,guards);
   if(replay)return replay;
   const message=String(error);
+  if(error instanceof ApiError&&error.code==='coach_insufficient_funding_proof')throw error;
   if(message.includes('economic insufficient funds'))throw new ApiError(409,'economic_insufficient_funds_or_limit');
   if(message.includes('economic posting disabled'))throw new ApiError(409,'economic_posting_disabled');
   if(message.includes('economic issuance ceiling'))throw new ApiError(409,'economic_issuance_limit');
@@ -133,12 +211,19 @@ export async function provisionClubAccounts(db:Database,now:number,access:readon
   ).bind(id,kind,owner,now,id))]);
  }
 }
-export async function provisionWallet(db:Database,userId:string,now:number,access:readonly Statement[]){
- timestamp(now);requireAccess({access});
+/** Compose the existing zero-grant wallet provisioning in a caller's
+ * authenticated atomic transaction. This is not a standalone authorization. */
+export function walletProvisionStatements(db:Database,userId:string,now:number):Statement[]{
+ timestamp(now);
  const id=userWalletId(userId);
- await db.batch([...access,economicAssert(db,"SELECT 1 FROM player_accounts WHERE id=? AND status='active' AND email_verified_at IS NOT NULL",[userId]),
-  db.prepare("INSERT INTO economic_accounts(id,kind,owner_id,created_at) SELECT ?,'USER_WALLET',?,? WHERE NOT EXISTS(SELECT 1 FROM economic_accounts WHERE id=?)").bind(id,userId,now,id)]);
- return id;
+ return [economicAssert(db,"SELECT 1 FROM player_accounts WHERE id=? AND status='active' AND email_verified_at IS NOT NULL",[userId]),
+  db.prepare("INSERT INTO economic_accounts(id,kind,owner_id,created_at) SELECT ?,'USER_WALLET',?,? WHERE NOT EXISTS(SELECT 1 FROM economic_accounts WHERE id=?)").bind(id,userId,now,id),
+  economicAssert(db,"SELECT 1 FROM economic_accounts WHERE id=? AND kind='USER_WALLET' AND owner_id=?",[id,userId])];
+}
+export async function provisionWallet(db:Database,userId:string,now:number,access:readonly Statement[]){
+ requireAccess({access});
+ await db.batch([...access,...walletProvisionStatements(db,userId,now)]);
+ return userWalletId(userId);
 }
 /** Protected internal read: caller supplies wallet-owner or appropriate finance read guard. */
 export async function readEconomicBalance(db:Database,id:string,access:readonly Statement[]):Promise<LedgerBalance|null>{
@@ -181,7 +266,8 @@ export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:Led
  };
  const old=await replay();if(old)return old;
  try{
-  const r=await db.batch([...guards.access,...(guards.preconditions??[]),db.prepare('INSERT INTO economic_holds VALUES(?,?,?,?,?,?,?,?)')
+  const coachGuards=h.accountId.startsWith('club:')?await prepareExistingCoachCommitments(db,h.accountId.slice(5),h.amountCc):[];
+  const r=await db.batch([...guards.access,...(guards.preconditions??[]),...coachGuards,db.prepare('INSERT INTO economic_holds VALUES(?,?,?,?,?,?,?,?)')
    .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountCc,h.actorId,now),...(guards.effects??[]),query()]);
   return r[r.length-1].results[0];
  }catch{const existing=await replay();if(existing)return existing;throw new ApiError(409,'economic_hold_rejected');}
