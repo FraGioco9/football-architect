@@ -101,7 +101,7 @@ test('Market value table headings do not attach the valuation tooltip',()=>{
   ['assets/club-model.js','clubs/_shared/index.html','data-club-roster-sort="market_value_cc"']
  ];
  for(const [source,page,marker] of surfaces){
-  assert.doesNotMatch(read(source),/\b(?:faMarketValue|marketUI|valuation)\?*\.help\s*\(/,source);
+  assert.doesNotMatch(read(source),/\b(?:fcMarketValue|marketUI|valuation)\?*\.help\s*\(/,source);
   const header=[...read(page).matchAll(/<th\b[^>]*>[\s\S]*?<\/th>/g)].find(m=>m[0].includes(marker))?.[0];
   assert.ok(header,page+' market value heading');
   assert.doesNotMatch(header,/\btitle\s*=/,page);

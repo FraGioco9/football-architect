@@ -12,7 +12,7 @@
   let allowed=false,writer=false,epoch=0,page=1,record=null,readAbort=null,draftEpoch=0,draftBusy=false,draftLocked=false,draftMessageKey='',listMessageKey='',acceptedQuote=null,signing=false;
   const form=el('[data-contract-draft]'),playerSelect=el('[data-contract-draft-player]'),clubSelect=el('[data-contract-draft-club]'),durationSelect=el('[data-contract-draft-duration]'),previewButton=el('[data-contract-draft-preview]'),draftMessage=el('[data-contract-draft-message]');
   const signButton=el('[data-contract-draft-sign]');
-  const t=()=>labels[doc.documentElement.lang]||labels.en,l=k=>(t()[k]??draftLabels[doc.documentElement.lang]?.[k]??labels.en[k]??draftLabels.en[k])?.replace('{currency}',win.faMarketValue?.PUBLIC_CURRENCY?.symbol??'');
+  const t=()=>labels[doc.documentElement.lang]||labels.en,l=k=>(t()[k]??draftLabels[doc.documentElement.lang]?.[k]??labels.en[k]??draftLabels.en[k])?.replace('{currency}',win.fcMarketValue?.PUBLIC_CURRENCY?.symbol??'');
   const report=key=>{listMessageKey=key;status.textContent=key?l(key):''};
   const reportDraft=key=>{draftMessageKey=key;draftMessage.textContent=key?l(key):''};
   const clearTerms=()=>{for(const k of ['salary','start','end','agent','minimum'])el('[data-contract-draft-'+k+']').textContent='—'};
@@ -91,10 +91,10 @@
     el('[data-contract-draft-start]').textContent=sporting(quote.startTick);
     el('[data-contract-draft-end]').textContent=sporting(quote.endTick-1);
     el('[data-contract-draft-agent]').textContent=l(quote.representation);
-    el('[data-contract-draft-minimum]').textContent=win.faMarketValue.formatExactCc(quote.minimumCc,doc.documentElement.lang||'en');
+    el('[data-contract-draft-minimum]').textContent=win.fcMarketValue.formatExactCc(quote.minimumCc,doc.documentElement.lang||'en');
     if(quote.signable){
      if(quote.representation!=='ai'||!Number.isSafeInteger(quote.annualSalaryCc)||quote.annualSalaryCc<quote.minimumCc||typeof quote.quoteHash!=='string'||!/^[a-f0-9]{64}$/.test(quote.quoteHash))throw Error('preview');
-     el('[data-contract-draft-salary]').textContent=win.faMarketValue.formatExactCc(quote.annualSalaryCc,doc.documentElement.lang||'en');
+     el('[data-contract-draft-salary]').textContent=win.fcMarketValue.formatExactCc(quote.annualSalaryCc,doc.documentElement.lang||'en');
      acceptedQuote={request:{...request,quoteHash:quote.quoteHash},key:win.crypto.randomUUID()};reportDraft('quoteReady');
     }else{const blocker=quote.blockers?.[0];reportDraft(['contract_insufficient_cash_proof','contract_genesis_not_ready','contract_opening_staged','contract_opening_only','contract_human_consent_required','contract_quote_changed','contract_signing_preconditions_changed'].includes(blocker)?previewError(blocker,409):'signBlocked')}
    }catch{if(ticket===draftEpoch){clearTerms();reportDraft('previewFailed')}}
@@ -150,7 +150,7 @@
     const c=p.contract,locale=doc.documentElement.lang||'en';
     const date=c&&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(c.signedAt)):'—';
     const values=[p.clubKey===null?l('unassigned'):(clubNames.get(p.clubKey)||p.clubKey),
-     c?win.faMarketValue.formatCompactCc(c.annualSalaryCc,locale):'—',c?String(c.durationSeasons):'—',
+     c?win.fcMarketValue.formatCompactCc(c.annualSalaryCc,locale):'—',c?String(c.durationSeasons):'—',
      c?sporting(c.startTick):'—',c?sporting(c.endTick-1):'—',date];
     for(const v of values){const td=doc.createElement('td');td.textContent=v;tr.append(td)}fragment.append(tr);
    }
@@ -170,7 +170,7 @@
     const res=await win.fetch('/api/admin/contracts?page='+page+'&denomination=cc2',{credentials:'same-origin',cache:'no-store',signal:controller.signal}),data=await res.json();
     if(ticket!==epoch||controller.signal.aborted||!allowed)return;
     if(!res.ok){if([401,403].includes(res.status)){permissionCache?.clear();paint(false);return}throw Error('http_'+res.status)}
-    if(data?.ccDenomination!=='cc-denomination-v2'||!win.faMarketValue||!Array.isArray(data?.players)||!Array.isArray(data?.clubs)||!Number.isSafeInteger(data.page)||!Number.isSafeInteger(data.totalPages)||!Number.isSafeInteger(data.count)||data.players.some(p=>!Object.hasOwn(p,'contract')||(p.contract===null)!==(p.clubKey===null)))throw Error('invalid_contract_data');
+    if(data?.ccDenomination!=='cc-denomination-v2'||!win.fcMarketValue||!Array.isArray(data?.players)||!Array.isArray(data?.clubs)||!Number.isSafeInteger(data.page)||!Number.isSafeInteger(data.totalPages)||!Number.isSafeInteger(data.count)||data.players.some(p=>!Object.hasOwn(p,'contract')||(p.contract===null)!==(p.clubKey===null)))throw Error('invalid_contract_data');
     record=data;page=data.page;render();
    }catch(e){if(ticket!==epoch||controller.signal.aborted)return;clear();rows.setAttribute('aria-busy','false');root.dataset.contractsState='error';report('loadFailed');unavailableRows('loadFailed');if(writer)reportDraft('loadFailed')}
    finally{if(readAbort===controller){readAbort=null;controls()}}

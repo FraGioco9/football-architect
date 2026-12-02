@@ -121,12 +121,12 @@ test('NAV-PERSIST-01 Transfers disposes requests, listeners and observers and ig
  const history={replaceState(_state,_title,url){historyCalls.push(url);location.search=new URL(url,'https://app.example.test').search},
   pushState(_state,_title,url){this.replaceState(_state,_title,url)}};
  const scope={document:doc,window:win,location,history,URLSearchParams,AbortController,Intl,PAGE_SIZE:100,
-  faMarketValue:{label:()=> 'Market value',PUBLIC_CURRENCY:Object.freeze({symbol:'$CC'})},
+  fcMarketValue:{label:()=> 'Market value',PUBLIC_CURRENCY:Object.freeze({symbol:'$CC'})},
   transfersDiscoveryRequest:state=>'/api/players?name='+state.name,
   projectTransfersDiscovery:()=>{throw Error('obsolete response must not be projected')},
   MutationObserver:class{constructor(fn){this.fn=fn;this.disconnected=false;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
   fetch:(url,opts)=>new Promise(resolve=>requests.push({url,signal:opts.signal,resolve}))};
- // The controller reads globalThis.faMarketValue, as in the actual browser.
+ // The controller reads globalThis.fcMarketValue, as in the actual browser.
  scope.globalThis=scope;
  runInNewContext(source+'\nthis.mount=mountTransfers;',scope);
  const root=makeRoot(),dispose=scope.mount(root);

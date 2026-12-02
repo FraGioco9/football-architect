@@ -91,7 +91,7 @@
   if(key==='positions')return t.columns[2];
   if(key==='height')return t.columns[3];
   if(key==='foot')return t.columns[4];
-  if(key==='market_value_cc')return window.faMarketValue?.label(language())||'Market value';
+  if(key==='market_value_cc')return window.fcMarketValue?.label(language())||'Market value';
   return attributeName(key);
  }
  function renderHead(){
@@ -205,7 +205,7 @@
      addCell(row,Number.isSafeInteger(player.age)?player.age:Number.isSafeInteger(player.initial_age)?player.initial_age:'—');
      addCell(row,Number.isSafeInteger(player.height_cm)?player.height_cm+' cm':'—');
      addCell(row,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     addCell(row,window.faMarketValue?.formatCompactCc(player.market_value_cc,language())||'—');row.lastElementChild.className='app-market-value-col';
+     addCell(row,window.fcMarketValue?.formatCompactCc(player.market_value_cc,language())||'—');row.lastElementChild.className='app-market-value-col';
     }else{
      addCell(row,positions);
      for(const key of groups[group])addCell(row,Number.isSafeInteger(player.attributes?.[key])?player.attributes[key]:'—');

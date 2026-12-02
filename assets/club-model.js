@@ -9,7 +9,7 @@
  const domesticLogoUrl=id=>typeof id==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]$/.test(id)
   ?'/assets/competitions/'+id+'/compact.svg':null;
  const compactPlayerName=full=>{const m=/^(\S+)\s+(.+)$/u.exec(String(full||'').trim());return m&&!/^\p{L}\.$/u.test(m[1])?Array.from(m[1])[0]+'. '+m[2]:String(full||'').trim()};
- const marketUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./market-value-format.js'):globalThis.faMarketValue;
+ const marketUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./market-value-format.js'):globalThis.fcMarketValue;
  const fixtureUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./club-fixtures.js'):globalThis.faClubFixtures;
  const recordsUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./club-records.js'):globalThis.faClubRecords;
  const views=['overview','roster','fixtures','records','history'];

@@ -456,7 +456,7 @@ async function installBrowserPilot(win,doc){
     if(!win.fcBindCompetitionMenu)await import('./competition-tabs.js');
     if(!win.faClubFixtures)await import('./club-fixtures.js');
     if(!win.faClubRecords)await import('./club-records.js');
-    if(!win.faMarketValue)await import('./market-value-format.js');
+    if(!win.fcMarketValue)await import('./market-value-format.js');
     if(!win.faClubModel)await import('./club-model.js');
     if(!win.fcMountClubHistoryUi)await import('./competition-history.js');
     clubFirstPaint=await import('./club-first-paint.mjs');
@@ -464,7 +464,7 @@ async function installBrowserPilot(win,doc){
     await import('./players-mobile.js');
     if(!win.fcMountClubDetail)await import('./club-page.js');
     if(typeof win.fcMountClubDetail!=='function'||typeof win.fcMountClubHistoryUi!=='function'||
-       typeof clubFirstPaint.mountClubFirstPaint!=='function'||!win.faClubFixtures||!win.faClubRecords||!win.faClubModel||!win.faMarketValue||!win.fcBindCompetitionMenu)
+       typeof clubFirstPaint.mountClubFirstPaint!=='function'||!win.faClubFixtures||!win.faClubRecords||!win.faClubModel||!win.fcMarketValue||!win.fcBindCompetitionMenu)
       throw Error('Unavailable Club Detail adapter');
   }
   function mountClubDetail(root){return win.fcMountClubDetail(root,{mountFirstPaint:clubFirstPaint.mountClubFirstPaint,expectedCrests:clubCrests});}
@@ -495,20 +495,20 @@ async function installBrowserPilot(win,doc){
   }
   async function preparePlayers(){
     if(!win.faPlayersNationality)await import('./players-nationality-tooltip.js');
-    if(!win.faMarketValue)await import('./market-value-format.js');
+    if(!win.fcMarketValue)await import('./market-value-format.js');
     await import('./players-mobile.js');
     if(!win.fcMountPlayersDirectory)await import('./players-directory.js');
-    if(typeof win.fcMountPlayersDirectory!=='function'||!win.faPlayersNationality||!win.faMarketValue)
+    if(typeof win.fcMountPlayersDirectory!=='function'||!win.faPlayersNationality||!win.fcMarketValue)
       throw Error('Unavailable players directory adapter');
   }
   let playerTabs;
   async function preparePlayerDetail(){
     if(!win.faPlayersNationality)await import('./players-nationality-tooltip.js');
-    if(!win.faMarketValue)await import('./market-value-format.js');
+    if(!win.fcMarketValue)await import('./market-value-format.js');
     playerTabs=await import('./player-view-tabs.mjs');
     if(!win.fcMountPlayerDetail)await import('./player-detail.js');
     if(typeof win.fcMountPlayerDetail!=='function'||typeof playerTabs.mountPlayerViewTabs!=='function'||
-      typeof playerTabs.mountPlayerHistoryScroll!=='function'||!win.faPlayersNationality||!win.faMarketValue)
+      typeof playerTabs.mountPlayerHistoryScroll!=='function'||!win.faPlayersNationality||!win.fcMarketValue)
       throw Error('Unavailable player detail adapter');
   }
   function mountPlayerDetail(root){

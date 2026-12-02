@@ -27,7 +27,7 @@ const paintSummary=()=>{status.dataset.inspectionState=statusKey||'world';status
 const setStatus=k=>{statusKey=k;paintSummary()};
 const number=v=>v===null||v===undefined?'—':new Intl.NumberFormat(doc.documentElement.lang||'en').format(BigInt(v));
 // Accounting inspection deliberately retains exact localized values (not compact estimates).
-const money=v=>v===null||v===undefined?'—':number(v)+' '+(window.faMarketValue?.PUBLIC_CURRENCY?.symbol??'$CC');
+const money=v=>v===null||v===undefined?'—':number(v)+' '+(window.fcMarketValue?.PUBLIC_CURRENCY?.symbol??'$CC');
 // A missing category is not a recorded balance. Zero wallets contributes
 // zero to the aggregate only after club accounts and policy are observable.
 function circulatingCc(data,clubs,wallet){

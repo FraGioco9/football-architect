@@ -162,7 +162,7 @@ test('Admin preview valuation is server-derived, localized, sortable and never p
  for(const path of ['admin/players/preview/index.html','admin/players/preview/player/index.html'])assert.match(read(path),/src="\/assets\/market-value-format.js" defer/);
  assert.match(read('admin/players/preview/index.html'),/app-market-value-col">Market value/);
  assert.match(read('admin/players/preview/player/index.html'),/data-detail-market-value/);
- assert.match(list,/faMarketValue\?\.formatCompactCc\(player.market_value_cc,language\(\)\)/);
+ assert.match(list,/fcMarketValue\?\.formatCompactCc\(player.market_value_cc,language\(\)\)/);
  assert.match(list,/sort==='market_value_cc'&&\(x===null\|\|y===null\)/);
  assert.match(detail,/returnSort.*market_value_cc/);
  assert.match(backend,/marketValueBaseCc:calculatePlayerMarketValueBaseCc/);

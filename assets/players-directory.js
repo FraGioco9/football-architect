@@ -318,7 +318,7 @@
     const key=section.dataset.playersFilterSection;
     const index=['nationality','position','age','height','foot','attributes'].indexOf(key);
     const label=section.querySelector('[data-players-section-label]');
-    if(label)label.textContent=key==='value'?(globalThis.faMarketValue?.label(language())||'Market value')+(globalThis.faMarketValue?.PUBLIC_CURRENCY?' ('+globalThis.faMarketValue.PUBLIC_CURRENCY.symbol+')':''):t.sections[index];
+    if(label)label.textContent=key==='value'?(globalThis.fcMarketValue?.label(language())||'Market value')+(globalThis.fcMarketValue?.PUBLIC_CURRENCY?' ('+globalThis.fcMarketValue.PUBLIC_CURRENCY.symbol+')':''):t.sections[index];
     const count=section.querySelector('[data-players-section-count]');
     if(count){count.hidden=!counts[key];count.textContent=counts[key]?String(counts[key]):'';}
    }
@@ -422,7 +422,7 @@
    if(state.view==='overview'){
     addHeader(t.columns[2],'positions');
     addHeader(t.columns[1],'age');addHeader(t.columns[3],'height');addHeader(t.columns[4],'foot');
-    addHeader(globalThis.faMarketValue?.label(language())||'Market value','market_value_cc');
+    addHeader(globalThis.fcMarketValue?.label(language())||'Market value','market_value_cc');
     row.lastElementChild.classList.add('app-market-value-col');
     const club=document.createElement('th');club.scope='col';club.className='app-players-club-col';club.textContent=t.club;row.append(club);
    }else{
@@ -506,7 +506,7 @@
      cell(tr,Number.isSafeInteger(player.age)?String(player.age):'—');
      cell(tr,Number.isSafeInteger(player.height_cm)?String(player.height_cm)+' cm':'—');
      cell(tr,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     cell(tr,globalThis.faMarketValue?.formatCompactCc(player.market_value_cc,language())||'—').classList.add('app-market-value-col');
+     cell(tr,globalThis.fcMarketValue?.formatCompactCc(player.market_value_cc,language())||'—').classList.add('app-market-value-col');
      clubCell(tr,player);
     }else {
      cell(tr,positionsShown.join(', ')||'—');

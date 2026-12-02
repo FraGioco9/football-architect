@@ -1,6 +1,6 @@
 /* #763: integer currency display, never a browser-side valuation calculation. */
 ((root,factory)=>{
- const ui=factory();root.faMarketValue=ui;
+ const ui=factory();root.fcMarketValue=ui;
  if(typeof module!=='undefined'&&module.exports)module.exports=ui;
 })(typeof window!=='undefined'?window:globalThis,()=>{
  /** #830: presentation of public CC amounts only. No implicit scaling.
