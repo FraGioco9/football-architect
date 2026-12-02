@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="flag-icons-cx" viewBox="0 0 640 480">
-<defs><mask id="fa-flag-rounded-cx" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fa-flag-rounded-cx)">
+<defs><mask id="fc-flag-rounded-cx" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fc-flag-rounded-cx)">
   <path fill="#0021ad" d="M0 0h640v480H0z"/>
   <path fill="#1c8a42" d="M0 0h640v480z"/>
   <circle cx="320" cy="240" r="57.8" fill="#ffc639"/>
