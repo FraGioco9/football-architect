@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const translations={
 en:["Profile","Change password","Current password","New password","Change password","Sign out","Please sign in.","Password updated. Sign in again.","Action unsuccessful.","Sign in"],
 it:["Profilo","Cambia password","Password attuale","Nuova password","Cambia password","Esci","Accedi per continuare.","Password cambiata. Accedi nuovamente.","Operazione non riuscita.","Accedi"],

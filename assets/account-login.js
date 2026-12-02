@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const copy={
  en:['Sign in','Email','Password','Sign in','Signing in…','Invalid credentials or unverified account.','Sign-in unavailable.','Please try again later.'],
  it:['Accedi','Email','Password','Accedi','Accesso in corso…','Credenziali non valide o email non verificata.','Accesso non disponibile.','Riprova più tardi.'],

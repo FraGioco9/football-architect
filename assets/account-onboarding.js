@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const translations={
 en:['Create an account','Email','Password','Register','Sign in','Processing…','If registration is available, check your email for a verification link.','Account registration is not available yet.','Please retry later.'],
 it:['Crea un account','Email','Password','Registrati','Accedi','Operazione in corso…','Se la registrazione è disponibile, controlla la tua email per il link di verifica.','La registrazione non è ancora disponibile.','Riprova più tardi.'],

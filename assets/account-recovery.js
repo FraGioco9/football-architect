@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const copy={
  en:['Recover your password','Email','Send recovery email','New password','Reset password','Back to sign in','If an eligible account exists, recovery instructions will be sent.','The password has been changed. Sign in again.','This link is invalid or expired. Request a new one.','This service is not yet available.','Please try again later.','Working…'],
  it:['Recupera la password','Email','Invia email di recupero','Nuova password','Reimposta password','Torna al login','Se esiste un account idoneo, riceverai le istruzioni di recupero.','Password modificata. Accedi nuovamente.','Link non valido o scaduto. Richiedine uno nuovo.','Il servizio non è ancora disponibile.','Riprova più tardi.','Operazione in corso…'],

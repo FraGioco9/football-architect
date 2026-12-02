@@ -2,7 +2,7 @@
 ((root,factory)=>{
  const api=factory();
  if(typeof module==='object'&&module.exports)module.exports=api;
- if(root.document)root.faAccountUI=api.mount(root);
+ if(root.document)root.fcAccountUI=api.mount(root);
 })(typeof window==='undefined'?globalThis:window,()=>{
  'use strict';
  const languages=['en','de','es','fr','it'],key='football-conductor:language',legacyKey='football-architect:language';
