@@ -298,8 +298,8 @@ test('Club competition summaries are injected only into DEV/protected club HTML'
   stageProtectedDebugArtifact(repositoryRoot,protectedPath,{debugRoot});
   const publicHtml=readFileSync(join(publicPath,'clubs/_shared/index.html'),'utf8');
   const privateHtml=readFileSync(join(protectedPath,'clubs/_shared/index.html'),'utf8');
-  assert.doesNotMatch(publicHtml,/__f[ac]_dev__|data-fa-dev-club-summary/);
-  assert.match(privateHtml,/data-fa-dev-club-summary/);
+  assert.doesNotMatch(publicHtml,/__f[ac]_dev__|data-f[ac]-dev-club-summary/);
+  assert.match(privateHtml,/data-fc-dev-club-summary/);
   assert.match(privateHtml,/__fc_dev__\/debug-settings\.mjs/);
   assert.doesNotMatch(privateHtml,/__f[ac]_dev__\/standings-client/);
   for(const prefix of ['__fa_dev__','__fc_dev__'])assert.equal(existsSync(join(publicPath,prefix,'club-summary.mjs')),false);

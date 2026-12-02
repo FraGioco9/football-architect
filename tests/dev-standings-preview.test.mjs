@@ -309,14 +309,14 @@ test("DEV-ROUTES: canonical slashless pages, assets and season links load direct
       }
     }
     const index=await get("/competitions");
-    assert.ok(index.body.includes('data-fa-dev-preview'),"Competitions index loads Debug controls");
+    assert.ok(index.body.includes('data-fc-dev-preview'),"Competitions index loads Debug controls");
     assert.equal((index.body.match(/\/standings\?season=1/g)||[]).length,16);
     assert.ok(!index.body.includes("?season=4"));
     for(const id of allIds){
       const path="/competitions/"+id.toLowerCase()+"/fixtures";
       for(const season of [2,3,4]){
         const response=await get(path+"?season="+season);
-        assert.ok(response.body.includes('data-fa-dev-preview'),path+" season "+season);
+        assert.ok(response.body.includes('data-fc-dev-preview'),path+" season "+season);
         assert.ok(response.body.includes('id="app-competition-season-value">'+season+'</span>'),path+" season "+season);
       }
       assert.equal((await get(path,{method:"HEAD"})).body,"");
@@ -886,7 +886,7 @@ test("competition first paint: served DEV tabs never wait for async scroll resto
    const response=await get(`/competitions/${id}/fixtures?season=1`);
    assert.equal(response.status,200);
    const html=response.body;
-   assert.ok(html.includes('data-fa-dev-preview'),"Exercise the DEV-injected response");
+   assert.ok(html.includes('data-fc-dev-preview'),"Exercise the DEV-injected response");
    assert.ok(html.includes('class="app-competition-tabs"'),"Static navigation must be served");
    const styles=[...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map(match=>match[1]).join("\n");
    assert.doesNotMatch(styles,/[^{}]*\.app-competition-tabs[^{}]*\{[^}]*visibility\s*:\s*hidden/,"Static tabs must remain visible before dynamic scripts run: "+id);

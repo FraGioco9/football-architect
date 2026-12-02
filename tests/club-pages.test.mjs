@@ -77,9 +77,9 @@ test('CLUB-01 DEV redirects legacy URLs and serves all club views with shared De
    assert.equal((await get(base)).location,base+'/overview');
    for(const view of clubViews){
     const page=await get(base+'/'+view);assert.equal(page.status,200);
-    assert.match(page.body,/data-fa-dev-club-summary/);
+    assert.match(page.body,/data-fc-dev-club-summary/);
     assert.match(page.body,/__fc_dev__\/debug-settings\.mjs/);
-    assert.doesNotMatch(page.body,/data-fa-dev-preview|standings-client/);
+    assert.doesNotMatch(page.body,/data-f[ac]-dev-preview|standings-client/);
    }
   }
   for(const [path,target] of [

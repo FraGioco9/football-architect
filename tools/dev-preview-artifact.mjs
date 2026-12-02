@@ -25,7 +25,7 @@ export const DEBUG_SEASON_BOOTSTRAP='<script>'+DEBUG_STORAGE_MIGRATION+'document
 const MANIFEST="__fc_dev__/artifact-manifest.json";
 // Injected only into DEV responses/artifacts, before the body can paint.
 export const DEBUG_FIRST_PAINT="<style>html[data-fc-debug-pending=\"true\"] .app-world-standings{visibility:hidden}</style><script>"+DEBUG_STORAGE_MIGRATION+"(()=>{let timer;const release=()=>{delete document.documentElement.dataset.fcDebugPending;clearTimeout(timer)};window.fcDebugFirstPaintRelease=release;try{if(sessionStorage.getItem('football-conductor:debug-enabled')==='on'&&/^\\/competitions\\/(?:it|eng|es|de|fr|pt|nl|br)-[12](?:\\/(?:index\\.html)?)?$/.test(location.pathname)){document.documentElement.dataset.fcDebugPending=\"true\";timer=setTimeout(release,10000)}}catch{release()}})();</script>";
-export const CLUB_SUMMARY_INJECTION=DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script><script type="module" data-fa-dev-club-summary src="/__fc_dev__/stats-client.mjs"></script>';
+export const CLUB_SUMMARY_INJECTION=DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script><script type="module" data-fc-dev-club-summary src="/__fc_dev__/stats-client.mjs"></script>';
 const INJECTION=DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script><script type="module" src="/__fc_dev__/stats-client.mjs"></script>';
 const DEBUG_ASSETS=Object.freeze([
  ["__fc_dev__/debug-settings.mjs","tools/dev-debug-settings.mjs"],
