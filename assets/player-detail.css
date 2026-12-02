@@ -731,3 +731,17 @@ html:not([data-player-detail-view="contract"]) .app-player-detail-contract{displ
 .app-player-contract-agent-link{color:inherit;text-decoration:none}
 .app-player-contract-agent-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
 .app-player-contract-agent-link:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+
+/* S0-32: remove the unused table header and body after a confirmed empty stats read. */
+.app-player-detail-stats[data-player-stats-empty="true"] .app-player-stats-table-wrap{display:none}
+/* S0-33: confirmed empty career uses the existing standalone status, not a table row. */
+.app-player-detail-matches[data-player-matches-empty="true"] :is(.app-player-matches-toolbar,.app-player-matches-scroll){display:none}
+.app-player-detail-matches[data-player-matches-empty="true"] .app-player-matches-footer{justify-content:center;min-height:0;margin:0;padding:0}
+/* S0-34: no signed contracts in the verified ledger; omit the unused table. */
+.app-player-detail-history[data-player-history-empty="true"] .app-player-history-scroll{display:none}
+/* S0-32/33/34: a single shared geometry for settled empty messages, independent of the hidden table or footer. */
+.app-player-detail-stats[data-player-stats-empty="true"] .app-player-stats-note,
+.app-player-detail-matches[data-player-matches-empty="true"] .app-player-matches-note,
+.app-player-detail-history[data-player-history-empty="true"] .app-player-history-note{
+ box-sizing:border-box;width:100%;min-height:0;margin:0;padding:16px 12px;text-align:center;font-size:13px;line-height:1.5
+}

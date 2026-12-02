@@ -918,3 +918,17 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
 .app-players-table .club-roster-agent-link{color:inherit;font:inherit;text-decoration:none;white-space:nowrap}
 .app-players-table .club-roster-agent-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
 .app-players-table .club-roster-agent-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+
+/* S0-23: confirmed inaugural entrants retain a full-width identity row. */
+.club-competition-list .club-competition-entry[data-club-inaugural-entry="true"]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;row-gap:0}
+.club-competition-list .club-competition-entry[data-club-inaugural-entry="true"] .club-competition-identity{grid-column:1;grid-row:1}
+
+/* S0-24: preserve Roster navigation and count above the compact Stats notice. */
+.club-roster-preseason{text-align:center;padding:16px 0}
+
+/* S0-25: keep picker nodes mounted for stable bindings, but hide empty preseason controls and list. */
+.club-fixtures :is(.club-fixtures-controls,.club-fixtures-list)[hidden]{display:none!important}
+.club-fixtures-notice{text-align:center;padding:16px 0}
+
+/* S0-27/S0-28: one notice replaces empty inaugural record grids in both scopes. */
+.club-records-preseason{text-align:center;padding:16px 0}
