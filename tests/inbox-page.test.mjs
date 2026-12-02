@@ -148,6 +148,12 @@ test('Inbox navigation and session invalidation use the canonical FC document na
  assert.ok(settings.includes('window.fcInboxNavigation?.invalidate()'));
  assert.ok(settings.includes('window.fcInboxNavigation?.accept(value)'));
  assert.ok(page.includes('win.fcInboxNavigation?.accept(value)'));
+ for(const name of ['admin-contracts','admin-inspection','admin-licenses','admin-players-preview','admin-players','admin-settings']){
+  const source=read('assets/'+name+'.js');
+  assert.ok(source.includes('fcInboxNavigation?.accept('),name);
+  assert.ok(source.includes('fcInboxNavigation?.clear()'),name);
+  assert.doesNotMatch(source,/faInboxNavigation/,name);
+ }
  for(const source of [nav,page,login,settings])assert.doesNotMatch(source,/faInboxNavigation|fa:inbox-(?:count|session-invalidated)/);
 });
 

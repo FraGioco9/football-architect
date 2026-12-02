@@ -460,12 +460,12 @@
     if(perms==null){
      const response=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
      if(!response.ok){
-      if(current===ticket&&response.status===401){permissionCache?.write([]);rememberAnonymous(true);win.faInboxNavigation?.clear();}
+      if(current===ticket&&response.status===401){permissionCache?.write([]);rememberAnonymous(true);win.fcInboxNavigation?.clear();}
       throw Error('permissions');
      }
      const data=await response.json();
      if(current!==ticket)return;
-     win.faInboxNavigation?.accept(data);
+     win.fcInboxNavigation?.accept(data);
      if(Array.isArray(data?.permissions))rememberAnonymous(false);
      perms=Array.isArray(data?.permissions)?data.permissions:[];
      permissionCache?.write(perms);

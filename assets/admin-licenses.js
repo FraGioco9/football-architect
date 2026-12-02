@@ -215,8 +215,8 @@
     credentials:'same-origin',headers:body?{'Content-Type':'application/json','X-CSRF-Token':body.csrf}:undefined,
     body:body?JSON.stringify(body.payload):undefined});
    let result;try{result=await response.json()}catch{throw Error('http_'+response.status)}
-   if(!response.ok){if(response.status===401)win.faInboxNavigation?.clear();throw Error(result?.error?.code||'http_'+response.status)}
-   win.faInboxNavigation?.accept(result);return result;
+   if(!response.ok){if(response.status===401)win.fcInboxNavigation?.clear();throw Error(result?.error?.code||'http_'+response.status)}
+   win.fcInboxNavigation?.accept(result);return result;
   }
   async function load(){
    const ticket=++loadCounter;

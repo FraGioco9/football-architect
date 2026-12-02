@@ -14,7 +14,7 @@ async function available(){
  })();
  return checked;
 }
-window.faLocalDevInbox={
+window.fcLocalDevInbox={
  async show(anchor){
   if(!anchor||!await available()||anchor.parentElement?.querySelector('[data-local-dev-inbox]'))return;
   const link=document.createElement('a');

@@ -180,8 +180,8 @@
    const accept=permissions=>{const ok=['admin.access','admin.world.read'].every(k=>permissions.includes(k));writer=ok&&permissions.includes('admin.world.write');form.hidden=!writer;paint(ok);if(ok)void load()};
    const cached=permissionCache?.read();if(cached!==undefined&&cached!==null){accept(cached);return}
    try{const res=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
-    if(!res.ok){if(res.status===401){permissionCache?.write([]);win.faInboxNavigation?.clear()}throw Error('permission_denied')}
-    const data=await res.json();if(ticket!==epoch)return;win.faInboxNavigation?.accept(data);const perms=Array.isArray(data.permissions)?data.permissions:[];permissionCache?.write(perms);accept(perms)
+    if(!res.ok){if(res.status===401){permissionCache?.write([]);win.fcInboxNavigation?.clear()}throw Error('permission_denied')}
+    const data=await res.json();if(ticket!==epoch)return;win.fcInboxNavigation?.accept(data);const perms=Array.isArray(data.permissions)?data.permissions:[];permissionCache?.write(perms);accept(perms)
    }catch{if(ticket===epoch)paint(false)}
   }
   el('[data-contracts-prev]').addEventListener('click',()=>{if(allowed&&record&&page>1){page--;void load()}});
