@@ -175,6 +175,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   fr:['Transferts','Compte','Connexion','Club','Effectif','Tactique','Entraînement','Académie','Finances','Boîte de réception','Portefeuille personnel','Indisponible','Fermer le menu'],
   it:['Trasferimenti','Account','Accedi','Club','Rosa','Tattiche','Allenamento','Academy','Finanze','Posta in arrivo','Portafoglio personale','Non disponibile','Chiudi menu']
  };
+ const compactClubName=matchMedia('(max-width:480px)');
  const phone=matchMedia('(max-width:720px)'),workspace=doc.querySelector('.fc-shell-workspace');
  const close=doc.createElement('button');
  close.type='button';close.className='shell-close';close.textContent='×';
@@ -206,6 +207,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  }
  menu.onclick=()=>drawer(true);close.onclick=backdrop.onclick=()=>drawer(false);
  phone.addEventListener('change',()=>{drawer(false);paint()});
+ compactClubName.addEventListener('change',paint);
  window.addEventListener('pageshow',event=>{if(event.persisted){drawer(false,false);paint()}});
  window.addEventListener('popstate',paint);
  window.addEventListener('fa:club-route-change',paint);
@@ -267,7 +269,12 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   }
   if(context&&shellChanged){
    context.replaceChildren();
-   if(v?.club){const name=doc.createElement('strong');name.textContent=v.club.name;const link=doc.createElement('a');link.href=v.club.path+'/overview';if(v.club.crest){const crest=new Image(28,28);crest.src=v.club.crest;crest.alt='';link.append(crest)}else{const fallback=doc.createElement('span');fallback.className='shell-club-crest-fallback';fallback.setAttribute('aria-hidden','true');link.append(fallback)}link.append(name);context.append(link);}
+   if(v?.club){const name=doc.createElement('strong');name.textContent=v.club.name;const link=doc.createElement('a');link.href=v.club.path+'/overview';link.setAttribute('aria-label',v.club.name);if(v.club.crest){const crest=new Image(28,28);crest.src=v.club.crest;crest.alt='';link.append(crest)}else{const fallback=doc.createElement('span');fallback.className='shell-club-crest-fallback';fallback.setAttribute('aria-hidden','true');link.append(fallback)}link.append(name);context.append(link);}
+  }
+  if(context&&v?.club){
+   const name=context.querySelector('a strong');
+   const label=compactClubName.matches?(v.club.compactName||v.club.name):v.club.name;
+   if(name&&name.textContent!==label)name.textContent=label;
   }
   if(clubMenu&&shellChanged){
    const world=sidebar.querySelector('[aria-labelledby="app-nav-world-title"]');if(world&&world.nextElementSibling!==clubMenu)world.after(clubMenu);
