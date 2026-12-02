@@ -74,7 +74,7 @@ try{
   await page.goto('http://app.localhost:2000/account/recover/?lang=en');
   await page.locator('[name=email]').fill('synthetic@example.invalid');
   await page.locator('#request-button').click();await page.waitForFunction(()=>document.getElementById('request-button').disabled);
-  await page.evaluate(()=>window.faAccountUI.choose('it'));
+  await page.evaluate(()=>window.fcAccountUI.choose('it'));
   await resetHandshake.ready;await release();
   await page.waitForFunction(()=>!document.getElementById('request-button').disabled);
   assert.equal(await page.locator('#request-button').textContent(),'Invia email di recupero');checks++;

@@ -5,6 +5,7 @@ const rules=[
  ['legacy-brand','football[ _-]?architect|architect credits',true],
  ['currency-review','architect credits|\\$ARC|X-FA-ARC|arc-denomination',true],
  ['browser-storage','football-architect:|fa:(admin|player|shell-clock|dev):|fa-nav01-expanded|fa:roster-contracts:v[0-9]+',false],
+ ['account-ui-global-review','(^|[^[:alnum:]_])(fa|fc)AccountUI([^[:alnum:]_]|$)',false],
  ['frontend-namespace','(^|[^[:alnum:]_])fa[-_:][[:alnum:]_-]+|(^|[^[:alnum:]_])fa[A-Z][[:alnum:]_]*|data-fa-|--fa-',false],
  ['admin-document-contract-review','(fa|fc):admin-access|(^|[^[:alnum:]_])(fa|fc)Admin(Access|Dropdowns|PermissionsCache|GeneratorOptions)',false],
  ['inbox-namespace-review','(fa|fc):inbox[-:]|(^|[^[:alnum:]_])(fa|fc)InboxNavigation',false],

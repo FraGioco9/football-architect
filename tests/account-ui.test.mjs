@@ -84,3 +84,28 @@ test('account language migration prefers valid canonical values and never remove
  values.delete(key);values.set(old,'de');assert.equal(readSavedLanguage({...storage,setItem(){throw Error('denied')}}),'de');assert.equal(values.get(old),'de');
  assert.equal(readSavedLanguage({getItem(){throw Error('denied')}}),null);
 });
+
+test('Account browser global and its direct consumers use the canonical FC namespace',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {runInNewContext}=await import('node:vm');
+ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const source=await read('assets/account-ui.js');
+ const listeners=[];
+ const window={document:{readyState:'loading',documentElement:{dataset:{}},addEventListener:(name)=>listeners.push(name)},location:{href:'https://app.example.com/account/login?lang=it',replace(){assert.fail('unexpected redirect')}},localStorage:{getItem:()=>null},addEventListener:(name)=>listeners.push(name)};
+ runInNewContext(source,{window,URL});
+ assert.equal(window.fcAccountUI.language,'it');
+ assert.equal(window.fcAccountUI.redirecting,false);
+ assert.equal(window.document.documentElement.lang,'it');
+ assert.equal(Object.hasOwn(window,'faAccountUI'),false);
+ assert.deepEqual(listeners,['DOMContentLoaded','storage']);
+ for(const path of ['account-login.js','account-onboarding.js','account-recovery.js','account-settings.js','account-verification.js','sidebar-first-paint.js']){
+  const consumer=await read('assets/'+path);
+  assert.match(consumer,/window\.fcAccountUI\b/,path);
+  assert.doesNotMatch(consumer,/\bfaAccountUI\b/,path);
+ }
+ for(const route of ['account','account/login','account/recover','account/register','account/verify-email']){
+  const html=await read(route+'/index.html');
+  assert.match(html,/window\.fcAccountUI\?\.language/,route);
+  assert.doesNotMatch(html,/\bfaAccountUI\b/,route);
+ }
+});

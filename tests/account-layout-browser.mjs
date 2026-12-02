@@ -78,7 +78,7 @@ try{
    });
    const before=await typography();
    for(const style of before.styles)assert.equal(style.family,before.root,route+' '+language+' '+style.selector+' font');
-   await page.evaluate(()=>window.faAccountUI.choose(document.documentElement.lang==='it'?'en':'it'));
+   await page.evaluate(()=>window.fcAccountUI.choose(document.documentElement.lang==='it'?'en':'it'));
    assert.deepEqual(await typography(),before,route+' keeps identical typography after locale activation');
    assert.equal(await page.locator('html').getAttribute('lang'),language==='it'?'en':'it');
    assert.equal(new URL(page.url()).searchParams.has('next'),false);
