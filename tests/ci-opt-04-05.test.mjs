@@ -831,11 +831,14 @@ test('Admin reuse passes only independently validated trusted plan outputs',()=>
  assert.ok(source.indexOf('id: active')<source.indexOf('id: reuse'));
 });
 
-test('ME-01 #890 scope is exact reviewed content and only the independent integrated goal test is deferred',async()=>{
+test('ME-01 #914 scope is exact reviewed content and only the independent integrated goal test is deferred',async()=>{
  const {approvedNumber,approvedRef,approvedChanges,decideLocomotion,parseRawDiff}=await import('../tools/ci-engine-locomotion-scope.cjs');
+ assert.equal(approvedNumber,914);assert.equal(approvedRef,'feat/893-shared-carry-movement-intent');assert.equal(approvedChanges.length,22);
  const input={prNumber:approvedNumber,headRef:approvedRef,changes:approvedChanges,base:'b'.repeat(40),head:'a'.repeat(40),ancestor:true};
  assert.equal(decideLocomotion(input),'locomotion');
  assert.equal(decideLocomotion({...input,prNumber:891}),'full');
+ assert.equal(decideLocomotion({...input,prNumber:890,headRef:'feat/886-shared-player-locomotion'}),'full');
+ assert.equal(decideLocomotion({...input,changes:input.changes.map((c,i)=>i===0?[c[0],c[1],'e'.repeat(40),c[3]]:c)}),'full');
  assert.equal(decideLocomotion({...input,headRef:'other'}),'full');
  assert.equal(decideLocomotion({...input,ancestor:false}),'full');
  assert.equal(decideLocomotion({...input,head:input.base}),'full');
@@ -864,15 +867,18 @@ test('ME-01 #890 scope is exact reviewed content and only the independent integr
 test('ME-01 exact-head gate rejects unapproved or incomplete locomotion evidence',async()=>{
  const {engineEvidence}=await import('../tools/ci-full-evidence.cjs');
  const base='b'.repeat(40);
- const exact=run({pull_requests:[{number:890,head:{sha},base:{sha:base}}]});
+ const exact=run({pull_requests:[{number:914,head:{sha},base:{sha:base}}]});
  const steps=['Verify exact PR HEAD','Install pinned physics candidate','Derive engine scope from trusted base',
  'Focused core and route security tests','Locomotion core tests (integrated goal deferred #900)',
  'Existing routing/preview regressions','Browser viewport fit (Chrome, Advanced settings open and closed)',
  'Five Action LABs clean-stack Chrome interaction','Measured local CPU / memory sample'].map(name=>({name,conclusion:name==='Focused core and route security tests'?'skipped':'success'}));
  const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs'}},paginate:async method=>method==='runs'?[exact]:[{name:'match-engine',conclusion:'success',steps}]};
- const check=engineScope=>engineEvidence({github,owner:'owner',repo:'repo',sha,prNumber:890,baseSha:base,engineScope});
+ const check=engineScope=>engineEvidence({github,owner:'owner',repo:'repo',sha,prNumber:914,baseSha:base,engineScope});
  assert.equal((await check('full')).state,'MISSING');
  const accepted=await check('locomotion');
+ const prior={...exact,pull_requests:[{number:890,head:{sha},base:{sha:base}}]};
+ const priorGithub={...github,paginate:async method=>method==='runs'?[prior]:[{name:'match-engine',conclusion:'success',steps}]};
+ assert.equal((await engineEvidence({github:priorGithub,owner:'owner',repo:'repo',sha,prNumber:890,baseSha:base,engineScope:'locomotion'})).state,'MISSING');
  assert.equal(accepted.state,'PASS');
  assert.equal(accepted.engineScope,'locomotion');
  assert.equal(accepted.integrationGoal,'DEFERRED #900');

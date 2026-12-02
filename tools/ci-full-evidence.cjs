@@ -318,7 +318,7 @@ async function engineEvidence({github,owner,repo,sha,prNumber,baseSha,engineScop
  const executed=job?.conclusion==='success'&&engineSteps.every(name=>step(name)==='success')&&
   (step(scopedStep)===undefined||step(scopedStep)==='skipped');
  if(executed)return {workflow,run:run.id,state:'PASS'};
- const scoped=engineScope==='locomotion'&&prNumber===890&&job?.conclusion==='success'&&
+ const scoped=engineScope==='locomotion'&&prNumber===914&&job?.conclusion==='success'&&
   step('Derive engine scope from trusted base')==='success'&&
   step('Focused core and route security tests')==='skipped'&&step(scopedStep)==='success'&&
   engineSteps.filter(name=>name!=='Focused core and route security tests').every(name=>step(name)==='success');
