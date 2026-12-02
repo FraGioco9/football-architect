@@ -543,6 +543,7 @@ test('ME-01 all relative browser module dependencies resolve through the DEV-onl
   assert.ok(seen.has('defensive-intervention-selection.mjs'),'real transitive defense import must be exercised');
   assert.ok(seen.has('match-directions.mjs'),'real transitive direction import must be exercised');
   assert.ok(seen.has('native-open-carry-cycle.mjs'),'real transitive carry cycle import must be exercised');
+  assert.ok(seen.has('native-sole-brake-policy.mjs'),'shared Brake policy must use the private DEV module route');
   assert.ok(seen.has('running-capacity.mjs'),'shared running capacity import must be exercised');
   assert.equal(isAllowlistedPublicPath('match-engine/src/running-capacity.mjs'),false);
   assert.equal(isAllowlistedPublicPath('__fc_match_engine__/running-capacity.mjs'),false);
