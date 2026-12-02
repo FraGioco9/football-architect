@@ -35,13 +35,13 @@ test('authoritative Standings rebinds links when loading ends after published li
  const fixtures=read('assets/competition-fixtures.js');
  assert.match(page,/attributeFilter:\['data-fa-standings-loading'\]/,
   'Standings observes the exact global loading state');
- assert.match(page,/if\(typeof MutationObserver==='function'\)new MutationObserver/,
+ assert.match(page,/if\(typeof MutationObserver==='function'\)observe\(MutationObserver,/,
   'browser-only loading observer cannot block Node/fallback renderers');
  assert.match(page,/faStandingsLoading!=='true'&&[\s\S]*?provenance\?\.kind==='authoritative'\)[\s\S]*?refresh\(\)/,
   'only settled authoritative standings can rebind native match anchors');
- assert.match(page,/addEventListener\('fa:published-match-links-change',refresh\)/,
+ assert.match(page,/on\(window,'fa:published-match-links-change',refresh\)/,
   'a settled published collection can also rebind result links');
- assert.match(fixtures,/if\(seq===fetchSequence&&pendingKey===key\)\{[\s\S]*?pendingKey=null;[\s\S]*?render\(\);syncKnockoutLinks\(\);[\s\S]*?notifyPublishedMatchLinks\(\)/,
+ assert.match(fixtures,/if\(active\(\)&&seq===fetchSequence&&pendingKey===key\)\{[\s\S]*?pendingKey=null;[\s\S]*?render\(\);syncKnockoutLinks\(\);[\s\S]*?notifyPublishedMatchLinks\(\)/,
   'only the current published request clears the pending key and rebinds Standings links');
 });
 
@@ -144,7 +144,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
   faCompetitionContext:initial,faAppRenderLanguage(){},
   faCompetitionRulesView:{awardIds:()=>['champion','player']},
   faCompetitionRenderDOM:{sync(current,next){current.replaceChildren(...next.children)}},
-  addEventListener:(type,handler)=>{listeners[type]=handler}
+  addEventListener:(type,handler)=>{listeners[type]=handler},removeEventListener(type,handler){if(listeners[type]===handler)delete listeners[type]}
  };
  runInNewContext(read('assets/competition-awards.js'),{window,document});
  const chips=()=>{
@@ -176,6 +176,11 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  changed({...initial,selectedSeason:2,revision:4,seasonData:null});
  assert.equal(panel.dataset.faContentState,'unknown','refresh without a source resets certainty');
  assert.deepEqual(chips(),['PENDING','PENDING']);
+ const dispose=window.faMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
+ dispose();dispose();assert.equal(listeners['fa:competition-context-change'],undefined);
+ const next=window.faMountCompetitionAwards(panel);assert.notEqual(next,dispose);
+ stale({detail:{...initial,revision:99}});assert.equal(panel.dataset.faContentRevision,'1');
+ next();
 });
 
 
@@ -205,7 +210,7 @@ test('QA-05 History shell stays painted when global bootstrap drops before its o
 test('QA-05 History providers publish completion only after content and DEV cleanup preserves the nested skeleton',()=>{
  const publicSource=read('assets/competition-page.js');
  const dev=read('tools/dev-standings-preview-client.mjs');
- assert.match(publicSource,/const applySeasonReadState=state=>\{publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
+ assert.match(publicSource,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
  assert.doesNotMatch(publicSource,/const applySeasonReadState=state=>\{[^}]*faHistorySetReady/,'public season loader cannot release or reset History independent loading');
  assert.doesNotMatch(publicSource,/faHistorySetReady\?\.\(state!=='loading'\)/,'History readiness belongs to its own historical data request');
  assert.match(dev,/panel\.append\(root\);window\.faSyncHistoryRecords\?\.\(\);window\.faAppRenderLanguage\?\.\(\);\s*window\.faHistorySetReady\?\.\(true\)/);
@@ -276,7 +281,7 @@ test('STANDINGS-FORM-TOOLTIP: published hover exit animates, re-hover cancels, m
    getElementById:id=>id==='competition-panel-standings'?host:
     id==='app-standings-compact-list'?list:null
   };
-  const bind=runInNewContext(bindSource,{document,window});
+  const bind=runInNewContext(bindSource,{document,window,on:(target,type,fn,options)=>target?.addEventListener(type,fn,options),cleanup:()=>{}});
   const tips=bind();
   tips.sync(new Map([['verified',{
    fixture:{homeGoals:2,awayGoals:1,round:4,kickoff:null},
@@ -412,4 +417,19 @@ test('Season 1 -> 0 DEV source change reconciles live standings even without a n
   'DEV Season 0 source transition always flushes stale roster nodes');
  assert.match(page,/const expectedRows=mode==='debug-preview'\?division\.clubs\.length:1;/,
   'only a real DEV season with explicit preview may keep the 16-club provisional list');
+});
+
+test('NAV-PERSIST-01 loading scope retires tokens, readiness and observers before remount',()=>{
+ let activePanel={dataset:{},setAttribute(){}};const observers=[];
+ const dataset={};const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?activePanel:null,querySelector:()=>null};
+ const window={document,MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}};
+ runInNewContext(read('assets/standings-loading.js'),{window});
+ const dispose=window.faMountStandingsLoading(),old=window.faStandingsLoading,oldReady=window.faHistorySetReady,finish=old.beginView('history');
+ old.set('api',true);dispose();dispose();assert.equal(window.faStandingsLoading,undefined);assert.equal(window.faHistorySetReady,undefined);
+ assert.ok(observers.every(o=>o.disconnected));assert.equal(dataset.faStandingsLoading,undefined);
+ activePanel={dataset:{},setAttribute(){}};const next=window.faMountStandingsLoading(),current=window.faStandingsLoading;
+ current.set('bootstrap',false);current.set('api',true);const before=JSON.stringify(dataset);
+ finish();old.set('api',false);oldReady(true);observers[0].fn();
+ assert.equal(JSON.stringify(dataset),before);assert.equal(activePanel.dataset.faHistoryContentReady,undefined);assert.equal(dataset.faStandingsLoading,'true');
+ next();assert.equal(dataset.faStandingsLoading,undefined);
 });

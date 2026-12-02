@@ -1,6 +1,7 @@
 import {parseProfileLocation,parseRegistrationProfile} from './player-profile.ts';
 import {ApiError} from './errors.ts';
 import {abortUnless} from './atomic-guard.ts';
+import {prepareAccountRoleDeletion} from './club-role-account-deletion.ts';
 import type {Database} from './database.ts';
 import {validatePasswordShape} from './password-policy.ts';
 import {verifyPassword,hashPassword} from './passwords.ts';
@@ -56,12 +57,15 @@ export async function deletePlayerAccount(db:Database,session:Identity,body:unkn
  // Deny deletion of the last linked administrator until a safe transfer is provisioned.
  const linked=await db.prepare("SELECT legacy_admin_account_id FROM player_admin_operator_links WHERE player_account_id=?").bind(session.actor.id).first<{legacy_admin_account_id:string}>();
  if(linked)throw new ApiError(409,'admin_transfer_required');
+ const rolePlan=await prepareAccountRoleDeletion(db,session.actor.id,now);
  const changes=await db.batch([
   abortUnless(db,"SELECT 1 FROM player_accounts a JOIN player_sessions s ON s.account_id=a.id WHERE a.id=? AND a.password_verifier=? AND a.status='active' AND a.email_verified_at IS NOT NULL AND s.token_digest=? AND s.credential_version=a.credential_version AND s.created_at>0 AND s.created_at<=? AND s.last_seen_at>=s.created_at AND s.last_seen_at<=? AND s.last_seen_at>? AND s.expires_at>? AND s.expires_at<=s.created_at+2592000 AND NOT EXISTS(SELECT 1 FROM player_admin_operator_links WHERE player_account_id=a.id)",[session.actor.id,account.password_verifier,session.digest,now,now,now-604800,now]),
+  ...rolePlan.guards,...rolePlan.effects,
   db.prepare("DELETE FROM player_accounts WHERE id=? AND password_verifier=? AND status='active' RETURNING 1 AS deleted").bind(session.actor.id,account.password_verifier)
  ]);
  // D1 changes can include trigger and FK cascade writes. Count only the deleted account.
- if(changes[1].results.length!==1||changes[1].results[0]?.deleted!==1)throw new ApiError(409,'account_changed');
+ const deleted=changes[changes.length-1];
+ if(deleted.results.length!==1||deleted.results[0]?.deleted!==1)throw new ApiError(409,'account_changed');
  return {deleted:true};
 }
 

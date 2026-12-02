@@ -8,13 +8,16 @@ const columns='id,sender_kind,sender_ref,kind,category,template_key,payload_json
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Templates are explicitly registered; unknown future content fails closed.
 const licenseTemplates=new Set(['license.assigned','license.revoked']);
+const coachEventTemplates={"inactive":"coach.inactive","reactivated":"coach.reactivated","renewal_disabled":"coach.renewal_disabled","renewed":"coach.renewed","contract_expired":"coach.contract_expired","resigned":"coach.resigned","dismissed":"coach.dismissed","accepted":"coach.appointment_accepted","replaced":"coach.replaced"} as const;
+const coachTerminalTemplates=new Set(['coach.invitation_cancelled','coach.invitation_expired','coach.invitation_declined',...Object.values(coachEventTemplates)]);
 function project(row:Row){
- const payload=JSON.parse(row.payload_json) as {clubKey?:unknown};
- if(row.sender_kind!=='system'||row.sender_ref!==null||row.kind!=='information'||row.category!=='club_license'||
- !licenseTemplates.has(row.template_key)||Object.keys(payload).length!==1||typeof payload.clubKey!=='string'||
- !/^[A-Z]{2,3}-[1-9][0-9]?$/.test(payload.clubKey))throw new ApiError(503,'inbox_unavailable');
+ const payload=JSON.parse(row.payload_json) as {clubKey?:unknown;invitationId?:unknown};
+ const offer=row.category==='club_coach'&&row.template_key==='coach.invited'&&row.kind==='request';
+ const info=row.kind==='information'&&((row.category==='club_license'&&licenseTemplates.has(row.template_key))||(row.category==='club_coach'&&coachTerminalTemplates.has(row.template_key)));
+ if(row.sender_kind!=='system'||row.sender_ref!==null||(!offer&&!info)||Object.keys(payload).length!==(offer?2:1)||typeof payload.clubKey!=='string'||
+ !/^[A-Z]{2,3}-[1-9][0-9]?$/.test(payload.clubKey)||offer&&(typeof payload.invitationId!=='string'||!uuid.test(payload.invitationId)))throw new ApiError(503,'inbox_unavailable');
  return {id:row.id,sender:{kind:'system'},kind:row.kind,category:row.category,templateKey:row.template_key,
-  payload:{clubKey:payload.clubKey},createdAt:row.created_at,readAt:row.read_at};
+  payload:offer?{clubKey:payload.clubKey,invitationId:payload.invitationId}:{clubKey:payload.clubKey},createdAt:row.created_at,readAt:row.read_at};
 }
 export function inboxRoute(path:string){
  if(path==='/api/player/inbox')return {method:'GET',id:null,write:false};
@@ -97,4 +100,58 @@ export function licenseInboxStatements(db:Database,event:{id:string;clubKey:stri
   (x.template==='license.assigned'?"e.account_id=a.id":"e.previous_account_id=a.id")+
   ") ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING")
   .bind(crypto.randomUUID(),x.template,JSON.stringify({clubKey:event.clubKey}),event.id,event.id+':'+x.template,event.now,x.id,event.id,event.clubKey));
+}
+
+/** #855 license-driven cancellation/expiry messages. Source is the immutable
+ * invitation event; callers must append these in the same mutation batch. */
+export function coachInvitationCancelledInboxStatements(db:Database,event:{id:string;invitationId:string;clubKey:string;now:number;status:'cancelled'|'expired';recipients:string[]}):Statement[]{
+ const template=event.status==='cancelled'?'coach.invitation_cancelled':'coach.invitation_expired';
+ return [...new Set(event.recipients)].map(recipient=>db.prepare(
+  "INSERT INTO inbox_messages(id,recipient_account_id,sender_kind,sender_ref,kind,category,template_key,payload_json,source_type,source_id,dedupe_key,created_at) "+
+  "SELECT ?,a.id,'system',NULL,'information','club_coach',?,?,'club_coach_event',?,?,? FROM player_accounts a "+
+  "JOIN club_coach_invitations i ON i.id=? AND (i.inviter_id=a.id OR i.candidate_id=a.id) "+
+  "JOIN club_coach_events e ON e.invitation_id=i.id AND e.id=? AND e.kind=? AND e.club_key=? "+
+  "WHERE a.id=? AND a.status='active' AND a.email_verified_at IS NOT NULL AND i.status=e.kind "+
+  "ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING")
+  .bind(crypto.randomUUID(),template,JSON.stringify({clubKey:event.clubKey}),event.id,event.id+':'+template,event.now,event.invitationId,event.id,event.status,event.clubKey,recipient));
+}
+
+/** Source-bound private notices. Resolve the current President and contractual
+ * Coach in the transaction, not from caller-provided recipient IDs. */
+export function coachContractInboxStatements(db:Database,contractId:string,clubKey:string,events:readonly {id:string;kind:string;occurredAt:number}[],now:number):Statement[]{
+ return events.map(event=>{
+  const template=coachEventTemplates[event.kind as keyof typeof coachEventTemplates];
+  if(!template||!Number.isSafeInteger(now)||now<event.occurredAt)throw new ApiError(503,'coach_lifecycle_unavailable');
+  // SQLite randomblob UUID is only a delivery ID, not an authority secret.
+  // Generate recipient UUIDs independently in SQL for the bounded two rows.
+  return db.prepare(`INSERT INTO inbox_messages
+  (id,recipient_account_id,sender_kind,sender_ref,kind,category,template_key,payload_json,source_type,source_id,dedupe_key,created_at)
+  SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-8'||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6))),
+   a.id,'system',NULL,'information','club_coach',?,?,'club_coach_event',?,?,?
+  FROM club_coach_events e JOIN club_coach_contracts c ON c.id=e.contract_id
+  LEFT JOIN club_license_state l ON l.club_key=c.club_key
+  JOIN player_accounts a ON (a.id=c.coach_id OR a.id=l.account_id)
+  WHERE e.id=? AND e.kind=? AND e.contract_id=? AND e.club_key=? AND e.occurred_at=?
+   AND a.status='active' AND a.email_verified_at IS NOT NULL
+   ${['resigned','dismissed','replaced'].includes(event.kind)?"AND c.closed_at=e.occurred_at AND c.close_reason=e.kind AND EXISTS(SELECT 1 FROM club_coach_verified_terminations v WHERE v.event_id=e.id AND v.contract_id=c.id)":''}
+   ${event.kind==='accepted'?"AND c.closed_at IS NULL AND c.version=1 AND c.signed_at=e.occurred_at AND EXISTS(SELECT 1 FROM club_coach_invitations i WHERE i.id=e.invitation_id AND i.id=c.invitation_id AND i.kind IN ('appointment','replacement','renewal') AND i.status='accepted' AND i.resolved_at=e.occurred_at AND i.candidate_id=e.actor_id AND i.candidate_id=c.coach_id AND i.inviter_id=l.account_id AND i.license_version=l.version AND i.club_key=c.club_key AND i.generation=c.generation)":''}
+  ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING`)
+  .bind(template,JSON.stringify({clubKey}),event.id,event.id+':'+template,now,event.id,event.kind,contractId,clubKey,event.occurredAt);
+ });
+}
+
+/** Invite/decline messages derive their recipient from the immutable offer and
+ * its matching event, never from an HTTP recipient field. */
+export function coachInvitationNoticeStatements(db:Database,event:{id:string;invitationId:string;clubKey:string;now:number;kind:'invited'|'declined'}):Statement[]{
+ const invited=event.kind==='invited',template=invited?'coach.invited':'coach.invitation_declined';
+ const payload=invited?{clubKey:event.clubKey,invitationId:event.invitationId}:{clubKey:event.clubKey};
+ return [db.prepare(`INSERT INTO inbox_messages
+ (id,recipient_account_id,sender_kind,sender_ref,kind,category,template_key,payload_json,source_type,source_id,dedupe_key,created_at)
+ SELECT ?,a.id,'system',NULL,?,'club_coach',?,?,'club_coach_event',?,?,?
+ FROM club_coach_invitations i JOIN club_coach_events e ON e.invitation_id=i.id
+ JOIN player_accounts a ON a.id=${invited?'i.candidate_id':'i.inviter_id'}
+ WHERE i.id=? AND e.id=? AND e.kind=? AND e.club_key=? AND e.occurred_at=?
+ AND i.status=? AND a.status='active' AND a.email_verified_at IS NOT NULL
+ ON CONFLICT(recipient_account_id,dedupe_key) DO NOTHING`)
+ .bind(crypto.randomUUID(),invited?'request':'information',template,JSON.stringify(payload),event.id,event.id+':'+template,event.now,event.invitationId,event.id,event.kind,event.clubKey,event.now,invited?'pending':'declined')];
 }

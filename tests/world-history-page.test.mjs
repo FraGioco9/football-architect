@@ -262,7 +262,7 @@ test('#581: seasons default newest open; each header independently toggles and s
  const archive=element('div'),status=element('p');
  const expandedSeasons=new Map();
  const env={
-  locale:()=>({season:'Season',competition:'Competition'}),loading:false,error:false,payload:{
+  active:()=>true,locale:()=>({season:'Season',competition:'Competition'}),loading:false,error:false,payload:{
    seasons:entries,world:{seasonNumber:4}
   },debugActive:()=>false,status,archive,expandedSeasons,
   seasons:{value:''},countries:{value:''},comps:{value:''},

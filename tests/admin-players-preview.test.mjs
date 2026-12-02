@@ -30,7 +30,7 @@ test('Generator navigates to protected preview without browser persistence or fa
  const backend=read('backend/src/players-generation-command.ts');
  const html=read('admin/players/preview/index.html');
  assert.match(generator,/location.assign\('\/admin\/players\/preview\?draftId='/);
- assert.ok(preview.includes("authorizedPost('/api/admin/players/draft',{draftId:id,denomination:'arc2'})"));
+ assert.ok(preview.includes("authorizedPost('/api/admin/players/draft',{draftId:id,denomination:'cc2'})"));
  assert.match(preview,/permissionCache\?\.read\(\)/);
  assert.match(preview,/permissionCache\?\.write\(p\)/);
  assert.match(preview,/permissionCache\?\.clear\(\)/);
@@ -148,7 +148,7 @@ test('Committed drafts remain inspectable while automatic seeds stay unpinned',(
  const preview=read('assets/admin-players-preview.js');
  const detail=read('assets/player-detail.js');
  const backend=read('backend/src/players-generation-command.ts');
- assert.match(backend,/const candidates(?::Data\[\])?=stored\.map\(\(player,index\)=>\(\{\.\.\.player,market_value_arc:calculatePlayerMarketValueArc\(player as unknown as MarketValueInput\),preview_id:'trial-'/);
+ assert.match(backend,/const candidates(?::Data\[\])?=stored\.map\(\(player,index\)=>\(\{\.\.\.player,marketValueBaseCc:calculatePlayerMarketValueBaseCc\(player as unknown as MarketValueInput\),preview_id:'trial-'/);
  assert.match(backend,/status:draft\.status/);
  assert.match(preview,/saved=info\.status==='committed'/);
  assert.doesNotMatch(preview,/options\.seed='fa-next-'/);
@@ -162,11 +162,11 @@ test('Admin preview valuation is server-derived, localized, sortable and never p
  for(const path of ['admin/players/preview/index.html','admin/players/preview/player/index.html'])assert.match(read(path),/src="\/assets\/market-value-format.js" defer/);
  assert.match(read('admin/players/preview/index.html'),/app-market-value-col">Market value/);
  assert.match(read('admin/players/preview/player/index.html'),/data-detail-market-value/);
- assert.match(list,/faMarketValue\?\.formatCompactArc\(player.market_value_arc,language\(\)\)/);
- assert.match(list,/sort==='market_value_arc'&&\(x===null\|\|y===null\)/);
- assert.match(detail,/returnSort.*market_value_arc/);
- assert.match(backend,/market_value_arc:calculatePlayerMarketValueArc/);
- assert.doesNotMatch(list,/calculatePlayerMarketValueArc/);
+ assert.match(list,/faMarketValue\?\.formatCompactCc\(player.market_value_cc,language\(\)\)/);
+ assert.match(list,/sort==='market_value_cc'&&\(x===null\|\|y===null\)/);
+ assert.match(detail,/returnSort.*market_value_cc/);
+ assert.match(backend,/marketValueBaseCc:calculatePlayerMarketValueBaseCc/);
+ assert.doesNotMatch(list,/calculatePlayerMarketValueBaseCc/);
 });
 
 test('TABLE-SORT-STATE-01 Admin preview changes projections without changing sort or page',()=>{
@@ -180,4 +180,30 @@ test('TABLE-SORT-STATE-01 Admin preview changes projections without changing sor
   return [view,group,sort,order,page].join(':');
  })()`);
  assert.equal(check,'overview:mental:age:asc:2');
+});
+
+test('#891 preview return navigation accepts only current sort keys, without ARC translation',()=>{
+ const source=read('assets/player-detail.js');
+ const context=source.match(/^ const context=\{[^\n]+\};$/m)?.[0];
+ const start=source.indexOf(' function previewReturnUrl(){'),end=source.indexOf('\n function countryNode(',start);
+ assert.ok(context&&start>=0&&end>start,'actual preview context and URL builder');
+ const navigate=runInNewContext(`(params)=>{
+  ${context}
+  const numeric=value=>typeof value==='string'&&/^[1-9][0-9]*$/.test(value)&&Number.isSafeInteger(Number(value));
+  const groups={technical:[]},attrKeys=['speed'];
+  ${source.slice(start,end)}
+  return previewReturnUrl();
+ }`,{URL,URLSearchParams,location:{origin:'https://fa.invalid'}});
+ for(const [key,expected] of [['market_value_cc','market_value_cc'],['age','age'],['speed','speed'],['market_value_arc',null],['unknown',null]]){
+  const params=new URLSearchParams({draftId:'fixture',returnView:'attributes',returnGroup:'technical',returnPage:'2',returnScroll:'50',returnSort:key,returnOrder:'desc'});
+  const target=new URL(navigate(params),'https://fa.invalid'),hash=new URLSearchParams(target.hash.slice(1));
+  assert.equal(target.pathname,'/admin/players/preview');
+  assert.equal(target.searchParams.get('draftId'),'fixture');
+  assert.equal(hash.get('view'),'attributes');
+  assert.equal(hash.get('group'),'technical');
+  assert.equal(hash.get('page'),'2');
+  assert.equal(hash.get('scroll'),'50');
+  assert.equal(hash.get('sort'),expected,key);
+  assert.equal(hash.get('order'),expected?'desc':null,key);
+ }
 });

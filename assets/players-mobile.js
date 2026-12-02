@@ -60,6 +60,7 @@
  };
  function mount(win){
   const doc=win.document;
+  if(doc.getElementById('fa-positions-popup'))return;
   const start=()=>{
    const known=new Map(),positionCells=new WeakMap();
    const popup=doc.createElement('div');
@@ -157,6 +158,7 @@
    const observer=typeof win.ResizeObserver==='function'
     ?new win.ResizeObserver(entries=>{for(const entry of entries)updateFade(entry.target)}):null;
    const sync=()=>{
+    if(activeButton&&!activeButton.isConnected)closePopup();
     // Roster/Preview can replace entire scrollers; detach observers from old nodes.
     for(const [old,listener] of known){
      if(!old.isConnected){old.removeEventListener('scroll',listener);observer?.unobserve(old);known.delete(old);}
@@ -182,6 +184,7 @@
    win.addEventListener('resize',()=>{closePopup();schedule()},{passive:true});
    if(typeof win.MutationObserver==='function')new win.MutationObserver(changes=>{
     for(const mutation of changes){
+     if(mutation.removedNodes.length&&[...known.keys()].some(region=>!region.isConnected)){schedule();return;}
      if(!mutation.addedNodes.length)continue;
      // Measuring candidates updates text inside our own layout. Never
      // schedule another frame for those internal, non-data changes.

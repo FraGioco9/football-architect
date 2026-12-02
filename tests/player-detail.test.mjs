@@ -58,11 +58,11 @@ test('#527 public mobile Player Detail text is centered against the portrait wit
 });
 
 test('#502 both generated detail shells match canonical renderer and reserve first-paint fields',()=>{
- {const script=read('assets/player-detail.js'),style=read('assets/player-detail.css'),bootstrap=read('tools/render-player-detail.mjs');
+ {const script=read('assets/player-detail.js'),style=read('assets/player-detail.css'),bootstrap=read('assets/player-view-tabs.mjs');
   assert.ok(bootstrap.includes("'football-architect:player-views-scroll:'+location.pathname"),'per-player scroll storage');
   assert.ok(bootstrap.includes('viewBar.scrollLeft=n'),'restore player horizontal View scroll');
   assert.ok(bootstrap.includes("sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))"),'persist manual View scroll');
-  assert.ok(bootstrap.includes("window.addEventListener('pagehide',saveViewScroll)"),'save final scroll before refresh');
+  assert.ok(bootstrap.includes("window.addEventListener('pagehide',saveViewScroll,{signal})"),'save final scroll before refresh');
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-season-row{padding-top:0}'));
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-loading .app-player-stats-skeleton-label{min-height:34px}'));
   assert.doesNotMatch(script,/localStorage|innerHTML/);
@@ -250,7 +250,7 @@ test('#555 default player Overview is a clean URL across initial load, tabs, leg
   const preview=current.pathname==='/admin/players/preview/player';
   const requested=new URLSearchParams(current.search).get('view');
   const view=requested==='info'?'info':(!preview&&requested==='stats'?'stats':'overview');
-  const context={preview,view,URL,URLSearchParams,location,history,views:[],render:()=>{},
+  const context={preview,view,URL,URLSearchParams,location,history,views:[],render:()=>{},active:()=>true,signal:undefined,
    window:{addEventListener:(name,fn)=>{listeners[name]=fn;}}};
   const api=runInNewContext(script.slice(begin,end)+'\n({setView,normalizeViewUrl,currentView:()=>view})',context);
   return {api,actions,listeners,path:()=>current.pathname+current.search+current.hash,
@@ -418,7 +418,8 @@ test('#535 header shows position chain, nationality/age and canonical club or Fr
  assert.match(js,/roleNode\.textContent=positionCodes\(\)\.join\(', '\)/);
  assert.match(js,/setContent\(nationalityNode,countryNode\(player\.nationality,true\)\)/);
  assert.match(js,/setContent\(ageNode,Number\.isSafeInteger\(player\.age\)/);
- assert.match(js,/player\.clubKey===null\)\{setContent\(clubNode,'Free Agent'\)/);
+ assert.match(js,/if\(player\.clubKey===null\)\{/);
+ assert.match(js,/image\.src='\/assets\/players\/free-agent\.svg'/);
  assert.match(js,/import\('\/assets\/match-public-context\.mjs'\)/);
  assert.doesNotMatch(js,/fetch\('\/clubs\/_shared\/manifest\.json'/);
  assert.match(js,/clubCatalog\.clubs\.find\(/);
@@ -458,7 +459,8 @@ test('#509 detail keeps public clubKey read-only and never guesses an absent sig
  assert.match(backend,/WHERE p\.id=\?/);
  assert.match(backend,/clubKey=row\.club_key/);
  assert.match(backend,/return \{player:\{\.\.\.projectPublicFootballerDirectoryRecord/);
- assert.match(js,/if\(preview\|\|player\.clubKey===null\)/);
+ assert.match(js,/if\(preview\)\{setContent\(clubNode,'Free Agent'\);return;\}/);
+ assert.match(js,/if\(player\.clubKey===null\)/);
  assert.match(js,/if\(!c\|\|typeof c\.primaryName!=='string'\)\{setContent\(clubNode,'—'\)/);
 });
 
@@ -961,7 +963,7 @@ test('#822 mobile Contract uses fixed breakpoint for all canonical compact club 
  assert.match(js,/link\.setAttribute\('aria-label',contractClubName\(entry,c\.clubKey,false\)\)/);
  assert.match(js,/app-players-nationality-tooltip app-player-stats-tooltip/);
  assert.match(js,/trigger\.dataset\.contractTime/);
- assert.match(js,/contractMedia\.addEventListener\('change',renderContract\)/);
+ assert.match(js,/contractMedia\.addEventListener\('change',renderContract,\{signal\}\)/);
  assert.match(css,/\.app-player-detail-contract \.app-player-detail-info-line dt,\.app-player-detail-contract \.app-player-detail-info-line dd\{min-width:0;white-space:nowrap\}/);
  assert.match(css,/\.app-player-contract-text,\.app-player-contract-date-trigger\{[^}]*white-space:nowrap/);
  assert.match(css,/\.app-player-contract-grid>\.app-panel\{padding-inline:12px\}/);
@@ -1009,7 +1011,7 @@ test('Player detail first paint selects only the URL tab before deferred scripts
    for(const tab of tabs)tab.classList.owner=tab;
    const viewBar={dataset:{},scrollWidth:0,clientWidth:0,scrollLeft:0,addEventListener(){},querySelectorAll(selector){assert.equal(selector,'[data-detail-view]');return tabs;}};
    const document={documentElement:{dataset:{}},currentScript:{previousElementSibling:viewBar}};
-   const context={document,URLSearchParams,location:{search:requested?'?view='+requested:'',pathname:'/players/12'},sessionStorage:{getItem:()=>null},window:{addEventListener(){}}};
+   const context={document,URLSearchParams,AbortController,location:{search:requested?'?view='+requested:'',pathname:'/players/12'},sessionStorage:{getItem:()=>null},window:{addEventListener(){}}};
    runInNewContext(head[1],context);runInNewContext(nav[1],context);
    const expected=allowed.includes(requested)?requested:'overview';
    assert.equal(document.documentElement.dataset.playerDetailView,expected);
@@ -1035,7 +1037,7 @@ test('#822 Contract salary shows effective and actually paid amounts in all loca
   assert.equal(contractKeys.includes('earned'),false);
  }
  const salaryLines=js.split('\n').filter(line=>line.includes('values.currentSalary=')||line.includes('values.paid=')).join('\n');
- const values=runInNewContext(salaryLines+'\nvalues',{values:{},c:{salaryPerSeasonArc:40,paidThisSeasonArc:15},money:n=>n});
+ const values=runInNewContext(salaryLines+'\nvalues',{values:{},c:{salaryPerSeasonCc:40,paidThisSeasonCc:15},money:n=>n});
  assert.equal(values.currentSalary,40);
  assert.equal(values.paid,15);
  assert.equal(Object.keys(values).length,2);
@@ -1069,9 +1071,9 @@ test('#839 validates flat public contract and independent representation',()=>{
  const base={player:{id:42},representation:{kind:'human',username:'Agent_42'}};
  assert.equal(valid({...base,contract:{status:'free_agent'}}),true);
  assert.equal(valid({...base,contract:{status:'unavailable'},representation:null}),true);
- const contract={status:'under_contract',clubKey:'IT-1',signedAt:'2026-11-28T15:30:00Z',startTick:0,endTick:112,durationSeasons:2,remainingDays:84,salaryPerSeasonArc:40,paidThisSeasonArc:20};
+ const contract={status:'under_contract',clubKey:'IT-1',signedAt:'2026-11-28T15:30:00Z',startTick:0,endTick:112,durationSeasons:2,remainingDays:84,salaryPerSeasonCc:40,paidThisSeasonCc:20};
  assert.equal(valid({...base,contract}),true);
- assert.equal(valid({...base,contract:{...contract,salaryPerSeasonArc:-1}}),false);
+ assert.equal(valid({...base,contract:{...contract,salaryPerSeasonCc:-1}}),false);
  assert.equal(valid({...base,contract,player:{id:43}}),false);
  assert.equal(valid({...base,contract:{...contract,status:'free_agent'}}),false);
 });
@@ -1082,7 +1084,7 @@ test('Player detail restores saved tab scroll and fades at parser time, without 
  assert.ok(bootstrap);
  const events={},frames=[],writes=[];
  const viewBar={dataset:{},scrollWidth:640,clientWidth:320,scrollLeft:0,querySelectorAll:()=>[],addEventListener:(name,fn)=>{events[name]=fn}};
- const context={document:{documentElement:{dataset:{playerDetailView:'history'}},currentScript:{previousElementSibling:viewBar}},location:{pathname:'/players/12'},window:{addEventListener:(name,fn)=>{events[name]=fn}},sessionStorage:{getItem(key){assert.equal(key,'football-architect:player-views-scroll:/players/12');return '200';},setItem:(key,value)=>writes.push(value)},requestAnimationFrame:fn=>frames.push(fn)};
+ const context={AbortController,document:{documentElement:{dataset:{playerDetailView:'history'}},currentScript:{previousElementSibling:viewBar}},location:{pathname:'/players/12'},window:{addEventListener:(name,fn)=>{events[name]=fn}},sessionStorage:{getItem(key){assert.equal(key,'football-architect:player-views-scroll:/players/12');return '200';},setItem:(key,value)=>writes.push(value)},requestAnimationFrame:fn=>frames.push(fn)};
  runInNewContext(bootstrap,context);
  assert.equal(viewBar.scrollLeft,200,'restored before deferred script');
  assert.deepEqual(viewBar.dataset,{canScrollLeft:'true',canScrollRight:'true'});
@@ -1097,9 +1099,91 @@ test('Player detail early touch or keyboard input releases restoration guard and
  const bootstrap=read('players/_shared/index.html').match(/<\/nav><script data-player-detail-tabs-first-paint>([^<]+)<\/script>/)[1];
  for(const scenario of ['touchstart','keydown','fit']){
   const events={},frames=[],writes=[],viewBar={dataset:{},scrollWidth:scenario==='fit'?320:640,clientWidth:320,scrollLeft:0,querySelectorAll:()=>[],addEventListener:(name,fn)=>{events[name]=fn}};
-  runInNewContext(bootstrap,{document:{documentElement:{dataset:{}},currentScript:{previousElementSibling:viewBar}},location:{pathname:'/players/12'},window:{addEventListener:(name,fn)=>{events[name]=fn}},sessionStorage:{getItem:()=> '200',setItem:(k,v)=>writes.push(v)},requestAnimationFrame:fn=>frames.push(fn)});
+  runInNewContext(bootstrap,{AbortController,document:{documentElement:{dataset:{}},currentScript:{previousElementSibling:viewBar}},location:{pathname:'/players/12'},window:{addEventListener:(name,fn)=>{events[name]=fn}},sessionStorage:{getItem:()=> '200',setItem:(k,v)=>writes.push(v)},requestAnimationFrame:fn=>frames.push(fn)});
   if(scenario==='fit'){assert.equal(viewBar.scrollLeft,0);assert.deepEqual(viewBar.dataset,{canScrollLeft:'false',canScrollRight:'false'});continue;}
   events[scenario]();viewBar.scrollLeft=100;events.scroll();frames.shift()();events.pageshow({persisted:false});
   assert.equal(viewBar.scrollLeft,100);assert.deepEqual(writes,['100']);
+ }
+});
+
+
+test('NAV-PERSIST-01 Player Detail owns its public request and refuses stale cross-player paint',async()=>{
+ const script=read('assets/player-detail.js'),requests=[],observers=[],events=[];
+ const element=()=>({dataset:{},children:[],textContent:'',hidden:false,style:{},classList:{add(){},remove(){},toggle(){}},
+  setAttribute(){},removeAttribute(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes)},
+  querySelectorAll(){return[]},querySelector(){return null},addEventListener(){},remove(){}});
+ function makeRoot(mode='public'){
+  const nodes=new Map(),panel=element();
+  panel.querySelector=selector=>{
+   if(!nodes.has(selector)){const n=element();n.parentElement=element();nodes.set(selector,n)}
+   return nodes.get(selector);
+  };
+  return {dataset:{playerDetailMode:mode},querySelector:()=>panel,panel,nodes};
+ }
+ const location={pathname:'/players/42',search:'',hash:'',get href(){return 'https://app.example.test'+this.pathname+this.search+this.hash;}};
+ const doc={documentElement:{lang:'en',dataset:{}},title:'',body:element(),querySelector:()=>null,
+  createElement:element,createElementNS:element,createTextNode:text=>({textContent:text}),
+  addEventListener:(name,fn,opts)=>events.push({name,fn,opts})};
+ const window={matchMedia:()=>({matches:false,addEventListener:(name,fn,opts)=>events.push({name,fn,opts})}),
+  addEventListener:(name,fn,opts)=>events.push({name,fn,opts}),clearTimeout(){}};
+ const history={state:null,replaceState(){throw Error('unexpected history write')},pushState(){throw Error('unexpected history write')}};
+ runInNewContext(script,{window,document:doc,location,history,URL,URLSearchParams,AbortController,
+  MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
+  fetch:(url,opts)=>new Promise(resolve=>requests.push({url,opts,resolve}))});
+ const root=makeRoot(),dispose=window.faMountPlayerDetail(root);
+ assert.equal(typeof dispose,'function');assert.equal(window.faMountPlayerDetail(root),dispose);
+ assert.equal(window.faMountPlayerDetail(makeRoot('preview')),null);
+ assert.equal(requests.length,1);assert.equal(requests[0].url,'/api/players/42?denomination=cc2');
+ assert.equal(requests[0].opts.credentials,'omit');assert.equal(observers.length,1);
+ const oldEvents=events.slice();assert.ok(oldEvents.length>=5);assert.ok(oldEvents.every(e=>e.opts.signal===requests[0].opts.signal));
+ location.pathname='/players/43';doc.title='Destination';
+ oldEvents.find(e=>e.name==='popstate').fn();observers[0].fn();
+ assert.equal(doc.title,'Destination');
+ dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);assert.equal(observers[0].disconnected,true);
+ assert.equal(doc.documentElement.dataset.playerDetailView,undefined);
+ const next=makeRoot(),disposeNext=window.faMountPlayerDetail(next);
+ assert.equal(requests.length,2);assert.equal(requests[1].url,'/api/players/43?denomination=cc2');
+ const reply=id=>({ok:true,headers:{get:()=> 'cc-denomination-v2'},json:async()=>({player:{id,display_name:'Player '+id,clubKey:null},contract:{status:'free_agent'},representation:null})});
+ requests[1].resolve(reply(43));await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(doc.title,'Player 43 — Football Conductor');
+ requests[0].resolve(reply(42));await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(doc.title,'Player 43 — Football Conductor');
+ assert.equal(doc.documentElement.dataset.playerDetailView,'overview');
+ disposeNext();assert.equal(requests[1].opts.signal.aborted,true);assert.equal(observers[1].disconnected,true);
+});
+
+
+test('NAV-PERSIST-01 warm player tabs restore by identity and dispose the original scroll lifetime',()=>{
+ const source=read('assets/player-view-tabs.mjs').replace(/^export /gm,'');
+ const events=[],frames=[],writes=[],observers=[];
+ const bar={dataset:{},scrollWidth:640,clientWidth:320,scrollLeft:0,querySelectorAll:()=>[],addEventListener:(name,fn,opts)=>events.push({name,fn,opts})};
+ const location={pathname:'/players/42'};
+ const mount=runInNewContext(source+'\nmountPlayerViewTabs',{AbortController,location,document:{documentElement:{dataset:{playerDetailView:'history'}}},
+  window:{addEventListener:(name,fn,opts)=>events.push({name,fn,opts})},sessionStorage:{getItem:k=>k.endsWith('/42')?'200':'0',setItem:(k,v)=>writes.push([k,v])},
+  requestAnimationFrame:fn=>frames.push(fn),ResizeObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
+ const dispose=mount(bar,false,{warm:true});assert.equal(mount(bar,false,{warm:true}),dispose);
+ assert.equal(bar.scrollLeft,200);assert.equal(observers.length,1);
+ frames.shift()();bar.scrollLeft=240;events.find(e=>e.name==='scroll').fn();
+ location.pathname='/players/43';dispose();dispose();
+ assert.equal(writes.length,2);assert.ok(writes.every(([k,v])=>k==='football-architect:player-views-scroll:/players/42'&&v==='240'));
+ assert.ok(events.every(e=>e.opts.signal.aborted));assert.equal(observers[0].disconnected,true);assert.equal(bar.faDisposePlayerViewTabs,undefined);
+ bar.scrollLeft=0;observers[0].fn();assert.equal(bar.scrollLeft,0);
+});
+
+test('#920 public detail shows the approved passive emblem only for explicit null affiliation',()=>{
+ const js=read('assets/player-detail.js');
+ const start=js.indexOf(' function renderClub(){'),end=js.indexOf(' async function resolveClubCatalog(',start);
+ const source=js.slice(start,end);
+ const createElement=tag=>({tag,children:[],append(...items){this.children.push(...items);},addEventListener(){},setAttribute(){}});
+ const clubNode={children:[],replaceChildren(...items){this.children=items;}};
+ for(const [lang,label] of Object.entries({en:'Free Agent',it:'Svincolato',de:'Vereinslos',es:'Agente libre',fr:'Sans club'})){
+  runInNewContext(source+'\nrenderClub();',{player:{clubKey:null},preview:false,document:{createElement},clubNode,language:()=>lang});
+  const [image,text]=clubNode.children[0].children;
+  assert.equal(image.tag,'img');assert.equal(image.src,'/assets/players/free-agent.svg');
+  assert.equal(image.alt,'');assert.equal(image.width,72);assert.equal(text.tag,'span');assert.equal(text.textContent,label);
+ }
+ for(const player of [{}, {clubKey:'invalid'}]){
+  runInNewContext(source+'\nrenderClub();',{player,preview:false,clubCatalogResolved:true,clubCatalog:{clubs:[]},clubNode,setContent:(node,value)=>node.replaceChildren(value)});
+  assert.equal(clubNode.children[0],'—');
  }
 });

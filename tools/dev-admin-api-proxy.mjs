@@ -37,8 +37,8 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  // #553: match only the canonical anonymous club-season fixtures GET.
  const clubFixtures=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/seasons\/([1-9][0-9]*)\/fixtures$/.exec(raw);
  const clubFixturesRead=!!clubFixtures&&Number.isSafeInteger(Number(clubFixtures[2]));
- const clubRoster=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/roster(?:(?:\/contracts)?(?:\?denomination=arc2)?|\/stats(?:\?season=(?:0|[1-9][0-9]{0,8}))?)$/.test(raw);
- const singlePlayerMatch=/^\/api\/players\/([1-9][0-9]*)(?:\?denomination=arc2)?$/.exec(raw);
+ const clubRoster=/^\/api\/clubs\/((?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40))\/roster(?:(?:\/contracts)?(?:\?denomination=cc2)?|\/stats(?:\?season=(?:0|[1-9][0-9]{0,8}))?)$/.test(raw);
+ const singlePlayerMatch=/^\/api\/players\/([1-9][0-9]*)(?:\?denomination=cc2)?$/.exec(raw);
  const singlePlayer=!!singlePlayerMatch&&Number.isSafeInteger(Number(singlePlayerMatch[1]));
  // #578: allow exact numeric Player Detail Stats reads through both local
  // and shared DEV bridges. No query, suffix or encoded path is authorized.
@@ -64,7 +64,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
  // Contracts is a protected Admin route. Forward only the exact, bounded GET
  // filters the Worker understands; never turn it into an anonymous LAN read.
  const contractsListQuery=req.method==='GET'&&
-  /^\/api\/admin\/contracts\?(?:(?:page=[1-9][0-9]{0,3}|playerId=[1-9][0-9]{0,15})(?:&denomination=arc2)?|denomination=arc2)$/.test(raw);
+  /^\/api\/admin\/contracts\?(?:(?:page=[1-9][0-9]{0,3}|playerId=[1-9][0-9]{0,15})(?:&denomination=cc2)?|denomination=cc2)$/.test(raw);
  const contractsPath=contractsListQuery?'/api/admin/contracts':raw;
  // Protected licensee lookup: only a canonical, single encoded q value may pass.
  // This does not widen anonymous or LAN access, and prevents query/path ambiguity.
@@ -78,9 +78,24 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
     !/[\x00-\x1f]/.test(decoded)&&encodeURIComponent(decoded)===encoded;
   }catch{return false}
  })();
- const economyQuery=req.method==='GET'&&(
-  /^\/api\/admin\/economy\/(?:summary|reconciliation|clubs|ledger)\?denomination=arc2$/.test(raw)||
-  /^\/api\/admin\/economy\/(?:clubs\?page=[1-7]&checkpoint=[0-9a-f]{64}|ledger\?(?:cursor=[1-9][0-9]{0,14}(?:%3A|:)[0-9a-f-]{36}&)?checkpoint=[0-9a-f]{64})(?:&denomination=arc2)?$/.test(raw));
+ // Protected economy GET query envelope; semantic validation stays in Worker.
+ const economyQuery=req.method==='GET'&&raw.length<=1024&&(()=>{
+  const match=/^\/api\/admin\/economy\/(summary|reconciliation|clubs|ledger)\?([A-Za-z0-9_=&:%-]+)$/.exec(raw);
+  if(!match)return false;
+  const keys={summary:['season','view'],reconciliation:[],clubs:['page','checkpoint','country','club','status'],ledger:['cursor','checkpoint','season','day','purpose','accountKind','reversal','from','to']}[match[1]];
+  const q=new URLSearchParams(match[2]);
+  const shapes={season:/^[1-9][0-9]{0,8}$/,view:/^periods$/,page:/^[1-7]$/,checkpoint:/^[0-9a-f]{64}$/,country:/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)$/,club:/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[1-9][0-9]?$/,status:/^(?:ready|uninitialized)$/,cursor:/^[1-9][0-9]{0,14}:[0-9a-f-]{36}$/i,day:/^(?:[0-9]|[1-4][0-9]|5[0-6])$/,purpose:/^[A-Z_]{1,40}$/,accountKind:/^(?:CLUB_TREASURY|USER_WALLET|PLATFORM_RESERVE|ISSUANCE_CONTROL)$/,reversal:/^(?:reversal|reversed|unreversed)$/,from:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,to:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/};
+  for(const segment of match[2].split('&')){
+   const pair=/^([A-Za-z]+)=([A-Za-z0-9_:-]+|[0-9]+%3A[0-9a-f-]+)$/.exec(segment);
+   if(!pair)return false;
+   const [,key]=pair,value=q.get(key);
+   if(q.getAll(key).length!==1)return false;
+   if(key==='denomination'){if(value!=='cc2'||!match[2].endsWith('denomination=cc2'))return false;continue;}
+   if(!keys.includes(key)||!(key==='season'&&match[1]==='ledger'?/^(?:0|[1-9][0-9]{0,9})$/:shapes[key]).test(value))return false;
+  }
+  if(q.has('view')&&!q.has('season')||(q.has('cursor')||q.has('page')&&q.get('page')!=='1')&&!q.has('checkpoint'))return false;
+  return true;
+ })();
  // Private account Inbox: only bounded canonical query values and UUID paths.
  const inboxList=raw==='/api/player/inbox'||/^\/api\/player\/inbox\?(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})){0,2}$/.test(raw)&&(()=>{
   const keys=raw.split('?')[1].split('&').map(v=>v.split('=')[0]);return new Set(keys).size===keys.length;
@@ -136,7 +151,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
     if(inboxMethod)Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});
     if(inbox&&response.headers['content-security-policy'])out['Content-Security-Policy']=response.headers['content-security-policy'];
     for(const key of anonymousRead?[]:['set-cookie','retry-after','allow'])if(response.headers[key]!==undefined)out[key]=response.headers[key];
-    if(singlePlayer&&raw.endsWith('?denomination=arc2')&&response.headers['x-fa-arc-denomination']==='arc-denomination-v2')out['X-FA-ARC-Denomination']='arc-denomination-v2';
+    if(singlePlayer&&response.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';
     res.writeHead(response.statusCode||503,out);res.end(Buffer.concat(parts));resolve(true);
    });
    response.on('error',()=>{if(!res.writableEnded)reply(res,503,'admin_unavailable');resolve(true)});

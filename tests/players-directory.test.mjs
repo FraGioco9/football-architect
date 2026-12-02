@@ -93,7 +93,7 @@ test('Players attribute groups use one horizontally scrollable mobile strip and 
  assert.match(script,/groupBar\.dataset\.canScrollLeft=String\(maximum>1&&groupBar\.scrollLeft>1\)/);
  assert.match(script,/groupBar\.dataset\.canScrollRight=String\(maximum>1&&groupBar\.scrollLeft<maximum-1\)/);
  assert.match(script,/groupBar\?\.addEventListener\('scroll',syncGroupTabEdges,\{passive:true\}\)/);
- assert.match(script,/window\.addEventListener\('resize',syncGroupTabEdges,\{passive:true\}\)/);
+ assert.match(script,/window\.addEventListener\('resize',\(\)=>\{if\(active\(\)\)syncGroupTabEdges\(\)\},\{passive:true,signal\}\)/);
  assert.match(css,/\.app-players-group\{flex:0 0 calc\(40% - 3\.2px\);[^}]*min-height:34px;height:34px;[^}]*white-space:nowrap/,'groups keep one row and expose a partial third');
  assert.match(html,/class="app-competition-tab app-players-group/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{/);
@@ -226,7 +226,7 @@ test('Players view and group slugs are explicit even for both default selections
   let current=new URL('http://localhost:2000/players'+search);
   const location={href:current.href,pathname:current.pathname,search:current.search,hash:current.hash};
   const history={state:null,pushState(_state,_unused,next){current=new URL(next,current)},replaceState(_state,_unused,next){current=new URL(next,current)}};
-  runInNewContext(code.slice(begin,end)+"\nsyncUrl('replaceState')",{state,location,history,URL,filterKeys:['nationality','position','ageMin','ageMax','foot','valueMin','valueMax']});
+  runInNewContext(code.slice(begin,end)+"\nsyncUrl('replaceState')",{state,location,history,URL,active:()=>true,filterKeys:['nationality','position','ageMin','ageMax','foot','valueMin','valueMax']});
   return current.pathname+current.search;
  };
  assert.equal(run({view:'overview',group:'technical',page:1},''),'/players?view=overview');
@@ -236,7 +236,7 @@ test('Players view and group slugs are explicit even for both default selections
  assert.equal(run({view:'attributes',group:'technical',page:2,filters:{nationality:'ITA',foot:'right'}},'?page=1'),'/players?view=attributes&group=technical&nationality=ITA&foot=right&offset=50');
  assert.equal(run({view:'overview',group:'technical',page:3},'?page=3'),'/players?view=overview&offset=100');
  assert.equal(run({view:'overview',group:'technical',page:1},'?page=2'),'/players?view=overview','obsolete page URL is scrubbed');
- assert.equal(run({view:'overview',group:'technical',page:1,filters:{valueMin:'100000'}},'?valueMin=100'),'/players?view=overview&valueMin=100000&denomination=arc2');
+ assert.equal(run({view:'overview',group:'technical',page:1,filters:{valueMin:'100'}},'?valueMin=100'),'/players?view=overview&valueMin=100&denomination=cc2');
 });
 test('Players primary view controls are larger than the compact attribute subgroup controls',()=>{
  const css=read('assets/app.css');
@@ -251,14 +251,14 @@ test('Players primary view controls are larger than the compact attribute subgro
 test('#763 public Overview renders Flag Player Positions Age Height Foot Market value Club and a crest',()=>{
  const html=read('players/index.html'),gen=read('tools/generate-app-pages.mjs'),js=read('assets/players-directory.js'),css=read('assets/app.css');
  const head=html.slice(html.indexOf('<table class="app-players-table"'),html.indexOf('</thead>',html.indexOf('<table class="app-players-table"')));
- assert.deepEqual([...head.matchAll(/data-players-sort="([^"]+)"/g)].map(m=>m[1]),['nationality','name','positions','age','height','foot','market_value_arc']);
- assert.ok(head.indexOf('data-players-sort="foot"')<head.indexOf('data-players-sort="market_value_arc"'));
- assert.ok(head.indexOf('data-players-sort="market_value_arc"')<head.indexOf('app-players-club-col'));
+ assert.deepEqual([...head.matchAll(/data-players-sort="([^"]+)"/g)].map(m=>m[1]),['nationality','name','positions','age','height','foot','market_value_cc']);
+ assert.ok(head.indexOf('data-players-sort="foot"')<head.indexOf('data-players-sort="market_value_cc"'));
+ assert.ok(head.indexOf('data-players-sort="market_value_cc"')<head.indexOf('app-players-club-col'));
  assert.equal((html.match(/colspan="8"/g)||[]).length,5);
  assert.match(js,/const cols=\(\)=>state\.view==='attributes'\?3\+groups\[state\.group\]\.length:8/);
  assert.match(js,/addHeader\(t\.columns\[2\],'positions'\);\s*addHeader\(t\.columns\[1\],'age'\);addHeader\(t\.columns\[3\],'height'\);addHeader\(t\.columns\[4\],'foot'\)/);
  assert.match(js,/if\(state\.view==='overview'\)\{\s*cell\(tr,positionsShown\.join\(', '\)\|\|'—'\)/);
- assert.match(js,/cell\(tr,globalThis\.faMarketValue\?\.formatCompactArc\(player\.market_value_arc,language\(\)\)\|\|'—'\)\.classList\.add\('app-market-value-col'\);\s*clubCell\(tr,player\);\s*\}else \{/);
+ assert.match(js,/cell\(tr,globalThis\.faMarketValue\?\.formatCompactCc\(player\.market_value_cc,language\(\)\)\|\|'—'\)\.classList\.add\('app-market-value-col'\);\s*clubCell\(tr,player\);\s*\}else \{/);
  assert.match(css,/\.app-players-table\[data-players-public\]:not\(\[data-players-table-mode="attributes"\]\) col\.app-players-view-third-column\{width:var\(--app-players-positions-width\)\}/);
  assert.match(css,/\.app-players-table\[data-players-table-mode="attributes"\] col\.app-players-view-third-column\{width:var\(--app-players-positions-width\)\}/);
  assert.match(html,/while\(row\.cells\.length>2\)row\.deleteCell\(2\)/);
@@ -395,7 +395,7 @@ test('Players collection uses a validated offset query, without changing the pub
  const server=read('backend/src/index.ts'),client=read('assets/players-directory.js'),integration=read('backend/tests/players-generation-runtime.test.ts');
  assert.ok(server.includes("if(url.pathname==='/api/players')"));
  assert.ok(server.includes('parsePublicPlayerQuery(url.search)'));
- assert.ok(server.includes('readPublicPlayers(requireDatabase(env.DB),query.page,query.filters,query.denomination)'));
+ assert.ok(server.includes('readPublicPlayers(requireDatabase(env.DB),query.page,query.filters,\'cc2\')'));
  assert.ok(!server.includes('playersPage=url.pathname.match'),'old page path should not be routed');
  assert.ok(client.includes("fetch('/api/players?'+query.toString()"));
  assert.ok(!client.includes("fetch('/api/players/page/'+page"));
@@ -455,7 +455,7 @@ test('Players first paint reads comma-separated multi values and scopes without 
  };
  runInNewContext(script,{document:doc,location:{search:'?nationality=ITA%2CENG&nationalityScope=any&position=RW%2CST&positionScope=any&ageMin=18&ageMax=29&heightMin=170&heightMax=195&foot=left&valueMin=0&valueMax=12000'},URLSearchParams});
  const actual=Object.fromEntries(fields.map(f=>[f.dataset.playersFilter,f.type==='checkbox'?(f.checked?'any':''):f.value]));
- assert.deepEqual(actual,{name:'',nationality:'ITA,ENG',nationalityScope:'any',position:'RW,ST',positionScope:'any',ageMin:'18',ageMax:'29',heightMin:'170',heightMax:'195',valueMin:'0',valueMax:'12000000',foot:'left'});
+ assert.deepEqual(actual,{name:'',nationality:'ITA,ENG',nationalityScope:'any',position:'RW,ST',positionScope:'any',ageMin:'18',ageMax:'29',heightMin:'170',heightMax:'195',valueMin:'0',valueMax:'12000',foot:'left'});
  assert.equal(pill.textContent,'9','scope flags are never counted as additional filters');
  assert.equal(title.textContent,'Filters');
  assert.equal(trigger.label,'Filters: 9 active');
@@ -605,7 +605,7 @@ test('Players Apply ignores blank ranges, unchecks empty attributes, and never r
  const signature=filters=>keys.map(k=>filters[k]||'').join('|');
  const state={page:1,filters:Object.fromEntries(keys.map(k=>[k,'']))};
  const apply=new Function('filterFields','attributeMap','state','filterKeys','filterSignature',
-  'validName','arcValue','syncFilterControls','syncUrl','syncControls','closeFilterDialog','load',
+  'validName','ccValue','syncFilterControls','syncUrl','syncControls','closeFilterDialog','load',
   source+';return applyFilters;')(fields,attrs,state,keys,signature,
   value=>value.length<=80,value=>/^(?:0|[1-9][0-9]{0,15})$/.test(value)&&Number.isSafeInteger(Number(value))?value:'',()=>{},()=>{urlSync++},()=>{},()=>{closes++},()=>{loads++});
  apply();
@@ -760,9 +760,9 @@ test('PLAYERS-SCROLL-01 progressive loading preserves 50-row API and URL paginat
  assert.match(js,/async function appendNext\(\)/);
  assert.match(js,/body\.append\(playerRows\(data\.players\)\)/);
  assert.match(js,/history\.replaceState\(\{\.\.\.base,faPlayersReturn:/,'store only position metadata for browser Back');
- assert.match(js,/navigationType==='back_forward'/,'restore only on cold history traversal');
+ assert.match(js,/\(historyReturn\|\|navigationType==='back_forward'\)/,'restore only on explicit persistent or cold history traversal');
  assert.match(js,/body\.querySelector\('a\.app-player-name-link/,'return focus to the player link');
- assert.match(js,/if\(!current\|\|appendPending\|\|appendError\|\|loadedThrough>=current\.totalPages\)return/);
+ assert.match(js,/if\(!active\(\)\|\|!current\|\|appendPending\|\|appendError\|\|loadedThrough>=current\.totalPages\)return/);
  assert.match(js,/if\(seq!==ticket\)return/,'ignore stale append responses');
  assert.match(js,/data\.players\.some\(player=>seen\.has\(player\.id\)\)/,'detect shifted OFFSET duplicates');
  assert.match(js,/new IntersectionObserver\(entries=>/,'auto-load at scroll end');
@@ -834,7 +834,7 @@ test('PLAYERS-SCROLL-01 near-end detection loads only when visible and idle',()=
  const pager={hidden:false};
  const current={totalPages:3};
  const fire=new Function('current','status','appendPending','appendError','loadedThrough','pager','scrollPane','sentinel','window','appendNext',
-  js.slice(begin,end)+';return maybeLoadOnScroll;');
+  'const active=()=>true;'+js.slice(begin,end)+';return maybeLoadOnScroll;');
  const mk=(opts={})=>fire(current,opts.status||'ready',!!opts.pending,opts.error||'',opts.through??1,pager,pane,sentinel,
    {innerHeight:600},()=>{calls++});
  mk()();assert.equal(calls,1,'inside prefetch margin');
@@ -850,6 +850,7 @@ test('PLAYERS-SCROLL-01 append behavior: EOF, concurrent requests, retry, invali
  assert.ok(begin>=0&&end>begin);
  const source=js.slice(begin,end);
  const build=(initial,next)=>new Function('initial','next',`
+  const active=()=>true;
   let current={...initial,players:[...initial.players]},loadedThrough=initial.page,ticket=0,appendPending=false,appendError='';
   let requests=0,appended=[],progressUpdates=0,focusTransfers=0,announcements=[];
   const loadMore={};
@@ -1094,6 +1095,7 @@ test('#532 rapid sort/refetch ignores superseded successful responses and failur
  assert.ok(begin>=0&&end>begin,'use production refresh implementation');
  const source=js.slice(begin,end);
  const fixture=new Function(`
+  const active=()=>true;
   let ticket=0,loadedThrough=1,current=null,status='ready',appendPending=false,appendError='',batchAbort=null,pendingReturn=null;
   const state={page:1},pending=[],painted=[],loading=[];
   const countNode=null,scroll={setAttribute(){}},body={querySelector(){return null}};
@@ -1131,6 +1133,7 @@ test('Players aborts superseded list and Load more GETs without publishing obsol
   pending.push(entry);
  });
  const runner=new Function('fetch','AbortController','painted',[
+  "let pageActive=true;const active=()=>pageActive;",
   "let state={page:1,filters:{},sort:'',order:''},ticket=0,loadedThrough=1;",
   "let current=null,lastCount=null,status='loading',appendPending=false,appendError='',batchAbort=null,pendingReturn=null;",
   "const filterKeys=[],countNode=null,scroll={setAttribute(){},focus(){}},loadMore={},document={activeElement:null},body={append(){}};",
@@ -1138,9 +1141,9 @@ test('Players aborts superseded list and Load more GETs without publishing obsol
   "const syncUrl=()=>{},renderProgress=()=>{},hydrateClubCrests=()=>{},playerRows=()=>[];",
   "const message=()=>{},announceAppend=()=>{},language=()=>'en',locale=()=>({error:'error',appendLoading:'Loading more players...',moreLoaded:'New players: {count}. Shown: {loaded} of {total}.',allLoaded:'All players loaded',changed:'Changed',loadError:'Unable to load'}),requestAnimationFrame=()=>{};",
   js.slice(begin,end),
-  "return {load,appendNext,snapshot:()=>({current,loadedThrough,status,appendPending})};"
+  "return {load,appendNext,leave:()=>{pageActive=false;},snapshot:()=>({current,loadedThrough,status,appendPending})};"
  ].join('\n'))(fetch,AbortController,rendered);
- const packet=players=>({arcDenomination:'arc-denomination-v2',page:1,pageSize:50,count:51,totalPages:2,players});
+ const packet=players=>({ccDenomination:'cc-denomination-v2',page:1,pageSize:50,count:51,totalPages:2,players});
  const first=runner.load(1),obsolete=pending[0];
  assert.equal(pending.length,1);
  const newer=runner.load(1);
@@ -1159,6 +1162,11 @@ test('Players aborts superseded list and Load more GETs without publishing obsol
  assert.deepEqual(runner.snapshot().current.players.map(p=>p.id),[202]);
  assert.equal(runner.snapshot().appendPending,false);
  assert.equal(rendered.length,2,'only latest results render');
+ const leaving=runner.load(1);
+ const departing=pending[4];
+ runner.leave();departing.finish(packet([{id:303}]));await leaving;
+ assert.equal(rendered.length,2,'cross-route late response does not render');
+ await runner.load(1);assert.equal(pending.length,5,'departed controller cannot issue new GET');
 });
 
 
@@ -1176,8 +1184,8 @@ test('#763 public overview width tracks preserve the first three columns and res
  const html=read('players/index.html'),css=read('assets/app.css'),js=read('assets/players-directory.js');
  const head=html.slice(html.indexOf('<table class="app-players-table"'),html.indexOf('</thead>',html.indexOf('<table class="app-players-table"')));
  const headers=[...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(m=>m[0].match(/data-players-sort="([^"]+)"/)?.[1]||'club');
- assert.deepEqual(headers,['nationality','name','positions','age','height','foot','market_value_arc','club']);
- assert.match(js,/addHeader\(globalThis\.faMarketValue\?\.label\(language\(\)\)\|\|'Market value','market_value_arc'\);[\s\S]*?club\.className='app-players-club-col'/);
+ assert.deepEqual(headers,['nationality','name','positions','age','height','foot','market_value_cc','club']);
+ assert.match(js,/addHeader\(globalThis\.faMarketValue\?\.label\(language\(\)\)\|\|'Market value','market_value_cc'\);[\s\S]*?club\.className='app-players-club-col'/);
  const block=css.slice(css.indexOf('/* #763: Public Overview'));
  const tracks=[...block.matchAll(/--app-players-age-width:(\d+)px;--app-players-height-width:(\d+)px;--app-players-foot-width:(\d+)px;--app-players-market-width:(\d+)px;--app-players-club-min:(\d+)px/g)].map(m=>m.slice(1).map(Number));
  assert.deepEqual(tracks,[[78,96,90,196,210],[62,76,74,172,176],[60,72,70,172,156]]);
@@ -1247,4 +1255,18 @@ test('TABLE-SORT-STATE-01 changing Players projections preserves the effective s
  })()`);
  assert.equal(check,'overview|mental|overview:mental|age|desc|3|url,paint,url,paint,url,paint');
  assert.match(code,/sortableOverview.has\(sortKey\)\|\|allAttrs.includes\(sortKey\)/);
+});
+
+test('#920 Players Overview uses a passive reserved emblem for explicit null, not unknown affiliation',()=>{
+ const js=read('assets/players-directory.js');
+ const start=js.indexOf('  function clubCell('),end=js.indexOf('  function playerRows(',start);
+ const source=js.slice(start,end);
+ const createElement=tag=>({tag,children:[],dataset:{},append(...items){this.children.push(...items);},addEventListener(){},setAttribute(){}});
+ const render=player=>{const tr=createElement('tr');runInNewContext(source+'\nclubCell(tr,player);',{tr,player,document:{createElement},locale:()=>({freeAgent:'Svincolato'})});return tr.children[0];};
+ const [mark,label]=render({clubKey:null}).children[0].children[0].children;
+ assert.equal(mark.children[0].src,'/assets/players/free-agent.svg');assert.equal(mark.children[0].width,24);assert.equal(mark.children[0].alt,'');
+ assert.equal(label.tag,'span');assert.equal(label.textContent,'Svincolato');assert.equal(mark.dataset.playerClubCrest,undefined);
+ assert.equal(render({}).textContent,'—');
+ assert.equal(render({clubKey:'invalid'}).textContent,'—');
+ assert.equal(render({clubKey:'IT-1',clubName:'Club'}).children[0].children[0].children[1].href,'/clubs/it/1/overview');
 });

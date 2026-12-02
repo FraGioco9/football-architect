@@ -12,8 +12,8 @@ const DAYS=CONTRACT_POLICY.earningDays;
 interface ContractRow {
  career_status:string;contract_id:number|null;club_key:string|null;
  signed_at_ms:number|null;start_tick:number|null;end_tick:number|null;
- duration_seasons:number|null;signed_salary_arc:number|null;effective_salary_arc:number|null;
- mandate_id:number|null;agent_username:string|null;paid_arc:number;
+ duration_seasons:number|null;signed_salary_cc:number|null;effective_salary_cc:number|null;
+ mandate_id:number|null;agent_username:string|null;paid_cc:number;
 }
 const unavailable=()=>new ApiError(503,'player_contract_unavailable');
 const valid=(n:unknown,min=0):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=min;
@@ -44,12 +44,12 @@ export async function readPublicPlayerContractAtWorld(db:Database,playerId:numbe
  const row=await db.prepare(`SELECT json_extract(p.payload_json,'$.career_status') AS career_status,
  c.id AS contract_id,c.club_key,c.signed_at_ms,c.start_tick,
  ${PUBLIC_EFFECTIVE_END_SQL} AS end_tick,
- c.duration_seasons,c.annual_salary_arc AS signed_salary_arc,
- ${PUBLIC_EFFECTIVE_SALARY_SQL} AS effective_salary_arc,
+ c.duration_seasons,c.annual_salary_cc AS signed_salary_cc,
+ ${PUBLIC_EFFECTIVE_SALARY_SQL} AS effective_salary_cc,
  m.id AS mandate_id,a.username AS agent_username,
- COALESCE((SELECT SUM(pc.due_arc-pc.outstanding_arc)
+ COALESCE((SELECT SUM(pc.due_cc-pc.outstanding_cc)
  FROM payroll_claim_outstanding pc JOIN payroll_runs pr ON pr.id=pc.run_id
- WHERE pc.contract_id=c.id AND pr.generation=w.generation AND pr.season=w.season_number),0) AS paid_arc
+ WHERE pc.contract_id=c.id AND pr.generation=w.generation AND pr.season=w.season_number),0) AS paid_cc
  FROM generated_players p CROSS JOIN world_state w
  ${effectiveJoin}
  LEFT JOIN player_signed_contracts c ON c.id=COALESCE(${effectiveId},(
@@ -66,20 +66,20 @@ export async function readPublicPlayerContractAtWorld(db:Database,playerId:numbe
  if(row.career_status!=='active')return {...base,status:'unavailable',contract:null,representation:null};
  const representation=publicContractRepresentation(row.mandate_id,row.agent_username);
  if(row.contract_id===null)return {...base,status:'free_agent',contract:null,representation};
- const {contract_id,club_key,signed_at_ms,start_tick,end_tick,duration_seasons,signed_salary_arc,effective_salary_arc,paid_arc}=row;
+ const {contract_id,club_key,signed_at_ms,start_tick,end_tick,duration_seasons,signed_salary_cc,effective_salary_cc,paid_cc}=row;
  if(!valid(contract_id,1)||typeof club_key!=='string'||!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(club_key)
  ||!valid(signed_at_ms,1)||!valid(start_tick)||!valid(end_tick)||end_tick<=start_tick
- ||!valid(duration_seasons,1)||duration_seasons>3||!valid(signed_salary_arc,1)||!valid(effective_salary_arc,1)||!valid(paid_arc))throw unavailable();
+ ||!valid(duration_seasons,1)||duration_seasons>3||!valid(signed_salary_cc,1)||!valid(effective_salary_cc,1)||!valid(paid_cc))throw unavailable();
  const pending=before.seasonNumber===0||before.day===0||start_tick>tick;
  const origin=Math.max(first,start_tick);
  const elapsed=pending?0:Math.max(0,Math.min(completed,end_tick)-origin);
- const earnedArc=accruedSalary(effective_salary_arc,elapsed);
- if(paid_arc>earnedArc)throw unavailable();
+ const earnedBaseCc=accruedSalary(effective_salary_cc,elapsed);
+ if(paid_cc>earnedBaseCc)throw unavailable();
  return {...base,status:pending?'signed_pending':'under_contract',representation,contract:{
   clubKey:club_key,signedAt:new Date(signed_at_ms).toISOString(),startTick:start_tick,endTick:end_tick,
   durationSeasons:duration_seasons,remainingDays:Math.max(0,end_tick-Math.max(completed,start_tick)),
-  signedSalaryArc:signed_salary_arc,currentSeasonalSalaryArc:effective_salary_arc,
-  earnedThisSeasonArc:earnedArc,paidThisSeasonArc:paid_arc
+  signedSalaryBaseCc:signed_salary_cc,currentSeasonalSalaryBaseCc:effective_salary_cc,
+  earnedThisSeasonBaseCc:earnedBaseCc,paidThisSeasonBaseCc:paid_cc
  }};
 }
 

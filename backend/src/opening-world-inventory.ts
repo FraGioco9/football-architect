@@ -68,7 +68,7 @@ async function inspectOpeningInventory(db:Database,retained:RetainedOpeningInput
     portraitValid=['pending','approved'].includes(row.status)&&(row.status==='approved'?typeof row.asset_key==='string'&&row.asset_key.length>0:row.asset_key===null);
    }
   }catch{/* require reconciliation; never overwrite the portrait */}
-  const indexValid=row.config_version===version&&row.market_value_arc===publicRecord.market_value_arc;
+  const indexValid=row.config_version===version&&row.market_value_cc===publicRecord.marketValueBaseCc;
   const readyForReuse=currentGeneration&&(projected||!rights.history)&&!hasSportingHistory&&!r.mandate&&!r.contract&&p.career_status==='active'&&lifecycle&&portraitValid&&indexValid;
   players.push({id:row.id,age:p.age as number,primaryNationality:p.nationality as string,primaryPosition:p.primary_position as string,primarySuitability,clubKey:null,representation:r.mandate?'human':r.contract?'unknown':'ai',careerStatus:p.career_status as string,hasSignedContract:!!r.contract,hasSportingHistory,hasApprovedPortrait:portraitValid&&row.status==='approved',readyForReuse,fingerprint:observation.rows[i].fingerprint});
  }

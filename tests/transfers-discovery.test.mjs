@@ -13,7 +13,7 @@ const player = (changes = {}) => ({
   ...changes
 });
 const response = (players, changes = {}) => ({
-  count: players.length, page: 1, pageSize: 50, totalPages: 1, players, ...changes
+  count: players.length, page: 1, pageSize: 50, totalPages: 1, ccDenomination:'cc-denomination-v2', players, ...changes
 });
 
 test('transfers discovery reuses the existing read-only public players query', () => {
@@ -87,22 +87,30 @@ test('model contains no writable market lifecycle or payment API', async () => {
 });
 
 test('Transfers forwards global market-value ordering and inclusive filters to the public API',()=>{
- assert.equal(transfersDiscoveryRequest({offset:50,name:'Marco Rossi',position:'CM',valueMin:'0',valueMax:'12000',sort:'market_value_arc',order:'desc'}),'/api/players?offset=50&name=Marco+Rossi&position=CM&valueMin=0&valueMax=12000&sort=market_value_arc&order=desc');
- for(const bad of [{valueMin:'-1'},{valueMax:'1.5'},{valueMin:'200',valueMax:'100'},{valueMax:'9007199254740992'},{sort:'age',order:'desc'},{sort:'market_value_arc',order:'up'},{order:'asc'}])assert.throws(()=>transfersDiscoveryRequest(bad),TypeError);
- const page=projectTransfersDiscovery(response([player({market_value_arc:0}),player({id:189,market_value_arc:4700}),player({id:190,market_value_arc:null}),player({id:191,market_value_arc:-2})]));
- assert.deepEqual(page.players.map(p=>p.market_value_arc),[0,4700,null,null]);
+ assert.equal(transfersDiscoveryRequest({offset:50,name:'Marco Rossi',position:'CM',valueMin:'0',valueMax:'12000',sort:'market_value_cc',order:'desc'}),'/api/players?offset=50&name=Marco+Rossi&position=CM&valueMin=0&valueMax=12000&sort=market_value_cc&order=desc');
+ for(const bad of [{valueMin:'-1'},{valueMax:'1.5'},{valueMin:'200',valueMax:'100'},{valueMax:'9007199254740992'},{sort:'age',order:'desc'},{sort:'market_value_cc',order:'up'},{order:'asc'}])assert.throws(()=>transfersDiscoveryRequest(bad),TypeError);
+ const page=projectTransfersDiscovery(response([player({market_value_cc:0}),player({id:189,market_value_cc:4700}),player({id:190,market_value_cc:null}),player({id:191,market_value_cc:-2})]));
+ assert.deepEqual(page.players.map(p=>p.market_value_cc),[0,4700,null,null]);
 });
 
 
-test('#830 Transfers uses explicit public ARC transport, with no silent legacy interpretation',()=>{
- assert.equal(transfersDiscoveryRequest({denomination:'arc2',valueMin:'100000',valueMax:'4700000',sort:'market_value_arc',order:'asc'}),'/api/players?offset=0&denomination=arc2&valueMin=100000&valueMax=4700000&sort=market_value_arc&order=asc');
- const legacy=response([player({market_value_arc:4700})]);
- const modern=response([player({market_value_arc:4700000})],{arcDenomination:'arc-denomination-v2'});
- assert.throws(()=>projectTransfersDiscovery(legacy,{denomination:'arc2'}),/invalid_transfers_denomination/);
- assert.throws(()=>projectTransfersDiscovery(modern),/invalid_transfers_denomination/);
- assert.throws(()=>transfersDiscoveryRequest({denomination:'arc1'}),/invalid_transfers_denomination/);
- const result=projectTransfersDiscovery(modern,{denomination:'arc2'});
- assert.equal(result.arcDenomination,'arc-denomination-v2');
- assert.equal(result.players[0].market_value_arc,4700000);
- assert.equal(result.players[0].transferAvailability,'not-published');
+test('Transfers rejects old ARC requests and responses instead of reinterpreting amounts',()=>{
+ assert.throws(()=>transfersDiscoveryRequest({denomination:'arc2'}),/invalid_transfers_denomination/);
+ assert.throws(()=>transfersDiscoveryRequest({sort:'market_value_arc',order:'asc'}),/invalid_transfers_sort/);
+ const legacy=response([player({market_value_arc:4700})],{ccDenomination:undefined,arcDenomination:'arc-denomination-v2'});
+ assert.throws(()=>projectTransfersDiscovery(legacy),/invalid_transfers_denomination/);
+ const current=response([player({market_value_cc:4700000})]);
+ assert.deepEqual(projectTransfersDiscovery(current),projectTransfersDiscovery(current,{denomination:'cc2'}));
+});
+
+test('#891 CC transfers adapter is explicit and preserves already-scaled amounts',()=>{
+ assert.equal(transfersDiscoveryRequest({denomination:'cc2',valueMin:'1001',sort:'market_value_cc',order:'asc'}),'/api/players?offset=0&denomination=cc2&valueMin=1001&sort=market_value_cc&order=asc');
+ const payload=response([player({market_value_cc:4700000})],{ccDenomination:'cc-denomination-v2'});
+ const result=projectTransfersDiscovery(payload,{denomination:'cc2'});
+ assert.equal(result.ccDenomination,'cc-denomination-v2');
+ assert.equal(result.players[0].market_value_cc,4700000);
+ assert.equal(Object.hasOwn(result.players[0],'market_value_arc'),false);
+ assert.throws(()=>projectTransfersDiscovery(payload,{denomination:'arc2'}));
+ assert.throws(()=>projectTransfersDiscovery({...payload,arcDenomination:'arc-denomination-v2'},{denomination:'cc2'}));
+ assert.throws(()=>transfersDiscoveryRequest({denomination:'cc2',sort:'market_value_arc',order:'asc'}));
 });

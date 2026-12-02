@@ -660,7 +660,7 @@ test('CLUB-HISTORY-04: each season has one expandable total row and hidden compe
  assert.doesNotMatch(firstPaint,/data-club-history-shell/,'no nested first-paint wrapper to shift heading');
  const generator=read('tools/generate-club-pages.mjs');
  assert.doesNotMatch(generator,/data-club-history-shell/,'no regenerated wrapper');
- assert.match(generator,/other\.hidden=view!=='history'/,'History does not flash on the Roster, Fixtures or Stats first paint');
+ assert.match(read('assets/club-first-paint.mjs'),/other\.hidden=view!=='history'/,'History does not flash on the Roster, Fixtures or Stats first paint');
  assert.match(firstPaint,/other\.hidden=view!=='history'/,'generated first-paint bootstrap keeps History hidden outside its view');
  assert.match(html,/<section class="club-history" aria-busy="false"><div class="club-history-table-wrap">/,'hydrated table starts without a History heading');
  assert.doesNotMatch(html,/<section class="club-history"[^>]*><h2>/,'no hydrated History title');
@@ -691,9 +691,9 @@ test('CLUB-HISTORY-04: each season has one expandable total row and hidden compe
  assert.doesNotMatch(script,/preferBatch|\/seasons\/.*\/overview/,'Club views use only the shared History endpoint');
  assert.match(read('backend/src/index.ts'),/readPublicClubHistory/,'backend exposes a dedicated club History projection');
  assert.match(read('assets/club-history-source.mjs'),/api\/clubs\/.*\/history/,'client reads the dedicated club History route');
- assert.match(script,/refreshClubHistory\(\);refreshClubOverview\(\)/,
+ assert.match(script,/refreshClubOverview\(\);loadOverviewProfile\(\);paint\(true\);refreshClubHistory\(\)/,
   'tab navigation restores both data readers without redundant requests');
- assert.match(script,/if\(!\['history','records'\]\.includes\(selected\.view\)\)return;/,
+ assert.match(script,/if\(!isActive\(\)\|\|!\['history','records'\]\.includes\(selected\.view\)\)return;/,
   'History and Records reuse the same world-verified read without aborting it when leaving either view');
  const cacheSource=read('assets/club-public-read-cache.mjs');
  assert.match(cacheSource,/sourceRevision,w\.generation,w\.revision,w\.seasonNumber,w\.day,w\.phase/,
@@ -707,8 +707,8 @@ test('CLUB-HISTORY-04: each season has one expandable total row and hidden compe
  });
  assert.match(devSeasonZero,/role="status">No games played<\/p>/);
  assert.doesNotMatch(devSeasonZero,/<table /,'Season 0 has a notice, not an empty table');
- assert.match(css,/margin:0 0 14px/,'desktop name/location spacing');
- assert.match(css,/font-size:clamp\(1\.2rem,4\.8vw,1\.5rem\);margin-bottom:10px/,'mobile name/location spacing');
+ assert.match(css,/\.club-header h1\{[^}]*margin:0 0 8px\}/,'desktop name/location spacing');
+ assert.match(css,/\.club-header h1\{font-size:clamp\(1\.2rem,4\.8vw,1\.5rem\);margin-bottom:6px\}/,'mobile name/location spacing');
 });
 
 test('CLUB-FIXTURES renderer: localized controls, opponent-only rows, venues and shootouts',async()=>{
@@ -789,7 +789,11 @@ test('CLUB-FIXTURES: parser-time controls and region label are localized without
  const {default:ui}=await import('../assets/club-fixtures.js');
  assert.doesNotMatch(ui.render(),/club-fixtures-notice|Loading fixtures/);
  assert.match(ui.render(),/data-club-fixture-text="next"/);
- assert.match(read('tools/generate-club-pages.mjs'),/fixtures\.setAttribute\('aria-label',fixtureLabels\.competition\)/);
+ const generator=read('tools/generate-club-pages.mjs');
+ assert.match(generator,/bootstrapClubFirstPaint\.toString\(\)/);
+ for(const source of [read('assets/club-first-paint.mjs'),read('clubs/_shared/index.html')]){
+  assert.match(source,/fixtures\.setAttribute\('aria-label',fixtureLabels\.competition\)/);
+ }
 });
 
 test('CLUB-FIXTURES: unknown canonical season shows its label without a selector skeleton',async()=>{
@@ -856,13 +860,13 @@ test('CLUB-FIXTURES: text-only hover and overview navigation, with sized skeleto
 test('CLUB-FIXTURES: DEV season initializes from protected bootstrap, not a public guess',()=>{
  const generator=read('tools/generate-club-pages.mjs');
  const generated=read('clubs/_shared/index.html');
- assert.match(generator,/window\.faDevPreviewMode===true&&window\.faDebugEnabled!==false/);
- assert.match(generator,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
- assert.match(generator,/initial=params\.has\('season'\)\?\(valid\?Math\.min\(limit,initial\):1\):limit/);
+ assert.match(read('assets/club-first-paint.mjs'),/window\.faDevPreviewMode===true&&window\.faDebugEnabled!==false/);
+ assert.match(read('assets/club-first-paint.mjs'),/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+ assert.match(read('assets/club-first-paint.mjs'),/initial=params\.has\('season'\)\?\(valid\?Math\.min\(limit,initial\):1\):limit/);
  assert.match(generated,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
  assert.doesNotMatch(read('assets/club-page.css'),/club-fixture-season-loading/);
  assert.doesNotMatch(generated,/club-fixture-season-loading/);
- assert.match(generator,/const requested=params\.get\('season'\),valid=/);
+ assert.match(read('assets/club-first-paint.mjs'),/const requested=params\.get\('season'\),valid=/);
  assert.match(read('assets/club-fixtures-controller.mjs'),/season:displaySeason,/);
  assert.match(read('assets/club-fixtures-controller.mjs'),/currentSeason:/);
  assert.match(read('assets/club-fixtures-controller.mjs'),/explicitSeason:/);
@@ -893,12 +897,27 @@ test('PERF-API-657 club identity-only projection matches canonical data and rend
      model.render(full,route,locale,'?season=1'),countryId+' '+view+' '+locale);
   }
 });
-test('PERF-API-657 preserves full Overview and native navigation from a lightweight Club tab',()=>{
- const source=read('assets/club-page.js');
- assert.match(source,/const identityOnly=selected\.view!=='overview'/);
- assert.match(source,/fetch\(manifestPath,\{credentials:'same-origin',cache:'force-cache'\}\)/);
- assert.match(source,/if\(typeof identityOnly!=='undefined'&&identityOnly&&next\.view==='overview'\)return;/);
- assert.match(source,/if\(identityOnly&&next\.view==='overview'\)\{\s*location\.replace\(location\.href\)/);
+test('PERF-API-657 loads Overview lazily without replacing a lightweight Club document',async()=>{
+ const source=read('assets/club-page.js'),css=read('assets/club-page.css');
+ assert.match(source,/selected\.view==='overview'\?fetch\(profilePath/);
+ assert.match(source,/fetch\(manifestPath,\{credentials:'same-origin',cache:'force-cache',signal:lifetimeSignal\}\)/);
+ assert.match(source,/\['loading','ready'\]\.includes\(profileState\)/);
+ assert.match(source,/manifest=mergeProfile\(profile\);profileState='ready'/);
+ assert.doesNotMatch(source,/identityOnly|location\.replace\(location\.href\)/);
+ assert.doesNotMatch(css,/--app-page-pad-top\s*:/);
+ assert.match(source,/if\(header&&stagedHeader&&headerLanguage!==language\(\)\)/,
+  'mounted same-locale identity must not be rewritten on tab or API completion');
+ const model=(await import('../assets/club-model.js')).default;
+ const slim=JSON.parse(read('clubs/_shared/identity.json')),route=model.route('/clubs/it/1/overview');
+ for(const locale of ['en','de','es','fr','it']){
+  const loading=model.render(slim,route,locale,'',{source:'loading'},null,null,null,null,null,'loading');
+  assert.match(loading,/class="app-panel club-identity club-first-paint-panel" aria-busy="true"/);
+  assert.match(loading,/club-fp-color-swatch/);
+  assert.doesNotMatch(loading,/class="club-description"|undefined|null|NaN/);
+  const unavailable=model.render(slim,route,locale,'',{source:'loading'},null,null,null,null,null,'unavailable');
+  assert.match(unavailable,/<p role="status">/);
+  assert.doesNotMatch(unavailable,/class="app-panel club-identity club-first-paint-panel"/);
+ }
 });
 
 test('PERF-API-657 all Club Overview profiles reproduce canonical translations and rivalries',async()=>{
@@ -928,7 +947,98 @@ test('PERF-API-657 all Club Overview profiles reproduce canonical translations a
 test('PERF-API-657 Overview never reads worldwide biographies or dynamic D1 to populate static identity',()=>{
  const source=read('assets/club-page.js');
  assert.match(source,/const manifestPath='\/clubs\/_shared\/identity\.json'/);
- assert.match(source,/const profilePath=identityOnly\?null:'\/clubs\/_profiles\/'/);
+ assert.match(source,/const profilePath='\/clubs\/_profiles\/'/);
  assert.doesNotMatch(source,/fetch\('\/clubs\/_shared\/manifest\.json'/);
  assert.match(source,/profile\.clubKey!==clubKey/);
+});
+
+
+test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fences a changed club',async()=>{
+ const source=readFileSync(new URL('../assets/club-page.js',import.meta.url),'utf8'),requests=[],jsonReads=[];
+ const location={pathname:'/clubs/it/1/overview',search:'',hash:'',href:'https://app.example.test/clubs/it/1/overview'};
+ const model={route(path){const p=path.split('/');return p.length===5&&p[1]==='clubs'?{base:p.slice(0,4).join('/'),countryId:p[2].toUpperCase(),clubId:Number(p[3]),view:p[4]}:null}};
+ const document={documentElement:{dataset:{},lang:'en'},title:'Original',getElementById:()=>null};
+ const window={faClubModel:model};
+ vmRunInNewContext(source,{window,document,location,URL,URLSearchParams,AbortController,
+  history:{replaceState(){throw Error('unexpected history write')}},
+  fetch:(path,opts)=>new Promise(resolve=>requests.push({path,opts,resolve})),console});
+ const host={},dispose=window.faMountClubDetail(host);
+ assert.equal(typeof dispose,'function');assert.equal(window.faMountClubDetail(host),dispose);
+ assert.equal(requests.length,2);
+ assert.equal(requests[0].path,'/clubs/_shared/identity.json');
+ assert.equal(requests[1].path,'/clubs/_profiles/IT-1.json');
+ assert.equal(requests[0].opts.signal,requests[1].opts.signal);
+ assert.equal(requests[0].opts.signal.aborted,false);
+ location.pathname='/clubs/it/2/overview';document.title='Destination';
+ const reply=path=>({ok:true,json:async()=>{jsonReads.push(path);throw Error('stale payload must never be parsed')}});
+ for(const req of requests.slice())req.resolve(reply(req.path));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');assert.equal(window.faClubCrests,undefined);
+ dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);
+ const next=window.faMountClubDetail({});
+ assert.equal(requests.length,4);assert.equal(requests[3].path,'/clubs/_profiles/IT-2.json');
+ assert.equal(requests[2].opts.signal.aborted,false);
+ next();assert.equal(requests[2].opts.signal.aborted,true);assert.equal(requests[3].opts.signal.aborted,true);
+ for(const req of requests.slice(2))req.resolve(reply(req.path));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');
+ location.pathname='/dashboard';assert.equal(window.faMountClubDetail({}),null);
+});
+
+
+test('NAV-PERSIST-01 Club first paint is scoped, restores saved tabs, and releases cold callbacks',()=>{
+ const source=read('assets/club-first-paint.mjs').replace(/^export /gm,'');
+ const events=[],dataset={},location={pathname:'/clubs/it/1/overview',search:''};
+ const element=()=>({dataset:{},hidden:false,attrs:{},textContent:'',querySelectorAll:()=>[],querySelector:()=>null,
+  setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},classList:{toggle(){}}});
+ function makeHost(){
+  const nodes=new Map([':scope > .club-header',':scope > .club-tabs','.club-first-paint-overview','.club-first-paint-other','.club-fixtures','[data-club-title-fallback]'].map(key=>[key,element()]));
+  const tabs=nodes.get(':scope > .club-tabs');Object.assign(tabs,{scrollLeft:0,scrollWidth:600,clientWidth:320});
+  const links=['overview','roster','fixtures','records','history'].map(view=>Object.assign(element(),{dataset:{clubFirstPaintTab:view}}));
+  tabs.querySelectorAll=()=>links;tabs.querySelector=()=>links.find(a=>a.attrs['aria-current']==='page');
+  nodes.get('.club-fixtures').dataset.labels=JSON.stringify({en:{competition:'Competition',season:'Season',all:'All'}});
+  return {querySelector:s=>nodes.get(s)||null,nodes,tabs,links};
+ }
+ const cold=makeHost();
+ const document={documentElement:{lang:'en',dataset},title:'',getElementById:()=>cold,querySelector(){throw Error('unscoped query')}};
+ const bootstrap=vmRunInNewContext(source+'\nbootstrapClubFirstPaint',{window:{addEventListener:(name,fn,opts)=>events.push({name,fn,opts})},document,location,URLSearchParams,AbortController,
+  sessionStorage:{getItem:key=>key.endsWith('/1')?'120':'200'}});
+ const args=Array(9).fill(null),dispose=bootstrap(...args);
+ assert.equal(typeof dispose,'function');assert.equal(bootstrap(...args),dispose);
+ assert.equal(cold.tabs.scrollLeft,120);assert.equal(cold.links[0].attrs['aria-current'],'page');
+ assert.equal(cold.nodes.get('.club-first-paint-other').hidden,true);assert.equal(events.length,1);
+ cold.tabs.scrollLeft=0;events[0].fn();assert.equal(cold.tabs.scrollLeft,120);
+ let rosterDisposals=0;cold.faClubRosterPreboot={dispose(){rosterDisposals++}};
+ dispose();dispose();assert.equal(rosterDisposals,1);assert.equal(events[0].opts.signal.aborted,true);
+ assert.equal(cold.faDisposeClubFirstPaint,undefined);assert.equal(cold.faClubRosterPreboot,undefined);
+ cold.tabs.scrollLeft=0;events[0].fn();assert.equal(cold.tabs.scrollLeft,0);
+ location.pathname='/clubs/it/2/history';const warm=makeHost(),end=bootstrap(...args,{host:warm,warm:true});
+ assert.equal(warm.tabs.scrollLeft,200);assert.equal(warm.links[4].attrs['aria-current'],'page');
+ assert.equal(warm.links[4].href,'/clubs/it/2/history');assert.equal(warm.nodes.get('.club-first-paint-other').hidden,false);
+ assert.equal(warm.nodes.get('.club-first-paint-overview').hidden,true);assert.equal(events.length,1,'warm entry never adds cold pageshow');
+ assert.equal(cold.tabs.scrollLeft,0);end();assert.equal(warm.faDisposeClubFirstPaint,undefined);
+});
+
+
+test('NAV-PERSIST-01 lazy Club profile deduplicates reads and does not repaint a departed club or tab',async()=>{
+ const source=read('assets/club-page.js');
+ const start=source.indexOf('  const loadOverviewProfile=()=>{');
+ const end=source.indexOf('  const paintOverviewIdentity=()=>{',start);
+ assert.ok(start>=0&&end>start);
+ const requests=[],published=[],controller=new AbortController();
+ const evaluate=vmRunInNewContext('(function({fetch,lifetimeSignal,mergeProfile,paintOverviewIdentity,isActive,selected}){let profileState="idle",manifest=null;const profilePath="/clubs/_profiles/IT-1.json";'+source.slice(start,end)+';return {loadOverviewProfile,getState:()=>profileState,getManifest:()=>manifest};})');
+ let active=true;const selected={view:'roster'};
+ const api=evaluate({fetch:(path,options)=>new Promise(resolve=>requests.push({path,options,resolve})),lifetimeSignal:controller.signal,mergeProfile:value=>value,paintOverviewIdentity:()=>published.push('identity'),isActive:()=>active&&!controller.signal.aborted,selected});
+ api.loadOverviewProfile();assert.equal(requests.length,0);
+ selected.view='overview';api.loadOverviewProfile();api.loadOverviewProfile();
+ assert.equal(api.getState(),'loading');assert.equal(requests.length,1);assert.equal(requests[0].options.signal,controller.signal);
+ selected.view='fixtures';requests[0].resolve({ok:true,json:async()=>({clubKey:'IT-1'})});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(api.getState(),'ready');assert.equal(api.getManifest().clubKey,'IT-1');assert.deepEqual(published,[]);
+ selected.view='overview';api.loadOverviewProfile();assert.equal(requests.length,1);
+ active=false;api.loadOverviewProfile();assert.equal(requests.length,1);
+ const fresh=evaluate({fetch:(path,options)=>new Promise(resolve=>requests.push({path,options,resolve})),lifetimeSignal:controller.signal,mergeProfile:value=>value,paintOverviewIdentity:()=>published.push('unexpected'),isActive:()=>!controller.signal.aborted,selected});
+ fresh.loadOverviewProfile();assert.equal(requests.length,2);
+ controller.abort();requests[1].resolve({ok:true,json:async()=>{throw Error('obsolete response must not be parsed')}});
+ await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(published,[]);assert.equal(fresh.getManifest(),null);
 });

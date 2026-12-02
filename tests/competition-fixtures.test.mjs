@@ -73,7 +73,7 @@ function node(tag='div'){
    if(index>=0){parent.children[index]=item;item.__parent=parent;}},
   removeAttribute(k){delete this.attrs[k]},setAttribute(k,v){this.attrs[k]=String(v)},
   remove(){if(this.__parent)this.__parent.children=this.__parent.children.filter(item=>item!==this)},
-  click(){this.clicked=true},focus(){this.focused=true},contains(){return false},addEventListener(k,fn){this.events[k]=fn},emit(k){this.events[k]?.({target:this})}};
+  click(){this.clicked=true},focus(){this.focused=true},contains(){return false},addEventListener(k,fn){this.events[k]=fn},removeEventListener(k,fn){if(this.events[k]===fn)delete this.events[k]},emit(k){this.events[k]?.({target:this})}};
  n.classList={
   add(cls){if(!n.className?.split(' ').includes(cls))n.className=[n.className,cls].filter(Boolean).join(' ')},
   remove(cls){n.className=(n.className||'').split(' ').filter(item=>item!==cls).join(' ')},
@@ -88,14 +88,14 @@ function setup(d=divisions[0],registry=routeRegistry,{source=null,fetchImpl=null
  const choices=rulesView.fixturesDisplayChoices(definition).map(c=>({...node('button'),id:"app-fixtures-round-option-"+c.value,dataset:{fixtureRoundChoice:String(c.value),menuValue:String(c.value)}}));
  fields.get('app-fixtures-picker').querySelectorAll=()=>choices;
  let state={season:'1',view:initialView,matchday:1};const listeners=[];
- const route={get:()=>state,subscribe:fn=>listeners.push(fn),defaultMatchday(){},set(patch,options){if(patch.matchday!==undefined&&!configured.some(c=>c.value===patch.matchday))return;state={...state,...patch};listeners.forEach(fn=>fn(state))}};
- const events={},emitted=[],sourceListeners=[];let liveSource=source;
- const window={faRoutesRegistry:registry,faCompetitionRules:rules,faCompetitionRulesView:rulesView,faCompetitionContext:{definition,seasonData:null},faCompetitionModel:competitionModel,faCompetitionDivision:definition.category==='domestic'?d:null,faCompetitionRoute:route,faAppRenderLanguage(){},dispatchEvent(event){emitted.push(event.type)},addEventListener(k,fn){events[k]=fn}};
+ const route={get:()=>state,subscribe(fn){listeners.push(fn);return ()=>{const i=listeners.indexOf(fn);if(i>=0)listeners.splice(i,1)}},defaultMatchday(){},set(patch,options){if(patch.matchday!==undefined&&!configured.some(c=>c.value===patch.matchday))return;state={...state,...patch};listeners.forEach(fn=>fn(state))}};
+ const events={},emitted=[],sourceListeners=[],observers=[];let liveSource=source;
+ const window={faRoutesRegistry:registry,faCompetitionRules:rules,faCompetitionRulesView:rulesView,faCompetitionContext:{definition,seasonData:null},faCompetitionModel:competitionModel,faCompetitionDivision:definition.category==='domestic'?d:null,faCompetitionRoute:route,faAppRenderLanguage(){},dispatchEvent(event){emitted.push(event.type)},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn)delete events[k]}};
  if(source){window.faWorldState={get:()=>liveSource,subscribe(fn){sourceListeners.push(fn);return ()=>{const i=sourceListeners.indexOf(fn);if(i>=0)sourceListeners.splice(i,1);}},emit(){for(const fn of [...sourceListeners])fn(liveSource)}};window.faCompetitionContext.selectedSeason=1;}
  const document={querySelector:selector=>selector===".app-fixtures-select"?node():null,addEventListener(){},documentElement:{lang:'en',dataset:{faDevSeasons:'2,3,4'}},getElementById:id=>id==='app-postseason-bracket'?bracket:fields.get(id),createElement:tag=>node(tag)};
  runInNewContext(read('assets/competition-tabs.js'),{window,document});
- runInNewContext(read('assets/competition-fixtures.js'),{window,document,Intl,Date,AbortController,fetch:fetchImpl,Event:class{constructor(type){this.type=type}},MutationObserver:class{observe(){}}});
- return {view:window.faFixtures,fields,route,choices,window,events,emitted,document,
+ runInNewContext(read('assets/competition-fixtures.js'),{window,document,Intl,Date,AbortController,fetch:fetchImpl,Event:class{constructor(type){this.type=type}},MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
+ return {view:window.faFixtures,fields,route,choices,window,events,emitted,document,observers,listeners,sourceListeners,
   publishSource(next){liveSource=next;for(const callback of [...sourceListeners])callback(next);}};
 }
 const schedule=(d,played=15)=>createPreviewStandings(d,30).fixtures.map(f=>({...f,kickoff:null,
@@ -1344,4 +1344,39 @@ test('PERF-API-657 confirmed unpublished draw is memoized only inside the same v
  view.publishSource({...state,world:{...world,revision:32}});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(calls,3,'new world revision retries unpublished collection');
+});
+
+
+test('FIXTURES-05 current shortcut follows the round selection readiness gate',()=>{
+ const r=setup(),button=r.fields.get('app-fixtures-current'),round=r.fields.get('app-fixtures-round');
+ r.document.documentElement.dataset.faStandingsLoading='true';
+ r.view.prepare(schedule(divisions[0]),{currentMatchday:8})();
+ assert.equal(button.hidden,false,'reserve shortcut geometry when schedule is already available');
+ assert.equal(round.disabled,true);
+ assert.equal(button.disabled,true,'no enabled-looking shortcut that cannot select');
+ button.emit('click');assert.equal(r.route.get().matchday,1);
+ r.document.documentElement.dataset.faStandingsLoading='false';
+ r.route.set({matchday:1});
+ assert.equal(round.disabled,false);assert.equal(button.disabled,false);
+ button.emit('click');assert.equal(r.route.get().matchday,8);assert.equal(button.hidden,true);
+});
+
+test('NAV-PERSIST-01 Fixtures disposal aborts pending official reads and fences old controllers',async()=>{
+ const division=divisions.find(d=>d.id==='IT-1');
+ const source={source:'authoritative',worldStatus:'ready',world:{generation:'550e8400-e29b-41d4-a716-446655440000',revision:7,seasonNumber:1,day:19,phase:'active'}};
+ const requests=[];const s=setup(division,routeRegistry,{source,fetchImpl:(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve}))});
+ const dispose=s.window.faMountCompetitionFixtures(s.document),oldApi=s.view,oldLinks=s.window.faCompetitionMatchLinks;
+ assert.equal(typeof dispose,'function');assert.equal(s.window.faMountCompetitionFixtures(s.document),dispose);
+ assert.equal(requests.length,1);assert.equal(s.listeners.length,1);assert.equal(s.sourceListeners.length,1);
+ const staleRoute=s.listeners[0],staleWorld=s.sourceListeners[0],staleContext=s.events['fa:competition-context-change'];
+ const staleCommit=oldApi.prepare(null),oldSnapshot=oldApi.snapshot();
+ dispose();dispose();assert.equal(requests[0].signal.aborted,true);
+ assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.faFixtures,undefined);assert.equal(s.window.faCompetitionMatchLinks,undefined);
+ assert.equal(s.events['fa:competition-context-change'],undefined);assert.ok(s.observers.every(o=>o.disconnected));
+ const fresh=s.window.faMountCompetitionFixtures(s.document),freshApi=s.window.faFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
+ const before=s.emitted.length;staleRoute(s.route.get());staleWorld(source);staleContext();staleCommit();oldSnapshot();oldApi.prepare(null)();
+ assert.equal(oldLinks.forFixture({},1),null);assert.equal(requests.length,2);assert.equal(s.emitted.length,before);
+ requests[0].resolve({status:404,ok:false});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(s.window.faFixtures,freshApi);assert.equal(s.emitted.length,before);assert.equal(requests[1].signal.aborted,false);
+ fresh();assert.equal(requests[1].signal.aborted,true);assert.equal(s.sourceListeners.length,0);assert.equal(s.listeners.length,0);
 });

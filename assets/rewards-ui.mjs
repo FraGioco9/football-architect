@@ -1,7 +1,7 @@
 import {seasonRewardReference,rewardSeasonFinished} from './competition-rewards.mjs';
-import {formatRewardBaseAmount} from './reward-arc-presentation.mjs';
+import {formatRewardBaseAmount} from './reward-cc-presentation.mjs';
 // data-reward-amount is always an immutable base-unit source, not visible text.
-function format(){
+export function format(){
  const locale=document.documentElement.lang||'en';
  for(const node of document.querySelectorAll('[data-reward-amount]')){
   const root=node.closest('[data-competition-rewards],[data-admin-rewards]');
@@ -10,27 +10,37 @@ function format(){
  }
 }
 format();new MutationObserver(format).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+if(location.pathname==='/competitions'&&document.querySelector('#app-divisions.app-world-view'))
+ void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
 function evidence(root,key){
  root.dataset.rewardHistory=String(key==='rewardEvidenceHistory');
  for(const node of root.querySelectorAll('[data-reward-state]'))node.hidden=node.dataset.rewardState!==key;
  format();
 }
-const competition=document.querySelector('[data-competition-rewards]');
-if(competition){
+const competitionScopes=new WeakMap();
+export function mountCompetitionRewards(competition=document.querySelector('[data-competition-rewards]')){
+ if(!competition)return null;
+ if(competitionScopes.has(competition))return competitionScopes.get(competition);
+ let disposed=false;
+ const active=()=>!disposed&&competition.isConnected!==false;
+ const cleanups=[];
  const tbody=competition.querySelector('[data-season-reward-rows]'),status=competition.querySelector('[data-season-reward-status]'),table=tbody.closest('table');
  const placeholder=tbody.innerHTML,legend=competition.querySelector('[data-season-reward-legend]'),tablePanel=competition.querySelector('[data-season-reward-table]'),heading=table.querySelector('[data-season-reward-heading]');
  for(const button of legend.querySelectorAll('[data-reward-disclosure]')){
   const group=button.dataset.rewardDisclosure;
   const rows=[...legend.querySelectorAll('[data-reward-detail]')].filter(row=>row.dataset.rewardDetail===group);
-  button.addEventListener('click',()=>{
+  const toggle=()=>{
+   if(!active())return;
    const open=button.getAttribute('aria-expanded')!=='true';
    button.setAttribute('aria-expanded',String(open));
    for(const row of rows)row.hidden=!open;
-  });
+  };
+  button.addEventListener('click',toggle);cleanups.push(()=>button.removeEventListener('click',toggle));
  }
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
  let signature='';
  function update(){
+  if(!active())return;
   const context=window.faCompetitionContext,read=window.faCompetitionSeasonReadState;
   const debug=window.faDebugEnabled===true;
   const model=seasonRewardReference(competition.dataset.competitionRewards,context,{debug});
@@ -80,10 +90,13 @@ if(competition){
   if(window.faCompetitionRenderDOM)window.faCompetitionRenderDOM.keyed(tbody,rows,row=>row.dataset.rewardClub);
   else tbody.replaceChildren(...rows);
  }
- for(const event of ['fa:competition-context-change','fa:competition-route-change','fa:source-change','fa:competition-season-read-state','fa:world-state-change'])window.addEventListener(event,update);
- new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- update();
+ for(const event of ['fa:competition-context-change','fa:competition-route-change','fa:source-change','fa:competition-season-read-state','fa:world-state-change']){window.addEventListener(event,update);cleanups.push(()=>window.removeEventListener(event,update));}
+ const observer=new MutationObserver(update);observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ const dispose=()=>{if(disposed)return;disposed=true;observer.disconnect();while(cleanups.length)cleanups.pop()();competitionScopes.delete(competition);};
+ competitionScopes.set(competition,dispose);update();return dispose;
 }
+window.faMountCompetitionRewards=mountCompetitionRewards;
+mountCompetitionRewards();
 const admin=document.querySelector('[data-admin-rewards]');
 if(admin){
  const status=admin.querySelector('[data-admin-rewards-status]'),content=admin.querySelector('[data-admin-rewards-content]'),host=document.querySelector('#app-admin');

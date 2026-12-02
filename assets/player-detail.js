@@ -1,7 +1,14 @@
 /* #502 — Club-style player Overview shared by public and protected draft detail. */
 (()=>{'use strict';
- const root=document.querySelector('[data-player-detail-mode]');if(!root)return;
+ if(window.faMountPlayerDetail)return;
+ const mounted=new WeakMap();
+ function mount(root,{allowPreview=false,mountTabs=null,mountHistoryScroll=null}={}){
+ if(!root)return null;
  const preview=root.dataset.playerDetailMode==='preview',panel=root.querySelector('[data-player-detail]');
+ if(!panel||!(root.dataset.playerDetailMode==='public'||preview&&allowPreview))return null;
+ if(mounted.has(root))return mounted.get(root);
+ const lifetime=new AbortController(),signal=lifetime.signal,mountedPath=location.pathname;
+ const active=()=>!signal.aborted&&location.pathname===mountedPath;
  const headingFallback=panel.querySelector('[data-detail-heading-fallback]');
  const portraitImage=panel.querySelector('[data-detail-portrait-photo]');
  const portraitFallback=panel.querySelector('[data-detail-portrait-placeholder]');
@@ -30,11 +37,11 @@
   }
   const ticket=portraitRequest;
   portraitImage.onload=()=>{
-   if(ticket!==portraitRequest)return;
+   if(!active()||ticket!==portraitRequest)return;
    portraitImage.hidden=false;portraitFallback.setAttribute('hidden','');
   };
   portraitImage.onerror=()=>{
-   if(ticket!==portraitRequest)return;
+   if(!active()||ticket!==portraitRequest)return;
    portraitImage.hidden=true;portraitFallback.removeAttribute('hidden');
    portraitImage.removeAttribute('src');
   };
@@ -47,9 +54,12 @@
  const back=preview?panel.querySelector('[data-detail-back]'):null,statusNode=panel.querySelector('[data-detail-status]');
  const views=[...panel.querySelectorAll('[data-detail-view]')];
  const viewBar=panel.querySelector('.app-player-detail-tabs');
+ let disposeTabs=viewBar?.faDisposePlayerViewTabs||null;
  const statsHost=preview?null:panel.querySelector('[data-detail-stats]');
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
+ const historyScroll=historyHost?.querySelector('.app-player-history-scroll');
+ let disposeHistoryScroll=historyScroll?.faDisposePlayerHistoryScroll||null;
  const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
  let contractData=null,contractState='loading';
  let historyController=null,historyControllerPromise=null;
@@ -131,7 +141,7 @@
   if(Object.hasOwn(groups,context.returnGroup))hash.set('group',context.returnGroup);
   if(numeric(context.returnPage)&&Number(context.returnPage)<=1000)hash.set('page',context.returnPage);
   if(context.returnScroll&&/^(0|[1-9][0-9]{0,5})$/.test(context.returnScroll))hash.set('scroll',context.returnScroll);
-  if(context.returnSort&&['name','nationality','positions','age','height','foot','market_value_arc',...attrKeys].includes(context.returnSort)){
+  if(context.returnSort&&['name','nationality','positions','age','height','foot','market_value_cc',...attrKeys].includes(context.returnSort)){
    hash.set('sort',context.returnSort);
    if(['asc','desc'].includes(context.returnOrder))hash.set('order',context.returnOrder);
   }
@@ -248,7 +258,19 @@
  }
  function renderClub(){
   if(!player)return;
-  if(preview||player.clubKey===null){setContent(clubNode,'Free Agent');return;}
+  if(preview){setContent(clubNode,'Free Agent');return;}
+  if(player.clubKey===null){
+   const stack=document.createElement('div');stack.className='app-player-detail-club-stack';
+   const image=document.createElement('img');image.className='app-player-detail-club-crest';
+   image.alt='';image.width=72;image.height=72;
+   image.addEventListener('error',()=>{
+    const placeholder=document.createElement('span');placeholder.className='app-player-detail-club-crest-placeholder';
+    placeholder.setAttribute('aria-hidden','true');image.replaceWith(placeholder);
+   },{once:true});
+   const label=document.createElement('span');label.className='app-player-detail-club-name';
+   label.textContent=({en:'Free Agent',it:'Svincolato',de:'Vereinslos',es:'Agente libre',fr:'Sans club'})[language()]||'Free Agent';
+   stack.append(image,label);clubNode.replaceChildren(stack);image.src='/assets/players/free-agent.svg';return;
+  }
   // Unknown/unavailable affiliation is not a verified free agent.
   const key=player.clubKey;
   if(typeof key==='string'&&!clubCatalogResolved){renderClubSkeleton();return;}
@@ -279,7 +301,7 @@
    .then(manifest=>Array.isArray(manifest.clubs)&&manifest.clubs.length===320?manifest:null)
    .catch(()=>null);
   const manifest=await clubCatalogPromise;
-  if(ticket!==request)return;
+  if(!active()||ticket!==request)return;
   clubCatalog=manifest;clubCatalogResolved=true;renderContract();historyController?.render();
   renderClub();
  }
@@ -301,13 +323,13 @@
  }
  let playerStatsRead=null;
  function readPlayerStatistics(number){
-  if(!playerStatsRead)playerStatsRead=fetch('/api/players/'+number+'/stats',{credentials:'omit',cache:'no-store'})
+  if(!playerStatsRead)playerStatsRead=fetch('/api/players/'+number+'/stats',{credentials:'omit',cache:'no-store',signal})
    .then(response=>{if(!response.ok)throw Error('player_stats_unavailable');return response.json();})
    .catch(error=>{playerStatsRead=null;throw error;});
   return playerStatsRead;
  }
  function ensurePlayerStats(){
-  if(preview||!statsHost||!id||!player||state!=='ready')return;
+  if(!active()||preview||!statsHost||!id||!player||state!=='ready')return;
   if(statsController){statsController.render();void statsController.load();return;}
   if(statsControllerPromise)return;
   statsControllerPromise=import('/assets/player-stats.mjs').then(async module=>{
@@ -321,7 +343,7 @@
      crests=catalog.clubCrests;
     }
    }catch{}
-   if(!player||state!=='ready')return;
+   if(!active()||!player||state!=='ready')return;
    statsController=module.createPlayerStatsView({host:statsHost,id,position:()=>player?.primary_position,
     locale:language,clubName:key=>labels?.get(key),
     clubCrest:key=>verifiedClubCrest(key,crests),
@@ -330,13 +352,14 @@
    if(view==='stats')await statsController.load();
    else statsController.render();
   }).catch(()=>{
+   if(!active())return;
    const note=statsHost.querySelector('[data-detail-stats-note]');
    if(note){note.hidden=false;note.textContent='Statistics unavailable';}
    statsHost.setAttribute('aria-busy','false');
   }).finally(()=>{statsControllerPromise=null});
  }
  function ensurePlayerMatches(){
-  if(preview||!matchesHost||!id||!player||state!=='ready')return;
+  if(!active()||preview||!matchesHost||!id||!player||state!=='ready')return;
   if(matchesController){matchesController.render();void matchesController.load();return;}
   if(matchesControllerPromise)return;
   matchesControllerPromise=import('/assets/player-matches.mjs').then(async module=>{
@@ -350,7 +373,7 @@
      crests=catalog.clubCrests;
     }
    }catch{}
-   if(!player||state!=='ready')return;
+   if(!active()||!player||state!=='ready')return;
    matchesController=module.createPlayerMatchesView({host:matchesHost,id,locale:language,
     clubName:key=>labels?.get(key),
     clubCrest:key=>verifiedClubCrest(key,crests),
@@ -361,12 +384,13 @@
      if(filters.competition!=='all')query.set('competition',filters.competition);
      query.set('limit',String(filters.limit));
      if(filters.cursor)query.set('cursor',filters.cursor);
-     const response=await fetch('/api/players/'+number+'/matches?'+query,{credentials:'omit',cache:'no-store'});
+     const response=await fetch('/api/players/'+number+'/matches?'+query,{credentials:'omit',cache:'no-store',signal});
      if(!response.ok)throw Error('player_matches_unavailable');
      return response.json();
     }});
    if(view==='matches')await matchesController.load();else matchesController.render();
   }).catch(()=>{
+   if(!active())return;
    const note=matchesHost.querySelector('[data-player-matches-note]');
    if(note){note.hidden=false;note.textContent='Matches unavailable';}
    matchesHost.setAttribute('aria-busy','false');
@@ -385,8 +409,8 @@
   if(['free_agent','retired','unavailable'].includes(c.status))return Object.keys(c).length===1;
   return typeof c.clubKey==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(c.clubKey)
     &&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))
-    &&['startTick','endTick','durationSeasons','remainingDays','salaryPerSeasonArc','paidThisSeasonArc'].every(k=>contractInteger(c[k]))
-    &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.salaryPerSeasonArc>0;
+    &&['startTick','endTick','durationSeasons','remainingDays','salaryPerSeasonCc','paidThisSeasonCc'].every(k=>contractInteger(c[k]))
+    &&c.endTick>c.startTick&&c.durationSeasons>=1&&c.durationSeasons<=3&&c.salaryPerSeasonCc>0;
  }
  // The same fixed mobile breakpoint applies to every club and signing timestamp.
  const contractCompactLayout=()=>window.matchMedia('(max-width:620px)').matches;
@@ -405,7 +429,7 @@
   },130);
  }
  function showContractTimeTooltip(trigger){
-  if(view!=='contract'||!contractCompactLayout()||!contractHost?.contains(trigger))return;
+  if(!active()||view!=='contract'||!contractCompactLayout()||!contractHost?.contains(trigger))return;
   if(contractTimeTrigger&&contractTimeTrigger!==trigger)contractTimeTrigger.removeAttribute('aria-describedby');
   contractTimeTrigger=trigger;
   if(!contractTimeTooltip){
@@ -439,7 +463,7 @@
   return trigger;
  }
  function renderContract(){
-  if(!contractHost)return;
+  if(!active()||!contractHost)return;
   hideContractTimeTooltip();
   const w=contractWords(),locale=language(),data=contractData,status=data?.contract?.status,c=['under_contract','signed_pending'].includes(status)?data.contract:null,m=data?.representation,compact=contractCompactLayout();
   contractHost.querySelectorAll('[data-contract-title]').forEach(node=>node.textContent=w[Number(node.dataset.contractTitle)]);
@@ -448,7 +472,7 @@
   if(note)note.textContent=contractState==='error'||status==='unavailable'?w[24]:'';
   contractHost.setAttribute('aria-busy',String(contractState==='loading'));
   const duration=n=>n+' '+({en:n===1?'season':'seasons',it:n===1?'stagione':'stagioni',de:n===1?'Saison':'Saisons',es:n===1?'temporada':'temporadas',fr:n===1?'saison':'saisons'}[locale]||'seasons');
-  const money=n=>globalThis.faMarketValue?.formatCompactArc(n,locale)||'—';
+  const money=n=>globalThis.faMarketValue?.formatCompactCc(n,locale)||'—';
   const day=t=>w[20]+' '+(Math.floor(t/56)+1)+' · '+w[21]+' '+(t%56+1);
   const expiry=t=>t%56===0?w[22]+' '+Math.floor(t/56):day(t-1);
   const states={under_contract:w[13],signed_pending:w[14],free_agent:w[15],retired:w[16],unavailable:w[17]};
@@ -458,8 +482,8 @@
    values.signed=contractSignedDate(c.signedAt,locale,compact);
    values.start=day(c.startTick);values.expiry=expiry(c.endTick);values.duration=duration(c.durationSeasons);
    values.remaining=new Intl.NumberFormat(locale,{style:'unit',unit:'day',unitDisplay:'long'}).format(c.remainingDays);
-   values.currentSalary=money(c.salaryPerSeasonArc);
-   values.paid=money(c.paidThisSeasonArc);
+   values.currentSalary=money(c.salaryPerSeasonCc);
+   values.paid=money(c.paidThisSeasonCc);
    const entry=clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===c.clubKey);
    const match=c.clubKey.split('-'),link=document.createElement('a');link.className='app-player-history-link';link.href='/clubs/'+match[0].toLowerCase()+'/'+match[1]+'/overview';
    link.textContent=contractClubName(entry,c.clubKey,compact);
@@ -485,7 +509,7 @@
   });
  }
  function ensurePlayerHistory(){
-  if(preview||!historyHost||state==='loading')return;
+  if(!active()||preview||!historyHost||state==='loading')return;
   if(!id||!player||state!=='ready'){
    // The detail heading/status already explains the identity failure.
    historyHost.querySelector('[data-player-contract-rows]').replaceChildren();
@@ -496,14 +520,14 @@
   if(historyController){historyController.render();void historyController.load();return;}
   if(historyControllerPromise)return;
   historyControllerPromise=import('/assets/player-history.mjs').then(async module=>{
-   if(!player||state!=='ready')return;
+   if(!active()||!player||state!=='ready')return;
    historyController=module.createPlayerHistoryView({
     host:historyHost,id,locale:language,
     // Only genuine signed terms; never infer events from current affiliation.
     clubName:key=>clubCatalog?.clubs?.find(item=>item.countryId+'-'+item.clubId===key)?.primaryName||key,
      clubCrest:key=>verifiedClubCrest(key,clubCatalog?.clubCrests),
      fetchContracts:async number=>{
-      const response=await fetch('/api/players/'+number+'/contracts',{credentials:'omit',cache:'no-store'});
+      const response=await fetch('/api/players/'+number+'/contracts',{credentials:'omit',cache:'no-store',signal});
       if(!response.ok)throw Error('contract history unavailable');
       return response.json();
      }
@@ -511,6 +535,7 @@
    if(!clubCatalogResolved)void resolveClubCatalog(request,true);
     if(view==='history')await historyController.load();else historyController.render();
   }).catch(()=>{
+   if(!active())return;
    // Clear the initial skeleton even if the module fails to load.
    historyHost.querySelector('[data-player-contract-rows]')?.replaceChildren();
    const note=historyHost.querySelector('[data-player-contract-note]');
@@ -524,8 +549,9 @@
   }).finally(()=>{historyControllerPromise=null});
  }
  function render(){
+  if(!active())return;
   if(marketLabel){marketLabel.textContent=globalThis.faMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.faMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
-  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactArc(player?.market_value_arc,language())||'—');
+  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactCc(player?.market_value_cc,language())||'—');
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
   // Browser title depends on public entity identity, not the selected tab.
   const candidate=player&&(safeName(player.display_name)||safeName([player.first_name,player.last_name].filter(Boolean).join(' ')));
@@ -606,21 +632,22 @@
   if(!session.ok){permissionCache?.clear();throw Error('denied');}
   const csrf=(await session.json()).csrfToken;
   if(typeof csrf!=='string'||!csrf)throw Error('denied');
-  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId,denomination:'arc2'})});
+  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId,denomination:'cc2'})});
   if(!resp.ok){if(resp.status===401||resp.status===403)permissionCache?.clear();throw Error(resp.status===401||resp.status===403?'denied':'expired');}
   const draft=await resp.json();
-  if(draft.arcDenomination!=='arc-denomination-v2'||draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
+  if(draft.ccDenomination!=='cc-denomination-v2'||draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
   const p=draft.candidates[Number(context.index)-1];
   // Legacy snapshots never contained preview_id; verified draft and index suffice.
   if(!p||(p.preview_id!==undefined&&p.preview_id!=='trial-'+String(context.index).padStart(4,'0')))throw Error('expired');
   previewCommitted=draft.status==='committed';
   // Explicit public/detail projection. Never retain internal options or metadata.
-  const permitted=['first_name','last_name','display_name','nationality','secondary_nationality','age','height_cm','preferred_foot','primary_position','secondary_positions','career_status','market_value_arc'];
+  const permitted=['first_name','last_name','display_name','nationality','secondary_nationality','age','height_cm','preferred_foot','primary_position','secondary_positions','career_status','market_value_cc'];
   const projected=Object.fromEntries(permitted.filter(k=>Object.hasOwn(p,k)).map(k=>[k,p[k]]));
   projected.attributes=Object.fromEntries(attrKeys.filter(k=>Number.isSafeInteger(p.attributes?.[k])).map(k=>[k,p.attributes[k]]));
   return projected;
  }
  async function load(){
+  if(!active())return;
   const ticket=++request;
   // Protected draft detail must not expose bfcache-private candidate data
   // until rechecking the active session and server-side draft on return.
@@ -644,12 +671,12 @@
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group'].includes(k))))throw Error('not-found');
    const response=preview?{player:await authorizedDraft()}:await (async()=>{
-    const res=await fetch('/api/players/'+id+'?denomination=arc2',{credentials:'omit',cache:'no-store'});
+    const res=await fetch('/api/players/'+id+'?denomination=cc2',{credentials:'omit',cache:'no-store',signal});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
-    if(res.headers.get('X-FA-ARC-Denomination')!=='arc-denomination-v2')throw Error('error');
+    if(res.headers.get('X-FA-CC-Denomination')!=='cc-denomination-v2')throw Error('error');
     return await res.json();
    })();
-   if(ticket!==request)return;
+   if(!active()||ticket!==request)return;
    const data=response?.player;
    if(!data||typeof data!=='object'||typeof data.display_name!=='string')throw Error('error');
    player=data;selectedPosition=positionCodes()[0]||null;state='ready';
@@ -657,7 +684,7 @@
     contractData=validContract(response)?response:null;
     contractState=contractData?'ready':'error';
    }
-  }catch(error){if(ticket!==request)return;player=null;state=['denied','expired','not-found'].includes(error.message)?error.message:'error';}
+  }catch(error){if(!active()||ticket!==request)return;player=null;state=['denied','expired','not-found'].includes(error.message)?error.message:'error';}
   // Protected preview details confirm Admin only after their live draft read.
   if(preview&&(state==='ready'||state==='denied')){
    const allowed=state==='ready';
@@ -669,16 +696,17 @@
  }
  if(contractHost){
   const contractMedia=window.matchMedia('(max-width:620px)');
-  contractMedia.addEventListener('change',renderContract);
-  window.addEventListener('resize',hideContractTimeTooltip);
-  document.addEventListener('scroll',hideContractTimeTooltip,true);
-  document.addEventListener('pointerdown',event=>{if(!contractTimeTrigger?.contains(event.target))hideContractTimeTooltip();});
+  contractMedia.addEventListener('change',renderContract,{signal});
+  window.addEventListener('resize',hideContractTimeTooltip,{signal});
+  document.addEventListener('scroll',hideContractTimeTooltip,{capture:true,signal});
+  document.addEventListener('pointerdown',event=>{if(!contractTimeTrigger?.contains(event.target))hideContractTimeTooltip();},{signal});
  }
  function syncViewParam(url,target){
   if(target==='overview')url.searchParams.delete('view');
   else url.searchParams.set('view',target);
  }
  function setView(next){
+  if(!active())return;
   if(!['overview','info',...(preview?[]:['contract','stats','matches','history'])].includes(next)||next===view)return;
   view=next;
   const url=new URL(location.href);
@@ -705,8 +733,30 @@
   if(url.pathname+url.search+url.hash!==current)
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
  }
- window.addEventListener('popstate',()=>{view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':'overview');normalizeViewUrl();render();});
- window.addEventListener('pageshow',e=>{if(e.persisted&&(preview||view==='contract'))void load();});
- new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- normalizeViewUrl();render();void load();
+ window.addEventListener('popstate',()=>{if(!active())return;view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':'overview');normalizeViewUrl();render();},{signal});
+ window.addEventListener('pageshow',e=>{if(active()&&e.persisted&&(preview||view==='contract'))void load();},{signal});
+ const observer=new MutationObserver(render);
+ observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ function dispose(){
+  if(signal.aborted)return;
+  lifetime.abort();request++;observer.disconnect();resetPortrait();disposeTabs?.();disposeHistoryScroll?.();
+  statsController?.dispose();matchesController?.dispose();historyController?.dispose();
+  contractTimeTrigger?.removeAttribute('aria-describedby');
+  window.clearTimeout(contractTimeClose);contractTimeTooltip?.remove();
+  contractTimeTooltip=contractTimeTrigger=contractTimeClose=null;
+  if(document.documentElement.dataset.playerDetailView===view)delete document.documentElement.dataset.playerDetailView;
+  mounted.delete(root);
+ }
+ mounted.set(root,dispose);
+ normalizeViewUrl();render();
+ if(!disposeTabs&&mountTabs)disposeTabs=mountTabs(viewBar,preview,{warm:true});
+ if(!disposeHistoryScroll&&mountHistoryScroll)disposeHistoryScroll=mountHistoryScroll(historyScroll);
+ void load();return dispose;
+ }
+ window.faMountPlayerDetail=(root,{mountTabs=null,mountHistoryScroll=null}={})=>mount(root,{mountTabs,mountHistoryScroll});
+ const root=document.querySelector('[data-player-detail-mode]');
+ if(root){
+  mount(root,{allowPreview:true});
+  if(root.dataset.playerDetailMode==='public')void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
+ }
 })();

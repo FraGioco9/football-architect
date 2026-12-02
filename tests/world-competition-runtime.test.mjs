@@ -14,7 +14,7 @@ import {it1Demo} from "./fixtures/it-1-demo.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const source=read("assets/competition-page.js");
 // The hook exists only in this Node VM, never in the browser-served code.
-const marker="  start().catch(()=>{fail();publishSeasonReadState('unavailable');}).finally(()=>window.faStandingsLoading?.set(\'bootstrap\',false));";
+const marker="  const handle={dispose,ready:null};";
 assert.equal(source.split(marker).length,2);
 const demoSource=source.replace(marker,
   "  window.__faFixtureHooks = { createStandingsRow, attachFormTooltips };\n"+marker);
@@ -837,4 +837,55 @@ test('SEASON-0 rollback: enabled DEV world transitions without optional faDevSea
  assert.equal(api.setDebugSeason(1),true,'DEV Season 1 can be reactivated');
  assert.equal(desktop.children.length,16,'DEV Season 1 can remount its provisional identities');
  assert.equal(mobile.children.length,16);
+});
+
+test('NAV-PERSIST-01 Competition page lifetime fences detached callbacks and releases resources in reverse order',()=>{
+ const begin=source.indexOf('  function createCompetitionPageLifetime('),end=source.indexOf('  window.faMountCompetitionPage=',begin);
+ const create=runInNewContext(source.slice(begin,end)+';createCompetitionPageLifetime',{console});
+ let current=true,seen=[],callback,observed;
+ const target={addEventListener(type,fn){callback=fn;},removeEventListener(type,fn){assert.equal(fn,callback);seen.push('listener removed')}};
+ class Observer{constructor(fn){observed=fn}observe(){}disconnect(){seen.push('observer disconnected')}}
+ const life=create(()=>current);
+ const release=life.add(()=>seen.push('released callback must not run'));release();
+ life.on(target,'event',()=>seen.push('event'));
+ life.observe(Observer,()=>seen.push('observer'),target);
+ life.add(()=>seen.push('provider disposed'));
+ callback();observed();assert.deepEqual(seen,['event','observer']);
+ current=false;callback();observed();assert.deepEqual(seen,['event','observer']);
+ life.dispose();life.dispose();assert.equal(life.active(),false);
+ assert.deepEqual(seen,['event','observer','provider disposed','observer disconnected','listener removed']);
+ current=true;callback();observed();assert.equal(seen.length,5);
+ const fresh=create(()=>current);fresh.on(target,'event',()=>seen.push('fresh'));callback();assert.equal(seen.at(-1),'fresh');fresh.dispose();
+});
+
+test('NAV-PERSIST-01 Competition page ignores obsolete manifest and dependency completions',async()=>{
+ const address='https://example.test',sourceUrl=address+'/assets/competition-page.js';
+ const root={isConnected:true},readStates=[],events=[],loads=[];
+ let releaseManifest,releaseDependency,validations=0,reads=0;
+ const document={currentScript:null,documentElement:{dataset:{}},getElementById:()=>root,
+  querySelector(selector){return selector==='meta[name="fa-competition"]'?{content:window.location.pathname.split('/')[2]}:null;}};
+ const window={location:new URL(address+'/competitions/int-1/standings?season=1'),
+  faRoutesRegistry:{resolveSeasonQuery:()=>({season:1})},
+  faCompetitionModel:{expandCompactManifest:input=>input,validManifest:()=>{validations++;return true},competitionById:(_manifest,id)=>({id,category:'international'})},
+  faStandingsLoading:{set:(...args)=>readStates.push(args)},dispatchEvent:event=>events.push(event.type)};
+ const fetch=()=>{reads++;return new Promise(resolve=>{releaseManifest=resolve;})};
+ runInNewContext(source,{window,document,URL,fetch,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
+ const dependency=(name)=>{loads.push(name);return new Promise(resolve=>{releaseDependency=resolve;});};
+ const first=window.faMountCompetitionPage({sourceUrl,loadDependency:dependency});
+ assert.equal(window.faMountCompetitionPage({sourceUrl}),first);assert.equal(reads,1);
+ first.dispose();first.dispose();window.location=new URL(address+'/clubs');
+ const before=JSON.stringify(readStates);releaseManifest({ok:true,json:async()=>({})});await first.ready;
+ assert.equal(validations,0);assert.equal(events.length,0);assert.equal(loads.length,0);assert.equal(JSON.stringify(readStates),before);
+ assert.equal(window.faCompetitionContext,undefined);assert.equal(window.faCompetitionContextApi,undefined);
+ window.location=new URL(address+'/competitions/int-2/standings?season=1');
+ const second=window.faMountCompetitionPage({sourceUrl,loadDependency:dependency});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(reads,1,'immutable catalogue is shared');assert.equal(validations,1);
+ assert.equal(window.faCompetitionContext.definition.id,'int-2');assert.deepEqual(loads,['world-calendar-model.js']);
+ const stale=window.faCompetitionContextApi;second.dispose();window.location=new URL(address+'/players');
+ const after=JSON.stringify(readStates),count=events.length;
+ assert.equal(stale.selectSeason(2),false);assert.equal(stale.replaceSeasonData({},1),false);stale.clearSeasonData();
+ releaseDependency();await second.ready;
+ assert.equal(events.length,count);assert.equal(JSON.stringify(readStates),after);assert.deepEqual(loads,['world-calendar-model.js']);
+ assert.equal(window.faCompetitionContext,undefined);assert.equal(window.faStandingsMobile,undefined);
 });

@@ -275,7 +275,7 @@ test('Admin captions are inert and section gaps use site spacing',async()=>{
 
 test('Inspection routes reuse the canonical Admin shell and expose no execute controls',async()=>{const {renderAdminReset,renderAdminEconomy}=await import('../tools/render-admin-inspection.mjs');const reset=readFileSync(new URL('../admin/reset/index.html',import.meta.url),'utf8'),economy=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');assert.ok(reset.includes(renderAdminReset()));assert.ok(economy.includes(renderAdminEconomy()));assert.match(reset,/<table class="inspection-preview-table">/);assert.equal((reset.match(/data-inspection-count="/g)||[]).length,4);assert.doesNotMatch(reset,/app-players-table-scroll inspection-table/);for(const page of [reset,economy]){assert.match(page,/<p class="inspection-summary-label" data-inspection-summary data-inspection-state="checking" role="status"/);assert.equal((page.match(/data-inspection-summary/g)||[]).length,1);}assert.equal((reset.match(/data-inspection-scope disabled/g)||[]).length,4);assert.equal((economy.match(/data-inspection-tab="/g)||[]).length,6);assert.match(reset,/data-inspection-copy="confirm" disabled/);assert.doesNotMatch(reset,/data-admin-reset-confirm/);});
 
-test('Economy shares site cards, active tabs, tables and pagination without redundant headings',()=>{const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');assert.match(page,/app-competition-stat-card app-competition-stat-card--compact inspection-metric/);assert.match(page,/app-competition-tab is-active" role="tab" id="inspection-tab-overview"/);assert.equal((page.match(/class="app-players-table" data-inspection-table/g)||[]).length,4);assert.equal((page.match(/class="app-players-pagination inspection-pagination"/g)||[]).length,2);assert.doesNotMatch(page,/<h2 data-inspection-copy="reconciliation"/);assert.match(page,/inspection-status-row/);});
+test('Economy shares site cards, active tabs, tables and pagination without redundant headings',()=>{const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');assert.match(page,/app-competition-stat-card app-competition-stat-card--compact inspection-metric/);assert.match(page,/app-competition-tab is-active" role="tab" id="inspection-tab-overview"/);assert.equal((page.match(/class="app-players-table" data-inspection-table/g)||[]).length,4);assert.equal((page.match(/class="app-players-pagination inspection-pagination"/g)||[]).length,4);assert.doesNotMatch(page,/<h2 data-inspection-copy="reconciliation"/);assert.match(page,/inspection-status-row/);});
 
 test('Monitoring uses the canonical protected shell and static geometry without write controls',async()=>{const {renderAdminMonitoring}=await import('../tools/render-admin-monitoring.mjs');const page=readFileSync(new URL('../admin/monitoring/index.html',import.meta.url),'utf8');assert.ok(page.includes(renderAdminMonitoring()));assert.match(page,/data-admin-monitoring aria-busy="true"/);assert.match(page,/data-monitoring-refresh/);assert.equal((page.match(/data-monitoring-value="/g)||[]).length,20);assert.doesNotMatch(page,/data-admin-contracts|data-inspection-preview|data-inspection-scope|<form/);});
 
@@ -324,4 +324,81 @@ test('Audit reserves both dropdown chevrons in generated HTML and provides a rea
  assert.equal((html.match(/<select[^>]+ hidden tabindex="-1" aria-hidden="true" disabled/g)||[]).length,2);
  const css=readFileSync(new URL('../assets/admin-audit.css',import.meta.url),'utf8');
  assert.ok(css.includes('.audit-table .audit-player-link{display:inline;'));
+});
+
+
+test('Economy overview and wallets reserve all approved aggregate slots in canonical first paint',()=>{
+ const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');
+ const overview=page.slice(page.indexOf('id="inspection-panel-overview"'),page.indexOf('id="inspection-panel-clubs"'));
+ const wallets=page.slice(page.indexOf('id="inspection-panel-wallets"'),page.indexOf('id="inspection-panel-rewards"'));
+ for(const field of ['netIssued','circulation','treasuries','walletTotal','reserveBalance','reserveHeld','reserveAvailable','stock','accountCount','invalidTransactions','invalidBalances','invalidHolds','nextPayday'])assert.ok(overview.includes('data-inspection-value="'+field+'">—'),field);
+ for(const field of ['walletCount','walletTotal','walletHeld','walletAvailable'])assert.ok(wallets.includes('data-inspection-value="'+field+'">—'),field);
+ assert.equal((overview.match(/inspection-metric"/g)||[]).length,4);
+ assert.equal((wallets.match(/inspection-metric"/g)||[]).length,4);
+ assert.match(overview,/data-inspection-copy="circulationNote"/);
+ assert.match(wallets,/data-inspection-copy="walletNote"/);
+ assert.doesNotMatch(wallets,/data-inspection-list|<table|owner_id/);
+});
+
+
+test('Economy lists reserve canonical filter controls and expanded table slots on first paint',()=>{
+ const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');
+ for(const field of ['country','club','status','season','day','purpose','accountKind','reversal','from','to'])assert.equal((page.match(new RegExp('data-inspection-filter="'+field+'"','g'))||[]).length,1,field);
+ for(const kind of ['clubs','ledger']){
+  assert.match(page,new RegExp('data-inspection-apply="'+kind+'"[^>]*disabled'));
+  assert.match(page,new RegExp('data-inspection-clear="'+kind+'"[^>]*disabled'));
+ }
+ assert.equal((page.match(/data-inspection-dropdown-placeholder/g)||[]).length,6);
+ assert.ok(page.indexOf('src="/assets/admin-licenses.js"')<page.indexOf('src="/assets/admin-inspection.js"'));
+ const clubOptions=page.slice(page.indexOf('data-inspection-filter="club"'),page.indexOf('</select>',page.indexOf('data-inspection-filter="club"')));
+ assert.equal((clubOptions.match(/<option /g)||[]).length,321);
+ assert.match(page,/data-inspection-copy="dateUtc"/);
+ assert.match(page,/data-inspection-copy="reversalState"/);
+ assert.match(page,/data-inspection-hydrating="true" aria-busy="true"/);
+});
+
+
+test('Economy filtered requests are snapshot-bound and cursor proposals do not mutate the last successful page',()=>{
+ const source=readFileSync(new URL('../assets/admin-inspection.js',import.meta.url),'utf8');
+ const start=source.indexOf('function listRequestState('),end=source.indexOf('function activeList()',start);
+ assert.ok(start>=0&&end>start);
+ const propose=new Function('URLSearchParams',source.slice(start,end)+';return listRequestState;')(URLSearchParams);
+ const token='a'.repeat(64),cursor='1770000000:'+('b'.repeat(36));
+ const initial={data:{nextCursor:cursor},cursor:null,history:[],filters:{purpose:'REWARD'}};
+ const next=propose('ledger',initial,1,token);
+ assert.deepEqual(initial.history,[]);assert.equal(initial.cursor,null);
+ assert.deepEqual(next.history,[null]);assert.equal(next.cursor,cursor);
+ const query=new URLSearchParams(next.path.split('?')[1]);
+ assert.equal(query.get('cursor'),cursor);assert.equal(query.get('checkpoint'),token);assert.equal(query.get('purpose'),'REWARD');
+ const prior=propose('ledger',{...initial,...next},-1,token);
+ assert.deepEqual(prior.history,[]);assert.equal(prior.cursor,null);assert.ok(!new URLSearchParams(prior.path.split('?')[1]).has('cursor'));
+ const reset=propose('ledger',{...initial,...next},0,token,{season:'0',day:'0'});
+ assert.deepEqual(reset.history,[]);assert.equal(reset.cursor,null);assert.equal(new URLSearchParams(reset.path.split('?')[1]).get('season'),'0');
+ const clubs=propose('clubs',{data:{page:2},history:[],cursor:null,filters:{country:'IT'}},1,token);
+ const q=new URLSearchParams(clubs.path.split('?')[1]);assert.equal(q.get('page'),'3');assert.equal(q.get('country'),'IT');assert.equal(q.get('checkpoint'),token);
+});
+
+
+test('Economy payday panels have static navigation, no invented first-paint seasons, and paid components',()=>{
+ const page=readFileSync(new URL('../admin/economy/index.html',import.meta.url),'utf8');
+ const payroll=page.slice(page.indexOf('id="inspection-panel-payroll"'),page.indexOf('id="inspection-panel-ledger"'));
+ assert.equal((page.match(/data-inspection-period-nav="/g)||[]).length,2);
+ assert.equal((page.match(/data-inspection-period-season>—/g)||[]).length,8);
+ assert.equal((page.match(/data-inspection-period-day>—/g)||[]).length,8);
+ assert.equal((payroll.match(/data-inspection-value="payroll-[12]-(?:28|56)-humanPaidCc"/g)||[]).length,4);
+ assert.equal((payroll.match(/data-inspection-value="payroll-[12]-(?:28|56)-aiPaidCc"/g)||[]).length,4);
+ assert.match(payroll,/data-inspection-copy="paidSplitNote"/);
+ const source=readFileSync(new URL('../assets/admin-inspection.js',import.meta.url),'utf8');
+ assert.ok(source.includes('/api/admin/economy/summary?view=periods&season='));
+ const start=source.indexOf('function nextPeriodStart('),end=source.indexOf('function paintPaydayControls()',start);
+ const {nextPeriodStart,periodWindowMatches}=new Function(source.slice(start,end)+';return {nextPeriodStart,periodWindowMatches};')();
+ for(const last of [1,2,3,4,5,49,50]){
+  const back=[last];while(true){const next=nextPeriodStart(back.at(-1),last,-1);if(next===null)break;back.push(next);}
+  const forward=[1];while(true){const next=nextPeriodStart(forward.at(-1),last,1);if(next===null)break;forward.push(next);}
+  assert.deepEqual(forward,back.reverse());
+ }
+ const rows=[0,1,2,3].map(i=>({season:3+Math.floor(i/2),day:i%2?56:28}));
+ assert.equal(periodWindowMatches({rewards:{rows},payroll:{rows}},3),true);
+ assert.equal(periodWindowMatches({rewards:{rows},payroll:{rows:rows.slice(1)}},3),false);
+ assert.equal(periodWindowMatches({rewards:{rows},payroll:{rows}},4),false);
 });

@@ -146,7 +146,7 @@
       rewardOutcome:"Outcome",
       rewardClubs:"Clubs",
       rewardWeight:"Weight",
-      rewardPerClubAmount:"$ARC per club",
+      rewardPerClubAmount:"{currency} per club",
       rewardRank:"Rank",
       rewardCreditSchedule:"Planned payments",
       rewardPaymentDay:"Payment",
@@ -483,7 +483,7 @@
       rewardOutcome:"Ergebnis",
       rewardClubs:"Vereine",
       rewardWeight:"Gewicht",
-      rewardPerClubAmount:"$ARC pro Verein",
+      rewardPerClubAmount:"{currency} pro Verein",
       rewardRank:"Rang",
       rewardCreditSchedule:"Geplante Zahlungen",
       rewardPaymentDay:"Zahlung",
@@ -820,7 +820,7 @@
       rewardOutcome:"Resultado",
       rewardClubs:"Clubes",
       rewardWeight:"Peso",
-      rewardPerClubAmount:"$ARC por club",
+      rewardPerClubAmount:"{currency} por club",
       rewardRank:"Posición",
       rewardCreditSchedule:"Pagos previstos",
       rewardPaymentDay:"Pago",
@@ -1157,7 +1157,7 @@
       rewardOutcome:"Résultat",
       rewardClubs:"Clubs",
       rewardWeight:"Poids",
-      rewardPerClubAmount:"$ARC par club",
+      rewardPerClubAmount:"{currency} par club",
       rewardRank:"Rang",
       rewardCreditSchedule:"Versements prévus",
       rewardPaymentDay:"Versement",
@@ -1494,7 +1494,7 @@
       rewardOutcome:"Esito",
       rewardClubs:"Club",
       rewardWeight:"Peso",
-      rewardPerClubAmount:"$ARC per club",
+      rewardPerClubAmount:"{currency} per club",
       rewardRank:"Posizione",
       rewardCreditSchedule:"Pagamenti previsti",
       rewardPaymentDay:"Pagamento",
@@ -1692,11 +1692,6 @@
   // Mobile nodes are hydrated dynamically after the first language pass.
   const words = () => document.querySelectorAll("[data-app-i18n]");
   const accessible = () => document.querySelectorAll("[data-app-aria]");
-  const dashboard = document.getElementById("app-dashboard");
-  const calendar = document.getElementById("app-calendar");
-  const settings = document.getElementById("app-settings");
-  const divisions = document.getElementById("app-divisions");
-  const worldHistory = document.getElementById("world-history");
   const links = {
     dashboard: document.getElementById("app-nav-dashboard"),
     calendar: document.getElementById("app-nav-calendar"),
@@ -1819,6 +1814,7 @@
     if (path === "/calendar") return "calendar";
     if (path === "/settings") return "settings";
     if (path === "/admin" || path.startsWith("/admin/")) return "admin";
+    if (/^\/profile\/[A-Za-z0-9_]{3,24}$/.test(path)) return "public-profile";
     if (path === "/account" || path.startsWith("/account/")) return "profile";
     if (path === "/dashboard") return "dashboard";
     return "dashboard";
@@ -1841,7 +1837,12 @@
       if(definition)for(const node of document.querySelectorAll('[data-competition-outcome]'))node.textContent=runtime.faCompetitionRulesView[node.hasAttribute('data-competition-legend')?'legendLabel':'outcomeLabel'](definition,{kind:node.dataset.competitionOutcome,targetPhaseId:node.dataset.competitionTarget},language());
     }
     for (const node of words()) {
-      if (Object.hasOwn(strings, node.dataset.appI18n)) node.textContent = strings[node.dataset.appI18n];
+      if (Object.hasOwn(strings, node.dataset.appI18n)) {
+        const copy=strings[node.dataset.appI18n];
+        if(node.dataset.appI18n==='rewardPerClubAmount'){
+          if(node.dataset.currencySymbol)node.textContent=copy.replace('{currency}',node.dataset.currencySymbol);
+        }else node.textContent=copy;
+      }
     }
     for (const node of accessible()) {
       if (Object.hasOwn(strings, node.dataset.appAria)) node.setAttribute("aria-label", strings[node.dataset.appAria]);
@@ -1859,6 +1860,11 @@
     renderWorldProgress();
   }
   function renderView() {
+    const dashboard = document.getElementById("app-dashboard");
+    const calendar = document.getElementById("app-calendar");
+    const settings = document.getElementById("app-settings");
+    const divisions = document.getElementById("app-divisions");
+    const worldHistory = document.getElementById("world-history");
     rewriteAppLinks();
     const current = activeView();
     if (dashboard) dashboard.hidden = current !== "dashboard";
@@ -1876,11 +1882,16 @@
     renderLanguage();
   }
   window.faAppRenderLanguage = renderLanguage;
+  window.faAppRenderView = renderView;
   window.addEventListener("fa:competition-context-change",renderLanguage);
   new MutationObserver(renderLanguage).observe(document.documentElement, {
     attributes: true, attributeFilter: ["lang"]
   });
   renderView();
+  // Settings already owns its persistent language/theme controls; only
+  // request the bounded navigation installer, never rebind the shell.
+  if(window.location.pathname==='/settings')
+    void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
   // Mobile player names and scroll fades are scoped to pages with player tables.
   const mobileTablePath=(window.location.pathname||'').replace(/\/+$/,'');
   if((mobileTablePath==='/players'||mobileTablePath.startsWith('/clubs/')||

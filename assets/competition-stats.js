@@ -178,6 +178,7 @@
    li.append(create('span',rank,'fa-dev-stats-rank'),identityNode,create('strong',format(key,record[key],record)));return li;
   }
   function showAll(button,records,ranks,key,labelKey,label,player){
+   if(destroyed)return;
    removeDialog(false);opener=button;
    const current=create('dialog',undefined,'fa-dev-stats-dialog');dialog=current;
    const header=create('div',undefined,'fa-dev-stats-dialog-header'),title=localized('h3',labelKey,label);title.id='fa-dev-stats-dialog-title';
@@ -212,6 +213,7 @@
   }
   let previousPresentation=null;
   function render(){
+   if(destroyed)return;
    panel.dataset.faStatsSelectedView=view;
    const presentation=JSON.stringify([view,invalid,stats,view==='overview'?document.documentElement.lang:null]);
    if(previousPresentation===presentation&&content.firstElementChild){sync();return;}
@@ -254,9 +256,10 @@
    panel.addEventListener('fa:stats-shell-selection',onShellSelection);
    views.forEach(([id,key,label],index)=>{
    const button=localized('button',key,label,'language-trigger');button.type='button';button.dataset.statsView=id;
-   const select=focus=>{removeDialog(false);view=id;render();if(focus)button.focus()};
+   const select=focus=>{if(destroyed)return;removeDialog(false);view=id;render();if(focus)button.focus()};
    button.addEventListener('click',()=>select(false));
    button.addEventListener('keydown',event=>{
+    if(destroyed)return;
     const next=event.key==='ArrowRight'?(index+1)%3:event.key==='ArrowLeft'?(index+2)%3:event.key==='Home'?0:event.key==='End'?2:null;
     if(next===null)return;event.preventDefault();removeDialog(false);view=views[next][0];render();navButtons[next].focus();
    });navButtons.push(button);nav.append(button);

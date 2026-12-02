@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {matchPublicContext,publicClubIdentityCatalog} from '../assets/match-public-context.mjs';
 import {parseRoute,buildRoute} from '../assets/routes-registry.mjs';
 import {publicRequestFile,isAllowlistedPublicPath,planPublicFiles} from '../tools/publication-guard.mjs';
@@ -524,4 +525,46 @@ test('#577 responsive Match Detail: no visible events, official XI slots, portra
  assert.ok(!css.includes('.app-match-events{'));
  assert.match(stats,/startingSlot:index\+1/);
  assert.match(stats,/startingRole:p\.started/);
+});
+
+test('NAV-PERSIST-01 match controller owns reads and ignores an obsolete response after route exit',async()=>{
+ const source=read('assets/match-detail.js').replace(/\bimport\(/g,'loadModule(');
+ const requests=[],observers=[];
+ const location={pathname:'/matches/42'};
+ const document={documentElement:{lang:'en'},title:'Match 42',querySelector:()=>null};
+ const window={};
+ const root=()=>({dataset:{},querySelector:()=>null,querySelectorAll:()=>[]});
+ const scope={document,window,location,AbortController,URLSearchParams,Intl,
+  MutationObserver:class{constructor(fn){this.fn=fn;this.disconnected=false;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
+  fetch:(url,opts)=>new Promise(resolve=>requests.push({url,signal:opts.signal,resolve})),
+  loadModule:async()=>({})};
+ runInNewContext(source,scope);
+ const old=root(),dispose=window.faMountMatchDetail(old);
+ try{
+  assert.equal(window.faMountMatchDetail(old),dispose);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].url,'/api/matches/42');
+  assert.equal(observers.length,1);
+  location.pathname='/matches/43';document.title='Match 43';
+  dispose();dispose();
+  assert.equal(requests[0].signal.aborted,true);
+  assert.equal(observers[0].disconnected,true);
+  const next=root(),disposeNext=window.faMountMatchDetail(next);
+  try{
+   assert.equal(requests.length,2);
+   assert.equal(requests[1].url,'/api/matches/43');
+   requests[0].resolve({ok:false,status:404});
+   await new Promise(resolve=>setImmediate(resolve));
+   observers[0].fn();
+   assert.equal(document.title,'Match 43','departed controller cannot change incoming title');
+   assert.equal(old.dataset.matchLoad,undefined,'departed controller cannot paint missing result');
+   assert.equal(requests.length,2,'no obsolete follow-up reads');
+   requests[1].resolve({ok:false,status:404});
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(next.dataset.matchLoad,'missing','current match retains canonical missing behavior');
+   assert.equal(document.title,'Match — Football Conductor');
+  }finally{disposeNext()}
+  assert.equal(requests[1].signal.aborted,true);
+  assert.equal(observers[1].disconnected,true);
+ }finally{dispose();for(const request of requests)request.resolve({ok:false,status:404})}
 });

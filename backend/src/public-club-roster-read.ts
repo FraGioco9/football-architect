@@ -11,7 +11,7 @@ import {projectPublicFootballerDirectoryRecord,type InternalFootballer} from './
 const clubKeys=new Set(clubs.map(club=>club.countryId+'-'+club.clubId));
 if(clubKeys.size!==320)throw Error('Invalid canonical club catalogue');
 interface RosterRow {id:number;payload_json:string}
-interface ContractRosterRow extends RosterRow {start_tick:number;end_tick:number;effective_salary_arc:number;mandate_id:number|null;agent_username:string|null}
+interface ContractRosterRow extends RosterRow {start_tick:number;end_tick:number;effective_salary_cc:number;mandate_id:number|null;agent_username:string|null}
 interface StoredPlayer extends InternalFootballer {age?:number}
 
 /** No LIMIT or OFFSET; contract source enforces effective generation/date. The returned count is always players.length. */
@@ -37,7 +37,7 @@ export async function readPublicClubRosterContracts(db:Database,clubKey:string){
  const before=await readWorld(db);await assertOpeningPublished(db);
  const tick='CASE WHEN w.season_number=0 THEN 0 ELSE (w.season_number-1)*56+MAX(w.day,1)-1 END';
  const rows=(await db.prepare(`SELECT p.id,p.payload_json,c.start_tick,${PUBLIC_EFFECTIVE_END_SQL} AS end_tick,
-  ${PUBLIC_EFFECTIVE_SALARY_SQL} AS effective_salary_arc,m.id AS mandate_id,a2.username AS agent_username FROM ${CURRENT_PLAYER_CONTRACTS_SQL} a
+  ${PUBLIC_EFFECTIVE_SALARY_SQL} AS effective_salary_cc,m.id AS mandate_id,a2.username AS agent_username FROM ${CURRENT_PLAYER_CONTRACTS_SQL} a
   INNER JOIN generated_players p ON p.id=a.player_id
   INNER JOIN player_signed_contracts c ON c.id=a.contract_id
   INNER JOIN world_state w ON w.id=1 AND w.generation=c.world_generation
@@ -52,7 +52,7 @@ export async function readPublicClubRosterContracts(db:Database,clubKey:string){
   if(index>0&&row.id<=rows[index-1].id)throw new ApiError(503,'roster_unavailable');
   const stored=JSON.parse(row.payload_json) as StoredPlayer;
   return {...projectPublicFootballerDirectoryRecord(stored,{publicId:row.id,currentAge:stored.age}),
-   contract:{...publicRosterContractFacts(row.start_tick,row.end_tick,row.effective_salary_arc),
+   contract:{...publicRosterContractFacts(row.start_tick,row.end_tick,row.effective_salary_cc),
     representation:publicContractRepresentation(row.mandate_id,row.agent_username)}};
  });
  return {clubKey,count:players.length,players};

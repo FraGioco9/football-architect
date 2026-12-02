@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 
-const generatorFixturePaths=['404.html','backend/catalogues','clubs','tools','data','account','inbox','profile','admin','dashboard','calendar','settings','competitions','history','players','matches','transfers','templates','assets/flags','assets/competitions','assets/clubs','assets/public-image-urls.mjs','assets/matches-ball.svg','assets/world-catalog.mjs','assets/sporting-contract.js','assets/routes-registry.mjs','assets/routes-registry.js','assets/rules-registry.js','assets/club-fixtures.js','assets/club-model.js','assets/market-value-format.js','assets/club-records.js','assets/competition-model.js','assets/competition-rewards.mjs','assets/reward-arc-presentation.mjs','assets/arc-denomination.mjs','assets/arc-amount-format.mjs','assets/competition-rules.js','assets/competition-rules-view.js','assets/competition-stats.js','assets/world-calendar-model.js','assets/sidebar-evolution.js','assets/sidebar-first-paint.js','assets/role-navigation.js','assets/match-public-context.mjs'];
+const generatorFixturePaths=['404.html','backend/catalogues','clubs','tools','data','account','inbox','profile','admin','dashboard','calendar','settings','competitions','history','players','matches','transfers','templates','assets/flags','assets/competitions','assets/clubs','assets/public-image-urls.mjs','assets/matches-ball.svg','assets/world-catalog.mjs','assets/sporting-contract.js','assets/routes-registry.mjs','assets/routes-registry.js','assets/rules-registry.js','assets/club-fixtures.js','assets/club-model.js','assets/market-value-format.js','assets/club-records.js','assets/competition-model.js','assets/competition-rewards.mjs','assets/reward-cc-presentation.mjs','assets/cc-denomination.mjs','assets/cc-amount-format.mjs','assets/competition-rules.js','assets/competition-rules-view.js','assets/competition-stats.js','assets/world-calendar-model.js','assets/sidebar-evolution.js','assets/sidebar-first-paint.js','assets/role-navigation.js','assets/match-public-context.mjs','assets/player-view-tabs.mjs','assets/club-first-paint.mjs','assets/competition-first-paint.mjs'];
 function copyGeneratorFixture(fixture){
  for(const path of generatorFixturePaths){
   const destination=join(fixture,path);mkdirSync(join(destination,'..'),{recursive:true});
@@ -40,7 +40,21 @@ function reportGeneratorDrift(fixture){
   const bytes=readFileSync(join(fixture,path));
   if(bytes.toString('utf8')===before)continue;
   const destination=join(out,path);mkdirSync(join(destination,'..'),{recursive:true});writeFileSync(destination,bytes);
-  files.push({path,sha256:createHash('sha256').update(bytes).digest('hex')});
+  const sha256=createHash('sha256').update(bytes).digest('hex');
+  files.push({path,sha256});
+  // Emit the actual canonical generator result as a deterministic, bounded
+  // delta as well as the artifact. Consumers must verify both hashes.
+  // This is a failure diagnostic, not a way to bypass generation parity.
+  const after=bytes.toString('utf8');
+  let prefix=0,suffix=0;
+  while(prefix<before.length&&prefix<after.length&&before[prefix]===after[prefix])prefix++;
+  while(suffix<before.length-prefix&&suffix<after.length-prefix&&before[before.length-1-suffix]===after[after.length-1-suffix])suffix++;
+  const replacement=after.slice(prefix,after.length-suffix);
+  const oldHash=createHash('sha256').update(before).digest('hex');
+  const chunks=[];
+  for(let offset=0;offset<replacement.length;offset+=4000)chunks.push(replacement.slice(offset,offset+4000));
+  console.log('GENERATOR_DRIFT_META '+JSON.stringify({path,oldHash,sha256,prefix,suffix,chunks:chunks.length}));
+  chunks.forEach((chunk,index)=>console.log('GENERATOR_DRIFT_CHUNK '+JSON.stringify({path,index,chunk})));
  }
  mkdirSync(out,{recursive:true});
  writeFileSync(join(out,'manifest.json'),JSON.stringify({head:process.env.GITHUB_SHA||null,files},null,2));
@@ -95,15 +109,28 @@ test('CRLF serialized bootstraps check and generate canonical LF pages without h
    const path=join(fixture,'tools',name);
    writeFileSync(path,readFileSync(path,'utf8').replace(/\r?\n/g,'\r\n'));
   }
+  const playerTabs=join(fixture,'assets/player-view-tabs.mjs');
+  writeFileSync(playerTabs,readFileSync(playerTabs,'utf8').replace(/\r?\n/g,'\r\n'));
+  const playerTabsBefore=readFileSync(playerTabs);
+  const clubFirstPaint=join(fixture,'assets/club-first-paint.mjs');
+  writeFileSync(clubFirstPaint,readFileSync(clubFirstPaint,'utf8').replace(/\r?\n/g,'\r\n'));
+  const clubFirstPaintBefore=readFileSync(clubFirstPaint);
+  const competitionFirstPaint=join(fixture,'assets/competition-first-paint.mjs');
+  writeFileSync(competitionFirstPaint,readFileSync(competitionFirstPaint,'utf8').replace(/\r?\n/g,'\r\n'));
+  const competitionFirstPaintBefore=readFileSync(competitionFirstPaint);
+  assert.ok(playerTabsBefore.includes(Buffer.from('\r\n')),'External player bootstrap must reproduce Windows source');
   const source=join(fixture,'tools/render-world-calendar.mjs'),sourceBefore=readFileSync(source);
   assert.ok(sourceBefore.includes(Buffer.from('\r\n')),'Fixture must reproduce Windows bootstrap source');
-  const outputs=['calendar/index.html','competitions/it-1/index.html','clubs/_shared/index.html','profile/_shared/index.html','inbox/index.html'];
+  const outputs=['calendar/index.html','competitions/it-1/index.html','clubs/_shared/index.html','profile/_shared/index.html','inbox/index.html','players/_shared/index.html','admin/players/preview/player/index.html'];
   const before=outputs.map(path=>readFileSync(join(fixture,path),'utf8').replace(/\r\n/g,'\n'));
   const run=(...args)=>execFileSync(process.execPath,['tools/generate-app-pages.mjs',...args],{cwd:fixture,encoding:'utf8',stdio:['ignore','pipe','pipe']});
   assert.match(run('--check'),/22\/22/,'CRLF function source must compare equal to checked-in LF HTML');
   run();
   outputs.forEach((path,index)=>assert.equal(readFileSync(join(fixture,path),'utf8'),before[index],'Generated LF bytes: '+path));
   assert.deepEqual(readFileSync(source),sourceBefore,'Generator must not rewrite the CRLF source');
+  assert.deepEqual(readFileSync(playerTabs),playerTabsBefore,'Generator must not rewrite the external CRLF bootstrap');
+  assert.deepEqual(readFileSync(clubFirstPaint),clubFirstPaintBefore,'Generator must not rewrite the Club CRLF bootstrap');
+  assert.deepEqual(readFileSync(competitionFirstPaint),competitionFirstPaintBefore,'Generator must not rewrite the Competition CRLF bootstrap');
   const calendar=join(fixture,'calendar/index.html');
   writeFileSync(calendar,readFileSync(calendar,'utf8').replace('data-calendar-bootstrap','data-calendar-bootstrap-corrupted'));
   assert.throws(()=>run('--check'),error=>/Generated output differs from checked-in file: calendar\/index.html/.test(String(error.stderr)),'Real generated content drift must still fail');

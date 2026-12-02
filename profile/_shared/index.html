@@ -172,6 +172,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   fr:['Transferts','Compte','Connexion','Club','Effectif','Tactique','Entraînement','Académie','Finances','Boîte de réception','Portefeuille personnel','Indisponible','Fermer le menu'],
   it:['Trasferimenti','Account','Accedi','Club','Rosa','Tattiche','Allenamento','Academy','Finanze','Posta in arrivo','Portafoglio personale','Non disponibile','Chiudi menu']
  };
+ const compactClubName=matchMedia('(max-width:480px)');
  const phone=matchMedia('(max-width:720px)'),workspace=doc.querySelector('.fa-shell-workspace');
  const close=doc.createElement('button');
  close.type='button';close.className='shell-close';close.textContent='×';
@@ -203,6 +204,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  }
  menu.onclick=()=>drawer(true);close.onclick=backdrop.onclick=()=>drawer(false);
  phone.addEventListener('change',()=>{drawer(false);paint()});
+ compactClubName.addEventListener('change',paint);
  window.addEventListener('pageshow',event=>{if(event.persisted){drawer(false,false);paint()}});
  window.addEventListener('popstate',paint);
  window.addEventListener('fa:club-route-change',paint);
@@ -264,7 +266,12 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   }
   if(context&&shellChanged){
    context.replaceChildren();
-   if(v?.club){const name=doc.createElement('strong');name.textContent=v.club.name;const link=doc.createElement('a');link.href=v.club.path+'/overview';if(v.club.crest){const crest=new Image(28,28);crest.src=v.club.crest;crest.alt='';link.append(crest)}else{const fallback=doc.createElement('span');fallback.className='shell-club-crest-fallback';fallback.setAttribute('aria-hidden','true');link.append(fallback)}link.append(name);context.append(link);}
+   if(v?.club){const name=doc.createElement('strong');name.textContent=v.club.name;const link=doc.createElement('a');link.href=v.club.path+'/overview';link.setAttribute('aria-label',v.club.name);if(v.club.crest){const crest=new Image(28,28);crest.src=v.club.crest;crest.alt='';link.append(crest)}else{const fallback=doc.createElement('span');fallback.className='shell-club-crest-fallback';fallback.setAttribute('aria-hidden','true');link.append(fallback)}link.append(name);context.append(link);}
+  }
+  if(context&&v?.club){
+   const name=context.querySelector('a strong');
+   const label=compactClubName.matches?(v.club.compactName||v.club.name):v.club.name;
+   if(name&&name.textContent!==label)name.textContent=label;
   }
   if(clubMenu&&shellChanged){
    const world=sidebar.querySelector('[aria-labelledby="app-nav-world-title"]');if(world&&world.nextElementSibling!==clubMenu)world.after(clubMenu);
@@ -300,8 +307,10 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   }
   if(shellChanged)doc.querySelectorAll('[data-future-nav]').forEach(node=>node.remove());
   if(shellChanged&&v?.signedIn){
-   const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · $ARC',null,'wallet');
-   wallet.lastElementChild.textContent='$ARC';
+   // Keep the inline first-paint bootstrap independent of deferred formatter loading.
+   const currencySymbol='$CC';
+   const inbox=item(w[9],null,'inbox'),wallet=item(w[10]+' · '+currencySymbol,null,'wallet');
+   wallet.lastElementChild.textContent=currencySymbol;
    for(const el of [inbox,wallet]){el.dataset.futureNav='';el.title=w[11]}
    sidebar.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items')?.prepend(inbox);
    account?.before(wallet);
@@ -312,9 +321,48 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
 })();</script></header>
       <div class="fa-shell-content-scroll">
       <main class="app-main" id="main-content" tabindex="-1">
-        <section class="app-view app-user-profile" data-user-profile aria-labelledby="user-profile-name" aria-busy="true">
+        <section id="app-public-profile" class="app-view app-user-profile" data-user-profile aria-labelledby="user-profile-name" aria-busy="true">
           <h1 class="app-page-title" id="user-profile-name"><span class="app-skeleton-bar" aria-hidden="true"></span></h1>
           <p id="user-profile-status" role="status"></p>
+        </section>
+        <section id="app-settings" class="app-view app-settings-view" aria-labelledby="settings-title" hidden>
+          <h1 class="app-page-title" id="settings-title" data-app-i18n="settings">Settings</h1>
+          <div class="app-settings-grid">
+            <section class="app-panel app-settings-panel" aria-labelledby="app-language-heading">
+              <h2 id="app-language-heading" data-app-i18n="languageHeading">Language</h2>
+              <div class="app-settings-panel-content">
+                <p class="app-settings-hint" data-app-i18n="languageHelp">Choose the interface language. This preference is shared with the Landing and Guide on this device.</p>
+                <div class="settings-language-control language-control" id="language-control">
+                          <span class="sr-only" id="language-label" data-i18n="language">Language</span>
+                          <button type="button" class="language-trigger" id="site-language" role="combobox"
+                                  aria-labelledby="language-label language-value" aria-haspopup="listbox"
+                                  aria-expanded="false" aria-controls="language-options">
+                            <span id="language-value">English</span>
+                            <svg class="language-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                              <path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                          </button>
+                          <div class="language-menu" id="language-options" role="listbox" aria-labelledby="language-label" hidden>
+                            <div class="language-option" role="option" id="language-en" data-language="en" aria-selected="true">English</div>
+                            <div class="language-option" role="option" id="language-de" data-language="de" aria-selected="false">Deutsch</div>
+                            <div class="language-option" role="option" id="language-es" data-language="es" aria-selected="false">Español</div>
+                            <div class="language-option" role="option" id="language-fr" data-language="fr" aria-selected="false">Français</div>
+                            <div class="language-option" role="option" id="language-it" data-language="it" aria-selected="false">Italiano</div>
+                          </div>
+                        </div>
+              </div>
+            </section>
+            <section class="app-panel app-settings-panel" aria-labelledby="app-theme-heading">
+              <h2 id="app-theme-heading" data-app-i18n="themeHeading">Appearance</h2>
+              <div class="app-settings-panel-content">
+                <p class="app-settings-hint" data-app-i18n="themeHelp">Choose the site theme. It applies across the website and app on this device.</p>
+                <div class="app-theme-choices" role="group" aria-labelledby="app-theme-heading">
+                  <button type="button" class="app-theme-choice" id="theme-dark" data-theme-choice="dark" aria-pressed="true" data-app-i18n="themeDark">Dark</button>
+                  <button type="button" class="app-theme-choice" id="theme-light" data-theme-choice="light" aria-pressed="false" data-app-i18n="themeLight">Light</button>
+                </div>
+              </div>
+            </section>
+          </div>
         </section>
       </main>
       <footer class="app-footer"><span>FOOTBALL CONDUCTOR</span><span data-app-i18n="offline">OFFLINE · SINGLE PLAYER</span></footer>

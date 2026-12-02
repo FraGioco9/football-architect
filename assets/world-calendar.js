@@ -1,14 +1,22 @@
 // CAL-IMP-02: calendar selection is presentation state, never simulation progress.
 (()=>{
   'use strict';
-  const calendar=document.getElementById('world-calendar'),model=window.faWorldCalendarModel;
-  if(!calendar||!model)return;
+  if(window.faMountWorldCalendar)return;
+  const mounted=new WeakMap();
+  function mount(calendar){
+  const model=window.faWorldCalendarModel;
+  if(!calendar||!model)return null;
+  const existing=mounted.get(calendar);if(existing)return existing;
+  const lifetime=new AbortController(),signal=lifetime.signal;
+  const active=()=>!signal.aborted&&(!window.location||window.location.pathname.replace(/\/+$/,'')==='/calendar');
   const root=document.documentElement,days=model.createSeason(1).days;
   const clockAdapter=window.faWorldClockAdapter;
   let clockSnapshot=null,publicWorld=null;
   const buttons=[...calendar.querySelectorAll('[data-calendar-day]')];
   const rows=[...calendar.querySelectorAll('[data-week]')];
-  const get=id=>document.getElementById('calendar-'+id);
+  const section=calendar.closest?.('#app-calendar')??calendar;
+  const get=id=>typeof section.querySelector==='function'
+    ?section.querySelector('#calendar-'+id):document.getElementById('calendar-'+id);
   const words={
     en:{season:'Season',week:'Week',plan:'Season plan',cycle:'56 days · 8 weeks',view:'Calendar view',navigation:'Week navigation',previous:'Previous week',next:'Next week',day:'Day',days:'Days',selected:'Selected',preseason:'Preseason',pause:'Pause',transition:'Transition',official:'Official events',national:'Domestic round',international:'International round',federationFinal:'Federation Cup final',sovereignFinal:'Sovereign Cup final',key:'N · National   I · International   FC / SC · Cup finals   — · Pause   T · Transition'},
     de:{season:'Saison',week:'Woche',plan:'Saisonplan',cycle:'56 Tage · 8 Wochen',view:'Kalenderansicht',navigation:'Wochennavigation',previous:'Vorherige Woche',next:'Nächste Woche',day:'Tag',days:'Tage',selected:'Ausgewählt',preseason:'Saisonvorbereitung',pause:'Pause',transition:'Übergang',official:'Offizielle Ereignisse',national:'Nationaler Spieltag',international:'Internationale Runde',federationFinal:'Finale des Federation Cup',sovereignFinal:'Finale des Sovereign Cup',key:'N · National   I · International   FC / SC · Pokalfinals   — · Pause   T · Übergang'},
@@ -23,12 +31,13 @@
   const rememberWeek=(day=state.day)=>{manualWeekDay=day;pendingInitialWeek=false;delete root.dataset.calendarWeekPending};
   const currentWeekDay=()=>{
     const current=clockSnapshot?.current;
-    const viewedSeason=window.faCalendarSelectedSeason?.()??1;
+    const viewedSeason=window.faCalendarSelectedSeason?.()??(Number(root.dataset.calendarSeason)||publicWorld?.seasonNumber||1);
     return current&&current.season===viewedSeason&&Number.isInteger(current.day)&&current.day>=1&&current.day<=56?current.day:state.day;
   };
   const kind=(d,w)=>w[d.kind];
   const label=(d,w)=>w.day+' '+d.day+' · '+kind(d,w)+(d.events.length?' · '+d.events.map(e=>e.phase==='final'?w[e.marker==='FEDERATION-FINAL'?'federationFinal':'sovereignFinal']:w[e.family]+' '+e.round).join(' · '):'');
   function render(){
+    if(!active())return;
     const w=words[root.lang]||words.en,week=Math.ceil(state.day/7);
     root.dataset.calendarDay=String(state.day);root.dataset.calendarView=state.view;root.dataset.calendarWeek=String(week);
     for(const row of rows){
@@ -56,6 +65,7 @@
     window.dispatchEvent(new CustomEvent('fa:calendar-selection-change'));
   }
   function change(patch,focus=false){
+    if(!active())return;
     state={...state,...patch};render();
     saveUrl(true);
     if(focus)buttons[state.day-1].focus();
@@ -127,6 +137,7 @@
   // Public pages must never accept a browser-dispatched fictional or authoritative clock.
   const devClockEnabled=()=>window.faDebugEnabled===true&&(window.faDevPreviewMode===true||window.faDevCalendarClockSnapshot?.source?.kind==='dev');
   function updateClock(raw){
+    if(!active())return;
     try{clockSnapshot=devClockEnabled()&&raw?.source?.kind==='dev'?clockAdapter?.normalize(raw)??null:null}catch{clockSnapshot=null}
     if(pendingInitialWeek&&state.view==='week'&&manualWeekDay===null){
       const day=currentWeekDay();
@@ -163,7 +174,7 @@
     // A DEV presentation fixture: this control does not touch fixtures, standings or global simulation state.
     updateClock({source:{kind:'dev',reference:'fictional calendar DEV control'},current:{season:1,day}});
   });
-  window.addEventListener?.('fa:world-clock-snapshot',event=>updateClock(event.detail));
+  window.addEventListener?.('fa:world-clock-snapshot',event=>updateClock(event.detail),{signal});
   updateClock(window.faDevCalendarClockSnapshot??null);
   const hasLocation=()=>Boolean(window.location?.href)&&typeof URL!=='undefined';
   const returnPath=()=>{
@@ -180,14 +191,14 @@
     return '/calendar?'+p.toString();
   };
   const saveUrl=push=>{
-    if(!hasLocation()||!window.history)return;
+    if(!active()||!hasLocation()||!window.history)return;
     const target=returnPath();
     const hash=window.location.hash||'';
     if(window.location.pathname+window.location.search!==target)
       window.history[push?'pushState':'replaceState'](null,'',target+hash);
   };
   window.addEventListener?.('popstate',()=>{
-    if(!hasLocation())return;
+    if(!active()||!hasLocation())return;
     const params=new URL(window.location.href).searchParams;
     const view=params.get('calendarView');
     if(!['season','week'].includes(view))return;
@@ -201,12 +212,15 @@
     }
     state={...state,view,day:view==='week'?manualWeekDay??currentWeekDay():state.day};
     render();
-  });
-  window.faWorldCalendar=Object.freeze({getSelection:()=>Object.freeze({...state}),getPublicWorld:()=>publicWorld,setWeek:n=>{if(!Number.isInteger(n)||n<1||n>8)return false;const day=(n-1)*7+1;rememberWeek(day);change({day,view:'week'});return true}});
-  new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['lang']});
+  },{signal});
+  const api=Object.freeze({getSelection:()=>Object.freeze({...state}),getPublicWorld:()=>publicWorld,setWeek:n=>{if(!active()||!Number.isInteger(n)||n<1||n>8)return false;const day=(n-1)*7+1;rememberWeek(day);change({day,view:'week'});return true}});
+  window.faWorldCalendar=api;
+  const observer=new MutationObserver(render);
+  observer.observe(root,{attributes:true,attributeFilter:['lang']});
   render();
   const worldState=window.faWorldState;
   const syncPublicWorld=()=>{
+    if(!active())return;
     const snapshot=worldState.get();
     if(snapshot.source==='dev'){
       if(publicWorld){
@@ -228,5 +242,18 @@
     render();
     if(resolveWeek)saveUrl(false);
   };
-  if(worldState){worldState.subscribe(syncPublicWorld);syncPublicWorld();}
+  let unsubscribe;
+  if(worldState){unsubscribe=worldState.subscribe(syncPublicWorld);syncPublicWorld();}
+  function dispose(){
+    if(signal.aborted)return;
+    lifetime.abort();observer.disconnect();unsubscribe?.();
+    if(window.faWorldCalendar===api)delete window.faWorldCalendar;
+    for(const key of ['calendarDay','calendarWeek','calendarView','calendarSeason','calendarWeekExplicit','calendarWeekPending','calendarReady'])delete root.dataset[key];
+    mounted.delete(calendar);
+  }
+  mounted.set(calendar,dispose);
+  return dispose;
+  }
+  window.faMountWorldCalendar=mount;
+  mount(document.getElementById('world-calendar'));
 })();

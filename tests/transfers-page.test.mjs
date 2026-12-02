@@ -47,9 +47,9 @@ test('Transfers market value is read-only, global and reserved before hydration'
  for(const id of ['transfers-value-min','transfers-value-max','transfers-value-sort'])assert.ok(html.includes('id="'+id+'"'));
  assert.match(source,/import '\.\/market-value-format\.js'/);
  assert.equal((template.match(/fa-transfers-skeleton-value/g)||[]).length,(template.match(/class="fa-transfers-loading-row"/g)||[]).length);
- assert.match(template,/Market value \(Min, \$ARC\)/);
- assert.match(source,/valuation\.formatCompactArc\(player\.market_value_arc,currentLocale\(\)\)/);
- assert.match(source,/navigate\(\{\.\.\.state,sort:order\?'market_value_arc':'',order,offset:0\}\)/);
+ assert.match(template,/Market value \(Min, \{\{PUBLIC_CURRENCY_SYMBOL\}\}\)/);
+ assert.match(source,/valuation\.formatCompactCc\(player\.market_value_cc,currentLocale\(\)\)/);
+ assert.match(source,/navigate\(\{\.\.\.state,sort:order\?'market_value_cc':'',order,offset:0\}\)/);
  assert.doesNotMatch(source,/\.players\.sort\(/);
 });
 
@@ -86,4 +86,15 @@ test('#763 market value headers, amounts, missing values and loading bars share 
  assert.match(transfers,/\.fa-transfers-value \.app-players-sort-button\{justify-content:center\}/);
  assert.match(transfers,/\.fa-transfers-skeleton-value\{width:13ch;max-width:100%;margin-inline:auto\}/);
  assert.doesNotMatch(transfers,/\.fa-transfers-value\{[^}]*text-align:right/);
+});
+
+test('#920 Transfers only uses the explicitly allowlisted Free Agent asset for verified null affiliation',()=>{
+ const source=read('assets/transfers-page.mjs'),css=read('assets/transfers-page.css');
+ assert.match(source,/player\.affiliation==='free-agent'&&player\.clubKey===null/);
+ assert.match(source,/image\.src='\/assets\/players\/free-agent\.svg'/);
+ assert.match(source,/else tr\.append\(makeCell\('—'\)\)/);
+ assert.match(css,/\.fa-transfers-table tbody td\{height:49px\}/);
+ assert.equal(isAllowlistedPublicPath('assets/players/free-agent.svg'),true);
+ assert.equal(publicRequestFile('/assets/players/free-agent.svg'),'assets/players/free-agent.svg');
+ assert.equal(isAllowlistedPublicPath('assets/players/other.svg'),false);
 });
