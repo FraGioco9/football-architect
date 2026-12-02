@@ -98,7 +98,7 @@ test('Account browser global and its direct consumers use the canonical FC names
  assert.equal(window.document.documentElement.lang,'it');
  assert.equal(Object.hasOwn(window,'faAccountUI'),false);
  assert.deepEqual(listeners,['DOMContentLoaded','storage']);
- for(const path of ['account-login.js','account-onboarding.js','account-recovery.js','account-settings.js','account-verification.js','sidebar-first-paint.js']){
+ for(const path of ['account-login.js','account-onboarding.js','account-recovery.js','account-settings.js','account-verification.js','sidebar-first-paint.js','local-dev-inbox-link.js']){
   const consumer=await read('assets/'+path);
   assert.match(consumer,/window\.fcAccountUI\b/,path);
   assert.doesNotMatch(consumer,/\bfaAccountUI\b/,path);

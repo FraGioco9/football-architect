@@ -5,6 +5,7 @@ const rules=[
  ['legacy-brand','football[ _-]?architect|architect credits',true],
  ['currency-review','architect credits|\\$ARC|X-FA-ARC|arc-denomination',true],
  ['browser-storage','football-architect:|fa:(admin|player|shell-clock|dev):|fa-nav01-expanded|fa:roster-contracts:v[0-9]+',false],
+ ['flag-mask-namespace-review','(fa|fc)-flag-rounded-',false],
  ['account-ui-global-review','(^|[^[:alnum:]_])(fa|fc)AccountUI([^[:alnum:]_]|$)',false],
  ['frontend-namespace','(^|[^[:alnum:]_])fa[-_:][[:alnum:]_-]+|(^|[^[:alnum:]_])fa[A-Z][[:alnum:]_]*|data-fa-|--fa-',false],
  ['admin-document-contract-review','(fa|fc):admin-access|(^|[^[:alnum:]_])(fa|fc)Admin(Access|Dropdowns|PermissionsCache|GeneratorOptions)',false],
@@ -68,7 +69,7 @@ export function inventory(root,ref='HEAD'){
 // Exact lexical symbol inventory for coordinated producer/consumer changes.
 // Only emit matched identifiers and tracked paths, never surrounding source text.
 // SVG/JSON/data and historical prose remain covered by the broad path inventory.
-const symbolPattern='\\bfa[A-Z][A-Za-z0-9_]{0,95}\\b|data-fa-[[:alnum:]_-]+|--fa-[[:alnum:]_-]+|\\bfa[-:][[:alnum:]_:-]+|\\bFA_[A-Z0-9_]+|__fa_[[:alnum:]_]+__';
+const symbolPattern='\\bfa[A-Z][A-Za-z0-9_]{0,95}\\b|data-fa-[A-Za-z0-9_-]+|--fa-[A-Za-z0-9_-]+|\\bfa[-:][A-Za-z0-9_:-]+|\\bFA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__';
 const symbolPathspecs=['js','mjs','cjs','ts','mts','cts','css','html','yml','yaml','py','ps1','sh'].map(ext=>':(glob)**/*.'+ext);
 export function summarizeIdentifierMatches(output,head,trackedPaths){
  const known=new Set(trackedPaths),symbols=new Map();

@@ -20,7 +20,7 @@ window.faLocalDevInbox={
   const link=document.createElement('a');
   link.href='/api/local-dev/inbox';
   link.dataset.localDevInbox='';
-  const locale=window.faAccountUI?.language||'en';
+  const locale=window.fcAccountUI?.language||'en';
   link.textContent=labels[locale]||labels.en;
   const p=document.createElement('p');p.append(link);anchor.insertAdjacentElement('afterend',p);
  }
