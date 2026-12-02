@@ -958,7 +958,7 @@ test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fenc
  const location={pathname:'/clubs/it/1/overview',search:'',hash:'',href:'https://app.example.test/clubs/it/1/overview'};
  const model={route(path){const p=path.split('/');return p.length===5&&p[1]==='clubs'?{base:p.slice(0,4).join('/'),countryId:p[2].toUpperCase(),clubId:Number(p[3]),view:p[4]}:null}};
  const document={documentElement:{dataset:{},lang:'en'},title:'Original',getElementById:()=>null};
- const window={faClubModel:model};
+ const window={fcClubModel:model};
  vmRunInNewContext(source,{window,document,location,URL,URLSearchParams,AbortController,
   history:{replaceState(){throw Error('unexpected history write')}},
   fetch:(path,opts)=>new Promise(resolve=>requests.push({path,opts,resolve})),console});

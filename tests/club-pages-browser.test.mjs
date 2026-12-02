@@ -121,7 +121,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       pending.set(id,{ok,fail,timer});socket.send(JSON.stringify({id,method,params}));
     }));
     await cmd('Page.enable');
-    await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`Object.defineProperty(window,'faRoutesRegistry',{configurable:true,set(api){window.__faRoutesBootstrap={clubModel:!!window.faClubModel,competitionRoute:!!window.faCompetitionRoute};Object.defineProperty(window,'faRoutesRegistry',{value:api,writable:true,configurable:true});}});`});
+    await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`Object.defineProperty(window,'faRoutesRegistry',{configurable:true,set(api){window.__faRoutesBootstrap={clubModel:!!window.fcClubModel,competitionRoute:!!window.faCompetitionRoute};Object.defineProperty(window,'faRoutesRegistry',{value:api,writable:true,configurable:true});}});`});
     await cmd("Page.addScriptToEvaluateOnNewDocument",{source:`window.__faRuntimeErrors=[];window.addEventListener('error',e=>window.__faRuntimeErrors.push(String(e.message||e.error||'window error')));window.addEventListener('unhandledrejection',e=>window.__faRuntimeErrors.push(String(e.reason?.stack||e.reason||'unhandled rejection')));`});
     await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`window.__navFragmentFrames=[];const sample=()=>{const pane=document.querySelector('.fc-shell-content-scroll');let target;try{target=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch{}if(pane&&target&&getComputedStyle(pane).visibility==='visible'){const padding=parseFloat(getComputedStyle(pane).scrollPaddingTop)||0;const expected=Math.max(0,Math.min(pane.scrollHeight-pane.clientHeight,pane.scrollTop+target.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientTop-padding));window.__navFragmentFrames.push({actual:pane.scrollTop,expected,aligned:Math.abs(pane.scrollTop-expected)<2&&window.scrollY===0})}if(window.__navFragmentFrames.length<120)requestAnimationFrame(sample)};requestAnimationFrame(sample);`});
     // Fixture uses explicit DEV choice; an existing OFF remains unchanged.
@@ -1190,14 +1190,14 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       const host=document.querySelector('.club-records');
       const probe=document.createElement('div');
       host.after(probe);
-      const options={selected:{countryId:'IT',clubId:1,base:'/clubs/it/1'},ordinal:window.faClubModel.ordinal};
+      const options={selected:{countryId:'IT',clubId:1,base:'/clubs/it/1'},ordinal:window.fcClubModel.ordinal};
       const measure=()=>[...probe.querySelectorAll('article')].map(card=>{
        const rect=card.getBoundingClientRect();return [rect.width,rect.height];
       });
-      probe.innerHTML=window.faClubRecords.render(options);
+      probe.innerHTML=window.fcClubRecords.render(options);
       const loading=measure();
       const membership={category:'domestic',position:1,stats:{played:4,won:2,goalsFor:6,cleanSheets:2,goalDifference:2}};
-      probe.innerHTML=window.faClubRecords.render({...options,historySnapshot:{source:'authoritative',clubKey:'IT-1',
+      probe.innerHTML=window.fcClubRecords.render({...options,historySnapshot:{source:'authoritative',clubKey:'IT-1',
        coverage:'complete',world:{seasonNumber:1},seasons:[{season:1,ongoing:true,memberships:[membership]}]}});
       const cards=[...probe.querySelectorAll('article')];
       const rowCount=cards.filter(card=>card.getBoundingClientRect().top===cards[0].getBoundingClientRect().top).length;

@@ -454,17 +454,17 @@ async function installBrowserPilot(win,doc){
   async function prepareClubDetail(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
     if(!win.fcBindCompetitionMenu)await import('./competition-tabs.js');
-    if(!win.faClubFixtures)await import('./club-fixtures.js');
-    if(!win.faClubRecords)await import('./club-records.js');
+    if(!win.fcClubFixtures)await import('./club-fixtures.js');
+    if(!win.fcClubRecords)await import('./club-records.js');
     if(!win.fcMarketValue)await import('./market-value-format.js');
-    if(!win.faClubModel)await import('./club-model.js');
+    if(!win.fcClubModel)await import('./club-model.js');
     if(!win.fcMountClubHistoryUi)await import('./competition-history.js');
     clubFirstPaint=await import('./club-first-paint.mjs');
     clubCrests=await prepareCanonicalCrests();
     await import('./players-mobile.js');
     if(!win.fcMountClubDetail)await import('./club-page.js');
     if(typeof win.fcMountClubDetail!=='function'||typeof win.fcMountClubHistoryUi!=='function'||
-       typeof clubFirstPaint.mountClubFirstPaint!=='function'||!win.faClubFixtures||!win.faClubRecords||!win.faClubModel||!win.fcMarketValue||!win.fcBindCompetitionMenu)
+       typeof clubFirstPaint.mountClubFirstPaint!=='function'||!win.fcClubFixtures||!win.fcClubRecords||!win.fcClubModel||!win.fcMarketValue||!win.fcBindCompetitionMenu)
       throw Error('Unavailable Club Detail adapter');
   }
   function mountClubDetail(root){return win.fcMountClubDetail(root,{mountFirstPaint:clubFirstPaint.mountClubFirstPaint,expectedCrests:clubCrests});}
@@ -530,14 +530,14 @@ async function installBrowserPilot(win,doc){
       if(JSON.stringify(existingIds)!==JSON.stringify(ids)||(!Array.isArray(existing)&&ids.some(id=>existing[id]!==canonical[id])))
         throw Error('Incompatible crest catalogue');
     }else win.faClubCrests=Object.freeze(ids);
-    if(!win.faClubCrestRendererReady)await import('./club-crests.js');
-    if(!win.faClubCrestRendererReady)throw Error('Unavailable crest renderer');
+    if(!win.fcClubCrestRendererReady)await import('./club-crests.js');
+    if(!win.fcClubCrestRendererReady)throw Error('Unavailable crest renderer');
     return canonical;
   }
   async function prepareMatchDetail(){
     await prepareCanonicalCrests();
     if(!win.fcMountMatchDetail)await import('./match-detail.js');
-    if(!win.faClubCrestRendererReady||typeof win.fcMountMatchDetail!=='function')throw Error('Unavailable match detail adapter');
+    if(!win.fcClubCrestRendererReady||typeof win.fcMountMatchDetail!=='function')throw Error('Unavailable match detail adapter');
   }
   async function prepareProfile(){
     if(!win.fcMountPublicProfile)await import('./public-user-profile.js');

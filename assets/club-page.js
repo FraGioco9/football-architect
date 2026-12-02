@@ -4,7 +4,7 @@
  if(window.fcMountClubDetail)return;
  const mounted=new WeakMap();
  function mount(host,{mountFirstPaint=null,expectedCrests=null}={}){
- const model=window.faClubModel,initial=model?.route(location.pathname);
+ const model=window.fcClubModel,initial=model?.route(location.pathname);
  if(!host||!initial)return null;
  if(mounted.has(host))return mounted.get(host);
  const lifetime=new AbortController(),lifetimeSignal=lifetime.signal,cleanups=[];
@@ -570,9 +570,9 @@
    const trigger=event.target.closest?.('[data-club-record-detail]');
    if(trigger){
     const scope=host.querySelector('[data-record-scope][aria-pressed="true"]').dataset.recordScope;
-    const record=window.faClubRecords.select(historySnapshot.seasons,scope).players.find(p=>p.key===trigger.dataset.clubRecordDetail);
+    const record=window.fcClubRecords.select(historySnapshot.seasons,scope).players.find(p=>p.key===trigger.dataset.clubRecordDetail);
     if(record){
-     window.faHistoryPlayerUI.openPlayers({value:record.value,holders:window.faClubRecords.playerHolders(record.sources,clubKey)},trigger,{
+     window.faHistoryPlayerUI.openPlayers({value:record.value,holders:window.fcClubRecords.playerHolders(record.sources,clubKey)},trigger,{
        showClub:false,seasonHref:(id,season)=>'/players/'+id+'?view=stats#player-stats-season-'+season
       });
     }
@@ -986,7 +986,7 @@
    }
   },{signal:lifetimeSignal});
   host.dataset.clubDetailHistoryReady='true';
-  if(!window.faClubCrestRendererReady)await import('/assets/club-crests.js');
+  if(!window.fcClubCrestRendererReady)await import('/assets/club-crests.js');
  }catch(error){
   if(!isActive())return;
   // A failure in a later optional reader/controller must not erase an already

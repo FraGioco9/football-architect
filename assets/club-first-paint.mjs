@@ -329,6 +329,6 @@ export function clubFirstPaintArguments(model,fixtureUI,recordsUI){
  return [model.rosterLabels,model.rosterTabs,Object.fromEntries(['group','competition'].map(id=>[id,fixtureUI.control(id,'','',[],'club-roster')])),model.rosterSortKeys('stats').slice(3),model.rosterStatHelp,recordsUI.words,Object.fromEntries(recordsUI.seasonKeys.map((key,i)=>[key,recordsUI.careerKeys[i]])),model.allRosterSortKeys];
 }
 export function mountClubFirstPaint(host){
- const model=window.faClubModel,fixtureUI=window.faClubFixtures,recordsUI=window.faClubRecords;
+ const model=window.fcClubModel,fixtureUI=window.fcClubFixtures,recordsUI=window.fcClubRecords;
  return bootstrapClubFirstPaint(...clubFirstPaintArguments(model,fixtureUI,recordsUI),model.rosterTransitionQuery,{host,warm:true});
 }

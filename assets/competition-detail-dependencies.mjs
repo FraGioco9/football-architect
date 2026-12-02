@@ -9,7 +9,7 @@ const definitions={
  'competition-model.js':{ready:w=>w.faCompetitionModel,load:()=>import('./competition-model.js')},
  'standings-loading.js':{ready:w=>w.fcMountStandingsLoading,load:()=>import('./standings-loading.js')},
  'competition-page.js':{ready:w=>w.fcMountCompetitionPage,load:()=>import('./competition-page.js')},
- 'club-crests.js':{ready:w=>w.faClubCrestRendererReady,load:()=>import('./club-crests.js')},
+ 'club-crests.js':{ready:w=>w.fcClubCrestRendererReady,load:()=>import('./club-crests.js')},
  'competition-tabs.js':{ready:w=>w.fcMountCompetitionTabs,load:()=>import('./competition-tabs.js')},
  'competition-history.js':{ready:w=>w.fcMountCompetitionHistoryUi,load:()=>import('./competition-history.js')},
  'competition-fixtures.js':{ready:w=>w.fcMountCompetitionFixtures,load:()=>import('./competition-fixtures.js')},

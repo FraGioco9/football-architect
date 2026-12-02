@@ -13,7 +13,7 @@ const publishHistory=snapshot=>{
 };
 async function refresh(){
  const version=++revision;
- const route=window.faClubModel?.route(location.pathname),progress=readPreviewClubProgress(sessionStorage);
+ const route=window.fcClubModel?.route(location.pathname),progress=readPreviewClubProgress(sessionStorage);
  const viewedSeason=()=>{const raw=new URLSearchParams(location.search).get('season');return /^(0|[1-9]\d{0,8})$/.test(raw||'')?Number(raw):progress.season;};
  const identity=JSON.stringify([location.pathname,viewedSeason(),progress]);
  if(!enabled()||!route){publish(null);publishHistory(null);publishFixtures(null);return;}

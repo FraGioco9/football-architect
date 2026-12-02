@@ -421,7 +421,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     await page.locator('#qa-match-link').click();
     await assertPersistent('/matches/'+id);
     await page.waitForFunction(()=>document.querySelector('[data-match-detail]')?.dataset.matchLoad==='missing');
-    assert.equal(await page.evaluate(()=>window.faClubCrestRendererReady),true);
+    assert.equal(await page.evaluate(()=>window.fcClubCrestRendererReady),true);
    };
    await openMatch(42);await openMatch(43);
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/matches/42');

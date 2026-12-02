@@ -7,14 +7,14 @@ import './competition-rules-view.js';
 import './competition-tabs.js';
 
 export function mountClubFixtures({host,manifest}){
- const ui=window.faClubFixtures,state=window.faWorldState;
+ const ui=window.fcClubFixtures,state=window.faWorldState;
  const lifetime=new AbortController(),lifetimeSignal=lifetime.signal;
- const initialRoute=window.faClubModel.route(location.pathname);
- const active=()=>!lifetimeSignal.aborted&&!!initialRoute&&window.faClubModel.route(location.pathname)?.base===initialRoute.base;
+ const initialRoute=window.fcClubModel.route(location.pathname);
+ const active=()=>!lifetimeSignal.aborted&&!!initialRoute&&window.fcClubModel.route(location.pathname)?.base===initialRoute.base;
  let panel=null,snapshot={coverage:'loading',rows:[],competitions:[]},filter='all',epoch=0,abort=null,lastKey=null,catalogue=null;
  let previewSelection=null;
  const bindings=new Map();
- const route=()=>window.faClubModel.route(location.pathname);
+ const route=()=>window.fcClubModel.route(location.pathname);
  const selection=()=>ui.resolveSeason({current:state?.get?.().current?.season??null,
   requested:new URLSearchParams(location.search).get('season')});
  const season=()=>selection().season;
