@@ -1,5 +1,5 @@
 /* Club pages share shell, panel, typography, theme and tab tokens with competitions. */
-/* The top inset is owned exclusively by the shared app shell. */
+.app-main:has(> .app-world-view:not([hidden]) > #club-page){--app-page-pad-top:8px}
 /* QA-16: stable first-paint Overview panels with anonymous skeleton values. */
 .club-first-paint-header .club-crest{visibility:visible}
 /* Anonymous header crest shares the circular standings loading primitive. */
