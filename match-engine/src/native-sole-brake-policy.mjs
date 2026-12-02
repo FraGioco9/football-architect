@@ -178,6 +178,25 @@ export function nativeSoleBrakePreparation({gapM,leadM,relativeMps,descentTimeS,
   gapM<=innerGap&&raised&&lateralAligned;
  return Object.freeze({preparing,aligned,projectedTrailingAlignment,projectedLeadM,innerGap,outerGap});
 }
+// The shoe target is clipped to the actual advancing body, not an
+// independently travelling collider. A descent that fits the shoe's
+// present lead alone can still lose the ball as the body decelerates.
+// Require a usable trailing pad at the projected first contact and
+// enough overlap for one further canonical response step.
+export function nativeSoleBrakeRetentionBudget({gapM,bodySpeedMps,ballSpeedMps,brakingMps2,descentTimeS,halfLengthM}){
+ if(!finite(gapM,bodySpeedMps,ballSpeedMps,brakingMps2,descentTimeS,halfLengthM)||
+    bodySpeedMps<0||ballSpeedMps<0||brakingMps2<=0||descentTimeS<0||halfLengthM<=.015)
+  throw new TypeError('Finite native sole retention sample required');
+ const duration=descentTimeS+1/60;
+ const decelTime=Math.min(duration,bodySpeedMps/brakingMps2);
+ const bodyTravel=bodySpeedMps*decelTime-.5*brakingMps2*decelTime**2;
+ const projectedBodySpeed=Math.max(0,bodySpeedMps-brakingMps2*duration);
+ const projectedGapM=gapM+ballSpeedMps*duration-bodyTravel;
+ const usableReachM=SOLE_BRAKE_TRIAL_FORWARD_REACH_M+Math.min(LEAD_BAND_M,halfLengthM-.015);
+ const responseGapM=projectedGapM+Math.max(0,ballSpeedMps-projectedBodySpeed)/60;
+ return Object.freeze({allowed:responseGapM<=usableReachM,projectedGapM,responseGapM,
+  usableReachM,projectedBodySpeed});
+}
 export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,player,intent,configuration,tick}={}){
  const fail=reason=>Object.freeze({status:'fallback',reason,dispatched:false});
  if(previous?.status==='fallback')return intent?.stop?previous:null;
@@ -255,12 +274,15 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
   lateralAligned:Math.abs(lateral(ball)-worldLateral)<=.025&&
    Math.cos(player.facingRad)*u.x+Math.sin(player.facingRad)*u.y>=.99,
   raised:position.z>=raise-1e-5,previouslyPreparing:previous?.landingPreparation?.preparing===true});
+ const retentionBudget=nativeSoleBrakeRetentionBudget({gapM:ballAhead,
+  bodySpeedMps:Math.max(0,forward({x:player.vx,y:player.vy})),ballSpeedMps:rollingSpeed,
+  brakingMps2:configuration.brakingMps2,descentTimeS,halfLengthM:sample.shoeHalfLengthM});
  const shoe=proposeNativeSoleBrakeShoe({stage,shoeForwardM:worldForward,shoeZ:position.z,
   shoeSpeedMps:forward(foot.velocity),ballForwardM:forward(ball),ballSpeedMps:Math.max(0,forward(v)),
   bodyForwardM:forward(player),bodySpeedMps:bodySpeed,active:foot.active,vertical:contact,restTicks,
   tangentHeightM:tangent,groundHeightM:ground,withdrawalClearanceM:clearance,
   brakingMps2:configuration.brakingMps2,dt:1/60,
-  loweringAllowed:landingBudget.allowed,
+  loweringAllowed:landingBudget.allowed&&retentionBudget.allowed,
   alignedTrailingSole:preparation.aligned,
   projectedTrailingAlignment:preparation.projectedTrailingAlignment});
  // Keep the lateral target within the same shoe-step limit in the
@@ -307,10 +329,14 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  // merely because the instantaneous shoe lead crosses its alignment
  // boundary. Lowering still requires the actual safe landing budget.
  const preparing=preContact&&(preparation.preparing||shoe.stage==='lower');
- const responseReserve=2*configuration.brakingMps2/60;
- const preparedSpeed=Math.max(0,landingBudget.speedLimitMps-responseReserve);
+ // Reserve only one response step, and only while preparing the
+ // landing. Excess braking during descent can itself pull the selected
+ // pad off the rolling ball. Keep the existing safety speed at lower.
+ const responseReserve=configuration.brakingMps2/60;
+ const preparedSpeed=Math.max(0,landingBudget.speedLimitMps-
+  (shoe.stage==='lift'?responseReserve:0));
  const landingSpeedLimit=preparing?preparedSpeed:configuration.maxSpeedMps;
  const bodyDistance=Math.min(body.distanceM,landingSpeedLimit**2/(2*configuration.brakingMps2));
- return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget,
+ return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget,retentionBudget,
   landingPreparation:Object.freeze({...preparation,preparing,preparedSpeedMps:preparedSpeed,commandedLimitMps:landingSpeedLimit})});
 }

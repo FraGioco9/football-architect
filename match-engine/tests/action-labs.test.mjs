@@ -1678,6 +1678,19 @@ test('#893 sole preparation keeps the reachable trailing pad through deceleratio
  assert.equal(nativeSoleBrakePreparation({...base,raised:false}).projectedTrailingAlignment,false);
 });
 
+test('#893 landing must retain usable sole reach after the body decelerates',async()=>{
+ const {nativeSoleBrakeRetentionBudget}=await import('../src/native-sole-brake-policy.mjs');
+ const base={gapM:.435,bodySpeedMps:2.5569,ballSpeedMps:2.9382,brakingMps2:4.5,descentTimeS:.07,halfLengthM:.105};
+ const escaping=nativeSoleBrakeRetentionBudget(base);
+ assert.equal(escaping.allowed,false);
+ assert.ok(escaping.responseGapM>escaping.usableReachM);
+ const retained=nativeSoleBrakeRetentionBudget({...base,gapM:.43,bodySpeedMps:2.0,ballSpeedMps:1.9});
+ assert.equal(retained.allowed,true);
+ assert.ok(retained.projectedGapM<=retained.usableReachM);
+ assert.equal(nativeSoleBrakeRetentionBudget({...base,gapM:.51}).allowed,false);
+ assert.throws(()=>nativeSoleBrakeRetentionBudget({...base,descentTimeS:-1}),TypeError);
+});
+
 test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){
@@ -1721,7 +1734,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
       leadM:(after.x-ball.x)*u.x+(after.y-ball.y)*u.y,
       lateralM:-(after.x-ball.x)*u.y+(after.y-ball.y)*u.x,
       z:after.z,relativeForwardMps:60*((after.x-before.x)*u.x+(after.y-before.y)*u.y)-(v.x*u.x+v.y*u.y),
-      bodyGapM:frame.carryMovementObservation.gapM,landingBudget:trial.landingBudget??null,landingPreparation:trial.landingPreparation??null});
+      bodyGapM:frame.carryMovementObservation.gapM,landingBudget:trial.landingBudget??null,retentionBudget:trial.retentionBudget??null,landingPreparation:trial.landingPreparation??null});
     }
     assert.ok(step<=7/60+1e-5);
     assert.ok(Math.abs(after.z-before.z)<=1.5/60+1e-5);
@@ -1760,6 +1773,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   assert.deepEqual(result.brakeContacts,[result.transitions.find(t=>t.verticalWitnessTick!==null).verticalWitnessTick],'one authentic sole Brake row, at its original START');
   assert.equal(result.bodyContactTicks,0,'no competing lower-leg contact');
   assert.equal(result.supportContactTicks,0,'no competing support-foot contact');
+  assert.ok(result.maxReach<=.38+1e-4,'the actual selected sole must remain in the certified reach envelope');
   assert.ok(result.jointStopWitnessTick>180&&result.jointStopWitnessTick<=360,'genuine joint rest under vertical contact within original arrest deadline');
   assert.ok(result.firstReleasedRestTick>result.jointStopWitnessTick&&result.firstReleasedRestTick-result.jointStopWitnessTick<=90+1,'bounded grounded release and sustained rest');
   // Strict improvement versus the previously certified 120/144/190
