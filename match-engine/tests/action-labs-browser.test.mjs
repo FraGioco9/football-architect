@@ -27,7 +27,7 @@ function fromPortFile(text){
 }
 test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chrome behavior',
  {timeout:120000},async()=>{
- const chrome=chromeBinary(),temp=await mkdtemp(join(tmpdir(),'fa-action-labs-'));
+ const chrome=chromeBinary(),temp=await mkdtemp(join(tmpdir(),'fc-action-labs-'));
  const server=createPreviewServer({subdomains:true});
  let proc=null,socket=null;
  try{

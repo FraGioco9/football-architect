@@ -34,6 +34,7 @@ const rules=[
  ['domain-css-token-review','--(fa|fc)-(flag-(width|height)|crest-(shield-(shape|fill)|skeleton-fill)|record-heading|bracket-(score-(inset|width)|crest-size)|table-fade-(left|right))',false],
  ['shell-navigation-group-review','(fa|fc)-shell-nav-(group(-title|-items)?|secondary)([^[:alnum:]_-]|$)',false],
  ['shell-structure-review','(fa|fc)-(career-shell|shell-(sidebar(-head)?|workspace|content-scroll|topbar|club|primary|nav|link)|icon|skip-link)([^[:alnum:]_-]|$)',false],
+ ['lab-private-test-prefix-review','(fa|fc)-(me01-viewport|action-labs)-',false],
  ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
  ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
 ];

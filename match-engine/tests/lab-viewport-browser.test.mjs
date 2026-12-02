@@ -29,7 +29,7 @@ function chromeBinary() {
 test('ME-01: field and OPEN advanced inputs fit normal desktop viewport heights without scrolling',
   {timeout:90000},async()=>{
   const browser=chromeBinary();
-  const temp=await mkdtemp(join(tmpdir(),'fa-me01-viewport-'));
+  const temp=await mkdtemp(join(tmpdir(),'fc-me01-viewport-'));
   const server=createPreviewServer({subdomains:true});
   server.listen(2000,'127.0.0.1');
   await once(server,'listening');
