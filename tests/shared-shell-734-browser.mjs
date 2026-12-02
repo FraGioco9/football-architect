@@ -454,7 +454,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await assertPersistent('/calendar');
    await page.waitForFunction(()=>document.documentElement.dataset.calendarUiReady==='true');
    assert.equal(await page.locator('#world-calendar [data-calendar-day]').count(),56);
-   await page.evaluate(()=>window.faWorldCalendar.setWeek(4));
+   await page.evaluate(()=>window.fcWorldCalendar.setWeek(4));
    await page.waitForFunction(()=>document.documentElement.dataset.calendarWeek==='4');
    await page.locator('#world-calendar [data-calendar-day="22"]').click();
    await page.locator('#calendar-event-dialog').waitFor({state:'visible'});
@@ -468,7 +468,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');
    assert.equal(await page.locator('#calendar-event-dialog,.calendar-marker-tooltip').count(),0,'calendar overlays disposed');
-   assert.equal(await page.evaluate(()=>typeof window.faWorldCalendar),'undefined','calendar controller disposed');
+   assert.equal(await page.evaluate(()=>typeof window.fcWorldCalendar),'undefined','calendar controller disposed');
    await page.goBack({waitUntil:'commit',timeout:30000});
    await assertPersistent('/calendar');
    await page.waitForFunction(()=>document.documentElement.dataset.calendarUiReady==='true'&&

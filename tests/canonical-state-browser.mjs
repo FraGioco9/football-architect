@@ -323,7 +323,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   assert.equal(await page.evaluate(()=>!!window.sh03DocumentToken),true,'switches preserve the document');checks++;
   evidence.setStage('stale-world-invalidation-complete');timing.mark('stale-world-invalidation-complete');
   await page.goto(debugOrigin+'/calendar?season=2&calendarView=week',{waitUntil:'networkidle'});
-  await page.evaluate(()=>window.faWorldCalendar.setWeek(2));
+  await page.evaluate(()=>window.fcWorldCalendar.setWeek(2));
   await page.locator('[data-calendar-day="13"]').click();
   const calendarWorldCalls=worldCalls;
   await page.waitForLoadState('networkidle');

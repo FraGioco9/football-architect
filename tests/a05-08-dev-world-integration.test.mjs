@@ -39,7 +39,7 @@ test('DEV clock snapshot uses the FC global without changing calendar fallback',
  const start=client.indexOf('const devWorldClock=createDevWorldClock('),end=client.indexOf('const matchdaysForWorldDay=',start);
  const dayStart=calendar.indexOf(' function currentDay(){'),dayEnd=calendar.indexOf(' function updateCurrentDay()',dayStart);
  assert.ok(start>=0&&end>start&&dayStart>=0&&dayEnd>dayStart);
- const events=[],window={faWorldCalendar:{getPublicWorld:()=>({seasonNumber:3,day:19})}},sessionStorage={getItem:()=> '12'};
+ const events=[],window={fcWorldCalendar:{getPublicWorld:()=>({seasonNumber:3,day:19})}},sessionStorage={getItem:()=> '12'};
  let dispatch;
  runInNewContext(client.slice(start,end),{window:Object.assign(window,{dispatchEvent:e=>events.push(e)}),sessionStorage,createDevWorldClock:(_,fn)=>{dispatch=fn},CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail}}});
  const currentDay=dev=>runInNewContext(calendar.slice(dayStart,dayEnd)+';currentDay()',{dev,window,sessionStorage,selectedSeason:3});

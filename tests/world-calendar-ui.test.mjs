@@ -82,23 +82,23 @@ test('CAL-IMP-02 all day selections and view switches preserve QA-06 data and on
   const {window,fields,days,root,saved}=setup(),before=JSON.stringify(model.createSeason(1));
   for(let day=1;day<=56;day++){
     days[day-1].emit('click');
-    assert.equal(window.faWorldCalendar.getSelection().day,day);
+    assert.equal(window.fcWorldCalendar.getSelection().day,day);
     assert.equal(days.filter(b=>b.attrs['aria-pressed']==='true').length,0);
     assert.equal(days[day-1].tabIndex,0);
     fields.get('calendar-week').emit('click');
-    assert.equal(window.faWorldCalendar.getSelection().day,day);
+    assert.equal(window.fcWorldCalendar.getSelection().day,day);
     assert.equal(root.dataset.calendarWeek,String(Math.ceil(day/7)));
     fields.get('calendar-season').emit('click');
-    assert.equal(window.faWorldCalendar.getSelection().day,day);
+    assert.equal(window.fcWorldCalendar.getSelection().day,day);
   }
   assert.equal(before,JSON.stringify(model.createSeason(1)));
   assert.equal(saved(),undefined,'Calendar view is no longer persisted');
-  assert.equal(Object.isFrozen(window.faWorldCalendar.getSelection()),true);
+  assert.equal(Object.isFrozen(window.fcWorldCalendar.getSelection()),true);
 });
 
 test('CAL-IMP-02 keyboard and week boundaries stay in 1–56 and carry the selected weekday',()=>{
   const {fields,days,window}=setup({mobile:true});
-  const selected=()=>window.faWorldCalendar.getSelection().day;
+  const selected=()=>window.fcWorldCalendar.getSelection().day;
   assert.equal(fields.get('calendar-previous').disabled,true);
   fields.get('calendar-next').emit('click');assert.equal(selected(),8);
   days[7].emit('keydown',{key:'ArrowDown'});assert.equal(selected(),9);
@@ -118,7 +118,7 @@ test('CAL-IMP-02 language changes keep selection, localize all controls and neve
   for(const [lang,day,season,week] of [['en','Day','Season','Week'],['de','Tag','Saison','Woche'],['es','Día','Temporada','Semana'],['fr','Jour','Saison','Semaine'],['it','Giorno','Stagione','Settimana']]){
     language(lang);assert.equal(fields.get('calendar-season').textContent,season);assert.equal(fields.get('calendar-week').textContent,week);
     assert.ok(days[52].attrs['aria-label'].includes(day+' 53'));
-    assert.equal(window.faWorldCalendar.getSelection().day,53);
+    assert.equal(window.fcWorldCalendar.getSelection().day,53);
     assert.equal(root.dataset.calendarView,'season');
     assert.ok(fields.get('calendar-note').textContent.length>20);
     assert.ok(days.every(d=>d.attrs['aria-current']===undefined));
@@ -129,12 +129,12 @@ test('CAL-IMP-02 boundary navigation moves focus from a disabled arrow to the se
   const {fields,days,window}=setup({mobile:true});
   fields.get('calendar-next').focus();
   for(let i=0;i<7;i++)fields.get('calendar-next').emit('click');
-  assert.equal(window.faWorldCalendar.getSelection().day,50);
+  assert.equal(window.fcWorldCalendar.getSelection().day,50);
   assert.equal(fields.get('calendar-next').disabled,true);
   assert.equal(days[49].focused,true);
   fields.get('calendar-previous').focus();
   for(let i=0;i<7;i++)fields.get('calendar-previous').emit('click');
-  assert.equal(window.faWorldCalendar.getSelection().day,1);
+  assert.equal(window.fcWorldCalendar.getSelection().day,1);
   assert.equal(fields.get('calendar-previous').disabled,true);
   assert.equal(days[0].focused,true);
 });
@@ -166,7 +166,7 @@ test('NAV-PERSIST-01 Calendar mount resolves controls from the new section, not 
  assert.equal(ui.root.dataset.calendarReady,'true');
  assert.equal(ui.days.length,56);
  assert.equal(ui.fields.get('calendar-week').disabled,false);
- assert.equal(ui.window.faWorldCalendar.setWeek(4),true);
+ assert.equal(ui.window.fcWorldCalendar.setWeek(4),true);
  assert.equal(ui.root.dataset.calendarWeek,'4');
  assert.equal(ui.rows.filter(row=>!row.hidden).length,1);
  assert.equal(ui.rows[3].hidden,false);

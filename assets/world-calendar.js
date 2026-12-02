@@ -214,7 +214,7 @@
     render();
   },{signal});
   const api=Object.freeze({getSelection:()=>Object.freeze({...state}),getPublicWorld:()=>publicWorld,setWeek:n=>{if(!active()||!Number.isInteger(n)||n<1||n>8)return false;const day=(n-1)*7+1;rememberWeek(day);change({day,view:'week'});return true}});
-  window.faWorldCalendar=api;
+  window.fcWorldCalendar=api;
   const observer=new MutationObserver(render);
   observer.observe(root,{attributes:true,attributeFilter:['lang']});
   render();
@@ -247,7 +247,7 @@
   function dispose(){
     if(signal.aborted)return;
     lifetime.abort();observer.disconnect();unsubscribe?.();
-    if(window.faWorldCalendar===api)delete window.faWorldCalendar;
+    if(window.fcWorldCalendar===api)delete window.fcWorldCalendar;
     for(const key of ['calendarDay','calendarWeek','calendarView','calendarSeason','calendarWeekExplicit','calendarWeekPending','calendarReady'])delete root.dataset[key];
     mounted.delete(calendar);
   }
