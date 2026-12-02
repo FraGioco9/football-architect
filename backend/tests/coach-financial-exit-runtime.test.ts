@@ -5,7 +5,7 @@ import {env} from 'cloudflare:workers';
 import type {Database} from '../src/database.ts';
 import {applyD1Migrations} from 'cloudflare:test';
 import {fundOpeningFixture} from './fixtures/opening-funding.ts';
-import {provisionWallet,economicAssert,reconcileEconomy} from '../src/economic-ledger.ts';
+import {provisionWallet,economicAssert,reconcileEconomy,postEconomicOperation,postFreshEconomicBatch,reserveEconomicFunds} from '../src/economic-ledger.ts';
 import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
 import {executeCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
 import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.ts';
@@ -207,5 +207,22 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  expect(await (await post(acceptPath,next,{},httpKey)).json()).toEqual(acceptedHttp);
  expect(await snapshot()).toEqual(afterSigned);
  expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // All generic spending paths must leave the entire signed Coach wage funded.
+ const configVersion=(await q('SELECT active_version FROM economic_control WHERE id=1').first<{active_version:string}>())!.active_version;
+ const access={access:[economicAssert(db,'SELECT 1')],preconditions:[economicAssert(db,'SELECT 1')]};
+ const cashBefore=await balance('club:IT-1'),transfer=(key:string,amountCc:number)=>({businessKey:key,requestKey:key,purpose:'SPORTING_TRANSFER' as const,actorKind:'system' as const,actorId:'fixture',configVersion,sourceId:key,lines:[{accountId:'club:IT-1',amountCc:-amountCc},{accountId:'club:IT-2',amountCc}]});
+ const protectedState=await snapshot();
+ await expect(postEconomicOperation(db,transfer('coach-debit-too-large',cashBefore-1),access,now+23)).rejects.toMatchObject({code:'coach_insufficient_funding_proof'});
+ await expect(postFreshEconomicBatch(db,[transfer('coach-batch-one',cashBefore-2),transfer('coach-batch-two',1)],access,now+23)).rejects.toThrow();
+ const hold={id:'coach-hold-too-large',accountId:'club:IT-1',purpose:'COMMITMENT' as const,sourceId:'fixture',configVersion,amountCc:cashBefore-1,actorId:'fixture'};
+ await expect(reserveEconomicFunds(db,hold,access,now+23)).rejects.toThrow();
+ expect(await snapshot()).toEqual(protectedState);
+ expect(await q('SELECT COUNT(*) AS n FROM economic_holds WHERE id=?',hold.id).first()).toEqual({n:0});
+ await postEconomicOperation(db,transfer('coach-debit-safe',cashBefore-2),access,now+23);
+ expect(await balance('club:IT-1')).toBe(2);
+ expect(await q('SELECT annual_salary_base FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual({annual_salary_base:2});
+ expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);

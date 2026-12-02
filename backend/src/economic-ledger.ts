@@ -5,6 +5,7 @@ import clubs from '../../data/clubs.json' with {type:'json'};
 import type {Database,Statement} from './database.ts';
 import {ApiError} from './errors.ts';
 import {coachJournalDraft,type CoachPostingPurpose} from './club-coach-posting-policy.ts';
+import {prepareExistingCoachCommitments} from './club-coach-funding.ts';
 import {encodeLedgerIntentV1,encodeLedgerLinesV1} from './economic-evidence-codec.mjs';
 export const CC_LIMIT=1_000_000_000_000;
 const clubKeys=new Set(clubs.map(c=>c.countryId+'-'+c.clubId));
@@ -85,6 +86,26 @@ function sealedInsert(db:Database,i:ReturnType<typeof normalize>,hash:string,id:
  return db.prepare('INSERT INTO economic_transactions(id,business_key,request_key,request_hash,purpose,actor_kind,actor_id,config_version,source_id,generation,season,day,occurred_at,reversal_of,hold_id,lines_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
   .bind(id,i.businessKey,i.requestKey,hash,i.purpose,i.actorKind,i.actorId,i.configVersion,i.sourceId,i.generation,i.season,i.day,now,i.reversalOf,i.holdId,encodeLedgerLinesV1(i.lines));
 }
+/** Aggregate non-payroll debits across the entire atomic batch. Do not count
+ * simultaneous credits as speculative funding. Player payroll uses its own
+ * existing combined Coach/player settlement coordinator. */
+async function outgoingCoachGuards(db:Database,intents:readonly ReturnType<typeof normalize>[]):Promise<Statement[]>{
+ const debits=new Map<string,bigint>();
+ for(const i of intents){
+  if(i.purpose==='PAYROLL_HUMAN'||i.purpose==='PAYROLL_AI')continue;
+  for(const line of i.lines)if(line.amountCc<0&&line.accountId.startsWith('club:')){
+   const club=line.accountId.slice(5);
+   if(clubTreasuryId(club)!==line.accountId)throw invalid();
+   debits.set(club,(debits.get(club)??0n)-BigInt(line.amountCc));
+  }
+ }
+ const guards:Statement[]=[];
+ for(const [club,amount] of debits){
+  if(amount>BigInt(CC_LIMIT))throw invalid();
+  guards.push(...await prepareExistingCoachCommitments(db,club,Number(amount)));
+ }
+ return guards;
+}
 /** Bounded fresh-only atomic batch. Caller must reconcile immutable receipts
  * and retry from journal on any failure or unknown response. Same seal as single posting. */
 export const ECONOMIC_FRESH_BATCH_LIMIT=24;
@@ -97,7 +118,7 @@ export async function postFreshEconomicBatch(db:Database,intents:readonly Ledger
  const inserts=await Promise.all(normalized.map(async i=>sealedInsert(db,i,await digest(encodeLedgerIntentV1(i)),crypto.randomUUID(),now)));
  try{
   await db.batch([...guards.access,...generations.map(g=>economicAssert(db,'SELECT 1 FROM world_state WHERE id=1 AND generation=?',[g])),
-   ...guards.preconditions,...inserts,...(guards.effects??[])]);
+   ...guards.preconditions,...await outgoingCoachGuards(db,normalized),...inserts,...(guards.effects??[])]);
  }catch{throw new ApiError(409,'economic_batch_rejected');}
 }
 /** #855: a separate internal, fresh-only writer for positive Coach settlements.
@@ -159,7 +180,7 @@ export async function postEconomicOperation(db:Database,intent:LedgerIntent,guar
  // A sporting source must still belong to the current generation at posting.
  const generationGuard=i.generation===null?[]:[economicAssert(db,'SELECT 1 FROM world_state WHERE id=1 AND generation=?',[i.generation])];
  try{
-  const result=await db.batch([...guards.access,...generationGuard,...(guards.preconditions??[]),insert,...(guards.effects??[]),
+  const result=await db.batch([...guards.access,...generationGuard,...(guards.preconditions??[]),...await outgoingCoachGuards(db,[i]),insert,...(guards.effects??[]),
    db.prepare('SELECT * FROM economic_transactions WHERE id=?').bind(id)]);
   const receipt=result[result.length-1].results[0] as LedgerReceipt|undefined;
   if(!receipt)throw Error('Missing economic receipt');
@@ -169,6 +190,7 @@ export async function postEconomicOperation(db:Database,intent:LedgerIntent,guar
   const replay=await authorizedReplay(db,i,hash,guards);
   if(replay)return replay;
   const message=String(error);
+  if(error instanceof ApiError&&error.code==='coach_insufficient_funding_proof')throw error;
   if(message.includes('economic insufficient funds'))throw new ApiError(409,'economic_insufficient_funds_or_limit');
   if(message.includes('economic posting disabled'))throw new ApiError(409,'economic_posting_disabled');
   if(message.includes('economic issuance ceiling'))throw new ApiError(409,'economic_issuance_limit');
@@ -237,7 +259,8 @@ export async function reserveEconomicFunds(db:Database,h:EconomicHold,guards:Led
  };
  const old=await replay();if(old)return old;
  try{
-  const r=await db.batch([...guards.access,...(guards.preconditions??[]),db.prepare('INSERT INTO economic_holds VALUES(?,?,?,?,?,?,?,?)')
+  const coachGuards=h.accountId.startsWith('club:')?await prepareExistingCoachCommitments(db,h.accountId.slice(5),h.amountCc):[];
+  const r=await db.batch([...guards.access,...(guards.preconditions??[]),...coachGuards,db.prepare('INSERT INTO economic_holds VALUES(?,?,?,?,?,?,?,?)')
    .bind(h.id,h.accountId,h.purpose,h.sourceId,h.configVersion,h.amountCc,h.actorId,now),...(guards.effects??[]),query()]);
   return r[r.length-1].results[0];
  }catch{const existing=await replay();if(existing)return existing;throw new ApiError(409,'economic_hold_rejected');}

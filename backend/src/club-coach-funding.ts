@@ -9,6 +9,8 @@ import {economicAssert} from './economic-ledger.ts';
 import {prepareCoachAdmissionPayrollAffordability} from './payroll-affordability.ts';
 import {CONTRACT_POLICY,payrollAnnualSalarySql} from './player-contract-policy.ts';
 import {coachPaydayEligible} from './club-coach-payday-policy.ts';
+import {prepareTerminationEvidence} from './club-coach-termination-plans.ts';
+import {readWorld} from './world-repository.ts';
 import {evaluateCoachFunding,type CoachCommitment,type PlayerCommitment} from './club-coach-funding-policy.ts';
 const fail=()=>new ApiError(409,'coach_insufficient_funding_proof');
 type Proposal={nextCoach:CoachCommitment;expectedIncumbentId:string|null;immediateDebitBase:number};
@@ -50,4 +52,43 @@ export async function prepareCoachFunding(db:Database,world:WorldV1,clubKey:stri
    [clubKey,...fields.map(k=>incumbent[k])]));
  }else guards.push(economicAssert(db,'SELECT 1 WHERE NOT EXISTS('+coachSql+')',[clubKey]));
  return {financeVersion:nextProof.financeVersion,guards,report,firstPaydayTick:nextProof.firstPaydayTick,cutoff:nextProof.cutoff};
+}
+
+/** Forward commitment proof for outgoing treasury debits and reservations.
+ * No new earmark; bind both presence and absence of an open Coach atomically.
+ * The current player-only paths are unchanged where no Coach is appointed. */
+export async function prepareExistingCoachCommitments(db:Database,clubKey:string,immediateDebitBase:number,additionalPlayer?:PlayerCommitment,expectedWorld?:WorldV1):Promise<Statement[]>{
+ if(!Number.isSafeInteger(immediateDebitBase)||immediateDebitBase<0||immediateDebitBase>1_000_000_000_000)throw fail();
+ const sql="SELECT id,club_key,coach_id,generation,version,start_season,start_day,first_payday_tick,end_season,annual_salary_base FROM club_coach_contracts WHERE club_key=? AND closed_at IS NULL";
+ const term=await db.prepare(sql).bind(clubKey).first<ExistingCoach&{club_key:string;coach_id:string}>();
+ if(!term)return [economicAssert(db,'SELECT 1 WHERE NOT EXISTS('+sql+')',[clubKey])];
+ const world=await readWorld(db);
+ if(expectedWorld&&(world.generation!==expectedWorld.generation||world.revision!==expectedWorld.revision||world.seasonNumber!==expectedWorld.seasonNumber||world.day!==expectedWorld.day||world.phase!==expectedWorld.phase))throw fail();
+ if(term.generation!==world.generation)throw fail();
+ const evidence=await prepareTerminationEvidence(db,world,term);
+ const due=world.phase==='active'&&(world.day===28||world.day===56)&&coachPaydayEligible(term.first_payday_tick,term.end_season,{season:world.seasonNumber,day:world.day})?term.id:null;
+ const nextProof=await prepareCoachAdmissionPayrollAffordability(db,world,clubKey,due);
+ if(nextProof.cutoff!==evidence.cutoff)throw fail();
+ const {next}=nextProof,lo=(next.season-1)*56+next.day-28;
+ const rate=payrollAnnualSalarySql(Math.max(1,world.seasonNumber));
+ const playerSql=`SELECT COALESCE(json_group_array(json_array(id,start_tick,end_tick,rate)),'[]') AS snapshot FROM (
+ SELECT id,start_tick,COALESCE(closed_tick,scheduled_end_tick) AS end_tick,MAX(${rate},${CONTRACT_POLICY.floors[1]},${CONTRACT_POLICY.floors[2]}) AS rate
+ FROM player_signed_contracts WHERE world_generation=? AND club_key=?
+ AND COALESCE(closed_tick,scheduled_end_tick)>? ORDER BY id)`;
+ const args=[world.generation,clubKey,lo],fields=['id','club_key','coach_id','generation','version','start_season','start_day','first_payday_tick','end_season','annual_salary_base'] as const;
+ const termGuard=economicAssert(db,'SELECT 1 FROM ('+sql+') WHERE '+fields.map(k=>k+' IS ?').join(' AND '),[clubKey,...fields.map(k=>term[k])]);
+ const base=[...nextProof.guards,...evidence.guards,termGuard];
+ const reads=await db.batch([...base,db.prepare(playerSql).bind(...args)]);
+ const bytes=reads.at(-1)!.results[0]?.snapshot;
+ if(typeof bytes!=='string')throw fail();
+ const players:PlayerCommitment[]=(JSON.parse(bytes) as [number,number,number,number][]).map(([id,startTick,endTick,annualSalaryBase])=>({id,startTick,endTick,annualSalaryBase}));
+ if(additionalPlayer)players.push(additionalPlayer);
+ const first=evidence.amounts.nextUnsettledTick;
+ if(first<lo+28)throw fail();
+ const startSeason=Math.floor((first-1)/56)+1,startDay=first-(startSeason-1)*56;
+ const coaches:CoachCommitment[]=first>term.end_season*56?[]:[{id:term.id,startSeason,startDay,endSeason:term.end_season,annualSalaryBase:term.annual_salary_base}];
+ const report=evaluateCoachFunding({cashBase:nextProof.inputs.uncommittedCash,immediateDebitBase,arrearsBase:nextProof.inputs.arrears,
+  next,players,coaches,guaranteed:[{...next,guaranteedBase:nextProof.inputs.uncreditedGuaranteedParticipation}]});
+ if(!report.affordable)throw fail();
+ return [...base,economicAssert(db,'SELECT 1 WHERE ('+playerSql.replace(' AS snapshot','')+')=?',[...args,bytes])];
 }
