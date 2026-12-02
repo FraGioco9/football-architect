@@ -415,26 +415,64 @@ jobs:
               scope.steps?.some(s=>s.name===inheritedMarker&&s.conclusion==='success')&&
               contracts.steps?.some(s=>s.name==='FULL coverage completed'&&s.conclusion==='skipped');
             }
-            async function engineEvidence({github,owner,repo,sha,prNumber,baseSha,engineScope='full'}){
+            // Some exact HEAD runs exist in the repository listing before GitHub's SHA
+            // index exposes them. Only discover candidates here; never infer execution.
+            function liveAssociation(run,{sha,prNumber,baseSha}){
+             return run.head_sha===sha&&run.event==='pull_request'&&
+              (!baseSha||run.pull_requests?.some(p=>p.number===prNumber&&p.base.sha===baseSha&&p.head.sha===sha));
+            }
+            function recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef}){
+             let cached;
+             return async function(workflow){
+              if(!/^[a-f0-9]{40}$/.test(baseSha??'')||!Number.isSafeInteger(prNumber)||prNumber<1||!headRef||
+                 typeof github.rest.actions.listWorkflowRunsForRepo!=='function')return [];
+              cached??=(async()=>{
+               const runs=new Map();
+               // No SHA, branch or event filters: those indexes may lag. Bounded to three
+               // recent pages per observation; absence is still MISSING, never PASS.
+               for(let page=1;page<=3;page++){
+                const {data}=await github.rest.actions.listWorkflowRunsForRepo({owner,repo,per_page:100,page});
+                if(!Array.isArray(data?.workflow_runs))throw Error('BLOCKED: malformed repository run listing');
+                for(const run of data.workflow_runs){
+                 if(!Number.isSafeInteger(run.id)||run.id<1||!Number.isSafeInteger(run.run_attempt)||run.run_attempt<1||
+                    run.repository?.full_name!==owner+'/'+repo||run.head_repository?.full_name!==owner+'/'+repo||
+                    run.head_branch!==headRef||!liveAssociation(run,{sha,prNumber,baseSha})||
+                    !run.pull_requests.some(p=>p.number===prNumber&&p.base.ref==='main'&&p.base.sha===baseSha&&
+                     p.head.ref===headRef&&p.head.sha===sha))continue;
+                 const previous=runs.get(run.id);
+                 if(!previous||run.run_attempt>=previous.run_attempt)runs.set(run.id,run);
+                }
+                if(data.workflow_runs.length<100)break;
+               }
+               return [...runs.values()];
+              })();
+              return (await cached).filter(run=>run.path==='.github/workflows/'+workflow);
+             };
+            }
+            async function discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,workflow,recent,event}){
+             const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,head_sha:sha,...(event?{event}:{}),per_page:100});
+             if(runs.some(run=>liveAssociation(run,{sha,prNumber,baseSha}))||!recent)return {runs,discovery:'sha-index'};
+             return {runs:await recent(workflow),discovery:'recent-repository'};
+            }
+            async function engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,engineScope='full',recent=recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef})}){
              const workflow='match-engine-01.yml';
-             const args={owner,repo,workflow_id:workflow,head_sha:sha,event:'pull_request',per_page:100};
-             const runs=await github.paginate(github.rest.actions.listWorkflowRuns,args);
+             const {runs,discovery}=await discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,workflow,recent,event:'pull_request'});
              const run=runs.filter(r=>r.head_sha===sha&&r.event==='pull_request'&&
               r.pull_requests?.some(p=>p.number===prNumber&&p.base.sha===baseSha&&p.head.sha===sha)).sort((a,b)=>b.id-a.id)[0];
-             if(!run||run.status!=='completed')return {workflow,state:run?'PENDING':'MISSING'};
-             if(run.conclusion!=='success')return {workflow,run:run.id,state:'FAIL'};
+             if(!run||run.status!=='completed')return {workflow,state:run?'PENDING':'MISSING',...(run?{run:run.id}:{}),discovery};
+             if(run.conclusion!=='success')return {workflow,run:run.id,state:'FAIL',discovery};
              const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
              const job=jobs.find(j=>j.name==='match-engine');
              const step=name=>job?.steps?.find(s=>s.name===name)?.conclusion;
              const scopedStep='Locomotion core tests (integrated goal deferred #900)';
              const executed=job?.conclusion==='success'&&engineSteps.every(name=>step(name)==='success')&&
               (step(scopedStep)===undefined||step(scopedStep)==='skipped');
-             if(executed)return {workflow,run:run.id,state:'PASS'};
+             if(executed)return {workflow,run:run.id,state:'PASS',discovery};
              const scoped=engineScope==='locomotion'&&prNumber===914&&job?.conclusion==='success'&&
               step('Derive engine scope from trusted base')==='success'&&
               step('Focused core and route security tests')==='skipped'&&step(scopedStep)==='success'&&
               engineSteps.filter(name=>name!=='Focused core and route security tests').every(name=>step(name)==='success');
-             return {workflow,run:run.id,state:scoped?'PASS':'MISSING',...(scoped?{engineScope:'locomotion',integrationGoal:'DEFERRED #900'}:{})};
+             return {workflow,run:run.id,state:scoped?'PASS':'MISSING',discovery,...(scoped?{engineScope:'locomotion',integrationGoal:'DEFERRED #900'}:{})};
             }
             function selectedPublicEvidence(workflow,run,jobs,sha,prNumber,baseSha){
              if(!baseSha||run.head_sha!==sha||run.event!=='pull_request'||run.status!=='completed'||run.conclusion!=='success'||
@@ -454,25 +492,26 @@ jobs:
             }
             async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],ongoingExcluded=false,backendExcluded=false,finalSite='full',finalBrowser='full',engineScope='full'}){
              const rows=[];
+             const recent=recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef});
              for(const workflow_id of Object.keys(requirements)){
-              const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id,head_sha:sha,per_page:100});
-              let row={workflow:workflow_id,state:'MISSING'};
+              const {runs,discovery}=await discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,workflow:workflow_id,recent});
+              let row={workflow:workflow_id,state:'MISSING',discovery};
               for(const run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
                const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
                const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded,backendExcluded,finalSite,finalBrowser});
                if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
-               row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,...value};break;
+               row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,discovery,...value};break;
               }
               rows.push(row);
              }
              if(files.some(f=>f.filename.startsWith('match-engine/')||f.filename==='.github/workflows/match-engine-01.yml'))
-              rows.push(await engineEvidence({github,owner,repo,sha,prNumber,baseSha,engineScope}));
+              rows.push(await engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,engineScope,recent}));
              return rows;
             }
-            async function verify({github,core,context,prNumber,expected,decision=null,maxWaitMs=45*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+            async function verify({github,core,context,prNumber,expected,decision=null,maxWaitMs=45*60*1000,discoveryWaitMs=10*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
              const {owner,repo}=context.repo;
              if(!Number.isSafeInteger(prNumber)||prNumber<1||!/^[0-9a-f]{40}$/.test(expected))throw Error('Invalid PR number or expected SHA');
-             const start=now();let last='',fileBase;let files=[];
+             const start=now();let last='',fileBase,undiscoveredSince;let files=[];
              async function current(){
               const {data:pr}=await github.rest.pulls.get({owner,repo,pull_number:prNumber});
               if(pr.state!=='open'||pr.head.repo?.full_name!==owner+'/'+repo||pr.head.sha!==expected||pr.base.ref!=='main')throw Error('BLOCKED: closed/foreign PR, stale HEAD or unexpected base');
@@ -493,6 +532,10 @@ jobs:
               if(summary!==last){core.info(summary);last=summary;await core.summary.addHeading('Exact-head workflow evidence').addCodeBlock(summary,'json').write();}
               if(rows.every(r=>r.state==='PASS')){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');for(const field of ['finalSite','finalBrowser'])if(rows.some(r=>r[field]==='guide')&&!finalAllowed(fresh,field))throw Error('BLOCKED: final public authorization changed: '+field);if(rows.some(r=>r.ongoingExcluded||r.finalSite==='guide'||r.finalBrowser==='guide'||r.engineScope==='locomotion')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
               if(rows.some(r=>['FAIL','CANCELLED'].includes(r.state)))throw Error('CI evidence FAIL/CANCELLED (not an inferred product regression): '+summary);
+              if(rows.every(r=>r.state==='MISSING'&&!r.run)){
+               undiscoveredSince??=now();
+               if(now()-undiscoveredSince>=discoveryWaitMs)throw Error('BLOCKED: no exact workflow runs discovered after bounded observation; inspect GitHub run discovery and retry only this gate. '+summary);
+              }else undiscoveredSince=undefined;
               if(now()-start>=maxWaitMs)throw Error('BLOCKED: missing or PENDING CI evidence after observation deadline; rerun only this gate when FULL evidence is available. '+summary);
               // Missing and PENDING evidence keep this required job in progress, never PASS.
               await wait(intervalMs);
