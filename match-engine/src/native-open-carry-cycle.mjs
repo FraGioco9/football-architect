@@ -120,7 +120,17 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
  const clearance=radiusM+profile.halfWidthM+profile.roundingM+.035;
  const local=f=>({forward:(f.x-player.x)*c+(f.y-player.y)*s,side:-(f.x-player.x)*s+(f.y-player.y)*c});
  const at=(f,forward,side)=>Object.freeze({...f,x:player.x+forward*c-side*s,y:player.y+forward*s+side*c});
- const choose=foot??(Math.abs(lateral)>.045?(lateral>0?'left':'right'):
+ const receiving=cycle.brakeAnticipation===true&&cycle.brakeRequested===true&&cycle.turnBearing&&actualFeet;
+ const receiveCenter=receiving?{x:ball.x-cycle.turnBearing.x*(radiusM+profile.halfLengthM+profile.roundingM),y:ball.y-cycle.turnBearing.y*(radiusM+profile.halfLengthM+profile.roundingM)}:null;
+ const distanceToReceive=name=>{
+  const f=actualFeet[name];
+  return Math.hypot(f.x+forwardOffsetM*Math.cos(f.facingRad)-receiveCenter.x,f.y+forwardOffsetM*Math.sin(f.facingRad)-receiveCenter.y);
+ };
+ // A braking boot must actually be on its way to the incoming side.
+ // Choosing by body-local lateral bearing alone can select the trailing
+ // boot while the other one is already at the legal receiving quarter.
+ const choose=foot??(receiving?(distanceToReceive('left')<distanceToReceive('right')?'left':'right'):
+  Math.abs(lateral)>.045?(lateral>0?'left':'right'):
   local(stance.left).forward>local(stance.right).forward?'left':'right');
  const near=ahead>-.10&&ahead<.88&&Math.abs(lateral)<.38;
  const strike=!withdrawing&&cycle.strikeReady&&ahead>=.12&&ahead<=.69&&Math.abs(lateral)<=.26;
@@ -128,6 +138,10 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
   const f=stance[name],p=local(f);
   if(strike&&name===choose){
    const reach=forwardOffsetM+profile.halfLengthM+profile.roundingM+radiusM;
+   if(receiving){
+    const rx=receiveCenter.x-player.x,ry=receiveCenter.y-player.y;
+    return at(f,clamp(rx*c+ry*s-forwardOffsetM,-.09,.16),clamp(-rx*s+ry*c,-.16,.16));
+   }
    return at(f,clamp(ahead-reach+.015,-.09,.16),clamp(lateral,-.16,.16));
   }
   if(!near&&!withdrawing)return f;
@@ -160,7 +174,7 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
 // radial frame. The support/withdrawing boot must not deliberately close
 // the gap; the selected strike boot may close at a bounded relative pace.
 // This limits only proposed shoe translation (not Rapier, ball or events).
-export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false}={}){
+export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false,brake=false,bodyStep=null}={}){
  const center=f=>({x:f.x+forwardOffsetM*Math.cos(f.facingRad),y:f.y+forwardOffsetM*Math.sin(f.facingRad)});
  const a=center(previous),z=center(desired),dx=ball.x-a.x,dy=ball.y-a.y,d=Math.hypot(dx,dy);
  if(d<1e-8)return desired;
@@ -169,13 +183,35 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  const radial=sx*ux+sy*uy,ballRadial=(velocity.x*ux+velocity.y*uy)/60;
  const envelope=radiusM+Math.hypot(profile.halfLengthM,profile.halfWidthM)+profile.roundingM;
  if(d-envelope>Math.hypot(sx,sy)+Math.hypot(velocity.x,velocity.y)/60+.025)return desired;
- const cap=Math.max(0,ballRadial+(strike?2/60:0));
- if(radial<=cap)return desired;
+ // An incoming Brake is a receiving motion, not a forward kick.
+ // Yield with the measured incoming sphere instead of driving the
+ // selected boot into it at the ordinary 2m/s closing allowance.
+ // Restrict only the near-contact kinematic target; the real solver,
+ // contact START and independent braking direction gate still decide.
+ const cushioning=brake&&strike&&ballRadial<0&&(Math.hypot(velocity.x,velocity.y)<1||bodyStep!==null);
+ // The bounding circle is an early warning, not the actual contact
+ // surface. Use the existing rounded shoe's planar clearance to close
+ // the remaining free space before yielding near its physical surface.
+ // This is a conservative movement estimate, never a contact witness.
+ const pc=Math.cos(previous.facingRad),ps=Math.sin(previous.facingRad);
+ const forward=dx*pc+dy*ps,side=-dx*ps+dy*pc;
+ const clearance=Math.max(0,Math.hypot(Math.max(0,Math.abs(forward)-profile.halfLengthM),
+  Math.max(0,Math.abs(side)-profile.halfWidthM))-profile.roundingM-radiusM);
+ const relativeBudget=Math.max(-ballRadial*.40,Math.min(.9/60,Math.max(0,clearance-.003)));
+ const cap=cushioning?ballRadial+relativeBudget:Math.max(0,ballRadial+(strike?2/60:0));
+ const tangent=-sx*uy+sy*ux;
+ const tangentCap=cushioning?(clearance>.015?.35:.15)/60:Infinity;
+ if(radial<=cap&&Math.abs(tangent)<=tangentCap)return desired;
  // Project to a tangent/outgoing trajectory; unlike scaling a closing
  // vector to zero, this still allows a genuine lateral release step.
- sx-=(radial-cap)*ux;sy-=(radial-cap)*uy;
+ const safeRadial=Math.min(radial,cap);
+ const safeTangent=clamp(tangent,-tangentCap,tangentCap);
+ sx=safeRadial*ux-safeTangent*uy;sy=safeRadial*uy+safeTangent*ux;
  const c=Math.cos(desired.facingRad),s=Math.sin(desired.facingRad);
  const lateral=Math.abs(-sx*s+sy*c),length=Math.hypot(sx,sy);
- const q=Math.min(1,(7/60-1e-6)/Math.max(length,1e-9),(1.6/60)/Math.max(lateral,1e-9));
+ // The ball-clearance projection must not reintroduce a world-space
+ // lateral cap that strands both shoes behind a translating body.
+ const bodyLateral=brake&&bodyStep!==null?Math.abs(-bodyStep.x*s+bodyStep.y*c):0;
+ const q=Math.min(1,(7/60-1e-6)/Math.max(length,1e-9),(1.6/60+bodyLateral)/Math.max(lateral,1e-9));
  return Object.freeze({...desired,x:a.x+q*sx-forwardOffsetM*c,y:a.y+q*sy-forwardOffsetM*s});
 }
