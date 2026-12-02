@@ -73,6 +73,46 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
    measurements.push({appearances:total,httpGetCount:urls.length,distinctApiRoutes:new Set(urls.map(url=>url.split('?')[0])).size});
   }finally{await context.close()}
  }
+ // S0-32/33: compare actual settled empty messages at identical viewport widths.
+ // Intercept the public APIs only; no season preparation or database operations.
+ for(const width of [390,1440]){
+  const context=await browser.newContext({locale:'en',viewport:{width,height:900}});
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const zero={...world,revision:0,seasonNumber:0,day:0,phase:'unstarted'};
+  try{
+   await page.route('**/api/world',route=>route.fulfill({json:{world:zero}}));
+   await page.route('**/api/players/7?denomination=cc2',route=>route.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic QA Player',first_name:'Synthetic',last_name:'Player',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:{}}}}));
+   await page.route('**/api/players/7/stats',route=>route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',playerId:7,world:zero,status:'empty',reason:'season-zero',seasons:[]}}));
+   await page.route('**/api/players/7/matches?*',route=>route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',playerId:7,world:zero,status:'empty',reason:'season-zero',total:0,filters:{seasons:[],competitions:[]},items:[],nextCursor:null}}));
+   const positions=[];
+   for(const view of ['stats','matches']){
+    const response=await page.goto('http://app.localhost:2000/players/7?view='+view,{waitUntil:'domcontentloaded'});
+    assert.equal(response?.status(),200);
+    const panel=page.locator('[data-detail-'+view+'][data-player-'+view+'-empty="true"]');
+    await panel.waitFor({state:'visible',timeout:15000});
+    const note=panel.locator('[role="status"]');
+    await note.waitFor({state:'visible',timeout:15000});
+    await page.evaluate(async()=>{await document.fonts.ready});
+    assert.ok((await note.textContent()).trim(),view+' empty message');
+    assert.equal(await panel.locator(view==='stats'?'.app-player-stats-table-wrap':'.app-player-matches-scroll').isVisible(),false);
+    positions.push(await note.evaluate(el=>{
+     const panel=el.closest('[data-detail-panel]'),tabs=document.querySelector('.app-player-detail-tabs');
+     const bounds=el.getBoundingClientRect(),style=getComputedStyle(el);
+     const range=document.createRange();range.selectNodeContents(el);
+     const firstLine=range.getClientRects()[0];
+     return {panelOffset:bounds.top-panel.getBoundingClientRect().top,
+      textOffset:firstLine.top-tabs.getBoundingClientRect().bottom,fontSize:style.fontSize,lineHeight:style.lineHeight,
+      center:bounds.left+bounds.width/2};
+    }));
+   }
+   for(const key of ['panelOffset','textOffset','center'])
+    assert.ok(Math.abs(positions[0][key]-positions[1][key])<=1,width+'px empty message '+key+': '+JSON.stringify(positions));
+   assert.equal(positions[0].fontSize,positions[1].fontSize);
+   assert.equal(positions[0].lineHeight,positions[1].lineHeight);
+   assert.deepEqual(errors,[],'no unhandled empty-view errors');
+  }finally{await context.close()}
+ }
  console.log('PERF-API-02 '+engine+' Player Matches browser HTTP evidence: '+JSON.stringify({mode:'synthetic intercepted API, no remote D1',measurements}));
  return measurements;
 }
