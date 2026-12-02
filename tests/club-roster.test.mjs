@@ -399,13 +399,14 @@ test('#763 Roster Overview matches Players columns except the redundant Club col
  assert.match(css,/\.app-players-table\.club-roster-table\[data-players-table-mode="overview"\]\{--app-players-club-min:0px;/);
 });
 
-test('#763 Roster Overview preserves identity tracks and distributes surplus across all four remaining columns',()=>{
+test('#763 Roster Overview preserves identity and Age tracks and distributes surplus across three flexible columns',()=>{
  const css=read('assets/app.css');
  const scope='.app-players-table.club-roster-table[data-players-table-mode="overview"]';
  const tail=css.slice(css.indexOf('/* #763: Roster shares the three fixed identity columns'));
  assert.ok(tail.includes(scope+'{--app-players-club-min:0px;--app-roster-extra-width:calc(100% - var(--app-players-flag-width) - var(--app-players-name-width) - var(--app-players-positions-width) - var(--app-players-age-width) - var(--app-players-height-width) - var(--app-players-foot-width) - var(--app-players-market-width))}'));
- const widths=['age','height','foot','market'],selectors=['th:nth-child(4)','th:nth-child(5)','th:nth-child(6)','th.app-market-value-col'];
- for(let i=0;i<4;i++)assert.ok(tail.includes(scope+' '+selectors[i]+'{width:calc(var(--app-players-'+widths[i]+'-width) + var(--app-roster-extra-width) / 4)}'));
+ assert.ok(tail.includes(scope+' th:nth-child(4){width:var(--app-players-age-width)}'));
+ const widths=['height','foot','market'],selectors=['th:nth-child(5)','th:nth-child(6)','th.app-market-value-col'];
+ for(let i=0;i<3;i++)assert.ok(tail.includes(scope+' '+selectors[i]+'{width:calc(var(--app-players-'+widths[i]+'-width) + var(--app-roster-extra-width) / 3)}'));
  assert.doesNotMatch(tail,/th:nth-child\([123]\)|col\.app-players-(?:flag|name|view-third)-column/);
  assert.match(css,/--app-players-flag-width:54px;--app-players-name-width:248px;--app-players-positions-width:200px/);
  assert.match(css,/--app-players-flag-width:32px;--app-players-name-width:128px;--app-players-positions-width:112px/);
@@ -415,13 +416,14 @@ test('#763 Roster Overview preserves identity tracks and distributes surplus acr
  for(const {identity,fields,agent,widths:tableWidths} of cases){
   const min=[...identity,...fields,agent].reduce((a,b)=>a+b,0);
   for(const total of tableWidths){
-   const extra=(Math.max(total,min)-min)/4;
-   const tracks=[...identity,...fields.map(w=>w+extra),agent];
+   const extra=(Math.max(total,min)-min)/3;
+   const tracks=[...identity,fields[0],...fields.slice(1).map(w=>w+extra),agent];
    assert.deepEqual(tracks.slice(0,3),identity);
-   assert.equal(tracks.reduce((a,b)=>a+b,0),Math.max(total,min));
+   assert.ok(Math.abs(tracks.reduce((a,b)=>a+b,0)-Math.max(total,min))<1e-8);
    assert.ok(tracks.slice(3,7).every((w,i)=>w>=fields[i]));
    assert.equal(tracks[7],agent);
-   assert.equal(tracks[6]-fields[3],tracks[3]-fields[0]);
+   assert.equal(tracks[3],fields[0]);
+   assert.ok(Math.abs((tracks[6]-fields[3])-(tracks[4]-fields[1]))<1e-8);
   }
  }
 });
@@ -454,12 +456,15 @@ test('Contracts preserves Info identity and Age tracks at every breakpoint',()=>
   const min=identity.concat(info).reduce((a,b)=>a+b,0);
   assert.equal(identity.concat(contracts).reduce((a,b)=>a+b,0),min);
   for(const width of [min-40,min,min+100,min+400]){
-   const extra=(Math.max(min,width)-min)/4;
-   assert.equal(info[0]+extra,contracts[0]+extra);
+   const extra=(Math.max(min,width)-min)/3;
+   assert.equal(info[0],contracts[0]);
+   const tracks=[...identity,contracts[0],...contracts.slice(1).map(w=>w+extra)];
+   assert.ok(Math.abs(tracks.reduce((a,b)=>a+b,0)-Math.max(min,width))<1e-8);
   }
  }
  const css=read('assets/club-page.css');
- assert.match(css,/--club-contract-extra:calc\(\(100% - var\(--club-contract-min-width\)\) \/ 4\)/);
+ assert.ok(css.includes('th:nth-child(4){width:var(--app-players-age-width)}'));
+ assert.match(css,/--club-contract-extra:calc\(\(100% - var\(--club-contract-min-width\)\) \/ 3\)/);
 });
 
 test('Roster subview changes select the snapshot before one scoped render',async()=>{

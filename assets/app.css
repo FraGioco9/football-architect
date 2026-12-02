@@ -2335,13 +2335,13 @@ html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs=
 .app-players-table:is([data-players-public]:not([data-players-table-mode="attributes"]),.club-roster-table[data-players-table-mode="overview"]) th:nth-child(6) .app-players-sort-button{justify-content:flex-start}
 
 /* #763: Roster shares the three fixed identity columns and responsive minimum
- * field widths with Players. Only the remaining four columns absorb surplus
+ * field widths with Players. Age is fixed; three remaining columns absorb surplus
  * space, equally, so neither the identity nor the market value track expands alone. */
 .app-players-table.club-roster-table[data-players-table-mode="overview"]{--app-players-club-min:0px;--app-roster-extra-width:calc(100% - var(--app-players-flag-width) - var(--app-players-name-width) - var(--app-players-positions-width) - var(--app-players-age-width) - var(--app-players-height-width) - var(--app-players-foot-width) - var(--app-players-market-width))}
-.app-players-table.club-roster-table[data-players-table-mode="overview"] th:nth-child(4){width:calc(var(--app-players-age-width) + var(--app-roster-extra-width) / 4)}
-.app-players-table.club-roster-table[data-players-table-mode="overview"] th:nth-child(5){width:calc(var(--app-players-height-width) + var(--app-roster-extra-width) / 4)}
-.app-players-table.club-roster-table[data-players-table-mode="overview"] th:nth-child(6){width:calc(var(--app-players-foot-width) + var(--app-roster-extra-width) / 4)}
-.app-players-table.club-roster-table[data-players-table-mode="overview"] th.app-market-value-col{width:calc(var(--app-players-market-width) + var(--app-roster-extra-width) / 4)}
+.app-players-table.club-roster-table[data-players-table-mode="overview"] th:nth-child(4){width:var(--app-players-age-width)}
+.app-players-table.club-roster-table[data-players-table-mode="overview"] th:nth-child(5){width:calc(var(--app-players-height-width) + var(--app-roster-extra-width) / 3)}
+.app-players-table.club-roster-table[data-players-table-mode="overview"] th:nth-child(6){width:calc(var(--app-players-foot-width) + var(--app-roster-extra-width) / 3)}
+.app-players-table.club-roster-table[data-players-table-mode="overview"] th.app-market-value-col{width:calc(var(--app-players-market-width) + var(--app-roster-extra-width) / 3)}
 .app-players-table.club-roster-table[data-players-table-mode="overview"] td.app-market-value-col{width:auto}
 
 /* #763: the protected preview has the same identity tracks and seven-digit value reserve. */
@@ -2392,7 +2392,7 @@ html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs=
 }
 
 /* #931 Roster Info: Agent is the final track; preserve the three identity
- * columns and share the remaining surplus across the four existing fields. */
+ * columns and fixed Age; share surplus across the three flexible fields. */
 .app-players-table.club-roster-table[data-players-table-mode="overview"]{--app-players-agent-width:146px;--app-roster-extra-width:calc(100% - var(--app-players-flag-width) - var(--app-players-name-width) - var(--app-players-positions-width) - var(--app-players-age-width) - var(--app-players-height-width) - var(--app-players-foot-width) - var(--app-players-market-width) - var(--app-players-agent-width));min-width:calc(var(--app-players-flag-width) + var(--app-players-name-width) + var(--app-players-positions-width) + var(--app-players-age-width) + var(--app-players-height-width) + var(--app-players-foot-width) + var(--app-players-market-width) + var(--app-players-agent-width))}
 .app-players-table.club-roster-table[data-players-table-mode="overview"] th.club-roster-agent-col{width:var(--app-players-agent-width)}
 .app-players-table.club-roster-table[data-players-table-mode="overview"] :is(th.club-roster-agent-col,td.club-roster-agent-cell){text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
