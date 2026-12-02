@@ -1301,8 +1301,8 @@ svg.site-chevron>path{translate:0 .5px}
 }
 /* Match Roster subview spacing: the 42px row centers 32px buttons with 5px above and below. */
 #competition-panel-standings{position:relative;margin-top:0}
-html:is([data-fa-standings-loading="true"],[data-fa-dev-standings-pending="true"],[data-fa-debug-pending="true"],[data-fa-dev-season-transition="true"]) #competition-panel-standings>.app-world-standings{position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
-html:is([data-fa-standings-loading="true"],[data-fa-dev-standings-pending="true"],[data-fa-debug-pending="true"],[data-fa-dev-season-transition="true"]) #competition-panel-standings>.app-standings-skeleton{display:block}
+html:is([data-fa-standings-loading="true"],[data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"],[data-fc-dev-season-transition="true"]) #competition-panel-standings>.app-world-standings{position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
+html:is([data-fa-standings-loading="true"],[data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"],[data-fc-dev-season-transition="true"]) #competition-panel-standings>.app-standings-skeleton{display:block}
 /* Club names and points lead the standings hierarchy; other statistics stay normal. */
 #competition-panel-standings .app-world-standing-table :is(th,td),
 #competition-panel-standings :is(.app-world-mobile-name,.app-world-mobile-position,.app-world-mobile-stat dt,.app-world-mobile-stat dd){font-weight:400}
@@ -1392,7 +1392,7 @@ html[data-fa-standings-loading="true"] #competition-panel-fixtures[data-fa-conte
 #competition-panel-fixtures[data-fa-content-state="unknown"] .app-fixtures-skeleton{display:grid}
 #competition-panel-fixtures[data-fa-content-state="unknown"] :is(#app-fixtures-list,#app-fixtures-empty,#app-fixtures-summary){display:none!important}
 /* Compatibility with a local server still injecting the old whole-panel visibility gate. */
-html:is([data-fa-dev-standings-pending="true"],[data-fa-debug-pending="true"],[data-fa-dev-season-transition="true"]):not([data-fa-competition-prepaint]):not([data-nav01-fragment="pending"]) #app-divisions #competition-panel-fixtures{visibility:visible!important}
+html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"],[data-fc-dev-season-transition="true"]):not([data-fa-competition-prepaint]):not([data-nav01-fragment="pending"]) #app-divisions #competition-panel-fixtures{visibility:visible!important}
 @media(max-width:620px){
  #competition-panel-fixtures .app-fixtures-select{font-size:clamp(12px,3vw,13px)}
  #competition-panel-fixtures .app-fixtures-skeleton-crest{flex-basis:36px;width:36px;height:36px}
@@ -1496,7 +1496,7 @@ html:is([data-fa-standings-loading="true"],[data-fa-awards-loading="true"]) #com
 html:is([data-fa-standings-loading="true"],[data-fa-stats-loading="true"]) #competition-panel-stats[data-fa-content-state="empty"]>:not(.app-competition-view-skeleton),
 html:is([data-fa-standings-loading="true"],[data-fa-awards-loading="true"]) #competition-panel-awards[data-fa-content-state="empty"]>:not(.app-competition-view-skeleton){position:static;visibility:visible;pointer-events:auto}
 /* Compatibility with a DEV server retaining the old History panel gate. */
-html:is([data-fa-dev-standings-pending="true"],[data-fa-debug-pending="true"]):not([data-fa-competition-prepaint]):not([data-nav01-fragment="pending"]) #app-divisions #competition-panel-history{visibility:visible!important}
+html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"]):not([data-fa-competition-prepaint]):not([data-nav01-fragment="pending"]) #app-divisions #competition-panel-history{visibility:visible!important}
 
 
 /* An enabled Debug world in Season 0 has a fully known, static empty History. */

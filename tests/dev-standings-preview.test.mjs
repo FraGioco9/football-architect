@@ -539,7 +539,7 @@ test("DEV-M01: Debug mounts independently while preview waits for competition hy
 
 test("DEV Season 0 releases the first-paint guard without waiting for club rows",async()=>{
  const initializer=client.slice(client.indexOf('if(validPath||indexPath||clubPath||sharedPath){'),client.indexOf('\nfunction strings()'));
- const dataset={faDevStandingsPending:"true"},operations=[];
+ const dataset={fcDevStandingsPending:"true"},operations=[];
  runWithModel(initializer,{
   validPath:['/competitions/it-1/standings','it-1'],indexPath:false,clubPath:false,
   debugSeason:0,matchdays:0,FLAG:'preview',sessionStorage:{removeItem(){}},
@@ -552,7 +552,7 @@ test("DEV Season 0 releases the first-paint guard without waiting for club rows"
  });
  await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(operations,['release']);
- assert.equal(dataset.faDevStandingsPending,undefined);
+ assert.equal(dataset.fcDevStandingsPending,undefined);
 });
 
 test("UX-02..08: DEV switch lifecycle and rollback contracts",()=>{
@@ -830,7 +830,7 @@ test("HISTORY-DEV-01: History preview is gated by local DEV settings and derives
 });
 
 test("DEV-SAFARI-FIRST-PAINT: a season switch preserves visible standings and rejects stale commits",async()=>{
- assert.ok(serverSource.includes('html[data-fa-dev-season-transition="true"] #competition-panel-standings'),
+ assert.ok(serverSource.includes('html[data-fc-dev-season-transition="true"] #competition-panel-standings'),
   "The DEV server must install its visibility rule before the route changes");
  const initializer=client.slice(client.indexOf('if(validPath||indexPath||clubPath||sharedPath){'),client.indexOf('\nfunction strings()'));
  const events={},dataset={},pending=[],cleanups=[];
@@ -854,30 +854,30 @@ test("DEV-SAFARI-FIRST-PAINT: a season switch preserves visible standings and re
   for(const listener of events['fa:competition-route-change']||[])listener();
  };
  navigate(2);
- assert.equal(dataset.faDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
  await flush();assert.equal(pending.length,1);
- assert.equal(dataset.faDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
 
  navigate(3);
- assert.equal(dataset.faDevSeasonTransition,undefined);
+ assert.equal(dataset.fcDevSeasonTransition,undefined);
  pending[0](()=>cleanups.push('stale'));
  await flush();
  assert.deepEqual(cleanups,['stale'],'Stale season cannot commit to the current route');
- assert.equal(dataset.faDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
  assert.equal(pending.length,2);
  pending[1](()=>cleanups.push('current'));
  await flush();
- assert.equal(dataset.faDevSeasonTransition,undefined,'Only the latest completed render releases the guard');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Only the latest completed render releases the guard');
  assert.equal(context.previewState,'ON');
 
  navigate(1);
- assert.equal(dataset.faDevSeasonTransition,undefined);
+ assert.equal(dataset.fcDevSeasonTransition,undefined);
  await flush();assert.equal(pending.length,3);
  pending[2](undefined);
  await flush();
  assert.equal(context.previewState,'OFF','Failed hydration disables the DEV preview');
  assert.deepEqual(cleanups,['stale','current'],'Failed hydration restores canonical rows');
- assert.equal(dataset.faDevSeasonTransition,undefined,'Failure also releases the visibility guard');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Failure also releases the visibility guard');
 });
 
 test("competition first paint: served DEV tabs never wait for async scroll restoration", async () => {

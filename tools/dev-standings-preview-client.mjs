@@ -233,7 +233,7 @@ function historySeasonLabel(season){
 function openHistorySeason(season){
  // Set the first-paint guard before the router reveals Standings.
  if(String(window.faCompetitionRoute?.get?.().season)!==String(season))
-  document.documentElement.dataset.faDevSeasonTransition="true";
+  document.documentElement.dataset.fcDevSeasonTransition="true";
  window.faCompetitionRoute?.set?.({season:String(season),view:"standings"},{focus:true});
  // Archive navigation is a new destination, unlike a view-only tab change.
  // The shell (not window) owns page scrolling on desktop and iPhone Safari.
@@ -434,7 +434,7 @@ function setPreviewEnabled(enabled) {
   previewState="OFF";
   widgetRoot?.syncVisibility();
   clearHistoryPreview();
-  delete document.documentElement.dataset.faDevSeasonTransition;
+  delete document.documentElement.dataset.fcDevSeasonTransition;
   try{sessionStorage.removeItem(FLAG)}catch{}
   window.dispatchEvent(new CustomEvent("fa:fictional-standings-change",{detail:{enabled:false}}));
   return true;
@@ -505,7 +505,7 @@ if(validPath||indexPath||clubPath||sharedPath){
   widgetRoot=createDebugWidget({page:validPath?"standings":clubPath?"clubs":/^\/players(?:\/index\.html|\/)?$/.test(location.pathname)?"players":"competitions"});
   // Keep the canonical placeholders invisible until DEV results are ready.
   // A failed preview must release the guard rather than leave an empty table.
-  const reveal=()=>{delete document.documentElement.dataset.faDevStandingsPending;window.fcDebugFirstPaintRelease?.()};
+  const reveal=()=>{delete document.documentElement.dataset.fcDevStandingsPending;window.fcDebugFirstPaintRelease?.()};
   // Unconfirmed Season 0 intentionally has one empty row, not 16 club rows.
   if(validPath&&debugSeason>0)waitForRows().then(()=>setPreviewEnabled(debugEnabled()&&debugSeason>0)).catch(error=>console.error("DEV initial hydration failed:",error)).finally(reveal);
   else reveal();
@@ -523,7 +523,7 @@ if(validPath||indexPath||clubPath||sharedPath){
    window.faCompetitionContextApi?.clearSeasonData();
    // Prevent even one frame of previous-season data while DEV hydration is pending.
    if(previewState!=="ON"){
-    delete document.documentElement.dataset.faDevSeasonTransition;
+    delete document.documentElement.dataset.fcDevSeasonTransition;
     return seasonRefresh;
    }
    const finishStandings=window.faStandingsLoading?.begin()||(()=>{});
@@ -560,7 +560,7 @@ if(validPath||indexPath||clubPath||sharedPath){
    }).finally(()=>{
     finishStandings();
     // A stale request must never release the newest season's paint guard.
-    if(request===seasonRequest)delete document.documentElement.dataset.faDevSeasonTransition;
+    if(request===seasonRequest)delete document.documentElement.dataset.fcDevSeasonTransition;
    });
    return seasonRefresh;
   }
@@ -575,7 +575,7 @@ if(validPath||indexPath||clubPath||sharedPath){
   window.addEventListener("popstate",syncSeason);
   window.addEventListener("popstate",syncHistoryPreview);
  }).catch(error => {
-  delete document.documentElement.dataset.faDevStandingsPending;
+  delete document.documentElement.dataset.fcDevStandingsPending;
   window.fcDebugFirstPaintRelease?.();
   console.error("DEV Debug unavailable:", error);
  });

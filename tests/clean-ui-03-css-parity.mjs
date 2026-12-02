@@ -66,7 +66,7 @@ try{
     if(route==='/competitions/it-1/standings')await page.waitForFunction(()=>{
      const state=document.documentElement.dataset;
      return state.faStandingsLoading==='false'&&
-      !['faDevStandingsPending','faDebugPending','faDevSeasonTransition'].some(key=>state[key]==='true');
+      !['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'].some(key=>state[key]==='true');
     });
     await page.evaluate(async()=>{await document.fonts.ready});
     // Calendar controls change color after hydration. Capture settled styles
@@ -89,7 +89,7 @@ try{
      if(standings){
       const root=document.documentElement;
       root.dataset.faStandingsLoading='false';
-      for(const key of ['faDevStandingsPending','faDebugPending','faDevSeasonTransition'])delete root.dataset[key];
+      for(const key of ['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'])delete root.dataset[key];
      }
      // Freeze the two loading-sensitive control states in the same frame
      // as getComputedStyle, avoiding async events between baseline captures.

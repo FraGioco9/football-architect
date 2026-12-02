@@ -61,8 +61,8 @@ test("DEBUG-INFRA-02: protected contract is a separately verified, nonpublic art
   assert.equal(playersProtected.split('src="/__fc_dev__/debug-settings.mjs"').length,2);
   const protectedHtml=readFileSync(join(protectedPath,"dashboard","index.html"),"utf8");
   const originalHtml=readFileSync(join(repositoryRoot,"dashboard","index.html"),"utf8");
-  assert.doesNotMatch(originalHtml,/__f[ac]_dev__\/debug-settings|faDebugPending/);
-  assert.match(protectedHtml,/faDebugPending/);
+  assert.doesNotMatch(originalHtml,/__f[ac]_dev__\/debug-settings|(?:fa|fc)DebugPending/);
+  assert.match(protectedHtml,/fcDebugPending/);
   assert.equal(protectedHtml.split('src="/__fc_dev__/debug-settings.mjs"').length,2);
   assert.match(protectedHtml,/__fc_dev__\/debug-settings\.mjs/);
   assert.match(protectedHtml,/__fc_dev__\/stats-client\.mjs/);
@@ -181,16 +181,16 @@ test('DEBUG-FIRST-PAINT: DEV defaults are gated synchronously and failure cannot
  for(const [value,enabled] of [['on',true],[null,false],['off',false],['true',false]]){
   const document={documentElement:{dataset:{}}};const window={};let timeout;
   runInNewContext(script,{document,window,location:{pathname:'/competitions/eng-1'},sessionStorage:{getItem:()=>value},setTimeout:fn=>{timeout=fn;return 1},clearTimeout(){}});
-  assert.equal(document.documentElement.dataset.faDebugPending,enabled?'true':undefined);
+  assert.equal(document.documentElement.dataset.fcDebugPending,enabled?'true':undefined);
   assert.equal(typeof window.fcDebugFirstPaintRelease,'function');
   assert.equal(window.faDebugFirstPaintRelease,undefined);
-  if(enabled){window.fcDebugFirstPaintRelease();assert.equal(document.documentElement.dataset.faDebugPending,undefined)}
-  if(enabled){timeout();assert.equal(document.documentElement.dataset.faDebugPending,undefined)}
+  if(enabled){window.fcDebugFirstPaintRelease();assert.equal(document.documentElement.dataset.fcDebugPending,undefined)}
+  if(enabled){timeout();assert.equal(document.documentElement.dataset.fcDebugPending,undefined)}
   else assert.equal(timeout,undefined,'OFF should show the ordinary first paint immediately');
  }
  const document={documentElement:{dataset:{}}};let release;
  runInNewContext(script,{document,window:{},location:{pathname:'/competitions/it-1'},sessionStorage:{getItem(){throw Error('blocked')}},clearTimeout(){},setTimeout(fn){release=fn}});
- assert.equal(document.documentElement.dataset.faDebugPending,undefined);
+ assert.equal(document.documentElement.dataset.fcDebugPending,undefined);
  assert.equal(release,undefined);
 });
 

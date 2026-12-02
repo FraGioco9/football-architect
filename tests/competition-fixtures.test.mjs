@@ -672,7 +672,7 @@ test('FIXTURES static toolbar and skeleton are present before dynamic scripts on
   assert.match(html,/id="app-fixtures-toolbar">/);
   assert.ok(html.includes('id="app-fixtures-skeleton"'));
   assert.ok(html.includes('data-fixtures-first-paint'));
-  assert.ok(!html.includes('data-fa-debug-pending="true"] #competition-panel-fixtures'));
+  for(const prefix of ['fa','fc'])assert.ok(!html.includes('data-'+prefix+'-debug-pending="true"] #competition-panel-fixtures'));
  }
 });
 
