@@ -197,6 +197,26 @@ export function nativeSoleBrakeRetentionBudget({gapM,bodySpeedMps,ballSpeedMps,b
  return Object.freeze({allowed:responseGapM<=usableReachM,projectedGapM,responseGapM,
   usableReachM,projectedBodySpeed});
 }
+// Derive a velocity interval from both existing landing constraints.
+// Holding the body at the upper safe end of a feasible interval avoids
+// unnecessarily losing trailing-pad overlap. If the interval is empty,
+// preserve the original approach rather than dispatching a descent.
+export function nativeSoleBrakePreparationSpeed({gapM,ballSpeedMps,brakingMps2,descentTimeS,halfLengthM,maxSpeedMps}){
+ if(!finite(maxSpeedMps)||maxSpeedMps<=0)throw new TypeError('Positive preparation speed limit required');
+ const budget={gapM,ballSpeedMps,brakingMps2,descentTimeS};
+ const upper=Math.min(maxSpeedMps,nativeSoleBrakeLandingBudget({...budget,bodySpeedMps:0}).speedLimitMps);
+ const retains=bodySpeedMps=>nativeSoleBrakeRetentionBudget({...budget,bodySpeedMps,halfLengthM}).allowed;
+ if(!retains(upper))return Object.freeze({feasible:false,upperMps:upper,lowerMps:null,targetMps:null});
+ let lo=0,hi=upper;
+ if(!retains(0))for(let i=0;i<24;i++){
+  const mid=(lo+hi)/2;
+  if(retains(mid))hi=mid;else lo=mid;
+ }else hi=0;
+ // Retain a fractional response reserve only if the physical interval
+ // has space for it. Never request a speed below its reachable edge.
+ const reserve=Math.min(brakingMps2/60,(upper-hi)/2);
+ return Object.freeze({feasible:true,upperMps:upper,lowerMps:hi,targetMps:upper-reserve});
+}
 export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,player,intent,configuration,tick}={}){
  const fail=reason=>Object.freeze({status:'fallback',reason,dispatched:false});
  if(previous?.status==='fallback')return intent?.stop?previous:null;
@@ -335,8 +355,23 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  const responseReserve=configuration.brakingMps2/60;
  const preparedSpeed=Math.max(0,landingBudget.speedLimitMps-
   (shoe.stage==='lift'?responseReserve:0));
- const landingSpeedLimit=preparing?preparedSpeed:configuration.maxSpeedMps;
- const bodyDistance=Math.min(body.distanceM,landingSpeedLimit**2/(2*configuration.brakingMps2));
+ // Once the lifted pad is already in its usable window, plan the
+ // body toward the intersection of safety and retention. The old
+ // binary preparing flag can drop out just as the ball outruns the
+ // foot. Keep the candidate active while geometry is aligned, but
+ // never authorize contact using a predicted rather than measured gate.
+ const speedWindow=shoe.stage==='lift'&&preparation.aligned?
+  nativeSoleBrakePreparationSpeed({gapM:ballAhead,ballSpeedMps:rollingSpeed,
+   brakingMps2:configuration.brakingMps2,descentTimeS,halfLengthM:sample.shoeHalfLengthM,
+   maxSpeedMps:configuration.maxSpeedMps}):null;
+ const landingSpeedLimit=speedWindow?.feasible===true?speedWindow.targetMps:
+  preparing?preparedSpeed:configuration.maxSpeedMps;
+ // During lifted preparation only, request the feasible speed directly
+ // rather than combining two independent, potentially conflicting
+ // stopping endpoints. The canonical mover still integrates every step.
+ const bodyDistance=speedWindow?.feasible===true?
+  landingSpeedLimit**2/(2*configuration.brakingMps2):
+  Math.min(body.distanceM,landingSpeedLimit**2/(2*configuration.brakingMps2));
  return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget,retentionBudget,
-  landingPreparation:Object.freeze({...preparation,preparing,preparedSpeedMps:preparedSpeed,commandedLimitMps:landingSpeedLimit})});
+  landingPreparation:Object.freeze({...preparation,preparing,preparedSpeedMps:preparedSpeed,commandedLimitMps:landingSpeedLimit,speedWindow})});
 }

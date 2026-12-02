@@ -1691,6 +1691,19 @@ test('#893 landing must retain usable sole reach after the body decelerates',asy
  assert.throws(()=>nativeSoleBrakeRetentionBudget({...base,descentTimeS:-1}),TypeError);
 });
 
+test('#893 body preparation speed is inside both measured landing constraints',async()=>{
+ const {nativeSoleBrakePreparationSpeed,nativeSoleBrakeLandingBudget,nativeSoleBrakeRetentionBudget}=await import('../src/native-sole-brake-policy.mjs');
+ const base={gapM:.42,ballSpeedMps:2.5,brakingMps2:4.5,descentTimeS:.07,halfLengthM:.105,maxSpeedMps:4.7};
+ const window=nativeSoleBrakePreparationSpeed(base);
+ assert.equal(window.feasible,true);
+ assert.ok(window.targetMps>=window.lowerMps&&window.targetMps<=window.upperMps);
+ assert.equal(nativeSoleBrakeLandingBudget({...base,bodySpeedMps:window.targetMps}).allowed,true);
+ assert.equal(nativeSoleBrakeRetentionBudget({...base,bodySpeedMps:window.targetMps}).allowed,true);
+ const impossible=nativeSoleBrakePreparationSpeed({...base,gapM:.48,ballSpeedMps:3.0});
+ assert.equal(impossible.feasible,false);assert.equal(impossible.targetMps,null);
+ assert.throws(()=>nativeSoleBrakePreparationSpeed({...base,maxSpeedMps:0}),TypeError);
+});
+
 test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){
@@ -1776,12 +1789,11 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   assert.ok(result.maxReach<=.38+1e-4,'the actual selected sole must remain in the certified reach envelope');
   assert.ok(result.jointStopWitnessTick>180&&result.jointStopWitnessTick<=360,'genuine joint rest under vertical contact within original arrest deadline');
   assert.ok(result.firstReleasedRestTick>result.jointStopWitnessTick&&result.firstReleasedRestTick-result.jointStopWitnessTick<=90+1,'bounded grounded release and sustained rest');
-  // Strict improvement versus the previously certified 120/144/190
-  // ticks. The owner-facing design goals 42/72/96 remain separate
-  // from physical acceptance and must be assessed from real traces.
-  assert.ok(result.timing.contactTicks!==null&&result.timing.contactTicks<120,'sole contact must improve on 2.00s');
-  assert.ok(result.timing.exactRestTicks!==null&&result.timing.exactRestTicks<144,'exact joint arrest must improve on 2.40s');
-  assert.ok(result.timing.groundedTicks!==null&&result.timing.groundedTicks<190,'grounded release must improve on 3.17s');
+  // Preserve the new certified 108/132/171-tick direct stop and
+  // require further progress. Design goals 42/72/96 remain distinct.
+  assert.ok(result.timing.contactTicks!==null&&result.timing.contactTicks<108,'sole contact must improve on 1.80s');
+  assert.ok(result.timing.exactRestTicks!==null&&result.timing.exactRestTicks<132,'exact joint arrest must improve on 2.20s');
+  assert.ok(result.timing.groundedTicks!==null&&result.timing.groundedTicks<171,'grounded release must improve on 2.85s');
  }
 });
 
