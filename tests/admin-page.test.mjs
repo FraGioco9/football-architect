@@ -403,6 +403,57 @@ test('Economy payday panels have static navigation, no invented first-paint seas
  assert.equal(periodWindowMatches({rewards:{rows},payroll:{rows}},4),false);
 });
 
+ test('#915 S0-49 license errors use environment-neutral localized feedback',()=>{
+ const source=readFileSync(new URL('../assets/admin-licenses.js',import.meta.url),'utf8');
+ const expected=[
+  "Club Licenses API is unavailable. Contact the administrator.",
+  "Admin service is temporarily unavailable. Please try again later.",
+  "Unexpected club licenses response. Contact the administrator.",
+  "API delle licenze club non disponibile. Contatta l’amministratore.",
+  "Servizio Admin temporaneamente non disponibile. Riprova più tardi.",
+  "Risposta inattesa delle licenze club. Contatta l’amministratore.",
+  "Vereinslizenz-API nicht verfügbar. Wende dich an den Administrator.",
+  "Admin-Dienst vorübergehend nicht verfügbar. Bitte später erneut versuchen.",
+  "Unerwartete Antwort der Vereinslizenz-API. Wende dich an den Administrator.",
+  "API de licencias de clubes no disponible. Contacta con el administrador.",
+  "Servicio Admin temporalmente no disponible. Inténtalo más tarde.",
+  "Respuesta inesperada de las licencias de clubes. Contacta con el administrador.",
+  "API des licences des clubs indisponible. Contactez l’administrateur.",
+  "Service Admin temporairement indisponible. Veuillez réessayer plus tard.",
+  "Réponse inattendue des licences des clubs. Contactez l’administrateur."
+];
+ for(const copy of expected)assert.ok(source.includes(copy),copy);
+ const obsolete=[
+  "Club Licenses API is not available. Start the updated local Worker.",
+  "Admin backend unavailable. Start the full-stack development server.",
+  "Unexpected license response. Check that the Worker matches this version.",
+  "API delle licenze club non disponibile. Avvia il Worker locale aggiornato.",
+  "Backend Admin non disponibile. Avvia il server di sviluppo completo.",
+  "Risposta API inattesa. Verifica che il Worker sia aggiornato.",
+  "Vereinslizenz-API nicht verfügbar. Aktualisierten lokalen Worker starten.",
+  "Admin-Backend nicht verfügbar. Vollständigen Entwicklungsserver starten.",
+  "Unerwartete API-Antwort. Worker-Version überprüfen.",
+  "API de licencias no disponible. Inicia el Worker local actualizado.",
+  "Backend Admin no disponible. Inicia el servidor de desarrollo completo.",
+  "Respuesta inesperada. Comprueba la versión del Worker.",
+  "API des licences indisponible. Démarrez le Worker local mis à jour.",
+  "Backend Admin indisponible. Démarrez le serveur de développement complet.",
+  "Réponse API inattendue. Vérifiez la version du Worker."
+];
+ for(const copy of obsolete)assert.ok(!source.includes(copy),copy);
+ assert.match(source,/club_licenses_schema_unavailable[^\n]*l\('schema'\)/);
+ });
+
+test('#915 S0-55 reset caption distinguishes permanent economic records from sporting history',async()=>{
+ const source=readFileSync(new URL('../assets/admin-inspection.js',import.meta.url),'utf8');
+ const {renderAdminReset}=await import('../tools/render-admin-inspection.mjs');
+ const html=readFileSync(new URL('../admin/reset/index.html',import.meta.url),'utf8');
+ const pairs=[["Accounts, licenses and history protected.","Accounts, licenses and permanent economic records are protected."],["Account, licenze e storico protetti.","Account, licenze e registrazioni economiche permanenti sono protetti."],["Konten, Lizenzen und Historie geschützt.","Konten, Lizenzen und dauerhafte Wirtschaftsdaten sind geschützt."],["Cuentas, licencias e historial protegidos.","Las cuentas, las licencias y los registros económicos permanentes están protegidos."],["Comptes, licences et historique protégés.","Les comptes, les licences et les données économiques permanentes sont protégés."]];
+ for(const [oldCopy,newCopy] of pairs){assert.ok(source.includes(newCopy),newCopy);assert.ok(!source.includes(oldCopy),oldCopy);}
+ assert.ok(renderAdminReset().includes('<p data-inspection-copy="protected">'+pairs[0][1]+'</p>'));
+ assert.ok(html.includes(renderAdminReset()));
+});
+
 test('Admin Matches uses the FC request stamp and preserves legacy reload throttling without caching private data',()=>{
  const source=readFileSync(new URL('../assets/admin-matches.mjs',import.meta.url),'utf8');
  const start=source.indexOf(" const requestStamp="),end=source.indexOf(" const node=",start);

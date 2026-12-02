@@ -73,6 +73,51 @@ test('all authentication pages render the shared app shell without an embedded l
  }
 });
 
+test('#915 S0-39 auth availability feedback describes a temporary failure in every locale',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const cases=[
+  {
+    "file": "account-onboarding.js",
+    "expected": [
+      "Account registration is currently unavailable. Please try again later.",
+      "La registrazione non è al momento disponibile. Riprova più tardi.",
+      "Die Registrierung ist derzeit nicht verfügbar. Bitte später erneut versuchen.",
+      "El registro no está disponible en este momento. Inténtalo más tarde.",
+      "L’inscription est actuellement indisponible. Veuillez réessayer plus tard."
+    ],
+    "obsolete": [
+      "Account registration is not available yet.",
+      "La registrazione non è ancora disponibile.",
+      "Die Registrierung ist noch nicht verfügbar.",
+      "El registro todavía no está disponible.",
+      "L’inscription n’est pas encore disponible."
+    ]
+  },
+  {
+    "file": "account-recovery.js",
+    "expected": [
+      "Password recovery is currently unavailable. Please try again later.",
+      "Il recupero della password non è al momento disponibile. Riprova più tardi.",
+      "Die Passwortwiederherstellung ist derzeit nicht verfügbar. Bitte später erneut versuchen.",
+      "La recuperación de contraseña no está disponible en este momento. Inténtalo más tarde.",
+      "La récupération du mot de passe est actuellement indisponible. Veuillez réessayer plus tard."
+    ],
+    "obsolete": [
+      "This service is not yet available.",
+      "Il servizio non è ancora disponibile.",
+      "Der Dienst ist noch nicht verfügbar.",
+      "El servicio todavía no está disponible.",
+      "Le service n’est pas encore disponible."
+    ]
+  }
+];
+ for(const {file,expected,obsolete} of cases){
+  const source=await readFile(new URL('../assets/'+file,import.meta.url),'utf8');
+  for(const copy of expected)assert.ok(source.includes(copy),file+': '+copy);
+  for(const copy of obsolete)assert.ok(!source.includes(copy),file+': obsolete copy');
+ }
+});
+
 
 test('account language migration prefers valid canonical values and never removes legacy on failed write',()=>{
  const key='football-conductor:language',old='football-architect:language';
