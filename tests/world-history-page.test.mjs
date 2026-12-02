@@ -259,18 +259,29 @@ test('#581: seasons default newest open; each header independently toggles and s
  const entries=[1,3,2].map(seasonNumber=>({
   seasonNumber,champions:[{competitionId:'IT-1',championClubId:'IT-1'}]
  }));
- const archive=element('div'),status=element('p');
+ const archive=element('div'),status=element('p'),filterGroup=element('div');
  const expandedSeasons=new Map();
  const env={
-  active:()=>true,locale:()=>({season:'Season',competition:'Competition'}),loading:false,error:false,payload:{
+  active:()=>true,locale:()=>({season:'Season',competition:'Competition',empty:'No completed seasons are available yet.',filtered:'No champions match these filters.',error:'Verified history is unavailable.',debugUnstarted:'Debug is at Season 0. No completed seasons.'}),loading:false,error:false,payload:{
    seasons:entries,world:{seasonNumber:4}
-  },debugActive:()=>false,status,archive,expandedSeasons,
+  },debugActive:()=>false,status,archive,filterGroup,expandedSeasons,
   seasons:{value:''},countries:{value:''},comps:{value:''},
   clubCrests:new Map(),clubNames:new Map(),
   document:{createElementNS:(namespace,tag)=>element(tag)},
   make:element,compLabel:id=>id,competitionMark:id=>element('span','fa-world-history-logo',id),
  };
  const render=runInNewContext(source+'\nrender',env);
+ // S0-21: hide filters only for an explicitly confirmed empty public archive.
+ const populated=env.payload;
+ for(const seasonNumber of [0,1]){
+  env.payload={status:'empty',seasons:[],world:{seasonNumber}};render();
+  assert.equal(filterGroup.hidden,true);assert.equal(archive.children.length,0);
+  assert.equal(status.textContent,'No completed seasons are available yet.');
+ }
+ env.error=true;render();assert.equal(filterGroup.hidden,false);
+ env.error=false;env.debugActive=()=>true;env.payload.world.seasonNumber=0;
+ render();assert.equal(filterGroup.hidden,false);assert.equal(status.textContent,'Debug is at Season 0. No completed seasons.');
+ env.debugActive=()=>false;env.payload=populated;
  status.textContent='Old Loading…';status.hidden=false;env.loading=true;render();
  assert.equal(status.textContent,'','no Loading copy visible over the skeleton');
  assert.equal(status.hidden,true,'status stays hidden until a result or error');

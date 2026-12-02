@@ -273,3 +273,17 @@ test('Player Matches venue reuses Club Fixtures tooltip on hover, focus and touc
  assert.match(css,/\.calendar-marker-tooltip\.app-player-matches-venue-tooltip\[hidden\]\{display:none!important\}/);
  assert.match(css,/\.app-player-matches-venue-icon:focus-visible\{/);
 });
+
+test('S0-33: collapse only a verified unfiltered empty career without filter options',async()=>{
+ const {compactEmptyPlayerMatches}=await import('../assets/player-matches.mjs');
+ const empty={status:'ready',season:'all',competition:'all',items:[],total:0,nextCursor:null,
+  available:{seasons:[],competitions:[]},revision:{seasonNumber:0,day:0,phase:'unstarted'}};
+ assert.equal(compactEmptyPlayerMatches(empty),true);
+ for(const overrides of [{status:'loading'},{status:'error'},{status:'unavailable'},{season:1},
+  {competition:'IT-1'},{items:[{}]},{total:1},{nextCursor:'next'},{revision:null},{available:null},
+  {available:{seasons:[1],competitions:[]}},{available:{seasons:[],competitions:['IT-1']}}])
+  assert.equal(compactEmptyPlayerMatches({...empty,...overrides}),false);
+ const ui=read('assets/player-matches.mjs'),css=read('assets/player-detail.css');
+ assert.ok(ui.includes("tbody.replaceChildren();note.textContent=w.empty;note.hidden=false;return;"));
+ assert.ok(css.includes('[data-player-matches-empty="true"] :is(.app-player-matches-toolbar,.app-player-matches-scroll){display:none}'));
+});

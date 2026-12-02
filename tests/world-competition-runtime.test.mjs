@@ -172,6 +172,16 @@ function node(tag){
   removeAttribute(name){delete attrs[name]},
   append(...items){children.push(...items)},
   replaceChildren(...items){children.splice(0,children.length,...items)},
+  querySelector(selector){
+   // Minimal descendant class lookup for the standings empty-state reconciliation.
+   if(!/^\.[\w-]+$/.test(selector))return null;
+   const name=selector.slice(1);
+   for(const child of children){
+    if(child.className?.split(/\s+/).includes(name))return child;
+    const nested=child.querySelector?.(selector);if(nested)return nested;
+   }
+   return null;
+  },
   setAttribute(name,value){attrs[name]=value},
   addEventListener(name,fn){(this.events[name]??=[]).push(fn)},
   emit(name,event={}){for(const fn of this.events[name]??[])fn(event)},
@@ -236,6 +246,8 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
    if(selector==='meta[name="fa-competition"]')return metadata===null?null:{content:metadata??selected};
    if(selector==='meta[name="fa-division"]')return division?.category==="international"?null:{content:selected};
    if(selector===".fc-shell-topbar")return topbar;
+   if(selector==='#app-standings-compact-list .app-world-mobile-empty .app-competition-status')
+    return fields.get('app-standings-compact-list')?.querySelector('.app-world-mobile-empty')?.querySelector('.app-competition-status')??null;
    if(selector===".app-world-standings"||selector==="#competition-panel-standings > .app-world-standings")return standingsMarkup?standings:null;
    return null;
   },
