@@ -161,7 +161,7 @@ test('History first paint hides the static empty copy until its own historical p
  assert.match(css,/html:not\(\[data-fa-history-loading="false"\]\) #competition-panel-history>\.app-competition-view-skeleton\{display:block\}/);
  assert.match(css,/html:not\(\[data-fa-history-loading="false"\]\) #competition-panel-history>\.app-history-empty\{[^}]*visibility:hidden/);
  assert.match(publicPage,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
- assert.doesNotMatch(publicPage,/faHistorySetReady\?\.\(state!=='loading'\)/);
+ assert.doesNotMatch(publicPage,/fcHistorySetReady\?\.\(state!=='loading'\)/);
 });
 
 

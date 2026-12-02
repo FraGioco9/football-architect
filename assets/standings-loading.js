@@ -106,7 +106,7 @@
     };
     // Explicit completion contract shared by public and DEV History presenters.
     // Loading CSS and DOM removal update together, so no intermediate blank frame.
-    const setReady=root.faHistorySetReady=ready=>{
+    const setReady=root.fcHistorySetReady=ready=>{
       if(disposed)return;
       const panel=panels.get('history');
       if(panel)panel.dataset.faHistoryContentReady=String(ready);
@@ -125,7 +125,7 @@
         delete root.faStandingsLoading;
         for(const key of ['faStandingsLoading','faHistoryLoading','faStatsLoading','faAwardsLoading'])delete root.document.documentElement.dataset[key];
       }
-      if(root.faHistorySetReady===setReady)delete root.faHistorySetReady;
+      if(root.fcHistorySetReady===setReady)delete root.fcHistorySetReady;
       if(mounted?.dispose===dispose)mounted=null;
     }
     mounted={page,dispose};return dispose;

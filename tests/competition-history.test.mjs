@@ -130,7 +130,7 @@ test('Shared record ties keep +N adjacent to the club name without adding a card
   assert.equal(trigger.textContent,'+4');
   assert.equal(trigger.getAttribute('aria-haspopup'),'dialog');
  }
- assert.match(client.slice(start,end),/faHistoryDialog\.openClubs\(/,
+ assert.match(client.slice(start,end),/fcHistoryDialog\.openClubs\(/,
   'DEV club +N must open the shared club dialog');
 });
 test('Browsing seasons resolves prior/current/future days independently of Debug progress',()=>{
@@ -286,7 +286,7 @@ test('History scope switch updates all matching controls and cards without chang
  assert.deepEqual(controls.map(c=>c.attrs['aria-pressed']),['false','true','false','true']);
  assert.deepEqual(cards.map(c=>c.hidden),[true,false,true,false]);
  const added={dataset:{historyScope:'season'},hidden:false};cards.push(added);
- window.faSyncHistoryRecords();assert.equal(added.hidden,true,'A refreshed preview retains the chosen scope');
+ window.fcSyncHistoryRecords();assert.equal(added.hidden,true,'A refreshed preview retains the chosen scope');
  events.click({target:{closest:()=>controls[0]}});assert.equal(added.hidden,false);
 });
 test('History scope does not retain the previous grid height and preserves available scroll',()=>{
@@ -610,7 +610,7 @@ test('Player record dialog uses compact centered rows and keeps +N hover without
 test('DEV club record ties use the shared popup and retain all-time and seasonal entries',()=>{
  const source=client.slice(client.indexOf('function historyExpandableHolders('),
   client.indexOf('\nasync function renderHistoryPreview()'));
- assert.match(source,/faHistoryDialog\.openClubs\(/);
+ assert.match(source,/fcHistoryDialog\.openClubs\(/);
  assert.match(source,/entries:result\.entries\|\|result\.clubs\.map\(club=>\(\{club\}\)\)/);
  assert.match(client,/historyExpandableHolders\(card,holders,metric,result\)/);
  assert.match(source,/identity:historyIdentity/);
@@ -668,7 +668,7 @@ test('NAV-PERSIST-01 Club record dialog has a disposable scope and releases scro
  api.openPlayers(record,trigger,{showClub:false,seasonHref:(id,season)=>'/players/'+id+'?view=stats#player-stats-season-'+season});
  assert.equal(portal.length,1);assert.equal(portal[0].open,true);assert.equal(scroll.style.overflow,'hidden');
  dispose();dispose();assert.equal(scroll.style.overflow,'auto');assert.equal(portal[0].open,false);assert.equal(portal[0].removed,true);
- assert.equal(window.faHistoryPlayerUI,undefined);assert.equal(window.faHistoryDialog,undefined);
+ assert.equal(window.faHistoryPlayerUI,undefined);assert.equal(window.fcHistoryDialog,undefined);
  const count=focused.length;
  const next=window.fcMountClubHistoryUi({id:'club-page'});window.faHistoryPlayerUI.openPlayers(record,trigger,{showClub:false});
  assert.equal(scroll.style.overflow,'hidden');for(const fn of deferred.splice(0))fn();
@@ -693,14 +693,14 @@ test('NAV-PERSIST-01 Competition History disposal releases dialogs, listeners an
   createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
  const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id},faCompetitionContext:{definition:{id:'IT-1'}}};
  runInNewContext(source,{window,document});
- const dispose=window.fcMountCompetitionHistoryUi(panel),api=window.faHistoryPlayerUI,records=window.faHistoryPlayerRecords,sync=window.faSyncHistoryRecords;
+ const dispose=window.fcMountCompetitionHistoryUi(panel),api=window.faHistoryPlayerUI,records=window.faHistoryPlayerRecords,sync=window.fcSyncHistoryRecords;
  assert.equal(window.fcMountCompetitionHistoryUi(panel),dispose);assert.equal(listeners.size,2);
  const staleListeners=[...listeners],trigger={closest:()=>({querySelector:()=>({textContent:'Goals'})}),focus(){focused.push(this)}};
  const record={value:7,holders:[{id:42,name:'Player Test',clubs:[]}]};
  api.openPlayers(record,trigger);
  assert.equal(portal.length,1);assert.equal(scroll.style.overflow,'hidden');
  dispose();dispose();assert.equal(scroll.style.overflow,'auto');assert.equal(portal[0].removed,true);
- assert.equal(listeners.size,0);assert.equal(window.faHistoryPlayerRecords,undefined);assert.equal(window.faSyncHistoryRecords,undefined);
+ assert.equal(listeners.size,0);assert.equal(window.faHistoryPlayerRecords,undefined);assert.equal(window.fcSyncHistoryRecords,undefined);
  const next=window.fcMountCompetitionHistoryUi(panel);assert.notEqual(next,dispose);assert.equal(listeners.size,2);
  window.faHistoryPlayerUI.openPlayers(record,trigger);const count=focused.length;
  for(const fn of deferred.splice(0))fn();for(const fn of staleListeners)fn({target:{closest(){throw Error('stale listener')}}});

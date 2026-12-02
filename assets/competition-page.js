@@ -1515,7 +1515,7 @@
         const historyPanel=document.getElementById('competition-panel-history');
         const history=historyPanel?mountAuthoritativeHistory(historyPanel,{manifest,isDev:()=>activeDebugSeason!==null,getContext:()=>window.faCompetitionContext,
           readCachedSeason:({competitionId,season,snapshot})=>seasonReadCache.find({competitionId,season,snapshot}),
-          refreshRecords:()=>window.faSyncHistoryRecords?.()}):null;
+          refreshRecords:()=>window.fcSyncHistoryRecords?.()}):null;
         if(history){cleanup(()=>history.destroy());on(window,'fa:competition-context-change',history.render);on(window,'fa:competition-route-change',history.render);on(window,'fa:source-change',history.render);observe(MutationObserver,history.render,document.documentElement,{attributes:true,attributeFilter:['lang']});}
 
         // Each competition view owns its empty/loading shell; no global

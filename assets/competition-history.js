@@ -48,10 +48,10 @@
  panel.addEventListener("click",click);
  const dispose=()=>{
   if(disposed)return;disposed=true;panel.removeEventListener?.("click",click);
-  if(window.faSyncHistoryRecords===sync)delete window.faSyncHistoryRecords;
+  if(window.fcSyncHistoryRecords===sync)delete window.fcSyncHistoryRecords;
   scopes.delete(panel);
  };
- scopes.set(panel,dispose);window.faSyncHistoryRecords=sync;sync();return dispose;
+ scopes.set(panel,dispose);window.fcSyncHistoryRecords=sync;sync();return dispose;
  }
  window.fcMountCompetitionHistoryScope=mountScope;
  mountScope(document.getElementById("competition-panel-history"));
@@ -392,7 +392,7 @@
     showDialog(node);close.focus({preventScroll:true});
   }
   const dialogApi={show:showDialog,close:closeDialog,header:dialogHeader,openClubs:openClubDialog};
-  window.faHistoryDialog=dialogApi;
+  window.fcHistoryDialog=dialogApi;
   function close(){if(dialog)closeDialog(dialog);}
   function openPlayers(record,source,{showClub=true,seasonHref=null}={}){
     if(disposed||!record?.holders?.length)return;
@@ -465,11 +465,11 @@
       for(const [node,release] of [...clubDialogs].reverse()){
         if(node.open)node.close();release();
       }
-      if(window.faHistoryDialog===dialogApi)delete window.faHistoryDialog;
+      if(window.fcHistoryDialog===dialogApi)delete window.fcHistoryDialog;
       if(window.faHistoryPlayerUI===playerApi)delete window.faHistoryPlayerUI;
       if(panel){
         panel.removeEventListener?.("click",recordClick);
-        if(window.faSyncHistoryRecords===syncRecords)delete window.faSyncHistoryRecords;
+        if(window.fcSyncHistoryRecords===syncRecords)delete window.fcSyncHistoryRecords;
         if(window.faHistoryPlayerRecords===recordsApi)delete window.faHistoryPlayerRecords;
         scopeDispose?.();competitionScopes.delete(panel);
         archivedClubNames.clear();results=null;previousCards=null;previousPresentation=null;
@@ -485,8 +485,8 @@
     if(trigger&&panel.contains(trigger))openPlayers(results?.[trigger.dataset.historyDetail],trigger);
   };
   panel.addEventListener("click",recordClick);
-  const previous=window.faSyncHistoryRecords;
-  syncRecords=window.faSyncHistoryRecords=()=>{if(!disposed){previous?.();render();}};
+  const previous=window.fcSyncHistoryRecords;
+  syncRecords=window.fcSyncHistoryRecords=()=>{if(!disposed){previous?.();render();}};
   recordsApi=window.faHistoryPlayerRecords=Object.freeze({
     // The caller must supply approved, complete canonical player statistics.
     // The existing DEV fixture generator contains no player-level statistics.

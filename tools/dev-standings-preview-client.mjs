@@ -166,7 +166,7 @@ function clearHistoryPreview(){
  const empty=panel.querySelector('[data-history-empty]');
  if(empty)empty.hidden=false;
  const error=panel.querySelector('[data-history-error]');if(error)error.hidden=true;
- window.faSyncHistoryRecords?.();
+ window.fcSyncHistoryRecords?.();
  window.faAppRenderLanguage?.();
 }
 // Records are derived from complete final tables, keyed by canonical club identity.
@@ -251,7 +251,7 @@ function historyExpandableHolders(card,holders,metric,result){
  trigger.setAttribute("aria-haspopup","dialog");
  trigger.addEventListener("click",()=>{
   const divisionId=window.fcCompetitionDivision?.id||window.faCompetitionContext?.definition?.id;
-  window.faHistoryDialog.openClubs({
+  window.fcHistoryDialog.openClubs({
    title:card.querySelector("h5")?.textContent||"",
    value:card.querySelector(".app-competition-stat-value")?.textContent||"",
    entries:result.entries||result.clubs.map(club=>({club})),
@@ -280,7 +280,7 @@ async function renderHistoryPreview(){
  if(route?.view!=="history")return;
  const current=()=>version===historyRenderVersion&&isPreviewEnabled()&&
   debugSeason===progressSeason&&matchdays===progressDay&&window.faCompetitionRoute?.get?.().view==="history"&&window.faCompetitionRoute.get().season===route.season;
- window.faHistorySetReady?.(false);
+ window.fcHistorySetReady?.(false);
  const finishHistory=window.faStandingsLoading?.beginView?.('history')||(()=>{});
  const status=panel.querySelector('[data-history-empty]');
  const errorMessage=panel.querySelector('[data-history-error]');if(errorMessage)errorMessage.hidden=true;
@@ -296,7 +296,7 @@ async function renderHistoryPreview(){
   const manifest=await historyManifest;if(!current())return;
   const division=manifest.divisions.find(item=>item.id===validPath[1].toUpperCase());if(!division)throw Error("Unknown DEV History division");
   const {completed:seasons,played}=createPreviewHistory(division,progressSeason,progressDay);
-  if(!played.length){clearHistoryPreview();window.faHistorySetReady?.(true);return;}
+  if(!played.length){clearHistoryPreview();window.fcHistorySetReady?.(true);return;}
   const root=historyNode("div","app-history-dev");
   const section=(key,id)=>{
    const box=historyNode("section","app-history-dev-section");box.id=id;
@@ -375,8 +375,8 @@ async function renderHistoryPreview(){
   // History order: historical records first, completed-season archive below.
   root.append(archive);
   if(!current())return;
-  panel.querySelector(':scope > .app-history-dev')?.remove();if(status)status.hidden=true;panel.append(root);window.faSyncHistoryRecords?.();window.faAppRenderLanguage?.();
-  window.faHistorySetReady?.(true);
+  panel.querySelector(':scope > .app-history-dev')?.remove();if(status)status.hidden=true;panel.append(root);window.fcSyncHistoryRecords?.();window.faAppRenderLanguage?.();
+  window.fcHistorySetReady?.(true);
 
  }catch(error){
   if(!current())return;
@@ -384,7 +384,7 @@ async function renderHistoryPreview(){
   if(status)status.hidden=false;
   if(errorMessage)errorMessage.hidden=false;
   window.faAppRenderLanguage?.();
-  window.faHistorySetReady?.(true);
+  window.fcHistorySetReady?.(true);
  }finally{finishHistory();}
 }
 function syncHistoryPreview(){

@@ -115,7 +115,7 @@ test('QA-12: History fetches previous closed season from the canonical world eve
    subscribe(fn){listener=fn;return ()=>{listener=null}}},
   faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
   faStandingsLoading:{beginView:()=>()=>{}},
-  faHistorySetReady(value){readiness.push(value)}
+  fcHistorySetReady(value){readiness.push(value)}
  };
  try{
   const panel={querySelectorAll:()=>[],querySelector:()=>null};
@@ -138,7 +138,7 @@ test('QA-12: History settles a missing public world without claiming zero comple
  globalThis.window={
   faWorldState:{get:()=>({source:'authoritative',world:null}),subscribe:()=>()=>{}},
   faCompetitionRoute:{get:()=>({view:'history'})},
-  faHistorySetReady(value){readiness.push(value)}
+  fcHistorySetReady(value){readiness.push(value)}
  };
  try{
   const mounted=mountAuthoritativeHistory({querySelectorAll:()=>[],querySelector:()=>null},{
@@ -158,7 +158,7 @@ test('QA-12: canonical world unavailability releases History only on a confirmed
  globalThis.window={
   faWorldState:{get:()=>({source:'authoritative',world:null,worldStatus}),subscribe(fn){subscriber=fn;return()=>{subscriber=null}}},
   faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
-  faHistorySetReady:ready=>readiness.push(ready)
+  fcHistorySetReady:ready=>readiness.push(ready)
  };
  try{
   const component=mountAuthoritativeHistory({querySelectorAll:()=>[],querySelector:()=>null},{
@@ -179,7 +179,7 @@ test('QA-12: a changed current-world revision restarts the prior-season record r
  globalThis.window={
   faWorldState:{get:()=>({source:'authoritative',world}),subscribe(fn){listener=fn;return()=>{listener=null}}},
   faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
-  faHistorySetReady(){},
+  fcHistorySetReady(){},
   faStandingsLoading:{beginView:()=>()=>{}}
  };
  try{
@@ -222,7 +222,7 @@ test('a verified active season breaks a record of two and contributes once at cl
 
 test('Public authoritative History uses the same club popup as Debug and Players',()=>{
  const source=readFileSync(new URL('../assets/authoritative-history.mjs',import.meta.url),'utf8');
- assert.match(source,/window\.faHistoryDialog\.openClubs\(/);
+ assert.match(source,/window\.fcHistoryDialog\.openClubs\(/);
  assert.match(source,/entries:record\.entries/);
  assert.match(source,/trigger,identity,seasonLink/);
  assert.match(source,/aria-haspopup','dialog/);
@@ -243,7 +243,7 @@ test('PERF-API-02: History avoids a duplicate HTTP season GET only for a verifie
   faWorldState:{get:snapshot,subscribe(fn){revisionListener=fn;return ()=>{revisionListener=null}}},
   faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
   faStandingsLoading:{beginView:()=>()=>{}},
-  faHistorySetReady(ready){readiness.push(ready)}
+  fcHistorySetReady(ready){readiness.push(ready)}
  };
  const mount=(findCached)=>mountAuthoritativeHistory(
   {querySelectorAll:()=>[],querySelector:()=>null,dataset:{}},{

@@ -237,7 +237,7 @@ test('QA-05 History shell stays painted when global bootstrap drops before its o
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
  const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
- assert.equal(typeof window.faHistorySetReady,'function');
+ assert.equal(typeof window.fcHistorySetReady,'function');
  window.faStandingsLoading.set('bootstrap',false);
  assert.equal(dataset.faStandingsLoading,'false','global bootstrap has ended');
  assert.equal(dataset.faHistoryLoading,'true','History remains visibly pending');
@@ -246,7 +246,7 @@ test('QA-05 History shell stays painted when global bootstrap drops before its o
  finish();
  assert.equal(dataset.faHistoryLoading,'true','an unrelated view token must not release an unready skeleton');
  assert.equal(skeleton.removed,undefined);
- window.faHistorySetReady(true);
+ window.fcHistorySetReady(true);
  assert.equal(dataset.faHistoryLoading,'false','only committed History releases the pending presentation');
  assert.equal(skeleton.removed,true,'the skeleton is removed after ready content');
 });
@@ -254,10 +254,10 @@ test('QA-05 History providers publish completion only after content and DEV clea
  const publicSource=read('assets/competition-page.js');
  const dev=read('tools/dev-standings-preview-client.mjs');
  assert.match(publicSource,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
- assert.doesNotMatch(publicSource,/const applySeasonReadState=state=>\{[^}]*faHistorySetReady/,'public season loader cannot release or reset History independent loading');
- assert.doesNotMatch(publicSource,/faHistorySetReady\?\.\(state!=='loading'\)/,'History readiness belongs to its own historical data request');
- assert.match(dev,/panel\.append\(root\);window\.faSyncHistoryRecords\?\.\(\);window\.faAppRenderLanguage\?\.\(\);\s*window\.faHistorySetReady\?\.\(true\)/);
- assert.match(dev,/window\.faHistorySetReady\?\.\(false\);\s*const finishHistory/);
+ assert.doesNotMatch(publicSource,/const applySeasonReadState=state=>\{[^}]*fcHistorySetReady/,'public season loader cannot release or reset History independent loading');
+ assert.doesNotMatch(publicSource,/fcHistorySetReady\?\.\(state!=='loading'\)/,'History readiness belongs to its own historical data request');
+ assert.match(dev,/panel\.append\(root\);window\.fcSyncHistoryRecords\?\.\(\);window\.faAppRenderLanguage\?\.\(\);\s*window\.fcHistorySetReady\?\.\(true\)/);
+ assert.match(dev,/window\.fcHistorySetReady\?\.\(false\);\s*const finishHistory/);
  assert.doesNotMatch(dev,/panel\.querySelector\(["']\.app-history-dev["']\)\?\.remove\(\)/,
   'DEV preview must not remove the first-paint shell nested inside the skeleton');
  assert.equal((dev.match(/panel\.querySelector\(':scope > \.app-history-dev'\)\?\.remove\(\)/g)||[]).length,3);
@@ -273,7 +273,7 @@ test('QA-12: History waits for the current-season API after archives are ready',
  runInNewContext(read('assets/standings-loading.js'),{window});
  window.faStandingsLoading.set('api',true);
  assert.equal(dataset.faStandingsLoading,'true');
- window.faHistorySetReady(true);
+ window.fcHistorySetReady(true);
  assert.equal(dataset.faHistoryLoading,'true');
  assert.notEqual(skeleton.removed,true);
  window.faStandingsLoading.set('bootstrap',false);
@@ -467,8 +467,8 @@ test('NAV-PERSIST-01 loading scope retires tokens, readiness and observers befor
  const dataset={};const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?activePanel:null,querySelector:()=>null};
  const window={document,MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
- const dispose=window.fcMountStandingsLoading(),old=window.faStandingsLoading,oldReady=window.faHistorySetReady,finish=old.beginView('history');
- old.set('api',true);dispose();dispose();assert.equal(window.faStandingsLoading,undefined);assert.equal(window.faHistorySetReady,undefined);
+ const dispose=window.fcMountStandingsLoading(),old=window.faStandingsLoading,oldReady=window.fcHistorySetReady,finish=old.beginView('history');
+ old.set('api',true);dispose();dispose();assert.equal(window.faStandingsLoading,undefined);assert.equal(window.fcHistorySetReady,undefined);
  assert.ok(observers.every(o=>o.disconnected));assert.equal(dataset.faStandingsLoading,undefined);
  activePanel={dataset:{},setAttribute(){}};const next=window.fcMountStandingsLoading(),current=window.faStandingsLoading;
  current.set('bootstrap',false);current.set('api',true);const before=JSON.stringify(dataset);
