@@ -8,7 +8,7 @@ import {fundOpeningFixture} from './fixtures/opening-funding.ts';
 import {provisionWallet,economicAssert,reconcileEconomy} from '../src/economic-ledger.ts';
 import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
 import {executeCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
-import {executeCoachAppointmentAcceptance} from '../src/club-coach-invitation-plans.ts';
+import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.ts';
 import {sendCoachInvitation,resolveCoachInvitationWithoutPayment} from '../src/club-coach-invitation-commands.ts';
 
 it('executes authenticated financial exits in a genuinely funded opening world',async()=>{
@@ -97,23 +97,64 @@ it('executes authenticated financial exits in a genuinely funded opening world',
   {initialSeasons:1,annualSalaryBase:salary,autoRenew:false},crypto.randomUUID(),at);
  const tooExpensive=await offer(1000000000000,now+10),expensiveKey=crypto.randomUUID();
  const beforeExpensive=await snapshot();
- await expect(executeCoachAppointmentAcceptance(db,outsider,tooExpensive.invitationId,expensiveKey,now+11)).rejects.toMatchObject({code:'coach_insufficient_funding_proof'});
+ await expect(executeCoachNewTermAcceptance(db,outsider,tooExpensive.invitationId,expensiveKey,now+11)).rejects.toMatchObject({code:'coach_insufficient_funding_proof'});
  expect(await snapshot()).toEqual(beforeExpensive);
  await resolveCoachInvitationWithoutPayment(db,president,tooExpensive.invitationId,'cancel',crypto.randomUUID(),now+12);
  const offered=await offer(2,now+13),acceptKey=crypto.randomUUID(),beforeAcceptance=await snapshot();
- await expect(executeCoachAppointmentAcceptance(db,president,offered.invitationId,acceptKey,now+14)).rejects.toMatchObject({code:'coach_invitation_not_found'});
+ await expect(executeCoachNewTermAcceptance(db,president,offered.invitationId,acceptKey,now+14)).rejects.toMatchObject({code:'coach_invitation_not_found'});
  expect(await snapshot()).toEqual(beforeAcceptance);
- const accepted=await executeCoachAppointmentAcceptance(db,outsider,offered.invitationId,acceptKey,now+14);
+ const accepted=await executeCoachNewTermAcceptance(db,outsider,offered.invitationId,acceptKey,now+14);
  expect(accepted).toMatchObject({invitationId:offered.invitationId,kind:'accepted'});
  expect(await q('SELECT coach_id,annual_salary_base,version,closed_at FROM club_coach_contracts WHERE id=?',accepted.contractId).first())
   .toEqual({coach_id:'exit-outsider',annual_salary_base:2,version:1,closed_at:null});
  const messages=(await q("SELECT recipient_account_id,payload_json FROM inbox_messages WHERE template_key='coach.appointment_accepted' ORDER BY recipient_account_id").all()).results;
  expect(messages).toEqual([{recipient_account_id:'exit-outsider',payload_json:'{"clubKey":"IT-1"}'},{recipient_account_id:'exit-president',payload_json:'{"clubKey":"IT-1"}'}]);
  const afterAcceptance=await snapshot();
- expect(await executeCoachAppointmentAcceptance(db,outsider,offered.invitationId,acceptKey,now+15)).toEqual(accepted);
- await expect(executeCoachAppointmentAcceptance(db,outsider,offered.invitationId,crypto.randomUUID(),now+15)).rejects.toThrow();
+ expect(await executeCoachNewTermAcceptance(db,outsider,offered.invitationId,acceptKey,now+15)).toEqual(accepted);
+ await expect(executeCoachNewTermAcceptance(db,outsider,offered.invitationId,crypto.randomUUID(),now+15)).rejects.toThrow();
  expect(await snapshot()).toEqual(afterAcceptance);
  expect((await q('SELECT COUNT(*) AS n FROM economic_transactions').first<{n:number}>())!.n).toBe(journalCount);
+ expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // Replace the funded incumbent. A missing wallet must not be interpreted
+ // as zero compensation, nor may the new term be signed first.
+ const next=await session('exit-next');
+ await q("UPDATE player_accounts SET username='exit_next' WHERE id='exit-next'").run();
+ const replacement=await sendCoachInvitation(db,president,'IT-1','exit_next',
+  {initialSeasons:1,annualSalaryBase:0,autoRenew:false},crypto.randomUUID(),now+16);
+ const replaceKey=crypto.randomUUID(),beforeReplacement=await snapshot();
+ await expect(executeCoachNewTermAcceptance(db,next,replacement.invitationId,replaceKey,now+17)).rejects.toThrow();
+ expect(await snapshot()).toEqual(beforeReplacement);
+ await provisionWallet(db,outsider.actor.id,now+17,[economicAssert(db,'SELECT 1')]);
+ const replacementCash=await balance('club:IT-1'),oldWallet=await balance('user:exit-outsider');
+ const replaced=await executeCoachNewTermAcceptance(db,next,replacement.invitationId,replaceKey,now+18);
+ expect(replaced).toMatchObject({invitationId:replacement.invitationId,kind:'accepted'});
+ expect(await q('SELECT closed_at,close_reason,version FROM club_coach_contracts WHERE id=?',accepted.contractId).first())
+  .toEqual({closed_at:now+18,close_reason:'replaced',version:2});
+ expect(await q('SELECT coach_id,annual_salary_base,closed_at FROM club_coach_contracts WHERE id=?',replaced.contractId).first())
+  .toEqual({coach_id:'exit-next',annual_salary_base:0,closed_at:null});
+ expect(await balance('club:IT-1')).toBe(replacementCash-2);
+ expect(await balance('user:exit-outsider')).toBe(oldWallet+2);
+ expect(await q("SELECT amount_base,kind FROM club_coach_settlements WHERE contract_id=?",accepted.contractId).first())
+  .toEqual({amount_base:2,kind:'dismissal'});
+ expect((await q("SELECT recipient_account_id,payload_json FROM inbox_messages WHERE template_key='coach.replaced' ORDER BY recipient_account_id").all()).results)
+  .toEqual([{recipient_account_id:'exit-outsider',payload_json:'{"clubKey":"IT-1"}'},{recipient_account_id:'exit-president',payload_json:'{"clubKey":"IT-1"}'}]);
+ const afterReplacement=await snapshot();
+ expect(await executeCoachNewTermAcceptance(db,next,replacement.invitationId,replaceKey,now+19)).toEqual(replaced);
+ expect(await executeCoachNewTermAcceptance(db,outsider,offered.invitationId,acceptKey,now+19)).toEqual(accepted);
+ expect(await snapshot()).toEqual(afterReplacement);
+ // Zero compensation still requires a genuine closed receipt. The previous
+ // Coach may accept a new invitation, but not reopen the historical contract.
+ const zeroReplacement=await offer(0,now+20),zeroReplaceKey=crypto.randomUUID();
+ const countBeforeZero=(await q('SELECT COUNT(*) AS n FROM economic_transactions').first<{n:number}>())!.n;
+ const replacedZero=await executeCoachNewTermAcceptance(db,outsider,zeroReplacement.invitationId,zeroReplaceKey,now+21);
+ expect(await q('SELECT amount_base,transaction_id FROM club_coach_settlements WHERE contract_id=?',replaced.contractId).first())
+  .toEqual({amount_base:0,transaction_id:null});
+ expect(await q('SELECT coach_id,closed_at FROM club_coach_contracts WHERE id=?',replacedZero.contractId).first())
+  .toEqual({coach_id:'exit-outsider',closed_at:null});
+ expect((await q('SELECT COUNT(*) AS n FROM economic_transactions').first<{n:number}>())!.n).toBe(countBeforeZero);
+ expect(await executeCoachNewTermAcceptance(db,next,replacement.invitationId,replaceKey,now+22)).toEqual(replaced);
  expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);

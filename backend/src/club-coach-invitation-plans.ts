@@ -8,7 +8,7 @@ import type {Database,Statement} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {coachInvitationCancelledInboxStatements,coachContractInboxStatements} from './inbox.ts';
-import {economicReconciliationGuard} from './economic-ledger.ts';
+import {economicReconciliationGuard,postFreshCoachSettlement} from './economic-ledger.ts';
 import {prepareTerminationEvidence,prepareTerminationPosting} from './club-coach-termination-plans.ts';
 import {prepareCoachFunding} from './club-coach-funding.ts';
 import {coachAmendmentTerms} from './club-coach-amendment-policy.ts';
@@ -204,23 +204,41 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
  return {replay:null,world,invitation,contractId,posting:null,requiresEconomicProof:action==='accept',guards,effects,eventId:identity.eventId} as const;
 }
 
-/** Appointment-only immutable acceptance proof. Historical replay intentionally
+/** New-term immutable acceptance proof. Historical replay intentionally
  * does not depend on today's salary, custody or an open contract; later lawful
  * amendments and exits must not erase the original signed receipt. */
-const acceptedAppointmentSql=`SELECT e.contract_id AS contractId
+const acceptedNewTermSql=`SELECT e.contract_id AS contractId
  FROM club_coach_events e JOIN club_coach_invitations i ON i.id=e.invitation_id
  JOIN club_coach_contracts c ON c.id=e.contract_id AND c.invitation_id=i.id
  WHERE e.id=? AND e.business_key=? AND e.request_hash=? AND e.actor_id=?
- AND e.kind='accepted' AND i.id=? AND i.kind='appointment' AND i.status='accepted'
+ AND e.kind='accepted' AND i.id=? AND i.kind IN ('appointment','replacement') AND i.status='accepted'
  AND i.candidate_id=e.actor_id AND i.resolved_at=e.occurred_at AND c.signed_at=i.resolved_at
  AND e.club_key=i.club_key AND c.club_key=i.club_key AND c.coach_id=i.candidate_id
  AND e.generation=i.generation AND c.generation=i.generation
- AND c.initial_seasons=i.initial_seasons AND c.auto_renew=i.auto_renew`;
-/** Internal appointment command; the HTTP adapter is deliberately not wired.
- * A new term may be signed only with the real session-bound admission proof
- * and source-bound Inbox effects. Replacement/amendment/renewal require their
- * own additional completion proofs and are not enabled by this checkpoint. */
-export async function executeCoachAppointmentAcceptance(db:Database,session:ClubSessionIdentity,invitationId:string,key:string,now:number){
+ AND c.initial_seasons=i.initial_seasons AND c.auto_renew=i.auto_renew
+ AND (i.kind='appointment' OR EXISTS(
+  SELECT 1 FROM club_coach_events x
+  JOIN club_coach_verified_terminations v ON v.event_id=x.id AND v.contract_id=x.contract_id
+  JOIN club_coach_settlements s ON s.id=v.id AND s.kind='dismissal'
+  JOIN club_coach_exit_obligations o ON o.receipt_id=v.id AND o.contract_id=v.contract_id
+  JOIN club_coach_contracts prior ON prior.id=o.contract_id AND prior.closed_at=o.closed_at AND prior.close_reason=o.close_reason
+  WHERE x.id='coach-replaced:'||i.id AND x.invitation_id=i.id AND x.kind='replaced'
+  AND x.actor_id=i.candidate_id AND x.club_key=i.club_key AND x.generation=i.generation
+  AND x.occurred_at=i.resolved_at AND x.season=e.season AND x.day=e.day
+  AND prior.id=i.expected_contract_id AND prior.club_key=i.club_key AND prior.generation=i.generation
+  AND prior.coach_id<>c.coach_id AND prior.closed_at=i.resolved_at AND prior.close_reason='replaced'
+  AND prior.version=i.expected_contract_version+1
+  AND json_extract(x.payload_json,'$.contractVersion')=i.expected_contract_version
+  AND s.id='coach-termination:'||prior.id
+  AND (s.amount_base=0 OR EXISTS(SELECT 1 FROM club_coach_journal_obligations j
+   WHERE j.receipt_id=v.id AND j.transaction_id=v.transaction_id))
+ ))`;
+/** Internal new-term command; the HTTP adapter is deliberately not wired.
+ * Appointment and replacement share session-bound admission and immutable
+ * acceptance proof. A replacement must also prove the incumbent's exact
+ * settlement and closure, including a zero receipt when appropriate.
+ * Amendment and negotiated renewal remain separate unwired commands. */
+export async function executeCoachNewTermAcceptance(db:Database,session:ClubSessionIdentity,invitationId:string,key:string,now:number){
  if(!validTime(now)||typeof invitationId!=='string'||!uuid.test(invitationId))throw invalidInvitation();
  const identity=await requestIdentity(session.actor.id,key,{command:'accept',invitationId});
  const args=[identity.eventId,identity.businessKey,identity.requestHash,session.actor.id,invitationId];
@@ -228,7 +246,7 @@ export async function executeCoachAppointmentAcceptance(db:Database,session:Club
   const existing=await replay(db,session,identity,now);
   if(!existing)return null;
   if(existing.kind!=='accepted'||existing.invitationId!==invitationId||!existing.contractId)throw staleInvitation();
-  const proof=await db.batch([clubSessionGuard(db,session,now),db.prepare(acceptedAppointmentSql).bind(...args)]);
+  const proof=await db.batch([clubSessionGuard(db,session,now),db.prepare(acceptedNewTermSql).bind(...args)]);
   if(proof[1].results.length!==1||proof[1].results[0].contractId!==existing.contractId)throw staleInvitation();
   return existing;
  };
@@ -236,14 +254,28 @@ export async function executeCoachAppointmentAcceptance(db:Database,session:Club
   const prior=await previous();if(prior)return prior;
   const plan=await prepareCoachInvitationResolution(db,session,invitationId,'accept',key,now);
   if(plan.replay){const again=await previous();if(!again)throw staleInvitation();return again;}
-  if(plan.invitation.kind!=='appointment'||!plan.requiresEconomicProof||plan.posting||!plan.contractId)throw staleInvitation();
+  if(!['appointment','replacement'].includes(plan.invitation.kind)||!plan.requiresEconomicProof||!plan.contractId)throw staleInvitation();
+  if(plan.invitation.kind==='appointment'&&plan.posting)throw staleInvitation();
   const c=plan.contractId,i=plan.invitation;
-  const freshProof=abortUnless(db,acceptedAppointmentSql+
+  const freshProof=abortUnless(db,acceptedNewTermSql+
    " AND c.id=? AND c.closed_at IS NULL AND c.version=1 AND c.annual_salary_base=i.annual_salary_base AND c.end_season=c.start_season+i.initial_seasons-1",
    [...args,c]);
-  await db.batch([...plan.guards,...plan.effects,freshProof,
-   ...coachContractInboxStatements(db,c,i.club_key,[{id:plan.eventId,kind:'accepted',occurredAt:now}],now),
-   economicReconciliationGuard(db)]);
+  const effects:Statement[]=[freshProof,
+   ...coachContractInboxStatements(db,c,i.club_key,[{id:plan.eventId,kind:'accepted',occurredAt:now}],now)];
+  if(i.kind==='replacement'){
+   if(!i.expected_contract_id)throw staleInvitation();
+   effects.push(...coachContractInboxStatements(db,i.expected_contract_id,i.club_key,
+    [{id:'coach-replaced:'+i.id,kind:'replaced',occurredAt:now}],now));
+  }
+  effects.push(economicReconciliationGuard(db));
+  if(plan.posting){
+   if(i.kind!=='replacement'||plan.posting.contractId!==i.expected_contract_id||
+    plan.posting.eventId!=='coach-replaced:'+i.id||plan.posting.purpose!=='COACH_DISMISSAL'||
+    !('beforePosting' in plan)||!plan.beforePosting?.length||!plan.afterPosting?.length)throw staleInvitation();
+   await postFreshCoachSettlement(db,plan.posting,{actorId:session.actor.id,configVersion:plan.posting.configVersion},
+    {access:[clubSessionGuard(db,session,now)],preconditions:plan.guards,
+     beforePosting:plan.beforePosting,afterPosting:[...plan.afterPosting,...effects]},now);
+  }else await db.batch([...plan.guards,...plan.effects,...effects]);
   return {invitationId,contractId:c,kind:'accepted'};
  }catch(error){
   const prior=await previous();if(prior)return prior;
