@@ -4,6 +4,7 @@ import {applyD1Migrations} from 'cloudflare:test';
 import type {Database} from '../src/database.ts';
 import {economicAssert,postEconomicOperation,provisionClubAccounts,provisionWallet,readEconomicBalance,reconcileEconomy,economicReconciliationGuard,reserveEconomicFunds,releaseEconomicFunds,financeSessionGuard,reconcileAndFreezeEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
+import {parseEconomyPage,readAdminEconomyLedger} from '../src/admin-inspection.ts';
 import {planRewardSettlement,rewardPostingIntents,reconcileRewardPlan} from '../src/reward-settlement-plan.mjs';
 
 const binding=env as any,db=binding.DB as Database;
@@ -55,6 +56,17 @@ it('seals balanced postings, enforces atomic guards, exact retries, route and st
  await expect(post({...reverse,businessKey:'reverse-again',requestKey:'reverse-again'})).rejects.toThrow();
  expect(await balance('user:economy-fixture')).toBe(0);
  expect(await balance('club:IT-1')).toBe(2800);
+ const filtered=async(q:string)=>readAdminEconomyLedger(db,access(),parseEconomyPage(new URLSearchParams(q),'ledger'));
+ const reversed=await filtered('purpose=PAYROLL_HUMAN&accountKind=USER_WALLET&reversal=reversed');
+ expect(reversed.rows).toHaveLength(1);
+ expect(reversed.rows[0]).toMatchObject({id:human.id,amountBaseCc:'1000',reversalOf:null});
+ expect(reversed.rows[0]).not.toHaveProperty('owner_id');
+ const reversals=await filtered('reversal=reversal');
+ expect(reversals.rows[0]).toMatchObject({reversalOf:human.id,id:reversed.rows[0].reversedBy});
+ expect((await filtered('purpose=PAYROLL_HUMAN&reversal=unreversed')).rows).toEqual([]);
+ const date=new Date(now*1000).toISOString().slice(0,10);
+ expect((await filtered('from='+date+'&to='+date+'&purpose=PAYROLL_AI')).rows).toHaveLength(1);
+ expect((await filtered('from=2099-01-01')).rows).toEqual([]);
  const spend=await Promise.allSettled([post(intent('race-a','PAYROLL_AI','club:IT-1','reserve',2000)),post(intent('race-b','PAYROLL_AI','club:IT-1','reserve',2000))]);
  expect(spend.filter(r=>r.status==='fulfilled')).toHaveLength(1);
  expect(await balance('club:IT-1')).toBe(800);

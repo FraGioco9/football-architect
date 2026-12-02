@@ -1,0 +1,89 @@
+/** #855: separate disposable D1 fixture from the populated migration replay.
+ * No shared fixture, remote binding, state reset or bypass of genesis guards. */
+import {expect,it} from 'vitest';
+import {env} from 'cloudflare:workers';
+import type {Database} from '../src/database.ts';
+import {applyD1Migrations} from 'cloudflare:test';
+import {fundOpeningFixture} from './fixtures/opening-funding.ts';
+import {provisionWallet,economicAssert,reconcileEconomy} from '../src/economic-ledger.ts';
+import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
+import {executeCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
+
+it('executes authenticated financial exits in a genuinely funded opening world',async()=>{
+ const binding=env as any,db=binding.DB as Database;
+ await applyD1Migrations(db,binding.TEST_MIGRATIONS);
+ const q=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args);
+ const now=10000;
+ // Explicitly prove the test starts before any funding or world progression.
+ expect(await q('SELECT season_number,day,revision,phase FROM world_state WHERE id=1').first())
+  .toEqual({season_number:0,day:0,revision:0,phase:'unstarted'});
+ for(const table of ['economic_control','economic_transactions','economic_holds','club_coach_contracts']){
+  expect(await q('SELECT COUNT(*) AS n FROM '+table).first()).toEqual({n:0});
+ }
+ await fundOpeningFixture(db,now);
+ const generation=(await q('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
+ const session=async(id:string)=>{
+  const digest=await digestOpaqueToken(createOpaqueToken()),csrfDigest=await digestOpaqueToken(createOpaqueToken());
+  await db.batch([
+   q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?, 'synthetic',1,?,'active',?,?)",id,id+'@example.invalid',now,now,now),
+   q("INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)",digest,id,csrfDigest,now,now,now+3600)
+  ]);
+  return {actor:{id},digest,csrfDigest};
+ };
+ const president=await session('exit-president'),coach=await session('exit-coach'),outsider=await session('exit-outsider');
+ await q("INSERT INTO club_license_state VALUES('IT-1','exit-president',1,?,'admin')",now).run();
+ await provisionWallet(db,coach.actor.id,now,[economicAssert(db,'SELECT 1')]);
+ const appoint=async(salary:number,at:number)=>{
+  const id=crypto.randomUUID(),invitation=crypto.randomUUID();
+  await db.batch([
+   q(`INSERT INTO club_coach_invitations
+    (id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+    VALUES(?,'IT-1','exit-president','exit-coach',1,?,'appointment',1,?,0,?,?)`,invitation,generation,salary,at-1,at-1+604800),
+   q("UPDATE club_coach_invitations SET status='accepted',resolved_at=? WHERE id=?",at,invitation),
+   q(`INSERT INTO club_coach_contracts
+    (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+    VALUES(?,'IT-1','exit-coach',?,?,?,1,1,28,1,1,?,0)`,id,invitation,generation,at,salary),
+   q("INSERT INTO account_game_activity(account_id,last_access_at) VALUES('exit-coach',?) ON CONFLICT(account_id) DO UPDATE SET last_access_at=excluded.last_access_at",at)
+  ]);
+  return id;
+ };
+ const snapshot=async()=>Promise.all([
+  'SELECT * FROM club_coach_contracts ORDER BY id','SELECT * FROM club_coach_events ORDER BY id',
+  'SELECT * FROM club_coach_settlements ORDER BY id','SELECT * FROM inbox_messages ORDER BY id',
+  'SELECT * FROM economic_transactions ORDER BY id','SELECT * FROM economic_available_balances ORDER BY id'
+ ].map(async sql=>(await q(sql).all()).results));
+ const balance=async(id:string)=>(await q('SELECT balance_cc FROM economic_available_balances WHERE id=?',id).first<{balance_cc:number}>())!.balance_cc;
+ const term=await appoint(2,now+2),initial=await snapshot(),at=now+3;
+ const dismissal={contractId:term,expectedVersion:1,action:'dismissed' as const,requestKey:crypto.randomUUID(),confirmed:true};
+ await expect(executeCoachFinancialExit(db,outsider,dismissal,at)).rejects.toMatchObject({code:'club_role_forbidden'});
+ await expect(executeCoachFinancialExit(db,coach,{...dismissal,action:'resigned'},at)).rejects.toMatchObject({code:'coach_insufficient_settlement_funds'});
+ await expect(executeCoachFinancialExit(db,president,{...dismissal,expectedVersion:2},at)).rejects.toThrow();
+ expect(await snapshot()).toEqual(initial);
+ const wallet=await balance('user:exit-coach'),cash=await balance('club:IT-1');
+ const result=await executeCoachFinancialExit(db,president,dismissal,at);
+ expect(result).toEqual({contractId:term,kind:'dismissed',version:2});
+ expect(await balance('user:exit-coach')).toBe(wallet+2);
+ expect(await balance('club:IT-1')).toBe(cash-2);
+ const settled=await snapshot();
+ expect(await executeCoachFinancialExit(db,president,dismissal,at+1)).toEqual(result);
+ await expect(executeCoachFinancialExit(db,president,{...dismissal,confirmed:false},at+1)).rejects.toMatchObject({code:'coach_request_conflict'});
+ await expect(executeCoachFinancialExit(db,president,{...dismissal,requestKey:crypto.randomUUID()},at+1)).rejects.toThrow();
+ expect(await snapshot()).toEqual(settled);
+ const second=await appoint(2,now+5);
+ const resign={contractId:second,expectedVersion:1,action:'resigned' as const,requestKey:crypto.randomUUID(),confirmed:true};
+ expect(await executeCoachFinancialExit(db,coach,resign,now+6)).toEqual({contractId:second,kind:'resigned',version:2});
+ expect(await balance('user:exit-coach')).toBe(wallet+1);
+ expect(await balance('club:IT-1')).toBe(cash-1);
+ const third=await appoint(0,now+7);
+ const zero={...resign,contractId:third,requestKey:crypto.randomUUID()};
+ const journalCount=(await q('SELECT COUNT(*) AS n FROM economic_transactions').first<{n:number}>())!.n;
+ expect(await executeCoachFinancialExit(db,coach,zero,now+8)).toEqual({contractId:third,kind:'resigned',version:2});
+ expect(await q('SELECT amount_base,transaction_id FROM club_coach_settlements WHERE contract_id=?',third).first()).toEqual({amount_base:0,transaction_id:null});
+ expect((await q('SELECT COUNT(*) AS n FROM economic_transactions').first<{n:number}>())!.n).toBe(journalCount);
+ const final=await snapshot();
+ await q('DELETE FROM player_sessions WHERE token_digest=?',coach.digest).run();
+ await expect(executeCoachFinancialExit(db,coach,zero,now+9)).rejects.toThrow();
+ expect(await snapshot()).toEqual(final);
+ expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+},120_000);
