@@ -1015,7 +1015,7 @@ test('Players refinement: accessible Name section, sort chevrons, animated divid
  assert.ok(generator.includes('app-players-name-section'),'generator retains the same Name section');
  assert.match(css,/\.app-players-sort-button\{[^}]*gap:0;line-height:1.2/);
  assert.match(css,/\.app-players-sort-chevron\{[^}]*width:16px;height:16px/);
- assert.equal((html.match(/class="app-players-sort-chevron" viewBox="0 0 20 20" width="16" height="16"/g)||[]).length,7);
+ assert.equal((html.match(/class="app-players-sort-chevron" viewBox="0 0 20 20" width="16" height="16"/g)||[]).length,8);
  assert.match(js,/chev\.setAttribute\('width','16'\);chev\.setAttribute\('height','16'\)/);
  assert.match(js,/const naturalHeight=Math\.max\(44,menu\.scrollHeight/);
  assert.match(js,/const expandAnimations=new WeakMap\(\)/);
@@ -1033,8 +1033,8 @@ test('Players table header geometry and independent sort-label anchoring',()=>{
  assert.match(css,/\.app-players-sort-label\{position:relative;display:inline-block;max-width:100%/);
  assert.match(css,/\.app-players-sort-chevron\{position:absolute;display:block;left:calc\(100% \+ 7px\);top:50%/);
  assert.match(css,/\.app-players-flag-col \.app-players-sort-chevron\{left:0\}/);
- assert.equal((html.match(/class="app-players-sort-label"/g)||[]).length,7);
- assert.equal((html.match(/class="app-players-sort-chevron"/g)||[]).length,7);
+ assert.equal((html.match(/class="app-players-sort-label"/g)||[]).length,8);
+ assert.equal((html.match(/class="app-players-sort-chevron"/g)||[]).length,8);
  assert.match(js,/wrapper\.append\(text\);button\.append\(wrapper\)/);
  assert.match(js,/chev\.append\(path\);wrapper\.append\(chev\)/);
  assert.match(html,/wrapper\.textContent=label;button\.append\(wrapper\)/);
@@ -1254,7 +1254,7 @@ test('TABLE-SORT-STATE-01 changing Players projections preserves the effective s
   return [active,rendered,url,state.sort,state.order,state.page,log.join(',')].join('|');
  })()`);
  assert.equal(check,'overview|mental|overview:mental|age|desc|3|url,paint,url,paint,url,paint');
- assert.match(code,/sortableOverview.has\(sortKey\)\|\|allAttrs.includes\(sortKey\)/);
+ assert.match(code,/sortableOverview.has\(sortKey\)\|\|sortableContracts.has\(sortKey\)\|\|allAttrs.includes\(sortKey\)/);
 });
 
 test('#920 Players Overview uses a passive reserved emblem for explicit null, not unknown affiliation',()=>{

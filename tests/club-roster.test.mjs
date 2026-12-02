@@ -410,15 +410,17 @@ test('#763 Roster Overview preserves identity tracks and distributes surplus acr
  assert.match(css,/--app-players-flag-width:54px;--app-players-name-width:248px;--app-players-positions-width:200px/);
  assert.match(css,/--app-players-flag-width:32px;--app-players-name-width:128px;--app-players-positions-width:112px/);
  assert.match(css,/--app-players-flag-width:30px;--app-players-name-width:120px;--app-players-positions-width:104px/);
- const cases=[{identity:[54,248,200],fields:[78,96,90,196],widths:[962,1000,1172,1280,1600]},{identity:[32,128,112],fields:[62,76,74,172],widths:[656,720]},{identity:[30,120,104],fields:[60,72,70,172],widths:[628,680]}];
- for(const {identity,fields,widths:tableWidths} of cases){
-  const min=[...identity,...fields].reduce((a,b)=>a+b,0);
+ assert.match(tail,/--app-players-agent-width:176px;--app-roster-extra-width:calc\([^}]+ - var\(--app-players-agent-width\)\)/);
+ const cases=[{identity:[54,248,200],fields:[78,96,90,196],agent:176,widths:[962,1138,1172,1280,1600]},{identity:[32,128,112],fields:[62,76,74,172],agent:144,widths:[656,720,800]},{identity:[30,120,104],fields:[60,72,70,172],agent:144,widths:[628,680,772]}];
+ for(const {identity,fields,agent,widths:tableWidths} of cases){
+  const min=[...identity,...fields,agent].reduce((a,b)=>a+b,0);
   for(const total of tableWidths){
    const extra=(Math.max(total,min)-min)/4;
-   const tracks=[...identity,...fields.map(w=>w+extra)];
+   const tracks=[...identity,...fields.map(w=>w+extra),agent];
    assert.deepEqual(tracks.slice(0,3),identity);
    assert.equal(tracks.reduce((a,b)=>a+b,0),Math.max(total,min));
-   assert.ok(tracks.slice(3).every((w,i)=>w>=fields[i]));
+   assert.ok(tracks.slice(3,7).every((w,i)=>w>=fields[i]));
+   assert.equal(tracks[7],agent);
    assert.equal(tracks[6]-fields[3],tracks[3]-fields[0]);
   }
  }
