@@ -163,7 +163,9 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  const worldForward=forward(position),worldLateral=lateral(position);
  const abortReason=previous?.status==='withdrawing-failed'?previous.reason:
   !intent?.stop||intent.heading.x!==u.x||intent.heading.y!==u.y?'intent-changed':
-  sample.bodyConflict||sample.otherContact||support.active||support.solverContacts>0?'competing-contact':
+  sample.bodyConflict?'body-contact':
+  sample.otherContact?'other-contact':
+  support.active||support.solverContacts>0?'support-contact':
   foot.active&&!contact?'non-vertical-contact':
   contact&&witness===null?'no-exclusive-start':
   reach>SOLE_BRAKE_TRIAL_FORWARD_REACH_M+1e-4||reach<-.38?'reach-envelope':
@@ -203,9 +205,20 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  const ratio=Math.min(1,budget/Math.max(1e-9,Math.hypot(forwardStep,lateralStep)));
  const target=at(worldForward+forwardStep*ratio,worldLateral+lateralStep*ratio,
   clampTrial(position.z+dz,ground,.34));
+ // In the integrated solver the ball can brake faster than the body
+ // as soon as the sole touches it. The original shared pre-contact
+ // endpoint assumes both have the player's braking capacity. Reserve
+ // the difference in stopping distance BEFORE lowering the sole, using
+ // the existing conservative ball-stop projection. Keep the same
+ // movement limits, reach cap, and original grass/ball solver.
+ const rollingSpeed=Math.max(0,forward(v));
+ const preContact=shoe.stage==='lift'||shoe.stage==='lower';
+ const bodyEndpoint=preContact&&shoe.plannedEndpoint!==null?
+  shoe.plannedEndpoint-Math.max(0,rollingSpeed**2/(2*configuration.brakingMps2)-
+   rollingSpeed**2/(2*BALL_STOP_PROJECTION_MPS2)):shoe.plannedEndpoint;
  const body=proposeNativeSoleBrakeBody({stage:shoe.stage,shoeForwardM:forward(target),
   shoeSpeedMps:forwardStep*ratio*60,bodyForwardM:forward(player),bodyForwardSpeedMps:forward({x:player.vx,y:player.vy}),
-  ballForwardM:forward(ball),ballSpeedMps:Math.max(0,forward(v)),plannedEndpoint:shoe.plannedEndpoint,
+  ballForwardM:forward(ball),ballSpeedMps:rollingSpeed,plannedEndpoint:bodyEndpoint,
   brakingMps2:configuration.brakingMps2,maxSpeedMps:configuration.maxSpeedMps});
  // A foot reaching 'done' is not a stopped ball. Require an exclusive
  // observed vertical contact followed by sustained joint released rest.

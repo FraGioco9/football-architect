@@ -1626,20 +1626,21 @@ test('#893 sole Brake mover opt-in is restricted to current guarded solo Carry',
 });
 
 test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
- const R=await initializeRapier(rapier);
+ const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){
   const id=shotSide+'-10',opts={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,
    nativeSoleBrakeTrial:true,...resolveInlineActionLabOptions('carry-solo')};
   const lab=createCurrentActionLab(R,'carry-solo',opts);
   try{
    let dispatched=0,maxHeight=0,maxStep=0,priorStatus=null,terminal=null,maxReach=0;
+   let minGap=Infinity,bodyContactTicks=0,supportContactTicks=0,firstReleasedRestTick=null;
    const transitions=[];
    for(let i=0;i<540;i++){
     const frame=lab.step(carryBrakeLabIntent(shotSide,i));
     const d=frame.smallSidedMovementDecisions.find(x=>x.id===id),trial=d?.soleBrakeTrial;
     if(!trial)continue;
     const foot=frame.nativePairedFootEvidence[id]?.locomotionTrace;
-    if(trial.status!==priorStatus||transitions.at(-1)?.stage!==trial.stage){
+    if(trial.status!==priorStatus||transitions.at(-1)?.stage!==(trial.stage??null)){
      transitions.push({tick:frame.physicsTick,status:trial.status,stage:trial.stage??null,reason:trial.reason,
       ballMps:frame.carryMovementObservation.ballSpeedMps,bodyMps:frame.carryMovementObservation.playerSpeedMps,
       gap:frame.carryMovementObservation.gapM,verticalWitnessTick:trial.verticalWitnessTick??null});
@@ -1647,6 +1648,10 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
     }
     if(!trial.dispatched){terminal=trial.status;continue;}
     dispatched++;
+    minGap=Math.min(minGap,frame.carryMovementObservation.gapM);
+    bodyContactTicks+=Number((frame.smallSidedNativeBodyGuard?.lowerLegBallContacts??[]).includes(id));
+    const support=trial.selectedFoot==='left'?'right':'left';
+    supportContactTicks+=Number(frame.nativePairedFootEvidence[id]?.active?.includes(support)===true);
     assert.ok(foot,'real paired trajectory is required');
     const before=foot.before[trial.selectedFoot],after=foot.after[trial.selectedFoot];
     const step=Math.hypot(after.x-before.x,after.y-before.y,after.z-before.z);
@@ -1659,15 +1664,25 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
     assert.ok(!frame.action?.actualPhysicsImpulseApplied,'sole stage cannot execute a horizontal kick');
     if(trial.status==='rest-observed'){
      terminal=trial.status;
+     if(firstReleasedRestTick===null)firstReleasedRestTick=frame.physicsTick;
      assert.ok(trial.verticalWitnessTick!==null&&trial.releasedRestTicks>=30);
      assert.ok(frame.carryMovementObservation.ballSpeedMps<=.12&&frame.carryMovementObservation.playerSpeedMps<=.12);
     }
    }
-   console.log('ME-893 LIVE SOLE TRIAL '+JSON.stringify({shotSide,dispatched,maxHeight,maxStep,maxReach,terminal,transitions}));
+   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,firstReleasedRestTick,terminal,transitions};
+   results.push(result);
+   console.log('ME-893 LIVE SOLE TRIAL '+JSON.stringify(result));
    assert.ok(dispatched>0,'candidate must actually dispatch through the paired bridge');
    assert.ok(maxHeight>.11,'candidate must actually lift the real collider');
    assert.ok(terminal==='fallback'||terminal==='rest-observed','trial must resolve, not hang with a raised foot');
   }finally{lab.dispose();}
+ }
+ // A safe fallback is not the successful reference Brake. Keep both
+ // mirrored traces in the log before enforcing the actual acceptance gate.
+ for(const result of results){
+  assert.equal(result.terminal,'rest-observed',result.shotSide+' requires a controlled stop, not recovery');
+  assert.equal(result.bodyContactTicks,0,'no competing lower-leg contact');
+  assert.equal(result.supportContactTicks,0,'no competing support-foot contact');
  }
 });
 
