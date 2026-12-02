@@ -476,3 +476,13 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
   assert.equal(app.clockShort.textContent,"S1 · D1/56");
   assert.equal(app.clockFull.textContent,"Season 1 · Day 1/56");
  });
+
+ test("#915 S0-43 shared footer uses neutral development status",()=>{
+  const expected={"en":"Work in progress","de":"In Entwicklung","es":"En desarrollo","fr":"En développement","it":"In sviluppo"};
+  for(const markup of Object.values(pages))assert.ok(markup.includes('data-app-i18n="offline">Work in progress</span>'));
+  const app=simulateApp("/dashboard");
+  for(const [lang,copy] of Object.entries(expected)){
+    app.document.documentElement.lang=lang;app.changed();
+    assert.equal(app.translated.find(n=>n.dataset.appI18n==="offline").textContent,copy);
+  }
+ });
