@@ -395,15 +395,35 @@ test('#763 Roster Overview matches Players columns except the redundant Club col
   for(const view of ['stats','attributes'])assert.doesNotMatch(model.renderRoster('IT-1',lang,model.copies[lang],snapshot,'?view='+view),/app-market-value-col|app-players-club-col|app-players-club-cell/);
  }
  const css=read('assets/app.css');
- assert.ok(css.includes('--app-players-age-width:78px;--app-players-height-width:96px'));
+ assert.match(css,/\.app-players-table:is\(\[data-players-public\]:not\(\[data-players-table-mode="attributes"\]\),\.club-roster-table\[data-players-table-mode="overview"\]\)\{--app-players-age-width:78px/);
  assert.match(css,/\.app-players-table\.club-roster-table\[data-players-table-mode="overview"\]\{--app-players-club-min:0px;/);
 });
 
-test('#931 Roster Info keeps the approved shared widths fixed',()=>{
+test('#763 Roster Overview preserves identity tracks and distributes surplus across all four remaining columns',()=>{
  const css=read('assets/app.css');
- assert.ok(css.includes('width:var(--app-roster-info-width);min-width:var(--app-roster-info-width);max-width:var(--app-roster-info-width)'));
- assert.ok(!css.includes('--app-roster-extra-width'));
- assert.match(css,/--app-roster-info-width:calc\(var\(--app-players-flag-width\).*var\(--app-players-agent-width\)\)/);
+ const scope='.app-players-table.club-roster-table[data-players-table-mode="overview"]';
+ const tail=css.slice(css.indexOf('/* #763: Roster shares the three fixed identity columns'));
+ assert.ok(tail.includes(scope+'{--app-players-club-min:0px;--app-roster-extra-width:calc(100% - var(--app-players-flag-width) - var(--app-players-name-width) - var(--app-players-positions-width) - var(--app-players-age-width) - var(--app-players-height-width) - var(--app-players-foot-width) - var(--app-players-market-width))}'));
+ const widths=['age','height','foot','market'],selectors=['th:nth-child(4)','th:nth-child(5)','th:nth-child(6)','th.app-market-value-col'];
+ for(let i=0;i<4;i++)assert.ok(tail.includes(scope+' '+selectors[i]+'{width:calc(var(--app-players-'+widths[i]+'-width) + var(--app-roster-extra-width) / 4)}'));
+ assert.doesNotMatch(tail,/th:nth-child\([123]\)|col\.app-players-(?:flag|name|view-third)-column/);
+ assert.match(css,/--app-players-flag-width:54px;--app-players-name-width:248px;--app-players-positions-width:200px/);
+ assert.match(css,/--app-players-flag-width:32px;--app-players-name-width:128px;--app-players-positions-width:112px/);
+ assert.match(css,/--app-players-flag-width:30px;--app-players-name-width:120px;--app-players-positions-width:104px/);
+ assert.match(tail,/--app-players-agent-width:146px;--app-roster-extra-width:calc\([^}]+ - var\(--app-players-agent-width\)\)/);
+ const cases=[{identity:[54,248,200],fields:[78,96,90,196],agent:146,widths:[962,1108,1172,1280,1600]},{identity:[32,128,112],fields:[62,76,74,172],agent:124,widths:[656,720,780,800]},{identity:[30,120,104],fields:[60,72,70,172],agent:124,widths:[628,680,752,772]}];
+ for(const {identity,fields,agent,widths:tableWidths} of cases){
+  const min=[...identity,...fields,agent].reduce((a,b)=>a+b,0);
+  for(const total of tableWidths){
+   const extra=(Math.max(total,min)-min)/4;
+   const tracks=[...identity,...fields.map(w=>w+extra),agent];
+   assert.deepEqual(tracks.slice(0,3),identity);
+   assert.equal(tracks.reduce((a,b)=>a+b,0),Math.max(total,min));
+   assert.ok(tracks.slice(3,7).every((w,i)=>w>=fields[i]));
+   assert.equal(tracks[7],agent);
+   assert.equal(tracks[6]-fields[3],tracks[3]-fields[0]);
+  }
+ }
 });
 
 test('Contracts internal roster mode exposes only public signed salary and expiry sort keys',async()=>{
@@ -425,14 +445,21 @@ test('Contracts internal roster mode exposes only public signed salary and expir
  assert.doesNotMatch(html,/data-club-roster-control=|Annual payroll|Expiring|data-club-roster-sort="market_value_cc"/);
 });
 
-test('#931 Roster Contracts keeps the approved shared widths fixed',()=>{
- const css=read('assets/club-page.css'),app=read('assets/app.css');
- assert.ok(css.includes('width:var(--club-contract-min-width);min-width:var(--club-contract-min-width);max-width:var(--club-contract-min-width)'));
- assert.ok(!css.includes('--club-contract-extra'));
- for(const [index,key] of [[4,'age'],[5,'expires'],[6,'salary'],[7,'agent']])assert.ok(css.includes('th:nth-child('+index+'){width:var(--app-players-'+key+'-width)}'));
- const shared=app.split('\n').filter(l=>l.includes('.club-roster-table[data-players-table-mode="contracts"]')&&l.includes('--app-players-age-width:'));
- assert.equal(shared.length,3);
- assert.deepEqual(shared.map(l=>Number(l.match(/--app-players-age-width:(\d+)px/)[1])),[78,62,60]);
+test('Contracts preserves Info identity and Age tracks at every breakpoint',()=>{
+ for(const [identity,info,contracts] of [
+  [[54,248,200],[78,96,90,196],[78,104,132,146]],
+  [[32,128,112],[62,76,74,172],[62,90,108,124]],
+  [[30,120,104],[60,72,70,172],[60,86,104,124]]
+ ]){
+  const min=identity.concat(info).reduce((a,b)=>a+b,0);
+  assert.equal(identity.concat(contracts).reduce((a,b)=>a+b,0),min);
+  for(const width of [min-40,min,min+100,min+400]){
+   const extra=(Math.max(min,width)-min)/4;
+   assert.equal(info[0]+extra,contracts[0]+extra);
+  }
+ }
+ const css=read('assets/club-page.css');
+ assert.match(css,/--club-contract-extra:calc\(\(100% - var\(--club-contract-min-width\)\) \/ 4\)/);
 });
 
 test('Roster subview changes select the snapshot before one scoped render',async()=>{
