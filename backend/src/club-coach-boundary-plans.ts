@@ -3,7 +3,10 @@
  * Renewal funding must be proven in the same mutation batch. */
 import type {Database,Statement} from './database.ts';
 import {ApiError} from './errors.ts';
-import {hashText} from './auth.ts';
+import {hashText,type AdminSession} from './auth.ts';
+import {sessionGuard} from './command-guards.ts';
+import {readWorld} from './world-repository.ts';
+import {economicReconciliationGuard} from './economic-ledger.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {readClubAuthority} from './club-role-authority.ts';
 import {prepareCoachPaydayCalendarGuards} from './club-coach-calendar-guards.ts';
@@ -54,5 +57,55 @@ export async function prepareCoachSeasonBoundary(db:Database,contractId:string,n
  const mutation=decision.kind==='renew'
  ?db.prepare('UPDATE club_coach_contracts SET end_season=?,version=version+1 WHERE id=? AND version=? AND closed_at IS NULL').bind(endSeason,term.id,version)
  :db.prepare("UPDATE club_coach_contracts SET closed_at=?,close_reason='expired',version=version+1 WHERE id=? AND version=? AND closed_at IS NULL").bind(now,term.id,version);
- return {world,clubKey:term.club_key,coachId:term.coach_id,kind,eventId:id,guards,effects:[...observation.effects,event,mutation,...coachContractInboxStatements(db,term.id,term.club_key,[...observation.events,{id,kind,occurredAt:now}],now)],activityEvents:observation.events};
+ return {world,clubKey:term.club_key,coachId:term.coach_id,kind,eventId:id,annualSalaryBase:term.annual_salary_base,previousVersion:version,endSeason,guards,effects:[...observation.effects,event,mutation,...coachContractInboxStatements(db,term.id,term.club_key,[...observation.events,{id,kind,occurredAt:now}],now)],activityEvents:observation.events};
+}
+
+/** Bounded Admin-only season boundary command. One contract per transaction.
+ * No HTTP route or calendar orchestration yet. A retry proves the original
+ * immutable boundary plus resulting term, not merely an event's existence.
+ * Do not interpret funding failure as expiry or alter the agreed wage. */
+export async function executeCoachSeasonBoundary(db:Database,session:AdminSession,input:{contractId:string;generation:string;season:number;revision:number},now:number){
+ const {contractId,generation,season,revision}=input;
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ if(!uuid.test(contractId)||!uuid.test(generation)||!Number.isSafeInteger(season)||season<1||
+ !Number.isSafeInteger(season+1)||!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(now)||now<=0)throw unavailable();
+ const access=()=>sessionGuard(db,session,now);
+ const scopeSql="SELECT 1 FROM world_state WHERE id=1 AND generation=? AND season_number=? AND revision=? AND day=56 AND phase='active'";
+ const scopeArgs=[generation,season,revision];
+ const id='coach-boundary:'+await hashText(JSON.stringify([contractId,generation,season]));
+ const receiptSql=`SELECT e.kind AS kind,json_extract(e.payload_json,'$.endSeason') AS endSeason
+ FROM club_coach_events e JOIN club_coach_contracts c ON c.id=e.contract_id
+ JOIN club_coach_invitations i ON i.id=c.invitation_id
+ WHERE e.id=? AND e.business_key=e.id AND e.actor_id='system:coach-boundary'
+ AND e.contract_id=? AND e.generation=? AND c.generation=e.generation
+ AND e.club_key=c.club_key AND e.season=? AND e.day=56
+ AND i.status='accepted' AND i.annual_salary_base=c.annual_salary_base
+ AND c.version>json_extract(e.payload_json,'$.previousVersion')
+ AND ((e.kind='renewed' AND json_extract(e.payload_json,'$.endSeason')=e.season+1
+  AND c.end_season>=e.season+1)
+ OR (e.kind='contract_expired' AND json_extract(e.payload_json,'$.endSeason')=e.season
+  AND c.end_season=e.season AND c.closed_at=e.occurred_at AND c.close_reason='expired'))
+ AND (c.first_payday_tick>e.season*56 OR EXISTS(
+  SELECT 1 FROM club_coach_verified_paydays v WHERE v.contract_id=c.id AND v.generation=e.generation AND v.season=e.season AND v.day=56))`;
+ const args=[id,contractId,generation,season];
+ const previous=async()=>{
+  const read=await db.batch([access(),abortUnless(db,scopeSql,scopeArgs),db.prepare(receiptSql).bind(...args)]);
+  const row=read[2].results[0];
+  return row?{contractId,kind:String(row.kind),endSeason:Number(row.endSeason)}:null;
+ };
+ try{
+  const prior=await previous();if(prior)return prior;
+  const world=await readWorld(db);
+  if(world.generation!==generation||world.seasonNumber!==season||world.revision!==revision||world.day!==56||world.phase!=='active')throw unavailable();
+  const plan=await prepareCoachSeasonBoundary(db,contractId,now);
+  if(plan.world.generation!==generation||plan.world.revision!==revision||plan.eventId!==id)throw unavailable();
+  await db.batch([access(),abortUnless(db,scopeSql,scopeArgs),...plan.guards,...plan.effects,
+   abortUnless(db,receiptSql+" AND c.annual_salary_base=? AND c.version=? AND c.end_season=? AND e.kind=? AND e.occurred_at=?",
+    [...args,plan.annualSalaryBase,plan.previousVersion+1,plan.endSeason,plan.kind,now]),
+   economicReconciliationGuard(db)]);
+  return {contractId,kind:plan.kind,endSeason:plan.endSeason};
+ }catch(error){
+  const prior=await previous();if(prior)return prior;
+  throw error;
+ }
 }

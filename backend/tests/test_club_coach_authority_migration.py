@@ -269,5 +269,29 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT annual_salary_base,version,renewal_disabled_at FROM club_coach_contracts").fetchone(),(100,2,105))
         self.assertEqual(self.db.execute("SELECT status FROM club_coach_invitations WHERE id=?",(amendment,)).fetchone(),('cancelled',))
 
+    def test_fixed_salary_automatic_extension_retains_terms(self):
+        self.appoint()
+        self.db.executescript((MIGRATIONS / '0056_coach_fixed_salary.sql').read_text())
+        self.db.execute("INSERT INTO account_game_activity VALUES('coach',101)")
+        self.db.execute("INSERT INTO world_state VALUES(1,?,2,56,'active')",(GEN,))
+        self.db.execute("""INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('seal56','seal56',?,'IT-1',?,'system','payday_sealed',?,2,56,102,?)""",
+          ('a'*64,TERM,GEN,'{"contractVersion":1,"lastAccessAt":101,"inactive":0,"amountBase":50}'))
+        self.db.execute("INSERT INTO economic_transactions VALUES('tx56','COACH_PAYROLL','receipt56',?,2,56,103,?,NULL)",(GEN,'[{"accountId":"club:IT-1","amountArc":-50},{"accountId":"user:coach","amountArc":50}]'))
+        self.db.execute("""INSERT INTO club_coach_settlements
+          (id,contract_id,event_id,kind,generation,season,day,recipient_account_id,amount_base,activity_cutoff_at,inactive,transaction_id,occurred_at)
+          VALUES('receipt56',?,'seal56','payday',?,2,56,'coach',50,102,0,'tx56',103)""",(TERM,GEN))
+        self.db.execute("""INSERT INTO club_coach_events
+          (id,business_key,request_hash,club_key,contract_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+          VALUES('renew56','renew56',?,'IT-1',?,'system:coach-boundary','renewed',?,2,56,104,?)""",
+          ('a'*64,TERM,GEN,'{"previousVersion":1,"endSeason":3}'))
+        with self.assertRaisesRegex(sqlite3.IntegrityError,'coach salary immutable'):
+            self.db.execute("UPDATE club_coach_contracts SET end_season=3,version=2,annual_salary_base=150")
+        self.db.execute("UPDATE club_coach_contracts SET end_season=3,version=2")
+        self.assertEqual(self.db.execute("SELECT id,version,initial_seasons,end_season,annual_salary_base,auto_renew,closed_at FROM club_coach_contracts").fetchone(),(TERM,2,2,3,100,1,None))
+        self.assertEqual(self.db.execute("SELECT id FROM club_coach_verified_paydays").fetchall(),[('receipt56',)])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM economic_transactions").fetchone(),(1,))
+
 if __name__ == '__main__':
     unittest.main()
