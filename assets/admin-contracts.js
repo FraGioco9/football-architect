@@ -142,7 +142,7 @@
     const tr=doc.createElement('tr');tr.dataset.contractsPlayer=String(p.id);
     const flagTd=doc.createElement('td'),flag=Object.hasOwn(flags,p.nationality)?flags[p.nationality]:null;
     if(flag){const img=doc.createElement('img');img.src='/assets/flags/'+flag+'.svg';img.className='app-players-nationality-flag';
-     img.dataset.playerCountry=p.nationality;img.alt=win.faPlayersNationality?.name(p.nationality)||p.nationality;img.tabIndex=0;img.width=20;img.height=15;flagTd.append(img)}
+     img.dataset.playerCountry=p.nationality;img.alt=win.fcPlayersNationality?.name(p.nationality)||p.nationality;img.tabIndex=0;img.width=20;img.height=15;flagTd.append(img)}
     else flagTd.textContent=p.nationality||'';tr.append(flagTd);
     const name=doc.createElement('td');name.className='admin-contracts-player-name';name.dataset.mobileName=compactPlayerName(p.name);name.setAttribute('aria-label',p.name);
     const full=doc.createElement('span');full.className='fa-player-full-name';full.textContent=p.name;name.append(full);

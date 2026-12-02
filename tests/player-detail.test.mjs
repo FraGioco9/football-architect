@@ -782,7 +782,7 @@ test('#634 canonical nationality is compact only in the mobile header and remain
  for(const lang of ['en','de','es','fr','it']){
   const localized={ITA:lang==='it'?'Italia':'Italy',ENG:lang==='it'?'Inghilterra':'England',ESP:lang==='es'?'España':'Spain',GER:lang==='de'?'Deutschland':'Germany'};
   const flags={ITA:'it',ENG:'gb-eng',ESP:'es',GER:'de'};
-  const make=runInNewContext(js.slice(start,end)+'\ncountryNode',{document:fakeDocument,window:{faPlayersNationality:{flags,name:code=>localized[code]||code}}});
+  const make=runInNewContext(js.slice(start,end)+'\ncountryNode',{document:fakeDocument,window:{fcPlayersNationality:{flags,name:code=>localized[code]||code}}});
   for(const code of ['ITA','ENG','ESP','GER']){
    const country=make(code,true);
    const full=country.children.find(x=>x.className==='app-player-detail-nationality-full');

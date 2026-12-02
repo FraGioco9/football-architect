@@ -494,21 +494,21 @@ async function installBrowserPilot(win,doc){
     return ()=>{};
   }
   async function preparePlayers(){
-    if(!win.faPlayersNationality)await import('./players-nationality-tooltip.js');
+    if(!win.fcPlayersNationality)await import('./players-nationality-tooltip.js');
     if(!win.fcMarketValue)await import('./market-value-format.js');
     await import('./players-mobile.js');
     if(!win.fcMountPlayersDirectory)await import('./players-directory.js');
-    if(typeof win.fcMountPlayersDirectory!=='function'||!win.faPlayersNationality||!win.fcMarketValue)
+    if(typeof win.fcMountPlayersDirectory!=='function'||!win.fcPlayersNationality||!win.fcMarketValue)
       throw Error('Unavailable players directory adapter');
   }
   let playerTabs;
   async function preparePlayerDetail(){
-    if(!win.faPlayersNationality)await import('./players-nationality-tooltip.js');
+    if(!win.fcPlayersNationality)await import('./players-nationality-tooltip.js');
     if(!win.fcMarketValue)await import('./market-value-format.js');
     playerTabs=await import('./player-view-tabs.mjs');
     if(!win.fcMountPlayerDetail)await import('./player-detail.js');
     if(typeof win.fcMountPlayerDetail!=='function'||typeof playerTabs.mountPlayerViewTabs!=='function'||
-      typeof playerTabs.mountPlayerHistoryScroll!=='function'||!win.faPlayersNationality||!win.fcMarketValue)
+      typeof playerTabs.mountPlayerHistoryScroll!=='function'||!win.fcPlayersNationality||!win.fcMarketValue)
       throw Error('Unavailable player detail adapter');
   }
   function mountPlayerDetail(root){

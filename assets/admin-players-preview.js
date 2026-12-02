@@ -139,11 +139,11 @@
  }
  function addCell(row,value){const td=document.createElement('td');td.textContent=String(value);row.append(td);}
  function flagCell(row,player){
-  const code=player.nationality,flags=window.faPlayersNationality?.flags||{},flag=flags[code];
+  const code=player.nationality,flags=window.fcPlayersNationality?.flags||{},flag=flags[code];
   const td=document.createElement('td');
   if(flag){
    const image=document.createElement('img');image.className='app-players-nationality-flag';
-   image.dataset.playerCountry=code;image.alt=window.faPlayersNationality.name(code);image.tabIndex=0;
+   image.dataset.playerCountry=code;image.alt=window.fcPlayersNationality.name(code);image.tabIndex=0;
    image.width=20;image.height=15;image.src='/assets/flags/'+flag+'.svg';td.append(image);
   }else td.textContent=code||'—';
   row.append(td);

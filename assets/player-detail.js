@@ -151,7 +151,7 @@
  function countryNode(code,header=false){
   const wrapper=document.createElement('span');wrapper.className='app-player-detail-country';
   if(!code){wrapper.textContent='—';return wrapper;}
-  const countries=window.faPlayersNationality||{},flag=countries.flags?.[code];
+  const countries=window.fcPlayersNationality||{},flag=countries.flags?.[code];
   const name=typeof countries.name==='function'?countries.name(code):code;
   if(flag){
    // Full nationality name is visible: no hover tooltip, keyboard focus or duplicate screen-reader text on the flag.
