@@ -46,10 +46,15 @@ export function projectCcRosterContracts(data){return {...baseMarker(data),playe
 export function projectCcContractList(data){return {...baseMarker(data),players:data.players.map(row=>({...row,contract:row.contract===null?null:ccContract(row.contract,[['annualSalaryBaseCc','annualSalaryCc']])}))};}
 export function projectCcContractQuote(data){return ccContract(baseMarker(data),[['minimumBaseCc','minimumCc'],['referenceBaseCc','referenceCc'],['maximumBaseCc','maximumCc'],['annualSalaryBaseCc','annualSalaryCc']]);}
 export function projectCcDraft(data){return {...baseMarker(data),candidates:data.candidates.map(ccPlayer)};}
+function ccPaydayRows(data){return {
+ rewards:{...data.rewards,rows:data.rewards.rows.map(row=>ccEconomyRow(row,[['forecastBaseCc','forecastCc'],['creditedBaseCc','creditedCc']]))},
+ payroll:{...data.payroll,rows:data.payroll.rows.map(row=>ccEconomyRow(row,[['earnedBaseCc','earnedCc'],['paidBaseCc','paidCc'],['humanPaidBaseCc','humanPaidCc'],['aiPaidBaseCc','aiPaidCc'],['outstandingBaseCc','outstandingCc'],['pendingBaseCc','pendingCc'],['arrearsBaseCc','arrearsCc']]))}
+
+};}
+export function projectCcEconomyPeriods(data){return {...baseMarker(data),...ccPaydayRows(data)};}
 export function projectCcEconomySummary(data){return {...baseMarker(data),accounts:data.accounts.map(ccBalance),
  genesis:ccEconomyRow(data.genesis,[['plannedBaseCc','plannedCc'],['issuedBaseCc','issuedCc'],['clubCapitalBaseCc','clubCapitalCc'],['plannedFreeReserveBaseCc','plannedFreeReserveCc']]),
- rewards:{...data.rewards,rows:data.rewards.rows.map(row=>ccEconomyRow(row,[['forecastBaseCc','forecastCc'],['creditedBaseCc','creditedCc']]))},
- payroll:{...data.payroll,rows:data.payroll.rows.map(row=>ccEconomyRow(row,[['earnedBaseCc','earnedCc'],['paidBaseCc','paidCc'],['outstandingBaseCc','outstandingCc'],['pendingBaseCc','pendingCc'],['arrearsBaseCc','arrearsCc']]))}
+ ...ccPaydayRows(data)
 };}
 export function projectCcEconomyReconciliation(data){return {...baseMarker(data),report:ccEconomyRow(data.report,[['stockBaseCc','stockCc'],['netIssuedBaseCc','netIssuedCc']])};}
 export function projectCcEconomyClubs(data){return {...baseMarker(data),rows:data.rows.map(ccBalance)};}
