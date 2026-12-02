@@ -568,7 +568,7 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
 // gameplay controller. Start with a boot already raised above a rolling ball.
 // This deliberately does NOT prove that a running player's real boot can reach
 // that pose. Do not copy the prescribed trajectory into the shared engine.
-function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0,runnerEntryGapM=.6072160865736572,runnerEntrySpeedMps=4.088294649124121,liveFeedbackBrake=false,liveContactReserveM=0}={}){
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0,runnerEntryGapM=.6072160865736572,runnerEntrySpeedMps=4.088294649124121,liveFeedbackBrake=false,liveContactReserveM=0,liveLeadBandM=null}={}){
  const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
  world.timestep=PLAYER_DT;
  const material=nativeBallGroundContactProfile();
@@ -704,6 +704,16 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
       const tracking=Math.max(0,ballSpeed+4*leadError);
       shoeSpeed=Math.max(nominal,Math.min(shoeSpeed+brakingMps2*PLAYER_DT,tracking));
       if(tracking<nominal)shoeSpeed=nominal;
+     }else if(liveLeadBandM!==null){
+      // A contact need not keep the sole centred over the sphere.
+      // Permit nominal braking throughout a geometric lead band; only
+      // request a correction when the predicted next relative position
+      // leaves it. Unlike continuous tracking this preserves slip and
+      // also allows faster shoe deceleration if it runs too far ahead.
+      const predictedLead=lead+(nominal-ballSpeed)*PLAYER_DT;
+      const desiredLead=Math.max(-liveLeadBandM,Math.min(liveLeadBandM,predictedLead));
+      const requested=nominal+(desiredLead-predictedLead)/PLAYER_DT;
+      shoeSpeed=Math.max(0,shoeSpeed+Math.max(-11*PLAYER_DT,Math.min(11*PLAYER_DT,requested-shoeSpeed)));
      }else shoeSpeed=nominal;
      plannedEndpoint=dir*x+shoeSpeed*PLAYER_DT+shoeSpeed**2/(2*brakingMps2)-liveContactReserveM;
      targetZ=sole;verticalLimit=.8;
@@ -1190,6 +1200,13 @@ test('#893 causal sole contact feedback and earlier body brake screening', {time
   const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
    t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
    t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  if(name==='earlier-body-only'&&initialSpeed<=3.42){
+   assert.ok(success,'certified earlier-body-only reference must stop without competing contact');
+   assert.equal(t.preparationContactTicks,0);
+   assert.equal(t.activeAtEnd,false);
+   assert.ok(t.postReleaseRestTicks>=60);
+   assert.ok(r.maxBodyDriftM<1e-4);
+  }
   console.log('ME-893 SOLE FEEDBACK SCREEN '+JSON.stringify({name,dir,initialSpeed,liveContactReserveM,liveProjectionReserveM,
    success,exclusive,firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,
    postReleaseRestTicks:t.postReleaseRestTicks,minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,
@@ -1201,5 +1218,34 @@ test('#893 causal sole contact feedback and earlier body brake screening', {time
   assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxBodyDriftM,r.final.bodySpeedMps,
    t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic feedback screening replay');
+ }
+});
+
+// The previous continuous lead controller followed the ball too closely
+// and subsequently outran its rapidly dropping speed. Compare a bounded
+// geometric deadband without modifying sole height, friction, collider,
+// body capacity, or the successful earlier-body-only references.
+test('#893 causal sole contact geometric lead band screening', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const liveLeadBandM of [.06,.09,.12])for(const initialSpeed of [3.22,3.42,3.62])for(const dir of [1,-1]){
+  const args={initialSpeed,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM:.26,liveContactReserveM:.10,liveLeadBandM};
+  const t=measureRaisedSoleBrake(R,dir,args),r=t.runner;
+  const exclusive=t.startCount===1&&t.endCount===1&&t.verticalSolverTicks>0&&t.forceTicks>0&&
+   r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0&&r.concurrentTicks===0;
+  const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
+   t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
+   t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  console.log('ME-893 SOLE LEAD BAND '+JSON.stringify({dir,initialSpeed,liveLeadBandM,success,exclusive,
+   firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,postReleaseRestTicks:t.postReleaseRestTicks,
+   minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,startCount:t.startCount,endCount:t.endCount,
+   verticalSolverTicks:t.verticalSolverTicks,forceTicks:t.forceTicks,maxForceN:t.maxForceN,final:t.final,
+   livePlan:t.livePlan,runner:r,samples:t.samples}));
+  assert.ok(t.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(t.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxBodyDriftM,r.final.bodySpeedMps,
+   t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic lead band replay');
  }
 });
