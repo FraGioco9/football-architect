@@ -568,7 +568,7 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
 // gameplay controller. Start with a boot already raised above a rolling ball.
 // This deliberately does NOT prove that a running player's real boot can reach
 // that pose. Do not copy the prescribed trajectory into the shared engine.
-function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0}={}){
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0,runnerEntryGapM=.6072160865736572,runnerEntrySpeedMps=4.088294649124121}={}){
  const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
  world.timestep=PLAYER_DT;
  const material=nativeBallGroundContactProfile();
@@ -594,7 +594,7 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
   // a trailing centre, not with a shoe already over the rolling sphere.
   // An open-loop lift and triangular relative advance add .44m over
   // 24 ticks. No ball position feedback or contact-authority change.
-  let x=dir*(prepareFromGround?-.38:.06),
+  let x=dir*(prepareFromGround?-.38-(runnerEntryGapM-.6072160865736572):.06),
    z=prepareFromGround?FOOT_CONTACT_CENTER_HEIGHT_M+liftM:tangentHeight+.065+liftM,
    shoeSpeed=initialSpeed;
   const initialShoe={forwardX:dir*x,z};
@@ -624,7 +624,7 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
   if(withRunner){
    const actorId=dir===1?'home-10':'away-10';
    const initial=INITIAL_PLAYERS.map(p=>p.id===actorId?
-    {...p,x:dir*-.6072160865736572,y:0,vx:dir*4.088294649124121,vy:0,facingRad:dir===1?0:Math.PI}:
+    {...p,x:-dir*runnerEntryGapM,y:0,vx:dir*runnerEntrySpeedMps,vy:0,facingRad:dir===1?0:Math.PI}:
     {...p,vx:0,vy:0});
    const actor=initial.find(p=>p.id===actorId);
    const limits=referenceRunningLimits('moderate',{dt:PLAYER_DT,turnRate:6,maxX:52.06,maxY:33.56});
@@ -1109,7 +1109,56 @@ test('#893 causal body braking reserve and complete sole withdrawal comparison',
    assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
    assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
     r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
+   assert.ok(result.physicallyStopped&&result.exclusiveSole&&result.noOvertake&&result.bothStopped&&result.groundedWithdrawal,
+    'certified causal reference must preserve exclusive physical stop and full withdrawal');
+   assert.equal(trial.preparationContactTicks,0);
+   assert.equal(trial.preparationForceTicks,0);
+   assert.equal(trial.activeAtEnd,false);
+   assert.ok(trial.firstRestTick!==null&&trial.firstRestTick<=75,'reference ball rest within 1.25s');
+   assert.ok(trial.lastEnd!==null&&trial.lastEnd<=81,'reference sole release within 1.35s');
+   assert.ok(trial.postReleaseRestTicks>=60,'at least one second of sustained released rest');
+   assert.ok(trial.livePlan.transitions.at(-1).tick<=125,'reference return to ground within 2.084s');
+   assert.equal(r.concurrentTicks,0);
+   assert.ok(r.maxBodyDriftM<1e-4);
    assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic corrected causal replay');
   }
+ }
+});
+
+// Sensitivity screening before extracting the live policy. Each case changes
+// only an observed entry condition, not any collision filter, authority,
+// physical capacity or timing. Preserve starting shoe reach relative to
+// the runner when varying the initial gap. These are exploratory conditions,
+// not an acceptance claim or a new anatomical reach calibration.
+test('#893 causal sole brake entry speed and gap sensitivity', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ const variations=[
+  ['ball-slower',{initialSpeed:3.22}],['ball-faster',{initialSpeed:3.62}],
+  ['runner-slower',{runnerEntrySpeedMps:3.888294649124121}],
+  ['runner-faster',{runnerEntrySpeedMps:4.288294649124121}],
+  ['gap-shorter',{runnerEntryGapM:.5572160865736572}],
+  ['gap-longer',{runnerEntryGapM:.6572160865736572}]
+ ];
+ for(const liveProjectionReserveM of [.10,.16])for(const [name,variation] of variations)for(const dir of [1,-1]){
+  const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM,...variation};
+  const t=measureRaisedSoleBrake(R,dir,args),r=t.runner;
+  const exclusive=t.startCount===1&&t.endCount===1&&t.verticalSolverTicks>0&&t.forceTicks>0&&
+   r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0&&r.concurrentTicks===0;
+  const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
+   t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
+   t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  console.log('ME-893 SOLE ENTRY SENSITIVITY '+JSON.stringify({name,dir,liveProjectionReserveM,variation,
+   success,exclusive,firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,
+   postReleaseRestTicks:t.postReleaseRestTicks,minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,
+   startCount:t.startCount,endCount:t.endCount,verticalSolverTicks:t.verticalSolverTicks,forceTicks:t.forceTicks,
+   maxForceN:t.maxForceN,final:t.final,livePlan:t.livePlan,
+   runner:{...r,trace:undefined}}));
+  assert.ok(t.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(t.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+   r.final.bodySpeedMps,t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic sensitivity replay');
  }
 });
