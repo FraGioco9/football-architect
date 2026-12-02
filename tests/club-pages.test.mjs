@@ -263,6 +263,37 @@ test('CLUB-COMPETITION-02: active cards show localized metrics and inactive card
  }
 });
 
+test('S0-23: verified inaugural entrants retain competition identities without empty sporting summaries',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ const manifest=JSON.parse(read('clubs/_shared/manifest.json'));
+ const selected=model.route('/clubs/it/1/overview');
+ const panel=(snapshot,season=1,route=selected,lang='en')=>model.render(manifest,route,lang,'',snapshot,season).match(/<section class="app-panel club-competition"[\s\S]*?<\/section>/)?.[0];
+ const memberships=[
+  {competitionId:'IT-1',category:'domestic',name:'Italy First',season:1,position:null,points:0,cupStatus:null,nextMatch:null},
+  {competitionId:'int-1',category:'international',name:'Sovereign Cup',season:1,position:null,points:0,cupStatus:null,nextMatch:null}
+ ];
+ const snapshot={source:'authoritative',clubKey:'IT-1',coverage:'entrants-only',season:1,memberships,world:{seasonNumber:0,day:0,phase:'unstarted'}};
+ for(const lang of ['en','de','es','fr','it']){
+  for(const world of [snapshot.world,{seasonNumber:1,day:0,phase:'preparing'}]){
+   const html=panel({...snapshot,world},Math.max(1,world.seasonNumber),selected,lang);
+   assert.equal((html.match(/data-club-inaugural-entry="true"/g)||[]).length,2);
+   assert.match(html,/href="\/competitions\/it-1\/standings/);
+   assert.match(html,/href="\/competitions\/int-1\/standings/);
+   assert.doesNotMatch(html,/club-competition-summary|data-club-position|club-competition-next/);
+  }
+ }
+ const active=panel({...snapshot,coverage:'complete',world:{seasonNumber:1,day:1,phase:'active'}});
+ assert.equal((active.match(/data-club-position/g)||[]).length,2);
+ const published=panel({...snapshot,coverage:'complete',world:{seasonNumber:1,day:0,phase:'preparing'},
+  memberships:[{...memberships[0],nextMatch:{day:13,round:1,phaseId:'league',homeId:'IT-1',awayId:'IT-2'}}]});
+ assert.match(published,/\/competitions\/it-1\/fixtures\?matchday=1/);
+ const unassigned=panel({...snapshot,clubKey:'IT-40',memberships:[]},1,model.route('/clubs/it/40/overview'));
+ assert.match(unassigned,/No active competitions\./);
+ assert.match(panel({source:'loading'}),/aria-busy="true"/);
+ assert.match(panel({source:'unavailable'}),/temporarily unavailable/i);
+ assert.match(panel(null),/data-club-position/);
+});
+
 const a03Baseline=JSON.parse(read('tests/fixtures/a03-browser-routes.json'));
 test('A03-04C: club parser retains strict canonical acceptance and caller-facing shape',async()=>{
  const {default:model}=await import('../assets/club-model.js');
@@ -1041,4 +1072,23 @@ test('NAV-PERSIST-01 lazy Club profile deduplicates reads and does not repaint a
  fresh.loadOverviewProfile();assert.equal(requests.length,2);
  controller.abort();requests[1].resolve({ok:true,json:async()=>{throw Error('obsolete response must not be parsed')}});
  await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(published,[]);assert.equal(fresh.getManifest(),null);
+});
+
+test('S0-25: only verified inaugural preseason fixtures compact the controls and empty list',async()=>{
+ const {default:ui}=await import('../assets/club-fixtures.js');
+ const base={source:'authoritative',season:1,rows:[],competitions:[],coverage:'unstarted',world:{seasonNumber:0,day:0,phase:'unstarted'}};
+ const render=(snapshot,lang='en',season=1)=>ui.render({lang,season,seasons:[season],snapshot});
+ const prepared={...base,coverage:'unpublished',world:{seasonNumber:1,day:0,phase:'preparing'}};
+ for(const lang of ['en','de','es','fr','it'])for(const snapshot of [base,prepared]){
+  const html=render(snapshot,lang);
+  assert.match(html,/class="club-fixtures-controls" hidden/);
+  assert.match(html,/class="club-fixtures-list" aria-busy="false" hidden/);
+  assert.match(html,/class="app-competition-status club-fixtures-notice" role="status"/);
+ }
+ assert.match(render(base),/The fixture schedule has not been published yet\./);
+ for(const snapshot of [{...base,source:'dev'},{...base,coverage:'error'},{...base,coverage:'loading'},
+  {...prepared,coverage:'partial'},{...prepared,world:{seasonNumber:1,day:1,phase:'active'}},
+  {...prepared,season:2,world:{seasonNumber:2,day:0,phase:'preparing'}}]){
+  assert.doesNotMatch(render(snapshot),/club-fixtures-notice|club-fixtures-controls" hidden/);
+ }
 });

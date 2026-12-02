@@ -126,7 +126,10 @@ test('INT-24: Knockouts renders all rounds without controls while results are pe
 test("QA-08: international mobile blank-state stays visible while unpublished",()=>{
  const source=read("assets/competition-page.js"),css=read("assets/app.css");
  assert.match(source,/app-world-mobile-empty/);
- assert.match(source,/message\.dataset\.appI18n='competitionStandingsEmpty'/);
+ assert.match(source,/message\.dataset\.appI18n=messageKey/);
+ assert.match(source,/\['competitionStandingsEmpty','No standings available yet\.'\]/,'Generic unpublished and unavailable copy remains available');
+ assert.match(source,/\['competitionStandingsBeforeFirstSeason','Season 1 has not started\.'\]/,'Confirmed inaugural absence has its own message');
+ assert.match(source,/cell\.dataset\.appI18n=messageKey/,'Desktop and mobile share the same resolved message key');
  assert.match(source,/replaceChildren\(li\)/);
  assert.match(css,/@media\(max-width:620px\)\{\.app-world-standing-scroll\{display:none!important\}/);
  assert.match(css,/\.app-world-mobile-empty/);

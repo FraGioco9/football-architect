@@ -645,6 +645,30 @@ test('TABLE-SORT-STATE-02 every Attributes transition derives the same order fro
  assert.equal(reads.length,3,'each projection read only once');
 });
 
+test('S0-24: confirmed Season 0 Stats omits only the empty sporting table',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ const zero={appearances:0,starts:0,minutes:0,goals:0,ratedAppearances:0,subAppearances:0,assists:0,cleanSheets:0,yellowCards:0,redCards:0,mvpAwards:0,mvpCoveredAppearances:0,averageRating:null,goalsAssistsPer90:null};
+ const player={id:1,display_name:'First Player',nationality:'ITA',primary_position:'ST',secondary_positions:[],stats:zero,competitionStats:{},contract:{expiresSeason:2,currentSeasonalSalaryCc:1000,representation:{kind:'ai',username:null}}};
+ const snapshot={source:'ready',clubKey:'IT-1',count:1,season:0,competitions:[],players:[player]};
+ const render=(view='stats',data=snapshot,confirmed=true,lang='en')=>model.renderRoster('IT-1',lang,model.copies[lang],data,'?view='+view,null,confirmed);
+ for(const lang of ['en','de','es','fr','it']){
+  const html=render('stats',snapshot,true,lang);
+  assert.match(html,/class="app-competition-status club-roster-preseason"/);
+  assert.equal((html.match(/data-club-roster-view="/g)||[]).length,4);
+  assert.match(html,/club-roster-count/);
+  assert.doesNotMatch(html,/<table|data-club-roster-control="competition"/);
+ }
+ assert.match(render(),/Statistics will be available once matches have been played\./);
+ for(const view of ['info','technical','contracts'])assert.match(render(view),/class="club-roster-player-link"/);
+ assert.match(render('stats',snapshot,false),/<table/);
+ assert.match(render('stats',{...snapshot,season:1}),/<table/);
+ assert.match(render('stats',{...snapshot,players:[{...player,stats:{...zero,appearances:1}}]}),/<table/);
+ assert.match(render('stats',{...snapshot,players:[{...player,stats:null}]}),/<table/);
+ assert.doesNotMatch(render('stats',{source:'loading'}),/club-roster-preseason/);
+ assert.doesNotMatch(render('stats',{source:'unavailable'}),/club-roster-preseason/);
+ assert.match(render('stats',{...snapshot,count:0,players:[]}),/No players are currently assigned/);
+});
+
 test('Roster accepts FC and legacy contract invalidation nonces without duplicate reads',()=>{
  const source=read('assets/club-page.js');
  const start=source.indexOf('  const rosterSignalKey='),end=source.indexOf("  document.addEventListener('visibilitychange'",start);
