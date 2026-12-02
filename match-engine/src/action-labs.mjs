@@ -288,7 +288,7 @@ export function createControlledActionLab(RAPIER,id,{
  soloShoeLengthScale=1,soloRecoveryStepScale=1,
  soloSprintCadenceScale=1,soloSprintLateralTrackScale=1,
  soloSprintActiveFootReleaseM=0,intentDrivenSoloCarry=false,soloCarryLockedPhase=null,
- carryRunwayStart=false,nativeFixedCarryResearch=false,bodyRelativeCarryStance=false,
+ carryRunwayStart=false,nativeFixedCarryResearch=false,bodyRelativeCarryStance=false,nativeSoleBrakeTrial=false,
  nativeFixedSprintLongStride=false,soloSprintPursuitLeadM=0,
  soloCarryPlayerAttributes=null,historicalEvidenceBaseline=false,historicalCarryPhysics=false,shotProfile='power',firstTimeShot=false
 }={}){
@@ -298,6 +298,11 @@ export function createControlledActionLab(RAPIER,id,{
  if(aerialLab){bodyGuardEnabled=true;collectiveApproaches=true;}
  if(typeof collectiveApproaches!=='boolean'||(collectiveApproaches&&(!supportsNativeOpenPlay(id)||!bodyGuardEnabled||keeperSingleShot||directedDribble||duelTackleProfile!=='mixed')))
   throw new TypeError('Native open play requires guarded participants without isolated overrides');
+ if(typeof nativeSoleBrakeTrial!=='boolean'||nativeSoleBrakeTrial&&
+    (id!=='carry-solo'||!bodyGuardEnabled||!collectiveApproaches||!carryRunwayStart||
+     !bodyRelativeCarryStance||soloCarryLockedPhase!==null||nativeFixedCarryResearch||
+     intentDrivenSoloCarry||historicalEvidenceBaseline||historicalCarryPhysics))
+  throw new TypeError('Live sole Brake trial requires current isolated paired Carry');
  if(typeof carryRunwayStart!=='boolean'||
     (carryRunwayStart&&id!=='carry-solo'))
   throw new TypeError('Long-running pre-kickoff runway only for Solo Carry');
@@ -546,6 +551,7 @@ export function createControlledActionLab(RAPIER,id,{
    ...(firstTimeShot?{researchFirstTimeShot:true}:{}),
    ...(variantIndex>0?{researchSmallSidedVariantIndex:variantIndex}:{}),
    ...(carryRunwayStart?{researchCarryRunwayStart:true}:{}),
+   ...(nativeSoleBrakeTrial?{researchNativeSoleBrakeTrial:true}:{}),
    ...(bodyRelativeCarryStance&&id==='dribble-1v1'?{researchRotatedCarryDuel:true}:{}),
    ...(nativeFixedCarryResearch?{researchNativeFixedCarry:true}:{}),
    ...(id==='carry-solo'&&(historicalCarryPhysics||intentDrivenSoloCarry)?{researchHistoricalCarryMotion:true}:{}),
@@ -1325,7 +1331,8 @@ export function createControlledActionLab(RAPIER,id,{
    keeperSingleShot&&latest.keeperShotAudit?.shots===0&&!latest.keeperDive?.catchState?.active,directedDribble,
    latest.duelTransition??null,latest.interceptionAudit??null,latest.blockAudit??null,latest.collectiveControl??null,
    null,1,latest.action??null,requestedCarry,
-   requestedCarry?.stop&&latest.carryMovementObservation?.requested.stop!==true?
+   (requestedCarry?.stop&&(nativeSoleBrakeTrial||latest.carryMovementObservation?.requested.stop!==true)||
+    nativeSoleBrakeTrial&&latest.smallSidedMovementDecisions?.some(d=>d.soleBrakeTrial?.dispatched))?
     engine.nativeSoleBrakeObservation?.(shotSide+'-10')??null:null);
   const initialAfter=engine.step(frame);
    if(smallSided&&bodyGuardEnabled){

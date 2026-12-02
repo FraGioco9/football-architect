@@ -1,5 +1,5 @@
 // #893 shared causal sole Brake proposal, validated first in the real
-// Rapier contact fixture. Not yet dispatched by the ordinary carry cycle.
+// Rapier contact fixture. Bounded live trial uses the original carry cycle.
 // Inputs are measured in a caller-supplied forward frame, in metres,
 // seconds and m/s. Commands never grant contact or action authority.
 // The numerical margins are research candidates, not anatomical bounds.
@@ -127,4 +127,92 @@ export function proposeNativeSoleBrakeEntry({sample,tick,player,intent,ballPosit
   bodyForwardM:input.bodyForwardM,bodySpeedMps:bodySpeed,ballForwardM:input.ballForwardM,ballSpeedMps:ballSpeed,
   shoeForwardM:input.shoeForwardM,shoeSpeedMps:input.shoeSpeedMps,
   lateralErrorM:targetLateral-lateral(selected.position),tangentHeightM,shoe,body});
+}
+
+ // Conservative trial envelope: the existing ordinary strike target
+ // reaches +.16m before the .22m shoe proxy offset. Do NOT infer an
+ // anatomical limit from the isolated .67m research trajectory.
+export const SOLE_BRAKE_TRIAL_FORWARD_REACH_M=.38;
+const clampTrial=(n,a,b)=>Math.max(a,Math.min(b,n));
+export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,player,intent,configuration,tick}={}){
+ const fail=reason=>Object.freeze({status:'fallback',reason,dispatched:false});
+ if(previous?.status==='fallback')return intent?.stop?previous:null;
+ if(!previous&&!entry?.proposalAvailable)return null;
+ const u=previous?.heading??intent?.heading;
+ const selectedFoot=previous?.selectedFoot??entry.selectedFoot;
+ const foot=sample?.feet?.[selectedFoot],support=sample?.feet?.[selectedFoot==='left'?'right':'left'];
+ if(!u||!player||!foot||!support||sample.actorId!==player.id||sample.tick!==tick||
+    !sample.ball?.position||!sample.ball?.velocity)return fail('missing-native-step');
+ const forward=p=>p.x*u.x+p.y*u.y,lateral=p=>-p.x*u.y+p.y*u.x;
+ const ball=sample.ball.position,v=sample.ball.velocity,position=foot.position;
+ const bodySpeed=Math.hypot(player.vx,player.vy),ballSpeed=Math.hypot(v.x,v.y,v.z);
+ const reach=forward(position)-forward(player),ballAhead=forward(ball)-forward(player);
+ const tangent=2*sample.ballRadiusM+sample.shoeHalfHeightM+sample.shoeRoundingM;
+ const raise=Math.min(.34,tangent+.065),ground=.09;
+ const clearance=sample.ballRadiusM+sample.shoeHalfLengthM+sample.shoeRoundingM+.035;
+ const planarGap=Math.hypot(position.x-ball.x,position.y-ball.y);
+ const contact=foot.active&&foot.verticalSolverContacts>0&&!support.active&&!sample.bodyConflict&&!sample.otherContact;
+ const witness=previous?.verticalWitnessTick??(contact&&foot.started&&sample.exclusivePhysicalStart?tick:null);
+ const restTicks=contact&&ballSpeed<=.12?(previous?.restTicks??0)+1:0;
+ const age=tick-(previous?.requestTick??tick);
+ const base={actorId:player.id,selectedFoot,heading:Object.freeze({...u}),requestTick:previous?.requestTick??tick,
+  verticalWitnessTick:witness,restTicks,dispatched:true};
+ const command=(stage,status,reason,target,bodyDistance,releasedRestTicks=0)=>Object.freeze({...base,stage,status,reason,
+  target:Object.freeze(target),bodyDistance,releasedRestTicks});
+ const at=(x,y,z)=>({x:u.x*x-u.y*y,y:u.y*x+u.x*y,z});
+ const worldForward=forward(position),worldLateral=lateral(position);
+ const abortReason=previous?.status==='withdrawing-failed'?previous.reason:
+  !intent?.stop||intent.heading.x!==u.x||intent.heading.y!==u.y?'intent-changed':
+  sample.bodyConflict||sample.otherContact||support.active||support.solverContacts>0?'competing-contact':
+  foot.active&&!contact?'non-vertical-contact':
+  contact&&witness===null?'no-exclusive-start':
+  reach>SOLE_BRAKE_TRIAL_FORWARD_REACH_M+1e-4||reach<-.38?'reach-envelope':
+  ballAhead<.10?'ball-behind-runner':
+  forward(v)<-.12?'ball-reversal':
+  age>180?'trial-time-limit':null;
+ const jointRest=bodySpeed<=.12&&ballSpeed<=.12&&Math.hypot(ball.x-player.x,ball.y-player.y)<=.85;
+ if(previous?.status==='rest-observed'&&intent?.stop&&jointRest&&!foot.active&&!support.active&&!sample.bodyConflict&&!sample.otherContact)
+  return command('done','rest-observed',null,position,0,previous.releasedRestTicks+1);
+ if(abortReason||previous?.status==='rest-observed'&&!jointRest){
+  const reason=abortReason??'released-rest-lost';
+  // Safe failed-stop exit: raise away from a near sphere, move to the
+  // selected boot's own lateral lane, then lower only when clear.
+  if(!foot.active&&position.z<=ground+1e-5)return fail(reason);
+  const side=selectedFoot==='left'?1:-1;
+  const retreat=at(forward(player)+.13,lateral(player)+side*.32,raise);
+  if(!foot.active&&planarGap>=clearance)
+   return command('abort-ground','withdrawing-failed',reason,{...retreat,z:ground},0);
+  return command('abort-raise','withdrawing-failed',reason,
+   position.z<raise-1e-5?{x:position.x,y:position.y,z:raise}:retreat,0);
+ }
+ const stage=previous?.stage??'lift';
+ const shoe=proposeNativeSoleBrakeShoe({stage,shoeForwardM:worldForward,shoeZ:position.z,
+  shoeSpeedMps:forward(foot.velocity),ballForwardM:forward(ball),ballSpeedMps:Math.max(0,forward(v)),
+  bodyForwardM:forward(player),bodySpeedMps:bodySpeed,active:foot.active,vertical:contact,restTicks,
+  tangentHeightM:tangent,groundHeightM:ground,withdrawalClearanceM:clearance,
+  brakingMps2:configuration.brakingMps2,dt:1/60});
+ // Keep the lateral target within the same shoe-step limit in the
+ // bridge; never rotate the body/ball to satisfy the longitudinal law.
+ const side=selectedFoot==='left'?1:-1;
+ const targetLateral=['retract','return-ground','done'].includes(shoe.stage)?
+  lateral(player)+side*.22:lateral(ball);
+ const dz=clampTrial(shoe.targetZ-position.z,-shoe.verticalLimit/60,shoe.verticalLimit/60);
+ const forwardStep=shoe.shoeSpeedMps/60;
+ const lateralStep=clampTrial(targetLateral-worldLateral,-1.6/60,1.6/60);
+ const budget=Math.sqrt(Math.max(0,(7/60-1e-6)**2-dz*dz));
+ const ratio=Math.min(1,budget/Math.max(1e-9,Math.hypot(forwardStep,lateralStep)));
+ const target=at(worldForward+forwardStep*ratio,worldLateral+lateralStep*ratio,
+  clampTrial(position.z+dz,ground,.34));
+ const body=proposeNativeSoleBrakeBody({stage:shoe.stage,shoeForwardM:forward(target),
+  shoeSpeedMps:forwardStep*ratio*60,bodyForwardM:forward(player),bodyForwardSpeedMps:forward({x:player.vx,y:player.vy}),
+  ballForwardM:forward(ball),ballSpeedMps:Math.max(0,forward(v)),plannedEndpoint:shoe.plannedEndpoint,
+  brakingMps2:configuration.brakingMps2,maxSpeedMps:configuration.maxSpeedMps});
+ // A foot reaching 'done' is not a stopped ball. Require an exclusive
+ // observed vertical contact followed by sustained joint released rest.
+ if(shoe.stage==='done'){
+  if(witness===null||!jointRest||foot.active||support.active)return fail('no-controlled-released-rest');
+  const releasedRestTicks=(previous?.releasedRestTicks??0)+1;
+  return command('done',releasedRestTicks>=30?'rest-observed':'released-pending',null,target,0,releasedRestTicks);
+ }
+ return command(shoe.stage,'active',null,target,body.distanceM);
 }

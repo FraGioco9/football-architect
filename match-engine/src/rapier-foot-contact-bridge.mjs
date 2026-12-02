@@ -11,6 +11,7 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  validateFootContactFrame,boundNativeShoeElevationStep} from './player-foot-contact.mjs';
 import {createFootContactTimeline} from './player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence} from './player-foot-contact-solver.mjs';
+import {SOLE_BRAKE_TRIAL_FORWARD_REACH_M} from './native-sole-brake-policy.mjs';
 
 const empty=Object.freeze([]);
 const ordered=set=>Object.freeze(INITIAL_PLAYERS
@@ -806,6 +807,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     const movement=playerFrame.smallSidedMovementDecisions?.find(d=>d.id===p.id&&d.tick===nextTick);
     if(p.id===pairedCarryReadoutId&&movement?.carryIntent)explicitCarryTraceId=p.id;
     const cycle=currentCarryCycle&&phase!==null&&movement?.kind==='carry-ball'?movement.carryCycle??null:null;
+    const soleTrial=movement?.soleBrakeTrial?.dispatched===true?movement.soleBrakeTrial:null;
     const cycleRecovery=currentCarryCycle&&keepOpenCarryWithdrawal({cycle,previousCycleActive:pair.cycleActive,
      withdrawalPending:pair.cycleWithdrawal,activeContact:pair.active.size>0,movementKind:movement?.kind,
      grounded:preStepBall.position.z<=ballCollider.radius()+.12});
@@ -843,7 +845,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      if(pair.cycleWithdrawal||!cycle?.strikeReady)pair.cycleFoot=null;
      desired=planOpenCarryShoeTargets({player:p,ball:position,stance:desired,profile,radiusM:radius,
       forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,cycle:cycle??{stage:'release',strikeReady:false},foot:pair.cycleFoot,
-      withdrawing:pair.cycleWithdrawal,actualFeet:{left:feet[0],right:feet[1]}});
+      withdrawing:pair.cycleWithdrawal||soleTrial!==null,actualFeet:{left:feet[0],right:feet[1]}});
      pair.cycleFoot=desired.selectedFoot;
      pair.cycleActive=true;
      pair.moderateReleasePending=false;pair.sprintReleasePending=false;
@@ -878,6 +880,27 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     // intent, but retain the 7 m/s total native shoe continuity limit.
     const carryApproach=(target,previous,foot)=>{
      const brakeBodyStep=cycle?.brakeRequested===true?{x:p.vx/60,y:p.vy/60}:null;
+     if(soleTrial?.selectedFoot===foot){
+      const c=Math.cos(p.facingRad),s=Math.sin(p.facingRad),q=soleTrial.target;
+      const before=footProxyTransform(previous);
+      // Bound the command relative to the ACTUAL next canonical player
+      // before converting from world centre back to the existing proxy.
+      const forward=gaitClamp((q.x-p.x)*c+(q.y-p.y)*s,-.38,SOLE_BRAKE_TRIAL_FORWARD_REACH_M);
+      const side=gaitClamp(-(q.x-p.x)*s+(q.y-p.y)*c,-.32,.32);
+      const pose={...target,x:p.x+(forward-FOOT_CONTACT_FORWARD_OFFSET_M)*c-side*s,
+       y:p.y+(forward-FOOT_CONTACT_FORWARD_OFFSET_M)*s+side*c,facingRad:p.facingRad,
+       nativeShoeCenterHeightM:gaitClamp(q.z,.09,.34)};
+      const bounded=clampActualFoot(limitSoloFootLateralMotion(pose,previous,brakeBodyStep),previous);
+      const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
+      const top=preStepBall.position.z+ballCollider.radius()+profile.halfHeightM+profile.roundingM;
+      // Only an already elevated sole can use the vertical-contact
+      // trajectory. Until then retain the original planar radial guard.
+      // Abort/withdrawal also keeps the original guard while near ground.
+      const elevated=before.z>=top-.01&&pose.nativeShoeCenterHeightM>=top-.01;
+      return elevated?bounded:boundOpenCarryShoeStep({desired:bounded,previous,
+       ball:preStepBall.position,velocity:preStepBall.velocity,profile,radiusM:ballCollider.radius(),
+       forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,strike:false,brake:true,bodyStep:brakeBodyStep});
+     }
      const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous,brakeBodyStep);
      const passRecovery=!recovering&&!cycleRecovery&&phase===null&&p.id===passActor&&foot===passFoot;
      const ordinaryBounded=clampActualFoot(normalTarget,previous);

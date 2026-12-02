@@ -1604,6 +1604,53 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
  }
 });
 
+
+test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away']){
+  const id=shotSide+'-10',opts={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,
+   nativeSoleBrakeTrial:true,...resolveInlineActionLabOptions('carry-solo')};
+  const lab=createCurrentActionLab(R,'carry-solo',opts);
+  try{
+   let dispatched=0,maxHeight=0,maxStep=0,priorStatus=null,terminal=null,maxReach=0;
+   const transitions=[];
+   for(let i=0;i<540;i++){
+    const frame=lab.step(carryBrakeLabIntent(shotSide,i));
+    const d=frame.smallSidedMovementDecisions.find(x=>x.id===id),trial=d?.soleBrakeTrial;
+    if(!trial)continue;
+    const foot=frame.nativePairedFootEvidence[id]?.locomotionTrace;
+    if(trial.status!==priorStatus||transitions.at(-1)?.stage!==trial.stage){
+     transitions.push({tick:frame.physicsTick,status:trial.status,stage:trial.stage??null,reason:trial.reason,
+      ballMps:frame.carryMovementObservation.ballSpeedMps,bodyMps:frame.carryMovementObservation.playerSpeedMps,
+      gap:frame.carryMovementObservation.gapM,verticalWitnessTick:trial.verticalWitnessTick??null});
+     priorStatus=trial.status;
+    }
+    if(!trial.dispatched){terminal=trial.status;continue;}
+    dispatched++;
+    assert.ok(foot,'real paired trajectory is required');
+    const before=foot.before[trial.selectedFoot],after=foot.after[trial.selectedFoot];
+    const step=Math.hypot(after.x-before.x,after.y-before.y,after.z-before.z);
+    maxHeight=Math.max(maxHeight,after.z);maxStep=Math.max(maxStep,step);
+    const p=frame.observedMovementPlayers.find(x=>x.id===id);
+    maxReach=Math.max(maxReach,Math.hypot(after.x-p.x,after.y-p.y));
+    assert.ok(step<=7/60+1e-5);
+    assert.ok(Math.abs(after.z-before.z)<=1.5/60+1e-5);
+    assert.ok(after.z<=.34+1e-5);
+    assert.ok(!frame.action?.actualPhysicsImpulseApplied,'sole stage cannot execute a horizontal kick');
+    if(trial.status==='rest-observed'){
+     terminal=trial.status;
+     assert.ok(trial.verticalWitnessTick!==null&&trial.releasedRestTicks>=30);
+     assert.ok(frame.carryMovementObservation.ballSpeedMps<=.12&&frame.carryMovementObservation.playerSpeedMps<=.12);
+    }
+   }
+   console.log('ME-893 LIVE SOLE TRIAL '+JSON.stringify({shotSide,dispatched,maxHeight,maxStep,maxReach,terminal,transitions}));
+   assert.ok(dispatched>0,'candidate must actually dispatch through the paired bridge');
+   assert.ok(maxHeight>.11,'candidate must actually lift the real collider');
+   assert.ok(terminal==='fallback'||terminal==='rest-observed','trial must resolve, not hang with a raised foot');
+  }finally{lab.dispose();}
+ }
+});
+
 test('#893 visible Carry movement catalog selects the same shared tick requests',()=>{
  assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks]),[['brake',540],['turn',420],['change-pace',900]]);
  for(const side of ['home','away']){
