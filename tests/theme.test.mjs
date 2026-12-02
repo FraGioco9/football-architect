@@ -140,20 +140,20 @@ test("legacy theme migrates before first paint without overriding a valid canoni
 test("legacy login return is validated, migrated and consumed once",()=>{
   const old="football-architect:login-return",key="football-conductor:login-return";
   const s=boot(undefined,false,{returnEntries:[[old,"/calendar?season=2#day"]]});
-  assert.equal(s.window.faLoginReturn.peek(),"/calendar?season=2#day");
+  assert.equal(s.window.fcLoginReturn.peek(),"/calendar?season=2#day");
   assert.equal(s.returns.get(key),"/calendar?season=2#day");
   assert.equal(s.returns.has(old),false);
-  assert.equal(s.window.faLoginReturn.take(),"/calendar?season=2#day");
+  assert.equal(s.window.fcLoginReturn.take(),"/calendar?season=2#day");
   assert.equal(s.returns.size,0);
   for(const raw of ["//evil.test","https://evil.test","/unknown","/%2f%2fevil.test"]){
     const bad=boot(undefined,false,{returnEntries:[[old,raw]]});
-    assert.equal(bad.window.faLoginReturn.peek(),"/dashboard");
-    assert.equal(bad.window.faLoginReturn.take(),"/account");
+    assert.equal(bad.window.fcLoginReturn.peek(),"/dashboard");
+    assert.equal(bad.window.fcLoginReturn.take(),"/account");
     assert.equal(bad.returns.size,0);
   }
   const both=boot(undefined,false,{returnEntries:[[key,"/dashboard"],[old,"/calendar"]]});
-  assert.equal(both.window.faLoginReturn.take(),"/dashboard");
+  assert.equal(both.window.fcLoginReturn.take(),"/dashboard");
   assert.equal(both.returns.size,0);
-  both.window.faLoginReturn.remember();assert.equal(both.returns.get(key),"/calendar?season=2");
-  both.returns.set(old,"/dashboard");both.window.faLoginReturn.clear();assert.equal(both.returns.size,0);
+  both.window.fcLoginReturn.remember();assert.equal(both.returns.get(key),"/calendar?season=2");
+  both.returns.set(old,"/dashboard");both.window.fcLoginReturn.clear();assert.equal(both.returns.size,0);
 });

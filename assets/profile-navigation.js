@@ -233,7 +233,7 @@
    pending=true;link.setAttribute('aria-busy','true');
    // Both destinations own their authoritative session GET. No preliminary
    // session request and no session payload or credentials stored in the tab.
-   win.faLoginReturn?.remember();
+   win.fcLoginReturn?.remember();
    try{
     if(signIn){
      win.sessionStorage.removeItem('fc:player:account-entry:v1');

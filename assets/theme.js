@@ -54,7 +54,7 @@
       return legacy;
     }catch{return null;}
   }
-  window.faLoginReturn={
+  window.fcLoginReturn={
     clear:clearReturn,
     remember(){try{sessionStorage.setItem(returnKey,location.pathname+location.search+location.hash);sessionStorage.removeItem(legacyReturnKey)}catch{}},
     peek(){
@@ -72,7 +72,7 @@
   document.addEventListener('click',event=>{
     const link=event.target.closest?.('a[href]');if(!link||link.id==='app-nav-profile')return;
     const target=new URL(link.href,location.href);
-    if(target.origin===location.origin&&/^\/account\/(?:login|register|recover)\/?$/.test(target.pathname)&&!/^\/account\/(?:login|register|recover|verify-email)\/?$/.test(location.pathname))window.faLoginReturn.remember();
+    if(target.origin===location.origin&&/^\/account\/(?:login|register|recover)\/?$/.test(target.pathname)&&!/^\/account\/(?:login|register|recover|verify-email)\/?$/.test(location.pathname))window.fcLoginReturn.remember();
   },true);
   // Parser-blocking in <head>: theme is set before stylesheets are parsed.
   paint(theme);

@@ -20,7 +20,7 @@ ui.bind(locale=>{
  document.title=t[0]+' — Football Conductor';
 });
 let returning=false;
-const returnAfterLogin=()=>{if(returning)return;location.replace(window.faLoginReturn.take());returning=true};
+const returnAfterLogin=()=>{if(returning)return;location.replace(window.fcLoginReturn.take());returning=true};
 window.addEventListener('pageshow',event=>{if(event.persisted){returning=false;submitting=false;form.reset();button.disabled=false;button.textContent=t[3]}});
 (async()=>{
  // Profile has already received a 401. Consume this one-time marker so Login

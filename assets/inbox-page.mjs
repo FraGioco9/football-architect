@@ -193,7 +193,7 @@ export function mountInbox(root,win=window){
  const listeners=[];const on=(node,event,handler)=>{node.addEventListener(event,handler);listeners.push(()=>node.removeEventListener(event,handler))};
  on(list,'click',event=>{const a=event.target.closest('a[data-message-id]');if(!a||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();void navigate(a.dataset.messageId)});
  on(back,'click',()=>{void navigate(null);filterTrigger.focus({preventScroll:true})});
- on(login,'click',()=>win.faLoginReturn?.remember());
+ on(login,'click',()=>win.fcLoginReturn?.remember());
  on(filter,'change',()=>{void load({mark:false})});
  on(refresh,'click',()=>{void load({authenticate:!session,mark:false})});
  on(list,'scroll',()=>{if(list.clientHeight>0){listScroll=list.scrollTop;scheduleMore();}});

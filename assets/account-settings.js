@@ -128,7 +128,7 @@ function redirectToLogin(preserveReturn=false){
   window.sessionStorage.setItem('fc:player:anonymous:v1','1');
   window.sessionStorage.setItem('fc:player:skip-login-session-probe:v1','1');
  }catch{/* storage disabled */}
- if(!preserveReturn)window.faLoginReturn.remember();
+ if(!preserveReturn)window.fcLoginReturn.remember();
  const target=new URL('/account/login',location.origin);if(['de','es','fr','it'].includes(ui.language))target.searchParams.set('lang',ui.language);
  location.replace(target.href)
 }
@@ -136,7 +136,7 @@ function unauthenticated(message){csrf='';protectedPanel.hidden=true;login.hidde
 async function init(){try{
  const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin(fromNavigation);return;}if(!r.ok){unauthenticated(t[8]);return;}
  const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin(fromNavigation);return;}
- if(fromNavigation)window.faLoginReturn.clear();
+ if(fromNavigation)window.fcLoginReturn.clear();
  fromNavigation=false;
  window.fcInboxNavigation?.accept(value);
  csrf=value.csrfToken;
