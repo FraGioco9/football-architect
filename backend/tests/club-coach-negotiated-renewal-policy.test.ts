@@ -12,3 +12,12 @@ test('new agreement cannot bypass an unexpired or still active automatic renewal
  assert.throws(()=>negotiatedCoachSuccessor({...base,day:55}),{code:'coach_season_boundary_pending'});
  assert.throws(()=>negotiatedCoachSuccessor({...base,endSeason:3}),{code:'coach_season_boundary_pending'});
 });
+
+test('successor acceptance preserves agreed new terms without mutating the prior term',()=>{
+ const previous=Object.freeze({...base,terms:Object.freeze({...base.terms})});
+ const successor=negotiatedCoachSuccessor(previous);
+ assert.equal(successor.startSeason,previous.endSeason+1);
+ assert.equal(successor.annualSalaryBase,previous.terms.annualSalaryBase);
+ assert.equal(previous.endSeason,2);
+ assert.equal(previous.renewalDisabledAt,now-1);
+});

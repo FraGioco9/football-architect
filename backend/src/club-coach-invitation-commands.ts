@@ -32,8 +32,8 @@ export async function readCoachInvitation(db:Database,session:ClubSessionIdentit
  }
  return {id:i.id,clubKey:i.club_key,kind:i.kind,status,initialSeasons:i.initial_seasons,annualSalaryBase:i.annual_salary_base,autoRenew:i.auto_renew===1,expiresAt:i.expires_at,actions};
 }
-export async function sendCoachInvitation(db:Database,session:ClubSessionIdentity,clubKey:string,username:unknown,terms:unknown,key:string,now:number){
- const plan=await prepareCoachInvitation(db,session,clubKey,username,terms,key,now);
+export async function sendCoachInvitation(db:Database,session:ClubSessionIdentity,clubKey:string,username:unknown,terms:unknown,key:string,now:number,intent:'appointment'|'renewal'='appointment'){
+ const plan=await prepareCoachInvitation(db,session,clubKey,username,terms,key,now,intent);
  if(plan.replay)return plan.replay;
  await db.batch([...plan.guards,...plan.effects,...coachInvitationNoticeStatements(db,{id:plan.eventId,invitationId:plan.invitation.id,clubKey,now,kind:'invited'})]);
  return {invitationId:plan.invitation.id,contractId:null,kind:'invited'};

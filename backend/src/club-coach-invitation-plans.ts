@@ -204,12 +204,12 @@ const acceptedNewTermSql=`SELECT e.contract_id AS contractId
  FROM club_coach_events e JOIN club_coach_invitations i ON i.id=e.invitation_id
  JOIN club_coach_contracts c ON c.id=e.contract_id AND c.invitation_id=i.id
  WHERE e.id=? AND e.business_key=? AND e.request_hash=? AND e.actor_id=?
- AND e.kind='accepted' AND i.id=? AND i.kind IN ('appointment','replacement') AND i.status='accepted'
+ AND e.kind='accepted' AND i.id=? AND i.kind IN ('appointment','replacement','renewal') AND i.status='accepted'
  AND i.candidate_id=e.actor_id AND i.resolved_at=e.occurred_at AND c.signed_at=i.resolved_at
  AND e.club_key=i.club_key AND c.club_key=i.club_key AND c.coach_id=i.candidate_id
  AND e.generation=i.generation AND c.generation=i.generation
- AND c.initial_seasons=i.initial_seasons AND c.auto_renew=i.auto_renew
- AND (i.kind='appointment' OR EXISTS(
+ AND c.initial_seasons=i.initial_seasons AND c.auto_renew=i.auto_renew AND c.annual_salary_base=i.annual_salary_base
+ AND (i.kind='appointment' OR (i.kind='replacement' AND EXISTS(
   SELECT 1 FROM club_coach_events x
   JOIN club_coach_verified_terminations v ON v.event_id=x.id AND v.contract_id=x.contract_id
   JOIN club_coach_settlements s ON s.id=v.id AND s.kind='dismissal'
@@ -225,12 +225,33 @@ const acceptedNewTermSql=`SELECT e.contract_id AS contractId
   AND s.id='coach-termination:'||prior.id
   AND (s.amount_base=0 OR EXISTS(SELECT 1 FROM club_coach_journal_obligations j
    WHERE j.receipt_id=v.id AND j.transaction_id=v.transaction_id))
- ))`;
+ )) OR (i.kind='renewal' AND EXISTS(
+  SELECT 1 FROM club_coach_contracts prior JOIN club_coach_events x ON x.contract_id=prior.id
+  WHERE prior.id=i.expected_contract_id AND prior.club_key=i.club_key
+  AND prior.coach_id=i.candidate_id AND prior.generation=i.generation
+  AND prior.close_reason='expired' AND prior.closed_at=i.resolved_at
+  AND prior.version IN (i.expected_contract_version+1,i.expected_contract_version+2)
+  AND x.kind='contract_expired' AND x.actor_id='system:coach-boundary'
+  AND x.generation=i.generation AND x.club_key=i.club_key
+  AND x.season=prior.end_season AND x.day=56 AND x.occurred_at=prior.closed_at
+  AND json_extract(x.payload_json,'$.previousVersion')=prior.version-1
+  AND json_extract(x.payload_json,'$.endSeason')=prior.end_season
+  AND e.season=x.season AND e.day=56
+  AND json_extract(e.payload_json,'$.kind')='renewal'
+  AND json_extract(e.payload_json,'$.previousContractId')=prior.id
+  AND json_extract(e.payload_json,'$.startSeason')=c.start_season
+  AND c.start_season=prior.end_season+1 AND c.start_day=1
+  AND c.first_payday_tick=prior.end_season*56+28
+  AND (prior.first_payday_tick>prior.end_season*56 OR EXISTS(
+   SELECT 1 FROM club_coach_verified_paydays v WHERE v.contract_id=prior.id
+    AND v.generation=prior.generation AND v.season=prior.end_season AND v.day=56))
+  AND NOT EXISTS(SELECT 1 FROM club_coach_settlements r WHERE r.contract_id=prior.id AND r.kind IN ('dismissal','resignation'))
+ )))`;
 /** Internal new-term command; the HTTP adapter is deliberately not wired.
  * Appointment and replacement share session-bound admission and immutable
  * acceptance proof. A replacement must also prove the incumbent's exact
  * settlement and closure, including a zero receipt when appropriate.
- * Negotiated renewal remains a separate unwired command. */
+ * Negotiated renewal requires genuine natural expiry and verified final payday. */
 export async function executeCoachNewTermAcceptance(db:Database,session:ClubSessionIdentity,invitationId:string,key:string,now:number){
  if(!validTime(now)||typeof invitationId!=='string'||!uuid.test(invitationId))throw invalidInvitation();
  const identity=await requestIdentity(session.actor.id,key,{command:'accept',invitationId});
@@ -247,8 +268,8 @@ export async function executeCoachNewTermAcceptance(db:Database,session:ClubSess
   const prior=await previous();if(prior)return prior;
   const plan=await prepareCoachInvitationResolution(db,session,invitationId,'accept',key,now);
   if(plan.replay){const again=await previous();if(!again)throw staleInvitation();return again;}
-  if(!['appointment','replacement'].includes(plan.invitation.kind)||!plan.requiresEconomicProof||!plan.contractId)throw staleInvitation();
-  if(plan.invitation.kind==='appointment'&&plan.posting)throw staleInvitation();
+  if(!['appointment','replacement','renewal'].includes(plan.invitation.kind)||!plan.requiresEconomicProof||!plan.contractId)throw staleInvitation();
+  if(plan.invitation.kind!=='replacement'&&plan.posting)throw staleInvitation();
   const c=plan.contractId,i=plan.invitation;
   const freshProof=abortUnless(db,acceptedNewTermSql+
    " AND c.id=? AND c.closed_at IS NULL AND c.version=1 AND c.annual_salary_base=i.annual_salary_base AND c.end_season=c.start_season+i.initial_seasons-1",
