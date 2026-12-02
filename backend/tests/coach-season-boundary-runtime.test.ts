@@ -12,6 +12,11 @@ import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {readWorld} from '../src/world-repository.ts';
 import {hashText} from '../src/auth.ts';
+import {canonicalHash} from '../src/catalogue-snapshot.ts';
+import {payrollCompletionV1} from '../src/economic-evidence-codec.mjs';
+import {sendCoachInvitation} from '../src/club-coach-invitation-commands.ts';
+import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.ts';
+import {readClubAuthority} from '../src/club-role-authority.ts';
 import {economicAssert,provisionWallet,postFreshCoachSettlement,reconcileEconomy} from '../src/economic-ledger.ts';
 import {coachPaydayIdentity,createCoachPaydaySeal} from '../src/club-coach-payday-policy.ts';
 import {coachJournalDraft} from '../src/club-coach-posting-policy.ts';
@@ -29,8 +34,8 @@ it('requires final Coach receipts, preserves fixed wages, resumes four-term boun
  expect(await q('SELECT COUNT(*) AS n FROM economic_transactions').first()).toEqual({n:0});
  await fundOpeningFixture(db,opened);
  const {generation}=initial,approved=await loadApprovedSnapshot();
- const clubs=[...new Set(approved.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort().slice(0,5);
- expect(clubs).toHaveLength(5);
+ const clubs=[...new Set(approved.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort().slice(0,6);
+ expect(clubs).toHaveLength(6);
  const admin=(await seedUnifiedOperator(db,'coach-boundary','coach-boundary@example.invalid',now-5,createOpaqueToken())).session;
  const access=()=>[economicAssert(db,'SELECT 1')]; // fixture-only setup, not command access
  const config=(await q('SELECT active_version FROM economic_control WHERE id=1').first<{active_version:string}>())!.active_version;
@@ -42,7 +47,7 @@ it('requires final Coach receipts, preserves fixed wages, resumes four-term boun
  for(let index=0;index<clubs.length;index++){
   const clubKey=clubs[index],coachId='boundary-coach-'+index,presidentId='boundary-president-'+index;
   const id=crypto.randomUUID(),invitation=crypto.randomUUID(),salary=index===4?60000:2;
-  const autoRenew=index!==2?1:0,lastAccess=index===3?now-604800:now-10;
+  const autoRenew=index!==2&&index!==5?1:0,lastAccess=index===3?now-604800:now-10;
   await account(coachId);await account(presidentId);
   await provisionWallet(db,coachId,opened,access());
   await db.batch([
@@ -93,13 +98,57 @@ it('requires final Coach receipts, preserves fixed wages, resumes four-term boun
  for(const term of terms)await settle(term,28,now-2);
  await q("UPDATE world_state SET day=56,revision=2 WHERE id=1").run();
  const world=await readWorld(db),input=(id:string)=>({contractId:id,generation,season:1,revision:world.revision});
- const state=async()=>Promise.all(['club_coach_contracts','club_coach_events','club_coach_invitations','club_coach_settlements','inbox_messages','economic_transactions','economic_available_balances'].map(async name=>(await q('SELECT * FROM '+name+' ORDER BY 1').all()).results));
+ const state=async()=>Promise.all(['club_coach_contracts','club_coach_events','club_coach_invitations','club_coach_settlements','inbox_messages','economic_transactions','economic_available_balances','payroll_runs','payroll_run_milestones'].map(async name=>(await q('SELECT * FROM '+name+' ORDER BY 1').all()).results));
  for(const term of terms.slice(0,4))await settle(term,56,now);
  const incomplete=await state();
  await expect(prepareCoachBoundariesForArchive(db,admin,world,now)).rejects.toMatchObject({code:'coach_payday_pending'});
  expect(await state()).toEqual(incomplete);
  await settle(terms[4],56,now);
- expect(await q('SELECT COUNT(*) AS n FROM club_coach_verified_paydays').first()).toEqual({n:10});
+ await settle(terms[5],56,now);
+ expect(await q('SELECT COUNT(*) AS n FROM club_coach_verified_paydays').first()).toEqual({n:12});
+ // Separate sixth club: genuine natural expiry with a distinct signed
+ // successor at the same compensation. The synthetic non-enrolled season
+ // has no player contracts; construct the canonical empty player-run
+ // digests for cutoff evidence, not a fictional reward completion.
+ const renewal=terms[5];
+ await q("UPDATE player_accounts SET username='boundary_successor' WHERE id=?",renewal.coachId).run();
+ const makeSession=async(id:string)=>{
+  const digest=await digestOpaqueToken(createOpaqueToken()),csrfDigest=await digestOpaqueToken(createOpaqueToken());
+  await q('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)',digest,id,csrfDigest,now,now,now+3600).run();
+  return {actor:{id},digest,csrfDigest};
+ };
+ const president=await makeSession(renewal.presidentId),candidate=await makeSession(renewal.coachId);
+ const offer=await sendCoachInvitation(db,president,renewal.clubKey,'boundary_successor',
+  {initialSeasons:2,annualSalaryBase:renewal.salary,autoRenew:false},crypto.randomUUID(),now,'renewal');
+ const key=crypto.randomUUID(),beforeCutoff=await state();
+ await expect(executeCoachNewTermAcceptance(db,president,offer.invitationId,key,now)).rejects.toMatchObject({code:'coach_invitation_not_found'});
+ await expect(executeCoachNewTermAcceptance(db,candidate,offer.invitationId,key,now)).rejects.toMatchObject({code:'coach_payday_pending'});
+ expect(await state()).toEqual(beforeCutoff);
+ const runId='coach-boundary-empty:'+renewal.clubKey;
+ const sourceHash=await canonicalHash({contracts:[],mandates:[]}),seal=await canonicalHash({sourceHash,allocations:[]});
+ expect(await q('SELECT COUNT(*) AS n FROM player_signed_contracts WHERE club_key=?',renewal.clubKey).first()).toEqual({n:0});
+ await db.batch([q('INSERT INTO payroll_runs VALUES(?,?,?,?,?,?,?,?)',runId,generation,1,56,renewal.clubKey,world.revision,config,sourceHash),
+  q("INSERT INTO payroll_run_milestones VALUES(?,'sealed',?)",runId,seal)]);
+ const sealedOnly=await state();
+ await expect(executeCoachNewTermAcceptance(db,candidate,offer.invitationId,key,now)).rejects.toMatchObject({code:'coach_payday_pending'});
+ expect(await state()).toEqual(sealedOnly);
+ const completed=await canonicalHash(payrollCompletionV1({runId,seal,plannedCc:0,paidCc:0,arrearsCc:0,receipts:[]}));
+ await q("INSERT INTO payroll_run_milestones VALUES(?,'completed',?)",runId,completed).run();
+ const funded=await state();
+ const successor=await executeCoachNewTermAcceptance(db,candidate,offer.invitationId,key,now);
+ expect(successor).toMatchObject({invitationId:offer.invitationId,kind:'accepted'});
+ expect(successor.contractId).not.toBe(renewal.id);
+ expect(await q('SELECT annual_salary_base,closed_at,close_reason,version FROM club_coach_contracts WHERE id=?',renewal.id).first())
+  .toEqual({annual_salary_base:renewal.salary,closed_at:now,close_reason:'expired',version:2});
+ expect(await q('SELECT annual_salary_base,coach_id,start_season,start_day,end_season,first_payday_tick,version,closed_at FROM club_coach_contracts WHERE id=?',successor.contractId).first())
+  .toEqual({annual_salary_base:renewal.salary,coach_id:renewal.coachId,start_season:2,start_day:1,end_season:3,first_payday_tick:84,version:1,closed_at:null});
+ expect(await q("SELECT COUNT(*) AS n FROM club_coach_settlements WHERE contract_id=? AND kind IN ('resignation','dismissal')",renewal.id).first()).toEqual({n:0});
+ const authority=(await readClubAuthority(db,renewal.clubKey,now)).authority;
+ expect(authority.formalCoach).toBe(renewal.coachId);expect(authority.coachAccount).toBeNull();
+ const accepted=await state();
+ expect(accepted[5]).toEqual(funded[5]);expect(accepted[6]).toEqual(funded[6]);
+ expect(await executeCoachNewTermAcceptance(db,candidate,offer.invitationId,key,now+1)).toEqual(successor);
+ expect(await state()).toEqual(accepted);
  const before=await state();
  await expect(executeCoachSeasonBoundary(db,admin,{...input(terms[0].id),revision:world.revision-1},now)).rejects.toThrow();
  expect(await state()).toEqual(before);
