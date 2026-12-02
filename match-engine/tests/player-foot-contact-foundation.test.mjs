@@ -568,7 +568,7 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
 // gameplay controller. Start with a boot already raised above a rolling ball.
 // This deliberately does NOT prove that a running player's real boot can reach
 // that pose. Do not copy the prescribed trajectory into the shared engine.
-function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0,runnerEntryGapM=.6072160865736572,runnerEntrySpeedMps=4.088294649124121,liveFeedbackBrake=false,liveContactReserveM=0,liveLeadBandM=null}={}){
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0,runnerEntryGapM=.6072160865736572,runnerEntrySpeedMps=4.088294649124121,liveFeedbackBrake=false,liveContactReserveM=0,liveLeadBandM=null,liveBodyBrakePolicy=null}={}){
  const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
  world.timestep=PLAYER_DT;
  const material=nativeBallGroundContactProfile();
@@ -771,7 +771,20 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
      const remaining=Math.max(0,endpoint-runnerStopMarginM-dir*runner.actor.x);
      stopSpeedLimit=Math.sqrt(2*runner.limits.braking*remaining);
     }
-    const requested=Math.max(0,Math.min(runner.limits.maxSpeed,shoeSpeed+4*delta,stopSpeedLimit));
+    let bodyPolicyLimit=Infinity;
+    if(livePlan&&liveStage==='brake'&&liveBodyBrakePolicy!==null){
+     // A stop intent must not accelerate the body to chase a moving
+     // shoe. Optional conservative live ball stopping projection also
+     // accounts for the much faster solver deceleration seen near rest.
+     bodyPolicyLimit=Math.max(0,dir*runner.actor.vx);
+     if(liveBodyBrakePolicy==='no-reaccel+ball-envelope'){
+      const ballForward=dir*body.translation().x;
+      const v=Math.max(0,dir*body.linvel().x);
+      const remaining=Math.max(0,ballForward-dir*runner.actor.x-.30+v*v/(2*9));
+      bodyPolicyLimit=Math.min(bodyPolicyLimit,Math.sqrt(2*runner.limits.braking*remaining));
+     }
+    }
+    const requested=Math.max(0,Math.min(runner.limits.maxSpeed,shoeSpeed+4*delta,stopSpeedLimit,bodyPolicyLimit));
     const distance=requested**2/(2*runner.limits.braking);
     const target={x:runner.actor.x+dir*distance,y:runner.actor.y};
     const moved=advanceFreePlayerKinematics(runner.actor,target,runner.limits);
@@ -1236,6 +1249,11 @@ test('#893 causal sole contact geometric lead band screening', {timeout:30000},a
   const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
    t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
    t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  if(initialSpeed===3.22||initialSpeed===3.42&&liveLeadBandM>=.09){
+   assert.ok(success,'certified lead-band reference must remain exclusive');
+   assert.ok(t.postReleaseRestTicks>=60);
+   assert.equal(t.preparationContactTicks,0);
+  }
   console.log('ME-893 SOLE LEAD BAND '+JSON.stringify({dir,initialSpeed,liveLeadBandM,success,exclusive,
    firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,postReleaseRestTicks:t.postReleaseRestTicks,
    minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,startCount:t.startCount,endCount:t.endCount,
@@ -1247,5 +1265,38 @@ test('#893 causal sole contact geometric lead band screening', {timeout:30000},a
   assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxBodyDriftM,r.final.bodySpeedMps,
    t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic lead band replay');
+ }
+});
+
+// Previous native traces show the runner reaccelerating after START
+// to follow the selected shoe, then colliding as the sphere slows.
+// Compare a monotonic braking request with an additional pessimistic
+// ball stopping projection. The 9m/s² value and .30m gap are diagnostic
+// hypotheses, not a normative human or ball limit. All body motion is
+// still integrated by the existing mover at its unchanged limits.
+test('#893 causal sole body no-reacceleration and live stop envelope screening', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const liveBodyBrakePolicy of ['no-reaccel','no-reaccel+ball-envelope'])
+ for(const initialSpeed of [3.22,3.42,3.62])for(const dir of [1,-1]){
+  const args={initialSpeed,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM:.26,liveContactReserveM:.10,
+   liveLeadBandM:.09,liveBodyBrakePolicy};
+  const t=measureRaisedSoleBrake(R,dir,args),r=t.runner;
+  const exclusive=t.startCount===1&&t.endCount===1&&t.verticalSolverTicks>0&&t.forceTicks>0&&
+   r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0&&r.concurrentTicks===0;
+  const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
+   t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
+   t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  console.log('ME-893 SOLE BODY MONOTONIC '+JSON.stringify({dir,initialSpeed,liveBodyBrakePolicy,success,exclusive,
+   firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,postReleaseRestTicks:t.postReleaseRestTicks,
+   minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,startCount:t.startCount,endCount:t.endCount,
+   verticalSolverTicks:t.verticalSolverTicks,forceTicks:t.forceTicks,maxForceN:t.maxForceN,final:t.final,
+   livePlan:t.livePlan,runner:r,samples:t.samples}));
+  assert.ok(t.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(t.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxBodyDriftM,r.final.bodySpeedMps,
+   t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic monotonic braking replay');
  }
 });
