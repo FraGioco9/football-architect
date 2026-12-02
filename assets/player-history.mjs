@@ -10,8 +10,7 @@ export const historyWords={
   "durationSingular": "season",
   "durationPlural": "seasons",
   "contractEmpty": "No signed contracts recorded yet.",
-  "contractUnavailable": "Signed contract history unavailable",
-  "contractPending": "Contract signing is not yet available. Signed contracts will appear here once recorded."
+  "contractUnavailable": "Signed contract history unavailable"
  },
  "de": {
   "contractHead": [
@@ -23,8 +22,7 @@ export const historyWords={
   "durationSingular": "Saison",
   "durationPlural": "Saisons",
   "contractEmpty": "Noch keine unterzeichneten Verträge erfasst.",
-  "contractUnavailable": "Vertragshistorie nicht verfügbar",
-  "contractPending": "Die Vertragsunterzeichnung ist noch nicht verfügbar. Unterzeichnete Verträge erscheinen hier, sobald sie erfasst wurden."
+  "contractUnavailable": "Vertragshistorie nicht verfügbar"
  },
  "es": {
   "contractHead": [
@@ -36,8 +34,7 @@ export const historyWords={
   "durationSingular": "temporada",
   "durationPlural": "temporadas",
   "contractEmpty": "Aún no hay contratos firmados registrados.",
-  "contractUnavailable": "Historial de contratos no disponible",
-  "contractPending": "La firma de contratos aún no está disponible. Los contratos firmados aparecerán aquí cuando se registren."
+  "contractUnavailable": "Historial de contratos no disponible"
  },
  "fr": {
   "contractHead": [
@@ -49,8 +46,7 @@ export const historyWords={
   "durationSingular": "saison",
   "durationPlural": "saisons",
   "contractEmpty": "Aucun contrat signé enregistré à ce jour.",
-  "contractUnavailable": "Historique des contrats indisponible",
-  "contractPending": "La signature des contrats n’est pas encore disponible. Les contrats signés apparaîtront ici après leur enregistrement."
+  "contractUnavailable": "Historique des contrats indisponible"
  },
  "it": {
   "contractHead": [
@@ -62,8 +58,7 @@ export const historyWords={
   "durationSingular": "stagione",
   "durationPlural": "stagioni",
   "contractEmpty": "Nessun contratto firmato registrato.",
-  "contractUnavailable": "Storico dei contratti non disponibile",
-  "contractPending": "La firma dei contratti non è ancora disponibile. I contratti firmati compariranno qui quando saranno registrati."
+  "contractUnavailable": "Storico dei contratti non disponibile"
  }
 };
 const clubPattern=/^(IT|ENG|ES|DE|FR|PT|NL|BR)-([1-9]|[1-3][0-9]|40)$/;
@@ -122,7 +117,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
    rows.replaceChildren();note.textContent=w.contractUnavailable;note.hidden=false;return;
   }
   if(model.status!=='available'){
-   rows.replaceChildren();note.textContent=model.status==='not_supported'?w.contractPending:w.contractEmpty;note.hidden=false;return;
+   rows.replaceChildren();note.textContent=model.status==='not_supported'?w.contractUnavailable:w.contractEmpty;note.hidden=false;return;
   }
   const output=[];
   for(const contract of model.contracts){

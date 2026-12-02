@@ -83,7 +83,8 @@ test('#579 signed events reject fabricated date, invalid duration and invalid cl
  assert.throws(()=>projectPlayerSignedContracts({...payload,status:'empty'}));
 });
 
-test('#579 contract-only History controller renders the unsupported state without Stats API',async()=>{
+test('#915 S0-34 History distinguishes unsupported, empty and failed reads in all locales',async()=>{
+ for(const locale of ['en','de','es','fr','it'])for(const status of ['not_supported','empty','error']){
  const node=()=>({textContent:'',hidden:true,children:[],replaceChildren(...children){this.children=children;},setAttribute(){}});
  const headings=Array.from({length:4},node),rows=node(),note=node(),attrs={};
  const host={
@@ -91,15 +92,17 @@ test('#579 contract-only History controller renders the unsupported state withou
   querySelectorAll(selector){return selector==='[data-player-contract-heading]'?headings:[];},
   setAttribute(key,value){attrs[key]=value;}
  };
- const view=createPlayerHistoryView({host,id:12,locale:()=> 'it',
-  fetchContracts:()=>({schemaVersion:1,playerId:12,status:'not_supported',contracts:[]})});
+ const view=createPlayerHistoryView({host,id:12,locale:()=>locale,
+  fetchContracts:()=>{if(status==='error')throw Error('offline');return {schemaVersion:1,playerId:12,status,contracts:[]};}});
  view.render();assert.equal(attrs['aria-busy'],'true');
  await view.load();
  assert.equal(attrs['aria-busy'],'false');
- assert.match(note.textContent,/firma dei contratti non è ancora disponibile/);
+ assert.equal(note.textContent,status==='empty'?historyWords[locale].contractEmpty:historyWords[locale].contractUnavailable);
+ assert.notEqual(historyWords[locale].contractEmpty,historyWords[locale].contractUnavailable);
  assert.equal(note.hidden,false);
  assert.deepEqual(rows.children,[]);
- assert.equal(headings[3].textContent,'Data della firma');
+ assert.equal(headings[3].textContent,historyWords[locale].contractHead[3]);
+ }
 });
 
 test('#579 failed or missing profile settles History without a contracts request',()=>{
