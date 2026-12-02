@@ -13,18 +13,24 @@ const stages=new Set(['lift','lower','brake','raise-release','retract','return-g
 function finite(...values){return values.every(Number.isFinite);}
 export function proposeNativeSoleBrakeShoe({stage,shoeForwardM,shoeZ,shoeSpeedMps,
  ballForwardM,ballSpeedMps,bodyForwardM,bodySpeedMps,active,vertical,restTicks,
- tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt}){
+ tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt,alignedTrailingSole=false}){
  if(!stages.has(stage)||!finite(shoeForwardM,shoeZ,shoeSpeedMps,ballForwardM,ballSpeedMps,
   bodyForwardM,bodySpeedMps,tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt)||
   ballSpeedMps<0||bodySpeedMps<0||brakingMps2<=0||dt<=0||withdrawalClearanceM<=0||
-  typeof active!=='boolean'||typeof vertical!=='boolean'||!Number.isSafeInteger(restTicks)||restTicks<0)
+  typeof active!=='boolean'||typeof vertical!=='boolean'||typeof alignedTrailingSole!=='boolean'||!Number.isSafeInteger(restTicks)||restTicks<0)
   throw new TypeError('Finite causal sole Brake sample required');
  const transitions=[];
  const setStage=next=>{if(stage!==next){transitions.push(next);stage=next;}};
  const lead=shoeForwardM-ballForwardM,leadError=.06-lead;
  const raise=tangentHeightM+.065,sole=tangentHeightM-.005;
  const relative=shoeSpeedMps-ballSpeedMps;
- if(stage==='lift'&&shoeZ>=raise-1e-8&&Math.abs(leadError)<=.025&&Math.abs(relative)<=.20)setStage('lower');
+ // A real paired shoe may reach the rolling ball with its trailing
+ // flat sole area rather than the isolated comparator's +.06m lead.
+ // Its caller must verify the live lateral alignment and pad geometry.
+ // This authorizes only lowering; real solver contact is still required.
+ const longitudinallyAligned=Math.abs(leadError)<=.025||
+  alignedTrailingSole&&lead>=-LEAD_BAND_M&&lead<=.085;
+ if(stage==='lift'&&shoeZ>=raise-1e-8&&longitudinallyAligned&&Math.abs(relative)<=.20)setStage('lower');
  if(stage==='lower'&&active)setStage(vertical?'brake':'raise-release');
  if(stage==='brake'&&(!active||restTicks>=3&&Math.abs(shoeSpeedMps)<=.02&&bodySpeedMps<=.12))setStage('raise-release');
  if(stage==='raise-release'&&!active&&shoeZ>=raise-1e-8&&bodySpeedMps<=.12)setStage('retract');
@@ -192,7 +198,10 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
   shoeSpeedMps:forward(foot.velocity),ballForwardM:forward(ball),ballSpeedMps:Math.max(0,forward(v)),
   bodyForwardM:forward(player),bodySpeedMps:bodySpeed,active:foot.active,vertical:contact,restTicks,
   tangentHeightM:tangent,groundHeightM:ground,withdrawalClearanceM:clearance,
-  brakingMps2:configuration.brakingMps2,dt:1/60});
+  brakingMps2:configuration.brakingMps2,dt:1/60,
+  alignedTrailingSole:Math.abs(lateral(ball)-worldLateral)<=.025&&
+   Math.abs(worldForward-forward(ball))<=sample.shoeHalfLengthM-.015&&
+   Math.cos(player.facingRad)*u.x+Math.sin(player.facingRad)*u.y>=.99});
  // Keep the lateral target within the same shoe-step limit in the
  // bridge; never rotate the body/ball to satisfy the longitudinal law.
  const side=selectedFoot==='left'?1:-1;

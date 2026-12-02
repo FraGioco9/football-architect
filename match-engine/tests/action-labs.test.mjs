@@ -1634,7 +1634,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   try{
    let dispatched=0,maxHeight=0,maxStep=0,priorStatus=null,terminal=null,maxReach=0;
    let minGap=Infinity,bodyContactTicks=0,supportContactTicks=0,firstReleasedRestTick=null;
-   const transitions=[];
+   const transitions=[],alignmentSamples=[];
    for(let i=0;i<540;i++){
     const frame=lab.step(carryBrakeLabIntent(shotSide,i));
     const d=frame.smallSidedMovementDecisions.find(x=>x.id===id),trial=d?.soleBrakeTrial;
@@ -1658,6 +1658,14 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
     maxHeight=Math.max(maxHeight,after.z);maxStep=Math.max(maxStep,step);
     const p=frame.observedMovementPlayers.find(x=>x.id===id);
     maxReach=Math.max(maxReach,Math.hypot(after.x-p.x,after.y-p.y));
+    if(i%10===0||trial.stage!==transitions.at(-1)?.stage){
+     const u=trial.heading,ball=frame.ball.position,v=frame.ball.velocity;
+     alignmentSamples.push({tick:frame.physicsTick,stage:trial.stage,
+      leadM:(after.x-ball.x)*u.x+(after.y-ball.y)*u.y,
+      lateralM:-(after.x-ball.x)*u.y+(after.y-ball.y)*u.x,
+      z:after.z,relativeForwardMps:60*((after.x-before.x)*u.x+(after.y-before.y)*u.y)-(v.x*u.x+v.y*u.y),
+      bodyGapM:frame.carryMovementObservation.gapM});
+    }
     assert.ok(step<=7/60+1e-5);
     assert.ok(Math.abs(after.z-before.z)<=1.5/60+1e-5);
     assert.ok(after.z<=.34+1e-5);
@@ -1669,7 +1677,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
      assert.ok(frame.carryMovementObservation.ballSpeedMps<=.12&&frame.carryMovementObservation.playerSpeedMps<=.12);
     }
    }
-   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,firstReleasedRestTick,terminal,transitions};
+   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,firstReleasedRestTick,terminal,transitions,alignmentSamples};
    results.push(result);
    console.log('ME-893 LIVE SOLE TRIAL '+JSON.stringify(result));
    assert.ok(dispatched>0,'candidate must actually dispatch through the paired bridge');
