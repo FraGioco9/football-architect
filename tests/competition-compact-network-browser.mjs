@@ -157,7 +157,7 @@ export async function verifyCompetitionCompactNetwork(browser,{engine='chromium'
       release();
       await page.waitForFunction(id=>window.faCompetitionContext?.definition?.id===id,spec.id);
       assert.equal(await page.evaluate(async()=>window.faCompetitionModel.validManifest(
-       await window.faCompetitionManifestPromise)),true,'canonical validation after hydration');
+       await window.fcCompetitionManifestPromise)),true,'canonical validation after hydration');
       await auditRequests.settle(mode+' '+spec.url);
       const requests=summary(collected[mode]);
       assert.equal(requests.compactRequests,1,'one compact read '+mode+' '+spec.url);

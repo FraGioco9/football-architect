@@ -286,13 +286,13 @@ async function renderHistoryPreview(){
  const errorMessage=panel.querySelector('[data-history-error]');if(errorMessage)errorMessage.hidden=true;
  if(status)status.hidden=true;
  try{
-  if(!historyManifest)historyManifest=(window.faCompetitionManifestPromise ||= fetch("/competitions/_shared/manifest.json",{cache:"no-store",credentials:"same-origin"}).then(async response=>{
+  if(!historyManifest)historyManifest=(window.fcCompetitionManifestPromise ||= fetch("/competitions/_shared/manifest.json",{cache:"no-store",credentials:"same-origin"}).then(async response=>{
    if(!response.ok)throw Error("DEV History manifest unavailable");
    return response.json();
   })).then(manifest=>{
    if(!competitionModel.validManifest(manifest))throw Error("Invalid DEV History manifest");
    return manifest;
-  }).catch(error=>{historyManifest=null;window.faCompetitionManifestPromise=null;throw error});
+  }).catch(error=>{historyManifest=null;window.fcCompetitionManifestPromise=null;throw error});
   const manifest=await historyManifest;if(!current())return;
   const division=manifest.divisions.find(item=>item.id===validPath[1].toUpperCase());if(!division)throw Error("Unknown DEV History division");
   const {completed:seasons,played}=createPreviewHistory(division,progressSeason,progressDay);
@@ -663,11 +663,11 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
   try {
     // A single per-document manifest promise is reused by the competition
     // bootstrap, DEV standings and DEV History rather than three network reads.
-    const manifest=await (window.faCompetitionManifestPromise ||= fetch("/competitions/_shared/manifest.json",
+    const manifest=await (window.fcCompetitionManifestPromise ||= fetch("/competitions/_shared/manifest.json",
       { cache: "no-store", credentials: "same-origin" }).then(async response=>{
       if(!response.ok)throw Error("DEV manifest unavailable");
       return response.json();
-    }).catch(error=>{window.faCompetitionManifestPromise=null;throw error}));
+    }).catch(error=>{window.fcCompetitionManifestPromise=null;throw error}));
     if (!competitionModel.validManifest(manifest)) {
       throw Error("Invalid DEV manifest");
     }

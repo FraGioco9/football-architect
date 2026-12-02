@@ -713,7 +713,7 @@
   // Resolve only those exact club keys against the validated public catalogue;
   // never generate entrants, results or team names from fixture positions.
   async function publishedCupParticipants(games){
-    const manifest=await window.faCompetitionManifestPromise;
+    const manifest=await window.fcCompetitionManifestPromise;
     if(!model?.validManifest?.(manifest))throw Error('Missing verified cup catalogue');
     const catalogue=new Map(manifest.divisions.flatMap(d=>d.clubs).map(club=>[rules.clubKey(club),club]));
     const appearances=new Map();
@@ -735,7 +735,7 @@
   // verified catalogue, even when the separate entrants read is still pending.
   // Never fall back to the Season 1 division map or invent a participant.
   async function publishedDomesticParticipants(games){
-    const manifest=await window.faCompetitionManifestPromise;
+    const manifest=await window.fcCompetitionManifestPromise;
     if(!model?.validManifest?.(manifest))throw Error('Missing verified domestic catalogue');
     const countryId=definition.id.split('-')[0];
     const catalogue=new Map(manifest.divisions.filter(d=>d.countryId===countryId)

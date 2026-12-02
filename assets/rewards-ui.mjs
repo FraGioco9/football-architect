@@ -41,7 +41,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
  let signature='';
  function update(){
   if(!active())return;
-  const context=window.faCompetitionContext,read=window.faCompetitionSeasonReadState;
+  const context=window.faCompetitionContext,read=window.fcCompetitionSeasonReadState;
   const debug=window.fcDebugEnabled===true;
   const model=seasonRewardReference(competition.dataset.competitionRewards,context,{debug});
   const locale=document.documentElement.lang||'en';

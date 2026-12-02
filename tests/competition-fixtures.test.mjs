@@ -773,7 +773,7 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
  }});
  r.route.set({season:'2'});
  r.window.faCompetitionContext.selectedSeason=2;
- r.window.faCompetitionManifestPromise=Promise.resolve(manifest);
+ r.window.fcCompetitionManifestPromise=Promise.resolve(manifest);
  r.publishSource(ready);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(requests,1,'only one official published draw read is needed');
@@ -881,7 +881,7 @@ for(const cupId of ['int-1','int-2'])test('#605 official published '+cupId+' dra
    status:'published',season:1,competitionId:cupId,provenance:{kind:'authoritative'},
    fixtures:committed})};
  }});
- view.window.faCompetitionManifestPromise=Promise.resolve(manifest);
+ view.window.fcCompetitionManifestPromise=Promise.resolve(manifest);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(requests,1);
  assert.equal(view.window.faCompetitionContext.seasonData,null,'the complete season source is not a prerequisite');

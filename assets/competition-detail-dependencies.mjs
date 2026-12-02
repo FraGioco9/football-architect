@@ -36,13 +36,13 @@ export async function prepareCompetitionDetail(competitionId,{win=window,fetchIm
  if(!/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(competitionId))throw Error('Invalid competition identity');
  for(const name of ['competition-model.js','world-calendar-model.js','competition-rules.js','competition-rules-view.js'])await loadCompetitionDetailDependency(name,win);
  const model=win.faCompetitionModel;
- const promise=win.faCompetitionManifestPromise||=(async()=>{
+ const promise=win.fcCompetitionManifestPromise||=(async()=>{
   const response=await fetchImpl('/competitions/_shared/compact.json',{credentials:'same-origin'});
   if(!response.ok)throw Error('Competition data unavailable');
   return model.expandCompactManifest(await response.json());
  })();
  let manifest;try{manifest=await promise;if(!model.validManifest(manifest))throw Error('Invalid competition catalogue');}
- catch(error){if(win.faCompetitionManifestPromise===promise)delete win.faCompetitionManifestPromise;throw error;}
+ catch(error){if(win.fcCompetitionManifestPromise===promise)delete win.fcCompetitionManifestPromise;throw error;}
  const definition=model.competitionById(manifest,competitionId);
  if(!definition||definition.id!==competitionId)throw Error('Unknown competition');
  const config=buildFixturesShellConfig(definition,win.faCompetitionRules,win.faCompetitionRulesView,win.faWorldCalendarModel);

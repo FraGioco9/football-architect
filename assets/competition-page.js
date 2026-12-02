@@ -15,7 +15,7 @@
   const initialPath=window.location.pathname,routeBase=initialPath.split("/").slice(0,3).join("/");
   const lifetime=createCompetitionPageLifetime(()=>detailRoot?.isConnected!==false&&(!warm||document.getElementById("app-divisions")===detailRoot)&&(warm?new RegExp("^"+routeBase+"/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards)$").test(window.location.pathname):(window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"))));
   const {active:pageActive,on,observe,add:cleanup}=lifetime;
-  const ownedKeys=["faCompetitionContext","faCompetitionDivision","faCompetitionContextApi","faCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","faCompetitionSeasonReadState"];
+  const ownedKeys=["faCompetitionContext","faCompetitionDivision","faCompetitionContextApi","faCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","fcCompetitionSeasonReadState"];
 
   function fail() {
     if (!pageActive()||!mainContent || !document.body) return;
@@ -1238,10 +1238,10 @@
   function publishSeasonReadState(state){
     if(!pageActive())return;
     const context=window.faCompetitionContext;
-    window.faCompetitionSeasonReadState=Object.freeze({
+    window.fcCompetitionSeasonReadState=Object.freeze({
       id:context?.definition?.id??null,season:context?.selectedSeason??null,state
     });
-    window.dispatchEvent(new CustomEvent('fc:competition-season-read-state',{detail:window.faCompetitionSeasonReadState}));
+    window.dispatchEvent(new CustomEvent('fc:competition-season-read-state',{detail:window.fcCompetitionSeasonReadState}));
   }
   function publishCompetitionContext(context){
     if(!pageActive())return;
@@ -1330,15 +1330,15 @@
     if(segments.length<2||segments.length>3||segments[0]!=="competitions"||segments[1]!==routeId.toLowerCase()||(viewSegment&&!allowedViews.has(viewSegment)))throw Error("Route identity mismatch");
     // Share the one validated manifest read with the local DEV presenters.
     // The promise is installed synchronously before any dependent script boots.
-    const manifestPromise=window.faCompetitionManifestPromise ||= (async()=>{
+    const manifestPromise=window.fcCompetitionManifestPromise ||= (async()=>{
       const dataResponse=await fetch(new URL("compact.json",root),{credentials:"same-origin"});
       if(!dataResponse.ok)throw Error("Competition data unavailable");
       return model.expandCompactManifest(await dataResponse.json());
     })();
     // This immutable shared catalogue is reusable, not owned by one route.
-    let manifest;try{manifest=await manifestPromise;}catch(error){if(window.faCompetitionManifestPromise===manifestPromise)delete window.faCompetitionManifestPromise;throw error;}
+    let manifest;try{manifest=await manifestPromise;}catch(error){if(window.fcCompetitionManifestPromise===manifestPromise)delete window.fcCompetitionManifestPromise;throw error;}
     if(!pageActive())return;
-    if(!model.validManifest(manifest)){if(window.faCompetitionManifestPromise===manifestPromise)delete window.faCompetitionManifestPromise;throw Error("Invalid or approved competition manifest");}
+    if(!model.validManifest(manifest)){if(window.fcCompetitionManifestPromise===manifestPromise)delete window.fcCompetitionManifestPromise;throw Error("Invalid or approved competition manifest");}
     definition=model.competitionById(manifest,routeId);
     if(!definition)throw Error("Unknown competition");
     division=definition.category==="domestic"?manifest.divisions.find(d=>d.id===routeId):null;

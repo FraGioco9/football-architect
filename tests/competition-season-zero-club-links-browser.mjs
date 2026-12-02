@@ -68,7 +68,7 @@ try{
    await page.waitForFunction(()=>window.fcDebugEnabled===true&&!!window.faCompetitionContextApi&&
     !!window.faStandingsMobile&&document.documentElement.dataset.fcDevStandingsPending===undefined);
    const accepted=await page.evaluate(async()=>{
-    const c=window.faCompetitionContext,manifest=await window.faCompetitionManifestPromise;
+    const c=window.faCompetitionContext,manifest=await window.fcCompetitionManifestPromise;
     const division=manifest.divisions.find(d=>d.id===c.definition.id);
     const participants=division?division.clubs:manifest.divisions.filter(d=>d.tier===1).flatMap(d=>d.clubs.slice(0,3));
     const standings=participants.map(club=>({club,played:0,won:0,drawn:0,lost:0,
