@@ -85,7 +85,7 @@ test('Season archive links retain native navigation and guard in-page Standings 
  const click={button:0,preventDefault(){prevented++}};
  link.events.click(click);
  assert.equal(prevented,1);
- assert.equal(document.documentElement.dataset.faDevSeasonTransition,'true');
+ assert.equal(document.documentElement.dataset.fcDevSeasonTransition,'true');
  assert.deepEqual(plain(changes),[[{season:'2',view:'standings'},{focus:true}]]);
  assert.equal(shell.scrollTop,0,'Archive click resets the application scroll shell');
  assert.equal(page.scrollTop,0,'Archive click resets the document scroll');
@@ -480,7 +480,7 @@ test('DEV selected season preserves deep links and router selections for seasons
  const start=client.indexOf('function availablePreviewSeasons('),end=client.indexOf('\nasync function setMatchdays',start);
  assert.ok(start>=0,'Shared season availability reader exists');
  for(const season of [1,2,3,4]){
-  const context={document:{documentElement:{dataset:{faDevSeasons:'1,2,3,4'}}},window:{location:{href:'http://app.localhost:2000/competitions/it-1?season='+season},faCompetitionRoute:{get:()=>({season:'1'})}},URL,routeSeasonOverride:null};
+  const context={document:{documentElement:{dataset:{fcDevSeasons:'1,2,3,4'}}},window:{location:{href:'http://app.localhost:2000/competitions/it-1?season='+season},faCompetitionRoute:{get:()=>({season:'1'})}},URL,routeSeasonOverride:null};
   assert.equal(runInNewContext(client.slice(start,end)+';selectedSeason()',context),season);
   context.routeSeasonOverride=season;context.window.location.href='http://app.localhost:2000/competitions/it-1?season=1';
   assert.equal(runInNewContext(client.slice(start,end)+';selectedSeason()',context),season);
@@ -516,7 +516,7 @@ test('Selecting a History season guards Safari first paint before revealing Stan
   const window={faCompetitionRoute:{
    get:()=>({season:'4',view:'history'}),
    set:(patch,options)=>{
-    if(season!==4)assert.equal(document.documentElement.dataset.faDevSeasonTransition,'true',
+    if(season!==4)assert.equal(document.documentElement.dataset.fcDevSeasonTransition,'true',
       'The guard must exist before the router makes old Standings visible');
     calls.push([plain(patch),plain(options)]);
    }
@@ -525,7 +525,7 @@ test('Selecting a History season guards Safari first paint before revealing Stan
   assert.deepEqual(calls,[[{season:String(season),view:'standings'},{focus:true}]]);
   assert.equal(shell.scrollTop,0,'Archive season opens Standings at the shell top');
   assert.equal(page.scrollTop,0,'Archive season clears document scroll without changing history routing');
-  assert.equal(document.documentElement.dataset.faDevSeasonTransition,season===4?undefined:'true');
+  assert.equal(document.documentElement.dataset.fcDevSeasonTransition,season===4?undefined:'true');
  }
 });
 

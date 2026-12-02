@@ -43,7 +43,7 @@ test("SEARCH-01 responsive and accessible animation contracts",()=>{
   assert.match(css,/\.app-search-input-row:focus-within\{box-shadow:inset 0 -2px #718c83\}/);
   assert.doesNotMatch(css,/\.app-search-description\{/);
   assert.match(css,/\.fc-shell-search\{flex:0 1 330px;min-width:0\}/);
-  assert.match(css,/@media\(min-width:1025px\)\{\.fa-shell-club,\.fc-shell-time\{flex:1 1 0\}\.fc-shell-time\{justify-content:flex-end\}\}/);
+  assert.match(css,/@media\(min-width:1025px\)\{\.fc-shell-club,\.fc-shell-time\{flex:1 1 0\}\.fc-shell-time\{justify-content:flex-end\}\}/);
   assert.match(css,/@media\(max-width:1024px\)\{\s*\.fc-shell-search\{flex:0 0 38px\}/);
   assert.match(css,/\.app-search-results\[hidden\]\{display:none\}/);
   assert.match(css,/\.app-search-dialog\.is-closing \.app-search-panel/);

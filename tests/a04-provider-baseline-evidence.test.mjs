@@ -62,7 +62,7 @@ test('A04-E4: actual context revision lease rejects late historical responses',(
  const start=source.indexOf('  const freeze=value=>'),end=source.indexOf('  async function start()',start);
  assert.ok(start>=0&&end>start);
  const input=catalogue.find(x=>x.id==='IT-1'),projection=manifest.divisions.find(x=>x.id==='IT-1');
- const window={faDevPreviewMode:true,dispatchEvent(){}};
+ const window={fcDevPreviewMode:true,dispatchEvent(){}};
  const api=runInNewContext(source.slice(start,end)+';definition=input;division=projection;activeDebugSeason=1;({replaceSeasonData,clearSeasonData,createContext})',{
   model,window,input,projection,pageActive:()=>true,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
  });
@@ -176,7 +176,7 @@ test('A04-E4-boot: superseded DEV preparation cannot commit fixtures, postseason
  assert.ok(start>=0&&end>start&&cs>=0&&ce>cs);
  for(const mode of ['season','off','superseded']){
   const input=catalogue.find(d=>d.id==='IT-1'),projection=manifest.divisions.find(d=>d.id==='IT-1');
-  const gates=[],commits=[],errors=[],visible={fixtures:null,postseason:null,rows:null},window={faDevPreviewMode:true,dispatchEvent(){}};
+  const gates=[],commits=[],errors=[],visible={fixtures:null,postseason:null,rows:null},window={fcDevPreviewMode:true,dispatchEvent(){}};
   const api=runInNewContext(page.slice(cs,ce)+';definition=input;division=projection;activeDebugSeason=2;({replaceSeasonData,selectSeason,setDebugSeason,createContext})',{
    model,window,input,projection,pageActive:()=>true,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
   });
@@ -290,21 +290,21 @@ test('A04 browser baseline: public routes, provider states, delayed publications
    for(const days of [0,15,30]){
     await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');sessionStorage.setItem('football-conductor:standings-dev-season','2');sessionStorage.setItem('football-conductor:standings-dev-matchdays',"+JSON.stringify(String(days))+");sessionStorage.removeItem('football-conductor:calendar-dev-world-day')");
     await visit(devOrigin,'IT-1','fixtures',2);
-    await wait('!!window.faCompetitionContext.seasonData&&!document.documentElement.dataset.faDevStandingsPending');
+    await wait('!!window.faCompetitionContext.seasonData&&!document.documentElement.dataset.fcDevStandingsPending');
     const data=(await snapshot()).data;
     assert.equal(data.season,2);assert.equal(data.fixtures.length,240);assert.equal(data.results.length,days*8);
     assert.ok(data.fixtures.every(game=>game.round<=days?Number.isSafeInteger(game.homeGoals)&&Number.isSafeInteger(game.awayGoals):game.homeGoals===null&&game.awayGoals===null));
     assert.equal(data.rulesSnapshot.phases[0].points.win,3);
    }
    await visit(devOrigin,'IT-1','fixtures',1);
-   await wait('window.faCompetitionContext.seasonData?.season===1&&!document.documentElement.dataset.faDevStandingsPending');
+   await wait('window.faCompetitionContext.seasonData?.season===1&&!document.documentElement.dataset.fcDevStandingsPending');
    assert.equal((await snapshot()).data.results.length,240,'previous season is completed independently of viewed season');
    await run("sessionStorage.setItem('football-conductor:standings-dev-season','0')");
    await visit(devOrigin,'IT-1','stats',1);
-   await wait("document.documentElement.dataset.faDevCurrentSeason==='0'&&!document.documentElement.dataset.faDevStandingsPending");
+   await wait("document.documentElement.dataset.fcDevCurrentSeason==='0'&&!document.documentElement.dataset.fcDevStandingsPending");
    assert.equal((await snapshot()).data,null);assert.deepEqual((await snapshot()).stats,[]);
    assert.equal(await run("sessionStorage.getItem('football-conductor:standings-dev-preview')"),null);
-   const previous=await run('window.__a04DocumentToken');await cmd('Page.reload');await wait("window.__a04DocumentToken!=="+JSON.stringify(previous)+"&&window.faCompetitionContext?.selectedSeason===1&&document.documentElement.dataset.faDevCurrentSeason==='0'&&!document.documentElement.dataset.faDevStandingsPending");
+   const previous=await run('window.__a04DocumentToken');await cmd('Page.reload');await wait("window.__a04DocumentToken!=="+JSON.stringify(previous)+"&&window.faCompetitionContext?.selectedSeason===1&&document.documentElement.dataset.fcDevCurrentSeason==='0'&&!document.documentElement.dataset.fcDevStandingsPending");
    assert.equal((await snapshot()).data,null,'Season 0 survives reload without inventing season zero records');
   });
   await t.test('E4: controlled A/B promises cannot restore Fixtures/Stats/Postseason after newer season or Debug OFF',async()=>{
@@ -313,7 +313,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
    await run("sessionStorage.setItem('football-conductor:debug-enabled','on')");
    await run("sessionStorage.setItem('football-conductor:standings-dev-season','2');sessionStorage.setItem('football-conductor:standings-dev-matchdays','15');sessionStorage.removeItem('football-conductor:calendar-dev-world-day')");
    await visit(devOrigin,'IT-1','fixtures',1);
-   await wait('window.faCompetitionContext.seasonData?.season===1&&window.faCompetitionContext.seasonData?.statistics?.overview?.matchesPlayed===240&&!document.documentElement.dataset.faDevStandingsPending');
+   await wait('window.faCompetitionContext.seasonData?.season===1&&window.faCompetitionContext.seasonData?.statistics?.overview?.matchesPlayed===240&&!document.documentElement.dataset.fcDevStandingsPending');
    const a=(await snapshot()).data;
    assert.equal((await snapshot()).fixtures.length,8);
    assert.equal((await snapshot()).qualified,'true','completed prior season actually populated Postseason');
@@ -326,7 +326,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
    await run('window.__a04Release('+JSON.stringify(a)+')');assert.equal(await run('window.__a04Pending'),false);
    assert.deepEqual(await snapshot(),before);assert.equal(await bracket(),beforeBracket);assert.equal(await run('window.__a04Publications'),publications);
    await run(`window.__a04Lease=window.faCompetitionContext.revision;window.__a04Pending=new Promise(resolve=>window.__a04Release=resolve).then(data=>window.faCompetitionContextApi.replaceSeasonData(data,window.__a04Lease));const control=document.querySelector('[data-dev-control="season-number"]');control.value='0';control.dispatchEvent(new Event('change',{bubbles:true}));`);
-   await wait("document.documentElement.dataset.faDevCurrentSeason==='0'&&window.faCompetitionContext.seasonData===null");
+   await wait("document.documentElement.dataset.fcDevCurrentSeason==='0'&&window.faCompetitionContext.seasonData===null");
    const empty=await snapshot(),emptyBracket=await bracket();assert.equal(empty.data,null);assert.deepEqual(empty.fixtures,[]);assert.deepEqual(empty.stats,[]);assert.equal(empty.qualified,'false');
    await run('window.__a04Release('+JSON.stringify(b)+')');assert.equal(await run('window.__a04Pending'),false);
    assert.deepEqual(await snapshot(),empty);assert.equal(await bracket(),emptyBracket);assert.equal(await run('window.__a04Publications'),publications);
@@ -353,7 +353,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
      addEventListener('fa:competition-context-change',()=>window.__a06Publications++);
      window.__a06Pending=new Promise(resolve=>window.__a06Release=resolve).then(data=>window.faCompetitionContextApi.replaceSeasonData(data,window.__a06Lease));true`);
     const beforeClock=await snapshot(),revision=await run('window.faCompetitionContext.revision');
-    for(const day of [31,32])await run(`window.faWorldClockSnapshot={source:{kind:'dev',reference:'A06-12'},current:{season:3,day:${day}}};dispatchEvent(new CustomEvent('fa:world-clock-snapshot',{detail:window.faWorldClockSnapshot}))`);
+    for(const day of [31,32])await run(`window.fcWorldClockSnapshot={source:{kind:'dev',reference:'A06-12'},current:{season:3,day:${day}}};dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:window.fcWorldClockSnapshot}))`);
     assert.deepEqual(await snapshot(),beforeClock,'world time cannot change historical season data');
     assert.deepEqual(await records(),approved,'world time cannot rewrite canonical History');
     assert.equal(await run('location.href'),historicalUrl);assert.equal(await run('window.faCompetitionContext.revision'),revision);

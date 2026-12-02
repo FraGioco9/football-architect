@@ -8,7 +8,7 @@ test("FE-04 preserves native labels, keyboard bypass and visible focus tokens",(
  assert.doesNotMatch(theme,/target\.closest\('label'\)/);
  assert.match(site,/mainContent\.focus\(\)/);
  assert.match(site,/skip\.dataset\.i18n = "skipMain"/);
- assert.match(css,/\.fa-skip-link:focus-visible\{transform:none;outline:2px solid var\(--focus\)/);
+ assert.match(css,/\.fc-skip-link:focus-visible\{transform:none;outline:2px solid var\(--focus\)/);
  assert.match(css,/html body \.app-search-trigger\.app-search-escape-return:focus-visible\{outline:2px solid var\(--focus\)/);
  for(const name of ["Skip to main content","Zum Hauptinhalt springen","Saltar al contenido principal","Aller au contenu principal","Vai al contenuto principale"])assert.ok(site.includes('skipMain:"'+name+'"'),name);
 });

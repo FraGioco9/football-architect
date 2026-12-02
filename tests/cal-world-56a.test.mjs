@@ -41,7 +41,7 @@ test('W56-08 both routes import the shared DEV clock',()=>{
  assert.match(client,/createDevWorldClock/);assert.match(client,/devWorldClock\.setDay\(n\)/);
 });
 test('W56-09 single event publication per actual change',()=>{
- const {clock,events}=make();clock.setDay(36);assert.deepEqual(events.map(e=>e.name),['fc:world-clock-snapshot','fa:dev-progress-change','fa:dev-world-day-change']);
+ const {clock,events}=make();clock.setDay(36);assert.deepEqual(events.map(e=>e.name),['fc:world-clock-snapshot','fc:dev-progress-change','fc:dev-world-day-change']);
  clock.setDay(36);assert.equal(events.length,3);assert.equal(events[1].detail.matchdays,21);
 });
 test('W56-10 failure rolls back and emits no change',()=>{

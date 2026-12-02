@@ -652,7 +652,7 @@ test('committed portrait WebPs are structurally valid but not automatically publ
 
 test('#623 plain filled Players silhouette has no internal strokes or portrait frame border',()=>{
  const source=read('players/index.html'),renderer=read('tools/render-player-detail.mjs'),css=read('assets/player-detail.css');
- const from=source.indexOf('<a class="fa-shell-link" href="/players"');
+ const from=source.indexOf('<a class="fc-shell-link" href="/players"');
  assert.ok(from>=0,'Players sidebar icon missing');
  const icon=source.slice(from,source.indexOf('</svg>',from)+6);
  const d=icon.split('fill-rule="evenodd" d="')[1]?.split('"/>')[0];
@@ -814,7 +814,7 @@ test('#634 mobile header grid reserves portrait and prevents nationality wrappin
  assert.match(mobile,/\.app-player-detail-nationality-skeleton\{width:30px\}/);
  assert.match(mobile,/\.app-player-detail-back\{grid-column:2;grid-row:3;margin-left:0/);
  const appCss=read('assets/app.css');
- assert.match(appCss,/@media\(max-width:390px\)\{\s*\.fa-career-shell\{grid-template-columns:52px minmax\(0,1fr\)/);
+ assert.match(appCss,/@media\(max-width:390px\)\{\s*\.fc-career-shell\{grid-template-columns:52px minmax\(0,1fr\)/);
  assert.match(appCss,/--app-page-pad-inline:16px/);
  assert.match(css,/@media\(max-width:390px\)\{\s*\.app-player-detail-heading\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(css,/\.app-player-detail-identity\{grid-column:1;grid-row:2;align-items:center;text-align:center;width:100%\}/);

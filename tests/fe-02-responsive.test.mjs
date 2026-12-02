@@ -63,9 +63,9 @@ test("SAF-02/04 both competition and club fades initialize during parsing",()=>{
 test("Calendar first paint resolves the stored DEV season, including the selected Week",()=>{
  for(const path of ["tools/render-world-calendar.mjs","calendar/index.html"]){
   const html=read(path);
-  assert.match(html,/window\.faDebugEnabled === true\s*&&\s*\(window\.faDevPreviewMode === true/);
+  assert.match(html,/window\.fcDebugEnabled === true\s*&&\s*\(window\.fcDevPreviewMode === true/);
   assert.match(html,/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
-  assert.doesNotMatch(html,/const limit=window\.faDevCalendarClockSnapshot\?\.source\?\.kind==='dev'/);
+  assert.doesNotMatch(html,/const limit=window\.fcDevCalendarClockSnapshot\?\.source\?\.kind==='dev'/);
  }
  assert.match(read("assets/calendar-simplified.js"),/selectedSeason=Number\(document\.documentElement\.dataset\.calendarSeason\)\|\|null/);
 });

@@ -14,7 +14,7 @@ function scenario({dev=false,preview=false,snapshot=false,season='3',mobile=fals
  const listeners={};
  const link={dataset:{},setAttribute(name,value){this[name]=value},addEventListener(name,callback){listeners[name]=callback}};
  const links={calendar:link};
- const root={dataset:{...(dev?{faDevAppOrigin:'http://localhost:2000'}:{}),}};
+ const root={dataset:{...(dev?{fcDevAppOrigin:'http://localhost:2000'}:{}),}};
  const document={documentElement:root,querySelectorAll:()=>[]};
  const window={fcDevPreviewMode:preview,matchMedia:()=>({matches:mobile}),fcDevCalendarClockSnapshot:snapshot?{source:{kind:'dev'}}:undefined};
  const sessionStorage={getItem:key=>key==='football-conductor:standings-dev-season'?season:null};
@@ -60,7 +60,7 @@ test('CAL-SEASON-LINK-01 preview server sets DEV marker before page scripts',()=
 test('Calendar season 0 keeps season 1 selectable without an inactive-season message',()=>{
  const calendar=readFileSync(new URL('../assets/calendar-simplified.js',import.meta.url),'utf8');
  const start=calendar.indexOf(' const readDebugSeason=');
- const end=calendar.indexOf(" window.addEventListener('fa:dev-progress-change',updateSeason,{signal});",start);
+ const end=calendar.indexOf(" window.addEventListener('fc:dev-progress-change',updateSeason,{signal});",start);
  assert.ok(start>=0&&end>start,'extract only the canonical season-picker helpers');
  const snippet=calendar.slice(start,end);
  for(const requested of ['0','1','3']){

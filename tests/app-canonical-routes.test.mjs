@@ -76,8 +76,8 @@ test('404: localized error is a real HTTP error, with one Dashboard link and no 
  const {isAllowlistedPublicPath,planPublicFiles}=await import('../tools/publication-guard.mjs');
  assert.ok(isAllowlistedPublicPath('404.html'));
  assert.ok(planPublicFiles().includes('404.html'));
- assert.match(page,/<aside class="fa-shell-sidebar"/);
- assert.match(page,/<header class="fa-shell-topbar"/);
+ assert.match(page,/<aside class="fc-shell-sidebar"/);
+ assert.match(page,/<header class="fc-shell-topbar"/);
  assert.deepEqual([...page.matchAll(/<main\b[\s\S]*?<\/main>/g)].flatMap(m=>[...m[0].matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(a=>a[1])),['/dashboard']);
  for(const lang of ['en','de','es','fr','it'])assert.ok(page.includes('data-fa404-locale="'+lang+'"'));
  assert.ok(page.includes('football-architect:language'));
@@ -99,8 +99,8 @@ test('404: localized error is a real HTTP error, with one Dashboard link and no 
    assert.match(result.headers['content-type'],/^text\/html;/,path);
    assert.match(result.body,/href="\/dashboard"/,path);
    assert.equal([...result.body.match(/<main\b[\s\S]*?<\/main>/)?.[0]?.matchAll(/<a\b[^>]*href="([^"]+)"/g)??[]].length,1);
-   assert.match(result.body,/<aside class="fa-shell-sidebar"/);
-   assert.match(result.body,/<header class="fa-shell-topbar"/);
+   assert.match(result.body,/<aside class="fc-shell-sidebar"/);
+   assert.match(result.body,/<header class="fc-shell-topbar"/);
    assert.equal(result.headers.location,undefined,'no automatic redirect');
   }
   const head=await get('/a-missing-page','HEAD');
@@ -133,7 +133,7 @@ test('404 and Dashboard use the same local DEV sidebar additions and link rewrit
   assert.equal(dashboard.status,200);assert.equal(missing.status,404);
   for(const response of [dashboard,missing]){
    assert.match(response.body,/data-me-dev-link/,'DEV section should be present');
-   assert.match(response.body,/data-fa-dev-app-origin|faDevAppOrigin/,'subdomain origin bootstrap');
+   assert.match(response.body,/data-fc-dev-app-origin|fcDevAppOrigin/,'subdomain origin bootstrap');
    assert.match(response.body,/href="http:\/\/app\.localhost:2000\/dashboard"/);
    assert.match(response.body,/href="http:\/\/localhost:2000\/guide"/);
   }
@@ -158,7 +158,7 @@ test('Matches sidebar uses the provided traced SVG before hydration',()=>{
  assert.match(expected,/M197,355 314,355/,'Source uses the new solid-panel football design');
  assert.doesNotMatch(expected,/M200,349 L311,349/,'Previous traced artwork must not remain');
  for(const page of pages){
-  const html=read(page),start='<a class="fa-shell-link" href="/matches" data-nav01-matches>',end='<span data-nav01="8">Matches</span>';
+  const html=read(page),start='<a class="fc-shell-link" href="/matches" data-nav01-matches>',end='<span data-nav01="8">Matches</span>';
   const a=html.indexOf(start),b=html.indexOf(end,a);
   assert.ok(a>=0&&b>a,'Missing Matches sidebar icon: '+page);
   const icon=html.slice(a+start.length,b);

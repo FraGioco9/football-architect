@@ -125,11 +125,11 @@ test('protected shell switches OFF to real API and ON to isolated Season 0 witho
  globalThis.sessionStorage={getItem:k=>values.get(k)??null};
  try{
   const state=api.createWorldState(),events={};let calls=0;
-  const window={faWorldState:state,faDevPreviewMode:true,faDebugEnabled:true,addEventListener:(n,fn)=>events[n]=fn,fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
+  const window={faWorldState:state,fcDevPreviewMode:true,fcDebugEnabled:true,addEventListener:(n,fn)=>events[n]=fn,fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
   api.mountWorldState({window,document:{documentElement:{dataset:{}}}});
   assert.deepEqual(state.get().current,{season:0,day:0});assert.equal(calls,0);
-  window.faDebugEnabled=false;await events['fa:source-change']();assert.equal(state.get().source,'authoritative');assert.deepEqual(state.get().current,{season:2,day:14});
-  window.faDebugEnabled=true;await events['fa:source-change']();assert.equal(state.get().source,'dev');assert.deepEqual(state.get().current,{season:0,day:0});
+  window.fcDebugEnabled=false;await events['fa:source-change']();assert.equal(state.get().source,'authoritative');assert.deepEqual(state.get().current,{season:2,day:14});
+  window.fcDebugEnabled=true;await events['fa:source-change']();assert.equal(state.get().source,'dev');assert.deepEqual(state.get().current,{season:0,day:0});
   assert.equal(values.get('football-conductor:standings-dev-season'),'0');
  }finally{if(previous===undefined)delete globalThis.sessionStorage;else globalThis.sessionStorage=previous}
 });
