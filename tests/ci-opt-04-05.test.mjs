@@ -890,3 +890,65 @@ test('ME-01 exact-head gate rejects unapproved or incomplete locomotion evidence
  steps.find(s=>s.name==='Locomotion core tests (integrated goal deferred #900)').conclusion='skipped';
  assert.equal((await check('full')).state,'PASS');
 });
+
+test('live gate recovers SHA-index omissions via bounded unfiltered repository listing, not inferred green',async()=>{
+ const {observe}=await import('../tools/ci-full-evidence.cjs');
+ const baseSha='b'.repeat(40),prNumber=914,headRef='feat/893-shared-carry-movement-intent';
+ const association=[{number:prNumber,base:{ref:'main',sha:baseSha},head:{ref:headRef,sha}}];
+ const wfs=[...Object.keys(requirements),'match-engine-01.yml'];
+ const exact=wfs.map((wf,i)=>run({id:i+10,path:'.github/workflows/'+wf,head_branch:headRef,
+  repository:{full_name:'owner/repo'},head_repository:{full_name:'owner/repo'},pull_requests:association}));
+ const site=exact[0];
+ const wrong=[
+  {...site,id:99,head_sha:'c'.repeat(40)},
+  {...site,id:98,event:'push'},
+  {...site,id:97,repository:{full_name:'foreign/repo'}},
+  {...site,id:96,head_repository:{full_name:'foreign/repo'}},
+  {...site,id:95,head_branch:'wrong'},
+  {...site,id:94,pull_requests:[{...association[0],number:999}]},
+  {...site,id:93,pull_requests:[{...association[0],base:{ref:'main',sha:'c'.repeat(40)}}]},
+  {...site,id:92,path:'.github/workflows/other.yml'},
+  {...site,id:91,run_attempt:0}
+ ];
+ const engineSteps=['Verify exact PR HEAD','Install pinned physics candidate','Focused core and route security tests',
+  'Existing routing/preview regressions','Browser viewport fit (Chrome, Advanced settings open and closed)',
+  'Five Action LABs clean-stack Chrome interaction','Measured local CPU / memory sample'];
+ const proof=Object.fromEntries(wfs.map((wf,i)=>[i+10,wf==='match-engine-01.yml'?
+  [{name:'match-engine',conclusion:'success',steps:engineSteps.map(name=>({name,conclusion:'success'}))}]:
+  withPlan(wf,wf==='admin-world-checks.yml'?currentAdminProof():jobs(wf))]));
+ let pages=[],records=[...wrong,...exact],indexed=[],jobIds=[],directOverride=null,fullWindow=false;
+ const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs',listWorkflowRunsForRepo:async opts=>{
+  assert.deepEqual(Object.keys(opts).sort(),['owner','page','per_page','repo']);pages.push(opts.page);
+  return {data:{workflow_runs:opts.page===1||fullWindow?Array.from({length:100},(_,i)=>({...wrong[0],id:1000+i})):records}};
+ },getWorkflowRun:async ({run_id})=>({data:directOverride?.id===run_id?directOverride:records.find(r=>r.id===run_id)??indexed.find(r=>r.id===run_id)})}},paginate:async(method,o)=>{if(method==='runs')return indexed.filter(r=>r.path==='.github/workflows/'+o.workflow_id);
+  jobIds.push(o.run_id);return proof[o.run_id]??proof[10];}};
+ const args={github,owner:'owner',repo:'repo',sha,baseSha,prNumber,headRef,files:[{filename:'match-engine/src/core.mjs'}]};
+ let rows=await observe(args);
+ assert.deepEqual(rows.map(r=>r.state),['PASS','PASS','PASS','PASS']);
+ assert.deepEqual(pages,[1,2]);assert.deepEqual(jobIds,[10,11,12,13]);
+ assert.ok(rows.every(r=>r.discovery==='recent-repository'));
+ // Newest exact failure/pending blocks older successful evidence.
+ records=[{...site,id:100,conclusion:'failure'},...records];
+ rows=await observe(args);assert.equal(rows[0].state,'FAIL');assert.equal(rows[0].run,100);
+ records[0]={...records[0],status:'in_progress',conclusion:null};
+ rows=await observe(args);assert.equal(rows[0].state,'PENDING');
+ records=[...wrong];rows=await observe(args);assert.ok(rows.every(r=>r.state==='MISSING'));
+ // Partial indexing must not hide a newer pending/failed run.
+ indexed=exact;records=[...exact,{...site,id:100,conclusion:'failure'}];pages=[];
+ rows=await observe(args);assert.equal(rows[0].state,'FAIL');assert.equal(rows[0].run,100);assert.deepEqual(pages,[1,2]);
+ records.at(-1).status='in_progress';records.at(-1).conclusion=null;
+ rows=await observe(args);assert.equal(rows[0].state,'PENDING');
+ records=exact;rows=await observe(args);assert.ok(rows.every(r=>r.state==='PASS'));assert.ok(rows.every(r=>r.discovery==='sha-index+recent-repository'));
+ directOverride={...site,run_attempt:2,status:'in_progress',conclusion:null};
+ rows=await observe(args);assert.equal(rows[0].state,'MISSING');assert.equal(rows[0].discovery,'direct-run-mismatch');directOverride=null;
+ records=[...exact,{...site,conclusion:'failure'}];rows=await observe(args);assert.equal(rows[0].state,'MISSING');
+ assert.equal(rows[0].discovery,'conflicting-run-listings');
+ records=exact;fullWindow=true;pages=[];rows=await observe(args);assert.ok(rows.every(r=>r.state==='MISSING'));
+ assert.deepEqual(pages,[1,2,3]);fullWindow=false;
+ // Missing required execution remains MISSING even with correct run metadata.
+ indexed=[];records=exact;proof[13][0].steps.at(-1).conclusion='skipped';
+ rows=await observe(args);assert.equal(rows[3].state,'MISSING');
+});
+test('all-undiscovered evidence has a separate bounded deadline, never PASS',async()=>{
+ await assert.rejects(verify({...fake({missing:true}),maxWaitMs:100,discoveryWaitMs:2}),/BLOCKED: no exact workflow runs discovered/);
+});
