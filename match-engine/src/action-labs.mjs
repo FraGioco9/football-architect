@@ -200,9 +200,7 @@ export function carryPaceLabIntent(side,tick){
   heading:{x:side==='home'?1:-1,y:0},stop:false});
 }
 export const CARRY_MOVEMENT_LABS=Object.freeze([
- Object.freeze({id:'brake',title:'Brake',durationTicks:540}),
- Object.freeze({id:'turn',title:'Turn',durationTicks:420}),
- Object.freeze({id:'change-pace',title:'Change pace',durationTicks:900})
+ Object.freeze({id:'brake',title:'Brake',durationTicks:540})
 ]);
 export function carryTurnLabIntent(side,tick){
  if(!['home','away'].includes(side)||!Number.isSafeInteger(tick)||tick<0)
@@ -213,9 +211,7 @@ export function carryTurnLabIntent(side,tick){
 }
 export function carryMovementLabIntent(id,side,tick){
  if(id==='brake')return carryBrakeLabIntent(side,tick);
- if(id==='turn')return carryTurnLabIntent(side,tick);
- if(id==='change-pace')return carryPaceLabIntent(side,tick);
- throw new TypeError('Known Carry movement LAB required');
+  throw new TypeError('Known Carry movement LAB required');
 }
 // Current request, canonical accepted movement and independently measured
 // physical results are different evidence. A missed acquisition is visible
@@ -307,7 +303,7 @@ export function createControlledActionLab(RAPIER,id,{
     (carryRunwayStart&&id!=='carry-solo'))
   throw new TypeError('Long-running pre-kickoff runway only for Solo Carry');
  if(typeof bodyRelativeCarryStance!=='boolean'||bodyRelativeCarryStance&&
-    (!(id==='carry-solo'&&carryRunwayStart||id==='dribble-1v1'&&collectiveApproaches&&bodyGuardEnabled&&!directedDribble)||soloCarryLockedPhase!==null||
+    (!(id==='carry-solo'&&carryRunwayStart)||soloCarryLockedPhase!==null||
      nativeFixedCarryResearch||intentDrivenSoloCarry||historicalEvidenceBaseline||historicalCarryPhysics))
   throw new TypeError('Body-relative stance is restricted to current Carry movement exercises');
  if(![0,0.06,0.1].includes(soloSprintActiveFootReleaseM)||
@@ -384,7 +380,7 @@ export function createControlledActionLab(RAPIER,id,{
   throw new TypeError('Sprint cadence and lateral-tracking research require guarded solo Carry');
  const smallSided=spec.mode==='situation'?
   smallSidedSetup(id,shotSide,INITIAL_PLAYERS,{
-   variantIndex,carryRunwayStart,rotatedCarryDuel:bodyRelativeCarryStance&&id==='dribble-1v1',tapInStart:shotProfile==='tap-in',firstTimeShot,shoulderStart:duelTackleProfile==='shoulder',interceptionStart:duelTackleProfile==='interception',blockStart:duelTackleProfile==='block'
+   variantIndex,carryRunwayStart,tapInStart:shotProfile==='tap-in',firstTimeShot,shoulderStart:duelTackleProfile==='shoulder',interceptionStart:duelTackleProfile==='interception',blockStart:duelTackleProfile==='block'
   }):null;
  const refereeMode=spec.mode==='referee';
  if(typeof historicalEvidenceBaseline!=='boolean'||(historicalEvidenceBaseline&&smallSided))
@@ -552,7 +548,6 @@ export function createControlledActionLab(RAPIER,id,{
    ...(variantIndex>0?{researchSmallSidedVariantIndex:variantIndex}:{}),
    ...(carryRunwayStart?{researchCarryRunwayStart:true}:{}),
    ...(nativeSoleBrakeTrial?{researchNativeSoleBrakeTrial:true}:{}),
-   ...(bodyRelativeCarryStance&&id==='dribble-1v1'?{researchRotatedCarryDuel:true}:{}),
    ...(nativeFixedCarryResearch?{researchNativeFixedCarry:true}:{}),
    ...(id==='carry-solo'&&(historicalCarryPhysics||intentDrivenSoloCarry)?{researchHistoricalCarryMotion:true}:{}),
    ...(soloSprintPursuitLeadM!==0?{
@@ -1316,10 +1311,10 @@ export function createControlledActionLab(RAPIER,id,{
  function step(carryMovementIntent=null){
   if(disposed)throw new Error('Action LAB disposed');
   const requestedCarry=validateCarryMovementIntent(carryMovementIntent);
-  if(requestedCarry&&(!(id==='carry-solo'||id==='dribble-1v1'&&collectiveApproaches&&bodyGuardEnabled&&!directedDribble)||
+  if(requestedCarry&&(id!=='carry-solo'||
      intentDrivenSoloCarry||nativeFixedCarryResearch||
      historicalCarryPhysics||historicalEvidenceBaseline||soloCarryLockedPhase!==null))
-   throw new TypeError('Explicit Carry movement requires current unlocked solo or collective duel LAB');
+   throw new TypeError('Explicit Carry movement requires current unlocked solo LAB');
   const prior=engine.snapshot();
   let frame=mover.step(prior.ball.position,
    spec.mode==='control'?firstPhysicalPassAction:null,

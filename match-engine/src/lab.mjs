@@ -772,19 +772,9 @@ function renderActiveMetrics(f){
   entries=[['Player speed',speed(o?.playerSpeedMps??(actor?Math.hypot(actor.vx,actor.vy):null))],
    ['Ball speed',speed(o?.ballSpeedMps??Math.hypot(f.ball.velocity.x,f.ball.velocity.y))],
    ['Ball gap / peak',pair(o?.gapM,m?.peakGapM,' m')]];
-  if(activeScene.carryMovementLab==='brake'){
-   entries.push(['Peak braking',n(m?.peakDecelerationMps2,' m/s²')],
-    ['Longest joint rest',n(m?m.longestJointRestTicks*FIXED_DT:null,' s')],
-    ['Effective touches',count(m?.effectiveTouches)]);
-  }else if(activeScene.carryMovementLab==='turn'){
-   entries.push(['Player / ball path',pair(m?.playerPathM,m?.ballPathM,' m')],
-    ['Body turn',n(m?m.totalBodyTurnRad*180/Math.PI:null,'°')],
-    ['Effective touches',count(m?.effectiveTouches)]);
-  }else{
-   entries.push(['Player / ball peak',pair(m?m.peakPlayerMps*3.6:null,m?m.peakBallMps*3.6:null,' km/h')],
-    ['Peak accel. / brake',pair(m?.peakAccelerationMps2,m?.peakDecelerationMps2,' m/s²')],
-    ['Mean touch gap',n(m?.meanTouchGapS,' s')]);
-  }
+  entries.push(['Peak braking',n(m?.peakDecelerationMps2,' m/s²')],
+   ['Longest joint rest',n(m?m.longestJointRestTicks*FIXED_DT:null,' s')],
+   ['Effective touches',count(m?.effectiveTouches)]);
  }else if(activeScene.id==='carry-solo'){
   // Presentation depends on the exercise, not the physical execution mode.
   const actor=f.observedMovementPlayers?.find(p=>p.id===f.shotSide+'-10');

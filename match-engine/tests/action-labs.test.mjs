@@ -1831,14 +1831,11 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
 });
 
 test('#893 visible Carry movement catalog selects the same shared tick requests',()=>{
- assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks]),[['brake',540],['turn',420],['change-pace',900]]);
+ assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks]),[['brake',540]]);
  for(const side of ['home','away']){
-  const dir=side==='home'?1:-1;
-  for(const [tick,heading] of [[0,{x:dir,y:0}],[119,{x:dir,y:0}],[120,{x:0,y:dir}],[299,{x:0,y:dir}],[300,{x:-dir,y:0}]]){
-   assert.deepEqual(carryMovementLabIntent('turn',side,tick),{phase:'control',heading,stop:false});
-  }
   assert.deepEqual(carryMovementLabIntent('brake',side,180),carryBrakeLabIntent(side,180));
-  assert.deepEqual(carryMovementLabIntent('change-pace',side,360),carryPaceLabIntent(side,360));
+  assert.throws(()=>carryMovementLabIntent('turn',side,0),TypeError);
+  assert.throws(()=>carryMovementLabIntent('change-pace',side,0),TypeError);
  }
  assert.throws(()=>carryMovementLabIntent('invalid','home',0));
 });
@@ -1864,7 +1861,7 @@ test('#893 cumulative observation counts real consecutive ticks and never invent
  assert.throws(()=>accumulateExplicitCarryMovement(third,{...base,tick:4,actorId:'away-10'}));
 });
 
-test('#893 certifies pre-turn rotation and audits all three mirrored Carry movement trajectories',{timeout:120000},async()=>{
+test('#893 certifies mirrored Brake recovery trajectory and real paired evidence',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  function capture(shotSide,exercise){
   const id=shotSide+'-10';
@@ -1897,7 +1894,7 @@ test('#893 certifies pre-turn rotation and audits all three mirrored Carry movem
  }
  for(const exercise of CARRY_MOVEMENT_LABS){
  const home=capture('home',exercise),away=capture('away',exercise);
- if(exercise.id==='turn')assert.deepEqual(capture('home',exercise),home,'same-side reset must reproduce the evidence exactly');
+ assert.deepEqual(capture('home',exercise),home,'same-side reset must reproduce the evidence exactly');
  assert.equal(home.length,exercise.durationTicks+1);assert.equal(away.length,home.length);
  const delta=(a,b,reflectY)=>Math.hypot(a.x+b.x,a.y+reflectY*b.y,(a.z??0)-(b.z??0));
  const facing=(a,b,reflectY)=>Math.hypot(Math.cos(a)+Math.cos(b),Math.sin(a)+reflectY*Math.sin(b));
@@ -1959,143 +1956,15 @@ test('#893 certifies pre-turn rotation and audits all three mirrored Carry movem
  }
 });
 
-test('#893 existing native 1v1 observes all movement requests without overriding the opponent',{timeout:120000},async()=>{
+test('#893 explicit movement and rotated diagnostic remain outside the existing 1v1 LAB',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  for(const shotSide of ['home','away']){
-  const actorId=shotSide+'-10',opponentId=(shotSide==='home'?'away':'home')+'-2';
-  for(const exercise of CARRY_MOVEMENT_LABS){
-   const lab=createCurrentActionLab(R,'dribble-1v1',{shotSide,variantIndex:0,
-    ...resolveInlineActionLabOptions('dribble-1v1')});
-   try{
-    let prior=lab.snapshot(),accepted=0,underPressure=0,blockedByPressure=0,defenderStarts=0,explicitImpulses=0,ordinaryImpulses=0;
-    let minOpponentGap=Infinity,peakActorGap=0;
-    const reasons={},states={},acceptedTicks=[],explicitTicks=[];
-    assert.equal(prior.physicalShoeColliderCount,4,'two independent shoes per actual participant');
-    assert.deepEqual([...prior.smallSidedParticipants].sort(),[actorId,opponentId].sort());
-    for(let i=0;i<exercise.durationTicks;i++){
-     const requested=carryMovementLabIntent(exercise.id,shotSide,i);
-     const f=lab.step(requested),o=f.carryMovementObservation;
-     const defender=prior.observedMovementPlayers.find(p=>p.id===opponentId);
-     const pressure=Math.hypot(defender.x-prior.ball.position.x,defender.y-prior.ball.position.y);
-     const d=f.smallSidedMovementDecisions.find(d=>d.id===actorId);
-     const dd=f.smallSidedMovementDecisions.find(d=>d.id===opponentId);
-     assert.equal(f.physicsTick,i+1);assert.equal(o.tick,f.physicsTick);
-     assert.equal(o.actorId,actorId);assert.deepEqual(o.requested,requested);
-     assert.equal(o.officialPossession,false);
-     assert.ok(dd&&dd.originalCanonicalMover===true,'defender retains canonical independent movement');
-     assert.equal(dd.carryIntent,undefined,'never transfer attacker request on turnover');
-     assert.ok(f.smallSidedNativeBodyGuard,'real native body feedback retained');
-     assert.ok([o.gapM,o.playerSpeedMps,o.ballSpeedMps,pressure].every(Number.isFinite));
-     minOpponentGap=Math.min(minOpponentGap,pressure);peakActorGap=Math.max(peakActorGap,o.gapM);
-     underPressure+=Number(pressure<=6);blockedByPressure+=Number(pressure<=6&&!o.accepted);
-     defenderStarts+=Number((f.nativePairedFootEvidence?.[opponentId]?.started?.length??0)>0);
-     if(o.accepted){
-      assert.ok(pressure>6,'existing open carry gate still owns explicit request acceptance');
-      assert.deepEqual(d.carryIntent,requested);assert.equal(d.carryPhase,requested.phase);
-      accepted++;acceptedTicks.push(i+1);
-     }else reasons[d?.kind??'no-decision']=(reasons[d?.kind??'no-decision']??0)+1;
-     states[dd.kind]=(states[dd.kind]??0)+1;
-     const action=f.action?.tick===f.physicsTick?f.action:null;
-     if(action?.action==='carry'&&action.decisionContext?.nativeCarryTouch?.carryIntent){
-      assert.equal(action.playerId,actorId);assert.ok(o.accepted);
-      assert.equal(action.actualPhysicsImpulseApplied,true);
-      assert.equal(action.nativeShoeContactVerified,true);
-      assert.equal(f.nativePairedFootEvidence?.[actorId]?.exclusivePhysicalStart,true);
-      explicitImpulses++;explicitTicks.push(i+1);
-     }else if(o.appliedCarryAction)ordinaryImpulses++;
-     prior=f;
-    }
-    assert.ok(underPressure>0&&blockedByPressure>0,'observe actual contested geometry without claiming explicit success');
-    console.log('ME-893 OPPOSED OBSERVATION '+JSON.stringify({shotSide,exercise:exercise.id,
-     requested:exercise.durationTicks,accepted,underPressure,blockedByPressure,defenderStarts,
-     explicitImpulses,ordinaryImpulses,minOpponentGap,peakActorGap,reasons,states,acceptedTicks,explicitTicks}));
-   }finally{lab.dispose();}
-  }
-  const rejected=createCurrentActionLab(R,'dribble-1v1',{shotSide,bodyGuardEnabled:true,directedDribble:true,collectiveApproaches:false});
+  const opts={shotSide,...resolveInlineActionLabOptions('dribble-1v1')};
+  assert.throws(()=>createCurrentActionLab(R,'dribble-1v1',{...opts,bodyRelativeCarryStance:true}),TypeError);
+  const lab=createCurrentActionLab(R,'dribble-1v1',opts);
   try{
-   assert.throws(()=>rejected.step(carryTurnLabIntent(shotSide,0)),TypeError);
-   assert.equal(rejected.snapshot().physicsTick,0);
-  }finally{rejected.dispose();}
- }
-});
-
-test('#893 isolates the first opposed asymmetry against the unchanged native duel',{timeout:120000},async()=>{
- const R=await initializeRapier(rapier);
- const capture=(shotSide,explicit,rotated=false)=>{
-  const lab=createCurrentActionLab(R,'dribble-1v1',{shotSide,variantIndex:0,bodyRelativeCarryStance:rotated,
-   ...resolveInlineActionLabOptions('dribble-1v1')});
-  const actorId=shotSide+'-10',opponentId=(shotSide==='home'?'away':'home')+'-2';
-  const role=id=>id===actorId?'attacker':id===opponentId?'defender':id??null;
-  const read=f=>{
-   const player=id=>{
-    const p=f.observedMovementPlayers.find(p=>p.id===id);
-    const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
-    const e=f.nativePairedFootEvidence?.[id];
-    return {x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad,
-     kind:d?.kind??null,target:d?.target??null,recoveryApproach:d?.carryRecoveryApproach===true,blockedBy:role(d?.blockedBy),started:[...(e?.started??[])].sort(),active:[...(e?.active??[])].sort()};
-   };
-   const a=f.action?.tick===f.physicsTick?f.action:null;
-   return {tick:f.physicsTick,attacker:player(actorId),defender:player(opponentId),
-    position:f.ball.position,velocity:f.ball.velocity,
-    control:{kind:f.collectiveControl?.kind??null,owner:role(f.collectiveControl?.playerId)},
-    action:a?{kind:a.action,actor:role(a.playerId),applied:a.actualPhysicsImpulseApplied===true}:null,
-    accepted:f.carryMovementObservation?.accepted===true};
-  };
-  try{
-   const frames=[read(lab.snapshot())];
-   for(let i=0;i<240;i++)frames.push(read(lab.step(explicit?carryMovementLabIntent('brake',shotSide,i):null)));
-   return frames;
+   assert.throws(()=>lab.step(carryBrakeLabIntent(shotSide,0)),TypeError);
+   assert.equal(lab.snapshot().physicsTick,0);
   }finally{lab.dispose();}
- };
- const home=capture('home',false),away=capture('away',false);
- const requestedHome=capture('home',true),requestedAway=capture('away',true);
- // A requested Brake can produce a legitimate movement-only recovery
- // while the readout still rejects Carry acquisition. Compare the exact
- // no-effect prefix only; report recovery separately from accepted Carry.
- const prefix=[];
- for(const [side,ordinary,requested] of [['home',home,requestedHome],['away',away,requestedAway]]){
-  assert.equal(ordinary.length,requested.length);
-  const firstEffect=requested.findIndex(f=>f.accepted||f.attacker.recoveryApproach);
-  const count=firstEffect<0?requested.length:firstEffect;
-  prefix.push({side,identicalTicks:count-1,firstEffect:firstEffect<0?null:{tick:requested[firstEffect].tick,accepted:requested[firstEffect].accepted,recoveryApproach:requested[firstEffect].attacker.recoveryApproach}});
-  for(let i=0;i<count;i++)assert.deepEqual(requested[i],ordinary[i],'request without accepted Carry or recovery motion must not alter native duel');
  }
- const audit=(h,a,reflectY)=>{
-  const first={},maxDelta={};
-  const remember=(key,value,i)=>{
-   maxDelta[key]=Math.max(maxDelta[key]??0,value);
-   if(value>.001&&first[key]===undefined)first[key]={tick:i,delta:value,home:h[i],away:a[i]};
-  };
-  const delta=(p,q)=>Math.hypot(p.x+q.x,p.y+reflectY*q.y,(p.z??0)-(q.z??0));
-  const footMap=x=>reflectY===1?x:x==='left'?'right':x==='right'?'left':x;
-  for(let i=0;i<h.length;i++){
-   const p=h[i],q=a[i];assert.equal(p.tick,q.tick);
-   for(const name of ['attacker','defender']){
-    const x=p[name],y=q[name];
-    remember(name+'Position',delta(x,y),i);
-    remember(name+'Velocity',delta({x:x.vx,y:x.vy},{x:y.vx,y:y.vy}),i);
-    remember(name+'Facing',Math.hypot(Math.cos(x.facingRad)+Math.cos(y.facingRad),Math.sin(x.facingRad)+reflectY*Math.sin(y.facingRad)),i);
-    remember(name+'Decision',Number(x.kind!==y.kind),i);
-    remember(name+'BlockedBy',Number(x.blockedBy!==y.blockedBy),i);
-    remember(name+'TargetPresence',Number(!!x.target!==!!y.target),i);
-    if(x.target&&y.target)remember(name+'Target',delta(x.target,y.target),i);
-    for(const k of ['started','active'])
-     remember(name+k,Number(JSON.stringify(x[k])!==JSON.stringify(y[k].map(footMap).sort())),i);
-   }
-   remember('ballPosition',delta(p.position,q.position),i);
-   remember('ballVelocity',delta(p.velocity,q.velocity),i);
-   remember('control',Number(JSON.stringify(p.control)!==JSON.stringify(q.control)),i);
-   remember('action',Number(JSON.stringify(p.action)!==JSON.stringify(q.action)),i);
-  }
-  return {maxDelta,first:Object.fromEntries(Object.entries(first).map(([k,v])=>[k,{tick:v.tick,delta:v.delta}])),
-   firstPhysical:Object.entries(first).filter(([k])=>/Position|Velocity|Facing|Target$/.test(k)).sort((a,b)=>a[1].tick-b[1].tick)[0]??null,
-   firstAction:first.action??null};
- };
- console.log('ME-893 OPPOSED BASELINE '+JSON.stringify({prefix,initial:{home:home[0],away:away[0]},rotation:audit(home,away,1),reflection:audit(home,away,-1)}));
- const rotatedHome=capture('home',false,true),rotatedAway=capture('away',false,true);
- for(const actor of ['attacker','defender']){
-  assert.ok(Math.hypot(rotatedHome[0][actor].x+rotatedAway[0][actor].x,rotatedHome[0][actor].y+rotatedAway[0][actor].y)<1e-8,'same anatomical starting geometry');
- }
- console.log('ME-893 OPPOSED ROTATED '+JSON.stringify(audit(rotatedHome,rotatedAway,1)));
- assert.ok(home.some(f=>f.action)&&away.some(f=>f.action),'diagnose a real duel, not an idle fixture');
 });

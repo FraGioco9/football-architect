@@ -492,7 +492,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
  const carryShoeCenterZ=historicalCarryMaterial?isolatedGroundDribbleBallCentreZ+0.018:null;
  if(pairedCarryReadoutId!==null&&(!nativeCarryStride||activePlayerIds?.length!==1||activePlayerIds[0]!==pairedCarryReadoutId||soloCarry||historicalCarryMaterial))throw new TypeError('Paired carry readout requires one current native actor');
  if(typeof bodyRelativeCarryStance!=='boolean'||bodyRelativeCarryStance&&
-    (!nativeCarryStride||!(pairedCarryReadoutId!==null||activePlayerIds?.length===2)||!currentCarryCycle||historicalCarryMaterial))
+    (!nativeCarryStride||pairedCarryReadoutId===null||!currentCarryCycle||historicalCarryMaterial))
   throw new TypeError('Body-relative Carry stance requires current paired Carry');
  const carryReadoutId=soloCarry?dribbleAttackerId:pairedCarryReadoutId;
  const carryResearch=carryReadoutId!==null;

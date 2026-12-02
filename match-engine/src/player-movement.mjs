@@ -1727,7 +1727,7 @@ export function createPlayerMovement(options={}){
      k!=='researchB06bNativeShotSide'&&
      k!=='researchSmallSidedSituation'&&k!=='researchSmallSidedSide'&&
      k!=='researchSmallSidedVariantIndex'&&k!=='researchCollectiveApproaches'&&k!=='researchShoulderStart'&&k!=='researchInterceptionStart'&&k!=='researchBlockStart'&&k!=='researchTapInStart'&&k!=='researchFirstTimeShot'&&
-     k!=='researchNativeFundamentals'&&k!=='researchCarryRunwayStart'&&k!=='researchRotatedCarryDuel'&&
+     k!=='researchNativeFundamentals'&&k!=='researchCarryRunwayStart'&&
      k!=='researchNativeFixedCarry'&&k!=='researchHistoricalCarryMotion'&&
      k!=='researchNativeSoleBrakeTrial'&&
      k!=='researchSoloSprintPursuitLeadM'&&
@@ -1895,7 +1895,6 @@ export function createPlayerMovement(options={}){
         (options.researchSoloCarryPlayerAttributes===undefined?0:1)+
         (options.researchNativeFundamentals===undefined?0:1)+
         (options.researchCarryRunwayStart===true?1:0)+
-         (options.researchRotatedCarryDuel===true?1:0)+
         (options.researchNativeFixedCarry===true?1:0)+
         (options.researchHistoricalCarryMotion===true?1:0)+
         (options.researchNativeSoleBrakeTrial===true?1:0)+
@@ -1920,7 +1919,6 @@ export function createPlayerMovement(options={}){
     (options.researchTapInStart!==undefined&&(options.researchTapInStart!==true||options.researchSmallSidedSituation!=='shot-solo'))||
     (options.researchSmallSidedVariantIndex!==undefined&&
      options.researchSmallSidedSituation===undefined)||
-    (options.researchRotatedCarryDuel!==undefined&&(options.researchRotatedCarryDuel!==true||options.researchSmallSidedSituation!=='dribble-1v1'||options.researchCollectiveApproaches!==true||options.researchSmallSidedBodyFeedback!==true))||
     (options.researchCarryRunwayStart!==undefined&&
      (options.researchCarryRunwayStart!==true||
       options.researchSmallSidedSituation!=='carry-solo'))||
@@ -1981,7 +1979,7 @@ export function createPlayerMovement(options={}){
   smallSidedSetup(options.researchSmallSidedSituation,
    options.researchSmallSidedSide,INITIAL_PLAYERS,
    {variantIndex:options.researchSmallSidedVariantIndex??0,
-    carryRunwayStart:options.researchCarryRunwayStart===true,rotatedCarryDuel:options.researchRotatedCarryDuel===true,tapInStart:options.researchTapInStart===true,firstTimeShot:options.researchFirstTimeShot===true,shoulderStart:options.researchShoulderStart===true,interceptionStart:options.researchInterceptionStart===true,blockStart:options.researchBlockStart===true});
+    carryRunwayStart:options.researchCarryRunwayStart===true,tapInStart:options.researchTapInStart===true,firstTimeShot:options.researchFirstTimeShot===true,shoulderStart:options.researchShoulderStart===true,interceptionStart:options.researchInterceptionStart===true,blockStart:options.researchBlockStart===true});
  if(smallSided?.fullField&&options.researchCollectiveApproaches!==true)throw new TypeError('Full field requires native open play movement');
  if(options.researchNativeFundamentals!==undefined&&(!smallSided||!Array.isArray(options.researchNativeFundamentals)))throw new TypeError('Native movement mask requires bounded participants');
  const boundNativeFundamentals=options.researchNativeFundamentals===undefined?null:createNativeFundamentalMask(options.researchNativeFundamentals);
@@ -2311,11 +2309,10 @@ export function createPlayerMovement(options={}){
  function step(ballPosition={x:0,y:0},priorRealPass=null,
   priorRealTap=null,realBallVelocity=null,priorKeeperRebound=null,keeperCloseDown=false,directedDribble=false,duelTransition=null,interceptionState=null,blockState=null,collectiveControl=null,restartPlacement=null,attackPolarity=1,priorNativeAction=null,carryMovementIntent=null,priorSoleBrakeObservation=null){
   const requestedCarry=validateCarryMovementIntent(carryMovementIntent);
-  if(requestedCarry&&(!(smallSided?.id==='carry-solo'||
-     smallSided?.id==='dribble-1v1'&&options.researchCollectiveApproaches===true&&!directedDribble)||
+  if(requestedCarry&&(smallSided?.id!=='carry-solo'||
      options.researchHistoricalCarryMotion===true||
      options.researchNativeFixedCarry===true||options.researchSoloCarryLockedPhase!==undefined))
-   throw new TypeError('Explicit Carry movement requires current unlocked solo or collective duel');
+   throw new TypeError('Explicit Carry movement requires current unlocked solo');
   // Exercise input addresses only its original attacker; never transfer
   // a requested movement to the defender if control changes hands.
   const explicitCarryActorId=requestedCarry?smallSided.side+'-10':null;
@@ -3181,10 +3178,6 @@ export function createPlayerMovement(options={}){
   // decision, so native feedback and observation validate the same bounds.
   const goalMouthLimits=new Map();
   const ordinaryRunningIntensities=new Map();
-  // Preserve the established sequential guard outside the rotational
-  // diagnostic. In the paired trial both candidates must be evaluated
-  // against the same pre-commit geometry, never team-array precedence.
-  const pairedCandidates=[];
   for(let i=0;i<players.length;i++){
    const p=players[i],target=targets[i];
     if(runningActor&&p.id!==runningActor)continue;
@@ -3274,24 +3267,7 @@ export function createPlayerMovement(options={}){
     p.facingRad=facing.facingRad;
    }else p.facingRad=wantedFacing;
    };
-   if(options.researchRotatedCarryDuel===true&&smallActive.has(p.id))
-    pairedCandidates.push({player:p,candidate,findBlocker,commitMovement});
-   else commitMovement(findBlocker());
-  }
-  if(pairedCandidates.length){
-   if(pairedCandidates.length!==2)throw new Error('Paired collision requires two physical candidates');
-   const [a,b]=pairedCandidates;
-   // Both current positions remain unchanged while checking the same
-   // canonical separation envelope. Also check the simultaneous final
-   // pair: a mutually conflicting step is rejected for both, rather
-   // than granting one side the space by iteration order. No new force,
-   // displacement, possession or successful defensive action is awarded.
-   let ab=a.findBlocker(),bb=b.findBlocker();
-   const ap=ab?a.player:a.candidate,bp=bb?b.player:b.candidate;
-   if((ap.x-bp.x)**2+(ap.y-bp.y)**2<PLAYER_MIN_SEPARATION_M**2-1e-9){
-    ab??=b.player;bb??=a.player;
-   }
-   a.commitMovement(ab);b.commitMovement(bb);
+   commitMovement(findBlocker());
   }
   if(lastNativeShoeFrame!==null)
    lastNativeShoeFrame=players.map(p=>
