@@ -8,12 +8,109 @@ import {PNG} from "pngjs";
 const base=process.env.PR_BASE_SHA;
 assert.match(base||"",/^[0-9a-f]{40}$/);
 const files=["assets/landing.css","assets/app.css","assets/account.css","assets/clubs-directory.css","assets/club-page.css","assets/competition-awards.css","assets/admin-settings.css"];
+// Exact reviewed identifier-only migration. Compare historical CSS against current
+// markup by translating only these retired names; never normalize CSS values,
+// declaration order, geometry, focus, screenshots or unlisted selectors.
+const retiredCssNames=new Set([
+ "--fa-bracket-crest-size",
+ "--fa-bracket-score-inset",
+ "--fa-bracket-score-width",
+ "--fa-control-height-compact",
+ "--fa-control-height-filter",
+ "--fa-control-height-regular",
+ "--fa-crest-shield-fill",
+ "--fa-crest-shield-shape",
+ "--fa-crest-skeleton-fill",
+ "--fa-dropdown-shadow",
+ "--fa-field-error-color",
+ "--fa-field-focus-border",
+ "--fa-field-hover-bg",
+ "--fa-field-hover-border",
+ "--fa-field-transition",
+ "--fa-flag-height",
+ "--fa-flag-width",
+ "--fa-radius-control",
+ "--fa-radius-panel",
+ "--fa-record-heading",
+ "--fa-shell-accent",
+ "--fa-shell-border",
+ "--fa-space-3",
+ "--fa-space-4",
+ "--fa-stats-row-height",
+ "--fa-stats-skeleton-club-name",
+ "--fa-stats-skeleton-player-name",
+ "--fa-stats-skeleton-value-width",
+ "--fa-tab-width-regular",
+ "--fa-table-fade-left",
+ "--fa-table-fade-right",
+ "--fa-text-body",
+ "--fa-text-control",
+ "--fa-text-panel-heading",
+ "data-fa-debug-pending",
+ "data-fa-dev-season-transition",
+ "data-fa-dev-seasons",
+ "data-fa-dev-standings-pending",
+ "fa-career-shell",
+ "fa-dev-stats-card",
+ "fa-dev-stats-closing",
+ "fa-dev-stats-club-link",
+ "fa-dev-stats-dialog",
+ "fa-dev-stats-dialog-close",
+ "fa-dev-stats-dialog-header",
+ "fa-dev-stats-empty",
+ "fa-dev-stats-expand",
+ "fa-dev-stats-expand-placeholder",
+ "fa-dev-stats-grid",
+ "fa-dev-stats-leader-card",
+ "fa-dev-stats-leader-grid",
+ "fa-dev-stats-nav",
+ "fa-dev-stats-player-empty",
+ "fa-dev-stats-player-label",
+ "fa-dev-stats-player-portrait",
+ "fa-dev-stats-rank",
+ "fa-dev-stats-section",
+ "fa-dev-stats-team-card",
+ "fa-dev-stats-team-name",
+ "fa-dev-stats-top",
+ "fa-icon",
+ "fa-shell-club",
+ "fa-shell-content-scroll",
+ "fa-shell-date-full",
+ "fa-shell-date-short",
+ "fa-shell-link",
+ "fa-shell-nav",
+ "fa-shell-nav-group",
+ "fa-shell-nav-group-items",
+ "fa-shell-nav-group-title",
+ "fa-shell-nav-secondary",
+ "fa-shell-primary",
+ "fa-shell-search",
+ "fa-shell-sidebar",
+ "fa-shell-sidebar-head",
+ "fa-shell-time",
+ "fa-shell-topbar",
+ "fa-shell-workspace",
+ "fa-skip-link",
+ "fa-stats-backdrop-in",
+ "fa-stats-backdrop-out",
+ "fa-stats-dialog-in",
+ "fa-stats-dialog-out"
+]);
+function alignBrandSelectors(older,newer){
+ const identifier=/(?:--|data-)?(?:fa|fc)-[A-Za-z0-9_-]+/g;
+ const current=new Set(newer.match(identifier)||[]);
+ return older.replace(identifier,name=>{
+  const canonical=name.replace('fa-','fc-');
+  return retiredCssNames.has(name)&&!current.has(name)&&current.has(canonical)?canonical:name;
+ });
+}
 const changes=new Map();
 const insetIntro={app:false,club:false};
 for(const file of files){
  let older=execFileSync("git",["show",base+":"+file],{encoding:"utf8",maxBuffer:3e6});
  const newer=readFileSync(file,"utf8");
  const changed=older!==newer;
+ older=alignBrandSelectors(older,newer);
  // Normalize only the approved #532 sitewide 25x20 -> 20x16 flag change.
  // The rest of the PR-base CSS, geometry and focus comparisons remain strict.
  if(file==="assets/app.css"){

@@ -15,7 +15,7 @@ export async function verifyFe04AccessibilityBrowser(browser){
    const response=await page.goto("http://app.localhost:2000/competitions/it-1/standings",{waitUntil:"domcontentloaded",timeout:30000});assert.equal(response?.status(),200);
    await page.waitForFunction(()=>window.faCompetitionContext?.definition?.id==='IT-1'&&
     !!window.faCompetitionRoute?.get&&document.getElementById("app-competition-season")?.disabled===false);
-   const skip=page.locator("#fa-skip-link");await skip.waitFor({state:"attached"});
+   const skip=page.locator("#fc-skip-link");await skip.waitFor({state:"attached"});
    assert.equal(await skip.textContent(),skips[profile.lang]);
    await skip.focus();await page.keyboard.press("Enter");
    assert.equal(await page.evaluate(()=>document.activeElement?.id),"main-content","Skip link focuses main");
