@@ -1704,6 +1704,21 @@ test('#893 body preparation speed is inside both measured landing constraints',a
  assert.throws(()=>nativeSoleBrakePreparationSpeed({...base,maxSpeedMps:0}),TypeError);
 });
 
+test('#893 sole approach closes inside the reachable corridor before committing',async()=>{
+ const {nativeSoleBrakeApproach}=await import('../src/native-sole-brake-policy.mjs');
+ const base={gapM:.45,bodySpeedMps:3.1,ballSpeedMps:2.8,brakingMps2:4.5,
+  descentTimeS:.07,halfLengthM:.105,maxSpeedMps:4.7,aligned:true,previouslyCommitted:false};
+ const closing=nativeSoleBrakeApproach(base);
+ assert.equal(closing.committed,false);
+ assert.ok(closing.targetMps>base.ballSpeedMps&&closing.targetMps<=base.maxSpeedMps);
+ const interior=nativeSoleBrakeApproach({...base,gapM:.35});
+ assert.equal(interior.committed,true);
+ assert.ok(interior.targetMps<=interior.safeUpperMps);
+ assert.equal(nativeSoleBrakeApproach({...base,gapM:.35,aligned:false}).committed,false);
+ assert.equal(nativeSoleBrakeApproach({...base,gapM:.60,previouslyCommitted:true}).committed,false);
+ assert.ok(nativeSoleBrakeApproach({...base,gapM:.29,aligned:false}).targetMps<base.ballSpeedMps);
+});
+
 test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){
@@ -1789,11 +1804,13 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   assert.ok(result.maxReach<=.38+1e-4,'the actual selected sole must remain in the certified reach envelope');
   assert.ok(result.jointStopWitnessTick>180&&result.jointStopWitnessTick<=360,'genuine joint rest under vertical contact within original arrest deadline');
   assert.ok(result.firstReleasedRestTick>result.jointStopWitnessTick&&result.firstReleasedRestTick-result.jointStopWitnessTick<=90+1,'bounded grounded release and sustained rest');
-  // Preserve the new certified 108/132/171-tick direct stop and
-  // require further progress. Design goals 42/72/96 remain distinct.
-  assert.ok(result.timing.contactTicks!==null&&result.timing.contactTicks<108,'sole contact must improve on 1.80s');
-  assert.ok(result.timing.exactRestTicks!==null&&result.timing.exactRestTicks<132,'exact joint arrest must improve on 2.20s');
-  assert.ok(result.timing.groundedTicks!==null&&result.timing.groundedTicks<171,'grounded release must improve on 2.85s');
+  // Do not exchange the planned .30m clearance for small time gains.
+  assert.ok(result.minGap>=.30-1e-5,'measured body-ball clearance must respect the planning margin');
+  // Require improvement against the latest 104/129/166-tick trace.
+  // Design goals 42/72/96 remain distinct.
+  assert.ok(result.timing.contactTicks!==null&&result.timing.contactTicks<104,'sole contact must improve on 1.73s');
+  assert.ok(result.timing.exactRestTicks!==null&&result.timing.exactRestTicks<129,'exact joint arrest must improve on 2.15s');
+  assert.ok(result.timing.groundedTicks!==null&&result.timing.groundedTicks<166,'grounded release must improve on 2.77s');
  }
 });
 
