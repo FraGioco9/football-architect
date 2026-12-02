@@ -6,7 +6,7 @@
   const messages = {
     en: {
       language:"Language",skipMain:"Skip to main content",brandHome:"Football Conductor home",guideNavigation:"Page navigation",guideSections:"Guide sections",summary:"Explore an alternative football world.",
-      enter:"Explore app preview",guide:"Guide",universe:"Football world",
+      enter:"Explore the app",guide:"Guide",universe:"Football world",
       countries:"Countries",divisions:"Divisions",clubs:"Documented clubs",
       footer:"Work in progress",
       guideTitle:"Guide",
@@ -20,7 +20,7 @@
     },
     de: {
       language:"Sprache",skipMain:"Zum Hauptinhalt springen",brandHome:"Football Conductor – Startseite",guideNavigation:"Seitennavigation",guideSections:"Leitfadenabschnitte",summary:"Entdecke eine alternative Fußballwelt.",
-      enter:"App-Vorschau öffnen",guide:"Leitfaden",universe:"Fußballwelt",
+      enter:"App entdecken",guide:"Leitfaden",universe:"Fußballwelt",
       countries:"Länder",divisions:"Ligen",clubs:"Dokumentierte Vereine",
       footer:"In Entwicklung",
       guideTitle:"Leitfaden",
@@ -34,7 +34,7 @@
     },
     es: {
       language:"Idioma",skipMain:"Saltar al contenido principal",brandHome:"Inicio de Football Conductor",guideNavigation:"Navegación de la página",guideSections:"Secciones de la guía",summary:"Explora un universo futbolístico alternativo.",
-      enter:"Explorar vista previa de la app",guide:"Guía",universe:"Mundo del fútbol",
+      enter:"Explorar la aplicación",guide:"Guía",universe:"Mundo del fútbol",
       countries:"Países",divisions:"Divisiones",clubs:"Clubes documentados",
       footer:"En desarrollo",
       guideTitle:"Guía",
@@ -48,7 +48,7 @@
     },
     fr: {
       language:"Langue",skipMain:"Aller au contenu principal",brandHome:"Accueil de Football Conductor",guideNavigation:"Navigation de la page",guideSections:"Sections du guide",summary:"Explorez un univers footballistique alternatif.",
-      enter:"Explorer l’aperçu de l’app",guide:"Guide",universe:"Univers du football",
+      enter:"Explorer l’application",guide:"Guide",universe:"Univers du football",
       countries:"Pays",divisions:"Divisions",clubs:"Clubs répertoriés",
       footer:"En développement",
       guideTitle:"Guide",
@@ -62,7 +62,7 @@
     },
     it: {
       language:"Lingua",skipMain:"Vai al contenuto principale",brandHome:"Home di Football Conductor",guideNavigation:"Navigazione della pagina",guideSections:"Sezioni della guida",summary:"Esplora un universo calcistico alternativo.",
-      enter:"Esplora l’anteprima dell’app",guide:"Guida",universe:"Mondo calcistico",
+      enter:"Esplora l’app",guide:"Guida",universe:"Mondo calcistico",
       countries:"Paesi",divisions:"Divisioni",clubs:"Club documentati",
       footer:"In sviluppo",
       guideTitle:"Guida",
