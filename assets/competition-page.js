@@ -1381,7 +1381,7 @@
     if(!standings)throw Error("Missing standings");
     standings.outerHTML=withMobileShell(standings.outerHTML);
     document.getElementById("division-detail-name").textContent=division.name;
-    window.faThemeRebind?.(); // Rebind unrelated branding/theme controls.
+    window.fcThemeRebind?.(); // Rebind unrelated branding/theme controls.
     const flag = document.getElementById("app-competition-flag");
     // The server-generated inline SVG is already correct at first paint.
     // Validate the route identity instead of replacing the flag DOM.
@@ -1475,7 +1475,7 @@
         }[script];
         const dispose=mount?.();if(typeof dispose==="function")cleanup(dispose);
       }
-    if(definition.category==="international")window.faInternationalCupsPaint?.();
+    if(definition.category==="international")window.fcInternationalCupsPaint?.();
     const disposeRewards=window.fcMountCompetitionRewards?.();if(typeof disposeRewards==="function")cleanup(disposeRewards);
     on(window,'fa:competition-context-change',()=>window.faAppRenderLanguage?.());
     refreshSeasonPresentation();

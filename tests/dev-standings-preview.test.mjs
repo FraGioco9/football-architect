@@ -463,7 +463,7 @@ test("UX-01A integration: approved division logos and theme rebind survive mobil
   const css = read("assets/app.css").toString();
   const manifest = JSON.parse(read("competitions/_shared/manifest.json").toString());
   assert.ok(runtime.includes("withMobileShell(standings.outerHTML)"));
-  assert.ok(runtime.includes("window.faThemeRebind?.()"));
+  assert.ok(runtime.includes("window.fcThemeRebind?.()"));
   assert.ok(!runtime.includes("visualAsset"));
   assert.ok(!runtime.includes("badge.replaceChildren"));
   assert.ok(!runtime.includes("document.body.innerHTML ="));

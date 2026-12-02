@@ -548,7 +548,7 @@
    if(!isActive()||window.fcDebugEnabled!==true||!window.fcDevPreviewMode&&window.faWorldState?.get?.().source==='authoritative')return;
    const incoming=event.detail;
    if(incoming?.schemaVersion===1){
-    const selectors=window.faProviderSelectors;
+    const selectors=window.fcProviderSelectors;
     if(!selectors)return;
     const chosen=incoming.scope==='history'
      ?selectors.selectHistoryData(incoming,incoming.competitionId,incoming.selectedSeason)

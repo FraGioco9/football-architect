@@ -15,8 +15,8 @@ const definitions={
  'competition-fixtures.js':{ready:w=>w.fcMountCompetitionFixtures,load:()=>import('./competition-fixtures.js')},
  'competition-stats.js':{ready:w=>w.fcCompetitionStats,load:()=>import('./competition-stats.js')},
  'competition-awards.js':{ready:w=>w.fcMountCompetitionAwards,load:()=>import('./competition-awards.js')},
- 'international-cups.js':{ready:w=>w.faInternationalCupsPaint,load:()=>import('./international-cups.js')},
- 'provider-selectors-bootstrap.mjs':{ready:w=>w.faProviderSelectors,load:()=>import('./provider-selectors-bootstrap.mjs')},
+ 'international-cups.js':{ready:w=>w.fcInternationalCupsPaint,load:()=>import('./international-cups.js')},
+ 'provider-selectors-bootstrap.mjs':{ready:w=>w.fcProviderSelectors,load:()=>import('./provider-selectors-bootstrap.mjs')},
  'rewards-ui.mjs':{ready:w=>w.fcMountCompetitionRewards,load:()=>import('./rewards-ui.mjs')}
 };
 const shared=new Set(['landing.js','app.js','app-search.js']);

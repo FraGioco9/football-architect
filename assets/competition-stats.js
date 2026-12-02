@@ -95,7 +95,7 @@
  }
  function normalize(context){
   const current=context?.seasonData;
-  const selectors=typeof window!=='undefined'?window.faProviderSelectors:null;
+  const selectors=typeof window!=='undefined'?window.fcProviderSelectors:null;
   const authoritative=current?.provenance?.kind==='authoritative';
   const data=selectors&&current?selectors.selectSeasonData({
    schemaVersion:1,providerId:authoritative?'authoritative-world':'dev-fictional',competitionId:context.currentDefinition?.id||context.definition?.id,

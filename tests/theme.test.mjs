@@ -83,8 +83,8 @@ test("saved Light applies before document-ready, persists, and follows other tab
   assert.equal(s.attrs["data-theme"],"light");
   assert.equal(s.storage.get("football-conductor:theme"),"dark");
   assert.equal(s.buttons[1].attrs["aria-pressed"],"true");
-  assert.equal(typeof s.window.faThemeRebind,"function");
-  assert.doesNotThrow(()=>s.window.faThemeRebind());
+  assert.equal(typeof s.window.fcThemeRebind,"function");
+  assert.doesNotThrow(()=>s.window.fcThemeRebind());
 });
 
 test("all published static pages bootstrap theme ahead of their first stylesheet",()=>{
@@ -116,10 +116,10 @@ test("Settings theme control is accessible and localized in all five languages",
 });
 
 test("late competition hydration explicitly rebinds stored-theme brand and controls",()=>{
-  assert.ok(read("assets/competition-page.js").includes("window.faThemeRebind?.()"));
+  assert.ok(read("assets/competition-page.js").includes("window.fcThemeRebind?.()"));
   const state=boot("light");
   state.events.DOMContentLoaded();
-  state.window.faThemeRebind();
+  state.window.fcThemeRebind();
   assert.equal(state.img.src,"../../assets/brand/symbol-light.svg");
   assert.equal(state.buttons[1].attrs["aria-pressed"],"true");
 });

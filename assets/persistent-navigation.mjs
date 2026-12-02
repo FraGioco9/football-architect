@@ -480,16 +480,16 @@ async function installBrowserPilot(win,doc){
   }
   async function prepareCompetitions(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
-    if(!win.faInternationalCupsPaint)await import('./international-cups.js');
+    if(!win.fcInternationalCupsPaint)await import('./international-cups.js');
     competitionRewards=await import('./rewards-ui.mjs');
-    if(typeof competitionRewards.format!=='function'||typeof win.faInternationalCupsPaint!=='function')
+    if(typeof competitionRewards.format!=='function'||typeof win.fcInternationalCupsPaint!=='function')
       throw Error('Unavailable competitions directory adapter');
   }
   function mountCompetitions(root){
     if(!root||!competitionRewards)return null;
     // Both existing formatters operate on current document nodes, not captured
     // page elements, and own only document-lifetime localization observers.
-    win.faInternationalCupsPaint();
+    win.fcInternationalCupsPaint();
     competitionRewards.format();
     return ()=>{};
   }

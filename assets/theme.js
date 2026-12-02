@@ -85,7 +85,7 @@
       });
   }
   // The competition renderer inserts its shared body after DOMContentLoaded.
-  window.faThemeRebind = ready;
+  window.fcThemeRebind = ready;
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready, {once:true});
   else ready();
   window.addEventListener("storage", event => {
