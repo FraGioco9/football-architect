@@ -7,8 +7,9 @@ import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_M
 // Research LAB only. No Rapier bodies, ball contact, official world or club data.
 import {advanceFreePlayerKinematics,advancePlayerOrientation,advanceGoalkeeperBallOrientation} from './individual-kinematics.mjs';
 import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity,referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_PHYSICS} from './running-capacity.mjs';
-import {validateCarryMovementIntent,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
+import {validateCarryMovementIntent,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
 import {nativeCarryActionWitnessTick} from './native-carry-contact-events.mjs';
+import {proposeNativeSoleBrakeEntry} from './native-sole-brake-policy.mjs';
 import {validateSoloCarryAttributes}
  from './solo-carry-attribute-calibration.mjs';
 import {projectNativeShoeBodyStep,projectNativeShoeBodyFacing}
@@ -2297,7 +2298,7 @@ export function createPlayerMovement(options={}){
  }
  let directedContactRelease=null,directedStallTicks=0,directedBlockedTicks=0,directedLastBall=null,directedBallAnchor=null,directedAnchorTick=0;
  function step(ballPosition={x:0,y:0},priorRealPass=null,
-  priorRealTap=null,realBallVelocity=null,priorKeeperRebound=null,keeperCloseDown=false,directedDribble=false,duelTransition=null,interceptionState=null,blockState=null,collectiveControl=null,restartPlacement=null,attackPolarity=1,priorNativeAction=null,carryMovementIntent=null){
+  priorRealTap=null,realBallVelocity=null,priorKeeperRebound=null,keeperCloseDown=false,directedDribble=false,duelTransition=null,interceptionState=null,blockState=null,collectiveControl=null,restartPlacement=null,attackPolarity=1,priorNativeAction=null,carryMovementIntent=null,priorSoleBrakeObservation=null){
   const requestedCarry=validateCarryMovementIntent(carryMovementIntent);
   if(requestedCarry&&(!(smallSided?.id==='carry-solo'||
      smallSided?.id==='dribble-1v1'&&options.researchCollectiveApproaches===true&&!directedDribble)||
@@ -2307,6 +2308,12 @@ export function createPlayerMovement(options={}){
   // Exercise input addresses only its original attacker; never transfer
   // a requested movement to the defender if control changes hands.
   const explicitCarryActorId=requestedCarry?smallSided.side+'-10':null;
+  // A proposal from the completed physical step, not a contact or motion
+  // command. Ordinary carry and the existing recovery keep their authority.
+  const soleBrakeEntry=priorSoleBrakeObservation!==null&&requestedCarry?.stop?
+   proposeNativeSoleBrakeEntry({sample:priorSoleBrakeObservation,tick,
+    player:players.find(p=>p.id===explicitCarryActorId),intent:requestedCarry,
+    ballPosition,ballVelocity:realBallVelocity,configuration:nativeReferenceCarryKinematics(requestedCarry.phase)}):null;
   validateAttackPolarity(attackPolarity);
   if(attackPolarity!==1&&(!smallSided?.fullField||options.researchCollectiveApproaches!==true||
      (!restartPlacement&&!nativePeriodSwitched)))
@@ -3379,6 +3386,7 @@ export function createPlayerMovement(options={}){
      ...(openCarryMotion[p.id]?.cycle?{carryCycle:openCarryMotion[p.id].cycle}:{}),
      ...(openCarryMotion[p.id]?.carryIntent?{carryIntent:openCarryMotion[p.id].carryIntent}:{}),
      ...(explicitLooseRecovery[p.id]?{carryRecoveryApproach:true}:{}),
+     ...(p.id===explicitCarryActorId&&soleBrakeEntry!==null?{soleBrakeEntry}:{}),
      ...(goalMouthLimits.has(p.id)?{goalMouthBodyLimitM:goalMouthLimits.get(p.id)}:{}),
      ...(ordinaryRunningIntensities.has(p.id)?{runningIntensity:ordinaryRunningIntensities.get(p.id)}:{}),
      target:Object.freeze({x:target.x,y:target.y}),

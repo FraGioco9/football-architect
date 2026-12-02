@@ -1441,6 +1441,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
   try{
    let previous=lab.snapshot(),beforeStop=null,final=null;
    let runAccepted=0,stopAccepted=0,brakeImpulses=0,solverTouches=0,escapeTicks=0,recoveryTicks=0;
+   let soleEntrySamples=0;
    let peakRunPlayerMps=0,peakRunBallMps=0,peakStopGapM=0,peakPlayerDecelerationMps2=0;
    let jointRestTicks=0,longestJointRestTicks=0,runnerOnlyRestTicks=0;
    let firstJointRestTick=null,firstBrakeImpulseTick=null,firstRecoveryTick=null,stopPlayerPathM=0,stopBallPathM=0,peakLateralDisplacementM=0,peakShoeBodyGapM=0;
@@ -1461,6 +1462,19 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
     assert.equal(o.playerSpeedMps,Math.hypot(p.vx,p.vy));
     assert.equal(o.ballSpeedMps,Math.hypot(frame.ball.velocity.x,frame.ball.velocity.y));
     assert.equal(o.gapM,Math.hypot(p.x-frame.ball.position.x,p.y-frame.ball.position.y));
+    const entry=frame.smallSidedMovementDecisions?.find(d=>d.id===id)?.soleBrakeEntry;
+    if(entry){
+     soleEntrySamples++;assert.equal(i,CARRY_BRAKE_REQUEST_TICK);assert.equal(entry.tick,previous.physicsTick);
+     assert.equal(entry.dispatched,false);
+     if(entry.proposalAvailable){
+      const trace=previous.nativePairedFootEvidence[id].locomotionTrace;
+      assert.deepEqual(entry.shoePosition,trace.after[entry.selectedFoot]);
+      assert.equal(entry.actorId,id);
+      assert.ok(Math.abs(entry.ballSpeedMps-(previous.ball.velocity.x*intent.heading.x+previous.ball.velocity.y*intent.heading.y))<1e-9);
+      assert.ok(Number.isFinite(entry.shoe.shoeSpeedMps)&&Number.isFinite(entry.body.distanceM));
+     }else assert.ok(typeof entry.reason==='string'&&entry.reason.length>0);
+     console.log('ME-893 LIVE SOLE ENTRY '+JSON.stringify({shotSide,entry}));
+    }
     if(!intent.stop){
      runAccepted+=Number(o.accepted);
      peakRunPlayerMps=Math.max(peakRunPlayerMps,o.playerSpeedMps);
@@ -1572,6 +1586,7 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
    // Regression envelope from the real HOME/AWAY successful replay.
    // A stationary runner alone is insufficient; require the independent
    // physical braking action and a sustained joint rest within reach.
+   assert.equal(soleEntrySamples,1,'exactly one real prior-step sole entry sample');
    assert.ok(brakeImpulses>0,'at least one verified physical braking impulse');
    assert.ok(final.playerSpeedMps<=.12&&final.ballSpeedMps<=.12);
    assert.ok(final.gapM<=.85,'stationary ball remains physically reachable');

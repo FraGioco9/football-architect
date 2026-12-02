@@ -1566,6 +1566,20 @@ export function createEngine(RAPIER, input = {}, {
     }:{}),
     ...(shoeBridge?{
       footContactSnapshot:()=>shoeBridge.snapshot(),
+      nativeSoleBrakeObservation:(actorId)=>{
+       if(disposed)throw new Error('Engine has been disposed');
+       const shoe=shoeBridge.nativeSoleBrakeObservation(actorId);
+       if(!shoe||!smallBodyGuard)return null;
+       const physical=smallBodyGuard.snapshot(),foot=shoeBridge.snapshot();
+       if(shoe.tick!==tick||physical.tick!==tick||foot.tick!==tick)return null;
+       const bodyConflict=physical.lowerLegBallContacts.length>0||
+        (physical.headBallContacts?.length??0)>0||(physical.aerialControlContacts?.length??0)>0;
+       const otherContact=foot.active.some(id=>id!==actorId)||
+        keeperDives.some(k=>k.snapshot().contact===true||k.snapshot().catchState?.active===true);
+       // Original post-solver grass loss and real actions remain part of
+       // the current ball sample. No additional loss model or impulse.
+       return Object.freeze({...shoe,ball:snapshot().ball,bodyConflict,otherContact});
+      },
       footContactTimelineSnapshot:()=>shoeBridge.timeline(),
       footContactSolverSnapshot:()=>shoeBridge.solver(),
       ...(carryContactObserver?{nativeCarryContactEventsSnapshot:()=>carryContactObserver.snapshot()}:{})

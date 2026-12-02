@@ -78,3 +78,53 @@ export function proposeNativeSoleBrakeBody({stage,shoeForwardM,shoeSpeedMps,body
  const requestedSpeedMps=Math.max(0,Math.min(maxSpeedMps,shoeSpeedMps+4*delta,stopSpeedLimit,bodyPolicyLimit));
  return Object.freeze({requestedSpeedMps,distanceM:requestedSpeedMps**2/(2*brakingMps2)});
 }
+
+ // First runtime boundary: derive the initial shared proposal from the
+ // actual paired gait. This is intentionally NOT an anatomical reach
+ // certificate or permission to dispatch to either native collider.
+export function proposeNativeSoleBrakeEntry({sample,tick,player,intent,ballPosition,ballVelocity,configuration}={}){
+ const reject=reason=>Object.freeze({tick,reason,proposalAvailable:false,dispatched:false});
+ if(!player||intent?.stop!==true||sample?.actorId!==player.id||sample.tick!==tick||
+    !Number.isSafeInteger(tick)||tick<1||sample.readOnly!==true||
+    !ballPosition||!ballVelocity||!sample.ball?.position||!sample.ball?.velocity||
+    !['x','y','z'].every(k=>Number.isFinite(ballPosition[k])&&Number.isFinite(ballVelocity[k])&&
+     ballPosition[k]===sample.ball.position[k]&&ballVelocity[k]===sample.ball.velocity[k]))
+  return reject('missing-or-stale-native-sample');
+ const u=intent.heading;
+ if(!u||!finite(u.x,u.y,player.x,player.y,player.vx,player.vy,player.facingRad,
+    sample.ballRadiusM,sample.shoeHalfHeightM,sample.shoeHalfLengthM,sample.shoeRoundingM,
+    configuration?.brakingMps2,configuration?.maxSpeedMps)||
+    configuration.brakingMps2<=0||configuration.maxSpeedMps<=0||
+    Math.abs(Math.hypot(u.x,u.y)-1)>1e-6)return reject('invalid-frame');
+ if(sample.bodyConflict!==false||sample.otherContact!==false)return reject('competing-contact');
+ const feet=['left','right'].map(name=>({name,...sample.feet?.[name]}));
+ if(feet.some(f=>!f.position||!f.velocity||!finite(f.position.x,f.position.y,f.position.z,
+   f.velocity.x,f.velocity.y,f.velocity.z)||typeof f.active!=='boolean'||!Number.isSafeInteger(f.solverContacts)))
+  return reject('missing-paired-shoes');
+ if(feet.some(f=>f.active||f.solverContacts>0))return reject('shoe-contact-already-active');
+ const forward=p=>p.x*u.x+p.y*u.y;
+ const lateral=p=>-p.x*u.y+p.y*u.x;
+ const ballSpeed=forward(ballVelocity),bodySpeed=forward({x:player.vx,y:player.vy});
+ const gap=forward(ballPosition)-forward(player);
+ if(ballSpeed<=.12||bodySpeed<=0||gap<=0||Math.cos(player.facingRad)*u.x+Math.sin(player.facingRad)*u.y<=0||
+    ballPosition.z>sample.ballRadiusM+.02)return reject('not-forward-ground-roll');
+ const targetForward=forward(ballPosition)+.06,targetLateral=lateral(ballPosition);
+ const selected=feet.map(f=>({...f,cost:Math.hypot(forward(f.position)-targetForward,lateral(f.position)-targetLateral)}))
+  .sort((a,b)=>a.cost-b.cost)[0];
+ const tangentHeightM=2*sample.ballRadiusM+sample.shoeHalfHeightM+sample.shoeRoundingM;
+ const input={stage:'lift',shoeForwardM:forward(selected.position),shoeZ:selected.position.z,
+  shoeSpeedMps:forward(selected.velocity),ballForwardM:forward(ballPosition),ballSpeedMps:ballSpeed,
+  bodyForwardM:forward(player),bodySpeedMps:bodySpeed,active:false,vertical:false,restTicks:0,
+  tangentHeightM,groundHeightM:.09,withdrawalClearanceM:sample.ballRadiusM+sample.shoeHalfLengthM+sample.shoeRoundingM,
+  brakingMps2:configuration.brakingMps2,dt:1/60};
+ const shoe=proposeNativeSoleBrakeShoe(input);
+ const body=proposeNativeSoleBrakeBody({stage:shoe.stage,shoeForwardM:input.shoeForwardM,
+  shoeSpeedMps:shoe.shoeSpeedMps,bodyForwardM:input.bodyForwardM,bodyForwardSpeedMps:bodySpeed,
+  ballForwardM:input.ballForwardM,ballSpeedMps:ballSpeed,plannedEndpoint:shoe.plannedEndpoint,
+  brakingMps2:configuration.brakingMps2,maxSpeedMps:configuration.maxSpeedMps});
+ return Object.freeze({tick,actorId:player.id,proposalAvailable:true,dispatched:false,
+  selectedFoot:selected.name,shoePosition:Object.freeze({...selected.position}),shoeVelocity:Object.freeze({...selected.velocity}),
+  bodyForwardM:input.bodyForwardM,bodySpeedMps:bodySpeed,ballForwardM:input.ballForwardM,ballSpeedMps:ballSpeed,
+  shoeForwardM:input.shoeForwardM,shoeSpeedMps:input.shoeSpeedMps,
+  lateralErrorM:targetLateral-lateral(selected.position),tangentHeightM,shoe,body});
+}

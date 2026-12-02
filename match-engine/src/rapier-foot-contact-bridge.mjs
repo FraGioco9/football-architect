@@ -1171,12 +1171,39 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   solver=observedSolver;
   return Object.freeze({collision:current,timeline:observedTimeline,solver});
  }
+ // Read only the actual completed paired native step. Never infer a
+ // per-shoe manifold from an actor-level START or a requested target.
+ function nativeSoleBrakeObservation(id){
+  live();
+  const pair=nativePairs.get(id),i=initialPlayers.findIndex(p=>p.id===id);
+  if(!currentCarryCycle||historicalCarryMaterial||tick<1||!pair||!pairedPreviousPoses?.[id])return null;
+  const evidence=current.nativePairedFeet?.[id];
+  const profile=id===carryReadoutId?soloShoeProfile:baseShoeProfile;
+  const feet=Object.fromEntries(['left','right'].map(foot=>{
+   const rigid=foot==='left'?bodies[i]:pair.body;
+   const collider=foot==='left'?colliders[i]:pair.collider;
+   const position=vector(rigid.translation()),before=pairedPreviousPoses[id][foot];
+   const velocity=vector({x:(position.x-before.x)*60,y:(position.y-before.y)*60,z:(position.z-before.z)*60});
+   let solverContacts=0,verticalSolverContacts=0;
+   world.contactPair(ballCollider,collider,m=>{
+    const count=m.numSolverContacts();
+    solverContacts+=count;
+    if(Math.abs(m.normal().z)>=Math.SQRT1_2&&position.z>ballCollider.translation().z)verticalSolverContacts+=count;
+   });
+   return [foot,Object.freeze({position,velocity,started:evidence?.started.includes(foot)??false,
+    active:pair.active.has(foot),ended:evidence?.ended.includes(foot)??false,solverContacts,verticalSolverContacts})];
+  }));
+  return Object.freeze({tick,actorId:id,feet:Object.freeze(feet),
+   exclusivePhysicalStart:evidence?.exclusivePhysicalStart??false,
+   shoeHalfHeightM:profile.halfHeightM,shoeHalfLengthM:profile.halfLengthM,shoeRoundingM:profile.roundingM,
+   ballRadiusM:ballCollider.radius(),readOnly:true});
+ }
  function dispose(){if(!disposed){
   disposed=true;
   if(ownsEventQueue)eventQueue.free();
  }}
  return Object.freeze({
-  eventQueue,prepare,observe,dispose,
+  eventQueue,prepare,observe,dispose,nativeSoleBrakeObservation,
   contactMaterialProfile:soloShoeProfile,
   physicalColliderIds:Object.freeze(initialPlayers.filter(p=>
    physicalIds===null||physicalIds.has(p.id)).map(p=>p.id)),
