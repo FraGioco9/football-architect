@@ -146,7 +146,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   }
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   const activePage=await evalJs("(()=>{const el=id=>document.getElementById(id),menu=el('preset-options');return {groups:[...menu.querySelectorAll('.me-scenario-group-label')].map(x=>x.textContent),choices:menu.querySelectorAll('[role=option]').length,selected:el('preset-value').textContent,visibleComboboxes:[...document.querySelectorAll('.me-toolbar [role=combobox]')].filter(x=>x.getClientRects().length>0).length,attributesHidden:el('me-inline-rating-control').hidden,diagnosticsClosed:!el('me-observation-details').open,legacyAbsent:!menu.querySelector('[data-value=drop]'),nestedMenus:el('me-observation-details').querySelectorAll('details,select,[role=combobox]').length,legacyTextHidden:el('me-inline-observation').hidden};})()");
-  assert.deepEqual(activePage,{groups:['Movement','Carry phases','Passing','Shooting','Goalkeeping','Dribbling & defending','Collective situations'],choices:44,selected:'Carry · Moderate',visibleComboboxes:3,attributesHidden:true,diagnosticsClosed:true,legacyAbsent:true,nestedMenus:0,legacyTextHidden:true});
+  assert.deepEqual(activePage,{groups:['Movement','Carry phases','Passing','Shooting','Goalkeeping','Dribbling & defending','Collective situations'],choices:45,selected:'Carry · Moderate',visibleComboboxes:3,attributesHidden:true,diagnosticsClosed:true,legacyAbsent:true,nestedMenus:0,legacyTextHidden:true});
   const movementUI=await evalJs(`(()=>{const el=id=>document.getElementById(id);
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
    select('movement:running-sprint');el('step').click();
@@ -160,6 +160,39 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   assert.equal(movementUI.first.summary,'Sprint');
   assert.deepEqual(movementUI.metrics,['Player speed','Peak speed','Acceleration','Braking','Distance','Turn']);
   assert.equal(movementUI.elevationHidden,true);assert.equal(movementUI.variantsHidden,true);assert.equal(movementUI.actions,0);
+  const carryMovementUI=await evalJs(`(()=>{const el=id=>document.getElementById(id);
+   const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
+   const sample=()=>({tick:el('tick').textContent,values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),summary:el('me-inline-summary').textContent});
+   const result=[];
+   for(const id of ['brake']){
+    select('action:carry-solo:'+id);el('step').click();const first=sample();el('reset').click();el('step').click();
+    result.push({id,label:el('preset-value').textContent,first,replay:sample(),metrics:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),attributesHidden:el('me-inline-rating-control').hidden});
+   }
+   select('action:carry-solo:moderate');return result;})()`);
+  assert.equal(carryMovementUI.length,1);
+  assert.equal(await evalJs("!document.querySelector('#preset-options [data-value=\"action:carry-solo:turn\"]')&&!document.querySelector('#preset-options [data-value=\"action:carry-solo:change-pace\"]')"),true);
+  for(const sample of carryMovementUI){
+   assert.deepEqual(sample.first,sample.replay);assert.match(sample.first.tick,/Tick 1\b/);
+   assert.equal(sample.attributesHidden,true);
+   assert.deepEqual(sample.metrics,['Player speed','Ball speed','Ball gap / peak','Peak braking','Longest joint rest','Effective touches']);
+   assert.equal(sample.label,'Carry · Brake');
+  }
+  const visibleBrake=await evalJs(`(()=>{const el=id=>document.getElementById(id);
+   const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
+   select('action:carry-solo:brake');
+   const states=new Set();for(let i=0;i<405;i++){el('step').click();states.add(el('me-inline-summary').textContent);}
+   const result={tick:el('tick').textContent,summary:el('me-inline-summary').textContent,states:[...states],values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),actions:[...el('me-performed-rows').rows].map(r=>({tick:+r.dataset.tick,kind:r.dataset.action,label:r.cells[2].textContent}))};
+   select('action:carry-solo:moderate');return result;})()`);
+  assert.match(visibleBrake.tick,/Tick 405\b/);
+  assert.equal(visibleBrake.summary,'Brake · Stop confirmed');
+  assert.ok(visibleBrake.states.includes('Brake · Sole contact'));
+  assert.ok(visibleBrake.states.includes('Brake · Verifying released rest'));
+  assert.ok(!visibleBrake.states.includes('Brake · Recovery'));
+  const arrestRows=visibleBrake.actions.filter(e=>e.kind==='brake');
+  assert.equal(arrestRows.length,1);assert.equal(arrestRows[0].label,'Brake · Sole contact');
+  assert.ok(arrestRows[0].tick>180&&arrestRows[0].tick<300,'real sole START must improve on the previous 5.00s absolute time');
+  assert.ok(!visibleBrake.actions.some(e=>e.kind==='carry'&&e.tick>180));
+  process.stdout.write('ME_893_VISIBLE_BRAKE '+JSON.stringify(visibleBrake)+'\n');
   const toggled=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-inline-side-trigger').click();el('me-inline-side-options').querySelector('[data-value=away]').click();el('speed-trigger').click();el('speed-opt-2').click();return {side:el('me-inline-side').value,speed:el('speed').value,sideLabel:el('me-inline-side-value').textContent,speedLabel:el('speed-value').textContent,tick:el('tick').textContent};})()");
   assert.deepEqual(toggled,{side:'away',speed:'2',sideLabel:'AWAY',speedLabel:'2×',tick:'Tick 0 · 0.00 s'});
   const flat=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-observation-details').open=true;for(let i=0;i<60;i++)el('step').click();return {open:el('me-observation-details').open,labels:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),nested:el('me-observation-details').querySelectorAll('details').length};})()");
