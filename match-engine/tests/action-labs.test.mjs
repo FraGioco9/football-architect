@@ -1661,6 +1661,23 @@ test('#893 sole landing budget rejects an unsafe relative stopping distance',asy
  assert.throws(()=>nativeSoleBrakeLandingBudget({gapM:.4,bodySpeedMps:3,ballSpeedMps:3,brakingMps2:0,descentTimeS:.07}),TypeError);
 });
 
+test('#893 sole preparation keeps the reachable trailing pad through deceleration',async()=>{
+ const {nativeSoleBrakePreparation}=await import('../src/native-sole-brake-policy.mjs');
+ const base={gapM:.42,leadM:-.06,relativeMps:-.25,descentTimeS:.07,halfLengthM:.105,
+  lateralAligned:true,raised:true,previouslyPreparing:false};
+ const result=nativeSoleBrakePreparation(base);
+ assert.equal(result.preparing,true);
+ assert.equal(result.aligned,true);
+ assert.equal(result.projectedTrailingAlignment,true);
+ assert.equal(nativeSoleBrakePreparation({...base,gapM:.48}).preparing,false);
+ assert.equal(nativeSoleBrakePreparation({...base,gapM:.46}).preparing,false);
+ assert.equal(nativeSoleBrakePreparation({...base,gapM:.46,previouslyPreparing:true}).preparing,true);
+ assert.equal(nativeSoleBrakePreparation({...base,gapM:.48,previouslyPreparing:true}).preparing,false);
+ assert.equal(nativeSoleBrakePreparation({...base,relativeMps:-.6}).projectedTrailingAlignment,false);
+ assert.equal(nativeSoleBrakePreparation({...base,lateralAligned:false}).projectedTrailingAlignment,false);
+ assert.equal(nativeSoleBrakePreparation({...base,raised:false}).projectedTrailingAlignment,false);
+});
+
 test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){

@@ -13,11 +13,11 @@ const stages=new Set(['lift','lower','brake','raise-release','retract','return-g
 function finite(...values){return values.every(Number.isFinite);}
 export function proposeNativeSoleBrakeShoe({stage,shoeForwardM,shoeZ,shoeSpeedMps,
  ballForwardM,ballSpeedMps,bodyForwardM,bodySpeedMps,active,vertical,restTicks,
- tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt,alignedTrailingSole=false,loweringAllowed=true}){
+ tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt,alignedTrailingSole=false,projectedTrailingAlignment=false,loweringAllowed=true}){
  if(!stages.has(stage)||!finite(shoeForwardM,shoeZ,shoeSpeedMps,ballForwardM,ballSpeedMps,
   bodyForwardM,bodySpeedMps,tangentHeightM,groundHeightM,withdrawalClearanceM,brakingMps2,dt)||
   ballSpeedMps<0||bodySpeedMps<0||brakingMps2<=0||dt<=0||withdrawalClearanceM<=0||
-  typeof active!=='boolean'||typeof vertical!=='boolean'||typeof alignedTrailingSole!=='boolean'||typeof loweringAllowed!=='boolean'||!Number.isSafeInteger(restTicks)||restTicks<0)
+  typeof active!=='boolean'||typeof vertical!=='boolean'||typeof alignedTrailingSole!=='boolean'||typeof projectedTrailingAlignment!=='boolean'||typeof loweringAllowed!=='boolean'||!Number.isSafeInteger(restTicks)||restTicks<0)
   throw new TypeError('Finite causal sole Brake sample required');
  const transitions=[];
  const setStage=next=>{if(stage!==next){transitions.push(next);stage=next;}};
@@ -30,7 +30,8 @@ export function proposeNativeSoleBrakeShoe({stage,shoeForwardM,shoeZ,shoeSpeedMp
  // This authorizes only lowering; real solver contact is still required.
  const longitudinallyAligned=Math.abs(leadError)<=.025||
   alignedTrailingSole&&lead>=-LEAD_BAND_M&&lead<=.085;
- if(stage==='lift'&&loweringAllowed&&shoeZ>=raise-1e-8&&longitudinallyAligned&&Math.abs(relative)<=.20)setStage('lower');
+ if(stage==='lift'&&loweringAllowed&&shoeZ>=raise-1e-8&&longitudinallyAligned&&
+    (Math.abs(relative)<=.20||alignedTrailingSole&&projectedTrailingAlignment))setStage('lower');
  if(stage==='lower'&&active)setStage(vertical?'brake':'raise-release');
  if(stage==='brake'&&(!active||restTicks>=3&&Math.abs(shoeSpeedMps)<=.02&&bodySpeedMps<=.12))setStage('raise-release');
  if(stage==='raise-release'&&!active&&shoeZ>=raise-1e-8&&bodySpeedMps<=.12)setStage('retract');
@@ -158,6 +159,25 @@ export function nativeSoleBrakeLandingBudget({gapM,bodySpeedMps,ballSpeedMps,bra
  const speedLimitMps=Math.max(0,Math.sqrt((brakingMps2/60)**2+2*brakingMps2*availableM)-brakingMps2/60);
  return Object.freeze({allowed:finalGapM>=.30,finalGapM,speedLimitMps});
 }
+// Keep preparation close enough for a real trailing pad landing. Starting
+// to decelerate at the outer edge of reach gives away the remaining pad
+// overlap before body and ball are compatible. Hysteresis is derived from
+// the same usable flat pad, rather than a new reach or body clearance.
+export function nativeSoleBrakePreparation({gapM,leadM,relativeMps,descentTimeS,halfLengthM,
+ lateralAligned,raised,previouslyPreparing}){
+ if(!finite(gapM,leadM,relativeMps,descentTimeS,halfLengthM)||descentTimeS<0||halfLengthM<=.015||
+    ![lateralAligned,raised,previouslyPreparing].every(v=>typeof v==='boolean'))
+  throw new TypeError('Finite native sole preparation sample required');
+ const pad=Math.min(LEAD_BAND_M,halfLengthM-.015);
+ const innerGap=SOLE_BRAKE_TRIAL_FORWARD_REACH_M+pad/2;
+ const outerGap=SOLE_BRAKE_TRIAL_FORWARD_REACH_M+pad;
+ const aligned=raised&&lateralAligned&&leadM>=-pad&&leadM<=Math.min(pad,.085);
+ const projectedLeadM=leadM+relativeMps*descentTimeS;
+ const projectedTrailingAlignment=aligned&&projectedLeadM>=-pad&&projectedLeadM<=Math.min(pad,.085);
+ const preparing=previouslyPreparing?gapM<=outerGap:
+  gapM<=innerGap&&raised&&lateralAligned;
+ return Object.freeze({preparing,aligned,projectedTrailingAlignment,projectedLeadM,innerGap,outerGap});
+}
 export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,player,intent,configuration,tick}={}){
  const fail=reason=>Object.freeze({status:'fallback',reason,dispatched:false});
  if(previous?.status==='fallback')return intent?.stop?previous:null;
@@ -230,15 +250,19 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  const descentTimeS=Math.max(0,(position.z-contactHeight)/.8-1/60);
  const landingBudget=nativeSoleBrakeLandingBudget({gapM:ballAhead,bodySpeedMps:Math.max(0,forward({x:player.vx,y:player.vy})),
   ballSpeedMps:rollingSpeed,brakingMps2:configuration.brakingMps2,descentTimeS});
+ const preparation=nativeSoleBrakePreparation({gapM:ballAhead,leadM:worldForward-forward(ball),
+  relativeMps:forward(foot.velocity)-rollingSpeed,descentTimeS,halfLengthM:sample.shoeHalfLengthM,
+  lateralAligned:Math.abs(lateral(ball)-worldLateral)<=.025&&
+   Math.cos(player.facingRad)*u.x+Math.sin(player.facingRad)*u.y>=.99,
+  raised:position.z>=raise-1e-5,previouslyPreparing:previous?.landingPreparation?.preparing===true});
  const shoe=proposeNativeSoleBrakeShoe({stage,shoeForwardM:worldForward,shoeZ:position.z,
   shoeSpeedMps:forward(foot.velocity),ballForwardM:forward(ball),ballSpeedMps:Math.max(0,forward(v)),
   bodyForwardM:forward(player),bodySpeedMps:bodySpeed,active:foot.active,vertical:contact,restTicks,
   tangentHeightM:tangent,groundHeightM:ground,withdrawalClearanceM:clearance,
   brakingMps2:configuration.brakingMps2,dt:1/60,
   loweringAllowed:landingBudget.allowed,
-  alignedTrailingSole:Math.abs(lateral(ball)-worldLateral)<=.025&&
-   Math.abs(worldForward-forward(ball))<=sample.shoeHalfLengthM-.015&&
-   Math.cos(player.facingRad)*u.x+Math.sin(player.facingRad)*u.y>=.99});
+  alignedTrailingSole:preparation.aligned,
+  projectedTrailingAlignment:preparation.projectedTrailingAlignment});
  // Keep the lateral target within the same shoe-step limit in the
  // bridge; never rotate the body/ball to satisfy the longitudinal law.
  const side=selectedFoot==='left'?1:-1;
@@ -278,23 +302,15 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
   const releasedRestTicks=(previous?.releasedRestTicks??0)+1;
   return command('done',releasedRestTicks>=30?'rest-observed':'released-pending',null,target,0,releasedRestTicks);
  }
- // Begin preparing the body while the ball enters the reachable
- // trailing-sole window, not only after the elevated foot has caught
- // up. A small response reserve avoids tracking the landing gate
- // from its unsafe side. Fade the reserve outside that window so
- // the runner can still close on a ball beyond reach. Do not change
- // the actual lowering gate or any native acceleration/reach limit.
- const nearAlignment=position.z>=raise-1e-5&&
-  Math.abs(worldForward-forward(ball))<=sample.shoeHalfLengthM&&
-  Math.abs(lateral(ball)-worldLateral)<=.025;
- const approachEnd=SOLE_BRAKE_TRIAL_FORWARD_REACH_M+LEAD_BAND_M;
- const approachWeight=clampTrial((approachEnd+.03-ballAhead)/.04,0,1);
- const landingWeight=preContact?(nearAlignment||shoe.stage==='lower'?1:approachWeight):0;
+ // Preserve approach until there is room for the body to slow without
+ // leaving the usable pad. Once preparing, do not toggle the brake
+ // merely because the instantaneous shoe lead crosses its alignment
+ // boundary. Lowering still requires the actual safe landing budget.
+ const preparing=preContact&&(preparation.preparing||shoe.stage==='lower');
  const responseReserve=2*configuration.brakingMps2/60;
  const preparedSpeed=Math.max(0,landingBudget.speedLimitMps-responseReserve);
- const landingSpeedLimit=configuration.maxSpeedMps-
-  landingWeight*Math.max(0,configuration.maxSpeedMps-preparedSpeed);
+ const landingSpeedLimit=preparing?preparedSpeed:configuration.maxSpeedMps;
  const bodyDistance=Math.min(body.distanceM,landingSpeedLimit**2/(2*configuration.brakingMps2));
  return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget,
-  landingPreparation:Object.freeze({weight:landingWeight,preparedSpeedMps:preparedSpeed,commandedLimitMps:landingSpeedLimit})});
+  landingPreparation:Object.freeze({...preparation,preparing,preparedSpeedMps:preparedSpeed,commandedLimitMps:landingSpeedLimit})});
 }
