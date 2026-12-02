@@ -79,9 +79,9 @@ export async function runArea(browser,area,engine='chromium',{afterInt24=false}=
  }finally{timing.mark('suite-complete');timing.report();}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const engine=process.env.FA_BROWSER_ENGINE||'chromium';
+ const engine=process.env.FC_BROWSER_ENGINE||'chromium';
  assert.ok(['chromium','webkit'].includes(engine),'Unknown engine');
  const playwright=await import('playwright');
  const browser=await playwright[engine].launch({headless:true});
- try{await runArea(browser,process.env.FA_TARGET_AREA,engine,{afterInt24:process.argv.includes('--after-int24')})}finally{await browser.close()}
+ try{await runArea(browser,process.env.FC_TARGET_AREA,engine,{afterInt24:process.argv.includes('--after-int24')})}finally{await browser.close()}
 }

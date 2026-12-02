@@ -5,7 +5,7 @@ import {verifyCompetitionPlayerStats} from './competition-player-stats-browser.m
 import assert from "node:assert/strict";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {chromium,webkit} from "playwright";
-const engine=process.env.FA_BROWSER_ENGINE||"chromium";
+const engine=process.env.FC_BROWSER_ENGINE||"chromium";
 assert.ok(["chromium","webkit"].includes(engine));
 const browser=await (engine==="webkit"?webkit:chromium).launch({headless:true});
 const profiles=[

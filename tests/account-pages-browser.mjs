@@ -2,8 +2,8 @@ import {requestHandshake} from './helpers/request-handshake.mjs';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
-const browser=await playwright[process.env.FA_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&process.env.FA_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
+const browser=await playwright[process.env.FC_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&process.env.FC_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const preview=createPreviewServer({subdomains:true,devPreview:false});
 let checks=0;
 async function chooseMenu(page,id,value){
@@ -93,7 +93,7 @@ try{
   assert.equal(await page.locator('[name=city]').inputValue(),unicodeCity);
   await page.locator('[name=city]').fill('a'.repeat(101));
   assert.equal(await page.locator('[name=city]').evaluate(el=>el.validity.valid),false);checks++;
-  if(process.env.FA_ACCOUNT_SCREENSHOT)await page.screenshot({path:process.env.FA_ACCOUNT_SCREENSHOT,fullPage:true});
+  if(process.env.FC_ACCOUNT_SCREENSHOT)await page.screenshot({path:process.env.FC_ACCOUNT_SCREENSHOT,fullPage:true});
  }finally{await context.close();}
  console.log('Account page browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

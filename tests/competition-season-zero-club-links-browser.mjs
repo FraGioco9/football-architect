@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
-const engine=process.env.FA_AUTH_BROWSER||'chromium';
-const browser=await playwright[engine].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&engine!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
+const engine=process.env.FC_AUTH_BROWSER||'chromium';
+const browser=await playwright[engine].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&engine!=='webkit'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const server=createPreviewServer();let checks=0;
 try{
  server.listen(2000,'127.0.0.1');await once(server,'listening');
