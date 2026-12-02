@@ -93,7 +93,7 @@ const approvedChanges=Object.freeze([
   "match-engine/tests/action-labs-browser.test.mjs",
   "M",
   "ac61ee751c882d56540608a233b8553f840b8963",
-  "d041e6a7914ad0d930e5de9ca1013b555f70ef90"
+  "05d60f550544ee65c2874a32dd336c42ff0ac536"
  ],
  [
   "match-engine/tests/action-labs.test.mjs",
