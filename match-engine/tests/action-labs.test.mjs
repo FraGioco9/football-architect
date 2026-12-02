@@ -1719,6 +1719,22 @@ test('#893 sole approach closes inside the reachable corridor before committing'
  assert.ok(nativeSoleBrakeApproach({...base,gapM:.29,aligned:false}).targetMps<base.ballSpeedMps);
 });
 
+test('#893 grounded release overlaps only a witnessed clear backward withdrawal',async()=>{
+ const {nativeSoleBrakeGroundReturn}=await import('../src/native-sole-brake-policy.mjs');
+ const base={stage:'retract',shoeForwardM:.10,bodyForwardM:0,ballForwardM:.40,
+  bodySpeedMps:0,ballSpeedMps:0,active:false,jointStopObserved:true,withdrawalClearanceM:.27,dt:1/60};
+ const clear=nativeSoleBrakeGroundReturn(base);
+ assert.equal(clear.eligible,true);assert.equal(clear.canDescend,true);
+ assert.ok(clear.forwardSpeedMps<=0&&clear.forwardSpeedMps>=-2.2);
+ const near=nativeSoleBrakeGroundReturn({...base,shoeForwardM:.20});
+ assert.equal(near.eligible,true);assert.equal(near.canDescend,false);
+ for(const invalid of [{active:true},{jointStopObserved:false},{ballSpeedMps:.1},{bodySpeedMps:.1},
+  {stage:'brake'},{shoeForwardM:-.04}]){
+  const result=nativeSoleBrakeGroundReturn({...base,...invalid});
+  assert.equal(result.eligible,false);assert.equal(result.canDescend,false);
+ }
+});
+
 test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){
@@ -1762,7 +1778,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
       leadM:(after.x-ball.x)*u.x+(after.y-ball.y)*u.y,
       lateralM:-(after.x-ball.x)*u.y+(after.y-ball.y)*u.x,
       z:after.z,relativeForwardMps:60*((after.x-before.x)*u.x+(after.y-before.y)*u.y)-(v.x*u.x+v.y*u.y),
-      bodyGapM:frame.carryMovementObservation.gapM,landingBudget:trial.landingBudget??null,retentionBudget:trial.retentionBudget??null,landingPreparation:trial.landingPreparation??null});
+      bodyGapM:frame.carryMovementObservation.gapM,landingBudget:trial.landingBudget??null,retentionBudget:trial.retentionBudget??null,landingPreparation:trial.landingPreparation??null,groundReturn:trial.groundReturn??null});
     }
     assert.ok(step<=7/60+1e-5);
     assert.ok(Math.abs(after.z-before.z)<=1.5/60+1e-5);
@@ -1806,11 +1822,11 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   assert.ok(result.firstReleasedRestTick>result.jointStopWitnessTick&&result.firstReleasedRestTick-result.jointStopWitnessTick<=90+1,'bounded grounded release and sustained rest');
   // Do not exchange the planned .30m clearance for small time gains.
   assert.ok(result.minGap>=.30-1e-5,'measured body-ball clearance must respect the planning margin');
-  // Require improvement against the latest 104/129/166-tick trace.
-  // Design goals 42/72/96 remain distinct.
-  assert.ok(result.timing.contactTicks!==null&&result.timing.contactTicks<104,'sole contact must improve on 1.73s');
-  assert.ok(result.timing.exactRestTicks!==null&&result.timing.exactRestTicks<129,'exact joint arrest must improve on 2.15s');
-  assert.ok(result.timing.groundedTicks!==null&&result.timing.groundedTicks<166,'grounded release must improve on 2.77s');
+  // Preserve the newly observed 42/72-tick arrest, then improve only
+  // the 110-tick ground return toward the 96-tick design objective.
+  assert.ok(result.timing.contactTicks!==null&&result.timing.contactTicks<=42,'sole contact must retain the 0.70s objective');
+  assert.ok(result.timing.exactRestTicks!==null&&result.timing.exactRestTicks<=72,'exact arrest must retain the 1.20s objective');
+  assert.ok(result.timing.groundedTicks!==null&&result.timing.groundedTicks<110,'grounded release must improve on 1.83s');
  }
 });
 

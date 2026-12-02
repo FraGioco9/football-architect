@@ -251,6 +251,24 @@ export function nativeSoleBrakeApproach({gapM,bodySpeedMps,ballSpeedMps,brakingM
  return Object.freeze({committed,targetGapM,projectedGapM,safeUpperMps:safeUpper,
   targetMps:committed?safeUpper:Math.min(maxSpeedMps,approachTarget)});
 }
+// After witnessed joint arrest and actual contact END, overlap the
+// retreat and ground return when the sole is already clear longitudinally.
+// A backward path cannot decrease that clearance while body and ball are
+// stationary. Keep the existing raised withdrawal if any premise fails.
+export function nativeSoleBrakeGroundReturn({stage,shoeForwardM,bodyForwardM,ballForwardM,
+ bodySpeedMps,ballSpeedMps,active,jointStopObserved,withdrawalClearanceM,dt}){
+ if(!finite(shoeForwardM,bodyForwardM,ballForwardM,bodySpeedMps,ballSpeedMps,withdrawalClearanceM,dt)||
+    bodySpeedMps<0||ballSpeedMps<0||withdrawalClearanceM<=0||dt<=0||
+    typeof active!=='boolean'||typeof jointStopObserved!=='boolean')
+  throw new TypeError('Finite native sole ground return sample required');
+ const eligible=stage==='retract'&&jointStopObserved&&!active&&
+  bodySpeedMps<=1e-5&&ballSpeedMps<=1e-5&&shoeForwardM>=bodyForwardM-.03;
+ if(!eligible)return Object.freeze({eligible:false,canDescend:false,forwardSpeedMps:null});
+ // 2.2m/s is the existing maximum relative shoe approach speed; the
+ // bridge still enforces the original 7m/s total and 1.5m/s vertical cap.
+ const forwardSpeedMps=Math.max(-2.2,Math.min(0,(bodyForwardM-.03-shoeForwardM)/dt));
+ return Object.freeze({eligible:true,canDescend:ballForwardM-shoeForwardM>=withdrawalClearanceM,forwardSpeedMps});
+}
 export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,player,intent,configuration,tick}={}){
  const fail=reason=>Object.freeze({status:'fallback',reason,dispatched:false});
  if(previous?.status==='fallback')return intent?.stop?previous:null;
@@ -350,13 +368,19 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  const side=selectedFoot==='left'?1:-1;
  const targetLateral=['retract','return-ground','done'].includes(shoe.stage)?
   lateral(player)+side*.22:lateral(ball);
- // Once the sole has already withdrawn clear of the sphere, return
- // to the ground using the existing lift-speed envelope rather than
- // the slow contact-descent speed. No change during actual contact.
- const verticalLimit=shoe.stage==='return-ground'&&!foot.active&&
-  planarGap>=clearance?1.5:shoe.verticalLimit;
- const dz=clampTrial(shoe.targetZ-position.z,-verticalLimit/60,verticalLimit/60);
- const forwardStep=shoe.shoeSpeedMps/60;
+ const groundReturn=nativeSoleBrakeGroundReturn({stage:shoe.stage,shoeForwardM:worldForward,
+  bodyForwardM:forward(player),ballForwardM:forward(ball),bodySpeedMps:bodySpeed,ballSpeedMps:ballSpeed,
+  active:foot.active,jointStopObserved:jointStopWitnessTick!==null,
+  withdrawalClearanceM:clearance,dt:1/60});
+ // Once the sole is actually clear, lower while completing its backward
+ // movement instead of stopping in mid-air at the final stance. The
+ // native bridge still owns every actual bounded step and contact.
+ const fasterGround=shoe.stage==='return-ground'&&!foot.active&&planarGap>=clearance||
+  groundReturn.canDescend;
+ const verticalLimit=fasterGround?1.5:shoe.verticalLimit;
+ const targetZ=groundReturn.canDescend?ground:shoe.targetZ;
+ const dz=clampTrial(targetZ-position.z,-verticalLimit/60,verticalLimit/60);
+ const forwardStep=(groundReturn.eligible?groundReturn.forwardSpeedMps:shoe.shoeSpeedMps)/60;
  const lateralStep=clampTrial(targetLateral-worldLateral,-1.6/60,1.6/60);
  const budget=Math.sqrt(Math.max(0,(7/60-1e-6)**2-dz*dz));
  const ratio=Math.min(1,budget/Math.max(1e-9,Math.hypot(forwardStep,lateralStep)));
@@ -412,6 +436,6 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  const bodyDistance=shoe.stage==='lift'&&approach!==null?
   landingSpeedLimit**2/(2*configuration.brakingMps2):
   Math.min(body.distanceM,landingSpeedLimit**2/(2*configuration.brakingMps2));
- return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget,retentionBudget,
+ return Object.freeze({...command(shoe.stage,'active',null,target,bodyDistance),landingBudget,retentionBudget,groundReturn,
   landingPreparation:Object.freeze({...preparation,preparing,preparedSpeedMps:preparedSpeed,commandedLimitMps:landingSpeedLimit,speedWindow,approach})});
 }
