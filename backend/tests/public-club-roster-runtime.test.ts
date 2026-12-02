@@ -179,3 +179,17 @@ test('Contracts route is anonymous read-only, strict and fails closed on stale w
  assert.equal((await call('/api/clubs/IT-41/roster/contracts')).status,404);
  mutateWorld();assert.equal((await call(path)).status,409);
 });
+
+test('#931 roster Info exposes the same public representation as Contracts with a single bounded read',async()=>{
+ const {db,rows,queries}=fixture(3);
+ rows[1].mandate_id=12;rows[1].agent_username='Agent01';
+ rows[2].mandate_id=13;rows[2].agent_username=null;
+ const info=await readPublicClubRoster(db,'IT-1');
+ const contracts=await readPublicClubRosterContracts(db,'IT-1');
+ assert.deepEqual(info.players.map(p=>p.representation),contracts.players.map(p=>p.contract.representation));
+ assert.deepEqual(info.players.map(p=>p.representation),[{kind:'ai',username:null},{kind:'human',username:'Agent01'},{kind:'human',username:null}]);
+ assert.doesNotMatch(JSON.stringify(info),/mandate_id|account_id|agent_username|effective_salary_cc|start_tick|end_tick/);
+ const sql=queries.filter(q=>q.sql.includes('FROM player_signed_contracts'))[0].sql;
+ assert.match(sql,/player_agent_mandates/);assert.match(sql,/m.world_generation=w.generation/);
+ assert.equal(queries.filter(q=>q.sql.includes('FROM player_signed_contracts')).length,2);
+});

@@ -2386,3 +2386,11 @@ html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs=
  .app-players-table[data-players-public]:not([data-players-table-mode="attributes"]){--app-players-agent-width:144px;--app-players-expires-width:104px;--app-players-salary-width:164px}
  body.app-body .app-players-tabs:not(.club-roster-tabs) .app-competition-tab{flex:0 0 min(136px,calc((100% - 8px)/3));width:min(136px,calc((100% - 8px)/3));min-width:0}
 }
+
+/* #931 Roster Info: Agent is the final track; preserve the three identity
+ * columns and share the remaining surplus across the four existing fields. */
+.app-players-table.club-roster-table[data-players-table-mode="overview"]{--app-players-agent-width:176px;--app-roster-extra-width:calc(100% - var(--app-players-flag-width) - var(--app-players-name-width) - var(--app-players-positions-width) - var(--app-players-age-width) - var(--app-players-height-width) - var(--app-players-foot-width) - var(--app-players-market-width) - var(--app-players-agent-width));min-width:calc(var(--app-players-flag-width) + var(--app-players-name-width) + var(--app-players-positions-width) + var(--app-players-age-width) + var(--app-players-height-width) + var(--app-players-foot-width) + var(--app-players-market-width) + var(--app-players-agent-width))}
+.app-players-table.club-roster-table[data-players-table-mode="overview"] th.club-roster-agent-col{width:var(--app-players-agent-width)}
+.app-players-table.club-roster-table[data-players-table-mode="overview"] :is(th.club-roster-agent-col,td.club-roster-agent-cell){text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-players-table.club-roster-table[data-players-table-mode="overview"] th.club-roster-agent-col .app-players-sort-button{justify-content:flex-start}
+@media(max-width:720px){.app-players-table.club-roster-table[data-players-table-mode="overview"]{--app-players-agent-width:144px}}

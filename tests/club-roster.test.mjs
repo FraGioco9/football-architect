@@ -381,16 +381,16 @@ test('#763 Roster Overview matches Players columns except the redundant Club col
  const snapshot={source:'ready',clubKey:'IT-1',count:1,players:[player]};
  const headerKeys=html=>[...html.matchAll(/<th scope="col"[^>]*>[\s\S]*?<\/th>/g)].map(m=>m[0].match(/data-(?:players|club-roster)-sort="([^"]+)"/)?.[1]||'club');
  const players=read('players/index.html').match(/<table class="app-players-table" data-players-public>[\s\S]*?<\/table>/)[0];
- const expected=['nationality','name','positions','age','height','foot','market_value_cc'];
- assert.deepEqual(headerKeys(players),[...expected,'club','agent']);
+ const expected=['nationality','name','positions','age','height','foot','market_value_cc','agent'];
+ assert.deepEqual(headerKeys(players),[...expected.slice(0,-1),'club','agent']);
  const generated=read('clubs/_shared/index.html').match(/<section hidden class="club-roster club-first-paint-roster"[\s\S]*?<\/section>/)[0];
  assert.deepEqual(headerKeys(generated),expected);
- assert.equal((generated.match(/colspan="7"/g)||[]).length,5);
+ assert.equal((generated.match(/colspan="8"/g)||[]).length,5);
  for(const lang of ['en','it','de','es','fr']){
   const loaded=model.renderRoster('IT-1',lang,model.copies[lang],snapshot,'');
   assert.deepEqual(headerKeys(loaded),expected);
-  assert.equal((loaded.match(/<td(?:\s|>)/g)||[]).length,7);
-  assert.match(loaded,/\$CC<\/td><\/tr>/);
+  assert.equal((loaded.match(/<td(?:\s|>)/g)||[]).length,8);
+  assert.match(loaded,/\$CC<\/td><td class="club-roster-agent-cell">—<\/td><\/tr>/);
   assert.doesNotMatch(loaded,/app-players-club-col|app-players-club-cell|data-club-roster-sort="(?:undefined|club)"/);
   for(const view of ['stats','attributes'])assert.doesNotMatch(model.renderRoster('IT-1',lang,model.copies[lang],snapshot,'?view='+view),/app-market-value-col|app-players-club-col|app-players-club-cell/);
  }
@@ -667,4 +667,22 @@ test('S0-24: confirmed Season 0 Stats omits only the empty sporting table',async
  assert.doesNotMatch(render('stats',{source:'loading'}),/club-roster-preseason/);
  assert.doesNotMatch(render('stats',{source:'unavailable'}),/club-roster-preseason/);
  assert.match(render('stats',{...snapshot,count:0,players:[]}),/No players are currently assigned/);
+});
+
+test('#931 Info exposes canonical representation after market value, with stable missing-last sort',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ const rows=[{kind:'human',username:'Zed_01'},{kind:'ai',username:null},{kind:'human',username:null},{kind:'human',username:'Able_02'}]
+ .map((representation,i)=>({id:i+1,display_name:'Player '+(i+1),nationality:'ITA',primary_position:'CM',age:23,height_cm:180,preferred_foot:'right',market_value_cc:1000,representation}));
+ const snapshot={source:'ready',clubKey:'IT-1',count:4,players:rows};
+ for(const lang of ['en','it','de','es','fr']){
+  const html=model.renderRoster('IT-1',lang,model.copies[lang],snapshot,'?view=info&sort=agent&order=asc');
+  const keys=[...html.matchAll(/data-club-roster-sort="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(keys,['nationality','name','positions','age','height','foot','market_value_cc','agent']);
+  assert.deepEqual([...html.matchAll(/class="club-roster-player-link" href="\/players\/(\d+)"/g)].map(m=>Number(m[1])),[4,2,1,3]);
+  assert.match(html,/href="\/profile\/Able_02">Able_02<\/a>/);
+  assert.match(html,/href="\/profile\/Zed_01">Zed_01<\/a>/);
+  assert.doesNotMatch(html,/href="\/profile\/null"/);
+ }
+ assert.equal(model.rosterSortProjection(new URLSearchParams('?view=contracts&sort=agent')),null);
+ assert.equal(model.rosterSortProjection(new URLSearchParams('?view=stats&sort=agent')),'info');
 });
