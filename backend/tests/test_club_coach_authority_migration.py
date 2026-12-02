@@ -243,5 +243,31 @@ class CoachAuthorityMigrationTest(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT id FROM club_coach_verified_paydays").fetchall(),[('receipt',)])
         self.assertEqual(self.db.execute("SELECT amount_base FROM club_coach_settlements").fetchone(),(50,))
 
+    def test_fixed_salary_forward_guard_preserves_existing_evidence(self):
+        self.appoint()
+        self.db.execute("INSERT INTO world_state VALUES(1,?,1,10,'active')",(GEN,))
+        amendment='00000000-0000-4000-8000-000000000004'
+        insert_offer="""INSERT INTO club_coach_invitations
+          (id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,
+          initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+          VALUES(?,'IT-1','president','coach',1,?,'amendment',?,1,2,150,1,103,604903)"""
+        self.db.execute(insert_offer,(amendment,GEN,TERM))
+        self.db.executescript((MIGRATIONS / '0056_coach_fixed_salary.sql').read_text())
+        with self.assertRaisesRegex(sqlite3.IntegrityError,'coach salary immutable'):
+            self.db.execute("UPDATE club_coach_invitations SET status='accepted',resolved_at=104 WHERE id=?",(amendment,))
+        self.db.execute("UPDATE club_coach_invitations SET status='cancelled',resolved_at=104 WHERE id=?",(amendment,))
+        with self.assertRaisesRegex(sqlite3.IntegrityError,'coach salary immutable'):
+            self.db.execute(insert_offer,('00000000-0000-4000-8000-000000000005',GEN,TERM))
+        with self.assertRaisesRegex(sqlite3.IntegrityError,'coach salary immutable'):
+            self.db.execute("UPDATE club_coach_contracts SET version=2,annual_salary_base=150 WHERE id=?",(TERM,))
+        with self.assertRaisesRegex(sqlite3.IntegrityError,'coach salary immutable'):
+            self.db.execute("""INSERT INTO club_coach_events
+              (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+              VALUES('amend','amend',?,'IT-1',?,?,'coach','amended',?,1,10,104,?)""",
+              ('a'*64,TERM,amendment,GEN,'{"previousVersion":1,"previousSalaryBase":100,"annualSalaryBase":150}'))
+        self.db.execute("UPDATE club_coach_contracts SET version=2,renewal_disabled_at=105,renewal_disabled_reason='coach' WHERE id=?",(TERM,))
+        self.assertEqual(self.db.execute("SELECT annual_salary_base,version,renewal_disabled_at FROM club_coach_contracts").fetchone(),(100,2,105))
+        self.assertEqual(self.db.execute("SELECT status FROM club_coach_invitations WHERE id=?",(amendment,)).fetchone(),('cancelled',))
+
 if __name__ == '__main__':
     unittest.main()

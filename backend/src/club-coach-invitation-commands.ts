@@ -21,6 +21,7 @@ export async function readCoachInvitation(db:Database,session:ClubSessionIdentit
  const actions:string[]=[];
  if(status==='pending'){
   if(now>=i.expires_at)status='expired';
+  else if(i.kind==='amendment')status='stale';
   else{
    try{
     const {world,row,authority}=await readClubAuthority(db,i.club_key,now);
