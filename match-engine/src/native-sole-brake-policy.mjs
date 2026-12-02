@@ -179,8 +179,17 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  const witness=previous?.verticalWitnessTick??(contact&&foot.started&&sample.exclusivePhysicalStart?tick:null);
  const restTicks=contact&&ballSpeed<=.12?(previous?.restTicks??0)+1:0;
  const age=tick-(previous?.requestTick??tick);
+ // The three-second acquisition/arrest deadline does not have to
+ // contain the separate, physically bounded release and ground return.
+ // Only observed exclusive vertical contact AND actual settled body
+ // and ball can start the release clock. A missed stop gets no extension.
+ const jointStopWitnessTick=previous?.jointStopWitnessTick??
+  (witness!==null&&contact&&restTicks>=3&&bodySpeed<=.12?tick:null);
+ const arrestExpired=jointStopWitnessTick===null&&age>180;
+ const withdrawalExpired=jointStopWitnessTick!==null&&
+  tick-jointStopWitnessTick>90&&previous?.status!=='rest-observed';
  const base={actorId:player.id,selectedFoot,heading:Object.freeze({...u}),requestTick:previous?.requestTick??tick,
-  verticalWitnessTick:witness,restTicks,dispatched:true};
+  verticalWitnessTick:witness,jointStopWitnessTick,restTicks,dispatched:true};
  const command=(stage,status,reason,target,bodyDistance,releasedRestTicks=0)=>Object.freeze({...base,stage,status,reason,
   target:Object.freeze(target),bodyDistance,releasedRestTicks});
  const at=(x,y,z)=>({x:u.x*x-u.y*y,y:u.y*x+u.x*y,z});
@@ -195,7 +204,8 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
   reach>SOLE_BRAKE_TRIAL_FORWARD_REACH_M+1e-4||reach<-.38?'reach-envelope':
   ballAhead<.10?'ball-behind-runner':
   forward(v)<-.12?'ball-reversal':
-  age>180?'trial-time-limit':null;
+  arrestExpired?'trial-time-limit':
+  withdrawalExpired?'withdrawal-time-limit':null;
  const jointRest=bodySpeed<=.12&&ballSpeed<=.12&&Math.hypot(ball.x-player.x,ball.y-player.y)<=.85;
  if(previous?.status==='rest-observed'&&intent?.stop&&jointRest&&!foot.active&&!support.active&&!sample.bodyConflict&&!sample.otherContact)
   return command('done','rest-observed',null,position,0,previous.releasedRestTicks+1);
@@ -258,7 +268,8 @@ export function advanceNativeSoleBrakeTrial({previous=null,entry=null,sample,pla
  // A foot reaching 'done' is not a stopped ball. Require an exclusive
  // observed vertical contact followed by sustained joint released rest.
  if(shoe.stage==='done'){
-  if(witness===null||!jointRest||foot.active||support.active)return fail('no-controlled-released-rest');
+  if(witness===null||jointStopWitnessTick===null||!jointRest||foot.active||support.active||
+     position.z>ground+1e-5)return fail('no-controlled-released-rest');
   const releasedRestTicks=(previous?.releasedRestTicks??0)+1;
   return command('done',releasedRestTicks>=30?'rest-observed':'released-pending',null,target,0,releasedRestTicks);
  }

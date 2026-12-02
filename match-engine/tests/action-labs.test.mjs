@@ -1646,7 +1646,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   const lab=createCurrentActionLab(R,'carry-solo',opts);
   try{
    let dispatched=0,maxHeight=0,maxStep=0,priorStatus=null,terminal=null,maxReach=0;
-   let minGap=Infinity,bodyContactTicks=0,supportContactTicks=0,firstReleasedRestTick=null;
+   let minGap=Infinity,bodyContactTicks=0,supportContactTicks=0,firstReleasedRestTick=null,jointStopWitnessTick=null;
    const transitions=[],alignmentSamples=[];
    for(let i=0;i<540;i++){
     const frame=lab.step(carryBrakeLabIntent(shotSide,i));
@@ -1661,6 +1661,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
     }
     if(!trial.dispatched){terminal=trial.status;continue;}
     dispatched++;
+    jointStopWitnessTick=trial.jointStopWitnessTick??jointStopWitnessTick;
     minGap=Math.min(minGap,frame.carryMovementObservation.gapM);
     bodyContactTicks+=Number((frame.smallSidedNativeBodyGuard?.lowerLegBallContacts??[]).includes(id));
     const support=trial.selectedFoot==='left'?'right':'left';
@@ -1686,11 +1687,12 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
     if(trial.status==='rest-observed'){
      terminal=trial.status;
      if(firstReleasedRestTick===null)firstReleasedRestTick=frame.physicsTick;
-     assert.ok(trial.verticalWitnessTick!==null&&trial.releasedRestTicks>=30);
+     assert.ok(trial.verticalWitnessTick!==null&&trial.jointStopWitnessTick!==null&&trial.releasedRestTicks>=30);
+     assert.ok(after.z<=.09+1e-5,'released rest requires actual grounded boot');
      assert.ok(frame.carryMovementObservation.ballSpeedMps<=.12&&frame.carryMovementObservation.playerSpeedMps<=.12);
     }
    }
-   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,firstReleasedRestTick,terminal,transitions,alignmentSamples};
+   const result={shotSide,dispatched,maxHeight,maxStep,maxReach,minGap,bodyContactTicks,supportContactTicks,jointStopWitnessTick,firstReleasedRestTick,terminal,transitions,alignmentSamples};
    results.push(result);
    console.log('ME-893 LIVE SOLE TRIAL '+JSON.stringify(result));
    assert.ok(dispatched>0,'candidate must actually dispatch through the paired bridge');
@@ -1704,6 +1706,8 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
   assert.equal(result.terminal,'rest-observed',result.shotSide+' requires a controlled stop, not recovery');
   assert.equal(result.bodyContactTicks,0,'no competing lower-leg contact');
   assert.equal(result.supportContactTicks,0,'no competing support-foot contact');
+  assert.ok(result.jointStopWitnessTick>180&&result.jointStopWitnessTick<=360,'genuine joint rest under vertical contact within original arrest deadline');
+  assert.ok(result.firstReleasedRestTick>result.jointStopWitnessTick&&result.firstReleasedRestTick-result.jointStopWitnessTick<=90+1,'bounded grounded release and sustained rest');
  }
 });
 
