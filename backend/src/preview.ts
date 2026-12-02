@@ -22,6 +22,8 @@ function route(url:URL){
  const original=url.pathname;
  let path=original.replace(/\/index\.html$/,'').replace(/\/+$/,'')||'/';
  const params=new URLSearchParams(url.search),parsed=parseRoute(path);
+ // Removed competition views must return the actual 404 document, including slash/index aliases.
+ if(/^\/competitions\/(?:(?:it|eng|es|de|fr|pt|nl|br)-[12]|int-[12])\/(?:overview|teams)$/.test(path))return {file:'/404.html',retired:true};
  let changedQuery=false;
  if(parsed?.kind==='club'){
   const view=path===parsed.base&&clubViews.includes(params.get('view')??'')?params.get('view')!:parsed.view!;
@@ -30,7 +32,7 @@ function route(url:URL){
   if(!rosterSubview&&params.has('view')){params.delete('view');changedQuery=true}
   if(view==='overview'||view==='history')for(const key of ['season','matchday'])if(params.has(key)){params.delete(key);changedQuery=true}
  }else if(parsed?.kind==='competition'&&path===parsed.base){
-  const view=competitionViews.includes(params.get('view')??'')?params.get('view')!:'overview';
+  const view=competitionViews.includes(params.get('view')??'')?params.get('view')!:'standings';
   path=parsed.base+'/'+view;
   if(params.has('view')){params.delete('view');changedQuery=true}
   if(['history','rules'].includes(view)&&params.has('matchday')){params.delete('matchday');changedQuery=true}
@@ -69,6 +71,7 @@ export default {
    return new Response(null,{status:302,headers:{...privateHeaders,Location:(landing?siteOrigin+'/guide':appOrigin+'/dashboard')+suffix}});
   }
   const target=route(url);
+  if(target.retired&&!eligibleMissingDocument(request,url,target.file!))return error(404,'not_found');
   if(target.redirect)return new Response(null,{status:308,headers:{...privateHeaders,Location:target.redirect}});
   try{
    // Cookies, authorization, CSRF, verification tokens and caller source never

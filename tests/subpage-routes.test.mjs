@@ -6,7 +6,7 @@ test("ROUTE-02 competition routes have explicit canonical subpages",()=>{
  for(const country of ["it","eng","es","de","fr","pt","nl","br"])
   for(const tier of ["1","2"]){
    const base="/competitions/"+country+"-"+tier;
-   assert.equal(resolveSubpage(base)?.canonical,base+"/overview");
+   assert.equal(resolveSubpage(base)?.canonical,base+"/standings");
    assert.equal(resolveSubpage(base)?.redirect,true);
    for(const view of competitionViews){
     const path=competitionSubpage(country+"-"+tier,view);
@@ -50,12 +50,21 @@ test("ROUTE-02 publication resolves explicit competition views to allowlisted sh
     assert.equal(isAllowlistedPublicPath(file),true);
    }
  assert.equal(isAllowlistedPublicPath(publicRequestFile("/competitions/it-1/invalid")),false);
+ for(const id of [...["it","eng","es","de","fr","pt","nl","br"].flatMap(c=>[c+"-1",c+"-2"]),"int-1","int-2"])
+  for(const view of ["overview","teams"])for(const suffix of ["","/","/index.html"]){
+   const path="/competitions/"+id+"/"+view+suffix;
+   assert.equal(isAllowlistedPublicPath(publicRequestFile(path)),false,path);
+  }
 });
 test("ROUTE-02 hosting has exact explicit view rewrites and base redirect",async()=>{
  const {readFileSync}=await import("node:fs");
  const config=JSON.parse(readFileSync(new URL("../vercel.json",import.meta.url),"utf8"));
- assert.ok(config.redirects.some(rule=>rule.source.includes(":division")&&rule.destination==="/competitions/:division/overview"));
+ assert.ok(config.redirects.some(rule=>rule.source.includes(":division")&&rule.destination==="/competitions/:division/standings"));
  assert.ok(config.rewrites.some(rule=>rule.source.includes(":view(")&&rule.destination==="/competitions/:division/index.html"));
+ for(const rule of [...config.redirects,...config.rewrites].filter(rule=>rule.source.startsWith("/competitions/"))){
+  assert.doesNotMatch(rule.source,/overview|teams/);
+  assert.doesNotMatch(rule.destination,/\/overview$|\/teams$/);
+ }
  assert.equal(config.rewrites.some(rule=>rule.destination.includes("/app/")),false);
 });
 
@@ -73,7 +82,7 @@ test("ROUTE-02 / A03-04B: DEV redirects, supported views and security",async()=>
   // Shared server and normalized response shape: every original redirect
   // and invalid-path/security oracle remains checked, without repeat requests.
   for(const [path,status,location] of [
-   ["/competitions/it-1",308,"/competitions/it-1/overview"],
+   ["/competitions/it-1",308,"/competitions/it-1/standings"],
    ["/competitions/it-1?season=2&view=fixtures&matchday=7",308,"/competitions/it-1/fixtures?season=2&matchday=7"],
    ["/competitions/it-1?season=4&view=history&matchday=9",308,"/competitions/it-1/history?season=4"],
    ["/competitions/it-1?season=3&view=rules",308,"/competitions/it-1/rules?season=3"],
