@@ -1702,7 +1702,7 @@
   // Local and unconfigured preview hosts use the same canonical app paths.
   function appHref(route) {
     const host = (window.location.hostname || "").toLowerCase();
-    const previewOrigin = document.documentElement.dataset.faDevAppOrigin;
+    const previewOrigin = document.documentElement.dataset.fcDevAppOrigin;
     if (previewOrigin) {
       const path = route.replace(/^([^?#]*?)\/+(?=[?#]|$)/, "$1") || "/";
       return host === "app.localhost" ? path : previewOrigin + path;
@@ -1719,7 +1719,7 @@
     return (window.location.protocol || "https:") + "//app." + mainHost + clean;
   }
   function siteHref(path) {
-    const previewOrigin = document.documentElement.dataset.faDevSiteOrigin;
+    const previewOrigin = document.documentElement.dataset.fcDevSiteOrigin;
     if (previewOrigin) return previewOrigin + (path === "/" ? "" : path.replace(/^([^?#]*?)\/+(?=[?#]|$)/, "$1"));
     const host = (window.location.hostname || "").toLowerCase();
     if (!host.startsWith("app.")) return path;

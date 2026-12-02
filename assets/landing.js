@@ -218,8 +218,8 @@
   // Public CTA uses app.<domain>; local and unconfigured previews use canonical paths.
   const previewHost = (window.location?.hostname || "").toLowerCase();
   const preview = [...document.querySelectorAll('a.cta-primary')][0];
-  if (preview && document.documentElement.dataset.faDevAppOrigin) {
-    preview.href = document.documentElement.dataset.faDevAppOrigin + "/dashboard";
+  if (preview && document.documentElement.dataset.fcDevAppOrigin) {
+    preview.href = document.documentElement.dataset.fcDevAppOrigin + "/dashboard";
   } else if (preview && previewHost.startsWith("app.")) {
     preview.href = "/dashboard";
   } else if (preview && previewHost && !/^(?:localhost|::1)$/.test(previewHost) &&

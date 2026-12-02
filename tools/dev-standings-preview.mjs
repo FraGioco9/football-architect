@@ -194,8 +194,8 @@ function isMissingDocumentRequest(req,raw){
 function rewriteLocalAppShellLinks(body,enabled){
   if(!enabled)return body;
   const appOrigin="http://app.localhost:2000",siteOrigin="http://localhost:2000";
-  const config='<script>document.documentElement.dataset.faDevAppOrigin="'+appOrigin+
-    '";document.documentElement.dataset.faDevSiteOrigin="'+siteOrigin+'"</script>';
+  const config='<script>document.documentElement.dataset.fcDevAppOrigin="'+appOrigin+
+    '";document.documentElement.dataset.fcDevSiteOrigin="'+siteOrigin+'"</script>';
   return Buffer.from(body.toString("utf8").replace("</head>",config+"\n</head>")
     .replace(/(\bhref=")([^"#]+)(")/g,(all,prefix,href,quote)=>{
       if(/^\/(?:account|profile|dashboard|calendar|settings|admin|competitions|players|clubs|matches|history|inbox)(?:[/?#]|$)/.test(href))
@@ -206,12 +206,12 @@ function rewriteLocalAppShellLinks(body,enabled){
     }),"utf8");
 }
 function insertLocalDevelopmentSidebar(body,enabled){
-  return enabled&&body.includes('<nav class="fa-shell-nav"')
+  return enabled&&body.includes('<nav class="fc-shell-nav"')
     ?Buffer.from(addDevelopmentToAppHtml(body.toString('utf8')),'utf8')
     :body;
 }
 function insertNavigationPreview(body,enabled){
-  return enabled&&body.includes('<nav class="fa-shell-nav"')
+  return enabled&&body.includes('<nav class="fc-shell-nav"')
     ?Buffer.from(body.toString('utf8').replace('</head>','<script src="/__fc_dev__/navigation-preview.js"></script></head>'),'utf8')
     :body;
 }
