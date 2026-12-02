@@ -361,8 +361,8 @@
    const next=model.route(url.pathname);if(!next||next.base!==selected.base)return false;
    selectClubTab(url,next);return true;
   };
-  host.faFollowClubOverview=followOverviewLink;
-  own(()=>{if(host.faFollowClubOverview===followOverviewLink)delete host.faFollowClubOverview;});
+  host.fcFollowClubOverview=followOverviewLink;
+  own(()=>{if(host.fcFollowClubOverview===followOverviewLink)delete host.fcFollowClubOverview;});
   // Club identity is hydrated once for this controller, and translated only
   // on an actual locale change. Navigating views must not rewrite header
   // text, crest src/attributes, or flag markup, even during API completion.

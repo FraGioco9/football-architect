@@ -31,7 +31,7 @@
   const rememberWeek=(day=state.day)=>{manualWeekDay=day;pendingInitialWeek=false;delete root.dataset.calendarWeekPending};
   const currentWeekDay=()=>{
     const current=clockSnapshot?.current;
-    const viewedSeason=window.faCalendarSelectedSeason?.()??(Number(root.dataset.calendarSeason)||publicWorld?.seasonNumber||1);
+    const viewedSeason=window.fcCalendarSelectedSeason?.()??(Number(root.dataset.calendarSeason)||publicWorld?.seasonNumber||1);
     return current&&current.season===viewedSeason&&Number.isInteger(current.day)&&current.day>=1&&current.day<=56?current.day:state.day;
   };
   const kind=(d,w)=>w[d.kind];
@@ -78,7 +78,7 @@
   get('previous').addEventListener('click',()=>{if(state.day>7){const day=state.day-7;change({day},day<=7);rememberWeek()}});
   get('next').addEventListener('click',()=>{if(state.day<=49){const day=state.day+7;change({day},day>49);rememberWeek()}});
   for(const button of buttons){
-    button.addEventListener('click',()=>{if(typeof window.faCalendarShowDay==='function')window.faCalendarShowDay(button);else change({day:Number(button.dataset.calendarDay)});if(state.view==='week')rememberWeek()});
+    button.addEventListener('click',()=>{if(typeof window.fcCalendarShowDay==='function')window.fcCalendarShowDay(button);else change({day:Number(button.dataset.calendarDay)});if(state.view==='week')rememberWeek()});
     button.addEventListener('keydown',event=>{
       const day=state.day,start=Math.floor((day-1)/7)*7+1;
       const target={ArrowLeft:day-1,ArrowRight:day+1,ArrowUp:day-(state.view==='season'?7:1),ArrowDown:day+(state.view==='season'?7:1),PageUp:day-7,PageDown:day+7,
@@ -159,7 +159,7 @@
       devLabel.textContent=w[3]+' · '+w[2];
     }
     if(clockAdapter){
-      let projected;try{projected=clockAdapter.project(window.faCalendarSelectedSeason?.()??1,clockSnapshot)}catch{projected=clockAdapter.project(window.faCalendarSelectedSeason?.()??1,null)}
+      let projected;try{projected=clockAdapter.project(window.fcCalendarSelectedSeason?.()??1,clockSnapshot)}catch{projected=clockAdapter.project(window.fcCalendarSelectedSeason?.()??1,null)}
       for(const button of buttons){
         const day=Number(button.dataset.calendarDay),relative=projected.days[day-1].relative;
         if(relative)button.dataset.clockRelative=relative;
@@ -179,7 +179,7 @@
   const hasLocation=()=>Boolean(window.location?.href)&&typeof URL!=='undefined';
   const returnPath=()=>{
     const p=new URLSearchParams(window.location?.search||'');
-    const season=window.faCalendarSelectedSeason?.()??Number(root.dataset.calendarSeason);
+    const season=window.fcCalendarSelectedSeason?.()??Number(root.dataset.calendarSeason);
     const current=Math.max(1,window.faWorldState?.get?.().current?.season??season);
     const choice=window.faRoutesRegistry?.resolveSeasonQuery(p,current);
     if(season&&(season!==current||choice?.explicit))p.set('season',String(season));

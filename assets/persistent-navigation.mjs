@@ -739,7 +739,7 @@ async function installBrowserPilot(win,doc){
     const link=event.target?.closest?.('a[href]');
     if(!link||link.hasAttribute('download')||(link.target&&link.target!=='_self'))return;
     if(persistentFamily(displayed)===clubFamily&&!link.closest('.club-tabs')&&compatibleLocale(new URL(link.href))&&
-       main.querySelector('#club-page')?.faFollowClubOverview?.(link.href)){
+       main.querySelector('#club-page')?.fcFollowClubOverview?.(link.href)){
       coordinator.cancel();event.preventDefault();pane.scrollTop=0;rememberScroll();return;
     }
     if(persistentFamily(displayed)===competitionFamily&&win.faCompetitionRoute?.followHistoryLink?.(link.href)){

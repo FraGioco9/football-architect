@@ -55,7 +55,7 @@ export async function mountAuthoritativeCalendar({root,document=globalThis.docum
  if(!dialog)throw Error('Calendar UI unavailable');
  let payload=null,state='loading',selectionKey='',loadedSelection='',disabledCleared=false;
  const rendered=new WeakMap();
- const getSelection=()=>({season:window.faCalendarSelectedSeason?.()??Number(root.dataset.season||1),day:Number(dialog?.dataset.authoritativeDay||document.documentElement.dataset.calendarDay||1)});
+ const getSelection=()=>({season:window.fcCalendarSelectedSeason?.()??Number(root.dataset.season||1),day:Number(dialog?.dataset.authoritativeDay||document.documentElement.dataset.calendarDay||1)});
  const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n};
  const render=()=>{
   const t=words[document.documentElement.lang]||words.en;

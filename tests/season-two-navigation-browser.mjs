@@ -11,11 +11,11 @@ export async function verifySeasonTwoNavigation(page,baseUrl='http://localhost:2
  await page.waitForFunction(()=>window.faCompetitionContext?.selectedSeason===2&&window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative'&&!document.getElementById('app-fixtures-list')?.hidden);
  assert.equal(await page.locator('#app-fixtures-list .app-fixture-match').count(),8);
  await page.goto(baseUrl+'/calendar?season=2');
- await page.waitForFunction(()=>window.faWorldCalendar?.getPublicWorld?.()?.seasonNumber===2&&window.faCalendarSelectedSeason?.()===2);
+ await page.waitForFunction(()=>window.faWorldCalendar?.getPublicWorld?.()?.seasonNumber===2&&window.fcCalendarSelectedSeason?.()===2);
  await page.locator('#calendar-season-picker').focus();await page.keyboard.press('ArrowUp');
- await page.waitForFunction(()=>window.faCalendarSelectedSeason?.()===1);
+ await page.waitForFunction(()=>window.fcCalendarSelectedSeason?.()===1);
  await page.waitForFunction(()=>window.faWorldCalendar?.getPublicWorld?.()?.seasonNumber===2);
  await page.locator('#calendar-season-picker').focus();await page.keyboard.press('ArrowDown');
- await page.waitForFunction(()=>window.faCalendarSelectedSeason?.()===2);
+ await page.waitForFunction(()=>window.fcCalendarSelectedSeason?.()===2);
  return {historicalSeasonRetained:true,seasonTwoFixturesVisible:true,calendarKeyboardSeasonSelection:true};
 }

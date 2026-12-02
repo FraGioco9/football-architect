@@ -41,7 +41,7 @@
  let selectedSeason=Number(document.documentElement.dataset.calendarSeason)||null;
  let explicitSelection=new URL(location.href).searchParams.has('season');
  const getSelectedSeason=()=>selectedSeason;
- window.faCalendarSelectedSeason=getSelectedSeason;
+ window.fcCalendarSelectedSeason=getSelectedSeason;
  const validSeason=n=>Number.isInteger(n)&&n>=1&&n<=(dev?Math.max(1,readDebugSeason()):999999999);
  function syncCalendarLink(){if(!active())return;const mode=document.documentElement.dataset.calendarView==="week"?"week":"season";const route="/calendar?calendarView="+mode;document.getElementById("app-nav-calendar")?.setAttribute("href",window.faAppHref?.(route)||route)}
  function calendarQuery(season,source,{keepExplicit=false}={}){
@@ -90,7 +90,7 @@
   syncCalendarLink();
   window.dispatchEvent(new CustomEvent('fc:calendar-selection-change'));
   if(typeof updateCurrentDay==='function')updateCurrentDay();
-  window.faCalendarSyncWeek?.();
+  window.fcCalendarSyncWeek?.();
  }
 
  window.addEventListener('fc:dev-progress-change',updateSeason,{signal});
@@ -142,7 +142,7 @@
    currentWeekShortcutButton.disabled=!showShortcut;
    for(const option of weekMenu.children){option.textContent=calendarTexts().week+' '+option.dataset.menuValue;option.setAttribute('aria-selected',String(Number(option.dataset.menuValue)===week))}
   }
-  window.faCalendarSyncWeek=syncWeek;
+  window.fcCalendarSyncWeek=syncWeek;
   for(const a of [prev,next])a.addEventListener('click',()=>queueMicrotask(syncWeek));
   window.addEventListener('popstate',()=>queueMicrotask(()=>{syncWeek();syncCalendarLink()}),{signal});
   window.addEventListener('fc:dev-progress-change',()=>queueMicrotask(syncWeek),{signal});
@@ -214,8 +214,8 @@
   }
   if(!dialog.open&&closingTimer===null){dialog.showModal();if(keyboardOpen)closeButton.focus({preventScroll:true});else {dialog.tabIndex=-1;dialog.focus({preventScroll:true})}}
  }
- window.faCalendarShowDay=day=>showDay(day,day);
- observe(()=>{updateSeason();window.faCalendarSyncWeek?.();refreshMarkerLabels()},['lang']);
+ window.fcCalendarShowDay=day=>showDay(day,day);
+ observe(()=>{updateSeason();window.fcCalendarSyncWeek?.();refreshMarkerLabels()},['lang']);
  function placeTooltip(element){const bounds=element.getBoundingClientRect();tooltip.hidden=false;const w=tooltip.offsetWidth;tooltip.style.left=Math.max(10,Math.min(innerWidth-w-10,bounds.left+bounds.width/2-w/2))+'px';tooltip.style.top=(bounds.bottom+10+tooltip.offsetHeight<innerHeight?bounds.bottom+8:Math.max(8,bounds.top-tooltip.offsetHeight-8))+'px'}
  for(const marker of root.querySelectorAll('.calendar-event')){
   const day=marker.closest('[data-calendar-day]'),data=dayModel[Number(day?.dataset.calendarDay)-1];
@@ -235,9 +235,9 @@
  }
  function currentDay(){if(!dev){const world=window.faWorldCalendar?.getPublicWorld?.();return world&&world.seasonNumber===selectedSeason&&Number.isInteger(world.day)&&world.day>=1&&world.day<=56?world.day:0}const n=window.fcDevWorldClockSnapshot?.current?.day;if(dev&&Number.isInteger(n)&&n>=1&&n<=56)return n;try{const stored=sessionStorage.getItem('football-conductor:calendar-dev-world-day');const value=stored===null?NaN:Number(stored);return Number.isInteger(value)&&value>=1&&value<=56?value:1}catch{return 1}}
  function updateCurrentDay(){if(!active())return;const n=dev?(selectedSeason===readDebugSeason()?currentDay():0):currentDay();for(const cell of root.querySelectorAll('[data-calendar-day]')){const current=Number(cell.dataset.calendarDay)===n;if(current){cell.dataset.devCurrentDay='true';cell.setAttribute('aria-current','true')}else{delete cell.dataset.devCurrentDay;cell.removeAttribute('aria-current')}}document.querySelector('style[data-calendar-dev-highlight]')?.remove()}
- window.addEventListener('fc:public-calendar-change',()=>{updateSeason();updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
- window.addEventListener('fc:dev-world-day-change',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
- window.addEventListener('fc:world-clock-snapshot',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
+ window.addEventListener('fc:public-calendar-change',()=>{updateSeason();updateCurrentDay();window.fcCalendarSyncWeek?.()},{signal});
+ window.addEventListener('fc:dev-world-day-change',()=>{updateCurrentDay();window.fcCalendarSyncWeek?.()},{signal});
+ window.addEventListener('fc:world-clock-snapshot',()=>{updateCurrentDay();window.fcCalendarSyncWeek?.()},{signal});
  updateCurrentDay();
  document.documentElement.dataset.calendarUiReady='true';
  window.dispatchEvent(new CustomEvent('fc:calendar-ui-ready'));
@@ -246,10 +246,10 @@
   lifetime.abort();
   for(const observer of observers)observer.disconnect();
   previousFocus=null;finishClose();dialog.remove();tooltip.remove();
-  if(window.faCalendarSelectedSeason===getSelectedSeason){
-   delete window.faCalendarSelectedSeason;
-   delete window.faCalendarSyncWeek;
-   delete window.faCalendarShowDay;
+  if(window.fcCalendarSelectedSeason===getSelectedSeason){
+   delete window.fcCalendarSelectedSeason;
+   delete window.fcCalendarSyncWeek;
+   delete window.fcCalendarShowDay;
   }
   delete document.documentElement.dataset.calendarUiReady;
   mounted.delete(root);
