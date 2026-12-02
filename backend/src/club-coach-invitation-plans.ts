@@ -8,7 +8,7 @@ import type {Database,Statement} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {coachInvitationCancelledInboxStatements,coachContractInboxStatements} from './inbox.ts';
-import {economicReconciliationGuard,postFreshCoachSettlement} from './economic-ledger.ts';
+import {economicAssert,economicReconciliationGuard,postFreshCoachSettlement} from './economic-ledger.ts';
 import {prepareTerminationEvidence,prepareTerminationPosting} from './club-coach-termination-plans.ts';
 import {prepareCoachFunding} from './club-coach-funding.ts';
 import {assertCoachSalaryImmutable} from './club-coach-amendment-policy.ts';
@@ -200,7 +200,7 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
 /** New-term immutable acceptance proof. Historical replay intentionally
  * does not depend on today's salary, custody or an open contract; later lawful
  * renewals and exits must not erase the original signed receipt. */
-const acceptedNewTermSql=`SELECT e.contract_id AS contractId
+const acceptedNewTermSql=`SELECT e.contract_id AS contractId,i.kind AS invitationKind
  FROM club_coach_events e JOIN club_coach_invitations i ON i.id=e.invitation_id
  JOIN club_coach_contracts c ON c.id=e.contract_id AND c.invitation_id=i.id
  WHERE e.id=? AND e.business_key=? AND e.request_hash=? AND e.actor_id=?
@@ -208,45 +208,59 @@ const acceptedNewTermSql=`SELECT e.contract_id AS contractId
  AND i.candidate_id=e.actor_id AND i.resolved_at=e.occurred_at AND c.signed_at=i.resolved_at
  AND e.club_key=i.club_key AND c.club_key=i.club_key AND c.coach_id=i.candidate_id
  AND e.generation=i.generation AND c.generation=i.generation
- AND c.initial_seasons=i.initial_seasons AND c.auto_renew=i.auto_renew AND c.annual_salary_base=i.annual_salary_base
- AND (i.kind='appointment' OR (i.kind='replacement' AND EXISTS(
-  SELECT 1 FROM club_coach_events x
-  JOIN club_coach_verified_terminations v ON v.event_id=x.id AND v.contract_id=x.contract_id
-  JOIN club_coach_settlements s ON s.id=v.id AND s.kind='dismissal'
-  JOIN club_coach_exit_obligations o ON o.receipt_id=v.id AND o.contract_id=v.contract_id
-  JOIN club_coach_contracts prior ON prior.id=o.contract_id AND prior.closed_at=o.closed_at AND prior.close_reason=o.close_reason
-  WHERE x.id='coach-replaced:'||i.id AND x.invitation_id=i.id AND x.kind='replaced'
-  AND x.actor_id=i.candidate_id AND x.club_key=i.club_key AND x.generation=i.generation
-  AND x.occurred_at=i.resolved_at AND x.season=e.season AND x.day=e.day
-  AND prior.id=i.expected_contract_id AND prior.club_key=i.club_key AND prior.generation=i.generation
-  AND prior.coach_id<>c.coach_id AND prior.closed_at=i.resolved_at AND prior.close_reason='replaced'
-  AND prior.version=i.expected_contract_version+1
-  AND json_extract(x.payload_json,'$.contractVersion')=i.expected_contract_version
-  AND s.id='coach-termination:'||prior.id
-  AND (s.amount_base=0 OR EXISTS(SELECT 1 FROM club_coach_journal_obligations j
-   WHERE j.receipt_id=v.id AND j.transaction_id=v.transaction_id))
- )) OR (i.kind='renewal' AND EXISTS(
-  SELECT 1 FROM club_coach_contracts prior JOIN club_coach_events x ON x.contract_id=prior.id
-  WHERE prior.id=i.expected_contract_id AND prior.club_key=i.club_key
-  AND prior.coach_id=i.candidate_id AND prior.generation=i.generation
-  AND prior.close_reason='expired' AND prior.closed_at=i.resolved_at
-  AND prior.version IN (i.expected_contract_version+1,i.expected_contract_version+2)
-  AND x.kind='contract_expired' AND x.actor_id='system:coach-boundary'
-  AND x.generation=i.generation AND x.club_key=i.club_key
-  AND x.season=prior.end_season AND x.day=56 AND x.occurred_at=prior.closed_at
-  AND json_extract(x.payload_json,'$.previousVersion')=prior.version-1
-  AND json_extract(x.payload_json,'$.endSeason')=prior.end_season
-  AND e.season=x.season AND e.day=56
-  AND json_extract(e.payload_json,'$.kind')='renewal'
-  AND json_extract(e.payload_json,'$.previousContractId')=prior.id
-  AND json_extract(e.payload_json,'$.startSeason')=c.start_season
-  AND c.start_season=prior.end_season+1 AND c.start_day=1
-  AND c.first_payday_tick=prior.end_season*56+28
-  AND (prior.first_payday_tick>prior.end_season*56 OR EXISTS(
-   SELECT 1 FROM club_coach_verified_paydays v WHERE v.contract_id=prior.id
-    AND v.generation=prior.generation AND v.season=prior.end_season AND v.day=56))
-  AND NOT EXISTS(SELECT 1 FROM club_coach_settlements r WHERE r.contract_id=prior.id AND r.kind IN ('dismissal','resignation'))
- )))`;
+ AND c.initial_seasons=i.initial_seasons AND c.auto_renew=i.auto_renew AND c.annual_salary_base=i.annual_salary_base`;
+// Keep the common receipt and each kind's proof in independent SQL
+// statements in the same batch. D1 caps expression trees at depth 100.
+// Do not expand both verified ledger views into an OR in a world-state
+// insert guard (which also compiles unrelated world triggers).
+function acceptedKindGuards(db:Database,kind:unknown,invitationId:string,contractId:string,eventId:string):Statement[]{
+ if(kind==='appointment')return [];
+ if(kind==='replacement')return [
+  economicAssert(db,`SELECT 1 FROM club_coach_invitations i
+   JOIN club_coach_events e ON e.id=? AND e.invitation_id=i.id
+   JOIN club_coach_contracts c ON c.id=e.contract_id
+   JOIN club_coach_events x ON x.id='coach-replaced:'||i.id AND x.invitation_id=i.id
+   JOIN club_coach_contracts prior ON prior.id=i.expected_contract_id AND prior.id=x.contract_id
+   WHERE i.id=? AND i.kind='replacement' AND c.id=? AND x.kind='replaced'
+   AND x.actor_id=i.candidate_id AND x.club_key=i.club_key AND x.generation=i.generation
+   AND x.occurred_at=i.resolved_at AND x.season=e.season AND x.day=e.day
+   AND prior.club_key=i.club_key AND prior.generation=i.generation AND prior.coach_id<>c.coach_id
+   AND prior.closed_at=i.resolved_at AND prior.close_reason='replaced' AND prior.version=i.expected_contract_version+1
+   AND json_extract(x.payload_json,'$.contractVersion')=i.expected_contract_version`,[eventId,invitationId,contractId]),
+  economicAssert(db,`SELECT 1 FROM club_coach_invitations i
+   JOIN club_coach_verified_terminations v ON v.event_id='coach-replaced:'||i.id AND v.contract_id=i.expected_contract_id
+   JOIN club_coach_settlements s ON s.id=v.id AND s.kind='dismissal'
+   JOIN club_coach_exit_obligations o ON o.receipt_id=v.id AND o.contract_id=v.contract_id
+   JOIN club_coach_contracts prior ON prior.id=o.contract_id AND prior.closed_at=o.closed_at AND prior.close_reason=o.close_reason
+   WHERE i.id=? AND s.id='coach-termination:'||prior.id
+   AND (s.amount_base=0 OR EXISTS(SELECT 1 FROM club_coach_journal_obligations j
+    WHERE j.receipt_id=v.id AND j.transaction_id=v.transaction_id))`,[invitationId])
+ ];
+ if(kind==='renewal')return [
+  economicAssert(db,`SELECT 1 FROM club_coach_invitations i
+   JOIN club_coach_events e ON e.id=? AND e.invitation_id=i.id
+   JOIN club_coach_contracts c ON c.id=e.contract_id
+   JOIN club_coach_contracts prior ON prior.id=i.expected_contract_id
+   JOIN club_coach_events x ON x.contract_id=prior.id AND x.kind='contract_expired'
+   WHERE i.id=? AND i.kind='renewal' AND c.id=?
+   AND prior.club_key=i.club_key AND prior.coach_id=i.candidate_id AND prior.generation=i.generation
+   AND prior.close_reason='expired' AND prior.closed_at=i.resolved_at
+   AND prior.version IN (i.expected_contract_version+1,i.expected_contract_version+2)
+   AND x.actor_id='system:coach-boundary' AND x.generation=i.generation AND x.club_key=i.club_key
+   AND x.season=prior.end_season AND x.day=56 AND x.occurred_at=prior.closed_at
+   AND json_extract(x.payload_json,'$.previousVersion')=prior.version-1
+   AND json_extract(x.payload_json,'$.endSeason')=prior.end_season
+   AND e.season=x.season AND e.day=56 AND json_extract(e.payload_json,'$.kind')='renewal'
+   AND json_extract(e.payload_json,'$.previousContractId')=prior.id AND json_extract(e.payload_json,'$.startSeason')=c.start_season
+   AND c.start_season=prior.end_season+1 AND c.start_day=1 AND c.first_payday_tick=prior.end_season*56+28`,[eventId,invitationId,contractId]),
+  economicAssert(db,`SELECT 1 FROM club_coach_invitations i JOIN club_coach_contracts prior ON prior.id=i.expected_contract_id
+   WHERE i.id=? AND (prior.first_payday_tick>prior.end_season*56 OR EXISTS(
+    SELECT 1 FROM club_coach_verified_paydays v WHERE v.contract_id=prior.id
+     AND v.generation=prior.generation AND v.season=prior.end_season AND v.day=56))
+   AND NOT EXISTS(SELECT 1 FROM club_coach_settlements s WHERE s.contract_id=prior.id AND s.kind IN ('dismissal','resignation'))`,[invitationId])
+ ];
+ throw staleInvitation();
+}
 /** Internal new-term command; the HTTP adapter is deliberately not wired.
  * Appointment and replacement share session-bound admission and immutable
  * acceptance proof. A replacement must also prove the incumbent's exact
@@ -262,6 +276,8 @@ export async function executeCoachNewTermAcceptance(db:Database,session:ClubSess
   if(existing.kind!=='accepted'||existing.invitationId!==invitationId||!existing.contractId)throw staleInvitation();
   const proof=await db.batch([clubSessionGuard(db,session,now),db.prepare(acceptedNewTermSql).bind(...args)]);
   if(proof[1].results.length!==1||proof[1].results[0].contractId!==existing.contractId)throw staleInvitation();
+  const kind=proof[1].results[0].invitationKind;
+  await db.batch([clubSessionGuard(db,session,now),economicAssert(db,acceptedNewTermSql+' AND i.kind=? AND c.id=?',[...args,kind,existing.contractId]),...acceptedKindGuards(db,kind,invitationId,existing.contractId,identity.eventId)]);
   return existing;
  };
  try{
@@ -271,10 +287,10 @@ export async function executeCoachNewTermAcceptance(db:Database,session:ClubSess
   if(!['appointment','replacement','renewal'].includes(plan.invitation.kind)||!plan.requiresEconomicProof||!plan.contractId)throw staleInvitation();
   if(plan.invitation.kind!=='replacement'&&plan.posting)throw staleInvitation();
   const c=plan.contractId,i=plan.invitation;
-  const freshProof=abortUnless(db,acceptedNewTermSql+
-   " AND c.id=? AND c.closed_at IS NULL AND c.version=1 AND c.annual_salary_base=i.annual_salary_base AND c.end_season=c.start_season+i.initial_seasons-1",
-   [...args,c]);
-  const effects:Statement[]=[freshProof,
+  const freshProof=economicAssert(db,acceptedNewTermSql+
+   " AND i.kind=? AND c.id=? AND c.closed_at IS NULL AND c.version=1 AND c.annual_salary_base=i.annual_salary_base AND c.end_season=c.start_season+i.initial_seasons-1",
+   [...args,i.kind,c]);
+  const effects:Statement[]=[freshProof,...acceptedKindGuards(db,i.kind,invitationId,c,identity.eventId),
    ...coachContractInboxStatements(db,c,i.club_key,[{id:plan.eventId,kind:'accepted',occurredAt:now}],now)];
   if(i.kind==='replacement'){
    if(!i.expected_contract_id)throw staleInvitation();
