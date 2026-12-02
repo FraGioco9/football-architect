@@ -12,6 +12,10 @@ import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.
 import {handlePlayer} from '../src/http-player.ts';
 import {prepareExistingCoachCommitments,verifyOpeningCoachCommitments} from '../src/club-coach-funding.ts';
 import {readWorld} from '../src/world-repository.ts';
+import {seedUnifiedOperator} from './fixtures/unified-operator.ts';
+import {changeClubLicense} from '../src/club-licenses.ts';
+import {readClubAuthority,readAccountClubAuthority} from '../src/club-role-authority.ts';
+import {prepareAccountRoleDeletion} from '../src/club-role-account-deletion.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {sendCoachInvitation,resolveCoachInvitationWithoutPayment} from '../src/club-coach-invitation-commands.ts';
 
@@ -164,10 +168,10 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 
  // Exercise actual HTTP security boundary using the same funded world.
- const origin='http://localhost:2000',env={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
+ const origin='http://localhost:2000',httpEnv={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
  const post=(path:string,who:typeof president,body:unknown,key:string,csrf=who.csrfToken,requestOrigin=origin)=>
-  handlePlayer(new Request(origin+'/api/player/club-roles/'+path,{method:'POST',headers:{Cookie:'fa_player_local='+who.token,Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),env);
- const get=(path:string,who:typeof president)=>handlePlayer(new Request(origin+'/api/player/club-roles/'+path,{headers:{Cookie:'fa_player_local='+who.token}}),env);
+  handlePlayer(new Request(origin+'/api/player/club-roles/'+path,{method:'POST',headers:{Cookie:'fa_player_local='+who.token,Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),httpEnv);
+ const get=(path:string,who:typeof president)=>handlePlayer(new Request(origin+'/api/player/club-roles/'+path,{headers:{Cookie:'fa_player_local='+who.token}}),httpEnv);
  const exitPath='contracts/'+replacedZero.contractId+'/dismiss',exitKey=crypto.randomUUID(),body={expectedVersion:1,confirmed:true};
  const beforeHttp=await snapshot();
  expect((await get(exitPath,president)).status).toBe(405);
@@ -238,6 +242,52 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  // later publication on its own: the caller also pins ledger cardinality.
  await db.batch(await verifyOpeningCoachCommitments(db,opening,clubs));
  expect(await q('SELECT annual_salary_base FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual({annual_salary_base:2});
+ expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // Verify the live custody writer, not a second role store. Same-club
+ // acquisition needs separate consent, never implicit Admin custody.
+ const roleNow=Math.floor(Date.now()/1000);
+ const admin=(await seedUnifiedOperator(db,'coach-role-transition','coach-role-transition@example.invalid',roleNow,createOpaqueToken())).session;
+ const replacementPresident=await session('exit-president-next');
+ const coachId=next.actor.id,clubKey='IT-1';
+ const incumbent=await q('SELECT * FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first();
+ const roleBefore=await snapshot();
+ const custody=(accountId:string|null,expectedAccountId:string|null,expectedVersion:number,club=clubKey)=>
+  changeClubLicense(db,admin,{clubKey:club,accountId,expectedAccountId,expectedVersion},roleNow);
+ await expect(custody(coachId,president.actor.id,1)).rejects.toMatchObject({code:'coach_license_consent_required'});
+ await expect(custody(coachId,null,0,'IT-2')).rejects.toMatchObject({code:'club_role_conflict'});
+ await expect(custody(president.actor.id,null,0,'IT-2')).rejects.toMatchObject({code:'club_role_conflict'});
+ await expect(prepareAccountRoleDeletion(db,coachId,roleNow)).rejects.toMatchObject({code:'account_active_roles'});
+ await expect(prepareAccountRoleDeletion(db,president.actor.id,roleNow)).rejects.toMatchObject({code:'account_active_roles'});
+ expect(await snapshot()).toEqual(roleBefore);
+ expect((await readClubAuthority(db,clubKey,roleNow)).authority).toMatchObject({presidentAccount:president.actor.id,coachAccount:coachId});
+ await custody(null,president.actor.id,1);
+ expect((await readClubAuthority(db,clubKey,roleNow)).authority).toMatchObject({formalPresident:null,presidentAccount:null,formalCoach:coachId,coachAccount:coachId});
+ await custody(replacementPresident.actor.id,null,2);
+ expect((await readClubAuthority(db,clubKey,roleNow)).authority).toMatchObject({formalPresident:replacementPresident.actor.id,presidentAccount:replacementPresident.actor.id,formalCoach:coachId,coachAccount:coachId});
+ expect(await q('SELECT * FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual(incumbent);
+ expect((await readAccountClubAuthority(db,president.actor.id,roleNow)).clubKey).toBeNull();
+ // A deletion plan that saw no pending offer cannot remove an account
+ // after a concurrent invitation. Retain the immutable historical evidence.
+ const candidate=await session('exit-delete-candidate');
+ await q("UPDATE player_accounts SET username='exit_delete_candidate' WHERE id=?",candidate.actor.id).run();
+ const staleDelete=await prepareAccountRoleDeletion(db,candidate.actor.id,roleNow);
+ const pending=await sendCoachInvitation(db,replacementPresident,clubKey,'exit_delete_candidate',
+  {initialSeasons:1,annualSalaryBase:2,autoRenew:false},crypto.randomUUID(),roleNow);
+ const pendingState=await snapshot();
+ await expect(db.batch([...staleDelete.guards,...staleDelete.effects,q('DELETE FROM player_accounts WHERE id=?',candidate.actor.id)])).rejects.toThrow();
+ expect(await snapshot()).toEqual(pendingState);
+ const deletion=await prepareAccountRoleDeletion(db,candidate.actor.id,roleNow);
+ await expect(db.batch([...deletion.guards,...deletion.effects,q('DELETE FROM player_accounts WHERE id=?',candidate.actor.id),economicAssert(db,'SELECT 1 WHERE 0')])).rejects.toThrow();
+ expect(await snapshot()).toEqual(pendingState);
+ expect(await q('SELECT id FROM player_accounts WHERE id=?',candidate.actor.id).first()).toEqual({id:candidate.actor.id});
+ await db.batch([...deletion.guards,...deletion.effects,q('DELETE FROM player_accounts WHERE id=?',candidate.actor.id)]);
+ expect(await q('SELECT id FROM player_accounts WHERE id=?',candidate.actor.id).first()).toBeNull();
+ expect(await q('SELECT status,candidate_id FROM club_coach_invitations WHERE id=?',pending.invitationId).first()).toEqual({status:'cancelled',candidate_id:candidate.actor.id});
+ expect(await q("SELECT kind,actor_id FROM club_coach_events WHERE invitation_id=? AND kind='cancelled'",pending.invitationId).first()).toEqual({kind:'cancelled',actor_id:candidate.actor.id});
+ expect(await q("SELECT recipient_account_id FROM inbox_messages WHERE source_id=?",'coach-invitation-terminal:'+pending.invitationId).first()).toEqual({recipient_account_id:replacementPresident.actor.id});
+ expect(await q('SELECT * FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual(incumbent);
  expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);

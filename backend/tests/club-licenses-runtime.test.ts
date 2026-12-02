@@ -165,7 +165,7 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect(created.status,JSON.stringify({error:created.data?.error,diagnostics:created.diagnostics})).toBe(200);
  expect((await offerCall('',offerBody,token,csrf,requestKey)).data).toEqual(created.data);
  const offerPath='/'+created.data.invitationId;
- expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data).toMatchObject({status:'pending',actions:['decline'],annualSalaryBase:100});
+ expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data).toMatchObject({status:'pending',actions:['decline','accept'],annualSalaryBase:100});
  expect((await offerCall(offerPath)).data.actions).toEqual(['cancel']);
  const accountRoles=await (await projection('/api/player/club-roles')).json() as any;
  expect(accountRoles).toMatchObject({authority:{clubKey:'IT-1',formalPresident:true,effectiveCoach:true},canInvite:false,contract:null,
@@ -175,7 +175,12 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect(candidateRoles).toMatchObject({authority:{clubKey:null},outgoingInvitation:null,canInvite:false});
 
  expect((await offerCall(offerPath+'/decline',{},token,csrf)).status).toBe(404);
- expect((await offerCall(offerPath+'/accept',{},otherToken,otherCsrf)).status).toBe(404);
+ // Acceptance now has a real route. An unfunded fixture must fail closed,
+ // not appear successful or mutate the existing invitation/contract.
+ const unfunded=await offerCall(offerPath+'/accept',{},otherToken,otherCsrf);
+ expect(unfunded.status,JSON.stringify({error:unfunded.data?.error,diagnostics:unfunded.diagnostics})).toBe(503);
+ expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data.status).toBe('pending');
+ expect((await db.prepare('SELECT count(*) AS n FROM club_coach_contracts').first<{n:number}>())?.n).toBe(0);
  expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages.filter((m:any)=>m.templateKey==='coach.invited')).toHaveLength(1);
  const declined=await offerCall(offerPath+'/decline',{},otherToken,otherCsrf);
  expect(declined.status,JSON.stringify({error:declined.data?.error,diagnostics:declined.diagnostics})).toBe(200);
