@@ -1,6 +1,6 @@
 /** #855: independent Coach obligations must reconcile before the existing
  * calendar advances. Same-batch guards prevent a racing change to the cohort.
- * No settlement runner, payment, renewal or calendar mutation here. */
+ * The archive orchestrator consumes these predicates after bounded per-term transitions. */
 import type {Database,Statement} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {ApiError} from './errors.ts';

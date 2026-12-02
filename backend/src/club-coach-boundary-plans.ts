@@ -14,7 +14,10 @@ import {preparePayrollCalendarGuards} from './payroll-settlement-command.ts';
 import {coachActivityDecision,coachSeasonEndDecision} from './club-coach-lifecycle-policy.ts';
 import {prepareCoachActivityObservation} from './club-coach-activity-plans.ts';
 import {prepareRenewalFunding} from './club-coach-renewal-funding.ts';
-import {coachContractInboxStatements} from './inbox.ts';
+import {coachContractInboxStatements,coachInvitationCancelledInboxStatements} from './inbox.ts';
+import type {InvitationEvidence} from './club-coach-invitation-policy.ts';
+import type {WorldV1} from './types.ts';
+import {prepareCoachSeasonBoundaryGuards} from './club-coach-calendar-guards.ts';
 
 type Term={id:string;club_key:string;coach_id:string;generation:string;version:number;signed_at:number;end_season:number;annual_salary_base:number;auto_renew:number;renewal_disabled_at:number|null;last_access_at:number};
 const sql=`SELECT c.id,c.club_key,c.coach_id,c.generation,c.version,c.signed_at,c.end_season,c.annual_salary_base,c.auto_renew,c.renewal_disabled_at,g.last_access_at
@@ -61,7 +64,7 @@ export async function prepareCoachSeasonBoundary(db:Database,contractId:string,n
 }
 
 /** Bounded Admin-only season boundary command. One contract per transaction.
- * No HTTP route or calendar orchestration yet. A retry proves the original
+ * Called only by the authenticated season archive orchestration. A retry proves the original
  * immutable boundary plus resulting term, not merely an event's existence.
  * Do not interpret funding failure as expiry or alter the agreed wage. */
 export async function executeCoachSeasonBoundary(db:Database,session:AdminSession,input:{contractId:string;generation:string;season:number;revision:number},now:number){
@@ -99,7 +102,8 @@ export async function executeCoachSeasonBoundary(db:Database,session:AdminSessio
   if(world.generation!==generation||world.seasonNumber!==season||world.revision!==revision||world.day!==56||world.phase!=='active')throw unavailable();
   const plan=await prepareCoachSeasonBoundary(db,contractId,now);
   if(plan.world.generation!==generation||plan.world.revision!==revision||plan.eventId!==id)throw unavailable();
-  await db.batch([access(),abortUnless(db,scopeSql,scopeArgs),...plan.guards,...plan.effects,
+  const cleanup=await prepareBoundaryInvitationCleanup(db,plan.clubKey,plan.world,plan.eventId,now);
+  await db.batch([access(),abortUnless(db,scopeSql,scopeArgs),...plan.guards,...cleanup.guards,...plan.effects,...cleanup.effects,
    abortUnless(db,receiptSql+" AND c.annual_salary_base=? AND c.version=? AND c.end_season=? AND e.kind=? AND e.occurred_at=?",
     [...args,plan.annualSalaryBase,plan.previousVersion+1,plan.endSeason,plan.kind,now]),
    economicReconciliationGuard(db)]);
@@ -108,4 +112,49 @@ export async function executeCoachSeasonBoundary(db:Database,session:AdminSessio
   const prior=await previous();if(prior)return prior;
   throw error;
  }
+}
+
+/** A standalone final boundary invalidates any pending proposal pinned to
+ * the previous contract version. Negotiated acceptance uses the planner,
+ * not this executor, so its accepted invitation is never cancelled here. */
+async function prepareBoundaryInvitationCleanup(db:Database,clubKey:string,world:WorldV1,boundaryId:string,now:number){
+ const fields='id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at,status,resolved_at';
+ const keys=fields.split(',') as (keyof InvitationEvidence)[];
+ const sql="SELECT "+fields+" FROM club_coach_invitations WHERE club_key=? AND status='pending'";
+ const row=await db.prepare(sql).bind(clubKey).first<InvitationEvidence>();
+ if(!row)return {guards:[abortUnless(db,'SELECT 1 WHERE NOT EXISTS('+sql+')',[clubKey])],effects:[] as Statement[]};
+ if(now<row.created_at)throw unavailable();
+ const status=now>=row.expires_at?'expired':'cancelled';
+ const id='coach-invitation-terminal:'+row.id;
+ const payload={reason:status==='expired'?'timeout':'stale_authority',boundaryEventId:boundaryId};
+ return {guards:[abortUnless(db,'SELECT 1 FROM ('+sql+') WHERE '+keys.map(k=>k+' IS ?').join(' AND '),[clubKey,...keys.map(k=>row[k])])],
+ effects:[
+  db.prepare("UPDATE club_coach_invitations SET status=?,resolved_at=? WHERE id=? AND status='pending'").bind(status,now,row.id),
+  db.prepare(`INSERT INTO club_coach_events
+   (id,business_key,request_hash,club_key,contract_id,invitation_id,actor_id,kind,generation,season,day,occurred_at,payload_json)
+   VALUES(?,?,?,?,NULL,?,'system:coach-boundary',?,?,?,?,?,?)`).bind(id,id,await hashText(JSON.stringify([row.id,status,boundaryId])),clubKey,row.id,status,world.generation,world.seasonNumber,56,now,JSON.stringify(payload)),
+  abortUnless(db,"SELECT 1 FROM club_coach_invitations i JOIN club_coach_events e ON e.invitation_id=i.id WHERE i.id=? AND i.status=? AND i.resolved_at=? AND e.id=? AND e.kind=? AND json_extract(e.payload_json,'$.boundaryEventId')=?",[row.id,status,now,id,status,boundaryId]),
+  ...coachInvitationCancelledInboxStatements(db,{id,invitationId:row.id,clubKey,now,status,recipients:[row.inviter_id,row.candidate_id]})
+ ]};
+}
+
+/** Bounded, resumable preparation of the existing archive action. Never
+ * changes the world revision or reports archive success for partial work.
+ * Each successful term transition is independently durable. The archive
+ * transaction must recheck the complete-cohort predicate. */
+export async function prepareCoachBoundariesForArchive(db:Database,session:AdminSession,world:WorldV1,now:number):Promise<Statement[]>{
+ if(world.phase!=='active'||world.day!==56||world.seasonNumber<1)throw unavailable();
+ const scope=abortUnless(db,"SELECT 1 FROM world_state WHERE id=1 AND generation=? AND season_number=? AND revision=? AND day=56 AND phase='active'",[world.generation,world.seasonNumber,world.revision]);
+ const access=sessionGuard(db,session,now);
+ // No mutation is attempted on inconsistent old generations or overdue terms.
+ const consistent=abortUnless(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_coach_contracts WHERE closed_at IS NULL AND (generation<>? OR end_season<?))",[world.generation,world.seasonNumber]);
+ const rows=await db.batch([access,scope,consistent,db.prepare(
+  "SELECT id FROM club_coach_contracts WHERE closed_at IS NULL AND generation=? AND end_season=? ORDER BY club_key,id LIMIT 4").bind(world.generation,world.seasonNumber)]);
+ for(const row of rows[3].results){
+  if(typeof row.id!=='string')throw unavailable();
+  await executeCoachSeasonBoundary(db,session,{contractId:row.id,generation:world.generation,season:world.seasonNumber,revision:world.revision},now);
+ }
+ // If additional work remains the existing archive action stays pending;
+ // a new invocation discovers remaining open terms from canonical storage.
+ return prepareCoachSeasonBoundaryGuards(db,world);
 }

@@ -26,3 +26,13 @@ test('opt-out or an inactivity gap causes natural expiry, never renewal',()=>{
  assert.deepEqual(coachSeasonEndDecision({...final,renewalDisabledAt:100}),{kind:'expire'});
  assert.deepEqual(coachSeasonEndDecision({...final,autoRenew:false}),{kind:'expire'});
 });
+
+test('terminal settlement or funding HOLD cannot silently expire a still-valid renewal clause',()=>{
+ for(const season of [1,2,10]){
+  const atEnd={...final,season,endSeason:season};
+  assert.deepEqual(coachSeasonEndDecision({...atEnd,affordabilityProven:false}),{kind:'hold',reason:'renewal_funding_unproven'});
+  assert.deepEqual(coachSeasonEndDecision({...atEnd,finalPaydaySettled:false,renewalDisabledAt:100}),{kind:'hold',reason:'payday_pending'});
+  assert.deepEqual(coachSeasonEndDecision({...atEnd,renewalDisabledAt:100}),{kind:'expire'});
+  assert.deepEqual(coachSeasonEndDecision(atEnd),{kind:'renew',endSeason:season+1});
+ }
+});

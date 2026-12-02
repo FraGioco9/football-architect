@@ -10,6 +10,7 @@ import {abortUnless,sessionGuard,replay,type Outcome} from './command-guards.ts'
 import {readWorld} from './world-repository.ts';
 import {preparePayrollCalendarGuards} from './payroll-settlement-command.ts';
 import {prepareCoachPaydayCalendarGuards} from './club-coach-calendar-guards.ts';
+import {prepareCoachBoundariesForArchive} from './club-coach-boundary-plans.ts';
 import {verifyLineupSeasonArchiveV1} from './lineup-season-archive-proof.ts';
 import {canArchiveAtTerminalMilestone} from './domain/calendar/terminal-milestone-policy.ts';
 
@@ -39,6 +40,10 @@ export async function archiveSeasonLineupV1(
  ).bind(world.seasonNumber).first<{event_order:number;status:string}>();
  if(pending!==0||!canArchiveAtTerminalMilestone(milestone))
   throw new ApiError(409,'archive_prerequisites');
+ // Only after the canonical archive prerequisites pass may the authenticated
+ // action resolve a bounded group of expiring Coach terms. A partial group
+ // leaves archive pending, never advances world or writes a false archive.
+ const coachBoundaryGuards=await prepareCoachBoundariesForArchive(db,session,world,now);
  const result:Outcome={
   operationId:crypto.randomUUID(),world:{...world,revision:world.revision+1}
  };
@@ -48,7 +53,7 @@ export async function archiveSeasonLineupV1(
    abortUnless(db,
     'SELECT 1 FROM world_state WHERE id=1 AND generation=? AND revision=? AND season_number=? AND phase=? AND day=56',
     [world.generation,world.revision,world.seasonNumber,'active']),
-   ...rewardGuards,...proof.guards,
+   ...rewardGuards,...proof.guards,...coachBoundaryGuards,
    abortUnless(db,
     "SELECT 1 WHERE (SELECT COUNT(*) FROM season_admin_events WHERE season_number=? AND status='scheduled' AND scope<>'season')=0",
     [world.seasonNumber]),
