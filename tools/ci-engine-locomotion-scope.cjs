@@ -1,177 +1,141 @@
-// #900 / #890: owner-approved, single-PR scope. This is not a dependency
+// #900 / #914: owner-approved, single-PR scope (supersedes merged #890). This is not a dependency
 // proof or a waiver of integrated regression coverage. Only the exact
 // reviewed locomotion diff may defer the incidental autonomous goal.
 const {execFileSync}=require('node:child_process');
-const approvedNumber=890;
-const approvedRef='feat/886-shared-player-locomotion';
+const approvedNumber=914;
+const approvedRef='feat/893-shared-carry-movement-intent';
 const approvedChanges=Object.freeze([
  [
-  "match-engine/lab/index.html",
+  "match-engine/src/action-labs.mjs",
   "M",
-  "738b9b76834fa82dbece924f7a9ccc4ccb9b031c",
-  "116686721d4af9aad6dd07802bcc1f50b5e4a89f"
+  "a87f56f2268ad9bd4aae97d4608ae6f5ef5ce523",
+  "9dc876e2a9992b22a1b789cc90dabe05e72be345"
  ],
  [
   "match-engine/src/core.mjs",
   "M",
-  "5d196705b5427e15dff927571e680a13442a0cc1",
-  "da674b82e2f011789ac4588156f734acf6b681d3"
- ],
- [
-  "match-engine/src/individual-kinematics.mjs",
-  "M",
-  "1e906a2fe00348f233a2b76039efec222fb9a61c",
-  "82f63f16880e4bf9d36470e3d08889450ea6aedd"
+  "da674b82e2f011789ac4588156f734acf6b681d3",
+  "26017f210da25abd47818bf5774b2cb5feff402c"
  ],
  [
   "match-engine/src/isolated-dribble-touches.mjs",
   "M",
-  "8f993018cdf3805e2e41debd624505d5b6834d56",
-  "4847980233f766ededda4da854eb78fc0fbad216"
+  "4847980233f766ededda4da854eb78fc0fbad216",
+  "3f78d72b8c7c2a50707aa229b0505eaf1bcdf931"
  ],
  [
   "match-engine/src/lab.mjs",
   "M",
-  "86386b291369266476c69669deb74ae1c78ba2ec",
-  "6e6b4e5821e16a66a9676f9e1f54c8cb10200074"
+  "6e6b4e5821e16a66a9676f9e1f54c8cb10200074",
+  "db7e62e56f31b711d6ff945bf1ac961a649d3747"
  ],
  [
-  "match-engine/src/movement-lab-scenarios.mjs",
+  "match-engine/src/native-carry-contact-events.mjs",
   "M",
-  "5bd9e697c8acce553223064515d64867020fe79e",
-  "00b16cc301a983c611ed8ea3eb2d1f2b210243d3"
- ],
- [
-  "match-engine/src/movement-labs.mjs",
-  "M",
-  "3264cfcd70ec762bad5a506d5b59384eb6fc56ac",
-  "5787a9863a654a6e3bef3a6eb3be53d7991872a0"
- ],
- [
-  "match-engine/src/native-fixed-carry-impulse.mjs",
-  "M",
-  "6248f1d41224cf084ef51bec94aa9ca3bca2fc76",
-  "f3001acf2f93ed86315841617d9dc672efd015ca"
+  "4bf6c7cafff4dc0e253ba8160e83ab1a578cebbd",
+  "0dd35f71be9fe38a9567f2c2dad24132c69cf554"
  ],
  [
   "match-engine/src/native-open-carry-cycle.mjs",
   "M",
-  "709082d6ab91c6185c5e31f6951facaae28bbfc9",
-  "798a3849300a704eb4cadc28de24b523dedcaac3"
+  "798a3849300a704eb4cadc28de24b523dedcaac3",
+  "62e339fc83814032aa30911a4346a7db2c452d58"
+ ],
+ [
+  "match-engine/src/native-sole-brake-policy.mjs",
+  "A",
+  "0000000000000000000000000000000000000000",
+  "2e3a84e0678de36cbf4698d47fb1362e24be8446"
+ ],
+ [
+  "match-engine/src/player-ball-uniform-autonomous-action.mjs",
+  "M",
+  "7e37e211b3fdfc8ef7447a77fc064d9a29fe94c1",
+  "7e78d1849aa40411a9962a174e083bf57906f8bd"
+ ],
+ [
+  "match-engine/src/player-foot-contact.mjs",
+  "M",
+  "24f9fc858366746b6e505dd8c82e279366d78884",
+  "d0538ca5678bcba26e967e7d8b3f8aeebea2c013"
  ],
  [
   "match-engine/src/player-movement.mjs",
   "M",
-  "4ec252651d3bf3a5b2cbcfc25e3ead07bf1e2947",
-  "4aebbe883d658589cfc5262687b26594375187a4"
+  "4aebbe883d658589cfc5262687b26594375187a4",
+  "ec3e511efe50fb4e51ff9b9036db7b019ccd13be"
  ],
  [
   "match-engine/src/private-physical-action-executor.mjs",
   "M",
-  "cc6736cbf9dd0ace1afe80e38d9e8e7b777b363c",
-  "7337e71245d9e34640b08413767e080c2ac96993"
+  "7337e71245d9e34640b08413767e080c2ac96993",
+  "e8839248fe92bb506392563cd45bbffe42f9f8a7"
  ],
  [
   "match-engine/src/rapier-foot-contact-bridge.mjs",
   "M",
-  "9fc2b356131442808932241c7e44e911243b641b",
-  "dda158628a7fda9847edc4d6606d018e15bf7806"
+  "dda158628a7fda9847edc4d6606d018e15bf7806",
+  "6aaf2ed9e5ee08b8a9eb1c6fa22b32e0985fd904"
  ],
  [
-  "match-engine/src/running-capacity.mjs",
-  "A",
-  "0000000000000000000000000000000000000000",
-  "de1d0813f9431fa5afbbc35753e8e0388b286eda"
- ],
- [
-  "match-engine/src/solo-carry-attribute-calibration.mjs",
+  "match-engine/src/small-sided-lab-scenarios.mjs",
   "M",
-  "d78fac00f5db24f994f4f66674cf3262677104ef",
-  "8a79b349b5e9d119e108e4541da5b35220e78766"
+  "814671359e9b8f14915f1c9e637724500dc8a673",
+  "c626966ff9b7b17a5e5aa524ea0707988acccbbf"
  ],
  [
   "match-engine/src/solo-carry-phases.mjs",
   "M",
-  "8d6136ec442b9b828924b31bab04e3528ca26e61",
-  "b55d9b978added5eb56e5f52b9ff85bc58107283"
+  "b55d9b978added5eb56e5f52b9ff85bc58107283",
+  "4837b1530d2a9e42a22b59b54a7ab501a40a97ac"
  ],
  [
   "match-engine/tests/action-labs-browser.test.mjs",
   "M",
-  "b992c8a58196ad643b10537dc42f631b031e0878",
-  "ac61ee751c882d56540608a233b8553f840b8963"
+  "ac61ee751c882d56540608a233b8553f840b8963",
+  "d041e6a7914ad0d930e5de9ca1013b555f70ef90"
  ],
  [
   "match-engine/tests/action-labs.test.mjs",
   "M",
-  "cbfd670dc2cea5d46565e55f2b173943040761ac",
-  "e86c122bf0bc26a76e00c8fb335da0fcabde18a0"
- ],
- [
-  "match-engine/tests/individual-kinematics.test.mjs",
-  "M",
-  "98733723cf6721f926b06634e1dac395e418a2d4",
-  "79752079a166be8814173d58c4216e9ef43ca605"
+  "e86c122bf0bc26a76e00c8fb335da0fcabde18a0",
+  "5080ea908e7c7d28a5713e05d01652c21300a394"
  ],
  [
   "match-engine/tests/lab-route.test.mjs",
   "M",
-  "b55244084451d33ab64fe949df2c04016d1fba21",
-  "ee44fba754bba6b42c613719a91d68cb6d7de21d"
- ],
- [
-  "match-engine/tests/movement-labs.test.mjs",
-  "M",
-  "172941dd8ce7251027f42bd424786c6cc94b2ea4",
-  "26e01a96b68b744bbbce82478c358532f4bbe51c"
+  "ee44fba754bba6b42c613719a91d68cb6d7de21d",
+  "ef9d862fa676c4e7e6c14da8e0c1fa76c8ec6db4"
  ],
  [
   "match-engine/tests/native-open-carry-cycle.test.mjs",
   "M",
-  "6bacd6dc357a273cb966526dd9e1b2bdf8136300",
-  "a6ae1b55c2d2d8c1518e9ba1b4d8891f67ae24de"
- ],
- [
-  "match-engine/tests/natural-movement-research-lab-m21.test.mjs",
-  "M",
-  "b2cb0220b15cc7483e0abdffaadc9a51f78a16fb",
-  "3308b7245d9bc8c609d19de79ba74872d808da21"
+  "a6ae1b55c2d2d8c1518e9ba1b4d8891f67ae24de",
+  "0d83c2bc96a28d52b881802311a8c5000549dd99"
  ],
  [
   "match-engine/tests/player-foot-contact-foundation.test.mjs",
   "M",
-  "670ec769152519a2936d70896c146f8f86f06276",
-  "5c2fdfcd106045ddd8bf06a04eebaa75eb9b4568"
+  "5c2fdfcd106045ddd8bf06a04eebaa75eb9b4568",
+  "5e8327b6c47330692cdd65a5334120ac01ccdbe8"
  ],
  [
   "match-engine/tests/private-physical-action-executor.test.mjs",
   "M",
-  "8e813e6532bdd1f12ad15848efe87d51e5000d6a",
-  "f806d82fa12ce8b698832f33e968870249397f74"
+  "f806d82fa12ce8b698832f33e968870249397f74",
+  "10e7e4c9e83054362278a10efc1af1bf359c7ba7"
  ],
  [
   "match-engine/tests/small-sided-lab.test.mjs",
   "M",
-  "eaaf64d5404b2063762b18eb0da44f79cff6d169",
-  "07dbd66ba951d8286a1c9c853c9ef8e8c3f67ac6"
- ],
- [
-  "match-engine/tests/small-sided-native-body-guard.test.mjs",
-  "M",
-  "62f3a6462c82656452e1dac29a325dc7076acc34",
-  "53793b4de0d658edc3eafa7ebf34fe53fd163de0"
- ],
- [
-  "match-engine/tests/solo-carry-native-fixed-lab.test.mjs",
-  "M",
-  "8a88c6725353d7bf30bb0d752de9bd1660ab18e5",
-  "4b82aee70964e3aca056a6dfdca4e7891d07c6ae"
+  "07dbd66ba951d8286a1c9c853c9ef8e8c3f67ac6",
+  "e8c1ad812d8fe3e6bc98c9f1811ee200516ffca5"
  ],
  [
   "tools/dev-standings-preview.mjs",
   "M",
-  "dc4239cb421b0a66f66110aa96e53b899ffa0b1e",
-  "bada9b598c60198c6c878b6092d6f1a25d967bee"
+  "f6e1880627471b0b59041c6f90e466c9abad6743",
+  "4c16e78cc7051eed5901fadace3e8a399fc5dcd0"
  ]
 ]);
 const validSha=s=>/^[a-f0-9]{40}$/.test(s??'');
