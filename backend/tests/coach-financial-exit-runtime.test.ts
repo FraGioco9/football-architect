@@ -10,6 +10,9 @@ import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
 import {executeCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
 import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.ts';
 import {handlePlayer} from '../src/http-player.ts';
+import {prepareExistingCoachCommitments,verifyOpeningCoachCommitments} from '../src/club-coach-funding.ts';
+import {readWorld} from '../src/world-repository.ts';
+import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {sendCoachInvitation,resolveCoachInvitationWithoutPayment} from '../src/club-coach-invitation-commands.ts';
 
 it('executes authenticated financial exits in a genuinely funded opening world',async()=>{
@@ -214,6 +217,14 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const access={access:[economicAssert(db,'SELECT 1')],preconditions:[economicAssert(db,'SELECT 1')]};
  const cashBefore=await balance('club:IT-1'),transfer=(key:string,amountCc:number)=>({businessKey:key,requestKey:key,purpose:'SPORTING_TRANSFER' as const,actorKind:'system' as const,actorId:'fixture',configVersion,sourceId:key,lines:[{accountId:'club:IT-1',amountCc:-amountCc},{accountId:'club:IT-2',amountCc}]});
  const protectedState=await snapshot();
+ const opening=await readWorld(db),approved=await loadApprovedSnapshot();
+ const clubs=[...new Set(approved.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))];
+ const cohortGuard=await verifyOpeningCoachCommitments(db,opening,clubs);
+ await db.batch(cohortGuard);
+ const proposal={startTick:0,endTick:56,annualSalaryBase:40};
+ await db.batch(await prepareExistingCoachCommitments(db,'IT-1',0,proposal,opening));
+ await expect(prepareExistingCoachCommitments(db,'IT-1',0,{...proposal,annualSalaryBase:cashBefore},opening)).rejects.toMatchObject({code:'coach_insufficient_funding_proof'});
+ expect(await snapshot()).toEqual(protectedState);
  await expect(postEconomicOperation(db,transfer('coach-debit-too-large',cashBefore-1),access,now+23)).rejects.toMatchObject({code:'coach_insufficient_funding_proof'});
  await expect(postFreshEconomicBatch(db,[transfer('coach-batch-one',cashBefore-2),transfer('coach-batch-two',1)],access,now+23)).rejects.toThrow();
  const hold={id:'coach-hold-too-large',accountId:'club:IT-1',purpose:'COMMITMENT' as const,sourceId:'fixture',configVersion,amountCc:cashBefore-1,actorId:'fixture'};
@@ -222,6 +233,10 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  expect(await q('SELECT COUNT(*) AS n FROM economic_holds WHERE id=?',hold.id).first()).toEqual({n:0});
  await postEconomicOperation(db,transfer('coach-debit-safe',cashBefore-2),access,now+23);
  expect(await balance('club:IT-1')).toBe(2);
+ await expect(prepareExistingCoachCommitments(db,'IT-1',0,proposal,opening)).rejects.toMatchObject({code:'coach_insufficient_funding_proof'});
+ // The proof acquired before the outgoing journal must not authorize a
+ // later publication on its own: the caller also pins ledger cardinality.
+ await db.batch(await verifyOpeningCoachCommitments(db,opening,clubs));
  expect(await q('SELECT annual_salary_base FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual({annual_salary_base:2});
  expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);

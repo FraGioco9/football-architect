@@ -57,7 +57,7 @@ export async function prepareCoachFunding(db:Database,world:WorldV1,clubKey:stri
 /** Forward commitment proof for outgoing treasury debits and reservations.
  * No new earmark; bind both presence and absence of an open Coach atomically.
  * The current player-only paths are unchanged where no Coach is appointed. */
-export async function prepareExistingCoachCommitments(db:Database,clubKey:string,immediateDebitBase:number,additionalPlayer?:PlayerCommitment,expectedWorld?:WorldV1):Promise<Statement[]>{
+export async function prepareExistingCoachCommitments(db:Database,clubKey:string,immediateDebitBase:number,additionalPlayer?:Omit<PlayerCommitment,'id'>,expectedWorld?:WorldV1):Promise<Statement[]>{
  if(!Number.isSafeInteger(immediateDebitBase)||immediateDebitBase<0||immediateDebitBase>1_000_000_000_000)throw fail();
  const sql="SELECT id,club_key,coach_id,generation,version,start_season,start_day,first_payday_tick,end_season,annual_salary_base FROM club_coach_contracts WHERE club_key=? AND closed_at IS NULL";
  const term=await db.prepare(sql).bind(clubKey).first<ExistingCoach&{club_key:string;coach_id:string}>();
@@ -82,7 +82,13 @@ export async function prepareExistingCoachCommitments(db:Database,clubKey:string
  const bytes=reads.at(-1)!.results[0]?.snapshot;
  if(typeof bytes!=='string')throw fail();
  const players:PlayerCommitment[]=(JSON.parse(bytes) as [number,number,number,number][]).map(([id,startTick,endTick,annualSalaryBase])=>({id,startTick,endTick,annualSalaryBase}));
- if(additionalPlayer)players.push(additionalPlayer);
+ if(additionalPlayer){
+  // The pending contract has no persisted ID yet. Use a distinct synthetic
+  // identity for the pure horizon evaluator, never a player/account ID.
+  const id=Math.max(0,...players.map(p=>p.id))+1;
+  if(!Number.isSafeInteger(id))throw fail();
+  players.push({...additionalPlayer,id,annualSalaryBase:Math.max(additionalPlayer.annualSalaryBase,CONTRACT_POLICY.floors[1],CONTRACT_POLICY.floors[2])});
+ }
  const first=evidence.amounts.nextUnsettledTick;
  if(first<lo+28)throw fail();
  const startSeason=Math.floor((first-1)/56)+1,startDay=first-(startSeason-1)*56;
@@ -91,4 +97,25 @@ export async function prepareExistingCoachCommitments(db:Database,clubKey:string
   next,players,coaches,guaranteed:[{...next,guaranteedBase:nextProof.inputs.uncreditedGuaranteedParticipation}]});
  if(!report.affordable)throw fail();
  return [...base,economicAssert(db,'SELECT 1 WHERE ('+playerSql.replace(' AS snapshot','')+')=?',[...args,bytes])];
+}
+
+/** Opening publication already pins world revision and append-only financial
+ * evidence. Also pin the complete open Coach cohort across bounded reads;
+ * Coach appointments/opt-outs/exits do not necessarily bump world revision.
+ * A racing insertion, closure or version change forces a fresh publication. */
+export async function verifyOpeningCoachCommitments(db:Database,world:WorldV1,clubs:readonly string[]):Promise<Statement[]>{
+ if(world.phase!=='unstarted'||world.seasonNumber!==0||world.day!==0||clubs.length!==256||new Set(clubs).size!==256)throw fail();
+ const sql=`SELECT COALESCE(json_group_array(json_array(id,club_key,coach_id,generation,version,start_season,start_day,first_payday_tick,end_season,annual_salary_base)),'[]') AS snapshot
+ FROM (SELECT * FROM club_coach_contracts WHERE closed_at IS NULL ORDER BY club_key,id)`;
+ const bytes=(await db.prepare(sql).first<{snapshot:string}>())?.snapshot;
+ if(typeof bytes!=='string')throw fail();
+ const rows=JSON.parse(bytes) as [string,string,string,string,number,number,number,number,number,number][];
+ const allowed=new Set(clubs);
+ for(const row of rows){
+  if(!allowed.has(row[1])||row[3]!==world.generation)throw fail();
+  await db.batch(await prepareExistingCoachCommitments(db,row[1],0,undefined,world));
+ }
+ const cohortGuard=economicAssert(db,'SELECT 1 WHERE ('+sql.replace(' AS snapshot','')+')=?',[bytes]);
+ await db.batch([cohortGuard]);
+ return [cohortGuard];
 }
