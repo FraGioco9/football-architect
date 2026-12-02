@@ -183,7 +183,7 @@ function render(){
  const snapshot=window.faWorldState?.get?.();
  const compact=state==='zero'&&world?.seasonNumber===0&&world.phase==='unstarted'&&
   snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
-  window.faWorldClockAdapter.sameWorld(world,snapshot.world)&&window.faDebugEnabled!==true;
+  window.faWorldClockAdapter.sameWorld(world,snapshot.world)&&window.fcDebugEnabled!==true;
  if(compact){
   for(const picker of menus.values())picker.binding.close();
   root.dataset.matchesInauguralEmpty='true';
