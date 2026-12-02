@@ -1,4 +1,4 @@
-import {projectCcEconomySummary,projectCcEconomyReconciliation,projectCcEconomyClubs,projectCcEconomyLedger,projectCcContractList,projectCcContractQuote,projectCcDraft} from './cc-read-projection.mjs';
+import {projectCcEconomySummary,projectCcEconomyPeriods,projectCcEconomyReconciliation,projectCcEconomyClubs,projectCcEconomyLedger,projectCcContractList,projectCcContractQuote,projectCcDraft} from './cc-read-projection.mjs';
 import type {Database} from './database.ts';
 import {httpJson,httpError,routeMethod,readSessionCookie,readJsonBody} from './http-contract.ts';
 import {resolveAccountConfiguration} from './environment-pool.ts';
@@ -28,7 +28,7 @@ import {publishInternationalCalendarLineupV1 as publishInternationalCalendar} fr
 import {closeSeasonLineupV1 as closeSeason} from './season-close-command-lineup-v1.ts';
 import {archiveSeasonLineupV1 as archiveSeason} from './season-archive-command-lineup-v1.ts';
 import {prepareSportingReset,executeSportingReset} from './sporting-reset-preview.ts';
-import {resetScopes,parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,parseEconomyMonitoringSeason,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from './admin-inspection.ts';
+import {resetScopes,parseResetScopes,previewAdminReset,readAdminEconomySummary,readAdminEconomyReconciliation,readAdminEconomyPeriods,parseEconomySummaryQuery,parseEconomyPage,readAdminEconomyClubs,readAdminEconomyLedger} from './admin-inspection.ts';
 import {economicAssert,financeSessionGuard} from './economic-ledger.ts';
 import {sessionGuard} from './command-guards.ts';
 import {readSeasonArchives,readClosedSeasonHistory} from './season-archive-read.ts';
@@ -145,7 +145,11 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
     return json(200,ccEconomyRead(projectCcEconomyLedger,data));
    }
    if(path.endsWith('/summary')){
-    const data=await readAdminEconomySummary(db,access,parseEconomyMonitoringSeason(query));
+    const selection=parseEconomySummaryQuery(query);
+    if(selection.periodsOnly&&selection.season!==undefined){
+     return json(200,ccEconomyRead(projectCcEconomyPeriods,await readAdminEconomyPeriods(db,access,selection.season)));
+    }
+    const data=await readAdminEconomySummary(db,access,selection.season);
     return json(200,ccEconomyRead(projectCcEconomySummary,data));
    }
    const data=await readAdminEconomyReconciliation(db,access);

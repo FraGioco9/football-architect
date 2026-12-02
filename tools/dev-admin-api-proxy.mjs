@@ -78,10 +78,24 @@ export async function proxyAdminApi(req,res,{target=process.env.FA_ADMIN_API_TAR
     !/[\x00-\x1f]/.test(decoded)&&encodeURIComponent(decoded)===encoded;
   }catch{return false}
  })();
- const economyQuery=req.method==='GET'&&(
-  /^\/api\/admin\/economy\/summary\?season=[1-9][0-9]{0,8}(?:&denomination=cc2)?$/.test(raw)||
-  /^\/api\/admin\/economy\/(?:summary|reconciliation|clubs|ledger)\?denomination=cc2$/.test(raw)||
-  /^\/api\/admin\/economy\/(?:clubs\?page=[1-7]&checkpoint=[0-9a-f]{64}|ledger\?(?:cursor=[1-9][0-9]{0,14}(?:%3A|:)[0-9a-f-]{36}&)?checkpoint=[0-9a-f]{64})(?:&denomination=cc2)?$/.test(raw));
+ // Protected economy GET query envelope; semantic validation stays in Worker.
+ const economyQuery=req.method==='GET'&&raw.length<=1024&&(()=>{
+  const match=/^\/api\/admin\/economy\/(summary|reconciliation|clubs|ledger)\?([A-Za-z0-9_=&:%-]+)$/.exec(raw);
+  if(!match)return false;
+  const keys={summary:['season','view'],reconciliation:[],clubs:['page','checkpoint','country','club','status'],ledger:['cursor','checkpoint','season','day','purpose','accountKind','reversal','from','to']}[match[1]];
+  const q=new URLSearchParams(match[2]);
+  const shapes={season:/^[1-9][0-9]{0,8}$/,view:/^periods$/,page:/^[1-7]$/,checkpoint:/^[0-9a-f]{64}$/,country:/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)$/,club:/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[1-9][0-9]?$/,status:/^(?:ready|uninitialized)$/,cursor:/^[1-9][0-9]{0,14}:[0-9a-f-]{36}$/i,day:/^(?:[0-9]|[1-4][0-9]|5[0-6])$/,purpose:/^[A-Z_]{1,40}$/,accountKind:/^(?:CLUB_TREASURY|USER_WALLET|PLATFORM_RESERVE|ISSUANCE_CONTROL)$/,reversal:/^(?:reversal|reversed|unreversed)$/,from:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,to:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/};
+  for(const segment of match[2].split('&')){
+   const pair=/^([A-Za-z]+)=([A-Za-z0-9_:-]+|[0-9]+%3A[0-9a-f-]+)$/.exec(segment);
+   if(!pair)return false;
+   const [,key]=pair,value=q.get(key);
+   if(q.getAll(key).length!==1)return false;
+   if(key==='denomination'){if(value!=='cc2'||!match[2].endsWith('denomination=cc2'))return false;continue;}
+   if(!keys.includes(key)||!(key==='season'&&match[1]==='ledger'?/^(?:0|[1-9][0-9]{0,9})$/:shapes[key]).test(value))return false;
+  }
+  if(q.has('view')&&!q.has('season')||(q.has('cursor')||q.has('page')&&q.get('page')!=='1')&&!q.has('checkpoint'))return false;
+  return true;
+ })();
  // Private account Inbox: only bounded canonical query values and UUID paths.
  const inboxList=raw==='/api/player/inbox'||/^\/api\/player\/inbox\?(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})){0,2}$/.test(raw)&&(()=>{
   const keys=raw.split('?')[1].split('&').map(v=>v.split('=')[0]);return new Set(keys).size===keys.length;
