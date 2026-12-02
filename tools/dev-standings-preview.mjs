@@ -383,7 +383,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
           const {catalog:crests}=clubCrestAssets(root);
           const catalogue=clubs.map(club=>{
             const id=club.countryId+"-"+club.clubId;
-            return {id,country:club.countryId,name:club.primaryName,path:"/clubs/"+club.countryId.toLowerCase()+"/"+club.clubId,crest:crests[id]?"/"+crests[id]:null,primaryColor:club.primaryColor,secondaryColor:club.secondaryColor};
+            return {id,country:club.countryId,name:club.primaryName,compactName:club.compactName,path:"/clubs/"+club.countryId.toLowerCase()+"/"+club.clubId,crest:crests[id]?"/"+crests[id]:null,primaryColor:club.primaryColor,secondaryColor:club.secondaryColor};
           });
           body=Buffer.concat([Buffer.from("window.fcDevNavigationCatalogue="+JSON.stringify(catalogue)+";\n","utf8"),body]);
         }
