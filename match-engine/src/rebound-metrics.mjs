@@ -1,7 +1,7 @@
 // ME-PHYS-02: deterministic vertical-bounce observables, independent of DOM/renderer.
 // A 2m underside-to-surface drop mirrors the FIFA 2024-01 turf test setup.
 // Reference 0.60–0.85 m is FIFA Quality Pro for certified *artificial turf*,
-// not a certification of Football Architect's experimental natural-grass proxy.
+// not a certification of Football Conductor's experimental natural-grass proxy.
 import {toGroundClearance} from './core.mjs';
 
 export const BOUNCE_TEST_DROP_HEIGHT_M = 2;

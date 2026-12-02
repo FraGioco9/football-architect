@@ -238,7 +238,7 @@ function openHistorySeason(season){
  // Archive navigation is a new destination, unlike a view-only tab change.
  // The shell (not window) owns page scrolling on desktop and iPhone Safari.
  // Reset synchronously before asynchronous DEV hydration can snapshot scroll.
- const shell=document.querySelector(".fa-shell-content-scroll");
+ const shell=document.querySelector(".fc-shell-content-scroll");
  if(shell)shell.scrollTop=0;
  if(document.scrollingElement)document.scrollingElement.scrollTop=0;
 }
@@ -714,7 +714,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     if(!isCurrent()||selectedSeason()!==season||debugSeason!==progress.season||matchdays!==progress.matchdays)return;
     // Keep the active page, scroll position and focus stable during DEV data swaps.
     // Only the standings/fixtures/postseason data is rehydrated; never navigate or reload.
-    const scrollHosts=[document.scrollingElement,document.querySelector(".fa-shell-content-scroll"),
+    const scrollHosts=[document.scrollingElement,document.querySelector(".fc-shell-content-scroll"),
       document.querySelector(".app-world-standing-scroll")].filter(Boolean);
     const scrollState=scrollHosts.map(el=>({el,top:el.scrollTop,left:el.scrollLeft}));
     const focused=document.activeElement;
@@ -865,7 +865,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
       const rect = active.button.getBoundingClientRect();
       const width = innerWidth, height = innerHeight;
       const topbarBottom = Math.max(0,
-        document.querySelector(".fa-shell-topbar")?.getBoundingClientRect().bottom ?? 0);
+        document.querySelector(".fc-shell-topbar")?.getBoundingClientRect().bottom ?? 0);
       const topLimit = Math.max(8, topbarBottom + 8), bottomLimit = height - 8;
       const w = tooltip.offsetWidth || 300, h = tooltip.offsetHeight || 124;
       if (rect.bottom <= topbarBottom || rect.top >= height || rect.right <= 0 ||
@@ -1004,7 +1004,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     });
     listen(window,"resize", place);
     listen(window,"scroll", place, { passive: true });
-    listen(document.querySelector(".fa-shell-content-scroll"),"scroll",place,{passive:true});
+    listen(document.querySelector(".fc-shell-content-scroll"),"scroll",place,{passive:true});
     listen(document.querySelector(".app-world-standing-scroll"),"scroll",place,{passive:true});
     let subviewSourceRows=rows,subviewSourceFixtures=fixtureData,subviewSourceDefinition=definition;
     restore.setSubviewSource=(nextRows,nextFixtures,nextDefinition)=>{

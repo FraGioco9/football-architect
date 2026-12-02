@@ -1,6 +1,6 @@
 # PLAYERS-03 — Male first-name banks
 
-**Active rule:** Collect **300 distinct single male given names** for each of Football Architect's 50 trial FIFA nationalities. A first name contains **only Unicode NFC Latin-script letters and their Latin-compatible combining marks** (not a generic `\\p{L}` expression): **no spaces, apostrophes, hyphens, punctuation or compound names**. Accents are allowed. The name's etymological/national origin is **not restricted**; resident or birth records with a male classification are valid input.
+**Active rule:** Collect **300 distinct single male given names** for each of Football Conductor's 50 trial FIFA nationalities. A first name contains **only Unicode NFC Latin-script letters and their Latin-compatible combining marks** (not a generic `\\p{L}` expression): **no spaces, apostrophes, hyphens, punctuation or compound names**. Accents are allowed. The name's etymological/national origin is **not restricted**; resident or birth records with a male classification are valid input.
 
 All banks store `given_names` as sorted `{ "value": "Name", "weight": observed_count }` objects. Counts are **from real sources**, never invented or padded. Weights are meaningful *within* the corresponding source population, not numerically comparable across countries. The file includes provenance. **No surnames**, second-nationality name selection, persistent player writes or runtime name-sampler integration are added.
 

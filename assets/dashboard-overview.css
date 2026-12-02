@@ -1,4 +1,4 @@
-/* PAGE-DASH-01: compact World HQ in the shared Football Architect palette. */
+/* PAGE-DASH-01: compact World HQ in the shared Football Conductor palette. */
 .fa-dashboard-overview{--dash-line:color-mix(in srgb,var(--border) 82%,transparent);min-width:0}
 .fa-dashboard-overview .fa-dash-page-header{margin-bottom:16px}
 .fa-dashboard-overview .app-page-title{margin:0;font-size:var(--app-page-title-size);font-weight:790;line-height:1.18;letter-spacing:-.03em;color:var(--text)}

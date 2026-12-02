@@ -60,7 +60,7 @@ function resolveSeasonQuery(search,current=null,{min=1}={}){
   explicit:has&&valid&&!unavailable,remove:has&&(!valid||unavailable),confirmed});
 }
 function withSeason(path,season,current,{preserveExplicit=false}={}){
- const url=new URL(path,"https://football-architect.invalid");
+ const url=new URL(path,"https://football-conductor.invalid");
  const other=new URLSearchParams(url.search);url.search="";
  if(Number.isSafeInteger(season)&&season>=0&&
    (preserveExplicit||!Number.isSafeInteger(current)||season!==current))
