@@ -136,6 +136,7 @@ export function createEngine(RAPIER, input = {}, {
   diagnosticSmallSidedSide = null,
   diagnosticSmallSidedVariantIndex = 0,
   diagnosticCarryRunwayStart = false,
+  diagnosticBodyRelativeCarryStance = false,
   diagnosticSoloShoeWidthScale = 1,
   diagnosticSoloShoeLengthScale = 1,
   diagnosticSoloRecoveryStepScale = 1,
@@ -195,6 +196,12 @@ export function createEngine(RAPIER, input = {}, {
      (diagnosticCarryRunwayStart&&
       diagnosticSmallSidedSituation!=='carry-solo'))
    throw new TypeError('Pre-kickoff runway only for solo native/intent research');
+  if(typeof diagnosticBodyRelativeCarryStance!=='boolean'||diagnosticBodyRelativeCarryStance&&
+     (!(diagnosticSmallSidedSituation==='carry-solo'&&diagnosticCarryRunwayStart||diagnosticSmallSidedSituation==='dribble-1v1'&&diagnosticCollectiveActions&&diagnosticSmallSidedBodyGuardEnabled&&!diagnosticDirectedDribble)||
+      !diagnosticPlayerFootContactsEnabled||!diagnosticAutonomousFixtureActionEnabled||
+      diagnosticHistoricalCarryPhysics||diagnosticIntentDrivenSoloCarryEnabled||
+      diagnosticNativeFixedCarryResearchEnabled))
+   throw new TypeError('Body-relative stance requires current native Carry movement');
   if(diagnosticSmallSidedSituation===null&&diagnosticSmallSidedVariantIndex!==0)
    throw new TypeError('Small-sided variant requires a paired physical exercise');
   if(![0,0.06,0.1].includes(diagnosticSoloSprintActiveFootReleaseM)||
@@ -296,7 +303,7 @@ export function createEngine(RAPIER, input = {}, {
    smallSidedSetup(diagnosticSmallSidedSituation,
     diagnosticSmallSidedSide,INITIAL_PLAYERS,
     {variantIndex:diagnosticSmallSidedVariantIndex,
-     carryRunwayStart:diagnosticCarryRunwayStart,tapInStart:diagnosticIsolatedShotProfile==='tap-in',firstTimeShot:diagnosticFirstTimeShot,shoulderStart:diagnosticDuelTackleProfile==='shoulder',interceptionStart:diagnosticDuelTackleProfile==='interception',blockStart:diagnosticDuelTackleProfile==='block'});
+     carryRunwayStart:diagnosticCarryRunwayStart,rotatedCarryDuel:diagnosticBodyRelativeCarryStance&&diagnosticSmallSidedSituation==='dribble-1v1',tapInStart:diagnosticIsolatedShotProfile==='tap-in',firstTimeShot:diagnosticFirstTimeShot,shoulderStart:diagnosticDuelTackleProfile==='shoulder',interceptionStart:diagnosticDuelTackleProfile==='interception',blockStart:diagnosticDuelTackleProfile==='block'});
    if(!diagnosticPlayerFootContactsEnabled||
       !diagnosticAutonomousFixtureActionEnabled||
       diagnosticPlayerBodyCollidersEnabled||diagnosticSharedContactEventsEnabled||
@@ -523,7 +530,7 @@ export function createEngine(RAPIER, input = {}, {
   smallSidedSetup(diagnosticSmallSidedSituation,
    diagnosticSmallSidedSide,INITIAL_PLAYERS,
    {variantIndex:diagnosticSmallSidedVariantIndex,
-     carryRunwayStart:diagnosticCarryRunwayStart,tapInStart:diagnosticIsolatedShotProfile==='tap-in',firstTimeShot:diagnosticFirstTimeShot,shoulderStart:diagnosticDuelTackleProfile==='shoulder',interceptionStart:diagnosticDuelTackleProfile==='interception',blockStart:diagnosticDuelTackleProfile==='block'});
+     carryRunwayStart:diagnosticCarryRunwayStart,rotatedCarryDuel:diagnosticBodyRelativeCarryStance&&diagnosticSmallSidedSituation==='dribble-1v1',tapInStart:diagnosticIsolatedShotProfile==='tap-in',firstTimeShot:diagnosticFirstTimeShot,shoulderStart:diagnosticDuelTackleProfile==='shoulder',interceptionStart:diagnosticDuelTackleProfile==='interception',blockStart:diagnosticDuelTackleProfile==='block'});
  // Locked carry exercises keep their experimental physical setup. Open
  // play uses the same ordinary ball and shoe physics for every fixture.
  const isolatedCarry=!diagnosticCollectiveActions&&(smallSided?.id==='dribble-1v1'||smallSided?.id==='carry-solo');
@@ -726,7 +733,7 @@ export function createEngine(RAPIER, input = {}, {
   const shoeBridge=diagnosticPlayerFootContactsEnabled?
     createPrivateRapierFootContactBridge(RAPIER,world,ballCollider,stagedShoes,
      {...(sharedContactQueue?{sharedQueue:sharedContactQueue}:{}),
-      ...(pairedShoeBridge?{nativeCarryStride:true,currentCarryCycle:!diagnosticNativeFixedCarryResearchEnabled}:{}),
+      ...(pairedShoeBridge?{nativeCarryStride:true,currentCarryCycle:!diagnosticNativeFixedCarryResearchEnabled,bodyRelativeCarryStance:diagnosticBodyRelativeCarryStance}:{}),
       ...(pairedShoeBridge&&smallSided.id==='carry-solo'?{
        pairedCarryReadoutId:smallSided.side+'-10',
        soloShoeWidthScale:diagnosticSoloShoeWidthScale,
@@ -1050,7 +1057,7 @@ export function createEngine(RAPIER, input = {}, {
        aerialConflict:smallBodyGuard.snapshot().lowerLegBallContacts.length>0||hands.some(k=>k.contact||k.catchState?.active||k.distribution?.tick===tick||k.boundedRelease?.tick===tick)}:{}),
       priorNativeBall:preStepBall,
       ...(diagnosticFirstTimeShot?{priorNativeBallVelocity:preStepBall.velocity}:{}),
-      suppressOriginalAction:restarting||(diagnosticB06bNativeShotSide!==null&&(
+      suppressOriginalAction:restarting||playerFrame.smallSidedMovementDecisions?.some(d=>d.soleBrakeTrial?.dispatched===true)===true||(diagnosticB06bNativeShotSide!==null&&(
        b06bGoalPending!==null||
        (b06bHalftimePlacement!==null&&b06bKickoff===null)))||
        (diagnosticKeeperSingleShot&&keeperSingleShotTick!==null&&
@@ -1060,7 +1067,9 @@ export function createEngine(RAPIER, input = {}, {
     });
     if(carryContactObserver){
      const reception=actionExecutor.latestReceptionSnapshot();
-     carryContactObserver.observe({physicsTick:tick,nativePairedFootEvidence:shoeBridge.snapshot().nativePairedFeet,
+     const soleBrakeActor=playerFrame.smallSidedMovementDecisions?.find(d=>d.soleBrakeTrial?.dispatched===true);
+      carryContactObserver.observe({physicsTick:tick,nativePairedFootEvidence:shoeBridge.snapshot().nativePairedFeet,
+       ...(soleBrakeActor?{nativeSoleBrakeSample:shoeBridge.nativeSoleBrakeObservation(soleBrakeActor.id)}:{}),
       nativeActionContactSolver:shoeBridge.solver(),smallSidedMovementDecisions:playerFrame.smallSidedMovementDecisions,
       smallSidedNativeBodyGuard:smallBodyGuard?.snapshot(),action:actionExecutor.actionSnapshot(),
       blocked:restarting||reception?.tick===tick&&reception.actualPhysicsImpulseApplied===true||keeperSnapshots().some(k=>k.contact||k.catchState?.active||k.distribution?.tick===tick||k.boundedRelease?.tick===tick)});
@@ -1559,6 +1568,20 @@ export function createEngine(RAPIER, input = {}, {
     }:{}),
     ...(shoeBridge?{
       footContactSnapshot:()=>shoeBridge.snapshot(),
+      nativeSoleBrakeObservation:(actorId)=>{
+       if(disposed)throw new Error('Engine has been disposed');
+       const shoe=shoeBridge.nativeSoleBrakeObservation(actorId);
+       if(!shoe||!smallBodyGuard)return null;
+       const physical=smallBodyGuard.snapshot(),foot=shoeBridge.snapshot();
+       if(shoe.tick!==tick||physical.tick!==tick||foot.tick!==tick)return null;
+       const bodyConflict=physical.lowerLegBallContacts.length>0||
+        (physical.headBallContacts?.length??0)>0||(physical.aerialControlContacts?.length??0)>0;
+       const otherContact=foot.active.some(id=>id!==actorId)||
+        keeperDives.some(k=>k.snapshot().contact===true||k.snapshot().catchState?.active===true);
+       // Original post-solver grass loss and real actions remain part of
+       // the current ball sample. No additional loss model or impulse.
+       return Object.freeze({...shoe,ball:snapshot().ball,bodyConflict,otherContact});
+      },
       footContactTimelineSnapshot:()=>shoeBridge.timeline(),
       footContactSolverSnapshot:()=>shoeBridge.solver(),
       ...(carryContactObserver?{nativeCarryContactEventsSnapshot:()=>carryContactObserver.snapshot()}:{})

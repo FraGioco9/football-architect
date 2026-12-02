@@ -412,7 +412,7 @@ export function smallSidedSetup(id,side,canonicalPlayers,{
   return freeze(canonicalPlayers.map(p=>{
    if(!activeIds.includes(p.id))return p;
    const [x,y]=positions.get(p.id);
-   return freeze({...p,x:dir*x,y,baseX:dir*x,baseY:y,
+   return freeze({...p,x:dir*x,y:y,baseX:dir*x,baseY:y,
     vx:0,vy:0,blockedBy:null,...(shoulderStart?{facingRad:dir===1?0:Math.PI}:{})});
   }));
  }

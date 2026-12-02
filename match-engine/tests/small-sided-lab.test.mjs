@@ -992,7 +992,9 @@ test('#628 selected situations reuse main field/elevation and original transport
  assert.doesNotMatch(js,/me-inline-bodyguard|activeBodyGuardEnabled/);
  assert.doesNotMatch(html,/id="me-inline-bodyguard"/);
  assert.match(js,/createControlledMovementLab\(rapier,id,\{side\}\)/);
- assert.match(js,/activeScene=\{kind,id,soloCarryLockedPhase,shotProfile,firstTimeShot,duelTackleProfile\}/);
+ assert.match(js,/activeScene=\{kind,id,soloCarryLockedPhase,carryMovementLab,shotProfile,firstTimeShot,duelTackleProfile\}/);
+ assert.match(js,/carryMovementLabIntent\(activeScene\.carryMovementLab,byId\('me-inline-side'\)\.value,old\.physicsTick\)/);
+ assert.match(js,/intent\?activeLab\.step\(intent\):activeLab\.step\(\)/);
  assert.match(js,/if\s*\(activeLab\)drawInlinePlayers/);
  assert.match(js,/if\s*\(\(engine\|\|activeLab\) && playing\)/);
  assert.match(js,/byId\('me-inline-side'\)\.addEventListener\('change'/);

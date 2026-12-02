@@ -2,6 +2,7 @@
 // This is an isolated validation fixture, NOT a second gameplay runtime,
 // shooter, pass completion, tackle decision or official possession source.
 import test from 'node:test';
+import {proposeNativeSoleBrakeShoe,proposeNativeSoleBrakeBody} from '../src/native-sole-brake-policy.mjs';
 import assert from 'node:assert/strict';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier,createEngine,canonicalSnapshot,
@@ -11,10 +12,14 @@ import {INITIAL_PLAYERS,PLAYER_DT,PLAYER_VERSION,createPlayerMovement}
  from '../src/player-movement.mjs';
 import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
- FOOT_CONTACT_ROUNDING_M,FOOT_CONTACT_FRICTION,
+ FOOT_CONTACT_ROUNDING_M,FOOT_CONTACT_CENTER_HEIGHT_M,FOOT_CONTACT_FRICTION,
  FOOT_CONTACT_RESTITUTION,initialFootPositions,footProxyTransform,
- validateFootContactFrame} from '../src/player-foot-contact.mjs';
+ validateFootContactFrame,boundNativeShoeCenterStep,boundNativeShoeElevationStep,
+ NATIVE_SHOE_MAX_CENTER_HEIGHT_M,NATIVE_SHOE_MAX_VERTICAL_MPS} from '../src/player-foot-contact.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
+import {advanceFreePlayerKinematics,advancePlayerOrientation} from '../src/individual-kinematics.mjs';
+import {referenceRunningLimits} from '../src/running-capacity.mjs';
+import {createSmallSidedNativeBodyGuard} from '../src/small-sided-native-body-guard.mjs';
 import {createPrivateRapierFootContactBridge,usesNativePairedShoeBridge,hasExclusiveNativeShoeStart,soloCarryTwoFootPositions,nativeNeutralShoePositions,nativeCarryStartsWithNeutralStance,nativeLowDeliveryShoeTarget,nativeLowDeliverySupportStance,nativeReceivingSupportRecovery,nativeWidenedReceivingSupport,planNativeFirstTimeFootRecovery,nativeFirstTimeRecoveryTarget,nativePassShoeRecoveryTarget,nativeShoeContactProfile,nativePairedCarryReadout} from '../src/rapier-foot-contact-bridge.mjs';
 import {createFootContactTimeline,FOOT_CONTACT_TIMELINE_VERSION}
  from '../src/player-foot-contact-timeline.mjs';
@@ -539,5 +544,803 @@ test('ME-01 receiving recovery chooses a support step away from the outgoing pat
   const tx=ball.position.x+ball.velocity.x*along,ty=ball.position.y+ball.velocity.y*along;
   assert.ok(Math.hypot(q.x-tx,q.y-ty)>Math.hypot(pose.x-tx,pose.y-ty));
   assert.deepEqual(nativeWidenedReceivingSupport(stance,p,{...ball,velocity:{x:dir*12,y:-10,z:-5}}),wide);
+ }
+});
+
+test('#893 explicit anatomical stance rotates with the player and preserves the default comparator',()=>{
+ const player={x:1.4,y:2.6,facingRad:.37};
+ const rotated={x:-player.x,y:-player.y,facingRad:player.facingRad-Math.PI};
+ for(const lead of ['left','right']){
+  const a=nativeNeutralShoePositions(player,null,null,null,lead);
+  const b=nativeNeutralShoePositions(rotated,null,null,null,lead);
+  assert.equal(a.leadFoot,lead);assert.equal(b.leadFoot,lead);
+  for(const foot of ['left','right']){
+   assert.ok(Math.hypot(a[foot].x+b[foot].x,a[foot].y+b[foot].y)<1e-10);
+   const p=footProxyTransform(a[foot]),q=footProxyTransform(b[foot]);
+   assert.ok(Math.hypot(p.x+q.x,p.y+q.y,p.z-q.z)<1e-10);
+  }
+ }
+ assert.equal(nativeNeutralShoePositions(player).leadFoot,'right');
+ assert.equal(nativeNeutralShoePositions(rotated).leadFoot,'left');
+ assert.throws(()=>nativeNeutralShoePositions(player,null,null,null,'invalid'),TypeError);
+});
+
+// #893 feasibility only: an isolated material/contact fixture, not a second
+// gameplay controller. Start with a boot already raised above a rolling ball.
+// This deliberately does NOT prove that a running player's real boot can reach
+// that pose. Do not copy the prescribed trajectory into the shared engine.
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0,runnerEntryGapM=.6072160865736572,runnerEntrySpeedMps=4.088294649124121,liveFeedbackBrake=false,liveContactReserveM=0,liveLeadBandM=null,liveBodyBrakePolicy=null,liveSharedCandidate=false}={}){
+ const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
+ world.timestep=PLAYER_DT;
+ const material=nativeBallGroundContactProfile();
+ try{
+  world.createCollider(R.ColliderDesc.cuboid(52.5,34,.2)
+   .setTranslation(0,0,-.2).setFriction(material.groundFriction)
+   .setRestitution(material.groundRestitution));
+  const body=world.createRigidBody(R.RigidBodyDesc.dynamic()
+   .setTranslation(0,0,BALL_RADIUS).setLinvel(dir*initialSpeed,0,0)
+   .setCcdEnabled(true));
+  // Initial rolling condition only. No ball setters, impulses or damping
+  // overrides after this initialization; the actual solver owns all motion.
+  body.setAngvel({x:0,y:dir*initialSpeed/BALL_RADIUS,z:0},true);
+  const ball=world.createCollider(R.ColliderDesc.ball(BALL_RADIUS)
+   .setMassProperties(BALL_MASS_KG,{x:0,y:0,z:0},
+    {x:BALL_INERTIA_KG_M2,y:BALL_INERTIA_KG_M2,z:BALL_INERTIA_KG_M2},
+    {w:1,x:0,y:0,z:0})
+   .setFriction(material.ballFriction).setRestitution(material.ballRestitution),body);
+  const profile=nativeShoeContactProfile(),rotation=footProxyTransform({x:0,y:0,facingRad:dir===1?0:Math.PI}).rotation;
+  const tangentHeight=2*BALL_RADIUS+profile.halfHeightM+profile.roundingM;
+  const preparationTicks=prepareFromGround?24:0;
+  // The new comparator starts with the existing ground shoe height and
+  // a trailing centre, not with a shoe already over the rolling sphere.
+  // An open-loop lift and triangular relative advance add .44m over
+  // 24 ticks. No ball position feedback or contact-authority change.
+  let x=dir*(prepareFromGround?-.38-(runnerEntryGapM-.6072160865736572):.06),
+   z=prepareFromGround?FOOT_CONTACT_CENTER_HEIGHT_M+liftM:tangentHeight+.065+liftM,
+   shoeSpeed=initialSpeed;
+  const initialShoe={forwardX:dir*x,z};
+  const shoe=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+   .setTranslation(x,0,z).setRotation(rotation));
+  const collider=world.createCollider(R.ColliderDesc.roundCuboid(
+   profile.halfLengthM,profile.halfWidthM,profile.halfHeightM,profile.roundingM)
+   .setFriction(profile.friction).setRestitution(profile.restitution)
+   .setActiveEvents(R.ActiveEvents.COLLISION_EVENTS|R.ActiveEvents.CONTACT_FORCE_EVENTS),shoe);
+  let firstStart=null,firstEnd=null,active=false,activeTicks=0,verticalSolverTicks=0,forceTicks=0;
+  let maxBallZ=BALL_RADIUS,minForwardSpeed=initialSpeed,maxShoeStepM=0,maxForceN=0;
+  let lastEnd=null,startCount=0,endCount=0,preparationContactTicks=0,preparationForceTicks=0;
+  let maxVerticalShoeSpeed=0,maxShoeZ=z,postReleaseRestTicks=0,firstRestTick=null;
+  let preparationEnd=null;
+  let liveStage='lift',lastVertical=false,liveRestTicks=0;
+  const liveTransitions=[];
+  const setStage=(stage,tick)=>{
+   if(stage===liveStage)return;
+   liveTransitions.push({tick,from:liveStage,to:stage});
+   liveStage=stage;
+  };
+  const maxTicks=livePlan?180:90+preparationTicks;
+  // Extend the isolated fixture with the *existing* free kinematic mover
+  // and native body guard in the same Rapier world. No new gameplay
+  // controller, ball authority or fixed game timing is introduced.
+  let runner=null;
+  if(withRunner){
+   const actorId=dir===1?'home-10':'away-10';
+   const initial=INITIAL_PLAYERS.map(p=>p.id===actorId?
+    {...p,x:-dir*runnerEntryGapM,y:0,vx:dir*runnerEntrySpeedMps,vy:0,facingRad:dir===1?0:Math.PI}:
+    {...p,vx:0,vy:0});
+   const actor=initial.find(p=>p.id===actorId);
+   const limits=referenceRunningLimits('moderate',{dt:PLAYER_DT,turnRate:6,maxX:52.06,maxY:33.56});
+   const guard=createSmallSidedNativeBodyGuard(R,world,ball,initial,[actorId]);
+   const supportAt={x:actor.x-dir*.05,y:dir*.22,z:FOOT_CONTACT_CENTER_HEIGHT_M};
+   const support=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+    .setTranslation(supportAt.x,supportAt.y,supportAt.z).setRotation(rotation));
+   const supportCollider=world.createCollider(R.ColliderDesc.roundCuboid(
+    profile.halfLengthM,profile.halfWidthM,profile.halfHeightM,profile.roundingM)
+    .setFriction(profile.friction).setRestitution(profile.restitution)
+    .setCollisionGroups(0x00010001).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS),support);
+   // Match the native shoe/leg filters: both contact the real ball, but
+   // neither shoe contacts the leg proxy. Keep the leg collider enabled.
+   collider.setCollisionGroups(0x00010001);
+   runner={actor,initial,limits,guard,support,supportCollider,supportAt,legTicks:0,
+    supportTicks:0,supportStarts:0,concurrentTicks:0,bodyAheadTicks:0,minBodyBallGapM:Infinity,
+    maxForwardReachM:0,maxRaisedReachM:0,maxSupportStepM:0,maxBodyDriftM:0,peakFacingErrorRad:0,
+    firstConflictTick:null,trace:[],final:null,runnerStopMarginM};
+  }
+  const samples=[];
+  const measure=()=>({forwardMps:dir*body.linvel().x,lateralMps:dir*body.linvel().y,
+   z:body.translation().z,forwardSpinRadS:dir*body.angvel().y});
+  for(let tick=1;tick<=maxTicks;tick++){
+   // Fixed open-loop feasibility path: lower by at most .8 m/s, retain
+   // briefly, then lift. Horizontal speed sheds at the reference order
+   // of magnitude. No feedback from ball position controls the shoe.
+   const localTick=tick-preparationTicks;
+   let preparing=localTick<=0;
+   let targetZ,verticalLimit,plannedEndpoint=null;
+   if(liveSharedCandidate){
+    const proposal=proposeNativeSoleBrakeShoe({stage:liveStage,shoeForwardM:dir*x,shoeZ:z,shoeSpeedMps:shoeSpeed,
+     ballForwardM:dir*body.translation().x,ballSpeedMps:Math.max(0,dir*body.linvel().x),
+     bodyForwardM:dir*runner.actor.x,bodySpeedMps:Math.hypot(runner.actor.vx,runner.actor.vy),
+     active,vertical:lastVertical,restTicks:liveRestTicks,tangentHeightM:tangentHeight,
+     groundHeightM:FOOT_CONTACT_CENTER_HEIGHT_M,withdrawalClearanceM:BALL_RADIUS+profile.halfLengthM+profile.roundingM+.035,
+     brakingMps2,dt:PLAYER_DT});
+    for(const stage of proposal.transitions)setStage(stage,tick);
+    preparing=liveStage==='lift';
+    ({shoeSpeedMps:shoeSpeed,plannedEndpoint,targetZ,verticalLimit}=proposal);
+   }else if(livePlan){
+    // Diagnostic causal controller. Only the current physical sample,
+    // previous actual contact and the commanded shoe centre are read.
+    // No access to future shoe commands or the successful replay trace.
+    const ballX=dir*body.translation().x,ballSpeed=Math.max(0,dir*body.linvel().x);
+    const lead=dir*x-ballX,leadError=.06-lead;
+    const raise=tangentHeight+.065,sole=tangentHeight-.005;
+    const relative=shoeSpeed-ballSpeed;
+    if(liveStage==='lift'&&z>=raise-1e-8&&Math.abs(leadError)<=.025&&Math.abs(relative)<=.20)
+     setStage('lower',tick);
+    if(liveStage==='lower'&&active)setStage(lastVertical?'brake':'raise-release',tick);
+    // The correction waits for both the body and ball to settle before
+    // lifting the braking shoe. The original failing replay is retained.
+    const readyToRelease=liveProjectionReserveM===0?
+     liveRestTicks>=3&&Math.abs(shoeSpeed)<=.12:
+     liveRestTicks>=3&&Math.abs(shoeSpeed)<=.02&&Math.hypot(runner.actor.vx,runner.actor.vy)<=.12;
+    if(liveStage==='brake'&&(!active||readyToRelease))
+     setStage('raise-release',tick);
+    if(liveStage==='raise-release'&&!active&&z>=raise-1e-8&&Math.hypot(runner.actor.vx,runner.actor.vy)<=.12)
+     setStage('retract',tick);
+    const retreatX=dir*runner.actor.x-.03;
+    if(liveStage==='retract'&&Math.abs(dir*x-retreatX)<=.002&&
+       ballX-dir*x>=BALL_RADIUS+profile.halfLengthM+profile.roundingM+.035)
+     setStage('return-ground',tick);
+    if(liveStage==='return-ground'&&z<=FOOT_CONTACT_CENTER_HEIGHT_M+1e-8)setStage('done',tick);
+    preparing=liveStage==='lift';
+    if(liveStage==='lift'||liveStage==='lower'){
+     const approach=liveStage==='lift'?Math.sign(leadError)*Math.min(2.2,Math.sqrt(22*Math.abs(leadError))):
+      Math.max(-.25,Math.min(.25,4*leadError));
+     const requested=ballSpeed+approach;
+     shoeSpeed+=Math.max(-11*PLAYER_DT,Math.min(11*PLAYER_DT,requested-shoeSpeed));
+     const alignEta=Math.max(0,Math.abs(leadError)/1.1+Math.abs(relative)/22);
+     const liftEta=Math.max(0,raise-z)/1.5;
+     const lowerEta=liveStage==='lift'?(raise-sole)/.8:Math.max(0,z-sole)/.8;
+     // Prospective stopping position from current ball velocity and
+     // remaining reach, not a prescribed endpoint or observed future.
+     plannedEndpoint=ballX+ballSpeed*(Math.max(alignEta,liftEta)+lowerEta)+.06+
+      ballSpeed**2/(2*brakingMps2)-liveProjectionReserveM;
+     targetZ=liveStage==='lift'?raise:sole;
+     verticalLimit=liveStage==='lift'?1.5:.8;
+    }else if(liveStage==='brake'){
+     const nominal=Math.max(0,shoeSpeed-brakingMps2*PLAYER_DT);
+     if(liveFeedbackBrake){
+      // A rolling sphere can outrun the shoe or slow faster than its
+      // command. Keep the requested lead using only the actual sample;
+      // this changes kinematic shoe intent, never ball velocity/forces.
+      // Do not chase after END; the existing release path handles loss.
+      const tracking=Math.max(0,ballSpeed+4*leadError);
+      shoeSpeed=Math.max(nominal,Math.min(shoeSpeed+brakingMps2*PLAYER_DT,tracking));
+      if(tracking<nominal)shoeSpeed=nominal;
+     }else if(liveLeadBandM!==null){
+      // A contact need not keep the sole centred over the sphere.
+      // Permit nominal braking throughout a geometric lead band; only
+      // request a correction when the predicted next relative position
+      // leaves it. Unlike continuous tracking this preserves slip and
+      // also allows faster shoe deceleration if it runs too far ahead.
+      const predictedLead=lead+(nominal-ballSpeed)*PLAYER_DT;
+      const desiredLead=Math.max(-liveLeadBandM,Math.min(liveLeadBandM,predictedLead));
+      const requested=nominal+(desiredLead-predictedLead)/PLAYER_DT;
+      shoeSpeed=Math.max(0,shoeSpeed+Math.max(-11*PLAYER_DT,Math.min(11*PLAYER_DT,requested-shoeSpeed)));
+     }else shoeSpeed=nominal;
+     plannedEndpoint=dir*x+shoeSpeed*PLAYER_DT+shoeSpeed**2/(2*brakingMps2)-liveContactReserveM;
+     targetZ=sole;verticalLimit=.8;
+    }else if(liveStage==='retract'){
+     shoeSpeed=Math.max(-1.2,Math.min(1.2,(retreatX-dir*x)/PLAYER_DT));
+     targetZ=raise;verticalLimit=.8;
+    }else{
+     shoeSpeed=0;
+     targetZ=liveStage==='return-ground'||liveStage==='done'?FOOT_CONTACT_CENTER_HEIGHT_M:raise;
+     verticalLimit=.8;
+    }
+   }else if(preparing){
+    // Symmetric triangular speed increment: peak 2.2m/s relative to
+    // entry speed, zero extra speed at the end of preparation.
+    shoeSpeed=initialSpeed+2.2*Math.min(tick,preparationTicks-tick)/(preparationTicks/2);
+   }else if(localTick>5)shoeSpeed=Math.max(0,shoeSpeed-brakingMps2*PLAYER_DT);
+   if(!livePlan){
+    targetZ=preparing||localTick>holdTicks?tangentHeight+.065+liftM:tangentHeight-.005+liftM;
+    verticalLimit=preparing?1.5:.8;
+   }
+   const nextZ=z+Math.max(-verticalLimit*PLAYER_DT,Math.min(verticalLimit*PLAYER_DT,targetZ-z));
+   const nextX=x+dir*shoeSpeed*PLAYER_DT;
+   maxShoeStepM=Math.max(maxShoeStepM,Math.hypot(nextX-x,nextZ-z));
+   maxVerticalShoeSpeed=Math.max(maxVerticalShoeSpeed,Math.abs(nextZ-z)/PLAYER_DT);
+   maxShoeZ=Math.max(maxShoeZ,nextZ);
+   // Exercise the common XYZ limiter using the same physical fixture
+   // path. The certified trajectory is already within both bounds.
+   const bounded=boundNativeShoeCenterStep({x,y:0,z},{x:nextX,y:0,z:nextZ},verticalLimit);
+   shoe.setNextKinematicTranslation(bounded);
+   x=bounded.x;z=bounded.z;
+   const pre=measure();
+   if(runner){
+    // Diagnostic steering target derived from the planned shoe path.
+    // The existing mover alone integrates the runner's velocity/position.
+    // A provisional .30m centre-to-boot offset is NOT an anatomical bound.
+    const delta=dir*(x-runner.actor.x)-.30;
+    let stopSpeedLimit=Infinity;
+    if(livePlan){
+     stopSpeedLimit=plannedEndpoint===null?0:Math.sqrt(2*runner.limits.braking*
+      Math.max(0,plannedEndpoint-runnerStopMarginM-dir*runner.actor.x));
+    }else if(runnerStopMarginM!==null){
+     // The diagnostic shoe has a known open-loop trajectory. Derive
+     // its remaining travel from that command, not the future ball
+     // trace. The body must be able to stop BEHIND the resulting sole
+     // endpoint. Never teleport, increase braking capacity, or disable
+     // the original lower-leg collider. Live carry will need a causal
+     // estimate rather than this prescribed-trajectory comparator.
+     let endpoint=dir*x,futureSpeed=shoeSpeed;
+     for(let k=tick+1;k<=90+preparationTicks;k++){
+      const local=k-preparationTicks;
+      if(local<=0)futureSpeed=initialSpeed+2.2*Math.min(k,preparationTicks-k)/(preparationTicks/2);
+      else if(local>5)futureSpeed=Math.max(0,futureSpeed-brakingMps2*PLAYER_DT);
+      endpoint+=futureSpeed*PLAYER_DT;
+     }
+     const remaining=Math.max(0,endpoint-runnerStopMarginM-dir*runner.actor.x);
+     stopSpeedLimit=Math.sqrt(2*runner.limits.braking*remaining);
+    }
+    let bodyPolicyLimit=Infinity;
+    if(livePlan&&liveStage==='brake'&&liveBodyBrakePolicy!==null){
+     // A stop intent must not accelerate the body to chase a moving
+     // shoe. Optional conservative live ball stopping projection also
+     // accounts for the much faster solver deceleration seen near rest.
+     bodyPolicyLimit=Math.max(0,dir*runner.actor.vx);
+     if(liveBodyBrakePolicy==='no-reaccel+ball-envelope'){
+      const ballForward=dir*body.translation().x;
+      const v=Math.max(0,dir*body.linvel().x);
+      const remaining=Math.max(0,ballForward-dir*runner.actor.x-.30+v*v/(2*9));
+      bodyPolicyLimit=Math.min(bodyPolicyLimit,Math.sqrt(2*runner.limits.braking*remaining));
+     }
+    }
+    const requested=Math.max(0,Math.min(runner.limits.maxSpeed,shoeSpeed+4*delta,stopSpeedLimit,bodyPolicyLimit));
+    const distance=liveSharedCandidate?proposeNativeSoleBrakeBody({stage:liveStage,shoeForwardM:dir*x,
+     shoeSpeedMps:shoeSpeed,bodyForwardM:dir*runner.actor.x,bodyForwardSpeedMps:dir*runner.actor.vx,
+     ballForwardM:dir*body.translation().x,ballSpeedMps:Math.max(0,dir*body.linvel().x),plannedEndpoint,
+     brakingMps2:runner.limits.braking,maxSpeedMps:runner.limits.maxSpeed}).distanceM:
+     requested**2/(2*runner.limits.braking);
+    const target={x:runner.actor.x+dir*distance,y:runner.actor.y};
+    const moved=advanceFreePlayerKinematics(runner.actor,target,runner.limits);
+    runner.actor={...runner.actor,...moved,facingRad:advancePlayerOrientation(
+     runner.actor.facingRad,moved.vx,moved.vy,runner.limits)};
+    const frame={version:PLAYER_VERSION,tick,players:runner.initial.map(p=>p.id===runner.actor.id?runner.actor:p)};
+    runner.guard.prepare(frame,tick);
+    const supportTarget={x:runner.actor.x-dir*.05,y:dir*.22,z:FOOT_CONTACT_CENTER_HEIGHT_M};
+    const supportNext=boundNativeShoeCenterStep(runner.supportAt,supportTarget);
+    runner.maxSupportStepM=Math.max(runner.maxSupportStepM,Math.hypot(
+     supportNext.x-runner.supportAt.x,supportNext.y-runner.supportAt.y,supportNext.z-runner.supportAt.z));
+    runner.support.setNextKinematicTranslation(supportNext);
+    runner.supportAt=supportNext;
+   }
+   world.step(queue);
+   let began=false,ended=false;
+   const isPair=(a,b)=>(a===ball.handle&&b===collider.handle)||(b===ball.handle&&a===collider.handle);
+   queue.drainCollisionEvents((a,b,start)=>{
+    if(runner&&start&&((a===ball.handle&&b===runner.supportCollider.handle)||
+     (b===ball.handle&&a===runner.supportCollider.handle)))runner.supportStarts++;
+    if(!isPair(a,b))return;
+    if(start){began=true;active=true;startCount++;if(firstStart===null)firstStart=tick;}
+    else{ended=true;active=false;endCount++;lastEnd=tick;if(firstEnd===null)firstEnd=tick;}
+   });
+   if(active)activeTicks++;
+   if(preparing&&(active||began))preparationContactTicks++;
+   let vertical=false,normalZ=0,solverContacts=0;
+   world.contactPair(ball,collider,m=>{
+    if(!m.numSolverContacts())return;
+    solverContacts+=m.numSolverContacts();
+    normalZ=Math.max(normalZ,Math.abs(m.normal().z));
+    if(Math.abs(m.normal().z)>.7)vertical=true;
+   });
+   if(vertical)verticalSolverTicks++;
+   lastVertical=vertical;
+   let forceN=0;
+   queue.drainContactForceEvents(e=>{
+    if(isPair(e.collider1(),e.collider2()))forceN+=e.totalForceMagnitude();
+   });
+   if(forceN>0){forceTicks++;if(preparing)preparationForceTicks++;}
+   maxForceN=Math.max(maxForceN,forceN);
+   const post=measure();
+   if(runner){
+    const evidence=runner.guard.observe(tick),nativeBody=evidence.bodies[0];
+    const pos=nativeBody.position,ballAt=body.translation(),shoeAt=shoe.translation();
+    let supportContact=false;
+    world.contactPair(ball,runner.supportCollider,m=>{
+     if(m.numContacts()>0&&m.numSolverContacts()>0)supportContact=true;
+    });
+    const leg=evidence.lowerLegBallContacts.length>0;
+    if(leg)runner.legTicks++;
+    if(supportContact)runner.supportTicks++;
+    if(active&&(leg||supportContact))runner.concurrentTicks++;
+    if((leg||supportContact)&&runner.firstConflictTick===null)runner.firstConflictTick=tick;
+    const gap=dir*(ballAt.x-pos.x),reach=dir*(shoeAt.x-pos.x);
+    runner.minBodyBallGapM=Math.min(runner.minBodyBallGapM,gap);
+    if(gap<0)runner.bodyAheadTicks++;
+    runner.maxForwardReachM=Math.max(runner.maxForwardReachM,Math.abs(reach));
+    runner.maxRaisedReachM=Math.max(runner.maxRaisedReachM,Math.hypot(
+     shoeAt.x-pos.x,shoeAt.y-pos.y,shoeAt.z-FOOT_CONTACT_CENTER_HEIGHT_M));
+    runner.maxBodyDriftM=Math.max(runner.maxBodyDriftM,nativeBody.originalCanonicalDriftM);
+    const v=nativeBody.velocity,vm=Math.hypot(v.x,v.y);
+    if(vm>.05)runner.peakFacingErrorRad=Math.max(runner.peakFacingErrorRad,Math.acos(Math.max(-1,Math.min(1,
+     (Math.cos(runner.actor.facingRad)*v.x+Math.sin(runner.actor.facingRad)*v.y)/vm))));
+    runner.final={bodySpeedMps:vm,bodyForwardX:dir*pos.x,ballGapM:gap,soleForwardReachM:reach,leg,supportContact};
+    if(tick===1||tick%6===0||began||ended||evidence.lowerLegBallStarts.length)
+     runner.trace.push({tick,...runner.final,ballMps:post.forwardMps,shoeZ:shoeAt.z,active,
+      canonicalSpeedMps:Math.hypot(runner.actor.vx,runner.actor.vy)});
+   }
+   const spin=body.angvel(),linear=body.linvel();
+   const rest=Math.hypot(linear.x,linear.y,linear.z)<=.12&&
+    BALL_RADIUS*Math.hypot(spin.x,spin.y,spin.z)<=.12&&
+    Math.abs(post.z-BALL_RADIUS)<=.04;
+   liveRestTicks=rest?liveRestTicks+1:0;
+   if(rest&&firstRestTick===null)firstRestTick=tick;
+   postReleaseRestTicks=lastEnd!==null&&!active&&rest?postReleaseRestTicks+1:0;
+   if(tick===preparationTicks)preparationEnd={tick,shoe:{forwardX:dir*x,z,forwardMps:shoeSpeed},
+    ball:{forwardX:dir*body.translation().x,...post},relativeForwardM:dir*(x-body.translation().x)};
+   maxBallZ=Math.max(maxBallZ,post.z);
+   minForwardSpeed=Math.min(minForwardSpeed,post.forwardMps);
+   if(began||ended||active||vertical||localTick===holdTicks||localTick===45||localTick===90||
+      preparing&&(tick===1||tick%6===0))
+    samples.push({tick,began,ended,active,normalZ,solverContacts,forceN,pre,post,
+     shoe:{forwardX:dir*x,z,forwardMps:shoeSpeed}});
+  }
+  return {firstStart,firstEnd,activeTicks,verticalSolverTicks,forceTicks,maxForceN,maxBallZ,minForwardSpeed,
+   maxShoeStepM,initialShoe,preparationTicks,preparationEnd,preparationContactTicks,preparationForceTicks,
+   maxVerticalShoeSpeed,maxShoeZ,startCount,endCount,lastEnd,activeAtEnd:active,firstRestTick,postReleaseRestTicks,
+   final:measure(),samples,...(livePlan?{livePlan:{stage:liveStage,transitions:liveTransitions,
+    finalShoe:{x:dir*x,z,forwardMps:shoeSpeed},restTicks:liveRestTicks,liveProjectionReserveM}}:{}),...(runner?{runner:{
+    legTicks:runner.legTicks,supportTicks:runner.supportTicks,supportStarts:runner.supportStarts,
+    concurrentTicks:runner.concurrentTicks,bodyAheadTicks:runner.bodyAheadTicks,
+    minBodyBallGapM:runner.minBodyBallGapM,maxForwardReachM:runner.maxForwardReachM,
+    maxRaisedReachM:runner.maxRaisedReachM,maxSupportStepM:runner.maxSupportStepM,
+    maxBodyDriftM:runner.maxBodyDriftM,peakFacingErrorRad:runner.peakFacingErrorRad,
+    firstConflictTick:runner.firstConflictTick,runnerStopMarginM:runner.runnerStopMarginM,final:runner.final,trace:runner.trace}}:{})};
+ }finally{queue.free();world.free();}
+}
+
+test('#893 raised sole material feasibility measures real top contact and a no-contact control',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const dir of [1,-1]){
+  const contact=measureRaisedSoleBrake(R,dir);
+  const control=measureRaisedSoleBrake(R,dir,{liftM:.30});
+  const result={dir,contact,control,
+   // These are diagnostic criteria for deciding whether this physical
+   // primitive is worth integrating, not a passing gameplay Brake.
+   observedSlowing:contact.final.forwardMps<control.final.forwardMps-.1,
+   stoppedWithoutReversal:Math.abs(contact.final.forwardMps)<=.12&&contact.minForwardSpeed>=-.12,
+   retainedGroundHeight:contact.maxBallZ<=BALL_RADIUS+.04};
+  console.log('ME-893 SOLE FEASIBILITY '+JSON.stringify(result));
+  assert.equal(control.firstStart,null,'identical high-clearance shoe must not create START');
+  assert.equal(control.activeTicks,0);
+  assert.equal(control.verticalSolverTicks,0);
+  assert.equal(control.forceTicks,0);
+  assert.ok(contact.firstStart!==null,'the lowered real shoe must physically contact the ball');
+  assert.ok(contact.verticalSolverTicks>0,'measure a predominantly vertical solver manifold, not proximity');
+  assert.ok(contact.forceTicks>0,'measure an actual shoe/ball force event');
+  assert.ok(contact.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.deepEqual(measureRaisedSoleBrake(R,dir),contact,'deterministic isolated physical replay');
+ }
+});
+
+// Compare speed and contact duration without changing the existing ball or
+// shoe material, normal target height, vertical rate or solver. These are
+// independent fixed shoe paths, not gameplay decisions or fitted trajectories.
+test('#893 raised sole sensitivity compares slower approaches and longer contact at unchanged material',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ const cases=[
+  {initialSpeed:3.42,brakingMps2:4.5,holdTicks:60},
+  {initialSpeed:3.42,brakingMps2:3.0,holdTicks:60},
+  {initialSpeed:3.42,brakingMps2:2.0,holdTicks:60},
+  {initialSpeed:2.0,brakingMps2:3.0,holdTicks:60},
+  {initialSpeed:2.0,brakingMps2:2.0,holdTicks:60},
+  {initialSpeed:1.0,brakingMps2:3.0,holdTicks:60},
+  {initialSpeed:1.0,brakingMps2:2.0,holdTicks:60}
+ ];
+ const summary=(r,initialSpeed)=>({
+  firstStart:r.firstStart,firstEnd:r.firstEnd,activeTicks:r.activeTicks,
+  verticalSolverTicks:r.verticalSolverTicks,forceTicks:r.forceTicks,maxForceN:r.maxForceN,
+  maxBallZ:r.maxBallZ,minForwardSpeed:r.minForwardSpeed,maxShoeStepM:r.maxShoeStepM,
+  final:r.final,
+  remainingEnergyFraction:(r.final.forwardMps**2+r.final.lateralMps**2+
+   BALL_INERTIA_KG_M2/BALL_MASS_KG*r.final.forwardSpinRadS**2)/
+   (initialSpeed**2+BALL_INERTIA_KG_M2/BALL_MASS_KG*(initialSpeed/BALL_RADIUS)**2),
+  stoppedAfterRelease:r.lastEnd!==null&&!r.activeAtEnd&&r.postReleaseRestTicks>=15&&r.activeTicks>0&&
+   Math.hypot(r.final.forwardMps,r.final.lateralMps)<=.12&&
+   Math.abs(r.final.forwardSpinRadS)*BALL_RADIUS<=.12&&r.minForwardSpeed>=-.12&&
+   r.maxBallZ<=BALL_RADIUS+.04
+ });
+ for(const args of cases){
+  const home=measureRaisedSoleBrake(R,1,args),away=measureRaisedSoleBrake(R,-1,args);
+  const control=measureRaisedSoleBrake(R,1,{...args,liftM:.30});
+  const result={args,home:summary(home,args.initialSpeed),away:summary(away,args.initialSpeed),
+   control:summary(control,args.initialSpeed)};
+  console.log('ME-893 SOLE SENSITIVITY '+JSON.stringify(result));
+  assert.equal(control.firstStart,null);
+  assert.equal(control.verticalSolverTicks,0);
+  assert.equal(control.forceTicks,0);
+  for(const sample of [home,away]){
+   assert.ok(sample.firstStart!==null,'actual lowered shoe START');
+   assert.ok(sample.verticalSolverTicks>0);
+   assert.ok(sample.forceTicks>0);
+   assert.ok(sample.maxShoeStepM<=7*PLAYER_DT+1e-8);
+   assert.ok(Number.isFinite(sample.final.forwardMps)&&Number.isFinite(sample.final.forwardSpinRadS));
+  }
+  assert.ok(Math.abs(home.final.forwardMps-away.final.forwardMps)<.005,'mirrored longitudinal speed');
+  assert.ok(Math.abs(home.final.forwardSpinRadS-away.final.forwardSpinRadS)<.05,'mirrored rolling spin');
+  assert.deepEqual(measureRaisedSoleBrake(R,1,args),home,'deterministic replay');
+  if(args.initialSpeed===3.42&&args.brakingMps2===4.5)
+   for(const sample of [home,away]){
+    assert.equal(sample.activeAtEnd,false,'successful reference must physically release');
+    assert.ok(sample.postReleaseRestTicks>=15,'reference stop must survive physical release');
+    assert.ok(sample.minForwardSpeed>=-.12);
+    assert.ok(sample.maxBallZ<=BALL_RADIUS+.04);
+   }
+ }
+});
+
+// This still isolates a shoe and ball. The player's body, second shoe and
+// actual gait are NOT simulated by this fixture and must be tested separately.
+// Keep the measured successful raised reference and extend it with a real
+// continuous 3D preparation from the original ground shoe centre.
+test('#893 ground-to-sole preparation measures continuous lift and actual released rest',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true};
+ for(const dir of [1,-1]){
+  const contact=measureRaisedSoleBrake(R,dir,args);
+  const control=measureRaisedSoleBrake(R,dir,{...args,liftM:.30});
+  const result={dir,contact,control:{firstStart:control.firstStart,forceTicks:control.forceTicks,
+   preparationContactTicks:control.preparationContactTicks,final:control.final},
+   clearPreparation:contact.preparationContactTicks===0&&contact.preparationForceTicks===0,
+   stoppedAfterRelease:contact.lastEnd!==null&&!contact.activeAtEnd&&contact.postReleaseRestTicks>=15&&
+    contact.minForwardSpeed>=-.12&&contact.maxBallZ<=BALL_RADIUS+.04};
+  console.log('ME-893 SOLE GROUND PREPARATION '+JSON.stringify(result));
+  assert.equal(contact.initialShoe.z,FOOT_CONTACT_CENTER_HEIGHT_M);
+  assert.equal(contact.preparationTicks,24);
+  assert.ok(Number.isFinite(contact.preparationEnd.relativeForwardM));
+  assert.ok(contact.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(contact.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.equal(control.firstStart,null);
+  assert.equal(control.forceTicks,0);
+  assert.ok(result.clearPreparation,'no incidental contact during real ground lift');
+  assert.ok(result.stoppedAfterRelease,'measured full rest must survive last physical END');
+  assert.equal(contact.startCount,1);
+  assert.equal(contact.endCount,1);
+  assert.ok(Number.isFinite(contact.final.forwardMps));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),contact,'deterministic physical replay');
+ }
+});
+
+// Pure shared pose limits, independent of any Brake decision or LAB.
+test('#893 optional paired shoe elevation is continuous, mirrored and preserves ordinary ground poses',()=>{
+ for(const dir of [1,-1]){
+  const ground=Object.freeze({x:dir*5,y:dir*2,facingRad:dir===1?0:Math.PI});
+  const ordinary=Object.freeze({...ground,x:ground.x+dir*.06});
+  assert.equal(boundNativeShoeElevationStep(ordinary,ground),ordinary);
+  assert.equal(footProxyTransform(ground).z,FOOT_CONTACT_CENTER_HEIGHT_M);
+  assert.throws(()=>footProxyTransform({...ground,nativeShoeCenterHeightM:.35}),RangeError);
+  assert.throws(()=>footProxyTransform({...ground,nativeShoeCenterHeightM:NaN}),RangeError);
+  assert.throws(()=>footProxyTransform({...ground,nativeShoeCenterHeightM:.08}),RangeError);
+  const target={...ground,x:ground.x+dir*.2,y:ground.y+dir*.1,nativeShoeCenterHeightM:NATIVE_SHOE_MAX_CENTER_HEIGHT_M};
+  const first=boundNativeShoeElevationStep(target,ground),before=footProxyTransform(ground),after=footProxyTransform(first);
+  assert.ok(Math.abs(after.z-before.z-NATIVE_SHOE_MAX_VERTICAL_MPS*PLAYER_DT)<1e-10);
+  assert.ok(Math.hypot(after.x-before.x,after.y-before.y,after.z-before.z)<=7*PLAYER_DT);
+  assert.ok(dir*(after.x-before.x)>0&&dir*(after.y-before.y)>0);
+  assert.ok(Math.abs((after.x-before.x)-2*(after.y-before.y))<1e-9);
+  let pose=first;
+  for(let i=0;i<20;i++)pose=boundNativeShoeElevationStep(target,pose);
+  assert.ok(Math.abs(footProxyTransform(pose).z-.34)<1e-10);
+  const lowered={x:pose.x,y:pose.y,facingRad:pose.facingRad};
+  for(let i=0;i<11;i++){
+   const prior=footProxyTransform(pose);
+   pose=boundNativeShoeElevationStep(lowered,pose);
+   const next=footProxyTransform(pose);
+   assert.ok(prior.z-next.z<=1.5*PLAYER_DT+1e-10);
+   assert.ok(next.z>=FOOT_CONTACT_CENTER_HEIGHT_M);
+  }
+  assert.equal(pose.nativeShoeCenterHeightM,undefined);
+  assert.equal(footProxyTransform(pose).z,FOOT_CONTACT_CENTER_HEIGHT_M);
+  assert.equal(boundNativeShoeElevationStep(lowered,pose),lowered);
+  assert.throws(()=>boundNativeShoeCenterStep(before,after,1.6),TypeError);
+ }
+});
+
+// A coordinated physical feasibility measurement: actual native body guard,
+// original moving player kinematics, a second real shoe and a sole in ONE
+// isolated Rapier world. Diagnostic trajectory only, no activation of the
+// direct Brake cycle. Report failure if the body/sole geometry is unsuitable.
+test('#893 moving runner and support shoe expose direct sole brake coordination limits',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,withRunner:true};
+ for(const dir of [1,-1]){
+  const trial=measureRaisedSoleBrake(R,dir,args),r=trial.runner;
+  const result={dir,trial:{...trial,samples:undefined},
+   physicallyStopped:trial.postReleaseRestTicks>=15&&trial.minForwardSpeed>=-.12&&trial.maxBallZ<=BALL_RADIUS+.04,
+   exclusiveSole:r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0,
+   noOvertake:r.bodyAheadTicks===0,
+   bothStopped:trial.postReleaseRestTicks>=15&&r.final.bodySpeedMps<=.12};
+  console.log('ME-893 SOLE RUNNER COORDINATION '+JSON.stringify(result));
+  assert.ok(trial.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+   r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
+  assert.ok(r.trace.length>10);
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic body/feet/ball replay');
+ }
+});
+
+// Preserve the previous conflicting body/sole comparator; compare two
+// provisional body stopping margins using the same mover and shoe path.
+// These are fixture geometries, not accepted anatomical or gameplay limits.
+test('#893 projected body stop envelope compares exclusive sole arrest without overtake',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const runnerStopMarginM of [.42,.44]){
+  const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,withRunner:true,runnerStopMarginM};
+  for(const dir of [1,-1]){
+   const trial=measureRaisedSoleBrake(R,dir,args),r=trial.runner;
+   const result={dir,runnerStopMarginM,trial:{...trial,samples:undefined},
+    physicallyStopped:trial.postReleaseRestTicks>=15&&trial.minForwardSpeed>=-.12&&trial.maxBallZ<=BALL_RADIUS+.04,
+    exclusiveSole:trial.startCount===1&&trial.endCount===1&&trial.verticalSolverTicks>0&&trial.forceTicks>0&&
+     r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0,
+    noOvertake:r.bodyAheadTicks===0,
+    bothStopped:trial.postReleaseRestTicks>=15&&r.final.bodySpeedMps<=.12};
+   console.log('ME-893 SOLE BODY STOP ENVELOPE '+JSON.stringify(result));
+   assert.ok(trial.maxShoeStepM<=7*PLAYER_DT+1e-8);
+   assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+   assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+    r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
+   assert.equal(trial.preparationTicks,24);
+   assert.ok(result.physicallyStopped&&result.exclusiveSole&&result.noOvertake&&result.bothStopped,
+    'certified open-loop body and sole reference remains successful');
+   assert.ok(r.maxBodyDriftM<1e-4);
+   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic native body/feet replay');
+  }
+ }
+});
+
+// Causal research only: remove preset shoe/contact timing and the
+// known future endpoint. The original engine has not yet been switched
+// to this candidate. Failure is reported rather than silently rescued.
+test('#893 causal sole lift approach release and grounded withdrawal feasibility',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+  withRunner:true,runnerStopMarginM:.42,livePlan:true};
+ for(const dir of [1,-1]){
+  const trial=measureRaisedSoleBrake(R,dir,args),r=trial.runner;
+  const result={dir,trial:{...trial,samples:undefined},
+   physicallyStopped:trial.postReleaseRestTicks>=15&&trial.minForwardSpeed>=-.12&&trial.maxBallZ<=BALL_RADIUS+.04,
+   exclusiveSole:trial.startCount===1&&trial.endCount===1&&trial.verticalSolverTicks>0&&trial.forceTicks>0&&
+    r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0,
+   noOvertake:r.bodyAheadTicks===0,
+   bothStopped:trial.postReleaseRestTicks>=15&&r.final.bodySpeedMps<=.12,
+   groundedWithdrawal:trial.livePlan.stage==='done'&&Math.abs(trial.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8};
+  console.log('ME-893 SOLE CAUSAL PLAN '+JSON.stringify(result));
+  assert.ok(trial.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(trial.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+   r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic causal native body/feet replay');
+ }
+});
+
+
+// A conservative pre-contact projection anticipates the observed earlier
+// START and subsequent endpoint contraction. Compare two provisional
+// reserves without changing shoe motion, materials, actual contacts or
+// canonical braking capacity. The original failing candidate remains.
+test('#893 causal body braking reserve and complete sole withdrawal comparison',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const liveProjectionReserveM of [.10,.16]){
+  const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM};
+  for(const dir of [1,-1]){
+   const trial=measureRaisedSoleBrake(R,dir,args),r=trial.runner;
+   const result={dir,liveProjectionReserveM,trial:{...trial,samples:undefined},
+    physicallyStopped:trial.postReleaseRestTicks>=15&&trial.minForwardSpeed>=-.12&&trial.maxBallZ<=BALL_RADIUS+.04,
+    exclusiveSole:trial.startCount===1&&trial.endCount===1&&trial.verticalSolverTicks>0&&trial.forceTicks>0&&
+     r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0,
+    noOvertake:r.bodyAheadTicks===0,
+    bothStopped:trial.postReleaseRestTicks>=15&&r.final.bodySpeedMps<=.12,
+    groundedWithdrawal:trial.livePlan.stage==='done'&&Math.abs(trial.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8};
+   console.log('ME-893 SOLE CAUSAL RESERVE '+JSON.stringify(result));
+   assert.ok(trial.maxShoeStepM<=7*PLAYER_DT+1e-8);
+   assert.ok(trial.maxVerticalShoeSpeed<=1.5+1e-8);
+   assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+   assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+    r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
+   assert.ok(result.physicallyStopped&&result.exclusiveSole&&result.noOvertake&&result.bothStopped&&result.groundedWithdrawal,
+    'certified causal reference must preserve exclusive physical stop and full withdrawal');
+   assert.equal(trial.preparationContactTicks,0);
+   assert.equal(trial.preparationForceTicks,0);
+   assert.equal(trial.activeAtEnd,false);
+   assert.ok(trial.firstRestTick!==null&&trial.firstRestTick<=75,'reference ball rest within 1.25s');
+   assert.ok(trial.lastEnd!==null&&trial.lastEnd<=81,'reference sole release within 1.35s');
+   assert.ok(trial.postReleaseRestTicks>=60,'at least one second of sustained released rest');
+   assert.ok(trial.livePlan.transitions.at(-1).tick<=125,'reference return to ground within 2.084s');
+   assert.equal(r.concurrentTicks,0);
+   assert.ok(r.maxBodyDriftM<1e-4);
+   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic corrected causal replay');
+  }
+ }
+});
+
+// Sensitivity screening before extracting the live policy. Each case changes
+// only an observed entry condition, not any collision filter, authority,
+// physical capacity or timing. Preserve starting shoe reach relative to
+// the runner when varying the initial gap. These are exploratory conditions,
+// not an acceptance claim or a new anatomical reach calibration.
+test('#893 causal sole brake entry speed and gap sensitivity', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ const variations=[
+  ['ball-slower',{initialSpeed:3.22}],['ball-faster',{initialSpeed:3.62}],
+  ['runner-slower',{runnerEntrySpeedMps:3.888294649124121}],
+  ['runner-faster',{runnerEntrySpeedMps:4.288294649124121}],
+  ['gap-shorter',{runnerEntryGapM:.5572160865736572}],
+  ['gap-longer',{runnerEntryGapM:.6572160865736572}]
+ ];
+ for(const liveProjectionReserveM of [.10,.16])for(const [name,variation] of variations)for(const dir of [1,-1]){
+  const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM,...variation};
+  const t=measureRaisedSoleBrake(R,dir,args),r=t.runner;
+  const exclusive=t.startCount===1&&t.endCount===1&&t.verticalSolverTicks>0&&t.forceTicks>0&&
+   r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0&&r.concurrentTicks===0;
+  const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
+   t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
+   t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  console.log('ME-893 SOLE ENTRY SENSITIVITY '+JSON.stringify({name,dir,liveProjectionReserveM,variation,
+   success,exclusive,firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,
+   postReleaseRestTicks:t.postReleaseRestTicks,minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,
+   startCount:t.startCount,endCount:t.endCount,verticalSolverTicks:t.verticalSolverTicks,forceTicks:t.forceTicks,
+   maxForceN:t.maxForceN,final:t.final,livePlan:t.livePlan,
+   runner:{...r,trace:undefined}}));
+  assert.ok(t.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(t.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+   r.final.bodySpeedMps,t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic sensitivity replay');
+ }
+});
+
+// Follow-up to the certified entry matrix. The ball speed extremes
+// exposed leg interference and premature sole END. Test a live lead
+// feedback request and conservative stopping reserve in isolation.
+// These are experimental commands, not a second gameplay mover.
+test('#893 causal sole contact feedback and earlier body brake screening', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const [name,liveFeedbackBrake,liveContactReserveM,liveProjectionReserveM] of [
+  ['earlier-body-only',false,.10,.26],['lead-feedback-only',true,0,.16],
+  ['combined',true,.10,.26]
+ ])for(const initialSpeed of [3.22,3.42,3.62])for(const dir of [1,-1]){
+  const args={initialSpeed,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM,liveFeedbackBrake,liveContactReserveM};
+  const t=measureRaisedSoleBrake(R,dir,args),r=t.runner;
+  const exclusive=t.startCount===1&&t.endCount===1&&t.verticalSolverTicks>0&&t.forceTicks>0&&
+   r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0&&r.concurrentTicks===0;
+  const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
+   t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
+   t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  if(name==='earlier-body-only'&&initialSpeed<=3.42){
+   assert.ok(success,'certified earlier-body-only reference must stop without competing contact');
+   assert.equal(t.preparationContactTicks,0);
+   assert.equal(t.activeAtEnd,false);
+   assert.ok(t.postReleaseRestTicks>=60);
+   assert.ok(r.maxBodyDriftM<1e-4);
+  }
+  console.log('ME-893 SOLE FEEDBACK SCREEN '+JSON.stringify({name,dir,initialSpeed,liveContactReserveM,liveProjectionReserveM,
+   success,exclusive,firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,
+   postReleaseRestTicks:t.postReleaseRestTicks,minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,
+   startCount:t.startCount,endCount:t.endCount,verticalSolverTicks:t.verticalSolverTicks,forceTicks:t.forceTicks,
+   maxForceN:t.maxForceN,final:t.final,livePlan:t.livePlan,runner:r,samples:t.samples}));
+  assert.ok(t.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(t.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxBodyDriftM,r.final.bodySpeedMps,
+   t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic feedback screening replay');
+ }
+});
+
+// The previous continuous lead controller followed the ball too closely
+// and subsequently outran its rapidly dropping speed. Compare a bounded
+// geometric deadband without modifying sole height, friction, collider,
+// body capacity, or the successful earlier-body-only references.
+test('#893 causal sole contact geometric lead band screening', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const liveLeadBandM of [.06,.09,.12])for(const initialSpeed of [3.22,3.42,3.62])for(const dir of [1,-1]){
+  const args={initialSpeed,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM:.26,liveContactReserveM:.10,liveLeadBandM};
+  const t=measureRaisedSoleBrake(R,dir,args),r=t.runner;
+  const exclusive=t.startCount===1&&t.endCount===1&&t.verticalSolverTicks>0&&t.forceTicks>0&&
+   r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0&&r.concurrentTicks===0;
+  const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
+   t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
+   t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  if(initialSpeed===3.22||initialSpeed===3.42&&liveLeadBandM>=.09){
+   assert.ok(success,'certified lead-band reference must remain exclusive');
+   assert.ok(t.postReleaseRestTicks>=60);
+   assert.equal(t.preparationContactTicks,0);
+  }
+  console.log('ME-893 SOLE LEAD BAND '+JSON.stringify({dir,initialSpeed,liveLeadBandM,success,exclusive,
+   firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,postReleaseRestTicks:t.postReleaseRestTicks,
+   minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,startCount:t.startCount,endCount:t.endCount,
+   verticalSolverTicks:t.verticalSolverTicks,forceTicks:t.forceTicks,maxForceN:t.maxForceN,final:t.final,
+   livePlan:t.livePlan,runner:r,samples:t.samples}));
+  assert.ok(t.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(t.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxBodyDriftM,r.final.bodySpeedMps,
+   t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic lead band replay');
+ }
+});
+
+// Previous native traces show the runner reaccelerating after START
+// to follow the selected shoe, then colliding as the sphere slows.
+// Compare a monotonic braking request with an additional pessimistic
+// ball stopping projection. The 9m/s² value and .30m gap are diagnostic
+// hypotheses, not a normative human or ball limit. All body motion is
+// still integrated by the existing mover at its unchanged limits.
+test('#893 causal sole body no-reacceleration and live stop envelope screening', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const liveBodyBrakePolicy of ['no-reaccel','no-reaccel+ball-envelope'])
+ for(const initialSpeed of [3.22,3.42,3.62])for(const dir of [1,-1]){
+  const args={initialSpeed,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM:.26,liveContactReserveM:.10,
+   liveLeadBandM:.09,liveBodyBrakePolicy};
+  const t=measureRaisedSoleBrake(R,dir,args),r=t.runner;
+  const exclusive=t.startCount===1&&t.endCount===1&&t.verticalSolverTicks>0&&t.forceTicks>0&&
+   r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0&&r.concurrentTicks===0;
+  const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
+   t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
+   t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  if(liveBodyBrakePolicy==='no-reaccel+ball-envelope'||initialSpeed<=3.42){
+   assert.ok(success,'certified monotonic Brake reference must remain exclusive');
+   assert.ok(t.postReleaseRestTicks>=60);
+   assert.equal(t.preparationContactTicks,0);
+   assert.ok(r.maxBodyDriftM<1e-4);
+  }
+  console.log('ME-893 SOLE BODY MONOTONIC '+JSON.stringify({dir,initialSpeed,liveBodyBrakePolicy,success,exclusive,
+   firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,postReleaseRestTicks:t.postReleaseRestTicks,
+   minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,startCount:t.startCount,endCount:t.endCount,
+   verticalSolverTicks:t.verticalSolverTicks,forceTicks:t.forceTicks,maxForceN:t.maxForceN,final:t.final,
+   livePlan:t.livePlan,runner:r,samples:t.samples}));
+  assert.ok(t.maxShoeStepM<=7*PLAYER_DT+1e-8);
+  assert.ok(t.maxVerticalShoeSpeed<=1.5+1e-8);
+  assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+  assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxBodyDriftM,r.final.bodySpeedMps,
+   t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
+  assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic monotonic braking replay');
+ }
+});
+
+// The production-source proposal is deliberately not yet wired to live
+// Carry. Require full deterministic native solver trace equivalence to the
+// retained isolated comparator, not just matching final ball speed.
+test('#893 shared sole Brake proposal preserves certified native traces', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const initialSpeed of [3.22,3.42,3.62])for(const dir of [1,-1]){
+  const args={initialSpeed,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,withRunner:true,
+   runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM:.26,liveContactReserveM:.10,
+   liveLeadBandM:.09,liveBodyBrakePolicy:'no-reaccel+ball-envelope'};
+  const reference=measureRaisedSoleBrake(R,dir,args);
+  const shared=measureRaisedSoleBrake(R,dir,{...args,liveSharedCandidate:true});
+  assert.deepEqual(shared,reference,'shared proposal preserves complete native trace');
+  assert.equal(shared.startCount,1);assert.equal(shared.endCount,1);
+  assert.equal(shared.runner.legTicks,0);assert.equal(shared.runner.supportTicks,0);
+  assert.equal(shared.runner.supportStarts,0);assert.equal(shared.runner.concurrentTicks,0);
+  assert.equal(shared.runner.bodyAheadTicks,0);assert.equal(shared.activeAtEnd,false);
+  assert.ok(shared.postReleaseRestTicks>=60);assert.equal(shared.livePlan.stage,'done');
+  console.log('ME-893 SHARED SOLE PROPOSAL '+JSON.stringify({dir,initialSpeed,firstRestTick:shared.firstRestTick,
+   lastEnd:shared.lastEnd,postReleaseRestTicks:shared.postReleaseRestTicks,maxForwardReachM:shared.runner.maxForwardReachM,
+   maxRaisedReachM:shared.runner.maxRaisedReachM,stage:shared.livePlan.stage}));
  }
 });
