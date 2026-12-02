@@ -95,8 +95,10 @@ test('#915 S0-34 History distinguishes unsupported, empty and failed reads in al
  const view=createPlayerHistoryView({host,id:12,locale:()=>locale,
   fetchContracts:()=>{if(status==='error')throw Error('offline');return {schemaVersion:1,playerId:12,status,contracts:[]};}});
  view.render();assert.equal(attrs['aria-busy'],'true');
+ assert.equal(attrs['data-player-history-empty'],'false','loading preserves the table shell');
  await view.load();
  assert.equal(attrs['aria-busy'],'false');
+ assert.equal(attrs['data-player-history-empty'],String(status==='empty'),'only a verified empty ledger hides the table');
  assert.equal(note.textContent,status==='empty'?historyWords[locale].contractEmpty:historyWords[locale].contractUnavailable);
  assert.notEqual(historyWords[locale].contractEmpty,historyWords[locale].contractUnavailable);
  assert.equal(note.hidden,false);
@@ -134,6 +136,8 @@ test('#579 History renders compact season ranges and matching club identity',asy
   const view=createPlayerHistoryView({host,id:12,locale:()=> 'en',clubName:()=> 'Example club',clubCrest:()=> 'assets/clubs/IT/1/crest.svg',fetchContracts:()=>({schemaVersion:1,playerId:12,status:'available',contracts})});
   await view.load();
   assert.equal(attrs['aria-busy'],'false');
+  assert.equal(attrs['data-player-history-empty'],'false','signed events retain their table');
+  assert.equal(note.hidden,true);
   assert.deepEqual(rows.children.map(r=>r.children.length),[4,4,4]);
   assert.deepEqual(rows.children.map(r=>r.children[1].textContent),['S10 → S12','S1','—']);
   const identity=rows.children[0].children[0].children[0];

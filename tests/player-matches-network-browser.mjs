@@ -73,7 +73,7 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
    measurements.push({appearances:total,httpGetCount:urls.length,distinctApiRoutes:new Set(urls.map(url=>url.split('?')[0])).size});
   }finally{await context.close()}
  }
- // S0-32/33: compare actual settled empty messages at identical viewport widths.
+ // S0-32/33/34: compare actual settled empty messages at identical viewport widths.
  // Intercept the public APIs only; no season preparation or database operations.
  for(const width of [390,1440]){
   const context=await browser.newContext({locale:'en',viewport:{width,height:900}});
@@ -85,8 +85,9 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
    await page.route('**/api/players/7?denomination=cc2',route=>route.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic QA Player',first_name:'Synthetic',last_name:'Player',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:{}}}}));
    await page.route('**/api/players/7/stats',route=>route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',playerId:7,world:zero,status:'empty',reason:'season-zero',seasons:[]}}));
    await page.route('**/api/players/7/matches?*',route=>route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',playerId:7,world:zero,status:'empty',reason:'season-zero',total:0,filters:{seasons:[],competitions:[]},items:[],nextCursor:null}}));
+   await page.route('**/api/players/7/contracts',route=>route.fulfill({json:{schemaVersion:1,playerId:7,status:'empty',contracts:[]}}));
    const positions=[];
-   for(const view of ['stats','matches']){
+   for(const view of ['stats','matches','history']){
     const response=await page.goto('http://app.localhost:2000/players/7?view='+view,{waitUntil:'domcontentloaded'});
     assert.equal(response?.status(),200);
     const panel=page.locator('[data-detail-'+view+'][data-player-'+view+'-empty="true"]');
@@ -95,7 +96,8 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
     await note.waitFor({state:'visible',timeout:15000});
     await page.evaluate(async()=>{await document.fonts.ready});
     assert.ok((await note.textContent()).trim(),view+' empty message');
-    assert.equal(await panel.locator(view==='stats'?'.app-player-stats-table-wrap':'.app-player-matches-scroll').isVisible(),false);
+    if(view==='history')assert.equal(await note.textContent(),'No signed contracts recorded yet.');
+    assert.equal(await panel.locator({stats:'.app-player-stats-table-wrap',matches:'.app-player-matches-scroll',history:'.app-player-history-scroll'}[view]).isVisible(),false);
     positions.push(await note.evaluate(el=>{
      const panel=el.closest('[data-detail-panel]'),tabs=document.querySelector('.app-player-detail-tabs');
      const bounds=el.getBoundingClientRect(),style=getComputedStyle(el);
@@ -106,10 +108,12 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
       center:bounds.left+bounds.width/2};
     }));
    }
-   for(const key of ['panelOffset','textOffset','center'])
-    assert.ok(Math.abs(positions[0][key]-positions[1][key])<=1,width+'px empty message '+key+': '+JSON.stringify(positions));
-   assert.equal(positions[0].fontSize,positions[1].fontSize);
-   assert.equal(positions[0].lineHeight,positions[1].lineHeight);
+   for(const position of positions.slice(1)){
+    for(const key of ['panelOffset','textOffset','center'])
+     assert.ok(Math.abs(positions[0][key]-position[key])<=1,width+'px empty message '+key+': '+JSON.stringify(positions));
+    assert.equal(positions[0].fontSize,position.fontSize);
+    assert.equal(positions[0].lineHeight,position.lineHeight);
+   }
    assert.deepEqual(errors,[],'no unhandled empty-view errors');
   }finally{await context.close()}
  }
