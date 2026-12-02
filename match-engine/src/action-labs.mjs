@@ -200,7 +200,8 @@ export function carryPaceLabIntent(side,tick){
   heading:{x:side==='home'?1:-1,y:0},stop:false});
 }
 export const CARRY_MOVEMENT_LABS=Object.freeze([
- Object.freeze({id:'brake',title:'Brake',durationTicks:540})
+ Object.freeze({id:'brake',title:'Brake',durationTicks:540}),
+ Object.freeze({id:'turn',title:'Turn',durationTicks:420})
 ]);
 export function carryTurnLabIntent(side,tick){
  if(!['home','away'].includes(side)||!Number.isSafeInteger(tick)||tick<0)
@@ -211,7 +212,8 @@ export function carryTurnLabIntent(side,tick){
 }
 export function carryMovementLabIntent(id,side,tick){
  if(id==='brake')return carryBrakeLabIntent(side,tick);
-  throw new TypeError('Known Carry movement LAB required');
+ if(id==='turn')return carryTurnLabIntent(side,tick);
+ throw new TypeError('Known Carry movement LAB required');
 }
 // Current request, canonical accepted movement and independently measured
 // physical results are different evidence. A missed acquisition is visible
@@ -276,6 +278,39 @@ export function accumulateExplicitCarryMovement(previous,o){
   jointRestTicks,longestJointRestTicks:Math.max(p.longestJointRestTicks??0,jointRestTicks),
   officialPossession:false});
 }
+// Read-only directional episode evidence. A heading request is not a turn
+// completed: measure old-line overrun and real observed body/ball directions.
+// Zero velocity has no direction. A genuine applied touch is distinct from
+// sustained travel in the new direction, and neither proves possession.
+export function observeCarryTurnEpisode(previous,{priorIntent,observation,actor,ball,priorActor,priorBallPosition}){
+ const requested=observation?.requested,old=priorIntent?.heading;
+ if(!requested||requested.stop||!old||priorIntent.stop)return null;
+ const u=requested.heading;
+ const changed=old.x*u.x+old.y*u.y<1-1e-6;
+ if(!changed&&!previous)return null;
+ if(![actor?.x,actor?.y,actor?.vx,actor?.vy,actor?.facingRad,ball?.position?.x,ball?.position?.y,
+   ball?.velocity?.x,ball?.velocity?.y,priorActor?.x,priorActor?.y,priorBallPosition?.x,priorBallPosition?.y].every(Number.isFinite))
+  throw new TypeError('Observed Carry Turn body and sphere samples required');
+ const fresh=changed?{requestTick:observation.tick,heading:u,oldHeading:old,
+  originPlayer:Object.freeze({x:priorActor.x,y:priorActor.y}),originBall:Object.freeze({x:priorBallPosition.x,y:priorBallPosition.y}),
+  playerPathM:0,ballPathM:0,peakGapM:0,peakOldLineBallM:0,firstTouchTick:null,firstRedirectTick:null,
+  alignedMovingTicks:0}:previous;
+ if(!changed&&fresh.lastTick+1!==observation.tick)throw new TypeError('Consecutive Turn observations required');
+ const angle=(x,y)=>Math.hypot(x,y)>.12?Math.abs(Math.atan2(u.x*y-u.y*x,u.x*x+u.y*y))*180/Math.PI:null;
+ const facingErrorDeg=angle(Math.cos(actor.facingRad),Math.sin(actor.facingRad));
+ const playerErrorDeg=angle(actor.vx,actor.vy),ballErrorDeg=angle(ball.velocity.x,ball.velocity.y);
+ const touched=observation.appliedCarryAction===true;
+ const firstTouchTick=fresh.firstTouchTick??(touched?observation.tick:null);
+ const firstRedirectTick=fresh.firstRedirectTick??(touched&&ballErrorDeg!==null&&ballErrorDeg<=45?observation.tick:null);
+ const aligned=firstRedirectTick!==null&&[facingErrorDeg,playerErrorDeg,ballErrorDeg].every(x=>x!==null&&x<=45);
+ const drift=(ball.position.x-fresh.originBall.x)*fresh.oldHeading.x+(ball.position.y-fresh.originBall.y)*fresh.oldHeading.y;
+ return Object.freeze({...fresh,lastTick:observation.tick,facingErrorDeg,playerErrorDeg,ballErrorDeg,
+  playerPathM:fresh.playerPathM+(observation.playerStepM??0),ballPathM:fresh.ballPathM+(observation.ballStepM??0),
+  peakGapM:Math.max(fresh.peakGapM,observation.gapM),peakOldLineBallM:Math.max(fresh.peakOldLineBallM,drift),
+  firstTouchTick,firstRedirectTick,alignedMovingTicks:aligned?fresh.alignedMovingTicks+1:0,
+  officialPossession:false});
+}
+
 export function createControlledActionLab(RAPIER,id,{
  shotSide='home',shotLane='open',carrySide='home',controlScene='receive',
  controlSide='home',controlDecisionEnabled=true,
@@ -646,7 +681,7 @@ export function createControlledActionLab(RAPIER,id,{
  // Keep applied action counts separate from effective native touches.
  let collectiveSolverCarryTouches=0;
  let headerAudit=null,headerCrossAudit=null,aerialControlAudit=null,aerialDuelAudit=null,loftedPassAudit=null,volleyAudit=null,highClaimAudit=null;
- let priorRecordedBallVelocity=null,carryMovementMeasurements=null;
+ let priorRecordedBallVelocity=null,carryMovementMeasurements=null,carryTurnEpisode=null,priorCarryIntent=null;
  function record(physics,playerFrame,requestedCarry=null,priorActor=null,priorBallPosition=null){
   const incomingVelocity=priorRecordedBallVelocity;
   priorRecordedBallVelocity=Object.freeze({...physics.ball.velocity});
@@ -1203,8 +1238,13 @@ export function createControlledActionLab(RAPIER,id,{
    ball:physics.ball,priorActor,priorBallVelocity:incomingVelocity,priorBallPosition,action,
    contactEvents:nativeCarryContactEvents??[]}):null;
   carryMovementMeasurements=carryMovementObservation?accumulateExplicitCarryMovement(carryMovementMeasurements,carryMovementObservation):null;
+  carryTurnEpisode=carryMovementObservation?observeCarryTurnEpisode(carryTurnEpisode,{
+   priorIntent:priorCarryIntent,observation:carryMovementObservation,actor:playerFrame.players.find(p=>p.id===shotSide+'-10'),
+   ball:physics.ball,priorActor,priorBallPosition}):null;
+  priorCarryIntent=requestedCarry;
   return Object.freeze({
    ...(carryMovementObservation?{carryMovementObservation,carryMovementMeasurements}:{}),
+   ...(carryTurnEpisode?{carryTurnEpisode}:{}),
    scenarioId:id,shotSide:selectedShotSide,shotLane:selectedShotSide?shotLane:null,
    challengeSide:selectedChallengeSide,
    challengeScene:selectedChallengeSide?challengeScene:null,

@@ -1297,6 +1297,11 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
      observeCarryContactDiagnostic(contactDiagnostic,f,prior,p,before,intent);
      const stage=turnStages[i<300?0:1],dx=f.ball.position.x-p.x,dy=f.ball.position.y-p.y;
      stage.ticks++;stage.peakGapM=Math.max(stage.peakGapM,Math.hypot(dx,dy));
+     const episode=f.carryTurnEpisode;
+     assert.equal(episode.requestTick,i<300?121:301);
+     assert.equal(episode.lastTick,f.physicsTick);assert.equal(episode.officialPossession,false);
+     if(episode.firstRedirectTick!==null)assert.ok(episode.firstTouchTick<=episode.firstRedirectTick);
+     stage.directionalEvidence=episode;
      if(f.carryMovementObservation.appliedCarryAction)stage.appliedTouches++;
      if(i===120||i===300||i%30===29||f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart){
       const c=d?.carryCycle;
@@ -1336,6 +1341,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    assert.deepEqual(turnStages.map(s=>s.ticks),[180,120]);
    assert.ok(turnStages.every(s=>s.appliedTouches>0),'both requested turns require an independently verified physical carry action');
    assert.ok(turnStages.every(s=>s.peakGapM<=1.35),'stay inside witnessed recovery envelope');
+   assert.ok(turnStages.every(s=>s.directionalEvidence.firstRedirectTick!==null),'observe actual redirection, not just a touch');
    console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
   }finally{lab.dispose();}
  }
@@ -1831,10 +1837,10 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
 });
 
 test('#893 visible Carry movement catalog selects the same shared tick requests',()=>{
- assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks]),[['brake',540]]);
+ assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks]),[['brake',540],['turn',420]]);
  for(const side of ['home','away']){
   assert.deepEqual(carryMovementLabIntent('brake',side,180),carryBrakeLabIntent(side,180));
-  assert.throws(()=>carryMovementLabIntent('turn',side,0),TypeError);
+  for(const tick of [0,119,120,299,300,419])assert.deepEqual(carryMovementLabIntent('turn',side,tick),carryTurnLabIntent(side,tick));
   assert.throws(()=>carryMovementLabIntent('change-pace',side,0),TypeError);
  }
  assert.throws(()=>carryMovementLabIntent('invalid','home',0));
@@ -1967,4 +1973,23 @@ test('#893 explicit movement and rotated diagnostic remain outside the existing 
    assert.equal(lab.snapshot().physicsTick,0);
   }finally{lab.dispose();}
  }
+});
+
+test('#893 Turn episode measures physical overrun and refuses to infer redirection from intent or rest',async()=>{
+ const {observeCarryTurnEpisode}=await import('../src/action-labs.mjs');
+ const old={phase:'control',heading:{x:1,y:0},stop:false},requested={...old,heading:{x:0,y:1}};
+ const actor={x:1,y:0,vx:1,vy:0,facingRad:0},ball={position:{x:1.5,y:0},velocity:{x:2,y:0}};
+ const priorActor={x:0,y:0},priorBallPosition={x:.5,y:0};
+ const observation={tick:121,requested,appliedCarryAction:false,gapM:.5,playerStepM:1,ballStepM:1};
+ const inputs={priorIntent:old,observation,actor,ball,priorActor,priorBallPosition};
+ const a=observeCarryTurnEpisode(null,inputs);
+ assert.equal(a.requestTick,121);assert.equal(a.peakOldLineBallM,1);assert.equal(a.ballErrorDeg,90);
+ assert.equal(a.firstRedirectTick,null);assert.equal(a.alignedMovingTicks,0);
+ const b=observeCarryTurnEpisode(a,{...inputs,priorIntent:requested,observation:{...observation,tick:122,appliedCarryAction:true},
+  ball:{...ball,velocity:{x:0,y:0}}});
+ assert.equal(b.firstTouchTick,122);assert.equal(b.firstRedirectTick,null);assert.equal(b.ballErrorDeg,null);
+ const c=observeCarryTurnEpisode(b,{...inputs,priorIntent:requested,observation:{...observation,tick:123,appliedCarryAction:true},
+  actor:{...actor,vx:0,vy:1,facingRad:Math.PI/2},ball:{...ball,velocity:{x:0,y:1}}});
+ assert.equal(c.firstRedirectTick,123);assert.equal(c.alignedMovingTicks,1);assert.equal(c.officialPossession,false);
+ assert.equal(observeCarryTurnEpisode(c,{...inputs,observation:{...observation,requested:{...requested,stop:true}}}),null);
 });
