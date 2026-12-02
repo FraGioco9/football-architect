@@ -568,7 +568,7 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
 // gameplay controller. Start with a boot already raised above a rolling ball.
 // This deliberately does NOT prove that a running player's real boot can reach
 // that pose. Do not copy the prescribed trajectory into the shared engine.
-function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false}={}){
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0}={}){
  const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
  world.timestep=PLAYER_DT;
  const material=nativeBallGroundContactProfile();
@@ -665,7 +665,12 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
     if(liveStage==='lift'&&z>=raise-1e-8&&Math.abs(leadError)<=.025&&Math.abs(relative)<=.20)
      setStage('lower',tick);
     if(liveStage==='lower'&&active)setStage(lastVertical?'brake':'raise-release',tick);
-    if(liveStage==='brake'&&(!active||liveRestTicks>=3&&Math.abs(shoeSpeed)<=.12))
+    // The correction waits for both the body and ball to settle before
+    // lifting the braking shoe. The original failing replay is retained.
+    const readyToRelease=liveProjectionReserveM===0?
+     liveRestTicks>=3&&Math.abs(shoeSpeed)<=.12:
+     liveRestTicks>=3&&Math.abs(shoeSpeed)<=.02&&Math.hypot(runner.actor.vx,runner.actor.vy)<=.12;
+    if(liveStage==='brake'&&(!active||readyToRelease))
      setStage('raise-release',tick);
     if(liveStage==='raise-release'&&!active&&z>=raise-1e-8&&Math.hypot(runner.actor.vx,runner.actor.vy)<=.12)
      setStage('retract',tick);
@@ -686,7 +691,7 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
      // Prospective stopping position from current ball velocity and
      // remaining reach, not a prescribed endpoint or observed future.
      plannedEndpoint=ballX+ballSpeed*(Math.max(alignEta,liftEta)+lowerEta)+.06+
-      ballSpeed**2/(2*brakingMps2);
+      ballSpeed**2/(2*brakingMps2)-liveProjectionReserveM;
      targetZ=liveStage==='lift'?raise:sole;
      verticalLimit=liveStage==='lift'?1.5:.8;
     }else if(liveStage==='brake'){
@@ -837,7 +842,7 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
    maxShoeStepM,initialShoe,preparationTicks,preparationEnd,preparationContactTicks,preparationForceTicks,
    maxVerticalShoeSpeed,maxShoeZ,startCount,endCount,lastEnd,activeAtEnd:active,firstRestTick,postReleaseRestTicks,
    final:measure(),samples,...(livePlan?{livePlan:{stage:liveStage,transitions:liveTransitions,
-    finalShoe:{x:dir*x,z,forwardMps:shoeSpeed},restTicks:liveRestTicks}}:{}),...(runner?{runner:{
+    finalShoe:{x:dir*x,z,forwardMps:shoeSpeed},restTicks:liveRestTicks,liveProjectionReserveM}}:{}),...(runner?{runner:{
     legTicks:runner.legTicks,supportTicks:runner.supportTicks,supportStarts:runner.supportStarts,
     concurrentTicks:runner.concurrentTicks,bodyAheadTicks:runner.bodyAheadTicks,
     minBodyBallGapM:runner.minBodyBallGapM,maxForwardReachM:runner.maxForwardReachM,
@@ -1075,5 +1080,36 @@ test('#893 causal sole lift approach release and grounded withdrawal feasibility
   assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
    r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic causal native body/feet replay');
+ }
+});
+
+
+// A conservative pre-contact projection anticipates the observed earlier
+// START and subsequent endpoint contraction. Compare two provisional
+// reserves without changing shoe motion, materials, actual contacts or
+// canonical braking capacity. The original failing candidate remains.
+test('#893 causal body braking reserve and complete sole withdrawal comparison',
+ {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const liveProjectionReserveM of [.10,.16]){
+  const args={initialSpeed:3.42,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,
+   withRunner:true,runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM};
+  for(const dir of [1,-1]){
+   const trial=measureRaisedSoleBrake(R,dir,args),r=trial.runner;
+   const result={dir,liveProjectionReserveM,trial:{...trial,samples:undefined},
+    physicallyStopped:trial.postReleaseRestTicks>=15&&trial.minForwardSpeed>=-.12&&trial.maxBallZ<=BALL_RADIUS+.04,
+    exclusiveSole:trial.startCount===1&&trial.endCount===1&&trial.verticalSolverTicks>0&&trial.forceTicks>0&&
+     r.legTicks===0&&r.supportTicks===0&&r.supportStarts===0,
+    noOvertake:r.bodyAheadTicks===0,
+    bothStopped:trial.postReleaseRestTicks>=15&&r.final.bodySpeedMps<=.12,
+    groundedWithdrawal:trial.livePlan.stage==='done'&&Math.abs(trial.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8};
+   console.log('ME-893 SOLE CAUSAL RESERVE '+JSON.stringify(result));
+   assert.ok(trial.maxShoeStepM<=7*PLAYER_DT+1e-8);
+   assert.ok(trial.maxVerticalShoeSpeed<=1.5+1e-8);
+   assert.ok(r.maxSupportStepM<=7*PLAYER_DT+1e-8);
+   assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxRaisedReachM,r.maxBodyDriftM,
+    r.peakFacingErrorRad,r.final.bodySpeedMps].every(Number.isFinite));
+   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),trial,'deterministic corrected causal replay');
+  }
  }
 });
