@@ -406,8 +406,8 @@ test('Season 0 and unconfirmed public seasons suppress provisional entrants unti
    'boot cannot prefill real Season 0 from the static manifest');
  assert.match(source,/publicStandingsState=state==='empty'\?'empty'/,
    'empty public Standings derives from a verified source outcome');
- assert.match(source,/if\(suppliedOwned\|\|wrongShell\)empty\(\)/,
-   'source reset and confirmed-empty remove stale club identities');
+ assert.match(source,/if\(suppliedOwned\|\|wrongShell\|\|wrongMessage\)empty\(true\)/,
+   'source reset and confirmed-empty remove stale club identities and reconcile stale copy');
 });
 
 test('confirmed pre-kickoff entrants show dash placeholders without real rank, points, highlights or legend',()=>{

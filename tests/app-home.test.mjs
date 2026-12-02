@@ -413,7 +413,7 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
   setAttribute(){},append(...children){this.children.push(...children)},replaceChildren(...children){this.children=children}});
  const makeRoot=()=>{
   const nodes=new Map();
-  return {querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []}};
+  return {dataset:{},querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []}};
  };
  const world={generation:"fixture",revision:1,seasonNumber:1,day:13,phase:"active"};
  let snapshot={worldStatus:"ready",world};
