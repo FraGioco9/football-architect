@@ -33,8 +33,8 @@ try{
     if(route==='account')await page.locator('#protected[aria-busy=false]').waitFor();
     timing.sample('route-ready',timing.now()-routeStart);
     assert.equal(new URL(page.url()).pathname.endsWith('/'),false,'Account URL is canonical');
-    assert.equal(await page.locator('.fa-shell-topbar').count(),1);
-    const account=page.locator('.fa-shell-topbar #app-nav-profile');
+    assert.equal(await page.locator('.fc-shell-topbar').count(),1);
+    const account=page.locator('.fc-shell-topbar #app-nav-profile');
     assert.equal(await account.count(),1);
     assert.equal(await account.getAttribute('aria-current'),route==='account'?'page':null);
     assert.equal(await account.getAttribute('data-shell-identity'),route==='account'?'account':'signin');

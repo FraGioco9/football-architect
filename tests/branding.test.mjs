@@ -77,3 +77,14 @@ test("desktop horizontal logo fits its SVG viewBox without clipping", () => {
   assert.match(css,/\.brand-image\{[^}]*object-fit:contain/);
   assert.ok(260+164+20+2*22<=601, "desktop header still fits at 601px breakpoint");
 });
+
+// Report the complete read-only tracked-path inventory on the existing native CI lane.
+// This diagnostic neither rewrites source nor treats retained legacy evidence as an error.
+if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout namespace inventory',async()=>{
+ const {inventory}=await import('../tools/brand-namespace-audit.mjs');
+ const result=inventory(process.cwd(),'HEAD');
+ console.log('BRAND_AUDIT_BEGIN '+JSON.stringify({head:result.head,trackedPaths:result.trackedPaths}));
+ for(const group of result.groups)console.log('BRAND_AUDIT_GROUP '+JSON.stringify({rule:group.rule,count:group.count,paths:group.matches.map(item=>item.path)}));
+ console.log('BRAND_AUDIT_END '+JSON.stringify({head:result.head,groups:result.groups.length,filenames:result.filenames}));
+ assert.ok(/^[a-f0-9]{40}$/.test(result.head)&&result.trackedPaths>0);
+});

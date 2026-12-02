@@ -17,10 +17,10 @@ for(const file of files){
  // Normalize only the approved #532 sitewide 25x20 -> 20x16 flag change.
  // The rest of the PR-base CSS, geometry and focus comparisons remain strict.
  if(file==="assets/app.css"){
-  const oldRoot=":root{--fa-flag-width:25px;--fa-flag-height:20px;";
-  const newRoot=":root{--fa-flag-width:20px;--fa-flag-height:16px;";
+  const oldRoot=":root{--fc-flag-width:25px;--fc-flag-height:20px;";
+  const newRoot=":root{--fc-flag-width:20px;--fc-flag-height:16px;";
   const oldFrame=".app-world-flag-frame{width:25px;height:20px;aspect-ratio:5/4}";
-  const newFrame=".app-world-flag-frame{width:var(--fa-flag-width);height:var(--fa-flag-height);aspect-ratio:5/4}";
+  const newFrame=".app-world-flag-frame{width:var(--fc-flag-width);height:var(--fc-flag-height);aspect-ratio:5/4}";
   if(newer.includes(newRoot)&&newer.includes(newFrame)&&(older.includes(oldRoot)||older.includes(oldFrame))){
    assert.ok(older.includes(oldRoot)&&older.includes(oldFrame),"FE-01 baseline flag rules must match approved old dimensions");
    older=older.replace(oldRoot,newRoot).replace(oldFrame,newFrame);
@@ -53,16 +53,16 @@ assert.ok(changes.size,"FE-01 CSS source was not changed");
 const routes=[
  {path:"/",site:true,selectors:[".site-header",".language-trigger",".cta"]},
  {path:"/guide/",site:true,selectors:[".site-header",".language-trigger",".guide-main"]},
- {path:"/dashboard",selectors:[".fa-shell-topbar",".app-panel",".app-link"]},
- {path:"/calendar",selectors:[".fa-shell-topbar",".calendar-season-picker .language-trigger",".calendar-arrow"]},
- {path:"/settings",selectors:[".fa-shell-topbar",".language-trigger",".app-panel"]},
+ {path:"/dashboard",selectors:[".fc-shell-topbar",".app-panel",".app-link"]},
+ {path:"/calendar",selectors:[".fc-shell-topbar",".calendar-season-picker .language-trigger",".calendar-arrow"]},
+ {path:"/settings",selectors:[".fc-shell-topbar",".language-trigger",".app-panel"]},
  {path:"/competitions/it-1/standings",selectors:[".app-competition-header",".app-competition-tab",".app-competition-season .language-trigger"]},
  {path:"/competitions/int-1/fixtures",selectors:[".app-competition-header",".app-competition-tab",".app-fixtures-arrow"]},
  {path:"/clubs",selectors:[".nav01-filters>input",".nav01-filter .language-trigger",".nav01-card"]},
  // The Club page is intentionally redesigned in this PR. Its inner layout,
  // first paint, typography and mobile hit areas have dedicated Club QA.
  // FE-01 still checks the unchanged shell chrome on the Club route.
- {path:"/clubs/it/1/overview",selectors:[".fa-shell-topbar",".fa-shell-sidebar"]}
+ {path:"/clubs/it/1/overview",selectors:[".fc-shell-topbar",".fc-shell-sidebar"]}
 ];
 const profiles=[
  {width:320,theme:"dark",language:"en"},{width:390,theme:"light",language:"de"},

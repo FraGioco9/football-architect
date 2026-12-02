@@ -196,7 +196,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
  const body=node("body");
  const topbar=node("header");
  topbar.rect={left:0,right:390,top:0,bottom:60,width:390,height:60};
- fields.set("fa-shell-topbar",topbar);
+ fields.set("fc-shell-topbar",topbar);
  let bodyMarkup="";
  Object.defineProperty(body,"innerHTML",{
   get(){return bodyMarkup},
@@ -235,7 +235,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
   querySelector(selector){
    if(selector==='meta[name="fa-competition"]')return metadata===null?null:{content:metadata??selected};
    if(selector==='meta[name="fa-division"]')return division?.category==="international"?null:{content:selected};
-   if(selector===".fa-shell-topbar")return topbar;
+   if(selector===".fc-shell-topbar")return topbar;
    if(selector===".app-world-standings"||selector==="#competition-panel-standings > .app-world-standings")return standingsMarkup?standings:null;
    return null;
   },
@@ -497,11 +497,11 @@ test("DEMO-TOOLTIP-01: match context, hover, focus, tap, viewport clipping and d
  newest.emit("focus");
  assert.equal(tooltip.style.left,"82px");
  assert.equal(tooltip.style.top,"170px");
- assert.ok(Number.parseInt(tooltip.style.top,10)>=r.fields.get("fa-shell-topbar").rect.bottom+8);
+ assert.ok(Number.parseInt(tooltip.style.top,10)>=r.fields.get("fc-shell-topbar").rect.bottom+8);
  r.window.emit("resize");
  assert.equal(tooltip.hidden,false);
  // Responsive topbar heights are measured dynamically on each scroll/resize.
- r.fields.get("fa-shell-topbar").rect.bottom=78;
+ r.fields.get("fc-shell-topbar").rect.bottom=78;
  newest.rect={left:150,right:166,top:220,bottom:236,width:16,height:16};
  r.window.emit("scroll");
  assert.equal(tooltip.style.top,"88px");
@@ -521,7 +521,7 @@ test("DEMO-TOOLTIP-01: match context, hover, focus, tap, viewport clipping and d
  tooltip.emit("animationend",{target:tooltip,animationName:"app-world-tooltip-out"});
  assert.equal(tooltip.hidden,true);
  r.window.innerHeight=600;
- r.fields.get("fa-shell-topbar").rect.bottom=60;
+ r.fields.get("fc-shell-topbar").rect.bottom=60;
  // At narrow and desktop widths the horizontal position stays within bounds.
  for (const viewport of [320,390,1280]) {
   r.window.innerWidth=viewport;

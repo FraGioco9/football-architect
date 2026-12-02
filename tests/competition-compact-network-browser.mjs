@@ -110,7 +110,7 @@ export async function verifyCompetitionCompactNetwork(browser,{engine='chromium'
         return true;
        };
        return {
-        shell:visible(document.querySelector('.fa-shell-content-scroll')),
+        shell:visible(document.querySelector('.fc-shell-content-scroll')),
         header:visible(document.querySelector('.app-competition-header')),
         tabs:visible(document.querySelector('.app-competition-tabs')),
         panel:visible(document.getElementById('competition-panel-'+view)),
