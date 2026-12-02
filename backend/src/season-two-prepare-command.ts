@@ -5,6 +5,7 @@ import {ApiError} from './errors.ts';
 import {parsePrepareRequest,parseIdempotencyKey,type PrepareRequest} from './command-contract.ts';
 import {abortUnless,sessionGuard,replay,type Outcome} from './command-guards.ts';
 import {readWorld} from './world-repository.ts';
+import {prepareCoachSeasonBoundaryGuards} from './club-coach-calendar-guards.ts';
 import {loadQualifiedSeasonPreparationAuthority} from './qualified-season-authority.ts';
 import {rewardCalendarEnrollment} from './reward-calendar-gate.ts';
 import {loadApprovedSeasonTwoAuthority} from './season-two-initial-schedule.ts';
@@ -27,9 +28,10 @@ export async function prepareSeasonTwo(db:Database,session:AdminSession,input:Pr
  const snapshot=a.snapshot;
  const proposal=proposeLifecycleTransition(world,'prepare-next',{calendarComplete:true,drawsComplete:true,dueActivitiesComplete:true,resultsComplete:true,archiveComplete:true,nextSeasonSnapshotApproved:true});
  const result:Outcome={operationId:crypto.randomUUID(),world:proposal.after};
+ const coachGuards=await prepareCoachSeasonBoundaryGuards(db,world);
  try{
   await db.batch([
-   sessionGuard(db,session,now),
+   sessionGuard(db,session,now),...coachGuards,
    abortUnless(db,"SELECT 1 FROM world_state WHERE id=1 AND generation=? AND revision=? AND season_number=1 AND phase='closed' AND day=56",[world.generation,world.revision]),
    ...seasonTwoSourceGuards(db,a),
    ...completion.map(e=>abortUnless(db,'SELECT 1 FROM season_admin_events WHERE season_number=1 AND event_id=? AND kind=? AND scope=? AND scheduled_day=? AND event_order=? AND status=? AND receipt_hash IS ?',[e.event_id,e.kind,e.scope,e.scheduled_day,e.event_order,e.status,e.receipt_hash])),
@@ -63,6 +65,7 @@ export async function prepareQualifiedSeason(db:Database,session:AdminSession,in
  if(!canPrepareApprovedNextSeason(completion,a.sourceArchiveHash))throw new ApiError(409,'prepare_next_prerequisites');
  const proposal=proposeLifecycleTransition(world,'prepare-next',{calendarComplete:true,drawsComplete:true,dueActivitiesComplete:true,resultsComplete:true,archiveComplete:true,nextSeasonSnapshotApproved:true});
  const result:Outcome={operationId:crypto.randomUUID(),world:proposal.after};
+ const coachGuards=await prepareCoachSeasonBoundaryGuards(db,world);
  // A financially enrolled world must explicitly fund the next budget before
  // transition. The existing isolated sporting-only path stays opt-in.
  const rewardCountSql="SELECT COUNT(*) AS n FROM season_admin_events WHERE season_number=? AND kind='settle-rewards'";
@@ -71,7 +74,7 @@ export async function prepareQualifiedSeason(db:Database,session:AdminSession,in
  if(!priorRewards||![0,2].includes(priorRewards.n)||priorRewards.n===2&&!enrollment.enrolled)throw new ApiError(409,'reward_budget_invalid');
  try{
   await db.batch([
-   sessionGuard(db,session,now),
+   sessionGuard(db,session,now),...coachGuards,
    abortUnless(db,"SELECT 1 FROM world_state WHERE id=1 AND generation=? AND revision=? AND season_number=? AND phase='closed' AND day=56",[world.generation,world.revision,source]),
    ...a.guards,...enrollment.guards,
    abortUnless(db,"SELECT 1 WHERE ("+rewardCountSql+")=?",[source,priorRewards.n]),
