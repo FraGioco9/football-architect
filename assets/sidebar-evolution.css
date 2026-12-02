@@ -20,7 +20,12 @@
 #shell-menu,.shell-close,.shell-wallet-menu summary{border:0;background:transparent;color:inherit;cursor:pointer}
 .fa-shell-nav{overflow-y:auto;overscroll-behavior:contain}
 .fa-shell-club a,.fa-shell-primary{display:flex;align-items:center;gap:8px;min-width:0;color:inherit}
+.fa-shell-club a{--shell-club-crest-size:42px}
+.fa-shell-club a :is(img,.shell-club-crest-fallback){box-sizing:border-box;flex:none;width:var(--shell-club-crest-size);height:var(--shell-club-crest-size)}
 .fa-shell-club a img{object-fit:contain}
+.fa-shell-club a strong{font-size:16px;line-height:1.2}
+@media(max-width:720px){.fa-shell-club a{--shell-club-crest-size:36px}.fa-shell-club a strong{font-size:13px}}
+@media(max-width:390px){.fa-shell-club a strong{font-size:12px;max-width:none}}
 .fa-shell-link[aria-disabled=true]{opacity:.55;cursor:default}
 .fa-shell-primary #app-nav-profile{width:auto}
 @media(max-width:720px){
@@ -66,7 +71,6 @@
 .fa-shell-primary [data-shell-item="wallet"]{grid-column:1;grid-row:1;min-width:0;width:100%;justify-content:center;padding-inline:4px;gap:5px}
 .fa-shell-primary [data-shell-item="wallet"] span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .fa-shell-primary #app-nav-profile span{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.fa-shell-club a img{flex:none}
 .fa-shell-club a{max-width:100%}
 .fa-shell-time{flex-shrink:0}
 @media(min-width:1025px){.fa-shell-time{flex:1 1 0;min-width:0}}
@@ -119,7 +123,7 @@ html .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-active{
 html[data-theme="light"] .fa-shell-sidebar[data-club-colors] .fa-shell-link.is-active{
  background:linear-gradient(90deg,color-mix(in srgb,var(--club-primary) 16%,var(--surface)),color-mix(in srgb,var(--club-secondary) 16%,var(--surface)))
 }
-.shell-club-crest-fallback{display:block;flex:0 0 28px;width:28px;height:28px;background:var(--surface);border:1px solid var(--border);border-radius:50%}
+.shell-club-crest-fallback{display:block;background:var(--surface);border:1px solid var(--border);border-radius:50%}
 
 /* White or very bright club colours can lighten the dark shell gradient.
    Use the canonical high-contrast foreground instead of petrol-specific muted

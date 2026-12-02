@@ -7,6 +7,7 @@ export function projectCcContractList(data:unknown):unknown;
 export function projectCcContractQuote(data:unknown):unknown;
 export function projectCcDraft(data:unknown):unknown;
 export function projectCcEconomySummary(data:unknown):unknown;
+export function projectCcEconomyPeriods(data:unknown):unknown;
 export function projectCcEconomyReconciliation(data:unknown):unknown;
 export function projectCcEconomyClubs(data:unknown):unknown;
 export function projectCcEconomyLedger(data:unknown):unknown;
