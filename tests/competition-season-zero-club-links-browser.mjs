@@ -66,7 +66,7 @@ try{
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
    await page.waitForFunction(()=>window.fcDebugEnabled===true&&!!window.faCompetitionContextApi&&
-    !!window.faStandingsMobile&&document.documentElement.dataset.faDevStandingsPending===undefined);
+    !!window.faStandingsMobile&&document.documentElement.dataset.fcDevStandingsPending===undefined);
    const accepted=await page.evaluate(async()=>{
     const c=window.faCompetitionContext,manifest=await window.faCompetitionManifestPromise;
     const division=manifest.divisions.find(d=>d.id===c.definition.id);

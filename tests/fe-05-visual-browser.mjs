@@ -186,7 +186,7 @@ try{
    await page.waitForFunction(()=>window.faCompetitionContext?.definition?.id==='IT-1'&&
     document.documentElement.dataset.faHistoryLoading!=='true',null,{timeout:15000});
    const m=await page.evaluate(()=>{
-    const host=document.querySelector('.fa-shell-content-scroll');
+    const host=document.querySelector('.fc-shell-content-scroll');
     const panel=document.querySelector('#competition-panel-history');
     const limit=panel?.getBoundingClientRect(),cards=[...(panel?.querySelectorAll('.app-competition-stat-card')||[])]
      .filter(card=>{const s=getComputedStyle(card);return s.display!=='none'&&s.visibility!=='hidden'&&card.getBoundingClientRect().width>0})
