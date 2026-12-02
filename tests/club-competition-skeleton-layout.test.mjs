@@ -18,7 +18,8 @@ test('Club Competitions reuse one semantic row for hydrated, runtime pending and
    'club-fp-competition-fixture','club-fp-competition-round'])
    assert.ok(source.includes(klass),name+' preserves '+klass);
  }
- assert.match(model,/const competitionRow=\(\{id,badge,name,tier,status,nextInfo\}\)=>/);
+ assert.match(model,/const competitionRow=\(\{id,badge,name,tier,status,nextInfo,compact=false\}\)=>/);
+ assert.match(model,/compact\?'':'<div class="club-competition-summary">/,'Only the explicit compact variant omits the sporting summary');
  assert.match(model,/const competitionCard=division\?'<div class="club-competition-list">'\+competitionRow\(/);
  assert.match(model,/const memberCard=membership=>\{[\s\S]*?return competitionRow\(/);
  assert.match(model,/publicMemberships\.map\(memberCard\)/);

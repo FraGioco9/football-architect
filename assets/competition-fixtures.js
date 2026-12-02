@@ -502,6 +502,22 @@
       panel.dataset.faContentSeason=String(context?.selectedSeason??'');
       panel.dataset.faContentRevision=String(context?.revision??'');
     }
+    // S0-06: distinguish an officially unpublished inaugural draw from
+    // an unavailable API, an empty round or any later sporting season.
+    const world=source?.world,read=window.faCompetitionSeasonReadState;
+    const settledSeason=read?.id===definition.id&&read.season===1&&
+      (read.state==='empty'||read.state==='partial'&&matching&&data?.entrantsOnly===true&&
+        data.provenance?.kind==='authoritative'&&window.faWorldClockAdapter?.sameWorld(data.world,world));
+    const unpublishedFirstSeason=confirmedEmpty&&!unresolved&&!hasSchedule&&!available&&
+      window.faDebugEnabled!==true&&source?.source==='authoritative'&&source.worldStatus==='ready'&&
+      context?.selectedSeason===1&&navigation.get().season==='1'&&settledSeason&&
+      (world?.seasonNumber===0&&world.phase==='unstarted'||
+       world?.seasonNumber===1&&world.phase==='preparing'&&publishedKey===publishedWorldKey(1,source)&&!publishedLookup);
+    const emptyKey=unpublishedFirstSeason?'competitionFixturesUnpublishedFirstSeason':'competitionFixturesEmpty';
+    if(fields.empty.dataset.appI18n!==emptyKey){
+      fields.empty.dataset.appI18n=emptyKey;
+      fields.empty.textContent=unpublishedFirstSeason?'The fixture schedule has not been published yet.':'No scheduled matches or results are available.';
+    }
     if(confirmedEmpty){fields.empty.hidden=false;fields.list.hidden=true;fields.summary.hidden=true;}
     window.faAppRenderLanguage?.();
   }
@@ -934,6 +950,7 @@
     void readPublishedFixtures();
   });
   on(window,'fa:competition-context-change',contextChanged);
+  on(window,'fa:competition-season-read-state',render);
   on(window,'fa:source-change',()=>{
     publishedCache.clear();
     publishedSeason=null;publishedIds.clear();publishedLookup=null;publishedKey=null;pendingKey=null;

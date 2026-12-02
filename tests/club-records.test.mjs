@@ -158,3 +158,39 @@ test('CLUB-RECORDS-01: loading bars use hydrated value and season centerlines on
  assert.match(css,/\.club-records \.app-history-player-footer>\.club-record-season-placeholder\{[\s\S]*?justify-self:end;align-self:center/);
  assert.match(css,/\.club-records \.app-competition-stat-value:has\(>\.app-skeleton-bar\)::before\{content:"00";visibility:hidden\}/);
 });
+
+test('S0-27: verified inaugural Season scope replaces empty record grids with one status',()=>{
+ const empty={...snapshot,coverage:'empty',world:{seasonNumber:0,day:0,phase:'unstarted'},seasons:[]};
+ const preparing={...empty,world:{seasonNumber:1,day:0,phase:'preparing'},seasons:[{season:1,ongoing:true,memberships:[]}]};
+ const active={...preparing,world:{seasonNumber:1,day:1,phase:'active'},seasons:[{season:1,ongoing:true,memberships:[membership('IT-1',null,{played:0})]}]};
+ for(const language of Object.keys(records.words))for(const historySnapshot of [empty,preparing,active]){
+  const html=render({language,historySnapshot});
+  assert.equal((html.match(/data-record-scope="/g)||[]).length,2);
+  assert.match(html,/data-record-scope="season" aria-pressed="true"/);
+  assert.equal((html.match(/role="status"/g)||[]).length,1);
+  assert.ok(html.includes(records.words[language].noMatches));
+  assert.doesNotMatch(html,/app-competition-stat-card|app-history-record-group/);
+ }
+ for(const historySnapshot of [snapshot,{source:'loading'},{source:'unavailable'},{source:'dev'},
+  {...empty,world:{seasonNumber:2,day:1,phase:'active'}},
+  {...active,seasons:[{season:1,ongoing:true,memberships:[membership('IT-1',null,{played:1,won:0,goalsFor:0,cleanSheets:0,goalDifference:0})]}]}]){
+  assert.equal((render({historySnapshot}).match(/class="app-competition-stat-card"/g)||[]).length,12);
+ }
+ // S0-28: both All time URL aliases share the same verified empty presentation.
+ for(const language of Object.keys(records.words))for(const search of ['?scope=all-time','?scope=verified']){
+  for(const historySnapshot of [empty,preparing,active]){
+   const html=render({language,search,historySnapshot});
+   assert.match(html,/data-record-period="verified"/);
+   assert.match(html,/data-record-scope="verified" aria-pressed="true"/);
+   assert.equal((html.match(/data-record-scope="/g)||[]).length,2);
+   assert.equal((html.match(/role="status"/g)||[]).length,1);
+   assert.ok(html.includes(records.words[language].noMatches));
+   assert.doesNotMatch(html,/app-competition-stat-card|app-history-record-group/);
+  }
+  for(const historySnapshot of [snapshot,{source:'loading'},{source:'unavailable'},{source:'dev'},
+   {...empty,world:{seasonNumber:2,day:1,phase:'active'}},
+   {...active,seasons:[{season:1,ongoing:true,memberships:[membership('IT-1',null,{played:1,won:0,goalsFor:0,cleanSheets:0,goalDifference:0})]}]}]){
+   assert.equal((render({historySnapshot,search,language}).match(/class="app-competition-stat-card"/g)||[]).length,12);
+  }
+ }
+});

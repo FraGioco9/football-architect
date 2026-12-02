@@ -71,3 +71,7 @@
  #md-list h2 .md-leg{display:none}
  .md-team-name-full{display:none}
  .md-team-name-compact{display:inline}}
+
+/* S0-19: no controls or reserved fixture rows in confirmed authoritative S0. */
+.matches-directory[data-matches-inaugural-empty="true"] .md-controls{display:none}
+.matches-directory[data-matches-inaugural-empty="true"] #md-list[aria-busy="false"]:empty{min-height:0}

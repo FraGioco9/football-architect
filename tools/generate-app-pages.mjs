@@ -264,7 +264,9 @@ const writeOutput=(path,content)=>{
   writeFinal('admin/rewards/index.html',augmentRewardsShell('admin/rewards/index.html',sharedShell,competitionManifest.competitions,encode));
  }
 };
+function normalizeFooter(content){return content.replaceAll('<span data-app-i18n="offline">OFFLINE · SINGLE PLAYER</span>','<span data-app-i18n="offline">Work in progress</span>');}
 const writeFinal=(path,content)=>{
+ if(path.endsWith('.html'))content=normalizeFooter(content);
  const file=new URL("../"+path,import.meta.url);
  if(check){
   const current=readFileSync(file,"utf8");
