@@ -910,11 +910,11 @@ test('live gate recovers SHA-index omissions via bounded unfiltered repository l
  const proof=Object.fromEntries(wfs.map((wf,i)=>[i+10,wf==='match-engine-01.yml'?
   [{name:'match-engine',conclusion:'success',steps:engineSteps.map(name=>({name,conclusion:'success'}))}]:
   withPlan(wf,wf==='admin-world-checks.yml'?currentAdminProof():jobs(wf))]));
- let pages=[],records=[...wrong,...exact],indexed=[],jobIds=[];
+ let pages=[],records=[...wrong,...exact],indexed=[],jobIds=[],directOverride=null,fullWindow=false;
  const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs',listWorkflowRunsForRepo:async opts=>{
   assert.deepEqual(Object.keys(opts).sort(),['owner','page','per_page','repo']);pages.push(opts.page);
-  return {data:{workflow_runs:opts.page===1?Array.from({length:100},(_,i)=>({...wrong[0],id:1000+i})):records}};
- }}},paginate:async(method,o)=>{if(method==='runs')return indexed.filter(r=>r.path==='.github/workflows/'+o.workflow_id);
+  return {data:{workflow_runs:opts.page===1||fullWindow?Array.from({length:100},(_,i)=>({...wrong[0],id:1000+i})):records}};
+ },getWorkflowRun:async ({run_id})=>({data:directOverride?.id===run_id?directOverride:records.find(r=>r.id===run_id)??indexed.find(r=>r.id===run_id)})}},paginate:async(method,o)=>{if(method==='runs')return indexed.filter(r=>r.path==='.github/workflows/'+o.workflow_id);
   jobIds.push(o.run_id);return proof[o.run_id]??proof[10];}};
  const args={github,owner:'owner',repo:'repo',sha,baseSha,prNumber,headRef,files:[{filename:'match-engine/src/core.mjs'}]};
  let rows=await observe(args);
@@ -927,8 +927,18 @@ test('live gate recovers SHA-index omissions via bounded unfiltered repository l
  records[0]={...records[0],status:'in_progress',conclusion:null};
  rows=await observe(args);assert.equal(rows[0].state,'PENDING');
  records=[...wrong];rows=await observe(args);assert.ok(rows.every(r=>r.state==='MISSING'));
- // The ordinary indexed path is unchanged and avoids the fallback.
- indexed=exact;pages=[];rows=await observe(args);assert.ok(rows.every(r=>r.state==='PASS'));assert.deepEqual(pages,[]);
+ // Partial indexing must not hide a newer pending/failed run.
+ indexed=exact;records=[...exact,{...site,id:100,conclusion:'failure'}];pages=[];
+ rows=await observe(args);assert.equal(rows[0].state,'FAIL');assert.equal(rows[0].run,100);assert.deepEqual(pages,[1,2]);
+ records.at(-1).status='in_progress';records.at(-1).conclusion=null;
+ rows=await observe(args);assert.equal(rows[0].state,'PENDING');
+ records=exact;rows=await observe(args);assert.ok(rows.every(r=>r.state==='PASS'));assert.ok(rows.every(r=>r.discovery==='sha-index+recent-repository'));
+ directOverride={...site,run_attempt:2,status:'in_progress',conclusion:null};
+ rows=await observe(args);assert.equal(rows[0].state,'MISSING');assert.equal(rows[0].discovery,'direct-run-mismatch');directOverride=null;
+ records=[...exact,{...site,conclusion:'failure'}];rows=await observe(args);assert.equal(rows[0].state,'MISSING');
+ assert.equal(rows[0].discovery,'conflicting-run-listings');
+ records=exact;fullWindow=true;pages=[];rows=await observe(args);assert.ok(rows.every(r=>r.state==='MISSING'));
+ assert.deepEqual(pages,[1,2,3]);fullWindow=false;
  // Missing required execution remains MISSING even with correct run metadata.
  indexed=[];records=exact;proof[13][0].steps.at(-1).conclusion='skipped';
  rows=await observe(args);assert.equal(rows[3].state,'MISSING');

@@ -309,44 +309,68 @@ function liveAssociation(run,{sha,prNumber,baseSha}){
  return run.head_sha===sha&&run.event==='pull_request'&&
   (!baseSha||run.pull_requests?.some(p=>p.number===prNumber&&p.base.sha===baseSha&&p.head.sha===sha));
 }
+function exactLiveRun(run,{owner,repo,sha,prNumber,baseSha,headRef,workflow}){
+ return Number.isSafeInteger(run.id)&&run.id>0&&Number.isSafeInteger(run.run_attempt)&&run.run_attempt>0&&
+  run.repository?.full_name===owner+'/'+repo&&run.head_repository?.full_name===owner+'/'+repo&&
+  run.head_branch===headRef&&liveAssociation(run,{sha,prNumber,baseSha})&&
+  run.pull_requests.some(p=>p.number===prNumber&&p.base.ref==='main'&&p.base.sha===baseSha&&
+   p.head.ref===headRef&&p.head.sha===sha)&&(!workflow||run.path==='.github/workflows/'+workflow);
+}
 function recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef}){
  let cached;
  return async function(workflow){
-  if(!/^[a-f0-9]{40}$/.test(baseSha??'')||!Number.isSafeInteger(prNumber)||prNumber<1||!headRef||
-     typeof github.rest.actions.listWorkflowRunsForRepo!=='function')return [];
+  if(!/^[a-f0-9]{40}$/.test(baseSha??'')||!Number.isSafeInteger(prNumber)||prNumber<1||!headRef)return null;
+  if(typeof github.rest.actions.listWorkflowRunsForRepo!=='function')throw Error('BLOCKED: repository run listing unavailable');
   cached??=(async()=>{
-   const runs=new Map();
+   const runs=[];let exhausted=false;
    // No SHA, branch or event filters: those indexes may lag. Bounded to three
    // recent pages per observation; absence is still MISSING, never PASS.
    for(let page=1;page<=3;page++){
     const {data}=await github.rest.actions.listWorkflowRunsForRepo({owner,repo,per_page:100,page});
     if(!Array.isArray(data?.workflow_runs))throw Error('BLOCKED: malformed repository run listing');
-    for(const run of data.workflow_runs){
-     if(!Number.isSafeInteger(run.id)||run.id<1||!Number.isSafeInteger(run.run_attempt)||run.run_attempt<1||
-        run.repository?.full_name!==owner+'/'+repo||run.head_repository?.full_name!==owner+'/'+repo||
-        run.head_branch!==headRef||!liveAssociation(run,{sha,prNumber,baseSha})||
-        !run.pull_requests.some(p=>p.number===prNumber&&p.base.ref==='main'&&p.base.sha===baseSha&&
-         p.head.ref===headRef&&p.head.sha===sha))continue;
-     const previous=runs.get(run.id);
-     if(!previous||run.run_attempt>=previous.run_attempt)runs.set(run.id,run);
-    }
-    if(data.workflow_runs.length<100)break;
+    runs.push(...data.workflow_runs.filter(run=>exactLiveRun(run,{owner,repo,sha,prNumber,baseSha,headRef})));
+    if(data.workflow_runs.length<100){exhausted=true;break;}
    }
-   return [...runs.values()];
+   return {runs,exhausted};
   })();
-  return (await cached).filter(run=>run.path==='.github/workflows/'+workflow);
+  const {runs,exhausted}=await cached;
+  return {runs:runs.filter(run=>run.path==='.github/workflows/'+workflow),exhausted};
  };
 }
-async function discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,workflow,recent,event}){
- const runs=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,head_sha:sha,...(event?{event}:{}),per_page:100});
- if(runs.some(run=>liveAssociation(run,{sha,prNumber,baseSha}))||!recent)return {runs,discovery:'sha-index'};
- return {runs:await recent(workflow),discovery:'recent-repository'};
+async function discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef,workflow,recent,event}){
+ const indexed=await github.paginate(github.rest.actions.listWorkflowRuns,{owner,repo,workflow_id:workflow,head_sha:sha,...(event?{event}:{}),per_page:100});
+ const listing=recent?await recent(workflow):null;
+ if(!listing)return {runs:indexed,discovery:'sha-index'};
+ const primary=indexed.filter(run=>exactLiveRun(run,{owner,repo,sha,prNumber,baseSha,headRef,workflow}));
+ const candidates=[...primary,...listing.runs];
+ const rank=(a,b)=>a.id-b.id||a.run_attempt-b.run_attempt;
+ const latest=[...candidates].sort(rank).at(-1);
+ const discovery=primary.length?'sha-index+recent-repository':'recent-repository';
+ if(!latest)return {runs:[],discovery};
+ // An indexed green outside a truncated window cannot disprove a hidden newer run.
+ if(!listing.exhausted&&!listing.runs.some(run=>rank(run,latest)===0))return {runs:[],discovery:'recent-bound-reached'};
+ const byId=new Map();
+ for(const run of candidates){
+  const prior=byId.get(run.id);
+  if(!prior||rank(run,prior)>0)byId.set(run.id,run);
+  else if(rank(run,prior)===0&&(run.status!==prior.status||run.conclusion!==prior.conclusion))
+   return {runs:[],discovery:'conflicting-run-listings'};
+ }
+ // Re-fetch discovered candidates when evaluated, so stale attempt metadata
+ // cannot certify a newer pending or failed attempt with older job evidence.
+ return {runs:[...byId.values()],discovery,confirm:async run=>{
+  const {data:direct}=await github.rest.actions.getWorkflowRun({owner,repo,run_id:run.id});
+  if(!exactLiveRun(direct,{owner,repo,sha,prNumber,baseSha,headRef,workflow})||
+     rank(direct,run)!==0||direct.status!==run.status||direct.conclusion!==run.conclusion)return null;
+  return direct;
+ }};
 }
 async function engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,engineScope='full',recent=recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef})}){
  const workflow='match-engine-01.yml';
- const {runs,discovery}=await discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,workflow,recent,event:'pull_request'});
- const run=runs.filter(r=>r.head_sha===sha&&r.event==='pull_request'&&
+ const {runs,discovery,confirm}=await discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef,workflow,recent,event:'pull_request'});
+ let run=runs.filter(r=>r.head_sha===sha&&r.event==='pull_request'&&
   r.pull_requests?.some(p=>p.number===prNumber&&p.base.sha===baseSha&&p.head.sha===sha)).sort((a,b)=>b.id-a.id)[0];
+ if(run&&confirm){const direct=await confirm(run);if(!direct)return {workflow,run:run.id,state:'MISSING',discovery:'direct-run-mismatch'};run=direct;}
  if(!run||run.status!=='completed')return {workflow,state:run?'PENDING':'MISSING',...(run?{run:run.id}:{}),discovery};
  if(run.conclusion!=='success')return {workflow,run:run.id,state:'FAIL',discovery};
  const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
@@ -382,9 +406,10 @@ async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],
  const rows=[];
  const recent=recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef});
  for(const workflow_id of Object.keys(requirements)){
-  const {runs,discovery}=await discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,workflow:workflow_id,recent});
+  const {runs,discovery,confirm}=await discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef,workflow:workflow_id,recent});
   let row={workflow:workflow_id,state:'MISSING',discovery};
-  for(const run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
+  for(let run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
+   if(confirm){const direct=await confirm(run);if(!direct){row={workflow:workflow_id,run:run.id,state:'MISSING',discovery:'direct-run-mismatch'};break;}run=direct;}
    const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
    const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded,backendExcluded,finalSite,finalBrowser});
    if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
