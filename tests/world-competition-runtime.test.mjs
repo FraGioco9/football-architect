@@ -840,7 +840,7 @@ test('SEASON-0 rollback: enabled DEV world transitions without optional fcDevSea
 });
 
 test('NAV-PERSIST-01 Competition page lifetime fences detached callbacks and releases resources in reverse order',()=>{
- const begin=source.indexOf('  function createCompetitionPageLifetime('),end=source.indexOf('  window.faMountCompetitionPage=',begin);
+ const begin=source.indexOf('  function createCompetitionPageLifetime('),end=source.indexOf('  window.fcMountCompetitionPage=',begin);
  const create=runInNewContext(source.slice(begin,end)+';createCompetitionPageLifetime',{console});
  let current=true,seen=[],callback,observed;
  const target={addEventListener(type,fn){callback=fn;},removeEventListener(type,fn){assert.equal(fn,callback);seen.push('listener removed')}};
@@ -871,14 +871,14 @@ test('NAV-PERSIST-01 Competition page ignores obsolete manifest and dependency c
  const fetch=()=>{reads++;return new Promise(resolve=>{releaseManifest=resolve;})};
  runInNewContext(source,{window,document,URL,fetch,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  const dependency=(name)=>{loads.push(name);return new Promise(resolve=>{releaseDependency=resolve;});};
- const first=window.faMountCompetitionPage({sourceUrl,loadDependency:dependency});
- assert.equal(window.faMountCompetitionPage({sourceUrl}),first);assert.equal(reads,1);
+ const first=window.fcMountCompetitionPage({sourceUrl,loadDependency:dependency});
+ assert.equal(window.fcMountCompetitionPage({sourceUrl}),first);assert.equal(reads,1);
  first.dispose();first.dispose();window.location=new URL(address+'/clubs');
  const before=JSON.stringify(readStates);releaseManifest({ok:true,json:async()=>({})});await first.ready;
  assert.equal(validations,0);assert.equal(events.length,0);assert.equal(loads.length,0);assert.equal(JSON.stringify(readStates),before);
  assert.equal(window.faCompetitionContext,undefined);assert.equal(window.faCompetitionContextApi,undefined);
  window.location=new URL(address+'/competitions/int-2/standings?season=1');
- const second=window.faMountCompetitionPage({sourceUrl,loadDependency:dependency});
+ const second=window.fcMountCompetitionPage({sourceUrl,loadDependency:dependency});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(reads,1,'immutable catalogue is shared');assert.equal(validations,1);
  assert.equal(window.faCompetitionContext.definition.id,'int-2');assert.deepEqual(loads,['world-calendar-model.js']);

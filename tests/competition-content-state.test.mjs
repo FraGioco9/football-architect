@@ -176,9 +176,9 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  changed({...initial,selectedSeason:2,revision:4,seasonData:null});
  assert.equal(panel.dataset.faContentState,'unknown','refresh without a source resets certainty');
  assert.deepEqual(chips(),['PENDING','PENDING']);
- const dispose=window.faMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
+ const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
  dispose();dispose();assert.equal(listeners['fa:competition-context-change'],undefined);
- const next=window.faMountCompetitionAwards(panel);assert.notEqual(next,dispose);
+ const next=window.fcMountCompetitionAwards(panel);assert.notEqual(next,dispose);
  stale({detail:{...initial,revision:99}});assert.equal(panel.dataset.faContentRevision,'1');
  next();
 });
@@ -424,10 +424,10 @@ test('NAV-PERSIST-01 loading scope retires tokens, readiness and observers befor
  const dataset={};const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?activePanel:null,querySelector:()=>null};
  const window={document,MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
- const dispose=window.faMountStandingsLoading(),old=window.faStandingsLoading,oldReady=window.faHistorySetReady,finish=old.beginView('history');
+ const dispose=window.fcMountStandingsLoading(),old=window.faStandingsLoading,oldReady=window.faHistorySetReady,finish=old.beginView('history');
  old.set('api',true);dispose();dispose();assert.equal(window.faStandingsLoading,undefined);assert.equal(window.faHistorySetReady,undefined);
  assert.ok(observers.every(o=>o.disconnected));assert.equal(dataset.faStandingsLoading,undefined);
- activePanel={dataset:{},setAttribute(){}};const next=window.faMountStandingsLoading(),current=window.faStandingsLoading;
+ activePanel={dataset:{},setAttribute(){}};const next=window.fcMountStandingsLoading(),current=window.faStandingsLoading;
  current.set('bootstrap',false);current.set('api',true);const before=JSON.stringify(dataset);
  finish();old.set('api',false);oldReady(true);observers[0].fn();
  assert.equal(JSON.stringify(dataset),before);assert.equal(activePanel.dataset.faHistoryContentReady,undefined);assert.equal(dataset.faStandingsLoading,'true');

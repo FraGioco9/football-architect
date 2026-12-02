@@ -1,7 +1,7 @@
 /* Calendar UX simplification: presentation-only enhancements; no simulation writes. */
 (()=>{
  'use strict';
- if(window.faMountCalendarUi)return;
+ if(window.fcMountCalendarUi)return;
  const mounted=new WeakMap();
  function mount(root){
  if(!root)return null;
@@ -257,7 +257,7 @@
  mounted.set(root,dispose);
  return dispose;
  }
- window.faMountCalendarUi=mount;
+ window.fcMountCalendarUi=mount;
  const root=document.getElementById('world-calendar');
  if(root&&location.pathname.replace(/\/+$/,'')==='/calendar'){
   mount(root);

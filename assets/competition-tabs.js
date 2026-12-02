@@ -86,7 +86,7 @@
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}},{signal:config.signal});
     return {close,update(next){close();options=next;active=0;bindOptions();if(search){search.value='';filter();}},sync(value){trigger.value=value;options.forEach(option=>option.setAttribute('aria-selected',String(option.dataset.menuValue===value)))}};
   };
-  if(window.faMountCompetitionTabs)return;
+  if(window.fcMountCompetitionTabs)return;
   let mounted=null;
   function mountCompetitionTabs(root=document){
   const tablist=root.querySelector(".app-competition-tabs");
@@ -432,6 +432,6 @@
   });
   return dispose;
   }
-  window.faMountCompetitionTabs=mountCompetitionTabs;
+  window.fcMountCompetitionTabs=mountCompetitionTabs;
   mountCompetitionTabs();
 })();

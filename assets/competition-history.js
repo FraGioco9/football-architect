@@ -1,6 +1,6 @@
 // History record scope is shared by the public empty state and the DEV preview.
 (() => {
- if(window.faMountCompetitionHistoryScope)return;
+ if(window.fcMountCompetitionHistoryScope)return;
  const scopes=new WeakMap();
  function mountScope(panel){
  if(!panel?.querySelectorAll)return null;
@@ -53,7 +53,7 @@
  };
  scopes.set(panel,dispose);window.faSyncHistoryRecords=sync;sync();return dispose;
  }
- window.faMountCompetitionHistoryScope=mountScope;
+ window.fcMountCompetitionHistoryScope=mountScope;
  mountScope(document.getElementById("competition-panel-history"));
 })();
 
@@ -61,13 +61,13 @@
 /* HISTORY-UI-11 player record contract: no fictional or incomplete data. */
 (() => {
   "use strict";
-  if(window.faMountClubHistoryUi)return;
+  if(window.fcMountClubHistoryUi)return;
   const clubScopes=new WeakMap(),competitionScopes=new WeakMap();
   function mount(panel,clubHost=null){
   if(!panel&&!clubHost)return null;
   if(clubHost&&clubScopes.has(clubHost))return clubScopes.get(clubHost);
   if(panel&&competitionScopes.has(panel))return competitionScopes.get(panel);
-  const scopeDispose=panel?window.faMountCompetitionHistoryScope(panel):null;
+  const scopeDispose=panel?window.fcMountCompetitionHistoryScope(panel):null;
   let disposed=false;
   const clubDialogs=new Map();
   const competitionId=window.faCompetitionContext?.definition.id||document.querySelector('meta[name="fa-competition"]')?.content;
@@ -531,12 +531,12 @@
   });
   competitionScopes.set(panel,dispose);render();return dispose;
   }
-  window.faMountCompetitionHistoryUi=panel=>panel&&panel.id==="competition-panel-history"?mount(panel):null;
-  window.faMountClubHistoryUi=host=>host&&host.id==='club-page'?mount(null,host):null;
+  window.fcMountCompetitionHistoryUi=panel=>panel&&panel.id==="competition-panel-history"?mount(panel):null;
+  window.fcMountClubHistoryUi=host=>host&&host.id==='club-page'?mount(null,host):null;
   const panel=document.getElementById("competition-panel-history");
   if(panel)mount(panel);
   else{
     const host=document.getElementById("club-page");
-    if(host)window.faMountClubHistoryUi(host);
+    if(host)window.fcMountClubHistoryUi(host);
   }
 })();

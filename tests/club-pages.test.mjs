@@ -962,8 +962,8 @@ test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fenc
  vmRunInNewContext(source,{window,document,location,URL,URLSearchParams,AbortController,
   history:{replaceState(){throw Error('unexpected history write')}},
   fetch:(path,opts)=>new Promise(resolve=>requests.push({path,opts,resolve})),console});
- const host={},dispose=window.faMountClubDetail(host);
- assert.equal(typeof dispose,'function');assert.equal(window.faMountClubDetail(host),dispose);
+ const host={},dispose=window.fcMountClubDetail(host);
+ assert.equal(typeof dispose,'function');assert.equal(window.fcMountClubDetail(host),dispose);
  assert.equal(requests.length,2);
  assert.equal(requests[0].path,'/clubs/_shared/identity.json');
  assert.equal(requests[1].path,'/clubs/_profiles/IT-1.json');
@@ -975,14 +975,14 @@ test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fenc
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');assert.equal(window.faClubCrests,undefined);
  dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);
- const next=window.faMountClubDetail({});
+ const next=window.fcMountClubDetail({});
  assert.equal(requests.length,4);assert.equal(requests[3].path,'/clubs/_profiles/IT-2.json');
  assert.equal(requests[2].opts.signal.aborted,false);
  next();assert.equal(requests[2].opts.signal.aborted,true);assert.equal(requests[3].opts.signal.aborted,true);
  for(const req of requests.slice(2))req.resolve(reply(req.path));
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');
- location.pathname='/dashboard';assert.equal(window.faMountClubDetail({}),null);
+ location.pathname='/dashboard';assert.equal(window.fcMountClubDetail({}),null);
 });
 
 

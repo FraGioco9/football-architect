@@ -1,7 +1,7 @@
 // Shared club controller: passive data loading, native page links, no career state.
 (()=>{
  'use strict';
- if(window.faMountClubDetail)return;
+ if(window.fcMountClubDetail)return;
  const mounted=new WeakMap();
  function mount(host,{mountFirstPaint=null,expectedCrests=null}={}){
  const model=window.faClubModel,initial=model?.route(location.pathname);
@@ -26,7 +26,7 @@
    if(!host.faDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
   }finally{own(host.faDisposeClubFirstPaint);}
  }catch(error){dispose();throw error;}
- if(window.faMountClubHistoryUi)own(window.faMountClubHistoryUi(host));
+ if(window.fcMountClubHistoryUi)own(window.fcMountClubHistoryUi(host));
  let skipLink=document.querySelector?.('.skip-link');
  if(!skipLink&&mountFirstPaint){
   skipLink=document.createElement('a');skipLink.className='skip-link';skipLink.href='#main-content';skipLink.textContent=model.copies.en.skip;
@@ -1000,7 +1000,7 @@
  }
  }
  }
- window.faMountClubDetail=mount;
+ window.fcMountClubDetail=mount;
  const host=document.getElementById('club-page');if(host){
   mount(host);
   void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});

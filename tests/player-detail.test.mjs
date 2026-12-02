@@ -1131,9 +1131,9 @@ test('NAV-PERSIST-01 Player Detail owns its public request and refuses stale cro
  runInNewContext(script,{window,document:doc,location,history,URL,URLSearchParams,AbortController,
   MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
   fetch:(url,opts)=>new Promise(resolve=>requests.push({url,opts,resolve}))});
- const root=makeRoot(),dispose=window.faMountPlayerDetail(root);
- assert.equal(typeof dispose,'function');assert.equal(window.faMountPlayerDetail(root),dispose);
- assert.equal(window.faMountPlayerDetail(makeRoot('preview')),null);
+ const root=makeRoot(),dispose=window.fcMountPlayerDetail(root);
+ assert.equal(typeof dispose,'function');assert.equal(window.fcMountPlayerDetail(root),dispose);
+ assert.equal(window.fcMountPlayerDetail(makeRoot('preview')),null);
  assert.equal(requests.length,1);assert.equal(requests[0].url,'/api/players/42?denomination=cc2');
  assert.equal(requests[0].opts.credentials,'omit');assert.equal(observers.length,1);
  const oldEvents=events.slice();assert.ok(oldEvents.length>=5);assert.ok(oldEvents.every(e=>e.opts.signal===requests[0].opts.signal));
@@ -1142,7 +1142,7 @@ test('NAV-PERSIST-01 Player Detail owns its public request and refuses stale cro
  assert.equal(doc.title,'Destination');
  dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);assert.equal(observers[0].disconnected,true);
  assert.equal(doc.documentElement.dataset.playerDetailView,undefined);
- const next=makeRoot(),disposeNext=window.faMountPlayerDetail(next);
+ const next=makeRoot(),disposeNext=window.fcMountPlayerDetail(next);
  assert.equal(requests.length,2);assert.equal(requests[1].url,'/api/players/43?denomination=cc2');
  const reply=id=>({ok:true,headers:{get:()=> 'cc-denomination-v2'},json:async()=>({player:{id,display_name:'Player '+id,clubKey:null},contract:{status:'free_agent'},representation:null})});
  requests[1].resolve(reply(43));await new Promise(resolve=>setImmediate(resolve));

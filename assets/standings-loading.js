@@ -24,7 +24,7 @@
     });
   }
   if(typeof module==='object'&&module.exports)module.exports={createStandingsLoading,confirmedEmpty};
-  if(root.document&&!root.faMountStandingsLoading){
+  if(root.document&&!root.fcMountStandingsLoading){
     let mounted=null;
     function mountLoading(page=root.document){
     if(mounted)return mounted.page===page?mounted.dispose:null;
@@ -130,7 +130,7 @@
     }
     mounted={page,dispose};return dispose;
     }
-    root.faMountStandingsLoading=mountLoading;
+    root.fcMountStandingsLoading=mountLoading;
     if(root.document.getElementById('competition-panel-standings')||root.document.getElementById('competition-panel-history'))mountLoading();
   }
 })(typeof window==='undefined'?globalThis:window);

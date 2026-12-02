@@ -1365,15 +1365,15 @@ test('NAV-PERSIST-01 Fixtures disposal aborts pending official reads and fences 
  const division=divisions.find(d=>d.id==='IT-1');
  const source={source:'authoritative',worldStatus:'ready',world:{generation:'550e8400-e29b-41d4-a716-446655440000',revision:7,seasonNumber:1,day:19,phase:'active'}};
  const requests=[];const s=setup(division,routeRegistry,{source,fetchImpl:(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve}))});
- const dispose=s.window.faMountCompetitionFixtures(s.document),oldApi=s.view,oldLinks=s.window.faCompetitionMatchLinks;
- assert.equal(typeof dispose,'function');assert.equal(s.window.faMountCompetitionFixtures(s.document),dispose);
+ const dispose=s.window.fcMountCompetitionFixtures(s.document),oldApi=s.view,oldLinks=s.window.faCompetitionMatchLinks;
+ assert.equal(typeof dispose,'function');assert.equal(s.window.fcMountCompetitionFixtures(s.document),dispose);
  assert.equal(requests.length,1);assert.equal(s.listeners.length,1);assert.equal(s.sourceListeners.length,1);
  const staleRoute=s.listeners[0],staleWorld=s.sourceListeners[0],staleContext=s.events['fa:competition-context-change'];
  const staleCommit=oldApi.prepare(null),oldSnapshot=oldApi.snapshot();
  dispose();dispose();assert.equal(requests[0].signal.aborted,true);
  assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.faFixtures,undefined);assert.equal(s.window.faCompetitionMatchLinks,undefined);
  assert.equal(s.events['fa:competition-context-change'],undefined);assert.ok(s.observers.every(o=>o.disconnected));
- const fresh=s.window.faMountCompetitionFixtures(s.document),freshApi=s.window.faFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
+ const fresh=s.window.fcMountCompetitionFixtures(s.document),freshApi=s.window.faFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
  const before=s.emitted.length;staleRoute(s.route.get());staleWorld(source);staleContext();staleCommit();oldSnapshot();oldApi.prepare(null)();
  assert.equal(oldLinks.forFixture({},1),null);assert.equal(requests.length,2);assert.equal(s.emitted.length,before);
  requests[0].resolve({status:404,ok:false});await new Promise(resolve=>setImmediate(resolve));

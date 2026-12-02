@@ -1,7 +1,7 @@
 /* Public Players directory: approved public D1 projection and stable two-view layout. */
 (() => {
  'use strict';
- if(window.faMountPlayersDirectory)return;
+ if(window.fcMountPlayersDirectory)return;
  const mounted=new WeakMap();
  const compactPlayerName=full=>{
   const m=/^(\S+)\s+(.+)$/u.exec(String(full||'').trim());
@@ -1034,7 +1034,7 @@
   syncControls();revealActiveGroup();syncUrl('replaceState');load(state.page);
   return dispose;
  }
- window.faMountPlayersDirectory=init;
+ window.fcMountPlayersDirectory=init;
  function start(){
   const root=document.querySelector('#app-divisions[aria-labelledby="players-title"]');
   if(location.pathname.replace(/\/+$/,'')!=='/players'||!root)return;

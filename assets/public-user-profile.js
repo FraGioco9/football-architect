@@ -72,6 +72,6 @@
  window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);
  mounted.set(host,dispose);render();void load();return dispose;
  }
- window.faMountPublicProfile=mountPublicProfile;
+ window.fcMountPublicProfile=mountPublicProfile;
  if(mountPublicProfile())void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
 })();

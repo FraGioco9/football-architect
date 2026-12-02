@@ -1,6 +1,6 @@
 /* #577 — Scoreboard-first match detail. Results and participants are official-only. */
 (()=>{'use strict';
- if(window.faMountMatchDetail)return;
+ if(window.fcMountMatchDetail)return;
  const mounted=new WeakMap();
  function mount(root,{initialScript=null}={}){
  if(!root)return null;
@@ -656,7 +656,7 @@
  mounted.set(root,dispose);
  render();void load();return dispose;
  }
- window.faMountMatchDetail=mount;
+ window.fcMountMatchDetail=mount;
  const root=document.querySelector('[data-match-detail]');
  if(root){
   mount(root,{initialScript:document.getElementById('fa-match-initial-data')});

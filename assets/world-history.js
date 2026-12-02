@@ -1,6 +1,6 @@
 /* #581: view-only World History. Never derive sporting results in the browser. */
 (()=>{'use strict';
- if(window.faMountWorldHistory)return;
+ if(window.fcMountWorldHistory)return;
  const mounted=new WeakMap();
  function mount(root){
  if(!root)return null;
@@ -351,7 +351,7 @@
  void loadCompetitionMetadata();
  void load();return dispose;
  }
- window.faMountWorldHistory=mount;
+ window.fcMountWorldHistory=mount;
  const root=document.getElementById('world-history');
  if(location.pathname.replace(/\/+$/,'')==='/history'&&root){
   mount(root);void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});

@@ -1,6 +1,6 @@
 /* #502 — Club-style player Overview shared by public and protected draft detail. */
 (()=>{'use strict';
- if(window.faMountPlayerDetail)return;
+ if(window.fcMountPlayerDetail)return;
  const mounted=new WeakMap();
  function mount(root,{allowPreview=false,mountTabs=null,mountHistoryScroll=null}={}){
  if(!root)return null;
@@ -753,7 +753,7 @@
  if(!disposeHistoryScroll&&mountHistoryScroll)disposeHistoryScroll=mountHistoryScroll(historyScroll);
  void load();return dispose;
  }
- window.faMountPlayerDetail=(root,{mountTabs=null,mountHistoryScroll=null}={})=>mount(root,{mountTabs,mountHistoryScroll});
+ window.fcMountPlayerDetail=(root,{mountTabs=null,mountHistoryScroll=null}={})=>mount(root,{mountTabs,mountHistoryScroll});
  const root=document.querySelector('[data-player-detail-mode]');
  if(root){
   mount(root,{allowPreview:true});

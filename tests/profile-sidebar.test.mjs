@@ -155,8 +155,8 @@ test('public Profile owns its request and BFCache lifetime without publishing st
  runInNewContext(source,{window,document,location,history,URL,AbortController,Event:class{constructor(type){this.type=type}},MutationObserver:Observer,fetch});
  const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
  const response=username=>({ok:true,status:200,json:async()=>({username})});
- const old=host,dispose=window.faMountPublicProfile(old);
- assert.equal(window.faMountPublicProfile(old),dispose);
+ const old=host,dispose=window.fcMountPublicProfile(old);
+ assert.equal(window.fcMountPublicProfile(old),dispose);
  assert.equal(reads.length,1);
  assert.equal(reads[0].options.credentials,'omit');
  assert.equal(reads[0].options.cache,'no-store');
@@ -170,7 +170,7 @@ test('public Profile owns its request and BFCache lifetime without publishing st
  assert.equal(observers[0].closed,true);
  assert.equal(listeners.size,0);
  old.isConnected=false;host=root();
- const disposeNext=window.faMountPublicProfile(host);
+ const disposeNext=window.fcMountPublicProfile(host);
  assert.equal(reads[1].path,'/api/profiles/second02');
  reads[1].resolve(response('Second02'));await flush();
  assert.equal(host.heading.textContent,'Second02');
@@ -195,7 +195,7 @@ test('public Profile owns its request and BFCache lifetime without publishing st
  assert.equal(host.status.textContent,'Profil nicht gefunden');
  disposeNext();
  location.pathname='/account';host=root();
- assert.equal(window.faMountPublicProfile(host),undefined);
+ assert.equal(window.fcMountPublicProfile(host),undefined);
  assert.equal(reads.length,3);
 });
 

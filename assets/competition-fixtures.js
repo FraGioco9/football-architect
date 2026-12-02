@@ -1,7 +1,7 @@
 /* Competition fixtures: display supplied schedules only; never generate sporting data. */
 (() => {
   "use strict";
-  if(window.faMountCompetitionFixtures)return;
+  if(window.fcMountCompetitionFixtures)return;
   let mounted=null;
   function mountCompetitionFixtures(pageRoot=document){
   const byId=id=>pageRoot===document?document.getElementById(id):pageRoot.querySelector("#"+id);
@@ -958,6 +958,6 @@
   try{contextChanged();render();syncKnockoutLinks();}catch(error){dispose();throw error;}
   return dispose;
   }
-  window.faMountCompetitionFixtures=mountCompetitionFixtures;
+  window.fcMountCompetitionFixtures=mountCompetitionFixtures;
   mountCompetitionFixtures();
 })();

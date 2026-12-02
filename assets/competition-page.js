@@ -1,7 +1,7 @@
 /* Shared competition initialization for domestic and international routes. */
 (() => {
   "use strict";
-  if(window.faMountCompetitionPage)return;
+  if(window.fcMountCompetitionPage)return;
   const coldSourceUrl=document.currentScript?.src;
   let mounted=null;
   function mountCompetitionPage({sourceUrl=coldSourceUrl,loadDependency=null,warm=false,host=null,competitionId=null,divisionId=null}={}){
@@ -1468,15 +1468,15 @@
     for (const script of ["landing.js","app.js","app-search.js","club-crests.js","competition-tabs.js","competition-history.js","competition-fixtures.js","competition-stats.js","competition-awards.js",...(definition.category==="international"?["international-cups.js"]:[])])
       {await loadScript(script);if(!pageActive())return;
         const mount={
-          "competition-tabs.js":()=>window.faMountCompetitionTabs?.(),
-          "competition-fixtures.js":()=>window.faMountCompetitionFixtures?.(),
-          "competition-history.js":()=>window.faMountCompetitionHistoryUi?.(document.getElementById("competition-panel-history")),
-          "competition-awards.js":()=>window.faMountCompetitionAwards?.()
+          "competition-tabs.js":()=>window.fcMountCompetitionTabs?.(),
+          "competition-fixtures.js":()=>window.fcMountCompetitionFixtures?.(),
+          "competition-history.js":()=>window.fcMountCompetitionHistoryUi?.(document.getElementById("competition-panel-history")),
+          "competition-awards.js":()=>window.fcMountCompetitionAwards?.()
         }[script];
         const dispose=mount?.();if(typeof dispose==="function")cleanup(dispose);
       }
     if(definition.category==="international")window.faInternationalCupsPaint?.();
-    const disposeRewards=window.faMountCompetitionRewards?.();if(typeof disposeRewards==="function")cleanup(disposeRewards);
+    const disposeRewards=window.fcMountCompetitionRewards?.();if(typeof disposeRewards==="function")cleanup(disposeRewards);
     on(window,'fa:competition-context-change',()=>window.faAppRenderLanguage?.());
     refreshSeasonPresentation();
     const statsPanel=document.getElementById('competition-panel-stats');
@@ -1621,7 +1621,7 @@
     const coldFixtures=window.faFixturesShell,coldPreboot=window.faCompetitionPrebootTabs;
     cleanup(()=>{if(window.faCompetitionPrebootTabs===coldPreboot)coldPreboot?.dispose?.();if(window.faFixturesShell===coldFixtures){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}});
   }
-  const disposeLoading=window.faMountStandingsLoading?.();if(typeof disposeLoading==='function')cleanup(disposeLoading);
+  const disposeLoading=window.fcMountStandingsLoading?.();if(typeof disposeLoading==='function')cleanup(disposeLoading);
   handle.ready=start().catch(()=>{if(pageActive()){fail();publishSeasonReadState('unavailable');}}).finally(()=>{if(pageActive())window.faStandingsLoading?.set('bootstrap',false);});
   if(!warm)void handle.ready.then(()=>{if(pageActive()&&window.faCompetitionRoute&&window.fcDebugEnabled!==true)void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});});
   return handle;
@@ -1653,6 +1653,6 @@
     }
     return Object.freeze({active,add,on,observe,dispose});
   }
-  window.faMountCompetitionPage=mountCompetitionPage;
+  window.fcMountCompetitionPage=mountCompetitionPage;
   if(coldSourceUrl)mountCompetitionPage();
 })();

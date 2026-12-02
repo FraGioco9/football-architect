@@ -95,7 +95,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
  const dispose=()=>{if(disposed)return;disposed=true;observer.disconnect();while(cleanups.length)cleanups.pop()();competitionScopes.delete(competition);};
  competitionScopes.set(competition,dispose);update();return dispose;
 }
-window.faMountCompetitionRewards=mountCompetitionRewards;
+window.fcMountCompetitionRewards=mountCompetitionRewards;
 mountCompetitionRewards();
 const admin=document.querySelector('[data-admin-rewards]');
 if(admin){

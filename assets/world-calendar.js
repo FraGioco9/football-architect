@@ -1,7 +1,7 @@
 // CAL-IMP-02: calendar selection is presentation state, never simulation progress.
 (()=>{
   'use strict';
-  if(window.faMountWorldCalendar)return;
+  if(window.fcMountWorldCalendar)return;
   const mounted=new WeakMap();
   function mount(calendar){
   const model=window.faWorldCalendarModel;
@@ -254,6 +254,6 @@
   mounted.set(calendar,dispose);
   return dispose;
   }
-  window.faMountWorldCalendar=mount;
+  window.fcMountWorldCalendar=mount;
   mount(document.getElementById('world-calendar'));
 })();

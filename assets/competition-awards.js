@@ -1,7 +1,7 @@
 /* AWARDS-02: presentation only. No winner calculations, no fabricated recipients. */
 (() => {
 "use strict";
-if(window.faMountCompetitionAwards)return;
+if(window.fcMountCompetitionAwards)return;
 const mounted=new WeakMap();
 function mountAwards(panel=document.getElementById("competition-panel-awards")){
 if(!panel)return null;
@@ -122,6 +122,6 @@ window.addEventListener("fa:competition-context-change",listener);
 const dispose=()=>{if(disposed)return;disposed=true;window.removeEventListener?.("fa:competition-context-change",listener);mounted.delete(panel);};
 mounted.set(panel,dispose);render(window.faCompetitionContext);return dispose;
 }
-window.faMountCompetitionAwards=mountAwards;
+window.fcMountCompetitionAwards=mountAwards;
 mountAwards();
 })();
