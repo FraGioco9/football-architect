@@ -20,11 +20,11 @@ try{
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
    await page.waitForFunction(()=>window.faCompetitionRoute&&window.faFixtures&&
-    document.documentElement.dataset.faDevCurrentSeason==='0'&&
+    document.documentElement.dataset.fcDevCurrentSeason==='0'&&
     document.documentElement.dataset.faStandingsLoading==='false'&&
     !!document.querySelector('#app-standings-body .app-competition-empty-row')&&
     !!document.querySelector('#app-standings-compact-list .app-world-mobile-empty'));
-   assert.equal(await page.evaluate(()=>document.documentElement.dataset.faDevCurrentSeason),'0');
+   assert.equal(await page.evaluate(()=>document.documentElement.dataset.fcDevCurrentSeason),'0');
    assert.equal(await page.evaluate(()=>window.faCompetitionContext.seasonData),null,'Season 0 cannot fabricate season results');
    assert.equal(await page.locator('#app-standings-body [data-world-club],#app-standings-compact-list [data-world-club]').count(),0,
     'Unconfirmed Season 0 entrants must not be rendered for any competition');
@@ -65,7 +65,7 @@ try{
    });
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
-   await page.waitForFunction(()=>window.faDebugEnabled===true&&!!window.faCompetitionContextApi&&
+   await page.waitForFunction(()=>window.fcDebugEnabled===true&&!!window.faCompetitionContextApi&&
     !!window.faStandingsMobile&&document.documentElement.dataset.faDevStandingsPending===undefined);
    const accepted=await page.evaluate(async()=>{
     const c=window.faCompetitionContext,manifest=await window.faCompetitionManifestPromise;

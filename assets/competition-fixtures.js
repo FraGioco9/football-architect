@@ -702,7 +702,7 @@
         render();return;
       }
       const calendar=window.faWorldCalendarModel?.projectCompetition(window.faCompetitionContext.selectedSeason,definition.id);
-      const current=data.provenance?.kind==='authoritative'?data.currentMatchday:calendar?rules.currentFixtureChoice(definition,calendar,window.faDevWorldClockSnapshot||window.faWorldClockSnapshot):null;
+      const current=data.provenance?.kind==='authoritative'?data.currentMatchday:calendar?rules.currentFixtureChoice(definition,calendar,window.fcDevWorldClockSnapshot||window.faWorldClockSnapshot):null;
       window.faFixtures.prepare(data.fixtures,{currentMatchday:current,postseason:data.postseason||[],definition})();
       if(data.provenance?.kind==='authoritative')void readPublishedFixtures();
     }catch{clubs=previous;rounds=null;postseason=[];currentMatchday=null;render();}

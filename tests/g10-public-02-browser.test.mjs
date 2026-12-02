@@ -132,7 +132,7 @@ test("G10-PUBLIC-02 browser: Debug controls operate without outgoing mutations",
   await until("document.readyState==='complete'&&!!document.querySelector('.fc-dev-widget-button')&&!!window.faCompetitionContext");
   await run("document.querySelector('.fc-dev-widget-button').click()");
   await run("document.querySelector('[data-dev-control=debug-enabled]').click()");
-  await until("window.faDebugEnabled===true&&document.querySelectorAll('#app-standings-body tr[data-world-club]').length===16");
+  await until("window.fcDebugEnabled===true&&document.querySelectorAll('#app-standings-body tr[data-world-club]').length===16");
   await until("!!document.querySelector('[data-dev-control=season]')&&!!document.querySelector('[data-dev-control=world-day]')");
   assert.equal(await run("document.querySelector('[data-dev-control=season]').value"),"1");
   assert.equal(await run("document.querySelector('[data-dev-control=world-day]').value"),"1");
