@@ -9,6 +9,12 @@ import {prepareEconomicGenesis,stepEconomicGenesis,completeEconomicGenesis,earma
 import {rewardCalendarBudget} from '../src/reward-settlement-plan.mjs';
 import clubs from '../../data/clubs.json' with {type:'json'};
 import {preparePayrollAffordability} from '../src/payroll-affordability.ts';
+import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
+import {sendCoachInvitation} from '../src/club-coach-invitation-commands.ts';
+import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.ts';
+import {executeCoachSeasonBoundary} from '../src/club-coach-boundary-plans.ts';
+import {readClubAuthority} from '../src/club-role-authority.ts';
+import {disableCoachRenewal} from '../src/club-coach-non-economic-commands.ts';
 import {settleClubPayrollBatch,settleNextPayrollBatch,reconcilePayrollPayday} from '../src/payroll-settlement-command.ts';
 import {readMatchDirectory} from '../src/public-match-directory.ts';
 import {readPublicClubRoster} from '../src/public-club-roster-read.ts';
@@ -133,6 +139,51 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  await expect(preparePayrollAffordability(db,world,poorClub,125)).rejects.toMatchObject({code:'contract_insufficient_cash_proof'});
  const initialTransactions=321;
  expect(await count('economic_transactions')).toBe(initialTransactions);
+ // Zero-wage Coach appointments in six upper-division clubs keep every
+ // existing player-payroll/treasury expectation unchanged. Real club payroll
+ // must nevertheless seal and settle both Coach installments, and archive
+ // must resolve the due terms only after verified Rewards and player runs.
+ const coachDb=db as Database;
+ const cq=(sql:string,...args:unknown[])=>coachDb.prepare(sql).bind(...args);
+ const coachClubs=[...new Set(snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')&&b.competitionId.endsWith('-1')).flatMap(b=>b.clubIds))].sort().slice(-6);
+ expect(coachClubs).toHaveLength(6);
+ const coachTerms:{id:string;clubKey:string;coachId:string;presidentId:string;pending:string|null}[]=[];
+ const coachAccount=async(id:string,username:string)=>{
+  await cq("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at,username) VALUES(?,?, 'synthetic',1,?,'active',?,?,?)",id,id+'@example.invalid',now-605000,now-605000,now-605000,username).run();
+ };
+ await coachAccount('season-boundary-alternate','season_boundary_alt');
+ for(let i=0;i<coachClubs.length;i++){
+  const clubKey=coachClubs[i],coachId='season-boundary-coach-'+i,presidentId='season-boundary-president-'+i;
+  const id=crypto.randomUUID(),invitation=crypto.randomUUID(),signed=now-604810,autoRenew=i===0||i===2?1:0;
+  await coachAccount(coachId,'season_coach_'+i);
+  await coachAccount(presidentId,'season_president_'+i);
+  await coachDb.batch([
+   cq("INSERT INTO club_license_state VALUES(?,?,1,?,'admin')",clubKey,presidentId,signed-1),
+   cq(`INSERT INTO club_coach_invitations
+    (id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+    VALUES(?,?,?,?,1,?,'appointment',1,0,?,?,?)`,invitation,clubKey,presidentId,coachId,world.generation,autoRenew,signed-1,signed-1+604800),
+   cq("UPDATE club_coach_invitations SET status='accepted',resolved_at=? WHERE id=?",signed,invitation),
+   cq(`INSERT INTO club_coach_contracts
+    (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+    VALUES(?,?,?,?,?,?,1,1,28,1,1,0,?)`,id,clubKey,coachId,invitation,world.generation,signed,autoRenew),
+   cq('INSERT INTO account_game_activity VALUES(?,?)',coachId,i===2?now-604800:now-10)
+  ]);
+  let pending:string|null=null;
+  if(i<2){
+   pending=crypto.randomUUID();const created=i===0?now-20:now-604801;
+   await cq(`INSERT INTO club_coach_invitations
+    (id,club_key,inviter_id,candidate_id,license_version,generation,kind,expected_contract_id,expected_contract_version,
+     initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+    VALUES(?,?,?,'season-boundary-alternate',1,?,'replacement',?,1,1,0,0,?,?)`,pending,clubKey,presidentId,world.generation,id,created,created+604800).run();
+  }
+  coachTerms.push({id,clubKey,coachId,presidentId,pending});
+ }
+ const coachSession=async(id:string)=>{
+  const digest=await digestOpaqueToken(createOpaqueToken()),csrfDigest=await digestOpaqueToken(createOpaqueToken());
+  await cq('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)',digest,id,csrfDigest,now,now,now+3600).run();
+  return {actor:{id},digest,csrfDigest};
+ };
+ const termRow=(id:string)=>cq('SELECT end_season,annual_salary_base,version,closed_at,close_reason,renewal_disabled_at FROM club_coach_contracts WHERE id=?',id).first();
  // The independent 56-day payroll fixture deliberately has no opening
  // population. Verify the new production gate, then seed only this disposable
  // fixture's initial sporting state to exercise downstream calendar/settlement.
@@ -559,6 +610,20 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(await db.prepare("SELECT balance_cc FROM economic_balances WHERE id='reserve'").first()).toEqual({balance_cc:freeReserve+firstPayrollTotal+secondPaid-31});
  expect(await db.prepare("SELECT balance_cc FROM economic_balances WHERE id=?").bind('user:'+agent).first()).toEqual({balance_cc:31});
  expect(await reconcileEconomy(db,localAccess())).toMatchObject({ok:true,stockBaseCc,netIssuedBaseCc:stockBaseCc});
+ // #855: actual global payroll completion, not a synthetic empty digest.
+ expect(await cq("SELECT COUNT(*) AS n FROM club_coach_verified_paydays WHERE season=1").first()).toEqual({n:12});
+ const coachJournalCount=await count('economic_transactions');
+ const successorTerm=coachTerms[5],coachPresident=await coachSession(successorTerm.presidentId),coachCandidate=await coachSession(successorTerm.coachId);
+ const renewalOffer=await sendCoachInvitation(coachDb,coachPresident,successorTerm.clubKey,'season_coach_5',{initialSeasons:1,annualSalaryBase:0,autoRenew:false},crypto.randomUUID(),now,'renewal');
+ const renewalKey=crypto.randomUUID();
+ await expect(executeCoachNewTermAcceptance(coachDb,coachPresident,renewalOffer.invitationId,renewalKey,now)).rejects.toMatchObject({code:'coach_invitation_not_found'});
+ const successor=await executeCoachNewTermAcceptance(coachDb,coachCandidate,renewalOffer.invitationId,renewalKey,now);
+ expect(successor.contractId).not.toBe(successorTerm.id);
+ expect(await termRow(successorTerm.id)).toMatchObject({annual_salary_base:0,end_season:1,closed_at:now,close_reason:'expired',version:2});
+ expect(await cq('SELECT start_season,start_day,end_season,first_payday_tick,annual_salary_base,closed_at FROM club_coach_contracts WHERE id=?',successor.contractId).first()).toEqual({start_season:2,start_day:1,end_season:2,first_payday_tick:84,annual_salary_base:0,closed_at:null});
+ expect(await executeCoachNewTermAcceptance(coachDb,coachCandidate,renewalOffer.invitationId,renewalKey,now)).toEqual(successor);
+ expect((await readClubAuthority(coachDb,successorTerm.clubKey,now)).authority).toMatchObject({formalCoach:successorTerm.coachId,coachAccount:null});
+ expect(await count('economic_transactions')).toBe(coachJournalCount);
  const sourceSummary=JSON.parse(proof.summaryJson);
  expect(sourceSummary.sourceSeason).toBe(1);
  expect(sourceSummary.divisions).toHaveLength(16);
@@ -571,6 +636,22 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
   'lineup-season-too-early-close-0001',now)).rejects.toMatchObject({status:409});
  expect(await count('season_archives')).toBe(0);
  const before=world,archiveCommand=command();
+ // Five expiring terms remain. The first bounded invocation resolves four
+ // but must not publish the archive; subsequent retry resumes from storage.
+ await expect(archiveSeasonLineupV1(db,session,archiveCommand,'lineup-season-archive-0001',now)).rejects.toMatchObject({code:'coach_season_boundary_pending'});
+ expect(await readWorld(db)).toEqual(before);
+ expect(await count('season_archives')).toBe(0);
+ expect(await termRow(coachTerms[0].id)).toMatchObject({end_season:2,annual_salary_base:0,version:2,closed_at:null,renewal_disabled_at:null});
+ expect(await termRow(coachTerms[1].id)).toMatchObject({end_season:1,annual_salary_base:0,version:2,closed_at:now,close_reason:'expired'});
+ expect(await termRow(coachTerms[2].id)).toMatchObject({end_season:1,annual_salary_base:0,version:3,closed_at:now,close_reason:'expired',renewal_disabled_at:now});
+ expect(await termRow(coachTerms[3].id)).toMatchObject({end_season:1,annual_salary_base:0,version:2,closed_at:now,close_reason:'expired'});
+ expect(await termRow(coachTerms[4].id)).toMatchObject({end_season:1,closed_at:null});
+ expect(await cq('SELECT status FROM club_coach_invitations WHERE id=?',coachTerms[0].pending).first()).toEqual({status:'cancelled'});
+ expect(await cq('SELECT status FROM club_coach_invitations WHERE id=?',coachTerms[1].pending).first()).toEqual({status:'expired'});
+ expect(await cq("SELECT COUNT(*) AS n FROM inbox_messages WHERE template_key IN ('coach.invitation_cancelled','coach.invitation_expired')").first()).toEqual({n:4});
+ const boundaryReplay={contractId:coachTerms[0].id,generation:world.generation,season:1,revision:world.revision};
+ expect(await executeCoachSeasonBoundary(coachDb,session,boundaryReplay,now)).toEqual({contractId:coachTerms[0].id,kind:'renewed',endSeason:2});
+ expect(await count('economic_transactions')).toBe(coachJournalCount);
  await db.prepare(
   "CREATE TRIGGER fail_v2_archive_late BEFORE INSERT ON admin_operations WHEN NEW.command='archive-season-v2' BEGIN SELECT RAISE(ABORT,'archive fault'); END"
  ).run();
@@ -591,6 +672,8 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
   'lineup-season-archive-0001',now)).toEqual(archived);
  expect(await count('season_archives')).toBe(1);
  expect(await count('season_archive_summaries')).toBe(1);
+ expect(await termRow(coachTerms[4].id)).toMatchObject({end_season:1,annual_salary_base:0,version:2,closed_at:now,close_reason:'expired'});
+ expect(await count('economic_transactions')).toBe(coachJournalCount);
  await expect(readClosedSeasonHistory(db,1)).rejects.toMatchObject({status:409});
  const archivedRow=await db.prepare(
   'SELECT archive_hash,results_count,days_count,ties_count FROM season_archives WHERE season_number=1'
@@ -771,7 +854,11 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(monitoredClubs).toHaveLength(320);
  for(const row of canonicalClubs)expect(monitoredClubs.find(c=>c.clubKey===row.owner_id)).toMatchObject({balanceBaseCc:String(row.balance_cc),heldBaseCc:String(row.reserved_cc),availableBaseCc:String(row.available_cc)});
  expect(finalEconomy.accounts.find(a=>a.kind==='CLUB_TREASURY')?.balanceBaseCc).toBe(String(canonicalClubs.reduce((n:number,r:any)=>n+r.balance_cc,0)));
+ const renewedCoach=await coachSession(coachTerms[0].coachId);
+ await disableCoachRenewal(coachDb,renewedCoach,coachTerms[0].id,2,now);
  await advance(archiveSeasonLineupV1(db,session,command(),'lineup-season2-archive-0001',now));
+ expect(await termRow(coachTerms[0].id)).toMatchObject({end_season:2,annual_salary_base:0,closed_at:now,close_reason:'expired',renewal_disabled_at:now});
+ expect(await termRow(successor.contractId)).toMatchObject({end_season:2,annual_salary_base:0,closed_at:now,close_reason:'expired'});
  await advance(closeSeasonLineupV1(db,session,command(),'lineup-season2-close-0001',now));
  const closedEconomy=await inspectEconomy();
  expect(closedEconomy.audit.domainStatus).toBe('outside_payday');

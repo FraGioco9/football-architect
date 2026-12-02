@@ -43,7 +43,17 @@ export async function archiveSeasonLineupV1(
  // Only after the canonical archive prerequisites pass may the authenticated
  // action resolve a bounded group of expiring Coach terms. A partial group
  // leaves archive pending, never advances world or writes a false archive.
- const coachBoundaryGuards=await prepareCoachBoundariesForArchive(db,session,world,now);
+ let coachBoundaryGuards;
+ try{coachBoundaryGuards=await prepareCoachBoundariesForArchive(db,session,world,now)}
+ catch(error){
+  // A concurrent archive may have committed between bounded transitions.
+  // Verify the exact authenticated request receipt, not just world movement.
+  const winner=await replay(db,session,command,key,requestHash,now);
+  if(winner)return winner;
+  const current=await readWorld(db);
+  if(current.generation!==world.generation||current.revision!==world.revision)throw new ApiError(409,'stale_world');
+  throw error;
+ }
  const result:Outcome={
   operationId:crypto.randomUUID(),world:{...world,revision:world.revision+1}
  };
