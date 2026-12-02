@@ -8,6 +8,8 @@ import {fundOpeningFixture} from './fixtures/opening-funding.ts';
 import {provisionWallet,economicAssert,reconcileEconomy} from '../src/economic-ledger.ts';
 import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
 import {executeCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
+import {executeCoachAppointmentAcceptance} from '../src/club-coach-invitation-plans.ts';
+import {sendCoachInvitation,resolveCoachInvitationWithoutPayment} from '../src/club-coach-invitation-commands.ts';
 
 it('executes authenticated financial exits in a genuinely funded opening world',async()=>{
  const binding=env as any,db=binding.DB as Database;
@@ -50,6 +52,7 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const snapshot=async()=>Promise.all([
   'SELECT * FROM club_coach_contracts ORDER BY id','SELECT * FROM club_coach_events ORDER BY id',
   'SELECT * FROM club_coach_settlements ORDER BY id','SELECT * FROM inbox_messages ORDER BY id',
+  'SELECT * FROM club_coach_invitations ORDER BY id',
   'SELECT * FROM economic_transactions ORDER BY id','SELECT * FROM economic_available_balances ORDER BY id'
  ].map(async sql=>(await q(sql).all()).results));
  const balance=async(id:string)=>(await q('SELECT balance_cc FROM economic_available_balances WHERE id=?',id).first<{balance_cc:number}>())!.balance_cc;
@@ -84,6 +87,33 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  await q('DELETE FROM player_sessions WHERE token_digest=?',coach.digest).run();
  await expect(executeCoachFinancialExit(db,coach,zero,now+9)).rejects.toThrow();
  expect(await snapshot()).toEqual(final);
+ expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // Exercise a new genuine appointment through existing invitation creation,
+ // real membership/funding evidence and the new acceptance command.
+ await q("UPDATE player_accounts SET username='exit_outsider' WHERE id='exit-outsider'").run();
+ const offer=async(salary:number,at:number)=>sendCoachInvitation(db,president,'IT-1','exit_outsider',
+  {initialSeasons:1,annualSalaryBase:salary,autoRenew:false},crypto.randomUUID(),at);
+ const tooExpensive=await offer(1000000000000,now+10),expensiveKey=crypto.randomUUID();
+ const beforeExpensive=await snapshot();
+ await expect(executeCoachAppointmentAcceptance(db,outsider,tooExpensive.invitationId,expensiveKey,now+11)).rejects.toMatchObject({code:'coach_insufficient_funding_proof'});
+ expect(await snapshot()).toEqual(beforeExpensive);
+ await resolveCoachInvitationWithoutPayment(db,president,tooExpensive.invitationId,'cancel',crypto.randomUUID(),now+12);
+ const offered=await offer(2,now+13),acceptKey=crypto.randomUUID(),beforeAcceptance=await snapshot();
+ await expect(executeCoachAppointmentAcceptance(db,president,offered.invitationId,acceptKey,now+14)).rejects.toMatchObject({code:'coach_invitation_not_found'});
+ expect(await snapshot()).toEqual(beforeAcceptance);
+ const accepted=await executeCoachAppointmentAcceptance(db,outsider,offered.invitationId,acceptKey,now+14);
+ expect(accepted).toMatchObject({invitationId:offered.invitationId,kind:'accepted'});
+ expect(await q('SELECT coach_id,annual_salary_base,version,closed_at FROM club_coach_contracts WHERE id=?',accepted.contractId).first())
+  .toEqual({coach_id:'exit-outsider',annual_salary_base:2,version:1,closed_at:null});
+ const messages=(await q("SELECT recipient_account_id,payload_json FROM inbox_messages WHERE template_key='coach.appointment_accepted' ORDER BY recipient_account_id").all()).results;
+ expect(messages).toEqual([{recipient_account_id:'exit-outsider',payload_json:'{"clubKey":"IT-1"}'},{recipient_account_id:'exit-president',payload_json:'{"clubKey":"IT-1"}'}]);
+ const afterAcceptance=await snapshot();
+ expect(await executeCoachAppointmentAcceptance(db,outsider,offered.invitationId,acceptKey,now+15)).toEqual(accepted);
+ await expect(executeCoachAppointmentAcceptance(db,outsider,offered.invitationId,crypto.randomUUID(),now+15)).rejects.toThrow();
+ expect(await snapshot()).toEqual(afterAcceptance);
+ expect((await q('SELECT COUNT(*) AS n FROM economic_transactions').first<{n:number}>())!.n).toBe(journalCount);
  expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);

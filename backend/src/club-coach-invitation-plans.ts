@@ -7,7 +7,8 @@ import {hashText} from './auth.ts';
 import type {Database,Statement} from './database.ts';
 import type {WorldV1} from './types.ts';
 import {abortUnless} from './atomic-guard.ts';
-import {coachInvitationCancelledInboxStatements} from './inbox.ts';
+import {coachInvitationCancelledInboxStatements,coachContractInboxStatements} from './inbox.ts';
+import {economicReconciliationGuard} from './economic-ledger.ts';
 import {prepareTerminationEvidence,prepareTerminationPosting} from './club-coach-termination-plans.ts';
 import {prepareCoachFunding} from './club-coach-funding.ts';
 import {coachAmendmentTerms} from './club-coach-amendment-policy.ts';
@@ -201,4 +202,51 @@ export async function prepareCoachInvitationResolution(db:Database,session:ClubS
    effects:[] as Statement[],beforePosting:effects.slice(0,postingBoundary),afterPosting:effects.slice(postingBoundary),eventId:identity.eventId} as const;
  }
  return {replay:null,world,invitation,contractId,posting:null,requiresEconomicProof:action==='accept',guards,effects,eventId:identity.eventId} as const;
+}
+
+/** Appointment-only immutable acceptance proof. Historical replay intentionally
+ * does not depend on today's salary, custody or an open contract; later lawful
+ * amendments and exits must not erase the original signed receipt. */
+const acceptedAppointmentSql=`SELECT e.contract_id AS contractId
+ FROM club_coach_events e JOIN club_coach_invitations i ON i.id=e.invitation_id
+ JOIN club_coach_contracts c ON c.id=e.contract_id AND c.invitation_id=i.id
+ WHERE e.id=? AND e.business_key=? AND e.request_hash=? AND e.actor_id=?
+ AND e.kind='accepted' AND i.id=? AND i.kind='appointment' AND i.status='accepted'
+ AND i.candidate_id=e.actor_id AND i.resolved_at=e.occurred_at AND c.signed_at=i.resolved_at
+ AND e.club_key=i.club_key AND c.club_key=i.club_key AND c.coach_id=i.candidate_id
+ AND e.generation=i.generation AND c.generation=i.generation
+ AND c.initial_seasons=i.initial_seasons AND c.auto_renew=i.auto_renew`;
+/** Internal appointment command; the HTTP adapter is deliberately not wired.
+ * A new term may be signed only with the real session-bound admission proof
+ * and source-bound Inbox effects. Replacement/amendment/renewal require their
+ * own additional completion proofs and are not enabled by this checkpoint. */
+export async function executeCoachAppointmentAcceptance(db:Database,session:ClubSessionIdentity,invitationId:string,key:string,now:number){
+ if(!validTime(now)||typeof invitationId!=='string'||!uuid.test(invitationId))throw invalidInvitation();
+ const identity=await requestIdentity(session.actor.id,key,{command:'accept',invitationId});
+ const args=[identity.eventId,identity.businessKey,identity.requestHash,session.actor.id,invitationId];
+ const previous=async()=>{
+  const existing=await replay(db,session,identity,now);
+  if(!existing)return null;
+  if(existing.kind!=='accepted'||existing.invitationId!==invitationId||!existing.contractId)throw staleInvitation();
+  const proof=await db.batch([clubSessionGuard(db,session,now),db.prepare(acceptedAppointmentSql).bind(...args)]);
+  if(proof[1].results.length!==1||proof[1].results[0].contractId!==existing.contractId)throw staleInvitation();
+  return existing;
+ };
+ try{
+  const prior=await previous();if(prior)return prior;
+  const plan=await prepareCoachInvitationResolution(db,session,invitationId,'accept',key,now);
+  if(plan.replay){const again=await previous();if(!again)throw staleInvitation();return again;}
+  if(plan.invitation.kind!=='appointment'||!plan.requiresEconomicProof||plan.posting||!plan.contractId)throw staleInvitation();
+  const c=plan.contractId,i=plan.invitation;
+  const freshProof=abortUnless(db,acceptedAppointmentSql+
+   " AND c.id=? AND c.closed_at IS NULL AND c.version=1 AND c.annual_salary_base=i.annual_salary_base AND c.end_season=c.start_season+i.initial_seasons-1",
+   [...args,c]);
+  await db.batch([...plan.guards,...plan.effects,freshProof,
+   ...coachContractInboxStatements(db,c,i.club_key,[{id:plan.eventId,kind:'accepted',occurredAt:now}],now),
+   economicReconciliationGuard(db)]);
+  return {invitationId,contractId:c,kind:'accepted'};
+ }catch(error){
+  const prior=await previous();if(prior)return prior;
+  throw error;
+ }
 }

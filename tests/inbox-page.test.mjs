@@ -173,3 +173,13 @@ test('Coach financial closure notices are localized and cannot be request action
   assert.throws(()=>messageText({...notice,category:'club_license'},lang));
  }
 });
+
+test('Coach appointment confirmation is an information-only localized notice',()=>{
+ for(const lang of ['en','de','es','fr','it']){
+  const notice={...row,category:'club_coach',templateKey:'coach.appointment_accepted'};
+  const content=messageText(notice,lang);
+  assert.ok(content.subject&&content.body.includes('IT-1')&&!content.body.includes('{club}'));
+  assert.throws(()=>messageText({...notice,kind:'request'},lang));
+  assert.throws(()=>messageText({...notice,category:'club_license'},lang));
+ }
+});
