@@ -31,6 +31,23 @@ const widgetName = "/__fc_dev__/debug-widget.mjs";
 const dataName = "/__fc_dev__/standings-data.mjs";
 const allIds = manifest.divisions.map(d => d.id);
 
+test("DEV calendar local bootstrap uses the same canonical clock global as the protected artifact",()=>{
+ const branch=serverSource.indexOf('if(devPreview&&file==="calendar/index.html")');
+ const start=serverSource.indexOf('const bootstrap=DEBUG_MODE_BOOTSTRAP',branch);
+ const end=serverSource.indexOf('\n',start);
+ assert.ok(branch>=0&&start>branch&&end>start);
+ const html=new Function('DEBUG_MODE_BOOTSTRAP',serverSource.slice(start,end)+';return bootstrap;')('');
+ assert.ok(html.startsWith('<script>')&&html.endsWith('</script>'));
+ for(const enabled of [true,false,undefined]){
+  const window={faDebugEnabled:enabled};
+  new Function('window',html.slice(8,-9))(window);
+  assert.equal(window.fcDevCalendarClockSnapshot?.source.kind==='dev',enabled===true);
+  assert.equal(window.fcDevCalendarClockSnapshot?.current.season===1,enabled===true);
+  assert.equal(window.fcDevCalendarClockSnapshot?.current.day===1,enabled===true);
+  assert.equal(Object.hasOwn(window,'faDevCalendarClockSnapshot'),false);
+ }
+});
+
 test("DEV competition cards open the Debug season on load, changes and reset",()=>{
  const start=client.indexOf('function syncCompetitionLinks()');
  assert.ok(start>=0,'DEV card link synchronization must exist');
