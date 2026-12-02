@@ -333,4 +333,38 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  expect(await q("SELECT COUNT(*) AS n FROM inbox_messages m JOIN club_coach_events e ON e.id=m.source_id JOIN club_coach_invitations i ON i.id=e.invitation_id WHERE i.candidate_id=? AND m.recipient_account_id=i.inviter_id",many.actor.id).first()).toEqual({n:32});
  expect(await q("SELECT COUNT(*) AS n FROM club_coach_invitations WHERE id IN (SELECT value FROM json_each(?))",JSON.stringify(manyIds)).first()).toEqual({n:32});
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // Multiple pending proposals reserve no job. Two live acceptance attempts
+ // for the same verified candidate must linearize to one contract and wallet.
+ const raceCandidate=await session('exit-race-candidate');
+ await q("UPDATE player_accounts SET username='exit_race_candidate' WHERE id=?",raceCandidate.actor.id).run();
+ const freeClubs=(await q("SELECT value AS club FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM club_license_state l WHERE l.club_key=j.value) AND NOT EXISTS(SELECT 1 FROM club_coach_contracts c WHERE c.club_key=j.value AND c.closed_at IS NULL) ORDER BY value LIMIT 2",JSON.stringify(clubs)).all<{club:string}>()).results;
+ expect(freeClubs).toHaveLength(2);
+ const raceAt=Math.floor(Date.now()/1000);
+ const competing:{clubKey:string;invitationId:string;key:string}[]=[];
+ for(const [index,entry] of freeClubs.entries()){
+  const owner=await session('exit-race-president-'+index);
+  await q("INSERT INTO club_license_state VALUES(?,?,1,?,'admin')",entry.club,owner.actor.id,raceAt).run();
+  const proposal=await sendCoachInvitation(db,owner,entry.club,'exit_race_candidate',{initialSeasons:1,annualSalaryBase:2,autoRenew:false},crypto.randomUUID(),raceAt);
+  competing.push({clubKey:entry.club,invitationId:proposal.invitationId,key:crypto.randomUUID()});
+ }
+ const journalBeforeRace=await q('SELECT COUNT(*) AS n FROM economic_transactions').first();
+ const results=await Promise.allSettled(competing.map(p=>executeCoachNewTermAcceptance(db,raceCandidate,p.invitationId,p.key,raceAt)));
+ const winning=results.flatMap((result,index)=>result.status==='fulfilled'?[{result:result.value,proposal:competing[index]}]:[]);
+ expect(winning).toHaveLength(1);
+ expect(results.filter(result=>result.status==='rejected')).toHaveLength(1);
+ const [{result:win,proposal:winningProposal}]=winning;
+ expect(win.invitationId).toBe(winningProposal.invitationId);
+ expect(await q('SELECT id,club_key,annual_salary_base,version FROM club_coach_contracts WHERE coach_id=? AND closed_at IS NULL',raceCandidate.actor.id).all().then(r=>r.results)).toEqual([{id:win.contractId,club_key:winningProposal.clubKey,annual_salary_base:2,version:1}]);
+ expect(await q("SELECT COUNT(*) AS n FROM economic_accounts WHERE kind='USER_WALLET' AND owner_id=?",raceCandidate.actor.id).first()).toEqual({n:1});
+ expect(await balance('user:'+raceCandidate.actor.id)).toBe(0);
+ expect(await q("SELECT status,COUNT(*) AS n FROM club_coach_invitations WHERE candidate_id=? GROUP BY status ORDER BY status",raceCandidate.actor.id).all().then(r=>r.results)).toEqual([{status:'accepted',n:1},{status:'pending',n:1}]);
+ expect(await q("SELECT COUNT(*) AS n FROM club_coach_events WHERE actor_id=? AND kind='accepted'",raceCandidate.actor.id).first()).toEqual({n:1});
+ expect(await q("SELECT COUNT(*) AS n FROM inbox_messages m JOIN club_coach_events e ON e.id=m.source_id WHERE e.actor_id=? AND e.kind='accepted'",raceCandidate.actor.id).first()).toEqual({n:2});
+ expect(await q('SELECT COUNT(*) AS n FROM economic_transactions').first()).toEqual(journalBeforeRace);
+ const afterRace=await snapshot();
+ const replayed=await Promise.all([0,1].map(()=>executeCoachNewTermAcceptance(db,raceCandidate,winningProposal.invitationId,winningProposal.key,raceAt)));
+ expect(replayed).toEqual([win,win]);expect(await snapshot()).toEqual(afterRace);
+ expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);
