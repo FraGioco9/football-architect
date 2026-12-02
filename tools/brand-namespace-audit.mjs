@@ -65,6 +65,37 @@ export function inventory(root,ref='HEAD'){
  const filenames=paths.filter(path=>/football[ _-]?architect|(^|[\/_-])fa[-_]|__fa_dev__/i.test(path));
  return {head,trackedPaths:paths.length,groups,filenames,classification:'Review candidates only; no automatic renaming or historical/security exclusions.'};
 }
+// Exact lexical symbol inventory for coordinated producer/consumer changes.
+// Only emit matched identifiers and tracked paths, never surrounding source text.
+// SVG/JSON/data and historical prose remain covered by the broad path inventory.
+const symbolPattern='\\bfa[A-Z][A-Za-z0-9_]{0,95}\\b|data-fa-[[:alnum:]_-]+|--fa-[[:alnum:]_-]+|\\bfa[-:][[:alnum:]_:-]+|\\bFA_[A-Z0-9_]+|__fa_[[:alnum:]_]+__';
+const symbolPathspecs=['js','mjs','cjs','ts','mts','cts','css','html','yml','yaml','py','ps1','sh'].map(ext=>':(glob)**/*.'+ext);
+export function summarizeIdentifierMatches(output,head,trackedPaths){
+ const known=new Set(trackedPaths),symbols=new Map();
+ let pos=0;
+ while(pos<output.length){
+  const sep=output.indexOf('\0',pos),end=output.indexOf('\n',sep+1);
+  if(sep<pos||end<sep||!output.startsWith(head+':',pos))throw Error('Malformed identifier inventory');
+  const path=output.slice(pos+head.length+1,sep),identifier=output.slice(sep+1,end);
+  if(!known.has(path)||!/^(?:fa[A-Z][A-Za-z0-9_]{0,95}|(?:data-|--)?fa[-:][A-Za-z0-9_:-]+|FA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__)$/.test(identifier))throw Error('Unexpected identifier inventory record');
+  if(!symbols.has(identifier))symbols.set(identifier,new Map());
+  const paths=symbols.get(identifier);
+  paths.set(path,(paths.get(path)||0)+1);
+  pos=end+1;
+ }
+ return [...symbols.keys()].sort().map(identifier=>{
+  const paths=symbols.get(identifier),matches=[...paths.keys()].sort().map(path=>({path,area:area(path),occurrences:paths.get(path)}));
+  return {identifier,occurrences:matches.reduce((n,item)=>n+item.occurrences,0),matches};
+ });
+}
+export function identifierInventory(root,ref='HEAD'){
+ const head=run(root,['rev-parse','--verify',ref+'^{commit}']).trim();
+ if(!/^[a-f0-9]{40}$/.test(head))throw Error('Expected exact commit');
+ const paths=split(run(root,['ls-tree','-r','--name-only','-z',head]));
+ const result=spawnSync('git',['-C',root,'grep','-I','-o','-z','-E','-e',symbolPattern,head,'--',...symbolPathspecs],{encoding:'utf8',maxBuffer:32*1024*1024});
+ if(result.error||![0,1].includes(result.status))throw Error('Identifier inventory failed');
+ return {head,trackedPaths:paths.length,identifiers:summarizeIdentifierMatches(result.stdout,head,paths),classification:'Lexical review candidates, not authorized substitutions or defect counts.'};
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  console.log(JSON.stringify(inventory(process.cwd(),process.argv[2]||'HEAD'),null,2));
 }
