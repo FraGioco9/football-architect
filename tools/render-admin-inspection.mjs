@@ -10,7 +10,7 @@ export function renderAdminReset(){
  return '<section class="app-panel inspection-panel" data-admin-inspection="reset" aria-busy="true">'+header+
  '<div data-inspection-content><fieldset class="inspection-scopes"><legend data-inspection-copy="categories">Reset categories</legend>'+
  [['sporting','Sporting world'],['players','Players'],['contracts','Contracts'],['economy','Economy']].map(([id,copy])=>'<label class="inspection-scope"><input type="checkbox" value="'+id+'" data-inspection-scope disabled>'+label(id,copy)+'</label>').join('')+
- '</fieldset><p data-inspection-copy="protected">Accounts, licenses and history protected.</p>'+
+ '</fieldset><p data-inspection-copy="protected">Accounts, licenses and permanent economic records are protected.</p>'+
  '<button type="button" class="app-link app-link-primary" data-inspection-preview data-inspection-copy="preview" disabled>Preview reset</button>'+
  '<section class="inspection-result" aria-live="polite"><h2 data-inspection-copy="previewTitle">Reset preview</h2>'+
  resetTable()+'<button type="button" class="app-link app-link-secondary" data-inspection-show-blockers data-inspection-copy="blockers" disabled>Reset blockers</button><dialog class="inspection-blockers-dialog" data-inspection-blockers-dialog aria-labelledby="inspection-blockers-title"><h2 id="inspection-blockers-title" data-inspection-copy="blockers">Reset blockers</h2><ul data-inspection-blockers></ul><form method="dialog"><button class="app-link app-link-secondary" data-inspection-copy="close">Close</button></form></dialog><button type="button" class="app-link app-link-secondary" data-inspection-copy="confirm" disabled>Confirm reset</button></section></div></section>';

@@ -366,3 +366,13 @@ test('Audit reserves both dropdown chevrons in generated HTML and provides a rea
  for(const copy of obsolete)assert.ok(!source.includes(copy),copy);
  assert.match(source,/club_licenses_schema_unavailable[^\n]*l\('schema'\)/);
  });
+
+test('#915 S0-55 reset caption distinguishes permanent economic records from sporting history',async()=>{
+ const source=readFileSync(new URL('../assets/admin-inspection.js',import.meta.url),'utf8');
+ const {renderAdminReset}=await import('../tools/render-admin-inspection.mjs');
+ const html=readFileSync(new URL('../admin/reset/index.html',import.meta.url),'utf8');
+ const pairs=[["Accounts, licenses and history protected.","Accounts, licenses and permanent economic records are protected."],["Account, licenze e storico protetti.","Account, licenze e registrazioni economiche permanenti sono protetti."],["Konten, Lizenzen und Historie geschützt.","Konten, Lizenzen und dauerhafte Wirtschaftsdaten sind geschützt."],["Cuentas, licencias e historial protegidos.","Las cuentas, las licencias y los registros económicos permanentes están protegidos."],["Comptes, licences et historique protégés.","Les comptes, les licences et les données économiques permanentes sont protégés."]];
+ for(const [oldCopy,newCopy] of pairs){assert.ok(source.includes(newCopy),newCopy);assert.ok(!source.includes(oldCopy),oldCopy);}
+ assert.ok(renderAdminReset().includes('<p data-inspection-copy="protected">'+pairs[0][1]+'</p>'));
+ assert.ok(html.includes(renderAdminReset()));
+});
