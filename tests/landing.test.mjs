@@ -157,15 +157,15 @@ test("outside pointer press, Tab and Escape dismiss without changing the languag
   assert.equal(r.menu.hidden, true);
 });
 
-test("HOME-ENTRY-01 exposes a native, no-JavaScript Dashboard preview link", () => {
-  assert.match(html, /<a class="cta cta-primary" href="\/dashboard" data-i18n="enter">Explore app preview<\/a>/);
+test("HOME-ENTRY-01 exposes a native, no-JavaScript Dashboard link", () => {
+  assert.match(html, /<a class="cta cta-primary" href="\/dashboard" data-i18n="enter">Explore the app<\/a>/);
   assert.doesNotMatch(html, /data-destination="app"|id="action-status"|action-status-message|status-close/);
   assert.doesNotMatch(js, /unavailableApp|unavailableGuide|toastTimer|statusMessage|showToast/);
   assert.match(css, /a\.cta:focus-visible\{outline:2px solid var\(--focus\);outline-offset:2px\}/);
 });
 
-test("HOME-ENTRY-01 renders the preview CTA in all five languages", () => {
-  const captions = ["Explore app preview","App-Vorschau öffnen","Explorar vista previa de la app","Explorer l’aperçu de l’app","Esplora l’anteprima dell’app"];
+test("HOME-ENTRY-01 renders the app CTA in all five languages", () => {
+  const captions = ["Explore the app","App entdecken","Explorar la aplicación","Explorer l’application","Esplora l’app"];
   for (const [index, language] of languages.entries()) {
     const r = render(language);
     assert.equal(r.document.documentElement.lang, language);

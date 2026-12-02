@@ -185,7 +185,7 @@ test('the shared header shows canonical current progress rather than a historica
   assert.equal(short.textContent,'S2 · '+dayLabel[0]+'21/56');
   assert.equal(header['aria-label'],full.textContent,'Mobile reads the same verified world clock');
   snapshot={source:'dev',current:{season:0,day:0}};paint();assert.equal(full.textContent,'Debug · inactive');
-  assert.equal(short.textContent,'—','Unstarted world must not display Day 0/56 as a matchday');
+  assert.equal(short.textContent,'S0','Confirmed Season 0 shows its compact season, not a fictitious matchday');
   assert.equal(header['aria-label'],'Debug · inactive');
   snapshot={source:'authoritative',current:null};paint();assert.equal(full.textContent,'—');assert.equal(short.textContent,'—');
   assert.equal(header['aria-label'],'World date —','Unknown public world must not silently become Season 1');

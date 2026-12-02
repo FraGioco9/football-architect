@@ -7,7 +7,7 @@
  'use strict';
 // ARCH-CLEAN-02 A03: pure route identities and canonical subpage helpers.
 const countries=Object.freeze(["it","eng","es","de","fr","pt","nl","br"]);
-const competitionViews=Object.freeze(["overview","standings","postseason","fixtures","stats","history","rules","awards","rewards","teams"]);
+const competitionViews=Object.freeze(["standings","postseason","fixtures","stats","history","rules","awards","rewards"]);
 const cupViews=Object.freeze(["standings","postseason","fixtures","stats","history","rules","awards","rewards"]);
 const clubViews=Object.freeze(["overview","roster","fixtures","records","history"]);
 const pages=Object.freeze(["dashboard","calendar","settings","admin","admin/calendar","admin/players","admin/contracts","admin/licenses","admin/rewards","admin/economy","admin/reset","admin/monitoring","admin/matches","admin/audit","admin/players/preview","admin/players/preview/player","competitions","players","clubs","matches","history","transfers","inbox"]);
@@ -22,7 +22,7 @@ const invalid=(v)=>typeof v!=="string"||v.includes("%")||v.includes("\\")||v.inc
 function parseRoute(pathname){
  if(invalid(pathname))return null;
  let m=division.exec(pathname);
- if(m){const view=m[2]||"overview";if(!competitionViews.includes(view))return null;const base="/competitions/"+m[1],canonical=base+"/"+view;return {kind:"competition",base,view,canonical,redirect:pathname!==canonical};}
+ if(m){const view=m[2]||"standings";if(!competitionViews.includes(view))return null;const base="/competitions/"+m[1],canonical=base+"/"+view;return {kind:"competition",base,view,canonical,redirect:pathname!==canonical};}
  m=club.exec(pathname);
  if(m){const view=m[3]==="stats"?"records":m[3]||"overview";if(!clubViews.includes(view))return null;const base="/clubs/"+m[1]+"/"+m[2],canonical=base+"/"+view;return {kind:"club",base,view,canonical,redirect:pathname!==canonical};}
  m=userProfile.exec(pathname);
@@ -36,7 +36,7 @@ function parseRoute(pathname){
  if(pages.some(p=>pathname==="/"+p))return {kind:"page",canonical:pathname,redirect:false};
  return null;
 }
-function buildRoute({kind,id,view="overview",country:clubCountry}){
+function buildRoute({kind,id,view=kind==="competition"?"standings":"overview",country:clubCountry}){
  if(kind==="user-profile"&&typeof id==="string"&&/^[A-Za-z0-9_]{3,24}$/.test(id))return "/profile/"+id;
  if(kind==="player"&&/^[1-9][0-9]*$/.test(String(id))&&Number.isSafeInteger(Number(id)))return "/players/"+id;
  if(kind==="match"&&/^[1-9][0-9]*$/.test(String(id))&&Number.isSafeInteger(Number(id)))return "/matches/"+id;

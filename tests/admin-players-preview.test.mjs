@@ -207,3 +207,24 @@ test('#891 preview return navigation accepts only current sort keys, without ARC
   assert.equal(hash.get('order'),expected?'desc':null,key);
  }
 });
+
+ test('#915 S0-53 generation preview errors use localized retry copy, not raw diagnostic codes',()=>{
+ const source=read('assets/admin-players.js');
+ for(const copy of ["Unable to generate preview. Please try again.","Impossibile generare l’anteprima. Riprova.","Vorschau fehlgeschlagen. Bitte erneut versuchen.","No se pudo generar la vista previa. Inténtalo de nuevo.","Impossible de générer l’aperçu. Veuillez réessayer."])assert.ok(source.includes("previewError:'"+copy+"'"),copy);
+ assert.ok(source.includes('feedback.textContent=tr().previewError;'));
+ assert.doesNotMatch(source,/feedback\.textContent=tr\(\)\.previewError\s*\+/);
+ assert.ok(source.includes("if(error.message.startsWith('authorization_'))paint(false,false);"));
+ });
+
+test('#915 S0-54 preview action failures use localized retry feedback',()=>{
+ const source=read('assets/admin-players-preview.js');
+ const messages=[["en","Unable to regenerate preview. Please try again.","Unable to save players. Please try again."],["it","Impossibile rigenerare l’anteprima. Riprova.","Impossibile salvare i giocatori. Riprova."],["de","Vorschau konnte nicht erneut erstellt werden. Bitte erneut versuchen.","Spieler konnten nicht gespeichert werden. Bitte erneut versuchen."],["es","No se pudo regenerar la vista previa. Inténtalo de nuevo.","No se pudieron guardar los jugadores. Inténtalo de nuevo."],["fr","Impossible de régénérer l’aperçu. Veuillez réessayer.","Impossible d’enregistrer les joueurs. Veuillez réessayer."]];
+ for(const [lang,regenerate,save] of messages){
+  const line=source.split('\n').find(line=>line.startsWith('  '+lang+':{title:'));
+  assert.ok(line?.includes("regenerateError:'"+regenerate+"'"),lang);
+  assert.ok(line?.includes("saveError:'"+save+"'"),lang);
+ }
+ assert.ok(source.includes('feedback.textContent=tr().regenerateError;render();'));
+ assert.ok(source.includes("e.message==='stale_players_preview'||e.message==='players_preview_expired'?tr().expired:tr().saveError"));
+ assert.ok(!source.includes("tr().error+': '+e.message"));
+});

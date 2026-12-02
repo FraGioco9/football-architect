@@ -2,7 +2,7 @@ import {assertArchivedCalibration} from '../tools/economy-archive-compare.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {competitionRewards,rewardTotals,REWARD_IDS,largestRemainder,placementReference,participationReference,pointsReference,CREDIT_MILESTONES,plannedRewardInstallments,formatRewardAmount,rewardEvidenceState,seasonRewardReference,rewardSeasonFinished} from '../assets/competition-rewards.mjs';
+import {competitionRewards,rewardTotals,REWARD_IDS,largestRemainder,placementReference,participationReference,pointsReference,CREDIT_MILESTONES,plannedRewardInstallments,formatRewardAmount,rewardEvidenceState,seasonRewardReference,rewardSeasonFinished,rewardClubTableVisible} from '../assets/competition-rewards.mjs';
 test('all canonical competitions, no fabricated competition',()=>{
  const read=name=>JSON.parse(readFileSync(new URL('../data/'+name,import.meta.url),'utf8'));
  const definitions=[...read('divisions.json'),...read('international-competitions.json')];
@@ -626,4 +626,21 @@ test('#830 Rewards presentation scales only completed base calculations and pres
   assert.equal(plan.rewardVersion,'draft-5');
  }
  for(const path of ['assets/cc-denomination.mjs','assets/cc-amount-format.mjs','assets/reward-cc-presentation.mjs'])assert.equal(isAllowlistedPublicPath(path),true,path);
+});
+
+test('S0-01: per-club Rewards visibility follows canonical kickoff, not amounts or route selection',()=>{
+ const authoritative=(seasonNumber,phase,day)=>({source:'authoritative',worldStatus:'ready',world:{seasonNumber,phase,day}});
+ assert.equal(rewardClubTableVisible(undefined),false);
+ assert.equal(rewardClubTableVisible({source:'authoritative',worldStatus:'pending',world:null}),false);
+ assert.equal(rewardClubTableVisible({source:'authoritative',worldStatus:'unavailable',world:null}),true,'settled failure remains visible as unavailable');
+ assert.equal(rewardClubTableVisible(authoritative(0,'unstarted',0)),false);
+ assert.equal(rewardClubTableVisible(authoritative(1,'preparing',0)),false);
+ assert.equal(rewardClubTableVisible(authoritative(1,'active',1)),true,'legitimate zero estimates before payday remain visible');
+ assert.equal(rewardClubTableVisible(authoritative(1,'closed',56)),true);
+ assert.equal(rewardClubTableVisible(authoritative(2,'preparing',0)),true,'later seasons and historical views retain existing behavior');
+ assert.equal(rewardClubTableVisible(authoritative(2,'active',20)),true);
+ assert.equal(rewardClubTableVisible({source:'dev',current:{season:0,day:0}},true),false);
+ assert.equal(rewardClubTableVisible({source:'dev',current:{season:1,day:1}},true),true);
+ assert.equal(rewardClubTableVisible({source:'dev',current:{season:1,day:1}},false),false,'source switch cannot use stale DEV clock');
+ assert.equal(rewardClubTableVisible(authoritative(1,'active',1),true),false,'source switch cannot use stale public clock');
 });

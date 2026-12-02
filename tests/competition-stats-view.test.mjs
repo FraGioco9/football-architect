@@ -555,3 +555,42 @@ test('COMP-STATS-643: unavailable and low-coverage metrics always show the same 
  assert.match(css,/@media\(max-width:620px\)\{\.fa-dev-stats-leader-grid\{--fa-stats-row-height:52px\}/);
  assert.match(css,/\.fa-dev-stats-leader-card>\.fa-dev-stats-empty\{[^}]*height:calc\(var\(--fa-stats-row-height\)\*5\);min-height:0;box-sizing:border-box/);
 });
+
+test('S0-08/S0-09: compact all Stats subviews only in confirmed inaugural pre-season',()=>{
+ for(const id of ['IT-1','int-1','int-2']){
+  const r=fixture(),c=context(id),mounted=r.api.mount(r.panel,c);
+  let snapshot={source:'authoritative',worldStatus:'ready',world:{seasonNumber:0,day:0,phase:'unstarted'}};
+  r.window.faWorldState={get:()=>snapshot};
+  r.window.faWorldClockAdapter={sameWorld:(a,b)=>a===b};
+  r.window.faCompetitionSeasonReadState={id,season:1,state:'loading'};
+  const compact=()=>byClass(r,'fa-dev-stats-preseason');
+  mounted.refreshPresentation();assert.equal(compact().length,0);
+  r.window.faCompetitionSeasonReadState.state='empty';mounted.refreshPresentation();
+  assert.equal(compact().length,1);
+  assert.equal(compact()[0].textContent,'Statistics will be available once matches have been played.');
+  assert.equal(buttons(r).length,3);assert.equal(byClass(r,'fa-dev-stats-card').length,0);
+  buttons(r)[1].emit('click');assert.equal(compact().length,1);assert.equal(byClass(r,'fa-dev-stats-team-card').length,0);
+  buttons(r)[2].emit('click');assert.equal(compact().length,1);assert.equal(byClass(r,'fa-dev-stats-leader-card').length,0);
+  assert.equal(compact()[0].textContent,'Statistics will be available once matches have been played.');
+  buttons(r)[1].emit('click');
+  snapshot={...snapshot,world:{seasonNumber:1,day:0,phase:'preparing'}};
+  mounted.refreshPresentation();assert.equal(compact().length,1);
+  r.window.faCompetitionSeasonReadState.state='unavailable';mounted.refreshPresentation();
+  assert.equal(compact().length,0);assert.equal(byClass(r,'fa-dev-stats-team-card').length,7);
+  r.window.faCompetitionSeasonReadState.state='partial';
+  const zero=supplied(id,id==='IT-1'?16:24);zero.revision=2;
+  zero.seasonData.provenance={kind:'authoritative'};
+  zero.seasonData.world=snapshot.world;
+  zero.seasonData.statistics.overview={matchesPlayed:0,totalGoals:0,goalsPerMatch:0};
+  mounted.update(zero);assert.equal(compact().length,1);
+  r.window.faDebugEnabled=true;mounted.refreshPresentation();assert.equal(compact().length,0);
+  r.window.faDebugEnabled=false;snapshot={...snapshot,world:{seasonNumber:1,day:1,phase:'active'}};
+  mounted.refreshPresentation();assert.equal(compact().length,0);
+  const ready=supplied(id,id==='IT-1'?16:24);ready.revision=3;mounted.update(ready);
+  assert.equal(byClass(r,'fa-dev-stats-top').length,7);
+  buttons(r)[2].emit('click');assert.equal(compact().length,0);assert.equal(byClass(r,'fa-dev-stats-leader-card').length,8);
+  assert.ok(byClass(r,'fa-dev-stats-empty').every(n=>n.textContent==='No players'));
+  buttons(r)[0].emit('click');assert.equal(byClass(r,'app-competition-stat-value').length,3);
+  mounted.destroy();
+ }
+});
