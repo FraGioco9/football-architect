@@ -10,13 +10,14 @@ import {projectPublicFootballerDirectoryRecord,type InternalFootballer} from './
 import type {PublicPlayerFilters} from './public-players-filters.mjs';
 import {marketValueIndexVersion,marketValueIndexReadiness} from './player-market-value-index.ts';
 import {ccRangeToBase} from '../../assets/cc-denomination.mjs';
+import {DIRECTORY_CONTRACT_SUMMARY_JOIN,DIRECTORY_CONTRACT_SUMMARY_SELECT,DIRECTORY_CONTRACT_SORTS,projectDirectoryContractSummary,type DirectoryContractSummaryRow} from './public-directory-contract-summary.ts';
 
 export const PUBLIC_PLAYER_PAGE_SIZE=50;
 const clubNames=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c.primaryName] as const));
 if(clubNames.size!==320)throw Error('Invalid canonical club catalogue');
 const FILTER_ATTRIBUTE_KEYS=new Set('passing technique dribbling shooting crossing tackling marking heading vision positioning decisions composure speed strength stamina agility gk_reflexes gk_handling gk_positioning gk_aerial'.split(' '));
 interface StoredPlayer extends InternalFootballer {age?:number}
-interface StoredRow {id:number;payload_json:string;club_key:string|null}
+interface StoredRow extends Partial<DirectoryContractSummaryRow> {id:number;payload_json:string;club_key:string|null}
 interface RankedRow extends StoredRow {cached_market_value_cc:number|null}
 interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number;effective_contract_id:number|null}
 
@@ -94,6 +95,12 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
   ...[...FILTER_ATTRIBUTE_KEYS].map(key=>[key,"json_extract(payload_json,'$.attributes."+key+"')"] as [string,string])
  ]);
  if(filters.order!==undefined&&!filters.sort)throw new ApiError(422,'invalid_public_request');
+ const includeSummary=filters.contractSummary===true;
+ const summarySort=filters.sort!==undefined&&DIRECTORY_CONTRACT_SORTS.has(filters.sort);
+ if(summarySort&&!includeSummary)throw new ApiError(422,'invalid_public_request');
+ if(includeSummary)for(const [key,expr] of DIRECTORY_CONTRACT_SORTS)sortSql.set(key,expr);
+ const summaryJoin=includeSummary?DIRECTORY_CONTRACT_SUMMARY_JOIN:'';
+ const summarySelect=includeSummary?DIRECTORY_CONTRACT_SUMMARY_SELECT:'';
  const valueSort=filters.sort==='market_value_cc';
  const valueRange=filters.valueMin!==undefined||filters.valueMax!==undefined;
  if([filters.valueMin,filters.valueMax].some(v=>v!==undefined&&(!Number.isSafeInteger(v)||v<0))||
@@ -102,17 +109,18 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
  if(filters.order!==undefined&&filters.order!=='asc'&&filters.order!=='desc')throw new ApiError(422,'invalid_public_request');
  const sortExpression=filters.sort&&!valueSort?sortSql.get(filters.sort)!:null;
  const orderBy=sortExpression
-  ?sortExpression+' COLLATE NOCASE '+(filters.order==='desc'?'DESC':'ASC')+', id ASC'
+  ?(summarySort?sortExpression+' IS NULL ASC,':'')+sortExpression+' COLLATE NOCASE '+(filters.order==='desc'?'DESC':'ASC')+', id ASC'
   :'id DESC';
  const where=predicates.length?' WHERE '+predicates.join(' AND '):'';
  const countSql='SELECT COUNT(*) AS n FROM generated_players'+where;
- const pageSql='SELECT p.id,p.payload_json,a.club_key FROM generated_players p LEFT JOIN '+CURRENT_PLAYER_CONTRACTS_SQL+' a ON a.player_id=p.id'+where+' ORDER BY '+orderBy+' LIMIT ? OFFSET ?';
+ const pageSql='SELECT p.id,p.payload_json,a.club_key'+summarySelect+' FROM generated_players p LEFT JOIN '+CURRENT_PLAYER_CONTRACTS_SQL+' a ON a.player_id=p.id'+summaryJoin+where+' ORDER BY '+orderBy+' LIMIT ? OFFSET ?';
  const project=(row:StoredRow)=>{
    const payload=JSON.parse(row.payload_json) as StoredPlayer;
    const clubKey=row.club_key??null;
    if(clubKey!==null&&!clubNames.has(clubKey))throw new ApiError(503,'players_unavailable');
    return {...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
-    clubKey,clubName:clubKey===null?null:clubNames.get(clubKey)!};
+    clubKey,clubName:clubKey===null?null:clubNames.get(clubKey)!,
+    ...(includeSummary?{contract:projectDirectoryContractSummary(row,payload.career_status)}:{})};
  };
  if(valueSort||valueRange){
   const version=await marketValueIndexVersion();
@@ -126,12 +134,12 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
   const countRanked='SELECT COUNT(*) AS n'+base+(predicates.length?join:'')+rankedWhere;
   const rankedOrder=valueSort
    ?'v.market_value_cc IS NULL ASC,v.market_value_cc '+(filters.order==='asc'?'ASC':'DESC')+',v.player_id ASC'
-   :sortExpression?sortExpression+' COLLATE NOCASE '+(filters.order==='desc'?'DESC':'ASC')+',p.id ASC':'v.player_id DESC';
+   :sortExpression?(summarySort?sortExpression+' IS NULL ASC,':'')+sortExpression+' COLLATE NOCASE '+(filters.order==='desc'?'DESC':'ASC')+',p.id ASC':'v.player_id DESC';
   const outerOrder=rankedOrder.replaceAll('v.','ranked.');
   const pageRanked='WITH ranked AS (SELECT v.player_id,v.market_value_cc'+base+
-   (predicates.length||sortExpression?join:'')+rankedWhere+' ORDER BY '+rankedOrder+' LIMIT ? OFFSET ?) '+
-   'SELECT p.id,p.payload_json,a.club_key,ranked.market_value_cc AS cached_market_value_cc FROM ranked JOIN generated_players p ON p.id=ranked.player_id '+
-   'LEFT JOIN '+CURRENT_PLAYER_CONTRACTS_SQL+' a ON a.player_id=p.id ORDER BY '+outerOrder;
+   (predicates.length||sortExpression?join:'')+(summarySort?summaryJoin:'')+rankedWhere+' ORDER BY '+rankedOrder+' LIMIT ? OFFSET ?) '+
+   'SELECT p.id,p.payload_json,a.club_key,ranked.market_value_cc AS cached_market_value_cc'+summarySelect+' FROM ranked JOIN generated_players p ON p.id=ranked.player_id '+
+   'LEFT JOIN '+CURRENT_PLAYER_CONTRACTS_SQL+' a ON a.player_id=p.id'+summaryJoin+' ORDER BY '+outerOrder;
   // Readiness, count and ranked page share a single transaction snapshot.
   // Public GET never fills a cache or returns a partial/stale ranking.
   const [readyResult,countResult,pageResult]=await db.batch([
@@ -146,6 +154,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
   const ranked=pageResult.results as unknown as RankedRow[];
   if(ranked.length!==Math.max(0,Math.min(PUBLIC_PLAYER_PAGE_SIZE,count-(page-1)*PUBLIC_PLAYER_PAGE_SIZE)))
    throw new ApiError(503,'players_unavailable');
+  if(includeSummary&&new Set(ranked.map(row=>row.id)).size!==ranked.length)throw new ApiError(503,'players_unavailable');
   const players=ranked.map(row=>{
    const player=project(row);
    if(player.marketValueBaseCc!==row.cached_market_value_cc)throw new ApiError(503,'players_unavailable');
@@ -181,6 +190,7 @@ export async function readPublicPlayers(db:Database,page:number,filters:PublicPl
    :[];
  }
  const totalPages=Math.max(1,Math.ceil(count/PUBLIC_PLAYER_PAGE_SIZE));
+ if(includeSummary&&(rows.length!==Math.max(0,Math.min(PUBLIC_PLAYER_PAGE_SIZE,count-(page-1)*PUBLIC_PLAYER_PAGE_SIZE))||new Set(rows.map(row=>row.id)).size!==rows.length))throw new ApiError(503,'players_unavailable');
  await assertOpeningPublished(db);const after=await readWorld(db);
  if(after.generation!==before.generation||after.revision!==before.revision)throw new ApiError(409,'stale_world');
  return {
