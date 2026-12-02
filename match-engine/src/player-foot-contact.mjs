@@ -12,6 +12,11 @@ export const FOOT_CONTACT_ROUNDING_M=0.020;
 // Center ahead of tactical XY: response now depends on actual facing direction.
 export const FOOT_CONTACT_FORWARD_OFFSET_M=0.22;
 export const FOOT_CONTACT_CENTER_HEIGHT_M=0.09;
+// #893 provisional shared sole-pose envelope, measured by the isolated
+// ground-lift fixture. These are trajectory limits, not contact authority.
+export const NATIVE_SHOE_MAX_CENTER_HEIGHT_M=.34;
+export const NATIVE_SHOE_MAX_VERTICAL_MPS=1.5;
+export const NATIVE_SHOE_MAX_TRANSLATION_MPS=7;
 export const FOOT_CONTACT_RESTITUTION=0.12;
 export const FOOT_CONTACT_RESTITUTION_RANGE=Object.freeze({min:0,max:0.35});
 export const FOOT_CONTACT_FRICTION=0.65;
@@ -27,13 +32,47 @@ export function footProxyTransform(p){
  if(!p||!finite(p.x)||!finite(p.y)||!finite(p.facingRad)||
    Math.abs(p.facingRad)>Math.PI+ANGLE_TOLERANCE)
   throw new TypeError('Finite canonical tactical facing required');
+ const height=p.nativeShoeCenterHeightM===undefined?FOOT_CONTACT_CENTER_HEIGHT_M:p.nativeShoeCenterHeightM;
+ if(!finite(height)||height<FOOT_CONTACT_CENTER_HEIGHT_M||height>NATIVE_SHOE_MAX_CENTER_HEIGHT_M)
+  throw new RangeError('Bounded native shoe centre height required');
  const angle=p.facingRad;
  return Object.freeze({
   x:p.x+FOOT_CONTACT_FORWARD_OFFSET_M*Math.cos(angle),
   y:p.y+FOOT_CONTACT_FORWARD_OFFSET_M*Math.sin(angle),
-  z:FOOT_CONTACT_CENTER_HEIGHT_M,
+  z:height,
   rotation:Object.freeze({x:0,y:0,z:Math.sin(angle/2),w:Math.cos(angle/2)})
  });
+}
+
+// Bound the actual proposed XYZ centre displacement, not the player or
+// ball. Reserve the vertical component first, then spend the remaining
+// original whole-shoe 7m/s budget on the requested horizontal step.
+export function boundNativeShoeCenterStep(previous,desired,verticalMps=NATIVE_SHOE_MAX_VERTICAL_MPS){
+ if(!previous||!desired||![previous.x,previous.y,previous.z,desired.x,desired.y,desired.z,verticalMps].every(finite)||
+    verticalMps<=0||verticalMps>NATIVE_SHOE_MAX_VERTICAL_MPS)
+  throw new TypeError('Finite bounded native shoe centre step required');
+ const dx=desired.x-previous.x,dy=desired.y-previous.y,dz=desired.z-previous.z;
+ const maxM=NATIVE_SHOE_MAX_TRANSLATION_MPS*PLAYER_DT-1e-6,maxZ=verticalMps*PLAYER_DT;
+ const zStep=Math.max(-maxZ,Math.min(maxZ,dz));
+ const planar=Math.hypot(dx,dy),budget=Math.sqrt(Math.max(0,maxM**2-zStep**2));
+ if(Math.abs(dz)<=maxZ+1e-12&&planar<=budget)return Object.freeze({...desired});
+ const ratio=planar>budget?budget/planar:1;
+ return Object.freeze({x:previous.x+dx*ratio,y:previous.y+dy*ratio,z:previous.z+zStep});
+}
+
+// Only the private paired shoe target/previous pose can opt in. Ordinary
+// ground targets retain identity and bit-for-bit XY behavior. On exit,
+// return continuously to the normal height, never snap the raised shoe.
+export function boundNativeShoeElevationStep(desired,previous){
+ if(desired?.nativeShoeCenterHeightM===undefined&&previous?.nativeShoeCenterHeightM===undefined)return desired;
+ const from=footProxyTransform(previous),to=footProxyTransform(desired);
+ const center=boundNativeShoeCenterStep(from,to);
+ const c=Math.cos(desired.facingRad),s=Math.sin(desired.facingRad);
+ const result={...desired,x:center.x-FOOT_CONTACT_FORWARD_OFFSET_M*c,
+  y:center.y-FOOT_CONTACT_FORWARD_OFFSET_M*s};
+ if(center.z>FOOT_CONTACT_CENTER_HEIGHT_M+1e-12)result.nativeShoeCenterHeightM=Math.min(NATIVE_SHOE_MAX_CENTER_HEIGHT_M,center.z);
+ else delete result.nativeShoeCenterHeightM;
+ return Object.freeze(result);
 }
 
 export function validateFootContactFrame(frame,nextTick,previousPositions){
