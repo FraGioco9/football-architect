@@ -1065,7 +1065,7 @@ try {
     // A source handoff regression must report what remained mounted, not
     // merely a 30-second timeout on an anonymous readiness predicate.
     console.error('SEASON_ZERO_DEBUG_DIAGNOSTIC '+JSON.stringify(await page.evaluate(()=>({
-     enabled:window.faDebugEnabled,devSeason:document.documentElement.dataset.faDevCurrentSeason,
+     enabled:window.fcDebugEnabled,devSeason:document.documentElement.dataset.fcDevCurrentSeason,
      devSeasons:document.documentElement.dataset.faDevSeasons??null,
      contextSeason:window.faCompetitionContext?.selectedSeason,
      contextData:window.faCompetitionContext?.seasonData?.season??null,

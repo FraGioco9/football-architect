@@ -61,7 +61,7 @@
    menu=doc.createElement('div');menu.id=select.id+'-menu';menu.className='language-menu';menu.hidden=true;menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby',label);
    select.before(control);control.append(select,trigger,menu);select.hidden=true;select.tabIndex=-1;select.setAttribute('aria-hidden','true');
    }
-   const binding=win.faBindCompetitionMenu(trigger,menu,[],chosen=>{
+   const binding=win.fcBindCompetitionMenu(trigger,menu,[],chosen=>{
     select.value=chosen;select.dispatchEvent(new win.Event('change',{bubbles:true}));refreshMenus();
    },control,{fitViewport:true,boundary:control.closest('.fc-shell-content-scroll')});
    selects.set(select,{trigger,menu,value,binding,fingerprint:null});
@@ -176,7 +176,7 @@
      refreshAssistance();
     }));
    }
-   if(typeof win.faBindCompetitionMenu==='function')for(const select of doc.querySelectorAll('select[data-account-select]'))enhanceSelect(select);
+   if(typeof win.fcBindCompetitionMenu==='function')for(const select of doc.querySelectorAll('select[data-account-select]'))enhanceSelect(select);
    for(const link of doc.querySelectorAll('[data-account-home]')){
     const home=new URL('/dashboard',url);
     link.href=home.href;

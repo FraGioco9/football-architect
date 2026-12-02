@@ -42,7 +42,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
  function update(){
   if(!active())return;
   const context=window.faCompetitionContext,read=window.faCompetitionSeasonReadState;
-  const debug=window.faDebugEnabled===true;
+  const debug=window.fcDebugEnabled===true;
   const model=seasonRewardReference(competition.dataset.competitionRewards,context,{debug});
   const locale=document.documentElement.lang||'en';
   const finished=rewardSeasonFinished(context,window.faWorldState?.get?.(),model,debug);
@@ -138,13 +138,13 @@ if(admin){
    world=data.world;
    if(season){const previous=Number(season.value);season.replaceChildren(...Array.from({length:Math.max(1,world.seasonNumber)},(_,i)=>{const n=world.seasonNumber===0?0:i+1;return new Option(String(n),String(n));}));season.value=String(previous>=1&&previous<=world.seasonNumber?previous:world.seasonNumber);season.disabled=world.seasonNumber===0;syncSeason();seasonState();}
    host.dataset.adminAccess='granted';content.hidden=false;status.hidden=true;
-   window.faAdminAccess=true;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:true}));
+   window.fcAdminAccess=true;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:true}));
   }catch(error){
    if(id!==ticket)return;
    host.dataset.adminAccess='denied';content.hidden=true;status.hidden=false;
    status.dataset.appI18n=['401','403'].includes(error.message)?'rewardForbidden':'rewardUnavailable';
    status.textContent=['401','403'].includes(error.message)?'Access denied':'Rewards unavailable';window.faAppRenderLanguage?.();
-   window.faAdminAccess=false;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:false}));
+   window.fcAdminAccess=false;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:false}));
   }
  }
  void check();window.addEventListener('pageshow',e=>{if(e.persisted)void check()});

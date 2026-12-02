@@ -19,7 +19,7 @@ test("FE-04 shared combobox Escape restores trigger focus and Tab uses native tr
  const attrs=new Map(),trigger={disabled:false,addEventListener(k,fn){handlers[k]=fn},setAttribute(k,v){attrs.set(k,v)},getAttribute(k){return attrs.get(k)},removeAttribute(k){attrs.delete(k)},focus(){doc.activeElement=this}};
  const menu={hidden:true},option={hidden:false,id:"fe04-option",dataset:{menuValue:"1"},textContent:"Season 1",scrollIntoView(){},addEventListener(){}};
  runInNewContext(source,context);
- trigger.focus();context.window.faBindCompetitionMenu(trigger,menu,[option],()=>{}, {contains:()=>true});
+ trigger.focus();context.window.fcBindCompetitionMenu(trigger,menu,[option],()=>{}, {contains:()=>true});
  handlers.click();assert.equal(menu.hidden,false);
  handlers.keydown({key:"Escape",preventDefault(){},target:trigger});
  assert.equal(menu.hidden,true);assert.equal(attrs.get("aria-expanded"),"false");assert.equal(doc.activeElement,trigger);

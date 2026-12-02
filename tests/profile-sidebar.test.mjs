@@ -41,7 +41,7 @@ test('profile can load the shared dropdown binder without the competition model'
  const script=readFileSync(new URL('../assets/competition-tabs.js',import.meta.url),'utf8');
  const window={};
  runInNewContext(script,{window,document:{querySelector:()=>({})}});
- assert.equal(typeof window.faBindCompetitionMenu,'function');
+ assert.equal(typeof window.fcBindCompetitionMenu,'function');
 });
 
 test('public pages reuse the Admin permission snapshot across full route navigations, not a second 401',()=>{

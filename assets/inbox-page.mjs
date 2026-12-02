@@ -43,7 +43,7 @@ export function mountInbox(root,win=window){
  const listSkeleton=rowsHost.cloneNode(true),detailSkeleton=detail.cloneNode(true);
  const filterControl=by('inbox-filter-control'),filterTrigger=by('inbox-filter-trigger'),filterMenu=by('inbox-filter-menu'),filterLabel=by('inbox-filter-value');
  const dropdownAbort=new win.AbortController();
- const filterBinding=win.faBindCompetitionMenu(filterTrigger,filterMenu,[...filterMenu.querySelectorAll('[data-menu-value]')],value=>{
+ const filterBinding=win.fcBindCompetitionMenu(filterTrigger,filterMenu,[...filterMenu.querySelectorAll('[data-menu-value]')],value=>{
   if(filter.disabled||value===filter.value)return;
   filter.value=value;filter.dispatchEvent(new win.Event('change',{bubbles:true}));
  },filterControl,{fitViewport:true,boundary:layout,signal:dropdownAbort.signal});

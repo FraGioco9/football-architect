@@ -126,7 +126,7 @@ export function mountClubFixtures({host,manifest}){
   for(const control of panel.querySelectorAll('[data-club-fixture-control]')){
    const id=control.dataset.clubFixtureControl,trigger=control.querySelector('button'),menu=control.querySelector('[role=listbox]'),options=[...menu.children];
    let binding=bindings.get(id);
-   if(!binding){binding=window.faBindCompetitionMenu(trigger,menu,options,value=>navigate(id==='season'?'season':'competition',value),control,{signal:lifetimeSignal});bindings.set(id,binding);}
+   if(!binding){binding=window.fcBindCompetitionMenu(trigger,menu,options,value=>navigate(id==='season'?'season':'competition',value),control,{signal:lifetimeSignal});bindings.set(id,binding);}
    else binding.update(options);
    binding.sync(String(id==='season'?chosen:filter));
   }

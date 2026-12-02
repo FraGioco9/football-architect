@@ -98,7 +98,7 @@
   // Reuse the viewport-aware menu placement for all 30 matchday options.
   // DOM-only unit stubs have no layout primitives and keep their original path.
   const fixtureScrollBoundary=document.querySelector('.fa-shell-content-scroll');
-  const roundMenu=window.faBindCompetitionMenu(fields.round,picker,choices,value=>select(value),
+  const roundMenu=window.fcBindCompetitionMenu(fields.round,picker,choices,value=>select(value),
     pageRoot.querySelector(".app-fixtures-select"),{
       fitViewport:Boolean(fixtureScrollBoundary&&typeof picker.getBoundingClientRect==='function'),
       boundary:fixtureScrollBoundary,signal:lifetime?.signal

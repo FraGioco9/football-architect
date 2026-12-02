@@ -108,7 +108,7 @@ test('Inbox filter reuses the shared menu binding and has final trigger and chev
  assert.ok(html.includes('class="language-menu" id="inbox-filter-menu" role="listbox"'));
  assert.ok(html.includes('class="language-chevron"'));
  assert.ok(html.includes('id="inbox-filter" disabled hidden tabindex="-1" aria-hidden="true"'));
- assert.ok(page.includes('win.faBindCompetitionMenu('));
+ assert.ok(page.includes('win.fcBindCompetitionMenu('));
  assert.ok(page.includes('if(filter.disabled||value===filter.value)return;'));
  assert.ok(generated.includes('/assets/competition-tabs.js'));
 });

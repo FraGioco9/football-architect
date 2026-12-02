@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   // Match the Settings language combobox interaction and shared CSS classes.
-  if(!window.faBindCompetitionMenu)window.faBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
+  if(!window.fcBindCompetitionMenu)window.fcBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
     let active=0;
     const {search,empty,boundary}=config;
     const visible=()=>options.filter(option=>!option.hidden);
@@ -337,7 +337,7 @@
       .sort((a,b)=>Number(b.dataset.menuValue)-Number(a.dataset.menuValue));
     options.forEach(option=>seasonMenu.append(option));return options;
   }
-  const seasonPicker=window.faBindCompetitionMenu(season,seasonMenu,seasonOptions(),value=>set({season:value}),
+  const seasonPicker=window.fcBindCompetitionMenu(season,seasonMenu,seasonOptions(),value=>set({season:value}),
     byId("app-competition-season-control"),{signal:lifetime?.signal});
   routeApi.setPublicSeasonLimit=(limit,{selectLatest=false}={})=>{
     if(!active())return false;

@@ -67,7 +67,7 @@ test('#581: World History is a full-size World sidebar link and uses shared site
  }
  const runtime=read('assets/world-history.js');
  const sidebar=read('assets/sidebar-evolution.js');
- assert.match(runtime,/window\.faBindCompetitionMenu\(/);
+ assert.match(runtime,/window\.fcBindCompetitionMenu\(/);
  assert.match(runtime,/syncFilters\(\)/);
  assert.match(runtime,/fitViewport:true/);
  assert.match(sidebar,/historyChildren\.insertAdjacentElement\('afterend',historyLink\)/);

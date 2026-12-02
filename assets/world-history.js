@@ -98,7 +98,7 @@
   });
   item.menu.replaceChildren(...nodes);
   if(item.binding)item.binding.update(nodes);
-  else item.binding=window.faBindCompetitionMenu(item.trigger,item.menu,nodes,value=>{
+  else item.binding=window.fcBindCompetitionMenu(item.trigger,item.menu,nodes,value=>{
    if(!active())return;
    item.select.value=value;syncFilter(item);updateUrl();
   },item.control,{fitViewport:true,boundary:contentPane,signal});

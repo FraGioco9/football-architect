@@ -75,7 +75,7 @@ function options(id,items,value){
   });
   menu.replaceChildren(...choices);
   if(picker)picker.binding.update(choices);
-  else picker={binding:window.faBindCompetitionMenu(trigger,menu,choices,choice=>chooseFilter(id,choice),trigger.parentElement,{fitViewport:true,boundary:root.closest('.fa-shell-content-scroll'),signal})};
+  else picker={binding:window.fcBindCompetitionMenu(trigger,menu,choices,choice=>chooseFilter(id,choice),trigger.parentElement,{fitViewport:true,boundary:root.closest('.fa-shell-content-scroll'),signal})};
   picker.key=key;
   menus.set(id,picker);
  }

@@ -248,7 +248,7 @@
     rosterMenuEvents=new AbortController();
     const trigger=control.querySelector('button'),menu=control.querySelector('[role=listbox]');
     const group=control.dataset.clubRosterControl==='group';
-    const binding=window.faBindCompetitionMenu(trigger,menu,[...menu.children],value=>{
+    const binding=window.fcBindCompetitionMenu(trigger,menu,[...menu.children],value=>{
      const query=group?model.rosterViewQuery(location.search,value):new URLSearchParams(location.search);
      if(!group){if(value==='all')query.delete('competition');else query.set('competition',value);}
      const next=location.pathname+'?'+query+location.hash;
