@@ -143,7 +143,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  const window={
   faCompetitionContext:initial,faAppRenderLanguage(){},
   faCompetitionRulesView:{awardIds:()=>['champion','player']},
-  faCompetitionRenderDOM:{sync(current,next){current.replaceChildren(...next.children)}},
+  fcCompetitionRenderDOM:{sync(current,next){current.replaceChildren(...next.children)}},
   addEventListener:(type,handler)=>{listeners[type]=handler},removeEventListener(type,handler){if(listeners[type]===handler)delete listeners[type]}
  };
  runInNewContext(read('assets/competition-awards.js'),{window,document});
@@ -326,7 +326,7 @@ test('MATCH-LINKS #605: standings form links use official source identities on b
  assert.ok(start>=0&&end>start,'shared form reference lookup is mounted before tooltip events');
  const invoked=[];
  const resolver=runInNewContext(page.slice(start,end)+';linkedFormMatchId',{
-  window:{faCompetitionMatchLinks:{forFixture(fixture,season){
+  window:{fcCompetitionMatchLinks:{forFixture(fixture,season){
    invoked.push([fixture,season]);
    return season===1&&fixture.sourceFixtureId==='official-source'?'59':null;
   }}}

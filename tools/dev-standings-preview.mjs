@@ -447,8 +447,8 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         if(chosen!==null)html=html.replace(/id="app-competition-season-value">\d+<\/span>/,
           'id="app-competition-season-value">'+chosen+'</span>');
         const head='<style>html:not([data-fa-competition-season-verified="true"]) #app-competition-season-value{visibility:hidden}</style>'+
-          (chosen!==null?'<script>window.faCompetitionInitialSeason='+(current===null?'null':current)+
-           ';document.documentElement.dataset.faCompetitionSeasonVerified="true";</script>':'');
+          (chosen!==null?'<script>window.fcCompetitionInitialSeason='+(current===null?'null':current)+
+           ';document.documentElement.dataset.fcCompetitionSeasonVerified="true";</script>':'');
         html=html.replace('</head>',head+'\n</head>');
         // Debug's isolated season comes from its own client-side session. The
         // parser-time script runs directly after the value and before paint.
@@ -460,7 +460,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
             'current=Math.max(1,Number(document.documentElement.dataset.fcDevCurrentSeason)||1),'+
             'requested=/^[1-9]\\d{0,8}$/.test(s||"")?Number(s):null;'+
             'v.textContent=String(requested!==null&&requested<=current?requested:current);'+
-            'document.documentElement.dataset.faCompetitionSeasonVerified="true";'+
+            'document.documentElement.dataset.fcCompetitionSeasonVerified="true";'+
             '})();</script>';
           html=html.replace(/(<span id="app-competition-season-value">\d+<\/span>)/,'$1'+script);
         }

@@ -87,7 +87,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
    td.append(make('span',row.amount===null?'—':formatRewardBaseAmount(row.amount,locale),'fa-reward-value'));
    tr.append(th,td);return tr;
   });
-  if(window.faCompetitionRenderDOM)window.faCompetitionRenderDOM.keyed(tbody,rows,row=>row.dataset.rewardClub);
+  if(window.fcCompetitionRenderDOM)window.fcCompetitionRenderDOM.keyed(tbody,rows,row=>row.dataset.rewardClub);
   else tbody.replaceChildren(...rows);
  }
  for(const event of ['fa:competition-context-change','fa:competition-route-change','fa:source-change','fc:competition-season-read-state','fa:world-state-change']){window.addEventListener(event,update);cleanups.push(()=>window.removeEventListener(event,update));}

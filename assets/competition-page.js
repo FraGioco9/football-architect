@@ -15,7 +15,7 @@
   const initialPath=window.location.pathname,routeBase=initialPath.split("/").slice(0,3).join("/");
   const lifetime=createCompetitionPageLifetime(()=>detailRoot?.isConnected!==false&&(!warm||document.getElementById("app-divisions")===detailRoot)&&(warm?new RegExp("^"+routeBase+"/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards)$").test(window.location.pathname):(window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"))));
   const {active:pageActive,on,observe,add:cleanup}=lifetime;
-  const ownedKeys=["faCompetitionContext","faCompetitionDivision","faCompetitionContextApi","faCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","fcCompetitionSeasonReadState"];
+  const ownedKeys=["faCompetitionContext","faCompetitionDivision","faCompetitionContextApi","fcCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","fcCompetitionSeasonReadState"];
 
   function fail() {
     if (!pageActive()||!mainContent || !document.body) return;
@@ -133,7 +133,7 @@
       }));
     }
   });
-  window.faCompetitionRenderDOM=renderDOM;
+  window.fcCompetitionRenderDOM=renderDOM;
 
   // Presentation only: indicate the Rules bands without changing league ranking.
   function standingOutcome(position) {
@@ -606,7 +606,7 @@
   // published fixture index can authorize navigation to a match detail.
   function linkedFormMatchId(records,key,season){
     const fixture=records.get(key)?.fixture;
-    return fixture&&window.faCompetitionMatchLinks?.forFixture(fixture,season)||null;
+    return fixture&&window.fcCompetitionMatchLinks?.forFixture(fixture,season)||null;
   }
 
   function bindPublishedFormTooltips(){
@@ -1353,8 +1353,8 @@
     const devSeasons=(dataset.fcDevSeasons||"").split(",").map(Number).filter(n=>n>=1&&n<=4);
     const seasons=activeDebugSeason===null?[1]:devSeasons.length?devSeasons.filter(n=>n<=activeDebugSeason):[1];
     if(!seasons.includes(1))seasons.push(1);
-    const initial=!warm&&activeDebugSeason===null&&Number.isInteger(window.faCompetitionInitialSeason)
-      ?Math.max(1,window.faCompetitionInitialSeason):null;
+    const initial=!warm&&activeDebugSeason===null&&Number.isInteger(window.fcCompetitionInitialSeason)
+      ?Math.max(1,window.fcCompetitionInitialSeason):null;
     const choice=window.faRoutesRegistry.resolveSeasonQuery(
       new URL(window.location.href).searchParams,
       activeDebugSeason===null?initial:Math.max(1,activeDebugSeason));
@@ -1608,7 +1608,7 @@
     lifetime.dispose();
     for(const key of ownedKeys)delete window[key];
     delete document.documentElement.dataset.faStandingsKnownIdentity;
-    if(!warm)delete window.faCompetitionInitialSeason;
+    if(!warm)delete window.fcCompetitionInitialSeason;
     if(warm||window.location.pathname!==initialPath){delete document.documentElement.dataset.competitionView;delete document.documentElement.dataset.competitionSeasonUnavailable;delete document.documentElement.dataset.faCompetitionPrepaint;}
     window.faStandingsLoading?.set('api',false);
     window.faStandingsLoading?.set('bootstrap',false);

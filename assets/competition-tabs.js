@@ -183,8 +183,8 @@
   const initialLimit=Number(document.documentElement.dataset.fcDevCurrentSeason);
   if(window.fcDebugEnabled===true&&devSeasons.length&&Number.isInteger(initialLimit)&&initialLimit>=0)
     availableSeasons=availableSeasons.filter(id=>Number(id)<=Math.max(1,initialLimit));
-  let serverSeason=Number.isInteger(window.faCompetitionInitialSeason)&&window.faCompetitionInitialSeason>=1&&window.faCompetitionInitialSeason<=2
-    ?window.faCompetitionInitialSeason:null;
+  let serverSeason=Number.isInteger(window.fcCompetitionInitialSeason)&&window.fcCompetitionInitialSeason>=1&&window.fcCompetitionInitialSeason<=2
+    ?window.fcCompetitionInitialSeason:null;
   if((window.fcDebugEnabled!==true||devSeasons.length===0)&&serverSeason!==null)
     availableSeasons=Array.from({length:serverSeason},(_,i)=>String(i+1));
   let latestSeason=availableSeasons.reduce((a,b)=>Number(a)>Number(b)?a:b);
@@ -262,7 +262,7 @@
     unavailable.textContent='';unavailable.removeAttribute('data-app-i18n');
     seasonValue.dataset.seasonPending=String(Boolean(pendingPublicSeason));
     seasonValue.textContent=pendingPublicSeason?"":state.season;
-    document.documentElement.dataset.faCompetitionSeasonVerified=String(!pendingPublicSeason);
+    document.documentElement.dataset.fcCompetitionSeasonVerified=String(!pendingPublicSeason);
     seasonValue.removeAttribute("data-app-i18n");
     for(let i=0;i<tabs.length;i++){
       const active=i===index;
@@ -381,7 +381,7 @@
         season.disabled=true;season.setAttribute('aria-busy','true');
         seasonPicker.close();seasonPicker.sync('');
         seasonValue.textContent='';seasonValue.dataset.seasonPending='true';
-        document.documentElement.dataset.faCompetitionSeasonVerified='false';
+        document.documentElement.dataset.fcCompetitionSeasonVerified='false';
       }
     }else routeApi.setSeasonLimit(Number(document.documentElement.dataset.fcDevCurrentSeason||0));
   });
@@ -404,7 +404,7 @@
     while(cleanups.length)cleanups.pop()();
     if(window.faCompetitionRoute===routeApi){
       delete window.faCompetitionRoute;
-      for(const key of ["competitionView","competitionSeasonUnavailable","faCompetitionSeasonVerified","faTabsRestored"])delete document.documentElement.dataset[key];
+      for(const key of ["competitionView","competitionSeasonUnavailable","fcCompetitionSeasonVerified","faTabsRestored"])delete document.documentElement.dataset[key];
     }
     if(mounted?.dispose===dispose)mounted=null;
   }

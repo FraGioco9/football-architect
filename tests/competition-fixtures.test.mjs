@@ -1186,16 +1186,16 @@ test('#605 result links: Standings and Fixtures share one exact-world collection
  const first=committed[0],fixture={phaseId:'league',sourceFixtureId:first.sourceFixtureId,
   round:first.round,marker:first.marker,day:first.day};
  assert.equal(requests,1,'Standings requests the official match list once, not one request per form badge');
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(fixture,1),first.matchId);
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(fixture,1),first.matchId);
  r.document.documentElement.dataset.faStandingsLoading='true';
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(fixture,1),null,
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(fixture,1),null,
   'Standings W/D/L cannot expose links while global hydration is in progress');
  r.document.documentElement.dataset.faStandingsLoading='false';
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(fixture,1),first.matchId,
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(fixture,1),first.matchId,
   'Standings restores the same authoritative link when ready');
- assert.equal(r.window.faCompetitionMatchLinks.forFixture({...fixture,marker:'N99'},1),null);
- assert.equal(r.window.faCompetitionMatchLinks.forFixture({...fixture,sourceFixtureId:'fabricated'},1),null);
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(fixture,2),null,'selected season is mandatory');
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture({...fixture,marker:'N99'},1),null);
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture({...fixture,sourceFixtureId:'fabricated'},1),null);
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(fixture,2),null,'selected season is mandatory');
  assert.ok(r.emitted.includes('fc:published-match-links-change'),'the form presenter is notified');
  r.route.set({view:'fixtures'});
  await new Promise(resolve=>setImmediate(resolve));
@@ -1204,13 +1204,13 @@ test('#605 result links: Standings and Fixtures share one exact-world collection
  assert.equal(r.fields.get('app-fixtures-list').children.flatMap(visit)
   .filter(n=>n.className==='app-fixture-score-link').length,8);
  r.publishSource({...source,world:{...source.world,revision:16}});
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(fixture,1),null,
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(fixture,1),null,
   'old-world identities are rejected synchronously on world revision changes');
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(requests,2,'the new revision is fetched only once');
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(fixture,1),first.matchId);
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(fixture,1),first.matchId);
  r.publishSource({...source,source:'dev'});
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(fixture,1),null,'DEV cannot reuse public match IDs');
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(fixture,1),null,'DEV cannot reuse public match IDs');
 });
 
 test('#605 Safari BFCache Back: retired fetch cannot suppress restored match links',async()=>{
@@ -1240,13 +1240,13 @@ test('#605 Safari BFCache Back: retired fetch cannot suppress restored match lin
  const fixture=published[0];
  const reference={phaseId:'league',sourceFixtureId:fixture.sourceFixtureId,
   round:fixture.round,day:fixture.day,marker:fixture.marker};
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(reference,1),null,
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(reference,1),null,
   'the obsolete response must not create a link while the restored read is pending');
  r.route.set({view:'standings'});
  assert.equal(requests.length,2,'old request completion cannot clear the new pending-key guard');
  requests[1].resolve(payload);
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(reference,1),fixture.matchId,
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(reference,1),fixture.matchId,
   'restored Standings uses the newly verified match ID');
  r.route.set({view:'fixtures'});
  const visit=n=>[n,...n.children.flatMap(visit)];
@@ -1256,7 +1256,7 @@ test('#605 Safari BFCache Back: retired fetch cannot suppress restored match lin
  r.events.pagehide({persisted:true});
  r.events.pageshow({persisted:true});
  assert.equal(requests.length,2,'a completed same-world lookup is reused on subsequent Back');
- assert.equal(r.window.faCompetitionMatchLinks.forFixture(reference,1),fixture.matchId);
+ assert.equal(r.window.fcCompetitionMatchLinks.forFixture(reference,1),fixture.matchId);
  const page=read('assets/competition-page.js');
  assert.match(page,/lifecycleEpoch\+\+;pendingLoads=0;loader\.cancel\(\)/,
   'restored documents must not inherit an abandoned API loading token');
@@ -1365,13 +1365,13 @@ test('NAV-PERSIST-01 Fixtures disposal aborts pending official reads and fences 
  const division=divisions.find(d=>d.id==='IT-1');
  const source={source:'authoritative',worldStatus:'ready',world:{generation:'550e8400-e29b-41d4-a716-446655440000',revision:7,seasonNumber:1,day:19,phase:'active'}};
  const requests=[];const s=setup(division,routeRegistry,{source,fetchImpl:(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve}))});
- const dispose=s.window.fcMountCompetitionFixtures(s.document),oldApi=s.view,oldLinks=s.window.faCompetitionMatchLinks;
+ const dispose=s.window.fcMountCompetitionFixtures(s.document),oldApi=s.view,oldLinks=s.window.fcCompetitionMatchLinks;
  assert.equal(typeof dispose,'function');assert.equal(s.window.fcMountCompetitionFixtures(s.document),dispose);
  assert.equal(requests.length,1);assert.equal(s.listeners.length,1);assert.equal(s.sourceListeners.length,1);
  const staleRoute=s.listeners[0],staleWorld=s.sourceListeners[0],staleContext=s.events['fa:competition-context-change'];
  const staleCommit=oldApi.prepare(null),oldSnapshot=oldApi.snapshot();
  dispose();dispose();assert.equal(requests[0].signal.aborted,true);
- assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.faFixtures,undefined);assert.equal(s.window.faCompetitionMatchLinks,undefined);
+ assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.faFixtures,undefined);assert.equal(s.window.fcCompetitionMatchLinks,undefined);
  assert.equal(s.events['fa:competition-context-change'],undefined);assert.ok(s.observers.every(o=>o.disconnected));
  const fresh=s.window.fcMountCompetitionFixtures(s.document),freshApi=s.window.faFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
  const before=s.emitted.length;staleRoute(s.route.get());staleWorld(source);staleContext();staleCommit();oldSnapshot();oldApi.prepare(null)();

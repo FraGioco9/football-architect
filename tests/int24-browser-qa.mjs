@@ -118,8 +118,8 @@ try {
       fixtures:window.faCompetitionContext?.seasonData?.fixtures?.length,
       standings:window.faCompetitionContext?.seasonData?.statistics?.standings?.length},
      world:window.faWorldState?.get?.(),
-     linkResolver:typeof window.faCompetitionMatchLinks?.forFixture,
-     firstFixtureMatchId:window.faCompetitionMatchLinks?.forFixture(
+     linkResolver:typeof window.fcCompetitionMatchLinks?.forFixture,
+     firstFixtureMatchId:window.fcCompetitionMatchLinks?.forFixture(
        window.faCompetitionContext?.seasonData?.fixtures?.[0],1),
      formDots:document.querySelectorAll('#app-standings-body .app-world-form-dot').length,
      formLinks:document.querySelectorAll('#app-standings-body a[data-published-match]').length,
@@ -787,7 +787,7 @@ try {
      prepaint:document.documentElement.dataset.faCompetitionPrepaint,
      seasonUnavailable:document.documentElement.dataset.competitionSeasonUnavailable,
      loading:document.documentElement.dataset.faStandingsLoading,
-     bootstrap:!!window.faCompetitionContextApi,domCore:!!window.faCompetitionRenderDOM
+     bootstrap:!!window.faCompetitionContextApi,domCore:!!window.fcCompetitionRenderDOM
     }),view);
     throw new Error('Competition panel invisible: '+JSON.stringify(probe)+' pageerrors='+JSON.stringify(errors));
    }

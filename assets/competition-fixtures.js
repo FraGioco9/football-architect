@@ -88,7 +88,7 @@
     // Never accept an invented numeric ID: it must occur in the committed list.
     return typeof game.matchId==='string'&&publishedIds.has(game.matchId)?game.matchId:null;
   }
-  const matchLinks=window.faCompetitionMatchLinks=Object.freeze({forFixture:officialMatchId});
+  const matchLinks=window.fcCompetitionMatchLinks=Object.freeze({forFixture:officialMatchId});
   function notifyPublishedMatchLinks(){
     if(active()&&typeof window.dispatchEvent==='function'&&typeof Event==='function')
       window.dispatchEvent(new Event('fc:published-match-links-change'));
@@ -479,7 +479,7 @@
         usedCrests.add(placeholder);
       }
     }
-    if(window.faCompetitionRenderDOM?.reorder)window.faCompetitionRenderDOM.reorder(fields.list,next);
+    if(window.fcCompetitionRenderDOM?.reorder)window.fcCompetitionRenderDOM.reorder(fields.list,next);
     else if(typeof fields.list.insertBefore==="function"){
       for(let i=0;i<next.length;i++)if(fields.list.children[i]!==next[i])fields.list.insertBefore(next[i],fields.list.children[i]||null);
       while(fields.list.children.length>next.length)fields.list.lastElementChild.remove();
@@ -951,7 +951,7 @@
     lifetime?.abort();roundMenu.close();while(cleanups.length)cleanups.pop()();
     publishedCache.clear();publishedIds.clear();publishedLookup=null;crestHosts.clear();
     if(window.faFixtures===api){delete window.faFixtures;delete document.documentElement.dataset.faFixtureHoverSuspended;}
-    if(window.faCompetitionMatchLinks===matchLinks)delete window.faCompetitionMatchLinks;
+    if(window.fcCompetitionMatchLinks===matchLinks)delete window.fcCompetitionMatchLinks;
     if(mounted?.dispose===dispose)mounted=null;
   }
   mounted={picker,dispose};

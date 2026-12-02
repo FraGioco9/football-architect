@@ -109,7 +109,7 @@ function render(context){
   grid.append(card);
  }
  // Confirmed pending awards are meaningful content, not winners to load.
- if(current&&window.faCompetitionRenderDOM?.sync)window.faCompetitionRenderDOM.sync(current,wrap);
+ if(current&&window.fcCompetitionRenderDOM?.sync)window.fcCompetitionRenderDOM.sync(current,wrap);
  else panel.replaceChildren(wrap);
  // In the DOM-sync branch, replacing card contents does not remove siblings.
  // Discard the first-paint skeleton only after live award cards are mounted.
