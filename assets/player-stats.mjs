@@ -217,6 +217,8 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
   headerControls();
   const w=words();
   host.setAttribute('aria-busy',String(status==='loading'));
+  // S0-32: collapse the table only for an explicitly confirmed empty career.
+  host.setAttribute('data-player-stats-empty',String(status==='ready'&&payload?.status==='empty'&&payload.seasons.length===0));
   if(status==='loading')return; // Preserve the exact parser-time History-style skeleton row.
   if(status==='error'||!payload||payload.status==='unavailable'){
    hideTooltip();tbody.replaceChildren();note.textContent=status==='error'?w.unavailable:w.unsupported;note.hidden=false;return;
@@ -378,7 +380,7 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
  window.addEventListener('hashchange',()=>{lastRecordTarget=null;if(status==='ready')render();},{signal});
  function dispose(){
   if(signal.aborted)return;
-  lifetime.abort();activeHeader?.removeAttribute('aria-describedby');activeHeader=null;
+  lifetime.abort();host.setAttribute('data-player-stats-empty','false');activeHeader?.removeAttribute('aria-describedby');activeHeader=null;
   window.clearTimeout(closeTimer);tooltip?.remove();tooltip=null;closeTimer=null;payload=null;
  }
  return {render,dispose,load(){
