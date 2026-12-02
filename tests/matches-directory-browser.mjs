@@ -428,5 +428,37 @@ export async function verifyMatchesDirectory(browser){
   const playoutState=await corrupt.evaluate(()=>window.faCompetitionRoute.get());
   assert.equal(playoutState.matchday,'playout','the opened domestic Fixtures page selects the playout');
   assert.equal(String(playoutState.season),'1','playout deep link retains the season');
+  // S0-19 — authoritative Season 0 is compact, but preparation restores browsing.
+  const preseason=await context.newPage();
+  preseason.on('pageerror',error=>errors.push(error.message));
+  let preseasonWorld={...world,generation:'550e8400-e29b-41d4-a716-446655440001',revision:0,seasonNumber:0,day:0,phase:'unstarted'};
+  let preseasonReads=0,worldUnavailable=false;
+  await preseason.route('**/api/world',route=>route.fulfill(worldUnavailable?{status:503,json:{}}:{json:{world:preseasonWorld}}));
+  await preseason.route('**/api/matches?*',route=>{
+   preseasonReads++;
+   const day=Number(new URL(route.request().url()).searchParams.get('day'));
+   return route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',world:preseasonWorld,selectedSeason:1,day,publication:'published',
+    fixtures:[{matchId:'201',competitionId:'IT-1',phaseId:'league',round:1,homeClubId:'IT-1',awayClubId:'IT-2',result:null,status:'scheduled'}]}});
+  });
+  await preseason.goto('http://app.localhost:2000/matches?country=IT&day=13',{waitUntil:'domcontentloaded'});
+  await preseason.waitForFunction(()=>document.querySelector('.matches-directory')?.dataset.matchesInauguralEmpty==='true');
+  for(const width of [390,1440]){
+   await preseason.setViewportSize({width,height:844});
+   assert.equal(await preseason.locator('.md-controls:visible').count(),0);
+   assert.equal(await preseason.locator('#md-list').evaluate(n=>n.getBoundingClientRect().height),0);
+   assert.equal(await preseason.locator('#md-status').textContent(),'Season 1 has not started.');
+  }
+  assert.equal(preseasonReads,0);
+  assert.equal(new URL(preseason.url()).searchParams.get('country'),'IT');
+  preseasonWorld={...preseasonWorld,revision:1,seasonNumber:1,phase:'preparing'};
+  await preseason.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+  await preseason.locator('#md-list a.md-score').first().waitFor();
+  assert.equal(await preseason.locator('.md-controls:visible').count(),2);
+  assert.equal(await preseason.locator('.matches-directory').getAttribute('data-matches-inaugural-empty'),null);
+  assert.equal(new URL(preseason.url()).searchParams.get('country'),'IT');
+  worldUnavailable=true;await preseason.reload({waitUntil:'domcontentloaded'});
+  await preseason.getByText('Matches unavailable.').waitFor();
+  assert.equal(await preseason.locator('.md-controls:visible').count(),2,'unavailable is not confirmed Season 0');
+  assert.deepEqual(errors,[]);
  }finally{await context.close()}
 }

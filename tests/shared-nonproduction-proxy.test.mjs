@@ -208,3 +208,38 @@ test('shared proxy enforces protected club-license route and supports full 320-c
   assert.equal(blocked.status,403);assert.equal(n,0);
  }
 });
+
+test('#675 shared DEV bridge preserves the protected Season 0 confirmation boundary',async()=>{
+ const path='/api/admin/seasons/season-zero/confirm',seen=[];
+ const headers={origin:'http://app.localhost:2000',cookie:'fa_player_local='+token,
+  'content-type':'application/json','x-csrf-token':'csrf-test','idempotency-key':'confirmation-test','x-forwarded-for':'untrusted'};
+ const send=async(url,options)=>{
+  seen.push({path:url.pathname,options});
+  return url.pathname==='/api/environment'?context():{status:200,headers:{},body:Buffer.from('{"world":{"seasonNumber":0,"day":0,"phase":"unstarted"}}')};
+ };
+ for(const [scope,expectedRevision] of [['domestic',0],['international',1]]){
+  const body=JSON.stringify({scope,expectedRevision,expectedGeneration:'fixture-generation',snapshotHash:'a'.repeat(64)});
+  const res=await run(req({path,method:'POST',headers,body}),send);
+  assert.equal(res.status,200);
+  assert.deepEqual(JSON.parse(res.body.toString()),{world:{seasonNumber:0,day:0,phase:'unstarted'}});
+  const handshake=seen.at(-2),forwarded=seen.at(-1);
+  assert.equal(handshake.path,'/api/environment');
+  assert.deepEqual(handshake.options.headers,{'x-fa-expected-pool':'dev-preview'});
+  assert.equal(forwarded.path,path);assert.equal(forwarded.options.method,'POST');
+  assert.equal(forwarded.options.body.toString(),body);
+  assert.equal(forwarded.options.headers.origin,origin);
+  assert.equal(forwarded.options.headers.cookie,'__Host-fa_player='+token);
+  assert.equal(forwarded.options.headers['x-csrf-token'],'csrf-test');
+  assert.equal(forwarded.options.headers['idempotency-key'],'confirmation-test');
+  assert.equal(forwarded.options.headers['x-forwarded-for'],undefined);
+  assert.equal(forwarded.options.timeoutMs,15000);
+ }
+ for(const [r,status] of [
+  [req({path}),405],[req({path:path+'/',method:'POST',headers}),404],
+  [req({path:path+'?scope=domestic',method:'POST',headers}),403],
+  [req({path,method:'POST',headers:{...headers,origin:'https://evil.invalid'}}),403],
+  [req({path,method:'POST',headers:{...headers,host:'localhost:2000',origin:'http://localhost:2000'}}),403],
+  [req({path,method:'POST',headers,body:'x'.repeat(4097)}),413]
+ ])assert.equal((await run(r,send)).status,status,r.url);
+ assert.equal(seen.length,4,'invalid requests never initiate the shared environment handshake');
+});

@@ -133,3 +133,18 @@ test("TITLE-FIX-01 localizes the Guide browser title on load and each language c
     assert.equal(stored.document.title, title + " — Football Conductor", "saved " + lang);
   }
 });
+
+test("#915 S0-41 Guide distinguishes active clubs in every locale",()=>{
+  const expected={
+  "en": "Active clubs take part in divisions. A club’s identity remains separate from the division in which it competes.",
+  "de": "Aktive Vereine nehmen an Ligawettbewerben teil. Die Identität eines Vereins bleibt unabhängig von der Liga, in der er spielt.",
+  "es": "Los clubes activos participan en las divisiones. La identidad de un club es independiente de la división en la que compite.",
+  "fr": "Les clubs actifs participent aux divisions. L’identité d’un club reste indépendante de la division dans laquelle il évolue.",
+  "it": "I club attivi partecipano alle divisioni. L’identità di un club resta indipendente dalla divisione in cui compete."
+};
+  assert.ok(html.includes('data-i18n="guideClubsText2">'+expected.en+'</p>'));
+  for(const [lang,copy] of Object.entries(expected)){
+    const r=render(lang);
+    assert.equal(r.labels.find(l=>l.dataset.i18n==="guideClubsText2").textContent,copy,lang);
+  }
+});
