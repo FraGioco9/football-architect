@@ -230,7 +230,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const assertCoachInstallments=async(season:number,day:28|56,terms:readonly {id:string;coachId:string;salary:number}[])=>{
   for(const term of terms){
    const first=Math.floor(term.salary/2),amount=day===28?first:term.salary-first;
-   const row=await cq('SELECT amount_base,transaction_id FROM club_coach_verified_paydays WHERE contract_id=? AND season=? AND day=?',term.id,season,day).first();
+   const row=await cq('SELECT r.amount_base,v.transaction_id FROM club_coach_verified_paydays v JOIN club_coach_settlements r ON r.id=v.id WHERE v.contract_id=? AND v.season=? AND v.day=?',term.id,season,day).first();
    expect(row?.amount_base).toBe(amount);
    expect(typeof row?.transaction_id).toBe('string');
    expect(await cq("SELECT purpose,generation,season,day FROM economic_transactions WHERE id=?",row?.transaction_id).first()).toEqual({purpose:'COACH_PAYROLL',generation:world.generation,season,day});
