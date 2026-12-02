@@ -176,6 +176,49 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  changed({...initial,selectedSeason:2,revision:4,seasonData:null});
  assert.equal(panel.dataset.faContentState,'unknown','refresh without a source resets certainty');
  assert.deepEqual(chips(),['PENDING','PENDING']);
+ // S0-12: the preseason gate must not hide a genuine supplied recipient.
+ let world={seasonNumber:0,day:0,phase:'unstarted'};
+ window.faWorldState={get:()=>({source:'authoritative',worldStatus:'ready',world})};
+ window.faWorldClockAdapter={sameWorld:(a,b)=>a===b};
+ window.fcCompetitionSeasonReadState={id:'IT-1',season:1,state:'partial'};
+ const preseason={...initial,revision:5,seasonData:{...winnerData,provenance:{kind:'authoritative'},world}};
+ const placeholders=()=>{
+  const result=[];
+  const walk=entry=>{if(entry.dataset.awardPreseasonPlaceholder==='true')result.push(entry.textContent);for(const child of entry.children)walk(child)};
+  walk(panel);return result;
+ };
+ window.faCompetitionContext=preseason;changed(preseason);
+ assert.deepEqual(placeholders(),['PENDING'],'a supplied winner is still visible');
+ world={seasonNumber:1,day:0,phase:'preparing'};
+ const empty={...initial,revision:6,seasonData:null};
+ window.faCompetitionContext=empty;window.fcCompetitionSeasonReadState.state='empty';changed(empty);
+ assert.deepEqual(placeholders(),['PENDING','PENDING']);
+ window.fcCompetitionSeasonReadState.state='unavailable';listeners['fc:competition-season-read-state']();
+ assert.deepEqual(placeholders(),[],'error is not a confirmed preseason');
+ window.fcCompetitionSeasonReadState.state='empty';listeners['fc:competition-season-read-state']();
+ assert.equal(placeholders().length,2);
+ window.fcDebugEnabled=true;listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ window.fcDebugEnabled=false;world={seasonNumber:1,day:1,phase:'active'};
+ listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ // S0-13: the configured XI award stays present while its empty field is omitted.
+ window.faCompetitionRulesView.awardIds=()=>['xi'];
+ const descendants=entry=>[entry,...entry.children.flatMap(descendants)];
+ const pitches=()=>descendants(panel).filter(entry=>entry.className==='fa-awards-pitch');
+ const xiCards=()=>descendants(panel).filter(entry=>entry.dataset.awardId==='xi');
+ listeners['fa:source-change']();assert.equal(pitches().length,1);
+ world={seasonNumber:0,day:0,phase:'unstarted'};
+ listeners['fa:source-change']();
+ assert.equal(xiCards().length,1);assert.equal(pitches().length,0);
+ const xiRecipient={...preseason,seasonData:{...preseason.seasonData,world,awards:{xi:{recipients:[{name:'Verified recipient'}]}}}};
+ window.fcCompetitionSeasonReadState.state='partial';window.faCompetitionContext=xiRecipient;changed(xiRecipient);
+ assert.equal(pitches().length,1);assert.deepEqual(chips(),['Verified recipient']);
+ window.fcCompetitionSeasonReadState.state='empty';window.faCompetitionContext=empty;changed(empty);
+ assert.equal(pitches().length,0);
+ window.fcCompetitionSeasonReadState.state='unavailable';listeners['fc:competition-season-read-state']();assert.equal(pitches().length,1);
+ window.fcCompetitionSeasonReadState.state='empty';world={seasonNumber:1,day:0,phase:'preparing'};listeners['fa:source-change']();assert.equal(pitches().length,0);
+ world={seasonNumber:1,day:1,phase:'active'};listeners['fa:source-change']();assert.equal(pitches().length,1);
+ window.faCompetitionRulesView.awardIds=()=>['champion','player'];
+ window.faCompetitionContext=initial;
  const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
  dispose();dispose();assert.equal(listeners['fa:competition-context-change'],undefined);
  const next=window.fcMountCompetitionAwards(panel);assert.notEqual(next,dispose);
@@ -363,8 +406,8 @@ test('Season 0 and unconfirmed public seasons suppress provisional entrants unti
    'boot cannot prefill real Season 0 from the static manifest');
  assert.match(source,/publicStandingsState=state==='empty'\?'empty'/,
    'empty public Standings derives from a verified source outcome');
- assert.match(source,/if\(suppliedOwned\|\|wrongShell\)empty\(\)/,
-   'source reset and confirmed-empty remove stale club identities');
+ assert.match(source,/if\(suppliedOwned\|\|wrongShell\|\|wrongMessage\)empty\(true\)/,
+   'source reset and confirmed-empty remove stale club identities and reconcile stale copy');
 });
 
 test('confirmed pre-kickoff entrants show dash placeholders without real rank, points, highlights or legend',()=>{

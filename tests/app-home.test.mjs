@@ -182,9 +182,10 @@ function simulateApp(pathname,fragment="") {
       removeAttribute(key){delete this.attributes[key];}
     };
   }
+  const clockFull={textContent:""},clockShort={textContent:""},clockLink={attributes:{},setAttribute(k,v){this.attributes[k]=v;}};
   const document = {
     title:"",documentElement:{lang:"en",dataset:{}},
-    querySelectorAll(selector){return selector==="[data-app-i18n]"?translated:selector==="[data-app-aria]"?labeled:[];},
+    querySelectorAll(selector){return selector==="[data-app-i18n]"?translated:selector==="[data-app-aria]"?labeled:selector===".fc-shell-date-full"?[clockFull]:selector===".fc-shell-date-short"?[clockShort]:selector===".fc-shell-time"?[clockLink]:[];},
     getElementById(id){return nodes[id]??null;}
   };
   const window = {location:{pathname,hash:fragment},addEventListener(){}};
@@ -197,7 +198,7 @@ function simulateApp(pathname,fragment="") {
     }
   }
   runInNewContext(js,{document,window,MutationObserver},{timeout:2000});
-  return {nodes,translated,labeled,document,window,changed};
+  return {nodes,translated,labeled,document,window,changed,clockFull,clockShort,clockLink};
 }
 
 test("HOME-01 selects the actual page from pathname, including after refresh and unrelated URL fragments", () => {
@@ -412,7 +413,7 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
   setAttribute(){},append(...children){this.children.push(...children)},replaceChildren(...children){this.children=children}});
  const makeRoot=()=>{
   const nodes=new Map();
-  return {querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []}};
+  return {dataset:{},querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []}};
  };
  const world={generation:"fixture",revision:1,seasonNumber:1,day:13,phase:"active"};
  let snapshot={worldStatus:"ready",world};
@@ -451,6 +452,40 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
   assert.equal(subscribers.size,0);assert.equal(requests[1].signal.aborted,true);
  }finally{dispose();for(const request of requests)request.resolve({ok:false,status:503})}
 });
+
+ test("#915 S0-43 compact clock distinguishes confirmed Season 0 from unavailable state",()=>{
+  const app=simulateApp("/dashboard");
+  const labels={en:"No active season",de:"Keine aktive Saison",es:"Sin temporada activa",fr:"Aucune saison active",it:"Nessuna stagione attiva"};
+  for(const [lang,label] of Object.entries(labels)){
+    app.document.documentElement.lang=lang;
+    for(const source of ["authoritative","dev"]){
+      app.window.faWorldState={get:()=>({source,current:{season:0,day:0}})};
+      app.changed();
+      assert.equal(app.clockShort.textContent,"S0");
+      assert.equal(app.clockFull.textContent,(source==="dev"?"Debug · ":"")+label);
+      assert.equal(app.clockLink.attributes["aria-label"],app.clockFull.textContent);
+    }
+    app.window.faWorldState={get:()=>({source:"authoritative",current:null,worldStatus:"unavailable"})};
+    app.changed();
+    assert.equal(app.clockShort.textContent,"—");
+    assert.equal(app.clockFull.textContent,"—");
+  }
+  app.document.documentElement.lang="en";
+  app.window.faWorldState={get:()=>({source:"authoritative",current:{season:1,day:1}})};
+  app.changed();
+  assert.equal(app.clockShort.textContent,"S1 · D1/56");
+  assert.equal(app.clockFull.textContent,"Season 1 · Day 1/56");
+ });
+
+ test("#915 S0-43 shared footer uses neutral development status",()=>{
+  const expected={"en":"Work in progress","de":"In Entwicklung","es":"En desarrollo","fr":"En développement","it":"In sviluppo"};
+  for(const markup of Object.values(pages))assert.ok(markup.includes('data-app-i18n="offline">Work in progress</span>'));
+  const app=simulateApp("/dashboard");
+  for(const [lang,copy] of Object.entries(expected)){
+    app.document.documentElement.lang=lang;app.changed();
+    assert.equal(app.translated.find(n=>n.dataset.appI18n==="offline").textContent,copy);
+  }
+ });
 
 test("Shell clock handoff uses the canonical FC document global and never hydrates world state",()=>{
  const role=read("assets/role-navigation.js");
