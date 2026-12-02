@@ -160,8 +160,8 @@
         if(!validPublicWorld(world))state.unavailable(ticket);else state.acceptWorld(world,ticket);
       }catch{state.unavailable(ticket)}finally{clearTimeout(timer)}
     };
-    window.addEventListener('fa:dev-progress-change',syncDebug);
-    window.addEventListener('fa:dev-world-day-change',syncDebug);
+    window.addEventListener('fc:dev-progress-change',syncDebug);
+    window.addEventListener('fc:dev-world-day-change',syncDebug);
     window.addEventListener('fa:source-change',refresh);
     window.addEventListener('fa:world-invalidated',refresh);
     // Tab visibility/focus alone does not invalidate the canonical world.

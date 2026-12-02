@@ -54,7 +54,7 @@ test('DEV clock snapshot uses the FC global without changing calendar fallback',
  dispatch('fc:world-clock-snapshot',null);
  assert.equal(window.fcDevWorldClockSnapshot,null);
  assert.equal(currentDay(true),12);
- dispatch('fa:dev-progress-change',{day:40});
+ dispatch('fc:dev-progress-change',{day:40});
  assert.equal(window.fcDevWorldClockSnapshot,null);
  assert.equal(events.length,3);
 });
@@ -70,6 +70,6 @@ test('DEV clock canonical event reaches Calendar and Fixtures without legacy dis
  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
  const clock=createDevWorldClock(storage,(name,detail)=>events.push({name,detail}));
  clock.publish();assert.equal(events[0].name,'fc:world-clock-snapshot');assert.equal(events[0].detail.current.day,1);
- events.length=0;assert.equal(clock.setDay(22),true);assert.equal(events[0].name,'fc:world-clock-snapshot');assert.equal(events[0].detail.current.day,22);assert.equal(events[1].name,'fa:dev-progress-change');
+ events.length=0;assert.equal(clock.setDay(22),true);assert.equal(events[0].name,'fc:world-clock-snapshot');assert.equal(events[0].detail.current.day,22);assert.equal(events[1].name,'fc:dev-progress-change');
  events.length=0;assert.equal(clock.setSeason(0),true);assert.equal(events[0].name,'fc:world-clock-snapshot');assert.equal(events[0].detail,null);
 });

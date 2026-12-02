@@ -18,8 +18,8 @@ export function createDevWorldClock(storage=sessionStorage,dispatch=()=>{}){
   const progress=s=>s.season===0?0:nationalProgress(s.day);
   const emit=(s,previous)=>{
     dispatch('fc:world-clock-snapshot',snapshot(s));
-    dispatch('fa:dev-progress-change',{season:s.season,worldDay:s.day,matchdays:progress(s)});
-    if(s.day!==previous.day)dispatch('fa:dev-world-day-change',{season:s.season,day:s.day});
+    dispatch('fc:dev-progress-change',{season:s.season,worldDay:s.day,matchdays:progress(s)});
+    if(s.day!==previous.day)dispatch('fc:dev-world-day-change',{season:s.season,day:s.day});
   };
   const commit=(next)=>{
     if(!valid(next.season,0,4)||!valid(next.day,1,56))return false;
@@ -41,5 +41,5 @@ export function createDevWorldClock(storage=sessionStorage,dispatch=()=>{}){
     return true;
   };
   const reset=()=>commit({season:0,day:1});
-  return Object.freeze({read,revision:()=>revision,commit,setSeason:n=>commit({...read(),season:n}),setDay:n=>read().season===0?false:commit({...read(),day:n}),reset,nationalProgress:()=>read().season===0?0:nationalProgress(read().day),snapshot:()=>snapshot(read()),publish:()=>{const s=read();dispatch('fc:world-clock-snapshot',snapshot(s));dispatch('fa:dev-progress-change',{season:s.season,worldDay:s.day,matchdays:progress(s)})}});
+  return Object.freeze({read,revision:()=>revision,commit,setSeason:n=>commit({...read(),season:n}),setDay:n=>read().season===0?false:commit({...read(),day:n}),reset,nationalProgress:()=>read().season===0?0:nationalProgress(read().day),snapshot:()=>snapshot(read()),publish:()=>{const s=read();dispatch('fc:world-clock-snapshot',snapshot(s));dispatch('fc:dev-progress-change',{season:s.season,worldDay:s.day,matchdays:progress(s)})}});
 }

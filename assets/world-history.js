@@ -321,7 +321,7 @@
   if(debugActive())pendingDebug();
   else {++request;loading=false;void load();}
  },{signal});
- for(const event of ['fa:dev-progress-change','fa:dev-world-day-change'])
+ for(const event of ['fc:dev-progress-change','fc:dev-world-day-change'])
   window.addEventListener(event,pendingDebug,{signal});
  window.addEventListener('fa:dev-world-history',event=>{
   if(!active()||!debugActive())return;

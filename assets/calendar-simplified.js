@@ -93,7 +93,7 @@
   window.faCalendarSyncWeek?.();
  }
 
- window.addEventListener('fa:dev-progress-change',updateSeason,{signal});
+ window.addEventListener('fc:dev-progress-change',updateSeason,{signal});
  window.addEventListener('fa:source-change',()=>{if(active()){dev=debugMode();updateSeason()}},{signal});
  window.addEventListener('popstate',()=>{if(active()){explicitSelection=new URL(location.href).searchParams.has('season');updateSeason()}},{signal});
  // A day is never a permanent route or selection.
@@ -145,7 +145,7 @@
   window.faCalendarSyncWeek=syncWeek;
   for(const a of [prev,next])a.addEventListener('click',()=>queueMicrotask(syncWeek));
   window.addEventListener('popstate',()=>queueMicrotask(()=>{syncWeek();syncCalendarLink()}),{signal});
-  window.addEventListener('fa:dev-progress-change',()=>queueMicrotask(syncWeek),{signal});
+  window.addEventListener('fc:dev-progress-change',()=>queueMicrotask(syncWeek),{signal});
   syncControls();
  }
  const dialog=document.createElement('dialog');
@@ -236,7 +236,7 @@
  function currentDay(){if(!dev){const world=window.faWorldCalendar?.getPublicWorld?.();return world&&world.seasonNumber===selectedSeason&&Number.isInteger(world.day)&&world.day>=1&&world.day<=56?world.day:0}const n=window.fcDevWorldClockSnapshot?.current?.day;if(dev&&Number.isInteger(n)&&n>=1&&n<=56)return n;try{const stored=sessionStorage.getItem('football-conductor:calendar-dev-world-day');const value=stored===null?NaN:Number(stored);return Number.isInteger(value)&&value>=1&&value<=56?value:1}catch{return 1}}
  function updateCurrentDay(){if(!active())return;const n=dev?(selectedSeason===readDebugSeason()?currentDay():0):currentDay();for(const cell of root.querySelectorAll('[data-calendar-day]')){const current=Number(cell.dataset.calendarDay)===n;if(current){cell.dataset.devCurrentDay='true';cell.setAttribute('aria-current','true')}else{delete cell.dataset.devCurrentDay;cell.removeAttribute('aria-current')}}document.querySelector('style[data-calendar-dev-highlight]')?.remove()}
  window.addEventListener('fc:public-calendar-change',()=>{updateSeason();updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
- window.addEventListener('fa:dev-world-day-change',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
+ window.addEventListener('fc:dev-world-day-change',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
  window.addEventListener('fc:world-clock-snapshot',()=>{updateCurrentDay();window.faCalendarSyncWeek?.()},{signal});
  updateCurrentDay();
  document.documentElement.dataset.calendarUiReady='true';

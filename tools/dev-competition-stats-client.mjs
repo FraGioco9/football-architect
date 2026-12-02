@@ -41,7 +41,7 @@ await new Promise(resolve=>{
  });
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-club-ready']});
 });
-for(const event of ['fa:source-change','fa:fictional-standings-change','fa:dev-world-day-change','fa:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
+for(const event of ['fa:source-change','fa:fictional-standings-change','fc:dev-world-day-change','fc:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
 window.addEventListener('storage',event=>{if(event.key?.startsWith('football-conductor:'))refresh();});
 await refresh();
 
@@ -81,7 +81,7 @@ function createStatsPreviewProvider(){
   return window.faCompetitionContextApi.replaceSeasonData({...data,statistics:{...data.statistics,...statistics}},context.revision);
   }finally{finishStats();}
  }
- const events=['fa:competition-context-change','fa:dev-progress-change','fa:fictional-standings-change','pageshow'];
+ const events=['fa:competition-context-change','fc:dev-progress-change','fa:fictional-standings-change','pageshow'];
  for(const event of events)window.addEventListener(event,refresh);
  return Object.freeze({refresh,destroy(){destroyed=true;epoch++;for(const event of events)window.removeEventListener(event,refresh)}});
 }

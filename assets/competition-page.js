@@ -1365,7 +1365,7 @@
     await loadScript('competition-rules.js');if(!pageActive())return;
     await loadScript('competition-rules-view.js');if(!pageActive())return;
     on(window,'fa:competition-context-change',refreshSeasonPresentation);
-    on(window,"fa:dev-progress-change",event=>{
+    on(window,"fc:dev-progress-change",event=>{
       if(activeDebugSeason!==null)setDebugSeason(event.detail?.season);
     });
     on(window,"fa:fictional-standings-change",event=>{

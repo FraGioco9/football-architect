@@ -187,7 +187,7 @@ export function mountClubFixtures({host,manifest}){
   })();
  }
  const unsubscribe=state?.subscribe(refresh);
- for(const name of ['fa:source-change','fa:dev-world-day-change','fa:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();},{signal:lifetimeSignal});
+ for(const name of ['fa:source-change','fc:dev-world-day-change','fc:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();},{signal:lifetimeSignal});
  window.addEventListener('fc:club-fixtures-preview',()=>{lastKey=null;refresh();},{signal:lifetimeSignal});
  window.addEventListener('pagehide',()=>{abort?.abort();epoch++;cache.clear();hideTip();lastKey=null;},{signal:lifetimeSignal});
  window.addEventListener('pageshow',()=>refresh(),{signal:lifetimeSignal});

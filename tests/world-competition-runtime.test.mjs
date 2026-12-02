@@ -714,7 +714,7 @@ test('CONTEXT: a changed season invalidates pending provider revisions and clear
  assert.ok(seen.length>=2);assert.ok(seen.every(Object.isFrozen));
  const revision=r.window.faCompetitionContext.revision;
  r.document.documentElement.dataset.faDevCurrentSeason='0';
- r.window.emit('fa:dev-progress-change',{detail:{season:0}});
+ r.window.emit('fc:dev-progress-change',{detail:{season:0}});
  assert.equal(r.window.faCompetitionContext.selectedSeason,1);
  assert.equal(r.window.faCompetitionContext.seasonData,null);
  assert.ok(r.window.faCompetitionContext.revision>revision);

@@ -178,7 +178,7 @@ test('#581 Debug: History switches sources, retains filters, and excludes DEV wi
  assert.doesNotMatch(publicRuntime,/debugIntro|world-history-intro/,'subtitle is absent in public and Debug modes');
  assert.match(publicRuntime,/fetch\('\/api\/world\/history'/);
  assert.match(devClient,/historyPath\|\|/);
- assert.match(devClient,/fa:dev-progress-change/);
+ assert.match(devClient,/fc:dev-progress-change/);
  assert.match(devClient,/fa:dev-world-history-retry/);
  assert.match(artifact,/path==="history\/index\.html"/);
  assert.match(server,/file==="history\/index\.html"/);

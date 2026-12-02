@@ -76,7 +76,7 @@ async function refreshProgress(){
   try{sessionStorage.removeItem(FLAG)}catch{return false}
   clearHistoryPreview();syncDebugControls();devWorldClock.publish();
   window.dispatchEvent(new CustomEvent("fa:fictional-standings-change",{detail:{enabled:false}}));
-  window.dispatchEvent(new CustomEvent("fa:dev-progress-change",{detail:{season:0,matchdays:0}}));
+  window.dispatchEvent(new CustomEvent("fc:dev-progress-change",{detail:{season:0,matchdays:0}}));
   return true;
  }
  if(clubPath){try{sessionStorage.setItem(FLAG,'on')}catch{return false}}
@@ -86,7 +86,7 @@ async function refreshProgress(){
   await syncHistoryPreview();
  }
  syncDebugControls();
- window.dispatchEvent(new CustomEvent("fa:dev-progress-change",{detail:{season:debugSeason,matchdays}}));
+ window.dispatchEvent(new CustomEvent("fc:dev-progress-change",{detail:{season:debugSeason,matchdays}}));
  return true;
  }finally{finishStandings();}
 }
@@ -104,7 +104,7 @@ async function setDebugProgress(key,value){
  window.faCompetitionRoute?.setSeasonLimit?.(debugSeason);
  if(previousView)window.faCompetitionRoute?.set?.({season:previousView},{replace:true});
  syncDebugControls();
- window.dispatchEvent(new CustomEvent("fa:dev-progress-change",{detail:previous}));
+ window.dispatchEvent(new CustomEvent("fc:dev-progress-change",{detail:previous}));
  return false;
 }
 async function setSeason(value){
@@ -122,7 +122,7 @@ async function resetPreview(){
  if(!devWorldClock.reset())return false;
  progressRevision++;debugSeason=0;matchdays=0;
  const ok=await refreshProgress();
- window.dispatchEvent(new CustomEvent("fa:dev-world-day-change",{detail:{day:1,season:0}}));
+ window.dispatchEvent(new CustomEvent("fc:dev-world-day-change",{detail:{day:1,season:0}}));
  return ok;
 }
 const DETAIL = /^\/competitions\/((?:it|eng|es|de|fr|pt|nl|br)-[12])(?:\/(?:overview|standings|postseason|fixtures|stats|history|rules|awards|teams|index\.html)?)?$/;
@@ -465,7 +465,7 @@ if(historyPath){
    if(token===historyToken&&debugEnabled())publishHistory({source:'dev',error:true});
   }
  }
- for(const event of ['fa:source-change','fa:dev-progress-change','fa:dev-world-day-change','fa:dev-world-history-retry','pageshow'])
+ for(const event of ['fa:source-change','fc:dev-progress-change','fc:dev-world-day-change','fa:dev-world-history-retry','pageshow'])
   window.addEventListener(event,refreshWorldHistory);
  window.addEventListener('storage',event=>{
   if(event.key?.startsWith('football-conductor:'))void refreshWorldHistory();
