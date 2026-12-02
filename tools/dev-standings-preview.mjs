@@ -446,7 +446,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         let html=body.toString('utf8');
         if(chosen!==null)html=html.replace(/id="app-competition-season-value">\d+<\/span>/,
           'id="app-competition-season-value">'+chosen+'</span>');
-        const head='<style>html:not([data-fa-competition-season-verified="true"]) #app-competition-season-value{visibility:hidden}</style>'+
+        const head='<style>html:not([data-fc-competition-season-verified="true"]) #app-competition-season-value{visibility:hidden}</style>'+
           (chosen!==null?'<script>window.fcCompetitionInitialSeason='+(current===null?'null':current)+
            ';document.documentElement.dataset.fcCompetitionSeasonVerified="true";</script>':'');
         html=html.replace('</head>',head+'\n</head>');

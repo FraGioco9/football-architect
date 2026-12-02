@@ -340,7 +340,9 @@ test("PUBLIC-FIRST-PAINT: server embeds verified Season 2 before the body paints
    assert.equal(response.status,200);
    assert.ok(response.body.includes('id="app-competition-season-value">'+want+'</span>'),path);
    assert.match(response.body,/window\.fcCompetitionInitialSeason=2/);
-   assert.match(response.body,/data-fa-competition-season-verified="true"/);
+   assert.match(response.body,/data-fc-competition-season-verified="true"/);
+   assert.match(response.body,/document\.documentElement\.dataset\.fcCompetitionSeasonVerified="true"/);
+   assert.doesNotMatch(response.body,/data-fa-competition-season-verified|dataset\.faCompetitionSeasonVerified/);
   }
   assert.equal(reads,4,'Each direct HTML gets an independent up-to-date public read');
  },{subdomains:true,readInitialWorld:async()=>{reads++;return world}});
@@ -349,7 +351,7 @@ test("PUBLIC-FIRST-PAINT: unavailable world hides provisional 1 instead of displ
  await withServer(async get=>{
   const result=await get('/competitions/it-1/standings',{host:'app.localhost:2000'});
   assert.equal(result.status,200);
-  assert.match(result.body,/html:not\(\[data-fa-competition-season-verified="true"\]\) #app-competition-season-value\{visibility:hidden\}/);
+  assert.match(result.body,/html:not\(\[data-fc-competition-season-verified="true"\]\) #app-competition-season-value\{visibility:hidden\}/);
   assert.doesNotMatch(result.body,/window\.fcCompetitionInitialSeason=2/);
  },{subdomains:true,readInitialWorld:async()=>null});
 });
