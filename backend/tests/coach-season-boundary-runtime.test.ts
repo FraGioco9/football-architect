@@ -43,7 +43,8 @@ it('requires final Coach receipts, preserves fixed wages, resumes four-term boun
   await q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?, 'synthetic',1,?,'active',?,?)",id,id+'@example.invalid',opened,opened,opened).run();
  };
  await account('boundary-alternate');
- const terms=[];
+ type BoundaryTerm={id:string;clubKey:string;coachId:string;presidentId:string;salary:number;autoRenew:number;lastAccess:number;pending:string|null};
+ const terms:BoundaryTerm[]=[];
  for(let index=0;index<clubs.length;index++){
   const clubKey=clubs[index],coachId='boundary-coach-'+index,presidentId='boundary-president-'+index;
   const id=crypto.randomUUID(),invitation=crypto.randomUUID(),salary=index===4?60000:2;
@@ -77,7 +78,7 @@ it('requires final Coach receipts, preserves fixed wages, resumes four-term boun
   q('INSERT INTO seasons(season_number,generation,participants_hash,rules_hash,snapshot_json,created_at) VALUES(1,?,?,?,?,?)',generation,approved.participantsHash,approved.rulesHash,JSON.stringify(approved),signed),
   q("UPDATE world_state SET season_number=1,day=28,phase='active',revision=1 WHERE id=1")
  ]);
- const settle=async(term:typeof terms[number],day:28|56,at:number)=>{
+ const settle=async(term:BoundaryTerm,day:28|56,at:number)=>{
   const identity=coachPaydayIdentity(term.id,generation,{season:1,day});
   const seal=createCoachPaydaySeal({version:1,lastAccessAt:term.lastAccess,cutoffAt:at,annualSalaryBase:term.salary,day});
   const payload=JSON.stringify(seal);
