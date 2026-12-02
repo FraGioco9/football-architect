@@ -1,11 +1,11 @@
 (()=>{'use strict';
 const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const translations={
-en:['Create an account','Email','Password','Register','Sign in','Processing…','If registration is available, check your email for a verification link.','Account registration is not available yet.','Please retry later.'],
-it:['Crea un account','Email','Password','Registrati','Accedi','Operazione in corso…','Se la registrazione è disponibile, controlla la tua email per il link di verifica.','La registrazione non è ancora disponibile.','Riprova più tardi.'],
-de:['Konto erstellen','E-Mail','Passwort','Registrieren','Anmelden','Wird verarbeitet…','Wenn die Registrierung verfügbar ist, prüfe deine E-Mails auf den Bestätigungslink.','Die Registrierung ist noch nicht verfügbar.','Bitte später erneut versuchen.'],
-es:['Crear una cuenta','Correo electrónico','Contraseña','Registrarse','Acceder','Procesando…','Si el registro está disponible, revisa tu correo para verificar la cuenta.','El registro todavía no está disponible.','Inténtalo más tarde.'],
-fr:['Créer un compte','E-mail','Mot de passe','S’inscrire','Se connecter','Traitement…','Si l’inscription est disponible, consultez votre e-mail pour le lien de vérification.','L’inscription n’est pas encore disponible.','Veuillez réessayer plus tard.']};
+en:['Create an account','Email','Password','Register','Sign in','Processing…','If registration is available, check your email for a verification link.','Account registration is currently unavailable. Please try again later.','Please retry later.'],
+it:['Crea un account','Email','Password','Registrati','Accedi','Operazione in corso…','Se la registrazione è disponibile, controlla la tua email per il link di verifica.','La registrazione non è al momento disponibile. Riprova più tardi.','Riprova più tardi.'],
+de:['Konto erstellen','E-Mail','Passwort','Registrieren','Anmelden','Wird verarbeitet…','Wenn die Registrierung verfügbar ist, prüfe deine E-Mails auf den Bestätigungslink.','Die Registrierung ist derzeit nicht verfügbar. Bitte später erneut versuchen.','Bitte später erneut versuchen.'],
+es:['Crear una cuenta','Correo electrónico','Contraseña','Registrarse','Acceder','Procesando…','Si el registro está disponible, revisa tu correo para verificar la cuenta.','El registro no está disponible en este momento. Inténtalo más tarde.','Inténtalo más tarde.'],
+fr:['Créer un compte','E-mail','Mot de passe','S’inscrire','Se connecter','Traitement…','Si l’inscription est disponible, consultez votre e-mail pour le lien de vérification.','L’inscription est actuellement indisponible. Veuillez réessayer plus tard.','Veuillez réessayer plus tard.']};
 
 const fields={
  en:['Username','3–24 letters, numbers or underscores. Your username is unique.','Nationality (optional)','City (optional)','Not specified','This username is already in use. Choose another.','Check your username, country and city.'],
