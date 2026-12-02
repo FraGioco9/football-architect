@@ -172,7 +172,7 @@ test('account engine matrix is independent of Worker contracts and preserves bot
  assert.match(matrix,/matrix\.suite == 'admin' && !needs\.scope\.outputs\.reuse/);
  assert.match(matrix,/diagnostics-account-\$\{\{ matrix\.engine \}\}-\$\{\{ matrix\.suite \}\}/);
  for(const suite of ['player-safe-return','account-pages','account-feedback','account-usability','control-focus','profile-navigation','account-interaction','account-layout','competition-season-zero-club-links'])assert.ok(matrix.includes('tests/'+suite+'-browser.mjs'),suite);
- assert.match(matrix,/tests\/admin-settings-browser\.mjs/);assert.match(matrix,/FA_AUTH_BROWSER: \$\{\{ matrix.engine \}\}/);
+ assert.match(matrix,/tests\/admin-settings-browser\.mjs/);assert.match(matrix,/FC_AUTH_BROWSER: \$\{\{ matrix.engine \}\}/);
 });
 // TEST-SUITE-02 (#738): the real five-action Chrome journey is not optional on
 // ordinary Match Engine PRs. This contract protects the workflow, not just the

@@ -25,7 +25,7 @@ const testHash=files=>hash(files.map(f=>readFileSync(f,'utf8')).join('\n'));
 function execute(args,{reportDir}={}){
  return new Promise((resolve,reject)=>{
   const start=performance.now();let text='',stderr='',detectionMs=null,diagnosisMs=null;
-  const env={...process.env,...(reportDir?{FA_CI_REPORT_DIR:reportDir}:{})};
+  const env={...process.env,...(reportDir?{FC_CI_REPORT_DIR:reportDir}:{})};
   // Each sample is an independent Node runner, including when the benchmark is itself tested.
   delete env.NODE_TEST_CONTEXT;
   const child=spawn(process.execPath,args,{env,stdio:['ignore','pipe','pipe']});

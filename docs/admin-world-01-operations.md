@@ -319,7 +319,7 @@ Final execution order after alignment (not executed in this checkpoint):
 1. Node22 backend contracts, local SQLite migrations and backend typecheck.
 2. Actual local Worker/D1 suite, then operator/bundle/restart suite with pinned backend dependencies.
 3. Site FULL via `node tools/ci-opt-01-node-runner.mjs`; generator parity via the existing check; publication/security regressions remain included.
-4. `FA_ADMIN_PLAYWRIGHT=<pinned Playwright module> node --experimental-strip-types tests/admin-settings-browser.mjs` for actual two-season browser flow. Run existing full Browser matrix for WebKit/mobile and all affected routes.
+4. `FC_ADMIN_PLAYWRIGHT=<pinned Playwright module> node --experimental-strip-types tests/admin-settings-browser.mjs` for actual two-season browser flow. Run existing full Browser matrix for WebKit/mobile and all affected routes.
 5. Attach exact proposed SHA evidence and actual limitations to #315/#326 before accepting any of the three remaining checklist nodes. No historic PASS record certifies the new source.
 
 Independent source review found two P2 gaps: premature stale-reset assertion and legacy History alias dropping season. Both have source fixes and authored assertions; runtime verification remains deferred by explicit owner instruction. No runtime tests/browser/CI dispatch or rerun, merge/deploy/provisioning/remote D1 in this checkpoint.

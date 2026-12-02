@@ -53,7 +53,7 @@ node --test tests/dev-env-01-smoke.test.mjs tests/app-subdomain-preview.test.mjs
 node tools/generate-app-pages.mjs --check
 ```
 
-Optional after Playwright is installed and the canonical server is running: `node tests/dev-env-01-browser.mjs` (set `FA_BROWSER_ENGINE=webkit` for WebKit). The existing Site/Browser/Admin/exact-head workflow checks remain the authoritative CI evidence; do not infer browser PASS from HTTP tests alone.
+Optional after Playwright is installed and the canonical server is running: `node tests/dev-env-01-browser.mjs` (set `FC_BROWSER_ENGINE=webkit` for WebKit). The existing Site/Browser/Admin/exact-head workflow checks remain the authoritative CI evidence; do not infer browser PASS from HTTP tests alone.
 
 ## Troubleshooting and safety
 
