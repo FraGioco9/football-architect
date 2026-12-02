@@ -62,6 +62,18 @@ function selectAwardState(context,visible){
   recipients
  };
 }
+// S0-12: the official inaugural preseason is not an awards ceremony.
+// Preserve actual recipients and reserve the existing chip geometry.
+function inauguralPreseason(context){
+ const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
+ if(window.fcDebugEnabled===true||context?.selectedSeason!==1||
+    snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||
+    !(world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing')||
+    read?.id!==context.definition.id||read.season!==1)return false;
+ return read.state==='empty'&&data==null||
+  ['partial','available'].includes(read.state)&&data?.season===1&&data.provenance?.kind==='authoritative'&&
+  window.faWorldClockAdapter?.sameWorld(data.world,world)===true;
+}
 function render(context){
  if(disposed||panel.isConnected===false)return;
  if(!context?.definition){panel.dataset.faContentState='unknown';panel.replaceChildren();lastPresentation=null;return;}
@@ -75,7 +87,8 @@ function render(context){
  panel.dataset.faContentState=awardState.state;
  panel.dataset.faContentSeason=String(context.selectedSeason);
  panel.dataset.faContentRevision=String(context.revision??'');
- const presentation=JSON.stringify([ids,awardState.recipients.map(list=>list??null)]);
+ const preseason=inauguralPreseason(context);
+ const presentation=JSON.stringify([ids,awardState.recipients.map(list=>list??null),preseason]);
  const current=panel.querySelector?.(":scope > .fa-awards");
  if(current&&presentation===lastPresentation){
   // A first-paint shell may coexist with already-hydrated cards on route changes.
@@ -99,9 +112,14 @@ function render(context){
   const supplied=awardState.recipients[index];
   const recipients=Array.isArray(supplied)&&supplied.length&&supplied.every(item=>item&&typeof item.name==="string"&&item.name.trim())?supplied:null;
   const chip=recipients?el("span","fa-awards-chip",recipients.map(item=>item.name).join(" · ")):el("span","fa-awards-chip","PENDING","awardsPending");
+  if(preseason&&!recipients){
+   chip.dataset.awardPreseasonPlaceholder='true';
+   chip.setAttribute('aria-hidden','true');
+  }
   card.dataset.awardStatus=recipients?"available":"pending";
   card.append(medallion,title,chip);
-  if(id==="xi"){
+  // S0-13: an empty formation conveys no sporting information before kickoff.
+  if(id==="xi"&&(!preseason||recipients)){
    const pitch=el("div","fa-awards-pitch");pitch.setAttribute("aria-label","Team of the Season formation placeholder: no players have been selected");pitch.setAttribute("role","img");pitch.dataset.appAria="awardsPitchAria";
    for(const count of [1,4,3,3]){const line=el("div","fa-awards-pitch-line");for(let i=0;i<count;i++){const spot=el("span","fa-awards-pitch-player");spot.setAttribute("aria-hidden","true");line.append(spot)}pitch.append(line);}
    card.insertBefore(pitch,chip);
@@ -119,7 +137,18 @@ function render(context){
 }
 const listener=event=>render(event.detail);
 window.addEventListener("fa:competition-context-change",listener);
-const dispose=()=>{if(disposed)return;disposed=true;window.removeEventListener?.("fa:competition-context-change",listener);mounted.delete(panel);};
+const refresh=()=>render(window.faCompetitionContext);
+window.addEventListener('fc:competition-season-read-state',refresh);
+window.addEventListener('fa:source-change',refresh);
+const unsubscribeWorld=window.faWorldState?.subscribe?.(refresh);
+const dispose=()=>{
+ if(disposed)return;disposed=true;
+ window.removeEventListener?.("fa:competition-context-change",listener);
+ window.removeEventListener?.('fc:competition-season-read-state',refresh);
+ window.removeEventListener?.('fa:source-change',refresh);
+ if(typeof unsubscribeWorld==='function')unsubscribeWorld();
+ mounted.delete(panel);
+};
 mounted.set(panel,dispose);render(window.faCompetitionContext);return dispose;
 }
 window.fcMountCompetitionAwards=mountAwards;
