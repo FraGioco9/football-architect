@@ -17,7 +17,7 @@ const DEV_GROUP = [
 const SIDEBAR_START = '<aside class="fc-shell-sidebar"';
 const SIDEBAR_END = '</aside>';
 const BOOTSTRAP_TAG = /<script data-nav01-bootstrap>[\s\S]*?<\/script>/;
-const LAB_BOOTSTRAP = '<script src="/__fa_match_engine__/sidebar-first-paint.js"></script>';
+const LAB_BOOTSTRAP = '<script src="/__fc_match_engine__/sidebar-first-paint.js"></script>';
 // Main prioritizes the History destination before Players. Insert the DEV
 // selection before that canonical branch, preserving the rest byte-for-byte.
 const BOOTSTRAP_SELECTED = "const selected=path==='/transfers'?";

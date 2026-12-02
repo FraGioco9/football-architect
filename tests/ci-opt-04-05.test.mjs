@@ -279,6 +279,12 @@ test('Match Engine exceptions permit only appended test files and static LAB rou
   next.replace('match-engine/src','backend/src'),next.replace("'/existing': 'existing'","'/existing': 'other'")])
   assert.equal(staticRoutes(old,invalid,exists),false);
  assert.equal(staticRoutes(old,next,()=>false),false);
+ const canonicalRoute=route.replace('__fa_match_engine__','__fc_match_engine__');
+ const canonical=old.replace("  '/existing'",canonicalRoute+"  '/existing'");
+ assert.ok(staticRoutes(old,canonical,exists),'canonical route additions remain eligible only under existing constraints');
+ assert.equal(staticRoutes(next,canonical,exists),false,'namespace cutover must not reuse isolated evidence');
+ assert.equal(staticRoutes(next,next.replace(route,route+canonicalRoute),exists),false,'mixed route families fail closed');
+ assert.equal(staticRoutes(canonical,canonical.replace(canonicalRoute,canonicalRoute+route),exists),false,'legacy route may not be added to canonical map');
 });
 
 test('inherited Admin evidence requires exact PR, base, head and executed proof on the candidate',async()=>{
