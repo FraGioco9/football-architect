@@ -891,21 +891,12 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
  text-decoration-line:underline;text-decoration-thickness:1px;text-underline-offset:3px;
 }
 
-/* #823: mirror Info's identity tracks, Age track and responsive minimum.
- * The three contract-only tracks share the same total base width as Height,
- * Foot and Market value; the same extra-width formula preserves Age exactly. */
-.app-players-table.club-roster-table[data-players-table-mode="contracts"]{
- --app-players-age-width:78px;--club-contract-expiry-width:104px;--club-contract-salary-width:132px;--club-contract-agent-width:146px;
- --club-contract-min-width:calc(var(--app-players-flag-width) + var(--app-players-name-width) + var(--app-players-positions-width) + var(--app-players-age-width) + var(--club-contract-expiry-width) + var(--club-contract-salary-width) + var(--club-contract-agent-width));
- --club-contract-extra:calc((100% - var(--club-contract-min-width)) / 4);
- min-width:var(--club-contract-min-width)
-}
-@media(max-width:720px){.app-players-table.club-roster-table[data-players-table-mode="contracts"]{--app-players-age-width:62px;--club-contract-expiry-width:90px;--club-contract-salary-width:108px;--club-contract-agent-width:124px}}
-@media(max-width:420px){.app-players-table.club-roster-table[data-players-table-mode="contracts"]{--app-players-age-width:60px;--club-contract-expiry-width:86px;--club-contract-salary-width:104px;--club-contract-agent-width:124px}}
-.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(4){width:calc(var(--app-players-age-width) + var(--club-contract-extra))}
-.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(5){width:calc(var(--club-contract-expiry-width) + var(--club-contract-extra))}
-.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(6){width:calc(var(--club-contract-salary-width) + var(--club-contract-extra))}
-.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(7){width:calc(var(--club-contract-agent-width) + var(--club-contract-extra))}
+/* #931 Roster Contracts uses the same fixed common tracks. */
+.app-players-table.club-roster-table[data-players-table-mode="contracts"]{--club-contract-min-width:calc(var(--app-players-flag-width) + var(--app-players-name-width) + var(--app-players-positions-width) + var(--app-players-age-width) + var(--app-players-expires-width) + var(--app-players-salary-width) + var(--app-players-agent-width));width:var(--club-contract-min-width);min-width:var(--club-contract-min-width);max-width:var(--club-contract-min-width)}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(4){width:var(--app-players-age-width)}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(5){width:var(--app-players-expires-width)}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(6){width:var(--app-players-salary-width)}
+.app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(7){width:var(--app-players-agent-width)}
 .app-players-table.club-roster-table[data-players-table-mode="contracts"] :is(th,td):nth-child(n+4){text-align:center;white-space:nowrap}
 .app-players-table.club-roster-table[data-players-table-mode="contracts"] th:nth-child(n+4) .app-players-sort-button{justify-content:center}
 .app-players-table.club-roster-table[data-players-table-mode="contracts"] :is(td:nth-child(6),.club-roster-agent-cell){overflow:hidden;text-overflow:ellipsis}
