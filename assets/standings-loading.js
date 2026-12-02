@@ -36,8 +36,8 @@
       if(!panel?.querySelector||!page.querySelector)return;
       let current=panel.querySelector('[data-competition-skeleton-root]');
       if(!loading||view!=='history'&&confirmedEmpty(panel,root.faCompetitionContext,root.faCompetitionRoute?.get?.())){current?.remove();return;}
-      const preview=root.faDebugEnabled===true&&root.document.documentElement.dataset.faDevSeasons!==undefined;
-      const season=Number((preview?root.document.documentElement.dataset.faDevCurrentSeason:undefined)??(preview?root.faFixturesInitialProgress?.currentSeason:undefined)??1);
+      const preview=root.fcDebugEnabled===true&&root.document.documentElement.dataset.fcDevSeasons!==undefined;
+      const season=Number((preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??(preview?root.faFixturesInitialProgress?.currentSeason:undefined)??1);
       if(view==='history'&&preview&&season===0){
         current?.remove();
         panel.querySelector('[data-history-empty]')?.removeAttribute('hidden');
@@ -67,7 +67,7 @@
             });
           }
         }
-        const progress=preview?(root.faFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.faDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
+        const progress=preview?(root.faFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
         const day=preview?(root.fcDevWorldClockSnapshot?.current?.day??progress.day):undefined,last=Number(current.dataset.skeletonLastLeagueDay),rounds=Number(current.dataset.skeletonLeagueRounds);
         const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
         const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));

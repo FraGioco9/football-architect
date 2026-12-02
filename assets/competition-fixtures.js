@@ -18,7 +18,7 @@
   const international=definition.category==='international';
   let clubs=new Map((division?.clubs||[]).map(club=>[international?rules.clubKey(club):club.clubId,club]));
   const navigation=window.faCompetitionRoute;
-  const devSeasons=(document.documentElement.dataset.faDevSeasons||"").split(",").filter(value=>/^[1-9]\d*$/.test(value));
+  const devSeasons=(document.documentElement.dataset.fcDevSeasons||"").split(",").filter(value=>/^[1-9]\d*$/.test(value));
   const availableSeasons=new Set(["1",...devSeasons]);
   const picker=byId("app-fixtures-picker");
   const number=byId("app-fixtures-round-number");

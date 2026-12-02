@@ -30,7 +30,7 @@
   archive.innerHTML=skeletonMarkup;
   if(debugActive())for(const row of [...archive.querySelectorAll('.fa-world-history-skeleton-row')].slice(16))row.remove();
  };
- const debugActive=()=>window.faDevPreviewMode===true&&window.faDebugEnabled===true;
+ const debugActive=()=>window.fcDevPreviewMode===true&&window.fcDebugEnabled===true;
  const text=(node,value)=>{node.textContent=value;return node};
  const make=(tag,cls,content)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(content!==undefined)el.textContent=content;return el};
  // Official competition names are the same published identities used in Matches.

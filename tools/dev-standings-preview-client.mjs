@@ -5,7 +5,7 @@ import { createDebugWidget, registerDebugControls } from "./debug-widget.mjs";
 import { DEBUG_CONTROL_LIMITS } from "./dev-debug-config.mjs";
 import { createDevWorldClock, nationalProgress, DAY_KEY } from "./dev-world-clock.mjs";
 
-const debugEnabled=()=>window.faDebugEnabled===true;
+const debugEnabled=()=>window.fcDebugEnabled===true;
 const FLAG = "football-conductor:standings-dev-preview";
 const SEASON_KEY = "football-conductor:standings-dev-season";
 const ROUNDS_KEY = "football-conductor:standings-dev-matchdays";
@@ -30,7 +30,7 @@ let progressRevision=0;
 const renderKey=()=>[selectedSeason(),debugSeason,matchdays].join(":");
 let routeSeasonOverride=null;
 function availablePreviewSeasons(){
- const seasons=(document.documentElement.dataset.faDevSeasons||"1").split(",")
+ const seasons=(document.documentElement.dataset.fcDevSeasons||"1").split(",")
   .map(Number).filter(season=>Number.isInteger(season)&&season>=1&&season<=4);
  return seasons.length?seasons:[1];
 }
@@ -56,7 +56,7 @@ function syncCompetitionLinks(){
  }
 }
 function syncDebugControls(){
- document.documentElement.dataset.faDevCurrentSeason=String(debugSeason);
+ document.documentElement.dataset.fcDevCurrentSeason=String(debugSeason);
  document.documentElement.dataset.faHistoryStatic=String(debugSeason===0&&debugEnabled());
  widgetRoot?.syncVisibility?.();
  syncCompetitionLinks();
@@ -484,7 +484,7 @@ if(validPath||indexPath||clubPath||sharedPath){
    type:'switch',id:'debug-enabled',label:'Debug',scope:'general',checked:debugEnabled,onChange:async enabled=>{
     if(!enabled&&validPath&&isPreviewEnabled()&&!await setPreviewEnabled(false))return false;
     try{sessionStorage.setItem('football-conductor:debug-enabled',enabled?'on':'off')}catch{return false}
-    progressRevision++;window.faDebugEnabled=enabled;
+    progressRevision++;window.fcDebugEnabled=enabled;
     syncCompetitionLinks();
     const state=window.faWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});

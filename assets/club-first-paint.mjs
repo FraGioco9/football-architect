@@ -249,7 +249,7 @@ export function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statK
  let initial=valid?Number(requested):null;
  // Render an explicit URL season before canonical world hydration. Protected
  // DEV also reads its already-established season from the Standings session.
- if(window.faDevPreviewMode===true&&window.faDebugEnabled!==false){
+ if(window.fcDevPreviewMode===true&&window.fcDebugEnabled!==false){
   try{
    const raw=sessionStorage.getItem('football-conductor:standings-dev-season');
    const candidate=raw===null||raw.trim()===''?1:Number(raw);

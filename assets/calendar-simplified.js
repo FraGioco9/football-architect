@@ -22,7 +22,7 @@
  };
  const calendarTexts=()=>locales[document.documentElement.lang]||locales.en;
  const seasonKey='football-conductor:standings-dev-season';
- const debugMode=()=>window.faDebugEnabled===true&&(window.faDevPreviewMode===true||window.fcDevCalendarClockSnapshot?.source?.kind==='dev');
+ const debugMode=()=>window.fcDebugEnabled===true&&(window.fcDevPreviewMode===true||window.fcDevCalendarClockSnapshot?.source?.kind==='dev');
  let dev=debugMode();
  const publicSeasonLimit=()=>Math.max(1,window.faWorldCalendar?.getPublicWorld?.()?.seasonNumber||1);
  const selector=section.querySelector(':scope > .calendar-season-picker')||document.createElement('div');

@@ -1000,7 +1000,7 @@
           const game=result?.legs?.[metric==='second'?1:0];
           if(game&&club)score.textContent=String(game.homeId===rules.clubKey(club)?game.homeGoals:game.awayGoals);
         }
-      }catch(error){if(window.faDevPreviewMode===true)console.warn('Standings snapshot presentation rejected',error);resetBracket();empty();}
+      }catch(error){if(window.fcDevPreviewMode===true)console.warn('Standings snapshot presentation rejected',error);resetBracket();empty();}
       window.faAppRenderLanguage?.();
     }
     const setSubview=next=>{
@@ -1272,13 +1272,13 @@
   }
   function setDebugSeason(season){
     if(!pageActive())return false;
-    // The DEV widget publishes faDevCurrentSeason even when optional
-    // faDevSeasons metadata is absent. Reject public callers, but permit a
+    // The DEV widget publishes fcDevCurrentSeason even when optional
+    // fcDevSeasons metadata is absent. Reject public callers, but permit a
     // genuine enabled DEV source to transition to Season 0 and remove all
     // previously mounted entrant identities instead of retaining Season 1.
-    if(season!==null&&window.faDevPreviewMode!==true&&
-      document.documentElement.dataset.faDevSeasons===undefined&&
-      !(window.faDebugEnabled===true&&document.documentElement.dataset.faDevCurrentSeason!==undefined))return false;
+    if(season!==null&&window.fcDevPreviewMode!==true&&
+      document.documentElement.dataset.fcDevSeasons===undefined&&
+      !(window.fcDebugEnabled===true&&document.documentElement.dataset.fcDevCurrentSeason!==undefined))return false;
     if(season!==null&&(!Number.isInteger(season)||season<0||season>4))return false;
     if(activeDebugSeason!==season){
       activeDebugSeason=season;
@@ -1349,8 +1349,8 @@
     if(division)required.push("app-competition-flag","app-competition-country","app-competition-tier","app-competition-level");
     if(required.some(id=>!document.getElementById(id)))throw Error("Incomplete generated page");
     const dataset=document.documentElement?.dataset||{};
-    activeDebugSeason=window.faDebugEnabled!==true||dataset.faDevCurrentSeason===undefined?null:Number(dataset.faDevCurrentSeason);
-    const devSeasons=(dataset.faDevSeasons||"").split(",").map(Number).filter(n=>n>=1&&n<=4);
+    activeDebugSeason=window.fcDebugEnabled!==true||dataset.fcDevCurrentSeason===undefined?null:Number(dataset.fcDevCurrentSeason);
+    const devSeasons=(dataset.fcDevSeasons||"").split(",").map(Number).filter(n=>n>=1&&n<=4);
     const seasons=activeDebugSeason===null?[1]:devSeasons.length?devSeasons.filter(n=>n<=activeDebugSeason):[1];
     if(!seasons.includes(1))seasons.push(1);
     const initial=!warm&&activeDebugSeason===null&&Number.isInteger(window.faCompetitionInitialSeason)
@@ -1585,8 +1585,8 @@
           // DEV and public world generations must never share cached sporting
           // participants, historical rules, results, or match outcomes.
           seasonReadCache.clear();
-          if(window.faDevPreviewMode!==true&&document.documentElement.dataset.faDevSeasons===undefined)return;
-          selection='';setDebugSeason(window.faDebugEnabled!==true?null:Number(document.documentElement.dataset.faDevCurrentSeason||0));select();
+          if(window.fcDevPreviewMode!==true&&document.documentElement.dataset.fcDevSeasons===undefined)return;
+          selection='';setDebugSeason(window.fcDebugEnabled!==true?null:Number(document.documentElement.dataset.fcDevCurrentSeason||0));select();
         });
         const unsubscribeWorld=window.faWorldState?.subscribe?.(revalidateWorld);
         if(typeof unsubscribeWorld==="function")cleanup(unsubscribeWorld);
@@ -1623,7 +1623,7 @@
   }
   const disposeLoading=window.faMountStandingsLoading?.();if(typeof disposeLoading==='function')cleanup(disposeLoading);
   handle.ready=start().catch(()=>{if(pageActive()){fail();publishSeasonReadState('unavailable');}}).finally(()=>{if(pageActive())window.faStandingsLoading?.set('bootstrap',false);});
-  if(!warm)void handle.ready.then(()=>{if(pageActive()&&window.faCompetitionRoute&&window.faDebugEnabled!==true)void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});});
+  if(!warm)void handle.ready.then(()=>{if(pageActive()&&window.faCompetitionRoute&&window.fcDebugEnabled!==true)void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});});
   return handle;
   }
   // One route owns its listeners, observers and disposal stack. Abort/detach

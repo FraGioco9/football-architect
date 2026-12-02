@@ -105,9 +105,9 @@ export function viewSkeletonFirstPaint(view){
     if(next===null)return;event.preventDefault();select(next,true);
    });
   }
-  if(view==='history'&&window.faDebugEnabled!==false&&
-    document.documentElement.dataset.faDevSeasons!==undefined&&
-    document.documentElement.dataset.faDevCurrentSeason==='0'){
+  if(view==='history'&&window.fcDebugEnabled!==false&&
+    document.documentElement.dataset.fcDevSeasons!==undefined&&
+    document.documentElement.dataset.fcDevCurrentSeason==='0'){
   panel.querySelector('[data-competition-skeleton-root]')?.remove();
   panel.querySelector('[data-history-empty]')?.removeAttribute('hidden');
   panel.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
@@ -122,7 +122,7 @@ export function viewSkeletonFirstPaint(view){
  if(view==='history'){
   const progress=window.faFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
   const last=Number(skeleton?.dataset.skeletonLastLeagueDay),rounds=Number(skeleton?.dataset.skeletonLeagueRounds);
-  const devSeason=window.faDebugEnabled!==false?document.documentElement.dataset.faDevCurrentSeason:undefined;
+  const devSeason=window.fcDebugEnabled!==false?document.documentElement.dataset.fcDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;
   const season=Number(knownSeason??1);
   const day=window.fcDevWorldClockSnapshot?.current?.day??progress.day;

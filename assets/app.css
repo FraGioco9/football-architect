@@ -1500,8 +1500,8 @@ html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"]):n
 
 
 /* An enabled Debug world in Season 0 has a fully known, static empty History. */
-html[data-fa-dev-seasons][data-fa-history-static="true"] #competition-panel-history>.app-competition-view-skeleton{display:none!important}
-html[data-fa-dev-seasons][data-fa-history-static="true"] #competition-panel-history>:not(.app-competition-view-skeleton){position:static!important;visibility:visible!important;pointer-events:auto!important}
+html[data-fc-dev-seasons][data-fa-history-static="true"] #competition-panel-history>.app-competition-view-skeleton{display:none!important}
+html[data-fc-dev-seasons][data-fa-history-static="true"] #competition-panel-history>:not(.app-competition-view-skeleton){position:static!important;visibility:visible!important;pointer-events:auto!important}
 
 /* Static History matches the archive top edge without an intermediate loading shell. */
 

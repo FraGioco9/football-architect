@@ -138,9 +138,9 @@
     const state=window.faWorldState;
     if(!state)return;
     state.subscribe(()=>onChange());onChange();
-    const protectedSource=window.faDevPreviewMode===true||document.documentElement.dataset.faDevCurrentSeason!==undefined;
+    const protectedSource=window.fcDevPreviewMode===true||document.documentElement.dataset.fcDevCurrentSeason!==undefined;
     const syncDebug=()=>{
-      if(!protectedSource||window.faDebugEnabled!==true)return;
+      if(!protectedSource||window.fcDebugEnabled!==true)return;
       try{
         const raw=sessionStorage.getItem('football-conductor:standings-dev-season');
         const candidate=raw===null||raw.trim()===''?1:Number(raw),n=Number.isInteger(candidate)&&candidate>=0&&candidate<=4?candidate:1;
@@ -150,7 +150,7 @@
     };
     let controller;
     const refresh=async()=>{
-      if(protectedSource&&window.faDebugEnabled===true){syncDebug();return;}
+      if(protectedSource&&window.fcDebugEnabled===true){syncDebug();return;}
       state.setSource({kind:'authoritative'});
       controller?.abort();controller=new AbortController();const ticket=state.beginRead(),requestController=controller,timer=setTimeout(()=>requestController.abort(),8000);
       try{
