@@ -1605,6 +1605,26 @@ test('#893 real Brake trace separates player stop, rolling ball and recovery',{t
 });
 
 
+test('#893 sole Brake mover opt-in is restricted to current guarded solo Carry',async()=>{
+ const {createPlayerMovement}=await import('../src/player-movement.mjs');
+ const valid={researchSmallSidedSituation:'carry-solo',researchSmallSidedSide:'home',
+  researchCarryRunwayStart:true,researchCollectiveApproaches:true,researchSmallSidedBodyFeedback:true,
+  researchNativeSoleBrakeTrial:true};
+ assert.doesNotThrow(()=>createPlayerMovement(valid));
+ for(const invalid of [
+  {...valid,researchNativeSoleBrakeTrial:false},
+  {...valid,researchSmallSidedSituation:'dribble-1v1'},
+  {...valid,researchCarryRunwayStart:false},
+  {...valid,researchCollectiveApproaches:false},
+  {...valid,researchSmallSidedBodyFeedback:false},
+  {...valid,researchHistoricalCarryMotion:true},
+  {...valid,researchSoloCarryLockedPhase:'moderate'},
+  {...valid,researchNativeFixedCarry:true,researchSoloCarryLockedPhase:'moderate'},
+  {...valid,unrecognizedBrakeOption:true},
+  {researchNativeSoleBrakeTrial:true}
+ ])assert.throws(()=>createPlayerMovement(invalid),TypeError);
+});
+
 test('#893 live sole Brake trial dispatches bounded real paired shoe motion without a second impulse',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  for(const shotSide of ['home','away']){

@@ -1729,6 +1729,7 @@ export function createPlayerMovement(options={}){
      k!=='researchSmallSidedVariantIndex'&&k!=='researchCollectiveApproaches'&&k!=='researchShoulderStart'&&k!=='researchInterceptionStart'&&k!=='researchBlockStart'&&k!=='researchTapInStart'&&k!=='researchFirstTimeShot'&&
      k!=='researchNativeFundamentals'&&k!=='researchCarryRunwayStart'&&k!=='researchRotatedCarryDuel'&&
      k!=='researchNativeFixedCarry'&&k!=='researchHistoricalCarryMotion'&&
+     k!=='researchNativeSoleBrakeTrial'&&
      k!=='researchSoloSprintPursuitLeadM'&&
      k!=='researchSoloCarryLockedPhase'&&
      k!=='researchSoloCarryPlayerAttributes'&&
@@ -1897,6 +1898,7 @@ export function createPlayerMovement(options={}){
          (options.researchRotatedCarryDuel===true?1:0)+
         (options.researchNativeFixedCarry===true?1:0)+
         (options.researchHistoricalCarryMotion===true?1:0)+
+        (options.researchNativeSoleBrakeTrial===true?1:0)+
         (options.researchSoloSprintPursuitLeadM===undefined?0:1)))||
     ((options.researchSmallSidedSituation===undefined)!==
      (options.researchSmallSidedSide===undefined))||
@@ -1923,6 +1925,15 @@ export function createPlayerMovement(options={}){
      (options.researchCarryRunwayStart!==true||
       options.researchSmallSidedSituation!=='carry-solo'))||
     (options.researchHistoricalCarryMotion!==undefined&&(options.researchHistoricalCarryMotion!==true||options.researchSmallSidedSituation!=='carry-solo'))||
+    (options.researchNativeSoleBrakeTrial!==undefined&&(
+     options.researchNativeSoleBrakeTrial!==true||
+     options.researchSmallSidedSituation!=='carry-solo'||
+     options.researchCarryRunwayStart!==true||
+     options.researchCollectiveApproaches!==true||
+     options.researchSmallSidedBodyFeedback!==true||
+     options.researchNativeFixedCarry!==undefined||
+     options.researchHistoricalCarryMotion!==undefined||
+     options.researchSoloCarryLockedPhase!==undefined))||
     (options.researchNativeFixedCarry!==undefined&&
      (options.researchNativeFixedCarry!==true||
       options.researchSoloCarryLockedPhase===undefined||
