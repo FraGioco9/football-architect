@@ -7,6 +7,8 @@ import {readPublicClubRoster} from '../src/public-club-roster-read.ts';
 import {PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../src/footballer-public-projection.ts';
 import {CURRENT_PLAYER_CONTRACTS_SQL,NEXT_MATCH_PLAYER_CONTRACTS_SQL} from '../src/effective-player-contracts.mjs';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
+import {refreshMarketValueIndexBatch} from '../src/player-market-value-index.ts';
+import worker,{type Env} from '../src/index.ts';
 
 test('#777 signed-term roster projections use effective dates, never affiliation fallback',async()=>{
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
@@ -18,17 +20,17 @@ test('#777 signed-term roster projections use effective dates, never affiliation
  for(let i=1;i<=6;i++)await db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,0,?,?)').bind(i,batch,gen,JSON.stringify({id:i,first_name:'First'+i,last_name:'Last'+i,nationality:'ITA',age:22,retirement_age:40,career_status:i===4?'retired':'active',height_cm:180,preferred_foot:'right',primary_position:'CM',secondary_positions:[],attributes:Object.fromEntries(PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS.map(k=>[k,50]))}),now).run();
  // Full migration chain has removed the legacy storage; unsigned players remain free.
  expect(await db.prepare("SELECT name FROM sqlite_schema WHERE name='player_club_affiliations'").first()).toBeNull();
- async function sign(id:number,club:string,start:number,key:string){
+ async function sign(id:number,club:string,start:number,key:string,reference=100){
   await db.prepare(`INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key)
-   VALUES(?,?,?,?,?,1,?,125,40,100,200,'contract-draft-v1',125,?)`).bind(id,gen,club,now*1000,start,(Math.floor(start/56)+1)*56,key).run();
+   VALUES(?,?,?,?,?,1,?,?,40,?,?,'contract-draft-v1',?,?)`).bind(id,gen,club,now*1000,start,(Math.floor(start/56)+1)*56,Math.ceil(reference*1.25),reference,reference*2,Math.ceil(reference*1.25),key).run();
  }
  await sign(1,'IT-1',0,'fixture-1');
- await sign(2,'IT-2',2,'fixture-2');
+ await sign(2,'IT-2',2,'fixture-2',200);
  await sign(3,'IT-1',0,'fixture-3');
  await db.prepare("UPDATE player_signed_contracts SET closed_tick=2,close_reason='transfer' WHERE player_id=3").run();
  await sign(3,'IT-2',2,'fixture-3-new');
  await sign(4,'IT-1',0,'fixture-4');
- await sign(5,'IT-1',56,'fixture-5');
+ await sign(5,'IT-1',56,'fixture-5',80);
  const read=async (sql:string)=>(await db.prepare('SELECT player_id,club_key FROM '+sql+' ORDER BY player_id').all()).results;
  const row=(player_id:number,club_key:string)=>({player_id,club_key});
  expect(await read(CURRENT_PLAYER_CONTRACTS_SQL)).toEqual([row(1,'IT-1'),row(3,'IT-1')]);
@@ -37,6 +39,24 @@ test('#777 signed-term roster projections use effective dates, never affiliation
  expect(directory.players.find(p=>p.id===1)?.clubKey).toBe('IT-1');
  expect(directory.players.find(p=>p.id===6)?.clubKey).toBeNull();
  expect(directory.players.find(p=>p.id===4)?.clubKey).toBeNull();
+ // #931: the opt-in projection uses current/actually signed pending terms,
+ // keeps affiliation separate and sorts across the complete filtered population.
+ const bySalary=await readPublicPlayers(db,1,{contractSummary:true,sort:'currentSeasonalSalaryCc',order:'desc'});
+ expect(bySalary.players.map(p=>p.id)).toEqual([2,1,3,5,4,6]);
+ expect(bySalary.players[0].clubKey).toBeNull();
+ expect(bySalary.players[0].contract).toEqual({status:'signed_pending',expiresSeason:1,currentSeasonalSalaryBaseCc:250,representation:{kind:'ai',username:null}});
+ expect(bySalary.players.find(p=>p.id===4)?.contract?.status).toBe('retired');
+ expect(bySalary.players.find(p=>p.id===6)?.contract).toEqual({status:'free_agent',expiresSeason:null,currentSeasonalSalaryBaseCc:null,representation:{kind:'ai',username:null}});
+ expect((await readPublicPlayers(db,1,{contractSummary:true,sort:'expiresSeason',order:'asc'})).players.map(p=>p.id)).toEqual([1,2,3,5,4,6]);
+ expect((await readPublicPlayers(db,1,{contractSummary:true,sort:'agent',order:'asc'})).players.map(p=>p.id)).toEqual([1,2,3,5,6,4]);
+ await refreshMarketValueIndexBatch(db);
+ const ranked=await readPublicPlayers(db,1,{contractSummary:true,valueMin:0,sort:'currentSeasonalSalaryCc',order:'desc'});
+ expect(ranked.players.map(p=>p.id)).toEqual(bySalary.players.map(p=>p.id));
+ const response=await worker.fetch(new Request('https://example.invalid/api/players?contractSummary=1&sort=currentSeasonalSalaryCc&order=desc'),{DB:db} as Env);
+ expect(response.status).toBe(200);
+ const wire=await response.json() as {players:Array<{contract:{currentSeasonalSalaryCc:number}}>};
+ expect(wire.players[0].contract.currentSeasonalSalaryCc).toBe(250000);
+ expect(JSON.stringify(wire)).not.toMatch(/summary_term_id|summary_mandate_id|currentSeasonalSalaryBaseCc|signed_mandate_id|account_id/);
  const detail=await readPublicPlayer(db,1),roster=await readPublicClubRoster(db,'IT-1');
  expect(detail.player.clubKey).toBe('IT-1');
  expect(roster.players.map(p=>p.id)).toEqual([1,3]);

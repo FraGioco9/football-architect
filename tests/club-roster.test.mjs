@@ -382,7 +382,7 @@ test('#763 Roster Overview matches Players columns except the redundant Club col
  const headerKeys=html=>[...html.matchAll(/<th scope="col"[^>]*>[\s\S]*?<\/th>/g)].map(m=>m[0].match(/data-(?:players|club-roster)-sort="([^"]+)"/)?.[1]||'club');
  const players=read('players/index.html').match(/<table class="app-players-table" data-players-public>[\s\S]*?<\/table>/)[0];
  const expected=['nationality','name','positions','age','height','foot','market_value_cc'];
- assert.deepEqual(headerKeys(players),[...expected,'club']);
+ assert.deepEqual(headerKeys(players),[...expected,'club','agent']);
  const generated=read('clubs/_shared/index.html').match(/<section hidden class="club-roster club-first-paint-roster"[\s\S]*?<\/section>/)[0];
  assert.deepEqual(headerKeys(generated),expected);
  assert.equal((generated.match(/colspan="7"/g)||[]).length,5);
