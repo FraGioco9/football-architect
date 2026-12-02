@@ -323,6 +323,7 @@ function restart() {
        // attributes, not research impulse or stride overrides.
        carryRunwayStart:id==='carry-solo',
        bodyRelativeCarryStance:!!activeScene.carryMovementLab,
+       nativeSoleBrakeTrial:!archiveMode&&id==='carry-solo'&&activeScene.carryMovementLab==='brake',
        soloCarryLockedPhase:activeScene.soloCarryLockedPhase??null,
        soloCarryPlayerAttributes:activeScene.soloCarryLockedPhase?
         uniformSoloCarryAttributes(Number(byId('me-inline-rating').value)):null}):
@@ -706,7 +707,16 @@ function render() {
     const keeper=f.keeperShotAudit;
     const mixedControl=f.duelTackleProfile==='mixed'&&f.duelTransition?.ballControl;
     const o=f.carryMovementObservation;
-    const summary=activeScene.carryMovementLab?(o?(o.requested.stop?'Stop requested':o.requested.phase[0].toUpperCase()+o.requested.phase.slice(1))+' · '+(o.accepted?'Carry intent':'Reacquiring'):'Waiting for movement'):f.ballFree?(f.readout.stopped?'Stopped':f.readout.intensity):['keeper-high-cross','keeper-high-intercept'].includes(activeScene.id)?(f.highClaimAudit?.punchTick!=null?'Punch observed':f.highClaimAudit?.confirmedTick!==null&&f.highClaimAudit?.confirmedTick!==undefined?'Catch confirmed':f.highClaimAudit?.contactTick!=null?(f.keeperDive?.catchState?.active?'Securing ball':'Hand contact'):f.highClaimAudit?'High claim attempt':f.headerCrossAudit?'Cross in flight':'Waiting for cross'):activeScene.id==='volley-solo'?(f.volleyAudit?'Volley observed':f.headerCrossAudit?'Waiting for volley':'Waiting for cross'):['lofted-pass','lofted-short','lofted-switch'].includes(activeScene.id)?(f.loftedPassAudit?.receiverContact?'Receiver contact':f.loftedPassAudit?'Lofted pass in flight':'Waiting for lofted pass'):activeScene.id==='aerial-duel'?(f.aerialDuelAudit?(f.aerialDuelAudit.kind==='exclusive-header'?(f.aerialDuelAudit.team==='home'?'HOME':'AWAY')+' · Header':f.aerialDuelAudit.kind==='ambiguous-contact'?'Simultaneous contact':'Contested contact'):'Waiting for aerial duel'):f.aerialControlAudit?(f.aerialControlAudit.surface==='chest'?'Chest control':'Aerial foot control'):activeScene.id==='chest-control'?(f.headerCrossAudit?'Waiting for chest control':'Waiting for cross'):activeScene.id==='aerial-foot-control'?'Waiting for aerial foot control':f.headerAudit?'Header · '+f.headerAudit.action:activeScene.id==='header-pair'?(f.headerCrossAudit?'Waiting for header':'Waiting for cross'):f.blockAudit?(f.blockAudit.blocked?'Shot blocked':f.blockAudit.contactTick!==null?'Defender contact':f.blockAudit.phase==='flight'?'Shot in flight':'Waiting for shot'):f.interceptionAudit?({ready:'Waiting for pass',flight:'Pass in flight',intercepted:'Interception contact',collected:'Ball recovered',received:'Pass reached receiver'})[f.interceptionAudit.phase]:keeper?
+    // Observed physical Brake status, never inferred from zero speed alone.
+    const sole=activeScene.carryMovementLab==='brake'?
+     f.smallSidedMovementDecisions?.find(d=>d.id===f.shotSide+'-10')?.soleBrakeTrial:null;
+    const brakeSummary=sole?.status==='rest-observed'?'Brake · Stop confirmed':
+     sole?.status==='released-pending'?'Brake · Verifying released rest':
+     sole?.status==='fallback'||sole?.status==='withdrawing-failed'?'Brake · Recovery':
+     sole?.stage==='brake'&&sole.verticalWitnessTick!==null?'Brake · Sole contact':
+     sole?.jointStopWitnessTick!=null?'Brake · Releasing sole':
+     sole?.dispatched?'Brake · Preparing sole':null;
+    const summary=brakeSummary??(activeScene.carryMovementLab?(o?(o.requested.stop?'Stop requested':o.requested.phase[0].toUpperCase()+o.requested.phase.slice(1))+' · '+(o.accepted?'Carry intent':'Reacquiring'):'Waiting for movement'):f.ballFree?(f.readout.stopped?'Stopped':f.readout.intensity):['keeper-high-cross','keeper-high-intercept'].includes(activeScene.id)?(f.highClaimAudit?.punchTick!=null?'Punch observed':f.highClaimAudit?.confirmedTick!==null&&f.highClaimAudit?.confirmedTick!==undefined?'Catch confirmed':f.highClaimAudit?.contactTick!=null?(f.keeperDive?.catchState?.active?'Securing ball':'Hand contact'):f.highClaimAudit?'High claim attempt':f.headerCrossAudit?'Cross in flight':'Waiting for cross'):activeScene.id==='volley-solo'?(f.volleyAudit?'Volley observed':f.headerCrossAudit?'Waiting for volley':'Waiting for cross'):['lofted-pass','lofted-short','lofted-switch'].includes(activeScene.id)?(f.loftedPassAudit?.receiverContact?'Receiver contact':f.loftedPassAudit?'Lofted pass in flight':'Waiting for lofted pass'):activeScene.id==='aerial-duel'?(f.aerialDuelAudit?(f.aerialDuelAudit.kind==='exclusive-header'?(f.aerialDuelAudit.team==='home'?'HOME':'AWAY')+' · Header':f.aerialDuelAudit.kind==='ambiguous-contact'?'Simultaneous contact':'Contested contact'):'Waiting for aerial duel'):f.aerialControlAudit?(f.aerialControlAudit.surface==='chest'?'Chest control':'Aerial foot control'):activeScene.id==='chest-control'?(f.headerCrossAudit?'Waiting for chest control':'Waiting for cross'):activeScene.id==='aerial-foot-control'?'Waiting for aerial foot control':f.headerAudit?'Header · '+f.headerAudit.action:activeScene.id==='header-pair'?(f.headerCrossAudit?'Waiting for header':'Waiting for cross'):f.blockAudit?(f.blockAudit.blocked?'Shot blocked':f.blockAudit.contactTick!==null?'Defender contact':f.blockAudit.phase==='flight'?'Shot in flight':'Waiting for shot'):f.interceptionAudit?({ready:'Waiting for pass',flight:'Pass in flight',intercepted:'Interception contact',collected:'Ball recovered',received:'Pass reached receiver'})[f.interceptionAudit.phase]:keeper?
       (keeper.crossing?(keeper.crossing.kind==='goal'?'Goal observed':'Ball out'):
        f.keeperDive?.catchState?.active&&f.keeperDive.catchState.confirmedTick!==null?'Ball held':
        f.keeperDive?.catchState?.active?'Securing ball':
@@ -729,7 +739,7 @@ function render() {
         (Object.values(f.duelTransition?.getUpUntil??{}).some(until=>until>=f.physicsTick)?'Loose ball':f.duelTransition?.lastShoulder?.tick===f.physicsTick?'Shoulder challenge':f.defensiveSlide?.phase==='slide'?'Sliding tackle':f.defensiveSlide?.phase==='recovery'?'Defender recovery':f.duelTransition?.phase==='counter'?'Counter carry':f.duelTransition?.phase==='recover'?'Loose ball recovery':f.shieldAudit?.shielding?'Shielding':f.nativeDribbleAudit.defenderShoeStarts>0||f.nativeDribbleAudit.nativeBodyBallContactTicks>0?'Physical contest':f.nativeDribbleAudit.appliedCarryActions>0?'Dribbling':'Waiting for touch'):
        f.soloCarryPhase?.phase?'Carry · '+f.soloCarryPhase.phase:
       lastInlineFootballAction?'Last action: '+lastInlineFootballAction.action:
-      activeScene.kind==='action'?'Waiting for action':'Movement';
+      activeScene.kind==='action'?'Waiting for action':'Movement');
     byId('me-inline-summary').textContent=summary;
   }
 }

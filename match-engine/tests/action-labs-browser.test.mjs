@@ -179,6 +179,18 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    })[sample.id]]);
    assert.equal(sample.label,'Carry · '+({brake:'Brake',turn:'Turn','change-pace':'Change pace'})[sample.id]);
   }
+  const visibleBrake=await evalJs(`(()=>{const el=id=>document.getElementById(id);
+   const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
+   select('action:carry-solo:brake');
+   const states=new Set();for(let i=0;i<405;i++){el('step').click();states.add(el('me-inline-summary').textContent);}
+   const result={tick:el('tick').textContent,summary:el('me-inline-summary').textContent,states:[...states],values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent)};
+   select('action:carry-solo:moderate');return result;})()`);
+  assert.match(visibleBrake.tick,/Tick 405\\b/);
+  assert.equal(visibleBrake.summary,'Brake · Stop confirmed');
+  assert.ok(visibleBrake.states.includes('Brake · Sole contact'));
+  assert.ok(visibleBrake.states.includes('Brake · Verifying released rest'));
+  assert.ok(!visibleBrake.states.includes('Brake · Recovery'));
+  process.stdout.write('ME_893_VISIBLE_BRAKE '+JSON.stringify(visibleBrake)+'\\n');
   const toggled=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-inline-side-trigger').click();el('me-inline-side-options').querySelector('[data-value=away]').click();el('speed-trigger').click();el('speed-opt-2').click();return {side:el('me-inline-side').value,speed:el('speed').value,sideLabel:el('me-inline-side-value').textContent,speedLabel:el('speed-value').textContent,tick:el('tick').textContent};})()");
   assert.deepEqual(toggled,{side:'away',speed:'2',sideLabel:'AWAY',speedLabel:'2×',tick:'Tick 0 · 0.00 s'});
   const flat=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-observation-details').open=true;for(let i=0;i<60;i++)el('step').click();return {open:el('me-observation-details').open,labels:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),nested:el('me-observation-details').querySelectorAll('details').length};})()");
