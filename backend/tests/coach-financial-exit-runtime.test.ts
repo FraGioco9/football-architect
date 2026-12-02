@@ -16,6 +16,7 @@ import {seedUnifiedOperator} from './fixtures/unified-operator.ts';
 import {changeClubLicense} from '../src/club-licenses.ts';
 import {readClubAuthority,readAccountClubAuthority} from '../src/club-role-authority.ts';
 import {prepareAccountRoleDeletion} from '../src/club-role-account-deletion.ts';
+import {hashPassword} from '../src/passwords.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {sendCoachInvitation,resolveCoachInvitationWithoutPayment} from '../src/club-coach-invitation-commands.ts';
 
@@ -289,5 +290,39 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  expect(await q("SELECT recipient_account_id FROM inbox_messages WHERE source_id=?",'coach-invitation-terminal:'+pending.invitationId).first()).toEqual({recipient_account_id:replacementPresident.actor.id});
  expect(await q('SELECT * FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual(incumbent);
  expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // High-cardinality candidate, real password-confirmed HTTP deletion.
+ // Old per-invitation batches required four statements per offer.
+ const many=await session('exit-many-offers');
+ const password='Disposable Coach Fixture Password 855';
+ await q('UPDATE player_accounts SET password_verifier=? WHERE id=?',await hashPassword(password),many.actor.id).run();
+ const manyIds:string[]=[];
+ for(const [index,club] of clubs.filter(k=>k!==clubKey).slice(0,32).entries()){
+  const owner='exit-many-president-'+index,invitation=crypto.randomUUID();
+  await db.batch([
+   q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?, 'synthetic',1,?,'active',?,?)",owner,owner+'@example.invalid',roleNow-605000,roleNow-605000,roleNow-605000),
+   q("INSERT INTO club_license_state VALUES(?,?,1,?,'admin')",club,owner,roleNow-605000),
+   q(`INSERT INTO club_coach_invitations(id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+    VALUES(?,?,?,?,1,?,'appointment',1,0,0,?,?)`,invitation,club,owner,many.actor.id,generation,index%2===0?roleNow-604801:roleNow-10,index%2===0?roleNow-1:roleNow+604790)
+  ]);
+  manyIds.push(invitation);
+ }
+ const bounded=await prepareAccountRoleDeletion(db,many.actor.id,roleNow);
+ expect(bounded.guards.length+bounded.effects.length).toBe(8);
+ const deleteHttp=(pwd:string,csrf=many.csrfToken)=>handlePlayer(new Request(origin+'/api/player/account/delete',{method:'POST',
+  headers:{Cookie:'fa_player_local='+many.token,Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf},
+  body:JSON.stringify({password:pwd,confirmation:'DELETE MY ACCOUNT'})}),httpEnv);
+ const manyBefore=await snapshot();
+ expect((await deleteHttp('Wrong Disposable Fixture Password')).status).toBe(401);
+ expect((await deleteHttp(password,'bad')).status).toBe(403);
+ expect(await snapshot()).toEqual(manyBefore);
+ const removed=await deleteHttp(password);
+ expect(removed.status).toBe(200);expect(await removed.json()).toEqual({deleted:true});
+ expect(await q('SELECT id FROM player_accounts WHERE id=?',many.actor.id).first()).toBeNull();
+ expect(await q("SELECT status,COUNT(*) AS n FROM club_coach_invitations WHERE candidate_id=? GROUP BY status ORDER BY status",many.actor.id).all().then(r=>r.results)).toEqual([{status:'cancelled',n:16},{status:'expired',n:16}]);
+ expect(await q("SELECT COUNT(*) AS n FROM club_coach_events WHERE actor_id=? AND kind IN ('cancelled','expired')",many.actor.id).first()).toEqual({n:32});
+ expect(await q("SELECT COUNT(*) AS n FROM inbox_messages m JOIN club_coach_events e ON e.id=m.source_id JOIN club_coach_invitations i ON i.id=e.invitation_id WHERE i.candidate_id=? AND m.recipient_account_id=i.inviter_id",many.actor.id).first()).toEqual({n:32});
+ expect(await q("SELECT COUNT(*) AS n FROM club_coach_invitations WHERE id IN (SELECT value FROM json_each(?))",JSON.stringify(manyIds)).first()).toEqual({n:32});
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);

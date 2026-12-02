@@ -618,6 +618,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const renewalKey=crypto.randomUUID();
  await expect(executeCoachNewTermAcceptance(coachDb,coachPresident,renewalOffer.invitationId,renewalKey,now)).rejects.toMatchObject({code:'coach_invitation_not_found'});
  const successor=await executeCoachNewTermAcceptance(coachDb,coachCandidate,renewalOffer.invitationId,renewalKey,now);
+ if(typeof successor.contractId!=='string')throw Error('Missing accepted Coach successor contract');
  expect(successor.contractId).not.toBe(successorTerm.id);
  expect(await termRow(successorTerm.id)).toMatchObject({annual_salary_base:0,end_season:1,closed_at:now,close_reason:'expired',version:2});
  expect(await cq('SELECT start_season,start_day,end_season,first_payday_tick,annual_salary_base,closed_at FROM club_coach_contracts WHERE id=?',successor.contractId).first()).toEqual({start_season:2,start_day:1,end_season:2,first_payday_tick:84,annual_salary_base:0,closed_at:null});
