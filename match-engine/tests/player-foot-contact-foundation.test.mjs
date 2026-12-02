@@ -2,6 +2,7 @@
 // This is an isolated validation fixture, NOT a second gameplay runtime,
 // shooter, pass completion, tackle decision or official possession source.
 import test from 'node:test';
+import {proposeNativeSoleBrakeShoe,proposeNativeSoleBrakeBody} from '../src/native-sole-brake-policy.mjs';
 import assert from 'node:assert/strict';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
 import {initializeRapier,createEngine,canonicalSnapshot,
@@ -568,7 +569,7 @@ test('#893 explicit anatomical stance rotates with the player and preserves the 
 // gameplay controller. Start with a boot already raised above a rolling ball.
 // This deliberately does NOT prove that a running player's real boot can reach
 // that pose. Do not copy the prescribed trajectory into the shared engine.
-function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0,runnerEntryGapM=.6072160865736572,runnerEntrySpeedMps=4.088294649124121,liveFeedbackBrake=false,liveContactReserveM=0,liveLeadBandM=null,liveBodyBrakePolicy=null}={}){
+function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5,holdTicks=24,prepareFromGround=false,withRunner=false,runnerStopMarginM=null,livePlan=false,liveProjectionReserveM=0,runnerEntryGapM=.6072160865736572,runnerEntrySpeedMps=4.088294649124121,liveFeedbackBrake=false,liveContactReserveM=0,liveLeadBandM=null,liveBodyBrakePolicy=null,liveSharedCandidate=false}={}){
  const world=new R.World(GRAVITY),queue=new R.EventQueue(true);
  world.timestep=PLAYER_DT;
  const material=nativeBallGroundContactProfile();
@@ -654,7 +655,17 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
    const localTick=tick-preparationTicks;
    let preparing=localTick<=0;
    let targetZ,verticalLimit,plannedEndpoint=null;
-   if(livePlan){
+   if(liveSharedCandidate){
+    const proposal=proposeNativeSoleBrakeShoe({stage:liveStage,shoeForwardM:dir*x,shoeZ:z,shoeSpeedMps:shoeSpeed,
+     ballForwardM:dir*body.translation().x,ballSpeedMps:Math.max(0,dir*body.linvel().x),
+     bodyForwardM:dir*runner.actor.x,bodySpeedMps:Math.hypot(runner.actor.vx,runner.actor.vy),
+     active,vertical:lastVertical,restTicks:liveRestTicks,tangentHeightM:tangentHeight,
+     groundHeightM:FOOT_CONTACT_CENTER_HEIGHT_M,withdrawalClearanceM:BALL_RADIUS+profile.halfLengthM+profile.roundingM+.035,
+     brakingMps2,dt:PLAYER_DT});
+    for(const stage of proposal.transitions)setStage(stage,tick);
+    preparing=liveStage==='lift';
+    ({shoeSpeedMps:shoeSpeed,plannedEndpoint,targetZ,verticalLimit}=proposal);
+   }else if(livePlan){
     // Diagnostic causal controller. Only the current physical sample,
     // previous actual contact and the commanded shoe centre are read.
     // No access to future shoe commands or the successful replay trace.
@@ -785,7 +796,11 @@ function measureRaisedSoleBrake(R,dir,{liftM=0,initialSpeed=3.42,brakingMps2=4.5
      }
     }
     const requested=Math.max(0,Math.min(runner.limits.maxSpeed,shoeSpeed+4*delta,stopSpeedLimit,bodyPolicyLimit));
-    const distance=requested**2/(2*runner.limits.braking);
+    const distance=liveSharedCandidate?proposeNativeSoleBrakeBody({stage:liveStage,shoeForwardM:dir*x,
+     shoeSpeedMps:shoeSpeed,bodyForwardM:dir*runner.actor.x,bodyForwardSpeedMps:dir*runner.actor.vx,
+     ballForwardM:dir*body.translation().x,ballSpeedMps:Math.max(0,dir*body.linvel().x),plannedEndpoint,
+     brakingMps2:runner.limits.braking,maxSpeedMps:runner.limits.maxSpeed}).distanceM:
+     requested**2/(2*runner.limits.braking);
     const target={x:runner.actor.x+dir*distance,y:runner.actor.y};
     const moved=advanceFreePlayerKinematics(runner.actor,target,runner.limits);
     runner.actor={...runner.actor,...moved,facingRad:advancePlayerOrientation(
@@ -1287,6 +1302,12 @@ test('#893 causal sole body no-reacceleration and live stop envelope screening',
   const success=exclusive&&r.bodyAheadTicks===0&&t.postReleaseRestTicks>=15&&
    t.minForwardSpeed>=-.12&&t.maxBallZ<=BALL_RADIUS+.04&&r.final.bodySpeedMps<=.12&&
    t.livePlan.stage==='done'&&Math.abs(t.livePlan.finalShoe.z-FOOT_CONTACT_CENTER_HEIGHT_M)<1e-8;
+  if(liveBodyBrakePolicy==='no-reaccel+ball-envelope'||initialSpeed<=3.42){
+   assert.ok(success,'certified monotonic Brake reference must remain exclusive');
+   assert.ok(t.postReleaseRestTicks>=60);
+   assert.equal(t.preparationContactTicks,0);
+   assert.ok(r.maxBodyDriftM<1e-4);
+  }
   console.log('ME-893 SOLE BODY MONOTONIC '+JSON.stringify({dir,initialSpeed,liveBodyBrakePolicy,success,exclusive,
    firstStart:t.firstStart,lastEnd:t.lastEnd,firstRestTick:t.firstRestTick,postReleaseRestTicks:t.postReleaseRestTicks,
    minForwardSpeed:t.minForwardSpeed,maxBallZ:t.maxBallZ,startCount:t.startCount,endCount:t.endCount,
@@ -1298,5 +1319,28 @@ test('#893 causal sole body no-reacceleration and live stop envelope screening',
   assert.ok([r.minBodyBallGapM,r.maxForwardReachM,r.maxBodyDriftM,r.final.bodySpeedMps,
    t.final.forwardMps,t.final.forwardSpinRadS].every(Number.isFinite));
   assert.deepEqual(measureRaisedSoleBrake(R,dir,args),t,'deterministic monotonic braking replay');
+ }
+});
+
+// The production-source proposal is deliberately not yet wired to live
+// Carry. Require full deterministic native solver trace equivalence to the
+// retained isolated comparator, not just matching final ball speed.
+test('#893 shared sole Brake proposal preserves certified native traces', {timeout:30000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const initialSpeed of [3.22,3.42,3.62])for(const dir of [1,-1]){
+  const args={initialSpeed,brakingMps2:4.5,holdTicks:60,prepareFromGround:true,withRunner:true,
+   runnerStopMarginM:.42,livePlan:true,liveProjectionReserveM:.26,liveContactReserveM:.10,
+   liveLeadBandM:.09,liveBodyBrakePolicy:'no-reaccel+ball-envelope'};
+  const reference=measureRaisedSoleBrake(R,dir,args);
+  const shared=measureRaisedSoleBrake(R,dir,{...args,liveSharedCandidate:true});
+  assert.deepEqual(shared,reference,'shared proposal preserves complete native trace');
+  assert.equal(shared.startCount,1);assert.equal(shared.endCount,1);
+  assert.equal(shared.runner.legTicks,0);assert.equal(shared.runner.supportTicks,0);
+  assert.equal(shared.runner.supportStarts,0);assert.equal(shared.runner.concurrentTicks,0);
+  assert.equal(shared.runner.bodyAheadTicks,0);assert.equal(shared.activeAtEnd,false);
+  assert.ok(shared.postReleaseRestTicks>=60);assert.equal(shared.livePlan.stage,'done');
+  console.log('ME-893 SHARED SOLE PROPOSAL '+JSON.stringify({dir,initialSpeed,firstRestTick:shared.firstRestTick,
+   lastEnd:shared.lastEnd,postReleaseRestTicks:shared.postReleaseRestTicks,maxForwardReachM:shared.runner.maxForwardReachM,
+   maxRaisedReachM:shared.runner.maxRaisedReachM,stage:shared.livePlan.stage}));
  }
 });
