@@ -250,7 +250,7 @@ function historyExpandableHolders(card,holders,metric,result){
  trigger.type="button";trigger.dataset.historyRecordExpand=metric;
  trigger.setAttribute("aria-haspopup","dialog");
  trigger.addEventListener("click",()=>{
-  const divisionId=window.faCompetitionDivision?.id||window.faCompetitionContext?.definition?.id;
+  const divisionId=window.fcCompetitionDivision?.id||window.faCompetitionContext?.definition?.id;
   window.faHistoryDialog.openClubs({
    title:card.querySelector("h5")?.textContent||"",
    value:card.querySelector(".app-competition-stat-value")?.textContent||"",
@@ -352,7 +352,7 @@ async function renderHistoryPreview(){
     for(const {club,season} of result.entries){
      const entry=historyNode("div","app-history-dev-record-entry");entry.dataset.historyRecordSeason=String(season);
      const seasonLink=historyNode("a","app-history-dev-season-link app-world-standing-club-link");
-      const divisionId=window.faCompetitionDivision?.id||division?.id;
+      const divisionId=window.fcCompetitionDivision?.id||division?.id;
       seasonLink.href="/competitions/"+String(divisionId).toLowerCase()+"/standings?season="+encodeURIComponent(season);
       seasonLink.append(historySeasonLabel(season));
       entry.append(historyIdentity(club),seasonLink);holders.append(entry);

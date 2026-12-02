@@ -685,7 +685,7 @@ test('CONTEXT: all 18 routes publish their own immutable empty context before an
   assert.equal(c.definition.id,definition.id);assert.equal(c.selectedSeason,1);assert.equal(c.seasonData,null);
   assert.ok(Object.isFrozen(c)&&Object.isFrozen(c.definition.rules.phases));
   if(definition.category==='international'){
-   assert.equal(r.window.faCompetitionDivision,undefined);
+   assert.equal(r.window.fcCompetitionDivision,undefined);
    assert.equal(r.window.faPostseason,undefined);
    assert.ok(r.fields.get('app-standings-body').children.every(n=>!n.dataset.worldClub));
   }

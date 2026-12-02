@@ -14,7 +14,7 @@ function fixture(id='IT-1'){
  const results=createPreviewStandings(division,15).fixtures;
  const stored=new Map([['football-conductor:standings-dev-season','1'],['football-conductor:standings-dev-matchdays','15'],['football-conductor:standings-dev-preview','on']]);
  const sessionStorage={getItem:key=>stored.get(key)??null};
- const window={fcDebugEnabled:true,faCompetitionDivision:division,events:{},faCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData:{season:1,rulesVersion:definition.rules.version,participants:division.clubs,fixtures:null,results,statistics:{standings:[]},status:'partial'}},
+ const window={fcDebugEnabled:true,fcCompetitionDivision:division,events:{},faCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData:{season:1,rulesVersion:definition.rules.version,participants:division.clubs,fixtures:null,results,statistics:{standings:[]},status:'partial'}},
   addEventListener(name,fn){this.events[name]=fn},removeEventListener(name){delete this.events[name]}};
  let publications=0;
  window.faCompetitionContextApi={replaceSeasonData(data,expected){assert.equal(expected,window.faCompetitionContext.revision);publications++;window.faCompetitionContext={...window.faCompetitionContext,revision:expected+1,seasonData:data};return true}};
@@ -55,7 +55,7 @@ test('STATS-PROVIDER-SEASONS: Stats consumes the selected shared season for all 
  for(const season of [1,2,3,4]){
   const r=fixture();r.stored.set('football-conductor:standings-dev-season',String(season));
   const context=r.window.faCompetitionContext;context.selectedSeason=season;context.seasonData.season=season;
-  context.seasonData.results=createPreviewStandings(r.window.faCompetitionDivision,15,season).fixtures;
+  context.seasonData.results=createPreviewStandings(r.window.fcCompetitionDivision,15,season).fixtures;
   assert.equal(await r.provider.refresh(),true);assert.equal(r.window.faCompetitionContext.seasonData.season,season);
   assert.equal(r.window.faCompetitionContext.seasonData.statistics.overview.matchesPlayed,120);
  }

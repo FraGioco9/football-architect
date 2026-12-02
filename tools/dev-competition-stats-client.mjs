@@ -58,7 +58,7 @@ function createStatsPreviewProvider(){
   if(destroyed||!enabled()||definition?.category!=='domestic'||!context.seasonData||!window.faCompetitionContextApi)return false;
   let progress;try{progress=readPreviewProgress(sessionStorage)}catch{return false}
   if(progress.season===0||document.documentElement.dataset.fcDevCurrentSeason==='0')return false;
-  const division=window.faCompetitionDivision;
+  const division=window.fcCompetitionDivision;
   if(!division||division.id!==definition.id)return false;
   const days=previewSeasonMatchdays(context.selectedSeason,progress),data=context.seasonData;
   const league=definition.rules.phases.find(phase=>phase.type==='roundRobin');

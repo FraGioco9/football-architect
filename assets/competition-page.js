@@ -15,12 +15,12 @@
   const initialPath=window.location.pathname,routeBase=initialPath.split("/").slice(0,3).join("/");
   const lifetime=createCompetitionPageLifetime(()=>detailRoot?.isConnected!==false&&(!warm||document.getElementById("app-divisions")===detailRoot)&&(warm?new RegExp("^"+routeBase+"/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards)$").test(window.location.pathname):(window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"))));
   const {active:pageActive,on,observe,add:cleanup}=lifetime;
-  const ownedKeys=["faCompetitionContext","faCompetitionDivision","faCompetitionContextApi","fcCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","fcCompetitionSeasonReadState"];
+  const ownedKeys=["faCompetitionContext","fcCompetitionDivision","faCompetitionContextApi","fcCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","fcCompetitionSeasonReadState"];
 
   function fail() {
     if (!pageActive()||!mainContent || !document.body) return;
     delete window.faCompetitionContext;
-    delete window.faCompetitionDivision;
+    delete window.fcCompetitionDivision;
     delete window.faCompetitionContextApi;
     // #main-content is already the sole main landmark.
     const message = document.createElement("p");
@@ -1432,10 +1432,10 @@
       tbody.replaceChildren();
     }
     window.faStandingsMobile = mobile;
-    window.faCompetitionDivision=division;
+    window.fcCompetitionDivision=division;
     createPostseason(division);
     }else{
-      delete window.faCompetitionDivision;
+      delete window.fcCompetitionDivision;
       const standings=document.querySelector('#competition-panel-standings > .app-world-standings');
       if(!standings)throw Error('Missing standings');
       standings.outerHTML=withMobileShell(standings.outerHTML);

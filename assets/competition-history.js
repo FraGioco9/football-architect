@@ -189,7 +189,7 @@
     if(archived)return archived;
     const context=window.faCompetitionContext;
     const clubs=context?.seasonData?.participants||
-      (context?.definition?.category==='domestic'?window.faCompetitionDivision?.clubs:[])||[];
+      (context?.definition?.category==='domestic'?window.fcCompetitionDivision?.clubs:[])||[];
     return clubs.find(club=>club.countryId+'-'+club.clubId===id)?.primaryName||null;
   }
   function clubLink(id,name=clubName(id)){
@@ -236,7 +236,7 @@
   function render(){
     if(disposed||!panel)return;
     const context=window.faCompetitionContext;
-    const clubs=context?.seasonData?.participants||(context?.definition?.category==='domestic'?window.faCompetitionDivision?.clubs:[])||[];
+    const clubs=context?.seasonData?.participants||(context?.definition?.category==='domestic'?window.fcCompetitionDivision?.clubs:[])||[];
     const presentation=JSON.stringify([document.documentElement.lang,partial,results,clubs.map(c=>[c.countryId,c.clubId,c.primaryName]),[...archivedClubNames]]);
     const cards=[...panel.querySelectorAll("[data-history-player-record]")];
     if(presentation===previousPresentation&&previousCards?.length===cards.length&&

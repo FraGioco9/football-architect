@@ -11,7 +11,7 @@
   let {capacity}=definition;
   let league=definition.rules.phases.find(p=>p.rankOutcomes);
   let {rounds:roundCount,matches:matchCount,matchesPerRound}=definition.metrics.phases[league.id];
-  const division=window.faCompetitionDivision;
+  const division=window.fcCompetitionDivision;
   const fields=Object.fromEntries(["toolbar","current","round","previous","next","list","empty","summary"]
     .map(key=>[key,byId("app-fixtures-"+key)]));
   if(Object.values(fields).some(field=>!field))return;
