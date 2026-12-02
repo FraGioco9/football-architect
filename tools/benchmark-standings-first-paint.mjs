@@ -27,7 +27,7 @@ async function serve(dir){
  return {server,origin:"http://127.0.0.1:"+server.address().port};
 }
 const servers=[await serve(baseDir),await serve(prDir)];
-const dir=await mkdtemp(join(tmpdir(),"fa-perf-"));
+const dir=await mkdtemp(join(tmpdir(),"fc-perf-"));
 const proc=spawn(process.env.CHROME_BIN,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--no-first-run","--no-proxy-server","--remote-debugging-port=0","--user-data-dir="+dir,"about:blank"],{stdio:["ignore","ignore","pipe"]});
 let stderr="",ws;
 proc.stderr.on("data",v=>stderr+=v.toString());

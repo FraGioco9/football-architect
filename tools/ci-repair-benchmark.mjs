@@ -82,7 +82,7 @@ async function sample(kind,root,workFactor){
 }
 export async function runRepairBenchmark({trials=3,workFactor=50000}={}){
  if(!Number.isSafeInteger(trials)||trials<1||trials>10||!Number.isSafeInteger(workFactor)||workFactor<1||workFactor>1000000)throw Error('Invalid bounded benchmark inputs');
- const root=mkdtempSync(join(tmpdir(),'fa-repair-benchmark-')),results=[];
+ const root=mkdtempSync(join(tmpdir(),'fc-repair-benchmark-')),results=[];
  try{
   for(let i=0;i<trials;i++){
    const pair={};for(const kind of (i%2?['after','before']:['before','after'])){const dir=join(root,i+'-'+kind);mkdirSync(dir);pair[kind]=await sample(kind,dir,workFactor);}
