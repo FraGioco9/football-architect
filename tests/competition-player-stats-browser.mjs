@@ -18,8 +18,8 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
   try{
    let phaseStart=timing.now();
    await page.addInitScript(width=>{
-    localStorage.setItem('football-architect:language',width===390?'it':'en');
-    localStorage.setItem('football-architect:theme',width===390?'light':'dark');
+    localStorage.setItem('football-conductor:language',width===390?'it':'en');
+    localStorage.setItem('football-conductor:theme',width===390?'light':'dark');
    },width);
    // The public world is explicitly unavailable; fixtures below are supplied
    // only to the presentation API after its asynchronous reader is suspended.

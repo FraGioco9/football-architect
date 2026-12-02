@@ -9,7 +9,7 @@ try{
  for(const theme of ['dark','light'])for(const width of [390,1440])for(const route of ['/clubs','/account/login/','/account/register/']){
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
-   await context.addInitScript(value=>localStorage.setItem('football-architect:theme',value),theme);
+   await context.addInitScript(value=>localStorage.setItem('football-conductor:theme',value),theme);
    const page=await context.newPage();await page.route('**/api/player/session',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
    await page.goto('http://app.localhost:2000'+route);
    const field=page.locator(route==='/clubs'?'.nav01-filters>input':'[name=email]');await field.waitFor();

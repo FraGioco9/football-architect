@@ -25,7 +25,7 @@ const browser=await chromium.launch({headless:true});
 const records=[];
 const beginScript=()=>{
  const perf={lcp:[],shifts:[],tasks:[]};
- Object.defineProperty(window,'__faFe03',{value:perf});
+ Object.defineProperty(window,'__fcFe03',{value:perf});
  const watch=(type,key)=>{try{new PerformanceObserver(entries=>{
   for(const entry of entries.getEntries()){
    if(type==='layout-shift'&&entry.hadRecentInput)continue;
@@ -44,8 +44,8 @@ try{
   });
   try{
    await context.addInitScript(v=>{
-    try{localStorage.setItem('football-architect:theme',v.theme);
-     localStorage.setItem('football-architect:language',v.language)}catch{}
+    try{localStorage.setItem('football-conductor:theme',v.theme);
+     localStorage.setItem('football-conductor:language',v.language)}catch{}
    },profile);
    await context.addInitScript(beginScript);
    if(route.path.startsWith('/account/'))await context.route('**/api/player/session',req=>
@@ -57,7 +57,7 @@ try{
    await page.waitForLoadState('networkidle',{timeout:12000}).catch(()=>{});
    await page.waitForTimeout(300);
    const metrics=await page.evaluate(()=>{
-    const p=window.__faFe03,n=performance.getEntriesByType('navigation')[0];
+    const p=window.__fcFe03,n=performance.getEntriesByType('navigation')[0];
     const resources=performance.getEntriesByType('resource');
     const fcp=performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null;
     const sized=resources.filter(r=>r.transferSize>0||r.decodedBodySize>0);

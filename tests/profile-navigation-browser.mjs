@@ -713,7 +713,7 @@ try{
  for(const [language,theme,width] of [['en','dark',1440],['de','light',390],['es','dark',320],['fr','light',1440],['it','dark',390]]){
   const context=await browser.newContext({viewport:{width,height:844}});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme)},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme)},{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    const origin='http://app.localhost:2000',id='00000000-0000-4000-8000-000000000001',csrf='a'.repeat(64);
    const item={id,sender:{kind:'system'},kind:'information',category:'club_license',templateKey:'license.assigned',payload:{clubKey:'IT-1'},createdAt:1700000000,readAt:null};
