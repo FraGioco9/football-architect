@@ -19,23 +19,23 @@
   en:{preview:'Preview players',previewHeading:'Player preview',commit:'Generate in environment',approvalPrompt:'Type GENERATE PLAYERS to approve this preview',
    colIndex:'#',colName:'Name',colNationality:'Nationality',colAge:'Age',colPosition:'Position',colFoot:'Foot',colHeight:'Height',
    previewBusy:'Generating preview…',commitBusy:'Saving approved players…',previewReady:'Review these players before approval.',page:'Page',of:'of',
-   stored:'Players saved in this environment',previewError:'Unable to generate preview',commitError:'Unable to save players',expired:'Preview expired or world changed. Generate a new preview.'},
+   stored:'Players saved in this environment',previewError:'Unable to generate preview. Please try again.',commitError:'Unable to save players',expired:'Preview expired or world changed. Generate a new preview.'},
   it:{preview:'Anteprima giocatori',previewHeading:'Anteprima giocatori',commit:'Genera nell’environment',approvalPrompt:'Scrivi GENERATE PLAYERS per approvare questa anteprima',
    colIndex:'#',colName:'Nome',colNationality:'Nazionalità',colAge:'Età',colPosition:'Ruolo',colFoot:'Piede',colHeight:'Altezza',
    previewBusy:'Generazione anteprima…',commitBusy:'Salvataggio dei giocatori approvati…',previewReady:'Controlla i giocatori prima di approvarli.',page:'Pagina',of:'di',
-   stored:'Giocatori salvati nell’environment',previewError:'Impossibile generare l’anteprima',commitError:'Impossibile salvare i giocatori',expired:'Anteprima scaduta o mondo modificato. Genera una nuova anteprima.'},
+   stored:'Giocatori salvati nell’environment',previewError:'Impossibile generare l’anteprima. Riprova.',commitError:'Impossibile salvare i giocatori',expired:'Anteprima scaduta o mondo modificato. Genera una nuova anteprima.'},
   de:{preview:'Spielervorschau',previewHeading:'Spielervorschau',commit:'In Umgebung generieren',approvalPrompt:'Zum Bestätigen GENERATE PLAYERS eingeben',
    colIndex:'#',colName:'Name',colNationality:'Nationalität',colAge:'Alter',colPosition:'Position',colFoot:'Fuß',colHeight:'Größe',
    previewBusy:'Vorschau wird erstellt…',commitBusy:'Genehmigte Spieler werden gespeichert…',previewReady:'Spieler vor Freigabe prüfen.',page:'Seite',of:'von',
-   stored:'Spieler in dieser Umgebung gespeichert',previewError:'Vorschau fehlgeschlagen',commitError:'Speichern fehlgeschlagen',expired:'Vorschau abgelaufen oder Welt geändert. Neue Vorschau erstellen.'},
+   stored:'Spieler in dieser Umgebung gespeichert',previewError:'Vorschau fehlgeschlagen. Bitte erneut versuchen.',commitError:'Speichern fehlgeschlagen',expired:'Vorschau abgelaufen oder Welt geändert. Neue Vorschau erstellen.'},
   es:{preview:'Vista previa de jugadores',previewHeading:'Vista previa de jugadores',commit:'Generar en el entorno',approvalPrompt:'Escribe GENERATE PLAYERS para aprobar esta vista previa',
    colIndex:'#',colName:'Nombre',colNationality:'Nacionalidad',colAge:'Edad',colPosition:'Posición',colFoot:'Pie',colHeight:'Altura',
    previewBusy:'Generando vista previa…',commitBusy:'Guardando jugadores aprobados…',previewReady:'Revisa los jugadores antes de aprobar.',page:'Página',of:'de',
-   stored:'Jugadores guardados en este entorno',previewError:'No se pudo generar la vista previa',commitError:'No se pudieron guardar los jugadores',expired:'Vista previa caducada o mundo modificado. Genera otra.'},
+   stored:'Jugadores guardados en este entorno',previewError:'No se pudo generar la vista previa. Inténtalo de nuevo.',commitError:'No se pudieron guardar los jugadores',expired:'Vista previa caducada o mundo modificado. Genera otra.'},
   fr:{preview:'Aperçu des joueurs',previewHeading:'Aperçu des joueurs',commit:'Générer dans l’environnement',approvalPrompt:'Saisissez GENERATE PLAYERS pour approuver cet aperçu',
    colIndex:'#',colName:'Nom',colNationality:'Nationalité',colAge:'Âge',colPosition:'Poste',colFoot:'Pied',colHeight:'Taille',
    previewBusy:'Création de l’aperçu…',commitBusy:'Enregistrement des joueurs approuvés…',previewReady:'Vérifiez les joueurs avant de confirmer.',page:'Page',of:'sur',
-   stored:'Joueurs enregistrés dans cet environnement',previewError:'Impossible de générer l’aperçu',commitError:'Impossible d’enregistrer les joueurs',expired:'Aperçu expiré ou monde modifié. Créez un nouvel aperçu.'}
+   stored:'Joueurs enregistrés dans cet environnement',previewError:'Impossible de générer l’aperçu. Veuillez réessayer.',commitError:'Impossible d’enregistrer les joueurs',expired:'Aperçu expiré ou monde modifié. Créez un nouvel aperçu.'}
  };
  function range(raw,min,max,field){
   if(raw===undefined||raw===null||String(raw).trim()===''||String(raw).trim().toLowerCase()==='auto')return undefined;
@@ -396,7 +396,7 @@
     win.location.assign('/admin/players/preview?draftId='+encodeURIComponent(data.draftId));
    }catch(error){
     if(active!==operation)return;
-    feedback.textContent=tr().previewError+': '+error.message;
+    feedback.textContent=tr().previewError;
     if(error.message.startsWith('authorization_'))paint(false,false);
    }finally{if(active===operation){pending=false;update();}}
   }
