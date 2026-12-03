@@ -579,12 +579,12 @@
         // Only the first participates in keyboard/screen-reader navigation.
         for(let row=1;row<=2;row++){
           const identity=leg+':'+row;expected.add(identity);
-          let anchor=existing.find(a=>a.dataset.faMatchLeg===String(leg)&&
-            a.dataset.faMatchRow===String(row));
+          let anchor=existing.find(a=>a.dataset.fcMatchLeg===String(leg)&&
+            a.dataset.fcMatchRow===String(row));
           if(!anchor){
             anchor=document.createElement('a');anchor.className='fa-bracket-match-link';
-            anchor.dataset.faMatchLeg=String(leg);
-            anchor.dataset.faMatchRow=String(row);
+            anchor.dataset.fcMatchLeg=String(leg);
+            anchor.dataset.fcMatchRow=String(row);
             card.append(anchor);
           }
           anchor.href='/matches/'+match.matchId;
@@ -600,13 +600,13 @@
         }
       }
       for(const link of existing)
-        if(!expected.has(link.dataset.faMatchLeg+':'+link.dataset.faMatchRow))link.remove();
+        if(!expected.has(link.dataset.fcMatchLeg+':'+link.dataset.fcMatchRow))link.remove();
       if(expected.size){
         card.classList.add('is-match-link');
-        card.dataset.faMatchLegs=String(tie.legs);
+        card.dataset.fcMatchLegs=String(tie.legs);
       }else{
         card.classList.remove('is-match-link');
-        delete card.dataset.faMatchLegs;
+        delete card.dataset.fcMatchLegs;
       }
     }
   }
