@@ -452,6 +452,46 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
 }
+// Search a reachable intermediate touch on the existing impulse law.
+// Body radial projection is a planning proxy only: the actual exclusive
+// shoe START and its independent direction gate remain mandatory.
+export function carryHeadingImproves({velocity,impulse,heading}){
+ const speed=Math.hypot(velocity.x,velocity.y);
+ if(!impulse||speed<=.12)return false;
+ const x=velocity.x+impulse.x/.43,y=velocity.y+impulse.y/.43;
+ const next=Math.hypot(x,y);
+ return next>.12&&(x*heading.x+y*heading.y)/next>
+  (velocity.x*heading.x+velocity.y*heading.y)/speed+1e-6;
+}
+export function planProgressiveCarryTurn({player,ball,velocity,requested,previousCycle,playerAttributes=uniformSoloCarryAttributes(50)}={}){
+ if(!requested||requested.stop||!Number.isSafeInteger(previousCycle?.witnessTick)||previousCycle.witnessTick<=0||
+    previousCycle.brakeRequested===true||previousCycle.turnRecovery===true||previousCycle.rearRecovery===true||
+    ![player?.x,player?.y,player?.vx,player?.vy,player?.facingRad,ball?.x,ball?.y,velocity?.x,velocity?.y].every(Number.isFinite))return null;
+ const speed=Math.hypot(velocity.x,velocity.y),dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
+ if(speed<=.55||gap<.12||gap>.85)return null;
+ const ux=velocity.x/speed,uy=velocity.y/speed,h=requested.heading;
+ const dot=ux*h.x+uy*h.y,cross=ux*h.y-uy*h.x;
+ // Aligned rolling and reversal retain their existing policy.
+ if(dot>=Math.SQRT1_2||dot<=-Math.SQRT1_2||Math.abs(cross)<1e-8||
+    dx*ux+dy*uy<.12||Math.abs(-dx*uy+dy*ux)>.24||
+    player.vx*ux+player.vy*uy<=0)return null;
+ const turn=Math.atan2(cross,dot);
+ // Search resolution is numerical only, not a prescribed turn angle.
+ for(let i=32;i>=1;i--){
+  const angle=turn*i/32,cos=Math.cos(angle),sin=Math.sin(angle);
+  const heading={x:ux*cos-uy*sin,y:uy*cos+ux*sin};
+  if(dx*heading.x+dy*heading.y<.12||Math.abs(-dx*heading.y+dy*heading.x)>.24||
+     Math.cos(player.facingRad)*heading.x+Math.sin(player.facingRad)*heading.y<Math.SQRT1_2)continue;
+  const proposal=planNativeCarryPhaseImpulse({phase:requested.phase,playerAttributes,player,attackingSide:player.team,
+   ballVelocity:velocity,ballPosition:ball,carryIntent:{...requested,heading}});
+  const j=proposal.impulseNs,magnitude=Math.hypot(j?.x??0,j?.y??0);
+  if(magnitude<.025||dx*j.x+dy*j.y<=.1*gap*magnitude||
+     !carryHeadingImproves({velocity,impulse:j,heading:h}))continue;
+  return Object.freeze(heading);
+ }
+ return null;
+}
+
 export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&historicalFixedCarry)throw new TypeError('Explicit Carry intent is current physics only');
@@ -460,7 +500,8 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
   ballSpeedMps:Math.hypot(velocity.x,velocity.y),ballGapM:Math.hypot(player.x-ball.x,player.y-ball.y)});
  const configuration=nativeReferenceCarryKinematics(selected,playerAttributes,{historicalFixedCarry});
  const dir=attackDirection(player.team,attackPolarity);
- const unit=requested?.heading??(opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity));
+ const turnTouchHeading=!historicalFixedCarry?planProgressiveCarryTurn({player,ball,velocity,requested,previousCycle,playerAttributes}):null;
+ const unit=turnTouchHeading??requested?.heading??(opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity));
  // Archived fixed research retains its original pursuit. All current
  // open-space movement now uses the same physical carry cycle.
  if(!historicalFixedCarry){
@@ -569,6 +610,13 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*close)),target}),target});
   }
   if(requested){
+   if(turnTouchHeading){
+    const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
+    // Preserve the original request; this bearing is neither a contact
+    // grant nor evidence of completed redirection.
+    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+     cycle:Object.freeze({...cycle,turnTouchHeading,target})});
+   }
    const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,
     previous:previousCycle,trackRollingQuarter:true,anticipateTurn:true});
    if(recovery){

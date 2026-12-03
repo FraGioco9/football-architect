@@ -522,7 +522,7 @@ export function selectUniformAutonomousContactAction({
    // Preparing an available shot needs the original compact touch, not
    // an automatic long forward release. Same live affordance in all play.
    compactCarry:chosenShotLane!==null&&currentCarryIntent===null,...(nativeCarryParameters??{}),
-   carryIntent:currentCarryIntent});
+   carryIntent:currentCarryIntent,turnTouchHeading:currentCarryIntent&&!currentCarryIntent.stop?movement?.carryCycle?.turnTouchHeading??null:null});
   const contextualCarryProposal=carryGeometryPossible&&liveRanking?nativeCarryProposal():null;
   const carryPossible=carryGeometryPossible&&(!liveRanking||nativeCarryImpulseAvailable(contextualCarryProposal));
   const contextualChoice=contextualAttacker?
