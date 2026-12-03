@@ -208,3 +208,90 @@ class CcSchemaRehearsalTest(unittest.TestCase):
         for path, hits in sorted(inventory.items()):
             print("CC_SQL_DEPENDENCIES " + json.dumps({"path": path, "identifiers": hits}, sort_keys=True))
         print("CC_SQL_DEPENDENCY_META " + json.dumps({"files": len(inventory), "scope": "backend runtime/tools/tests and root tools; unclassified lexical matches, not a completeness or migration certificate"}, sort_keys=True))
+
+
+class ContractClockStorageMigrationTest(unittest.TestCase):
+    """T02-A: full existing schema, synthetic scale and paid-history preservation."""
+    M = Path(__file__).resolve().parents[1] / 'migrations'
+    DDL = M / '0059_player_contract_clock_storage.sql'
+
+    def apply_before_clock(self, db, after=0):
+        for path in sorted(self.M.glob('*.sql')):
+            if after < int(path.name[:4]) < 59:
+                db.executescript(path.read_text(encoding='utf-8'))
+
+    def snapshot(self, db):
+        # Explicit columns: new inert metadata must not change any original field.
+        tables = [r[0] for r in db.execute("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+        return {name: ([r[1] for r in db.execute('PRAGMA table_info("' + name + '")')], db.execute('SELECT * FROM "' + name + '" ORDER BY rowid').fetchall())
+                for name in tables}
+
+    def assert_preserved(self, db, before):
+        for name, (cols, rows) in before.items():
+            quoted = ','.join('"' + c + '"' for c in cols)
+            self.assertEqual(db.execute('SELECT ' + quoted + ' FROM "' + name + '" ORDER BY rowid').fetchall(), rows, name)
+        self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])
+        self.assertEqual(db.execute('PRAGMA integrity_check').fetchall(), [('ok',)])
+
+    def test_opening_scale_and_inert_guards(self):
+        import json
+        import sqlite3
+        import uuid
+        with sqlite3.connect(':memory:') as db:
+            db.execute('PRAGMA foreign_keys=ON')
+            self.apply_before_clock(db)
+            gen = db.execute('SELECT generation FROM world_state WHERE id=1').fetchone()[0]
+            clubs = [f'{country}-{n}' for country in ('IT','ENG','ES','DE','FR','PT','NL','BR') for n in range(1,33)]
+            for index, club in enumerate(clubs):
+                draft = str(uuid.UUID(int=index+1))
+                db.execute("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',25,'fixture','committed',1,2,1)", (draft,gen))
+                for player in range(index*25+1,index*25+26):
+                    payload = json.dumps(dict(id=player, age=22, retirement_age=40, career_status='active'))
+                    db.execute('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,0,?,1)', (player,draft,gen,payload))
+                    duration = 1+player%3
+                    db.execute("""INSERT INTO player_signed_contracts
+                    (player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key)
+                    VALUES(?,?,?,1,0,?,?,125,40,100,200,'contract-draft-v1',125,?)""",
+                    (player,gen,club,duration,duration*56,'fixture-'+str(player)))
+            before = self.snapshot(db)
+            definitions = db.execute("SELECT type,name,sql FROM sqlite_schema WHERE type IN ('trigger','index','view') AND sql IS NOT NULL ORDER BY name").fetchall()
+            db.commit()
+            db.executescript(self.DDL.read_text(encoding='utf-8'))
+            self.assert_preserved(db,before)
+            for typ,name,sql in definitions:
+                self.assertEqual(db.execute('SELECT sql FROM sqlite_schema WHERE type=? AND name=?',(typ,name)).fetchone(),(sql,))
+            self.assertEqual(db.execute('SELECT COUNT(*),COUNT(DISTINCT player_id),SUM(annual_salary_cc) FROM player_signed_contracts').fetchone(),(6400,6400,800000))
+            self.assertEqual(db.execute('SELECT COUNT(*),MIN(n),MAX(n) FROM (SELECT COUNT(*) AS n FROM player_signed_contracts WHERE start_tick=0 AND closed_tick IS NULL GROUP BY club_key)').fetchone(),(256,25,25))
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM player_signed_contracts WHERE clock_signed_order=0 AND clock_start_order=0 AND clock_end_kind IS NULL AND clock_end_tick IS NULL AND clock_end_order IS NULL AND clock_end_event_order IS NULL').fetchone(),(6400,))
+            for statement,args in [
+                ("INSERT INTO player_contract_clock_epochs VALUES(?,0,0,?,1,'contract-clock-v2')",(gen,'a'*64)),
+                ("INSERT INTO player_contract_clock_operations VALUES(?,1,'op',?,0,0,1,'renewal','{}',?)",(gen,'a'*64,'b'*64)),
+                ("INSERT INTO player_contract_day_cutoffs VALUES(?,0,0,1,1,'contract-clock-v2')",(gen,)),
+                ("UPDATE player_signed_contracts SET clock_start_order=1,clock_signed_order=1 WHERE player_id=1",()),
+                ("UPDATE player_signed_contracts SET clock_end_tick=1,clock_end_order=1,clock_end_event_order=1,clock_end_kind='transfer' WHERE player_id=1",()),
+                ("UPDATE player_signed_contracts SET annual_salary_cc=150 WHERE player_id=1",()),
+                ("DELETE FROM player_signed_contracts WHERE player_id=1",()),
+            ]:
+                with self.assertRaises(sqlite3.IntegrityError):
+                    db.execute(statement,args)
+            self.assert_preserved(db,before)
+            # Ordinary legacy closure remains allowed; all new fields remain inert.
+            db.execute("UPDATE player_signed_contracts SET closed_tick=1,close_reason='release' WHERE player_id=1")
+            self.assertEqual(db.execute('SELECT closed_tick,close_reason,clock_end_kind FROM player_signed_contracts WHERE player_id=1').fetchone(),(1,'release',None))
+            print('PC_F1_T02_A opening-scale SQL fixture: 6400/6400 signed terms, 256 clubs x 25, unchanged historical columns; HOLD guards verified')
+
+    def test_existing_paid_history_preserved(self):
+        db = PROBE['prepare_baseline']()
+        try:
+            PROBE['seed_signed_and_ledger'](db)
+            PROBE['seed_payroll'](db)
+            self.apply_before_clock(db,after=50)
+            before=self.snapshot(db)
+            db.commit()
+            db.executescript(self.DDL.read_text(encoding='utf-8'))
+            self.assert_preserved(db,before)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM payroll_payment_receipts").fetchone(),(1,))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM payroll_claims").fetchone(),(1,))
+            print('PC_F1_T02_A paid-history SQL fixture: original claims, payments, ledger and foreign keys preserved')
+        finally:
+            db.close()
