@@ -503,6 +503,30 @@ export function planDirectionalCarryApproachTarget({player,ball,velocity,unit,re
  return Object.freeze({x:player.x+unit.x*forward-unit.y*side,y:player.y+unit.y*forward+unit.x*side});
 }
 
+// Follow the moving rear quarter during an already witnessed opposed
+// approach. Predict only a short bounded translation of the existing
+// waypoint; maintain the rear lane relative to the predicted sphere.
+// This is movement intent, not strike readiness or a contact witness.
+export function planWitnessedOpposedRecoveryTarget({player,ball,velocity,unit,cycle,previousCycle,witnessTick}){
+ const target=cycle.target;
+ if(!cycle.rearRecovery||cycle.stage!=='acquire'||!cycle.opposedRecoveryBearing||
+  cycle.opposedRecoveryBearing.x*unit.x+cycle.opposedRecoveryBearing.y*unit.y<1-1e-6||
+  !Number.isSafeInteger(witnessTick)||witnessTick<=0||cycle.witnessTick!==witnessTick||
+  previousCycle?.witnessTick!==witnessTick||previousCycle.phase!==cycle.phase)return target;
+ const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*unit.x+dy*unit.y;
+ const lateral=-dx*unit.y+dy*unit.x,transverse=-velocity.x*unit.y+velocity.y*unit.x;
+ const forward=velocity.x*unit.x+velocity.y*unit.y;
+ // Track a departing transverse roll only on the already selected side.
+ // Preserve ordinary pursuit on escape, near alignment or a changed lane.
+ if(Math.hypot(dx,dy)>1.35||Math.abs(lateral)<=.20||
+  lateral*transverse<=0||Math.sign(lateral)===cycle.recoverySide||
+  forward>=-Math.max(.12,.12*Math.hypot(velocity.x,velocity.y)))return target;
+ const rearLead=Math.min(.25,-forward*.20);
+ const sideLead=ahead>=-.30?Math.sign(lateral)*Math.min(.25,Math.abs(transverse)*.20,Math.abs(lateral)-.20):0;
+ return Object.freeze({x:target.x-unit.x*rearLead-unit.y*sideLead,
+  y:target.y-unit.y*rearLead+unit.x*sideLead});
+}
+
 export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&historicalFixedCarry)throw new TypeError('Explicit Carry intent is current physics only');
@@ -638,7 +662,9 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // against a live roll, keep facing the sphere through strike preparation
    // instead of switching back to lateral running orientation at handoff.
    // This is a geometric orientation intent, not a new turn state.
-   const approach=cycle.directionalReleaseAlignment?cycle.target:planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle});
+   const recovery=planWitnessedOpposedRecoveryTarget({player,ball,velocity,unit,cycle,previousCycle,witnessTick});
+   const approach=recovery!==cycle.target?recovery:
+    cycle.directionalReleaseAlignment?cycle.target:planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle});
    const target=nativeCarryPursuitTarget({target:approach,player,ball,unit,team:player.team,polarity:attackPolarity});
    const approachCycle=approach===cycle.target?cycle:Object.freeze({...cycle,target,
     ...(cycle.stage==='strike'&&cycle.strikeReady?{directionalPreparation:requested.heading}:{})});

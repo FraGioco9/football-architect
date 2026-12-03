@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1436,5 +1436,53 @@ test('#893 a prepared transverse contact aligns at release speed before ordinary
    const result=planNativeOpenCarryMotion({...next,...changed});
    assert.equal(result.cycle.directionalReleaseAlignment,undefined);
   }
+ }
+});
+
+test('#893 a witnessed opposed turn anticipates a departing rear quarter without expanding contact reach',()=>{
+ for(const dir of [-1,1])for(const side of [-1,1]){
+  const team=dir===1?'home':'away',phase='control',unit={x:-dir,y:0};
+  const rotate=(x,y)=>({x:dir*x,y:dir*side*y});
+  const player={team,...rotate(7.634,3.029),vx:dir*.859,vy:dir*side*1.645,
+   facingRad:Math.atan2(dir*side*1.645,dir*.859)};
+  const ball=rotate(7.951,3.695),velocity=rotate(.898,2.176);
+  const witnessTick=275,previousCycle={phase,stage:'roll',witnessTick};
+  const configuration=nativeReferenceCarryKinematics(phase);
+  const args={player,ball,velocity,unit,previousCycle,witnessTick};
+  const cycle=planOpenCarryCycle({player,ball,velocity,unit,configuration,phase,
+   previous:previousCycle,witnessTick,opposedRecovery:true});
+  assert.equal(cycle.rearRecovery,true);
+  const target=planWitnessedOpposedRecoveryTarget({...args,cycle});
+  assert.ok(dir*(target.x-cycle.target.x)>.17);
+  assert.ok(dir*(target.x-cycle.target.x)<=.25);
+  assert.equal(target.y,cycle.target.y,'establish the rear lane first');
+  const prepared=planNativeOpenCarryMotion({player,ball,velocity,previousCycle,witnessTick,
+   carryIntent:{phase,heading:unit,stop:false}});
+  assert.deepEqual(prepared.target,target);
+  assert.equal(prepared.cycle.stage,'acquire');
+  assert.equal(prepared.cycle.strikeReady,false);
+  assert.equal(prepared.cycle.witnessTick,witnessTick);
+  const nextPlayer={...player,...rotate(8.86,4.69)};
+  const nextBall=rotate(8.70,5.51),nextVelocity=rotate(.594,1.440);
+  const nextCycle=planOpenCarryCycle({player:nextPlayer,ball:nextBall,velocity:nextVelocity,unit,
+   configuration,phase,previous:cycle,witnessTick,opposedRecovery:true});
+  const next={player:nextPlayer,ball:nextBall,velocity:nextVelocity,unit,cycle:nextCycle,previousCycle:cycle,witnessTick};
+  const tracked=planWitnessedOpposedRecoveryTarget(next);
+  assert.ok(dir*(tracked.x-nextCycle.target.x)>0);
+  assert.ok(dir*side*(tracked.y-nextCycle.target.y)>0);
+  assert.ok(dir*side*(tracked.y-nextCycle.target.y)<=.25);
+  assert.equal(nextCycle.strikeReady,false);
+  for(const changed of [{witnessTick:null},{witnessTick:276},{previousCycle:null},
+   {previousCycle:{...cycle,witnessTick:274}},{previousCycle:{...cycle,phase:'moderate'}},
+   {cycle:{...nextCycle,rearRecovery:false}},{cycle:{...nextCycle,stage:'strike'}},
+   {cycle:{...nextCycle,opposedRecoveryBearing:{x:dir,y:0}}},
+   {cycle:{...nextCycle,recoverySide:-nextCycle.recoverySide}},
+   {velocity:rotate(.594,-1.440)},{velocity:rotate(-.594,1.440)},
+   {ball:rotate(8.70,6.20)},{ball:rotate(8.70,4.80)}]){
+   const input={...next,...changed};
+   assert.equal(planWitnessedOpposedRecoveryTarget(input),input.cycle.target);
+  }
+  assert.deepEqual(ball,rotate(7.951,3.695));
+  assert.deepEqual(velocity,rotate(.898,2.176));
  }
 });
