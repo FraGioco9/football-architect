@@ -563,3 +563,36 @@ test('NAV-PERSIST-01 bare Search standings use the latest season and preserve sa
  const c=setup('/competitions/it-1/fixtures?season=1&matchday=2&calendarReturn='+calendar,null,routeRegistry,null,2);
  assert.equal(c.window.faCompetitionRoute.followHistoryLink('/competitions/it-1/standings'),false,'calendar return context requires native navigation');
 });
+
+test('Standings table query is scoped to Standings and restored by browser history',()=>{
+ for(const table of ['first','second','home','away','last5']){
+  for(const view of views.filter(value=>value!=='standings')){
+   const s=setup('/competitions/it-1/standings?season=1&table='+table+'&tracking=keep#top');
+   assert.equal(s.window.location.searchParams.get('table'),table,'direct Standings link');
+   s.tabs[0].events.click();
+   assert.equal(s.window.location.searchParams.get('table'),table,'same-view click');
+   s.tabs[views.indexOf(view)].events.click();
+   assert.equal(s.window.location.searchParams.has('table'),false,view);
+   assert.equal(s.window.location.searchParams.get('season'),'1');
+   assert.equal(s.window.location.searchParams.get('tracking'),'keep');
+   assert.equal(s.window.location.hash,'#top');
+   s.back();
+   assert.equal(s.window.location.pathname,'/competitions/it-1/standings');
+   assert.equal(s.window.location.searchParams.get('table'),table,'Back restores prior selection');
+   s.forward();
+   assert.equal(s.window.location.searchParams.has('table'),false,'Forward restores clean destination');
+   s.tabs[0].events.click();
+   assert.equal(s.window.location.searchParams.has('table'),false,'new Standings navigation starts at Overall');
+  }
+ }
+});
+test('Non-Standings deep links remove stale table state without adding history',()=>{
+ for(const id of ['it-1','int-1'])for(const view of views.filter(value=>value!=='standings')){
+  const s=setup('/competitions/'+id+'/'+view+'?season=1&table=home&table=last5&tracking=keep#top');
+  assert.equal(s.window.location.searchParams.has('table'),false,id+' '+view);
+  assert.equal(s.window.location.searchParams.get('season'),'1');
+  assert.equal(s.window.location.searchParams.get('tracking'),'keep');
+  assert.equal(s.window.location.hash,'#top');
+  assert.equal(s.count(),1);
+ }
+});
