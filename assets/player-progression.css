@@ -40,3 +40,19 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 
 /* Keep the static controls and resolved controls on identical tracks. */
 .app-progression-legend{min-height:76px}.app-progression-actions{min-height:36px}.app-progression-group-toggle,.app-progression-attribute{box-sizing:border-box;min-width:0}
+
+/* D12 Overview: reserve the arrow on the left of the existing numeric
+   track at all stages; preview uses its original two columns. */
+[data-player-detail-mode="public"] .app-player-detail-attribute-line{grid-template-columns:minmax(0,1fr) 18px 34px;column-gap:4px}
+.app-progression-arrow-slot{position:relative;display:grid;place-items:center;width:18px;height:24px;min-width:0}
+.app-progression-arrow{appearance:none;display:grid;place-items:center;width:18px;height:24px;min-width:0;padding:0;border:0;background:transparent;cursor:pointer}
+.app-progression-arrow:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.app-progression-arrow svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app-progression-arrow[data-band="low"]{color:#e4bd49}
+.app-progression-arrow[data-band="medium"]{color:#9edb77}
+.app-progression-arrow[data-band="high"]{color:#45b96c}
+html[data-theme="light"] .app-progression-arrow[data-band="low"]{color:#a67a00}
+html[data-theme="light"] .app-progression-arrow[data-band="medium"]{color:#568c28}
+html[data-theme="light"] .app-progression-arrow[data-band="high"]{color:#16803c}
+.app-progression-overview-tip{position:fixed;z-index:1000;max-width:calc(100vw - 16px);width:max-content;padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:var(--surface-raised);color:var(--text);font-size:12px;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 3px 12px #0002;pointer-events:none}
+.app-progression-overview-tip[hidden]{display:none}

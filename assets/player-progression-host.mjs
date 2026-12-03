@@ -1,13 +1,15 @@
 /** D12: public Player Detail chart mount, scoped to the existing shell lifetime. */
-import {parseProgressionState,writeProgressionState,progressionChartQuery} from './player-progression-model.mjs';
+import {PROGRESSION_KEYS,parseProgressionState,writeProgressionState,progressionChartQuery} from './player-progression-model.mjs';
 import {createProgressionChartView} from './player-progression-view.mjs';
 import {createProgressionReadSession,fetchProgressionJson} from './player-progression-read.mjs';
-export function mountProgressionHost({host,id,locale,attributeLabel,groupLabel,keyAttributes}){
+export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel,groupLabel,keyAttributes,refreshProfile=()=>{}}){
  const lifetime=new AbortController(),signal=lifetime.signal;
  const canonical=globalThis.fcWorldState,adapter=globalThis.fcWorldClockAdapter;
  let presentation=parseProgressionState(location.search),visible=false,player=null,profileState='loading';
  let response=null,result=null,status='loading',readKey=null,ticket=0,availableSeasons=[];
  let lastLease=null,disposed=false,suspended=false;
+ let overviewVisible=false,profileWorldLease=null,overviewTicket=0,overviewKey=null,overviewResult=null,profileRefreshLease=null;
+ const arrows=createProgressionOverview({host:overviewHost,locale,attributeLabel});
  const getState=()=>canonical?.get?.();
  const lease=()=>{const s=getState(),w=s?.world;return s?.source==='authoritative'&&s.worldStatus==='ready'&&w?JSON.stringify([s.sourceRevision,w.generation,w.revision,w.seasonNumber,w.day,w.phase]):null;};
  const session=createProgressionReadSession({id,getState,waitForWorld:args=>{
@@ -38,7 +40,7 @@ export function mountProgressionHost({host,id,locale,attributeLabel,groupLabel,k
   if(result&&!session.isCurrent(result)){response=null;result=null;status='loading';readKey=null;}
   view.render({state:presentation,keyAttributes:keyAttributes(player),response,status,availableSeasons});
  }
- function clear(){ticket++;session.invalidate();readKey=null;response=null;result=null;status='loading';availableSeasons=[];}
+ function clear(){ticket++;overviewTicket++;session.invalidate();readKey=null;response=null;result=null;status='loading';availableSeasons=[];overviewKey=null;overviewResult=null;arrows.clear();}
  function load(){
   if(disposed||suspended||!visible)return;
   if(profileState!=='ready'||!player){status=profileState==='loading'?'loading':'unavailable';paint();return;}
@@ -56,7 +58,27 @@ export function mountProgressionHost({host,id,locale,attributeLabel,groupLabel,k
    readKey=key;response=null;result=null;status='error';paint();
   });
  }
- function invalidated(){if(disposed)return;clear();paint();if(visible&&!suspended)load();}
+ function loadOverview(){
+  if(disposed||suspended||!overviewVisible)return;
+  if(profileState!=='ready'||!player){overviewTicket++;overviewKey=null;overviewResult=null;arrows.clear();return;}
+  const currentLease=lease();
+  if(!currentLease){arrows.render(null,player.attributes);return;}
+  if(profileWorldLease!==currentLease){
+   arrows.render(null,player.attributes);
+   if(profileRefreshLease!==currentLease){profileRefreshLease=currentLease;refreshProfile();}
+   return;
+  }
+  const key=currentLease+':'+JSON.stringify(PROGRESSION_KEYS.map(k=>player.attributes?.[k]));
+  if(overviewKey===key){arrows.render(overviewResult&&session.isCurrent(overviewResult)?overviewResult.deltas:null,player.attributes);return;}
+  const current=++overviewTicket;overviewKey=key;overviewResult=null;arrows.clear();
+  const attributes=player.attributes;
+  void session.overview(attributes).then(value=>{
+   if(disposed||suspended||!overviewVisible||current!==overviewTicket)return;
+   if(!session.isCurrent(value)||profileWorldLease!==lease()){arrows.render(null,player.attributes);return;}
+   overviewResult=value;arrows.render(value.deltas,player.attributes);
+  }).catch(()=>{if(!disposed&&!suspended&&overviewVisible&&current===overviewTicket)arrows.render(null,player?.attributes);});
+ }
+ function invalidated(){if(disposed)return;clear();paint();if(!suspended){if(visible)load();if(overviewVisible)loadOverview();}}
  const unsubscribe=canonical?.subscribe?.(()=>{
   const next=lease();
   if(next!==lastLease){lastLease=next;invalidated();}
@@ -73,9 +95,73 @@ export function mountProgressionHost({host,id,locale,attributeLabel,groupLabel,k
   if(previous!==progressionChartQuery(presentation).toString())load();else paint();
  },{signal});
  return {update(next){
-  const was=visible;visible=next.visible;player=next.player;profileState=next.state;
+  const was=visible,wasOverview=overviewVisible;visible=next.visible;overviewVisible=next.overviewVisible;player=next.player;profileState=next.state;profileWorldLease=next.profileWorldLease;
+  if(!overviewVisible&&wasOverview){overviewTicket++;overviewKey=null;overviewResult=null;arrows.clear();}
+  if(overviewVisible)loadOverview();
   if(!visible){if(was){ticket++;readKey=null;response=null;result=null;status='loading';}return;}
   if(!was){presentation=parseProgressionState(location.search);write();readKey=null;}
   load();
- },dispose(){disposed=true;lifetime.abort();unsubscribe?.();session.dispose();view.dispose();}};
+ },dispose(){disposed=true;lifetime.abort();unsubscribe?.();session.dispose();arrows.dispose();view.dispose();}};
+}
+
+/** +1 yellow/30°, +2/+3 light green/60°, +4 or more green/90°. */
+export function progressionArrowBand(delta){
+ if(!Number.isSafeInteger(delta)||delta<1||delta>98)return null;
+ return delta===1?{band:'low',angle:30}:delta<=3?{band:'medium',angle:60}:{band:'high',angle:90};
+}
+const overviewCopy={
+ en:['Last 28 sporting days','Progression unavailable','No increase'],
+ it:['Ultimi 28 giorni sportivi','Progressione non disponibile','Nessun incremento'],
+ de:['Letzte 28 Spieltage','Entwicklung nicht verfügbar','Keine Steigerung'],
+ es:['Últimos 28 días deportivos','Progresión no disponible','Sin aumentos'],
+ fr:['28 derniers jours sportifs','Progression indisponible','Aucune hausse']
+};
+export function progressionArrowDescription({key,delta,end,locale='en',label=k=>k}){
+ const w=overviewCopy[locale]??overviewCopy.en;
+ if(!Number.isSafeInteger(delta)||delta<0||delta>98||!Number.isSafeInteger(end)||end<1||end>99||end-delta<1)return label(key)+' · '+w[1];
+ if(delta===0)return label(key)+' · '+w[0]+' · '+w[2]+' (0)';
+ return label(key)+' · '+w[0]+' · '+(end-delta)+' → '+end+' (+'+delta+')';
+}
+function createProgressionOverview({host,locale,attributeLabel}){
+ const slots=[...(host?.querySelectorAll('[data-progression-arrow]')??[])],lifetime=new AbortController(),signal=lifetime.signal;
+ const tip=document.createElement('div');tip.className='app-progression-overview-tip';tip.setAttribute('role','tooltip');tip.id='player-progression-overview-tooltip';tip.hidden=true;
+ if(slots.length)host.append(tip);
+ let anchor=null,pinned=false,lastKey=null;
+ function hide(){anchor?.removeAttribute('aria-describedby');anchor=null;pinned=false;tip.hidden=true;}
+ function show(button,text,pin=false){
+  if(anchor!==button)hide();
+  anchor=button;pinned=pin||pinned;tip.textContent=text;tip.hidden=false;
+  button.setAttribute('aria-describedby',tip.id);
+  const a=button.getBoundingClientRect(),b=tip.getBoundingClientRect();
+  const left=Math.max(8,Math.min(window.innerWidth-b.width-8,a.left+a.width/2-b.width/2));
+  tip.style.left=left+'px';tip.style.top=Math.max(8,a.top>b.height+8?a.top-b.height-6:Math.min(window.innerHeight-b.height-8,a.bottom+6))+'px';
+ }
+ function clear(){hide();lastKey=null;for(const slot of slots)slot.replaceChildren();}
+ function render(deltas,attributes){
+  const key=JSON.stringify([locale(),PROGRESSION_KEYS.map(k=>[deltas?.[k],attributes?.[k]])]);
+  if(key===lastKey)return;
+  clear();lastKey=key;
+  for(const slot of slots){
+   const key=slot.dataset.progressionArrow,delta=deltas?.[key],end=attributes?.[key];
+   const description=progressionArrowDescription({key,delta,end,locale:locale(),label:attributeLabel});
+   const band=Number.isSafeInteger(end)&&end>=1&&end<=99&&end-delta>=1?progressionArrowBand(delta):null;
+   if(!band){
+    const sr=document.createElement('span');sr.className='sr-only';sr.textContent=description;slot.append(sr);continue;
+   }
+   const b=document.createElement('button');b.type='button';b.className='app-progression-arrow';b.dataset.band=band.band;
+   b.setAttribute('aria-label',description);
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
+   const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+   path.setAttribute('d','M2 8H13M9 4L13 8L9 12');path.setAttribute('transform','rotate(-'+band.angle+' 8 8)');svg.append(path);b.append(svg);slot.append(b);
+   b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show(b,description);});
+   b.addEventListener('pointerleave',()=>{if(!pinned)hide();});
+   b.addEventListener('focus',()=>show(b,description));b.addEventListener('blur',hide);
+   b.addEventListener('click',()=>{if(anchor===b&&pinned)hide();else show(b,description,true);});
+   b.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hide();}});
+  }
+ }
+ window.addEventListener('resize',hide,{signal});document.addEventListener('scroll',hide,{capture:true,signal});
+ document.addEventListener('pointerdown',e=>{if(anchor&&!anchor.contains(e.target))hide();},{signal});
+ return {clear,render,dispose(){clear();lifetime.abort();tip.remove();}};
 }

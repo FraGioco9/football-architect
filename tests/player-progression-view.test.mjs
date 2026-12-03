@@ -175,3 +175,20 @@ test('D12 public request uses no credentials or persistent HTTP cache',async()=>
  assert.deepEqual(payload,{ok:true});assert.equal(calls[0][1].credentials,'omit');assert.equal(calls[0][1].cache,'no-store');
  await assert.rejects(fetchProgressionJson('/api/players/42/progression',{fetcher:async()=>({ok:false,status:409})}),{status:409});
 });
+
+import {progressionArrowBand,progressionArrowDescription} from '../assets/player-progression-host.mjs';
+test('D12 Overview arrow uses the exact approved gain bands and angles',()=>{
+ assert.deepEqual(progressionArrowBand(1),{band:'low',angle:30});
+ for(const gain of [2,3])assert.deepEqual(progressionArrowBand(gain),{band:'medium',angle:60});
+ for(const gain of [4,98])assert.deepEqual(progressionArrowBand(gain),{band:'high',angle:90});
+ for(const gain of [null,undefined,0,-1,1.5,99])assert.equal(progressionArrowBand(gain),null);
+});
+test('D12 Overview text distinguishes unknown, verified zero and exact before/after in all five locales',()=>{
+ for(const locale of ['en','it','de','es','fr']){
+  const base={key:'passing',end:63,locale,label:()=> 'Passing'};
+  assert.match(progressionArrowDescription({...base,delta:3}),/60 → 63 \(\+3\)/);
+  assert.match(progressionArrowDescription({...base,delta:0}),/\(0\)/);
+  assert.notEqual(progressionArrowDescription({...base,delta:null}),progressionArrowDescription({...base,delta:0}));
+  assert.doesNotMatch(progressionArrowDescription({...base,delta:63}),/→/);
+ }
+});

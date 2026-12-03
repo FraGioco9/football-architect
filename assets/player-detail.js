@@ -59,7 +59,7 @@
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
  const progressionHost=preview?null:panel.querySelector('[data-detail-progression]');
- let progressionController=null,progressionPromise=null;
+ let progressionController=null,progressionPromise=null,profileWorldLease=null;
  const historyScroll=historyHost?.querySelector('.app-player-history-scroll');
  let disposeHistoryScroll=historyScroll?.fcDisposePlayerHistoryScroll||null;
  const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
@@ -552,15 +552,16 @@
  }
  function syncProgression(){
   if(!progressionHost||!id||!active())return;
-  if(progressionController){progressionController.update({visible:view==='progression',player,state});return;}
-  if(view!=='progression'||progressionPromise)return;
+  if(progressionController){progressionController.update({visible:view==='progression',overviewVisible:view==='overview',player,state,profileWorldLease});return;}
+  if(!['overview','progression'].includes(view)||progressionPromise)return;
   progressionPromise=import('/assets/player-progression-host.mjs').then(module=>{
    if(!active())return;
-   progressionController=module.mountProgressionHost({host:progressionHost,id,locale:language,
+   progressionController=module.mountProgressionHost({host:progressionHost,overviewHost:panel,id,locale:language,
     attributeLabel:key=>(attrLabels[language()]||attrLabels.en).split('|')[attrKeys.indexOf(key)]||key,
     groupLabel:key=>tr().groups[attrGroups.indexOf(key)]||key,
-    keyAttributes:p=>(roleAttributeProfiles[p?.primary_position]?.[0]||'').split(' ').filter(Boolean)});
-   progressionController.update({visible:view==='progression',player,state});
+    keyAttributes:p=>(roleAttributeProfiles[p?.primary_position]?.[0]||'').split(' ').filter(Boolean),
+    refreshProfile:()=>{if(active()&&state==='ready'&&view==='overview')void load();}});
+   progressionController.update({visible:view==='progression',overviewVisible:view==='overview',player,state,profileWorldLease});
   }).catch(()=>{
    if(!active())return;
    const note=progressionHost.querySelector('.app-progression-message');
@@ -672,7 +673,7 @@
   const ticket=++request;
   // Protected draft detail must not expose bfcache-private candidate data
   // until rechecking the active session and server-side draft on return.
-  player=null;selectedPosition=null;state='loading';previewCommitted=false;resetPortrait();
+  player=null;profileWorldLease=null;selectedPosition=null;state='loading';previewCommitted=false;resetPortrait();
    contractData=null;contractState='loading';
   if(preview)root.hidden=true;
   const skeleton=(extra='')=>{const bar=document.createElement('span');bar.className='app-skeleton-bar'+(extra?' '+extra:'');bar.setAttribute('aria-hidden','true');return bar;};
@@ -692,10 +693,14 @@
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group',...(view==='progression'?['period','season','attributes']:[])].includes(k))))throw Error('not-found');
    const response=preview?{player:await authorizedDraft()}:await (async()=>{
+    const before=globalThis.fcWorldState?.get?.();
     const res=await fetch('/api/players/'+id+'?denomination=cc2',{credentials:'omit',cache:'no-store',signal});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
     if(res.headers.get('X-FA-CC-Denomination')!=='cc-denomination-v2')throw Error('error');
-    return await res.json();
+    const data=await res.json();
+    const after=globalThis.fcWorldState?.get?.();
+    if(before?.source==='authoritative'&&before.worldStatus==='ready'&&after?.source==='authoritative'&&after.worldStatus==='ready'&&before.sourceRevision===after.sourceRevision&&globalThis.fcWorldClockAdapter?.sameWorld(before.world,after.world)&&ticket===request)profileWorldLease=JSON.stringify([after.sourceRevision,after.world.generation,after.world.revision,after.world.seasonNumber,after.world.day,after.world.phase]);
+    return data;
    })();
    if(!active()||ticket!==request)return;
    const data=response?.player;
@@ -756,7 +761,7 @@
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
  }
  window.addEventListener('popstate',()=>{if(!active())return;view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':!preview&&new URLSearchParams(location.search).get('view')==='progression'?'progression':'overview');normalizeViewUrl();render();},{signal});
- window.addEventListener('pageshow',e=>{if(active()&&e.persisted&&(preview||view==='contract'))void load();},{signal});
+ window.addEventListener('pageshow',e=>{if(active()&&e.persisted&&(preview||view==='contract'||view==='overview'||view==='progression'))void load();},{signal});
  const observer=new MutationObserver(render);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  function dispose(){
