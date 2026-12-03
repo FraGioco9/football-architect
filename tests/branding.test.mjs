@@ -194,3 +194,11 @@ test('B09b active scroll consumers use the canonical shell viewport',()=>{
  }
  assert.match(read('assets/app.css'),/\.fc-shell-content-scroll\{[^}]*overflow-y:auto/);
 });
+
+
+test('B09b control radius and profile spacing use defined CSS values',()=>{
+ assert.match(read('assets/landing.js'),/border-radius:var\(--fc-radius-control,10px\)/);
+ assert.match(read('assets/landing.css'),/--fc-radius-control:10px/);
+ assert.match(read('assets/account.css'),/\.app-profile-field\{[^}]*gap:normal\}/);
+ assert.ok(!read('assets/account.css').includes('--'+'fa'+'-space-2'));
+});
