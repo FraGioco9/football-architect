@@ -298,3 +298,85 @@ class ContractClockStorageMigrationTest(unittest.TestCase):
             print('PC_F1_T02_A paid-history SQL fixture: original claims, payments, ledger and foreign keys preserved')
         finally:
             db.close()
+
+    def test_approved_integration_storage_is_inert(self):
+        """I4: additive 0062 only; preserve real parent schema and paid history."""
+        import hashlib
+        import sqlite3
+
+        ddl = (self.M / '0062_player_contract_integration_storage.sql').read_bytes()
+        self.assertEqual(hashlib.sha256(ddl).hexdigest(),
+                         '38d331d61f4a926363ad650be35ef4aff1a888efb57f98fa7563cd0e6c4effdf')
+        new_tables = (
+            'player_contract_clock_renewal_overrides', 'pc_clock_fact_completions',
+            'pc_clock_fact_obligations', 'payroll_canonical_proofs',
+            'pc_payroll_seal_obligations',
+        )
+        for recursive in (0, 1):
+            with self.subTest(recursive_triggers=recursive):
+                db = PROBE['prepare_baseline']()
+                try:
+                    PROBE['seed_signed_and_ledger'](db)
+                    PROBE['seed_payroll'](db)
+                    # Use all available predecessors, including 0058/0060/0061
+                    # when the corresponding independent progression PRs land.
+                    self.apply_before_clock(db, after=50)
+                    for path in sorted(self.M.glob('*.sql')):
+                        if 59 <= int(path.name[:4]) < 62:
+                            db.executescript(path.read_text(encoding='utf-8'))
+                    db.commit()
+                    db.execute(f'PRAGMA recursive_triggers={recursive}')
+                    self.assertEqual(db.execute('PRAGMA foreign_keys').fetchone(), (1,))
+                    before = self.snapshot(db)
+                    definitions = db.execute("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name").fetchall()
+                    gen = db.execute('SELECT generation FROM world_state WHERE id=1').fetchone()[0]
+                    contract = db.execute('SELECT id FROM player_signed_contracts WHERE player_id=193').fetchone()[0]
+                    h = 'a' * 64
+                    # Verify transactional rollback without installing any writers.
+                    db.executescript("BEGIN;\n" + ddl.decode('utf-8'))
+                    self.assertTrue(db.in_transaction)
+                    self.assert_preserved(db, before)
+                    db.rollback()
+                    self.assertEqual(db.execute("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name").fetchall(), definitions)
+                    db.executescript(ddl.decode('utf-8'))
+                    self.assert_preserved(db, before)
+                    after = db.execute("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name").fetchall()
+                    self.assertTrue(set(definitions) <= set(after))
+                    self.assertEqual(set(self.snapshot(db)) - set(before), set(new_tables))
+                    for table in new_tables:
+                        self.assertEqual(db.execute('SELECT COUNT(*) FROM ' + table).fetchone(), (0,))
+                        for action in ('insert', 'update', 'delete'):
+                            name = table + '_storage_hold_' + action
+                            trigger = db.execute("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?", (name,)).fetchone()
+                            self.assertIsNotNone(trigger, name)
+                            self.assertIn("RAISE(ABORT,'contract integration storage HOLD')", trigger[0])
+                    for sql, args in (
+                        ("INSERT INTO player_contract_clock_renewal_overrides VALUES(?,?,?,?,?,?)", (contract, gen, 1, 1, 1, 'release')),
+                        ("INSERT INTO pc_clock_fact_completions VALUES(?,?)", (gen, 1)),
+                        ("INSERT INTO pc_clock_fact_obligations VALUES(?,?)", (gen, 1)),
+                        ("INSERT INTO payroll_canonical_proofs(run_id,proof_json,proof_digest) VALUES(?,?,?)",
+                         ('cc-payroll', '{"schema":"payroll-proof-v2","run":{"id":"cc-payroll"}}', h)),
+                        ("INSERT INTO pc_payroll_seal_obligations(run_id) VALUES(?)", ('cc-payroll',)),
+                    ):
+                        with self.assertRaisesRegex(sqlite3.IntegrityError, 'contract integration storage HOLD'):
+                            db.execute(sql, args)
+                        with self.assertRaisesRegex(sqlite3.IntegrityError, 'contract integration storage HOLD'):
+                            db.execute(sql.replace('INSERT INTO', 'INSERT OR REPLACE INTO', 1), args)
+                    with self.assertRaisesRegex(sqlite3.IntegrityError, 'contract clock HOLD'):
+                        db.execute("INSERT INTO player_contract_clock_epochs VALUES(?,56,1,?,1,'contract-clock-v2')", (gen, h))
+                    for table in ('pc_clock_fact_obligations', 'payroll_canonical_proofs', 'pc_payroll_seal_obligations'):
+                        definition = db.execute("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?", (table,)).fetchone()[0]
+                        self.assertIn('DEFERRABLE INITIALLY DEFERRED', definition)
+                    proof_fk = db.execute('PRAGMA foreign_key_list(payroll_canonical_proofs)').fetchall()
+                    self.assertEqual({(row[3], row[4]) for row in proof_fk if row[2] == 'payroll_run_milestones'},
+                                     {('run_id', 'run_id'), ('completion_kind', 'kind')})
+                    self.assertEqual([row[2] for row in db.execute('PRAGMA index_info(player_contract_clock_club_candidates)')],
+                                     ['world_generation', 'club_key', 'start_tick', 'scheduled_end_tick'])
+                    self.assertEqual(db.execute("SELECT annual_salary_cc,due_cc,outstanding_cc FROM payroll_claim_outstanding WHERE id='cc-claim'").fetchone(),
+                                     (125, 62, 52))
+                    self.assert_preserved(db, before)
+                    for table in new_tables:
+                        self.assertEqual(db.execute('SELECT COUNT(*) FROM ' + table).fetchone(), (0,))
+                finally:
+                    db.close()
+        print('PC_F1_I4 inert storage: original history, schema, rollback, HOLD guards and deferred FK declarations preserved')
