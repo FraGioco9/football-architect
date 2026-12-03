@@ -112,6 +112,10 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.deepEqual(item?.matches??[],[{path,area:'test-review',occurrences:1}],identifier+' must only occur in its retired-global negative assertion');
  }
 
+ // The fictional standings event is an internal frontend contract, not persisted state.
+ const retiredStandingsEvent='fa'+':fictional-standings-change';
+ assert.equal(symbols.identifiers.some(value=>value.identifier===retiredStandingsEvent),false,retiredStandingsEvent+' must not remain in tracked sources');
+
  // All three shared World globals are fully retired, with no compatibility aliases.
  for(const suffix of ['CalendarModel','ClockAdapter','State']){
   const identifier='fa'+'World'+suffix;

@@ -1380,7 +1380,7 @@
     on(window,"fc:dev-progress-change",event=>{
       if(activeDebugSeason!==null)setDebugSeason(event.detail?.season);
     });
-    on(window,"fa:fictional-standings-change",event=>{
+    on(window,"fc:fictional-standings-change",event=>{
       if(activeDebugSeason!==null&&event.detail?.enabled===false)clearSeasonData();
     });
     document.getElementById("division-detail-name").textContent=definition.name;

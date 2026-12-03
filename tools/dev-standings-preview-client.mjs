@@ -75,7 +75,7 @@ async function refreshProgress(){
   if(validPath&&!await setPreviewEnabled(false))return false;
   try{sessionStorage.removeItem(FLAG)}catch{return false}
   clearHistoryPreview();syncDebugControls();devWorldClock.publish();
-  window.dispatchEvent(new CustomEvent("fa:fictional-standings-change",{detail:{enabled:false}}));
+  window.dispatchEvent(new CustomEvent("fc:fictional-standings-change",{detail:{enabled:false}}));
   window.dispatchEvent(new CustomEvent("fc:dev-progress-change",{detail:{season:0,matchdays:0}}));
   return true;
  }
@@ -419,7 +419,7 @@ function setPreviewEnabled(enabled) {
    widgetRoot?.syncVisibility();
    await syncHistoryPreview();
    try{sessionStorage.setItem(FLAG,"on")}catch{}
-   window.dispatchEvent(new CustomEvent("fa:fictional-standings-change",{detail:{enabled:true}}));
+   window.dispatchEvent(new CustomEvent("fc:fictional-standings-change",{detail:{enabled:true}}));
    return true;
   }
   try{activePreview()}
@@ -436,7 +436,7 @@ function setPreviewEnabled(enabled) {
   clearHistoryPreview();
   delete document.documentElement.dataset.fcDevSeasonTransition;
   try{sessionStorage.removeItem(FLAG)}catch{}
-  window.dispatchEvent(new CustomEvent("fa:fictional-standings-change",{detail:{enabled:false}}));
+  window.dispatchEvent(new CustomEvent("fc:fictional-standings-change",{detail:{enabled:false}}));
   return true;
  });
  transition=transition.finally(finishStandings);
@@ -476,7 +476,7 @@ if(historyPath){
 const sharedPath=/^\/(?:dashboard|settings|calendar|clubs|players)(?:\/index\.html|\/)?$/.test(location.pathname);
 if(validPath||indexPath||clubPath||sharedPath){
  if(debugSeason===0){try{sessionStorage.removeItem(FLAG)}catch{}}
- if(clubPath&&debugEnabled()&&debugSeason>0){try{sessionStorage.setItem(FLAG,'on')}catch{}window.dispatchEvent(new Event('fa:fictional-standings-change'))}
+ if(clubPath&&debugEnabled()&&debugSeason>0){try{sessionStorage.setItem(FLAG,'on')}catch{}window.dispatchEvent(new Event('fc:fictional-standings-change'))}
  syncCompetitionLinks();
  Promise.resolve().then(() => {
 
@@ -489,7 +489,7 @@ if(validPath||indexPath||clubPath||sharedPath){
     const state=window.fcWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});
     window.dispatchEvent(new CustomEvent('fc:source-change'));
-    if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fa:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:null}))}
+    if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fc:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:null}))}
     syncDebugControls();return true;
    }
   },{

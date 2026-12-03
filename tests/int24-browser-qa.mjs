@@ -1230,7 +1230,7 @@ try {
   sessionStorage.setItem('football-conductor:standings-dev-season','2');
   sessionStorage.setItem('football-conductor:standings-dev-matchdays','15');
   sessionStorage.removeItem('football-conductor:calendar-dev-world-day');
-  window.dispatchEvent(new Event('fa:fictional-standings-change'));
+  window.dispatchEvent(new Event('fc:fictional-standings-change'));
  });
  await formPage.reload({waitUntil:"domcontentloaded"});
  await formPage.waitForSelector('.app-world-form-glyph');
