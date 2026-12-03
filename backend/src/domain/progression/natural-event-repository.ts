@@ -47,6 +47,7 @@ export async function commitIsolatedNaturalEvent(db:Database,playerId:number,bou
  const requestHash=await progressionDigest(['fa-isolated-natural-event-v1',playerId,eventId,boundary.revision,bound.keyVersion,bound.keyCheck,bound.rulesetHash,naturalHash]);
  const prior=await receipt(db,playerId,eventId);
  if(prior){check(prior.request_hash===requestHash,'conflicting progression retry');return result(prior);}
+ try{
  const snapshot=await readPrivateProgressionSnapshot(db,playerId,boundary,context);
  const stored=snapshot.stored;
  if(!stored)throw Error('player progression not initialized');
@@ -113,10 +114,18 @@ export async function commitIsolatedNaturalEvent(db:Database,playerId:number,bou
  const committed=await receipt(db,playerId,eventId);
  if(!committed||committed.request_hash!==requestHash)throw Error('progression receipt unavailable');
  return result(committed);
+ }catch(error){
+  // A concurrent identical request can commit between ANY preflight reads,
+  // not just during the final D1 batch. The immutable request binding is
+  // sufficient for receipt-first replay; a different request stays rejected.
+  const winner=await receipt(db,playerId,eventId);
+  if(winner&&winner.request_hash===requestHash)return result(winner);
+  throw error;
+ }
 }
 const labels=['Natural Development','Group Training','Individual Training','Sporting Experience'] as const;
 /** Internal bounded allowlisted history read model; no HTTP route or UI contract.
- * Cursor counts only change-bearing events selected by this server helper. */
+ * Internal sequence cursor selects complete change-bearing events; it is not a public wire field. */
 export async function readAttributeProgressionHistory(db:Database,playerId:number,afterSequence=0,limitEvents=20){
  check(whole(playerId,1)&&whole(afterSequence)&&whole(limitEvents,1)&&limitEvents<=100,'invalid history page');
  const [baselineResult,changeResult]=await db.batch([

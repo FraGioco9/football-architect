@@ -1,7 +1,7 @@
 import {beforeAll,expect,it} from 'vitest';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
-import type {Database} from '../src/database.ts';
+import type {Database,Statement} from '../src/database.ts';
 import {readWorld} from '../src/world-repository.ts';
 import {PROGRESSION_ATTRIBUTES,createProgressionRuleset} from '../src/domain/progression/attribute-xp.ts';
 import {createPrivateProgressionContext} from '../src/domain/progression/private-progression-context.ts';
@@ -127,4 +127,26 @@ it('subsequent event uses original baseline, bounded change history and immutabl
   await expect(db.prepare('DELETE FROM '+t+' WHERE player_id=?').bind(f.id).run()).rejects.toThrow();
  }
  await expect(readAttributeProgressionHistory(db,f.id,0,101)).rejects.toThrow();
+});
+
+it('recovers matching winner that commits between preflight reads',async()=>{
+ const f=await fixture();let winner:Awaited<ReturnType<typeof commitIsolatedNaturalEvent>>|undefined;
+ let fired=false;
+ function wrap(statement:Statement):Statement{
+  return {bind:(...values)=>wrap(statement.bind(...values)),
+   async first<T>(){
+    if(!fired){fired=true;winner=await commitIsolatedNaturalEvent(db,f.id,f.boundary,f.ctx,rules);}
+    return statement.first<T>();
+   },
+   run:<T>()=>statement.run<T>(),
+   all:<T>()=>statement.all<T>()
+  };
+ }
+ const racing:Database={prepare(sql){
+  const statement=db.prepare(sql);
+  return sql.includes('ORDER BY event_sequence DESC LIMIT 1')?wrap(statement):statement;
+ },batch:statements=>db.batch(statements)};
+ expect(await commitIsolatedNaturalEvent(racing,f.id,f.boundary,f.ctx,rules)).toEqual(winner);
+ expect(fired).toBe(true);
+ expect(await counts(f.id)).toEqual([1,1,winner!.changeCount]);
 });
