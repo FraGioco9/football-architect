@@ -137,7 +137,7 @@ function render(context){
 }
 const listener=event=>render(event.detail);
 window.addEventListener("fa:competition-context-change",listener);
-const refresh=()=>render(window.faCompetitionContext);
+const refresh=()=>render(window.fcCompetitionContext);
 window.addEventListener('fc:competition-season-read-state',refresh);
 window.addEventListener('fa:source-change',refresh);
 const unsubscribeWorld=window.faWorldState?.subscribe?.(refresh);
@@ -149,7 +149,7 @@ const dispose=()=>{
  if(typeof unsubscribeWorld==='function')unsubscribeWorld();
  mounted.delete(panel);
 };
-mounted.set(panel,dispose);render(window.faCompetitionContext);return dispose;
+mounted.set(panel,dispose);render(window.fcCompetitionContext);return dispose;
 }
 window.fcMountCompetitionAwards=mountAwards;
 mountAwards();

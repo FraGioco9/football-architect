@@ -198,7 +198,7 @@
   let publicSeasonConfirmed=Boolean(confirmedPublicWorld())||serverSeason!==null||
     new URL(window.location.href).searchParams.get('season')==='1';
   // Season 1 is a provisional display context, not an official calendar/history.
-  const configuredChoices=()=>window.faCompetitionContext&&window.fcCompetitionRules?.fixtureChoices(window.faCompetitionContext.definition);
+  const configuredChoices=()=>window.fcCompetitionContext&&window.fcCompetitionRules?.fixtureChoices(window.fcCompetitionContext.definition);
   const validFixtureRound=value=>{const choices=configuredChoices();return choices?choices.some(c=>c.value===value):model.validRound(value)||value==="playoffs"||value==="playout"};
   // Cup URLs identify grouped phases; :1/:2 tokens are internal or legacy only.
   const normalizeCupRound=value=>{
@@ -274,7 +274,7 @@
     if(focus)tabs[index].focus({preventScroll:true});
     if(focus||(previousView!==undefined&&previousView!==state.view))revealSelectedTab();
     window.faAppRenderLanguage?.();
-    if(!pendingPublicSeason)window.faCompetitionContextApi?.selectSeason(Number(state.season));
+    if(!pendingPublicSeason)window.fcCompetitionContextApi?.selectSeason(Number(state.season));
     for(const listener of listeners)listener({...state});
     // Notify DEV enhancements even when they initialize before this router.
     window.dispatchEvent(new CustomEvent("fa:competition-route-change",{detail:{...state}}));

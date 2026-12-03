@@ -1837,7 +1837,7 @@
   function renderLanguage() {
     const strings = copies[language()];
     const runtime=typeof window!=="undefined"?window:null;
-    const definition=runtime?.faCompetitionContext?.definition;
+    const definition=runtime?.fcCompetitionContext?.definition;
     const rulesPanel=document.getElementById("competition-panel-rules");
     if(rulesPanel&&definition&&runtime.fcCompetitionRulesView){
       try{runtime.fcCompetitionRulesView.update(rulesPanel,definition,language());}

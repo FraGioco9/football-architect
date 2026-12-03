@@ -35,7 +35,7 @@
       const panel=panels.get(view);
       if(!panel?.querySelector||!page.querySelector)return;
       let current=panel.querySelector('[data-competition-skeleton-root]');
-      if(!loading||view!=='history'&&confirmedEmpty(panel,root.faCompetitionContext,root.faCompetitionRoute?.get?.())){current?.remove();return;}
+      if(!loading||view!=='history'&&confirmedEmpty(panel,root.fcCompetitionContext,root.faCompetitionRoute?.get?.())){current?.remove();return;}
       const preview=root.fcDebugEnabled===true&&root.document.documentElement.dataset.fcDevSeasons!==undefined;
       const season=Number((preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??(preview?root.faFixturesInitialProgress?.currentSeason:undefined)??1);
       if(view==='history'&&preview&&season===0){

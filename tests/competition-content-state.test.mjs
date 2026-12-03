@@ -141,7 +141,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  const definition={id:'IT-1'};
  const initial={definition,selectedSeason:1,revision:1,seasonData:winnerData};
  const window={
-  faCompetitionContext:initial,faAppRenderLanguage(){},
+  fcCompetitionContext:initial,faAppRenderLanguage(){},
   fcCompetitionRulesView:{awardIds:()=>['champion','player']},
   fcCompetitionRenderDOM:{sync(current,next){current.replaceChildren(...next.children)}},
   addEventListener:(type,handler)=>{listeners[type]=handler},removeEventListener(type,handler){if(listeners[type]===handler)delete listeners[type]}
@@ -187,11 +187,11 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
   const walk=entry=>{if(entry.dataset.awardPreseasonPlaceholder==='true')result.push(entry.textContent);for(const child of entry.children)walk(child)};
   walk(panel);return result;
  };
- window.faCompetitionContext=preseason;changed(preseason);
+ window.fcCompetitionContext=preseason;changed(preseason);
  assert.deepEqual(placeholders(),['PENDING'],'a supplied winner is still visible');
  world={seasonNumber:1,day:0,phase:'preparing'};
  const empty={...initial,revision:6,seasonData:null};
- window.faCompetitionContext=empty;window.fcCompetitionSeasonReadState.state='empty';changed(empty);
+ window.fcCompetitionContext=empty;window.fcCompetitionSeasonReadState.state='empty';changed(empty);
  assert.deepEqual(placeholders(),['PENDING','PENDING']);
  window.fcCompetitionSeasonReadState.state='unavailable';listeners['fc:competition-season-read-state']();
  assert.deepEqual(placeholders(),[],'error is not a confirmed preseason');
@@ -210,15 +210,15 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  listeners['fa:source-change']();
  assert.equal(xiCards().length,1);assert.equal(pitches().length,0);
  const xiRecipient={...preseason,seasonData:{...preseason.seasonData,world,awards:{xi:{recipients:[{name:'Verified recipient'}]}}}};
- window.fcCompetitionSeasonReadState.state='partial';window.faCompetitionContext=xiRecipient;changed(xiRecipient);
+ window.fcCompetitionSeasonReadState.state='partial';window.fcCompetitionContext=xiRecipient;changed(xiRecipient);
  assert.equal(pitches().length,1);assert.deepEqual(chips(),['Verified recipient']);
- window.fcCompetitionSeasonReadState.state='empty';window.faCompetitionContext=empty;changed(empty);
+ window.fcCompetitionSeasonReadState.state='empty';window.fcCompetitionContext=empty;changed(empty);
  assert.equal(pitches().length,0);
  window.fcCompetitionSeasonReadState.state='unavailable';listeners['fc:competition-season-read-state']();assert.equal(pitches().length,1);
  window.fcCompetitionSeasonReadState.state='empty';world={seasonNumber:1,day:0,phase:'preparing'};listeners['fa:source-change']();assert.equal(pitches().length,0);
  world={seasonNumber:1,day:1,phase:'active'};listeners['fa:source-change']();assert.equal(pitches().length,1);
  window.fcCompetitionRulesView.awardIds=()=>['champion','player'];
- window.faCompetitionContext=initial;
+ window.fcCompetitionContext=initial;
  const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
  dispose();dispose();assert.equal(listeners['fa:competition-context-change'],undefined);
  const next=window.fcMountCompetitionAwards(panel);assert.notEqual(next,dispose);
@@ -436,7 +436,7 @@ test('confirmed pre-kickoff entrants show dash placeholders without real rank, p
   'pre-kickoff mobile rank is the unknown marker');
  assert.match(page,/row\.pts == null \? "—" : String\(row\.pts\)/,
   'pre-kickoff mobile points are shown as unknown, not hidden or zero');
- assert.match(page,/!hasPlayedLeagueMatches\(window\.faCompetitionContext\?\.seasonData\)/,
+ assert.match(page,/!hasPlayedLeagueMatches\(window\.fcCompetitionContext\?\.seasonData\)/,
   'position outcome legend is withheld until a real game');
  assert.doesNotMatch(read('assets/app.css'),/data-standings-prekickoff/,
   'compact view preserves its original full layout with unknown values');

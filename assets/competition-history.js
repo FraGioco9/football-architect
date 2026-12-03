@@ -70,7 +70,7 @@
   const scopeDispose=panel?window.fcMountCompetitionHistoryScope(panel):null;
   let disposed=false;
   const clubDialogs=new Map();
-  const competitionId=window.faCompetitionContext?.definition.id||document.querySelector('meta[name="fa-competition"]')?.content;
+  const competitionId=window.fcCompetitionContext?.definition.id||document.querySelector('meta[name="fa-competition"]')?.content;
   const fields={
     seasonGoals:["goals",true],seasonAssists:["assists",true],
     seasonCleanSheets:["cleanSheets",true],
@@ -112,7 +112,7 @@
         season.playerStatsComplete!==true||!Array.isArray(season.playerStats))
         throw Error("Invalid completed player season");
       seenSeasons.add(season.seasonId);
-      const definition=window.faCompetitionContext?.currentDefinition||window.faCompetitionContext?.definition;
+      const definition=window.fcCompetitionContext?.currentDefinition||window.fcCompetitionContext?.definition;
       // The pre-snapshot canonical player-history contract is a known domestic
       // legacy format only after the provenance/completeness checks above.
       const record=definition?.category==='domestic'&&!Object.hasOwn(season,'rulesSnapshot')&&season.rulesVersion===undefined
@@ -187,7 +187,7 @@
   function clubName(id){
     const archived=archivedClubNames.get(id);
     if(archived)return archived;
-    const context=window.faCompetitionContext;
+    const context=window.fcCompetitionContext;
     const clubs=context?.seasonData?.participants||
       (context?.definition?.category==='domestic'?window.fcCompetitionDivision?.clubs:[])||[];
     return clubs.find(club=>club.countryId+'-'+club.clubId===id)?.primaryName||null;
@@ -235,7 +235,7 @@
   }
   function render(){
     if(disposed||!panel)return;
-    const context=window.faCompetitionContext;
+    const context=window.fcCompetitionContext;
     const clubs=context?.seasonData?.participants||(context?.definition?.category==='domestic'?window.fcCompetitionDivision?.clubs:[])||[];
     const presentation=JSON.stringify([document.documentElement.lang,partial,results,clubs.map(c=>[c.countryId,c.clubId,c.primaryName]),[...archivedClubNames]]);
     const cards=[...panel.querySelectorAll("[data-history-player-record]")];

@@ -28,7 +28,7 @@ function fixture(id){
  const panel=node('section'),card=node('article');card.dataset.historyPlayerRecord='seasonGoals';card.dataset.historyScope='season';
  card.append(node('h5','Goals'));panel.append(card);document.body.append(panel);
  document.getElementById=id=>id==='competition-panel-history'?panel:null;document.querySelector=()=>null;
- const window={faRoutesRegistry:routeRegistry,fcCompetitionModel:model,faCompetitionContext:{definition,currentDefinition:definition,seasonData:{participants:definition.category==='domestic'?domesticManifest.find(d=>d.id===id).clubs.slice(0,2):[{countryId:'IT',clubId:1,primaryName:'Italian Club'},{countryId:'ENG',clubId:1,primaryName:'English Club'}]}},addEventListener(){}};
+ const window={faRoutesRegistry:routeRegistry,fcCompetitionModel:model,fcCompetitionContext:{definition,currentDefinition:definition,seasonData:{participants:definition.category==='domestic'?domesticManifest.find(d=>d.id===id).clubs.slice(0,2):[{countryId:'IT',clubId:1,primaryName:'Italian Club'},{countryId:'ENG',clubId:1,primaryName:'English Club'}]}},addEventListener(){}};
  runInNewContext(readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8'),{window,document});
  return {window,document,panel,card,definition};
 }

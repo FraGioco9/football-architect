@@ -215,7 +215,7 @@ test('History player records resolve archived club names across seasons and coun
  const end=source.indexOf('  function seasonLink(',start);
  assert.ok(start>=0&&end>start,'Historical club lookup exists');
  const window={
-  faCompetitionContext:{
+  fcCompetitionContext:{
    definition:{category:'international'},
    seasonData:{participants:[{countryId:'IT',clubId:1,primaryName:'Current entrant'}]}
   },
@@ -691,7 +691,7 @@ test('NAV-PERSIST-01 Competition History disposal releases dialogs, listeners an
  const document={documentElement:{lang:'en'},getElementById:id=>id===panel.id?panel:null,
   querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,createElement:element,
   createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
- const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id},faCompetitionContext:{definition:{id:'IT-1'}}};
+ const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id},fcCompetitionContext:{definition:{id:'IT-1'}}};
  runInNewContext(source,{window,document});
  const dispose=window.fcMountCompetitionHistoryUi(panel),api=window.faHistoryPlayerUI,records=window.faHistoryPlayerRecords,sync=window.fcSyncHistoryRecords;
  assert.equal(window.fcMountCompetitionHistoryUi(panel),dispose);assert.equal(listeners.size,2);

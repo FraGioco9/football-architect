@@ -6,7 +6,7 @@
   function mountCompetitionFixtures(pageRoot=document){
   const byId=id=>pageRoot===document?document.getElementById(id):pageRoot.querySelector("#"+id);
   const model=window.fcCompetitionModel;
-  const rules=window.fcCompetitionRules;let definition=window.faCompetitionContext?.definition;
+  const rules=window.fcCompetitionRules;let definition=window.fcCompetitionContext?.definition;
   if(!definition||!rules)return;
   let {capacity}=definition;
   let league=definition.rules.phases.find(p=>p.rankOutcomes);
@@ -228,7 +228,7 @@
         if(!tie||!Number.isInteger(g.leg)||g.leg<1||g.leg>tie.legs)throw Error('Invalid knockout fixture');
         const identity=phase.id+':'+tie.id+':'+g.leg;
         if(tieLegs.has(identity))throw Error('Duplicate configured tie leg');tieLegs.add(identity);
-        const data=window.faCompetitionContext?.seasonData,table=data?.statistics?.standings;
+        const data=window.fcCompetitionContext?.seasonData,table=data?.statistics?.standings;
         if(!Array.isArray(table)||table.length!==capacity||table.some(row=>row.played!==roundCount))throw Error('Unresolved knockout qualification');
         const participants=rules.tieParticipants(definition,tie.id,table,(data.results||[]).filter(r=>r?.id||r?.tieId));
         const first=rules.homeOrder(definition,tie.id,participants,table),order=g.leg===2?[...first].reverse():first;
@@ -362,7 +362,7 @@
   }
   function render(){
     if(!active())return;
-    const supplied=window.faCompetitionContext?.seasonData;
+    const supplied=window.fcCompetitionContext?.seasonData;
     const authoritative=supplied?.provenance?.kind==='authoritative'&&String(supplied.season)===navigation.get().season;
     const available=rounds!==null&&(authoritative||availableSeasons.has(navigation.get().season)||
       publishedSeason===navigation.get().season);
@@ -486,7 +486,7 @@
     }else fields.list.replaceChildren(...matches);
     fields.summary.replaceChildren(element('span','',selectedLabel.textContent),element('strong','',String(matches.filter(item=>item.dataset.fixtureMatch).length)),word('fixturesMatchUnit','matches'));
     // Do not interpret missing or stale season data as an empty schedule.
-    const context=window.faCompetitionContext,data=context?.seasonData;
+    const context=window.fcCompetitionContext,data=context?.seasonData;
     const matching=data&&String(data.season)===String(context.selectedSeason)&&String(context.selectedSeason)===String(navigation.get().season);
     // The entrants-only sporting projection intentionally has fixtures:null
     // until the world calendar is published. A separately verified, already
@@ -653,13 +653,13 @@
   on(fields.next,"click",()=>{if(!fields.next.disabled)select(configured[configured.findIndex(c=>c.value===selected)+1].value)});
   // Validate before returning a commit function; rejected input leaves the view intact.
   const api=window.faFixtures={
-    prepare(fixtures,{currentMatchday:current=null,postseason:games=[],definition:applicable=window.faCompetitionContext?.definition,participants=null}={}){
+    prepare(fixtures,{currentMatchday:current=null,postseason:games=[],definition:applicable=window.fcCompetitionContext?.definition,participants=null}={}){
       if(!active())return ()=>{};
       updateDefinition(applicable);
       // Future domestic seasons can promote clubs outside the inaugural 16.
       // Validate against the selected season's supplied membership, not the
       // Season 1 DOM catalogue. Rejected preparation must not mutate live UI.
-      const context=window.faCompetitionContext;
+      const context=window.fcCompetitionContext;
       const scoped=participants??(context?.seasonData&&context.selectedSeason===context.seasonData.season?context.seasonData.participants:null);
       const nextClubs=Array.isArray(scoped)?new Map(scoped.map(club=>[international?rules.clubKey(club):club.clubId,club])):clubs;
       if(Array.isArray(scoped)&&(nextClubs.size!==capacity||scoped.some(club=>!club||!Number.isInteger(club.clubId)||!club.primaryName)))throw Error('Invalid season participants');
@@ -688,8 +688,8 @@
     {attributes:true,attributeFilter:["lang","data-fa-standings-loading"]});
   function contextChanged(){
     if(!active())return;
-    updateDefinition(window.faCompetitionContext?.definition);
-    const context=window.faCompetitionContext,data=context?.seasonData;
+    updateDefinition(window.fcCompetitionContext?.definition);
+    const context=window.fcCompetitionContext,data=context?.seasonData;
     if(!international&&data&&data.provenance?.kind!=='authoritative')return; // The protected domestic adapter commits transactionally through prepare().
     // The existing published IDs remain valid when this world's results hydrate.
     if(!data){
@@ -717,7 +717,7 @@
       if(data.entrantsOnly===true&&publishedLookup&&publishedKey===key&&rounds){
         render();return;
       }
-      const calendar=window.faWorldCalendarModel?.projectCompetition(window.faCompetitionContext.selectedSeason,definition.id);
+      const calendar=window.faWorldCalendarModel?.projectCompetition(window.fcCompetitionContext.selectedSeason,definition.id);
       const current=data.provenance?.kind==='authoritative'?data.currentMatchday:calendar?rules.currentFixtureChoice(definition,calendar,window.fcDevWorldClockSnapshot||window.faWorldClockSnapshot):null;
       window.faFixtures.prepare(data.fixtures,{currentMatchday:current,postseason:data.postseason||[],definition})();
       if(data.provenance?.kind==='authoritative')void readPublishedFixtures();
@@ -774,7 +774,7 @@
   /** Read only the officially committed draw, even before worldwide publication. */
   async function readPublishedFixtures(){
     if(!active())return;
-    const context=window.faCompetitionContext,source=window.faWorldState?.get?.();
+    const context=window.fcCompetitionContext,source=window.faWorldState?.get?.();
     const route=navigation.get(),season=Number(route.season);
     if(!['standings','fixtures','postseason'].includes(route.view)||source?.source!=='authoritative'||source?.worldStatus!=='ready'||!source.world||
        !Number.isSafeInteger(season)||season<1||context?.selectedSeason!==season||
@@ -794,7 +794,7 @@
         return;
       }
       try{
-        const scored=window.faCompetitionContext?.seasonData;
+        const scored=window.fcCompetitionContext?.seasonData;
         const hasOfficialScores=scored?.provenance?.kind==='authoritative'&&scored.season===season&&scored.entrantsOnly!==true;
         const commit=hasOfficialScores?null:window.faFixtures.prepare(cached.games,{
           currentMatchday:null,postseason:[],definition,participants:cached.participants
@@ -866,7 +866,7 @@
           tieId:null,leg:null,neutral:false,homeGoals:null,awayGoals:null,kickoff:null,
           afterExtraTime:false,penalties:null};
       });
-      const initialData=window.faCompetitionContext?.seasonData;
+      const initialData=window.fcCompetitionContext?.seasonData;
       const hasInitialScores=initialData?.provenance?.kind==='authoritative'&&initialData.season===season&&initialData.entrantsOnly!==true;
       const confirmed=initialData?.provenance?.kind==='authoritative'&&initialData.season===season&&initialData.entrantsOnly===true;
       // Reuse an already verified roster without an extra catalogue await.
@@ -883,14 +883,14 @@
       if(!active()||seq!==fetchSequence||latest?.source!=='authoritative'||latest.worldStatus!=='ready'||
          key!==publishedWorldKey(season,latest)||
          navigation.get().season!==String(season)||
-         window.faCompetitionContext?.selectedSeason!==season)return;
+         window.fcCompetitionContext?.selectedSeason!==season)return;
       // Keep real sporting results: never overwrite them with a zero-score draw.
       // Keep the league draw in the shared Fixtures store even when the
       // published collection was first requested from the Postseason tab.
       // Otherwise switching tabs sees the deduplicated key but no schedule.
       // Already scored official seasons are never overwritten, even if the
       // authoritative season hydrated while the manifest request was pending.
-      const scored=window.faCompetitionContext?.seasonData;
+      const scored=window.fcCompetitionContext?.seasonData;
       const hasOfficialScores=scored?.provenance?.kind==='authoritative'&&scored.season===season&&scored.entrantsOnly!==true;
       const commit=hasOfficialScores?null:window.faFixtures.prepare(games,{currentMatchday:null,postseason:[],definition,participants});
       publishedSeason=String(season);publishedKey=key;publishedIds=new Set(league.map(f=>f.matchId));
@@ -955,11 +955,11 @@
     publishedCache.clear();
     publishedSeason=null;publishedIds.clear();publishedLookup=null;publishedKey=null;pendingKey=null;
     fetchSequence++;publishedAbort?.abort();publishedAbort=null;notifyPublishedMatchLinks();syncKnockoutLinks();
-    if(window.faCompetitionContext?.seasonData?.provenance?.kind!=='dev')void readPublishedFixtures();
+    if(window.fcCompetitionContext?.seasonData?.provenance?.kind!=='dev')void readPublishedFixtures();
   });
   on(window,'fc:world-clock-snapshot',event=>{
-    if(!international||window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative')return;
-    const calendar=window.faWorldCalendarModel?.projectCompetition(window.faCompetitionContext.selectedSeason,definition.id);
+    if(!international||window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative')return;
+    const calendar=window.faWorldCalendarModel?.projectCompetition(window.fcCompetitionContext.selectedSeason,definition.id);
     currentMatchday=calendar?displayValue(rules.currentFixtureChoice(definition,calendar,event.detail)):null;render();
   });
   function dispose(){

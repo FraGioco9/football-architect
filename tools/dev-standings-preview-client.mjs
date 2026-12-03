@@ -69,7 +69,7 @@ async function refreshProgress(){
  const finishStandings=window.faStandingsLoading?.begin()||(()=>{});
  try{
  if(!debugEnabled()){syncDebugControls();return true;}
- window.faCompetitionContextApi?.setDebugSeason(debugSeason);
+ window.fcCompetitionContextApi?.setDebugSeason(debugSeason);
  window.faCompetitionRoute?.setSeasonLimit?.(debugSeason);
  if(debugSeason===0){
   if(validPath&&!await setPreviewEnabled(false))return false;
@@ -250,7 +250,7 @@ function historyExpandableHolders(card,holders,metric,result){
  trigger.type="button";trigger.dataset.historyRecordExpand=metric;
  trigger.setAttribute("aria-haspopup","dialog");
  trigger.addEventListener("click",()=>{
-  const divisionId=window.fcCompetitionDivision?.id||window.faCompetitionContext?.definition?.id;
+  const divisionId=window.fcCompetitionDivision?.id||window.fcCompetitionContext?.definition?.id;
   window.fcHistoryDialog.openClubs({
    title:card.querySelector("h5")?.textContent||"",
    value:card.querySelector(".app-competition-stat-value")?.textContent||"",
@@ -519,8 +519,8 @@ if(validPath||indexPath||clubPath||sharedPath){
    if(next===renderedSeason)return seasonRefresh;
    const request=++seasonRequest;
    renderedSeason=next;
-   window.faCompetitionContextApi?.selectSeason(selectedSeason());
-   window.faCompetitionContextApi?.clearSeasonData();
+   window.fcCompetitionContextApi?.selectSeason(selectedSeason());
+   window.fcCompetitionContextApi?.clearSeasonData();
    // Prevent even one frame of previous-season data while DEV hydration is pending.
    if(previewState!=="ON"){
     delete document.documentElement.dataset.fcDevSeasonTransition;
@@ -703,8 +703,8 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     };
     // Complete all asynchronous preparation before touching the visible table.
     const [tbody,fixturesApi] = await Promise.all([waitForRows(),waitForFixturesApi()]);
-    const contextRevision=window.faCompetitionContext?.revision;
-    const publishContext=()=>window.faCompetitionContextApi?.replaceSeasonData({
+    const contextRevision=window.fcCompetitionContext?.revision;
+    const publishContext=()=>window.fcCompetitionContextApi?.replaceSeasonData({
       season,rulesVersion:complete.rulesVersion,rulesSnapshot:complete.rulesSnapshot,
       participants:division.clubs,fixtures:fixtureData,
       results:fixtureData.filter(game=>game.homeGoals!==null&&game.awayGoals!==null),

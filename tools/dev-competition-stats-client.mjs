@@ -54,8 +54,8 @@ function createStatsPreviewProvider(){
  const enabled=()=>{try{return window.fcDebugEnabled===true&&sessionStorage.getItem('football-conductor:standings-dev-preview')==='on'}catch{return false}};
  const signature=statistics=>JSON.stringify(statistics?{overview:statistics.overview,teams:statistics.teams,players:statistics.players}:null);
  async function refresh(){
-  const token=++epoch,context=window.faCompetitionContext,definition=context?.definition;
-  if(destroyed||!enabled()||definition?.category!=='domestic'||!context.seasonData||!window.faCompetitionContextApi)return false;
+  const token=++epoch,context=window.fcCompetitionContext,definition=context?.definition;
+  if(destroyed||!enabled()||definition?.category!=='domestic'||!context.seasonData||!window.fcCompetitionContextApi)return false;
   let progress;try{progress=readPreviewProgress(sessionStorage)}catch{return false}
   if(progress.season===0||document.documentElement.dataset.fcDevCurrentSeason==='0')return false;
   const division=window.fcCompetitionDivision;
@@ -74,11 +74,11 @@ function createStatsPreviewProvider(){
    teams:aggregate.teams.map(team=>({clubKey:definition.countryId+'-'+team.clubId,clubName:team.clubName,mp:team.mp,gf:team.gf,ga:team.ga,w:team.w,cs:team.cs,ppg:team.ppg,gd:team.gd,unbeatenStreak:team.unbeatenStreak})),
    players:[]
   };
-  const current=window.faCompetitionContext;
+  const current=window.fcCompetitionContext;
   if(destroyed||token!==epoch||!enabled()||current?.revision!==context.revision||current.selectedSeason!==context.selectedSeason||
     readPreviewProgress(sessionStorage).season===0||document.documentElement.dataset.fcDevCurrentSeason==='0')return false;
   if(signature(current.seasonData.statistics)===signature(statistics))return false;
-  return window.faCompetitionContextApi.replaceSeasonData({...data,statistics:{...data.statistics,...statistics}},context.revision);
+  return window.fcCompetitionContextApi.replaceSeasonData({...data,statistics:{...data.statistics,...statistics}},context.revision);
   }finally{finishStats();}
  }
  const events=['fa:competition-context-change','fc:dev-progress-change','fa:fictional-standings-change','pageshow'];
