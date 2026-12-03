@@ -1043,6 +1043,8 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       }
     }
     // Real uploaded club SVGs must load in both standings presentations.
+    // Coverage is canonical data, not a permanent assumption that every league has missing crests.
+    const crestManifest=JSON.parse(await readFile(join(root,'competitions/_shared/manifest.json'),'utf8'));
     for(const width of [1440,390]){
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
       for(const country of ['DE','BR','PT']){
@@ -1052,17 +1054,25 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
         // Admin; crest rendering requires explicit fictional DEV identities.
         await visitUnknownStandings('/competitions/'+country.toLowerCase()+'-1/standings','dark');
         const selector='[data-club-crest="'+country+'-1"]';
+        const crestDivision=crestManifest.divisions.find(d=>d.id===country+'-1');
+        assert.equal(crestDivision?.clubs.length,16,'Canonical first-division crest fixture');
+        const expectedCrests=Object.fromEntries(crestDivision.clubs.map(c=>{
+          const id=c.countryId+'-'+c.clubId;
+          return [id,crestManifest.clubCrests[id]||null];
+        }));
+        const expectedMissing=Object.values(expectedCrests).filter(path=>path===null).length*2;
+        await wait("(()=>{const hosts=[...document.querySelectorAll('.app-world-standings [data-club-crest]')],expected="+JSON.stringify(expectedCrests)+";return hosts.length===32&&hosts.every(h=>Object.hasOwn(expected,h.dataset.clubCrest)&&(!expected[h.dataset.clubCrest]||(h.dataset.clubCrestLoaded==='true'&&h.querySelector('img')?.naturalWidth>0)))})()");
         await wait("(()=>{const hosts=[...document.querySelectorAll("+JSON.stringify('.app-world-standings '+selector)+")];return hosts.length===2&&hosts.every(n=>n.dataset.clubCrestLoaded==='true'&&n.querySelector('img')?.naturalWidth>0)})()");
         // Preserve the strict rendering assertion below, but sample it only
         // after the responsive projection and its loaded SVG are actually visible.
         await wait("(()=>{const hosts=[...document.querySelectorAll("+JSON.stringify('.app-world-standings '+selector)+")].filter(n=>n.getClientRects().length);return hosts.length===1&&hosts.every(n=>{const i=n.querySelector('img');if(!i)return false;const r=i.getBoundingClientRect();return i.complete&&i.naturalWidth>0&&r.width>0&&r.height>0&&getComputedStyle(i).visibility==='visible'})})()");
-        const state=await run("(()=>{const hosts=[...document.querySelectorAll("+JSON.stringify('.app-world-standings '+selector)+")],visible=hosts.filter(n=>n.getClientRects().length),missing=[...document.querySelectorAll('[data-club-crest]')].filter(n=>!Object.hasOwn(window.faClubCrests,n.dataset.clubCrest));return {hosts:hosts.length,visible:visible.length,images:visible.every(n=>{const i=n.querySelector('img'),b=i.getBoundingClientRect();return i.complete&&i.naturalWidth>0&&b.width>0&&b.height>0&&getComputedStyle(i).visibility==='visible'}),fallback:missing.length>0&&missing.every(n=>!n.querySelector('img')&&n.dataset.clubCrestLoaded!=='true')}})()");
+        const state=await run("(()=>{const hosts=[...document.querySelectorAll("+JSON.stringify('.app-world-standings '+selector)+")],visible=hosts.filter(n=>n.getClientRects().length),all=[...document.querySelectorAll('.app-world-standings [data-club-crest]')],expected="+JSON.stringify(expectedCrests)+",missing=all.filter(n=>Object.hasOwn(expected,n.dataset.clubCrest)&&expected[n.dataset.clubCrest]===null);return {hosts:hosts.length,visible:visible.length,images:visible.every(n=>{const i=n.querySelector('img'),b=i.getBoundingClientRect();return i.complete&&i.naturalWidth>0&&b.width>0&&b.height>0&&getComputedStyle(i).visibility==='visible'}),allHosts:all.length,identity:Object.keys(expected).every(id=>all.filter(h=>h.dataset.clubCrest===id).length===2),known:all.filter(h=>expected[h.dataset.clubCrest]).every(h=>{const i=h.querySelector('img');return h.dataset.clubCrestLoaded==='true'&&i?.naturalWidth>0&&i.getAttribute('src')==='/'+expected[h.dataset.clubCrest]}),missing:missing.length,fallback:missing.every(n=>!n.querySelector('img')&&n.dataset.clubCrestLoaded!=='true')}})()");
         const geometry=await run("(()=>{const h=[...document.querySelectorAll("+JSON.stringify('.app-world-standings '+selector)+")].find(n=>n.getClientRects().length),b=h.getBoundingClientRect(),r=h.closest('tr,summary').getBoundingClientRect();return {width:b.width,height:b.height,row:r.height,overflow:document.documentElement.scrollWidth>innerWidth}})()");
         assert.equal(geometry.width,width<620?40:48,'Crest slot width');
         assert.equal(geometry.height,width<620?40:48,'Crest slot height');
         assert.ok(geometry.row>=(width<620?64:68)&&!geometry.overflow,'Roomy standings without page overflow: '+JSON.stringify(geometry));
         await snap('CLUB-CRESTS '+country+' '+width,width,900);
-        assert.ok(state.hosts===2&&state.visible===1&&state.images&&state.fallback,'Club crest desktop/mobile load and placeholder: '+country+' '+width+' '+JSON.stringify(state));
+        assert.ok(state.hosts===2&&state.visible===1&&state.images&&state.allHosts===32&&state.identity&&state.known&&state.missing===expectedMissing&&state.fallback,'Club crest desktop/mobile load and placeholder: '+country+' '+width+' '+JSON.stringify(state));
       }
     }
     // UI-409: known slow SVGs must keep reserved slots blank while pending and after load.
