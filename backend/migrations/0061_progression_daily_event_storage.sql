@@ -58,6 +58,7 @@ CREATE TABLE progression_daily_manifest (
  contract_id INTEGER,
  club_key TEXT,
  training_club TEXT,
+ affiliation_episode TEXT CHECK(affiliation_episode IS NULL OR (json_valid(affiliation_episode) AND json_array_length(affiliation_episode)=3)),
  training_revision INTEGER,
  training_config_json TEXT CHECK(training_config_json IS NULL OR json_valid(training_config_json)),
  training_input_json TEXT CHECK(training_input_json IS NULL OR json_valid(training_input_json)),
@@ -71,6 +72,7 @@ CREATE TABLE progression_daily_manifest (
  CHECK((contract_id IS NULL)=(club_key IS NULL)),
  CHECK(training_club IS NULL OR training_club=club_key),
  CHECK((training_club IS NULL)=(training_input_json IS NULL)),
+ CHECK((training_club IS NULL)=(affiliation_episode IS NULL)),
  CHECK((training_revision IS NULL)=(training_config_json IS NULL)),
  CHECK(training_club IS NOT NULL OR training_revision IS NULL),
  CHECK((training_club IS NULL)=(training_freeze_hash IS NULL)),
@@ -97,6 +99,21 @@ CREATE TRIGGER progression_daily_event_no_delete BEFORE DELETE ON progression_da
 BEGIN SELECT RAISE(ABORT,'immutable daily event'); END;
 -- Stored member evidence must still match all canonical source rows at seal.
 -- The NEXT relation uses the same destination tick as effective-player-contracts.mjs.
+-- Match the same episode rule as training-authority.ts: a contiguous
+-- same-club renewal on expiry preserves the original episode.
+CREATE VIEW progression_contract_episodes AS
+ WITH previous AS (
+ SELECT c.id,c.player_id,c.world_generation,c.club_key,c.start_tick,
+ LAG(c.club_key) OVER chain AS prior_club,
+ LAG(COALESCE(c.closed_tick,c.scheduled_end_tick)) OVER chain AS prior_end,
+ LAG(c.close_reason) OVER chain AS prior_reason
+ FROM player_signed_contracts c
+ WINDOW chain AS (PARTITION BY c.world_generation,c.player_id ORDER BY c.start_tick,c.id)
+ )
+ SELECT id,player_id,world_generation,club_key,
+ MAX(CASE WHEN prior_club=club_key AND prior_end=start_tick AND prior_reason='expiry' THEN NULL ELSE id END)
+ OVER(PARTITION BY world_generation,player_id ORDER BY start_tick,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS episode_id
+ FROM previous;
 CREATE VIEW progression_stale_daily_members AS
  SELECT m.event_id,m.player_id FROM progression_daily_manifest m
  JOIN progression_daily_events e ON e.event_id=m.event_id
@@ -117,10 +134,20 @@ CREATE VIEW progression_stale_daily_members AS
  WHERE t.id=m.contract_id AND t.player_id=m.player_id AND t.world_generation=e.generation AND t.club_key=m.club_key
  AND t.start_tick<=(e.season-1)*56+e.day-1 AND t.scheduled_end_tick>(e.season-1)*56+e.day-1
  AND (t.closed_tick IS NULL OR t.closed_tick>(e.season-1)*56+e.day-1)))
- OR (m.training_club IS NOT NULL AND ((SELECT MAX(revision) FROM club_training_revisions r
- WHERE r.generation=e.generation AND r.club_key=m.training_club) IS NOT m.training_revision
+ OR (m.training_club IS NOT NULL AND NOT EXISTS(SELECT 1 FROM progression_contract_episodes t
+ WHERE t.id=m.contract_id AND t.player_id=m.player_id AND t.world_generation=e.generation AND t.club_key=m.training_club
+ AND json_array(e.generation,m.training_club,t.episode_id)=m.affiliation_episode))
+ OR (m.training_club IS NOT NULL AND ((e.phase='Pending' AND (SELECT MAX(revision) FROM club_training_revisions r
+ WHERE r.generation=e.generation AND r.club_key=m.training_club) IS NOT m.training_revision)
  OR (m.training_revision IS NOT NULL AND NOT EXISTS(SELECT 1 FROM club_training_revisions r
  WHERE r.generation=e.generation AND r.club_key=m.training_club AND r.revision=m.training_revision AND r.config_json=m.training_config_json))));
+-- While an isolated freeze is being assembled, reject conflicting training
+-- saves/reconciliations rather than partially freeze two config revisions.
+-- Once Frozen, normal append-only revisions may be saved for later days.
+CREATE TRIGGER progression_pending_training_cutoff BEFORE INSERT ON club_training_revisions
+WHEN EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=NEW.generation AND d.phase='Pending'
+ AND (d.day BETWEEN 8 AND 31 OR d.day BETWEEN 34 AND 54))
+BEGIN SELECT RAISE(ABORT,'daily training cutoff pending; retry after freeze'); END;
 -- Exact per-member receipt coverage, not just a global count.
 CREATE VIEW progression_missing_daily_receipts AS
  SELECT m.event_id,m.player_id FROM progression_daily_manifest m
@@ -226,6 +253,17 @@ CREATE TRIGGER progression_incomplete_clock_fence BEFORE UPDATE ON world_state
 WHEN EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=OLD.generation AND d.phase IN ('Pending','Frozen','Processing','Reconciliation'))
  AND (NEW.generation<>OLD.generation OR NEW.revision<>OLD.revision OR NEW.season_number<>OLD.season_number OR NEW.day<>OLD.day OR NEW.phase<>OLD.phase)
 BEGIN SELECT RAISE(ABORT,'incomplete isolated progression event'); END;
+-- A completed event may release only its own destination clock transition
+-- while its evidence is still current. Earlier completed days are history.
+CREATE TRIGGER progression_completed_clock_fence BEFORE UPDATE ON world_state
+WHEN EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=OLD.generation
+ AND d.source_revision=OLD.revision AND d.season=OLD.season_number AND d.day=OLD.day+1 AND d.phase='Completed'
+ AND (NEW.generation<>OLD.generation OR NEW.season_number<>OLD.season_number OR NEW.day<>d.day
+ OR NEW.phase<>'active' OR NEW.revision<>OLD.revision+1
+ OR EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=d.event_id)
+ OR EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=d.event_id)))
+ AND (NEW.generation<>OLD.generation OR NEW.revision<>OLD.revision OR NEW.season_number<>OLD.season_number OR NEW.day<>OLD.day OR NEW.phase<>OLD.phase)
+BEGIN SELECT RAISE(ABORT,'invalid isolated completed progression clock transition'); END;
 -- F4 training evidence is the immutable per-member input joined to the same
 -- receipt, not an additional grant or a fabricated F3 current-roster session.
 CREATE VIEW progression_destination_training_receipts AS

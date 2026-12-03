@@ -8,7 +8,7 @@ import {PROGRESSION_ATTRIBUTES,createProgressionRuleset} from '../src/domain/pro
 import {createPrivateProgressionContext} from '../src/domain/progression/private-progression-context.ts';
 import {initializePrivateProgression} from '../src/domain/progression/private-progression-repository.ts';
 import {readDailyAdmissionPage} from '../src/domain/progression/daily-event-admission.ts';
-import {prepareDestinationTrainingInput} from '../src/domain/progression/training-configuration-repository.ts';
+import {prepareDestinationTrainingInput,reconcileClubTrainingConfiguration} from '../src/domain/progression/training-configuration-repository.ts';
 import {prepareIsolatedDestinationUnit,appendIsolatedDestinationMember,commitIsolatedDestinationMember,inspectIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
 import {openIsolatedDailyManifest,sealIsolatedDailyManifest,beginIsolatedDailyProcessing,beginIsolatedDailyReconciliation,reconcileIsolatedDailyPage,completeIsolatedDailyEvent,isolatedDailyCompletionGuard} from '../src/domain/progression/daily-event-manifest-repository.ts';
 import {createNaturalAllocationRules} from '../src/domain/progression/position-allocation.ts';
@@ -73,20 +73,24 @@ test('native destination-day admission, durable freeze and isolated atomic proce
  const first=await appendIsolatedDestinationMember(db,1,world,context,rules,training);
  expect(first).toEqual(plan);
  expect(await appendIsolatedDestinationMember(db,1,world,context,rules,training)).toEqual(first);
- await expect(sealIsolatedDailyManifest(db,world,context)).rejects.toThrow(/incomplete/);
+ await expect(sealIsolatedDailyManifest(db,world,context,rules,training)).rejects.toThrow(/incomplete/);
  for(const playerId of [2,3,6])await appendIsolatedDestinationMember(db,playerId,world,context,rules,training);
  const before=await db.prepare('SELECT residual_units FROM player_attribute_xp_state WHERE player_id=1 AND attribute_id=?').bind('speed').first<{residual_units:number}>();
  await db.prepare("UPDATE player_attribute_xp_state SET residual_units=CASE WHEN residual_units=0 THEN 1 ELSE 0 END WHERE player_id=1 AND attribute_id='speed'").run();
- await expect(sealIsolatedDailyManifest(db,world,context)).rejects.toThrow();
+ await expect(sealIsolatedDailyManifest(db,world,context,rules,training)).rejects.toThrow();
  await db.prepare("UPDATE player_attribute_xp_state SET residual_units=? WHERE player_id=1 AND attribute_id='speed'").bind(before!.residual_units).run();
- const sealed=await sealIsolatedDailyManifest(db,world,context);
+ await expect(reconcileClubTrainingConfiguration(db,club)).rejects.toThrow();
+ const sealed=await sealIsolatedDailyManifest(db,world,context,rules,training);
  expect(sealed.count).toBe(4);
- expect(await sealIsolatedDailyManifest(db,world,context)).toEqual(sealed);
+ expect(await sealIsolatedDailyManifest(db,world,context,rules,training)).toEqual(sealed);
  await expect(db.prepare("UPDATE progression_daily_events SET phase='Completed' WHERE event_id=?").bind(id).run()).rejects.toThrow();
  await expect(db.prepare('UPDATE world_state SET generation=? WHERE id=1').bind(crypto.randomUUID()).run()).rejects.toThrow();
  expect(await readWorld(db)).toEqual(world);
  expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first()).toEqual({n:0});
  await expect(commitIsolatedDestinationMember(db,1,world,context,rules,training)).rejects.toThrow(/not processing/);
+ // A later config revision belongs to the next unfrozen day, not Day 8.
+ const saved=await reconcileClubTrainingConfiguration(db,club);
+ expect(saved.configuration.revision).toBe(0);
  expect(await beginIsolatedDailyProcessing(db,world,context,rules,training)).toEqual(sealed);
  await expect(db.prepare('UPDATE world_state SET day=8,revision=revision+1 WHERE id=1').run()).rejects.toThrow();
  const failing:Database={prepare:s=>db.prepare(s),batch:statements=>db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(world.generation)])};
@@ -126,4 +130,24 @@ test('native destination-day admission, durable freeze and isolated atomic proce
  const wrongContext=await createPrivateProgressionContext(core,'isolated-f4-key',differentKey);
  await expect(readDailyAdmissionPage(db,world,wrongContext)).rejects.toThrow(/pin mismatch/);
  await expect(commitIsolatedDestinationMember(db,1,world,wrongContext,rules,training)).rejects.toThrow(/pin mismatch/);
+ // Direct disposable-fixture clock CAS, guarded by exact completed proof.
+ await expect(db.prepare('UPDATE world_state SET day=9,revision=revision+1 WHERE id=1').run()).rejects.toThrow();
+ await db.batch([isolatedDailyCompletionGuard(db,world,complete.manifestRoot,complete.receiptRoot),
+  db.prepare('UPDATE world_state SET day=8,revision=revision+1 WHERE id=1').bind()]);
+ const day8=await readWorld(db);
+ expect(day8.day).toBe(8);
+ const next=await openIsolatedDailyManifest(db,day8,context);
+ expect(next.expectedCount).toBe(4);
+ expect(next.eventId).not.toBe(id);
+ for(const playerId of [1,2,3,6])await appendIsolatedDestinationMember(db,playerId,day8,context,rules,training);
+ await beginIsolatedDailyProcessing(db,day8,context,rules,training);
+ for(const playerId of [1,2,3,6])await commitIsolatedDestinationMember(db,playerId,day8,context,rules,training);
+ await beginIsolatedDailyReconciliation(db,day8,context);
+ await reconcileIsolatedDailyPage(db,day8,context);
+ const nextComplete=await completeIsolatedDailyEvent(db,day8,context);
+ expect(nextComplete.count).toBe(4);
+ expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first()).toEqual({n:8});
+ expect(await db.prepare('SELECT COUNT(*) n FROM progression_destination_training_receipts WHERE event_id=?').bind(next.eventId).first()).toEqual({n:2});
+ expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts WHERE player_id=1 AND event_sequence IN (1,2)').first()).toEqual({n:2});
+ expect(await readWorld(db)).toEqual(day8);
 });
