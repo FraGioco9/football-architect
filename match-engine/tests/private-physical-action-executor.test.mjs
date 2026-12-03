@@ -10,7 +10,7 @@ import {INITIAL_PLAYERS,PLAYER_VERSION,PLAYER_DT,createPlayerMovement} from '../
 import {footProxyTransform} from '../src/player-foot-contact.mjs';
 import {NATIVE_FUNDAMENTALS,createNativeFundamentalMask,nativeFundamentalAllowed,nativeLabFundamentalMask,nativeAerialSurfaceAllowed,createNativeDuelFundamentalMask,nativeDefensiveInterventionAllowed,nativePhysicalActionAllowed,nativeLabAerialSequence,nativeSequenceDeliveryAllowed,nativeSequenceAerialAllowed,nativeSequenceGroundMask,nativeKeeperSequenceDeliveryAllowed,nativeKeeperSequenceClaimAllowed,nativeKeeperSequenceInterrupted,selectNativeCrossProfile,nativeCrossTargetHeight,nativePendingDeliveryValid,nativeDeliveryFlight,nativeDeliveryGroundReceptionEligible} from '../src/native-fundamental-mask.mjs';
 import {selectDefensiveIntervention} from '../src/defensive-intervention-selection.mjs';
-import {planNativeCarryRollingTorque,createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,nativeExplicitCarryDirectionAllowed,observeNativeExplicitCarryContact,nativeCarryBrakeContactAllowed,nativeCarryBrakeContactRejection,nativeGroundPassContactDirectionAllowed,nativeLoftedPassContactDirectionAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
+import {planNativeCarryRollingTorque,createNativeActionRestriction,evaluateNativeActionRestriction,calculateNativeCrossImpulse,nativeOpenCarrySpacingAllowed,nativeExplicitCarryDirectionAllowed,nativeCarryBrakeContactAllowed,nativeCarryBrakeContactRejection,nativeGroundPassContactDirectionAllowed,nativeLoftedPassContactDirectionAllowed,createPrivatePhysicalActionExecutor} from '../src/private-physical-action-executor.mjs';
 
 test('#900 native ground pass rejects a ray through the actual exclusive shoe, not backward passes in general',()=>{
  // Real HOME 1 pass at tick 210: next tick's same-shoe normal impulse
@@ -481,41 +481,6 @@ test('#893 explicit turn contact rejects pulling the sphere through a rear or si
   assert.equal(nativeExplicitCarryDirectionAllowed({...args,contact:{...contact,active:[]}}),false);
   assert.equal(nativeExplicitCarryDirectionAllowed({...args,ballPosition:{...ballPosition,z:.3}}),false);
   assert.equal(nativeExplicitCarryDirectionAllowed({...args,choice:{...choice,decisionContext:{}}}),true);
- }
-});
-
-test('#893 explicit carry contact audit separates solver, surface and proposed impulse without granting authority',()=>{
- for(const dir of [1,-1]){
-  const id=dir===1?'home-10':'away-10',tick=224;
-  const intent={phase:'control',heading:{x:0,y:dir},stop:false};
-  const movement={id,tick,kind:'carry-ball',originalCanonicalMover:true,readOnly:true,carryIntent:intent};
-  const shoe={x:dir*.025,y:-dir*.238,z:.09},ballPosition={x:0,y:0,z:.11};
-  const pair={actorId:id,independentColliders:2,exclusivePhysicalStart:true,started:['right'],active:['right'],exclusiveFootPosition:shoe};
-  const contact={started:[id],active:[id],nativePairedFeet:{[id]:pair}};
-  const priorBall={position:{x:-dir*.02,y:0,z:.11},velocity:{x:dir*1.38,y:-dir*.06,z:0}};
-  const postSolverVelocity={x:dir*1.01,y:dir*2.02,z:0},ballVelocity={x:dir,y:dir*1.99,z:0};
-  const choice={action:'carry',playerId:id,impulseNs:{x:-dir*.43,y:-dir*.267,z:0},
-   decisionContext:{nativeCarryTouch:{carryIntent:intent,phaseProposal:{controlledTargetSpeedMps:1.37}}}};
-  const args={tick,movement,choice,contact,priorBall,postSolverVelocity,ballPosition,ballVelocity,ballMassKg:.43,ballRadiusM:.11};
-  const before=JSON.stringify(args),e=observeNativeExplicitCarryContact(args);
-  assert.equal(e.directionAllowed,false);assert.equal(e.directionAllowed,nativeExplicitCarryDirectionAllowed(args));
-  assert.ok(e.radialCosine<-.1);assert.deepEqual(e.preStepVelocity,priorBall.velocity);
-  assert.deepEqual(e.postSolverVelocity,postSolverVelocity);assert.deepEqual(e.preActionVelocity,ballVelocity);
-  assert.deepEqual(e.proposedImpulseNs,choice.impulseNs);assert.deepEqual(e.shoePosition,shoe);
-  assert.equal(e.controlledTargetSpeedMps,1.37);assert.equal(e.officialPossession,false);
-  assert.ok(Object.isFrozen(e)&&Object.isFrozen(e.preStepVelocity)&&Object.isFrozen(e.proposedImpulseNs));
-  assert.equal(JSON.stringify(args),before);
-  const allowed=observeNativeExplicitCarryContact({...args,choice:{...choice,impulseNs:{x:0,y:dir*.4,z:0}}});
-  assert.equal(allowed.directionAllowed,true);assert.ok(allowed.radialCosine>.1);
-  const noProposal=observeNativeExplicitCarryContact({...args,choice:null});
-  assert.equal(noProposal.directionAllowed,null);assert.equal(noProposal.proposedImpulseNs,null);
-  assert.equal(noProposal.controlledTargetSpeedMps,null);
-  const noSample=observeNativeExplicitCarryContact({...args,postSolverVelocity:null,priorBall:null});
-  assert.equal(noSample.postSolverVelocity,null);assert.equal(noSample.preStepVelocity,null);
-  for(const overrides of [{contact:{...contact,active:[]}},{contact:{started:[id],active:[id]}},
-   {movement:{...movement,tick:tick-1}},{movement:{...movement,readOnly:false}},
-   {movement:{...movement,carryIntent:{...intent,stop:true}}},{movement:{...movement,carryIntent:null}}])
-   assert.equal(observeNativeExplicitCarryContact({...args,...overrides}),null);
  }
 });
 

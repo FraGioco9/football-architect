@@ -8,7 +8,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 // already carried by the player's canonical kinematic configuration.
 const CARRY_STYLES=new Set(['control','moderate','sprint']);
 const SHARED_CARRY_GEOMETRY=Object.freeze({releaseGap:.72,strikeGap:.59,separationSpeed:.55,catchup:.65,cruiseFraction:.88});
-export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null,predictTurnRelease=false}={}){
+export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null}={}){
  const profile=SHARED_CARRY_GEOMETRY;
  if(!CARRY_STYLES.has(phase)||![configuration?.maxSpeedMps,configuration?.brakingMps2,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y,velocity?.x,velocity?.y,unit?.x,unit?.y].every(Number.isFinite)||configuration.brakingMps2<=0||
   Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)throw new TypeError('Real carry geometry required');
@@ -29,13 +29,6 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  else if(newTouch||(stage==='strike'&&forward-runner>.60&&ahead>.46))stage='release';
  else if(stage==='release'){
   if(ahead>=profile.releaseGap)stage='roll';
-  // A witnessed, aligned post-turn release is already separating beyond
-  // strike reach. Use the existing rolling target when its short projected
-  // gap reaches the ordinary roll boundary; do not keep braking solely to
-  // manufacture that gap. This is roll, not strike or contact clearance.
-  else if(predictTurnRelease===true&&witnessed!==null&&witnessed===prior?.witnessTick&&
-   ahead>profile.strikeGap&&Math.abs(lateral)<=.20&&runner>0&&forward>runner&&
-   projected>=profile.releaseGap&&forward<=pace+.20)stage='roll';
   else if(forward<=runner+.12&&forward<=pace+.35)stage='intercept';
   // LOC-08: a real release already outside the strike envelope need
   // not keep braking the runner to manufacture the nominal roll gap.
@@ -121,37 +114,6 @@ export function keepOpenCarryWithdrawal({cycle,previousCycleActive,withdrawalPen
 // Foot intent is explicitly separate from the running gait. The support
 // boot cannot aim at the ball; one selected boot can approach it only in
 // the strike state. Physical Rapier START/END remains authoritative.
-// Find a target on the rounded shoe's existing planar contact envelope.
-// Search directions around the proposed impulse, not additional ankle
-// reach. This is a geometric shoe target only: no collider transform,
-// contact event, solver change or authority to apply an impulse.
-export function planLateralCarryShoeTarget({player,ball,profile,radiusM,forwardOffsetM,impulseBearing}={}){
- if(![player?.x,player?.y,player?.facingRad,ball?.x,ball?.y,profile?.halfLengthM,profile?.halfWidthM,
-  profile?.roundingM,radiusM,forwardOffsetM,impulseBearing?.x,impulseBearing?.y].every(Number.isFinite)||
-  radiusM<=0||Math.abs(Math.hypot(impulseBearing.x,impulseBearing.y)-1)>1e-6)return null;
- const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
- const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*c+dy*s,lateral=-dx*s+dy*c;
- const f=impulseBearing.x*c+impulseBearing.y*s,l=-impulseBearing.x*s+impulseBearing.y*c;
- const angle=Math.atan2(l,f),maxAngle=Math.acos(.1);
- // The ray intersects the Minkowski sum of the shoe rectangle and ball
- // radius. Use the same small approach allowance as the ordinary toe.
- const reach=radiusM+profile.roundingM;
- for(let i=0;i<32;i++)for(const sign of i===0?[1]:[-1,1]){
-  const a=angle+sign*i*maxAngle/32,uf=Math.cos(a),ul=Math.sin(a);
-  let lo=0,hi=Math.hypot(profile.halfLengthM,profile.halfWidthM)+reach;
-  for(let k=0;k<20;k++){
-   const mid=(lo+hi)/2;
-   const d=Math.hypot(Math.max(0,mid*Math.abs(uf)-profile.halfLengthM),
-    Math.max(0,mid*Math.abs(ul)-profile.halfWidthM));
-   if(d<=reach)lo=mid;else hi=mid;
-  }
-  const distance=Math.max(0,lo-.015);
-  const forward=ahead-distance*uf-forwardOffsetM,side=lateral-distance*ul;
-  if(forward<-.09||forward>.16||Math.abs(side)>.16)continue;
-  return Object.freeze({forward,side,alignment:uf*f+ul*l});
- }
- return null;
-}
 export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,forwardOffsetM,cycle,foot=null,withdrawing=false,actualFeet=null}={}){
  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
  const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*c+dy*s,lateral=-dx*s+dy*c;
@@ -167,20 +129,15 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
  // A braking boot must actually be on its way to the incoming side.
  // Choosing by body-local lateral bearing alone can select the trailing
  // boot while the other one is already at the legal receiving quarter.
- const lateralAttempt=cycle.turnContactHandoff===true&&cycle.brakeRequested!==true&&!!cycle.turnImpulseBearing;
- const lateralTarget=lateralAttempt?planLateralCarryShoeTarget({player,ball,profile,radiusM,forwardOffsetM,
-  impulseBearing:cycle.turnImpulseBearing}):null;
- const lateralFoot=lateralTarget?(lateralTarget.side>=0?'left':'right'):null;
- const choose=foot??(lateralTarget?lateralFoot:receiving?(distanceToReceive('left')<distanceToReceive('right')?'left':'right'):
+ const choose=foot??(receiving?(distanceToReceive('left')<distanceToReceive('right')?'left':'right'):
   Math.abs(lateral)>.045?(lateral>0?'left':'right'):
   local(stance.left).forward>local(stance.right).forward?'left':'right');
  const near=ahead>-.10&&ahead<.88&&Math.abs(lateral)<.38;
- const strike=!withdrawing&&cycle.strikeReady&&ahead>=.12&&ahead<=.69&&Math.abs(lateral)<=.26&&(!lateralAttempt||lateralTarget!==null&&choose===lateralFoot);
+ const strike=!withdrawing&&cycle.strikeReady&&ahead>=.12&&ahead<=.69&&Math.abs(lateral)<=.26;
  const target=(name,sign)=>{
   const f=stance[name],p=local(f);
   if(strike&&name===choose){
    const reach=forwardOffsetM+profile.halfLengthM+profile.roundingM+radiusM;
-   if(lateralTarget)return at(f,lateralTarget.forward,lateralTarget.side);
    if(receiving){
     const rx=receiveCenter.x-player.x,ry=receiveCenter.y-player.y;
     return at(f,clamp(rx*c+ry*s-forwardOffsetM,-.09,.16),clamp(-rx*s+ry*c,-.16,.16));
@@ -217,7 +174,7 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
 // radial frame. The support/withdrawing boot must not deliberately close
 // the gap; the selected strike boot may close at a bounded relative pace.
 // This limits only proposed shoe translation (not Rapier, ball or events).
-export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false,brake=false,bodyStep=null,turnApproach=false}={}){
+export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false,brake=false,bodyStep=null}={}){
  const center=f=>({x:f.x+forwardOffsetM*Math.cos(f.facingRad),y:f.y+forwardOffsetM*Math.sin(f.facingRad)});
  const a=center(previous),z=center(desired),dx=ball.x-a.x,dy=ball.y-a.y,d=Math.hypot(dx,dy);
  if(d<1e-8)return desired;
@@ -241,17 +198,9 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  const clearance=Math.max(0,Math.hypot(Math.max(0,Math.abs(forward)-profile.halfLengthM),
   Math.max(0,Math.abs(side)-profile.halfWidthM))-profile.roundingM-radiusM);
  const relativeBudget=Math.max(-ballRadial*.40,Math.min(.9/60,Math.max(0,clearance-.003)));
- // An early crosswise turn must not slam a moving shoe into the ball
- // before the independent post-solver impulse can be evaluated. Taper
- // the selected shoe's closing allowance with actual surface clearance,
- // reusing the ordinary release separation speed as the near-contact
- // limit. This constrains a proposed pose only, not the solver or ball.
- const controlledTurn=turnApproach===true&&strike&&!brake;
- const turnClosing=Math.min(2/60,Math.max(SHARED_CARRY_GEOMETRY.separationSpeed/60,clearance));
- const cap=cushioning?ballRadial+relativeBudget:Math.max(0,ballRadial+(strike?(controlledTurn?turnClosing:2/60):0));
+ const cap=cushioning?ballRadial+relativeBudget:Math.max(0,ballRadial+(strike?2/60:0));
  const tangent=-sx*uy+sy*ux;
- const tangentCap=cushioning?(clearance>.015?.35:.15)/60:controlledTurn?
-  Math.min(1.6/60,Math.max(SHARED_CARRY_GEOMETRY.separationSpeed/60,clearance)):Infinity;
+ const tangentCap=cushioning?(clearance>.015?.35:.15)/60:Infinity;
  if(radial<=cap&&Math.abs(tangent)<=tangentCap)return desired;
  // Project to a tangent/outgoing trajectory; unlike scaling a closing
  // vector to zero, this still allows a genuine lateral release step.

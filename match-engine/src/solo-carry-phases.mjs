@@ -17,6 +17,40 @@ export function validateCarryMovementIntent(intent){
   throw new TypeError('Carry movement intent requires phase, unit heading and stop flag');
  return Object.freeze({phase:intent.phase,heading:Object.freeze({x:intent.heading.x,y:intent.heading.y}),stop:intent.stop});
 }
+// A direction command changes the next physical push, not the current
+// rolling velocity. Keep the ordinary contact approach on the live ball line.
+export function directionalCarryContactBearing(heading,velocity){
+ const speed=Math.hypot(velocity.x,velocity.y);
+ const forward=velocity.x*heading.x+velocity.y*heading.y;
+ const lateral=velocity.y*heading.x-velocity.x*heading.y;
+ return speed>.12&&(forward<=0||Math.abs(lateral)>.25)?
+  Object.freeze({x:velocity.x/speed,y:velocity.y/speed}):heading;
+}
+// An exact reversal of the command uses the existing Brake without a
+// timed dwell. Wait for observed joint rest in the existing reach envelope.
+export function resolveDirectionalCarryRequest({requested,previous=null,pending=null,player,ball,velocity}={}){
+ if(!requested||requested.stop)return Object.freeze({intent:requested,pending:null});
+ const u=requested.heading;
+ const same=(a,b)=>a&&b&&a.x*b.x+a.y*b.y>=1-1e-6;
+ const opposite=(a,b)=>a&&b&&a.x*b.x+a.y*b.y<=-1+1e-6;
+ const settled=Math.hypot(player.vx,player.vy)<=.12&&Math.hypot(velocity.x,velocity.y)<=.12&&
+  Math.hypot(ball.x-player.x,ball.y-player.y)<=.85;
+ let reversal=pending&&same(pending.to,u)?pending:null;
+ if(!reversal&&!settled&&!same(previous?.heading,u)){
+  let from=previous?.heading;
+  if(!from){
+   const speed=Math.hypot(velocity.x,velocity.y);
+   if(speed>.12)from={x:velocity.x/speed,y:velocity.y/speed};
+   else{
+    const running=Math.hypot(player.vx,player.vy);
+    if(running>.12)from={x:player.vx/running,y:player.vy/running};
+   }
+  }
+  if(opposite(from,u))reversal=Object.freeze({from:Object.freeze({...from}),to:u});
+ }
+ if(!reversal||settled)return Object.freeze({intent:requested,pending:null});
+ return Object.freeze({intent:validateCarryMovementIntent({phase:requested.phase,heading:reversal.from,stop:true}),pending:reversal});
+}
 const profiles=Object.freeze({
  control:Object.freeze({
   label:'Control',...historicalRunningCapacity('slow'),
@@ -172,6 +206,20 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
    Math.hypot(ballPosition.x-player.x,ballPosition.y-player.y)<=.85;
   const scale=reachable&&speed>.12?Math.min(massKg,config.maxImpulseNs/speed):0;
   impulseNs=scale>0?Object.freeze({x:-ballVelocity.x*scale,y:-ballVelocity.y*scale,z:0}):null;
+ }else if(requested){
+  // Rotate the ordinary bounded forward push. Never erase transverse
+  // momentum to force an outgoing bearing; contact and solver remain real.
+  const budget=config.maxImpulseNs,planarCap=config.targetSpeedMps*.98;
+  const ceiling=Math.sqrt(Math.max(0,planarCap**2-lateral**2));
+  const reachable=ballPosition===null?Infinity:recoverableCarryReleaseSpeed({
+   configuration:nativeReferenceCarryKinematics(phase,attrs),runnerForwardMps:playerForward,
+   ballGapM:Math.hypot(ballPosition.x-player.x,ballPosition.y-player.y)});
+  controlledTarget=Math.min(ceiling,playerForward+budget/massKg,reachable);
+  const delta=controlledTarget-ballForward;
+  const reversing=ballForward<-.12&&Math.abs(lateral)<=1e-6;
+  const amount=!reversing&&Math.abs(lateral)<=planarCap&&delta>.12?
+   Math.min(budget,massKg*delta):0;
+  impulseNs=amount>0?Object.freeze({x:heading.x*amount,y:heading.y*amount,z:0}):null;
  }else if(shortTouch){
   // Preserve the explicit historical and compact comparison.
   const lead=phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48;
@@ -323,7 +371,7 @@ export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null
 // rear-quarter waypoint rather than treating a reverse kick as a turn.
 // Only movement intent: the ordinary 60Hz mover, collision handling and
 // shoe bridge still own displacement, orientation and contact.
-export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false,trackIncomingLane=false,anticipateBrake=false,anticipateTurn=false}={}){
+export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false,trackIncomingLane=false,anticipateBrake=false}={}){
  const dx=ball.x-player.x,dy=ball.y-player.y;
  const gap=Math.hypot(dx,dy),ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const continuing=previous?.turnRecovery===true||previous?.turnContactHandoff===true;
@@ -370,20 +418,6 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   }
  }else if(ahead<.34){
   along=-.42;offset=side*radius;
-  // A witnessed crosswise roll is moving the rear-quarter waypoint away.
-  // Follow its short predicted transverse position while the runner is
-  // already on the safe side, rather than repeatedly braking toward the
-  // ball's old location. This is a movement target, not a strike proposal.
-  // Keep the rear margin, canonical speed/braking limits and live contact
-  // gate. Never use this anticipation for the separately certified stop.
-  const transverse=-velocity.x*unit.y+velocity.y*unit.x;
-  const runnerTransverse=-player.vx*unit.y+player.vy*unit.x;
-  const clearance=-side*lateral;
-  if(anticipateTurn&&trackRollingQuarter&&!trackIncomingLane&&!anticipateBrake&&witnessed&&
-     clearance>=.35&&-side*transverse>.55&&-side*runnerTransverse>.15){
-   const lead=Math.min(.65,(-side*transverse)*.25,clearance-.20+.25);
-   offset-=side*lead;
-  }
   // Once lateral clearance is established, intercept the moving ball's
   // receiving quarter rather than following a waypoint at its speed.
   // The prediction is the same bounded horizon as the trailing stage.
@@ -424,155 +458,13 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
      -side*transverse>.55){
    offset=-side*Math.min(.25,Math.abs(transverse)*.20,Math.abs(lateral)-.20);
   }
-  // In the final quarter, a moving transverse target can still strand the
-  // runner behind the sphere until it has almost stopped. Lead that target
-  // using the observed roll and relative closing speed. Reserve the existing
-  // .20m alignment margin: taper to the live position as the gap closes.
-  // This is steering only; the ordinary readiness and actual shoe START
-  // still decide whether the next impulse is possible.
-  const clearance=-side*lateral,rolling=-side*transverse;
-  const runner=-side*(-player.vx*unit.y+player.vy*unit.x);
-  if(anticipateTurn&&trackRollingQuarter&&!trackIncomingLane&&!anticipateBrake&&witnessed&&
-     clearance>.20&&rolling>.55&&runner>.15){
-   const relativeClosing=Math.max(0,runner-rolling);
-   const brakingRoom=Math.max(0,clearance-.20-relativeClosing**2/(2*configuration.brakingMps2));
-   const blend=Math.min(1,brakingRoom/.25);
-   // The final approach needs a smaller prediction than initial pursuit:
-   // reserve the existing rear-quarter distance and .20s projection horizon.
-   // A faster redirection must not trade away close ball control.
-   const lead=Math.min(.42,rolling*.20+brakingRoom*.5);
-   const current=-side*offset;
-   offset=-side*Math.max(current,lead*blend);
-  }
- }
- // During established safe-side travel, the old finite lead can ask for
- // less transverse speed than the ball itself: the diagonal rear target
- // consumes part of the same speed budget. Invert the canonical stopping-
- // distance target law on that axis, keeping the .42m rear margin.
- // This is a virtual movement target, not a velocity/contact override.
- let turnRollMatching=false;
- if(anticipateTurn&&trackRollingQuarter&&!trackIncomingLane&&!anticipateBrake&&
-    continuing&&sameBearing&&witnessed&&previous?.brakeRequested!==true&&
-    ahead<.34&&-side*lateral>=.35&&gap<=.85&&along===-.42){
-  const rolling=-side*(-velocity.x*unit.y+velocity.y*unit.x);
-  const runner=-side*(-player.vx*unit.y+player.vy*unit.x);
-  const forward=velocity.x*unit.x+velocity.y*unit.y;
-  if(rolling>.55&&rolling>runner&&runner>.15&&Math.abs(forward)<rolling){
-   const remaining=Math.abs(ahead+along),current=-side*lateral-side*offset;
-   // The existing maximum speed and stopping law bound the virtual
-   // target distance. Match transverse roll only (no added catch-up),
-   // while preserving the original safe rear-quarter direction.
-   const maximum=configuration.maxSpeedMps**2/(2*configuration.brakingMps2);
-   const upper=Math.sqrt(Math.max(0,maximum**2-remaining**2));
-   const transverseSpeed=d=>{
-    const distance=Math.hypot(d,remaining);
-    return distance>0?d/distance*Math.min(configuration.maxSpeedMps,
-     Math.sqrt(2*configuration.brakingMps2*distance)):0;
-   };
-   const desired=Math.min(rolling,configuration.maxSpeedMps);
-   if(current>=0&&upper>current&&transverseSpeed(current)<desired){
-    let lo=current,hi=upper;
-    for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(transverseSpeed(mid)<desired)lo=mid;else hi=mid;}
-    offset=-side*(Math.min(hi,upper)+side*lateral);
-    turnRollMatching=true;
-   }
-  }
- }
- // Couple rear and transverse geometry only in the established early
- // side lane. Leave final-quarter geometry and physical authority unchanged.
- let turnQuarterCoupled=false;
- if(anticipateTurn&&trackRollingQuarter&&!trackIncomingLane&&!anticipateBrake&&
-    continuing&&sameBearing&&witnessed&&previous?.brakeRequested!==true&&
-    ahead>=.12&&ahead<.34&&-side*lateral>=.35&&gap<=.85){
-  const rolling=-side*(-velocity.x*unit.y+velocity.y*unit.x);
-  const runner=-side*(-player.vx*unit.y+player.vy*unit.x);
-  const forward=velocity.x*unit.x+velocity.y*unit.y;
-  if(rolling>.55&&runner>.15&&Math.abs(forward)<rolling){
-   const room=Math.max(0,-side*lateral-.20-Math.max(0,runner-rolling)**2/(2*configuration.brakingMps2));
-   const blend=Math.min(1,room/.25);
-   if(blend>0){
-    along-=(radius-.42)*blend;
-    offset-=side*Math.min(.42,room)*blend;
-    turnQuarterCoupled=true;
-   }
-  }
  }
  const target=Object.freeze({x:ball.x+unit.x*along-unit.y*offset,
   y:ball.y+unit.y*along+unit.x*offset});
  const distance=Math.hypot(target.x-player.x,target.y-player.y);
  return Object.freeze({target,turnSide:side,turnRecovery:true,turnBearing:Object.freeze({x:unit.x,y:unit.y}),
-  ...(turnRollMatching?{turnRollMatching:true}:{}),
-  ...(turnQuarterCoupled?{turnQuarterCoupled:true}:{}),
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
-}
-// A side-foot correction has two distinct bearings: the live body/ball
-// approach and the requested outgoing ball direction. Only use the former
-// to check the ordinary strike envelope during an existing witnessed turn.
-// The full requested impulse is unchanged; body radial projection is only
-// a planning proxy, never a substitute for the actual shoe START gate.
-export function planExplicitCarryLateralContact({player,ball,velocity,requested,configuration,previousCycle,witnessTick,playerAttributes=uniformSoloCarryAttributes(50),attackPolarity=1}={}){
- if(!requested||requested.stop||!Number.isSafeInteger(previousCycle?.witnessTick)||previousCycle.witnessTick<=0||
-    witnessTick!==previousCycle.witnessTick||previousCycle.brakeRequested===true||
-    !(previousCycle.turnRecovery===true||previousCycle.turnContactHandoff===true)||
-    ![player?.facingRad,previousCycle.turnBearing?.x,previousCycle.turnBearing?.y].every(Number.isFinite))return null;
- const unit=requested.heading,body={x:Math.cos(player.facingRad),y:Math.sin(player.facingRad)};
- if(previousCycle.turnBearing.x*unit.x+previousCycle.turnBearing.y*unit.y<.95||
-    body.x*unit.x+body.y*unit.y<Math.SQRT1_2)return null;
- const forward=velocity.x*unit.x+velocity.y*unit.y,transverse=-velocity.x*unit.y+velocity.y*unit.x;
- if(Math.abs(transverse)<=.55||Math.abs(forward)>Math.abs(transverse))return null;
- // Re-evaluate the ordinary envelope from acquisition on every attempt;
- // do not inherit strike hysteresis from the old or outgoing bearing.
- const contact=planOpenCarryCycle({phase:requested.phase,configuration,player,ball,velocity,unit:body,
-  previous:{phase:requested.phase,stage:'acquire',witnessTick},witnessTick});
- if(!contact.strikeReady||contact.rearRecovery===true)return null;
- const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
- const proposal=planNativeCarryPhaseImpulse({phase:requested.phase,playerAttributes,player,attackingSide:player.team,
-  ballVelocity:velocity,ballPosition:ball,carryIntent:requested,attackPolarity});
- const j=proposal.impulseNs,magnitude=Math.hypot(j?.x??0,j?.y??0);
- if(magnitude<.025||dx*j.x+dy*j.y<=.1*gap*magnitude)return null;
- return Object.freeze({contactBearing:Object.freeze(body),impulseBearing:Object.freeze({x:j.x/magnitude,y:j.y/magnitude}),cycle:contact});
-}
-// After a real lateral handoff, the ball may already be rolling on the
-// requested line while the body retains momentum across it. Finish the
-// same movement using a braking-distance-compensated receiving waypoint.
-// This is a geometric movement target, not a velocity write or a strike.
-export function planExplicitCarryTurnFollowThrough({player,ball,velocity,requested,configuration,previousCycle,witnessTick}={}){
- if(!requested||requested.stop||previousCycle?.brakeRequested===true||
-    !Number.isSafeInteger(witnessTick)||witnessTick<=0||
-    !Number.isSafeInteger(previousCycle?.witnessTick)||previousCycle.witnessTick<=0||
-    ![previousCycle.turnBearing?.x,previousCycle.turnBearing?.y].every(Number.isFinite))return null;
- const unit=requested.heading;
- if(previousCycle.turnBearing.x*unit.x+previousCycle.turnBearing.y*unit.y<.95)return null;
- const entry=previousCycle.turnContactHandoff===true&&!!previousCycle.turnContactBearing&&
-  !!previousCycle.turnImpulseBearing&&witnessTick>previousCycle.witnessTick;
- const continuing=previousCycle.turnFollowThrough===true&&witnessTick===previousCycle.witnessTick;
- if(!entry&&!continuing)return null;
- const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
- const ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
- const forward=velocity.x*unit.x+velocity.y*unit.y,transverse=-velocity.x*unit.y+velocity.y*unit.x;
- const relative=-player.vx*unit.y+player.vy*unit.x-transverse;
- if(gap>.85||ahead<.12||Math.abs(lateral)>.45||forward<=.55||
-    Math.abs(transverse)>forward||Math.abs(relative)<=.65)return null;
- // Predict the existing short roll horizon and reserve the .42m rear
- // quarter. Compensate for residual relative lateral stopping distance,
- // capped by that same margin; never prescribe a new player velocity.
- // The canonical mover shares its acceleration budget between forward
- // running and transverse correction. Its accelerating branch also
- // tapers with current speed. Do not assume full braking capacity for
- // a continuing diagonal movement. Use the existing available running
- // acceleration as a conservative prediction scale, not a velocity write.
- const speed=Math.hypot(player.vx,player.vy);
- const available=configuration.accelerationMps2*(1-REFERENCE_RUNNING_ACCELERATION_TAPER*
-  Math.min(1,speed/configuration.maxSpeedMps));
- const compensationCapacity=continuing&&Number.isFinite(available)&&available>0?
-  Math.min(configuration.brakingMps2,available):configuration.brakingMps2;
- const correction=Math.sign(relative)*Math.min(.42,relative**2/(2*compensationCapacity));
- const target=Object.freeze({x:ball.x+velocity.x*.20-unit.x*.42+unit.y*correction,
-  y:ball.y+velocity.y*.20-unit.y*.42-unit.x*correction});
- return Object.freeze({target,turnFollowThrough:true,turnBearing:Object.freeze({x:unit.x,y:unit.y}),
-  requestedSpeedMps:Math.min(configuration.maxSpeedMps,
-   Math.sqrt(2*configuration.brakingMps2*Math.hypot(target.x-player.x,target.y-player.y)))});
 }
 export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false}={}){
  const requested=validateCarryMovementIntent(carryIntent);
@@ -582,34 +474,12 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
   ballSpeedMps:Math.hypot(velocity.x,velocity.y),ballGapM:Math.hypot(player.x-ball.x,player.y-ball.y)});
  const configuration=nativeReferenceCarryKinematics(selected,playerAttributes,{historicalFixedCarry});
  const dir=attackDirection(player.team,attackPolarity);
- const unit=requested?.heading??(opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity));
+ const unit=requested?(requested.stop?requested.heading:directionalCarryContactBearing(requested.heading,velocity)):
+  (opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity));
  // Archived fixed research retains its original pursuit. All current
  // open-space movement now uses the same physical carry cycle.
  if(!historicalFixedCarry){
-  const sameReleaseBearing=!!requested&&!requested.stop&&previousCycle?.brakeRequested!==true&&
-   Number.isSafeInteger(witnessTick)&&witnessTick>0&&witnessTick===previousCycle?.witnessTick&&
-   previousCycle.turnReleaseBearing?.x*unit.x+previousCycle.turnReleaseBearing?.y*unit.y>=.95&&
-   (previousCycle.stage==='release'||previousCycle.stage==='roll');
-  // Carry only movement provenance from an authenticated lateral follow-through
-  // through ordinary same-bearing approach. It never grants contact readiness.
-  const approachBearing=previousCycle?.turnFollowThrough===true?previousCycle.turnBearing:previousCycle?.turnApproachBearing;
-  const dx=ball.x-player.x,dy=ball.y-player.y;
-  const approachEnvelope=!!requested&&!requested.stop&&previousCycle?.brakeRequested!==true&&
-   Number.isSafeInteger(witnessTick)&&witnessTick>0&&Number.isSafeInteger(previousCycle?.witnessTick)&&
-   previousCycle.witnessTick>0&&approachBearing?.x*unit.x+approachBearing?.y*unit.y>=.95&&
-   Math.hypot(dx,dy)<=.85&&dx*unit.x+dy*unit.y>=.12&&
-   Math.abs(-dx*unit.y+dy*unit.x)<=.45&&velocity.x*unit.x+velocity.y*unit.y>=0;
-  const sameTurnApproach=approachEnvelope&&witnessTick===previousCycle.witnessTick;
-  const freshApproachRelease=approachEnvelope&&!!previousCycle.turnApproachBearing&&
-   previousCycle.stage==='strike'&&previousCycle.strikeReady===true&&!previousCycle.rearRecovery&&
-   !previousCycle.turnContactBearing&&!previousCycle.turnImpulseBearing&&witnessTick>previousCycle.witnessTick;
-  const freshTurnRelease=!!requested&&!requested.stop&&previousCycle?.brakeRequested!==true&&
-   previousCycle?.turnContactHandoff===true&&!previousCycle.turnContactBearing&&!previousCycle.turnImpulseBearing&&
-   Number.isSafeInteger(previousCycle.witnessTick)&&previousCycle.witnessTick>0&&
-   Number.isSafeInteger(witnessTick)&&witnessTick>previousCycle.witnessTick&&
-   previousCycle.turnBearing?.x*unit.x+previousCycle.turnBearing?.y*unit.y>=.95;
-  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick,
-   predictTurnRelease:sameReleaseBearing});
+  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick});
   if(requested?.stop){
    const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
    // If the rolling ball escaped reach, recover via the same pursuit
@@ -714,74 +584,13 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*close)),target}),target});
   }
   if(requested){
-   const follow=planExplicitCarryTurnFollowThrough({player,ball,velocity,requested,configuration,
-    previousCycle,witnessTick:cycle.witnessTick});
-   if(follow){
-    const target=nativeCarryPursuitTarget({target:follow.target,player,ball,unit,team:player.team,polarity:attackPolarity});
-    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-     cycle:Object.freeze({...cycle,...follow,target,stage:'intercept',strikeReady:false,rearRecovery:true})});
-   }
-   const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,
-    previous:previousCycle,trackRollingQuarter:true,anticipateTurn:true});
-   if(recovery){
-    const target=nativeCarryPursuitTarget({target:recovery.target,player,ball,unit,team:player.team,polarity:attackPolarity});
-    const lateral=planExplicitCarryLateralContact({player,ball,velocity,requested,configuration,previousCycle,
-     witnessTick:cycle.witnessTick,playerAttributes,attackPolarity});
-    if(lateral){
-     // Keep the safe recovery waypoint and its speed, but prepare the
-     // original shoe using the live body-relative strike geometry.
-     // Existing withdrawal and physical separating-impulse gate decide
-     // whether this attempt can actually become a touch.
-     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-      cycle:Object.freeze({...lateral.cycle,target,requestedSpeedMps:Math.min(recovery.requestedSpeedMps,lateral.cycle.requestedSpeedMps),
-       turnContactHandoff:true,turnSide:recovery.turnSide,turnBearing:requested.heading,
-       turnContactBearing:lateral.contactBearing,turnImpulseBearing:lateral.impulseBearing})});
-    }
-    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-     cycle:Object.freeze({...cycle,...recovery,target,stage:'acquire',strikeReady:false,rearRecovery:true})});
-   }
-   // The old movement can retain an authenticated rolling episode across
-   // a direction change, but cannot strike until the real body aligns.
+   // Ordinary carry acquisition/release/interception on the rolling
+   // line, independent of the requested push bearing.
+   const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
    const facing=Number.isFinite(player.facingRad)?
     Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
-   // A geometric rear-quarter recovery is not complete until the
-   // actual body faces the next touch. Keep ball-facing orientation
-   // while closing to the rear contact point instead of facing the
-   // lateral retreat velocity as soon as the waypoint is reached.
-   if(facing<Math.SQRT1_2&&(previousCycle?.turnRecovery===true||previousCycle?.turnContactHandoff===true)&&
-      Math.hypot(ball.x-player.x,ball.y-player.y)<=.85){
-    const target=nativeCarryPursuitTarget({target:{x:ball.x-unit.x*.42,y:ball.y-unit.y*.42},
-     player,ball,unit,team:player.team,polarity:attackPolarity});
-    const distance=Math.hypot(target.x-player.x,target.y-player.y);
-    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-     cycle:Object.freeze({...cycle,target,turnRecovery:true,turnSide:previousCycle.turnSide,
-      turnBearing:Object.freeze({x:unit.x,y:unit.y}),rearRecovery:true,stage:'acquire',strikeReady:false,
-      requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
-   }
-   const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
-   // Retain ball-facing movement during the actual strike attempt after
-   // a turn. Dropping rearRecovery at geometric alignment makes the body
-   // immediately follow its residual lateral velocity, precisely when
-   // the shoe needs to approach the sphere. The existing mover still
-   // bounds the rotation; a new witness or changed bearing ends this
-   // handoff. Keep the orientation request distinct from geometric
-   // recovery: recovery never grants strike readiness, while this flag
-   // only accompanies an already-ready cycle. No contact authority added.
-   const turnHandoff=cycle.strikeReady&&facing>=Math.SQRT1_2&&
-    (previousCycle?.turnRecovery===true||previousCycle?.turnContactHandoff===true)&&
-    previousCycle.brakeRequested!==true&&
-    previousCycle.turnBearing?.x*unit.x+previousCycle.turnBearing?.y*unit.y>=.95&&
-    cycle.witnessTick===previousCycle.witnessTick;
-   const nextCycle=facing<Math.SQRT1_2?Object.freeze({...cycle,strikeReady:false}):
-    turnHandoff?Object.freeze({...cycle,turnContactHandoff:true,
-     turnSide:previousCycle.turnSide,turnBearing:Object.freeze({x:unit.x,y:unit.y})}):cycle;
-   const releaseCycle=(freshTurnRelease||freshApproachRelease||sameReleaseBearing)&&!nextCycle.strikeReady&&
-    !nextCycle.rearRecovery&&(nextCycle.stage==='release'||nextCycle.stage==='roll')?
-    Object.freeze({...nextCycle,turnReleaseBearing:Object.freeze({x:unit.x,y:unit.y})}):nextCycle;
-   const approachCycle=sameTurnApproach&&!releaseCycle.rearRecovery&&!releaseCycle.turnContactBearing&&
-    !releaseCycle.turnImpulseBearing&&['acquire','intercept','strike'].includes(releaseCycle.stage)?
-    Object.freeze({...releaseCycle,turnApproachBearing:Object.freeze({x:unit.x,y:unit.y})}):releaseCycle;
-   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:approachCycle});
+   const nextCycle=facing<Math.SQRT1_2?Object.freeze({...cycle,strikeReady:false}):cycle;
+   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});
   }
   return Object.freeze({phase:selected,configuration,cycle,
    target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});

@@ -7,7 +7,7 @@ import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_M
 // Research LAB only. No Rapier bodies, ball contact, official world or club data.
 import {advanceFreePlayerKinematics,advancePlayerOrientation,advanceGoalkeeperBallOrientation} from './individual-kinematics.mjs';
 import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity,referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_PHYSICS} from './running-capacity.mjs';
-import {validateCarryMovementIntent,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
+import {validateCarryMovementIntent,resolveDirectionalCarryRequest,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
 import {nativeCarryActionWitnessTick} from './native-carry-contact-events.mjs';
 import {proposeNativeSoleBrakeEntry,advanceNativeSoleBrakeTrial} from './native-sole-brake-policy.mjs';
 import {validateSoloCarryAttributes}
@@ -2306,9 +2306,11 @@ export function createPlayerMovement(options={}){
   });
  }
  let directedContactRelease=null,directedStallTicks=0,directedBlockedTicks=0,directedLastBall=null,directedBallAnchor=null,directedAnchorTick=0;
+ let lastCarryDirectionRequest=null,pendingCarryReversal=null;
  function step(ballPosition={x:0,y:0},priorRealPass=null,
   priorRealTap=null,realBallVelocity=null,priorKeeperRebound=null,keeperCloseDown=false,directedDribble=false,duelTransition=null,interceptionState=null,blockState=null,collectiveControl=null,restartPlacement=null,attackPolarity=1,priorNativeAction=null,carryMovementIntent=null,priorSoleBrakeObservation=null){
-  const requestedCarry=validateCarryMovementIntent(carryMovementIntent);
+  const rawCarryRequest=validateCarryMovementIntent(carryMovementIntent);
+  let requestedCarry=rawCarryRequest;
   if(requestedCarry&&(smallSided?.id!=='carry-solo'||
      options.researchHistoricalCarryMotion===true||
      options.researchNativeFixedCarry===true||options.researchSoloCarryLockedPhase!==undefined))
@@ -2316,6 +2318,13 @@ export function createPlayerMovement(options={}){
   // Exercise input addresses only its original attacker; never transfer
   // a requested movement to the defender if control changes hands.
   const explicitCarryActorId=requestedCarry?smallSided.side+'-10':null;
+  if(rawCarryRequest&&!rawCarryRequest.stop){
+   const actor=players.find(p=>p.id===explicitCarryActorId);
+   const resolved=resolveDirectionalCarryRequest({requested:rawCarryRequest,previous:lastCarryDirectionRequest,
+    pending:pendingCarryReversal,player:actor,ball:ballPosition,velocity:realBallVelocity});
+   requestedCarry=resolved.intent;pendingCarryReversal=resolved.pending;
+  }else pendingCarryReversal=null;
+  lastCarryDirectionRequest=rawCarryRequest;
   // A proposal from the completed physical step, not a contact or motion
   // command. Ordinary carry and the existing recovery keep their authority.
   const soleBrakeEntry=priorSoleBrakeObservation!==null&&requestedCarry?.stop?
