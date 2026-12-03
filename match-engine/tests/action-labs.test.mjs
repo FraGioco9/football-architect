@@ -1285,7 +1285,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
   try{
    let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
    const origin=prior.ball.position,contactDiagnostic=carryContactDiagnostic();
-   const turnSamples=[],turnStages=Array.from({length:2},()=>({ticks:0,appliedTouches:0,peakGapM:0,progressiveTicks:0,progressiveStrikeReadyTicks:0,progressiveExclusiveStarts:0,progressiveAppliedTouches:0}));
+   const turnSamples=[],turnStages=Array.from({length:2},()=>({ticks:0,appliedTouches:0,peakGapM:0,strikeReadyTicks:0,exclusiveStarts:0,recoveryTicks:0}));
    let lastTurnSampleState=null;
    for(let i=0;i<420;i++){
     const intent=carryTurnLabIntent(shotSide,i),heading=intent.heading;
@@ -1306,21 +1306,18 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
      if(episode.firstRedirectTick!==null)assert.ok(episode.firstTouchTick<=episode.firstRedirectTick);
      stage.directionalEvidence=episode;
      if(f.carryMovementObservation.appliedCarryAction)stage.appliedTouches++;
-     const c=d?.carryCycle,progressive=!!c?.turnTouchHeading;
-     if(progressive){
-      stage.progressiveTicks++;
-      stage.progressiveStrikeReadyTicks+=Number(c.strikeReady===true);
-      stage.progressiveExclusiveStarts+=Number(f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart===true);
-      stage.progressiveAppliedTouches+=Number(f.carryMovementObservation.appliedCarryAction);
-     }
-     const sampleState=[c?.stage??null,progressive,c?.turnRecovery===true,c?.strikeReady===true,d?.kind??null].join(':');
+     const c=d?.carryCycle;
+     stage.strikeReadyTicks+=Number(c?.strikeReady===true);
+     stage.exclusiveStarts+=Number(f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart===true);
+     stage.recoveryTicks+=Number(c?.turnRecovery===true);
+     const sampleState=[c?.stage??null,c?.turnRecovery===true,c?.turnContactHandoff===true,c?.strikeReady===true,d?.kind??null].join(':');
      if(i===120||i===300||i%30===29||sampleState!==lastTurnSampleState||f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart||f.carryMovementObservation.appliedCarryAction){
       lastTurnSampleState=sampleState;
       turnSamples.push({tick:f.physicsTick,heading,player:{x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad},
        ball:{position:f.ball.position,velocity:f.ball.velocity},kind:d?.kind??null,
        target:d?.target??null,cycleStage:c?.stage??null,witnessTick:c?.witnessTick??null,
        turnSide:c?.turnSide??null,turnRecovery:c?.turnRecovery===true,
-       turnTouchHeading:c?.turnTouchHeading??null,priorBallVelocity:prior.ball.velocity,
+       turnBearing:c?.turnBearing??null,priorBallVelocity:prior.ball.velocity,
        appliedImpulseNs:f.carryMovementObservation.appliedCarryAction?f.action?.impulseNs??null:null,
        turnContactHandoff:c?.turnContactHandoff===true,strikeReady:c?.strikeReady===true,
        aheadM:dx*heading.x+dy*heading.y,lateralM:-dx*heading.y+dy*heading.x,
