@@ -1,7 +1,7 @@
 export function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statKeys,statHelp,recordLabels,recordScopes,allSortKeys,transitionRosterQuery,{host=document.getElementById('club-page'),warm=false}={}){
  const match=location.pathname.match(/^\/clubs\/(it|eng|es|de|fr|pt|nl|br)\/([1-9]|[1-3][0-9]|40)\/(overview|roster|fixtures|records|history)\/?$/);
  if(!match||!host)return null;
- if(host.faDisposeClubFirstPaint)return host.faDisposeClubFirstPaint;
+ if(host.fcDisposeClubFirstPaint)return host.fcDisposeClubFirstPaint;
  const country=match[1],clubId=match[2],view=match[3];
  const names=['overview','roster','fixtures','records','history'];
  const labels={
@@ -17,10 +17,10 @@ export function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statK
  const lifetime=new AbortController(),lifetimeSignal=lifetime.signal;
  const dispose=()=>{
   if(lifetimeSignal.aborted)return;
-  lifetime.abort();host.faClubRosterPreboot?.dispose();
-  delete host.faClubRosterPreboot;delete host.faDisposeClubFirstPaint;
+  lifetime.abort();host.fcClubRosterPreboot?.dispose();
+  delete host.fcClubRosterPreboot;delete host.fcDisposeClubFirstPaint;
  };
- host.faDisposeClubFirstPaint=dispose;
+ host.fcDisposeClubFirstPaint=dispose;
  const params=new URLSearchParams(location.search),context=new URLSearchParams();
  for(const key of ['season','matchday'])if(params.has(key))context.set(key,params.get(key));
  const activeIndex=names.indexOf(view);
@@ -174,7 +174,7 @@ export function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statK
    // Parser-time controls work before the deferred controller or identity fetch.
    // The hydrated controller explicitly aborts this temporary listener set.
    const events=new AbortController(),signal=events.signal;
-   host.faClubRosterPreboot={dispose:()=>events.abort()};
+   host.fcClubRosterPreboot={dispose:()=>events.abort()};
    const chooseQuery=(query,focus)=>{
     const next=location.pathname+'?'+query+location.hash;
     if(next!==location.pathname+location.search+location.hash){

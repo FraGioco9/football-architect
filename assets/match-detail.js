@@ -583,7 +583,7 @@
       value.homeClubId!==clubKey(item.homeParticipant?.clubId)||
       value.awayClubId!==clubKey(item.awayParticipant?.clubId)||
       !verifiedProjection(value.projection))throw Error('Invalid compact match context');
-   const current=window.faWorldState?.get?.();
+   const current=window.fcWorldState?.get?.();
    if(current?.source==='authoritative'&&current.worldStatus==='ready'&&current.world&&
       ['generation','revision','seasonNumber','day','phase']
        .some(key=>current.world[key]!==value.world?.[key]))

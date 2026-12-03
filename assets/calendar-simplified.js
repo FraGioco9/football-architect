@@ -61,7 +61,7 @@
  }
  function updateSeason(){
   if(!active())return;
-  const source=window.faWorldState?.get?.();
+  const source=window.fcWorldState?.get?.();
   const verified=source?.source==='authoritative'&&source.worldStatus==='ready'?source.world?.seasonNumber:null;
   const current=dev?Math.max(1,readDebugSeason()):verified??window.fcWorldCalendar?.getPublicWorld?.()?.seasonNumber??null;
   const limit=dev?Math.max(1,readDebugSeason()):Math.max(1,current??publicSeasonLimit());
@@ -84,7 +84,7 @@
   trigger.disabled=false;
   value.textContent=String(selectedSeason);
   delete value.dataset.appI18n;
-  window.faAppRenderLanguage?.();
+  window.fcAppRenderLanguage?.();
   selector.querySelector('#calendar-season-label').textContent=calendarTexts().season;
   root.dataset.season=String(selectedSeason);
   syncCalendarLink();
@@ -94,7 +94,7 @@
  }
 
  window.addEventListener('fc:dev-progress-change',updateSeason,{signal});
- window.addEventListener('fa:source-change',()=>{if(active()){dev=debugMode();updateSeason()}},{signal});
+ window.addEventListener('fc:source-change',()=>{if(active()){dev=debugMode();updateSeason()}},{signal});
  window.addEventListener('popstate',()=>{if(active()){explicitSelection=new URL(location.href).searchParams.has('season');updateSeason()}},{signal});
  // A day is never a permanent route or selection.
  if(new URL(location.href).searchParams.has('day')){const url=new URL(location.href);url.searchParams.delete('day');history.replaceState(history.state,'',url)}
@@ -186,7 +186,7 @@
  root.addEventListener('focusout',event=>event.target?.classList?.remove('app-search-escape-return'));
  const names=()=>({national:calendarTexts().national,international:calendarTexts().international});
  const tooltip=document.createElement('div');tooltip.className='calendar-marker-tooltip';tooltip.hidden=true;tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
- const dayModel=window.faWorldCalendarModel?.createSeason(1).days||[];
+ const dayModel=window.fcWorldCalendarModel?.createSeason(1).days||[];
  const displayMarker=e=>e.phase==='final'?'F':e.family==='national'&&e.phase==='postseason'?'P'+String(e.round-30).padStart(2,'0'):e.marker;
  const namesFor=e=>e.family==='national'&&e.phase==='postseason'?calendarTexts().postseason+' '+(e.round-30):e.phase==='final'?(e.marker==='FEDERATION-FINAL'?'Federation Cup '+calendarTexts().final:'Sovereign Cup '+calendarTexts().final):(names()[e.family]||e.family)+' '+e.round;
  function refreshMarkerLabels(){

@@ -92,7 +92,7 @@
   const tablist=root.querySelector(".app-competition-tabs");
   if(mounted)return mounted.tablist===tablist?mounted.dispose:null;
   const byId=id=>root===document?document.getElementById(id):root.querySelector("#"+id);
-  const model=window.faCompetitionModel;
+  const model=window.fcCompetitionModel;
   if(!tablist||!model)return;
   const views=model.views.map(view=>view.id);
   const tabs=[...tablist.querySelectorAll('[role="tab"]')];
@@ -190,7 +190,7 @@
   let latestSeason=availableSeasons.reduce((a,b)=>Number(a)>Number(b)?a:b);
   const publicRoute=()=>window.fcDebugEnabled!==true||devSeasons.length===0;
   const confirmedPublicWorld=()=>{
-    const snapshot=window.faWorldState?.get?.();
+    const snapshot=window.fcWorldState?.get?.();
     return snapshot?.source==='authoritative'&&Number.isInteger(snapshot.world?.seasonNumber)?snapshot.world:null;
   };
   // Public season numbers are not valid display values until the canonical
@@ -198,7 +198,7 @@
   let publicSeasonConfirmed=Boolean(confirmedPublicWorld())||serverSeason!==null||
     new URL(window.location.href).searchParams.get('season')==='1';
   // Season 1 is a provisional display context, not an official calendar/history.
-  const configuredChoices=()=>window.faCompetitionContext&&window.faCompetitionRules?.fixtureChoices(window.faCompetitionContext.definition);
+  const configuredChoices=()=>window.fcCompetitionContext&&window.fcCompetitionRules?.fixtureChoices(window.fcCompetitionContext.definition);
   const validFixtureRound=value=>{const choices=configuredChoices();return choices?choices.some(c=>c.value===value):model.validRound(value)||value==="playoffs"||value==="playout"};
   // Cup URLs identify grouped phases; :1/:2 tokens are internal or legacy only.
   const normalizeCupRound=value=>{
@@ -273,11 +273,11 @@
     }
     if(focus)tabs[index].focus({preventScroll:true});
     if(focus||(previousView!==undefined&&previousView!==state.view))revealSelectedTab();
-    window.faAppRenderLanguage?.();
-    if(!pendingPublicSeason)window.faCompetitionContextApi?.selectSeason(Number(state.season));
+    window.fcAppRenderLanguage?.();
+    if(!pendingPublicSeason)window.fcCompetitionContextApi?.selectSeason(Number(state.season));
     for(const listener of listeners)listener({...state});
     // Notify DEV enhancements even when they initialize before this router.
-    window.dispatchEvent(new CustomEvent("fa:competition-route-change",{detail:{...state}}));
+    window.dispatchEvent(new CustomEvent("fc:competition-route-change",{detail:{...state}}));
   }
   function set(patch,options){
     if(!active())return;
@@ -370,7 +370,7 @@
     apply({...state,season:explicitSeason&&validSelection?state.season:latestSeason},{replace:true});
     return true;
   };
-  on(window,'fa:source-change',()=>{
+  on(window,'fc:source-change',()=>{
     if(window.fcDebugEnabled!==true){
       // Switching away from Debug invalidates its clock before the public
       // /api/world response is verified. Never treat that unknown state as
@@ -389,7 +389,7 @@
   });
   // Handle the verified world even if an invalid/future deep link could not
   // load sporting data. A later season transition updates seasonless routes.
-  const unsubscribe=window.faWorldState?.subscribe?.(snapshot=>{
+  const unsubscribe=window.fcWorldState?.subscribe?.(snapshot=>{
     if(active()&&state&&snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
       Number.isSafeInteger(snapshot.world?.seasonNumber))
       routeApi.setPublicSeasonLimit(snapshot.world.seasonNumber);
@@ -406,7 +406,7 @@
     while(cleanups.length)cleanups.pop()();
     if(window.faCompetitionRoute===routeApi){
       delete window.faCompetitionRoute;
-      for(const key of ["competitionView","competitionSeasonUnavailable","fcCompetitionSeasonVerified","faTabsRestored"])delete document.documentElement.dataset[key];
+      for(const key of ["competitionView","competitionSeasonUnavailable","fcCompetitionSeasonVerified","fcTabsRestored"])delete document.documentElement.dataset[key];
     }
     if(mounted?.dispose===dispose)mounted=null;
   }
@@ -429,7 +429,7 @@
       restoringTabScroll=false;
       // A saved scroll offset wins over automatic active-tab visibility on refresh.
       if(savedTabScroll===null)revealSelectedTab();else syncTabOverflow();
-      document.documentElement.dataset.faTabsRestored="true";
+      document.documentElement.dataset.fcTabsRestored="true";
     });
   });
   return dispose;

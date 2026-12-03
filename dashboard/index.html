@@ -57,7 +57,7 @@
       </nav>
       <script data-nav01-bootstrap>/* NAV-01: initialize static navigation before first paint; no career writes. */
 (()=>{'use strict';const nav=document.querySelector('.fc-shell-nav[data-nav01-static]');if(!nav)return;
-if(nav.dataset.nav01Bound==='true'){for(const link of nav.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));window.faSidebarPaint?.();return;}
+if(nav.dataset.nav01Bound==='true'){for(const link of nav.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));window.fcSidebarPaint?.();return;}
 const lang={en:['World','Domestic','International','Explore','Clubs','Guide','Competitions','Players','Matches','History'],de:['Welt','National','International','Entdecken','Vereine','Handbuch','Wettbewerbe','Spieler','Spiele','Geschichte'],es:['Mundo','Nacionales','Internacionales','Explorar','Clubes','Guía','Competiciones','Jugadores','Partidos','Historia'],fr:['Monde','Nationales','Internationales','Explorer','Clubs','Guide','Compétitions','Joueurs','Matchs','Histoire'],it:['Mondo','Nazionali','Internazionali','Esplora','Club','Guida','Competizioni','Giocatori','Partite','Storia']};
 const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],de:['Start','Dashboard','Kalender','Einstellungen','Karriereseiten'],es:['Inicio','Panel','Calendario','Ajustes','Páginas de carrera'],fr:['Accueil','Tableau de bord','Calendrier','Paramètres','Pages de carrière'],it:['Inizio','Dashboard','Calendario','Impostazioni','Pagine della carriera']};
 const expandLabels={en:'Expand world navigation',de:'Weltnavigation aufklappen',es:'Expandir navegación del mundo',fr:'Développer la navigation du monde',it:'Espandi navigazione del mondo'};
@@ -123,12 +123,12 @@ function alignFragment(){
  pane.scrollTo({top:pane.scrollTop+target.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientTop-padding,behavior:'instant'});
 }
 function syncFragment(){cancelAnimationFrame(fragmentFrame);fragmentFrame=requestAnimationFrame(alignFragment);}
-window.faSidebarAlignFragment=alignFragment;
+window.fcSidebarAlignFragment=alignFragment;
 window.addEventListener('hashchange',syncFragment);
 window.addEventListener('load',syncFragment,{once:true});window.addEventListener('pageshow',syncFragment);
 document.addEventListener('DOMContentLoaded',syncFragment,{once:true});
 nav.addEventListener('click',event=>{const link=event.target.closest('a[href]');if(!link)return;const url=new URL(link.href,location.href);if(url.pathname===location.pathname&&url.hash)syncFragment();});
-window.faSidebarPaint=paint;nav.dataset.nav01Bound='true';
+window.fcSidebarPaint=paint;nav.dataset.nav01Bound='true';
 new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});paint();
 })();</script>
     </aside>
@@ -219,7 +219,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   if(target.href===location.href&&!target.hash){e.preventDefault();if(phone.matches)drawer(false);return}
   if(phone.matches&&target.origin===location.origin&&target.pathname===location.pathname&&target.search===location.search&&target.hash)drawer(false);
   if(target.origin===location.origin&&target.pathname!==location.pathname){
-   const snapshot=window.faWorldState?.get?.();
+   const snapshot=window.fcWorldState?.get?.();
    if(snapshot?.current&&(snapshot.source==='dev'||snapshot.worldStatus==='ready')&&clockFull&&clockShort){
     try{sessionStorage.setItem(clockKey,JSON.stringify({path:target.pathname,lang:doc.documentElement.lang,at:Date.now(),source:snapshot.source,full:clockFull.textContent,short:clockShort.textContent}))}catch{}
    }
@@ -442,6 +442,6 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
     </section>
   </dialog>
 
-<script data-nav01-fragment-align>window.faSidebarPaint?.();window.faSidebarAlignFragment?.();delete document.documentElement.dataset.nav01Fragment;</script>
+<script data-nav01-fragment-align>window.fcSidebarPaint?.();window.fcSidebarAlignFragment?.();delete document.documentElement.dataset.nav01Fragment;</script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* Rules presentation shared by static generation and browser localization. */
 ((root,factory)=>{
- const api=factory(typeof module!=="undefined"&&module.exports?require("./competition-rules.js"):root.faCompetitionRules);
- root.faCompetitionRulesView=api;
+ const api=factory(typeof module!=="undefined"&&module.exports?require("./competition-rules.js"):root.fcCompetitionRules);
+ root.fcCompetitionRulesView=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis,rules=>{
  "use strict";

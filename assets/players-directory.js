@@ -215,7 +215,7 @@
   }
   // Only the starting page is a permalink. No player data enters history state.
   const navigationType=performance.getEntriesByType?.('navigation')?.[0]?.type;
-  const savedReturn=history.state?.faPlayersReturn;
+  const savedReturn=history.state?.fcPlayersReturn??history.state?.faPlayersReturn;
   let pendingReturn=(historyReturn||navigationType==='back_forward')&&savedReturn?.source===location.pathname+location.search&&
    savedReturn.startPage===state.page&&Number.isSafeInteger(savedReturn.loadedThrough)&&
    savedReturn.loadedThrough>=state.page&&savedReturn.loadedThrough<=state.page+4&&
@@ -520,7 +520,7 @@
    if(Number.isSafeInteger(contract.expiresSeason)&&contract.expiresSeason>0)
     expires.textContent=t[3]+' '+new Intl.NumberFormat(language()).format(contract.expiresSeason);
    if(Number.isSafeInteger(contract.currentSeasonalSalaryCc)&&contract.currentSeasonalSalaryCc>0){
-    const formatted=globalThis.faMarketValue?.formatCompactCc(contract.currentSeasonalSalaryCc,language())||'—';
+    const formatted=globalThis.fcMarketValue?.formatCompactCc(contract.currentSeasonalSalaryCc,language())||'—';
     const a=document.createElement('a');a.className='app-players-contract-link';a.href='/players/'+player.id+'?view=contract';a.textContent=formatted;salary.textContent='';salary.append(a);
    }
    if(contract.status==='signed_pending'){expires.title=t[8];salary.title=t[8];}
@@ -1036,8 +1036,9 @@
    const playerId=Number(link.getAttribute('href')?.split('/').pop());
    if(!Number.isSafeInteger(playerId)||playerId<1)return;
    const pane=document.querySelector('.fc-shell-content-scroll');
-   const base=history.state&&typeof history.state==='object'&&!Array.isArray(history.state)?history.state:{};
-   history.replaceState({...base,faPlayersReturn:{
+   const base=history.state&&typeof history.state==='object'&&!Array.isArray(history.state)?{...history.state}:{};
+   delete base.faPlayersReturn;
+   history.replaceState({...base,fcPlayersReturn:{
     source:location.pathname+location.search,startPage:state.page,loadedThrough,
     scrollTop:pane?.scrollTop||0,playerId
    }},'',location.href);

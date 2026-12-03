@@ -463,14 +463,14 @@ test('every competition serves a sporting-value-free desktop and mobile standing
   assert.doesNotMatch(skeleton,/data-world-club|id="/,id+' never renders confirmed sporting rows in the reserved shell');
   assert.doesNotMatch(skeleton,/<img|data-club-crest|data-skeleton-identity(?=[\s>])/,id+' anonymizes all club identities before API');
   assert.ok(html.indexOf('standings-loading.js')<html.indexOf('competition-page.js'));
-  assert.ok(html.indexOf('data-fa-standings-first-paint-ready')>html.indexOf('<!-- standings-skeleton-end -->'));
+  assert.ok(html.indexOf('data-fc-standings-first-paint-ready')>html.indexOf('<!-- standings-skeleton-end -->'));
   assert.ok(html.includes('id="competition-panel-standings" aria-busy="true"'));
  }
 });
 
 test('standings loading keeps aria-busy synchronized with initial DEV hydration',()=>{
  const attributes={},dataset={fcDevStandingsPending:'true'};let notify;
- const window={document:{documentElement:{dataset},getElementById:()=>({dataset:{faHistoryContentReady:'true'},setAttribute:(key,value)=>attributes[key]=value})},MutationObserver:class{constructor(callback){notify=callback;}observe(){}}};
+ const window={document:{documentElement:{dataset},getElementById:()=>({dataset:{fcHistoryContentReady:'true'},setAttribute:(key,value)=>attributes[key]=value})},MutationObserver:class{constructor(callback){notify=callback;}observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
  window.faStandingsLoading.set('bootstrap',false);
  assert.equal(dataset.faStandingsLoading,'true');assert.equal(attributes['aria-busy'],'true');

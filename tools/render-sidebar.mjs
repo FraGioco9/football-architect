@@ -31,5 +31,5 @@ export function renderSidebar(html){
  let output=html.slice(0,start)+nav+'\n      <script data-nav01-bootstrap>'+bootstrap+'</script>'+html.slice(end);
  output=output.replace('<head>','<head>\n  <script data-nav01-fragment-state>history.scrollRestoration=location.hash?"manual":"auto";if(location.hash)document.documentElement.dataset.nav01Fragment="pending";</script>\n  <style data-nav01-fragment-visibility>html[data-nav01-fragment="pending"] .fc-shell-content-scroll{visibility:hidden}</style>');
  output=output.replace('</head>','  <script src="/assets/profile-navigation.js" defer></script>\n</head>');
- return output.replace('</body>','<script data-nav01-fragment-align>window.faSidebarPaint?.();window.faSidebarAlignFragment?.();delete document.documentElement.dataset.nav01Fragment;</script>\n</body>');
+ return output.replace('</body>','<script data-nav01-fragment-align>window.fcSidebarPaint?.();window.fcSidebarAlignFragment?.();delete document.documentElement.dataset.nav01Fragment;</script>\n</body>');
 }

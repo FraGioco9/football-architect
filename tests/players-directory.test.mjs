@@ -761,7 +761,7 @@ test('PLAYERS-SCROLL-01 progressive loading preserves 50-row API and URL paginat
  assert.match(js,/page>data\.totalPages&&data\.players\.length===0/,'expired numeric pages recover to page one');
  assert.match(js,/async function appendNext\(\)/);
  assert.match(js,/body\.append\(playerRows\(data\.players\)\)/);
- assert.match(js,/history\.replaceState\(\{\.\.\.base,faPlayersReturn:/,'store only position metadata for browser Back');
+ assert.match(js,/history\.replaceState\(\{\.\.\.base,fcPlayersReturn:/,'store only position metadata for browser Back');
  assert.match(js,/\(historyReturn\|\|navigationType==='back_forward'\)/,'restore only on explicit persistent or cold history traversal');
  assert.match(js,/body\.querySelector\('a\.app-player-name-link/,'return focus to the player link');
  assert.match(js,/if\(!active\(\)\|\|!current\|\|appendPending\|\|appendError\|\|loadedThrough>=current\.totalPages\)return/);
@@ -1300,4 +1300,49 @@ test('#931 public Contracts tab, first-paint skeleton and approved column order 
  assert.ok(js.includes("a.href='/profile/'+representation.username"));
  assert.ok(js.includes("a.href='/players/'+player.id+'?view=contract'"));
  assert.ok(js.includes('contractCells(tr,player);clubCell(tr,player);agentCell(tr,player);'));
+});
+
+test('Contracts salary link displays the localized public CC amount',()=>{
+ const js=read('assets/players-directory.js');
+ const source=js.slice(js.indexOf('  function contractCells('),js.indexOf('  function playerRows('));
+ const cells=[];
+ const context={
+  language:()=>'it',contractLocale:()=>[],
+  document:{createElement:()=>({})},
+  cell:(_row,textContent)=>{
+   const td={textContent,append(link){this.link=link}};
+   cells.push(td);
+   return td;
+  },
+ };
+ runInNewContext(read('assets/market-value-format.js'),context);
+ const render=runInNewContext(source+'\ncontractCells',context);
+ render({}, {id:42,contract:{status:'under_contract',currentSeasonalSalaryCc:265000}});
+ assert.equal(cells[1].link.textContent,'265 mila $CC');
+ assert.equal(cells[1].link.href,'/players/42?view=contract');
+});
+
+test('Players Back accepts older entries and writes only the current return key',()=>{
+ const js=read('assets/players-directory.js');
+ const readReturn=js.slice(js.indexOf('  const savedReturn='),js.indexOf('  const cols='));
+ const click=js.slice(js.indexOf("  body.addEventListener('click',event=>{\n   const link="),js.indexOf("  loadMore.addEventListener('click'"));
+ const location={pathname:'/players',search:'?offset=0',href:'/players?offset=0'};
+ const hint={source:'/players?offset=0',startPage:1,loadedThrough:2,scrollTop:300,playerId:42};
+ const legacy={...hint,playerId:17};
+ const history={state:{other:1,faPlayersReturn:legacy},replaceState(next){this.state=next}};
+ const context={history,location,historyReturn:true,navigationType:'navigate',state:{page:1}};
+ const restore=()=>runInNewContext(readReturn+'\npendingReturn',{...context});
+ assert.equal(restore(),legacy);
+ const previous=history.state;
+ const link={getAttribute:()=>'/players/42'};
+ runInNewContext(click,{...context,current:true,loadedThrough:2,document:{querySelector:()=>({scrollTop:300})},
+  body:{contains:node=>node===link,addEventListener:(_,fn)=>fn({target:{closest:()=>link}})}});
+ assert.deepEqual({...history.state.fcPlayersReturn},hint);
+ assert.equal(history.state.other,1);
+ assert.equal(Object.hasOwn(history.state,'faPlayersReturn'),false);
+ assert.equal(previous.faPlayersReturn,legacy);
+ history.state.faPlayersReturn=legacy;
+ assert.equal(restore(),history.state.fcPlayersReturn);
+ context.historyReturn=false;
+ assert.equal(restore(),null);
 });

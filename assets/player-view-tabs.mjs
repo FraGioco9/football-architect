@@ -1,6 +1,6 @@
 export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
  if(!viewBar)return null;
- if(viewBar.faDisposePlayerViewTabs)return viewBar.faDisposePlayerViewTabs;
+ if(viewBar.fcDisposePlayerViewTabs)return viewBar.fcDisposePlayerViewTabs;
  const lifetime=new AbortController(),signal=lifetime.signal;
  let observer=null;
  for(const tab of viewBar.querySelectorAll('[data-detail-view]')){
@@ -52,15 +52,15 @@ export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
  const dispose=()=>{
   if(signal.aborted)return;
   saveViewScroll();lifetime.abort();observer?.disconnect();
-  delete viewBar.faDisposePlayerViewTabs;
+  delete viewBar.fcDisposePlayerViewTabs;
  };
- viewBar.faDisposePlayerViewTabs=dispose;
+ viewBar.fcDisposePlayerViewTabs=dispose;
  return dispose;
 }
 
 export function mountPlayerHistoryScroll(scroller){
  if(!scroller)return null;
- if(scroller.faDisposePlayerHistoryScroll)return scroller.faDisposePlayerHistoryScroll;
+ if(scroller.fcDisposePlayerHistoryScroll)return scroller.fcDisposePlayerHistoryScroll;
  const lifetime=new AbortController(),signal=lifetime.signal;
  let observer=null;
  const sync=()=>{
@@ -79,8 +79,8 @@ export function mountPlayerHistoryScroll(scroller){
  }
  const dispose=()=>{
   if(signal.aborted)return;
-  lifetime.abort();observer?.disconnect();delete scroller.faDisposePlayerHistoryScroll;
+  lifetime.abort();observer?.disconnect();delete scroller.fcDisposePlayerHistoryScroll;
  };
- scroller.faDisposePlayerHistoryScroll=dispose;
+ scroller.fcDisposePlayerHistoryScroll=dispose;
  return dispose;
 }

@@ -49,7 +49,7 @@ test('Club Fixtures only link official numeric draw scores, not crest or DEV row
  const css=readFileSync(new URL('assets/club-page.css',root),'utf8');
  assert.match(css,/\.club-fixture-native-link\{position:absolute;inset:0;z-index:1;display:block\}/);
  assert.match(css,/\.club-fixture-row\.is-match-link :is\(\.club-fixture-meta a,\.club-fixture-opponent-name,\.club-fixture-score-link,\.club-fixture-venue\)\{position:relative;z-index:2\}/);
- assert.match(css,/html:not\(\[data-fa-fixture-hover-suspended\]\) \.club-fixture-row\.is-match-link:hover[\s\S]*?background:color-mix/);
+ assert.match(css,/html:not\(\[data-fc-fixture-hover-suspended\]\) \.club-fixture-row\.is-match-link:hover[\s\S]*?background:color-mix/);
  assert.doesNotMatch(css,/\.club-fixture-score-link:is\(:hover,:focus-visible\) strong/);
  const controller=readFileSync(new URL('assets/club-fixtures-controller.mjs',root),'utf8');
  assert.match(controller,/card\?\.querySelector\('\.club-fixture-score-link'\)\?\.click\(\)/);
@@ -84,11 +84,11 @@ test('Club Fixtures scroll dismisses pointer hover without hiding keyboard focus
  const controller=readFileSync(new URL('assets/club-fixtures-controller.mjs',root),'utf8');
  assert.match(css,/\.club-fixture-row\.is-match-link\{cursor:pointer;transition:background-color \.15s ease\}/,
   'the hover fade-out is preserved during scrolling');
- assert.doesNotMatch(css,/html\[data-fa-fixture-hover-suspended\] \.club-fixture-row\.is-match-link\{transition:none\}/);
+ assert.doesNotMatch(css,/html\[data-fc-fixture-hover-suspended\] \.club-fixture-row\.is-match-link\{transition:none\}/);
  assert.match(css,/\.club-fixture-row\.is-match-link:has\(\.club-fixture-score-link:focus-visible\)/);
- assert.match(controller,/window\.addEventListener\('scroll',[\s\S]*?faFixtureHoverSuspended='true'/);
+ assert.match(controller,/window\.addEventListener\('scroll',[\s\S]*?fcFixtureHoverSuspended='true'/);
  assert.match(controller,/window\.addEventListener\('pointermove',[\s\S]*?event\.pointerType!=='mouse'/);
- assert.match(controller,/delete document\.documentElement\.dataset\.faFixtureHoverSuspended/);
+ assert.match(controller,/delete document\.documentElement\.dataset\.fcFixtureHoverSuspended/);
 });
 
 test('Club Fixtures selectors remain inert through first paint and hydration',()=>{
@@ -113,7 +113,7 @@ test('NAV-PERSIST-01 Club Fixtures owns its world subscription, cache, menus and
  const events=[],listeners=new Set(),tooltips=[],clears=[],dataset={};
  const location={pathname:'/clubs/it/1/overview',search:'',href:'https://app.example.test/clubs/it/1/overview'};
  const state={get:()=>({source:'authoritative',worldStatus:'loading'}),subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)}};
- const window={fcClubFixtures:{resolveSeason:()=>({confirmed:false,season:null})},faWorldState:state,
+ const window={fcClubFixtures:{resolveSeason:()=>({confirmed:false,season:null})},fcWorldState:state,
   fcClubModel:{route:path=>{const p=path.split('/');return p.length===5&&p[1]==='clubs'?{base:p.slice(0,4).join('/'),view:p[4]}:null}},
   addEventListener:(name,fn,opts)=>events.push({name,fn,opts})};
  const document={documentElement:{lang:'en',dataset},body:{append:node=>tooltips.push(node)},
@@ -125,8 +125,8 @@ test('NAV-PERSIST-01 Club Fixtures owns its world subscription, cache, menus and
  assert.ok(events.length>=9);assert.ok(events.every(e=>e.opts.signal&&!e.opts.signal.aborted));
  const stale=[...listeners][0];location.pathname='/clubs/it/2/fixtures';
  stale();first.mount();assert.equal(clears.length,0);
- dataset.faFixtureHoverSuspended='true';first.dispose();first.dispose();
+ dataset.fcFixtureHoverSuspended='true';first.dispose();first.dispose();
  assert.equal(listeners.size,0);assert.equal(clears.length,1);assert.equal(tooltips[0].removed,true);
- assert.equal(dataset.faFixtureHoverSuspended,undefined);assert.ok(events.every(e=>e.opts.signal.aborted));
+ assert.equal(dataset.fcFixtureHoverSuspended,undefined);assert.ok(events.every(e=>e.opts.signal.aborted));
  stale();first.mount();assert.equal(clears.length,1);
 });

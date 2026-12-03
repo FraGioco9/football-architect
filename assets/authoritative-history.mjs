@@ -135,10 +135,10 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   });
   return link;
  };
- const loading=window.faStandingsLoading,setReady=window.faHistorySetReady;
+ const loading=window.faStandingsLoading,setReady=window.fcHistorySetReady;
  let disposed=false,collection=new Map(),generation='',running='',ready='',abort=null,finish=()=>{},counter=0;
  function reset(){
-  window.faHistoryPlayerRecords?.clear();
+  window.fcHistoryPlayerRecords?.clear();
   for(const {node,html} of cards)node.innerHTML=html;
   if(archive){
    archive.innerHTML=initialArchive;
@@ -146,7 +146,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   }
   if(shell)shell.hidden=false;
   if(error)error.hidden=true;
-  if(panel.dataset)panel.dataset.faHistoryReadState='pending';
+  if(panel.dataset)panel.dataset.fcHistoryReadState='pending';
   refreshRecords();
  }
  function paint(items){
@@ -155,10 +155,10 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    // A public world snapshot confirms that there is no closed season.
    // Display the static empty-archive message only after this determination.
    archive?.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
-   if(panel.dataset)panel.dataset.faHistoryReadState='empty';
-   refreshRecords();window.faAppRenderLanguage?.();return;
+   if(panel.dataset)panel.dataset.fcHistoryReadState='empty';
+   refreshRecords();window.fcAppRenderLanguage?.();return;
   }
-  window.faHistoryPlayerRecords?.applyRecordSeasons(items);
+  window.fcHistoryPlayerRecords?.applyRecordSeasons(items);
   const aggregated=historyAggregate(items);
   for(const {node} of cards){
    const heading=node.querySelector('h5'),key=heading?.dataset.appI18n;
@@ -177,7 +177,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
     trigger.type='button';
     trigger.setAttribute('aria-label',heading.textContent+' (+'+(record.entries.length-1)+')');
     trigger.setAttribute('aria-haspopup','dialog');
-    trigger.addEventListener('click',()=>{if(disposed)return;window.faHistoryDialog.openClubs({
+    trigger.addEventListener('click',()=>{if(disposed)return;window.fcHistoryDialog.openClubs({
      title:heading.textContent,
      value:positive(record.value,key),
      entries:record.entries,
@@ -214,8 +214,8 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    }
    archive.replaceChildren(heading,list);
   }
-  if(panel.dataset)panel.dataset.faHistoryReadState='available';
-  refreshRecords();window.faAppRenderLanguage?.();
+  if(panel.dataset)panel.dataset.fcHistoryReadState='available';
+  refreshRecords();window.fcAppRenderLanguage?.();
  }
  function stop(){
   counter++;abort?.abort();abort=null;finish();finish=()=>{};running='';
@@ -225,14 +225,14 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   // The canonical world source is independently unavailable. Render the
   // harmless static empty-record layout rather than leaving a perpetual
   // skeleton, but do not announce zero completed seasons without proof.
-  if(isDev()||window.faWorldState?.get?.().source!=='authoritative'||window.faWorldState.get().world)return;
+  if(isDev()||window.fcWorldState?.get?.().source!=='authoritative'||window.fcWorldState.get().world)return;
   stop();ready='';generation='';collection.clear();reset();
   setReady?.(true);
  }
  function render(){
   if(disposed)return;
   if(isDev()){stop();ready='';generation='';collection.clear();return;}
-  const ctx=getContext(),data=ctx?.seasonData,clock=window.faWorldState?.get?.();
+  const ctx=getContext(),data=ctx?.seasonData,clock=window.fcWorldState?.get?.();
   const world=clock?.source==='authoritative'?clock.world:null,route=window.faCompetitionRoute?.get?.();
   if(route?.view!=='history'){stop();return;}
   if(clock?.worldStatus==='unavailable'&&!world){
@@ -304,13 +304,13 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   }catch(e){
    if(seq!==counter||control.signal.aborted)return;
    reset();if(shell)shell.hidden=true;if(error)error.hidden=false;
-   if(panel.dataset)panel.dataset.faHistoryReadState='unavailable';
+   if(panel.dataset)panel.dataset.fcHistoryReadState='unavailable';
   }finally{
    if(seq===counter){running='';abort=null;const done=finish;finish=()=>{};done();setReady?.(true)}
   }
   })();
  }
- const unsubscribe=window.faWorldState?.subscribe?.(render)||(()=>{});
+ const unsubscribe=window.fcWorldState?.subscribe?.(render)||(()=>{});
  render();
  return Object.freeze({render,settleUnavailable,destroy:()=>{if(disposed)return;disposed=true;unsubscribe();stop();collection.clear();}});
 }

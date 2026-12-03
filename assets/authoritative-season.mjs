@@ -9,7 +9,7 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const fail=()=>{throw TypeError('Invalid authoritative sporting source')};
 const key=club=>club.countryId+'-'+club.clubId;
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value)}return value};
-export const validPublicWorld=globalThis.faWorldClockAdapter.validPublicWorld;
+export const validPublicWorld=globalThis.fcWorldClockAdapter.validPublicWorld;
 export function viewedSeasonState(input){
  const w=input?.world,d=input?.data,season=input?.selectedSeason;
  if(!validPublicWorld(w)||!Number.isSafeInteger(season)||season<1||!d)return null;
@@ -199,7 +199,7 @@ export function adaptAuthoritativeSeason(source,context,manifest){
     mvpAwards:p.mvpAwards??null,mvpCoveredAppearances:p.mvpCoveredAppearances??0,
    goalsAssistsPer90:typeof p.assists==='number'&&p.minutes>0?(p.goals+p.assists)*90/p.minutes:null}))};
  const currentChoice=viewedSeasonState(source)?.phase==='active'&&source.world.seasonNumber===d.season?
-  globalThis.faCompetitionRules.currentFixtureChoice(definition,globalThis.faWorldCalendarModel.projectCompetition(d.season,definition.id),{current:{season:source.world.seasonNumber,day:source.world.day}}):null;
+  globalThis.fcCompetitionRules.currentFixtureChoice(definition,globalThis.fcWorldCalendarModel.projectCompetition(d.season,definition.id),{current:{season:source.world.seasonNumber,day:source.world.day}}):null;
  return freeze({season:d.season,rulesVersion:d.rulesVersion,participants,fixtures:definition.category==='international'?fixtures:fixtures.filter(f=>f.phaseId==='league'),postseason,results,statistics,status:source.status,
   playerCoverage:d.playerRecordVersion===1&&d.playerCoverage===true,
   history:d.history?{season:d.history.season,archiveHash:d.history.archiveHash,closedAt:d.history.closedAt,playerCoverage:d.history.playerRecordVersion===1&&d.history.playerCoverage===true,championClubId:d.history.championClubId}:null,
@@ -230,7 +230,7 @@ export function createCompetitionSeasonReadCache({limit=8}={}){
   remember({competitionId,season,snapshot,data,status=data===null?'empty':data?.status??'partial'}){
    const key=cacheKey(competitionId,season,snapshot);
    if(!key||data!==null&&(data?.provenance?.kind!=='authoritative'||
-      data.season!==season||!globalThis.faWorldClockAdapter.sameWorld(data.world,snapshot.world)))
+      data.season!==season||!globalThis.fcWorldClockAdapter.sameWorld(data.world,snapshot.world)))
     return false;
    if(!(data===null?['empty','unavailable']:['partial','available']).includes(status))return false;
    const copy=data===null?null:freeze(structuredClone(data));
@@ -250,7 +250,7 @@ export function createCompetitionSeasonReadCache({limit=8}={}){
 
 export function createAuthoritativeLoader({getContext,clear,commit,isDev,fetchJson,manifest,onState=()=>{},onWorld=()=>{}}){
  let context,retained=false;
- return globalThis.faWorldClockAdapter.createSnapshotReader({
+ return globalThis.fcWorldClockAdapter.createSnapshotReader({
   getIdentity:()=>{const c=getContext();return c?JSON.stringify([c.definition?.id,c.selectedSeason,c.revision]):null},
   isEnabled:()=>!isDev(),clear:()=>{retained=!!getContext()?.seasonData;if(!retained)clear();context=getContext()},
   onState:state=>{if(state==='unavailable'&&retained)clear();onState(state)},

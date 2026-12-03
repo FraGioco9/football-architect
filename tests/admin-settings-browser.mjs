@@ -548,9 +548,9 @@ try{
   const unavailableWorld=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/world'&&response.status()===503);
   await page.goto('http://localhost:2000/dashboard',{waitUntil:'domcontentloaded'});
   await unavailableWorld;
-  await page.waitForFunction(()=>document.readyState==='complete'&&window.faWorldState?.get().current===null);
+  await page.waitForFunction(()=>document.readyState==='complete'&&window.fcWorldState?.get().current===null);
   assert.equal(adminCalls,0,'Anonymous public browsing must not invoke Admin APIs');
-  assert.equal(await page.evaluate(()=>window.faWorldState?.get().current),null,'Unavailable world data must not fabricate current progress');
+  assert.equal(await page.evaluate(()=>window.fcWorldState?.get().current),null,'Unavailable world data must not fabricate current progress');
   checks++;
  }finally{await context.close();}
  // Anonymous Profile entry must not cause two or more redundant 401s:

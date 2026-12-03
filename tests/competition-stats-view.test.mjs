@@ -27,7 +27,7 @@ function fixture(registry=routeRegistry){
  }
  document.createElement=element;document.body=element('body');document.documentElement={lang:'en'};
  const panel=element('section');document.body.append(panel);
- const window={faRoutesRegistry:registry,faAppRenderLanguage(){},matchMedia:()=>({matches:true}),dispatchEvent(){},requestAnimationFrame:fn=>fn()};
+ const window={faRoutesRegistry:registry,fcAppRenderLanguage(){},matchMedia:()=>({matches:true}),dispatchEvent(){},requestAnimationFrame:fn=>fn()};
  let source='';try{source=readFileSync(new URL('../assets/competition-stats.js',import.meta.url),'utf8')}catch{}
  runInNewContext(source,{window,document,setTimeout,clearTimeout,requestAnimationFrame:fn=>fn(),Event:class{constructor(type){this.type=type}}});
  return {api:window.fcCompetitionStats,document,panel,window,nodes:()=>walk(document.body)};
@@ -562,8 +562,8 @@ test('S0-08/S0-09: compact all Stats subviews only in confirmed inaugural pre-se
  for(const id of ['IT-1','int-1','int-2']){
   const r=fixture(),c=context(id),mounted=r.api.mount(r.panel,c);
   let snapshot={source:'authoritative',worldStatus:'ready',world:{seasonNumber:0,day:0,phase:'unstarted'}};
-  r.window.faWorldState={get:()=>snapshot};
-  r.window.faWorldClockAdapter={sameWorld:(a,b)=>a===b};
+  r.window.fcWorldState={get:()=>snapshot};
+  r.window.fcWorldClockAdapter={sameWorld:(a,b)=>a===b};
   r.window.fcCompetitionSeasonReadState={id,season:1,state:'loading'};
   const compact=()=>byClass(r,'fc-dev-stats-preseason');
   mounted.refreshPresentation();assert.equal(compact().length,0);
@@ -622,7 +622,7 @@ test('STATS-RUNTIME-NAMESPACE: canonical API and dynamic spacer remain synchroni
  const source=readFileSync(new URL('../assets/competition-stats.js',import.meta.url),'utf8');
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  assert.ok(page.includes('statsPanel&&window.fcCompetitionStats'));
- assert.ok(page.includes('window.fcCompetitionStats.mount(statsPanel,window.faCompetitionContext)'));
+ assert.ok(page.includes('window.fcCompetitionStats.mount(statsPanel,window.fcCompetitionContext)'));
  assert.ok(source.includes("'fc-dev-stats-expand-placeholder'"));
  assert.ok(css.includes('.fc-dev-stats-expand-placeholder{display:block;height:26px;margin:10px auto 0}'));
  for(const text of [source,page,css])assert.doesNotMatch(text,/\b(?:faCompetitionStats|fa-dev-stats-expand-placeholder)\b/);
