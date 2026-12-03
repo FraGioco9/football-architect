@@ -1487,6 +1487,25 @@ test('#893 samples real directional Carry across single angles and extended succ
       if(o.accepted)summary.acceptedTicks++;
       if(pair?.started?.length)summary.starts.push(f.physicsTick);
       if(o.appliedCarryAction)summary.applied.push(f.physicsTick);
+      // Diagnostic only: compare the first authenticated contact and its
+      // immediate physical release for straight and both transverse turns.
+      // No extra simulation, readiness condition or cadence assertion.
+      const firstContact=summary.applied[0];
+      if([0,90,-90].includes(degrees)&&firstContact!=null&&f.physicsTick-firstContact<=42){
+       const body=q=>({x:q.x,y:q.y,vx:q.vx,vy:q.vy,facingRad:q.facingRad});
+       const decision=f.smallSidedMovementDecisions.find(d=>d.id===id);
+       const priorDecision=prior.smallSidedMovementDecisions?.find(d=>d.id===id);
+       console.log('ME-893 RELEASE APPROACH '+JSON.stringify({shotSide,scenario:degrees,
+        tick:f.physicsTick,firstContact,heading,beforePlayer:body(before),afterPlayer:body(p),
+        beforeBall:{position:prior.ball.position,velocity:prior.ball.velocity},
+        afterBall:{position:f.ball.position,velocity:f.ball.velocity},
+        postSolverVelocity:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,
+        priorCycle:priorDecision?.carryCycle??null,cycle:decision?.carryCycle??null,
+        target:decision?.target??null,starts:pair?.started??[],ends:pair?.ended??[],active:pair?.active??[],
+        exclusiveStart:pair?.exclusivePhysicalStart===true,exclusiveFootPosition:pair?.exclusiveFootPosition??null,
+        applied:o.appliedCarryAction,impulse:o.appliedCarryAction?f.action?.impulseNs??null:null,
+        rejection:f.physicalRejectionAudit?.noActionReason??null}));
+      }
       if(solver.length)summary.solver.push(...solver.map(e=>({tick:e.tick,start:e.contactStartTick})));
       if(pair?.started?.length||o.appliedCarryAction||solver.length)
        console.log('ME-893 ANGLE CONTACT '+JSON.stringify({...sample,
