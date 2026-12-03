@@ -1,0 +1,104 @@
+/** D12-F3 private config persistence and isolated per-club freeze.
+ * No HTTP/scheduler. F4 must establish whole-event authority and dependency
+ * barrier; this module does not certify official admission or advance time. */
+import type {Database,Statement} from '../../database.ts';
+import {abortUnless} from '../../atomic-guard.ts';
+import {readWorld} from '../../world-repository.ts';
+import type {ClubSessionIdentity} from '../../club-role-authority.ts';
+import {prepareTrainingReadEvidence,prepareTrainingSaveEvidence,prepareSystemTrainingEvidence} from './training-authority.ts';
+import {initializeTrainingConfiguration,reconcileTrainingConfiguration,prepareTrainingConfigurationSave,validateTrainingConfiguration,type TrainingConfiguration} from './training-configuration.ts';
+import {isTrainingDay,type FrozenTrainingInput} from './training-daily.ts';
+import {progressionDigest} from './private-progression-context.ts';
+import type {DailyBoundary} from './natural-development.ts';
+type Evidence=Awaited<ReturnType<typeof prepareSystemTrainingEvidence>>;
+type RevisionRow={revision:number;config_json:string};
+type FreezeRow={generation:string;club_key:string;season:number;day:number;world_revision:number;config_revision:number;members_json:string;freeze_hash:string;config_json:string};
+type Member={playerId:number;contractId:number;affiliationEpisode:string;payloadHash:string};
+type Boundary=DailyBoundary&Readonly<{revision:number}>;
+const check=(condition:unknown,message:string)=>{if(!condition)throw Error(message);};
+const latest=(db:Database,g:string,c:string)=>db.prepare('SELECT revision,config_json FROM club_training_revisions WHERE generation=? AND club_key=? ORDER BY revision DESC LIMIT 1').bind(g,c).first<RevisionRow>();
+function currentConfiguration(row:RevisionRow|null,clubKey:string,e:Evidence){
+ if(!row)return initializeTrainingConfiguration(clubKey,e.roster);
+ const c=JSON.parse(row.config_json) as TrainingConfiguration;
+ check(c.clubKey===clubKey&&c.revision===row.revision,'invalid stored training configuration');
+ return reconcileTrainingConfiguration(c,e.roster);
+}
+function revisionGuard(db:Database,g:string,c:string,row:RevisionRow|null){
+ return abortUnless(db,`SELECT 1 WHERE (SELECT MAX(revision) FROM club_training_revisions WHERE generation=? AND club_key=?) IS ?
+ AND (? IS NULL OR EXISTS(SELECT 1 FROM club_training_revisions WHERE generation=? AND club_key=? AND revision=? AND config_json=?))`,[g,c,row?.revision??null,row?.revision??null,g,c,row?.revision??null,row?.config_json??null]);
+}
+function insertRevision(db:Database,e:Evidence,c:TrainingConfiguration,actor:string|null,reason:'initialize'|'reconcile'|'coach-save'){
+ return db.prepare('INSERT INTO club_training_revisions(generation,club_key,revision,config_json,roster_hash,actor_id,reason,world_revision) VALUES(?,?,?,?,?,?,?,?)')
+ .bind(e.world.generation,c.clubKey,c.revision,JSON.stringify(c),e.rosterHash,actor,reason,e.world.revision);
+}
+function view(c:TrainingConfiguration,e:Evidence){
+ return {configuration:c,generation:e.world.generation,worldRevision:e.world.revision,rosterHash:e.rosterHash};
+}
+/** Read has no side effects; use committed read projection only when reconciled.
+ * A missing/stale revision is reported pending system reconciliation. */
+export async function readClubTrainingConfiguration(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
+ const e=await prepareTrainingReadEvidence(db,session,clubKey,now),row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
+ await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row)]);
+ return {...view(c,e),needsReconciliation:!row||row.revision!==c.revision};
+}
+export async function reconcileClubTrainingConfiguration(db:Database,clubKey:string){
+ const e=await prepareSystemTrainingEvidence(db,clubKey,await readWorld(db)),row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
+ await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row),...(!row||row.revision!==c.revision?[insertRevision(db,e,c,null,row?'reconcile':'initialize')]:[])]);
+ return view(c,e);
+}
+export type TrainingSaveExpectation=Readonly<{generation:string;worldRevision:number;rosterHash:string}>;
+/** Whole-config Save: #855 session + effective-Coach proof, exact roster,
+ * current revision and draft world/roster expectation. Frozen sessions are
+ * immutable references to older revisions, so a save cannot alter their input.
+ * A stale roster requires reconcile/reload, never silently restores departures. */
+export async function saveClubTrainingConfiguration(db:Database,session:ClubSessionIdentity,clubKey:string,now:number,expected:TrainingSaveExpectation,draft:TrainingConfiguration){
+ const e=await prepareTrainingSaveEvidence(db,session,clubKey,now);
+ check(expected.generation===e.world.generation&&expected.worldRevision===e.world.revision&&expected.rosterHash===e.rosterHash,'stale training draft');
+ const row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
+ if(!row||row.revision!==c.revision)throw Error('training configuration requires reconciliation');
+ const next=prepareTrainingConfigurationSave(c,draft,e.roster);
+ await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row),insertRevision(db,e,next,session.actor.id,'coach-save')]);
+ return view(next,e);
+}
+const frozen=(db:Database,g:string,c:string,s:number,d:number)=>db.prepare(`SELECT f.*,r.config_json FROM club_training_frozen_sessions f
+ JOIN club_training_revisions r ON r.generation=f.generation AND r.club_key=f.club_key AND r.revision=f.config_revision
+ WHERE f.generation=? AND f.club_key=? AND f.season=? AND f.day=?`).bind(g,c,s,d).first<FreezeRow>();
+async function frozenHash(g:string,c:string,s:number,d:number,w:number,v:number,config:string,members:string){
+ return progressionDigest(['fa-training-freeze-v1',g,c,s,d,w,v,config,members]);
+}
+/** Internal isolated cutoff, one immutable session per club and day. Reuse an
+ * existing freeze even after coach Save; never re-freeze a past session.
+ * The current clock is checked; F4 will own global admission/manifest. */
+export async function freezeIsolatedClubTraining(db:Database,clubKey:string,boundary:Boundary){
+ check(isTrainingDay(boundary.day),'not a training day');
+ const existing=await frozen(db,boundary.generation,clubKey,boundary.season,boundary.day);
+ if(existing){check(existing.world_revision===boundary.revision,'conflicting training cutoff');return {freezeHash:existing.freeze_hash,configRevision:existing.config_revision};}
+ const world=await readWorld(db);
+ check(world.phase==='active'&&world.generation===boundary.generation&&world.revision===boundary.revision&&world.seasonNumber===boundary.season&&world.day===boundary.day,'stale training cutoff');
+ const e=await prepareSystemTrainingEvidence(db,clubKey,world),row=await latest(db,world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
+ const members:Member[]=await Promise.all(e.rosterFacts.map(async (fact,i)=>({playerId:fact.player_id,contractId:fact.contract_id,affiliationEpisode:e.roster[i].affiliationEpisode,payloadHash:await progressionDigest(['fa-training-player-v1',fact.payload_json])})));
+ const config=JSON.stringify(c),memberJson=JSON.stringify(members),hash=await frozenHash(world.generation,clubKey,boundary.season,boundary.day,world.revision,c.revision,config,memberJson);
+ const writes:Statement[]=[...e.guards,revisionGuard(db,world.generation,clubKey,row),...(!row||row.revision!==c.revision?[insertRevision(db,e,c,null,row?'reconcile':'initialize')]:[]),
+  db.prepare('INSERT INTO club_training_frozen_sessions(generation,club_key,season,day,world_revision,config_revision,members_json,freeze_hash) VALUES(?,?,?,?,?,?,?,?)').bind(world.generation,clubKey,boundary.season,boundary.day,world.revision,c.revision,memberJson,hash)];
+ try{await db.batch(writes);}catch(error){
+  const winner=await frozen(db,world.generation,clubKey,boundary.season,boundary.day);
+  if(winner&&winner.world_revision===boundary.revision)return {freezeHash:winner.freeze_hash,configRevision:winner.config_revision};
+  throw error;
+ }
+ return {freezeHash:hash,configRevision:c.revision};
+}
+/** Resolve the immutable server-owned input and receipt binding. No caller
+ * supplied program, individual mode, player attributes or eligibility flag. */
+export async function readFrozenTrainingInput(db:Database,clubKey:string,playerId:number,boundary:Boundary){
+ const f=await frozen(db,boundary.generation,clubKey,boundary.season,boundary.day);
+ if(!f||f.world_revision!==boundary.revision)throw Error('missing or conflicting training freeze');
+ check(f.freeze_hash===await frozenHash(f.generation,f.club_key,f.season,f.day,f.world_revision,f.config_revision,f.config_json,f.members_json),'corrupt training freeze');
+ const members=JSON.parse(f.members_json) as Member[],matches=members.filter(m=>m.playerId===playerId);
+ if(matches.length!==1)throw Error('player not in frozen training roster');
+ const member=matches[0],c=JSON.parse(f.config_json) as TrainingConfiguration;
+ const assignment=c.assignments.find(a=>a.playerId===playerId),group=c.groups.find(g=>g.id===assignment?.groupId);
+ if(!assignment||!group||assignment.affiliationEpisode!==member.affiliationEpisode)throw Error('invalid frozen training assignment');
+ const input:FrozenTrainingInput={kind:'eligible',program:group.program,individual:assignment.individual};
+ const guards=[abortUnless(db,'SELECT 1 FROM club_training_frozen_sessions WHERE generation=? AND club_key=? AND season=? AND day=? AND world_revision=? AND config_revision=? AND members_json=? AND freeze_hash=?',[f.generation,f.club_key,f.season,f.day,f.world_revision,f.config_revision,f.members_json,f.freeze_hash])];
+ return {input,member,freezeHash:f.freeze_hash,guards,link:(eventId:string)=>db.prepare('INSERT INTO player_training_applied_sessions(player_id,event_id,generation,club_key,season,day,freeze_hash) VALUES(?,?,?,?,?,?,?)').bind(playerId,eventId,f.generation,f.club_key,f.season,f.day,f.freeze_hash)};
+}
