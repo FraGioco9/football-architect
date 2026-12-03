@@ -494,3 +494,27 @@ test('BRAND-CLEANUP-01 competition content state uses the canonical dataset cont
  assert.ok(!css.includes('data-'+'fa'+'-content-state'));
  assert.match(css,/data-fc-content-state="empty"/);
 });
+
+
+test('B03a mounted Stats and Awards tokens publish only canonical loading markers',()=>{
+ const panels=new Map(['standings','stats','history','awards'].map(view=>[view,{dataset:{},attributes:{},setAttribute(key,value){this.attributes[key]=value}}]));
+ const dataset={},document={documentElement:{dataset},getElementById:id=>panels.get(id.replace('competition-panel-','')),querySelector:()=>null};
+ const window={document,MutationObserver:class{observe(){}disconnect(){}}};
+ runInNewContext(read('assets/standings-loading.js'),{window});
+ const dispose=window.fcMountStandingsLoading(),api=window.faStandingsLoading;
+ api.set('bootstrap',false);
+ const stats1=api.beginView('stats'),stats2=api.beginView('stats'),awards=api.beginView('awards');
+ const check=(view,busy)=>{
+  const suffix=view[0].toUpperCase()+view.slice(1)+'Loading';
+  assert.equal(dataset['fc'+suffix],String(busy));
+  assert.equal(Object.hasOwn(dataset,'fa'+suffix),false);
+  assert.equal(panels.get(view).attributes['aria-busy'],String(busy));
+ };
+ check('stats',true);check('awards',true);stats1();stats1();check('stats',true);
+ stats2();check('stats',false);check('awards',true);awards();check('awards',false);
+ const stale=api.beginView('stats');dispose();
+ assert.equal(dataset.fcStatsLoading,undefined);assert.equal(dataset.fcAwardsLoading,undefined);
+ const nextDispose=window.fcMountStandingsLoading(),next=window.faStandingsLoading;
+ next.set('bootstrap',false);const finish=next.beginView('stats');stale();check('stats',true);finish();check('stats',false);nextDispose();
+ assert.equal(dataset.fcStatsLoading,undefined);assert.equal(dataset.fcAwardsLoading,undefined);
+});

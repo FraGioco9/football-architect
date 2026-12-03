@@ -1,6 +1,7 @@
 /* Shared competition loading lifecycle; tokens prevent stale requests releasing newer loads. */
 (function(root){
   const views=['stats','history','awards'];
+  const viewLoadingKeys={stats:'fcStatsLoading',history:'fcHistoryLoading',awards:'fcAwardsLoading'};
   // Only a verified empty result for the selected season/revision may hide a skeleton.
   function confirmedEmpty(panel,context,route){
     return !!panel&&!!context&&panel.dataset.fcContentState==='empty'&&
@@ -113,7 +114,7 @@
       render();
     };
     const api=root.faStandingsLoading=createStandingsLoading(loading=>{requestsLoading=loading;render();},(view,loading)=>{
-      local[view]=loading;root.document.documentElement.dataset[view==='history'?'fcHistoryLoading':'fa'+view[0].toUpperCase()+view.slice(1)+'Loading']=String(loading);render();
+      local[view]=loading;root.document.documentElement.dataset[viewLoadingKeys[view]]=String(loading);render();
     });
     const sourceObserver=new root.MutationObserver(render);sourceObserver.observe(root.document.documentElement,{attributes:true,
       attributeFilter:['data-fc-dev-standings-pending','data-fc-debug-pending','data-fc-dev-season-transition']});

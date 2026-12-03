@@ -39,6 +39,30 @@ const screenshot=async(page,name)=>{
  await page.screenshot({path:out+'/'+name,fullPage:true});screenshots++;
 };
 try {
+ // B03a: exercise the mounted production script and real CSS without a network or DEV world.
+ {
+  const loadingPage=await browser.newPage();
+  try{
+   await loadingPage.setContent(`<section id="competition-panel-standings"></section><section id="competition-panel-history"></section>${['stats','awards'].map(view=>`<section id="competition-panel-${view}"><div data-live>Live</div></section><template data-competition-skeleton="${view==='stats'?'stats-overview':view}"><div class="app-competition-view-skeleton" data-competition-skeleton-root="${view==='stats'?'stats-overview':view}">Loading</div></template>`).join('')}`);
+   await loadingPage.addStyleTag({content:readFileSync(new URL('../assets/app.css',import.meta.url),'utf8')});
+   await loadingPage.addScriptTag({content:readFileSync(new URL('../assets/standings-loading.js',import.meta.url),'utf8')});
+   const states=await loadingPage.evaluate(()=>{
+    const state=document.documentElement.dataset,api=window.faStandingsLoading,dispose=window.fcMountStandingsLoading();
+    const capture=()=>['stats','awards'].map(view=>{
+     const suffix=view[0].toUpperCase()+view.slice(1)+'Loading',panel=document.getElementById('competition-panel-'+view),skeleton=panel.querySelector('[data-competition-skeleton-root]');
+     return [state['fc'+suffix]??null,Object.hasOwn(state,'fa'+suffix),panel.getAttribute('aria-busy'),skeleton?getComputedStyle(skeleton).display:null,getComputedStyle(panel.querySelector('[data-live]')).visibility];
+    });
+    api.set('bootstrap',false);
+    const idle=capture(),stats1=api.beginView('stats'),stats2=api.beginView('stats'),awards=api.beginView('awards'),busy=capture();
+    stats1();const overlapping=capture();stats1();stats2();const statsDone=capture();awards();const settled=capture();
+    const stale=api.beginView('awards');dispose();const disposed=[state.fcStatsLoading??null,state.fcAwardsLoading??null];
+    const nextDispose=window.fcMountStandingsLoading(),next=window.faStandingsLoading;next.set('bootstrap',false);const finish=next.beginView('awards');stale();const remounted=capture();finish();nextDispose();
+    return {idle,busy,overlapping,statsDone,settled,disposed,remounted};
+   });
+   const idle=[null,false,'false',null,'visible'],busy=['true',false,'true','block','hidden'],done=['false',false,'false',null,'visible'];
+   assert.deepEqual(states,{idle:[idle,idle],busy:[busy,busy],overlapping:[busy,busy],statsDone:[done,busy],settled:[done,done],disposed:[null,null],remounted:[idle,busy]});checks++;
+  }finally{await loadingPage.close();}
+ }
  // #657: capture network/refresh before the inherited #656 match-link checks.
  checks+=await verifyCompetitionCompactNetwork(browser,{engine:'chromium'});
  checkpoint('compact-network');
