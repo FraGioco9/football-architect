@@ -716,7 +716,8 @@ test('CONTEXT: a changed season invalidates pending provider revisions and clear
  const r=await simulate({division:manifest.divisions[0],devSeason:3,ending:"/?season=1"});
  const api=r.window.fcCompetitionContextApi;
  assert.ok(api,'shared context lifecycle');
- const seen=[];r.window.addEventListener('fa:competition-context-change',e=>seen.push(e.detail));
+ const seen=[];r.window.addEventListener('fc:competition-context-change',e=>seen.push(e.detail));
+ const retired=[];r.window.addEventListener('fa:competition-context-change',e=>retired.push(e.detail));
  const payload={season:1,rulesVersion:'domestic-top-v1',participants:structuredClone(manifest.divisions[0].clubs),fixtures:[],results:[],statistics:null,status:'partial'};
  const old=r.window.fcCompetitionContext.revision;
  assert.equal(api.replaceSeasonData(payload,old),true);
@@ -726,6 +727,7 @@ test('CONTEXT: a changed season invalidates pending provider revisions and clear
  assert.equal(r.window.fcCompetitionContext.selectedSeason,2);assert.equal(r.window.fcCompetitionContext.seasonData,null);
  assert.equal(api.replaceSeasonData({...payload,season:2},old),false,'late work cannot publish');
  assert.ok(seen.length>=2);assert.ok(seen.every(Object.isFrozen));
+ assert.deepEqual(retired,[],'retired competition context event is not emitted');
  const revision=r.window.fcCompetitionContext.revision;
  r.document.documentElement.dataset.fcDevCurrentSeason='0';
  r.window.emit('fc:dev-progress-change',{detail:{season:0}});

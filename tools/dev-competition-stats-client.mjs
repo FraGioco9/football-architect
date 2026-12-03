@@ -81,7 +81,7 @@ function createStatsPreviewProvider(){
   return window.fcCompetitionContextApi.replaceSeasonData({...data,statistics:{...data.statistics,...statistics}},context.revision);
   }finally{finishStats();}
  }
- const events=['fa:competition-context-change','fc:dev-progress-change','fa:fictional-standings-change','pageshow'];
+ const events=['fc:competition-context-change','fc:dev-progress-change','fa:fictional-standings-change','pageshow'];
  for(const event of events)window.addEventListener(event,refresh);
  return Object.freeze({refresh,destroy(){destroyed=true;epoch++;for(const event of events)window.removeEventListener(event,refresh)}});
 }

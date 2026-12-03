@@ -277,7 +277,7 @@
     if(!pendingPublicSeason)window.fcCompetitionContextApi?.selectSeason(Number(state.season));
     for(const listener of listeners)listener({...state});
     // Notify DEV enhancements even when they initialize before this router.
-    window.dispatchEvent(new CustomEvent("fa:competition-route-change",{detail:{...state}}));
+    window.dispatchEvent(new CustomEvent("fc:competition-route-change",{detail:{...state}}));
   }
   function set(patch,options){
     if(!active())return;

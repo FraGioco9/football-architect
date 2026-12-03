@@ -193,7 +193,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   // Record actual authoritative commits in the next document, including transient commits.
   await publicPage.addInitScript(()=>{
    window.__faAuthoritativeCommits=[];
-   window.addEventListener('fa:competition-context-change',event=>{if(event.detail?.seasonData?.provenance?.kind==='authoritative')window.__faAuthoritativeCommits.push(event.detail.seasonData.provenance.sourceRef)});
+   window.addEventListener('fc:competition-context-change',event=>{if(event.detail?.seasonData?.provenance?.kind==='authoritative')window.__faAuthoritativeCommits.push(event.detail.seasonData.provenance.sourceRef)});
   });
   // Hold an actual old-world projection across reset: the second world read must reject it.
   let release,intercepted,interceptFailed;const held=new Promise(r=>{release=r}),seen=new Promise((resolve,reject)=>{intercepted=resolve;interceptFailed=reject});

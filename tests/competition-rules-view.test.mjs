@@ -114,7 +114,7 @@ test('AWARDS-CONFIG: only supplied recipients appear and season changes clear st
  const r=awardsFixture(d,{season:1,awards:{champion:{recipients:[{name:'A <script> & B'}]}}});
  assert.ok(r.nodes().some(n=>n.textContent==='A <script> & B'));
  r.window.fcCompetitionContext={...r.window.fcCompetitionContext,selectedSeason:2,revision:2,seasonData:null};
- r.events['fa:competition-context-change']({detail:r.window.fcCompetitionContext});
+ r.events['fc:competition-context-change']({detail:r.window.fcCompetitionContext});
  assert.ok(!r.nodes().some(n=>n.textContent==='A <script> & B'));
  assert.ok(r.nodes().some(n=>n.textContent==='PENDING'));
 });

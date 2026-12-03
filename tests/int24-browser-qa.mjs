@@ -103,7 +103,7 @@ try {
    await page.evaluate(({snapshot,seasonData})=>{
     window.fcWorldState={get:()=>snapshot};
     window.fcCompetitionContext={...window.fcCompetitionContext,seasonData};
-    window.dispatchEvent(new CustomEvent('fa:competition-context-change',
+    window.dispatchEvent(new CustomEvent('fc:competition-context-change',
      {detail:window.fcCompetitionContext}));
    },{snapshot,seasonData});
    try{

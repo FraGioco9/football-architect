@@ -114,10 +114,10 @@ test("DEBUG-RESET-RACE: a delayed season refresh cannot disable the reset previe
  };
  runWithModel(initializer,context);
  await new Promise(resolve=>setImmediate(resolve));
- season=4;events['fa:competition-route-change'].forEach(fn=>fn());
+ season=4;events['fc:competition-route-change'].forEach(fn=>fn());
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(typeof finishBoot,'function');
- context.previewState='OFF';season=1;events['fa:competition-route-change'].forEach(fn=>fn());
+ context.previewState='OFF';season=1;events['fc:competition-route-change'].forEach(fn=>fn());
  context.previewState='ON';finishBoot(undefined);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(context.previewState,'ON');
@@ -853,7 +853,7 @@ test("DEV-SAFARI-FIRST-PAINT: a season switch preserves visible standings and re
  await flush();
  const navigate=next=>{
   season=next;
-  for(const listener of events['fa:competition-route-change']||[])listener();
+  for(const listener of events['fc:competition-route-change']||[])listener();
  };
  navigate(2);
  assert.equal(dataset.fcDevSeasonTransition,undefined,'Incremental transition keeps standings visible');

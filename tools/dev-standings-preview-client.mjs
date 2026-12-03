@@ -570,8 +570,8 @@ if(validPath||indexPath||clubPath||sharedPath){
   // A DEV module can initialize before the public router. Listen to its
   // explicit route event rather than relying on popstate (pushState does not
   // emit popstate), and handle browser back/forward navigation as well.
-  window.addEventListener("fa:competition-route-change",syncSeason);
-  window.addEventListener("fa:competition-route-change",syncHistoryPreview);
+  window.addEventListener("fc:competition-route-change",syncSeason);
+  window.addEventListener("fc:competition-route-change",syncHistoryPreview);
   window.addEventListener("popstate",syncSeason);
   window.addEventListener("popstate",syncHistoryPreview);
  }).catch(error => {

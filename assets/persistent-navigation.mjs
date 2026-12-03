@@ -782,7 +782,7 @@ async function installBrowserPilot(win,doc){
   doc.addEventListener('click',onClick,true);
   win.addEventListener('popstate',onPop,true);
   win.addEventListener('fa:club-route-change',recordClubRoute);
-  win.addEventListener('fa:competition-route-change',recordCompetitionRoute);
+  win.addEventListener('fc:competition-route-change',recordCompetitionRoute);
   win.addEventListener('fa:profile-route-change',recordProfileRoute);
   win.addEventListener('pagehide',()=>{rememberScroll();coordinator.cancel()});
   pane.addEventListener('scroll',rememberScroll,{passive:true});

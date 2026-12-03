@@ -613,10 +613,10 @@
   // The bracket is recreated when season rules change. Defer sync until the
   // last synchronous context listener has completed its DOM commit.
   const bracketAfterContext=()=>void Promise.resolve().then(syncKnockoutLinks);
-  on(window,'fa:competition-context-change',bracketAfterContext);
+  on(window,'fc:competition-context-change',bracketAfterContext);
   on(window,'fc:source-change',bracketAfterContext);
   on(window,'fc:published-match-links-change',syncKnockoutLinks);
-  on(window,'fa:competition-route-change',bracketAfterContext);
+  on(window,'fc:competition-route-change',bracketAfterContext);
   // Locale changes do not replace the bracket itself; update the link's
   // accessible leg label in place without fetching the match list again.
   observe(syncKnockoutLinks,{
@@ -949,7 +949,7 @@
     render();syncKnockoutLinks();notifyPublishedMatchLinks();
     void readPublishedFixtures();
   });
-  on(window,'fa:competition-context-change',contextChanged);
+  on(window,'fc:competition-context-change',contextChanged);
   on(window,'fc:competition-season-read-state',render);
   on(window,'fc:source-change',()=>{
     publishedCache.clear();

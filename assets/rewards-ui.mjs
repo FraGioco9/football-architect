@@ -102,7 +102,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
   if(window.fcCompetitionRenderDOM)window.fcCompetitionRenderDOM.keyed(tbody,rows,row=>row.dataset.rewardClub);
   else tbody.replaceChildren(...rows);
  }
- for(const event of ['fa:competition-context-change','fa:competition-route-change','fc:source-change','fc:competition-season-read-state','fa:world-state-change']){window.addEventListener(event,update);cleanups.push(()=>window.removeEventListener(event,update));}
+ for(const event of ['fc:competition-context-change','fc:competition-route-change','fc:source-change','fc:competition-season-read-state','fa:world-state-change']){window.addEventListener(event,update);cleanups.push(()=>window.removeEventListener(event,update));}
  const observer=new MutationObserver(update);observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  const dispose=()=>{if(disposed)return;disposed=true;observer.disconnect();while(cleanups.length)cleanups.pop()();competitionScopes.delete(competition);};
  competitionScopes.set(competition,dispose);update();return dispose;

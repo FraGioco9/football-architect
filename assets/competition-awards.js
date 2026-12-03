@@ -136,14 +136,14 @@ function render(context){
  window.faAppRenderLanguage?.();
 }
 const listener=event=>render(event.detail);
-window.addEventListener("fa:competition-context-change",listener);
+window.addEventListener("fc:competition-context-change",listener);
 const refresh=()=>render(window.fcCompetitionContext);
 window.addEventListener('fc:competition-season-read-state',refresh);
 window.addEventListener('fc:source-change',refresh);
 const unsubscribeWorld=window.fcWorldState?.subscribe?.(refresh);
 const dispose=()=>{
  if(disposed)return;disposed=true;
- window.removeEventListener?.("fa:competition-context-change",listener);
+ window.removeEventListener?.("fc:competition-context-change",listener);
  window.removeEventListener?.('fc:competition-season-read-state',refresh);
  window.removeEventListener?.('fc:source-change',refresh);
  if(typeof unsubscribeWorld==='function')unsubscribeWorld();

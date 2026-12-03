@@ -319,7 +319,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
    assert.equal((await snapshot()).qualified,'true','completed prior season actually populated Postseason');
    const bracket=()=>run("document.getElementById('app-postseason-bracket').innerHTML");
    assert.ok(await run("document.querySelectorAll('#app-postseason-bracket [data-club-crest]').length>0"));
-   await run(`window.__a04Publications=0;addEventListener('fa:competition-context-change',e=>{if(e.detail.seasonData)window.__a04Publications++});window.__a04Lease=window.fcCompetitionContext.revision;window.__a04Pending=new Promise(resolve=>window.__a04Release=resolve).then(data=>window.fcCompetitionContextApi.replaceSeasonData(data,window.__a04Lease));window.faCompetitionRoute.set({season:'2'});`);
+   await run(`window.__a04Publications=0;addEventListener('fc:competition-context-change',e=>{if(e.detail.seasonData)window.__a04Publications++});window.__a04Lease=window.fcCompetitionContext.revision;window.__a04Pending=new Promise(resolve=>window.__a04Release=resolve).then(data=>window.fcCompetitionContextApi.replaceSeasonData(data,window.__a04Lease));window.faCompetitionRoute.set({season:'2'});`);
    await wait('window.fcCompetitionContext.seasonData?.season===2&&window.fcCompetitionContext.seasonData?.statistics?.overview?.matchesPlayed===120');
    const before=await snapshot(),beforeBracket=await bracket(),publications=await run('window.__a04Publications'),b=before.data;
    assert.equal(before.fixtures.length,8);assert.equal(before.stats[0],'120');assert.equal(before.qualified,'false');
@@ -350,7 +350,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
     const historicalUrl=await run('location.href');
     assert.equal(new URL(historicalUrl).searchParams.get('season'),'1');
     await run(`window.__a06Lease=window.fcCompetitionContext.revision;window.__a06Publications=0;
-     addEventListener('fa:competition-context-change',()=>window.__a06Publications++);
+     addEventListener('fc:competition-context-change',()=>window.__a06Publications++);
      window.__a06Pending=new Promise(resolve=>window.__a06Release=resolve).then(data=>window.fcCompetitionContextApi.replaceSeasonData(data,window.__a06Lease));true`);
     const beforeClock=await snapshot(),revision=await run('window.fcCompetitionContext.revision');
     for(const day of [31,32])await run(`window.fcWorldClockSnapshot={source:{kind:'dev',reference:'A06-12'},current:{season:3,day:${day}}};dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:window.fcWorldClockSnapshot}))`);

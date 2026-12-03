@@ -236,7 +236,7 @@ test('A06-12 X04: actual Fixtures clock events scope navigation without changing
    homeGoals:i===0?0:null,awayGoals:i===0?0:null,kickoff:null})));
   const data={participants,fixtures,results:[],statistics:null,status:'partial'};
   r.window.fcCompetitionContext={definition:cup,selectedSeason:1,revision:2,seasonData:data};
-  r.events['fa:competition-context-change']();
+  r.events['fc:competition-context-change']();
   const supplied=JSON.stringify(data),rendered=contents(r.fields.get('app-fixtures-list'));
   const current=r.fields.get('app-fixtures-current');
   const emit=(season,day)=>r.events['fc:world-clock-snapshot']({detail:season===null?null:{source:{kind:'dev',reference:'A06-12'},current:{season,day}}});
@@ -264,7 +264,7 @@ test('A06-12 X04: actual Fixtures clock events scope navigation without changing
   }
   r.route.set({season:'2'});
   r.window.fcCompetitionContext={...r.window.fcCompetitionContext,selectedSeason:2,revision:3};
-  r.events['fa:competition-context-change']();
+  r.events['fc:competition-context-change']();
   emit(1,16);assert.equal(current.hidden,true,'late previous-season event cannot select current navigation');
   emit(2,16);assert.equal(current.hidden,false,'matching new season recovers');
   assert.equal(r.route.get().season,'2');
@@ -279,14 +279,14 @@ test('CONFIG-FIXTURES: supplied cup matches keep composite IDs and browsing does
  const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
  const fixtures=Array.from({length:12},(_,i)=>({phaseId:'league',round:1,homeId:rules.clubKey(participants[i]),awayId:rules.clubKey(participants[i+12]),homeGoals:null,awayGoals:null,kickoff:null}));
  const context={definition:cup,selectedSeason:1,revision:2,seasonData:{participants,fixtures,results:null,statistics:null,status:'partial'}};
- r.window.fcCompetitionContext=context;r.events['fa:competition-context-change']();
+ r.window.fcCompetitionContext=context;r.events['fc:competition-context-change']();
  assert.equal(r.fields.get('app-fixtures-list').children.length,12);
  assert.ok(contents(r.fields.get('app-fixtures-list')).includes('Club 0'));
  r.route.set({matchday:'quarterfinals:2'});
  assert.equal(r.window.fcCompetitionContext,context);
  assert.equal(r.fields.get('app-fixtures-list').children.length,0,'unavailable later fixtures stay empty');
  assert.equal(r.fields.get('app-fixtures-empty').hidden,false,'selected unsupplied choice explains its empty state');
- r.window.fcCompetitionContext={...context,selectedSeason:2,seasonData:null};r.events['fa:competition-context-change']();
+ r.window.fcCompetitionContext={...context,selectedSeason:2,seasonData:null};r.events['fc:competition-context-change']();
  assert.equal(r.fields.get('app-fixtures-list').children.length,0);
  assert.equal(r.fields.get('app-fixtures-toolbar').hidden,true);
 });
@@ -303,7 +303,7 @@ test('CONFIG-FIXTURES-INVALID: duplicate tie/leg and unresolved or misseeded kno
   {fixtures:[{...game,homeId:id(0),awayId:id(8)}],statistics:{standings},results:[result]}];
  for(const variant of cases){
   r.window.fcCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,...variant}};
-  r.events['fa:competition-context-change']();r.route.set({matchday:'quarterfinals:1'});
+  r.events['fc:competition-context-change']();r.route.set({matchday:'quarterfinals:1'});
   assert.equal(r.fields.get('app-fixtures-list').children.length,0);
   assert.equal(r.fields.get('app-fixtures-toolbar').hidden,true);
  }
@@ -316,7 +316,7 @@ test('SEASON-FIXTURES: accepted historical seeds replace the definition captured
  const id=i=>rules.clubKey(participants[i]);
  const game={phaseId:'playoffs',tieId:'p512',leg:1,homeId:id(11),awayId:id(5),homeGoals:1,awayGoals:0,kickoff:null};
  r.window.fcCompetitionContext={definition:rules.normalizeCompetition(historical),selectedSeason:1,seasonData:{participants,fixtures:[game],results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
- r.events['fa:competition-context-change']();r.route.set({matchday:'playoffs:1'});
+ r.events['fc:competition-context-change']();r.route.set({matchday:'playoffs:1'});
  assert.equal(r.fields.get('app-fixtures-toolbar').hidden,false);
  assert.equal(r.fields.get('app-fixtures-list').children.filter(n=>n.dataset.fixtureMatch).length,1);
 });
@@ -709,7 +709,7 @@ test('International Fixtures groups both legs under one phase without changing s
  const home=rules.clubKey(participants[11]),away=rules.clubKey(participants[4]);
  const fixtures=[{phaseId:'playoffs',tieId:'p512',leg:1,homeId:home,awayId:away,homeGoals:1,awayGoals:0,kickoff:null},{phaseId:'playoffs',tieId:'p512',leg:2,homeId:away,awayId:home,homeGoals:null,awayGoals:null,kickoff:null}];
  r.window.fcCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,fixtures,results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
- r.events['fa:competition-context-change']();r.route.set({matchday:'playoffs:2'});
+ r.events['fc:competition-context-change']();r.route.set({matchday:'playoffs:2'});
  assert.equal(r.route.get().matchday,'playoffs:1','A legacy second-leg link selects the grouped phase');
  const items=r.fields.get('app-fixtures-list').children;
  assert.equal(items.filter(n=>n.dataset.fixtureMatch).length,2);
@@ -799,7 +799,7 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
   fixtures:null,postseason:[],currentMatchday:null,
   provenance:{kind:'authoritative'}
  };
- r.events['fa:competition-context-change']();
+ r.events['fc:competition-context-change']();
  assert.equal(list.children.filter(n=>n.dataset.fixtureMatch).length,8,
   'late entrants-only hydration must not erase the published draw');
  assert.equal(list.hidden,false,'entrants-only fixtures:null must not hide the verified published schedule');
@@ -892,7 +892,7 @@ for(const cupId of ['int-1','int-2'])test('#605 official published '+cupId+' dra
   .filter(n=>n.className==='app-fixture-score-link');
  assert.equal(links.length,12,'every published cup match has its official link');
  assert.ok(links.every(link=>link.href.startsWith('/matches/')&&Number.isSafeInteger(Number(link.href.slice(9)))));
- view.events['fa:competition-context-change']();
+ view.events['fc:competition-context-change']();
  assert.equal(view.fields.get('app-fixtures-list').children.filter(n=>n.dataset.fixtureMatch).length,12,
   'an empty full-season read must not erase an independently published cup draw');
  view.route.set({matchday:6});
@@ -932,7 +932,7 @@ test('#605 scored competition fixtures keep official goals when linked to publis
   provenance:{kind:'authoritative'},season:1,participants:division.clubs,
   fixtures:officialFixtures,postseason:[],currentMatchday:1
  };
- testView.events['fa:competition-context-change']();
+ testView.events['fc:competition-context-change']();
  const visit=n=>[n,...n.children.flatMap(visit)];
  const matches=testView.fields.get('app-fixtures-list').children;
  assert.equal(matches.length,8);
@@ -1072,7 +1072,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
   .every(link=>link.attrs.title===undefined)),
   'leg labels remain accessible without hover title tooltips');
  r.document.documentElement.lang='it';
- r.events['fa:competition-route-change']();
+ r.events['fc:competition-route-change']();
  await Promise.resolve();
  assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
    .filter(link=>link.dataset.faMatchRow==='1')
@@ -1296,7 +1296,7 @@ test('PERF-API-657 published match links restore Season 1 after Season 2 without
    ...view.window.fcCompetitionContext,selectedSeason:season,revision:season+1,seasonData
   };
   view.route.set({season:String(season)});
-  view.events['fa:competition-context-change']();
+  view.events['fc:competition-context-change']();
   await new Promise(resolve=>setImmediate(resolve));
  };
  await new Promise(resolve=>setImmediate(resolve));
@@ -1335,7 +1335,7 @@ test('PERF-API-657 confirmed unpublished draw is memoized only inside the same v
   view.window.fcCompetitionContext={...view.window.fcCompetitionContext,
    selectedSeason:season,revision:season+1,seasonData:null};
   view.route.set({season:String(season)});
-  view.events['fa:competition-context-change']();
+  view.events['fc:competition-context-change']();
   await new Promise(resolve=>setImmediate(resolve));
  };
  await choose(2);assert.equal(calls,2);
@@ -1368,11 +1368,11 @@ test('NAV-PERSIST-01 Fixtures disposal aborts pending official reads and fences 
  const dispose=s.window.fcMountCompetitionFixtures(s.document),oldApi=s.view,oldLinks=s.window.fcCompetitionMatchLinks;
  assert.equal(typeof dispose,'function');assert.equal(s.window.fcMountCompetitionFixtures(s.document),dispose);
  assert.equal(requests.length,1);assert.equal(s.listeners.length,1);assert.equal(s.sourceListeners.length,1);
- const staleRoute=s.listeners[0],staleWorld=s.sourceListeners[0],staleContext=s.events['fa:competition-context-change'];
+ const staleRoute=s.listeners[0],staleWorld=s.sourceListeners[0],staleContext=s.events['fc:competition-context-change'];
  const staleCommit=oldApi.prepare(null),oldSnapshot=oldApi.snapshot();
  dispose();dispose();assert.equal(requests[0].signal.aborted,true);
  assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.faFixtures,undefined);assert.equal(s.window.fcCompetitionMatchLinks,undefined);
- assert.equal(s.events['fa:competition-context-change'],undefined);assert.ok(s.observers.every(o=>o.disconnected));
+ assert.equal(s.events['fc:competition-context-change'],undefined);assert.ok(s.observers.every(o=>o.disconnected));
  const fresh=s.window.fcMountCompetitionFixtures(s.document),freshApi=s.window.faFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
  const before=s.emitted.length;staleRoute(s.route.get());staleWorld(source);staleContext();staleCommit();oldSnapshot();oldApi.prepare(null)();
  assert.equal(oldLinks.forFixture({},1),null);assert.equal(requests.length,2);assert.equal(s.emitted.length,before);

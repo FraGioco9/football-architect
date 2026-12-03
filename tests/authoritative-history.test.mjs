@@ -103,7 +103,7 @@ test('QA-12: shared public History reads sealed prior seasons through anonymous 
  assert.match(history,/credentials:'omit'/);
  assert.doesNotMatch(history,/\/api\/admin\//);
  assert.match(page,/manifest,isDev:\(\)=>activeDebugSeason!==null/);
- assert.match(page,/fa:competition-route-change',history\.render/);
+ assert.match(page,/fc:competition-route-change',history\.render/);
 });
 
 test('QA-12: History fetches previous closed season from the canonical world even while the selected current season has no payload',async()=>{

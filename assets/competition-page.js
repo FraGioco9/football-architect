@@ -1043,8 +1043,8 @@
     });
     const onNavigation=()=>setSubview(readStandingsSubview());
     on(window,'popstate',onNavigation);
-    on(window,'fa:competition-route-change',onNavigation);
-    on(window,'fa:competition-context-change',refresh);
+    on(window,'fc:competition-route-change',onNavigation);
+    on(window,'fc:competition-context-change',refresh);
     on(window,'fc:published-match-links-change',refresh);
     // The official collection may finish before the global season loader.
     // #659 correctly withholds match links while the table is loading.
@@ -1262,7 +1262,7 @@
     if(typeof document!=='undefined')document.documentElement.dataset.faStandingsKnownIdentity=
       context.definition.category==='domestic'&&context.selectedSeason===1?'true':'false';
     window.fcCompetitionContext=context;
-    window.dispatchEvent(new CustomEvent("fa:competition-context-change",{detail:context}));
+    window.dispatchEvent(new CustomEvent("fc:competition-context-change",{detail:context}));
   }
   function nextContext(season,data=null,{force=false}={}){
     if(!pageActive())return;
@@ -1376,7 +1376,7 @@
     await loadScript('world-calendar-model.js');if(!pageActive())return;
     await loadScript('competition-rules.js');if(!pageActive())return;
     await loadScript('competition-rules-view.js');if(!pageActive())return;
-    on(window,'fa:competition-context-change',refreshSeasonPresentation);
+    on(window,'fc:competition-context-change',refreshSeasonPresentation);
     on(window,"fc:dev-progress-change",event=>{
       if(activeDebugSeason!==null)setDebugSeason(event.detail?.season);
     });
@@ -1489,14 +1489,14 @@
       }
     if(definition.category==="international")window.fcInternationalCupsPaint?.();
     const disposeRewards=window.fcMountCompetitionRewards?.();if(typeof disposeRewards==="function")cleanup(disposeRewards);
-    on(window,'fa:competition-context-change',()=>window.faAppRenderLanguage?.());
+    on(window,'fc:competition-context-change',()=>window.faAppRenderLanguage?.());
     refreshSeasonPresentation();
     const statsPanel=document.getElementById('competition-panel-stats');
     if(statsPanel&&window.fcCompetitionStats){
       const stats=window.fcCompetitionStats.mount(statsPanel,window.fcCompetitionContext);
       cleanup(()=>stats.destroy());
-      on(window,'fa:competition-context-change',event=>stats.update(event.detail));
-      on(window,'fa:competition-route-change',()=>stats.update(window.fcCompetitionContext));
+      on(window,'fc:competition-context-change',event=>stats.update(event.detail));
+      on(window,'fc:competition-route-change',()=>stats.update(window.fcCompetitionContext));
       on(window,'fc:competition-season-read-state',stats.refreshPresentation);
       on(window,'fc:source-change',stats.refreshPresentation);
       const unsubscribeStatsWorld=window.fcWorldState?.subscribe?.(stats.refreshPresentation);
@@ -1516,7 +1516,7 @@
         const history=historyPanel?mountAuthoritativeHistory(historyPanel,{manifest,isDev:()=>activeDebugSeason!==null,getContext:()=>window.fcCompetitionContext,
           readCachedSeason:({competitionId,season,snapshot})=>seasonReadCache.find({competitionId,season,snapshot}),
           refreshRecords:()=>window.fcSyncHistoryRecords?.()}):null;
-        if(history){cleanup(()=>history.destroy());on(window,'fa:competition-context-change',history.render);on(window,'fa:competition-route-change',history.render);on(window,'fc:source-change',history.render);observe(MutationObserver,history.render,document.documentElement,{attributes:true,attributeFilter:['lang']});}
+        if(history){cleanup(()=>history.destroy());on(window,'fc:competition-context-change',history.render);on(window,'fc:competition-route-change',history.render);on(window,'fc:source-change',history.render);observe(MutationObserver,history.render,document.documentElement,{attributes:true,attributeFilter:['lang']});}
 
         // Each competition view owns its empty/loading shell; no global
         // "No published season data yet" banner is inserted above standings.
@@ -1596,7 +1596,7 @@
           }
           void load();
         };
-        on(window,'fa:competition-context-change',select);
+        on(window,'fc:competition-context-change',select);
         on(window,'fc:source-change',()=>{
           // DEV and public world generations must never share cached sporting
           // participants, historical rules, results, or match outcomes.

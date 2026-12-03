@@ -155,7 +155,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  };
  assert.equal(panel.dataset.faContentState,'available');
  assert.equal(chips()[0],'Season 1 champion');
- const changed=next=>listeners['fa:competition-context-change']({detail:next});
+ const changed=next=>listeners['fc:competition-context-change']({detail:next});
  const staleShell=()=>({dataset:{competitionSkeletonRoot:'awards'},className:'app-competition-view-skeleton',
   children:[],remove(){panel.children.splice(panel.children.indexOf(this),1)}});
  const first=staleShell();panel.children.push(first);
@@ -219,8 +219,8 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  world={seasonNumber:1,day:1,phase:'active'};listeners['fc:source-change']();assert.equal(pitches().length,1);
  window.fcCompetitionRulesView.awardIds=()=>['champion','player'];
  window.fcCompetitionContext=initial;
- const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
- dispose();dispose();assert.equal(listeners['fa:competition-context-change'],undefined);
+ const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fc:competition-context-change'];
+ dispose();dispose();assert.equal(listeners['fc:competition-context-change'],undefined);
  const next=window.fcMountCompetitionAwards(panel);assert.notEqual(next,dispose);
  stale({detail:{...initial,revision:99}});assert.equal(panel.dataset.faContentRevision,'1');
  next();
