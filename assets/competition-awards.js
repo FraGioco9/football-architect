@@ -65,7 +65,7 @@ function selectAwardState(context,visible){
 // S0-12: the official inaugural preseason is not an awards ceremony.
 // Preserve actual recipients and reserve the existing chip geometry.
 function inauguralPreseason(context){
- const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
+ const snapshot=window.fcWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
  if(window.fcDebugEnabled===true||context?.selectedSeason!==1||
     snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||
     !(world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing')||
@@ -140,7 +140,7 @@ window.addEventListener("fa:competition-context-change",listener);
 const refresh=()=>render(window.fcCompetitionContext);
 window.addEventListener('fc:competition-season-read-state',refresh);
 window.addEventListener('fc:source-change',refresh);
-const unsubscribeWorld=window.faWorldState?.subscribe?.(refresh);
+const unsubscribeWorld=window.fcWorldState?.subscribe?.(refresh);
 const dispose=()=>{
  if(disposed)return;disposed=true;
  window.removeEventListener?.("fa:competition-context-change",listener);

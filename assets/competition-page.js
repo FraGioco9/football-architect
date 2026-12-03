@@ -816,7 +816,7 @@
     let graph=JSON.stringify(definition.rules.phases.filter(p=>p.type==='knockout'));
     let suppliedOwned=false;
     const emptyMessage=()=>{
-      const snapshot=window.faWorldState?.get?.(),world=snapshot?.world;
+      const snapshot=window.fcWorldState?.get?.(),world=snapshot?.world;
       const beforeFirstSeason=activeDebugSeason===null&&window.fcDebugEnabled!==true&&
         publicStandingsState==='empty'&&snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
         (world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing');
@@ -1499,7 +1499,7 @@
       on(window,'fa:competition-route-change',()=>stats.update(window.fcCompetitionContext));
       on(window,'fc:competition-season-read-state',stats.refreshPresentation);
       on(window,'fc:source-change',stats.refreshPresentation);
-      const unsubscribeStatsWorld=window.faWorldState?.subscribe?.(stats.refreshPresentation);
+      const unsubscribeStatsWorld=window.fcWorldState?.subscribe?.(stats.refreshPresentation);
       if(typeof unsubscribeStatsWorld==='function')cleanup(unsubscribeStatsWorld);
     }
     {
@@ -1520,7 +1520,7 @@
 
         // Each competition view owns its empty/loading shell; no global
         // "No published season data yet" banner is inserted above standings.
-        const applySeasonReadState=state=>{if(!pageActive())return;publishSeasonReadState(state);if(state==='unavailable'&&!window.faWorldState?.get?.().world)history?.settleUnavailable();else history?.render();window.faStandingsLoading?.set('api',state==='loading');if(activeDebugSeason===null){publicStandingsState=state==='empty'?'empty':state==='partial'||state==='available'?'verified':'pending';if(state==='empty'||state==='unavailable')standingsRefresh?.();}/* No cross-view empty banner; retain panel-specific loading states. */};
+        const applySeasonReadState=state=>{if(!pageActive())return;publishSeasonReadState(state);if(state==='unavailable'&&!window.fcWorldState?.get?.().world)history?.settleUnavailable();else history?.render();window.faStandingsLoading?.set('api',state==='loading');if(activeDebugSeason===null){publicStandingsState=state==='empty'?'empty':state==='partial'||state==='available'?'verified':'pending';if(state==='empty'||state==='unavailable')standingsRefresh?.();}/* No cross-view empty banner; retain panel-specific loading states. */};
         const loader=createAuthoritativeLoader({manifest,getContext:()=>pageActive()?window.fcCompetitionContext:null,isDev:()=>!pageActive()||activeDebugSeason!==null,clear:clearSeasonData,
           commit:(data,revision,status)=>{
             if(!pageActive())return false;
@@ -1528,7 +1528,7 @@
             const accepted=acceptSeasonData(data,revision,true);
             if(accepted)seasonReadCache.remember({
               competitionId:definition.id,season:selectedSeason,
-              snapshot:window.faWorldState?.get?.(),data,status
+              snapshot:window.fcWorldState?.get?.(),data,status
             });
             return accepted;
           },onWorld:world=>{if(!pageActive())return;window.faCompetitionRoute?.setPublicSeasonLimit(world.seasonNumber,{selectLatest:!initialExplicitSeason&&!publicDefaultApplied});publicDefaultApplied=true;},onState:applySeasonReadState,
@@ -1560,7 +1560,7 @@
           pendingLoads++;
           return loader.load().then(success=>{
             if(pageActive()&&lifecycle===lifecycleEpoch&&success)lastSuccessfulRead=worldReadKey(window.fcCompetitionContext,
-              window.faWorldState?.get?.());
+              window.fcWorldState?.get?.());
             return success;
           }).finally(()=>{
             // A Safari BFCache pagehide may suspend an aborted request
@@ -1568,7 +1568,7 @@
             // document's pending-load slot or block future revalidation.
             if(!pageActive()||lifecycle!==lifecycleEpoch)return;
             pendingLoads--;
-            if(pendingLoads===0)revalidateWorld(window.faWorldState?.get?.());
+            if(pendingLoads===0)revalidateWorld(window.fcWorldState?.get?.());
           });
         };
         const select=()=>{
@@ -1577,7 +1577,7 @@
             loader.cancel();seasonReadCache.clear();
             window.faStandingsLoading?.set('api',false);publishSeasonReadState('debug');return;
           }
-          const c=window.fcCompetitionContext,snapshot=window.faWorldState?.get?.();
+          const c=window.fcCompetitionContext,snapshot=window.fcWorldState?.get?.();
           const key=c?.definition.id+':'+c?.selectedSeason+':'+snapshot?.sourceRevision;
           if(key===selection)return;
           selection=key;
@@ -1604,7 +1604,7 @@
           if(window.fcDevPreviewMode!==true&&document.documentElement.dataset.fcDevSeasons===undefined)return;
           selection='';setDebugSeason(window.fcDebugEnabled!==true?null:Number(document.documentElement.dataset.fcDevCurrentSeason||0));select();
         });
-        const unsubscribeWorld=window.faWorldState?.subscribe?.(revalidateWorld);
+        const unsubscribeWorld=window.fcWorldState?.subscribe?.(revalidateWorld);
         if(typeof unsubscribeWorld==="function")cleanup(unsubscribeWorld);
         on(window,'pageshow',event=>{if(event.persisted)void load()});
         on(window,'pagehide',event=>{

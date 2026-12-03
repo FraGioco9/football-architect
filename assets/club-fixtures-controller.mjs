@@ -7,7 +7,7 @@ import './competition-rules-view.js';
 import './competition-tabs.js';
 
 export function mountClubFixtures({host,manifest}){
- const ui=window.fcClubFixtures,state=window.faWorldState;
+ const ui=window.fcClubFixtures,state=window.fcWorldState;
  const lifetime=new AbortController(),lifetimeSignal=lifetime.signal;
  const initialRoute=window.fcClubModel.route(location.pathname);
  const active=()=>!lifetimeSignal.aborted&&!!initialRoute&&window.fcClubModel.route(location.pathname)?.base===initialRoute.base;

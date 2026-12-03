@@ -46,7 +46,7 @@ export function mountDashboard(root){
   const retry=root.querySelector('[data-dash-retry]');
   const {clubs,clubCrests}=publicClubIdentityCatalog();
   const teams=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c]));
-  const state=window.faWorldState;
+  const state=window.fcWorldState;
   let controller=null,requestTimeout=null,epoch=0,key='',world=null,verified=null,disposed=false;
   const language=()=>Object.hasOwn(glossary,document.documentElement.lang)?document.documentElement.lang:'en';
   const t=k=>glossary[language()][k]??glossary.en[k];

@@ -214,7 +214,7 @@
   // S0-08/S0-09: collapse only confirmed inaugural pre-season empty content.
   // An absent or failed season read alone is not evidence of no matches.
   function beforeFirstMatches(){
-   const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
+   const snapshot=window.fcWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
    if(invalid||stats||window.fcDebugEnabled===true||context?.selectedSeason!==1||
       snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||
       !(world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing')||

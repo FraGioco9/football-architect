@@ -190,7 +190,7 @@
   let latestSeason=availableSeasons.reduce((a,b)=>Number(a)>Number(b)?a:b);
   const publicRoute=()=>window.fcDebugEnabled!==true||devSeasons.length===0;
   const confirmedPublicWorld=()=>{
-    const snapshot=window.faWorldState?.get?.();
+    const snapshot=window.fcWorldState?.get?.();
     return snapshot?.source==='authoritative'&&Number.isInteger(snapshot.world?.seasonNumber)?snapshot.world:null;
   };
   // Public season numbers are not valid display values until the canonical
@@ -389,7 +389,7 @@
   });
   // Handle the verified world even if an invalid/future deep link could not
   // load sporting data. A later season transition updates seasonless routes.
-  const unsubscribe=window.faWorldState?.subscribe?.(snapshot=>{
+  const unsubscribe=window.fcWorldState?.subscribe?.(snapshot=>{
     if(active()&&state&&snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
       Number.isSafeInteger(snapshot.world?.seasonNumber))
       routeApi.setPublicSeasonLimit(snapshot.world.seasonNumber);

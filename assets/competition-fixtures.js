@@ -67,7 +67,7 @@
   // The same official list powers Fixtures, Postseason and Standings forms.
   // A reference must belong to this exact selected season and world revision.
   function officialMatchId(game,expectedSeason=Number(navigation.get().season)){
-    const source=window.faWorldState?.get?.(),world=source?.world;
+    const source=window.fcWorldState?.get?.(),world=source?.world;
     if(!game||!matchLinksReady()||!Number.isSafeInteger(expectedSeason)||expectedSeason<1||
        source?.source!=='authoritative'||source.worldStatus!=='ready'||!world||
        expectedSeason!==Number(navigation.get().season)||
@@ -380,7 +380,7 @@
     const selectedChoice=configured.find(c=>c.value===selected);
     const loading=document.documentElement.dataset.faStandingsLoading==='true';
     // The published draw may still be in flight after global bootstrap settles.
-    const source=window.faWorldState?.get?.();
+    const source=window.fcWorldState?.get?.();
     const waitingForWorld=source?.source==='authoritative'&&
       ['pending','loading'].includes(source.worldStatus)&&!available;
     const unresolved=loading||pendingKey!==null||waitingForWorld;
@@ -407,7 +407,7 @@
     if(available){
       if(international&&isPostseason){
         const phase=definition.rules.phases.find(p=>p.id===selectedChoice.phaseId),legs=Math.max(...phase.ties.map(t=>t.legs));
-        const publishedWorld=window.faWorldState?.get?.();
+        const publishedWorld=window.fcWorldState?.get?.();
         const reservedKey=publishedWorldKey(navigation.get().season,publishedWorld);
         const showPublishedReservations=publishedWorld?.source==='authoritative'&&
           publishedWorld.worldStatus==='ready'&&publishedSeason===navigation.get().season&&
@@ -555,7 +555,7 @@
     if(!active())return;
     const root=byId('app-postseason-bracket');
     if(!root?.querySelectorAll)return;
-    const source=window.faWorldState?.get?.(),world=source?.world,route=navigation.get();
+    const source=window.fcWorldState?.get?.(),world=source?.world,route=navigation.get();
     const liveKey=publishedWorldKey(route.season,source);
     const authorized=matchLinksReady()&&source?.source==='authoritative'&&source.worldStatus==='ready'&&
       route.season===publishedSeason&&publishedKey===liveKey&&!!publishedLookup;
@@ -696,7 +696,7 @@
       // The full sporting-season endpoint is intentionally unavailable until
       // world-calendar publication. A verified, independently published draw
       // must survive an unrelated empty/late season-read notification.
-      const source=window.faWorldState?.get?.();
+      const source=window.fcWorldState?.get?.();
       const key=publishedWorldKey(context?.selectedSeason,source);
       if(source?.source==='authoritative'&&source.worldStatus==='ready'&&
          publishedLookup&&publishedKey===key&&publishedSeason===String(context?.selectedSeason)&&rounds){
@@ -712,7 +712,7 @@
       if(clubs.size!==capacity)throw Error('Invalid cup participants');
       // The entrants-only projection can arrive after an independently published
       // draw. Preserve that valid draw for this exact world revision.
-      const source=window.faWorldState?.get?.();
+      const source=window.fcWorldState?.get?.();
       const key=publishedWorldKey(context.selectedSeason,source);
       if(data.entrantsOnly===true&&publishedLookup&&publishedKey===key&&rounds){
         render();return;
@@ -774,7 +774,7 @@
   /** Read only the officially committed draw, even before worldwide publication. */
   async function readPublishedFixtures(){
     if(!active())return;
-    const context=window.fcCompetitionContext,source=window.faWorldState?.get?.();
+    const context=window.fcCompetitionContext,source=window.fcWorldState?.get?.();
     const route=navigation.get(),season=Number(route.season);
     if(!['standings','fixtures','postseason'].includes(route.view)||source?.source!=='authoritative'||source?.worldStatus!=='ready'||!source.world||
        !Number.isSafeInteger(season)||season<1||context?.selectedSeason!==season||
@@ -879,7 +879,7 @@
         await publishedDomesticParticipants(games);
       // The catalogue read can outlive an admin advance, source toggle, or
       // route change. Fence the commit AFTER every awaited dependency.
-      const latest=window.faWorldState?.get?.();
+      const latest=window.fcWorldState?.get?.();
       if(!active()||seq!==fetchSequence||latest?.source!=='authoritative'||latest.worldStatus!=='ready'||
          key!==publishedWorldKey(season,latest)||
          navigation.get().season!==String(season)||
@@ -914,7 +914,7 @@
   // The world can become ready AFTER Fixtures mounted. Source-change is not
   // emitted on every initial /api/world completion, so subscribe directly.
   // The published-key fence prevents duplicate requests on repeated updates.
-  const unsubscribeWorld=window.faWorldState?.subscribe?.(snapshot=>{
+  const unsubscribeWorld=window.fcWorldState?.subscribe?.(snapshot=>{
     if(!active())return;
     if(snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||!snapshot.world){
       if(publishedKey!==null||pendingKey!==null||publishedLookup!==null){

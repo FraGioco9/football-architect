@@ -61,7 +61,7 @@
  }
  function updateSeason(){
   if(!active())return;
-  const source=window.faWorldState?.get?.();
+  const source=window.fcWorldState?.get?.();
   const verified=source?.source==='authoritative'&&source.worldStatus==='ready'?source.world?.seasonNumber:null;
   const current=dev?Math.max(1,readDebugSeason()):verified??window.fcWorldCalendar?.getPublicWorld?.()?.seasonNumber??null;
   const limit=dev?Math.max(1,readDebugSeason()):Math.max(1,current??publicSeasonLimit());

@@ -1797,7 +1797,7 @@
     return Object.hasOwn(copies, document.documentElement.lang) ? document.documentElement.lang : "en";
   }
   function renderWorldProgress() {
-    const snapshot=window.faWorldState?.get?.(),current=snapshot?.current;
+    const snapshot=window.fcWorldState?.get?.(),current=snapshot?.current;
     const hint=window.fcShellClockHint;
     // A one-shot navigation label is presentation-only; never hydrate world state.
     // Replace it as soon as the real source settles (including failure).

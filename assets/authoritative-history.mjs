@@ -225,14 +225,14 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   // The canonical world source is independently unavailable. Render the
   // harmless static empty-record layout rather than leaving a perpetual
   // skeleton, but do not announce zero completed seasons without proof.
-  if(isDev()||window.faWorldState?.get?.().source!=='authoritative'||window.faWorldState.get().world)return;
+  if(isDev()||window.fcWorldState?.get?.().source!=='authoritative'||window.fcWorldState.get().world)return;
   stop();ready='';generation='';collection.clear();reset();
   setReady?.(true);
  }
  function render(){
   if(disposed)return;
   if(isDev()){stop();ready='';generation='';collection.clear();return;}
-  const ctx=getContext(),data=ctx?.seasonData,clock=window.faWorldState?.get?.();
+  const ctx=getContext(),data=ctx?.seasonData,clock=window.fcWorldState?.get?.();
   const world=clock?.source==='authoritative'?clock.world:null,route=window.faCompetitionRoute?.get?.();
   if(route?.view!=='history'){stop();return;}
   if(clock?.worldStatus==='unavailable'&&!world){
@@ -310,7 +310,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   }
   })();
  }
- const unsubscribe=window.faWorldState?.subscribe?.(render)||(()=>{});
+ const unsubscribe=window.fcWorldState?.subscribe?.(render)||(()=>{});
  render();
  return Object.freeze({render,settleUnavailable,destroy:()=>{if(disposed)return;disposed=true;unsubscribe();stop();collection.clear();}});
 }
