@@ -94,7 +94,7 @@
 }
 .app-match-feedback{
  max-width:340px;margin:12px auto 0!important;padding:12px 14px;
- border:1px solid var(--border);border-radius:var(--fa-radius-control,10px);
+ border:1px solid var(--border);border-radius:var(--fc-radius-control,10px);
  color:var(--muted);
 }
 .app-match-page[data-match-load="missing"] .app-match-scoreboard{display:none}

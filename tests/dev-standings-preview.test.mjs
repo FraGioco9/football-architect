@@ -26,10 +26,27 @@ const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const client = read("tools/dev-standings-preview-client.mjs").toString();
 const widget = read("tools/dev-debug-widget.mjs").toString();
 const serverSource = read("tools/dev-standings-preview.mjs").toString();
-const clientName = "/__fa_dev__/standings-client.mjs";
-const widgetName = "/__fa_dev__/debug-widget.mjs";
-const dataName = "/__fa_dev__/standings-data.mjs";
+const clientName = "/__fc_dev__/standings-client.mjs";
+const widgetName = "/__fc_dev__/debug-widget.mjs";
+const dataName = "/__fc_dev__/standings-data.mjs";
 const allIds = manifest.divisions.map(d => d.id);
+
+test("DEV calendar local bootstrap uses the same canonical clock global as the protected artifact",()=>{
+ const branch=serverSource.indexOf('if(devPreview&&file==="calendar/index.html")');
+ const start=serverSource.indexOf('const bootstrap=DEBUG_MODE_BOOTSTRAP',branch);
+ const end=serverSource.indexOf('\n',start);
+ assert.ok(branch>=0&&start>branch&&end>start);
+ const html=new Function('DEBUG_MODE_BOOTSTRAP',serverSource.slice(start,end)+';return bootstrap;')('');
+ assert.ok(html.startsWith('<script>')&&html.endsWith('</script>'));
+ for(const enabled of [true,false,undefined]){
+  const window={fcDebugEnabled:enabled};
+  new Function('window',html.slice(8,-9))(window);
+  assert.equal(window.fcDevCalendarClockSnapshot?.source.kind==='dev',enabled===true);
+  assert.equal(window.fcDevCalendarClockSnapshot?.current.season===1,enabled===true);
+  assert.equal(window.fcDevCalendarClockSnapshot?.current.day===1,enabled===true);
+  assert.equal(Object.hasOwn(window,'faDevCalendarClockSnapshot'),false);
+ }
+});
 
 test("DEV competition cards open the Debug season on load, changes and reset",()=>{
  const start=client.indexOf('function syncCompetitionLinks()');
@@ -229,12 +246,12 @@ test("DEV-GATE-03: ordinary public standings do not import or serve DEV fixtures
   for (const division of manifest.divisions) {
     const html = read("competitions/" + division.id.toLowerCase() +
       "/index.html").toString();
-    assert.ok(!html.includes("__fa_dev__"));
+    assert.ok(!html.includes("__fc_dev__") && !html.includes("__fa_dev__"));
     assert.ok(!html.includes("standingsPreview"));
     assert.ok(!html.includes("standings-client"));
   }
   const publicRuntime = read("assets/competition-page.js").toString();
-  assert.ok(!publicRuntime.includes("__fa_dev__"));
+  assert.ok(!publicRuntime.includes("__fc_dev__") && !publicRuntime.includes("__fa_dev__"));
   assert.ok(!publicRuntime.includes("standingsPreview"));
   assert.ok(!publicRuntime.includes("it1Demo"));
 });
@@ -292,14 +309,14 @@ test("DEV-ROUTES: canonical slashless pages, assets and season links load direct
       }
     }
     const index=await get("/competitions");
-    assert.ok(index.body.includes('data-fa-dev-preview'),"Competitions index loads Debug controls");
+    assert.ok(index.body.includes('data-fc-dev-preview'),"Competitions index loads Debug controls");
     assert.equal((index.body.match(/\/standings\?season=1/g)||[]).length,16);
     assert.ok(!index.body.includes("?season=4"));
     for(const id of allIds){
       const path="/competitions/"+id.toLowerCase()+"/fixtures";
       for(const season of [2,3,4]){
         const response=await get(path+"?season="+season);
-        assert.ok(response.body.includes('data-fa-dev-preview'),path+" season "+season);
+        assert.ok(response.body.includes('data-fc-dev-preview'),path+" season "+season);
         assert.ok(response.body.includes('id="app-competition-season-value">'+season+'</span>'),path+" season "+season);
       }
       assert.equal((await get(path,{method:"HEAD"})).body,"");
@@ -322,8 +339,10 @@ test("PUBLIC-FIRST-PAINT: server embeds verified Season 2 before the body paints
    const response=await get(path,{host});
    assert.equal(response.status,200);
    assert.ok(response.body.includes('id="app-competition-season-value">'+want+'</span>'),path);
-   assert.match(response.body,/window\.faCompetitionInitialSeason=2/);
-   assert.match(response.body,/data-fa-competition-season-verified="true"/);
+   assert.match(response.body,/window\.fcCompetitionInitialSeason=2/);
+   assert.match(response.body,/data-fc-competition-season-verified="true"/);
+   assert.match(response.body,/document\.documentElement\.dataset\.fcCompetitionSeasonVerified="true"/);
+   assert.doesNotMatch(response.body,/data-fa-competition-season-verified|dataset\.faCompetitionSeasonVerified/);
   }
   assert.equal(reads,4,'Each direct HTML gets an independent up-to-date public read');
  },{subdomains:true,readInitialWorld:async()=>{reads++;return world}});
@@ -332,8 +351,8 @@ test("PUBLIC-FIRST-PAINT: unavailable world hides provisional 1 instead of displ
  await withServer(async get=>{
   const result=await get('/competitions/it-1/standings',{host:'app.localhost:2000'});
   assert.equal(result.status,200);
-  assert.match(result.body,/html:not\(\[data-fa-competition-season-verified="true"\]\) #app-competition-season-value\{visibility:hidden\}/);
-  assert.doesNotMatch(result.body,/window\.faCompetitionInitialSeason=2/);
+  assert.match(result.body,/html:not\(\[data-fc-competition-season-verified="true"\]\) #app-competition-season-value\{visibility:hidden\}/);
+  assert.doesNotMatch(result.body,/window\.fcCompetitionInitialSeason=2/);
  },{subdomains:true,readInitialWorld:async()=>null});
 });
 
@@ -376,7 +395,7 @@ test("DEV-GATE-01/03: only DEV responses inject private scripts; static source s
       "static favicon can be cached across same-origin tabs");
     assert.ok(theme.body.includes("football-architect:theme"));
     assert.ok(theme.body.includes("data-theme"));
-    assert.ok(!theme.body.includes("__fa_dev__"));
+    assert.ok(!theme.body.includes("__fc_dev__") && !theme.body.includes("__fa_dev__"));
     for (const virtual of [clientName,dataName,widgetName]) {
       const result = await get(virtual);
       assert.equal(result.status,200);
@@ -446,7 +465,7 @@ test("UX-01A integration: approved division logos and theme rebind survive mobil
   const css = read("assets/app.css").toString();
   const manifest = JSON.parse(read("competitions/_shared/manifest.json").toString());
   assert.ok(runtime.includes("withMobileShell(standings.outerHTML)"));
-  assert.ok(runtime.includes("window.faThemeRebind?.()"));
+  assert.ok(runtime.includes("window.fcThemeRebind?.()"));
   assert.ok(!runtime.includes("visualAsset"));
   assert.ok(!runtime.includes("badge.replaceChildren"));
   assert.ok(!runtime.includes("document.body.innerHTML ="));
@@ -522,12 +541,12 @@ test("DEV-M01: Debug mounts independently while preview waits for competition hy
 
 test("DEV Season 0 releases the first-paint guard without waiting for club rows",async()=>{
  const initializer=client.slice(client.indexOf('if(validPath||indexPath||clubPath||sharedPath){'),client.indexOf('\nfunction strings()'));
- const dataset={faDevStandingsPending:"true"},operations=[];
+ const dataset={fcDevStandingsPending:"true"},operations=[];
  runWithModel(initializer,{
   validPath:['/competitions/it-1/standings','it-1'],indexPath:false,clubPath:false,
   debugSeason:0,matchdays:0,FLAG:'preview',sessionStorage:{removeItem(){}},
   syncCompetitionLinks(){},renderKey:()=>'1:0:0',
-  window:{addEventListener(){},faDebugFirstPaintRelease(){operations.push('release')}},
+  window:{addEventListener(){},fcDebugFirstPaintRelease(){operations.push('release')}},
   document:{documentElement:{dataset}},registerDebugControls(){},createDebugWidget:()=>({}),
   waitForRows(){operations.push('wait');return new Promise(()=>{})},
   setPreviewEnabled(){operations.push('toggle');return Promise.resolve(true)},
@@ -535,7 +554,7 @@ test("DEV Season 0 releases the first-paint guard without waiting for club rows"
  });
  await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(operations,['release']);
- assert.equal(dataset.faDevStandingsPending,undefined);
+ assert.equal(dataset.fcDevStandingsPending,undefined);
 });
 
 test("UX-02..08: DEV switch lifecycle and rollback contracts",()=>{
@@ -560,8 +579,8 @@ test("UX-02..08: DEV switch lifecycle and rollback contracts",()=>{
 test("DEV modular registry and adaptive panel contracts",()=>{
  assert.ok(widget.includes("export function registerDebugControls("));
  assert.ok(widget.includes("export function getDebugControls("));
- assert.ok(widget.includes("fa-dev-widget-section"));
- assert.ok(widget.includes("fa-dev-widget-backdrop"));
+ assert.ok(widget.includes("fc-dev-widget-section"));
+ assert.ok(widget.includes("fc-dev-widget-backdrop"));
  assert.ok(widget.includes("safe-area-inset-bottom"));
  assert.ok(widget.includes("touchend"));
  assert.ok(widget.includes("SECTIONS_KEY"));
@@ -598,7 +617,7 @@ test("DEV-M03: matchday slider visibility, first paint value and matchdays 0–4
 
 test("DEV-LAN: LAN access is opt-in and limited to private IPv4 clients and hosts",()=>{
  const serverSource = read("tools/dev-standings-preview.mjs").toString();
- assert.ok(serverSource.includes('process.env.FA_DEV_LAN === "1"'));
+ assert.ok(serverSource.includes('process.env.FC_DEV_LAN === "1"'));
  assert.ok(serverSource.includes('const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK'));
  assert.ok(serverSource.includes("function isPrivateIPv4(value)"));
  assert.ok(serverSource.includes("if (!isLoopback(remote) && !(!subdomains && LAN_ENABLED && isPrivateIPv4(remote)))"));
@@ -614,11 +633,11 @@ test("DEV-NAV-LAN: preview fixtures are available without login only in explicit
  for(const deny of [{...lan,lanEnabled:false},{...lan,devPreview:false},{...lan,remote:'8.8.8.8'},{...lan,host:'attacker.example:2000'},{...lan,host:'8.8.8.8:2000'},{...loop,host:'localhost:2000'},{...loop,remote:'192.168.1.25'}])
   assert.equal(allowsNavigationPreview(deny),false,JSON.stringify(deny));
  // The module reads opt-in once at startup, just as the real LAN launcher does.
- const previous=process.env.FA_DEV_LAN;
+ const previous=process.env.FC_DEV_LAN;
  let lanServer;
- try{process.env.FA_DEV_LAN='1';lanServer=(await import('../tools/dev-standings-preview.mjs?lan-navigation-test')).createPreviewServer}
- finally{if(previous===undefined)delete process.env.FA_DEV_LAN;else process.env.FA_DEV_LAN=previous}
- const script='/__fa_dev__/navigation-preview.js',host='192.168.1.10:2000';
+ try{process.env.FC_DEV_LAN='1';lanServer=(await import('../tools/dev-standings-preview.mjs?lan-navigation-test')).createPreviewServer}
+ finally{if(previous===undefined)delete process.env.FC_DEV_LAN;else process.env.FC_DEV_LAN=previous}
+ const script='/__fc_dev__/navigation-preview.js',host='192.168.1.10:2000';
  await withServer(async get=>{
   for(const path of ['/dashboard','/players','/clubs','/settings','/competitions/it-1/standings','/unknown']){
    const response=await get(path,{host});
@@ -627,8 +646,8 @@ test("DEV-NAV-LAN: preview fixtures are available without login only in explicit
    assert.doesNotMatch(response.body,/data-me-dev-link/,'LAN must not expose Match Engine');
   }
   const fixture=await get(script,{host});
-  assert.equal(fixture.status,200);assert.match(fixture.body,/window\.faDevNavigationCatalogue=/);
-  const catalogue=JSON.parse(fixture.body.split('\n')[0].slice('window.faDevNavigationCatalogue='.length,-1));
+  assert.equal(fixture.status,200);assert.match(fixture.body,/window\.fcDevNavigationCatalogue=/);
+  const catalogue=JSON.parse(fixture.body.split('\n')[0].slice('window.fcDevNavigationCatalogue='.length,-1));
   assert.equal(catalogue.find(club=>club.id==='IT-3')?.compactName,'Subalpina');
   for(const name of ['navigation-preview','navigation-country','navigation-team','navigation-distinct-coach'])
    assert.ok(fixture.body.includes(name),name);
@@ -655,8 +674,8 @@ test("DEV-MATCHDAYS-TEXT: number input shares 0–33 validation, visibility and 
 
 test("DEV-MATCHDAYS-STYLE: numeric input occupies the former slider output position",()=>{
  assert.ok(widget.includes('row.append(input,numberWrap)'));
- assert.ok(widget.includes('const spin=element("span","fa-dev-number-spin")'));
- assert.ok(widget.includes('element("button","fa-dev-number-arrow")'));
+ assert.ok(widget.includes('const spin=element("span","fc-dev-number-spin")'));
+ assert.ok(widget.includes('element("button","fc-dev-number-arrow")'));
  assert.ok(widget.includes('number.dataset.devControl=control.id+"-number"'));
  const start=client.indexOf('registerDebugControls("general",['),end=client.indexOf('  widgetRoot=createDebugWidget',start);
  let controls;
@@ -666,13 +685,52 @@ test("DEV-MATCHDAYS-STYLE: numeric input occupies the former slider output posit
  assert.ok(!client.includes('id:"matchdays-number"'),"no separate numeric row");
  assert.ok(client.includes('input.dataset.previous=String(value)'));
  assert.ok(widget.includes("scrollbar-width:thin;scrollbar-color:var(--scroll-thumb"));
- assert.ok(widget.includes("@keyframes fa-dev-panel-in"));
+ assert.ok(widget.includes("@keyframes fc-dev-panel-in"));
  assert.ok(widget.includes("prefers-reduced-motion:reduce"));
  assert.ok(widget.includes("input[type=number]::-webkit-inner-spin-button"));
- for(const token of ["--surface","--border","--line","--fa-radius-control","--fa-radius-panel","--fa-control-height-regular","--fa-field-hover-bg","--fa-dropdown-shadow"])assert.ok(widget.includes("var("+token+")"),token);
- assert.ok(widget.includes(".fa-dev-widget-option[hidden]{display:none!important}"),"conditional rows stay hidden");
+ for(const token of ["--surface","--border","--line","--fc-radius-control","--fc-radius-panel","--fc-control-height-regular","--fc-field-hover-bg","--fc-dropdown-shadow"])assert.ok(widget.includes("var("+token+")"),token);
+ assert.doesNotMatch(widget,/--fa-(?:radius-panel|dropdown-shadow|field-transition|field-hover-bg|field-hover-border|text-control|text-panel-heading|control-height-regular|radius-control|field-focus-border)\b/);
+ assert.ok(widget.includes(".fc-dev-widget-option[hidden]{display:none!important}"),"conditional rows stay hidden");
 });
 
+
+test("DEV-WIDGET-NAMESPACE: internal selectors and animations stay paired",()=>{
+ for(const name of ["number-wrap","number-spin","number-arrow","disclosure-chevron"]){
+  assert.ok(widget.includes(".fc-dev-"+name),"CSS selector "+name);
+  assert.ok(widget.includes('"fc-dev-'+name+'"'),"DOM class "+name);
+ }
+ for(const name of ["panel-in","panel-out"]){
+  assert.ok(widget.includes("@keyframes fc-dev-"+name+"{"),"keyframes "+name);
+  assert.ok(widget.includes("animation:fc-dev-"+name+" "),"animation reference "+name);
+ }
+ assert.doesNotMatch(widget,/\bfa-dev-(?:panel-in|panel-out|number-wrap|number-spin|number-arrow|disclosure-chevron)\b/);
+ assert.ok(widget.includes("@media(prefers-reduced-motion:reduce){.fc-dev-widget-panel,.fc-dev-disclosure-chevron"));
+ assert.ok(widget.includes(".fc-dev-number-wrap{flex-basis:72px;width:72px;min-width:72px}"));
+});
+
+test("DEV-WIDGET-NAMESPACE: child classes remain synchronized with private DOM and responsive CSS",()=>{
+ for(const name of ["widget-header","widget-title","widget-section","widget-option","widget-reset","widget-backdrop","select","dropdown-menu"]){
+  assert.ok(widget.includes(".fc-dev-"+name),"CSS selector "+name);
+  assert.match(widget,new RegExp('element\\([^\\n]*\\bfc-dev-'+name+'\\b'),"DOM class "+name);
+ }
+ assert.ok(widget.includes('"fc-dev-widget-close app-search-close"'));
+ assert.ok(widget.includes(".fc-dev-widget-option[hidden]{display:none!important}"));
+ assert.ok(widget.includes(".fc-dev-widget-backdrop:not([hidden]){display:block}"));
+ assert.ok(widget.includes(".fc-dev-dropdown-menu.language-menu{position:fixed"));
+ assert.doesNotMatch(widget,/\bfa-dev-(?:widget-header|widget-title|widget-section|widget-option|widget-reset|widget-backdrop|widget-close|select|dropdown-menu)\b/);
+});
+
+test("DEV-WIDGET-NAMESPACE: root, controls and generated IDs use one namespace",()=>{
+ for(const name of ["widget","widget-button","widget-panel"]){
+  assert.ok(widget.includes(".fc-dev-"+name),"CSS selector "+name);
+  assert.ok(widget.includes('"fc-dev-'+name+'"'),"DOM class "+name);
+ }
+ assert.ok(widget.includes('panel.id="fc-dev-widget-panel"'));
+ for(const suffix of ["number","label","trigger","value","options"])assert.ok(widget.includes('id="fc-dev-"+control.id+"-'+suffix+'"'),"dynamic ID "+suffix);
+ for(const reference of ['button.setAttribute("aria-controls",panel.id)','menu.setAttribute("aria-labelledby",label.id)','trigger.setAttribute("aria-controls",menu.id)','trigger.setAttribute("aria-labelledby",label.id+" "+value.id)','choice.id=menu.id+"-"+options.length','trigger.setAttribute("aria-activedescendant",options[active].id)'])assert.ok(widget.includes(reference),reference);
+ assert.doesNotMatch(widget,/\bfa-dev-widget(?:\b|-)|\bfa-dev-(?=["'])/);
+ assert.ok(widget.includes("dialog.fc-dev-stats-dialog[open]"),"shared Stats dialog namespace retained");
+});
 
 test("STANDINGS-UX-01C: localized recent-form controls remain accessible and DEV-only",()=>{
  const client=read("tools/dev-standings-preview-client.mjs").toString();
@@ -697,7 +755,7 @@ test("STANDINGS-UX-01C: localized recent-form controls remain accessible and DEV
  assert.ok(css.includes(".app-world-form-control:focus-visible"));
  assert.ok(css.includes(".app-world-form-control.app-world-form-last .app-world-form-glyph"));
  assert.ok(css.includes("@media(prefers-reduced-motion:reduce)"));
- assert.ok(client.includes('const FLAG = "football-architect:standings-dev-preview"'));
+ assert.ok(client.includes('const FLAG = "football-conductor:standings-dev-preview"'));
  assert.ok(client.includes("function isPreviewEnabled()"));
  assert.ok(read(".github/workflows/landing-checks.yml").toString().includes("node tools/ci-opt-01-node-runner.mjs"));
 });
@@ -774,7 +832,7 @@ test("HISTORY-DEV-01: History preview is gated by local DEV settings and derives
 });
 
 test("DEV-SAFARI-FIRST-PAINT: a season switch preserves visible standings and rejects stale commits",async()=>{
- assert.ok(serverSource.includes('html[data-fa-dev-season-transition="true"] #competition-panel-standings'),
+ assert.ok(serverSource.includes('html[data-fc-dev-season-transition="true"] #competition-panel-standings'),
   "The DEV server must install its visibility rule before the route changes");
  const initializer=client.slice(client.indexOf('if(validPath||indexPath||clubPath||sharedPath){'),client.indexOf('\nfunction strings()'));
  const events={},dataset={},pending=[],cleanups=[];
@@ -798,30 +856,30 @@ test("DEV-SAFARI-FIRST-PAINT: a season switch preserves visible standings and re
   for(const listener of events['fa:competition-route-change']||[])listener();
  };
  navigate(2);
- assert.equal(dataset.faDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
  await flush();assert.equal(pending.length,1);
- assert.equal(dataset.faDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
 
  navigate(3);
- assert.equal(dataset.faDevSeasonTransition,undefined);
+ assert.equal(dataset.fcDevSeasonTransition,undefined);
  pending[0](()=>cleanups.push('stale'));
  await flush();
  assert.deepEqual(cleanups,['stale'],'Stale season cannot commit to the current route');
- assert.equal(dataset.faDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
  assert.equal(pending.length,2);
  pending[1](()=>cleanups.push('current'));
  await flush();
- assert.equal(dataset.faDevSeasonTransition,undefined,'Only the latest completed render releases the guard');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Only the latest completed render releases the guard');
  assert.equal(context.previewState,'ON');
 
  navigate(1);
- assert.equal(dataset.faDevSeasonTransition,undefined);
+ assert.equal(dataset.fcDevSeasonTransition,undefined);
  await flush();assert.equal(pending.length,3);
  pending[2](undefined);
  await flush();
  assert.equal(context.previewState,'OFF','Failed hydration disables the DEV preview');
  assert.deepEqual(cleanups,['stale','current'],'Failed hydration restores canonical rows');
- assert.equal(dataset.faDevSeasonTransition,undefined,'Failure also releases the visibility guard');
+ assert.equal(dataset.fcDevSeasonTransition,undefined,'Failure also releases the visibility guard');
 });
 
 test("competition first paint: served DEV tabs never wait for async scroll restoration", async () => {
@@ -830,7 +888,7 @@ test("competition first paint: served DEV tabs never wait for async scroll resto
    const response=await get(`/competitions/${id}/fixtures?season=1`);
    assert.equal(response.status,200);
    const html=response.body;
-   assert.ok(html.includes('data-fa-dev-preview'),"Exercise the DEV-injected response");
+   assert.ok(html.includes('data-fc-dev-preview'),"Exercise the DEV-injected response");
    assert.ok(html.includes('class="app-competition-tabs"'),"Static navigation must be served");
    const styles=[...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map(match=>match[1]).join("\n");
    assert.doesNotMatch(styles,/[^{}]*\.app-competition-tabs[^{}]*\{[^}]*visibility\s*:\s*hidden/,"Static tabs must remain visible before dynamic scripts run: "+id);
@@ -902,7 +960,102 @@ test("CLUB-HISTORY-09: protected DEV History uses real preview match totals for 
  assert.throws(()=>createPreviewClubHistory(division,id,{season:5,matchdays:0}),/Invalid DEV/);
  const devClient=read("tools/dev-competition-stats-client.mjs").toString();
  const publicClient=read("assets/club-page.js").toString();
- assert.match(devClient,/fa:club-history-preview/,'the protected DEV client publishes this History view');
- assert.match(publicClient,/fa:club-history-preview/,'the public Club shell receives only validated protected preview messages');
- assert.doesNotMatch(publicClient,/__fa_dev__/,'public Club controller cannot import protected Debug files');
+ assert.match(devClient,/fc:club-history-preview/,'the protected DEV client publishes this History view');
+ assert.match(publicClient,/fc:club-history-preview/,'the public Club shell receives only validated protected preview messages');
+ assert.doesNotMatch(publicClient,/__f[ac]_dev__/,'public Club controller cannot import protected Debug files');
+ const fixturesClient=read("assets/club-fixtures-controller.mjs").toString();
+ for(const name of ["Fixtures","History"]){
+  const consumer=name==="Fixtures"?fixturesClient:publicClient;
+  for(const suffix of ["Published","Snapshot"]){
+   assert.ok(devClient.includes("window.fcDevClub"+name+suffix));
+   assert.ok(consumer.includes("window.fcDevClub"+name+suffix));
+  }
+ }
+ assert.doesNotMatch(devClient+publicClient+fixturesClient,/faDevClub(?:Fixtures|History)(?:Published|Snapshot)/);
+ for(const name of ['competition-summary','history-preview']){
+  assert.ok(devClient.includes('fc:club-'+name));
+  assert.ok(publicClient.includes('fc:club-'+name));
+ }
+ for(const name of ['fixtures-preview','fixtures-selection']){
+  assert.ok(devClient.includes('fc:club-'+name));
+  assert.ok(fixturesClient.includes('fc:club-'+name));
+ }
+ for(const client of [devClient,publicClient,fixturesClient])assert.doesNotMatch(client,/fa:club-(competition-summary|fixtures-selection|fixtures-preview|history-preview)\b/);
+});
+
+
+test("DEV widget storage migration preserves valid state and canonical precedence",async()=>{
+ const {readDebugWidgetState}=await import("../tools/dev-debug-widget.mjs");
+ const key="football-conductor:dev-debug-widget-position",old="football-architect:dev-debug-widget-position",valid=v=>Number.isFinite(v?.x)&&Number.isFinite(v?.y);
+ const data=new Map([[old,'{"x":12,"y":34}']]);
+ const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:12,y:34});assert.equal(data.has(old),false);assert.equal(data.get(key),'{"x":12,"y":34}');
+ data.set(old,'{"x":99,"y":99}');assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:12,y:34});
+ data.set(key,'invalid');assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:99,y:99});assert.equal(data.has(old),false);
+ data.delete(key);data.set(old,'{"x":4,"y":5}');assert.deepEqual(readDebugWidgetState({...storage,setItem(){throw Error("denied")}},key,valid),{x:4,y:5});assert.equal(data.has(old),true);
+ data.set(old,'{"x":"bad","y":5}');assert.equal(readDebugWidgetState(storage,key,valid),null);
+});
+
+test("DEV navigation catalogue is consumed once through the FC private fixture global",()=>{
+ const source=read("tools/dev-navigation-preview.js").toString();
+ const widget=read("tools/dev-debug-widget.mjs").toString(),role=read("assets/role-navigation.js").toString();
+ assert.match(source,/window\.fcNavigationPreview=/);
+ assert.match(widget,/window\.fcNavigationPreview\?\.controls/);
+ assert.match(widget,/window\.fcNavigationPreview\?\.reset\(\)/);
+ assert.match(role,/window\.fcNavigationPreview\?\.current\(\)/);
+ assert.doesNotMatch(source+widget+role,/faNavigationPreview/);
+ assert.match(serverSource,/window\.fcDevNavigationCatalogue=/);
+ assert.doesNotMatch(serverSource+source,/faDevNavigationCatalogue/);
+ const club={id:"IT-3",country:"IT",name:"Fixture club",path:"/clubs/it/3",primaryColor:"#123456",secondaryColor:"#abcdef"};
+ const values=new Map([["fc:dev:navigation-preview",JSON.stringify({mode:"President",distinct:true,team:"IT-3"})]]);
+ const colors=new Map(),attributes=new Map(),events=[];
+ const window={fcDevNavigationCatalogue:[club],dispatchEvent:event=>events.push(event.type)};
+ const document={documentElement:{lang:"en",style:{setProperty:(key,value)=>colors.set(key,value)},setAttribute:(key,value)=>attributes.set(key,value)}};
+ const sessionStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ runInNewContext(source,{window,document,sessionStorage,Intl,Event:class{constructor(type){this.type=type}}});
+ assert.equal(window.fcDevNavigationCatalogue,undefined);
+ assert.equal(window.faDevNavigationCatalogue,undefined);
+ assert.equal(window.fcNavigationPreview.current().club.id,"IT-3");
+ assert.equal(window.fcNavigationPreview.current().president,true);
+ assert.equal(window.fcNavigationPreview.current().coach,false);
+ assert.equal(colors.get("--club-primary"),"#123456");
+ assert.equal(colors.get("--club-secondary"),"#abcdef");
+ assert.equal(attributes.has("data-preview-club-colors"),true);
+ window.fcNavigationPreview.reset();
+ assert.equal(window.fcNavigationPreview.current(),null);
+ assert.equal(values.has("fc:dev:navigation-preview"),false);
+ assert.deepEqual(events,["fc:navigation-change"]);
+});
+
+test("DEV club snapshot globals preserve null publication and event ordering",()=>{
+ const source=read("tools/dev-competition-stats-client.mjs").toString();
+ const start=source.indexOf("const publishFixtures="),end=source.indexOf("async function refresh(){",start);
+ assert.ok(start>=0&&end>start);
+ const window={},events=[];
+ window.dispatchEvent=event=>events.push({type:event.type,detail:event.detail,fixtures:window.fcDevClubFixturesSnapshot,history:window.fcDevClubHistorySnapshot});
+ const publishers=runInNewContext(source.slice(start,end)+";({publishFixtures,publishHistory})",{window,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
+ const fixture={source:"dev",rows:[]},history={source:"dev",seasons:[]};
+ publishers.publishFixtures(fixture);publishers.publishHistory(history);
+ assert.equal(window.fcDevClubFixturesPublished,true);assert.equal(window.fcDevClubHistoryPublished,true);
+ assert.equal(events[0].type,"fc:club-fixtures-preview");assert.equal(events[0].fixtures,fixture);assert.equal(events[0].detail,fixture);
+ assert.equal(events[1].type,"fc:club-history-preview");assert.equal(events[1].history,history);assert.equal(events[1].detail,history);
+ publishers.publishFixtures(null);publishers.publishHistory(null);
+ assert.equal(window.fcDevClubFixturesPublished,true);assert.equal(window.fcDevClubHistoryPublished,true);
+ assert.equal(window.fcDevClubFixturesSnapshot,null);assert.equal(window.fcDevClubHistorySnapshot,null);
+ assert.equal(events[2].detail,null);assert.equal(events[3].detail,null);
+});
+
+test("DEV shell events use the canonical FC namespace consistently",()=>{
+ const role=read("assets/role-navigation.js").toString();
+ const navigation=read("tools/dev-navigation-preview.js").toString();
+ const widget=read("tools/dev-debug-widget.mjs").toString();
+ const stats=read("assets/competition-stats.js").toString();
+ for(const [name,producer,consumer] of [
+  ["navigation-change",navigation,role],["debug-panel-open",widget,role],["stats-dialog-open",stats,widget]
+ ]){
+  assert.ok(producer.includes("fc:"+name));
+  assert.ok(consumer.includes("fc:"+name));
+  assert.ok(!producer.includes("fa:"+name));
+  assert.ok(!consumer.includes("fa:"+name));
+ }
 });

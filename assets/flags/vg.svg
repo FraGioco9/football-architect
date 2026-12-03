@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="flag-icons-vg" viewBox="0 0 640 480">
-<defs><mask id="fa-flag-rounded-vg" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fa-flag-rounded-vg)">
+<defs><mask id="fc-flag-rounded-vg" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fc-flag-rounded-vg)">
   <defs>
     <linearGradient id="vg-a" x1="103.1" x2="92.6" y1="111.3" y2="107.8" gradientTransform="matrix(.99614 0 0 2.25255 703.8 -75)" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="red"/>

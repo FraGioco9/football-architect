@@ -1,9 +1,9 @@
 # World Calendar data contract — CAL-IMP-01
 
-Spec: [CAL-01 #236](https://github.com/FraGioco9/football-architect/issues/236),
+Spec: [CAL-01 #236](https://github.com/FraGioco9/football-conductor/issues/236),
 WORLD-TIME QA-06 frozen by the owner on 2026-10-21. Related design records:
-[WORLD-TIME #94](https://github.com/FraGioco9/football-architect/issues/94) and
-[INT-24 #234](https://github.com/FraGioco9/football-architect/issues/234).
+[WORLD-TIME #94](https://github.com/FraGioco9/football-conductor/issues/94) and
+[INT-24 #234](https://github.com/FraGioco9/football-conductor/issues/234).
 The data contract below is CAL-IMP-01. CAL-01A/B/C/D stay frozen.
 CAL-IMP-02 adds the Season/Week presentation described at the end of this document;
 CAL-IMP-03–05 remain deferred.
@@ -187,7 +187,7 @@ generated head bootstrap resolves the mode/week before CSS; the runtime then
 enables controls and binds labels/selection. Without JavaScript, the entire
 56-day static plan remains readable with disabled controls.
 
-The session-only key `football-architect:calendar-selection` stores
+In the historical CAL-IMP-02 interaction model, the session-only key `football-architect:calendar-selection` stored
 `{version: 1, day: 1..56, view: "season"|"week"}`. Corrupt or denied storage falls
 back safely; in-page interaction works without persistence. Selection survives
 mode changes, viewport resize, language changes and reload. Resize never

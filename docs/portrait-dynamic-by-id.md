@@ -1,11 +1,11 @@
-# Football Architect — one-player portrait workflow (V4.1)
+# Football Conductor — one-player portrait workflow (V4.1)
 
 This is a **generic template**; change only `PLAYER_ID`. It does not embed any existing player's face, name, file, prompt or fingerprint.
 
 Use the current `main` revision of the repository and the verified immutable V4.1 generator. The AI image-creation tool and connected GitHub/Cloudflare plugins may be used when available. If a tool or original data is inaccessible, report that limitation rather than inventing it.
 
 ```text
-FOOTBALL ARCHITECT — ORIGINAL PORTRAIT
+FOOTBALL CONDUCTOR — ORIGINAL PORTRAIT
 
 PLAYER_ID = <positive integer>
 

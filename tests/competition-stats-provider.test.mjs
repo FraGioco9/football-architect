@@ -12,13 +12,13 @@ function fixture(id='IT-1'){
  assert.ok(start>=0&&end>start,'protected Stats provider must be separate from public presentation');
  const division=manifest.divisions.find(d=>d.id==='IT-1'),definition=loadCompetitionCatalogue().find(d=>d.id===id);
  const results=createPreviewStandings(division,15).fixtures;
- const stored=new Map([['football-architect:standings-dev-season','1'],['football-architect:standings-dev-matchdays','15'],['football-architect:standings-dev-preview','on']]);
+ const stored=new Map([['football-conductor:standings-dev-season','1'],['football-conductor:standings-dev-matchdays','15'],['football-conductor:standings-dev-preview','on']]);
  const sessionStorage={getItem:key=>stored.get(key)??null};
- const window={faDebugEnabled:true,faCompetitionDivision:division,events:{},faCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData:{season:1,rulesVersion:definition.rules.version,participants:division.clubs,fixtures:null,results,statistics:{standings:[]},status:'partial'}},
+ const window={fcDebugEnabled:true,fcCompetitionDivision:division,events:{},faCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData:{season:1,rulesVersion:definition.rules.version,participants:division.clubs,fixtures:null,results,statistics:{standings:[]},status:'partial'}},
   addEventListener(name,fn){this.events[name]=fn},removeEventListener(name){delete this.events[name]}};
  let publications=0;
  window.faCompetitionContextApi={replaceSeasonData(data,expected){assert.equal(expected,window.faCompetitionContext.revision);publications++;window.faCompetitionContext={...window.faCompetitionContext,revision:expected+1,seasonData:data};return true}};
- const make=runInNewContext(source.slice(start,end)+';createStatsPreviewProvider',{window,sessionStorage,aggregatePreviewStats,readPreviewProgress,previewSeasonMatchdays,document:{documentElement:{dataset:{faDevCurrentSeason:'1'}}}});
+ const make=runInNewContext(source.slice(start,end)+';createStatsPreviewProvider',{window,sessionStorage,aggregatePreviewStats,readPreviewProgress,previewSeasonMatchdays,document:{documentElement:{dataset:{fcDevCurrentSeason:'1'}}}});
  return {provider:make(),window,stored,publications:()=>publications};
 }
 test('STATS-PROVIDER: protected domestic adapter publishes actual aggregates and preserves other statistics',async()=>{
@@ -33,15 +33,15 @@ test('STATS-PROVIDER: late Season 1 aggregation cannot repopulate a newer season
  for(const inactive of [false,true]){
   const r=fixture(),pending=r.provider.refresh();
   r.window.faCompetitionContext={...r.window.faCompetitionContext,revision:2,selectedSeason:inactive?1:2,seasonData:null};
-  if(inactive)r.stored.set('football-architect:standings-dev-season','0');
+  if(inactive)r.stored.set('football-conductor:standings-dev-season','0');
   assert.equal(await pending,false);assert.equal(r.window.faCompetitionContext.seasonData,null);assert.equal(r.publications(),0);
  }
 });
 test('STATS-PROVIDER: public cups, disabled DEV and unmatched progress never invoke domestic generation',async()=>{
  for(const mode of ['cup','disabled','progress']){
   const r=fixture(mode==='cup'?'int-1':'IT-1');
-  if(mode==='disabled')r.stored.set('football-architect:standings-dev-preview','off');
-  if(mode==='progress')r.stored.set('football-architect:standings-dev-matchdays','16');
+  if(mode==='disabled')r.stored.set('football-conductor:standings-dev-preview','off');
+  if(mode==='progress')r.stored.set('football-conductor:standings-dev-matchdays','16');
   assert.equal(await r.provider.refresh(),false);assert.equal(r.publications(),0);
  }
 });
@@ -53,10 +53,21 @@ test('STATS-PROVIDER-POINTS: protected aggregation follows configured points wit
 });
 test('STATS-PROVIDER-SEASONS: Stats consumes the selected shared season for all four DEV seasons',async()=>{
  for(const season of [1,2,3,4]){
-  const r=fixture();r.stored.set('football-architect:standings-dev-season',String(season));
+  const r=fixture();r.stored.set('football-conductor:standings-dev-season',String(season));
   const context=r.window.faCompetitionContext;context.selectedSeason=season;context.seasonData.season=season;
-  context.seasonData.results=createPreviewStandings(r.window.faCompetitionDivision,15,season).fixtures;
+  context.seasonData.results=createPreviewStandings(r.window.fcCompetitionDivision,15,season).fixtures;
   assert.equal(await r.provider.refresh(),true);assert.equal(r.window.faCompetitionContext.seasonData.season,season);
   assert.equal(r.window.faCompetitionContext.seasonData.statistics.overview.matchesPlayed,120);
+ }
+});
+
+test('STATS-PROVIDER: protected startup exposes only the canonical FC provider global',async()=>{
+ const source=readFileSync(new URL('../tools/dev-competition-stats-client.mjs',import.meta.url),'utf8');
+ const startup=source.slice(source.indexOf('// Start the protected competition provider'));
+ assert.doesNotMatch(startup,/faDevStatsProvider/);
+ for(const club of [false,true]){
+  let calls=0;const window={},provider={refresh:async()=>{calls++}};
+  await runInNewContext('(async()=>{'+startup+'})()',{window,document:{getElementById:()=>club?{}:null},createStatsPreviewProvider:()=>provider});
+  assert.equal(window.fcDevStatsProvider,club?undefined:provider);assert.equal(calls,club?0:1);
  }
 });

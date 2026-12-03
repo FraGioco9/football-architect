@@ -13,7 +13,7 @@ PowerShell from repository root, Node 22: `npm --prefix backend ci` once, then `
 - **One canonical full-stack command:** `node tools/dev.mjs` (from the repository root after `npm --prefix backend ci`; Node 22). It starts the local Wrangler Worker/D1 using `npm run dev --prefix backend` and the existing site/app DEV server using `node tools/dev-app-preview.mjs`. The backend script explicitly uses `wrangler dev --local`.
 - **Explicit Safari physical-device QA:** `node tools/dev.mjs --lan <owned-private-IPv4>` starts a **second frontend-only** listener on that specific assigned interface (for example `http://192.168.1.90:2000/dashboard`) alongside unchanged localhost site/app. LAN routes use one IP host and path-based URLs; no DNS suffix `app.<IP>`. The backend always binds loopback, the existing API proxy rejects non-loopback clients/hosts (Admin/Player/world/inbox), and no remote DB, deploy, or user-account access is enabled. Only trusted private Wi-Fi, no port forwarding. The default command is unchanged.
 - **Loopback only (default):** `http://localhost:2000/` is the site; `http://app.localhost:2000/` is the app; the Worker is `http://127.0.0.1:8787`. `GET /api/world` is served through the existing local API proxy when the Worker is running. A bare static server cannot supply deep links or APIs.
-- **Local-only explicit environment:** the new launcher forces `FA_ADMIN_API_TARGET=http://127.0.0.1:8787`, `FA_ADMIN_API_POOL=''` and `FA_DEV_LAN=''` for both subprocesses, overriding inherited remote/shared-pool values. Only the validated `--lan <owned-private-IPv4>` flag is accepted; the backend child always clears LAN variables and retains loopback-only API access.
+- **Local-only explicit environment:** the new launcher forces `FC_ADMIN_API_TARGET=http://127.0.0.1:8787`, `FC_ADMIN_API_POOL=''` and `FC_DEV_LAN=''` for both subprocesses, overriding inherited remote/shared-pool values. Only the validated `--lan <owned-private-IPv4>` flag is accepted; the backend child always clears LAN variables and retains loopback-only API access.
 - **Compatibility:** `dev-auth-local.mjs` is a thin alias to the common orchestrator; `dev-app-preview.mjs` is a supported *frontend-only* fixture with no Worker; `dev-standings-preview.mjs` keeps its isolated LAN opt-in and exported server factory. No server router, worker, publication allowlist or shared-proxy behavior is changed.
 - **No automatic DB maintenance:** the launcher does not migrate, reset, seed, prepare, approve or write a remote DB. Existing local Worker/D1 storage and explicit owner-only Admin permission tooling remain separate. The Worker may write local test state only in response to authorized local user requests.
 
@@ -26,16 +26,16 @@ PowerShell from repository root, Node 22: `npm --prefix backend ci` once, then `
 | `dev-admin-api-proxy.mjs` | Bounded local Worker bridge | Invoked per request by preview server; tested in `dev-admin-api-proxy.test.mjs` and `shared-nonproduction-proxy.test.mjs`; not a standalone listener |
 | `dev-auth-local.mjs` | Legacy combined launcher | Remains a compatibility alias to `dev.mjs`; used by older Player/Admin setup instructions |
 | `dev-auth-admin.mjs` | Owner-only local Admin permissions CLI | Invokes backend operator tooling against local persistence; not a web server; remains deliberately separate |
-| `dev-competition-stats-client.mjs` | DEV browser Stats and club-summary adapter | Served by virtual `/__fa_dev__/stats-client.mjs`; imports standings preview data and stats provider |
-| `dev-competition-stats-data.mjs` | Fictional DEV Stats aggregation | Served by virtual `/__fa_dev__/stats-data.mjs`, used by Stats client and Stats DEV checks |
-| `dev-debug-config.mjs` | DEV-only control limits | Virtual `/__fa_dev__/dev-debug-config.mjs`, preview client and test contracts |
-| `dev-debug-settings.mjs` | Protected DEV module bootstrap | Virtual `/__fa_dev__/debug-settings.mjs`; imports the virtual standings client |
-| `dev-debug-widget.mjs` | Browser Debug Settings UI | Virtual `/__fa_dev__/debug-widget.mjs`, imported by standings browser client |
+| `dev-competition-stats-client.mjs` | DEV browser Stats and club-summary adapter | Served by virtual `/__fc_dev__/stats-client.mjs`; imports standings preview data and stats provider |
+| `dev-competition-stats-data.mjs` | Fictional DEV Stats aggregation | Served by virtual `/__fc_dev__/stats-data.mjs`, used by Stats client and Stats DEV checks |
+| `dev-debug-config.mjs` | DEV-only control limits | Virtual `/__fc_dev__/dev-debug-config.mjs`, preview client and test contracts |
+| `dev-debug-settings.mjs` | Protected DEV module bootstrap | Virtual `/__fc_dev__/debug-settings.mjs`; imports the virtual standings client |
+| `dev-debug-widget.mjs` | Browser Debug Settings UI | Virtual `/__fc_dev__/debug-widget.mjs`, imported by standings browser client |
 | `dev-fictional-provider.mjs` | Isolated fictional data-provider adapter | DEV provider tests; not a canonical or remote match-result source |
 | `dev-preview-artifact.mjs` | Protected Debug artifact staging and injected bootstrap | Server injection and publication-isolation tests; never part of public stage |
-| `dev-standings-preview-client.mjs` | Browser DEV season/day/standings adapter | Virtual `/__fa_dev__/standings-client.mjs`, imported by debug bootstrap and client tests |
-| `dev-standings-preview-data.mjs` | Deterministic fictional fixtures/standings | Virtual `/__fa_dev__/standings-data.mjs`, Stats adapters and DEV standings tests |
-| `dev-world-clock.mjs` | Fictional local session/world clock | Virtual `/__fa_dev__/dev-world-clock.mjs`, standings browser client and world-clock tests |
+| `dev-standings-preview-client.mjs` | Browser DEV season/day/standings adapter | Virtual `/__fc_dev__/standings-client.mjs`, imported by debug bootstrap and client tests |
+| `dev-standings-preview-data.mjs` | Deterministic fictional fixtures/standings | Virtual `/__fc_dev__/standings-data.mjs`, Stats adapters and DEV standings tests |
+| `dev-world-clock.mjs` | Fictional local session/world clock | Virtual `/__fc_dev__/dev-world-clock.mjs`, standings browser client and world-clock tests |
 
 The main dependency chain is `dev.mjs` → frontend `dev-app-preview.mjs` → `createPreviewServer` in `dev-standings-preview.mjs` → `proxyAdminApi` in `dev-admin-api-proxy.mjs` → fixed local Worker, plus a separate `npm --prefix backend run dev` child. The shared HTTPS nonproduction proxy remains an explicitly opted-in, separately secured alternative; it must never be selected by the canonical launcher.
 
@@ -53,7 +53,7 @@ node --test tests/dev-env-01-smoke.test.mjs tests/app-subdomain-preview.test.mjs
 node tools/generate-app-pages.mjs --check
 ```
 
-Optional after Playwright is installed and the canonical server is running: `node tests/dev-env-01-browser.mjs` (set `FA_BROWSER_ENGINE=webkit` for WebKit). The existing Site/Browser/Admin/exact-head workflow checks remain the authoritative CI evidence; do not infer browser PASS from HTTP tests alone.
+Optional after Playwright is installed and the canonical server is running: `node tests/dev-env-01-browser.mjs` (set `FC_BROWSER_ENGINE=webkit` for WebKit). The existing Site/Browser/Admin/exact-head workflow checks remain the authoritative CI evidence; do not infer browser PASS from HTTP tests alone.
 
 ## Troubleshooting and safety
 

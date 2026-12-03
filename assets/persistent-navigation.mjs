@@ -275,7 +275,7 @@ function stripCompetitionBootstrap(node,id,origin){
       const attr=script.attributes[0],key=attr.name==='data-view-skeleton-first-paint'?attr.name+':'+attr.value:attr.name;
       // DEV-only parser hint is injected after the season value. Strip it;
       // warm public state comes exclusively from the verified World clock.
-      if(key==='data-fa-competition-season-first-paint'&&script.attributes.length===1&&!localSeason&&['http://app.localhost:2000','http://localhost:2000'].includes(origin)&&script.textContent.startsWith('(function(){if(window.faDebugEnabled!==true||!document.documentElement.dataset.faDevSeasons)return;')){localSeason++;script.remove();continue;}
+      if(key==='data-fa-competition-season-first-paint'&&script.attributes.length===1&&!localSeason&&['http://app.localhost:2000','http://localhost:2000'].includes(origin)&&script.textContent.startsWith('(function(){if(window.fcDebugEnabled!==true||!document.documentElement.dataset.fcDevSeasons)return;')){localSeason++;script.remove();continue;}
       if(script.attributes.length!==1||seen.has(key)||!(markers.includes(key)||['data-view-skeleton-first-paint:history','data-view-skeleton-first-paint:stats','data-view-skeleton-first-paint:awards'].includes(key)))throw Error('Unexpected competition bootstrap');
       seen.add(key);
     }
@@ -316,8 +316,8 @@ function readPage(doc, html, url) {
   // scripts in the fetched document must not start resource loads.
   const template=doc.createElement('template');template.innerHTML=html;
   const spec=pilot[persistentFamily(url.pathname)],incoming=template.content;
-  if(!spec||!incoming.querySelector('.fa-career-shell')||
-     !incoming.querySelector('#shell-sidebar')||!incoming.querySelector('.fa-shell-topbar')||
+  if(!spec||!incoming.querySelector('.fc-career-shell')||
+     !incoming.querySelector('#shell-sidebar')||!incoming.querySelector('.fc-shell-topbar')||
      !incoming.querySelector('script'+(spec.classic?'':'[type="module"]')+'[src="'+spec.script+'"]')||
      !incoming.querySelector('link[rel="stylesheet"][href="'+spec.css+'"]'))
     throw Error('Incompatible page document');
@@ -434,91 +434,91 @@ export function installPersistentNavigation(){
 
 async function installBrowserPilot(win,doc){
   if(doc.readyState!=='complete')await new Promise(resolve=>win.addEventListener('load',resolve,{once:true}));
-  const main=doc.getElementById('main-content'),pane=main?.closest('.fa-shell-content-scroll');
-  const sidebar=doc.getElementById('shell-sidebar'),topbar=doc.querySelector('.fa-shell-topbar');
+  const main=doc.getElementById('main-content'),pane=main?.closest('.fc-shell-content-scroll');
+  const sidebar=doc.getElementById('shell-sidebar'),topbar=doc.querySelector('.fc-shell-topbar');
   let displayed=win.location.pathname;
   let navigationPhase='idle';
-  const debugActive=()=>win.faDebugEnabled===true||win.faWorldState?.get?.().source==='dev';
+  const debugActive=()=>win.fcDebugEnabled===true||win.faWorldState?.get?.().source==='dev';
   if(debugActive()||!Object.hasOwn(pilot,persistentFamily(displayed))||!main||!pane||!sidebar||!topbar||
      typeof win.faAppRenderView!=='function'||typeof win.faSidebarPaint!=='function'||
      !shellMarkers.every(marker=>doc.querySelector('script['+marker+']')))return false;
   const [dashboard,transfers]=await Promise.all([import('./dashboard-overview.mjs'),import('./transfers-page.mjs')]);
   async function prepareClubs(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
-    if(!win.faBindCompetitionMenu)await import('./competition-tabs.js');
-    if(!win.faMountClubsDirectory)await import('./clubs-directory.js');
-    if(typeof win.faMountClubsDirectory!=='function'||typeof win.faBindCompetitionMenu!=='function'||!win.faRoutesRegistry)
+    if(!win.fcBindCompetitionMenu)await import('./competition-tabs.js');
+    if(!win.fcMountClubsDirectory)await import('./clubs-directory.js');
+    if(typeof win.fcMountClubsDirectory!=='function'||typeof win.fcBindCompetitionMenu!=='function'||!win.faRoutesRegistry)
       throw Error('Unavailable club directory adapter');
   }
   let clubFirstPaint,clubCrests;
   async function prepareClubDetail(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
-    if(!win.faBindCompetitionMenu)await import('./competition-tabs.js');
-    if(!win.faClubFixtures)await import('./club-fixtures.js');
-    if(!win.faClubRecords)await import('./club-records.js');
-    if(!win.faMarketValue)await import('./market-value-format.js');
-    if(!win.faClubModel)await import('./club-model.js');
-    if(!win.faMountClubHistoryUi)await import('./competition-history.js');
+    if(!win.fcBindCompetitionMenu)await import('./competition-tabs.js');
+    if(!win.fcClubFixtures)await import('./club-fixtures.js');
+    if(!win.fcClubRecords)await import('./club-records.js');
+    if(!win.fcMarketValue)await import('./market-value-format.js');
+    if(!win.fcClubModel)await import('./club-model.js');
+    if(!win.fcMountClubHistoryUi)await import('./competition-history.js');
     clubFirstPaint=await import('./club-first-paint.mjs');
     clubCrests=await prepareCanonicalCrests();
     await import('./players-mobile.js');
-    if(!win.faMountClubDetail)await import('./club-page.js');
-    if(typeof win.faMountClubDetail!=='function'||typeof win.faMountClubHistoryUi!=='function'||
-       typeof clubFirstPaint.mountClubFirstPaint!=='function'||!win.faClubFixtures||!win.faClubRecords||!win.faClubModel||!win.faMarketValue||!win.faBindCompetitionMenu)
+    if(!win.fcMountClubDetail)await import('./club-page.js');
+    if(typeof win.fcMountClubDetail!=='function'||typeof win.fcMountClubHistoryUi!=='function'||
+       typeof clubFirstPaint.mountClubFirstPaint!=='function'||!win.fcClubFixtures||!win.fcClubRecords||!win.fcClubModel||!win.fcMarketValue||!win.fcBindCompetitionMenu)
       throw Error('Unavailable Club Detail adapter');
   }
-  function mountClubDetail(root){return win.faMountClubDetail(root,{mountFirstPaint:clubFirstPaint.mountClubFirstPaint,expectedCrests:clubCrests});}
+  function mountClubDetail(root){return win.fcMountClubDetail(root,{mountFirstPaint:clubFirstPaint.mountClubFirstPaint,expectedCrests:clubCrests});}
   let competitionDetail,competitionRewards;
   async function prepareCompetition(id){
     competitionDetail??=await import('./competition-detail-dependencies.mjs');
     return competitionDetail.prepareCompetitionDetail(id);
   }
   function mountCompetition(root,{preparedCompetition,initial=false}={}){
-    const handle=initial?win.faMountCompetitionPage?.():competitionDetail.mountPreparedCompetitionDetail(root,preparedCompetition);
+    const handle=initial?win.fcMountCompetitionPage?.():competitionDetail.mountPreparedCompetitionDetail(root,preparedCompetition);
     if(!handle)return null;
     return ()=>handle.dispose();
   }
   async function prepareCompetitions(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
-    if(!win.faInternationalCupsPaint)await import('./international-cups.js');
+    if(!win.fcInternationalCupsPaint)await import('./international-cups.js');
     competitionRewards=await import('./rewards-ui.mjs');
-    if(typeof competitionRewards.format!=='function'||typeof win.faInternationalCupsPaint!=='function')
+    if(typeof competitionRewards.format!=='function'||typeof win.fcInternationalCupsPaint!=='function')
       throw Error('Unavailable competitions directory adapter');
   }
   function mountCompetitions(root){
     if(!root||!competitionRewards)return null;
     // Both existing formatters operate on current document nodes, not captured
     // page elements, and own only document-lifetime localization observers.
-    win.faInternationalCupsPaint();
+    win.fcInternationalCupsPaint();
     competitionRewards.format();
     return ()=>{};
   }
   async function preparePlayers(){
-    if(!win.faPlayersNationality)await import('./players-nationality-tooltip.js');
-    if(!win.faMarketValue)await import('./market-value-format.js');
+    if(!win.fcPlayersNationality)await import('./players-nationality-tooltip.js');
+    if(!win.fcMarketValue)await import('./market-value-format.js');
     await import('./players-mobile.js');
-    if(!win.faMountPlayersDirectory)await import('./players-directory.js');
-    if(typeof win.faMountPlayersDirectory!=='function'||!win.faPlayersNationality||!win.faMarketValue)
+    if(!win.fcMountPlayersDirectory)await import('./players-directory.js');
+    if(typeof win.fcMountPlayersDirectory!=='function'||!win.fcPlayersNationality||!win.fcMarketValue)
       throw Error('Unavailable players directory adapter');
   }
   let playerTabs;
   async function preparePlayerDetail(){
-    if(!win.faPlayersNationality)await import('./players-nationality-tooltip.js');
-    if(!win.faMarketValue)await import('./market-value-format.js');
+    if(!win.fcPlayersNationality)await import('./players-nationality-tooltip.js');
+    if(!win.fcMarketValue)await import('./market-value-format.js');
     playerTabs=await import('./player-view-tabs.mjs');
-    if(!win.faMountPlayerDetail)await import('./player-detail.js');
-    if(typeof win.faMountPlayerDetail!=='function'||typeof playerTabs.mountPlayerViewTabs!=='function'||
-      typeof playerTabs.mountPlayerHistoryScroll!=='function'||!win.faPlayersNationality||!win.faMarketValue)
+    if(!win.fcMountPlayerDetail)await import('./player-detail.js');
+    if(typeof win.fcMountPlayerDetail!=='function'||typeof playerTabs.mountPlayerViewTabs!=='function'||
+      typeof playerTabs.mountPlayerHistoryScroll!=='function'||!win.fcPlayersNationality||!win.fcMarketValue)
       throw Error('Unavailable player detail adapter');
   }
   function mountPlayerDetail(root){
-    return win.faMountPlayerDetail(root,{mountTabs:playerTabs.mountPlayerViewTabs,mountHistoryScroll:playerTabs.mountPlayerHistoryScroll});
+    return win.fcMountPlayerDetail(root,{mountTabs:playerTabs.mountPlayerViewTabs,mountHistoryScroll:playerTabs.mountPlayerHistoryScroll});
   }
   let matches;
   async function prepareMatches(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
     matches=await import('./matches-directory.mjs');
-    if(typeof matches.mountMatches!=='function'||!win.faBindCompetitionMenu)throw Error('Unavailable matches adapter');
+    if(typeof matches.mountMatches!=='function'||!win.fcBindCompetitionMenu)throw Error('Unavailable matches adapter');
   }
   async function prepareCanonicalCrests(){
     const {publicClubIdentityCatalog}=await import('./match-public-context.mjs');
@@ -530,55 +530,55 @@ async function installBrowserPilot(win,doc){
       if(JSON.stringify(existingIds)!==JSON.stringify(ids)||(!Array.isArray(existing)&&ids.some(id=>existing[id]!==canonical[id])))
         throw Error('Incompatible crest catalogue');
     }else win.faClubCrests=Object.freeze(ids);
-    if(!win.faClubCrestRendererReady)await import('./club-crests.js');
-    if(!win.faClubCrestRendererReady)throw Error('Unavailable crest renderer');
+    if(!win.fcClubCrestRendererReady)await import('./club-crests.js');
+    if(!win.fcClubCrestRendererReady)throw Error('Unavailable crest renderer');
     return canonical;
   }
   async function prepareMatchDetail(){
     await prepareCanonicalCrests();
-    if(!win.faMountMatchDetail)await import('./match-detail.js');
-    if(!win.faClubCrestRendererReady||typeof win.faMountMatchDetail!=='function')throw Error('Unavailable match detail adapter');
+    if(!win.fcMountMatchDetail)await import('./match-detail.js');
+    if(!win.fcClubCrestRendererReady||typeof win.fcMountMatchDetail!=='function')throw Error('Unavailable match detail adapter');
   }
   async function prepareProfile(){
-    if(!win.faMountPublicProfile)await import('./public-user-profile.js');
-    if(typeof win.faMountPublicProfile!=='function')throw Error('Unavailable public Profile adapter');
+    if(!win.fcMountPublicProfile)await import('./public-user-profile.js');
+    if(typeof win.fcMountPublicProfile!=='function')throw Error('Unavailable public Profile adapter');
   }
   async function prepareHistory(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
-    if(!win.faBindCompetitionMenu)await import('./competition-tabs.js');
-    if(!win.faMountWorldHistory)await import('./world-history.js');
-    if(typeof win.faMountWorldHistory!=='function'||!win.faBindCompetitionMenu)throw Error('Unavailable history adapter');
+    if(!win.fcBindCompetitionMenu)await import('./competition-tabs.js');
+    if(!win.fcMountWorldHistory)await import('./world-history.js');
+    if(typeof win.fcMountWorldHistory!=='function'||!win.fcBindCompetitionMenu)throw Error('Unavailable history adapter');
   }
   async function prepareCalendar(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
     if(!win.faWorldCalendarModel)await import('./world-calendar-model.js');
     if(!win.faWorldClockAdapter)await import('./world-clock-adapter.js');
-    if(!win.faMountWorldCalendar)await import('./world-calendar.js');
-    if(!win.faMountCalendarUi)await import('./calendar-simplified.js');
-    if(typeof win.faMountWorldCalendar!=='function'||typeof win.faMountCalendarUi!=='function')
+    if(!win.fcMountWorldCalendar)await import('./world-calendar.js');
+    if(!win.fcMountCalendarUi)await import('./calendar-simplified.js');
+    if(typeof win.fcMountWorldCalendar!=='function'||typeof win.fcMountCalendarUi!=='function')
       throw Error('Unavailable calendar adapter');
   }
   function mountCalendar(root){
     if(!root)return null;
     navigationPhase='commit:calendar-core';
-    const disposeCore=win.faMountWorldCalendar(root);
+    const disposeCore=win.fcMountWorldCalendar(root);
     if(typeof disposeCore!=='function')return null;
     try{
       navigationPhase='commit:calendar-ui';
-      const disposeUi=win.faMountCalendarUi(root);
+      const disposeUi=win.fcMountCalendarUi(root);
       if(typeof disposeUi!=='function')throw Error('Calendar UI mount failed');
       return ()=>{try{disposeUi()}finally{disposeCore()}};
     }catch(error){disposeCore();throw error}
   }
   const mountSettings=root=>root?.querySelector('#site-language')&&root.querySelector('[data-theme-choice]')?()=>{}:null;
   const mounts=new Map([['/dashboard',dashboard.mountDashboard],['/transfers',transfers.mountTransfers],
-    ['/clubs',root=>win.faMountClubsDirectory(root)],[clubFamily,mountClubDetail],['/competitions',mountCompetitions],[competitionFamily,mountCompetition],
-    ['/players',(root,options)=>win.faMountPlayersDirectory(root,options)],[playerFamily,mountPlayerDetail],['/matches',root=>matches.mountMatches(root)],
-    [matchFamily,(root,options)=>win.faMountMatchDetail(root,options)],[profileFamily,root=>win.faMountPublicProfile(root)],['/history',root=>win.faMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
+    ['/clubs',root=>win.fcMountClubsDirectory(root)],[clubFamily,mountClubDetail],['/competitions',mountCompetitions],[competitionFamily,mountCompetition],
+    ['/players',(root,options)=>win.fcMountPlayersDirectory(root,options)],[playerFamily,mountPlayerDetail],['/matches',root=>matches.mountMatches(root)],
+    [matchFamily,(root,options)=>win.fcMountMatchDetail(root,options)],[profileFamily,root=>win.fcMountPublicProfile(root)],['/history',root=>win.fcMountWorldHistory(root)],['/settings',mountSettings],['/calendar',mountCalendar]]);
   if(displayed==='/clubs')await prepareClubs();
   if(persistentFamily(displayed)===clubFamily)await prepareClubDetail();
   if(displayed==='/competitions')await prepareCompetitions();
-  if(persistentFamily(displayed)===competitionFamily){if(!win.faMountCompetitionPage||!win.faCompetitionRoute)return false;}
+  if(persistentFamily(displayed)===competitionFamily){if(!win.fcMountCompetitionPage||!win.faCompetitionRoute)return false;}
   if(displayed==='/players')await preparePlayers();
   if(persistentFamily(displayed)===playerFamily)await preparePlayerDetail();
   if(displayed==='/matches')await prepareMatches();
@@ -660,7 +660,7 @@ async function installBrowserPilot(win,doc){
   function commit({url,mode,prepared}){
     navigationPhase='commit:validate';
     if(!compatibleLocale(url)||!main.isConnected||doc.getElementById('shell-sidebar')!==sidebar||
-       doc.querySelector('.fa-shell-topbar')!==topbar||
+       doc.querySelector('.fc-shell-topbar')!==topbar||
        (mode==='pop'&&win.location.href!==url.href))throw Error('Stale shell or history');
     const retained=new Map([...main.children].filter(node=>sharedHidden.has(node.id)).map(node=>[node.id,node]));
     const children=prepared.content.map(({id,node})=>{
@@ -703,13 +703,13 @@ async function installBrowserPilot(win,doc){
     const family=persistentFamily(displayed);
     const selected=family===clubFamily||family===profileFamily?null:doc.querySelector(({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions',[competitionFamily]:'#app-nav-divisions','/players':'[data-nav01-players]',[playerFamily]:'[data-nav01-players]','/matches':'[data-nav01-matches]',[matchFamily]:'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[family]);
     if(!selected&&family!==clubFamily&&family!==profileFamily)throw Error('Missing active navigation link');
-    for(const link of sidebar.querySelectorAll('.fa-shell-link')){
+    for(const link of sidebar.querySelectorAll('.fc-shell-link')){
       const active=link===selected;link.classList.toggle('is-active',active);
       if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
     }
     if(displayed==='/calendar')selected.setAttribute('aria-current','page');
     // Existing role paint is signature-gated: unchanged club/logo DOM stays intact.
-    win.dispatchEvent(new Event('fa:navigation-change'));
+    win.dispatchEvent(new Event('fc:navigation-change'));
     navigationPhase='commit:mount';
     dispose=mounts.get(persistentFamily(displayed))(main.querySelector(prepared.spec.selector),{initialScript:prepared.initialScript,preparedCompetition:prepared.preparedCompetition,historyReturn:mode==='pop'});
     if(typeof dispose!=='function')throw Error('Page mount failed');
@@ -739,7 +739,7 @@ async function installBrowserPilot(win,doc){
     const link=event.target?.closest?.('a[href]');
     if(!link||link.hasAttribute('download')||(link.target&&link.target!=='_self'))return;
     if(persistentFamily(displayed)===clubFamily&&!link.closest('.club-tabs')&&compatibleLocale(new URL(link.href))&&
-       main.querySelector('#club-page')?.faFollowClubOverview?.(link.href)){
+       main.querySelector('#club-page')?.fcFollowClubOverview?.(link.href)){
       coordinator.cancel();event.preventDefault();pane.scrollTop=0;rememberScroll();return;
     }
     if(persistentFamily(displayed)===competitionFamily&&win.faCompetitionRoute?.followHistoryLink?.(link.href)){

@@ -204,7 +204,7 @@ test('Players receives the shared protected Debug Settings widget without publis
  const local=read('tools/dev-standings-preview.mjs');
  const client=read('tools/dev-standings-preview-client.mjs');
  const artifact=read('tools/dev-preview-artifact.mjs');
- assert.doesNotMatch(html,/src="\/__fa_dev__\/debug-settings\.mjs"/,'public page must not directly load private Debug');
+ assert.doesNotMatch(html,/src="\/__f[ac]_dev__\/debug-settings\.mjs"/,'public page must not directly load private Debug');
  assert.match(local,/\['dashboard\/index\.html','settings\/index\.html','clubs\/index\.html','players\/index\.html'\]/);
  assert.match(client,/const sharedPath=.*players/);
  assert.match(client,/createDebugWidget\(\{page:validPath\?"standings":clubPath\?"clubs":/);
@@ -258,7 +258,7 @@ test('#763 public Overview renders Flag Player Positions Age Height Foot Market 
  assert.match(js,/const cols=\(\)=>state\.view==='attributes'\?3\+groups\[state\.group\]\.length:state\.view==='contracts'\?8:9/);
  assert.match(js,/addHeader\(t\.columns\[2\],'positions'\);\s*addHeader\(t\.columns\[1\],'age'\);addHeader\(t\.columns\[3\],'height'\);addHeader\(t\.columns\[4\],'foot'\)/);
  assert.match(js,/if\(state\.view==='overview'\)\{\s*cell\(tr,positionsShown\.join\(', '\)\|\|'—'\)/);
- assert.match(js,/cell\(tr,globalThis\.faMarketValue\?\.formatCompactCc\(player\.market_value_cc,language\(\)\)\|\|'—'\)\.classList\.add\('app-market-value-col'\);\s*clubCell\(tr,player\);agentCell\(tr,player\);\s*\}else if\(state\.view==='contracts'\)\{/);
+ assert.match(js,/cell\(tr,globalThis\.fcMarketValue\?\.formatCompactCc\(player\.market_value_cc,language\(\)\)\|\|'—'\)\.classList\.add\('app-market-value-col'\);\s*clubCell\(tr,player\);agentCell\(tr,player\);\s*\}else if\(state\.view==='contracts'\)\{/);
  assert.match(css,/\.app-players-table\[data-players-public\]:not\(\[data-players-table-mode="attributes"\]\) col\.app-players-view-third-column\{width:var\(--app-players-positions-width\)\}/);
  assert.match(css,/\.app-players-table\[data-players-table-mode="attributes"\] col\.app-players-view-third-column\{width:var\(--app-players-positions-width\)\}/);
  assert.match(html,/while\(row\.cells\.length>2\)row\.deleteCell\(2\)/);
@@ -469,7 +469,7 @@ test('Players native top-layer drawer and portaled dropdowns preserve outside cl
  assert.match(html,/<button type="submit" class="app-players-apply" data-players-apply>/);
  assert.match(css,/\.app-players-filter-dialog:popover-open\{display:flex;flex-direction:column;animation:players-filter-slide-in/);
  assert.match(css,/\.app-players-filter-dialog::backdrop\{background:transparent;pointer-events:none\}/);
- assert.match(css,/\.fa-shell-content-scroll\{[^}]*overflow-y:auto;scrollbar-gutter:stable/);
+ assert.match(css,/\.fc-shell-content-scroll\{[^}]*overflow-y:auto;scrollbar-gutter:stable/);
  assert.match(code,/filterDialog\.showPopover\(\)/);
  assert.match(code,/if\(drawerOpen\(\)\)filterDialog\.hidePopover\(\)/);
  assert.doesNotMatch(code,/filterDialog\.showModal\(\)/);
@@ -479,7 +479,7 @@ test('Players native top-layer drawer and portaled dropdowns preserve outside cl
  assert.match(code,/document\.addEventListener\('pointerdown',event=>\{/);
  assert.match(code,/!filterDialog\.contains\(event\.target\)&&!filterTrigger\?\.contains\(event\.target\)/);
  assert.match(code,/closeFilterDialog\(false\)/);
- assert.match(code,/document\.querySelector\('\.fa-shell-topbar'\)/);
+ assert.match(code,/document\.querySelector\('\.fc-shell-topbar'\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
 test('Players nationality and positions use searchable multi-select with secondary scopes and keyboard activation',()=>{
@@ -1072,7 +1072,7 @@ test('UI-VIEWS-01: only view/subview controls change; History content and mobile
  const index=css.lastIndexOf(marker);
  assert.ok(index>0,'isolated UI view controls block must be present');
  const viewCss=css.slice(index);
- assert.match(viewCss,/body\.app-body\{--fa-tab-width-regular:100px\}/,'all shared desktop view buttons use the narrower token');
+ assert.match(viewCss,/body\.app-body\{--fc-tab-width-regular:100px\}/,'all shared desktop view buttons use the narrower token');
  assert.match(viewCss,/body\.app-body \.app-players-tabs:not\(\.club-roster-tabs\) \.app-competition-tab\{[^}]*width:116px;min-width:116px;max-width:116px/,'Players main views shrink without modifying Roster mobile widths');
  assert.match(viewCss,/@media\(min-width:621px\)\{[\s\S]*?body\.app-body \.app-players-groups\{max-width:424px\}/,'desktop attribute subviews are more compact');
  assert.match(viewCss,/body\.app-body \.club-roster \.club-roster-tabs \.app-competition-tab\{[^}]*width:84px;min-width:84px;max-width:84px/,'desktop Roster subviews shrink');
@@ -1086,7 +1086,7 @@ test('UI-VIEWS-01: only view/subview controls change; History content and mobile
  assert.match(css,/--app-competition-tab-mobile-width:max\(92px,calc\(\(100% - 8px\)\/2\.5\)\)/,'retain the existing mobile 2.5-tab main view width');
  assert.match(club,/\.club-roster \.club-roster-tabs \.app-competition-tab\{flex:0 0 calc\(40% - 3\.2px\)/,'retain the 2.5-tab mobile Roster width');
  assert.match(css,/\.app-players-groups\[data-can-scroll-right="true"\]\{--app-tabs-fade-right:16px\}/,'keep mobile fade states');
- assert.match(detail,/\.app-player-detail-tabs \.app-competition-tab\{flex:0 0 var\(--fa-tab-width-regular\)/,'player detail views inherit shared width token');
+ assert.match(detail,/\.app-player-detail-tabs \.app-competition-tab\{flex:0 0 var\(--fc-tab-width-regular\)/,'player detail views inherit shared width token');
 });
 
 
@@ -1187,7 +1187,7 @@ test('#763 public overview width tracks preserve the first three columns and res
  const head=html.slice(html.indexOf('<table class="app-players-table"'),html.indexOf('</thead>',html.indexOf('<table class="app-players-table"')));
  const headers=[...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(m=>m[0].match(/data-players-sort="([^"]+)"/)?.[1]||'club');
  assert.deepEqual(headers,['nationality','name','positions','age','height','foot','market_value_cc','club','agent']);
- assert.match(js,/addHeader\(globalThis\.faMarketValue\?\.label\(language\(\)\)\|\|'Market value','market_value_cc'\);[\s\S]*?club\.className='app-players-club-col'/);
+ assert.match(js,/addHeader\(globalThis\.fcMarketValue\?\.label\(language\(\)\)\|\|'Market value','market_value_cc'\);[\s\S]*?club\.className='app-players-club-col'/);
  const block=css.slice(css.indexOf('/* #763: Public Overview'));
  const tracks=[...block.matchAll(/--app-players-age-width:(\d+)px;--app-players-height-width:(\d+)px;--app-players-foot-width:(\d+)px;--app-players-market-width:(\d+)px;--app-players-club-min:(\d+)px/g)].map(m=>m.slice(1).map(Number));
  assert.deepEqual(tracks,[[78,96,90,196,210],[62,76,74,172,176],[60,72,70,172,156]]);

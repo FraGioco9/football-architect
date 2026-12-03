@@ -15,9 +15,9 @@ function mount(){
  const el=q=>root.querySelector(q),filters=Object.fromEntries([...root.querySelectorAll('[data-matches-filter]')].map(n=>[n.dataset.matchesFilter,n]));
  const body=el('[data-matches-rows]'),message=el('[data-matches-message]'),refresh=el('[data-matches-refresh]'),prev=el('[data-matches-prev]'),next=el('[data-matches-next]'),page=el('[data-matches-page]'),scroll=el('[data-matches-scroll]');
  const seasonPrev=el('[data-matches-season-prev]'),seasonNext=el('[data-matches-season-next]');
- const permissionCache=window.faAdminPermissionsCache?.create(window);
+ const permissionCache=window.fcAdminPermissionsCache?.create(window);
  const skeleton=[...body.children].map(n=>n.cloneNode(true));
- const mountDropdown=window.faAdminDropdowns?.(window,'admin-matches');
+ const mountDropdown=window.fcAdminDropdowns?.(window,'admin-matches');
  // Replace the static disabled controls synchronously, with identical geometry.
  const dropdowns=mountDropdown?['competition','status'].map((key,index)=>{
   const select=filters[key],placeholder=select.nextElementSibling;
@@ -33,13 +33,13 @@ function mount(){
  let epoch=0,controller=null,busy=false,allowed=false,snapshot=null,cursors=[null],position=0,messageKey='checking',range=null;
  // Only a per-tab timestamp is persisted; never cache private match payloads,
  // credentials, grants or HTTP responses. The next actual read is authorized.
- const requestStamp='fa:admin:matches:last-request:v1',refreshCooldown=2000,reloadQuiet=900;
+ const requestStamp='fc:admin:matches:last-request:v1',legacyRequestStamp='fa:admin:matches:last-request:v1',refreshCooldown=2000,reloadQuiet=900;
  let initialTimer=null,manualTimer=null,manualUntil=0;
- const recordRequest=()=>{try{sessionStorage.setItem(requestStamp,String(Date.now()))}catch{/* storage unavailable */}};
+ const recordRequest=()=>{try{sessionStorage.setItem(requestStamp,String(Date.now()));sessionStorage.removeItem(legacyRequestStamp)}catch{/* storage unavailable */}};
  function initialDelay(){
   let reload=false;try{reload=performance.getEntriesByType('navigation')[0]?.type==='reload'}catch{}
   if(!reload)return 0;
-  let elapsed=Infinity;try{const last=Number(sessionStorage.getItem(requestStamp));if(Number.isFinite(last)&&last>0)elapsed=Math.max(0,Date.now()-last)}catch{}
+  let elapsed=Infinity;try{const canonical=sessionStorage.getItem(requestStamp);const last=Number(canonical??sessionStorage.getItem(legacyRequestStamp));if(Number.isFinite(last)&&last>0)elapsed=Math.max(0,Date.now()-last)}catch{}
   return Math.max(reloadQuiet,Math.min(refreshCooldown,refreshCooldown-elapsed));
  }
  const node=(tag,text,className)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n};
@@ -69,7 +69,7 @@ function mount(){
   if(selected.status!=='all')u.searchParams.set('status',selected.status);
   if(u.href!==location.href)history.pushState(history.state,'',u.pathname+u.search+u.hash);
  }
- function access(state){host.hidden=state==='denied';host.dataset.adminAccess=state;if(state==='granted'||state==='denied'){window.faAdminAccess=state==='granted';window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}))}}
+ function access(state){host.hidden=state==='denied';host.dataset.adminAccess=state;if(state==='granted'||state==='denied'){window.fcAdminAccess=state==='granted';window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:allowed}))}}
  function paintControls(){
   root.setAttribute('aria-busy',String(busy));
   for(const n of Object.values(filters))n.disabled=busy||!allowed||!range;

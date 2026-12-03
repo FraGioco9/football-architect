@@ -29,15 +29,15 @@ function setup(path='/competitions/it-1/',devSeason=null,registry=routeRegistry,
  Object.defineProperty(tablist,'scrollLeft',{get:()=>scroll,set:value=>scroll=Math.max(0,Math.min(380,value))});
  tablist.querySelectorAll=()=>tabs;tablist.getBoundingClientRect=()=>({left:0,right:240});
  tabs.forEach((tab,i)=>tab.getBoundingClientRect=()=>({left:i*104-scroll,right:i*104+100-scroll}));
- const document={addEventListener(){},documentElement:{dataset:devSeason!==null?{faDevSeasons:'1,2,3,4',faDevCurrentSeason:String(devSeason)}:{}},getElementById:id=>fields.get(id),querySelector:()=>tablist,
+ const document={addEventListener(){},documentElement:{dataset:devSeason!==null?{fcDevSeasons:'1,2,3,4',fcDevCurrentSeason:String(devSeason)}:{}},getElementById:id=>fields.get(id),querySelector:()=>tablist,
  createElement(){const node=item();node.remove=()=>{menu.options=menu.options.filter(item=>item!==node)};return node}};
  const definition=definitions.find(d=>path.includes('/'+d.slug+'/')||path.includes('/'+d.slug+'?'));
- const window={faDebugEnabled:devSeason!==null,faCompetitionInitialSeason:initialPublicSeason,faCompetitionPrebootTabs:prebootSnapshot?{snapshot:()=>prebootSnapshot,dispose(){this.disposed=true}}:undefined,faRoutesRegistry:registry,faCompetitionRules:rules,faCompetitionContext:definition?{definition}:null,faCompetitionContextApi:{selectSeason:season=>contextSeasons.push(Number(season))},faCompetitionModel:competitionModel,get location(){return stack[cursor]},history:{
+ const window={fcDebugEnabled:devSeason!==null,fcCompetitionInitialSeason:initialPublicSeason,faCompetitionPrebootTabs:prebootSnapshot?{snapshot:()=>prebootSnapshot,dispose(){this.disposed=true}}:undefined,faRoutesRegistry:registry,faCompetitionRules:rules,faCompetitionContext:definition?{definition}:null,faCompetitionContextApi:{selectSeason:season=>contextSeasons.push(Number(season))},faCompetitionModel:competitionModel,get location(){return stack[cursor]},history:{
   replaceState(a,b,url){stack[cursor]=new URL(url,stack[cursor])},
   pushState(a,b,url){stack.splice(cursor+1);stack.push(new URL(url,stack[cursor]));cursor++}},
   dispatchEvent(){},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn){removed.push(k);delete events[k]}}};
  if(lifecycle){window.requestAnimationFrame=fn=>frames.push(fn);window.faWorldState={subscribe(fn){subscriptions.add(fn);return ()=>subscriptions.delete(fn)}};}
- runInNewContext(source,{document,window,URL,AbortController,ResizeObserver:lifecycle?class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}:undefined,sessionStorage:{getItem(key){scrollKeys.push(key);return key.startsWith('football-architect:competition-tabs-scroll:')&&restoredScroll!==null?String(restoredScroll):null},setItem(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
+ runInNewContext(source,{document,window,URL,AbortController,ResizeObserver:lifecycle?class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}:undefined,sessionStorage:{getItem(key){scrollKeys.push(key);return key.startsWith('football-conductor:competition-tabs-scroll:')&&restoredScroll!==null?String(restoredScroll):null},setItem(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  return {window,document,tabs,fields,tablist,events,contextSeasons,scrollKeys,frames,subscriptions,removed,observers,back(){cursor--;events.popstate()},forward(){cursor++;events.popstate()},count:()=>stack.length};
 }
 test('COMPETITIONS #516: a parser-time selection hands fixture context to the full router without extra navigation',()=>{
@@ -330,7 +330,7 @@ test('DEV future seasons clamp to progress while unresolved public URLs keep the
 
 test('Debug OFF defers clamping until public world is actually verified',()=>{
  const s=setup('/competitions/it-1/fixtures?season=2&matchday=9');
- s.window.faDebugEnabled=false;
+ s.window.fcDebugEnabled=false;
  s.window.faWorldState={get:()=>({source:'authoritative',world:null})};
  s.events['fa:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'2',
@@ -444,7 +444,7 @@ test('A03-04E: legacy tab-scroll storage keys remain distinct from canonical pat
   ['/competitions/it-1/','/competitions/it-1/'],
   ['/competitions/it-1/index.html','/competitions/it-1/index.html'],
   ['/competitions/int-1/fixtures','/competitions/int-1']
- ])assert.equal(setup(path).scrollKeys[0],'football-architect:competition-tabs-scroll:'+key,path);
+ ])assert.equal(setup(path).scrollKeys[0],'football-conductor:competition-tabs-scroll:'+key,path);
 });
 
 test('validated public world updates season choices without changing an explicit historical view',()=>{
@@ -516,8 +516,8 @@ test('PAGE-LOAD-03B: neutral skeleton reserves 16 ranked slots until season data
 
 test('NAV-PERSIST-01 Competition tabs dispose stale routes, subscriptions and scheduled restoration',()=>{
  const s=setup('/competitions/it-1/standings?season=1',null,routeRegistry,null,null,null,true);
- const api=s.window.faCompetitionRoute,dispose=s.window.faMountCompetitionTabs(s.document);
- assert.equal(typeof dispose,'function');assert.equal(s.window.faMountCompetitionTabs(s.document),dispose);
+ const api=s.window.faCompetitionRoute,dispose=s.window.fcMountCompetitionTabs(s.document);
+ assert.equal(typeof dispose,'function');assert.equal(s.window.fcMountCompetitionTabs(s.document),dispose);
  assert.equal(s.subscriptions.size,1);const staleWorld=[...s.subscriptions][0],stalePop=s.events.popstate;
  const staleClick=s.tabs[2].events.click;let observed=0;api.subscribe(()=>observed++);
  s.window.history.pushState(null,'','/clubs');const target=s.window.location.href;
@@ -527,7 +527,7 @@ test('NAV-PERSIST-01 Competition tabs dispose stale routes, subscriptions and sc
  assert.equal(s.events.popstate,undefined);assert.equal(s.events.resize,undefined);assert.equal(s.tabs[2].events.click,undefined);assert.equal(s.observers[0].disconnected,true);
  for(const frame of s.frames.splice(0))frame();assert.equal(s.document.documentElement.dataset.faTabsRestored,undefined);
  s.window.history.pushState(null,'','/competitions/it-2/fixtures?season=1&matchday=12');
- const fresh=s.window.faMountCompetitionTabs(s.document),freshApi=s.window.faCompetitionRoute;
+ const fresh=s.window.fcMountCompetitionTabs(s.document),freshApi=s.window.faCompetitionRoute;
  assert.notEqual(fresh,dispose);assert.notEqual(freshApi,api);assert.equal(freshApi.get().matchday,12);
  const current=s.window.location.href;api.set({view:'history'});assert.equal(api.setPublicSeasonLimit(2),false);stalePop();staleClick();staleWorld({source:'authoritative',worldStatus:'ready',world:{seasonNumber:2}});
  assert.equal(s.window.location.href,current);assert.equal(observed,0);assert.equal(s.subscriptions.size,1);

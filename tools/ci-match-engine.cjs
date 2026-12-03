@@ -32,11 +32,13 @@ function staticRoutes(before, after, exists) {
   };
   const [prefix, old, suffix] = split(before), [other, rows, tail] = split(after);
   if (!old || !rows || prefix !== other || suffix !== tail) return false;
+  const families = new Set(rows.flatMap(line => line.match(/__f[ac]_match_engine__/g) || []));
+  if (families.size > 1) return false;
   let cursor = 0;
   const urls = new Set(old.map(line => line.split("'")[1]));
   for (const line of rows) {
     if (line === old[cursor]) { cursor++; continue; }
-    const match = /^  '(\/__fa_match_engine__\/([a-z0-9-]+)\.mjs)': 'match-engine\/src\/\2\.mjs',$/.exec(line);
+    const match = /^  '(\/__f[ac]_match_engine__\/([a-z0-9-]+)\.mjs)': 'match-engine\/src\/\2\.mjs',$/.exec(line);
     if (!match || !sourceNames.has(match[2]) || urls.has(match[1]) || !exists('match-engine/src/' + match[2] + '.mjs')) return false;
     urls.add(match[1]);
   }
@@ -82,10 +84,10 @@ function isolatedConsumers(ref) {
   if (/^\s*(?:import\s|export\s.*\sfrom\s)|\b(?:import|require)\s*\(/m.test(read(ref, 'match-engine/src/sidebar-shell.mjs'))) return false;
   // Backend code, fixtures and toolchain must have no link to the LAB, even
   // via a non-module asset or command rather than a JavaScript import.
-  const backend = spawnSync('git', ['grep', '-IlE', 'match-engine/|__fa_match_engine__', ref, '--',
+  const backend = spawnSync('git', ['grep', '-IlE', 'match-engine/|__f[ac]_match_engine__', ref, '--',
     'backend', ':(exclude)**/*.md'], { encoding: 'utf8' });
   if (backend.status !== 1) return false;
-  const scripts = spawnSync('git', ['grep', '-IlE', 'match-engine/|__fa_match_engine__', ref, '--',
+  const scripts = spawnSync('git', ['grep', '-IlE', 'match-engine/|__f[ac]_match_engine__', ref, '--',
     'assets', 'tools', '*.ps1', '*.sh', ':(exclude)match-engine/**', ':(exclude)**/*.md'], { encoding: 'utf8' });
   if (scripts.status !== 0 && scripts.status !== 1) return false;
   const audited = new Set([preview, 'tools/ci-full-evidence.cjs', 'tools/ci-match-engine.cjs', 'tools/ci-opt-01-impact.mjs', 'tools/test-suite-508-inventory.mjs']);

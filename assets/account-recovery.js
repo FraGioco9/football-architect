@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const copy={
  en:['Recover your password','Email','Send recovery email','New password','Reset password','Back to sign in','If an eligible account exists, recovery instructions will be sent.','The password has been changed. Sign in again.','This link is invalid or expired. Request a new one.','Password recovery is currently unavailable. Please try again later.','Please try again later.','Working…'],
  it:['Recupera la password','Email','Invia email di recupero','Nuova password','Reimposta password','Torna al login','Se esiste un account idoneo, riceverai le istruzioni di recupero.','Password modificata. Accedi nuovamente.','Link non valido o scaduto. Richiedine uno nuovo.','Il recupero della password non è al momento disponibile. Riprova più tardi.','Riprova più tardi.','Operazione in corso…'],
@@ -24,7 +24,7 @@ const post=async(path,payload)=>{const res=await fetch(path,{method:'POST',crede
 function showError(res){ui.feedback(message,res.status===400?t[8]:res.status===429?t[10]:t[9]);}
 ask.addEventListener('submit',async event=>{event.preventDefault();ui.nextStep(null);const button=document.getElementById('request-button');button.disabled=true;ui.feedback(message,t[11],'pending');try{
  const res=await post('/api/player/password-reset/request',{email:String(new FormData(ask).get('email')||'')});
- ui.feedback(message,res.ok?t[6]:(res.status===429?t[10]:t[9]),res.ok?'success':'error');if(res.ok){ui.nextStep('recovery');window.faLocalDevInbox?.show(message);}
+ ui.feedback(message,res.ok?t[6]:(res.status===429?t[10]:t[9]),res.ok?'success':'error');if(res.ok){ui.nextStep('recovery');window.fcLocalDevInbox?.show(message);}
 }catch{ui.feedback(message,t[9]);}finally{button.disabled=false;button.textContent=t[2];}});
 finish.addEventListener('submit',async event=>{event.preventDefault();ui.nextStep(null);const button=document.getElementById('complete-button');button.disabled=true;ui.feedback(message,t[11],'pending');try{
  const res=await post('/api/player/password-reset/complete',{token,newPassword:String(new FormData(finish).get('newPassword')||'')});

@@ -1,19 +1,19 @@
 # AI-AUTONOMY-01 — controlled Codex pilot (PLANNED / DISABLED)
 
-**Coordination:** [#524](https://github.com/FraGioco9/football-architect/issues/524) · **candidate pilot:** [#504](https://github.com/FraGioco9/football-architect/issues/503) · **policy:** [`.github/ai-autonomy/pilot-policy.yml`](../../.github/ai-autonomy/pilot-policy.yml).
+**Coordination:** [#524](https://github.com/FraGioco9/football-conductor/issues/524) · **candidate pilot:** [#504](https://github.com/FraGioco9/football-conductor/issues/504) · **policy:** [`.github/ai-autonomy/pilot-policy.yml`](../../.github/ai-autonomy/pilot-policy.yml).
 
 ## Current status and scope
 
 This is a **preparation runbook**, not a deployed automation. No GitHub Actions workflow, cron, webhook, Codex API request, automation, GitHub label rule or other agent dispatcher has been enabled. The policy has `automation.enabled: false` and `max_concurrent_tasks: 0`; **nothing consumes that file automatically**.
 
-Preparation work is authorized under #524. **Starting Codex Cloud on #504 requires a new owner instruction**, as does any paid API/GitHub Actions implementation. A ChatGPT Plus subscription and API billing are not interchangeable.
+Preparation work was recorded under #524. Both #524 and the former example #504 are closed; #504 is retained below solely as historical pilot design context, not an available execution task. **Any future pilot requires a newly authorized, open issue and owner instruction**, as does any paid API/GitHub Actions implementation. A ChatGPT Plus subscription and API billing are not interchangeable.
 
-## Phase 1 — Manual Codex Cloud evaluation (future, with owner authorization)
+## Phase 1 — Historical manual Codex Cloud evaluation plan (not executable; future trial requires new scope)
 
 1. Review #504's acceptance criteria and the latest `main`. Check open PRs touching club pages, competition Fixtures, shared sporting calendar, canonical routing or World/Debug APIs. If conflicts exist, pause and coordinate instead of duplicating work.
-2. The owner confirms the already published Codex Cloud environment is connected to `FraGioco9/football-architect` and checks access/available usage. Node.js 22 and read-only repository checks passed in the environment report; full-stack startup is not yet verified. Never paste tokens into issues, prompts or PRs.
+2. Before any future authorized trial, the owner verifies that the existing Codex Cloud environment points to the canonical `FraGioco9/football-conductor` repository (immutable ID `1405554413`), and checks access/available usage. The actual environment binding has not been reverified after the rename (#895). Node.js 22 and read-only repository checks passed in the earlier environment report; full-stack startup is not yet verified. Never paste tokens into issues, prompts or PRs.
 3. Once explicitly authorized, the owner manually starts **one** Codex Cloud task for #504 with the scoped instructions below. Do not simultaneously start an unattended runner.
-4. The agent inspects [`AGENTS.md`](../../AGENTS.md), relevant source/contracts and #504, then works from current `main` on a task branch. Note: `AGENTS.md` is not available on `main` until the preparation PR #525 is separately approved and merged; do not claim the agent has read it before then. It must follow existing first-paint, i18n, responsive, canonical season/day, no-future-score-leakage and test contracts.
+4. The agent inspects [`AGENTS.md`](../../AGENTS.md), relevant source/contracts and #504, then works from current `main` on a task branch. `AGENTS.md` is now present on main; read the actual current file before any authorized work. It must follow existing first-paint, i18n, responsive, canonical season/day, no-future-score-leakage and test contracts.
 5. Use grouped commits and one Draft/HOLD PR in English. No merge, deploy, remote DB write or preview publish. Update #504 only for verified progress with exact commit/PR links; mark manual Safari/visual QA UNKNOWN until performed.
 6. Stop after the approved scope and report tests, unresolved choices, CI head, approximate duration, observed quota/credits if surfaced, retries and the owner's supervision required. If usage details are unavailable, record **UNKNOWN**, not an estimate presented as measurement.
 

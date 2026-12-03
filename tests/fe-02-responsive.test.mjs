@@ -6,7 +6,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const app=read("assets/app.css"),nav=read("assets/sidebar-evolution.js");
 test("FE-02 retains FE-01 tokens, seven Calendar columns and data boundaries",()=>{
  const theme=read("assets/landing.css");
- assert.ok(theme.includes("--fa-control-height-regular:44px"));
+ assert.ok(theme.includes("--fc-control-height-regular:44px"));
  assert.ok(app.includes(".calendar-week-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))"));
  assert.ok(app.includes(".app-fixture-stadium{min-width:0;width:320px;max-width:none;white-space:nowrap}"));
  assert.ok(app.includes("@media(min-width:621px) and (max-width:800px)"));
@@ -20,7 +20,7 @@ test("FE-02 retains FE-01 tokens, seven Calendar columns and data boundaries",()
  }
 });
 test("FE-02 grows controls only in the approved mobile layout",()=>{
- for(const rule of [".fa-shell-link{height:var(--fa-control-height-regular)",
+ for(const rule of [".fc-shell-link{height:var(--fc-control-height-regular)",
   ".app-fixtures-trigger{height:44px;min-height:44px}",
   ".app-fixtures-arrow{width:40px;min-width:40px!important}",
   "#world-calendar #calendar-controls{box-sizing:border-box;padding-inline-end:44px}",
@@ -35,7 +35,7 @@ test("FE-02 menu positioning does not acquire FE-04 interaction semantics",()=>{
  const scoped=nav.slice(a,b);
  for(const feature of ["window.visualViewport","getBoundingClientRect",
   "dataset.menuPlacement","requestAnimationFrame(positionOpenDropdowns)",
-  ".fa-shell-workspace .nav01-filter"])assert.ok(scoped.includes(feature),feature);
+  ".fc-shell-workspace .nav01-filter"])assert.ok(scoped.includes(feature),feature);
  for(const forbidden of ["setAttribute('aria-","setAttribute(\"aria-",
   "document.activeElement","preventDefault()","history.pushState"])
   assert.ok(!scoped.includes(forbidden),forbidden);
@@ -63,9 +63,9 @@ test("SAF-02/04 both competition and club fades initialize during parsing",()=>{
 test("Calendar first paint resolves the stored DEV season, including the selected Week",()=>{
  for(const path of ["tools/render-world-calendar.mjs","calendar/index.html"]){
   const html=read(path);
-  assert.match(html,/window\.faDebugEnabled === true\s*&&\s*\(window\.faDevPreviewMode === true/);
-  assert.match(html,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
-  assert.doesNotMatch(html,/const limit=window\.faDevCalendarClockSnapshot\?\.source\?\.kind==='dev'/);
+  assert.match(html,/window\.fcDebugEnabled === true\s*&&\s*\(window\.fcDevPreviewMode === true/);
+  assert.match(html,/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
+  assert.doesNotMatch(html,/const limit=window\.fcDevCalendarClockSnapshot\?\.source\?\.kind==='dev'/);
  }
  assert.match(read("assets/calendar-simplified.js"),/selectedSeason=Number\(document\.documentElement\.dataset\.calendarSeason\)\|\|null/);
 });

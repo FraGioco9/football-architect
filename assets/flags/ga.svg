@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-ga" viewBox="0 0 640 480">
-<defs><mask id="fa-flag-rounded-ga" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fa-flag-rounded-ga)">
+<defs><mask id="fc-flag-rounded-ga" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fc-flag-rounded-ga)">
   <g fill-rule="evenodd">
     <path fill="#ffe700" d="M640 480H0V0h640z"/>
     <path fill="#36a100" d="M640 160H0V0h640z"/>

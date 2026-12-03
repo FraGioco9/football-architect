@@ -8,34 +8,35 @@ import {repositoryRoot,stagePublicArtifact,assertPublicArtifact} from "../tools/
 import {stageProtectedDebugArtifact,assertProtectedDebugArtifact} from "../tools/dev-preview-artifact.mjs";
 
 test("DEV-PREVIEW-02C: public isolation, deterministic manifest and tamper rejection", () => {
- const temp=mkdtempSync(join(tmpdir(),"fa-02c-"));
+ const temp=mkdtempSync(join(tmpdir(),"fc-02c-"));
  const pub=join(temp,"public"),debug=join(temp,"debug"),debug2=join(temp,"debug2");
  try {
   const publicFiles=stagePublicArtifact(repositoryRoot,pub);
   assertPublicArtifact(pub);
   assert.ok(publicFiles.length>0);
-  assert.equal(publicFiles.some(p=>p.startsWith("__fa_dev__/")),false);
+  assert.equal(publicFiles.some(p=>/^__f[ac]_dev__\//.test(p)),false);
   const debugFiles=stageProtectedDebugArtifact(repositoryRoot,debug);
   assertProtectedDebugArtifact(debug);
-  assert.ok(debugFiles.includes("__fa_dev__/artifact-manifest.json"));
-  assert.ok(debugFiles.includes("__fa_dev__/debug-settings.mjs"));
+  assert.ok(debugFiles.includes("__fc_dev__/artifact-manifest.json"));
+  assert.equal(debugFiles.some(p=>p.startsWith("__fa_dev__/")),false);
+  assert.ok(debugFiles.includes("__fc_dev__/debug-settings.mjs"));
   for(const path of publicFiles) {
    const a=readFileSync(join(pub,path)),b=readFileSync(join(debug,path));
    if(path==="history/index.html"){
     assert.notDeepEqual(a,b,"History gains a protected-only Debug entrypoint");
-    assert.doesNotMatch(a.toString('utf8'),/\/__fa_dev__\//,'Public History must remain Debug-free');
-    assert.match(b.toString('utf8'),/src="\/__fa_dev__\/debug-settings\.mjs"/,'Protected History gains Debug Settings');
-    assert.doesNotMatch(b.toString('utf8'),/src="\/__fa_dev__\/stats-client\.mjs"/,'History must not load unrelated Stats Debug');
+    assert.doesNotMatch(a.toString('utf8'),/\/__f[ac]_dev__\//,'Public History must remain Debug-free');
+    assert.match(b.toString('utf8'),/src="\/__fc_dev__\/debug-settings\.mjs"/,'Protected History gains Debug Settings');
+    assert.doesNotMatch(b.toString('utf8'),/src="\/__f[ac]_dev__\/stats-client\.mjs"/,'History must not load unrelated Stats Debug');
    }else if(!/^(?:dashboard|calendar|settings|admin|competitions|clubs|players)\//.test(path)||!path.endsWith("/index.html"))assert.deepEqual(a,b,path);
   }
-  const manifest=JSON.parse(readFileSync(join(debug,"__fa_dev__/artifact-manifest.json"),"utf8"));
+  const manifest=JSON.parse(readFileSync(join(debug,"__fc_dev__/artifact-manifest.json"),"utf8"));
   assert.equal(manifest.contract,"protected_debug");
   assert.deepEqual(manifest.files.map(x=>x.path),manifest.files.map(x=>x.path).sort());
   for(const {path,sha256} of manifest.files)
    assert.equal(createHash("sha256").update(readFileSync(join(debug,path))).digest("hex"),sha256,path);
   stageProtectedDebugArtifact(repositoryRoot,debug2);
-  assert.deepEqual(readFileSync(join(debug,"__fa_dev__/artifact-manifest.json")),readFileSync(join(debug2,"__fa_dev__/artifact-manifest.json")));
-  const victim=join(debug,"__fa_dev__/debug-settings.mjs");
+  assert.deepEqual(readFileSync(join(debug,"__fc_dev__/artifact-manifest.json")),readFileSync(join(debug2,"__fc_dev__/artifact-manifest.json")));
+  const victim=join(debug,"__fc_dev__/debug-settings.mjs");
   writeFileSync(victim,Buffer.concat([readFileSync(victim),Buffer.from("\n// tampered")]));
   assert.throws(()=>assertProtectedDebugArtifact(debug),/mismatch/);
   assert.throws(()=>stageProtectedDebugArtifact(repositoryRoot,debug2),/overwrite/);

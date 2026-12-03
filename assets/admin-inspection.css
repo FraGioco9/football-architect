@@ -1,17 +1,17 @@
 /* Reuse Admin panel, app links, controls and table tokens. */
 .inspection-panel{min-width:0;display:grid;gap:16px}
 .inspection-panel [hidden]{display:none!important}
-.inspection-panel h2{font-size:var(--fa-text-panel-heading);margin:16px 0 10px}
+.inspection-panel h2{font-size:var(--fc-text-panel-heading);margin:16px 0 10px}
 .inspection-panel .inspection-summary{margin:0;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
 .inspection-panel .inspection-status{min-height:1.5em;margin:0;color:var(--muted)}
-.inspection-scopes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:1px solid var(--border);border-radius:var(--fa-radius-control);padding:12px;margin:0 0 12px}
+.inspection-scopes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:1px solid var(--border);border-radius:var(--fc-radius-control);padding:12px;margin:0 0 12px}
 .inspection-scopes legend{padding:0 8px;font-weight:600}
 .inspection-scope{display:flex;align-items:center;gap:10px;min-height:42px;cursor:pointer}
 .inspection-scope input{width:18px;height:18px;accent-color:var(--focus)}
 .inspection-result{margin-top:16px;border-top:1px solid var(--border)}
 .inspection-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
-.inspection-metric{min-width:0;min-height:86px;border:1px solid var(--border);border-radius:var(--fa-radius-control);padding:12px;display:grid;gap:8px;align-content:center}
-.inspection-metric span{color:var(--muted);font-size:var(--fa-text-control)}
+.inspection-metric{min-width:0;min-height:86px;border:1px solid var(--border);border-radius:var(--fc-radius-control);padding:12px;display:grid;gap:8px;align-content:center}
+.inspection-metric span{color:var(--muted);font-size:var(--fc-text-control)}
 .inspection-metric strong{font-variant-numeric:tabular-nums;font-size:18px;overflow-wrap:anywhere}
 .inspection-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}
 .inspection-table{max-width:100%;overflow-x:auto}
@@ -72,7 +72,7 @@
 .inspection-preview-table :is(th,td):last-child{width:50%;text-align:end;font-variant-numeric:tabular-nums}
 @media(max-width:620px){.inspection-preview-table thead th{height:88px}.inspection-preview-table tbody tr{height:52px}.inspection-preview-table :is(th,td){padding-inline:6px}}
 .inspection-panel [data-inspection-show-blockers]{justify-self:start;margin:0}
-.inspection-blockers-dialog{box-sizing:border-box;width:min(440px,calc(100% - 32px));max-width:100%;padding:20px;border:1px solid var(--border);border-radius:var(--fa-radius-panel);background:var(--surface);color:var(--text)}
+.inspection-blockers-dialog{box-sizing:border-box;width:min(440px,calc(100% - 32px));max-width:100%;padding:20px;border:1px solid var(--border);border-radius:var(--fc-radius-panel);background:var(--surface);color:var(--text)}
 .inspection-blockers-dialog::backdrop{background:rgba(0,0,0,.45)}
 .inspection-blockers-dialog [data-inspection-blockers]{margin:12px 0;padding-inline-start:20px;line-height:1.5;overflow-wrap:anywhere}
 .inspection-blockers-dialog li+li{margin-top:8px}
@@ -80,7 +80,7 @@
 /* Economy uses the same stat cards, tabs, table header, skeletons and pagination
    as the public competition/players surfaces. Scope only layout constraints here. */
 [data-admin-inspection="economy"] .inspection-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-[data-admin-inspection="economy"] .inspection-metric{border:1px solid var(--border);border-radius:var(--fa-radius-panel);padding:12px;grid-template-rows:2.6em 2.4em;align-content:center}
+[data-admin-inspection="economy"] .inspection-metric{border:1px solid var(--border);border-radius:var(--fc-radius-panel);padding:12px;grid-template-rows:2.6em 2.4em;align-content:center}
 [data-admin-inspection="economy"] .inspection-metric .app-competition-stat-label{font-size:13px;font-weight:700;line-height:1.3}
 [data-admin-inspection="economy"] .inspection-metric .app-competition-stat-value{font-size:clamp(13px,1.6vw,18px);align-self:center}
 [data-admin-inspection="economy"][data-inspection-hydrating=true] .inspection-metric strong::after{height:10px;background:color-mix(in srgb,var(--muted) 22%,var(--surface));width:56%}
@@ -98,9 +98,9 @@
 .app-admin-view .inspection-table table.app-players-table[data-inspection-table] .inspection-skeleton .app-skeleton-bar{display:block;width:56%;height:10px;margin-inline:auto 0;background:color-mix(in srgb,var(--muted) 22%,var(--surface))}
 .app-admin-view .inspection-table table.app-players-table[data-inspection-table] .inspection-skeleton td:first-child .app-skeleton-bar,.app-admin-view .inspection-table:has([data-inspection-list="ledger"]) .inspection-skeleton td:nth-child(n+2):nth-child(-n+4) .app-skeleton-bar{margin-inline:0 auto}
 .app-admin-view .inspection-table table.app-players-table[data-inspection-table] .app-players-empty-row td{height:180px;text-align:center;font-weight:400}
-[data-admin-inspection="economy"] .inspection-pagination{gap:8px;min-height:var(--fa-control-height-regular)}
+[data-admin-inspection="economy"] .inspection-pagination{gap:8px;min-height:var(--fc-control-height-regular)}
 [data-admin-inspection="economy"] .app-players-page-count{min-width:0}
-.inspection-economy-status{display:grid;gap:0;border:1px solid var(--border);border-radius:var(--fa-radius-panel);overflow:hidden;font-size:13px}
+.inspection-economy-status{display:grid;gap:0;border:1px solid var(--border);border-radius:var(--fc-radius-panel);overflow:hidden;font-size:13px}
 [data-admin-inspection="economy"] .inspection-economy-status [data-inspection-policy],.inspection-status-row{box-sizing:border-box;display:flex;align-items:center;min-height:48px;height:48px;padding:6px 12px;margin:0;color:var(--muted);line-height:1.3;overflow:auto}
 .inspection-status-row{border-top:1px solid var(--line);justify-content:space-between;gap:8px}
 [data-admin-inspection="economy"] .inspection-status-row [data-inspection-reconciliation]{height:auto;min-height:0;max-height:none;text-align:right;color:var(--text);font-weight:650}
@@ -127,7 +127,7 @@
 .app-admin-view [data-admin-inspection="economy"] .inspection-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-width:0}
 .app-admin-view [data-admin-inspection="economy"] .inspection-filters>.admin-licenses-field:first-child{grid-column:auto}
 .inspection-filter-actions{display:flex;align-items:end;gap:8px;grid-column:1/-1;min-width:0;flex-wrap:wrap}
-.inspection-filter-actions .app-link{margin:0;min-height:var(--fa-control-height-regular)}
+.inspection-filter-actions .app-link{margin:0;min-height:var(--fc-control-height-regular)}
 .app-admin-view .inspection-table:has([data-inspection-list="clubs"]) table.app-players-table[data-inspection-table]{min-width:700px}
 .app-admin-view .inspection-table:has([data-inspection-list="clubs"]) table.app-players-table[data-inspection-table] :is(th,td):first-child{width:30%}
 .app-admin-view .inspection-table:has([data-inspection-list="ledger"]) table.app-players-table[data-inspection-table]{min-width:1200px}

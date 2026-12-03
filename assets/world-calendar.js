@@ -1,7 +1,7 @@
 // CAL-IMP-02: calendar selection is presentation state, never simulation progress.
 (()=>{
   'use strict';
-  if(window.faMountWorldCalendar)return;
+  if(window.fcMountWorldCalendar)return;
   const mounted=new WeakMap();
   function mount(calendar){
   const model=window.faWorldCalendarModel;
@@ -31,7 +31,7 @@
   const rememberWeek=(day=state.day)=>{manualWeekDay=day;pendingInitialWeek=false;delete root.dataset.calendarWeekPending};
   const currentWeekDay=()=>{
     const current=clockSnapshot?.current;
-    const viewedSeason=window.faCalendarSelectedSeason?.()??(Number(root.dataset.calendarSeason)||publicWorld?.seasonNumber||1);
+    const viewedSeason=window.fcCalendarSelectedSeason?.()??(Number(root.dataset.calendarSeason)||publicWorld?.seasonNumber||1);
     return current&&current.season===viewedSeason&&Number.isInteger(current.day)&&current.day>=1&&current.day<=56?current.day:state.day;
   };
   const kind=(d,w)=>w[d.kind];
@@ -62,7 +62,7 @@
     get('selected').textContent=w.selected+': '+label(days[state.day-1],w);
     root.dataset.calendarReady='true';
     renderDetails();renderClock();
-    window.dispatchEvent(new CustomEvent('fa:calendar-selection-change'));
+    window.dispatchEvent(new CustomEvent('fc:calendar-selection-change'));
   }
   function change(patch,focus=false){
     if(!active())return;
@@ -78,7 +78,7 @@
   get('previous').addEventListener('click',()=>{if(state.day>7){const day=state.day-7;change({day},day<=7);rememberWeek()}});
   get('next').addEventListener('click',()=>{if(state.day<=49){const day=state.day+7;change({day},day>49);rememberWeek()}});
   for(const button of buttons){
-    button.addEventListener('click',()=>{if(typeof window.faCalendarShowDay==='function')window.faCalendarShowDay(button);else change({day:Number(button.dataset.calendarDay)});if(state.view==='week')rememberWeek()});
+    button.addEventListener('click',()=>{if(typeof window.fcCalendarShowDay==='function')window.fcCalendarShowDay(button);else change({day:Number(button.dataset.calendarDay)});if(state.view==='week')rememberWeek()});
     button.addEventListener('keydown',event=>{
       const day=state.day,start=Math.floor((day-1)/7)*7+1;
       const target={ArrowLeft:day-1,ArrowRight:day+1,ArrowUp:day-(state.view==='season'?7:1),ArrowDown:day+(state.view==='season'?7:1),PageUp:day-7,PageDown:day+7,
@@ -135,7 +135,7 @@
   for(const [lang,label] of Object.entries({en:'Authoritative world',it:'Mondo autorevole',de:'Verbindliche Welt',es:'Mundo oficial',fr:'Monde officiel'}))clockText[lang].push(label);
   // DEV presentation is enabled only by the isolated server-side HTML bootstrap.
   // Public pages must never accept a browser-dispatched fictional or authoritative clock.
-  const devClockEnabled=()=>window.faDebugEnabled===true&&(window.faDevPreviewMode===true||window.faDevCalendarClockSnapshot?.source?.kind==='dev');
+  const devClockEnabled=()=>window.fcDebugEnabled===true&&(window.fcDevPreviewMode===true||window.fcDevCalendarClockSnapshot?.source?.kind==='dev');
   function updateClock(raw){
     if(!active())return;
     try{clockSnapshot=devClockEnabled()&&raw?.source?.kind==='dev'?clockAdapter?.normalize(raw)??null:null}catch{clockSnapshot=null}
@@ -159,7 +159,7 @@
       devLabel.textContent=w[3]+' · '+w[2];
     }
     if(clockAdapter){
-      let projected;try{projected=clockAdapter.project(window.faCalendarSelectedSeason?.()??1,clockSnapshot)}catch{projected=clockAdapter.project(window.faCalendarSelectedSeason?.()??1,null)}
+      let projected;try{projected=clockAdapter.project(window.fcCalendarSelectedSeason?.()??1,clockSnapshot)}catch{projected=clockAdapter.project(window.fcCalendarSelectedSeason?.()??1,null)}
       for(const button of buttons){
         const day=Number(button.dataset.calendarDay),relative=projected.days[day-1].relative;
         if(relative)button.dataset.clockRelative=relative;
@@ -174,12 +174,12 @@
     // A DEV presentation fixture: this control does not touch fixtures, standings or global simulation state.
     updateClock({source:{kind:'dev',reference:'fictional calendar DEV control'},current:{season:1,day}});
   });
-  window.addEventListener?.('fa:world-clock-snapshot',event=>updateClock(event.detail),{signal});
-  updateClock(window.faDevCalendarClockSnapshot??null);
+  window.addEventListener?.('fc:world-clock-snapshot',event=>updateClock(event.detail),{signal});
+  updateClock(window.fcDevCalendarClockSnapshot??null);
   const hasLocation=()=>Boolean(window.location?.href)&&typeof URL!=='undefined';
   const returnPath=()=>{
     const p=new URLSearchParams(window.location?.search||'');
-    const season=window.faCalendarSelectedSeason?.()??Number(root.dataset.calendarSeason);
+    const season=window.fcCalendarSelectedSeason?.()??Number(root.dataset.calendarSeason);
     const current=Math.max(1,window.faWorldState?.get?.().current?.season??season);
     const choice=window.faRoutesRegistry?.resolveSeasonQuery(p,current);
     if(season&&(season!==current||choice?.explicit))p.set('season',String(season));
@@ -214,7 +214,7 @@
     render();
   },{signal});
   const api=Object.freeze({getSelection:()=>Object.freeze({...state}),getPublicWorld:()=>publicWorld,setWeek:n=>{if(!active()||!Number.isInteger(n)||n<1||n>8)return false;const day=(n-1)*7+1;rememberWeek(day);change({day,view:'week'});return true}});
-  window.faWorldCalendar=api;
+  window.fcWorldCalendar=api;
   const observer=new MutationObserver(render);
   observer.observe(root,{attributes:true,attributeFilter:['lang']});
   render();
@@ -234,7 +234,7 @@
     const world=snapshot.world;
     publicWorld=world;
     clockSnapshot=world?.day>0?clockAdapter.normalize({source:{kind:'authoritative',reference:'world:'+world.generation+':'+world.revision},current:{season:world.seasonNumber,day:world.day}}):null;
-    window.dispatchEvent(new CustomEvent('fa:public-calendar-change'));
+    window.dispatchEvent(new CustomEvent('fc:public-calendar-change'));
     const resolveWeek=pendingInitialWeek&&state.view==='week'&&manualWeekDay===null;
     if(resolveWeek)state={...state,day:currentWeekDay()};
     pendingInitialWeek=false;
@@ -247,13 +247,13 @@
   function dispose(){
     if(signal.aborted)return;
     lifetime.abort();observer.disconnect();unsubscribe?.();
-    if(window.faWorldCalendar===api)delete window.faWorldCalendar;
+    if(window.fcWorldCalendar===api)delete window.fcWorldCalendar;
     for(const key of ['calendarDay','calendarWeek','calendarView','calendarSeason','calendarWeekExplicit','calendarWeekPending','calendarReady'])delete root.dataset[key];
     mounted.delete(calendar);
   }
   mounted.set(calendar,dispose);
   return dispose;
   }
-  window.faMountWorldCalendar=mount;
+  window.fcMountWorldCalendar=mount;
   mount(document.getElementById('world-calendar'));
 })();

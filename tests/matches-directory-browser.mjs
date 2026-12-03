@@ -34,7 +34,7 @@ export async function verifyMatchesDirectory(browser){
   });
   await page.goto('http://app.localhost:2000/matches',{waitUntil:'domcontentloaded'});
   const sidebarIconSizes=await page.evaluate(()=>['players','clubs','matches'].map(name=>{
-   const icon=document.querySelector('[data-nav01-'+name+'] .fa-icon'),rect=icon?.getBoundingClientRect();
+   const icon=document.querySelector('[data-nav01-'+name+'] .fc-icon'),rect=icon?.getBoundingClientRect();
    return [rect?.width,rect?.height];
   }));
   assert.deepEqual(sidebarIconSizes,[[18,18],[18,18],[18,18]],'Matches sidebar icon has the same rendered box as Players and Clubs');
@@ -100,7 +100,7 @@ export async function verifyMatchesDirectory(browser){
   assert.equal(await page.locator('#md-list [title]').count(),0,'club and fixture tooltips are removed');
   await match.hover();
   assert.equal(await match.evaluate(a=>getComputedStyle(a).textDecorationLine),'none');
-  await page.evaluate(()=>document.querySelector('.fa-shell-content-scroll').dispatchEvent(new Event('scroll')));
+  await page.evaluate(()=>document.querySelector('.fc-shell-content-scroll').dispatchEvent(new Event('scroll')));
   assert.equal(await page.locator('.matches-directory[data-scrolling]').count(),1);
   await page.mouse.move(1,1);
   await page.waitForFunction(()=>!document.querySelector('.matches-directory[data-scrolling]'));
@@ -392,7 +392,7 @@ export async function verifyMatchesDirectory(browser){
     logo.inset.every(v=>Math.abs(v-2)<.1)&&logo.overflow==='visible'&&logo.fit==='contain'),
     'all approved logos retain a centered 2px safety inset without clipping at '+width+'px: '+JSON.stringify(geometry));
   }
-  await dense.locator('.fa-shell-content-scroll').evaluate(n=>{n.scrollTop=n.scrollHeight});
+  await dense.locator('.fc-shell-content-scroll').evaluate(n=>{n.scrollTop=n.scrollHeight});
   assert.equal(await dense.locator('#md-list .md-row').last().count(),1,'last fixture survives scrolling');
   await dense.locator('#md-country').click();
   await dense.locator('#md-country-menu [data-menu-value="BR"]').click();

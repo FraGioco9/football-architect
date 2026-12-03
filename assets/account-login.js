@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const copy={
  en:['Sign in','Email','Password','Sign in','Signing in…','Invalid credentials or unverified account.','Sign-in unavailable.','Please try again later.'],
  it:['Accedi','Email','Password','Accedi','Accesso in corso…','Credenziali non valide o email non verificata.','Accesso non disponibile.','Riprova più tardi.'],
@@ -20,13 +20,13 @@ ui.bind(locale=>{
  document.title=t[0]+' — Football Conductor';
 });
 let returning=false;
-const returnAfterLogin=()=>{if(returning)return;location.replace(window.faLoginReturn.take());returning=true};
+const returnAfterLogin=()=>{if(returning)return;location.replace(window.fcLoginReturn.take());returning=true};
 window.addEventListener('pageshow',event=>{if(event.persisted){returning=false;submitting=false;form.reset();button.disabled=false;button.textContent=t[3]}});
 (async()=>{
  // Profile has already received a 401. Consume this one-time marker so Login
  // does not immediately reissue the same unauthorized session request.
  try{
-  const key='fa:player:skip-login-session-probe:v1';
+  const key='fc:player:skip-login-session-probe:v1';
   const skip=window.sessionStorage.getItem(key)==='1';
   window.sessionStorage.removeItem(key);
   if(skip)return;
@@ -38,9 +38,10 @@ form.addEventListener('submit',async e=>{
  try{
   const r=await fetch('/api/player/login',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:String(values.get('email')||''),password})});
   if(!r.ok){ui.feedback(message,r.status===401?t[5]:r.status===429?t[7]:t[6]);return;}
-  window.faInboxNavigation?.invalidate();
+  window.fcInboxNavigation?.invalidate();
   try{
-   for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1'])window.sessionStorage.removeItem(key);
+   for(const key of ['fc:admin:permissions:v1','fc:admin:nav-visible:v1','fc:player:anonymous:v1','fc:player:skip-login-session-probe:v1'])window.sessionStorage.removeItem(key);
+   for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1','fa:player:account-entry:v1'])window.sessionStorage.removeItem(key);
   }catch{/* storage disabled */}
   // Keep the submitted state visible until navigation commits. Resetting the
   // form and re-enabling Sign in here caused an intermediate idle frame.

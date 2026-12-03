@@ -197,8 +197,8 @@ test('All generated first-paint History pages hide the empty-archive copy until 
 });
 
 test('Only enabled Debug Season 0 uses the static History layout at first paint and on Debug changes',()=>{
- const bootstrap=(DEBUG_SEASON_BOOTSTRAP+DEBUG_MODE_BOOTSTRAP).match(/<script>(.*?)<\/script>/g)
-  .map(script=>script.slice(8,-9)).join('\n');
+ const bootstrap=(DEBUG_SEASON_BOOTSTRAP+DEBUG_MODE_BOOTSTRAP).match(/<script>[\s\S]*?<\/script>/g)
+  .map(script=>script.slice(8,-9)).join(';\n');
  const client=readFileSync(new URL('../tools/dev-standings-preview-client.mjs',import.meta.url),'utf8');
  const sync=client.slice(client.indexOf('function syncDebugControls()'),client.indexOf('async function refreshProgress()'));
  for(const [enabled,season,expected] of [[false,2,'false'],[false,0,'false'],[true,0,'true'],[true,2,'false']]){
@@ -246,7 +246,7 @@ test('History club skeletons occupy the hydrated team and player text slots',()=
  // Player records reuse both hydrated label rows; the second line is the club.
  assert.equal((markup.match(/class="app-competition-stat-card app-history-player-card" data-history-filled="true"/g)||[]).length,6);
  assert.equal((markup.match(/class="app-history-player-footer app-view-skeleton-record-holder history-player-placeholder"/g)||[]).length,6);
- assert.equal((markup.match(/class="fa-dev-stats-player-portrait app-view-skeleton-crest-slot"/g)||[]).length,6);
+ assert.equal((markup.match(/class="fc-dev-stats-player-portrait app-view-skeleton-crest-slot"/g)||[]).length,6);
  assert.equal((markup.match(/class="app-history-player-labels"/g)||[]).length,6);
  assert.equal((markup.match(/class="app-history-player-context"/g)||[]).length,6);
  assert.equal((markup.match(/class="app-world-standing-club-link app-view-skeleton-name-slot app-view-skeleton-player-club"/g)||[]).length,6);

@@ -1,0 +1,102 @@
+// Read-only exact-commit inventory. Reports paths, never matching source text.
+import {execFileSync,spawnSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+const rules=[
+ ['legacy-brand','football[ _-]?architect|architect credits',true],
+ ['currency-review','architect credits|\\$ARC|X-FA-ARC|arc-denomination',true],
+ ['browser-storage','football-architect:|fa:(admin|player|shell-clock|dev):|fa-nav01-expanded|fa:roster-contracts:v[0-9]+',false],
+ ['flag-mask-namespace-review','(fa|fc)-flag-rounded-',false],
+ ['account-ui-global-review','(^|[^[:alnum:]_])(fa|fc)AccountUI([^[:alnum:]_]|$)',false],
+ ['frontend-namespace','(^|[^[:alnum:]_])fa[-_:][[:alnum:]_-]+|(^|[^[:alnum:]_])fa[A-Z][[:alnum:]_]*|data-fa-|--fa-',false],
+ ['admin-document-contract-review','(fa|fc):admin-access|(^|[^[:alnum:]_])(fa|fc)Admin(Access|Dropdowns|PermissionsCache|GeneratorOptions)',false],
+ ['inbox-namespace-review','(fa|fc):inbox[-:]|(^|[^[:alnum:]_])(fa|fc)InboxNavigation',false],
+ ['roster-signal-review','(fa|fc):roster-contracts(:v[0-9]+|-changed)',false],
+ ['shell-clock-contract-review','(fa|fc):shell-clock-handoff:v1|(^|[^[:alnum:]_])(fa|fc)ShellClockHint',false],
+ ['shell-event-review','(fa|fc):(navigation-change|admin-access|debug-panel-open|club-route-change)',false],
+ ['competition-event-review','(fa|fc):(competition-route-change|competition-context-change|stats-dialog-open|stats-shell-selection|fictional-standings-change)',false],
+ ['dev-clock-event-review','(fa|fc):dev-(progress|world-day)-change',false],
+ ['world-event-review','(fa|fc):(dev-progress-change|dev-world-day-change|source-change|world-invalidated|world-clock-snapshot)',false],
+ ['dev-navigation-catalogue-review','(^|[^[:alnum:]_])(fa|fc)DevNavigationCatalogue',false],
+ ['dev-navigation-preview-contract-review','(^|[^[:alnum:]_])(fa|fc)NavigationPreview',false],
+ ['dev-first-paint-release-review','(^|[^[:alnum:]_])(fa|fc)DebugFirstPaintRelease',false],
+ ['dev-calendar-clock-review','(^|[^[:alnum:]_])(fa|fc)DevCalendarClockSnapshot',false],
+ ['dev-world-clock-snapshot-review','(^|[^[:alnum:]_])(fa|fc)DevWorldClockSnapshot',false],
+ ['dev-club-stats-provider-review','(^|[^[:alnum:]_])(fa|fc)Dev(Club(Fixtures|History)(Published|Snapshot)|StatsProvider)',false],
+ ['dev-widget-internal-style-review','(fa|fc)-dev-(panel-in|panel-out|number-wrap|number-spin|number-arrow|disclosure-chevron)',false],
+ ['dev-widget-child-style-review','(fa|fc)-dev-(widget-(header|title|section|option|reset|backdrop|close)|select|dropdown-menu)',false],
+ ['dev-widget-root-id-review','(fa|fc)-dev-(widget|navigation-preview-options|[^[:space:]]+-number)',false],
+ ['stats-dialog-namespace-review','(fa|fc)-(dev-stats-(dialog(-[[:alnum:]_-]+)?|closing)|stats-(dialog|backdrop)-(in|out))',false],
+ ['stats-runtime-namespace-review','(^|[^[:alnum:]_])(fa|fc)CompetitionStats|(fa|fc)-dev-stats-expand-placeholder',false],
+ ['stats-view-style-review','(fa|fc)-dev-stats([^-[:alnum:]_]|$|-[[:alnum:]_-]+)',false],
+ ['stats-history-shared-namespace-review','(fa|fc)-dev-stats-player-portrait|(^|[^[:alnum:]_])(fa|fc)StatsSelectedView|--(fa|fc)-stats-row-height',false],
+ ['shell-stats-token-review','--(fa|fc)-(shell-(border|accent)|stats-skeleton-(value-width|player-name|club-name))',false],
+ ['shell-clock-search-style-review','(fa|fc)-shell-(date-full|date-short|time|search)([^[:alnum:]_-]|$)',false],
+ ['local-history-transfers-token-review','--(fa|fc)-(world-history-(row|header)-height|transfers-value-width)',false],
+ ['shared-field-token-review','--(fa|fc)-(field-(hover-bg|hover-border|focus-border|error-color|transition)|dropdown-shadow)',false],
+ ['shared-layout-token-review','--(fa|fc)-(text-(body|control|panel-heading)|space-[234]|radius-(control|panel)|control-height-(regular|compact|filter)|tab-width-regular)',false],
+ ['domain-css-token-review','--(fa|fc)-(flag-(width|height)|crest-(shield-(shape|fill)|skeleton-fill)|record-heading|bracket-(score-(inset|width)|crest-size)|table-fade-(left|right))',false],
+ ['shell-navigation-group-review','(fa|fc)-shell-nav-(group(-title|-items)?|secondary)([^[:alnum:]_-]|$)',false],
+ ['shell-structure-review','(fa|fc)-(career-shell|shell-(sidebar(-head)?|workspace|content-scroll|topbar|club|primary|nav|link)|icon|skip-link)([^[:alnum:]_-]|$)',false],
+ ['lab-private-test-prefix-review','(fa|fc)-(me01-viewport|action-labs)-',false],
+ ['dev-script-marker-review','data-(fa|fc)-dev-(club-summary|preview|stats)',false],
+ ['dev-mode-season-review','(fa|fc)(DebugEnabled|DevPreviewMode|DevSeasons|DevCurrentSeason|DevDefaultSeason)|data-(fa|fc)-dev-seasons',false],
+ ['dev-first-paint-pending-review','(fa|fc)(DevStandingsPending|DebugPending|DevSeasonTransition)|data-(fa|fc)-(dev-standings-pending|debug-pending|dev-season-transition)',false],
+ ['dev-origin-dataset-review','(fa|fc)Dev(App|Site)Origin|data-(fa|fc)-dev-(app|site)-origin',false],
+ ['lab-private-route-review','__f[ac]_match_engine__',false],
+ ['dev-operator','__fa_dev__|FA_[A-Z][A-Z_]*|fa-preview-source-',false],
+ ['security-review','(__Host-)?fa_player|fa-(player|admin)-csrf|X-FA-(Expected-Pool|Source-SHA)|FA-MAIN-PROTECTION',true]
+];
+const run=(root,args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',maxBuffer:32*1024*1024});
+const split=text=>text.split('\0').filter(Boolean);
+const area=path=>path.startsWith('docs/')?'documentation-review':path.startsWith('tests/')||path.includes('/tests/')?'test-review':path.startsWith('backend/')?'backend-review':path.endsWith('.html')&&!path.startsWith('templates/')?'rendered-html-review':'source-review';
+export function inventory(root,ref='HEAD'){
+ const head=run(root,['rev-parse','--verify',ref+'^{commit}']).trim();
+ if(!/^[a-f0-9]{40}$/.test(head))throw Error('Expected exact commit');
+ const paths=split(run(root,['ls-tree','-r','--name-only','-z',head]));
+ const groups=[];
+ for(const [rule,pattern,ignoreCase] of rules){
+  const result=spawnSync('git',['-C',root,'grep','-I','-l','-z','-E',...(ignoreCase?['-i']:[]),'-e',pattern,head,'--'],{encoding:'utf8',maxBuffer:32*1024*1024});
+  if(result.error||![0,1].includes(result.status))throw Error('Inventory failed: '+rule);
+  const matches=split(result.stdout).map(value=>{
+   if(!value.startsWith(head+':'))throw Error('Unexpected Git path');
+   const path=value.slice(head.length+1);return {path,area:area(path)};
+  });
+  groups.push({rule,count:matches.length,matches});
+ }
+ const filenames=paths.filter(path=>/football[ _-]?architect|(^|[\/_-])fa[-_]|__fa_dev__/i.test(path));
+ return {head,trackedPaths:paths.length,groups,filenames,classification:'Review candidates only; no automatic renaming or historical/security exclusions.'};
+}
+// Exact lexical symbol inventory for coordinated producer/consumer changes.
+// Only emit matched identifiers and tracked paths, never surrounding source text.
+// SVG/JSON/data and historical prose remain covered by the broad path inventory.
+const symbolPattern='\\bfa[A-Z][A-Za-z0-9_]{0,95}\\b|data-fa-[A-Za-z0-9_-]+|--fa-[A-Za-z0-9_-]+|\\bfa[-:][A-Za-z0-9_:-]+|\\bFA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__';
+const symbolPathspecs=['js','mjs','cjs','ts','mts','cts','css','html','yml','yaml','py','ps1','sh'].map(ext=>':(glob)**/*.'+ext);
+export function summarizeIdentifierMatches(output,head,trackedPaths){
+ const known=new Set(trackedPaths),symbols=new Map();
+ let pos=0;
+ while(pos<output.length){
+  const sep=output.indexOf('\0',pos),end=output.indexOf('\n',sep+1);
+  if(sep<pos||end<sep||!output.startsWith(head+':',pos))throw Error('Malformed identifier inventory');
+  const path=output.slice(pos+head.length+1,sep),identifier=output.slice(sep+1,end);
+  if(!known.has(path)||!/^(?:fa[A-Z][A-Za-z0-9_]{0,95}|(?:data-|--)?fa[-:][A-Za-z0-9_:-]+|FA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__)$/.test(identifier))throw Error('Unexpected identifier inventory record');
+  if(!symbols.has(identifier))symbols.set(identifier,new Map());
+  const paths=symbols.get(identifier);
+  paths.set(path,(paths.get(path)||0)+1);
+  pos=end+1;
+ }
+ return [...symbols.keys()].sort().map(identifier=>{
+  const paths=symbols.get(identifier),matches=[...paths.keys()].sort().map(path=>({path,area:area(path),occurrences:paths.get(path)}));
+  return {identifier,occurrences:matches.reduce((n,item)=>n+item.occurrences,0),matches};
+ });
+}
+export function identifierInventory(root,ref='HEAD'){
+ const head=run(root,['rev-parse','--verify',ref+'^{commit}']).trim();
+ if(!/^[a-f0-9]{40}$/.test(head))throw Error('Expected exact commit');
+ const paths=split(run(root,['ls-tree','-r','--name-only','-z',head]));
+ const result=spawnSync('git',['-C',root,'grep','-I','-o','-z','-E','-e',symbolPattern,head,'--',...symbolPathspecs],{encoding:'utf8',maxBuffer:32*1024*1024});
+ if(result.error||![0,1].includes(result.status))throw Error('Identifier inventory failed');
+ return {head,trackedPaths:paths.length,identifiers:summarizeIdentifierMatches(result.stdout,head,paths),classification:'Lexical review candidates, not authorized substitutions or defect counts.'};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ console.log(JSON.stringify(inventory(process.cwd(),process.argv[2]||'HEAD'),null,2));
+}

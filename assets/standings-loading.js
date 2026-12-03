@@ -24,7 +24,7 @@
     });
   }
   if(typeof module==='object'&&module.exports)module.exports={createStandingsLoading,confirmedEmpty};
-  if(root.document&&!root.faMountStandingsLoading){
+  if(root.document&&!root.fcMountStandingsLoading){
     let mounted=null;
     function mountLoading(page=root.document){
     if(mounted)return mounted.page===page?mounted.dispose:null;
@@ -36,15 +36,15 @@
       if(!panel?.querySelector||!page.querySelector)return;
       let current=panel.querySelector('[data-competition-skeleton-root]');
       if(!loading||view!=='history'&&confirmedEmpty(panel,root.faCompetitionContext,root.faCompetitionRoute?.get?.())){current?.remove();return;}
-      const preview=root.faDebugEnabled===true&&root.document.documentElement.dataset.faDevSeasons!==undefined;
-      const season=Number((preview?root.document.documentElement.dataset.faDevCurrentSeason:undefined)??(preview?root.faFixturesInitialProgress?.currentSeason:undefined)??1);
+      const preview=root.fcDebugEnabled===true&&root.document.documentElement.dataset.fcDevSeasons!==undefined;
+      const season=Number((preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??(preview?root.faFixturesInitialProgress?.currentSeason:undefined)??1);
       if(view==='history'&&preview&&season===0){
         current?.remove();
         panel.querySelector('[data-history-empty]')?.removeAttribute('hidden');
         panel.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
         return;
       }
-      const selected=view==='stats'?(['overview','teams','players'].includes(panel.dataset.faStatsSelectedView)?panel.dataset.faStatsSelectedView:(panel.querySelector('[data-stats-view][aria-pressed="true"]')?.dataset.statsView||'overview')):null;
+      const selected=view==='stats'?(['overview','teams','players'].includes(panel.dataset.fcStatsSelectedView)?panel.dataset.fcStatsSelectedView:(panel.querySelector('[data-stats-view][aria-pressed="true"]')?.dataset.statsView||'overview')):null;
       const key=view==='stats'?'stats-'+selected:view==='history'?'history-preview':'awards';
       if(current?.dataset.competitionSkeletonRoot!==key){
         const template=page.querySelector('template[data-competition-skeleton="'+key+'"]');
@@ -67,8 +67,8 @@
             });
           }
         }
-        const progress=preview?(root.faFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.faDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
-        const day=preview?(root.faDevWorldClockSnapshot?.current?.day??progress.day):undefined,last=Number(current.dataset.skeletonLastLeagueDay),rounds=Number(current.dataset.skeletonLeagueRounds);
+        const progress=preview?(root.faFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
+        const day=preview?(root.fcDevWorldClockSnapshot?.current?.day??progress.day):undefined,last=Number(current.dataset.skeletonLastLeagueDay),rounds=Number(current.dataset.skeletonLeagueRounds);
         const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
         const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
         const archive=current.querySelector('.app-history-dev-archive');
@@ -90,7 +90,7 @@
     const render=()=>{
       if(disposed)return;
       const state=root.document.documentElement.dataset;
-      const loading=requestsLoading||['faDevStandingsPending','faDebugPending','faDevSeasonTransition'].some(key=>state[key]==='true');
+      const loading=requestsLoading||['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'].some(key=>state[key]==='true');
       const history=panels.get('history');
       // A global bootstrap may settle before the History-specific provider.
       // Keep the real panel's shell until its own data/verified empty state is committed.
@@ -116,7 +116,7 @@
       local[view]=loading;root.document.documentElement.dataset['fa'+view[0].toUpperCase()+view.slice(1)+'Loading']=String(loading);render();
     });
     const sourceObserver=new root.MutationObserver(render);sourceObserver.observe(root.document.documentElement,{attributes:true,
-      attributeFilter:['data-fa-dev-standings-pending','data-fa-debug-pending','data-fa-dev-season-transition']});
+      attributeFilter:['data-fc-dev-standings-pending','data-fc-debug-pending','data-fc-dev-season-transition']});
     const observer=new root.MutationObserver(render);
     for(const view of views){const panel=panels.get(view);if(panel)observer.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed']});}
     function dispose(){
@@ -130,7 +130,7 @@
     }
     mounted={page,dispose};return dispose;
     }
-    root.faMountStandingsLoading=mountLoading;
+    root.fcMountStandingsLoading=mountLoading;
     if(root.document.getElementById('competition-panel-standings')||root.document.getElementById('competition-panel-history'))mountLoading();
   }
 })(typeof window==='undefined'?globalThis:window);

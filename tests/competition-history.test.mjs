@@ -64,7 +64,7 @@ test('Season archive links retain native navigation and guard in-page Standings 
   addEventListener(kind,fn){this.events[kind]=fn}});
  const shell={scrollTop:350},page={scrollTop:180};
  const list=node('ol'),changes=[],document={documentElement:{dataset:{}},scrollingElement:page,
-  querySelector:selector=>selector==='.fa-shell-content-scroll'?shell:null,
+  querySelector:selector=>selector==='.fc-shell-content-scroll'?shell:null,
   createTextNode:text=>node('#text','',text)};
  const window={faCompetitionRoute:{get:()=>({season:'1',view:'history'}),set:(...args)=>changes.push(args)}};
  runInNewContext(helpers+client.slice(start,end),{
@@ -85,7 +85,7 @@ test('Season archive links retain native navigation and guard in-page Standings 
  const click={button:0,preventDefault(){prevented++}};
  link.events.click(click);
  assert.equal(prevented,1);
- assert.equal(document.documentElement.dataset.faDevSeasonTransition,'true');
+ assert.equal(document.documentElement.dataset.fcDevSeasonTransition,'true');
  assert.deepEqual(plain(changes),[[{season:'2',view:'standings'},{focus:true}]]);
  assert.equal(shell.scrollTop,0,'Archive click resets the application scroll shell');
  assert.equal(page.scrollTop,0,'Archive click resets the document scroll');
@@ -135,7 +135,7 @@ test('Shared record ties keep +N adjacent to the club name without adding a card
 });
 test('Browsing seasons resolves prior/current/future days independently of Debug progress',()=>{
  assert.equal(typeof previewData.previewSeasonMatchdays,'function');
- const stored=new Map([['football-architect:standings-dev-season','2'],['football-architect:standings-dev-matchdays','13']]);
+ const stored=new Map([['football-conductor:standings-dev-season','2'],['football-conductor:standings-dev-matchdays','13']]);
  const storage={getItem:key=>stored.get(key)??null};
  const before=[...stored];
  for(const [viewed,days] of [[1,30],[2,13],[3,0],[4,0]]){
@@ -313,28 +313,28 @@ test('History scope does not retain the previous grid height and preserves avail
 });
 test('Stats and History use a shared card with uniform bold labels and empty messages',()=>{
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(css,/\.app-competition-stat-card\{[^}]*display:grid;grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) auto/);
+ assert.match(css,/\.app-competition-stat-card\{[^}]*display:grid;grid-template-rows:minmax\(var\(--fc-record-heading\),max-content\) auto/);
  assert.match(css,/\.app-competition-stat-label\{[^}]*font-size:\.875rem;font-weight:700/);
  assert.match(css,/\.app-competition-stat-label\{[^}]*font-weight:700/);
- assert.match(css,/\.app-competition-stat-card>\.app-competition-empty,\.app-competition-stat-card>\.fa-dev-stats-empty\{/);
- assert.match(css,/\.app-competition-stat-card\{--fa-record-heading:42px;[^}]*padding:10px 12px/);
+ assert.match(css,/\.app-competition-stat-card>\.app-competition-empty,\.app-competition-stat-card>\.fc-dev-stats-empty\{/);
+ assert.match(css,/\.app-competition-stat-card\{--fc-record-heading:42px;[^}]*padding:10px 12px/);
  assert.match(css,/\.app-history-record-group \.app-competition-stat-card\{box-sizing:border-box;height:180px;min-height:180px/);
- assert.doesNotMatch(css,/\.app-history-record-group \.app-competition-stat-card\{--fa-record-heading:/);
+ assert.doesNotMatch(css,/\.app-history-record-group \.app-competition-stat-card\{--fc-record-heading:/);
  assert.match(css,/\.app-history-record-group \.app-competition-stat-card:has\(\.app-competition-stat-value\)\{min-height:160px/);
- assert.match(css,/@media\(max-width:650px\)\{[\s\S]*--fa-record-heading:56px/);
+ assert.match(css,/@media\(max-width:650px\)\{[\s\S]*--fc-record-heading:56px/);
  assert.match(css,/\.app-history-player-card\[data-history-filled="true"\]\{[^}]*min-height:160px/);
  assert.doesNotMatch(css,/\.app-history-player-card\{[^}]*overflow:hidden/);
- assert.doesNotMatch(css,/\.fa-dev-stats-leader-card\{[^}]*height:/);
+ assert.doesNotMatch(css,/\.fc-dev-stats-leader-card\{[^}]*height:/);
 });
 test('Stats and History align label slots while their filled cards grow',()=>{
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  const dev=css;
- assert.match(css,/\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) minmax\(0,1fr\);height:auto;min-height:108px;max-height:none/);
- assert.match(css,/\.app-competition-stat-card--fluid\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\) auto;[^}]*height:auto;min-height:108px;max-height:none/);
- assert.match(dev,/\.fa-dev-stats-card\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fa-record-heading\),max-content\)/);
- assert.match(dev,/\.fa-dev-stats-leader-card\{[^}]*padding:10px 12px/);
- assert.doesNotMatch(dev,/\.fa-dev-stats-leader-title\{/);
- assert.doesNotMatch(dev,/\.fa-dev-stats-card span\.app-competition-stat-label\{/);
+ assert.match(css,/\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fc-record-heading\),max-content\) minmax\(0,1fr\);height:auto;min-height:108px;max-height:none/);
+ assert.match(css,/\.app-competition-stat-card--fluid\{[^}]*grid-template-rows:minmax\(var\(--fc-record-heading\),max-content\) auto;[^}]*height:auto;min-height:108px;max-height:none/);
+ assert.match(dev,/\.fc-dev-stats-card\.app-competition-stat-card--compact\{[^}]*grid-template-rows:minmax\(var\(--fc-record-heading\),max-content\)/);
+ assert.match(dev,/\.fc-dev-stats-leader-card\{[^}]*padding:10px 12px/);
+ assert.doesNotMatch(dev,/\.fc-dev-stats-leader-title\{/);
+ assert.doesNotMatch(dev,/\.fc-dev-stats-card span\.app-competition-stat-label\{/);
  assert.match(css,/\.app-competition-stat-card>\.app-competition-stat-label\{align-self:start;justify-self:stretch\}/);
 });
 test('History improved layout preserves archive navigation, confirmed records and single empty statuses',()=>{
@@ -366,13 +366,13 @@ test('History improved layout preserves archive navigation, confirmed records an
 });
 test('Stats Teams rows align rank, crest, wrapping name and numeric value without fixed card height',()=>{
  const source=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.match(source,/\.fa-dev-stats-top li\{[^}]*grid-template-columns:24px minmax\(0,1fr\) minmax\(3\.5ch,auto\)/);
- assert.match(source,/\.fa-dev-stats-top li>strong\{[^}]*justify-self:end;[^}]*text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums/);
- assert.match(source,/\.fa-dev-stats-top \.fa-dev-stats-team-name\{[^}]*white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere/);
- assert.match(source,/\.fa-dev-stats-top \.app-world-club-identity\{[^}]*align-items:center;min-width:0/);
- assert.match(source,/\.fa-dev-stats-top \.app-world-club-crest-placeholder\{flex-shrink:0\}/);
- assert.doesNotMatch(source,/\.fa-dev-stats-top \.app-world-club-identity>span:last-child\{overflow:hidden/);
- assert.doesNotMatch(source,/\.fa-dev-stats-top\{[^}]*overflow-y:auto/);
+ assert.match(source,/\.fc-dev-stats-top li\{[^}]*grid-template-columns:24px minmax\(0,1fr\) minmax\(3\.5ch,auto\)/);
+ assert.match(source,/\.fc-dev-stats-top li>strong\{[^}]*justify-self:end;[^}]*text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums/);
+ assert.match(source,/\.fc-dev-stats-top \.fc-dev-stats-team-name\{[^}]*white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere/);
+ assert.match(source,/\.fc-dev-stats-top \.app-world-club-identity\{[^}]*align-items:center;min-width:0/);
+ assert.match(source,/\.fc-dev-stats-top \.app-world-club-crest-placeholder\{flex-shrink:0\}/);
+ assert.doesNotMatch(source,/\.fc-dev-stats-top \.app-world-club-identity>span:last-child\{overflow:hidden/);
+ assert.doesNotMatch(source,/\.fc-dev-stats-top\{[^}]*overflow-y:auto/);
 });
 test('DEV Stats labels and messages use the five-language app dictionary',()=>{
  const app=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');
@@ -480,7 +480,7 @@ test('DEV selected season preserves deep links and router selections for seasons
  const start=client.indexOf('function availablePreviewSeasons('),end=client.indexOf('\nasync function setMatchdays',start);
  assert.ok(start>=0,'Shared season availability reader exists');
  for(const season of [1,2,3,4]){
-  const context={document:{documentElement:{dataset:{faDevSeasons:'1,2,3,4'}}},window:{location:{href:'http://app.localhost:2000/competitions/it-1?season='+season},faCompetitionRoute:{get:()=>({season:'1'})}},URL,routeSeasonOverride:null};
+  const context={document:{documentElement:{dataset:{fcDevSeasons:'1,2,3,4'}}},window:{location:{href:'http://app.localhost:2000/competitions/it-1?season='+season},faCompetitionRoute:{get:()=>({season:'1'})}},URL,routeSeasonOverride:null};
   assert.equal(runInNewContext(client.slice(start,end)+';selectedSeason()',context),season);
   context.routeSeasonOverride=season;context.window.location.href='http://app.localhost:2000/competitions/it-1?season=1';
   assert.equal(runInNewContext(client.slice(start,end)+';selectedSeason()',context),season);
@@ -512,11 +512,11 @@ test('Selecting a History season guards Safari first paint before revealing Stan
  assert.ok(start>=0&&end>start,'History season navigation exists');
  for(const season of [1,2,3,4]){
   const calls=[],shell={scrollTop:280},page={scrollTop:140};
-  const document={documentElement:{dataset:{}},scrollingElement:page,querySelector:selector=>selector===".fa-shell-content-scroll"?shell:null};
+  const document={documentElement:{dataset:{}},scrollingElement:page,querySelector:selector=>selector===".fc-shell-content-scroll"?shell:null};
   const window={faCompetitionRoute:{
    get:()=>({season:'4',view:'history'}),
    set:(patch,options)=>{
-    if(season!==4)assert.equal(document.documentElement.dataset.faDevSeasonTransition,'true',
+    if(season!==4)assert.equal(document.documentElement.dataset.fcDevSeasonTransition,'true',
       'The guard must exist before the router makes old Standings visible');
     calls.push([plain(patch),plain(options)]);
    }
@@ -525,7 +525,7 @@ test('Selecting a History season guards Safari first paint before revealing Stan
   assert.deepEqual(calls,[[{season:String(season),view:'standings'},{focus:true}]]);
   assert.equal(shell.scrollTop,0,'Archive season opens Standings at the shell top');
   assert.equal(page.scrollTop,0,'Archive season clears document scroll without changing history routing');
-  assert.equal(document.documentElement.dataset.faDevSeasonTransition,season===4?undefined:'true');
+  assert.equal(document.documentElement.dataset.fcDevSeasonTransition,season===4?undefined:'true');
  }
 });
 
@@ -563,7 +563,7 @@ test('Optional +N stays beside the name while player and club lines match the sk
  };
  // Team records use the same three rows for tied/untied values and skeletons.
  assertRule('#competition-panel-history .app-history-dev-record',[
-  'grid-template-rows:minmax(var(--fa-record-heading),max-content) auto minmax(0,1fr)'
+  'grid-template-rows:minmax(var(--fc-record-heading),max-content) auto minmax(0,1fr)'
  ]);
  assertRule('#competition-panel-history .app-history-dev-record>.app-history-record-holders',[
   'grid-column:1/-1','grid-row:3','align-self:end'
@@ -655,14 +655,14 @@ test('NAV-PERSIST-01 Club record dialog has a disposable scope and releases scro
   addEventListener(name,fn){this.events[name]=fn},querySelector(){return null},focus(){focused.push(this)},
   showModal(){this.open=true},close(){this.open=false;const fn=this.events.close;if(fn)deferred.push(fn)},
   remove(){this.removed=true},hasChildNodes(){return this.children.length>0}});
- const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:s=>s==='.fa-shell-content-scroll'?scroll:null,
+ const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,
   createElement:element,createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
  const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id}};
  runInNewContext(source,{window,document});
  assert.equal(window.faHistoryPlayerUI,undefined,'import without Club is inert');
- assert.equal(window.faMountClubHistoryUi({id:'other'}),null);
- const host={id:'club-page'},dispose=window.faMountClubHistoryUi(host);
- assert.equal(window.faMountClubHistoryUi(host),dispose);
+ assert.equal(window.fcMountClubHistoryUi({id:'other'}),null);
+ const host={id:'club-page'},dispose=window.fcMountClubHistoryUi(host);
+ assert.equal(window.fcMountClubHistoryUi(host),dispose);
  const api=window.faHistoryPlayerUI,trigger={closest:()=>({querySelector:()=>({textContent:'Goals'})}),focus(){focused.push(this)}};
  const record={value:7,holders:[{id:42,name:'Player Test',clubs:[{clubId:'IT-1',season:1}]}]};
  api.openPlayers(record,trigger,{showClub:false,seasonHref:(id,season)=>'/players/'+id+'?view=stats#player-stats-season-'+season});
@@ -670,7 +670,7 @@ test('NAV-PERSIST-01 Club record dialog has a disposable scope and releases scro
  dispose();dispose();assert.equal(scroll.style.overflow,'auto');assert.equal(portal[0].open,false);assert.equal(portal[0].removed,true);
  assert.equal(window.faHistoryPlayerUI,undefined);assert.equal(window.faHistoryDialog,undefined);
  const count=focused.length;
- const next=window.faMountClubHistoryUi({id:'club-page'});window.faHistoryPlayerUI.openPlayers(record,trigger,{showClub:false});
+ const next=window.fcMountClubHistoryUi({id:'club-page'});window.faHistoryPlayerUI.openPlayers(record,trigger,{showClub:false});
  assert.equal(scroll.style.overflow,'hidden');for(const fn of deferred.splice(0))fn();
  assert.equal(scroll.style.overflow,'hidden','obsolete close cannot unlock a later dialog');
  assert.equal(focused.includes(trigger),false);assert.equal(focused.length,count+1);
@@ -689,19 +689,19 @@ test('NAV-PERSIST-01 Competition History disposal releases dialogs, listeners an
  const panel={id:'competition-panel-history',dataset:{},querySelectorAll:()=>[],contains:()=>true,
   addEventListener(type,fn){listeners.add(fn)},removeEventListener(type,fn){listeners.delete(fn)}};
  const document={documentElement:{lang:'en'},getElementById:id=>id===panel.id?panel:null,
-  querySelector:s=>s==='.fa-shell-content-scroll'?scroll:null,createElement:element,
+  querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,createElement:element,
   createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
  const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id},faCompetitionContext:{definition:{id:'IT-1'}}};
  runInNewContext(source,{window,document});
- const dispose=window.faMountCompetitionHistoryUi(panel),api=window.faHistoryPlayerUI,records=window.faHistoryPlayerRecords,sync=window.faSyncHistoryRecords;
- assert.equal(window.faMountCompetitionHistoryUi(panel),dispose);assert.equal(listeners.size,2);
+ const dispose=window.fcMountCompetitionHistoryUi(panel),api=window.faHistoryPlayerUI,records=window.faHistoryPlayerRecords,sync=window.faSyncHistoryRecords;
+ assert.equal(window.fcMountCompetitionHistoryUi(panel),dispose);assert.equal(listeners.size,2);
  const staleListeners=[...listeners],trigger={closest:()=>({querySelector:()=>({textContent:'Goals'})}),focus(){focused.push(this)}};
  const record={value:7,holders:[{id:42,name:'Player Test',clubs:[]}]};
  api.openPlayers(record,trigger);
  assert.equal(portal.length,1);assert.equal(scroll.style.overflow,'hidden');
  dispose();dispose();assert.equal(scroll.style.overflow,'auto');assert.equal(portal[0].removed,true);
  assert.equal(listeners.size,0);assert.equal(window.faHistoryPlayerRecords,undefined);assert.equal(window.faSyncHistoryRecords,undefined);
- const next=window.faMountCompetitionHistoryUi(panel);assert.notEqual(next,dispose);assert.equal(listeners.size,2);
+ const next=window.fcMountCompetitionHistoryUi(panel);assert.notEqual(next,dispose);assert.equal(listeners.size,2);
  window.faHistoryPlayerUI.openPlayers(record,trigger);const count=focused.length;
  for(const fn of deferred.splice(0))fn();for(const fn of staleListeners)fn({target:{closest(){throw Error('stale listener')}}});
  records.clear();records.applyRecordSeasons([]);sync();api.openPlayers(record,trigger);

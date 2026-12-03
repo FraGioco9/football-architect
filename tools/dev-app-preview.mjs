@@ -3,8 +3,8 @@
 import { createPreviewServer } from "./dev-standings-preview.mjs";
 import { validateLanAddress } from "./dev.mjs";
 if (process.argv.length !== 2) throw Error("DEV app preview accepts no CLI flags");
-const lanAddress=process.env.FA_DEV_LAN==='1'
-  ? validateLanAddress(process.env.FA_DEV_LAN_HOST) : null;
+const lanAddress=process.env.FC_DEV_LAN==='1'
+  ? validateLanAddress(process.env.FC_DEV_LAN_HOST) : null;
 
 // Keep the canonical separate loopback origins unchanged, including local APIs.
 createPreviewServer({subdomains:true}).listen(2000, "127.0.0.1", () => {

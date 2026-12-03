@@ -1717,7 +1717,7 @@
   // Local and unconfigured preview hosts use the same canonical app paths.
   function appHref(route) {
     const host = (window.location.hostname || "").toLowerCase();
-    const previewOrigin = document.documentElement.dataset.faDevAppOrigin;
+    const previewOrigin = document.documentElement.dataset.fcDevAppOrigin;
     if (previewOrigin) {
       const path = route.replace(/^([^?#]*?)\/+(?=[?#]|$)/, "$1") || "/";
       return host === "app.localhost" ? path : previewOrigin + path;
@@ -1734,7 +1734,7 @@
     return (window.location.protocol || "https:") + "//app." + mainHost + clean;
   }
   function siteHref(path) {
-    const previewOrigin = document.documentElement.dataset.faDevSiteOrigin;
+    const previewOrigin = document.documentElement.dataset.fcDevSiteOrigin;
     if (previewOrigin) return previewOrigin + (path === "/" ? "" : path.replace(/^([^?#]*?)\/+(?=[?#]|$)/, "$1"));
     const host = (window.location.hostname || "").toLowerCase();
     if (!host.startsWith("app.")) return path;
@@ -1798,19 +1798,19 @@
   }
   function renderWorldProgress() {
     const snapshot=window.faWorldState?.get?.(),current=snapshot?.current;
-    const hint=window.faShellClockHint;
+    const hint=window.fcShellClockHint;
     // A one-shot navigation label is presentation-only; never hydrate world state.
     // Replace it as soon as the real source settles (including failure).
     const useHint=!!hint&&!current&&(!snapshot||snapshot.worldStatus==='pending'&&snapshot.source===hint.source)&&hint.lang===language();
-    if(hint&&!useHint)window.faShellClockHint=null;
+    if(hint&&!useHint)window.fcShellClockHint=null;
     const strings=copies[language()],day={en:'Day',de:'Tag',es:'Día',fr:'Jour',it:'Giorno'}[language()];
     const full=current?(snapshot.source==='dev'?'Debug · ':'')+(current.season===0?strings.noSeason:strings.historySeasonLabel+' '+current.season+' · '+day+' '+current.day+'/56'):(useHint?hint.full:'—');
     // Mobile is a shorter presentation of the same canonical public/dev day,
     // never a separate clock or an invented Season 1 / Day 1 fallback.
     const compact=current?(current.season===0?'S0':'S'+current.season+' · '+day[0].toUpperCase()+current.day+'/56'):(useHint?hint.short:'—');
-    for(const node of document.querySelectorAll('.fa-shell-date-full'))node.textContent=full;
-    for(const node of document.querySelectorAll('.fa-shell-date-short'))node.textContent=compact;
-    for(const node of document.querySelectorAll('.fa-shell-time')){
+    for(const node of document.querySelectorAll('.fc-shell-date-full'))node.textContent=full;
+    for(const node of document.querySelectorAll('.fc-shell-date-short'))node.textContent=compact;
+    for(const node of document.querySelectorAll('.fc-shell-time')){
       node.setAttribute('aria-label',current||useHint?full:strings.timeLabel+' —');
       node.title=current||useHint?full:strings.timeLabel+' —';
     }

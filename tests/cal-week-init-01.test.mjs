@@ -25,7 +25,7 @@ test('CAL-WEEK-INIT-04 late DEV clock snapshot reconciles first Week only',()=>{
  assert.match(source,/if\(pendingInitialWeek&&state\.view==='week'&&manualWeekDay===null\)/);
  assert.match(source,/const day=currentWeekDay\(\)/);
  assert.match(source,/if\(day!==state\.day\)\{state=\{\.\.\.state,day\};render\(\);\}/);
- assert.match(source,/fa:world-clock-snapshot/);
+ assert.match(source,/fc:world-clock-snapshot/);
 });
 test('CAL-WEEK-INIT-05 projection remains presentation-only; frozen model untouched',()=>{
  assert.doesNotMatch(source,/sessionStorage\.(?:setItem|removeItem)|localStorage\.(?:setItem|removeItem)/);

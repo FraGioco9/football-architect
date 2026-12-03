@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-kn" viewBox="0 0 640 480">
-<defs><mask id="fa-flag-rounded-kn" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fa-flag-rounded-kn)">
+<defs><mask id="fc-flag-rounded-kn" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fc-flag-rounded-kn)">
   <defs>
     <clipPath id="kn-a">
       <path fill-opacity=".7" d="M-80.1 0h682.7v512H-80.1z"/>

@@ -85,7 +85,7 @@ test('Admin directory and child pages have isolated, protected markup',async()=>
   assert.match(child,/class="app-link app-link-secondary admin-back"/);
   assert.match(child,/href="\/admin" data-admin-back/);
   assert.match(child,/aria-label="Back to Admin"/);
-  assert.match(child,/<svg[^>]*class="fa-icon"[^>]*>/);
+  assert.match(child,/<svg[^>]*class="fc-icon"[^>]*>/);
  }
  assert.doesNotMatch(calendar,/data-admin-players-form|\/assets\/admin-players\.js/);
  const {renderAdminPlayers}=await import('../tools/render-admin-settings.mjs');
@@ -122,10 +122,10 @@ test('Admin directory and child pages have isolated, protected markup',async()=>
  assert.ok(planPublicFiles().includes('assets/admin-permissions-cache.js'));
  const accountLogin=readFileSync(new URL('../assets/account-login.js',import.meta.url),'utf8');
  const accountProfile=readFileSync(new URL('../assets/account-settings.js',import.meta.url),'utf8');
- assert.match(accountLogin,/for\(const key of \['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1'\]/);
+ assert.match(accountLogin,/for\(const key of \['fc:admin:permissions:v1','fc:admin:nav-visible:v1','fc:player:anonymous:v1','fc:player:skip-login-session-probe:v1'\]/);
  assert.match(accountLogin,/sessionStorage\.removeItem\(key\)/);
- assert.match(accountProfile,/sessionStorage\.removeItem\('fa:admin:permissions:v1'\)/);
-  assert.match(accountProfile,/sessionStorage\.removeItem\('fa:admin:nav-visible:v1'\)/);
+ assert.match(accountProfile,/sessionStorage\.removeItem\('fc:admin:permissions:v1'\)/);
+  assert.match(accountProfile,/sessionStorage\.removeItem\('fc:admin:nav-visible:v1'\)/);
  assert.doesNotMatch(playersScript,/data-players-seed-help|playersSeedHelp|Same seed and options|Stesso seed e stesse opzioni|Gleicher Seed und gleiche Einstellungen|Misma semilla y opciones|Même graine et mêmes options/);
 
  assert.doesNotMatch(players,/data-admin-world|\/assets\/admin-settings\.js/);
@@ -182,7 +182,7 @@ test('Admin Contracts route uses canonical generator and the shared authorizatio
  assert.match(html,/src="\/assets\/players-nationality-tooltip.js"/);
  assert.ok(html.indexOf('src="/assets/players-nationality-tooltip.js"')<html.indexOf('src="/assets/admin-contracts.js"'));
  assert.match(source,/dataset\.playerCountry=p\.nationality/);
- assert.match(source,/faPlayersNationality\?\.name\(p\.nationality\)/);
+ assert.match(source,/fcPlayersNationality\?\.name\(p\.nationality\)/);
  assert.match(source,/img\.tabIndex=0/);
  assert.doesNotMatch(html,/src="\/assets\/admin-players.js"|src="\/assets\/admin-settings.js"/);
  assert.doesNotMatch(html,/data-contracts-(select|editor|all|selected-count|club-search|trigger|save|check)/);
@@ -229,7 +229,7 @@ test('Admin Contracts route uses canonical generator and the shared authorizatio
  assert.match(html,/class="app-link app-link-secondary" data-contract-draft-preview/);
  assert.match(html,/href="\/assets\/admin-licenses.css"/);
  assert.ok(html.indexOf('src="/assets/admin-licenses.js"')<html.indexOf('src="/assets/admin-contracts.js"'));
- assert.match(source,/faAdminDropdowns/);
+ assert.match(source,/fcAdminDropdowns/);
  assert.match(source,/credentials:'same-origin'/);
  assert.ok(isAllowlistedPublicPath('assets/admin-contracts.js'));
  assert.equal(parseRoute('/admin/contracts')?.canonical,'/admin/contracts');
@@ -249,7 +249,7 @@ test('Club licenses reuse app-native dropdowns and compact responsive table spac
  assert.match(styles,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(styles,/@media\(max-width:760px\)/);
  assert.match(styles,/min-height:30px;height:30px/);
- assert.match(styles,/--fa-radius-panel/);
+ assert.match(styles,/--fc-radius-panel/);
  assert.match(styles,/data-menu-placement="above"/);
 });
 
@@ -452,4 +452,39 @@ test('#915 S0-55 reset caption distinguishes permanent economic records from spo
  for(const [oldCopy,newCopy] of pairs){assert.ok(source.includes(newCopy),newCopy);assert.ok(!source.includes(oldCopy),oldCopy);}
  assert.ok(renderAdminReset().includes('<p data-inspection-copy="protected">'+pairs[0][1]+'</p>'));
  assert.ok(html.includes(renderAdminReset()));
+});
+
+test('Admin Matches uses the FC request stamp and preserves legacy reload throttling without caching private data',()=>{
+ const source=readFileSync(new URL('../assets/admin-matches.mjs',import.meta.url),'utf8');
+ const start=source.indexOf(" const requestStamp="),end=source.indexOf(" const node=",start);
+ assert.ok(start>=0&&end>start);
+ const make=new Function('sessionStorage','performance','Date',source.slice(start,end)+';return {initialDelay,recordRequest}');
+ const canonical='fc:admin:matches:last-request:v1',legacy='fa:admin:matches:last-request:v1';
+ const now=10000;
+ const scenario=(entries,blocked=false,type='reload')=>{
+  const values=new Map(entries);
+  const api=make({getItem:key=>values.get(key)??null,setItem:(key,value)=>{if(blocked)throw Error('blocked');values.set(key,value)},removeItem:key=>values.delete(key)}, {getEntriesByType:()=>[{type}]},{now:()=>now});
+  return {values,...api};
+ };
+ const migrated=scenario([[legacy,'9500']]);assert.equal(migrated.initialDelay(),1500);migrated.recordRequest();assert.deepEqual([...migrated.values],[[canonical,'10000']]);
+ const both=scenario([[canonical,'7000'],[legacy,'9900']]);assert.equal(both.initialDelay(),900);
+ const invalid=scenario([[canonical,'invalid'],[legacy,'9900']]);assert.equal(invalid.initialDelay(),900);
+ const blocked=scenario([[legacy,'9500']],true);blocked.recordRequest();assert.deepEqual([...blocked.values],[[legacy,'9500']]);
+ assert.equal(scenario([[legacy,'9500']],false,'navigate').initialDelay(),0);
+ assert.equal(scenario([]).initialDelay(),900);
+});
+
+test('Admin document globals and access notifications use one canonical FC contract',()=>{
+ const sources=Object.fromEntries(['admin-permissions-cache.js','admin-audit.js','admin-contracts.js','admin-inspection.js','admin-licenses.js','admin-matches.mjs','admin-monitoring.js','admin-players-preview.js','admin-players.js','admin-settings.js','player-detail.js','profile-navigation.js'].map(name=>[name,readFileSync(new URL('../assets/'+name,import.meta.url),'utf8')]));
+ assert.ok(sources['admin-permissions-cache.js'].includes('root.fcAdminPermissionsCache=api'));
+ assert.ok(sources['admin-licenses.js'].includes('root.fcAdminDropdowns=api.createDropdowns'));
+ for(const name of ['admin-contracts.js','admin-matches.mjs','admin-players-preview.js','admin-players.js','admin-settings.js','player-detail.js','profile-navigation.js'])assert.match(sources[name],/\.fcAdminPermissionsCache\?\.create/);
+ for(const name of ['admin-audit.js','admin-contracts.js','admin-matches.mjs'])assert.match(sources[name],/\.fcAdminDropdowns\?\./);
+ for(const name of ['admin-audit.js','admin-contracts.js','admin-inspection.js','admin-licenses.js','admin-matches.mjs','admin-monitoring.js','admin-players-preview.js','admin-players.js','admin-settings.js','player-detail.js']){
+  assert.match(sources[name],/\.fcAdminAccess=/);
+  assert.match(sources[name],/CustomEvent\('fc:admin-access'/);
+ }
+ assert.match(sources['profile-navigation.js'],/typeof win\.fcAdminAccess==='boolean'/);
+ assert.match(sources['profile-navigation.js'],/addEventListener\('fc:admin-access'/);
+ for(const source of Object.values(sources))assert.doesNotMatch(source,/faAdmin(?:PermissionsCache|Dropdowns|Access)|fa:admin-access/);
 });

@@ -99,7 +99,7 @@ async function invokeDevAdapter(db:Database,session:AdminSession,now:number,sour
  * DEV identities or images, no direct player/contract inserts in the opening,
  * no remote binding, no synthetic shortcut for the 6,400 actual signatures. */
 test('opening world end-to-end: audited 150 + 6250, all 320 treasuries, 6400 terms, restart and publication',{timeout:240*60*1000},async()=>{
- const state=await mkdtemp(join(tmpdir(),'fa-opening-full-')),now=Math.floor(Date.now()/1000);
+ const state=await mkdtemp(join(tmpdir(),'fc-opening-full-')),now=Math.floor(Date.now()/1000);
  let handle:Awaited<ReturnType<typeof openLocalDatabase>>|undefined,runner:Awaited<ReturnType<typeof openLocalOpeningRehearsal>>|undefined;
  const n=async(db:Database,sql:string)=>(await db.prepare(sql).first<{n:number}>())!.n;
  const open=()=>openLocalDatabase(state,{requireExisting:true,migrate:false});

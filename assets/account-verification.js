@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const translations={
 en:['Verify your email','Sign in','Checking verification link…','Email verified. You can now sign in.','This verification link is invalid or expired.','Verification unavailable. Please try later.'],
 it:['Verifica la tua email','Accedi','Controllo del link di verifica…','Email verificata. Ora puoi accedere.','Il link di verifica non è valido o è scaduto.','Verifica non disponibile. Riprova più tardi.'],

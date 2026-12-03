@@ -20,7 +20,7 @@ for(const [text,category] of [
 test('subprocess wrapper preserves nonzero exit and serializes first failure and expected/actual',()=>{
  const root=mkdtempSync(join(tmpdir(),'fa-diagnostics-'));
  try{
-  const r=spawnSync(process.execPath,['tools/ci-run.mjs','injected-assertion','--',process.execPath,'-e',"require('node:assert/strict').equal(1,24,'controlled failure')"],{env:{...process.env,FA_CI_REPORT_DIR:root},encoding:'utf8'});
+  const r=spawnSync(process.execPath,['tools/ci-run.mjs','injected-assertion','--',process.execPath,'-e',"require('node:assert/strict').equal(1,24,'controlled failure')"],{env:{...process.env,FC_CI_REPORT_DIR:root},encoding:'utf8'});
   assert.equal(r.status,1);assert.match(r.stderr,/First actionable failure/);
   const data=JSON.parse(readFileSync(join(root,readdirSync(root).find(f=>f.endsWith('.json'))),'utf8'));
   assert.equal(data.status,'FAIL');assert.equal(data.actual,'1,');assert.equal(data.expected,'24,');assert.ok(data.firstFailureMs>=0);assert.match(data.reproduce,/controlled failure/);
@@ -35,8 +35,8 @@ test('history flags same-head inconsistent outcomes as candidates, never proves 
 });
 
 test('PowerShell reproduction preserves safe scenario environment and omits secrets',()=>{
- const result=diagnose({text:'AssertionError: area',command:['node','tests/ci-opt-01-browser-smoke.mjs'],env:{FA_TARGET_AREA:'guide',FA_BROWSER_ENGINE:'webkit',PR_BASE_SHA:'a'.repeat(40),SECRET:'private'}});
- assert.match(result.reproduce,/\$env:FA_TARGET_AREA='guide'/);assert.match(result.reproduce,/\$env:FA_BROWSER_ENGINE='webkit'/);assert.doesNotMatch(result.reproduce,/SECRET|private/);
+ const result=diagnose({text:'AssertionError: area',command:['node','tests/ci-opt-01-browser-smoke.mjs'],env:{FC_TARGET_AREA:'guide',FC_BROWSER_ENGINE:'webkit',PR_BASE_SHA:'a'.repeat(40),SECRET:'private'}});
+ assert.match(result.reproduce,/\$env:FC_TARGET_AREA='guide'/);assert.match(result.reproduce,/\$env:FC_BROWSER_ENGINE='webkit'/);assert.doesNotMatch(result.reproduce,/SECRET|private/);
 });
 
 test('Node failure diagnostics give a focused replay with escaped test name and retain the complete suite command',()=>{
@@ -56,7 +56,7 @@ test('streamed TAP failure details include focused replay before the final artif
  try{
   const file=join(root,'stream.test.mjs');
   writeFileSync(file,"import test from 'node:test';import assert from 'node:assert/strict';test('score [stable]',()=>assert.equal(1,24));");
-  const env={...process.env,FA_CI_REPORT_DIR:root};delete env.NODE_TEST_CONTEXT;
+  const env={...process.env,FC_CI_REPORT_DIR:root};delete env.NODE_TEST_CONTEXT;
   const r=spawnSync(process.execPath,['tools/ci-run.mjs','stream','--',process.execPath,'--test','--test-reporter=tap',file],{env,encoding:'utf8'});
   assert.equal(r.status,1);assert.match(r.stderr,/Failure details/);
   const data=JSON.parse(readFileSync(join(root,readdirSync(root).find(f=>f.endsWith('.json'))),'utf8'));

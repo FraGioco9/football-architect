@@ -67,7 +67,7 @@ test("COMPETITIONS-06 generates 16 complete routes with inline Compact logos",()
   assert.ok(html.includes('src="/assets/competition-page.js" defer'),file);
   assert.ok(html.includes('data-division-variant="compact"'),file);
   assert.ok(html.includes('class="app-world-standing-table"'),file);
-  assert.ok(html.includes('class="fa-career-shell"'),file);
+  assert.ok(html.includes('class="fc-career-shell"'),file);
   assert.ok(!existsSync(new URL("../app/world/divisions/"+division.id.toLowerCase()+"/index.html",import.meta.url)));
  }
 });
@@ -109,7 +109,7 @@ test("COMPETITIONS-06 shared manifest exactly reflects the canonical provisional
 
 test("COMPETITIONS-06 shares one full shell, 11 standings columns and eight tabs",()=>{
  for(const html of [index,shared]){
-  assert.match(html,/<\/header>\s*<div class="fa-shell-content-scroll">\s*<main class="app-main"/);
+  assert.match(html,/<\/header>\s*<div class="fc-shell-content-scroll">\s*<main class="app-main"/);
   assert.match(html,/<\/main>\s*<footer class="app-footer">[^]*?<\/footer>\s*<\/div>\s*<\/div>/);
  }
  assert.ok(shared.includes('<main class="app-main" id="main-content" tabindex="-1">'));
@@ -213,7 +213,7 @@ test("COMPETITIONS-06 common runtime preserves localization, data safety and con
  assert.ok(css.includes(".app-world-standing-table tr>*:first-child{position:sticky"));
  assert.ok(css.includes(".app-world-standing-table tr>*:nth-child(2){position:sticky"));
  assert.ok(css.includes(".app-competition-panel[hidden]{display:none}"));
- assert.ok(css.includes(".app-world-flag-frame{display:inline-flex;align-items:center;justify-content:center;width:var(--fa-flag-width);height:var(--fa-flag-height);flex:none}"));
+ assert.ok(css.includes(".app-world-flag-frame{display:inline-flex;align-items:center;justify-content:center;width:var(--fc-flag-width);height:var(--fc-flag-height);flex:none}"));
  assert.ok(css.includes(".app-world-flag{display:block;width:100%;height:100%;flex:none;object-fit:contain;border:0;border-radius:0;clip-path:none}"));
  assert.ok(read("assets/flags/SOURCE.md").includes("lipis/flag-icons"));
  assert.ok(read("assets/flags/SOURCE.md").includes("MIT license"));
@@ -343,8 +343,8 @@ test("COMPETITIONS-ROUTE-02 uses the same inline flag markup on detail routes",(
 
 test("COMPETITION-TABS-UNIFORM-01: all eight tabs have identical widths in five languages",()=>{
  const css=read("assets/app.css"),app=read("assets/app.js"),theme=read("assets/landing.css");
- assert.ok(theme.includes("--fa-tab-width-regular:112px;"));
- assert.ok(css.includes(".app-competition-tab{flex:0 0 var(--fa-tab-width-regular);box-sizing:border-box;width:var(--fa-tab-width-regular);min-width:var(--fa-tab-width-regular);max-width:var(--fa-tab-width-regular);"));
+ assert.ok(theme.includes("--fc-tab-width-regular:112px;"));
+ assert.ok(css.includes(".app-competition-tab{flex:0 0 var(--fc-tab-width-regular);box-sizing:border-box;width:var(--fc-tab-width-regular);min-width:var(--fc-tab-width-regular);max-width:var(--fc-tab-width-regular);"));
  assert.ok(css.includes("overflow:hidden;text-overflow:ellipsis;text-align:center"));
  assert.ok(css.includes(".app-competition-tabs{display:flex;gap:4px;overflow-x:auto"));
  assert.ok(css.includes("@media(max-width:620px){.app-competition-tabs{--app-competition-tab-mobile-width:max(92px,calc((100% - 8px)/2.5))}"));
@@ -469,12 +469,12 @@ test('every competition serves a sporting-value-free desktop and mobile standing
 });
 
 test('standings loading keeps aria-busy synchronized with initial DEV hydration',()=>{
- const attributes={},dataset={faDevStandingsPending:'true'};let notify;
+ const attributes={},dataset={fcDevStandingsPending:'true'};let notify;
  const window={document:{documentElement:{dataset},getElementById:()=>({dataset:{faHistoryContentReady:'true'},setAttribute:(key,value)=>attributes[key]=value})},MutationObserver:class{constructor(callback){notify=callback;}observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
  window.faStandingsLoading.set('bootstrap',false);
  assert.equal(dataset.faStandingsLoading,'true');assert.equal(attributes['aria-busy'],'true');
- delete dataset.faDevStandingsPending;notify();
+ delete dataset.fcDevStandingsPending;notify();
  assert.equal(dataset.faStandingsLoading,'false');assert.equal(attributes['aria-busy'],'false');
  const finish=window.faStandingsLoading.begin();
  assert.equal(attributes['aria-busy'],'true');finish();assert.equal(attributes['aria-busy'],'false');

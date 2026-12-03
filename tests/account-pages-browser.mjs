@@ -2,8 +2,8 @@ import {requestHandshake} from './helpers/request-handshake.mjs';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
-const browser=await playwright[process.env.FA_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&process.env.FA_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
+const browser=await playwright[process.env.FC_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&process.env.FC_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const preview=createPreviewServer({subdomains:true,devPreview:false});
 let checks=0;
 async function chooseMenu(page,id,value){
@@ -21,7 +21,7 @@ try{
  for(const language of ['en','de','es','fr','it'])for(const theme of ['dark','light'])for(const width of [320,390,1440]){
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme);},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/api/player/session',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    let payload;
@@ -30,7 +30,7 @@ try{
    assert.equal(await page.locator('#nationality-search').count(),0,'Nationality menu has no search field');
    assert.equal(await page.locator('html').getAttribute('lang'),language);
    if(language==='en')assert.equal(new URL(page.url()).searchParams.has('lang'),false);
-   assert.equal(new URL(await page.locator('.fa-shell-sidebar .app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
+   assert.equal(new URL(await page.locator('.fc-shell-sidebar .app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
    assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
    const panel=page.locator('main.app-main .app-authentication-card');
    assert.equal(await panel.count(),1);
@@ -56,7 +56,7 @@ try{
  }
  const context=await browser.newContext();
  try{
-  await context.addInitScript(()=>{if(location.hostname==='localhost')localStorage.setItem('football-architect:language','fr');});
+  await context.addInitScript(()=>{if(location.hostname==='localhost')localStorage.setItem('football-conductor:language','fr');});
   const page=await context.newPage();let siteApi=0;
   await page.route('**/api/player/**',r=>{if(new URL(r.request().url()).hostname==='localhost')siteApi++;return r.fulfill({status:401,body:'{}',contentType:'application/json'});});
   await page.goto('http://localhost:2000/account/login/');
@@ -74,7 +74,7 @@ try{
   await page.goto('http://app.localhost:2000/account/recover/?lang=en');
   await page.locator('[name=email]').fill('synthetic@example.invalid');
   await page.locator('#request-button').click();await page.waitForFunction(()=>document.getElementById('request-button').disabled);
-  await page.evaluate(()=>window.faAccountUI.choose('it'));
+  await page.evaluate(()=>window.fcAccountUI.choose('it'));
   await resetHandshake.ready;await release();
   await page.waitForFunction(()=>!document.getElementById('request-button').disabled);
   assert.equal(await page.locator('#request-button').textContent(),'Invia email di recupero');checks++;
@@ -93,7 +93,7 @@ try{
   assert.equal(await page.locator('[name=city]').inputValue(),unicodeCity);
   await page.locator('[name=city]').fill('a'.repeat(101));
   assert.equal(await page.locator('[name=city]').evaluate(el=>el.validity.valid),false);checks++;
-  if(process.env.FA_ACCOUNT_SCREENSHOT)await page.screenshot({path:process.env.FA_ACCOUNT_SCREENSHOT,fullPage:true});
+  if(process.env.FC_ACCOUNT_SCREENSHOT)await page.screenshot({path:process.env.FC_ACCOUNT_SCREENSHOT,fullPage:true});
  }finally{await context.close();}
  console.log('Account page browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

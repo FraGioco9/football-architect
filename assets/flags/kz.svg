@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="flag-icons-kz" viewBox="0 0 640 480">
-<defs><mask id="fa-flag-rounded-kz" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fa-flag-rounded-kz)">
+<defs><mask id="fc-flag-rounded-kz" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fc-flag-rounded-kz)">
   <path fill="#00abc2" d="M0 0h640v480H0z"/>
   <g fill="#ffec2d">
     <g transform="matrix(.48 0 0 .48 345.8 201.6)">

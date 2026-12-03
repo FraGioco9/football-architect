@@ -8,6 +8,13 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('A05-12: generated pages remain byte-equivalent to the checked-in shell',()=>{
  const p=spawnSync(process.execPath,['tools/generate-app-pages.mjs','--check'],{cwd:root,encoding:'utf8',timeout:120000});
+ // A drift failure stays a failure. On the existing exact-head CI only, record
+ // reproducible canonical output differences from a clean isolated Git worktree.
+ if(p.status!==0&&process.env.GITHUB_ACTIONS==='true'&&/Generated output differs from checked-in file/.test(p.stderr||'')){
+  const diagnostic=spawnSync(process.execPath,['tools/diagnose-generated-drift.mjs'],{cwd:root,encoding:'utf8',timeout:240000,maxBuffer:16*1024*1024});
+  if(diagnostic.stdout)console.log(diagnostic.stdout.trimEnd());
+  if(diagnostic.status!==0)console.log('GEN_DRIFT_DIAGNOSTIC_FAILED '+(diagnostic.error?.message||diagnostic.status));
+ }
  assert.equal(p.status,0,p.stderr||p.stdout||p.error?.message);
  assert.match(p.stdout,/Static HTML matches checked-in pages/);
 });

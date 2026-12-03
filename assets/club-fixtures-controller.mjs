@@ -7,14 +7,14 @@ import './competition-rules-view.js';
 import './competition-tabs.js';
 
 export function mountClubFixtures({host,manifest}){
- const ui=window.faClubFixtures,state=window.faWorldState;
+ const ui=window.fcClubFixtures,state=window.faWorldState;
  const lifetime=new AbortController(),lifetimeSignal=lifetime.signal;
- const initialRoute=window.faClubModel.route(location.pathname);
- const active=()=>!lifetimeSignal.aborted&&!!initialRoute&&window.faClubModel.route(location.pathname)?.base===initialRoute.base;
+ const initialRoute=window.fcClubModel.route(location.pathname);
+ const active=()=>!lifetimeSignal.aborted&&!!initialRoute&&window.fcClubModel.route(location.pathname)?.base===initialRoute.base;
  let panel=null,snapshot={coverage:'loading',rows:[],competitions:[]},filter='all',epoch=0,abort=null,lastKey=null,catalogue=null;
  let previewSelection=null;
  const bindings=new Map();
- const route=()=>window.faClubModel.route(location.pathname);
+ const route=()=>window.fcClubModel.route(location.pathname);
  const selection=()=>ui.resolveSeason({current:state?.get?.().current?.season??null,
   requested:new URLSearchParams(location.search).get('season')});
  const season=()=>selection().season;
@@ -60,7 +60,7 @@ export function mountClubFixtures({host,manifest}){
   history.pushState(null,'',url.pathname+url.search+url.hash);
   if(key==='competition'){paint();return;}
   previewSelection=null;lastKey=null;normalizeLocation();
-  const nextSelection=identity();previewSelection=nextSelection;window.dispatchEvent(new Event('fa:club-fixtures-selection'));refresh();
+  const nextSelection=identity();previewSelection=nextSelection;window.dispatchEvent(new Event('fc:club-fixtures-selection'));refresh();
  };
  function paint(){
   if(!active()||route()?.view!=='fixtures')return;
@@ -127,7 +127,7 @@ export function mountClubFixtures({host,manifest}){
   for(const control of panel.querySelectorAll('[data-club-fixture-control]')){
    const id=control.dataset.clubFixtureControl,trigger=control.querySelector('button'),menu=control.querySelector('[role=listbox]'),options=[...menu.children];
    let binding=bindings.get(id);
-   if(!binding){binding=window.faBindCompetitionMenu(trigger,menu,options,value=>navigate(id==='season'?'season':'competition',value),control,{signal:lifetimeSignal});bindings.set(id,binding);}
+   if(!binding){binding=window.fcBindCompetitionMenu(trigger,menu,options,value=>navigate(id==='season'?'season':'competition',value),control,{signal:lifetimeSignal});bindings.set(id,binding);}
    else binding.update(options);
    binding.sync(String(id==='season'?chosen:filter));
   }
@@ -153,11 +153,11 @@ export function mountClubFixtures({host,manifest}){
   const current=state.get(),clubKey=route().countryId+'-'+route().clubId,selectedSeason=season();
   const publish=value=>{if(!active()||signal.aborted||seq!==epoch||key!==identity())return;snapshot=value;paint();};
   if(current.source==='dev'){
-   if(window.faDevPreviewMode!==true||window.faDebugEnabled===false){publish({coverage:'unavailable',rows:[],competitions:[]});return;}
-   const value=window.faDevClubFixturesSnapshot;
+   if(window.fcDevPreviewMode!==true||window.fcDebugEnabled===false){publish({coverage:'unavailable',rows:[],competitions:[]});return;}
+   const value=window.fcDevClubFixturesSnapshot;
    if(current.current?.season===0){publish({source:'dev',coverage:'unstarted',rows:[],competitions:[]});return;}
    if(value?.source==='dev'&&value.clubKey===clubKey&&value.season===selectedSeason&&value.currentSeason===current.current?.season&&value.day===current.current?.day&&value.provenance?.kind==='fictional'&&value.provenance.sourceRef==='dev-fictional-preview'&&value.provenance.approved===false&&Array.isArray(value.rows)&&Array.isArray(value.competitions))publish(value);
-   else if(window.faDevClubFixturesPublished)publish({coverage:'unavailable',rows:[],competitions:[]});
+   else if(window.fcDevClubFixturesPublished)publish({coverage:'unavailable',rows:[],competitions:[]});
    return;
   }
   if(!current.world||current.worldStatus!=='ready'){
@@ -188,8 +188,8 @@ export function mountClubFixtures({host,manifest}){
   })();
  }
  const unsubscribe=state?.subscribe(refresh);
- for(const name of ['fa:source-change','fa:dev-world-day-change','fa:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();},{signal:lifetimeSignal});
- window.addEventListener('fa:club-fixtures-preview',()=>{lastKey=null;refresh();},{signal:lifetimeSignal});
+ for(const name of ['fa:source-change','fc:dev-world-day-change','fc:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();},{signal:lifetimeSignal});
+ window.addEventListener('fc:club-fixtures-preview',()=>{lastKey=null;refresh();},{signal:lifetimeSignal});
  window.addEventListener('pagehide',()=>{abort?.abort();epoch++;cache.clear();hideTip();lastKey=null;},{signal:lifetimeSignal});
  window.addEventListener('pageshow',()=>refresh(),{signal:lifetimeSignal});
  // Filter-only Back/Forward keeps the verified season/world identity.
@@ -230,7 +230,7 @@ export function mountClubFixtures({host,manifest}){
   // request Fixtures again, or DEV's shared History publication loops forever.
   if(route()?.view!=='fixtures'){previewSelection=null;hideTip();return;}
   const selection=identity();
-  if(selection!==previewSelection){previewSelection=selection;window.dispatchEvent(new Event('fa:club-fixtures-selection'));}
+  if(selection!==previewSelection){previewSelection=selection;window.dispatchEvent(new Event('fc:club-fixtures-selection'));}
   refresh();
  }};
 }

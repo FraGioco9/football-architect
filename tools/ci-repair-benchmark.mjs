@@ -25,7 +25,7 @@ const testHash=files=>hash(files.map(f=>readFileSync(f,'utf8')).join('\n'));
 function execute(args,{reportDir}={}){
  return new Promise((resolve,reject)=>{
   const start=performance.now();let text='',stderr='',detectionMs=null,diagnosisMs=null;
-  const env={...process.env,...(reportDir?{FA_CI_REPORT_DIR:reportDir}:{})};
+  const env={...process.env,...(reportDir?{FC_CI_REPORT_DIR:reportDir}:{})};
   // Each sample is an independent Node runner, including when the benchmark is itself tested.
   delete env.NODE_TEST_CONTEXT;
   const child=spawn(process.execPath,args,{env,stdio:['ignore','pipe','pipe']});
@@ -82,7 +82,7 @@ async function sample(kind,root,workFactor){
 }
 export async function runRepairBenchmark({trials=3,workFactor=50000}={}){
  if(!Number.isSafeInteger(trials)||trials<1||trials>10||!Number.isSafeInteger(workFactor)||workFactor<1||workFactor>1000000)throw Error('Invalid bounded benchmark inputs');
- const root=mkdtempSync(join(tmpdir(),'fa-repair-benchmark-')),results=[];
+ const root=mkdtempSync(join(tmpdir(),'fc-repair-benchmark-')),results=[];
  try{
   for(let i=0;i<trials;i++){
    const pair={};for(const kind of (i%2?['after','before']:['before','after'])){const dir=join(root,i+'-'+kind);mkdirSync(dir);pair[kind]=await sample(kind,dir,workFactor);}

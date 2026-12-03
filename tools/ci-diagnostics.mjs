@@ -11,7 +11,7 @@ export function diagnose({text='',command=[],exitCode=1,signal=null,category,env
  const primary=lines.findIndex(l=>/not ok|AssertionError|(?:^|\s)Error:|error:|BLOCKED:/.test(l));
  const excerpt=lines.slice(Math.max(primary,0),Math.max(primary,0)+32).join('\n');
  const normalized=excerpt.replace(/^.*duration_ms:.*$/gm,'').replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z\s*/g,'').replace(/\(\d+(?:\.\d+)?ms\)/g,'(<time>)');
- const scenarioKeys=['FA_TARGET_AREA','FA_BROWSER_ENGINE','FA_AUTH_BROWSER','PR_BASE_SHA'];
+ const scenarioKeys=['FC_TARGET_AREA','FC_BROWSER_ENGINE','FC_AUTH_BROWSER','PR_BASE_SHA'];
  const scenarioEnv=Object.fromEntries(scenarioKeys.filter(k=>env[k]).map(k=>[k,env[k]]));
  const assignments=Object.entries(scenarioEnv).map(([k,v])=>"$env:"+k+"='"+String(v).replaceAll("'","''")+"'");
  const portable=command[0]===process.execPath?['node',...command.slice(1)]:command[0]==='python3'?['py',...command.slice(1)]:command;

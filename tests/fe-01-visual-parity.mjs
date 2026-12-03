@@ -8,19 +8,117 @@ import {PNG} from "pngjs";
 const base=process.env.PR_BASE_SHA;
 assert.match(base||"",/^[0-9a-f]{40}$/);
 const files=["assets/landing.css","assets/app.css","assets/account.css","assets/clubs-directory.css","assets/club-page.css","assets/competition-awards.css","assets/admin-settings.css"];
+// Exact reviewed identifier-only migration. Compare historical CSS against current
+// markup by translating only these retired names; never normalize CSS values,
+// declaration order, geometry, focus, screenshots or unlisted selectors.
+const retiredCssNames=new Set([
+ "--fa-bracket-crest-size",
+ "--fa-bracket-score-inset",
+ "--fa-bracket-score-width",
+ "--fa-control-height-compact",
+ "--fa-control-height-filter",
+ "--fa-control-height-regular",
+ "--fa-crest-shield-fill",
+ "--fa-crest-shield-shape",
+ "--fa-crest-skeleton-fill",
+ "--fa-dropdown-shadow",
+ "--fa-field-error-color",
+ "--fa-field-focus-border",
+ "--fa-field-hover-bg",
+ "--fa-field-hover-border",
+ "--fa-field-transition",
+ "--fa-flag-height",
+ "--fa-flag-width",
+ "--fa-radius-control",
+ "--fa-radius-panel",
+ "--fa-record-heading",
+ "--fa-shell-accent",
+ "--fa-shell-border",
+ "--fa-space-3",
+ "--fa-space-4",
+ "--fa-stats-row-height",
+ "--fa-stats-skeleton-club-name",
+ "--fa-stats-skeleton-player-name",
+ "--fa-stats-skeleton-value-width",
+ "--fa-tab-width-regular",
+ "--fa-table-fade-left",
+ "--fa-table-fade-right",
+ "--fa-text-body",
+ "--fa-text-control",
+ "--fa-text-panel-heading",
+ "data-fa-debug-pending",
+ "data-fa-dev-season-transition",
+ "data-fa-dev-seasons",
+ "data-fa-dev-standings-pending",
+ "fa-career-shell",
+ "fa-dev-stats-card",
+ "fa-dev-stats-closing",
+ "fa-dev-stats-club-link",
+ "fa-dev-stats-dialog",
+ "fa-dev-stats-dialog-close",
+ "fa-dev-stats-dialog-header",
+ "fa-dev-stats-empty",
+ "fa-dev-stats-expand",
+ "fa-dev-stats-expand-placeholder",
+ "fa-dev-stats-grid",
+ "fa-dev-stats-leader-card",
+ "fa-dev-stats-leader-grid",
+ "fa-dev-stats-nav",
+ "fa-dev-stats-player-empty",
+ "fa-dev-stats-player-label",
+ "fa-dev-stats-player-portrait",
+ "fa-dev-stats-preseason",
+ "fa-dev-stats-rank",
+ "fa-dev-stats-section",
+ "fa-dev-stats-team-card",
+ "fa-dev-stats-team-name",
+ "fa-dev-stats-top",
+ "fa-icon",
+ "fa-shell-club",
+ "fa-shell-content-scroll",
+ "fa-shell-date-full",
+ "fa-shell-date-short",
+ "fa-shell-link",
+ "fa-shell-nav",
+ "fa-shell-nav-group",
+ "fa-shell-nav-group-items",
+ "fa-shell-nav-group-title",
+ "fa-shell-nav-secondary",
+ "fa-shell-primary",
+ "fa-shell-search",
+ "fa-shell-sidebar",
+ "fa-shell-sidebar-head",
+ "fa-shell-time",
+ "fa-shell-topbar",
+ "fa-shell-workspace",
+ "fa-skip-link",
+ "fa-stats-backdrop-in",
+ "fa-stats-backdrop-out",
+ "fa-stats-dialog-in",
+ "fa-stats-dialog-out"
+]);
+function alignBrandSelectors(older,newer){
+ const identifier=/(?:--|data-)?(?:fa|fc)-[A-Za-z0-9_-]+/g;
+ const current=new Set(newer.match(identifier)||[]);
+ return older.replace(identifier,name=>{
+  const canonical=name.replace('fa-','fc-');
+  return retiredCssNames.has(name)&&!current.has(name)&&current.has(canonical)?canonical:name;
+ });
+}
 const changes=new Map();
 const insetIntro={app:false,club:false};
 for(const file of files){
  let older=execFileSync("git",["show",base+":"+file],{encoding:"utf8",maxBuffer:3e6});
  const newer=readFileSync(file,"utf8");
  const changed=older!==newer;
+ older=alignBrandSelectors(older,newer);
  // Normalize only the approved #532 sitewide 25x20 -> 20x16 flag change.
  // The rest of the PR-base CSS, geometry and focus comparisons remain strict.
  if(file==="assets/app.css"){
-  const oldRoot=":root{--fa-flag-width:25px;--fa-flag-height:20px;";
-  const newRoot=":root{--fa-flag-width:20px;--fa-flag-height:16px;";
+  const oldRoot=":root{--fc-flag-width:25px;--fc-flag-height:20px;";
+  const newRoot=":root{--fc-flag-width:20px;--fc-flag-height:16px;";
   const oldFrame=".app-world-flag-frame{width:25px;height:20px;aspect-ratio:5/4}";
-  const newFrame=".app-world-flag-frame{width:var(--fa-flag-width);height:var(--fa-flag-height);aspect-ratio:5/4}";
+  const newFrame=".app-world-flag-frame{width:var(--fc-flag-width);height:var(--fc-flag-height);aspect-ratio:5/4}";
   if(newer.includes(newRoot)&&newer.includes(newFrame)&&(older.includes(oldRoot)||older.includes(oldFrame))){
    assert.ok(older.includes(oldRoot)&&older.includes(oldFrame),"FE-01 baseline flag rules must match approved old dimensions");
    older=older.replace(oldRoot,newRoot).replace(oldFrame,newFrame);
@@ -53,16 +151,16 @@ assert.ok(changes.size,"FE-01 CSS source was not changed");
 const routes=[
  {path:"/",site:true,selectors:[".site-header",".language-trigger",".cta"]},
  {path:"/guide/",site:true,selectors:[".site-header",".language-trigger",".guide-main"]},
- {path:"/dashboard",selectors:[".fa-shell-topbar",".app-panel",".app-link"]},
- {path:"/calendar",selectors:[".fa-shell-topbar",".calendar-season-picker .language-trigger",".calendar-arrow"]},
- {path:"/settings",selectors:[".fa-shell-topbar",".language-trigger",".app-panel"]},
+ {path:"/dashboard",selectors:[".fc-shell-topbar",".app-panel",".app-link"]},
+ {path:"/calendar",selectors:[".fc-shell-topbar",".calendar-season-picker .language-trigger",".calendar-arrow"]},
+ {path:"/settings",selectors:[".fc-shell-topbar",".language-trigger",".app-panel"]},
  {path:"/competitions/it-1/standings",selectors:[".app-competition-header",".app-competition-tab",".app-competition-season .language-trigger"]},
  {path:"/competitions/int-1/fixtures",selectors:[".app-competition-header",".app-competition-tab",".app-fixtures-arrow"]},
  {path:"/clubs",selectors:[".nav01-filters>input",".nav01-filter .language-trigger",".nav01-card"]},
  // The Club page is intentionally redesigned in this PR. Its inner layout,
  // first paint, typography and mobile hit areas have dedicated Club QA.
  // FE-01 still checks the unchanged shell chrome on the Club route.
- {path:"/clubs/it/1/overview",selectors:[".fa-shell-topbar",".fa-shell-sidebar"]}
+ {path:"/clubs/it/1/overview",selectors:[".fc-shell-topbar",".fc-shell-sidebar"]}
 ];
 const profiles=[
  {width:320,theme:"dark",language:"en"},{width:390,theme:"light",language:"de"},
@@ -78,8 +176,8 @@ try{
   const measure=async(stage)=>{
    const context=await browser.newContext({viewport:{width:profile.width,height:900},colorScheme:profile.theme,reducedMotion:"reduce"});
    await context.addInitScript(data=>{
-    localStorage.setItem("football-architect:theme",data.theme);
-    localStorage.setItem("football-architect:language",data.language);
+    localStorage.setItem("football-conductor:theme",data.theme);
+    localStorage.setItem("football-conductor:language",data.language);
    },{theme:profile.theme,language:profile.language});
    if(route.path.startsWith("/account/"))await context.route("**/api/player/session",req=>req.fulfill({status:401,contentType:"application/json",body:"{}"}));
    await context.route("**/*.css",request=>{
@@ -139,8 +237,19 @@ try{
     let focused=null;
     if(await target.count()&&await target.isVisible()){
      await target.focus();
-     // Sample after the reduced-motion focus transition has painted in both contexts.
+     // Flush the focused style and await real transition completion before sampling.
+     // Reduced motion still allows a .01ms CSS transition; two frames alone
+     // do not guarantee that its finish has been committed under runner load.
+     await target.evaluate(el=>{ void getComputedStyle(el).borderColor; });
      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     if(route.path==="/clubs"){
+      await page.waitForFunction(selector=>{
+       const el=document.querySelector(selector);
+       if(!el||document.activeElement!==el)return false;
+       void getComputedStyle(el).borderColor;
+       return !el.getAnimations().some(animation=>animation instanceof CSSTransition&&animation.playState!=="finished"&&animation.playState!=="idle");
+      },route.selectors[0],{timeout:5000});
+     }
      focused=await collect();
     }
     const screenshot=route.path==="/"&&profile.width===390&&profile.theme==="light"

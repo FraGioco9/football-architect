@@ -2,8 +2,8 @@
 /* The shared shell is a flex column bounded by the dynamic viewport.
  * Only Inbox opts into its remaining height; preserve the common footer. */
 .app-main:has(>[data-inbox-page]){display:flex;flex:1 1 0;min-height:0;box-sizing:border-box;padding-bottom:var(--app-page-pad-top)}
-.fa-shell-content-scroll:has(>[data-inbox-page],>.app-main>[data-inbox-page])>.app-footer{flex-shrink:0}
-.app-inbox{display:flex;flex-direction:column;flex:1 1 0;gap:var(--fa-space-3);min-width:0;min-height:0}
+.fc-shell-content-scroll:has(>[data-inbox-page],>.app-main>[data-inbox-page])>.app-footer{flex-shrink:0}
+.app-inbox{display:flex;flex-direction:column;flex:1 1 0;gap:var(--fc-space-3);min-width:0;min-height:0}
 .app-inbox>.app-page-title,.app-inbox>#inbox-status,.app-inbox>#inbox-login{flex-shrink:0}
 .app-inbox [hidden]{display:none!important}
 .inbox-layout.app-panel{display:grid;flex:1 1 0;grid-template-columns:minmax(0,44fr) minmax(0,56fr);grid-template-rows:minmax(0,1fr);align-items:stretch;min-width:0;min-height:160px;padding:0;overflow:hidden}

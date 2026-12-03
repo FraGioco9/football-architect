@@ -1,7 +1,7 @@
 /* Manual Admin club licenses. No consumer-side authority is inferred from the UI. */
 ((root,factory)=>{
  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
- if(root.document){root.faAdminDropdowns=api.createDropdowns;api.mount(root)}
+ if(root.document){root.fcAdminDropdowns=api.createDropdowns;api.mount(root)}
 })(typeof window==='undefined'?globalThis:window,()=>{
  'use strict';
  const labels={
@@ -134,8 +134,8 @@
   const club=el('[data-licenses-club]'),query=el('[data-licenses-query]'),account=el('[data-licenses-account]');
   const rows=el('[data-licenses-rows]'),history=el('[data-licenses-history]'),message=el('[data-licenses-message]');
   let data=null,working=false,loadCounter=0,searchCounter=0;
-  const announceAccess=allowed=>{win.faAdminAccess=allowed;
-   win.dispatchEvent(new win.CustomEvent('fa:admin-access',{detail:allowed}));};
+  const announceAccess=allowed=>{win.fcAdminAccess=allowed;
+   win.dispatchEvent(new win.CustomEvent('fc:admin-access',{detail:allowed}));};
   const locale=()=>labels[doc.documentElement.lang]||labels.en;
   const l=k=>locale()[k]||labels.en[k]||k;
   const show=(value)=>{message.textContent=value||''};
@@ -215,8 +215,8 @@
     credentials:'same-origin',headers:body?{'Content-Type':'application/json','X-CSRF-Token':body.csrf}:undefined,
     body:body?JSON.stringify(body.payload):undefined});
    let result;try{result=await response.json()}catch{throw Error('http_'+response.status)}
-   if(!response.ok){if(response.status===401)win.faInboxNavigation?.clear();throw Error(result?.error?.code||'http_'+response.status)}
-   win.faInboxNavigation?.accept(result);return result;
+   if(!response.ok){if(response.status===401)win.fcInboxNavigation?.clear();throw Error(result?.error?.code||'http_'+response.status)}
+   win.fcInboxNavigation?.accept(result);return result;
   }
   async function load(){
    const ticket=++loadCounter;

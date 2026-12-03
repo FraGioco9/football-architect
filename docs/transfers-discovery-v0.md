@@ -1,6 +1,6 @@
 # Transfers — discovery V0 boundary
 
-Status: **implementation in Draft/HOLD** under [#587](https://github.com/FraGioco9/football-architect/issues/587), coordinated with [#755](https://github.com/FraGioco9/football-architect/issues/755). This is the **read model only**, not a functional transfer or asset marketplace.
+Status: **implementation in Draft/HOLD** under [#587](https://github.com/FraGioco9/football-conductor/issues/587), coordinated with [#755](https://github.com/FraGioco9/football-conductor/issues/755). This is the **read model only**, not a functional transfer or asset marketplace.
 
 ## Delivered in this first slice
 

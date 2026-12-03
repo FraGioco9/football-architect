@@ -55,8 +55,8 @@ async function fixtureContext(config){
  const ctx=await browser.newContext({viewport:{width:config.width,height:config.height},deviceScaleFactor:1,
   colorScheme:config.theme,reducedMotion:'reduce',locale:config.language,hasTouch:config.width<=390});
  await ctx.addInitScript(({language,theme})=>{
-  localStorage.setItem('football-architect:language',language);
-  localStorage.setItem('football-architect:theme',theme);
+  localStorage.setItem('football-conductor:language',language);
+  localStorage.setItem('football-conductor:theme',theme);
  },config);
  // An account session is explicitly anonymous. No real credentials or remote service are used.
  await ctx.route('**/api/player/session',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
@@ -186,7 +186,7 @@ try{
    await page.waitForFunction(()=>window.faCompetitionContext?.definition?.id==='IT-1'&&
     document.documentElement.dataset.faHistoryLoading!=='true',null,{timeout:15000});
    const m=await page.evaluate(()=>{
-    const host=document.querySelector('.fa-shell-content-scroll');
+    const host=document.querySelector('.fc-shell-content-scroll');
     const panel=document.querySelector('#competition-panel-history');
     const limit=panel?.getBoundingClientRect(),cards=[...(panel?.querySelectorAll('.app-competition-stat-card')||[])]
      .filter(card=>{const s=getComputedStyle(card);return s.display!=='none'&&s.visibility!=='hidden'&&card.getBoundingClientRect().width>0})

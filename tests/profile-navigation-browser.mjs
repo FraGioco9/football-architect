@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
-const browser=await playwright[process.env.FA_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&process.env.FA_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
+const browser=await playwright[process.env.FC_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&process.env.FC_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const preview=createPreviewServer({subdomains:true,devPreview:false});
 let checks=0;
 // A document navigation may detach the source execution context before the
@@ -17,14 +17,14 @@ async function recordNavigationSource(page,selector,key){
   const capture=()=>{
    const account=document.getElementById('app-nav-profile'),drawer=document.getElementById('shell-sidebar');
    return {identity:account.dataset.shellIdentity,busy:account.getAttribute('aria-busy'),svg:account.querySelector('svg').innerHTML,
-    position:rect(account),search:rect(document.querySelector('.fa-shell-search')),
-    drawerOpen:drawer.hasAttribute('data-open'),workspaceInert:document.querySelector('.fa-shell-workspace').inert};
+    position:rect(account),search:rect(document.querySelector('.fc-shell-search')),
+    drawerOpen:drawer.hasAttribute('data-open'),workspaceInert:document.querySelector('.fc-shell-workspace').inert};
   };
   const frames=[];
   const save=()=>sessionStorage.setItem(key,JSON.stringify(frames));
   target.addEventListener('click',()=>{
    frames.push(capture());
-   window.dispatchEvent(new Event('fa:navigation-change'));
+   window.dispatchEvent(new Event('fc:navigation-change'));
    frames.push(capture());save();
   },{once:true});
   window.addEventListener('pagehide',()=>{if(frames.length){frames.push(capture());save()}},{once:true});
@@ -41,7 +41,7 @@ try{
  for(const language of Object.keys(labels))for(const width of [320,390,1440])for(const authenticated of [false,true]){
   const context=await browser.newContext({viewport:{width,height:900}});
   try{
-   await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
+   await context.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let permissionReads=0;
    await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill({status:authenticated?200:401,json:authenticated?{permissions:[]}:{}})});
@@ -64,7 +64,7 @@ try{
    assert.equal(await profile.evaluate(el=>el.closest('header')!==null),true);
    assert.equal(new URL(await page.locator('.app-brand').getAttribute('href'),page.url()).pathname,'/dashboard');
    if(language==='en')assert.equal(new URL(await profile.getAttribute('href'),page.url()).searchParams.has('lang'),false);
-   assert.equal(await page.locator('.fa-shell-nav #app-nav-profile').count(),0);
+   assert.equal(await page.locator('.fc-shell-nav #app-nav-profile').count(),0);
    assert.equal(sessions,0,'Public page load does not probe player session');
    await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/player/permissions').length===1);
    assert.equal(permissionReads,1,'One permission read on the public page');
@@ -91,9 +91,9 @@ try{
     assert.equal(sessions,1,'clicking current Account does not reload or probe');
     assert.equal(permissionReads,1,'Account must not duplicate the public permission read');
     assert.equal(await page.locator('#protected .app-skeleton-bar').count(),0);
-    assert.equal(await page.locator('.fa-shell-topbar').isVisible(),true);
-    assert.equal(await page.locator('#fa-skip-link').getAttribute('href'),'#main-content');
-    assert.equal(await page.locator('.fa-shell-topbar #app-nav-profile[aria-current="page"]').getAttribute('id'),'app-nav-profile');
+    assert.equal(await page.locator('.fc-shell-topbar').isVisible(),true);
+    assert.equal(await page.locator('#fc-skip-link').getAttribute('href'),'#main-content');
+    assert.equal(await page.locator('.fc-shell-topbar #app-nav-profile[aria-current="page"]').getAttribute('id'),'app-nav-profile');
     assert.equal(await page.locator('h1').textContent(),labels[language]);
     assert.equal(await page.locator('#identity').textContent(),'synthetic@example.invalid');
     assert.equal(await page.locator('#username-row').isVisible(),true);
@@ -224,7 +224,7 @@ try{
    await page.locator('[name=email]').fill('synthetic@example.invalid');
    await page.locator('[name=password]').fill('synthetic-password-123');
    await page.locator('#submit').click();
-   if(attempt===0){await page.locator('#message[data-kind="error"]').filter({hasText:/credentials/i}).waitFor();assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),new URL(previous).pathname+new URL(previous).search);}
+   if(attempt===0){await page.locator('#message[data-kind="error"]').filter({hasText:/credentials/i}).waitFor();assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:login-return')),new URL(previous).pathname+new URL(previous).search);}
   }
   await page.waitForURL(previous);checks++;
  }finally{await journey.close()}
@@ -273,14 +273,14 @@ try{
   await page.waitForFunction(()=>document.readyState==='complete');
   assert.deepEqual(origins,['/account'],'expired Account has one authoritative GET; Login skips duplicate');
   assert.deepEqual(visited,['/calendar','/account','/account/login']);
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),source.pathname+source.search);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:login-return')),source.pathname+source.search);
   assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');checks++;
  }finally{await expired.close()}
  // Confirmed guest: hold the destination response and inspect the source page
  // during the transition. No interim Account label, icon or extra navigation.
  const guest=await browser.newContext({viewport:{width:390,height:844}});
  try{
-  await guest.addInitScript(()=>sessionStorage.setItem('fa:player:anonymous:v1','1'));
+  await guest.addInitScript(()=>sessionStorage.setItem('fc:player:anonymous:v1','1'));
   const page=await guest.newPage(),visited=[];let sessionProbes=0,releaseLogin,loginRequested;
   const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
   await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
@@ -290,7 +290,7 @@ try{
   await page.goto('http://app.localhost:2000/dashboard');
   const link=page.locator('#app-nav-profile');await link.waitFor();
   assert.equal(await link.getAttribute('data-shell-identity'),'signin');
-  const before=await link.boundingBox(),search=await page.locator('.fa-shell-search').boundingBox();
+  const before=await link.boundingBox(),search=await page.locator('.fc-shell-search').boundingBox();
   await recordNavigationSource(page,'#app-nav-profile','qa:guest-source');
   const click=link.click();
   try{await Promise.race([requested,click.then(()=>requested)]);}finally{releaseLogin()}
@@ -304,7 +304,7 @@ try{
   // controller. Unrelated world requests need not become globally idle.
   await page.waitForFunction(()=>document.readyState==='complete'&&
    document.documentElement.dataset.accountReady==='true'&&
-   sessionStorage.getItem('fa:player:skip-login-session-probe:v1')===null);
+   sessionStorage.getItem('fc:player:skip-login-session-probe:v1')===null);
   assert.equal(sessionProbes,0,'Confirmed guest must not reissue the session GET on Login');
   await page.locator('#app-nav-profile').click();
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -316,7 +316,7 @@ try{
  // Login remains responsible for a single real restore check.
  const unknownGuest=await browser.newContext({viewport:{width:390,height:844}});
  try{
-  await unknownGuest.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:false,president:false,coach:false,club:null})}});
+  await unknownGuest.addInitScript(()=>{window.fcNavigationPreview={current:()=>({signedIn:false,president:false,coach:false,club:null})}});
   const page=await unknownGuest.newPage(),api=[],visited=[];
   let releaseLogin,loginRequested;
   const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
@@ -401,11 +401,11 @@ try{
    const idle=await appearance(inactive),active=await appearance(selected);
    await inactive.hover();
    assert.deepEqual(await appearance(inactive),idle,'Mobile links must not show hover');
-   await drawer.locator('.fa-shell-nav').evaluate(n=>{n.scrollTop=n.scrollHeight});
-   assert.ok(await drawer.locator('.fa-shell-nav').evaluate(n=>n.scrollTop>0),'Drawer must be scrollable');
+   await drawer.locator('.fc-shell-nav').evaluate(n=>{n.scrollTop=n.scrollHeight});
+   assert.ok(await drawer.locator('.fc-shell-nav').evaluate(n=>n.scrollTop>0),'Drawer must be scrollable');
    assert.deepEqual(await appearance(inactive),idle,'Scrolling must not highlight a link');
    assert.deepEqual(await appearance(selected),active,'Scrolling preserves the current route');
-   await drawer.locator('.fa-shell-nav').evaluate(n=>{n.scrollTop=0});
+   await drawer.locator('.fc-shell-nav').evaluate(n=>{n.scrollTop=0});
    await page.mouse.move(380,0);
    checks++;
   }
@@ -556,7 +556,7 @@ try{
   await drawer.waitFor({state:'hidden'});
   assert.equal(await drawer.getAttribute('data-drawer-entered'),null);
   assert.equal(await drawer.evaluate(n=>n.inert),true);
-  assert.equal(await page.locator('.fa-shell-workspace').evaluate(n=>n.inert),false);
+  assert.equal(await page.locator('.fc-shell-workspace').evaluate(n=>n.inert),false);
   await page.evaluate(async()=>{
    const menu=document.getElementById('shell-menu'),close=document.querySelector('.shell-close');
    menu.click();
@@ -566,7 +566,7 @@ try{
   await page.waitForFunction(()=>{const n=document.getElementById('shell-sidebar');return n.hasAttribute('data-drawer-entered')&&Math.abs(n.getBoundingClientRect().left)<0.1});
   assert.equal(await menu.getAttribute('aria-expanded'),'true');
   assert.equal(await drawer.evaluate(n=>n.inert),false);
-  assert.equal(await page.locator('.fa-shell-workspace').evaluate(n=>n.inert),true);
+  assert.equal(await page.locator('.fc-shell-workspace').evaluate(n=>n.inert),true);
   await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
   checks++;
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -589,24 +589,24 @@ try{
   await page.route('**/api/players?*',async route=>{playerReads++;await wait();await route.fulfill({status:503,json:{}})});
   await page.route('**/clubs/_shared/identity.json',async route=>{clubReads++;await wait();await route.continue()});
   await page.goto('http://app.localhost:2000/dashboard');
-  await page.waitForFunction(()=>document.querySelector('.fa-shell-date-full')?.textContent.includes('15/56'));
+  await page.waitForFunction(()=>document.querySelector('.fc-shell-date-full')?.textContent.includes('15/56'));
   await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
-  const clock=await page.locator('.fa-shell-date-full').textContent();
+  const clock=await page.locator('.fc-shell-date-full').textContent();
   assert.equal(worldReads,1,'One World read on cold Dashboard');
   await page.evaluate(()=>{
-   window.__firstPaintShell=[...document.querySelectorAll('#shell-sidebar,.fa-shell-topbar,.app-brand-symbol,.fa-shell-date-full,#app-nav-profile')];
+   window.__firstPaintShell=[...document.querySelectorAll('#shell-sidebar,.fc-shell-topbar,.app-brand-symbol,.fc-shell-date-full,#app-nav-profile')];
   });
   const shellUnchanged=()=>page.evaluate(()=>window.__firstPaintShell?.every(node=>node.isConnected)&&
-    [...document.querySelectorAll('#shell-sidebar,.fa-shell-topbar,.app-brand-symbol,.fa-shell-date-full,#app-nav-profile')].every((node,i)=>node===window.__firstPaintShell[i]));
+    [...document.querySelectorAll('#shell-sidebar,.fc-shell-topbar,.app-brand-symbol,.fc-shell-date-full,#app-nav-profile')].every((node,i)=>node===window.__firstPaintShell[i]));
   for(const [selector,path] of [['[data-nav01-players]','/players'],['[data-nav01-clubs]','/clubs']]){
    const before=worldReads;
    gate=new Promise(r=>unblock=r);seen=new Promise(r=>requestSeen=r);hold=true;
    try{
     await page.locator(selector).click({noWaitAfter:true});await seen;
     await page.waitForURL(url=>url.pathname===path);
-    await page.locator('.fa-shell-date-full').waitFor();
+    await page.locator('.fc-shell-date-full').waitFor();
     assert.equal(await shellUnchanged(),true,'First paint retains the same clock, logo, Account and shell nodes');
-    assert.equal(await page.locator('.fa-shell-date-full').textContent(),clock,'Clock must not reset while requests are pending');
+    assert.equal(await page.locator('.fc-shell-date-full').textContent(),clock,'Clock must not reset while requests are pending');
     assert.equal(worldReads,before,'No World read while the new directory is pending');
     assert.equal(await page.locator(selector).getAttribute('aria-current'),'page');
     assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
@@ -621,9 +621,9 @@ try{
  // club for Roster, independently of the page used to reach it.
  const clubSelection=await browser.newContext({viewport:{width:1440,height:900}});
  try{
-  await clubSelection.addInitScript(()=>{window.faNavigationPreview={current:()=>({signedIn:true,coach:true,president:false,club:{id:'IT-3',path:'/clubs/it/3',name:'Test club',primaryColor:'#000000',secondaryColor:'#FFFFFF'}})}});
+  await clubSelection.addInitScript(()=>{window.fcNavigationPreview={current:()=>({signedIn:true,coach:true,president:false,club:{id:'IT-3',path:'/clubs/it/3',name:'Test club',primaryColor:'#000000',secondaryColor:'#FFFFFF'}})}});
   const page=await clubSelection.newPage();
-  const active=()=>page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').evaluateAll(els=>els.map(el=>el.hasAttribute('data-nav01-clubs')?'clubs':el.dataset.shellItem||el.id));
+  const active=()=>page.locator('#shell-sidebar .fc-shell-link[aria-current="page"]').evaluateAll(els=>els.map(el=>el.hasAttribute('data-nav01-clubs')?'clubs':el.dataset.shellItem||el.id));
   await page.goto('http://app.localhost:2000/clubs');
   await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
   assert.deepEqual(await active(),['clubs']);
@@ -656,7 +656,7 @@ try{
  for(const language of Object.keys(labels)){
  const publicProfiles=await browser.newContext({viewport:{width:390,height:844}});
  try{
-  await publicProfiles.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
+  await publicProfiles.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),language);
    const page=await publicProfiles.newPage(),requests=[];
    let current='Agent01';
    const missing={en:'Profile not found',it:'Profilo non trovato',de:'Profil nicht gefunden',es:'Perfil no encontrado',fr:'Profil introuvable'}[language];
@@ -672,7 +672,7 @@ try{
   // rather than only supporting warm arrival from Dashboard.
   if(language==='en'){
    await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
-   await page.evaluate(()=>{window.__profileColdNodes=['#shell-sidebar','.fa-shell-topbar','.app-brand-symbol','#app-nav-profile','#main-content','#app-settings'].map(s=>[s,document.querySelector(s)]);});
+   await page.evaluate(()=>{window.__profileColdNodes=['#shell-sidebar','.fc-shell-topbar','.app-brand-symbol','#app-nav-profile','#main-content','#app-settings'].map(s=>[s,document.querySelector(s)]);});
    const documentRequests=[];
    const observe=r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())documentRequests.push(new URL(r.url()).pathname)};
    page.on('request',observe);
@@ -713,7 +713,7 @@ try{
  for(const [language,theme,width] of [['en','dark',1440],['de','light',390],['es','dark',320],['fr','light',1440],['it','dark',390]]){
   const context=await browser.newContext({viewport:{width,height:844}});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme)},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme)},{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    const origin='http://app.localhost:2000',id='00000000-0000-4000-8000-000000000001',csrf='a'.repeat(64);
    const item={id,sender:{kind:'system'},kind:'information',category:'club_license',templateKey:'license.assigned',payload:{clubKey:'IT-1'},createdAt:1700000000,readAt:null};
@@ -770,7 +770,7 @@ try{
    const geometry=await page.evaluate(()=>{
     const box=s=>document.querySelector(s).getBoundingClientRect();
     const main=document.querySelector('#main-content'),pad=parseFloat(getComputedStyle(main).paddingBottom);
-    const panel=box('#inbox-layout'),list=box('#inbox-list'),shell=box('.fa-shell-content-scroll');
+    const panel=box('#inbox-layout'),list=box('#inbox-list'),shell=box('.fc-shell-content-scroll');
     return {panelHeight:panel.height,mainGap:Math.abs(box('#main-content').bottom-pad-panel.bottom),listGap:Math.abs(list.bottom-panel.bottom),listHeight:list.height,shellBottom:shell.bottom,panelBottom:panel.bottom};
    });
    assert.ok(geometry.panelHeight>420,'Inbox fills remaining vertical space');
@@ -840,7 +840,21 @@ try{
    await scrollEnd();
    assert.equal(await page.locator('#inbox-list .inbox-entry').last().getAttribute('data-message-id'),allRows[53].id);
    assert.equal(await page.locator('#inbox-prev,#inbox-next,#inbox-page-number').count(),0);
-   signedIn=false;await page.reload();await page.locator('#inbox-login').waitFor();
+   signedIn=false;
+   if(language==='en'){
+    // A real storage event from a still-open legacy document must clear private rows and reauthenticate.
+    const oldTab=await context.newPage();
+    try{
+     await oldTab.route('**/inbox-namespace-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Isolated legacy storage fixture</title>'}));
+     await oldTab.goto(origin+'/inbox-namespace-fixture');
+     const priorSessions=sessionReads;
+     await oldTab.evaluate(()=>localStorage.setItem('fa:inbox:session-epoch:v1','legacy-session-switch'));
+     await page.locator('#inbox-login').waitFor();
+     assert.equal(sessionReads,priorSessions+1,'Legacy epoch change must trigger one fresh session check');
+     assert.equal(await page.locator('#inbox-list .inbox-entry').count(),0);
+     assert.equal(await page.locator('#app-nav-inbox').count(),0);
+    }finally{await oldTab.close()}
+   }else{await page.reload();await page.locator('#inbox-login').waitFor();}
    assert.equal(await page.locator('#inbox-list .inbox-entry').count(),0);
    assert.equal(await page.locator('#app-nav-inbox').count(),0);
    assert.deepEqual(errors,[]);checks++;

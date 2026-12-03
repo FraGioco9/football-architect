@@ -1,7 +1,7 @@
 /* Public Players directory: approved public D1 projection and stable two-view layout. */
 (() => {
  'use strict';
- if(window.faMountPlayersDirectory)return;
+ if(window.fcMountPlayersDirectory)return;
  const mounted=new WeakMap();
  const compactPlayerName=full=>{
   const m=/^(\S+)\s+(.+)$/u.exec(String(full||'').trim());
@@ -178,7 +178,7 @@
   appendStatus.setAttribute('role','status');appendStatus.setAttribute('aria-live','polite');
   appendStatus.setAttribute('aria-atomic','true');sentinel.after(appendStatus);
   const announceAppend=copy=>{appendStatus.textContent=copy;};
-  const scrollPane=document.querySelector('.fa-shell-content-scroll');
+  const scrollPane=document.querySelector('.fc-shell-content-scroll');
   let state=parseLocation(),ticket=0,current=null,lastCount=null,status='loading';
   let loadedThrough=state.page,appendPending=false,appendError='',batchAbort=null;
   // A generated small identity catalogue replaces the full 320-club profile
@@ -321,7 +321,7 @@
     const key=section.dataset.playersFilterSection;
     const index=['nationality','position','age','height','foot','attributes'].indexOf(key);
     const label=section.querySelector('[data-players-section-label]');
-    if(label)label.textContent=key==='value'?(globalThis.faMarketValue?.label(language())||'Market value')+(globalThis.faMarketValue?.PUBLIC_CURRENCY?' ('+globalThis.faMarketValue.PUBLIC_CURRENCY.symbol+')':''):t.sections[index];
+    if(label)label.textContent=key==='value'?(globalThis.fcMarketValue?.label(language())||'Market value')+(globalThis.fcMarketValue?.PUBLIC_CURRENCY?' ('+globalThis.fcMarketValue.PUBLIC_CURRENCY.symbol+')':''):t.sections[index];
     const count=section.querySelector('[data-players-section-count]');
     if(count){count.hidden=!counts[key];count.textContent=counts[key]?String(counts[key]):'';}
    }
@@ -425,7 +425,7 @@
    if(state.view==='overview'){
     addHeader(t.columns[2],'positions');
     addHeader(t.columns[1],'age');addHeader(t.columns[3],'height');addHeader(t.columns[4],'foot');
-    addHeader(globalThis.faMarketValue?.label(language())||'Market value','market_value_cc');
+    addHeader(globalThis.fcMarketValue?.label(language())||'Market value','market_value_cc');
     row.lastElementChild.classList.add('app-market-value-col');
     const club=document.createElement('th');club.scope='col';club.className='app-players-club-col';club.textContent=t.club;row.append(club);
     addHeader(contractLocale()[4],'agent');row.lastElementChild.classList.add('app-players-agent-col');
@@ -466,7 +466,7 @@
   }
   function flagCell(tr,player){
    const td=document.createElement('td'),flag=Object.hasOwn(flags,player.nationality)?flags[player.nationality]:null;
-   if(flag){const image=document.createElement('img');image.className='app-players-nationality-flag';image.width=20;image.height=15;image.alt=window.faPlayersNationality?.name(player.nationality)||player.nationality;image.dataset.playerCountry=player.nationality;image.tabIndex=0;image.src='/assets/flags/'+flag+'.svg';td.append(image)}
+   if(flag){const image=document.createElement('img');image.className='app-players-nationality-flag';image.width=20;image.height=15;image.alt=window.fcPlayersNationality?.name(player.nationality)||player.nationality;image.dataset.playerCountry=player.nationality;image.tabIndex=0;image.src='/assets/flags/'+flag+'.svg';td.append(image)}
    else td.textContent=player.nationality||'';
    tr.append(td);
   }
@@ -543,7 +543,7 @@
      cell(tr,Number.isSafeInteger(player.age)?String(player.age):'—');
      cell(tr,Number.isSafeInteger(player.height_cm)?String(player.height_cm)+' cm':'—');
      cell(tr,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     cell(tr,globalThis.faMarketValue?.formatCompactCc(player.market_value_cc,language())||'—').classList.add('app-market-value-col');
+     cell(tr,globalThis.fcMarketValue?.formatCompactCc(player.market_value_cc,language())||'—').classList.add('app-market-value-col');
      clubCell(tr,player);agentCell(tr,player);
     }else if(state.view==='contracts'){
      cell(tr,positionsShown.join(', ')||'—');cell(tr,Number.isSafeInteger(player.age)?String(player.age):'—');
@@ -642,7 +642,7 @@
     }
     current={...data,players};loadedThrough=restoredPage;status='ready';paint(current);
     if(hint&&restoredPage===hint.loadedThrough){
-     const pane=document.querySelector('.fa-shell-content-scroll');
+     const pane=document.querySelector('.fc-shell-content-scroll');
      if(pane)pane.scrollTop=hint.scrollTop;
      body.querySelector('a.app-player-name-link[href="/players/'+hint.playerId+'"]')?.focus({preventScroll:true});
     }
@@ -947,7 +947,7 @@
   let closeFallback=null,restoreTriggerFocus=true;
   const drawerOpen=()=>!!filterDialog?.matches(':popover-open');
   function syncDrawerTop(){
-   const header=document.querySelector('.fa-shell-topbar');
+   const header=document.querySelector('.fc-shell-topbar');
    const bottom=Math.max(0,Math.ceil(header?.getBoundingClientRect().bottom??60));
    filterDialog?.style.setProperty('--players-filter-top',bottom+'px');
   }
@@ -1035,7 +1035,7 @@
    if(!link||!body.contains(link)||!current)return;
    const playerId=Number(link.getAttribute('href')?.split('/').pop());
    if(!Number.isSafeInteger(playerId)||playerId<1)return;
-   const pane=document.querySelector('.fa-shell-content-scroll');
+   const pane=document.querySelector('.fc-shell-content-scroll');
    const base=history.state&&typeof history.state==='object'&&!Array.isArray(history.state)?history.state:{};
    history.replaceState({...base,faPlayersReturn:{
     source:location.pathname+location.search,startPage:state.page,loadedThrough,
@@ -1066,7 +1066,7 @@
     const motion=expandAnimations.get(section);if(motion){motion.onfinish=null;motion.cancel();}
    }
    restoreTriggerFocus=false;finishFilterClose();
-   window.faPlayersNationality?.hide?.();
+   window.fcPlayersNationality?.hide?.();
    delete document.documentElement.dataset.playersView;
    delete document.documentElement.dataset.playersGroup;
    pager.remove();sentinel.remove();appendStatus.remove();
@@ -1076,7 +1076,7 @@
   syncControls();revealActiveGroup();syncUrl('replaceState');load(state.page);
   return dispose;
  }
- window.faMountPlayersDirectory=init;
+ window.fcMountPlayersDirectory=init;
  function start(){
   const root=document.querySelector('#app-divisions[aria-labelledby="players-title"]');
   if(location.pathname.replace(/\/+$/,'')!=='/players'||!root)return;

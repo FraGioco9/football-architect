@@ -17,7 +17,7 @@ import {readLocalOpeningInventory} from '../src/opening-world-inventory.ts';
 import {fundOpeningFixture} from './fixtures/opening-funding.ts';
 
 test('committed prepare and idempotency outcome survive local D1 close and reopen',async()=>{
- const state=await mkdtemp(join(tmpdir(),'fa-prepare-persist-')),now=Math.floor(Date.now()/1000);
+ const state=await mkdtemp(join(tmpdir(),'fc-prepare-persist-')),now=Math.floor(Date.now()/1000);
  const session={actor:{id:'fixture',email:'fixture@example.invalid'},digest:'c'.repeat(64),credentialVersion:1,csrfDigest:'d'.repeat(64),unified:{playerId:'fixture-player',sessionDigest:'c'.repeat(64),csrfDigest:'d'.repeat(64)}};
  let handle=await openLocalDatabase(state);
  try{
@@ -68,7 +68,7 @@ test('committed prepare and idempotency outcome survive local D1 close and reope
 });
 
 test('opening world local plan and receipts survive close/reopen without rematching existing youth', {timeout:180000},async()=>{
- const state=await mkdtemp(join(tmpdir(),'fa-opening-persist-')),now=Math.floor(Date.now()/1000);
+ const state=await mkdtemp(join(tmpdir(),'fc-opening-persist-')),now=Math.floor(Date.now()/1000);
  const session={actor:{id:'opening-restart-fixture',email:'opening-restart@example.invalid'},digest:'c'.repeat(64),credentialVersion:1,csrfDigest:'d'.repeat(64),unified:{playerId:'opening-restart-player',sessionDigest:'c'.repeat(64),csrfDigest:'d'.repeat(64)}};
  let setup:Awaited<ReturnType<typeof openLocalDatabase>>|undefined,run:Awaited<ReturnType<typeof openLocalOpeningRehearsal>>|undefined;
  try{

@@ -1,7 +1,7 @@
 // LAND-01–06: five languages; shared preference for future Guide and Home.
 (() => {
   "use strict";
-  const STORAGE_KEY = "football-architect:language";
+  const STORAGE_KEY = "football-conductor:language", LEGACY_KEY = "football-architect:language";
   const SUPPORTED = ["en","de","es","fr","it"];
   const messages = {
     en: {
@@ -77,10 +77,10 @@
   };
   // Insert a keyboard-only bypass before the site/app shell without rewriting generated HTML.
   const mainContent = document.getElementById("main-content");
-  if (mainContent?.focus && document.body?.insertBefore && !document.getElementById("fa-skip-link")) {
+  if (mainContent?.focus && document.body?.insertBefore && !document.getElementById("fc-skip-link")) {
     const skip = document.createElement("a");
-    skip.id = "fa-skip-link";
-    skip.className = "fa-skip-link";
+    skip.id = "fc-skip-link";
+    skip.className = "fc-skip-link";
     skip.href = "#main-content";
     skip.dataset.i18n = "skipMain";
     skip.textContent = (messages[document.documentElement.lang] || messages.en).skipMain;
@@ -104,6 +104,17 @@
   const accessible = [...document.querySelectorAll("[data-i18n-aria]")];
   const actions = [...document.querySelectorAll("[data-destination]")];
   const valid = (value) => SUPPORTED.includes(value) ? value : "en";
+  function saveLanguage(value) {
+    try { window.localStorage.setItem(STORAGE_KEY, value); window.localStorage.removeItem(LEGACY_KEY); }
+    catch { /* The current language remains active. */ }
+  }
+  function savedLanguage() {
+    const saved=window.localStorage.getItem(STORAGE_KEY);
+    if(SUPPORTED.includes(saved))return saved;
+    const legacy=window.localStorage.getItem(LEGACY_KEY);
+    if(SUPPORTED.includes(legacy)){saveLanguage(legacy);return legacy;}
+    return "en";
+  }
   let language = "en";
   let activeIndex = 0;
   function translate(value, persist = false) {
@@ -124,8 +135,7 @@
     }
     if (labels.some(node => node.dataset.i18n === "guideTitle")) document.title = copy.guideTitle + " — Football Conductor";
     if (persist) {
-      try { window.localStorage.setItem(STORAGE_KEY, language); }
-      catch { /* Language remains active if storage is unavailable. */ }
+      saveLanguage(language);
     }
     // localStorage is origin-scoped: carry the supported language to trusted app links.
     for(const link of typeof URL==='function'&&window.location?.href?document.querySelectorAll('a[href]'):[]){
@@ -208,8 +218,8 @@
   // Public CTA uses app.<domain>; local and unconfigured previews use canonical paths.
   const previewHost = (window.location?.hostname || "").toLowerCase();
   const preview = [...document.querySelectorAll('a.cta-primary')][0];
-  if (preview && document.documentElement.dataset.faDevAppOrigin) {
-    preview.href = document.documentElement.dataset.faDevAppOrigin + "/dashboard";
+  if (preview && document.documentElement.dataset.fcDevAppOrigin) {
+    preview.href = document.documentElement.dataset.fcDevAppOrigin + "/dashboard";
   } else if (preview && previewHost.startsWith("app.")) {
     preview.href = "/dashboard";
   } else if (preview && previewHost && !/^(?:localhost|::1)$/.test(previewHost) &&
@@ -242,9 +252,9 @@
   }
 
   let initial = "en";
-  try { initial = valid(window.localStorage.getItem(STORAGE_KEY)); }
+  try { initial = savedLanguage(); }
   catch { /* Private browsing may deny storage. */ }
   const carried=typeof URL==='function'&&window.location?.href?new URL(window.location.href).searchParams.get('lang'):null;
-  if(SUPPORTED.includes(carried)){initial=carried;try{window.localStorage.setItem(STORAGE_KEY,initial)}catch{}}
+  if(SUPPORTED.includes(carried)){initial=carried;saveLanguage(initial);}
   translate(initial);
 })(); 

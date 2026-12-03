@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
-const engine=process.env.FA_AUTH_BROWSER||'chromium';
-const browser=await playwright[engine].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&engine!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
+const engine=process.env.FC_AUTH_BROWSER||'chromium';
+const browser=await playwright[engine].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&engine!=='webkit'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const server=createPreviewServer();let checks=0;
 try{
  server.listen(2000,'127.0.0.1');await once(server,'listening');
@@ -14,17 +14,17 @@ try{
    await context.addInitScript(()=>{
     // This test explicitly enters fictional Debug Season 0. With Debug OFF,
     // an unavailable public API is only pending, not a verified empty result.
-    sessionStorage.setItem('football-architect:debug-enabled','on');
-    sessionStorage.setItem('football-architect:standings-dev-season','0');
+    sessionStorage.setItem('football-conductor:debug-enabled','on');
+    sessionStorage.setItem('football-conductor:standings-dev-season','0');
    });
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
    await page.waitForFunction(()=>window.faCompetitionRoute&&window.faFixtures&&
-    document.documentElement.dataset.faDevCurrentSeason==='0'&&
+    document.documentElement.dataset.fcDevCurrentSeason==='0'&&
     document.documentElement.dataset.faStandingsLoading==='false'&&
     !!document.querySelector('#app-standings-body .app-competition-empty-row')&&
     !!document.querySelector('#app-standings-compact-list .app-world-mobile-empty'));
-   assert.equal(await page.evaluate(()=>document.documentElement.dataset.faDevCurrentSeason),'0');
+   assert.equal(await page.evaluate(()=>document.documentElement.dataset.fcDevCurrentSeason),'0');
    assert.equal(await page.evaluate(()=>window.faCompetitionContext.seasonData),null,'Season 0 cannot fabricate season results');
    assert.equal(await page.locator('#app-standings-body [data-world-club],#app-standings-compact-list [data-world-club]').count(),0,
     'Unconfirmed Season 0 entrants must not be rendered for any competition');
@@ -59,16 +59,16 @@ try{
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
    await context.addInitScript(()=>{
-    sessionStorage.setItem('football-architect:debug-enabled','on');
-    sessionStorage.setItem('football-architect:standings-dev-season','1');
-    sessionStorage.setItem('football-architect:standings-dev-matchdays','0');
+    sessionStorage.setItem('football-conductor:debug-enabled','on');
+    sessionStorage.setItem('football-conductor:standings-dev-season','1');
+    sessionStorage.setItem('football-conductor:standings-dev-matchdays','0');
    });
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
-   await page.waitForFunction(()=>window.faDebugEnabled===true&&!!window.faCompetitionContextApi&&
-    !!window.faStandingsMobile&&document.documentElement.dataset.faDevStandingsPending===undefined);
+   await page.waitForFunction(()=>window.fcDebugEnabled===true&&!!window.faCompetitionContextApi&&
+    !!window.faStandingsMobile&&document.documentElement.dataset.fcDevStandingsPending===undefined);
    const accepted=await page.evaluate(async()=>{
-    const c=window.faCompetitionContext,manifest=await window.faCompetitionManifestPromise;
+    const c=window.faCompetitionContext,manifest=await window.fcCompetitionManifestPromise;
     const division=manifest.divisions.find(d=>d.id===c.definition.id);
     const participants=division?division.clubs:manifest.divisions.filter(d=>d.tier===1).flatMap(d=>d.clubs.slice(0,3));
     const standings=participants.map(club=>({club,played:0,won:0,drawn:0,lost:0,

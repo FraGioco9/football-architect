@@ -34,34 +34,34 @@ const dashboardMarkup=readFileSync(new URL("../templates/dashboard-overview.html
 const calendarFallback = "          <div class=\"app-panel app-calendar-empty\">\n            <h2 data-app-i18n=\"calendarStatus\">Schedule not available</h2>\n            <p data-app-i18n=\"calendarStatusText\">Match scheduling has not been implemented in this app foundation. No fixtures or results are being simulated.</p>\n            <a class=\"app-link app-link-secondary\" href=\"/dashboard\" data-app-i18n=\"backDashboard\">Back to Dashboard</a>\n          </div>";
 const pages = {
   "dashboard": {
-    "@@FA_LINE_008@@": "  <title>Dashboard — Football Conductor</title>",
-    "@@FA_LINE_032@@": "            <a class=\"fa-shell-link is-active\" id=\"app-nav-dashboard\" href=\"/dashboard\" data-app-view=\"dashboard\" aria-current=\"page\" aria-label=\"Dashboard\" data-app-aria=\"dashboard\">",
-    "@@FA_LINE_036@@": "            <a class=\"fa-shell-link\" id=\"app-nav-calendar\" href=\"/calendar\" data-app-view=\"calendar\" aria-label=\"Calendar\" data-app-aria=\"calendar\">",
-    "@@FA_LINE_044@@": "            <a class=\"fa-shell-link\" id=\"app-nav-settings\" href=\"/settings\" data-app-view=\"settings\" aria-label=\"Settings\" data-app-aria=\"settings\">",
-    "@@FA_LINE_077@@": "        <section id=\"app-dashboard\" class=\"app-view\" aria-labelledby=\"dashboard-title\">",
-    "@@FA_LINE_099@@": "        <section id=\"app-calendar\" class=\"app-view\" aria-labelledby=\"calendar-title\" hidden>",
-    "@@FA_CALENDAR_BODY@@": calendarFallback,
-    "@@FA_LINE_107@@": "        <section id=\"app-settings\" class=\"app-view app-settings-view\" aria-labelledby=\"settings-title\" hidden>"
+    "@@FC_LINE_008@@": "  <title>Dashboard — Football Conductor</title>",
+    "@@FC_LINE_032@@": "            <a class=\"fc-shell-link is-active\" id=\"app-nav-dashboard\" href=\"/dashboard\" data-app-view=\"dashboard\" aria-current=\"page\" aria-label=\"Dashboard\" data-app-aria=\"dashboard\">",
+    "@@FC_LINE_036@@": "            <a class=\"fc-shell-link\" id=\"app-nav-calendar\" href=\"/calendar\" data-app-view=\"calendar\" aria-label=\"Calendar\" data-app-aria=\"calendar\">",
+    "@@FC_LINE_044@@": "            <a class=\"fc-shell-link\" id=\"app-nav-settings\" href=\"/settings\" data-app-view=\"settings\" aria-label=\"Settings\" data-app-aria=\"settings\">",
+    "@@FC_LINE_077@@": "        <section id=\"app-dashboard\" class=\"app-view\" aria-labelledby=\"dashboard-title\">",
+    "@@FC_LINE_099@@": "        <section id=\"app-calendar\" class=\"app-view\" aria-labelledby=\"calendar-title\" hidden>",
+    "@@FC_CALENDAR_BODY@@": calendarFallback,
+    "@@FC_LINE_107@@": "        <section id=\"app-settings\" class=\"app-view app-settings-view\" aria-labelledby=\"settings-title\" hidden>"
   },
   "calendar": {
-    "@@FA_LINE_008@@": "  <title>Calendar — Football Conductor</title>",
-    "@@FA_LINE_032@@": "            <a class=\"fa-shell-link\" id=\"app-nav-dashboard\" href=\"/dashboard\" data-app-view=\"dashboard\" aria-label=\"Dashboard\" data-app-aria=\"dashboard\">",
-    "@@FA_LINE_036@@": "            <a class=\"fa-shell-link is-active\" id=\"app-nav-calendar\" href=\"/calendar\" data-app-view=\"calendar\" aria-current=\"page\" aria-label=\"Calendar\" data-app-aria=\"calendar\">",
-    "@@FA_LINE_044@@": "            <a class=\"fa-shell-link\" id=\"app-nav-settings\" href=\"/settings\" data-app-view=\"settings\" aria-label=\"Settings\" data-app-aria=\"settings\">",
-    "@@FA_LINE_077@@": "        <section id=\"app-dashboard\" class=\"app-view\" aria-labelledby=\"dashboard-title\" hidden>",
-    "@@FA_LINE_099@@": "        <section id=\"app-calendar\" class=\"app-view\" aria-labelledby=\"calendar-title\">",
-    "@@FA_CALENDAR_BODY@@": renderWorldCalendar(),
-    "@@FA_LINE_107@@": "        <section id=\"app-settings\" class=\"app-view app-settings-view\" aria-labelledby=\"settings-title\" hidden>"
+    "@@FC_LINE_008@@": "  <title>Calendar — Football Conductor</title>",
+    "@@FC_LINE_032@@": "            <a class=\"fc-shell-link\" id=\"app-nav-dashboard\" href=\"/dashboard\" data-app-view=\"dashboard\" aria-label=\"Dashboard\" data-app-aria=\"dashboard\">",
+    "@@FC_LINE_036@@": "            <a class=\"fc-shell-link is-active\" id=\"app-nav-calendar\" href=\"/calendar\" data-app-view=\"calendar\" aria-current=\"page\" aria-label=\"Calendar\" data-app-aria=\"calendar\">",
+    "@@FC_LINE_044@@": "            <a class=\"fc-shell-link\" id=\"app-nav-settings\" href=\"/settings\" data-app-view=\"settings\" aria-label=\"Settings\" data-app-aria=\"settings\">",
+    "@@FC_LINE_077@@": "        <section id=\"app-dashboard\" class=\"app-view\" aria-labelledby=\"dashboard-title\" hidden>",
+    "@@FC_LINE_099@@": "        <section id=\"app-calendar\" class=\"app-view\" aria-labelledby=\"calendar-title\">",
+    "@@FC_CALENDAR_BODY@@": renderWorldCalendar(),
+    "@@FC_LINE_107@@": "        <section id=\"app-settings\" class=\"app-view app-settings-view\" aria-labelledby=\"settings-title\" hidden>"
   },
   "settings": {
-    "@@FA_LINE_008@@": "  <title>Settings — Football Conductor</title>",
-    "@@FA_LINE_032@@": "            <a class=\"fa-shell-link\" id=\"app-nav-dashboard\" href=\"/dashboard\" data-app-view=\"dashboard\" aria-label=\"Dashboard\" data-app-aria=\"dashboard\">",
-    "@@FA_LINE_036@@": "            <a class=\"fa-shell-link\" id=\"app-nav-calendar\" href=\"/calendar\" data-app-view=\"calendar\" aria-label=\"Calendar\" data-app-aria=\"calendar\">",
-    "@@FA_LINE_044@@": "            <a class=\"fa-shell-link is-active\" id=\"app-nav-settings\" href=\"/settings\" data-app-view=\"settings\" aria-current=\"page\" aria-label=\"Settings\" data-app-aria=\"settings\">",
-    "@@FA_LINE_077@@": "        <section id=\"app-dashboard\" class=\"app-view\" aria-labelledby=\"dashboard-title\" hidden>",
-    "@@FA_LINE_099@@": "        <section id=\"app-calendar\" class=\"app-view\" aria-labelledby=\"calendar-title\" hidden>",
-    "@@FA_CALENDAR_BODY@@": calendarFallback,
-    "@@FA_LINE_107@@": "        <section id=\"app-settings\" class=\"app-view app-settings-view\" aria-labelledby=\"settings-title\">"
+    "@@FC_LINE_008@@": "  <title>Settings — Football Conductor</title>",
+    "@@FC_LINE_032@@": "            <a class=\"fc-shell-link\" id=\"app-nav-dashboard\" href=\"/dashboard\" data-app-view=\"dashboard\" aria-label=\"Dashboard\" data-app-aria=\"dashboard\">",
+    "@@FC_LINE_036@@": "            <a class=\"fc-shell-link\" id=\"app-nav-calendar\" href=\"/calendar\" data-app-view=\"calendar\" aria-label=\"Calendar\" data-app-aria=\"calendar\">",
+    "@@FC_LINE_044@@": "            <a class=\"fc-shell-link is-active\" id=\"app-nav-settings\" href=\"/settings\" data-app-view=\"settings\" aria-current=\"page\" aria-label=\"Settings\" data-app-aria=\"settings\">",
+    "@@FC_LINE_077@@": "        <section id=\"app-dashboard\" class=\"app-view\" aria-labelledby=\"dashboard-title\" hidden>",
+    "@@FC_LINE_099@@": "        <section id=\"app-calendar\" class=\"app-view\" aria-labelledby=\"calendar-title\" hidden>",
+    "@@FC_CALENDAR_BODY@@": calendarFallback,
+    "@@FC_LINE_107@@": "        <section id=\"app-settings\" class=\"app-view app-settings-view\" aria-labelledby=\"settings-title\">"
   }
 };
 
@@ -78,7 +78,7 @@ const countryById = Object.fromEntries(new Map(divisionData.map(d=>[d.countryId,
 const primaryName=club=>club.primaryName;
 
 const worldNav = function worldNav(href,active){
- return '            <a class="fa-shell-link'+(active?' is-active':'')+'" id="app-nav-divisions" href="'+href+'" data-app-view="divisions"'+(active?' aria-current="page"':'')+' aria-label="Competitions" data-app-aria="navCompetitions">';
+ return '            <a class="fc-shell-link'+(active?' is-active':'')+'" id="app-nav-divisions" href="'+href+'" data-app-view="divisions"'+(active?' aria-current="page"':'')+' aria-label="Competitions" data-app-aria="navCompetitions">';
 };
 const worldSection = function worldSection(content,active,division=null){
  const h=division ? '' : '          <h1 class="app-page-title" id="divisions-title" data-app-i18n="navCompetitions">Competitions</h1>\n';
@@ -121,16 +121,16 @@ const detailContent=createCompetitionRenderer({countryById,encode,inlineCountryF
 const worldPageReplacements = (division = null, neutral = false) => {
   const title = division ? (neutral?"Competition":division.name) : "Competitions";
   return {
-    "@@FA_LINE_008@@": "  <title>" + encode(title) + " — Football Conductor</title>",
-    "@@FA_LINE_032@@": '            <a class="fa-shell-link" id="app-nav-dashboard" href="/dashboard" data-app-view="dashboard" aria-label="Dashboard" data-app-aria="dashboard">',
-    "@@FA_LINE_036@@": '            <a class="fa-shell-link" id="app-nav-calendar" href="/calendar" data-app-view="calendar" aria-label="Calendar" data-app-aria="calendar">',
-    "@@FA_LINE_044@@": '            <a class="fa-shell-link" id="app-nav-settings" href="/settings" data-app-view="settings" aria-label="Settings" data-app-aria="settings">',
-    "@@FA_LINE_077@@": '        <section id="app-dashboard" class="app-view" aria-labelledby="dashboard-title" hidden>',
-    "@@FA_LINE_099@@": '        <section id="app-calendar" class="app-view" aria-labelledby="calendar-title" hidden>',
-    "@@FA_CALENDAR_BODY@@": calendarFallback,
-    "@@FA_LINE_107@@": '        <section id="app-settings" class="app-view app-settings-view" aria-labelledby="settings-title" hidden>',
-    "@@FA_WORLD_LINK@@": worldNav("/competitions", true),
-    "@@FA_WORLD_SECTION@@": worldSection(division ? detailContent(division,neutral) : indexContent(), true,division)
+    "@@FC_LINE_008@@": "  <title>" + encode(title) + " — Football Conductor</title>",
+    "@@FC_LINE_032@@": '            <a class="fc-shell-link" id="app-nav-dashboard" href="/dashboard" data-app-view="dashboard" aria-label="Dashboard" data-app-aria="dashboard">',
+    "@@FC_LINE_036@@": '            <a class="fc-shell-link" id="app-nav-calendar" href="/calendar" data-app-view="calendar" aria-label="Calendar" data-app-aria="calendar">',
+    "@@FC_LINE_044@@": '            <a class="fc-shell-link" id="app-nav-settings" href="/settings" data-app-view="settings" aria-label="Settings" data-app-aria="settings">',
+    "@@FC_LINE_077@@": '        <section id="app-dashboard" class="app-view" aria-labelledby="dashboard-title" hidden>',
+    "@@FC_LINE_099@@": '        <section id="app-calendar" class="app-view" aria-labelledby="calendar-title" hidden>',
+    "@@FC_CALENDAR_BODY@@": calendarFallback,
+    "@@FC_LINE_107@@": '        <section id="app-settings" class="app-view app-settings-view" aria-labelledby="settings-title" hidden>',
+    "@@FC_WORLD_LINK@@": worldNav("/competitions", true),
+    "@@FC_WORLD_SECTION@@": worldSection(division ? detailContent(division,neutral) : indexContent(), true,division)
   };
 };
 // Full generated routes keep the approved Compact SVG in the initial response.
@@ -168,7 +168,7 @@ const frontloadCompetitionShell=(source,id)=>{
 };
 // Reveal the scroll pane independently after static competition skeletons have parsed;
 // WebKit must not retain inherited hidden visibility from the prepaint gate.
-const competitionShellCss='<style data-fa-competition-shell>html[data-fa-competition-prepaint]:not([data-competition-view=\"history\"]) .fa-shell-content-scroll{opacity:0}html[data-competition-view]:not([data-fa-competition-prepaint]):not([data-nav01-fragment=\"pending\"]) .fa-shell-content-scroll{opacity:1;visibility:visible}#app-divisions{display:flex;flex-direction:column}#app-divisions>.app-competition-header{order:0}#app-divisions>#app-competition-season-unavailable{order:0}#app-divisions>.app-competition-tabs{order:1;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;margin-top:var(--app-page-section-gap,28px);padding:0 0 7px;border-bottom:1px solid var(--line)}#app-divisions>.app-competition-panel{order:2}</style>';
+const competitionShellCss='<style data-fa-competition-shell>html[data-fa-competition-prepaint]:not([data-competition-view=\"history\"]) .fc-shell-content-scroll{opacity:0}html[data-competition-view]:not([data-fa-competition-prepaint]):not([data-nav01-fragment=\"pending\"]) .fc-shell-content-scroll{opacity:1;visibility:visible}#app-divisions{display:flex;flex-direction:column}#app-divisions>.app-competition-header{order:0}#app-divisions>#app-competition-season-unavailable{order:0}#app-divisions>.app-competition-tabs{order:1;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;margin-top:var(--app-page-section-gap,28px);padding:0 0 7px;border-bottom:1px solid var(--line)}#app-divisions>.app-competition-panel{order:2}</style>';
 const competitionRoute = d=>{
  let html=template;
  for(const [token,value] of Object.entries(worldPageReplacements(d,d.category==="international")))html=html.replace(token,value);
@@ -202,8 +202,8 @@ const outputPages = [
  ...Object.entries(pages).map(([name,replacements])=>({
   name,path:name+"/index.html",
   replacements:{...replacements,
-   "@@FA_WORLD_LINK@@":worldNav("/competitions",false),
-   "@@FA_WORLD_SECTION@@":worldSection("",false)}
+   "@@FC_WORLD_LINK@@":worldNav("/competitions",false),
+   "@@FC_WORLD_SECTION@@":worldSection("",false)}
  })),
  {name:"competitions",path:"competitions/index.html",replacements:worldPageReplacements()},
  ...competitionManifest.competitions.map(definition=>({
@@ -287,7 +287,7 @@ const writeFinal=(path,content)=>{
 // Compatibility snapshot retains its own structure; add the shared Rewards extension.
 // #606: migrate the preserved compatibility shell without changing its layout or technical identifiers.
 const brandedNeutralShell=neutralShell.replaceAll('Football Architect','Football Conductor').replaceAll('FOOTBALL ARCHITECT','FOOTBALL CONDUCTOR').replaceAll('<b>ARCHITECT</b>','<b>CONDUCTOR</b>');
-writeFinal('competitions/_shared/index.html',augmentRewardsShell('competitions/_shared/index.html',renderRoleNavigation(brandedNeutralShell),competitionManifest.competitions,encode));
+writeFinal('competitions/_shared/index.html',augmentRewardsShell('competitions/_shared/index.html',renderRoleNavigation(renderSidebar(brandedNeutralShell)),competitionManifest.competitions,encode));
 for(const page of outputPages){
  let html=page.directContent;
  if(!html){
@@ -296,7 +296,7 @@ for(const page of outputPages){
    if(!html.includes(token))throw Error("Missing template token: "+token);
    html=html.replaceAll(token,value);
   }
-  if(/@@FA_(?:LINE_|WORLD_|CALENDAR_)/.test(html))throw Error("Unresolved template token in "+page.path);
+  if(/@@F[AC]_(?:LINE_|WORLD_|CALENDAR_)/.test(html))throw Error("Unresolved template token in "+page.path);
   if(page.name==="competition-shared")html=html.replace('<script src="/assets/landing.js"','<link rel="stylesheet" href="/assets/competition-awards.css">\n  <script src="/assets/competition-model.js" defer></script>\n  <script src="/assets/landing.js"');
  }
  if(page.name==="dashboard"){
@@ -325,11 +325,11 @@ for(const page of outputPages){
 
  // The History page is already in the shared first-paint navigation.
  // Do not momentarily advertise Competitions as the selected page.
- html=html.replace('class="fa-shell-link is-active" id="app-nav-divisions"',
-   'class="fa-shell-link" id="app-nav-divisions"')
+ html=html.replace('class="fc-shell-link is-active" id="app-nav-divisions"',
+   'class="fc-shell-link" id="app-nav-divisions"')
   .replace('data-app-view="divisions" aria-current="page"','data-app-view="divisions"')
-  .replace('class="fa-shell-link" id="app-nav-world-history" href="/history" data-nav01-history>',
-   'class="fa-shell-link is-active" id="app-nav-world-history" href="/history" data-nav01-history aria-current="page">');
+  .replace('class="fc-shell-link" id="app-nav-world-history" href="/history" data-nav01-history>',
+   'class="fc-shell-link is-active" id="app-nav-world-history" href="/history" data-nav01-history aria-current="page">');
  writeOutput("history/index.html",html);
 }
 // Admin directory and two dedicated subpages share the existing app shell.
@@ -341,11 +341,11 @@ for(const [route,title,content,scripts] of [
  ['admin/licenses','Admin Club Licenses',renderAdminLicenses(),['/assets/admin-permissions-cache.js','/assets/admin-licenses.js']],
  ['admin/players/preview','Admin — Players Preview',renderAdminPlayersPreview(),['/assets/players-nationality-tooltip.js','/assets/admin-permissions-cache.js','/assets/market-value-format.js','/assets/admin-players-preview.js']]
 ]){
- const section='<section id="app-admin" class="app-view app-admin-view" aria-labelledby="admin-title"'+(route==='admin/contracts'?' data-admin-access="pending"':' hidden')+'>\n          '+(route==='admin/players/preview'?'':route==='admin'?'<h1 id="admin-title" class="app-page-title">Admin</h1>':'<div class="admin-page-heading"><h1 id="admin-title" class="app-page-title">'+(route.endsWith('calendar')?'Calendar':route.endsWith('contracts')?'Contracts':route.endsWith('licenses')?'Club Licenses':'Players')+'</h1>\n          <a class="app-link app-link-secondary admin-back" href="'+(route==='admin/players/preview'?'/admin/players':'/admin')+'" data-admin-back aria-label="'+(route==='admin/players/preview'?'Back to Player generation':'Back to Admin')+'"><svg class="fa-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Admin</span></a></div>')+'\n          '+content+'\n        </section>\n';
+ const section='<section id="app-admin" class="app-view app-admin-view" aria-labelledby="admin-title"'+(route==='admin/contracts'?' data-admin-access="pending"':' hidden')+'>\n          '+(route==='admin/players/preview'?'':route==='admin'?'<h1 id="admin-title" class="app-page-title">Admin</h1>':'<div class="admin-page-heading"><h1 id="admin-title" class="app-page-title">'+(route.endsWith('calendar')?'Calendar':route.endsWith('contracts')?'Contracts':route.endsWith('licenses')?'Club Licenses':'Players')+'</h1>\n          <a class="app-link app-link-secondary admin-back" href="'+(route==='admin/players/preview'?'/admin/players':'/admin')+'" data-admin-back aria-label="'+(route==='admin/players/preview'?'Back to Player generation':'Back to Admin')+'"><svg class="fc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Admin</span></a></div>')+'\n          '+content+'\n        </section>\n';
  let html=template.replace(/(id="main-content" tabindex="-1">\n)[\s\S]*?(      <\/main>)/,(_,first,last)=>first+section+last);
  for(const [token,value] of Object.entries(worldPageReplacements()))html=html.replaceAll(token,value);
  // At first paint, Admin must not highlight a different sidebar destination.
- html=html.replace('class="fa-shell-link is-active" id="app-nav-divisions"','class="fa-shell-link" id="app-nav-divisions"')
+ html=html.replace('class="fc-shell-link is-active" id="app-nav-divisions"','class="fc-shell-link" id="app-nav-divisions"')
   .replace('id="app-nav-divisions" href="/competitions" data-app-view="divisions" aria-current="page"','id="app-nav-divisions" href="/competitions" data-app-view="divisions"');
  html=html.replace('<title>Competitions','<title>'+title);
   if(route==='admin/players/preview')html=html.replace('<title>Admin — Players Preview — Football Conductor</title>','<title>Player preview — Football Conductor</title>')
@@ -522,7 +522,7 @@ writeOutput("assets/match-public-context.mjs",renderMatchPublicContext(clubData,
 // Keep Explore on the standalone 404 in sync with the canonical sidebar.
 {
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replace(/\r\n/g,'\n');
- const group=/<section class="fa-shell-nav-group" aria-labelledby="nav01-world-title">[\s\S]*?<\/section>/;
+ const group=/<section class="fc-shell-nav-group" aria-labelledby="nav01-world-title">[\s\S]*?<\/section>/;
  const source=read('dashboard/index.html').match(group);
  if(!source||!group.test(read('404.html')))throw Error('Missing Explore navigation');
  writeOutput('404.html',read('404.html').replace(group,()=>source[0])

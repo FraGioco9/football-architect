@@ -9,10 +9,26 @@ import {repositoryRoot,stagePublicArtifact,assertPublicArtifact} from "../tools/
 import {stageProtectedDebugArtifact,assertProtectedDebugArtifact} from "../tools/dev-preview-artifact.mjs";
 
 function sandbox(fn) {
- const root=mkdtempSync(join(tmpdir(),"fa-02d-"));
+ const root=mkdtempSync(join(tmpdir(),"fc-02d-"));
  try {fn(root);} finally {rmSync(root,{recursive:true,force:true});}
 }
 test("02D: public artifact rejects injected DEV-only content and extra files",()=>{
+ sandbox(root=>{
+  const out=join(root,"public");
+  stagePublicArtifact(repositoryRoot,out);
+  const target=join(out,"index.html");
+  writeFileSync(target,readFileSync(target,"utf8")+"\n<script src='/__fc_dev__/debug-settings.mjs'></script>");
+  assert.throws(()=>assertPublicArtifact(out),/mismatch|Private development fixture/);
+ });
+ sandbox(root=>{
+  const out=join(root,"public");
+  stagePublicArtifact(repositoryRoot,out);
+  mkdirSync(join(out,"__fc_dev__"),{recursive:true});
+  writeFileSync(join(out,"__fc_dev__","secret.js"),"secret");
+  assert.throws(()=>assertPublicArtifact(out),/Not allowlisted/);
+ });
+});
+test("02D: public artifact rejects retired DEV paths and extra files",()=>{
  sandbox(root=>{
   const out=join(root,"public");
   stagePublicArtifact(repositoryRoot,out);
@@ -38,7 +54,7 @@ test("02D: protected artifact fails closed for unexpected assets and missing fil
  sandbox(root=>{
   const out=join(root,"debug");
   stageProtectedDebugArtifact(repositoryRoot,out);
-  rmSync(join(out,"__fa_dev__","debug-settings.mjs"));
+  rmSync(join(out,"__fc_dev__","debug-settings.mjs"));
   assert.throws(()=>assertProtectedDebugArtifact(out),/manifest|mismatch/);
  });
 });

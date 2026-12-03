@@ -48,7 +48,7 @@ for(const definition of loadCompetitionCatalogue()){
  assert.equal(typeof statsView.mount,'function');
  const html=statsView.renderEmpty();
  assert.equal((html.match(/data-stats-view=/g)||[]).length,3,definition.id);
- assert.equal((html.match(/fa-dev-stats-card"/g)||[]).length,3,definition.id);
+ assert.equal((html.match(/fc-dev-stats-card"/g)||[]).length,3,definition.id);
  assert.ok(!html.includes('app-competition-stat-value'),definition.id+' has no fabricated initial totals');
 }
 console.log('Public Stats initial interface: 18 competition definitions PASS');

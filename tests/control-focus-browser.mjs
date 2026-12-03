@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
-const browser=await playwright[process.env.FA_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&process.env.FA_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
+const browser=await playwright[process.env.FC_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&process.env.FC_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const server=createPreviewServer({subdomains:true,devPreview:false});let checks=0;
 try{
  server.listen(2000,'127.0.0.1');await once(server,'listening');
  for(const theme of ['dark','light'])for(const width of [390,1440])for(const route of ['/clubs','/account/login/','/account/register/']){
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
-   await context.addInitScript(value=>localStorage.setItem('football-architect:theme',value),theme);
+   await context.addInitScript(value=>localStorage.setItem('football-conductor:theme',value),theme);
    const page=await context.newPage();await page.route('**/api/player/session',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
    await page.goto('http://app.localhost:2000'+route);
    const field=page.locator(route==='/clubs'?'.nav01-filters>input':'[name=email]');await field.waitFor();

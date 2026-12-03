@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   // Match the Settings language combobox interaction and shared CSS classes.
-  if(!window.faBindCompetitionMenu)window.faBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
+  if(!window.fcBindCompetitionMenu)window.fcBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
     let active=0;
     const {search,empty,boundary}=config;
     const visible=()=>options.filter(option=>!option.hidden);
@@ -86,7 +86,7 @@
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}},{signal:config.signal});
     return {close,update(next){close();options=next;active=0;bindOptions();if(search){search.value='';filter();}},sync(value){trigger.value=value;options.forEach(option=>option.setAttribute('aria-selected',String(option.dataset.menuValue===value)))}};
   };
-  if(window.faMountCompetitionTabs)return;
+  if(window.fcMountCompetitionTabs)return;
   let mounted=null;
   function mountCompetitionTabs(root=document){
   const tablist=root.querySelector(".app-competition-tabs");
@@ -137,12 +137,14 @@
     else if(rect.right>bounds.right-16)tablist.scrollLeft+=rect.right-bounds.right+16;
     syncTabOverflow();
   }
-  const tabScrollKey="football-architect:competition-tabs-scroll:"+new URL(window.location.href).pathname.replace(/\/(standings|postseason|fixtures|stats|history|rules|awards|rewards|overview|teams)\/?$/,"");
+  const tabScrollKey="football-conductor:competition-tabs-scroll:"+new URL(window.location.href).pathname.replace(/\/(standings|postseason|fixtures|stats|history|rules|awards|rewards|overview|teams)\/?$/,"");
+  const legacyTabScrollKey=tabScrollKey.replace('football-conductor:','football-architect:');
+  const saveTabScroll=value=>{try{sessionStorage.setItem(tabScrollKey,String(value));sessionStorage.removeItem(legacyTabScrollKey)}catch{}};
   let restoringTabScroll=true;
   let savedTabScroll=null;
-  try{const raw=sessionStorage.getItem(tabScrollKey);if(raw!==null&&Number.isFinite(Number(raw)))savedTabScroll=Math.max(0,Number(raw))}catch{}
-  on(tablist,"scroll",()=>{syncTabOverflow();if(restoringTabScroll)return;try{sessionStorage.setItem(tabScrollKey,String(tablist.scrollLeft))}catch{}},{passive:true});
-  on(window,"pagehide",()=>{if(restoringTabScroll)return;try{sessionStorage.setItem(tabScrollKey,String(tablist.scrollLeft))}catch{}});
+  try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;let raw=sessionStorage.getItem(tabScrollKey);if(!valid(raw)){const legacy=sessionStorage.getItem(legacyTabScrollKey);if(valid(legacy)){raw=legacy;saveTabScroll(raw)}}if(valid(raw))savedTabScroll=Number(raw)}catch{}
+  on(tablist,"scroll",()=>{syncTabOverflow();if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)},{passive:true});
+  on(window,"pagehide",()=>{if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)});
   // Keep the selected view visible when viewport size or tab layout changes.
   // Refresh and same-width observers retain the exact saved tab-strip offset.
   // A genuine viewport-width change may reveal the active tab again.
@@ -176,17 +178,17 @@
   let pendingDefaultMatchday=!new URL(window.location.href).searchParams.has("matchday")&&!prebootFixtureRound;
   let explicitSeason=false;
   // Seasons 2–4 are isolated DEV previews, never public competition seasons.
-  const devSeasons=(document.documentElement.dataset.faDevSeasons||"").split(",").filter(x=>/^[1-9]\d*$/.test(x));
-  let availableSeasons=[...new Set(["1",...(window.faDebugEnabled!==true?[]:devSeasons)])];
-  const initialLimit=Number(document.documentElement.dataset.faDevCurrentSeason);
-  if(window.faDebugEnabled===true&&devSeasons.length&&Number.isInteger(initialLimit)&&initialLimit>=0)
+  const devSeasons=(document.documentElement.dataset.fcDevSeasons||"").split(",").filter(x=>/^[1-9]\d*$/.test(x));
+  let availableSeasons=[...new Set(["1",...(window.fcDebugEnabled!==true?[]:devSeasons)])];
+  const initialLimit=Number(document.documentElement.dataset.fcDevCurrentSeason);
+  if(window.fcDebugEnabled===true&&devSeasons.length&&Number.isInteger(initialLimit)&&initialLimit>=0)
     availableSeasons=availableSeasons.filter(id=>Number(id)<=Math.max(1,initialLimit));
-  let serverSeason=Number.isInteger(window.faCompetitionInitialSeason)&&window.faCompetitionInitialSeason>=1&&window.faCompetitionInitialSeason<=2
-    ?window.faCompetitionInitialSeason:null;
-  if((window.faDebugEnabled!==true||devSeasons.length===0)&&serverSeason!==null)
+  let serverSeason=Number.isInteger(window.fcCompetitionInitialSeason)&&window.fcCompetitionInitialSeason>=1&&window.fcCompetitionInitialSeason<=2
+    ?window.fcCompetitionInitialSeason:null;
+  if((window.fcDebugEnabled!==true||devSeasons.length===0)&&serverSeason!==null)
     availableSeasons=Array.from({length:serverSeason},(_,i)=>String(i+1));
   let latestSeason=availableSeasons.reduce((a,b)=>Number(a)>Number(b)?a:b);
-  const publicRoute=()=>window.faDebugEnabled!==true||devSeasons.length===0;
+  const publicRoute=()=>window.fcDebugEnabled!==true||devSeasons.length===0;
   const confirmedPublicWorld=()=>{
     const snapshot=window.faWorldState?.get?.();
     return snapshot?.source==='authoritative'&&Number.isInteger(snapshot.world?.seasonNumber)?snapshot.world:null;
@@ -212,7 +214,7 @@
     const choice=routes.resolveSeasonQuery(params,currentLimit);
     explicitSeason=choice.explicit;
     const requested=String(choice.season??latestSeason);
-    return {season:devSeasons.length&&window.faDebugEnabled===true&&!availableSeasons.includes(requested)?latestSeason:requested,
+    return {season:devSeasons.length&&window.fcDebugEnabled===true&&!availableSeasons.includes(requested)?latestSeason:requested,
       view:views.includes(explicit)?explicit:views.includes(params.get("view"))?params.get("view"):"standings",
       matchday:validFixtureRound(round)?round:/^[1-9]\d*$/.test(round||"")&&validFixtureRound(Number(round))?Number(round):1};
   }
@@ -220,7 +222,7 @@
     if(!active())return;
     const previousView=state?.view;
     state={...next,matchday:normalizeCupRound(next.matchday)};
-    if(devSeasons.length&&window.faDebugEnabled===true&&!availableSeasons.includes(state.season)){
+    if(devSeasons.length&&window.fcDebugEnabled===true&&!availableSeasons.includes(state.season)){
       state.season=latestSeason;explicitSeason=false;
     }
     // Only the canonical public world may clamp a future deep link; until it
@@ -262,7 +264,7 @@
     unavailable.textContent='';unavailable.removeAttribute('data-app-i18n');
     seasonValue.dataset.seasonPending=String(Boolean(pendingPublicSeason));
     seasonValue.textContent=pendingPublicSeason?"":state.season;
-    document.documentElement.dataset.faCompetitionSeasonVerified=String(!pendingPublicSeason);
+    document.documentElement.dataset.fcCompetitionSeasonVerified=String(!pendingPublicSeason);
     seasonValue.removeAttribute("data-app-i18n");
     for(let i=0;i<tabs.length;i++){
       const active=i===index;
@@ -337,11 +339,11 @@
       .sort((a,b)=>Number(b.dataset.menuValue)-Number(a.dataset.menuValue));
     options.forEach(option=>seasonMenu.append(option));return options;
   }
-  const seasonPicker=window.faBindCompetitionMenu(season,seasonMenu,seasonOptions(),value=>set({season:value}),
+  const seasonPicker=window.fcBindCompetitionMenu(season,seasonMenu,seasonOptions(),value=>set({season:value}),
     byId("app-competition-season-control"),{signal:lifetime?.signal});
   routeApi.setPublicSeasonLimit=(limit,{selectLatest=false}={})=>{
     if(!active())return false;
-    if(devSeasons.length&&window.faDebugEnabled===true||!Number.isInteger(limit)||limit<0||limit>2)return false;
+    if(devSeasons.length&&window.fcDebugEnabled===true||!Number.isInteger(limit)||limit<0||limit>2)return false;
     serverSeason=Math.max(1,limit); // Verified public limit replaces a stale first-paint bootstrap.
     const next=Array.from({length:Math.max(1,limit)},(_,i)=>String(i+1));
     const validSelection=next.includes(state.season);
@@ -355,10 +357,10 @@
   };
   routeApi.setSeasonLimit=limit=>{
     if(!active())return false;
-    if(window.faDebugEnabled!==true)return false;
+    if(window.fcDebugEnabled!==true)return false;
     if(limit!==0&&!devSeasons.includes(String(limit)))return false;
-    const inactiveChanged=(document.documentElement.dataset.faDevCurrentSeason==="0")!==(limit===0);
-    document.documentElement.dataset.faDevCurrentSeason=String(limit);
+    const inactiveChanged=(document.documentElement.dataset.fcDevCurrentSeason==="0")!==(limit===0);
+    document.documentElement.dataset.fcDevCurrentSeason=String(limit);
     const next=[...new Set(["1",...devSeasons])].filter(id=>Number(id)<=Math.max(1,limit));
     if(!inactiveChanged&&next.length===availableSeasons.length&&next.every(id=>availableSeasons.includes(id)))return true;
     availableSeasons=next;latestSeason=next.reduce((a,b)=>Number(a)>Number(b)?a:b);
@@ -369,7 +371,7 @@
     return true;
   };
   on(window,'fa:source-change',()=>{
-    if(window.faDebugEnabled!==true){
+    if(window.fcDebugEnabled!==true){
       // Switching away from Debug invalidates its clock before the public
       // /api/world response is verified. Never treat that unknown state as
       // world Season 0: it would wrongly redirect a valid Season 2 view to 1.
@@ -381,9 +383,9 @@
         season.disabled=true;season.setAttribute('aria-busy','true');
         seasonPicker.close();seasonPicker.sync('');
         seasonValue.textContent='';seasonValue.dataset.seasonPending='true';
-        document.documentElement.dataset.faCompetitionSeasonVerified='false';
+        document.documentElement.dataset.fcCompetitionSeasonVerified='false';
       }
-    }else routeApi.setSeasonLimit(Number(document.documentElement.dataset.faDevCurrentSeason||0));
+    }else routeApi.setSeasonLimit(Number(document.documentElement.dataset.fcDevCurrentSeason||0));
   });
   // Handle the verified world even if an invalid/future deep link could not
   // load sporting data. A later season transition updates seasonless routes.
@@ -404,7 +406,7 @@
     while(cleanups.length)cleanups.pop()();
     if(window.faCompetitionRoute===routeApi){
       delete window.faCompetitionRoute;
-      for(const key of ["competitionView","competitionSeasonUnavailable","faCompetitionSeasonVerified","faTabsRestored"])delete document.documentElement.dataset[key];
+      for(const key of ["competitionView","competitionSeasonUnavailable","fcCompetitionSeasonVerified","faTabsRestored"])delete document.documentElement.dataset[key];
     }
     if(mounted?.dispose===dispose)mounted=null;
   }
@@ -432,6 +434,6 @@
   });
   return dispose;
   }
-  window.faMountCompetitionTabs=mountCompetitionTabs;
+  window.fcMountCompetitionTabs=mountCompetitionTabs;
   mountCompetitionTabs();
 })();
