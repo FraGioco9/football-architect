@@ -86,7 +86,7 @@ export async function readProgressionSnapshot(db:Database,playerId:number):Promi
   const history=result[3].results as unknown as HistoryRow[];
   if(history.length>MAX_PUBLIC_PROGRESSION_CHANGES)return fail();
   const pending=p.pending_destination===1;
-  const base={world,playerId,entrySeason:p.entry_season,originGeneration:p.origin_generation,careerStatus:p.career_status,
+  const base:Omit<ProgressionSnapshot,'baseline'|'publishedReceipts'|'currentAttributes'>={world,playerId,entrySeason:p.entry_season,originGeneration:p.origin_generation,careerStatus:p.career_status,
    retirementSeason:p.retirement_season,retirementTick:p.retirement_tick,retirementLastTick:p.retirement_last_tick,pendingDestination:pending};
   if(p.baseline_attributes===null){
    if(p.baseline_generation!==null||receipts.length||history.length)return fail();
