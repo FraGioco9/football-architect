@@ -16,6 +16,7 @@ const rules=[
  ['history-dataset-review','(fa|fc)History(ReadState|Loading|Static|ContentReady)|data-(fa|fc)-history-(first-paint-ready|loading|static|content-ready)',false],
  ['history-player-global-review','(^|[^[:alnum:]_])(fa|fc)HistoryPlayer(Records|UI)([^[:alnum:]_]|$)',false],
  ['fixture-hover-dataset-review','(fa|fc)FixtureHoverSuspended|data-(fa|fc)-fixture-hover-suspended',false],
+ ['competition-first-paint-marker-review','data-(fa|fc)-(competition-first-paint-(init|ready)|standings-first-paint-ready)',false],
  ['competition-fixtures-global-review','(^|[^[:alnum:]_])(fa|fc)Fixtures([^[:alnum:]_]|$)',false],
  ['competition-context-global-review','(^|[^[:alnum:]_])(fa|fc)CompetitionContext(Api)?([^[:alnum:]_]|$)',false],
  ['competition-model-global-review','(^|[^[:alnum:]_])(fa|fc)CompetitionModel([^[:alnum:]_]|$)',false],

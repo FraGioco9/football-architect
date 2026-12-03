@@ -264,7 +264,7 @@ function stripCompetitionBootstrap(node,id,origin){
   if(reward?.getAttribute('data-competition-rewards')!==id)throw Error('Wrong rewards identity');
   const badge=node.querySelector('#app-competition-badge');
   if(!badge||(!id.startsWith('int-')&&!badge.matches('.app-competition-logo-approved')))throw Error('Missing competition badge');
-  const markers=['data-fa-competition-tabs-scroll-first-paint','data-fa-competition-first-paint-ready','data-fc-history-first-paint-ready','data-fa-standings-first-paint-ready','data-fa-postseason-first-paint-ready','data-fixtures-first-paint','data-fa-rewards-first-paint-ready','data-fa-competition-selected-panel-first-paint'];
+  const markers=['data-fa-competition-tabs-scroll-first-paint','data-fc-competition-first-paint-ready','data-fc-history-first-paint-ready','data-fc-standings-first-paint-ready','data-fa-postseason-first-paint-ready','data-fixtures-first-paint','data-fa-rewards-first-paint-ready','data-fa-competition-selected-panel-first-paint'];
   const seen=new Set(),scripts=[...node.querySelectorAll('script')];let anonymous=0,localSeason=0;
   for(const script of scripts){
     if(!script.attributes.length){

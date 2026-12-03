@@ -41,7 +41,7 @@ test("SH-04: all 18 competition shells preserve first paint and view hosts",()=>
   "fr-1","fr-2","it-1","it-2","nl-1","nl-2","pt-1","pt-2","int-1","int-2"];
  for(const id of ids){
   const html=read("competitions/"+id+"/index.html");
-  for(const part of ['data-fa-competition-first-paint-init','class="app-competition-tabs"',
+  for(const part of ['data-fc-competition-first-paint-init','class="app-competition-tabs"',
    'id="competition-panel-fixtures"','id="competition-panel-standings"',
    '/assets/competition-page.js','data-nav01-static'])assert.ok(html.includes(part),id+" missing "+part);
  }
