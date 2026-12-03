@@ -29,6 +29,9 @@ CREATE TABLE progression_daily_events (
  source_revision INTEGER NOT NULL CHECK(typeof(source_revision)='integer' AND source_revision BETWEEN 0 AND 9007199254740990),
  scope_hash TEXT NOT NULL CHECK(length(scope_hash)=64 AND scope_hash NOT GLOB '*[^0-9a-f]*'),
  expected_count INTEGER NOT NULL CHECK(typeof(expected_count)='integer' AND expected_count>=0),
+ source_snapshot_json TEXT NOT NULL CHECK(json_valid(source_snapshot_json)),
+ source_participants_hash TEXT NOT NULL,
+ source_rules_hash TEXT NOT NULL,
  phase TEXT NOT NULL DEFAULT 'Pending' CHECK(phase IN ('Pending','Frozen','Processing','Reconciliation','Completed')),
  manifest_root TEXT CHECK(manifest_root IS NULL OR (length(manifest_root)=64 AND manifest_root NOT GLOB '*[^0-9a-f]*')),
  receipt_root TEXT CHECK(receipt_root IS NULL OR (length(receipt_root)=64 AND receipt_root NOT GLOB '*[^0-9a-f]*')),
@@ -43,6 +46,8 @@ CREATE TRIGGER progression_daily_event_insert_guard BEFORE INSERT ON progression
 WHEN NEW.phase<>'Pending' OR NOT EXISTS(SELECT 1 FROM world_state w WHERE w.id=1
  AND w.generation=NEW.generation AND w.revision=NEW.source_revision AND w.season_number=NEW.season
  AND w.day+1=NEW.day AND ((w.day=0 AND w.phase='preparing') OR (w.day>=1 AND w.phase='active')))
+ OR NOT EXISTS(SELECT 1 FROM seasons s WHERE s.season_number=NEW.season AND s.generation=NEW.generation
+ AND s.snapshot_json=NEW.source_snapshot_json AND s.participants_hash=NEW.source_participants_hash AND s.rules_hash=NEW.source_rules_hash)
  OR EXISTS(SELECT 1 FROM opening_world_staging)
  OR EXISTS(SELECT 1 FROM progression_daily_events e WHERE e.generation=NEW.generation AND e.phase<>'Completed')
  OR NEW.expected_count<>(SELECT COUNT(*) FROM generated_players p WHERE p.entry_season<=NEW.season AND json_extract(p.payload_json,'$.career_status')='active')
@@ -114,11 +119,17 @@ CREATE VIEW progression_contract_episodes AS
  MAX(CASE WHEN prior_club=club_key AND prior_end=start_tick AND prior_reason='expiry' THEN NULL ELSE id END)
  OVER(PARTITION BY world_generation,player_id ORDER BY start_tick,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS episode_id
  FROM previous;
+CREATE VIEW progression_stale_daily_scope AS
+ SELECT d.event_id FROM progression_daily_events d
+ WHERE NOT EXISTS(SELECT 1 FROM seasons s WHERE s.season_number=d.season AND s.generation=d.generation
+ AND s.snapshot_json=d.source_snapshot_json AND s.participants_hash=d.source_participants_hash AND s.rules_hash=d.source_rules_hash)
+ OR EXISTS(SELECT 1 FROM opening_world_staging);
 CREATE VIEW progression_stale_daily_members AS
  SELECT m.event_id,m.player_id FROM progression_daily_manifest m
  JOIN progression_daily_events e ON e.event_id=m.event_id
  JOIN generated_players p ON p.id=m.player_id
- WHERE p.payload_json<>m.frozen_payload_json OR p.world_generation<>m.origin_generation OR p.entry_season<>m.entry_season
+ WHERE EXISTS(SELECT 1 FROM progression_stale_daily_scope s WHERE s.event_id=e.event_id)
+ OR p.payload_json<>m.frozen_payload_json OR p.world_generation<>m.origin_generation OR p.entry_season<>m.entry_season
  OR json_extract(p.payload_json,'$.career_status') IS NOT 'active'
  OR m.prior_sequence<>(SELECT COALESCE(MAX(r.event_sequence),0) FROM player_progression_event_receipts r WHERE r.player_id=m.player_id)
  OR (SELECT COUNT(*) FROM player_attribute_xp_state x WHERE x.player_id=m.player_id)<>json_array_length(m.frozen_xp_json)
@@ -215,7 +226,9 @@ WHEN NOT ((OLD.phase='Pending' AND NEW.phase='Frozen')
  OR (OLD.phase='Reconciliation' AND NEW.phase='Completed' AND NEW.manifest_root=OLD.manifest_root))
  OR NEW.event_id<>OLD.event_id OR NEW.generation<>OLD.generation OR NEW.season<>OLD.season
  OR NEW.day<>OLD.day OR NEW.source_revision<>OLD.source_revision OR NEW.scope_hash<>OLD.scope_hash
- OR NEW.expected_count<>OLD.expected_count
+ OR NEW.expected_count<>OLD.expected_count OR NEW.source_snapshot_json<>OLD.source_snapshot_json
+ OR NEW.source_participants_hash<>OLD.source_participants_hash OR NEW.source_rules_hash<>OLD.source_rules_hash
+ OR EXISTS(SELECT 1 FROM progression_stale_daily_scope s WHERE s.event_id=OLD.event_id)
  OR NOT EXISTS(SELECT 1 FROM world_state w WHERE w.id=1 AND w.generation=OLD.generation
  AND w.revision=OLD.source_revision AND w.season_number=OLD.season AND w.day+1=OLD.day)
  OR OLD.expected_count<>(SELECT COUNT(*) FROM progression_daily_manifest m WHERE m.event_id=OLD.event_id)
@@ -260,6 +273,7 @@ WHEN EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=OLD.gene
  AND d.source_revision=OLD.revision AND d.season=OLD.season_number AND d.day=OLD.day+1 AND d.phase='Completed'
  AND (NEW.generation<>OLD.generation OR NEW.season_number<>OLD.season_number OR NEW.day<>d.day
  OR NEW.phase<>'active' OR NEW.revision<>OLD.revision+1
+ OR EXISTS(SELECT 1 FROM progression_stale_daily_scope s WHERE s.event_id=d.event_id)
  OR EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=d.event_id)
  OR EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=d.event_id)))
  AND (NEW.generation<>OLD.generation OR NEW.revision<>OLD.revision OR NEW.season_number<>OLD.season_number OR NEW.day<>OLD.day OR NEW.phase<>OLD.phase)

@@ -3,6 +3,7 @@
 import type {Database} from '../../database.ts';
 import {abortUnless} from '../../atomic-guard.ts';
 import type {WorldV1} from '../../types.ts';
+import {canonicalHash} from '../../catalogue-snapshot.ts';
 import {readDailyAdmissionPage} from './daily-event-admission.ts';
 import {beginDailyManifest,appendDailyManifestPage,completeDailyManifest,nextDailyBoundary,DAILY_MANIFEST_PAGE_SIZE,reconcileDailyManifestPage,proposeDailyCompletion} from './daily-event-policy.ts';
 import {verifyIsolatedDestinationMember,reconcileIsolatedDestinationMember} from './natural-event-repository.ts';
@@ -17,10 +18,14 @@ export async function openIsolatedDailyManifest(db:Database,source:WorldV1,conte
  const a=await readDailyAdmissionPage(db,source,context,0,1),b=requirePrivateProgressionContext(context),id=a.boundary.eventId;
  const prior=await header(db,id);
  if(!prior){
+  const s=await db.prepare('SELECT generation,participants_hash,rules_hash,snapshot_json FROM seasons WHERE season_number=?').bind(source.seasonNumber).first<{generation:string;participants_hash:string;rules_hash:string;snapshot_json:string}>();
+  if(!s||s.generation!==source.generation||await canonicalHash(JSON.parse(s.snapshot_json))!==a.snapshotHash)throw Error('daily source snapshot changed');
+  const snapshot=JSON.parse(s.snapshot_json);
+  check(snapshot.participantsHash===s.participants_hash&&snapshot.rulesHash===s.rules_hash,'daily source hashes changed');
   await db.batch([
    db.prepare('INSERT OR IGNORE INTO progression_generation_pins(generation,ruleset_version,draw_key_version,key_check,ruleset_hash) VALUES(?,?,?,?,?)').bind(source.generation,b.rules.version,b.keyVersion,b.keyCheck,b.rulesetHash),
    abortUnless(db,'SELECT 1 FROM progression_generation_pins WHERE generation=? AND ruleset_version=? AND draw_key_version=? AND key_check=? AND ruleset_hash=?',[source.generation,b.rules.version,b.keyVersion,b.keyCheck,b.rulesetHash]),
-   db.prepare('INSERT INTO progression_daily_events(event_id,generation,season,day,source_revision,scope_hash,expected_count) VALUES(?,?,?,?,?,?,?)').bind(id,source.generation,a.boundary.target.season,a.boundary.target.day,source.revision,a.scopeHash,a.total)
+   db.prepare('INSERT INTO progression_daily_events(event_id,generation,season,day,source_revision,scope_hash,expected_count,source_snapshot_json,source_participants_hash,source_rules_hash) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,source.generation,a.boundary.target.season,a.boundary.target.day,source.revision,a.scopeHash,a.total,s.snapshot_json,s.participants_hash,s.rules_hash)
   ]);
  }
  const stored=await header(db,id);
@@ -50,7 +55,7 @@ export async function sealIsolatedDailyManifest(db:Database,source:WorldV1,conte
   check(count===p.count,'invalid freeze coverage');
  }
  await db.batch([
-  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_members WHERE event_id=?)',[id]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_scope WHERE event_id=?) AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_members WHERE event_id=?)',[id,id]),
   ...(h.phase==='Pending'?[db.prepare("UPDATE progression_daily_events SET phase='Frozen',manifest_root=? WHERE event_id=? AND phase='Pending'").bind(p.root,id)]:[]),
   abortUnless(db,"SELECT 1 FROM progression_daily_events WHERE event_id=? AND phase='Frozen' AND manifest_root=? AND expected_count=?",[id,p.root,p.count])
  ]);
@@ -131,6 +136,7 @@ export function isolatedDailyCompletionGuard(db:Database,source:WorldV1,manifest
  AND w.generation=d.generation AND w.revision=d.source_revision AND w.season_number=d.season AND w.day+1=d.day
  AND d.expected_count=(SELECT COUNT(*) FROM progression_daily_reconciliation q WHERE q.event_id=d.event_id)
  AND d.expected_count=(SELECT COUNT(*) FROM player_progression_event_receipts r WHERE r.event_id=d.event_id)
+ AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_scope s WHERE s.event_id=d.event_id)
  AND NOT EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=d.event_id)
  AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=d.event_id)`,[id,manifestRoot,receiptRoot]);
 }

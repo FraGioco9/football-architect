@@ -62,5 +62,5 @@ export async function readDailyAdmissionPage(db:Database,source:WorldV1,context:
   trainingClub:boundary.training&&row.club_key!==null&&active.has(row.club_key)?row.club_key:null
  })));
  // Never return the payload, private key verifier or predictor to a wire view.
- return Object.freeze({boundary,scopeHash,total,afterPlayerId,members:Object.freeze(members),nextPlayerId:members.at(-1)?.playerId??afterPlayerId,hasMore:rows.length>limit});
+ return Object.freeze({boundary,scopeHash,snapshotHash,total,afterPlayerId,members:Object.freeze(members),nextPlayerId:members.at(-1)?.playerId??afterPlayerId,hasMore:rows.length>limit});
 }

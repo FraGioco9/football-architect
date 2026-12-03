@@ -1,7 +1,7 @@
 import {test,expect} from 'vitest';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
-import type {Database} from '../src/database.ts';
+import type {Database,Statement} from '../src/database.ts';
 import {readWorld} from '../src/world-repository.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {PROGRESSION_ATTRIBUTES,createProgressionRuleset} from '../src/domain/progression/attribute-xp.ts';
@@ -93,8 +93,27 @@ test('native destination-day admission, durable freeze and isolated atomic proce
  expect(saved.configuration.revision).toBe(0);
  expect(await beginIsolatedDailyProcessing(db,world,context,rules,training)).toEqual(sealed);
  await expect(db.prepare('UPDATE world_state SET day=8,revision=revision+1 WHERE id=1').run()).rejects.toThrow();
- const failing:Database={prepare:s=>db.prepare(s),batch:statements=>db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(world.generation)])};
+ // Inject failure ONLY in the actual mutation batch, never in admission reads.
+ const receiptWrites=new WeakSet<Statement>();
+ let injected=0;
+ const failing:Database={prepare(sql){
+  const stmt=db.prepare(sql);
+  if(!sql.includes('INSERT INTO player_progression_event_receipts'))return stmt;
+  return {bind(...values){const bound=stmt.bind(...values);receiptWrites.add(bound);return bound;},first:stmt.first.bind(stmt),all:stmt.all.bind(stmt),run:stmt.run.bind(stmt)};
+ },batch(statements){
+  if(!statements.some(s=>receiptWrites.has(s)))return db.batch(statements);
+  injected++;
+  return db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(world.generation)]);
+ }};
+ const beforePayload=await db.prepare('SELECT payload_json FROM generated_players WHERE id=1').first();
+ const beforeXp=await db.prepare('SELECT * FROM player_attribute_xp_state WHERE player_id=1 ORDER BY attribute_id').all();
+ const beforeIndex=await db.prepare('SELECT * FROM player_market_values WHERE player_id=1').first();
  await expect(commitIsolatedDestinationMember(failing,1,world,context,rules,training)).rejects.toThrow();
+ expect(injected).toBe(1);
+ expect(await db.prepare('SELECT payload_json FROM generated_players WHERE id=1').first()).toEqual(beforePayload);
+ expect((await db.prepare('SELECT * FROM player_attribute_xp_state WHERE player_id=1 ORDER BY attribute_id').all()).results).toEqual(beforeXp.results);
+ expect(await db.prepare('SELECT * FROM player_market_values WHERE player_id=1').first()).toEqual(beforeIndex);
+ expect(await db.prepare('SELECT COUNT(*) n FROM player_attribute_progression_history').first()).toEqual({n:0});
  expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first()).toEqual({n:0});
  await expect(beginIsolatedDailyReconciliation(db,world,context)).rejects.toThrow();
  expect(await inspectIsolatedDestinationMember(db,1,world,context)).toEqual({playerId:1,status:'missing'});
