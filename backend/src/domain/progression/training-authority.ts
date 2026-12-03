@@ -14,7 +14,7 @@ import {isTrainingDay} from './training-daily.ts';
 import {progressionDigest} from './private-progression-context.ts';
 import type {TrainingRosterPlayer} from './training-configuration.ts';
 export type RosterFact={player_id:number;contract_id:number;episode_id:number;payload_json:string;entry_season:number};
-const rosterSql=`WITH roster AS (
+export const TRAINING_ROSTER_SQL=`WITH roster AS (
  SELECT a.player_id,a.contract_id,p.payload_json,p.entry_season FROM ${CURRENT_PLAYER_CONTRACTS_SQL} a
  JOIN generated_players p ON p.id=a.player_id JOIN world_state w ON w.id=1
  WHERE a.club_key=? AND p.entry_season<=w.season_number
@@ -33,11 +33,11 @@ const rosterSql=`WITH roster AS (
  )
  SELECT a.*,e.episode_id FROM roster a JOIN episodes e ON e.id=a.contract_id AND e.player_id=a.player_id ORDER BY a.player_id`;
 async function rosterEvidence(db:Database,clubKey:string,world:WorldV1,proof:Statement[]){
- const results=await db.batch([...proof,db.prepare(rosterSql).bind(clubKey)]);
+ const results=await db.batch([...proof,db.prepare(TRAINING_ROSTER_SQL).bind(clubKey)]);
  const rows=results.at(-1)!.results as unknown as RosterFact[];
  if(rows.some((row,i)=>![row.player_id,row.contract_id,row.episode_id].every(n=>Number.isSafeInteger(n)&&n>=1)||(i>0&&rows[i-1].player_id>=row.player_id)))throw Error('invalid effective training roster');
- const guards=[...proof,abortUnless(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM (${rosterSql}))=?
- AND NOT EXISTS(SELECT 1 FROM (${rosterSql}) actual
+ const guards=[...proof,abortUnless(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM (${TRAINING_ROSTER_SQL}))=?
+ AND NOT EXISTS(SELECT 1 FROM (${TRAINING_ROSTER_SQL}) actual
  LEFT JOIN json_each(?) j ON json_extract(j.value,'$.player_id')=actual.player_id
  WHERE j.value IS NULL OR actual.contract_id IS NOT json_extract(j.value,'$.contract_id')
  OR actual.episode_id IS NOT json_extract(j.value,'$.episode_id')
