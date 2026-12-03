@@ -440,7 +440,7 @@ async function installBrowserPilot(win,doc){
   let navigationPhase='idle';
   const debugActive=()=>win.fcDebugEnabled===true||win.fcWorldState?.get?.().source==='dev';
   if(debugActive()||!Object.hasOwn(pilot,persistentFamily(displayed))||!main||!pane||!sidebar||!topbar||
-     typeof win.fcAppRenderView!=='function'||typeof win.faSidebarPaint!=='function'||
+     typeof win.fcAppRenderView!=='function'||typeof win.fcSidebarPaint!=='function'||
      !shellMarkers.every(marker=>doc.querySelector('script['+marker+']')))return false;
   const [dashboard,transfers]=await Promise.all([import('./dashboard-overview.mjs'),import('./transfers-page.mjs')]);
   async function prepareClubs(){
@@ -697,7 +697,7 @@ async function installBrowserPilot(win,doc){
     doc.querySelector('meta[name="description"]')?.setAttribute('content',prepared.description);
     navigationPhase='commit:shell-route';
     win.fcAppRenderView();
-    win.faSidebarPaint();
+    win.fcSidebarPaint();
     // Club details are not the Clubs directory. The role painter below owns
     // exact managed-club Roster selection, including local tab traversal.
     const family=persistentFamily(displayed);
@@ -718,7 +718,7 @@ async function installBrowserPilot(win,doc){
     const dialog=doc.getElementById('app-search-dialog');
     if(dialog?.open)dialog.close();
     pane.scrollTop=mode==='pop'?(scrollPositions.get(url.href)??0):0;
-    if(url.hash)win.faSidebarAlignFragment?.();
+    if(url.hash)win.fcSidebarAlignFragment?.();
     main.focus({preventScroll:true});
     rememberScroll();
     doc.documentElement.dataset.persistentRoute=displayed;

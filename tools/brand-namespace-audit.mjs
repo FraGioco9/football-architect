@@ -2,6 +2,7 @@
 import {execFileSync,spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 const rules=[
+ ['sidebar-first-paint-global-review','(^|[^[:alnum:]_])(fa|fc)Sidebar(Paint|AlignFragment)([^[:alnum:]_]|$)',false],
  ['app-render-language-global-review','(^|[^[:alnum:]_])(fa|fc)AppRenderLanguage([^[:alnum:]_]|$)',false],
  ['app-render-view-global-review','(^|[^[:alnum:]_])(fa|fc)AppRenderView([^[:alnum:]_]|$)',false],
  ['legacy-brand','football[ _-]?architect|architect credits',true],
