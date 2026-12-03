@@ -1,3 +1,5 @@
+import {prepareOrderedOperationAdmission as admit,prepareOrderedDailyOrderPin as pin} from '../src/ordered-contract-operation-fence.ts';
+import {canonicalHash} from '../src/catalogue-snapshot.ts';
 import {test,expect} from 'vitest';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
@@ -48,6 +50,17 @@ test('PC-F1 ordered evidence uses real schema, fails closed and pins same-revisi
  expect(before.current?.clubKey).toBe('IT-1');
  expect(before.accountEligibleNow).toBe(true);
  await db.batch(before.guards);
+ const source={generation:gen,revision:2,seasonNumber:1,day:1,phase:'active' as const};
+ const identity={generation:gen,playerId:player,operationKey:'i54-fresh',requestHash:h,kind:'transfer' as const};
+ const initial=await admit(db,identity);
+ expect(initial.kind).toBe('fresh');
+ if(initial.kind!=='fresh')throw Error('expected fresh admission');
+ expect(initial.operationOrder).toBe(1);
+ await db.batch(initial.guards);
+ const pinBefore=await pin(db,source);
+ expect(pinBefore.latestOrder).toBe(0);
+ expect(pinBefore.destinationTick).toBe(1);
+ await db.batch(pinBefore.guards);
  const op="INSERT INTO player_contract_clock_operations VALUES(?,?,?,?,0,2,?,'mutual_release','{}',?)";
  // Synthetic unrelated operation anchors; this reader does not authenticate
  // result_json or the writer's facts. No real release/finance is performed.
@@ -67,5 +80,35 @@ test('PC-F1 ordered evidence uses real schema, fails closed and pins same-revisi
  expect(disabled.mandate?.accountId).toBe(owner);
  expect(disabled.accountEligibleNow).toBe(false);
  expect((await read(db,player,sealed)).mandate?.accountId).toBe(owner);
+ // Original approved 0061 guards remain installed. Admit a genuine
+ // Pending F4 header with canonical source coordinates and population.
+ await expect(db.batch(initial.guards)).rejects.toThrow();
+ await expect(db.batch(pinBefore.guards)).rejects.toThrow();
+ const result={playerId:player,closed:7};
+ const resultDigest=await canonicalHash(result);
+ const replayIdentity={...identity,operationKey:'i54-replay'};
+ await db.batch([
+  db.prepare("INSERT INTO player_contract_clock_operations VALUES(?,2,?,?,0,2,?,'transfer',?,?)").bind(gen,replayIdentity.operationKey,h,now*1000,JSON.stringify(result),resultDigest),
+  db.prepare('INSERT INTO pc_clock_fact_completions VALUES(?,2)').bind(gen),
+  db.prepare('INSERT INTO pc_clock_fact_obligations VALUES(?,2)').bind(gen)
+ ]);
+ const fresh=await admit(db,identity);
+ const pinLatest=await pin(db,source);
+ expect(fresh.kind).toBe('fresh');
+ expect(pinLatest.latestOrder).toBe(2);
+ await db.batch([...fresh.guards,...pinLatest.guards]);
+ await run('INSERT INTO progression_generation_pins VALUES(?,?,?,?,?)',gen,'fixture','fixture',h,h);
+ const eventId=JSON.stringify(['progression-daily-v1',gen,1,2]);
+ await db.batch([...pinLatest.guards,db.prepare('INSERT INTO progression_daily_events(event_id,generation,season,day,source_revision,scope_hash,expected_count,source_snapshot_json,source_participants_hash,source_rules_hash) VALUES(?,?,1,2,2,?,1,?,?,?)').bind(eventId,gen,h,JSON.stringify(snapshot),snapshot.participantsHash,snapshot.rulesHash)]);
+ await expect(db.batch(fresh.guards)).rejects.toThrow();
+ await expect(admit(db,identity)).rejects.toThrow('ordered_operation_admission_stale_or_locked');
+ await expect(pin(db,source)).rejects.toThrow('ordered_daily_admission_stale_or_locked');
+ const replay=await admit(db,replayIdentity);
+ expect(replay.kind).toBe('replay');
+ if(replay.kind!=='replay')throw Error('expected replay');
+ expect(replay.result).toEqual(result);
+ await db.batch(replay.guards);
+ await expect(admit(db,{...replayIdentity,requestHash:'b'.repeat(64)})).rejects.toThrow('ordered_operation_idempotency_conflict');
+ expect((await db.prepare('SELECT COUNT(*) AS n FROM player_contract_clock_operations').first<{n:number}>())?.n).toBe(2);
  expect((await db.prepare("SELECT COUNT(*) AS n FROM payroll_canonical_proofs").first<{n:number}>())?.n).toBe(0);
 });
