@@ -139,13 +139,14 @@ test('focus/visibility do not poll world; explicit invalidation still fences rev
   fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
  const document={documentElement:{dataset:{}},visibilityState:'visible',addEventListener:(n,fn)=>docEvents[n]=fn};
  api.mountWorldState({window,document});
- await events['fa:world-invalidated']();
+ assert.equal(events['fa:world-invalidated'],undefined,'retired invalidation event must not be registered');
+ await events['fc:world-invalidated']();
  assert.equal(events.focus,undefined);assert.equal(docEvents.visibilitychange,undefined);
  const before=calls;
  document.visibilityState='hidden';document.visibilityState='visible';
  assert.equal(calls,before,'tab change must not fetch again');
  const newer={...world,revision:9,day:21};state.acceptWorld(newer,state.beginRead());
- await events['fa:world-invalidated']();
+ await events['fc:world-invalidated']();
  assert.equal(calls,before+1,'explicit invalidation still refreshes');
  assert.deepEqual(state.get().world,newer,'stale response must not replace newer revision');
 });

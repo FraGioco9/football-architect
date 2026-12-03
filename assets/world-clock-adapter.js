@@ -163,7 +163,7 @@
     window.addEventListener('fc:dev-progress-change',syncDebug);
     window.addEventListener('fc:dev-world-day-change',syncDebug);
     window.addEventListener('fa:source-change',refresh);
-    window.addEventListener('fa:world-invalidated',refresh);
+    window.addEventListener('fc:world-invalidated',refresh);
     // Tab visibility/focus alone does not invalidate the canonical world.
     // Explicit world/source invalidation and restored documents still refresh.
     window.addEventListener('pageshow',event=>{if(event.persisted)void refresh()});

@@ -172,7 +172,7 @@ export function mountDashboard(root){
      }catch(err){return {day,error:err.message==='stale'?'stale':'unavailable'}}
     }));
     if(disposed||ticket!==epoch||!sameWorld(state?.get?.().world,w))return;
-    if(responses.some(d=>d.error==='stale')){window.dispatchEvent(new Event('fa:world-invalidated'));return}
+    if(responses.some(d=>d.error==='stale')){window.dispatchEvent(new Event('fc:world-invalidated'));return}
     verified={days:responses,failed:responses.some(d=>!!d.error),
      incomplete:responses.some(d=>!!d.error||['partial','unpublished','unavailable'].includes(d.publication))};
     show();
@@ -216,7 +216,7 @@ export function mountDashboard(root){
    stop();
    observer.disconnect();
    retry.removeEventListener('click',onRetry);
-   window.removeEventListener('fa:world-invalidated',invalidated);
+   window.removeEventListener('fc:world-invalidated',invalidated);
    window.removeEventListener('fa:source-change',invalidated);
    window.removeEventListener('pageshow',onPageShow);
    delete root.dataset.dashInauguralEmpty;
@@ -227,7 +227,7 @@ export function mountDashboard(root){
   try{
    retry.addEventListener('click',onRetry);
    observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-   window.addEventListener('fa:world-invalidated',invalidated);
+   window.addEventListener('fc:world-invalidated',invalidated);
    window.addEventListener('fa:source-change',invalidated);
    window.addEventListener('pageshow',onPageShow);
    if(state?.subscribe){unsubscribe=state.subscribe(update);update(state.get())}else update(null);

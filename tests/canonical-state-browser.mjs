@@ -136,7 +136,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.waitForFunction(()=>document.querySelector('[data-admin-world]')?.textContent.includes('20'));
   assert.equal(await page.locator('[data-admin-prepare]').isEnabled(),false);checks++;
   apiWorld={...world,generation:'12345678-1234-4123-8123-123456789abc',revision:0,seasonNumber:0,day:0,phase:'unstarted'};
-  await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+  await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
   await page.waitForFunction(()=>window.faWorldState?.get().world?.seasonNumber===0);
   await page.evaluate(()=>new Promise(resolve=>{document.documentElement.lang='it';requestAnimationFrame(resolve)}));
   assert.equal(await page.evaluate(()=>window.faWorldState.get().world.seasonNumber),0,'cached Admin render cannot undo a public reset');checks++;
@@ -168,7 +168,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.evaluate(()=>document.documentElement.lang='en');
   await page.waitForFunction(()=>document.querySelector('[data-dash-note="world"]')?.textContent==='Season 1 has not started.');
   apiWorld=world;
-  await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+  await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
   await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='active'&&document.querySelector('[data-dash-value="phase"]')?.textContent==='In progress');
   assert.equal(await page.locator('[data-dash-note="world"]').textContent(),'');
   assert.equal(await page.locator('.fa-dashboard-overview').getAttribute('data-dash-inaugural-empty'),null);
@@ -178,7 +178,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.goto(origin+'/competitions/it-1/standings?season=1',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.faCompetitionRoute?.get().season==='1'&&window.faWorldState?.get().current?.season===2);
   await page.locator('#app-competition-season').click();
-  await page.evaluate(()=>{window.sh03Header=document.querySelector('.app-competition-header');window.sh03Picker=document.querySelector('#app-competition-season');window.dispatchEvent(new Event('fa:world-invalidated'))});
+  await page.evaluate(()=>{window.sh03Header=document.querySelector('.app-competition-header');window.sh03Picker=document.querySelector('#app-competition-season');window.dispatchEvent(new Event('fc:world-invalidated'))});
   await page.waitForFunction(()=>document.getElementById('app-competition-season-unavailable')?.hidden===true&&
     !document.querySelector('#competition-panel-standings > .app-competition-status'));
   assert.equal(await page.locator('#app-competition-season-unavailable').textContent(),'','Retired notice must not return after translation');
@@ -210,7 +210,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   assert.equal(worldCalls,menuWorldCalls,'Focusing the Calendar does not reread the world');
   await bounded(page.evaluate(()=>new Promise(resolve=>{
    window.addEventListener('fc:public-calendar-change',resolve,{once:true});
-   window.dispatchEvent(new Event('fa:world-invalidated'));
+   window.dispatchEvent(new Event('fc:world-invalidated'));
   })),'calendar menu refresh');
   assert.equal(await page.evaluate(()=>window.sh03Option===document.querySelector('#calendar-season-menu [role=option]')),true);
   assert.equal(await page.locator('#calendar-season-picker').getAttribute('aria-expanded'),'true');checks++;
@@ -327,7 +327,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.locator('#competition-tab-standings').click();
   assert.equal(worldCalls,worldBeforeTabs,'in-page tab switch must not poll /api/world');
   await page.setViewportSize(viewportBefore);
-  await page.evaluate(()=>{window.sh03Row=document.querySelector('#app-standings-body tr');window.sh03DocumentToken={};window.dispatchEvent(new Event('fa:world-invalidated'))});
+  await page.evaluate(()=>{window.sh03Row=document.querySelector('#app-standings-body tr');window.sh03DocumentToken={};window.dispatchEvent(new Event('fc:world-invalidated'))});
   await page.waitForFunction(()=>document.querySelector('.app-competition-status')?.hidden===true);
   assert.equal(await page.evaluate(()=>window.sh03Row===document.querySelector('#app-standings-body tr')),true,'populated refresh retains rows');
   evidence.setStage('debug-published-geometry-complete');timing.mark('debug-published-geometry-complete');
@@ -335,7 +335,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // A same-revision world invalidation no longer refetches the season.
   // Advance world revision deliberately to exercise a genuinely stale in-flight read.
   apiWorld={...world,revision:5,day:21};
-  await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+  await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
   await bounded(oldStarted,'season read after world revision advances');
   // Tab/state refreshes may already leave the Debug panel open. The launcher
   // toggles visibility, so blindly clicking it would close an open panel and
@@ -428,7 +428,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    assert.equal(await page.locator('#competition-panel-awards [data-award-id="xi"]').count(),1);
    await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
-   await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+   await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
    await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='preparing');
    assert.equal(await panel.isVisible(),false,'S1 preparation remains hidden');
    await page.locator('#competition-tab-awards').click();
@@ -440,7 +440,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
      document.getElementById('app-fixtures-toolbar')?.hidden===true);
    await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:2,day:1,phase:'active'};
-   await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+   await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
    await panel.waitFor({state:'visible'});
    assert.equal(await legend.isVisible(),true,'kickoff restores panel without removing distribution');
    await page.locator('#competition-tab-awards').click();

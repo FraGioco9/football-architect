@@ -592,7 +592,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
 
     stage='world-invalidation';
     const worldRead=waitWorld();
-    await page.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+    await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
     await worldRead;await ready();
     assert.equal(count(stage,'/api/world'),1,'explicit invalidation reloads world');
     assert.equal(apiCount(stage),1,'invalidation does not refetch permission hint');

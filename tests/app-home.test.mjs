@@ -438,7 +438,7 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
   assert.equal(subscribers.size,0);assert.equal(oldObserver.disconnected,true);
   const before=first.querySelector('[data-dash-note="world"]').textContent;
   snapshot={worldStatus:"unavailable"};
-  oldUpdate(snapshot);oldObserver.fn();win.dispatchEvent(new Event("fa:world-invalidated"));
+  oldUpdate(snapshot);oldObserver.fn();win.dispatchEvent(new Event("fc:world-invalidated"));
   first.querySelector('[data-dash-retry]').dispatchEvent(new Event("click"));
   requests[0].resolve({ok:true,json:async()=>({world:{...world,revision:0}})});
   await new Promise(resolve=>setImmediate(resolve));

@@ -290,7 +290,7 @@ async function refresh(){
    if(ticket!==epoch||!active())return;
    if(!window.faWorldClockAdapter.sameWorld(data.world,world)){
     cache.delete(id);
-    window.dispatchEvent(new Event('fa:world-invalidated'));
+    window.dispatchEvent(new Event('fc:world-invalidated'));
     return;
    }
    if(!validDirectoryPayload(data,s))throw Error('Invalid directory');
@@ -340,7 +340,7 @@ el('next').onclick=()=>updateURL({day:selection().day+1});
 el('current').onclick=()=>updateURL({season:'',day:''});
 window.addEventListener('popstate',refresh,{signal});
 window.addEventListener('fa:source-change',()=>{dayCache=new Map();queueMicrotask(start)},{signal});
-window.addEventListener('fa:world-invalidated',()=>{dayCache=new Map();queueMicrotask(start)},{signal});
+window.addEventListener('fc:world-invalidated',()=>{dayCache=new Map();queueMicrotask(start)},{signal});
 window.addEventListener('pageshow',e=>{if(e.persisted)queueMicrotask(start)},{signal});
 const observer=new MutationObserver(render);
 observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});

@@ -311,7 +311,7 @@ export async function verifyMatchesDirectory(browser){
   await page.locator('#md-current').click();await match.waitFor();
   assert.equal(requests,3,'Back, Forward and Current day reuse all visited days, including empty ones');
   world.revision++;
-  await page.evaluate(()=>dispatchEvent(new Event('fa:world-invalidated')));
+  await page.evaluate(()=>dispatchEvent(new Event('fc:world-invalidated')));
   await match.waitFor();
   assert.equal(requests,4,'refresh after world invalidation');
   assert.equal(worldRequests,2,'shared world invalidation triggers one canonical read');
@@ -451,7 +451,7 @@ export async function verifyMatchesDirectory(browser){
   assert.equal(preseasonReads,0);
   assert.equal(new URL(preseason.url()).searchParams.get('country'),'IT');
   preseasonWorld={...preseasonWorld,revision:1,seasonNumber:1,phase:'preparing'};
-  await preseason.evaluate(()=>window.dispatchEvent(new Event('fa:world-invalidated')));
+  await preseason.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
   await preseason.locator('#md-list a.md-score').first().waitFor();
   assert.equal(await preseason.locator('.md-controls:visible').count(),2);
   assert.equal(await preseason.locator('.matches-directory').getAttribute('data-matches-inaugural-empty'),null);
