@@ -74,7 +74,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   const waitWorld=()=>page.waitForResponse(r=>new URL(r.url()).pathname==='/api/world'&&r.status()===200,{timeout:15000});
   const waitPermission=()=>page.waitForResponse(r=>new URL(r.url()).pathname==='/api/player/permissions'&&
    r.status()===(authorized?200:401),{timeout:15000});
-  const ready=async()=>page.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready',
+  const ready=async()=>page.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready',
    null,{timeout:15000});
   // Use the common header/content origin, not glyph bounds: crest-bearing
   // detail headers retain their approved internal alignment.

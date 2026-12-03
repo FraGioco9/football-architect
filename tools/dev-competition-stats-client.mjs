@@ -29,7 +29,7 @@ async function refresh(){
   const history=division?createPreviewClubHistory(division,route.clubId,progress):null;
   if(version!==revision||!enabled()||identity!==JSON.stringify([location.pathname,viewedSeason(),readPreviewClubProgress(sessionStorage)]))return;
   publish(summary);
-  const clock=window.faWorldState?.get?.();
+  const clock=window.fcWorldState?.get?.();
   publishHistory(history?{...history,worldDay:clock?.source==='dev'?clock.current?.day:null}:null);
   publishFixtures(division?createPreviewClubFixtures(division,route.clubId,progress,viewedSeason(),clock?.source==='dev'?clock.current?.day:0):{source:'dev',clubKey:route.countryId+'-'+route.clubId,season:viewedSeason(),currentSeason:progress.season,day:clock?.current?.day,coverage:progress.season===0?'unstarted':'complete',rows:[],competitions:[],provenance:{kind:'fictional',sourceRef:'dev-fictional-preview',approved:false}});
  }catch{if(version===revision){publish(null);publishHistory(null);publishFixtures(null);}}

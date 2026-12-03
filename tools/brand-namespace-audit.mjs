@@ -18,7 +18,7 @@ const rules=[
  ['competition-rules-global-review','(^|[^[:alnum:]_])(fa|fc)CompetitionRules([^[:alnum:]_]|$)',false],
  ['competition-event-review','(fa|fc):(competition-route-change|competition-context-change|stats-dialog-open|stats-shell-selection|fictional-standings-change)',false],
  ['dev-clock-event-review','(fa|fc):dev-(progress|world-day)-change',false],
- ['world-calendar-clock-global-review','(^|[^[:alnum:]_])(fa|fc)World(CalendarModel|ClockAdapter)([^[:alnum:]_]|$)',false],
+ ['world-calendar-clock-global-review','(^|[^[:alnum:]_])(fa|fc)World(CalendarModel|ClockAdapter|State)([^[:alnum:]_]|$)',false],
  ['world-event-review','(fa|fc):(dev-progress-change|dev-world-day-change|source-change|world-invalidated|world-clock-snapshot)',false],
  ['dev-navigation-catalogue-review','(^|[^[:alnum:]_])(fa|fc)DevNavigationCatalogue',false],
  ['dev-navigation-preview-contract-review','(^|[^[:alnum:]_])(fa|fc)NavigationPreview',false],

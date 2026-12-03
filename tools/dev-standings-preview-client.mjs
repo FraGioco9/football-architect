@@ -486,7 +486,7 @@ if(validPath||indexPath||clubPath||sharedPath){
     try{sessionStorage.setItem('football-conductor:debug-enabled',enabled?'on':'off')}catch{return false}
     progressRevision++;window.fcDebugEnabled=enabled;
     syncCompetitionLinks();
-    const state=window.faWorldState,clock=devWorldClock.read();
+    const state=window.fcWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});
     window.dispatchEvent(new CustomEvent('fc:source-change'));
     if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fa:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:null}))}

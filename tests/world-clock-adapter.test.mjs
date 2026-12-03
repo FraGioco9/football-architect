@@ -51,7 +51,9 @@ test('NAV-PERSIST-01 shared clock loaded before Calendar resolves the late model
  const window={document:{}};
  const scope={window};
  runInNewContext(clockSource,scope);
- const api=window.fcWorldClockAdapter,state=window.faWorldState;
+ const api=window.fcWorldClockAdapter,state=window.fcWorldState;
+ assert.equal(window['fa'+'WorldState'],undefined);
+ assert.ok(state);
  const observed=[];state.subscribe(value=>observed.push(value.worldStatus));
  assert.equal(api.normalize(null).current,null);
  assert.throws(()=>api.project(1,null),/World Calendar model unavailable/);
@@ -60,7 +62,7 @@ test('NAV-PERSIST-01 shared clock loaded before Calendar resolves the late model
  assert.equal(state.acceptWorld({schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:4,seasonNumber:1,day:20,phase:'active'},ticket),true);
  runInNewContext(modelSource,scope);
  assert.equal(window.fcWorldClockAdapter,api);
- assert.equal(window.faWorldState,state);
+ assert.equal(window.fcWorldState,state);
  assert.equal(state.get().current.day,20);
  assert.equal(api.project(1,null).days.length,56);
  assert.equal(api.project(1,null).days[19].relative,null);
