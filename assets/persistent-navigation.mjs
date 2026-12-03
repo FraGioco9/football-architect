@@ -116,7 +116,7 @@ const pilot = Object.freeze({
     css:'/assets/app.css',script:'/assets/players-directory.js',classic:true,stripPlayersBootstrap:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   [playerFamily]: Object.freeze({id:'app-divisions',selector:'[data-player-detail-mode="public"]',
-    css:'/assets/player-detail.css',script:'/assets/player-detail.js',classic:true,playerDetail:true,
+    css:'/assets/player-detail.css',extraCss:'/assets/player-progression.css',script:'/assets/player-detail.js',classic:true,playerDetail:true,
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
   '/matches': Object.freeze({id:'app-divisions',selector:'.matches-directory',
     css:'/assets/matches-directory.css',script:'/assets/matches-directory.mjs',

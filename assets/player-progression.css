@@ -37,3 +37,6 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--surface-raised)}
 @media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr)}.app-progression-plot{height:260px}.app-player-detail-progression :is(button,select){min-height:44px}.app-player-detail-progression .app-progression-legend-item{min-height:32px}.app-progression-tooltip{width:250px}.app-progression-controls{max-width:none}}
+
+/* Keep the static controls and resolved controls on identical tracks. */
+.app-progression-legend{min-height:76px}.app-progression-actions{min-height:36px}.app-progression-group-toggle,.app-progression-attribute{box-sizing:border-box;min-width:0}
