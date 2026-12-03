@@ -10,6 +10,8 @@ const adapter=globalThis.fcWorldClockAdapter;
 test('A05-10 final: Fixtures scopes its current and event-driven world projections to one competition',()=>{
  const fixtures=source('assets/competition-fixtures.js');
  assert.equal((fixtures.match(/fcWorldCalendarModel\?\.projectCompetition\(window\.fcCompetitionContext\.selectedSeason,definition\.id\)/g)||[]).length,2);
+ assert.match(fixtures,/rules\.currentFixtureChoice\(definition,calendar,window\.fcDevWorldClockSnapshot\)/);
+ assert.doesNotMatch(fixtures,/\bfaWorldClockSnapshot\b/);
  assert.match(fixtures,/fc:world-clock-snapshot/);
  assert.match(fixtures,/rules\.currentFixtureChoice\(definition,calendar,event\.detail\)/);
 });
