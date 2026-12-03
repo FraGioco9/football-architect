@@ -503,7 +503,17 @@ export function planExplicitCarryTurnFollowThrough({player,ball,velocity,request
  // Predict the existing short roll horizon and reserve the .42m rear
  // quarter. Compensate for residual relative lateral stopping distance,
  // capped by that same margin; never prescribe a new player velocity.
- const correction=Math.sign(relative)*Math.min(.42,relative**2/(2*configuration.brakingMps2));
+ // The canonical mover shares its acceleration budget between forward
+ // running and transverse correction. Its accelerating branch also
+ // tapers with current speed. Do not assume full braking capacity for
+ // a continuing diagonal movement. Use the existing available running
+ // acceleration as a conservative prediction scale, not a velocity write.
+ const speed=Math.hypot(player.vx,player.vy);
+ const available=configuration.accelerationMps2*(1-REFERENCE_RUNNING_ACCELERATION_TAPER*
+  Math.min(1,speed/configuration.maxSpeedMps));
+ const compensationCapacity=continuing&&Number.isFinite(available)&&available>0?
+  Math.min(configuration.brakingMps2,available):configuration.brakingMps2;
+ const correction=Math.sign(relative)*Math.min(.42,relative**2/(2*compensationCapacity));
  const target=Object.freeze({x:ball.x+velocity.x*.20-unit.x*.42+unit.y*correction,
   y:ball.y+velocity.y*.20-unit.y*.42-unit.x*correction});
  return Object.freeze({target,turnFollowThrough:true,turnBearing:Object.freeze({x:unit.x,y:unit.y}),

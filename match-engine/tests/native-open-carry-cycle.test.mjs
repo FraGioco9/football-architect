@@ -1387,3 +1387,30 @@ test('#893 a new lateral redirect witness allows bounded momentum follow-through
    assert.equal(planExplicitCarryTurnFollowThrough({...args,...overrides}),null);
  }
 });
+
+test('#893 continuing turn compensation accounts for existing speed-tapered acceleration without changing entry',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away',heading={x:0,y:dir},requested={phase:'control',heading,stop:false};
+  const configuration=nativeReferenceCarryKinematics('control');
+  const player={team,x:dir*6.468869,y:-dir*.712436,vx:dir*.980433,vy:dir*.332370,facingRad:dir===1?1.590006:1.590006-Math.PI};
+  const ball={x:dir*6.459280,y:-dir*.080441},velocity={x:dir*.134705,y:dir*.835595};
+  const previousCycle={phase:'control',stage:'intercept',witnessTick:224,turnFollowThrough:true,turnBearing:heading,rearRecovery:true};
+  const args={player,ball,velocity,requested,configuration,previousCycle,witnessTick:224};
+  const entry={...previousCycle,witnessTick:115,turnFollowThrough:false,turnContactHandoff:true,turnContactBearing:heading,turnImpulseBearing:heading};
+  const fresh=planExplicitCarryTurnFollowThrough({...args,previousCycle:entry});
+  const continuing=planExplicitCarryTurnFollowThrough(args);
+  assert.ok(fresh&&continuing);
+  assert.ok(dir*(fresh.target.x-continuing.target.x)>0);
+  assert.equal(continuing.target.y,fresh.target.y);
+  assert.ok(Math.abs(continuing.target.x-ball.x-velocity.x*.20)<=.42+1e-9);
+  assert.ok(continuing.requestedSpeedMps<=configuration.maxSpeedMps);
+  const motion=planNativeOpenCarryMotion({...args,carryIntent:requested});
+  assert.equal(motion.cycle.strikeReady,false);assert.equal(motion.cycle.witnessTick,224);
+  assert.deepEqual(motion.target,continuing.target);
+  for(const override of [{witnessTick:225},{requested:{...requested,stop:true}},
+   {requested:{...requested,heading:{x:-dir,y:0}}},{ball:{...ball,y:dir*2}},
+   {velocity:{...velocity,y:dir*.5}},{player:{...player,vx:dir*.6}}]){
+   assert.equal(planExplicitCarryTurnFollowThrough({...args,...override}),null);
+  }
+ }
+});
