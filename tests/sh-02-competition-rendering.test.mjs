@@ -76,7 +76,7 @@ test('SH-02: all eighteen permanent shells still expose the eight view buttons a
    assert.ok(html.includes('id="competition-tab-'+tab+'"'),id+'/'+tab);
    assert.ok(html.includes('id="competition-panel-'+tab+'"'),id+'/'+tab);
   }
-  assert.ok(html.includes('data-fa-competition-shell'),id);
+  assert.ok(html.includes('data-fc-competition-shell'),id);
  }
 });
 test('SH-02: shared consumer boundary changes neither API authority nor phase policies',()=>{

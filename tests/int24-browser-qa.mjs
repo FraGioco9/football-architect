@@ -784,7 +784,7 @@ try {
      panelHidden:document.getElementById('competition-panel-'+view)?.hidden,
      panelDisplay:getComputedStyle(document.getElementById('competition-panel-'+view)).display,
      bodyVisibility:getComputedStyle(document.body).visibility,
-     prepaint:document.documentElement.dataset.faCompetitionPrepaint,
+     prepaint:document.documentElement.dataset.fcCompetitionPrepaint,
      seasonUnavailable:document.documentElement.dataset.competitionSeasonUnavailable,
      loading:document.documentElement.dataset.faStandingsLoading,
      bootstrap:!!window.fcCompetitionContextApi,domCore:!!window.fcCompetitionRenderDOM

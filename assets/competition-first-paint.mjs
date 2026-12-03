@@ -73,7 +73,7 @@ export function fixturesShellBootstrap(config,resolve){
  window.faFixturesShell={select};
  if(document.documentElement.dataset.competitionView==='fixtures'){
   const panel=document.getElementById('competition-panel-fixtures');if(panel)panel.hidden=false;
-  document.documentElement.removeAttribute('data-fa-competition-prepaint');
+  document.documentElement.removeAttribute('data-fc-competition-prepaint');
  }
 }
 
@@ -111,7 +111,7 @@ export function viewSkeletonFirstPaint(view){
   panel.querySelector('[data-competition-skeleton-root]')?.remove();
   panel.querySelector('[data-history-empty]')?.removeAttribute('hidden');
   panel.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
-  if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fa-competition-prepaint');}
+  if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fc-competition-prepaint');}
   return;
  }
  if(view==='history'){
@@ -142,7 +142,7 @@ export function viewSkeletonFirstPaint(view){
     row.hidden=Number(row.dataset.skeletonArchiveRow)>=needed;
   }
  }
- if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fa-competition-prepaint');}
+ if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fc-competition-prepaint');}
 }
 
 // Parser-time Competition tab navigation: no manifest, world or external JS required.
@@ -328,7 +328,7 @@ export function mountCompetitionFirstPaint(host,config){
  // Keep the tabs interactive during asynchronous context/dependency loading.
  // The canonical full router will acquire and dispose this temporary binding.
  bootstrapCompetitionTabs();const preboot=window.faCompetitionPrebootTabs;
- delete state.faCompetitionPrepaint;
+ delete state.fcCompetitionPrepaint;
  function dispose(){
   if(disposed)return;disposed=true;stats?.removeEventListener('click',click);stats?.removeEventListener('keydown',keydown);
   if(window.faCompetitionPrebootTabs===preboot)preboot?.dispose?.();

@@ -685,11 +685,11 @@ async function installBrowserPilot(win,doc){
     main.replaceChildren(...children);
     if(!prepared.spec.publicProfile&&profileRobots){profileRobots.remove();profileRobots=null;}
     if(competitionRouteBase(displayed))for(const node of doc.querySelectorAll('base[href]'))node.remove();
-    for(const node of doc.querySelectorAll('meta[name="fa-competition"],meta[name="fa-division"],style[data-fa-competition-shell]'))node.remove();
+    for(const node of doc.querySelectorAll('meta[name="fa-competition"],meta[name="fa-division"],style[data-fc-competition-shell]'))node.remove();
     if(prepared.spec.competitionDetail){
       for(const [name,value] of [['fa-competition',prepared.competitionId],['fa-division',prepared.preparedCompetition.divisionId]])if(value){const meta=doc.createElement('meta');meta.name=name;meta.content=value;doc.head.append(meta);}
       const base=doc.createElement('base');base.href=competitionRouteBase(url.pathname)+'/';doc.head.append(base);
-      const style=doc.createElement('style');style.setAttribute('data-fa-competition-shell','');style.textContent='#app-divisions{display:flex;flex-direction:column}#app-divisions>.app-competition-header{order:0}#app-divisions>#app-competition-season-unavailable{order:0}#app-divisions>.app-competition-tabs{order:1;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;margin-top:var(--app-page-section-gap,28px);padding:0 0 7px;border-bottom:1px solid var(--line)}#app-divisions>.app-competition-panel{order:2}';doc.head.append(style);
+      const style=doc.createElement('style');style.setAttribute('data-fc-competition-shell','');style.textContent='#app-divisions{display:flex;flex-direction:column}#app-divisions>.app-competition-header{order:0}#app-divisions>#app-competition-season-unavailable{order:0}#app-divisions>.app-competition-tabs{order:1;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;margin-top:var(--app-page-section-gap,28px);padding:0 0 7px;border-bottom:1px solid var(--line)}#app-divisions>.app-competition-panel{order:2}';doc.head.append(style);
     }
     displayed=url.pathname;lastHref=win.location.href;
     if(displayed==='/calendar')initializeCalendar(win,doc);

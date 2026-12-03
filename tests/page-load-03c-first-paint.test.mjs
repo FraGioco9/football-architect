@@ -145,13 +145,14 @@ test('QA-05: the real History panel and its skeleton paint before other competit
    competition.slug+' never uses a temporary History shell and a synchronous handoff');
   assert.doesNotMatch(html,/historyFinalLeagueTable|app-view-skeleton-history-table/,
    competition.slug+' no History final table skeleton');
-  const css=html.match(/<style data-fa-competition-shell>([^<]+)<\/style>/)?.[1]||'';
-  const visibilityGuard='html[data-fa-competition-prepaint]:not([data-competition-view="history"]) .fc-shell-content-scroll{opacity:0}';
+  assert.doesNotMatch(html,/data-fa-competition-(?:prepaint|shell)/,competition.slug+' no retired prepaint/shell contract');
+  const css=html.match(/<style data-fc-competition-shell>([^<]+)<\/style>/)?.[1]||'';
+  const visibilityGuard='html[data-fc-competition-prepaint]:not([data-competition-view="history"]) .fc-shell-content-scroll{opacity:0}';
   assert.ok(css.includes(visibilityGuard),competition.slug+' History must not be blocked by the opacity prepaint gate');
-  assert.ok(css.includes('html[data-competition-view]:not([data-fa-competition-prepaint]):not([data-nav01-fragment="pending"]) .fc-shell-content-scroll{opacity:1;visibility:visible}'),
+  assert.ok(css.includes('html[data-competition-view]:not([data-fc-competition-prepaint]):not([data-nav01-fragment="pending"]) .fc-shell-content-scroll{opacity:1;visibility:visible}'),
    competition.slug+' must reveal the scroll pane after prepaint, except while fragment alignment is pending');
   assert.ok(!css.includes(' body{visibility:hidden}'),competition.slug+' never hides the entire body during prepaint');
-  assert.ok(!css.includes('html[data-fa-competition-prepaint] body{visibility:hidden}'),
+  assert.ok(!css.includes('html[data-fc-competition-prepaint] body{visibility:hidden}'),
    competition.slug+' no blanket body hiding');
   assert.ok(html.indexOf('id="competition-tab-history"')<history,competition.slug+' static tabs precede History content');
  }

@@ -693,7 +693,7 @@ test('FIXTURES inline bootstrap selects leg-specific skeletons synchronously wit
    runInNewContext(script,{window,document,URLSearchParams,location:{search:'?matchday='+encodeURIComponent(choice.value)},sessionStorage:{getItem:()=>null},fetch(){throw Error('No prepaint API requests')}});
    assert.equal(window.faFixturesInitialChoice,choice.value);
    assert.equal(number.textContent,typeof choice.value==='number'?String(choice.value):choice.labels[lang]);
-   assert.equal(root.removed,'data-fa-competition-prepaint');
+   assert.equal(root.removed,'data-fc-competition-prepaint');
    assert.equal(panel.hidden,false,'The Fixtures panel itself must be visible before async hydration');
    assert.equal(label.hidden,typeof choice.value!=='number');
   }

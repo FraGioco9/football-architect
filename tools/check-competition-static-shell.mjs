@@ -18,7 +18,7 @@ for(const id of ids){
  const tab=where('class="app-competition-tabs"'),header=where('class="app-competition-header"');
  assert.ok(tab>where(main)&&tab<header,"Tabs must precede the crest/header in the parse path: "+id);
  assert.ok(where('          <script>(()=>{const view=document.documentElement.dataset.competitionView')>tab,"Missing immediate static view selection: "+id);
- assert.ok(where('data-fa-competition-shell')>=0&&where('data-fa-competition-shell')<where('</head>'),"Missing critical layout CSS in head: "+id);
+ assert.ok(where('data-fc-competition-shell')>=0&&where('data-fc-competition-shell')<where('</head>'),"Missing critical layout CSS in head: "+id);
  assert.ok(where("data-fc-competition-first-paint-init")>=0&&where("data-fc-competition-first-paint-init")<where("</head>"),"Missing prepaint gate before body: "+id);
  assert.ok(where("data-fc-competition-first-paint-ready")>header,"Prepaint gate must clear immediately after static header: "+id);
  assert.ok(where("data-fc-competition-first-paint-ready")<where("class=\"app-competition-panel\""),"Prepaint gate must clear before dynamic panels: "+id);

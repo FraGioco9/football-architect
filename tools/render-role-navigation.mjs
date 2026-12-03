@@ -9,7 +9,7 @@ export function renderRoleNavigation(html){
  // Self-input compatibility shells retain old markup; normalize exact structural tokens, not arbitrary scripts or attributes.
  html=html.split(/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>)/gi).map((part,i)=>{
   if(i%2){
-   if(/^<style (?:data-nav01-fragment-visibility|data-fa-competition-shell)>/.test(part))
+   if(/^<style (?:data-nav01-fragment-visibility|data-fc-competition-shell)>/.test(part))
     return part.replace(/\.fa-shell-content-scroll(?![\w-])/g,'.fc-shell-content-scroll');
    return part;
   }
