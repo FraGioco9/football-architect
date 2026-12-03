@@ -1397,6 +1397,79 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
 
 });
 
+// Diagnostic only. Do not equate the 90-degree episode's 45-degree
+// classification with evidence of a smaller turn. Measure actual angles,
+// contact events and movement without changing the existing quality gates.
+test('#893 samples real directional Carry across single angles and extended successive requests',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const shotSide of ['home','away']){
+  const dir=shotSide==='home'?1:-1,id=shotSide+'-10';
+  for(const degrees of [0,15,-15,45,-45,90,-90,'successive']){
+   const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,
+    carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')});
+   try{
+    let prior=lab.snapshot(),summary=null;
+    const finish=()=>{if(summary)console.log('ME-893 ANGLE SUMMARY '+JSON.stringify(summary));};
+    const horizon=degrees==='successive'?600:420;
+    for(let i=0;i<horizon;i++){
+     const a=i<120?0:degrees==='successive'?(i<300?90:180):degrees;
+     const heading={x:dir*Math.cos(a*Math.PI/180),y:dir*Math.sin(a*Math.PI/180)};
+     // Preserve the exact axis inputs of the existing two-turn test.
+     if(a===0||a===180){heading.x=a===0?dir:-dir;heading.y=0;}
+     if(a===90||a===-90){heading.x=0;heading.y=a===90?dir:-dir;}
+     const intent={phase:'control',heading,stop:false};
+     if(i===120||degrees==='successive'&&i===300){
+      finish();
+      summary={shotSide,scenario:degrees,angleDeg:a,requestTick:i+1,
+       starts:[],applied:[],solver:[],acceptedTicks:0,peakGapM:0};
+     }
+     const f=lab.step(intent),p=f.observedMovementPlayers.find(p=>p.id===id);
+     const before=prior.observedMovementPlayers.find(p=>p.id===id);
+     assert.ok([p.x,p.y,p.vx,p.vy,f.ball.position.x,f.ball.position.y,
+      f.ball.velocity.x,f.ball.velocity.y].every(Number.isFinite));
+     assert.ok(Math.hypot(p.x-before.x,p.y-before.y)<=8/60+1e-5);
+     assert.equal(f.officialMatchPossession,false);
+     const pair=f.nativePairedFootEvidence?.[id],o=f.carryMovementObservation;
+     const solver=(f.nativeCarryContactEvents??[]).filter(e=>e.id===id&&e.tick===f.physicsTick&&e.kind==='carry');
+     if(o.appliedCarryAction){
+      assert.equal(pair.exclusivePhysicalStart,true);
+      assert.equal(f.action.nativeShoeContactVerified,true);
+      assert.equal(f.action.actualPhysicsImpulseApplied,true);
+     }
+     for(const e of solver){
+      assert.equal(e.source,'native-solver-contact');
+      assert.equal(e.additionalImpulseApplied,false);
+      assert.ok(e.contactStartTick<=e.tick);
+     }
+     if(summary){
+      const error=(x,y)=>Math.hypot(x,y)>.12?
+       Math.atan2(heading.x*y-heading.y*x,heading.x*x+heading.y*y)*180/Math.PI:null;
+      const sample={shotSide,scenario:degrees,angleDeg:a,tick:f.physicsTick,
+       bodyErrorDeg:error(Math.cos(p.facingRad),Math.sin(p.facingRad)),
+       playerErrorDeg:error(p.vx,p.vy),ballErrorDeg:error(f.ball.velocity.x,f.ball.velocity.y),
+       gapM:o.gapM,ballSpeedMps:o.ballSpeedMps};
+      summary.peakGapM=Math.max(summary.peakGapM,o.gapM);
+      if(o.accepted)summary.acceptedTicks++;
+      if(pair?.started?.length)summary.starts.push(f.physicsTick);
+      if(o.appliedCarryAction)summary.applied.push(f.physicsTick);
+      if(solver.length)summary.solver.push(...solver.map(e=>({tick:e.tick,start:e.contactStartTick})));
+      if(pair?.started?.length||o.appliedCarryAction||solver.length)
+       console.log('ME-893 ANGLE CONTACT '+JSON.stringify({...sample,
+        priorBallErrorDeg:error(prior.ball.velocity.x,prior.ball.velocity.y),
+        exclusive:pair?.exclusivePhysicalStart===true,applied:o.appliedCarryAction,
+        impulse:o.appliedCarryAction?f.action.impulseNs:null,
+        solver:solver.length,rejection:f.physicalRejectionAudit?.noActionReason??null}));
+      if(i===120||i===300||(i+1-summary.requestTick)%30===0||i===horizon-1)
+       console.log('ME-893 ANGLE SAMPLE '+JSON.stringify(sample));
+     }
+     prior=f;
+    }
+    finish();
+   }finally{lab.dispose();}
+  }
+ }
+});
+
 test('#893 a real reversal brakes both bodies before the first opposite Carry push',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier);
  for(const shotSide of ['home','away']){
