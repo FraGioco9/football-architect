@@ -107,3 +107,70 @@ test('D12 axis ticks do not resample event coordinates',()=>{
  const season=progressionXTicks({min:56,max:112,clock:'sporting'},'season','en');
  assert.equal(season[0].label,'0');assert.equal(season.at(-1).label,'56');
 });
+
+import {createProgressionReadSession,progressionOverviewDeltas,fetchProgressionJson} from '../assets/player-progression-read.mjs';
+const leaseWorld={generation:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',revision:7,seasonNumber:1,day:7,phase:'active'};
+const readState=(period='last_28')=>({period,season:null,selection:null});
+const verifiedChart=(world=leaseWorld,period='last_28')=>({...chart(),playerId:42,world,asOfUtc:time,availableSeasons:[0,1],
+ interval:{...chart().interval,kind:period,season:period==='season'?1:null},coverage:{...chart().coverage,status:'available',start:boundary(0,'before_events'),end:boundary(7,'after_events')}});
+const currentVector=()=>({...vector(60),passing:63});
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};};
+function sessionFixture({read=null,refresh=null}={}){
+ let state={source:'authoritative',sourceRevision:0,worldStatus:'ready',world:leaseWorld};
+ const calls=[],refreshes=[];
+ const session=createProgressionReadSession({id:42,getState:()=>state,waitForWorld:async()=>state.world,
+  revalidateWorld:async args=>{refreshes.push(args);return refresh?refresh(args,()=>state,w=>{state={...state,world:w}}):state.world;},
+  fetchJson:async(path,args)=>{calls.push(path);return read?read(path,args,()=>state):verifiedChart(state.world,new URLSearchParams(path.split('?')[1]).get('period')??'season');}});
+ return {session,calls,refreshes,setState:next=>{state={...state,...next}}};
+}
+test('D12 coalesces identical chart reads; attribute selection never fetches',async()=>{
+ const f=sessionFixture(),a=f.session.chart(readState()),b=f.session.chart({...readState(),selection:['passing']});
+ assert.equal(a,b);
+ const result=await a;assert.equal(f.calls.length,1);assert.equal(f.refreshes.length,1);
+ assert.equal(await f.session.chart({...readState(),selection:['vision']}),result);
+ assert.equal(f.calls.length,1);assert.equal(f.refreshes.length,1);
+});
+test('D12 Overview reuses verified matching Last 28 chart without another API request',async()=>{
+ const f=sessionFixture();
+ await f.session.chart(readState());
+ const result=await f.session.overview(currentVector());
+ assert.equal(result.derived,true);assert.equal(result.deltas.passing,3);assert.equal(result.deltas.vision,0);
+ assert.equal(f.calls.length,1);
+ assert.equal(progressionOverviewDeltas(result.payload,vector(60)),null);
+ assert.equal(progressionOverviewDeltas({...result.payload,coverage:{status:'partial'}},currentVector()),null);
+});
+test('D12 cancels superseded temporal reads even if transport ignores abort',async()=>{
+ const d=deferred(),f=sessionFixture({read:path=>path.endsWith('last_28')?d.promise:Promise.resolve(verifiedChart(leaseWorld,'last_7'))});
+ const old=f.session.chart(readState());const rejected=assert.rejects(old,{name:'AbortError'});
+ await Promise.resolve();
+ const latest=await f.session.chart(readState('last_7'));assert.equal(latest.payload.interval.kind,'last_7');
+ d.resolve(verifiedChart());await rejected;
+});
+test('D12 identical-world invalidation rejects late data and clears cached leases',async()=>{
+ const d=deferred();let count=0;
+ const f=sessionFixture({read:()=>++count===1?d.promise:Promise.resolve(verifiedChart())});
+ const old=f.session.chart(readState());const rejected=assert.rejects(old,{name:'AbortError'});
+ await Promise.resolve();f.session.invalidate();d.resolve(verifiedChart());await rejected;
+ const result=await f.session.chart(readState());assert.equal(count,2);assert.equal(f.session.isCurrent(result),true);
+ f.setState({source:'dev',sourceRevision:1});assert.equal(f.session.isCurrent(result),false);
+ await assert.rejects(f.session.chart(readState()),/player_progression_unavailable/);
+ assert.equal(count,2);
+});
+test('D12 retries 409 only once and rechecks the returned world',async()=>{
+ let count=0;
+ const f=sessionFixture({read:()=>{if(++count===1)throw Object.assign(Error('stale_world'),{status:409});return verifiedChart();}});
+ await f.session.chart(readState());assert.equal(count,2);assert.equal(f.refreshes.length,2);
+ const g=sessionFixture({read:()=>{throw Object.assign(Error('stale_world'),{status:409});}});
+ await assert.rejects(g.session.chart(readState()),/stale_world/);assert.equal(g.calls.length,2);
+});
+test('D12 a new world during the response cannot commit stale chart data',async()=>{
+ const changed={...leaseWorld,revision:8,day:8};let refreshed=false;
+ const f=sessionFixture({refresh:(_args,get,set)=>{if(!refreshed){refreshed=true;set(changed);}return get().world;},
+  read:(_path,_args,get)=>verifiedChart(get().world)});
+ const result=await f.session.chart(readState());assert.equal(result.payload.world.revision,8);assert.equal(f.calls.length,2);
+});
+test('D12 public request uses no credentials or persistent HTTP cache',async()=>{
+ const calls=[];const payload=await fetchProgressionJson('/api/players/42/progression',{fetcher:async(...args)=>{calls.push(args);return {ok:true,json:async()=>({ok:true})}}});
+ assert.deepEqual(payload,{ok:true});assert.equal(calls[0][1].credentials,'omit');assert.equal(calls[0][1].cache,'no-store');
+ await assert.rejects(fetchProgressionJson('/api/players/42/progression',{fetcher:async()=>({ok:false,status:409})}),{status:409});
+});
