@@ -25,7 +25,7 @@ const settled=async(page,config)=>{
   // is in flight. Compare loaded-to-loaded frames, never pre-hydration to
   // post-hydration. Preserve the strict frame and pixel assertions below.
   await page.waitForFunction(()=>window.fcCompetitionContext?.definition?.category==='international'&&
-   !!window.faFixtures,null,{timeout:15000});
+   !!window.fcFixtures,null,{timeout:15000});
   // Wait for the explicit standings loader state below.
   await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading!=='true',
    null,{timeout:15000});

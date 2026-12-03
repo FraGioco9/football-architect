@@ -95,7 +95,8 @@ function setup(d=divisions[0],registry=routeRegistry,{source=null,fetchImpl=null
  const document={querySelector:selector=>selector===".app-fixtures-select"?node():null,addEventListener(){},documentElement:{lang:'en',dataset:{fcDevSeasons:'2,3,4'}},getElementById:id=>id==='app-postseason-bracket'?bracket:fields.get(id),createElement:tag=>node(tag)};
  runInNewContext(read('assets/competition-tabs.js'),{window,document});
  runInNewContext(read('assets/competition-fixtures.js'),{window,document,Intl,Date,AbortController,fetch:fetchImpl,Event:class{constructor(type){this.type=type}},MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
- return {view:window.faFixtures,fields,route,choices,window,events,emitted,document,observers,listeners,sourceListeners,
+ assert.equal(window.faFixtures,undefined,'Retired Fixtures global must not be installed');
+ return {view:window.fcFixtures,fields,route,choices,window,events,emitted,document,observers,listeners,sourceListeners,
   publishSource(next){liveSource=next;for(const callback of [...sourceListeners])callback(next);}};
 }
 const schedule=(d,played=15)=>createPreviewStandings(d,30).fixtures.map(f=>({...f,kickoff:null,
@@ -1371,12 +1372,12 @@ test('NAV-PERSIST-01 Fixtures disposal aborts pending official reads and fences 
  const staleRoute=s.listeners[0],staleWorld=s.sourceListeners[0],staleContext=s.events['fc:competition-context-change'];
  const staleCommit=oldApi.prepare(null),oldSnapshot=oldApi.snapshot();
  dispose();dispose();assert.equal(requests[0].signal.aborted,true);
- assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.faFixtures,undefined);assert.equal(s.window.fcCompetitionMatchLinks,undefined);
+ assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.fcFixtures,undefined);assert.equal(s.window.fcCompetitionMatchLinks,undefined);
  assert.equal(s.events['fc:competition-context-change'],undefined);assert.ok(s.observers.every(o=>o.disconnected));
- const fresh=s.window.fcMountCompetitionFixtures(s.document),freshApi=s.window.faFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
+ const fresh=s.window.fcMountCompetitionFixtures(s.document),freshApi=s.window.fcFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
  const before=s.emitted.length;staleRoute(s.route.get());staleWorld(source);staleContext();staleCommit();oldSnapshot();oldApi.prepare(null)();
  assert.equal(oldLinks.forFixture({},1),null);assert.equal(requests.length,2);assert.equal(s.emitted.length,before);
  requests[0].resolve({status:404,ok:false});await new Promise(resolve=>setImmediate(resolve));
- assert.equal(s.window.faFixtures,freshApi);assert.equal(s.emitted.length,before);assert.equal(requests[1].signal.aborted,false);
+ assert.equal(s.window.fcFixtures,freshApi);assert.equal(s.emitted.length,before);assert.equal(requests[1].signal.aborted,false);
  fresh();assert.equal(requests[1].signal.aborted,true);assert.equal(s.sourceListeners.length,0);assert.equal(s.listeners.length,0);
 });

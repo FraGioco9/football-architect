@@ -129,7 +129,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       // Preserve the same nominal 10-second readiness budget, checking every 20ms.
       for(let i=0;i<500;i++){try{if(await run(expr))return;}catch{}await delay(20);}
       let diagnostic="unavailable";
-      try{diagnostic=JSON.stringify(await run(`(()=>({url:location.href,body:document.body?.textContent?.slice(0,180),readyState:document.readyState,route:window.faCompetitionRoute?.get?.()||null,preview:sessionStorage.getItem('football-conductor:standings-dev-preview'),pending:document.documentElement.dataset.fcDevStandingsPending||null,fixturesApi:typeof window.faFixtures,prepare:typeof window.faFixtures?.prepare,fixtureControls:(()=>{const current=document.getElementById('app-fixtures-current'),round=document.getElementById('app-fixtures-round');if(!current||!round)return null;const r=current.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {currentHidden:current.hidden,currentDisabled:current.disabled,roundDisabled:round.disabled,loading:document.documentElement.dataset.faStandingsLoading||null,hitId:hit?.id||null,hitClass:typeof hit?.className==='string'?hit.className:null,currentHit:hit===current||current.contains(hit)}})(),fixtureRows:[...document.querySelectorAll('[data-fixture-match]')].map(n=>({id:n.dataset.fixtureMatch,score:n.querySelector('.app-fixture-score')?.textContent||null})),empty:(()=>{const e=document.getElementById('app-fixtures-empty');return e?{hidden:e.hidden,display:getComputedStyle(e).display,visibility:getComputedStyle(e).visibility,text:e.textContent}:null})(),errors:window.__faRuntimeErrors||[]}))()`));}catch(error){diagnostic=String(error)}
+      try{diagnostic=JSON.stringify(await run(`(()=>({url:location.href,body:document.body?.textContent?.slice(0,180),readyState:document.readyState,route:window.faCompetitionRoute?.get?.()||null,preview:sessionStorage.getItem('football-conductor:standings-dev-preview'),pending:document.documentElement.dataset.fcDevStandingsPending||null,fixturesApi:typeof window.fcFixtures,prepare:typeof window.fcFixtures?.prepare,fixtureControls:(()=>{const current=document.getElementById('app-fixtures-current'),round=document.getElementById('app-fixtures-round');if(!current||!round)return null;const r=current.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {currentHidden:current.hidden,currentDisabled:current.disabled,roundDisabled:round.disabled,loading:document.documentElement.dataset.faStandingsLoading||null,hitId:hit?.id||null,hitClass:typeof hit?.className==='string'?hit.className:null,currentHit:hit===current||current.contains(hit)}})(),fixtureRows:[...document.querySelectorAll('[data-fixture-match]')].map(n=>({id:n.dataset.fixtureMatch,score:n.querySelector('.app-fixture-score')?.textContent||null})),empty:(()=>{const e=document.getElementById('app-fixtures-empty');return e?{hidden:e.hidden,display:getComputedStyle(e).display,visibility:getComputedStyle(e).visibility,text:e.textContent}:null})(),errors:window.__faRuntimeErrors||[]}))()`));}catch(error){diagnostic=String(error)}
       throw Error("Timed out: "+expr+"; browser state: "+diagnostic);
     };
     const wait=expr=>profile.measure('readiness-wait',()=>waitUnprofiled(expr));
@@ -364,21 +364,21 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
         assert.equal(table.head,theme==="light"?"rgb(232, 241, 235)":"rgb(23, 45, 48)");
         assert.ok(table.logo?.endsWith("-"+theme+".svg"),name+" async logo");
         await snap(name+" "+theme+" standings",w,h);
-        await wait("!!window.faFixtures&&document.documentElement.dataset.faStandingsLoading==='false'");
+        await wait("!!window.fcFixtures&&document.documentElement.dataset.faStandingsLoading==='false'");
         await run("document.getElementById('competition-tab-fixtures').click()");
         // This QA route uses a DEV season to style the unknown-stat table,
         // so clear its independently generated DEV fixtures before checking
         // the genuinely unscheduled shell. Public Season 0 has no entrants.
-        await run("window.faFixtures.prepare(null)()");
+        await run("window.fcFixtures.prepare(null)()");
         assert.equal(await run("['round','previous','next'].every(id=>document.getElementById('app-fixtures-'+id).getClientRects().length===0)"),true,"no matchday controls without a schedule");
         const fixtureDivision=JSON.parse(await readFile(join(root,"competitions/_shared/manifest.json"),"utf8")).divisions.find(d=>d.id==="IT-1");
         const fixtureModel=createPreviewStandings(fixtureDivision,30).fixtures.map(game=>({...game,kickoff:null,homeGoals:null,awayGoals:null}));
-        await run("window.faFixtures.prepare("+JSON.stringify(fixtureModel)+")()");
+        await run("window.fcFixtures.prepare("+JSON.stringify(fixtureModel)+")()");
         assert.equal(await run("['round','previous','next'].every(id=>document.getElementById('app-fixtures-'+id).getClientRects().length>0)"),true,"scheduled rounds restore controls even before matches are played");
         let scoreColumns;
         for(const [homeGoals,awayGoals] of [[0,0],[1,11],[10,2]]){
           const scored=fixtureModel.map(game=>({...game,homeGoals,awayGoals}));
-          await run("window.faFixtures.prepare("+JSON.stringify(scored)+")()");
+          await run("window.fcFixtures.prepare("+JSON.stringify(scored)+")()");
           const columns=await run("(()=>{const s=document.querySelector('.app-fixture-score');return [...s.children].map(e=>{const r=e.getBoundingClientRect();return {center:(r.left+r.right)/2,width:r.width}})})()");
           assert.equal(columns.length,3);
           if(scoreColumns)columns.forEach((c,i)=>{assert.ok(Math.abs(c.center-scoreColumns[i].center)<0.1,"goal and separator centers stay fixed across score values");assert.equal(c.width,scoreColumns[i].width)});
@@ -394,7 +394,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
           await snap("FIXTURES-DESKTOP "+theme+" stadium width",1440,h);
           await cmd("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile,screenWidth:w,screenHeight:h});
         }
-        await run("window.faFixtures.prepare(null)()");
+        await run("window.fcFixtures.prepare(null)()");
         assert.equal(await run("document.getElementById('app-fixtures-round').getClientRects().length"),0,"removing schedule hides controls again");
         await run("document.getElementById('competition-tab-standings').click()");
         // The fixture QA deliberately replaced the DEV schedule. Returning
@@ -606,9 +606,9 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
     // The public server still exposes its honest empty state.
     await run("sessionStorage.removeItem('football-conductor:standings-dev-preview')");
     await cmd("Page.navigate",{url:origin+"/competitions/it-1/fixtures?season=1&matchday=1"});
-    // faFixtures is created before bootstrap finishes: the public empty state
+    // fcFixtures is created before bootstrap finishes: the public empty state
     // must be checked after the loading controller releases the skeleton.
-    await wait("!!window.faFixtures&&document.documentElement.dataset.faStandingsLoading==='false'&&!document.documentElement.dataset.fcDevStandingsPending");
+    await wait("!!window.fcFixtures&&document.documentElement.dataset.faStandingsLoading==='false'&&!document.documentElement.dataset.fcDevStandingsPending");
     await wait("(()=>{const e=document.getElementById('app-fixtures-empty');return e&&!e.hidden&&e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible'})()");
     assert.equal(await run("document.getElementById('app-fixtures-toolbar').hidden"),true,"Public Fixtures hides the selector when the schedule is unavailable");
     // Mobile Fixtures QA uses CDP touch input rather than programmatic .click().
@@ -631,7 +631,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
       await run("localStorage.setItem('football-conductor:theme',"+JSON.stringify(theme)+");sessionStorage.removeItem('football-conductor:competition-tabs-scroll:/competitions/it-1');sessionStorage.setItem('football-conductor:standings-dev-season','2');sessionStorage.setItem('football-conductor:standings-dev-preview','on');sessionStorage.setItem('football-conductor:standings-dev-matchdays','7')");
       await cmd("Page.navigate",{url:devOrigin+"/competitions/it-1/standings?season=2"});
-      await wait("!!window.faFixtures&&!document.documentElement.dataset.fcDevStandingsPending");
+      await wait("!!window.fcFixtures&&!document.documentElement.dataset.fcDevStandingsPending");
       assert.equal(await run("document.documentElement.dataset.theme"),theme);
       const tabState=()=>run("(()=>{const t=document.querySelector('.app-competition-tabs'),b=t.getBoundingClientRect(),a=t.querySelector('[aria-selected=true]').getBoundingClientRect(),third=t.children[2].getBoundingClientRect(),style=getComputedStyle(t);return {left:t.dataset.canScrollLeft,right:t.dataset.canScrollRight,selected:a.left>=b.left-1&&a.right<=b.right+1,peek:third.left<b.right-16&&third.right>b.right,width:t.clientWidth,tabWidth:t.children[0].getBoundingClientRect().width,mask:style.maskImage||style.webkitMaskImage,scroll:t.scrollLeft,page:document.documentElement.scrollWidth,viewport:innerWidth}})()");
       let tabGeometry=await tabState();
@@ -732,7 +732,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       await cmd("Page.navigate",{url:origin+"/competitions/it-1/fixtures?season=1"});
       // Page.navigate may resolve before the new document and sporting provider
       // finish hydration. Never assert against the previous DEV document.
-      await wait("location.origin==="+JSON.stringify(origin)+"&&location.pathname==='/competitions/it-1/fixtures'&&!!window.faFixtures&&document.documentElement.dataset.faStandingsLoading==='false'&&!document.documentElement.dataset.fcDevStandingsPending");
+      await wait("location.origin==="+JSON.stringify(origin)+"&&location.pathname==='/competitions/it-1/fixtures'&&!!window.fcFixtures&&document.documentElement.dataset.faStandingsLoading==='false'&&!document.documentElement.dataset.fcDevStandingsPending");
       await wait("(()=>{const e=document.getElementById('app-fixtures-empty');return e&&!e.hidden&&e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible'&&document.getElementById('app-fixtures-toolbar').hidden})()");
       assert.equal(await run("document.getElementById('app-fixtures-toolbar').hidden&&!document.getElementById('app-fixtures-empty').hidden"),true,"Public Fixtures hides navigation and shows the empty state");
       await cmd("Page.navigate",{url:devOrigin+"/"});

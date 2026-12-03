@@ -92,7 +92,7 @@ try {
       provenance:{kind:'authoritative'},fixtures:publicFixtures})});
    });
    await page.goto(base+'/competitions/it-1/standings?season=1',{waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>window.faFixtures&&window.faCompetitionRoute&&
+   await page.waitForFunction(()=>window.fcFixtures&&window.faCompetitionRoute&&
     window.fcCompetitionContext?.selectedSeason===1&&
     document.documentElement.dataset.faStandingsLoading!=='true');
    // Cancel the ordinary asynchronous season reader before installing

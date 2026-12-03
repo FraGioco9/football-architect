@@ -594,11 +594,11 @@ function node(tag, className = "", value = "") {
   return el;
 }
 function waitForFixturesApi(timeoutMs=7000) {
-  if(typeof window.faFixtures?.prepare==="function")return Promise.resolve(window.faFixtures);
+  if(typeof window.fcFixtures?.prepare==="function")return Promise.resolve(window.fcFixtures);
   return new Promise((resolve,reject)=>{
     const started=Date.now();
     const check=()=>{
-      if(typeof window.faFixtures?.prepare==="function"){resolve(window.faFixtures);return;}
+      if(typeof window.fcFixtures?.prepare==="function"){resolve(window.fcFixtures);return;}
       if(Date.now()-started>=timeoutMs){reject(Error("Fixtures DEV hydration timeout"));return;}
       setTimeout(check,25);
     };
@@ -612,7 +612,7 @@ function waitForRows() {
       const tbody = document.getElementById("app-standings-body");
       if (tbody?.rows.length === competitionModel.profile.capacity && document.querySelector(".app-world-standing-table") &&
           typeof window.faCompetitionRoute?.get === "function" &&
-          typeof window.faFixtures?.prepare === "function") {
+          typeof window.fcFixtures?.prepare === "function") {
         finish(null, tbody);
       }
     };
@@ -623,7 +623,7 @@ function waitForRows() {
          rows:tbody?.rows.length??null, expectedRows:competitionModel.profile.capacity,
          tablePresent:!!document.querySelector(".app-world-standing-table"),
          routeReady:typeof window.faCompetitionRoute?.get==="function",
-         fixturesReady:typeof window.faFixtures?.prepare==="function"
+         fixturesReady:typeof window.fcFixtures?.prepare==="function"
        });
        finish(Error("Standings hydration timeout"));
      }, 7000);

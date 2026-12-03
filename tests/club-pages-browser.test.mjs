@@ -1736,7 +1736,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       await cmd('Page.navigate',{url:origin+row.input});await wait(competitionReady);
       // Legacy leg URLs are accepted, but public Fixtures links are now phase-only.
       const groupedLeg=row.matchday==='quarterfinals:2';
-      if(groupedLeg)await wait("!!window.faFixtures&&window.faCompetitionRoute.get().matchday==='quarterfinals:1'");
+      if(groupedLeg)await wait("!!window.fcFixtures&&window.faCompetitionRoute.get().matchday==='quarterfinals:1'");
       const expected=new URL(groupedLeg?row.expected.replace('quarterfinals%3A2','quarterfinals'):row.expected,origin);
       const incoming=new URL(row.input,origin);
       // #531: preserve unrelated query parameters and fragments across legacy redirects.

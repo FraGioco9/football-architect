@@ -19,7 +19,7 @@ try{
    });
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
-   await page.waitForFunction(()=>window.faCompetitionRoute&&window.faFixtures&&
+   await page.waitForFunction(()=>window.faCompetitionRoute&&window.fcFixtures&&
     document.documentElement.dataset.fcDevCurrentSeason==='0'&&
     document.documentElement.dataset.faStandingsLoading==='false'&&
     !!document.querySelector('#app-standings-body .app-competition-empty-row')&&

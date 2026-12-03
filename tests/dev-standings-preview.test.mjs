@@ -802,7 +802,7 @@ test("DEV-FIXTURES-READY: restored preview waits for Fixtures runtime as well as
  const pending=wait().then(value=>{settled=true;return value});
  await new Promise(resolve=>setImmediate(resolve));
  const early=settled;
- window.faCompetitionRoute={get(){}};window.faFixtures={prepare(){},snapshot(){}};
+ window.faCompetitionRoute={get(){}};window.fcFixtures={prepare(){},snapshot(){}};
  notify();
  assert.equal(await pending,body);
  assert.equal(early,false,'standings rows alone must not release initial DEV hydration');

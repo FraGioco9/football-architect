@@ -652,7 +652,7 @@
   on(fields.previous,"click",()=>{if(!fields.previous.disabled)select(configured[configured.findIndex(c=>c.value===selected)-1].value)});
   on(fields.next,"click",()=>{if(!fields.next.disabled)select(configured[configured.findIndex(c=>c.value===selected)+1].value)});
   // Validate before returning a commit function; rejected input leaves the view intact.
-  const api=window.faFixtures={
+  const api=window.fcFixtures={
     prepare(fixtures,{currentMatchday:current=null,postseason:games=[],definition:applicable=window.fcCompetitionContext?.definition,participants=null}={}){
       if(!active())return ()=>{};
       updateDefinition(applicable);
@@ -719,7 +719,7 @@
       }
       const calendar=window.fcWorldCalendarModel?.projectCompetition(window.fcCompetitionContext.selectedSeason,definition.id);
       const current=data.provenance?.kind==='authoritative'?data.currentMatchday:calendar?rules.currentFixtureChoice(definition,calendar,window.fcDevWorldClockSnapshot||window.faWorldClockSnapshot):null;
-      window.faFixtures.prepare(data.fixtures,{currentMatchday:current,postseason:data.postseason||[],definition})();
+      window.fcFixtures.prepare(data.fixtures,{currentMatchday:current,postseason:data.postseason||[],definition})();
       if(data.provenance?.kind==='authoritative')void readPublishedFixtures();
     }catch{clubs=previous;rounds=null;postseason=[];currentMatchday=null;render();}
   }
@@ -796,7 +796,7 @@
       try{
         const scored=window.fcCompetitionContext?.seasonData;
         const hasOfficialScores=scored?.provenance?.kind==='authoritative'&&scored.season===season&&scored.entrantsOnly!==true;
-        const commit=hasOfficialScores?null:window.faFixtures.prepare(cached.games,{
+        const commit=hasOfficialScores?null:window.fcFixtures.prepare(cached.games,{
           currentMatchday:null,postseason:[],definition,participants:cached.participants
         });
         publishedSeason=String(season);publishedKey=key;
@@ -892,7 +892,7 @@
       // authoritative season hydrated while the manifest request was pending.
       const scored=window.fcCompetitionContext?.seasonData;
       const hasOfficialScores=scored?.provenance?.kind==='authoritative'&&scored.season===season&&scored.entrantsOnly!==true;
-      const commit=hasOfficialScores?null:window.faFixtures.prepare(games,{currentMatchday:null,postseason:[],definition,participants});
+      const commit=hasOfficialScores?null:window.fcFixtures.prepare(games,{currentMatchday:null,postseason:[],definition,participants});
       publishedSeason=String(season);publishedKey=key;publishedIds=new Set(league.map(f=>f.matchId));
       publishedLookup=lookup;
       if(commit)commit();else render();
@@ -967,7 +967,7 @@
     disposed=true;fetchSequence++;pendingKey=null;publishedAbort?.abort();publishedAbort=null;
     lifetime?.abort();roundMenu.close();while(cleanups.length)cleanups.pop()();
     publishedCache.clear();publishedIds.clear();publishedLookup=null;crestHosts.clear();
-    if(window.faFixtures===api){delete window.faFixtures;delete document.documentElement.dataset.faFixtureHoverSuspended;}
+    if(window.fcFixtures===api){delete window.fcFixtures;delete document.documentElement.dataset.faFixtureHoverSuspended;}
     if(window.fcCompetitionMatchLinks===matchLinks)delete window.fcCompetitionMatchLinks;
     if(mounted?.dispose===dispose)mounted=null;
   }
