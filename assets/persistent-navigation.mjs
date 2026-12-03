@@ -783,7 +783,7 @@ async function installBrowserPilot(win,doc){
   win.addEventListener('popstate',onPop,true);
   win.addEventListener('fa:club-route-change',recordClubRoute);
   win.addEventListener('fc:competition-route-change',recordCompetitionRoute);
-  win.addEventListener('fa:profile-route-change',recordProfileRoute);
+  win.addEventListener('fc:profile-route-change',recordProfileRoute);
   win.addEventListener('pagehide',()=>{rememberScroll();coordinator.cancel()});
   pane.addEventListener('scroll',rememberScroll,{passive:true});
   if('scrollRestoration' in win.history)win.history.scrollRestoration='manual';

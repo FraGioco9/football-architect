@@ -177,7 +177,8 @@ test('public Profile owns its request and BFCache lifetime without publishing st
  assert.equal(location.pathname,'/profile/Second02');
  assert.equal(location.search,'?lang=it');
  assert.equal(location.hash,'#record');
- assert.equal(events.join(','),'fa:profile-route-change');
+ assert.equal(events.join(','),'fc:profile-route-change');
+ assert.equal(events.includes('fa:profile-route-change'),false);
  reads[0].resolve(response('Agent01'));await flush();
  assert.equal(document.title,'Second02 — Football Conductor');
  assert.equal(old.heading.textContent,'');
@@ -222,4 +223,12 @@ test('shared role navigation uses one event name across profile, Admin and persi
  const persistent=readFileSync(new URL('../assets/persistent-navigation.mjs',import.meta.url),'utf8');
  assert.match(persistent,/win\.dispatchEvent\(new Event\('fc:navigation-change'\)\)/);
  for(const source of [nav,players,role,persistent])assert.doesNotMatch(source,/['"]fa:navigation-change['"]/);
+});
+
+test('public Profile route event uses the canonical namespace at both runtime endpoints',()=>{
+ const producer=readFileSync(new URL('../assets/public-user-profile.js',import.meta.url),'utf8');
+ const consumer=readFileSync(new URL('../assets/persistent-navigation.mjs',import.meta.url),'utf8');
+ assert.match(producer,/dispatchEvent\(new Event\('fc:profile-route-change'\)\)/);
+ assert.match(consumer,/addEventListener\('fc:profile-route-change',recordProfileRoute\)/);
+ for(const source of [producer,consumer])assert.doesNotMatch(source,/['"]fa:profile-route-change['"]/);
 });

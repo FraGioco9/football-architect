@@ -17,7 +17,7 @@ const rules=[
  ['inbox-namespace-review','(fa|fc):inbox[-:]|(^|[^[:alnum:]_])(fa|fc)InboxNavigation',false],
  ['roster-signal-review','(fa|fc):roster-contracts(:v[0-9]+|-changed)',false],
  ['shell-clock-contract-review','(fa|fc):shell-clock-handoff:v1|(^|[^[:alnum:]_])(fa|fc)ShellClockHint',false],
- ['shell-event-review','(fa|fc):(navigation-change|admin-access|debug-panel-open|club-route-change)',false],
+ ['shell-event-review','(fa|fc):(navigation-change|admin-access|debug-panel-open|club-route-change|profile-route-change)',false],
  ['history-dataset-review','(fa|fc)History(ReadState|Loading|Static|ContentReady)|data-(fa|fc)-history-(first-paint-ready|loading|static|content-ready)',false],
  ['history-player-global-review','(^|[^[:alnum:]_])(fa|fc)HistoryPlayer(Records|UI)([^[:alnum:]_]|$)',false],
  ['fixture-hover-dataset-review','(fa|fc)FixtureHoverSuspended|data-(fa|fc)-fixture-hover-suspended',false],
