@@ -10,6 +10,9 @@ import {requirePrivateProgressionContext,progressionDigest,type ProgressionConte
 import {readPrivateProgressionSnapshot} from './private-progression-repository.ts';
 import {dailyProgressionEventId,naturalNumericalRulesHash,prepareNaturalDevelopment,verifiedIntroductionBaseline,type DailyBoundary,type NaturalNumericalRules,type NaturalPlayer} from './natural-development.ts';
 import {validateProgressionAttributes} from './position-allocation.ts';
+import {prepareJointDailyDevelopment,type TrainingNumericalRules} from './training-daily.ts';
+import {readFrozenTrainingInput} from './training-configuration-repository.ts';
+import {prepareNaturalOnlyEligibilityGuards} from './training-authority.ts';
 type Boundary=DailyBoundary&Readonly<{revision:number}>;
 type Attributes=Readonly<Record<string,number>>;
 type ReceiptRow={event_id:string;event_sequence:number;world_generation:string;world_revision:number;season:number;day:number;request_hash:string;before_hash:string;after_hash:string;committed_at_ms:number;change_count:number};
@@ -41,10 +44,22 @@ function result(r:ReceiptRow){
 /** Receipt-first replay; a different key/ruleset/revision cannot reuse the ID.
  * No public API exposes the request or state fingerprints. */
 export async function commitIsolatedNaturalEvent(db:Database,playerId:number,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules){
+ return commitDailyEvent(db,playerId,boundary,context,rules);
+}
+/** Joint eligible session uses the exact same atomic writer as Natural-only.
+ * No public API or independent Training grant. F4 owns official admission. */
+export async function commitIsolatedJointEvent(db:Database,playerId:number,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules,clubKey:string){
+ const freeze=await readFrozenTrainingInput(db,clubKey,playerId,boundary);
+ return commitDailyEvent(db,playerId,boundary,context,rules,{freeze,training});
+}
+type Joint={freeze:Awaited<ReturnType<typeof readFrozenTrainingInput>>;training:TrainingNumericalRules};
+async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules,joint?:Joint){
  check(whole(playerId,1)&&whole(boundary.revision),'invalid progression request');
  const eventId=dailyProgressionEventId(boundary),bound=requirePrivateProgressionContext(context);
  const naturalHash=await naturalNumericalRulesHash(rules);
- const requestHash=await progressionDigest(['fa-isolated-natural-event-v1',playerId,eventId,boundary.revision,bound.keyVersion,bound.keyCheck,bound.rulesetHash,naturalHash]);
+ const requestHash=await progressionDigest(joint?
+  ['fa-isolated-joint-event-v1',playerId,eventId,boundary.revision,bound.keyVersion,bound.keyCheck,bound.rulesetHash,naturalHash,joint.freeze.freezeHash,joint.training.version,joint.training.mode,joint.training.baseDailyUnits]:
+  ['fa-isolated-natural-event-v1',playerId,eventId,boundary.revision,bound.keyVersion,bound.keyCheck,bound.rulesetHash,naturalHash]);
  const prior=await receipt(db,playerId,eventId);
  if(prior){check(prior.request_hash===requestHash,'conflicting progression retry');return result(prior);}
  try{
@@ -65,8 +80,11 @@ export async function commitIsolatedNaturalEvent(db:Database,playerId:number,bou
  const baselineVector=baseline?JSON.parse(baseline.attributes_json) as Attributes:player.attributes;
  await verifiedIntroductionBaseline(stored,baselineVector);
  check(!last||baseline,'missing progression baseline');
- const plan=await prepareNaturalDevelopment(player,stored,boundary,context,rules);
- check(plan.naturalRulesHash===naturalHash,'natural rules changed');
+ if(joint)check(joint.freeze.member.payloadHash===await progressionDigest(['fa-training-player-v1',snapshot.first.payload_json]),'frozen training player changed');
+ const eligibilityGuards=joint?joint.freeze.guards:await prepareNaturalOnlyEligibilityGuards(db,playerId,boundary);
+ const plan=joint?await prepareJointDailyDevelopment(player,stored,boundary,context,rules,joint.training,joint.freeze.input):
+  await prepareNaturalDevelopment(player,stored,boundary,context,rules);
+ if(!joint)check('naturalRulesHash' in plan&&plan.naturalRulesHash===naturalHash,'natural rules changed');
  const afterHash=await stateHash(plan.attributes,plan.state);
  const changed=plan.changes.length>0;
  const index=changed?await db.prepare('SELECT input_revision FROM player_market_values WHERE player_id=?').bind(playerId).first<{input_revision:number}>():null;
@@ -85,6 +103,9 @@ export async function commitIsolatedNaturalEvent(db:Database,playerId:number,bou
    AND (SELECT COALESCE(MAX(event_sequence),0) FROM player_progression_event_receipts WHERE player_id=p.id)=?`,
    [playerId,snapshot.first.payload_json,stored.state.identity.originGeneration,snapshot.first.entry_season,boundary.generation,boundary.revision,boundary.season,boundary.day,bound.rulesetHash,bound.keyCheck,eventId,sequence-1]),
   exactXpGuard(db,playerId,stored.state),
+  ...eligibilityGuards,
+  ...(!joint?[abortUnless(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_training_frozen_sessions f JOIN json_each(f.members_json) m
+   WHERE f.generation=? AND f.season=? AND f.day=? AND json_extract(m.value,'$.playerId')=?)`,[boundary.generation,boundary.season,boundary.day,playerId])]:[]),
   ...(baseline?[abortUnless(db,'SELECT 1 FROM player_progression_baselines WHERE player_id=? AND attributes_json=?',[playerId,baseline.attributes_json])]:
    [db.prepare('INSERT INTO player_progression_baselines(player_id,attributes_json) VALUES(?,?)').bind(playerId,JSON.stringify(baselineVector))]),
   // Database UTC clock supplies one real timestamp, shared by every change.
@@ -100,7 +121,11 @@ export async function commitIsolatedNaturalEvent(db:Database,playerId:number,bou
    marketValueIndexWrite(db,indexVersion!,[update!]),
    abortUnless(db,'SELECT 1 FROM player_market_values WHERE player_id=? AND input_revision=? AND config_version=? AND market_value_cc IS ?',[playerId,update!.revision,indexVersion,update!.value]));
  }
- for(const change of plan.changes)statements.push(db.prepare('INSERT INTO player_attribute_progression_history(player_id,event_id,attribute_id,before_value,after_value,source_mask) VALUES(?,?,?,?,?,1)').bind(playerId,eventId,change.attribute,change.before,change.after));
+ for(const change of plan.changes){
+  const mask=change.sources.reduce((m,s)=>m|(1<<labels.indexOf(s)),0);
+  statements.push(db.prepare('INSERT INTO player_attribute_progression_history(player_id,event_id,attribute_id,before_value,after_value,source_mask) VALUES(?,?,?,?,?,?)').bind(playerId,eventId,change.attribute,change.before,change.after,mask));
+ }
+ if(joint)statements.push(joint.freeze.link(eventId));
  statements.push(exactXpGuard(db,playerId,plan.state),
   abortUnless(db,`SELECT 1 FROM generated_players p JOIN player_progression_event_receipts r ON r.player_id=p.id
    WHERE p.id=? AND p.payload_json=? AND r.event_id=? AND r.request_hash=?
