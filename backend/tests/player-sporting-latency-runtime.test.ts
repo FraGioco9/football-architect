@@ -23,7 +23,7 @@ it('reports local Worker endpoint latency for a ten-season 300-appearance career
     db.prepare('INSERT INTO seasons VALUES(?,?,?,?,?,1)').bind(season,gen,h,h,'{}'),
     db.prepare('INSERT INTO season_calendars VALUES(?,?,?,?,?,1)').bind(season,'synthetic',h,'{}','generated'),
     db.prepare("UPDATE world_state SET season_number=?,day=30,phase='active',revision=? WHERE id=1").bind(season,revision),
-     ...(season===41?[db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,?,?,1)').bind(playerId,draft,gen,season,JSON.stringify({id:playerId,career_status:'active'}))]:[])
+     ...(season===41?[db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,?,?,1)').bind(playerId,draft,gen,season,JSON.stringify({id:playerId,age:22,career_status:'active'}))]:[])
    ]);
    const entries=new Map<number,unknown[]>();
    for(let day=1;day<=30;day++){
