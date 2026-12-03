@@ -1227,8 +1227,8 @@ test('#893 a witnessed final turn quarter leads the real transverse roll and tap
   const previous={phase:'control',stage:'acquire',witnessTick:115,turnRecovery:true,turnSide:1,turnBearing:unit};
   const args={player,ball,velocity,unit,configuration,previous,trackRollingQuarter:true};
   const before=planExplicitCarryTurnRecovery(args),after=planExplicitCarryTurnRecovery({...args,anticipateTurn:true});
-  assert.ok(dir*(after.target.x-before.target.x)>.20);
-  assert.ok(dir*(after.target.x-ball.x)<=.65+1e-9);
+  assert.ok(dir*(after.target.x-before.target.x)>.10);
+  assert.ok(dir*(after.target.x-ball.x)<=.42+1e-9);
   assert.equal(after.target.y,before.target.y);
   assert.ok(after.requestedSpeedMps<=configuration.maxSpeedMps);
   const approach={...args,player:{...player,x:ball.x-dir*.25}};

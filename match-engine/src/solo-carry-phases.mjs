@@ -437,7 +437,10 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
    const relativeClosing=Math.max(0,runner-rolling);
    const brakingRoom=Math.max(0,clearance-.20-relativeClosing**2/(2*configuration.brakingMps2));
    const blend=Math.min(1,brakingRoom/.25);
-   const lead=Math.min(.65,rolling*.25+brakingRoom*.5);
+   // The final approach needs a smaller prediction than initial pursuit:
+   // reserve the existing rear-quarter distance and .20s projection horizon.
+   // A faster redirection must not trade away close ball control.
+   const lead=Math.min(.42,rolling*.20+brakingRoom*.5);
    const current=-side*offset;
    offset=-side*Math.max(current,lead*blend);
   }

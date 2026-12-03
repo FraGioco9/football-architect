@@ -1277,7 +1277,7 @@ test('#893 real solo LAB accepts per-tick shared Carry intent without replacing 
 });
 
 test('#893 mirrored real Carry Turn trace keeps native movement/contact provenance',{timeout:120000},async()=>{
- const R=await initializeRapier(rapier);
+ const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){
   const dir=shotSide==='home'?1:-1,id=shotSide+'-10';
   const options={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
@@ -1296,7 +1296,9 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     if(i>=120){
      observeCarryContactDiagnostic(contactDiagnostic,f,prior,p,before,intent);
      const stage=turnStages[i<300?0:1],dx=f.ball.position.x-p.x,dy=f.ball.position.y-p.y;
-     stage.ticks++;stage.peakGapM=Math.max(stage.peakGapM,Math.hypot(dx,dy));
+     stage.ticks++;
+     const gap=Math.hypot(dx,dy);
+     if(gap>stage.peakGapM){stage.peakGapM=gap;stage.peakGapSample={tick:f.physicsTick,player:{x:p.x,y:p.y,vx:p.vx,vy:p.vy},ball:{position:f.ball.position,velocity:f.ball.velocity},cycle:d?.carryCycle?.stage??null};}
      const episode=f.carryTurnEpisode;
      assert.equal(episode.requestTick,i<300?121:301);
      assert.equal(episode.lastTick,f.physicsTick);assert.equal(episode.officialPossession,false);
@@ -1346,11 +1348,17 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    // Baseline bd8e7ec: 151 steps to redirection and 4.4375 m peak old-line drift.
    // Log before asserting, so a failed candidate remains measurable.
    console.log('ME-893 TURN CANDIDATE '+JSON.stringify({shotSide,firstTurn,secondTurn:turnStages[1].directionalEvidence}));
-   assert.ok(firstTurn.firstRedirectTick-firstTurn.requestTick+1<147,'first turn must improve on the 2c3ca80 delay');
-   assert.ok(firstTurn.peakOldLineBallM<4.39,'first turn must improve on the 2c3ca80 overrun');
-   assert.ok(firstTurn.peakGapM<=.80,'preserve the earlier gap improvement');
+   results.push({shotSide,firstTurn});
    console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
   }finally{lab.dispose();}
+ }
+ // Evaluate quality only after both mirrored observations have been emitted.
+ // Do not hide the opposite-side trace when one side misses the target.
+ assert.equal(results.length,2);
+ for(const {shotSide,firstTurn} of results){
+  assert.ok(firstTurn.firstRedirectTick-firstTurn.requestTick+1<147,shotSide+': first turn must improve on the 2c3ca80 delay');
+  assert.ok(firstTurn.peakOldLineBallM<4.39,shotSide+': first turn must improve on the 2c3ca80 overrun');
+  assert.ok(firstTurn.peakGapM<=.80,shotSide+': preserve the earlier gap improvement');
  }
 });
 
