@@ -236,6 +236,8 @@
     url.pathname=routes.buildRoute({kind:identity.kind,id:identity.base.slice("/competitions/".length),view:state.view});
     // Preserve unrelated query state and fragments across canonical subpage changes.
     url.searchParams.delete("view");
+    // The standings breakdown belongs to Standings, not other competition views.
+    if(state.view!=="standings")url.searchParams.delete("table");
     if(explicitSeason)url.searchParams.set("season",state.season);
     else url.searchParams.delete("season");
     if(state.view==="fixtures"){
