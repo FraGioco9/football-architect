@@ -52,7 +52,7 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
  try{
   handle=await openLocalDatabase(state);
   const db=handle.db;
-  const phase=async<T>(name:string,work:(d:Database)=>Promise<T>)=>{
+  const phase=async<T,>(name:string,work:(d:Database)=>Promise<T>)=>{
    const {measured,metrics}=instrumentation(db),start=performance.now();
    try{return await work(measured)}finally{
     const elapsedMs=Math.round(performance.now()-start);
@@ -85,7 +85,7 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
    await d.prepare("UPDATE world_state SET season_number=1,day=7,phase='active',revision=revision+1 WHERE id=1").run();
   });
   const world=await readWorld(db);
-  await phase('initialize',async d=>{for(let id=1;id<=expected;id++)await initializePrivateProgression(d,id,world,context,now)});
+  await phase('initialize',async d=>{for(let id=1;id<=expected;id++){await initializePrivateProgression(d,id,world,context,now);if(id%100===0||id===expected)console.log('D12-F4 isolated progress:',JSON.stringify({stage:'initialize',count:id,expected}));}});
   const event=await openIsolatedDailyManifest(db,world,context);assert.equal(event.expectedCount,expected);
   await phase('append manifest',async d=>{
    let after=0,count=0;
@@ -95,6 +95,7 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
     for(const m of page.members){
      assert.equal(m.playerId,++count);assert.equal(m.trainingClub,active[Math.floor((m.playerId-1)/25)]);
      await appendIsolatedDestinationMember(d,m.playerId,world,context,rules,training);
+     if(count%100===0||count===expected)console.log('D12-F4 isolated progress:',JSON.stringify({stage:'manifest',count,expected}));
     }
     after=page.nextPlayerId;if(!page.hasMore)break;
    }
@@ -116,6 +117,7 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
    for(;;){
     const page=await reconcileIsolatedDailyPage(d,world,context,after,100);
     count+=page.count;after=page.nextPlayerId;
+    if(page.count)console.log('D12-F4 isolated progress:',JSON.stringify({stage:'reconcile',count,expected}));
     if(page.count<100)break;
    }
    assert.equal(count,expected);
