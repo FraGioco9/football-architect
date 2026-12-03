@@ -1492,3 +1492,35 @@ test('#893 a witnessed lateral follow-through retains same-bearing movement prov
   assert.equal(run({...strike,turnApproachBearing:undefined},286,.477448,.209107,2.315485,0,1.22,.230406).turnReleaseBearing,undefined);
  }
 });
+
+test('#893 a separating crosswise roll preserves the rear margin while matching the moving quarter',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away',unit={x:0,y:dir},configuration=nativeReferenceCarryKinematics('control');
+  const player={team,x:dir*2.369410,y:dir*(-.153852),vx:dir*2.157799,vy:dir*(-.157621),facingRad:dir===1?-.082143:Math.PI-.082143};
+  const ball={x:dir*2.895146,y:dir*(-.195399)},velocity={x:dir*2.733085,y:dir*(-.121333)};
+  const previous={phase:'control',stage:'acquire',witnessTick:115,turnRecovery:true,turnSide:1,turnBearing:unit};
+  const args={player,ball,velocity,unit,configuration,previous,trackRollingQuarter:true,anticipateTurn:true};
+  const next=planExplicitCarryTurnRecovery(args);
+  const first=planExplicitCarryTurnRecovery({...args,previous:{phase:'control',stage:'release',witnessTick:115}});
+  const speed=m=>dir*(m.target.x-player.x)/Math.hypot(m.target.x-player.x,m.target.y-player.y)*m.requestedSpeedMps;
+  assert.equal(next.turnRollMatching,true);
+  assert.ok(speed(next)>speed(first));
+  assert.ok(Math.abs(speed(next)-dir*velocity.x)<1e-5);
+  assert.ok(Math.abs((ball.y-next.target.y)*dir-.42)<1e-9);
+  assert.ok(next.requestedSpeedMps<=configuration.maxSpeedMps);
+  assert.ok(Math.hypot(next.target.x-player.x,next.target.y-player.y)<=configuration.maxSpeedMps**2/(2*configuration.brakingMps2)+1e-8);
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:previous,
+   carryIntent:{phase:'control',heading:unit,stop:false},witnessTick:115});
+  assert.deepEqual(motion.target,next.target);assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.witnessTick,115);
+  assert.equal(motion.cycle.turnRollMatching,true);
+  for(const changed of [{previous:{...previous,witnessTick:null}},{previous:{...previous,brakeRequested:true}},
+   {previous:{...previous,turnBearing:{x:dir,y:0}}},{player:{...player,vx:dir*2.9}},
+   {player:{...player,vx:0}},{velocity:{x:dir*.2,y:0}},{velocity:{x:-dir*2,y:0}},
+   {player:{...player,x:ball.x-dir*.25}},{player:{...player,x:ball.x-dir*.9}},
+   {player:{...player,y:ball.y-dir*.4}},{trackIncomingLane:true},{anticipateBrake:true}]){
+   const result=planExplicitCarryTurnRecovery({...args,...changed});
+   assert.equal(result?.turnRollMatching,undefined);
+  }
+ }
+});
