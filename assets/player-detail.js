@@ -59,7 +59,7 @@
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
  const historyScroll=historyHost?.querySelector('.app-player-history-scroll');
- let disposeHistoryScroll=historyScroll?.faDisposePlayerHistoryScroll||null;
+ let disposeHistoryScroll=historyScroll?.fcDisposePlayerHistoryScroll||null;
  const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
  let contractData=null,contractState='loading';
  let historyController=null,historyControllerPromise=null;

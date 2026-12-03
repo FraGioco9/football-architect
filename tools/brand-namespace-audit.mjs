@@ -24,6 +24,7 @@ const rules=[
  ['competition-first-paint-marker-review','data-(fa|fc)-(competition-first-paint-(init|ready)|standings-first-paint-ready)',false],
  ['standings-legend-signature-review','(^|[^[:alnum:]_])(fa|fc)LegendSignature([^[:alnum:]_]|$)|data-(fa|fc)-legend-signature',false],
  ['competition-tabs-restoration-review','(^|[^[:alnum:]_])(fa|fc)TabsRestored([^[:alnum:]_]|$)|data-(fa|fc)-tabs-restored',false],
+ ['player-history-scroll-disposal-review','(^|[^[:alnum:]_])(fa|fc)DisposePlayerHistoryScroll([^[:alnum:]_]|$)',false],
  ['competition-first-paint-disposal-review','(^|[^[:alnum:]_])(fa|fc)DisposeCompetitionFirstPaint([^[:alnum:]_]|$)',false],
  ['club-first-paint-contract-review','data-(fa|fc)-club-first-paint|(fa|fc)(ClubRosterPreboot|DisposeClubFirstPaint)',false],
  ['competition-content-state-review','(fa|fc)Content(State|Season|Revision)|data-(fa|fc)-content-state',false],

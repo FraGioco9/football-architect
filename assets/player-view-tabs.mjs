@@ -60,7 +60,7 @@ export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
 
 export function mountPlayerHistoryScroll(scroller){
  if(!scroller)return null;
- if(scroller.faDisposePlayerHistoryScroll)return scroller.faDisposePlayerHistoryScroll;
+ if(scroller.fcDisposePlayerHistoryScroll)return scroller.fcDisposePlayerHistoryScroll;
  const lifetime=new AbortController(),signal=lifetime.signal;
  let observer=null;
  const sync=()=>{
@@ -79,8 +79,8 @@ export function mountPlayerHistoryScroll(scroller){
  }
  const dispose=()=>{
   if(signal.aborted)return;
-  lifetime.abort();observer?.disconnect();delete scroller.faDisposePlayerHistoryScroll;
+  lifetime.abort();observer?.disconnect();delete scroller.fcDisposePlayerHistoryScroll;
  };
- scroller.faDisposePlayerHistoryScroll=dispose;
+ scroller.fcDisposePlayerHistoryScroll=dispose;
  return dispose;
 }
