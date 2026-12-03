@@ -63,4 +63,25 @@ it('records official activation, active generation and replay on the native D1 c
  await expect(db.prepare("UPDATE world_state SET generation=?,revision=0,season_number=0,day=0,phase='unstarted' WHERE id=1").bind(crypto.randomUUID()).run()).rejects.toThrow();
  expect(await readWorld(db)).toEqual(world);
  expect(await events()).toEqual(all);
+ const preview=()=>previewPlayerGeneration(db,session,{options:{count:1}},now);
+ const approval=(draft:{draftId:string})=>({draftId:draft.draftId,confirmation:'GENERATE PLAYERS'});
+ const pending=await preview();
+ // Close the season after preflight, immediately before the real D1 write batch.
+ const racingDb:Database={
+  prepare:sql=>db.prepare(sql),
+  async batch(statements){
+   await db.prepare("UPDATE world_state SET day=56,phase='closed',revision=revision+1 WHERE id=1").run();
+   return db.batch(statements);
+  }
+ };
+ const conflict={status:409,code:'players_season_closed'};
+ await expect(commitPlayerGeneration(racingDb,session,approval(pending),now)).rejects.toMatchObject(conflict);
+ const closedPreview=await preview();
+ await expect(commitPlayerGeneration(db,session,approval(closedPreview),now)).rejects.toMatchObject(conflict);
+ for(const draft of [pending,closedPreview]){
+  expect(await db.prepare('SELECT status FROM player_generation_drafts WHERE id=?').bind(draft.draftId).first()).toEqual({status:'preview'});
+  expect(await db.prepare('SELECT COUNT(*) AS n FROM generated_players WHERE batch_id=?').bind(draft.draftId).first()).toEqual({n:0});
+ }
+ expect((await commitPlayerGeneration(db,session,entrant.input,now)).alreadyCommitted).toBe(true);
+ expect(await events()).toEqual(all);
 });
