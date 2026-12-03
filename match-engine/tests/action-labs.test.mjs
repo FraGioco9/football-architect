@@ -1277,7 +1277,7 @@ test('#893 real solo LAB accepts per-tick shared Carry intent without replacing 
 });
 
 test('#893 mirrored real Carry Turn trace keeps native movement/contact provenance',{timeout:120000},async()=>{
- const R=await initializeRapier(rapier);
+ const R=await initializeRapier(rapier),results=[];
  for(const shotSide of ['home','away']){
   const dir=shotSide==='home'?1:-1,id=shotSide+'-10';
   const options={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
@@ -1285,6 +1285,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
   try{
    let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
    const origin=prior.ball.position,contactDiagnostic=carryContactDiagnostic();
+   const contactRows=[],cycleRows=[];
    const turnSamples=[],turnStages=[{ticks:0,appliedTouches:0,peakGapM:0,firstRedirectTick:null},{ticks:0,appliedTouches:0,peakGapM:0,firstRedirectTick:null}];
    for(let i=0;i<420;i++){
     const intent=carryTurnLabIntent(shotSide,i),heading=intent.heading;
@@ -1293,6 +1294,27 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     assert.ok([p.x,p.y,p.vx,p.vy,p.facingRad,f.ball.position.x,f.ball.position.y].every(Number.isFinite));
     assert.ok(Math.hypot(p.x-before.x,p.y-before.y)<=8/60+1e-5,'no player teleport');
     const d=f.smallSidedMovementDecisions.find(d=>d.id===id);
+    const prevDecision=prior.smallSidedMovementDecisions?.find(d=>d.id===id);
+    const c=d?.carryCycle,pc=prevDecision?.carryCycle;
+    const pair=f.nativePairedFootEvidence?.[id];
+    const starts=pair?.started??[],active=pair?.active??[];
+    const applied=f.carryMovementObservation.appliedCarryAction;
+    const stepVelocityDelta=Math.hypot(f.ball.velocity.x-prior.ball.velocity.x,f.ball.velocity.y-prior.ball.velocity.y);
+    if(starts.length||applied||stepVelocityDelta>.15){
+     contactRows.push({tick:f.physicsTick,stage:c?.stage??null,ready:c?.strikeReady===true,
+      priorStage:pc?.stage??null,witness:c?.witnessTick??null,starts,active,
+      exclusive:pair?.exclusivePhysicalStart===true,applied,solverTouches:f.carryMovementObservation.solverCarryTouches,
+      rejection:f.physicalRejectionAudit?.noActionReason??null,
+      gap:Math.hypot(p.x-f.ball.position.x,p.y-f.ball.position.y),
+      beforeVelocity:prior.ball.velocity,afterVelocity:f.ball.velocity,
+      solverVelocity:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,
+      impulse:applied?f.action?.impulseNs??null:null});
+    }
+    if(c?.stage!==pc?.stage||c?.strikeReady!==pc?.strikeReady||c?.witnessTick!==pc?.witnessTick){
+     cycleRows.push({tick:f.physicsTick,from:pc?.stage??null,to:c?.stage??null,
+      witness:c?.witnessTick??null,ready:c?.strikeReady===true,
+      gap:Math.hypot(p.x-f.ball.position.x,p.y-f.ball.position.y)});
+    }
     if(i>=120){
      observeCarryContactDiagnostic(contactDiagnostic,f,prior,p,before,intent);
      const stage=turnStages[i<300?0:1],dx=f.ball.position.x-p.x,dy=f.ball.position.y-p.y;
@@ -1332,6 +1354,31 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     assert.equal(f.officialMatchPossession,false);
     prior=f;
    }
+   const straight=createCurrentActionLab(R,'carry-solo',options);
+   const straightStarts=[],straightApplied=[],straightSolver=[];
+   try{
+    for(let i=0;i<420;i++){
+     const g=straight.step({phase:'control',heading:{x:dir,y:0},stop:false});
+     if(g.nativePairedFootEvidence?.[id]?.started?.length)straightStarts.push(g.physicsTick);
+     if(g.carryMovementObservation.appliedCarryAction)straightApplied.push(g.physicsTick);
+     if(g.carryMovementObservation.solverCarryTouches)straightSolver.push(g.physicsTick);
+    }
+   }finally{straight.dispose();}
+   const series=ticks=>({ticks,intervals:ticks.slice(1).map((tick,i)=>tick-ticks[i])});
+   console.log('ME-893 CONTACT CADENCE '+JSON.stringify({shotSide,
+    straight:{starts:series(straightStarts),applied:series(straightApplied),solver:series(straightSolver)},
+    turn:{starts:series(contactRows.filter(x=>x.starts.length).map(x=>x.tick)),
+     applied:series(contactRows.filter(x=>x.applied).map(x=>x.tick)),
+     solver:series(contactRows.filter(x=>x.solverTouches>0).map(x=>x.tick))}}));
+   for(const row of contactRows)console.log('ME-893 CONTACT TICK '+JSON.stringify({shotSide,...row}));
+   for(const row of cycleRows)console.log('ME-893 CYCLE TRANSITION '+JSON.stringify({shotSide,...row}));
+   console.log('ME-893 TURN SUMMARY '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages}));
+   for(const row of turnSamples)console.log('ME-893 TURN SAMPLE '+JSON.stringify({shotSide,...row}));
+   results.push({turnRequests,contactDiagnostic,turnStages});
+
+  }finally{lab.dispose();}
+ }
+ for(const {turnRequests,contactDiagnostic,turnStages} of results){
    assert.ok(turnRequests>0,'direction requests reached native movement');
    assert.equal(contactDiagnostic.samples,300);
    assert.deepEqual(turnStages.map(s=>s.ticks),[180,120]);
@@ -1340,9 +1387,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    assert.ok(turnStages.every(s=>s.firstRedirectTick!==null),'both turns must physically redirect the ball');
    assert.ok(turnStages[0].firstRedirectTick<=240,'retain the previous 120-step first-redirection gate');
    assert.ok(turnStages[0].peakGapM<=.80,'retain the previous first-turn gap gate');
-   console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
-  }finally{lab.dispose();}
  }
+
 });
 
 test('#893 a real reversal brakes both bodies before the first opposite Carry push',{timeout:120000},async()=>{
