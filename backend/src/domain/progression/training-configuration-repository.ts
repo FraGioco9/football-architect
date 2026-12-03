@@ -6,10 +6,12 @@ import {CURRENT_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs
 import {abortUnless} from '../../atomic-guard.ts';
 import {readWorld} from '../../world-repository.ts';
 import type {ClubSessionIdentity} from '../../club-role-authority.ts';
-import {prepareTrainingReadEvidence,prepareTrainingSaveEvidence,prepareSystemTrainingEvidence} from './training-authority.ts';
+import {prepareTrainingReadEvidence,prepareTrainingSaveEvidence,prepareSystemTrainingEvidence,prepareDestinationTrainingEvidence} from './training-authority.ts';
 import {initializeTrainingConfiguration,reconcileTrainingConfiguration,prepareTrainingConfigurationSave,type TrainingConfiguration} from './training-configuration.ts';
 import {isTrainingDay,type FrozenTrainingInput} from './training-daily.ts';
 import {progressionDigest} from './private-progression-context.ts';
+import type {WorldV1} from '../../types.ts';
+import {nextDailyBoundary} from './daily-event-policy.ts';
 import type {DailyBoundary} from './natural-development.ts';
 type Evidence=Awaited<ReturnType<typeof prepareSystemTrainingEvidence>>;
 type RevisionRow={revision:number;config_json:string};
@@ -60,6 +62,34 @@ export async function saveClubTrainingConfiguration(db:Database,session:ClubSess
  const next=prepareTrainingConfigurationSave(c,draft,e.roster);
  await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row),insertRevision(db,e,next,session.actor.id,'coach-save')]);
  return view(next,e);
+}
+/** Canonical prospective cutoff, not a persisted session. Source roster,
+ * existing revision and next-effective affiliation are captured together.
+ * Reconciliation here never changes the current Coach configuration. */
+/** Internal prospective club evidence; scoped to the calling bounded page.
+ * Never cached across requests or used without re-running its exact guards. */
+export async function prepareDestinationTrainingClub(db:Database,clubKey:string,source:WorldV1){
+ const boundary=nextDailyBoundary(source);
+ const e=await prepareDestinationTrainingEvidence(db,clubKey,boundary.source);
+ const row=await latest(db,source.generation,clubKey),c=currentConfiguration(row,clubKey,e);
+ const candidateHash=await progressionDigest(['fa-destination-training-candidate-v1',boundary.eventId,source.revision,clubKey,row?.revision??null,row?.config_json??null,e.rosterHash,JSON.stringify(c),e.rosterFacts]);
+ const guards=[...e.guards,revisionGuard(db,source.generation,clubKey,row)];
+ await db.batch(guards);
+ return {e,c,candidateHash,guards,sourceRevision:row?.revision??null,sourceConfigJson:row?.config_json??null};
+}
+export async function destinationTrainingMember(club:Awaited<ReturnType<typeof prepareDestinationTrainingClub>>,playerId:number){
+ const {e,c,candidateHash,guards,sourceRevision,sourceConfigJson}=club;
+ const memberIndex=e.rosterFacts.findIndex(f=>f.player_id===playerId);
+ if(memberIndex<0)throw Error('player not in destination training roster');
+ const fact=e.rosterFacts[memberIndex],roster=e.roster[memberIndex];
+ const assignment=c.assignments.find(a=>a.playerId===playerId),group=c.groups.find(g=>g.id===assignment?.groupId);
+ if(!assignment||!group||assignment.affiliationEpisode!==roster.affiliationEpisode)throw Error('invalid destination training assignment');
+ const input:FrozenTrainingInput={kind:'eligible',program:group.program,individual:assignment.individual};
+ const member:Member={playerId,contractId:fact.contract_id,affiliationEpisode:roster.affiliationEpisode,payloadHash:await progressionDigest(['fa-training-player-v1',fact.payload_json])};
+ return {input,member,candidateHash,configuration:c,guards,sourceRevision,sourceConfigJson};
+}
+export async function prepareDestinationTrainingInput(db:Database,clubKey:string,playerId:number,source:WorldV1){
+ return destinationTrainingMember(await prepareDestinationTrainingClub(db,clubKey,source),playerId);
 }
 const frozen=(db:Database,g:string,c:string,s:number,d:number)=>db.prepare(`SELECT f.*,r.config_json FROM club_training_frozen_sessions f
  JOIN club_training_revisions r ON r.generation=f.generation AND r.club_key=f.club_key AND r.revision=f.config_revision

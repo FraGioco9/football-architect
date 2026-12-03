@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile,cp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openLocalDatabase} from '../tools/operator-local.mts';
@@ -126,4 +126,61 @@ test('opening world local plan and receipts survive close/reopen without rematch
   run=await openLocalOpeningRehearsal(state);
   await assert.rejects(run.inspect(),/opening plan or canonical source changed|unallocated existing player/);
  }finally{try{if(run)await run.close();if(setup)await setup.close()}finally{await rm(state,{recursive:true,force:true})}}
+});
+
+// D12-F4: copy the entire CLOSED disposable local D1 persistence directory,
+ // never restore individual tables, bypass triggers or touch a user database.
+test('isolated progression checkpoint survives whole-database restore and resumes exactly once', {timeout:180000},async()=>{
+ const root=await mkdtemp(join(tmpdir(),'fc-daily-restore-')),original=join(root,'original'),restored=join(root,'restored');
+ const {setupDailyProgressionFixture}=await import('./fixtures/daily-progression.ts');
+ const {initializePrivateProgression}=await import('../src/domain/progression/private-progression-repository.ts');
+ const {appendIsolatedDestinationMember,commitIsolatedDestinationMember}=await import('../src/domain/progression/natural-event-repository.ts');
+ const {openIsolatedDailyManifest,beginIsolatedDailyProcessing,beginIsolatedDailyReconciliation,reconcileIsolatedDailyPage,completeIsolatedDailyEvent,isolatedDailyCompletionGuard}=await import('../src/domain/progression/daily-event-manifest-repository.ts');
+ let handle:Awaited<ReturnType<typeof openLocalDatabase>>|undefined;
+ // Exact private evidence inventory from the quiescent synthetic database.
+ const tables=[
+ ['world_state','id'],['seasons','season_number'],['generated_players','id'],['player_generation_drafts','id'],
+ ['player_signed_contracts','id'],['player_market_values','player_id'],['player_progression_state','player_id'],
+ ['player_attribute_xp_state','player_id,attribute_id'],['player_progression_baselines','player_id'],
+ ['player_progression_event_receipts','player_id,event_sequence'],['player_attribute_progression_history','player_id,event_id,attribute_id'],
+ ['club_training_revisions','generation,club_key,revision'],['club_training_frozen_sessions','generation,club_key,season,day'],
+ ['player_training_applied_sessions','player_id,event_id'],['progression_generation_pins','generation'],
+ ['progression_daily_events','event_id'],['progression_daily_manifest','event_id,player_id'],
+ ['progression_daily_reconciliation_evidence','event_id,player_id,proof_sequence']
+ ] as const;
+ const capture=async()=>Object.fromEntries(await Promise.all(tables.map(async ([name,order])=>[name,(await handle!.db.prepare('SELECT * FROM '+name+' ORDER BY '+order).all()).results])));
+ try{
+  handle=await openLocalDatabase(original);
+  const {world,context,rules,training}=await setupDailyProgressionFixture(handle.db);
+  for(const id of [2,3,6])await initializePrivateProgression(handle.db,id,world,context,1800000000000);
+  const event=await openIsolatedDailyManifest(handle.db,world,context);
+  for(const id of [1,2,3,6])await appendIsolatedDestinationMember(handle.db,id,world,context,rules,training);
+  await beginIsolatedDailyProcessing(handle.db,world,context,rules,training);
+  const first=await commitIsolatedDestinationMember(handle.db,1,world,context,rules,training);
+  const before=await capture();
+  await handle.close();handle=undefined;
+  await cp(original,restored,{recursive:true,errorOnExist:true,force:false});
+  handle=await openLocalDatabase(restored,{requireExisting:true,migrate:false});
+  assert.deepEqual(await capture(),before);
+  assert.deepEqual(await readWorld(handle.db),world);
+  assert.deepEqual(await commitIsolatedDestinationMember(handle.db,1,world,context,rules,training),first);
+  await assert.rejects(beginIsolatedDailyReconciliation(handle.db,world,context));
+  await assert.rejects(handle.db.prepare('UPDATE world_state SET generation=? WHERE id=1').bind(crypto.randomUUID()).run());
+  for(const id of [2,3,6])await commitIsolatedDestinationMember(handle.db,id,world,context,rules,training);
+  await beginIsolatedDailyReconciliation(handle.db,world,context);
+  await reconcileIsolatedDailyPage(handle.db,world,context);
+  const complete=await completeIsolatedDailyEvent(handle.db,world,context);
+  assert.equal(complete.eventId,event.eventId);assert.equal(complete.count,4);
+  assert.equal((await handle.db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first<{n:number}>())!.n,4);
+  const finished=await capture();
+  await handle.close();handle=undefined;
+  handle=await openLocalDatabase(restored,{requireExisting:true,migrate:false});
+  assert.deepEqual(await capture(),finished);
+  assert.deepEqual(await completeIsolatedDailyEvent(handle.db,world,context),complete);
+  await handle.db.batch([isolatedDailyCompletionGuard(handle.db,world,complete.manifestRoot,complete.receiptRoot)]);
+  await handle.close();handle=undefined;
+  // The checkpoint origin is unchanged: no destructive restore or row import.
+  handle=await openLocalDatabase(original,{requireExisting:true,migrate:false});
+  assert.deepEqual(await capture(),before);
+ }finally{try{await handle?.close()}finally{await rm(root,{recursive:true,force:true})}}
 });
