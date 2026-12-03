@@ -235,7 +235,7 @@ function safeSection(node, spec, origin) {
 // require the requested identity; the controller still checks full authority.
 export function matchInitialScript(incoming,path){
   if(persistentFamily(path)!==matchFamily)throw Error('Invalid match route');
-  const nodes=[...incoming.querySelectorAll('#fa-match-initial-data')];
+  const nodes=[...incoming.querySelectorAll('#fc-match-initial-data')];
   if(!nodes.length)return null;
   const node=nodes[0];
   if(nodes.length!==1||node.tagName!=='SCRIPT'||node.type!=='application/json'||
@@ -591,7 +591,7 @@ async function installBrowserPilot(win,doc){
   const initialFamily=persistentFamily(displayed);
   mainSections(main,pilot[initialFamily]);
   let dispose=mounts.get(initialFamily)(main.querySelector(pilot[initialFamily].selector),
-    {initial:true,initialScript:initialFamily===matchFamily?doc.getElementById('fa-match-initial-data'):null});
+    {initial:true,initialScript:initialFamily===matchFamily?doc.getElementById('fc-match-initial-data'):null});
   if(typeof dispose!=='function')return false;
   navigationPhase='idle';
 

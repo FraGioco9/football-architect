@@ -15,9 +15,9 @@ const match={schemaVersion:1,providerId:'authoritative-world',matchId:'123',
  season:1,competitionId:'IT-1',stageId:'league',round:1,day:1,
  provenance:{kind:'authoritative'}};
 const decorated=applyPublishedMatchFirstPaint(shell,match,'123');
-assert.ok(decorated.includes('data-fa-match-first-paint'));
-assert.ok(decorated.indexOf('data-fa-match-first-paint')<decorated.indexOf('</head>'));
-assert.ok(!shell.includes('data-fa-match-first-paint'));
+assert.ok(decorated.includes('data-fc-match-first-paint'));
+assert.ok(decorated.indexOf('data-fc-match-first-paint')<decorated.indexOf('</head>'));
+assert.ok(!shell.includes('data-fc-match-first-paint'));
 const cases=[{width:1440,expectedWidth:254},{width:900,expectedWidth:254},{width:390,expectedWidth:254},{width:320,expectedWidth:204}];
 const engines={chromium,webkit};
 let count=0;

@@ -659,7 +659,7 @@
  window.fcMountMatchDetail=mount;
  const root=document.querySelector('[data-match-detail]');
  if(root){
-  mount(root,{initialScript:document.getElementById('fa-match-initial-data')});
+  mount(root,{initialScript:document.getElementById('fc-match-initial-data')});
   void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});
  }
 })();

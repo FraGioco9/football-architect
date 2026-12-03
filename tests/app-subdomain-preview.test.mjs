@@ -96,7 +96,7 @@ test('local Match Detail returns its skeleton before a blocked official match lo
    assert.equal(response.status,200);
    assert.match(response.body,/data-match-detail data-match-load="loading"/);
    assert.match(response.body,/data-scoreboard-theme="neutral"/);
-   assert.doesNotMatch(response.body,/data-fa-match-first-paint|fa-match-initial-data/);
+   assert.doesNotMatch(response.body,/data-(?:fa|fc)-match-first-paint|(?:fa|fc)-match-initial-data/);
   }
   assert.deepEqual(calls,[],'No match read may delay the HTML response');
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r))}
