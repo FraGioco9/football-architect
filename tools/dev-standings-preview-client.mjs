@@ -813,7 +813,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     const listeners=new AbortController();
     const tooltip = node("div", "app-world-form-tooltip");
     tooltip.setAttribute("role", "tooltip");
-    tooltip.id = "fa-dev-form-tooltip";
+    tooltip.id = "fc-dev-form-tooltip";
     tooltip.hidden = true;
     const meta = node("div", "app-world-form-tooltip-meta");
     const round = node("span", "app-world-form-tooltip-round");
