@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLateralContact,planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1253,5 +1253,48 @@ test('#893 a witnessed final turn quarter leads the real transverse roll and tap
    const input={...args,...changed};
    assert.deepEqual(planExplicitCarryTurnRecovery({...input,anticipateTurn:true}),planExplicitCarryTurnRecovery(input));
   }
+ }
+});
+
+test('#893 a witnessed lateral contact separates body approach from full outgoing intent',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away',unit={x:0,y:dir},requested={phase:'control',heading:unit,stop:false};
+  const previousCycle={phase:'control',stage:'acquire',witnessTick:115,turnRecovery:true,turnBearing:unit,turnSide:1};
+  // Rounded V3 tick-240 geometry; the earlier tick-210 radial direction
+  // is unsuitable even though the body has reached the strike envelope.
+  const player={team,x:dir*6.530708596,y:dir*(-.772559899),vx:dir*1.358678416,vy:dir*(-.076951570),
+   facingRad:dir===1?1.088671922:Math.PI+1.088671922};
+  const ball={x:dir*6.762804985,y:dir*(-.367101371)},velocity={x:dir*1.154388309,y:dir*(-.051248435)};
+  const configuration=nativeReferenceCarryKinematics('control');
+  const args={player,ball,velocity,requested,configuration,previousCycle,witnessTick:115};
+  const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous:previousCycle,
+   trackRollingQuarter:true,anticipateTurn:true});
+  assert.ok(recovery);
+  const approach=planExplicitCarryLateralContact(args);
+  assert.ok(approach&&approach.cycle.strikeReady);
+  const motion=planNativeOpenCarryMotion({...args,carryIntent:requested});
+  assert.deepEqual(motion.carryIntent,requested);
+  assert.deepEqual(motion.target,recovery.target);
+  assert.deepEqual(motion.cycle.turnBearing,unit);
+  assert.deepEqual(motion.cycle.turnContactBearing,approach.contactBearing);
+  assert.equal(motion.cycle.turnContactHandoff,true);
+  assert.equal(motion.cycle.strikeReady,true);
+  assert.notEqual(motion.cycle.turnRecovery,true);
+  assert.notEqual(motion.cycle.rearRecovery,true);
+  assert.equal(motion.cycle.witnessTick,115);
+  assert.ok(motion.cycle.requestedSpeedMps<=recovery.requestedSpeedMps+1e-9);
+  const earlyPlayer={team,x:dir*5.694510425,y:dir*(-.726250853),vx:dir*2.100918322,vy:dir*(-.103950139),
+   facingRad:dir===1?.822954764:Math.PI+.822954764};
+  const earlyBall={x:dir*6.082812309,y:dir*(-.336913407)},earlyVelocity={x:dir*1.552008867,y:dir*(-.068900354)};
+  const early={...args,player:earlyPlayer,ball:earlyBall,velocity:earlyVelocity};
+  assert.equal(planExplicitCarryLateralContact(early),null,'body approach alone cannot justify a non-separating full impulse');
+  assert.equal(planNativeOpenCarryMotion({...early,carryIntent:requested}).cycle.strikeReady,false);
+  for(const changed of [{previousCycle:null},{witnessTick:116},{previousCycle:{...previousCycle,brakeRequested:true}},
+   {previousCycle:{...previousCycle,turnBearing:{x:dir,y:0}}},
+   {requested:{...requested,stop:true}},{velocity:{x:0,y:dir*1.2}},
+   {player:{...player,facingRad:dir===1?0:Math.PI}},{ball:{...ball,y:ball.y+dir*.25}}]){
+   assert.equal(planExplicitCarryLateralContact({...args,...changed}),null);
+  }
+  assert.deepEqual(velocity,{x:dir*1.154388309,y:dir*(-.051248435)});
  }
 });
