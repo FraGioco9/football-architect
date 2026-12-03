@@ -118,8 +118,8 @@ try {
       fixtures:window.faCompetitionContext?.seasonData?.fixtures?.length,
       standings:window.faCompetitionContext?.seasonData?.statistics?.standings?.length},
      world:window.faWorldState?.get?.(),
-     linkResolver:typeof window.faCompetitionMatchLinks?.forFixture,
-     firstFixtureMatchId:window.faCompetitionMatchLinks?.forFixture(
+     linkResolver:typeof window.fcCompetitionMatchLinks?.forFixture,
+     firstFixtureMatchId:window.fcCompetitionMatchLinks?.forFixture(
        window.faCompetitionContext?.seasonData?.fixtures?.[0],1),
      formDots:document.querySelectorAll('#app-standings-body .app-world-form-dot').length,
      formLinks:document.querySelectorAll('#app-standings-body a[data-published-match]').length,
@@ -290,7 +290,7 @@ try {
     const context=window.faCompetitionContext;
     return context?.definition?.id?.toLowerCase()===slug&&
      context.selectedSeason===1&&
-     document.querySelectorAll('#fa-dev-stats .fa-dev-stats-card').length===3;
+     document.querySelectorAll('#fc-dev-stats .fc-dev-stats-card').length===3;
    },slug);
    await routePage.waitForSelector('#competition-tab-stats[aria-selected="true"]');
    // The static tabs may be visible before their route controller is installed.
@@ -300,7 +300,7 @@ try {
     id:window.faCompetitionContext?.definition?.id?.toLowerCase(),
     season:window.faCompetitionContext?.selectedSeason,
     tabs:document.querySelectorAll(".app-competition-tabs [role=tab]").length,
-    stats:document.querySelectorAll("#fa-dev-stats .fa-dev-stats-card").length
+    stats:document.querySelectorAll("#fc-dev-stats .fc-dev-stats-card").length
    }));
    assert.deepEqual(actual,{id:slug,season:1,tabs:8,stats:3},"shared route "+slug);
    // SH-02: activate Standings once before snapshotting its hydrated
@@ -364,7 +364,7 @@ try {
  ]){
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),lang);
+  await page.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),lang);
   let release;const gate=new Promise(resolve=>release=resolve);
   const blocked=async route=>{await gate;try{await route.continue()}catch{}};
   await page.route('**/competitions/_shared/compact.json',blocked);
@@ -507,7 +507,7 @@ try {
     await page.waitForFunction(()=>window.faCompetitionContext?.definition?.id==='IT-1'||
       window.faCompetitionContext?.definition?.id==='int-1');
     const valid=await page.evaluate(async()=>window.faCompetitionModel.validManifest(
-      await window.faCompetitionManifestPromise));
+      await window.fcCompetitionManifestPromise));
     assert.equal(valid,true,'verified full rules after compact hydrate '+mode+' '+path);
     assert.equal(await page.locator('.app-competition-tabs [role=tab]').count(),8);
     assert.equal(await page.locator('[data-competition-load-error]').count(),0);
@@ -528,7 +528,7 @@ try {
  ]){
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(language=>localStorage.setItem('football-architect:language',language),lang);
+  await page.addInitScript(language=>localStorage.setItem('football-conductor:language',language),lang);
   let release;const gate=new Promise(resolve=>release=resolve);
   const intercepted=async route=>{await gate;try{await route.continue()}catch{}};
   await page.route('**/competitions/_shared/compact.json',intercepted);
@@ -587,7 +587,7 @@ try {
  ]){
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.addInitScript(language=>localStorage.setItem('football-architect:language',language),lang);
+  await page.addInitScript(language=>localStorage.setItem('football-conductor:language',language),lang);
   const path='/competitions/'+slug+'/'+view+'?season=1';
   try{
    const response=await page.goto(base+path,{waitUntil:"domcontentloaded"});
@@ -613,7 +613,7 @@ try {
      panelStable:panel===document.getElementById('competition-panel-'+view),
      selected:document.getElementById('competition-tab-'+view)?.getAttribute('aria-selected'),
      statsState:view==='stats'?panel.dataset.faContentState:null,
-     statsValues:view==='stats'?panel.querySelectorAll('#fa-dev-stats .app-competition-stat-value').length:null,
+     statsValues:view==='stats'?panel.querySelectorAll('#fc-dev-stats .app-competition-stat-value').length:null,
      awardsState:view==='awards'?panel.dataset.faContentState:null,
      oldAwards:view==='awards'?[...panel.querySelectorAll('.fa-awards-card[data-award-status="available"]')].length:null,
      authoritativeHistory:view==='history'?!!panel.querySelector('[data-authoritative-history]:not([hidden])'):null};
@@ -746,7 +746,7 @@ try {
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   // Supplied-data browser QA deliberately exercises the isolated Debug source.
-  await page.addInitScript(()=>{if(sessionStorage.getItem('football-architect:debug-enabled')===null)sessionStorage.setItem('football-architect:debug-enabled','on')});
+  await page.addInitScript(()=>{if(sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')});
   for(const view of views){
    const url=base+"/competitions/"+cup+"/"+view;
    const response=await page.goto(url,{waitUntil:"domcontentloaded"});
@@ -763,7 +763,7 @@ try {
      const toolbar=document.getElementById('app-fixtures-toolbar');
      return !!panel.dataset.faContentState&&!!toolbar&&!toolbar.getClientRects().length;
     }
-    if(view==='stats')return panel.querySelectorAll('.fa-dev-stats-card').length===3;
+    if(view==='stats')return panel.querySelectorAll('.fc-dev-stats-card').length===3;
     if(view==='awards'){
      // Live cards can mount before the first-paint skeleton is retired.
      // Readiness is the fully reconciled panel, not just 11 live cards.
@@ -787,7 +787,7 @@ try {
      prepaint:document.documentElement.dataset.faCompetitionPrepaint,
      seasonUnavailable:document.documentElement.dataset.competitionSeasonUnavailable,
      loading:document.documentElement.dataset.faStandingsLoading,
-     bootstrap:!!window.faCompetitionContextApi,domCore:!!window.faCompetitionRenderDOM
+     bootstrap:!!window.faCompetitionContextApi,domCore:!!window.fcCompetitionRenderDOM
     }),view);
     throw new Error('Competition panel invisible: '+JSON.stringify(probe)+' pageerrors='+JSON.stringify(errors));
    }
@@ -797,7 +797,7 @@ try {
    assert.equal(await page.locator("#app-competition-season").isVisible(),true);
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
    assert.equal(overflow,false,"horizontal overflow "+cup+" "+width+" "+view);
-   const context=await page.evaluate(()=>({id:window.faCompetitionContext?.definition.id,season:window.faCompetitionContext?.selectedSeason,data:window.faCompetitionContext?.seasonData,domestic:!!window.faCompetitionDivision,frozen:Object.isFrozen(window.faCompetitionContext?.definition.rules)}));
+   const context=await page.evaluate(()=>({id:window.faCompetitionContext?.definition.id,season:window.faCompetitionContext?.selectedSeason,data:window.faCompetitionContext?.seasonData,domestic:!!window.fcCompetitionDivision,frozen:Object.isFrozen(window.faCompetitionContext?.definition.rules)}));
    assert.deepEqual(context,{id:cup,season:1,data:null,domestic:false,frozen:true});
    if(view==="rules"){
     assert.equal(await page.locator('[data-rule-metric="league.matches"]').innerText(),'72');
@@ -863,26 +863,26 @@ try {
     assert.deepEqual(brokenRanks,[],'seed rank digits must stay on one line at '+width+'px');
    }
    if(view==='stats'){
-    await page.waitForFunction(()=>Boolean(window.faCompetitionStats));
-    assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-card').count(),3);
-    assert.equal(await page.locator('#fa-dev-stats .app-competition-stat-value').count(),0);
+    await page.waitForFunction(()=>Boolean(window.fcCompetitionStats));
+    assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),3);
+    assert.equal(await page.locator('#fc-dev-stats .app-competition-stat-value').count(),0);
     await page.locator('[data-stats-view="teams"]').click();
-    assert.equal(await page.locator('.fa-dev-stats-team-card').count(),7);
-    assert.equal(await page.locator('.fa-dev-stats-expand').count(),0);
+    assert.equal(await page.locator('.fc-dev-stats-team-card').count(),7);
+    assert.equal(await page.locator('.fc-dev-stats-expand').count(),0);
     await page.locator('[data-stats-view="players"]').click();
-    assert.equal(await page.locator('.fa-dev-stats-leader-card').count(),8);
+    assert.equal(await page.locator('.fc-dev-stats-leader-card').count(),8);
     await screenshot(page,cup+'-'+width+'-empty-stats.png');
     await page.locator('[data-stats-view="players"]').focus();await page.keyboard.press('Home');
     assert.equal(await page.locator('[data-stats-view="overview"]').evaluate(el=>document.activeElement===el),true);
-    assert.equal(await page.locator('.fa-dev-stats-card').count(),3);
+    assert.equal(await page.locator('.fc-dev-stats-card').count(),3);
     checks++;
    }
    checks++;
   }
   await page.goto(base+"/competitions/"+cup,{waitUntil:"domcontentloaded"});
   await page.waitForFunction(id=>window.faCompetitionContext?.definition?.id===id,cup);
-  await page.waitForFunction(()=>Boolean(window.faCompetitionStats)&&
-   document.querySelectorAll('#fa-dev-stats [data-stats-view]').length===3);
+  await page.waitForFunction(()=>Boolean(window.fcCompetitionStats)&&
+   document.querySelectorAll('#fc-dev-stats [data-stats-view]').length===3);
   for(const [lang,label] of Object.entries(languages)){
    await page.evaluate(lang=>{document.documentElement.lang=lang},lang);
    await page.waitForFunction(expected=>document.querySelector("#competition-tab-standings")?.textContent===expected,label);
@@ -890,11 +890,11 @@ try {
    await page.waitForFunction(expected=>document.querySelector('#rules-format')?.textContent===expected,headings[lang]);
    assert.equal(await page.locator('[data-rule-metric="league.matches"]').textContent(),'72');
    const statsLabels={en:['Overview','Teams','Players'],de:['Übersicht','Teams','Spieler'],es:['Resumen','Equipos','Jugadores'],fr:['Vue d’ensemble','Équipes','Joueurs'],it:['Panoramica','Squadre','Giocatori']};
-   assert.deepEqual(await page.locator('#fa-dev-stats [data-stats-view]').allTextContents(),statsLabels[lang]);
+   assert.deepEqual(await page.locator('#fc-dev-stats [data-stats-view]').allTextContents(),statsLabels[lang]);
    checks++;
   }
   for(const theme of ["dark","light"]){
-   await page.evaluate(value=>localStorage.setItem("football-architect:theme",value),theme);
+   await page.evaluate(value=>localStorage.setItem("football-conductor:theme",value),theme);
    await page.reload({waitUntil:"domcontentloaded"});
    assert.equal(await page.locator("html").getAttribute("data-theme"),theme);
    await page.waitForFunction(id=>window.faCompetitionContext?.definition?.id===id,cup);
@@ -942,7 +942,7 @@ try {
   // until the loading controller reconciles the selected panel.
   await page.waitForFunction(()=>{
    const panel=document.getElementById('competition-panel-stats');
-   const root=panel?.querySelector('#fa-dev-stats');
+   const root=panel?.querySelector('#fc-dev-stats');
    return !!panel&&!panel.hidden&&panel.dataset.faContentState==='available'&&
     !panel.querySelector('[data-competition-skeleton-root]')&&
     root?.querySelectorAll('.app-competition-stat-value').length===3&&
@@ -951,21 +951,21 @@ try {
   await page.locator('[data-stats-view="overview"]').click();
   assert.deepEqual(await page.locator('#competition-panel-stats .app-competition-stat-value').allTextContents(),['12','36','3.00']);
   await page.locator('[data-stats-view="overview"]').focus();await page.keyboard.press('ArrowRight');
-  assert.equal(await page.locator('.fa-dev-stats-team-card').count(),7);
-  assert.equal(await page.locator('.fa-dev-stats-expand').count(),7);
+  assert.equal(await page.locator('.fc-dev-stats-team-card').count(),7);
+  assert.equal(await page.locator('.fc-dev-stats-expand').count(),7);
   await screenshot(page,cup+'-'+width+'-supplied-stats-teams.png');
-  const expand=page.locator('.fa-dev-stats-expand').first();
+  const expand=page.locator('.fc-dev-stats-expand').first();
   await expand.focus();await page.keyboard.press('Enter');
-  await page.waitForSelector('dialog.fa-dev-stats-dialog[open]');
-  assert.equal(await page.locator('dialog .fa-dev-stats-top>li').count(),24);
-  assert.equal(await page.locator('dialog .fa-dev-stats-rank').evaluateAll(nodes=>nodes.every(node=>node.textContent==='1')),true);
+  await page.waitForSelector('dialog.fc-dev-stats-dialog[open]');
+  assert.equal(await page.locator('dialog .fc-dev-stats-top>li').count(),24);
+  assert.equal(await page.locator('dialog .fc-dev-stats-rank').evaluateAll(nodes=>nodes.every(node=>node.textContent==='1')),true);
   await screenshot(page,cup+'-'+width+'-stats-dialog.png');
-  await page.keyboard.press('Escape');await page.waitForSelector('dialog.fa-dev-stats-dialog',{state:'detached'});
+  await page.keyboard.press('Escape');await page.waitForSelector('dialog.fc-dev-stats-dialog',{state:'detached'});
   assert.equal(await expand.evaluate(el=>document.activeElement===el),true);
   await expand.click();await page.waitForSelector('dialog[open]');await page.mouse.click(2,2);
-  await page.waitForSelector('dialog.fa-dev-stats-dialog',{state:'detached'});
-  await expand.click();await page.locator('.fa-dev-stats-dialog-close').click();
-  await page.waitForSelector('dialog.fa-dev-stats-dialog',{state:'detached'});
+  await page.waitForSelector('dialog.fc-dev-stats-dialog',{state:'detached'});
+  await expand.click();await page.locator('.fc-dev-stats-dialog-close').click();
+  await page.waitForSelector('dialog.fc-dev-stats-dialog',{state:'detached'});
   checks+=3;
   await page.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures',matchday:1}));
   assert.equal(await page.locator('#app-fixtures-list [data-fixture-match]').count(),12);
@@ -1016,7 +1016,7 @@ try {
  // Calendar and Club; it never creates a simulated season 0.
  const page=await browser.newPage({viewport:{width:390,height:900}});
  // Season 0 scenarios explicitly opt into Debug before the first protected paint.
- await page.addInitScript(()=>{if(sessionStorage.getItem('football-architect:debug-enabled')===null)sessionStorage.setItem('football-architect:debug-enabled','on')});
+ await page.addInitScript(()=>{if(sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')});
  const zeroErrors=[];page.on("pageerror",error=>zeroErrors.push(error.message));
  page.on("console",message=>{if(message.type()==="error"){
   console.log("DEV browser console: "+message.text());
@@ -1039,8 +1039,8 @@ try {
    },{id,view});
   };
   await waitForCompetitionRuntime();
-  try{await page.waitForSelector('.fa-dev-widget-button')}catch(error){console.log("DEV state: "+JSON.stringify(await page.evaluate(()=>({url:location.href,dataset:{...document.documentElement.dataset},widgets:document.querySelectorAll('.fa-dev-widget').length}))));console.log("DEV JS errors: "+JSON.stringify(zeroErrors));throw error}
-  await page.locator('.fa-dev-widget-button').click();
+  try{await page.waitForSelector('.fc-dev-widget-button')}catch(error){console.log("DEV state: "+JSON.stringify(await page.evaluate(()=>({url:location.href,dataset:{...document.documentElement.dataset},widgets:document.querySelectorAll('.fc-dev-widget').length}))));console.log("DEV JS errors: "+JSON.stringify(zeroErrors));throw error}
+  await page.locator('.fc-dev-widget-button').click();
   const season=page.locator('[data-dev-control="season-number"]');
   assert.equal(await season.getAttribute('min'),'0');
   // Unapproved Season 0 must remove previously mounted DEV participants.
@@ -1065,7 +1065,7 @@ try {
     // A source handoff regression must report what remained mounted, not
     // merely a 30-second timeout on an anonymous readiness predicate.
     console.error('SEASON_ZERO_DEBUG_DIAGNOSTIC '+JSON.stringify(await page.evaluate(()=>({
-     enabled:window.faDebugEnabled,devSeason:document.documentElement.dataset.faDevCurrentSeason,
+     enabled:window.fcDebugEnabled,devSeason:document.documentElement.dataset.fcDevCurrentSeason,
      devSeasons:document.documentElement.dataset.faDevSeasons??null,
      contextSeason:window.faCompetitionContext?.selectedSeason,
      contextData:window.faCompetitionContext?.seasonData?.season??null,
@@ -1085,8 +1085,8 @@ try {
   await page.waitForFunction(()=>document.querySelector('[data-dev-control="world-day"]')?.disabled===true);
   assert.equal(await page.locator('[data-dev-control="world-day-number"]').isDisabled(),true);
   assert.equal(await page.locator('[data-dev-control-row="world-day"] button:disabled').count(),2);
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:standings-dev-season')),'0');
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:standings-dev-matchdays')),'0');
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:standings-dev-season')),'0');
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:standings-dev-matchdays')),'0');
   if(route.startsWith('/competitions/')){
    assert.equal(await page.locator('#app-competition-season').isDisabled(),false);
    assert.equal(await page.locator('#app-competition-season-value').innerText(),'1');
@@ -1096,7 +1096,7 @@ try {
    assert.deepEqual(await page.evaluate(()=>({season:window.faCompetitionContext?.selectedSeason,data:window.faCompetitionContext?.seasonData})),{season:1,data:null});
    if(route==='/competitions/it-1/standings')
     await assertSeasonZeroUnconfirmed('Season 1 -> 0 DEV rollback');
-   if(route.endsWith('/stats')){assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-card').count(),3);assert.equal(await page.locator('#fa-dev-stats .app-competition-stat-value').count(),0)}
+   if(route.endsWith('/stats')){assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),3);assert.equal(await page.locator('#fc-dev-stats .app-competition-stat-value').count(),0)}
   }
   if(route==='/calendar'){
    assert.equal(await page.locator('#calendar-season-picker').isDisabled(),false);
@@ -1104,7 +1104,7 @@ try {
   }
   await page.reload({waitUntil:"domcontentloaded"});
   await waitForCompetitionRuntime();
-  await page.waitForSelector('.fa-dev-widget-button');
+  await page.waitForSelector('.fc-dev-widget-button');
   if(route==='/competitions/it-1/standings')
    await assertSeasonZeroUnconfirmed('Season 0 hard refresh');
   assert.equal(await page.locator('[data-dev-control="world-day"]').isDisabled(),true);
@@ -1112,7 +1112,7 @@ try {
    assert.equal(await page.locator('#app-competition-season-value').innerText(),'1');
    assert.equal(await page.locator('#app-competition-season-unavailable').isVisible(),false);
    assert.equal(await page.locator('#competition-panel-'+route.split('/').at(-1)).isVisible(),true);
-   if(route.endsWith('/stats'))assert.equal(await page.locator('#fa-dev-stats .app-competition-stat-value').count(),0);
+   if(route.endsWith('/stats'))assert.equal(await page.locator('#fc-dev-stats .app-competition-stat-value').count(),0);
    await page.locator('#app-competition-season').click();
    assert.deepEqual(await page.locator('#app-competition-season-menu [role=option]').allTextContents(),['1']);
    await page.locator('#app-competition-season').click();
@@ -1123,11 +1123,11 @@ try {
    assert.deepEqual(await page.locator('#calendar-season-menu [role=option]').allTextContents(),['1']);
    await page.locator('#calendar-season-picker').click();
   }
-  await page.locator('.fa-dev-widget-button').click();
+  await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="season-number"]').fill('1');
   await page.locator('[data-dev-control="season-number"]').dispatchEvent('change');
-  await page.waitForFunction(()=>document.querySelector('[data-dev-control="world-day"]')?.disabled===false&&window.faDevWorldClockSnapshot?.current?.season===1);
-  assert.equal(await page.evaluate(()=>window.faDevWorldClockSnapshot?.current?.season),1);
+  await page.waitForFunction(()=>document.querySelector('[data-dev-control="world-day"]')?.disabled===false&&window.fcDevWorldClockSnapshot?.current?.season===1);
+  assert.equal(await page.evaluate(()=>window.fcDevWorldClockSnapshot?.current?.season),1);
   if(route.startsWith('/competitions/')){
    await page.waitForFunction(()=>document.querySelector('#app-competition-season')?.disabled===false);
    assert.equal(await page.evaluate(()=>window.faCompetitionContext?.selectedSeason),1);
@@ -1145,7 +1145,7 @@ try {
  // historical rules snapshot, scores or table. Interception is test-only.
  for(const id of ['IT-1','int-1','int-2']){
   const historyPage=await browser.newPage({viewport:{width:390,height:900}});
-  await historyPage.addInitScript(()=>{if(sessionStorage.getItem('football-architect:debug-enabled')===null)sessionStorage.setItem('football-architect:debug-enabled','on')});
+  await historyPage.addInitScript(()=>{if(sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')});
   await historyPage.route('**/competitions/_shared/compact.json',async route=>{
    const response=await route.fetch(),compact=await response.json();
    const json=competitionModel.expandCompactManifest(compact);
@@ -1173,7 +1173,7 @@ try {
    const snapshot=JSON.parse(JSON.stringify(definition.rules));snapshot.phases[0].points.win=3;
    if(definition.category==='domestic'){snapshot.phases[0].rankOutcomes[0].to=1;snapshot.phases[0].rankOutcomes[1].from=2;}
    else{const phase=snapshot.phases.find(p=>p.id==='current-playoffs');phase.id='playoffs';phase.ties[0].participants[0].rank=5;phase.ties[1].participants[0].rank=6;snapshot.phases[0].rankOutcomes.find(o=>o.targetPhaseId==='current-playoffs').targetPhaseId='playoffs';}
-   const participants=definition.category==='domestic'?window.faCompetitionDivision.clubs:Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES','DE','FR','PT','NL','BR'][Math.floor(i/3)],clubId:i%3+1,primaryName:'History Club '+i}));
+   const participants=definition.category==='domestic'?window.fcCompetitionDivision.clubs:Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES','DE','FR','PT','NL','BR'][Math.floor(i/3)],clubId:i%3+1,primaryName:'History Club '+i}));
    const key=i=>participants[i].countryId+'-'+participants[i].clubId;
    const data={season:1,rulesVersion:snapshot.version,rulesSnapshot:snapshot,participants,fixtures:definition.category==='international'?[{phaseId:'playoffs',tieId:'p512',leg:1,homeId:key(11),awayId:key(4),homeGoals:2,awayGoals:1,kickoff:null}]:null,results:[],statistics:definition.category==='international'?{standings:participants.map(club=>({club,played:6,won:0,drawn:6,lost:0,gf:0,ga:0,gd:0,pts:6,recent:[]}))}:null,status:'partial'};
    if(!window.faCompetitionContextApi.replaceSeasonData(data,context.revision))throw Error('Historical snapshot rejected');
@@ -1205,7 +1205,7 @@ try {
   await historyPage.waitForFunction(()=>document.querySelector('[data-rule-metric="points.win"]')?.textContent==='2');
   assert.equal(await historyPage.evaluate(()=>window.faCompetitionContext.seasonData),null);
   if(id==='IT-1'){
-   await historyPage.locator('.fa-dev-widget-button').click();
+   await historyPage.locator('.fc-dev-widget-button').click();
    await historyPage.locator('[data-dev-control="season-number"]').fill('2');await historyPage.locator('[data-dev-control="season-number"]').dispatchEvent('change');
    // #531: an implicit season follows the new current Debug season. Pin the
    // historical Season 1 explicitly before asserting its archived rule snapshot.
@@ -1223,13 +1223,13 @@ try {
  checkpoint('competition-matrix-and-history');
  // PR 318: shared domestic qualification bands, localized legends and centered form letters.
  const formPage=await browser.newPage({viewport:{width:1440,height:900}});
- await formPage.addInitScript(()=>{if(sessionStorage.getItem('football-architect:debug-enabled')===null)sessionStorage.setItem('football-architect:debug-enabled','on')});
+ await formPage.addInitScript(()=>{if(sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')});
  await formPage.goto(base+'/competitions/it-1/standings',{waitUntil:"domcontentloaded"});
  await formPage.evaluate(()=>{
-  sessionStorage.setItem('football-architect:standings-dev-preview','on');
-  sessionStorage.setItem('football-architect:standings-dev-season','2');
-  sessionStorage.setItem('football-architect:standings-dev-matchdays','15');
-  sessionStorage.removeItem('football-architect:calendar-dev-world-day');
+  sessionStorage.setItem('football-conductor:standings-dev-preview','on');
+  sessionStorage.setItem('football-conductor:standings-dev-season','2');
+  sessionStorage.setItem('football-conductor:standings-dev-matchdays','15');
+  sessionStorage.removeItem('football-conductor:calendar-dev-world-day');
   window.dispatchEvent(new Event('fa:fictional-standings-change'));
  });
  await formPage.reload({waitUntil:"domcontentloaded"});

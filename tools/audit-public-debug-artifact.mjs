@@ -9,7 +9,7 @@ import {repositoryRoot,stagePublicArtifact,assertPublicArtifact} from "./publica
 
 const root=fileURLToPath(new URL("../",import.meta.url));
 if(root!==repositoryRoot)throw Error("Repository root mismatch");
-const temp=mkdtempSync(join(tmpdir(),"fa-public-debug-audit-"));
+const temp=mkdtempSync(join(tmpdir(),"fc-public-debug-audit-"));
 const reasons=[];
 const checks=[
  ["credential_assign", /(?:api[_-]?key|secret|password|access[_-]?token|client[_-]?secret|private[_-]?key)\s*[:=]\s*["'`][^"'`\s]{8,}/ig],
@@ -31,8 +31,8 @@ function audit(){
  assertPublicArtifact(publicDir);
  const files=new Set(debug);
  const publicFiles=new Set(pub);
- for(const p of pub){if(p.startsWith("__fa_dev__/"))reasons.push({path:p,rule:"public_debug_asset"});}
- const manifestPath="__fa_dev__/artifact-manifest.json";
+ for(const p of pub){if(/^__f[ac]_dev__\//.test(p))reasons.push({path:p,rule:"public_debug_asset"});}
+ const manifestPath="__fc_dev__/artifact-manifest.json";
  if(!files.has(manifestPath))reasons.push({path:manifestPath,rule:"missing_manifest"});
  const manifest=JSON.parse(readFileSync(join(debugDir,manifestPath),"utf8"));
  if(manifest.contract!=="protected_debug"||manifest.schemaVersion!==1)reasons.push({path:manifestPath,rule:"invalid_contract"});

@@ -532,7 +532,17 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
  // Archived fixed research retains its original pursuit. All current
  // open-space movement now uses the same physical carry cycle.
  if(!historicalFixedCarry){
-  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick});
+  const sameReleaseBearing=!!requested&&!requested.stop&&previousCycle?.brakeRequested!==true&&
+   Number.isSafeInteger(witnessTick)&&witnessTick>0&&witnessTick===previousCycle?.witnessTick&&
+   previousCycle.turnReleaseBearing?.x*unit.x+previousCycle.turnReleaseBearing?.y*unit.y>=.95&&
+   (previousCycle.stage==='release'||previousCycle.stage==='roll');
+  const freshTurnRelease=!!requested&&!requested.stop&&previousCycle?.brakeRequested!==true&&
+   previousCycle?.turnContactHandoff===true&&!previousCycle.turnContactBearing&&!previousCycle.turnImpulseBearing&&
+   Number.isSafeInteger(previousCycle.witnessTick)&&previousCycle.witnessTick>0&&
+   Number.isSafeInteger(witnessTick)&&witnessTick>previousCycle.witnessTick&&
+   previousCycle.turnBearing?.x*unit.x+previousCycle.turnBearing?.y*unit.y>=.95;
+  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick,
+   predictTurnRelease:sameReleaseBearing});
   if(requested?.stop){
    const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
    // If the rolling ball escaped reach, recover via the same pursuit
@@ -698,7 +708,10 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    const nextCycle=facing<Math.SQRT1_2?Object.freeze({...cycle,strikeReady:false}):
     turnHandoff?Object.freeze({...cycle,turnContactHandoff:true,
      turnSide:previousCycle.turnSide,turnBearing:Object.freeze({x:unit.x,y:unit.y})}):cycle;
-   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});
+   const releaseCycle=(freshTurnRelease||sameReleaseBearing)&&!nextCycle.strikeReady&&
+    !nextCycle.rearRecovery&&(nextCycle.stage==='release'||nextCycle.stage==='roll')?
+    Object.freeze({...nextCycle,turnReleaseBearing:Object.freeze({x:unit.x,y:unit.y})}):nextCycle;
+   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:releaseCycle});
   }
   return Object.freeze({phase:selected,configuration,cycle,
    target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});

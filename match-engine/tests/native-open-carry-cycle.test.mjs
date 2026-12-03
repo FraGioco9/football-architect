@@ -1414,3 +1414,41 @@ test('#893 continuing turn compensation accounts for existing speed-tapered acce
   }
  }
 });
+
+test('#893 projected post-turn release enters ordinary roll only with same witnessed bearing and safe separation',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away',heading={x:0,y:dir},requested={phase:'control',heading,stop:false};
+  const configuration=nativeReferenceCarryKinematics('control');
+  const player={team,x:dir*5,y:0,vx:-dir*.25,vy:dir*1.03,facingRad:dir*Math.PI/2};
+  const ball={x:dir*(5-.171309),y:dir*.593335},velocity={x:-dir*.10,y:dir*1.701682};
+  const previousCycle={phase:'control',stage:'release',witnessTick:286,turnReleaseBearing:heading};
+  const args={phase:'control',configuration,player,ball,velocity,unit:heading,previous:previousCycle,witnessTick:286};
+  const ordinary=planOpenCarryCycle(args),roll=planOpenCarryCycle({...args,predictTurnRelease:true});
+  assert.equal(ordinary.stage,'release');assert.equal(roll.stage,'roll');
+  assert.equal(roll.strikeReady,false);assert.equal(roll.witnessTick,286);
+  assert.ok(roll.requestedSpeedMps>ordinary.requestedSpeedMps);
+  assert.ok(roll.requestedSpeedMps<dir*velocity.y);
+  const motion=planNativeOpenCarryMotion({...args,previousCycle,carryIntent:requested});
+  assert.equal(motion.cycle.stage,'roll');assert.equal(motion.cycle.strikeReady,false);
+  assert.deepEqual(motion.cycle.turnReleaseBearing,heading);
+  const without=planNativeOpenCarryMotion({...args,previousCycle:{...previousCycle,turnReleaseBearing:null},carryIntent:requested});
+  assert.equal(without.cycle.stage,'release');
+  const fresh=planNativeOpenCarryMotion({...args,previousCycle:{phase:'control',stage:'strike',witnessTick:224,
+   turnContactHandoff:true,turnBearing:heading},carryIntent:requested});
+  assert.equal(fresh.cycle.stage,'release');assert.equal(fresh.cycle.strikeReady,false);
+  assert.deepEqual(fresh.cycle.turnReleaseBearing,heading);
+  const crosswise=planNativeOpenCarryMotion({...args,previousCycle:{phase:'control',stage:'strike',witnessTick:224,
+   turnContactHandoff:true,turnBearing:heading,turnContactBearing:heading,turnImpulseBearing:heading},carryIntent:requested});
+  assert.equal(crosswise.cycle.turnReleaseBearing,undefined);
+  for(const override of [{witnessTick:287},{witnessTick:null},{ball:{...ball,y:dir*.58}},
+   {ball:{...ball,x:dir*4.77}},{player:{...player,vy:0}},
+   {velocity:{...velocity,y:dir*1.4}},{velocity:{...velocity,y:dir*3.1}}]){
+   assert.notEqual(planOpenCarryCycle({...args,predictTurnRelease:true,...override}).stage,'roll');
+  }
+  for(const previous of [{...previousCycle,turnReleaseBearing:{x:dir,y:0}},
+   {...previousCycle,brakeRequested:true}]){
+   assert.equal(planNativeOpenCarryMotion({...args,previousCycle:previous,carryIntent:requested}).cycle.turnReleaseBearing,undefined);
+  }
+  assert.equal(planNativeOpenCarryMotion({...args,previousCycle,carryIntent:{...requested,stop:true}}).cycle.turnReleaseBearing,undefined);
+ }
+});

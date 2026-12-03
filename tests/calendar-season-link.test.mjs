@@ -14,10 +14,10 @@ function scenario({dev=false,preview=false,snapshot=false,season='3',mobile=fals
  const listeners={};
  const link={dataset:{},setAttribute(name,value){this[name]=value},addEventListener(name,callback){listeners[name]=callback}};
  const links={calendar:link};
- const root={dataset:{...(dev?{faDevAppOrigin:'http://localhost:2000'}:{}),}};
+ const root={dataset:{...(dev?{fcDevAppOrigin:'http://localhost:2000'}:{}),}};
  const document={documentElement:root,querySelectorAll:()=>[]};
- const window={faDevPreviewMode:preview,matchMedia:()=>({matches:mobile}),faDevCalendarClockSnapshot:snapshot?{source:{kind:'dev'}}:undefined};
- const sessionStorage={getItem:key=>key==='football-architect:standings-dev-season'?season:null};
+ const window={fcDevPreviewMode:preview,matchMedia:()=>({matches:mobile}),fcDevCalendarClockSnapshot:snapshot?{source:{kind:'dev'}}:undefined};
+ const sessionStorage={getItem:key=>key==='football-conductor:standings-dev-season'?season:null};
  runInNewContext(snippet+';rewriteAppLinks();',{document,window,sessionStorage,links,appHref:x=>x,siteHref:x=>x});
  return {link,listeners,storage:sessionStorage};
 }
@@ -53,14 +53,14 @@ for(const mobile of [false,true])test('CAL-SEASON-LINK-01 localhost DEV without 
 test('CAL-SEASON-LINK-01 preview server sets DEV marker before page scripts',()=>{
  const server=readFileSync(new URL('../tools/dev-standings-preview.mjs',import.meta.url),'utf8');
  assert.ok(server.includes('DEBUG_MODE_BOOTSTRAP'));
- const artifact=readFileSync(new URL('../tools/dev-preview-artifact.mjs',import.meta.url),'utf8');assert.ok(artifact.includes('window.faDevPreviewMode=true'));
+ const artifact=readFileSync(new URL('../tools/dev-preview-artifact.mjs',import.meta.url),'utf8');assert.ok(artifact.includes('window.fcDevPreviewMode=true'));
 });
 
 
 test('Calendar season 0 keeps season 1 selectable without an inactive-season message',()=>{
  const calendar=readFileSync(new URL('../assets/calendar-simplified.js',import.meta.url),'utf8');
  const start=calendar.indexOf(' const readDebugSeason=');
- const end=calendar.indexOf(" window.addEventListener('fa:dev-progress-change',updateSeason,{signal});",start);
+ const end=calendar.indexOf(" window.addEventListener('fc:dev-progress-change',updateSeason,{signal});",start);
  assert.ok(start>=0&&end>start,'extract only the canonical season-picker helpers');
  const snippet=calendar.slice(start,end);
  for(const requested of ['0','1','3']){
@@ -74,7 +74,7 @@ test('Calendar season 0 keeps season 1 selectable without an inactive-season mes
   const history={replaceState(state,title,url){href=String(url)}};
   const location={get href(){return href},pathname:'/calendar',get search(){return new URL(href).search}};
   runInNewContext(snippet+';updateSeason();',{active:()=>true,document,window,history,location,URL,URLSearchParams,sessionStorage:{getItem:()=> '0'},seasonKey:'season',dev:true,publicDefaultApplied:false,CustomEvent:class{},menu,value,trigger,root,selector:{querySelector:()=>({})},calendarTexts:()=>({season:'Season'}),closeMenu(){},chooseSeason(){}});
-  assert.equal(window.faCalendarSelectedSeason(),1);
+  assert.equal(window.fcCalendarSelectedSeason(),1);
   assert.equal(value.textContent,'1');
   assert.equal(trigger.disabled,false);
   assert.deepEqual(menu.children.map(option=>option.dataset.menuValue),['1']);

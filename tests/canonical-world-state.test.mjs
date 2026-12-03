@@ -121,16 +121,16 @@ test('an accepted global reset or newer revision invalidates an older coherent s
  }
 });
 test('protected shell switches OFF to real API and ON to isolated Season 0 without losing Debug progress',async()=>{
- const previous=globalThis.sessionStorage,values=new Map([['football-architect:standings-dev-season','0']]);
+ const previous=globalThis.sessionStorage,values=new Map([['football-conductor:standings-dev-season','0']]);
  globalThis.sessionStorage={getItem:k=>values.get(k)??null};
  try{
   const state=api.createWorldState(),events={};let calls=0;
-  const window={faWorldState:state,faDevPreviewMode:true,faDebugEnabled:true,addEventListener:(n,fn)=>events[n]=fn,fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
+  const window={faWorldState:state,fcDevPreviewMode:true,fcDebugEnabled:true,addEventListener:(n,fn)=>events[n]=fn,fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
   api.mountWorldState({window,document:{documentElement:{dataset:{}}}});
   assert.deepEqual(state.get().current,{season:0,day:0});assert.equal(calls,0);
-  window.faDebugEnabled=false;await events['fa:source-change']();assert.equal(state.get().source,'authoritative');assert.deepEqual(state.get().current,{season:2,day:14});
-  window.faDebugEnabled=true;await events['fa:source-change']();assert.equal(state.get().source,'dev');assert.deepEqual(state.get().current,{season:0,day:0});
-  assert.equal(values.get('football-architect:standings-dev-season'),'0');
+  window.fcDebugEnabled=false;await events['fa:source-change']();assert.equal(state.get().source,'authoritative');assert.deepEqual(state.get().current,{season:2,day:14});
+  window.fcDebugEnabled=true;await events['fa:source-change']();assert.equal(state.get().source,'dev');assert.deepEqual(state.get().current,{season:0,day:0});
+  assert.equal(values.get('football-conductor:standings-dev-season'),'0');
  }finally{if(previous===undefined)delete globalThis.sessionStorage;else globalThis.sessionStorage=previous}
 });
 test('focus/visibility do not poll world; explicit invalidation still fences revisions',async()=>{
@@ -162,7 +162,7 @@ test('browser populated fixtures satisfy real authoritative validators before br
 test('disabled calendar clears once even when world notification re-enters selection handling',async()=>{
  const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');
  const source=readFileSync(new URL('../assets/authoritative-calendar.mjs',import.meta.url),'utf8');
- const snippet=source.slice(source.indexOf(' const reload=event=>'),source.indexOf(" window.addEventListener('fa:calendar-selection-change'"));
+ const snippet=source.slice(source.indexOf(' const reload=event=>'),source.indexOf(" window.addEventListener('fc:calendar-selection-change'"));
  let reload,cancels=0,clears=0;
  const scope={isEnabled:()=>false,disabledCleared:false,loader:{cancel(){cancels++}},payload:null,selectionKey:'',loadedSelection:'',render(){},onWorld(){clears++;reload()},getSelection:()=>({season:1,day:1})};
  reload=runInNewContext(snippet+';reload',scope);
@@ -180,7 +180,7 @@ test('the shared header shows canonical current progress rather than a historica
  for(const [lang,seasonLabel,dayLabel] of [['en','Season','Day'],['de','Saison','Tag'],['es','Temporada','Día'],['fr','Saison','Jour'],['it','Stagione','Giorno']]){
   const full={textContent:'stale'},short={textContent:'stale'},header={setAttribute(key,value){this[key]=value}};
   let snapshot={source:'authoritative',current:{season:2,day:21}};
-  const paint=runInNewContext(source.slice(start,end)+';renderWorldProgress',{window:{faWorldState:{get:()=>snapshot}},copies:{[lang]:{historySeasonLabel:seasonLabel,noSeason:'inactive',timeLabel:'World date'}},language:()=>lang,document:{querySelectorAll:selector=>selector==='.fa-shell-date-full'?[full]:selector==='.fa-shell-date-short'?[short]:selector==='.fa-shell-time'?[header]:[]}});
+  const paint=runInNewContext(source.slice(start,end)+';renderWorldProgress',{window:{faWorldState:{get:()=>snapshot}},copies:{[lang]:{historySeasonLabel:seasonLabel,noSeason:'inactive',timeLabel:'World date'}},language:()=>lang,document:{querySelectorAll:selector=>selector==='.fc-shell-date-full'?[full]:selector==='.fc-shell-date-short'?[short]:selector==='.fc-shell-time'?[header]:[]}});
   paint();assert.equal(full.textContent,seasonLabel+' 2 · '+dayLabel+' 21/56');
   assert.equal(short.textContent,'S2 · '+dayLabel[0]+'21/56');
   assert.equal(header['aria-label'],full.textContent,'Mobile reads the same verified world clock');

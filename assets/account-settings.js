@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const translations={
 en:["Profile","Change password","Current password","New password","Change password","Sign out","Please sign in.","Password updated. Sign in again.","Action unsuccessful.","Sign in"],
 it:["Profilo","Cambia password","Password attuale","Nuova password","Cambia password","Esci","Accedi per continuare.","Password cambiata. Accedi nuovamente.","Operazione non riuscita.","Accedi"],
@@ -116,18 +116,19 @@ ui.bind(value=>{
 const status=document.getElementById('status'),protectedPanel=document.getElementById('protected'),login=document.getElementById('login-link');
 let csrf='';
 const post=async(path,body)=>{const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Accept-Language':ui.language},body:JSON.stringify(body)});const result=await r.json().catch(()=>null);if(!r.ok)throw {status:r.status,code:result?.error?.code};return result};
-const accountEntryKey='fa:player:account-entry:v1';
+const accountEntryKey='fc:player:account-entry:v1';
 let fromNavigation=false;
 try{fromNavigation=sessionStorage.getItem(accountEntryKey)==='1';sessionStorage.removeItem(accountEntryKey)}catch{/* storage disabled */}
 function redirectToLogin(preserveReturn=false){
- window.faInboxNavigation?.invalidate();
+ window.fcInboxNavigation?.invalidate();
  try{
-  window.sessionStorage.removeItem('fa:admin:permissions:v1');
-   window.sessionStorage.removeItem('fa:admin:nav-visible:v1');
-  window.sessionStorage.setItem('fa:player:anonymous:v1','1');
-  window.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1');
+  window.sessionStorage.removeItem('fc:admin:permissions:v1');
+  for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1','fa:player:account-entry:v1'])window.sessionStorage.removeItem(key);
+   window.sessionStorage.removeItem('fc:admin:nav-visible:v1');
+  window.sessionStorage.setItem('fc:player:anonymous:v1','1');
+  window.sessionStorage.setItem('fc:player:skip-login-session-probe:v1','1');
  }catch{/* storage disabled */}
- if(!preserveReturn)window.faLoginReturn.remember();
+ if(!preserveReturn)window.fcLoginReturn.remember();
  const target=new URL('/account/login',location.origin);if(['de','es','fr','it'].includes(ui.language))target.searchParams.set('lang',ui.language);
  location.replace(target.href)
 }
@@ -135,9 +136,9 @@ function unauthenticated(message){csrf='';protectedPanel.hidden=true;login.hidde
 async function init(){try{
  const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin(fromNavigation);return;}if(!r.ok){unauthenticated(t[8]);return;}
  const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin(fromNavigation);return;}
- if(fromNavigation){try{sessionStorage.removeItem('football-architect:login-return')}catch{/* storage disabled */}}
+ if(fromNavigation)window.fcLoginReturn.clear();
  fromNavigation=false;
- window.faInboxNavigation?.accept(value);
+ window.fcInboxNavigation?.accept(value);
  csrf=value.csrfToken;
  document.getElementById('identity').textContent=value.actor.email;
  document.getElementById('security-email-value').textContent=value.actor.email;

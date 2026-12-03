@@ -15,7 +15,7 @@ test('Preview target rejects Production/arbitrary origins, local UUIDs and incom
  for(const extra of [{origin:'https://preview.football-architect.workers.dev.evil.invalid'},{origin:'https://production.example.com'},{origin:target.origin+'/'},{origin:'http://football-architect-preview.example.workers.dev'},{origin:'https://user:pass@football-architect-preview.example.workers.dev'},{databaseId:'00000000-0000-4000-8000-000000000001'},{accountId:'bad'},{sourceSha:'HEAD'}])assert.throws(()=>validatePreviewTarget({...target,sourceSha:'a'.repeat(40),...extra}));
 });
 test('offline exact-snapshot preparation compiles a standalone guarded package and detects tampering',{timeout:90000},async()=>{
- const temp=await mkdtemp(join(tmpdir(),'fa-preview-package-')),source=join(temp,'source'),output=join(temp,'package');
+ const temp=await mkdtemp(join(tmpdir(),'fc-preview-package-')),source=join(temp,'source'),output=join(temp,'package');
  const git=(...args:string[])=>execFileSync('git',args,{cwd:source,encoding:'utf8',stdio:['ignore','pipe','pipe']});
  try{
   await mkdir(source);const archive=join(temp,'source.tar');execFileSync('git',['archive','HEAD','--format=tar','--output',archive],{cwd:repository});execFileSync('tar',['-xf',archive,'-C',source]);
@@ -39,7 +39,7 @@ test('offline exact-snapshot preparation compiles a standalone guarded package a
    const db=await runtime.getD1Database('DB');for(const migration of await readD1Migrations(join(source,'backend/migrations')))await db.batch(migration.queries.map(sql=>db.prepare(sql)));
    await db.prepare("INSERT INTO account_environment_pool VALUES(1,'dev-preview',1)").run();
    for(const path of ['/account/login','/calendar','/competitions/it-1/fixtures?season=1','/clubs/it/3/history','/players/44','/players/44?view=info']){
-    const r=await runtime.dispatchFetch(target.origin+path);assert.equal(r.status,200,path+(r.status===200?'':' '+(await r.text()).slice(0,1200)));assert.match(r.headers.get('content-type')??'',/html/);assert.match(r.headers.get('cache-control')??'',/no-store/);assert.equal(r.headers.get('x-fa-source-sha'),sourceSha);assert.doesNotMatch(await r.text(),/window\.faDevPreviewMode=true|data-fa-dev-preview/);
+    const r=await runtime.dispatchFetch(target.origin+path);assert.equal(r.status,200,path+(r.status===200?'':' '+(await r.text()).slice(0,1200)));assert.match(r.headers.get('content-type')??'',/html/);assert.match(r.headers.get('cache-control')??'',/no-store/);assert.equal(r.headers.get('x-fa-source-sha'),sourceSha);assert.doesNotMatch(await r.text(),/window\.(?:fa|fc)DevPreviewMode=true|data-f[ac]-dev-(?:preview|stats|club-summary)/);
    }
    for(const path of ['/backend/wrangler.toml','/tools/publication-guard.mjs','/__fa_dev__/standings-client.mjs','/players/0','/players/044'])assert.equal((await runtime.dispatchFetch(target.origin+path)).status,404,path);
    const headers={'CF-Connecting-IP':'192.0.2.10'};
@@ -54,7 +54,7 @@ test('offline exact-snapshot preparation compiles a standalone guarded package a
 });
 
 test('package verification rejects a self-consistent hash list with a Production config',async()=>{
- const output=await mkdtemp(join(tmpdir(),'fa-preview-policy-'));
+ const output=await mkdtemp(join(tmpdir(),'fc-preview-policy-'));
  try{
   const contents=JSON.stringify({vars:{PLAYER_MODE:'production'}});await writeFile(join(output,'wrangler.json'),contents);
   await writeFile(join(output,'manifest.json'),JSON.stringify({schemaVersion:1,sourceSha:'a'.repeat(40),sourceTree:'b'.repeat(40),pool:'dev-preview',origin:target.origin,target:{accountId:target.accountId,databaseId:target.databaseId},publicationAuthorized:false,files:[{path:'wrangler.json',sha256:createHash('sha256').update(contents).digest('hex'),bytes:Buffer.byteLength(contents)}]}));

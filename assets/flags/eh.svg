@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-eh" viewBox="0 0 640 480">
-<defs><mask id="fa-flag-rounded-eh" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fa-flag-rounded-eh)">
+<defs><mask id="fc-flag-rounded-eh" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fc-flag-rounded-eh)">
   <defs>
     <clipPath id="eh-a">
       <path fill-opacity=".7" d="M-158.7 0H524v512h-682.7z"/>

@@ -25,11 +25,11 @@ export function validateLanAddress(value,interfaces=networkInterfaces()){
 }
 
 export function localDevPlan({platform=process.platform,execPath=process.execPath,env=process.env,lanAddress=null,sharedD1=false}={}){
- const localEnv={...env,FA_ADMIN_API_TARGET:LOCAL_API,FA_ADMIN_API_POOL:'',FA_DEV_LAN:'',FA_DEV_LAN_HOST:''};
- const source=env.FA_DEV_OPERATOR_SOURCE??'';
+ const localEnv={...env,FC_ADMIN_API_TARGET:LOCAL_API,FC_ADMIN_API_POOL:'',FC_DEV_LAN:'',FC_DEV_LAN_HOST:''};
+ const source=env.FC_DEV_OPERATOR_SOURCE??'';
  if(source&&(!sharedD1||lanAddress||!/^[a-f0-9]{40}$/.test(source)))throw Error('DEV operator requires explicit shared D1 loopback and exact source SHA');
  const operatorArgs=source?['--','--var','DEV_OPERATOR_ENABLED:true','--var','DEV_OPERATOR_SOURCE:'+source]:[];
- const frontendEnv=lanAddress?{...localEnv,FA_DEV_LAN:'1',FA_DEV_LAN_HOST:lanAddress}:localEnv;
+ const frontendEnv=lanAddress?{...localEnv,FC_DEV_LAN:'1',FC_DEV_LAN_HOST:lanAddress}:localEnv;
  return [
   {name:'backend',command:platform==='win32'?'npm.cmd':'npm',args:['run',sharedD1?'dev:shared':'dev','--prefix','backend',...operatorArgs],options:{cwd:ROOT,env:localEnv,stdio:'inherit',shell:platform==='win32'}},
   {name:'frontend',command:execPath,args:['tools/dev-app-preview.mjs'],options:{cwd:ROOT,env:frontendEnv,stdio:'inherit'}}
@@ -59,8 +59,8 @@ export function validateSharedPreviewTarget(target){
 
 export function sharedDevPlan({target,execPath=process.execPath,env=process.env}={}){
  const origin=validateSharedPreviewTarget(target);
- const sharedEnv={...env,FA_ADMIN_API_TARGET:origin,FA_ADMIN_API_POOL:'dev-preview',
-  FA_DEV_LAN:'',FA_DEV_LAN_HOST:''};
+ const sharedEnv={...env,FC_ADMIN_API_TARGET:origin,FC_ADMIN_API_POOL:'dev-preview',
+  FC_DEV_LAN:'',FC_DEV_LAN_HOST:''};
  return [{name:'frontend',command:execPath,args:['tools/dev-app-preview.mjs'],
   options:{cwd:ROOT,env:sharedEnv,stdio:'inherit'}}];
 }

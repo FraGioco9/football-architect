@@ -206,7 +206,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
  const body=node("body");
  const topbar=node("header");
  topbar.rect={left:0,right:390,top:0,bottom:60,width:390,height:60};
- fields.set("fa-shell-topbar",topbar);
+ fields.set("fc-shell-topbar",topbar);
  let bodyMarkup="";
  Object.defineProperty(body,"innerHTML",{
   get(){return bodyMarkup},
@@ -229,7 +229,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
   events:{},activeElement:null,
   addEventListener(name,fn){(this.events[name]??=[]).push(fn)},
   emit(name,event){for(const fn of this.events[name]??[])fn(event)},
-  documentElement:{dataset:devSeason===null?{}:withoutDevSeasons?{faDevCurrentSeason:String(devSeason)}:{faDevSeasons:"1,2,3,4",faDevCurrentSeason:String(devSeason)}},
+  documentElement:{dataset:devSeason===null?{}:withoutDevSeasons?{fcDevCurrentSeason:String(devSeason)}:{fcDevSeasons:"1,2,3,4",fcDevCurrentSeason:String(devSeason)}},
   currentScript:{src:root+"/assets/competition-page.js"},
   head:{
    append(...assets){for(const asset of assets)this.appendChild(asset)},
@@ -245,7 +245,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
   querySelector(selector){
    if(selector==='meta[name="fa-competition"]')return metadata===null?null:{content:metadata??selected};
    if(selector==='meta[name="fa-division"]')return division?.category==="international"?null:{content:selected};
-   if(selector===".fa-shell-topbar")return topbar;
+   if(selector===".fc-shell-topbar")return topbar;
    if(selector==='#app-standings-compact-list .app-world-mobile-empty .app-competition-status')
     return fields.get('app-standings-compact-list')?.querySelector('.app-world-mobile-empty')?.querySelector('.app-competition-status')??null;
    if(selector===".app-world-standings"||selector==="#competition-panel-standings > .app-world-standings")return standingsMarkup?standings:null;
@@ -268,7 +268,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
    return {ok:true,json:async()=>compactForVM(data)};
   return {ok:false};
  };
- const window={faDebugEnabled:devSeason!==null,faRoutesRegistry:routeRegistry,faCompetitionModel:competitionModel,faCompetitionRules:competitionRules,faCompetitionRulesView:competitionRulesView,location,innerWidth:390,innerHeight:600,events:{},
+ const window={fcDebugEnabled:devSeason!==null,faRoutesRegistry:routeRegistry,faCompetitionModel:competitionModel,faCompetitionRules:competitionRules,faCompetitionRulesView:competitionRulesView,location,innerWidth:390,innerHeight:600,events:{},
   addEventListener(name,fn){(this.events[name]??=[]).push(fn)},
   dispatchEvent(event){this.emit(event.type,event)},
   emit(name,event){for(const fn of this.events[name]??[])fn(event)}};
@@ -509,11 +509,11 @@ test("DEMO-TOOLTIP-01: match context, hover, focus, tap, viewport clipping and d
  newest.emit("focus");
  assert.equal(tooltip.style.left,"82px");
  assert.equal(tooltip.style.top,"170px");
- assert.ok(Number.parseInt(tooltip.style.top,10)>=r.fields.get("fa-shell-topbar").rect.bottom+8);
+ assert.ok(Number.parseInt(tooltip.style.top,10)>=r.fields.get("fc-shell-topbar").rect.bottom+8);
  r.window.emit("resize");
  assert.equal(tooltip.hidden,false);
  // Responsive topbar heights are measured dynamically on each scroll/resize.
- r.fields.get("fa-shell-topbar").rect.bottom=78;
+ r.fields.get("fc-shell-topbar").rect.bottom=78;
  newest.rect={left:150,right:166,top:220,bottom:236,width:16,height:16};
  r.window.emit("scroll");
  assert.equal(tooltip.style.top,"88px");
@@ -533,7 +533,7 @@ test("DEMO-TOOLTIP-01: match context, hover, focus, tap, viewport clipping and d
  tooltip.emit("animationend",{target:tooltip,animationName:"app-world-tooltip-out"});
  assert.equal(tooltip.hidden,true);
  r.window.innerHeight=600;
- r.fields.get("fa-shell-topbar").rect.bottom=60;
+ r.fields.get("fc-shell-topbar").rect.bottom=60;
  // At narrow and desktop widths the horizontal position stays within bounds.
  for (const viewport of [320,390,1280]) {
   r.window.innerWidth=viewport;
@@ -697,7 +697,7 @@ test('CONTEXT: all 18 routes publish their own immutable empty context before an
   assert.equal(c.definition.id,definition.id);assert.equal(c.selectedSeason,1);assert.equal(c.seasonData,null);
   assert.ok(Object.isFrozen(c)&&Object.isFrozen(c.definition.rules.phases));
   if(definition.category==='international'){
-   assert.equal(r.window.faCompetitionDivision,undefined);
+   assert.equal(r.window.fcCompetitionDivision,undefined);
    assert.equal(r.window.faPostseason,undefined);
    assert.ok(r.fields.get('app-standings-body').children.every(n=>!n.dataset.worldClub));
   }
@@ -725,8 +725,8 @@ test('CONTEXT: a changed season invalidates pending provider revisions and clear
  assert.equal(api.replaceSeasonData({...payload,season:2},old),false,'late work cannot publish');
  assert.ok(seen.length>=2);assert.ok(seen.every(Object.isFrozen));
  const revision=r.window.faCompetitionContext.revision;
- r.document.documentElement.dataset.faDevCurrentSeason='0';
- r.window.emit('fa:dev-progress-change',{detail:{season:0}});
+ r.document.documentElement.dataset.fcDevCurrentSeason='0';
+ r.window.emit('fc:dev-progress-change',{detail:{season:0}});
  assert.equal(r.window.faCompetitionContext.selectedSeason,1);
  assert.equal(r.window.faCompetitionContext.seasonData,null);
  assert.ok(r.window.faCompetitionContext.revision>revision);
@@ -836,7 +836,7 @@ test('POSTSEASON: supplied domestic results populate the same cards and clear on
  }
 });
 
-test('SEASON-0 rollback: enabled DEV world transitions without optional faDevSeasons metadata',async()=>{
+test('SEASON-0 rollback: enabled DEV world transitions without optional fcDevSeasons metadata',async()=>{
  const r=await simulate({division:divisionsForTest('IT-1'),devSeason:1,withoutDevSeasons:true});
  const api=r.window.faCompetitionContextApi,desktop=r.fields.get('app-standings-body'),mobile=r.fields.get('app-standings-compact-list');
  assert.equal(desktop.children.length,16,'explicit DEV Season 1 has its provisional club rows');
@@ -852,7 +852,7 @@ test('SEASON-0 rollback: enabled DEV world transitions without optional faDevSea
 });
 
 test('NAV-PERSIST-01 Competition page lifetime fences detached callbacks and releases resources in reverse order',()=>{
- const begin=source.indexOf('  function createCompetitionPageLifetime('),end=source.indexOf('  window.faMountCompetitionPage=',begin);
+ const begin=source.indexOf('  function createCompetitionPageLifetime('),end=source.indexOf('  window.fcMountCompetitionPage=',begin);
  const create=runInNewContext(source.slice(begin,end)+';createCompetitionPageLifetime',{console});
  let current=true,seen=[],callback,observed;
  const target={addEventListener(type,fn){callback=fn;},removeEventListener(type,fn){assert.equal(fn,callback);seen.push('listener removed')}};
@@ -883,14 +883,14 @@ test('NAV-PERSIST-01 Competition page ignores obsolete manifest and dependency c
  const fetch=()=>{reads++;return new Promise(resolve=>{releaseManifest=resolve;})};
  runInNewContext(source,{window,document,URL,fetch,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  const dependency=(name)=>{loads.push(name);return new Promise(resolve=>{releaseDependency=resolve;});};
- const first=window.faMountCompetitionPage({sourceUrl,loadDependency:dependency});
- assert.equal(window.faMountCompetitionPage({sourceUrl}),first);assert.equal(reads,1);
+ const first=window.fcMountCompetitionPage({sourceUrl,loadDependency:dependency});
+ assert.equal(window.fcMountCompetitionPage({sourceUrl}),first);assert.equal(reads,1);
  first.dispose();first.dispose();window.location=new URL(address+'/clubs');
  const before=JSON.stringify(readStates);releaseManifest({ok:true,json:async()=>({})});await first.ready;
  assert.equal(validations,0);assert.equal(events.length,0);assert.equal(loads.length,0);assert.equal(JSON.stringify(readStates),before);
  assert.equal(window.faCompetitionContext,undefined);assert.equal(window.faCompetitionContextApi,undefined);
  window.location=new URL(address+'/competitions/int-2/standings?season=1');
- const second=window.faMountCompetitionPage({sourceUrl,loadDependency:dependency});
+ const second=window.fcMountCompetitionPage({sourceUrl,loadDependency:dependency});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(reads,1,'immutable catalogue is shared');assert.equal(validations,1);
  assert.equal(window.faCompetitionContext.definition.id,'int-2');assert.deepEqual(loads,['world-calendar-model.js']);

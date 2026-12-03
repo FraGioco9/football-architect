@@ -95,8 +95,8 @@ test('#574 table edge fades reflect actual overflow, with no false fade at the e
  assert.match(source,/MutationObserver/);
  assert.match(source,/ResizeObserver/);
  assert.match(source,/region\.addEventListener\('scroll'/);
- assert.match(css,/\.app-players-table-scroll\[data-can-scroll-left="true"\]\{--fa-table-fade-left:16px\}/);
- assert.match(css,/\.app-players-table-scroll\[data-can-scroll-right="true"\]\{--fa-table-fade-right:16px\}/);
+ assert.match(css,/\.app-players-table-scroll\[data-can-scroll-left="true"\]\{--fc-table-fade-left:16px\}/);
+ assert.match(css,/\.app-players-table-scroll\[data-can-scroll-right="true"\]\{--fc-table-fade-right:16px\}/);
 });
 
 
@@ -224,9 +224,9 @@ test('#574 Club header remains left-aligned at first paint and after hydration',
 });
 
 test('#574 table right fade is visible at first paint and removed at non-scrollable edge',()=>{
- assert.match(css,/--fa-table-fade-left:0px;--fa-table-fade-right:16px/,'right fade must not wait for JS');
- assert.match(css,/\.app-players-table-scroll\[data-can-scroll-right="false"\]\{--fa-table-fade-right:0px\}/);
- assert.match(css,/\.app-players-table-scroll\[data-can-scroll-right="true"\]\{--fa-table-fade-right:16px\}/);
+ assert.match(css,/--fc-table-fade-left:0px;--fc-table-fade-right:16px/,'right fade must not wait for JS');
+ assert.match(css,/\.app-players-table-scroll\[data-can-scroll-right="false"\]\{--fc-table-fade-right:0px\}/);
+ assert.match(css,/\.app-players-table-scroll\[data-can-scroll-right="true"\]\{--fc-table-fade-right:16px\}/);
  assert.match(read('assets/players-mobile.js'),/if\(mobile\(\)&&!region\.clientWidth\)return/,'unmeasurable scrollers should preserve CSS initial fade');
 });
 

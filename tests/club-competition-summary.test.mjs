@@ -44,11 +44,11 @@ test('Club next match includes only reached post-season pairings',()=>{
 });
 test('Club progress derives national rounds from the existing world day without writing storage',()=>{
  assert.equal(typeof preview.readPreviewClubProgress,'function');
- const values=new Map([['football-architect:standings-dev-season','3'],['football-architect:standings-dev-matchdays','20'],['football-architect:calendar-dev-world-day','13']]);
+ const values=new Map([['football-conductor:standings-dev-season','3'],['football-conductor:standings-dev-matchdays','20'],['football-conductor:calendar-dev-world-day','13']]);
  const storage={getItem:key=>values.get(key)??null,setItem(){throw Error('No storage writes allowed')}};
  assert.deepEqual(preview.readPreviewClubProgress(storage),{season:3,matchdays:1});
- values.set('football-architect:calendar-dev-world-day','54');assert.deepEqual(preview.readPreviewClubProgress(storage),{season:3,matchdays:33});
- values.delete('football-architect:calendar-dev-world-day');assert.deepEqual(preview.readPreviewClubProgress(storage),{season:3,matchdays:20});
+ values.set('football-conductor:calendar-dev-world-day','54');assert.deepEqual(preview.readPreviewClubProgress(storage),{season:3,matchdays:33});
+ values.delete('football-conductor:calendar-dev-world-day');assert.deepEqual(preview.readPreviewClubProgress(storage),{season:3,matchdays:20});
 });
 
 const escapeMarkup=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

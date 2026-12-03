@@ -9,12 +9,12 @@ const read=path=>readFileSync(resolve(root,path),'utf8');
 
 test('#532 non-player world and club country flags share compact 20x16 frames across first paint and hydration',()=>{
  const css=read('assets/app.css'),club=read('assets/club-page.css'),directory=read('assets/clubs-directory.css');
- assert.match(css,/:root\{--fa-flag-width:20px;--fa-flag-height:16px;/);
- assert.match(css,/\.app-world-flag-frame\{width:var\(--fa-flag-width\);height:var\(--fa-flag-height\);aspect-ratio:5\/4\}/);
+ assert.match(css,/:root\{--fc-flag-width:20px;--fc-flag-height:16px;/);
+ assert.match(css,/\.app-world-flag-frame\{width:var\(--fc-flag-width\);height:var\(--fc-flag-height\);aspect-ratio:5\/4\}/);
  assert.match(css,/\.app-world-flag\{[^}]*width:100%;height:100%;[^}]*object-fit:contain/);
- assert.match(club,/\.club-first-paint-flag\{display:inline-flex;width:var\(--fa-flag-width\);height:var\(--fa-flag-height\);min-width:var\(--fa-flag-width\)/);
- assert.match(club,/\.club-first-paint-flag \.club-country-flag\{display:block;width:var\(--fa-flag-width\);height:var\(--fa-flag-height\);object-fit:contain/);
- assert.match(club,/\.club-header \.club-country-flag\{display:block;width:var\(--fa-flag-width\)!important;height:var\(--fa-flag-height\)!important;min-width:var\(--fa-flag-width\);max-width:var\(--fa-flag-width\);min-height:var\(--fa-flag-height\);max-height:var\(--fa-flag-height\)/);
+ assert.match(club,/\.club-first-paint-flag\{display:inline-flex;width:var\(--fc-flag-width\);height:var\(--fc-flag-height\);min-width:var\(--fc-flag-width\)/);
+ assert.match(club,/\.club-first-paint-flag \.club-country-flag\{display:block;width:var\(--fc-flag-width\);height:var\(--fc-flag-height\);object-fit:contain/);
+ assert.match(club,/\.club-header \.club-country-flag\{display:block;width:var\(--fc-flag-width\)!important;height:var\(--fc-flag-height\)!important;min-width:var\(--fc-flag-width\);max-width:var\(--fc-flag-width\);min-height:var\(--fc-flag-height\);max-height:var\(--fc-flag-height\)/);
  assert.match(directory,/\.nav01-country-flag\{display:inline-block;[^}]*width:20px;height:16px/,'clubs directory already uses small flags');
  assert.match(club,/\.club-identity \.club-country-value svg\.club-country-flag\{[^}]*width:20px;height:16px/,'identity flags have same dimensions');
  assert.doesNotMatch(club,/\.club-header \.club-country-flag\{[^}]*width:25px/);

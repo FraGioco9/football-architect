@@ -21,105 +21,105 @@ import { DEBUG_MODE_BOOTSTRAP, DEBUG_FIRST_PAINT, DEBUG_SEASONS, DEBUG_SEASON_BO
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LOOPBACK = "127.0.0.1";
-const LAN_ENABLED = process.env.FA_DEV_LAN === "1";
+const LAN_ENABLED = process.env.FC_DEV_LAN === "1";
 const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK;
 const PORT = 2000;
 const VIRTUAL = Object.freeze({
-  "/__fa_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
-  "/__fa_dev__/navigation-preview.js": "dev-navigation-preview.js",
-  "/__fa_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
-  "/__fa_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
-  "/__fa_dev__/dev-world-clock.mjs": "dev-world-clock.mjs",
-  "/__fa_dev__/standings-data.mjs": "dev-standings-preview-data.mjs",
-  "/__fa_dev__/dev-standings-preview-data.mjs": "dev-standings-preview-data.mjs",
-  "/__fa_dev__/standings-client.mjs": "dev-standings-preview-client.mjs",
-  "/__fa_dev__/stats-data.mjs": "dev-competition-stats-data.mjs",
-  "/__fa_dev__/stats-client.mjs": "dev-competition-stats-client.mjs"
+  "/__fc_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
+  "/__fc_dev__/navigation-preview.js": "dev-navigation-preview.js",
+  "/__fc_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
+  "/__fc_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
+  "/__fc_dev__/dev-world-clock.mjs": "dev-world-clock.mjs",
+  "/__fc_dev__/standings-data.mjs": "dev-standings-preview-data.mjs",
+  "/__fc_dev__/dev-standings-preview-data.mjs": "dev-standings-preview-data.mjs",
+  "/__fc_dev__/standings-client.mjs": "dev-standings-preview-client.mjs",
+  "/__fc_dev__/stats-data.mjs": "dev-competition-stats-data.mjs",
+  "/__fc_dev__/stats-client.mjs": "dev-competition-stats-client.mjs"
 });
 // ME-01: explicit loopback + app-host only. Never listed in public artifacts.
 const MATCH_ENGINE_LAB = Object.freeze({
   '/dev/match-engine': 'match-engine/lab/index.html',
-  '/__fa_match_engine__/core.mjs': 'match-engine/src/core.mjs',
-  '/__fa_match_engine__/rapier-foot-contact-bridge.mjs': 'match-engine/src/rapier-foot-contact-bridge.mjs',
-  '/__fa_match_engine__/private-physical-action-executor.mjs': 'match-engine/src/private-physical-action-executor.mjs',
-  '/__fa_match_engine__/intent-driven-solo-carry.mjs': 'match-engine/src/intent-driven-solo-carry.mjs',
-  '/__fa_match_engine__/native-fixed-carry-impulse.mjs': 'match-engine/src/native-fixed-carry-impulse.mjs',
-  '/__fa_match_engine__/native-carry-contact-events.mjs': 'match-engine/src/native-carry-contact-events.mjs',
-  '/__fa_match_engine__/native-open-carry-cycle.mjs': 'match-engine/src/native-open-carry-cycle.mjs',
-  '/__fa_match_engine__/native-sole-brake-policy.mjs': 'match-engine/src/native-sole-brake-policy.mjs',
-  '/__fa_match_engine__/physical-receiving-cushion-m25.mjs': 'match-engine/src/physical-receiving-cushion-m25.mjs',
-  '/__fa_match_engine__/lab-shot-calibration.mjs': 'match-engine/src/lab-shot-calibration.mjs',
-  '/__fa_match_engine__/player-ball-uniform-autonomous-action.mjs': 'match-engine/src/player-ball-uniform-autonomous-action.mjs',
-  '/__fa_match_engine__/action-labs.mjs': 'match-engine/src/action-labs.mjs',
-  '/__fa_match_engine__/physical-football-decision-evidence-m23.mjs': 'match-engine/src/physical-football-decision-evidence-m23.mjs',
-  '/__fa_match_engine__/real-post-contact-ball-continuity-m24.mjs': 'match-engine/src/real-post-contact-ball-continuity-m24.mjs',
-  '/__fa_match_engine__/real-pressured-first-touch-m26.mjs': 'match-engine/src/real-pressured-first-touch-m26.mjs',
-  '/__fa_match_engine__/physical-receiver-choice-m27.mjs': 'match-engine/src/physical-receiver-choice-m27.mjs',
-  '/__fa_match_engine__/real-second-touch-follow-through-m28.mjs': 'match-engine/src/real-second-touch-follow-through-m28.mjs',
-  '/__fa_match_engine__/native-control-evidence-gate-m29.mjs': 'match-engine/src/native-control-evidence-gate-m29.mjs',
-  '/__fa_match_engine__/physical-receiver-tap-m30.mjs': 'match-engine/src/physical-receiver-tap-m30.mjs',
-  '/__fa_match_engine__/real-ball-release-audit-m30.mjs': 'match-engine/src/real-ball-release-audit-m30.mjs',
-  '/__fa_match_engine__/real-opponent-ball-contest-m31.mjs': 'match-engine/src/real-opponent-ball-contest-m31.mjs',
-  '/__fa_match_engine__/original-challenger-ball-reach-m32.mjs': 'match-engine/src/original-challenger-ball-reach-m32.mjs',
-  '/__fa_match_engine__/action-lab-scenarios.mjs': 'match-engine/src/action-lab-scenarios.mjs',
-  '/__fa_match_engine__/small-sided-lab-scenarios.mjs': 'match-engine/src/small-sided-lab-scenarios.mjs',
-  '/__fa_match_engine__/small-sided-context-choice.mjs': 'match-engine/src/small-sided-context-choice.mjs',
-   '/__fa_match_engine__/isolated-dribble-touches.mjs': 'match-engine/src/isolated-dribble-touches.mjs',
-   '/__fa_match_engine__/native-fundamental-mask.mjs': 'match-engine/src/native-fundamental-mask.mjs',
-   '/__fa_match_engine__/native-restart-policy.mjs': 'match-engine/src/native-restart-policy.mjs',
-   '/__fa_match_engine__/sliding-tackle.mjs': 'match-engine/src/sliding-tackle.mjs',
-   '/__fa_match_engine__/defensive-intervention-selection.mjs': 'match-engine/src/defensive-intervention-selection.mjs',
-   '/__fa_match_engine__/isolated-dribble-native-audit.mjs': 'match-engine/src/isolated-dribble-native-audit.mjs',
-  '/__fa_match_engine__/small-sided-native-body-guard.mjs': 'match-engine/src/small-sided-native-body-guard.mjs',
-  '/__fa_match_engine__/research-shot-initial-lineup.mjs': 'match-engine/src/research-shot-initial-lineup.mjs',
-  '/__fa_match_engine__/goalkeeper-save-foundation-b02.mjs': 'match-engine/src/goalkeeper-save-foundation-b02.mjs',
-  '/__fa_match_engine__/basic-defensive-physical-actions-b03.mjs': 'match-engine/src/basic-defensive-physical-actions-b03.mjs',
-  '/__fa_match_engine__/basic-receive-dribble-b04.mjs': 'match-engine/src/basic-receive-dribble-b04.mjs',
-  '/__fa_match_engine__/basic-match-referee-b05.mjs': 'match-engine/src/basic-match-referee-b05.mjs',
-  '/__fa_match_engine__/match-directions.mjs': 'match-engine/src/match-directions.mjs',
-  '/__fa_match_engine__/basic-restart-source-lineup-b05b.mjs': 'match-engine/src/basic-restart-source-lineup-b05b.mjs',
-  '/__fa_match_engine__/basic-match-clock-score-b06.mjs': 'match-engine/src/basic-match-clock-score-b06.mjs',
-  '/__fa_match_engine__/basic-match-regulation-b06b.mjs': 'match-engine/src/basic-match-regulation-b06b.mjs',
-  '/__fa_match_engine__/basic-opening-kickoff-lineup-b06b.mjs': 'match-engine/src/basic-opening-kickoff-lineup-b06b.mjs',
-  '/__fa_match_engine__/research-control-initial-lineup.mjs': 'match-engine/src/research-control-initial-lineup.mjs',
-  '/__fa_match_engine__/research-carry-initial-lineup.mjs': 'match-engine/src/research-carry-initial-lineup.mjs',
-  '/__fa_match_engine__/player-foot-contact.mjs': 'match-engine/src/player-foot-contact.mjs',
-  '/__fa_match_engine__/player-foot-contact-timeline.mjs': 'match-engine/src/player-foot-contact-timeline.mjs',
-  '/__fa_match_engine__/player-foot-contact-solver.mjs': 'match-engine/src/player-foot-contact-solver.mjs',
-  '/__fa_match_engine__/aerodynamics.mjs': 'match-engine/src/aerodynamics.mjs',
-  '/__fa_match_engine__/magnus.mjs': 'match-engine/src/magnus.mjs',
-  '/__fa_match_engine__/calibration-evidence.mjs': 'match-engine/src/calibration-evidence.mjs',
-  '/__fa_match_engine__/universal-ball-readiness.mjs': 'match-engine/src/universal-ball-readiness.mjs',
-  '/__fa_match_engine__/calibration-dataset-intake.mjs': 'match-engine/src/calibration-dataset-intake.mjs',
-  '/__fa_match_engine__/ball3d-trajectory-adapter.mjs': 'match-engine/src/ball3d-trajectory-adapter.mjs',
-  '/__fa_match_engine__/literature-aero-candidate.mjs': 'match-engine/src/literature-aero-candidate.mjs',
-  '/__fa_match_engine__/flight-playback.mjs': 'match-engine/src/flight-playback.mjs',
-  '/__fa_match_engine__/aero-model-review.mjs': 'match-engine/src/aero-model-review.mjs',
-  '/__fa_match_engine__/spin-axis-qa.mjs': 'match-engine/src/spin-axis-qa.mjs',
-  '/__fa_match_engine__/spin-decay-qa.mjs': 'match-engine/src/spin-decay-qa.mjs',
-  '/__fa_match_engine__/spin-retention-evidence.mjs': 'match-engine/src/spin-retention-evidence.mjs',
-  '/__fa_match_engine__/lift-input-qa.mjs': 'match-engine/src/lift-input-qa.mjs',
-  '/__fa_match_engine__/contact-impact-qa.mjs': 'match-engine/src/contact-impact-qa.mjs',
-  '/__fa_match_engine__/player-movement.mjs': 'match-engine/src/player-movement.mjs',
-  '/__fa_match_engine__/individual-kinematics.mjs': 'match-engine/src/individual-kinematics.mjs',
-  '/__fa_match_engine__/solo-carry-phases.mjs': 'match-engine/src/solo-carry-phases.mjs',
-  '/__fa_match_engine__/running-capacity.mjs': 'match-engine/src/running-capacity.mjs',
-  '/__fa_match_engine__/solo-carry-attribute-calibration.mjs': 'match-engine/src/solo-carry-attribute-calibration.mjs',
-  '/__fa_match_engine__/native-shoe-body-handoff.mjs': 'match-engine/src/native-shoe-body-handoff.mjs',
-  '/__fa_match_engine__/secondary-press-support-m20.mjs': 'match-engine/src/secondary-press-support-m20.mjs',
-  '/__fa_match_engine__/natural-movement-research-lab-m21.mjs': 'match-engine/src/natural-movement-research-lab-m21.mjs',
-  '/__fa_match_engine__/movement-labs.mjs': 'match-engine/src/movement-labs.mjs',
-  '/__fa_match_engine__/rapier-22-body-bridge.mjs': 'match-engine/src/rapier-22-body-bridge.mjs',
-  '/__fa_match_engine__/research-body-encounter-initial-lineup.mjs': 'match-engine/src/research-body-encounter-initial-lineup.mjs',
-  '/__fa_match_engine__/movement-lab-scenarios.mjs': 'match-engine/src/movement-lab-scenarios.mjs',
-  '/__fa_match_engine__/lab.mjs': 'match-engine/src/lab.mjs',
-  '/__fa_match_engine__/pitch-markings.mjs': 'match-engine/src/pitch-markings.mjs',
-  '/__fa_match_engine__/numeric-controls.mjs': 'match-engine/src/numeric-controls.mjs',
-  '/__fa_match_engine__/rebound-metrics.mjs': 'match-engine/src/rebound-metrics.mjs',
-  '/__fa_match_engine__/physics-diagnostics.mjs': 'match-engine/src/physics-diagnostics.mjs',
-  '/__fa_match_engine__/lab.css': 'match-engine/lab/lab.css',
-  '/__fa_match_engine__/sidebar-first-paint.js': 'assets/sidebar-first-paint.js',
-  '/__fa_match_engine__/rapier.es.js': 'match-engine/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs'
+  '/__fc_match_engine__/core.mjs': 'match-engine/src/core.mjs',
+  '/__fc_match_engine__/rapier-foot-contact-bridge.mjs': 'match-engine/src/rapier-foot-contact-bridge.mjs',
+  '/__fc_match_engine__/private-physical-action-executor.mjs': 'match-engine/src/private-physical-action-executor.mjs',
+  '/__fc_match_engine__/intent-driven-solo-carry.mjs': 'match-engine/src/intent-driven-solo-carry.mjs',
+  '/__fc_match_engine__/native-fixed-carry-impulse.mjs': 'match-engine/src/native-fixed-carry-impulse.mjs',
+  '/__fc_match_engine__/native-carry-contact-events.mjs': 'match-engine/src/native-carry-contact-events.mjs',
+  '/__fc_match_engine__/native-open-carry-cycle.mjs': 'match-engine/src/native-open-carry-cycle.mjs',
+  '/__fc_match_engine__/native-sole-brake-policy.mjs': 'match-engine/src/native-sole-brake-policy.mjs',
+  '/__fc_match_engine__/physical-receiving-cushion-m25.mjs': 'match-engine/src/physical-receiving-cushion-m25.mjs',
+  '/__fc_match_engine__/lab-shot-calibration.mjs': 'match-engine/src/lab-shot-calibration.mjs',
+  '/__fc_match_engine__/player-ball-uniform-autonomous-action.mjs': 'match-engine/src/player-ball-uniform-autonomous-action.mjs',
+  '/__fc_match_engine__/action-labs.mjs': 'match-engine/src/action-labs.mjs',
+  '/__fc_match_engine__/physical-football-decision-evidence-m23.mjs': 'match-engine/src/physical-football-decision-evidence-m23.mjs',
+  '/__fc_match_engine__/real-post-contact-ball-continuity-m24.mjs': 'match-engine/src/real-post-contact-ball-continuity-m24.mjs',
+  '/__fc_match_engine__/real-pressured-first-touch-m26.mjs': 'match-engine/src/real-pressured-first-touch-m26.mjs',
+  '/__fc_match_engine__/physical-receiver-choice-m27.mjs': 'match-engine/src/physical-receiver-choice-m27.mjs',
+  '/__fc_match_engine__/real-second-touch-follow-through-m28.mjs': 'match-engine/src/real-second-touch-follow-through-m28.mjs',
+  '/__fc_match_engine__/native-control-evidence-gate-m29.mjs': 'match-engine/src/native-control-evidence-gate-m29.mjs',
+  '/__fc_match_engine__/physical-receiver-tap-m30.mjs': 'match-engine/src/physical-receiver-tap-m30.mjs',
+  '/__fc_match_engine__/real-ball-release-audit-m30.mjs': 'match-engine/src/real-ball-release-audit-m30.mjs',
+  '/__fc_match_engine__/real-opponent-ball-contest-m31.mjs': 'match-engine/src/real-opponent-ball-contest-m31.mjs',
+  '/__fc_match_engine__/original-challenger-ball-reach-m32.mjs': 'match-engine/src/original-challenger-ball-reach-m32.mjs',
+  '/__fc_match_engine__/action-lab-scenarios.mjs': 'match-engine/src/action-lab-scenarios.mjs',
+  '/__fc_match_engine__/small-sided-lab-scenarios.mjs': 'match-engine/src/small-sided-lab-scenarios.mjs',
+  '/__fc_match_engine__/small-sided-context-choice.mjs': 'match-engine/src/small-sided-context-choice.mjs',
+   '/__fc_match_engine__/isolated-dribble-touches.mjs': 'match-engine/src/isolated-dribble-touches.mjs',
+   '/__fc_match_engine__/native-fundamental-mask.mjs': 'match-engine/src/native-fundamental-mask.mjs',
+   '/__fc_match_engine__/native-restart-policy.mjs': 'match-engine/src/native-restart-policy.mjs',
+   '/__fc_match_engine__/sliding-tackle.mjs': 'match-engine/src/sliding-tackle.mjs',
+   '/__fc_match_engine__/defensive-intervention-selection.mjs': 'match-engine/src/defensive-intervention-selection.mjs',
+   '/__fc_match_engine__/isolated-dribble-native-audit.mjs': 'match-engine/src/isolated-dribble-native-audit.mjs',
+  '/__fc_match_engine__/small-sided-native-body-guard.mjs': 'match-engine/src/small-sided-native-body-guard.mjs',
+  '/__fc_match_engine__/research-shot-initial-lineup.mjs': 'match-engine/src/research-shot-initial-lineup.mjs',
+  '/__fc_match_engine__/goalkeeper-save-foundation-b02.mjs': 'match-engine/src/goalkeeper-save-foundation-b02.mjs',
+  '/__fc_match_engine__/basic-defensive-physical-actions-b03.mjs': 'match-engine/src/basic-defensive-physical-actions-b03.mjs',
+  '/__fc_match_engine__/basic-receive-dribble-b04.mjs': 'match-engine/src/basic-receive-dribble-b04.mjs',
+  '/__fc_match_engine__/basic-match-referee-b05.mjs': 'match-engine/src/basic-match-referee-b05.mjs',
+  '/__fc_match_engine__/match-directions.mjs': 'match-engine/src/match-directions.mjs',
+  '/__fc_match_engine__/basic-restart-source-lineup-b05b.mjs': 'match-engine/src/basic-restart-source-lineup-b05b.mjs',
+  '/__fc_match_engine__/basic-match-clock-score-b06.mjs': 'match-engine/src/basic-match-clock-score-b06.mjs',
+  '/__fc_match_engine__/basic-match-regulation-b06b.mjs': 'match-engine/src/basic-match-regulation-b06b.mjs',
+  '/__fc_match_engine__/basic-opening-kickoff-lineup-b06b.mjs': 'match-engine/src/basic-opening-kickoff-lineup-b06b.mjs',
+  '/__fc_match_engine__/research-control-initial-lineup.mjs': 'match-engine/src/research-control-initial-lineup.mjs',
+  '/__fc_match_engine__/research-carry-initial-lineup.mjs': 'match-engine/src/research-carry-initial-lineup.mjs',
+  '/__fc_match_engine__/player-foot-contact.mjs': 'match-engine/src/player-foot-contact.mjs',
+  '/__fc_match_engine__/player-foot-contact-timeline.mjs': 'match-engine/src/player-foot-contact-timeline.mjs',
+  '/__fc_match_engine__/player-foot-contact-solver.mjs': 'match-engine/src/player-foot-contact-solver.mjs',
+  '/__fc_match_engine__/aerodynamics.mjs': 'match-engine/src/aerodynamics.mjs',
+  '/__fc_match_engine__/magnus.mjs': 'match-engine/src/magnus.mjs',
+  '/__fc_match_engine__/calibration-evidence.mjs': 'match-engine/src/calibration-evidence.mjs',
+  '/__fc_match_engine__/universal-ball-readiness.mjs': 'match-engine/src/universal-ball-readiness.mjs',
+  '/__fc_match_engine__/calibration-dataset-intake.mjs': 'match-engine/src/calibration-dataset-intake.mjs',
+  '/__fc_match_engine__/ball3d-trajectory-adapter.mjs': 'match-engine/src/ball3d-trajectory-adapter.mjs',
+  '/__fc_match_engine__/literature-aero-candidate.mjs': 'match-engine/src/literature-aero-candidate.mjs',
+  '/__fc_match_engine__/flight-playback.mjs': 'match-engine/src/flight-playback.mjs',
+  '/__fc_match_engine__/aero-model-review.mjs': 'match-engine/src/aero-model-review.mjs',
+  '/__fc_match_engine__/spin-axis-qa.mjs': 'match-engine/src/spin-axis-qa.mjs',
+  '/__fc_match_engine__/spin-decay-qa.mjs': 'match-engine/src/spin-decay-qa.mjs',
+  '/__fc_match_engine__/spin-retention-evidence.mjs': 'match-engine/src/spin-retention-evidence.mjs',
+  '/__fc_match_engine__/lift-input-qa.mjs': 'match-engine/src/lift-input-qa.mjs',
+  '/__fc_match_engine__/contact-impact-qa.mjs': 'match-engine/src/contact-impact-qa.mjs',
+  '/__fc_match_engine__/player-movement.mjs': 'match-engine/src/player-movement.mjs',
+  '/__fc_match_engine__/individual-kinematics.mjs': 'match-engine/src/individual-kinematics.mjs',
+  '/__fc_match_engine__/solo-carry-phases.mjs': 'match-engine/src/solo-carry-phases.mjs',
+  '/__fc_match_engine__/running-capacity.mjs': 'match-engine/src/running-capacity.mjs',
+  '/__fc_match_engine__/solo-carry-attribute-calibration.mjs': 'match-engine/src/solo-carry-attribute-calibration.mjs',
+  '/__fc_match_engine__/native-shoe-body-handoff.mjs': 'match-engine/src/native-shoe-body-handoff.mjs',
+  '/__fc_match_engine__/secondary-press-support-m20.mjs': 'match-engine/src/secondary-press-support-m20.mjs',
+  '/__fc_match_engine__/natural-movement-research-lab-m21.mjs': 'match-engine/src/natural-movement-research-lab-m21.mjs',
+  '/__fc_match_engine__/movement-labs.mjs': 'match-engine/src/movement-labs.mjs',
+  '/__fc_match_engine__/rapier-22-body-bridge.mjs': 'match-engine/src/rapier-22-body-bridge.mjs',
+  '/__fc_match_engine__/research-body-encounter-initial-lineup.mjs': 'match-engine/src/research-body-encounter-initial-lineup.mjs',
+  '/__fc_match_engine__/movement-lab-scenarios.mjs': 'match-engine/src/movement-lab-scenarios.mjs',
+  '/__fc_match_engine__/lab.mjs': 'match-engine/src/lab.mjs',
+  '/__fc_match_engine__/pitch-markings.mjs': 'match-engine/src/pitch-markings.mjs',
+  '/__fc_match_engine__/numeric-controls.mjs': 'match-engine/src/numeric-controls.mjs',
+  '/__fc_match_engine__/rebound-metrics.mjs': 'match-engine/src/rebound-metrics.mjs',
+  '/__fc_match_engine__/physics-diagnostics.mjs': 'match-engine/src/physics-diagnostics.mjs',
+  '/__fc_match_engine__/lab.css': 'match-engine/lab/lab.css',
+  '/__fc_match_engine__/sidebar-first-paint.js': 'assets/sidebar-first-paint.js',
+  '/__fc_match_engine__/rapier.es.js': 'match-engine/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs'
 });
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -138,13 +138,13 @@ const DEV_SEASONS = DEBUG_SEASONS; // Shared fictional DEV/Debug catalogue; neve
 const defaultDevSeason = "1";
 const INJECT = [
   DEBUG_SEASON_BOOTSTRAP,
-  '<script>document.documentElement.dataset.faDevStandingsPending="true"</script>',
+  '<script>document.documentElement.dataset.fcDevStandingsPending="true"</script>',
   // Static view tabs stay visible while dynamic data and scroll restoration load.
-  '<style>html[data-fa-dev-standings-pending="true"] .app-world-standing-table,html[data-fa-dev-standings-pending="true"] #app-standings-compact-list{visibility:hidden}</style>',
+  '<style>html[data-fc-dev-standings-pending="true"] .app-world-standing-table,html[data-fc-dev-standings-pending="true"] #app-standings-compact-list{visibility:hidden}</style>',
   // Only DEV navigation uses this; never suppress the public competition views.
-  '<style>html[data-fa-dev-season-transition="true"] #competition-panel-standings{visibility:hidden!important}</style>',
-  '<script type="module" data-fa-dev-preview src="/__fa_dev__/standings-client.mjs"></script>',
-  '<script type="module" data-fa-dev-stats src="/__fa_dev__/stats-client.mjs"></script>'
+  '<style>html[data-fc-dev-season-transition="true"] #competition-panel-standings{visibility:hidden!important}</style>',
+  '<script type="module" data-fc-dev-preview src="/__fc_dev__/standings-client.mjs"></script>',
+  '<script type="module" data-fc-dev-stats src="/__fc_dev__/stats-client.mjs"></script>'
 ].join("\n");
 
 function ipv4(value) {
@@ -185,7 +185,7 @@ function isMissingDocumentRequest(req,raw){
   if(!['GET','HEAD'].includes(req.method)||!raw?.startsWith('/')||
     raw.startsWith('//')||raw.includes('%')||raw.includes('\\')||
     /\.(?!html(?:$|\/))[a-z0-9]+\/?$/i.test(raw)||
-    /^\/(?:assets|api|__fa_dev__|__fa_match_engine__|dev|backend|tools|tests|docs|\.git|\.github)(?:\/|$)/.test(raw))
+    /^\/(?:assets|api|__f[ac]_dev__|__f[ac]_match_engine__|dev|backend|tools|tests|docs|\.git|\.github)(?:\/|$)/.test(raw))
     return false;
   const accept=req.headers.accept||'';
   return !accept||accept.includes('text/html')||accept.includes('*/*');
@@ -195,8 +195,8 @@ function isMissingDocumentRequest(req,raw){
 function rewriteLocalAppShellLinks(body,enabled){
   if(!enabled)return body;
   const appOrigin="http://app.localhost:2000",siteOrigin="http://localhost:2000";
-  const config='<script>document.documentElement.dataset.faDevAppOrigin="'+appOrigin+
-    '";document.documentElement.dataset.faDevSiteOrigin="'+siteOrigin+'"</script>';
+  const config='<script>document.documentElement.dataset.fcDevAppOrigin="'+appOrigin+
+    '";document.documentElement.dataset.fcDevSiteOrigin="'+siteOrigin+'"</script>';
   return Buffer.from(body.toString("utf8").replace("</head>",config+"\n</head>")
     .replace(/(\bhref=")([^"#]+)(")/g,(all,prefix,href,quote)=>{
       if(/^\/(?:account|profile|dashboard|calendar|settings|admin|competitions|players|clubs|matches|history|inbox)(?:[/?#]|$)/.test(href))
@@ -207,13 +207,13 @@ function rewriteLocalAppShellLinks(body,enabled){
     }),"utf8");
 }
 function insertLocalDevelopmentSidebar(body,enabled){
-  return enabled&&body.includes('<nav class="fa-shell-nav"')
+  return enabled&&body.includes('<nav class="fc-shell-nav"')
     ?Buffer.from(addDevelopmentToAppHtml(body.toString('utf8')),'utf8')
     :body;
 }
 function insertNavigationPreview(body,enabled){
-  return enabled&&body.includes('<nav class="fa-shell-nav"')
-    ?Buffer.from(body.toString('utf8').replace('</head>','<script src="/__fa_dev__/navigation-preview.js"></script></head>'),'utf8')
+  return enabled&&body.includes('<nav class="fc-shell-nav"')
+    ?Buffer.from(body.toString('utf8').replace('</head>','<script src="/__fc_dev__/navigation-preview.js"></script></head>'),'utf8')
     :body;
 }
 async function respondMissingDocument(req,res,root,raw,context){
@@ -263,10 +263,10 @@ async function safeFile(root, relativePath) {
 // Read the same canonical public endpoint used by the client before serving
 // the local HTML. This is read-only; no sessionStorage or wall-clock inference.
 async function readPublicWorldForFirstPaint(){
- const target=process.env.FA_ADMIN_API_TARGET;
+ const target=process.env.FC_ADMIN_API_TARGET;
  if(!target)return null;
  try{
-  if(process.env.FA_ADMIN_API_POOL==='dev-preview')return await readSharedPublicWorld(target);
+  if(process.env.FC_ADMIN_API_POOL==='dev-preview')return await readSharedPublicWorld(target);
   if(!/^http:\/\/(?:127\.0\.0\.1|\[::1\]):[1-9][0-9]{0,4}\/?$/.test(target))return null;
   const upstream=new URL(target);
   return await new Promise(resolve=>{
@@ -287,7 +287,7 @@ async function readPublicWorldForFirstPaint(){
 // Exported solely to test the server without opening a production or LAN socket.
 export function createPreviewServer({ root = ROOT, subdomains = false, devPreview = true,
   readInitialWorld = readPublicWorldForFirstPaint } = {}) {
-  const sharedBackend=process.env.FA_ADMIN_API_POOL==='dev-preview';
+  const sharedBackend=process.env.FC_ADMIN_API_POOL==='dev-preview';
   devPreview=devPreview&&!sharedBackend;
   return createServer(async (req, res) => {
     try {
@@ -301,6 +301,9 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
           raw.includes("\\") || raw.includes("\0") || /\/\.{1,2}(?:\/|$)/.test(raw)) {
         return reject(res, 403);
       }
+      // Retired DEV paths must not resolve even through a document fallback.
+      if(/^\/(?:__fa_dev__|__fa_match_engine__)(?:\/|$)/.test(raw))return reject(res,404);
+      if(/^\/(?:__fc_dev__)(?:\/|$)/.test(raw)&&!Object.hasOwn(VIRTUAL,raw))return reject(res,404);
       const labFile = MATCH_ENGINE_LAB[raw];
       if (labFile) {
         // Deny the laboratory in LAN, shared Dev/Preview, non-app hosts and public mode.
@@ -309,9 +312,9 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         let bytes = await safeFile(root, labFile);
         if (raw === '/dev/match-engine') {
           const canonicalDashboard = await safeFile(root, 'dashboard/index.html');
-          bytes = Buffer.from(renderMatchEngineLab(bytes.toString('utf8'), canonicalDashboard.toString('utf8')).replace('</head>','<script src="/__fa_dev__/navigation-preview.js"></script></head>'), 'utf8');
+          bytes = Buffer.from(renderMatchEngineLab(bytes.toString('utf8'), canonicalDashboard.toString('utf8')).replace('</head>','<script src="/__fc_dev__/navigation-preview.js"></script></head>'), 'utf8');
         }
-        if (raw === '/__fa_match_engine__/sidebar-first-paint.js')
+        if (raw === '/__fc_match_engine__/sidebar-first-paint.js')
           bytes = Buffer.from(labFirstPaintBootstrap(bytes.toString('utf8')), 'utf8');
         const type = TYPES[extname(labFile)];
         if (!type) return reject(res, 404);
@@ -326,6 +329,8 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         res.end(req.method === 'HEAD' ? undefined : bytes);
         return;
       }
+      // Unlisted LAB assets must never reach public/document fallbacks.
+      if(/^\/__fc_match_engine__(?:\/|$)/.test(raw))return reject(res,404);
       // Club aliases share ROUTE-02 validation; only Fixtures accepts matchday, while Records retains season.
       const clubPath=raw.replace(/\/index\.html$/,"");
       const clubRoute=resolveSubpage(clubPath);
@@ -374,16 +379,16 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       let body, type;
       if (virtual) {
         if(!devPreview)return reject(res,404);
-        if(raw==="/__fa_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
+        if(raw==="/__fc_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         body = await safeFile(HERE, virtual);
-        if(raw==="/__fa_dev__/navigation-preview.js"){
+        if(raw==="/__fc_dev__/navigation-preview.js"){
           const clubs=JSON.parse((await safeFile(root,"data/clubs.json")).toString("utf8"));
           const {catalog:crests}=clubCrestAssets(root);
           const catalogue=clubs.map(club=>{
             const id=club.countryId+"-"+club.clubId;
             return {id,country:club.countryId,name:club.primaryName,compactName:club.compactName,path:"/clubs/"+club.countryId.toLowerCase()+"/"+club.clubId,crest:crests[id]?"/"+crests[id]:null,primaryColor:club.primaryColor,secondaryColor:club.secondaryColor};
           });
-          body=Buffer.concat([Buffer.from("window.faDevNavigationCatalogue="+JSON.stringify(catalogue)+";\n","utf8"),body]);
+          body=Buffer.concat([Buffer.from("window.fcDevNavigationCatalogue="+JSON.stringify(catalogue)+";\n","utf8"),body]);
         }
         type = TYPES[".mjs"];
       } else {
@@ -402,12 +407,12 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         if(devPreview&&file==="history/index.html"){
           // Protected Debug controls and fictional History projection only.
           const scripts=DEBUG_MODE_BOOTSTRAP+DEBUG_SEASON_BOOTSTRAP+
-            '<script type="module" src="/__fa_dev__/debug-settings.mjs"></script>';
+            '<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>';
           body=Buffer.from(body.toString('utf8').replace('</head>',scripts+'\n</head>'),'utf8');
         }
         if(devPreview&&file==="calendar/index.html"){
           // Inject only on the DEV server; never present these fictional days as official time.
-          const bootstrap=DEBUG_MODE_BOOTSTRAP+'<script>if(window.faDebugEnabled===true)window.faDevCalendarClockSnapshot={source:{kind:"dev",reference:"fictional local DEV calendar"},current:{season:1,day:1}};</script>';
+          const bootstrap=DEBUG_MODE_BOOTSTRAP+'<script>if(window.fcDebugEnabled===true)window.fcDevCalendarClockSnapshot={source:{kind:"dev",reference:"fictional local DEV calendar"},current:{season:1,day:1}};</script>';
           body=Buffer.from(body.toString("utf8").replace('<script data-calendar-bootstrap>',bootstrap+'<script data-calendar-bootstrap>'),"utf8");
         }
         if (devPreview && (DETAIL.test(raw) || CUP_DETAIL.test(raw) || file === "competitions/index.html" || file === "calendar/index.html")) {
@@ -442,21 +447,21 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         let html=body.toString('utf8');
         if(chosen!==null)html=html.replace(/id="app-competition-season-value">\d+<\/span>/,
           'id="app-competition-season-value">'+chosen+'</span>');
-        const head='<style>html:not([data-fa-competition-season-verified="true"]) #app-competition-season-value{visibility:hidden}</style>'+
-          (chosen!==null?'<script>window.faCompetitionInitialSeason='+(current===null?'null':current)+
-           ';document.documentElement.dataset.faCompetitionSeasonVerified="true";</script>':'');
+        const head='<style>html:not([data-fc-competition-season-verified="true"]) #app-competition-season-value{visibility:hidden}</style>'+
+          (chosen!==null?'<script>window.fcCompetitionInitialSeason='+(current===null?'null':current)+
+           ';document.documentElement.dataset.fcCompetitionSeasonVerified="true";</script>':'');
         html=html.replace('</head>',head+'\n</head>');
         // Debug's isolated season comes from its own client-side session. The
         // parser-time script runs directly after the value and before paint.
         if(devPreview){
           const script='<script data-fa-competition-season-first-paint>(function(){'+
-            'if(window.faDebugEnabled!==true||!document.documentElement.dataset.faDevSeasons)return;'+
+            'if(window.fcDebugEnabled!==true||!document.documentElement.dataset.fcDevSeasons)return;'+
             'const v=document.getElementById("app-competition-season-value");if(!v)return;'+
             'const s=new URLSearchParams(location.search).get("season"),'+
-            'current=Math.max(1,Number(document.documentElement.dataset.faDevCurrentSeason)||1),'+
+            'current=Math.max(1,Number(document.documentElement.dataset.fcDevCurrentSeason)||1),'+
             'requested=/^[1-9]\\d{0,8}$/.test(s||"")?Number(s):null;'+
             'v.textContent=String(requested!==null&&requested<=current?requested:current);'+
-            'document.documentElement.dataset.faCompetitionSeasonVerified="true";'+
+            'document.documentElement.dataset.fcCompetitionSeasonVerified="true";'+
             '})();</script>';
           html=html.replace(/(<span id="app-competition-season-value">\d+<\/span>)/,'$1'+script);
         }
@@ -464,7 +469,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       }
       // A match navigation always returns the already reserved static shell.
       // Official identity/theme are fetched by match-detail.js after first paint.
-      if(devPreview&&['dashboard/index.html','settings/index.html','clubs/index.html','players/index.html'].includes(publicRequestFile(raw)))body=Buffer.from(body.toString('utf8').replace('</head>',DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fa_dev__/debug-settings.mjs"></script>\n</head>'),'utf8');
+      if(devPreview&&['dashboard/index.html','settings/index.html','clubs/index.html','players/index.html'].includes(publicRequestFile(raw)))body=Buffer.from(body.toString('utf8').replace('</head>',DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>\n</head>'),'utf8');
       // Mark all preview HTML routes, including dashboard and settings, before their scripts execute.
       if(devPreview && type === TYPES[".html"]) body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'\n</head>'),"utf8");
       // Keep local Development navigation identical to the 404 document.

@@ -8,14 +8,14 @@ export async function verifyFe04AccessibilityBrowser(browser){
  for(const profile of profiles){
   const context=await browser.newContext({viewport:{width:profile.width,height:900},reducedMotion:"reduce"});
   try{
-   await context.addInitScript(({lang,theme})=>{localStorage.setItem("football-architect:language",lang);localStorage.setItem("football-architect:theme",theme);sessionStorage.setItem("football-architect:debug-enabled","on")},profile);
+   await context.addInitScript(({lang,theme})=>{localStorage.setItem("football-conductor:language",lang);localStorage.setItem("football-conductor:theme",theme);sessionStorage.setItem("football-conductor:debug-enabled","on")},profile);
    const page=await context.newPage();
    // Dynamic app polling can keep the network busy indefinitely. The test verifies
    // actual UI hydration below instead of waiting for a global network idle.
    const response=await page.goto("http://app.localhost:2000/competitions/it-1/standings",{waitUntil:"domcontentloaded",timeout:30000});assert.equal(response?.status(),200);
    await page.waitForFunction(()=>window.faCompetitionContext?.definition?.id==='IT-1'&&
     !!window.faCompetitionRoute?.get&&document.getElementById("app-competition-season")?.disabled===false);
-   const skip=page.locator("#fa-skip-link");await skip.waitFor({state:"attached"});
+   const skip=page.locator("#fc-skip-link");await skip.waitFor({state:"attached"});
    assert.equal(await skip.textContent(),skips[profile.lang]);
    await skip.focus();await page.keyboard.press("Enter");
    assert.equal(await page.evaluate(()=>document.activeElement?.id),"main-content","Skip link focuses main");

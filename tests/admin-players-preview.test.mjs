@@ -104,12 +104,12 @@ test('Shared nationality tooltip prefers above and respects site animation and r
 
 test('Preview Back restores only normalized generator options through transient history, not candidates',()=>{
  const generator=read('assets/admin-players.js'),preview=read('assets/admin-players-preview.js');
- assert.match(preview,/history\.replaceState\(\{faAdminGeneratorOptions:draft\.options\}/);
- assert.match(generator,/win\.history\.replaceState\(\{faAdminGeneratorOptions:selected\}/);
+ assert.match(preview,/history\.replaceState\(\{fcAdminGeneratorOptions:draft\.options\}/);
+ assert.match(generator,/win\.history\.replaceState\(\{fcAdminGeneratorOptions:selected\}/);
  assert.match(preview,/history\.back\(\)/);
  assert.doesNotMatch(preview,/history\.replaceState\(\{[^}]*candidates/);
  assert.match(preview,/location\.reload\(\)/);
- assert.match(generator,/win\.history\.state\?\.faAdminGeneratorOptions/);
+ assert.match(generator,/win\.history\.state\?\.fcAdminGeneratorOptions\?\?win\.history\.state\?\.faAdminGeneratorOptions/);
  assert.match(generator,/win\.history\.replaceState\(null/);
  assert.match(generator,/if\(key==='attributes'/);
  assert.doesNotMatch(generator,/nextSeed/);
@@ -162,7 +162,7 @@ test('Admin preview valuation is server-derived, localized, sortable and never p
  for(const path of ['admin/players/preview/index.html','admin/players/preview/player/index.html'])assert.match(read(path),/src="\/assets\/market-value-format.js" defer/);
  assert.match(read('admin/players/preview/index.html'),/app-market-value-col">Market value/);
  assert.match(read('admin/players/preview/player/index.html'),/data-detail-market-value/);
- assert.match(list,/faMarketValue\?\.formatCompactCc\(player.market_value_cc,language\(\)\)/);
+ assert.match(list,/fcMarketValue\?\.formatCompactCc\(player.market_value_cc,language\(\)\)/);
  assert.match(list,/sort==='market_value_cc'&&\(x===null\|\|y===null\)/);
  assert.match(detail,/returnSort.*market_value_cc/);
  assert.match(backend,/marketValueBaseCc:calculatePlayerMarketValueBaseCc/);
@@ -227,4 +227,17 @@ test('#915 S0-54 preview action failures use localized retry feedback',()=>{
  assert.ok(source.includes('feedback.textContent=tr().regenerateError;render();'));
  assert.ok(source.includes("e.message==='stale_players_preview'||e.message==='players_preview_expired'?tr().expired:tr().saveError"));
  assert.ok(!source.includes("tr().error+': '+e.message"));
+});
+
+test('Generator history handoff prefers FC options and consumes legacy entries without storing candidate data',()=>{
+ const generator=read('assets/admin-players.js');
+ const expression=generator.match(/const restored=([^;]+);/)?.[1];
+ assert.ok(expression);
+ const restore=new Function('win','return '+expression);
+ const legacy={seed:'old'},canonical={seed:'new'};
+ assert.equal(restore({history:{state:{faAdminGeneratorOptions:legacy}}}),legacy);
+ assert.equal(restore({history:{state:{fcAdminGeneratorOptions:canonical,faAdminGeneratorOptions:legacy}}}),canonical);
+ assert.equal(restore({history:{state:{fcAdminGeneratorOptions:canonical}}}),canonical);
+ assert.equal(restore({history:{state:null}}),undefined);
+ assert.match(generator,/win\.history\.replaceState\(null/);
 });

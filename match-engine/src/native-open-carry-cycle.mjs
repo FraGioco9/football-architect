@@ -8,7 +8,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 // already carried by the player's canonical kinematic configuration.
 const CARRY_STYLES=new Set(['control','moderate','sprint']);
 const SHARED_CARRY_GEOMETRY=Object.freeze({releaseGap:.72,strikeGap:.59,separationSpeed:.55,catchup:.65,cruiseFraction:.88});
-export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null}={}){
+export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null,predictTurnRelease=false}={}){
  const profile=SHARED_CARRY_GEOMETRY;
  if(!CARRY_STYLES.has(phase)||![configuration?.maxSpeedMps,configuration?.brakingMps2,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y,velocity?.x,velocity?.y,unit?.x,unit?.y].every(Number.isFinite)||configuration.brakingMps2<=0||
   Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)throw new TypeError('Real carry geometry required');
@@ -29,6 +29,13 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  else if(newTouch||(stage==='strike'&&forward-runner>.60&&ahead>.46))stage='release';
  else if(stage==='release'){
   if(ahead>=profile.releaseGap)stage='roll';
+  // A witnessed, aligned post-turn release is already separating beyond
+  // strike reach. Use the existing rolling target when its short projected
+  // gap reaches the ordinary roll boundary; do not keep braking solely to
+  // manufacture that gap. This is roll, not strike or contact clearance.
+  else if(predictTurnRelease===true&&witnessed!==null&&witnessed===prior?.witnessTick&&
+   ahead>profile.strikeGap&&Math.abs(lateral)<=.20&&runner>0&&forward>runner&&
+   projected>=profile.releaseGap&&forward<=pace+.20)stage='roll';
   else if(forward<=runner+.12&&forward<=pace+.35)stage='intercept';
   // LOC-08: a real release already outside the strike envelope need
   // not keep braking the runner to manufacture the nominal roll gap.

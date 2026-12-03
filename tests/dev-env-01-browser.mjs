@@ -1,7 +1,7 @@
 // Optional real-browser smoke against the running canonical local server.
 // Run after node tools/dev.mjs and Playwright browser installation.
 import assert from 'node:assert/strict';
-const engine=process.env.FA_BROWSER_ENGINE||'chromium';
+const engine=process.env.FC_BROWSER_ENGINE||'chromium';
 assert.ok(['chromium','webkit'].includes(engine),'Unsupported browser engine');
 const playwright=await import('playwright');
 const browser=await playwright[engine].launch({headless:true});

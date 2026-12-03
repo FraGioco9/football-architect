@@ -76,7 +76,7 @@ const fields=['category','operation','from','to','id'];
 const skeleton=body.innerHTML,pageSize=Number(root.dataset.auditPageSize);
 let data=[],finance=false,authorized=false,stack=[null],nextCursor=null,total=null,request=null,ticket=0,state='checking',busy=false,active=new URLSearchParams(location.search);
 const field=k=>form.elements.namedItem(k);
-const mountDropdown=window.faAdminDropdowns?.(window,'admin-audit');
+const mountDropdown=window.fcAdminDropdowns?.(window,'admin-audit');
 // Replace static, identically styled placeholders synchronously: no native select flash.
 const dropdowns=mountDropdown?['category','operation'].map((key,index)=>{
  const select=field(key),placeholder=select.nextElementSibling;
@@ -147,12 +147,12 @@ async function load(reset=false){
   let params;try{params=query(stack.at(-1))}catch{if(current===ticket){clear();setStatus('invalid')}return}
   const res=await fetch('/api/admin/audit'+(params.size?'?'+params.toString():''),{credentials:'same-origin',cache:'no-store',signal:request.signal});
   if(current!==ticket)return;
-  if(!res.ok){clear();if(res.status===404||res.status>=500){authorized=false;finance=false;syncForm();host.dataset.adminAccess='unavailable'}if(res.status===401||res.status===403){authorized=false;finance=false;syncForm();host.dataset.adminAccess='denied';window.faAdminAccess=false;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:false}))}setStatus(res.status===401||res.status===403?'denied':res.status===409?'stale':res.status===422?'invalid':'failed');if(res.status===409)stack=[null];return}
+  if(!res.ok){clear();if(res.status===404||res.status>=500){authorized=false;finance=false;syncForm();host.dataset.adminAccess='unavailable'}if(res.status===401||res.status===403){authorized=false;finance=false;syncForm();host.dataset.adminAccess='denied';window.fcAdminAccess=false;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:false}))}setStatus(res.status===401||res.status===403?'denied':res.status===409?'stale':res.status===422?'invalid':'failed');if(res.status===409)stack=[null];return}
   const result=await res.json();if(current!==ticket)return;
   if(!Array.isArray(result.rows)||result.rows.length>pageSize||!Number.isSafeInteger(result.total)||result.total<result.rows.length||typeof result.finance!=='boolean'||(result.nextCursor!==null&&typeof result.nextCursor!=='string'))throw Error('invalid');
   for(const row of result.rows)if(!Number.isSafeInteger(row.occurredAt)||row.occurredAt<=0||typeof row.id!=='string'||row.outcome!=='completed'||!keys.includes(row.category)||(!result.finance&&row.category==='economy'))throw Error('invalid');
   data=result.rows;finance=result.finance;authorized=true;nextCursor=result.nextCursor;total=result.total;syncForm();
-  host.hidden=false;host.dataset.adminAccess='granted';window.faAdminAccess=true;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:true}));setStatus(data.length?'ready':'empty');
+  host.hidden=false;host.dataset.adminAccess='granted';window.fcAdminAccess=true;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:true}));setStatus(data.length?'ready':'empty');
  }catch(e){if(current===ticket){clear();authorized=false;finance=false;syncForm();host.dataset.adminAccess='unavailable';setStatus('failed')}}
  finally{if(current===ticket){busy=false;render();sync()}}
 }

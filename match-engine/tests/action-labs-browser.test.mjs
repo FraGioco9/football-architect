@@ -27,7 +27,7 @@ function fromPortFile(text){
 }
 test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chrome behavior',
  {timeout:120000},async()=>{
- const chrome=chromeBinary(),temp=await mkdtemp(join(tmpdir(),'fa-action-labs-'));
+ const chrome=chromeBinary(),temp=await mkdtemp(join(tmpdir(),'fc-action-labs-'));
  const server=createPreviewServer({subdomains:true});
  let proc=null,socket=null;
  try{
@@ -109,7 +109,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    if(msg.method==='Fetch.requestPaused')pausedModule=msg.params.requestId;
   };
   socket.addEventListener('message',onPaused);
-  await send('Fetch.enable',{patterns:[{urlPattern:'*/__fa_match_engine__/lab.mjs',requestStage:'Request'}]});
+  await send('Fetch.enable',{patterns:[{urlPattern:'*/__fc_match_engine__/lab.mjs',requestStage:'Request'}]});
   await send('Page.navigate',{url:'http://app.localhost:2000/dev/match-engine'});
   await wait("document.getElementById('pitch')&&document.querySelector('.me-main-panel[data-loading=true]')&&document.readyState!=='loading'");
   for(let i=0;i<120&&!pausedModule;i++)await delay(50);

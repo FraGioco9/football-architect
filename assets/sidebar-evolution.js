@@ -1,5 +1,5 @@
 /* NAV-01: initialize static navigation before first paint; no career writes. */
-(()=>{'use strict';const nav=document.querySelector('.fa-shell-nav[data-nav01-static]');if(!nav)return;
+(()=>{'use strict';const nav=document.querySelector('.fc-shell-nav[data-nav01-static]');if(!nav)return;
 // #581: World History is a primary World link (same icon, height and active style
 // as Competitions). Existing checked-in pages receive it once; generated History
 // ships it in the initial navigation so there is no page-specific blank slot.
@@ -192,7 +192,7 @@ let historyLink=nav.querySelector('[data-nav01-history]');
 // moving an existing item after DOMContentLoaded causes sidebar layout shifts.
 if(historyChildren&&!historyLink){
  const wrapper=document.createElement('div');
- wrapper.innerHTML="<a class=\"fa-shell-link\" id=\"app-nav-world-history\" href=\"/history\" data-nav01-history><svg class=\"fa-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"5\" rx=\"1\"/><path d=\"M5 8v12h14V8M10 13h4\"/></svg><span data-nav01=\"9\">History</span></a>";
+ wrapper.innerHTML="<a class=\"fc-shell-link\" id=\"app-nav-world-history\" href=\"/history\" data-nav01-history><svg class=\"fc-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"5\" rx=\"1\"/><path d=\"M5 8v12h14V8M10 13h4\"/></svg><span data-nav01=\"9\">History</span></a>";
  historyLink=wrapper.firstElementChild;
  historyChildren.insertAdjacentElement('afterend',historyLink);
 }
@@ -202,7 +202,7 @@ function syncHistoryNav(){
  link.querySelector('span').textContent=historyLabels[document.documentElement.lang]||historyLabels.en;
  const active=location.pathname.replace(/^\/app(?=\/)/,'').replace(/\/+$/,'')==='/history';
  if(active){
-  for(const other of nav.querySelectorAll('.fa-shell-link[aria-current="page"]')){
+  for(const other of nav.querySelectorAll('.fc-shell-link[aria-current="page"]')){
    if(other!==link){other.removeAttribute('aria-current');other.classList.remove('is-active');}
   }
   link.classList.add('is-active');link.setAttribute('aria-current','page');
@@ -221,14 +221,14 @@ syncHistoryNav();
   const screenTop=viewport?.offsetTop||0;
   const screenBottom=screenTop+(viewport?.height||window.innerHeight);
   for(const control of document.querySelectorAll(
-   '.fa-shell-workspace .language-control, .fa-shell-workspace .nav01-filter')){
+   '.fc-shell-workspace .language-control, .fc-shell-workspace .nav01-filter')){
    const menu=control.querySelector('.language-menu:not([hidden])');
    const trigger=control.querySelector('.language-trigger');
    if(!menu||!trigger||!menu.getClientRects().length)continue;
    menu.style.removeProperty('max-height');
    delete menu.dataset.menuPlacement;
    const bounds=trigger.getBoundingClientRect();
-   const pane=control.closest('.fa-shell-content-scroll')?.getBoundingClientRect();
+   const pane=control.closest('.fc-shell-content-scroll')?.getBoundingClientRect();
    const visibleTop=Math.max(screenTop,pane?.top??screenTop)+8;
    const visibleBottom=Math.min(screenBottom,pane?.bottom??screenBottom)-8;
    const below=Math.max(0,visibleBottom-bounds.bottom-6);
@@ -286,7 +286,7 @@ if(nav.dataset.nav01Bound==='true'){
     const current=motion;
     current.onfinish=()=>{if(motion!==current)return;submenu.hidden=!opening;submenu.classList.remove('nav01-is-animating');motion=null;};
    }
-   try{sessionStorage.setItem('fa-nav01-expanded',String(opening));}catch{}
+   try{sessionStorage.setItem('fc-nav01-expanded',String(opening));sessionStorage.removeItem('fa-nav01-expanded');}catch{}
    window.faSidebarPaint?.();
   };
   button.addEventListener('click',event=>{event.stopImmediatePropagation();toggle();},true);
@@ -302,7 +302,7 @@ const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],d
 const expandLabels={en:'Expand world navigation',de:'Weltnavigation aufklappen',es:'Expandir navegación del mundo',fr:'Développer la navigation du monde',it:'Espandi navigazione del mondo'};
 const collapseLabels={en:'Collapse world navigation',de:'Weltnavigation zuklappen',es:'Contraer navegación del mundo',fr:'Réduire la navigation du monde',it:'Comprimi navigazione del mondo'};
 const button=nav.querySelector('.nav01-expand'),submenu=nav.querySelector('#nav01-children');
-try{const saved=localStorage.getItem('football-architect:language');if(Object.hasOwn(lang,saved))document.documentElement.lang=saved;}catch{}
+try{const canonical=localStorage.getItem('football-conductor:language'),saved=Object.hasOwn(lang,canonical)?canonical:localStorage.getItem('football-architect:language');if(Object.hasOwn(lang,saved))document.documentElement.lang=saved;}catch{}
 function paint(){
  const locale=Object.hasOwn(lang,document.documentElement.lang)?document.documentElement.lang:'en';
  nav.querySelectorAll('[data-nav01]').forEach(el=>el.textContent=lang[locale][+el.dataset.nav01]);
@@ -320,8 +320,8 @@ const onCompetition=path==='/competitions'||path.startsWith('/competitions/');
 const onClubs=path==='/clubs';
 const onPlayers=path==='/players'||/^\/players\/[1-9][0-9]*$/.test(path);
 const selected=path==='/transfers'?nav.querySelector('[data-shell-word="transfers"]'):path==='/history'?nav.querySelector('[data-nav01-history]'):onPlayers?nav.querySelector('[data-nav01-players]'):path==='/matches'?nav.querySelector('[data-nav01-matches]'):onClubs?nav.querySelector('[data-nav01-clubs]'):nav.querySelector('#app-nav-'+(onCompetition?'divisions':path==='/settings'?'settings':(path==='/admin'||path.startsWith('/admin/'))?'admin':path==='/dashboard'?'dashboard':''));
-for(const link of nav.querySelectorAll('.fa-shell-link')){const active=link===selected;link.classList.toggle('is-active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
-let opened=false;try{opened=sessionStorage.getItem('fa-nav01-expanded')==='true';}catch{}
+for(const link of nav.querySelectorAll('.fc-shell-link')){const active=link===selected;link.classList.toggle('is-active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+let opened=false;try{const saved=sessionStorage.getItem('fc-nav01-expanded'),legacy=saved==='true'||saved==='false'?saved:sessionStorage.getItem('fa-nav01-expanded');opened=legacy==='true';}catch{}
 let submenuMotion=null;
 function expand(state,animate=false){
  const from=submenu.hidden?0:submenu.getBoundingClientRect().height;
@@ -341,18 +341,18 @@ function expand(state,animate=false){
   const current=submenuMotion;
   current.onfinish=()=>{if(submenuMotion!==current)return;submenu.hidden=!state;submenu.classList.remove('nav01-is-animating');submenuMotion=null;};
  }
- try{sessionStorage.setItem('fa-nav01-expanded',String(state));}catch{}
+ try{sessionStorage.setItem('fc-nav01-expanded',String(state));sessionStorage.removeItem('fa-nav01-expanded');}catch{}
  paint();
 }
 button.addEventListener('click',()=>expand(button.getAttribute('aria-expanded')!=='true',true));
 button.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();expand(button.getAttribute('aria-expanded')!=='true',true);}});
 expand(opened);
-const brand=document.querySelector('.fa-shell-sidebar .app-brand-symbol');if(brand){const source=brand.getAttribute('src');if(source)brand.setAttribute('src',source.replace(/-(?:dark|light)\.svg$/,'-'+(document.documentElement.dataset.theme==='light'?'light':'dark')+'.svg'));}
+const brand=document.querySelector('.fc-shell-sidebar .app-brand-symbol');if(brand){const source=brand.getAttribute('src');if(source)brand.setAttribute('src',source.replace(/-(?:dark|light)\.svg$/,'-'+(document.documentElement.dataset.theme==='light'?'light':'dark')+'.svg'));}
 // Fragment targets live in the central scroll pane, not in the document viewport.
 let fragmentFrame=0;
 function alignFragment(){
  let id;try{id=decodeURIComponent(location.hash.slice(1));}catch{return;}if(!id)return;
- const pane=document.querySelector('.fa-shell-content-scroll'),target=document.getElementById(id);
+ const pane=document.querySelector('.fc-shell-content-scroll'),target=document.getElementById(id);
  if(!pane||!target||!pane.contains(target))return;
  const padding=parseFloat(getComputedStyle(pane).scrollPaddingTop)||0;
  pane.scrollTo({top:pane.scrollTop+target.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientTop-padding,behavior:'instant'});

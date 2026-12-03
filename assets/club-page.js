@@ -1,10 +1,10 @@
 // Shared club controller: passive data loading, native page links, no career state.
 (()=>{
  'use strict';
- if(window.faMountClubDetail)return;
+ if(window.fcMountClubDetail)return;
  const mounted=new WeakMap();
  function mount(host,{mountFirstPaint=null,expectedCrests=null}={}){
- const model=window.faClubModel,initial=model?.route(location.pathname);
+ const model=window.fcClubModel,initial=model?.route(location.pathname);
  if(!host||!initial)return null;
  if(mounted.has(host))return mounted.get(host);
  const lifetime=new AbortController(),lifetimeSignal=lifetime.signal,cleanups=[];
@@ -26,7 +26,7 @@
    if(!host.faDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
   }finally{own(host.faDisposeClubFirstPaint);}
  }catch(error){dispose();throw error;}
- if(window.faMountClubHistoryUi)own(window.faMountClubHistoryUi(host));
+ if(window.fcMountClubHistoryUi)own(window.fcMountClubHistoryUi(host));
  let skipLink=document.querySelector?.('.skip-link');
  if(!skipLink&&mountFirstPaint){
   skipLink=document.createElement('a');skipLink.className='skip-link';skipLink.href='#main-content';skipLink.textContent=model.copies.en.skip;
@@ -48,14 +48,14 @@
  };
  const rosterPreseason=()=>{
   const state=window.faWorldState?.get?.(),world=state?.world;
-  return window.faDebugEnabled!==true&&state?.source==='authoritative'&&state.worldStatus==='ready'&&
+  return window.fcDebugEnabled!==true&&state?.source==='authoritative'&&state.worldStatus==='ready'&&
    world?.seasonNumber===0&&world.day===0&&world.phase==='unstarted';
  };
  const competitionSeason=()=>{
   const resolved=window.faRoutesRegistry.resolveSeasonQuery(location.search,currentWorldSeason());
   if(resolved.season!==null)return resolved.season;
-  if(window.faDevPreviewMode===true&&window.faDebugEnabled===true){
-   try{const raw=sessionStorage.getItem('football-architect:standings-dev-season'),n=raw===null?NaN:Number(raw);
+  if(window.fcDevPreviewMode===true&&window.fcDebugEnabled===true){
+   try{const raw=sessionStorage.getItem('football-conductor:standings-dev-season'),n=raw===null?NaN:Number(raw);
     if(Number.isInteger(n)&&n>=1&&n<=4)return n}catch{}
   }
   const current=Number(window.faWorldState?.get?.().current?.season);
@@ -253,7 +253,7 @@
     rosterMenuEvents=new AbortController();
     const trigger=control.querySelector('button'),menu=control.querySelector('[role=listbox]');
     const group=control.dataset.clubRosterControl==='group';
-    const binding=window.faBindCompetitionMenu(trigger,menu,[...menu.children],value=>{
+    const binding=window.fcBindCompetitionMenu(trigger,menu,[...menu.children],value=>{
      const query=group?model.rosterViewQuery(location.search,value):new URLSearchParams(location.search);
      if(!group){if(value==='all')query.delete('competition');else query.set('competition',value);}
      const next=location.pathname+'?'+query+location.hash;
@@ -366,8 +366,8 @@
    const next=model.route(url.pathname);if(!next||next.base!==selected.base)return false;
    selectClubTab(url,next);return true;
   };
-  host.faFollowClubOverview=followOverviewLink;
-  own(()=>{if(host.faFollowClubOverview===followOverviewLink)delete host.faFollowClubOverview;});
+  host.fcFollowClubOverview=followOverviewLink;
+  own(()=>{if(host.fcFollowClubOverview===followOverviewLink)delete host.fcFollowClubOverview;});
   // Club identity is hydrated once for this controller, and translated only
   // on an actual locale change. Navigating views must not rewrite header
   // text, crest src/attributes, or flag markup, even during API completion.
@@ -456,12 +456,14 @@
    }
    host.dataset.clubBase=selected.base;
    if(tabs){
-    const key='football-architect:club-tabs-scroll:'+selected.base;
+    const key='football-conductor:club-tabs-scroll:'+selected.base,legacyKey='football-architect:club-tabs-scroll:'+selected.base;
+    const saveScroll=value=>{try{sessionStorage.setItem(key,String(value));sessionStorage.removeItem(legacyKey)}catch{}};
+    const readScroll=()=>{try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;const raw=sessionStorage.getItem(key);if(valid(raw))return raw;const old=sessionStorage.getItem(legacyKey);if(valid(old)){saveScroll(old);return old}}catch{}return null};
     // First hydration must prefer the stored manual scroll, not the transient
     // parser-time scrollLeft=0. Later paints preserve the current DOM offset.
     let restored=false;
     if(tabs.dataset.clubInteractionsBound!=='true')try{
-     const saved=sessionStorage.getItem(key),n=Number(saved);
+     const saved=readScroll(),n=Number(saved);
      if(saved!==null&&Number.isFinite(n)&&n>=0){tabs.scrollLeft=n;restored=true}
     }catch{}
     if(!restored&&Number.isFinite(tabScrollLeft))tabs.scrollLeft=tabScrollLeft;
@@ -473,13 +475,13 @@
     syncTabEdges();
     if(tabs.dataset.clubInteractionsBound!=='true'){
      tabs.dataset.clubInteractionsBound='true';
-     tabs.addEventListener('scroll',()=>{syncTabEdges();try{sessionStorage.setItem(key,String(tabs.scrollLeft))}catch{}},{passive:true});
-     const saveTabs=()=>{try{sessionStorage.setItem(key,String(tabs.scrollLeft))}catch{}};
+     tabs.addEventListener('scroll',()=>{syncTabEdges();saveScroll(tabs.scrollLeft)},{passive:true});
+     const saveTabs=()=>{saveScroll(tabs.scrollLeft)};
      own(saveTabs);
      window.addEventListener('pagehide',saveTabs,{signal:lifetimeSignal});
      window.addEventListener('pageshow',event=>{
       if(!isActive()||!event.persisted)return;
-      try{const saved=sessionStorage.getItem(key),n=Number(saved);if(saved!==null&&Number.isFinite(n)&&n>=0)tabs.scrollLeft=n}catch{}
+      try{const saved=readScroll(),n=Number(saved);if(saved!==null&&Number.isFinite(n)&&n>=0)tabs.scrollLeft=n}catch{}
       syncTabEdges();
      },{signal:lifetimeSignal});
      // Overflow and fades must follow a desktop/mobile breakpoint change even
@@ -547,11 +549,11 @@
    }
   };
   // Isolated protected DEV summaries never override an authoritative snapshot.
-  window.addEventListener('fa:club-competition-summary',event=>{
-   if(!isActive()||window.faDebugEnabled!==true||!window.faDevPreviewMode&&window.faWorldState?.get?.().source==='authoritative')return;
+  window.addEventListener('fc:club-competition-summary',event=>{
+   if(!isActive()||window.fcDebugEnabled!==true||!window.fcDevPreviewMode&&window.faWorldState?.get?.().source==='authoritative')return;
    const incoming=event.detail;
    if(incoming?.schemaVersion===1){
-    const selectors=window.faProviderSelectors;
+    const selectors=window.fcProviderSelectors;
     if(!selectors)return;
     const chosen=incoming.scope==='history'
      ?selectors.selectHistoryData(incoming,incoming.competitionId,incoming.selectedSeason)
@@ -573,9 +575,9 @@
    const trigger=event.target.closest?.('[data-club-record-detail]');
    if(trigger){
     const scope=host.querySelector('[data-record-scope][aria-pressed="true"]').dataset.recordScope;
-    const record=window.faClubRecords.select(historySnapshot.seasons,scope).players.find(p=>p.key===trigger.dataset.clubRecordDetail);
+    const record=window.fcClubRecords.select(historySnapshot.seasons,scope).players.find(p=>p.key===trigger.dataset.clubRecordDetail);
     if(record){
-     window.faHistoryPlayerUI.openPlayers({value:record.value,holders:window.faClubRecords.playerHolders(record.sources,clubKey)},trigger,{
+     window.faHistoryPlayerUI.openPlayers({value:record.value,holders:window.fcClubRecords.playerHolders(record.sources,clubKey)},trigger,{
        showClub:false,seasonHref:(id,season)=>'/players/'+id+'?view=stats#player-stats-season-'+season
       });
     }
@@ -739,8 +741,9 @@
   window.addEventListener('pagehide',()=>clearRosterReads(),{signal:lifetimeSignal});
   // Contracts writes do not advance sporting-world revisions. A cross-tab
   // storage nonce invalidates only a previously loaded roster, not world data.
-  const rosterSignalKey='fa:roster-contracts:v1';
-  const rosterSignal=()=>{try{return localStorage.getItem(rosterSignalKey)}catch{return null}};
+  const rosterSignalKey='fc:roster-contracts:v1',legacyRosterSignalKey='fa:roster-contracts:v1';
+  // Accept the retired nonce while old tabs or producers may still use it.
+  const rosterSignal=()=>[rosterSignalKey,legacyRosterSignalKey].map(key=>{try{return localStorage.getItem(key)}catch{return null}});
   let lastRosterSignal=rosterSignal();
   const invalidateRoster=(statsOnly=false)=>{
    clearRosterReads(statsOnly);
@@ -751,12 +754,14 @@
   const checkRosterSignal=()=>{
    if(!isActive())return;
    const current=rosterSignal();
-   if(current===null||current===lastRosterSignal)return;
-   lastRosterSignal=current;invalidateRoster();
+   const changed=current.some(nonce=>nonce!==null&&!lastRosterSignal.includes(nonce));
+   lastRosterSignal=current;
+   if(changed)invalidateRoster();
   };
   window.addEventListener('storage',event=>{
-   if(event.key===rosterSignalKey)checkRosterSignal();
+   if(event.key===rosterSignalKey||event.key===legacyRosterSignalKey)checkRosterSignal();
   },{signal:lifetimeSignal});
+  window.addEventListener('fc:roster-contracts-changed',checkRosterSignal,{signal:lifetimeSignal});
   window.addEventListener('fa:roster-contracts-changed',checkRosterSignal,{signal:lifetimeSignal});
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden)checkRosterSignal();
@@ -827,7 +832,7 @@
      // or in-flight result for when the user returns instead of refetching.
      if(selected.view!=='overview')return;
      if(!isActive())return;
-     const current=state.get(),dev=current.source==='dev'&&window.faDebugEnabled===true;
+     const current=state.get(),dev=current.source==='dev'&&window.fcDebugEnabled===true;
      if(dev){
       lastWorldKey=null;publicAbort?.abort();++publicEpoch;
       if(competitionSnapshot?.source!=='dev')applyCompetitionSnapshot({source:'loading'});
@@ -890,15 +895,15 @@
     // the public HTTP reader. Validate its provenance and current source/day.
     const devHistory=value=>{
      const current=state.get(),key=selected.countryId+'-'+selected.clubId;
-     return window.faDevPreviewMode===true&&window.faDebugEnabled===true&&
+     return window.fcDevPreviewMode===true&&window.fcDebugEnabled===true&&
       current.source==='dev'&&value?.schemaVersion===1&&value.source==='dev'&&
       value.clubKey===key&&value.currentSeason===current.current?.season&&
       value.worldDay===current.current?.day&&value.provenance?.kind==='fictional'&&
       value.provenance.sourceRef==='dev-fictional-preview'&&value.provenance.approved===false&&
       ['empty','complete'].includes(value.coverage)&&Array.isArray(value.seasons);
     };
-    window.addEventListener('fa:club-history-preview',event=>{
-     if(!isActive()||state.get().source!=='dev'||window.faDevPreviewMode!==true||window.faDebugEnabled!==true)return;
+    window.addEventListener('fc:club-history-preview',event=>{
+     if(!isActive()||state.get().source!=='dev'||window.fcDevPreviewMode!==true||window.fcDebugEnabled!==true)return;
      if(devHistory(event.detail))publish(event.detail);
      else if(event.detail===null)publish({source:'unavailable'});
     },{signal:lifetimeSignal});
@@ -911,16 +916,16 @@
       abort?.abort();abort=null;epoch++;lastKey=null;
       // Season 0 has no sporting fixtures by construction, even before the
       // protected DEV preview reader completes. Never expose stale season data.
-      if(window.faDevPreviewMode===true&&window.faDebugEnabled===true&&current.current?.season===0){
+      if(window.fcDevPreviewMode===true&&window.fcDebugEnabled===true&&current.current?.season===0){
        const empty={schemaVersion:1,source:'dev',clubKey:selected.countryId+'-'+selected.clubId,
         currentSeason:0,worldDay:0,matchdays:0,coverage:'empty',seasons:[],
         provenance:{kind:'fictional',sourceRef:'dev-fictional-preview',approved:false}};
        if(historySnapshot.source!=='dev'||historySnapshot.currentSeason!==0||historySnapshot.coverage!=='empty')publish(empty);
        return;
       }
-      const cached=window.faDevClubHistorySnapshot;
+      const cached=window.fcDevClubHistorySnapshot;
       if(devHistory(cached)){if(historySnapshot!==cached)publish(cached);}
-      else if(window.faDevClubHistoryPublished===true&&cached===null)
+      else if(window.fcDevClubHistoryPublished===true&&cached===null)
        publish({source:'unavailable'});
       else if(historySnapshot.source!=='loading')publish({source:'loading'});
       return;
@@ -996,7 +1001,7 @@
    }
   },{signal:lifetimeSignal});
   host.dataset.clubDetailHistoryReady='true';
-  if(!window.faClubCrestRendererReady)await import('/assets/club-crests.js');
+  if(!window.fcClubCrestRendererReady)await import('/assets/club-crests.js');
  }catch(error){
   if(!isActive())return;
   // A failure in a later optional reader/controller must not erase an already
@@ -1010,7 +1015,7 @@
  }
  }
  }
- window.faMountClubDetail=mount;
+ window.fcMountClubDetail=mount;
  const host=document.getElementById('club-page');if(host){
   mount(host);
   void import('/assets/persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});

@@ -18,7 +18,7 @@ import {verifyRealContractRoster} from './perf-api-01-real-contract-roster.mjs';
 import {preflightAnonymousLocalApi,collectAnonymousBrowser} from '../tools/perf-api-01-requests.mjs';
 
 const require=createRequire(new URL('../backend/package.json',import.meta.url));
-const playwright=await import(process.env.FA_ADMIN_PLAYWRIGHT||require.resolve('playwright'));
+const playwright=await import(process.env.FC_ADMIN_PLAYWRIGHT||require.resolve('playwright'));
 const state=await mkdtemp(join(tmpdir(),'fa-admin-browser-'));
 const origin='http://app.localhost:2000';
 const password='browser-player-synthetic-password-2026',legacyPassword='browser-legacy-different-password-2026';
@@ -27,7 +27,7 @@ const portProbe=createServer();portProbe.listen(0,'127.0.0.1');await once(portPr
 const port=(portProbe.address() as {port:number}).port;
 await new Promise<void>(r=>portProbe.close(()=>r()));
 let worker:ReturnType<typeof spawn>|undefined,browser:any,preview:ReturnType<typeof createPreviewServer>|undefined;
-const priorTarget=process.env.FA_ADMIN_API_TARGET;
+const priorTarget=process.env.FC_ADMIN_API_TARGET;
 // Use the standard pull_request event file rather than changing the repository
 // workflow just to pass one opt-in flag. The event is tied to this exact checkout.
 async function auditRequested(){
@@ -103,9 +103,9 @@ try{
   await delay(150);
  }
  assert.ok(ready,'Disposable Worker readiness');
- process.env.FA_ADMIN_API_TARGET='http://127.0.0.1:'+port;
+ process.env.FC_ADMIN_API_TARGET='http://127.0.0.1:'+port;
  preview=createPreviewServer({subdomains:true,devPreview:false});preview.listen(2000,'127.0.0.1');await once(preview,'listening');
- browser=await playwright.chromium.launch({headless:true,...(process.env.FA_ADMIN_CHROME?{executablePath:process.env.FA_ADMIN_CHROME,args:['--no-sandbox']}: {})});
+ browser=await playwright.chromium.launch({headless:true,...(process.env.FC_ADMIN_CHROME?{executablePath:process.env.FC_ADMIN_CHROME,args:['--no-sandbox']}: {})});
  const result=await verifyAdminWorldLifecycle(browser,{origin,publicOrigin:'http://127.0.0.1:2000',password,email,legacyPassword});
  assert.deepEqual(result,{unifiedPlayerLogin:true,retiredAdminLoginDenied:true,distinctCredentials:true,twoSeasonLifecycle:true,anonymousIsolation:true,historicalNavigation:true,staleResetProjection:true,freshInitialization:true});
  assert.ok(!workerLogs.includes(password)&&!workerLogs.includes(legacyPassword),'No credential in Worker logs');
@@ -141,6 +141,6 @@ try{
  if(browser)await browser.close();
  if(preview?.listening){preview.closeAllConnections();await new Promise<void>(r=>preview!.close(()=>r()))}
  if(worker&&worker.exitCode===null){const closed=once(worker,'close');worker.kill('SIGTERM');await closed}
- if(priorTarget===undefined)delete process.env.FA_ADMIN_API_TARGET;else process.env.FA_ADMIN_API_TARGET=priorTarget;
+ if(priorTarget===undefined)delete process.env.FC_ADMIN_API_TARGET;else process.env.FC_ADMIN_API_TARGET=priorTarget;
  await rm(state,{recursive:true,force:true});
 }

@@ -41,7 +41,7 @@ test('W56-08 both routes import the shared DEV clock',()=>{
  assert.match(client,/createDevWorldClock/);assert.match(client,/devWorldClock\.setDay\(n\)/);
 });
 test('W56-09 single event publication per actual change',()=>{
- const {clock,events}=make();clock.setDay(36);assert.deepEqual(events.map(e=>e.name),['fa:world-clock-snapshot','fa:dev-progress-change','fa:dev-world-day-change']);
+ const {clock,events}=make();clock.setDay(36);assert.deepEqual(events.map(e=>e.name),['fc:world-clock-snapshot','fc:dev-progress-change','fc:dev-world-day-change']);
  clock.setDay(36);assert.equal(events.length,3);assert.equal(events[1].detail.matchdays,21);
 });
 test('W56-10 failure rolls back and emits no change',()=>{
@@ -62,9 +62,9 @@ test('W56-13 reset persists canonical Season 0 and clears national progress',()=
 });
 test('W56-14 DEV module appears only in protected asset map',()=>{
  const source=readFileSync(new URL('../tools/dev-preview-artifact.mjs',import.meta.url),'utf8');
- assert.match(source,/__fa_dev__\/dev-world-clock\.mjs/);
+ assert.match(source,/__fc_dev__\/dev-world-clock\.mjs/);
  const local=readFileSync(new URL('../tools/dev-standings-preview.mjs',import.meta.url),'utf8');
- assert.match(local,/__fa_dev__\/dev-world-clock\.mjs/);
+ assert.match(local,/__fc_dev__\/dev-world-clock\.mjs/);
 });
 test('W56-15 Calendar sidebar season regression retained',()=>{
  const source=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');
@@ -83,7 +83,7 @@ test('W56-17 season 0 has no clock snapshot or national progress and rejects Day
  assert.equal(clock.snapshot(),null);
  assert.equal(clock.nationalProgress(),0);
  assert.equal(clock.setDay(20),false);
- assert.equal(events.find(e=>e.name==='fa:world-clock-snapshot').detail,null);
+ assert.equal(events.find(e=>e.name==='fc:world-clock-snapshot').detail,null);
  clock.publish();assert.equal(events.at(-1).detail.matchdays,0);
  const reloaded=createDevWorldClock(s);assert.equal(reloaded.read().season,0);
  assert.equal(reloaded.setSeason(1),true);assert.equal(reloaded.setDay(13),true);
@@ -125,6 +125,6 @@ test('W56-21 first-paint Debug bootstrap distinguishes an explicit 0 from absent
  for(const raw of [null,'','bad','0','1','3']){
   const document={documentElement:{dataset:{}}};
   runInNewContext(source,{document,sessionStorage:{getItem:()=>raw}});
-  assert.equal(document.documentElement.dataset.faDevCurrentSeason,raw==='0'?'0':raw==='3'?'3':'1');
+  assert.equal(document.documentElement.dataset.fcDevCurrentSeason,raw==='0'?'0':raw==='3'?'3':'1');
  }
 });

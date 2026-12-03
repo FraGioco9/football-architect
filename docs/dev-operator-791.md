@@ -37,7 +37,7 @@ The failed head `0970d93` reported TS7060 in the measurement helper. Fix generic
 
 ## Exact-head e90eef1 — full fixture PASS, two boundary regressions
 
-Source: [run 45708179515, job 139535665488](https://github.com/FraGioco9/football-architect/actions/runs/45708179515/job/139535665488). Full isolated opening + two-season fixture PASS (31 tests passed, two boundary tests failed). 150 retained, 6250 generated, 6400 contracts, 333 retired, 6067 remaining, zero expiry-only, 19–25 players per active club, no GK shortages, 386 promotion adjustments, 6400 values refreshed (6384 changed). Four paydays: 147219 / 149857 / 141678 / 143872 ARC due and paid, zero arrears, 320 clubs each. Actual Browser QA, Site, Admin contracts and both Account UI lanes passed; the final Admin lifecycle browser step was skipped after the operator suite failure.
+Source: [run 45708179515, job 139535665488](https://github.com/FraGioco9/football-conductor/actions/runs/45708179515/job/139535665488). Full isolated opening + two-season fixture PASS (31 tests passed, two boundary tests failed). 150 retained, 6250 generated, 6400 contracts, 333 retired, 6067 remaining, zero expiry-only, 19–25 players per active club, no GK shortages, 386 promotion adjustments, 6400 values refreshed (6384 changed). Four paydays: 147219 / 149857 / 141678 / 143872 ARC due and paid, zero arrears, 320 clubs each. Actual Browser QA, Site, Admin contracts and both Account UI lanes passed; the final Admin lifecycle browser step was skipped after the operator suite failure.
 
 | Sample | D1 calls | statements | largest batch | total local time | slowest local call |
 | --- | ---: | ---: | ---: | ---: | ---: |

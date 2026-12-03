@@ -80,7 +80,7 @@ or production routing change is authorised by this implementation.
 ## Local app.first paint
 
 The local `app.localhost:2000` server reuses the same pure style renderer
-as Cloudflare Preview. When `FA_ADMIN_API_TARGET` is configured, it performs
+as Cloudflare Preview. When `FC_ADMIN_API_TARGET` is configured, it performs
 one **bounded server-only anonymous GET** against the already approved
 local or shared Preview Worker match API, validates the canonical match
 identity and inserts the official palette before returning HTML. Shared DEV

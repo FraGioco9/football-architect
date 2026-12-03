@@ -43,7 +43,7 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
  });
  try{
   await context.addInitScript(()=>{
-   sessionStorage.setItem('football-architect:debug-enabled','off');
+   sessionStorage.setItem('football-conductor:debug-enabled','off');
    window.__faBfcachePageshow=[];
    window.addEventListener('pageshow',event=>window.__faBfcachePageshow.push(event.persisted));
   });

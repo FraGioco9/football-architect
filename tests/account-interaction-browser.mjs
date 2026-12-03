@@ -4,10 +4,10 @@ import {createBrowserTiming} from '../tools/ci-browser-timing.mjs';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
 import {runIndependentAccountMatrix} from '../tools/ci-opt-06-account-matrix.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
-const engine=process.env.FA_AUTH_BROWSER||'chromium';
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
+const engine=process.env.FC_AUTH_BROWSER||'chromium';
 const timing=createBrowserTiming('account-interaction',engine);
-const browser=await playwright[engine].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&engine==='chromium'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const browser=await playwright[engine].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&engine==='chromium'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 timing.mark('browser-ready');
 const server=createPreviewServer({subdomains:true,devPreview:false});let checks=0;
 const surfaces='input:not([type=hidden]),textarea,.language-trigger';
@@ -17,7 +17,7 @@ try{
   const contextStart=timing.now();
   const context=await browser.newContext({viewport:{width:mobile?390:1440,height:1000},isMobile:mobile,hasTouch:mobile});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme);},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage();timing.sample('context-page-ready',timing.now()-contextStart);const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/api/player/**',r=>{
     const path=new URL(r.request().url()).pathname;
@@ -33,8 +33,8 @@ try{
     if(route==='account')await page.locator('#protected[aria-busy=false]').waitFor();
     timing.sample('route-ready',timing.now()-routeStart);
     assert.equal(new URL(page.url()).pathname.endsWith('/'),false,'Account URL is canonical');
-    assert.equal(await page.locator('.fa-shell-topbar').count(),1);
-    const account=page.locator('.fa-shell-topbar #app-nav-profile');
+    assert.equal(await page.locator('.fc-shell-topbar').count(),1);
+    const account=page.locator('.fc-shell-topbar #app-nav-profile');
     assert.equal(await account.count(),1);
     assert.equal(await account.getAttribute('aria-current'),route==='account'?'page':null);
     assert.equal(await account.getAttribute('data-shell-identity'),route==='account'?'account':'signin');
@@ -60,7 +60,7 @@ try{
      if(!mobile){
       await field.hover();assert.equal(await field.getAttribute('data-field-pointer-hover'),'');
       // Assert the settled hover tokens, not just the hit-test marker.
-      await page.waitForFunction(el=>{const sample=document.createElement('span');sample.style.color='var(--fa-field-hover-border)';el.after(sample);const expected=getComputedStyle(sample).color;sample.remove();return getComputedStyle(el).borderTopColor===expected},await field.elementHandle());
+      await page.waitForFunction(el=>{const sample=document.createElement('span');sample.style.color='var(--fc-field-hover-border)';el.after(sample);const expected=getComputedStyle(sample).color;sample.remove();return getComputedStyle(el).borderTopColor===expected},await field.elementHandle());
      }
      await field.fill('Synthetic_text_2026');
      if(await field.getAttribute('type')!=='email'){

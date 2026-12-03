@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
 import {runIndependentAccountMatrix} from '../tools/ci-opt-06-account-matrix.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright'),engine=process.env.FA_AUTH_BROWSER||'chromium';
-const browser=await playwright[engine].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&engine==='chromium'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright'),engine=process.env.FC_AUTH_BROWSER||'chromium';
+const browser=await playwright[engine].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&engine==='chromium'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const server=createPreviewServer({subdomains:true,devPreview:false});let checks=0;
 try{
  server.listen(2000,'127.0.0.1');await once(server,'listening');
  await runIndependentAccountMatrix(['en','de','es','fr','it'],['dark','light'],[[1366,768],[390,844],[320,568]],async({language,theme,variant:[width,height]})=>{
   const context=await browser.newContext({viewport:{width,height}});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme)},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme)},{language,theme});
    const page=await context.newPage();await page.route('**/api/player/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
    for(const route of ['register','login']){
     await page.goto('http://app.localhost:2000/account/'+route);await page.waitForFunction(()=>document.documentElement.dataset.accountReady==='true');
-    const pane=page.locator('.fa-shell-content-scroll');
+    const pane=page.locator('.fc-shell-content-scroll');
     assert.equal(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,`${route} fits the app pane at ${width}px`);
     for(const id of route==='register'?['nationality']:[]){
      const trigger=page.locator('#'+id+'-trigger');await trigger.scrollIntoViewIfNeeded();
@@ -37,8 +37,8 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844}});
   try{
    await context.addInitScript(({language})=>{
-    localStorage.setItem('football-architect:language',language);
-    sessionStorage.setItem('football-architect:login-return','/calendar?season=2&calendarView=week');
+    localStorage.setItem('football-conductor:language',language);
+    sessionStorage.setItem('football-conductor:login-return','/calendar?season=2&calendarView=week');
    },{language});
    const page=await context.newPage();
    await page.route('**/api/player/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
@@ -69,7 +69,7 @@ try{
    // All authentication text and native controls must match the app font across routes and hydration.
    const typography=()=>page.evaluate(()=>{
     const root=getComputedStyle(document.documentElement).fontFamily;
-    const selectors=['.fa-shell-sidebar','.fa-shell-topbar','.app-page-title','.app-authentication-card','.app-authentication-card label','.app-authentication-card input','.app-authentication-card button','.app-authentication-card select','.app-authentication-card a'];
+    const selectors=['.fc-shell-sidebar','.fc-shell-topbar','.app-page-title','.app-authentication-card','.app-authentication-card label','.app-authentication-card input','.app-authentication-card button','.app-authentication-card select','.app-authentication-card a'];
     return {root,styles:selectors.flatMap(selector=>{
      const element=document.querySelector(selector);if(!element)return [];
      const style=getComputedStyle(element);
@@ -78,11 +78,11 @@ try{
    });
    const before=await typography();
    for(const style of before.styles)assert.equal(style.family,before.root,route+' '+language+' '+style.selector+' font');
-   await page.evaluate(()=>window.faAccountUI.choose(document.documentElement.lang==='it'?'en':'it'));
+   await page.evaluate(()=>window.fcAccountUI.choose(document.documentElement.lang==='it'?'en':'it'));
    assert.deepEqual(await typography(),before,route+' keeps identical typography after locale activation');
    assert.equal(await page.locator('html').getAttribute('lang'),language==='it'?'en':'it');
    assert.equal(new URL(page.url()).searchParams.has('next'),false);
-   assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-architect:login-return')),'/calendar?season=2&calendarView=week');
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('football-conductor:login-return')),'/calendar?season=2&calendarView=week');
    checks++;
   }finally{await context.close();}
  }

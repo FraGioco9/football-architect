@@ -25,7 +25,11 @@
 
 ## Operational and environment records
 
-[Local Player setup](../backend/docs-player-local-dev.md); [opt-in shared Dev/Preview](../backend/docs-shared-nonproduction.md); [Hosted Preview preparation](../backend/docs-hosted-preview.md); [Gmail preparation](../backend/docs-gmail-preview.md); [Cloudflare environment blueprint](../backend/docs-cloudflare-auth-environments.md); [manual Vercel Preview](manual-preview.md); [owner-only Admin operations](admin-world-01-operations.md). Distinguish local loopback from shared nonproduction, and shared nonproduction from Production. Examples and planned names are not live resource evidence.
+[Local Player setup](../backend/docs-player-local-dev.md); [opt-in shared Dev/Preview](../backend/docs-shared-nonproduction.md); [Current Cloudflare Preview runbook](manual-cloudflare-dev-preview.md); [historical hosted Preview preparation](../backend/docs-hosted-preview.md); [historical Gmail preparation](../backend/docs-gmail-preview.md); [historical Cloudflare environment blueprint](../backend/docs-cloudflare-auth-environments.md); [retired Vercel Preview record](manual-preview.md); [owner-only Admin operations](admin-world-01-operations.md). Distinguish local loopback from shared nonproduction, and shared nonproduction from Production. Examples and planned names are not live resource evidence.
+
+## Brand cleanup
+
+[BRAND-CLEANUP-01 inventory and cutover proposal](brand-cleanup-895.md) tracks residual non-currency namespaces and separates active names from historical evidence. Currency work is tracked independently in #891.
 
 ## Historical and specialist references
 

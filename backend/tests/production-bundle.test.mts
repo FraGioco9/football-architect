@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 test('actual Worker local compilation excludes synthetic approval fixtures and operator tooling', {timeout:30000},async()=>{
- const out=await mkdtemp(join(tmpdir(),'fa-worker-build-'));
+ const out=await mkdtemp(join(tmpdir(),'fc-worker-build-'));
  try{
   // --dry-run compiles/checks only; this never uploads, provisions or touches remote D1.
   const result=spawnSync(process.execPath,[fileURLToPath(new URL('../bin/wrangler.js',import.meta.resolve('wrangler'))),'deploy','--dry-run','--no-autoconfig','--outdir',out,'--metafile',join(out,'meta.json')],{cwd:fileURLToPath(new URL('../',import.meta.url)),env:{...process.env,WRANGLER_SEND_METRICS:'false',CI:'true'},encoding:'utf8',timeout:25000});

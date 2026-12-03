@@ -6,8 +6,8 @@
 .md-controls .language-trigger{width:100%;min-width:0;max-width:100%}
 .md-controls>.language-trigger{width:auto}
 .md-day-navigation{display:flex;align-items:end;gap:inherit;max-width:100%}
-.md-controls .language-trigger{box-sizing:border-box;height:var(--fa-control-height-regular);min-height:var(--fa-control-height-regular)}
-.md-day-navigation .md-day-arrow{display:inline-grid;grid-template:1fr / 1fr;place-items:center;place-content:center;gap:0;flex:none;width:var(--fa-control-height-regular);padding:0}
+.md-controls .language-trigger{box-sizing:border-box;height:var(--fc-control-height-regular);min-height:var(--fc-control-height-regular)}
+.md-day-navigation .md-day-arrow{display:inline-grid;grid-template:1fr / 1fr;place-items:center;place-content:center;gap:0;flex:none;width:var(--fc-control-height-regular);padding:0}
 .md-field>[data-word]{cursor:default;user-select:none;-webkit-user-select:none}
 .md-controls .language-menu{width:max-content;min-width:100%;inset-inline-start:0;inset-inline-end:auto;max-width:min(19rem,90vw);max-height:16rem;overflow-y:auto}
 .md-controls .md-field:has([aria-expanded="true"]){position:relative;z-index:50}
@@ -28,8 +28,8 @@
 #md-list .md-logo img{width:100%;height:100%;object-fit:contain}
 #md-list .app-competition-logo-placeholder{font-size:.5rem}
 .md-row{--md-team-lines:1;--md-detail-lines:1;--md-team-line-height:1.25em;--md-detail-line-height:1.25rem;display:grid;grid-template-rows:max(1.5rem,calc(var(--md-team-lines) * var(--md-team-line-height))) calc(var(--md-detail-lines) * var(--md-detail-line-height));grid-template-columns:minmax(0,1fr) minmax(4rem,auto) minmax(0,1fr);align-items:center;gap:.2rem .6rem;min-height:3.4rem;padding:.35rem;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);cursor:pointer}
-@media(hover:hover) and (pointer:fine){.matches-directory:not([data-scrolling]) .md-row:not(.md-skeleton):hover{background:color-mix(in srgb,var(--fa-shell-accent) 11%,var(--surface))}}
-.md-row:has(.md-score:focus-visible){background:color-mix(in srgb,var(--fa-shell-accent) 11%,var(--surface));outline:2px solid var(--focus);outline-offset:-2px}
+@media(hover:hover) and (pointer:fine){.matches-directory:not([data-scrolling]) .md-row:not(.md-skeleton):hover{background:color-mix(in srgb,var(--fc-shell-accent) 11%,var(--surface))}}
+.md-row:has(.md-score:focus-visible){background:color-mix(in srgb,var(--fc-shell-accent) 11%,var(--surface));outline:2px solid var(--focus);outline-offset:-2px}
 .md-score{text-align:center;font-weight:700;font-variant-numeric:tabular-nums}.md-row:not(.md-skeleton) small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--md-detail-lines);overflow:hidden}
 .md-row small{line-height:var(--md-detail-line-height);text-align:center;grid-column:1/-1;opacity:.8}
 #md-list i{border-radius:.25rem;display:inline-block;width:min(7rem,75%);height:.75rem;background:color-mix(in srgb,currentColor 15%,transparent)}
@@ -48,7 +48,7 @@
 .matches-directory{container-type:inline-size}
 .md-filters{display:grid;grid-template-columns:9rem 15rem minmax(0,25rem);margin-block-end:.35rem}
 #md-status:empty{min-height:0;margin:0}
-.md-filters :is(.language-trigger,input){box-sizing:border-box;width:100%;height:var(--fa-control-height-regular);min-height:var(--fa-control-height-regular)}
+.md-filters :is(.language-trigger,input){box-sizing:border-box;width:100%;height:var(--fc-control-height-regular);min-height:var(--fc-control-height-regular)}
 .md-filters .language-trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #md-current:disabled{cursor:default;pointer-events:none}
 @container(max-width:44rem){
@@ -56,7 +56,7 @@
  .md-controls:not(.md-filters)>.md-field{width:100%;min-width:0}
  .md-controls:not(.md-filters) .language-control{width:100%;min-width:0}
  .md-controls:not(.md-filters) .language-trigger{width:100%}
- .md-day-navigation{display:grid;grid-template-columns:var(--fa-control-height-regular) minmax(0,1fr) var(--fa-control-height-regular);gap:.35rem;min-width:0;width:100%}
+ .md-day-navigation{display:grid;grid-template-columns:var(--fc-control-height-regular) minmax(0,1fr) var(--fc-control-height-regular);gap:.35rem;min-width:0;width:100%}
  .md-day-navigation>.md-field{min-width:0}
  .md-controls:not(.md-filters)>#md-current{grid-column:1/-1;justify-self:center;width:max-content;max-width:100%;padding-inline:1rem;display:inline-grid;place-items:center;text-align:center}
  .md-row{--md-team-line-height:1.18em;--md-detail-line-height:1.05rem;--md-detail-lines:1;font-size:.84rem;grid-template-columns:minmax(0,1fr) minmax(2.75rem,max-content) minmax(0,1fr);column-gap:.15rem;row-gap:.12rem;min-height:0;padding:.22rem 0}

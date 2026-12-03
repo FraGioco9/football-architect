@@ -1,6 +1,6 @@
 /* Public statistics presentation. Providers supply data; this module never simulates matches. */
 ((root,factory)=>{
- const api=factory();root.faCompetitionStats=api;
+ const api=factory();root.fcCompetitionStats=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,()=>{
  'use strict';
@@ -79,23 +79,23 @@
  const compareIdentity=(a,b,player)=>
   (player?(a.name??'').localeCompare(b.name??'','en',{sensitivity:'base'}):a.clubName.localeCompare(b.clubName,'en'))||
   a.clubKey.localeCompare(b.clubKey,'en')||(player?a.playerId-b.playerId:0);
- const emptyHtml='<p data-app-i18n="statsDevNoData" class="fa-dev-stats-empty">No statistics yet.</p>';
+ const emptyHtml='<p data-app-i18n="statsDevNoData" class="fc-dev-stats-empty">No statistics yet.</p>';
  function renderEmpty(){
-  return '<div id="fa-dev-stats"><div class="fa-dev-stats-nav" role="group" aria-label="Stats" data-app-aria="competitionTabStats">'+views.map(([id,key,label],i)=>'<button type="button" class="language-trigger" data-stats-view="'+id+'" data-app-i18n="'+key+'" aria-pressed="'+(i===0)+'" tabindex="'+(i===0?'0':'-1')+'">'+label+'</button>').join('')+'</div><div class="fa-dev-stats-content"><div class="app-competition-stat-grid fa-dev-stats-grid">'+overview.map(([,key,label])=>'<div class="app-competition-stat-card app-competition-stat-card--compact fa-dev-stats-card"><span class="app-competition-stat-label" data-app-i18n="'+key+'">'+label+'</span>'+emptyHtml+'</div>').join('')+'</div></div></div>';
+  return '<div id="fc-dev-stats"><div class="fc-dev-stats-nav" role="group" aria-label="Stats" data-app-aria="competitionTabStats">'+views.map(([id,key,label],i)=>'<button type="button" class="language-trigger" data-stats-view="'+id+'" data-app-i18n="'+key+'" aria-pressed="'+(i===0)+'" tabindex="'+(i===0?'0':'-1')+'">'+label+'</button>').join('')+'</div><div class="fc-dev-stats-content"><div class="app-competition-stat-grid fc-dev-stats-grid">'+overview.map(([,key,label])=>'<div class="app-competition-stat-card app-competition-stat-card--compact fc-dev-stats-card"><span class="app-competition-stat-label" data-app-i18n="'+key+'">'+label+'</span>'+emptyHtml+'</div>').join('')+'</div></div></div>';
  }
  function renderSkeleton(selected='overview'){
   const bar='<span class="app-skeleton-bar"></span>';
-  const nav='<div class="fa-dev-stats-nav" role="group" aria-label="Stats" data-app-aria="competitionTabStats">'+views.map(([id,key,label])=>'<button type="button" class="language-trigger" data-stats-view="'+id+'" aria-pressed="'+(id===selected)+'" tabindex="'+(id===selected?'0':'-1')+'" data-app-i18n="'+key+'">'+label+'</button>').join('')+'</div>';
-  if(selected==='overview')return nav+'<div class="app-competition-stat-grid fa-dev-stats-grid" aria-hidden="true">'+overview.map(([,key,label])=>'<div class="app-competition-stat-card app-competition-stat-card--compact fa-dev-stats-card"><span class="app-competition-stat-label" data-app-i18n="'+key+'">'+label+'</span><strong class="app-competition-stat-value">'+bar+'</strong></div>').join('')+'</div>';
+  const nav='<div class="fc-dev-stats-nav" role="group" aria-label="Stats" data-app-aria="competitionTabStats">'+views.map(([id,key,label])=>'<button type="button" class="language-trigger" data-stats-view="'+id+'" aria-pressed="'+(id===selected)+'" tabindex="'+(id===selected?'0':'-1')+'" data-app-i18n="'+key+'">'+label+'</button>').join('')+'</div>';
+  if(selected==='overview')return nav+'<div class="app-competition-stat-grid fc-dev-stats-grid" aria-hidden="true">'+overview.map(([,key,label])=>'<div class="app-competition-stat-card app-competition-stat-card--compact fc-dev-stats-card"><span class="app-competition-stat-label" data-app-i18n="'+key+'">'+label+'</span><strong class="app-competition-stat-value">'+bar+'</strong></div>').join('')+'</div>';
   const player=selected==='players';
-  const label='<span class="fa-dev-stats-team-name">'+bar+'</span>';
-  const identityLabel=player?'<span class="fa-dev-stats-player-label">'+label+'<span class="fa-dev-stats-club-link">'+bar+'</span></span>':label;
-  const row='<li><span class="fa-dev-stats-rank">'+bar+'</span><span class="app-world-club-identity"><span class="app-view-skeleton-crest-slot"></span>'+identityLabel+'</span><strong>'+bar+'</strong></li>';
-  return nav+'<section class="fa-dev-stats-section" aria-hidden="true"><div class="fa-dev-stats-leader-grid">'+(player?players:teams).map(([,key,label])=>'<section class="app-competition-stat-card '+(player?'app-competition-stat-card--compact':'app-competition-stat-card--fluid')+' fa-dev-stats-leader-card'+(player?'':' fa-dev-stats-team-card')+'"><h4 class="app-competition-stat-label fa-dev-stats-leader-title" data-app-i18n="'+key+'">'+label+'</h4><ol class="fa-dev-stats-top">'+row.repeat(5)+'</ol><span class="fa-dev-stats-expand app-view-skeleton-stats-expand" aria-hidden="true"><span class="app-view-skeleton-stats-expand-label" data-app-i18n="statsDevShowAll">Show all</span>'+bar+'</span></section>').join('')+'</div></section>';
+  const label='<span class="fc-dev-stats-team-name">'+bar+'</span>';
+  const identityLabel=player?'<span class="fc-dev-stats-player-label">'+label+'<span class="fc-dev-stats-club-link">'+bar+'</span></span>':label;
+  const row='<li><span class="fc-dev-stats-rank">'+bar+'</span><span class="app-world-club-identity"><span class="app-view-skeleton-crest-slot"></span>'+identityLabel+'</span><strong>'+bar+'</strong></li>';
+  return nav+'<section class="fc-dev-stats-section" aria-hidden="true"><div class="fc-dev-stats-leader-grid">'+(player?players:teams).map(([,key,label])=>'<section class="app-competition-stat-card '+(player?'app-competition-stat-card--compact':'app-competition-stat-card--fluid')+' fc-dev-stats-leader-card'+(player?'':' fc-dev-stats-team-card')+'"><h4 class="app-competition-stat-label fc-dev-stats-leader-title" data-app-i18n="'+key+'">'+label+'</h4><ol class="fc-dev-stats-top">'+row.repeat(5)+'</ol><span class="fc-dev-stats-expand app-view-skeleton-stats-expand" aria-hidden="true"><span class="app-view-skeleton-stats-expand-label" data-app-i18n="statsDevShowAll">Show all</span>'+bar+'</span></section>').join('')+'</div></section>';
  }
  function normalize(context){
   const current=context?.seasonData;
-  const selectors=typeof window!=='undefined'?window.faProviderSelectors:null;
+  const selectors=typeof window!=='undefined'?window.fcProviderSelectors:null;
   const authoritative=current?.provenance?.kind==='authoritative';
   const data=selectors&&current?selectors.selectSeasonData({
    schemaVersion:1,providerId:authoritative?'authoritative-world':'dev-fictional',competitionId:context.currentDefinition?.id||context.definition?.id,
@@ -138,19 +138,19 @@
   const create=(tag,value,cls)=>{const node=document.createElement(tag);if(value!==undefined)node.textContent=String(value);if(cls)node.className=cls;return node};
   const localized=(tag,key,value,cls)=>{const node=create(tag,value,cls);node.dataset.appI18n=key;return node};
   const sync=()=>window.faAppRenderLanguage?.();
-  const root=create('div');root.id='fa-dev-stats';
-  const nav=create('div',undefined,'fa-dev-stats-nav');nav.setAttribute('role','group');nav.setAttribute('aria-label','Stats');nav.dataset.appAria='competitionTabStats';
-  const content=create('div',undefined,'fa-dev-stats-content');root.append(nav,content);
+  const root=create('div');root.id='fc-dev-stats';
+  const nav=create('div',undefined,'fc-dev-stats-nav');nav.setAttribute('role','group');nav.setAttribute('aria-label','Stats');nav.dataset.appAria='competitionTabStats';
+  const content=create('div',undefined,'fc-dev-stats-content');root.append(nav,content);
   const shell=panel.querySelector?.('[data-competition-skeleton-root]');
   if(shell)panel.replaceChildren(shell,root);else panel.replaceChildren(root);
-  let context=null,stats=null,view=views.some(([id])=>id===panel.dataset.faStatsSelectedView)?panel.dataset.faStatsSelectedView:'overview',revision=-1,dialog=null,opener=null,closeTimer=null,destroyed=false,invalid=false;
+  let context=null,stats=null,view=views.some(([id])=>id===panel.dataset.fcStatsSelectedView)?panel.dataset.fcStatsSelectedView:'overview',revision=-1,dialog=null,opener=null,closeTimer=null,destroyed=false,invalid=false;
   const navButtons=[];
   const removeDialog=(restore=true)=>{
    if(!dialog)return;const current=dialog;dialog=null;clearTimeout(closeTimer);
    if(current.open)current.close();current.remove();
    if(restore&&opener?.isConnected)opener.focus({preventScroll:true});opener=null;
   };
-  const empty=(player=false)=>localized('p',invalid?'statsDevUnavailable':player?'statsDevNoPlayerData':'statsDevNoData',invalid?'Statistics are unavailable.':player?'No players':'No statistics yet.','fa-dev-stats-empty');
+  const empty=(player=false)=>localized('p',invalid?'statsDevUnavailable':player?'statsDevNoPlayerData':'statsDevNoData',invalid?'Statistics are unavailable.':player?'No players':'No statistics yet.','fc-dev-stats-empty');
   const format=(key,value,record)=>key==='averageRating'?value.toFixed(1)+' ('+record.ratedAppearances+')':key==='starts'?String(value)+' ('+(record.subAppearances??'—')+')':key==='cleanSheets'?String(value)+' ('+record.appearances+')':['ppg','goalsPerMatch','goalsAssistsPer90'].includes(key)?value.toFixed(2):String(value);
   function row(record,rank,key,player=false){
    const li=create('li');
@@ -158,10 +158,10 @@
    crest.dataset.clubCrest=record.clubKey;crest.setAttribute('aria-hidden','true');
    const match=record.clubKey.match(identity),club=context.seasonData.participants.find(c=>c.countryId+'-'+c.clubId===record.clubKey);
    const clubRoute=window.faRoutesRegistry.buildRoute({kind:'club',country:match[1].toLowerCase(),id:match[2],view:'overview'});
-   const name=create('a',player?(record.name??'#'+record.playerId):record.clubName,'fa-dev-stats-team-name app-world-standing-club-link');
+   const name=create('a',player?(record.name??'#'+record.playerId):record.clubName,'fc-dev-stats-team-name app-world-standing-club-link');
    name.href=player?window.faRoutesRegistry.buildRoute({kind:'player',id:record.playerId}):clubRoute;
    if(player){
-    const portrait=create('span',undefined,'fa-dev-stats-player-portrait');
+    const portrait=create('span',undefined,'fc-dev-stats-player-portrait');
     // Only the player name is interactive.
     portrait.setAttribute('aria-hidden','true');
     portrait.dataset.portraitState='loading';
@@ -170,20 +170,20 @@
     photo.onerror=()=>{portrait.dataset.portraitState='missing';photo.removeAttribute('src')};
     // Generic persistent-ID paths: no player-specific crop rules or asset list.
     photo.src='/assets/players/portraits/'+record.playerId+'.webp';portrait.append(photo);
-    const label=create('span',undefined,'fa-dev-stats-player-label');
-    const clubLabel=create('a',club.primaryName,'fa-dev-stats-club-link');
+    const label=create('span',undefined,'fc-dev-stats-player-label');
+    const clubLabel=create('a',club.primaryName,'fc-dev-stats-club-link');
     clubLabel.href=clubRoute;
     label.append(name,clubLabel);identityNode.append(portrait,label);
    }else identityNode.append(crest,name);
-   li.append(create('span',rank,'fa-dev-stats-rank'),identityNode,create('strong',format(key,record[key],record)));return li;
+   li.append(create('span',rank,'fc-dev-stats-rank'),identityNode,create('strong',format(key,record[key],record)));return li;
   }
   function showAll(button,records,ranks,key,labelKey,label,player){
    if(destroyed)return;
    removeDialog(false);opener=button;
-   const current=create('dialog',undefined,'fa-dev-stats-dialog');dialog=current;
-   const header=create('div',undefined,'fa-dev-stats-dialog-header'),title=localized('h3',labelKey,label);title.id='fa-dev-stats-dialog-title';
+   const current=create('dialog',undefined,'fc-dev-stats-dialog');dialog=current;
+   const header=create('div',undefined,'fc-dev-stats-dialog-header'),title=localized('h3',labelKey,label);title.id='fc-dev-stats-dialog-title';
    current.setAttribute('aria-labelledby',title.id);
-   const close=create('button',undefined,'fa-dev-stats-dialog-close app-search-close');close.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';close.type='button';close.dataset.appAria='statsDevClose';close.setAttribute('aria-label','Close');
+   const close=create('button',undefined,'fc-dev-stats-dialog-close app-search-close');close.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';close.type='button';close.dataset.appAria='statsDevClose';close.setAttribute('aria-label','Close');
    let closing=false,pointerDismiss=false,pressedOutside=false;
    const finish=()=>{
     if(dialog!==current)return;
@@ -193,11 +193,11 @@
    const dismiss=()=>{
     if(closing||dialog!==current)return;closing=true;
     if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){finish();return;}
-    current.classList.add('fa-dev-stats-closing');closeTimer=setTimeout(finish,250);
+    current.classList.add('fc-dev-stats-closing');closeTimer=setTimeout(finish,250);
    };
    close.addEventListener('pointerdown',()=>{pointerDismiss=true});close.addEventListener('click',dismiss);
    current.addEventListener('cancel',event=>{event.preventDefault();dismiss()});
-   current.addEventListener('animationend',event=>{if(event.target===current&&event.animationName==='fa-stats-dialog-out')finish()});
+   current.addEventListener('animationend',event=>{if(event.target===current&&event.animationName==='fc-stats-dialog-out')finish()});
    const outside=event=>{if(event.target!==current)return false;const b=current.getBoundingClientRect();return event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom};
    current.addEventListener('pointerdown',event=>{pressedOutside=outside(event)});
    current.addEventListener('pointercancel',()=>{pressedOutside=false});
@@ -208,14 +208,14 @@
     else if(event.key==='Home'||event.key==='End'){event.preventDefault();current.scrollTo({top:event.key==='Home'?0:current.scrollHeight,behavior:'smooth'})}
    });
    current.addEventListener('close',()=>{if(dialog===current){dialog=null;clearTimeout(closeTimer);current.remove();if(opener?.isConnected)opener.focus({preventScroll:true});opener=null}});
-   header.append(title,close);const all=create('ol',undefined,'fa-dev-stats-top');records.forEach((record,i)=>all.append(row(record,ranks[i],key,player)));current.append(header,all);
-   window.dispatchEvent(new Event('fa:stats-dialog-open'));document.body.append(current);current.showModal();sync();close.focus();
+   header.append(title,close);const all=create('ol',undefined,'fc-dev-stats-top');records.forEach((record,i)=>all.append(row(record,ranks[i],key,player)));current.append(header,all);
+   window.dispatchEvent(new Event('fc:stats-dialog-open'));document.body.append(current);current.showModal();sync();close.focus();
   }
   // S0-08/S0-09: collapse only confirmed inaugural pre-season empty content.
   // An absent or failed season read alone is not evidence of no matches.
   function beforeFirstMatches(){
-   const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.faCompetitionSeasonReadState,data=context?.seasonData;
-   if(invalid||stats||window.faDebugEnabled===true||context?.selectedSeason!==1||
+   const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
+   if(invalid||stats||window.fcDebugEnabled===true||context?.selectedSeason!==1||
       snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||
       !(world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing')||
       read?.id!==context.definition.id||read.season!==1)return false;
@@ -226,7 +226,7 @@
   let previousPresentation=null;
   function render(){
    if(destroyed)return;
-   panel.dataset.faStatsSelectedView=view;
+   panel.dataset.fcStatsSelectedView=view;
    const compactPreseason=beforeFirstMatches();
    const presentation=JSON.stringify([view,invalid,stats,compactPreseason,view==='overview'?document.documentElement.lang:null]);
    if(previousPresentation===presentation&&content.firstElementChild){sync();return;}
@@ -234,24 +234,24 @@
    for(let i=0;i<navButtons.length;i++){const active=views[i][0]===view;navButtons[i].setAttribute('aria-pressed',active);navButtons[i].tabIndex=active?0:-1;}
    content.replaceChildren();
    if(compactPreseason){
-    content.append(localized('p','statsDevBeforeFirstMatches','Statistics will be available once matches have been played.','app-competition-status fa-dev-stats-preseason'));
+    content.append(localized('p','statsDevBeforeFirstMatches','Statistics will be available once matches have been played.','app-competition-status fc-dev-stats-preseason'));
    }else if(view==='overview'){
-    const grid=create('div',undefined,'app-competition-stat-grid fa-dev-stats-grid');
-    for(const [key,labelKey,label] of overview){const card=create('div',undefined,'app-competition-stat-card app-competition-stat-card--compact fa-dev-stats-card');card.append(localized('span',labelKey,label,'app-competition-stat-label'),stats?create('strong',overviewNumber(key,stats.overview[key]),'app-competition-stat-value'):empty());grid.append(card)}
+    const grid=create('div',undefined,'app-competition-stat-grid fc-dev-stats-grid');
+    for(const [key,labelKey,label] of overview){const card=create('div',undefined,'app-competition-stat-card app-competition-stat-card--compact fc-dev-stats-card');card.append(localized('span',labelKey,label,'app-competition-stat-label'),stats?create('strong',overviewNumber(key,stats.overview[key]),'app-competition-stat-value'):empty());grid.append(card)}
     content.append(grid);
    }else{
-    const player=view==='players',section=create('section',undefined,'fa-dev-stats-section'),grid=create('div',undefined,'fa-dev-stats-leader-grid');
+    const player=view==='players',section=create('section',undefined,'fc-dev-stats-section'),grid=create('div',undefined,'fc-dev-stats-leader-grid');
     const playedByClub=player?new Map((stats?.teams||[]).map(team=>[team.clubKey,team.mp])):null;
     for(const [key,labelKey,label,ascending=false] of player?players:teams){
-     const card=create('section',undefined,'app-competition-stat-card '+(player?'app-competition-stat-card--compact':'app-competition-stat-card--fluid')+' fa-dev-stats-leader-card'+(player?'':' fa-dev-stats-team-card'));
-     card.append(localized('h4',labelKey,label,'app-competition-stat-label fa-dev-stats-leader-title'));
+     const card=create('section',undefined,'app-competition-stat-card '+(player?'app-competition-stat-card--compact':'app-competition-stat-card--fluid')+' fc-dev-stats-leader-card'+(player?'':' fc-dev-stats-team-card'));
+     card.append(localized('h4',labelKey,label,'app-competition-stat-label fc-dev-stats-leader-title'));
      const records=[...(stats?.[player?'players':'teams']||[])].filter(record=>player?eligible(key,record,playedByClub.get(record.clubKey)):record[key]!==undefined&&record[key]!==null).sort((a,b)=>compareRank(a,b,key,player,ascending)||compareIdentity(a,b,player));
      const ranks=[];
      records.forEach((record,i)=>ranks.push(i&&compareRank(record,records[i-1],key,player,ascending)===0?ranks[i-1]:i+1));
-     if(records.length){const top=create('ol',undefined,'fa-dev-stats-top');records.slice(0,5).forEach((record,i)=>top.append(row(record,ranks[i],key,player)));card.append(top)}
+     if(records.length){const top=create('ol',undefined,'fc-dev-stats-top');records.slice(0,5).forEach((record,i)=>top.append(row(record,ranks[i],key,player)));card.append(top)}
      else card.append(empty(player));
-     if(records.length>5){const expand=localized('button','statsDevShowAll','Show all','fa-dev-stats-expand');expand.type='button';expand.addEventListener('click',()=>showAll(expand,records,ranks,key,labelKey,label,player));card.append(expand)}
-     else{const spacer=create('span',undefined,'fa-dev-stats-expand-placeholder');spacer.setAttribute('aria-hidden','true');card.append(spacer)}
+     if(records.length>5){const expand=localized('button','statsDevShowAll','Show all','fc-dev-stats-expand');expand.type='button';expand.addEventListener('click',()=>showAll(expand,records,ranks,key,labelKey,label,player));card.append(expand)}
+     else{const spacer=create('span',undefined,'fc-dev-stats-expand-placeholder');spacer.setAttribute('aria-hidden','true');card.append(spacer)}
      grid.append(card);
     }
     section.append(grid);content.append(section);
@@ -268,7 +268,7 @@
     if(!views.some(([id])=>id===event.detail)||event.detail===view)return;
     removeDialog(false);view=event.detail;render();
    };
-   panel.addEventListener('fa:stats-shell-selection',onShellSelection);
+   panel.addEventListener('fc:stats-shell-selection',onShellSelection);
    views.forEach(([id,key,label],index)=>{
    const button=localized('button',key,label,'language-trigger');button.type='button';button.dataset.statsView=id;
    const select=focus=>{if(destroyed)return;removeDialog(false);view=id;render();if(focus)button.focus()};
@@ -299,7 +299,7 @@
     panel.dataset.faContentRevision=String(next.revision??'');
     render();if(hadDialog)navButtons[views.findIndex(item=>item[0]===view)].focus();return true;
    },
-   destroy(){if(destroyed)return;destroyed=true;languageObserver?.disconnect();panel.removeEventListener('fa:stats-shell-selection',onShellSelection);removeDialog(false);root.remove();mounted.delete(panel)}
+   destroy(){if(destroyed)return;destroyed=true;languageObserver?.disconnect();panel.removeEventListener('fc:stats-shell-selection',onShellSelection);removeDialog(false);root.remove();mounted.delete(panel)}
   });
   mounted.set(panel,api);api.update(initial);return api;
  }

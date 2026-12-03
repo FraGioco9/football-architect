@@ -59,7 +59,7 @@ test("same-selector different declarations are visible in contextual audit",()=>
 });
 test("viewport height fallback declarations remain ordered and untouched",()=>{
   const css=readFileSync(new URL("../assets/app.css",import.meta.url),"utf8");
-  for(const selector of [".app-body",".fa-career-shell",".fa-shell-sidebar"]){
+  for(const selector of [".app-body",".fc-career-shell",".fc-shell-sidebar"]){
     const block=css.slice(css.indexOf(selector+"{")).split("}")[0];
     assert.ok(block.indexOf("height:100vh")>=0);
     assert.ok(block.indexOf("height:100svh")>block.indexOf("height:100vh"));

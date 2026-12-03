@@ -5,18 +5,18 @@ import {runInNewContext} from 'node:vm';
 import {createRequire} from 'node:module';
 import {renderSidebar} from '../tools/render-sidebar.mjs';
 test('shared sidebar renders Profile directly below Settings',()=>{
- const template=readFileSync(new URL('../templates/app-page.html',import.meta.url),'utf8').replace('@@FA_LINE_044@@','<a id="app-nav-settings" href="/settings">').replace('@@FA_WORLD_LINK@@','<a id="app-nav-divisions" href="/competitions">');
+ const template=readFileSync(new URL('../templates/app-page.html',import.meta.url),'utf8').replace('@@FC_LINE_044@@','<a id="app-nav-settings" href="/settings">').replace('@@FC_WORLD_LINK@@','<a id="app-nav-divisions" href="/competitions">');
  const html=renderSidebar(template),settings=html.indexOf('id="app-nav-settings"'),profile=html.indexOf('id="app-nav-profile"');
  assert.ok(profile>settings);
- assert.match(html.slice(settings,profile),/Settings<\/span>\s*<\/a>\s*<a class="fa-shell-link" $/);
+ assert.match(html.slice(settings,profile),/Settings<\/span>\s*<\/a>\s*<a class="fc-shell-link" $/);
  assert.equal((html.match(/id="app-nav-profile"/g)||[]).length,1);
  assert.match(html,/id="app-nav-profile" href="\/account"/);
 });
 
 test('account uses the shared app shell with a profile table and a collapsed password form',()=>{
  const html=readFileSync(new URL('../account/index.html',import.meta.url),'utf8');
- assert.match(html,/<header class="fa-shell-topbar">/);
- assert.match(html,/<nav class="fa-shell-nav" data-nav01-static/);
+ assert.match(html,/<header class="fc-shell-topbar">/);
+ assert.match(html,/<nav class="fc-shell-nav" data-nav01-static/);
  assert.match(html,/<h1[^>]*>Profile<\/h1>/);
  assert.match(html,/id="protected" aria-busy="true" inert/);
  assert.doesNotMatch(html,/Checking your session/);
@@ -41,7 +41,7 @@ test('profile can load the shared dropdown binder without the competition model'
  const script=readFileSync(new URL('../assets/competition-tabs.js',import.meta.url),'utf8');
  const window={};
  runInNewContext(script,{window,document:{querySelector:()=>({})}});
- assert.equal(typeof window.faBindCompetitionMenu,'function');
+ assert.equal(typeof window.fcBindCompetitionMenu,'function');
 });
 
 test('public pages reuse the Admin permission snapshot across full route navigations, not a second 401',()=>{
@@ -61,11 +61,11 @@ test('public pages reuse the Admin permission snapshot across full route navigat
 test('public sidebar cannot treat malformed cached values as Admin authorization',()=>{
  const require=createRequire(import.meta.url);
  const {publicPermissionsCache}=require('../assets/profile-navigation.js');
- const data=new Map([['fa:admin:permissions:v1',JSON.stringify({version:1,permissions:['<script>']})]]);
+ const data=new Map([['fc:admin:permissions:v1',JSON.stringify({version:1,permissions:['<script>']})]]);
  const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
  const cache=publicPermissionsCache({sessionStorage:storage,performance:{getEntriesByType:()=>[{type:'navigate'}]}});
  assert.equal(cache.read(),null);
- assert.equal(data.has('fa:admin:permissions:v1'),false);
+ assert.equal(data.has('fc:admin:permissions:v1'),false);
  const nav=readFileSync(new URL('../assets/profile-navigation.js',import.meta.url),'utf8');
  assert.doesNotMatch(nav,/pageshow[^\n]*check\(/);
 });
@@ -75,19 +75,19 @@ test('anonymous Profile navigation avoids redundant 401 requests on Login',()=>{
  const login=readFileSync(new URL('../assets/account-login.js',import.meta.url),'utf8');
  const profile=readFileSync(new URL('../assets/account-settings.js',import.meta.url),'utf8');
  assert.match(nav,/else if\(accountPage\)[\s\S]*?const cached=permissionsCache\.read\(\);[\s\S]*?if\(cached!==null\)show\(canAccessAdmin\(cached\)\);else paint\(\)/);
- assert.match(nav,/fa:player:anonymous:v1/);
- assert.match(nav,/fa:player:skip-login-session-probe:v1/);
+ assert.match(nav,/fc:player:anonymous:v1/);
+ assert.match(nav,/fc:player:skip-login-session-probe:v1/);
  assert.match(login,/const skip=window\.sessionStorage\.getItem\(key\)==='1'/);
  assert.match(login,/if\(skip\)return/);
- assert.match(login,/fa:player:anonymous:v1/);
- assert.match(profile,/window\.sessionStorage\.setItem\('fa:player:skip-login-session-probe:v1','1'\)/);
+ assert.match(login,/fc:player:anonymous:v1/);
+ assert.match(profile,/window\.sessionStorage\.setItem\('fc:player:skip-login-session-probe:v1','1'\)/);
 });
 
 test('public permissions navigation releases unused 401/503 response bodies without changing authorization',async()=>{
  const require=createRequire(import.meta.url);
  const {mount,publicPermissionsCache}=require('../assets/profile-navigation.js');
  for(const status of [401,503]){
-  const entries=new Map(),calls=[],cleaned=[],listeners=new Map();
+  const entries=new Map(),calls=[],cleaned=[],events=[],listeners=new Map();
   const storage={getItem:key=>entries.get(key)??null,setItem:(key,value)=>entries.set(key,value),removeItem:key=>entries.delete(key)};
   const win={
    document:{getElementById:id=>id==='app-nav-settings'?{href:'http://app.localhost:2000/settings'}:null},
@@ -95,16 +95,18 @@ test('public permissions navigation releases unused 401/503 response bodies with
    sessionStorage:storage,performance:{getEntriesByType:()=>[{type:'navigate'}]},
    AbortController,setTimeout,clearTimeout,
    addEventListener:(type,listener)=>listeners.set(type,listener),
+   dispatchEvent:event=>events.push(event.type),
    fetch:async path=>{
     calls.push(path);
     return {ok:false,status,body:{cancel:async()=>{cleaned.push(status)}}};
    }
   };
   mount(win);
-  assert.equal(typeof listeners.get('fa:inbox-session-invalidated'),'function');
+  assert.equal(typeof listeners.get('fc:inbox-session-invalidated'),'function');
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(calls,['/api/player/permissions'],'one authorization lookup only');
   assert.deepEqual(cleaned,[status],'failed response body is released promptly');
+  assert.deepEqual(events,status===401?['fc:navigation-change']:[],'Only a changed anonymous hint notifies the canonical role shell');
   const cached=publicPermissionsCache({...win,performance:{getEntriesByType:()=>[{type:'navigate'}]}}).read();
   assert.deepEqual(cached,status===401?[]:null,
    '401 is cached as anonymous; unavailable permissions remain uncached');
@@ -118,7 +120,7 @@ test('Admin first-paint UI hint is separate from API authorization',()=>{
  const players=readFileSync(new URL('../assets/admin-players.js',import.meta.url),'utf8');
  const calendar=readFileSync(new URL('../assets/admin-settings.js',import.meta.url),'utf8');
  assert.match(boot,/prepaintAdmin\(\)/);
- assert.match(boot,/fa:admin:nav-visible:v1/);
+ assert.match(boot,/fc:admin:nav-visible:v1/);
  assert.match(boot,/p\.includes\('admin\.access'\).*p\.includes\('admin\.world\.read'\)/s);
  assert.match(nav,/doc\.getElementById\('app-nav-admin'\)/);
  assert.doesNotMatch(nav,/const ticket=\+\+request;show\(false\)/);
@@ -132,7 +134,7 @@ test('Admin first-paint UI hint is separate from API authorization',()=>{
 test('Preview player details publish only verified Admin authorization to the sidebar',()=>{
  const source=readFileSync(new URL('../assets/player-detail.js',import.meta.url),'utf8');
  assert.match(source,/if\(preview&&\(state==='ready'\|\|state==='denied'\)\)/);
- assert.match(source,/window\.dispatchEvent\(new CustomEvent\('fa:admin-access'/);
+ assert.match(source,/window\.dispatchEvent\(new CustomEvent\('fc:admin-access'/);
 });
 
 test('public Profile owns its request and BFCache lifetime without publishing stale identities',async()=>{
@@ -153,8 +155,8 @@ test('public Profile owns its request and BFCache lifetime without publishing st
  runInNewContext(source,{window,document,location,history,URL,AbortController,Event:class{constructor(type){this.type=type}},MutationObserver:Observer,fetch});
  const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
  const response=username=>({ok:true,status:200,json:async()=>({username})});
- const old=host,dispose=window.faMountPublicProfile(old);
- assert.equal(window.faMountPublicProfile(old),dispose);
+ const old=host,dispose=window.fcMountPublicProfile(old);
+ assert.equal(window.fcMountPublicProfile(old),dispose);
  assert.equal(reads.length,1);
  assert.equal(reads[0].options.credentials,'omit');
  assert.equal(reads[0].options.cache,'no-store');
@@ -168,7 +170,7 @@ test('public Profile owns its request and BFCache lifetime without publishing st
  assert.equal(observers[0].closed,true);
  assert.equal(listeners.size,0);
  old.isConnected=false;host=root();
- const disposeNext=window.faMountPublicProfile(host);
+ const disposeNext=window.fcMountPublicProfile(host);
  assert.equal(reads[1].path,'/api/profiles/second02');
  reads[1].resolve(response('Second02'));await flush();
  assert.equal(host.heading.textContent,'Second02');
@@ -193,7 +195,7 @@ test('public Profile owns its request and BFCache lifetime without publishing st
  assert.equal(host.status.textContent,'Profil nicht gefunden');
  disposeNext();
  location.pathname='/account';host=root();
- assert.equal(window.faMountPublicProfile(host),undefined);
+ assert.equal(window.fcMountPublicProfile(host),undefined);
  assert.equal(reads.length,3);
 });
 
@@ -206,4 +208,18 @@ test('public Profile generator retains only canonical public Settings controls',
  assert.doesNotMatch(profile,/id="(?:protected|identity|security-panel)"|src="\/assets\/(?:account-ui|account-settings)\.js"/);
  assert.match(profile,/<meta name="referrer" content="no-referrer">/);
  assert.match(profile,/<meta name="robots" content="noindex,nofollow">/);
+});
+
+test('shared role navigation uses one event name across profile, Admin and persistent route producers',()=>{
+ const nav=readFileSync(new URL('../assets/profile-navigation.js',import.meta.url),'utf8');
+ const players=readFileSync(new URL('../assets/admin-players.js',import.meta.url),'utf8');
+ const role=readFileSync(new URL('../assets/role-navigation.js',import.meta.url),'utf8');
+ assert.match(nav,/addEventListener\('fc:navigation-change',paint\)/);
+ assert.match(nav,/previousAnonymous!==anonymousHint\(\).*new Event\('fc:navigation-change'\)/);
+ assert.match(nav,/pageshow[^\n]*new Event\('fc:navigation-change'\)/);
+ assert.match(players,/if\(changed\)win\.dispatchEvent\(new Event\('fc:navigation-change'\)\)/);
+ assert.match(role,/addEventListener\('fc:navigation-change',paint\)/);
+ const persistent=readFileSync(new URL('../assets/persistent-navigation.mjs',import.meta.url),'utf8');
+ assert.match(persistent,/win\.dispatchEvent\(new Event\('fc:navigation-change'\)\)/);
+ for(const source of [nav,players,role,persistent])assert.doesNotMatch(source,/['"]fa:navigation-change['"]/);
 });

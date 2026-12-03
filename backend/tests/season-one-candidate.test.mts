@@ -62,7 +62,7 @@ test('CLI check verifies committed bytes read-only and rejects approval/remote f
 });
 
 test('pinned source loader works without Git history and refuses missing or edited files',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'fa-candidate-source-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-candidate-source-'));
  try{
   for(const [path,bytes] of Object.entries(await tool.readPinnedSeasonOneSources())){
    await mkdir(dirname(join(dir,path)),{recursive:true});await writeFile(join(dir,path),bytes);

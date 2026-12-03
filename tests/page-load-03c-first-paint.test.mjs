@@ -77,7 +77,8 @@ test('QA-11: parser-time Stats shell switches via click and keyboard before hydr
  class CustomEvent{constructor(type,opts){this.type=type;this.detail=opts.detail}}
  runInNewContext('('+viewSkeletonFirstPaint.toString()+')("stats")',{document,window:{},CustomEvent});
  handlers.click({target:button('teams')});assert.equal(current,'teams');
- assert.equal(panel.dataset.faStatsSelectedView,'teams');
+ assert.equal(panel.dataset.fcStatsSelectedView,'teams');
+ assert.equal(Object.hasOwn(panel.dataset,'faStatsSelectedView'),false);
  handlers.keydown({target:button('teams'),key:'ArrowRight',preventDefault(){}});
  assert.equal(current,'players');assert.equal(focused,'players');
  handlers.keydown({target:button('players'),key:'Home',preventDefault(){}});
@@ -90,8 +91,8 @@ function inspectHistoryPrepaint({debugEnabled,devSeason,progress}){
  const skeleton={dataset:{skeletonLastLeagueDay:'56',skeletonLeagueRounds:'30'},remove:()=>{removed++},replaceWith:()=>{},querySelector:sel=>sel==='.app-history-dev-archive'?archive:null};
  const empty={removeAttribute:()=>{emptyShown++}};
  const panel={hidden:true,querySelector:sel=>sel==='[data-competition-skeleton-root]'?skeleton:sel==='[data-history-empty]'?empty:null};
- const document={documentElement:{dataset:{faDevSeasons:'1,2,3,4',faDevCurrentSeason:String(devSeason),competitionView:'history'},removeAttribute:()=>{}},getElementById:()=>panel,querySelector:()=>({content:{cloneNode:()=>({})}})};
- const window={faDebugEnabled:debugEnabled,...(progress?{faFixturesInitialProgress:progress}:{})};
+ const document={documentElement:{dataset:{fcDevSeasons:'1,2,3,4',fcDevCurrentSeason:String(devSeason),competitionView:'history'},removeAttribute:()=>{}},getElementById:()=>panel,querySelector:()=>({content:{cloneNode:()=>({})}})};
+ const window={fcDebugEnabled:debugEnabled,...(progress?{faFixturesInitialProgress:progress}:{})};
  runInNewContext('('+viewSkeletonFirstPaint.toString()+')("history")',{document,window});
  return {removed,emptyShown,rows:rows.map(row=>row.hidden)};
 }
@@ -117,7 +118,7 @@ test('PAGE-LOAD-03C: loading lifecycle shares the same isolated/public History r
  const source=read('assets/standings-loading.js');
  assert.match(source,/if\(view==='history'&&preview&&season===0\)/);
  assert.match(source,/knownSeason=\(preview\?/);
- assert.doesNotMatch(source,/season===0\|\|root\.faDebugEnabled===false/);
+ assert.doesNotMatch(source,/season===0\|\|root\.fcDebugEnabled===false/);
 });
 
 test('QA-05: the real History panel and its skeleton paint before other competition panels',()=>{
@@ -139,9 +140,9 @@ test('QA-05: the real History panel and its skeleton paint before other competit
   assert.doesNotMatch(html,/historyFinalLeagueTable|app-view-skeleton-history-table/,
    competition.slug+' no History final table skeleton');
   const css=html.match(/<style data-fa-competition-shell>([^<]+)<\/style>/)?.[1]||'';
-  const visibilityGuard='html[data-fa-competition-prepaint]:not([data-competition-view="history"]) .fa-shell-content-scroll{opacity:0}';
+  const visibilityGuard='html[data-fa-competition-prepaint]:not([data-competition-view="history"]) .fc-shell-content-scroll{opacity:0}';
   assert.ok(css.includes(visibilityGuard),competition.slug+' History must not be blocked by the opacity prepaint gate');
-  assert.ok(css.includes('html[data-competition-view]:not([data-fa-competition-prepaint]):not([data-nav01-fragment="pending"]) .fa-shell-content-scroll{opacity:1;visibility:visible}'),
+  assert.ok(css.includes('html[data-competition-view]:not([data-fa-competition-prepaint]):not([data-nav01-fragment="pending"]) .fc-shell-content-scroll{opacity:1;visibility:visible}'),
    competition.slug+' must reveal the scroll pane after prepaint, except while fragment alignment is pending');
   assert.ok(!css.includes(' body{visibility:hidden}'),competition.slug+' never hides the entire body during prepaint');
   assert.ok(!css.includes('html[data-fa-competition-prepaint] body{visibility:hidden}'),

@@ -145,8 +145,8 @@ export function readPreviewProgress(storage) {
       return Number.isInteger(value)&&value>=min&&value<=max?value:fallback;
     }catch{return fallback}
   };
-  const season=read("football-architect:standings-dev-season",0,4,1);
-  return {season,matchdays:season===0?0:read("football-architect:standings-dev-matchdays",0,DEBUG_MAX_MATCHDAY,0)};
+  const season=read("football-conductor:standings-dev-season",0,4,1);
+  return {season,matchdays:season===0?0:read("football-conductor:standings-dev-matchdays",0,DEBUG_MAX_MATCHDAY,0)};
 }
 // A completed or not-yet-reached season has no upcoming matchday shortcut.
 // The league calendar still ends at 30; days 31–33 belong only to post-season brackets.
@@ -291,7 +291,7 @@ export function readPreviewClubProgress(storage){
  const progress=readPreviewProgress(storage);
  if(progress.season===0)return progress;
  try{
-  const day=Number(storage.getItem('football-architect:calendar-dev-world-day'));
+  const day=Number(storage.getItem('football-conductor:calendar-dev-world-day'));
   if(Number.isInteger(day)&&day>=1&&day<=56)
    progress.matchdays=globalThis.faWorldCalendarModel.createSeason(progress.season).days
     .filter(item=>item.day<=day&&item.events.some(event=>event.family==='national')).length;

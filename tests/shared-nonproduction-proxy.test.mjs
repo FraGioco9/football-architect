@@ -101,16 +101,16 @@ test('same-origin commands retain CSRF/idempotency and logout clears only the lo
 test('shared-mode Dev pages use authoritative sporting loaders without fictional season, calendar or stats overlays',async()=>{
  const {createPreviewServer}=await import('../tools/dev-standings-preview.mjs');
  const {request}=await import('node:http');const {once}=await import('node:events');
- const saved=process.env.FA_ADMIN_API_POOL;process.env.FA_ADMIN_API_POOL='dev-preview';
+ const saved=process.env.FC_ADMIN_API_POOL;process.env.FC_ADMIN_API_POOL='dev-preview';
  const server=createPreviewServer({subdomains:true});server.listen(0,'127.0.0.1');await once(server,'listening');
  try{
   for(const path of ['/calendar','/competitions/it-1/standings','/competitions/it-1/fixtures','/settings','/account/login']){
    const result=await new Promise((resolve,reject)=>{const req=request({host:'127.0.0.1',port:server.address().port,path,headers:{Host:'app.localhost:2000'}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body}))});req.on('error',reject);req.end()});
    assert.equal(result.status,200,path);
-   assert.equal(/window\.faDevPreviewMode\s*=(?!=)|window\.faDevCalendarClockSnapshot\s*=(?!=)|dataset\.faDevDefaultSeason\s*=(?!=)|data-fa-dev-preview|data-fa-dev-stats|data-fa-dev-club-summary/.test(result.body),false,path+' fictional overlay');
-   assert.match(result.body,/faDevAppOrigin/,path);
+   assert.equal(/window\.fcDevPreviewMode\s*=(?!=)|window\.fcDevCalendarClockSnapshot\s*=(?!=)|dataset\.fcDevDefaultSeason\s*=(?!=)|data-fc-dev-preview|data-fc-dev-stats|data-fc-dev-club-summary/.test(result.body),false,path+' fictional overlay');
+   assert.match(result.body,/fcDevAppOrigin/,path);
   }
- }finally{if(saved===undefined)delete process.env.FA_ADMIN_API_POOL;else process.env.FA_ADMIN_API_POOL=saved;server.closeAllConnections();await new Promise(r=>server.close(r))}
+ }finally{if(saved===undefined)delete process.env.FC_ADMIN_API_POOL;else process.env.FC_ADMIN_API_POOL=saved;server.closeAllConnections();await new Promise(r=>server.close(r))}
 });
 
 test('shared preview supports large authenticated player cohorts without widening ordinary response caps',async()=>{

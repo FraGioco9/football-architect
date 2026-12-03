@@ -351,7 +351,7 @@ test('#578 Stats club crests are passive, bounded and separated from linked text
  assert.match(css,/text-decoration-line:underline;text-underline-offset:2px;text-decoration-thickness:\.75px/);
  const shared=read('assets/app.css');
  assert.match(shared,/\.app-players-club-mark\{[^}]*width:24px;height:24px/);
- assert.match(shared,/\.app-players-club-mark::before\{[^}]*clip-path:var\(--fa-crest-shield-shape\)/);
+ assert.match(shared,/\.app-players-club-mark::before\{[^}]*clip-path:var\(--fc-crest-shield-shape\)/);
  assert.match(shared,/\.app-players-club-mark:has\(>img\.app-players-club-crest\)::before\{display:none\}/);
  assert.match(shared,/\.app-players-club-crest\{[^}]*width:24px;height:24px/);
  assert.match(css,/\.app-player-stats-table \.app-player-stats-career-row>th,/);

@@ -48,7 +48,7 @@ export async function verifyCompetitionPublishedNetwork(browser,{engine='chromiu
   const season=spec.empty?emptyPayload:seasonPayload;
   try{
    await context.addInitScript(()=>{
-    sessionStorage.setItem('football-architect:debug-enabled','off');
+    sessionStorage.setItem('football-conductor:debug-enabled','off');
    });
    await page.route('**/api/**',route=>{
     const u=new URL(route.request().url());

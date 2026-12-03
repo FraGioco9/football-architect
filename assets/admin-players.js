@@ -135,14 +135,15 @@
   const summary=root.querySelector('[data-admin-players-summary]'),rows=root.querySelector('[data-admin-players-rows]');
   const pagination=root.querySelector('[data-admin-players-page]'),previous=root.querySelector('[data-admin-players-prev]'),next=root.querySelector('[data-admin-players-next]');
   const committed=root.querySelector('[data-admin-players-commit-status]');
-  const permissionCache=win.faAdminPermissionsCache?.create(win);
+  const permissionCache=win.fcAdminPermissionsCache?.create(win);
   const tr=()=>({...(translations[doc.documentElement.lang]||translations.en),...(stageTranslations[doc.documentElement.lang]||stageTranslations.en)});
   // The preview returns only its approved generator *options*, never candidate
   // records, via transient same-tab history state. The full form survives the
   // dedicated-page round trip without leaking those values into a query string
   // or persistent browser storage.
   if(form){
-   const restored=win.history.state?.faAdminGeneratorOptions;
+   // A previous build may still own the generator history entry.
+   const restored=win.history.state?.fcAdminGeneratorOptions??win.history.state?.faAdminGeneratorOptions;
    if(restored&&typeof restored==='object'&&!Array.isArray(restored)){
     const set=(key,value)=>{
      const field=form.querySelector('[data-players-option="'+key+'"]');
@@ -391,7 +392,7 @@
       typeof data.draftId!=='string')throw Error('invalid_preview');
     draft=data;draftPage=0;
     // Preserve the selected options on this generator history entry (no storage).
-    win.history.replaceState({faAdminGeneratorOptions:selected},'',win.location.pathname+win.location.search+win.location.hash);
+    win.history.replaceState({fcAdminGeneratorOptions:selected},'',win.location.pathname+win.location.search+win.location.hash);
     win.location.assign('/admin/players/preview?draftId='+encodeURIComponent(data.draftId));
    }catch(error){
     if(active!==operation)return;
@@ -434,8 +435,8 @@
    }
    host.hidden=!(base&&(!isPlayers||writer));
    host.dataset.adminAccess=host.hidden?'denied':'granted';
-   if(notify){win.faAdminAccess=base;
-    win.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}));}
+   if(notify){win.fcAdminAccess=base;
+    win.dispatchEvent(new CustomEvent('fc:admin-access',{detail:base}));}
    update();
   }
   // A confirmed 401 is a guest, unlike a denied Admin permission or a
@@ -444,11 +445,11 @@
   function rememberAnonymous(anonymous){
    let changed=false;
    try{
-    const key='fa:player:anonymous:v1',before=win.sessionStorage.getItem(key)==='1';
+    const key='fc:player:anonymous:v1',before=win.sessionStorage.getItem(key)==='1';
     if(anonymous)win.sessionStorage.setItem(key,'1');else win.sessionStorage.removeItem(key);
     changed=before!==anonymous;
    }catch{/* storage unavailable */}
-   if(changed)win.dispatchEvent(new Event('fa:navigation-change'));
+   if(changed)win.dispatchEvent(new Event('fc:navigation-change'));
   }
   async function check(){
    const current=++ticket;paint(false,false,false);
@@ -459,12 +460,12 @@
     if(perms==null){
      const response=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
      if(!response.ok){
-      if(current===ticket&&response.status===401){permissionCache?.write([]);rememberAnonymous(true);win.faInboxNavigation?.clear();}
+      if(current===ticket&&response.status===401){permissionCache?.write([]);rememberAnonymous(true);win.fcInboxNavigation?.clear();}
       throw Error('permissions');
      }
      const data=await response.json();
      if(current!==ticket)return;
-     win.faInboxNavigation?.accept(data);
+     win.fcInboxNavigation?.accept(data);
      if(Array.isArray(data?.permissions))rememberAnonymous(false);
      perms=Array.isArray(data?.permissions)?data.permissions:[];
      permissionCache?.write(perms);

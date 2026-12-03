@@ -37,7 +37,7 @@ export async function preparePreview(t:PreviewTarget&{repository?:string;output:
  const output=resolve(t.output);try{await stat(output);throw Error('Refusing to overwrite existing package')}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e}
  const git=(...args:string[])=>execFileSync('git',args,{cwd:repository,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
  if(git('cat-file','-t',t.sourceSha)!=='commit'||git('rev-parse',t.sourceSha)!==t.sourceSha)throw Error('Exact source commit required');
- const temp=await mkdtemp(join(tmpdir(),'fa-preview-source-'));
+ const temp=await mkdtemp(join(tmpdir(),'fc-preview-source-'));
  try{
   const source=join(temp,'source');await mkdir(source);
   const archive=join(temp,'source.tar');git('archive',t.sourceSha,'--format=tar','--output',archive);execFileSync('tar',['-xf',archive,'-C',source]);

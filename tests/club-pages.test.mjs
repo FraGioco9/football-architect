@@ -67,9 +67,9 @@ test('CLUB-01 DEV redirects legacy URLs and serves all club views with shared De
   });req.on('error',reject);req.end();
  });
  try{
-  const entrypoint=await get('/__fa_dev__/debug-settings.mjs');
+  const entrypoint=await get('/__fc_dev__/debug-settings.mjs');
   assert.equal(entrypoint.status,200);
-  const config=await get('/__fa_dev__/dev-debug-config.mjs');
+  const config=await get('/__fc_dev__/dev-debug-config.mjs');
   assert.equal(config.status,200);assert.equal(config.body,read('tools/dev-debug-config.mjs'));
   assert.match(entrypoint.body,/import "\.\/standings-client\.mjs"/);
   for(const c of clubs){
@@ -77,9 +77,9 @@ test('CLUB-01 DEV redirects legacy URLs and serves all club views with shared De
    assert.equal((await get(base)).location,base+'/overview');
    for(const view of clubViews){
     const page=await get(base+'/'+view);assert.equal(page.status,200);
-    assert.match(page.body,/data-fa-dev-club-summary/);
-    assert.match(page.body,/__fa_dev__\/debug-settings\.mjs/);
-    assert.doesNotMatch(page.body,/data-fa-dev-preview|standings-client/);
+    assert.match(page.body,/data-fc-dev-club-summary/);
+    assert.match(page.body,/__fc_dev__\/debug-settings\.mjs/);
+    assert.doesNotMatch(page.body,/data-f[ac]-dev-preview|standings-client/);
    }
   }
   for(const [path,target] of [
@@ -392,7 +392,7 @@ test('CLUBS-CREST: first-paint and image-pending logos use the same circular ske
  const css=read('assets/clubs-directory.css');
  const shared=css.match(/\.nav01-crest:has\(>\.nav01-crest-image\):not\(\[data-club-crest-loaded="true"\]\)::before,\s*\.nav01-skeleton-crest-disc\{([^}]+)\}/)?.[1];
  assert.ok(shared,'one CSS rule must style both crest loading phases');
- for(const declaration of ['width:85%','aspect-ratio:1','border-radius:50%','background:var(--fa-crest-skeleton-fill)','opacity:1'])
+ for(const declaration of ['width:85%','aspect-ratio:1','border-radius:50%','background:var(--fc-crest-skeleton-fill)','opacity:1'])
   assert.ok(shared.includes(declaration),'shared crest skeleton missing '+declaration);
  assert.match(css,/\.nav01-crest\[data-club-crest-loaded="true"\]::before\{display:none\}/,'loaded crest must hide skeleton');
  assert.match(css,/\.nav01-card\.nav01-skeleton-card>\.nav01-skeleton-crest::after\{content:none;display:none\}/,'anonymous cards must not draw a second layer');
@@ -416,7 +416,7 @@ test('PAGE-LOAD-04 B02: Club and Fixtures reuse the standings circular crest loa
  const shell=read('clubs/_shared/index.html'),styles=read('assets/app.css'),club=read('assets/club-model.js');
  assert.match(shell,/club-crest fa-crest-loading/,'anonymous Club header reserves a shared circular crest');
  assert.match(club,/club-crest fa-crest-loading/,'hydrated Club header keeps the loading slot');
- assert.match(styles,/--fa-crest-skeleton-fill/,'shared token defines the circle');
+ assert.match(styles,/--fc-crest-skeleton-fill/,'shared token defines the circle');
  assert.match(styles,/app-fixtures-skeleton-crest::before/,'Fixtures uses the same primitive');
  assert.ok(read('assets/competition-fixtures.js').includes("app-world-club-crest-placeholder'+(club?' fa-crest-loading':''"),
   'loaded Fixtures enable the shared circle only for known club crests');
@@ -463,7 +463,7 @@ test('SAF-05 club league links open the selected season without an unparameteriz
  assert.equal((html.match(/data-club-division-link href="\/competitions\/it-1\/standings"/g)||[]).length,1);
  const requested=model.render(manifest,selected,'en','?season=2',null,3);
  assert.equal((requested.match(/data-club-division-link href="\/competitions\/it-1\/standings\?season=2"/g)||[]).length,1);
- assert.match(read('assets/club-page.js'),/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+ assert.match(read('assets/club-page.js'),/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
 });
 
 test('FE-03: directory filters reuse keyed cards once hydrated without parsing on each filter',()=>{
@@ -891,10 +891,10 @@ test('CLUB-FIXTURES: text-only hover and overview navigation, with sized skeleto
 test('CLUB-FIXTURES: DEV season initializes from protected bootstrap, not a public guess',()=>{
  const generator=read('tools/generate-club-pages.mjs');
  const generated=read('clubs/_shared/index.html');
- assert.match(read('assets/club-first-paint.mjs'),/window\.faDevPreviewMode===true&&window\.faDebugEnabled!==false/);
- assert.match(read('assets/club-first-paint.mjs'),/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+ assert.match(read('assets/club-first-paint.mjs'),/window\.fcDevPreviewMode===true&&window\.fcDebugEnabled!==false/);
+ assert.match(read('assets/club-first-paint.mjs'),/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
  assert.match(read('assets/club-first-paint.mjs'),/initial=params\.has\('season'\)\?\(valid\?Math\.min\(limit,initial\):1\):limit/);
- assert.match(generated,/sessionStorage\.getItem\('football-architect:standings-dev-season'\)/);
+ assert.match(generated,/sessionStorage\.getItem\('football-conductor:standings-dev-season'\)/);
  assert.doesNotMatch(read('assets/club-page.css'),/club-fixture-season-loading/);
  assert.doesNotMatch(generated,/club-fixture-season-loading/);
  assert.match(read('assets/club-first-paint.mjs'),/const requested=params\.get\('season'\),valid=/);
@@ -989,12 +989,12 @@ test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fenc
  const location={pathname:'/clubs/it/1/overview',search:'',hash:'',href:'https://app.example.test/clubs/it/1/overview'};
  const model={route(path){const p=path.split('/');return p.length===5&&p[1]==='clubs'?{base:p.slice(0,4).join('/'),countryId:p[2].toUpperCase(),clubId:Number(p[3]),view:p[4]}:null}};
  const document={documentElement:{dataset:{},lang:'en'},title:'Original',getElementById:()=>null};
- const window={faClubModel:model};
+ const window={fcClubModel:model};
  vmRunInNewContext(source,{window,document,location,URL,URLSearchParams,AbortController,
   history:{replaceState(){throw Error('unexpected history write')}},
   fetch:(path,opts)=>new Promise(resolve=>requests.push({path,opts,resolve})),console});
- const host={},dispose=window.faMountClubDetail(host);
- assert.equal(typeof dispose,'function');assert.equal(window.faMountClubDetail(host),dispose);
+ const host={},dispose=window.fcMountClubDetail(host);
+ assert.equal(typeof dispose,'function');assert.equal(window.fcMountClubDetail(host),dispose);
  assert.equal(requests.length,2);
  assert.equal(requests[0].path,'/clubs/_shared/identity.json');
  assert.equal(requests[1].path,'/clubs/_profiles/IT-1.json');
@@ -1006,14 +1006,14 @@ test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fenc
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');assert.equal(window.faClubCrests,undefined);
  dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);
- const next=window.faMountClubDetail({});
+ const next=window.fcMountClubDetail({});
  assert.equal(requests.length,4);assert.equal(requests[3].path,'/clubs/_profiles/IT-2.json');
  assert.equal(requests[2].opts.signal.aborted,false);
  next();assert.equal(requests[2].opts.signal.aborted,true);assert.equal(requests[3].opts.signal.aborted,true);
  for(const req of requests.slice(2))req.resolve(reply(req.path));
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');
- location.pathname='/dashboard';assert.equal(window.faMountClubDetail({}),null);
+ location.pathname='/dashboard';assert.equal(window.fcMountClubDetail({}),null);
 });
 
 

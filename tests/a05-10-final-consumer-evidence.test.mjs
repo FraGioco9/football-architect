@@ -10,13 +10,13 @@ const adapter=globalThis.faWorldClockAdapter;
 test('A05-10 final: Fixtures scopes its current and event-driven world projections to one competition',()=>{
  const fixtures=source('assets/competition-fixtures.js');
  assert.equal((fixtures.match(/faWorldCalendarModel\?\.projectCompetition\(window\.faCompetitionContext\.selectedSeason,definition\.id\)/g)||[]).length,2);
- assert.match(fixtures,/fa:world-clock-snapshot/);
+ assert.match(fixtures,/fc:world-clock-snapshot/);
  assert.match(fixtures,/rules\.currentFixtureChoice\(definition,calendar,event\.detail\)/);
 });
 
 test('A05-10 final: Calendar renders global day context, not per-competition results',()=>{
  const calendar=source('assets/world-calendar.js');
- assert.match(calendar,/clockAdapter\.project\(window\.faCalendarSelectedSeason\?\.\(\)\?\?1,clockSnapshot\)/);
+ assert.match(calendar,/clockAdapter\.project\(window\.fcCalendarSelectedSeason\?\.\(\)\?\?1,clockSnapshot\)/);
  assert.match(calendar,/clockAdapter\?\.normalize\(raw\)/);
  assert.doesNotMatch(calendar,/clockAdapter\.projectCompetition\(/);
  const full=adapter.project(1,null);
@@ -28,7 +28,7 @@ test('A05-10 final: Stats consumes selected season provider context, not clock-d
  const stats=source('assets/competition-stats.js');
  assert.match(stats,/const current=context\?\.seasonData/);
  assert.match(stats,/context\.selectedSeason/);
- assert.doesNotMatch(stats,/faWorldClockSnapshot|faDevWorldClockSnapshot|fa:world-clock-snapshot|projectCompetition/);
+ assert.doesNotMatch(stats,/faWorldClockSnapshot|f[ac]DevWorldClockSnapshot|f[ac]:world-clock-snapshot|projectCompetition/);
 });
 
 test('A05-10 final: History displays canonical records only after validated provider application',()=>{
@@ -36,7 +36,7 @@ test('A05-10 final: History displays canonical records only after validated prov
  assert.match(history,/applyCanonicalHistory\(payload\)\{if\(disposed\)return;const checked=compute\(payload\);archivedClubNames\.clear\(\);results=checked;render\(\);\}/);
  assert.match(history,/applyRecordSeasons\(seasons\)\{\s*if\(disposed\)return;\s*indexHistoricalClubs\(seasons\)/);
  assert.match(history,/results=null/);
- assert.doesNotMatch(history,/faWorldClockSnapshot|faDevWorldClockSnapshot|fa:world-clock-snapshot|projectCompetition/);
+ assert.doesNotMatch(history,/faWorldClockSnapshot|f[ac]DevWorldClockSnapshot|f[ac]:world-clock-snapshot|projectCompetition/);
 });
 
 test('A05-10 final: world progression and viewed season remain independent and result-free',()=>{

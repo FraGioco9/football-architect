@@ -27,7 +27,7 @@ test('opt-in subdomain preview separates site/app roots, links and Host gates',a
 test('subdomain runtime helpers preserve port, query and fragment',()=>{
  const source=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');
  const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.faAppHref'));
- const context={window:{location:{hostname:'app.localhost',protocol:'http:'}},document:{documentElement:{dataset:{faDevAppOrigin:'http://app.localhost:2000',faDevSiteOrigin:'http://localhost:2000'}}}};
+ const context={window:{location:{hostname:'app.localhost',protocol:'http:'}},document:{documentElement:{dataset:{fcDevAppOrigin:'http://app.localhost:2000',fcDevSiteOrigin:'http://localhost:2000'}}}};
  runInNewContext(code,context);
  assert.equal(context.appHref('/competitions/it-1/fixtures?season=2#x/'),'/competitions/it-1/fixtures?season=2#x/');
  assert.equal(context.siteHref('/'),'http://localhost:2000');
@@ -40,9 +40,28 @@ test('landing runtime keeps the opt-in app destination after HTML link rewriting
  const source=readFileSync(new URL('../assets/landing.js',import.meta.url),'utf8');
  const code=source.slice(source.indexOf('  const previewHost ='),source.indexOf('  // The preview is'));
  const link={href:'http://app.localhost:2000/dashboard'};
- const document={documentElement:{dataset:{faDevAppOrigin:'http://app.localhost:2000'}},querySelectorAll:()=>[link]};
+ const document={documentElement:{dataset:{fcDevAppOrigin:'http://app.localhost:2000'}},querySelectorAll:()=>[link]};
  runInNewContext(code,{document,window:{location:{hostname:'localhost',protocol:'http:'}}});
  assert.equal(link.href,'http://app.localhost:2000/dashboard');
+});
+
+test('DEV link decoration and sidebar insertion use canonical FC shell identifiers',()=>{
+ const source=readFileSync(new URL('../tools/dev-standings-preview.mjs',import.meta.url),'utf8');
+ const block=source.slice(source.indexOf('function rewriteLocalAppShellLinks('),source.indexOf('async function respondMissingDocument('));
+ let count=0;
+ const {rewriteLocalAppShellLinks,insertLocalDevelopmentSidebar,insertNavigationPreview}=new Function('Buffer','addDevelopmentToAppHtml',block+';return {rewriteLocalAppShellLinks,insertLocalDevelopmentSidebar,insertNavigationPreview};')(Buffer,html=>{count++;return html+'DEV'});
+ const body=Buffer.from('<head></head><nav class="fc-shell-nav"></nav><a href="/dashboard">D</a>');
+ assert.match(rewriteLocalAppShellLinks(body,true).toString(),/dataset\.fcDevAppOrigin="http:\/\/app\.localhost:2000"/);
+ assert.match(rewriteLocalAppShellLinks(body,true).toString(),/dataset\.fcDevSiteOrigin="http:\/\/localhost:2000"/);
+ assert.equal(rewriteLocalAppShellLinks(body,false),body);
+ assert.ok(insertLocalDevelopmentSidebar(body,true).toString().endsWith('DEV'));
+ assert.equal(count,1);
+ assert.equal(insertLocalDevelopmentSidebar(body,false),body);
+ assert.ok(insertNavigationPreview(body,true).toString().includes('/__fc_dev__/navigation-preview.js'));
+ assert.equal(insertNavigationPreview(body,false),body);
+ const legacy=Buffer.from('<head></head><nav class="fa-shell-nav"></nav>');
+ assert.equal(insertLocalDevelopmentSidebar(legacy,true),legacy);
+ assert.equal(insertNavigationPreview(legacy,true),legacy);
 });
 
 test('canonical local launcher advertises one consistent site/app URL split',()=>{

@@ -23,8 +23,9 @@ test('every flag is 4:3 with its own native rounded mask', ()=>{
   assert.ok(viewBox.every(Number.isFinite),filename+' invalid viewBox');
   assert.ok(viewBox[2]>0&&viewBox[3]>0,filename+' invalid size');
   assert.ok(Math.abs(viewBox[2]/viewBox[3]-4/3)<0.0001,filename+' not 4:3');
-  assert.ok(svg.includes('id="fa-flag-rounded-'+code+'"'),filename+' missing mask');
-  assert.ok(svg.includes('mask="url(#fa-flag-rounded-'+code+')"'),filename+' mask not used');
+  assert.ok(svg.includes('id="fc-flag-rounded-'+code+'"'),filename+' missing mask');
+  assert.ok(svg.includes('mask="url(#fc-flag-rounded-'+code+')"'),filename+' mask not used');
+  assert.doesNotMatch(svg,/\bfa-flag-rounded-/,filename+' obsolete mask namespace');
   assert.match(svg,/<\/g><\/svg>\s*$/,filename+' group not closed');
   assert.doesNotMatch(svg,/<(?:script|foreignObject)\b/i,filename+' unsafe SVG element');
  }

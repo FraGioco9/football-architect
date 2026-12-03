@@ -539,9 +539,9 @@ test('NAV-PERSIST-01 match controller owns reads and ignores an obsolete respons
   fetch:(url,opts)=>new Promise(resolve=>requests.push({url,signal:opts.signal,resolve})),
   loadModule:async()=>({})};
  runInNewContext(source,scope);
- const old=root(),dispose=window.faMountMatchDetail(old);
+ const old=root(),dispose=window.fcMountMatchDetail(old);
  try{
-  assert.equal(window.faMountMatchDetail(old),dispose);
+  assert.equal(window.fcMountMatchDetail(old),dispose);
   assert.equal(requests.length,1);
   assert.equal(requests[0].url,'/api/matches/42');
   assert.equal(observers.length,1);
@@ -549,7 +549,7 @@ test('NAV-PERSIST-01 match controller owns reads and ignores an obsolete respons
   dispose();dispose();
   assert.equal(requests[0].signal.aborted,true);
   assert.equal(observers[0].disconnected,true);
-  const next=root(),disposeNext=window.faMountMatchDetail(next);
+  const next=root(),disposeNext=window.fcMountMatchDetail(next);
   try{
    assert.equal(requests.length,2);
    assert.equal(requests[1].url,'/api/matches/43');
