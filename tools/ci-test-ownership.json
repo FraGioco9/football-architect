@@ -114,6 +114,7 @@
     "backend/tests/next-season-membership.test.ts": "backend-contract",
     "backend/tests/ordered-contract-intervals.test.ts": "backend-contract",
     "backend/tests/ordered-training-snapshot-scope.test.ts": "backend-contract",
+    "backend/tests/ordered-training-snapshot-reader.test.ts": "backend-contract",
     "backend/tests/opening-world-store-runtime.test.ts": "backend-runtime",
     "backend/tests/operator-local.test.mts": "backend-operator",
     "backend/tests/origin-policy.test.ts": "backend-contract",
