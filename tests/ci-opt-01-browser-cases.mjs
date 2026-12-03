@@ -36,7 +36,7 @@ export async function verifyArea(page,area,{touch}){
   // On WebKit, clicking before the static tab shell settles can lose the
   // interaction to the first-paint restoration pass (especially at 768px).
   await page.waitForFunction(()=>typeof window.faCompetitionRoute?.set==='function'&&
-    document.documentElement.dataset.faTabsRestored==='true'&&!!window.faCompetitionContext?.definition);
+    document.documentElement.dataset.faTabsRestored==='true'&&!!window.fcCompetitionContext?.definition);
   const tab=page.locator('#competition-tab-fixtures');
   await activate(tab);
   await page.waitForFunction(()=>document.querySelector('#competition-tab-fixtures')?.getAttribute('aria-selected')==='true');

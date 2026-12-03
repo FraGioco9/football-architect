@@ -26,7 +26,7 @@ try{
    page.on("pageerror",e=>errors.push(e.message));
    const response=await page.goto(origin+route,{waitUntil:"domcontentloaded",timeout:30000});
    assert.equal(response?.status(),200,route);
-   if(route.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.faCompetitionContext?.definition);
+   if(route.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.fcCompetitionContext?.definition);
    if(route==='/clubs')await page.waitForFunction(()=>!document.getElementById('nav01-country-trigger')?.disabled);
    timing.sample('iphone-context-and-document-ready',timing.now()-contextStart);
    const state=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,body:!!document.body,theme:document.documentElement.dataset.theme||""}));

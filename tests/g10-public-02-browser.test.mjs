@@ -129,7 +129,7 @@ test("G10-PUBLIC-02 browser: Debug controls operate without outgoing mutations",
   await cmd("Emulation.setFocusEmulationEnabled",{enabled:true});
   // CAL-AUDIT: the public-intended DEV widget now exposes only global Season and Day.
   await cmd("Page.navigate",{url:origin+"/competitions/it-1?season=1&view=standings"});
-  await until("document.readyState==='complete'&&!!document.querySelector('.fc-dev-widget-button')&&!!window.faCompetitionContext");
+  await until("document.readyState==='complete'&&!!document.querySelector('.fc-dev-widget-button')&&!!window.fcCompetitionContext");
   await run("document.querySelector('.fc-dev-widget-button').click()");
   await run("document.querySelector('[data-dev-control=debug-enabled]').click()");
   await until("window.fcDebugEnabled===true&&document.querySelectorAll('#app-standings-body tr[data-world-club]').length===16");
