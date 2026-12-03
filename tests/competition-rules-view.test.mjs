@@ -98,7 +98,7 @@ const awardsSource=readFileSync(new URL('../assets/competition-awards.js',import
 function awardsFixture(definition,seasonData=null){
  const make=tag=>({tagName:tag,children:[],dataset:{},className:'',textContent:'',attrs:{},classList:{add(){}},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=[...nodes]},insertBefore(node,before){this.children.splice(this.children.indexOf(before),0,node)}});
  const panel=make('section'),events={};
- const window={faCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData},faCompetitionRulesView:view,faAppRenderLanguage(){},addEventListener(k,fn){events[k]=fn}};
+ const window={faCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData},fcCompetitionRulesView:view,faAppRenderLanguage(){},addEventListener(k,fn){events[k]=fn}};
  runInNewContext(awardsSource,{window,location:{pathname:'/competitions/it-2/awards'},document:{getElementById:()=>panel,createElement:make,createElementNS:(ns,tag)=>make(tag)}});
  const walk=n=>[n,...n.children.flatMap(walk)];
  return {panel,window,events,nodes:()=>walk(panel),cards:()=>walk(panel).filter(n=>/^fa-awards-card fa-awards-card-/.test(n.className))};
@@ -153,7 +153,7 @@ test('RULES-CONFIG: the actual app language refresh uses configured rules withou
  const d=get('IT-1');d.rules.phases[0].points.win=2;
  const panel={innerHTML:''};
  for(const lang of ['en','de','es','fr','it']){
-  runInNewContext(dictionaries+progress+renderer+'renderLanguage()',{window:{faCompetitionContext:{definition:d},faCompetitionRulesView:view},language:()=>lang,words:()=>[],accessible:()=>[],worldCountryNames:{},activeView:()=> 'divisions',document:{getElementById:id=>id==='competition-panel-rules'?panel:null,querySelectorAll:()=>[]}});
+  runInNewContext(dictionaries+progress+renderer+'renderLanguage()',{window:{faCompetitionContext:{definition:d},fcCompetitionRulesView:view},language:()=>lang,words:()=>[],accessible:()=>[],worldCountryNames:{},activeView:()=> 'divisions',document:{getElementById:id=>id==='competition-panel-rules'?panel:null,querySelectorAll:()=>[]}});
   assert.equal(metric(panel.innerHTML,'points.win'),'2');
   assert.doesNotMatch(panel.innerHTML,/data-app-i18n="rulesFormatBody"/);
  }
