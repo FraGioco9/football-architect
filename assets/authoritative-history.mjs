@@ -146,7 +146,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   }
   if(shell)shell.hidden=false;
   if(error)error.hidden=true;
-  if(panel.dataset)panel.dataset.faHistoryReadState='pending';
+  if(panel.dataset)panel.dataset.fcHistoryReadState='pending';
   refreshRecords();
  }
  function paint(items){
@@ -155,7 +155,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    // A public world snapshot confirms that there is no closed season.
    // Display the static empty-archive message only after this determination.
    archive?.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
-   if(panel.dataset)panel.dataset.faHistoryReadState='empty';
+   if(panel.dataset)panel.dataset.fcHistoryReadState='empty';
    refreshRecords();window.faAppRenderLanguage?.();return;
   }
   window.fcHistoryPlayerRecords?.applyRecordSeasons(items);
@@ -214,7 +214,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    }
    archive.replaceChildren(heading,list);
   }
-  if(panel.dataset)panel.dataset.faHistoryReadState='available';
+  if(panel.dataset)panel.dataset.fcHistoryReadState='available';
   refreshRecords();window.faAppRenderLanguage?.();
  }
  function stop(){
@@ -304,7 +304,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   }catch(e){
    if(seq!==counter||control.signal.aborted)return;
    reset();if(shell)shell.hidden=true;if(error)error.hidden=false;
-   if(panel.dataset)panel.dataset.faHistoryReadState='unavailable';
+   if(panel.dataset)panel.dataset.fcHistoryReadState='unavailable';
   }finally{
    if(seq===counter){running='';abort=null;const done=finish;finish=()=>{};done();setReady?.(true)}
   }

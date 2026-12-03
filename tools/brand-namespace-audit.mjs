@@ -13,6 +13,7 @@ const rules=[
  ['roster-signal-review','(fa|fc):roster-contracts(:v[0-9]+|-changed)',false],
  ['shell-clock-contract-review','(fa|fc):shell-clock-handoff:v1|(^|[^[:alnum:]_])(fa|fc)ShellClockHint',false],
  ['shell-event-review','(fa|fc):(navigation-change|admin-access|debug-panel-open|club-route-change)',false],
+ ['history-dataset-review','(fa|fc)HistoryReadState|data-(fa|fc)-history-first-paint-ready',false],
  ['history-player-global-review','(^|[^[:alnum:]_])(fa|fc)HistoryPlayer(Records|UI)([^[:alnum:]_]|$)',false],
  ['competition-fixtures-global-review','(^|[^[:alnum:]_])(fa|fc)Fixtures([^[:alnum:]_]|$)',false],
  ['competition-context-global-review','(^|[^[:alnum:]_])(fa|fc)CompetitionContext(Api)?([^[:alnum:]_]|$)',false],

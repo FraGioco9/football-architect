@@ -127,7 +127,9 @@ test('QA-05: the real History panel and its skeleton paint before other competit
   const history=html.indexOf('id="competition-panel-history"');
   const standings=html.indexOf('id="competition-panel-standings"');
   const skeleton=html.indexOf('data-competition-skeleton-root="history-preview"',history);
-  const ready=html.indexOf('data-fa-history-first-paint-ready',history);
+  const ready=html.indexOf('data-fc-history-first-paint-ready',history);
+  assert.equal((html.match(/data-fc-history-first-paint-ready/g)||[]).length,1,competition.slug+' exactly one canonical History first-paint marker');
+  assert.doesNotMatch(html,/data-fa-history-first-paint-ready/,competition.slug+' no retired History first-paint marker');
   assert.ok(history>0&&history<skeleton&&skeleton<ready&&ready<standings,
    competition.slug+' true History skeleton is revealed before Standings HTML');
   const preview=renderViewSkeleton(competition,'history');
