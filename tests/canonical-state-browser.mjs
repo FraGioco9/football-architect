@@ -195,9 +195,9 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   let release;holdSeasonOne=new Promise(resolve=>release=resolve);const started=new Promise(resolve=>heldStarted=resolve);
   await page.goto(origin+'/competitions/it-1/standings?season=1',{waitUntil:'domcontentloaded'});await bounded(started,'held Season 1 API request');
   await page.evaluate(()=>window.faCompetitionRoute.set({season:'2'}));
-  await page.waitForFunction(()=>window.faCompetitionContext?.selectedSeason===2);
+  await page.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2);
   release();holdSeasonOne=null;await page.waitForLoadState('networkidle');
-  assert.equal(await page.evaluate(()=>window.faCompetitionContext.selectedSeason),2);assert.equal(await page.evaluate(()=>window.faCompetitionContext.seasonData),null);checks++;
+  assert.equal(await page.evaluate(()=>window.fcCompetitionContext.selectedSeason),2);assert.equal(await page.evaluate(()=>window.fcCompetitionContext.seasonData),null);checks++;
   evidence.setStage('historical-season-race-complete');timing.mark('historical-season-race-complete');
   await page.goto(origin+'/calendar?season=1&calendarView=week',{waitUntil:'networkidle'});
   await page.locator('#calendar-season-picker').click();
@@ -250,7 +250,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   const switcher=page.locator('[data-dev-control="debug-enabled"]');
   await switcher.uncheck();await page.waitForFunction(()=>window.faWorldState?.get().source==='authoritative'&&window.faWorldState.get().current?.season===2);
   await page.evaluate(()=>window.faCompetitionRoute.set({season:'2'}));
-  await page.waitForFunction(()=>window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
+  await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
   // Debug OFF must render the real partial-season table, including recent form.
   await page.waitForFunction(()=>document.querySelector('#app-standings-body tr')?.children[9]?.textContent?.trim()!=='—'&&
     document.querySelector('#app-standings-compact-list .app-world-mobile-position')?.textContent?.trim()!=='—');
@@ -346,11 +346,11 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await debugPanel.waitFor({state:'visible'});
   await switcher.waitFor({state:'visible'});
   await switcher.check();await page.waitForFunction(()=>window.faWorldState?.get().source==='dev'&&window.faWorldState.get().current?.season===2);
-  assert.notEqual(await page.evaluate(()=>window.faCompetitionContext?.seasonData?.provenance?.kind),'authoritative','ON clears API sporting data');
+  assert.notEqual(await page.evaluate(()=>window.fcCompetitionContext?.seasonData?.provenance?.kind),'authoritative','ON clears API sporting data');
   apiWorld={...world,revision:6,day:22};
   await switcher.uncheck();await page.waitForFunction(()=>window.faWorldState?.get().current?.day===22);
   assert.equal(new URL(page.url()).searchParams.has('season'),false,'OFF leaves current season implicit');
-  releaseOld();holdSeasonOne=null;await page.waitForFunction(()=>window.faCompetitionContext?.seasonData?.world?.revision===6);
+  releaseOld();holdSeasonOne=null;await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.world?.revision===6);
   assert.equal(await page.evaluate(()=>!!window.sh03DocumentToken),true,'switches preserve the document');checks++;
   evidence.setStage('stale-world-invalidation-complete');timing.mark('stale-world-invalidation-complete');
   await page.goto(debugOrigin+'/calendar?season=2&calendarView=week',{waitUntil:'networkidle'});
@@ -367,7 +367,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // check. The second GET protects against cross-session world resets.
   const coldWorldCalls=worldCalls;
   await page.goto(origin+'/competitions/it-1/standings?season=2',{waitUntil:'networkidle'});
-  await page.waitForFunction(()=>window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
+  await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
   assert.equal(worldCalls-coldWorldCalls,2,'two world checks: canonical bootstrap and post-season reset fence');
   const beforeTab=worldCalls;
   await page.locator('#competition-tab-fixtures').click();
@@ -476,7 +476,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   evidence.setStage('checks-complete');timing.mark('checks-complete');
   console.log('SH-03 '+engine+' PASS: '+checks+' individual page/state checks');
  }catch(error){
-  const snapshot=await page.evaluate(()=>({url:location.href,world:window.faWorldState?.get?.(),route:window.faCompetitionRoute?.get?.(),context:{season:window.faCompetitionContext?.selectedSeason,world:window.faCompetitionContext?.seasonData?.world},status:document.querySelector('.app-competition-status')?.textContent,admin:document.querySelector('[data-admin-status]')?.textContent})).catch(()=>null);
+  const snapshot=await page.evaluate(()=>({url:location.href,world:window.faWorldState?.get?.(),route:window.faCompetitionRoute?.get?.(),context:{season:window.fcCompetitionContext?.selectedSeason,world:window.fcCompetitionContext?.seasonData?.world},status:document.querySelector('.app-competition-status')?.textContent,admin:document.querySelector('[data-admin-status]')?.textContent})).catch(()=>null);
   console.error('SH-03 failure state: '+JSON.stringify({engine,snapshot,errors,networkEvidence:evidence.snapshot()}));
   await page.screenshot({path:'int24-browser-artifacts/sh03-'+engine+'-failure.png',fullPage:true}).catch(()=>{});throw error;
  }finally{

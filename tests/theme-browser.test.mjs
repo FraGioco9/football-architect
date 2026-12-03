@@ -308,9 +308,9 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       // Deferred scripts and sporting context must be ready, but the explicit
       // image barrier may keep the document load event pending.
       await wait((beforeNavigation?"document.readyState!=='loading'":"document.readyState==='complete'")+"&&window.fcDebugEnabled===true&&"+
-        "!!window.faCompetitionContext&&!!window.fcCompetitionDivision&&"+
+        "!!window.fcCompetitionContext&&!!window.fcCompetitionDivision&&"+
         "!!window.fcStandingsMobile&&document.documentElement.dataset.fcDevStandingsPending===undefined");
-      const accepted=await run("(()=>{const c=window.faCompetitionContext;return window.faCompetitionContextApi.replaceSeasonData({"+
+      const accepted=await run("(()=>{const c=window.fcCompetitionContext;return window.fcCompetitionContextApi.replaceSeasonData({"+
         "season:c.selectedSeason,rulesVersion:c.definition.rules.version,participants:window.fcCompetitionDivision.clubs,"+
         "fixtures:null,results:[],statistics:null,status:'partial'},c.revision)})()");
       assert.equal(accepted,true,'isolated DEV unknown-stat standings accepted for style QA');
@@ -510,7 +510,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
           : standardRoutes;
         for(const route of gutterRoutes){
           const detail=route.startsWith("/competitions/")&&route!=="/competitions/";
-          await visit(route,detail?"!!window.faCompetitionContext":"true");
+          await visit(route,detail?"!!window.fcCompetitionContext":"true");
           const gutter=await run("(()=>{const scroll=document.querySelector('.fc-shell-content-scroll'),root=scroll||document.documentElement,measure=()=>scroll?scroll.clientWidth:document.body.getBoundingClientRect().width,oldWidth=measure(),probe=document.createElement('div');probe.style.cssText='height:2400px;flex:0 0 2400px;visibility:hidden';(scroll||document.body).appendChild(probe);const width=measure(),overflow=root.scrollHeight>root.clientHeight,mode=getComputedStyle(root).scrollbarGutter;probe.remove();return {mode,oldWidth,width,overflow,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth}})()");
           assert.equal(gutter.mode,"stable","SCROLLBAR-GUTTER-01 "+route+" "+name+"/"+theme);
           assert.equal(gutter.width,gutter.oldWidth,"no horizontal shift "+route+" "+name+"/"+theme);

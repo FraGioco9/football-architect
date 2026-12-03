@@ -622,7 +622,7 @@ test('STATS-RUNTIME-NAMESPACE: canonical API and dynamic spacer remain synchroni
  const source=readFileSync(new URL('../assets/competition-stats.js',import.meta.url),'utf8');
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  assert.ok(page.includes('statsPanel&&window.fcCompetitionStats'));
- assert.ok(page.includes('window.fcCompetitionStats.mount(statsPanel,window.faCompetitionContext)'));
+ assert.ok(page.includes('window.fcCompetitionStats.mount(statsPanel,window.fcCompetitionContext)'));
  assert.ok(source.includes("'fc-dev-stats-expand-placeholder'"));
  assert.ok(css.includes('.fc-dev-stats-expand-placeholder{display:block;height:26px;margin:10px auto 0}'));
  for(const text of [source,page,css])assert.doesNotMatch(text,/\b(?:faCompetitionStats|fa-dev-stats-expand-placeholder)\b/);

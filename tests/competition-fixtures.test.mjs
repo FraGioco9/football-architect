@@ -90,8 +90,8 @@ function setup(d=divisions[0],registry=routeRegistry,{source=null,fetchImpl=null
  let state={season:'1',view:initialView,matchday:1};const listeners=[];
  const route={get:()=>state,subscribe(fn){listeners.push(fn);return ()=>{const i=listeners.indexOf(fn);if(i>=0)listeners.splice(i,1)}},defaultMatchday(){},set(patch,options){if(patch.matchday!==undefined&&!configured.some(c=>c.value===patch.matchday))return;state={...state,...patch};listeners.forEach(fn=>fn(state))}};
  const events={},emitted=[],sourceListeners=[],observers=[];let liveSource=source;
- const window={faRoutesRegistry:registry,fcCompetitionRules:rules,fcCompetitionRulesView:rulesView,faCompetitionContext:{definition,seasonData:null},fcCompetitionModel:competitionModel,fcCompetitionDivision:definition.category==='domestic'?d:null,faCompetitionRoute:route,faAppRenderLanguage(){},dispatchEvent(event){emitted.push(event.type)},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn)delete events[k]}};
- if(source){window.faWorldState={get:()=>liveSource,subscribe(fn){sourceListeners.push(fn);return ()=>{const i=sourceListeners.indexOf(fn);if(i>=0)sourceListeners.splice(i,1);}},emit(){for(const fn of [...sourceListeners])fn(liveSource)}};window.faCompetitionContext.selectedSeason=1;}
+ const window={faRoutesRegistry:registry,fcCompetitionRules:rules,fcCompetitionRulesView:rulesView,fcCompetitionContext:{definition,seasonData:null},fcCompetitionModel:competitionModel,fcCompetitionDivision:definition.category==='domestic'?d:null,faCompetitionRoute:route,faAppRenderLanguage(){},dispatchEvent(event){emitted.push(event.type)},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn)delete events[k]}};
+ if(source){window.faWorldState={get:()=>liveSource,subscribe(fn){sourceListeners.push(fn);return ()=>{const i=sourceListeners.indexOf(fn);if(i>=0)sourceListeners.splice(i,1);}},emit(){for(const fn of [...sourceListeners])fn(liveSource)}};window.fcCompetitionContext.selectedSeason=1;}
  const document={querySelector:selector=>selector===".app-fixtures-select"?node():null,addEventListener(){},documentElement:{lang:'en',dataset:{fcDevSeasons:'2,3,4'}},getElementById:id=>id==='app-postseason-bracket'?bracket:fields.get(id),createElement:tag=>node(tag)};
  runInNewContext(read('assets/competition-tabs.js'),{window,document});
  runInNewContext(read('assets/competition-fixtures.js'),{window,document,Intl,Date,AbortController,fetch:fetchImpl,Event:class{constructor(type){this.type=type}},MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
@@ -129,7 +129,7 @@ test('FIXTURES loading distinguishes unresolved state from confirmed empty sched
  assert.equal(toolbar.hidden,false);
  assert.equal(r.fields.get('app-fixtures-round').disabled,false);
  assert.equal(r.fields.get('app-fixtures-next').disabled,false);
- r.window.faCompetitionContext={...r.window.faCompetitionContext,selectedSeason:1,revision:2,seasonData:{season:1,fixtures:null}};
+ r.window.fcCompetitionContext={...r.window.fcCompetitionContext,selectedSeason:1,revision:2,seasonData:{season:1,fixtures:null}};
  r.view.prepare(null)();
  assert.equal(panel.dataset.faContentState,'empty','explicitly absent fixtures count as confirmed empty');
  assert.equal(empty.hidden,false);
@@ -235,7 +235,7 @@ test('A06-12 X04: actual Fixtures clock events scope navigation without changing
    homeId:rules.clubKey(participants[i]),awayId:rules.clubKey(participants[round===1?i+12:12+Math.floor(i/4)*4+(i+1)%4]),
    homeGoals:i===0?0:null,awayGoals:i===0?0:null,kickoff:null})));
   const data={participants,fixtures,results:[],statistics:null,status:'partial'};
-  r.window.faCompetitionContext={definition:cup,selectedSeason:1,revision:2,seasonData:data};
+  r.window.fcCompetitionContext={definition:cup,selectedSeason:1,revision:2,seasonData:data};
   r.events['fa:competition-context-change']();
   const supplied=JSON.stringify(data),rendered=contents(r.fields.get('app-fixtures-list'));
   const current=r.fields.get('app-fixtures-current');
@@ -263,7 +263,7 @@ test('A06-12 X04: actual Fixtures clock events scope navigation without changing
    current.emit('click');assert.equal(r.route.get().matchday,1);
   }
   r.route.set({season:'2'});
-  r.window.faCompetitionContext={...r.window.faCompetitionContext,selectedSeason:2,revision:3};
+  r.window.fcCompetitionContext={...r.window.fcCompetitionContext,selectedSeason:2,revision:3};
   r.events['fa:competition-context-change']();
   emit(1,16);assert.equal(current.hidden,true,'late previous-season event cannot select current navigation');
   emit(2,16);assert.equal(current.hidden,false,'matching new season recovers');
@@ -279,14 +279,14 @@ test('CONFIG-FIXTURES: supplied cup matches keep composite IDs and browsing does
  const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
  const fixtures=Array.from({length:12},(_,i)=>({phaseId:'league',round:1,homeId:rules.clubKey(participants[i]),awayId:rules.clubKey(participants[i+12]),homeGoals:null,awayGoals:null,kickoff:null}));
  const context={definition:cup,selectedSeason:1,revision:2,seasonData:{participants,fixtures,results:null,statistics:null,status:'partial'}};
- r.window.faCompetitionContext=context;r.events['fa:competition-context-change']();
+ r.window.fcCompetitionContext=context;r.events['fa:competition-context-change']();
  assert.equal(r.fields.get('app-fixtures-list').children.length,12);
  assert.ok(contents(r.fields.get('app-fixtures-list')).includes('Club 0'));
  r.route.set({matchday:'quarterfinals:2'});
- assert.equal(r.window.faCompetitionContext,context);
+ assert.equal(r.window.fcCompetitionContext,context);
  assert.equal(r.fields.get('app-fixtures-list').children.length,0,'unavailable later fixtures stay empty');
  assert.equal(r.fields.get('app-fixtures-empty').hidden,false,'selected unsupplied choice explains its empty state');
- r.window.faCompetitionContext={...context,selectedSeason:2,seasonData:null};r.events['fa:competition-context-change']();
+ r.window.fcCompetitionContext={...context,selectedSeason:2,seasonData:null};r.events['fa:competition-context-change']();
  assert.equal(r.fields.get('app-fixtures-list').children.length,0);
  assert.equal(r.fields.get('app-fixtures-toolbar').hidden,true);
 });
@@ -302,7 +302,7 @@ test('CONFIG-FIXTURES-INVALID: duplicate tie/leg and unresolved or misseeded kno
   {fixtures:[game],statistics:null,results:[]},
   {fixtures:[{...game,homeId:id(0),awayId:id(8)}],statistics:{standings},results:[result]}];
  for(const variant of cases){
-  r.window.faCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,...variant}};
+  r.window.fcCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,...variant}};
   r.events['fa:competition-context-change']();r.route.set({matchday:'quarterfinals:1'});
   assert.equal(r.fields.get('app-fixtures-list').children.length,0);
   assert.equal(r.fields.get('app-fixtures-toolbar').hidden,true);
@@ -315,7 +315,7 @@ test('SEASON-FIXTURES: accepted historical seeds replace the definition captured
  const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
  const id=i=>rules.clubKey(participants[i]);
  const game={phaseId:'playoffs',tieId:'p512',leg:1,homeId:id(11),awayId:id(5),homeGoals:1,awayGoals:0,kickoff:null};
- r.window.faCompetitionContext={definition:rules.normalizeCompetition(historical),selectedSeason:1,seasonData:{participants,fixtures:[game],results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
+ r.window.fcCompetitionContext={definition:rules.normalizeCompetition(historical),selectedSeason:1,seasonData:{participants,fixtures:[game],results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
  r.events['fa:competition-context-change']();r.route.set({matchday:'playoffs:1'});
  assert.equal(r.fields.get('app-fixtures-toolbar').hidden,false);
  assert.equal(r.fields.get('app-fixtures-list').children.filter(n=>n.dataset.fixtureMatch).length,1);
@@ -708,7 +708,7 @@ test('International Fixtures groups both legs under one phase without changing s
  const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
  const home=rules.clubKey(participants[11]),away=rules.clubKey(participants[4]);
  const fixtures=[{phaseId:'playoffs',tieId:'p512',leg:1,homeId:home,awayId:away,homeGoals:1,awayGoals:0,kickoff:null},{phaseId:'playoffs',tieId:'p512',leg:2,homeId:away,awayId:home,homeGoals:null,awayGoals:null,kickoff:null}];
- r.window.faCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,fixtures,results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
+ r.window.fcCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,fixtures,results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
  r.events['fa:competition-context-change']();r.route.set({matchday:'playoffs:2'});
  assert.equal(r.route.get().matchday,'playoffs:1','A legacy second-leg link selects the grouped phase');
  const items=r.fields.get('app-fixtures-list').children;
@@ -772,7 +772,7 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
   })};
  }});
  r.route.set({season:'2'});
- r.window.faCompetitionContext.selectedSeason=2;
+ r.window.fcCompetitionContext.selectedSeason=2;
  r.window.fcCompetitionManifestPromise=Promise.resolve(manifest);
  r.publishSource(ready);
  await new Promise(resolve=>setImmediate(resolve));
@@ -794,7 +794,7 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
  const entrants=manifest.divisions.filter(d=>d.countryId==='IT')
   .flatMap(d=>d.clubs).filter(c=>games.some(g=>
    g.homeClubId===rules.clubKey(c)||g.awayClubId===rules.clubKey(c)));
- r.window.faCompetitionContext.seasonData={
+ r.window.fcCompetitionContext.seasonData={
   season:2,entrantsOnly:true,participants:entrants,
   fixtures:null,postseason:[],currentMatchday:null,
   provenance:{kind:'authoritative'}
@@ -884,7 +884,7 @@ for(const cupId of ['int-1','int-2'])test('#605 official published '+cupId+' dra
  view.window.fcCompetitionManifestPromise=Promise.resolve(manifest);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(requests,1);
- assert.equal(view.window.faCompetitionContext.seasonData,null,'the complete season source is not a prerequisite');
+ assert.equal(view.window.fcCompetitionContext.seasonData,null,'the complete season source is not a prerequisite');
  assert.equal(view.fields.get('app-fixtures-list').children.filter(n=>n.dataset.fixtureMatch).length,12);
  assert.equal(view.fields.get('app-fixtures-empty').hidden,true);
  const visit=n=>[n,...n.children.flatMap(visit)];
@@ -928,7 +928,7 @@ test('#605 scored competition fixtures keep official goals when linked to publis
   ...game,sourceFixtureId:'season:1:IT-1:N'+String(game.round).padStart(2,'0')+':IT-'+game.homeId+':IT-'+game.awayId,
   marker:'N'+String(game.round).padStart(2,'0'),day:game.round+12
  }));
- testView.window.faCompetitionContext.seasonData={
+ testView.window.fcCompetitionContext.seasonData={
   provenance:{kind:'authoritative'},season:1,participants:division.clubs,
   fixtures:officialFixtures,postseason:[],currentMatchday:1
  };
@@ -1292,8 +1292,8 @@ test('PERF-API-657 published match links restore Season 1 after Season 2 without
  const links=()=>view.fields.get('app-fixtures-list').children
   .flatMap(visit).filter(x=>x.className==='app-fixture-score-link').map(x=>x.href);
  const choose=async (season,seasonData=null)=>{
-  view.window.faCompetitionContext={
-   ...view.window.faCompetitionContext,selectedSeason:season,revision:season+1,seasonData
+  view.window.fcCompetitionContext={
+   ...view.window.fcCompetitionContext,selectedSeason:season,revision:season+1,seasonData
   };
   view.route.set({season:String(season)});
   view.events['fa:competition-context-change']();
@@ -1332,7 +1332,7 @@ test('PERF-API-657 confirmed unpublished draw is memoized only inside the same v
  }});
  await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,1);
  const choose=async season=>{
-  view.window.faCompetitionContext={...view.window.faCompetitionContext,
+  view.window.fcCompetitionContext={...view.window.fcCompetitionContext,
    selectedSeason:season,revision:season+1,seasonData:null};
   view.route.set({season:String(season)});
   view.events['fa:competition-context-change']();

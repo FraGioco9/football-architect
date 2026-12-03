@@ -115,7 +115,7 @@ export async function verifyCompetitionCompactNetwork(browser,{engine='chromium'
         tabs:visible(document.querySelector('.app-competition-tabs')),
         panel:visible(document.getElementById('competition-panel-'+view)),
         selected:document.getElementById('competition-tab-'+view)?.getAttribute('aria-selected'),
-        hydrated:!!window.faCompetitionContext,
+        hydrated:!!window.fcCompetitionContext,
         empty:view==='fixtures'&&visible(document.getElementById('app-fixtures-empty'))
        };
       },spec.view);
@@ -155,7 +155,7 @@ export async function verifyCompetitionCompactNetwork(browser,{engine='chromium'
        {shell:true,header:true,tabs:true,panel:true,selected:'true',hydrated:false,empty:false},
        'stable first paint while compact catalogue delayed '+mode+' '+spec.url);
       release();
-      await page.waitForFunction(id=>window.faCompetitionContext?.definition?.id===id,spec.id);
+      await page.waitForFunction(id=>window.fcCompetitionContext?.definition?.id===id,spec.id);
       assert.equal(await page.evaluate(async()=>window.fcCompetitionModel.validManifest(
        await window.fcCompetitionManifestPromise)),true,'canonical validation after hydration');
       await auditRequests.settle(mode+' '+spec.url);
@@ -171,12 +171,12 @@ export async function verifyCompetitionCompactNetwork(browser,{engine='chromium'
      }finally{release();await page.unroute('**'+compact,hold)}
     }
     phase='season';
-    assert.equal(await page.evaluate(()=>window.faCompetitionContextApi.selectSeason(2)),true);
-    await page.waitForFunction(()=>window.faCompetitionContext?.selectedSeason===2);
+    assert.equal(await page.evaluate(()=>window.fcCompetitionContextApi.selectSeason(2)),true);
+    await page.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2);
     await auditRequests.settle('season '+spec.url);
     const switched=await page.evaluate(()=>({
-     selectedSeason:window.faCompetitionContext?.selectedSeason,
-     retainedPriorData:window.faCompetitionContext?.seasonData!==null,
+     selectedSeason:window.fcCompetitionContext?.selectedSeason,
+     retainedPriorData:window.fcCompetitionContext?.seasonData!==null,
      retainedKnownIdentity:document.documentElement.dataset.faStandingsKnownIdentity==='true'
     }));
     assert.deepEqual(switched,{selectedSeason:2,retainedPriorData:false,retainedKnownIdentity:false});

@@ -24,7 +24,7 @@ const settled=async(page,config)=>{
   // Postseason bracket geometry changes while the official world/season read
   // is in flight. Compare loaded-to-loaded frames, never pre-hydration to
   // post-hydration. Preserve the strict frame and pixel assertions below.
-  await page.waitForFunction(()=>window.faCompetitionContext?.definition?.category==='international'&&
+  await page.waitForFunction(()=>window.fcCompetitionContext?.definition?.category==='international'&&
    !!window.faFixtures,null,{timeout:15000});
   // Wait for the explicit standings loader state below.
   await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading!=='true',
@@ -183,7 +183,7 @@ try{
   const context=await fixtureContext(config),page=await context.newPage();
   try{
    await page.goto(originFor(config)+config.path,{waitUntil:'load',timeout:30000});
-   await page.waitForFunction(()=>window.faCompetitionContext?.definition?.id==='IT-1'&&
+   await page.waitForFunction(()=>window.fcCompetitionContext?.definition?.id==='IT-1'&&
     document.documentElement.dataset.faHistoryLoading!=='true',null,{timeout:15000});
    const m=await page.evaluate(()=>{
     const host=document.querySelector('.fc-shell-content-scroll');
@@ -218,7 +218,7 @@ try{
   try{
    const response=await page.goto(originFor(config)+config.path,{waitUntil:'load',timeout:30000});
    assert.equal(response?.status(),200);
-   await page.waitForFunction(()=>window.faCompetitionContext?.definition?.id==='IT-1'&&
+   await page.waitForFunction(()=>window.fcCompetitionContext?.definition?.id==='IT-1'&&
     document.documentElement.dataset.faStandingsLoading!=='true',null,{timeout:15000});
    const compactReads=reads.filter(path=>path==='/competitions/_shared/compact.json').length;
    const worldReads=reads.filter(path=>path==='/api/world').length;

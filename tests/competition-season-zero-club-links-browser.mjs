@@ -25,7 +25,7 @@ try{
     !!document.querySelector('#app-standings-body .app-competition-empty-row')&&
     !!document.querySelector('#app-standings-compact-list .app-world-mobile-empty'));
    assert.equal(await page.evaluate(()=>document.documentElement.dataset.fcDevCurrentSeason),'0');
-   assert.equal(await page.evaluate(()=>window.faCompetitionContext.seasonData),null,'Season 0 cannot fabricate season results');
+   assert.equal(await page.evaluate(()=>window.fcCompetitionContext.seasonData),null,'Season 0 cannot fabricate season results');
    assert.equal(await page.locator('#app-standings-body [data-world-club],#app-standings-compact-list [data-world-club]').count(),0,
     'Unconfirmed Season 0 entrants must not be rendered for any competition');
    assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').count(),1);
@@ -65,15 +65,15 @@ try{
    });
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
-   await page.waitForFunction(()=>window.fcDebugEnabled===true&&!!window.faCompetitionContextApi&&
+   await page.waitForFunction(()=>window.fcDebugEnabled===true&&!!window.fcCompetitionContextApi&&
     !!window.fcStandingsMobile&&document.documentElement.dataset.fcDevStandingsPending===undefined);
    const accepted=await page.evaluate(async()=>{
-    const c=window.faCompetitionContext,manifest=await window.fcCompetitionManifestPromise;
+    const c=window.fcCompetitionContext,manifest=await window.fcCompetitionManifestPromise;
     const division=manifest.divisions.find(d=>d.id===c.definition.id);
     const participants=division?division.clubs:manifest.divisions.filter(d=>d.tier===1).flatMap(d=>d.clubs.slice(0,3));
     const standings=participants.map(club=>({club,played:0,won:0,drawn:0,lost:0,
      gf:0,ga:0,gd:0,pts:0,recent:[]}));
-    return window.faCompetitionContextApi.replaceSeasonData({
+    return window.fcCompetitionContextApi.replaceSeasonData({
      season:c.selectedSeason,rulesVersion:c.definition.rules.version,participants,
      fixtures:null,results:[],statistics:{standings},status:'partial',entrantsOnly:true
     },c.revision);
@@ -107,8 +107,8 @@ try{
    assert.equal(before.legendVisible,false);
    assert.deepEqual(before.names,[...before.names].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'})));
    const resumed=await page.evaluate(()=>{
-    const c=window.faCompetitionContext;
-    return window.faCompetitionContextApi.replaceSeasonData({...c.seasonData,
+    const c=window.fcCompetitionContext;
+    return window.fcCompetitionContextApi.replaceSeasonData({...c.seasonData,
      statistics:{...c.seasonData.statistics,standings:c.seasonData.statistics.standings.map(row=>
       ({...row,played:1,drawn:1,pts:1}))}
     },c.revision);

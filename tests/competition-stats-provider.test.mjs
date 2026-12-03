@@ -14,16 +14,16 @@ function fixture(id='IT-1'){
  const results=createPreviewStandings(division,15).fixtures;
  const stored=new Map([['football-conductor:standings-dev-season','1'],['football-conductor:standings-dev-matchdays','15'],['football-conductor:standings-dev-preview','on']]);
  const sessionStorage={getItem:key=>stored.get(key)??null};
- const window={fcDebugEnabled:true,fcCompetitionDivision:division,events:{},faCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData:{season:1,rulesVersion:definition.rules.version,participants:division.clubs,fixtures:null,results,statistics:{standings:[]},status:'partial'}},
+ const window={fcDebugEnabled:true,fcCompetitionDivision:division,events:{},fcCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData:{season:1,rulesVersion:definition.rules.version,participants:division.clubs,fixtures:null,results,statistics:{standings:[]},status:'partial'}},
   addEventListener(name,fn){this.events[name]=fn},removeEventListener(name){delete this.events[name]}};
  let publications=0;
- window.faCompetitionContextApi={replaceSeasonData(data,expected){assert.equal(expected,window.faCompetitionContext.revision);publications++;window.faCompetitionContext={...window.faCompetitionContext,revision:expected+1,seasonData:data};return true}};
+ window.fcCompetitionContextApi={replaceSeasonData(data,expected){assert.equal(expected,window.fcCompetitionContext.revision);publications++;window.fcCompetitionContext={...window.fcCompetitionContext,revision:expected+1,seasonData:data};return true}};
  const make=runInNewContext(source.slice(start,end)+';createStatsPreviewProvider',{window,sessionStorage,aggregatePreviewStats,readPreviewProgress,previewSeasonMatchdays,document:{documentElement:{dataset:{fcDevCurrentSeason:'1'}}}});
  return {provider:make(),window,stored,publications:()=>publications};
 }
 test('STATS-PROVIDER: protected domestic adapter publishes actual aggregates and preserves other statistics',async()=>{
  const r=fixture();assert.equal(await r.provider.refresh(),true);
- const data=r.window.faCompetitionContext.seasonData;
+ const data=r.window.fcCompetitionContext.seasonData;
  assert.equal(data.statistics.overview.matchesPlayed,120);assert.equal(data.statistics.teams.length,16);
  assert.equal(data.statistics.teams[0].clubKey.startsWith('IT-'),true);
  assert.deepEqual(Array.from(data.statistics.standings),[]);
@@ -32,9 +32,9 @@ test('STATS-PROVIDER: protected domestic adapter publishes actual aggregates and
 test('STATS-PROVIDER: late Season 1 aggregation cannot repopulate a newer season or inactive Debug state',async()=>{
  for(const inactive of [false,true]){
   const r=fixture(),pending=r.provider.refresh();
-  r.window.faCompetitionContext={...r.window.faCompetitionContext,revision:2,selectedSeason:inactive?1:2,seasonData:null};
+  r.window.fcCompetitionContext={...r.window.fcCompetitionContext,revision:2,selectedSeason:inactive?1:2,seasonData:null};
   if(inactive)r.stored.set('football-conductor:standings-dev-season','0');
-  assert.equal(await pending,false);assert.equal(r.window.faCompetitionContext.seasonData,null);assert.equal(r.publications(),0);
+  assert.equal(await pending,false);assert.equal(r.window.fcCompetitionContext.seasonData,null);assert.equal(r.publications(),0);
  }
 });
 test('STATS-PROVIDER: public cups, disabled DEV and unmatched progress never invoke domestic generation',async()=>{
@@ -54,10 +54,10 @@ test('STATS-PROVIDER-POINTS: protected aggregation follows configured points wit
 test('STATS-PROVIDER-SEASONS: Stats consumes the selected shared season for all four DEV seasons',async()=>{
  for(const season of [1,2,3,4]){
   const r=fixture();r.stored.set('football-conductor:standings-dev-season',String(season));
-  const context=r.window.faCompetitionContext;context.selectedSeason=season;context.seasonData.season=season;
+  const context=r.window.fcCompetitionContext;context.selectedSeason=season;context.seasonData.season=season;
   context.seasonData.results=createPreviewStandings(r.window.fcCompetitionDivision,15,season).fixtures;
-  assert.equal(await r.provider.refresh(),true);assert.equal(r.window.faCompetitionContext.seasonData.season,season);
-  assert.equal(r.window.faCompetitionContext.seasonData.statistics.overview.matchesPlayed,120);
+  assert.equal(await r.provider.refresh(),true);assert.equal(r.window.fcCompetitionContext.seasonData.season,season);
+  assert.equal(r.window.fcCompetitionContext.seasonData.statistics.overview.matchesPlayed,120);
  }
 });
 
