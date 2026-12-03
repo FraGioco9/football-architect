@@ -105,15 +105,15 @@ const contents=n=>n.textContent+n.children.map(contents).join('');
 
 test('FIXTURES loading distinguishes unresolved state from confirmed empty schedule',()=>{
  const css=read('assets/app.css');
- assert.ok(css.includes('#competition-panel-fixtures[data-fa-content-state="unknown"] .app-fixtures-skeleton{display:grid}'));
- assert.ok(css.includes('#competition-panel-fixtures[data-fa-content-state="unknown"] :is(#app-fixtures-list,#app-fixtures-empty,#app-fixtures-summary){display:none!important}'));
+ assert.ok(css.includes('#competition-panel-fixtures[data-fc-content-state="unknown"] .app-fixtures-skeleton{display:grid}'));
+ assert.ok(css.includes('#competition-panel-fixtures[data-fc-content-state="unknown"] :is(#app-fixtures-list,#app-fixtures-empty,#app-fixtures-summary){display:none!important}'));
  const r=setup(),panel=r.fields.get('competition-panel-fixtures'),empty=r.fields.get('app-fixtures-empty'),toolbar=r.fields.get('app-fixtures-toolbar');
- assert.equal(panel.dataset.faContentState,'empty','a static page with no pending provider is genuinely empty');
+ assert.equal(panel.dataset.fcContentState,'empty','a static page with no pending provider is genuinely empty');
  assert.equal(empty.hidden,false);
  assert.equal(toolbar.hidden,true);
  r.document.documentElement.dataset.faStandingsLoading='true';
  r.route.set({matchday:2});
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(empty.hidden,true,'a pending load never shows a misleading empty banner');
  assert.equal(toolbar.hidden,false,'matchday selector and arrows remain on screen during loading');
  assert.equal(r.fields.get('app-fixtures-round').disabled,true);
@@ -121,18 +121,18 @@ test('FIXTURES loading distinguishes unresolved state from confirmed empty sched
  assert.equal(r.fields.get('app-fixtures-next').disabled,true);
  r.document.documentElement.dataset.faStandingsLoading='false';
  r.route.set({matchday:2});
- assert.equal(panel.dataset.faContentState,'empty','a completed static load with no schedule shows an honest empty state');
+ assert.equal(panel.dataset.fcContentState,'empty','a completed static load with no schedule shows an honest empty state');
  assert.equal(empty.hidden,false);
  assert.equal(toolbar.hidden,true);
  r.view.prepare(schedule(divisions[0]))();
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(empty.hidden,true);
  assert.equal(toolbar.hidden,false);
  assert.equal(r.fields.get('app-fixtures-round').disabled,false);
  assert.equal(r.fields.get('app-fixtures-next').disabled,false);
  r.window.fcCompetitionContext={...r.window.fcCompetitionContext,selectedSeason:1,revision:2,seasonData:{season:1,fixtures:null}};
  r.view.prepare(null)();
- assert.equal(panel.dataset.faContentState,'empty','explicitly absent fixtures count as confirmed empty');
+ assert.equal(panel.dataset.fcContentState,'empty','explicitly absent fixtures count as confirmed empty');
  assert.equal(empty.hidden,false);
 });
 
@@ -149,7 +149,7 @@ test('FIXTURES refresh: public draw pending after global bootstrap retains contr
  const r=setup(division,routeRegistry,{source,fetchImpl:()=>new Promise(resolve=>{release=resolve})});
  const panel=r.fields.get('competition-panel-fixtures'),toolbar=r.fields.get('app-fixtures-toolbar'),empty=r.fields.get('app-fixtures-empty');
  assert.equal(typeof release,'function','published fixture request must start');
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(toolbar.hidden,false,'matchday selector stays rendered even without the global loading flag');
  assert.equal(r.fields.get('app-fixtures-round').disabled,true);
  assert.equal(r.fields.get('app-fixtures-previous').disabled,true);
@@ -160,14 +160,14 @@ test('FIXTURES refresh: public draw pending after global bootstrap retains contr
  assert.equal(toolbar.hidden,false,'matchday selector and arrows survive a completed bootstrap');
  assert.equal(r.fields.get('app-fixtures-round').disabled,true);
  assert.equal(r.fields.get('app-fixtures-next').disabled,true);
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(empty.hidden,true);
  release({ok:true,status:200,json:async()=>({
   schemaVersion:1,providerId:'authoritative-world',season:1,competitionId:'IT-1',
   status:'published',fixtures:committed,provenance:{kind:'authoritative',sourceKind:'domestic',sourceHash:'a'.repeat(64)}
  })});
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(toolbar.hidden,false);
  assert.equal(empty.hidden,true);
  assert.equal(r.fields.get('app-fixtures-list').children.filter(row=>row.dataset.fixtureMatch).length,8);
@@ -190,7 +190,7 @@ test('FIXTURES refresh: late authoritative world readiness starts draw lookup wi
  }});
  const panel=r.fields.get('competition-panel-fixtures'),toolbar=r.fields.get('app-fixtures-toolbar'),empty=r.fields.get('app-fixtures-empty');
  assert.equal(requests,0,'no draw lookup before authoritative world readiness');
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(toolbar.hidden,false,'world-read pending still keeps selector visible');
  assert.equal(empty.hidden,true);
  source.worldStatus='ready';
@@ -203,7 +203,7 @@ test('FIXTURES refresh: late authoritative world readiness starts draw lookup wi
   status:'published',fixtures:committed,provenance:{kind:'authoritative',sourceKind:'domestic',sourceHash:'a'.repeat(64)}
  })});
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(empty.hidden,true);
  assert.equal(toolbar.hidden,false);
  assert.equal(r.fields.get('app-fixtures-list').children.filter(row=>row.dataset.fixtureMatch).length,8);
@@ -216,12 +216,12 @@ test('FIXTURES refresh: confirmed 404 after pending draw restores honest empty s
  let release;
  const r=setup(division,routeRegistry,{source,fetchImpl:()=>new Promise(resolve=>{release=resolve})});
  const panel=r.fields.get('competition-panel-fixtures'),toolbar=r.fields.get('app-fixtures-toolbar'),empty=r.fields.get('app-fixtures-empty');
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(empty.hidden,true);
  assert.equal(toolbar.hidden,false);
  release({ok:false,status:404});
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(panel.dataset.faContentState,'empty');
+ assert.equal(panel.dataset.fcContentState,'empty');
  assert.equal(empty.hidden,false);
  assert.equal(toolbar.hidden,true);
 });
@@ -782,7 +782,7 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
  const panel=r.fields.get('competition-panel-fixtures');
  assert.equal(list.hidden,false,'published league is actually visible, not just mounted in a hidden list');
  assert.equal(r.fields.get('app-fixtures-empty').hidden,true);
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(list.children.filter(n=>n.dataset.fixtureMatch).length,8,
   'all eight matchday fixtures display even before entrants-only hydration');
  const visit=n=>[n,...n.children.flatMap(visit)];
@@ -805,7 +805,7 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
   'late entrants-only hydration must not erase the published draw');
  assert.equal(list.hidden,false,'entrants-only fixtures:null must not hide the verified published schedule');
  assert.equal(r.fields.get('app-fixtures-empty').hidden,true,'avoid incorrect empty-state message');
- assert.equal(panel.dataset.faContentState,'available','published matches override entrants-only null');
+ assert.equal(panel.dataset.fcContentState,'available','published matches override entrants-only null');
  assert.equal(requests,1,'confirmed entrants reuse the same draw and revision');
 });
 

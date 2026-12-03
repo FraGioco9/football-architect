@@ -76,17 +76,17 @@ function inauguralPreseason(context){
 }
 function render(context){
  if(disposed||panel.isConnected===false)return;
- if(!context?.definition){panel.dataset.faContentState='unknown';panel.replaceChildren();lastPresentation=null;return;}
+ if(!context?.definition){panel.dataset.fcContentState='unknown';panel.replaceChildren();lastPresentation=null;return;}
  let ids;
  try{ids=window.fcCompetitionRulesView.awardIds(context.definition);}
- catch{panel.dataset.faContentState="unknown";panel.replaceChildren(el("p","app-competition-status","No season awards are available.","competitionAwardsEmpty"));lastPresentation=null;return;}
+ catch{panel.dataset.fcContentState="unknown";panel.replaceChildren(el("p","app-competition-status","No season awards are available.","competitionAwardsEmpty"));lastPresentation=null;return;}
  const byId=new Map(definitions.map(item=>[item.id,item]));
  const visible=ids.map(id=>byId.get(id));
  const awardState=selectAwardState(context,visible);
  // Metadata follows the selected season/revision even when cards are unchanged.
- panel.dataset.faContentState=awardState.state;
- panel.dataset.faContentSeason=String(context.selectedSeason);
- panel.dataset.faContentRevision=String(context.revision??'');
+ panel.dataset.fcContentState=awardState.state;
+ panel.dataset.fcContentSeason=String(context.selectedSeason);
+ panel.dataset.fcContentRevision=String(context.revision??'');
  const preseason=inauguralPreseason(context);
  const presentation=JSON.stringify([ids,awardState.recipients.map(list=>list??null),preseason]);
  const current=panel.querySelector?.(":scope > .fa-awards");

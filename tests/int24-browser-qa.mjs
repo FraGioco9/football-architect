@@ -596,7 +596,7 @@ try {
     !!window.fcCompetitionContextApi?.selectSeason,slug);
    // Wait for semantic Stats/Awards state after initial hydration, not network idle.
    if(view==='stats'||view==='awards')await page.waitForFunction(view=>
-    !!document.getElementById('competition-panel-'+view)?.dataset.faContentState,view);
+    !!document.getElementById('competition-panel-'+view)?.dataset.fcContentState,view);
    const state=await page.evaluate(view=>{
     const header=document.querySelector('.app-competition-header');
     const tabs=document.querySelector('.app-competition-tabs');
@@ -612,9 +612,9 @@ try {
      controlStable:seasonControl===document.getElementById('app-competition-season'),
      panelStable:panel===document.getElementById('competition-panel-'+view),
      selected:document.getElementById('competition-tab-'+view)?.getAttribute('aria-selected'),
-     statsState:view==='stats'?panel.dataset.faContentState:null,
+     statsState:view==='stats'?panel.dataset.fcContentState:null,
      statsValues:view==='stats'?panel.querySelectorAll('#fc-dev-stats .app-competition-stat-value').length:null,
-     awardsState:view==='awards'?panel.dataset.faContentState:null,
+     awardsState:view==='awards'?panel.dataset.fcContentState:null,
      oldAwards:view==='awards'?[...panel.querySelectorAll('.fa-awards-card[data-award-status="available"]')].length:null,
      authoritativeHistory:view==='history'?!!panel.querySelector('[data-authoritative-history]:not([hidden])'):null};
    },view);
@@ -761,7 +761,7 @@ try {
     if(!panel||panel.hidden)return false;
     if(view==='fixtures'){
      const toolbar=document.getElementById('app-fixtures-toolbar');
-     return !!panel.dataset.faContentState&&!!toolbar&&!toolbar.getClientRects().length;
+     return !!panel.dataset.fcContentState&&!!toolbar&&!toolbar.getClientRects().length;
     }
     if(view==='stats')return panel.querySelectorAll('.fc-dev-stats-card').length===3;
     if(view==='awards'){
@@ -769,7 +769,7 @@ try {
      // Readiness is the fully reconciled panel, not just 11 live cards.
      const live=panel.querySelectorAll(':scope > .fa-awards .fa-awards-card').length;
      const total=panel.querySelectorAll('.fa-awards-card').length;
-     return !!panel.dataset.faContentState&&live===11&&total===11&&
+     return !!panel.dataset.fcContentState&&live===11&&total===11&&
       !panel.querySelector('[data-competition-skeleton-root]');
     }
     if(view==='postseason')return panel.querySelectorAll('[data-bracket-tie]').length===11;
@@ -943,7 +943,7 @@ try {
   await page.waitForFunction(()=>{
    const panel=document.getElementById('competition-panel-stats');
    const root=panel?.querySelector('#fc-dev-stats');
-   return !!panel&&!panel.hidden&&panel.dataset.faContentState==='available'&&
+   return !!panel&&!panel.hidden&&panel.dataset.fcContentState==='available'&&
     !panel.querySelector('[data-competition-skeleton-root]')&&
     root?.querySelectorAll('.app-competition-stat-value').length===3&&
     panel.querySelectorAll('[data-stats-view="overview"]').length===1;

@@ -3,9 +3,9 @@
   const views=['stats','history','awards'];
   // Only a verified empty result for the selected season/revision may hide a skeleton.
   function confirmedEmpty(panel,context,route){
-    return !!panel&&!!context&&panel.dataset.faContentState==='empty'&&
-      panel.dataset.faContentSeason===String(context.selectedSeason)&&
-      panel.dataset.faContentRevision===String(context.revision??'')&&
+    return !!panel&&!!context&&panel.dataset.fcContentState==='empty'&&
+      panel.dataset.fcContentSeason===String(context.selectedSeason)&&
+      panel.dataset.fcContentRevision===String(context.revision??'')&&
       (!route?.season||String(route.season)===String(context.selectedSeason));
   }
   function createStandingsLoading(update,updateView=()=>{}){

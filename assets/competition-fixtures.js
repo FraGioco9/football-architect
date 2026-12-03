@@ -498,9 +498,9 @@
     const panel=byId('competition-panel-fixtures');
     const confirmedEmpty=Boolean(absent||emptyRound||(!available&&!unresolved));
     if(panel){
-      panel.dataset.faContentState=confirmedEmpty?'empty':available?'available':'unknown';
-      panel.dataset.faContentSeason=String(context?.selectedSeason??'');
-      panel.dataset.faContentRevision=String(context?.revision??'');
+      panel.dataset.fcContentState=confirmedEmpty?'empty':available?'available':'unknown';
+      panel.dataset.fcContentSeason=String(context?.selectedSeason??'');
+      panel.dataset.fcContentRevision=String(context?.revision??'');
     }
     // S0-06: distinguish an officially unpublished inaugural draw from
     // an unavailable API, an empty round or any later sporting season.

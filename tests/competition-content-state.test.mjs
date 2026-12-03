@@ -7,13 +7,13 @@ const module={exports:{}};
 runInNewContext(read('assets/standings-loading.js'),{module});
 const {confirmedEmpty}=module.exports;
 const context={selectedSeason:2,revision:6};
-const panel={dataset:{faContentState:'empty',faContentSeason:'2',faContentRevision:'6'}};
+const panel={dataset:{fcContentState:'empty',fcContentSeason:'2',fcContentRevision:'6'}};
 test('skip skeleton only for known empty current season/revision',()=>{
  assert.equal(confirmedEmpty(panel,context,{season:'2'}),true);
  assert.equal(confirmedEmpty(panel,context,{season:'3'}),false);
  assert.equal(confirmedEmpty(panel,{...context,revision:7},{season:'2'}),false);
  assert.equal(confirmedEmpty(panel,{...context,selectedSeason:3},{season:'3'}),false);
- assert.equal(confirmedEmpty({...panel,dataset:{...panel.dataset,faContentState:'unknown'}},context,{season:'2'}),false);
+ assert.equal(confirmedEmpty({...panel,dataset:{...panel.dataset,fcContentState:'unknown'}},context,{season:'2'}),false);
  assert.equal(confirmedEmpty(null,context,{season:'2'}),false);
 });
 test('Standings table has no hover animation or row hover highlight in either theme',()=>{
@@ -50,7 +50,7 @@ test('presenters require concrete absence instead of missing responses',()=>{
  assert.match(read('assets/competition-fixtures.js'),/available&&\(\(international/);
  assert.match(read('assets/competition-stats.js'),/matchesPlayed===0/);
  assert.match(read('assets/competition-awards.js'),/confirmed&&recipients\.every/);
- assert.match(read('assets/app.css'),/data-fa-content-state="empty"/);
+ assert.match(read('assets/app.css'),/data-fc-content-state="empty"/);
 });
 
 
@@ -92,7 +92,7 @@ test('03C2 Awards: complete explicit pending and verified winners have distinct 
  const winner=get(a(1,1,{champion:{recipients:[{name:'Verified player'}]},player:{recipients:[]}}));
  assert.equal(winner.state,'available','same-season valid winner is available');
  assert.equal(winner.recipients[0][0].name,'Verified player');
- const emptyPanel={dataset:{faContentState:pending.state,faContentSeason:'1',faContentRevision:'7'}};
+ const emptyPanel={dataset:{fcContentState:pending.state,fcContentSeason:'1',fcContentRevision:'7'}};
  assert.equal(confirmedEmpty(emptyPanel,{selectedSeason:1,revision:7},{season:'1'}),true);
  assert.equal(confirmedEmpty(emptyPanel,{selectedSeason:1,revision:8},{season:'1'}),false,
   'a later source revision must return to the pending shell');
@@ -153,7 +153,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
   for(const entry of panel.children)walk(entry);
   return result;
  };
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(chips()[0],'Season 1 champion');
  const changed=next=>listeners['fc:competition-context-change']({detail:next});
  const staleShell=()=>({dataset:{competitionSkeletonRoot:'awards'},className:'app-competition-view-skeleton',
@@ -166,15 +166,15 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  changed({...initial,selectedSeason:2,revision:2});
  assert.ok(!panel.children.includes(second),'DOM-sync content updates must also remove the stale skeleton');
  assert.equal(panel.children.length,1,'the mounted Awards panel cannot retain duplicate first-paint cards');
- assert.equal(panel.dataset.faContentState,'unknown');
- assert.equal(panel.dataset.faContentSeason,'2');
- assert.equal(panel.dataset.faContentRevision,'2');
+ assert.equal(panel.dataset.fcContentState,'unknown');
+ assert.equal(panel.dataset.fcContentSeason,'2');
+ assert.equal(panel.dataset.fcContentRevision,'2');
  assert.deepEqual(chips(),['PENDING','PENDING'],'old winner removed, reserved award cards remain');
  changed({...initial,selectedSeason:2,revision:3,seasonData:{season:2,awards:{champion:{recipients:[]},player:{recipients:[]}}}});
- assert.equal(panel.dataset.faContentState,'empty','only explicit same-season empty lists confirm pending');
+ assert.equal(panel.dataset.fcContentState,'empty','only explicit same-season empty lists confirm pending');
  assert.deepEqual(chips(),['PENDING','PENDING']);
  changed({...initial,selectedSeason:2,revision:4,seasonData:null});
- assert.equal(panel.dataset.faContentState,'unknown','refresh without a source resets certainty');
+ assert.equal(panel.dataset.fcContentState,'unknown','refresh without a source resets certainty');
  assert.deepEqual(chips(),['PENDING','PENDING']);
  // S0-12: the preseason gate must not hide a genuine supplied recipient.
  let world={seasonNumber:0,day:0,phase:'unstarted'};
@@ -222,7 +222,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fc:competition-context-change'];
  dispose();dispose();assert.equal(listeners['fc:competition-context-change'],undefined);
  const next=window.fcMountCompetitionAwards(panel);assert.notEqual(next,dispose);
- stale({detail:{...initial,revision:99}});assert.equal(panel.dataset.faContentRevision,'1');
+ stale({detail:{...initial,revision:99}});assert.equal(panel.dataset.fcContentRevision,'1');
  next();
 });
 
@@ -480,4 +480,17 @@ test('NAV-PERSIST-01 loading scope retires tokens, readiness and observers befor
  finish();old.set('api',false);oldReady(true);observers[0].fn();
  assert.equal(JSON.stringify(dataset),before);assert.equal(activePanel.dataset.fcHistoryContentReady,undefined);assert.equal(dataset.faStandingsLoading,'true');
  next();assert.equal(dataset.faStandingsLoading,undefined);
+});
+
+
+test('BRAND-CLEANUP-01 competition content state uses the canonical dataset contract',()=>{
+ const oldKey=new RegExp('\\b'+'fa'+'Content(?:State|Season|Revision)\\b');
+ for(const source of ['assets/competition-awards.js','assets/competition-fixtures.js','assets/competition-stats.js','assets/standings-loading.js']){
+  const body=read(source);
+  assert.doesNotMatch(body,oldKey,source+' must not depend on the retired dataset');
+  assert.ok(body.includes('.dataset.fcContentState'),source+' must publish/read canonical content state');
+ }
+ const css=read('assets/app.css');
+ assert.ok(!css.includes('data-'+'fa'+'-content-state'));
+ assert.match(css,/data-fc-content-state="empty"/);
 });
