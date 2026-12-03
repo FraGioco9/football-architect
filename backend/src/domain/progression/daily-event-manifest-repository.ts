@@ -141,6 +141,9 @@ export function isolatedDailyCompletionGuard(db:Database,source:WorldV1,manifest
  WHERE d.event_id=? AND d.phase='Completed' AND d.manifest_root=? AND d.receipt_root=?
  AND w.generation=d.generation AND w.revision=d.source_revision AND w.season_number=d.season AND w.day+1=d.day
  AND d.source_revision=? AND w.phase=?
+ AND d.expected_count=(SELECT COUNT(*) FROM generated_players p WHERE p.entry_season<=d.season AND json_extract(p.payload_json,'$.career_status')='active')
+ AND NOT EXISTS(SELECT 1 FROM generated_players p WHERE p.entry_season<=d.season AND json_extract(p.payload_json,'$.career_status')='active'
+ AND NOT EXISTS(SELECT 1 FROM progression_daily_manifest m WHERE m.event_id=d.event_id AND m.player_id=p.id))
  AND d.expected_count=(SELECT COUNT(*) FROM progression_daily_reconciliation q WHERE q.event_id=d.event_id)
  AND d.expected_count=(SELECT COUNT(*) FROM player_progression_event_receipts r WHERE r.event_id=d.event_id)
  AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_scope s WHERE s.event_id=d.event_id)
