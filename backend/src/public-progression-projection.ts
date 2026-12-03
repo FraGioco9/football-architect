@@ -66,47 +66,80 @@ function collect(s:ProgressionSnapshot):{segments:Segment[];publishedEnd:Progres
  if(s.currentAttributes&&!same(v,s.currentAttributes))return fail();
  return {segments,publishedEnd:v};
 }
-function sportingSlice(segments:Segment[],interval:ProgressionInterval,career:VerifiedCareerBounds,s:ProgressionSnapshot):Slice{
+function sportingSlice(segments:Segment[],interval:ProgressionInterval,career:VerifiedCareerBounds,s:ProgressionSnapshot,overview:boolean):Slice{
  if(!interval.firstDay||!interval.lastDay)return absent('empty','no_sporting_days');
  const lo=sportingTick(interval.firstDay),hi=sportingTick(interval.lastDay);
  const careerLo=sportingTick({season:career.firstSeason,day:0});
  const careerHi=sportingTick({season:career.lastSeason,day:career.lastSeason<s.world.seasonNumber?56:s.world.day});
  if(interval.kind==='season'&&interval.season!==null&&(interval.season<career.firstSeason||interval.season>career.lastSeason))return absent('empty','outside_career');
- if(hi<careerLo||lo>careerHi)return absent('empty','outside_career');
+ if(hi<careerLo||lo>careerHi||(career.firstSeason>0&&interval.lastDay.season<career.firstSeason))return absent('empty','outside_career');
  const startTick=Math.max(lo,careerLo),endTick=Math.min(hi,careerHi);
- const candidates=segments.filter(x=>x.endTick>=startTick&&x.startTick<=endTick&&
-  // A transition shares a numeric tick with prior Day 56. Do not select
-  // a previous-season-only anchor for an explicit next-season filter.
-  (interval.kind!=='season'||x.end.season>=interval.season!&&x.start.season<=interval.season!));
+ // Season Day 0 denotes the boundary AFTER the previous Day 56.
+ // It shares a numerical sporting tick but never includes that prior event.
+ const inSeason=(x:Step)=>interval.kind!=='season'||x.receipt.season===interval.season;
+ const wanted=(x:Step)=>x.tick>=startTick&&x.tick<=endTick&&inSeason(x);
+ const candidates=segments.flatMap(seg=>{
+  const steps=seg.steps.filter(wanted);
+  const a=Math.max(startTick,seg.startTick),z=Math.min(endTick,seg.endTick);
+  if(a>z)return [];
+  const explicitSeason=interval.kind==='season'?interval.season:null;
+  // A baseline-only span belongs to its actual observed season, not to
+  // a next season which happens to share a tick. A verified Day 56 can
+  // anchor Day 0 of the following season, but its event is excluded.
+  const transition=explicitSeason!==null&&explicitSeason>0&&a===lo&&
+   seg.steps.some(x=>x.tick===lo&&x.receipt.season===explicitSeason-1&&x.receipt.day===56);
+  const anchorInSeason=explicitSeason===null||seg.start.season===explicitSeason||seg.end.season===explicitSeason;
+  if(!steps.length&&!anchorInSeason&&!transition)return [];
+  const prior=seg.steps.filter(x=>x.tick<a||(x.tick===a&&!inSeason(x)));
+  const first=steps[0]?.before??prior.at(-1)?.after??seg.first;
+  const last=steps.at(-1)?.after??first;
+  let start=a===seg.startTick?seg.start:beforeDay(a);
+  let end=z===seg.endTick?seg.end:afterDay(z);
+  if(explicitSeason!==null&&explicitSeason>0&&a===lo&&transition){
+   start=point(explicitSeason,0,'after_events');
+   if(z===lo)end=start;
+  }else if(explicitSeason!==null&&start.season!==explicitSeason){
+   if(!steps.length)return [];
+   start=beforeDay(steps[0].tick);
+  }
+  return [{seg,a,z,start,end,first,last,steps}];
+ });
  if(!candidates.length)return absent('unavailable','incomplete_history');
- // The wire contract has one contiguous coverage span. Choose the most
- // recent verified span, never join gaps or invent a flat connection.
- const seg=candidates[candidates.length-1];
- const a=Math.max(startTick,seg.startTick),z=Math.min(endTick,seg.endTick);
- const steps=seg.steps.filter(x=>x.tick>=a&&x.tick<=z);
- const earlier=seg.steps.filter(x=>x.tick<a);
- const first=steps[0]?.before??earlier.at(-1)?.after??seg.first;
- const last=steps.at(-1)?.after??first;
- let start=a===seg.startTick?seg.start:beforeDay(a);
- const end=z===seg.endTick?seg.end:afterDay(z);
- if(interval.kind==='season'&&interval.season!==null&&start.season<interval.season&&a===lo){
-  start=point(interval.season,0,'before_events');
+ // The approved wire shape can represent ONE contiguous segment. Never
+ // silently discard positive events from another verified segment.
+ const withEvents=candidates.filter(c=>c.steps.some(x=>x.event!==null));
+ const selected=withEvents.length===1?withEvents[0]:candidates[candidates.length-1];
+ const omitted=s.publishedReceipts.some(r=>{
+  const t=sportingTick(r);
+  return t>=startTick&&t<=endTick&&(interval.kind!=='season'||r.season===interval.season)&&r.changes.length>0&&
+   !selected.steps.some(x=>x.receipt.internalId===r.internalId);
+ });
+ if(omitted){
+  if(overview)return absent('unavailable','incomplete_history');
+  // No multi-span field was approved. An explicit error is safer than
+  // returning a deceptively complete or silently truncated event stream.
+  return fail();
  }
- // A late observed baseline in the actual introduction season can clip
- // the expected start only when no earlier sporting-day coverage is implied.
+ const {seg,a,z,start,end,first,last,steps}=selected;
+ // Opening Season 0 is an authentic point, not a fictional sporting day.
+ // A baseline observed after actual entry does not prove earlier coverage.
  const entryAnchor=seg.start.edge==='instant'&&s.baseline?.season===career.firstSeason&&s.baseline.day===0;
  const complete=(a===startTick||entryAnchor&&seg.startTick===careerLo)&&z===endTick;
  return slice(start,end,first,last,steps,complete);
 }
+
 function utcSlice(segments:Segment[],s:ProgressionSnapshot,career:VerifiedCareerBounds,interval:ProgressionInterval):Slice{
  const from=Date.parse(interval.fromUtc!),to=Date.parse(interval.toUtc!),b=s.baseline!;
  if(b.observedAtMs>to)return absent('empty','outside_career');
- // The current durable schema has no exact wall-clock retirement boundary
- // in this snapshot. Do not pretend a last sporting day is a UTC instant.
- if(career.retired)return absent('unavailable','career_boundary_unknown');
+ // A sporting retirement boundary is not a UTC timestamp. Only the
+ // last actual receipt can anchor a retired player's partial UTC chart.
  const published=sportingTick({season:s.world.seasonNumber,day:s.world.day});
  const seg=segments.at(-1)!;
- if(seg.endTick!==published||!s.currentAttributes)return absent('unavailable','incomplete_history');
+ const lastReceipt=seg.steps.at(-1)?.receipt;
+ const retiredEnd=career.retired?lastReceipt?.committedAtMs:undefined;
+ if(career.retired&&(!lastReceipt||retiredEnd===undefined||retiredEnd<=from))
+  return absent('unavailable','career_boundary_unknown');
+ if(!career.retired&&(seg.endTick!==published||!s.currentAttributes))return absent('unavailable','incomplete_history');
  // Need a proven contiguous chain reaching the current published boundary.
  // Sporting boundaries alone cannot locate a UTC cutoff; require a genuine
  // baseline or actual receipt timestamp at/before it, or real entry within it.
@@ -119,16 +152,22 @@ function utcSlice(segments:Segment[],s:ProgressionSnapshot,career:VerifiedCareer
  if(segStart===undefined)return absent('unavailable','incomplete_history');
  const clipped=Math.max(from,segStart);
  const eligible=seg.steps.filter(x=>x.receipt.committedAtMs>from&&x.receipt.committedAtMs>=segStart);
+ // UTC windows may also span disjoint evidence. Never silently omit a
+ // positive event (including a legacy isolated receipt) from the window.
+ if(s.publishedReceipts.some(r=>r.committedAtMs>from&&r.committedAtMs<=to&&r.changes.length>0&&
+  !eligible.some(x=>x.receipt.internalId===r.internalId)))return fail();
  const preceding=seg.steps.filter(x=>x.receipt.committedAtMs<=from);
  const first=eligible[0]?.before??preceding.at(-1)?.after??seg.first;
  const last=eligible.at(-1)?.after??first;
  // At a gap, the before value of the first proven event is not evidence
  // for earlier time. Begin at that actual event, not the requested cutoff.
  const startSport=preceding.at(-1)?.receipt??eligible[0]?.receipt??b;
- const start=point(startSport.season,startSport.day,'instant',new Date(clipped).toISOString());
- const end=point(s.world.seasonNumber,s.world.day,'instant',interval.toUtc);
+ const start=point(startSport.season,startSport.day,eligible[0]?.receipt.committedAtMs===clipped?'before_events':'instant',new Date(clipped).toISOString());
+ const end=career.retired&&lastReceipt&&retiredEnd!==undefined
+  ?point(lastReceipt.season,lastReceipt.day,'after_events',new Date(retiredEnd).toISOString())
+  :point(s.world.seasonNumber,s.world.day,'instant',interval.toUtc);
  const realEntry=seg.start.edge==='instant'&&b.season===career.firstSeason&&b.day===0;
- const complete=segStart<=from||realEntry;
+ const complete=!career.retired&&(segStart<=from||realEntry);
  return slice(start,end,first,last,eligible,complete);
 }
 
@@ -157,7 +196,7 @@ export function projectPublicProgression(s:ProgressionSnapshot,query:Progression
   if(b.season<career.firstSeason||b.season>career.lastSeason)return fail();
   if(s.publishedReceipts.some(r=>r.season>career.lastSeason||r.season<career.firstSeason))return fail();
   const {segments}=collect(s);
-  result=interval.kind==='last_24h'?utcSlice(segments,s,career,interval):sportingSlice(segments,interval,career,s);
+  result=interval.kind==='last_24h'?utcSlice(segments,s,career,interval):sportingSlice(segments,interval,career,s,query.view==='overview');
  }
  if(query.view==='overview'){
   const proven=result.coverage.status==='available'&&result.first&&result.last&&s.currentAttributes&&same(result.last,s.currentAttributes);

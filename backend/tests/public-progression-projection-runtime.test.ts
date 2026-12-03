@@ -26,16 +26,39 @@ describe('D12 verified chart and Overview projection',()=>{
   expect(JSON.stringify(result)).not.toContain('private-id');
   expect(projectPublicProgression(s,query('view=overview'),now)).toMatchObject({coverage:{status:'available'},deltas:{passing:3,vision:0}});
  });
- it('never draws across a missing day and suppresses partial Overview deltas',()=>{
+ it('does not silently discard genuine changes in disjoint spans; Overview is unknown',()=>{
   const s=snapshot([receipt(1,60,61),receipt(3,61,62)]);
-  const result=projectPublicProgression(s,query('period=season'),now);
-  expect(result).toMatchObject({coverage:{status:'partial',start:{season:1,day:3},end:{season:1,day:3}},startAttributes:{passing:61},endAttributes:{passing:62}});
-  expect(result.view==='chart'&&result.events.map(e=>e.eventRef)).toEqual(['p2']);
-  expect(projectPublicProgression(s,query('view=overview'),now)).toMatchObject({coverage:{status:'partial'},endAttributes:null,deltas:{passing:null}});
+  expect(()=>projectPublicProgression(s,query('period=season'),now)).toThrow('player_progression_unavailable');
+  expect(projectPublicProgression(s,query('view=overview'),now)).toMatchObject({coverage:{status:'unavailable'},endAttributes:null,deltas:{passing:null}});
  });
- it('does not count isolated legacy receipts as complete daily coverage',()=>{
+ it('returns a single verified partial span without drawing across a missing day',()=>{
+  const s=snapshot([receipt(1,60,60),receipt(3,60,62)]);
+  const result=projectPublicProgression(s,query('period=season'),now);
+  expect(result).toMatchObject({coverage:{status:'partial',start:{season:1,day:3},end:{season:1,day:3}},startAttributes:{passing:60},endAttributes:{passing:62}});
+  expect(result.view==='chart'&&result.events.map(e=>e.eventRef)).toEqual(['p1']);
+ });
+ it('does not certify isolated legacy receipts or silently omit their changes',()=>{
   const s=snapshot([receipt(1,60,61,false),receipt(2,61,61),receipt(3,61,62)]);
-  expect(projectPublicProgression(s,query('period=season'),now)).toMatchObject({coverage:{status:'partial',start:{day:2}}});
+  expect(()=>projectPublicProgression(s,query('period=season'),now)).toThrow('player_progression_unavailable');
+  const unchanged=snapshot([receipt(1,60,60,false),receipt(2,60,60),receipt(3,60,62)]);
+  expect(projectPublicProgression(unchanged,query('period=season'),now)).toMatchObject({coverage:{status:'partial',start:{day:2}}});
+ });
+ it('Season 2 Day 0 is after Day 56, not the previous season change',()=>{
+  const s={...snapshot([receipt(56,60,61)]),world:world(2,0,'preparing')};
+  const result=projectPublicProgression(s,query('season=2'),now);
+  expect(result).toMatchObject({coverage:{status:'available',start:{season:2,day:0},end:{season:2,day:0}},startAttributes:{passing:61},endAttributes:{passing:61},events:[]});
+  const next=receipt(1,61,62,true,2);next.committedAtMs=now-1000;
+  const active={...s,world:world(2,1,'active'),publishedReceipts:[...s.publishedReceipts,next],currentAttributes:{...vector(),passing:62}};
+  const current=projectPublicProgression(active,query('season=2'),now);
+  expect(current).toMatchObject({coverage:{status:'available'},startAttributes:{passing:61},endAttributes:{passing:62}});
+  expect(current.view==='chart'&&current.events.map(e=>e.eventRef)).toEqual(['p2']);
+ });
+ it('retired Last 24h ends at a real receipt, never at invented retirement time',()=>{
+  const last=receipt(56,60,61);
+  const s={...snapshot([last]),world:world(2,3,'active'),careerStatus:'retired' as const,retirementSeason:1};
+  expect(projectPublicProgression(s,query('period=last_24h'),now)).toMatchObject({coverage:{status:'partial',end:{season:1,day:56,atUtc:new Date(last.committedAtMs).toISOString()}},endAttributes:{passing:61}});
+  last.committedAtMs=now-86400001;
+  expect(projectPublicProgression(s,query('period=last_24h'),now)).toMatchObject({coverage:{status:'unavailable',reason:'career_boundary_unknown'}});
  });
  it('distinguishes missing baseline, unknown retirement and verified opening baseline',()=>{
   const s=snapshot();
