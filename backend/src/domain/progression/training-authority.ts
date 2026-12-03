@@ -77,6 +77,7 @@ export async function prepareNaturalOnlyEligibilityGuards(db:Database,playerId:n
  const clubs=[...new Set(source.snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort();
  const guard=abortUnless(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM ${CURRENT_PLAYER_CONTRACTS_SQL} a
  JOIN json_each(?) j ON j.value=a.club_key WHERE a.player_id=?)`,[JSON.stringify(clubs),playerId]);
- await db.batch([...source.guards,guard]);
+ // Execute once in the actual mutation batch, never in a separate preflight
+ // that could mask a late rollback test or race with a roster update.
  return [...source.guards,guard];
 }
