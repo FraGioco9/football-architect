@@ -1213,10 +1213,24 @@ test('#893 a witnessed crosswise turn anticipates the moving rear quarter withou
   assert.equal(next.target.y,old.target.y);
   assert.ok(Math.abs((ball.y-next.target.y)*dir-.42)<1e-9);
   assert.ok(next.requestedSpeedMps<=configuration.maxSpeedMps);
-  const motion=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:previous,
-   carryIntent:{phase:'control',heading:unit,stop:false}});
-  assert.deepEqual(motion.target,next.target);assert.equal(motion.cycle.strikeReady,false);
+  const request={phase:'control',heading:unit,stop:false};
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:previous,carryIntent:request});
+  const intermediate=planProgressiveCarryTurn({player,ball,velocity,requested:request,previousCycle:previous});
+  assert.ok(intermediate);
+  assert.deepEqual(motion.cycle.turnTouchHeading,intermediate);
+  assert.deepEqual(motion.carryIntent,request);
+  assert.equal(motion.cycle.strikeReady,false);
   assert.equal(motion.cycle.witnessTick,115);
+  // An established rear-quarter recovery retains the previous waypoint contract.
+  const recovering={...previous,turnRecovery:true,turnSide:1,turnBearing:unit};
+  const fallback=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:recovering,carryIntent:request});
+  const fallbackExpected=planExplicitCarryTurnRecovery({...args,previous:recovering,anticipateTurn:true});
+  assert.ok(fallbackExpected);
+  assert.deepEqual(fallback.target,fallbackExpected.target);
+  assert.equal(fallback.cycle.turnRecovery,true);
+  assert.equal(fallback.cycle.strikeReady,false);
+  assert.equal(fallback.cycle.turnTouchHeading,undefined);
+  assert.equal(fallback.cycle.witnessTick,115);
   for(const changed of [{previous:{...previous,witnessTick:null}},
     {velocity:{x:dir*.2,y:0}},{velocity:{x:-dir*2,y:0}},
     {player:{...player,vx:0}},{trackIncomingLane:true},{anticipateBrake:true},

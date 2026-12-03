@@ -1285,7 +1285,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
   try{
    let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
    const origin=prior.ball.position,contactDiagnostic=carryContactDiagnostic();
-   const turnSamples=[],turnStages=[{ticks:0,appliedTouches:0,peakGapM:0},{ticks:0,appliedTouches:0,peakGapM:0}];
+   const turnSamples=[],turnStages=Array.from({length:2},()=>({ticks:0,appliedTouches:0,peakGapM:0,progressiveTicks:0,progressiveStrikeReadyTicks:0,progressiveExclusiveStarts:0,progressiveAppliedTouches:0}));
+   let lastTurnSampleState=null;
    for(let i=0;i<420;i++){
     const intent=carryTurnLabIntent(shotSide,i),heading=intent.heading;
     const f=lab.step(intent),p=f.observedMovementPlayers.find(p=>p.id===id);
@@ -1305,12 +1306,22 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
      if(episode.firstRedirectTick!==null)assert.ok(episode.firstTouchTick<=episode.firstRedirectTick);
      stage.directionalEvidence=episode;
      if(f.carryMovementObservation.appliedCarryAction)stage.appliedTouches++;
-     if(i===120||i===300||i%30===29||f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart){
-      const c=d?.carryCycle;
+     const c=d?.carryCycle,progressive=!!c?.turnTouchHeading;
+     if(progressive){
+      stage.progressiveTicks++;
+      stage.progressiveStrikeReadyTicks+=Number(c.strikeReady===true);
+      stage.progressiveExclusiveStarts+=Number(f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart===true);
+      stage.progressiveAppliedTouches+=Number(f.carryMovementObservation.appliedCarryAction);
+     }
+     const sampleState=[c?.stage??null,progressive,c?.turnRecovery===true,c?.strikeReady===true,d?.kind??null].join(':');
+     if(i===120||i===300||i%30===29||sampleState!==lastTurnSampleState||f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart||f.carryMovementObservation.appliedCarryAction){
+      lastTurnSampleState=sampleState;
       turnSamples.push({tick:f.physicsTick,heading,player:{x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad},
        ball:{position:f.ball.position,velocity:f.ball.velocity},kind:d?.kind??null,
        target:d?.target??null,cycleStage:c?.stage??null,witnessTick:c?.witnessTick??null,
        turnSide:c?.turnSide??null,turnRecovery:c?.turnRecovery===true,
+       turnTouchHeading:c?.turnTouchHeading??null,priorBallVelocity:prior.ball.velocity,
+       appliedImpulseNs:f.carryMovementObservation.appliedCarryAction?f.action?.impulseNs??null:null,
        turnContactHandoff:c?.turnContactHandoff===true,strikeReady:c?.strikeReady===true,
        aheadM:dx*heading.x+dy*heading.y,lateralM:-dx*heading.y+dy*heading.x,
        bodyAlignment:Math.cos(p.facingRad)*heading.x+Math.sin(p.facingRad)*heading.y,
@@ -1338,24 +1349,25 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     assert.equal(f.officialMatchPossession,false);
     prior=f;
    }
-   assert.ok(turnRequests>0,'direction requests reached native movement');
-   assert.equal(contactDiagnostic.samples,300);
-   assert.deepEqual(turnStages.map(s=>s.ticks),[180,120]);
-   assert.ok(turnStages.every(s=>s.appliedTouches>0),'both requested turns require an independently verified physical carry action');
-   assert.ok(turnStages.every(s=>s.peakGapM<=1.35),'stay inside witnessed recovery envelope');
-   assert.ok(turnStages.every(s=>s.directionalEvidence.firstRedirectTick!==null),'observe actual redirection, not just a touch');
+   // Emit both trajectories before aggregate outcome assertions, including failures.
    const firstTurn=turnStages[0].directionalEvidence;
    // Baseline bd8e7ec: 151 steps to redirection and 4.4375 m peak old-line drift.
    // Log before asserting, so a failed candidate remains measurable.
    console.log('ME-893 TURN CANDIDATE '+JSON.stringify({shotSide,firstTurn,secondTurn:turnStages[1].directionalEvidence}));
-   results.push({shotSide,firstTurn});
+   results.push({shotSide,firstTurn,turnRequests,contactDiagnostic,turnStages});
    console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
   }finally{lab.dispose();}
  }
  // Evaluate quality only after both mirrored observations have been emitted.
  // Do not hide the opposite-side trace when one side misses the target.
  assert.equal(results.length,2);
- for(const {shotSide,firstTurn} of results){
+ for(const {shotSide,firstTurn,turnRequests,contactDiagnostic,turnStages} of results){
+   assert.ok(turnRequests>0,'direction requests reached native movement');
+   assert.equal(contactDiagnostic.samples,300);
+   assert.deepEqual(turnStages.map(s=>s.ticks),[180,120]);
+   assert.ok(turnStages.every(s=>s.appliedTouches>0),'both requested turns require an independently verified physical carry action');
+   assert.ok(turnStages.every(s=>s.peakGapM<=1.35),'stay inside witnessed recovery envelope');
+   assert.ok(turnStages.every(s=>s.directionalEvidence.firstRedirectTick!==null),'observe actual redirection, not just a touch');
   assert.ok(firstTurn.firstRedirectTick-firstTurn.requestTick+1<147,shotSide+': first turn must improve on the 2c3ca80 delay');
   assert.ok(firstTurn.peakOldLineBallM<4.39,shotSide+': first turn must improve on the 2c3ca80 overrun');
   assert.ok(firstTurn.peakGapM<=.80,shotSide+': preserve the earlier gap improvement');
