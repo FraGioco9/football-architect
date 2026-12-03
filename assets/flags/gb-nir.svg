@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="flag-icons-gb-nir" viewBox="0 0 640 480">
-<defs><mask id="fa-flag-rounded-gb-nir" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fa-flag-rounded-gb-nir)">
+<defs><mask id="fc-flag-rounded-gb-nir" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="480"><rect x="0" y="0" width="640" height="480" rx="80" ry="80" fill="#fff"/></mask></defs><g mask="url(#fc-flag-rounded-gb-nir)">
   <path fill="#fff" d="M0 0h640v480H0z"/>
   <rect fill="#fff" fill-rule="evenodd" rx="0" ry="0"/>
   <rect id="gb-nir-a" width="640" height="96" y="192" fill="#c00" fill-rule="evenodd" rx="0" ry="0"/>

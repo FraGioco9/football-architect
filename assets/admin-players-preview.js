@@ -3,7 +3,7 @@
  const compactPlayerName=full=>{const m=/^(\S+)\s+(.+)$/u.exec(String(full||'').trim());return m&&!/^\p{L}\.$/u.test(m[1])?Array.from(m[1])[0]+'. '+m[2]:String(full||'').trim()};
  const host=document.querySelector('#app-admin'),root=host?.querySelector('[data-admin-players-preview-page]');
  if(!root)return;
- const permissionCache=window.faAdminPermissionsCache?.create(window);
+ const permissionCache=window.fcAdminPermissionsCache?.create(window);
  const groups=Object.freeze({
   technical:['passing','technique','dribbling','shooting','crossing','tackling','marking','heading'],
   mental:['vision','positioning','decisions','composure'],
@@ -91,7 +91,7 @@
   if(key==='positions')return t.columns[2];
   if(key==='height')return t.columns[3];
   if(key==='foot')return t.columns[4];
-  if(key==='market_value_cc')return window.faMarketValue?.label(language())||'Market value';
+  if(key==='market_value_cc')return window.fcMarketValue?.label(language())||'Market value';
   return attributeName(key);
  }
  function renderHead(){
@@ -139,11 +139,11 @@
  }
  function addCell(row,value){const td=document.createElement('td');td.textContent=String(value);row.append(td);}
  function flagCell(row,player){
-  const code=player.nationality,flags=window.faPlayersNationality?.flags||{},flag=flags[code];
+  const code=player.nationality,flags=window.fcPlayersNationality?.flags||{},flag=flags[code];
   const td=document.createElement('td');
   if(flag){
    const image=document.createElement('img');image.className='app-players-nationality-flag';
-   image.dataset.playerCountry=code;image.alt=window.faPlayersNationality.name(code);image.tabIndex=0;
+   image.dataset.playerCountry=code;image.alt=window.fcPlayersNationality.name(code);image.tabIndex=0;
    image.width=20;image.height=15;image.src='/assets/flags/'+flag+'.svg';td.append(image);
   }else td.textContent=code||'—';
   row.append(td);
@@ -205,7 +205,7 @@
      addCell(row,Number.isSafeInteger(player.age)?player.age:Number.isSafeInteger(player.initial_age)?player.initial_age:'—');
      addCell(row,Number.isSafeInteger(player.height_cm)?player.height_cm+' cm':'—');
      addCell(row,player.preferred_foot==='left'?t.left:player.preferred_foot==='right'?t.right:'—');
-     addCell(row,window.faMarketValue?.formatCompactCc(player.market_value_cc,language())||'—');row.lastElementChild.className='app-market-value-col';
+     addCell(row,window.fcMarketValue?.formatCompactCc(player.market_value_cc,language())||'—');row.lastElementChild.className='app-market-value-col';
     }else{
      addCell(row,positions);
      for(const key of groups[group])addCell(row,Number.isSafeInteger(player.attributes?.[key])?player.attributes[key]:'—');
@@ -240,8 +240,8 @@
    let p=permissionCache?.read();
    if(p===null||p===undefined){
     const permitted=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
-    if(!permitted.ok){if(permitted.status===401){permissionCache?.write([]);window.faInboxNavigation?.clear()}throw new Error('permission_denied');}
-    const data=await permitted.json();window.faInboxNavigation?.accept(data);p=Array.isArray(data.permissions)?data.permissions:[];
+    if(!permitted.ok){if(permitted.status===401){permissionCache?.write([]);window.fcInboxNavigation?.clear()}throw new Error('permission_denied');}
+    const data=await permitted.json();window.fcInboxNavigation?.accept(data);p=Array.isArray(data.permissions)?data.permissions:[];
     permissionCache?.write(p);
    }
    // Cached UI permissions never replace backend authorization below.
@@ -250,13 +250,13 @@
    if(info?.ccDenomination!=='cc-denomination-v2'||info.draftId!==id||!Array.isArray(info.candidates)||info.candidates.length!==info.summary?.count||!info.options||!['preview','committed'].includes(info.status))
     throw new Error('invalid_draft');
    // Announce access only after the protected draft API has confirmed it.
-   window.faAdminAccess=true;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:true}));
+   window.fcAdminAccess=true;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:true}));
    draft=info;saved=info.status==='committed';
    if(saved)receipt.textContent=info.summary.count+' '+tr().saved+' · '+info.draftId;
    status='ready';feedback.textContent='';
   }catch(e){
    if(e.message==='permission_denied'||/^authorization_(401|403)$/.test(e.message)){
-    window.faAdminAccess=false;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:false}));
+    window.fcAdminAccess=false;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:false}));
    }
    status=e.message==='permission_denied'?'denied':'error';feedback.textContent=tr().error;
   }
@@ -321,7 +321,7 @@
   try{const ref=new URL(document.referrer);fromGenerator=ref.origin===location.origin&&ref.pathname==='/admin/players';}catch{}
   if(fromGenerator&&history.length>1){history.back();return;}
   // Direct/replaced previews: use an ephemeral history-state handoff, no storage.
-  history.replaceState({faAdminGeneratorOptions:draft.options},'',destination.pathname+destination.search+destination.hash);
+  history.replaceState({fcAdminGeneratorOptions:draft.options},'',destination.pathname+destination.search+destination.hash);
   location.reload();
  });
  regen.addEventListener('click',()=>{void regenerate();});

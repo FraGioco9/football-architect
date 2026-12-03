@@ -15,10 +15,11 @@
  // Public pages do not load the Admin-only helper, but share the same
  // per-tab validated UI snapshot. No sensitive credentials are cached.
  function publicPermissionsCache(win){
-  if(win.faAdminPermissionsCache?.create)return win.faAdminPermissionsCache.create(win);
-  const KEY='fa:admin:permissions:v1',ANON='fa:player:anonymous:v1';
+  if(win.fcAdminPermissionsCache?.create)return win.fcAdminPermissionsCache.create(win);
+  const KEY='fc:admin:permissions:v1',ANON='fc:player:anonymous:v1';
   let storage=null;
   try{storage=win.sessionStorage}catch{/* unavailable */}
+  for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1','fa:player:account-entry:v1']){try{storage?.removeItem(key)}catch{}}
   const clear=()=>{try{storage?.removeItem(KEY)}catch{/* no storage */}};
   try{
    const kind=win.performance?.getEntriesByType?.('navigation')?.[0]?.type;
@@ -44,35 +45,55 @@
   };
  }
  // Only UI hints are stored, never messages, account IDs or credentials.
- const inboxKey='fa:inbox:hint:v1',epochKey='fa:inbox:session-epoch:v1';
+ const inboxKey='fc:inbox:hint:v1',epochKey='fc:inbox:session-epoch:v1';
+ // Temporary mixed-version bridge: old documents still observe the FA epoch.
+ // Never import a legacy account hint. Bind new hints to both epoch values.
+ const legacyInboxKey='fa:inbox:hint:v1',legacyEpochKey='fa:inbox:session-epoch:v1';
  const validCount=n=>n===null||Number.isSafeInteger(n)&&n>=0;
  function inboxHint(win){
-  const epoch=()=>{try{return win.localStorage.getItem(epochKey)||''}catch{return null}};
+  const epoch=()=>{try{return JSON.stringify([win.localStorage.getItem(epochKey)||'',win.localStorage.getItem(legacyEpochKey)||''])}catch{return null}};
+  let observed=epoch();
+  const clear=()=>{for(const key of [inboxKey,legacyInboxKey]){try{win.sessionStorage.removeItem(key)}catch{}}};
   return {
    read(){try{const e=epoch(),v=JSON.parse(win.sessionStorage.getItem(inboxKey)||'null');return e!==null&&v&&v.epoch===e&&validCount(v.count)?v:null}catch{return null}},
-   write(count){const e=epoch();try{if(e!==null&&validCount(count))win.sessionStorage.setItem(inboxKey,JSON.stringify({epoch:e,count}))}catch{}},
-   clear(){try{win.sessionStorage.removeItem(inboxKey)}catch{}},
-   invalidate(){this.clear();try{win.localStorage.setItem(epochKey,win.crypto.randomUUID())}catch{}}
+   hasStored(){try{return win.sessionStorage.getItem(inboxKey)!==null||win.sessionStorage.getItem(legacyInboxKey)!==null}catch{return false}},
+   write(count){const e=epoch();try{if(e!==null&&validCount(count)){win.sessionStorage.setItem(inboxKey,JSON.stringify({epoch:e,count}));win.sessionStorage.removeItem(legacyInboxKey)}}catch{}},
+   clear,
+   invalidate(){
+    clear();
+    // Write the same opaque marker to both namespaces. Independent attempts
+    // preserve invalidation for new or old documents if either write fails.
+    try{
+     const marker=win.crypto.randomUUID();
+     for(const key of [legacyEpochKey,epochKey]){try{win.localStorage.setItem(key,marker)}catch{}}
+    }catch{}
+    observed=epoch();
+   },
+   epochChanged(key){
+    if(key!==epochKey&&key!==legacyEpochKey&&key!==null)return false;
+    const next=epoch(),changed=key===null||next===null||next!==observed;
+    observed=next;return changed;
+   }
   };
  }
  const inboxWords={
   en:['Inbox','unread messages'],de:['Posteingang','ungelesene Nachrichten'],es:['Bandeja de entrada','mensajes no leídos'],fr:['Boîte de réception','messages non lus'],it:['Posta in arrivo','messaggi non letti']
  };
  function mountInboxNavigation(win){
-  const doc=win.document,sidebar=doc.getElementById('shell-sidebar'),target=sidebar?.querySelector('.fa-shell-nav-secondary .fa-shell-nav-group-items');
-  if(!target||win.faInboxNavigation)return;
+  const doc=win.document,sidebar=doc.getElementById('shell-sidebar'),target=sidebar?.querySelector('.fc-shell-nav-secondary .fc-shell-nav-group-items');
+  if(!target||win.fcInboxNavigation)return;
   const hint=inboxHint(win);
   try{if(win.performance?.getEntriesByType?.('navigation')?.[0]?.type==='reload')hint.clear()}catch{}
   let value=hint.read(),entry=null,hidden=false;
-  try{if(!value&&win.sessionStorage.getItem(inboxKey)){hint.clear();win.sessionStorage.removeItem('fa:admin:permissions:v1');win.sessionStorage.removeItem('fa:player:anonymous:v1')}}catch{}
+  try{if(!value&&hint.hasStored()){hint.clear();win.sessionStorage.removeItem('fc:admin:permissions:v1');win.sessionStorage.removeItem('fc:player:anonymous:v1')}}catch{}
   const paint=()=>{
    const words=inboxWords[doc.documentElement.lang]||inboxWords.en;
    if(!value){entry?.remove();entry=null;sidebar.removeAttribute('data-inbox-authenticated');return}
    sidebar.setAttribute('data-inbox-authenticated','');
    if(!entry||!entry.isConnected){
-    entry=doc.createElement('a');entry.id='app-nav-inbox';entry.className='fa-shell-link';entry.dataset.shellItem='inbox';
+    entry=doc.createElement('a');entry.id='app-nav-inbox';entry.className='fc-shell-link';entry.dataset.shellItem='inbox';
     const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');
-    for(const [k,v] of Object.entries({class:'fa-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))icon.setAttribute(k,v);
+    for(const [k,v] of Object.entries({class:'fc-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))icon.setAttribute(k,v);
     for(const [tag,attrs] of [['rect',{x:3,y:5,width:18,height:14,rx:2}],['path',{d:'m3.7 6.3 7 6a2 2 0 0 0 2.6 0l7-6'}]]){const el=doc.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));icon.append(el)}
     const label=doc.createElement('span');label.className='inbox-nav-label';
     const badge=doc.createElement('strong');badge.className='inbox-nav-count';badge.setAttribute('aria-hidden','true');
@@ -90,21 +111,21 @@
   function accept(data){
    if(!data||!Object.hasOwn(data,'inboxUnreadCount')||!validCount(data.inboxUnreadCount))return;
    value={count:data.inboxUnreadCount};hint.write(value.count);
-   try{win.sessionStorage.removeItem('fa:player:anonymous:v1')}catch{}
+   try{win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}
    paint();
   }
   function clear(){value=null;hint.clear();paint()}
   function invalidate(){hint.invalidate();clear()}
-  win.faInboxNavigation={accept,clear,invalidate};
-  win.addEventListener('fa:inbox-count',event=>{
+  win.fcInboxNavigation={accept,clear,invalidate};
+  win.addEventListener('fc:inbox-count',event=>{
    const n=event.detail?.unreadCount;
    if(n===null)clear();else if(Number.isSafeInteger(n)&&n>=0)accept({inboxUnreadCount:n});
   });
-  win.addEventListener('fa:navigation-change',paint);
+  win.addEventListener('fc:navigation-change',paint);
   win.addEventListener('popstate',paint);
   win.addEventListener('pagehide',()=>{hidden=true;paint()});
   win.addEventListener('pageshow',event=>{if(event.persisted){hidden=false;value=hint.read();paint()}});
-  win.addEventListener('storage',event=>{if(event.key===epochKey||event.key===null){clear();try{win.sessionStorage.removeItem('fa:admin:permissions:v1');win.sessionStorage.removeItem('fa:player:anonymous:v1')}catch{}win.dispatchEvent(new win.CustomEvent('fa:inbox-session-invalidated'))}});
+  win.addEventListener('storage',event=>{if(hint.epochChanged(event.key)){clear();try{win.sessionStorage.removeItem('fc:admin:permissions:v1');win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}win.dispatchEvent(new win.CustomEvent('fc:inbox-session-invalidated'))}});
   new win.MutationObserver(()=>{win.queueMicrotask(paint)}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   paint();
  }
@@ -113,7 +134,7 @@
   const onAdmin=/^\/admin(?:\/(?:calendar|contracts|licenses|rewards|economy|reset|players(?:\/preview(?:\/player)?)?))?$/.test(win.location.pathname.replace(/\/+$/,''));
   const permissionsCache=publicPermissionsCache(win);
   const accountPage=/^\/(?:account|inbox)(?:\/|$)/.test(win.location.pathname);
-  const navHint='fa:admin:nav-visible:v1';
+  const navHint='fc:admin:nav-visible:v1';
   let entry=doc.getElementById('app-nav-admin'),request=0;
   const remember=allowed=>{try{if(allowed)win.sessionStorage.setItem(navHint,'1');else win.sessionStorage.removeItem(navHint)}catch{/* hint only */}};
   function paint(){
@@ -126,15 +147,15 @@
    remember(allowed);
    if(!allowed){entry?.remove();entry=null;return;}
    if(!entry){
-    entry=doc.createElement('a');entry.id='app-nav-admin';entry.className='fa-shell-link';
+    entry=doc.createElement('a');entry.id='app-nav-admin';entry.className='fc-shell-link';
     const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');
-    icon.setAttribute('class','fa-icon');icon.setAttribute('width','18');icon.setAttribute('height','18');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.8');icon.setAttribute('aria-hidden','true');
+    icon.setAttribute('class','fc-icon');icon.setAttribute('width','18');icon.setAttribute('height','18');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.8');icon.setAttribute('aria-hidden','true');
     const shape=doc.createElementNS('http://www.w3.org/2000/svg','path');shape.setAttribute('d','M12 3 3 7v5c0 5 4 8 9 10 5-2 9-5 9-10V7Z M8 12l3 3 5-6');icon.append(shape);
     const label=doc.createElement('span');label.textContent='Admin';entry.append(icon,label);settings.after(entry);
    }
    paint();
   }
-  const anonymousHint=()=>{try{return win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{return false}};
+  const anonymousHint=()=>{try{return win.sessionStorage.getItem('fc:player:anonymous:v1')==='1'}catch{return false}};
   async function check(){
    const ticket=++request,previousAnonymous=anonymousHint();
    // Leave the first-paint link stable during a pending permission recheck.
@@ -150,39 +171,39 @@
      void response.body.cancel().catch(()=>{});
     if(ticket!==request)return;
     if(response.ok&&Array.isArray(value?.permissions)){
-     try{win.sessionStorage.removeItem('fa:player:anonymous:v1')}catch{}
-     win.faInboxNavigation?.accept(value);
+     try{win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}
+     win.fcInboxNavigation?.accept(value);
      permissionsCache.write(value.permissions);
      show(canAccessAdmin(value.permissions));
     }else if(response.status===401||response.status===403){
      if(response.status===401){
-      win.faInboxNavigation?.clear();
+      win.fcInboxNavigation?.clear();
       permissionsCache.write([]);
-      try{win.sessionStorage.setItem('fa:player:anonymous:v1','1')}catch{/* storage disabled */}
+      try{win.sessionStorage.setItem('fc:player:anonymous:v1','1')}catch{/* storage disabled */}
      }else permissionsCache.clear();
      show(false);
     }
     // Transient API errors do not change sidebar geometry or grant access.
    }catch{/* Offline/timeouts preserve the previous presentation hint. */}
-   finally{win.clearTimeout(timer);if(previousAnonymous!==anonymousHint())win.dispatchEvent?.(new Event('fa:navigation-change'))}
+   finally{win.clearTimeout(timer);if(previousAnonymous!==anonymousHint())win.dispatchEvent?.(new Event('fc:navigation-change'))}
   }
   // The Admin controller has its own fresh permission checks, including refresh
   // and revocation. Reuse that state here instead of duplicating its request.
   if(onAdmin){
    // The protected page publishes a definitive result; don't mistake pending for denial.
-   if(typeof win.faAdminAccess==='boolean')show(win.faAdminAccess);
+   if(typeof win.fcAdminAccess==='boolean')show(win.fcAdminAccess);
    else{
     const cached=permissionsCache.read();
     if(cached!==null)show(canAccessAdmin(cached));else paint();
    }
-   win.addEventListener('fa:admin-access',event=>show(event.detail===true));
+   win.addEventListener('fc:admin-access',event=>show(event.detail===true));
   }else if(accountPage){
    // Account pages reuse the menu hint without a duplicate anonymous 401.
    const cached=permissionsCache.read();
    if(cached!==null)show(canAccessAdmin(cached));else paint();
   }else{
    void check();
-   win.addEventListener('fa:inbox-session-invalidated',()=>{permissionsCache.clear();void check()});
+   win.addEventListener('fc:inbox-session-invalidated',()=>{permissionsCache.clear();void check()});
    // BFCache restores keep the last tab snapshot; no redundant 401 requests.
    // A real reload creates a new document and invalidates the snapshot above.
   }
@@ -196,14 +217,14 @@
   if(!link.hasAttribute('data-app-profile')||!win.document.querySelector('[data-shell-context]'))link.href=profileDestination(false,link.href,win.document.documentElement.lang);
   let pending=false;
   const release=()=>{pending=false;link.removeAttribute('aria-busy')};
-  win.addEventListener('pageshow',event=>{if(event.persisted){release();win.dispatchEvent(new Event('fa:navigation-change'))}});
+  win.addEventListener('pageshow',event=>{if(event.persisted){release();win.dispatchEvent(new Event('fc:navigation-change'))}});
   link.addEventListener('click',event=>{
    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    const destination=new URL(link.href,win.location.href);
    if(destination.origin!==win.location.origin)return;
    event.preventDefault();if(pending)return;
    let confirmedAnonymous=false;
-   try{confirmedAnonymous=win.sessionStorage.getItem('fa:player:anonymous:v1')==='1'}catch{/* no storage */}
+   try{confirmedAnonymous=win.sessionStorage.getItem('fc:player:anonymous:v1')==='1'}catch{/* no storage */}
    const signIn=link.dataset.shellIdentity==='signin'||confirmedAnonymous||destination.pathname==='/account/login';
    const target=profileDestination(!signIn,destination.href,win.document.documentElement.lang);
    // Clicking the current account/login destination is a no-op, not a reload.
@@ -212,14 +233,14 @@
    pending=true;link.setAttribute('aria-busy','true');
    // Both destinations own their authoritative session GET. No preliminary
    // session request and no session payload or credentials stored in the tab.
-   win.faLoginReturn?.remember();
+   win.fcLoginReturn?.remember();
    try{
     if(signIn){
-     win.sessionStorage.removeItem('fa:player:account-entry:v1');
-     if(confirmedAnonymous)win.sessionStorage.setItem('fa:player:skip-login-session-probe:v1','1');
+     win.sessionStorage.removeItem('fc:player:account-entry:v1');
+     if(confirmedAnonymous)win.sessionStorage.setItem('fc:player:skip-login-session-probe:v1','1');
     }else{
-     win.sessionStorage.removeItem('fa:player:skip-login-session-probe:v1');
-     win.sessionStorage.setItem('fa:player:account-entry:v1','1');
+     win.sessionStorage.removeItem('fc:player:skip-login-session-probe:v1');
+     win.sessionStorage.setItem('fc:player:account-entry:v1','1');
     }
    }catch{/* no storage */}
    try{win.location.assign(target)}catch{release()}

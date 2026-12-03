@@ -60,17 +60,17 @@ test('CAL-IMP-04 isolated Chrome Back Forward restores navigation context',{time
       for(let i=0;i<100;i++){if(await run("location.href.startsWith("+JSON.stringify(base)+")&&document.readyState==='complete'&&document.documentElement.dataset.calendarReady==='true'"))return;await delay(100)}
       throw Error('Calendar did not initialize: '+JSON.stringify(await run('({url:location.href,errors:window.__calendarErrors})')));
     }
-    const measure=()=>run(`(()=>{const root=document.getElementById('world-calendar'),visible=[...root.querySelectorAll('[data-calendar-day]')].filter(b=>b.getClientRects().length),rows=[...root.querySelectorAll('[data-week]')].filter(r=>r.getClientRects().length);return {view:document.documentElement.dataset.calendarView,selection:window.faWorldCalendar.getSelection(),rows:rows.length,visible:visible.length,scroll:root.scrollWidth,width:root.clientWidth,body:document.documentElement.scrollWidth,viewport:innerWidth,clipped:[...root.querySelectorAll('button,.calendar-event,.calendar-day-kind,.calendar-note,.calendar-selected')].filter(n=>n.getClientRects().length&&n.scrollWidth>n.clientWidth+1).map(n=>n.className+':'+n.textContent),errors:window.__calendarErrors}})()`);
+    const measure=()=>run(`(()=>{const root=document.getElementById('world-calendar'),visible=[...root.querySelectorAll('[data-calendar-day]')].filter(b=>b.getClientRects().length),rows=[...root.querySelectorAll('[data-week]')].filter(r=>r.getClientRects().length);return {view:document.documentElement.dataset.calendarView,selection:window.fcWorldCalendar.getSelection(),rows:rows.length,visible:visible.length,scroll:root.scrollWidth,width:root.clientWidth,body:document.documentElement.scrollWidth,viewport:innerWidth,clipped:[...root.querySelectorAll('button,.calendar-event,.calendar-day-kind,.calendar-note,.calendar-selected')].filter(n=>n.getClientRects().length&&n.scrollWidth>n.clientWidth+1).map(n=>n.className+':'+n.textContent),errors:window.__calendarErrors}})()`);
     await cmd('Page.enable');await cmd('Runtime.enable');
     await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.__calendarErrors=[];addEventListener('error',e=>window.__calendarErrors.push(e.message));addEventListener('unhandledrejection',e=>window.__calendarErrors.push(String(e.reason)));"});
     // CAL-IMP-04: deterministic same-document browser Back/Forward history.
     await visit();
-    assert.equal(await run("!!window.faWorldCalendar"),true);
+    assert.equal(await run("!!window.fcWorldCalendar"),true);
     const routes=['/calendar?season=1&calendarView=season','/calendar?season=1&calendarView=week&week=2','/calendar?season=1&calendarView=season','/calendar?season=1&calendarView=week&week=4'];
     await run("history.replaceState(null,'',"+JSON.stringify(routes[0])+")");
     for(const route of routes.slice(1))await run("history.pushState(null,'',"+JSON.stringify(route)+")");
     await run("dispatchEvent(new PopStateEvent('popstate'))");
-    const historyCheck=()=>run("({url:location.pathname+location.search,view:window.faWorldCalendar?.getSelection?.().view,week:document.documentElement.dataset.calendarWeek,dayParam:new URL(location.href).searchParams.has('day')})");
+    const historyCheck=()=>run("({url:location.pathname+location.search,view:window.fcWorldCalendar?.getSelection?.().view,week:document.documentElement.dataset.calendarWeek,dayParam:new URL(location.href).searchParams.has('day')})");
     for(let i=2;i>=0;i--){
       await run("history.back()");
       for(let n=0;n<100&&(await historyCheck()).url!==routes[i];n++)await delay(30);

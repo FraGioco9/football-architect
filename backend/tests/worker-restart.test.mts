@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 import {openLocalDatabase,manageAccount} from '../tools/operator-local.mts';
 
 test('real Wrangler canonical initialize/read and idempotent audit survive restart', {timeout:180000},async()=>{
- const state=await mkdtemp(join(tmpdir(),'fa-world-restart-'));
+ const state=await mkdtemp(join(tmpdir(),'fc-world-restart-'));
  const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const port=(server.address() as {port:number}).port;await new Promise<void>(r=>server.close(()=>r()));
  const origin='http://127.0.0.1:'+port,password='worker-restart-synthetic-password-2026';
  let child:ReturnType<typeof spawn>|undefined,logs='';

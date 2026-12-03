@@ -1,5 +1,5 @@
 // ME-PHYS-08 — diagnostic speed-dependent aerodynamic drag proxy ONLY.
-// Literature-informed shape, not wind-tunnel measurements for a Football Architect ball.
+// Literature-informed shape, not wind-tunnel measurements for a Football Conductor ball.
 // Hong (2024), Korean Journal of Sport Science 35(2), table 2–3: Euro 2024
 // transition around 12 m/s; Cd 0.21 at ~19 m/s and 0.24 at ~32 m/s.
 // Values at 0/7/12 m/s are explicit modelling hypotheses, NOT measured knots.

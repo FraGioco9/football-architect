@@ -37,10 +37,11 @@ function element(properties = {}) {
   };
 }
 
-function render(saved = null, deny = false) {
+function render(saved = null, deny = false, canonical = null, writeBlocked = false) {
   const stored = new Map();
   const navigation = [];
   if (saved !== null) stored.set("football-architect:language", saved);
+  if (canonical !== null) stored.set("football-conductor:language", canonical);
   const options = optionMatches.map(match => element({ id: match[1], dataset: { language: match[2] }, textContent: match[3] }));
   const labels = [...html.matchAll(/data-i18n="([^"]+)"/g)].map(match => element({ dataset: { i18n: match[1] } }));
   const trigger = element({ id: "site-language" });
@@ -70,7 +71,8 @@ function render(saved = null, deny = false) {
   };
   const localStorage = {
     getItem(key) { if (deny) throw Error("storage denied"); return stored.get(key) ?? null; },
-    setItem(key, value) { if (deny) throw Error("storage denied"); stored.set(key, value); }
+    setItem(key, value) { if (deny||writeBlocked) throw Error("storage denied"); stored.set(key, value); },
+    removeItem(key) { if(deny) throw Error("storage denied"); stored.delete(key); }
   };
   const window = { localStorage, location: { assign(href) { navigation.push(href); } } };
   runInNewContext(js, { document, window }, { timeout: 2000 });
@@ -105,7 +107,7 @@ test("pointer choice updates five languages, selection and persisted preference"
     assert.equal(r.trigger.getAttribute("aria-expanded"), "true");
     r.options[index].fire("click");
     assert.equal(r.document.documentElement.lang, language);
-    assert.equal(r.stored.get("football-architect:language"), language);
+    assert.equal(r.stored.get("football-conductor:language"), language);
     assert.equal(r.languageValue.textContent, r.options[index].textContent);
     assert.equal(r.menu.hidden, true);
     assert.equal(r.trigger.getAttribute("aria-expanded"), "false");
@@ -275,4 +277,16 @@ test("an app shell without the site language menu still gets its keyboard skip l
   assert.deepEqual(inserted, [skip]);
   assert.equal(skip.href, "#main-content");
   assert.equal(skip.textContent, "Vai al contenuto principale");
+});
+
+
+test("language preference moves to the canonical namespace, preserving validated legacy values",()=>{
+  const s=render("it");assert.equal(s.document.documentElement.lang,"it");
+  assert.equal(s.stored.get("football-conductor:language"),"it");
+  assert.equal(s.stored.has("football-architect:language"),false);
+  assert.equal(render("it",false,"de").document.documentElement.lang,"de");
+  assert.equal(render("it",false,"invalid").document.documentElement.lang,"it");
+  const denied=render("it",false,null,true);assert.equal(denied.document.documentElement.lang,"it");
+  assert.equal(denied.stored.get("football-architect:language"),"it");
+  assert.equal(denied.stored.has("football-conductor:language"),false);
 });

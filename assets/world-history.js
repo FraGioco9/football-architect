@@ -1,6 +1,6 @@
 /* #581: view-only World History. Never derive sporting results in the browser. */
 (()=>{'use strict';
- if(window.faMountWorldHistory)return;
+ if(window.fcMountWorldHistory)return;
  const mounted=new WeakMap();
  function mount(root){
  if(!root)return null;
@@ -32,7 +32,7 @@
   archive.innerHTML=skeletonMarkup;
   if(debugActive())for(const row of [...archive.querySelectorAll('.fa-world-history-skeleton-row')].slice(16))row.remove();
  };
- const debugActive=()=>window.faDevPreviewMode===true&&window.faDebugEnabled===true;
+ const debugActive=()=>window.fcDevPreviewMode===true&&window.fcDebugEnabled===true;
  const text=(node,value)=>{node.textContent=value;return node};
  const make=(tag,cls,content)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(content!==undefined)el.textContent=content;return el};
  // Official competition names are the same published identities used in Matches.
@@ -77,7 +77,7 @@
   value:root.querySelector('#world-history-'+id+'-value'),
   binding:null
  }));
- const contentPane=document.querySelector('.fa-shell-content-scroll');
+ const contentPane=document.querySelector('.fc-shell-content-scroll');
  function syncFilter(item){
   const selected=item.select.selectedOptions[0];
   item.value.textContent=selected?.textContent||'';
@@ -100,7 +100,7 @@
   });
   item.menu.replaceChildren(...nodes);
   if(item.binding)item.binding.update(nodes);
-  else item.binding=window.faBindCompetitionMenu(item.trigger,item.menu,nodes,value=>{
+  else item.binding=window.fcBindCompetitionMenu(item.trigger,item.menu,nodes,value=>{
    if(!active())return;
    item.select.value=value;syncFilter(item);updateUrl();
   },item.control,{fitViewport:true,boundary:contentPane,signal});
@@ -325,7 +325,7 @@
   if(debugActive())pendingDebug();
   else {++request;loading=false;void load();}
  },{signal});
- for(const event of ['fa:dev-progress-change','fa:dev-world-day-change'])
+ for(const event of ['fc:dev-progress-change','fc:dev-world-day-change'])
   window.addEventListener(event,pendingDebug,{signal});
  window.addEventListener('fa:dev-world-history',event=>{
   if(!active()||!debugActive())return;
@@ -355,7 +355,7 @@
  void loadCompetitionMetadata();
  void load();return dispose;
  }
- window.faMountWorldHistory=mount;
+ window.fcMountWorldHistory=mount;
  const root=document.getElementById('world-history');
  if(location.pathname.replace(/\/+$/,'')==='/history'&&root){
   mount(root);void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});

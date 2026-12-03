@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const page=read('assets/competition-page.js');
 const begin=page.indexOf('  const renderDOM=Object.freeze({');
-const end=page.indexOf('\n  window.faCompetitionRenderDOM=renderDOM;',begin);
+const end=page.indexOf('\n  window.fcCompetitionRenderDOM=renderDOM;',begin);
 assert.ok(begin>=0&&end>begin,'The shared DOM reconciler is part of the mounted competition runtime');
 const dom=runInNewContext(page.slice(begin,end)+';renderDOM',{});
 
@@ -83,8 +83,8 @@ test('SH-02: shared consumer boundary changes neither API authority nor phase po
  assert.match(page,/current\.revision!==expectedRevision/);
  assert.match(page,/renderDOM\.keyed\(tbody,desktop,/);
  assert.match(page,/resetBracket\(new Set\(updates\.filter/);
- assert.match(read('assets/competition-fixtures.js'),/faCompetitionRenderDOM\?\.reorder/);
- assert.match(read('assets/competition-awards.js'),/faCompetitionRenderDOM\?\.sync/);
+ assert.match(read('assets/competition-fixtures.js'),/fcCompetitionRenderDOM\?\.reorder/);
+ assert.match(read('assets/competition-awards.js'),/fcCompetitionRenderDOM\?\.sync/);
  assert.match(read('assets/competition-stats.js'),/previousPresentation===presentation/);
  assert.match(read('assets/competition-history.js'),/previousPresentation/);
  assert.match(read('assets/competition-tabs.js'),/fa:source-change/);

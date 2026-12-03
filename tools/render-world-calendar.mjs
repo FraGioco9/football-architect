@@ -9,15 +9,15 @@ export const calendarBootstrap = `(${function bootCalendar() {
   const validWeek = Number.isInteger(requestedWeek) && requestedWeek >= 1 && requestedWeek <= 8;
   const mobile = window.matchMedia('(max-width:620px), (hover:none) and (pointer:coarse)').matches;
   const view = ['season', 'week'].includes(requestedView) ? requestedView : validWeek || mobile ? 'week' : 'season';
-  const dev = window.faDebugEnabled === true &&
-    (window.faDevPreviewMode === true || window.faDevCalendarClockSnapshot?.source?.kind === 'dev');
+  const dev = window.fcDebugEnabled === true &&
+    (window.fcDevPreviewMode === true || window.fcDevCalendarClockSnapshot?.source?.kind === 'dev');
   let currentSeason = 1, worldDay = 1;
   if (dev) {
     try {
-      const raw = sessionStorage.getItem('football-architect:standings-dev-season');
+      const raw = sessionStorage.getItem('football-conductor:standings-dev-season');
       const storedSeason = raw ? Number(raw) : 1;
       if (Number.isInteger(storedSeason) && storedSeason >= 0 && storedSeason <= 4) currentSeason = storedSeason;
-      const storedDay = Number(sessionStorage.getItem('football-architect:calendar-dev-world-day'));
+      const storedDay = Number(sessionStorage.getItem('football-conductor:calendar-dev-world-day'));
       if (Number.isInteger(storedDay) && storedDay >= 1 && storedDay <= 56) worldDay = storedDay;
     } catch {}
   }

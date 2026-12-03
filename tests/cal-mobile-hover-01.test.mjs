@@ -14,7 +14,7 @@ test('CAL-MOBILE-HOVER-03 touch hover styles and tooltip hidden',()=>{
  assert.match(css,/@media\(hover:none\),\(pointer:coarse\)\{\.calendar-event:hover\{filter:none;outline:none\}\.calendar-marker-tooltip\{display:none!important\}\}/);
 });
 test('CAL-MOBILE-HOVER-04 popup click interaction and keyboard labels preserved',()=>{
- assert.match(script,/window\.faCalendarShowDay=day=>showDay\(day,day\)/);
+ assert.match(script,/window\.fcCalendarShowDay=day=>showDay\(day,day\)/);
  assert.match(script,/marker\.setAttribute\('aria-label',description\)/);
  assert.match(script,/marker\.addEventListener\('click',\(\)=>\{tooltip\.hidden=true\}\)/);
 });

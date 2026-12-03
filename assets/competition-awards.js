@@ -1,7 +1,7 @@
 /* AWARDS-02: presentation only. No winner calculations, no fabricated recipients. */
 (() => {
 "use strict";
-if(window.faMountCompetitionAwards)return;
+if(window.fcMountCompetitionAwards)return;
 const mounted=new WeakMap();
 function mountAwards(panel=document.getElementById("competition-panel-awards")){
 if(!panel)return null;
@@ -65,8 +65,8 @@ function selectAwardState(context,visible){
 // S0-12: the official inaugural preseason is not an awards ceremony.
 // Preserve actual recipients and reserve the existing chip geometry.
 function inauguralPreseason(context){
- const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.faCompetitionSeasonReadState,data=context?.seasonData;
- if(window.faDebugEnabled===true||context?.selectedSeason!==1||
+ const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
+ if(window.fcDebugEnabled===true||context?.selectedSeason!==1||
     snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||
     !(world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing')||
     read?.id!==context.definition.id||read.season!==1)return false;
@@ -127,7 +127,7 @@ function render(context){
   grid.append(card);
  }
  // Confirmed pending awards are meaningful content, not winners to load.
- if(current&&window.faCompetitionRenderDOM?.sync)window.faCompetitionRenderDOM.sync(current,wrap);
+ if(current&&window.fcCompetitionRenderDOM?.sync)window.fcCompetitionRenderDOM.sync(current,wrap);
  else panel.replaceChildren(wrap);
  // In the DOM-sync branch, replacing card contents does not remove siblings.
  // Discard the first-paint skeleton only after live award cards are mounted.
@@ -138,19 +138,19 @@ function render(context){
 const listener=event=>render(event.detail);
 window.addEventListener("fa:competition-context-change",listener);
 const refresh=()=>render(window.faCompetitionContext);
-window.addEventListener('fa:competition-season-read-state',refresh);
+window.addEventListener('fc:competition-season-read-state',refresh);
 window.addEventListener('fa:source-change',refresh);
 const unsubscribeWorld=window.faWorldState?.subscribe?.(refresh);
 const dispose=()=>{
  if(disposed)return;disposed=true;
  window.removeEventListener?.("fa:competition-context-change",listener);
- window.removeEventListener?.('fa:competition-season-read-state',refresh);
+ window.removeEventListener?.('fc:competition-season-read-state',refresh);
  window.removeEventListener?.('fa:source-change',refresh);
  if(typeof unsubscribeWorld==='function')unsubscribeWorld();
  mounted.delete(panel);
 };
 mounted.set(panel,dispose);render(window.faCompetitionContext);return dispose;
 }
-window.faMountCompetitionAwards=mountAwards;
+window.fcMountCompetitionAwards=mountAwards;
 mountAwards();
 })();

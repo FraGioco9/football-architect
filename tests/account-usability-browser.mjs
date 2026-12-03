@@ -2,15 +2,15 @@ import {requestHandshake} from './helpers/request-handshake.mjs';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
-const playwright=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
-const browser=await playwright[process.env.FA_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FA_ACCOUNT_CHROME&&process.env.FA_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
+const browser=await playwright[process.env.FC_AUTH_BROWSER||'chromium'].launch({headless:true,...(process.env.FC_ACCOUNT_CHROME&&process.env.FC_AUTH_BROWSER!=='webkit'?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
 const server=createPreviewServer({subdomains:true,devPreview:false});let checks=0;
 try{
  server.listen(2000,'127.0.0.1');await once(server,'listening');
  for(const language of ['en','de','es','fr','it'])for(const theme of ['dark','light'])for(const width of [320,1440]){
   const context=await browser.newContext({viewport:{width,height:1000}});
   try{
-   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-architect:language',language);localStorage.setItem('football-architect:theme',theme);},{language,theme});
+   await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let writes=0,status=202;
    await page.route('**/api/player/session',r=>r.fulfill({status:401,body:'{}'}));
@@ -23,7 +23,7 @@ try{
    assert.equal(await password.inputValue(),'synthetic-password-2026');
    const nextLanguage=language==='en'?'it':'en';
    assert.equal(await page.locator('#account-language-trigger').count(),0,'Auth no longer shows a language control');
-   await page.evaluate(next=>window.faAccountUI.choose(next),nextLanguage);
+   await page.evaluate(next=>window.fcAccountUI.choose(next),nextLanguage);
    assert.equal(await password.getAttribute('type'),'text');assert.equal(await toggle.getAttribute('aria-label'),nextLanguage==='en'?'Hide password':'Nascondi password');
    assert.equal(await password.inputValue(),'synthetic-password-2026');
    assert.equal(await page.locator('[data-password-help]').getAttribute('data-met'),'true');
@@ -60,7 +60,7 @@ try{
  for(const language of ['en','de','es','fr','it']){
   const context=await browser.newContext();
   try{
-   await context.addInitScript(lang=>localStorage.setItem('football-architect:language',lang),language);
+   await context.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),language);
    const page=await context.newPage();let status=202;
    await page.route('**/api/player/password-reset/request',r=>r.fulfill({status,body:'{}',contentType:'application/json'}));
    await page.route('**/api/player/password-reset/complete',r=>r.fulfill({status:200,body:'{}',contentType:'application/json'}));

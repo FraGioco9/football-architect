@@ -1,6 +1,6 @@
 # DIV-ASSET-A01 — Approved art direction
 
-**Explicitly approved in the conversation.** Tracked by [issue #60](https://github.com/FraGioco9/football-architect/issues/60).
+**Explicitly approved in the conversation.** Tracked by [issue #60](https://github.com/FraGioco9/football-conductor/issues/60).
 
 ## Modern football heraldry
 

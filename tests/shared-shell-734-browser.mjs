@@ -36,7 +36,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     requests.push({stage,method:request.method(),path:u.pathname,search:u.search,status:null});
   });
   await context.addInitScript(()=>{
-   sessionStorage.setItem('football-architect:debug-enabled','off');
+   sessionStorage.setItem('football-conductor:debug-enabled','off');
    window.__faShellPageshow=[];
    window.addEventListener('pageshow',event=>window.__faShellPageshow.push(event.persisted));
   });
@@ -80,8 +80,8 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   // detail headers retain their approved internal alignment.
   const assertPageInset=async label=>{
    const layout=await page.locator('#main-content').evaluate(main=>{
-    const style=getComputedStyle(main),pane=main.closest('.fa-shell-content-scroll');
-    const topbar=document.querySelector('.fa-shell-topbar');
+    const style=getComputedStyle(main),pane=main.closest('.fc-shell-content-scroll');
+    const topbar=document.querySelector('.fc-shell-topbar');
     return {padding:parseFloat(style.paddingTop),token:style.getPropertyValue('--app-page-pad-top').trim(),
      origin:main.getBoundingClientRect().top+pane.scrollTop-pane.getBoundingClientRect().top-pane.clientTop,
      shellGap:pane.getBoundingClientRect().top-topbar.getBoundingClientRect().bottom};
@@ -139,7 +139,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    if(authorized)
     await page.locator('#app-nav-admin').waitFor({state:'attached',timeout:10000});
    else
-    await page.waitForFunction(()=>sessionStorage.getItem('fa:player:anonymous:v1')==='1');
+    await page.waitForFunction(()=>sessionStorage.getItem('fc:player:anonymous:v1')==='1');
 
    // NAV-PERSIST-01: actual same-document navigation; never substitute a new
    // document just because the logo resource is cached.
@@ -153,7 +153,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     return !!window.faNavigationPreview.current()?.club;
    });
    await page.evaluate(()=>{
-    const selectors=['#shell-sidebar','.fa-shell-topbar','.app-brand-symbol',
+    const selectors=['#shell-sidebar','.fc-shell-topbar','.app-brand-symbol',
      '#app-search-trigger','#app-nav-calendar','#app-nav-profile','#main-content'];
     window.__persistentNodes=selectors.map(selector=>[selector,document.querySelector(selector)]);
     window.__persistentNodes.push(['[data-shell-context]',document.querySelector('[data-shell-context]')]);
@@ -176,12 +176,12 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     assert.deepEqual(documentRequests,[],'No full-document request during supported route navigation');
     const active=path.startsWith('/competitions/')?'#app-nav-divisions':({ '/dashboard':'#app-nav-dashboard','/transfers':'[data-shell-word="transfers"]','/clubs':'[data-nav01-clubs]','/competitions':'#app-nav-divisions','/players':'[data-nav01-players]','/players/42':'[data-nav01-players]','/players/43':'[data-nav01-players]','/matches':'[data-nav01-matches]','/matches/42':'[data-nav01-matches]','/matches/43':'[data-nav01-matches]','/history':'[data-nav01-history]','/settings':'#app-nav-settings','/calendar':'#app-nav-calendar' })[path];
     if(path.startsWith('/profile/')){
-      assert.equal(await page.locator('#shell-sidebar .fa-shell-link[aria-current="page"]').count(),0,'public Profile is not Account or Dashboard');
+      assert.equal(await page.locator('#shell-sidebar .fc-shell-link[aria-current="page"]').count(),0,'public Profile is not Account or Dashboard');
     }else if(path.startsWith('/clubs/')){
       const selection=await page.evaluate(path=>{
         const managed=window.faNavigationPreview?.current?.()?.club?.path;
         const expected=managed&&path===managed+'/roster'?['roster']:[];
-        const actual=[...document.querySelectorAll('#shell-sidebar .fa-shell-link[aria-current="page"]')].map(el=>el.dataset.shellItem||el.id||'directory');
+        const actual=[...document.querySelectorAll('#shell-sidebar .fc-shell-link[aria-current="page"]')].map(el=>el.dataset.shellItem||el.id||'directory');
         const clubs=document.querySelector('[data-nav01-clubs]');
         return {expected,actual,clubsActive:clubs.classList.contains('is-active')||clubs.hasAttribute('aria-current')};
       },path);
@@ -421,7 +421,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     await page.locator('#qa-match-link').click();
     await assertPersistent('/matches/'+id);
     await page.waitForFunction(()=>document.querySelector('[data-match-detail]')?.dataset.matchLoad==='missing');
-    assert.equal(await page.evaluate(()=>window.faClubCrestRendererReady),true);
+    assert.equal(await page.evaluate(()=>window.fcClubCrestRendererReady),true);
    };
    await openMatch(42);await openMatch(43);
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/matches/42');
@@ -454,7 +454,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await assertPersistent('/calendar');
    await page.waitForFunction(()=>document.documentElement.dataset.calendarUiReady==='true');
    assert.equal(await page.locator('#world-calendar [data-calendar-day]').count(),56);
-   await page.evaluate(()=>window.faWorldCalendar.setWeek(4));
+   await page.evaluate(()=>window.fcWorldCalendar.setWeek(4));
    await page.waitForFunction(()=>document.documentElement.dataset.calendarWeek==='4');
    await page.locator('#world-calendar [data-calendar-day="22"]').click();
    await page.locator('#calendar-event-dialog').waitFor({state:'visible'});
@@ -468,7 +468,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');
    assert.equal(await page.locator('#calendar-event-dialog,.calendar-marker-tooltip').count(),0,'calendar overlays disposed');
-   assert.equal(await page.evaluate(()=>typeof window.faWorldCalendar),'undefined','calendar controller disposed');
+   assert.equal(await page.evaluate(()=>typeof window.fcWorldCalendar),'undefined','calendar controller disposed');
    await page.goBack({waitUntil:'commit',timeout:30000});
    await assertPersistent('/calendar');
    await page.waitForFunction(()=>document.documentElement.dataset.calendarUiReady==='true'&&

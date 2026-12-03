@@ -1,7 +1,7 @@
 /* CLUB-01: pure presentation shared by generation tests and the browser. */
 ((root,factory)=>{
  const routes=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./routes-registry.js'):root.faRoutesRegistry;
- const model=factory(routes);root.faClubModel=model;
+ const model=factory(routes);root.fcClubModel=model;
  if(typeof module!=='undefined'&&module.exports)module.exports=model;
 })(typeof window!=='undefined'?window:globalThis,(routes)=>{
  'use strict';
@@ -9,9 +9,9 @@
  const domesticLogoUrl=id=>typeof id==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]$/.test(id)
   ?'/assets/competitions/'+id+'/compact.svg':null;
  const compactPlayerName=full=>{const m=/^(\S+)\s+(.+)$/u.exec(String(full||'').trim());return m&&!/^\p{L}\.$/u.test(m[1])?Array.from(m[1])[0]+'. '+m[2]:String(full||'').trim()};
- const marketUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./market-value-format.js'):globalThis.faMarketValue;
- const fixtureUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./club-fixtures.js'):globalThis.faClubFixtures;
- const recordsUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./club-records.js'):globalThis.faClubRecords;
+ const marketUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./market-value-format.js'):globalThis.fcMarketValue;
+ const fixtureUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./club-fixtures.js'):globalThis.fcClubFixtures;
+ const recordsUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./club-records.js'):globalThis.fcClubRecords;
  const views=['overview','roster','fixtures','records','history'];
  const rosterFlags=Object.freeze({
   ESP:'es',ARG:'ar',FRA:'fr',ENG:'gb-eng',POR:'pt',BRA:'br',MAR:'ma',BEL:'be',NED:'nl',MEX:'mx',

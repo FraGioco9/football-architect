@@ -259,12 +259,12 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    assert.equal((await logout).status(),200);
    await admin.waitForURL(url=>url.pathname==='/account/login');
    await admin.waitForFunction(()=>document.documentElement.dataset.accountReady==='true'&&
-    sessionStorage.getItem('fa:player:skip-login-session-probe:v1')===null);
+    sessionStorage.getItem('fc:player:skip-login-session-probe:v1')===null);
    assert.equal(accountCount('/api/player/logout','POST'),1,'one guarded logout POST');
    assert.equal(accountCount('/api/player/session'),1,
     'Login consumes logout marker without immediately repeating a 401 session probe');
    assert.equal(accountCount('/api/player/permissions'),0,'Account handoff avoids extra permissions GETs');
-   assert.equal(await admin.evaluate(()=>sessionStorage.getItem('fa:admin:permissions:v1')),null,
+   assert.equal(await admin.evaluate(()=>sessionStorage.getItem('fc:admin:permissions:v1')),null,
     'Logout purges the per-tab UI grant snapshot');
    const previous=accountRequests.length;
    const codes=await admin.evaluate(async()=>{

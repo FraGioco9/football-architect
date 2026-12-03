@@ -12,7 +12,7 @@ const countries = ["br","de","eng","es","fr","it","nl","pt"];
 const routes = countries.flatMap(country=>[1,2].map(tier=>
   "competitions/"+country+"-"+tier+"/index.html"));
 
-function boot(value,blocked=false) {
+function boot(value,blocked=false,{canonical,writeBlocked=false,returnEntries=[],referrer=''}={}) {
   const attrs={};
   const buttons=["dark","light"].map(themeChoice=>({
     dataset:{themeChoice},attrs:{},handlers:{},
@@ -27,23 +27,29 @@ function boot(value,blocked=false) {
   const meta={setAttribute(name,value){attrs[name]=value;}};
   const events={};
   const storage=new Map(value===undefined?[]:[["football-architect:theme",value]]);
+  if(canonical!==undefined)storage.set("football-conductor:theme",canonical);
+  const returns=new Map(returnEntries);
+  const sessionStorage={getItem:key=>returns.get(key)??null,setItem:(key,value)=>returns.set(key,value),removeItem:key=>returns.delete(key)};
+  const location=new URL("https://app.example.test/calendar?season=2");
   const window={
+    faRoutesRegistry:{parseRoute:path=>["/calendar","/dashboard"].includes(path)},
     localStorage:{
       getItem:key=>{if(blocked)throw Error("Storage blocked");return storage.get(key)??null;},
-      setItem:(key,value)=>{if(blocked)throw Error("Storage blocked");storage.set(key,value);}
+      setItem:(key,value)=>{if(blocked||writeBlocked)throw Error("Storage blocked");storage.set(key,value);},
+      removeItem:key=>{if(blocked)throw Error("Storage blocked");storage.delete(key);}
     },
     addEventListener:(type,callback)=>events[type]=callback
   };
   const document={
-    readyState:"loading",
+    readyState:"loading",referrer,
     documentElement:{setAttribute:(key,value)=>attrs[key]=value},
     querySelector:()=>meta,
     querySelectorAll:selector=>selector==="[data-theme-choice]"?buttons:
       selector===".brand-image, .app-brand-symbol"?[img]:[],
     addEventListener:(type,callback)=>events[type]=callback
   };
-  runInNewContext(source,{window,document},{timeout:1000});
-  return {attrs,buttons,img,events,storage,window};
+  runInNewContext(source,{window,document,sessionStorage,location,URL},{timeout:1000});
+  return {attrs,buttons,img,events,storage,window,returns};
 }
 
 test("theme defaults to dark, with invalid or inaccessible saved values",()=>{
@@ -71,14 +77,14 @@ test("saved Light applies before document-ready, persists, and follows other tab
   assert.equal(s.img.src,"../../assets/brand/symbol-light.svg");
   assert.equal(s.buttons[1].attrs["aria-pressed"],"true");
   s.buttons[0].handlers.click();
-  assert.equal(s.storage.get("football-architect:theme"),"dark");
+  assert.equal(s.storage.get("football-conductor:theme"),"dark");
   assert.equal(s.img.src,"../../assets/brand/symbol-dark.svg");
-  s.events.storage({key:"football-architect:theme",newValue:"light"});
+  s.events.storage({key:"football-conductor:theme",newValue:"light"});
   assert.equal(s.attrs["data-theme"],"light");
-  assert.equal(s.storage.get("football-architect:theme"),"dark");
+  assert.equal(s.storage.get("football-conductor:theme"),"dark");
   assert.equal(s.buttons[1].attrs["aria-pressed"],"true");
-  assert.equal(typeof s.window.faThemeRebind,"function");
-  assert.doesNotThrow(()=>s.window.faThemeRebind());
+  assert.equal(typeof s.window.fcThemeRebind,"function");
+  assert.doesNotThrow(()=>s.window.fcThemeRebind());
 });
 
 test("all published static pages bootstrap theme ahead of their first stylesheet",()=>{
@@ -110,10 +116,44 @@ test("Settings theme control is accessible and localized in all five languages",
 });
 
 test("late competition hydration explicitly rebinds stored-theme brand and controls",()=>{
-  assert.ok(read("assets/competition-page.js").includes("window.faThemeRebind?.()"));
+  assert.ok(read("assets/competition-page.js").includes("window.fcThemeRebind?.()"));
   const state=boot("light");
   state.events.DOMContentLoaded();
-  state.window.faThemeRebind();
+  state.window.fcThemeRebind();
   assert.equal(state.img.src,"../../assets/brand/symbol-light.svg");
   assert.equal(state.buttons[1].attrs["aria-pressed"],"true");
+});
+
+
+test("legacy theme migrates before first paint without overriding a valid canonical preference",()=>{
+  const migrated=boot("light");
+  assert.equal(migrated.attrs["data-theme"],"light");
+  assert.equal(migrated.storage.get("football-conductor:theme"),"light");
+  assert.equal(migrated.storage.has("football-architect:theme"),false);
+  assert.equal(boot("light",false,{canonical:"dark"}).attrs["data-theme"],"dark");
+  assert.equal(boot("light",false,{canonical:"invalid"}).attrs["data-theme"],"light");
+  const denied=boot("light",false,{writeBlocked:true});
+  assert.equal(denied.attrs["data-theme"],"light");
+  assert.equal(denied.storage.get("football-architect:theme"),"light");
+  assert.equal(denied.storage.has("football-conductor:theme"),false);
+});
+test("legacy login return is validated, migrated and consumed once",()=>{
+  const old="football-architect:login-return",key="football-conductor:login-return";
+  const s=boot(undefined,false,{returnEntries:[[old,"/calendar?season=2#day"]]});
+  assert.equal(s.window.fcLoginReturn.peek(),"/calendar?season=2#day");
+  assert.equal(s.returns.get(key),"/calendar?season=2#day");
+  assert.equal(s.returns.has(old),false);
+  assert.equal(s.window.fcLoginReturn.take(),"/calendar?season=2#day");
+  assert.equal(s.returns.size,0);
+  for(const raw of ["//evil.test","https://evil.test","/unknown","/%2f%2fevil.test"]){
+    const bad=boot(undefined,false,{returnEntries:[[old,raw]]});
+    assert.equal(bad.window.fcLoginReturn.peek(),"/dashboard");
+    assert.equal(bad.window.fcLoginReturn.take(),"/account");
+    assert.equal(bad.returns.size,0);
+  }
+  const both=boot(undefined,false,{returnEntries:[[key,"/dashboard"],[old,"/calendar"]]});
+  assert.equal(both.window.fcLoginReturn.take(),"/dashboard");
+  assert.equal(both.returns.size,0);
+  both.window.fcLoginReturn.remember();assert.equal(both.returns.get(key),"/calendar?season=2");
+  both.returns.set(old,"/dashboard");both.window.fcLoginReturn.clear();assert.equal(both.returns.size,0);
 });

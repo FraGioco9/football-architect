@@ -22,9 +22,9 @@ test('A04-11: only pure selectors cross the publication boundary',()=>{
  }
  const bootstrap=text('assets/provider-selectors-bootstrap.mjs');
  assert.match(bootstrap,/from '\.\/provider-selectors\.mjs'/);
- assert.doesNotMatch(bootstrap,/__fa_dev__|\/tools\/|fetch\(|sessionStorage|localStorage/);
+ assert.doesNotMatch(bootstrap,/__f[ac]_dev__|\/tools\/|fetch\(|sessionStorage|localStorage/);
  const selectors=text('assets/provider-selectors.mjs');
- assert.doesNotMatch(selectors,/__fa_dev__|\/tools\/|fetch\(|sessionStorage|localStorage/);
+ assert.doesNotMatch(selectors,/__f[ac]_dev__|\/tools\/|fetch\(|sessionStorage|localStorage/);
 });
 
 test('A04-11: calendar adapter never authorizes DEV event results',()=>{
@@ -49,5 +49,5 @@ test('A04-11: DEV clock Season 0 cannot authorize progress or generate published
  assert.equal(clock.snapshot(),null);
  assert.equal(clock.nationalProgress(),0);
  assert.equal(clock.setDay(17),false);
- assert.equal(events.find(e=>e.name==='fa:world-clock-snapshot')?.detail,null);
+ assert.equal(events.find(e=>e.name==='fc:world-clock-snapshot')?.detail,null);
 });

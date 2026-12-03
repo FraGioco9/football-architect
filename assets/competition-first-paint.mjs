@@ -87,7 +87,7 @@ export function viewSkeletonFirstPaint(view){
    };
    const select=(value,focus)=>{
     if(!subviews.includes(value))return;
-    panel.dataset.faStatsSelectedView=value;
+    panel.dataset.fcStatsSelectedView=value;
     const current=panel.querySelector('[data-competition-skeleton-root]');
     if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
      const template=document.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
@@ -95,7 +95,7 @@ export function viewSkeletonFirstPaint(view){
      window.faAppRenderLanguage?.();
     }
     if(focus)panel.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
-    panel.dispatchEvent(new CustomEvent('fa:stats-shell-selection',{detail:value}));
+    panel.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));
    };
    panel.addEventListener('click',event=>{const button=selected(event);if(button)select(button.dataset.statsView,true);});
    panel.addEventListener('keydown',event=>{
@@ -105,9 +105,9 @@ export function viewSkeletonFirstPaint(view){
     if(next===null)return;event.preventDefault();select(next,true);
    });
   }
-  if(view==='history'&&window.faDebugEnabled!==false&&
-    document.documentElement.dataset.faDevSeasons!==undefined&&
-    document.documentElement.dataset.faDevCurrentSeason==='0'){
+  if(view==='history'&&window.fcDebugEnabled!==false&&
+    document.documentElement.dataset.fcDevSeasons!==undefined&&
+    document.documentElement.dataset.fcDevCurrentSeason==='0'){
   panel.querySelector('[data-competition-skeleton-root]')?.remove();
   panel.querySelector('[data-history-empty]')?.removeAttribute('hidden');
   panel.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
@@ -122,10 +122,10 @@ export function viewSkeletonFirstPaint(view){
  if(view==='history'){
   const progress=window.faFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
   const last=Number(skeleton?.dataset.skeletonLastLeagueDay),rounds=Number(skeleton?.dataset.skeletonLeagueRounds);
-  const devSeason=window.faDebugEnabled!==false?document.documentElement.dataset.faDevCurrentSeason:undefined;
+  const devSeason=window.fcDebugEnabled!==false?document.documentElement.dataset.fcDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;
   const season=Number(knownSeason??1);
-  const day=window.faDevWorldClockSnapshot?.current?.day??progress.day;
+  const day=window.fcDevWorldClockSnapshot?.current?.day??progress.day;
   const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
   const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
   const archive=skeleton?.querySelector('.app-history-dev-archive');
@@ -190,7 +190,7 @@ export function bootstrapCompetitionTabs() {
       const rect = activeTab.getBoundingClientRect();
       if (rect.left < bounds.left + 16) bar.scrollLeft += rect.left - bounds.left - 16;
       else if (rect.right > bounds.right - 16) bar.scrollLeft += rect.right - bounds.right + 16;
-      try { sessionStorage.setItem('football-architect:competition-tabs-scroll:' + base, String(bar.scrollLeft)); } catch {}
+      try { const key='football-conductor:competition-tabs-scroll:' + base; sessionStorage.setItem(key, String(bar.scrollLeft)); sessionStorage.removeItem(key.replace('football-conductor:','football-architect:')); } catch {}
     }
     const maximum = Math.max(0, bar.scrollWidth - bar.clientWidth);
     bar.dataset.canScrollLeft = String(maximum > 1 && bar.scrollLeft > 1);
@@ -278,8 +278,16 @@ export function mountCompetitionFirstPaint(host,config){
   button.hidden=selected.excluded.includes(button.dataset.standingsSubview);
   button.setAttribute('aria-pressed',String(button.dataset.standingsSubview===selected.table));
  }
- try{const saved=sessionStorage.getItem('football-architect:competition-tabs-scroll:/competitions/'+selected.id);
-  if(saved!==null&&Number.isFinite(Number(saved))&&Number(saved)>=0)bar.scrollLeft=Math.min(Number(saved),Math.max(0,bar.scrollWidth-bar.clientWidth));
+ try{
+  const key='football-conductor:competition-tabs-scroll:/competitions/'+selected.id;
+  const legacy=key.replace('football-conductor:','football-architect:');
+  const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;
+  let saved=sessionStorage.getItem(key);
+  if(!valid(saved)){
+   const old=sessionStorage.getItem(legacy);
+   if(valid(old)){saved=old;try{sessionStorage.setItem(key,old);sessionStorage.removeItem(legacy)}catch{}}
+  }
+  if(valid(saved))bar.scrollLeft=Math.min(Number(saved),Math.max(0,bar.scrollWidth-bar.clientWidth));
  }catch{}
  const maximum=Math.max(0,bar.scrollWidth-bar.clientWidth);
  bar.dataset.canScrollLeft=String(maximum>1&&bar.scrollLeft>1);
@@ -297,7 +305,7 @@ export function mountCompetitionFirstPaint(host,config){
  if(fixtureShell)window.faFixturesShell=fixtureShell;
  const selectStats=(value,focus)=>{
   if(!active()||!['overview','teams','players'].includes(value)||!stats)return;
-  stats.dataset.faStatsSelectedView=value;
+  stats.dataset.fcStatsSelectedView=value;
   const current=stats.querySelector('[data-competition-skeleton-root]');
   if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
    const template=host.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
@@ -305,7 +313,7 @@ export function mountCompetitionFirstPaint(host,config){
    window.faAppRenderLanguage?.();
   }
   if(focus)stats.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
-  stats.dispatchEvent(new CustomEvent('fa:stats-shell-selection',{detail:value}));
+  stats.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));
  };
  const statsButton=event=>{const b=event.target?.closest?.('[data-stats-view]');return b?.closest?.('[data-competition-skeleton-root]')?b:null};
  const click=event=>{const b=statsButton(event);if(b)selectStats(b.dataset.statsView,true)};

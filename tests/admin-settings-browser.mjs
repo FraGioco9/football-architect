@@ -6,9 +6,9 @@ import {once} from 'node:events';
 import {createRequire} from 'node:module';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
 const require=createRequire(new URL('../backend/package.json',import.meta.url));
-const playwright=await import(process.env.FA_ADMIN_PLAYWRIGHT||require.resolve('playwright'));
-const timing=createBrowserTiming('admin-settings',process.env.FA_ADMIN_ENGINE||'chromium');
-const browser=await playwright[process.env.FA_ADMIN_ENGINE||'chromium'].launch({headless:true,...(process.env.FA_ADMIN_CHROME?{executablePath:process.env.FA_ADMIN_CHROME,args:['--no-sandbox']}: {})});
+const playwright=await import(process.env.FC_ADMIN_PLAYWRIGHT||require.resolve('playwright'));
+const timing=createBrowserTiming('admin-settings',process.env.FC_ADMIN_ENGINE||'chromium');
+const browser=await playwright[process.env.FC_ADMIN_ENGINE||'chromium'].launch({headless:true,...(process.env.FC_ADMIN_CHROME?{executablePath:process.env.FC_ADMIN_CHROME,args:['--no-sandbox']}: {})});
 timing.mark('browser-ready');
 const preview=createPreviewServer({subdomains:true,devPreview:false});
 let checks=0;
@@ -19,8 +19,8 @@ try{
   const context=await browser.newContext({viewport:{width,height:900},locale:language});
   try{
    await context.addInitScript(({language,theme})=>{
-    localStorage.setItem('football-architect:language',language);
-    localStorage.setItem('football-architect:theme',theme);
+    localStorage.setItem('football-conductor:language',language);
+    localStorage.setItem('football-conductor:theme',theme);
    },{language,theme});
    const page=await context.newPage(),errors=[];
    timing.sample('context-page-ready',timing.now()-contextStart);
@@ -948,7 +948,7 @@ try{
    await page.goto('http://app.localhost:2000/dashboard');
    await page.locator('#shell-menu').click();
    await page.locator('#app-nav-admin').waitFor({state:'visible'});
-   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fa:admin:nav-visible:v1')),'1');
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fc:admin:nav-visible:v1')),'1');
    for(const path of ['/clubs','/players','/matches','/account/login']){
     await page.goto('http://app.localhost:2000'+path,{waitUntil:'domcontentloaded'});
     await page.locator('#shell-menu').click();
@@ -966,7 +966,7 @@ try{
    assert.equal(await page.locator('#app-nav-admin').isVisible(),true,'Pending fresh check must not flash away Admin');
    hold=false;release();
    await page.waitForFunction(()=>!document.getElementById('app-nav-admin'));
-   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fa:admin:nav-visible:v1')),null);
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fc:admin:nav-visible:v1')),null);
    await page.goto('http://app.localhost:2000/settings');
    assert.equal(await page.locator('#app-nav-admin').count(),0,'Revoked menu stays absent');
    assert.ok(permissionReads>=2);
@@ -1160,7 +1160,7 @@ try{
    // into view. Compare content-space coordinates, preserving checks of both
    // layout positions and dimensions rather than comparing viewport offsets.
    const resetGeometry=()=>page.locator('[data-admin-inspection="reset"],.inspection-result,.inspection-preview-table,.inspection-summary-label,[data-inspection-show-blockers],[data-inspection-copy="confirm"]').evaluateAll(nodes=>{
-    const scroller=nodes[0].closest('.fa-shell-content-scroll');
+    const scroller=nodes[0].closest('.fc-shell-content-scroll');
     if(!scroller)throw Error('Canonical shell scroll container missing');
     const origin=scroller.getBoundingClientRect();
     return nodes.map(n=>{const r=n.getBoundingClientRect();return [Math.round(r.x-origin.x+scroller.scrollLeft),Math.round(r.y-origin.y+scroller.scrollTop),Math.round(r.width),Math.round(r.height)]});
@@ -1175,7 +1175,7 @@ try{
    assert.equal(await summary.textContent(),'Season 0 · Day 0');
    const resetEmpty=await resetGeometry();
    // Exercise a real scroll independently of any preview response.
-   const shellScroll=page.locator('.fa-shell-content-scroll');
+   const shellScroll=page.locator('.fc-shell-content-scroll');
    const scrollTop=await shellScroll.evaluate(n=>n.scrollTop);
    await shellScroll.evaluate(n=>{n.scrollTop=n.scrollHeight});
    assert.deepEqual(await resetGeometry(),resetEmpty,'Scrolling must not change content-space geometry');
@@ -1270,10 +1270,14 @@ try{
    const afterRefresh=requests.length;
    await page.locator('[data-matches-refresh]').evaluate(n=>{for(let i=0;i<20;i++)n.click()});
    assert.equal(requests.length,afterRefresh,'Repeated refresh clicks must not issue new API requests during cooldown');
+   // A previous build may have recorded the throttle in the old namespace.
+   await page.evaluate(()=>{sessionStorage.removeItem('fc:admin:matches:last-request:v1');sessionStorage.setItem('fa:admin:matches:last-request:v1',String(Date.now()))});
    // Rapid browser reloads must collapse before the authorized request starts.
    for(let i=0;i<3;i++){await page.reload({waitUntil:'commit'});assert.equal(requests.length,afterRefresh)}
    await page.locator('[data-admin-matches][aria-busy="false"]').waitFor({state:'visible'});
    assert.equal(requests.length,afterRefresh+1,'Only the settled reload fetches a fresh authorized page');
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fa:admin:matches:last-request:v1')),null);
+   assert.ok(Number(await page.evaluate(()=>sessionStorage.getItem('fc:admin:matches:last-request:v1')))>0);
    denied=true;await page.locator('[data-matches-refresh]').click();await page.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
    assert.equal(await page.locator('#app-admin').isVisible(),false);assert.equal(await page.locator('[data-matches-rows] a').count(),0);
    assert.deepEqual(errors,[]);checks++;
@@ -1326,8 +1330,8 @@ try{
   const context=await browser.newContext({viewport:{width,height:900},locale:language});
   try{
    await context.addInitScript(({language,theme})=>{
-    localStorage.setItem('football-architect:language',language);
-    localStorage.setItem('football-architect:theme',theme);
+    localStorage.setItem('football-conductor:language',language);
+    localStorage.setItem('football-conductor:theme',theme);
    },{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});

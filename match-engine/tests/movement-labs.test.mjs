@@ -34,7 +34,7 @@ test('#628 M2 scenario catalog is bounded, mirrored, DEV-only and non-authoritat
  for(const spec of MOVEMENT_LAB_SCENARIOS)
   assert.match(html,new RegExp('<option value="'+spec.id+'">'));
  for(const source of ['movement-labs.mjs','movement-lab-scenarios.mjs'])
-  assert.match(dev,new RegExp('__fa_match_engine__/'+source.replace('.','\\.')));
+  assert.match(dev,new RegExp('__fc_match_engine__/'+source.replace('.','\\.')));
  assert.match(html,/id="movement-labs-open"/);
  assert.match(html,/id="movement-labs-dialog"/);
  assert.doesNotMatch(client,/diagnosticAutonomousFixtureActionEnabled:\s*true/);

@@ -5,8 +5,8 @@
 .app-admin-view .admin-matches-filters>.admin-licenses-field:first-child{grid-column:auto}
 .app-admin-view .admin-matches-filters .admin-licenses-caption{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;pointer-events:none;cursor:default}
 .app-admin-view .admin-matches-filters :is(input,select){max-width:100%}
-.admin-matches-toolbar{display:flex;justify-content:flex-end;align-items:center;min-height:var(--fa-control-height-regular)}
-.admin-matches [data-matches-refresh]{margin:0;white-space:nowrap;min-height:var(--fa-control-height-regular)}
+.admin-matches-toolbar{display:flex;justify-content:flex-end;align-items:center;min-height:var(--fc-control-height-regular)}
+.admin-matches [data-matches-refresh]{margin:0;white-space:nowrap;min-height:var(--fc-control-height-regular)}
 .admin-matches-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .app-admin-view .admin-matches .admin-matches-table{height:602px;max-height:602px;margin:0;overflow:auto;box-sizing:border-box}
 .app-admin-view .admin-matches-table table.app-players-table[data-inspection-table]{min-width:1000px;table-layout:fixed}
@@ -42,7 +42,7 @@
 .app-admin-view .admin-matches-season-navigation{display:flex;align-items:center;gap:6px;min-width:0;width:100%}
 .app-admin-view .admin-matches-season-navigation input[data-matches-filter="season"]{flex:1 1 0;min-width:0;width:0;text-align:center;appearance:textfield;-moz-appearance:textfield}
 .admin-matches-season-navigation input::-webkit-inner-spin-button,.admin-matches-season-navigation input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-.app-admin-view .admin-matches-season-navigation .app-fixtures-arrow{width:var(--fa-control-height-regular);min-width:var(--fa-control-height-regular)!important;height:var(--fa-control-height-regular);min-height:var(--fa-control-height-regular);margin:0}
+.app-admin-view .admin-matches-season-navigation .app-fixtures-arrow{width:var(--fc-control-height-regular);min-width:var(--fc-control-height-regular)!important;height:var(--fc-control-height-regular);min-height:var(--fc-control-height-regular);margin:0}
 
 /* Keep the same chevron inset before/after shared dropdown initialization. */
 .app-admin-view .admin-matches-filters .admin-licenses-dropdown .language-trigger{position:relative;padding-inline-end:38px}

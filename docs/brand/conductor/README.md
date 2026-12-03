@@ -1,5 +1,7 @@
 # Football Conductor — staged identity and migration
 
+> **Historical approved kit and activation record.** #606/#864 completed the public and DEV rebrand. The staged SVGs and the original evidence below remain unchanged as the approved historical snapshot. Active assets are in `assets/brand/`; #895 may rename internal glyph identifiers there without altering artwork.
+
 Owner-approved product name (issue #606). The kit was approved and activated in the Draft/HOLD rebrand branch; main, deployed pages, infrastructure and the economic denomination remain unchanged. The owner approved a new baton, conducting sweeps and football pitch symbol. The new mark is manually reconstructed as editable SVG groups (fc-sweeps, fc-baton, fc-pitch, fc-field-markings). The original palette, FOOTBALL outlines, layout and wordmark SVG dimensions are preserved for review; CONDUCTOR is set in outlined Inter Regular, matching the previous second-line weight. No webfont, raster, script or new runtime dependency.
 
 | Layout | Dark | Light | Mono graphite | Mono white |
@@ -28,7 +30,7 @@ Base reviewed: `6508db31681f51f886635ac3ddcb869d73fa903e`. Active horizontal and
 
 - Owner-approved logo/favicon blobs (15) are active on the draft branch and byte-identical to the staged kit.
 - Fixed the Rewards renderer title anchor and the canonical migration of the preserved neutral competition shell, alongside residual runtime title strings and test expectations.
-- [Read-only generation run 46452007795](https://github.com/FraGioco9/football-architect/actions/runs/46452007795) checked out immutable source `142a8ae48daf34699e71f366eae857d5f9afde76`. Node 22 canonical generation, `--check`, `git diff --check` and 158 targeted tests passed (0 failures).
+- [Read-only generation run 46452007795](https://github.com/FraGioco9/football-conductor/actions/runs/46452007795) checked out immutable source `142a8ae48daf34699e71f366eae857d5f9afde76`. Node 22 canonical generation, `--check`, `git diff --check` and 158 targeted tests passed (0 failures).
 - Imported all 47 generated HTML outputs from that run, independently matching each Git blob SHA to the generator's exported manifest. No generated manifests, sporting data or non-HTML generator outputs changed. The temporary workflow is confined to the separate recovery branch and is not part of this PR.
 - Tracked text inventory after generation found no legacy brand in rendered HTML or live user-facing scripts. Retained old name only in historical documents, existing CI workflow name, crest metadata, source comments, negative assertion and the explicit compatibility-shell migration. Existing routes, storage keys, service names, hostnames and ARC/$ARC remain unchanged.
 - Required final exact-head Site/backend/engine/Browser CI and visual QA remain pending; this run is narrow evidence, not FULL certification. Draft/HOLD; no merge or deploy authorized.

@@ -27,8 +27,11 @@ test("logo variants are self-contained path-only SVG and use approved name", () 
       assert.match(svg, /<path/);
       assert.match(svg, /aria-label="Football Conductor /);
       for (const id of ["fc-sweeps","fc-baton","fc-pitch","fc-field-markings"]) assert.ok(svg.includes('id="'+id+'"'), path+" contains "+id);
-      assert.doesNotMatch(svg, /Football Architect|M177 135A180/);
-      if (form !== "symbol") assert.equal([...svg.matchAll(/<use href="#fa-r-([A-Z])"/g)].map(m=>m[1]).join(""),"CONDUCTOR",path+" second-line lettering");
+      assert.doesNotMatch(svg, /Football Architect|M177 135A180|(?:id="|href="#)fa-[br]-[A-Z]/);
+      const ids = [...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+      assert.equal(new Set(ids).size, ids.length, path+" unique IDs");
+      for (const ref of svg.matchAll(/(?:\bhref="#|url\(#)([^")]+)[")]/g)) assert.ok(ids.includes(ref[1]), path+" resolved "+ref[1]);
+      if (form !== "symbol") assert.equal([...svg.matchAll(/<use href="#fc-r-([A-Z])"/g)].map(m=>m[1]).join(""),"CONDUCTOR",path+" second-line lettering");
       assert.doesNotMatch(svg, /<image\b|<text\b|<script\b|data:image\/|<foreignObject/i);
     }
   }
@@ -67,10 +70,49 @@ test("desktop horizontal logo fits its SVG viewBox without clipping", () => {
     // and deliberate margins so Chrome cannot clip artwork at the viewBox boundary.
     assert.ok(x<=90 && x+w>=1360,variant+" horizontal margins");
     assert.ok(y<=40 && y+h>=400,variant+" vertical margins");
-    assert.match(svg, /<use href="#fa-b-L"/);
-    assert.match(svg, /<use href="#fa-r-T"/);
+    assert.match(svg, /<use href="#fc-b-L"/);
+    assert.match(svg, /<use href="#fc-r-T"/);
   }
   assert.match(css,/\.brand-mark\{[^}]*width:260px;max-width:calc\(100vw - 222px\);height:79px/);
   assert.match(css,/\.brand-image\{[^}]*object-fit:contain/);
   assert.ok(260+164+20+2*22<=601, "desktop header still fits at 601px breakpoint");
+});
+
+// Report the complete read-only tracked-path inventory on the existing native CI lane.
+// This diagnostic neither rewrites source nor treats retained legacy evidence as an error.
+if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout namespace inventory',async()=>{
+ const {inventory,identifierInventory}=await import('../tools/brand-namespace-audit.mjs');
+ const result=inventory(process.cwd(),'HEAD');
+ console.log('BRAND_AUDIT_BEGIN '+JSON.stringify({head:result.head,trackedPaths:result.trackedPaths}));
+ for(const group of result.groups)console.log('BRAND_AUDIT_GROUP '+JSON.stringify({rule:group.rule,count:group.count,paths:group.matches.map(item=>item.path)}));
+ console.log('BRAND_AUDIT_END '+JSON.stringify({head:result.head,groups:result.groups.length,filenames:result.filenames}));
+ assert.ok(/^[a-f0-9]{40}$/.test(result.head)&&result.trackedPaths>0);
+ const symbols=identifierInventory(process.cwd(),result.head);
+ assert.equal(symbols.head,result.head);
+ assert.equal(symbols.trackedPaths,result.trackedPaths);
+ console.log('BRAND_SYMBOL_BEGIN '+JSON.stringify({head:symbols.head,identifiers:symbols.identifiers.length}));
+ let chunks=0;
+ for(const item of symbols.identifiers)for(let start=0;start<item.matches.length;start+=20){
+  console.log('BRAND_SYMBOL_ITEM '+JSON.stringify({identifier:item.identifier,occurrences:item.occurrences,pathCount:item.matches.length,start,matches:item.matches.slice(start,start+20)}));
+  chunks++;
+ }
+ console.log('BRAND_SYMBOL_END '+JSON.stringify({head:symbols.head,identifiers:symbols.identifiers.length,chunks}));
+
+});
+
+// Exercise the exact NUL-path / newline-token format from git grep -o -z,
+// including repeated references, generated consumers and fail-closed parsing.
+test('brand identifier inventory groups exact tokens and tracked consumers',async()=>{
+ const {summarizeIdentifierMatches}=await import('../tools/brand-namespace-audit.mjs');
+ const head='a'.repeat(40),paths=['assets/sample.js','clubs/_shared/index.html','tests/example.test.mjs'];
+ const row=(path,token)=>head+':'+path+'\0'+token+'\n';
+ const output=row(paths[0],'faSample')+row(paths[0],'faSample')+row(paths[1],'faSample')+row(paths[2],'--fa-token')+row(paths[2],'fa:legacy-key:v1');
+ const groups=summarizeIdentifierMatches(output,head,paths);
+ assert.deepEqual(groups.map(item=>item.identifier),['--fa-token','fa:legacy-key:v1','faSample']);
+ assert.equal(groups[2].occurrences,3);
+ assert.deepEqual(groups[2].matches,[{path:paths[0],area:'source-review',occurrences:2},{path:paths[1],area:'rendered-html-review',occurrences:1}]);
+ assert.deepEqual(summarizeIdentifierMatches('',head,paths),[]);
+ assert.throws(()=>summarizeIdentifierMatches(row('untracked.js','faSample'),head,paths));
+ assert.throws(()=>summarizeIdentifierMatches(row(paths[0],'arbitrary source text'),head,paths));
+ assert.throws(()=>summarizeIdentifierMatches(output.slice(0,-1),head,paths));
 });

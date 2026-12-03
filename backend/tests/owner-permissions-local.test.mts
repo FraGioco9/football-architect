@@ -9,7 +9,7 @@ import {readAccountPermissions} from '../src/account-permissions.ts';
 
 const now=1_800_000_000,email='new-owner@example.invalid';
 async function fixture(run:(db:any,state:string)=>Promise<void>){
- const state=await mkdtemp(join(tmpdir(),'fa-owner-permissions-'));const handle=await openLocalDatabase(state);
+ const state=await mkdtemp(join(tmpdir(),'fc-owner-permissions-'));const handle=await openLocalDatabase(state);
  try{await run(handle.db,state)}finally{await handle.close();await rm(state,{recursive:true,force:true})}
 }
 async function player(db:any,id='player',address=email,verified=true){
@@ -87,7 +87,7 @@ test('CLI rejects unknown/duplicate flags, unsafe targets and confirmation bypas
  assert.equal(parsePermissionArguments(['grant','--email',email]).apply,false);
 });
 test('CLI init dry-run creates no directory; status never initializes a missing target',async()=>{
- const parent=await mkdtemp(join(tmpdir(),'fa-owner-no-write-')),state=join(parent,'missing');
+ const parent=await mkdtemp(join(tmpdir(),'fc-owner-no-write-')),state=join(parent,'missing');
  try{
   await runPermissionCommand(['init','--persist-to',state],{output:()=>{}});
   await assert.rejects(access(state));
@@ -108,7 +108,7 @@ test('CLI dry-run is non-authorizing; apply needs the exact account and correct 
 }));
 
 test('read-only opening refuses an empty D1 directory before the engine creates a database',async()=>{
- const state=await mkdtemp(join(tmpdir(),'fa-owner-empty-'));
+ const state=await mkdtemp(join(tmpdir(),'fc-owner-empty-'));
  try{
   await mkdir(join(state,'v3','d1'),{recursive:true});
   await assert.rejects(openLocalDatabase(state,{migrate:false,requireExisting:true}),/existing_local_state_required/);
@@ -129,7 +129,7 @@ test('same email in separate local pools remains independent and only the select
 })));
 
 test('unrelated SQLite files never cause a selected database or cache to be created',async()=>{
- const state=await mkdtemp(join(tmpdir(),'fa-owner-unrelated-'));
+ const state=await mkdtemp(join(tmpdir(),'fc-owner-unrelated-'));
  try{
   const {writeFile}=await import('node:fs/promises');
   await mkdir(join(state,'v3','d1','unrelated'),{recursive:true});

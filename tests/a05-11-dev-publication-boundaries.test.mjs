@@ -20,7 +20,7 @@ test('A05-11 publication guard: public projections allowed, protected clocks and
 test('A05-11 public consumer entrypoints cannot import protected DEV modules',()=>{
  for(const p of ['assets/world-calendar.js','assets/competition-fixtures.js','assets/competition-stats.js','assets/competition-history.js','assets/world-clock-adapter.js','assets/world-calendar-model.js']){
   const source=read(p);
-  assert.doesNotMatch(source,/\/__fa_dev__\/|(?:import\s*|require\s*\()\s*['"][^'"]*(?:tools\/dev-|dev-competition-stats|dev-standings-preview)/,p);
+  assert.doesNotMatch(source,/\/__f[ac]_dev__\/|(?:import\s*|require\s*\()\s*['"][^'"]*(?:tools\/dev-|dev-competition-stats|dev-standings-preview)/,p);
  }
 });
 
@@ -36,5 +36,5 @@ test('A05-11 fake DEV clock cannot authorize lifecycle records or persist across
  const snap=clock.snapshot();
  assert.equal(snap.source.kind,'dev');
  assert.throws(()=>adapter.projectCompetition(2,'IT-1',{...snap,eventStates:[{id:'forged',status:'completed'}]}),/Lifecycle data/);
- assert.equal(events.some(e=>e.name==='fa:world-clock-snapshot'&&e.detail===null),true);
+ assert.equal(events.some(e=>e.name==='fc:world-clock-snapshot'&&e.detail===null),true);
 });

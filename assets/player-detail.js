@@ -1,6 +1,6 @@
 /* #502 — Club-style player Overview shared by public and protected draft detail. */
 (()=>{'use strict';
- if(window.faMountPlayerDetail)return;
+ if(window.fcMountPlayerDetail)return;
  const mounted=new WeakMap();
  function mount(root,{allowPreview=false,mountTabs=null,mountHistoryScroll=null}={}){
  if(!root)return null;
@@ -151,7 +151,7 @@
  function countryNode(code,header=false){
   const wrapper=document.createElement('span');wrapper.className='app-player-detail-country';
   if(!code){wrapper.textContent='—';return wrapper;}
-  const countries=window.faPlayersNationality||{},flag=countries.flags?.[code];
+  const countries=window.fcPlayersNationality||{},flag=countries.flags?.[code];
   const name=typeof countries.name==='function'?countries.name(code):code;
   if(flag){
    // Full nationality name is visible: no hover tooltip, keyboard focus or duplicate screen-reader text on the flag.
@@ -472,7 +472,7 @@
   if(note)note.textContent=contractState==='error'||status==='unavailable'?w[24]:'';
   contractHost.setAttribute('aria-busy',String(contractState==='loading'));
   const duration=n=>n+' '+({en:n===1?'season':'seasons',it:n===1?'stagione':'stagioni',de:n===1?'Saison':'Saisons',es:n===1?'temporada':'temporadas',fr:n===1?'saison':'saisons'}[locale]||'seasons');
-  const money=n=>globalThis.faMarketValue?.formatCompactCc(n,locale)||'—';
+  const money=n=>globalThis.fcMarketValue?.formatCompactCc(n,locale)||'—';
   const day=t=>w[20]+' '+(Math.floor(t/56)+1)+' · '+w[21]+' '+(t%56+1);
   const expiry=t=>t%56===0?w[22]+' '+Math.floor(t/56):day(t-1);
   const states={under_contract:w[13],signed_pending:w[14],free_agent:w[15],retired:w[16],unavailable:w[17]};
@@ -550,8 +550,8 @@
  }
  function render(){
   if(!active())return;
-  if(marketLabel){marketLabel.textContent=globalThis.faMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.faMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
-  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.faMarketValue?.formatCompactCc(player?.market_value_cc,language())||'—');
+  if(marketLabel){marketLabel.textContent=globalThis.fcMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.fcMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
+  if(marketValue&&state!=='loading')setContent(marketValue,globalThis.fcMarketValue?.formatCompactCc(player?.market_value_cc,language())||'—');
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
   // Browser title depends on public entity identity, not the selected tab.
   const candidate=player&&(safeName(player.display_name)||safeName([player.first_name,player.last_name].filter(Boolean).join(' ')));
@@ -619,7 +619,7 @@
   renderPitch();
  }
  async function authorizedDraft(){
-  const permissionCache=window.faAdminPermissionsCache?.create(window);
+  const permissionCache=window.fcAdminPermissionsCache?.create(window);
   let rights=permissionCache?.read();
   if(!Array.isArray(rights)){
    const perms=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
@@ -688,8 +688,8 @@
   // Protected preview details confirm Admin only after their live draft read.
   if(preview&&(state==='ready'||state==='denied')){
    const allowed=state==='ready';
-   window.faAdminAccess=allowed;
-   window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:allowed}));
+   window.fcAdminAccess=allowed;
+   window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:allowed}));
   }
   if(preview)root.hidden=false;render();resolvePortrait();
   if(!preview&&(player?.clubKey||contractData?.contract?.clubKey))void resolveClubCatalog(ticket,!!contractData?.contract?.clubKey);
@@ -753,7 +753,7 @@
  if(!disposeHistoryScroll&&mountHistoryScroll)disposeHistoryScroll=mountHistoryScroll(historyScroll);
  void load();return dispose;
  }
- window.faMountPlayerDetail=(root,{mountTabs=null,mountHistoryScroll=null}={})=>mount(root,{mountTabs,mountHistoryScroll});
+ window.fcMountPlayerDetail=(root,{mountTabs=null,mountHistoryScroll=null}={})=>mount(root,{mountTabs,mountHistoryScroll});
  const root=document.querySelector('[data-player-detail-mode]');
  if(root){
   mount(root,{allowPreview:true});

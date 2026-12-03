@@ -59,15 +59,16 @@ test('#527 public mobile Player Detail text is centered against the portrait wit
 
 test('#502 both generated detail shells match canonical renderer and reserve first-paint fields',()=>{
  {const script=read('assets/player-detail.js'),style=read('assets/player-detail.css'),bootstrap=read('assets/player-view-tabs.mjs');
-  assert.ok(bootstrap.includes("'football-architect:player-views-scroll:'+location.pathname"),'per-player scroll storage');
+  assert.ok(bootstrap.includes("'football-conductor:player-views-scroll:'+location.pathname"),'per-player scroll storage');
   assert.ok(bootstrap.includes('viewBar.scrollLeft=n'),'restore player horizontal View scroll');
   assert.ok(bootstrap.includes("sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))"),'persist manual View scroll');
   assert.ok(bootstrap.includes("window.addEventListener('pagehide',saveViewScroll,{signal})"),'save final scroll before refresh');
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-season-row{padding-top:0}'));
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-loading .app-player-stats-skeleton-label{min-height:34px}'));
   assert.doesNotMatch(script,/localStorage|innerHTML/);
-  assert.match(bootstrap,/const viewScrollKey=preview\?null:'football-architect:player-views-scroll:'\+location\.pathname;/);
-  assert.match(bootstrap,/try\{const raw=sessionStorage\.getItem\(viewScrollKey\)/);
+  assert.match(bootstrap,/const viewScrollKey=preview\?null:'football-conductor:player-views-scroll:'\+location\.pathname;/);
+  assert.match(bootstrap,/let raw=sessionStorage\.getItem\(viewScrollKey\)/);
+  assert.match(bootstrap,/football-architect:player-views-scroll:/,'validated legacy scroll fallback');
   assert.doesNotMatch(script,/restoreViewScroll|viewScrollKey|saveViewScroll/);
   assert.match(bootstrap,/sessionStorage\.setItem\(viewScrollKey,String\(viewBar\.scrollLeft\)\)/);
  }
@@ -651,7 +652,7 @@ test('committed portrait WebPs are structurally valid but not automatically publ
 
 test('#623 plain filled Players silhouette has no internal strokes or portrait frame border',()=>{
  const source=read('players/index.html'),renderer=read('tools/render-player-detail.mjs'),css=read('assets/player-detail.css');
- const from=source.indexOf('<a class="fa-shell-link" href="/players"');
+ const from=source.indexOf('<a class="fc-shell-link" href="/players"');
  assert.ok(from>=0,'Players sidebar icon missing');
  const icon=source.slice(from,source.indexOf('</svg>',from)+6);
  const d=icon.split('fill-rule="evenodd" d="')[1]?.split('"/>')[0];
@@ -781,7 +782,7 @@ test('#634 canonical nationality is compact only in the mobile header and remain
  for(const lang of ['en','de','es','fr','it']){
   const localized={ITA:lang==='it'?'Italia':'Italy',ENG:lang==='it'?'Inghilterra':'England',ESP:lang==='es'?'España':'Spain',GER:lang==='de'?'Deutschland':'Germany'};
   const flags={ITA:'it',ENG:'gb-eng',ESP:'es',GER:'de'};
-  const make=runInNewContext(js.slice(start,end)+'\ncountryNode',{document:fakeDocument,window:{faPlayersNationality:{flags,name:code=>localized[code]||code}}});
+  const make=runInNewContext(js.slice(start,end)+'\ncountryNode',{document:fakeDocument,window:{fcPlayersNationality:{flags,name:code=>localized[code]||code}}});
   for(const code of ['ITA','ENG','ESP','GER']){
    const country=make(code,true);
    const full=country.children.find(x=>x.className==='app-player-detail-nationality-full');
@@ -813,7 +814,7 @@ test('#634 mobile header grid reserves portrait and prevents nationality wrappin
  assert.match(mobile,/\.app-player-detail-nationality-skeleton\{width:30px\}/);
  assert.match(mobile,/\.app-player-detail-back\{grid-column:2;grid-row:3;margin-left:0/);
  const appCss=read('assets/app.css');
- assert.match(appCss,/@media\(max-width:390px\)\{\s*\.fa-career-shell\{grid-template-columns:52px minmax\(0,1fr\)/);
+ assert.match(appCss,/@media\(max-width:390px\)\{\s*\.fc-career-shell\{grid-template-columns:52px minmax\(0,1fr\)/);
  assert.match(appCss,/--app-page-pad-inline:16px/);
  assert.match(css,/@media\(max-width:390px\)\{\s*\.app-player-detail-heading\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(css,/\.app-player-detail-identity\{grid-column:1;grid-row:2;align-items:center;text-align:center;width:100%\}/);
@@ -1084,7 +1085,7 @@ test('Player detail restores saved tab scroll and fades at parser time, without 
  assert.ok(bootstrap);
  const events={},frames=[],writes=[];
  const viewBar={dataset:{},scrollWidth:640,clientWidth:320,scrollLeft:0,querySelectorAll:()=>[],addEventListener:(name,fn)=>{events[name]=fn}};
- const context={AbortController,document:{documentElement:{dataset:{playerDetailView:'history'}},currentScript:{previousElementSibling:viewBar}},location:{pathname:'/players/12'},window:{addEventListener:(name,fn)=>{events[name]=fn}},sessionStorage:{getItem(key){assert.equal(key,'football-architect:player-views-scroll:/players/12');return '200';},setItem:(key,value)=>writes.push(value)},requestAnimationFrame:fn=>frames.push(fn)};
+ const context={AbortController,document:{documentElement:{dataset:{playerDetailView:'history'}},currentScript:{previousElementSibling:viewBar}},location:{pathname:'/players/12'},window:{addEventListener:(name,fn)=>{events[name]=fn}},sessionStorage:{getItem(key){assert.equal(key,'football-conductor:player-views-scroll:/players/12');return '200';},setItem:(key,value)=>writes.push(value)},requestAnimationFrame:fn=>frames.push(fn)};
  runInNewContext(bootstrap,context);
  assert.equal(viewBar.scrollLeft,200,'restored before deferred script');
  assert.deepEqual(viewBar.dataset,{canScrollLeft:'true',canScrollRight:'true'});
@@ -1130,9 +1131,9 @@ test('NAV-PERSIST-01 Player Detail owns its public request and refuses stale cro
  runInNewContext(script,{window,document:doc,location,history,URL,URLSearchParams,AbortController,
   MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
   fetch:(url,opts)=>new Promise(resolve=>requests.push({url,opts,resolve}))});
- const root=makeRoot(),dispose=window.faMountPlayerDetail(root);
- assert.equal(typeof dispose,'function');assert.equal(window.faMountPlayerDetail(root),dispose);
- assert.equal(window.faMountPlayerDetail(makeRoot('preview')),null);
+ const root=makeRoot(),dispose=window.fcMountPlayerDetail(root);
+ assert.equal(typeof dispose,'function');assert.equal(window.fcMountPlayerDetail(root),dispose);
+ assert.equal(window.fcMountPlayerDetail(makeRoot('preview')),null);
  assert.equal(requests.length,1);assert.equal(requests[0].url,'/api/players/42?denomination=cc2');
  assert.equal(requests[0].opts.credentials,'omit');assert.equal(observers.length,1);
  const oldEvents=events.slice();assert.ok(oldEvents.length>=5);assert.ok(oldEvents.every(e=>e.opts.signal===requests[0].opts.signal));
@@ -1141,7 +1142,7 @@ test('NAV-PERSIST-01 Player Detail owns its public request and refuses stale cro
  assert.equal(doc.title,'Destination');
  dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);assert.equal(observers[0].disconnected,true);
  assert.equal(doc.documentElement.dataset.playerDetailView,undefined);
- const next=makeRoot(),disposeNext=window.faMountPlayerDetail(next);
+ const next=makeRoot(),disposeNext=window.fcMountPlayerDetail(next);
  assert.equal(requests.length,2);assert.equal(requests[1].url,'/api/players/43?denomination=cc2');
  const reply=id=>({ok:true,headers:{get:()=> 'cc-denomination-v2'},json:async()=>({player:{id,display_name:'Player '+id,clubKey:null},contract:{status:'free_agent'},representation:null})});
  requests[1].resolve(reply(43));await new Promise(resolve=>setImmediate(resolve));
@@ -1165,7 +1166,7 @@ test('NAV-PERSIST-01 warm player tabs restore by identity and dispose the origin
  assert.equal(bar.scrollLeft,200);assert.equal(observers.length,1);
  frames.shift()();bar.scrollLeft=240;events.find(e=>e.name==='scroll').fn();
  location.pathname='/players/43';dispose();dispose();
- assert.equal(writes.length,2);assert.ok(writes.every(([k,v])=>k==='football-architect:player-views-scroll:/players/42'&&v==='240'));
+ assert.equal(writes.length,2);assert.ok(writes.every(([k,v])=>k==='football-conductor:player-views-scroll:/players/42'&&v==='240'));
  assert.ok(events.every(e=>e.opts.signal.aborted));assert.equal(observers[0].disconnected,true);assert.equal(bar.faDisposePlayerViewTabs,undefined);
  bar.scrollLeft=0;observers[0].fn();assert.equal(bar.scrollLeft,0);
 });

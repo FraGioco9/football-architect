@@ -82,9 +82,9 @@ export async function verifyCanonicalStateBrowser(browser,engine){
  });
  await context.addInitScript(({debugPort})=>{
   let prefs={lang:'en',theme:'dark'};try{prefs=JSON.parse(window.name)||prefs}catch{}
-  localStorage.setItem('football-architect:language',prefs.lang);localStorage.setItem('football-architect:theme',prefs.theme);
-  if(sessionStorage.getItem('football-architect:standings-dev-season')===null)sessionStorage.setItem('football-architect:standings-dev-season',location.port===debugPort?'0':'4');
-  if(sessionStorage.getItem('football-architect:calendar-dev-world-day')===null)sessionStorage.setItem('football-architect:calendar-dev-world-day','1');
+  localStorage.setItem('football-conductor:language',prefs.lang);localStorage.setItem('football-conductor:theme',prefs.theme);
+  if(sessionStorage.getItem('football-conductor:standings-dev-season')===null)sessionStorage.setItem('football-conductor:standings-dev-season',location.port===debugPort?'0':'4');
+  if(sessionStorage.getItem('football-conductor:calendar-dev-world-day')===null)sessionStorage.setItem('football-conductor:calendar-dev-world-day','1');
  },{debugPort:String(debugHost.address().port)});
  let checks=0;
  const bounded=async(promise,label,ms=15000)=>{
@@ -107,11 +107,11 @@ export async function verifyCanonicalStateBrowser(browser,engine){
     // unrelated quiet network activity on every route/refresh pair.
     await page.waitForFunction(({lang,theme})=>
      window.faWorldState?.get().world?.seasonNumber===2&&
-     document.querySelector('.fa-shell-date-full')?.textContent?.includes('20/56')&&
+     document.querySelector('.fc-shell-date-full')?.textContent?.includes('20/56')&&
      document.documentElement.lang===lang&&document.documentElement.dataset.theme===theme,
      {lang,theme});
     timing.sample('public-world-ready',timing.now()-readyStart);
-    const state=await page.evaluate(()=>({source:window.faWorldState.get().source,current:window.faWorldState.get().current,lang:document.documentElement.lang,theme:document.documentElement.dataset.theme,overflow:document.documentElement.scrollWidth>innerWidth+2,calendar:document.getElementById('app-nav-calendar')?.getAttribute('href'),progress:document.querySelector('.fa-shell-date-full')?.textContent}));
+    const state=await page.evaluate(()=>({source:window.faWorldState.get().source,current:window.faWorldState.get().current,lang:document.documentElement.lang,theme:document.documentElement.dataset.theme,overflow:document.documentElement.scrollWidth>innerWidth+2,calendar:document.getElementById('app-nav-calendar')?.getAttribute('href'),progress:document.querySelector('.fc-shell-date-full')?.textContent}));
     assert.equal(state.source,'authoritative',path);assert.deepEqual(state.current,{season:2,day:20});assert.ok(state.progress.includes('2')&&state.progress.includes('20/56'),path+' shared header progress');
     assert.equal(state.lang,lang);assert.equal(state.theme,theme);assert.equal(state.overflow,false,path+' overflow');
     assert.equal(new URL(state.calendar,origin).searchParams.has('season'),false,path+' global sidebar must follow the implicit current season');
@@ -131,7 +131,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // Read-only Admin uses the same world contract without granting any write capability.
   admin=true;
    // Simulate the real login handler clearing stale tab permissions after sign-in.
-   await page.evaluate(()=>sessionStorage.removeItem('fa:admin:permissions:v1'));
+   await page.evaluate(()=>sessionStorage.removeItem('fc:admin:permissions:v1'));
    await page.goto(origin+'/admin/calendar',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>document.querySelector('[data-admin-world]')?.textContent.includes('20'));
   assert.equal(await page.locator('[data-admin-prepare]').isEnabled(),false);checks++;
@@ -209,7 +209,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.waitForLoadState('networkidle');
   assert.equal(worldCalls,menuWorldCalls,'Focusing the Calendar does not reread the world');
   await bounded(page.evaluate(()=>new Promise(resolve=>{
-   window.addEventListener('fa:public-calendar-change',resolve,{once:true});
+   window.addEventListener('fc:public-calendar-change',resolve,{once:true});
    window.dispatchEvent(new Event('fa:world-invalidated'));
   })),'calendar menu refresh');
   assert.equal(await page.evaluate(()=>window.sh03Option===document.querySelector('#calendar-season-menu [role=option]')),true);
@@ -223,7 +223,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.goto(debugOrigin+'/competitions/it-1/standings',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.faWorldState?.get().source==='authoritative'&&window.faWorldState.get().current?.season===2);
   assert.equal(await page.locator('[data-dev-control="debug-enabled"]').isChecked(),false);checks++;
-  await page.locator('.fa-dev-widget-button').click();
+  await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="debug-enabled"]').check();
   await page.waitForFunction(()=>window.faWorldState?.get().source==='dev'&&window.faWorldState.get().current?.season===0);
   // Protected source ignores API data and retains its own empty Season 0 after reset/reload.
@@ -237,13 +237,13 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   assert.equal(worldCalls,callsBefore,'Debug pages must not read public world');
   evidence.setStage('debug-route-matrix-complete');timing.mark('debug-route-matrix-complete');
   await page.goto(debugOrigin+'/competitions/it-1/standings',{waitUntil:'networkidle'});
-  await page.locator('.fa-dev-widget-button').click();
+  await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="season-number"]').fill('2');await page.locator('[data-dev-control="season-number"]').dispatchEvent('change');
   await page.waitForFunction(()=>window.faWorldState?.get().current?.season===2);
   await page.locator('[data-dev-control="reset-global"]').click();
   await page.waitForFunction(()=>window.faWorldState?.get().current?.season===0);
   await page.reload({waitUntil:'networkidle'});assert.equal(await page.evaluate(()=>window.faWorldState.get().current.season),0);checks++;
-  await page.locator('.fa-dev-widget-button').click();
+  await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="season-number"]').fill('2');await page.locator('[data-dev-control="season-number"]').dispatchEvent('change');
   await page.waitForFunction(()=>window.faWorldState?.get().current?.season===2);
   populated=true;
@@ -308,19 +308,19 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // The backdrop hides immediately; the panel finishes a 180ms close animation.
   // Wait for BOTH to close so the next widget click opens, rather than re-closes,
   // the panel (especially important for WebKit's fast click scheduling).
-  await page.locator('.fa-dev-widget-close').click();
-  await page.waitForFunction(()=>document.querySelector('.fa-dev-widget-backdrop')?.hidden===true&&
-    document.querySelector('.fa-dev-widget-panel')?.hidden===true);
+  await page.locator('.fc-dev-widget-close').click();
+  await page.waitForFunction(()=>document.querySelector('.fc-dev-widget-backdrop')?.hidden===true&&
+    document.querySelector('.fc-dev-widget-panel')?.hidden===true);
   // The previous closing timeout can still be pending after animationend.
   // A rapid reopen must remain open after that original deadline expires.
-  await page.locator('.fa-dev-widget-button').click();
-  await page.waitForFunction(()=>document.querySelector('.fa-dev-widget-panel')?.hidden===false);
+  await page.locator('.fc-dev-widget-button').click();
+  await page.waitForFunction(()=>document.querySelector('.fc-dev-widget-panel')?.hidden===false);
   await page.waitForTimeout(220);
-  assert.equal(await page.locator('.fa-dev-widget-panel').isVisible(),true,
+  assert.equal(await page.locator('.fc-dev-widget-panel').isVisible(),true,
     'rapidly reopened Debug Settings must survive a previous close timeout');
-  await page.locator('.fa-dev-widget-close').click();
-  await page.waitForFunction(()=>document.querySelector('.fa-dev-widget-backdrop')?.hidden===true&&
-    document.querySelector('.fa-dev-widget-panel')?.hidden===true);
+  await page.locator('.fc-dev-widget-close').click();
+  await page.waitForFunction(()=>document.querySelector('.fc-dev-widget-backdrop')?.hidden===true&&
+    document.querySelector('.fc-dev-widget-panel')?.hidden===true);
   const worldBeforeTabs=worldCalls;
   await page.locator('#competition-tab-fixtures').click();
   await page.locator('#competition-tab-stats').click();
@@ -340,9 +340,9 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // Tab/state refreshes may already leave the Debug panel open. The launcher
   // toggles visibility, so blindly clicking it would close an open panel and
   // make the next switch check wait for a hidden control indefinitely.
-  const debugPanel=page.locator('.fa-dev-widget-panel');
+  const debugPanel=page.locator('.fc-dev-widget-panel');
   if(await debugPanel.getAttribute('hidden')!==null)
-   await page.locator('.fa-dev-widget-button').click();
+   await page.locator('.fc-dev-widget-button').click();
   await debugPanel.waitFor({state:'visible'});
   await switcher.waitFor({state:'visible'});
   await switcher.check();await page.waitForFunction(()=>window.faWorldState?.get().source==='dev'&&window.faWorldState.get().current?.season===2);
@@ -354,7 +354,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   assert.equal(await page.evaluate(()=>!!window.sh03DocumentToken),true,'switches preserve the document');checks++;
   evidence.setStage('stale-world-invalidation-complete');timing.mark('stale-world-invalidation-complete');
   await page.goto(debugOrigin+'/calendar?season=2&calendarView=week',{waitUntil:'networkidle'});
-  await page.evaluate(()=>window.faWorldCalendar.setWeek(2));
+  await page.evaluate(()=>window.fcWorldCalendar.setWeek(2));
   await page.locator('[data-calendar-day="13"]').click();
   const calendarWorldCalls=worldCalls;
   await page.waitForLoadState('networkidle');
@@ -392,7 +392,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    // #915 S0-04: a confirmed empty public read uses the preseason copy on
    // desktop and mobile, but verified entrant rows never gain a new notice.
    await page.locator('#competition-tab-standings').click();
-   await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
+   await page.waitForFunction(()=>window.fcCompetitionSeasonReadState?.state==='empty'&&
      document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsBeforeFirstSeason');
    assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').textContent(),'Season 1 has not started.');
    assert.equal(await page.locator('#app-standings-compact-list .app-world-mobile-empty .app-competition-status').textContent(),'Season 1 has not started.');
@@ -403,19 +403,19 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    assert.equal(await page.locator('#app-fixtures-empty').textContent(),'The fixture schedule has not been published yet.');
    // S0-08/S0-09: all three subviews show one message, with navigation preserved.
    await page.locator('#competition-tab-stats').click();
-   const compactStats=page.locator('#fa-dev-stats .fa-dev-stats-preseason');
+   const compactStats=page.locator('#fc-dev-stats .fc-dev-stats-preseason');
    await compactStats.waitFor({state:'visible'});
    assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
-   assert.equal(await page.locator('#fa-dev-stats [data-stats-view]').count(),3);
-   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-card').count(),0);
-   await page.locator('#fa-dev-stats [data-stats-view="teams"]').click();
+   assert.equal(await page.locator('#fc-dev-stats [data-stats-view]').count(),3);
+   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),0);
+   await page.locator('#fc-dev-stats [data-stats-view="teams"]').click();
    await compactStats.waitFor({state:'visible'});
-   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-team-card').count(),0);
-   await page.locator('#fa-dev-stats [data-stats-view="players"]').click();
+   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-team-card').count(),0);
+   await page.locator('#fc-dev-stats [data-stats-view="players"]').click();
    await compactStats.waitFor({state:'visible'});
    assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
-   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-leader-card').count(),0,'no empty player leaderboard cards before kickoff');
-   await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
+   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-leader-card').count(),0,'no empty player leaderboard cards before kickoff');
+   await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
    // S0-12/S0-13: retain awards, hide pending chips and omit empty pitch.
    await page.locator('#competition-tab-awards').click();
    const awardCards=page.locator('#competition-panel-awards [data-award-id]');
@@ -448,7 +448,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    assert.equal(await awardCards.count(),awardCount);
    assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').isVisible(),true);
    await page.locator('#competition-tab-standings').click();
-   await page.waitForFunction(()=>window.faCompetitionSeasonReadState?.state==='empty'&&
+   await page.waitForFunction(()=>window.fcCompetitionSeasonReadState?.state==='empty'&&
      document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsEmpty');
    assert.equal(await page.locator('#app-standings-body .app-competition-empty-row').textContent(),'No standings available yet.');
    await page.locator('#competition-tab-fixtures').click();
@@ -456,13 +456,13 @@ export async function verifyCanonicalStateBrowser(browser,engine){
      !document.getElementById('app-fixtures-empty')?.hidden);
    assert.equal(await page.locator('#app-fixtures-empty').textContent(),'No scheduled matches or results are available.');
    await page.locator('#competition-tab-stats').click();
-   await page.locator('#fa-dev-stats .fa-dev-stats-card').first().waitFor({state:'visible'});
+   await page.locator('#fc-dev-stats .fc-dev-stats-card').first().waitFor({state:'visible'});
    assert.equal(await compactStats.count(),0,'active season uses ordinary statistics presentation');
-   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-card').count(),3);
-   await page.locator('#fa-dev-stats [data-stats-view="players"]').click();
+   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),3);
+   await page.locator('#fc-dev-stats [data-stats-view="players"]').click();
    assert.equal(await compactStats.count(),0);
-   assert.equal(await page.locator('#fa-dev-stats .fa-dev-stats-leader-card').count(),8,'normal player metric cards return after kickoff');
-   await page.locator('#fa-dev-stats [data-stats-view="overview"]').click();
+   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-leader-card').count(),8,'normal player metric cards return after kickoff');
+   await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
    await page.locator('#competition-tab-rewards').click();
    offline=true;
    await page.reload({waitUntil:'networkidle'});

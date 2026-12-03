@@ -180,15 +180,15 @@ test('club pages show one accessible, loadable crest per view and locale with a 
 
 test('QA-15: known directory crests have a skeleton and missing or failed crests show borderless shields',()=>{
  const app=read('assets/app.css'),detail=read('assets/club-page.css'),directory=read('assets/clubs-directory.css');
- assert.match(app,/--fa-crest-shield-shape:polygon\(/);
- assert.match(app,/html\[data-theme="light"\]\{--fa-crest-shield-fill:/);
+ assert.match(app,/--fc-crest-shield-shape:polygon\(/);
+ assert.match(app,/html\[data-theme="light"\]\{--fc-crest-shield-fill:/);
  assert.match(app,/\.app-world-club-crest-placeholder\{[^}]*border:0;border-radius:0;background:transparent/);
  assert.match(app,/\.app-world-club-crest-placeholder\[data-club-crest-loaded="true"\]::before\{display:none\}/);
  assert.match(app,/\.app-world-club-crest-placeholder\[data-club-crest-pending="true"\]::before,\s*\.app-world-club-crest-placeholder\[data-club-crest-loaded="true"\]::before\{display:none\}/);
  assert.match(detail,/\.club-first-paint-header \.club-crest\{visibility:visible\}/);
  assert.match(app,/\.app-world-club-crest-placeholder\.fa-crest-loading::before/,'shared anonymous crest loads as a circle');
  assert.match(directory,/\.nav01-crest:has\(>\.nav01-crest-image\):not\(\[data-club-crest-loaded="true"\]\)::before\{display:block;left:50%;top:50%;transform:translate\(-50%,-50%\);clip-path:none\}/);
- assert.match(directory,/\.nav01-crest:has\(>\.nav01-crest-image\):not\(\[data-club-crest-loaded="true"\]\)::before,\s*\.nav01-skeleton-crest-disc\{[^}]*background:var\(--fa-crest-skeleton-fill\)/);
+ assert.match(directory,/\.nav01-crest:has\(>\.nav01-crest-image\):not\(\[data-club-crest-loaded="true"\]\)::before,\s*\.nav01-skeleton-crest-disc\{[^}]*background:var\(--fc-crest-skeleton-fill\)/);
  assert.match(directory,/\.nav01-crest\[data-club-crest-fallback="true"\]::before\{display:block;/,'only missing/failed crests may show a shield');
  assert.match(directory,/\.nav01-crest\[data-club-crest-loaded="true"\]::before\{display:none\}/);
  assert.match(directory,/\.nav01-crest-image\{position:absolute;inset:0;[^}]*object-fit:contain/);
@@ -207,7 +207,7 @@ test('QA-15: Clubs scales the Standings circular crest skeleton to its own logo 
  assert.match(standingsDesktop,/flex:0 0 48px;height:48px;border-radius:50%/);
  assert.match(standingsMobile,/flex:0 0 40px;height:40px;border-radius:50%/);
  for(const style of [standingsDesktop,standingsMobile,clubsShared])
-  assert.match(style,/background:(?:color-mix\(in srgb,var\(--muted\) 12%,var\(--surface\)\)|var\(--fa-crest-skeleton-fill\))/);
+  assert.match(style,/background:(?:color-mix\(in srgb,var\(--muted\) 12%,var\(--surface\)\)|var\(--fc-crest-skeleton-fill\))/);
  assert.match(clubsPending,/left:50%;top:50%;transform:translate\(-50%,-50%\);clip-path:none/);
  assert.match(clubsShared,/width:85%;height:auto;max-height:100%;aspect-ratio:1;border-radius:50%/);
  for(const slot of ['width:82px;height:88px','width:68px;height:74px','width:64px;height:70px'])

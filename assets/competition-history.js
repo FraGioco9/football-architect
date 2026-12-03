@@ -1,6 +1,6 @@
 // History record scope is shared by the public empty state and the DEV preview.
 (() => {
- if(window.faMountCompetitionHistoryScope)return;
+ if(window.fcMountCompetitionHistoryScope)return;
  const scopes=new WeakMap();
  function mountScope(panel){
  if(!panel?.querySelectorAll)return null;
@@ -39,7 +39,7 @@
  const click=event=>{
   if(disposed)return;
   const button=event.target.closest('[data-history-record-scope]');if(!button||!panel.contains(button))return;
-  const scroller=panel.closest?.(".fa-shell-content-scroll"),top=scroller?.scrollTop,left=scroller?.scrollLeft;
+  const scroller=panel.closest?.(".fc-shell-content-scroll"),top=scroller?.scrollTop,left=scroller?.scrollLeft;
   // Use the selected scope's natural grid height: Player records must directly
   // follow Team records instead of inheriting the taller scope's empty space.
   panel.dataset.historyRecordScope=button.dataset.historyRecordScope;sync();
@@ -53,7 +53,7 @@
  };
  scopes.set(panel,dispose);window.faSyncHistoryRecords=sync;sync();return dispose;
  }
- window.faMountCompetitionHistoryScope=mountScope;
+ window.fcMountCompetitionHistoryScope=mountScope;
  mountScope(document.getElementById("competition-panel-history"));
 })();
 
@@ -61,13 +61,13 @@
 /* HISTORY-UI-11 player record contract: no fictional or incomplete data. */
 (() => {
   "use strict";
-  if(window.faMountClubHistoryUi)return;
+  if(window.fcMountClubHistoryUi)return;
   const clubScopes=new WeakMap(),competitionScopes=new WeakMap();
   function mount(panel,clubHost=null){
   if(!panel&&!clubHost)return null;
   if(clubHost&&clubScopes.has(clubHost))return clubScopes.get(clubHost);
   if(panel&&competitionScopes.has(panel))return competitionScopes.get(panel);
-  const scopeDispose=panel?window.faMountCompetitionHistoryScope(panel):null;
+  const scopeDispose=panel?window.fcMountCompetitionHistoryScope(panel):null;
   let disposed=false;
   const clubDialogs=new Map();
   const competitionId=window.faCompetitionContext?.definition.id||document.querySelector('meta[name="fa-competition"]')?.content;
@@ -189,7 +189,7 @@
     if(archived)return archived;
     const context=window.faCompetitionContext;
     const clubs=context?.seasonData?.participants||
-      (context?.definition?.category==='domestic'?window.faCompetitionDivision?.clubs:[])||[];
+      (context?.definition?.category==='domestic'?window.fcCompetitionDivision?.clubs:[])||[];
     return clubs.find(club=>club.countryId+'-'+club.clubId===id)?.primaryName||null;
   }
   function clubLink(id,name=clubName(id)){
@@ -206,7 +206,7 @@
     return link;
   }
   function portrait(id){
-    const slot=element("span","fa-dev-stats-player-portrait");
+    const slot=element("span","fc-dev-stats-player-portrait");
     slot.setAttribute("aria-hidden","true");
     slot.dataset.portraitState="missing";
     if(!/^[1-9]\d*$/.test(id))return slot;
@@ -236,7 +236,7 @@
   function render(){
     if(disposed||!panel)return;
     const context=window.faCompetitionContext;
-    const clubs=context?.seasonData?.participants||(context?.definition?.category==='domestic'?window.faCompetitionDivision?.clubs:[])||[];
+    const clubs=context?.seasonData?.participants||(context?.definition?.category==='domestic'?window.fcCompetitionDivision?.clubs:[])||[];
     const presentation=JSON.stringify([document.documentElement.lang,partial,results,clubs.map(c=>[c.countryId,c.clubId,c.primaryName]),[...archivedClubNames]]);
     const cards=[...panel.querySelectorAll("[data-history-player-record]")];
     if(presentation===previousPresentation&&previousCards?.length===cards.length&&
@@ -372,7 +372,7 @@
       row.append(info);li.append(row);list.append(li);
     }
     node.append(list);
-    const scroll=document.querySelector(".fa-shell-content-scroll");
+    const scroll=document.querySelector(".fc-shell-content-scroll");
     const previousOverflow=scroll?.style.overflow;
     const dismiss=()=>closeDialog(node);
     close.addEventListener("click",dismiss);
@@ -450,7 +450,7 @@
     }
     dialog.append(list);
     returnFocus=source;
-    lockedScroll=document.querySelector(".fa-shell-content-scroll");
+    lockedScroll=document.querySelector(".fc-shell-content-scroll");
     if(lockedScroll){oldOverflow=lockedScroll.style.overflow;lockedScroll.style.overflow="hidden";}
     showDialog(dialog);exit.focus({preventScroll:true});
   }
@@ -531,12 +531,12 @@
   });
   competitionScopes.set(panel,dispose);render();return dispose;
   }
-  window.faMountCompetitionHistoryUi=panel=>panel&&panel.id==="competition-panel-history"?mount(panel):null;
-  window.faMountClubHistoryUi=host=>host&&host.id==='club-page'?mount(null,host):null;
+  window.fcMountCompetitionHistoryUi=panel=>panel&&panel.id==="competition-panel-history"?mount(panel):null;
+  window.fcMountClubHistoryUi=host=>host&&host.id==='club-page'?mount(null,host):null;
   const panel=document.getElementById("competition-panel-history");
   if(panel)mount(panel);
   else{
     const host=document.getElementById("club-page");
-    if(host)window.faMountClubHistoryUi(host);
+    if(host)window.fcMountClubHistoryUi(host);
   }
 })();

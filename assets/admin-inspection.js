@@ -27,7 +27,7 @@ const paintSummary=()=>{status.dataset.inspectionState=statusKey||'world';status
 const setStatus=k=>{statusKey=k;paintSummary()};
 const number=v=>v===null||v===undefined?'—':new Intl.NumberFormat(doc.documentElement.lang||'en').format(BigInt(v));
 // Accounting inspection deliberately retains exact localized values (not compact estimates).
-const money=v=>v===null||v===undefined?'—':number(v)+' '+(window.faMarketValue?.PUBLIC_CURRENCY?.symbol??'$CC');
+const money=v=>v===null||v===undefined?'—':number(v)+' '+(window.fcMarketValue?.PUBLIC_CURRENCY?.symbol??'$CC');
 // A missing category is not a recorded balance. Zero wallets contributes
 // zero to the aggregate only after club accounts and policy are observable.
 function circulatingCc(data,clubs,wallet){
@@ -42,13 +42,13 @@ function matchingEconomySnapshots(a,b){
 const staleEconomy=()=>Object.assign(Error('stale_economy_snapshot'),{status:409});
 const world=w=>{displayedWorld=w;paintSummary()};
 const setValue=(key,value)=>all('[data-inspection-value="'+key+'"]').forEach(n=>{n.textContent=value;n.title=value});
-const request=async(path,options={})=>{const res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});if(!res.ok){if(res.status===401)window.faInboxNavigation?.clear();const e=Error('request');e.status=res.status;throw e}const data=await res.json();window.faInboxNavigation?.accept(data);return data};
+const request=async(path,options={})=>{const res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});if(!res.ok){if(res.status===401)window.fcInboxNavigation?.clear();const e=Error('request');e.status=res.status;throw e}const data=await res.json();window.fcInboxNavigation?.accept(data);return data};
 const economyRequest=async path=>{
  const data=await request(path+(path.includes('?')?'&':'?')+'denomination=cc2');
  if(data?.ccDenomination!=='cc-denomination-v2')throw Error('invalid_economy_denomination');
  return data;
 };
-const showAccess=(base,pageAccess)=>{host.dataset.adminAccess=pageAccess?'granted':'denied';host.hidden=!pageAccess;window.faAdminAccess=base;window.dispatchEvent(new CustomEvent('fa:admin-access',{detail:base}))};
+const showAccess=(base,pageAccess)=>{host.dataset.adminAccess=pageAccess?'granted':'denied';host.hidden=!pageAccess;window.fcAdminAccess=base;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:base}))};
 const sync=()=>{root.setAttribute('aria-busy',String(busy));if(mode==='economy')root.dataset.inspectionHydrating=String(busy&&!summary);all('[data-inspection-filter],[data-inspection-apply],[data-inspection-clear]').forEach(n=>n.disabled=!allowed||busy||statusKey==='stale');dropdowns.forEach(update=>update());paintPaydayControls();if(mode==='economy')for(const kind of ['clubs','ledger'])paintListControls(kind);all('[data-inspection-scope]').forEach(n=>n.disabled=!allowed||busy);const b=el('[data-inspection-preview]');if(b)b.disabled=!allowed||busy||!all('[data-inspection-scope]:checked').length;el('[data-inspection-refresh]').disabled=busy;const confirm=el('[data-inspection-copy="confirm"],[data-inspection-copy="downloadEvidence"]');if(confirm){confirm.disabled=!allowed||busy||preview?.executable!==true;const k=preview?.executable&&!evidenceExported?'downloadEvidence':'confirm';confirm.dataset.inspectionCopy=k;confirm.textContent=text(k)}};
 function renderList(kind){
  const page=pages[kind],body=el('[data-inspection-list="'+kind+'"]');if(!body)return;
@@ -287,7 +287,7 @@ async function confirmSportingReset(){
 }
 el('[data-inspection-copy="confirm"]')?.addEventListener('click',()=>void confirmSportingReset());
 if(mode==='economy'){
- const mountDropdown=window.faAdminDropdowns?.(window,'admin-economy');
+ const mountDropdown=window.fcAdminDropdowns?.(window,'admin-economy');
  if(mountDropdown)all('select[data-inspection-filter]').forEach((select,index)=>{
   const placeholder=select.nextElementSibling;
   dropdowns.push(mountDropdown(select,select.dataset.inspectionFilter==='club',index));

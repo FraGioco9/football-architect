@@ -2,18 +2,18 @@ import {readPreviewProgress,previewSeasonMatchdays,competitionModel,createPrevie
 import {aggregatePreviewStats} from "./stats-data.mjs";
 
 async function startClubSummary(){
-const enabled=()=>{try{return window.faDebugEnabled===true&&sessionStorage.getItem('football-architect:standings-dev-preview')==='on'}catch{return false}};
+const enabled=()=>{try{return window.fcDebugEnabled===true&&sessionStorage.getItem('football-conductor:standings-dev-preview')==='on'}catch{return false}};
 let catalogue,revision=0;
-const publish=snapshot=>window.dispatchEvent(new CustomEvent('fa:club-competition-summary',{detail:snapshot}));
-const publishFixtures=snapshot=>{window.faDevClubFixturesPublished=true;window.faDevClubFixturesSnapshot=snapshot;window.dispatchEvent(new CustomEvent('fa:club-fixtures-preview',{detail:snapshot}));};
+const publish=snapshot=>window.dispatchEvent(new CustomEvent('fc:club-competition-summary',{detail:snapshot}));
+const publishFixtures=snapshot=>{window.fcDevClubFixturesPublished=true;window.fcDevClubFixturesSnapshot=snapshot;window.dispatchEvent(new CustomEvent('fc:club-fixtures-preview',{detail:snapshot}));};
 const publishHistory=snapshot=>{
- window.faDevClubHistoryPublished=true;
- window.faDevClubHistorySnapshot=snapshot;
- window.dispatchEvent(new CustomEvent('fa:club-history-preview',{detail:snapshot}));
+ window.fcDevClubHistoryPublished=true;
+ window.fcDevClubHistorySnapshot=snapshot;
+ window.dispatchEvent(new CustomEvent('fc:club-history-preview',{detail:snapshot}));
 };
 async function refresh(){
  const version=++revision;
- const route=window.faClubModel?.route(location.pathname),progress=readPreviewClubProgress(sessionStorage);
+ const route=window.fcClubModel?.route(location.pathname),progress=readPreviewClubProgress(sessionStorage);
  const viewedSeason=()=>{const raw=new URLSearchParams(location.search).get('season');return /^(0|[1-9]\d{0,8})$/.test(raw||'')?Number(raw):progress.season;};
  const identity=JSON.stringify([location.pathname,viewedSeason(),progress]);
  if(!enabled()||!route){publish(null);publishHistory(null);publishFixtures(null);return;}
@@ -41,8 +41,8 @@ await new Promise(resolve=>{
  });
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-club-ready']});
 });
-for(const event of ['fa:source-change','fa:fictional-standings-change','fa:dev-world-day-change','fa:dev-progress-change','pageshow','popstate','fa:club-fixtures-selection'])window.addEventListener(event,refresh);
-window.addEventListener('storage',event=>{if(event.key?.startsWith('football-architect:'))refresh();});
+for(const event of ['fa:source-change','fa:fictional-standings-change','fc:dev-world-day-change','fc:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
+window.addEventListener('storage',event=>{if(event.key?.startsWith('football-conductor:'))refresh();});
 await refresh();
 
 }
@@ -51,14 +51,14 @@ if(document.getElementById('club-page'))await startClubSummary();
 // Data adapter only. Public presentation mounts from the generic competition context.
 function createStatsPreviewProvider(){
  let epoch=0,destroyed=false;
- const enabled=()=>{try{return window.faDebugEnabled===true&&sessionStorage.getItem('football-architect:standings-dev-preview')==='on'}catch{return false}};
+ const enabled=()=>{try{return window.fcDebugEnabled===true&&sessionStorage.getItem('football-conductor:standings-dev-preview')==='on'}catch{return false}};
  const signature=statistics=>JSON.stringify(statistics?{overview:statistics.overview,teams:statistics.teams,players:statistics.players}:null);
  async function refresh(){
   const token=++epoch,context=window.faCompetitionContext,definition=context?.definition;
   if(destroyed||!enabled()||definition?.category!=='domestic'||!context.seasonData||!window.faCompetitionContextApi)return false;
   let progress;try{progress=readPreviewProgress(sessionStorage)}catch{return false}
-  if(progress.season===0||document.documentElement.dataset.faDevCurrentSeason==='0')return false;
-  const division=window.faCompetitionDivision;
+  if(progress.season===0||document.documentElement.dataset.fcDevCurrentSeason==='0')return false;
+  const division=window.fcCompetitionDivision;
   if(!division||division.id!==definition.id)return false;
   const days=previewSeasonMatchdays(context.selectedSeason,progress),data=context.seasonData;
   const league=definition.rules.phases.find(phase=>phase.type==='roundRobin');
@@ -76,16 +76,16 @@ function createStatsPreviewProvider(){
   };
   const current=window.faCompetitionContext;
   if(destroyed||token!==epoch||!enabled()||current?.revision!==context.revision||current.selectedSeason!==context.selectedSeason||
-    readPreviewProgress(sessionStorage).season===0||document.documentElement.dataset.faDevCurrentSeason==='0')return false;
+    readPreviewProgress(sessionStorage).season===0||document.documentElement.dataset.fcDevCurrentSeason==='0')return false;
   if(signature(current.seasonData.statistics)===signature(statistics))return false;
   return window.faCompetitionContextApi.replaceSeasonData({...data,statistics:{...data.statistics,...statistics}},context.revision);
   }finally{finishStats();}
  }
- const events=['fa:competition-context-change','fa:dev-progress-change','fa:fictional-standings-change','pageshow'];
+ const events=['fa:competition-context-change','fc:dev-progress-change','fa:fictional-standings-change','pageshow'];
  for(const event of events)window.addEventListener(event,refresh);
  return Object.freeze({refresh,destroy(){destroyed=true;epoch++;for(const event of events)window.removeEventListener(event,refresh)}});
 }
 // Start the protected competition provider; Club summary uses its independent read-only adapter above.
 if(!document.getElementById('club-page')){
- const provider=createStatsPreviewProvider();window.faDevStatsProvider=provider;await provider.refresh();
+ const provider=createStatsPreviewProvider();window.fcDevStatsProvider=provider;await provider.refresh();
 }

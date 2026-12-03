@@ -234,7 +234,7 @@ for(const [engine,driver] of Object.entries(engines)){
    const ctx=await browser.newContext({viewport:{width:device.width,height:844},reducedMotion:'reduce'});
    try{
     await ctx.addInitScript(mode=>{
-     localStorage.setItem('football-architect:theme',mode);
+     localStorage.setItem('football-conductor:theme',mode);
     },theme);
     const page=await ctx.newPage();
     // Keep the real CSS, theme bootstrapping and other shell resources. Prevent
@@ -558,7 +558,7 @@ for(const [engine,driver] of Object.entries(engines)){
   for(const theme of ['dark','light']){
    const ctx=await browser.newContext({viewport:{width:390,height:844}});
    try{
-    await ctx.addInitScript(mode=>localStorage.setItem('football-architect:theme',mode),theme);
+    await ctx.addInitScript(mode=>localStorage.setItem('football-conductor:theme',mode),theme);
     const page=await ctx.newPage();
     let currentStatus='scheduled';
     await page.route('**/matches/123',route=>route.fulfill({

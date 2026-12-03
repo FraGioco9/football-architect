@@ -108,7 +108,7 @@ test('Inbox filter reuses the shared menu binding and has final trigger and chev
  assert.ok(html.includes('class="language-menu" id="inbox-filter-menu" role="listbox"'));
  assert.ok(html.includes('class="language-chevron"'));
  assert.ok(html.includes('id="inbox-filter" disabled hidden tabindex="-1" aria-hidden="true"'));
- assert.ok(page.includes('win.faBindCompetitionMenu('));
+ assert.ok(page.includes('win.fcBindCompetitionMenu('));
  assert.ok(page.includes('if(filter.disabled||value===filter.value)return;'));
  assert.ok(generated.includes('/assets/competition-tabs.js'));
 });
@@ -132,4 +132,63 @@ test('Inbox progressive loading retains scroll and exposes only a retry on failu
  assert.ok(page.includes('moreError&&!retry'));
  assert.ok(html.includes('id="inbox-retry-more"'));
  for(const id of ['inbox-prev','inbox-next','inbox-page-number'])assert.ok(!html.includes('id="'+id+'"'));
+});
+
+test('Inbox navigation and session invalidation use the canonical FC document namespace',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const nav=read('assets/profile-navigation.js'),page=read('assets/inbox-page.mjs'),login=read('assets/account-login.js'),settings=read('assets/account-settings.js');
+ assert.ok(nav.includes("win.fcInboxNavigation={accept,clear,invalidate}"));
+ assert.ok(nav.includes("win.addEventListener('fc:inbox-count'"));
+ assert.ok(page.includes("new win.CustomEvent('fc:inbox-count',{detail:{unreadCount:n}})"));
+ assert.ok(page.includes("new win.CustomEvent('fc:inbox-count',{detail:{unreadCount:null}})"));
+ assert.ok(nav.includes("new win.CustomEvent('fc:inbox-session-invalidated')"));
+ assert.ok(nav.includes("win.addEventListener('fc:inbox-session-invalidated',()=>{permissionsCache.clear();void check()})"));
+ assert.ok(page.includes("on(win,'fc:inbox-session-invalidated',()=>{controller?.abort();epoch++;clearPrivate();if(!suspended){void load({authenticate:true,mark:false})}})"));
+ assert.ok(login.includes('window.fcInboxNavigation?.invalidate()'));
+ assert.ok(settings.includes('window.fcInboxNavigation?.invalidate()'));
+ assert.ok(settings.includes('window.fcInboxNavigation?.accept(value)'));
+ assert.ok(page.includes('win.fcInboxNavigation?.accept(value)'));
+ for(const name of ['admin-contracts','admin-inspection','admin-licenses','admin-players-preview','admin-players','admin-settings']){
+  const source=read('assets/'+name+'.js');
+  assert.ok(source.includes('fcInboxNavigation?.accept('),name);
+  assert.ok(source.includes('fcInboxNavigation?.clear()'),name);
+  assert.doesNotMatch(source,/faInboxNavigation/,name);
+ }
+ for(const source of [nav,page,login,settings])assert.doesNotMatch(source,/faInboxNavigation|fa:inbox-(?:count|session-invalidated)/);
+});
+
+test('FC Inbox storage discards old hints and bridges cross-tab account invalidation',()=>{
+ const legacyHint='fa:inbox:hint:v1',legacyEpoch='fa:inbox:session-epoch:v1',key='fc:inbox:hint:v1',epoch='fc:inbox:session-epoch:v1';
+ const localStorage=storage(),sessionStorage=storage();
+ localStorage.setItem(legacyEpoch,'old-account');sessionStorage.setItem(legacyHint,JSON.stringify({epoch:'old-account',count:42}));
+ const win={localStorage,sessionStorage,crypto:{randomUUID:()=> 'new-account'}};
+ const a=inboxHint(win),b=inboxHint({...win,sessionStorage:storage()});
+ assert.equal(a.hasStored(),true);assert.equal(a.read(),null);
+ a.write(3);assert.equal(a.read().count,3);assert.equal(sessionStorage.getItem(legacyHint),null);
+ assert.deepEqual(Object.keys(JSON.parse(sessionStorage.getItem(key))).sort(),['count','epoch']);
+ b.write(7);localStorage.setItem(legacyEpoch,'old-document-switch');
+ assert.equal(a.epochChanged(legacyEpoch),true);assert.equal(a.epochChanged(legacyEpoch),false);
+ assert.equal(a.read(),null);assert.equal(b.read(),null);
+ a.write(1);b.write(2);a.invalidate();
+ assert.equal(localStorage.getItem(epoch),'new-account');assert.equal(localStorage.getItem(legacyEpoch),'new-account');
+ assert.equal(a.hasStored(),false);assert.equal(b.read(),null);
+ assert.equal(b.epochChanged(legacyEpoch),true);assert.equal(b.epochChanged(epoch),false);
+ assert.equal(b.epochChanged('unrelated'),false);assert.equal(b.epochChanged(null),true);
+ b.write(4);localStorage.setItem(epoch,'canonical-only-change');
+ assert.equal(b.epochChanged(epoch),true);assert.equal(b.read(),null);
+});
+test('FC Inbox storage fails closed for unreadable epochs and does not erase legacy hints before a successful write',()=>{
+ const legacyHint='fa:inbox:hint:v1',legacyEpoch='fa:inbox:session-epoch:v1',key='fc:inbox:hint:v1',epoch='fc:inbox:session-epoch:v1';
+ const local=storage(),session=storage();session.setItem(legacyHint,'legacy');
+ const blocked={...session,setItem(){throw Error('blocked')}};
+ const win={localStorage:local,sessionStorage:blocked,crypto:{randomUUID:()=> 'new'}};
+ const a=inboxHint(win);a.write(7);assert.equal(session.getItem(legacyHint),'legacy');assert.equal(a.read(),null);
+ const denied=inboxHint({...win,localStorage:{getItem(){throw Error('blocked')}}});assert.equal(denied.read(),null);
+ const healthy=inboxHint({...win,sessionStorage:session});healthy.write(2);assert.equal(healthy.read().count,2);
+ const partial=inboxHint({...win,localStorage:{...local,setItem(k,v){if(k===legacyEpoch)throw Error('blocked');local.setItem(k,v)}}});
+ partial.invalidate();assert.equal(local.getItem(epoch),'new');assert.equal(healthy.read(),null);
+ healthy.write(3);
+ const partialLegacy=inboxHint({...win,crypto:{randomUUID:()=> 'other'},localStorage:{...local,setItem(k,v){if(k===epoch)throw Error('blocked');local.setItem(k,v)}}});
+ partialLegacy.invalidate();assert.equal(local.getItem(legacyEpoch),'other');assert.equal(healthy.read(),null);
+ healthy.clear();assert.equal(session.getItem(key),null);assert.equal(session.getItem(legacyHint),null);
 });

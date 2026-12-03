@@ -100,7 +100,7 @@ test('#720 Matches controls and row navigation follow shared site patterns',()=>
  assert.match(css,/\.app-player-matches-venue-icon svg/);
  assert.doesNotMatch(css,/app-player-matches-(?:toggle|chevron|details)/);
  assert.match(css,/\.app-player-matches-match-link:is\(:hover,:focus-visible\)\{text-decoration:none\}/);
- assert.match(css,/var\(--fa-shell-accent\) 11%,var\(--surface\)/);
+ assert.match(css,/var\(--fc-shell-accent\) 11%,var\(--surface\)/);
  assert.match(css,/\.app-player-matches-toolbar\{[^\n]*justify-content:flex-end/);
 });
 
@@ -243,7 +243,7 @@ test('#720 desktop/mobile crests suppress the neutral shield and share exact ima
  const css=read('assets/player-detail.css'),shared=read('assets/app.css');
  const js=read('assets/player-matches.mjs'),html=read('players/_shared/index.html');
  assert.match(shared,/\.app-players-club-mark:has\(>img\.app-players-club-crest\)::before\{display:none\}/);
- assert.match(shared,/\.app-players-club-mark::before\{[^}]*clip-path:var\(--fa-crest-shield-shape\)/);
+ assert.match(shared,/\.app-players-club-mark::before\{[^}]*clip-path:var\(--fc-crest-shield-shape\)/);
  assert.match(js,/mark\.append\(img\)/);
  assert.match(js,/img\.addEventListener\('error',\(\)=>img\.remove\(\),\{once:true\}\)/);
  assert.match(css,/\.app-player-matches-crest\{[^}]*flex:0 0 24px;width:24px;height:24px;min-width:24px/);

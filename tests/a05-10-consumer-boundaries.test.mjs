@@ -24,7 +24,7 @@ test('A05-10 Fixtures: clock consumption is competition-scoped and cannot author
  const rules=read('assets/competition-rules.js');
  assert.match(fixtures,/faWorldCalendarModel\?\.projectCompetition/);
  assert.match(fixtures,/rules\.currentFixtureChoice\(definition,calendar/);
- assert.match(fixtures,/fa:world-clock-snapshot/);
+ assert.match(fixtures,/fc:world-clock-snapshot/);
  assert.match(rules,/event\.competitionIds\.includes\(definition\.id\)/);
  assert.match(rules,/current\.season!==calendar\.season/);
 });

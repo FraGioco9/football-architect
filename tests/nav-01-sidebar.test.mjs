@@ -70,7 +70,7 @@ test('NAV-01C public server resolves the extensionless directory route',()=>{
 test('NAV-01 first paint ships complete navigation before deferred scripts',()=>{
  for(const file of ['dashboard/index.html','calendar/index.html','settings/index.html','competitions/index.html','competitions/_shared/index.html','players/index.html','clubs/index.html','clubs/_shared/index.html']){
   const html=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-  const nav=html.slice(html.indexOf('<nav class="fa-shell-nav"'),html.indexOf('</nav>'));
+  const nav=html.slice(html.indexOf('<nav class="fc-shell-nav"'),html.indexOf('</nav>'));
   for(const href of ['/players','/clubs','/guide','/competitions#domestic','/competitions#international'])assert.ok(nav.includes('href="'+href+'"'),file+' lacks initial '+href);
   assert.match(nav,/aria-expanded="false"[^>]*aria-controls="nav01-children"/);
   assert.ok(html.indexOf('<script data-nav01-bootstrap>')>html.indexOf('</nav>'));
@@ -80,7 +80,7 @@ test('NAV-01 first paint ships complete navigation before deferred scripts',()=>
 
 test('NAV-01 World and Explore labels and submenu icons are present in initial HTML',()=>{
  const html=readFileSync(new URL('../competitions/index.html',import.meta.url),'utf8');
- const nav=html.slice(html.indexOf('<nav class="fa-shell-nav"'),html.indexOf('</nav>'));
+ const nav=html.slice(html.indexOf('<nav class="fc-shell-nav"'),html.indexOf('</nav>'));
  assert.match(nav,/data-nav01="0">World/);
  assert.match(nav,/data-nav01="6">Competitions/);
  assert.match(nav,/data-nav01="3">Explore/);
@@ -110,7 +110,7 @@ test('Site chevrons and Clubs filters are present in initial HTML',()=>{
 
 test('Explore Players comes before Clubs and opens the public directory (not Admin)',()=>{
  const html=readFileSync(new URL('../players/index.html',import.meta.url),'utf8');
- const nav=html.slice(html.indexOf('<nav class="fa-shell-nav"'),html.indexOf('</nav>'));
+ const nav=html.slice(html.indexOf('<nav class="fc-shell-nav"'),html.indexOf('</nav>'));
  assert.ok(nav.indexOf('href="/players" data-nav01-players')>=0);
  assert.ok(nav.indexOf('href="/players"')<nav.indexOf('href="/clubs"'));
  assert.match(nav,/data-nav01="7">Players/);
@@ -118,7 +118,7 @@ test('Explore Players comes before Clubs and opens the public directory (not Adm
  assert.match(html,/id="players-title"[^>]*data-app-i18n="statsDevPlayers"/);
  assert.doesNotMatch(html,/playersDirectoryEmpty|Player profiles will appear here/);
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
- assert.equal(css.includes('.fa-shell-link[data-nav01-players]::before'),false,'No CSS pseudo-element icon');
+ assert.equal(css.includes('.fc-shell-link[data-nav01-players]::before'),false,'No CSS pseudo-element icon');
  assert.equal(css.includes('players-sidebar.svg'),false,'No external mask request');
  const playersLink=nav.slice(nav.indexOf('href="/players" data-nav01-players>'));
  const inlineIcon=playersLink.slice(playersLink.indexOf('<svg'),playersLink.indexOf('</svg>')+6);
@@ -162,14 +162,14 @@ test('#581: World History shares the stable first-paint sidebar on every generat
  const roleBootstrap=readFileSync(new URL('../assets/role-navigation.js',import.meta.url),'utf8').trim();
  for(const path of pages){
   const html=readFileSync(new URL('../'+path,import.meta.url),'utf8');
-  const nav=html.slice(html.indexOf('<nav class="fa-shell-nav"'),html.indexOf('</nav>'));
+  const nav=html.slice(html.indexOf('<nav class="fc-shell-nav"'),html.indexOf('</nav>'));
   assert.ok(nav.includes('data-nav01-static'),path+' must have a static sidebar');
   assert.match(nav,/<a[^>]*data-nav01-guide[^>]*target="_blank"[^>]*rel="noopener noreferrer"/,path+' Guide opens separately');
   const submenu=nav.indexOf('id="nav01-children"'),end=nav.indexOf('</div>',submenu);
   const history=nav.indexOf('id="app-nav-world-history"'),explore=nav.indexOf('data-nav01="3"');
   assert.ok(submenu>0&&end>submenu&&history>end&&history<explore,path+' History must be a primary World item');
   assert.equal((nav.match(/id="app-nav-world-history"/g)||[]).length,1,path+' must have exactly one History link');
-  assert.match(nav,/href="\/history" data-nav01-history(?: aria-current="page")?><svg class="fa-icon" width="18" height="18"/,path+' History icon');
+  assert.match(nav,/href="\/history" data-nav01-history(?: aria-current="page")?><svg class="fc-icon" width="18" height="18"/,path+' History icon');
   assert.match(nav,/data-nav01="9">History/,path+' History translation key');
   assert.ok(nav.indexOf('href="/players"')<nav.indexOf('href="/clubs"'),path+' Explore order');
   const inline=html.match(/<script data-nav01-bootstrap>([\s\S]*?)<\/script>/)?.[1];

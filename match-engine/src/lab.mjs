@@ -1,26 +1,26 @@
-import {createEngine, initializeRapier, PRESETS, canonicalSnapshot, FIXED_DT, toGroundClearance} from '/__fa_match_engine__/core.mjs';
-import {drawPitchMarkings,pickObservedPlayerAtCanvasPixel,drawLabBallMarker,LAB_MARKER_RADII_PX} from '/__fa_match_engine__/pitch-markings.mjs';
-import {createPlayerMovement,currentObservedPlayerAssignments} from '/__fa_match_engine__/player-movement.mjs';
-import {measureBounceHistory,FIFA_TURF_QUALITY_PRO_REFERENCE_M} from '/__fa_match_engine__/rebound-metrics.mjs';
+import {createEngine, initializeRapier, PRESETS, canonicalSnapshot, FIXED_DT, toGroundClearance} from '/__fc_match_engine__/core.mjs';
+import {drawPitchMarkings,pickObservedPlayerAtCanvasPixel,drawLabBallMarker,LAB_MARKER_RADII_PX} from '/__fc_match_engine__/pitch-markings.mjs';
+import {createPlayerMovement,currentObservedPlayerAssignments} from '/__fc_match_engine__/player-movement.mjs';
+import {measureBounceHistory,FIFA_TURF_QUALITY_PRO_REFERENCE_M} from '/__fc_match_engine__/rebound-metrics.mjs';
 import {formatNumericValue,stepNumericValue,speedToKmh,speedFromKmh}
- from '/__fa_match_engine__/numeric-controls.mjs';
-import {runPhysicsDiagnostics,BOUNCE_OBSERVATION_SECONDS,ROLL_OBSERVATION_SECONDS,SPIN_OBSERVATION_SECONDS} from '/__fa_match_engine__/physics-diagnostics.mjs';
-import {speedDependentDragCd as speedDependentDragCdForPlot} from '/__fa_match_engine__/aerodynamics.mjs';
-import {reviewAerodynamicCandidate} from '/__fa_match_engine__/aero-model-review.mjs';
-import {runSpinAxisDiagnostics} from '/__fa_match_engine__/spin-axis-qa.mjs';
-import {runSpinDecayDiagnostics} from '/__fa_match_engine__/spin-decay-qa.mjs';
-import {reviewSpinRetentionEvidence} from '/__fa_match_engine__/spin-retention-evidence.mjs';
-import {reviewLiftInputContributions} from '/__fa_match_engine__/lift-input-qa.mjs';
-import {runContactImpactDiagnostics} from '/__fa_match_engine__/contact-impact-qa.mjs';
-import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,resolveInlineActionLabOptions,carryRunwayFinished,CARRY_MOVEMENT_LABS,carryMovementLabIntent} from '/__fa_match_engine__/action-labs.mjs';
-import {mountControlledMovementLabs,createControlledMovementLab} from '/__fa_match_engine__/movement-labs.mjs';
-import {SMALL_SIDED_VARIANT_COUNT} from '/__fa_match_engine__/small-sided-lab-scenarios.mjs';
-import {LAB_SHOT_PROFILES,LAB_SHOT_LABELS} from '/__fa_match_engine__/lab-shot-calibration.mjs';
-import {SOLO_CARRY_PHASES} from '/__fa_match_engine__/solo-carry-phases.mjs';
-import {RUNNING_LAB_SCENARIOS} from '/__fa_match_engine__/running-capacity.mjs';
+ from '/__fc_match_engine__/numeric-controls.mjs';
+import {runPhysicsDiagnostics,BOUNCE_OBSERVATION_SECONDS,ROLL_OBSERVATION_SECONDS,SPIN_OBSERVATION_SECONDS} from '/__fc_match_engine__/physics-diagnostics.mjs';
+import {speedDependentDragCd as speedDependentDragCdForPlot} from '/__fc_match_engine__/aerodynamics.mjs';
+import {reviewAerodynamicCandidate} from '/__fc_match_engine__/aero-model-review.mjs';
+import {runSpinAxisDiagnostics} from '/__fc_match_engine__/spin-axis-qa.mjs';
+import {runSpinDecayDiagnostics} from '/__fc_match_engine__/spin-decay-qa.mjs';
+import {reviewSpinRetentionEvidence} from '/__fc_match_engine__/spin-retention-evidence.mjs';
+import {reviewLiftInputContributions} from '/__fc_match_engine__/lift-input-qa.mjs';
+import {runContactImpactDiagnostics} from '/__fc_match_engine__/contact-impact-qa.mjs';
+import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,resolveInlineActionLabOptions,carryRunwayFinished,CARRY_MOVEMENT_LABS,carryMovementLabIntent} from '/__fc_match_engine__/action-labs.mjs';
+import {mountControlledMovementLabs,createControlledMovementLab} from '/__fc_match_engine__/movement-labs.mjs';
+import {SMALL_SIDED_VARIANT_COUNT} from '/__fc_match_engine__/small-sided-lab-scenarios.mjs';
+import {LAB_SHOT_PROFILES,LAB_SHOT_LABELS} from '/__fc_match_engine__/lab-shot-calibration.mjs';
+import {SOLO_CARRY_PHASES} from '/__fc_match_engine__/solo-carry-phases.mjs';
+import {RUNNING_LAB_SCENARIOS} from '/__fc_match_engine__/running-capacity.mjs';
 import {uniformSoloCarryAttributes}
- from '/__fa_match_engine__/solo-carry-attribute-calibration.mjs';
-import {prepareFlightPlaybackPair,sampleFlightPlaybackPair,flightPlaybackWallTime} from '/__fa_match_engine__/flight-playback.mjs';
+ from '/__fc_match_engine__/solo-carry-attribute-calibration.mjs';
+import {prepareFlightPlaybackPair,sampleFlightPlaybackPair,flightPlaybackWallTime} from '/__fc_match_engine__/flight-playback.mjs';
 
 const byId = id => document.getElementById(id);
 const archiveMode=new URLSearchParams(location.search).get('lab')==='archive'||
@@ -2497,7 +2497,7 @@ mountControlledMovementLabs({
 loadPreset();
 topDown(); // Show the complete static pitch while the WASM physics module loads.
 requestAnimationFrame(frame);
-  const moduleNamespace = await import('/__fa_match_engine__/rapier.es.js');
+  const moduleNamespace = await import('/__fc_match_engine__/rapier.es.js');
   rapier = await initializeRapier(moduleNamespace);
   if(archiveMode)restart();
   else launchSelectedScenario('action:carry-solo:moderate');

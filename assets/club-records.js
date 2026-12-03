@@ -1,6 +1,6 @@
 /* Club records from verified season totals, ordered fixtures and frozen player appearances. */
 ((root,factory)=>{
- const ui=factory();root.faClubRecords=ui;
+ const ui=factory();root.fcClubRecords=ui;
  if(typeof module!=='undefined'&&module.exports)module.exports=ui;
 })(typeof window!=='undefined'?window:globalThis,()=>{
  'use strict';

@@ -138,19 +138,19 @@
     const state=window.faWorldState;
     if(!state)return;
     state.subscribe(()=>onChange());onChange();
-    const protectedSource=window.faDevPreviewMode===true||document.documentElement.dataset.faDevCurrentSeason!==undefined;
+    const protectedSource=window.fcDevPreviewMode===true||document.documentElement.dataset.fcDevCurrentSeason!==undefined;
     const syncDebug=()=>{
-      if(!protectedSource||window.faDebugEnabled!==true)return;
+      if(!protectedSource||window.fcDebugEnabled!==true)return;
       try{
-        const raw=sessionStorage.getItem('football-architect:standings-dev-season');
+        const raw=sessionStorage.getItem('football-conductor:standings-dev-season');
         const candidate=raw===null||raw.trim()===''?1:Number(raw),n=Number.isInteger(candidate)&&candidate>=0&&candidate<=4?candidate:1;
-        const storedDay=Number(sessionStorage.getItem('football-architect:calendar-dev-world-day')||1),day=Number.isInteger(storedDay)&&storedDay>=1&&storedDay<=56?storedDay:1;
+        const storedDay=Number(sessionStorage.getItem('football-conductor:calendar-dev-world-day')||1),day=Number.isInteger(storedDay)&&storedDay>=1&&storedDay<=56?storedDay:1;
         state.setSource({kind:'dev',current:{season:n,day:n===0?0:day}});
       }catch{state.setSource({kind:'dev',current:{season:0,day:0}})}
     };
     let controller;
     const refresh=async()=>{
-      if(protectedSource&&window.faDebugEnabled===true){syncDebug();return;}
+      if(protectedSource&&window.fcDebugEnabled===true){syncDebug();return;}
       state.setSource({kind:'authoritative'});
       controller?.abort();controller=new AbortController();const ticket=state.beginRead(),requestController=controller,timer=setTimeout(()=>requestController.abort(),8000);
       try{
@@ -160,8 +160,8 @@
         if(!validPublicWorld(world))state.unavailable(ticket);else state.acceptWorld(world,ticket);
       }catch{state.unavailable(ticket)}finally{clearTimeout(timer)}
     };
-    window.addEventListener('fa:dev-progress-change',syncDebug);
-    window.addEventListener('fa:dev-world-day-change',syncDebug);
+    window.addEventListener('fc:dev-progress-change',syncDebug);
+    window.addEventListener('fc:dev-world-day-change',syncDebug);
     window.addEventListener('fa:source-change',refresh);
     window.addEventListener('fa:world-invalidated',refresh);
     // Tab visibility/focus alone does not invalidate the canonical world.

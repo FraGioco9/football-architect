@@ -23,9 +23,9 @@ if($Action -eq 'start'){
   $head=(git rev-parse HEAD).Trim()
   if($LASTEXITCODE -ne 0 -or $head -cnotmatch '^[a-f0-9]{40}$' -or $ApprovedCommit -cne $head){throw 'Pass the exact separately approved commit in -ApprovedCommit.'}
   if(git status --porcelain --untracked-files=normal){throw 'Use a clean, reviewed checkout.'}
-  $old=$env:FA_DEV_OPERATOR_SOURCE
-  try{$env:FA_DEV_OPERATOR_SOURCE=$head;node tools/dev.mjs;if($LASTEXITCODE -ne 0){throw 'DEV launcher stopped.'}}
-  finally{$env:FA_DEV_OPERATOR_SOURCE=$old}
+  $old=$env:FC_DEV_OPERATOR_SOURCE
+  try{$env:FC_DEV_OPERATOR_SOURCE=$head;node tools/dev.mjs;if($LASTEXITCODE -ne 0){throw 'DEV launcher stopped.'}}
+  finally{$env:FC_DEV_OPERATOR_SOURCE=$old}
  }finally{Pop-Location}
  return
 }

@@ -31,8 +31,8 @@ Prerequisite: an approved shared Preview application origin serves both frontend
 PowerShell, in the repository root:
 
 ```powershell
-$env:FA_ADMIN_API_TARGET = 'https://REPLACE-approved-preview-app.invalid'
-$env:FA_ADMIN_API_POOL = 'dev-preview'
+$env:FC_ADMIN_API_TARGET = 'https://REPLACE-approved-preview-app.invalid'
+$env:FC_ADMIN_API_POOL = 'dev-preview'
 node tools/dev-standings-preview.mjs
 ```
 

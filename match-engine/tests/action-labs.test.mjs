@@ -109,8 +109,8 @@ test('seventeen base-action LABs retain negative authorization boundaries',()=>{
  for(const spec of ACTION_LAB_SCENARIOS)
   assert.match(html,new RegExp('<option value="'+spec.id+'">'));
  assert.match(html,/id="action-labs-dialog"/);
- assert.match(dev,/__fa_match_engine__\/action-labs\.mjs/);
- assert.match(dev,/__fa_match_engine__\/action-lab-scenarios\.mjs/);
+ assert.match(dev,/__fc_match_engine__\/action-labs\.mjs/);
+ assert.match(dev,/__fc_match_engine__\/action-lab-scenarios\.mjs/);
  assert.doesNotMatch(client,/player-ball-universal-world|LocalAiPassReceive|LocalAiExchange/);
 });
 

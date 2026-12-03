@@ -14,7 +14,7 @@ export function mountTransfers(root){
  const reset=find('transfers-reset');
  const minInput=find('transfers-value-min'),maxInput=find('transfers-value-max');
  const sortButton=find('transfers-value-sort'),sortHead=sortButton.closest('th');
- const valuation=globalThis.faMarketValue;
+ const valuation=globalThis.fcMarketValue;
  const ccValue=value=>/^(?:0|[1-9][0-9]{0,15})$/.test(value||'')&&Number.isSafeInteger(Number(value))?value:'';
  const range=(lo,hi)=>lo&&hi&&Number(lo)>Number(hi)?['','']:[lo,hi];
  const boundLabels={en:['Min','Max'],it:['Min','Max'],de:['Min.','Max.'],es:['Mín.','Máx.'],fr:['Min.','Max.']};

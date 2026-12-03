@@ -379,9 +379,9 @@ export async function collectAnonymousBrowser(browser,options){
 async function main(args){
  const options=parseArgs(args);
  await preflightAnonymousLocalApi(options.base);
- const {chromium}=await import(process.env.FA_ACCOUNT_PLAYWRIGHT||'playwright');
+ const {chromium}=await import(process.env.FC_ACCOUNT_PLAYWRIGHT||'playwright');
  const browser=await chromium.launch({headless:true,
-  ...(process.env.FA_ACCOUNT_CHROME?{executablePath:process.env.FA_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
+  ...(process.env.FC_ACCOUNT_CHROME?{executablePath:process.env.FC_ACCOUNT_CHROME,args:['--no-sandbox']}: {})});
  let records;
  try{records=await collectAnonymousBrowser(browser,options)}finally{await browser.close()}
  const samplerHead=(()=>{try{return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()}catch{return 'UNKNOWN'}})();

@@ -23,9 +23,9 @@ test("HOME-01 uses canonical static pages rather than legacy hash routing", () =
     settings: ["/dashboard","/calendar","/settings"]
   };
   for (const [page,markup] of Object.entries(pages)) {
-    assert.match(markup, /class="fa-career-shell"/);
-    assert.match(markup, /class="fa-shell-sidebar"/);
-    assert.match(markup, /class="fa-shell-topbar"/);
+    assert.match(markup, /class="fc-career-shell"/);
+    assert.match(markup, /class="fc-shell-sidebar"/);
+    assert.match(markup, /class="fc-shell-topbar"/);
     assert.match(markup, /id="app-calendar"/);
     assert.match(markup, /id="app-nav-world-title"/);
     assert.match(markup, /id="app-nav-divisions"/);
@@ -100,20 +100,20 @@ test("NAV-PERSIST-01 all app pages share one fixed 18px top inset, including Clu
 });
 
 test("HOME-02 TOPBAR-B keeps the topbar above the shared inset scroll area", () => {
-  assert.match(css,/\.fa-shell-topbar\{position:sticky;top:0;z-index:20;flex-shrink:0;/);
-  assert.match(css,/\.fa-shell-sidebar\{[^}]*position:sticky;top:0;z-index:12/);
+  assert.match(css,/\.fc-shell-topbar\{position:sticky;top:0;z-index:20;flex-shrink:0;/);
+  assert.match(css,/\.fc-shell-sidebar\{[^}]*position:sticky;top:0;z-index:12/);
   assert.match(css,/html\{scroll-padding-top:72px\}/);
   assert.match(css,/@media\(max-width:720px\)\{\s*html\{scroll-padding-top:66px\}/);
-  assert.doesNotMatch(css,/\.fa-shell-topbar\{[^}]*overflow(?:-[xy])?:/);
+  assert.doesNotMatch(css,/\.fc-shell-topbar\{[^}]*overflow(?:-[xy])?:/);
   assert.match(css,/html:has\(>body\.app-body\)\{overflow:hidden;scrollbar-gutter:auto\}/);
   assert.match(css,/\.app-body\{[^}]*height:100dvh;overflow:hidden;/);
-  assert.match(css,/\.fa-career-shell\{[^}]*height:100dvh;overflow:hidden\}/);
-  assert.match(css,/\.fa-shell-workspace\{[^}]*height:100%;overflow:hidden\}/);
-  assert.match(css,/\.fa-shell-content-scroll\{[^}]*min-height:0;overflow-y:auto;[^}]*scrollbar-width:thin;/);
-  assert.match(css,/\.fa-shell-content-scroll::-webkit-scrollbar-track\{background:transparent\}/);
+  assert.match(css,/\.fc-career-shell\{[^}]*height:100dvh;overflow:hidden\}/);
+  assert.match(css,/\.fc-shell-workspace\{[^}]*height:100%;overflow:hidden\}/);
+  assert.match(css,/\.fc-shell-content-scroll\{[^}]*min-height:0;overflow-y:auto;[^}]*scrollbar-width:thin;/);
+  assert.match(css,/\.fc-shell-content-scroll::-webkit-scrollbar-track\{background:transparent\}/);
   for (const markup of Object.values(pages)) {
-    assert.match(markup,/<header class="fa-shell-topbar">/);
-    assert.match(markup,/<\/header>\s*<div class="fa-shell-content-scroll">\s*<main class="app-main"/);
+    assert.match(markup,/<header class="fc-shell-topbar">/);
+    assert.match(markup,/<\/header>\s*<div class="fc-shell-content-scroll">\s*<main class="app-main"/);
     assert.match(markup,/<\/main>\s*<footer class="app-footer">[^]*?<\/footer>\s*<\/div>\s*<\/div>/);
     assert.match(markup,/<main class="app-main" id="main-content" tabindex="-1">/);
     assert.doesNotMatch(markup,/class="app-skip"/);
@@ -123,19 +123,19 @@ test("HOME-02 TOPBAR-B keeps the topbar above the shared inset scroll area", () 
 
 test("HOME-01 retains bottom Settings sidebar, a clean top bar, and old shell widths", () => {
   for (const markup of Object.values(pages)) {
-    const bar = markup.split('<header class="fa-shell-topbar">')[1].split("</header>")[0];
+    const bar = markup.split('<header class="fc-shell-topbar">')[1].split("</header>")[0];
     assert.doesNotMatch(bar,/language-control|site-language|language-trigger/);
-    assert.match(bar,/class="fa-shell-club"/);
-    assert.match(bar,/class="fa-shell-time"/);
-    assert.match(bar,/class="fa-shell-primary"/);
-    assert.match(markup,/class="fa-shell-nav-group fa-shell-nav-secondary"/);
+    assert.match(bar,/class="fc-shell-club"/);
+    assert.match(bar,/class="fc-shell-time"/);
+    assert.match(bar,/class="fc-shell-primary"/);
+    assert.match(markup,/class="fc-shell-nav-group fc-shell-nav-secondary"/);
     assert.doesNotMatch(markup,/id="app-nav-general-title"/);
     assert.match(markup,/id="app-nav-settings"/);
     assert.match(markup,/id="language-control"/);
     assert.equal((markup.match(/id="language-control"/g)||[]).length,1);
   }
-  assert.match(css,/\.fa-shell-nav\{display:flex;flex:1 1 auto/);
-  assert.match(css,/\.fa-shell-nav-secondary\{margin-top:auto/);
+  assert.match(css,/\.fc-shell-nav\{display:flex;flex:1 1 auto/);
+  assert.match(css,/\.fc-shell-nav-secondary\{margin-top:auto/);
   for(const width of [210,180,58,52]) {
     assert.match(css,new RegExp("grid-template-columns:"+width+"px minmax"));
   }
@@ -185,7 +185,7 @@ function simulateApp(pathname,fragment="") {
   const clockFull={textContent:""},clockShort={textContent:""},clockLink={attributes:{},setAttribute(k,v){this.attributes[k]=v;}};
   const document = {
     title:"",documentElement:{lang:"en",dataset:{}},
-    querySelectorAll(selector){return selector==="[data-app-i18n]"?translated:selector==="[data-app-aria]"?labeled:selector===".fa-shell-date-full"?[clockFull]:selector===".fa-shell-date-short"?[clockShort]:selector===".fa-shell-time"?[clockLink]:[];},
+    querySelectorAll(selector){return selector==="[data-app-i18n]"?translated:selector==="[data-app-aria]"?labeled:selector===".fc-shell-date-full"?[clockFull]:selector===".fc-shell-date-short"?[clockShort]:selector===".fc-shell-time"?[clockLink]:[];},
     getElementById(id){return nodes[id]??null;}
   };
   const window = {location:{pathname,hash:fragment},addEventListener(){}};
@@ -486,3 +486,46 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
     assert.equal(app.translated.find(n=>n.dataset.appI18n==="offline").textContent,copy);
   }
  });
+
+test("Shell clock handoff uses the canonical FC document global and never hydrates world state",()=>{
+ const role=read("assets/role-navigation.js");
+ assert.match(role,/window\.fcShellClockHint=clockHint/);
+ assert.match(js,/const hint=window\.fcShellClockHint;/);
+ assert.match(js,/if\(hint&&!useHint\)window\.fcShellClockHint=null/);
+ assert.doesNotMatch(role+js,/faShellClockHint/);
+ const start=role.indexOf(" const clockKey="),end=role.indexOf(" const words=",start);
+ assert.ok(start>=0&&end>start);
+ const mount=new Function("doc","window","sessionStorage","location","Date",role.slice(start,end));
+ const make=(key,hint)=>{
+  const data=new Map([[key,JSON.stringify(hint)]]),full={},short={},window={};
+  const doc={documentElement:{lang:"en"},querySelector:q=>q.endsWith("full")?full:short};
+  full.removeAttribute=()=>{};
+  mount(doc,window,{getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k)},{pathname:"/dashboard"},{now:()=>10000});
+  return {data,full,short,window};
+ };
+ const hint={path:"/dashboard",lang:"en",at:9999,source:"authoritative",full:"Season 3",short:"S3"};
+ const canonical=make("fc:shell-clock-handoff:v1",hint);
+ assert.deepEqual(canonical.window.fcShellClockHint,hint);assert.equal(canonical.full.textContent,"Season 3");
+ assert.equal(canonical.short.textContent,"S3");assert.equal(canonical.data.size,0);
+ const legacy=make("fa:shell-clock-handoff:v1",hint);assert.deepEqual(legacy.window.fcShellClockHint,hint);assert.equal(legacy.data.size,0);
+ for(const invalid of [{...hint,at:0},{...hint,path:"/other"},{...hint,source:"unknown"},{...hint,lang:"it"}]){
+  const rejected=make("fc:shell-clock-handoff:v1",invalid);
+  assert.equal(rejected.window.fcShellClockHint,null);assert.equal(rejected.full.textContent,"—");assert.equal(rejected.data.size,0);
+ }
+});
+
+test('SHELL-CLOCK-SEARCH-NAMESPACE: first-paint and hydrated controls agree on FC selectors',()=>{
+ const template=read('templates/app-page.html'),app=read('assets/app.js'),role=read('assets/role-navigation.js');
+ const css=read('assets/app.css'),sidebar=read('assets/sidebar-evolution.css');
+ for(const name of ['fc-shell-date-full','fc-shell-date-short','fc-shell-time','fc-shell-search']){
+  assert.ok(template.includes('class="'+name+'"'));
+  assert.ok(css.includes('.'+name));
+ }
+ for(const name of ['fc-shell-date-full','fc-shell-date-short']){
+  assert.ok(role.includes("."+name));
+  assert.ok(app.includes("."+name));
+ }
+ assert.ok(app.includes('.fc-shell-time'));
+ assert.ok(sidebar.includes('.fc-shell-time'));
+ for(const source of [template,app,role,css,sidebar])assert.doesNotMatch(source,/\bfa-shell-(?:date-full|date-short|time|search)\b/);
+});

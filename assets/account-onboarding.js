@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const ui=window.faAccountUI;if(!ui||ui.redirecting)return;
+const ui=window.fcAccountUI;if(!ui||ui.redirecting)return;
 const translations={
 en:['Create an account','Email','Password','Register','Sign in','Processing…','If registration is available, check your email for a verification link.','Account registration is currently unavailable. Please try again later.','Please retry later.'],
 it:['Crea un account','Email','Password','Registrati','Accedi','Operazione in corso…','Se la registrazione è disponibile, controlla la tua email per il link di verifica.','La registrazione non è al momento disponibile. Riprova più tardi.','Riprova più tardi.'],
@@ -44,7 +44,7 @@ form.addEventListener('submit',async e=>{
    ui.feedback(status,'');ui.fieldError(form.elements.namedItem('username'),f[5]);form.elements.namedItem('username').focus();
   }else{
    ui.feedback(status,result.status===202?t[6]:result.status===422?f[6]:result.status===503?t[7]:t[8],result.status===202?'success':'error');
-   if(result.status===202){form.reset();ui.nextStep('registration');window.faLocalDevInbox?.show(status);}
+   if(result.status===202){form.reset();ui.nextStep('registration');window.fcLocalDevInbox?.show(status);}
   }
  }catch{ui.feedback(status,t[8]);}finally{submitting=false;button.disabled=false;button.textContent=t[3];}
 });

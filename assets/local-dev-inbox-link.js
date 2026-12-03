@@ -14,13 +14,13 @@ async function available(){
  })();
  return checked;
 }
-window.faLocalDevInbox={
+window.fcLocalDevInbox={
  async show(anchor){
   if(!anchor||!await available()||anchor.parentElement?.querySelector('[data-local-dev-inbox]'))return;
   const link=document.createElement('a');
   link.href='/api/local-dev/inbox';
   link.dataset.localDevInbox='';
-  const locale=window.faAccountUI?.language||'en';
+  const locale=window.fcAccountUI?.language||'en';
   link.textContent=labels[locale]||labels.en;
   const p=document.createElement('p');p.append(link);anchor.insertAdjacentElement('afterend',p);
  }

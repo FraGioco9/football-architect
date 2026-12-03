@@ -49,11 +49,11 @@ test('#581: hosting and source never expose an active season as closed history',
 
 test('#581: World History is a full-size World sidebar link and uses shared site dropdowns',()=>{
  const html=read('history/index.html');
- const nav=html.slice(html.indexOf('<nav class="fa-shell-nav"'),html.indexOf('</nav>'));
+ const nav=html.slice(html.indexOf('<nav class="fc-shell-nav"'),html.indexOf('</nav>'));
  const submenu=nav.indexOf('id="nav01-children"'),submenuEnd=nav.indexOf('</div>',submenu);
  const link=nav.indexOf('id="app-nav-world-history"'),explore=nav.indexOf('data-nav01="3"');
  assert.ok(submenu>0&&link>submenuEnd&&link<explore,'History is a World sibling, not a hidden nested submenu item');
- assert.match(nav,/id="app-nav-world-history" href="\/history" data-nav01-history aria-current="page"><svg class="fa-icon" width="18" height="18"/);
+ assert.match(nav,/id="app-nav-world-history" href="\/history" data-nav01-history aria-current="page"><svg class="fc-icon" width="18" height="18"/);
  assert.equal((nav.match(/id="app-nav-world-history"/g)||[]).length,1,'one History item in initial HTML');
  assert.equal((nav.match(/aria-current="page"/g)||[]).length,1,'History is the unique active item before JavaScript runs');
  assert.doesNotMatch(nav,/id="app-nav-divisions"[^>]*aria-current="page"/,'no Comp/History active collision');
@@ -67,7 +67,7 @@ test('#581: World History is a full-size World sidebar link and uses shared site
  }
  const runtime=read('assets/world-history.js');
  const sidebar=read('assets/sidebar-evolution.js');
- assert.match(runtime,/window\.faBindCompetitionMenu\(/);
+ assert.match(runtime,/window\.fcBindCompetitionMenu\(/);
  assert.match(runtime,/syncFilters\(\)/);
  assert.match(runtime,/fitViewport:true/);
  assert.match(sidebar,/historyChildren\.insertAdjacentElement\('afterend',historyLink\)/);
@@ -146,18 +146,18 @@ test('#581 Debug: localhost injects protected widget and source; public artifact
  try{
   const local=await send('/history');
   assert.equal(local.status,200);
-  assert.match(local.body,/faDevPreviewMode=true/);
-  assert.match(local.body,/\/__fa_dev__\/debug-settings\.mjs/);
-  assert.match(local.body,/faDevCurrentSeason/);
-  assert.equal((local.body.match(/src="\/__fa_dev__\/debug-settings\.mjs"/g)||[]).length,1);
+  assert.match(local.body,/fcDevPreviewMode=true/);
+  assert.match(local.body,/\/__fc_dev__\/debug-settings\.mjs/);
+  assert.match(local.body,/fcDevCurrentSeason/);
+  assert.equal((local.body.match(/src="\/__fc_dev__\/debug-settings\.mjs"/g)||[]).length,1);
   assert.ok(local.body.includes('id="world-history"'));
   const publicHtml=read('history/index.html');
-  assert.doesNotMatch(publicHtml,/\/__fa_dev__\//);
-  const protectedScript=await send('/__fa_dev__/standings-client.mjs');
+  assert.doesNotMatch(publicHtml,/\/__f[ac]_dev__\//);
+  const protectedScript=await send('/__fc_dev__/standings-client.mjs');
   assert.equal(protectedScript.status,200);
   assert.match(protectedScript.body,/createPreviewWorldHistory/);
   assert.match(protectedScript.body,/fa:dev-world-history/);
-  const missing=await send('/__fa_dev__/unknown-history-module.mjs');
+  const missing=await send('/__fc_dev__/unknown-history-module.mjs');
   assert.equal(missing.status,404);
  }finally{
   server.closeAllConnections();
@@ -178,7 +178,7 @@ test('#581 Debug: History switches sources, retains filters, and excludes DEV wi
  assert.doesNotMatch(publicRuntime,/debugIntro|world-history-intro/,'subtitle is absent in public and Debug modes');
  assert.match(publicRuntime,/fetch\('\/api\/world\/history'/);
  assert.match(devClient,/historyPath\|\|/);
- assert.match(devClient,/fa:dev-progress-change/);
+ assert.match(devClient,/fc:dev-progress-change/);
  assert.match(devClient,/fa:dev-world-history-retry/);
  assert.match(artifact,/path==="history\/index\.html"/);
  assert.match(server,/file==="history\/index\.html"/);
@@ -385,12 +385,12 @@ test('#753: History skeleton and populated seasons keep the same geometry',()=>{
  assert.match(rendered,/<svg class="fa-world-history-season-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/,
   'show the same real 18px chevron geometry during loading');
  assert.equal((rendered.match(/class="fa-world-history-skeleton-row fa-world-history-row"/g)||[]).length,18);
- assert.match(css,/\.fa-world-history\{[^}]*--fa-world-history-row-height:64px;--fa-world-history-header-height:60px/);
- assert.match(css,/\.fa-world-history-row\{[^}]*box-sizing:border-box;height:var\(--fa-world-history-row-height\)/,
+ assert.match(css,/\.fa-world-history\{[^}]*--fc-world-history-row-height:64px;--fc-world-history-header-height:60px/);
+ assert.match(css,/\.fa-world-history-row\{[^}]*box-sizing:border-box;height:var\(--fc-world-history-row-height\)/,
   'both the live li and the skeleton div use the same fixed-height row class');
- assert.match(css,/\.fa-world-history-season h2\{[^}]*height:var\(--fa-world-history-header-height\)/);
- assert.match(css,/\.fa-world-history-skeleton-header\{[^}]*height:var\(--fa-world-history-header-height\)/);
- assert.match(css,/@media\(max-width:500px\)\{\.fa-world-history\{--fa-world-history-row-height:108px;--fa-world-history-header-height:54px\}/,
+ assert.match(css,/\.fa-world-history-season h2\{[^}]*height:var\(--fc-world-history-header-height\)/);
+ assert.match(css,/\.fa-world-history-skeleton-header\{[^}]*height:var\(--fc-world-history-header-height\)/);
+ assert.match(css,/@media\(max-width:500px\)\{\.fa-world-history\{--fc-world-history-row-height:108px;--fc-world-history-header-height:54px\}/,
   'mobile skeleton and live rows use the same taller stacked geometry');
  assert.match(css,/\.fa-world-history-row a\{[^}]*-webkit-line-clamp:2/,
   'long names cannot grow live rows beyond their reserved height');
@@ -447,7 +447,7 @@ test("#753: club skeleton uses the site's neutral circular crest loading primiti
  assert.equal((renderer.match(/class="app-world-club-crest-placeholder fa-crest-loading fa-world-history-club-crest" aria-hidden="true"/g)||[]).length,18);
  assert.match(shared,/\.app-world-club-crest-placeholder\.fa-crest-loading::before,/,
   'reuse existing loading style from Standings, Clubs, Fixtures and Stats');
- assert.match(shared,/border-radius:50%;\s*clip-path:none;background:var\(--fa-crest-skeleton-fill\)/,
+ assert.match(shared,/border-radius:50%;\s*clip-path:none;background:var\(--fc-crest-skeleton-fill\)/,
   'shared crest placeholder remains circular and neutral');
  assert.match(css,/\.fa-world-history-row \.fa-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/,
   'club loading geometry is the same 29px slot as hydrated crests');
@@ -464,7 +464,7 @@ test('#581: club crest shield reuses the shared site primitive at the final 29px
  assert.match(js,/crestSlot\.dataset\.clubCrestLoaded='true'/);
  assert.match(js,/img\.addEventListener\('error'/);
  assert.match(css,/\.fa-world-history-row \.fa-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/);
- assert.match(shared,/\.app-world-club-crest-placeholder::before\{[^}]*clip-path:var\(--fa-crest-shield-shape\)/);
+ assert.match(shared,/\.app-world-club-crest-placeholder::before\{[^}]*clip-path:var\(--fc-crest-shield-shape\)/);
  assert.match(shared,/\.app-world-club-crest-placeholder\[data-club-crest-pending="true"\]::before/);
  assert.match(shared,/\.app-world-club-crest-placeholder\[data-club-crest-loaded="true"\]>.app-club-crest-image/);
 });

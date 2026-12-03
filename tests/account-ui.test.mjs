@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
-const {accountTarget,resolveLanguage}=require('../assets/account-ui.js');
+const {accountTarget,resolveLanguage,readSavedLanguage}=require('../assets/account-ui.js');
 test('account entry uses app host and carries only supported language and one-time tokens without a visible return destination',()=>{
  assert.equal(accountTarget('http://localhost:2000/account/login/?next=%2Fsettings%2F','it'),'http://app.localhost:2000/account/login?lang=it');
  assert.equal(accountTarget('https://www.example.com/account/register/?origin=https://evil.invalid','de'),'https://app.example.com/account/register?lang=de');
@@ -62,8 +62,8 @@ test('all authentication pages render the shared app shell without an embedded l
  const {readFile}=await import('node:fs/promises');
  for(const route of ['login','register','recover','verify-email']){
   const html=await readFile(new URL('../account/'+route+'/index.html',import.meta.url),'utf8');
-  assert.match(html,/<aside class="fa-shell-sidebar"/);
-  assert.match(html,/<header class="fa-shell-topbar">/);
+  assert.match(html,/<aside class="fc-shell-sidebar"/);
+  assert.match(html,/<header class="fc-shell-topbar">/);
   assert.match(html,/<main class="app-main" id="main-content"/);
   assert.match(html,/<h1 class="app-page-title"/);
   assert.match(html,/<section class="app-panel app-authentication-card" inert/);
@@ -115,5 +115,42 @@ test('#915 S0-39 auth availability feedback describes a temporary failure in eve
   const source=await readFile(new URL('../assets/'+file,import.meta.url),'utf8');
   for(const copy of expected)assert.ok(source.includes(copy),file+': '+copy);
   for(const copy of obsolete)assert.ok(!source.includes(copy),file+': obsolete copy');
+ }
+});
+
+
+test('account language migration prefers valid canonical values and never removes legacy on failed write',()=>{
+ const key='football-conductor:language',old='football-architect:language';
+ const values=new Map([[old,'fr']]);
+ const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ assert.equal(readSavedLanguage(storage),'fr');assert.equal(values.get(key),'fr');assert.equal(values.has(old),false);
+ values.set(old,'it');assert.equal(readSavedLanguage(storage),'fr');
+ values.set(key,'invalid');assert.equal(readSavedLanguage(storage),'it');assert.equal(values.has(old),false);
+ values.delete(key);values.set(old,'de');assert.equal(readSavedLanguage({...storage,setItem(){throw Error('denied')}}),'de');assert.equal(values.get(old),'de');
+ assert.equal(readSavedLanguage({getItem(){throw Error('denied')}}),null);
+});
+
+test('Account browser global and its direct consumers use the canonical FC namespace',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {runInNewContext}=await import('node:vm');
+ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const source=await read('assets/account-ui.js');
+ const listeners=[];
+ const window={document:{readyState:'loading',documentElement:{dataset:{}},addEventListener:(name)=>listeners.push(name)},location:{href:'https://app.example.com/account/login?lang=it',replace(){assert.fail('unexpected redirect')}},localStorage:{getItem:()=>null},addEventListener:(name)=>listeners.push(name)};
+ runInNewContext(source,{window,URL});
+ assert.equal(window.fcAccountUI.language,'it');
+ assert.equal(window.fcAccountUI.redirecting,false);
+ assert.equal(window.document.documentElement.lang,'it');
+ assert.equal(Object.hasOwn(window,'faAccountUI'),false);
+ assert.deepEqual(listeners,['DOMContentLoaded','storage']);
+ for(const path of ['account-login.js','account-onboarding.js','account-recovery.js','account-settings.js','account-verification.js','sidebar-first-paint.js','local-dev-inbox-link.js']){
+  const consumer=await read('assets/'+path);
+  assert.match(consumer,/window\.fcAccountUI\b/,path);
+  assert.doesNotMatch(consumer,/\bfaAccountUI\b/,path);
+ }
+ for(const route of ['account','account/login','account/recover','account/register','account/verify-email']){
+  const html=await read(route+'/index.html');
+  assert.match(html,/window\.fcAccountUI\?\.language/,route);
+  assert.doesNotMatch(html,/\bfaAccountUI\b/,route);
  }
 });

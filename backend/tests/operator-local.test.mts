@@ -12,7 +12,7 @@ import {requireStoredSession} from '../src/session-repository.ts';
 import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
 
 test('local operator bootstrap/recovery persists across restart without default account or plaintext credentials',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'fa-admin-operator-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-admin-operator-'));
  let handle:Awaited<ReturnType<typeof openLocalDatabase>>|undefined;
  try{
   handle=await openLocalDatabase(dir);
@@ -46,7 +46,7 @@ test('operator local storage refuses remote and ambiguous targets',async()=>{
 
 test('operator refuses ancestor and persistence-subtree symlinks without writing through them',async()=>{
  const {symlink,mkdir,readdir}=await import('node:fs/promises');
- const root=await mkdtemp(join(tmpdir(),'fa-admin-links-'));
+ const root=await mkdtemp(join(tmpdir(),'fc-admin-links-'));
  try{
   const outside=join(root,'outside');await mkdir(outside);
   const linked=join(root,'alias');await symlink(outside,linked);
@@ -62,7 +62,7 @@ test('operator refuses ancestor and persistence-subtree symlinks without writing
 });
 
 test('read-only cutover audit denies incomplete linking and accepts explicit verified grants',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'fa-cutover-audit-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-cutover-audit-'));
  const email='audit@example.invalid',now=Math.floor(Date.now()/1000);
  const handle=await openLocalDatabase(dir);
  try{
@@ -109,7 +109,7 @@ test('read-only cutover audit denies incomplete linking and accepts explicit ver
 });
 
 test('synthetic cutover rehearsal grants only explicitly matched identities and revokes safely',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'fa-operator-rehearsal-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-operator-rehearsal-'));
  const handle=await openLocalDatabase(dir);
  try{
   const now=Math.floor(Date.now()/1000),email='rehearsal@example.invalid';
@@ -154,7 +154,7 @@ test('#791 DEV operator requires explicit exact scope, action confirmation and n
  const request={action:'settle',expectedGeneration:generation,expectedSeason:1,expectedDay:28,confirmation:'DEV settle '+generation+' 1:28',data:{}};
  assert.equal(parseDevOperatorRequest(request).action,'settle');
  for(const altered of [{...request,confirmation:''},{...request,expectedDay:56},{...request,data:{cursor:'1'}},{...request,action:'reset'},{...request,expectedSeason:'1'}])assert.throws(()=>parseDevOperatorRequest(altered));
- const dir=await mkdtemp(join(tmpdir(),'fa-dev-operator-schema-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-dev-operator-schema-'));
  let h:Awaited<ReturnType<typeof openLocalDatabase>>|undefined;
  try{
   h=await openLocalDatabase(dir);

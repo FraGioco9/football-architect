@@ -193,7 +193,7 @@ test('season read lifecycle is shared with Rewards and independent of world read
  assert.match(page,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\)/);
  assert.match(page,/onState:applySeasonReadState/);
  assert.match(page,/applySeasonReadState\(cached.status\)/);
- assert.match(ui,/fa:competition-season-read-state/);
+ assert.match(ui,/fc:competition-season-read-state/);
  assert.match(ui,/read\?\.season===context\?\.selectedSeason/);
  assert.doesNotMatch(ui,/worldStatus!==/);
  assert.match(ui,/table.setAttribute\('aria-busy',String\(loading\)\)/);
