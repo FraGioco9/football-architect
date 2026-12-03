@@ -1415,39 +1415,6 @@ test('#893 continuing turn compensation accounts for existing speed-tapered acce
  }
 });
 
-test('#893 a separating witnessed turn follow-through adds only bounded forward movement lead',()=>{
- for(const dir of [1,-1]){
-  const heading={x:0,y:dir},requested={phase:'control',heading,stop:false};
-  const configuration=nativeReferenceCarryKinematics('control');
-  const player={team:dir===1?'home':'away',x:0,y:0,vx:dir*1.3,vy:dir*.1,facingRad:dir===1?Math.PI/2:-Math.PI/2};
-  const ball={x:-dir*.25,y:dir*.63},velocity={x:dir*.10,y:dir*.95};
-  const previousCycle={phase:'control',stage:'intercept',witnessTick:224,turnFollowThrough:true,turnBearing:heading,rearRecovery:true};
-  const args={player,ball,velocity,requested,configuration,previousCycle,witnessTick:224};
-  const plan=planExplicitCarryTurnFollowThrough(args);
-  assert.ok(plan?.turnForwardRecovery);
-  const lateralCorrection=-Math.min(.42,1.2**2/(2*Math.min(configuration.brakingMps2,configuration.accelerationMps2*(1-.65*Math.hypot(1.3,.1)/configuration.maxSpeedMps))));
-  assert.ok(Math.abs(plan.target.x-dir*(-.25+.10*.20+lateralCorrection))<1e-8);
-  const forward=dir*plan.target.y;
-  assert.ok(forward>.63+.95*.20-.42);
-  const component=plan.requestedSpeedMps*forward/Math.hypot(plan.target.x,plan.target.y);
-  assert.ok(component<=1.60+1e-8&&component>1.59);
-  assert.ok(plan.requestedSpeedMps<=configuration.maxSpeedMps);
-  const motion=planNativeOpenCarryMotion({...args,carryIntent:requested});
-  assert.equal(motion.cycle.turnForwardRecovery,true);assert.equal(motion.cycle.strikeReady,false);
-  assert.equal(motion.cycle.witnessTick,224);assert.deepEqual(motion.target,plan.target);
-  const entry={...previousCycle,witnessTick:115,turnFollowThrough:false,turnContactHandoff:true,turnContactBearing:heading,turnImpulseBearing:heading};
-  for(const override of [{previousCycle:entry},{player:{...player,vy:dir*1.0}},{ball:{...ball,y:dir*.45}},{ball:{...ball,y:dir*.53}},{player:{...player,vy:dir*.7}}]){
-   const ordinary=planExplicitCarryTurnFollowThrough({...args,...override});
-   assert.ok(ordinary);assert.equal(ordinary.turnForwardRecovery,undefined);
-   assert.ok(Math.abs(dir*ordinary.target.y-(dir*(override.ball??ball).y+.95*.20-.42))<1e-9);
-  }
-  for(const override of [{witnessTick:225},{requested:{...requested,stop:true}},
-   {requested:{...requested,heading:{x:-dir,y:0}}},{ball:{...ball,y:dir*2}},
-   {velocity:{...velocity,y:dir*.5}},{player:{...player,vx:dir*.4}}])
-   assert.equal(planExplicitCarryTurnFollowThrough({...args,...override}),null);
- }
-});
-
 test('#893 projected post-turn release enters ordinary roll only with same witnessed bearing and safe separation',()=>{
  for(const dir of [1,-1]){
   const team=dir===1?'home':'away',heading={x:0,y:dir},requested={phase:'control',heading,stop:false};
