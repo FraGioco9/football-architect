@@ -548,9 +548,36 @@ export function planExplicitCarryTurnFollowThrough({player,ball,velocity,request
  const compensationCapacity=continuing&&Number.isFinite(available)&&available>0?
   Math.min(configuration.brakingMps2,available):configuration.brakingMps2;
  const correction=Math.sign(relative)*Math.min(.42,relative**2/(2*compensationCapacity));
- const target=Object.freeze({x:ball.x+velocity.x*.20-unit.x*.42+unit.y*correction,
-  y:ball.y+velocity.y*.20-unit.y*.42-unit.x*correction});
+ let targetX=ball.x+velocity.x*.20-unit.x*.42+unit.y*correction,
+  targetY=ball.y+velocity.y*.20-unit.y*.42-unit.x*correction;
+ // Only an already witnessed continuing recovery may add forward lead.
+ // When separation is projected past the ordinary roll boundary, reuse
+ // the ordinary .65m/s catch-up allowance and .30m rear stopping margin.
+ // Invert the same stopping-distance law with the lateral waypoint fixed.
+ // This requests movement, not a velocity write or a strike.
+ let turnForwardRecovery=false;
+ const runner=player.vx*unit.x+player.vy*unit.y;
+ if(continuing&&gap>.59&&runner<forward&&ahead+Math.max(0,forward-runner)*.20>=.72){
+  const along=(targetX-player.x)*unit.x+(targetY-player.y)*unit.y;
+  const side=-(targetX-player.x)*unit.y+(targetY-player.y)*unit.x;
+  const braking=configuration.brakingMps2,max=configuration.maxSpeedMps;
+  const desired=Math.min(max,forward+.65,forward+Math.sqrt(2*braking*Math.max(0,ahead-.30)));
+  const maxDistance=max**2/(2*braking);
+  const upper=Math.sqrt(Math.max(0,maxDistance**2-side**2));
+  const component=d=>{
+   const distance=Math.hypot(d,side);
+   return distance>0?d/distance*Math.min(max,Math.sqrt(2*braking*distance)):0;
+  };
+  if(along>=0&&upper>along&&component(along)<desired){
+   let lo=along,hi=upper;
+   for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(component(mid)<desired)lo=mid;else hi=mid;}
+   const lead=lo-along;
+   if(lead>0){targetX+=unit.x*lead;targetY+=unit.y*lead;turnForwardRecovery=true;}
+  }
+ }
+ const target=Object.freeze({x:targetX,y:targetY});
  return Object.freeze({target,turnFollowThrough:true,turnBearing:Object.freeze({x:unit.x,y:unit.y}),
+  ...(turnForwardRecovery?{turnForwardRecovery:true}:{}),
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*Math.hypot(target.x-player.x,target.y-player.y)))});
 }
