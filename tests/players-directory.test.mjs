@@ -1301,3 +1301,23 @@ test('#931 public Contracts tab, first-paint skeleton and approved column order 
  assert.ok(js.includes("a.href='/players/'+player.id+'?view=contract'"));
  assert.ok(js.includes('contractCells(tr,player);clubCell(tr,player);agentCell(tr,player);'));
 });
+
+test('Contracts salary link displays the localized public CC amount',()=>{
+ const js=read('assets/players-directory.js');
+ const source=js.slice(js.indexOf('  function contractCells('),js.indexOf('  function playerRows('));
+ const cells=[];
+ const context={
+  language:()=>'it',contractLocale:()=>[],
+  document:{createElement:()=>({})},
+  cell:(_row,textContent)=>{
+   const td={textContent,append(link){this.link=link}};
+   cells.push(td);
+   return td;
+  },
+ };
+ runInNewContext(read('assets/market-value-format.js'),context);
+ const render=runInNewContext(source+'\ncontractCells',context);
+ render({}, {id:42,contract:{status:'under_contract',currentSeasonalSalaryCc:265000}});
+ assert.equal(cells[1].link.textContent,'265 mila $CC');
+ assert.equal(cells[1].link.href,'/players/42?view=contract');
+});

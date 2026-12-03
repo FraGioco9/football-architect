@@ -520,7 +520,7 @@
    if(Number.isSafeInteger(contract.expiresSeason)&&contract.expiresSeason>0)
     expires.textContent=t[3]+' '+new Intl.NumberFormat(language()).format(contract.expiresSeason);
    if(Number.isSafeInteger(contract.currentSeasonalSalaryCc)&&contract.currentSeasonalSalaryCc>0){
-    const formatted=globalThis.faMarketValue?.formatCompactCc(contract.currentSeasonalSalaryCc,language())||'—';
+    const formatted=globalThis.fcMarketValue?.formatCompactCc(contract.currentSeasonalSalaryCc,language())||'—';
     const a=document.createElement('a');a.className='app-players-contract-link';a.href='/players/'+player.id+'?view=contract';a.textContent=formatted;salary.textContent='';salary.append(a);
    }
    if(contract.status==='signed_pending'){expires.title=t[8];salary.title=t[8];}
