@@ -57,7 +57,7 @@ function syncCompetitionLinks(){
 }
 function syncDebugControls(){
  document.documentElement.dataset.fcDevCurrentSeason=String(debugSeason);
- document.documentElement.dataset.faHistoryStatic=String(debugSeason===0&&debugEnabled());
+ document.documentElement.dataset.fcHistoryStatic=String(debugSeason===0&&debugEnabled());
  widgetRoot?.syncVisibility?.();
  syncCompetitionLinks();
  for(const [id,value] of [["season",debugSeason],["matchdays",matchdays],["world-day",readWorldDay()??1]])
@@ -69,7 +69,7 @@ async function refreshProgress(){
  const finishStandings=window.faStandingsLoading?.begin()||(()=>{});
  try{
  if(!debugEnabled()){syncDebugControls();return true;}
- window.faCompetitionContextApi?.setDebugSeason(debugSeason);
+ window.fcCompetitionContextApi?.setDebugSeason(debugSeason);
  window.faCompetitionRoute?.setSeasonLimit?.(debugSeason);
  if(debugSeason===0){
   if(validPath&&!await setPreviewEnabled(false))return false;
@@ -166,8 +166,8 @@ function clearHistoryPreview(){
  const empty=panel.querySelector('[data-history-empty]');
  if(empty)empty.hidden=false;
  const error=panel.querySelector('[data-history-error]');if(error)error.hidden=true;
- window.faSyncHistoryRecords?.();
- window.faAppRenderLanguage?.();
+ window.fcSyncHistoryRecords?.();
+ window.fcAppRenderLanguage?.();
 }
 // Records are derived from complete final tables, keyed by canonical club identity.
 function historyRecords(seasons,played=seasons){
@@ -250,8 +250,8 @@ function historyExpandableHolders(card,holders,metric,result){
  trigger.type="button";trigger.dataset.historyRecordExpand=metric;
  trigger.setAttribute("aria-haspopup","dialog");
  trigger.addEventListener("click",()=>{
-  const divisionId=window.fcCompetitionDivision?.id||window.faCompetitionContext?.definition?.id;
-  window.faHistoryDialog.openClubs({
+  const divisionId=window.fcCompetitionDivision?.id||window.fcCompetitionContext?.definition?.id;
+  window.fcHistoryDialog.openClubs({
    title:card.querySelector("h5")?.textContent||"",
    value:card.querySelector(".app-competition-stat-value")?.textContent||"",
    entries:result.entries||result.clubs.map(club=>({club})),
@@ -280,7 +280,7 @@ async function renderHistoryPreview(){
  if(route?.view!=="history")return;
  const current=()=>version===historyRenderVersion&&isPreviewEnabled()&&
   debugSeason===progressSeason&&matchdays===progressDay&&window.faCompetitionRoute?.get?.().view==="history"&&window.faCompetitionRoute.get().season===route.season;
- window.faHistorySetReady?.(false);
+ window.fcHistorySetReady?.(false);
  const finishHistory=window.faStandingsLoading?.beginView?.('history')||(()=>{});
  const status=panel.querySelector('[data-history-empty]');
  const errorMessage=panel.querySelector('[data-history-error]');if(errorMessage)errorMessage.hidden=true;
@@ -296,7 +296,7 @@ async function renderHistoryPreview(){
   const manifest=await historyManifest;if(!current())return;
   const division=manifest.divisions.find(item=>item.id===validPath[1].toUpperCase());if(!division)throw Error("Unknown DEV History division");
   const {completed:seasons,played}=createPreviewHistory(division,progressSeason,progressDay);
-  if(!played.length){clearHistoryPreview();window.faHistorySetReady?.(true);return;}
+  if(!played.length){clearHistoryPreview();window.fcHistorySetReady?.(true);return;}
   const root=historyNode("div","app-history-dev");
   const section=(key,id)=>{
    const box=historyNode("section","app-history-dev-section");box.id=id;
@@ -375,16 +375,16 @@ async function renderHistoryPreview(){
   // History order: historical records first, completed-season archive below.
   root.append(archive);
   if(!current())return;
-  panel.querySelector(':scope > .app-history-dev')?.remove();if(status)status.hidden=true;panel.append(root);window.faSyncHistoryRecords?.();window.faAppRenderLanguage?.();
-  window.faHistorySetReady?.(true);
+  panel.querySelector(':scope > .app-history-dev')?.remove();if(status)status.hidden=true;panel.append(root);window.fcSyncHistoryRecords?.();window.fcAppRenderLanguage?.();
+  window.fcHistorySetReady?.(true);
 
  }catch(error){
   if(!current())return;
   console.error("DEV History preview unavailable:",error);panel.querySelector(':scope > .app-history-dev')?.remove();
   if(status)status.hidden=false;
   if(errorMessage)errorMessage.hidden=false;
-  window.faAppRenderLanguage?.();
-  window.faHistorySetReady?.(true);
+  window.fcAppRenderLanguage?.();
+  window.fcHistorySetReady?.(true);
  }finally{finishHistory();}
 }
 function syncHistoryPreview(){
@@ -447,7 +447,7 @@ function setPreviewEnabled(enabled) {
 // official archive fetch. Never modify the public API or fabricate INT cup winners.
 if(historyPath){
  let historyToken=0,historyManifestPromise=null;
- const publishHistory=detail=>window.dispatchEvent(new CustomEvent('fa:dev-world-history',{detail}));
+ const publishHistory=detail=>window.dispatchEvent(new CustomEvent('fc:dev-world-history',{detail}));
  async function refreshWorldHistory(){
   const token=++historyToken;
   if(!debugEnabled()){publishHistory(null);return}
@@ -465,7 +465,7 @@ if(historyPath){
    if(token===historyToken&&debugEnabled())publishHistory({source:'dev',error:true});
   }
  }
- for(const event of ['fa:source-change','fc:dev-progress-change','fc:dev-world-day-change','fa:dev-world-history-retry','pageshow'])
+ for(const event of ['fc:source-change','fc:dev-progress-change','fc:dev-world-day-change','fc:dev-world-history-retry','pageshow'])
   window.addEventListener(event,refreshWorldHistory);
  window.addEventListener('storage',event=>{
   if(event.key?.startsWith('football-conductor:'))void refreshWorldHistory();
@@ -486,9 +486,9 @@ if(validPath||indexPath||clubPath||sharedPath){
     try{sessionStorage.setItem('football-conductor:debug-enabled',enabled?'on':'off')}catch{return false}
     progressRevision++;window.fcDebugEnabled=enabled;
     syncCompetitionLinks();
-    const state=window.faWorldState,clock=devWorldClock.read();
+    const state=window.fcWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});
-    window.dispatchEvent(new CustomEvent('fa:source-change'));
+    window.dispatchEvent(new CustomEvent('fc:source-change'));
     if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fa:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:null}))}
     syncDebugControls();return true;
    }
@@ -519,8 +519,8 @@ if(validPath||indexPath||clubPath||sharedPath){
    if(next===renderedSeason)return seasonRefresh;
    const request=++seasonRequest;
    renderedSeason=next;
-   window.faCompetitionContextApi?.selectSeason(selectedSeason());
-   window.faCompetitionContextApi?.clearSeasonData();
+   window.fcCompetitionContextApi?.selectSeason(selectedSeason());
+   window.fcCompetitionContextApi?.clearSeasonData();
    // Prevent even one frame of previous-season data while DEV hydration is pending.
    if(previewState!=="ON"){
     delete document.documentElement.dataset.fcDevSeasonTransition;
@@ -570,8 +570,8 @@ if(validPath||indexPath||clubPath||sharedPath){
   // A DEV module can initialize before the public router. Listen to its
   // explicit route event rather than relying on popstate (pushState does not
   // emit popstate), and handle browser back/forward navigation as well.
-  window.addEventListener("fa:competition-route-change",syncSeason);
-  window.addEventListener("fa:competition-route-change",syncHistoryPreview);
+  window.addEventListener("fc:competition-route-change",syncSeason);
+  window.addEventListener("fc:competition-route-change",syncHistoryPreview);
   window.addEventListener("popstate",syncSeason);
   window.addEventListener("popstate",syncHistoryPreview);
  }).catch(error => {
@@ -594,11 +594,11 @@ function node(tag, className = "", value = "") {
   return el;
 }
 function waitForFixturesApi(timeoutMs=7000) {
-  if(typeof window.faFixtures?.prepare==="function")return Promise.resolve(window.faFixtures);
+  if(typeof window.fcFixtures?.prepare==="function")return Promise.resolve(window.fcFixtures);
   return new Promise((resolve,reject)=>{
     const started=Date.now();
     const check=()=>{
-      if(typeof window.faFixtures?.prepare==="function"){resolve(window.faFixtures);return;}
+      if(typeof window.fcFixtures?.prepare==="function"){resolve(window.fcFixtures);return;}
       if(Date.now()-started>=timeoutMs){reject(Error("Fixtures DEV hydration timeout"));return;}
       setTimeout(check,25);
     };
@@ -612,7 +612,7 @@ function waitForRows() {
       const tbody = document.getElementById("app-standings-body");
       if (tbody?.rows.length === competitionModel.profile.capacity && document.querySelector(".app-world-standing-table") &&
           typeof window.faCompetitionRoute?.get === "function" &&
-          typeof window.faFixtures?.prepare === "function") {
+          typeof window.fcFixtures?.prepare === "function") {
         finish(null, tbody);
       }
     };
@@ -623,7 +623,7 @@ function waitForRows() {
          rows:tbody?.rows.length??null, expectedRows:competitionModel.profile.capacity,
          tablePresent:!!document.querySelector(".app-world-standing-table"),
          routeReady:typeof window.faCompetitionRoute?.get==="function",
-         fixturesReady:typeof window.faFixtures?.prepare==="function"
+         fixturesReady:typeof window.fcFixtures?.prepare==="function"
        });
        finish(Error("Standings hydration timeout"));
      }, 7000);
@@ -696,15 +696,15 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     }));
     // Same verified fixture projection for public and DEV Standings subviews.
     const rowsForMode=(sourceRows,sourceFixtures,sourceDefinition)=>{
-      if(!window.faStandingsSubViews||window.faStandingsSubViews.get?.()==='overall')return sourceRows;
-      const projected=window.faStandingsSubViews?.project?.(sourceRows,sourceFixtures,sourceDefinition);
+      if(!window.fcStandingsSubViews||window.fcStandingsSubViews.get?.()==='overall')return sourceRows;
+      const projected=window.fcStandingsSubViews?.project?.(sourceRows,sourceFixtures,sourceDefinition);
       if(!projected)throw Error('Unverified DEV standings split');
       return projected;
     };
     // Complete all asynchronous preparation before touching the visible table.
     const [tbody,fixturesApi] = await Promise.all([waitForRows(),waitForFixturesApi()]);
-    const contextRevision=window.faCompetitionContext?.revision;
-    const publishContext=()=>window.faCompetitionContextApi?.replaceSeasonData({
+    const contextRevision=window.fcCompetitionContext?.revision;
+    const publishContext=()=>window.fcCompetitionContextApi?.replaceSeasonData({
       season,rulesVersion:complete.rulesVersion,rulesSnapshot:complete.rulesSnapshot,
       participants:division.clubs,fixtures:fixtureData,
       results:fixtureData.filter(game=>game.homeGoals!==null&&game.awayGoals!==null),
@@ -725,7 +725,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     const regularRound=previewCurrentMatchday(season,progress);
      // Once the post-season starts, the current-round shortcut targets its named fixture stage.
      const currentRound=progress.matchdays>=definition.metrics.phases.league.rounds
-       ?window.faCompetitionRules.fixtureChoices(definition).find(choice=>typeof choice.value==='string').value:regularRound;
+       ?window.fcCompetitionRules.fixtureChoices(definition).find(choice=>typeof choice.value==='string').value:regularRound;
     const postResults=createPreviewPostseason(division,previewSeasonProgress(season,progress),season);
     const postFixtures=[];
     for(const tie of postResults.ties)for(const leg of [0,1])postFixtures.push({
@@ -735,13 +735,13 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     if(postResults.final)postFixtures.push({round:33,kickoff:null,...postResults.final});
     const commitFixtures=typeof fixturesApi?.prepare==="function"
       ?fixturesApi.prepare(fixtureData,{currentMatchday:currentRound,postseason:postFixtures,definition,participants:division.clubs}):null;
-    const restorePostseason=window.faPostseason?.snapshot();
-    const commitPostseason=window.faPostseason?.prepare(rows,postResults,definition);
+    const restorePostseason=window.fcPostseason?.snapshot();
+    const commitPostseason=window.fcPostseason?.prepare(rows,postResults,definition);
     // Fast path: reuse the mounted standings DOM, tooltip handlers and club crests.
     // The original preview cleanup remains active for eventual DEV disable/reset.
     const displayRows=rowsForMode(rows,fixtureData,definition);
     if(restorePrevious?.refresh && restorePrevious.refresh(displayRows,commitFixtures,commitPostseason,
-      window.faStandingsMobile?.prepare(displayRows))){
+      window.fcStandingsMobile?.prepare(displayRows))){
       restorePrevious.setSubviewSource?.(rows,fixtureData,definition);
       publishContext();return restorePrevious;
     }
@@ -757,7 +757,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     rows.forEach((r, position) => {
       const tr = node("tr");
       tr.dataset.worldClub = r.club.countryId + "-" + r.club.clubId;
-      window.faStandingsOutcomes?.decorate(tr, position + 1);
+      window.fcStandingsOutcomes?.decorate(tr, position + 1);
       const value = (text, cls = "app-world-stat-value") => {
         const td = node("td", cls, String(text));
         tr.appendChild(td);
@@ -797,7 +797,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
       throw Error("Incomplete DEV standings rendering");
     }
     // Prepare mobile from the validated fixture model before changing the table.
-    const mobile = window.faStandingsMobile;
+    const mobile = window.fcStandingsMobile;
     if (typeof mobile?.prepare !== "function") throw Error("Mobile standings unavailable");
     const commitMobile = mobile.prepare(rows);
 
@@ -935,7 +935,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
         else caption.setAttribute("data-app-i18n",captionI18n);
         caption.textContent=captionText;
        });
-       attempt(()=>window.faAppRenderLanguage?.());
+       attempt(()=>window.fcAppRenderLanguage?.());
       }
       if(failures.length)throw new AggregateError(failures,"DEV standings restore incomplete");
       restored=true;
@@ -967,7 +967,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
       });
     });
     caption.dataset.appI18n="standingsFilledCaption";
-    window.faAppRenderLanguage?.();
+    window.fcAppRenderLanguage?.();
     document.body.appendChild(tooltip);
     translate();
     languageObserver.observe(document.documentElement, {
@@ -1028,7 +1028,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
         const row=nextRows[index],id=row.club.countryId+"-"+row.club.clubId;
         const tr=desktop.get(id);
         const rank=row.played==null?null:index+1;
-        window.faStandingsOutcomes?.decorate(tr,rank);
+        window.fcStandingsOutcomes?.decorate(tr,rank);
         tr.cells[0].textContent=rank==null?'—':String(rank);
         tr.cells[0].className=rank==null?'app-world-stat-unknown':'app-world-stat-value';
         const numbers=[row.played,row.won,row.drawn,row.lost,row.gf,row.ga,
@@ -1088,10 +1088,10 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     const onSubviewChange=()=>{
       if(restored)return;
       const projected=rowsForMode(subviewSourceRows,subviewSourceFixtures,subviewSourceDefinition);
-      restore.refresh(projected,null,null,window.faStandingsMobile?.prepare(projected));
+      restore.refresh(projected,null,null,window.fcStandingsMobile?.prepare(projected));
     };
     listen(window,'fc:standings-subview-change',onSubviewChange);
-    if(window.faStandingsSubViews?.get?.()&&window.faStandingsSubViews.get()!=='overall')onSubviewChange();
+    if(window.fcStandingsSubViews?.get?.()&&window.fcStandingsSubViews.get()!=='overall')onSubviewChange();
     publishContext();
     return restore;
     } catch(error){restore();throw error}

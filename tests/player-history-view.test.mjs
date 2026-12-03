@@ -194,7 +194,8 @@ test('NAV-PERSIST-01 History scroller has an idempotent disposable fade observer
  const mount=runInNewContext(source+'\nmountPlayerHistoryScroll',{AbortController,window:{addEventListener:(name,fn,opts)=>events.push({name,fn,opts})},
   ResizeObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
  const dispose=mount(scroller);assert.equal(mount(scroller),dispose);assert.equal(observers.length,1);
+ assert.equal(scroller.fcDisposePlayerHistoryScroll,dispose);assert.equal(scroller.faDisposePlayerHistoryScroll,undefined);
  scroller.scrollLeft=210;events.find(e=>e.name==='scroll').fn();assert.equal(scroller.dataset.canScrollRight,'false');
- dispose();dispose();assert.ok(events.every(e=>e.opts.signal.aborted));assert.equal(observers[0].disconnected,true);assert.equal(scroller.faDisposePlayerHistoryScroll,undefined);
+ dispose();dispose();assert.ok(events.every(e=>e.opts.signal.aborted));assert.equal(observers[0].disconnected,true);assert.equal(scroller.fcDisposePlayerHistoryScroll,undefined);
  scroller.scrollLeft=0;observers[0].fn();assert.equal(scroller.dataset.canScrollRight,'false');
 });

@@ -668,7 +668,7 @@
 .club-fixture-row.is-match-link{position:relative}
 .club-fixture-native-link{position:absolute;inset:0;z-index:1;display:block}
 .club-fixture-row.is-match-link :is(.club-fixture-meta a,.club-fixture-opponent-name,.club-fixture-score-link,.club-fixture-venue){position:relative;z-index:2}
-html:not([data-fa-fixture-hover-suspended]) .club-fixture-row.is-match-link:hover,
+html:not([data-fc-fixture-hover-suspended]) .club-fixture-row.is-match-link:hover,
 .club-fixture-row.is-match-link:has(.club-fixture-score-link:focus-visible){
  background:color-mix(in srgb,var(--fc-shell-accent) 11%,var(--surface));
 }

@@ -98,6 +98,26 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  }
  console.log('BRAND_SYMBOL_END '+JSON.stringify({head:symbols.head,identifiers:symbols.identifiers.length,chunks}));
 
+ // These four coordinated runtime contracts are migrated as a unit.
+ // The only retained lexical matches are explicit negative browser assertions.
+ const retiredCompetitionGlobals={
+  Rules:'tests/competition-rules-model.test.mjs',
+  Model:'tests/competition-model.test.mjs',
+  Context:'tests/world-competition-runtime.test.mjs',
+  ContextApi:'tests/world-competition-runtime.test.mjs'
+ };
+ for(const [suffix,path] of Object.entries(retiredCompetitionGlobals)){
+  const identifier='fa'+'Competition'+suffix;
+  const item=symbols.identifiers.find(value=>value.identifier===identifier);
+  assert.deepEqual(item?.matches??[],[{path,area:'test-review',occurrences:1}],identifier+' must only occur in its retired-global negative assertion');
+ }
+
+ // All three shared World globals are fully retired, with no compatibility aliases.
+ for(const suffix of ['CalendarModel','ClockAdapter','State']){
+  const identifier='fa'+'World'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===identifier),false,identifier+' must not remain in tracked sources');
+ }
+
 });
 
 // Exercise the exact NUL-path / newline-token format from git grep -o -z,

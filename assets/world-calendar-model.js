@@ -1,7 +1,7 @@
 /* CAL-IMP-01: read-only WORLD-TIME QA-06 projection. Not a live clock or fixture engine. */
 ((root,factory)=>{
   const model=factory();
-  root.faWorldCalendarModel=model;
+  root.fcWorldCalendarModel=model;
   if(typeof module!=="undefined"&&module.exports)module.exports=model;
 })(typeof window!=="undefined"?window:globalThis,()=>{
   "use strict";

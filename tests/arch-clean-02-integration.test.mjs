@@ -49,7 +49,7 @@ test('ARCH-CLEAN-02 integration: historical rules resolution is immutable and re
 });
 
 test('ARCH-CLEAN-02 integration: calendar projection is deterministic and keeps both cup finals',()=>{
-  const m=globalThis.faWorldCalendarModel;
+  const m=globalThis.fcWorldCalendarModel;
   assert.ok(m);
   const one=m.createSeason(1),again=m.createSeason(1);
   assert.deepEqual(one,again);

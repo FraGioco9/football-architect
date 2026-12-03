@@ -1,13 +1,13 @@
 /* ARCH-CLEAN-02 A02: pure, versioned rules registry. No I/O or runtime state. */
 ((root,factory)=>{
  const api=factory(root);
- root.faRulesRegistry=api;
+ root.fcRulesRegistry=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,(root)=>{
  'use strict';
  // Browser pages retain the frozen inline mirror until the separate page-load rollout.
  // Node/Worker consume the canonical pure contract; parity is tested in both runtimes.
- const sporting=root.faSportingContract||(typeof module!=='undefined'&&module.exports?require('./sporting-contract.js'):null);
+ const sporting=root.fcSportingContract||(typeof module!=='undefined'&&module.exports?require('./sporting-contract.js'):null);
  const versions=sporting?.versions||Object.freeze(['domestic-top-v1','domestic-second-v1','international-int24-v1']);
  const cups=sporting?.cups||Object.freeze({'int-1':'SOVEREIGN-FINAL','int-2':'FEDERATION-FINAL'});
  const copy=value=>JSON.parse(JSON.stringify(value));

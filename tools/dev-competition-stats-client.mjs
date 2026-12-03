@@ -29,7 +29,7 @@ async function refresh(){
   const history=division?createPreviewClubHistory(division,route.clubId,progress):null;
   if(version!==revision||!enabled()||identity!==JSON.stringify([location.pathname,viewedSeason(),readPreviewClubProgress(sessionStorage)]))return;
   publish(summary);
-  const clock=window.faWorldState?.get?.();
+  const clock=window.fcWorldState?.get?.();
   publishHistory(history?{...history,worldDay:clock?.source==='dev'?clock.current?.day:null}:null);
   publishFixtures(division?createPreviewClubFixtures(division,route.clubId,progress,viewedSeason(),clock?.source==='dev'?clock.current?.day:0):{source:'dev',clubKey:route.countryId+'-'+route.clubId,season:viewedSeason(),currentSeason:progress.season,day:clock?.current?.day,coverage:progress.season===0?'unstarted':'complete',rows:[],competitions:[],provenance:{kind:'fictional',sourceRef:'dev-fictional-preview',approved:false}});
  }catch{if(version===revision){publish(null);publishHistory(null);publishFixtures(null);}}
@@ -41,7 +41,7 @@ await new Promise(resolve=>{
  });
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-club-ready']});
 });
-for(const event of ['fa:source-change','fa:fictional-standings-change','fc:dev-world-day-change','fc:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
+for(const event of ['fc:source-change','fa:fictional-standings-change','fc:dev-world-day-change','fc:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
 window.addEventListener('storage',event=>{if(event.key?.startsWith('football-conductor:'))refresh();});
 await refresh();
 
@@ -54,8 +54,8 @@ function createStatsPreviewProvider(){
  const enabled=()=>{try{return window.fcDebugEnabled===true&&sessionStorage.getItem('football-conductor:standings-dev-preview')==='on'}catch{return false}};
  const signature=statistics=>JSON.stringify(statistics?{overview:statistics.overview,teams:statistics.teams,players:statistics.players}:null);
  async function refresh(){
-  const token=++epoch,context=window.faCompetitionContext,definition=context?.definition;
-  if(destroyed||!enabled()||definition?.category!=='domestic'||!context.seasonData||!window.faCompetitionContextApi)return false;
+  const token=++epoch,context=window.fcCompetitionContext,definition=context?.definition;
+  if(destroyed||!enabled()||definition?.category!=='domestic'||!context.seasonData||!window.fcCompetitionContextApi)return false;
   let progress;try{progress=readPreviewProgress(sessionStorage)}catch{return false}
   if(progress.season===0||document.documentElement.dataset.fcDevCurrentSeason==='0')return false;
   const division=window.fcCompetitionDivision;
@@ -74,14 +74,14 @@ function createStatsPreviewProvider(){
    teams:aggregate.teams.map(team=>({clubKey:definition.countryId+'-'+team.clubId,clubName:team.clubName,mp:team.mp,gf:team.gf,ga:team.ga,w:team.w,cs:team.cs,ppg:team.ppg,gd:team.gd,unbeatenStreak:team.unbeatenStreak})),
    players:[]
   };
-  const current=window.faCompetitionContext;
+  const current=window.fcCompetitionContext;
   if(destroyed||token!==epoch||!enabled()||current?.revision!==context.revision||current.selectedSeason!==context.selectedSeason||
     readPreviewProgress(sessionStorage).season===0||document.documentElement.dataset.fcDevCurrentSeason==='0')return false;
   if(signature(current.seasonData.statistics)===signature(statistics))return false;
-  return window.faCompetitionContextApi.replaceSeasonData({...data,statistics:{...data.statistics,...statistics}},context.revision);
+  return window.fcCompetitionContextApi.replaceSeasonData({...data,statistics:{...data.statistics,...statistics}},context.revision);
   }finally{finishStats();}
  }
- const events=['fa:competition-context-change','fc:dev-progress-change','fa:fictional-standings-change','pageshow'];
+ const events=['fc:competition-context-change','fc:dev-progress-change','fa:fictional-standings-change','pageshow'];
  for(const event of events)window.addEventListener(event,refresh);
  return Object.freeze({refresh,destroy(){destroyed=true;epoch++;for(const event of events)window.removeEventListener(event,refresh)}});
 }

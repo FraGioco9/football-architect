@@ -47,6 +47,6 @@ export function augmentRewardsShell(path,html,definitions,encode){
  html=replaceOnce(html,tab,tab+'\n'+tab.replaceAll('awards','rewards').replaceAll('Awards','Rewards'));
  const end='})("awards");</script>\n          </section>';
  const content=neutral?'<section class="app-panel"><p data-app-i18n="rewardUnavailable">Rewards unavailable</p></section>':renderCompetitionRewards(id);
- html=replaceOnce(html,end,end+'\n          <section id="competition-panel-rewards" class="app-competition-panel" role="tabpanel" aria-labelledby="competition-tab-rewards" tabindex="0" hidden>'+content+'<script data-fa-rewards-first-paint-ready>if(document.documentElement.dataset.competitionView==="rewards"){document.getElementById("competition-panel-rewards").hidden=false;document.documentElement.removeAttribute("data-fa-competition-prepaint");}</script></section>');
+ html=replaceOnce(html,end,end+'\n          <section id="competition-panel-rewards" class="app-competition-panel" role="tabpanel" aria-labelledby="competition-tab-rewards" tabindex="0" hidden>'+content+'<script data-fc-rewards-first-paint-ready>if(document.documentElement.dataset.competitionView==="rewards"){document.getElementById("competition-panel-rewards").hidden=false;document.documentElement.removeAttribute("data-fc-competition-prepaint");}</script></section>');
  return replaceOnce(html,'</head>',assets+'</head>');
 }

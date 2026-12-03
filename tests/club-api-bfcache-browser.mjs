@@ -68,7 +68,7 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
    const first=await page.goto(origin+scenario.route,{waitUntil:'domcontentloaded',timeout:30000});
    assert.equal(first?.status(),200,scenario.name+' document');
    await page.waitForFunction(scenario.ready,null,{timeout:15000});
-   await page.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready',null,{timeout:15000});
+   await page.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready',null,{timeout:15000});
    const cold=count(stage,scenario.api);
    assert.equal(cold,1,scenario.name+' cold feature endpoint GET');
    stage=scenario.name+'-away';
@@ -78,7 +78,7 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
    await page.goBack({waitUntil:'commit',timeout:30000});
    await page.waitForURL(url=>url.pathname===new URL(scenario.route,origin).pathname);
    await page.waitForFunction(scenario.ready,null,{timeout:15000});
-   await page.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready',null,{timeout:15000});
+   await page.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready',null,{timeout:15000});
    // Allow a deferred world-revision listener to initiate a feature GET.
    await page.waitForTimeout(300);
    const bfcacheEvents=await page.evaluate(()=>window.__faBfcachePageshow||[]);

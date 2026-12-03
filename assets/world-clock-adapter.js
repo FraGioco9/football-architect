@@ -2,9 +2,9 @@
 ((root,factory)=>{
  // The shared shell may load the clock before the Calendar model. Resolve
  // the model at projection time; do not recreate World state or its listeners.
- const api=factory(()=>root.faWorldCalendarModel);
- root.faWorldClockAdapter=api;
- if(root.document&&!root.faWorldState)root.faWorldState=api.createWorldState();
+ const api=factory(()=>root.fcWorldCalendarModel);
+ root.fcWorldClockAdapter=api;
+ if(root.document&&!root.fcWorldState)root.fcWorldState=api.createWorldState();
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,getModel=>{
  'use strict';
@@ -87,7 +87,7 @@
    unavailable(ticket){if(source!=='authoritative'||ticket?.sourceRevision!==sourceRevision||ticket?.readRevision!==readRevision)return false;world=null;current=null;worldStatus='unavailable';emit();return true}
   });
  }
- function createSnapshotReader({timeoutMs=8000,getIdentity,isEnabled=()=>true,worldState=globalThis.faWorldState,getSource=()=>worldState?.get?.(),useSharedWorld=false,clear,fetchWorld,read,validate,commit,onState=()=>{},onBeforeWorld=()=>{},onWorld=()=>{}}){
+ function createSnapshotReader({timeoutMs=8000,getIdentity,isEnabled=()=>true,worldState=globalThis.fcWorldState,getSource=()=>worldState?.get?.(),useSharedWorld=false,clear,fetchWorld,read,validate,commit,onState=()=>{},onBeforeWorld=()=>{},onWorld=()=>{}}){
   let epoch=0,controller=null,disposed=false;
   const cancel=()=>{epoch++;controller?.abort()};
   return Object.freeze({async load(){
@@ -135,7 +135,7 @@
   },cancel,dispose(){disposed=true;cancel()}});
  }
  function mountWorldState({window,document,onChange=()=>{}}){
-    const state=window.faWorldState;
+    const state=window.fcWorldState;
     if(!state)return;
     state.subscribe(()=>onChange());onChange();
     const protectedSource=window.fcDevPreviewMode===true||document.documentElement.dataset.fcDevCurrentSeason!==undefined;
@@ -162,8 +162,8 @@
     };
     window.addEventListener('fc:dev-progress-change',syncDebug);
     window.addEventListener('fc:dev-world-day-change',syncDebug);
-    window.addEventListener('fa:source-change',refresh);
-    window.addEventListener('fa:world-invalidated',refresh);
+    window.addEventListener('fc:source-change',refresh);
+    window.addEventListener('fc:world-invalidated',refresh);
     // Tab visibility/focus alone does not invalidate the canonical world.
     // Explicit world/source invalidation and restored documents still refresh.
     window.addEventListener('pageshow',event=>{if(event.persisted)void refresh()});

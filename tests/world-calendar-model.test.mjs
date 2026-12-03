@@ -123,6 +123,6 @@ test('Node and browser contracts are equivalent and work with no clock, DOM, net
   const blocked=()=>{throw Error('Side effects forbidden in CAL-IMP-01')};
   runInNewContext(readFileSync(file,'utf8'),{window:browser,Date:blocked,fetch:blocked,setTimeout:blocked,
     localStorage:new Proxy({}, {get:blocked}),indexedDB:new Proxy({}, {get:blocked})});
-  assert.deepEqual(copy(browser.faWorldCalendarModel.createSeason(1)),copy(m.createSeason(1)));
-  assert.deepEqual(copy(browser.faWorldCalendarModel.projectSeason(2)),copy(m.projectSeason(2)));
+  assert.deepEqual(copy(browser.fcWorldCalendarModel.createSeason(1)),copy(m.createSeason(1)));
+  assert.deepEqual(copy(browser.fcWorldCalendarModel.projectSeason(2)),copy(m.projectSeason(2)));
 });

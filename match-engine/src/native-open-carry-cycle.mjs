@@ -8,7 +8,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 // already carried by the player's canonical kinematic configuration.
 const CARRY_STYLES=new Set(['control','moderate','sprint']);
 const SHARED_CARRY_GEOMETRY=Object.freeze({releaseGap:.72,strikeGap:.59,separationSpeed:.55,catchup:.65,cruiseFraction:.88});
-export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null,opposedRecovery=false}={}){
+export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null,opposedRecovery=false,correctionHeading=null}={}){
  const profile=SHARED_CARRY_GEOMETRY;
  if(!CARRY_STYLES.has(phase)||![configuration?.maxSpeedMps,configuration?.brakingMps2,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y,velocity?.x,velocity?.y,unit?.x,unit?.y].every(Number.isFinite)||configuration.brakingMps2<=0||
   Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)throw new TypeError('Real carry geometry required');
@@ -20,15 +20,33 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  // the ongoing release/intercept and its authenticated witness across phases.
  const prior=CARRY_STYLES.has(previous?.phase)?previous:null;
  const newTouch=witnessed!==null&&witnessed!==prior?.witnessTick;
+ // Track a partial correction only from the same requested bearing and
+ // an independently witnessed strike. A new request or ordinary carry
+ // cannot inherit the prior corrective release.
+ const sameCorrection=correctionHeading&&prior?.correctionHeading&&
+  correctionHeading.x*prior.correctionHeading.x+correctionHeading.y*prior.correctionHeading.y>=1-1e-6&&prior.phase===phase;
+ const priorWitness=Number.isSafeInteger(prior?.witnessTick)&&prior.witnessTick>0;
+ const partialWitness=sameCorrection&&priorWitness&&(
+  newTouch&&witnessed>prior.witnessTick&&prior.stage==='strike'&&prior.strikeReady===true?witnessed:
+  !newTouch&&prior.correctionWitnessTick===prior.witnessTick?prior.witnessTick:null);
  const ballAhead=forward>.55&&ahead>0&&Math.abs(lateral)<.45;
  const projected=ahead+Math.max(0,forward-runner)*.20;
  // A witnessed touch starts release. A ball actually accelerating away
  // after a strike attempt also cues safe running geometry, not possession.
+ // A fresh correction still releases normally. On a subsequent step
+ // a separating, reachable roll can be intercepted without deliberately
+ // opening the full release gap. Use existing geometric and relative
+ // speed limits; the transition itself cannot propose a strike.
+ const correctionIntercept=Number.isSafeInteger(partialWitness)&&!newTouch&&
+  prior?.stage==='release'&&ballAhead&&ahead>=.46&&gap<=profile.releaseGap&&
+  Math.abs(lateral)<=.24&&projected<=.85&&runner>0&&
+  forward<=pace+.35&&forward-runner>.12&&forward-runner<=profile.separationSpeed;
  let stage=prior?.stage??'acquire';
  if(!ballAhead)stage='acquire';
  else if(newTouch||(stage==='strike'&&forward-runner>.60&&ahead>.46))stage='release';
  else if(stage==='release'){
-  if(ahead>=profile.releaseGap)stage='roll';
+  if(correctionIntercept)stage='intercept';
+  else if(ahead>=profile.releaseGap)stage='roll';
   else if(forward<=runner+.12&&forward<=pace+.35)stage='intercept';
   // LOC-08: a real release already outside the strike envelope need
   // not keep braking the runner to manufacture the nominal roll gap.
@@ -46,7 +64,7 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  if((stage==='release'||stage==='roll')&&(projected>1.08||Math.abs(lateral)>.38))stage='intercept';
  const reachable=gap<=profile.strikeGap&&ahead>=.12&&Math.abs(lateral)<=.24&&
   (forward<=.55||forward-runner<=.45);
- if((stage==='acquire'||stage==='intercept')&&reachable)stage='strike';
+ if(!correctionIntercept&&(stage==='acquire'||stage==='intercept')&&reachable)stage='strike';
  let requestedSpeed;
  if(stage==='release'){
   // Never accelerate merely to reach the new style's cruise speed
@@ -107,6 +125,9 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  }else target=ahead<.08?{x:ball.x,y:ball.y}:{x:ball.x+unit.x*offset,y:ball.y+unit.y*offset};
  return Object.freeze({phase,stage,witnessTick:witnessed??prior?.witnessTick??null,
   ...(reorient?{rearRecovery:true,recoverySide,...(opposedRecovery?{opposedRecoveryBearing:Object.freeze({x:unit.x,y:unit.y})}:{})}:{}),
+  ...(correctionHeading?{correctionHeading:Object.freeze({...correctionHeading}),
+   ...(Number.isSafeInteger(partialWitness)?{correctionWitnessTick:partialWitness}:{}),
+   ...(correctionIntercept?{correctiveReintercept:true}:{})}:{}),
   strikeReady:stage==='strike',requestedSpeedMps:requestedSpeed,releaseGapM:profile.releaseGap,
   aheadM:ahead,relativeForwardMps:forward-runner,target:Object.freeze(target)});
 }

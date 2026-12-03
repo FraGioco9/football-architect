@@ -14,8 +14,9 @@ const getModel=()=>{
 test('browser and Node entry points expose the same immutable competition contract',()=>{
  const nodeModel=getModel(),browser={};
  runInNewContext(read('assets/competition-model.js'),{window:browser});
- const browserModel=browser.faCompetitionModel;
+ const browserModel=browser.fcCompetitionModel;
  assert.ok(browserModel);
+ assert.equal(browser.faCompetitionModel,undefined,"retired browser global is not installed");
  assert.deepEqual(JSON.parse(JSON.stringify(browserModel)),JSON.parse(JSON.stringify(nodeModel)));
  assert.equal(browserModel.validManifest(manifest()),true);
  assert.equal(browserModel.validRound(30),true);
@@ -110,7 +111,7 @@ test('PERF-API-657 tampered compact rules, templates, IDs and approvals fail clo
  }
  for(const data of [null,[],{},'json'])assert.throws(()=>model.expandCompactManifest(data));
  const browser={};runInNewContext(read('assets/competition-model.js'),{window:browser});
- assert.deepEqual(JSON.parse(JSON.stringify(browser.faCompetitionModel.expandCompactManifest(source))),manifest());
+ assert.deepEqual(JSON.parse(JSON.stringify(browser.fcCompetitionModel.expandCompactManifest(source))),manifest());
  const controller=read('assets/competition-page.js');
  assert.match(controller,/new URL\("compact\.json",root\)/);
  assert.doesNotMatch(controller,/new URL\("manifest\.json",root\)/);

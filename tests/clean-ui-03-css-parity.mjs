@@ -15,7 +15,11 @@ assert.notEqual(rawBaseline,current,"CSS parity must compare a changed styleshee
 // identifier migrations in main's stylesheet before loading it with HEAD HTML.
 // Keep every declaration, selector structure, rule order and pixel threshold.
 const renamedCssIdentifiers=new Set([".fa-career-shell",".fa-shell-sidebar",".fa-shell-sidebar-head",".fa-shell-nav",".fa-shell-link",".fa-icon",".fa-shell-workspace",".fa-shell-content-scroll",".fa-shell-topbar",".fa-shell-club",".fa-shell-primary",".fa-shell-nav-group",".fa-shell-nav-secondary",".fa-shell-nav-group-title",".fa-shell-nav-group-items","--fa-flag-width","--fa-flag-height","--fa-crest-shield-shape","--fa-crest-shield-fill","--fa-record-heading","--fa-crest-skeleton-fill","--fa-bracket-score-inset","--fa-bracket-score-width","--fa-bracket-crest-size","--fa-table-fade-left","--fa-table-fade-right","--fa-space-4","--fa-radius-panel","--fa-text-panel-heading","--fa-control-height-regular","--fa-radius-control","--fa-space-3","--fa-tab-width-regular","--fa-control-height-compact","--fa-field-transition","--fa-field-hover-bg","--fa-field-hover-border","--fa-field-focus-border","--fa-dropdown-shadow","--fa-shell-border","--fa-shell-accent",".fa-shell-time",".fa-shell-date-short",".fa-shell-date-full",".fa-shell-search",".fa-dev-stats-empty",".fa-dev-stats-nav",".fa-dev-stats-grid",".fa-dev-stats-card",".fa-dev-stats-section",".fa-dev-stats-leader-grid","--fa-stats-row-height",".fa-dev-stats-leader-card",".fa-dev-stats-top",".fa-dev-stats-player-empty",".fa-dev-stats-rank",".fa-dev-stats-expand",".fa-dev-stats-expand-placeholder",".fa-dev-stats-dialog","fa-stats-dialog-in",".fa-dev-stats-closing","fa-stats-dialog-out","fa-stats-backdrop-in","fa-stats-backdrop-out",".fa-dev-stats-dialog-header",".fa-dev-stats-dialog-close",".fa-dev-stats-team-name",".fa-dev-stats-player-portrait",".fa-dev-stats-player-label",".fa-dev-stats-club-link","--fa-stats-skeleton-value-width",".fa-dev-stats-team-card","--fa-stats-skeleton-player-name","--fa-stats-skeleton-club-name"]);
-const baseline=rawBaseline.replace(/(?:--fa-[\w-]+|\.fa-[\w-]+|\bfa-stats-(?:dialog|backdrop)-(?:in|out)\b)/g,
+// Reviewed attribute renames must also follow HEAD markup. Keep unrelated
+// legacy data attributes (e.g. data-fa-standings-loading) unchanged.
+const renamedDataAttributes=["data-fa-fixture-hover-suspended","data-fa-content-state","data-fa-competition-prepaint","data-fa-history-loading","data-fa-history-static","data-fa-compact","data-fa-match-leg","data-fa-match-legs","data-fa-match-row"];
+for(const name of renamedDataAttributes)renamedCssIdentifiers.add(name);
+const baseline=rawBaseline.replace(/(?:data-fa-[\w-]+|--fa-[\w-]+|\.fa-[\w-]+|\bfa-stats-(?:dialog|backdrop)-(?:in|out)\b)/g,
  token=>renamedCssIdentifiers.has(token)?token.replace('fa-','fc-'):token);
 // Archive rows are asynchronous DEV fixtures. Verify their declarations
 // exactly match main even if an individual context has no archived rows.
@@ -47,7 +51,7 @@ try{
     const page=await context.newPage();
     const response=await page.goto(origin+route,{waitUntil:"load",timeout:25000});
     assert.equal(response?.status(),200,route);
-    if(route.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.faCompetitionContext?.definition);
+    if(route.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.fcCompetitionContext?.definition);
     // Calendar can legitimately remain pending with no public-world source
     // in loopback QA. Use identical enabled control states for both CSS
     // snapshots; real disabled/loading behavior has separate browser QA.
@@ -59,14 +63,6 @@ try{
      await Promise.all(els.flatMap(el=>el.getAnimations({subtree:false}))
       .filter(a=>a.playState==="running"&&Number.isFinite(a.effect?.getComputedTiming().endTime))
       .map(a=>a.finished.catch(()=>{})));
-    });
-    // Compare the hydrated state, not an arbitrary instant during asynchronous
-    // standings first paint. The real table may legitimately be concealed by
-    // the skeleton while the data provider is pending.
-    if(route==='/competitions/it-1/standings')await page.waitForFunction(()=>{
-     const state=document.documentElement.dataset;
-     return state.faStandingsLoading==='false'&&
-      !['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'].some(key=>state[key]==='true');
     });
     await page.evaluate(async()=>{await document.fonts.ready});
     // Calendar controls change color after hydration. Capture settled styles
@@ -80,12 +76,33 @@ try{
       await Promise.all(running.map(a=>a.finished.catch(()=>{})));
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     });
-    const computed=await page.evaluate(({selectors,cssProperties,calendar,standings})=>{
+    // The loading flags can settle before the rendered standings wrapper.
+    // Wait for the desktop table itself on both stylesheets before sampling.
+    if(route==='/competitions/it-1/standings')await page.waitForFunction(()=>{
+     const state=document.documentElement.dataset;
+     if(state.faStandingsLoading!=='false'||
+        ['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'].some(key=>state[key]==='true'))return false;
+     const table=document.querySelector('#competition-panel-standings > .app-world-standings .app-world-standing-table');
+     if(!table)return false;
+     if(matchMedia('(max-width:620px)').matches)return true;
+     return table.getBoundingClientRect().width>0&&getComputedStyle(table).visibility==='visible';
+    });
+    const {computed,standingsState}=await page.evaluate(({selectors,cssProperties,calendar,standings})=>{
      // CSS-only parity compares the same settled table on both stylesheets,
      // independent of the asynchronous verified-empty provider read. Actual
      // skeleton/loading visibility remains covered by dedicated browser QA.
      // Apply in the same frame as getComputedStyle to prevent a late provider
      // notification from making one side visible and the other hidden.
+     const snapshotStandings=()=>{
+      const root=document.documentElement;
+      const panel=document.getElementById("competition-panel-standings");
+      const wrapper=panel?.querySelector(":scope > .app-world-standings");
+      const table=wrapper?.querySelector(".app-world-standing-table");
+      const keys=["faStandingsLoading","fcDevStandingsPending","fcDebugPending","fcDevSeasonTransition","fcCompetitionPrepaint"];
+      const describe=el=>el?{visibility:getComputedStyle(el).visibility,display:getComputedStyle(el).display,hidden:el.hidden}:null;
+      return {flags:Object.fromEntries(keys.map(key=>[key,root.dataset[key]??null])),panel:describe(panel),wrapper:describe(wrapper),table:describe(table)};
+     };
+     const beforeStandings=standings?snapshotStandings():null;
      if(standings){
       const root=document.documentElement;
       root.dataset.faStandingsLoading='false';
@@ -114,7 +131,7 @@ try{
        return {props,rect:[e.getBoundingClientRect().width,e.getBoundingClientRect().height].map(v=>Math.round(v*10)/10)};
       });
      }
-     return result;
+     return {computed:result,standingsState:standings?{before:beforeStandings,after:snapshotStandings()}:null};
     },{selectors,cssProperties,calendar:route==="/calendar",standings:route==="/competitions/it-1/standings"});
     const cssom=await page.evaluate(()=>{
       const sheet=[...document.styleSheets].find(s=>s.href&&new URL(s.href).pathname==="/assets/app.css");
@@ -136,7 +153,7 @@ try{
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       shot=await page.screenshot({animations:"disabled",clip:{x:0,y:0,width,height:72}});
      }
-    return {computed,cssom,shot};
+    return {computed,cssom,shot,standingsState};
    }finally{await context.close()}
   };
   const before=await run(true),after=await run(false);
@@ -176,7 +193,7 @@ try{
      assert.ok(item.rect[1]>=43.9,"FE-02 Calendar hit height "+selector+" "+width);
    }
    if(JSON.stringify(comparable(before.computed[selector]))!==JSON.stringify(comparable(comparison[selector]))){
-    findings.push({route,width,theme:dark?"dark":"light",reducedMotion,selector,before:before.computed[selector],after:after.computed[selector]});
+    findings.push({route,width,theme:dark?"dark":"light",reducedMotion,selector,before:before.computed[selector],after:after.computed[selector],standingsState:{baseline:before.standingsState,current:after.standingsState}});
    }
   }
   cssomObservations.push({route,width,theme:dark?"dark":"light",reducedMotion,baseline:before.cssom,current:after.cssom});

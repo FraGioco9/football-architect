@@ -156,7 +156,7 @@ test('#581 Debug: localhost injects protected widget and source; public artifact
   const protectedScript=await send('/__fc_dev__/standings-client.mjs');
   assert.equal(protectedScript.status,200);
   assert.match(protectedScript.body,/createPreviewWorldHistory/);
-  assert.match(protectedScript.body,/fa:dev-world-history/);
+  assert.match(protectedScript.body,/fc:dev-world-history/);
   const missing=await send('/__fc_dev__/unknown-history-module.mjs');
   assert.equal(missing.status,404);
  }finally{
@@ -172,14 +172,14 @@ test('#581 Debug: History switches sources, retains filters, and excludes DEV wi
  const server=read('tools/dev-standings-preview.mjs');
  assert.match(publicRuntime,/safeDebugPayload/);
  assert.match(publicRuntime,/event\.detail/);
- assert.match(publicRuntime,/window\.addEventListener\('fa:dev-world-history'/);
+ assert.match(publicRuntime,/window\.addEventListener\('fc:dev-world-history'/);
  assert.match(publicRuntime,/if\(debugActive\(\)\)/);
  assert.match(publicRuntime,/competitionIds\.slice\(0,16\)/);
  assert.doesNotMatch(publicRuntime,/debugIntro|world-history-intro/,'subtitle is absent in public and Debug modes');
  assert.match(publicRuntime,/fetch\('\/api\/world\/history'/);
  assert.match(devClient,/historyPath\|\|/);
  assert.match(devClient,/fc:dev-progress-change/);
- assert.match(devClient,/fa:dev-world-history-retry/);
+ assert.match(devClient,/fc:dev-world-history-retry/);
  assert.match(artifact,/path==="history\/index\.html"/);
  assert.match(server,/file==="history\/index\.html"/);
  assert.doesNotMatch(read('backend/src/public-world-history.ts'),/dev-world-history|fictional-preview/);

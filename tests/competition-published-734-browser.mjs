@@ -67,7 +67,7 @@ export async function verifyCompetitionPublishedNetwork(browser,{engine='chromiu
    assert.equal(response?.status(),200,'competition document '+spec.name);
    await seasonReady;
    if(publishedReady)await publishedReady;
-   await page.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready',
+   await page.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready',
     null,{timeout:16000});
    await page.waitForTimeout(300);
    const count=(stage,path)=>requests.filter(r=>r.phase===stage&&r.method==='GET'&&r.path===path).length;

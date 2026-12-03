@@ -7,7 +7,7 @@ import './competition-rules-view.js';
 import './competition-tabs.js';
 
 export function mountClubFixtures({host,manifest}){
- const ui=window.fcClubFixtures,state=window.faWorldState;
+ const ui=window.fcClubFixtures,state=window.fcWorldState;
  const lifetime=new AbortController(),lifetimeSignal=lifetime.signal;
  const initialRoute=window.fcClubModel.route(location.pathname);
  const active=()=>!lifetimeSignal.aborted&&!!initialRoute&&window.fcClubModel.route(location.pathname)?.base===initialRoute.base;
@@ -174,9 +174,9 @@ export function mountClubFixtures({host,manifest}){
      },
      loadModel:async()=>{
       // Club pages load this only on Fixtures, not for Overview/History/Roster.
-      if(!window.faCompetitionModel?.expandCompactManifest)
+      if(!window.fcCompetitionModel?.expandCompactManifest)
        await import('/assets/competition-model.js');
-      return window.faCompetitionModel;
+      return window.fcCompetitionModel;
      }
     }).catch(e=>{catalogue=null;throw e;});
     const data=await catalogue;
@@ -188,7 +188,7 @@ export function mountClubFixtures({host,manifest}){
   })();
  }
  const unsubscribe=state?.subscribe(refresh);
- for(const name of ['fa:source-change','fc:dev-world-day-change','fc:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();},{signal:lifetimeSignal});
+ for(const name of ['fc:source-change','fc:dev-world-day-change','fc:dev-progress-change'])window.addEventListener(name,()=>{cache.clear();lastKey=null;refresh();},{signal:lifetimeSignal});
  window.addEventListener('fc:club-fixtures-preview',()=>{lastKey=null;refresh();},{signal:lifetimeSignal});
  window.addEventListener('pagehide',()=>{abort?.abort();epoch++;cache.clear();hideTip();lastKey=null;},{signal:lifetimeSignal});
  window.addEventListener('pageshow',()=>refresh(),{signal:lifetimeSignal});
@@ -206,13 +206,13 @@ export function mountClubFixtures({host,manifest}){
   // restores hover. Keyboard focus highlighting is independent.
   let hoverPointerX=null,hoverPointerY=null;
   window.addEventListener('scroll',()=>{
-    document.documentElement.dataset.faFixtureHoverSuspended='true';
+    document.documentElement.dataset.fcFixtureHoverSuspended='true';
   },{capture:true,passive:true,signal:lifetimeSignal});
   window.addEventListener('pointermove',event=>{
     if(event.pointerType!=='mouse'||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
     if(hoverPointerX!==null&&
        (Math.abs(event.clientX-hoverPointerX)>1||Math.abs(event.clientY-hoverPointerY)>1))
-      delete document.documentElement.dataset.faFixtureHoverSuspended;
+      delete document.documentElement.dataset.fcFixtureHoverSuspended;
     hoverPointerX=event.clientX;hoverPointerY=event.clientY;
   },{capture:true,passive:true,signal:lifetimeSignal});
  window.addEventListener('scroll',moveTip,{capture:true,signal:lifetimeSignal});window.addEventListener('resize',moveTip,{signal:lifetimeSignal});
@@ -220,7 +220,7 @@ export function mountClubFixtures({host,manifest}){
   if(lifetimeSignal.aborted)return;
   lifetime.abort();abort?.abort();epoch++;unsubscribe?.();cache.clear();
   for(const binding of bindings.values())binding.close();bindings.clear();
-  hideTip();tooltip.remove();delete document.documentElement.dataset.faFixtureHoverSuspended;
+  hideTip();tooltip.remove();delete document.documentElement.dataset.fcFixtureHoverSuspended;
   panel=null;catalogue=null;lastKey=null;previewSelection=null;
  }
  return {dispose,mount(){

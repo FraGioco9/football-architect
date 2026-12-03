@@ -57,7 +57,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    assert.equal((await contractsResult).status(),200,'Authorized Contracts list is available from local D1');
    await admin.locator('#app-admin[data-admin-access="granted"]').waitFor({state:'visible'});
    await admin.locator('[data-contracts-rows][aria-busy="false"]').waitFor({state:'attached'});
-   await admin.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready');
+   await admin.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready');
    contractsNav=navHttp.slice(contractsAt);
    assert.equal(countNav(contractsNav,'/api/admin/contracts'),1,'Contracts reads its list exactly once');
    assert.equal(contractsNav.filter(row=>row.path.startsWith('/api/admin/')&&row.path!=='/api/admin/contracts').length,0,
@@ -67,7 +67,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    const playersAt=navHttp.length;
    await admin.goto(origin+'/admin/players',{waitUntil:'load'});
    await admin.locator('#app-admin[data-admin-access="granted"] [data-admin-players]').waitFor({state:'visible'});
-   await admin.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready');
+   await admin.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready');
    playersNav=navHttp.slice(playersAt);
    assert.equal(playersNav.filter(row=>row.path.startsWith('/api/admin/')).length,0,
     'Opening the Players generator does not trigger a privileged read or mutation');
@@ -78,7 +78,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    await admin.locator('[data-admin-signed-in]').waitFor({state:'visible'});
    await admin.waitForFunction(()=>document.querySelector('#app-admin [data-admin-settings]')?.getAttribute('aria-busy')==='false'&&
     !!document.querySelector('[data-admin-world]')?.textContent?.trim());
-   await admin.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready');
+   await admin.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready');
    calendarNav=navHttp.slice(calendarAt);
    assert.equal(countNav(calendarNav,'/api/admin/session'),1,
     'Calendar fresh document independently confirms the operator session');
@@ -116,7 +116,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   let world=await read();assert.equal(world.seasonNumber,0);
   // Measure only the actual authenticated button path after the shell's cold
   // canonical world read, not this test's explicit helper GETs.
-  await admin.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready');
+  await admin.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready');
   const prepareHttp=[];
   const recordPrepare=request=>{
    const url=new URL(request.url());
@@ -131,8 +131,8 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    const worldRead=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/world'&&r.request().method()==='GET'&&r.status()===200);
    world=await click('prepare','/api/admin/seasons/prepare');
    await Promise.all([eventsRead,worldRead]);
-   await admin.waitForFunction(()=>window.faWorldState?.get?.().world?.seasonNumber===1&&
-    window.faWorldState?.get?.().world?.phase==='preparing'&&
+   await admin.waitForFunction(()=>window.fcWorldState?.get?.().world?.seasonNumber===1&&
+    window.fcWorldState?.get?.().world?.phase==='preparing'&&
     document.querySelector('#app-admin [data-admin-settings]')?.getAttribute('aria-busy')==='false');
   }finally{admin.off('request',recordPrepare)}
   assert.equal(world.seasonNumber,1);assert.equal(world.phase,'preparing');
@@ -141,7 +141,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   assert.equal(count('/api/admin/world'),0,'validated post-write world avoids a redundant protected GET');
   assert.equal(count('/api/admin/seasons/events'),1,'protected events authority remains checked');
   assert.equal(count('/api/world'),1,'public world invalidation still performs one canonical revalidation');
-  assert.equal(await admin.evaluate(()=>window.faWorldState.get().world.revision),world.revision,
+  assert.equal(await admin.evaluate(()=>window.fcWorldState.get().world.revision),world.revision,
    'the public canonical adapter must publish the exact new world revision');
   console.log('PERF-API-01 authenticated Admin prepare HTTP PASS: '+JSON.stringify({
    commandPost:count('/api/admin/seasons/prepare','POST'),
@@ -188,12 +188,12 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   let adminCalls=0;await publicPage.route('**/api/admin/**',route=>{adminCalls++;return route.continue()});
   await verifySeasonTwoNavigation(publicPage,publicOrigin);console.log('Unified Admin browser: anonymous Season 2 and historical navigation PASS');assert.equal(adminCalls,0,'Public consumers must not request Admin data');
   await publicPage.goto(publicOrigin+'/competitions/it-1/standings');
-  await publicPage.waitForFunction(()=>window.faCompetitionContext?.selectedSeason===2&&window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
+  await publicPage.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2&&window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
   assert.equal(await publicPage.evaluate(()=>window.faDevPreviewMode===true||document.documentElement.dataset.faDevCurrentSeason!==undefined),false,'Public browser must not be in DEV mode');
   // Record actual authoritative commits in the next document, including transient commits.
   await publicPage.addInitScript(()=>{
    window.__faAuthoritativeCommits=[];
-   window.addEventListener('fa:competition-context-change',event=>{if(event.detail?.seasonData?.provenance?.kind==='authoritative')window.__faAuthoritativeCommits.push(event.detail.seasonData.provenance.sourceRef)});
+   window.addEventListener('fc:competition-context-change',event=>{if(event.detail?.seasonData?.provenance?.kind==='authoritative')window.__faAuthoritativeCommits.push(event.detail.seasonData.provenance.sourceRef)});
   });
   // Hold an actual old-world projection across reset: the second world read must reject it.
   let release,intercepted,interceptFailed;const held=new Promise(r=>{release=r}),seen=new Promise((resolve,reject)=>{intercepted=resolve;interceptFailed=reject});
@@ -222,9 +222,9 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   world=(await resetResult.json()).world;release();
   assert.notEqual(world.generation,previous.generation);assert.equal(world.seasonNumber,0);
   await reread;
-  await publicPage.waitForFunction(()=>window.faCompetitionContext&&document.documentElement.dataset.faStandingsLoading==='false');
+  await publicPage.waitForFunction(()=>window.fcCompetitionContext&&document.documentElement.dataset.faStandingsLoading==='false');
   assert.ok(!(await publicPage.locator('body').innerText()).includes('Season data is unavailable.'));
-  assert.equal(await publicPage.evaluate(()=>window.faCompetitionContext?.seasonData),null);
+  assert.equal(await publicPage.evaluate(()=>window.fcCompetitionContext?.seasonData),null);
   assert.deepEqual(await publicPage.evaluate(()=>window.__faAuthoritativeCommits),[],'An old projection must never commit, even transiently');
   const deleted=await publicPage.evaluate(()=>fetch('/api/competitions/IT-1/seasons/1').then(r=>r.json()));
   assert.equal(deleted.status,'empty');assert.equal(deleted.data,null);assert.equal(deleted.world.generation,world.generation);

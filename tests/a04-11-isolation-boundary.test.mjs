@@ -28,7 +28,7 @@ test('A04-11: only pure selectors cross the publication boundary',()=>{
 });
 
 test('A04-11: calendar adapter never authorizes DEV event results',()=>{
- const adapter=globalThis.faWorldClockAdapter;
+ const adapter=globalThis.fcWorldClockAdapter;
  const snapshot={source:{kind:'dev',reference:'fictional DEV clock'},current:{season:1,day:17}};
  const normalized=adapter.normalize(snapshot);
  assert.equal(normalized.eventStates.length,0);

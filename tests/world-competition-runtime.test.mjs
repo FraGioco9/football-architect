@@ -43,14 +43,14 @@ test('SEASON-DEV-BANDS: publishing a historical provider snapshot repairs deskto
  current.rules.phases[0].rankOutcomes[0].to=2;current.rules.phases[0].rankOutcomes[1].from=3;
  const r=await simulate({division:divisionsForTest('IT-1'),data,devSeason:1});
  const desktop=r.fields.get('app-standings-body').children;
- desktop.forEach((row,index)=>{row.children[0].textContent=String(index+1);r.window.faStandingsOutcomes.decorate(row,index+1)});
- r.window.faStandingsMobile.prepare(createPreviewStandings(divisionsForTest('IT-1'),15).rows)();
+ desktop.forEach((row,index)=>{row.children[0].textContent=String(index+1);r.window.fcStandingsOutcomes.decorate(row,index+1)});
+ r.window.fcStandingsMobile.prepare(createPreviewStandings(divisionsForTest('IT-1'),15).rows)();
  const mobile=r.fields.get('app-standings-compact-list').children;
  assert.equal(desktop[1].dataset.standingOutcome,'champion');
  assert.equal(mobile[1].dataset.standingOutcome,'champion');
  const original=manifest.competitions.find(d=>d.id==='IT-1');
  const payload={season:1,rulesVersion:original.rules.version,rulesSnapshot:original.rules,participants:divisionsForTest('IT-1').clubs,fixtures:null,results:[],statistics:null,status:'partial'};
- assert.equal(r.window.faCompetitionContextApi.replaceSeasonData(payload,r.window.faCompetitionContext.revision),true);
+ assert.equal(r.window.fcCompetitionContextApi.replaceSeasonData(payload,r.window.fcCompetitionContext.revision),true);
  assert.equal(desktop[1].dataset.standingOutcome,'sovereign');
  assert.equal(mobile[1].dataset.standingOutcome,'sovereign');
 });
@@ -60,10 +60,10 @@ test('SEASON-EARLY-PROVIDER: historical bands repair before later shared scripts
  let observed='not reached';
  await simulate({division:divisionsForTest('IT-1'),data,devSeason:1,onLoad(window,asset,fields){
   if(!asset.src.endsWith('/competition-fixtures.js'))return;
-  window.faStandingsMobile.prepare(createPreviewStandings(divisionsForTest('IT-1'),15).rows)();
+  window.fcStandingsMobile.prepare(createPreviewStandings(divisionsForTest('IT-1'),15).rows)();
   const original=manifest.competitions.find(d=>d.id==='IT-1');
   const payload={season:1,rulesVersion:original.rules.version,rulesSnapshot:original.rules,participants:divisionsForTest('IT-1').clubs,fixtures:null,results:[],statistics:null,status:'partial'};
-  window.faCompetitionContextApi.replaceSeasonData(payload,window.faCompetitionContext.revision);
+  window.fcCompetitionContextApi.replaceSeasonData(payload,window.fcCompetitionContext.revision);
   observed=fields.get('app-standings-compact-list').children[1].dataset.standingOutcome;
  }});
  assert.equal(observed,'sovereign');
@@ -73,16 +73,16 @@ test('CONFIG-BANDS: standings styling follows edited rank bands instead of route
  const data=structuredClone(manifest),d=data.competitions.find(d=>d.id==='IT-1');
  d.rules.phases[0].rankOutcomes[0].to=2;d.rules.phases[0].rankOutcomes[1].from=3;
  const r=await simulate({division:divisionsForTest('IT-1'),data});
- const row=node('tr');r.window.faStandingsOutcomes.decorate(row,2);
+ const row=node('tr');r.window.fcStandingsOutcomes.decorate(row,2);
  assert.equal(row.dataset.standingOutcome,'champion');
 });
 function divisionsForTest(id){return manifest.divisions.find(d=>d.id===id)||manifest.competitions.find(d=>d.id===id)}
 test('CONFIG-SUPPLIED-DOMESTIC: clearing supplied data resets table, mobile and qualified bracket',async()=>{
  const division=divisionsForTest('IT-1'),r=await simulate({division,devSeason:1});
  const rows=createPreviewStandings(division,30).rows;
- const payload={season:1,rulesVersion:r.window.faCompetitionContext.definition.rules.version,participants:division.clubs,fixtures:null,results:[],statistics:{standings:rows},status:'partial'};
- const api=r.window.faCompetitionContextApi;
- assert.equal(api.replaceSeasonData(payload,r.window.faCompetitionContext.revision),true);
+ const payload={season:1,rulesVersion:r.window.fcCompetitionContext.definition.rules.version,participants:division.clubs,fixtures:null,results:[],statistics:{standings:rows},status:'partial'};
+ const api=r.window.fcCompetitionContextApi;
+ assert.equal(api.replaceSeasonData(payload,r.window.fcCompetitionContext.revision),true);
  assert.equal(r.fields.get('app-postseason-bracket').dataset.postseasonQualified,'true');
  api.clearSeasonData();api.selectSeason(2);
  assert.equal(r.fields.get('app-standings-body').children[0].children[9].textContent,'—');
@@ -101,12 +101,12 @@ test('SEASON-2 DOMESTIC: promoted/relegated members hydrate standings, mobile an
    }))
   }));
   const payload={
-   season:2,rulesVersion:r.window.faCompetitionContext.definition.rules.version,
+   season:2,rulesVersion:r.window.fcCompetitionContext.definition.rules.version,
    participants:rows.map(row=>row.club),fixtures:null,results:[],
    statistics:{standings:rows},status:'partial'
   };
-  const api=r.window.faCompetitionContextApi;
-  assert.equal(api.replaceSeasonData(payload,r.window.faCompetitionContext.revision),true,id+' valid published participants');
+  const api=r.window.fcCompetitionContextApi;
+  assert.equal(api.replaceSeasonData(payload,r.window.fcCompetitionContext.revision),true,id+' valid published participants');
   const desktop=r.fields.get('app-standings-body').children;
   const mobile=r.fields.get('app-standings-compact-list').children;
   const idOf=club=>club.countryId+'-'+club.clubId;
@@ -121,7 +121,7 @@ test('SEASON-2 DOMESTIC: promoted/relegated members hydrate standings, mobile an
   // mounted bracket or the active Season 2 participant map.
   const invalid=rows.map(row=>({...row}));
   invalid[index]={...invalid[index],club:{...replacement,countryId:'ENG'}};
-  assert.throws(()=>r.window.faPostseason.prepare(invalid),/Invalid postseason participant/);
+  assert.throws(()=>r.window.fcPostseason.prepare(invalid),/Invalid postseason participant/);
   assert.equal(r.fields.get('app-postseason-bracket').dataset.postseasonQualified,'true');
   api.selectSeason(1);
   assert.equal(r.fields.get('app-postseason-bracket').dataset.postseasonQualified,'false');
@@ -134,8 +134,8 @@ test('CONFIG-SUPPLIED: cup standings use composite identities, unresolved ties a
  const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i,abbr:'C'+i}));
  const standings=participants.map(club=>({club,played:6,won:2,drawn:2,lost:2,gf:5,ga:5,gd:0,pts:8,recent:[]}));
  const payload={season:1,rulesVersion:cup.rules.version,participants,fixtures:null,results:[],statistics:{standings},status:'partial'};
- const api=r.window.faCompetitionContextApi;
- assert.equal(api.replaceSeasonData(payload,r.window.faCompetitionContext.revision),true);
+ const api=r.window.fcCompetitionContextApi;
+ assert.equal(api.replaceSeasonData(payload,r.window.fcCompetitionContext.revision),true);
  const rows=r.fields.get('app-standings-body').children;
  assert.equal(rows.length,24);assert.equal(rows[0].dataset.worldClub,'IT-1');assert.equal(rows[8].dataset.worldClub,'ENG-1');
  assert.equal(rows[0].dataset.standingOutcome,'quarterfinals');assert.equal(rows[4].dataset.standingOutcome,'playoff');
@@ -236,7 +236,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
    appendChild(asset){
     if(asset.tagName==="link")return; // Stylesheets are not executable script loads.
     loaded.push(new URL(asset.src).pathname);
-    contexts.push(window.faCompetitionContext);onLoad?.(window,asset,fields);
+    contexts.push(window.fcCompetitionContext);onLoad?.(window,asset,fields);
     // A loaded script is recorded here; it is not executed in this DOM stub.
     asset.onload?.();
    }
@@ -268,7 +268,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
    return {ok:true,json:async()=>compactForVM(data)};
   return {ok:false};
  };
- const window={fcDebugEnabled:devSeason!==null,faRoutesRegistry:routeRegistry,faCompetitionModel:competitionModel,faCompetitionRules:competitionRules,faCompetitionRulesView:competitionRulesView,location,innerWidth:390,innerHeight:600,events:{},
+ const window={fcDebugEnabled:devSeason!==null,faRoutesRegistry:routeRegistry,fcCompetitionModel:competitionModel,fcCompetitionRules:competitionRules,fcCompetitionRulesView:competitionRulesView,location,innerWidth:390,innerHeight:600,events:{},
   addEventListener(name,fn){(this.events[name]??=[]).push(fn)},
   dispatchEvent(event){this.emit(event.type,event)},
   emit(name,event){for(const fn of this.events[name]??[])fn(event)}};
@@ -582,7 +582,7 @@ test("STANDINGS-OUTCOMES: all divisions share rank bands across desktop and mobi
   assert.ok(desktop.every(row=>!row.dataset.standingOutcome),division.id+' unknown desktop');
   assert.ok(mobile.every(row=>!row.dataset.standingOutcome),division.id+' unknown mobile');
   const ranked=division.clubs.map((club,index)=>({club,position:index+1,played:0,won:0,drawn:0,lost:0,gf:0,ga:0,gd:0,pts:0,recent:[]}));
-  r.window.faStandingsMobile.prepare(ranked)();
+  r.window.fcStandingsMobile.prepare(ranked)();
   for(let i=0;i<16;i++){
    const row=r.window.__faFixtureHooks.createStandingsRow(division.clubs[i],it1Demo[0],i+1);
    assert.equal(row.dataset.standingOutcome||'',expected[i],division.id+' desktop '+(i+1));
@@ -602,7 +602,7 @@ test("STANDINGS-OUTCOMES: all divisions share rank bands across desktop and mobi
 test("POSTSEASON: final participants appear only after 30 rounds and reset across seasons",async()=>{
  for(const division of manifest.divisions){
   const r=await simulate({division});
-  assert.ok(r.window.faPostseason,division.id+' API');
+  assert.ok(r.window.fcPostseason,division.id+' API');
   const bracket=r.fields.get('app-postseason-bracket');
   assert.equal(bracket.dataset.postseasonQualified,'false');
   const positions=division.tier===1?[13,14]:[3,6,4,5];
@@ -621,12 +621,12 @@ test("POSTSEASON: final participants appear only after 30 rounds and reset acros
   assert.doesNotMatch(panel,/data-postseason-(filter|help|outcome)|postseasonTie/);
   assert.doesNotMatch(panel,/app-knockout-left|app-knockout-right/);
   const before=createPreviewStandings(division,29,1).rows;
-  r.window.faPostseason.prepare(before)();
+  r.window.fcPostseason.prepare(before)();
   assert.ok(r.postseasonSlots.every(slot=>!slot.children.some(c=>c.dataset.clubCrest)));
-  const reset=r.window.faPostseason.snapshot();
+  const reset=r.window.fcPostseason.snapshot();
   for(const season of [1,2]){
    const final=createPreviewStandings(division,30,season).rows;
-   r.window.faPostseason.prepare(final)();
+   r.window.fcPostseason.prepare(final)();
    assert.equal(bracket.dataset.postseasonQualified,'true');
    for(const slot of r.postseasonSlots){
     const club=final[Number(slot.dataset.postseasonPosition)-1].club;
@@ -634,7 +634,7 @@ test("POSTSEASON: final participants appear only after 30 rounds and reset acros
     assert.equal(slot.children[1].textContent,club.primaryName);
    }
    const invalid=final.map(row=>({...row}));invalid[1].club=invalid[0].club;
-   assert.throws(()=>r.window.faPostseason.prepare(invalid),/Invalid postseason/);
+   assert.throws(()=>r.window.fcPostseason.prepare(invalid),/Invalid postseason/);
   }
   reset();assert.equal(bracket.dataset.postseasonQualified,'false');
   assert.ok(r.postseasonSlots.every(slot=>!slot.children.some(c=>c.dataset.clubCrest)));
@@ -644,7 +644,7 @@ test("POSTSEASON: final participants appear only after 30 rounds and reset acros
 
 test('POSTSEASON-RESULTS: all divisions render staged scores, finalists and winner and clear future results on rollback',async()=>{
  for(const division of manifest.divisions){
-  const r=await simulate({division}),api=r.window.faPostseason;
+  const r=await simulate({division}),api=r.window.fcPostseason;
   for(const day of [30,31,32,33,31,30]){
    const rows=createPreviewStandings(division,Math.min(day,30),1).rows;
    const results=createPreviewPostseason(division,day,1);
@@ -693,12 +693,14 @@ test('CONTEXT: all 18 routes publish their own immutable empty context before an
   assert.equal(r.loaded.length,count,definition.id);
   assert.equal(new Set(r.loaded).size,count,'one initialization per shared module');
   assert.ok(r.contexts.every(c=>c?.definition.id===definition.id),'context precedes consumers');
-  const c=r.window.faCompetitionContext;
+  assert.equal(r.window.faCompetitionContext,undefined,'retired context global is not installed');
+  assert.equal(r.window.faCompetitionContextApi,undefined,'retired context API global is not installed');
+  const c=r.window.fcCompetitionContext;
   assert.equal(c.definition.id,definition.id);assert.equal(c.selectedSeason,1);assert.equal(c.seasonData,null);
   assert.ok(Object.isFrozen(c)&&Object.isFrozen(c.definition.rules.phases));
   if(definition.category==='international'){
    assert.equal(r.window.fcCompetitionDivision,undefined);
-   assert.equal(r.window.faPostseason,undefined);
+   assert.equal(r.window.fcPostseason,undefined);
    assert.ok(r.fields.get('app-standings-body').children.every(n=>!n.dataset.worldClub));
   }
  }
@@ -707,77 +709,79 @@ test('CONTEXT: invalid metadata and stale manifests never initialize another com
  const stale=structuredClone(manifest);stale.schemaVersion=1;
  for(const options of [{metadata:null},{metadata:'UNKNOWN'},{metadata:'BR-1'},{ending:'/not-a-view'},{data:stale}]){
   const r=await simulate({division:manifest.divisions.find(d=>d.id==='IT-1'),...options});
-  assert.equal(r.loaded.length,0);assert.equal(r.window.faCompetitionContext,undefined);
+  assert.equal(r.loaded.length,0);assert.equal(r.window.fcCompetitionContext,undefined);
  }
 });
 test('CONTEXT: a changed season invalidates pending provider revisions and clears supplied data',async()=>{
  const r=await simulate({division:manifest.divisions[0],devSeason:3,ending:"/?season=1"});
- const api=r.window.faCompetitionContextApi;
+ const api=r.window.fcCompetitionContextApi;
  assert.ok(api,'shared context lifecycle');
- const seen=[];r.window.addEventListener('fa:competition-context-change',e=>seen.push(e.detail));
+ const seen=[];r.window.addEventListener('fc:competition-context-change',e=>seen.push(e.detail));
+ const retired=[];r.window.addEventListener('fa:competition-context-change',e=>retired.push(e.detail));
  const payload={season:1,rulesVersion:'domestic-top-v1',participants:structuredClone(manifest.divisions[0].clubs),fixtures:[],results:[],statistics:null,status:'partial'};
- const old=r.window.faCompetitionContext.revision;
+ const old=r.window.fcCompetitionContext.revision;
  assert.equal(api.replaceSeasonData(payload,old),true);
  payload.participants[0]={...payload.participants[0],primaryName:'changed externally'};
- assert.notEqual(r.window.faCompetitionContext.seasonData.participants[0].primaryName,'changed externally');
+ assert.notEqual(r.window.fcCompetitionContext.seasonData.participants[0].primaryName,'changed externally');
  api.selectSeason(2);
- assert.equal(r.window.faCompetitionContext.selectedSeason,2);assert.equal(r.window.faCompetitionContext.seasonData,null);
+ assert.equal(r.window.fcCompetitionContext.selectedSeason,2);assert.equal(r.window.fcCompetitionContext.seasonData,null);
  assert.equal(api.replaceSeasonData({...payload,season:2},old),false,'late work cannot publish');
  assert.ok(seen.length>=2);assert.ok(seen.every(Object.isFrozen));
- const revision=r.window.faCompetitionContext.revision;
+ assert.deepEqual(retired,[],'retired competition context event is not emitted');
+ const revision=r.window.fcCompetitionContext.revision;
  r.document.documentElement.dataset.fcDevCurrentSeason='0';
  r.window.emit('fc:dev-progress-change',{detail:{season:0}});
- assert.equal(r.window.faCompetitionContext.selectedSeason,1);
- assert.equal(r.window.faCompetitionContext.seasonData,null);
- assert.ok(r.window.faCompetitionContext.revision>revision);
- assert.equal(api.replaceSeasonData(payload,r.window.faCompetitionContext.revision),false,'inactive simulation rejects late data');
+ assert.equal(r.window.fcCompetitionContext.selectedSeason,1);
+ assert.equal(r.window.fcCompetitionContext.seasonData,null);
+ assert.ok(r.window.fcCompetitionContext.revision>revision);
+ assert.equal(api.replaceSeasonData(payload,r.window.fcCompetitionContext.revision),false,'inactive simulation rejects late data');
 });
 
 test('CONTEXT: later domestic seasons accept verified same-country replacement identities',async()=>{
  const division=divisionsForTest('IT-1'),reserve=divisionsForTest('IT-2').clubs.find(c=>c.clubId===17);
  assert.ok(reserve);
  const r=await simulate({division,devSeason:3,ending:'/?season=2'});
- const api=r.window.faCompetitionContextApi;
- assert.equal(r.window.faCompetitionContext.selectedSeason,2);
+ const api=r.window.fcCompetitionContextApi;
+ assert.equal(r.window.fcCompetitionContext.selectedSeason,2);
  const participants=[...division.clubs.slice(0,-1),reserve];
- const base={rulesVersion:r.window.faCompetitionContext.definition.rules.version,participants,fixtures:null,results:[],statistics:null,status:'partial'};
- assert.equal(api.replaceSeasonData({...base,season:2},r.window.faCompetitionContext.revision),true,
+ const base={rulesVersion:r.window.fcCompetitionContext.definition.rules.version,participants,fixtures:null,results:[],statistics:null,status:'partial'};
+ assert.equal(api.replaceSeasonData({...base,season:2},r.window.fcCompetitionContext.revision),true,
   'Season 2 permits an authenticated provider to supply promoted same-country members');
  api.selectSeason(1);
- assert.equal(api.replaceSeasonData({...base,season:1},r.window.faCompetitionContext.revision),false,
+ assert.equal(api.replaceSeasonData({...base,season:1},r.window.fcCompetitionContext.revision),false,
   'Season 1 retains its exact opening catalogue');
  const foreign={...reserve,countryId:'ENG'};
  api.selectSeason(2);
- assert.equal(api.replaceSeasonData({...base,participants:[...participants.slice(0,-1),foreign],season:2},r.window.faCompetitionContext.revision),false,
+ assert.equal(api.replaceSeasonData({...base,participants:[...participants.slice(0,-1),foreign],season:2},r.window.fcCompetitionContext.revision),false,
   'A later domestic season cannot enroll a foreign-country identity');
 });
 
 test('CONTEXT: Debug/public source handoff restores later-season domestic rows before DEV hydration',async()=>{
  const d=divisionsForTest('IT-1'),r=await simulate({division:d,devSeason:3,ending:'/?season=2'});
- const api=r.window.faCompetitionContextApi,tbody=r.fields.get('app-standings-body');
- assert.equal(r.window.faCompetitionContext.selectedSeason,2);
+ const api=r.window.fcCompetitionContextApi,tbody=r.fields.get('app-standings-body');
+ assert.equal(r.window.fcCompetitionContext.selectedSeason,2);
  assert.equal(tbody.children.length,16);
  assert.equal(api.setDebugSeason(null),true,'Switch to public source');
  assert.equal(tbody.children.length,0,'Unverified public entrants stay absent until source confirmation');
- const revision=r.window.faCompetitionContext.revision;
+ const revision=r.window.fcCompetitionContext.revision;
  assert.equal(api.setDebugSeason(3),true,'Return to DEV Season 3');
- assert.ok(r.window.faCompetitionContext.revision>revision,'Even an empty source handoff invalidates stale reads');
+ assert.ok(r.window.fcCompetitionContext.revision>revision,'Even an empty source handoff invalidates stale reads');
  assert.equal(tbody.children.length,16,'DEV season hydration gets the full reserved domestic table again');
 });
 
 test('CONTEXT: a world-day change with unchanged domestic progress retains supplied season data',async()=>{
  const r=await simulate({division:manifest.divisions[0],devSeason:1,ending:'/?season=1'});
- const api=r.window.faCompetitionContextApi;
+ const api=r.window.fcCompetitionContextApi;
  const data={season:1,rulesVersion:'domestic-top-v1',participants:structuredClone(manifest.divisions[0].clubs),fixtures:[],results:[],statistics:null,status:'partial'};
- assert.equal(api.replaceSeasonData(data,r.window.faCompetitionContext.revision),true);
- const before=r.window.faCompetitionContext;
+ assert.equal(api.replaceSeasonData(data,r.window.fcCompetitionContext.revision),true);
+ const before=r.window.fcCompetitionContext;
  const client=read('tools/dev-standings-preview-client.mjs');
  const refresh=client.slice(client.indexOf('async function refreshProgress()'),client.indexOf('async function setDebugProgress('));
  r.window.faCompetitionRoute={setSeasonLimit(){}};
  const run=runInNewContext(refresh+';refreshProgress',{debugEnabled:()=>true,window:r.window,debugSeason:1,matchdays:0,validPath:true,clubPath:false,setPreviewEnabled:async()=>true,refreshSeason:async()=>true,syncHistoryPreview(){},syncDebugControls(){},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  await run();
- assert.equal(r.window.faCompetitionContext,before,'no new domestic data or season means no invalidation');
- assert.equal(r.window.faCompetitionContext.seasonData.season,1);
+ assert.equal(r.window.fcCompetitionContext,before,'no new domestic data or season means no invalidation');
+ assert.equal(r.window.fcCompetitionContext.seasonData.season,1);
 });
 
 test('A03-04E2: explicit DEV standings render complete links, public unconfirmed source does not',async()=>{
@@ -798,17 +802,17 @@ test('A03-04E2: explicit DEV standings render complete links, public unconfirmed
 
 test('PUBLIC-AUTHORITY: untrusted provider application cannot populate public context',async()=>{
  const division=divisionsForTest('IT-1'),r=await simulate({division});
- const payload={season:1,rulesVersion:r.window.faCompetitionContext.definition.rules.version,participants:division.clubs,fixtures:null,results:[],statistics:null,status:'partial'};
- assert.equal(r.window.faCompetitionContextApi.replaceSeasonData(payload,r.window.faCompetitionContext.revision),false);
- assert.equal(r.window.faCompetitionContext.seasonData,null);
+ const payload={season:1,rulesVersion:r.window.fcCompetitionContext.definition.rules.version,participants:division.clubs,fixtures:null,results:[],statistics:null,status:'partial'};
+ assert.equal(r.window.fcCompetitionContextApi.replaceSeasonData(payload,r.window.fcCompetitionContext.revision),false);
+ assert.equal(r.window.fcCompetitionContext.seasonData,null);
 });
 test('CONTEXT: a public page cannot authorize Debug through its context API or source event',async()=>{
  const r=await simulate({division:manifest.divisions[0],ending:'/?season=1'});
- const api=r.window.faCompetitionContextApi;
+ const api=r.window.fcCompetitionContextApi;
  assert.equal(api.setDebugSeason(1),false);
- r.window.emit('fa:source-change',{});
+ r.window.emit('fc:source-change',{});
  const data={season:1,rulesVersion:'domestic-top-v1',participants:structuredClone(manifest.divisions[0].clubs),fixtures:[],results:[],statistics:null,status:'partial'};
- assert.equal(api.replaceSeasonData(data,r.window.faCompetitionContext.revision),false);
+ assert.equal(api.replaceSeasonData(data,r.window.fcCompetitionContext.revision),false);
 });
 
 
@@ -816,7 +820,7 @@ test('CONTEXT: a public page cannot authorize Debug through its context API or s
 test('POSTSEASON: supplied domestic results populate the same cards and clear on source reset',async()=>{
  for(const id of ['IT-1','IT-2']){
   const division=manifest.divisions.find(item=>item.id===id);
-  const r=await simulate({division,devSeason:1}),api=r.window.faCompetitionContextApi;
+  const r=await simulate({division,devSeason:1}),api=r.window.fcCompetitionContextApi;
   const standings=createPreviewStandings(division,30,1).rows;
   const results=createPreviewPostseason(division,33,1);
   const key=clubId=>clubId==null?null:'IT-'+clubId;
@@ -825,9 +829,9 @@ test('POSTSEASON: supplied domestic results populate the same cards and clear on
    id:({'semi-one':'semi36','semi-two':'semi45'}[tie.id]||tie.id),winnerId:key(tie.winnerId),legs:legs(tie.legs)
   }));
   if(results.final)supplied.push({id:'final',winnerId:key(results.final.winnerId),legs:legs([results.final])});
-  const payload={season:1,rulesVersion:r.window.faCompetitionContext.definition.rules.version,
+  const payload={season:1,rulesVersion:r.window.fcCompetitionContext.definition.rules.version,
    participants:division.clubs,fixtures:null,results:supplied,statistics:{standings},status:'partial'};
-  assert.equal(api.replaceSeasonData(payload,r.window.faCompetitionContext.revision),true);
+  assert.equal(api.replaceSeasonData(payload,r.window.fcCompetitionContext.revision),true);
   assert.ok(r.postseasonNodes.row.some(row=>row.dataset.postseasonWinner==='true'),id);
   assert.ok(r.postseasonNodes.score.some(score=>score.textContent!==''),id);
   api.selectSeason(2);
@@ -838,10 +842,10 @@ test('POSTSEASON: supplied domestic results populate the same cards and clear on
 
 test('SEASON-0 rollback: enabled DEV world transitions without optional fcDevSeasons metadata',async()=>{
  const r=await simulate({division:divisionsForTest('IT-1'),devSeason:1,withoutDevSeasons:true});
- const api=r.window.faCompetitionContextApi,desktop=r.fields.get('app-standings-body'),mobile=r.fields.get('app-standings-compact-list');
+ const api=r.window.fcCompetitionContextApi,desktop=r.fields.get('app-standings-body'),mobile=r.fields.get('app-standings-compact-list');
  assert.equal(desktop.children.length,16,'explicit DEV Season 1 has its provisional club rows');
  assert.equal(api.setDebugSeason(0),true,'enabled DEV may enter Season 0 without a season-list marker');
- assert.equal(r.window.faCompetitionContext.seasonData,null);
+ assert.equal(r.window.fcCompetitionContext.seasonData,null);
  assert.equal(desktop.children.length,1,'Season 0 replaces stale 16 clubs with one empty state');
  assert.equal(desktop.children[0].children[0].dataset.appI18n,'competitionStandingsEmpty');
  assert.equal(mobile.children.length,1,'mobile Season 0 has the same empty state');
@@ -878,7 +882,7 @@ test('NAV-PERSIST-01 Competition page ignores obsolete manifest and dependency c
   querySelector(selector){return selector==='meta[name="fa-competition"]'?{content:window.location.pathname.split('/')[2]}:null;}};
  const window={location:new URL(address+'/competitions/int-1/standings?season=1'),
   faRoutesRegistry:{resolveSeasonQuery:()=>({season:1})},
-  faCompetitionModel:{expandCompactManifest:input=>input,validManifest:()=>{validations++;return true},competitionById:(_manifest,id)=>({id,category:'international'})},
+  fcCompetitionModel:{expandCompactManifest:input=>input,validManifest:()=>{validations++;return true},competitionById:(_manifest,id)=>({id,category:'international'})},
   faStandingsLoading:{set:(...args)=>readStates.push(args)},dispatchEvent:event=>events.push(event.type)};
  const fetch=()=>{reads++;return new Promise(resolve=>{releaseManifest=resolve;})};
  runInNewContext(source,{window,document,URL,fetch,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
@@ -888,16 +892,16 @@ test('NAV-PERSIST-01 Competition page ignores obsolete manifest and dependency c
  first.dispose();first.dispose();window.location=new URL(address+'/clubs');
  const before=JSON.stringify(readStates);releaseManifest({ok:true,json:async()=>({})});await first.ready;
  assert.equal(validations,0);assert.equal(events.length,0);assert.equal(loads.length,0);assert.equal(JSON.stringify(readStates),before);
- assert.equal(window.faCompetitionContext,undefined);assert.equal(window.faCompetitionContextApi,undefined);
+ assert.equal(window.fcCompetitionContext,undefined);assert.equal(window.fcCompetitionContextApi,undefined);
  window.location=new URL(address+'/competitions/int-2/standings?season=1');
  const second=window.fcMountCompetitionPage({sourceUrl,loadDependency:dependency});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(reads,1,'immutable catalogue is shared');assert.equal(validations,1);
- assert.equal(window.faCompetitionContext.definition.id,'int-2');assert.deepEqual(loads,['world-calendar-model.js']);
- const stale=window.faCompetitionContextApi;second.dispose();window.location=new URL(address+'/players');
+ assert.equal(window.fcCompetitionContext.definition.id,'int-2');assert.deepEqual(loads,['world-calendar-model.js']);
+ const stale=window.fcCompetitionContextApi;second.dispose();window.location=new URL(address+'/players');
  const after=JSON.stringify(readStates),count=events.length;
  assert.equal(stale.selectSeason(2),false);assert.equal(stale.replaceSeasonData({},1),false);stale.clearSeasonData();
  releaseDependency();await second.ready;
  assert.equal(events.length,count);assert.equal(JSON.stringify(readStates),after);assert.deepEqual(loads,['world-calendar-model.js']);
- assert.equal(window.faCompetitionContext,undefined);assert.equal(window.faStandingsMobile,undefined);
+ assert.equal(window.fcCompetitionContext,undefined);assert.equal(window.fcStandingsMobile,undefined);
 });

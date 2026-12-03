@@ -1343,3 +1343,46 @@ test('#893 a witnessed Brake uses available closing capacity only after signed s
   assert.deepEqual(velocity,{x:dir*2.7,y:0});
  }
 });
+
+test('#893 a witnessed non-final correction can reintercept a safe live roll without a new strike',()=>{
+ for(const dir of [-1,1]){
+  const team=dir===1?'home':'away',heading={x:0,y:dir};
+  const intent={phase:'control',heading,stop:false};
+  const first=planNativeOpenCarryMotion({player:{team,x:dir*5,y:0,vx:dir*1.9,vy:0,facingRad:dir===1?0:Math.PI},
+   ball:{x:dir*5.5,y:0},velocity:{x:dir*2,y:0},carryIntent:intent,witnessTick:7,
+   previousCycle:{phase:'control',stage:'intercept',witnessTick:7}}).cycle;
+  assert.equal(first.strikeReady,true);
+  assert.deepEqual(first.correctionHeading,heading);
+  const x=.784,y=Math.sqrt(1-x*x);
+  const run=(previousCycle,extra={})=>planNativeOpenCarryMotion({
+   player:{team,x:dir*5,y:0,vx:dir*x*1.6,vy:dir*y*1.6,facingRad:Math.atan2(dir*y,dir*x)},
+   ball:{x:dir*(5+x*.55),y:dir*y*.55},velocity:{x:dir*x*2.05,y:dir*y*2.05},
+   carryIntent:intent,previousCycle,...extra});
+  const fresh=run(first,{witnessTick:11}).cycle;
+  assert.equal(fresh.stage,'release');assert.equal(fresh.strikeReady,false);
+  assert.equal(fresh.correctionWitnessTick,11);
+  const next=run(fresh).cycle;
+  assert.equal(next.stage,'intercept');assert.equal(next.strikeReady,false);
+  assert.equal(next.correctiveReintercept,true);assert.equal(next.witnessTick,11);
+  assert.ok(next.requestedSpeedMps>fresh.requestedSpeedMps);
+  assert.ok(next.requestedSpeedMps<=3);
+  assert.equal(run({...fresh,correctionWitnessTick:undefined}).cycle.stage,'release');
+  for(const sample of [run({...fresh,witnessTick:null}),run({...fresh,correctionHeading:{x:0,y:-dir}}),
+   run(fresh,{witnessTick:12}),run(fresh,{carryIntent:null}),
+   run(fresh,{carryIntent:{...intent,stop:true}}),
+   run(fresh,{carryIntent:{...intent,heading:{x:dir*x,y:dir*y}}}),
+   run(fresh,{carryIntent:{...intent,phase:'moderate'}}),
+   run(fresh,{ball:{x:dir*(5+x*.44),y:dir*y*.44}}),
+   run(fresh,{ball:{x:dir*(5+x*.76),y:dir*y*.76}}),
+   run(fresh,{player:{team,x:dir*5,y:0,vx:dir*x*1.3,vy:dir*y*1.3,facingRad:Math.atan2(dir*y,dir*x)}})]){
+   assert.notEqual(sample.cycle.correctiveReintercept,true);
+  }
+  const ordinary=run(fresh,{carryIntent:null}).cycle;
+  assert.equal(ordinary.correctionHeading,undefined);
+  assert.equal(ordinary.correctionWitnessTick,undefined);
+  const noStrike=run({...first,strikeReady:false},{witnessTick:11}).cycle;
+  assert.equal(noStrike.correctionWitnessTick,undefined);
+  const nextOrdinary=run(next).cycle;
+  assert.equal(nextOrdinary.correctiveReintercept,undefined);
+ }
+});

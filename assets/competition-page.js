@@ -6,7 +6,7 @@
   let mounted=null;
   function mountCompetitionPage({sourceUrl=coldSourceUrl,loadDependency=null,warm=false,host=null,competitionId=null,divisionId=null}={}){
   if(mounted)return mounted;
-  if(window.faCompetitionContextApi||!sourceUrl)return null;
+  if(window.fcCompetitionContextApi||!sourceUrl)return null;
   const requestedSeasonWasExplicit=window.location?.href?/^[1-9]\d{0,8}$/.test(new URL(window.location.href).searchParams.get('season')||''):false;
   const routeId = warm?competitionId:document.querySelector('meta[name="fa-competition"]')?.content;
   const root = new URL("../competitions/_shared/", sourceUrl);
@@ -15,13 +15,13 @@
   const initialPath=window.location.pathname,routeBase=initialPath.split("/").slice(0,3).join("/");
   const lifetime=createCompetitionPageLifetime(()=>detailRoot?.isConnected!==false&&(!warm||document.getElementById("app-divisions")===detailRoot)&&(warm?new RegExp("^"+routeBase+"/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards)$").test(window.location.pathname):(window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"))));
   const {active:pageActive,on,observe,add:cleanup}=lifetime;
-  const ownedKeys=["faCompetitionContext","fcCompetitionDivision","faCompetitionContextApi","fcCompetitionRenderDOM","faStandingsOutcomes","faPostseason","faStandingsMobile","faStandingsSubViews","fcCompetitionSeasonReadState"];
+  const ownedKeys=["fcCompetitionContext","fcCompetitionDivision","fcCompetitionContextApi","fcCompetitionRenderDOM","fcStandingsOutcomes","fcPostseason","fcStandingsMobile","fcStandingsSubViews","fcCompetitionSeasonReadState"];
 
   function fail() {
     if (!pageActive()||!mainContent || !document.body) return;
-    delete window.faCompetitionContext;
+    delete window.fcCompetitionContext;
     delete window.fcCompetitionDivision;
-    delete window.faCompetitionContextApi;
+    delete window.fcCompetitionContextApi;
     // #main-content is already the sole main landmark.
     const message = document.createElement("p");
     message.className = "app-competition-status";
@@ -53,12 +53,12 @@
       shell.insertBefore(notice, shell.querySelector(':scope > .app-competition-panel'));
       for (const panel of shell.querySelectorAll('.app-competition-panel')) panel.setAttribute('aria-busy', 'false');
       document.getElementById('app-fixtures-empty')?.setAttribute('hidden', '');
-      document.documentElement.removeAttribute('data-fa-competition-prepaint');
+      document.documentElement.removeAttribute('data-fc-competition-prepaint');
       window.faStandingsLoading?.set('bootstrap', false);
     } else mainContent.replaceChildren(message, back);
     if(typeof MutationObserver==="function")observe(MutationObserver,paint,document.documentElement,{attributes:true,attributeFilter:["lang"]});
   }
-  const model=window.faCompetitionModel;
+  const model=window.fcCompetitionModel;
   const formLabels = {
     W:["standingsDemoFormWin","Win","standingsDemoWinLetter"],
     D:["standingsDemoFormDraw","Draw","standingsDemoDrawLetter"],
@@ -138,10 +138,10 @@
   // Presentation only: indicate the Rules bands without changing league ranking.
   function standingOutcome(position) {
     if(typeof activeStandingsSubview==='string'&&activeStandingsSubview!=='overall')return '';
-    const selected=window.faCompetitionContext?.definition||definition;
+    const selected=window.fcCompetitionContext?.definition||definition;
     if(!Number.isInteger(position)||position<1||!selected||position>selected.capacity)return '';
-    const outcome=window.faCompetitionRulesView.standingsOutcomes(selected).find(o=>position>=o.from&&position<=o.to);
-    return window.faCompetitionRules.outcomeStyle(outcome?.kind);
+    const outcome=window.fcCompetitionRulesView.standingsOutcomes(selected).find(o=>position>=o.from&&position<=o.to);
+    return window.fcCompetitionRules.outcomeStyle(outcome?.kind);
   }
   function decorateStanding(row, position) {
     if(Number.isInteger(position))row.dataset.standingRank=String(position);else delete row.dataset.standingRank;
@@ -157,27 +157,27 @@
       row.setAttribute("aria-describedby", "standings-outcome-" + outcome);
     }
   }
-  window.faStandingsOutcomes = Object.freeze({decorate:decorateStanding});
+  window.fcStandingsOutcomes = Object.freeze({decorate:decorateStanding});
   function refreshSeasonPresentation(){
     for(const id of ['app-standings-body','app-standings-compact-list'])for(const row of document.getElementById(id)?.children||[]){
       if(row.dataset.standingRank!==undefined)decorateStanding(row,Number(row.dataset.standingRank));
     }
-    const selected=window.faCompetitionContext?.definition,host=document.querySelector('.app-standings-legend'),list=host?.querySelector?.('ul');
-    if(!selected||!list||!window.faCompetitionRulesView)return;
-    const outcomes=window.faCompetitionRulesView.standingsLegendOutcomes(selected);
-    host.hidden=activeStandingsSubview!=='overall'||!outcomes.length||!hasPlayedLeagueMatches(window.faCompetitionContext?.seasonData);
+    const selected=window.fcCompetitionContext?.definition,host=document.querySelector('.app-standings-legend'),list=host?.querySelector?.('ul');
+    if(!selected||!list||!window.fcCompetitionRulesView)return;
+    const outcomes=window.fcCompetitionRulesView.standingsLegendOutcomes(selected);
+    host.hidden=activeStandingsSubview!=='overall'||!outcomes.length||!hasPlayedLeagueMatches(window.fcCompetitionContext?.seasonData);
     const signature=JSON.stringify([document.documentElement.lang,selected.id,outcomes]);
-    if(list.dataset.faLegendSignature===signature)return;
+    if(list.dataset.fcLegendSignature===signature)return;
     list.replaceChildren(...outcomes.map(outcome=>{
-      const style=window.faCompetitionRules.outcomeStyle(outcome.kind),li=document.createElement('li');li.dataset.standingOutcome=style;
+      const style=window.fcCompetitionRules.outcomeStyle(outcome.kind),li=document.createElement('li');li.dataset.standingOutcome=style;
       const swatch=document.createElement('span');swatch.className='app-standings-legend-swatch';swatch.setAttribute('aria-hidden','true');
       const label=document.createElement('span');label.className='app-standings-legend-label';label.id='standings-outcome-'+style;
       const range=document.createElement('strong');range.className='app-standings-legend-range';range.textContent=outcome.from===outcome.to?String(outcome.from):outcome.from+'–'+outcome.to;
       const text=document.createElement('span');text.dataset.competitionOutcome=outcome.kind;text.dataset.competitionLegend='';if(outcome.targetPhaseId)text.dataset.competitionTarget=outcome.targetPhaseId;
-      text.textContent=window.faCompetitionRulesView.legendLabel(selected,outcome,document.documentElement.lang);
+      text.textContent=window.fcCompetitionRulesView.legendLabel(selected,outcome,document.documentElement.lang);
       label.append(range,' ',text);li.append(swatch,label);return li;
     }));
-    list.dataset.faLegendSignature=signature;
+    list.dataset.fcLegendSignature=signature;
   }
 
   function renderPostseasonResolution(note,game){
@@ -222,8 +222,8 @@
     return {divisionId:definition.id,season,matchday,ties,final,winnerId:deciding?final?.winnerId??null:ties[0]?.winnerId??null};
   }
 
-  function createPostseason(division,definition=window.faCompetitionContext?.definition) {
-    const rules=window.faCompetitionRules,league=definition.rules.phases.find(p=>p.rankOutcomes);
+  function createPostseason(division,definition=window.fcCompetitionContext?.definition) {
+    const rules=window.fcCompetitionRules,league=definition.rules.phases.find(p=>p.rankOutcomes);
     const roundCount=definition.metrics.phases[league.id].rounds;
     const initialPhase=definition.rules.phases.find(p=>p.type==='knockout');
     const isPlayout=initialPhase.labelKey==='playout',finalPhase=initialPhase.ties.find(t=>t.legs===1);
@@ -296,7 +296,7 @@
         const game=id==="final"?results?.final:ties.get(id)?.legs[1];
         renderPostseasonResolution(note,game);
       }
-      window.faAppRenderLanguage?.();
+      window.fcAppRenderLanguage?.();
     }
     function validateResults(input,rows) {
       if(input==null)return null;
@@ -342,15 +342,15 @@
       }else if(data.final!==null||data.winnerId!==(isPlayout?data.ties[0]?.winnerId??null:null))invalid();
       return data;
     }
-    window.faPostseason=Object.freeze({
-      prepare(rows,results=null,applicable=window.faCompetitionContext?.definition) {
+    window.fcPostseason=Object.freeze({
+      prepare(rows,results=null,applicable=window.fcCompetitionContext?.definition) {
         if(!pageActive())return ()=>{};
         if(applicable&&JSON.stringify(applicable.rules.phases.filter(p=>p.type==='knockout'))!==mountedPostseasonGraph){
-          replacePostseason(applicable);return window.faPostseason.prepare(rows,results,applicable);
+          replacePostseason(applicable);return window.fcPostseason.prepare(rows,results,applicable);
         }
         if(rows===null){if(results!==null)throw Error("Invalid postseason standings");return()=>{if(pageActive())render(null,null)}}
         if(!Array.isArray(rows)||rows.length!==definition.capacity)throw Error("Invalid postseason standings");
-        const laterSeason=window.faCompetitionContext?.selectedSeason>1;
+        const laterSeason=window.fcCompetitionContext?.selectedSeason>1;
         const nextClubs=laterSeason?new Map():inauguralClubs;
         const seen=new Set();
         const next=rows.map(row=>{
@@ -379,8 +379,8 @@
   }
   function replacePostseason(selected){
     const panel=document.getElementById('competition-panel-postseason');
-    if(!panel||!window.faCompetitionRulesView?.renderPostseason)throw Error('Unavailable knockout presentation');
-    panel.innerHTML=window.faCompetitionRulesView.renderPostseason(selected);
+    if(!panel||!window.fcCompetitionRulesView?.renderPostseason)throw Error('Unavailable knockout presentation');
+    panel.innerHTML=window.fcCompetitionRulesView.renderPostseason(selected);
     if(selected.category==='domestic')createPostseason(division,selected);
     mountedPostseasonGraph=JSON.stringify(selected.rules.phases.filter(p=>p.type==='knockout'));
   }
@@ -424,7 +424,7 @@
       if (!Array.isArray(rows) || rows.length !== definition.capacity)
         throw Error("Incomplete mobile standings model");
       const identities = new Set();
-      const clubs = new Map(rows.map(row => [definition.category==='international'?window.faCompetitionRules.clubKey(row.club):row.club?.clubId,row.club]));
+      const clubs = new Map(rows.map(row => [definition.category==='international'?window.fcCompetitionRules.clubKey(row.club):row.club?.clubId,row.club]));
       const items = rows.map((row,index) => {
         const club = row.club;
         const id = club?.countryId + "-" + club?.clubId;
@@ -500,7 +500,7 @@
           renderDOM.keyed(list,items,item=>item.dataset.worldClub);
         }else list.replaceChildren(...items);
         updateVisibility();
-        window.faAppRenderLanguage?.();
+        window.fcAppRenderLanguage?.();
       };
     }
     updateVisibility();
@@ -695,7 +695,7 @@
       tooltip.hidden=false;tooltip.className="app-world-form-tooltip";
       tooltip.removeAttribute("aria-hidden");
       node.setAttribute("aria-describedby",tooltip.id);
-      window.faAppRenderLanguage?.();
+      window.fcAppRenderLanguage?.();
       place();
     };
     on(host,"pointerover",event=>{const node=target(event);if(node&&["mouse","pen"].includes(event.pointerType))open(node)});
@@ -744,7 +744,7 @@
             const game=row.recent[index];
             const key=[owner,game.round,game.homeId,game.awayId].join("|");
             const verified=records.has(key);
-            const matchId=verified?linkedFormMatchId(records,key,Number(window.faCompetitionContext?.selectedSeason)):null;
+            const matchId=verified?linkedFormMatchId(records,key,Number(window.fcCompetitionContext?.selectedSeason)):null;
             let mark=original;
             // Mobile form initially uses spans. Upgrade only a confirmed
             // published match to a native anchor, or remove a stale anchor
@@ -779,7 +779,7 @@
   }
 
   function bindSuppliedPanels(mobile){
-    const tbody=document.getElementById('app-standings-body'),rules=window.faCompetitionRules;
+    const tbody=document.getElementById('app-standings-body'),rules=window.fcCompetitionRules;
     const subviewStrip=document.querySelector('.app-standings-subviews');
     const subviewButtons=[...document.querySelectorAll('[data-standings-subview]')];
     const syncSubviewEdges=()=>{
@@ -795,7 +795,7 @@
     syncSubviewEdges();
 
     const syncSubviews=()=>{
-      const cup=window.faCompetitionContext?.definition?.category==='international';
+      const cup=window.fcCompetitionContext?.definition?.category==='international';
       if(cup&&['first','second','last5'].includes(activeStandingsSubview))activeStandingsSubview='overall';
       for(const button of subviewButtons){
         button.hidden=Boolean(cup&&['first','second','last5'].includes(button.dataset.standingsSubview));
@@ -816,7 +816,7 @@
     let graph=JSON.stringify(definition.rules.phases.filter(p=>p.type==='knockout'));
     let suppliedOwned=false;
     const emptyMessage=()=>{
-      const snapshot=window.faWorldState?.get?.(),world=snapshot?.world;
+      const snapshot=window.fcWorldState?.get?.(),world=snapshot?.world;
       const beforeFirstSeason=activeDebugSeason===null&&window.fcDebugEnabled!==true&&
         publicStandingsState==='empty'&&snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
         (world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing');
@@ -824,7 +824,7 @@
         ['competitionStandingsEmpty','No standings available yet.'];
     };
     const empty=(allowPreseason=false)=>{
-      if(definition.category==='domestic')window.faPostseason?.prepare(null)();
+      if(definition.category==='domestic')window.fcPostseason?.prepare(null)();
       // Only explicitly enabled fictional seasons may show provisional clubs.
       // Real entrants require independent verified Admin confirmation.
       if(definition.category==='domestic'&&standingsAbsentMode(activeDebugSeason,publicStandingsState)==='debug-preview'){
@@ -841,7 +841,7 @@
       message.dataset.appI18n=messageKey;message.textContent=messageText;
       li.appendChild(message);
       document.getElementById('app-standings-compact-list')?.replaceChildren(li);
-      publishedFormTips?.clear();suppliedOwned=false;window.faAppRenderLanguage?.();
+      publishedFormTips?.clear();suppliedOwned=false;window.fcAppRenderLanguage?.();
     };
     const resetBracket=(keep=new Set())=>{
       slots.forEach((slot,i)=>{if(!keep.has(slot)&&slot.innerHTML!==initialSlots[i])slot.innerHTML=initialSlots[i]});
@@ -856,12 +856,12 @@
     };
     function refresh(){
       if(!pageActive())return;
-      const context=window.faCompetitionContext;if(!context)return;
+      const context=window.fcCompetitionContext;if(!context)return;
       syncSubviews();
       const definition=context.definition,league=definition.rules.phases.find(p=>p.rankOutcomes),roundCount=definition.metrics.phases[league.id].rounds;
       const nextGraph=JSON.stringify(definition.rules.phases.filter(p=>p.type==='knockout'));
       const panel=document.getElementById('competition-panel-postseason');
-      if(nextGraph!==graph&&panel&&window.faCompetitionRulesView?.renderPostseason){
+      if(nextGraph!==graph&&panel&&window.fcCompetitionRulesView?.renderPostseason){
         if(nextGraph!==mountedPostseasonGraph)replacePostseason(definition);
         graph=nextGraph;capture();
       }
@@ -872,7 +872,7 @@
         if(mode==='pending'){
           // Preserve the fixed skeleton while public authority is unresolved.
           // Static manifest membership is never a confirmation receipt.
-          window.faPostseason?.prepare(null)();
+          window.fcPostseason?.prepare(null)();
           if(tbody.children.length)tbody.replaceChildren();
           document.getElementById('app-standings-compact-list')?.replaceChildren();
           suppliedOwned=false;
@@ -975,7 +975,7 @@
           const [id,side]=slot.dataset.postseasonConfigSlot.split(':');return {slot,club:resolved.get(id)?.[Number(side)]||null};
         });
         const commitDomestic=definition.category==='domestic'
-          ? window.faPostseason?.prepare(rows,qualified?publishedDomesticPostseason(definition,data.season,rows,completed,rules):null)
+          ? window.fcPostseason?.prepare(rows,qualified?publishedDomesticPostseason(definition,data.season,rows,completed,rules):null)
           : null;
         renderDOM.keyed(tbody,desktop,row=>row.dataset.worldClub);commitMobile(true);
         if(verifiedForms.size){
@@ -1013,7 +1013,7 @@
           if(game&&club)score.textContent=String(game.homeId===rules.clubKey(club)?game.homeGoals:game.awayGoals);
         }
       }catch(error){if(window.fcDevPreviewMode===true)console.warn('Standings snapshot presentation rejected',error);resetBracket();empty();}
-      window.faAppRenderLanguage?.();
+      window.fcAppRenderLanguage?.();
     }
     const setSubview=next=>{
       if(!STANDINGS_SUBVIEWS.includes(next)||next===activeStandingsSubview)return;
@@ -1043,8 +1043,8 @@
     });
     const onNavigation=()=>setSubview(readStandingsSubview());
     on(window,'popstate',onNavigation);
-    on(window,'fa:competition-route-change',onNavigation);
-    on(window,'fa:competition-context-change',refresh);
+    on(window,'fc:competition-route-change',onNavigation);
+    on(window,'fc:competition-context-change',refresh);
     on(window,'fc:published-match-links-change',refresh);
     // The official collection may finish before the global season loader.
     // #659 correctly withholds match links while the table is loading.
@@ -1052,7 +1052,7 @@
     // the initial tooltip-only controls can remain inert until navigation.
     if(typeof MutationObserver==='function')observe(MutationObserver,()=>{
       if(document.documentElement.dataset.faStandingsLoading!=='true'&&
-         window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative')
+         window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative')
         refresh();
     },document.documentElement,{attributes:true,
       attributeFilter:['data-fa-standings-loading']});
@@ -1249,7 +1249,7 @@
   // Publish the actual season read lifecycle, not the independent world clock.
   function publishSeasonReadState(state){
     if(!pageActive())return;
-    const context=window.faCompetitionContext;
+    const context=window.fcCompetitionContext;
     window.fcCompetitionSeasonReadState=Object.freeze({
       id:context?.definition?.id??null,season:context?.selectedSeason??null,state
     });
@@ -1261,26 +1261,26 @@
     // season changes, do not leave old names visible beneath pending skeletons.
     if(typeof document!=='undefined')document.documentElement.dataset.faStandingsKnownIdentity=
       context.definition.category==='domestic'&&context.selectedSeason===1?'true':'false';
-    window.faCompetitionContext=context;
-    window.dispatchEvent(new CustomEvent("fa:competition-context-change",{detail:context}));
+    window.fcCompetitionContext=context;
+    window.dispatchEvent(new CustomEvent("fc:competition-context-change",{detail:context}));
   }
   function nextContext(season,data=null,{force=false}={}){
     if(!pageActive())return;
-    const current=window.faCompetitionContext;
+    const current=window.fcCompetitionContext;
     if(!force&&current?.selectedSeason===season&&(current.seasonData===data||data&&current.seasonData&&JSON.stringify(current.seasonData)===JSON.stringify(data)))return;
     if(!data)publicStandingsState='pending';
     publishCompetitionContext(createContext(definition,season,data,(current?.revision||0)+1));
   }
   function selectSeason(season){
     if(!pageActive())return false;
-    const current=window.faCompetitionContext;
+    const current=window.fcCompetitionContext;
     if(!Number.isSafeInteger(season)||season<1||!current)return false;
     if(current.selectedSeason!==season)nextContext(season);
     return true;
   }
   function clearSeasonData(){
     if(!pageActive())return;
-    if(window.faCompetitionContext)nextContext(window.faCompetitionContext.selectedSeason);
+    if(window.fcCompetitionContext)nextContext(window.fcCompetitionContext.selectedSeason);
   }
   function setDebugSeason(season){
     if(!pageActive())return false;
@@ -1296,7 +1296,7 @@
       activeDebugSeason=season;
       // Source changes invalidate pending providers even if no data was
       // published yet; rebuild the correct first-paint shell for this source.
-      if(window.faCompetitionContext)nextContext(window.faCompetitionContext.selectedSeason,null,{force:true});
+      if(window.fcCompetitionContext)nextContext(window.fcCompetitionContext.selectedSeason,null,{force:true});
     }
     if(season===0){
       selectSeason(1);
@@ -1310,7 +1310,7 @@
   }
   function acceptSeasonData(data,expectedRevision,authoritative=false){
     if(!pageActive())return false;
-    const current=window.faCompetitionContext;
+    const current=window.fcCompetitionContext;
     if(authoritative){
       if(activeDebugSeason!==null||!current||current.revision!==expectedRevision)return false;
       if(data===null){nextContext(current.selectedSeason);return true;}
@@ -1371,12 +1371,12 @@
       new URL(window.location.href).searchParams,
       activeDebugSeason===null?initial:Math.max(1,activeDebugSeason));
     const requested=choice.season??initial??Math.max(...seasons);
-    window.faCompetitionContextApi=Object.freeze({selectSeason,replaceSeasonData,clearSeasonData,setDebugSeason});
+    window.fcCompetitionContextApi=Object.freeze({selectSeason,replaceSeasonData,clearSeasonData,setDebugSeason});
     nextContext(activeDebugSeason===null&&initial!==null?Math.min(requested,initial):activeDebugSeason===null?requested:seasons.includes(requested)?requested:1);
     await loadScript('world-calendar-model.js');if(!pageActive())return;
     await loadScript('competition-rules.js');if(!pageActive())return;
     await loadScript('competition-rules-view.js');if(!pageActive())return;
-    on(window,'fa:competition-context-change',refreshSeasonPresentation);
+    on(window,'fc:competition-context-change',refreshSeasonPresentation);
     on(window,"fc:dev-progress-change",event=>{
       if(activeDebugSeason!==null)setDebugSeason(event.detail?.season);
     });
@@ -1443,7 +1443,7 @@
     }else{
       tbody.replaceChildren();
     }
-    window.faStandingsMobile = mobile;
+    window.fcStandingsMobile = mobile;
     window.fcCompetitionDivision=division;
     createPostseason(division);
     }else{
@@ -1451,7 +1451,7 @@
       const standings=document.querySelector('#competition-panel-standings > .app-world-standings');
       if(!standings)throw Error('Missing standings');
       standings.outerHTML=withMobileShell(standings.outerHTML);
-      suppliedMobile=createMobileStandings();window.faStandingsMobile=suppliedMobile;
+      suppliedMobile=createMobileStandings();window.fcStandingsMobile=suppliedMobile;
       mountedPostseasonGraph=JSON.stringify(definition.rules.phases.filter(p=>p.type==='knockout'));
       const empty=document.createElement("tr"),cell=document.createElement("td");
       cell.colSpan=11;cell.className="app-competition-empty-row";
@@ -1462,7 +1462,7 @@
     // Load the optional split projector without blocking the existing competition
     // bootstrap. Standings reserve their unknown cells until it is available.
     activeStandingsSubview=readStandingsSubview();
-    window.faStandingsSubViews=Object.freeze({
+    window.fcStandingsSubViews=Object.freeze({
       get:()=>activeStandingsSubview,
       project:(rows,fixtures,definition)=>projectStandings?.(rows,fixtures,definition,activeStandingsSubview)
     });
@@ -1489,17 +1489,17 @@
       }
     if(definition.category==="international")window.fcInternationalCupsPaint?.();
     const disposeRewards=window.fcMountCompetitionRewards?.();if(typeof disposeRewards==="function")cleanup(disposeRewards);
-    on(window,'fa:competition-context-change',()=>window.faAppRenderLanguage?.());
+    on(window,'fc:competition-context-change',()=>window.fcAppRenderLanguage?.());
     refreshSeasonPresentation();
     const statsPanel=document.getElementById('competition-panel-stats');
     if(statsPanel&&window.fcCompetitionStats){
-      const stats=window.fcCompetitionStats.mount(statsPanel,window.faCompetitionContext);
+      const stats=window.fcCompetitionStats.mount(statsPanel,window.fcCompetitionContext);
       cleanup(()=>stats.destroy());
-      on(window,'fa:competition-context-change',event=>stats.update(event.detail));
-      on(window,'fa:competition-route-change',()=>stats.update(window.faCompetitionContext));
+      on(window,'fc:competition-context-change',event=>stats.update(event.detail));
+      on(window,'fc:competition-route-change',()=>stats.update(window.fcCompetitionContext));
       on(window,'fc:competition-season-read-state',stats.refreshPresentation);
-      on(window,'fa:source-change',stats.refreshPresentation);
-      const unsubscribeStatsWorld=window.faWorldState?.subscribe?.(stats.refreshPresentation);
+      on(window,'fc:source-change',stats.refreshPresentation);
+      const unsubscribeStatsWorld=window.fcWorldState?.subscribe?.(stats.refreshPresentation);
       if(typeof unsubscribeStatsWorld==='function')cleanup(unsubscribeStatsWorld);
     }
     {
@@ -1513,22 +1513,22 @@
         const {mountAuthoritativeHistory}=await import(new URL('authoritative-history.mjs',sourceUrl).href);
         if(!pageActive())return;
         const historyPanel=document.getElementById('competition-panel-history');
-        const history=historyPanel?mountAuthoritativeHistory(historyPanel,{manifest,isDev:()=>activeDebugSeason!==null,getContext:()=>window.faCompetitionContext,
+        const history=historyPanel?mountAuthoritativeHistory(historyPanel,{manifest,isDev:()=>activeDebugSeason!==null,getContext:()=>window.fcCompetitionContext,
           readCachedSeason:({competitionId,season,snapshot})=>seasonReadCache.find({competitionId,season,snapshot}),
-          refreshRecords:()=>window.faSyncHistoryRecords?.()}):null;
-        if(history){cleanup(()=>history.destroy());on(window,'fa:competition-context-change',history.render);on(window,'fa:competition-route-change',history.render);on(window,'fa:source-change',history.render);observe(MutationObserver,history.render,document.documentElement,{attributes:true,attributeFilter:['lang']});}
+          refreshRecords:()=>window.fcSyncHistoryRecords?.()}):null;
+        if(history){cleanup(()=>history.destroy());on(window,'fc:competition-context-change',history.render);on(window,'fc:competition-route-change',history.render);on(window,'fc:source-change',history.render);observe(MutationObserver,history.render,document.documentElement,{attributes:true,attributeFilter:['lang']});}
 
         // Each competition view owns its empty/loading shell; no global
         // "No published season data yet" banner is inserted above standings.
-        const applySeasonReadState=state=>{if(!pageActive())return;publishSeasonReadState(state);if(state==='unavailable'&&!window.faWorldState?.get?.().world)history?.settleUnavailable();else history?.render();window.faStandingsLoading?.set('api',state==='loading');if(activeDebugSeason===null){publicStandingsState=state==='empty'?'empty':state==='partial'||state==='available'?'verified':'pending';if(state==='empty'||state==='unavailable')standingsRefresh?.();}/* No cross-view empty banner; retain panel-specific loading states. */};
-        const loader=createAuthoritativeLoader({manifest,getContext:()=>pageActive()?window.faCompetitionContext:null,isDev:()=>!pageActive()||activeDebugSeason!==null,clear:clearSeasonData,
+        const applySeasonReadState=state=>{if(!pageActive())return;publishSeasonReadState(state);if(state==='unavailable'&&!window.fcWorldState?.get?.().world)history?.settleUnavailable();else history?.render();window.faStandingsLoading?.set('api',state==='loading');if(activeDebugSeason===null){publicStandingsState=state==='empty'?'empty':state==='partial'||state==='available'?'verified':'pending';if(state==='empty'||state==='unavailable')standingsRefresh?.();}/* No cross-view empty banner; retain panel-specific loading states. */};
+        const loader=createAuthoritativeLoader({manifest,getContext:()=>pageActive()?window.fcCompetitionContext:null,isDev:()=>!pageActive()||activeDebugSeason!==null,clear:clearSeasonData,
           commit:(data,revision,status)=>{
             if(!pageActive())return false;
-            const selectedSeason=window.faCompetitionContext?.selectedSeason;
+            const selectedSeason=window.fcCompetitionContext?.selectedSeason;
             const accepted=acceptSeasonData(data,revision,true);
             if(accepted)seasonReadCache.remember({
               competitionId:definition.id,season:selectedSeason,
-              snapshot:window.faWorldState?.get?.(),data,status
+              snapshot:window.fcWorldState?.get?.(),data,status
             });
             return accepted;
           },onWorld:world=>{if(!pageActive())return;window.faCompetitionRoute?.setPublicSeasonLimit(world.seasonNumber,{selectLatest:!initialExplicitSeason&&!publicDefaultApplied});publicDefaultApplied=true;},onState:applySeasonReadState,
@@ -1542,11 +1542,11 @@
           snapshot?.world?.revision,snapshot?.world?.seasonNumber,snapshot?.world?.day]);
         const revalidateWorld=snapshot=>{
           if(!pageActive())return;
-          const c=window.faCompetitionContext,data=c?.seasonData;
+          const c=window.fcCompetitionContext,data=c?.seasonData;
           if(activeDebugSeason!==null||pendingLoads||!c||snapshot?.source!=='authoritative'||
              snapshot.worldStatus!=='ready'||!snapshot.world)return;
           if(data?.provenance?.kind==='authoritative'&&
-             window.faWorldClockAdapter.sameWorld(data.world,snapshot.world))return;
+             window.fcWorldClockAdapter.sameWorld(data.world,snapshot.world))return;
           const token=worldReadKey(c,snapshot);
           // Confirmed empty reads are successful, not a reason to refetch.
           // After a failed initial read (no seasonData), allow one bounded
@@ -1559,8 +1559,8 @@
           const lifecycle=lifecycleEpoch;
           pendingLoads++;
           return loader.load().then(success=>{
-            if(pageActive()&&lifecycle===lifecycleEpoch&&success)lastSuccessfulRead=worldReadKey(window.faCompetitionContext,
-              window.faWorldState?.get?.());
+            if(pageActive()&&lifecycle===lifecycleEpoch&&success)lastSuccessfulRead=worldReadKey(window.fcCompetitionContext,
+              window.fcWorldState?.get?.());
             return success;
           }).finally(()=>{
             // A Safari BFCache pagehide may suspend an aborted request
@@ -1568,7 +1568,7 @@
             // document's pending-load slot or block future revalidation.
             if(!pageActive()||lifecycle!==lifecycleEpoch)return;
             pendingLoads--;
-            if(pendingLoads===0)revalidateWorld(window.faWorldState?.get?.());
+            if(pendingLoads===0)revalidateWorld(window.fcWorldState?.get?.());
           });
         };
         const select=()=>{
@@ -1577,7 +1577,7 @@
             loader.cancel();seasonReadCache.clear();
             window.faStandingsLoading?.set('api',false);publishSeasonReadState('debug');return;
           }
-          const c=window.faCompetitionContext,snapshot=window.faWorldState?.get?.();
+          const c=window.fcCompetitionContext,snapshot=window.fcWorldState?.get?.();
           const key=c?.definition.id+':'+c?.selectedSeason+':'+snapshot?.sourceRevision;
           if(key===selection)return;
           selection=key;
@@ -1589,22 +1589,22 @@
             // previously verified official snapshot for this exact world.
             loader.cancel();
             if(acceptSeasonData(cached.data,c.revision,true)){
-              lastSuccessfulRead=worldReadKey(window.faCompetitionContext,snapshot);
+              lastSuccessfulRead=worldReadKey(window.fcCompetitionContext,snapshot);
               applySeasonReadState(cached.status);
               return;
             }
           }
           void load();
         };
-        on(window,'fa:competition-context-change',select);
-        on(window,'fa:source-change',()=>{
+        on(window,'fc:competition-context-change',select);
+        on(window,'fc:source-change',()=>{
           // DEV and public world generations must never share cached sporting
           // participants, historical rules, results, or match outcomes.
           seasonReadCache.clear();
           if(window.fcDevPreviewMode!==true&&document.documentElement.dataset.fcDevSeasons===undefined)return;
           selection='';setDebugSeason(window.fcDebugEnabled!==true?null:Number(document.documentElement.dataset.fcDevCurrentSeason||0));select();
         });
-        const unsubscribeWorld=window.faWorldState?.subscribe?.(revalidateWorld);
+        const unsubscribeWorld=window.fcWorldState?.subscribe?.(revalidateWorld);
         if(typeof unsubscribeWorld==="function")cleanup(unsubscribeWorld);
         on(window,'pageshow',event=>{if(event.persisted)void load()});
         on(window,'pagehide',event=>{
@@ -1625,14 +1625,14 @@
     for(const key of ownedKeys)delete window[key];
     delete document.documentElement.dataset.faStandingsKnownIdentity;
     if(!warm)delete window.fcCompetitionInitialSeason;
-    if(warm||window.location.pathname!==initialPath){delete document.documentElement.dataset.competitionView;delete document.documentElement.dataset.competitionSeasonUnavailable;delete document.documentElement.dataset.faCompetitionPrepaint;}
+    if(warm||window.location.pathname!==initialPath){delete document.documentElement.dataset.competitionView;delete document.documentElement.dataset.competitionSeasonUnavailable;delete document.documentElement.dataset.fcCompetitionPrepaint;}
     window.faStandingsLoading?.set('api',false);
     window.faStandingsLoading?.set('bootstrap',false);
     mounted=null;
   }
   const handle={dispose,ready:null};
   mounted=handle;
-  if(typeof detailRoot?.faDisposeCompetitionFirstPaint==="function")cleanup(detailRoot.faDisposeCompetitionFirstPaint);
+  if(typeof detailRoot?.fcDisposeCompetitionFirstPaint==="function")cleanup(detailRoot.fcDisposeCompetitionFirstPaint);
   else{
     const coldFixtures=window.faFixturesShell,coldPreboot=window.faCompetitionPrebootTabs;
     cleanup(()=>{if(window.faCompetitionPrebootTabs===coldPreboot)coldPreboot?.dispose?.();if(window.faFixturesShell===coldFixtures){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}});

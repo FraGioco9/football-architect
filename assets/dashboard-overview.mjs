@@ -46,7 +46,7 @@ export function mountDashboard(root){
   const retry=root.querySelector('[data-dash-retry]');
   const {clubs,clubCrests}=publicClubIdentityCatalog();
   const teams=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c]));
-  const state=window.faWorldState;
+  const state=window.fcWorldState;
   let controller=null,requestTimeout=null,epoch=0,key='',world=null,verified=null,disposed=false;
   const language=()=>Object.hasOwn(glossary,document.documentElement.lang)?document.documentElement.lang:'en';
   const t=k=>glossary[language()][k]??glossary.en[k];
@@ -116,7 +116,7 @@ export function mountDashboard(root){
     put('events',[]);write('note','events',t('noSeasonEvents'));
     return;
    }
-   const days=window.faWorldCalendarModel.createSeason(world.seasonNumber).days;
+   const days=window.fcWorldCalendarModel.createSeason(world.seasonNumber).days;
    const next=days.filter(d=>d.day>=Math.max(1,world.day)&&d.events.length).slice(0,3);
    put('events',next.map(d=>{
     const li=document.createElement('li'),a=document.createElement('a');
@@ -154,7 +154,7 @@ export function mountDashboard(root){
     root.dataset.dashInauguralEmpty='true';
     return;
    }
-   const days=chooseDashboardDays(window.faWorldCalendarModel.createSeason(w.seasonNumber).days,w.day);
+   const days=chooseDashboardDays(window.fcWorldCalendarModel.createSeason(w.seasonNumber).days,w.day);
    if(!days.length){verified={days:[],failed:false,incomplete:false};show();return}
    const ticket=epoch,requestController=new AbortController();controller=requestController;
    const timeout=setTimeout(()=>requestController.abort(),8000);requestTimeout=timeout;
@@ -172,7 +172,7 @@ export function mountDashboard(root){
      }catch(err){return {day,error:err.message==='stale'?'stale':'unavailable'}}
     }));
     if(disposed||ticket!==epoch||!sameWorld(state?.get?.().world,w))return;
-    if(responses.some(d=>d.error==='stale')){window.dispatchEvent(new Event('fa:world-invalidated'));return}
+    if(responses.some(d=>d.error==='stale')){window.dispatchEvent(new Event('fc:world-invalidated'));return}
     verified={days:responses,failed:responses.some(d=>!!d.error),
      incomplete:responses.some(d=>!!d.error||['partial','unpublished','unavailable'].includes(d.publication))};
     show();
@@ -188,7 +188,7 @@ export function mountDashboard(root){
     write('note','recent',t('debug'));write('note','next',t('debug'));
     events();return;
    }
-   if(snapshot?.worldStatus!=='ready'||!window.faWorldClockAdapter.validPublicWorld(snapshot.world)){
+   if(snapshot?.worldStatus!=='ready'||!window.fcWorldClockAdapter.validPublicWorld(snapshot.world)){
     stop();blank();world=null;
     clock(null);
     if(snapshot?.worldStatus==='unavailable'){
@@ -216,8 +216,8 @@ export function mountDashboard(root){
    stop();
    observer.disconnect();
    retry.removeEventListener('click',onRetry);
-   window.removeEventListener('fa:world-invalidated',invalidated);
-   window.removeEventListener('fa:source-change',invalidated);
+   window.removeEventListener('fc:world-invalidated',invalidated);
+   window.removeEventListener('fc:source-change',invalidated);
    window.removeEventListener('pageshow',onPageShow);
    delete root.dataset.dashInauguralEmpty;
    mountedDashboards.delete(root);
@@ -227,8 +227,8 @@ export function mountDashboard(root){
   try{
    retry.addEventListener('click',onRetry);
    observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-   window.addEventListener('fa:world-invalidated',invalidated);
-   window.addEventListener('fa:source-change',invalidated);
+   window.addEventListener('fc:world-invalidated',invalidated);
+   window.addEventListener('fc:source-change',invalidated);
    window.addEventListener('pageshow',onPageShow);
    if(state?.subscribe){unsubscribe=state.subscribe(update);update(state.get())}else update(null);
    return dispose;

@@ -197,7 +197,7 @@ try{
     }
     assert.equal(response?.status(),200,route.path+" "+stage);
     if(route.path.startsWith('/competitions/')){
-     await page.waitForFunction(()=>!!window.faCompetitionContext?.definition);
+     await page.waitForFunction(()=>!!window.fcCompetitionContext?.definition);
      // A mounted competition definition precedes the asynchronous world/season read.
      // Snapshot settled UI in both CSS variants, not transient navigation arrows.
      await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading==='false',null,{timeout:15000});

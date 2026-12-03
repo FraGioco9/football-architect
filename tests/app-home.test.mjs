@@ -418,9 +418,9 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
  const world={generation:"fixture",revision:1,seasonNumber:1,day:13,phase:"active"};
  let snapshot={worldStatus:"ready",world};
  const win=Object.assign(new EventTarget(),{
-  faWorldState:{get:()=>snapshot,subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn)}},
-  faWorldClockAdapter:{validPublicWorld:()=>true},
-  faWorldCalendarModel:{createSeason:()=>({days:[{day:13,events:[{family:"national",round:1}]}]})}
+  fcWorldState:{get:()=>snapshot,subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn)}},
+  fcWorldClockAdapter:{validPublicWorld:()=>true},
+  fcWorldCalendarModel:{createSeason:()=>({days:[{day:13,events:[{family:"national",round:1}]}]})}
  });
  const doc={documentElement:{lang:"en"},querySelector:()=>null,createElement:()=>node()};
  const scope={document:doc,window:win,Event,AbortController,Intl,setTimeout,clearTimeout,
@@ -438,7 +438,7 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
   assert.equal(subscribers.size,0);assert.equal(oldObserver.disconnected,true);
   const before=first.querySelector('[data-dash-note="world"]').textContent;
   snapshot={worldStatus:"unavailable"};
-  oldUpdate(snapshot);oldObserver.fn();win.dispatchEvent(new Event("fa:world-invalidated"));
+  oldUpdate(snapshot);oldObserver.fn();win.dispatchEvent(new Event("fc:world-invalidated"));
   first.querySelector('[data-dash-retry]').dispatchEvent(new Event("click"));
   requests[0].resolve({ok:true,json:async()=>({world:{...world,revision:0}})});
   await new Promise(resolve=>setImmediate(resolve));
@@ -459,19 +459,19 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
   for(const [lang,label] of Object.entries(labels)){
     app.document.documentElement.lang=lang;
     for(const source of ["authoritative","dev"]){
-      app.window.faWorldState={get:()=>({source,current:{season:0,day:0}})};
+      app.window.fcWorldState={get:()=>({source,current:{season:0,day:0}})};
       app.changed();
       assert.equal(app.clockShort.textContent,"S0");
       assert.equal(app.clockFull.textContent,(source==="dev"?"Debug · ":"")+label);
       assert.equal(app.clockLink.attributes["aria-label"],app.clockFull.textContent);
     }
-    app.window.faWorldState={get:()=>({source:"authoritative",current:null,worldStatus:"unavailable"})};
+    app.window.fcWorldState={get:()=>({source:"authoritative",current:null,worldStatus:"unavailable"})};
     app.changed();
     assert.equal(app.clockShort.textContent,"—");
     assert.equal(app.clockFull.textContent,"—");
   }
   app.document.documentElement.lang="en";
-  app.window.faWorldState={get:()=>({source:"authoritative",current:{season:1,day:1}})};
+  app.window.fcWorldState={get:()=>({source:"authoritative",current:{season:1,day:1}})};
   app.changed();
   assert.equal(app.clockShort.textContent,"S1 · D1/56");
   assert.equal(app.clockFull.textContent,"Season 1 · Day 1/56");

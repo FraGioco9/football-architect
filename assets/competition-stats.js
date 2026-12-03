@@ -137,7 +137,7 @@
   if(mounted.has(panel)){const api=mounted.get(panel);api.update(initial);return api;}
   const create=(tag,value,cls)=>{const node=document.createElement(tag);if(value!==undefined)node.textContent=String(value);if(cls)node.className=cls;return node};
   const localized=(tag,key,value,cls)=>{const node=create(tag,value,cls);node.dataset.appI18n=key;return node};
-  const sync=()=>window.faAppRenderLanguage?.();
+  const sync=()=>window.fcAppRenderLanguage?.();
   const root=create('div');root.id='fc-dev-stats';
   const nav=create('div',undefined,'fc-dev-stats-nav');nav.setAttribute('role','group');nav.setAttribute('aria-label','Stats');nav.dataset.appAria='competitionTabStats';
   const content=create('div',undefined,'fc-dev-stats-content');root.append(nav,content);
@@ -214,14 +214,14 @@
   // S0-08/S0-09: collapse only confirmed inaugural pre-season empty content.
   // An absent or failed season read alone is not evidence of no matches.
   function beforeFirstMatches(){
-   const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
+   const snapshot=window.fcWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
    if(invalid||stats||window.fcDebugEnabled===true||context?.selectedSeason!==1||
       snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||
       !(world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing')||
       read?.id!==context.definition.id||read.season!==1)return false;
    if(read.state==='empty')return data==null;
    return ['partial','available'].includes(read.state)&&data?.season===1&&data.provenance?.kind==='authoritative'&&
-    data.statistics?.overview?.matchesPlayed===0&&window.faWorldClockAdapter?.sameWorld(data.world,world)===true;
+    data.statistics?.overview?.matchesPlayed===0&&window.fcWorldClockAdapter?.sameWorld(data.world,world)===true;
   }
   let previousPresentation=null;
   function render(){
@@ -286,7 +286,7 @@
     const valid=next&&Number.isSafeInteger(next.revision)&&next.revision>=0&&text(next.definition?.id)&&count(next.definition.capacity)&&next.definition.capacity>0&&text(next.definition.rules?.version)&&Number.isSafeInteger(next.selectedSeason)&&next.selectedSeason>0;
     if(!valid){
      if(Number.isSafeInteger(next?.revision))revision=next.revision;
-     const hadDialog=Boolean(dialog);removeDialog(false);stats=null;invalid=true;panel.dataset.faContentState='unknown';render();
+     const hadDialog=Boolean(dialog);removeDialog(false);stats=null;invalid=true;panel.dataset.fcContentState='unknown';render();
      if(hadDialog)navButtons[views.findIndex(item=>item[0]===view)].focus();return false;
     }
     if(context&&next.definition.id!==context.definition.id)return false;
@@ -294,9 +294,9 @@
     revision=next.revision;context=next;const hadDialog=Boolean(dialog);removeDialog(false);
     invalid=false;try{stats=normalize(next)}catch{stats=null;invalid=true}
     const noMatches=!invalid&&next.seasonData?.statistics?.overview?.matchesPlayed===0&&String(next.seasonData.season)===String(next.selectedSeason);
-    panel.dataset.faContentState=noMatches?'empty':stats?'available':'unknown';
-    panel.dataset.faContentSeason=String(next.selectedSeason);
-    panel.dataset.faContentRevision=String(next.revision??'');
+    panel.dataset.fcContentState=noMatches?'empty':stats?'available':'unknown';
+    panel.dataset.fcContentSeason=String(next.selectedSeason);
+    panel.dataset.fcContentRevision=String(next.revision??'');
     render();if(hadDialog)navButtons[views.findIndex(item=>item[0]===view)].focus();return true;
    },
    destroy(){if(destroyed)return;destroyed=true;languageObserver?.disconnect();panel.removeEventListener('fc:stats-shell-selection',onShellSelection);removeDialog(false);root.remove();mounted.delete(panel)}

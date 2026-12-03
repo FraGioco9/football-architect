@@ -90,12 +90,13 @@ function setup(d=divisions[0],registry=routeRegistry,{source=null,fetchImpl=null
  let state={season:'1',view:initialView,matchday:1};const listeners=[];
  const route={get:()=>state,subscribe(fn){listeners.push(fn);return ()=>{const i=listeners.indexOf(fn);if(i>=0)listeners.splice(i,1)}},defaultMatchday(){},set(patch,options){if(patch.matchday!==undefined&&!configured.some(c=>c.value===patch.matchday))return;state={...state,...patch};listeners.forEach(fn=>fn(state))}};
  const events={},emitted=[],sourceListeners=[],observers=[];let liveSource=source;
- const window={faRoutesRegistry:registry,faCompetitionRules:rules,faCompetitionRulesView:rulesView,faCompetitionContext:{definition,seasonData:null},faCompetitionModel:competitionModel,fcCompetitionDivision:definition.category==='domestic'?d:null,faCompetitionRoute:route,faAppRenderLanguage(){},dispatchEvent(event){emitted.push(event.type)},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn)delete events[k]}};
- if(source){window.faWorldState={get:()=>liveSource,subscribe(fn){sourceListeners.push(fn);return ()=>{const i=sourceListeners.indexOf(fn);if(i>=0)sourceListeners.splice(i,1);}},emit(){for(const fn of [...sourceListeners])fn(liveSource)}};window.faCompetitionContext.selectedSeason=1;}
+ const window={faRoutesRegistry:registry,fcCompetitionRules:rules,fcCompetitionRulesView:rulesView,fcCompetitionContext:{definition,seasonData:null},fcCompetitionModel:competitionModel,fcCompetitionDivision:definition.category==='domestic'?d:null,faCompetitionRoute:route,fcAppRenderLanguage(){},dispatchEvent(event){emitted.push(event.type)},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn)delete events[k]}};
+ if(source){window.fcWorldState={get:()=>liveSource,subscribe(fn){sourceListeners.push(fn);return ()=>{const i=sourceListeners.indexOf(fn);if(i>=0)sourceListeners.splice(i,1);}},emit(){for(const fn of [...sourceListeners])fn(liveSource)}};window.fcCompetitionContext.selectedSeason=1;}
  const document={querySelector:selector=>selector===".app-fixtures-select"?node():null,addEventListener(){},documentElement:{lang:'en',dataset:{fcDevSeasons:'2,3,4'}},getElementById:id=>id==='app-postseason-bracket'?bracket:fields.get(id),createElement:tag=>node(tag)};
  runInNewContext(read('assets/competition-tabs.js'),{window,document});
  runInNewContext(read('assets/competition-fixtures.js'),{window,document,Intl,Date,AbortController,fetch:fetchImpl,Event:class{constructor(type){this.type=type}},MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
- return {view:window.faFixtures,fields,route,choices,window,events,emitted,document,observers,listeners,sourceListeners,
+ assert.equal(window.faFixtures,undefined,'Retired Fixtures global must not be installed');
+ return {view:window.fcFixtures,fields,route,choices,window,events,emitted,document,observers,listeners,sourceListeners,
   publishSource(next){liveSource=next;for(const callback of [...sourceListeners])callback(next);}};
 }
 const schedule=(d,played=15)=>createPreviewStandings(d,30).fixtures.map(f=>({...f,kickoff:null,
@@ -104,15 +105,15 @@ const contents=n=>n.textContent+n.children.map(contents).join('');
 
 test('FIXTURES loading distinguishes unresolved state from confirmed empty schedule',()=>{
  const css=read('assets/app.css');
- assert.ok(css.includes('#competition-panel-fixtures[data-fa-content-state="unknown"] .app-fixtures-skeleton{display:grid}'));
- assert.ok(css.includes('#competition-panel-fixtures[data-fa-content-state="unknown"] :is(#app-fixtures-list,#app-fixtures-empty,#app-fixtures-summary){display:none!important}'));
+ assert.ok(css.includes('#competition-panel-fixtures[data-fc-content-state="unknown"] .app-fixtures-skeleton{display:grid}'));
+ assert.ok(css.includes('#competition-panel-fixtures[data-fc-content-state="unknown"] :is(#app-fixtures-list,#app-fixtures-empty,#app-fixtures-summary){display:none!important}'));
  const r=setup(),panel=r.fields.get('competition-panel-fixtures'),empty=r.fields.get('app-fixtures-empty'),toolbar=r.fields.get('app-fixtures-toolbar');
- assert.equal(panel.dataset.faContentState,'empty','a static page with no pending provider is genuinely empty');
+ assert.equal(panel.dataset.fcContentState,'empty','a static page with no pending provider is genuinely empty');
  assert.equal(empty.hidden,false);
  assert.equal(toolbar.hidden,true);
  r.document.documentElement.dataset.faStandingsLoading='true';
  r.route.set({matchday:2});
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(empty.hidden,true,'a pending load never shows a misleading empty banner');
  assert.equal(toolbar.hidden,false,'matchday selector and arrows remain on screen during loading');
  assert.equal(r.fields.get('app-fixtures-round').disabled,true);
@@ -120,18 +121,18 @@ test('FIXTURES loading distinguishes unresolved state from confirmed empty sched
  assert.equal(r.fields.get('app-fixtures-next').disabled,true);
  r.document.documentElement.dataset.faStandingsLoading='false';
  r.route.set({matchday:2});
- assert.equal(panel.dataset.faContentState,'empty','a completed static load with no schedule shows an honest empty state');
+ assert.equal(panel.dataset.fcContentState,'empty','a completed static load with no schedule shows an honest empty state');
  assert.equal(empty.hidden,false);
  assert.equal(toolbar.hidden,true);
  r.view.prepare(schedule(divisions[0]))();
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(empty.hidden,true);
  assert.equal(toolbar.hidden,false);
  assert.equal(r.fields.get('app-fixtures-round').disabled,false);
  assert.equal(r.fields.get('app-fixtures-next').disabled,false);
- r.window.faCompetitionContext={...r.window.faCompetitionContext,selectedSeason:1,revision:2,seasonData:{season:1,fixtures:null}};
+ r.window.fcCompetitionContext={...r.window.fcCompetitionContext,selectedSeason:1,revision:2,seasonData:{season:1,fixtures:null}};
  r.view.prepare(null)();
- assert.equal(panel.dataset.faContentState,'empty','explicitly absent fixtures count as confirmed empty');
+ assert.equal(panel.dataset.fcContentState,'empty','explicitly absent fixtures count as confirmed empty');
  assert.equal(empty.hidden,false);
 });
 
@@ -148,7 +149,7 @@ test('FIXTURES refresh: public draw pending after global bootstrap retains contr
  const r=setup(division,routeRegistry,{source,fetchImpl:()=>new Promise(resolve=>{release=resolve})});
  const panel=r.fields.get('competition-panel-fixtures'),toolbar=r.fields.get('app-fixtures-toolbar'),empty=r.fields.get('app-fixtures-empty');
  assert.equal(typeof release,'function','published fixture request must start');
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(toolbar.hidden,false,'matchday selector stays rendered even without the global loading flag');
  assert.equal(r.fields.get('app-fixtures-round').disabled,true);
  assert.equal(r.fields.get('app-fixtures-previous').disabled,true);
@@ -159,14 +160,14 @@ test('FIXTURES refresh: public draw pending after global bootstrap retains contr
  assert.equal(toolbar.hidden,false,'matchday selector and arrows survive a completed bootstrap');
  assert.equal(r.fields.get('app-fixtures-round').disabled,true);
  assert.equal(r.fields.get('app-fixtures-next').disabled,true);
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(empty.hidden,true);
  release({ok:true,status:200,json:async()=>({
   schemaVersion:1,providerId:'authoritative-world',season:1,competitionId:'IT-1',
   status:'published',fixtures:committed,provenance:{kind:'authoritative',sourceKind:'domestic',sourceHash:'a'.repeat(64)}
  })});
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(toolbar.hidden,false);
  assert.equal(empty.hidden,true);
  assert.equal(r.fields.get('app-fixtures-list').children.filter(row=>row.dataset.fixtureMatch).length,8);
@@ -189,12 +190,12 @@ test('FIXTURES refresh: late authoritative world readiness starts draw lookup wi
  }});
  const panel=r.fields.get('competition-panel-fixtures'),toolbar=r.fields.get('app-fixtures-toolbar'),empty=r.fields.get('app-fixtures-empty');
  assert.equal(requests,0,'no draw lookup before authoritative world readiness');
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(toolbar.hidden,false,'world-read pending still keeps selector visible');
  assert.equal(empty.hidden,true);
  source.worldStatus='ready';
  source.world={generation:'550e8400-e29b-41d4-a716-446655440000',revision:7,seasonNumber:1,day:2,phase:'active'};
- r.window.faWorldState.emit();
+ r.window.fcWorldState.emit();
  assert.equal(requests,1,'world readiness alone launches the published-draw lookup');
  assert.equal(toolbar.hidden,false);
  resolveResponse({ok:true,status:200,json:async()=>({
@@ -202,7 +203,7 @@ test('FIXTURES refresh: late authoritative world readiness starts draw lookup wi
   status:'published',fixtures:committed,provenance:{kind:'authoritative',sourceKind:'domestic',sourceHash:'a'.repeat(64)}
  })});
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(empty.hidden,true);
  assert.equal(toolbar.hidden,false);
  assert.equal(r.fields.get('app-fixtures-list').children.filter(row=>row.dataset.fixtureMatch).length,8);
@@ -215,12 +216,12 @@ test('FIXTURES refresh: confirmed 404 after pending draw restores honest empty s
  let release;
  const r=setup(division,routeRegistry,{source,fetchImpl:()=>new Promise(resolve=>{release=resolve})});
  const panel=r.fields.get('competition-panel-fixtures'),toolbar=r.fields.get('app-fixtures-toolbar'),empty=r.fields.get('app-fixtures-empty');
- assert.equal(panel.dataset.faContentState,'unknown');
+ assert.equal(panel.dataset.fcContentState,'unknown');
  assert.equal(empty.hidden,true);
  assert.equal(toolbar.hidden,false);
  release({ok:false,status:404});
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(panel.dataset.faContentState,'empty');
+ assert.equal(panel.dataset.fcContentState,'empty');
  assert.equal(empty.hidden,false);
  assert.equal(toolbar.hidden,true);
 });
@@ -229,14 +230,14 @@ test('FIXTURES refresh: confirmed 404 after pending draw restores honest empty s
 test('A06-12 X04: actual Fixtures clock events scope navigation without changing supplied outcomes',()=>{
  for(const [id,finalAvailable] of [['int-1',true],['int-2',false]]){
   const cup=definitions.find(d=>d.id===id),r=setup(cup);
-  r.window.faWorldCalendarModel=calendarModel;
+  r.window.fcWorldCalendarModel=calendarModel;
   const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
   const fixtures=[1,2].flatMap(round=>Array.from({length:12},(_,i)=>({phaseId:'league',round,
    homeId:rules.clubKey(participants[i]),awayId:rules.clubKey(participants[round===1?i+12:12+Math.floor(i/4)*4+(i+1)%4]),
    homeGoals:i===0?0:null,awayGoals:i===0?0:null,kickoff:null})));
   const data={participants,fixtures,results:[],statistics:null,status:'partial'};
-  r.window.faCompetitionContext={definition:cup,selectedSeason:1,revision:2,seasonData:data};
-  r.events['fa:competition-context-change']();
+  r.window.fcCompetitionContext={definition:cup,selectedSeason:1,revision:2,seasonData:data};
+  r.events['fc:competition-context-change']();
   const supplied=JSON.stringify(data),rendered=contents(r.fields.get('app-fixtures-list'));
   const current=r.fields.get('app-fixtures-current');
   const emit=(season,day)=>r.events['fc:world-clock-snapshot']({detail:season===null?null:{source:{kind:'dev',reference:'A06-12'},current:{season,day}}});
@@ -263,8 +264,8 @@ test('A06-12 X04: actual Fixtures clock events scope navigation without changing
    current.emit('click');assert.equal(r.route.get().matchday,1);
   }
   r.route.set({season:'2'});
-  r.window.faCompetitionContext={...r.window.faCompetitionContext,selectedSeason:2,revision:3};
-  r.events['fa:competition-context-change']();
+  r.window.fcCompetitionContext={...r.window.fcCompetitionContext,selectedSeason:2,revision:3};
+  r.events['fc:competition-context-change']();
   emit(1,16);assert.equal(current.hidden,true,'late previous-season event cannot select current navigation');
   emit(2,16);assert.equal(current.hidden,false,'matching new season recovers');
   assert.equal(r.route.get().season,'2');
@@ -279,14 +280,14 @@ test('CONFIG-FIXTURES: supplied cup matches keep composite IDs and browsing does
  const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
  const fixtures=Array.from({length:12},(_,i)=>({phaseId:'league',round:1,homeId:rules.clubKey(participants[i]),awayId:rules.clubKey(participants[i+12]),homeGoals:null,awayGoals:null,kickoff:null}));
  const context={definition:cup,selectedSeason:1,revision:2,seasonData:{participants,fixtures,results:null,statistics:null,status:'partial'}};
- r.window.faCompetitionContext=context;r.events['fa:competition-context-change']();
+ r.window.fcCompetitionContext=context;r.events['fc:competition-context-change']();
  assert.equal(r.fields.get('app-fixtures-list').children.length,12);
  assert.ok(contents(r.fields.get('app-fixtures-list')).includes('Club 0'));
  r.route.set({matchday:'quarterfinals:2'});
- assert.equal(r.window.faCompetitionContext,context);
+ assert.equal(r.window.fcCompetitionContext,context);
  assert.equal(r.fields.get('app-fixtures-list').children.length,0,'unavailable later fixtures stay empty');
  assert.equal(r.fields.get('app-fixtures-empty').hidden,false,'selected unsupplied choice explains its empty state');
- r.window.faCompetitionContext={...context,selectedSeason:2,seasonData:null};r.events['fa:competition-context-change']();
+ r.window.fcCompetitionContext={...context,selectedSeason:2,seasonData:null};r.events['fc:competition-context-change']();
  assert.equal(r.fields.get('app-fixtures-list').children.length,0);
  assert.equal(r.fields.get('app-fixtures-toolbar').hidden,true);
 });
@@ -302,8 +303,8 @@ test('CONFIG-FIXTURES-INVALID: duplicate tie/leg and unresolved or misseeded kno
   {fixtures:[game],statistics:null,results:[]},
   {fixtures:[{...game,homeId:id(0),awayId:id(8)}],statistics:{standings},results:[result]}];
  for(const variant of cases){
-  r.window.faCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,...variant}};
-  r.events['fa:competition-context-change']();r.route.set({matchday:'quarterfinals:1'});
+  r.window.fcCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,...variant}};
+  r.events['fc:competition-context-change']();r.route.set({matchday:'quarterfinals:1'});
   assert.equal(r.fields.get('app-fixtures-list').children.length,0);
   assert.equal(r.fields.get('app-fixtures-toolbar').hidden,true);
  }
@@ -315,8 +316,8 @@ test('SEASON-FIXTURES: accepted historical seeds replace the definition captured
  const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
  const id=i=>rules.clubKey(participants[i]);
  const game={phaseId:'playoffs',tieId:'p512',leg:1,homeId:id(11),awayId:id(5),homeGoals:1,awayGoals:0,kickoff:null};
- r.window.faCompetitionContext={definition:rules.normalizeCompetition(historical),selectedSeason:1,seasonData:{participants,fixtures:[game],results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
- r.events['fa:competition-context-change']();r.route.set({matchday:'playoffs:1'});
+ r.window.fcCompetitionContext={definition:rules.normalizeCompetition(historical),selectedSeason:1,seasonData:{participants,fixtures:[game],results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
+ r.events['fc:competition-context-change']();r.route.set({matchday:'playoffs:1'});
  assert.equal(r.fields.get('app-fixtures-toolbar').hidden,false);
  assert.equal(r.fields.get('app-fixtures-list').children.filter(n=>n.dataset.fixtureMatch).length,1);
 });
@@ -692,7 +693,7 @@ test('FIXTURES inline bootstrap selects leg-specific skeletons synchronously wit
    runInNewContext(script,{window,document,URLSearchParams,location:{search:'?matchday='+encodeURIComponent(choice.value)},sessionStorage:{getItem:()=>null},fetch(){throw Error('No prepaint API requests')}});
    assert.equal(window.faFixturesInitialChoice,choice.value);
    assert.equal(number.textContent,typeof choice.value==='number'?String(choice.value):choice.labels[lang]);
-   assert.equal(root.removed,'data-fa-competition-prepaint');
+   assert.equal(root.removed,'data-fc-competition-prepaint');
    assert.equal(panel.hidden,false,'The Fixtures panel itself must be visible before async hydration');
    assert.equal(label.hidden,typeof choice.value!=='number');
   }
@@ -708,8 +709,8 @@ test('International Fixtures groups both legs under one phase without changing s
  const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
  const home=rules.clubKey(participants[11]),away=rules.clubKey(participants[4]);
  const fixtures=[{phaseId:'playoffs',tieId:'p512',leg:1,homeId:home,awayId:away,homeGoals:1,awayGoals:0,kickoff:null},{phaseId:'playoffs',tieId:'p512',leg:2,homeId:away,awayId:home,homeGoals:null,awayGoals:null,kickoff:null}];
- r.window.faCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,fixtures,results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
- r.events['fa:competition-context-change']();r.route.set({matchday:'playoffs:2'});
+ r.window.fcCompetitionContext={definition:cup,selectedSeason:1,seasonData:{participants,fixtures,results:[],statistics:{standings:participants.map(club=>({club,played:6}))}}};
+ r.events['fc:competition-context-change']();r.route.set({matchday:'playoffs:2'});
  assert.equal(r.route.get().matchday,'playoffs:1','A legacy second-leg link selects the grouped phase');
  const items=r.fields.get('app-fixtures-list').children;
  assert.equal(items.filter(n=>n.dataset.fixtureMatch).length,2);
@@ -772,7 +773,7 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
   })};
  }});
  r.route.set({season:'2'});
- r.window.faCompetitionContext.selectedSeason=2;
+ r.window.fcCompetitionContext.selectedSeason=2;
  r.window.fcCompetitionManifestPromise=Promise.resolve(manifest);
  r.publishSource(ready);
  await new Promise(resolve=>setImmediate(resolve));
@@ -781,7 +782,7 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
  const panel=r.fields.get('competition-panel-fixtures');
  assert.equal(list.hidden,false,'published league is actually visible, not just mounted in a hidden list');
  assert.equal(r.fields.get('app-fixtures-empty').hidden,true);
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(list.children.filter(n=>n.dataset.fixtureMatch).length,8,
   'all eight matchday fixtures display even before entrants-only hydration');
  const visit=n=>[n,...n.children.flatMap(visit)];
@@ -794,17 +795,17 @@ test('#601 Season 2 domestic draw renders promoted entrants before the separate 
  const entrants=manifest.divisions.filter(d=>d.countryId==='IT')
   .flatMap(d=>d.clubs).filter(c=>games.some(g=>
    g.homeClubId===rules.clubKey(c)||g.awayClubId===rules.clubKey(c)));
- r.window.faCompetitionContext.seasonData={
+ r.window.fcCompetitionContext.seasonData={
   season:2,entrantsOnly:true,participants:entrants,
   fixtures:null,postseason:[],currentMatchday:null,
   provenance:{kind:'authoritative'}
  };
- r.events['fa:competition-context-change']();
+ r.events['fc:competition-context-change']();
  assert.equal(list.children.filter(n=>n.dataset.fixtureMatch).length,8,
   'late entrants-only hydration must not erase the published draw');
  assert.equal(list.hidden,false,'entrants-only fixtures:null must not hide the verified published schedule');
  assert.equal(r.fields.get('app-fixtures-empty').hidden,true,'avoid incorrect empty-state message');
- assert.equal(panel.dataset.faContentState,'available','published matches override entrants-only null');
+ assert.equal(panel.dataset.fcContentState,'available','published matches override entrants-only null');
  assert.equal(requests,1,'confirmed entrants reuse the same draw and revision');
 });
 
@@ -850,7 +851,7 @@ test('published domestic Fixtures appear at day 2, before worldwide calendar pub
  view.fields.get('app-fixtures-list').events.click({button:0,target:ownLink,defaultPrevented:false});
  assert.equal(links[0].clicked,false,'direct club/score anchors are not hijacked');
  const styles=read('assets/app.css');
- assert.match(styles,/html:not\(\[data-fa-fixture-hover-suspended\]\) \.app-fixture-match\.is-match-link:hover[\s\S]*?background:color-mix/);
+ assert.match(styles,/html:not\(\[data-fc-fixture-hover-suspended\]\) \.app-fixture-match\.is-match-link:hover[\s\S]*?background:color-mix/);
  assert.doesNotMatch(styles,/\.app-fixture-score-link:is\(:hover,:focus-visible\)/);
  assert.match(styles,/\.app-fixture-native-link\{position:absolute;inset:0;z-index:1;display:block\}/);
  assert.match(styles,/\.app-fixture-match\.is-match-link \.app-fixture-name,[\s\S]*?\.app-fixture-score-link\{position:relative;z-index:2\}/);
@@ -884,7 +885,7 @@ for(const cupId of ['int-1','int-2'])test('#605 official published '+cupId+' dra
  view.window.fcCompetitionManifestPromise=Promise.resolve(manifest);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(requests,1);
- assert.equal(view.window.faCompetitionContext.seasonData,null,'the complete season source is not a prerequisite');
+ assert.equal(view.window.fcCompetitionContext.seasonData,null,'the complete season source is not a prerequisite');
  assert.equal(view.fields.get('app-fixtures-list').children.filter(n=>n.dataset.fixtureMatch).length,12);
  assert.equal(view.fields.get('app-fixtures-empty').hidden,true);
  const visit=n=>[n,...n.children.flatMap(visit)];
@@ -892,7 +893,7 @@ for(const cupId of ['int-1','int-2'])test('#605 official published '+cupId+' dra
   .filter(n=>n.className==='app-fixture-score-link');
  assert.equal(links.length,12,'every published cup match has its official link');
  assert.ok(links.every(link=>link.href.startsWith('/matches/')&&Number.isSafeInteger(Number(link.href.slice(9)))));
- view.events['fa:competition-context-change']();
+ view.events['fc:competition-context-change']();
  assert.equal(view.fields.get('app-fixtures-list').children.filter(n=>n.dataset.fixtureMatch).length,12,
   'an empty full-season read must not erase an independently published cup draw');
  view.route.set({matchday:6});
@@ -928,11 +929,11 @@ test('#605 scored competition fixtures keep official goals when linked to publis
   ...game,sourceFixtureId:'season:1:IT-1:N'+String(game.round).padStart(2,'0')+':IT-'+game.homeId+':IT-'+game.awayId,
   marker:'N'+String(game.round).padStart(2,'0'),day:game.round+12
  }));
- testView.window.faCompetitionContext.seasonData={
+ testView.window.fcCompetitionContext.seasonData={
   provenance:{kind:'authoritative'},season:1,participants:division.clubs,
   fixtures:officialFixtures,postseason:[],currentMatchday:1
  };
- testView.events['fa:competition-context-change']();
+ testView.events['fc:competition-context-change']();
  const visit=n=>[n,...n.children.flatMap(visit)];
  const matches=testView.fields.get('app-fixtures-list').children;
  assert.equal(matches.length,8);
@@ -983,23 +984,24 @@ test('#605 scrolling suppresses stale fixture hover until the mouse genuinely mo
  const view=setup(divisions[0],routeRegistry);
  const state=view.document.documentElement.dataset;
  view.events.pointermove({pointerType:'mouse',clientX:200,clientY:120});
- assert.equal(state.faFixtureHoverSuspended,undefined);
+ assert.equal(state.fcFixtureHoverSuspended,undefined);
  view.events.scroll();
- assert.equal(state.faFixtureHoverSuspended,'true','scroll immediately clears visual hover');
+ assert.equal(state.fcFixtureHoverSuspended,'true','scroll immediately clears visual hover');
+ assert.equal(state.faFixtureHoverSuspended,undefined,'retired hover dataset key must not be written');
  view.events.pointermove({pointerType:'mouse',clientX:200,clientY:120});
- assert.equal(state.faFixtureHoverSuspended,'true','scroll-generated stationary pointermove does not restore hover');
+ assert.equal(state.fcFixtureHoverSuspended,'true','scroll-generated stationary pointermove does not restore hover');
  view.events.pointermove({pointerType:'touch',clientX:210,clientY:120});
- assert.equal(state.faFixtureHoverSuspended,'true','touch does not fake a mouse re-entry');
+ assert.equal(state.fcFixtureHoverSuspended,'true','touch does not fake a mouse re-entry');
  view.events.pointermove({pointerType:'mouse',clientX:203,clientY:120});
- assert.equal(state.faFixtureHoverSuspended,undefined,'moving the mouse restores hover');
+ assert.equal(state.fcFixtureHoverSuspended,undefined,'moving the mouse restores hover');
  view.events.scroll();
- assert.equal(state.faFixtureHoverSuspended,'true');
+ assert.equal(state.fcFixtureHoverSuspended,'true');
  view.events.pointermove({pointerType:'mouse',clientX:205,clientY:122});
- assert.equal(state.faFixtureHoverSuspended,undefined,'a new deliberate move restores hover');
+ assert.equal(state.fcFixtureHoverSuspended,undefined,'a new deliberate move restores hover');
  const css=read('assets/app.css');
  assert.match(css,/\.app-fixture-match\.is-match-link\{cursor:pointer;transition:background-color \.15s ease,border-color \.15s ease\}/,
   'scroll hover dismissal retains the standard fade-out');
- assert.doesNotMatch(css,/html\[data-fa-fixture-hover-suspended\] \.app-fixture-match\.is-match-link\{transition:none\}/);
+ assert.doesNotMatch(css,/html\[data-fc-fixture-hover-suspended\] \.app-fixture-match\.is-match-link\{transition:none\}/);
  assert.match(css,/\.app-fixture-match\.is-match-link:has\(\.app-fixture-score-link:focus-visible\)/,
   'keyboard focus remains visible even when mouse hover is suspended');
 });
@@ -1050,7 +1052,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
  assert.equal(requests,1,'Postseason reuses the published competition lookup');
  assert.equal(cards.length,3,'two two-leg semifinal cards and the single final');
  const hrefs=cards.flatMap(({card})=>card.querySelectorAll('.fa-bracket-match-link')
-  .filter(x=>x.dataset.faMatchRow==='1').map(x=>x.href));
+  .filter(x=>x.dataset.fcMatchRow==='1').map(x=>x.href));
  assert.deepEqual(hrefs,slots.map(x=>'/matches/'+x.matchId),
   'separate first/second-leg score-column targets and the full final exist without squads');
  // Switching to the normal Fixtures page preserves the reserved match IDs;
@@ -1063,19 +1065,20 @@ test('#605 published Postseason bracket gives each leg its own official match li
  assert.ok(pendingLinks.every(a=>/^\/matches\/[1-9][0-9]*$/.test(a.href)));
  r.route.set({view:'postseason'});
  assert.ok(cards.every(({card})=>card.classList.contains('is-match-link')));
- assert.ok(cards.filter(x=>x.tie.legs===1).every(x=>x.card.dataset.faMatchLegs==='1'));
- assert.ok(cards.filter(x=>x.tie.legs===2).every(x=>x.card.dataset.faMatchLegs==='2'));
+ assert.ok(cards.every(({card})=>card.dataset.faMatchLegs===undefined&&card.querySelectorAll('.fa-bracket-match-link').every(link=>link.dataset.faMatchLeg===undefined&&link.dataset.faMatchRow===undefined)),'retired knockout dataset markers are never written');
+ assert.ok(cards.filter(x=>x.tie.legs===1).every(x=>x.card.dataset.fcMatchLegs==='1'));
+ assert.ok(cards.filter(x=>x.tie.legs===2).every(x=>x.card.dataset.fcMatchLegs==='2'));
  assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
-   .filter(link=>link.dataset.faMatchRow==='1')
+   .filter(link=>link.dataset.fcMatchRow==='1')
    .every(link=>/^Open match: /.test(link.attrs['aria-label']))));
  assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
   .every(link=>link.attrs.title===undefined)),
   'leg labels remain accessible without hover title tooltips');
  r.document.documentElement.lang='it';
- r.events['fa:competition-route-change']();
+ r.events['fc:competition-route-change']();
  await Promise.resolve();
  assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
-   .filter(link=>link.dataset.faMatchRow==='1')
+   .filter(link=>link.dataset.fcMatchRow==='1')
    .every(link=>/^Apri partita: /.test(link.attrs['aria-label']))),
   'postseason links update accessible names for the selected locale');
  assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
@@ -1088,14 +1091,14 @@ test('#605 published Postseason bracket gives each leg its own official match li
  assert.ok(semis.every(x=>x.card.querySelectorAll('.fa-bracket-match-link').length===4),
   'both legs have two score-box targets each, even with TBD clubs');
  assert.ok(semis.every(x=>x.card.querySelectorAll('.fa-bracket-match-link')
-   .filter(a=>a.dataset.faMatchRow==='1').map(a=>a.dataset.faMatchLeg).join(',')==='1,2'),'leg identities remain distinct');
+   .filter(a=>a.dataset.fcMatchRow==='1').map(a=>a.dataset.fcMatchLeg).join(',')==='1,2'),'leg identities remain distinct');
  assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
-  .filter(link=>link.dataset.faMatchRow==='2')
+  .filter(link=>link.dataset.fcMatchRow==='2')
   .every(link=>link.attrs.tabindex==='-1'&&link.attrs['aria-hidden']==='true'&&
     link.attrs['aria-label']===undefined)),
   'second row anchors are pointer-only without duplicate keyboard focus');
  assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
-  .filter(link=>link.dataset.faMatchRow==='1')
+  .filter(link=>link.dataset.fcMatchRow==='1')
   .every(link=>link.attrs.tabindex===undefined&&link.attrs['aria-hidden']===undefined)),
   'each leg preserves exactly one accessible keyboard anchor');
  // The current published lookup remains stored while UI hydration is busy;
@@ -1116,7 +1119,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
  r.route.set({view:'postseason'});
  r.events['fc:published-match-links-change']();
  assert.deepEqual(cards.flatMap(({card})=>card.querySelectorAll('.fa-bracket-match-link')
-  .filter(x=>x.dataset.faMatchRow==='1').map(x=>x.href)),hrefs,
+  .filter(x=>x.dataset.fcMatchRow==='1').map(x=>x.href)),hrefs,
   'published knockout leg/final links reappear after hydration');
  r.route.set({view:'fixtures',matchday:'playoffs'});
  assert.ok(r.fields.get('app-fixtures-list').children.flatMap(visit)
@@ -1136,27 +1139,27 @@ test('#605 published Postseason bracket gives each leg its own official match li
   'large cards retain their original 120px height');
  assert.match(css,/\.fa-bracket-score\{box-sizing:border-box;display:grid;place-items:center;inline-size:var\(--fc-bracket-score-width\);block-size:28px;border:1px solid/,
   'fixed result boxes exist before score hydration');
- assert.match(css,/\.fa-bracket-match-link\[data-fa-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) \+ var\(--fc-bracket-score-width\) \+ 3px\);width:var\(--fc-bracket-score-width\)\}/,
+ assert.match(css,/\.fa-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) \+ var\(--fc-bracket-score-width\) \+ 3px\);width:var\(--fc-bracket-score-width\)\}/,
   'first-leg hit area aligns with the first score column');
- assert.match(css,/\.fa-bracket-card\[data-fa-match-legs="1"\] \.fa-bracket-match-link\[data-fa-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) - 1px\);width:var\(--fc-bracket-score-width\)\}/,
+ assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="1"\] \.fa-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) - 1px\);width:var\(--fc-bracket-score-width\)\}/,
   'single-leg hit area aligns with the rightmost score column');
  assert.match(css,/\.fa-bracket-match-link\{position:absolute;z-index:2;display:block;block-size:28px;cursor:pointer;pointer-events:auto\}/,
   'real anchors own score-box hit areas, not Safari-fragile pseudo elements');
- assert.match(css,/\.fa-bracket-match-link\[data-fa-match-row="1"\]\{inset-block-start:calc\(25% - 14px\)\}/);
- assert.match(css,/\.fa-bracket-match-link\[data-fa-match-row="2"\]\{inset-block-start:calc\(75% - 14px\)\}/);
+ assert.match(css,/\.fa-bracket-match-link\[data-fc-match-row="1"\]\{inset-block-start:calc\(25% - 14px\)\}/);
+ assert.match(css,/\.fa-bracket-match-link\[data-fc-match-row="2"\]\{inset-block-start:calc\(75% - 14px\)\}/);
  assert.doesNotMatch(css,/\.fa-bracket-match-link::(?:before|after)/,
   'no pseudo-element-only click targets remain');
- assert.doesNotMatch(css,/\.fa-bracket-card\[data-fa-match-legs="1"\] \.fa-bracket-match-link\[data-fa-match-leg="1"\]\{inset-inline:0;width:auto\}/,
+ assert.doesNotMatch(css,/\.fa-bracket-card\[data-fc-match-legs="1"\] \.fa-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline:0;width:auto\}/,
   'single-leg links cannot cover the whole card');
- assert.doesNotMatch(css,/\.fa-bracket-card\[data-fa-match-legs="1"\]\{cursor:pointer\}/,
+ assert.doesNotMatch(css,/\.fa-bracket-card\[data-fc-match-legs="1"\]\{cursor:pointer\}/,
   'single-leg cards are not whole-card click targets');
- assert.match(css,/\.fa-bracket-card\[data-fa-match-legs="1"\]:has\(\.fa-bracket-match-link\[data-fa-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
+ assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="1"\]:has\(\.fa-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
   'single-leg hover highlights only the result boxes');
- assert.match(css,/\.fa-bracket-card\[data-fa-match-legs="2"\]:has\(\.fa-bracket-match-link\[data-fa-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
+ assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="2"\]:has\(\.fa-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
   'first-leg hover highlights the first score column');
- assert.match(css,/\.fa-bracket-card\[data-fa-match-legs="2"\]:has\(\.fa-bracket-match-link\[data-fa-match-leg="2"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(3\)/,
+ assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="2"\]:has\(\.fa-bracket-match-link\[data-fc-match-leg="2"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(3\)/,
   'return-leg hover highlights the second score column');
- assert.doesNotMatch(css,/\.fa-bracket-match-link\[data-fa-match-leg="[12]"\]\{[^}]*width:50%/,
+ assert.doesNotMatch(css,/\.fa-bracket-match-link\[data-fc-match-leg="[12]"\]\{[^}]*width:50%/,
   'half-card hit areas cannot open the wrong score');
  assert.doesNotMatch(css,/\.calendar-match-link/);
  const calendarCode=read('assets/authoritative-calendar.mjs');
@@ -1292,11 +1295,11 @@ test('PERF-API-657 published match links restore Season 1 after Season 2 without
  const links=()=>view.fields.get('app-fixtures-list').children
   .flatMap(visit).filter(x=>x.className==='app-fixture-score-link').map(x=>x.href);
  const choose=async (season,seasonData=null)=>{
-  view.window.faCompetitionContext={
-   ...view.window.faCompetitionContext,selectedSeason:season,revision:season+1,seasonData
+  view.window.fcCompetitionContext={
+   ...view.window.fcCompetitionContext,selectedSeason:season,revision:season+1,seasonData
   };
   view.route.set({season:String(season)});
-  view.events['fa:competition-context-change']();
+  view.events['fc:competition-context-change']();
   await new Promise(resolve=>setImmediate(resolve));
  };
  await new Promise(resolve=>setImmediate(resolve));
@@ -1332,10 +1335,10 @@ test('PERF-API-657 confirmed unpublished draw is memoized only inside the same v
  }});
  await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,1);
  const choose=async season=>{
-  view.window.faCompetitionContext={...view.window.faCompetitionContext,
+  view.window.fcCompetitionContext={...view.window.fcCompetitionContext,
    selectedSeason:season,revision:season+1,seasonData:null};
   view.route.set({season:String(season)});
-  view.events['fa:competition-context-change']();
+  view.events['fc:competition-context-change']();
   await new Promise(resolve=>setImmediate(resolve));
  };
  await choose(2);assert.equal(calls,2);
@@ -1368,15 +1371,15 @@ test('NAV-PERSIST-01 Fixtures disposal aborts pending official reads and fences 
  const dispose=s.window.fcMountCompetitionFixtures(s.document),oldApi=s.view,oldLinks=s.window.fcCompetitionMatchLinks;
  assert.equal(typeof dispose,'function');assert.equal(s.window.fcMountCompetitionFixtures(s.document),dispose);
  assert.equal(requests.length,1);assert.equal(s.listeners.length,1);assert.equal(s.sourceListeners.length,1);
- const staleRoute=s.listeners[0],staleWorld=s.sourceListeners[0],staleContext=s.events['fa:competition-context-change'];
+ const staleRoute=s.listeners[0],staleWorld=s.sourceListeners[0],staleContext=s.events['fc:competition-context-change'];
  const staleCommit=oldApi.prepare(null),oldSnapshot=oldApi.snapshot();
  dispose();dispose();assert.equal(requests[0].signal.aborted,true);
- assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.faFixtures,undefined);assert.equal(s.window.fcCompetitionMatchLinks,undefined);
- assert.equal(s.events['fa:competition-context-change'],undefined);assert.ok(s.observers.every(o=>o.disconnected));
- const fresh=s.window.fcMountCompetitionFixtures(s.document),freshApi=s.window.faFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
+ assert.equal(s.listeners.length,0);assert.equal(s.sourceListeners.length,0);assert.equal(s.window.fcFixtures,undefined);assert.equal(s.window.fcCompetitionMatchLinks,undefined);
+ assert.equal(s.events['fc:competition-context-change'],undefined);assert.ok(s.observers.every(o=>o.disconnected));
+ const fresh=s.window.fcMountCompetitionFixtures(s.document),freshApi=s.window.fcFixtures;assert.notEqual(fresh,dispose);assert.notEqual(freshApi,oldApi);assert.equal(requests.length,2);
  const before=s.emitted.length;staleRoute(s.route.get());staleWorld(source);staleContext();staleCommit();oldSnapshot();oldApi.prepare(null)();
  assert.equal(oldLinks.forFixture({},1),null);assert.equal(requests.length,2);assert.equal(s.emitted.length,before);
  requests[0].resolve({status:404,ok:false});await new Promise(resolve=>setImmediate(resolve));
- assert.equal(s.window.faFixtures,freshApi);assert.equal(s.emitted.length,before);assert.equal(requests[1].signal.aborted,false);
+ assert.equal(s.window.fcFixtures,freshApi);assert.equal(s.emitted.length,before);assert.equal(requests[1].signal.aborted,false);
  fresh();assert.equal(requests[1].signal.aborted,true);assert.equal(s.sourceListeners.length,0);assert.equal(s.listeners.length,0);
 });
