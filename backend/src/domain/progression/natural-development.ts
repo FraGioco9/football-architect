@@ -64,7 +64,7 @@ type DerivedUpdates=Readonly<{
 }>;
 /** Only actual public inputs affect valuation/reference. This is a private
  * preview of affected derived values; no wage write, ledger or forecast guess. */
-function affectedWorldUpdates(player:NaturalPlayer,attributes:Attributes,destination?:Readonly<{division:Division;expectedAnnualRewardsBaseCc:number}>):DerivedUpdates{
+export function affectedWorldUpdates(player:NaturalPlayer,attributes:Attributes,destination?:Readonly<{division:Division;expectedAnnualRewardsBaseCc:number}>):DerivedUpdates{
  const facts={age:player.age,career_status:player.careerStatus,primary_position:player.primaryPosition,secondary_positions:player.secondaryPositions,attributes};
  const marketValueBaseCc=calculatePlayerMarketValueBaseCc(facts);
  check(marketValueBaseCc!==null&&Number.isSafeInteger(marketValueBaseCc),'canonical market value unavailable');
@@ -85,11 +85,8 @@ export async function prepareNaturalDevelopment(player:NaturalPlayer,stored:Stor
  const bound=requirePrivateProgressionContext(context);
  check(player.careerStatus==='active'&&integer(player.playerId,1,Number.MAX_SAFE_INTEGER)&&player.playerId===stored.state.identity.playerId&&stored.drawKeyVersion===bound.keyVersion&&stored.state.rulesetVersion===bound.rules.version,'ineligible or mismatched natural player');
  const allocation=allocateNaturalExperience(naturalFactors(player.age,player.developmentAptitude,stored.timingQuantilePpb,r).grossUnits,player.attributes,player.primaryPosition,player.secondaryPositions,r.allocation);
- const next=await applyAttributeXP(player.attributes,stored.state,allocation.allocated,bound.rules,bound.draw);
- const changes:ProposedHistoryChange[]=next.changes.map(c=>{
-  check(allocation.allocated[c.attribute]>0,'history without effective allocation');
-  return {...c,sources:['Natural Development']};
- });
+ const next=await applyDailyProgressionAllocations(player,stored,context,[{source:'Natural Development',allocated:allocation.allocated}]);
+ const changes:ProposedHistoryChange[]=next.changes.map(c=>({...c,sources:['Natural Development']}));
  const naturalRulesHash=await naturalNumericalRulesHash(r);
  // No committed timestamp or receipt fabricated. Only a proposed mutation.
  return {eventId,playerId:player.playerId,boundary:{...boundary},naturalRulesHash,allocation,attributes:next.attributes,state:next.state as PrivateProgression,changes,worldUpdates:changes.length?affectedWorldUpdates(player,next.attributes,destination):null};
@@ -99,4 +96,29 @@ export async function prepareNaturalDevelopment(player:NaturalPlayer,stored:Stor
 export async function naturalNumericalRulesHash(rules:NaturalNumericalRules){
  const r=createNaturalNumericalRules(rules);
  return progressionDigest(['fa-natural-rules-v1',r.version,r.mode,r.baseDailyUnits,r.aptitudeScale,r.youthDecay,r.collapseRate,r.allocation.secondaryShareBps,[r.allocation.weights.essential,r.allocation.weights.support,r.allocation.weights.additional,r.allocation.weights.other,r.allocation.weights.outfieldKeeper]]);
+}
+
+export type DailySource='Natural Development'|'Group Training'|'Individual Training';
+/** ONE application of F1 thresholds to the sum of all independently allocated
+ * components. Source labels are effective positive NEW allocations, not old XP.
+ * No event admission or persistence authority here. */
+export async function applyDailyProgressionAllocations(player:NaturalPlayer,stored:StoredProgression,context:ProgressionContext,components:readonly Readonly<{source:DailySource;allocated:Readonly<Record<string,number>>}>[]){
+ const bound=requirePrivateProgressionContext(context);
+ check(player.careerStatus==='active'&&integer(player.playerId,1,Number.MAX_SAFE_INTEGER)&&player.playerId===stored.state.identity.playerId&&stored.drawKeyVersion===bound.keyVersion&&stored.state.rulesetVersion===bound.rules.version,'ineligible or mismatched daily player');
+ const order:readonly DailySource[]=['Natural Development','Group Training','Individual Training'];
+ const seen=new Set<DailySource>();
+ for(const c of components){
+  check(order.includes(c.source)&&!seen.has(c.source),'invalid or duplicate daily source');seen.add(c.source);
+  check(Object.entries(c.allocated).every(([a,n])=>PROGRESSION_ATTRIBUTES.includes(a)&&integer(n,0,Number.MAX_SAFE_INTEGER)&&(!n||player.attributes[a]<99)),'invalid daily source allocation');
+ }
+ check(seen.has('Natural Development')&&seen.has('Group Training')===seen.has('Individual Training'),'incomplete daily allocation');
+ const totals=Object.fromEntries(PROGRESSION_ATTRIBUTES.map(a=>[a,components.reduce((s,c)=>{
+  const n=s+(c.allocated[a]??0);check(Number.isSafeInteger(n),'unsafe combined XP budget');return n;
+ },0)]));
+ const next=await applyAttributeXP(player.attributes,stored.state,totals,bound.rules,bound.draw);
+ const changes=next.changes.map(c=>{
+  const sources=order.filter(source=>components.some(x=>x.source===source&&(x.allocated[c.attribute]??0)>0));
+  check(sources.length>0,'history without effective allocation');return {...c,sources};
+ });
+ return {...next,changes};
 }

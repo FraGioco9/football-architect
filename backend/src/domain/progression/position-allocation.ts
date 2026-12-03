@@ -97,3 +97,10 @@ export function allocateNaturalExperience(grossUnits:number,attributes:Attribute
 export function allocatePositionExperience(grossUnits:number,attributes:Attributes,position:string,w:PositionWeights):SaturationAllocation{
  return recover(grossUnits,Object.fromEntries(Object.entries(roleAllocationWeights(position,w)).map(([a,n])=>[a,BigInt(n)])),attributes);
 }
+
+/** Specific drills use only their approved positive attribute support. */
+export function allocateSpecificExperience(grossUnits:number,attributes:Attributes,weights:Allocation):SaturationAllocation{
+ const entries=Object.entries(weights);
+ check(entries.length>0&&entries.every(([a,n])=>PROGRESSION_ATTRIBUTES.includes(a)&&safe(n,1,1_000_000)),'invalid specific drill support');
+ return recover(grossUnits,Object.fromEntries(entries.map(([a,n])=>[a,BigInt(n)])),attributes);
+}
