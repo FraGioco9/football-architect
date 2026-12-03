@@ -1375,10 +1375,16 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    console.log('ME-893 TURN SUMMARY '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages}));
    for(const row of turnSamples)console.log('ME-893 TURN SAMPLE '+JSON.stringify({shotSide,...row}));
    results.push({turnRequests,contactDiagnostic,turnStages});
+   const straightIntervals=series(straightStarts).intervals;
+   const turnIntervals=series(contactRows.filter(x=>x.starts.length).map(x=>x.tick)).intervals;
+   const minStraightInterval=Math.min(...straightIntervals);
+   results[results.length-1].cadence={minStraightInterval,minTurnInterval:Math.min(...turnIntervals)};
+
 
   }finally{lab.dispose();}
  }
- for(const {turnRequests,contactDiagnostic,turnStages} of results){
+ for(const {turnRequests,contactDiagnostic,turnStages,cadence} of results){
+   assert.ok(cadence.minTurnInterval>=cadence.minStraightInterval,'no repeated Turn contact sooner than the matched straight Carry minimum');
    assert.ok(turnRequests>0,'direction requests reached native movement');
    assert.equal(contactDiagnostic.samples,300);
    assert.deepEqual(turnStages.map(s=>s.ticks),[180,120]);

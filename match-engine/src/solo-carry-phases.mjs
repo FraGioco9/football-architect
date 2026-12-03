@@ -18,12 +18,16 @@ export function validateCarryMovementIntent(intent){
  return Object.freeze({phase:intent.phase,heading:Object.freeze({x:intent.heading.x,y:intent.heading.y}),stop:intent.stop});
 }
 // A direction command changes the next physical push, not the current
-// rolling velocity. Keep the ordinary contact approach on the live ball line.
+// rolling velocity. Follow the live rolling line only while it is a
+// viable approach for the requested push. If the sphere is actually
+// rolling against that request, the ordinary Carry cycle must acquire
+// the requested rear quarter instead of repeatedly striking its old line.
+// Reuse the existing .12 m/s near-rest tolerance; no contact timer.
 export function directionalCarryContactBearing(heading,velocity){
  const speed=Math.hypot(velocity.x,velocity.y);
  const forward=velocity.x*heading.x+velocity.y*heading.y;
  const lateral=velocity.y*heading.x-velocity.x*heading.y;
- return speed>.12&&(forward<=0||Math.abs(lateral)>.25)?
+ return speed>.12&&forward>=-.12&&(forward<=0||Math.abs(lateral)>.25)?
   Object.freeze({x:velocity.x/speed,y:velocity.y/speed}):heading;
 }
 // An exact reversal of the command uses the existing Brake without a

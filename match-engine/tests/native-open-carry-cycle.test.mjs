@@ -629,7 +629,7 @@ test('#893 a directional Carry push follows its request without cancelling live 
     assert.equal(planNativeCarryTouch({...args,carryIntent,defender:{team:team==='home'?'away':'home',x:ballPosition.x,y:.6}}),null);
    }
    const reverse={phase,heading:{x:-dir,y:0},stop:false};
-   assert.equal(planNativeCarryTouch({...args,carryIntent:reverse})?.magnitudeNs,0);
+   assert.ok((planNativeCarryTouch({...args,carryIntent:reverse})?.magnitudeNs??0)===0);
    const stop={phase,heading:{x:dir,y:0},stop:true};
    assert.ok(planNativeCarryTouch({...args,carryIntent:stop}).dx*dir<0);
   }
@@ -680,6 +680,36 @@ test('#893 a curve uses the normal live rolling cycle, not a bespoke Turn recove
    assert.notEqual(motion.cycle.turnRecovery,true);
    assert.notEqual(motion.cycle.turnContactHandoff,true);
   }
+ }
+});
+
+test('#893 a crosswise request against the live roll reacquires before striking the wrong side',()=>{
+ // Real V1 Home tick 350 (mirrored by pi for Away), when the
+ // previous contact bearing followed the ball into a rejected START.
+ for(const dir of [-1,1]){
+  const team=dir===1?'home':'away',phase='control';
+  const player={team,x:dir*8.244451060288116,y:dir*4.083720801608336,
+   vx:dir*.8324684968946272,vy:dir*2.0269073613976474,
+   facingRad:1.1810925309432776+(dir===1?0:Math.PI)};
+  const ball={x:dir*8.429065704345703,y:dir*4.5362162590026855};
+  const velocity={x:dir*.5589783191680908,y:dir*1.3340421915054321};
+  const heading={x:-dir,y:0},carryIntent={phase,heading,stop:false};
+  const previousCycle={phase,stage:'strike',witnessTick:272};
+  const config=nativeReferenceCarryKinematics(phase);
+  const oldUnit={x:velocity.x/Math.hypot(velocity.x,velocity.y),y:velocity.y/Math.hypot(velocity.x,velocity.y)};
+  const oldCycle=planOpenCarryCycle({phase,configuration:config,player,ball,velocity,unit:oldUnit,previous:previousCycle,witnessTick:272});
+  assert.equal(oldCycle.strikeReady,true);
+  assert.deepEqual(directionalCarryContactBearing(heading,velocity),heading);
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,carryIntent,previousCycle,witnessTick:272});
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.rearRecovery,true);
+  assert.equal(motion.cycle.witnessTick,272);
+  assert.notEqual(motion.cycle.turnRecovery,true);
+  assert.equal(planNativeCarryTouch({attacker:player,attackingSide:team,ballPosition:ball,
+   ballVelocity:velocity,phase,carryIntent}),null);
+  const perpendicular={x:0,y:dir};
+  assert.deepEqual(directionalCarryContactBearing(perpendicular,{x:dir,y:0}),{x:dir,y:0});
+  assert.deepEqual(directionalCarryContactBearing({x:dir,y:0},{x:dir,y:0}),{x:dir,y:0});
  }
 });
 
