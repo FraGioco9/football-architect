@@ -1811,6 +1811,40 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     await cmd('Page.removeScriptToEvaluateOnNewDocument',{identifier:clubStandingsBootstrap.identifier});
     console.log('A03-04E BROWSER PASS: migrated router/club/directory/standings links preserve canonical destinations, temporal query and history; legacy calendar links and cup historical links covered by executable VM fixtures');
     assert.equal(errors.length,0,errors.join('; '));
+    // Measure rendered alpha, not SVG canvas dimensions or raw path bounds.
+    // Reuse the staged origin and Chromium instance; no remote reads.
+    await cmd('Page.navigate',{url:origin+'/clubs'});
+    await wait("location.origin==="+JSON.stringify(origin)+"&&location.pathname==='/clubs'&&document.readyState==='complete'");
+    const crestEntries=Object.entries(manifest.clubCrests).sort(([a],[b])=>a.localeCompare(b));
+    assert.ok(crestEntries.length>0,'published crest catalogue is not empty');
+    const crestMeasurements=[];
+    for(let i=0;i<crestEntries.length;i+=6){
+     const rows=await run(`(async(entries)=>{
+      const result=[];
+      const size=1024,canvas=document.createElement('canvas');
+      canvas.width=canvas.height=size;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      for(const [id,path] of entries){
+       const img=new Image();
+       img.src='/'+path;await img.decode();
+       ctx.clearRect(0,0,size,size);
+       const scale=size/Math.max(img.naturalWidth,img.naturalHeight);
+       const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+       ctx.drawImage(img,(size-w)/2,(size-h)/2,w,h);
+       const data=ctx.getImageData(0,0,size,size).data;
+       let left=size,top=size,right=-1,bottom=-1;
+       for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(data[(y*size+x)*4+3]>0){
+        left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+       }
+       result.push({id,path,width:img.naturalWidth,height:img.naturalHeight,left,top,right:right+1,bottom:bottom+1,visibleHeight:bottom-top+1});
+      }
+      return result;
+     })(${JSON.stringify(crestEntries.slice(i,i+6))})`);
+     for(const row of rows){crestMeasurements.push(row);console.log('CLUB_CREST_ALPHA|'+JSON.stringify(row));}
+    }
+    assert.equal(crestMeasurements.length,crestEntries.length,'every published crest measured');
+    const outliers=crestMeasurements.filter(row=>row.visibleHeight/1024<0.88||row.visibleHeight/1024>0.92||row.left<=0||row.top<=0||row.right>=1024||row.bottom>=1024);
+    assert.deepEqual(outliers,[],'Club crest alpha bounds must occupy 88–92% of a 1024px square, with transparent margins on all sides');
   }finally{
     profile.emit();
     socket?.close();proc.kill('SIGTERM');

@@ -67,6 +67,7 @@ const retiredCssNames=new Set([
  "fa-dev-stats-player-empty",
  "fa-dev-stats-player-label",
  "fa-dev-stats-player-portrait",
+ "fa-dev-stats-preseason",
  "fa-dev-stats-rank",
  "fa-dev-stats-section",
  "fa-dev-stats-team-card",
@@ -236,8 +237,19 @@ try{
     let focused=null;
     if(await target.count()&&await target.isVisible()){
      await target.focus();
-     // Sample after the reduced-motion focus transition has painted in both contexts.
+     // Flush the focused style and await real transition completion before sampling.
+     // Reduced motion still allows a .01ms CSS transition; two frames alone
+     // do not guarantee that its finish has been committed under runner load.
+     await target.evaluate(el=>{ void getComputedStyle(el).borderColor; });
      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     if(route.path==="/clubs"){
+      await page.waitForFunction(selector=>{
+       const el=document.querySelector(selector);
+       if(!el||document.activeElement!==el)return false;
+       void getComputedStyle(el).borderColor;
+       return !el.getAnimations().some(animation=>animation instanceof CSSTransition&&animation.playState!=="finished"&&animation.playState!=="idle");
+      },route.selectors[0],{timeout:5000});
+     }
      focused=await collect();
     }
     const screenshot=route.path==="/"&&profile.width===390&&profile.theme==="light"
