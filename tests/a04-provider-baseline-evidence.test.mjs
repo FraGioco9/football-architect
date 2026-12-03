@@ -182,7 +182,7 @@ test('A04-E4-boot: superseded DEV preparation cannot commit fixtures, postseason
   });
   window.faCompetitionContext=api.createContext(input,1,null,1);window.faCompetitionContextApi=api;
   window.faCompetitionRules=rules;
-  window.faPostseason={snapshot:()=>null,prepare(rows,results){return ()=>{commits.push('postseason');visible.postseason=copy(results)}}};
+  window.fcPostseason={snapshot:()=>null,prepare(rows,results){return ()=>{commits.push('postseason');visible.postseason=copy(results)}}};
   const fixtures={snapshot:()=>null,prepare(data){return ()=>{commits.push('fixtures');visible.fixtures=copy(data)}}};
   let viewed=1,current=true;
   const context={window,competitionModel:model,createPreviewStandings,createPreviewPostseason,previewSeasonProgress,previewSeasonMatchdays,previewCurrentMatchday,

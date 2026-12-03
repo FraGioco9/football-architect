@@ -141,7 +141,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       await cmd('Emulation.setDeviceMetricsOverride',{
         width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});
       await cmd('Page.navigate',{url:devOrigin+'/competitions/int-1/standings?season=1'});
-      await wait("!!window.faStandingsMobile&&document.querySelector('#app-standings-compact-list')!==null");
+      await wait("!!window.fcStandingsMobile&&document.querySelector('#app-standings-compact-list')!==null");
       const state=await run("(()=>{const c=document.getElementById('app-standings-compact'),f=document.getElementById('app-standings-full');return {compact:!c.hidden&&getComputedStyle(c).display!=='none',full:!f.hidden&&getComputedStyle(f).display!=='none',empty:!!document.querySelector('#app-standings-compact-list .app-world-mobile-empty [data-app-i18n=competitionStandingsEmpty]'),scroll:document.documentElement.scrollWidth,width:innerWidth}})()");
       assert.equal(state.compact,mobile,'QA-08 '+width+' correct compact visibility');
       assert.equal(state.full,!mobile,'QA-08 '+width+' correct desktop table visibility');
@@ -155,7 +155,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
             club:{countryId,clubId,primaryName:'QA '+countryId+' '+clubId,abbr:'QA'},
             played:0,won:0,drawn:0,lost:0,gf:0,ga:0,gd:0,pts:0,recent:[]
           })));
-          window.faStandingsMobile.prepare(rows)(true);
+          window.fcStandingsMobile.prepare(rows)(true);
           const list=[...document.querySelectorAll('#app-standings-compact-list>li[data-world-club]')];
           // Measure real computed pseudo-element size after revealing the
           // dormant skeleton, otherwise Chromium reports auto for display:none.
@@ -191,7 +191,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
         width,height:844,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:844});
       for(const id of ['it-1','int-1']){
         await cmd('Page.navigate',{url:devOrigin+'/competitions/'+id+'/standings?season=1'});
-        await wait("!!window.faStandingsMobile&&document.querySelector('.app-standings-skeleton [data-skeleton-mobile]')!==null");
+        await wait("!!window.fcStandingsMobile&&document.querySelector('.app-standings-skeleton [data-skeleton-mobile]')!==null");
         const position=await run(`(()=>{
           const cup=${JSON.stringify(id)}==='int-1';
           const clubs=cup?['IT','ENG','ES','DE','FR','PT','NL','BR']
@@ -204,7 +204,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
             club,played:1,won:1,drawn:0,lost:0,gf:1,ga:0,gd:1,pts:3,
             recent:[{result:'W',round:1,homeId,awayId}]
           }));
-          window.faStandingsMobile.prepare(rows)(true);
+          window.fcStandingsMobile.prepare(rows)(true);
           const skeleton=document.querySelector('#competition-panel-standings .app-standings-skeleton');
           skeleton.style.display='block'; // measure dormant first-paint layout without changing production
           const placeholder=skeleton.querySelector('.app-skeleton-mobile [data-skeleton-mobile] .app-world-mobile-form');
@@ -309,7 +309,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       // image barrier may keep the document load event pending.
       await wait((beforeNavigation?"document.readyState!=='loading'":"document.readyState==='complete'")+"&&window.fcDebugEnabled===true&&"+
         "!!window.faCompetitionContext&&!!window.fcCompetitionDivision&&"+
-        "!!window.faStandingsMobile&&document.documentElement.dataset.fcDevStandingsPending===undefined");
+        "!!window.fcStandingsMobile&&document.documentElement.dataset.fcDevStandingsPending===undefined");
       const accepted=await run("(()=>{const c=window.faCompetitionContext;return window.faCompetitionContextApi.replaceSeasonData({"+
         "season:c.selectedSeason,rulesVersion:c.definition.rules.version,participants:window.fcCompetitionDivision.clubs,"+
         "fixtures:null,results:[],statistics:null,status:'partial'},c.revision)})()");

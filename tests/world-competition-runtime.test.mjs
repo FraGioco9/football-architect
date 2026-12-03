@@ -43,8 +43,8 @@ test('SEASON-DEV-BANDS: publishing a historical provider snapshot repairs deskto
  current.rules.phases[0].rankOutcomes[0].to=2;current.rules.phases[0].rankOutcomes[1].from=3;
  const r=await simulate({division:divisionsForTest('IT-1'),data,devSeason:1});
  const desktop=r.fields.get('app-standings-body').children;
- desktop.forEach((row,index)=>{row.children[0].textContent=String(index+1);r.window.faStandingsOutcomes.decorate(row,index+1)});
- r.window.faStandingsMobile.prepare(createPreviewStandings(divisionsForTest('IT-1'),15).rows)();
+ desktop.forEach((row,index)=>{row.children[0].textContent=String(index+1);r.window.fcStandingsOutcomes.decorate(row,index+1)});
+ r.window.fcStandingsMobile.prepare(createPreviewStandings(divisionsForTest('IT-1'),15).rows)();
  const mobile=r.fields.get('app-standings-compact-list').children;
  assert.equal(desktop[1].dataset.standingOutcome,'champion');
  assert.equal(mobile[1].dataset.standingOutcome,'champion');
@@ -60,7 +60,7 @@ test('SEASON-EARLY-PROVIDER: historical bands repair before later shared scripts
  let observed='not reached';
  await simulate({division:divisionsForTest('IT-1'),data,devSeason:1,onLoad(window,asset,fields){
   if(!asset.src.endsWith('/competition-fixtures.js'))return;
-  window.faStandingsMobile.prepare(createPreviewStandings(divisionsForTest('IT-1'),15).rows)();
+  window.fcStandingsMobile.prepare(createPreviewStandings(divisionsForTest('IT-1'),15).rows)();
   const original=manifest.competitions.find(d=>d.id==='IT-1');
   const payload={season:1,rulesVersion:original.rules.version,rulesSnapshot:original.rules,participants:divisionsForTest('IT-1').clubs,fixtures:null,results:[],statistics:null,status:'partial'};
   window.faCompetitionContextApi.replaceSeasonData(payload,window.faCompetitionContext.revision);
@@ -73,7 +73,7 @@ test('CONFIG-BANDS: standings styling follows edited rank bands instead of route
  const data=structuredClone(manifest),d=data.competitions.find(d=>d.id==='IT-1');
  d.rules.phases[0].rankOutcomes[0].to=2;d.rules.phases[0].rankOutcomes[1].from=3;
  const r=await simulate({division:divisionsForTest('IT-1'),data});
- const row=node('tr');r.window.faStandingsOutcomes.decorate(row,2);
+ const row=node('tr');r.window.fcStandingsOutcomes.decorate(row,2);
  assert.equal(row.dataset.standingOutcome,'champion');
 });
 function divisionsForTest(id){return manifest.divisions.find(d=>d.id===id)||manifest.competitions.find(d=>d.id===id)}
@@ -121,7 +121,7 @@ test('SEASON-2 DOMESTIC: promoted/relegated members hydrate standings, mobile an
   // mounted bracket or the active Season 2 participant map.
   const invalid=rows.map(row=>({...row}));
   invalid[index]={...invalid[index],club:{...replacement,countryId:'ENG'}};
-  assert.throws(()=>r.window.faPostseason.prepare(invalid),/Invalid postseason participant/);
+  assert.throws(()=>r.window.fcPostseason.prepare(invalid),/Invalid postseason participant/);
   assert.equal(r.fields.get('app-postseason-bracket').dataset.postseasonQualified,'true');
   api.selectSeason(1);
   assert.equal(r.fields.get('app-postseason-bracket').dataset.postseasonQualified,'false');
@@ -582,7 +582,7 @@ test("STANDINGS-OUTCOMES: all divisions share rank bands across desktop and mobi
   assert.ok(desktop.every(row=>!row.dataset.standingOutcome),division.id+' unknown desktop');
   assert.ok(mobile.every(row=>!row.dataset.standingOutcome),division.id+' unknown mobile');
   const ranked=division.clubs.map((club,index)=>({club,position:index+1,played:0,won:0,drawn:0,lost:0,gf:0,ga:0,gd:0,pts:0,recent:[]}));
-  r.window.faStandingsMobile.prepare(ranked)();
+  r.window.fcStandingsMobile.prepare(ranked)();
   for(let i=0;i<16;i++){
    const row=r.window.__faFixtureHooks.createStandingsRow(division.clubs[i],it1Demo[0],i+1);
    assert.equal(row.dataset.standingOutcome||'',expected[i],division.id+' desktop '+(i+1));
@@ -602,7 +602,7 @@ test("STANDINGS-OUTCOMES: all divisions share rank bands across desktop and mobi
 test("POSTSEASON: final participants appear only after 30 rounds and reset across seasons",async()=>{
  for(const division of manifest.divisions){
   const r=await simulate({division});
-  assert.ok(r.window.faPostseason,division.id+' API');
+  assert.ok(r.window.fcPostseason,division.id+' API');
   const bracket=r.fields.get('app-postseason-bracket');
   assert.equal(bracket.dataset.postseasonQualified,'false');
   const positions=division.tier===1?[13,14]:[3,6,4,5];
@@ -621,12 +621,12 @@ test("POSTSEASON: final participants appear only after 30 rounds and reset acros
   assert.doesNotMatch(panel,/data-postseason-(filter|help|outcome)|postseasonTie/);
   assert.doesNotMatch(panel,/app-knockout-left|app-knockout-right/);
   const before=createPreviewStandings(division,29,1).rows;
-  r.window.faPostseason.prepare(before)();
+  r.window.fcPostseason.prepare(before)();
   assert.ok(r.postseasonSlots.every(slot=>!slot.children.some(c=>c.dataset.clubCrest)));
-  const reset=r.window.faPostseason.snapshot();
+  const reset=r.window.fcPostseason.snapshot();
   for(const season of [1,2]){
    const final=createPreviewStandings(division,30,season).rows;
-   r.window.faPostseason.prepare(final)();
+   r.window.fcPostseason.prepare(final)();
    assert.equal(bracket.dataset.postseasonQualified,'true');
    for(const slot of r.postseasonSlots){
     const club=final[Number(slot.dataset.postseasonPosition)-1].club;
@@ -634,7 +634,7 @@ test("POSTSEASON: final participants appear only after 30 rounds and reset acros
     assert.equal(slot.children[1].textContent,club.primaryName);
    }
    const invalid=final.map(row=>({...row}));invalid[1].club=invalid[0].club;
-   assert.throws(()=>r.window.faPostseason.prepare(invalid),/Invalid postseason/);
+   assert.throws(()=>r.window.fcPostseason.prepare(invalid),/Invalid postseason/);
   }
   reset();assert.equal(bracket.dataset.postseasonQualified,'false');
   assert.ok(r.postseasonSlots.every(slot=>!slot.children.some(c=>c.dataset.clubCrest)));
@@ -644,7 +644,7 @@ test("POSTSEASON: final participants appear only after 30 rounds and reset acros
 
 test('POSTSEASON-RESULTS: all divisions render staged scores, finalists and winner and clear future results on rollback',async()=>{
  for(const division of manifest.divisions){
-  const r=await simulate({division}),api=r.window.faPostseason;
+  const r=await simulate({division}),api=r.window.fcPostseason;
   for(const day of [30,31,32,33,31,30]){
    const rows=createPreviewStandings(division,Math.min(day,30),1).rows;
    const results=createPreviewPostseason(division,day,1);
@@ -698,7 +698,7 @@ test('CONTEXT: all 18 routes publish their own immutable empty context before an
   assert.ok(Object.isFrozen(c)&&Object.isFrozen(c.definition.rules.phases));
   if(definition.category==='international'){
    assert.equal(r.window.fcCompetitionDivision,undefined);
-   assert.equal(r.window.faPostseason,undefined);
+   assert.equal(r.window.fcPostseason,undefined);
    assert.ok(r.fields.get('app-standings-body').children.every(n=>!n.dataset.worldClub));
   }
  }
@@ -899,5 +899,5 @@ test('NAV-PERSIST-01 Competition page ignores obsolete manifest and dependency c
  assert.equal(stale.selectSeason(2),false);assert.equal(stale.replaceSeasonData({},1),false);stale.clearSeasonData();
  releaseDependency();await second.ready;
  assert.equal(events.length,count);assert.equal(JSON.stringify(readStates),after);assert.deepEqual(loads,['world-calendar-model.js']);
- assert.equal(window.faCompetitionContext,undefined);assert.equal(window.faStandingsMobile,undefined);
+ assert.equal(window.faCompetitionContext,undefined);assert.equal(window.fcStandingsMobile,undefined);
 });

@@ -448,7 +448,7 @@ test("UX-01A: mobile compact-only and desktop full table share one validated mod
     assert.ok(!css.includes(absent),"removed from CSS: "+absent);
   }
   assert.ok(!localization.includes("standingsMobileMatches:"));
-  assert.ok(runtime.includes("window.faStandingsMobile = mobile"));
+  assert.ok(runtime.includes("window.fcStandingsMobile = mobile"));
   assert.ok(runtime.includes("const commitMobile = mobile.prepare(provisional)"));
   assert.ok(client.includes("const commitMobile = mobile.prepare(rows)"));
   assert.ok(client.indexOf("const commitMobile = mobile.prepare(rows)") <
