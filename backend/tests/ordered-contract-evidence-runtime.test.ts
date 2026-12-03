@@ -1,3 +1,4 @@
+import {prepareOrderedStructuralWriteCandidate as prepareWrite} from '../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedOperationAdmission as admit,prepareOrderedDailyOrderPin as pin} from '../src/ordered-contract-operation-fence.ts';
 import {canonicalHash} from '../src/catalogue-snapshot.ts';
 import {test,expect} from 'vitest';
@@ -61,6 +62,22 @@ test('PC-F1 ordered evidence uses real schema, fails closed and pins same-revisi
  expect(pinBefore.latestOrder).toBe(0);
  expect(pinBefore.destinationTick).toBe(1);
  await db.batch(pinBefore.guards);
+ // PC-F1 I5.4 structural write planning only. On the actual schema, even
+ // after hypothetical epoch seeding, there is no fact writer. A candidate
+ // batch must fail atomically, not leave behind a receipt or a completion.
+ const structural={generation:gen,playerId:player,operationKey:'i54-structural-release',consentDigest:h,action:{kind:'mutual_release' as const}};
+ const preparedWrite=await prepareWrite(db,structural,now*1000);
+ expect(preparedWrite.kind).toBe('fresh');
+ expect(preparedWrite.result.termClosure).toEqual({id:before.current?.id,tick:0,order:1,kind:'release',storage:'primary'});
+ await expect(db.batch(preparedWrite.statements)).rejects.toThrow();
+ expect((await db.prepare('SELECT COUNT(*) AS n FROM player_contract_clock_operations').first<{n:number}>())?.n).toBe(0);
+ expect((await db.prepare('SELECT COUNT(*) AS n FROM pc_clock_fact_completions').first<{n:number}>())?.n).toBe(0);
+ expect((await read(db,player,current)).current).toEqual(before.current);
+ // A separately restored receipt HOLD also rejects the same candidate.
+ await db.prepare("CREATE TRIGGER player_contract_clock_operations_hold_insert BEFORE INSERT ON player_contract_clock_operations BEGIN SELECT RAISE(ABORT,'contract clock HOLD'); END").run();
+ await expect(db.batch(preparedWrite.statements)).rejects.toThrow('contract clock HOLD');
+ await db.prepare('DROP TRIGGER player_contract_clock_operations_hold_insert').run();
+ await db.batch(before.guards);
  const op="INSERT INTO player_contract_clock_operations VALUES(?,?,?,?,0,2,?,'mutual_release','{}',?)";
  // Synthetic unrelated operation anchors; this reader does not authenticate
  // result_json or the writer's facts. No real release/finance is performed.
