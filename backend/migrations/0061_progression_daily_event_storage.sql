@@ -124,34 +124,46 @@ CREATE VIEW progression_stale_daily_scope AS
  WHERE NOT EXISTS(SELECT 1 FROM seasons s WHERE s.season_number=d.season AND s.generation=d.generation
  AND s.snapshot_json=d.source_snapshot_json AND s.participants_hash=d.source_participants_hash AND s.rules_hash=d.source_rules_hash)
  OR EXISTS(SELECT 1 FROM opening_world_staging);
+-- Separate independently checked mismatch classes. UNION ALL is intentional:
+-- callers use EXISTS, never a count of mismatch reasons. This keeps D1's
+-- expression-depth limit (100) safe when a receipt trigger references them.
 CREATE VIEW progression_stale_daily_members AS
  SELECT m.event_id,m.player_id FROM progression_daily_manifest m
- JOIN progression_daily_events e ON e.event_id=m.event_id
  JOIN generated_players p ON p.id=m.player_id
- WHERE EXISTS(SELECT 1 FROM progression_stale_daily_scope s WHERE s.event_id=e.event_id)
- OR p.payload_json<>m.frozen_payload_json OR p.world_generation<>m.origin_generation OR p.entry_season<>m.entry_season
+ WHERE p.payload_json<>m.frozen_payload_json OR p.world_generation<>m.origin_generation OR p.entry_season<>m.entry_season
  OR json_extract(p.payload_json,'$.career_status') IS NOT 'active'
+ UNION ALL
+ SELECT m.event_id,m.player_id FROM progression_daily_manifest m
+ WHERE EXISTS(SELECT 1 FROM progression_stale_daily_scope s WHERE s.event_id=m.event_id)
  OR m.prior_sequence<>(SELECT COALESCE(MAX(r.event_sequence),0) FROM player_progression_event_receipts r WHERE r.player_id=m.player_id)
- OR (SELECT COUNT(*) FROM player_attribute_xp_state x WHERE x.player_id=m.player_id)<>json_array_length(m.frozen_xp_json)
+ UNION ALL
+ SELECT m.event_id,m.player_id FROM progression_daily_manifest m
+ WHERE (SELECT COUNT(*) FROM player_attribute_xp_state x WHERE x.player_id=m.player_id)<>json_array_length(m.frozen_xp_json)
  OR (SELECT COUNT(DISTINCT json_extract(j.value,'$.attribute')) FROM json_each(m.frozen_xp_json) j)<>json_array_length(m.frozen_xp_json)
  OR EXISTS(SELECT 1 FROM json_each(m.frozen_xp_json) j LEFT JOIN player_attribute_xp_state x
  ON x.player_id=m.player_id AND x.attribute_id=json_extract(j.value,'$.attribute')
  WHERE x.attribute_id IS NULL OR x.residual_units IS NOT json_extract(j.value,'$.residual')
  OR x.threshold_units IS NOT json_extract(j.value,'$.threshold') OR x.threshold_sequence IS NOT json_extract(j.value,'$.sequence'))
- OR (SELECT COUNT(*) FROM player_signed_contracts t WHERE t.player_id=m.player_id AND t.world_generation=e.generation
+ UNION ALL
+ SELECT m.event_id,m.player_id FROM progression_daily_manifest m JOIN progression_daily_events e ON e.event_id=m.event_id
+ WHERE (SELECT COUNT(*) FROM player_signed_contracts t WHERE t.player_id=m.player_id AND t.world_generation=e.generation
  AND t.start_tick<=(e.season-1)*56+e.day-1 AND t.scheduled_end_tick>(e.season-1)*56+e.day-1
  AND (t.closed_tick IS NULL OR t.closed_tick>(e.season-1)*56+e.day-1))<>(m.contract_id IS NOT NULL)
  OR (m.contract_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM player_signed_contracts t
  WHERE t.id=m.contract_id AND t.player_id=m.player_id AND t.world_generation=e.generation AND t.club_key=m.club_key
  AND t.start_tick<=(e.season-1)*56+e.day-1 AND t.scheduled_end_tick>(e.season-1)*56+e.day-1
  AND (t.closed_tick IS NULL OR t.closed_tick>(e.season-1)*56+e.day-1)))
- OR (m.training_club IS NOT NULL AND NOT EXISTS(SELECT 1 FROM progression_contract_episodes t
+ UNION ALL
+ SELECT m.event_id,m.player_id FROM progression_daily_manifest m JOIN progression_daily_events e ON e.event_id=m.event_id
+ WHERE m.training_club IS NOT NULL AND NOT EXISTS(SELECT 1 FROM progression_contract_episodes t
  WHERE t.id=m.contract_id AND t.player_id=m.player_id AND t.world_generation=e.generation AND t.club_key=m.training_club
- AND json_array(e.generation,m.training_club,t.episode_id)=m.affiliation_episode))
- OR (m.training_club IS NOT NULL AND ((e.phase='Pending' AND (SELECT MAX(revision) FROM club_training_revisions r
+ AND json_array(e.generation,m.training_club,t.episode_id)=m.affiliation_episode)
+ UNION ALL
+ SELECT m.event_id,m.player_id FROM progression_daily_manifest m JOIN progression_daily_events e ON e.event_id=m.event_id
+ WHERE m.training_club IS NOT NULL AND ((e.phase='Pending' AND (SELECT MAX(revision) FROM club_training_revisions r
  WHERE r.generation=e.generation AND r.club_key=m.training_club) IS NOT m.training_revision)
  OR (m.training_revision IS NOT NULL AND NOT EXISTS(SELECT 1 FROM club_training_revisions r
- WHERE r.generation=e.generation AND r.club_key=m.training_club AND r.revision=m.training_revision AND r.config_json=m.training_config_json))));
+ WHERE r.generation=e.generation AND r.club_key=m.training_club AND r.revision=m.training_revision AND r.config_json=m.training_config_json)));
 -- While an isolated freeze is being assembled, reject conflicting training
 -- saves/reconciliations rather than partially freeze two config revisions.
 -- Once Frozen, normal append-only revisions may be saved for later days.
@@ -257,22 +269,30 @@ BEGIN SELECT RAISE(ABORT,'invalid daily manifest seal'); END;
 -- Preserve the legacy isolated current-day path only when there is no open F4 event.
 DROP TRIGGER progression_receipt_insert_guard;
 CREATE TRIGGER progression_receipt_insert_guard BEFORE INSERT ON player_progression_event_receipts
-WHEN NOT EXISTS(SELECT 1 FROM world_state w JOIN player_progression_state h ON h.player_id=NEW.player_id
+BEGIN
+ SELECT RAISE(ABORT,'invalid progression receipt boundary') WHERE NOT EXISTS(
+ SELECT 1 FROM world_state w JOIN player_progression_state h ON h.player_id=NEW.player_id
  WHERE w.id=1 AND w.generation=NEW.world_generation AND w.revision=NEW.world_revision
- AND w.season_number=NEW.season AND h.ruleset_version=NEW.ruleset_version
- AND ((w.day=NEW.day AND w.phase='active' AND NOT EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=w.generation AND d.phase<>'Completed'))
+ AND w.season_number=NEW.season AND h.ruleset_version=NEW.ruleset_version);
+ SELECT RAISE(ABORT,'invalid progression receipt boundary') WHERE NOT EXISTS(
+ SELECT 1 FROM world_state w WHERE w.id=1 AND (
+ (w.day=NEW.day AND w.phase='active' AND NOT EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=w.generation AND d.phase<>'Completed'))
  OR (w.day+1=NEW.day AND ((w.day=0 AND w.phase='preparing') OR w.phase='active')
  AND EXISTS(SELECT 1 FROM progression_daily_events d JOIN progression_daily_manifest m ON m.event_id=d.event_id
  JOIN progression_generation_pins g ON g.generation=d.generation
+ JOIN player_progression_state h ON h.player_id=m.player_id
  WHERE d.event_id=NEW.event_id AND d.phase='Processing' AND d.generation=w.generation
  AND d.source_revision=w.revision AND m.player_id=NEW.player_id AND m.prior_sequence=NEW.event_sequence-1
  AND m.request_hash=NEW.request_hash AND m.before_hash=NEW.before_hash AND m.after_hash=NEW.after_hash AND m.change_count=NEW.change_count
- AND h.key_check=g.key_check AND h.ruleset_hash=g.ruleset_hash AND h.draw_key_version=g.draw_key_version
- AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_members x WHERE x.event_id=m.event_id AND x.player_id=m.player_id)))))
- OR NEW.event_sequence<>(SELECT COALESCE(MAX(event_sequence),0)+1 FROM player_progression_event_receipts WHERE player_id=NEW.player_id)
- OR EXISTS(SELECT 1 FROM player_progression_event_receipts r WHERE r.player_id=NEW.player_id
- AND (r.world_generation<>NEW.world_generation OR r.season>NEW.season OR (r.season=NEW.season AND r.day>=NEW.day)))
-BEGIN SELECT RAISE(ABORT,'invalid progression receipt boundary'); END;
+ AND h.key_check=g.key_check AND h.ruleset_hash=g.ruleset_hash AND h.draw_key_version=g.draw_key_version))));
+ SELECT RAISE(ABORT,'invalid progression receipt boundary')
+ WHERE EXISTS(SELECT 1 FROM progression_stale_daily_members x WHERE x.event_id=NEW.event_id AND x.player_id=NEW.player_id);
+ SELECT RAISE(ABORT,'invalid progression receipt boundary')
+ WHERE NEW.event_sequence<>(SELECT COALESCE(MAX(event_sequence),0)+1 FROM player_progression_event_receipts WHERE player_id=NEW.player_id);
+ SELECT RAISE(ABORT,'invalid progression receipt boundary')
+ WHERE EXISTS(SELECT 1 FROM player_progression_event_receipts r WHERE r.player_id=NEW.player_id
+ AND (r.world_generation<>NEW.world_generation OR r.season>NEW.season OR (r.season=NEW.season AND r.day>=NEW.day)));
+END;
 -- Isolated event clock fence, no automatic advance or official planner hook.
 CREATE TRIGGER progression_incomplete_clock_fence BEFORE UPDATE ON world_state
 WHEN EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=OLD.generation AND d.phase IN ('Pending','Frozen','Processing','Reconciliation'))

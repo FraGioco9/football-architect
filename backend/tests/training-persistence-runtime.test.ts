@@ -114,7 +114,7 @@ it('late joint batch failure rolls back history, XP, attributes, index and appli
  await expect(commitIsolatedJointEvent(failing,f.id,f.boundary,f.ctx,n,t,f.club)).rejects.toThrow();
  expect(await raw(f.id)).toBe(payload);expect(await readPrivateProgression(db,f.id,f.boundary,f.ctx)).toEqual(xp);
  expect(await db.prepare('SELECT * FROM player_market_values WHERE player_id=?').bind(f.id).first()).toEqual(idx);
- expect(await count('player_progression_baselines',f)).toBe(1);
+ expect(await count('player_progression_baselines',f)).toBe(2); // both initialized players retain their introduction baseline
  for(const table of ['player_progression_event_receipts','player_attribute_progression_history','player_training_applied_sessions'])expect(await count(table,f)).toBe(0);
 });
 it('cutoff rejects wrong date and stale player snapshot; immutable freeze prevents retroactive change',async()=>{
