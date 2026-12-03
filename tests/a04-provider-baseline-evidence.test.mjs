@@ -258,7 +258,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
   async function visit(base,id,view='stats',season=1){
    const previous=await run('window.__a04DocumentToken'),path='/competitions/'+id.toLowerCase()+'/'+view+'?season='+season;
    await cmd('Page.navigate',{url:base+path});
-   await wait("window.__a04DocumentToken!=="+JSON.stringify(previous??null)+"&&location.origin==="+JSON.stringify(base)+"&&location.pathname==="+JSON.stringify(path.split('?')[0])+"&&window.fcCompetitionContext?.selectedSeason==="+season+"&&document.readyState==='complete'&&window.fcCompetitionContext?.definition.id==="+JSON.stringify(id)+"&&!!window.fcFixtures&&!!window.fcCompetitionStats&&!!window.faHistoryPlayerRecords");
+   await wait("window.__a04DocumentToken!=="+JSON.stringify(previous??null)+"&&location.origin==="+JSON.stringify(base)+"&&location.pathname==="+JSON.stringify(path.split('?')[0])+"&&window.fcCompetitionContext?.selectedSeason==="+season+"&&document.readyState==='complete'&&window.fcCompetitionContext?.definition.id==="+JSON.stringify(id)+"&&!!window.fcFixtures&&!!window.fcCompetitionStats&&!!window.fcHistoryPlayerRecords");
   }
   const snapshot=()=>run(`(()=>{const c=window.fcCompetitionContext;return {id:c.definition.id,season:c.selectedSeason,data:c.seasonData,stats:[...document.querySelectorAll('#competition-panel-stats .app-competition-stat-value')].filter(n=>!n.closest('[data-competition-skeleton-root]')).map(n=>n.textContent),fixtures:[...document.querySelectorAll('[data-fixture-match]')].map(n=>[n.dataset.fixtureMatch,n.querySelector('.app-fixture-score')?.textContent]),qualified:document.getElementById('app-postseason-bracket')?.dataset.postseasonQualified||null,history:[...document.querySelectorAll('[data-history-player-record][data-history-filled="true"]')].map(n=>n.dataset.historyPlayerRecord)}})()`);
   await t.test('E1: all 18 Static contexts expose empty Stats/Fixtures/History without protected requests',async()=>{
@@ -342,10 +342,10 @@ test('A04 browser baseline: public routes, provider states, delayed publications
    for(const sourceFailure of [false,true]){
     await visit(devOrigin,'IT-1','fixtures',1);
     const previous=await run('window.__a04DocumentToken');await cmd('Page.reload');
-    await wait('window.__a04DocumentToken!=='+JSON.stringify(previous)+"&&window.fcCompetitionContext?.selectedSeason===1&&!!window.faHistoryPlayerRecords&&document.readyState==='complete'");
+    await wait('window.__a04DocumentToken!=='+JSON.stringify(previous)+"&&window.fcCompetitionContext?.selectedSeason===1&&!!window.fcHistoryPlayerRecords&&document.readyState==='complete'");
     assert.equal(await run('window.fcCompetitionContextApi.setDebugSeason(2)'),true,'synthetic History data requires DEV authority');
     const initial=seasonData(1,15);assert.equal(await put(initial),true);
-    await run('window.faHistoryPlayerRecords.applyCanonicalHistory('+JSON.stringify(history)+')');
+    await run('window.fcHistoryPlayerRecords.applyCanonicalHistory('+JSON.stringify(history)+')');
     const approved=await records();assert.ok(approved.length>0);assert.ok(JSON.stringify(approved).includes('A06 Historical Player'));
     const historicalUrl=await run('location.href');
     assert.equal(new URL(historicalUrl).searchParams.get('season'),'1');
@@ -423,13 +423,13 @@ test('A04 browser baseline: public routes, provider states, delayed publications
    for(const id of ['IT-1','int-1','int-2']){
     await visit(origin,id,'history');
     const entry=catalogue.find(d=>d.id===id),payload={source:'canonical',competitionId:id,coverage:'complete',provenance:{approved:true},seasons:[{seasonId:1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:entry.rules.version,rulesSnapshot:entry.rules,playerStats:[{playerId:'p1',playerName:'Approved Player',countryId:'IT',clubId:1,goals:3,assists:1,appearances:2,cleanSheets:0}]}]};
-    const apply=payload=>run('(()=>{try{window.faHistoryPlayerRecords.applyCanonicalHistory('+JSON.stringify(payload)+');return true}catch{return false}})()');
+    const apply=payload=>run('(()=>{try{window.fcHistoryPlayerRecords.applyCanonicalHistory('+JSON.stringify(payload)+');return true}catch{return false}})()');
     for(const change of [p=>delete p.provenance,p=>p.provenance.approved=false,p=>p.coverage='partial',p=>p.seasons[0].rulesVersion='invalid',p=>p.seasons[0].rulesSnapshot.phases[0].points.win=-1,p=>p.seasons[0].seasonId=0]){
      const invalid=copy(payload);change(invalid);assert.equal(await apply(invalid),false);assert.deepEqual((await snapshot()).history,[]);
     }
     assert.equal(await apply(payload),true);assert.ok((await snapshot()).history.length>0);
     assert.ok(await run("document.getElementById('competition-panel-history').textContent.includes('Approved Player')"));
-    await run('window.faHistoryPlayerRecords.clear()');assert.deepEqual((await snapshot()).history,[]);
+    await run('window.fcHistoryPlayerRecords.clear()');assert.deepEqual((await snapshot()).history,[]);
    }
   });
  }finally{

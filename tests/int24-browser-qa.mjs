@@ -1191,7 +1191,7 @@ try {
    assert.deepEqual(await historyPage.locator('#app-fixtures-list .app-fixture-goals').allTextContents(),['2','1']);
    await historyPage.evaluate(()=>{
     const context=window.fcCompetitionContext,row=(playerId,playerName,countryId,goals)=>({playerId,playerName,countryId,clubId:1,goals,assists:0,appearances:1,cleanSheets:0});
-    window.faHistoryPlayerRecords.applyCanonicalHistory({source:'canonical',competitionId:context.definition.id,coverage:'complete',provenance:{approved:true},seasons:[{seasonId:1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:context.definition.rules.version,rulesSnapshot:context.definition.rules,playerStats:[row('p1','First Player','IT',3),row('p1','First Player','ENG',3),row('p2','Second Player','ENG',6)]}]});
+    window.fcHistoryPlayerRecords.applyCanonicalHistory({source:'canonical',competitionId:context.definition.id,coverage:'complete',provenance:{approved:true},seasons:[{seasonId:1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:context.definition.rules.version,rulesSnapshot:context.definition.rules,playerStats:[row('p1','First Player','IT',3),row('p1','First Player','ENG',3),row('p2','Second Player','ENG',6)]}]});
     window.faCompetitionRoute.set({view:'history'});
    });
    await historyPage.locator('[data-history-player-record="seasonGoals"] [data-history-detail]').click();

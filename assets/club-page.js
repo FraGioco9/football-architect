@@ -434,9 +434,9 @@
    for(const child of [...host.childNodes])if(child!==header&&child!==tabs&&child!==retainedFixtures)child.remove();
    for(const child of [...staging.childNodes])if(child!==stagedHeader&&child!==stagedTabs&&!(retainedFixtures&&child.matches?.('.club-fixtures')))host.append(child);
    for(const link of host.querySelectorAll('[data-club-player-card] a.app-history-player-name'))
-    window.faHistoryPlayerUI.responsivePlayerName(link);
+    window.fcHistoryPlayerUI.responsivePlayerName(link);
    for(const slot of host.querySelectorAll('[data-club-record-portrait]'))
-    slot.replaceWith(window.faHistoryPlayerUI.portrait(slot.dataset.clubRecordPortrait));
+    slot.replaceWith(window.fcHistoryPlayerUI.portrait(slot.dataset.clubRecordPortrait));
    if(Number.isFinite(historyTableScroll)){const tableWrap=host.querySelector('.club-history-table-wrap');if(tableWrap)tableWrap.scrollLeft=historyTableScroll;}
    if(Number.isFinite(rosterTableScroll)){const rosterWrap=host.querySelector('.club-roster-table-scroll');if(rosterWrap)rosterWrap.scrollLeft=rosterTableScroll;}
    bindRosterControls(rosterTabScrollLeft);
@@ -577,7 +577,7 @@
     const scope=host.querySelector('[data-record-scope][aria-pressed="true"]').dataset.recordScope;
     const record=window.fcClubRecords.select(historySnapshot.seasons,scope).players.find(p=>p.key===trigger.dataset.clubRecordDetail);
     if(record){
-     window.faHistoryPlayerUI.openPlayers({value:record.value,holders:window.fcClubRecords.playerHolders(record.sources,clubKey)},trigger,{
+     window.fcHistoryPlayerUI.openPlayers({value:record.value,holders:window.fcClubRecords.playerHolders(record.sources,clubKey)},trigger,{
        showClub:false,seasonHref:(id,season)=>'/players/'+id+'?view=stats#player-stats-season-'+season
       });
     }

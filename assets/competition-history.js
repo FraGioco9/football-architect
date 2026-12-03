@@ -455,7 +455,7 @@
     showDialog(dialog);exit.focus({preventScroll:true});
   }
   const playerApi={portrait,openPlayers,responsivePlayerName};
-  window.faHistoryPlayerUI=playerApi;
+  window.fcHistoryPlayerUI=playerApi;
   let syncRecords=null,recordsApi=null,recordClick=null;
   const dispose=()=>{
       if(disposed)return;
@@ -466,11 +466,11 @@
         if(node.open)node.close();release();
       }
       if(window.fcHistoryDialog===dialogApi)delete window.fcHistoryDialog;
-      if(window.faHistoryPlayerUI===playerApi)delete window.faHistoryPlayerUI;
+      if(window.fcHistoryPlayerUI===playerApi)delete window.fcHistoryPlayerUI;
       if(panel){
         panel.removeEventListener?.("click",recordClick);
         if(window.fcSyncHistoryRecords===syncRecords)delete window.fcSyncHistoryRecords;
-        if(window.faHistoryPlayerRecords===recordsApi)delete window.faHistoryPlayerRecords;
+        if(window.fcHistoryPlayerRecords===recordsApi)delete window.fcHistoryPlayerRecords;
         scopeDispose?.();competitionScopes.delete(panel);
         archivedClubNames.clear();results=null;previousCards=null;previousPresentation=null;
       }else clubScopes.delete(clubHost);
@@ -487,7 +487,7 @@
   panel.addEventListener("click",recordClick);
   const previous=window.fcSyncHistoryRecords;
   syncRecords=window.fcSyncHistoryRecords=()=>{if(!disposed){previous?.();render();}};
-  recordsApi=window.faHistoryPlayerRecords=Object.freeze({
+  recordsApi=window.fcHistoryPlayerRecords=Object.freeze({
     // The caller must supply approved, complete canonical player statistics.
     // The existing DEV fixture generator contains no player-level statistics.
     applyCanonicalHistory(payload){if(disposed)return;const checked=compute(payload);archivedClubNames.clear();results=checked;render();},

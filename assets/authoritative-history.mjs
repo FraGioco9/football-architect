@@ -138,7 +138,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
  const loading=window.faStandingsLoading,setReady=window.fcHistorySetReady;
  let disposed=false,collection=new Map(),generation='',running='',ready='',abort=null,finish=()=>{},counter=0;
  function reset(){
-  window.faHistoryPlayerRecords?.clear();
+  window.fcHistoryPlayerRecords?.clear();
   for(const {node,html} of cards)node.innerHTML=html;
   if(archive){
    archive.innerHTML=initialArchive;
@@ -158,7 +158,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    if(panel.dataset)panel.dataset.faHistoryReadState='empty';
    refreshRecords();window.faAppRenderLanguage?.();return;
   }
-  window.faHistoryPlayerRecords?.applyRecordSeasons(items);
+  window.fcHistoryPlayerRecords?.applyRecordSeasons(items);
   const aggregated=historyAggregate(items);
   for(const {node} of cards){
    const heading=node.querySelector('h5'),key=heading?.dataset.appI18n;
