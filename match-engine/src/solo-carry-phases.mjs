@@ -532,7 +532,17 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
   // ordinary release; physical withdrawal and START remain independent.
   const earlyIntercept=turnTouchHeading&&!sameTurn&&!freshWitness&&gap<=.59&&
    ['release','roll'].includes(previousCycle?.stage);
-  const cyclePrior=earlyIntercept?{...previousCycle,stage:'intercept'}:previousCycle;
+  // A partial turn is still in progress after its authenticated touch.
+  // Preserve ordinary release on the witness tick, then pursue the next
+  // reachable correction rather than deliberately growing the roll gap.
+  // Existing relative stopping-distance, reach and alignment gates still
+  // decide strike readiness; the shoe bridge independently owns withdrawal,
+  // clearance, exclusive START and actual impulse authority.
+  const resumeCorrection=turnTouchHeading&&sameTurn&&!freshWitness&&
+   turnProgressWitness!==null&&turnProgressWitness===previousCycle?.witnessTick&&
+   gap<=.72&&['release','roll'].includes(previousCycle?.stage)&&
+   (ball.x-player.x)*unit.x+(ball.y-player.y)*unit.y>=.30;
+  const cyclePrior=earlyIntercept||resumeCorrection?{...previousCycle,stage:'intercept'}:previousCycle;
   const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:cyclePrior,witnessTick});
   if(requested?.stop){
    const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);

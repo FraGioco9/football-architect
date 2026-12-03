@@ -1331,3 +1331,36 @@ test('#893 a progressive turn intercepts the old roll and retains a witnessed pa
   assert.ok(carryHeadingImproves({velocity:oldV,impulse:limited.impulseNs,heading:requested.heading}));
  }
 });
+
+test('#893 a witnessed partial turn re-intercepts a close roll without manufacturing a strike or witness',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away';
+  // Rounded geometry from the V5 release trace, not a prescribed trajectory.
+  const player={team,x:dir*4.870767087,y:dir*(-.14137078),vx:dir*2.111161561,vy:dir*.03036705,
+   facingRad:dir===1?.014383:Math.PI+.014383};
+  const ball={x:dir*5.31,y:dir*(-.057)},velocity={x:dir*2.694156885,y:dir*.648138106};
+  const carryIntent={phase:'control',heading:{x:0,y:dir},stop:false};
+  const previousCycle={phase:'control',stage:'release',witnessTick:171,turnRequestedHeading:carryIntent.heading,
+   turnProgressWitness:171,turnTouchHeading:{x:dir*.935468235,y:dir*.353410783}};
+  const args={player,ball,velocity,carryIntent,previousCycle,witnessTick:171};
+  const resumed=planNativeOpenCarryMotion(args);
+  assert.equal(resumed.cycle.stage,'intercept');
+  assert.equal(resumed.cycle.strikeReady,false);
+  assert.equal(resumed.cycle.witnessTick,171);
+  assert.equal(resumed.cycle.turnProgressWitness,171);
+  assert.deepEqual(resumed.carryIntent,carryIntent);
+  assert.ok(resumed.cycle.requestedSpeedMps<=resumed.configuration.maxSpeedMps);
+  const noProgress=planNativeOpenCarryMotion({...args,previousCycle:{...previousCycle,turnProgressWitness:undefined}});
+  assert.equal(noProgress.cycle.stage,'release');
+  assert.ok(resumed.cycle.requestedSpeedMps>noProgress.cycle.requestedSpeedMps);
+  const fresh=planNativeOpenCarryMotion({...args,witnessTick:172});
+  assert.equal(fresh.cycle.stage,'release');
+  assert.equal(fresh.cycle.strikeReady,false);
+  assert.equal(fresh.cycle.witnessTick,172);
+  const distant=planNativeOpenCarryMotion({...args,ball:{...ball,x:ball.x+dir*.32}});
+  assert.equal(distant.cycle.strikeReady,false);
+  const stop=planNativeOpenCarryMotion({...args,carryIntent:{...carryIntent,stop:true}});
+  assert.equal(stop.cycle.turnProgressWitness,undefined);
+  assert.deepEqual(velocity,{x:dir*2.694156885,y:dir*.648138106});
+ }
+});
