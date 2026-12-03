@@ -483,7 +483,7 @@ export function planExplicitCarryLateralContact({player,ball,velocity,requested,
 // requested line while the body retains momentum across it. Finish the
 // same movement using a braking-distance-compensated receiving waypoint.
 // This is a geometric movement target, not a velocity write or a strike.
-export function planExplicitCarryTurnFollowThrough({player,ball,velocity,requested,configuration,previousCycle,witnessTick,ordinaryCycle=null}={}){
+export function planExplicitCarryTurnFollowThrough({player,ball,velocity,requested,configuration,previousCycle,witnessTick}={}){
  if(!requested||requested.stop||previousCycle?.brakeRequested===true||
     !Number.isSafeInteger(witnessTick)||witnessTick<=0||
     !Number.isSafeInteger(previousCycle?.witnessTick)||previousCycle.witnessTick<=0||
@@ -503,23 +503,9 @@ export function planExplicitCarryTurnFollowThrough({player,ball,velocity,request
  // Predict the existing short roll horizon and reserve the .42m rear
  // quarter. Compensate for residual relative lateral stopping distance,
  // capped by that same margin; never prescribe a new player velocity.
- const stopping=relative**2/(2*configuration.brakingMps2);
- const correction=Math.sign(relative)*Math.min(.42,stopping);
- let along=forward*.20-.42;
- // After the new witness, once both live and braking-projected lateral
- // geometry fit the ordinary rear-alignment band, allow the longitudinal
- // part of the ordinary intercept to catch the slowing ball. Retain the
- // compensated lateral target and the ordinary .30m closing margin.
- // Never accelerate the fresh-witness tick or widen strike readiness.
- const projectedLateral=lateral-Math.sign(relative)*stopping;
- if(continuing&&ordinaryCycle?.stage==='intercept'&&ordinaryCycle.strikeReady===false&&
-    ordinaryCycle.rearRecovery!==true&&ordinaryCycle.witnessTick===witnessTick&&
-    ahead>.59&&Math.abs(lateral)<=.20&&Math.abs(projectedLateral)<=.20){
-  const ordinaryAlong=(ordinaryCycle.target.x-ball.x)*unit.x+(ordinaryCycle.target.y-ball.y)*unit.y;
-  along=Math.max(along,Math.min(ordinaryAlong,forward*.20-.30));
- }
- const target=Object.freeze({x:ball.x+transverse*.20*(-unit.y)+unit.x*along+unit.y*correction,
-  y:ball.y+transverse*.20*unit.x+unit.y*along-unit.x*correction});
+ const correction=Math.sign(relative)*Math.min(.42,relative**2/(2*configuration.brakingMps2));
+ const target=Object.freeze({x:ball.x+velocity.x*.20-unit.x*.42+unit.y*correction,
+  y:ball.y+velocity.y*.20-unit.y*.42-unit.x*correction});
  return Object.freeze({target,turnFollowThrough:true,turnBearing:Object.freeze({x:unit.x,y:unit.y}),
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*Math.hypot(target.x-player.x,target.y-player.y)))});
@@ -642,7 +628,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
   }
   if(requested){
    const follow=planExplicitCarryTurnFollowThrough({player,ball,velocity,requested,configuration,
-    previousCycle,witnessTick:cycle.witnessTick,ordinaryCycle:cycle});
+    previousCycle,witnessTick:cycle.witnessTick});
    if(follow){
     const target=nativeCarryPursuitTarget({target:follow.target,player,ball,unit,team:player.team,polarity:attackPolarity});
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
