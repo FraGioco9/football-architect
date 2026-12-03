@@ -20,7 +20,7 @@ export function validateCalendarDay(input,selection,manifest){
  }
  for(const country of ['IT','ENG','ES','DE','FR','PT','NL','BR'])if(new Set([...(bindings.get(country+'-1')?.clubIds||[]),...(bindings.get(country+'-2')?.clubIds||[])]).size!==32)fail();
  if(new Set(['int-1','int-2'].flatMap(id=>bindings.get(id).clubIds)).size!==48)fail();
- const events=globalThis.faWorldCalendarModel.createSeason(selection.season).days[selection.day-1].events,seen=new Set();
+ const events=globalThis.fcWorldCalendarModel.createSeason(selection.season).days[selection.day-1].events,seen=new Set();
  for(const f of d.fixtures){
   const binding=bindings.get(f.competitionId),def=definitions.get(f.competitionId),phase=def?.rules.phases.find(p=>p.id===f.phaseId),event=events.find(e=>e.marker===f.marker&&e.competitionIds.includes(f.competitionId));
   if(!binding||!phase||!event||f.day!==selection.day||!binding.clubIds.includes(f.homeClubId)||!binding.clubIds.includes(f.awayClubId)||f.homeClubId===f.awayClubId||
@@ -34,7 +34,7 @@ export function validateCalendarDay(input,selection,manifest){
 }
 export function createCalendarLoader({getSelection,clear,commit,fetchJson,manifest,onState=()=>{},isEnabled=()=>true}){
  let selection;
- return globalThis.faWorldClockAdapter.createSnapshotReader({
+ return globalThis.fcWorldClockAdapter.createSnapshotReader({
   isEnabled,getIdentity:()=>{const s=getSelection();return JSON.stringify([s?.season,s?.day,s?.sourceRevision])},
   clear:()=>{clear();selection={...getSelection()}},onState,
   fetchWorld:async options=>(await fetchJson('/api/world',options))?.world,

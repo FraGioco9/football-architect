@@ -293,7 +293,7 @@ export function readPreviewClubProgress(storage){
  try{
   const day=Number(storage.getItem('football-conductor:calendar-dev-world-day'));
   if(Number.isInteger(day)&&day>=1&&day<=56)
-   progress.matchdays=globalThis.faWorldCalendarModel.createSeason(progress.season).days
+   progress.matchdays=globalThis.fcWorldCalendarModel.createSeason(progress.season).days
     .filter(item=>item.day<=day&&item.events.some(event=>event.family==='national')).length;
  }catch{}
  return progress;
@@ -372,7 +372,7 @@ export function createPreviewClubFixtures(division,clubId,progress,season,day){
  if(!Number.isInteger(season)||season<1||season>progress.season||!Number.isInteger(day)||day<0||day>56)
   return {...base,coverage:'unavailable'};
  const viewedDay=season===progress.season?day:56;
- const national=globalThis.faWorldCalendarModel.createSeason(season).days.flatMap(d=>d.events.filter(e=>e.family==='national').map(e=>({day:d.day,...e})));
+ const national=globalThis.fcWorldCalendarModel.createSeason(season).days.flatMap(d=>d.events.filter(e=>e.family==='national').map(e=>({day:d.day,...e})));
  const games=createPreviewStandings(division,30,season).fixtures.map(g=>({...g,phaseId:'league'}));
  const stage=definition.rules.phases.find(p=>p.type==='knockout');
  const bracket=createPreviewPostseason(division,previewSeasonProgress(season,progress),season);

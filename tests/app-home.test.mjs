@@ -419,8 +419,8 @@ test("NAV-PERSIST-01 Dashboard mounts once and releases page resources before a 
  let snapshot={worldStatus:"ready",world};
  const win=Object.assign(new EventTarget(),{
   faWorldState:{get:()=>snapshot,subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn)}},
-  faWorldClockAdapter:{validPublicWorld:()=>true},
-  faWorldCalendarModel:{createSeason:()=>({days:[{day:13,events:[{family:"national",round:1}]}]})}
+  fcWorldClockAdapter:{validPublicWorld:()=>true},
+  fcWorldCalendarModel:{createSeason:()=>({days:[{day:13,events:[{family:"national",round:1}]}]})}
  });
  const doc={documentElement:{lang:"en"},querySelector:()=>null,createElement:()=>node()};
  const scope={document:doc,window:win,Event,AbortController,Intl,setTimeout,clearTimeout,

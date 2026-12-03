@@ -4,13 +4,13 @@
   if(window.fcMountWorldCalendar)return;
   const mounted=new WeakMap();
   function mount(calendar){
-  const model=window.faWorldCalendarModel;
+  const model=window.fcWorldCalendarModel;
   if(!calendar||!model)return null;
   const existing=mounted.get(calendar);if(existing)return existing;
   const lifetime=new AbortController(),signal=lifetime.signal;
   const active=()=>!signal.aborted&&(!window.location||window.location.pathname.replace(/\/+$/,'')==='/calendar');
   const root=document.documentElement,days=model.createSeason(1).days;
-  const clockAdapter=window.faWorldClockAdapter;
+  const clockAdapter=window.fcWorldClockAdapter;
   let clockSnapshot=null,publicWorld=null;
   const buttons=[...calendar.querySelectorAll('[data-calendar-day]')];
   const rows=[...calendar.querySelectorAll('[data-week]')];

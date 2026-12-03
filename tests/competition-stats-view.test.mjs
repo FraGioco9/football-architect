@@ -563,7 +563,7 @@ test('S0-08/S0-09: compact all Stats subviews only in confirmed inaugural pre-se
   const r=fixture(),c=context(id),mounted=r.api.mount(r.panel,c);
   let snapshot={source:'authoritative',worldStatus:'ready',world:{seasonNumber:0,day:0,phase:'unstarted'}};
   r.window.faWorldState={get:()=>snapshot};
-  r.window.faWorldClockAdapter={sameWorld:(a,b)=>a===b};
+  r.window.fcWorldClockAdapter={sameWorld:(a,b)=>a===b};
   r.window.fcCompetitionSeasonReadState={id,season:1,state:'loading'};
   const compact=()=>byClass(r,'fc-dev-stats-preseason');
   mounted.refreshPresentation();assert.equal(compact().length,0);

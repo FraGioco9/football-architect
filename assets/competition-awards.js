@@ -72,7 +72,7 @@ function inauguralPreseason(context){
     read?.id!==context.definition.id||read.season!==1)return false;
  return read.state==='empty'&&data==null||
   ['partial','available'].includes(read.state)&&data?.season===1&&data.provenance?.kind==='authoritative'&&
-  window.faWorldClockAdapter?.sameWorld(data.world,world)===true;
+  window.fcWorldClockAdapter?.sameWorld(data.world,world)===true;
 }
 function render(context){
  if(disposed||panel.isConnected===false)return;

@@ -1914,5 +1914,5 @@
      document.querySelector('.app-players-table-scroll'))void import('/assets/players-mobile.js');
   // Global progress is read independently of the historical season in this URL.
   // Reuse the existing allowlisted adapter; static shell rendering never awaits an API.
-  void import('/assets/world-clock-adapter.js').then(()=>window.faWorldClockAdapter?.mountWorldState({window,document,onChange:()=>{rewriteAppLinks();renderWorldProgress()}})).catch(()=>{});
+  void import('/assets/world-clock-adapter.js').then(()=>window.fcWorldClockAdapter?.mountWorldState({window,document,onChange:()=>{rewriteAppLinks();renderWorldProgress()}})).catch(()=>{});
 })();

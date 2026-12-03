@@ -5,11 +5,11 @@ import '../assets/world-calendar-model.js';
 import '../assets/world-clock-adapter.js';
 
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const adapter=globalThis.faWorldClockAdapter;
+const adapter=globalThis.fcWorldClockAdapter;
 
 test('A05-10 final: Fixtures scopes its current and event-driven world projections to one competition',()=>{
  const fixtures=source('assets/competition-fixtures.js');
- assert.equal((fixtures.match(/faWorldCalendarModel\?\.projectCompetition\(window\.fcCompetitionContext\.selectedSeason,definition\.id\)/g)||[]).length,2);
+ assert.equal((fixtures.match(/fcWorldCalendarModel\?\.projectCompetition\(window\.fcCompetitionContext\.selectedSeason,definition\.id\)/g)||[]).length,2);
  assert.match(fixtures,/fc:world-clock-snapshot/);
  assert.match(fixtures,/rules\.currentFixtureChoice\(definition,calendar,event\.detail\)/);
 });

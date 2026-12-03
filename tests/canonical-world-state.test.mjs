@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../assets/world-clock-adapter.js';
 import {createDevWorldClock} from '../tools/dev-world-clock.mjs';
-const api=globalThis.faWorldClockAdapter;
+const api=globalThis.fcWorldClockAdapter;
 const world={schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:2,seasonNumber:2,day:14,phase:'active'};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 test('canonical validation preserves real Season 0 and rejects inconsistent phases',()=>{

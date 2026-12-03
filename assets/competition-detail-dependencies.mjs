@@ -3,7 +3,7 @@
 // mount APIs; the page controller owns each returned disposable instance.
 import {buildFixturesShellConfig,mountCompetitionFirstPaint} from './competition-first-paint.mjs';
 const definitions={
- 'world-calendar-model.js':{ready:w=>w.faWorldCalendarModel,load:()=>import('./world-calendar-model.js')},
+ 'world-calendar-model.js':{ready:w=>w.fcWorldCalendarModel,load:()=>import('./world-calendar-model.js')},
  'competition-rules.js':{ready:w=>w.fcCompetitionRules,load:()=>import('./competition-rules.js')},
  'competition-rules-view.js':{ready:w=>w.fcCompetitionRulesView,load:()=>import('./competition-rules-view.js')},
  'competition-model.js':{ready:w=>w.fcCompetitionModel,load:()=>import('./competition-model.js')},
@@ -45,7 +45,7 @@ export async function prepareCompetitionDetail(competitionId,{win=window,fetchIm
  catch(error){if(win.fcCompetitionManifestPromise===promise)delete win.fcCompetitionManifestPromise;throw error;}
  const definition=model.competitionById(manifest,competitionId);
  if(!definition||definition.id!==competitionId)throw Error('Unknown competition');
- const config=buildFixturesShellConfig(definition,win.fcCompetitionRules,win.fcCompetitionRulesView,win.faWorldCalendarModel);
+ const config=buildFixturesShellConfig(definition,win.fcCompetitionRules,win.fcCompetitionRulesView,win.fcWorldCalendarModel);
  // Prepare mount entrypoints before the atomic shell commit. These libraries
  // are inert outside their existing cold page, and already loaded on a
  // competition route. No controller is mounted against fetched HTML.

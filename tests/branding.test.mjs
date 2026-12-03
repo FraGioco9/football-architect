@@ -112,6 +112,12 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.deepEqual(item?.matches??[],[{path,area:'test-review',occurrences:1}],identifier+' must only occur in its retired-global negative assertion');
  }
 
+ // Both shared World globals are fully retired, with no compatibility aliases.
+ for(const suffix of ['CalendarModel','ClockAdapter']){
+  const identifier='fa'+'World'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===identifier),false,identifier+' must not remain in tracked sources');
+ }
+
 });
 
 // Exercise the exact NUL-path / newline-token format from git grep -o -z,

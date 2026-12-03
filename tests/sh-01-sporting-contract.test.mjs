@@ -52,7 +52,7 @@ test('SH-01: standalone browser adapters retain canonical Node identities withou
   const script=readFileSync(new URL('../assets/'+file,import.meta.url),'utf8');
   runInNewContext(script,browser,{filename:file});
  }
- const nodeCalendar=calendar.createSeason(1),browserCalendar=browser.faWorldCalendarModel.createSeason(1);
+ const nodeCalendar=calendar.createSeason(1),browserCalendar=browser.fcWorldCalendarModel.createSeason(1);
  assert.deepEqual(JSON.parse(JSON.stringify(browserCalendar)),nodeCalendar);
  const definitions=[...source('divisions.json'),...source('international-competitions.json')];
  const nodeRegistry=registry.createRulesRegistry(definitions,engine);
@@ -60,6 +60,6 @@ test('SH-01: standalone browser adapters retain canonical Node identities withou
  assert.deepEqual(JSON.parse(JSON.stringify(browserRegistry.listBindings())),nodeRegistry.listBindings());
  for(const id of sporting.domestic){
   for(const phase of ['league',id.endsWith('-1')?'playout':'promotionPlayoffs'])
-   assert.deepEqual(JSON.parse(JSON.stringify(browser.faWorldCalendarModel.domesticPhaseMarkers(id,phase))),calendar.domesticPhaseMarkers(id,phase));
+   assert.deepEqual(JSON.parse(JSON.stringify(browser.fcWorldCalendarModel.domesticPhaseMarkers(id,phase))),calendar.domesticPhaseMarkers(id,phase));
  }
 });

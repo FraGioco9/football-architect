@@ -507,7 +507,7 @@
     const world=source?.world,read=window.fcCompetitionSeasonReadState;
     const settledSeason=read?.id===definition.id&&read.season===1&&
       (read.state==='empty'||read.state==='partial'&&matching&&data?.entrantsOnly===true&&
-        data.provenance?.kind==='authoritative'&&window.faWorldClockAdapter?.sameWorld(data.world,world));
+        data.provenance?.kind==='authoritative'&&window.fcWorldClockAdapter?.sameWorld(data.world,world));
     const unpublishedFirstSeason=confirmedEmpty&&!unresolved&&!hasSchedule&&!available&&
       window.fcDebugEnabled!==true&&source?.source==='authoritative'&&source.worldStatus==='ready'&&
       context?.selectedSeason===1&&navigation.get().season==='1'&&settledSeason&&
@@ -717,7 +717,7 @@
       if(data.entrantsOnly===true&&publishedLookup&&publishedKey===key&&rounds){
         render();return;
       }
-      const calendar=window.faWorldCalendarModel?.projectCompetition(window.fcCompetitionContext.selectedSeason,definition.id);
+      const calendar=window.fcWorldCalendarModel?.projectCompetition(window.fcCompetitionContext.selectedSeason,definition.id);
       const current=data.provenance?.kind==='authoritative'?data.currentMatchday:calendar?rules.currentFixtureChoice(definition,calendar,window.fcDevWorldClockSnapshot||window.faWorldClockSnapshot):null;
       window.faFixtures.prepare(data.fixtures,{currentMatchday:current,postseason:data.postseason||[],definition})();
       if(data.provenance?.kind==='authoritative')void readPublishedFixtures();
@@ -959,7 +959,7 @@
   });
   on(window,'fc:world-clock-snapshot',event=>{
     if(!international||window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative')return;
-    const calendar=window.faWorldCalendarModel?.projectCompetition(window.fcCompetitionContext.selectedSeason,definition.id);
+    const calendar=window.fcWorldCalendarModel?.projectCompetition(window.fcCompetitionContext.selectedSeason,definition.id);
     currentMatchday=calendar?displayValue(rules.currentFixtureChoice(definition,calendar,event.detail)):null;render();
   });
   function dispose(){

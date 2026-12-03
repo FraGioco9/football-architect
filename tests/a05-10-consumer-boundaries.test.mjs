@@ -5,7 +5,7 @@ import '../assets/world-calendar-model.js';
 import '../assets/world-clock-adapter.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const clock=globalThis.faWorldClockAdapter;
+const clock=globalThis.fcWorldClockAdapter;
 
 test('A05-10 Calendar: viewed seasons do not mutate world time or create completed results',()=>{
  const snapshot={source:{kind:'dev',reference:'DEV only'},current:{season:2,day:25}};
@@ -22,7 +22,7 @@ test('A05-10 Calendar: viewed seasons do not mutate world time or create complet
 test('A05-10 Fixtures: clock consumption is competition-scoped and cannot authorize match outcomes',()=>{
  const fixtures=read('assets/competition-fixtures.js');
  const rules=read('assets/competition-rules.js');
- assert.match(fixtures,/faWorldCalendarModel\?\.projectCompetition/);
+ assert.match(fixtures,/fcWorldCalendarModel\?\.projectCompetition/);
  assert.match(fixtures,/rules\.currentFixtureChoice\(definition,calendar/);
  assert.match(fixtures,/fc:world-clock-snapshot/);
  assert.match(rules,/event\.competitionIds\.includes\(definition\.id\)/);

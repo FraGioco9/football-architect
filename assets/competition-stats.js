@@ -221,7 +221,7 @@
       read?.id!==context.definition.id||read.season!==1)return false;
    if(read.state==='empty')return data==null;
    return ['partial','available'].includes(read.state)&&data?.season===1&&data.provenance?.kind==='authoritative'&&
-    data.statistics?.overview?.matchesPlayed===0&&window.faWorldClockAdapter?.sameWorld(data.world,world)===true;
+    data.statistics?.overview?.matchesPlayed===0&&window.fcWorldClockAdapter?.sameWorld(data.world,world)===true;
   }
   let previousPresentation=null;
   function render(){

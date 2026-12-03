@@ -229,7 +229,7 @@ test('FIXTURES refresh: confirmed 404 after pending draw restores honest empty s
 test('A06-12 X04: actual Fixtures clock events scope navigation without changing supplied outcomes',()=>{
  for(const [id,finalAvailable] of [['int-1',true],['int-2',false]]){
   const cup=definitions.find(d=>d.id===id),r=setup(cup);
-  r.window.faWorldCalendarModel=calendarModel;
+  r.window.fcWorldCalendarModel=calendarModel;
   const participants=Array.from({length:24},(_,i)=>({countryId:['IT','ENG','ES'][Math.floor(i/8)],clubId:i%8+1,primaryName:'Club '+i}));
   const fixtures=[1,2].flatMap(round=>Array.from({length:12},(_,i)=>({phaseId:'league',round,
    homeId:rules.clubKey(participants[i]),awayId:rules.clubKey(participants[round===1?i+12:12+Math.floor(i/4)*4+(i+1)%4]),

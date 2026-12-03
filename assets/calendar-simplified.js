@@ -186,7 +186,7 @@
  root.addEventListener('focusout',event=>event.target?.classList?.remove('app-search-escape-return'));
  const names=()=>({national:calendarTexts().national,international:calendarTexts().international});
  const tooltip=document.createElement('div');tooltip.className='calendar-marker-tooltip';tooltip.hidden=true;tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
- const dayModel=window.faWorldCalendarModel?.createSeason(1).days||[];
+ const dayModel=window.fcWorldCalendarModel?.createSeason(1).days||[];
  const displayMarker=e=>e.phase==='final'?'F':e.family==='national'&&e.phase==='postseason'?'P'+String(e.round-30).padStart(2,'0'):e.marker;
  const namesFor=e=>e.family==='national'&&e.phase==='postseason'?calendarTexts().postseason+' '+(e.round-30):e.phase==='final'?(e.marker==='FEDERATION-FINAL'?'Federation Cup '+calendarTexts().final:'Sovereign Cup '+calendarTexts().final):(names()[e.family]||e.family)+' '+e.round;
  function refreshMarkerLabels(){

@@ -116,7 +116,7 @@ export function mountDashboard(root){
     put('events',[]);write('note','events',t('noSeasonEvents'));
     return;
    }
-   const days=window.faWorldCalendarModel.createSeason(world.seasonNumber).days;
+   const days=window.fcWorldCalendarModel.createSeason(world.seasonNumber).days;
    const next=days.filter(d=>d.day>=Math.max(1,world.day)&&d.events.length).slice(0,3);
    put('events',next.map(d=>{
     const li=document.createElement('li'),a=document.createElement('a');
@@ -154,7 +154,7 @@ export function mountDashboard(root){
     root.dataset.dashInauguralEmpty='true';
     return;
    }
-   const days=chooseDashboardDays(window.faWorldCalendarModel.createSeason(w.seasonNumber).days,w.day);
+   const days=chooseDashboardDays(window.fcWorldCalendarModel.createSeason(w.seasonNumber).days,w.day);
    if(!days.length){verified={days:[],failed:false,incomplete:false};show();return}
    const ticket=epoch,requestController=new AbortController();controller=requestController;
    const timeout=setTimeout(()=>requestController.abort(),8000);requestTimeout=timeout;
@@ -188,7 +188,7 @@ export function mountDashboard(root){
     write('note','recent',t('debug'));write('note','next',t('debug'));
     events();return;
    }
-   if(snapshot?.worldStatus!=='ready'||!window.faWorldClockAdapter.validPublicWorld(snapshot.world)){
+   if(snapshot?.worldStatus!=='ready'||!window.fcWorldClockAdapter.validPublicWorld(snapshot.world)){
     stop();blank();world=null;
     clock(null);
     if(snapshot?.worldStatus==='unavailable'){

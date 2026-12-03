@@ -1546,7 +1546,7 @@
           if(activeDebugSeason!==null||pendingLoads||!c||snapshot?.source!=='authoritative'||
              snapshot.worldStatus!=='ready'||!snapshot.world)return;
           if(data?.provenance?.kind==='authoritative'&&
-             window.faWorldClockAdapter.sameWorld(data.world,snapshot.world))return;
+             window.fcWorldClockAdapter.sameWorld(data.world,snapshot.world))return;
           const token=worldReadKey(c,snapshot);
           // Confirmed empty reads are successful, not a reason to refetch.
           // After a failed initial read (no seasonData), allow one bounded

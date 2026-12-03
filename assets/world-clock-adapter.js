@@ -2,8 +2,8 @@
 ((root,factory)=>{
  // The shared shell may load the clock before the Calendar model. Resolve
  // the model at projection time; do not recreate World state or its listeners.
- const api=factory(()=>root.faWorldCalendarModel);
- root.faWorldClockAdapter=api;
+ const api=factory(()=>root.fcWorldCalendarModel);
+ root.fcWorldClockAdapter=api;
  if(root.document&&!root.faWorldState)root.faWorldState=api.createWorldState();
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,getModel=>{

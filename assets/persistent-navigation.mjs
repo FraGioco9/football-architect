@@ -551,8 +551,8 @@ async function installBrowserPilot(win,doc){
   }
   async function prepareCalendar(){
     if(!win.faRoutesRegistry)await import('./routes-registry.js');
-    if(!win.faWorldCalendarModel)await import('./world-calendar-model.js');
-    if(!win.faWorldClockAdapter)await import('./world-clock-adapter.js');
+    if(!win.fcWorldCalendarModel)await import('./world-calendar-model.js');
+    if(!win.fcWorldClockAdapter)await import('./world-clock-adapter.js');
     if(!win.fcMountWorldCalendar)await import('./world-calendar.js');
     if(!win.fcMountCalendarUi)await import('./calendar-simplified.js');
     if(typeof win.fcMountWorldCalendar!=='function'||typeof win.fcMountCalendarUi!=='function')

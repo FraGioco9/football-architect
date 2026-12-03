@@ -317,7 +317,7 @@
     (nextEvent?nextLabel+' · '+text.day+' '+nextEvent.day:''):'';
    find('[data-admin-reset-section]').hidden=!state.actor||!canWrite||!state.world||state.world.seasonNumber===0;
    const w=state.world;if(state.operation==='completed'&&!state.busy&&validWorld(w)){const key=w.generation+':'+w.revision;if(host.dataset.publicInvalidation!==key){host.dataset.publicInvalidation=key;window.dispatchEvent(new Event('fc:world-invalidated'))}}find('[data-admin-world]').textContent=w?`${text.season} ${w.seasonNumber} · ${text.day} ${w.day} · ${text[w.phase]}`:'';
-   const preview=nextDaySimulation(w,state.events,window.faWorldCalendarModel);
+   const preview=nextDaySimulation(w,state.events,window.fcWorldCalendarModel);
    const previewNode=find('[data-admin-next-day]');
    previewNode.hidden=!allowed||!preview;
    previewNode.textContent=preview?text.simulation+' · '+text.day+' '+preview.day+': '+(preview.rounds.length?preview.rounds.join(' · '):text.noMatches):'';

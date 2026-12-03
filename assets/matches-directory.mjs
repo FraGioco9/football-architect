@@ -183,7 +183,7 @@ function render(){
  const snapshot=window.faWorldState?.get?.();
  const compact=state==='zero'&&world?.seasonNumber===0&&world.phase==='unstarted'&&
   snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
-  window.faWorldClockAdapter.sameWorld(world,snapshot.world)&&window.fcDebugEnabled!==true;
+  window.fcWorldClockAdapter.sameWorld(world,snapshot.world)&&window.fcDebugEnabled!==true;
  if(compact){
   for(const picker of menus.values())picker.binding.close();
   root.dataset.matchesInauguralEmpty='true';
@@ -288,7 +288,7 @@ async function refresh(){
    state='loading';render();
    const data=await entry.request;
    if(ticket!==epoch||!active())return;
-   if(!window.faWorldClockAdapter.sameWorld(data.world,world)){
+   if(!window.fcWorldClockAdapter.sameWorld(data.world,world)){
     cache.delete(id);
     window.dispatchEvent(new Event('fc:world-invalidated'));
     return;
@@ -314,8 +314,8 @@ async function start(){
    ?(await get('/api/world')).world
    :await window.faWorldState.waitForWorld({signal});
   if(ticket!==epoch||!active())return;
-  if(!window.faWorldClockAdapter.validPublicWorld(nextWorld))throw Error('Invalid world');
-  if(!window.faWorldClockAdapter.sameWorld(cacheWorld,nextWorld))dayCache=new Map();
+  if(!window.fcWorldClockAdapter.validPublicWorld(nextWorld))throw Error('Invalid world');
+  if(!window.fcWorldClockAdapter.sameWorld(cacheWorld,nextWorld))dayCache=new Map();
   cacheWorld=nextWorld;world=nextWorld;state=world.seasonNumber?'loading':'zero';await refresh();
  }catch{if(ticket===epoch&&active()){state='error';render()}}
 }
