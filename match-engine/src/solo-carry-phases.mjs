@@ -518,7 +518,18 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
  if(!historicalFixedCarry){
   const opposedRecovery=!!requested&&!requested.stop&&unit===requested.heading&&
    velocity.x*unit.x+velocity.y*unit.y< -Math.max(.12,.12*Math.hypot(velocity.x,velocity.y));
-  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick,opposedRecovery});
+  // Only an authenticated new contact from an actual prepared strike
+  // (or its same-witness alignment) can use the directional release path.
+  const sameHeading=heading=>heading&&requested&&
+   heading.x*requested.heading.x+heading.y*requested.heading.y>=1-1e-6;
+  const freshWitness=Number.isSafeInteger(witnessTick)&&witnessTick>0&&witnessTick!==previousCycle?.witnessTick;
+  const continuingAlignment=Number.isSafeInteger(witnessTick)&&witnessTick>0&&witnessTick===previousCycle?.witnessTick&&
+   sameHeading(previousCycle?.directionalReleaseAlignment);
+  const directionalReleaseHeading=requested&&!requested.stop&&!opposedRecovery&&
+   previousCycle?.phase===selected&&(
+    freshWitness&&previousCycle.stage==='strike'&&previousCycle.strikeReady&&sameHeading(previousCycle.directionalPreparation)||
+    continuingAlignment)?requested.heading:null;
+  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick,opposedRecovery,directionalReleaseHeading});
   if(requested?.stop){
    const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
    // If the rolling ball escaped reach, recover via the same pursuit
@@ -627,9 +638,10 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // against a live roll, keep facing the sphere through strike preparation
    // instead of switching back to lateral running orientation at handoff.
    // This is a geometric orientation intent, not a new turn state.
-   const approach=planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle});
+   const approach=cycle.directionalReleaseAlignment?cycle.target:planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle});
    const target=nativeCarryPursuitTarget({target:approach,player,ball,unit,team:player.team,polarity:attackPolarity});
-   const approachCycle=approach===cycle.target?cycle:Object.freeze({...cycle,target});
+   const approachCycle=approach===cycle.target?cycle:Object.freeze({...cycle,target,
+    ...(cycle.stage==='strike'&&cycle.strikeReady?{directionalPreparation:requested.heading}:{})});
    const facing=Number.isFinite(player.facingRad)?
     Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
    const faceBall=cycle.stage==='strike'&&unit===requested.heading&&

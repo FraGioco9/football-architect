@@ -1383,3 +1383,58 @@ test('#893 a witnessed transverse push prepares an ordinary bounded approach wit
   assert.ok(motion.target.y*heading.y>0);
  }
 });
+
+test('#893 a prepared transverse contact aligns at release speed before ordinary release resumes',()=>{
+ for(const dir of [-1,1])for(const side of [-1,1]){
+  const team=dir===1?'home':'away',phase='control';
+  const heading={x:0,y:dir*side},carryIntent={phase,heading,stop:false};
+  const rotate=(x,y)=>({x:dir*x,y:dir*side*y});
+  // Rounded first-approach and post-contact geometry from the real
+  // directional trace, not a synthetic physical contact or impulse.
+  const before={team,...rotate(5.064,.679),vx:dir*2.307,vy:dir*side*.873,
+   facingRad:Math.atan2(dir*side*.873,dir*2.307)};
+  const prior={phase,stage:'strike',strikeReady:true,witnessTick:115};
+  const prepared=planNativeOpenCarryMotion({player:before,ball:rotate(5.595,.708),
+   velocity:rotate(1.795,.168),carryIntent,previousCycle:prior,witnessTick:115});
+  assert.equal(prepared.cycle.strikeReady,true);
+  assert.deepEqual(prepared.cycle.directionalPreparation,heading);
+  const player={...before,...rotate(5.103,.693),vx:dir*2.303,vy:dir*side*.845};
+  const velocity=rotate(1.782,2.055),ball=rotate(5.625,.711);
+  const args={player,ball,velocity,carryIntent,previousCycle:prepared.cycle,witnessTick:193};
+  const motion=planNativeOpenCarryMotion(args);
+  assert.equal(motion.cycle.stage,'intercept');
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.witnessTick,193);
+  assert.deepEqual(motion.cycle.directionalReleaseAlignment,heading);
+  assert.ok(motion.cycle.requestedSpeedMps<2.2);
+  assert.deepEqual(motion.target,motion.cycle.target);
+  const normal=planNativeOpenCarryMotion({...args,previousCycle:prior});
+  assert.equal(normal.cycle.stage,'intercept');
+  assert.equal(normal.cycle.directionalReleaseAlignment,undefined);
+  assert.ok(normal.cycle.requestedSpeedMps>motion.cycle.requestedSpeedMps);
+  // A measured move into the ordinary release envelope, with the same
+  // witness and request, restores release instead of an immediate strike.
+  const next={...args,previousCycle:motion.cycle,player:{...player,...rotate(5.140,.716)}};
+  const resumed=planNativeOpenCarryMotion(next);
+  assert.equal(resumed.cycle.stage,'release');
+  assert.equal(resumed.cycle.strikeReady,false);
+  assert.equal(resumed.cycle.witnessTick,193);
+  assert.equal(resumed.cycle.directionalReleaseAlignment,undefined);
+  for(const changed of [{previousCycle:prior},{witnessTick:115},{witnessTick:null},
+   {carryIntent:{...carryIntent,stop:true}},
+   {carryIntent:{...carryIntent,phase:'moderate'}},
+   {carryIntent:{...carryIntent,heading:{x:0,y:-heading.y}}},
+   {ball:rotate(7,.711)},{ball:rotate(4.9,.711)},
+   {player:{...player,vx:velocity.x,vy:velocity.y}}]){
+   const result=planNativeOpenCarryMotion({...args,...changed});
+   assert.equal(result.cycle.directionalReleaseAlignment,undefined);
+  }
+  for(const changed of [{witnessTick:null},{witnessTick:194},
+   {carryIntent:{...carryIntent,heading:{x:0,y:-heading.y}}},
+   {carryIntent:{...carryIntent,phase:'moderate'}},
+   {ball:rotate(7,.711)}]){
+   const result=planNativeOpenCarryMotion({...next,...changed});
+   assert.equal(result.cycle.directionalReleaseAlignment,undefined);
+  }
+ }
+});

@@ -8,7 +8,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 // already carried by the player's canonical kinematic configuration.
 const CARRY_STYLES=new Set(['control','moderate','sprint']);
 const SHARED_CARRY_GEOMETRY=Object.freeze({releaseGap:.72,strikeGap:.59,separationSpeed:.55,catchup:.65,cruiseFraction:.88});
-export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null,opposedRecovery=false}={}){
+export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null,opposedRecovery=false,directionalReleaseHeading=null}={}){
  const profile=SHARED_CARRY_GEOMETRY;
  if(!CARRY_STYLES.has(phase)||![configuration?.maxSpeedMps,configuration?.brakingMps2,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y,velocity?.x,velocity?.y,unit?.x,unit?.y].every(Number.isFinite)||configuration.brakingMps2<=0||
   Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)throw new TypeError('Real carry geometry required');
@@ -43,12 +43,25 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
   (prior?.witnessTick!=null&&ahead>=profile.releaseGap&&forward<=pace*.60)))stage='intercept';
  else if(stage==='strike'&&gap>profile.strikeGap+.10)stage='intercept';
  else if(stage==='acquire'&&ballAhead)stage='intercept';
+ // A fresh prepared transverse push can leave the runner on the side
+ // of the new rolling line. Keep the existing .38m safety transition
+ // to interception, but align at release speed rather than accelerate
+ // toward a separating ball. Resume ordinary release once aligned.
+ // No clock, widened reach or new contact witness.
+ const alignRelease=directionalReleaseHeading!==null&&ballAhead&&
+  ahead>=.30&&ahead<profile.releaseGap&&gap<=.85&&projected<=1.08&&
+  forward-runner>.12&&forward<=configuration.maxSpeedMps&&
+  (newTouch&&stage==='release'&&Math.abs(lateral)>.38||
+   !newTouch&&prior?.directionalReleaseAlignment!=null);
+ const lateralReleaseAlignment=alignRelease&&Math.abs(lateral)>.38;
+ if(alignRelease&&!lateralReleaseAlignment)stage='release';
  if((stage==='release'||stage==='roll')&&(projected>1.08||Math.abs(lateral)>.38))stage='intercept';
+ if(lateralReleaseAlignment)stage='intercept';
  const reachable=gap<=profile.strikeGap&&ahead>=.12&&Math.abs(lateral)<=.24&&
   (forward<=.55||forward-runner<=.45);
  if((stage==='acquire'||stage==='intercept')&&reachable)stage='strike';
  let requestedSpeed;
- if(stage==='release'){
+ if(stage==='release'||lateralReleaseAlignment){
   // Never accelerate merely to reach the new style's cruise speed
   // immediately after a genuine touch. A slower moving ball must not
   // be overtaken by the old minimum-cruise floor. Actual separation,
@@ -106,6 +119,7 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
   target={x:ball.x-unit.x*.42-unit.y*recoverySide*clearance,y:ball.y-unit.y*.42+unit.x*recoverySide*clearance};
  }else target=ahead<.08?{x:ball.x,y:ball.y}:{x:ball.x+unit.x*offset,y:ball.y+unit.y*offset};
  return Object.freeze({phase,stage,witnessTick:witnessed??prior?.witnessTick??null,
+  ...(lateralReleaseAlignment&&!reorient?{directionalReleaseAlignment:directionalReleaseHeading}:{}),
   ...(reorient?{rearRecovery:true,recoverySide,...(opposedRecovery?{opposedRecoveryBearing:Object.freeze({x:unit.x,y:unit.y})}:{})}:{}),
   strikeReady:stage==='strike',requestedSpeedMps:requestedSpeed,releaseGapM:profile.releaseGap,
   aheadM:ahead,relativeForwardMps:forward-runner,target:Object.freeze(target)});
