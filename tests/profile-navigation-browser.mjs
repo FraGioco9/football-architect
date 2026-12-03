@@ -611,7 +611,7 @@ try{
     assert.equal(await page.locator(selector).getAttribute('aria-current'),'page');
     assert.equal(await page.locator('#app-nav-profile').getAttribute('data-shell-identity'),'signin');
    }finally{hold=false;unblock()}
-   await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='ready');
+   await page.waitForFunction(()=>window.fcWorldState?.get().worldStatus==='ready');
    assert.equal(worldReads,before,'Same-document navigation must not repeat the canonical World read');
    assert.equal(await shellUnchanged(),true,'First paint shell survives directory hydration');
   }

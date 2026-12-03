@@ -65,35 +65,35 @@ function selectAwardState(context,visible){
 // S0-12: the official inaugural preseason is not an awards ceremony.
 // Preserve actual recipients and reserve the existing chip geometry.
 function inauguralPreseason(context){
- const snapshot=window.faWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
+ const snapshot=window.fcWorldState?.get?.(),world=snapshot?.world,read=window.fcCompetitionSeasonReadState,data=context?.seasonData;
  if(window.fcDebugEnabled===true||context?.selectedSeason!==1||
     snapshot?.source!=='authoritative'||snapshot.worldStatus!=='ready'||
     !(world?.seasonNumber===0&&world.phase==='unstarted'||world?.seasonNumber===1&&world.phase==='preparing')||
     read?.id!==context.definition.id||read.season!==1)return false;
  return read.state==='empty'&&data==null||
   ['partial','available'].includes(read.state)&&data?.season===1&&data.provenance?.kind==='authoritative'&&
-  window.faWorldClockAdapter?.sameWorld(data.world,world)===true;
+  window.fcWorldClockAdapter?.sameWorld(data.world,world)===true;
 }
 function render(context){
  if(disposed||panel.isConnected===false)return;
- if(!context?.definition){panel.dataset.faContentState='unknown';panel.replaceChildren();lastPresentation=null;return;}
+ if(!context?.definition){panel.dataset.fcContentState='unknown';panel.replaceChildren();lastPresentation=null;return;}
  let ids;
- try{ids=window.faCompetitionRulesView.awardIds(context.definition);}
- catch{panel.dataset.faContentState="unknown";panel.replaceChildren(el("p","app-competition-status","No season awards are available.","competitionAwardsEmpty"));lastPresentation=null;return;}
+ try{ids=window.fcCompetitionRulesView.awardIds(context.definition);}
+ catch{panel.dataset.fcContentState="unknown";panel.replaceChildren(el("p","app-competition-status","No season awards are available.","competitionAwardsEmpty"));lastPresentation=null;return;}
  const byId=new Map(definitions.map(item=>[item.id,item]));
  const visible=ids.map(id=>byId.get(id));
  const awardState=selectAwardState(context,visible);
  // Metadata follows the selected season/revision even when cards are unchanged.
- panel.dataset.faContentState=awardState.state;
- panel.dataset.faContentSeason=String(context.selectedSeason);
- panel.dataset.faContentRevision=String(context.revision??'');
+ panel.dataset.fcContentState=awardState.state;
+ panel.dataset.fcContentSeason=String(context.selectedSeason);
+ panel.dataset.fcContentRevision=String(context.revision??'');
  const preseason=inauguralPreseason(context);
  const presentation=JSON.stringify([ids,awardState.recipients.map(list=>list??null),preseason]);
  const current=panel.querySelector?.(":scope > .fa-awards");
  if(current&&presentation===lastPresentation){
   // A first-paint shell may coexist with already-hydrated cards on route changes.
   panel.querySelector?.('[data-competition-skeleton-root]')?.remove();
-  window.faAppRenderLanguage?.();return;
+  window.fcAppRenderLanguage?.();return;
  }
  const wrap=el("div","fa-awards");
  const sectionNames={honours:[null,null],excellence:["Individual Excellence","awardsExcellence"],performance:["Performance & Position Awards","awardsPerformance"],xi:["Team of the Season","awardsXi"]};
@@ -133,23 +133,23 @@ function render(context){
  // Discard the first-paint skeleton only after live award cards are mounted.
  panel.querySelector?.('[data-competition-skeleton-root]')?.remove();
  lastPresentation=presentation;
- window.faAppRenderLanguage?.();
+ window.fcAppRenderLanguage?.();
 }
 const listener=event=>render(event.detail);
-window.addEventListener("fa:competition-context-change",listener);
-const refresh=()=>render(window.faCompetitionContext);
+window.addEventListener("fc:competition-context-change",listener);
+const refresh=()=>render(window.fcCompetitionContext);
 window.addEventListener('fc:competition-season-read-state',refresh);
-window.addEventListener('fa:source-change',refresh);
-const unsubscribeWorld=window.faWorldState?.subscribe?.(refresh);
+window.addEventListener('fc:source-change',refresh);
+const unsubscribeWorld=window.fcWorldState?.subscribe?.(refresh);
 const dispose=()=>{
  if(disposed)return;disposed=true;
- window.removeEventListener?.("fa:competition-context-change",listener);
+ window.removeEventListener?.("fc:competition-context-change",listener);
  window.removeEventListener?.('fc:competition-season-read-state',refresh);
- window.removeEventListener?.('fa:source-change',refresh);
+ window.removeEventListener?.('fc:source-change',refresh);
  if(typeof unsubscribeWorld==='function')unsubscribeWorld();
  mounted.delete(panel);
 };
-mounted.set(panel,dispose);render(window.faCompetitionContext);return dispose;
+mounted.set(panel,dispose);render(window.fcCompetitionContext);return dispose;
 }
 window.fcMountCompetitionAwards=mountAwards;
 mountAwards();

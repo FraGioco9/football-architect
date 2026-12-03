@@ -183,7 +183,7 @@ test('#574 positions reveal the maximum whole codes and use a +N disclosure',asy
  assert.match(code,/mutation\.target\.closest\?\.\('\.fa-positions-layout'\)/,'internal text changes must not retrigger observers');
  assert.match(code,/const listener=\(\)=>updateFade\(region,false\)/,'horizontal scrolling must not remeasure every player row');
  assert.match(css,/\.fa-positions-visible\{display:block;flex:0 1 auto/,'+N sits right beside the visible positions');
- assert.match(css,/\.fa-positions-cell\[data-fa-compact="true"\] \.fa-positions-more\{display:inline-flex\}/);
+ assert.match(css,/\.fa-positions-cell\[data-fc-compact="true"\] \.fa-positions-more\{display:inline-flex\}/);
  assert.match(css,/\.fa-positions-more:focus-visible\{outline:2px solid var\(--focus\)/);
  assert.match(css,/\.fa-positions-popup\[hidden\]\{display:none\}/);
 });
@@ -237,7 +237,7 @@ test('#574 repeated overflow checks and resize do not lose +N',async()=>{
  const cell={dataset:{}},value={
   textContent:'',
   get scrollWidth(){return this.textContent.length*7},
-  get clientWidth(){return width-(cell.dataset.faCompact==='true'?26:0)}
+  get clientWidth(){return width-(cell.dataset.fcCompact==='true'?26:0)}
  };
  const more={textContent:''},state={value,more,codes:['CB','RB','RWB']};
  assert.equal(ui.updatePositionCompact(cell,state),2);
@@ -248,7 +248,8 @@ test('#574 repeated overflow checks and resize do not lose +N',async()=>{
  width=98;
  assert.equal(ui.updatePositionCompact(cell,state),0);
  assert.equal(value.textContent,'CB, RB, RWB');
- assert.equal(cell.dataset.faCompact,'false');
+ assert.equal(cell.dataset.fcCompact,'false');
+ assert.equal(Object.hasOwn(cell.dataset,'faCompact'),false,'retired compact marker is never written');
  width=74;
  assert.equal(ui.updatePositionCompact(cell,state),1);
  assert.equal(value.textContent,'CB, RB');

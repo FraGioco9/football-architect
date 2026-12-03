@@ -32,11 +32,11 @@ function setup(path='/competitions/it-1/',devSeason=null,registry=routeRegistry,
  const document={addEventListener(){},documentElement:{dataset:devSeason!==null?{fcDevSeasons:'1,2,3,4',fcDevCurrentSeason:String(devSeason)}:{}},getElementById:id=>fields.get(id),querySelector:()=>tablist,
  createElement(){const node=item();node.remove=()=>{menu.options=menu.options.filter(item=>item!==node)};return node}};
  const definition=definitions.find(d=>path.includes('/'+d.slug+'/')||path.includes('/'+d.slug+'?'));
- const window={fcDebugEnabled:devSeason!==null,fcCompetitionInitialSeason:initialPublicSeason,faCompetitionPrebootTabs:prebootSnapshot?{snapshot:()=>prebootSnapshot,dispose(){this.disposed=true}}:undefined,faRoutesRegistry:registry,faCompetitionRules:rules,faCompetitionContext:definition?{definition}:null,faCompetitionContextApi:{selectSeason:season=>contextSeasons.push(Number(season))},faCompetitionModel:competitionModel,get location(){return stack[cursor]},history:{
+ const window={fcDebugEnabled:devSeason!==null,fcCompetitionInitialSeason:initialPublicSeason,faCompetitionPrebootTabs:prebootSnapshot?{snapshot:()=>prebootSnapshot,dispose(){this.disposed=true}}:undefined,faRoutesRegistry:registry,fcCompetitionRules:rules,fcCompetitionContext:definition?{definition}:null,fcCompetitionContextApi:{selectSeason:season=>contextSeasons.push(Number(season))},fcCompetitionModel:competitionModel,get location(){return stack[cursor]},history:{
   replaceState(a,b,url){stack[cursor]=new URL(url,stack[cursor])},
   pushState(a,b,url){stack.splice(cursor+1);stack.push(new URL(url,stack[cursor]));cursor++}},
   dispatchEvent(){},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn){removed.push(k);delete events[k]}}};
- if(lifecycle){window.requestAnimationFrame=fn=>frames.push(fn);window.faWorldState={subscribe(fn){subscriptions.add(fn);return ()=>subscriptions.delete(fn)}};}
+ if(lifecycle){window.requestAnimationFrame=fn=>frames.push(fn);window.fcWorldState={subscribe(fn){subscriptions.add(fn);return ()=>subscriptions.delete(fn)}};}
  runInNewContext(source,{document,window,URL,AbortController,ResizeObserver:lifecycle?class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}:undefined,sessionStorage:{getItem(key){scrollKeys.push(key);return key.startsWith('football-conductor:competition-tabs-scroll:')&&restoredScroll!==null?String(restoredScroll):null},setItem(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  return {window,document,tabs,fields,tablist,events,contextSeasons,scrollKeys,frames,subscriptions,removed,observers,back(){cursor--;events.popstate()},forward(){cursor++;events.popstate()},count:()=>stack.length};
 }
@@ -331,16 +331,16 @@ test('DEV future seasons clamp to progress while unresolved public URLs keep the
 test('Debug OFF defers clamping until public world is actually verified',()=>{
  const s=setup('/competitions/it-1/fixtures?season=2&matchday=9');
  s.window.fcDebugEnabled=false;
- s.window.faWorldState={get:()=>({source:'authoritative',world:null})};
- s.events['fa:source-change']();
+ s.window.fcWorldState={get:()=>({source:'authoritative',world:null})};
+ s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'2',
   'Source change with unknown world cannot redirect Season 2 to Season 1');
  assert.equal(s.window.location.search,'?season=2&matchday=9');
- s.window.faWorldState={get:()=>({source:'authoritative',world:{seasonNumber:2}})};
- s.events['fa:source-change']();
+ s.window.fcWorldState={get:()=>({source:'authoritative',world:{seasonNumber:2}})};
+ s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'2','Verified Season 2 stays selected');
- s.window.faWorldState={get:()=>({source:'authoritative',world:{seasonNumber:1}})};
- s.events['fa:source-change']();
+ s.window.fcWorldState={get:()=>({source:'authoritative',world:{seasonNumber:1}})};
+ s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'1','Verified Season 1 redirects future Season 2');
  assert.equal(s.window.location.search,'?matchday=9');
 });
@@ -525,14 +525,18 @@ test('NAV-PERSIST-01 Competition tabs dispose stale routes, subscriptions and sc
  assert.equal(s.window.location.href,target);assert.equal(observed,0);
  dispose();dispose();assert.equal(s.subscriptions.size,0);assert.equal(s.window.faCompetitionRoute,undefined);
  assert.equal(s.events.popstate,undefined);assert.equal(s.events.resize,undefined);assert.equal(s.tabs[2].events.click,undefined);assert.equal(s.observers[0].disconnected,true);
- for(const frame of s.frames.splice(0))frame();assert.equal(s.document.documentElement.dataset.faTabsRestored,undefined);
+ for(const frame of s.frames.splice(0))frame();assert.equal(s.document.documentElement.dataset.fcTabsRestored,undefined);
  s.window.history.pushState(null,'','/competitions/it-2/fixtures?season=1&matchday=12');
  const fresh=s.window.fcMountCompetitionTabs(s.document),freshApi=s.window.faCompetitionRoute;
  assert.notEqual(fresh,dispose);assert.notEqual(freshApi,api);assert.equal(freshApi.get().matchday,12);
  const current=s.window.location.href;api.set({view:'history'});assert.equal(api.setPublicSeasonLimit(2),false);stalePop();staleClick();staleWorld({source:'authoritative',worldStatus:'ready',world:{seasonNumber:2}});
  assert.equal(s.window.location.href,current);assert.equal(observed,0);assert.equal(s.subscriptions.size,1);
  freshApi.set({view:'stats'});assert.equal(s.window.location.pathname,'/competitions/it-2/stats');
+ for(let i=0;i<2;i++)for(const frame of s.frames.splice(0))frame();
+ assert.equal(s.document.documentElement.dataset.fcTabsRestored,'true');
+ assert.equal(s.document.documentElement.dataset.faTabsRestored,undefined);
  fresh();assert.equal(s.subscriptions.size,0);assert.equal(s.observers[1].disconnected,true);
+ assert.equal(s.document.documentElement.dataset.fcTabsRestored,undefined);
 });
 
 test('NAV-PERSIST-01 History season links stay in the current competition controller',()=>{
@@ -595,4 +599,28 @@ test('Non-Standings deep links remove stale table state without adding history',
   assert.equal(s.window.location.hash,'#top');
   assert.equal(s.count(),1);
  }
+});
+
+test('standings legend uses canonical signature and preserves unchanged nodes',()=>{
+ const pageSource=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
+ const start=pageSource.indexOf('  function refreshSeasonPresentation(){');
+ const end=pageSource.indexOf('  function renderPostseasonResolution(',start);
+ assert.ok(start>=0&&end>start);
+ const element=()=>({dataset:{},children:[],setAttribute(){},append(...nodes){this.children.push(...nodes)}});
+ const list=element();let replacements=0;
+ list.replaceChildren=(...nodes)=>{replacements++;list.children=nodes};
+ const host={querySelector:()=>list};
+ const selected={id:'it-1'},outcomes=[{kind:'promotion',from:1,to:2}];
+ const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:()=>host,createElement:element};
+ const window={fcCompetitionContext:{definition:selected,seasonData:{}},fcCompetitionRules:{outcomeStyle:()=> 'promotion'},fcCompetitionRulesView:{standingsLegendOutcomes:()=>outcomes,legendLabel:(_selected,_outcome,lang)=>lang}};
+ const context={document,window,activeStandingsSubview:'overall',hasPlayedLeagueMatches:()=>true};
+ const refresh=runInNewContext(pageSource.slice(start,end)+'\nrefreshSeasonPresentation;',context);
+ refresh();const first=list.children[0];
+ assert.equal(replacements,1);assert.equal(host.hidden,false);
+ assert.equal(list.dataset.fcLegendSignature,JSON.stringify(['en','it-1',outcomes]));
+ assert.equal(list.dataset.faLegendSignature,undefined);
+ refresh();assert.equal(replacements,1);assert.equal(list.children[0],first);
+ context.activeStandingsSubview='away';refresh();assert.equal(host.hidden,true);assert.equal(replacements,1);
+ document.documentElement.lang='it';refresh();assert.equal(replacements,2);assert.notEqual(list.children[0],first);
+ assert.equal(list.dataset.fcLegendSignature,JSON.stringify(['it','it-1',outcomes]));
 });

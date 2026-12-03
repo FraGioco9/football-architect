@@ -287,7 +287,7 @@ if(nav.dataset.nav01Bound==='true'){
     current.onfinish=()=>{if(motion!==current)return;submenu.hidden=!opening;submenu.classList.remove('nav01-is-animating');motion=null;};
    }
    try{sessionStorage.setItem('fc-nav01-expanded',String(opening));sessionStorage.removeItem('fa-nav01-expanded');}catch{}
-   window.faSidebarPaint?.();
+   window.fcSidebarPaint?.();
   };
   button.addEventListener('click',event=>{event.stopImmediatePropagation();toggle();},true);
   // The inline first-paint handler intercepts Enter; capture it here to preserve animation.
@@ -295,7 +295,7 @@ if(nav.dataset.nav01Bound==='true'){
   button.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();toggle();}},true);
  }
  for(const link of nav.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
- window.faSidebarPaint?.();syncHistoryNav();return;
+ window.fcSidebarPaint?.();syncHistoryNav();return;
 }
 const lang={en:['World','Domestic','International','Explore','Clubs','Guide','Competitions','Players','Matches','History'],de:['Welt','National','International','Entdecken','Vereine','Handbuch','Wettbewerbe','Spieler','Spiele','Geschichte'],es:['Mundo','Nacionales','Internacionales','Explorar','Clubes','Guía','Competiciones','Jugadores','Partidos','Historia'],fr:['Monde','Nationales','Internationales','Explorer','Clubs','Guide','Compétitions','Joueurs','Matchs','Histoire'],it:['Mondo','Nazionali','Internazionali','Esplora','Club','Guida','Competizioni','Giocatori','Partite','Storia']};
 const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],de:['Start','Dashboard','Kalender','Einstellungen','Karriereseiten'],es:['Inicio','Panel','Calendario','Ajustes','Páginas de carrera'],fr:['Accueil','Tableau de bord','Calendrier','Paramètres','Pages de carrière'],it:['Inizio','Dashboard','Calendario','Impostazioni','Pagine della carriera']};
@@ -358,11 +358,11 @@ function alignFragment(){
  pane.scrollTo({top:pane.scrollTop+target.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientTop-padding,behavior:'instant'});
 }
 function syncFragment(){cancelAnimationFrame(fragmentFrame);fragmentFrame=requestAnimationFrame(alignFragment);}
-window.faSidebarAlignFragment=alignFragment;
+window.fcSidebarAlignFragment=alignFragment;
 window.addEventListener('hashchange',syncFragment);
 window.addEventListener('load',syncFragment,{once:true});window.addEventListener('pageshow',syncFragment);
 document.addEventListener('DOMContentLoaded',syncFragment,{once:true});
 nav.addEventListener('click',event=>{const link=event.target.closest('a[href]');if(!link)return;const url=new URL(link.href,location.href);if(url.pathname===location.pathname&&url.hash)syncFragment();});
-window.faSidebarPaint=paint;nav.dataset.nav01Bound='true';syncHistoryNav();
+window.fcSidebarPaint=paint;nav.dataset.nav01Bound='true';syncHistoryNav();
 new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});paint();
 })();

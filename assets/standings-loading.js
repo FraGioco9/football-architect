@@ -3,9 +3,9 @@
   const views=['stats','history','awards'];
   // Only a verified empty result for the selected season/revision may hide a skeleton.
   function confirmedEmpty(panel,context,route){
-    return !!panel&&!!context&&panel.dataset.faContentState==='empty'&&
-      panel.dataset.faContentSeason===String(context.selectedSeason)&&
-      panel.dataset.faContentRevision===String(context.revision??'')&&
+    return !!panel&&!!context&&panel.dataset.fcContentState==='empty'&&
+      panel.dataset.fcContentSeason===String(context.selectedSeason)&&
+      panel.dataset.fcContentRevision===String(context.revision??'')&&
       (!route?.season||String(route.season)===String(context.selectedSeason));
   }
   function createStandingsLoading(update,updateView=()=>{}){
@@ -35,7 +35,7 @@
       const panel=panels.get(view);
       if(!panel?.querySelector||!page.querySelector)return;
       let current=panel.querySelector('[data-competition-skeleton-root]');
-      if(!loading||view!=='history'&&confirmedEmpty(panel,root.faCompetitionContext,root.faCompetitionRoute?.get?.())){current?.remove();return;}
+      if(!loading||view!=='history'&&confirmedEmpty(panel,root.fcCompetitionContext,root.faCompetitionRoute?.get?.())){current?.remove();return;}
       const preview=root.fcDebugEnabled===true&&root.document.documentElement.dataset.fcDevSeasons!==undefined;
       const season=Number((preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??(preview?root.faFixturesInitialProgress?.currentSeason:undefined)??1);
       if(view==='history'&&preview&&season===0){
@@ -48,7 +48,7 @@
       const key=view==='stats'?'stats-'+selected:view==='history'?'history-preview':'awards';
       if(current?.dataset.competitionSkeletonRoot!==key){
         const template=page.querySelector('template[data-competition-skeleton="'+key+'"]');
-        if(template){current?.remove();panel.append(template.content.cloneNode(true));current=panel.querySelector('[data-competition-skeleton-root]');root.faAppRenderLanguage?.();}
+        if(template){current?.remove();panel.append(template.content.cloneNode(true));current=panel.querySelector('[data-competition-skeleton-root]');root.fcAppRenderLanguage?.();}
       }
       if(view==='history'&&current?.querySelectorAll){
         // On refresh, keep the same labels and footer geometry as the selected scope.
@@ -94,10 +94,10 @@
       const history=panels.get('history');
       // A global bootstrap may settle before the History-specific provider.
       // Keep the real panel's shell until its own data/verified empty state is committed.
-      const historyPending=history?.dataset.faHistoryContentReady!=='true';
+      const historyPending=history?.dataset.fcHistoryContentReady!=='true';
       const historyBusy=loading||Boolean(local.history)||historyPending;
       if(state.faStandingsLoading!==String(loading))state.faStandingsLoading=String(loading);
-      if(state.faHistoryLoading!==String(historyBusy))state.faHistoryLoading=String(historyBusy);
+      if(state.fcHistoryLoading!==String(historyBusy))state.fcHistoryLoading=String(historyBusy);
       for(const view of ['standings','fixtures','postseason',...views]){
         const busy=view==='history'?historyBusy:loading||Boolean(local[view]);
         panels.get(view)?.setAttribute('aria-busy',String(busy));
@@ -106,14 +106,14 @@
     };
     // Explicit completion contract shared by public and DEV History presenters.
     // Loading CSS and DOM removal update together, so no intermediate blank frame.
-    const setReady=root.faHistorySetReady=ready=>{
+    const setReady=root.fcHistorySetReady=ready=>{
       if(disposed)return;
       const panel=panels.get('history');
-      if(panel)panel.dataset.faHistoryContentReady=String(ready);
+      if(panel)panel.dataset.fcHistoryContentReady=String(ready);
       render();
     };
     const api=root.faStandingsLoading=createStandingsLoading(loading=>{requestsLoading=loading;render();},(view,loading)=>{
-      local[view]=loading;root.document.documentElement.dataset['fa'+view[0].toUpperCase()+view.slice(1)+'Loading']=String(loading);render();
+      local[view]=loading;root.document.documentElement.dataset[view==='history'?'fcHistoryLoading':'fa'+view[0].toUpperCase()+view.slice(1)+'Loading']=String(loading);render();
     });
     const sourceObserver=new root.MutationObserver(render);sourceObserver.observe(root.document.documentElement,{attributes:true,
       attributeFilter:['data-fc-dev-standings-pending','data-fc-debug-pending','data-fc-dev-season-transition']});
@@ -123,9 +123,9 @@
       if(disposed)return;disposed=true;api.dispose();sourceObserver.disconnect?.();observer.disconnect?.();
       if(root.faStandingsLoading===api){
         delete root.faStandingsLoading;
-        for(const key of ['faStandingsLoading','faHistoryLoading','faStatsLoading','faAwardsLoading'])delete root.document.documentElement.dataset[key];
+        for(const key of ['faStandingsLoading','fcHistoryLoading','faStatsLoading','faAwardsLoading'])delete root.document.documentElement.dataset[key];
       }
-      if(root.faHistorySetReady===setReady)delete root.faHistorySetReady;
+      if(root.fcHistorySetReady===setReady)delete root.fcHistorySetReady;
       if(mounted?.dispose===dispose)mounted=null;
     }
     mounted={page,dispose};return dispose;

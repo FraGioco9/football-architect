@@ -29,7 +29,7 @@
    if(state.value.textContent!==visible)state.value.textContent=visible;
    if(state.more.textContent!==badge)state.more.textContent=badge;
    const compact=String(hidden>0);
-   if(cell.dataset.faCompact!==compact)cell.dataset.faCompact=compact;
+   if(cell.dataset.fcCompact!==compact)cell.dataset.fcCompact=compact;
    return state.value.clientWidth>0&&state.value.scrollWidth<=state.value.clientWidth+1;
   };
   const plan=visiblePositionPlan(state.codes,paint);
@@ -134,7 +134,7 @@
       if(previous){
        if(activeButton&&cell.contains(activeButton))closePopup();
        cell.textContent=previous.full;cell.classList.remove('fa-positions-cell');
-       delete cell.dataset.faCompact;positionCells.delete(cell);
+       delete cell.dataset.fcCompact;positionCells.delete(cell);
       }
       continue;
      }

@@ -25,12 +25,12 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    // only to the presentation API after its asynchronous reader is suspended.
    await page.route('**/api/**',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
    await page.goto('http://app.localhost:2000/competitions/'+id+'/stats?season=1',{waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>window.faCompetitionContextApi&&window.faCompetitionContext?.selectedSeason===1&&window.fcCompetitionStats);
+   await page.waitForFunction(()=>window.fcCompetitionContextApi&&window.fcCompetitionContext?.selectedSeason===1&&window.fcCompetitionStats);
    timing.sample('public-bootstrap-ready',timing.now()-phaseStart);
    phaseStart=timing.now();
-   assert.equal(await page.evaluate(()=>{window.fcDevPreviewMode=true;return window.faCompetitionContextApi.setDebugSeason(1)}),true);
+   assert.equal(await page.evaluate(()=>{window.fcDevPreviewMode=true;return window.fcCompetitionContextApi.setDebugSeason(1)}),true);
    await page.evaluate(()=>{
-    const c=window.faCompetitionContext,capacity=c.definition.capacity,countries=['IT','ENG','ES','DE','FR','PT','NL','BR'];
+    const c=window.fcCompetitionContext,capacity=c.definition.capacity,countries=['IT','ENG','ES','DE','FR','PT','NL','BR'];
     const participants=Array.from({length:capacity},(_,i)=>({countryId:capacity===16?'IT':countries[Math.floor(i/3)],clubId:capacity===16?i+1:i%3+1,primaryName:'QA Club '+(i+1)}));
     const teams=participants.map(club=>({clubKey:club.countryId+'-'+club.clubId,clubName:club.primaryName,mp:1,gf:1,ga:1,w:0,cs:0,ppg:1,gd:0,unbeatenStreak:1}));
     const data={season:1,rulesVersion:c.definition.rules.version,participants,fixtures:[],results:[],status:'partial',provenance:{kind:'authoritative',sourceRef:'isolated-browser-fixture'},statistics:{standings:[],overview:{matchesPlayed:8,totalGoals:16,goalsPerMatch:2},teams,players:[]}};
@@ -40,7 +40,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
      next.statistics.players=mode==='fallback'?[]:Array.from({length:mode==='mixed'?11:22},(_,i)=>({playerId:i+1,name:i===0?null:'QA Player '+String(i+1).padStart(2,'0'),clubKey:mode==='mixed'||i<11?'IT-1':'IT-2',appearances:1,starts:1,minutes:i===0?75:90,goals:i===1?2:i<8?1:0}));
      if(mode==='no-games'){next.statistics.players=[];next.statistics.overview={matchesPlayed:0,totalGoals:0,goalsPerMatch:0};}
      if(mode==='archive'){next.seasonState={day:56,phase:'closed'};next.status='available';next.statistics.players=[{playerId:58,name:'Archived Player',clubKey:'IT-1',appearances:30,starts:30,minutes:2700,goals:2,averageRating:6.75,ratedAppearances:20,cleanSheets:10}];}
-     if(!window.faCompetitionContextApi.replaceSeasonData(next,window.faCompetitionContext.revision))throw Error('Stats fixture rejected');
+     if(!window.fcCompetitionContextApi.replaceSeasonData(next,window.fcCompetitionContext.revision))throw Error('Stats fixture rejected');
     };
     window.__stats643Supply('real');
    });
@@ -203,7 +203,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    mkdirSync('int24-browser-artifacts',{recursive:true});
    await page.screenshot({path:`int24-browser-artifacts/stats-643-${engine}-${id}-${width}.png`,fullPage:true});
    // A season change must clear the previous player identities immediately.
-   await page.evaluate(()=>{window.faCompetitionContextApi.setDebugSeason(2);window.faCompetitionContextApi.selectSeason(2)});
+   await page.evaluate(()=>{window.fcCompetitionContextApi.setDebugSeason(2);window.fcCompetitionContextApi.selectSeason(2)});
    assert.equal(await cards.locator('a[href^="/players/"]').count(),0);
    timing.sample('restore-screenshot-and-season-invalidation',timing.now()-phaseStart);
    checks++;

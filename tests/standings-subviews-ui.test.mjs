@@ -44,7 +44,7 @@ test('all supported languages have the six view labels and accessible group name
 });
 test('standings subview switch is in-memory, route-preserving and handles history',()=>{
  const start=controller.indexOf('const setSubview=next=>');
- const end=controller.indexOf("on(window,'fa:competition-context-change',refresh);",start);
+ const end=controller.indexOf("on(window,'fc:competition-context-change',refresh);",start);
  const navigation=controller.slice(start,end);
  assert.ok(start>0&&end>start);
  assert.match(navigation,/history\.pushState/);

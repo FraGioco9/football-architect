@@ -28,7 +28,7 @@ function fixture(id){
  const panel=node('section'),card=node('article');card.dataset.historyPlayerRecord='seasonGoals';card.dataset.historyScope='season';
  card.append(node('h5','Goals'));panel.append(card);document.body.append(panel);
  document.getElementById=id=>id==='competition-panel-history'?panel:null;document.querySelector=()=>null;
- const window={faRoutesRegistry:routeRegistry,faCompetitionModel:model,faCompetitionContext:{definition,currentDefinition:definition,seasonData:{participants:definition.category==='domestic'?domesticManifest.find(d=>d.id===id).clubs.slice(0,2):[{countryId:'IT',clubId:1,primaryName:'Italian Club'},{countryId:'ENG',clubId:1,primaryName:'English Club'}]}},addEventListener(){}};
+ const window={faRoutesRegistry:routeRegistry,fcCompetitionModel:model,fcCompetitionContext:{definition,currentDefinition:definition,seasonData:{participants:definition.category==='domestic'?domesticManifest.find(d=>d.id===id).clubs.slice(0,2):[{countryId:'IT',clubId:1,primaryName:'Italian Club'},{countryId:'ENG',clubId:1,primaryName:'English Club'}]}},addEventListener(){}};
  runInNewContext(readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8'),{window,document});
  return {window,document,panel,card,definition};
 }
@@ -37,7 +37,7 @@ test('SEASON-CUP-DIALOG: actual History details retain country-qualified clubs a
   const r=fixture(id),row=(playerId,playerName,countryId,goals)=>({playerId,playerName,countryId,clubId:1,goals,assists:0,appearances:1,cleanSheets:0});
   const payload={source:'canonical',competitionId:id,coverage:'complete',provenance:{approved:true},seasons:[{seasonId:1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:r.definition.rules.version,rulesSnapshot:r.definition.rules,playerStats:[row('p1','First Player','IT',3),row('p1','First Player','ENG',3),row('p2','Second Player','ENG',6)]}]};
   const before=JSON.stringify(payload);
-  assert.doesNotThrow(()=>r.window.faHistoryPlayerRecords.applyCanonicalHistory(payload));
+  assert.doesNotThrow(()=>r.window.fcHistoryPlayerRecords.applyCanonicalHistory(payload));
   const trigger=walk(r.card).find(n=>n.dataset.historyDetail==='seasonGoals');assert.ok(trigger);
   assert.doesNotThrow(()=>r.panel.emit('click',{target:trigger}));
   const dialog=walk(r.document.body).find(n=>n.tagName==='dialog');assert.equal(dialog?.open,true);
@@ -58,7 +58,7 @@ test('SEASON-LEGACY-DIALOG: approved domestic player history links every divisio
   const r=fixture(definition.id),row=(playerId,playerName)=>({playerId,playerName,clubId:club.clubId,goals:3,assists:0,appearances:1,cleanSheets:0});
   const payload={source:'canonical',competitionId:definition.id,coverage:'complete',provenance:{approved:true},seasons:[{seasonId:1,status:'completed',dataStatus:'approved',playerStatsComplete:true,playerStats:[row('p1','First'),row('p2','Second')]}]};
   const before=JSON.stringify(payload);
-  assert.doesNotThrow(()=>r.window.faHistoryPlayerRecords.applyCanonicalHistory(payload),definition.id);
+  assert.doesNotThrow(()=>r.window.fcHistoryPlayerRecords.applyCanonicalHistory(payload),definition.id);
   const trigger=walk(r.card).find(n=>n.dataset.historyDetail==='seasonGoals');
   assert.ok(trigger,definition.id+' history trigger');
   r.panel.emit('click',{target:trigger});
@@ -81,7 +81,7 @@ test('SEASON-LEGACY-DIALOG: approved domestic player history links every divisio
 });
 
 test('closed season records combine transfers, preserve frozen identity and clear incomplete history',()=>{
- const r=fixture('int-1'),records=r.window.faHistoryPlayerRecords;
+ const r=fixture('int-1'),records=r.window.fcHistoryPlayerRecords;
  const row={playerId:8,name:'Current name',archivedName:'Archived name',clubKey:'IT-1',goals:4,assists:null};
  records.applyRecordSeasons([{season:1,players:[row,{...row,clubKey:'ENG-1',goals:2}]},{season:2,players:[{...row,goals:5}]}]);
  assert.equal(walk(r.card).find(n=>n.className==='app-competition-stat-value').textContent,'6');
@@ -96,12 +96,12 @@ test('goal contributions and MVP awards use recorded values and preserve unknown
  const row={playerId:8,clubKey:'IT-1',goals:3,assists:2,appearances:2,mvpAwards:1,mvpCoveredAppearances:2};
  for(const [metric,expected] of [['seasonContributions','5'],['totalMvpAwards','1']]){
   r.card.dataset.historyPlayerRecord=metric;
-  r.window.faHistoryPlayerRecords.clear();
-  r.window.faHistoryPlayerRecords.applyRecordSeasons([{season:1,players:[row]}]);
+  r.window.fcHistoryPlayerRecords.clear();
+  r.window.fcHistoryPlayerRecords.applyRecordSeasons([{season:1,players:[row]}]);
   assert.equal(walk(r.card).find(n=>n.className==='app-competition-stat-value').textContent,expected);
  }
  r.card.dataset.historyPlayerRecord='totalContributions';
- r.window.faHistoryPlayerRecords.applyRecordSeasons([{season:1,players:[{...row,assists:null}]}]);
+ r.window.fcHistoryPlayerRecords.applyRecordSeasons([{season:1,players:[{...row,assists:null}]}]);
  assert.equal(r.card.dataset.historyFilled,'false');
  r.card.dataset.historyPlayerRecord='totalMvpAwards';
  for(const mixed of [
@@ -109,7 +109,7 @@ test('goal contributions and MVP awards use recorded values and preserve unknown
   [{season:1,players:[row]},{season:2,players:[{...row,mvpAwards:1,mvpCoveredAppearances:1}]}],
   [{season:1,players:[row]},{season:2,players:null}]
  ]){
-  r.window.faHistoryPlayerRecords.applyRecordSeasons(mixed);
+  r.window.fcHistoryPlayerRecords.applyRecordSeasons(mixed);
   assert.equal(r.card.dataset.historyFilled,'false',
    'unverified seasons and positive partial awards must not become all-time records');
  }
@@ -117,7 +117,7 @@ test('goal contributions and MVP awards use recorded values and preserve unknown
 
 test('a single holder has a face and independent player, recorded club and season links on the card',()=>{
  const r=fixture('int-1');
- r.window.faHistoryPlayerRecords.applyRecordSeasons([{season:2,players:[{playerId:8,archivedName:'Historical Player',clubKey:'ENG-1',goals:3}]}]);
+ r.window.fcHistoryPlayerRecords.applyRecordSeasons([{season:2,players:[{playerId:8,archivedName:'Historical Player',clubKey:'ENG-1',goals:3}]}]);
  const nodes=walk(r.card),links=nodes.filter(n=>n.tagName==='a');
  assert.deepEqual(links.map(a=>a.href),['/players/8','/clubs/eng/1/overview','/competitions/int-1/standings?season=2']);
  assert.ok(links.every(a=>a.className.includes('app-world-standing-club-link')));

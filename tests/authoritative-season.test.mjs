@@ -398,7 +398,7 @@ test('PERF-API-657 competition controller restores cached season before starting
  const page=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
  assert.match(page,/createCompetitionSeasonReadCache/);
  assert.match(page,/if\(cached\)\{[\s\S]*?loader\.cancel\(\);[\s\S]*?acceptSeasonData\(cached\.data,c\.revision,true\)/);
- assert.match(page,/lastSuccessfulRead=worldReadKey\(window\.faCompetitionContext,snapshot\)/);
+ assert.match(page,/lastSuccessfulRead=worldReadKey\(window\.fcCompetitionContext,snapshot\)/);
  assert.match(page,/seasonReadCache\.clear\(\)/,'DEV source toggles must invalidate the season cache');
 });
 

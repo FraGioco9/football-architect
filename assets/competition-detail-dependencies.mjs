@@ -3,10 +3,10 @@
 // mount APIs; the page controller owns each returned disposable instance.
 import {buildFixturesShellConfig,mountCompetitionFirstPaint} from './competition-first-paint.mjs';
 const definitions={
- 'world-calendar-model.js':{ready:w=>w.faWorldCalendarModel,load:()=>import('./world-calendar-model.js')},
- 'competition-rules.js':{ready:w=>w.faCompetitionRules,load:()=>import('./competition-rules.js')},
- 'competition-rules-view.js':{ready:w=>w.faCompetitionRulesView,load:()=>import('./competition-rules-view.js')},
- 'competition-model.js':{ready:w=>w.faCompetitionModel,load:()=>import('./competition-model.js')},
+ 'world-calendar-model.js':{ready:w=>w.fcWorldCalendarModel,load:()=>import('./world-calendar-model.js')},
+ 'competition-rules.js':{ready:w=>w.fcCompetitionRules,load:()=>import('./competition-rules.js')},
+ 'competition-rules-view.js':{ready:w=>w.fcCompetitionRulesView,load:()=>import('./competition-rules-view.js')},
+ 'competition-model.js':{ready:w=>w.fcCompetitionModel,load:()=>import('./competition-model.js')},
  'standings-loading.js':{ready:w=>w.fcMountStandingsLoading,load:()=>import('./standings-loading.js')},
  'competition-page.js':{ready:w=>w.fcMountCompetitionPage,load:()=>import('./competition-page.js')},
  'club-crests.js':{ready:w=>w.fcClubCrestRendererReady,load:()=>import('./club-crests.js')},
@@ -25,7 +25,7 @@ export async function loadCompetitionDetailDependency(name,win=window){
  if(shared.has(name)){
   // Persistent navigation already owns the app/search shell; importing a
   // second classic initializer would duplicate document listeners.
-  if(typeof win.faAppRenderView!=='function'||typeof win.faAppRenderLanguage!=='function')throw Error('Persistent shell unavailable');
+  if(typeof win.fcAppRenderView!=='function'||typeof win.fcAppRenderLanguage!=='function')throw Error('Persistent shell unavailable');
   return;
  }
  if(!Object.hasOwn(definitions,name))throw Error('Unapproved competition dependency');
@@ -35,7 +35,7 @@ export async function loadCompetitionDetailDependency(name,win=window){
 export async function prepareCompetitionDetail(competitionId,{win=window,fetchImpl=fetch}={}){
  if(!/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(competitionId))throw Error('Invalid competition identity');
  for(const name of ['competition-model.js','world-calendar-model.js','competition-rules.js','competition-rules-view.js'])await loadCompetitionDetailDependency(name,win);
- const model=win.faCompetitionModel;
+ const model=win.fcCompetitionModel;
  const promise=win.fcCompetitionManifestPromise||=(async()=>{
   const response=await fetchImpl('/competitions/_shared/compact.json',{credentials:'same-origin'});
   if(!response.ok)throw Error('Competition data unavailable');
@@ -45,7 +45,7 @@ export async function prepareCompetitionDetail(competitionId,{win=window,fetchIm
  catch(error){if(win.fcCompetitionManifestPromise===promise)delete win.fcCompetitionManifestPromise;throw error;}
  const definition=model.competitionById(manifest,competitionId);
  if(!definition||definition.id!==competitionId)throw Error('Unknown competition');
- const config=buildFixturesShellConfig(definition,win.faCompetitionRules,win.faCompetitionRulesView,win.faWorldCalendarModel);
+ const config=buildFixturesShellConfig(definition,win.fcCompetitionRules,win.fcCompetitionRulesView,win.fcWorldCalendarModel);
  // Prepare mount entrypoints before the atomic shell commit. These libraries
  // are inert outside their existing cold page, and already loaded on a
  // competition route. No controller is mounted against fetched HTML.

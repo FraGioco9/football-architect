@@ -15,7 +15,7 @@ test("AWARDS-02-UI-QA-01: all five existing app dictionaries provide every award
 test("AWARDS-02-UI-QA-01: rendered labels and accessible pitch use shared i18n",()=>{
  assert.match(awards,/node\.dataset\.appI18n=key/);
  assert.match(awards,/pitch\.dataset\.appAria="awardsPitchAria"/);
- assert.match(awards,/window\.faAppRenderLanguage\?\.\(\)/);
+ assert.match(awards,/window\.fcAppRenderLanguage\?\.\(\)/);
  for(const key of keys.filter(k=>k!=="awardsPitchAria"))assert.ok(awards.includes('"'+key+'"'),"unbound award label "+key);
 });
 test("AWARDS-02-UI-QA-01: mobile layout and light theme are scoped",()=>{

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
 import {loadCompetitionCatalogue} from "../tools/competition-catalogue.mjs";
 const require=createRequire(import.meta.url);
 const {validateCompetition,normalizeCompetition,phaseMetrics,outcomeAt}=require("../assets/competition-rules.js");
@@ -72,5 +74,28 @@ test("catalogue preserves country/tier and approved rule version identity",()=>{
      assert.ok(["int-1","int-2"].includes(item.id));
      assert.equal(item.rules.version,"international-int24-v1");
    }
+ }
+});
+
+test("Competition Rules browser namespace matches the CommonJS sporting contract",()=>{
+ const window={};
+ for(const file of ["world-calendar-model.js","competition-rules.js","competition-rules-view.js"]){
+  runInNewContext(readFileSync(new URL("../assets/"+file,import.meta.url),"utf8"),{window});
+ }
+ const browser=window.fcCompetitionRules,node=require("../assets/competition-rules.js");
+ const view=require("../assets/competition-rules-view.js");
+ assert.ok(browser);
+ assert.equal(window.faCompetitionRules,undefined,"retired browser global is not installed");
+ assert.deepEqual(Object.keys(browser),Object.keys(node));
+ assert.equal(Object.isFrozen(browser),true);
+ assert.equal(Object.isFrozen(node),true);
+ const plain=value=>JSON.parse(JSON.stringify(value));
+ for(const item of items){
+  assert.deepEqual(plain(browser.validateCompetition(item)),plain(node.validateCompetition(item)),item.id);
+  assert.deepEqual(plain(browser.phaseMetrics(item,"league")),plain(node.phaseMetrics(item,"league")),item.id);
+  assert.deepEqual(plain(browser.fixtureChoices(item)),plain(node.fixtureChoices(item)),item.id);
+  for(const lang of ["en","de","es","fr","it"]){
+   assert.equal(window.fcCompetitionRulesView.renderRules(item,lang),view.renderRules(item,lang),item.id+" "+lang);
+  }
  }
 });

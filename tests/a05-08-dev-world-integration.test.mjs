@@ -25,12 +25,12 @@ test('A05-08: DEV Season 0 dispatches a null public snapshot; reactivation remai
  assert.equal(clock.snapshot(),null);
  assert.equal(clock.setDay(25),false);
  assert.equal(dispatched.find(e=>e.name==='fc:world-clock-snapshot')?.detail,null);
- assert.equal(globalThis.faWorldClockAdapter.normalize(clock.snapshot()).current,null);
+ assert.equal(globalThis.fcWorldClockAdapter.normalize(clock.snapshot()).current,null);
  assert.equal(clock.setSeason(1),true);
  assert.equal(clock.setDay(22),true);
- const normal=globalThis.faWorldClockAdapter.normalize(clock.snapshot());
+ const normal=globalThis.fcWorldClockAdapter.normalize(clock.snapshot());
  assert.deepEqual(normal.current,{season:1,day:22});
- assert.ok(globalThis.faWorldClockAdapter.project(1,clock.snapshot()).days.flatMap(d=>d.events).every(e=>e.competitions.every(c=>c.status===null)));
+ assert.ok(globalThis.fcWorldClockAdapter.project(1,clock.snapshot()).days.flatMap(d=>d.events).every(e=>e.competitions.every(c=>c.status===null)));
 });
 
 test('DEV clock snapshot uses the FC global without changing calendar fallback',()=>{

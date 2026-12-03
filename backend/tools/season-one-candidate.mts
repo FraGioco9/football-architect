@@ -19,7 +19,7 @@ const sourceChecksums:Readonly<Record<string,string>>={
  "data/divisions.json": "3a9de975a1916aefe19e0e85ba39dbec66a3cdb32fab6618a1e732976107d4b3",
  "data/international-competitions.json": "56ef86848e58010f31aeaba46fe5027dede3af2a33db4b558025cc8490f51f65",
  "backend/catalogues/season-1.participants.json": "f09cda2533f4cb8b77eac1fe5c5d96c992238530786ff49c7999715fc3770d93",
- "assets/world-calendar-model.js": "1d2461e0fff14afe0bd84b604ed7e75486710e8171abf710c446d4206f797f9b"
+ "assets/world-calendar-model.js": "7570c3f72da2e5b4aaae76c7c6bbaa404f32d489a44e483f863a4ca3edd84830"
 };
 const sourcePaths=Object.keys(sourceChecksums);
 const target='backend/catalogues/season-1.candidate.json';

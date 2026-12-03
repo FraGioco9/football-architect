@@ -44,7 +44,7 @@ async function visit(profile,path,verify){
  try{
   const response=await page.goto("http://app.localhost:2000"+path,{waitUntil:"domcontentloaded",timeout:30000});
   assert.equal(response?.status(),200,engine+" "+path);
-  if(path.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.faCompetitionContext?.definition);
+  if(path.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.fcCompetitionContext?.definition);
   await verify(page);
   const overflow=await page.evaluate(()=>{
    const pane=document.querySelector(".fc-shell-content-scroll");
@@ -692,7 +692,7 @@ try{
    // two-frame restorer has stopped ignoring user scroll events.
    await page.waitForFunction(()=>{
     const strip=document.querySelector(".app-competition-tabs");
-    return document.documentElement.dataset.faTabsRestored==="true"&&
+    return document.documentElement.dataset.fcTabsRestored==="true"&&
      strip&&strip.scrollWidth-strip.clientWidth>120;
    });
    await page.locator(".app-competition-tabs").evaluate(el=>{el.scrollLeft=120});

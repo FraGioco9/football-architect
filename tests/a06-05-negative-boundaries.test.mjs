@@ -7,7 +7,7 @@ import * as provider from '../assets/provider-contract.mjs';
 
 const require=createRequire(import.meta.url);
 const clockModel=require('../assets/world-calendar-model.js');
-globalThis.faWorldCalendarModel=clockModel;
+globalThis.fcWorldCalendarModel=clockModel;
 const clock=require('../assets/world-clock-adapter.js');
 const definitions=loadCompetitionCatalogue();
 const lookup=id=>definitions.find(item=>item.id===id)||null;

@@ -73,7 +73,7 @@ export function fixturesShellBootstrap(config,resolve){
  window.faFixturesShell={select};
  if(document.documentElement.dataset.competitionView==='fixtures'){
   const panel=document.getElementById('competition-panel-fixtures');if(panel)panel.hidden=false;
-  document.documentElement.removeAttribute('data-fa-competition-prepaint');
+  document.documentElement.removeAttribute('data-fc-competition-prepaint');
  }
 }
 
@@ -92,7 +92,7 @@ export function viewSkeletonFirstPaint(view){
     if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
      const template=document.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
      if(template)current.replaceWith(template.content.cloneNode(true));
-     window.faAppRenderLanguage?.();
+     window.fcAppRenderLanguage?.();
     }
     if(focus)panel.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
     panel.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));
@@ -111,7 +111,7 @@ export function viewSkeletonFirstPaint(view){
   panel.querySelector('[data-competition-skeleton-root]')?.remove();
   panel.querySelector('[data-history-empty]')?.removeAttribute('hidden');
   panel.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
-  if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fa-competition-prepaint');}
+  if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fc-competition-prepaint');}
   return;
  }
  if(view==='history'){
@@ -142,7 +142,7 @@ export function viewSkeletonFirstPaint(view){
     row.hidden=Number(row.dataset.skeletonArchiveRow)>=needed;
   }
  }
- if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fa-competition-prepaint');}
+ if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fc-competition-prepaint');}
 }
 
 // Parser-time Competition tab navigation: no manifest, world or external JS required.
@@ -262,12 +262,12 @@ export function competitionFirstPaintSelection(pathname,search){
 export function mountCompetitionFirstPaint(host,config){
  const selected=competitionFirstPaintSelection(location.pathname,location.search);
  if(!selected||!host||host.id!=='app-divisions'||document.getElementById('app-divisions')!==host||!config)return null;
- if(host.faDisposeCompetitionFirstPaint)return host.faDisposeCompetitionFirstPaint;
+ if(host.fcDisposeCompetitionFirstPaint)return host.fcDisposeCompetitionFirstPaint;
  const bar=host.querySelector(':scope > .app-competition-tabs');
  if(!bar)return null;
  const state=document.documentElement.dataset;
  state.competitionView=selected.view;state.competitionSeasonUnavailable='false';
- state.faStandingsLoading='true';state.faHistoryLoading='true';
+ state.faStandingsLoading='true';state.fcHistoryLoading='true';
  for(const key of ['faStandingsKnownIdentity','faStatsLoading','faAwardsLoading'])delete state[key];
  for(const tab of bar.querySelectorAll('[role="tab"]')){
   const active=tab.id==='competition-tab-'+selected.view;
@@ -310,7 +310,7 @@ export function mountCompetitionFirstPaint(host,config){
   if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
    const template=host.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
    if(template)current.replaceWith(template.content.cloneNode(true));
-   window.faAppRenderLanguage?.();
+   window.fcAppRenderLanguage?.();
   }
   if(focus)stats.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
   stats.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));
@@ -328,12 +328,12 @@ export function mountCompetitionFirstPaint(host,config){
  // Keep the tabs interactive during asynchronous context/dependency loading.
  // The canonical full router will acquire and dispose this temporary binding.
  bootstrapCompetitionTabs();const preboot=window.faCompetitionPrebootTabs;
- delete state.faCompetitionPrepaint;
+ delete state.fcCompetitionPrepaint;
  function dispose(){
   if(disposed)return;disposed=true;stats?.removeEventListener('click',click);stats?.removeEventListener('keydown',keydown);
   if(window.faCompetitionPrebootTabs===preboot)preboot?.dispose?.();
   if(window.faFixturesShell===fixtureShell){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}
-  if(host.faDisposeCompetitionFirstPaint===dispose)delete host.faDisposeCompetitionFirstPaint;
+  if(host.fcDisposeCompetitionFirstPaint===dispose)delete host.fcDisposeCompetitionFirstPaint;
  }
- host.faDisposeCompetitionFirstPaint=dispose;return dispose;
+ host.fcDisposeCompetitionFirstPaint=dispose;return dispose;
 }

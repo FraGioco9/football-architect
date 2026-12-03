@@ -102,11 +102,11 @@ const root = new URL('../', import.meta.url);
 test('COMPETITIONS #516: all 18 generated pages install preboot before deferred scripts', () => {
   for (const id of competitionIds) {
     const html = readFileSync(new URL('competitions/' + id + '/index.html', root), 'utf8');
-    const early = html.indexOf('data-fa-competition-preboot');
+    const early = html.indexOf('data-fc-competition-preboot');
     assert.ok(early > 0, id + ': parser-time preboot');
     assert.ok(early < html.indexOf('src="/assets/competition-model.js"'), id + ': before deferred dependencies');
     assert.ok(early < html.indexOf('class="app-competition-tabs"'), id + ': document event delegation bound in head');
-    assert.equal((html.match(/data-fa-competition-preboot/g)||[]).length, 1, id + ': one preboot');
+    assert.equal((html.match(/data-fc-competition-preboot/g)||[]).length, 1, id + ': one preboot');
   }
 });
 
@@ -123,8 +123,10 @@ test('NAV-PERSIST-01 trusted competition dependency registry rejects arbitrary s
  const {isCompetitionDetailDependency,loadCompetitionDetailDependency}=await import('../assets/competition-detail-dependencies.mjs');
  for(const name of ['landing.js','app.js','app-search.js','competition-model.js','competition-page.js','international-cups.js','rewards-ui.mjs'])assert.equal(isCompetitionDetailDependency(name),true,name);
  for(const name of ['https://example.test/script.js','../app.js','admin-world.js','__proto__','constructor'])assert.equal(isCompetitionDetailDependency(name),false,name);
- const shell={faAppRenderView(){},faAppRenderLanguage(){}};
+ const shell={fcAppRenderView(){},fcAppRenderLanguage(){}};
  await loadCompetitionDetailDependency('app.js',shell);
+ await assert.rejects(loadCompetitionDetailDependency('app.js',{fcAppRenderView(){},faAppRenderLanguage(){}}),/Persistent shell unavailable/,'retired render-language hook must not satisfy the shared shell contract');
+ await assert.rejects(loadCompetitionDetailDependency('app.js',{faAppRenderView(){},fcAppRenderLanguage(){}}),/Persistent shell unavailable/,'retired render-view hook must not satisfy the shared shell contract');
  await assert.rejects(loadCompetitionDetailDependency('app.js',{}),/Persistent shell unavailable/);
  await assert.rejects(loadCompetitionDetailDependency('https://example.test/script.js',shell),/Unapproved competition dependency/);
 });
@@ -151,4 +153,37 @@ test('NAV-PERSIST-01 strict competition family, same-ID ownership and document i
  for(const href of ['http://localhost:2000/competitions/it-1/','https://other.test/competitions/it-1/',local+'/competitions/it-2/',local+'/competitions/it-1/?x=1'])assert.throws(()=>competitionDocumentIdentity(incoming('IT-1','IT-1',href),'/competitions/it-1/standings',local),/Wrong competition document identity/);
  assert.throws(()=>competitionDocumentIdentity(incoming('IT-2','IT-2','/competitions/it-2/'),'/competitions/it-1/history'),/Wrong competition document identity/);
  assert.throws(()=>competitionDocumentIdentity(incoming('int-2','IT-2','/competitions/int-2/'),'/competitions/int-2/history'),/Wrong competition document identity/);
+});
+
+test('NAV-PERSIST-01 warm competition first-paint has one canonical disposable owner',()=>{
+ const source=readFileSync(new URL('../assets/competition-first-paint.mjs',import.meta.url),'utf8');
+ const runtime=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
+ const bar={dataset:{},scrollWidth:0,clientWidth:0,scrollLeft:0,querySelectorAll:()=>[]};
+ const host={id:'app-divisions',querySelector:s=>s===':scope > .app-competition-tabs'?bar:null,querySelectorAll:()=>[]};
+ const bindings=()=>{const listeners=new Map();return {listeners,addEventListener:(k,v)=>listeners.set(k,v),removeEventListener:(k,v)=>{if(listeners.get(k)===v)listeners.delete(k)}}};
+ const document={...bindings(),documentElement:{dataset:{}},getElementById:id=>id==='app-divisions'?host:null};
+ const window=bindings();
+ const location=new URL('https://fc.test/competitions/it-1/standings');
+ const sessionStorage={getItem:()=>null};
+ const mount=runInNewContext(source.replace(/^export function /gm,'function ')+'\nmountCompetitionFirstPaint',{document,window,location,URL,URLSearchParams,sessionStorage});
+ const config={};
+ const dispose=mount(host,config);
+ assert.equal(typeof dispose,'function');
+ assert.equal(host.fcDisposeCompetitionFirstPaint,dispose);
+ assert.equal(host.faDisposeCompetitionFirstPaint,undefined);
+ assert.equal(mount(host,config),dispose);
+ assert.equal(document.listeners.size,2);
+ assert.equal(window.listeners.size,1);
+ dispose();dispose();
+ assert.equal(host.fcDisposeCompetitionFirstPaint,undefined);
+ assert.equal(document.listeners.size,0);
+ assert.equal(window.listeners.size,0);
+ const fresh=mount(host,config);
+ assert.notEqual(fresh,dispose);
+ dispose();
+ assert.equal(host.fcDisposeCompetitionFirstPaint,fresh);
+ fresh();
+ assert.equal(host.fcDisposeCompetitionFirstPaint,undefined);
+ assert.ok(runtime.includes('cleanup(detailRoot.fcDisposeCompetitionFirstPaint)'));
+ assert.doesNotMatch(runtime,/\bfaDisposeCompetitionFirstPaint\b/);
 });

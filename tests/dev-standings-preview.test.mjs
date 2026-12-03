@@ -114,10 +114,10 @@ test("DEBUG-RESET-RACE: a delayed season refresh cannot disable the reset previe
  };
  runWithModel(initializer,context);
  await new Promise(resolve=>setImmediate(resolve));
- season=4;events['fa:competition-route-change'].forEach(fn=>fn());
+ season=4;events['fc:competition-route-change'].forEach(fn=>fn());
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(typeof finishBoot,'function');
- context.previewState='OFF';season=1;events['fa:competition-route-change'].forEach(fn=>fn());
+ context.previewState='OFF';season=1;events['fc:competition-route-change'].forEach(fn=>fn());
  context.previewState='ON';finishBoot(undefined);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(context.previewState,'ON');
@@ -448,7 +448,7 @@ test("UX-01A: mobile compact-only and desktop full table share one validated mod
     assert.ok(!css.includes(absent),"removed from CSS: "+absent);
   }
   assert.ok(!localization.includes("standingsMobileMatches:"));
-  assert.ok(runtime.includes("window.faStandingsMobile = mobile"));
+  assert.ok(runtime.includes("window.fcStandingsMobile = mobile"));
   assert.ok(runtime.includes("const commitMobile = mobile.prepare(provisional)"));
   assert.ok(client.includes("const commitMobile = mobile.prepare(rows)"));
   assert.ok(client.indexOf("const commitMobile = mobile.prepare(rows)") <
@@ -483,7 +483,7 @@ test("DEV-WIDGET: movable local-only control and clean standings page",()=>{
  assert.ok(client.includes('id:"season",label:"Season"'));
  assert.ok(!client.includes('id:"fictional-standings"'));
  assert.ok(client.includes('caption.dataset.appI18n="standingsFilledCaption"'));
- assert.ok(client.includes("window.faAppRenderLanguage?.()"));
+ assert.ok(client.includes("window.fcAppRenderLanguage?.()"));
  assert.ok(!client.includes("standingsPreview"));
  assert.ok(!client.includes("fa-dev-preview-toolbar"));
  assert.ok(!client.includes("fa-dev-preview-label"));
@@ -802,7 +802,7 @@ test("DEV-FIXTURES-READY: restored preview waits for Fixtures runtime as well as
  const pending=wait().then(value=>{settled=true;return value});
  await new Promise(resolve=>setImmediate(resolve));
  const early=settled;
- window.faCompetitionRoute={get(){}};window.faFixtures={prepare(){},snapshot(){}};
+ window.faCompetitionRoute={get(){}};window.fcFixtures={prepare(){},snapshot(){}};
  notify();
  assert.equal(await pending,body);
  assert.equal(early,false,'standings rows alone must not release initial DEV hydration');
@@ -853,7 +853,7 @@ test("DEV-SAFARI-FIRST-PAINT: a season switch preserves visible standings and re
  await flush();
  const navigate=next=>{
   season=next;
-  for(const listener of events['fa:competition-route-change']||[])listener();
+  for(const listener of events['fc:competition-route-change']||[])listener();
  };
  navigate(2);
  assert.equal(dataset.fcDevSeasonTransition,undefined,'Incremental transition keeps standings visible');
