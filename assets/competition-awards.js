@@ -93,7 +93,7 @@ function render(context){
  if(current&&presentation===lastPresentation){
   // A first-paint shell may coexist with already-hydrated cards on route changes.
   panel.querySelector?.('[data-competition-skeleton-root]')?.remove();
-  window.faAppRenderLanguage?.();return;
+  window.fcAppRenderLanguage?.();return;
  }
  const wrap=el("div","fa-awards");
  const sectionNames={honours:[null,null],excellence:["Individual Excellence","awardsExcellence"],performance:["Performance & Position Awards","awardsPerformance"],xi:["Team of the Season","awardsXi"]};
@@ -133,7 +133,7 @@ function render(context){
  // Discard the first-paint skeleton only after live award cards are mounted.
  panel.querySelector?.('[data-competition-skeleton-root]')?.remove();
  lastPresentation=presentation;
- window.faAppRenderLanguage?.();
+ window.fcAppRenderLanguage?.();
 }
 const listener=event=>render(event.detail);
 window.addEventListener("fc:competition-context-change",listener);

@@ -48,7 +48,7 @@
       const key=view==='stats'?'stats-'+selected:view==='history'?'history-preview':'awards';
       if(current?.dataset.competitionSkeletonRoot!==key){
         const template=page.querySelector('template[data-competition-skeleton="'+key+'"]');
-        if(template){current?.remove();panel.append(template.content.cloneNode(true));current=panel.querySelector('[data-competition-skeleton-root]');root.faAppRenderLanguage?.();}
+        if(template){current?.remove();panel.append(template.content.cloneNode(true));current=panel.querySelector('[data-competition-skeleton-root]');root.fcAppRenderLanguage?.();}
       }
       if(view==='history'&&current?.querySelectorAll){
         // On refresh, keep the same labels and footer geometry as the selected scope.

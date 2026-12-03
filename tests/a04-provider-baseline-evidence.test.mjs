@@ -145,7 +145,7 @@ test('A04-E4-History: pending manifest renders only the latest route and never a
   const route={view:'history',season:'1'},errors=[];
   const context={enabled:true,debugSeason:1,matchdays:15,validPath:['','it-1'],competitionModel:model,createPreviewHistory,
    isPreviewEnabled:()=>context.enabled,
-   window:{faCompetitionRoute:{get:()=>({...route})},faAppRenderLanguage(){}},
+   window:{faCompetitionRoute:{get:()=>({...route})},fcAppRenderLanguage(){}},
    document:{documentElement:{dataset:{}},getElementById:()=>panel,createElement(tag){created++;return element(tag)},createTextNode(text){return {...element('#text'),textContent:text}}},
    fetch:()=>new Promise(resolve=>release=resolve),console:{error(...args){errors.push(args.map(String).join(' '))}}};
   const api=runInNewContext(client.slice(start,end)+';({renderHistoryPreview,clearHistoryPreview})',context);
@@ -396,7 +396,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
    assert.equal(await run('window.fcCompetitionContextApi.setDebugSeason(2)'),true,'synthetic Stats data requires DEV authority');
    const locales=[['en','No statistics yet.','Statistics are unavailable.','Stats','Close'],['de','Noch keine Statistiken.','Statistiken sind nicht verfügbar.','Statistiken','Schließen'],['es','Aún sin estadísticas.','Las estadísticas no están disponibles.','Estadísticas','Cerrar'],['fr','Aucune statistique.','Les statistiques sont indisponibles.','Statistiques','Fermer'],['it','Nessuna statistica.','Le statistiche non sono disponibili.','Statistiche','Chiudi']];
    for(const [lang,empty,error,nav,close] of locales){
-    await run('document.documentElement.lang='+JSON.stringify(lang)+';window.faAppRenderLanguage()');
+    await run('document.documentElement.lang='+JSON.stringify(lang)+';window.fcAppRenderLanguage()');
     for(const width of [320,390,1440]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
      await run('window.fcCompetitionContextApi.clearSeasonData()');

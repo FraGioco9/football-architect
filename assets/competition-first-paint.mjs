@@ -92,7 +92,7 @@ export function viewSkeletonFirstPaint(view){
     if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
      const template=document.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
      if(template)current.replaceWith(template.content.cloneNode(true));
-     window.faAppRenderLanguage?.();
+     window.fcAppRenderLanguage?.();
     }
     if(focus)panel.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
     panel.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));
@@ -310,7 +310,7 @@ export function mountCompetitionFirstPaint(host,config){
   if(current&&current.dataset.competitionSkeletonRoot!=='stats-'+value){
    const template=host.querySelector('template[data-competition-skeleton="stats-'+value+'"]');
    if(template)current.replaceWith(template.content.cloneNode(true));
-   window.faAppRenderLanguage?.();
+   window.fcAppRenderLanguage?.();
   }
   if(focus)stats.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
   stats.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));

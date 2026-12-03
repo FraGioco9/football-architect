@@ -156,7 +156,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    // Display the static empty-archive message only after this determination.
    archive?.querySelector('[data-history-archive-empty]')?.removeAttribute('hidden');
    if(panel.dataset)panel.dataset.fcHistoryReadState='empty';
-   refreshRecords();window.faAppRenderLanguage?.();return;
+   refreshRecords();window.fcAppRenderLanguage?.();return;
   }
   window.fcHistoryPlayerRecords?.applyRecordSeasons(items);
   const aggregated=historyAggregate(items);
@@ -215,7 +215,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
    archive.replaceChildren(heading,list);
   }
   if(panel.dataset)panel.dataset.fcHistoryReadState='available';
-  refreshRecords();window.faAppRenderLanguage?.();
+  refreshRecords();window.fcAppRenderLanguage?.();
  }
  function stop(){
   counter++;abort?.abort();abort=null;finish();finish=()=>{};running='';

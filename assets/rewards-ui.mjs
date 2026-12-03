@@ -62,7 +62,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
   if(heading.dataset.appI18n!==headingKey){
    heading.dataset.appI18n=headingKey;
    heading.textContent=finished?'Rewards':'Estimated rewards';
-   window.faAppRenderLanguage?.();
+   window.fcAppRenderLanguage?.();
   }
   heading.title=competition.querySelector('#reward-calculation-note').textContent;
   // Reorder actual DOM, not just CSS, to preserve reading and keyboard order.
@@ -140,7 +140,7 @@ if(admin){
  function seasonState(){evidence(admin,world?.seasonNumber===0?'rewardEvidenceZero':Number(season.value)<world?.seasonNumber?'rewardEvidenceHistory':'rewardEvidenceConfigOnly');}
  season.addEventListener('change',()=>{syncSeason();seasonState();});
  async function check(){
-  const id=++ticket;closeSeason();content.hidden=true;status.hidden=false;status.dataset.appI18n='rewardChecking';status.textContent='Checking access…';window.faAppRenderLanguage?.();
+  const id=++ticket;closeSeason();content.hidden=true;status.hidden=false;status.dataset.appI18n='rewardChecking';status.textContent='Checking access…';window.fcAppRenderLanguage?.();
   try{
    const res=await fetch('/api/admin/world',{credentials:'same-origin',cache:'no-store'});
    if(id!==ticket)return;
@@ -155,7 +155,7 @@ if(admin){
    if(id!==ticket)return;
    host.dataset.adminAccess='denied';content.hidden=true;status.hidden=false;
    status.dataset.appI18n=['401','403'].includes(error.message)?'rewardForbidden':'rewardUnavailable';
-   status.textContent=['401','403'].includes(error.message)?'Access denied':'Rewards unavailable';window.faAppRenderLanguage?.();
+   status.textContent=['401','403'].includes(error.message)?'Access denied':'Rewards unavailable';window.fcAppRenderLanguage?.();
    window.fcAdminAccess=false;window.dispatchEvent(new CustomEvent('fc:admin-access',{detail:false}));
   }
  }

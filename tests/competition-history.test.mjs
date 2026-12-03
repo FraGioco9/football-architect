@@ -390,7 +390,7 @@ test('DEV Stats labels and messages use the five-language app dictionary',()=>{
   for(const key of keys)assert.equal((segment.match(new RegExp('\\b'+key+':','g'))||[]).length,1,lang+' '+key);
  }
  assert.match(dev,/node\.dataset\.appI18n=key/);
- assert.match(dev,/window\.faAppRenderLanguage\?\.\(\)/);
+ assert.match(dev,/window\.fcAppRenderLanguage\?\.\(\)/);
  assert.match(dev,/close\.dataset\.appAria='statsDevClose'/);
  assert.match(dev,/current\.setAttribute\('aria-labelledby',title\.id\)/);
  assert.doesNotMatch(dev,/aria-label",label\+" leaderboard"/);
@@ -493,7 +493,7 @@ test('History discards a pending render after debug is disabled and restores the
  const error={hidden:true};
  const panel={querySelector(selector){return selector==='[data-history-empty]'?status:selector==='[data-history-error]'?error:null}};
  const context={
-  window:{faCompetitionRoute:{get:()=>({view:'history',season:'4'})},faAppRenderLanguage(){renders++}},
+  window:{faCompetitionRoute:{get:()=>({view:'history',season:'4'})},fcAppRenderLanguage(){renders++}},
   document:{getElementById:()=>panel,createElement(){generated++;throw Error('Stale render constructed DOM')}},
   debugSeason:4,matchdays:15,isPreviewEnabled:()=>enabled,fetch:()=>new Promise(resolve=>{resolveFetch=resolve}),console
  };

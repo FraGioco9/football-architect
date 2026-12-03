@@ -519,7 +519,7 @@
       fields.empty.textContent=unpublishedFirstSeason?'The fixture schedule has not been published yet.':'No scheduled matches or results are available.';
     }
     if(confirmedEmpty){fields.empty.hidden=false;fields.list.hidden=true;fields.summary.hidden=true;}
-    window.faAppRenderLanguage?.();
+    window.fcAppRenderLanguage?.();
   }
   function select(value){
     if(!active())return;

@@ -483,7 +483,7 @@ test("DEV-WIDGET: movable local-only control and clean standings page",()=>{
  assert.ok(client.includes('id:"season",label:"Season"'));
  assert.ok(!client.includes('id:"fictional-standings"'));
  assert.ok(client.includes('caption.dataset.appI18n="standingsFilledCaption"'));
- assert.ok(client.includes("window.faAppRenderLanguage?.()"));
+ assert.ok(client.includes("window.fcAppRenderLanguage?.()"));
  assert.ok(!client.includes("standingsPreview"));
  assert.ok(!client.includes("fa-dev-preview-toolbar"));
  assert.ok(!client.includes("fa-dev-preview-label"));

@@ -27,7 +27,7 @@ function fixture(registry=routeRegistry){
  }
  document.createElement=element;document.body=element('body');document.documentElement={lang:'en'};
  const panel=element('section');document.body.append(panel);
- const window={faRoutesRegistry:registry,faAppRenderLanguage(){},matchMedia:()=>({matches:true}),dispatchEvent(){},requestAnimationFrame:fn=>fn()};
+ const window={faRoutesRegistry:registry,fcAppRenderLanguage(){},matchMedia:()=>({matches:true}),dispatchEvent(){},requestAnimationFrame:fn=>fn()};
  let source='';try{source=readFileSync(new URL('../assets/competition-stats.js',import.meta.url),'utf8')}catch{}
  runInNewContext(source,{window,document,setTimeout,clearTimeout,requestAnimationFrame:fn=>fn(),Event:class{constructor(type){this.type=type}}});
  return {api:window.fcCompetitionStats,document,panel,window,nodes:()=>walk(document.body)};

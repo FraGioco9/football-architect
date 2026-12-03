@@ -2,6 +2,7 @@
 import {execFileSync,spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 const rules=[
+ ['app-render-language-global-review','(^|[^[:alnum:]_])(fa|fc)AppRenderLanguage([^[:alnum:]_]|$)',false],
  ['app-render-view-global-review','(^|[^[:alnum:]_])(fa|fc)AppRenderView([^[:alnum:]_]|$)',false],
  ['legacy-brand','football[ _-]?architect|architect credits',true],
  ['currency-review','architect credits|\\$ARC|X-FA-ARC|arc-denomination',true],

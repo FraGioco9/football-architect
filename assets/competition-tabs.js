@@ -273,7 +273,7 @@
     }
     if(focus)tabs[index].focus({preventScroll:true});
     if(focus||(previousView!==undefined&&previousView!==state.view))revealSelectedTab();
-    window.faAppRenderLanguage?.();
+    window.fcAppRenderLanguage?.();
     if(!pendingPublicSeason)window.fcCompetitionContextApi?.selectSeason(Number(state.season));
     for(const listener of listeners)listener({...state});
     // Notify DEV enhancements even when they initialize before this router.

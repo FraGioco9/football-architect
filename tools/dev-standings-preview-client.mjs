@@ -167,7 +167,7 @@ function clearHistoryPreview(){
  if(empty)empty.hidden=false;
  const error=panel.querySelector('[data-history-error]');if(error)error.hidden=true;
  window.fcSyncHistoryRecords?.();
- window.faAppRenderLanguage?.();
+ window.fcAppRenderLanguage?.();
 }
 // Records are derived from complete final tables, keyed by canonical club identity.
 function historyRecords(seasons,played=seasons){
@@ -375,7 +375,7 @@ async function renderHistoryPreview(){
   // History order: historical records first, completed-season archive below.
   root.append(archive);
   if(!current())return;
-  panel.querySelector(':scope > .app-history-dev')?.remove();if(status)status.hidden=true;panel.append(root);window.fcSyncHistoryRecords?.();window.faAppRenderLanguage?.();
+  panel.querySelector(':scope > .app-history-dev')?.remove();if(status)status.hidden=true;panel.append(root);window.fcSyncHistoryRecords?.();window.fcAppRenderLanguage?.();
   window.fcHistorySetReady?.(true);
 
  }catch(error){
@@ -383,7 +383,7 @@ async function renderHistoryPreview(){
   console.error("DEV History preview unavailable:",error);panel.querySelector(':scope > .app-history-dev')?.remove();
   if(status)status.hidden=false;
   if(errorMessage)errorMessage.hidden=false;
-  window.faAppRenderLanguage?.();
+  window.fcAppRenderLanguage?.();
   window.fcHistorySetReady?.(true);
  }finally{finishHistory();}
 }
@@ -935,7 +935,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
         else caption.setAttribute("data-app-i18n",captionI18n);
         caption.textContent=captionText;
        });
-       attempt(()=>window.faAppRenderLanguage?.());
+       attempt(()=>window.fcAppRenderLanguage?.());
       }
       if(failures.length)throw new AggregateError(failures,"DEV standings restore incomplete");
       restored=true;
@@ -967,7 +967,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
       });
     });
     caption.dataset.appI18n="standingsFilledCaption";
-    window.faAppRenderLanguage?.();
+    window.fcAppRenderLanguage?.();
     document.body.appendChild(tooltip);
     translate();
     languageObserver.observe(document.documentElement, {

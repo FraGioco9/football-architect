@@ -240,7 +240,7 @@
     const presentation=JSON.stringify([document.documentElement.lang,partial,results,clubs.map(c=>[c.countryId,c.clubId,c.primaryName]),[...archivedClubNames]]);
     const cards=[...panel.querySelectorAll("[data-history-player-record]")];
     if(presentation===previousPresentation&&previousCards?.length===cards.length&&
-      previousCards.every((card,index)=>card===cards[index])){window.faAppRenderLanguage?.();return;}
+      previousCards.every((card,index)=>card===cards[index])){window.fcAppRenderLanguage?.();return;}
     previousPresentation=presentation;previousCards=cards;
     for(const card of cards){
       const metric=card.dataset.historyPlayerRecord;
@@ -299,7 +299,7 @@
        card.dataset.historyScope===scope&&card.dataset.historyFilled==="true");
       grid.hidden=!filled;empty.hidden=filled;
     }
-    window.faAppRenderLanguage?.();
+    window.fcAppRenderLanguage?.();
   }
   const animated=dialog=>typeof dialog.animate==="function"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const frames=[{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"translateY(0)"}];
@@ -387,7 +387,7 @@
     clubDialogs.set(node,release);
     node.addEventListener("close",release,{once:true});
     document.body.append(node);
-    window.faAppRenderLanguage?.();
+    window.fcAppRenderLanguage?.();
     if(scroll)scroll.style.overflow="hidden";
     showDialog(node);close.focus({preventScroll:true});
   }

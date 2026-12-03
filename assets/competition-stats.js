@@ -137,7 +137,7 @@
   if(mounted.has(panel)){const api=mounted.get(panel);api.update(initial);return api;}
   const create=(tag,value,cls)=>{const node=document.createElement(tag);if(value!==undefined)node.textContent=String(value);if(cls)node.className=cls;return node};
   const localized=(tag,key,value,cls)=>{const node=create(tag,value,cls);node.dataset.appI18n=key;return node};
-  const sync=()=>window.faAppRenderLanguage?.();
+  const sync=()=>window.fcAppRenderLanguage?.();
   const root=create('div');root.id='fc-dev-stats';
   const nav=create('div',undefined,'fc-dev-stats-nav');nav.setAttribute('role','group');nav.setAttribute('aria-label','Stats');nav.dataset.appAria='competitionTabStats';
   const content=create('div',undefined,'fc-dev-stats-content');root.append(nav,content);

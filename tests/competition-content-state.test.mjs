@@ -141,7 +141,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  const definition={id:'IT-1'};
  const initial={definition,selectedSeason:1,revision:1,seasonData:winnerData};
  const window={
-  fcCompetitionContext:initial,faAppRenderLanguage(){},
+  fcCompetitionContext:initial,fcAppRenderLanguage(){},
   fcCompetitionRulesView:{awardIds:()=>['champion','player']},
   fcCompetitionRenderDOM:{sync(current,next){current.replaceChildren(...next.children)}},
   addEventListener:(type,handler)=>{listeners[type]=handler},removeEventListener(type,handler){if(listeners[type]===handler)delete listeners[type]}
@@ -261,7 +261,7 @@ test('QA-05 History providers publish completion only after content and DEV clea
  assert.match(publicSource,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
  assert.doesNotMatch(publicSource,/const applySeasonReadState=state=>\{[^}]*fcHistorySetReady/,'public season loader cannot release or reset History independent loading');
  assert.doesNotMatch(publicSource,/fcHistorySetReady\?\.\(state!=='loading'\)/,'History readiness belongs to its own historical data request');
- assert.match(dev,/panel\.append\(root\);window\.fcSyncHistoryRecords\?\.\(\);window\.faAppRenderLanguage\?\.\(\);\s*window\.fcHistorySetReady\?\.\(true\)/);
+ assert.match(dev,/panel\.append\(root\);window\.fcSyncHistoryRecords\?\.\(\);window\.fcAppRenderLanguage\?\.\(\);\s*window\.fcHistorySetReady\?\.\(true\)/);
  assert.match(dev,/window\.fcHistorySetReady\?\.\(false\);\s*const finishHistory/);
  assert.doesNotMatch(dev,/panel\.querySelector\(["']\.app-history-dev["']\)\?\.remove\(\)/,
   'DEV preview must not remove the first-paint shell nested inside the skeleton');
@@ -319,7 +319,7 @@ test('STANDINGS-FORM-TOOLTIP: published hover exit animates, re-hover cancels, m
   const winEvents={};
   const window={
    innerWidth:800,innerHeight:700,matchMedia:()=>({matches:reducedMotion}),
-   faAppRenderLanguage(){},
+   fcAppRenderLanguage(){},
    addEventListener(k,fn){(winEvents[k]??=[]).push(fn);},
    emit(k,event){for(const fn of winEvents[k]??[])fn(event);}
   };

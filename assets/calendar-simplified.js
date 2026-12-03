@@ -84,7 +84,7 @@
   trigger.disabled=false;
   value.textContent=String(selectedSeason);
   delete value.dataset.appI18n;
-  window.faAppRenderLanguage?.();
+  window.fcAppRenderLanguage?.();
   selector.querySelector('#calendar-season-label').textContent=calendarTexts().season;
   root.dataset.season=String(selectedSeason);
   syncCalendarLink();

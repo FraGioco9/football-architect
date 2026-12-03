@@ -296,7 +296,7 @@
         const game=id==="final"?results?.final:ties.get(id)?.legs[1];
         renderPostseasonResolution(note,game);
       }
-      window.faAppRenderLanguage?.();
+      window.fcAppRenderLanguage?.();
     }
     function validateResults(input,rows) {
       if(input==null)return null;
@@ -500,7 +500,7 @@
           renderDOM.keyed(list,items,item=>item.dataset.worldClub);
         }else list.replaceChildren(...items);
         updateVisibility();
-        window.faAppRenderLanguage?.();
+        window.fcAppRenderLanguage?.();
       };
     }
     updateVisibility();
@@ -695,7 +695,7 @@
       tooltip.hidden=false;tooltip.className="app-world-form-tooltip";
       tooltip.removeAttribute("aria-hidden");
       node.setAttribute("aria-describedby",tooltip.id);
-      window.faAppRenderLanguage?.();
+      window.fcAppRenderLanguage?.();
       place();
     };
     on(host,"pointerover",event=>{const node=target(event);if(node&&["mouse","pen"].includes(event.pointerType))open(node)});
@@ -841,7 +841,7 @@
       message.dataset.appI18n=messageKey;message.textContent=messageText;
       li.appendChild(message);
       document.getElementById('app-standings-compact-list')?.replaceChildren(li);
-      publishedFormTips?.clear();suppliedOwned=false;window.faAppRenderLanguage?.();
+      publishedFormTips?.clear();suppliedOwned=false;window.fcAppRenderLanguage?.();
     };
     const resetBracket=(keep=new Set())=>{
       slots.forEach((slot,i)=>{if(!keep.has(slot)&&slot.innerHTML!==initialSlots[i])slot.innerHTML=initialSlots[i]});
@@ -1013,7 +1013,7 @@
           if(game&&club)score.textContent=String(game.homeId===rules.clubKey(club)?game.homeGoals:game.awayGoals);
         }
       }catch(error){if(window.fcDevPreviewMode===true)console.warn('Standings snapshot presentation rejected',error);resetBracket();empty();}
-      window.faAppRenderLanguage?.();
+      window.fcAppRenderLanguage?.();
     }
     const setSubview=next=>{
       if(!STANDINGS_SUBVIEWS.includes(next)||next===activeStandingsSubview)return;
@@ -1489,7 +1489,7 @@
       }
     if(definition.category==="international")window.fcInternationalCupsPaint?.();
     const disposeRewards=window.fcMountCompetitionRewards?.();if(typeof disposeRewards==="function")cleanup(disposeRewards);
-    on(window,'fc:competition-context-change',()=>window.faAppRenderLanguage?.());
+    on(window,'fc:competition-context-change',()=>window.fcAppRenderLanguage?.());
     refreshSeasonPresentation();
     const statsPanel=document.getElementById('competition-panel-stats');
     if(statsPanel&&window.fcCompetitionStats){
