@@ -81,22 +81,24 @@ test("desktop horizontal logo fits its SVG viewBox without clipping", () => {
 // Report the complete read-only tracked-path inventory on the existing native CI lane.
 // This diagnostic neither rewrites source nor treats retained legacy evidence as an error.
 if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout namespace inventory',async()=>{
- const {inventory,identifierInventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {inventory,identifierInventory,auditRecordChunks}=await import('../tools/brand-namespace-audit.mjs');
  const result=inventory(process.cwd(),'HEAD');
- console.log('BRAND_AUDIT_BEGIN '+JSON.stringify({head:result.head,trackedPaths:result.trackedPaths}));
- for(const group of result.groups)console.log('BRAND_AUDIT_GROUP '+JSON.stringify({rule:group.rule,count:group.count,paths:group.matches.map(item=>item.path)}));
- console.log('BRAND_AUDIT_END '+JSON.stringify({head:result.head,groups:result.groups.length,filenames:result.filenames}));
- assert.ok(/^[a-f0-9]{40}$/.test(result.head)&&result.trackedPaths>0);
  const symbols=identifierInventory(process.cwd(),result.head);
+ assert.ok(/^[a-f0-9]{40}$/.test(result.head)&&result.trackedPaths>0);
  assert.equal(symbols.head,result.head);
  assert.equal(symbols.trackedPaths,result.trackedPaths);
- console.log('BRAND_SYMBOL_BEGIN '+JSON.stringify({head:symbols.head,identifiers:symbols.identifiers.length}));
+ const groups=result.groups.map(group=>({name:'rule:'+group.rule,records:group.matches.map(item=>item.path).sort()}));
+ groups.push({name:'filenames',records:[...result.filenames].sort()});
+ for(const item of symbols.identifiers)groups.push({name:'symbol:'+item.identifier,records:item.matches.map(match=>[match.path,match.occurrences])});
  let chunks=0;
- for(const item of symbols.identifiers)for(let start=0;start<item.matches.length;start+=20){
-  console.log('BRAND_SYMBOL_ITEM '+JSON.stringify({identifier:item.identifier,occurrences:item.occurrences,pathCount:item.matches.length,start,matches:item.matches.slice(start,start+20)}));
-  chunks++;
+ console.log('BRAND_AUDIT_V2_BEGIN '+JSON.stringify({head:result.head,trackedPaths:result.trackedPaths,rules:result.groups.length,identifiers:symbols.identifiers.length,groups:groups.length}));
+ for(const group of groups){
+  for(const chunk of auditRecordChunks(group.name,group.records)){
+   console.log('BRAND_AUDIT_V2_ITEM '+JSON.stringify(chunk));
+   chunks++;
+  }
  }
- console.log('BRAND_SYMBOL_END '+JSON.stringify({head:symbols.head,identifiers:symbols.identifiers.length,chunks}));
+ console.log('BRAND_AUDIT_V2_END '+JSON.stringify({head:result.head,groups:groups.length,chunks,records:groups.reduce((sum,group)=>sum+group.records.length,0)}));
 
  // These four coordinated runtime contracts are migrated as a unit.
  // The only retained lexical matches are explicit negative browser assertions.
@@ -160,4 +162,25 @@ test('brand identifier inventory groups exact tokens and tracked consumers',asyn
  assert.throws(()=>summarizeIdentifierMatches(row('untracked.js','faSample'),head,paths));
  assert.throws(()=>summarizeIdentifierMatches(row(paths[0],'arbitrary source text'),head,paths));
  assert.throws(()=>summarizeIdentifierMatches(output.slice(0,-1),head,paths));
+});
+
+// Verify bounded output and exact reconstruction independent of native repository size.
+test('brand audit chunks preserve order, count and digest, including empty groups',async()=>{
+ const {auditRecordChunks}=await import('../tools/brand-namespace-audit.mjs');
+ const {createHash}=await import('node:crypto');
+ const records=Array.from({length:31},(_,i)=>['assets/sample-'+i+'-é.mjs',i+1]);
+ const chunks=auditRecordChunks('symbol:example',records,300);
+ assert.ok(chunks.length>1);
+ let start=0;
+ for(const chunk of chunks){
+  assert.equal(chunk.start,start);
+  assert.equal(chunk.total,records.length);
+  assert.equal(chunk.digest,createHash('sha256').update(JSON.stringify(records)).digest('hex'));
+  assert.ok(Buffer.byteLength(JSON.stringify(chunk),'utf8')<=300);
+  start+=chunk.records.length;
+ }
+ assert.deepEqual(chunks.flatMap(chunk=>chunk.records),records);
+ assert.equal(start,records.length);
+ assert.deepEqual(auditRecordChunks('empty',[])[0].records,[]);
+ assert.throws(()=>auditRecordChunks('oversize',['x'.repeat(1000)]),/exceeds limit/);
 });

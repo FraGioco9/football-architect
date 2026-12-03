@@ -1,7 +1,15 @@
 // Read-only exact-commit inventory. Reports paths, never matching source text.
 import {execFileSync,spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
 const rules=[
+ ["legacy-brand-separators-review","football[[:space:]_.:/-]*architect",true],
+ ["legacy-brand-fragment-review","football[\"'`][[:space:]]*[+][[:space:]]*[\"'`]architect",true],
+ ["legacy-prefix-case-review","(^|[^[:alnum:]_])((data-|--|x-)?fa[-_:][[:alnum:]_-]+|fa_[[:alnum:]_]+|__fa_[[:alnum:]_]+__)",true],
+ ["legacy-quoted-prefix-review","[\"'`]((data-|--|x-)?fa[-_:]?|football[-_ ]?architect[-_:]?)[\"'`]",true],
+ ["legacy-prefix-fragment-review","[\"'`]fa[\"'`][[:space:]]*[+]|[\"'`]fa[-_:][^\"'`]*[\"'`][[:space:]]*[+]|[\"'`]fa[-_:][^`]*[$][{]",true],
+ ["legacy-svg-reference-review","(id|href|xlink:href)=[\"']#?fa[-_:]|url\\([\"']?#fa[-_:]",true],
+ ["legacy-http-header-review","(^|[^[:alnum:]_])x-fa-[[:alnum:]_-]+",true],
  ['sidebar-first-paint-global-review','(^|[^[:alnum:]_])(fa|fc)Sidebar(Paint|AlignFragment)([^[:alnum:]_]|$)',false],
  ['app-render-language-global-review','(^|[^[:alnum:]_])(fa|fc)AppRenderLanguage([^[:alnum:]_]|$)',false],
  ['app-render-view-global-review','(^|[^[:alnum:]_])(fa|fc)AppRenderView([^[:alnum:]_]|$)',false],
@@ -119,6 +127,29 @@ export function identifierInventory(root,ref='HEAD'){
  const result=spawnSync('git',['-C',root,'grep','-I','-o','-z','-E','-e',symbolPattern,head,'--',...symbolPathspecs],{encoding:'utf8',maxBuffer:32*1024*1024});
  if(result.error||![0,1].includes(result.status))throw Error('Identifier inventory failed');
  return {head,trackedPaths:paths.length,identifiers:summarizeIdentifierMatches(result.stdout,head,paths),classification:'Lexical review candidates, not authorized substitutions or defect counts.'};
+}
+// Compact, independently indexed chunks with a digest of the complete record list.
+// A missing or clipped log record must be detected, never silently accepted.
+export function auditRecordChunks(name,records,limit=900){
+ const digest=createHash('sha256').update(JSON.stringify(records)).digest('hex');
+ const frame=(start,rows)=>({name,total:records.length,digest,start,records:rows});
+ const fits=value=>Buffer.byteLength(JSON.stringify(value),'utf8')<=limit;
+ const chunks=[];
+ if(records.length===0){
+  const empty=frame(0,[]);
+  if(!fits(empty))throw Error('Audit chunk exceeds limit: '+name);
+  return [empty];
+ }
+ let start=0,rows=[];
+ for(const record of records){
+  if(rows.length&&!fits(frame(start,[...rows,record]))){
+   chunks.push(frame(start,rows));start+=rows.length;rows=[];
+  }
+  rows.push(record);
+  if(!fits(frame(start,rows)))throw Error('Audit record exceeds limit: '+name);
+ }
+ if(rows.length)chunks.push(frame(start,rows));
+ return chunks;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  console.log(JSON.stringify(inventory(process.cwd(),process.argv[2]||'HEAD'),null,2));
