@@ -490,12 +490,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
  if(!historicalFixedCarry){
   const opposedRecovery=!!requested&&!requested.stop&&unit===requested.heading&&
    velocity.x*unit.x+velocity.y*unit.y< -Math.max(.12,.12*Math.hypot(velocity.x,velocity.y));
-  // A non-final rolling correction has a different contact bearing from
-  // its requested outgoing push. Keep the requested bearing as episode
-  // evidence, not as additional contact or impulse authorization.
-  const correctionHeading=requested&&!requested.stop&&unit!==requested.heading&&
-   unit.x*requested.heading.x+unit.y*requested.heading.y<Math.SQRT1_2?requested.heading:null;
-  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick,opposedRecovery,correctionHeading});
+  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick,opposedRecovery});
   if(requested?.stop){
    const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
    // If the rolling ball escaped reach, recover via the same pursuit
