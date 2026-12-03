@@ -79,6 +79,7 @@ it('frozen config stays unchanged after prospective Save, combined receipt has t
 });
 it('free agent cannot receive frozen Training; Natural-only remains available, no duplicate daily grant',async()=>{
  const f=await fixture();
+ await expect(commitIsolatedNaturalEvent(db,1,f.boundary,f.ctx,n)).rejects.toThrow();
  await freezeIsolatedClubTraining(db,f.club,f.boundary);
  await expect(commitIsolatedJointEvent(db,2,f.boundary,f.ctx,n,t,f.club)).rejects.toThrow(/frozen training roster/);
  await commitIsolatedNaturalEvent(db,2,f.boundary,f.ctx,n);
@@ -115,4 +116,42 @@ it('cutoff rejects wrong date and stale player snapshot; immutable freeze preven
  await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.attributes.speed',61) WHERE id=1").run();
  await expect(commitIsolatedJointEvent(db,1,f.boundary,f.ctx,n,t,f.club)).rejects.toThrow();
  expect(await count('player_progression_event_receipts')).toBe(0);
+});
+
+it('distinct effective Coach alone can save; President reads and an Agent cannot read or save',async()=>{
+ const f=await fixture(),initial=await reconcileClubTrainingConfiguration(db,f.club);
+ async function account(id:string,digit:string){
+  const digest=digit.repeat(64),csrfDigest='c'.repeat(64);
+  await db.prepare("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,'fixture',1,?,'active',?,?)").bind(id,id+'@example.invalid',now-100,now-100,now-100).run();
+  await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)').bind(digest,id,csrfDigest,now-100,now-10,now+3600).run();
+  return {actor:{id},digest,csrfDigest};
+ }
+ const coach=await account('f3-coach','d'),agent=await account('f3-agent','e');
+ const invitation=crypto.randomUUID(),id=crypto.randomUUID();
+ await db.batch([
+  db.prepare(`INSERT INTO club_coach_invitations(id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+  VALUES(?,?,?,?,1,?,'appointment',1,0,0,?,?)`).bind(invitation,f.club,f.session.actor.id,coach.actor.id,f.boundary.generation,now-1,now-1+604800),
+  db.prepare("UPDATE club_coach_invitations SET status='accepted',resolved_at=? WHERE id=?").bind(now,invitation),
+  db.prepare(`INSERT INTO club_coach_contracts(id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+  VALUES(?,?,?,?,?,?,1,8,28,1,1,0,0)`).bind(id,f.club,coach.actor.id,invitation,f.boundary.generation,now),
+  db.prepare('INSERT INTO account_game_activity(account_id,last_access_at) VALUES(?,?)').bind(coach.actor.id,now),
+  db.prepare("INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key) VALUES(2,?,?,0,?,'f3-agent-mandate')").bind(f.boundary.generation,agent.actor.id,now*1000)
+ ]);
+ expect((await readClubTrainingConfiguration(db,f.session,f.club,now)).configuration).toEqual(initial.configuration);
+ await expect(saveClubTrainingConfiguration(db,f.session,f.club,now,initial,initial.configuration)).rejects.toThrow();
+ await expect(readClubTrainingConfiguration(db,agent,f.club,now)).rejects.toThrow();
+ await expect(saveClubTrainingConfiguration(db,agent,f.club,now,initial,initial.configuration)).rejects.toThrow();
+ expect((await saveClubTrainingConfiguration(db,coach,f.club,now,initial,initial.configuration)).configuration.revision).toBe(1);
+});
+it('same-club re-entry after release resets membership rather than restoring old individual choices',async()=>{
+ const f=await fixture(),initial=await reconcileClubTrainingConfiguration(db,f.club);
+ const focused={...initial.configuration,assignments:initial.configuration.assignments.map(a=>({...a,groupId:'midfielders',individual:{mode:'Focus' as const,attribute:'shooting'}}))};
+ const saved=await saveClubTrainingConfiguration(db,f.session,f.club,now,initial,focused);
+ await db.prepare("UPDATE player_signed_contracts SET closed_tick=7,close_reason='release' WHERE player_id=1").run();
+ await db.prepare(`INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key)
+ VALUES(1,?,?,?,7,1,56,125,40,100,200,'contract-draft-v1',125,'f3-reentry')`).bind(f.boundary.generation,f.club,now*1000+1).run();
+ const next=await reconcileClubTrainingConfiguration(db,f.club);
+ expect(next.configuration.assignments[0].affiliationEpisode).not.toBe(saved.configuration.assignments[0].affiliationEpisode);
+ expect(next.configuration.assignments[0].groupId).toBe('forwards');
+ expect(next.configuration.assignments[0].individual).toEqual({mode:'Position',position:'ST'});
 });

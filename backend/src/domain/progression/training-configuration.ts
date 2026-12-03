@@ -14,7 +14,7 @@ const check=(condition:unknown,message:string)=>{if(!condition)throw Error(messa
 const whole=(n:number,min=0)=>Number.isSafeInteger(n)&&n>=min;
 const clean=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s===s.trim()&&s===s.normalize('NFC');
 const validClub=(s:string)=>/^[A-Z]{2,3}-[1-9][0-9]?$/.test(s);
-const defaultIds=new Set(DEFAULT_TRAINING_GROUPS.map(g=>g.id));
+const defaultIds=new Set<string>(DEFAULT_TRAINING_GROUPS.map(g=>g.id));
 const primary=(p:TrainingRosterPlayer):IndividualTraining=>({mode:'Position',position:p.primaryPosition});
 function rosterMap(roster:readonly TrainingRosterPlayer[]){
  const map=new Map<number,TrainingRosterPlayer>();

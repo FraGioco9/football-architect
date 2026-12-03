@@ -7,6 +7,10 @@ import {prepareClubCapabilityGuard,prepareActiveClubProof,type ClubSessionIdenti
 import {CURRENT_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs';
 import {abortUnless} from '../../atomic-guard.ts';
 import type {WorldV1} from '../../types.ts';
+import {readWorld} from '../../world-repository.ts';
+import {loadSeasonSnapshotAuthority} from '../../season-snapshot-authority.ts';
+import type {DailyBoundary} from './natural-development.ts';
+import {isTrainingDay} from './training-daily.ts';
 import {progressionDigest} from './private-progression-context.ts';
 import type {TrainingRosterPlayer} from './training-configuration.ts';
 export type RosterFact={player_id:number;contract_id:number;episode_id:number;payload_json:string;entry_season:number};
@@ -60,4 +64,19 @@ export async function prepareTrainingReadEvidence(db:Database,session:ClubSessio
  * No caller-supplied membership or role proof. */
 export async function prepareSystemTrainingEvidence(db:Database,clubKey:string,world:WorldV1){
  return rosterEvidence(db,clubKey,world,await prepareActiveClubProof(db,clubKey,world));
+}
+
+/** Natural-only entry is valid on a training date only for players without an
+ * effective signed term at an active club. Never let a Natural-only grant
+ * race ahead of a required Training session. Full world freeze remains F4. */
+export async function prepareNaturalOnlyEligibilityGuards(db:Database,playerId:number,boundary:DailyBoundary&{revision:number}){
+ if(!isTrainingDay(boundary.day))return [];
+ const world=await readWorld(db);
+ if(world.generation!==boundary.generation||world.revision!==boundary.revision||world.seasonNumber!==boundary.season||world.day!==boundary.day||world.phase!=='active')throw Error('stale natural-only eligibility');
+ const source=await loadSeasonSnapshotAuthority(db,world);
+ const clubs=[...new Set(source.snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort();
+ const guard=abortUnless(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM ${CURRENT_PLAYER_CONTRACTS_SQL} a
+ JOIN json_each(?) j ON j.value=a.club_key WHERE a.player_id=?)`,[JSON.stringify(clubs),playerId]);
+ await db.batch([...source.guards,guard]);
+ return [...source.guards,guard];
 }

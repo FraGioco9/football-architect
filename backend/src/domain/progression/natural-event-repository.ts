@@ -12,6 +12,7 @@ import {dailyProgressionEventId,naturalNumericalRulesHash,prepareNaturalDevelopm
 import {validateProgressionAttributes} from './position-allocation.ts';
 import {prepareJointDailyDevelopment,type TrainingNumericalRules} from './training-daily.ts';
 import {readFrozenTrainingInput} from './training-configuration-repository.ts';
+import {prepareNaturalOnlyEligibilityGuards} from './training-authority.ts';
 type Boundary=DailyBoundary&Readonly<{revision:number}>;
 type Attributes=Readonly<Record<string,number>>;
 type ReceiptRow={event_id:string;event_sequence:number;world_generation:string;world_revision:number;season:number;day:number;request_hash:string;before_hash:string;after_hash:string;committed_at_ms:number;change_count:number};
@@ -80,6 +81,7 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
  await verifiedIntroductionBaseline(stored,baselineVector);
  check(!last||baseline,'missing progression baseline');
  if(joint)check(joint.freeze.member.payloadHash===await progressionDigest(['fa-training-player-v1',snapshot.first.payload_json]),'frozen training player changed');
+ const eligibilityGuards=joint?joint.freeze.guards:await prepareNaturalOnlyEligibilityGuards(db,playerId,boundary);
  const plan=joint?await prepareJointDailyDevelopment(player,stored,boundary,context,rules,joint.training,joint.freeze.input):
   await prepareNaturalDevelopment(player,stored,boundary,context,rules);
  if(!joint)check('naturalRulesHash' in plan&&plan.naturalRulesHash===naturalHash,'natural rules changed');
@@ -101,8 +103,9 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
    AND (SELECT COALESCE(MAX(event_sequence),0) FROM player_progression_event_receipts WHERE player_id=p.id)=?`,
    [playerId,snapshot.first.payload_json,stored.state.identity.originGeneration,snapshot.first.entry_season,boundary.generation,boundary.revision,boundary.season,boundary.day,bound.rulesetHash,bound.keyCheck,eventId,sequence-1]),
   exactXpGuard(db,playerId,stored.state),
-  ...(joint?joint.freeze.guards:[abortUnless(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_training_frozen_sessions f JOIN json_each(f.members_json) m
-   WHERE f.generation=? AND f.season=? AND f.day=? AND json_extract(m.value,'$.playerId')=?)`,[boundary.generation,boundary.season,boundary.day,playerId])]),
+  ...eligibilityGuards,
+  ...(!joint?[abortUnless(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_training_frozen_sessions f JOIN json_each(f.members_json) m
+   WHERE f.generation=? AND f.season=? AND f.day=? AND json_extract(m.value,'$.playerId')=?)`,[boundary.generation,boundary.season,boundary.day,playerId])]:[]),
   ...(baseline?[abortUnless(db,'SELECT 1 FROM player_progression_baselines WHERE player_id=? AND attributes_json=?',[playerId,baseline.attributes_json])]:
    [db.prepare('INSERT INTO player_progression_baselines(player_id,attributes_json) VALUES(?,?)').bind(playerId,JSON.stringify(baselineVector))]),
   // Database UTC clock supplies one real timestamp, shared by every change.
