@@ -401,7 +401,7 @@ try {
     const visible=n=>!!n&&!n.hidden&&n.getClientRects().length>0&&getComputedStyle(n).visibility!=='hidden'&&getComputedStyle(n).display!=='none';
     const header=document.querySelector('.app-competition-header'),tabs=document.querySelector('.app-competition-tabs');
     const panel=document.getElementById('competition-panel-'+view),season=document.getElementById('app-competition-season');
-    window.__fa03bNodes={header,tabs,panel,season};
+    window.__fc03bNodes={header,tabs,panel,season};
     return {
      header:visible(header),title:document.getElementById('division-detail-name')?.textContent?.trim(),
      tabs:tabs.querySelectorAll('[role=tab]').length,
@@ -462,10 +462,10 @@ try {
    release();
    await page.waitForFunction(id=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===id&&!!window.faCompetitionRoute?.get,slug);
    const after=await page.evaluate(()=>({
-    header:window.__fa03bNodes.header===document.querySelector('.app-competition-header'),
-    tabs:window.__fa03bNodes.tabs===document.querySelector('.app-competition-tabs'),
-    season:window.__fa03bNodes.season===document.getElementById('app-competition-season'),
-    panel:window.__fa03bNodes.panel===document.getElementById('competition-panel-'+window.faCompetitionRoute.get().view)
+    header:window.__fc03bNodes.header===document.querySelector('.app-competition-header'),
+    tabs:window.__fc03bNodes.tabs===document.querySelector('.app-competition-tabs'),
+    season:window.__fc03bNodes.season===document.getElementById('app-competition-season'),
+    panel:window.__fc03bNodes.panel===document.getElementById('competition-panel-'+window.faCompetitionRoute.get().view)
    }));
    assert.deepEqual(after,{header:true,tabs:true,season:true,panel:true},'stable DOM after hydration '+route);
    if(view==='standings'&&season==='1'&&await page.evaluate(()=>
@@ -565,7 +565,7 @@ try {
     const visible=node=>!!node&&!node.hidden&&node.getClientRects().length>0&&getComputedStyle(node).visibility!=='hidden'&&getComputedStyle(node).display!=='none';
     const header=document.querySelector('.app-competition-header'),tabs=document.querySelector('.app-competition-tabs');
     const season=document.getElementById('app-competition-season'),panel=document.getElementById('competition-panel-'+view);
-    window.__fa03cNodes={header,tabs,season,panel};
+    window.__fc03cNodes={header,tabs,season,panel};
     const shell=panel?.querySelector('[data-competition-skeleton-root]'),rules=panel?.querySelector('.app-rules-content');
     return {title:document.getElementById('division-detail-name')?.textContent?.trim(),
       header:visible(header),tabs:tabs?.querySelectorAll('[role=tab]').length,
@@ -588,10 +588,10 @@ try {
    release();
    await page.waitForFunction(slug=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===slug&&!!window.faCompetitionRoute?.get,slug);
    const hydrated=await page.evaluate(view=>({
-    header:window.__fa03cNodes.header===document.querySelector('.app-competition-header'),
-    tabs:window.__fa03cNodes.tabs===document.querySelector('.app-competition-tabs'),
-    season:window.__fa03cNodes.season===document.getElementById('app-competition-season'),
-    panel:window.__fa03cNodes.panel===document.getElementById('competition-panel-'+view),
+    header:window.__fc03cNodes.header===document.querySelector('.app-competition-header'),
+    tabs:window.__fc03cNodes.tabs===document.querySelector('.app-competition-tabs'),
+    season:window.__fc03cNodes.season===document.getElementById('app-competition-season'),
+    panel:window.__fc03cNodes.panel===document.getElementById('competition-panel-'+view),
     selected:document.getElementById('competition-tab-'+view)?.getAttribute('aria-selected'),
     rules:view!=='rules'||document.querySelector('#competition-panel-rules [data-rule-definition]')!==null
    }),view);

@@ -237,3 +237,16 @@ test('brand audit detects private camel and numeric prefixes in tracked files on
   assert.deepEqual(group.matches.map(item=>item.path).sort(),['camel.js','case.js','numeric.js']);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('B17c private browser fixture probes use canonical names without runtime aliases',()=>{
+ for(const [path,suffixes] of [
+  ['tests/club-pages-browser.test.mjs',['RoutesBootstrap','RuntimeErrors']],
+  ['tests/int24-browser-qa.mjs',['03bNodes','03cNodes']]
+ ]){
+  const source=read(path);
+  for(const suffix of suffixes){
+   assert.ok(source.includes('__fc'+suffix),path+' canonical probe '+suffix);
+   assert.ok(!source.includes('__'+'fa'+suffix),path+' retired probe '+suffix);
+  }
+ }
+});
