@@ -8,9 +8,10 @@ import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
  FOOT_CONTACT_ROUNDING_M,FOOT_CONTACT_FRICTION,
  FOOT_CONTACT_RESTITUTION,footProxyTransform,
- validateFootContactFrame} from './player-foot-contact.mjs';
+ validateFootContactFrame,boundNativeShoeElevationStep} from './player-foot-contact.mjs';
 import {createFootContactTimeline} from './player-foot-contact-timeline.mjs';
 import {summarizeFootSolverEvidence} from './player-foot-contact-solver.mjs';
+import {SOLE_BRAKE_TRIAL_FORWARD_REACH_M} from './native-sole-brake-policy.mjs';
 
 const empty=Object.freeze([]);
 const ordered=set=>Object.freeze(INITIAL_PLAYERS
@@ -265,13 +266,16 @@ export function nativeSprintShoeApproachTarget(desired,previous,ball,profile,rad
   y:before.y+q*sy-FOOT_CONTACT_FORWARD_OFFSET_M*Math.sin(desired.facingRad)});
 }
 
-export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null){
+export function nativeNeutralShoePositions(player,ball=null,profile=null,ballRadiusM=null,bodyRelativeLeadFoot=null){
  if(!player||![player.x,player.y,player.facingRad].every(Number.isFinite))
   throw new TypeError('Canonical neutral shoe stance required');
  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
- // Reflection of X exchanges anatomical left/right. For the same
- // world-Y flank use the opposite leading foot on a reflected heading.
- const lead=c>=0?'right':'left',supportSide=lead==='right'?1:-1;
+ // An explicit anatomical lead is invariant under rotation of the
+ // whole player. Preserve the certified reflected-X stance when no
+ // anatomical lead has been supplied (historical comparison/other LABs).
+ if(bodyRelativeLeadFoot!==null&&!['left','right'].includes(bodyRelativeLeadFoot))
+  throw new TypeError('Anatomical lead foot must be left or right');
+ const lead=bodyRelativeLeadFoot??(c>=0?'right':'left'),supportSide=lead==='right'?1:-1;
  const front=Object.freeze({...player});
  let support=Object.freeze({...player,
   x:player.x-.20*c-supportSide*.14*s,
@@ -483,10 +487,13 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
  soloShoeLengthScale=1,soloRecoveryStepScale=1,
  soloSprintCadenceScale=1,soloSprintLateralTrackScale=1,
  soloSprintActiveFootReleaseM=0,intentDrivenSoloCarry=false,
- firstTimeShotReleaseId=null,sharedDuelStride=false,fullFieldNative=false,nativeCarryStride=false,historicalCarryMaterial=isolatedGroundDribbleBallCentreZ!==null,pairedCarryReadoutId=null,currentCarryCycle=true}={}){
+ firstTimeShotReleaseId=null,sharedDuelStride=false,fullFieldNative=false,nativeCarryStride=false,historicalCarryMaterial=isolatedGroundDribbleBallCentreZ!==null,pairedCarryReadoutId=null,currentCarryCycle=true,bodyRelativeCarryStance=false}={}){
  if(typeof currentCarryCycle!=='boolean'||typeof historicalCarryMaterial!=='boolean'||historicalCarryMaterial&&isolatedGroundDribbleBallCentreZ===null)throw new TypeError('Historical shoe materials require original ground carry');
  const carryShoeCenterZ=historicalCarryMaterial?isolatedGroundDribbleBallCentreZ+0.018:null;
  if(pairedCarryReadoutId!==null&&(!nativeCarryStride||activePlayerIds?.length!==1||activePlayerIds[0]!==pairedCarryReadoutId||soloCarry||historicalCarryMaterial))throw new TypeError('Paired carry readout requires one current native actor');
+ if(typeof bodyRelativeCarryStance!=='boolean'||bodyRelativeCarryStance&&
+    (!nativeCarryStride||pairedCarryReadoutId===null||!currentCarryCycle||historicalCarryMaterial))
+  throw new TypeError('Body-relative Carry stance requires current paired Carry');
  const carryReadoutId=soloCarry?dribbleAttackerId:pairedCarryReadoutId;
  const carryResearch=carryReadoutId!==null;
  if(typeof nativeCarryStride!=='boolean'||nativeCarryStride&&(activePlayerIds===null||dribbleAttackerId!==null||sharedQueue!==null))throw new TypeError('Paired native stride requires selected physical participants without legacy overrides');
@@ -590,7 +597,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
  const nativePairs=new Map();
  const pairGeometry=(p,gait=null,activeFeet=empty,ballPosition=null)=>{
   const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
-  if(gait===null)return nativeNeutralShoePositions(p,ballPosition,profile,ballCollider.radius());
+  if(gait===null)return nativeNeutralShoePositions(p,ballPosition,profile,ballCollider.radius(),
+   bodyRelativeCarryStance?'right':null);
   const rollingClearanceM=ballCollider.radius()+profile.halfWidthM+profile.roundingM+.01;
   return soloCarryTwoFootPositions(p,gait,{rollingClearanceM,currentCarryCycle,
    ...(p.id===pairedCarryReadoutId?{recoveryStepScale:soloRecoveryStepScale,sprintLateralTrackScale:soloSprintLateralTrackScale,nativeActiveFeet:activeFeet,sprintActiveFootReleaseM:gait.carryPhase==='sprint'?soloSprintActiveFootReleaseM:0}:{})});
@@ -653,7 +661,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
  let gaitPhaseRad=0,lastGaitFrequencyHz=null;
  const duelPhases=Object.fromEntries([...strideIds].map(id=>[id,0]));
  const nativeStridePhases=new Map();
- let pairedPreviousPoses=null;
+ let pairedPreviousPoses=null,explicitCarryTraceId=null;
  const shotReleaseIndex=firstTimeShotReleaseId===null?-1:
   initialPlayers.findIndex(p=>p.id===firstTimeShotReleaseId);
  let shotRelease=null,releasePreviousNativePose=null;
@@ -707,13 +715,17 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   // foot into a 7 m/s lateral paddle. Genuine side-step motion is limited
   // to 1.6 m/s in the solo research source; forward running retains the
   // original 7 m/s whole-shoe continuity bound and Rapier collision solver.
-  const limitSoloFootLateralMotion=(desired,previous)=>{
+  const limitSoloFootLateralMotion=(desired,previous,bodyStep=null)=>{
    if(!soloCarry&&!nativeCarryStride)return desired;
    const before=footProxyTransform(previous);
    const after=footProxyTransform(desired);
    const si=Math.sin(desired.facingRad),c=Math.cos(desired.facingRad);
    const lateralDelta=-(after.x-before.x)*si+(after.y-before.y)*c;
-   const clipped=gaitClamp(lateralDelta,-1.6/60,1.6/60);
+   // For a receiving Brake the body can travel sideways relative to its
+   // ball-facing orientation. Limit the boot's stride RELATIVE to that
+   // actual body translation, not its total world-space lateral travel.
+   const bodyLateral=bodyStep===null?0:-bodyStep.x*si+bodyStep.y*c;
+   const clipped=bodyLateral+gaitClamp(lateralDelta-bodyLateral,-1.6/60,1.6/60);
    const excess=lateralDelta-clipped;
    if(Math.abs(excess)<=1e-12)return desired;
    return Object.freeze({...desired,
@@ -780,6 +792,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   // Paired open-play shoes use the same live phase-dependent geometry
   // as Solo Carry, and return to a neutral two-foot stance otherwise.
   if(nativeCarryStride){
+   explicitCarryTraceId=null;
    pairedPreviousPoses=Object.fromEntries([...nativePairs].map(([id,pair])=>[id,{left:vector(bodies[initialPlayers.findIndex(p=>p.id===id)].translation()),right:vector(pair.body.translation())}]));
    newFeet=Object.freeze(newFeet.map((foot,i)=>{
     const p=playerFrame.players[i],pair=nativePairs.get(p.id);
@@ -792,7 +805,9 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     }else nativeStridePhases.delete(p.id);
     if(p.id===pairedCarryReadoutId)lastGaitFrequencyHz=gait?.frequencyHz??null;
     const movement=playerFrame.smallSidedMovementDecisions?.find(d=>d.id===p.id&&d.tick===nextTick);
+    if(p.id===pairedCarryReadoutId&&movement?.carryIntent)explicitCarryTraceId=p.id;
     const cycle=currentCarryCycle&&phase!==null&&movement?.kind==='carry-ball'?movement.carryCycle??null:null;
+    const soleTrial=movement?.soleBrakeTrial?.dispatched===true?movement.soleBrakeTrial:null;
     const cycleRecovery=currentCarryCycle&&keepOpenCarryWithdrawal({cycle,previousCycleActive:pair.cycleActive,
      withdrawalPending:pair.cycleWithdrawal,activeContact:pair.active.size>0,movementKind:movement?.kind,
      grounded:preStepBall.position.z<=ballCollider.radius()+.12});
@@ -830,7 +845,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      if(pair.cycleWithdrawal||!cycle?.strikeReady)pair.cycleFoot=null;
      desired=planOpenCarryShoeTargets({player:p,ball:position,stance:desired,profile,radiusM:radius,
       forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,cycle:cycle??{stage:'release',strikeReady:false},foot:pair.cycleFoot,
-      withdrawing:pair.cycleWithdrawal,actualFeet:{left:feet[0],right:feet[1]}});
+      withdrawing:pair.cycleWithdrawal||soleTrial!==null,actualFeet:{left:feet[0],right:feet[1]}});
      pair.cycleFoot=desired.selectedFoot;
      pair.cycleActive=true;
      pair.moderateReleasePending=false;pair.sprintReleasePending=false;
@@ -864,7 +879,29 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
     // Preserve the existing first-time release profile's 6 m/s lateral
     // intent, but retain the 7 m/s total native shoe continuity limit.
     const carryApproach=(target,previous,foot)=>{
-     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous);
+     const brakeBodyStep=cycle?.brakeRequested===true?{x:p.vx/60,y:p.vy/60}:null;
+     if(soleTrial?.selectedFoot===foot){
+      const c=Math.cos(p.facingRad),s=Math.sin(p.facingRad),q=soleTrial.target;
+      const before=footProxyTransform(previous);
+      // Bound the command relative to the ACTUAL next canonical player
+      // before converting from world centre back to the existing proxy.
+      const forward=gaitClamp((q.x-p.x)*c+(q.y-p.y)*s,-.38,SOLE_BRAKE_TRIAL_FORWARD_REACH_M);
+      const side=gaitClamp(-(q.x-p.x)*s+(q.y-p.y)*c,-.32,.32);
+      const pose={...target,x:p.x+(forward-FOOT_CONTACT_FORWARD_OFFSET_M)*c-side*s,
+       y:p.y+(forward-FOOT_CONTACT_FORWARD_OFFSET_M)*s+side*c,facingRad:p.facingRad,
+       nativeShoeCenterHeightM:gaitClamp(q.z,.09,.34)};
+      const bounded=clampActualFoot(limitSoloFootLateralMotion(pose,previous,brakeBodyStep),previous);
+      const profile=p.id===carryReadoutId?soloShoeProfile:baseShoeProfile;
+      const top=preStepBall.position.z+ballCollider.radius()+profile.halfHeightM+profile.roundingM;
+      // Only an already elevated sole can use the vertical-contact
+      // trajectory. Until then retain the original planar radial guard.
+      // Abort/withdrawal also keeps the original guard while near ground.
+      const elevated=before.z>=top-.01&&pose.nativeShoeCenterHeightM>=top-.01;
+      return elevated?bounded:boundOpenCarryShoeStep({desired:bounded,previous,
+       ball:preStepBall.position,velocity:preStepBall.velocity,profile,radiusM:ballCollider.radius(),
+       forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,strike:false,brake:true,bodyStep:brakeBodyStep});
+     }
+     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous,brakeBodyStep);
      const passRecovery=!recovering&&!cycleRecovery&&phase===null&&p.id===passActor&&foot===passFoot;
      const ordinaryBounded=clampActualFoot(normalTarget,previous);
      const bounded=passRecovery?clampActualFoot(nativePassShoeRecoveryTarget(ordinaryBounded,previous,preStepBall),previous):ordinaryBounded;
@@ -872,16 +909,21 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      if(currentCarryCycle&&!recovering&&cycleRecovery&&preStepBall.position.z<=ballCollider.radius()+.04)
       return boundOpenCarryShoeStep({desired:bounded,previous,ball:preStepBall.position,velocity:preStepBall.velocity,
        profile,radiusM:ballCollider.radius(),forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,
-       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal});
+       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal,brake:cycle?.brakeRequested===true,bodyStep:brakeBodyStep});
      return currentCarryCycle&&!recovering&&!cycleRecovery&&phase==='sprint'?
       nativeSprintShoeApproachTarget(bounded,previous,preStepBall,profile,ballCollider.radius()):bounded;
     };
-    const right=carryApproach(rightTarget,pair.actual,'right');
+    // Final 3D bound follows every existing planar projection. No
+    // elevation target is produced by the ordinary carry cycle yet.
+    const right=boundNativeShoeElevationStep(carryApproach(rightTarget,pair.actual,'right'),pair.actual);
     const pose=footProxyTransform(right);
+    const priorRight=footProxyTransform(pair.actual);
+    if(Math.hypot(pose.x-priorRight.x,pose.y-priorRight.y,pose.z-priorRight.z)>7/60+1e-5)
+     throw new TypeError('Paired right shoe exceeds actual 3D continuity');
     pair.body.setNextKinematicTranslation({x:pose.x,y:pose.y,z:pose.z});
     pair.body.setNextKinematicRotation(pose.rotation);
     pair.actual=right;
-    return carryApproach(leftTarget,actualShoeFeet[i],'left');
+    return boundNativeShoeElevationStep(carryApproach(leftTarget,actualShoeFeet[i],'left'),actualShoeFeet[i]);
    }));
   }
   const rightFoot=rightDesired?
@@ -891,7 +933,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
    const p=poses[i];
    if(strideIds.has(initialPlayers[i].id)||nativePairs.has(initialPlayers[i].id)||i===shotReleaseIndex){
     const previous=footProxyTransform(actualShoeFeet[i]);
-    if(Math.hypot(p.x-previous.x,p.y-previous.y)>7/60+1e-5)
+    if(Math.hypot(p.x-previous.x,p.y-previous.y,p.z-previous.z)>7/60+1e-5)
      throw new TypeError('D-01 real shoe exceeds original 7m/s continuity');
    }
    bodies[i].setNextKinematicTranslation({x:p.x,y:p.y,
@@ -974,7 +1016,12 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      ended:Object.freeze(['left','right'].filter(f=>events.ends.has(f))),
      active:Object.freeze(['left','right'].filter(f=>events.next.has(f))),
      exclusivePhysicalStart:transition.exclusivePhysicalStart,
-     exclusiveFootPosition:foot===null?null:vector((foot==='left'?bodies[leftIndex]:pair.body).translation())});
+     exclusiveFootPosition:foot===null?null:vector((foot==='left'?bodies[leftIndex]:pair.body).translation()),
+     ...(id===explicitCarryTraceId?{locomotionTrace:Object.freeze({tick:nextTick,
+      phaseRad:nativeStridePhases.get(id)??null,
+      before:Object.freeze({...pairedPreviousPoses[id]}),
+      after:Object.freeze({left:vector(bodies[leftIndex].translation()),right:vector(pair.body.translation())}),
+      readOnly:true})}:{})});
    }
   }
   const carryEvents=pairedCarryReadoutId===null?null:pairEvents.get(pairedCarryReadoutId);
@@ -1147,12 +1194,39 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
   solver=observedSolver;
   return Object.freeze({collision:current,timeline:observedTimeline,solver});
  }
+ // Read only the actual completed paired native step. Never infer a
+ // per-shoe manifold from an actor-level START or a requested target.
+ function nativeSoleBrakeObservation(id){
+  live();
+  const pair=nativePairs.get(id),i=initialPlayers.findIndex(p=>p.id===id);
+  if(!currentCarryCycle||historicalCarryMaterial||tick<1||!pair||!pairedPreviousPoses?.[id])return null;
+  const evidence=current.nativePairedFeet?.[id];
+  const profile=id===carryReadoutId?soloShoeProfile:baseShoeProfile;
+  const feet=Object.fromEntries(['left','right'].map(foot=>{
+   const rigid=foot==='left'?bodies[i]:pair.body;
+   const collider=foot==='left'?colliders[i]:pair.collider;
+   const position=vector(rigid.translation()),before=pairedPreviousPoses[id][foot];
+   const velocity=vector({x:(position.x-before.x)*60,y:(position.y-before.y)*60,z:(position.z-before.z)*60});
+   let solverContacts=0,verticalSolverContacts=0;
+   world.contactPair(ballCollider,collider,m=>{
+    const count=m.numSolverContacts();
+    solverContacts+=count;
+    if(Math.abs(m.normal().z)>=Math.SQRT1_2&&position.z>ballCollider.translation().z)verticalSolverContacts+=count;
+   });
+   return [foot,Object.freeze({position,velocity,started:evidence?.started.includes(foot)??false,
+    active:pair.active.has(foot),ended:evidence?.ended.includes(foot)??false,solverContacts,verticalSolverContacts})];
+  }));
+  return Object.freeze({tick,actorId:id,feet:Object.freeze(feet),
+   exclusivePhysicalStart:evidence?.exclusivePhysicalStart??false,
+   shoeHalfHeightM:profile.halfHeightM,shoeHalfLengthM:profile.halfLengthM,shoeRoundingM:profile.roundingM,
+   ballRadiusM:ballCollider.radius(),readOnly:true});
+ }
  function dispose(){if(!disposed){
   disposed=true;
   if(ownsEventQueue)eventQueue.free();
  }}
  return Object.freeze({
-  eventQueue,prepare,observe,dispose,
+  eventQueue,prepare,observe,dispose,nativeSoleBrakeObservation,
   contactMaterialProfile:soloShoeProfile,
   physicalColliderIds:Object.freeze(initialPlayers.filter(p=>
    physicalIds===null||physicalIds.has(p.id)).map(p=>p.id)),

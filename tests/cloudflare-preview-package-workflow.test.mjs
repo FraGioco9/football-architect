@@ -21,7 +21,7 @@ test('Cloudflare DEV Preview package remains behind an owner-only manual exact-h
  assert.match(workflow,/GITHUB_REF.*refs\/heads\/main/);
  assert.match(workflow,/EXPECTED_SHA.*GITHUB_SHA/);
  assert.match(workflow,/Verify main CI and build immutable public Worker package/);
- assert.match(workflow,/for wf in landing-checks\.yml int24-browser-qa\.yml/);
+ assert.match(workflow,/const workflows = \['landing-checks\.yml', 'int24-browser-qa\.yml'\]/);
  assert.match(workflow,/ref: \$\{\{ inputs\.expected_sha \}\}/);
  assert.match(workflow,/persist-credentials: false/);
  assert.match(workflow,/prepare-preview\.mts/);
@@ -83,4 +83,68 @@ test('manual release fixes the app origin with no dispatch choice and independen
   const run=spawnSync('bash',['-c','set -euo pipefail\n'+guard],{env:{...process.env,PREVIEW_ORIGIN:origin}});
   assert.equal(run.status,status,origin);
  }
+});
+
+
+ // Execute the actual pre-checkout verifier from the workflow, using a local mock API.
+const verifierWorkflow=readFileSync(new URL('../.github/workflows/manual-cloudflare-dev-preview.yml',import.meta.url),'utf8');
+const embedded=verifierWorkflow.match(/node <<'EXACT_HEAD_CI_NODE'\n([\s\S]*?)\n\s*EXACT_HEAD_CI_NODE/)[1];
+const boundary=embedded.indexOf("const {execFileSync} = require('node:child_process');");
+assert.ok(boundary>0);
+const verifyExactHead=new Function(embedded.slice(0,boundary)+'\nreturn verifyExactHead;')();
+const sha='a'.repeat(40), repository='FraGioco9/football-conductor', repositoryId=1405554413;
+const identity={id:repositoryId,full_name:repository};
+const site='landing-checks.yml', browser='int24-browser-qa.yml';
+const run=(wf,id,overrides={})=>({id,run_number:id,run_attempt:1,head_sha:sha,event:'push',head_branch:'main',
+ path:'.github/workflows/'+wf,repository:identity,head_repository:identity,status:'completed',conclusion:'success',...overrides});
+const s=run(site,11), b=run(browser,12);
+function check({indexed={},pages=[[s,b]],direct=[s,b],errorAt=null}={}){
+ const log=[], calls=[];
+ const api=endpoint=>{
+  calls.push(endpoint);
+  if(endpoint===errorAt)throw Error('API error');
+  const wf=endpoint.match(/workflows\/([^/]+)\/runs\?/);
+  if(wf)return {workflow_runs:indexed[wf[1]]??[]};
+  const page=endpoint.match(/runs\?per_page=100&page=(\d+)$/);
+  if(page)return {workflow_runs:pages[Number(page[1])-1]??[]};
+  const id=endpoint.match(/runs\/(\d+)$/);
+  if(id)return direct.find(row=>row.id===Number(id[1]));
+  throw Error('Unexpected API endpoint: '+endpoint);
+ };
+ verifyExactHead(api,sha,repository,repositoryId,message=>log.push(message));
+ return {log,calls};
+}
+test('DEV Preview exact-head discovery recovers unfiltered runs with direct verification',()=>{
+ const {log,calls}=check();
+ assert.equal(log.length,2);
+ assert.ok(log.every(line=>line.includes('source=unfiltered')));
+ assert.ok(calls.some(url=>url.endsWith('/runs/11')));
+ assert.ok(calls.some(url=>url.endsWith('/runs/12')));
+ const indexed=check({indexed:{[site]:[s],[browser]:[b]}});
+ assert.ok(indexed.log.every(line=>line.includes('source=indexed')));
+});
+test('DEV Preview discovery reaches later pages and fails closed at its bound',()=>{
+ const noise=Array.from({length:100},(_,i)=>run(site,1000+i,{head_sha:'b'.repeat(40)}));
+ assert.equal(check({pages:[noise,[s,b]]}).log.length,2);
+ assert.throws(()=>check({indexed:{[site]:[s],[browser]:[b]},pages:[noise,noise,noise]}),/recent listing bound reached/);
+});
+test('DEV Preview discovery never substitutes foreign, stale, wrong event or wrong workflow runs',()=>{
+ for(const bad of [
+  {...s,head_sha:'b'.repeat(40)}, {...s,event:'workflow_dispatch'}, {...s,head_branch:'topic'},
+  {...s,path:'.github/workflows/other.yml'}, {...s,repository:{...identity,id:1}},
+  {...s,head_repository:{...identity,id:1}}, {...s,run_attempt:0}
+ ])assert.throws(()=>check({indexed:{[site]:[bad]},pages:[[bad,b]]}),/no matching run/);
+});
+test('DEV Preview discovery blocks newer failures, pending runs and conflicting same-attempt evidence',()=>{
+ for(const bad of [
+  run(site,13,{conclusion:'failure'}), run(site,13,{status:'in_progress',conclusion:null}),
+  {...s,run_attempt:2,conclusion:'failure'}, {...s,conclusion:'cancelled'}
+ ])assert.throws(()=>check({indexed:{[site]:[s]},pages:[[bad,b]],direct:[s,b,bad]}),/latest run not successful/);
+ const retry={...s,run_attempt:2};
+ assert.equal(check({indexed:{[site]:[s]},pages:[[retry,b]],direct:[retry,b]}).log.length,2);
+});
+test('DEV Preview discovery rejects direct mismatch, newly pending attempt and API errors',()=>{
+ for(const bad of [{...s,head_branch:'other'},{...s,run_attempt:2,status:'in_progress',conclusion:null},{...s,conclusion:'failure'}])
+  assert.throws(()=>check({direct:[bad,b]}),/direct run mismatch/);
+ assert.throws(()=>check({errorAt:'repos/'+repository+'/actions/runs?per_page=100&page=1'}),/API error/);
 });

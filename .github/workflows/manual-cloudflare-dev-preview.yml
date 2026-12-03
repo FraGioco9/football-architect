@@ -38,14 +38,55 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
           [[ "$EXPECTED_SHA" == "$GITHUB_SHA" ]] || { echo "Dispatch must target main HEAD"; exit 1; }
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')" == "$EXPECTED_SHA" ]] || { echo "main advanced"; exit 1; }
-          for wf in landing-checks.yml int24-browser-qa.yml; do
-            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/runs?head_sha=$EXPECTED_SHA&event=push&per_page=100")"
-            jq -e --arg sha "$EXPECTED_SHA" '
-              [.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main")]
-              | sort_by(.run_number, .id) | last
-              | .status == "completed" and .conclusion == "success"
-            ' <<< "$runs" >/dev/null || { echo "Exact-head CI unavailable: $wf"; exit 1; }
-          done
+          node <<'EXACT_HEAD_CI_NODE'
+          function verifyExactHead(api, sha, repository, repositoryId, report = console.log) {
+            const workflows = ['landing-checks.yml', 'int24-browser-qa.yml'];
+            const positive = n => Number.isSafeInteger(n) && n > 0;
+            const list = response => {
+              if (!Array.isArray(response?.workflow_runs)) throw Error('Invalid workflow run listing');
+              return response.workflow_runs;
+            };
+            const path = wf => '.github/workflows/' + wf;
+            const exact = (run, wf) => run?.head_sha === sha && run.event === 'push' &&
+              run.head_branch === 'main' && run.path === path(wf) &&
+              run.repository?.id === repositoryId && run.repository?.full_name === repository &&
+              run.head_repository?.id === repositoryId && run.head_repository?.full_name === repository &&
+              positive(run.id) && positive(run.run_number) && positive(run.run_attempt);
+            const successful = run => run.status === 'completed' && run.conclusion === 'success';
+            const rank = (a, b) => a.run_number - b.run_number || a.id - b.id || a.run_attempt - b.run_attempt;
+            const prefix = 'repos/' + repository + '/actions/';
+            const indexed = new Map(workflows.map(wf => [wf, list(api(prefix + 'workflows/' + wf +
+              '/runs?head_sha=' + sha + '&event=push&per_page=100'))]));
+            // The SHA-filtered GitHub index may omit real runs. Compare with bounded, unfiltered
+            // repository pages, even if indexed evidence exists, so a newer failure cannot be hidden.
+            const recent = [];
+            let exhausted = false;
+            for (let page = 1; page <= 3; page++) {
+              const rows = list(api(prefix + 'runs?per_page=100&page=' + page));
+              recent.push(...rows);
+              if (rows.length < 100) { exhausted = true; break; }
+            }
+            for (const wf of workflows) {
+              const fail = reason => { throw Error('Exact-head CI unavailable: ' + wf + ' (' + reason + ')'); };
+              const filtered = indexed.get(wf).filter(run => exact(run, wf));
+              const fallback = recent.filter(run => exact(run, wf));
+              const candidates = [...filtered, ...fallback].sort(rank);
+              const latest = candidates.at(-1);
+              if (!latest) fail('no matching run');
+              // If the bounded window never reached this run, it cannot rule out a hidden newer run.
+              if (!exhausted && !fallback.some(run => rank(run, latest) === 0)) fail('recent listing bound reached');
+              if (!candidates.filter(run => rank(run, latest) === 0).every(successful)) fail('latest run not successful');
+              // Confirm the exact run directly, including its latest attempt. Do not trust a stale green listing.
+              const direct = api(prefix + 'runs/' + latest.id);
+              if (!exact(direct, wf) || rank(direct, latest) !== 0 || !successful(direct)) fail('direct run mismatch');
+              report('Exact-head CI PASS: ' + wf + ' run=' + direct.id + ' attempt=' + direct.run_attempt +
+                ' source=' + (filtered.some(run => rank(run, latest) === 0) ? 'indexed' : 'unfiltered'));
+            }
+          }
+          const {execFileSync} = require('node:child_process');
+          const api = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint], {encoding: 'utf8'}));
+          verifyExactHead(api, process.env.EXPECTED_SHA, process.env.GITHUB_REPOSITORY, Number(process.env.GITHUB_REPOSITORY_ID));
+          EXACT_HEAD_CI_NODE
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.expected_sha }}
