@@ -1290,6 +1290,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    // Snapshot coordinates, not exact pre-solver planner inputs.
    const postRedirectColumns=['tick','stage','followThrough','rearRecovery','turnRecovery','handoff','strikeReady','witness','applied','ahead','lateral','forward','transverse','relativeTransverse','facingAlignment','targetAhead','targetLateral','requestedSpeed','priorAhead','priorLateral','priorForward','priorRelativeTransverse'];
    const postRedirectSamples=[[],[]];
+   // Record existing real shoe traces around readiness and contact; no new physics input.
+   const shoeApproachSamples=[[],[]];
    for(let i=0;i<420;i++){
     const intent=carryTurnLabIntent(shotSide,i),heading=intent.heading;
     const f=lab.step(intent),p=f.observedMovementPlayers.find(p=>p.id===id);
@@ -1352,6 +1354,19 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
        num(qx*u.x+qy*u.y),num(-qx*u.y+qy*u.x),num(v.x*u.x+v.y*u.y),
        num(-(before.vx-v.x)*u.y+(before.vy-v.y)*u.x)]);
      }
+     const paired=f.nativePairedFootEvidence?.[id],priorPaired=prior.nativePairedFootEvidence?.[id];
+     if(c?.strikeReady===true||paired?.started?.length||paired?.ended?.length||paired?.active?.length){
+      shoeApproachSamples[i<300?0:1].push({tick:f.physicsTick,stage:c?.stage??null,
+       strikeReady:c?.strikeReady===true,turnContactHandoff:c?.turnContactHandoff===true,
+       witnessTick:c?.witnessTick??null,applied:f.carryMovementObservation.appliedCarryAction,
+       player:{x:p.x,y:p.y,vx:p.vx,vy:p.vy,facingRad:p.facingRad},
+       priorPlayer:{x:before.x,y:before.y,vx:before.vx,vy:before.vy,facingRad:before.facingRad},
+       priorBall:prior.ball,ball:f.ball,
+       shoeTrace:paired?.locomotionTrace??null,priorActive:priorPaired?.active??[],
+       started:paired?.started??[],ended:paired?.ended??[],active:paired?.active??[],
+       exclusiveStart:paired?.exclusivePhysicalStart===true,directionEvidence,
+       rejection:f.physicalRejectionAudit?.noActionReason??null});
+     }
      const sampleState=[c?.stage??null,c?.turnRecovery===true,c?.turnContactHandoff===true,c?.strikeReady===true,d?.kind??null,c?.turnFollowThrough===true,c?.rearRecovery===true,c?.witnessTick??null].join(':');
      if(i===120||i===300||i%30===29||sampleState!==lastTurnSampleState||f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart||f.carryMovementObservation.appliedCarryAction){
       lastTurnSampleState=sampleState;
@@ -1396,6 +1411,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    // Log before asserting, so a failed candidate remains measurable.
    console.log('ME-893 TURN CANDIDATE '+JSON.stringify({shotSide,firstTurn,secondTurn:turnStages[1].directionalEvidence}));
    console.log('ME-893 TURN POST-REDIRECT '+JSON.stringify({shotSide,columns:postRedirectColumns,episodes:postRedirectSamples}));
+   console.log('ME-893 TURN SHOE APPROACH '+JSON.stringify({shotSide,episodes:shoeApproachSamples}));
    results.push({shotSide,firstTurn,turnRequests,contactDiagnostic,turnStages});
    console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
   }finally{lab.dispose();}

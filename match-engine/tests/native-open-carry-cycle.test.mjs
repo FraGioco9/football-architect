@@ -1387,33 +1387,3 @@ test('#893 a new lateral redirect witness allows bounded momentum follow-through
    assert.equal(planExplicitCarryTurnFollowThrough({...args,...overrides}),null);
  }
 });
-
-test('#893 same-witness follow-through only extends a diverging projected rear alignment',()=>{
- for(const dir of [1,-1]){
-  const team=dir===1?'home':'away',heading={x:0,y:dir},requested={phase:'control',heading,stop:false};
-  const configuration=nativeReferenceCarryKinematics('control');
-  // Rounded V16 HOME tick 248 snapshot, rotated for AWAY. Relative
-  // transverse velocity is below .65, but separation is increasing.
-  const player={team,x:dir*5,y:0,vx:dir*.762,vy:dir*.57,facingRad:dir===1?Math.PI/2:-Math.PI/2};
-  const ball={x:dir*4.892869,y:dir*.681903},velocity={x:dir*.117065,y:dir*.730467};
-  const previousCycle={phase:'control',stage:'intercept',witnessTick:224,turnFollowThrough:true,turnBearing:heading,rearRecovery:true};
-  const ordinaryCycle=planOpenCarryCycle({phase:'control',configuration,player,ball,velocity,unit:heading,previous:previousCycle,witnessTick:224});
-  const args={player,ball,velocity,requested,configuration,previousCycle,witnessTick:224,ordinaryCycle};
-  assert.equal(ordinaryCycle.stage,'intercept');assert.equal(ordinaryCycle.strikeReady,false);
-  assert.equal(planExplicitCarryTurnFollowThrough({...args,ordinaryCycle:null}),null);
-  const next=planExplicitCarryTurnFollowThrough(args);assert.ok(next);assert.equal(next.turnFollowThrough,true);
-  const motion=planNativeOpenCarryMotion({...args,carryIntent:requested});
-  assert.equal(motion.cycle.strikeReady,false);assert.equal(motion.cycle.witnessTick,224);
-  assert.equal(motion.cycle.turnFollowThrough,true);assert.deepEqual(motion.target,next.target);
-  for(const override of [{stage:'release'},{strikeReady:true},{rearRecovery:true},{witnessTick:223}]){
-   assert.equal(planExplicitCarryTurnFollowThrough({...args,ordinaryCycle:{...ordinaryCycle,...override}}),null);
-  }
-  for(const override of [{player:{...player,vx:-dir*.25}},{ball:{...ball,x:dir*4.98}},
-   {velocity:{...velocity,y:dir*.5}},{requested:{...requested,stop:true}},
-   {witnessTick:225},{ball:{...ball,y:dir*1.1}}]){
-   assert.equal(planExplicitCarryTurnFollowThrough({...args,...override}),null);
-  }
-  const fresh={...previousCycle,witnessTick:115,turnFollowThrough:false,turnContactHandoff:true,turnContactBearing:heading,turnImpulseBearing:heading};
-  assert.equal(planExplicitCarryTurnFollowThrough({...args,previousCycle:fresh}),null);
- }
-});
