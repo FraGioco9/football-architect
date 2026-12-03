@@ -97,6 +97,7 @@ export async function initializePrivateProgression(db:Database,playerId:number,b
     [playerId,snapshot.identity.originGeneration,snapshot.first.payload_json,snapshot.first.entry_season,boundary.generation,boundary.revision,snapshot.first.season_number,snapshot.first.day]),
    db.prepare(`INSERT INTO player_progression_state(player_id,origin_generation,ruleset_version,draw_key_version,key_check,ruleset_hash,baseline_attribute_hash,baseline_world_generation,baseline_world_revision,baseline_season,baseline_day,timing_quantile_ppb,initialized_at_ms)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(playerId,snapshot.identity.originGeneration,rules.version,keyVersion,keyCheck,rulesetHash,attributeHash,boundary.generation,boundary.revision,snapshot.first.season_number,snapshot.first.day,timing,nowMs),
+   db.prepare('INSERT INTO player_progression_baselines(player_id,attributes_json) VALUES(?,?)').bind(playerId,JSON.stringify(snapshot.payload.attributes)),
    ...Object.entries(state.byAttribute).map(([attribute,x])=>db.prepare(`INSERT INTO player_attribute_xp_state(player_id,attribute_id,residual_units,threshold_units,threshold_sequence)
     VALUES(?,?,?,?,?)`).bind(playerId,attribute,x.residualUnits,x.thresholdUnits,x.sequence)),
    abortUnless(db,'SELECT 1 FROM player_progression_state h WHERE h.player_id=? AND (SELECT COUNT(*) FROM player_attribute_xp_state a WHERE a.player_id=h.player_id)=?',[playerId,Object.keys(state.byAttribute).length])
