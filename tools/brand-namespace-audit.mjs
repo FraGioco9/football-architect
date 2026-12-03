@@ -19,6 +19,7 @@ const rules=[
  ['history-player-global-review','(^|[^[:alnum:]_])(fa|fc)HistoryPlayer(Records|UI)([^[:alnum:]_]|$)',false],
  ['fixture-hover-dataset-review','(fa|fc)FixtureHoverSuspended|data-(fa|fc)-fixture-hover-suspended',false],
  ['competition-first-paint-marker-review','data-(fa|fc)-(competition-first-paint-(init|ready)|standings-first-paint-ready)',false],
+ ['standings-legend-signature-review','(^|[^[:alnum:]_])(fa|fc)LegendSignature([^[:alnum:]_]|$)|data-(fa|fc)-legend-signature',false],
  ['competition-tabs-restoration-review','(^|[^[:alnum:]_])(fa|fc)TabsRestored([^[:alnum:]_]|$)|data-(fa|fc)-tabs-restored',false],
  ['competition-first-paint-disposal-review','(^|[^[:alnum:]_])(fa|fc)DisposeCompetitionFirstPaint([^[:alnum:]_]|$)',false],
  ['club-first-paint-contract-review','data-(fa|fc)-club-first-paint|(fa|fc)(ClubRosterPreboot|DisposeClubFirstPaint)',false],

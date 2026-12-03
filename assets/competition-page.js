@@ -167,7 +167,7 @@
     const outcomes=window.fcCompetitionRulesView.standingsLegendOutcomes(selected);
     host.hidden=activeStandingsSubview!=='overall'||!outcomes.length||!hasPlayedLeagueMatches(window.fcCompetitionContext?.seasonData);
     const signature=JSON.stringify([document.documentElement.lang,selected.id,outcomes]);
-    if(list.dataset.faLegendSignature===signature)return;
+    if(list.dataset.fcLegendSignature===signature)return;
     list.replaceChildren(...outcomes.map(outcome=>{
       const style=window.fcCompetitionRules.outcomeStyle(outcome.kind),li=document.createElement('li');li.dataset.standingOutcome=style;
       const swatch=document.createElement('span');swatch.className='app-standings-legend-swatch';swatch.setAttribute('aria-hidden','true');
@@ -177,7 +177,7 @@
       text.textContent=window.fcCompetitionRulesView.legendLabel(selected,outcome,document.documentElement.lang);
       label.append(range,' ',text);li.append(swatch,label);return li;
     }));
-    list.dataset.faLegendSignature=signature;
+    list.dataset.fcLegendSignature=signature;
   }
 
   function renderPostseasonResolution(note,game){

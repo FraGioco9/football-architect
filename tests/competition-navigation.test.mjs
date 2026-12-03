@@ -600,3 +600,27 @@ test('Non-Standings deep links remove stale table state without adding history',
   assert.equal(s.count(),1);
  }
 });
+
+test('standings legend uses canonical signature and preserves unchanged nodes',()=>{
+ const pageSource=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
+ const start=pageSource.indexOf('  function refreshSeasonPresentation(){');
+ const end=pageSource.indexOf('  function renderPostseasonResolution(',start);
+ assert.ok(start>=0&&end>start);
+ const element=()=>({dataset:{},children:[],setAttribute(){},append(...nodes){this.children.push(...nodes)}});
+ const list=element();let replacements=0;
+ list.replaceChildren=(...nodes)=>{replacements++;list.children=nodes};
+ const host={querySelector:()=>list};
+ const selected={id:'it-1'},outcomes=[{kind:'promotion',from:1,to:2}];
+ const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:()=>host,createElement:element};
+ const window={fcCompetitionContext:{definition:selected,seasonData:{}},fcCompetitionRules:{outcomeStyle:()=> 'promotion'},fcCompetitionRulesView:{standingsLegendOutcomes:()=>outcomes,legendLabel:(_selected,_outcome,lang)=>lang}};
+ const context={document,window,activeStandingsSubview:'overall',hasPlayedLeagueMatches:()=>true};
+ const refresh=runInNewContext(pageSource.slice(start,end)+'\nrefreshSeasonPresentation;',context);
+ refresh();const first=list.children[0];
+ assert.equal(replacements,1);assert.equal(host.hidden,false);
+ assert.equal(list.dataset.fcLegendSignature,JSON.stringify(['en','it-1',outcomes]));
+ assert.equal(list.dataset.faLegendSignature,undefined);
+ refresh();assert.equal(replacements,1);assert.equal(list.children[0],first);
+ context.activeStandingsSubview='away';refresh();assert.equal(host.hidden,true);assert.equal(replacements,1);
+ document.documentElement.lang='it';refresh();assert.equal(replacements,2);assert.notEqual(list.children[0],first);
+ assert.equal(list.dataset.fcLegendSignature,JSON.stringify(['it','it-1',outcomes]));
+});
