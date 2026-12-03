@@ -631,13 +631,13 @@
   // restores hover. Keyboard focus highlighting is independent.
   let hoverPointerX=null,hoverPointerY=null;
   on(window,'scroll',()=>{
-    document.documentElement.dataset.faFixtureHoverSuspended='true';
+    document.documentElement.dataset.fcFixtureHoverSuspended='true';
   },{capture:true,passive:true});
   on(window,'pointermove',event=>{
     if(event.pointerType!=='mouse'||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
     if(hoverPointerX!==null&&
        (Math.abs(event.clientX-hoverPointerX)>1||Math.abs(event.clientY-hoverPointerY)>1))
-      delete document.documentElement.dataset.faFixtureHoverSuspended;
+      delete document.documentElement.dataset.fcFixtureHoverSuspended;
     hoverPointerX=event.clientX;hoverPointerY=event.clientY;
   },{capture:true,passive:true});
   on(fields.list,'click',event=>{
@@ -945,7 +945,7 @@
   });
   on(window,'pageshow',event=>{
     if(!event.persisted)return;
-    delete document.documentElement.dataset.faFixtureHoverSuspended;
+    delete document.documentElement.dataset.fcFixtureHoverSuspended;
     render();syncKnockoutLinks();notifyPublishedMatchLinks();
     void readPublishedFixtures();
   });
@@ -967,7 +967,7 @@
     disposed=true;fetchSequence++;pendingKey=null;publishedAbort?.abort();publishedAbort=null;
     lifetime?.abort();roundMenu.close();while(cleanups.length)cleanups.pop()();
     publishedCache.clear();publishedIds.clear();publishedLookup=null;crestHosts.clear();
-    if(window.fcFixtures===api){delete window.fcFixtures;delete document.documentElement.dataset.faFixtureHoverSuspended;}
+    if(window.fcFixtures===api){delete window.fcFixtures;delete document.documentElement.dataset.fcFixtureHoverSuspended;}
     if(window.fcCompetitionMatchLinks===matchLinks)delete window.fcCompetitionMatchLinks;
     if(mounted?.dispose===dispose)mounted=null;
   }

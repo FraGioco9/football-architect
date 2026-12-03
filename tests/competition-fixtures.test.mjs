@@ -851,7 +851,7 @@ test('published domestic Fixtures appear at day 2, before worldwide calendar pub
  view.fields.get('app-fixtures-list').events.click({button:0,target:ownLink,defaultPrevented:false});
  assert.equal(links[0].clicked,false,'direct club/score anchors are not hijacked');
  const styles=read('assets/app.css');
- assert.match(styles,/html:not\(\[data-fa-fixture-hover-suspended\]\) \.app-fixture-match\.is-match-link:hover[\s\S]*?background:color-mix/);
+ assert.match(styles,/html:not\(\[data-fc-fixture-hover-suspended\]\) \.app-fixture-match\.is-match-link:hover[\s\S]*?background:color-mix/);
  assert.doesNotMatch(styles,/\.app-fixture-score-link:is\(:hover,:focus-visible\)/);
  assert.match(styles,/\.app-fixture-native-link\{position:absolute;inset:0;z-index:1;display:block\}/);
  assert.match(styles,/\.app-fixture-match\.is-match-link \.app-fixture-name,[\s\S]*?\.app-fixture-score-link\{position:relative;z-index:2\}/);
@@ -984,23 +984,24 @@ test('#605 scrolling suppresses stale fixture hover until the mouse genuinely mo
  const view=setup(divisions[0],routeRegistry);
  const state=view.document.documentElement.dataset;
  view.events.pointermove({pointerType:'mouse',clientX:200,clientY:120});
- assert.equal(state.faFixtureHoverSuspended,undefined);
+ assert.equal(state.fcFixtureHoverSuspended,undefined);
  view.events.scroll();
- assert.equal(state.faFixtureHoverSuspended,'true','scroll immediately clears visual hover');
+ assert.equal(state.fcFixtureHoverSuspended,'true','scroll immediately clears visual hover');
+ assert.equal(state.faFixtureHoverSuspended,undefined,'retired hover dataset key must not be written');
  view.events.pointermove({pointerType:'mouse',clientX:200,clientY:120});
- assert.equal(state.faFixtureHoverSuspended,'true','scroll-generated stationary pointermove does not restore hover');
+ assert.equal(state.fcFixtureHoverSuspended,'true','scroll-generated stationary pointermove does not restore hover');
  view.events.pointermove({pointerType:'touch',clientX:210,clientY:120});
- assert.equal(state.faFixtureHoverSuspended,'true','touch does not fake a mouse re-entry');
+ assert.equal(state.fcFixtureHoverSuspended,'true','touch does not fake a mouse re-entry');
  view.events.pointermove({pointerType:'mouse',clientX:203,clientY:120});
- assert.equal(state.faFixtureHoverSuspended,undefined,'moving the mouse restores hover');
+ assert.equal(state.fcFixtureHoverSuspended,undefined,'moving the mouse restores hover');
  view.events.scroll();
- assert.equal(state.faFixtureHoverSuspended,'true');
+ assert.equal(state.fcFixtureHoverSuspended,'true');
  view.events.pointermove({pointerType:'mouse',clientX:205,clientY:122});
- assert.equal(state.faFixtureHoverSuspended,undefined,'a new deliberate move restores hover');
+ assert.equal(state.fcFixtureHoverSuspended,undefined,'a new deliberate move restores hover');
  const css=read('assets/app.css');
  assert.match(css,/\.app-fixture-match\.is-match-link\{cursor:pointer;transition:background-color \.15s ease,border-color \.15s ease\}/,
   'scroll hover dismissal retains the standard fade-out');
- assert.doesNotMatch(css,/html\[data-fa-fixture-hover-suspended\] \.app-fixture-match\.is-match-link\{transition:none\}/);
+ assert.doesNotMatch(css,/html\[data-fc-fixture-hover-suspended\] \.app-fixture-match\.is-match-link\{transition:none\}/);
  assert.match(css,/\.app-fixture-match\.is-match-link:has\(\.app-fixture-score-link:focus-visible\)/,
   'keyboard focus remains visible even when mouse hover is suspended');
 });

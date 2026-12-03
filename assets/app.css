@@ -601,7 +601,7 @@ html[data-theme="light"] .app-world-mobile-stat{background:#F5F9F6;border-color:
 .app-fixture-native-link{position:absolute;inset:0;z-index:1;display:block}
 .app-fixture-match.is-match-link .app-fixture-name,
 .app-fixture-match.is-match-link .app-fixture-score-link{position:relative;z-index:2}
-html:not([data-fa-fixture-hover-suspended]) .app-fixture-match.is-match-link:hover,
+html:not([data-fc-fixture-hover-suspended]) .app-fixture-match.is-match-link:hover,
 .app-fixture-match.is-match-link:has(.app-fixture-score-link:focus-visible){
  background:color-mix(in srgb,var(--fc-shell-accent) 11%,var(--surface));
  border-color:color-mix(in srgb,var(--fc-shell-accent) 45%,var(--border));
@@ -2157,11 +2157,11 @@ body.app-body .app-players-tabs:not(.club-roster-tabs) .app-competition-tab{
 .fa-bracket-match-link:focus-visible{outline:none}
 .fa-bracket-card .fa-bracket-identity a{position:relative;z-index:3}
 .fa-bracket-card .fa-bracket-score strong{position:relative;z-index:3}
-html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs="1"]:has(.fa-bracket-match-link[data-fa-match-leg="1"]:hover) .fa-bracket-row .fa-bracket-score:nth-child(2),
+html:not([data-fc-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs="1"]:has(.fa-bracket-match-link[data-fa-match-leg="1"]:hover) .fa-bracket-row .fa-bracket-score:nth-child(2),
 .fa-bracket-card[data-fa-match-legs="1"]:has(.fa-bracket-match-link[data-fa-match-leg="1"]:focus-visible) .fa-bracket-row .fa-bracket-score:nth-child(2),
-html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs="2"]:has(.fa-bracket-match-link[data-fa-match-leg="1"]:hover) .fa-bracket-row .fa-bracket-score:nth-child(2),
+html:not([data-fc-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs="2"]:has(.fa-bracket-match-link[data-fa-match-leg="1"]:hover) .fa-bracket-row .fa-bracket-score:nth-child(2),
 .fa-bracket-card[data-fa-match-legs="2"]:has(.fa-bracket-match-link[data-fa-match-leg="1"]:focus-visible) .fa-bracket-row .fa-bracket-score:nth-child(2),
-html:not([data-fa-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs="2"]:has(.fa-bracket-match-link[data-fa-match-leg="2"]:hover) .fa-bracket-row .fa-bracket-score:nth-child(3),
+html:not([data-fc-fixture-hover-suspended]) .fa-bracket-card[data-fa-match-legs="2"]:has(.fa-bracket-match-link[data-fa-match-leg="2"]:hover) .fa-bracket-row .fa-bracket-score:nth-child(3),
 .fa-bracket-card[data-fa-match-legs="2"]:has(.fa-bracket-match-link[data-fa-match-leg="2"]:focus-visible) .fa-bracket-row .fa-bracket-score:nth-child(3){
  background:color-mix(in srgb,var(--fc-shell-accent) 20%,var(--surface));
  border-color:color-mix(in srgb,var(--fc-shell-accent) 65%,var(--border));

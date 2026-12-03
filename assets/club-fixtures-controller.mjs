@@ -206,13 +206,13 @@ export function mountClubFixtures({host,manifest}){
   // restores hover. Keyboard focus highlighting is independent.
   let hoverPointerX=null,hoverPointerY=null;
   window.addEventListener('scroll',()=>{
-    document.documentElement.dataset.faFixtureHoverSuspended='true';
+    document.documentElement.dataset.fcFixtureHoverSuspended='true';
   },{capture:true,passive:true,signal:lifetimeSignal});
   window.addEventListener('pointermove',event=>{
     if(event.pointerType!=='mouse'||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
     if(hoverPointerX!==null&&
        (Math.abs(event.clientX-hoverPointerX)>1||Math.abs(event.clientY-hoverPointerY)>1))
-      delete document.documentElement.dataset.faFixtureHoverSuspended;
+      delete document.documentElement.dataset.fcFixtureHoverSuspended;
     hoverPointerX=event.clientX;hoverPointerY=event.clientY;
   },{capture:true,passive:true,signal:lifetimeSignal});
  window.addEventListener('scroll',moveTip,{capture:true,signal:lifetimeSignal});window.addEventListener('resize',moveTip,{signal:lifetimeSignal});
@@ -220,7 +220,7 @@ export function mountClubFixtures({host,manifest}){
   if(lifetimeSignal.aborted)return;
   lifetime.abort();abort?.abort();epoch++;unsubscribe?.();cache.clear();
   for(const binding of bindings.values())binding.close();bindings.clear();
-  hideTip();tooltip.remove();delete document.documentElement.dataset.faFixtureHoverSuspended;
+  hideTip();tooltip.remove();delete document.documentElement.dataset.fcFixtureHoverSuspended;
   panel=null;catalogue=null;lastKey=null;previewSelection=null;
  }
  return {dispose,mount(){
