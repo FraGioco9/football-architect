@@ -3,6 +3,7 @@ import {ApiError} from './errors.ts';
 import clubs from '../../data/clubs.json' with {type:'json'};
 import type {Database} from './database.ts';
 import {readWorld} from './world-repository.ts';
+import {projectCareerMilestones,type CareerMilestoneFacts} from './public-player-career.ts';
 import {readPublicPlayerContractAtWorld} from './public-player-contract-read.ts';
 import {assertOpeningPublished} from './opening-world-publication.ts';
 import {CURRENT_PLAYER_CONTRACTS_SQL} from './effective-player-contracts.mjs';
@@ -19,7 +20,7 @@ const FILTER_ATTRIBUTE_KEYS=new Set('passing technique dribbling shooting crossi
 interface StoredPlayer extends InternalFootballer {age?:number}
 interface StoredRow extends Partial<DirectoryContractSummaryRow> {id:number;payload_json:string;club_key:string|null}
 interface RankedRow extends StoredRow {cached_market_value_cc:number|null}
-interface StoredDetailRow extends StoredRow {club_key:string|null;portrait_approved:number;effective_contract_id:number|null}
+interface StoredDetailRow extends StoredRow, Partial<CareerMilestoneFacts> {club_key:string|null;portrait_approved:number;effective_contract_id:number|null}
 
 /** Count and page over the exact same server-side predicate, never a client-side 50-row filter. */
 export async function readPublicPlayers(db:Database,page:number,filters:PublicPlayerFilters={},denomination?:'cc2'){
@@ -205,6 +206,23 @@ export async function readPublicPlayer(db:Database,id:number){
  const before=await readWorld(db);await assertOpeningPublished(db);
  // Effective signed term only. No legacy fallback; public payload retains nullable clubKey.
  const row=await db.prepare(`SELECT p.id,p.payload_json,a.club_key,
+  pro.season_number AS pro_season,pro.age AS pro_age,pro.occurred_at AS pro_time,pro.generation AS pro_generation,
+  retired.season_number AS retired_season,retired.age AS retired_age,retired.occurred_at AS retired_time,retired.generation AS retired_generation,
+  legacy.last_active_season AS legacy_retirement,
+  (SELECT MIN(c.closed_tick) FROM player_signed_contracts c WHERE c.player_id=p.id AND c.world_generation=w.generation AND c.close_reason='retirement') AS legacy_tick_min,
+  (SELECT MAX(c.closed_tick) FROM player_signed_contracts c WHERE c.player_id=p.id AND c.world_generation=w.generation AND c.close_reason='retirement') AS legacy_tick_max,
+  CASE WHEN p.entry_season=0 AND p.world_generation=w.generation AND EXISTS(
+   SELECT 1 FROM admin_operations o WHERE o.generation=w.generation
+   AND o.command IN ('start-admin-calendar-v1','start-season-v1')
+   AND o.resulting_revision=o.expected_revision+1 AND o.resulting_revision<=w.revision
+   AND o.created_at>=p.created_at
+   AND json_extract(o.outcome_json,'$.world.generation')=w.generation
+   AND json_extract(o.outcome_json,'$.world.seasonNumber')=1
+   AND json_extract(o.outcome_json,'$.world.day')=1
+   AND json_extract(o.outcome_json,'$.world.phase')='active'
+   AND json_extract(o.outcome_json,'$.world.revision')=o.resulting_revision
+   ) THEN 1 ELSE 0 END AS legacy_opening,
+  json_extract(p.payload_json,'$.initial_age') AS legacy_initial_age,
   a.contract_id AS effective_contract_id,
   CASE WHEN portrait.status='approved'
     AND portrait.schema_version='player-portraits-v5'
@@ -214,6 +232,10 @@ export async function readPublicPlayer(db:Database,id:number){
   FROM generated_players p
   LEFT JOIN ${CURRENT_PLAYER_CONTRACTS_SQL} a ON a.player_id=p.id
   LEFT JOIN player_portrait_profiles portrait ON portrait.player_id=p.id
+  JOIN world_state w ON w.id=1
+  LEFT JOIN player_career_milestones pro ON pro.player_id=p.id AND pro.kind='turned_pro'
+  LEFT JOIN player_career_milestones retired ON retired.player_id=p.id AND retired.kind='retired'
+  LEFT JOIN player_retirement_seasons legacy ON legacy.player_id=p.id AND legacy.generation=w.generation
   WHERE p.id=?`)
   .bind(id).first<StoredDetailRow>();
  // Keep profile availability independent of contract-specific projection failures.
@@ -236,5 +258,6 @@ export async function readPublicPlayer(db:Database,id:number){
   paidThisSeasonBaseCc:term.paidThisSeasonBaseCc
  }:{status:contractDetails?.status??'unavailable'};
  return {player:{...projectPublicFootballerDirectoryRecord(payload,{publicId:row.id,currentAge:payload.age}),
-  clubKey,portraitApproved:row.portrait_approved===1},contract,representation:contractDetails?.representation??null};
+  clubKey,portraitApproved:row.portrait_approved===1,
+  careerMilestones:projectCareerMilestones(row,payload,before)},contract,representation:contractDetails?.representation??null};
 }
