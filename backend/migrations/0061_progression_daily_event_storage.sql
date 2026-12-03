@@ -1,6 +1,5 @@
 -- D12-F4: additive private admission evidence. No backfill or official scheduler.
--- This checkpoint deliberately cannot enter Processing/Completed; the native
--- destination writer and independently verified reconciliation are subsequent gates.
+-- Isolated destination processing only. Reconciliation/Completed remain blocked.
 CREATE TABLE progression_generation_pins (
  generation TEXT PRIMARY KEY NOT NULL CHECK(length(generation)=36),
  ruleset_version TEXT NOT NULL CHECK(length(ruleset_version) BETWEEN 1 AND 128),
@@ -118,11 +117,10 @@ CREATE VIEW progression_stale_daily_members AS
  WHERE r.generation=e.generation AND r.club_key=m.training_club) IS NOT m.training_revision
  OR (m.training_revision IS NOT NULL AND NOT EXISTS(SELECT 1 FROM club_training_revisions r
  WHERE r.generation=e.generation AND r.club_key=m.training_club AND r.revision=m.training_revision AND r.config_json=m.training_config_json))));
--- Only a prospective freeze is possible until the full adapter is implemented.
--- The root is not an authority token. SQL independently checks membership and
--- payload coverage; the later adapter must verify actual hashes and cutoff.
+-- A sealed candidate can enter isolated processing after exact source checks.
+-- No Completed or Reconciliation transition until independent observations exist.
 CREATE TRIGGER progression_daily_event_update_guard BEFORE UPDATE ON progression_daily_events
-WHEN OLD.phase<>'Pending' OR NEW.phase<>'Frozen'
+WHEN NOT ((OLD.phase='Pending' AND NEW.phase='Frozen') OR (OLD.phase='Frozen' AND NEW.phase='Processing' AND NEW.manifest_root=OLD.manifest_root))
  OR NEW.event_id<>OLD.event_id OR NEW.generation<>OLD.generation OR NEW.season<>OLD.season
  OR NEW.day<>OLD.day OR NEW.source_revision<>OLD.source_revision OR NEW.scope_hash<>OLD.scope_hash
  OR NEW.expected_count<>OLD.expected_count
@@ -134,6 +132,38 @@ WHEN OLD.phase<>'Pending' OR NEW.phase<>'Frozen'
  OR EXISTS(SELECT 1 FROM progression_daily_manifest m JOIN generated_players p ON p.id=m.player_id
  WHERE m.event_id=OLD.event_id AND (p.payload_json<>m.frozen_payload_json OR p.entry_season>OLD.season OR json_extract(p.payload_json,'$.career_status') IS NOT 'active'))
 BEGIN SELECT RAISE(ABORT,'invalid daily manifest seal'); END;
+-- Extend the existing single receipt guard rather than add a second XP writer.
+-- Preserve the legacy isolated current-day path only when there is no open F4 event.
+DROP TRIGGER progression_receipt_insert_guard;
+CREATE TRIGGER progression_receipt_insert_guard BEFORE INSERT ON player_progression_event_receipts
+WHEN NOT EXISTS(SELECT 1 FROM world_state w JOIN player_progression_state h ON h.player_id=NEW.player_id
+ WHERE w.id=1 AND w.generation=NEW.world_generation AND w.revision=NEW.world_revision
+ AND w.season_number=NEW.season AND h.ruleset_version=NEW.ruleset_version
+ AND ((w.day=NEW.day AND w.phase='active' AND NOT EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=w.generation AND d.phase<>'Completed'))
+ OR (w.day+1=NEW.day AND ((w.day=0 AND w.phase='preparing') OR w.phase='active')
+ AND EXISTS(SELECT 1 FROM progression_daily_events d JOIN progression_daily_manifest m ON m.event_id=d.event_id
+ JOIN progression_generation_pins g ON g.generation=d.generation
+ WHERE d.event_id=NEW.event_id AND d.phase='Processing' AND d.generation=w.generation
+ AND d.source_revision=w.revision AND m.player_id=NEW.player_id AND m.prior_sequence=NEW.event_sequence-1
+ AND m.request_hash=NEW.request_hash AND m.before_hash=NEW.before_hash AND m.after_hash=NEW.after_hash AND m.change_count=NEW.change_count
+ AND h.key_check=g.key_check AND h.ruleset_hash=g.ruleset_hash AND h.draw_key_version=g.draw_key_version
+ AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_members x WHERE x.event_id=m.event_id AND x.player_id=m.player_id)))))
+ OR NEW.event_sequence<>(SELECT COALESCE(MAX(event_sequence),0)+1 FROM player_progression_event_receipts WHERE player_id=NEW.player_id)
+ OR EXISTS(SELECT 1 FROM player_progression_event_receipts r WHERE r.player_id=NEW.player_id
+ AND (r.world_generation<>NEW.world_generation OR r.season>NEW.season OR (r.season=NEW.season AND r.day>=NEW.day)))
+BEGIN SELECT RAISE(ABORT,'invalid progression receipt boundary'); END;
+-- Isolated event clock fence, no automatic advance or official planner hook.
+CREATE TRIGGER progression_incomplete_clock_fence BEFORE UPDATE ON world_state
+WHEN EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=OLD.generation AND d.phase IN ('Frozen','Processing','Reconciliation'))
+ AND (NEW.generation<>OLD.generation OR NEW.revision<>OLD.revision OR NEW.season_number<>OLD.season_number OR NEW.day<>OLD.day OR NEW.phase<>OLD.phase)
+BEGIN SELECT RAISE(ABORT,'incomplete isolated progression event'); END;
+-- F4 training evidence is the immutable per-member input joined to the same
+-- receipt, not an additional grant or a fabricated F3 current-roster session.
+CREATE VIEW progression_destination_training_receipts AS
+ SELECT m.player_id,m.event_id,m.training_club AS club_key,m.training_freeze_hash AS freeze_hash,r.committed_at_ms
+ FROM progression_daily_manifest m JOIN player_progression_event_receipts r
+ ON r.player_id=m.player_id AND r.event_id=m.event_id AND r.request_hash=m.request_hash
+ WHERE m.training_club IS NOT NULL;
 -- Never permit the legacy generation-changing reset to strand private state.
 -- Full isolated backup/restore verification is separate; no destructive path.
 CREATE TRIGGER progression_legacy_reset_fence BEFORE UPDATE OF generation ON world_state

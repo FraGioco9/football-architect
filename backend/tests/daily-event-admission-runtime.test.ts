@@ -9,12 +9,12 @@ import {createPrivateProgressionContext} from '../src/domain/progression/private
 import {initializePrivateProgression} from '../src/domain/progression/private-progression-repository.ts';
 import {readDailyAdmissionPage} from '../src/domain/progression/daily-event-admission.ts';
 import {prepareDestinationTrainingInput} from '../src/domain/progression/training-configuration-repository.ts';
-import {prepareIsolatedDestinationUnit,appendIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
-import {openIsolatedDailyManifest,sealIsolatedDailyManifest} from '../src/domain/progression/daily-event-manifest-repository.ts';
+import {prepareIsolatedDestinationUnit,appendIsolatedDestinationMember,commitIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
+import {openIsolatedDailyManifest,sealIsolatedDailyManifest,beginIsolatedDailyProcessing} from '../src/domain/progression/daily-event-manifest-repository.ts';
 import {createNaturalAllocationRules} from '../src/domain/progression/position-allocation.ts';
 import {createNaturalNumericalRules} from '../src/domain/progression/natural-development.ts';
 import clubs from '../../data/clubs.json' with {type:'json'};
-test('native destination-day admission is bounded, canonical, private and read-only',async()=>{
+test('native destination-day admission, durable freeze and isolated atomic processing',async()=>{
  const bindings=env as any,db=bindings.DB as Database;
  await applyD1Migrations(db,bindings.TEST_MIGRATIONS);
  const initial=await readWorld(db),snapshot=await loadApprovedSnapshot(),batch=crypto.randomUUID();
@@ -86,6 +86,21 @@ test('native destination-day admission is bounded, canonical, private and read-o
  await expect(db.prepare('UPDATE world_state SET generation=? WHERE id=1').bind(crypto.randomUUID()).run()).rejects.toThrow();
  expect(await readWorld(db)).toEqual(world);
  expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first()).toEqual({n:0});
+ await expect(commitIsolatedDestinationMember(db,1,world,context,rules,training)).rejects.toThrow(/not processing/);
+ expect(await beginIsolatedDailyProcessing(db,world,context,rules,training)).toEqual(sealed);
+ await expect(db.prepare('UPDATE world_state SET day=8,revision=revision+1 WHERE id=1').run()).rejects.toThrow();
+ const failing:Database={prepare:s=>db.prepare(s),batch:statements=>db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(world.generation)])};
+ await expect(commitIsolatedDestinationMember(failing,1,world,context,rules,training)).rejects.toThrow();
+ expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first()).toEqual({n:0});
+ const committed=await commitIsolatedDestinationMember(db,1,world,context,rules,training);
+ expect(committed.day).toBe(8);expect(committed.changeCount).toBe(plan.changeCount);
+ expect(await commitIsolatedDestinationMember(db,1,world,context,rules,training)).toEqual(committed);
+ await expect(commitIsolatedDestinationMember(db,1,world,context,rules,{...training,baseDailyUnits:1})).rejects.toThrow(/conflicting/);
+ for(const playerId of [2,3,6])await commitIsolatedDestinationMember(db,playerId,world,context,rules,training);
+ expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first()).toEqual({n:4});
+ expect(await db.prepare('SELECT COUNT(*) n FROM progression_destination_training_receipts').first()).toEqual({n:1});
+ expect(await readWorld(db)).toEqual(world);
+ await expect(db.prepare("UPDATE progression_daily_events SET phase='Completed' WHERE event_id=?").bind(id).run()).rejects.toThrow();
  await expect(readDailyAdmissionPage(db,{...world,revision:world.revision+1},context)).rejects.toThrow();
  const differentKey=await crypto.subtle.importKey('raw',new Uint8Array(32).fill(20),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  await expect(readDailyAdmissionPage(db,world,await createPrivateProgressionContext(core,'isolated-f4-key',differentKey))).rejects.toThrow(/pin mismatch/);

@@ -1,10 +1,13 @@
 /** Private isolated durable prospective manifest. Not an XP authority.
- * No scheduler, clock mutation, processing transition or public route. */
+ * No scheduler, clock mutation or public route. */
 import type {Database} from '../../database.ts';
 import {abortUnless} from '../../atomic-guard.ts';
 import type {WorldV1} from '../../types.ts';
 import {readDailyAdmissionPage} from './daily-event-admission.ts';
 import {beginDailyManifest,appendDailyManifestPage,completeDailyManifest,nextDailyBoundary,DAILY_MANIFEST_PAGE_SIZE} from './daily-event-policy.ts';
+import {verifyIsolatedDestinationMember} from './natural-event-repository.ts';
+import type {NaturalNumericalRules} from './natural-development.ts';
+import type {TrainingNumericalRules} from './training-daily.ts';
 import {requirePrivateProgressionContext,type ProgressionContext} from './private-progression-context.ts';
 type Header={event_id:string;source_revision:number;scope_hash:string;expected_count:number;phase:string;manifest_root:string|null};
 type Member={player_id:number;request_hash:string;before_hash:string;after_hash:string;history_hash:string;derived_hash:string;change_count:number;training_freeze_hash:string|null};
@@ -43,4 +46,30 @@ export async function sealIsolatedDailyManifest(db:Database,source:WorldV1,conte
   abortUnless(db,"SELECT 1 FROM progression_daily_events WHERE event_id=? AND phase='Frozen' AND manifest_root=? AND expected_count=?",[id,p.root,p.count])
  ]);
  return {eventId:id,count:p.count,manifestRoot:p.root};
+}
+
+/** Before the first isolated write, revalidate every frozen candidate against
+ * actual canonical inputs, in bounded keyset pages. No caller-supplied root.
+ * The SQL transition repeats exact storage guards; no calendar activation. */
+export async function beginIsolatedDailyProcessing(db:Database,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
+ const id=nextDailyBoundary(source).eventId,h=await header(db,id);
+ if(!h||h.source_revision!==source.revision)throw Error('invalid daily processing source');
+ if(h.phase==='Processing'){
+  const a=await readDailyAdmissionPage(db,source,context,0,1);
+  check(a.scopeHash===h.scope_hash&&a.total===h.expected_count,'conflicting daily processing retry');
+  return {eventId:id,manifestRoot:h.manifest_root,count:h.expected_count};
+ }
+ const sealed=await sealIsolatedDailyManifest(db,source,context);
+ let last=0,count=0;
+ for(;;){
+  const {results}=await db.prepare('SELECT player_id FROM progression_daily_manifest WHERE event_id=? AND player_id>? ORDER BY player_id LIMIT ?').bind(id,last,DAILY_MANIFEST_PAGE_SIZE).all<{player_id:number}>();
+  if(!results.length)break;
+  for(const row of results){await verifyIsolatedDestinationMember(db,row.player_id,source,context,rules,training);last=row.player_id;count++;}
+ }
+ check(count===sealed.count,'invalid processing coverage');
+ await db.batch([
+  db.prepare("UPDATE progression_daily_events SET phase='Processing' WHERE event_id=? AND phase='Frozen' AND manifest_root=?").bind(id,sealed.manifestRoot),
+  abortUnless(db,"SELECT 1 FROM progression_daily_events WHERE event_id=? AND phase='Processing' AND manifest_root=?",[id,sealed.manifestRoot])
+ ]);
+ return sealed;
 }

@@ -23,6 +23,12 @@ type Boundary=DailyBoundary&Readonly<{revision:number}>;
 type Attributes=Readonly<Record<string,number>>;
 type ReceiptRow={event_id:string;event_sequence:number;world_generation:string;world_revision:number;season:number;day:number;request_hash:string;before_hash:string;after_hash:string;committed_at_ms:number;change_count:number};
 type BaselineRow={attributes_json:string};
+type DestinationMember={event_id:string;player_id:number;frozen_payload_json:string;frozen_xp_json:string;prior_sequence:number;contract_id:number|null;club_key:string|null;training_club:string|null;training_input_json:string|null;training_freeze_hash:string|null;request_hash:string;before_hash:string;after_hash:string;history_hash:string;derived_hash:string;change_count:number;scope_hash:string;phase:string;source_revision:number};
+type DestinationCommit={source:WorldV1;member:DestinationMember;training:TrainingNumericalRules};
+const destinationMember=(db:Database,eventId:string,playerId:number)=>db.prepare('SELECT m.*,d.scope_hash,d.phase,d.source_revision FROM progression_daily_manifest m JOIN progression_daily_events d ON d.event_id=m.event_id WHERE m.event_id=? AND m.player_id=?').bind(eventId,playerId).first<DestinationMember>();
+async function destinationRequestHash(eventId:string,revision:number,playerId:number,scopeHash:string,payloadHash:string,contractId:number|null,rulesetHash:string,naturalHash:string,trainingHash:string|null,inputJson:string|null,training:TrainingNumericalRules,beforeHash:string,afterHash:string,historyHash:string,derivedHash:string){
+ return progressionDigest(['fa-destination-candidate-v2',eventId,revision,playerId,scopeHash,payloadHash,contractId,rulesetHash,naturalHash,trainingHash?[trainingHash,inputJson,training.version,training.mode,training.baseDailyUnits]:null,beforeHash,afterHash,historyHash,derivedHash]);
+}
 type CanonicalPlayer=InternalFootballer&{age:number;career_status:string;attributes:Record<string,number>;development_aptitude:number;secondary_positions:string[]};
 const check=(condition:unknown,message:string)=>{if(!condition)throw Error(message);};
 const whole=(n:number,min=0)=>Number.isSafeInteger(n)&&n>=min;
@@ -95,7 +101,7 @@ async function destinationEvidence(db:Database,playerId:number,source:WorldV1,co
  const historyHash=await progressionDigest(['fa-daily-history-v1',history]);
  const projectedDerivedHash=await progressionDigest(['fa-daily-projected-derived-v1',plan.worldUpdates]);
  const bound=requirePrivateProgressionContext(context);
- const requestHash=await progressionDigest(['fa-destination-candidate-v1',next.eventId,source.revision,playerId,admission.scopeHash,member.payloadHash,member.contractId,bound.rulesetHash,await naturalNumericalRulesHash(rules),cutoff?[cutoff.candidateHash,training.version,training.mode,training.baseDailyUnits]:null,beforeHash,afterHash,historyHash,projectedDerivedHash]);
+ const requestHash=await destinationRequestHash(next.eventId,source.revision,playerId,admission.scopeHash,member.payloadHash,member.contractId,bound.rulesetHash,await naturalNumericalRulesHash(rules),cutoff?.candidateHash??null,cutoff?JSON.stringify(cutoff.input):null,training,beforeHash,afterHash,historyHash,projectedDerivedHash);
  // Recheck the exact XP and payload rows; admission is reread to detect
  // affiliation/canonical scope drift. This is still not an atomic world freeze.
  const guards=[abortUnless(db,'SELECT 1 FROM generated_players p JOIN world_state w ON w.id=1 WHERE p.id=? AND p.payload_json=? AND w.generation=? AND w.revision=? AND w.season_number=? AND w.day=? AND w.phase=?',[playerId,snapshot.first.payload_json,source.generation,source.revision,source.seasonNumber,source.day,source.phase]),exactXpGuard(db,playerId,stored.state),...(cutoff?.guards??[]),
@@ -128,20 +134,33 @@ export async function appendIsolatedDestinationMember(db:Database,playerId:numbe
  await db.batch([...e.guards,guard,write]);
  return u;
 }
-async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules,joint?:Joint){
+/** Validate stored cutoff before any units can be granted. A replay uses the
+ * immutable request, not a recalculation from already changed roster values. */
+export async function verifyIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
+ const e=await destinationEvidence(db,playerId,source,context,rules,training),m=await destinationMember(db,e.unit.eventId,playerId);
+ check(m&&m.request_hash===e.unit.requestHash&&m.frozen_payload_json===e.payloadJson&&m.frozen_xp_json===e.xpJson&&m.training_input_json===(e.cutoff?JSON.stringify(e.cutoff.input):null)&&m.before_hash===e.unit.beforeHash&&m.after_hash===e.unit.afterHash&&m.history_hash===e.unit.historyHash&&m.derived_hash===e.unit.projectedDerivedHash&&m.change_count===e.unit.changeCount&&m.training_freeze_hash===e.unit.trainingCandidateHash,'invalid sealed destination member');
+}
+export async function commitIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
+ const next=nextDailyBoundary(source),m=await destinationMember(db,next.eventId,playerId);
+ if(!m||m.source_revision!==source.revision||m.phase!=='Processing')throw Error('destination manifest not processing');
+ return commitDailyEvent(db,playerId,{...next.target,revision:source.revision},context,rules,undefined,{source:next.source,member:m,training});
+}
+async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules,joint?:Joint,destination?:DestinationCommit){
  check(whole(playerId,1)&&whole(boundary.revision),'invalid progression request');
  const eventId=dailyProgressionEventId(boundary),bound=requirePrivateProgressionContext(context);
  const naturalHash=await naturalNumericalRulesHash(rules);
- const requestHash=await progressionDigest(joint?
+ const dm=destination?.member;
+ const requestHash=dm?await destinationRequestHash(eventId,boundary.revision,playerId,dm.scope_hash,await progressionDigest(['fa-training-player-v1',dm.frozen_payload_json]),dm.contract_id,bound.rulesetHash,naturalHash,dm.training_freeze_hash,dm.training_input_json,destination!.training,dm.before_hash,dm.after_hash,dm.history_hash,dm.derived_hash):await progressionDigest(joint?
   ['fa-isolated-joint-event-v1',playerId,eventId,boundary.revision,bound.keyVersion,bound.keyCheck,bound.rulesetHash,naturalHash,joint.freeze.freezeHash,joint.training.version,joint.training.mode,joint.training.baseDailyUnits]:
   ['fa-isolated-natural-event-v1',playerId,eventId,boundary.revision,bound.keyVersion,bound.keyCheck,bound.rulesetHash,naturalHash]);
+ if(dm)check(dm.request_hash===requestHash,'conflicting destination request');
  const prior=await receipt(db,playerId,eventId);
  if(prior){check(prior.request_hash===requestHash,'conflicting progression retry');return result(prior);}
  try{
  const snapshot=await readPrivateProgressionSnapshot(db,playerId,boundary,context);
  const stored=snapshot.stored;
  if(!stored)throw Error('player progression not initialized');
- check(snapshot.first.season_number===boundary.season&&snapshot.first.day===boundary.day&&snapshot.first.entry_season<=boundary.season,'stale or ineligible sporting boundary');
+ check(snapshot.first.season_number===boundary.season&&snapshot.first.day===(destination?destination.source.day:boundary.day)&&snapshot.first.entry_season<=boundary.season,'stale or ineligible sporting boundary');
  const payload=JSON.parse(snapshot.first.payload_json) as CanonicalPlayer;
  const player=naturalPlayer(playerId,payload);
  const beforeHash=await stateHash(player.attributes,stored.state);
@@ -157,10 +176,23 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
  if(!last)await verifiedIntroductionBaseline(stored,player.attributes);
  check(!last||baseline,'missing progression baseline');
  if(joint)check(joint.freeze.member.payloadHash===await progressionDigest(['fa-training-player-v1',snapshot.first.payload_json]),'frozen training player changed');
- const eligibilityGuards=joint?joint.freeze.guards:await prepareNaturalOnlyEligibilityGuards(db,playerId,boundary);
- const plan=await prepareDailyPlan(player,stored,boundary,context,rules,joint?{input:joint.freeze.input,training:joint.training}:undefined);
- if(!joint)check('naturalRulesHash' in plan&&plan.naturalRulesHash===naturalHash,'natural rules changed');
+ const frozenInput=dm?.training_input_json?JSON.parse(dm.training_input_json) as FrozenTrainingInput:null;
+ if(dm){
+  check(dm.frozen_payload_json===snapshot.first.payload_json&&dm.frozen_xp_json===JSON.stringify(xpRows(stored.state))&&dm.before_hash===beforeHash&&dm.prior_sequence===sequence-1,'stale destination member');
+  const a=await readDailyAdmissionPage(db,destination!.source,context,playerId-1,1),m=a.members[0];
+  check(a.scopeHash===dm.scope_hash&&m?.playerId===playerId&&m.contractId===dm.contract_id&&m.clubKey===dm.club_key&&m.trainingClub===dm.training_club,'destination eligibility changed');
+ }
+ const eligibilityGuards=dm?[abortUnless(db,`SELECT 1 FROM progression_daily_events d JOIN progression_daily_manifest m ON m.event_id=d.event_id
+ WHERE d.event_id=? AND d.phase='Processing' AND d.source_revision=? AND d.scope_hash=? AND m.player_id=? AND m.request_hash=?
+ AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_members x WHERE x.event_id=m.event_id AND x.player_id=m.player_id)`,[eventId,boundary.revision,dm.scope_hash,playerId,requestHash])]:joint?joint.freeze.guards:await prepareNaturalOnlyEligibilityGuards(db,playerId,boundary);
+ const jointPlan=joint?{input:joint.freeze.input,training:joint.training}:frozenInput?{input:frozenInput,training:destination!.training}:undefined;
+ const plan=await prepareDailyPlan(player,stored,boundary,context,rules,jointPlan);
+ if(!jointPlan)check('naturalRulesHash' in plan&&plan.naturalRulesHash===naturalHash,'natural rules changed');
  const afterHash=await stateHash(plan.attributes,plan.state);
+ if(dm){
+  const history=plan.changes.map(c=>[c.attribute,c.before,c.after,c.sources.reduce((m,s)=>m|(1<<labels.indexOf(s)),0)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  check(afterHash===dm.after_hash&&plan.changes.length===dm.change_count&&await progressionDigest(['fa-daily-history-v1',history])===dm.history_hash&&await progressionDigest(['fa-daily-projected-derived-v1',plan.worldUpdates])===dm.derived_hash,'destination plan changed');
+ }
  const changed=plan.changes.length>0;
  const index=changed?await db.prepare('SELECT input_revision FROM player_market_values WHERE player_id=?').bind(playerId).first<{input_revision:number}>():null;
  if(changed)check(index&&whole(index.input_revision)&&index.input_revision<Number.MAX_SAFE_INTEGER,'missing or invalid market index');
@@ -172,11 +204,11 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
   abortUnless(db,`SELECT 1 FROM generated_players p JOIN world_state w ON w.id=1
    JOIN player_progression_state h ON h.player_id=p.id
    WHERE p.id=? AND p.payload_json=? AND p.world_generation=? AND p.entry_season=?
-   AND w.generation=? AND w.revision=? AND w.season_number=? AND w.day=? AND w.phase='active'
+   AND w.generation=? AND w.revision=? AND w.season_number=? AND w.day=? AND w.phase=?
    AND h.ruleset_hash=? AND h.key_check=?
    AND NOT EXISTS(SELECT 1 FROM player_progression_event_receipts WHERE player_id=p.id AND event_id=?)
    AND (SELECT COALESCE(MAX(event_sequence),0) FROM player_progression_event_receipts WHERE player_id=p.id)=?`,
-   [playerId,snapshot.first.payload_json,stored.state.identity.originGeneration,snapshot.first.entry_season,boundary.generation,boundary.revision,boundary.season,boundary.day,bound.rulesetHash,bound.keyCheck,eventId,sequence-1]),
+   [playerId,snapshot.first.payload_json,stored.state.identity.originGeneration,snapshot.first.entry_season,boundary.generation,boundary.revision,boundary.season,destination?destination.source.day:boundary.day,destination?destination.source.phase:'active',bound.rulesetHash,bound.keyCheck,eventId,sequence-1]),
   exactXpGuard(db,playerId,stored.state),
   ...eligibilityGuards,
   ...(!joint?[abortUnless(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM club_training_frozen_sessions f JOIN json_each(f.members_json) m
