@@ -845,7 +845,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      if(pair.cycleWithdrawal||!cycle?.strikeReady)pair.cycleFoot=null;
      desired=planOpenCarryShoeTargets({player:p,ball:position,stance:desired,profile,radiusM:radius,
       forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,cycle:cycle??{stage:'release',strikeReady:false},foot:pair.cycleFoot,
-      withdrawing:pair.cycleWithdrawal||soleTrial!==null,actualFeet:{left:feet[0],right:feet[1]}});
+      withdrawing:pair.cycleWithdrawal||soleTrial!==null,actualFeet:{left:feet[0],right:feet[1]},
+      pushHeading:movement?.carryIntent?.stop===false?movement.carryIntent.heading:null});
      pair.cycleFoot=desired.selectedFoot;
      pair.cycleActive=true;
      pair.moderateReleasePending=false;pair.sprintReleasePending=false;

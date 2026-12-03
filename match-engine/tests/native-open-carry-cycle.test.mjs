@@ -66,6 +66,31 @@ test('U-11 rolling and withdrawal clear both shoe tracks; only selected strike b
   assert.equal(far.left,stance.left);assert.equal(far.right,stance.right);
  }
 });
+test('#893 a crosswise push selects an existing separating boot before locking the strike',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad);
+  const player={x:3,y:2,facingRad};
+  const at=(f,l)=>({x:player.x+f*c-l*s,y:player.y+f*s+l*c,facingRad});
+  const ball=at(.50,0),stance={left:at(-.04,.10),right:at(.04,-.10)};
+  const actualFeet={left:at(-.04,.10),right:at(.04,-.10)};
+  const args={player,ball,stance,actualFeet,profile:{halfLengthM:.105,halfWidthM:.052,roundingM:.02},
+   radiusM:.11,forwardOffsetM:.22,cycle:{stage:'strike',strikeReady:true}};
+  const normal=planOpenCarryShoeTargets(args);
+  assert.equal(normal.selectedFoot,'right');
+  const positive={x:-s,y:c},negative={x:s,y:-c};
+  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:positive}),normal);
+  const alternate=planOpenCarryShoeTargets({...args,pushHeading:negative});
+  assert.equal(alternate.selectedFoot,'left');
+  assert.deepEqual(alternate,planOpenCarryShoeTargets({...args,foot:'left'}));
+  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:{x:c,y:s}}),normal);
+  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:negative,foot:'right'}),normal);
+  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:negative,withdrawing:true}),
+   planOpenCarryShoeTargets({...args,withdrawing:true}));
+  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:negative,cycle:{stage:'strike',strikeReady:true,brakeRequested:true}}),
+   planOpenCarryShoeTargets({...args,cycle:{stage:'strike',strikeReady:true,brakeRequested:true}}));
+ }
+});
+
 test('U-11 live shared movement uses cycle; historical fixed comparison has no new controller',()=>{
  for(const team of ['home','away']){
   const dir=team==='home'?1:-1,player={team,x:dir*10,y:0,vx:dir*3,vy:0},ball={x:dir*10.6,y:0},velocity={x:dir*3.5,y:0};

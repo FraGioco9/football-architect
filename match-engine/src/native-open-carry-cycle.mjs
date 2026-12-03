@@ -114,7 +114,7 @@ export function keepOpenCarryWithdrawal({cycle,previousCycleActive,withdrawalPen
 // Foot intent is explicitly separate from the running gait. The support
 // boot cannot aim at the ball; one selected boot can approach it only in
 // the strike state. Physical Rapier START/END remains authoritative.
-export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,forwardOffsetM,cycle,foot=null,withdrawing=false,actualFeet=null}={}){
+export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,forwardOffsetM,cycle,foot=null,withdrawing=false,actualFeet=null,pushHeading=null}={}){
  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
  const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*c+dy*s,lateral=-dx*s+dy*c;
  const clearance=radiusM+profile.halfWidthM+profile.roundingM+.035;
@@ -129,11 +129,26 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
  // A braking boot must actually be on its way to the incoming side.
  // Choosing by body-local lateral bearing alone can select the trailing
  // boot while the other one is already at the legal receiving quarter.
- const choose=foot??(receiving?(distanceToReceive('left')<distanceToReceive('right')?'left':'right'):
+ let choose=foot??(receiving?(distanceToReceive('left')<distanceToReceive('right')?'left':'right'):
   Math.abs(lateral)>.045?(lateral>0?'left':'right'):
   local(stance.left).forward>local(stance.right).forward?'left':'right');
  const near=ahead>-.10&&ahead<.88&&Math.abs(lateral)<.38;
  const strike=!withdrawing&&cycle.strikeReady&&ahead>=.12&&ahead<=.69&&Math.abs(lateral)<=.26;
+ // Prefer the existing boot on the separating side of a crosswise
+ // requested push before locking the ordinary striking foot. No change
+ // to shoe targets, readiness or the real post-step direction gate.
+ if(strike&&foot===null&&!cycle.brakeRequested&&actualFeet&&pushHeading&&
+    Math.abs(c*pushHeading.x+s*pushHeading.y)<Math.SQRT1_2){
+  const separating=name=>{
+   const f=actualFeet[name];
+   if(![f?.x,f?.y,f?.facingRad].every(Number.isFinite))return false;
+   const x=ball.x-f.x-forwardOffsetM*Math.cos(f.facingRad);
+   const y=ball.y-f.y-forwardOffsetM*Math.sin(f.facingRad);
+   return x*pushHeading.x+y*pushHeading.y>.1*Math.hypot(x,y);
+  };
+  const alternate=choose==='left'?'right':'left';
+  if(!separating(choose)&&separating(alternate))choose=alternate;
+ }
  const target=(name,sign)=>{
   const f=stance[name],p=local(f);
   if(strike&&name===choose){
