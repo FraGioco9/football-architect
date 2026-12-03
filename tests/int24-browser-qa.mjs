@@ -101,7 +101,7 @@ try {
    const isolated=await page.evaluate(()=>window.fcCompetitionContextApi.setDebugSeason(1));
    assert.equal(isolated,true,'isolated browser QA can suspend the season loader');
    await page.evaluate(({snapshot,seasonData})=>{
-    window.faWorldState={get:()=>snapshot};
+    window.fcWorldState={get:()=>snapshot};
     window.fcCompetitionContext={...window.fcCompetitionContext,seasonData};
     window.dispatchEvent(new CustomEvent('fa:competition-context-change',
      {detail:window.fcCompetitionContext}));
@@ -117,7 +117,7 @@ try {
       provenance:window.fcCompetitionContext?.seasonData?.provenance?.kind,
       fixtures:window.fcCompetitionContext?.seasonData?.fixtures?.length,
       standings:window.fcCompetitionContext?.seasonData?.statistics?.standings?.length},
-     world:window.faWorldState?.get?.(),
+     world:window.fcWorldState?.get?.(),
      linkResolver:typeof window.fcCompetitionMatchLinks?.forFixture,
      firstFixtureMatchId:window.fcCompetitionMatchLinks?.forFixture(
        window.fcCompetitionContext?.seasonData?.fixtures?.[0],1),

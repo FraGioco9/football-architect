@@ -36,7 +36,7 @@ function setup(path='/competitions/it-1/',devSeason=null,registry=routeRegistry,
   replaceState(a,b,url){stack[cursor]=new URL(url,stack[cursor])},
   pushState(a,b,url){stack.splice(cursor+1);stack.push(new URL(url,stack[cursor]));cursor++}},
   dispatchEvent(){},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn){removed.push(k);delete events[k]}}};
- if(lifecycle){window.requestAnimationFrame=fn=>frames.push(fn);window.faWorldState={subscribe(fn){subscriptions.add(fn);return ()=>subscriptions.delete(fn)}};}
+ if(lifecycle){window.requestAnimationFrame=fn=>frames.push(fn);window.fcWorldState={subscribe(fn){subscriptions.add(fn);return ()=>subscriptions.delete(fn)}};}
  runInNewContext(source,{document,window,URL,AbortController,ResizeObserver:lifecycle?class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}:undefined,sessionStorage:{getItem(key){scrollKeys.push(key);return key.startsWith('football-conductor:competition-tabs-scroll:')&&restoredScroll!==null?String(restoredScroll):null},setItem(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  return {window,document,tabs,fields,tablist,events,contextSeasons,scrollKeys,frames,subscriptions,removed,observers,back(){cursor--;events.popstate()},forward(){cursor++;events.popstate()},count:()=>stack.length};
 }
@@ -331,15 +331,15 @@ test('DEV future seasons clamp to progress while unresolved public URLs keep the
 test('Debug OFF defers clamping until public world is actually verified',()=>{
  const s=setup('/competitions/it-1/fixtures?season=2&matchday=9');
  s.window.fcDebugEnabled=false;
- s.window.faWorldState={get:()=>({source:'authoritative',world:null})};
+ s.window.fcWorldState={get:()=>({source:'authoritative',world:null})};
  s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'2',
   'Source change with unknown world cannot redirect Season 2 to Season 1');
  assert.equal(s.window.location.search,'?season=2&matchday=9');
- s.window.faWorldState={get:()=>({source:'authoritative',world:{seasonNumber:2}})};
+ s.window.fcWorldState={get:()=>({source:'authoritative',world:{seasonNumber:2}})};
  s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'2','Verified Season 2 stays selected');
- s.window.faWorldState={get:()=>({source:'authoritative',world:{seasonNumber:1}})};
+ s.window.fcWorldState={get:()=>({source:'authoritative',world:{seasonNumber:1}})};
  s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'1','Verified Season 1 redirects future Season 2');
  assert.equal(s.window.location.search,'?matchday=9');

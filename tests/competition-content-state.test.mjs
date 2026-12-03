@@ -178,7 +178,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  assert.deepEqual(chips(),['PENDING','PENDING']);
  // S0-12: the preseason gate must not hide a genuine supplied recipient.
  let world={seasonNumber:0,day:0,phase:'unstarted'};
- window.faWorldState={get:()=>({source:'authoritative',worldStatus:'ready',world})};
+ window.fcWorldState={get:()=>({source:'authoritative',worldStatus:'ready',world})};
  window.fcWorldClockAdapter={sameWorld:(a,b)=>a===b};
  window.fcCompetitionSeasonReadState={id:'IT-1',season:1,state:'partial'};
  const preseason={...initial,revision:5,seasonData:{...winnerData,provenance:{kind:'authoritative'},world}};

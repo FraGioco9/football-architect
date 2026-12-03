@@ -113,7 +113,7 @@ test('NAV-PERSIST-01 Club Fixtures owns its world subscription, cache, menus and
  const events=[],listeners=new Set(),tooltips=[],clears=[],dataset={};
  const location={pathname:'/clubs/it/1/overview',search:'',href:'https://app.example.test/clubs/it/1/overview'};
  const state={get:()=>({source:'authoritative',worldStatus:'loading'}),subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)}};
- const window={fcClubFixtures:{resolveSeason:()=>({confirmed:false,season:null})},faWorldState:state,
+ const window={fcClubFixtures:{resolveSeason:()=>({confirmed:false,season:null})},fcWorldState:state,
   fcClubModel:{route:path=>{const p=path.split('/');return p.length===5&&p[1]==='clubs'?{base:p.slice(0,4).join('/'),view:p[4]}:null}},
   addEventListener:(name,fn,opts)=>events.push({name,fn,opts})};
  const document={documentElement:{lang:'en',dataset},body:{append:node=>tooltips.push(node)},

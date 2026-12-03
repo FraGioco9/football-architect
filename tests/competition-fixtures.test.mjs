@@ -91,7 +91,7 @@ function setup(d=divisions[0],registry=routeRegistry,{source=null,fetchImpl=null
  const route={get:()=>state,subscribe(fn){listeners.push(fn);return ()=>{const i=listeners.indexOf(fn);if(i>=0)listeners.splice(i,1)}},defaultMatchday(){},set(patch,options){if(patch.matchday!==undefined&&!configured.some(c=>c.value===patch.matchday))return;state={...state,...patch};listeners.forEach(fn=>fn(state))}};
  const events={},emitted=[],sourceListeners=[],observers=[];let liveSource=source;
  const window={faRoutesRegistry:registry,fcCompetitionRules:rules,fcCompetitionRulesView:rulesView,fcCompetitionContext:{definition,seasonData:null},fcCompetitionModel:competitionModel,fcCompetitionDivision:definition.category==='domestic'?d:null,faCompetitionRoute:route,faAppRenderLanguage(){},dispatchEvent(event){emitted.push(event.type)},addEventListener(k,fn){events[k]=fn},removeEventListener(k,fn){if(events[k]===fn)delete events[k]}};
- if(source){window.faWorldState={get:()=>liveSource,subscribe(fn){sourceListeners.push(fn);return ()=>{const i=sourceListeners.indexOf(fn);if(i>=0)sourceListeners.splice(i,1);}},emit(){for(const fn of [...sourceListeners])fn(liveSource)}};window.fcCompetitionContext.selectedSeason=1;}
+ if(source){window.fcWorldState={get:()=>liveSource,subscribe(fn){sourceListeners.push(fn);return ()=>{const i=sourceListeners.indexOf(fn);if(i>=0)sourceListeners.splice(i,1);}},emit(){for(const fn of [...sourceListeners])fn(liveSource)}};window.fcCompetitionContext.selectedSeason=1;}
  const document={querySelector:selector=>selector===".app-fixtures-select"?node():null,addEventListener(){},documentElement:{lang:'en',dataset:{fcDevSeasons:'2,3,4'}},getElementById:id=>id==='app-postseason-bracket'?bracket:fields.get(id),createElement:tag=>node(tag)};
  runInNewContext(read('assets/competition-tabs.js'),{window,document});
  runInNewContext(read('assets/competition-fixtures.js'),{window,document,Intl,Date,AbortController,fetch:fetchImpl,Event:class{constructor(type){this.type=type}},MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
@@ -194,7 +194,7 @@ test('FIXTURES refresh: late authoritative world readiness starts draw lookup wi
  assert.equal(empty.hidden,true);
  source.worldStatus='ready';
  source.world={generation:'550e8400-e29b-41d4-a716-446655440000',revision:7,seasonNumber:1,day:2,phase:'active'};
- r.window.faWorldState.emit();
+ r.window.fcWorldState.emit();
  assert.equal(requests,1,'world readiness alone launches the published-draw lookup');
  assert.equal(toolbar.hidden,false);
  resolveResponse({ok:true,status:200,json:async()=>({

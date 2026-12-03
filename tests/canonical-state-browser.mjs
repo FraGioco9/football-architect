@@ -106,12 +106,12 @@ export async function verifyCanonicalStateBrowser(browser,engine){
     // Wait for the *actual public world and localized header*, not 500ms of
     // unrelated quiet network activity on every route/refresh pair.
     await page.waitForFunction(({lang,theme})=>
-     window.faWorldState?.get().world?.seasonNumber===2&&
+     window.fcWorldState?.get().world?.seasonNumber===2&&
      document.querySelector('.fc-shell-date-full')?.textContent?.includes('20/56')&&
      document.documentElement.lang===lang&&document.documentElement.dataset.theme===theme,
      {lang,theme});
     timing.sample('public-world-ready',timing.now()-readyStart);
-    const state=await page.evaluate(()=>({source:window.faWorldState.get().source,current:window.faWorldState.get().current,lang:document.documentElement.lang,theme:document.documentElement.dataset.theme,overflow:document.documentElement.scrollWidth>innerWidth+2,calendar:document.getElementById('app-nav-calendar')?.getAttribute('href'),progress:document.querySelector('.fc-shell-date-full')?.textContent}));
+    const state=await page.evaluate(()=>({source:window.fcWorldState.get().source,current:window.fcWorldState.get().current,lang:document.documentElement.lang,theme:document.documentElement.dataset.theme,overflow:document.documentElement.scrollWidth>innerWidth+2,calendar:document.getElementById('app-nav-calendar')?.getAttribute('href'),progress:document.querySelector('.fc-shell-date-full')?.textContent}));
     assert.equal(state.source,'authoritative',path);assert.deepEqual(state.current,{season:2,day:20});assert.ok(state.progress.includes('2')&&state.progress.includes('20/56'),path+' shared header progress');
     assert.equal(state.lang,lang);assert.equal(state.theme,theme);assert.equal(state.overflow,false,path+' overflow');
     assert.equal(new URL(state.calendar,origin).searchParams.has('season'),false,path+' global sidebar must follow the implicit current season');
@@ -137,15 +137,15 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   assert.equal(await page.locator('[data-admin-prepare]').isEnabled(),false);checks++;
   apiWorld={...world,generation:'12345678-1234-4123-8123-123456789abc',revision:0,seasonNumber:0,day:0,phase:'unstarted'};
   await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
-  await page.waitForFunction(()=>window.faWorldState?.get().world?.seasonNumber===0);
+  await page.waitForFunction(()=>window.fcWorldState?.get().world?.seasonNumber===0);
   await page.evaluate(()=>new Promise(resolve=>{document.documentElement.lang='it';requestAnimationFrame(resolve)}));
-  assert.equal(await page.evaluate(()=>window.faWorldState.get().world.seasonNumber),0,'cached Admin render cannot undo a public reset');checks++;
+  assert.equal(await page.evaluate(()=>window.fcWorldState.get().world.seasonNumber),0,'cached Admin render cannot undo a public reset');checks++;
   evidence.setStage('admin-world-reset-complete');timing.mark('admin-world-reset-complete');
   admin=false;
   await page.evaluate(()=>window.name=JSON.stringify({lang:'en',theme:'dark'}));
   // S0-16 — exactly one explanation of the authoritative unstarted season.
   await page.goto(origin+'/dashboard',{waitUntil:'networkidle'});
-  await page.waitForFunction(()=>window.faWorldState?.get().world?.seasonNumber===0&&document.querySelector('[data-dash-note="world"]')?.textContent==='Season 1 has not started.');
+  await page.waitForFunction(()=>window.fcWorldState?.get().world?.seasonNumber===0&&document.querySelector('[data-dash-note="world"]')?.textContent==='Season 1 has not started.');
   assert.equal(await page.locator('[data-dash-value="phase"]').textContent(),'Not started');
   for(const name of ['recent','next']){
    assert.equal(await page.locator('[data-dash-note="'+name+'"]').textContent(),'');
@@ -169,14 +169,14 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.waitForFunction(()=>document.querySelector('[data-dash-note="world"]')?.textContent==='Season 1 has not started.');
   apiWorld=world;
   await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
-  await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='active'&&document.querySelector('[data-dash-value="phase"]')?.textContent==='In progress');
+  await page.waitForFunction(()=>window.fcWorldState?.get().world?.phase==='active'&&document.querySelector('[data-dash-value="phase"]')?.textContent==='In progress');
   assert.equal(await page.locator('[data-dash-note="world"]').textContent(),'');
   assert.equal(await page.locator('.fa-dashboard-overview').getAttribute('data-dash-inaugural-empty'),null);
   assert.equal(await page.locator('[data-dash-list="recent"]').evaluate(el=>getComputedStyle(el).minHeight),'240px');
   await page.waitForLoadState('networkidle');checks++;
   // Empty public competition refresh must preserve loaded header/crest DOM and open menus.
   await page.goto(origin+'/competitions/it-1/standings?season=1',{waitUntil:'networkidle'});
-  await page.waitForFunction(()=>window.faCompetitionRoute?.get().season==='1'&&window.faWorldState?.get().current?.season===2);
+  await page.waitForFunction(()=>window.faCompetitionRoute?.get().season==='1'&&window.fcWorldState?.get().current?.season===2);
   await page.locator('#app-competition-season').click();
   await page.evaluate(()=>{window.sh03Header=document.querySelector('.app-competition-header');window.sh03Picker=document.querySelector('#app-competition-season');window.dispatchEvent(new Event('fc:world-invalidated'))});
   await page.waitForFunction(()=>document.getElementById('app-competition-season-unavailable')?.hidden===true&&
@@ -216,39 +216,39 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   assert.equal(await page.locator('#calendar-season-picker').getAttribute('aria-expanded'),'true');checks++;
   offline=true;
   await page.goto(origin+'/clubs/it/1/overview',{waitUntil:'networkidle'});
-  await page.waitForFunction(()=>window.faWorldState?.get().current===null&&document.documentElement.dataset.clubReady==='true');
+  await page.waitForFunction(()=>window.fcWorldState?.get().current===null&&document.documentElement.dataset.clubReady==='true');
   assert.ok((await page.locator('.club-header h1').textContent()).length>0);assert.equal(await page.locator('.club-tabs a').count(),5);checks++;
   offline=false;
   // A fresh protected session must use the public world until Debug is explicitly enabled.
   await page.goto(debugOrigin+'/competitions/it-1/standings',{waitUntil:'networkidle'});
-  await page.waitForFunction(()=>window.faWorldState?.get().source==='authoritative'&&window.faWorldState.get().current?.season===2);
+  await page.waitForFunction(()=>window.fcWorldState?.get().source==='authoritative'&&window.fcWorldState.get().current?.season===2);
   assert.equal(await page.locator('[data-dev-control="debug-enabled"]').isChecked(),false);checks++;
   await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="debug-enabled"]').check();
-  await page.waitForFunction(()=>window.faWorldState?.get().source==='dev'&&window.faWorldState.get().current?.season===0);
+  await page.waitForFunction(()=>window.fcWorldState?.get().source==='dev'&&window.fcWorldState.get().current?.season===0);
   // Protected source ignores API data and retains its own empty Season 0 after reset/reload.
   const callsBefore=worldCalls;
   for(const path of routes){
    await page.goto(debugOrigin+path,{waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>window.faWorldState?.get().source==='dev'&&
-    window.faWorldState.get().current?.season===0&&window.faWorldState.get().current?.day===0);
-   assert.deepEqual(await page.evaluate(()=>window.faWorldState.get().current),{season:0,day:0},'protected '+path);checks++;
+   await page.waitForFunction(()=>window.fcWorldState?.get().source==='dev'&&
+    window.fcWorldState.get().current?.season===0&&window.fcWorldState.get().current?.day===0);
+   assert.deepEqual(await page.evaluate(()=>window.fcWorldState.get().current),{season:0,day:0},'protected '+path);checks++;
   }
   assert.equal(worldCalls,callsBefore,'Debug pages must not read public world');
   evidence.setStage('debug-route-matrix-complete');timing.mark('debug-route-matrix-complete');
   await page.goto(debugOrigin+'/competitions/it-1/standings',{waitUntil:'networkidle'});
   await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="season-number"]').fill('2');await page.locator('[data-dev-control="season-number"]').dispatchEvent('change');
-  await page.waitForFunction(()=>window.faWorldState?.get().current?.season===2);
+  await page.waitForFunction(()=>window.fcWorldState?.get().current?.season===2);
   await page.locator('[data-dev-control="reset-global"]').click();
-  await page.waitForFunction(()=>window.faWorldState?.get().current?.season===0);
-  await page.reload({waitUntil:'networkidle'});assert.equal(await page.evaluate(()=>window.faWorldState.get().current.season),0);checks++;
+  await page.waitForFunction(()=>window.fcWorldState?.get().current?.season===0);
+  await page.reload({waitUntil:'networkidle'});assert.equal(await page.evaluate(()=>window.fcWorldState.get().current.season),0);checks++;
   await page.locator('.fc-dev-widget-button').click();
   await page.locator('[data-dev-control="season-number"]').fill('2');await page.locator('[data-dev-control="season-number"]').dispatchEvent('change');
-  await page.waitForFunction(()=>window.faWorldState?.get().current?.season===2);
+  await page.waitForFunction(()=>window.fcWorldState?.get().current?.season===2);
   populated=true;
   const switcher=page.locator('[data-dev-control="debug-enabled"]');
-  await switcher.uncheck();await page.waitForFunction(()=>window.faWorldState?.get().source==='authoritative'&&window.faWorldState.get().current?.season===2);
+  await switcher.uncheck();await page.waitForFunction(()=>window.fcWorldState?.get().source==='authoritative'&&window.fcWorldState.get().current?.season===2);
   await page.evaluate(()=>window.faCompetitionRoute.set({season:'2'}));
   await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
   // Debug OFF must render the real partial-season table, including recent form.
@@ -345,10 +345,10 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.locator('.fc-dev-widget-button').click();
   await debugPanel.waitFor({state:'visible'});
   await switcher.waitFor({state:'visible'});
-  await switcher.check();await page.waitForFunction(()=>window.faWorldState?.get().source==='dev'&&window.faWorldState.get().current?.season===2);
+  await switcher.check();await page.waitForFunction(()=>window.fcWorldState?.get().source==='dev'&&window.fcWorldState.get().current?.season===2);
   assert.notEqual(await page.evaluate(()=>window.fcCompetitionContext?.seasonData?.provenance?.kind),'authoritative','ON clears API sporting data');
   apiWorld={...world,revision:6,day:22};
-  await switcher.uncheck();await page.waitForFunction(()=>window.faWorldState?.get().current?.day===22);
+  await switcher.uncheck();await page.waitForFunction(()=>window.fcWorldState?.get().current?.day===22);
   assert.equal(new URL(page.url()).searchParams.has('season'),false,'OFF leaves current season implicit');
   releaseOld();holdSeasonOne=null;await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.world?.revision===6);
   assert.equal(await page.evaluate(()=>!!window.sh03DocumentToken),true,'switches preserve the document');checks++;
@@ -384,7 +384,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.goto(origin+'/competitions/'+id+'/rewards?season=1',{waitUntil:'networkidle'});
    const panel=page.locator('#competition-panel-rewards [data-season-reward-table]');
    const legend=page.locator('#competition-panel-rewards [data-season-reward-legend]');
-   await page.waitForFunction(()=>window.faWorldState?.get().world?.seasonNumber===0&&document.querySelector('[data-season-reward-table]')?.dataset.rewardTableVisible==='false');
+   await page.waitForFunction(()=>window.fcWorldState?.get().world?.seasonNumber===0&&document.querySelector('[data-season-reward-table]')?.dataset.rewardTableVisible==='false');
    assert.equal(await panel.isVisible(),false,'S0 hides whole club panel');
    assert.equal(await legend.isVisible(),true,'reward distribution remains visible');
    await page.reload({waitUntil:'networkidle'});
@@ -429,7 +429,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
    await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
-   await page.waitForFunction(()=>window.faWorldState?.get().world?.phase==='preparing');
+   await page.waitForFunction(()=>window.fcWorldState?.get().world?.phase==='preparing');
    assert.equal(await panel.isVisible(),false,'S1 preparation remains hidden');
    await page.locator('#competition-tab-awards').click();
    await page.waitForFunction(()=>document.querySelector('[data-award-preseason-placeholder="true"]'));
@@ -466,7 +466,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.locator('#competition-tab-rewards').click();
    offline=true;
    await page.reload({waitUntil:'networkidle'});
-   await page.waitForFunction(()=>window.faWorldState?.get().worldStatus==='unavailable');
+   await page.waitForFunction(()=>window.fcWorldState?.get().worldStatus==='unavailable');
    await panel.waitFor({state:'visible'});
    await page.locator('#competition-tab-fixtures').click();
    await page.waitForFunction(()=>document.getElementById('app-fixtures-empty')?.dataset.appI18n==='competitionFixturesEmpty');
@@ -476,7 +476,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   evidence.setStage('checks-complete');timing.mark('checks-complete');
   console.log('SH-03 '+engine+' PASS: '+checks+' individual page/state checks');
  }catch(error){
-  const snapshot=await page.evaluate(()=>({url:location.href,world:window.faWorldState?.get?.(),route:window.faCompetitionRoute?.get?.(),context:{season:window.fcCompetitionContext?.selectedSeason,world:window.fcCompetitionContext?.seasonData?.world},status:document.querySelector('.app-competition-status')?.textContent,admin:document.querySelector('[data-admin-status]')?.textContent})).catch(()=>null);
+  const snapshot=await page.evaluate(()=>({url:location.href,world:window.fcWorldState?.get?.(),route:window.faCompetitionRoute?.get?.(),context:{season:window.fcCompetitionContext?.selectedSeason,world:window.fcCompetitionContext?.seasonData?.world},status:document.querySelector('.app-competition-status')?.textContent,admin:document.querySelector('[data-admin-status]')?.textContent})).catch(()=>null);
   console.error('SH-03 failure state: '+JSON.stringify({engine,snapshot,errors,networkEvidence:evidence.snapshot()}));
   await page.screenshot({path:'int24-browser-artifacts/sh03-'+engine+'-failure.png',fullPage:true}).catch(()=>{});throw error;
  }finally{

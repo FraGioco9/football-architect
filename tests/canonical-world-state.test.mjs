@@ -125,7 +125,7 @@ test('protected shell switches OFF to real API and ON to isolated Season 0 witho
  globalThis.sessionStorage={getItem:k=>values.get(k)??null};
  try{
   const state=api.createWorldState(),events={};let calls=0;
-  const window={faWorldState:state,fcDevPreviewMode:true,fcDebugEnabled:true,addEventListener:(n,fn)=>events[n]=fn,fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
+  const window={fcWorldState:state,fcDevPreviewMode:true,fcDebugEnabled:true,addEventListener:(n,fn)=>events[n]=fn,fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
   api.mountWorldState({window,document:{documentElement:{dataset:{}}}});
   assert.deepEqual(state.get().current,{season:0,day:0});assert.equal(calls,0);
   assert.equal(events['fa:source-change'],undefined,'retired source event must not be registered');
@@ -136,7 +136,7 @@ test('protected shell switches OFF to real API and ON to isolated Season 0 witho
 });
 test('focus/visibility do not poll world; explicit invalidation still fences revisions',async()=>{
  const state=api.createWorldState(),events={},docEvents={};let calls=0;
- const window={faWorldState:state,addEventListener:(n,fn)=>events[n]=fn,
+ const window={fcWorldState:state,addEventListener:(n,fn)=>events[n]=fn,
   fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
  const document={documentElement:{dataset:{}},visibilityState:'visible',addEventListener:(n,fn)=>docEvents[n]=fn};
  api.mountWorldState({window,document});
@@ -182,7 +182,7 @@ test('the shared header shows canonical current progress rather than a historica
  for(const [lang,seasonLabel,dayLabel] of [['en','Season','Day'],['de','Saison','Tag'],['es','Temporada','Día'],['fr','Saison','Jour'],['it','Stagione','Giorno']]){
   const full={textContent:'stale'},short={textContent:'stale'},header={setAttribute(key,value){this[key]=value}};
   let snapshot={source:'authoritative',current:{season:2,day:21}};
-  const paint=runInNewContext(source.slice(start,end)+';renderWorldProgress',{window:{faWorldState:{get:()=>snapshot}},copies:{[lang]:{historySeasonLabel:seasonLabel,noSeason:'inactive',timeLabel:'World date'}},language:()=>lang,document:{querySelectorAll:selector=>selector==='.fc-shell-date-full'?[full]:selector==='.fc-shell-date-short'?[short]:selector==='.fc-shell-time'?[header]:[]}});
+  const paint=runInNewContext(source.slice(start,end)+';renderWorldProgress',{window:{fcWorldState:{get:()=>snapshot}},copies:{[lang]:{historySeasonLabel:seasonLabel,noSeason:'inactive',timeLabel:'World date'}},language:()=>lang,document:{querySelectorAll:selector=>selector==='.fc-shell-date-full'?[full]:selector==='.fc-shell-date-short'?[short]:selector==='.fc-shell-time'?[header]:[]}});
   paint();assert.equal(full.textContent,seasonLabel+' 2 · '+dayLabel+' 21/56');
   assert.equal(short.textContent,'S2 · '+dayLabel[0]+'21/56');
   assert.equal(header['aria-label'],full.textContent,'Mobile reads the same verified world clock');
@@ -195,7 +195,7 @@ test('the shared header shows canonical current progress rather than a historica
 });
 test('a newly mounted shell consumes an already accepted world immediately',()=>{
  const state=api.createWorldState();state.acceptWorld(world,state.beginRead());const seen=[];
- const window={faWorldState:state,addEventListener(){},fetch:async()=>({ok:true,json:async()=>({world})})};
+ const window={fcWorldState:state,addEventListener(){},fetch:async()=>({ok:true,json:async()=>({world})})};
  api.mountWorldState({window,document:{documentElement:{dataset:{}}},onChange:()=>seen.push(state.get().current)});
  assert.deepEqual(seen[0],{season:2,day:14});
 });
