@@ -27,7 +27,12 @@ export function directionalCarryContactBearing(heading,velocity){
  const speed=Math.hypot(velocity.x,velocity.y);
  const forward=velocity.x*heading.x+velocity.y*heading.y;
  const lateral=velocity.y*heading.x-velocity.x*heading.y;
- return speed>.12&&forward>=-.12&&(forward<=0||Math.abs(lateral)>.25)?
+ // A small opposing projection of a fast, nearly crosswise roll
+ // is not a reversal. Keep the existing absolute low-speed tolerance
+ // and a narrow relative tolerance (12% of the measured rolling speed).
+ // Movement and contact proposal consume this same live bearing.
+ const opposed=forward< -Math.max(.12,.12*speed);
+ return speed>.12&&!opposed&&(forward<=0||Math.abs(lateral)>.25)?
   Object.freeze({x:velocity.x/speed,y:velocity.y/speed}):heading;
 }
 // An exact reversal of the command uses the existing Brake without a
@@ -595,7 +600,8 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
    const facing=Number.isFinite(player.facingRad)?
     Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
-   const faceBall=cycle.stage==='strike'&&velocity.x*requested.heading.x+velocity.y*requested.heading.y<-.12;
+   const faceBall=cycle.stage==='strike'&&unit===requested.heading&&
+    velocity.x*requested.heading.x+velocity.y*requested.heading.y<-.12;
    const nextCycle=facing<Math.SQRT1_2||faceBall?Object.freeze({...cycle,
     strikeReady:cycle.strikeReady&&facing>=Math.SQRT1_2,...(faceBall?{faceBall:true}:{})}):cycle;
    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});

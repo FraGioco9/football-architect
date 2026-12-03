@@ -683,6 +683,41 @@ test('#893 a curve uses the normal live rolling cycle, not a bespoke Turn recove
  }
 });
 
+test('#893 a nearly perpendicular rolling ball keeps ordinary acquisition on either side',()=>{
+ // Real V5 at first curve request, initial roll 5.35 degrees off
+ // the old command. Its signed projection is +/- .256m/s, not a U-turn.
+ for(const dir of [-1,1]){
+  const team=dir===1?'home':'away',phase='control';
+  const player={team,x:dir*2.3751845195586854,y:dir*.3680304590772638,
+   vx:dir*2.1217326214545285,vy:dir*.33343892279027676,
+   facingRad:.15587914672352624+(dir===1?0:Math.PI)};
+  const ball={x:dir*2.9061927795410156,y:dir*.4568597078323364};
+  const velocity={x:dir*2.7349650859832764,y:dir*.25597769021987915};
+  const previousCycle={phase,stage:'release',witnessTick:115};
+  const motions=[-1,1].map(side=>planNativeOpenCarryMotion({player,ball,velocity,
+   previousCycle,witnessTick:115,carryIntent:{phase,heading:{x:0,y:side*dir},stop:false}}));
+  assert.deepEqual(motions[0].cycle,motions[1].cycle);
+  assert.deepEqual(motions[0].target,motions[1].target);
+  assert.equal(motions[0].cycle.stage,'release');
+  assert.equal(motions[0].cycle.strikeReady,false);
+  assert.equal(motions[0].cycle.witnessTick,115);
+  // A genuinely opposed roll and a true reversal retain the old bearing.
+  const heading={x:-dir,y:0};
+  assert.deepEqual(directionalCarryContactBearing(heading,{x:dir*.56,y:dir*1.33}),heading);
+  assert.deepEqual(directionalCarryContactBearing(heading,{x:dir*2,y:0}),heading);
+  // No change to scalar impulse: the two proposals remain perpendicular
+  // to old X and cannot cancel its transverse rolling component.
+  for(const side of [-1,1]){
+   const carryIntent={phase,heading:{x:0,y:side*dir},stop:false};
+   const proposal=planNativeCarryPhaseImpulse({phase,player,attackingSide:team,
+    ballPosition:ball,ballVelocity:velocity,carryIntent});
+   assert.ok(proposal.impulseNs);
+   assert.equal(proposal.impulseNs.x,0);
+   assert.ok(proposal.impulseNs.y*side*dir>0);
+  }
+ }
+});
+
 test('#893 a crosswise request against the live roll reacquires before striking the wrong side',()=>{
  // Real V1 Home tick 350 (mirrored by pi for Away), when the
  // previous contact bearing followed the ball into a rejected START.
