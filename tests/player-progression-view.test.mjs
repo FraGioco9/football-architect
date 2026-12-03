@@ -84,3 +84,26 @@ test('D12 unknown is not a flat zero-change line; real baseline is a point',()=>
  const m=buildProgressionChart(opening,['passing']);
  assert.equal(m.domain.min,m.domain.max);assert.equal(m.markers.length,0);
 });
+
+import {progressionWords,progressionSeriesStyle,progressionXTicks,progressionMarkerDescription} from '../assets/player-progression-view.mjs';
+test('D12 localizes renderer controls and actual sources in all supported languages',()=>{
+ for(const locale of ['en','it','de','es','fr']){
+  const w=progressionWords(locale);assert.equal(Object.keys(w).length,30);
+  assert.ok(Object.values(w).every(v=>typeof v==='string'&&v.length));
+  const label=progressionMarkerDescription({attribute:'passing',before:60,after:62,delta:2,season:1,day:3,committedAt:time,sources:['natural_development']},()=> 'Passing',locale);
+  assert.match(label,/60 → 62 \(\+2\)/);assert.ok(label.includes(w.natural_development));
+ }
+});
+test('D12 series identity is stable across selections and both themes',()=>{
+ const styles=PROGRESSION_KEYS.map(progressionSeriesStyle);
+ assert.equal(new Set(styles.map(s=>s.light)).size,20);assert.equal(new Set(styles.map(s=>s.dark)).size,20);
+ assert.ok(new Set(styles.map(s=>s.dash)).size>1);
+ assert.throws(()=>progressionSeriesStyle('xp'));
+});
+test('D12 axis ticks do not resample event coordinates',()=>{
+ const utc={min:Date.parse('2026-12-03T00:00:00.000Z'),max:Date.parse('2026-12-04T00:00:00.000Z'),clock:'utc'};
+ const ticks=progressionXTicks(utc,'last_24h','it',4);
+ assert.equal(ticks.length,4);assert.equal(ticks[0].x,utc.min);assert.equal(ticks.at(-1).x,utc.max);
+ const season=progressionXTicks({min:56,max:112,clock:'sporting'},'season','en');
+ assert.equal(season[0].label,'0');assert.equal(season.at(-1).label,'56');
+});

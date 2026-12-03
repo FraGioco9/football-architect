@@ -1,0 +1,39 @@
+/* D12 isolated full-width Progression renderer. */
+.app-player-detail-progression{min-width:0;margin-top:5px}
+.app-player-detail-progression [hidden]{display:none!important}
+.app-progression-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:440px;margin-bottom:8px}
+.app-progression-controls select,.app-player-detail-progression button{font:inherit;color:var(--text);background:var(--surface-raised);border:1px solid var(--line);border-radius:5px;min-height:36px;padding:5px 8px;max-width:100%}
+.app-player-detail-progression :is(button,select,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.app-player-detail-progression button:disabled{opacity:.55}
+.app-progression-legend{display:flex;align-content:flex-start;align-items:flex-start;flex-wrap:wrap;gap:4px;height:76px;overflow:auto;box-sizing:border-box;padding:3px 2px}
+.app-player-detail-progression .app-progression-legend-item{display:flex;align-items:center;gap:6px;min-height:30px;font-size:12px}
+.app-progression-frame{position:relative;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:3px}
+.app-progression-plot{height:320px;width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
+.app-progression-svg{width:100%;height:100%;display:block}
+.app-progression-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+.app-progression-tick{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.app-progression-series{stroke:var(--progression-dark);stroke-width:2;stroke-linejoin:miter}
+.app-progression-marker,.app-progression-baseline{fill:var(--progression-dark);stroke:var(--surface);stroke-width:1.2}
+.app-progression-marker.is-inspected{stroke:var(--text);stroke-width:2;r:5}
+.app-progression-hit{fill:transparent;cursor:pointer}
+.app-progression-swatch{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--progression-dark);flex:none}
+html[data-theme="light"] .app-progression-series{stroke:var(--progression-light)}
+html[data-theme="light"] :is(.app-progression-marker,.app-progression-baseline){fill:var(--progression-light)}
+html[data-theme="light"] .app-progression-swatch{background:var(--progression-light)}
+.app-progression-message{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;padding:10px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
+.app-progression-message[data-state="partial"],.app-progression-message[data-state="available"]{inset:auto 10px 4px;display:block;font-size:11px}
+.app-progression-message button{pointer-events:auto}
+.app-progression-tooltip{position:absolute;z-index:2;top:8px;right:8px;max-width:calc(100% - 16px);width:280px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-raised);color:var(--text);box-sizing:border-box;box-shadow:0 3px 12px #0002}
+.app-progression-details{white-space:pre-line;font-size:12px;line-height:1.5;overflow-wrap:anywhere;min-height:72px}
+.app-progression-tip-nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.app-progression-tip-nav button{flex:1;min-width:0;font-size:11px}
+.app-progression-actions{display:flex;align-items:center;gap:6px;margin:12px 0 8px}
+.app-progression-actions strong{margin-right:auto}
+.app-progression-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.app-progression-group{display:flex;flex-direction:column;min-width:0}
+.app-player-detail-progression .app-progression-group-toggle{min-height:38px;text-align:left;font-weight:600;overflow-wrap:anywhere}
+.app-player-detail-progression .app-progression-attribute{display:flex;align-items:center;gap:6px;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;background:transparent;font-size:13px;overflow-wrap:anywhere}
+.app-progression-attribute[aria-pressed="false"] .app-progression-swatch{visibility:hidden}
+.app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--surface-raised)}
+@media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr)}.app-progression-plot{height:260px}.app-player-detail-progression :is(button,select){min-height:44px}.app-player-detail-progression .app-progression-legend-item{min-height:32px}.app-progression-tooltip{width:250px}.app-progression-controls{max-width:none}}
