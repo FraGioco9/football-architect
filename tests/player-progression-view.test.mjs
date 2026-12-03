@@ -152,6 +152,7 @@ test('D12 identical-world invalidation rejects late data and clears cached lease
  const old=f.session.chart(readState());const rejected=assert.rejects(old,{name:'AbortError'});
  await Promise.resolve();f.session.invalidate();d.resolve(verifiedChart());await rejected;
  const result=await f.session.chart(readState());assert.equal(count,2);assert.equal(f.session.isCurrent(result),true);
+ f.session.invalidate();assert.equal(f.session.isCurrent(result),false,'identical-world restore invalidates previously delivered results');
  f.setState({source:'dev',sourceRevision:1});assert.equal(f.session.isCurrent(result),false);
  await assert.rejects(f.session.chart(readState()),/player_progression_unavailable/);
  assert.equal(count,2);

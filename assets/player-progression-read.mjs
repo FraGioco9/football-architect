@@ -89,7 +89,7 @@ export function createProgressionReadSession({id,getState,waitForWorld,revalidat
     const latest=await revalidateWorld({signal});assertCurrent(entry);
     if(!sameWorld(latest,payload.world)||worldLease(getState())!==lease)throw stale();
     identity=lease;
-    return {payload,lease};
+    return {payload,lease,epoch:entry.epoch};
    }catch(error){
     assertCurrent(entry);
     if(!isStale(error)||attempt===1)throw error;
@@ -134,7 +134,7 @@ export function createProgressionReadSession({id,getState,waitForWorld,revalidat
   }
   return read(base+'?view=overview','overview').then(result=>({...result,deltas:progressionOverviewDeltas(result.payload,currentAttributes),derived:false}));
  }
- return Object.freeze({chart,overview,isCurrent(result){return !disposed&&!!result&&worldLease(getState())===result.lease;},
+ return Object.freeze({chart,overview,isCurrent(result){return !disposed&&!!result&&result.epoch===epoch&&worldLease(getState())===result.lease;},
   invalidate:clear,dispose(){disposed=true;clear();}});
 }
 /** Canonical anonymous GET helper; status 409 is preserved for bounded retry. */
