@@ -691,7 +691,7 @@
   render();
   try{
    if(preview&&!validPreview)throw Error('expired');
-   if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group',...(view==='progression'?['period','season','attributes']:[])].includes(k))))throw Error('not-found');
+   if(!preview&&(!id||[...new URLSearchParams(location.search).keys()].some(k=>!['view','group',...(view==='progression'?['period','season','attributes']:[])].includes(k))))throw Error('not-found');
    const response=preview?{player:await authorizedDraft()}:await (async()=>{
     const before=globalThis.fcWorldState?.get?.();
     const res=await fetch('/api/players/'+id+'?denomination=cc2',{credentials:'omit',cache:'no-store',signal});

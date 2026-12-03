@@ -388,6 +388,7 @@
     "tests/player-market-value.test.mjs": "site-node",
     "tests/player-match-history.test.mjs": "site-node",
     "tests/player-matches-network-browser.mjs": "support",
+    "tests/player-progression-browser.mjs": "support",
     "tests/player-matches-view.test.mjs": "site-node",
     "tests/player-progression-view.test.mjs": "site-node",
     "tests/player-mvp-aggregation.test.mjs": "site-node",

@@ -7,7 +7,7 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
  const canonical=globalThis.fcWorldState,adapter=globalThis.fcWorldClockAdapter;
  let presentation=parseProgressionState(location.search),visible=false,player=null,profileState='loading';
  let response=null,result=null,status='loading',readKey=null,ticket=0,availableSeasons=[];
- let lastLease=null,disposed=false,suspended=false;
+ let lastLease=null,disposed=false,suspended=false,rememberedSelection=null,hasRememberedSelection=false;
  let overviewVisible=false,profileWorldLease=null,overviewTicket=0,overviewKey=null,overviewResult=null,profileRefreshLease=null;
  const arrows=createProgressionOverview({host:overviewHost,locale,attributeLabel});
  const getState=()=>canonical?.get?.();
@@ -25,7 +25,7 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
  },fetchJson:fetchProgressionJson});
  const view=createProgressionChartView({host,locale,attributeLabel,groupLabel,onStateChange:(next,kind)=>{
   if(!visible||disposed)return;
-  presentation=next;write(kind==='period'?'push':'replace');
+  presentation=next;rememberedSelection=next.selection;hasRememberedSelection=true;write(kind==='period'?'push':'replace');
   if(kind==='period')load();else paint();
  },onRetry:()=>{readKey=null;load();}});
  function write(mode='replace'){
@@ -46,6 +46,7 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
   if(profileState!=='ready'||!player){status=profileState==='loading'?'loading':'unavailable';paint();return;}
   const s=getState();
   if(s?.source==='dev'||s?.worldStatus==='unavailable'||!canonical){status='unavailable';paint();return;}
+  if(s?.worldStatus==='ready'&&presentation.period==='season'&&presentation.season!==null&&presentation.season>s.world.seasonNumber){presentation={...presentation,season:null};write();}
   const key=progressionChartQuery(presentation).toString();
   if(readKey===key){paint();return;}
   const current=++ticket;readKey=key;response=null;result=null;status='loading';paint();
@@ -88,18 +89,21 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
  window.addEventListener('fc:world-invalidated',invalidated,{signal});
  window.addEventListener('pagehide',()=>{suspended=true;clear();paint();},{signal});
  window.addEventListener('pageshow',event=>{if(event.persisted){suspended=false;invalidated();}},{signal});
+ let historyState=null;
+ window.addEventListener('popstate',()=>{historyState=parseProgressionState(location.search);},{capture:true,signal});
  window.addEventListener('popstate',()=>{
+  const restored=historyState;historyState=null;
   if(disposed||!visible||new URLSearchParams(location.search).get('view')!=='progression')return;
   const previous=progressionChartQuery(presentation).toString();
-  presentation=parseProgressionState(location.search);write();
+  presentation=restored??parseProgressionState(location.search);rememberedSelection=presentation.selection;hasRememberedSelection=true;write();
   if(previous!==progressionChartQuery(presentation).toString())load();else paint();
  },{signal});
  return {update(next){
   const was=visible,wasOverview=overviewVisible;visible=next.visible;overviewVisible=next.overviewVisible;player=next.player;profileState=next.state;profileWorldLease=next.profileWorldLease;
   if(!overviewVisible&&wasOverview){overviewTicket++;overviewKey=null;overviewResult=null;arrows.clear();}
   if(overviewVisible)loadOverview();
-  if(!visible){if(was){ticket++;readKey=null;response=null;result=null;status='loading';}return;}
-  if(!was){presentation=parseProgressionState(location.search);write();readKey=null;}
+  if(!visible){if(was){rememberedSelection=presentation.selection;hasRememberedSelection=true;ticket++;readKey=null;response=null;result=null;status='loading';}return;}
+  if(!was){presentation=historyState??parseProgressionState(location.search);if(!historyState&&hasRememberedSelection&&!new URLSearchParams(location.search).has('attributes'))presentation={...presentation,selection:rememberedSelection};write();readKey=null;}
   load();
  },dispose(){disposed=true;lifetime.abort();unsubscribe?.();session.dispose();arrows.dispose();view.dispose();}};
 }

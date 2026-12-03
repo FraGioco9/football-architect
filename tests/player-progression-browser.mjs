@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import {PROGRESSION_KEYS} from '../assets/player-progression-model.mjs';
+
+// D12: real browser interactions using explicitly intercepted synthetic
+// public responses. Native D1 correctness and performance have separate gates.
+export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
+ const world={schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:7,seasonNumber:1,day:7,phase:'active'};
+ const {schemaVersion,...wireWorld}=world;
+ const vector=v=>Object.fromEntries(PROGRESSION_KEYS.map(k=>[k,v]));
+ const end={...vector(60),passing:61,technique:62,dribbling:64};
+ const deltas=Object.fromEntries(PROGRESSION_KEYS.map(k=>[k,end[k]-60]));
+ const day=d=>({season:1,day:d});
+ const stamp='2026-12-03T14:32:18.000Z';
+ const event={eventRef:'p1',season:1,day:3,committedAt:stamp,changes:['passing','technique','dribbling'].map(attribute=>({attribute,before:60,after:end[attribute],delta:deltas[attribute],sources:['natural_development']}))};
+ let count=0;
+ for(const {width,theme,language} of [{width:1440,theme:'dark',language:'en'},{width:390,theme:'light',language:'it'}]){
+  const context=await browser.newContext({viewport:{width,height:844},locale:language,hasTouch:width<500,reducedMotion:'reduce'});
+  const page=await context.newPage(),requests=[],errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await context.addInitScript(({theme,language})=>{
+    localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);
+    sessionStorage.removeItem('football-conductor:debug-enabled');
+   },{theme,language});
+   await page.route('**/api/world',r=>r.fulfill({json:{world}}));
+   await page.route('**/api/players/7?denomination=cc2',r=>r.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic Progression QA',first_name:'Synthetic',last_name:'QA',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:end}}}));
+   await page.route('**/api/players/7/progression*',r=>{
+    const u=new URL(r.request().url()),q=u.searchParams,view=q.get('view')??'chart',kind=view==='overview'?'last_28':q.get('period')??'season';
+    assert.equal(r.request().method(),'GET');assert.equal(q.has('attributes'),false);requests.push(u.search);
+    const first=kind==='season'?0:1;
+    const base={playerId:7,world:wireWorld,asOfUtc:stamp,interval:{kind,season:kind==='season'?1:null,firstDay:day(first),lastDay:day(7),fromUtc:null,toUtc:null},
+     coverage:{status:'available',reason:null,start:{...day(first),atUtc:null,edge:'before_events'},end:{...day(7),atUtc:null,edge:'after_events'}}};
+    return r.fulfill({json:view==='overview'?{...base,view,endAttributes:end,deltas}:{...base,view,availableSeasons:[0,1],startAttributes:vector(60),endAttributes:end,events:[event]}});
+   });
+   const response=await page.goto('http://app.localhost:2000/players/7?view=progression&period=last_28&attributes=passing',{waitUntil:'domcontentloaded'});
+   assert.equal(response?.status(),200);
+   const panel=page.locator('[data-detail-progression]'),plot=panel.locator('.app-progression-plot');
+   await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
+   assert.equal(await plot.locator('.app-progression-series').count(),1);
+   assert.deepEqual(requests,['?period=last_28']);
+   const bounds=await plot.boundingBox();assert.ok(bounds&&bounds.height>200);
+   await panel.locator('[data-progression-attribute="technique"]').click();
+   await page.waitForFunction(()=>document.querySelectorAll('.app-progression-series').length===2);
+   assert.equal(requests.length,1,'local selection must not read API');
+   assert.equal(new URL(page.url()).searchParams.get('attributes'),'passing,technique');
+   await plot.focus();await plot.press('Home');await plot.press('Enter');
+   const tip=panel.locator('.app-progression-tooltip');
+   await tip.waitFor({state:'visible'});
+   assert.match(await tip.innerText(),/60 → 61 \(\+1\)/);
+   await plot.press('ArrowRight');assert.match(await tip.innerText(),/60 → 62 \(\+2\)/);
+   await plot.press('Escape');
+   assert.equal(await tip.isVisible(),false);
+   await panel.locator('.app-progression-controls select').first().selectOption('last_7');
+   await page.waitForFunction(()=>document.querySelector('[data-detail-progression]')?.getAttribute('aria-busy')==='false');
+   assert.deepEqual(requests,['?period=last_28','?period=last_7']);
+   await page.goBack();
+   await page.waitForFunction(()=>document.querySelector('[data-detail-progression]')?.getAttribute('aria-busy')==='false'&&new URLSearchParams(location.search).get('period')==='last_28');
+   assert.equal(requests.length,2,'Back reuses matching world cache');
+   assert.equal(await plot.locator('.app-progression-series').count(),2);
+   const nextBounds=await plot.boundingBox();assert.ok(Math.abs(nextBounds.height-bounds.height)<=1);
+   await page.locator('[data-detail-view="overview"]').click();
+   const arrow=page.locator('[data-progression-arrow="dribbling"] button');
+   await arrow.waitFor({state:'visible',timeout:15000});
+   assert.equal(await arrow.getAttribute('data-band'),'high');
+   assert.equal(await page.locator('[data-progression-arrow="passing"] button').getAttribute('data-band'),'low');
+   assert.equal(await page.locator('[data-progression-arrow="technique"] button').getAttribute('data-band'),'medium');
+   assert.equal(await page.locator('[data-progression-arrow="vision"] button').count(),0);
+   assert.equal(requests.length,2,'verified Last 28 chart should supply Overview without another progression request');
+   await arrow.click();assert.match(await arrow.getAttribute('aria-label'),/60 → 64 \(\+4\)/);
+   const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+   assert.ok(geometry.scroll<=geometry.width+2,JSON.stringify(geometry));
+   await page.locator('[data-detail-view="progression"]').click();
+   await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
+   assert.equal(new URL(page.url()).searchParams.get('attributes'),'passing,technique');
+   assert.deepEqual(errors,[],engine+' D12 '+width+' JS errors');
+   count++;
+  }finally{await context.close();}
+ }
+ return count;
+}
