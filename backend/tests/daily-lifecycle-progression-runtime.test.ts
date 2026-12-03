@@ -50,7 +50,31 @@ test('F5: Day 56 Natural, exact completed population and canonical S1-to-S2 life
   db.prepare('UPDATE world_state SET day=56,revision=revision+1 WHERE id=1').bind()]);
  await expect(consume()).rejects.toThrow();
  expect(await readWorld(db)).toEqual(source);
+ // 0063 must reject a direct SQL bypass even when every existing receipt
+ // and reconciliation proof remains valid. No-op source updates are harmless.
+ await db.prepare('UPDATE world_state SET day=day WHERE id=1').run();
+ await expect(db.prepare('UPDATE world_state SET day=56,revision=revision+1 WHERE id=1').run()).rejects.toThrow(/completed progression population count/);
+ expect(await readWorld(db)).toEqual(source);
+ // A future entrant crossing the eligibility boundary is blocked as well.
  await db.prepare('UPDATE generated_players SET payload_json=? WHERE id=4').bind(outsider).run();
+ await db.prepare('UPDATE generated_players SET entry_season=1 WHERE id=5').run();
+ await expect(db.prepare('UPDATE world_state SET day=56,revision=revision+1 WHERE id=1').run()).rejects.toThrow(/completed progression population count/);
+ await db.prepare('UPDATE generated_players SET entry_season=2 WHERE id=5').run();
+ // Same-count replacement must also fail; count equality is not set equality.
+ const admitted=(await db.prepare('SELECT payload_json FROM generated_players WHERE id=2').first<{payload_json:string}>())!.payload_json;
+ await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.career_status','retired') WHERE id=2").run();
+ await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.career_status','active') WHERE id=4").run();
+ expect(await db.prepare("SELECT COUNT(*) n FROM generated_players WHERE entry_season<=1 AND json_extract(payload_json,'$.career_status')='active'").first()).toEqual({n:4});
+ await expect(consume()).rejects.toThrow();
+ // The existing 0061 proof fence may independently reject this replacement.
+ await expect(db.prepare('UPDATE world_state SET day=56,revision=revision+1 WHERE id=1').run()).rejects.toThrow();
+ expect(await readWorld(db)).toEqual(source);
+ await db.prepare('UPDATE generated_players SET payload_json=? WHERE id=4').bind(outsider).run();
+ await db.prepare('UPDATE generated_players SET payload_json=? WHERE id=2').bind(admitted).run();
+ // Restoring the actual member payload invalidates its derived index; use
+ // canonical reconciliation rather than rewriting the immutable proof/receipt.
+ await reconcileIsolatedDailyPage(db,source,context);
+ expect(await completeIsolatedDailyEvent(db,source,context)).toEqual(complete);
  await consume();
  const day56=await readWorld(db);
  expect(day56.day).toBe(56);
