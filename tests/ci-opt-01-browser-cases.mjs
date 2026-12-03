@@ -32,14 +32,19 @@ export async function verifyArea(page,area,{touch}){
   assert.equal(await page.locator('#calendar-season-menu [role=option]').count(),1);
   await activate(picker);
  }else if(area==='competitions'){
-  // Wait for both the route controller and two-frame tab-scroll restoration.
-  // On WebKit, clicking before the static tab shell settles can lose the
-  // interaction to the first-paint restoration pass (especially at 768px).
+  // This matrix tests hydrated navigation, not parser-time interaction.
+  // The route API and two-frame tab restoration can become ready before the
+  // remaining competition dependencies and DEV standings finish booting.
+  // Wait for the existing loading contract and font metrics before dispatching
+  // a real pointer interaction (WebKit, German light theme, 768px).
   await page.waitForFunction(()=>typeof window.faCompetitionRoute?.set==='function'&&
-    document.documentElement.dataset.faTabsRestored==='true'&&!!window.faCompetitionContext?.definition);
+    document.documentElement.dataset.faTabsRestored==='true'&&!!window.faCompetitionContext?.definition&&
+    document.documentElement.dataset.faStandingsLoading==='false'&&
+    document.fonts.status==='loaded');
   const tab=page.locator('#competition-tab-fixtures');
   await activate(tab);
   await page.waitForFunction(()=>document.querySelector('#competition-tab-fixtures')?.getAttribute('aria-selected')==='true');
+  assert.equal(new URL(page.url()).pathname,'/competitions/it-1/fixtures');
   assert.equal(await tab.getAttribute('aria-selected'),'true');
   await tab.focus();await page.keyboard.press('Home');
   await page.waitForFunction(()=>document.querySelector('#competition-tab-standings')?.getAttribute('aria-selected')==='true');
