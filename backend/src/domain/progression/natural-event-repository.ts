@@ -13,6 +13,7 @@ import {validateProgressionAttributes} from './position-allocation.ts';
 import {prepareJointDailyDevelopment,type TrainingNumericalRules} from './training-daily.ts';
 import {readFrozenTrainingInput,prepareDestinationTrainingInput} from './training-configuration-repository.ts';
 import {prepareNaturalOnlyEligibilityGuards} from './training-authority.ts';
+import {NEXT_MATCH_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs';
 import {readDailyAdmissionPage} from './daily-event-admission.ts';
 import {nextDailyBoundary} from './daily-event-policy.ts';
 import type {WorldV1} from '../../types.ts';
@@ -69,7 +70,7 @@ function naturalPlayer(playerId:number,payload:CanonicalPlayer):NaturalPlayer{
 /** Private, read-only destination plan. Derives eligibility from canonical
  * next-day admission; caller cannot choose Natural-only or a training mode.
  * Candidate hashes are not a persisted freeze, receipt or authority token. */
-export async function prepareIsolatedDestinationUnit(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
+async function destinationEvidence(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
  check(whole(playerId,1),'invalid destination player');
  const next=nextDailyBoundary(source),boundary={...next.target,revision:source.revision};
  const admission=await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
@@ -97,10 +98,35 @@ export async function prepareIsolatedDestinationUnit(db:Database,playerId:number
  const requestHash=await progressionDigest(['fa-destination-candidate-v1',next.eventId,source.revision,playerId,admission.scopeHash,member.payloadHash,member.contractId,bound.rulesetHash,await naturalNumericalRulesHash(rules),cutoff?[cutoff.candidateHash,training.version,training.mode,training.baseDailyUnits]:null,beforeHash,afterHash,historyHash,projectedDerivedHash]);
  // Recheck the exact XP and payload rows; admission is reread to detect
  // affiliation/canonical scope drift. This is still not an atomic world freeze.
- await db.batch([abortUnless(db,'SELECT 1 FROM generated_players p JOIN world_state w ON w.id=1 WHERE p.id=? AND p.payload_json=? AND w.generation=? AND w.revision=? AND w.season_number=? AND w.day=? AND w.phase=?',[playerId,snapshot.first.payload_json,source.generation,source.revision,source.seasonNumber,source.day,source.phase]),exactXpGuard(db,playerId,stored.state),...(cutoff?.guards??[])]);
+ const guards=[abortUnless(db,'SELECT 1 FROM generated_players p JOIN world_state w ON w.id=1 WHERE p.id=? AND p.payload_json=? AND w.generation=? AND w.revision=? AND w.season_number=? AND w.day=? AND w.phase=?',[playerId,snapshot.first.payload_json,source.generation,source.revision,source.seasonNumber,source.day,source.phase]),exactXpGuard(db,playerId,stored.state),...(cutoff?.guards??[]),
+ abortUnless(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM ${NEXT_MATCH_PLAYER_CONTRACTS_SQL} a WHERE a.player_id=?)=?
+ AND (? IS NULL OR EXISTS(SELECT 1 FROM ${NEXT_MATCH_PLAYER_CONTRACTS_SQL} a WHERE a.player_id=? AND a.contract_id=? AND a.club_key=?))`,[playerId,member.contractId===null?0:1,member.contractId,playerId,member.contractId,member.clubKey]),
+ abortUnless(db,'SELECT 1 WHERE (SELECT COALESCE(MAX(event_sequence),0) FROM player_progression_event_receipts WHERE player_id=?)=?',[playerId,last?.event_sequence??0])];
+ await db.batch(guards);
  const confirmed=await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
  check(confirmed.scopeHash===admission.scopeHash&&JSON.stringify(confirmed.members[0])===JSON.stringify(member),'destination admission changed');
- return Object.freeze({eventId:next.eventId,playerId,requestHash,beforeHash,afterHash,historyHash,projectedDerivedHash,changeCount:plan.changes.length,trainingCandidateHash:cutoff?.candidateHash??null});
+ const unit=Object.freeze({eventId:next.eventId,playerId,requestHash,beforeHash,afterHash,historyHash,projectedDerivedHash,changeCount:plan.changes.length,trainingCandidateHash:cutoff?.candidateHash??null});
+ return {unit,guards,scopeHash:admission.scopeHash,member,payloadJson:snapshot.first.payload_json,xpJson:JSON.stringify(xpRows(stored.state)),priorSequence:last?.event_sequence??0,cutoff};
+}
+export async function prepareIsolatedDestinationUnit(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
+ return (await destinationEvidence(db,playerId,source,context,rules,training)).unit;
+}
+/** Append exactly the next canonical admitted member. No caller-supplied
+ * hashes or XP. The actual mutation batch repeats all per-unit evidence
+ * guards; the global seal independently checks persisted coverage. */
+export async function appendIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
+ const e=await destinationEvidence(db,playerId,source,context,rules,training),u=e.unit,m=e.member;
+ const prior=await db.prepare('SELECT * FROM progression_daily_manifest WHERE event_id=? AND player_id=?').bind(u.eventId,playerId).first<Record<string,unknown>>();
+ if(prior){
+  check(prior.request_hash===u.requestHash&&prior.frozen_payload_json===e.payloadJson&&prior.frozen_xp_json===e.xpJson,'conflicting frozen member retry');return u;
+ }
+ const guard=abortUnless(db,`SELECT 1 FROM progression_daily_events d WHERE d.event_id=? AND d.phase='Pending' AND d.scope_hash=?
+ AND ?=(SELECT MIN(p.id) FROM generated_players p WHERE p.entry_season<=d.season AND json_extract(p.payload_json,'$.career_status')='active'
+ AND p.id>COALESCE((SELECT MAX(player_id) FROM progression_daily_manifest WHERE event_id=d.event_id),0))`,[u.eventId,e.scopeHash,playerId]);
+ const write=db.prepare(`INSERT INTO progression_daily_manifest(event_id,player_id,frozen_payload_json,frozen_xp_json,origin_generation,entry_season,prior_sequence,contract_id,club_key,training_club,training_revision,training_config_json,training_input_json,request_hash,before_hash,after_hash,history_hash,derived_hash,change_count,training_freeze_hash)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(u.eventId,playerId,e.payloadJson,e.xpJson,m.originGeneration,m.entrySeason,e.priorSequence,m.contractId,m.clubKey,m.trainingClub,e.cutoff?.sourceRevision??null,e.cutoff?.sourceConfigJson??null,e.cutoff?JSON.stringify(e.cutoff.input):null,u.requestHash,u.beforeHash,u.afterHash,u.historyHash,u.projectedDerivedHash,u.changeCount,u.trainingCandidateHash);
+ await db.batch([...e.guards,guard,write]);
+ return u;
 }
 async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules,joint?:Joint){
  check(whole(playerId,1)&&whole(boundary.revision),'invalid progression request');

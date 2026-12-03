@@ -48,6 +48,21 @@ CREATE TABLE progression_daily_manifest (
  event_id TEXT NOT NULL REFERENCES progression_daily_events(event_id) ON DELETE RESTRICT,
  player_id INTEGER NOT NULL REFERENCES player_progression_state(player_id) ON DELETE RESTRICT,
  frozen_payload_json TEXT NOT NULL CHECK(json_valid(frozen_payload_json)),
+ frozen_xp_json TEXT NOT NULL CHECK(json_valid(frozen_xp_json) AND json_type(frozen_xp_json)='array'),
+ origin_generation TEXT NOT NULL CHECK(length(origin_generation)=36),
+ entry_season INTEGER NOT NULL CHECK(typeof(entry_season)='integer' AND entry_season>=0),
+ prior_sequence INTEGER NOT NULL CHECK(typeof(prior_sequence)='integer' AND prior_sequence>=0),
+ contract_id INTEGER,
+ club_key TEXT,
+ training_club TEXT,
+ training_revision INTEGER,
+ training_config_json TEXT CHECK(training_config_json IS NULL OR json_valid(training_config_json)),
+ training_input_json TEXT CHECK(training_input_json IS NULL OR json_valid(training_input_json)),
+ CHECK((contract_id IS NULL)=(club_key IS NULL)),
+ CHECK(training_club IS NULL OR training_club=club_key),
+ CHECK((training_club IS NULL)=(training_input_json IS NULL)),
+ CHECK((training_revision IS NULL)=(training_config_json IS NULL)),
+ CHECK(training_club IS NOT NULL OR training_revision IS NULL),
  request_hash TEXT NOT NULL CHECK(length(request_hash)=64 AND request_hash NOT GLOB '*[^0-9a-f]*'),
  before_hash TEXT NOT NULL CHECK(length(before_hash)=64 AND before_hash NOT GLOB '*[^0-9a-f]*'),
  after_hash TEXT NOT NULL CHECK(length(after_hash)=64 AND after_hash NOT GLOB '*[^0-9a-f]*'),
@@ -55,6 +70,7 @@ CREATE TABLE progression_daily_manifest (
  derived_hash TEXT NOT NULL CHECK(length(derived_hash)=64 AND derived_hash NOT GLOB '*[^0-9a-f]*'),
  change_count INTEGER NOT NULL CHECK(typeof(change_count)='integer' AND change_count BETWEEN 0 AND 20),
  training_freeze_hash TEXT CHECK(training_freeze_hash IS NULL OR (length(training_freeze_hash)=64 AND training_freeze_hash NOT GLOB '*[^0-9a-f]*')),
+ CHECK((training_club IS NULL)=(training_freeze_hash IS NULL)),
  PRIMARY KEY(event_id,player_id)
 );
 CREATE TRIGGER progression_daily_manifest_insert_guard BEFORE INSERT ON progression_daily_manifest
@@ -65,7 +81,7 @@ WHEN NOT EXISTS(SELECT 1 FROM progression_daily_events e JOIN world_state w ON w
  WHERE e.event_id=NEW.event_id AND e.phase='Pending' AND w.generation=e.generation
  AND w.revision=e.source_revision AND w.season_number=e.season AND w.day+1=e.day
  AND p.entry_season<=e.season AND json_extract(p.payload_json,'$.career_status')='active'
- AND p.payload_json=NEW.frozen_payload_json AND h.ruleset_hash=g.ruleset_hash
+ AND p.payload_json=NEW.frozen_payload_json AND p.world_generation=NEW.origin_generation AND p.entry_season=NEW.entry_season AND h.ruleset_hash=g.ruleset_hash
  AND h.key_check=g.key_check AND h.draw_key_version=g.draw_key_version AND h.ruleset_version=g.ruleset_version)
  OR NEW.player_id<=COALESCE((SELECT MAX(player_id) FROM progression_daily_manifest WHERE event_id=NEW.event_id),0)
  OR (SELECT COUNT(*) FROM progression_daily_manifest WHERE event_id=NEW.event_id)>=(SELECT expected_count FROM progression_daily_events WHERE event_id=NEW.event_id)
@@ -76,6 +92,31 @@ CREATE TRIGGER progression_daily_manifest_no_delete BEFORE DELETE ON progression
 BEGIN SELECT RAISE(ABORT,'immutable daily manifest'); END;
 CREATE TRIGGER progression_daily_event_no_delete BEFORE DELETE ON progression_daily_events
 BEGIN SELECT RAISE(ABORT,'immutable daily event'); END;
+-- Stored member evidence must still match all canonical source rows at seal.
+-- The NEXT relation uses the same destination tick as effective-player-contracts.mjs.
+CREATE VIEW progression_stale_daily_members AS
+ SELECT m.event_id,m.player_id FROM progression_daily_manifest m
+ JOIN progression_daily_events e ON e.event_id=m.event_id
+ JOIN generated_players p ON p.id=m.player_id
+ WHERE p.payload_json<>m.frozen_payload_json OR p.world_generation<>m.origin_generation OR p.entry_season<>m.entry_season
+ OR json_extract(p.payload_json,'$.career_status') IS NOT 'active'
+ OR m.prior_sequence<>(SELECT COALESCE(MAX(r.event_sequence),0) FROM player_progression_event_receipts r WHERE r.player_id=m.player_id)
+ OR (SELECT COUNT(*) FROM player_attribute_xp_state x WHERE x.player_id=m.player_id)<>json_array_length(m.frozen_xp_json)
+ OR EXISTS(SELECT 1 FROM json_each(m.frozen_xp_json) j LEFT JOIN player_attribute_xp_state x
+ ON x.player_id=m.player_id AND x.attribute_id=json_extract(j.value,'$.attribute')
+ WHERE x.attribute_id IS NULL OR x.residual_units IS NOT json_extract(j.value,'$.residual')
+ OR x.threshold_units IS NOT json_extract(j.value,'$.threshold') OR x.threshold_sequence IS NOT json_extract(j.value,'$.sequence'))
+ OR (SELECT COUNT(*) FROM player_signed_contracts t WHERE t.player_id=m.player_id AND t.world_generation=e.generation
+ AND t.start_tick<=(e.season-1)*56+e.day-1 AND t.scheduled_end_tick>(e.season-1)*56+e.day-1
+ AND (t.closed_tick IS NULL OR t.closed_tick>(e.season-1)*56+e.day-1))<>(m.contract_id IS NOT NULL)
+ OR (m.contract_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM player_signed_contracts t
+ WHERE t.id=m.contract_id AND t.player_id=m.player_id AND t.world_generation=e.generation AND t.club_key=m.club_key
+ AND t.start_tick<=(e.season-1)*56+e.day-1 AND t.scheduled_end_tick>(e.season-1)*56+e.day-1
+ AND (t.closed_tick IS NULL OR t.closed_tick>(e.season-1)*56+e.day-1)))
+ OR (m.training_club IS NOT NULL AND ((SELECT MAX(revision) FROM club_training_revisions r
+ WHERE r.generation=e.generation AND r.club_key=m.training_club) IS NOT m.training_revision
+ OR (m.training_revision IS NOT NULL AND NOT EXISTS(SELECT 1 FROM club_training_revisions r
+ WHERE r.generation=e.generation AND r.club_key=m.training_club AND r.revision=m.training_revision AND r.config_json=m.training_config_json))));
 -- Only a prospective freeze is possible until the full adapter is implemented.
 -- The root is not an authority token. SQL independently checks membership and
 -- payload coverage; the later adapter must verify actual hashes and cutoff.
@@ -88,6 +129,7 @@ WHEN OLD.phase<>'Pending' OR NEW.phase<>'Frozen'
  AND w.revision=OLD.source_revision AND w.season_number=OLD.season AND w.day+1=OLD.day)
  OR OLD.expected_count<>(SELECT COUNT(*) FROM progression_daily_manifest m WHERE m.event_id=OLD.event_id)
  OR OLD.expected_count<>(SELECT COUNT(*) FROM generated_players p WHERE p.entry_season<=OLD.season AND json_extract(p.payload_json,'$.career_status')='active')
+ OR EXISTS(SELECT 1 FROM progression_stale_daily_members x WHERE x.event_id=OLD.event_id)
  OR EXISTS(SELECT 1 FROM progression_daily_manifest m JOIN generated_players p ON p.id=m.player_id
  WHERE m.event_id=OLD.event_id AND (p.payload_json<>m.frozen_payload_json OR p.entry_season>OLD.season OR json_extract(p.payload_json,'$.career_status') IS NOT 'active'))
 BEGIN SELECT RAISE(ABORT,'invalid daily manifest seal'); END;

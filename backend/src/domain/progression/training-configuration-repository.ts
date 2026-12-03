@@ -80,7 +80,7 @@ export async function prepareDestinationTrainingInput(db:Database,clubKey:string
  const candidateHash=await progressionDigest(['fa-destination-training-candidate-v1',boundary.eventId,source.revision,clubKey,row?.revision??null,row?.config_json??null,e.rosterHash,JSON.stringify(c),e.rosterFacts]);
  const guards=[...e.guards,revisionGuard(db,source.generation,clubKey,row)];
  await db.batch(guards);
- return {input,member,candidateHash,configuration:c,guards};
+ return {input,member,candidateHash,configuration:c,guards,sourceRevision:row?.revision??null,sourceConfigJson:row?.config_json??null};
 }
 const frozen=(db:Database,g:string,c:string,s:number,d:number)=>db.prepare(`SELECT f.*,r.config_json FROM club_training_frozen_sessions f
  JOIN club_training_revisions r ON r.generation=f.generation AND r.club_key=f.club_key AND r.revision=f.config_revision
