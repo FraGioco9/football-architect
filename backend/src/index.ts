@@ -16,6 +16,9 @@ import {readPublicWorldHistory} from './public-world-history.ts';
 import {readPublicPlayers,readPublicPlayer} from './public-players-read.ts';
 import {readPublicUserProfile} from './public-user-profile.ts';
 import {readPublicPlayerContractHistory} from './public-player-contract-read.ts';
+import {parsePublicProgressionQuery} from './public-progression-contract.ts';
+import {readProgressionSnapshot} from './public-progression-snapshot.ts';
+import {projectPublicProgression} from './public-progression-projection.ts';
 import {readPublicPlayerStatsLineupV1,readPublicPlayerMatchesLineupV1} from './public-sporting-read-lineup-v1.ts';
 import {readPublicClubRoster,readPublicClubRosterContracts} from './public-club-roster-read.ts';
 import {readPublicMatchLineupV1 as readPublicMatch,readPublicMatchStatisticsV1,readPublicMatchEventsV1,readPublishedCompetitionMatchesLineupV1 as readPublishedCompetitionMatches,readPublishedClubFixturesBeforeCalendarLineupV1 as readPublishedClubFixturesBeforeCalendar} from './public-match-read-lineup-v1.ts';
@@ -174,6 +177,23 @@ export default {
         if(error instanceof ApiError&&['invalid_public_request','player_not_found','stale_world'].includes(error.code))
           return json(error.status,{error:{code:error.code}});
         return json(503,{error:{code:'player_matches_unavailable'}});
+      }
+    }
+    // D12: read-only projection of published, verified progression evidence.
+    const playerProgression=url.pathname.match(/^\/api\/players\/([^/]+)\/progression$/);
+    if(playerProgression){
+      const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
+      const id=Number(playerProgression[1]);
+      if(!/^[1-9][0-9]*$/.test(playerProgression[1])||!Number.isSafeInteger(id))
+        return json(422,{error:{code:'invalid_public_request'}});
+      try{
+        const query=parsePublicProgressionQuery(url.searchParams);
+        const snapshot=await readProgressionSnapshot(requireDatabase(env.DB),id);
+        return json(200,projectPublicProgression(snapshot,query,Date.now()));
+      }catch(error){
+        if(error instanceof ApiError&&['invalid_public_request','player_not_found','stale_world'].includes(error.code))
+          return json(error.status,{error:{code:error.code}});
+        return json(503,{error:{code:'player_progression_unavailable'}});
       }
     }
     const playerStats=url.pathname.match(/^\/api\/players\/([1-9][0-9]*)\/stats$/);

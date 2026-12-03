@@ -53,7 +53,20 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
   return [...query.keys()].every(key=>['season','competition','limit','cursor'].includes(key))&&
    new Set(query.keys()).size===[...query.keys()].length;
  })();
- const playersRead=isAllowedPublicPlayersPath(raw)||singlePlayer||singlePlayerStats||playerMatchesRead||playerContractRead;
+ // D12: canonical public read only; reject encoded/extra/duplicate filters.
+ const progression=/^\/api\/players\/([1-9][0-9]*)\/progression(?:\?([A-Za-z0-9_=&]+))?$/.exec(raw);
+ const progressionRead=!!progression&&Number.isSafeInteger(Number(progression[1]))&&(()=>{
+  if(progression[2]===undefined)return true;
+  const q=new URLSearchParams(progression[2]),keys=[...q.keys()];
+  if(keys.some(k=>!['view','period','season'].includes(k))||new Set(keys).size!==keys.length)return false;
+  // Reject empty segments and noncanonical pairs before URL normalization.
+  if(progression[2].split('&').some(s=>!/^[a-z]+=[A-Za-z0-9_]+$/.test(s)))return false;
+  const view=q.get('view')??'chart',period=q.get('period')??'season',season=q.get('season');
+  if(view==='overview')return !q.has('period')&&!q.has('season');
+  return view==='chart'&&['season','all_time','last_7','last_28','last_24h'].includes(period)&&
+   (season===null||(period==='season'&&/^(?:0|[1-9][0-9]*)$/.test(season)&&Number.isSafeInteger(Number(season))));
+ })();
+ const playersRead=isAllowedPublicPlayersPath(raw)||singlePlayer||singlePlayerStats||playerMatchesRead||playerContractRead||progressionRead;
  // #612: official published match lists and numeric match details are public GETs.
  // Keep the proxy as strict as the Worker; reject unsafe, encoded and query paths.
  const matchList=/^\/api\/matches\/seasons\/([1-9][0-9]*)\/competitions\/((?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12]))$/.exec(raw);
