@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {test} from 'vitest';
+import {test} from 'node:test';
 import {projectCareerMilestones} from '../src/public-player-career.ts';
 import type {WorldV1} from '../src/types.ts';
 const generation='550e8400-e29b-41d4-a716-446655440000';
