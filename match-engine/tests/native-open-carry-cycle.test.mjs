@@ -713,6 +713,37 @@ test('#893 a crosswise request against the live roll reacquires before striking 
  }
 });
 
+test('#893 opposed-roll acquisition keeps eyes on the real ball through strike preparation',()=>{
+ // Real V2 tick412 body/ball geometry and preceding roll velocity:
+ // lateral body momentum must not undo the recovered contact orientation.
+ for(const dir of [-1,1]){
+  const team=dir===1?'home':'away',phase='control';
+  const player={team,x:dir*9.196278766314528,y:dir*5.371044199219623,
+   vx:dir*.18981076995814306,vy:dir*1.0901430531298217,
+   facingRad:2.2695413702412246+(dir===1?0:Math.PI)};
+  const ball={x:dir*8.850516319274902,y:dir*5.545053482055664};
+  const velocity={x:dir*.24562257528305054,y:dir*.58619624376297};
+  const heading={x:-dir,y:0},carryIntent={phase,heading,stop:false};
+  const previousCycle={phase,stage:'strike',witnessTick:272};
+  const plan=p=>planNativeOpenCarryMotion({player:p,ball,velocity,carryIntent,previousCycle,witnessTick:272});
+  const misaligned=plan(player).cycle;
+  assert.equal(misaligned.stage,'strike');
+  assert.equal(misaligned.faceBall,true);
+  assert.equal(misaligned.strikeReady,false);
+  const aligned={...player,facingRad:Math.atan2(ball.y-player.y,ball.x-player.x)};
+  const ready=plan(aligned).cycle;
+  assert.equal(ready.faceBall,true);
+  assert.equal(ready.strikeReady,true);
+  assert.equal(ready.witnessTick,272);
+  assert.notEqual(ready.turnRecovery,true);
+  const straight={...aligned,x:0,y:0,vx:dir,vy:0,facingRad:dir===1?0:Math.PI};
+  const normal=planNativeOpenCarryMotion({player:straight,ball:{x:dir*.42,y:0},velocity:{x:dir*.5,y:0},
+   carryIntent:{phase,heading:{x:dir,y:0},stop:false}}).cycle;
+  assert.equal(normal.strikeReady,true);
+  assert.notEqual(normal.faceBall,true);
+ }
+});
+
 test('#893 pace transitions preserve actual rolling witness without synthesizing a strike',()=>{
  for(const dir of [-1,1]){
   const team=dir===1?'home':'away',player={team,x:dir*5,y:0,vx:dir*2,vy:0,facingRad:dir===1?0:Math.PI};

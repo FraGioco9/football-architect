@@ -588,12 +588,16 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*close)),target}),target});
   }
   if(requested){
-   // Ordinary carry acquisition/release/interception on the rolling
-   // line, independent of the requested push bearing.
+   // Ordinary carry acquisition/release/interception. When acquiring
+   // against a live roll, keep facing the sphere through strike preparation
+   // instead of switching back to lateral running orientation at handoff.
+   // This is a geometric orientation intent, not a new turn state.
    const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
    const facing=Number.isFinite(player.facingRad)?
     Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
-   const nextCycle=facing<Math.SQRT1_2?Object.freeze({...cycle,strikeReady:false}):cycle;
+   const faceBall=cycle.stage==='strike'&&velocity.x*requested.heading.x+velocity.y*requested.heading.y<-.12;
+   const nextCycle=facing<Math.SQRT1_2||faceBall?Object.freeze({...cycle,
+    strikeReady:cycle.strikeReady&&facing>=Math.SQRT1_2,...(faceBall?{faceBall:true}:{})}):cycle;
    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});
   }
   return Object.freeze({phase:selected,configuration,cycle,
