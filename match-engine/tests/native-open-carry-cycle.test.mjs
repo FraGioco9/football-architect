@@ -1028,7 +1028,16 @@ test('#893 a witnessed rolling turn tracks a bounded moving rear quarter without
   assert.ok(tracking.requestedSpeedMps<=configuration.maxSpeedMps);
   const motion=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:previous,
    carryIntent:{phase:'control',heading:unit,stop:false}});
-  assert.deepEqual(motion.target,tracking.target);
+  // Preserve the original tracking-only contract above. The current shared
+  // explicit Turn also consumes the independently bounded final approach.
+  const anticipated=planExplicitCarryTurnRecovery({...args,trackRollingQuarter:true,anticipateTurn:true});
+  assert.ok(Math.abs((anticipated.target.x-ball.x)*dir-.42)<1e-8);
+  assert.equal(anticipated.target.y,tracking.target.y);
+  assert.ok(anticipated.requestedSpeedMps>=tracking.requestedSpeedMps);
+  assert.ok(anticipated.requestedSpeedMps<=configuration.maxSpeedMps);
+  assert.deepEqual(motion.target,anticipated.target);
+  assert.equal(motion.cycle.stage,'acquire');
+  assert.equal(motion.cycle.turnRecovery,true);
   assert.equal(motion.cycle.strikeReady,false);
   assert.equal(motion.cycle.witnessTick,7);
   for(const changed of [{previous:{...previous,witnessTick:null}},
