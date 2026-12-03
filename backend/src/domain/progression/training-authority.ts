@@ -4,7 +4,7 @@
  * must remain compatible before live activation. */
 import type {Database,Statement} from '../../database.ts';
 import {prepareClubCapabilityGuard,prepareActiveClubProof,type ClubSessionIdentity} from '../../club-role-authority.ts';
-import {CURRENT_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs';
+import {CURRENT_PLAYER_CONTRACTS_SQL,NEXT_MATCH_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs';
 import {abortUnless} from '../../atomic-guard.ts';
 import type {WorldV1} from '../../types.ts';
 import {readWorld} from '../../world-repository.ts';
@@ -14,8 +14,9 @@ import {isTrainingDay} from './training-daily.ts';
 import {progressionDigest} from './private-progression-context.ts';
 import type {TrainingRosterPlayer} from './training-configuration.ts';
 export type RosterFact={player_id:number;contract_id:number;episode_id:number;payload_json:string;entry_season:number};
-export const TRAINING_ROSTER_SQL=`WITH roster AS (
- SELECT a.player_id,a.contract_id,p.payload_json,p.entry_season FROM ${CURRENT_PLAYER_CONTRACTS_SQL} a
+import {nextDailyBoundary} from './daily-event-policy.ts';
+const trainingRosterSql=(relation:string)=>`WITH roster AS (
+ SELECT a.player_id,a.contract_id,p.payload_json,p.entry_season FROM ${relation} a
  JOIN generated_players p ON p.id=a.player_id JOIN world_state w ON w.id=1
  WHERE a.club_key=? AND p.entry_season<=w.season_number
  ), previous AS (
@@ -32,12 +33,15 @@ export const TRAINING_ROSTER_SQL=`WITH roster AS (
  FROM previous
  )
  SELECT a.*,e.episode_id FROM roster a JOIN episodes e ON e.id=a.contract_id AND e.player_id=a.player_id ORDER BY a.player_id`;
-async function rosterEvidence(db:Database,clubKey:string,world:WorldV1,proof:Statement[]){
- const results=await db.batch([...proof,db.prepare(TRAINING_ROSTER_SQL).bind(clubKey)]);
+export const TRAINING_ROSTER_SQL=trainingRosterSql(CURRENT_PLAYER_CONTRACTS_SQL);
+const NEXT_TRAINING_ROSTER_SQL=trainingRosterSql(NEXT_MATCH_PLAYER_CONTRACTS_SQL);
+async function rosterEvidence(db:Database,clubKey:string,world:WorldV1,proof:Statement[],destination=false){
+ const sql=destination?NEXT_TRAINING_ROSTER_SQL:TRAINING_ROSTER_SQL;
+ const results=await db.batch([...proof,db.prepare(sql).bind(clubKey)]);
  const rows=results.at(-1)!.results as unknown as RosterFact[];
  if(rows.some((row,i)=>![row.player_id,row.contract_id,row.episode_id].every(n=>Number.isSafeInteger(n)&&n>=1)||(i>0&&rows[i-1].player_id>=row.player_id)))throw Error('invalid effective training roster');
- const guards=[...proof,abortUnless(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM (${TRAINING_ROSTER_SQL}))=?
- AND NOT EXISTS(SELECT 1 FROM (${TRAINING_ROSTER_SQL}) actual
+ const guards=[...proof,abortUnless(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM (${sql}))=?
+ AND NOT EXISTS(SELECT 1 FROM (${sql}) actual
  LEFT JOIN json_each(?) j ON json_extract(j.value,'$.player_id')=actual.player_id
  WHERE j.value IS NULL OR actual.contract_id IS NOT json_extract(j.value,'$.contract_id')
  OR actual.episode_id IS NOT json_extract(j.value,'$.episode_id')
@@ -64,6 +68,14 @@ export async function prepareTrainingReadEvidence(db:Database,session:ClubSessio
  * No caller-supplied membership or role proof. */
 export async function prepareSystemTrainingEvidence(db:Database,clubKey:string,world:WorldV1){
  return rosterEvidence(db,clubKey,world,await prepareActiveClubProof(db,clubKey,world));
+}
+
+/** Prospective next-day evidence only. Keep the current roster/config view
+ * unchanged; no clock mutation and no persisted cutoff in this function. */
+export async function prepareDestinationTrainingEvidence(db:Database,clubKey:string,source:WorldV1){
+ const boundary=nextDailyBoundary(source);
+ if(!boundary.training)throw Error('not a destination training day');
+ return rosterEvidence(db,clubKey,boundary.source,await prepareActiveClubProof(db,clubKey,boundary.source),true);
 }
 
 /** Natural-only entry is valid on a training date only for players without an
