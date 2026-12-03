@@ -592,7 +592,18 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // against a live roll, keep facing the sphere through strike preparation
    // instead of switching back to lateral running orientation at handoff.
    // This is a geometric orientation intent, not a new turn state.
-   const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
+   // Keep the ordinary contact bearing and release/withdrawal cycle.
+   // In a witnessed crosswise approach, steer the running waypoint
+   // slightly toward the requested push through interception and strike.
+   // The existing .20m rear-alignment lane bounds the lateral lead;
+   // this changes neither strike readiness nor the physical impulse law.
+   const cross=-unit.y*requested.heading.x+unit.x*requested.heading.y;
+   const steering=(cycle.stage==='intercept'||cycle.stage==='strike')&&
+    !cycle.rearRecovery&&Number.isSafeInteger(cycle.witnessTick)&&cycle.witnessTick>0&&
+    Math.hypot(ball.x-player.x,ball.y-player.y)<=.85&&
+    velocity.x*requested.heading.x+velocity.y*requested.heading.y>=-.12? .20*cross:0;
+   const target=nativeCarryPursuitTarget({target:steering===0?cycle.target:
+    {x:cycle.target.x-unit.y*steering,y:cycle.target.y+unit.x*steering},player,ball,unit,team:player.team,polarity:attackPolarity});
    const facing=Number.isFinite(player.facingRad)?
     Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
    const faceBall=cycle.stage==='strike'&&velocity.x*requested.heading.x+velocity.y*requested.heading.y<-.12;
