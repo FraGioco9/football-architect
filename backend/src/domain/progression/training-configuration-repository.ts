@@ -39,10 +39,17 @@ function view(c:TrainingConfiguration,e:Evidence){
 }
 /** Read has no side effects; use committed read projection only when reconciled.
  * A missing/stale revision is reported pending system reconciliation. */
-export async function readClubTrainingConfiguration(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
+/** Internal prospective read evidence. The caller must execute all guards
+ * in the same batch as any additional read projections before publishing. */
+export async function prepareClubTrainingRead(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
  const e=await prepareTrainingReadEvidence(db,session,clubKey,now),row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
- await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row)]);
- return {...view(c,e),needsReconciliation:!row||row.revision!==c.revision};
+ return {e,c,committedRevision:row?.revision??null,needsReconciliation:!row||row.revision!==c.revision,
+  guards:[...e.guards,revisionGuard(db,e.world.generation,clubKey,row)]};
+}
+export async function readClubTrainingConfiguration(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
+ const p=await prepareClubTrainingRead(db,session,clubKey,now);
+ await db.batch(p.guards);
+ return {...view(p.c,p.e),needsReconciliation:p.needsReconciliation};
 }
 export async function reconcileClubTrainingConfiguration(db:Database,clubKey:string){
  const e=await prepareSystemTrainingEvidence(db,clubKey,await readWorld(db)),row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);

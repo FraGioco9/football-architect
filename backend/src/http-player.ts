@@ -10,6 +10,7 @@ import {authorizeUnifiedAdmin} from './unified-admin-authorization.ts';
 import {readWorld} from './world-repository.ts';
 import {sessionClubAuthority} from './club-role-authority.ts';
 import {readClubRoleAccount} from './club-role-account-read.ts';
+import {readPrivateTraining,trainingReadError} from './domain/progression/training-read-api.ts';
 import {digestOpaqueToken} from './session-tokens.ts';
 import {coachNonEconomicRoute,recordInteractiveCoachAccess,disableCoachRenewal} from './club-coach-non-economic-commands.ts';
 import {coachInvitationRoute,readCoachInvitation,sendCoachInvitation,resolveCoachInvitationWithoutPayment} from './club-coach-invitation-commands.ts';
@@ -24,11 +25,12 @@ const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
  const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/club-roles':'GET','/api/player/admin/world':'GET'};
+ const training=/^\/api\/player\/clubs\/([^/]+)\/training$/.exec(path);
  const inbox=inboxRoute(path);
  const coach=coachNonEconomicRoute(path);
  const invitation=coachInvitationRoute(path);
  const financialExit=/^\/api\/player\/club-roles\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/(resign|dismiss)$/.exec(path);
- const method=inbox?.method??coach?.method??invitation?.method??(financialExit?'POST':undefined)??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
+ const method=(training?'GET':undefined)??inbox?.method??coach?.method??invitation?.method??(financialExit?'POST':undefined)??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
@@ -67,6 +69,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
+  if(training)return json(200,await readPrivateTraining(db,session,training[1],now));
   if(path==='/api/player/club-roles')return json(200,await readClubRoleAccount(db,session,now));
   if(invitation){
    if(invitation.action==='detail')return json(200,await readCoachInvitation(db,session,invitation.id,now));
@@ -134,6 +137,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   if(path==='/api/player/permissions')return json(200,{permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
   return json(200,{actor:session.actor,profile:session.profile,authenticated:true,csrfToken:await playerCsrfFor(token),permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
  }catch(error){
+  if(training)return httpError('account',trainingReadError(error),'training_unavailable');
   if(inbox&&inboxSchemaMissing(error))return json(503,{error:{code:'inbox_schema_unavailable'}});
   return httpError('account',error,inbox?'inbox_unavailable':'player_unavailable');
  }

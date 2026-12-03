@@ -62,7 +62,7 @@ export async function prepareTrainingSaveEvidence(db:Database,session:ClubSessio
  * Agents and ordinary accounts have neither capability for this club. */
 export async function prepareTrainingReadEvidence(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
  const proof=await prepareClubCapabilityGuard(db,session,clubKey,'roster',now);
- return rosterEvidence(db,clubKey,proof.world,proof.guards);
+ return {...await rosterEvidence(db,clubKey,proof.world,proof.guards),canEdit:proof.capabilities.includes('training')};
 }
 /** Internal system only, for passive reconciliation and isolated cutoff.
  * No caller-supplied membership or role proof. */
