@@ -237,12 +237,16 @@ function attributePriority(role,attribute){
 // Suitability 2.0: current role-specific ability from actual football skills,
 // NOT an overall. Development aptitude, age and market value are never inputs.
 // The preselected target remains a trial-only generation input.
-export function calculatePositionSuitability(attributes,position){
+export function getPositionAttributeProfile(position){
  if(!POSITIONS.includes(position))throw Error('Invalid suitability position');
- const essential=position==='GK'?keeperAttributes:profiles[position][0].split(' ');
+ const essential=position==='GK'?[...keeperAttributes]:profiles[position][0].split(' ');
  const support=position==='GK'?
   ['agility','positioning','decisions','composure']:profiles[position][1].split(' ');
  const additional=roleAdditional[position].split(' ');
+ return {essential,support,additional};
+}
+export function calculatePositionSuitability(attributes,position){
+ const {essential,support,additional}=getPositionAttributeProfile(position);
  const average=keys=>keys.reduce((sum,key)=>sum+attributes[key],0)/keys.length;
  return .65*average(essential)+.25*average(support)+.10*average(additional);
 }
