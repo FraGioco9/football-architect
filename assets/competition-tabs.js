@@ -92,7 +92,7 @@
   const tablist=root.querySelector(".app-competition-tabs");
   if(mounted)return mounted.tablist===tablist?mounted.dispose:null;
   const byId=id=>root===document?document.getElementById(id):root.querySelector("#"+id);
-  const model=window.faCompetitionModel;
+  const model=window.fcCompetitionModel;
   if(!tablist||!model)return;
   const views=model.views.map(view=>view.id);
   const tabs=[...tablist.querySelectorAll('[role="tab"]')];

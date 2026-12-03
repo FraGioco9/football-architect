@@ -1,7 +1,7 @@
 /* Shared static/preview contract. This does not approve sports rules or allocations. */
 ((root,factory)=>{
   const model=factory(root,typeof module!=="undefined"&&module.exports?require("./competition-rules.js"):null);
-  root.faCompetitionModel=model;
+  root.fcCompetitionModel=model;
   if(typeof module!=="undefined"&&module.exports)module.exports=model;
 })(typeof window!=="undefined"?window:globalThis,(root,commonRules)=>{
   "use strict";

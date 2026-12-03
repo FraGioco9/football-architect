@@ -58,7 +58,7 @@
     } else mainContent.replaceChildren(message, back);
     if(typeof MutationObserver==="function")observe(MutationObserver,paint,document.documentElement,{attributes:true,attributeFilter:["lang"]});
   }
-  const model=window.faCompetitionModel;
+  const model=window.fcCompetitionModel;
   const formLabels = {
     W:["standingsDemoFormWin","Win","standingsDemoWinLetter"],
     D:["standingsDemoFormDraw","Draw","standingsDemoDrawLetter"],

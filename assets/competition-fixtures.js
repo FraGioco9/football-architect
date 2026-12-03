@@ -5,7 +5,7 @@
   let mounted=null;
   function mountCompetitionFixtures(pageRoot=document){
   const byId=id=>pageRoot===document?document.getElementById(id):pageRoot.querySelector("#"+id);
-  const model=window.faCompetitionModel;
+  const model=window.fcCompetitionModel;
   const rules=window.fcCompetitionRules;let definition=window.faCompetitionContext?.definition;
   if(!definition||!rules)return;
   let {capacity}=definition;

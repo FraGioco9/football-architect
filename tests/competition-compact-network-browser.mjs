@@ -156,7 +156,7 @@ export async function verifyCompetitionCompactNetwork(browser,{engine='chromium'
        'stable first paint while compact catalogue delayed '+mode+' '+spec.url);
       release();
       await page.waitForFunction(id=>window.faCompetitionContext?.definition?.id===id,spec.id);
-      assert.equal(await page.evaluate(async()=>window.faCompetitionModel.validManifest(
+      assert.equal(await page.evaluate(async()=>window.fcCompetitionModel.validManifest(
        await window.fcCompetitionManifestPromise)),true,'canonical validation after hydration');
       await auditRequests.settle(mode+' '+spec.url);
       const requests=summary(collected[mode]);

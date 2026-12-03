@@ -506,7 +506,7 @@ try {
     else await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.faCompetitionContext?.definition?.id==='IT-1'||
       window.faCompetitionContext?.definition?.id==='int-1');
-    const valid=await page.evaluate(async()=>window.faCompetitionModel.validManifest(
+    const valid=await page.evaluate(async()=>window.fcCompetitionModel.validManifest(
       await window.fcCompetitionManifestPromise));
     assert.equal(valid,true,'verified full rules after compact hydrate '+mode+' '+path);
     assert.equal(await page.locator('.app-competition-tabs [role=tab]').count(),8);

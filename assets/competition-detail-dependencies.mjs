@@ -6,7 +6,7 @@ const definitions={
  'world-calendar-model.js':{ready:w=>w.faWorldCalendarModel,load:()=>import('./world-calendar-model.js')},
  'competition-rules.js':{ready:w=>w.fcCompetitionRules,load:()=>import('./competition-rules.js')},
  'competition-rules-view.js':{ready:w=>w.fcCompetitionRulesView,load:()=>import('./competition-rules-view.js')},
- 'competition-model.js':{ready:w=>w.faCompetitionModel,load:()=>import('./competition-model.js')},
+ 'competition-model.js':{ready:w=>w.fcCompetitionModel,load:()=>import('./competition-model.js')},
  'standings-loading.js':{ready:w=>w.fcMountStandingsLoading,load:()=>import('./standings-loading.js')},
  'competition-page.js':{ready:w=>w.fcMountCompetitionPage,load:()=>import('./competition-page.js')},
  'club-crests.js':{ready:w=>w.fcClubCrestRendererReady,load:()=>import('./club-crests.js')},
@@ -35,7 +35,7 @@ export async function loadCompetitionDetailDependency(name,win=window){
 export async function prepareCompetitionDetail(competitionId,{win=window,fetchImpl=fetch}={}){
  if(!/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(competitionId))throw Error('Invalid competition identity');
  for(const name of ['competition-model.js','world-calendar-model.js','competition-rules.js','competition-rules-view.js'])await loadCompetitionDetailDependency(name,win);
- const model=win.faCompetitionModel;
+ const model=win.fcCompetitionModel;
  const promise=win.fcCompetitionManifestPromise||=(async()=>{
   const response=await fetchImpl('/competitions/_shared/compact.json',{credentials:'same-origin'});
   if(!response.ok)throw Error('Competition data unavailable');

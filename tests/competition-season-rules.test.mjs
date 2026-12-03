@@ -88,7 +88,7 @@ test('SEASON-HISTORY: the public canonical History consumer validates each seaso
  const source=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');
  const start=source.indexOf('  const competitionId='),end=source.indexOf('  function element(',start);
  for(const id of ['IT-1','int-1','int-2']){
-  const d=definition(id),window={faCompetitionContext:{definition:d},faCompetitionModel:model};
+  const d=definition(id),window={faCompetitionContext:{definition:d},fcCompetitionModel:model};
   const compute=runInNewContext(source.slice(start,end)+';compute',{window,document:{querySelector:()=>null,documentElement:{lang:'en'}}});
   const payload={source:'canonical',competitionId:id,coverage:'complete',provenance:{approved:true},seasons:[{seasonId:1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:d.rules.version,rulesSnapshot:copy(d.rules),playerStats:[{playerId:'p1',playerName:'Player',countryId:'IT',clubId:1,goals:3,assists:1,appearances:2,cleanSheets:0}]}]};
   const before=JSON.stringify(payload);
@@ -126,7 +126,7 @@ test('SEASON-HISTORY-VERSIONS: mixed archives use the stable catalogue while any
  const records=[definition('IT-1').rules,current.rules].map((snapshot,i)=>({seasonId:i+1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:snapshot.version,rulesSnapshot:snapshot,playerStats:[{playerId:'p1',playerName:'Player',clubId:1,goals:3,assists:0,appearances:1,cleanSheets:0}]}));
  const payload={source:'canonical',competitionId:'IT-1',coverage:'complete',provenance:{approved:true},seasons:records};
  for(const selected of [definition('IT-1'),current]){
-  const window={faCompetitionContext:{definition:selected,currentDefinition:current},faCompetitionModel:model};
+  const window={faCompetitionContext:{definition:selected,currentDefinition:current},fcCompetitionModel:model};
   const compute=runInNewContext(source.slice(start,end)+';compute',{window,document:{querySelector:()=>null,documentElement:{lang:'en'}}});
   assert.equal(compute(payload).totalGoals.value,6);
  }

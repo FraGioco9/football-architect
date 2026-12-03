@@ -95,7 +95,7 @@
   function clubKey(row,definition){
     if(typeof row.clubId==='string'&&/^(IT|ENG|ES|DE|FR|PT|NL|BR)-([1-9]|[1-3][0-9]|40)$/.test(row.clubId))return row.clubId;
     const country=row.countryId||(definition?.category==='domestic'?definition.countryId:null);
-    return window.faCompetitionModel.countries.includes(country)&&Number.isSafeInteger(row.clubId)&&row.clubId>=1&&row.clubId<=40?country+'-'+row.clubId:null;
+    return window.fcCompetitionModel.countries.includes(country)&&Number.isSafeInteger(row.clubId)&&row.clubId>=1&&row.clubId<=40?country+'-'+row.clubId:null;
   }
   const compare=(a,b)=>a.name.localeCompare(b.name,"en",{sensitivity:"base"})||
     key(a.id).localeCompare(key(b.id),"en");
@@ -117,7 +117,7 @@
       // legacy format only after the provenance/completeness checks above.
       const record=definition?.category==='domestic'&&!Object.hasOwn(season,'rulesSnapshot')&&season.rulesVersion===undefined
         ?{...season,formatId:'domestic-league-v1'}:season;
-      if(!window.faCompetitionModel?.resolveSeasonRules(definition,record))throw Error('Unavailable historical rules');
+      if(!window.fcCompetitionModel?.resolveSeasonRules(definition,record))throw Error('Unavailable historical rules');
       const seenRows=new Set();
       for(const row of season.playerStats){
         const identity=clubKey(row,definition);
