@@ -157,7 +157,36 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
     const rx=receiveCenter.x-player.x,ry=receiveCenter.y-player.y;
     return at(f,clamp(rx*c+ry*s-forwardOffsetM,-.09,.16),clamp(-rx*s+ry*c,-.16,.16));
    }
-   return at(f,clamp(ahead-reach+.015,-.09,.16),clamp(lateral,-.16,.16));
+   const forward=clamp(ahead-reach+.015,-.09,.16);
+   let side=clamp(lateral,-.16,.16);
+   // A purely rear-centred strike can aim through its own shoe when
+   // the requested push is crosswise. Use the existing lateral reach
+   // for the smallest separating-side adjustment of the selected boot.
+   // Preserve the ordinary forward target and all physical START gates.
+   if(pushHeading&&!cycle.brakeRequested){
+    const along=c*pushHeading.x+s*pushHeading.y;
+    const cross=-s*pushHeading.x+c*pushHeading.y;
+    if(Math.abs(along)<Math.SQRT1_2){
+     const pc=Math.cos(f.facingRad),ps=Math.sin(f.facingRad);
+     const x=ahead-forward-forwardOffsetM*(pc*c+ps*s);
+     const y=lateral-side-forwardOffsetM*(-pc*s+ps*c);
+     const projection=x*along+y*cross;
+     // Same separating cone (.1) as the executor, with the existing
+     // .035m shoe clearance as a geometric approach margin. Limit
+     // lateral adjustment to that clearance, never expand reach.
+     if(projection<=.1*Math.hypot(x,y)){
+      const correction=Math.min(.035,Math.max(0,(.1*Math.hypot(x,y)-projection+.005)/Math.abs(cross)));
+      const candidate=clamp(side-Math.sign(cross)*correction,-.16,.16);
+      const nextY=y+side-candidate;
+      const length=Math.hypot(x,y),nextLength=Math.hypot(x,nextY);
+      // A greater raw projection can still worsen the normalized cone.
+      // Keep the ordinary target unless the bounded adjustment improves it.
+      if(length>1e-9&&nextLength>1e-9&&
+         (x*along+nextY*cross)*length>projection*nextLength)side=candidate;
+     }
+    }
+   }
+   return at(f,forward,side);
   }
   if(!near&&!withdrawing)return f;
   const lane=(withdrawing?lateral:clamp(lateral,-.10,.10))+sign*clearance;

@@ -78,16 +78,62 @@ test('#893 a crosswise push selects an existing separating boot before locking t
   const normal=planOpenCarryShoeTargets(args);
   assert.equal(normal.selectedFoot,'right');
   const positive={x:-s,y:c},negative={x:s,y:-c};
-  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:positive}),normal);
+  assert.equal(planOpenCarryShoeTargets({...args,pushHeading:positive}).selectedFoot,normal.selectedFoot);
   const alternate=planOpenCarryShoeTargets({...args,pushHeading:negative});
   assert.equal(alternate.selectedFoot,'left');
-  assert.deepEqual(alternate,planOpenCarryShoeTargets({...args,foot:'left'}));
+  assert.deepEqual(alternate,planOpenCarryShoeTargets({...args,foot:'left',pushHeading:negative}));
   assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:{x:c,y:s}}),normal);
-  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:negative,foot:'right'}),normal);
+  assert.equal(planOpenCarryShoeTargets({...args,pushHeading:negative,foot:'right'}).selectedFoot,normal.selectedFoot);
   assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:negative,withdrawing:true}),
    planOpenCarryShoeTargets({...args,withdrawing:true}));
   assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:negative,cycle:{stage:'strike',strikeReady:true,brakeRequested:true}}),
    planOpenCarryShoeTargets({...args,cycle:{stage:'strike',strikeReady:true,brakeRequested:true}}));
+ }
+});
+
+test('#893 a crosswise selected boot targets a separating quarter within ordinary reach',()=>{
+ for(const facingRad of [.09,.09+Math.PI,.09+Math.PI/2,.09-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad);
+  const player={x:3,y:2,facingRad};
+  const at=(f,l)=>({x:player.x+f*c-l*s,y:player.y+f*s+l*c,facingRad});
+  const ball=at(.49,.04),stance={left:at(-.04,.10),right:at(.04,-.10)};
+  const args={player,ball,stance,profile:{halfLengthM:.105,halfWidthM:.052,roundingM:.02},
+   radiusM:.11,forwardOffsetM:.22,cycle:{stage:'strike',strikeReady:true},foot:'left'};
+  const normal=planOpenCarryShoeTargets(args);
+  const heading={x:-.09*c+s*Math.sqrt(1-.09**2),y:-.09*s-c*Math.sqrt(1-.09**2)};
+  const adjusted=planOpenCarryShoeTargets({...args,pushHeading:heading});
+  const local=f=>({forward:(f.x-player.x)*c+(f.y-player.y)*s,side:-(f.x-player.x)*s+(f.y-player.y)*c});
+  const sep=f=>{const x=ball.x-f.x-.22*Math.cos(f.facingRad),y=ball.y-f.y-.22*Math.sin(f.facingRad);
+   return (x*heading.x+y*heading.y)/Math.hypot(x,y);};
+  assert.equal(adjusted.selectedFoot,'left');
+  assert.deepEqual(adjusted.right,normal.right);
+  assert.ok(Math.abs(local(adjusted.left).forward-local(normal.left).forward)<1e-9);
+  assert.ok(local(adjusted.left).side>local(normal.left).side);
+  assert.ok(local(adjusted.left).side-local(normal.left).side<=.035+1e-9);
+  assert.ok(sep(normal.left)<.1);
+  assert.ok(sep(adjusted.left)>sep(normal.left));
+  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:{x:c,y:s}}),normal);
+  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:heading,withdrawing:true}),planOpenCarryShoeTargets({...args,withdrawing:true}));
+  assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading:heading,cycle:{stage:'strike',strikeReady:true,brakeRequested:true}}),
+   planOpenCarryShoeTargets({...args,cycle:{stage:'strike',strikeReady:true,brakeRequested:true}}));
+ }
+});
+
+test('#893 a bounded lateral correction never worsens the separating cone',()=>{
+ for(const facingRad of [0,.09,Math.PI/2,Math.PI,-Math.PI/2]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad);
+  const player={x:3,y:2,facingRad};
+  const at=(f,l,theta=0)=>({x:player.x+f*c-l*s,y:player.y+f*s+l*c,facingRad:facingRad+theta});
+  for(const foot of ['left','right']){
+   const ball=at(.121,-.04),stance={left:at(-.04,.10,-.25),right:at(.04,-.10,.25)};
+   const args={player,ball,stance,profile:{halfLengthM:.105,halfWidthM:.052,roundingM:.02},
+    radiusM:.11,forwardOffsetM:.22,cycle:{stage:'strike',strikeReady:true},foot};
+   const angle=facingRad+(foot==='left'?-70:70)*Math.PI/180;
+   const pushHeading={x:Math.cos(angle),y:Math.sin(angle)};
+   const normal=planOpenCarryShoeTargets(args);
+   assert.equal(normal.selectedFoot,foot);
+   assert.deepEqual(planOpenCarryShoeTargets({...args,pushHeading}),normal);
+  }
  }
 });
 
