@@ -37,7 +37,10 @@ function ccEconomyRow(row,pairs){
 }
 const ccBalance=row=>ccEconomyRow(row,[['balanceBaseCc','balanceCc'],['heldBaseCc','heldCc'],['availableBaseCc','availableCc']]);
 /** Canonical base reads only. All monetary values scale exactly once. */
-export function projectCcPlayers(data){return {...baseMarker(data),players:data.players.map(ccPlayer)};}
+export function projectCcPlayers(data){return {...baseMarker(data),players:data.players.map(row=>{
+ const player=ccPlayer(row);
+ return Object.hasOwn(row,'contract')?{...player,contract:ccContract(row.contract,[['currentSeasonalSalaryBaseCc','currentSeasonalSalaryCc']])}:player;
+})};}
 export function projectCcDetail(data){
  if(Object.hasOwn(data,'arcDenomination')||Object.hasOwn(data,'ccDenomination'))throw new TypeError('invalid_cc_projection');
  return {...data,player:ccPlayer(data.player),contract:ccContract(data.contract,[['salaryPerSeasonBaseCc','salaryPerSeasonCc'],['paidThisSeasonBaseCc','paidThisSeasonCc']])};

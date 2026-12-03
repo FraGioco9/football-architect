@@ -10,7 +10,7 @@ import {projectPublicFootballerDirectoryRecord,type InternalFootballer} from './
 
 const clubKeys=new Set(clubs.map(club=>club.countryId+'-'+club.clubId));
 if(clubKeys.size!==320)throw Error('Invalid canonical club catalogue');
-interface RosterRow {id:number;payload_json:string}
+interface RosterRow {id:number;payload_json:string;mandate_id:number|null;agent_username:string|null}
 interface ContractRosterRow extends RosterRow {start_tick:number;end_tick:number;effective_salary_cc:number;mandate_id:number|null;agent_username:string|null}
 interface StoredPlayer extends InternalFootballer {age?:number}
 
@@ -18,15 +18,22 @@ interface StoredPlayer extends InternalFootballer {age?:number}
 export async function readPublicClubRoster(db:Database,clubKey:string){
  if(!clubKeys.has(clubKey))throw new ApiError(404,'club_not_found');
  const before=await readWorld(db);await assertOpeningPublished(db);
- const rows=(await db.prepare(`SELECT p.id,p.payload_json FROM ${CURRENT_PLAYER_CONTRACTS_SQL} a
+ const tick='CASE WHEN w.season_number=0 THEN 0 ELSE (w.season_number-1)*56+MAX(w.day,1)-1 END';
+ const rows=(await db.prepare(`SELECT p.id,p.payload_json,m.id AS mandate_id,a2.username AS agent_username FROM ${CURRENT_PLAYER_CONTRACTS_SQL} a
   INNER JOIN generated_players p ON p.id=a.player_id
+  INNER JOIN world_state w ON w.id=1
+  LEFT JOIN player_agent_mandates m ON m.player_id=p.id AND m.world_generation=w.generation
+   AND m.start_tick<=(${tick}) AND (m.end_tick IS NULL OR m.end_tick>(${tick}))
+  LEFT JOIN player_accounts a2 ON a2.id=m.account_id AND a2.status='active' AND a2.email_verified_at IS NOT NULL
   WHERE a.club_key=? ORDER BY p.id ASC`).bind(clubKey).all<RosterRow>()).results;
  await assertOpeningPublished(db);const after=await readWorld(db);
  if(before.generation!==after.generation||before.revision!==after.revision)
   throw new ApiError(409,'stale_world');
- const players=rows.map(row=>{
+ const players=rows.map((row,index)=>{
+  if(index>0&&row.id<=rows[index-1].id)throw new ApiError(503,'roster_unavailable');
   const stored=JSON.parse(row.payload_json) as StoredPlayer;
-  return projectPublicFootballerDirectoryRecord(stored,{publicId:row.id,currentAge:stored.age});
+  return {...projectPublicFootballerDirectoryRecord(stored,{publicId:row.id,currentAge:stored.age}),
+   representation:publicContractRepresentation(row.mandate_id,row.agent_username)};
  });
  return {clubKey,count:players.length,players};
 }

@@ -18,7 +18,7 @@ const attrs=Object.fromEntries(PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS.map((key,i)=>[ke
 const stored={first_name:'Andrea',last_name:'Rossi',nationality:'ITA',secondary_nationality:'FRA',
  age:18,initial_age:16,career_status:'active',height_cm:180,preferred_foot:'right',primary_position:'CM',
  secondary_positions:['DM'],attributes:attrs,development_aptitude:99,seed:'never-expose'};
-function mockDb(clubKey:string|null=null){
+function mockDb(clubKey:string|null=null,summary:Record<string,unknown>={}){
  const calls:{sql:string;params:unknown[]}[]=[];
  let batches=0;
  const db={prepare(sql:string){
@@ -33,7 +33,7 @@ function mockDb(clubKey:string|null=null){
    async all(){
     calls.push({sql,params});
     if(sql.includes('COUNT(*)'))return {results:[{n:1}],meta:{changes:0}};
-    return {results:[{id:42,payload_json:JSON.stringify(stored),club_key:clubKey}],meta:{changes:0}};
+    return {results:[{id:42,payload_json:JSON.stringify(stored),club_key:clubKey,...summary}],meta:{changes:0}};
    },
    async run(){return {results:[],meta:{changes:0}}}
   });
@@ -454,3 +454,27 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
   await db.prepare('DELETE FROM player_generation_drafts WHERE id=?').bind(batch).run();
  }
 },120000);
+
+test('#931 contract summary is explicit, globally sortable and does not change legacy query behavior',async()=>{
+ const query=parsePublicPlayerQuery('?contractSummary=1&sort=currentSeasonalSalaryCc&order=desc');
+ assert.deepEqual(query.filters,{contractSummary:true,sort:'currentSeasonalSalaryCc',order:'desc'});
+ for(const raw of ['?contractSummary=0','?contractSummary=1&contractSummary=1','?sort=agent','?sort=expiresSeason','?sort=currentSeasonalSalaryCc']){
+  assert.throws(()=>parsePublicPlayerQuery(raw),/invalid_public_request/,raw);
+  assert.equal(isAllowedPublicPlayersPath('/api/players'+raw),false);
+ }
+ const row={summary_player_id:42,summary_term_id:9,summary_start_tick:0,summary_end_tick:112,summary_salary_base_cc:85,summary_pending:1,summary_mandate_id:3,summary_agent_username:'Agent01'};
+ const {db,calls}=mockDb('IT-1',row);
+ const data=await readPublicPlayers(db,1,query.filters);
+ assert.deepEqual(data.players[0].contract,{status:'signed_pending',expiresSeason:2,currentSeasonalSalaryBaseCc:85,representation:{kind:'human',username:'Agent01'}});
+ const page=calls.find(c=>c.sql.includes('LIMIT ? OFFSET ?'))!;
+ assert.match(page.sql,/summary\.salary_base_cc IS NULL ASC,summary\.salary_base_cc COLLATE NOCASE DESC, id ASC LIMIT/);
+ assert.deepEqual(page.params,[50,0]);
+ assert.doesNotMatch(JSON.stringify(data.players[0]),/summary_term_id|summary_mandate_id|paid_cc|account_id/);
+ const legacy=await readPublicPlayers(mockDb('IT-1',row).db,1);
+ assert.equal(Object.hasOwn(legacy.players[0],'contract'),false);
+ const free={...row,summary_term_id:null,summary_start_tick:null,summary_end_tick:null,summary_salary_base_cc:null,summary_pending:null};
+ const unassigned=await readPublicPlayers(mockDb(null,free).db,1,{contractSummary:true});
+ assert.deepEqual(unassigned.players[0].contract,{status:'free_agent',expiresSeason:null,currentSeasonalSalaryBaseCc:null,representation:{kind:'human',username:'Agent01'}});
+ assert.equal(unassigned.players[0].clubKey,null);
+ await assert.rejects(readPublicPlayers(mockDb(null).db,1,{contractSummary:true}),/players_unavailable/);
+});
