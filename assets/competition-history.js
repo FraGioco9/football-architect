@@ -224,7 +224,7 @@
     if(!parts||/^\p{L}\.$/u.test(parts[1]))return node;
     const short=Array.from(parts[1])[0]+". "+parts[2];
     node.setAttribute("aria-label",full);
-    node.replaceChildren(element("span","fa-player-full-name",full),element("span","fa-player-short-name",short));
+    node.replaceChildren(element("span","fc-player-full-name",full),element("span","fc-player-short-name",short));
     return node;
   }
   function playerLabel(holder,tag,cls){

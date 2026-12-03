@@ -2062,12 +2062,12 @@ body.app-body .app-players-tabs:not(.club-roster-tabs) .app-competition-tab{
 
 /* #574: retain full names on desktop and for assistive technology. Table
  * edges fade only where scrolling in that direction is possible. */
-.fa-player-short-name{display:none}
+.fc-player-short-name{display:none}
 @media(max-width:720px){
- .app-players-table .fa-player-full-name,
- .app-admin-view .admin-contracts-table .fa-player-full-name{display:none}
- .app-players-table .fa-player-short-name,
- .app-admin-view .admin-contracts-table .fa-player-short-name{display:inline}
+ .app-players-table .fc-player-full-name,
+ .app-admin-view .admin-contracts-table .fc-player-full-name{display:none}
+ .app-players-table .fc-player-short-name,
+ .app-admin-view .admin-contracts-table .fc-player-short-name{display:inline}
  .app-players-table :is(th,td){padding-inline:7px}
  .app-players-table :is(th,td):first-child{padding-inline:4px}
  .app-players-table-scroll{
@@ -2090,7 +2090,7 @@ body.app-body .app-players-tabs:not(.club-roster-tabs) .app-competition-tab{
   * Only linked names get a zero-sized cell strut, preserving unlinked names. */
  .app-players-table tbody td:nth-child(2):has(> :is(.app-player-name-link,.club-roster-player-link)[data-mobile-name]){font-size:0}
  .app-players-table tbody td:nth-child(2) > :is(.app-player-name-link,.club-roster-player-link)[data-mobile-name]{display:inline;box-sizing:content-box;width:auto;max-width:none;min-height:0;height:auto;margin:0;padding:0;font-size:14px;line-height:18px;text-align:left;white-space:nowrap;overflow:visible;text-overflow:clip}
- .app-players-table tbody td:nth-child(2) > :is(.app-player-name-link,.club-roster-player-link)[data-mobile-name] > :is(.fa-player-full-name,.fa-player-short-name){display:none}
+ .app-players-table tbody td:nth-child(2) > :is(.app-player-name-link,.club-roster-player-link)[data-mobile-name] > :is(.fc-player-full-name,.fc-player-short-name){display:none}
  .app-players-table tbody td:nth-child(2) > :is(.app-player-name-link,.club-roster-player-link)[data-mobile-name]::before{content:attr(data-mobile-name);font-size:14px;line-height:18px;white-space:nowrap}
  /* iOS/mobile visual adjustment: lower the inline name glyph/link together.
   * Relative positioning preserves row geometry, underline, and keyboard focus;
@@ -2298,8 +2298,8 @@ html:not([data-fc-fixture-hover-suspended]) .fa-bracket-card[data-fc-match-legs=
  :is(#competition-panel-history,.app-history-player-dialog){--history-name-size:1rem;--history-meta-size:.875rem}
 }
 @media(max-width:620px){
- :is(.app-history-player-name,.app-history-dialog-player-info) .fa-player-full-name{display:none}
- :is(.app-history-player-name,.app-history-dialog-player-info) .fa-player-short-name{display:inline}
+ :is(.app-history-player-name,.app-history-dialog-player-info) .fc-player-full-name{display:none}
+ :is(.app-history-player-name,.app-history-dialog-player-info) .fc-player-short-name{display:inline}
 }
 
 /* #763: Public Overview — Flag | Player | Positions | Age | Height | Foot |

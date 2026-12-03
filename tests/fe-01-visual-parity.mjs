@@ -76,6 +76,8 @@ const retiredCssNames=new Set([
  "fa-dev-stats-team-name",
  "fa-dev-stats-top",
  "fa-icon",
+ "fa-player-full-name",
+ "fa-player-short-name",
  "fa-shell-club",
  "fa-shell-content-scroll",
  "fa-shell-date-full",

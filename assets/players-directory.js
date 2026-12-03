@@ -533,8 +533,8 @@
     if(Number.isSafeInteger(player.id)&&player.id>0){
      const link=document.createElement('a');link.className='app-player-name-link';link.href='/players/'+player.id;
      const fullName=player.display_name||'—',shortName=compactPlayerName(player.display_name);
-     const full=document.createElement('span');full.className='fa-player-full-name';full.textContent=fullName;
-     const short=document.createElement('span');short.className='fa-player-short-name';short.textContent=shortName;
+     const full=document.createElement('span');full.className='fc-player-full-name';full.textContent=fullName;
+     const short=document.createElement('span');short.className='fc-player-short-name';short.textContent=shortName;
      link.dataset.mobileName=shortName;link.setAttribute('aria-label',fullName);link.append(full,short);nameCell.append(link);
     }else nameCell.textContent=player.display_name||'—';
     const positionsShown=[player.primary_position,...(Array.isArray(player.secondary_positions)?player.secondary_positions:[])].filter(Boolean);

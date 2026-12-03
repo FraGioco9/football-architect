@@ -127,6 +127,16 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.deepEqual(item?.matches??[],[{path:'tests/fe-01-visual-parity.mjs',area:'test-review',occurrences:1}],identifier+' must only occur in the historical CSS parity allowlist');
  }
 
+ // Player-name spans are transient DOM classes shared by mobile table renderers.
+ for(const suffix of ['player-full-name','player-short-name']){
+  const identifier='fa-'+suffix;
+  const item=symbols.identifiers.find(value=>value.identifier===identifier);
+  assert.deepEqual(item?.matches??[],[
+   {path:'tests/clean-ui-03-css-parity.mjs',area:'test-review',occurrences:1},
+   {path:'tests/fe-01-visual-parity.mjs',area:'test-review',occurrences:1}
+  ],identifier+' must only occur in historical CSS parity allowlists');
+ }
+
  // All three shared World globals are fully retired, with no compatibility aliases.
  for(const suffix of ['CalendarModel','ClockAdapter','State']){
   const identifier='fa'+'World'+suffix;
