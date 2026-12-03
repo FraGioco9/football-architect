@@ -135,7 +135,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   });
   return link;
  };
- const loading=window.faStandingsLoading,setReady=window.faHistorySetReady;
+ const loading=window.faStandingsLoading,setReady=window.fcHistorySetReady;
  let disposed=false,collection=new Map(),generation='',running='',ready='',abort=null,finish=()=>{},counter=0;
  function reset(){
   window.faHistoryPlayerRecords?.clear();
@@ -177,7 +177,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
     trigger.type='button';
     trigger.setAttribute('aria-label',heading.textContent+' (+'+(record.entries.length-1)+')');
     trigger.setAttribute('aria-haspopup','dialog');
-    trigger.addEventListener('click',()=>{if(disposed)return;window.faHistoryDialog.openClubs({
+    trigger.addEventListener('click',()=>{if(disposed)return;window.fcHistoryDialog.openClubs({
      title:heading.textContent,
      value:positive(record.value,key),
      entries:record.entries,
