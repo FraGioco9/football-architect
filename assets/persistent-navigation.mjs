@@ -338,7 +338,7 @@ function readPage(doc, html, url) {
     if(spec.competitionDetail&&node.id===spec.id)stripCompetitionBootstrap(node,competitionId,url.origin);
     if(spec.clubDetail&&node.id===spec.id){
       const scripts=[...node.querySelectorAll('script')];
-      if(scripts.length!==1||scripts[0].attributes.length!==1||!scripts[0].hasAttribute('data-fa-club-first-paint')||
+      if(scripts.length!==1||scripts[0].attributes.length!==1||!scripts[0].hasAttribute('data-fc-club-first-paint')||
          !scripts[0].closest('#club-page'))throw Error('Unexpected Club first-paint bootstrap');
       scripts[0].remove();
     }

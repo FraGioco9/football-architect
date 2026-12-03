@@ -55,7 +55,7 @@ test("SAF-02/04 both competition and club fades initialize during parsing",()=>{
   assert.match(html,/tabs\.dataset\.canScrollRight=String/);
  }
  const club=read("clubs/_shared/index.html");
- assert.match(club,/data-fa-club-first-paint/);
+ assert.match(club,/data-fc-club-first-paint/);
  assert.match(club,/class="app-competition-tabs club-tabs"/);
  assert.match(club,/club-first-paint-header/);
  assert.match(club,/tabs\.dataset\.canScrollRight=String/);

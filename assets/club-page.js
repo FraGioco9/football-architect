@@ -23,8 +23,8 @@
  mounted.set(host,dispose);
  try{
   try{
-   if(!host.faDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
-  }finally{own(host.faDisposeClubFirstPaint);}
+   if(!host.fcDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
+  }finally{own(host.fcDisposeClubFirstPaint);}
  }catch(error){dispose();throw error;}
  if(window.fcMountClubHistoryUi)own(window.fcMountClubHistoryUi(host));
  let skipLink=document.querySelector?.('.skip-link');
@@ -568,7 +568,7 @@
   },{signal:lifetimeSignal});
   await import('/assets/competition-tabs.js');
   if(!isActive())return;
-  host.faClubRosterPreboot?.dispose();
+  host.fcClubRosterPreboot?.dispose();
   paint(false,true);
   host.addEventListener('click',event=>{
    if(selected.view!=='records')return;
