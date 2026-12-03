@@ -96,20 +96,20 @@ it('stale XP-only concurrent mutation rejects entire event',async()=>{
   return db.batch(statements);
  }};
  await expect(commitIsolatedNaturalEvent(racing,f.id,f.boundary,f.ctx,rules)).rejects.toThrow();
- expect(await counts(f.id)).toEqual([0,0,0]);expect(await raw(f.id)).toBe(payload);expect(await index(f.id)).toEqual(idx);
+ expect(await counts(f.id)).toEqual([1,0,0]);expect(await raw(f.id)).toBe(payload);expect(await index(f.id)).toEqual(idx);
 });
-it('late batch failure rolls back baseline, receipt, XP, attributes, index and history',async()=>{
+it('late batch failure preserves introduction baseline and rolls back receipt, XP, attributes, index and history',async()=>{
  const f=await fixture(),payload=await raw(f.id),idx=await index(f.id),xp=await readPrivateProgression(db,f.id,f.boundary,f.ctx);
  const failing:Database={prepare:s=>db.prepare(s),batch:statements=>db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(f.boundary.generation)])};
  await expect(commitIsolatedNaturalEvent(failing,f.id,f.boundary,f.ctx,rules)).rejects.toThrow();
- expect(await counts(f.id)).toEqual([0,0,0]);expect(await raw(f.id)).toBe(payload);expect(await index(f.id)).toEqual(idx);
+ expect(await counts(f.id)).toEqual([1,0,0]);expect(await raw(f.id)).toBe(payload);expect(await index(f.id)).toEqual(idx);
  expect(await readPrivateProgression(db,f.id,f.boundary,f.ctx)).toEqual(xp);
 });
 it('rejects unverified introduction, missing initialization and stale sporting boundary',async()=>{
  const f=await fixture();
  await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.attributes.shooting',61) WHERE id=?").bind(f.id).run();
  await expect(commitIsolatedNaturalEvent(db,f.id,f.boundary,f.ctx,rules)).rejects.toThrow(/unverified/);
- expect(await counts(f.id)).toEqual([0,0,0]);
+ expect(await counts(f.id)).toEqual([1,0,0]);
  await expect(commitIsolatedNaturalEvent(db,f.id,{...f.boundary,revision:f.boundary.revision+1},f.ctx,rules)).rejects.toThrow();
  const missing=await fixture(60,{init:false});
  await expect(commitIsolatedNaturalEvent(db,missing.id,missing.boundary,missing.ctx,rules)).rejects.toThrow(/not initialized/);

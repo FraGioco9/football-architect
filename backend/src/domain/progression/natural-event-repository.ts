@@ -79,6 +79,7 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
  const baseline=await db.prepare('SELECT attributes_json FROM player_progression_baselines WHERE player_id=?').bind(playerId).first<BaselineRow>();
  const baselineVector=baseline?JSON.parse(baseline.attributes_json) as Attributes:player.attributes;
  await verifiedIntroductionBaseline(stored,baselineVector);
+ if(!last)await verifiedIntroductionBaseline(stored,player.attributes);
  check(!last||baseline,'missing progression baseline');
  if(joint)check(joint.freeze.member.payloadHash===await progressionDigest(['fa-training-player-v1',snapshot.first.payload_json]),'frozen training player changed');
  const eligibilityGuards=joint?joint.freeze.guards:await prepareNaturalOnlyEligibilityGuards(db,playerId,boundary);

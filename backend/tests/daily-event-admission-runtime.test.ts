@@ -40,6 +40,16 @@ test('native destination-day admission is bounded, canonical, private and read-o
  expect(b.scopeHash).toBe(a.scopeHash);expect(b.hasMore).toBe(false);expect(b.members.map(m=>[m.playerId,m.clubKey,m.trainingClub])).toEqual([[3,inactive,null],[6,null,null]]);
  expect(JSON.stringify([a,b])).not.toMatch(/development_aptitude|key_check|threshold|retirement_age|payload_json/);
  expect(await readWorld(db)).toEqual(world);
+ expect(await db.prepare('SELECT attributes_json FROM player_progression_baselines WHERE player_id=1').first<{attributes_json:string}>()).toEqual({attributes_json:JSON.stringify(payload.attributes)});
+ const pin=await db.prepare('SELECT ruleset_version,draw_key_version,key_check,ruleset_hash FROM player_progression_state WHERE player_id=1').first<{ruleset_version:string;draw_key_version:string;key_check:string;ruleset_hash:string}>();
+ await db.prepare('INSERT INTO progression_generation_pins VALUES(?,?,?,?,?)').bind(world.generation,pin!.ruleset_version,pin!.draw_key_version,pin!.key_check,pin!.ruleset_hash).run();
+ await expect(db.prepare('UPDATE progression_generation_pins SET key_check=?').bind('a'.repeat(64)).run()).rejects.toThrow();
+ const id=a.boundary.eventId;
+ await db.prepare('INSERT INTO progression_daily_events(event_id,generation,season,day,source_revision,scope_hash,expected_count) VALUES(?,?,?,?,?,?,?)').bind(id,world.generation,world.seasonNumber,8,world.revision,a.scopeHash,4).run();
+ await expect(db.prepare("UPDATE progression_daily_events SET phase='Frozen',manifest_root=? WHERE event_id=?").bind('a'.repeat(64),id).run()).rejects.toThrow();
+ await expect(db.prepare("UPDATE progression_daily_events SET phase='Completed',manifest_root=? WHERE event_id=?").bind('a'.repeat(64),id).run()).rejects.toThrow();
+ await expect(db.prepare('UPDATE world_state SET generation=? WHERE id=1').bind(crypto.randomUUID()).run()).rejects.toThrow();
+ expect(await readWorld(db)).toEqual(world);
  expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first()).toEqual({n:0});
  await expect(readDailyAdmissionPage(db,{...world,revision:world.revision+1},context)).rejects.toThrow();
  const differentKey=await crypto.subtle.importKey('raw',new Uint8Array(32).fill(20),{name:'HMAC',hash:'SHA-256'},false,['sign']);
