@@ -8,7 +8,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 // already carried by the player's canonical kinematic configuration.
 const CARRY_STYLES=new Set(['control','moderate','sprint']);
 const SHARED_CARRY_GEOMETRY=Object.freeze({releaseGap:.72,strikeGap:.59,separationSpeed:.55,catchup:.65,cruiseFraction:.88});
-export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null}={}){
+export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null,opposedRecovery=false}={}){
  const profile=SHARED_CARRY_GEOMETRY;
  if(!CARRY_STYLES.has(phase)||![configuration?.maxSpeedMps,configuration?.brakingMps2,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y,velocity?.x,velocity?.y,unit?.x,unit?.y].every(Number.isFinite)||configuration.brakingMps2<=0||
   Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)throw new TypeError('Real carry geometry required');
@@ -87,7 +87,15 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
  // Preserve a geometric recovery intent until the runner is back
  // behind the ball; changing pace or crossing the .12m trigger must
  // not alternate rear recovery with an immediate new strike.
- const reorient=slowBall&&gap<=.85&&
+ // Extend movement-only continuity of an already witnessed opposed
+ // rear-quarter approach through the existing loose-ball pursuit envelope.
+ // Do not start a new outer recovery, carry a side across a changed
+ // bearing, or treat a fresh touch as continuation.
+ const sameRecoveryBearing=prior?.opposedRecoveryBearing&&
+  prior.opposedRecoveryBearing.x*unit.x+prior.opposedRecoveryBearing.y*unit.y>=1-1e-6;
+ const continueOpposed=opposedRecovery&&sameRecoveryBearing&&prior?.rearRecovery===true&&
+  Number.isSafeInteger(prior.witnessTick)&&prior.witnessTick>0&&!newTouch&&!rearAligned;
+ const reorient=slowBall&&(gap<=.85||continueOpposed&&gap<=1.35)&&
   (ahead<.12||prior?.rearRecovery===true&&!rearAligned);
  let target,recoverySide=null;
  if(reorient){
@@ -98,7 +106,7 @@ export function planOpenCarryCycle({phase,configuration,player,ball,velocity,uni
   target={x:ball.x-unit.x*.42-unit.y*recoverySide*clearance,y:ball.y-unit.y*.42+unit.x*recoverySide*clearance};
  }else target=ahead<.08?{x:ball.x,y:ball.y}:{x:ball.x+unit.x*offset,y:ball.y+unit.y*offset};
  return Object.freeze({phase,stage,witnessTick:witnessed??prior?.witnessTick??null,
-  ...(reorient?{rearRecovery:true,recoverySide}:{}),
+  ...(reorient?{rearRecovery:true,recoverySide,...(opposedRecovery?{opposedRecoveryBearing:Object.freeze({x:unit.x,y:unit.y})}:{})}:{}),
   strikeReady:stage==='strike',requestedSpeedMps:requestedSpeed,releaseGapM:profile.releaseGap,
   aheadM:ahead,relativeForwardMps:forward-runner,target:Object.freeze(target)});
 }
@@ -157,36 +165,7 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
     const rx=receiveCenter.x-player.x,ry=receiveCenter.y-player.y;
     return at(f,clamp(rx*c+ry*s-forwardOffsetM,-.09,.16),clamp(-rx*s+ry*c,-.16,.16));
    }
-   const forward=clamp(ahead-reach+.015,-.09,.16);
-   let side=clamp(lateral,-.16,.16);
-   // A purely rear-centred strike can aim through its own shoe when
-   // the requested push is crosswise. Use the existing lateral reach
-   // for the smallest separating-side adjustment of the selected boot.
-   // Preserve the ordinary forward target and all physical START gates.
-   if(pushHeading&&!cycle.brakeRequested){
-    const along=c*pushHeading.x+s*pushHeading.y;
-    const cross=-s*pushHeading.x+c*pushHeading.y;
-    if(Math.abs(along)<Math.SQRT1_2){
-     const pc=Math.cos(f.facingRad),ps=Math.sin(f.facingRad);
-     const x=ahead-forward-forwardOffsetM*(pc*c+ps*s);
-     const y=lateral-side-forwardOffsetM*(-pc*s+ps*c);
-     const projection=x*along+y*cross;
-     // Same separating cone (.1) as the executor, with the existing
-     // .035m shoe clearance as a geometric approach margin. Limit
-     // lateral adjustment to that clearance, never expand reach.
-     if(projection<=.1*Math.hypot(x,y)){
-      const correction=Math.min(.035,Math.max(0,(.1*Math.hypot(x,y)-projection+.005)/Math.abs(cross)));
-      const candidate=clamp(side-Math.sign(cross)*correction,-.16,.16);
-      const nextY=y+side-candidate;
-      const length=Math.hypot(x,y),nextLength=Math.hypot(x,nextY);
-      // A greater raw projection can still worsen the normalized cone.
-      // Keep the ordinary target unless the bounded adjustment improves it.
-      if(length>1e-9&&nextLength>1e-9&&
-         (x*along+nextY*cross)*length>projection*nextLength)side=candidate;
-     }
-    }
-   }
-   return at(f,forward,side);
+   return at(f,clamp(ahead-reach+.015,-.09,.16),clamp(lateral,-.16,.16));
   }
   if(!near&&!withdrawing)return f;
   const lane=(withdrawing?lateral:clamp(lateral,-.10,.10))+sign*clearance;

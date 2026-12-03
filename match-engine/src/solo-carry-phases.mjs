@@ -488,7 +488,9 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
  // Archived fixed research retains its original pursuit. All current
  // open-space movement now uses the same physical carry cycle.
  if(!historicalFixedCarry){
-  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick});
+  const opposedRecovery=!!requested&&!requested.stop&&unit===requested.heading&&
+   velocity.x*unit.x+velocity.y*unit.y< -Math.max(.12,.12*Math.hypot(velocity.x,velocity.y));
+  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick,opposedRecovery});
   if(requested?.stop){
    const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
    // If the rolling ball escaped reach, recover via the same pursuit
