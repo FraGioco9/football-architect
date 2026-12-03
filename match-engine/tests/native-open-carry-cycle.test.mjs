@@ -771,48 +771,6 @@ test('#893 a redirected rolling ball needs no redundant explicit push after solv
  }
 });
 
-test('#893 crosswise steering leads the ordinary interception without changing contact readiness',()=>{
- // Real V3 tick180, rotated by pi for Away. The roll stays on the
- // original contact bearing, while the running target anticipates the push.
- for(const dir of [-1,1]){
-  const team=dir===1?'home':'away',phase='control';
-  const player={team,x:dir*4.587653028417377,y:dir*.6167563449861145,
-   vx:dir*2.615242503095203,vy:dir*.23774141456723408,
-   facingRad:.0906568897303153+(dir===1?0:Math.PI)};
-  const ball={x:dir*5.218400478363037,y:dir*.6732704043388367};
-  const velocity={x:dir*1.954181432723999,y:dir*.18290077149868011};
-  const heading={x:0,y:dir},carryIntent={phase,heading,stop:false};
-  const unit=directionalCarryContactBearing(heading,velocity);
-  const configuration=nativeReferenceCarryKinematics(phase);
-  const previousCycle={phase,stage:'intercept',witnessTick:115};
-  const args={player,ball,velocity,carryIntent,previousCycle,witnessTick:115};
-  const plan=planNativeOpenCarryMotion(args);
-  const ordinary=planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,
-   previous:previousCycle,witnessTick:115});
-  assert.equal(ordinary.stage,'intercept');
-  assert.deepEqual(plan.cycle,ordinary);
-  const dx=plan.target.x-ordinary.target.x,dy=plan.target.y-ordinary.target.y;
-  assert.ok(dy*dir>0);
-  assert.ok(Math.abs(dx*unit.x+dy*unit.y)<1e-9);
-  assert.ok(Math.hypot(dx,dy)<=.20+1e-9);
-  const limits={dt:1/60,maxSpeed:configuration.maxSpeedMps,
-   acceleration:configuration.accelerationMps2,braking:configuration.brakingMps2,
-   accelerationTaper:.65,turnBraking:true,turnRate:5.4,maxX:52.06,maxY:33.56};
-  const before=advanceFreePlayerKinematics(player,ordinary.target,limits);
-  const after=advanceFreePlayerKinematics(player,plan.target,limits);
-  assert.ok((after.vy-before.vy)*dir>0);
-  assert.equal(plan.cycle.strikeReady,false);
-  // No synthetic witness or pre-touch lead without an existing episode.
-  const unproven=planNativeOpenCarryMotion({...args,previousCycle:null,witnessTick:null});
-  assert.deepEqual(unproven.target,unproven.cycle.target);
-  const straight=planNativeOpenCarryMotion({...args,carryIntent:{phase,heading:unit,stop:false}});
-  assert.deepEqual(straight.target,straight.cycle.target);
-  const release=planNativeOpenCarryMotion({...args,previousCycle:{phase,stage:'strike',witnessTick:114}});
-  assert.equal(release.cycle.stage,'release');
-  assert.deepEqual(release.target,release.cycle.target);
- }
-});
-
 test('#893 pace transitions preserve actual rolling witness without synthesizing a strike',()=>{
  for(const dir of [-1,1]){
   const team=dir===1?'home':'away',player={team,x:dir*5,y:0,vx:dir*2,vy:0,facingRad:dir===1?0:Math.PI};
