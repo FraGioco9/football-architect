@@ -54,7 +54,7 @@
  const back=preview?panel.querySelector('[data-detail-back]'):null,statusNode=panel.querySelector('[data-detail-status]');
  const views=[...panel.querySelectorAll('[data-detail-view]')];
  const viewBar=panel.querySelector('.app-player-detail-tabs');
- let disposeTabs=viewBar?.faDisposePlayerViewTabs||null;
+ let disposeTabs=viewBar?.fcDisposePlayerViewTabs||null;
  const statsHost=preview?null:panel.querySelector('[data-detail-stats]');
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');

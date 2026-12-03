@@ -1163,11 +1163,13 @@ test('NAV-PERSIST-01 warm player tabs restore by identity and dispose the origin
   window:{addEventListener:(name,fn,opts)=>events.push({name,fn,opts})},sessionStorage:{getItem:k=>k.endsWith('/42')?'200':'0',setItem:(k,v)=>writes.push([k,v])},
   requestAnimationFrame:fn=>frames.push(fn),ResizeObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}});
  const dispose=mount(bar,false,{warm:true});assert.equal(mount(bar,false,{warm:true}),dispose);
+ assert.equal(bar.fcDisposePlayerViewTabs,dispose);
+ assert.equal(Object.hasOwn(bar,'faDisposePlayerViewTabs'),false);
  assert.equal(bar.scrollLeft,200);assert.equal(observers.length,1);
  frames.shift()();bar.scrollLeft=240;events.find(e=>e.name==='scroll').fn();
  location.pathname='/players/43';dispose();dispose();
  assert.equal(writes.length,2);assert.ok(writes.every(([k,v])=>k==='football-conductor:player-views-scroll:/players/42'&&v==='240'));
- assert.ok(events.every(e=>e.opts.signal.aborted));assert.equal(observers[0].disconnected,true);assert.equal(bar.faDisposePlayerViewTabs,undefined);
+ assert.ok(events.every(e=>e.opts.signal.aborted));assert.equal(observers[0].disconnected,true);assert.equal(bar.fcDisposePlayerViewTabs,undefined);
  bar.scrollLeft=0;observers[0].fn();assert.equal(bar.scrollLeft,0);
 });
 

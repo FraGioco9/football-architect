@@ -1,6 +1,6 @@
 export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
  if(!viewBar)return null;
- if(viewBar.faDisposePlayerViewTabs)return viewBar.faDisposePlayerViewTabs;
+ if(viewBar.fcDisposePlayerViewTabs)return viewBar.fcDisposePlayerViewTabs;
  const lifetime=new AbortController(),signal=lifetime.signal;
  let observer=null;
  for(const tab of viewBar.querySelectorAll('[data-detail-view]')){
@@ -52,9 +52,9 @@ export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
  const dispose=()=>{
   if(signal.aborted)return;
   saveViewScroll();lifetime.abort();observer?.disconnect();
-  delete viewBar.faDisposePlayerViewTabs;
+  delete viewBar.fcDisposePlayerViewTabs;
  };
- viewBar.faDisposePlayerViewTabs=dispose;
+ viewBar.fcDisposePlayerViewTabs=dispose;
  return dispose;
 }
 
