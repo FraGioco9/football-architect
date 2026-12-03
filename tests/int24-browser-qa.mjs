@@ -366,8 +366,8 @@ try {
       return host.isConnected&&present===host?[]:[{
        clubId,connected:host.isConnected,present:!!present,sameNode:host===present,
        loading:document.documentElement.dataset.faStandingsLoading??null,
-       pending:document.documentElement.dataset.faDevStandingsPending??null,
-       seasonTransition:document.documentElement.dataset.faDevSeasonTransition??null,
+       pending:document.documentElement.dataset.fcDevStandingsPending??null,
+       seasonTransition:document.documentElement.dataset.fcDevSeasonTransition??null,
        revision:window.fcCompetitionContext?.revision??null
       }];
      }));
@@ -1090,7 +1090,7 @@ try {
     // merely a 30-second timeout on an anonymous readiness predicate.
     console.error('SEASON_ZERO_DEBUG_DIAGNOSTIC '+JSON.stringify(await page.evaluate(()=>({
      enabled:window.fcDebugEnabled,devSeason:document.documentElement.dataset.fcDevCurrentSeason,
-     devSeasons:document.documentElement.dataset.faDevSeasons??null,
+     devSeasons:document.documentElement.dataset.fcDevSeasons??null,
      contextSeason:window.fcCompetitionContext?.selectedSeason,
      contextData:window.fcCompetitionContext?.seasonData?.season??null,
      loading:document.documentElement.dataset.faStandingsLoading,
@@ -1190,9 +1190,10 @@ try {
   // Establish the baseline before injecting a historical snapshot so a pending
   // initial publisher cannot repopulate the context after clearSeasonData().
   if(id==='IT-1')await historyPage.waitForFunction(()=>
-   document.documentElement.dataset.faDevStandingsPending===undefined &&
+   document.documentElement.dataset.fcDevStandingsPending===undefined &&
    window.fcCompetitionContext?.seasonData?.season===1);
-  const historical=await historyPage.evaluate(()=>{
+  if(id==='IT-1')assert.equal(await historyPage.evaluate(()=>Object.hasOwn(document.documentElement.dataset,'fa'+'DevStandingsPending')),false,'retired DEV pending marker must not be published');
+   const historical=await historyPage.evaluate(()=>{
    const context=window.fcCompetitionContext,definition=context.definition;
    const snapshot=JSON.parse(JSON.stringify(definition.rules));snapshot.phases[0].points.win=3;
    if(definition.category==='domestic'){snapshot.phases[0].rankOutcomes[0].to=1;snapshot.phases[0].rankOutcomes[1].from=2;}

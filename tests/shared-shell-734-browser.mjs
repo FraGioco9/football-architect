@@ -13,7 +13,7 @@ const grants={permissions:['admin.access','admin.world.read']};
 const denial={error:{code:'unauthorized'}};
 const bytes=value=>Buffer.byteLength(JSON.stringify(value));
 
-export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
+export async function verifySharedShellNetwork(browser,{engine='chromium',expectNavigationPreview=true}={}){
  const observations=[];
  for(const authorized of [false,true]){
   const context=await browser.newContext({viewport:{width:390,height:844},
@@ -146,12 +146,25 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    stage='persistent-pilot';
    if(authorized)await page.setViewportSize({width:1280,height:800});
    await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
-   const localClub=await page.evaluate(()=>{
-    const controls=window.faNavigationPreview?.controls;
-    if(!controls)return false;
-    controls.find(control=>control.id==='navigation-preview')?.onChange('President');
-    return !!window.faNavigationPreview.current()?.club;
-   });
+   // The loopback DEV lane must exercise the managed-club branch, not
+   // silently skip it when the navigation preview global is missing.
+   const previewContract=await page.evaluate(()=>({canonical:typeof window.fcNavigationPreview!=='undefined',retired:typeof window.faNavigationPreview!=='undefined'}));
+   assert.deepEqual(previewContract,{canonical:expectNavigationPreview,retired:false},'navigation preview matches the expected DEV/public mode');
+   const managedPath=expectNavigationPreview?await page.evaluate(()=>{
+    const preview=window.fcNavigationPreview;
+    preview.controls.find(control=>control.id==='navigation-preview').onChange('President');
+    preview.controls.find(control=>control.id==='navigation-team').onChange('IT-1');
+    return preview.current()?.club?.path??null;
+   }):null;
+   const localClub=managedPath!==null;
+   let managedRosterVisited=false;
+   if(expectNavigationPreview){
+    assert.equal(managedPath,'/clubs/it/1','explicitly choose a managed club visited below');
+    await page.waitForFunction(path=>document.querySelector('[data-shell-context] a')?.getAttribute('href')===path+'/overview'&&
+     document.querySelector('[data-shell-item="roster"]')?.getAttribute('href')===path+'/roster',managedPath);
+   }else{
+    assert.equal(await page.locator('[data-shell-context] a,[data-shell-item="roster"]').count(),0,'public shell has no DEV managed-club fixture');
+   }
    await page.evaluate(()=>{
     const selectors=['#shell-sidebar','.fc-shell-topbar','.app-brand-symbol',
      '#app-search-trigger','#app-nav-calendar','#app-nav-profile','#main-content'];
@@ -179,13 +192,18 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
       assert.equal(await page.locator('#shell-sidebar .fc-shell-link[aria-current="page"]').count(),0,'public Profile is not Account or Dashboard');
     }else if(path.startsWith('/clubs/')){
       const selection=await page.evaluate(path=>{
-        const managed=window.faNavigationPreview?.current?.()?.club?.path;
+        const managed=window.fcNavigationPreview?.current?.()?.club?.path??null;
         const expected=managed&&path===managed+'/roster'?['roster']:[];
         const actual=[...document.querySelectorAll('#shell-sidebar .fc-shell-link[aria-current="page"]')].map(el=>el.dataset.shellItem||el.id||'directory');
         const clubs=document.querySelector('[data-nav01-clubs]');
-        return {expected,actual,clubsActive:clubs.classList.contains('is-active')||clubs.hasAttribute('aria-current')};
+        return {managed,expected,actual,clubsActive:clubs.classList.contains('is-active')||clubs.hasAttribute('aria-current')};
       },path);
+      assert.equal(selection.managed,managedPath,'managed club survives navigation '+path);
       assert.deepEqual(selection.actual,selection.expected,'exact managed Roster selection '+path);
+      if(managedPath&&path===managedPath+'/roster'){
+       assert.deepEqual(selection.actual,['roster'],'managed-club Roster must actually be selected');
+       managedRosterVisited=true;
+      }
       assert.equal(selection.clubsActive,false,'Club detail does not select Clubs directory '+path);
     }else{
       assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
@@ -545,8 +563,13 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    }finally{releaseSlow();await page.unroute('**/transfers',holdTransfer)}
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');
-   observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub});
-   if(localClub)await page.evaluate(()=>window.faNavigationPreview.reset());
+   assert.equal(managedRosterVisited,expectNavigationPreview,'managed-club Roster branch exercised in DEV only');
+   observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub,managedRosterVisited});
+   if(localClub){
+     await page.evaluate(()=>window.fcNavigationPreview.reset());
+     await page.waitForFunction(()=>window.fcNavigationPreview.current()===null&&
+      !document.querySelector('[data-shell-context] a,[data-shell-item="roster"]'));
+    }
    // A deliberately failed public document GET must fall back exactly once
    // to the native document, not leave a half-mounted shell or stale page.
    stage='persistent-fallback';

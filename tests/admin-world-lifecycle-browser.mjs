@@ -189,7 +189,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   await verifySeasonTwoNavigation(publicPage,publicOrigin);console.log('Unified Admin browser: anonymous Season 2 and historical navigation PASS');assert.equal(adminCalls,0,'Public consumers must not request Admin data');
   await publicPage.goto(publicOrigin+'/competitions/it-1/standings');
   await publicPage.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2&&window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
-  assert.equal(await publicPage.evaluate(()=>window.faDevPreviewMode===true||document.documentElement.dataset.faDevCurrentSeason!==undefined),false,'Public browser must not be in DEV mode');
+  assert.equal(await publicPage.evaluate(()=>window.fcDevPreviewMode!==undefined||document.documentElement.dataset.fcDevCurrentSeason!==undefined||window.faDevPreviewMode===true||document.documentElement.dataset.faDevCurrentSeason!==undefined),false,'Public browser must not be in DEV mode');
   // Record actual authoritative commits in the next document, including transient commits.
   await publicPage.addInitScript(()=>{
    window.__faAuthoritativeCommits=[];
