@@ -1288,7 +1288,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    const turnSamples=[],turnStages=Array.from({length:2},()=>({ticks:0,appliedTouches:0,peakGapM:0,strikeReadyTicks:0,exclusiveStarts:0,recoveryTicks:0}));
    let lastTurnSampleState=null;
    // Snapshot coordinates, not exact pre-solver planner inputs.
-   const postRedirectColumns=['tick','stage','followThrough','rearRecovery','turnRecovery','handoff','strikeReady','witness','applied','ahead','lateral','forward','transverse','relativeTransverse','facingAlignment','targetAhead','targetLateral','requestedSpeed','priorAhead','priorLateral','priorForward','priorRelativeTransverse','turnApproach','turnRelease','turnRollMatching'];
+   const postRedirectColumns=['tick','stage','followThrough','rearRecovery','turnRecovery','handoff','strikeReady','witness','applied','ahead','lateral','forward','transverse','relativeTransverse','facingAlignment','targetAhead','targetLateral','requestedSpeed','priorAhead','priorLateral','priorForward','priorRelativeTransverse','turnApproach','turnRelease','turnRollMatching','turnRollClosing'];
    const postRedirectSamples=[[],[]];
    // Record existing real shoe traces around readiness and contact; no new physics input.
    const shoeApproachSamples=[[],[]];
@@ -1333,6 +1333,12 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
      stage.recoveryTicks+=Number(c?.turnRecovery===true);
      // Track movement provenance independently of physical contact authority.
      const previousCarry=prior.smallSidedMovementDecisions.find(d=>d.id===id)?.carryCycle;
+     if(c?.turnRollClosing===true){
+      assert.equal(c.strikeReady,false);
+      assert.equal(c.turnRecovery,true);
+      assert.ok(Number.isSafeInteger(c.witnessTick)&&c.witnessTick>0&&c.witnessTick<f.physicsTick);
+      stage.rollClosingTicks=(stage.rollClosingTicks??0)+1;
+     }
      if(c?.turnRollMatching===true){
       assert.equal(c.strikeReady,false);
       assert.equal(c.turnRecovery,true);
@@ -1373,7 +1379,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
        num(Math.cos(p.facingRad)*u.x+Math.sin(p.facingRad)*u.y),
        target?num(tx*u.x+ty*u.y):null,target?num(-tx*u.y+ty*u.x):null,num(c?.requestedSpeedMps),
        num(qx*u.x+qy*u.y),num(-qx*u.y+qy*u.x),num(v.x*u.x+v.y*u.y),
-       num(-(before.vx-v.x)*u.y+(before.vy-v.y)*u.x),Number(!!c?.turnApproachBearing),Number(!!c?.turnReleaseBearing),Number(c?.turnRollMatching===true)]);
+       num(-(before.vx-v.x)*u.y+(before.vy-v.y)*u.x),Number(!!c?.turnApproachBearing),Number(!!c?.turnReleaseBearing),Number(c?.turnRollMatching===true),Number(c?.turnRollClosing===true)]);
      }
      const paired=f.nativePairedFootEvidence?.[id],priorPaired=prior.nativePairedFootEvidence?.[id];
      if(c?.strikeReady===true||paired?.started?.length||paired?.ended?.length||paired?.active?.length){
@@ -1452,6 +1458,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
   assert.ok(firstTurn.peakGapM<=.80,shotSide+': preserve the earlier gap improvement');
   assert.ok(turnStages[0].markedRollTransitions>0,shotSide+': real same-witness post-turn release must enter ordinary roll');
   assert.ok(turnStages[0].rollMatchingTicks>0,shotSide+': real first-turn safe-side movement must exercise roll matching');
+  assert.ok(turnStages[0].rollClosingTicks>0,shotSide+': real first-turn rear lane must exercise bounded roll closing');
  }
 });
 

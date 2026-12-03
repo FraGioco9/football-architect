@@ -450,31 +450,38 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
  // consumes part of the same speed budget. Invert the canonical stopping-
  // distance target law on that axis, keeping the .42m rear margin.
  // This is a virtual movement target, not a velocity/contact override.
- let turnRollMatching=false;
+ let turnRollMatching=false,turnRollClosing=false;
  if(anticipateTurn&&trackRollingQuarter&&!trackIncomingLane&&!anticipateBrake&&
     continuing&&sameBearing&&witnessed&&previous?.brakeRequested!==true&&
-    ahead<.34&&-side*lateral>=.35&&gap<=.85&&along===-.42){
+    -side*lateral>=.35&&gap<=.85&&along===-.42){
   const rolling=-side*(-velocity.x*unit.y+velocity.y*unit.x);
   const runner=-side*(-player.vx*unit.y+player.vy*unit.x);
   const forward=velocity.x*unit.x+velocity.y*unit.y;
-  if(rolling>.55&&rolling>runner&&runner>.15&&Math.abs(forward)<rolling){
+  if(rolling>.55&&runner>.15&&Math.abs(forward)<rolling){
    const remaining=Math.abs(ahead+along),current=-side*lateral-side*offset;
-   // The existing maximum speed and stopping law bound the virtual
-   // target distance. Match transverse roll only (no added catch-up),
-   // while preserving the original safe rear-quarter direction.
+   // Preserve the early roll matching law. Once the rear lane is
+   // established, also close transverse separation using the existing
+   // .20m reserve and relative stopping-distance bound. Taper before
+   // leaving the .35m clearance lane; retain the final .42m lead cap.
+   const clearance=-side*lateral;
+   const closing=ahead>=.12?Math.sqrt(2*configuration.brakingMps2*(clearance-.20))*
+    Math.min(1,(clearance-.35)/.20):0;
+   const match=ahead<.34&&rolling>runner;
    const maximum=configuration.maxSpeedMps**2/(2*configuration.brakingMps2);
-   const upper=Math.sqrt(Math.max(0,maximum**2-remaining**2));
+   const bound=Math.sqrt(Math.max(0,maximum**2-remaining**2));
+   const upper=ahead<.34?bound:Math.min(bound,clearance+.42);
    const transverseSpeed=d=>{
     const distance=Math.hypot(d,remaining);
     return distance>0?d/distance*Math.min(configuration.maxSpeedMps,
      Math.sqrt(2*configuration.brakingMps2*distance)):0;
    };
-   const desired=Math.min(rolling,configuration.maxSpeedMps);
-   if(current>=0&&upper>current&&transverseSpeed(current)<desired){
+   const desired=Math.min(rolling+closing,configuration.maxSpeedMps);
+   if((match||closing>0&&desired>runner)&&current>=0&&upper>current&&transverseSpeed(current)<desired){
     let lo=current,hi=upper;
     for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(transverseSpeed(mid)<desired)lo=mid;else hi=mid;}
     offset=-side*(Math.min(hi,upper)+side*lateral);
-    turnRollMatching=true;
+    turnRollMatching=match;
+    turnRollClosing=closing>0&&transverseSpeed(hi)>rolling;
    }
   }
  }
@@ -483,6 +490,7 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
  const distance=Math.hypot(target.x-player.x,target.y-player.y);
  return Object.freeze({target,turnSide:side,turnRecovery:true,turnBearing:Object.freeze({x:unit.x,y:unit.y}),
   ...(turnRollMatching?{turnRollMatching:true}:{}),
+  ...(turnRollClosing?{turnRollClosing:true}:{}),
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
 }
