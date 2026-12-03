@@ -365,7 +365,7 @@ async function discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef,
   return direct;
  }};
 }
-async function engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,engineScope='full',recent=recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef})}){
+async function engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,recent=recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef})}){
  const workflow='match-engine-01.yml';
  const {runs,discovery,confirm}=await discoverLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef,workflow,recent,event:'pull_request'});
  let run=runs.filter(r=>r.head_sha===sha&&r.event==='pull_request'&&
@@ -376,15 +376,11 @@ async function engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,en
  const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
  const job=jobs.find(j=>j.name==='match-engine');
  const step=name=>job?.steps?.find(s=>s.name===name)?.conclusion;
- const scopedStep='Locomotion core tests (integrated goal deferred #900)';
+ // Historical scoped-only runs cannot certify the unified full suite.
+ const legacyScopedStep='Locomotion core tests (integrated goal deferred #900)';
  const executed=job?.conclusion==='success'&&engineSteps.every(name=>step(name)==='success')&&
-  (step(scopedStep)===undefined||step(scopedStep)==='skipped');
- if(executed)return {workflow,run:run.id,state:'PASS',discovery};
- const scoped=engineScope==='locomotion'&&prNumber===914&&job?.conclusion==='success'&&
-  step('Derive engine scope from trusted base')==='success'&&
-  step('Focused core and route security tests')==='skipped'&&step(scopedStep)==='success'&&
-  engineSteps.filter(name=>name!=='Focused core and route security tests').every(name=>step(name)==='success');
- return {workflow,run:run.id,state:scoped?'PASS':'MISSING',discovery,...(scoped?{engineScope:'locomotion',integrationGoal:'DEFERRED #900'}:{})};
+  (step(legacyScopedStep)===undefined||step(legacyScopedStep)==='skipped');
+ return {workflow,run:run.id,state:executed?'PASS':'MISSING',discovery};
 }
 function selectedPublicEvidence(workflow,run,jobs,sha,prNumber,baseSha){
  if(!baseSha||run.head_sha!==sha||run.event!=='pull_request'||run.status!=='completed'||run.conclusion!=='success'||
@@ -402,7 +398,7 @@ function selectedPublicEvidence(workflow,run,jobs,sha,prNumber,baseSha){
  return lanes.length===1&&step(job('Browser lane (core)'),'Run loopback preview and browser checks')==='success'&&
   step(aggregate,'Run loopback preview and browser checks')==='success';
 }
-async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],ongoingExcluded=false,backendExcluded=false,finalSite='full',finalBrowser='full',engineScope='full'}){
+async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],ongoingExcluded=false,backendExcluded=false,finalSite='full',finalBrowser='full'}){
  const rows=[];
  const recent=recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef});
  for(const workflow_id of Object.keys(requirements)){
@@ -418,7 +414,7 @@ async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],
   rows.push(row);
  }
  if(files.some(f=>f.filename.startsWith('match-engine/')||f.filename==='.github/workflows/match-engine-01.yml'))
-  rows.push(await engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,engineScope,recent}));
+  rows.push(await engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,recent}));
  return rows;
 }
 async function verify({github,core,context,prNumber,expected,decision=null,maxWaitMs=45*60*1000,discoveryWaitMs=10*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
@@ -432,7 +428,7 @@ async function verify({github,core,context,prNumber,expected,decision=null,maxWa
  }
  while(true){
   const live=await current();
-  if(decision&&(!['run','skip'].includes(decision.ongoing)||(decision.backend!==undefined&&!['run','skip'].includes(decision.backend))||(decision.backend==='skip'&&decision.ongoing!=='skip')||(decision.finalSite!==undefined&&!['full','guide'].includes(decision.finalSite))||(decision.finalBrowser!==undefined&&!['full','guide'].includes(decision.finalBrowser))||(decision.engineScope!==undefined&&!['full','locomotion'].includes(decision.engineScope))||decision.head!==expected||decision.base!==live.base.sha))
+  if(decision&&(!['run','skip'].includes(decision.ongoing)||(decision.backend!==undefined&&!['run','skip'].includes(decision.backend))||(decision.backend==='skip'&&decision.ongoing!=='skip')||(decision.finalSite!==undefined&&!['full','guide'].includes(decision.finalSite))||(decision.finalBrowser!==undefined&&!['full','guide'].includes(decision.finalBrowser))||(decision.engineScope!==undefined&&decision.engineScope!=='full')||decision.head!==expected||decision.base!==live.base.sha))
    throw Error('BLOCKED: trusted plan identity changed');
   if(live.base.sha!==fileBase){
    files=await github.paginate(github.rest.pulls.listFiles,{owner,repo,pull_number:prNumber,per_page:100});
@@ -440,10 +436,10 @@ async function verify({github,core,context,prNumber,expected,decision=null,maxWa
    fileBase=live.base.sha;
   }
   const finalAllowed=(pr,field)=>decision?.[field]==='guide'&&pr.draft===false&&!String(pr.body??'').includes('<!-- admin-world-final-verification -->');
-  const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files,ongoingExcluded:decision?.ongoing==='skip',backendExcluded:decision?.backend==='skip',finalSite:finalAllowed(live,'finalSite')?'guide':'full',finalBrowser:finalAllowed(live,'finalBrowser')?'guide':'full',engineScope:decision?.engineScope??'full'});
+  const rows=await observe({github,owner,repo,sha:expected,prNumber,baseSha:live.base.sha,headRef:live.head.ref,files,ongoingExcluded:decision?.ongoing==='skip',backendExcluded:decision?.backend==='skip',finalSite:finalAllowed(live,'finalSite')?'guide':'full',finalBrowser:finalAllowed(live,'finalBrowser')?'guide':'full'});
   const summary=JSON.stringify({head:expected,rows});
   if(summary!==last){core.info(summary);last=summary;await core.summary.addHeading('Exact-head workflow evidence').addCodeBlock(summary,'json').write();}
-  if(rows.every(r=>r.state==='PASS')){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');for(const field of ['finalSite','finalBrowser'])if(rows.some(r=>r[field]==='guide')&&!finalAllowed(fresh,field))throw Error('BLOCKED: final public authorization changed: '+field);if(rows.some(r=>r.ongoingExcluded||r.finalSite==='guide'||r.finalBrowser==='guide'||r.engineScope==='locomotion')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
+  if(rows.every(r=>r.state==='PASS')){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');for(const field of ['finalSite','finalBrowser'])if(rows.some(r=>r[field]==='guide')&&!finalAllowed(fresh,field))throw Error('BLOCKED: final public authorization changed: '+field);if(rows.some(r=>r.ongoingExcluded||r.finalSite==='guide'||r.finalBrowser==='guide')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
   if(rows.some(r=>['FAIL','CANCELLED'].includes(r.state)))throw Error('CI evidence FAIL/CANCELLED (not an inferred product regression): '+summary);
   if(rows.every(r=>r.state==='MISSING'&&!r.run)){
    undiscoveredSince??=now();
