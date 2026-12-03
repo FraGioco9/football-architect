@@ -25,7 +25,7 @@ export async function loadCompetitionDetailDependency(name,win=window){
  if(shared.has(name)){
   // Persistent navigation already owns the app/search shell; importing a
   // second classic initializer would duplicate document listeners.
-  if(typeof win.faAppRenderView!=='function'||typeof win.faAppRenderLanguage!=='function')throw Error('Persistent shell unavailable');
+  if(typeof win.fcAppRenderView!=='function'||typeof win.faAppRenderLanguage!=='function')throw Error('Persistent shell unavailable');
   return;
  }
  if(!Object.hasOwn(definitions,name))throw Error('Unapproved competition dependency');

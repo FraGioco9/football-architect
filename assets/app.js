@@ -1897,7 +1897,7 @@
     renderLanguage();
   }
   window.faAppRenderLanguage = renderLanguage;
-  window.faAppRenderView = renderView;
+  window.fcAppRenderView = renderView;
   window.addEventListener("fc:competition-context-change",renderLanguage);
   new MutationObserver(renderLanguage).observe(document.documentElement, {
     attributes: true, attributeFilter: ["lang"]

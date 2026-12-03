@@ -123,8 +123,9 @@ test('NAV-PERSIST-01 trusted competition dependency registry rejects arbitrary s
  const {isCompetitionDetailDependency,loadCompetitionDetailDependency}=await import('../assets/competition-detail-dependencies.mjs');
  for(const name of ['landing.js','app.js','app-search.js','competition-model.js','competition-page.js','international-cups.js','rewards-ui.mjs'])assert.equal(isCompetitionDetailDependency(name),true,name);
  for(const name of ['https://example.test/script.js','../app.js','admin-world.js','__proto__','constructor'])assert.equal(isCompetitionDetailDependency(name),false,name);
- const shell={faAppRenderView(){},faAppRenderLanguage(){}};
+ const shell={fcAppRenderView(){},faAppRenderLanguage(){}};
  await loadCompetitionDetailDependency('app.js',shell);
+ await assert.rejects(loadCompetitionDetailDependency('app.js',{faAppRenderView(){},faAppRenderLanguage(){}}),/Persistent shell unavailable/,'retired render-view hook must not satisfy the shared shell contract');
  await assert.rejects(loadCompetitionDetailDependency('app.js',{}),/Persistent shell unavailable/);
  await assert.rejects(loadCompetitionDetailDependency('https://example.test/script.js',shell),/Unapproved competition dependency/);
 });
