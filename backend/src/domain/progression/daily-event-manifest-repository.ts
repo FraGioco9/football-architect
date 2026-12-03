@@ -55,7 +55,13 @@ export async function sealIsolatedDailyManifest(db:Database,source:WorldV1,conte
   check(count===p.count,'invalid freeze coverage');
  }
  await db.batch([
-  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_scope WHERE event_id=?) AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_members WHERE event_id=?)',[id,id]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_scope WHERE event_id=?)',[id]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_payload WHERE event_id=?)',[id]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_scope_sequence WHERE event_id=?)',[id]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_xp WHERE event_id=?)',[id]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_contract WHERE event_id=?)',[id]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_episode WHERE event_id=?)',[id]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_config WHERE event_id=?)',[id]),
   ...(h.phase==='Pending'?[db.prepare("UPDATE progression_daily_events SET phase='Frozen',manifest_root=? WHERE event_id=? AND phase='Pending'").bind(p.root,id)]:[]),
   abortUnless(db,"SELECT 1 FROM progression_daily_events WHERE event_id=? AND phase='Frozen' AND manifest_root=? AND expected_count=?",[id,p.root,p.count])
  ]);

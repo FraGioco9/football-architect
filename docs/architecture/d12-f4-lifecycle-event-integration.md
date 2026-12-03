@@ -40,3 +40,6 @@ The existing local operator persistence test now uses a shared native D1 synthet
 
 ## Native CI correction
 Exact-head CI at 0a4c16d ran 420 native tests: 410 passed and 10 failed (nine D1 expression-depth errors in the receipt writer and one F3 rollback baseline assertion; operator restore also failed at the same receipt write). Split the nested receipt trigger into independent fail-closed checks and the stale-member view into UNION ALL mismatch classes (EXISTS semantics preserved), without dropping boundary, receipt, XP, contract, episode, scope or config guards. The F3 fixture initializes both its signed player and free agent, so both existing baselines must survive rollback. Requires rerun on the new exact head, not a bypass or success claim.
+
+## D1 compound-query correction
+The `b5193fd` native execution failed during migration 0061 with `too many terms in compound SELECT`, before application assertions. Replace its six-term UNION with six independent noncompound views, a CASE-based diagnostic view, separate receipt/phase-trigger checks and separate same-batch adapter guards. No eligibility or integrity criterion removed. Exact-head native migration and runtime acceptance required.

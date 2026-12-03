@@ -188,7 +188,13 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
  }
  const eligibilityGuards=dm?[abortUnless(db,`SELECT 1 FROM progression_daily_events d JOIN progression_daily_manifest m ON m.event_id=d.event_id
  WHERE d.event_id=? AND d.phase='Processing' AND d.source_revision=? AND d.scope_hash=? AND m.player_id=? AND m.request_hash=?
- AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_members x WHERE x.event_id=m.event_id AND x.player_id=m.player_id)`,[eventId,boundary.revision,dm.scope_hash,playerId,requestHash])]:joint?joint.freeze.guards:await prepareNaturalOnlyEligibilityGuards(db,playerId,boundary);
+`,[eventId,boundary.revision,dm.scope_hash,playerId,requestHash]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_payload WHERE event_id=? AND player_id=?)',[eventId,playerId]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_scope_sequence WHERE event_id=? AND player_id=?)',[eventId,playerId]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_xp WHERE event_id=? AND player_id=?)',[eventId,playerId]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_contract WHERE event_id=? AND player_id=?)',[eventId,playerId]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_episode WHERE event_id=? AND player_id=?)',[eventId,playerId]),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_stale_daily_config WHERE event_id=? AND player_id=?)',[eventId,playerId])]:joint?joint.freeze.guards:await prepareNaturalOnlyEligibilityGuards(db,playerId,boundary);
  const jointPlan=joint?{input:joint.freeze.input,training:joint.training}:frozenInput?{input:frozenInput,training:destination!.training}:undefined;
  const plan=await prepareDailyPlan(player,stored,boundary,context,rules,jointPlan);
  if(!jointPlan)check('naturalRulesHash' in plan&&plan.naturalRulesHash===naturalHash,'natural rules changed');
