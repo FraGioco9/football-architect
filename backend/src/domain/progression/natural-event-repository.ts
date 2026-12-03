@@ -143,6 +143,9 @@ export async function verifyIsolatedDestinationMember(db:Database,playerId:numbe
 export async function commitIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
  const next=nextDailyBoundary(source),m=await destinationMember(db,next.eventId,playerId);
  if(!m||m.source_revision!==source.revision||m.phase!=='Processing')throw Error('destination manifest not processing');
+ const b=requirePrivateProgressionContext(context);
+ const pin=await db.prepare('SELECT generation FROM progression_generation_pins WHERE generation=? AND ruleset_version=? AND draw_key_version=? AND key_check=? AND ruleset_hash=?').bind(source.generation,b.rules.version,b.keyVersion,b.keyCheck,b.rulesetHash).first();
+ check(pin,'destination progression pin mismatch');
  return commitDailyEvent(db,playerId,{...next.target,revision:source.revision},context,rules,undefined,{source:next.source,member:m,training});
 }
 async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules,joint?:Joint,destination?:DestinationCommit){

@@ -103,5 +103,7 @@ test('native destination-day admission, durable freeze and isolated atomic proce
  await expect(db.prepare("UPDATE progression_daily_events SET phase='Completed' WHERE event_id=?").bind(id).run()).rejects.toThrow();
  await expect(readDailyAdmissionPage(db,{...world,revision:world.revision+1},context)).rejects.toThrow();
  const differentKey=await crypto.subtle.importKey('raw',new Uint8Array(32).fill(20),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- await expect(readDailyAdmissionPage(db,world,await createPrivateProgressionContext(core,'isolated-f4-key',differentKey))).rejects.toThrow(/pin mismatch/);
+ const wrongContext=await createPrivateProgressionContext(core,'isolated-f4-key',differentKey);
+ await expect(readDailyAdmissionPage(db,world,wrongContext)).rejects.toThrow(/pin mismatch/);
+ await expect(commitIsolatedDestinationMember(db,1,world,wrongContext,rules,training)).rejects.toThrow(/pin mismatch/);
 });
