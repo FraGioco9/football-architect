@@ -1,0 +1,138 @@
+import {test,expect} from 'vitest';
+import {env} from 'cloudflare:workers';
+import {applyD1Migrations} from 'cloudflare:test';
+import type {Database} from '../src/database.ts';
+import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
+import {hashText} from '../src/auth.ts';
+import {canonicalHash} from '../src/catalogue-snapshot.ts';
+import {abortUnless} from '../src/atomic-guard.ts';
+import {readOrderedContractEvidence as read} from '../src/ordered-contract-evidence.ts';
+import {prepareOrderedStructuralWriteCandidate as prepareWrite,type StructuralRequest} from '../src/ordered-contract-fact-plan.ts';
+import {prepareOrderedDailyOrderPin as pin} from '../src/ordered-contract-operation-fence.ts';
+import {ordinaryWriterReviewGzip} from './fixtures/ordinary-writer-review.ts';
+
+const approvedDigest='e0d1b969a7920eaa5c59cec19ce2ada6c690ca11f2774491ead374a50ee8678b';
+async function exactReviewStatements(){
+ const bytes=Uint8Array.from(atob(ordinaryWriterReviewGzip),c=>c.charCodeAt(0));
+ const decoded=await new Response(new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'))).text();
+ const sql:unknown=JSON.parse(decoded);
+ if(!Array.isArray(sql)||sql.length!==37||!sql.every(s=>typeof s==='string'&&s.trimEnd().endsWith(';'))||
+    await hashText(sql.join(''))!==approvedDigest)throw Error('ordinary writer review digest or statement boundaries mismatch');
+ return sql as string[];
+}
+
+// Owner-approved isolated review only. Full repository migration chain,
+// including 0061/0062; synthetic S1/D33 coordinates, NOT a certified sporting
+// history or actual opening world. The review SQL is not an active migration.
+test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
+ const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
+ const db=bindings.DB;
+ await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
+ const gen=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
+ const batch=crypto.randomUUID(),agentA=crypto.randomUUID(),agentB=crypto.randomUUID(),now=1800000000,h='a'.repeat(64);
+ const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
+ const rows=async(sql:string,...args:unknown[])=>(await db.prepare(sql).bind(...args).all()).results;
+ const count=async(table:string)=>(await db.prepare('SELECT COUNT(*) AS n FROM '+table).first<{n:number}>())!.n;
+ const factTables=['player_signed_contracts','player_agent_mandates','player_contract_clock_operations','pc_clock_fact_obligations','pc_clock_fact_completions','player_contract_clock_renewal_overrides'];
+ const facts=async()=>Promise.all(factTables.map(t=>rows('SELECT * FROM '+t+' ORDER BY 1,2')));
+ const rejectUnchanged=async(action:()=>Promise<unknown>)=>{const before=await facts();await expect(action()).rejects.toThrow();expect(await facts()).toEqual(before)};
+ const current={kind:'current'} as const,next={kind:'next'} as const,sealed={kind:'sealed',tick:32} as const;
+ await run("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',5,'fixture','committed',?,?,?)",batch,gen,now,now+3600,now);
+ for(let player=1;player<=5;player++)await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,0,?,?)',player,batch,gen,JSON.stringify({id:player,age:22,retirement_age:40,career_status:'active'}),now);
+ const legacySign=(p:number)=>run("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(?,?,'IT-1',?,0,1,56,125,40,100,200,'contract-draft-v1',125,?)",p,gen,now*1000,'review-legacy-'+p);
+ for(let p=1;p<=4;p++)await legacySign(p);
+ for(const a of [agentA,agentB])await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",a,a+'@example.invalid','fixture',now,now,now);
+ const snapshot=await loadApprovedSnapshot();
+ await run('INSERT INTO seasons(season_number,generation,participants_hash,rules_hash,snapshot_json,created_at) VALUES(1,?,?,?,?,?)',gen,snapshot.participantsHash,snapshot.rulesHash,JSON.stringify(snapshot),now);
+ await run("UPDATE world_state SET season_number=1,day=0,phase='preparing',revision=1 WHERE id=1");
+ // Intentionally synthetic fixture clock, before the hypothetical epoch:
+ // no claim of actual D1-D33 sporting results or funded payroll.
+ await run("UPDATE world_state SET day=33,phase='active',revision=34 WHERE id=1");
+ const original=await facts(),journal=await rows('SELECT * FROM economic_transactions ORDER BY id'),world=await rows('SELECT * FROM world_state');
+ const sql=await exactReviewStatements();
+ await db.batch(sql.map(s=>db.prepare(s)));
+ expect(await facts()).toEqual(original);
+ // Pre-epoch legacy behavior still works, while metadata remains held.
+ await legacySign(5);
+ await rejectUnchanged(()=>run("UPDATE player_signed_contracts SET clock_signed_order=1,closed_tick=32,close_reason='release' WHERE player_id=5"));
+ await run("UPDATE player_signed_contracts SET closed_tick=32,close_reason='release' WHERE player_id=5");
+ expect((await rows('SELECT closed_tick,close_reason FROM player_signed_contracts WHERE player_id=5'))[0]).toMatchObject({closed_tick:32,close_reason:'release'});
+ const epoch="INSERT INTO player_contract_clock_epochs VALUES(?,0,1,?,?,'contract-clock-v2')";
+ await expect(run(epoch,gen,h,now*1000)).rejects.toThrow('contract clock HOLD');
+ await expect(run("INSERT INTO player_contract_day_cutoffs VALUES(?,0,0,2,?,'contract-clock-v2')",gen,now*1000)).rejects.toThrow('contract clock HOLD');
+ // Only in this disposable DB, remove precisely these two INSERT HOLD
+ // triggers to seed a hypothetical epoch and 33 artificial day seals.
+ // The approved SQL itself keeps both installed.
+ for(const name of ['player_contract_clock_epochs_hold_insert','player_contract_day_cutoffs_hold_insert'])await run('DROP TRIGGER '+name);
+ await run(epoch,gen,h,now*1000);
+ await db.batch(Array.from({length:33},(_,tick)=>db.prepare("INSERT INTO player_contract_day_cutoffs VALUES(?,?,0,?,?,'contract-clock-v2')").bind(gen,tick,tick+2,now*1000)));
+ const request=(playerId:number,operationKey:string,action:StructuralRequest['action']):StructuralRequest=>({generation:gen,playerId,operationKey,consentDigest:h,action});
+ const terms=(clubKey:string,durationSeasons=1)=>({clubKey,durationSeasons,annualSalaryCc:125,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:125});
+ const time=now*1000+1;
+ const prepare=(q:StructuralRequest)=>prepareWrite(db,q,time);
+ const execute=async(q:StructuralRequest)=>{const a=await prepare(q);if(a.kind!=='fresh')throw Error('expected fresh receipt');await db.batch(a.statements);return a};
+ const raw=(a:Awaited<ReturnType<typeof execute>>,q:StructuralRequest,mode='',result=a.result,digest=a.resultDigest)=>run('INSERT '+mode+' INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)',gen,result.operationOrder,q.operationKey,a.requestHash,result.observedTick,result.worldRevision,time,result.kind,JSON.stringify(result),digest);
+ await rejectUnchanged(()=>run("UPDATE player_signed_contracts SET closed_tick=32,close_reason='release' WHERE player_id=4"));
+ await rejectUnchanged(()=>run("UPDATE player_signed_contracts SET clock_end_tick=32,clock_end_order=1,clock_end_event_order=1,clock_end_kind='release' WHERE player_id=4"));
+ await rejectUnchanged(()=>run('INSERT INTO pc_clock_fact_completions VALUES(?,1)',gen));
+ await rejectUnchanged(()=>run('INSERT INTO pc_clock_fact_obligations VALUES(?,1)',gen));
+ const pre=request(1,'review-precontract',{kind:'precontract_sign',terms:terms('IT-2')});
+ const preReceipt=await execute(pre);
+ expect((await read(db,1,current)).current?.clubKey).toBe('IT-1');
+ expect((await read(db,1,current)).future?.start).toEqual({tick:56,order:0});
+ await rejectUnchanged(()=>prepare(request(1,'review-conflict',{kind:'renewal',terms:terms('IT-1',2)})));
+ await execute(request(1,'review-release',{kind:'mutual_release'}));
+ expect((await read(db,1,current)).current).toBeNull();
+ expect((await read(db,1,current)).future?.start.tick).toBe(56);
+ await execute(request(1,'review-dissolve',{kind:'precontract_dissolve'}));
+ expect((await read(db,1,current)).future).toBeNull();
+ await execute(request(1,'review-free-agent',{kind:'free_agent_sign',terms:terms('IT-3')}));
+ expect((await read(db,1,current)).current).toBeNull();
+ expect((await read(db,1,next)).current?.clubKey).toBe('IT-3');
+ const renewal=request(2,'review-renewal',{kind:'renewal',terms:terms('IT-1',2)});
+ const renewed=await execute(renewal);
+ expect((await read(db,2,next)).current?.end.tick).toBe(112);
+ const override=await execute(request(2,'review-renewal-release',{kind:'mutual_release'}));
+ expect(override.result.termClosure?.storage).toBe('override');
+ expect((await read(db,2,current)).current).toBeNull();
+ expect(await count('player_contract_clock_renewal_overrides')).toBe(1);
+ await execute(request(3,'review-transfer',{kind:'transfer',terms:terms('IT-2')}));
+ await execute(request(3,'review-agent-acquire',{kind:'mandate_acquire',accountId:agentA}));
+ await execute(request(3,'review-agent-transfer',{kind:'mandate_transfer',accountId:agentB}));
+ const historical=await read(db,3,sealed),live=await read(db,3,current);
+ expect(historical.current?.clubKey).toBe('IT-1');expect(historical.mandate).toBeNull();
+ expect(live.current?.clubKey).toBe('IT-2');expect(live.mandate?.accountId).toBe(agentB);expect(live.latestOrder).toBe(9);
+ // An old valid replay must survive a later closure/override; never
+ // append facts or recompute historical entitlement on replay.
+ for(const q of [pre,renewal]){const replay=await prepare(q);expect(replay.kind).toBe('replay');const before=await facts();await db.batch(replay.statements);expect(await facts()).toEqual(before)}
+ for(const mode of ['OR REPLACE','OR IGNORE','OR FAIL'])await rejectUnchanged(()=>raw(preReceipt,pre,mode));
+ await rejectUnchanged(()=>run('UPDATE player_signed_contracts SET annual_salary_cc=126 WHERE player_id=3'));
+ await rejectUnchanged(()=>run('DELETE FROM pc_clock_fact_completions WHERE operation_order=1'));
+ const late=request(4,'review-late-check',{kind:'renewal',terms:terms('IT-1',2)});
+ const candidate=await prepare(late);if(candidate.kind!=='fresh')throw Error('expected fresh rollback fixture');
+ const malformed=structuredClone(candidate.result);malformed.newTerm![6]=126;
+ const digest=await canonicalHash(malformed);
+ for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await rejectUnchanged(()=>raw(candidate,late,mode,malformed,digest));
+ await rejectUnchanged(()=>db.batch([...candidate.statements,abortUnless(db,'SELECT 1 WHERE 0',[])]));
+ expect(await count('player_contract_clock_operations')).toBe(9);
+ expect(await count('pc_clock_fact_obligations')).toBe(9);
+ expect(await count('pc_clock_fact_completions')).toBe(9);
+ expect(renewed.result.operationOrder).toBe(5);
+ // Actual 0061 admission: an immutable Pending destination header blocks
+ // both the planner/CAS and the raw receipt-owned structural writer.
+ const orderPin=await pin(db,{generation:gen,revision:34,seasonNumber:1,day:33,phase:'active'});
+ expect(orderPin.latestOrder).toBe(9);
+ await run('INSERT INTO progression_generation_pins VALUES(?,?,?,?,?)',gen,'fixture','fixture',h,h);
+ const eventId=JSON.stringify(['progression-daily-v1',gen,1,34]);
+ await db.batch([...orderPin.guards,db.prepare('INSERT INTO progression_daily_events(event_id,generation,season,day,source_revision,scope_hash,expected_count,source_snapshot_json,source_participants_hash,source_rules_hash) VALUES(?,?,1,34,34,?,5,?,?,?)').bind(eventId,gen,h,JSON.stringify(snapshot),snapshot.participantsHash,snapshot.rulesHash)]);
+ await rejectUnchanged(()=>db.batch(candidate.statements));
+ await rejectUnchanged(()=>raw(candidate,late));
+ await rejectUnchanged(()=>prepare(late));
+ await expect(run("UPDATE world_state SET day=34,revision=35 WHERE id=1")).rejects.toThrow();
+ const oldReplay=await prepare(pre);expect(oldReplay.kind).toBe('replay');await db.batch(oldReplay.statements);
+ expect(await rows('SELECT * FROM world_state')).toEqual(world);
+ expect(await rows('SELECT * FROM economic_transactions ORDER BY id')).toEqual(journal);
+ expect(await count('payroll_canonical_proofs')).toBe(0);
+ expect(await count('player_contract_day_cutoffs')).toBe(33);
+ console.log('PC_F1_I54_EXACT_ORDINARY_REVIEW',JSON.stringify({digest:approvedDigest,statements:sql.length,ordinaryKinds:8,operations:9,cutoffs:33,worldUnchanged:true,journalUnchanged:true,reviewOnly:true}));
+},90000);
