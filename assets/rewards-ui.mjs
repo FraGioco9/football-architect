@@ -41,7 +41,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
  let signature='';
  function update(){
   if(!active())return;
-  const context=window.faCompetitionContext,read=window.fcCompetitionSeasonReadState;
+  const context=window.fcCompetitionContext,read=window.fcCompetitionSeasonReadState;
   const debug=window.fcDebugEnabled===true;
   const snapshot=window.faWorldState?.get?.();
   const visible=rewardClubTableVisible(snapshot,debug);

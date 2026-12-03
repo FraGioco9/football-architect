@@ -47,7 +47,7 @@ try{
     const page=await context.newPage();
     const response=await page.goto(origin+route,{waitUntil:"load",timeout:25000});
     assert.equal(response?.status(),200,route);
-    if(route.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.faCompetitionContext?.definition);
+    if(route.startsWith('/competitions/'))await page.waitForFunction(()=>!!window.fcCompetitionContext?.definition);
     // Calendar can legitimately remain pending with no public-world source
     // in loopback QA. Use identical enabled control states for both CSS
     // snapshots; real disabled/loading behavior has separate browser QA.

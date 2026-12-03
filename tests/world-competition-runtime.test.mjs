@@ -693,6 +693,8 @@ test('CONTEXT: all 18 routes publish their own immutable empty context before an
   assert.equal(r.loaded.length,count,definition.id);
   assert.equal(new Set(r.loaded).size,count,'one initialization per shared module');
   assert.ok(r.contexts.every(c=>c?.definition.id===definition.id),'context precedes consumers');
+  assert.equal(r.window.faCompetitionContext,undefined,'retired context global is not installed');
+  assert.equal(r.window.faCompetitionContextApi,undefined,'retired context API global is not installed');
   const c=r.window.fcCompetitionContext;
   assert.equal(c.definition.id,definition.id);assert.equal(c.selectedSeason,1);assert.equal(c.seasonData,null);
   assert.ok(Object.isFrozen(c)&&Object.isFrozen(c.definition.rules.phases));
