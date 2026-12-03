@@ -90,7 +90,13 @@ export async function prepareNaturalDevelopment(player:NaturalPlayer,stored:Stor
   check(allocation.allocated[c.attribute]>0,'history without effective allocation');
   return {...c,sources:['Natural Development']};
  });
- const naturalRulesHash=await progressionDigest(['fa-natural-rules-v1',r.version,r.mode,r.baseDailyUnits,r.aptitudeScale,r.youthDecay,r.collapseRate,r.allocation.secondaryShareBps,[r.allocation.weights.essential,r.allocation.weights.support,r.allocation.weights.additional,r.allocation.weights.other,r.allocation.weights.outfieldKeeper]]);
+ const naturalRulesHash=await naturalNumericalRulesHash(r);
  // No committed timestamp or receipt fabricated. Only a proposed mutation.
  return {eventId,playerId:player.playerId,boundary:{...boundary},naturalRulesHash,allocation,attributes:next.attributes,state:next.state as PrivateProgression,changes,worldUpdates:changes.length?affectedWorldUpdates(player,next.attributes,destination):null};
+}
+
+/** Stable fingerprint of the complete provisional rules, independent of object key order. */
+export async function naturalNumericalRulesHash(rules:NaturalNumericalRules){
+ const r=createNaturalNumericalRules(rules);
+ return progressionDigest(['fa-natural-rules-v1',r.version,r.mode,r.baseDailyUnits,r.aptitudeScale,r.youthDecay,r.collapseRate,r.allocation.secondaryShareBps,[r.allocation.weights.essential,r.allocation.weights.support,r.allocation.weights.additional,r.allocation.weights.other,r.allocation.weights.outfieldKeeper]]);
 }

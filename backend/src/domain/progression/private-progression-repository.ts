@@ -24,7 +24,7 @@ const hashPattern=/^[a-f0-9]{64}$/;
 function validateBoundary(boundary:WorldBoundary){
  check(typeof boundary.generation==='string'&&boundary.generation.length===36&&validInteger(boundary.revision,0),'invalid progression boundary');
 }
-async function readSnapshot(db:Database,playerId:number,boundary:WorldBoundary,context:ProgressionContext){
+export async function readPrivateProgressionSnapshot(db:Database,playerId:number,boundary:WorldBoundary,context:ProgressionContext){
  validateBoundary(boundary);check(validInteger(playerId,1),'invalid player identity');
  const {rules,keyVersion,keyCheck,rulesetHash}=requirePrivateProgressionContext(context);
  const {results}=await db.prepare(`SELECT p.id AS player_id,p.world_generation AS origin,p.payload_json,p.entry_season,w.generation,w.revision,w.season_number,w.day,
@@ -56,7 +56,7 @@ async function readSnapshot(db:Database,playerId:number,boundary:WorldBoundary,c
 }
 /** Bounded, consistent read; no ordinary role or public API may call this. */
 export async function readPrivateProgression(db:Database,playerId:number,boundary:WorldBoundary,context:ProgressionContext){
- return (await readSnapshot(db,playerId,boundary,context)).stored;
+ return (await readPrivateProgressionSnapshot(db,playerId,boundary,context)).stored;
 }
 /** Internal keyset inventory for an explicitly authorized introduction run.
  * Discovery is read-only, includes retained identities, excludes future entry
@@ -80,7 +80,7 @@ export async function listPendingProgressionInitialization(db:Database,boundary:
 export async function initializePrivateProgression(db:Database,playerId:number,boundary:WorldBoundary,context:ProgressionContext,nowMs:number):Promise<StoredProgression>{
  check(validInteger(nowMs,1),'invalid initialization timestamp');
  const {rules,keyVersion,keyCheck,rulesetHash,draw}=requirePrivateProgressionContext(context);
- const snapshot=await readSnapshot(db,playerId,boundary,context);
+ const snapshot=await readPrivateProgressionSnapshot(db,playerId,boundary,context);
  if(snapshot.stored)return snapshot.stored;
  check(snapshot.payload.career_status==='active'&&validInteger(snapshot.first.entry_season,0,snapshot.first.season_number),'player is not eligible for initialization');
  const state=await initializeProgression(snapshot.payload.attributes,snapshot.identity,rules,draw);
@@ -102,7 +102,7 @@ export async function initializePrivateProgression(db:Database,playerId:number,b
    abortUnless(db,'SELECT 1 FROM player_progression_state h WHERE h.player_id=? AND (SELECT COUNT(*) FROM player_attribute_xp_state a WHERE a.player_id=h.player_id)=?',[playerId,Object.keys(state.byAttribute).length])
   ]);
  }catch(error){
-  const after=await readSnapshot(db,playerId,boundary,context);
+  const after=await readPrivateProgressionSnapshot(db,playerId,boundary,context);
   if(after.stored&&after.first.payload_json===snapshot.first.payload_json&&after.first.entry_season===snapshot.first.entry_season)return after.stored;
   throw error;
  }
