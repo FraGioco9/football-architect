@@ -483,7 +483,7 @@ export function planExplicitCarryLateralContact({player,ball,velocity,requested,
 // requested line while the body retains momentum across it. Finish the
 // same movement using a braking-distance-compensated receiving waypoint.
 // This is a geometric movement target, not a velocity write or a strike.
-export function planExplicitCarryTurnFollowThrough({player,ball,velocity,requested,configuration,previousCycle,witnessTick}={}){
+export function planExplicitCarryTurnFollowThrough({player,ball,velocity,requested,configuration,previousCycle,witnessTick,ordinaryCycle=null}={}){
  if(!requested||requested.stop||previousCycle?.brakeRequested===true||
     !Number.isSafeInteger(witnessTick)||witnessTick<=0||
     !Number.isSafeInteger(previousCycle?.witnessTick)||previousCycle.witnessTick<=0||
@@ -498,8 +498,17 @@ export function planExplicitCarryTurnFollowThrough({player,ball,velocity,request
  const ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const forward=velocity.x*unit.x+velocity.y*unit.y,transverse=-velocity.x*unit.y+velocity.y*unit.x;
  const relative=-player.vx*unit.y+player.vy*unit.x-transverse;
+ // A low residual speed alone does not establish a safe handoff:
+ // the runner can already be crossing away from the rolling line.
+ // Continue the existing compensation only for the same witness when
+ // ordinary interception is not strike-ready and the existing short
+ // projection would leave the rear-alignment band. Never extend entry.
+ const diverging=continuing&&ordinaryCycle?.witnessTick===witnessTick&&
+  ordinaryCycle.strikeReady===false&&ordinaryCycle.rearRecovery!==true&&
+  ordinaryCycle.stage==='intercept'&&lateral*relative<0&&
+  Math.abs(lateral-relative*.20)>.20;
  if(gap>.85||ahead<.12||Math.abs(lateral)>.45||forward<=.55||
-    Math.abs(transverse)>forward||Math.abs(relative)<=.65)return null;
+    Math.abs(transverse)>forward||(Math.abs(relative)<=.65&&!diverging))return null;
  // Predict the existing short roll horizon and reserve the .42m rear
  // quarter. Compensate for residual relative lateral stopping distance,
  // capped by that same margin; never prescribe a new player velocity.
@@ -628,7 +637,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
   }
   if(requested){
    const follow=planExplicitCarryTurnFollowThrough({player,ball,velocity,requested,configuration,
-    previousCycle,witnessTick:cycle.witnessTick});
+    previousCycle,witnessTick:cycle.witnessTick,ordinaryCycle:cycle});
    if(follow){
     const target=nativeCarryPursuitTarget({target:follow.target,player,ball,unit,team:player.team,polarity:attackPolarity});
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
