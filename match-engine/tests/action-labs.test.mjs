@@ -1278,6 +1278,27 @@ test('#893 real solo LAB accepts per-tick shared Carry intent without replacing 
 
 test('#893 mirrored real Carry Turn trace keeps native movement/contact provenance',{timeout:120000},async()=>{
  const R=await initializeRapier(rapier),results=[];
+ // Test-only trace: preserve exact recorded before/after inputs through
+ // the first authenticated contact. Matched straight carry distinguishes
+ // ordinary release/recapture timing from a directional shoe approach.
+ const firstApproachRow=(frame,previous,id,heading)=>{
+  const p=frame.observedMovementPlayers.find(p=>p.id===id);
+  const q=previous.observedMovementPlayers.find(p=>p.id===id);
+  const body=v=>({x:v.x,y:v.y,vx:v.vx,vy:v.vy,facingRad:v.facingRad});
+  const d=frame.smallSidedMovementDecisions.find(d=>d.id===id);
+  const pair=frame.nativePairedFootEvidence?.[id];
+  const c=d?.carryCycle;
+  return {tick:frame.physicsTick,heading,beforePlayer:body(q),afterPlayer:body(p),
+   beforeBall:{position:previous.ball.position,velocity:previous.ball.velocity},
+   afterBall:{position:frame.ball.position,velocity:frame.ball.velocity},
+   postSolverVelocity:frame.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,
+   kind:d?.kind??null,target:d?.target??null,cycle:c??null,
+   shoes:pair?.locomotionTrace??null,starts:pair?.started??[],ends:pair?.ended??[],active:pair?.active??[],
+   exclusiveStart:pair?.exclusivePhysicalStart===true,exclusiveFootPosition:pair?.exclusiveFootPosition??null,
+   applied:frame.carryMovementObservation.appliedCarryAction,
+   impulse:frame.carryMovementObservation.appliedCarryAction?frame.action?.impulseNs??null:null,
+   rejection:frame.physicalRejectionAudit?.noActionReason??null};
+ };
  for(const shotSide of ['home','away']){
   const dir=shotSide==='home'?1:-1,id=shotSide+'-10';
   const options={shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
@@ -1285,7 +1306,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
   try{
    let prior=lab.snapshot(),turnRequests=0,recoveryTicks=0,touches=0,turnTouches=0,peakGap=0,peakLateral=0;
    const origin=prior.ball.position,contactDiagnostic=carryContactDiagnostic();
-   const contactRows=[],cycleRows=[];
+   const contactRows=[],cycleRows=[],firstTurnApproach=[],firstStraightApproach=[];
+   let firstTurnContact=false;
    const turnSamples=[],turnStages=[{ticks:0,appliedTouches:0,peakGapM:0,firstRedirectTick:null},{ticks:0,appliedTouches:0,peakGapM:0,firstRedirectTick:null}];
    for(let i=0;i<420;i++){
     const intent=carryTurnLabIntent(shotSide,i),heading=intent.heading;
@@ -1314,6 +1336,10 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
      cycleRows.push({tick:f.physicsTick,from:pc?.stage??null,to:c?.stage??null,
       witness:c?.witnessTick??null,ready:c?.strikeReady===true,
       gap:Math.hypot(p.x-f.ball.position.x,p.y-f.ball.position.y)});
+    }
+    if(i>=120&&i<300&&!firstTurnContact){
+     firstTurnApproach.push(firstApproachRow(f,prior,id,heading));
+     firstTurnContact=applied;
     }
     if(i>=120){
      observeCarryContactDiagnostic(contactDiagnostic,f,prior,p,before,intent);
@@ -1357,8 +1383,15 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    const straight=createCurrentActionLab(R,'carry-solo',options);
    const straightStarts=[],straightApplied=[],straightSolver=[];
    try{
+    let straightPrior=straight.snapshot(),firstStraightContact=false;
+    const straightHeading={x:dir,y:0};
     for(let i=0;i<420;i++){
-     const g=straight.step({phase:'control',heading:{x:dir,y:0},stop:false});
+     const g=straight.step({phase:'control',heading:straightHeading,stop:false});
+     if(i>=120&&i<300&&!firstStraightContact){
+      firstStraightApproach.push(firstApproachRow(g,straightPrior,id,straightHeading));
+      firstStraightContact=g.carryMovementObservation.appliedCarryAction;
+     }
+     straightPrior=g;
      if(g.nativePairedFootEvidence?.[id]?.started?.length)straightStarts.push(g.physicsTick);
      if(g.carryMovementObservation.appliedCarryAction)straightApplied.push(g.physicsTick);
      if(g.carryMovementObservation.solverCarryTouches)straightSolver.push(g.physicsTick);
@@ -1370,6 +1403,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
     turn:{starts:series(contactRows.filter(x=>x.starts.length).map(x=>x.tick)),
      applied:series(contactRows.filter(x=>x.applied).map(x=>x.tick)),
      solver:series(contactRows.filter(x=>x.solverTouches>0).map(x=>x.tick))}}));
+   for(const [scenario,rows] of [['turn',firstTurnApproach],['straight',firstStraightApproach]])
+    for(const row of rows)console.log('ME-893 FIRST APPROACH '+JSON.stringify({shotSide,scenario,...row}));
    for(const row of contactRows)console.log('ME-893 CONTACT TICK '+JSON.stringify({shotSide,...row}));
    for(const row of cycleRows)console.log('ME-893 CYCLE TRANSITION '+JSON.stringify({shotSide,...row}));
    console.log('ME-893 TURN SUMMARY '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages}));

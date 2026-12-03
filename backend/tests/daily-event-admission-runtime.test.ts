@@ -4,16 +4,22 @@ import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import type {Database,Statement} from '../src/database.ts';
 import {readWorld} from '../src/world-repository.ts';
+import {readPublicPlayer,readPublicPlayers} from '../src/public-players-read.ts';
+import {readPublicClubRoster,readPublicClubRosterContracts} from '../src/public-club-roster-read.ts';
+import {marketValueIndexVersion} from '../src/player-market-value-index.ts';
 import {createPrivateProgressionContext} from '../src/domain/progression/private-progression-context.ts';
 import {initializePrivateProgression} from '../src/domain/progression/private-progression-repository.ts';
 import {readDailyAdmissionPage} from '../src/domain/progression/daily-event-admission.ts';
 import {prepareDestinationTrainingInput,reconcileClubTrainingConfiguration} from '../src/domain/progression/training-configuration-repository.ts';
-import {prepareIsolatedDestinationUnit,appendIsolatedDestinationMember,appendIsolatedDestinationPage,commitIsolatedDestinationMember,inspectIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
+import {prepareIsolatedDestinationUnit,appendIsolatedDestinationMember,appendIsolatedDestinationPage,commitIsolatedDestinationMember,inspectIsolatedDestinationMember,readAttributeProgressionHistory} from '../src/domain/progression/natural-event-repository.ts';
 import {openIsolatedDailyManifest,sealIsolatedDailyManifest,beginIsolatedDailyProcessing,beginIsolatedDailyReconciliation,reconcileIsolatedDailyPage,completeIsolatedDailyEvent,isolatedDailyCompletionGuard} from '../src/domain/progression/daily-event-manifest-repository.ts';
 test('native destination-day admission, durable freeze and isolated atomic processing',async()=>{
  const bindings=env as any,db=bindings.DB as Database;
  await applyD1Migrations(db,bindings.TEST_MIGRATIONS);
  const {world,club,inactive,payload,core,context,rules,training}=await setupDailyProgressionFixture(db);
+ // F5: compare actual persisted economic terms, not just public display values.
+ const economics=async()=>Promise.all(['player_signed_contracts','player_agent_mandates','economic_transactions','payroll_claims'].map(async table=>(await db.prepare('SELECT * FROM '+table+' ORDER BY 1').all()).results));
+ const economicBefore=await economics();
  const a=await readDailyAdmissionPage(db,world,context,0,2);
  expect(a.boundary.target.day).toBe(8);expect(a.total).toBe(4);expect(a.hasMore).toBe(true);
  expect(a.members.map(m=>[m.playerId,m.trainingClub,m.initialization])).toEqual([[1,club,'present'],[2,null,'required']]);
@@ -142,6 +148,11 @@ test('native destination-day admission, durable freeze and isolated atomic proce
   db.prepare('UPDATE world_state SET day=8,revision=revision+1 WHERE id=1').bind()]);
  const day8=await readWorld(db);
  expect(day8.day).toBe(8);
+ // Current effective term is now visible; capture canonical public reads at
+ // this same source boundary before the Day 9 progression.
+ const publicBefore=await readPublicPlayer(db,1);
+ const rosterBefore=await readPublicClubRoster(db,club);
+ expect(rosterBefore.players.map(p=>p.id)).toEqual([1]);
  const next=await openIsolatedDailyManifest(db,day8,context);
  expect(next.expectedCount).toBe(4);
  expect(next.eventId).not.toBe(id);
@@ -158,4 +169,45 @@ test('native destination-day admission, durable freeze and isolated atomic proce
  expect(await db.prepare('SELECT COUNT(*) n FROM progression_destination_training_receipts WHERE event_id=?').bind(next.eventId).first()).toEqual({n:2});
  expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts WHERE player_id=1 AND event_sequence IN (1,2)').first()).toEqual({n:2});
  expect(await readWorld(db)).toEqual(day8);
+ // F5 T07/T08/T10: real cross-layer projections after two committed daily
+ // events. No schema, new route or public exposure of internal history.
+ expect(await economics()).toEqual(economicBefore);
+ const detail=await readPublicPlayer(db,1);
+ const directory=await readPublicPlayers(db,1);
+ const roster=await readPublicClubRoster(db,club);
+ const contracts=await readPublicClubRosterContracts(db,club);
+ const canonical=JSON.parse((await db.prepare('SELECT payload_json FROM generated_players WHERE id=1').first<{payload_json:string}>())!.payload_json);
+ expect(detail.player.attributes).toEqual(canonical.attributes);
+ expect(directory.players.find(p=>p.id===1)?.attributes).toEqual(canonical.attributes);
+ expect(roster.players.find(p=>p.id===1)?.attributes).toEqual(canonical.attributes);
+ expect(contracts.players.find(p=>p.id===1)?.attributes).toEqual(canonical.attributes);
+ expect(roster.players.map(p=>p.id)).toEqual([1]); // next cutoff is not current affiliation
+ expect(detail.contract).toEqual(publicBefore.contract);
+ expect(detail.representation).toEqual(publicBefore.representation);
+ expect(detail.player.age).toBe(payload.age);
+ expect(detail.player.primary_position).toBe(payload.primary_position);
+ expect(detail.player.secondary_positions).toEqual(payload.secondary_positions);
+ expect(await db.prepare('SELECT config_version,market_value_cc FROM player_market_values WHERE player_id=1').first()).toEqual({config_version:await marketValueIndexVersion(),market_value_cc:detail.player.marketValueBaseCc});
+ for(const key of ['development_aptitude','retirement_age','initial_age','timingQuantilePpb','timing_quantile_ppb','thresholdUnits','threshold_units','residualUnits','residual_units','key_check','keyCheck','ruleset_hash','request_hash','before_hash','after_hash','position_suitability','naturalPositionSuitability','overall','frozen_xp_json','training_input_json']){
+  expect(JSON.stringify([detail,directory,roster,contracts])).not.toContain('"'+key+'"');
+ }
+ await expect(readPublicPlayers(db,1,{attributes:[{key:'development_aptitude',min:1}]} as never)).rejects.toThrow();
+ const history=await readAttributeProgressionHistory(db,1),firstPage=await readAttributeProgressionHistory(db,1,0,1);
+ const secondPage=await readAttributeProgressionHistory(db,1,firstPage.nextSequence,1);
+ expect(history.baseline?.attributes).toEqual(payload.attributes);
+ expect([...firstPage.changes,...secondPage.changes]).toEqual(history.changes);
+ const receiptRows=(await db.prepare('SELECT event_id,day,committed_at_ms,change_count FROM player_progression_event_receipts WHERE player_id=1 ORDER BY event_sequence').all<{event_id:string;day:number;committed_at_ms:number;change_count:number}>()).results;
+ for(const receipt of receiptRows){
+  const changes=history.changes.filter(c=>c.eventId===receipt.event_id);
+  expect(changes).toHaveLength(receipt.change_count);
+  for(const change of changes){
+   expect(change.day).toBe(receipt.day);expect(change.committedAtMs).toBe(receipt.committed_at_ms);
+   expect(change.after).toBeGreaterThan(change.before);
+   expect(change.sources.length).toBeGreaterThan(0);
+   expect(change.sources).not.toContain('Sporting Experience');
+  }
+ }
+ for(const playerId of [4,5]){
+  expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts WHERE player_id=?').bind(playerId).first()).toEqual({n:0});
+ }
 });
