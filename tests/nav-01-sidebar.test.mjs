@@ -133,7 +133,11 @@ test('Explore Players comes before Clubs and opens the public directory (not Adm
   assert.match(html,/<th scope="col" class="app-players-flag-col"><button[^>]*data-players-sort="nationality"[^>]*><span class="app-players-sort-label"><span class="sr-only" data-app-i18n="playersNationality">Nationality<\/span>/);
   const columns=[...html.matchAll(/data-app-i18n="playersColumn[^"]+">([^<]+)<\/span>/g)].map(m=>m[1]);
  assert.deepEqual(columns,['Player','Positions','Age','Height','Foot']);
- assert.ok(html.includes('<td colspan="8">'));
+ const directory=html.match(/<table class="app-players-table" data-players-public>[\s\S]*?<\/table>/)?.[0];
+ assert.ok(directory);
+ assert.equal((directory.match(/<th scope="col"/g)||[]).length,9);
+ assert.equal((directory.match(/<td colspan="9">/g)||[]).length,5);
+ assert.match(directory,/data-players-sort="agent"/);
  assert.doesNotMatch(html,/\/admin\/players/);
  assert.equal(publicRequestFile('/players'),'players/index.html');
  assert.equal(isAllowlistedPublicPath('players/index.html'),true);
