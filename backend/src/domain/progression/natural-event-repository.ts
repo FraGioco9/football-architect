@@ -293,7 +293,7 @@ async function observeDestination(db:Database,playerId:number,source:WorldV1,con
  const expected=expectedDailyUnit(m),status=classifyDailyUnit(next.eventId,expected,actual);
  if(r)check(projectedHash===expected.derivedHash,'canonical derived projection changed');
  const guards=[abortUnless(db,`SELECT 1 FROM generated_players p JOIN progression_daily_events d ON d.event_id=?
- JOIN world_state w ON w.id=1 WHERE p.id=? AND p.payload_json=? AND d.phase='Reconciliation'
+ JOIN world_state w ON w.id=1 WHERE p.id=? AND p.payload_json=? AND d.phase IN ('Reconciliation','Completed')
  AND w.generation=d.generation AND w.revision=d.source_revision AND w.season_number=d.season AND w.day+1=d.day`,[next.eventId,playerId,snapshot.first.payload_json]),exactXpGuard(db,playerId,stored.state)];
  return {m,expected,actual,status,guards,history,payloadJson:snapshot.first.payload_json,xpJson:JSON.stringify(xpRows(stored.state)),index,version,update};
 }
@@ -306,7 +306,7 @@ export async function inspectIsolatedDestinationMember(db:Database,playerId:numb
 /** Reconcile a committed unit; repair a stale index via CAS only. */
 export async function reconcileIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext){
  let o=await observeDestination(db,playerId,source,context);
- if(o.status==='missing'||o.m.phase!=='Reconciliation')throw Error('daily unit not ready for reconciliation');
+ if(o.status==='missing'||!['Reconciliation','Completed'].includes(o.m.phase))throw Error('daily unit not ready for reconciliation');
  if(o.status==='reconcile'){
   await db.batch([...o.guards,abortUnless(db,'SELECT 1 FROM player_progression_event_receipts WHERE event_id=? AND player_id=? AND request_hash=? AND committed_at_ms=?',[o.m.event_id,playerId,o.m.request_hash,o.actual.receipt!.committedAtMs]),
    abortUnless(db,'SELECT 1 FROM player_market_values WHERE player_id=? AND input_revision=? AND config_version IS ? AND market_value_cc IS ?',[playerId,o.index.input_revision,o.index.config_version,o.index.market_value_cc]),
@@ -317,7 +317,9 @@ export async function reconcileIsolatedDestinationMember(db:Database,playerId:nu
  check(o.status==='complete','daily reconciliation incomplete');
  const x=o.actual,values=[o.m.event_id,playerId,o.payloadJson,o.xpJson,JSON.stringify(o.history),x.stateHash,x.historyHash,x.derivedHash,x.receipt!.committedAtMs,o.index.input_revision,o.version,o.index.market_value_cc];
  await db.batch([...o.guards,
-  db.prepare(`INSERT OR IGNORE INTO progression_daily_reconciliation(event_id,player_id,observed_payload_json,observed_xp_json,observed_history_json,state_hash,history_hash,derived_hash,committed_at_ms,index_revision,index_version,index_value) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...values),
+  db.prepare(`INSERT INTO progression_daily_reconciliation_evidence(event_id,player_id,observed_payload_json,observed_xp_json,observed_history_json,state_hash,history_hash,derived_hash,committed_at_ms,index_revision,index_version,index_value,proof_sequence)
+ SELECT ?,?,?,?,?,?,?,?,?,?,?,?,COALESCE((SELECT MAX(proof_sequence) FROM progression_daily_reconciliation_evidence WHERE event_id=? AND player_id=?),0)+1
+ WHERE NOT EXISTS(SELECT 1 FROM progression_daily_reconciliation q WHERE q.event_id=? AND q.player_id=? AND q.observed_payload_json=? AND q.observed_xp_json=? AND q.observed_history_json=? AND q.state_hash=? AND q.history_hash=? AND q.derived_hash=? AND q.committed_at_ms=? AND q.index_revision=? AND q.index_version=? AND q.index_value IS ?)`).bind(...values,o.m.event_id,playerId,...values),
   abortUnless(db,`SELECT 1 FROM progression_daily_reconciliation q WHERE q.event_id=? AND q.player_id=? AND q.observed_payload_json=? AND q.observed_xp_json=? AND q.observed_history_json=? AND q.state_hash=? AND q.history_hash=? AND q.derived_hash=? AND q.committed_at_ms=? AND q.index_revision=? AND q.index_version=? AND q.index_value IS ?
  AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation s WHERE s.event_id=q.event_id AND s.player_id=q.player_id)`,values)]);
  return {playerId,status:'complete' as const};

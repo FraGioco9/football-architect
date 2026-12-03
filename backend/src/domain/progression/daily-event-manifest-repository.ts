@@ -95,7 +95,7 @@ type ProofRow=Member&{state_hash:string;observed_history_hash:string;observed_de
 export async function reconcileIsolatedDailyPage(db:Database,source:WorldV1,context:ProgressionContext,afterPlayerId=0,limit=DAILY_MANIFEST_PAGE_SIZE){
  check(Number.isSafeInteger(afterPlayerId)&&afterPlayerId>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=DAILY_MANIFEST_PAGE_SIZE,'invalid reconciliation page');
  const id=nextDailyBoundary(source).eventId,h=await header(db,id);
- if(!h||h.phase!=='Reconciliation'||h.source_revision!==source.revision)throw Error('daily reconciliation unavailable');
+ if(!h||!['Reconciliation','Completed'].includes(h.phase)||h.source_revision!==source.revision)throw Error('daily reconciliation unavailable');
  const {results}=await db.prepare('SELECT player_id FROM progression_daily_manifest WHERE event_id=? AND player_id>? ORDER BY player_id LIMIT ?').bind(id,afterPlayerId,limit).all<{player_id:number}>();
  for(const m of results)await reconcileIsolatedDestinationMember(db,m.player_id,source,context);
  return {count:results.length,nextPlayerId:results.at(-1)?.player_id??afterPlayerId};

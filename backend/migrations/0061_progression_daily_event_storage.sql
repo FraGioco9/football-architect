@@ -168,9 +168,10 @@ CREATE VIEW progression_missing_daily_receipts AS
  OR r.after_hash<>m.after_hash OR r.change_count<>m.change_count OR r.event_sequence<>m.prior_sequence+1
  OR r.world_generation<>d.generation OR r.world_revision<>d.source_revision OR r.season<>d.season OR r.day<>d.day
  OR r.change_count<>(SELECT COUNT(*) FROM player_attribute_progression_history h WHERE h.event_id=m.event_id AND h.player_id=m.player_id);
-CREATE TABLE progression_daily_reconciliation (
+CREATE TABLE progression_daily_reconciliation_evidence (
  event_id TEXT NOT NULL,
  player_id INTEGER NOT NULL,
+ proof_sequence INTEGER NOT NULL CHECK(typeof(proof_sequence)='integer' AND proof_sequence>=1),
  observed_payload_json TEXT NOT NULL CHECK(json_valid(observed_payload_json)),
  observed_xp_json TEXT NOT NULL CHECK(json_valid(observed_xp_json) AND json_type(observed_xp_json)='array'),
  observed_history_json TEXT NOT NULL CHECK(json_valid(observed_history_json) AND json_type(observed_history_json)='array'),
@@ -181,9 +182,15 @@ CREATE TABLE progression_daily_reconciliation (
  index_revision INTEGER NOT NULL CHECK(typeof(index_revision)='integer' AND index_revision>=0),
  index_version TEXT NOT NULL,
  index_value INTEGER,
- PRIMARY KEY(event_id,player_id),
+ PRIMARY KEY(event_id,player_id,proof_sequence),
  FOREIGN KEY(event_id,player_id) REFERENCES progression_daily_manifest(event_id,player_id) ON DELETE RESTRICT
 );
+-- Preserve every prior observation. Only the latest proof is considered
+-- at the barrier, and a superseding proof can change derived index facts only.
+CREATE VIEW progression_daily_reconciliation AS
+ SELECT q.* FROM progression_daily_reconciliation_evidence q
+ WHERE q.proof_sequence=(SELECT MAX(p.proof_sequence) FROM progression_daily_reconciliation_evidence p
+ WHERE p.event_id=q.event_id AND p.player_id=q.player_id);
 -- Compare observations to authoritative rows, including exact set equality.
 CREATE VIEW progression_stale_daily_reconciliation AS
  SELECT o.event_id,o.player_id FROM progression_daily_reconciliation o
@@ -206,16 +213,21 @@ CREATE VIEW progression_stale_daily_reconciliation AS
  ON h.player_id=o.player_id AND h.event_id=o.event_id AND h.attribute_id=json_extract(j.value,'$[0]')
  WHERE h.attribute_id IS NULL OR h.before_value IS NOT json_extract(j.value,'$[1]')
  OR h.after_value IS NOT json_extract(j.value,'$[2]') OR h.source_mask IS NOT json_extract(j.value,'$[3]'));
-CREATE TRIGGER progression_daily_reconciliation_insert_guard AFTER INSERT ON progression_daily_reconciliation
+CREATE TRIGGER progression_daily_reconciliation_insert_guard AFTER INSERT ON progression_daily_reconciliation_evidence
 WHEN NOT EXISTS(SELECT 1 FROM progression_daily_events d JOIN world_state w ON w.id=1
- WHERE d.event_id=NEW.event_id AND d.phase='Reconciliation' AND w.generation=d.generation
+ WHERE d.event_id=NEW.event_id AND (d.phase='Reconciliation' OR (d.phase='Completed' AND NEW.proof_sequence>1)) AND w.generation=d.generation
  AND w.revision=d.source_revision AND w.season_number=d.season AND w.day+1=d.day)
+ OR NEW.proof_sequence<>COALESCE((SELECT MAX(p.proof_sequence)+1 FROM progression_daily_reconciliation_evidence p WHERE p.event_id=NEW.event_id AND p.player_id=NEW.player_id AND p.proof_sequence<>NEW.proof_sequence),1)
+ OR (NEW.proof_sequence>1 AND NOT EXISTS(SELECT 1 FROM progression_daily_reconciliation_evidence p
+ WHERE p.event_id=NEW.event_id AND p.player_id=NEW.player_id AND p.proof_sequence=NEW.proof_sequence-1
+ AND p.observed_payload_json=NEW.observed_payload_json AND p.observed_xp_json=NEW.observed_xp_json AND p.observed_history_json=NEW.observed_history_json
+ AND p.state_hash=NEW.state_hash AND p.history_hash=NEW.history_hash AND p.derived_hash=NEW.derived_hash AND p.committed_at_ms=NEW.committed_at_ms))
  OR EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=NEW.event_id AND x.player_id=NEW.player_id)
  OR EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=NEW.event_id AND x.player_id=NEW.player_id)
 BEGIN SELECT RAISE(ABORT,'invalid daily reconciliation evidence'); END;
-CREATE TRIGGER progression_daily_reconciliation_no_update BEFORE UPDATE ON progression_daily_reconciliation
+CREATE TRIGGER progression_daily_reconciliation_no_update BEFORE UPDATE ON progression_daily_reconciliation_evidence
 BEGIN SELECT RAISE(ABORT,'immutable daily reconciliation'); END;
-CREATE TRIGGER progression_daily_reconciliation_no_delete BEFORE DELETE ON progression_daily_reconciliation
+CREATE TRIGGER progression_daily_reconciliation_no_delete BEFORE DELETE ON progression_daily_reconciliation_evidence
 BEGIN SELECT RAISE(ABORT,'immutable daily reconciliation'); END;
 -- A sealed candidate enters isolated processing after exact source checks.
 -- Completion independently requires all receipts and still-current observations.
