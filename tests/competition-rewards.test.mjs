@@ -644,3 +644,54 @@ test('S0-01: per-club Rewards visibility follows canonical kickoff, not amounts 
  assert.equal(rewardClubTableVisible({source:'dev',current:{season:1,day:1}},false),false,'source switch cannot use stale DEV clock');
  assert.equal(rewardClubTableVisible(authoritative(1,'active',1),true),false,'source switch cannot use stale public clock');
 });
+
+test('mounted Rewards follows the canonical world publisher and disposes with the page',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const listeners=new Map();
+ const window={
+  addEventListener(name,fn){if(!listeners.has(name))listeners.set(name,new Set());listeners.get(name).add(fn)},
+  removeEventListener(name,fn){listeners.get(name)?.delete(fn)}
+ };
+ const emit=name=>{for(const fn of listeners.get(name)||[])fn()};
+ const node=()=>({dataset:{},hidden:false,textContent:'',setAttribute(k,v){this[k]=v},append(){},querySelectorAll(){return []}});
+ const panel=node(),status=node(),heading=node(),legend=node(),table=node(),tbody=node();
+ const note={textContent:'reference'};
+ const map={'[data-season-reward-rows]':tbody,'[data-season-reward-status]':status,'[data-season-reward-legend]':legend,'[data-season-reward-table]':panel,'#reward-calculation-note':note};
+ const competition={dataset:{competitionRewards:'IT-1'},isConnected:true,querySelector:key=>map[key],insertBefore(a,b){a.nextElementSibling=b;b.nextElementSibling=null}};
+ table.querySelector=()=>heading;
+ tbody.closest=()=>table;tbody.innerHTML='<tr data-reward-placeholder></tr>';tbody.querySelector=()=>tbody.innerHTML.includes('data-reward-placeholder')?{}:null;
+ let renders=0;
+ tbody.replaceChildren=()=>{renders++;tbody.innerHTML='rows'};
+ legend.nextElementSibling=panel;
+ const document={documentElement:{lang:'en'},querySelector:()=>null,querySelectorAll:()=>[],createElement:node};
+ window.document=document;
+ let disconnected=0,model=null;
+ const sandbox={window,document,location:{pathname:'/'},MutationObserver:class{observe(){}disconnect(){disconnected++}},
+  rewardClubTableVisible,rewardSeasonFinished,seasonRewardReference:()=>model,formatRewardBaseAmount:String};
+ runInNewContext(read('assets/world-clock-adapter.js'),sandbox);
+ const code=read('assets/rewards-ui.mjs').replace(/^import .*;\r?\n/gm,'').replace(/\bexport function /g,'function ');
+ runInNewContext(code,sandbox);
+ const state=window.fcWorldState;
+ const world=(revision,seasonNumber,day,phase)=>({schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision,seasonNumber,day,phase});
+ const accept=(...args)=>assert.equal(state.acceptWorld(world(...args),state.beginRead()),true);
+ window.fcCompetitionContext={selectedSeason:1,definition:{id:'IT-1'}};
+ window.fcCompetitionSeasonReadState={id:'IT-1',season:1,state:'available'};
+ const dispose=window.fcMountCompetitionRewards(competition);
+ assert.equal(window.fcMountCompetitionRewards(competition),dispose,'mount is idempotent');
+ assert.equal(panel.hidden,true,'cold world');
+ accept(1,0,0,'unstarted');assert.equal(panel.hidden,true,'Season 0');
+ accept(2,1,0,'preparing');assert.equal(panel.hidden,true,'preparing Season 1');
+ model={rows:[{id:'IT-1',club:{primaryName:'Fixture',countryId:'IT',clubId:1},amount:100}],pending:false};
+ accept(3,1,1,'active');assert.equal(panel.hidden,false);assert.equal(renders,1);assert.equal(heading.textContent,'Estimated rewards');
+ accept(4,1,2,'active');emit('fc:source-change');assert.equal(renders,1,'unchanged model is not rebuilt');
+ accept(5,1,56,'closed');assert.equal(heading.textContent,'Rewards');assert.equal(panel.nextElementSibling,legend);assert.equal(renders,1);
+ model=null;assert.equal(state.unavailable(state.beginRead()),true);assert.equal(panel.hidden,false);assert.equal(status.hidden,false);assert.equal(table['aria-busy'],'false');
+ window.fcDebugEnabled=true;state.setSource({kind:'dev',current:{season:0,day:0}});assert.equal(panel.hidden,true);
+ state.setSource({kind:'dev',current:{season:1,day:1}});assert.equal(panel.hidden,false);
+ dispose();dispose();assert.equal(disconnected,1);
+ assert.ok([...listeners.values()].every(group=>group.size===0),'all scoped DOM event listeners removed');
+ state.setSource({kind:'dev',current:{season:0,day:0}});assert.equal(panel.hidden,false,'disposed scope never updates');
+ const second=window.fcMountCompetitionRewards(competition);assert.notEqual(second,dispose);assert.equal(panel.hidden,true,'remount sees latest world');second();
+ assert.equal(disconnected,2);
+});
