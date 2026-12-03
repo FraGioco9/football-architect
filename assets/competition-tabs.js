@@ -406,7 +406,7 @@
     while(cleanups.length)cleanups.pop()();
     if(window.faCompetitionRoute===routeApi){
       delete window.faCompetitionRoute;
-      for(const key of ["competitionView","competitionSeasonUnavailable","fcCompetitionSeasonVerified","faTabsRestored"])delete document.documentElement.dataset[key];
+      for(const key of ["competitionView","competitionSeasonUnavailable","fcCompetitionSeasonVerified","fcTabsRestored"])delete document.documentElement.dataset[key];
     }
     if(mounted?.dispose===dispose)mounted=null;
   }
@@ -429,7 +429,7 @@
       restoringTabScroll=false;
       // A saved scroll offset wins over automatic active-tab visibility on refresh.
       if(savedTabScroll===null)revealSelectedTab();else syncTabOverflow();
-      document.documentElement.dataset.faTabsRestored="true";
+      document.documentElement.dataset.fcTabsRestored="true";
     });
   });
   return dispose;

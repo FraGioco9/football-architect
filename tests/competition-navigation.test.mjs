@@ -525,14 +525,18 @@ test('NAV-PERSIST-01 Competition tabs dispose stale routes, subscriptions and sc
  assert.equal(s.window.location.href,target);assert.equal(observed,0);
  dispose();dispose();assert.equal(s.subscriptions.size,0);assert.equal(s.window.faCompetitionRoute,undefined);
  assert.equal(s.events.popstate,undefined);assert.equal(s.events.resize,undefined);assert.equal(s.tabs[2].events.click,undefined);assert.equal(s.observers[0].disconnected,true);
- for(const frame of s.frames.splice(0))frame();assert.equal(s.document.documentElement.dataset.faTabsRestored,undefined);
+ for(const frame of s.frames.splice(0))frame();assert.equal(s.document.documentElement.dataset.fcTabsRestored,undefined);
  s.window.history.pushState(null,'','/competitions/it-2/fixtures?season=1&matchday=12');
  const fresh=s.window.fcMountCompetitionTabs(s.document),freshApi=s.window.faCompetitionRoute;
  assert.notEqual(fresh,dispose);assert.notEqual(freshApi,api);assert.equal(freshApi.get().matchday,12);
  const current=s.window.location.href;api.set({view:'history'});assert.equal(api.setPublicSeasonLimit(2),false);stalePop();staleClick();staleWorld({source:'authoritative',worldStatus:'ready',world:{seasonNumber:2}});
  assert.equal(s.window.location.href,current);assert.equal(observed,0);assert.equal(s.subscriptions.size,1);
  freshApi.set({view:'stats'});assert.equal(s.window.location.pathname,'/competitions/it-2/stats');
+ for(let i=0;i<2;i++)for(const frame of s.frames.splice(0))frame();
+ assert.equal(s.document.documentElement.dataset.fcTabsRestored,'true');
+ assert.equal(s.document.documentElement.dataset.faTabsRestored,undefined);
  fresh();assert.equal(s.subscriptions.size,0);assert.equal(s.observers[1].disconnected,true);
+ assert.equal(s.document.documentElement.dataset.fcTabsRestored,undefined);
 });
 
 test('NAV-PERSIST-01 History season links stay in the current competition controller',()=>{

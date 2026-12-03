@@ -692,7 +692,7 @@ try{
    // two-frame restorer has stopped ignoring user scroll events.
    await page.waitForFunction(()=>{
     const strip=document.querySelector(".app-competition-tabs");
-    return document.documentElement.dataset.faTabsRestored==="true"&&
+    return document.documentElement.dataset.fcTabsRestored==="true"&&
      strip&&strip.scrollWidth-strip.clientWidth>120;
    });
    await page.locator(".app-competition-tabs").evaluate(el=>{el.scrollLeft=120});
