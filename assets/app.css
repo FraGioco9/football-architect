@@ -2128,7 +2128,7 @@ body.app-body .app-players-tabs:not(.club-roster-tabs) .app-competition-tab{
  /* Show a plus button only if the full comma-separated list cannot fit. */
  .fa-positions-layout{display:flex;align-items:center;gap:4px;min-width:0;width:100%;height:28px;white-space:nowrap}
  .fa-positions-visible{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .fa-positions-cell[data-fa-compact="true"] .fa-positions-more{display:inline-flex}
+ .fa-positions-cell[data-fc-compact="true"] .fa-positions-more{display:inline-flex}
  .fa-positions-more{display:none;align-items:center;justify-content:center;flex:0 0 auto;min-width:22px;width:auto;height:22px;min-height:22px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;padding:0 4px;-webkit-tap-highlight-color:transparent}
  .fa-positions-more:hover,.fa-positions-more[aria-expanded="true"]{border-color:var(--focus)}
  .fa-positions-more:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
