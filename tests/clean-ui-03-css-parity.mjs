@@ -64,14 +64,6 @@ try{
       .filter(a=>a.playState==="running"&&Number.isFinite(a.effect?.getComputedTiming().endTime))
       .map(a=>a.finished.catch(()=>{})));
     });
-    // Compare the hydrated state, not an arbitrary instant during asynchronous
-    // standings first paint. The real table may legitimately be concealed by
-    // the skeleton while the data provider is pending.
-    if(route==='/competitions/it-1/standings')await page.waitForFunction(()=>{
-     const state=document.documentElement.dataset;
-     return state.faStandingsLoading==='false'&&
-      !['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'].some(key=>state[key]==='true');
-    });
     await page.evaluate(async()=>{await document.fonts.ready});
     // Calendar controls change color after hydration. Capture settled styles
     // on both sides, never mid-way through a finite CSS color transition.
@@ -83,6 +75,17 @@ try{
        .filter(a=>a.playState==="running"&&Number.isFinite(a.effect?.getComputedTiming().endTime));
       await Promise.all(running.map(a=>a.finished.catch(()=>{})));
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    // The loading flags can settle before the rendered standings wrapper.
+    // Wait for the desktop table itself on both stylesheets before sampling.
+    if(route==='/competitions/it-1/standings')await page.waitForFunction(()=>{
+     const state=document.documentElement.dataset;
+     if(state.faStandingsLoading!=='false'||
+        ['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'].some(key=>state[key]==='true'))return false;
+     const table=document.querySelector('#competition-panel-standings > .app-world-standings .app-world-standing-table');
+     if(!table)return false;
+     if(matchMedia('(max-width:620px)').matches)return true;
+     return table.getBoundingClientRect().width>0&&getComputedStyle(table).visibility==='visible';
     });
     const {computed,standingsState}=await page.evaluate(({selectors,cssProperties,calendar,standings})=>{
      // CSS-only parity compares the same settled table on both stylesheets,
