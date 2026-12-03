@@ -88,3 +88,36 @@ export function resolveOrderedContractFacts(s:Scope,terms:readonly OrderedTerm[]
  const agent=representation[0];
  return {current:projectTerm(current[0]),future:projectTerm(future[0]),mandate:agent?{id:agent.fact.id,accountId:agent.fact.accountId,start:agent.fact.start,end:agent.end}:null};
 }
+
+/** R3 V2: resolve training affiliation at a certified destination-day pin.
+ * The caller must bind the pin to immutable event admission and supply complete
+ * receipt-verified facts. This is not a live roster reader or an authority.
+ * Later ordinary operations must not alter this historical training episode.
+ */
+export type OrderedTrainingTerm=OrderedTerm & Readonly<{legacyCloseReason:'expiry'|'release'|'transfer'|'retirement'|null}>;
+export function resolveOrderedTrainingAffiliation(s:Scope,terms:readonly OrderedTrainingTerm[]){
+ if(s.point.order!==0)return invalid();
+ const {current}=resolveOrderedContractFacts(s,terms,[]);
+ for(const t of terms){
+  if((t.legacyEndTick===null)!==(t.legacyCloseReason===null)||
+   (t.legacyCloseReason!==null&&!['expiry','release','transfer','retirement'].includes(t.legacyCloseReason))||
+   (t.legacyCloseReason==='expiry'&&t.legacyEndTick!==t.scheduledEndTick))return invalid();
+ }
+ if(!current)return null;
+ const visible=terms.filter(t=>t.signedOrder<=s.watermark).map(fact=>({fact,end:termEnd(s,fact),
+  reason:fact.override&&fact.override.eventOrder<=s.watermark?fact.override.kind:
+   fact.end&&fact.end.eventOrder<=s.watermark?fact.end.kind:fact.legacyCloseReason}))
+  .filter(({fact,end})=>cmp(fact.start,end)<0&&cmp(fact.start,s.point)<=0)
+  .sort((a,b)=>cmp(a.fact.start,b.fact.start));
+ let episodeId:number|null=null;
+ for(let i=0;i<visible.length;i++){
+  const row=visible[i],previous=visible[i-1];
+  if(!previous||previous.fact.clubKey!==row.fact.clubKey||cmp(previous.end,row.fact.start)!==0||
+   !['expiry','renewal'].includes(previous.reason??''))episodeId=row.fact.id;
+  if(row.fact.id===current.id){
+   if(episodeId===null)return invalid();
+   return {contractId:current.id,clubKey:current.clubKey,episodeId};
+  }
+ }
+ return invalid();
+}

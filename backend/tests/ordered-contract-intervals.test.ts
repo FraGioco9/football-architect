@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveOrderedContractFacts as resolve,type OrderedTerm,type OrderedMandate} from '../src/ordered-contract-intervals.ts';
+import {resolveOrderedContractFacts as resolve,resolveOrderedTrainingAffiliation,type OrderedTerm,type OrderedMandate,type OrderedTrainingTerm} from '../src/ordered-contract-intervals.ts';
 type Scope=Parameters<typeof resolve>[0];
 const generation='00000000-0000-4000-8000-000000000001';
 const at=(tick:number,order=0)=>({tick,order});
@@ -26,3 +26,45 @@ test('reject overlapping and multiple disjoint future commitments',()=>{reject(s
 test('reject closure metadata, nonterminal override and missing recipient',()=>{reject(scope(4,1),[term(1,{end:close(4,0,1,'transfer')})],[]);reject(scope(4,1),[term(1,{override:close(4,1,1,'release')})],[]);reject(scope(4),[],[mandate(1,{accountId:''})])});
 test('projection never exposes a closure beyond its watermark',()=>{const t=term(1,{end:close(4,1,1,'transfer')}),m=mandate(1,{end:close(4,2,2,'transfer')});const old=resolve(scope(4),[t],[m]);assert.deepEqual(old.current,{id:1,clubKey:'IT-1',start:at(0),end:at(56)});assert.deepEqual(old.mandate,{id:1,accountId:'agent-a',start:at(0),end:null})});
 test('later epoch admits certified baseline facts without fabricating a prior cutoff',()=>{check(scope(56,0,0,56),[term(1,{scheduledEndTick:112})],[mandate(1)],[1,null,1]);reject(scope(55,0,0,56),[term(1,{scheduledEndTick:112})],[mandate(1)])});
+
+const trainingTerm=(id:number,extra:Partial<OrderedTrainingTerm>={}):OrderedTrainingTerm=>({...term(id),legacyCloseReason:null,...extra});
+const training=(tick:number,watermark:number,terms:OrderedTrainingTerm[])=>resolveOrderedTrainingAffiliation(scope(tick,0,watermark),terms);
+const affiliation=(contractId:number,clubKey:string,episodeId:number)=>({contractId,clubKey,episodeId});
+test('R3 frozen training pin survives later transfer and release, independent of live affiliation',()=>{
+ const t=[trainingTerm(1,{end:close(7,1,1,'transfer')}),trainingTerm(2,{clubKey:'IT-2',start:at(7,1),signedOrder:1,end:close(7,2,2,'release')})];
+ assert.deepEqual(training(8,0,t),affiliation(1,'IT-1',1));
+ assert.deepEqual(training(8,1,t),affiliation(2,'IT-2',2));
+ assert.equal(training(8,2,t),null);
+});
+test('R3 same-club renewal visible at pin retains original training episode',()=>{
+ const t=[trainingTerm(1,{end:close(8,0,1,'renewal')}),trainingTerm(2,{start:at(8),signedOrder:1,scheduledEndTick:112})];
+ assert.deepEqual(training(8,0,t),affiliation(1,'IT-1',1));
+ assert.deepEqual(training(8,1,t),affiliation(2,'IT-1',1));
+});
+test('R3 release override breaks continuity only after its order',()=>{
+ const t=[trainingTerm(1,{end:close(8,0,1,'renewal'),override:close(7,2,2,'release')}),trainingTerm(2,{start:at(8),signedOrder:1,scheduledEndTick:112})];
+ assert.deepEqual(training(8,1,t),affiliation(2,'IT-1',1));
+ assert.deepEqual(training(8,2,t),affiliation(2,'IT-1',2));
+});
+test('R3 legacy expiry retains continuity, legacy release and real gaps break it',()=>{
+ const next=trainingTerm(2,{start:at(56),scheduledEndTick:112});
+ assert.deepEqual(training(56,0,[next,trainingTerm(1,{legacyEndTick:56,legacyCloseReason:'expiry'})]),affiliation(2,'IT-1',1));
+ assert.deepEqual(training(56,0,[next,trainingTerm(1,{legacyEndTick:56,legacyCloseReason:'release'})]),affiliation(2,'IT-1',2));
+ assert.deepEqual(training(56,0,[next,trainingTerm(1,{legacyEndTick:55,legacyCloseReason:'release'})]),affiliation(2,'IT-1',2));
+});
+test('R3 same-day return to original club starts a new episode',()=>{
+ const t=[trainingTerm(1,{end:close(7,1,1,'transfer')}),trainingTerm(2,{clubKey:'IT-2',start:at(7,1),signedOrder:1,end:close(7,2,2,'transfer')}),trainingTerm(3,{start:at(7,2),signedOrder:2})];
+ assert.deepEqual(training(8,0,t),affiliation(1,'IT-1',1));
+ assert.deepEqual(training(8,2,t),affiliation(3,'IT-1',3));
+});
+test('R3 future precontract cancellation cannot rewrite the original training pin',()=>{
+ const t=[trainingTerm(1,{legacyEndTick:56,legacyCloseReason:'expiry'}),trainingTerm(2,{clubKey:'IT-2',start:at(56),signedOrder:1,scheduledEndTick:112,end:close(40,2,2,'future_dissolution')})];
+ assert.deepEqual(training(56,1,t),affiliation(2,'IT-2',2));
+ assert.equal(training(56,2,t),null);
+});
+test('R3 fail closed on invalid pin, missing legacy reason and overlapping facts',()=>{
+ assert.throws(()=>resolveOrderedTrainingAffiliation(scope(8,1),[trainingTerm(1)]),/invalid_ordered_contract_evidence/);
+ assert.throws(()=>training(8,0,[trainingTerm(1,{legacyEndTick:7})]),/invalid_ordered_contract_evidence/);
+ assert.throws(()=>training(8,0,[trainingTerm(1,{legacyEndTick:7,legacyCloseReason:'expiry'})]),/invalid_ordered_contract_evidence/);
+ assert.throws(()=>training(8,0,[trainingTerm(1),trainingTerm(2)]),/invalid_ordered_contract_evidence/);
+});
