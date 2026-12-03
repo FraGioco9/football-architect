@@ -23,7 +23,11 @@ test('PAGE-LOAD-03C: all 18 routes publish canonical Rules and view-specific res
    assert.ok(html.includes(viewSkeletonScript(view)),slug+' '+view+' canonical parser-time bootstrap');
   }
   assert.equal((html.match(/data-view-skeleton-first-paint=/g)||[]).length,3,slug+' three parser-time view bootstraps');
-  assert.equal((html.match(/data-fa-competition-selected-panel-first-paint/g)||[]).length,1,slug+' parser-time selected panel correction');
+  assert.equal((html.match(/data-fc-competition-selected-panel-first-paint/g)||[]).length,1,slug+' parser-time selected panel correction');
+  for(const marker of ['competition-tabs-scroll-first-paint','competition-preboot','postseason-first-paint-ready','rewards-first-paint-ready']){
+   assert.equal(html.split('data-fc-'+marker).length-1,1,slug+' one canonical '+marker);
+  }
+  assert.doesNotMatch(html,/data-fa-(?:competition-(?:selected-panel-first-paint|tabs-scroll-first-paint|preboot)|postseason-first-paint-ready|rewards-first-paint-ready)/,slug+' no retired bootstrap markers');
  }
 });
 
@@ -44,7 +48,7 @@ test('QA-11: all generated competition templates expose accessible loading Stats
 });
 test('PAGE-LOAD-03C: parser-time selected view exclusively unhides its panel',()=>{
  const html=read('competitions/it-1/index.html');
- const startTag='<script data-fa-competition-selected-panel-first-paint>';
+ const startTag='<script data-fc-competition-selected-panel-first-paint>';
  const start=html.indexOf(startTag);
  const code=start<0?'':html.slice(start+startTag.length,html.indexOf('</script>',start));
  assert.ok(code,'the static parser-time view selector must exist');
@@ -127,7 +131,9 @@ test('QA-05: the real History panel and its skeleton paint before other competit
   const history=html.indexOf('id="competition-panel-history"');
   const standings=html.indexOf('id="competition-panel-standings"');
   const skeleton=html.indexOf('data-competition-skeleton-root="history-preview"',history);
-  const ready=html.indexOf('data-fa-history-first-paint-ready',history);
+  const ready=html.indexOf('data-fc-history-first-paint-ready',history);
+  assert.equal((html.match(/data-fc-history-first-paint-ready/g)||[]).length,1,competition.slug+' exactly one canonical History first-paint marker');
+  assert.doesNotMatch(html,/data-fa-history-first-paint-ready/,competition.slug+' no retired History first-paint marker');
   assert.ok(history>0&&history<skeleton&&skeleton<ready&&ready<standings,
    competition.slug+' true History skeleton is revealed before Standings HTML');
   const preview=renderViewSkeleton(competition,'history');
@@ -139,13 +145,14 @@ test('QA-05: the real History panel and its skeleton paint before other competit
    competition.slug+' never uses a temporary History shell and a synchronous handoff');
   assert.doesNotMatch(html,/historyFinalLeagueTable|app-view-skeleton-history-table/,
    competition.slug+' no History final table skeleton');
-  const css=html.match(/<style data-fa-competition-shell>([^<]+)<\/style>/)?.[1]||'';
-  const visibilityGuard='html[data-fa-competition-prepaint]:not([data-competition-view="history"]) .fc-shell-content-scroll{opacity:0}';
+  assert.doesNotMatch(html,/data-fa-competition-(?:prepaint|shell)/,competition.slug+' no retired prepaint/shell contract');
+  const css=html.match(/<style data-fc-competition-shell>([^<]+)<\/style>/)?.[1]||'';
+  const visibilityGuard='html[data-fc-competition-prepaint]:not([data-competition-view="history"]) .fc-shell-content-scroll{opacity:0}';
   assert.ok(css.includes(visibilityGuard),competition.slug+' History must not be blocked by the opacity prepaint gate');
-  assert.ok(css.includes('html[data-competition-view]:not([data-fa-competition-prepaint]):not([data-nav01-fragment="pending"]) .fc-shell-content-scroll{opacity:1;visibility:visible}'),
+  assert.ok(css.includes('html[data-competition-view]:not([data-fc-competition-prepaint]):not([data-nav01-fragment="pending"]) .fc-shell-content-scroll{opacity:1;visibility:visible}'),
    competition.slug+' must reveal the scroll pane after prepaint, except while fragment alignment is pending');
   assert.ok(!css.includes(' body{visibility:hidden}'),competition.slug+' never hides the entire body during prepaint');
-  assert.ok(!css.includes('html[data-fa-competition-prepaint] body{visibility:hidden}'),
+  assert.ok(!css.includes('html[data-fc-competition-prepaint] body{visibility:hidden}'),
    competition.slug+' no blanket body hiding');
   assert.ok(html.indexOf('id="competition-tab-history"')<history,competition.slug+' static tabs precede History content');
  }

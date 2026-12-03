@@ -23,8 +23,8 @@
  mounted.set(host,dispose);
  try{
   try{
-   if(!host.faDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
-  }finally{own(host.faDisposeClubFirstPaint);}
+   if(!host.fcDisposeClubFirstPaint&&mountFirstPaint&&typeof mountFirstPaint(host)!=='function')throw Error('Club first paint unavailable');
+  }finally{own(host.fcDisposeClubFirstPaint);}
  }catch(error){dispose();throw error;}
  if(window.fcMountClubHistoryUi)own(window.fcMountClubHistoryUi(host));
  let skipLink=document.querySelector?.('.skip-link');
@@ -43,11 +43,11 @@
  let refreshClubHistory=()=>{},refreshClubOverview=()=>{},refreshClubRoster=()=>{},fixturesController=null;
  const language=()=>Object.hasOwn(model.copies,document.documentElement.lang)?document.documentElement.lang:'en';
  const currentWorldSeason=()=>{
-  const value=window.faWorldState?.get?.().current?.season;
+  const value=window.fcWorldState?.get?.().current?.season;
   return Number.isSafeInteger(value)&&value>=0?Math.max(1,value):null;
  };
  const rosterPreseason=()=>{
-  const state=window.faWorldState?.get?.(),world=state?.world;
+  const state=window.fcWorldState?.get?.(),world=state?.world;
   return window.fcDebugEnabled!==true&&state?.source==='authoritative'&&state.worldStatus==='ready'&&
    world?.seasonNumber===0&&world.day===0&&world.phase==='unstarted';
  };
@@ -58,7 +58,7 @@
    try{const raw=sessionStorage.getItem('football-conductor:standings-dev-season'),n=raw===null?NaN:Number(raw);
     if(Number.isInteger(n)&&n>=1&&n<=4)return n}catch{}
   }
-  const current=Number(window.faWorldState?.get?.().current?.season);
+  const current=Number(window.fcWorldState?.get?.().current?.season);
   return Number.isInteger(current)&&current>=1?current:1;
  };
  try{
@@ -434,9 +434,9 @@
    for(const child of [...host.childNodes])if(child!==header&&child!==tabs&&child!==retainedFixtures)child.remove();
    for(const child of [...staging.childNodes])if(child!==stagedHeader&&child!==stagedTabs&&!(retainedFixtures&&child.matches?.('.club-fixtures')))host.append(child);
    for(const link of host.querySelectorAll('[data-club-player-card] a.app-history-player-name'))
-    window.faHistoryPlayerUI.responsivePlayerName(link);
+    window.fcHistoryPlayerUI.responsivePlayerName(link);
    for(const slot of host.querySelectorAll('[data-club-record-portrait]'))
-    slot.replaceWith(window.faHistoryPlayerUI.portrait(slot.dataset.clubRecordPortrait));
+    slot.replaceWith(window.fcHistoryPlayerUI.portrait(slot.dataset.clubRecordPortrait));
    if(Number.isFinite(historyTableScroll)){const tableWrap=host.querySelector('.club-history-table-wrap');if(tableWrap)tableWrap.scrollLeft=historyTableScroll;}
    if(Number.isFinite(rosterTableScroll)){const rosterWrap=host.querySelector('.club-roster-table-scroll');if(rosterWrap)rosterWrap.scrollLeft=rosterTableScroll;}
    bindRosterControls(rosterTabScrollLeft);
@@ -550,7 +550,7 @@
   };
   // Isolated protected DEV summaries never override an authoritative snapshot.
   window.addEventListener('fc:club-competition-summary',event=>{
-   if(!isActive()||window.fcDebugEnabled!==true||!window.fcDevPreviewMode&&window.faWorldState?.get?.().source==='authoritative')return;
+   if(!isActive()||window.fcDebugEnabled!==true||!window.fcDevPreviewMode&&window.fcWorldState?.get?.().source==='authoritative')return;
    const incoming=event.detail;
    if(incoming?.schemaVersion===1){
     const selectors=window.fcProviderSelectors;
@@ -568,7 +568,7 @@
   },{signal:lifetimeSignal});
   await import('/assets/competition-tabs.js');
   if(!isActive())return;
-  host.faClubRosterPreboot?.dispose();
+  host.fcClubRosterPreboot?.dispose();
   paint(false,true);
   host.addEventListener('click',event=>{
    if(selected.view!=='records')return;
@@ -577,7 +577,7 @@
     const scope=host.querySelector('[data-record-scope][aria-pressed="true"]').dataset.recordScope;
     const record=window.fcClubRecords.select(historySnapshot.seasons,scope).players.find(p=>p.key===trigger.dataset.clubRecordDetail);
     if(record){
-     window.faHistoryPlayerUI.openPlayers({value:record.value,holders:window.fcClubRecords.playerHolders(record.sources,clubKey)},trigger,{
+     window.fcHistoryPlayerUI.openPlayers({value:record.value,holders:window.fcClubRecords.playerHolders(record.sources,clubKey)},trigger,{
        showClub:false,seasonHref:(id,season)=>'/players/'+id+'?view=stats#player-stats-season-'+season
       });
     }
@@ -788,7 +788,7 @@
   const {createClubPublicReadCache}=await import('/assets/club-public-read-cache.mjs');
   if(!isActive())return;
   const publicReadCache=createClubPublicReadCache({
-   getState:()=>window.faWorldState?.get?.(),
+   getState:()=>window.fcWorldState?.get?.(),
    fetchJson:async(path,{signal}={})=>{
     const response=await fetch(path,{signal,credentials:'omit',cache:'no-store',redirect:'error'});
     if(!response.ok){const error=Error('Public club competition data unavailable');error.status=response.status;throw error;}
@@ -797,17 +797,17 @@
   });
   const publicJson=publicReadCache.read;
   own(publicReadCache.clear);own(()=>{publicAbort?.abort();publicEpoch++});
-  window.addEventListener('fa:source-change',publicReadCache.clear,{signal:lifetimeSignal});
+  window.addEventListener('fc:source-change',publicReadCache.clear,{signal:lifetimeSignal});
   window.addEventListener('pagehide',publicReadCache.clear,{signal:lifetimeSignal});
   const enablePublic=async()=>{
    try{
     const projection=await import('/assets/club-season-source.mjs');
     // app.js imports the shared adapter asynchronously. A cold Club URL can
     // resolve its manifest before that import finishes: subscribe only after
-    // the adapter has created faWorldState, or the skeleton never settles.
+    // the adapter has created fcWorldState, or the skeleton never settles.
     await import('/assets/world-clock-adapter.js');
     if(!isActive())return;
-    const state=window.faWorldState;
+    const state=window.fcWorldState;
     if(!state)throw Error('Shared world state unavailable');
     let rosterWorld=state.get().world,wasRosterPreseason=rosterPreseason();
     const updateRosterPresentation=()=>{
@@ -824,7 +824,7 @@
      }
      updateRosterPresentation();
     }));
-    window.addEventListener('fa:source-change',updateRosterPresentation,{signal:lifetimeSignal});
+    window.addEventListener('fc:source-change',updateRosterPresentation,{signal:lifetimeSignal});
     if(wasRosterPreseason&&selected.view==='roster'&&new URLSearchParams(location.search).get('view')==='stats')paintRoster();
     const sameWorld=(a,b)=>['generation','revision','seasonNumber','day','phase'].every(k=>a?.[k]===b?.[k]);
     const refresh=()=>{
@@ -871,11 +871,11 @@
     };
     refreshClubOverview=refresh;
     own(state.subscribe(refresh));
-    window.addEventListener('fa:source-change',()=>{lastWorldKey=null;refresh()},{signal:lifetimeSignal});
+    window.addEventListener('fc:source-change',()=>{lastWorldKey=null;refresh()},{signal:lifetimeSignal});
     window.addEventListener('pagehide',()=>{publicAbort?.abort();publicEpoch++},{signal:lifetimeSignal});
     refresh();
    }catch{
-    if(isActive()&&window.faWorldState?.get?.().source!=='dev')applyCompetitionSnapshot({source:'unavailable'});
+    if(isActive()&&window.fcWorldState?.get?.().source!=='dev')applyCompetitionSnapshot({source:'unavailable'});
    }
   };
   void enablePublic();
@@ -886,7 +886,7 @@
     const {readClubHistory}=await import('/assets/club-history-source.mjs');
     await import('/assets/world-clock-adapter.js');
     if(!isActive())return;
-    const state=window.faWorldState;if(!state)throw Error('World state unavailable');
+    const state=window.fcWorldState;if(!state)throw Error('World state unavailable');
     let epoch=0,abort=null,lastKey=null;
     own(()=>{abort?.abort();epoch++});
     const same=(a,b)=>['generation','revision','seasonNumber','day','phase'].every(k=>a?.[k]===b?.[k]);
@@ -955,7 +955,7 @@
      })();
     };
     refreshClubHistory=refresh;own(state.subscribe(refresh));
-    window.addEventListener('fa:source-change',()=>{lastKey=null;refresh()},{signal:lifetimeSignal});
+    window.addEventListener('fc:source-change',()=>{lastKey=null;refresh()},{signal:lifetimeSignal});
     window.addEventListener('pagehide',()=>{abort?.abort();epoch++},{signal:lifetimeSignal});
     refresh();
    }catch{if(!isActive())return;historySnapshot={source:'unavailable'};if(['history','records'].includes(selected.view))paint(true)}

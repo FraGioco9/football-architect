@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../assets/world-calendar-model.js';
 import '../assets/world-clock-adapter.js';
-const adapter=globalThis.faWorldClockAdapter;
+const adapter=globalThis.fcWorldClockAdapter;
 
 test('A05-10 adapter competition view isolates events but does not alter world snapshot',()=>{
  const world={source:{kind:'dev',reference:'test fixture'},current:{season:3,day:22}};

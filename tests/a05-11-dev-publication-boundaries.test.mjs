@@ -29,7 +29,7 @@ test('A05-11 fake DEV clock cannot authorize lifecycle records or persist across
  const events=[],clock=createDevWorldClock(storage,(name,detail)=>events.push({name,detail}));
  assert.equal(clock.setSeason(0),true);
  assert.equal(clock.snapshot(),null);assert.equal(clock.setDay(25),false);
- const adapter=globalThis.faWorldClockAdapter;
+ const adapter=globalThis.fcWorldClockAdapter;
  const disabled=adapter.projectCompetition(1,'IT-1',clock.snapshot());
  assert.ok(disabled.days.flatMap(d=>d.events).every(e=>e.competitions.every(c=>c.status===null)));
  assert.equal(clock.setSeason(2),true);assert.equal(clock.setDay(28),true);

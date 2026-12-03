@@ -26,8 +26,10 @@ test('CLUB-01 all 320 identities and 1600 subpages resolve to one public templat
 });
 test('PAGE-LOAD-04 B01: the synchronous club shell has tabs, static labels and anonymous values only',()=>{
  const html=read('clubs/_shared/index.html'),manifest=JSON.parse(read('clubs/_shared/manifest.json'));
- const script=html.match(/<script data-fa-club-first-paint>([\s\S]*?)<\/script>/)?.[1];
+ const script=html.match(/<script data-fc-club-first-paint>([\s\S]*?)<\/script>/)?.[1];
  assert.ok(script,'synchronous route-only bootstrap');
+ assert.equal((html.match(/<script data-fc-club-first-paint>/g)||[]).length,1);
+ for(const legacy of ['data-'+'fa-club-first-paint','fa'+'ClubRosterPreboot','fa'+'DisposeClubFirstPaint'])assert.ok(!html.includes(legacy),legacy);
  assert.ok(script.includes("dataset.clubShellReady='true'"));
  assert.ok(!script.includes('clubIdentityReady'),'identity must only be ready after the manifest');
  assert.ok(html.includes('class="club-fp-bar club-fp-header-name"'));
@@ -1039,15 +1041,15 @@ test('NAV-PERSIST-01 Club first paint is scoped, restores saved tabs, and releas
  assert.equal(cold.tabs.scrollLeft,120);assert.equal(cold.links[0].attrs['aria-current'],'page');
  assert.equal(cold.nodes.get('.club-first-paint-other').hidden,true);assert.equal(events.length,1);
  cold.tabs.scrollLeft=0;events[0].fn();assert.equal(cold.tabs.scrollLeft,120);
- let rosterDisposals=0;cold.faClubRosterPreboot={dispose(){rosterDisposals++}};
+ let rosterDisposals=0;cold.fcClubRosterPreboot={dispose(){rosterDisposals++}};
  dispose();dispose();assert.equal(rosterDisposals,1);assert.equal(events[0].opts.signal.aborted,true);
- assert.equal(cold.faDisposeClubFirstPaint,undefined);assert.equal(cold.faClubRosterPreboot,undefined);
+ assert.equal(cold.fcDisposeClubFirstPaint,undefined);assert.equal(cold.fcClubRosterPreboot,undefined);
  cold.tabs.scrollLeft=0;events[0].fn();assert.equal(cold.tabs.scrollLeft,0);
  location.pathname='/clubs/it/2/history';const warm=makeHost(),end=bootstrap(...args,{host:warm,warm:true});
  assert.equal(warm.tabs.scrollLeft,200);assert.equal(warm.links[4].attrs['aria-current'],'page');
  assert.equal(warm.links[4].href,'/clubs/it/2/history');assert.equal(warm.nodes.get('.club-first-paint-other').hidden,false);
  assert.equal(warm.nodes.get('.club-first-paint-overview').hidden,true);assert.equal(events.length,1,'warm entry never adds cold pageshow');
- assert.equal(cold.tabs.scrollLeft,0);end();assert.equal(warm.faDisposeClubFirstPaint,undefined);
+ assert.equal(cold.tabs.scrollLeft,0);end();assert.equal(warm.fcDisposeClubFirstPaint,undefined);
 });
 
 

@@ -4,13 +4,13 @@
   if(window.fcMountWorldCalendar)return;
   const mounted=new WeakMap();
   function mount(calendar){
-  const model=window.faWorldCalendarModel;
+  const model=window.fcWorldCalendarModel;
   if(!calendar||!model)return null;
   const existing=mounted.get(calendar);if(existing)return existing;
   const lifetime=new AbortController(),signal=lifetime.signal;
   const active=()=>!signal.aborted&&(!window.location||window.location.pathname.replace(/\/+$/,'')==='/calendar');
   const root=document.documentElement,days=model.createSeason(1).days;
-  const clockAdapter=window.faWorldClockAdapter;
+  const clockAdapter=window.fcWorldClockAdapter;
   let clockSnapshot=null,publicWorld=null;
   const buttons=[...calendar.querySelectorAll('[data-calendar-day]')];
   const rows=[...calendar.querySelectorAll('[data-week]')];
@@ -180,7 +180,7 @@
   const returnPath=()=>{
     const p=new URLSearchParams(window.location?.search||'');
     const season=window.fcCalendarSelectedSeason?.()??Number(root.dataset.calendarSeason);
-    const current=Math.max(1,window.faWorldState?.get?.().current?.season??season);
+    const current=Math.max(1,window.fcWorldState?.get?.().current?.season??season);
     const choice=window.faRoutesRegistry?.resolveSeasonQuery(p,current);
     if(season&&(season!==current||choice?.explicit))p.set('season',String(season));
     else p.delete('season');
@@ -218,7 +218,7 @@
   const observer=new MutationObserver(render);
   observer.observe(root,{attributes:true,attributeFilter:['lang']});
   render();
-  const worldState=window.faWorldState;
+  const worldState=window.fcWorldState;
   const syncPublicWorld=()=>{
     if(!active())return;
     const snapshot=worldState.get();

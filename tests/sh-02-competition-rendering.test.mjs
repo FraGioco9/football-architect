@@ -76,7 +76,7 @@ test('SH-02: all eighteen permanent shells still expose the eight view buttons a
    assert.ok(html.includes('id="competition-tab-'+tab+'"'),id+'/'+tab);
    assert.ok(html.includes('id="competition-panel-'+tab+'"'),id+'/'+tab);
   }
-  assert.ok(html.includes('data-fa-competition-shell'),id);
+  assert.ok(html.includes('data-fc-competition-shell'),id);
  }
 });
 test('SH-02: shared consumer boundary changes neither API authority nor phase policies',()=>{
@@ -87,7 +87,7 @@ test('SH-02: shared consumer boundary changes neither API authority nor phase po
  assert.match(read('assets/competition-awards.js'),/fcCompetitionRenderDOM\?\.sync/);
  assert.match(read('assets/competition-stats.js'),/previousPresentation===presentation/);
  assert.match(read('assets/competition-history.js'),/previousPresentation/);
- assert.match(read('assets/competition-tabs.js'),/fa:source-change/);
+ assert.match(read('assets/competition-tabs.js'),/fc:source-change/);
  assert.ok(read('assets/competition-awards.js').includes(':scope > .fa-awards'),'Awards may reconcile only a mounted direct-child panel; never nested first-paint skeletons');
  assert.match(read('assets/competition-awards.js'),/presentation===lastPresentation/,'unchanged recipients do not recreate detached icons');
  assert.match(read('assets/competition-history.js'),/previousCards\?\.length===cards\.length/,'a replaced History tree must be hydrated even with unchanged data');

@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict';
 export async function verifySeasonTwoNavigation(page,baseUrl='http://localhost:2000'){
  await page.goto(baseUrl+'/competitions/it-1/history?season=1');
- await page.waitForFunction(()=>window.faCompetitionContext?.seasonData?.history?.season===1);
+ await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.history?.season===1);
  assert.equal(new URL(page.url()).searchParams.get('season'),'1');
- await page.reload();await page.waitForFunction(()=>window.faCompetitionContext?.seasonData?.history?.season===1);
+ await page.reload();await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.history?.season===1);
  assert.equal(new URL(page.url()).searchParams.get('season'),'1');
  await page.goto(baseUrl+'/competitions/it-1/fixtures?season=2');
- await page.waitForFunction(()=>window.faCompetitionContext?.selectedSeason===2&&window.faCompetitionContext?.seasonData?.provenance?.kind==='authoritative'&&!document.getElementById('app-fixtures-list')?.hidden);
+ await page.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2&&window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative'&&!document.getElementById('app-fixtures-list')?.hidden);
  assert.equal(await page.locator('#app-fixtures-list .app-fixture-match').count(),8);
  await page.goto(baseUrl+'/calendar?season=2');
  await page.waitForFunction(()=>window.fcWorldCalendar?.getPublicWorld?.()?.seasonNumber===2&&window.fcCalendarSelectedSeason?.()===2);

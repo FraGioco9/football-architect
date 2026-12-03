@@ -1797,7 +1797,7 @@
     return Object.hasOwn(copies, document.documentElement.lang) ? document.documentElement.lang : "en";
   }
   function renderWorldProgress() {
-    const snapshot=window.faWorldState?.get?.(),current=snapshot?.current;
+    const snapshot=window.fcWorldState?.get?.(),current=snapshot?.current;
     const hint=window.fcShellClockHint;
     // A one-shot navigation label is presentation-only; never hydrate world state.
     // Replace it as soon as the real source settles (including failure).
@@ -1837,19 +1837,19 @@
   function renderLanguage() {
     const strings = copies[language()];
     const runtime=typeof window!=="undefined"?window:null;
-    const definition=runtime?.faCompetitionContext?.definition;
+    const definition=runtime?.fcCompetitionContext?.definition;
     const rulesPanel=document.getElementById("competition-panel-rules");
-    if(rulesPanel&&definition&&runtime.faCompetitionRulesView){
-      try{runtime.faCompetitionRulesView.update(rulesPanel,definition,language());}
+    if(rulesPanel&&definition&&runtime.fcCompetitionRulesView){
+      try{runtime.fcCompetitionRulesView.update(rulesPanel,definition,language());}
       catch{rulesPanel.textContent=strings.rulesUnavailable;}
     }
-    if(runtime?.faCompetitionRulesView){
+    if(runtime?.fcCompetitionRulesView){
       if(definition)for(const node of document.querySelectorAll('[data-competition-fixture-choice]')){
-        const choice=runtime.faCompetitionRules.fixtureChoices(definition).find(choice=>String(choice.value)===node.dataset.competitionFixtureChoice);
-        if(choice)node.textContent=runtime.faCompetitionRulesView.fixturesChoiceLabel(definition,choice,language());
+        const choice=runtime.fcCompetitionRules.fixtureChoices(definition).find(choice=>String(choice.value)===node.dataset.competitionFixtureChoice);
+        if(choice)node.textContent=runtime.fcCompetitionRulesView.fixturesChoiceLabel(definition,choice,language());
       }
-      for(const node of document.querySelectorAll('[data-competition-phase]'))node.textContent=runtime.faCompetitionRulesView.phaseLabel(node.dataset.competitionPhase,language());
-      if(definition)for(const node of document.querySelectorAll('[data-competition-outcome]'))node.textContent=runtime.faCompetitionRulesView[node.hasAttribute('data-competition-legend')?'legendLabel':'outcomeLabel'](definition,{kind:node.dataset.competitionOutcome,targetPhaseId:node.dataset.competitionTarget},language());
+      for(const node of document.querySelectorAll('[data-competition-phase]'))node.textContent=runtime.fcCompetitionRulesView.phaseLabel(node.dataset.competitionPhase,language());
+      if(definition)for(const node of document.querySelectorAll('[data-competition-outcome]'))node.textContent=runtime.fcCompetitionRulesView[node.hasAttribute('data-competition-legend')?'legendLabel':'outcomeLabel'](definition,{kind:node.dataset.competitionOutcome,targetPhaseId:node.dataset.competitionTarget},language());
     }
     for (const node of words()) {
       if (Object.hasOwn(strings, node.dataset.appI18n)) {
@@ -1896,9 +1896,9 @@
     }
     renderLanguage();
   }
-  window.faAppRenderLanguage = renderLanguage;
-  window.faAppRenderView = renderView;
-  window.addEventListener("fa:competition-context-change",renderLanguage);
+  window.fcAppRenderLanguage = renderLanguage;
+  window.fcAppRenderView = renderView;
+  window.addEventListener("fc:competition-context-change",renderLanguage);
   new MutationObserver(renderLanguage).observe(document.documentElement, {
     attributes: true, attributeFilter: ["lang"]
   });
@@ -1914,5 +1914,5 @@
      document.querySelector('.app-players-table-scroll'))void import('/assets/players-mobile.js');
   // Global progress is read independently of the historical season in this URL.
   // Reuse the existing allowlisted adapter; static shell rendering never awaits an API.
-  void import('/assets/world-clock-adapter.js').then(()=>window.faWorldClockAdapter?.mountWorldState({window,document,onChange:()=>{rewriteAppLinks();renderWorldProgress()}})).catch(()=>{});
+  void import('/assets/world-clock-adapter.js').then(()=>window.fcWorldClockAdapter?.mountWorldState({window,document,onChange:()=>{rewriteAppLinks();renderWorldProgress()}})).catch(()=>{});
 })();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../assets/world-clock-adapter.js';
 import {createDevWorldClock} from '../tools/dev-world-clock.mjs';
-const api=globalThis.faWorldClockAdapter;
+const api=globalThis.fcWorldClockAdapter;
 const world={schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:2,seasonNumber:2,day:14,phase:'active'};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 test('canonical validation preserves real Season 0 and rejects inconsistent phases',()=>{
@@ -125,27 +125,29 @@ test('protected shell switches OFF to real API and ON to isolated Season 0 witho
  globalThis.sessionStorage={getItem:k=>values.get(k)??null};
  try{
   const state=api.createWorldState(),events={};let calls=0;
-  const window={faWorldState:state,fcDevPreviewMode:true,fcDebugEnabled:true,addEventListener:(n,fn)=>events[n]=fn,fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
+  const window={fcWorldState:state,fcDevPreviewMode:true,fcDebugEnabled:true,addEventListener:(n,fn)=>events[n]=fn,fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
   api.mountWorldState({window,document:{documentElement:{dataset:{}}}});
   assert.deepEqual(state.get().current,{season:0,day:0});assert.equal(calls,0);
-  window.fcDebugEnabled=false;await events['fa:source-change']();assert.equal(state.get().source,'authoritative');assert.deepEqual(state.get().current,{season:2,day:14});
-  window.fcDebugEnabled=true;await events['fa:source-change']();assert.equal(state.get().source,'dev');assert.deepEqual(state.get().current,{season:0,day:0});
+  assert.equal(events['fa:source-change'],undefined,'retired source event must not be registered');
+  window.fcDebugEnabled=false;await events['fc:source-change']();assert.equal(state.get().source,'authoritative');assert.deepEqual(state.get().current,{season:2,day:14});
+  window.fcDebugEnabled=true;await events['fc:source-change']();assert.equal(state.get().source,'dev');assert.deepEqual(state.get().current,{season:0,day:0});
   assert.equal(values.get('football-conductor:standings-dev-season'),'0');
  }finally{if(previous===undefined)delete globalThis.sessionStorage;else globalThis.sessionStorage=previous}
 });
 test('focus/visibility do not poll world; explicit invalidation still fences revisions',async()=>{
  const state=api.createWorldState(),events={},docEvents={};let calls=0;
- const window={faWorldState:state,addEventListener:(n,fn)=>events[n]=fn,
+ const window={fcWorldState:state,addEventListener:(n,fn)=>events[n]=fn,
   fetch:async()=>{calls++;return {ok:true,json:async()=>({world})}}};
  const document={documentElement:{dataset:{}},visibilityState:'visible',addEventListener:(n,fn)=>docEvents[n]=fn};
  api.mountWorldState({window,document});
- await events['fa:world-invalidated']();
+ assert.equal(events['fa:world-invalidated'],undefined,'retired invalidation event must not be registered');
+ await events['fc:world-invalidated']();
  assert.equal(events.focus,undefined);assert.equal(docEvents.visibilitychange,undefined);
  const before=calls;
  document.visibilityState='hidden';document.visibilityState='visible';
  assert.equal(calls,before,'tab change must not fetch again');
  const newer={...world,revision:9,day:21};state.acceptWorld(newer,state.beginRead());
- await events['fa:world-invalidated']();
+ await events['fc:world-invalidated']();
  assert.equal(calls,before+1,'explicit invalidation still refreshes');
  assert.deepEqual(state.get().world,newer,'stale response must not replace newer revision');
 });
@@ -180,7 +182,7 @@ test('the shared header shows canonical current progress rather than a historica
  for(const [lang,seasonLabel,dayLabel] of [['en','Season','Day'],['de','Saison','Tag'],['es','Temporada','Día'],['fr','Saison','Jour'],['it','Stagione','Giorno']]){
   const full={textContent:'stale'},short={textContent:'stale'},header={setAttribute(key,value){this[key]=value}};
   let snapshot={source:'authoritative',current:{season:2,day:21}};
-  const paint=runInNewContext(source.slice(start,end)+';renderWorldProgress',{window:{faWorldState:{get:()=>snapshot}},copies:{[lang]:{historySeasonLabel:seasonLabel,noSeason:'inactive',timeLabel:'World date'}},language:()=>lang,document:{querySelectorAll:selector=>selector==='.fc-shell-date-full'?[full]:selector==='.fc-shell-date-short'?[short]:selector==='.fc-shell-time'?[header]:[]}});
+  const paint=runInNewContext(source.slice(start,end)+';renderWorldProgress',{window:{fcWorldState:{get:()=>snapshot}},copies:{[lang]:{historySeasonLabel:seasonLabel,noSeason:'inactive',timeLabel:'World date'}},language:()=>lang,document:{querySelectorAll:selector=>selector==='.fc-shell-date-full'?[full]:selector==='.fc-shell-date-short'?[short]:selector==='.fc-shell-time'?[header]:[]}});
   paint();assert.equal(full.textContent,seasonLabel+' 2 · '+dayLabel+' 21/56');
   assert.equal(short.textContent,'S2 · '+dayLabel[0]+'21/56');
   assert.equal(header['aria-label'],full.textContent,'Mobile reads the same verified world clock');
@@ -193,7 +195,7 @@ test('the shared header shows canonical current progress rather than a historica
 });
 test('a newly mounted shell consumes an already accepted world immediately',()=>{
  const state=api.createWorldState();state.acceptWorld(world,state.beginRead());const seen=[];
- const window={faWorldState:state,addEventListener(){},fetch:async()=>({ok:true,json:async()=>({world})})};
+ const window={fcWorldState:state,addEventListener(){},fetch:async()=>({ok:true,json:async()=>({world})})};
  api.mountWorldState({window,document:{documentElement:{dataset:{}}},onChange:()=>seen.push(state.get().current)});
  assert.deepEqual(seen[0],{season:2,day:14});
 });

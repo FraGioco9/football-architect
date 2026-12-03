@@ -7,13 +7,13 @@ const module={exports:{}};
 runInNewContext(read('assets/standings-loading.js'),{module});
 const {confirmedEmpty}=module.exports;
 const context={selectedSeason:2,revision:6};
-const panel={dataset:{faContentState:'empty',faContentSeason:'2',faContentRevision:'6'}};
+const panel={dataset:{fcContentState:'empty',fcContentSeason:'2',fcContentRevision:'6'}};
 test('skip skeleton only for known empty current season/revision',()=>{
  assert.equal(confirmedEmpty(panel,context,{season:'2'}),true);
  assert.equal(confirmedEmpty(panel,context,{season:'3'}),false);
  assert.equal(confirmedEmpty(panel,{...context,revision:7},{season:'2'}),false);
  assert.equal(confirmedEmpty(panel,{...context,selectedSeason:3},{season:'3'}),false);
- assert.equal(confirmedEmpty({...panel,dataset:{...panel.dataset,faContentState:'unknown'}},context,{season:'2'}),false);
+ assert.equal(confirmedEmpty({...panel,dataset:{...panel.dataset,fcContentState:'unknown'}},context,{season:'2'}),false);
  assert.equal(confirmedEmpty(null,context,{season:'2'}),false);
 });
 test('Standings table has no hover animation or row hover highlight in either theme',()=>{
@@ -50,7 +50,7 @@ test('presenters require concrete absence instead of missing responses',()=>{
  assert.match(read('assets/competition-fixtures.js'),/available&&\(\(international/);
  assert.match(read('assets/competition-stats.js'),/matchesPlayed===0/);
  assert.match(read('assets/competition-awards.js'),/confirmed&&recipients\.every/);
- assert.match(read('assets/app.css'),/data-fa-content-state="empty"/);
+ assert.match(read('assets/app.css'),/data-fc-content-state="empty"/);
 });
 
 
@@ -92,7 +92,7 @@ test('03C2 Awards: complete explicit pending and verified winners have distinct 
  const winner=get(a(1,1,{champion:{recipients:[{name:'Verified player'}]},player:{recipients:[]}}));
  assert.equal(winner.state,'available','same-season valid winner is available');
  assert.equal(winner.recipients[0][0].name,'Verified player');
- const emptyPanel={dataset:{faContentState:pending.state,faContentSeason:'1',faContentRevision:'7'}};
+ const emptyPanel={dataset:{fcContentState:pending.state,fcContentSeason:'1',fcContentRevision:'7'}};
  assert.equal(confirmedEmpty(emptyPanel,{selectedSeason:1,revision:7},{season:'1'}),true);
  assert.equal(confirmedEmpty(emptyPanel,{selectedSeason:1,revision:8},{season:'1'}),false,
   'a later source revision must return to the pending shell');
@@ -141,8 +141,8 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  const definition={id:'IT-1'};
  const initial={definition,selectedSeason:1,revision:1,seasonData:winnerData};
  const window={
-  faCompetitionContext:initial,faAppRenderLanguage(){},
-  faCompetitionRulesView:{awardIds:()=>['champion','player']},
+  fcCompetitionContext:initial,fcAppRenderLanguage(){},
+  fcCompetitionRulesView:{awardIds:()=>['champion','player']},
   fcCompetitionRenderDOM:{sync(current,next){current.replaceChildren(...next.children)}},
   addEventListener:(type,handler)=>{listeners[type]=handler},removeEventListener(type,handler){if(listeners[type]===handler)delete listeners[type]}
  };
@@ -153,9 +153,9 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
   for(const entry of panel.children)walk(entry);
   return result;
  };
- assert.equal(panel.dataset.faContentState,'available');
+ assert.equal(panel.dataset.fcContentState,'available');
  assert.equal(chips()[0],'Season 1 champion');
- const changed=next=>listeners['fa:competition-context-change']({detail:next});
+ const changed=next=>listeners['fc:competition-context-change']({detail:next});
  const staleShell=()=>({dataset:{competitionSkeletonRoot:'awards'},className:'app-competition-view-skeleton',
   children:[],remove(){panel.children.splice(panel.children.indexOf(this),1)}});
  const first=staleShell();panel.children.push(first);
@@ -166,20 +166,20 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  changed({...initial,selectedSeason:2,revision:2});
  assert.ok(!panel.children.includes(second),'DOM-sync content updates must also remove the stale skeleton');
  assert.equal(panel.children.length,1,'the mounted Awards panel cannot retain duplicate first-paint cards');
- assert.equal(panel.dataset.faContentState,'unknown');
- assert.equal(panel.dataset.faContentSeason,'2');
- assert.equal(panel.dataset.faContentRevision,'2');
+ assert.equal(panel.dataset.fcContentState,'unknown');
+ assert.equal(panel.dataset.fcContentSeason,'2');
+ assert.equal(panel.dataset.fcContentRevision,'2');
  assert.deepEqual(chips(),['PENDING','PENDING'],'old winner removed, reserved award cards remain');
  changed({...initial,selectedSeason:2,revision:3,seasonData:{season:2,awards:{champion:{recipients:[]},player:{recipients:[]}}}});
- assert.equal(panel.dataset.faContentState,'empty','only explicit same-season empty lists confirm pending');
+ assert.equal(panel.dataset.fcContentState,'empty','only explicit same-season empty lists confirm pending');
  assert.deepEqual(chips(),['PENDING','PENDING']);
  changed({...initial,selectedSeason:2,revision:4,seasonData:null});
- assert.equal(panel.dataset.faContentState,'unknown','refresh without a source resets certainty');
+ assert.equal(panel.dataset.fcContentState,'unknown','refresh without a source resets certainty');
  assert.deepEqual(chips(),['PENDING','PENDING']);
  // S0-12: the preseason gate must not hide a genuine supplied recipient.
  let world={seasonNumber:0,day:0,phase:'unstarted'};
- window.faWorldState={get:()=>({source:'authoritative',worldStatus:'ready',world})};
- window.faWorldClockAdapter={sameWorld:(a,b)=>a===b};
+ window.fcWorldState={get:()=>({source:'authoritative',worldStatus:'ready',world})};
+ window.fcWorldClockAdapter={sameWorld:(a,b)=>a===b};
  window.fcCompetitionSeasonReadState={id:'IT-1',season:1,state:'partial'};
  const preseason={...initial,revision:5,seasonData:{...winnerData,provenance:{kind:'authoritative'},world}};
  const placeholders=()=>{
@@ -187,42 +187,42 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
   const walk=entry=>{if(entry.dataset.awardPreseasonPlaceholder==='true')result.push(entry.textContent);for(const child of entry.children)walk(child)};
   walk(panel);return result;
  };
- window.faCompetitionContext=preseason;changed(preseason);
+ window.fcCompetitionContext=preseason;changed(preseason);
  assert.deepEqual(placeholders(),['PENDING'],'a supplied winner is still visible');
  world={seasonNumber:1,day:0,phase:'preparing'};
  const empty={...initial,revision:6,seasonData:null};
- window.faCompetitionContext=empty;window.fcCompetitionSeasonReadState.state='empty';changed(empty);
+ window.fcCompetitionContext=empty;window.fcCompetitionSeasonReadState.state='empty';changed(empty);
  assert.deepEqual(placeholders(),['PENDING','PENDING']);
  window.fcCompetitionSeasonReadState.state='unavailable';listeners['fc:competition-season-read-state']();
  assert.deepEqual(placeholders(),[],'error is not a confirmed preseason');
  window.fcCompetitionSeasonReadState.state='empty';listeners['fc:competition-season-read-state']();
  assert.equal(placeholders().length,2);
- window.fcDebugEnabled=true;listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ window.fcDebugEnabled=true;listeners['fc:source-change']();assert.equal(placeholders().length,0);
  window.fcDebugEnabled=false;world={seasonNumber:1,day:1,phase:'active'};
- listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ listeners['fc:source-change']();assert.equal(placeholders().length,0);
  // S0-13: the configured XI award stays present while its empty field is omitted.
- window.faCompetitionRulesView.awardIds=()=>['xi'];
+ window.fcCompetitionRulesView.awardIds=()=>['xi'];
  const descendants=entry=>[entry,...entry.children.flatMap(descendants)];
  const pitches=()=>descendants(panel).filter(entry=>entry.className==='fa-awards-pitch');
  const xiCards=()=>descendants(panel).filter(entry=>entry.dataset.awardId==='xi');
- listeners['fa:source-change']();assert.equal(pitches().length,1);
+ listeners['fc:source-change']();assert.equal(pitches().length,1);
  world={seasonNumber:0,day:0,phase:'unstarted'};
- listeners['fa:source-change']();
+ listeners['fc:source-change']();
  assert.equal(xiCards().length,1);assert.equal(pitches().length,0);
  const xiRecipient={...preseason,seasonData:{...preseason.seasonData,world,awards:{xi:{recipients:[{name:'Verified recipient'}]}}}};
- window.fcCompetitionSeasonReadState.state='partial';window.faCompetitionContext=xiRecipient;changed(xiRecipient);
+ window.fcCompetitionSeasonReadState.state='partial';window.fcCompetitionContext=xiRecipient;changed(xiRecipient);
  assert.equal(pitches().length,1);assert.deepEqual(chips(),['Verified recipient']);
- window.fcCompetitionSeasonReadState.state='empty';window.faCompetitionContext=empty;changed(empty);
+ window.fcCompetitionSeasonReadState.state='empty';window.fcCompetitionContext=empty;changed(empty);
  assert.equal(pitches().length,0);
  window.fcCompetitionSeasonReadState.state='unavailable';listeners['fc:competition-season-read-state']();assert.equal(pitches().length,1);
- window.fcCompetitionSeasonReadState.state='empty';world={seasonNumber:1,day:0,phase:'preparing'};listeners['fa:source-change']();assert.equal(pitches().length,0);
- world={seasonNumber:1,day:1,phase:'active'};listeners['fa:source-change']();assert.equal(pitches().length,1);
- window.faCompetitionRulesView.awardIds=()=>['champion','player'];
- window.faCompetitionContext=initial;
- const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];
- dispose();dispose();assert.equal(listeners['fa:competition-context-change'],undefined);
+ window.fcCompetitionSeasonReadState.state='empty';world={seasonNumber:1,day:0,phase:'preparing'};listeners['fc:source-change']();assert.equal(pitches().length,0);
+ world={seasonNumber:1,day:1,phase:'active'};listeners['fc:source-change']();assert.equal(pitches().length,1);
+ window.fcCompetitionRulesView.awardIds=()=>['champion','player'];
+ window.fcCompetitionContext=initial;
+ const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fc:competition-context-change'];
+ dispose();dispose();assert.equal(listeners['fc:competition-context-change'],undefined);
  const next=window.fcMountCompetitionAwards(panel);assert.notEqual(next,dispose);
- stale({detail:{...initial,revision:99}});assert.equal(panel.dataset.faContentRevision,'1');
+ stale({detail:{...initial,revision:99}});assert.equal(panel.dataset.fcContentRevision,'1');
  next();
 });
 
@@ -233,31 +233,36 @@ test('QA-05 History shell stays painted when global bootstrap drops before its o
  const panel={dataset:{},current:skeleton,attributes:{},
   querySelector(selector){return selector==='[data-competition-skeleton-root]'?this.current:null},
   setAttribute(key,value){this.attributes[key]=value}};
- const dataset={faStandingsLoading:'true',faHistoryLoading:'true'};
+ const dataset={faStandingsLoading:'true',fcHistoryLoading:'true'};
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
  const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
- assert.equal(typeof window.faHistorySetReady,'function');
+ assert.equal(typeof window.fcHistorySetReady,'function');
  window.faStandingsLoading.set('bootstrap',false);
  assert.equal(dataset.faStandingsLoading,'false','global bootstrap has ended');
- assert.equal(dataset.faHistoryLoading,'true','History remains visibly pending');
+ assert.equal(dataset.fcHistoryLoading,'true','History remains visibly pending');
  assert.equal(skeleton.removed,undefined,'History must not vanish between loading phases');
  const finish=window.faStandingsLoading.beginView('history');
+ assert.equal(dataset.fcHistoryLoading,'true');
+ assert.equal(Object.hasOwn(dataset,'faHistoryLoading'),false,'view token must not write retired dataset');
  finish();
- assert.equal(dataset.faHistoryLoading,'true','an unrelated view token must not release an unready skeleton');
+ assert.equal(Object.hasOwn(dataset,'faHistoryLoading'),false);
+ assert.equal(dataset.fcHistoryLoading,'true','an unrelated view token must not release an unready skeleton');
  assert.equal(skeleton.removed,undefined);
- window.faHistorySetReady(true);
- assert.equal(dataset.faHistoryLoading,'false','only committed History releases the pending presentation');
+ window.fcHistorySetReady(true);
+ assert.equal(dataset.fcHistoryLoading,'false','only committed History releases the pending presentation');
+ assert.equal(panel.dataset.fcHistoryContentReady,'true');
+ assert.equal(Object.hasOwn(panel.dataset,'faHistoryContentReady'),false);
  assert.equal(skeleton.removed,true,'the skeleton is removed after ready content');
 });
 test('QA-05 History providers publish completion only after content and DEV cleanup preserves the nested skeleton',()=>{
  const publicSource=read('assets/competition-page.js');
  const dev=read('tools/dev-standings-preview-client.mjs');
  assert.match(publicSource,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
- assert.doesNotMatch(publicSource,/const applySeasonReadState=state=>\{[^}]*faHistorySetReady/,'public season loader cannot release or reset History independent loading');
- assert.doesNotMatch(publicSource,/faHistorySetReady\?\.\(state!=='loading'\)/,'History readiness belongs to its own historical data request');
- assert.match(dev,/panel\.append\(root\);window\.faSyncHistoryRecords\?\.\(\);window\.faAppRenderLanguage\?\.\(\);\s*window\.faHistorySetReady\?\.\(true\)/);
- assert.match(dev,/window\.faHistorySetReady\?\.\(false\);\s*const finishHistory/);
+ assert.doesNotMatch(publicSource,/const applySeasonReadState=state=>\{[^}]*fcHistorySetReady/,'public season loader cannot release or reset History independent loading');
+ assert.doesNotMatch(publicSource,/fcHistorySetReady\?\.\(state!=='loading'\)/,'History readiness belongs to its own historical data request');
+ assert.match(dev,/panel\.append\(root\);window\.fcSyncHistoryRecords\?\.\(\);window\.fcAppRenderLanguage\?\.\(\);\s*window\.fcHistorySetReady\?\.\(true\)/);
+ assert.match(dev,/window\.fcHistorySetReady\?\.\(false\);\s*const finishHistory/);
  assert.doesNotMatch(dev,/panel\.querySelector\(["']\.app-history-dev["']\)\?\.remove\(\)/,
   'DEV preview must not remove the first-paint shell nested inside the skeleton');
  assert.equal((dev.match(/panel\.querySelector\(':scope > \.app-history-dev'\)\?\.remove\(\)/g)||[]).length,3);
@@ -267,19 +272,19 @@ test('QA-12: History waits for the current-season API after archives are ready',
  const skeleton={dataset:{competitionSkeletonRoot:'history-preview',skeletonLastLeagueDay:'50',skeletonLeagueRounds:'30'},
   querySelectorAll:()=>[],querySelector:()=>null,remove(){this.removed=true}};
  const panel={dataset:{},querySelector(selector){return selector==='[data-competition-skeleton-root]'?skeleton:null},setAttribute(){}};
- const dataset={faHistoryLoading:'true'};
+ const dataset={fcHistoryLoading:'true'};
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
  const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
  window.faStandingsLoading.set('api',true);
  assert.equal(dataset.faStandingsLoading,'true');
- window.faHistorySetReady(true);
- assert.equal(dataset.faHistoryLoading,'true');
+ window.fcHistorySetReady(true);
+ assert.equal(dataset.fcHistoryLoading,'true');
  assert.notEqual(skeleton.removed,true);
  window.faStandingsLoading.set('bootstrap',false);
- assert.equal(dataset.faHistoryLoading,'true');
+ assert.equal(dataset.fcHistoryLoading,'true');
  window.faStandingsLoading.set('api',false);
- assert.equal(dataset.faHistoryLoading,'false');
+ assert.equal(dataset.fcHistoryLoading,'false');
  assert.equal(skeleton.removed,true);
 });
 
@@ -314,7 +319,7 @@ test('STANDINGS-FORM-TOOLTIP: published hover exit animates, re-hover cancels, m
   const winEvents={};
   const window={
    innerWidth:800,innerHeight:700,matchMedia:()=>({matches:reducedMotion}),
-   faAppRenderLanguage(){},
+   fcAppRenderLanguage(){},
    addEventListener(k,fn){(winEvents[k]??=[]).push(fn);},
    emit(k,event){for(const fn of winEvents[k]??[])fn(event);}
   };
@@ -436,7 +441,7 @@ test('confirmed pre-kickoff entrants show dash placeholders without real rank, p
   'pre-kickoff mobile rank is the unknown marker');
  assert.match(page,/row\.pts == null \? "—" : String\(row\.pts\)/,
   'pre-kickoff mobile points are shown as unknown, not hidden or zero');
- assert.match(page,/!hasPlayedLeagueMatches\(window\.faCompetitionContext\?\.seasonData\)/,
+ assert.match(page,/!hasPlayedLeagueMatches\(window\.fcCompetitionContext\?\.seasonData\)/,
   'position outcome legend is withheld until a real game');
  assert.doesNotMatch(read('assets/app.css'),/data-standings-prekickoff/,
   'compact view preserves its original full layout with unknown values');
@@ -467,12 +472,25 @@ test('NAV-PERSIST-01 loading scope retires tokens, readiness and observers befor
  const dataset={};const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?activePanel:null,querySelector:()=>null};
  const window={document,MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
- const dispose=window.fcMountStandingsLoading(),old=window.faStandingsLoading,oldReady=window.faHistorySetReady,finish=old.beginView('history');
- old.set('api',true);dispose();dispose();assert.equal(window.faStandingsLoading,undefined);assert.equal(window.faHistorySetReady,undefined);
+ const dispose=window.fcMountStandingsLoading(),old=window.faStandingsLoading,oldReady=window.fcHistorySetReady,finish=old.beginView('history');
+ old.set('api',true);dispose();dispose();assert.equal(window.faStandingsLoading,undefined);assert.equal(window.fcHistorySetReady,undefined);
  assert.ok(observers.every(o=>o.disconnected));assert.equal(dataset.faStandingsLoading,undefined);
  activePanel={dataset:{},setAttribute(){}};const next=window.fcMountStandingsLoading(),current=window.faStandingsLoading;
  current.set('bootstrap',false);current.set('api',true);const before=JSON.stringify(dataset);
  finish();old.set('api',false);oldReady(true);observers[0].fn();
- assert.equal(JSON.stringify(dataset),before);assert.equal(activePanel.dataset.faHistoryContentReady,undefined);assert.equal(dataset.faStandingsLoading,'true');
+ assert.equal(JSON.stringify(dataset),before);assert.equal(activePanel.dataset.fcHistoryContentReady,undefined);assert.equal(dataset.faStandingsLoading,'true');
  next();assert.equal(dataset.faStandingsLoading,undefined);
+});
+
+
+test('BRAND-CLEANUP-01 competition content state uses the canonical dataset contract',()=>{
+ const oldKey=new RegExp('\\b'+'fa'+'Content(?:State|Season|Revision)\\b');
+ for(const source of ['assets/competition-awards.js','assets/competition-fixtures.js','assets/competition-stats.js','assets/standings-loading.js']){
+  const body=read(source);
+  assert.doesNotMatch(body,oldKey,source+' must not depend on the retired dataset');
+  assert.ok(body.includes('.dataset.fcContentState'),source+' must publish/read canonical content state');
+ }
+ const css=read('assets/app.css');
+ assert.ok(!css.includes('data-'+'fa'+'-content-state'));
+ assert.match(css,/data-fc-content-state="empty"/);
 });

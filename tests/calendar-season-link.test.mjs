@@ -96,6 +96,6 @@ test('first verified public season releases the pending picker, then identical u
 });
 for(const mobile of [false,true])test('public sidebar uses authoritative current season independently of the viewed season '+mobile,()=>{
  const link={dataset:{},setAttribute(k,v){this[k]=v},addEventListener(){}};
- runInNewContext(snippet+';rewriteAppLinks();',{document:{documentElement:{dataset:{}},querySelectorAll:()=>[]},window:{faWorldState:{get:()=>({current:{season:2,day:4}})},matchMedia:()=>({matches:mobile})},sessionStorage:{getItem:()=>{throw Error('Public source cannot read Debug storage')}},links:{calendar:link},appHref:x=>x,siteHref:x=>x});
+ runInNewContext(snippet+';rewriteAppLinks();',{document:{documentElement:{dataset:{}},querySelectorAll:()=>[]},window:{fcWorldState:{get:()=>({current:{season:2,day:4}})},matchMedia:()=>({matches:mobile})},sessionStorage:{getItem:()=>{throw Error('Public source cannot read Debug storage')}},links:{calendar:link},appHref:x=>x,siteHref:x=>x});
  assert.equal(link.href,'/calendar?calendarView='+(mobile?'week':'season'));
 });

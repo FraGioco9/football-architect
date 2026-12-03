@@ -38,7 +38,7 @@ export async function verifyArea(page,area,{touch}){
   // Wait for the existing loading contract and font metrics before dispatching
   // a real pointer interaction (WebKit, German light theme, 768px).
   await page.waitForFunction(()=>typeof window.faCompetitionRoute?.set==='function'&&
-    document.documentElement.dataset.faTabsRestored==='true'&&!!window.faCompetitionContext?.definition&&
+    document.documentElement.dataset.fcTabsRestored==='true'&&!!window.fcCompetitionContext?.definition&&
     document.documentElement.dataset.faStandingsLoading==='false'&&
     document.fonts.status==='loaded');
   const tab=page.locator('#competition-tab-fixtures');

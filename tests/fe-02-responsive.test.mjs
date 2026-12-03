@@ -50,12 +50,12 @@ test("SAF-01 Fixtures and Calendar Week keep the current shortcut on the same li
 test("SAF-02/04 both competition and club fades initialize during parsing",()=>{
  for(const path of ["competitions/it-1/index.html","competitions/int-1/index.html","competitions/_shared/index.html"]){
   const html=read(path);
-  assert.match(html,/data-fa-competition-tabs-scroll-first-paint/);
+  assert.match(html,/data-fc-competition-tabs-scroll-first-paint/);
   assert.match(html,/tabs\.dataset\.canScrollLeft=String/);
   assert.match(html,/tabs\.dataset\.canScrollRight=String/);
  }
  const club=read("clubs/_shared/index.html");
- assert.match(club,/data-fa-club-first-paint/);
+ assert.match(club,/data-fc-club-first-paint/);
  assert.match(club,/class="app-competition-tabs club-tabs"/);
  assert.match(club,/club-first-paint-header/);
  assert.match(club,/tabs\.dataset\.canScrollRight=String/);

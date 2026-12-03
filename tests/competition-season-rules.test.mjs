@@ -20,7 +20,7 @@ function contextHarness(current){
  const api=runInNewContext(source.slice(start,end)+';definition=input;division=projection;activeDebugSeason=2;({selectSeason,replaceSeasonData,clearSeasonData,createContext})',{
   model,window,pageActive:()=>true,input:current,projection:division,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init.detail}}
  });
- window.faCompetitionContext=api.createContext(current,1,null,1);
+ window.fcCompetitionContext=api.createContext(current,1,null,1);
  return {api,window};
 }
 test('SEASON-RULES: a validated stored snapshot wins over changed current configuration without mutation',()=>{
@@ -63,15 +63,15 @@ test('SEASON-CONTEXT: selected historical Rules and data retain their snapshot, 
  const data={season:1,rulesVersion:historical.rules.version,rulesSnapshot:copy(historical.rules),participants:division.clubs,fixtures:[],results:[{homeId:1,awayId:2,homeGoals:1,awayGoals:0}],statistics:{standings:[{club:division.clubs[0],pts:3}]},status:'partial'};
  const before=JSON.stringify(data);
  assert.equal(r.api.replaceSeasonData(data,1),true);
- const context=r.window.faCompetitionContext;
+ const context=r.window.fcCompetitionContext;
  assert.equal(context.definition.rules.phases[0].points.win,3);
  assert.ok(view.renderRules(context.definition).includes('data-rule-metric="points.win">3'));
  assert.equal(JSON.stringify(context.seasonData),before);assert.equal(JSON.stringify(data),before);
  const revision=context.revision;r.api.clearSeasonData();
- assert.equal(r.window.faCompetitionContext.definition.rules.phases[0].points.win,2);
+ assert.equal(r.window.fcCompetitionContext.definition.rules.phases[0].points.win,2);
  assert.equal(r.api.replaceSeasonData(data,revision),false,'old payload lease cannot replace a cleared season');
  const invalid={...data,rulesSnapshot:{schemaVersion:99}};
- assert.equal(r.api.replaceSeasonData(invalid,r.window.faCompetitionContext.revision),false);
+ assert.equal(r.api.replaceSeasonData(invalid,r.window.fcCompetitionContext.revision),false);
 });
 test('SEASON-DEV: only new records receive snapshots and History reuses saved scores/tables unchanged',()=>{
  const newlyCreated=createPreviewStandings(division,30,1);
@@ -88,7 +88,7 @@ test('SEASON-HISTORY: the public canonical History consumer validates each seaso
  const source=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');
  const start=source.indexOf('  const competitionId='),end=source.indexOf('  function element(',start);
  for(const id of ['IT-1','int-1','int-2']){
-  const d=definition(id),window={faCompetitionContext:{definition:d},faCompetitionModel:model};
+  const d=definition(id),window={fcCompetitionContext:{definition:d},fcCompetitionModel:model};
   const compute=runInNewContext(source.slice(start,end)+';compute',{window,document:{querySelector:()=>null,documentElement:{lang:'en'}}});
   const payload={source:'canonical',competitionId:id,coverage:'complete',provenance:{approved:true},seasons:[{seasonId:1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:d.rules.version,rulesSnapshot:copy(d.rules),playerStats:[{playerId:'p1',playerName:'Player',countryId:'IT',clubId:1,goals:3,assists:1,appearances:2,cleanSheets:0}]}]};
   const before=JSON.stringify(payload);
@@ -105,7 +105,7 @@ test('SEASON-BANDS: historical standings use the selected snapshot instead of cu
  const source=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
  const start=source.indexOf('  function standingOutcome('),end=source.indexOf('  function decorateStanding',start);
  const current=copy(definition('IT-1'));current.rules.phases[0].rankOutcomes[0].to=2;current.rules.phases[0].rankOutcomes[1].from=3;
- const outcome=runInNewContext(source.slice(start,end)+';standingOutcome',{definition:current,window:{faCompetitionRules:rules,faCompetitionRulesView:view,faCompetitionContext:{definition:definition('IT-1')}}});
+ const outcome=runInNewContext(source.slice(start,end)+';standingOutcome',{definition:current,window:{fcCompetitionRules:rules,fcCompetitionRulesView:view,fcCompetitionContext:{definition:definition('IT-1')}}});
  assert.equal(outcome(1),'champion');assert.equal(outcome(2),'sovereign');assert.equal(outcome(3),'sovereign');assert.equal(outcome(4),'federation');assert.equal(outcome(6),'federation');assert.equal(outcome(7),'');
 });
 test('SEASON-BRACKET: runtime and static knockout markup can render a historical graph and phase identity',()=>{
@@ -126,7 +126,7 @@ test('SEASON-HISTORY-VERSIONS: mixed archives use the stable catalogue while any
  const records=[definition('IT-1').rules,current.rules].map((snapshot,i)=>({seasonId:i+1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:snapshot.version,rulesSnapshot:snapshot,playerStats:[{playerId:'p1',playerName:'Player',clubId:1,goals:3,assists:0,appearances:1,cleanSheets:0}]}));
  const payload={source:'canonical',competitionId:'IT-1',coverage:'complete',provenance:{approved:true},seasons:records};
  for(const selected of [definition('IT-1'),current]){
-  const window={faCompetitionContext:{definition:selected,currentDefinition:current},faCompetitionModel:model};
+  const window={fcCompetitionContext:{definition:selected,currentDefinition:current},fcCompetitionModel:model};
   const compute=runInNewContext(source.slice(start,end)+';compute',{window,document:{querySelector:()=>null,documentElement:{lang:'en'}}});
   assert.equal(compute(payload).totalGoals.value,6);
  }

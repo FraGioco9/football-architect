@@ -4,8 +4,8 @@ import '../assets/world-calendar-model.js';
 import '../assets/world-clock-adapter.js';
 import {createDevWorldClock,nationalProgress} from '../tools/dev-world-clock.mjs';
 
-const calendar=globalThis.faWorldCalendarModel;
-const adapter=globalThis.faWorldClockAdapter;
+const calendar=globalThis.fcWorldCalendarModel;
+const adapter=globalThis.fcWorldClockAdapter;
 const national=[13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,34,35,37,39,40,42,44,45,47,49,50,52,53,54];
 const international=[16,19,22,25,28,31,36,38,41,43,46,48];
 

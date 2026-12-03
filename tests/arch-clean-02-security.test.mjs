@@ -63,7 +63,7 @@ test('ARCH-CLEAN-02 security: invalid routes do not resolve to publishable files
 });
 
 test('ARCH-CLEAN-02 security: read-only world clock refuses untrusted event lifecycle',()=>{
-  const adapter=globalThis.faWorldClockAdapter;
+  const adapter=globalThis.fcWorldClockAdapter;
   assert.ok(adapter);
   const snapshot={source:{kind:'dev',reference:'test only'},current:{season:1,day:17}};
   assert.equal(adapter.normalize(snapshot).eventStates.length,0);
