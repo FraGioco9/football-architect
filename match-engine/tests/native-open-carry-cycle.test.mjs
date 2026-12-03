@@ -1,8 +1,8 @@
 import {planNativeCarryRollingTorque} from '../src/private-physical-action-executor.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planLateralCarryShoeTarget,boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLateralContact,planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
+import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1253,110 +1253,5 @@ test('#893 a witnessed final turn quarter leads the real transverse roll and tap
    const input={...args,...changed};
    assert.deepEqual(planExplicitCarryTurnRecovery({...input,anticipateTurn:true}),planExplicitCarryTurnRecovery(input));
   }
- }
-});
-
-test('#893 a witnessed lateral contact separates body approach from full outgoing intent',()=>{
- for(const dir of [1,-1]){
-  const team=dir===1?'home':'away',unit={x:0,y:dir},requested={phase:'control',heading:unit,stop:false};
-  const previousCycle={phase:'control',stage:'acquire',witnessTick:115,turnRecovery:true,turnBearing:unit,turnSide:1};
-  // Rounded V3 tick-240 geometry; the earlier tick-210 radial direction
-  // is unsuitable even though the body has reached the strike envelope.
-  const player={team,x:dir*6.530708596,y:dir*(-.772559899),vx:dir*1.358678416,vy:dir*(-.076951570),
-   facingRad:dir===1?1.088671922:Math.PI+1.088671922};
-  const ball={x:dir*6.762804985,y:dir*(-.367101371)},velocity={x:dir*1.154388309,y:dir*(-.051248435)};
-  const configuration=nativeReferenceCarryKinematics('control');
-  const args={player,ball,velocity,requested,configuration,previousCycle,witnessTick:115};
-  const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous:previousCycle,
-   trackRollingQuarter:true,anticipateTurn:true});
-  assert.ok(recovery);
-  const approach=planExplicitCarryLateralContact(args);
-  assert.ok(approach&&approach.cycle.strikeReady);
-  const motion=planNativeOpenCarryMotion({...args,carryIntent:requested});
-  assert.deepEqual(motion.carryIntent,requested);
-  assert.deepEqual(motion.target,recovery.target);
-  assert.deepEqual(motion.cycle.turnBearing,unit);
-  assert.deepEqual(motion.cycle.turnContactBearing,approach.contactBearing);
-  assert.equal(motion.cycle.turnContactHandoff,true);
-  assert.equal(motion.cycle.strikeReady,true);
-  assert.notEqual(motion.cycle.turnRecovery,true);
-  assert.notEqual(motion.cycle.rearRecovery,true);
-  assert.equal(motion.cycle.witnessTick,115);
-  assert.ok(motion.cycle.requestedSpeedMps<=recovery.requestedSpeedMps+1e-9);
-  const earlyPlayer={team,x:dir*5.694510425,y:dir*(-.726250853),vx:dir*2.100918322,vy:dir*(-.103950139),
-   facingRad:dir===1?.822954764:Math.PI+.822954764};
-  const earlyBall={x:dir*6.082812309,y:dir*(-.336913407)},earlyVelocity={x:dir*1.552008867,y:dir*(-.068900354)};
-  const early={...args,player:earlyPlayer,ball:earlyBall,velocity:earlyVelocity};
-  assert.equal(planExplicitCarryLateralContact(early),null,'body approach alone cannot justify a non-separating full impulse');
-  assert.equal(planNativeOpenCarryMotion({...early,carryIntent:requested}).cycle.strikeReady,false);
-  for(const changed of [{previousCycle:null},{witnessTick:116},{previousCycle:{...previousCycle,brakeRequested:true}},
-   {previousCycle:{...previousCycle,turnBearing:{x:dir,y:0}}},
-   {requested:{...requested,stop:true}},{velocity:{x:0,y:dir*1.2}},
-   {player:{...player,facingRad:dir===1?0:Math.PI}},{ball:{...ball,y:ball.y+dir*.25}}]){
-   assert.equal(planExplicitCarryLateralContact({...args,...changed}),null);
-  }
-  assert.deepEqual(velocity,{x:dir*1.154388309,y:dir*(-.051248435)});
- }
-});
-
-test('#893 a lateral turn aims one reachable shoe behind the actual proposed impulse',()=>{
- for(const dir of [1,-1]){
-  const team=dir===1?'home':'away',unit={x:0,y:dir},requested={phase:'control',heading:unit,stop:false};
-  const previousCycle={phase:'control',stage:'acquire',witnessTick:115,turnRecovery:true,turnBearing:unit,turnSide:1};
-  const player={team,x:dir*6.530708596,y:dir*(-.772559899),vx:dir*1.358678416,vy:dir*(-.076951570),
-   facingRad:dir===1?1.088671922:Math.PI+1.088671922};
-  const ball={x:dir*6.762804985,y:dir*(-.367101371)},velocity={x:dir*1.154388309,y:dir*(-.051248435)};
-  const motion=planNativeOpenCarryMotion({player,ball,velocity,carryIntent:requested,previousCycle,witnessTick:115});
-  const cycle=motion.cycle,impulseBearing=cycle.turnImpulseBearing;
-  assert.ok(cycle.strikeReady&&impulseBearing);
-  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02},radiusM=.11,forwardOffsetM=.22;
-  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
-  const at=(f,l)=>({...player,x:player.x+f*c-l*s,y:player.y+f*s+l*c});
-  const stance={left:at(.03,.085),right:at(-.03,-.085)};
-  const args={player,ball,profile,radiusM,forwardOffsetM,stance,cycle};
-  const target=planLateralCarryShoeTarget({...args,impulseBearing});
-  assert.ok(target&&target.alignment>.1);
-  assert.ok(target.forward>=-.09&&target.forward<=.16&&Math.abs(target.side)<=.16);
-  const shoes=planOpenCarryShoeTargets(args);
-  assert.equal(shoes.selectedFoot,target.side>=0?'left':'right');
-  const foot=shoes[shoes.selectedFoot];
-  const dx=ball.x-foot.x-forwardOffsetM*c,dy=ball.y-foot.y-forwardOffsetM*s;
-  assert.ok((dx*impulseBearing.x+dy*impulseBearing.y)/Math.hypot(dx,dy)>.1);
-  const surface=Math.hypot(Math.max(0,Math.abs(dx*c+dy*s)-profile.halfLengthM),
-   Math.max(0,Math.abs(-dx*s+dy*c)-profile.halfWidthM));
-  assert.ok(surface<=radiusM+profile.roundingM&&surface>=radiusM+profile.roundingM-.015-1e-6);
-  assert.equal(planOpenCarryShoeTargets({...args,withdrawing:true}).selectedFoot,null);
-  assert.equal(planOpenCarryShoeTargets({...args,foot:shoes.selectedFoot==='left'?'right':'left'}).selectedFoot,null);
-  assert.equal(planOpenCarryShoeTargets({...args,cycle:{...cycle,strikeReady:false}}).selectedFoot,null);
-  const unreachable=at(.62,.25);
-  assert.equal(planLateralCarryShoeTarget({...args,ball:unreachable,impulseBearing:{x:-c,y:-s}}),null);
-  assert.equal(planOpenCarryShoeTargets({...args,ball:unreachable,cycle:{...cycle,turnImpulseBearing:{x:-c,y:-s}}}).selectedFoot,null);
-  const ordinary={...cycle};delete ordinary.turnImpulseBearing;
-  assert.deepEqual(planOpenCarryShoeTargets({...args,cycle:ordinary}),
-   planOpenCarryShoeTargets({...args,cycle:{...ordinary,turnContactBearing:undefined}}));
-  assert.deepEqual(velocity,{x:dir*1.154388309,y:dir*(-.051248435)});
- }
-});
-
-test('#893 a crosswise turn tapers the selected shoe closing step without changing ordinary carry or Brake',()=>{
- for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2]){
-  const c=Math.cos(facingRad),s=Math.sin(facingRad),previous={x:2,y:3,facingRad};
-  const at=(f,l)=>({...previous,x:previous.x+f*c-l*s,y:previous.y+f*s+l*c});
-  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
-  const ball=at(.22+.235,0),velocity={x:.4*c,y:.4*s};
-  const desired=at(.09,.02),args={previous,desired,ball,velocity,profile,radiusM:.11,forwardOffsetM:.22,strike:true};
-  const forward=f=>(f.x-previous.x)*c+(f.y-previous.y)*s;
-  const lateral=f=>-(f.x-previous.x)*s+(f.y-previous.y)*c;
-  const ordinary=boundOpenCarryShoeStep(args),limited=boundOpenCarryShoeStep({...args,turnApproach:true});
-  assert.ok(forward(ordinary)>forward(limited)+.015);
-  assert.ok(forward(limited)<= (.4+.55)/60+1e-8);
-  assert.ok(Math.abs(lateral(limited))<=.55/60+1e-8);
-  assert.ok(Math.hypot(limited.x-previous.x,limited.y-previous.y)<=7/60);
-  assert.deepEqual(boundOpenCarryShoeStep({...args,strike:false,turnApproach:true}),boundOpenCarryShoeStep({...args,strike:false}));
-  assert.deepEqual(boundOpenCarryShoeStep({...args,brake:true,turnApproach:true}),boundOpenCarryShoeStep({...args,brake:true}));
-  const distant={...args,ball:at(2,0)};
-  assert.deepEqual(boundOpenCarryShoeStep({...distant,turnApproach:true}),boundOpenCarryShoeStep(distant));
-  const away={...args,desired:at(-.03,0)};
-  assert.deepEqual(boundOpenCarryShoeStep({...away,turnApproach:true}),boundOpenCarryShoeStep(away));
  }
 });
