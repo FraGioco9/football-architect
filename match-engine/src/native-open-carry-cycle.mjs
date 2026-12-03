@@ -114,37 +114,6 @@ export function keepOpenCarryWithdrawal({cycle,previousCycleActive,withdrawalPen
 // Foot intent is explicitly separate from the running gait. The support
 // boot cannot aim at the ball; one selected boot can approach it only in
 // the strike state. Physical Rapier START/END remains authoritative.
-// Find a target on the rounded shoe's existing planar contact envelope.
-// Search directions around the proposed impulse, not additional ankle
-// reach. This is a geometric shoe target only: no collider transform,
-// contact event, solver change or authority to apply an impulse.
-export function planLateralCarryShoeTarget({player,ball,profile,radiusM,forwardOffsetM,impulseBearing}={}){
- if(![player?.x,player?.y,player?.facingRad,ball?.x,ball?.y,profile?.halfLengthM,profile?.halfWidthM,
-  profile?.roundingM,radiusM,forwardOffsetM,impulseBearing?.x,impulseBearing?.y].every(Number.isFinite)||
-  radiusM<=0||Math.abs(Math.hypot(impulseBearing.x,impulseBearing.y)-1)>1e-6)return null;
- const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
- const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*c+dy*s,lateral=-dx*s+dy*c;
- const f=impulseBearing.x*c+impulseBearing.y*s,l=-impulseBearing.x*s+impulseBearing.y*c;
- const angle=Math.atan2(l,f),maxAngle=Math.acos(.1);
- // The ray intersects the Minkowski sum of the shoe rectangle and ball
- // radius. Use the same small approach allowance as the ordinary toe.
- const reach=radiusM+profile.roundingM;
- for(let i=0;i<32;i++)for(const sign of i===0?[1]:[-1,1]){
-  const a=angle+sign*i*maxAngle/32,uf=Math.cos(a),ul=Math.sin(a);
-  let lo=0,hi=Math.hypot(profile.halfLengthM,profile.halfWidthM)+reach;
-  for(let k=0;k<20;k++){
-   const mid=(lo+hi)/2;
-   const d=Math.hypot(Math.max(0,mid*Math.abs(uf)-profile.halfLengthM),
-    Math.max(0,mid*Math.abs(ul)-profile.halfWidthM));
-   if(d<=reach)lo=mid;else hi=mid;
-  }
-  const distance=Math.max(0,lo-.015);
-  const forward=ahead-distance*uf-forwardOffsetM,side=lateral-distance*ul;
-  if(forward<-.09||forward>.16||Math.abs(side)>.16)continue;
-  return Object.freeze({forward,side,alignment:uf*f+ul*l});
- }
- return null;
-}
 export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,forwardOffsetM,cycle,foot=null,withdrawing=false,actualFeet=null}={}){
  const c=Math.cos(player.facingRad),s=Math.sin(player.facingRad);
  const dx=ball.x-player.x,dy=ball.y-player.y,ahead=dx*c+dy*s,lateral=-dx*s+dy*c;
@@ -160,20 +129,15 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
  // A braking boot must actually be on its way to the incoming side.
  // Choosing by body-local lateral bearing alone can select the trailing
  // boot while the other one is already at the legal receiving quarter.
- const lateralAttempt=cycle.turnContactHandoff===true&&cycle.brakeRequested!==true&&!!cycle.turnImpulseBearing;
- const lateralTarget=lateralAttempt?planLateralCarryShoeTarget({player,ball,profile,radiusM,forwardOffsetM,
-  impulseBearing:cycle.turnImpulseBearing}):null;
- const lateralFoot=lateralTarget?(lateralTarget.side>=0?'left':'right'):null;
- const choose=foot??(lateralTarget?lateralFoot:receiving?(distanceToReceive('left')<distanceToReceive('right')?'left':'right'):
+ const choose=foot??(receiving?(distanceToReceive('left')<distanceToReceive('right')?'left':'right'):
   Math.abs(lateral)>.045?(lateral>0?'left':'right'):
   local(stance.left).forward>local(stance.right).forward?'left':'right');
  const near=ahead>-.10&&ahead<.88&&Math.abs(lateral)<.38;
- const strike=!withdrawing&&cycle.strikeReady&&ahead>=.12&&ahead<=.69&&Math.abs(lateral)<=.26&&(!lateralAttempt||lateralTarget!==null&&choose===lateralFoot);
+ const strike=!withdrawing&&cycle.strikeReady&&ahead>=.12&&ahead<=.69&&Math.abs(lateral)<=.26;
  const target=(name,sign)=>{
   const f=stance[name],p=local(f);
   if(strike&&name===choose){
    const reach=forwardOffsetM+profile.halfLengthM+profile.roundingM+radiusM;
-   if(lateralTarget)return at(f,lateralTarget.forward,lateralTarget.side);
    if(receiving){
     const rx=receiveCenter.x-player.x,ry=receiveCenter.y-player.y;
     return at(f,clamp(rx*c+ry*s-forwardOffsetM,-.09,.16),clamp(-rx*s+ry*c,-.16,.16));
