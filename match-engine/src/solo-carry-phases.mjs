@@ -323,7 +323,7 @@ export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null
 // rear-quarter waypoint rather than treating a reverse kick as a turn.
 // Only movement intent: the ordinary 60Hz mover, collision handling and
 // shoe bridge still own displacement, orientation and contact.
-export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false,trackIncomingLane=false,anticipateBrake=false}={}){
+export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,previous=null,trackRollingQuarter=false,trackIncomingLane=false,anticipateBrake=false,anticipateTurn=false}={}){
  const dx=ball.x-player.x,dy=ball.y-player.y;
  const gap=Math.hypot(dx,dy),ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
  const continuing=previous?.turnRecovery===true||previous?.turnContactHandoff===true;
@@ -370,6 +370,20 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   }
  }else if(ahead<.34){
   along=-.42;offset=side*radius;
+  // A witnessed crosswise roll is moving the rear-quarter waypoint away.
+  // Follow its short predicted transverse position while the runner is
+  // already on the safe side, rather than repeatedly braking toward the
+  // ball's old location. This is a movement target, not a strike proposal.
+  // Keep the rear margin, canonical speed/braking limits and live contact
+  // gate. Never use this anticipation for the separately certified stop.
+  const transverse=-velocity.x*unit.y+velocity.y*unit.x;
+  const runnerTransverse=-player.vx*unit.y+player.vy*unit.x;
+  const clearance=-side*lateral;
+  if(anticipateTurn&&trackRollingQuarter&&!trackIncomingLane&&!anticipateBrake&&witnessed&&
+     clearance>=.35&&-side*transverse>.55&&-side*runnerTransverse>.15){
+   const lead=Math.min(.65,(-side*transverse)*.25,clearance-.20+.25);
+   offset-=side*lead;
+  }
   // Once lateral clearance is established, intercept the moving ball's
   // receiving quarter rather than following a waypoint at its speed.
   // The prediction is the same bounded horizon as the trailing stage.
@@ -536,7 +550,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
   }
   if(requested){
    const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,
-    previous:previousCycle,trackRollingQuarter:true});
+    previous:previousCycle,trackRollingQuarter:true,anticipateTurn:true});
    if(recovery){
     const target=nativeCarryPursuitTarget({target:recovery.target,player,ball,unit,team:player.team,polarity:attackPolarity});
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,

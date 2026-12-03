@@ -1342,6 +1342,12 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    assert.ok(turnStages.every(s=>s.appliedTouches>0),'both requested turns require an independently verified physical carry action');
    assert.ok(turnStages.every(s=>s.peakGapM<=1.35),'stay inside witnessed recovery envelope');
    assert.ok(turnStages.every(s=>s.directionalEvidence.firstRedirectTick!==null),'observe actual redirection, not just a touch');
+   const firstTurn=turnStages[0].directionalEvidence;
+   // Baseline bd8e7ec: 151 steps to redirection and 4.4375 m peak old-line drift.
+   // Log before asserting, so a failed candidate remains measurable.
+   console.log('ME-893 TURN CANDIDATE '+JSON.stringify({shotSide,firstTurn,secondTurn:turnStages[1].directionalEvidence}));
+   assert.ok(firstTurn.firstRedirectTick-firstTurn.requestTick+1<151,'first turn must improve on the witnessed baseline delay');
+   assert.ok(firstTurn.peakOldLineBallM<4.43,'first turn must improve on the witnessed baseline overrun');
    console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
   }finally{lab.dispose();}
  }

@@ -1189,3 +1189,31 @@ test('#893 a witnessed Brake uses available closing capacity only after signed s
   assert.deepEqual(velocity,{x:dir*2.7,y:0});
  }
 });
+
+test('#893 a witnessed crosswise turn anticipates the moving rear quarter without granting contact',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away',unit={x:0,y:dir};
+  const player={team,x:dir*2.333446688,y:dir*(-.151225446),vx:dir*2.115,vy:dir*(-.166),facingRad:dir===1?0:Math.PI};
+  const ball={x:dir*2.849372864,y:dir*(-.193366915)},velocity={x:dir*2.746,y:dir*(-.122)};
+  const configuration=nativeReferenceCarryKinematics('control');
+  const previous={phase:'control',stage:'release',witnessTick:115};
+  const args={player,ball,velocity,unit,configuration,previous,trackRollingQuarter:true};
+  const old=planExplicitCarryTurnRecovery(args),next=planExplicitCarryTurnRecovery({...args,anticipateTurn:true});
+  assert.ok(old&&next);const advance=dir*(next.target.x-old.target.x);
+  assert.ok(advance>.5&&advance<=.65+1e-9);
+  assert.equal(next.target.y,old.target.y);
+  assert.ok(Math.abs((ball.y-next.target.y)*dir-.42)<1e-9);
+  assert.ok(next.requestedSpeedMps<=configuration.maxSpeedMps);
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:previous,
+   carryIntent:{phase:'control',heading:unit,stop:false}});
+  assert.deepEqual(motion.target,next.target);assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.witnessTick,115);
+  for(const changed of [{previous:{...previous,witnessTick:null}},
+    {velocity:{x:dir*.2,y:0}},{velocity:{x:-dir*2,y:0}},
+    {player:{...player,vx:0}},{trackIncomingLane:true},{anticipateBrake:true},
+    {player:{...player,x:ball.x-dir*.25}}]){
+   const input={...args,...changed};
+   assert.deepEqual(planExplicitCarryTurnRecovery({...input,anticipateTurn:true}),planExplicitCarryTurnRecovery(input));
+  }
+ }
+});
