@@ -477,7 +477,7 @@ export function planExplicitCarryLateralContact({player,ball,velocity,requested,
   ballVelocity:velocity,ballPosition:ball,carryIntent:requested,attackPolarity});
  const j=proposal.impulseNs,magnitude=Math.hypot(j?.x??0,j?.y??0);
  if(magnitude<.025||dx*j.x+dy*j.y<=.1*gap*magnitude)return null;
- return Object.freeze({contactBearing:Object.freeze(body),cycle:contact});
+ return Object.freeze({contactBearing:Object.freeze(body),impulseBearing:Object.freeze({x:j.x/magnitude,y:j.y/magnitude}),cycle:contact});
 }
 export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false}={}){
  const requested=validateCarryMovementIntent(carryIntent);
@@ -610,7 +610,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
      return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
       cycle:Object.freeze({...lateral.cycle,target,requestedSpeedMps:Math.min(recovery.requestedSpeedMps,lateral.cycle.requestedSpeedMps),
        turnContactHandoff:true,turnSide:recovery.turnSide,turnBearing:requested.heading,
-       turnContactBearing:lateral.contactBearing})});
+       turnContactBearing:lateral.contactBearing,turnImpulseBearing:lateral.impulseBearing})});
     }
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
      cycle:Object.freeze({...cycle,...recovery,target,stage:'acquire',strikeReady:false,rearRecovery:true})});
