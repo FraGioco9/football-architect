@@ -8,14 +8,14 @@ import type {InternalFootballer} from '../../footballer-public-projection.ts';
 import {PROGRESSION_ATTRIBUTES,type PrivateProgression} from './attribute-xp.ts';
 import {requirePrivateProgressionContext,progressionDigest,type ProgressionContext} from './private-progression-context.ts';
 import {readPrivateProgressionSnapshot} from './private-progression-repository.ts';
-import {dailyProgressionEventId,naturalNumericalRulesHash,prepareNaturalDevelopment,verifiedIntroductionBaseline,type DailyBoundary,type NaturalNumericalRules,type NaturalPlayer} from './natural-development.ts';
+import {affectedWorldUpdates,dailyProgressionEventId,naturalNumericalRulesHash,prepareNaturalDevelopment,verifiedIntroductionBaseline,type DailyBoundary,type NaturalNumericalRules,type NaturalPlayer} from './natural-development.ts';
 import {validateProgressionAttributes} from './position-allocation.ts';
 import {prepareJointDailyDevelopment,type TrainingNumericalRules} from './training-daily.ts';
 import {readFrozenTrainingInput,prepareDestinationTrainingInput} from './training-configuration-repository.ts';
 import {prepareNaturalOnlyEligibilityGuards} from './training-authority.ts';
 import {NEXT_MATCH_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs';
 import {readDailyAdmissionPage} from './daily-event-admission.ts';
-import {nextDailyBoundary} from './daily-event-policy.ts';
+import {classifyDailyUnit,nextDailyBoundary,type ObservedUnit,type FrozenDailyUnit} from './daily-event-policy.ts';
 import type {WorldV1} from '../../types.ts';
 import type {StoredProgression} from './private-progression-repository.ts';
 import type {FrozenTrainingInput} from './training-daily.ts';
@@ -142,7 +142,8 @@ export async function verifyIsolatedDestinationMember(db:Database,playerId:numbe
 }
 export async function commitIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
  const next=nextDailyBoundary(source),m=await destinationMember(db,next.eventId,playerId);
- if(!m||m.source_revision!==source.revision||m.phase!=='Processing')throw Error('destination manifest not processing');
+ if(!m||m.source_revision!==source.revision||!['Processing','Reconciliation','Completed'].includes(m.phase))throw Error('destination manifest not processing');
+ if(m.phase!=='Processing'&&!(await receipt(db,playerId,next.eventId)))throw Error('destination manifest not processing');
  const b=requirePrivateProgressionContext(context);
  const pin=await db.prepare('SELECT generation FROM progression_generation_pins WHERE generation=? AND ruleset_version=? AND draw_key_version=? AND key_check=? AND ruleset_hash=?').bind(source.generation,b.rules.version,b.keyVersion,b.keyCheck,b.rulesetHash).first();
  check(pin,'destination progression pin mismatch');
@@ -259,6 +260,68 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
  }
 }
 const labels=['Natural Development','Group Training','Individual Training','Sporting Experience'] as const;
+type IndexRow={input_revision:number;config_version:string|null;market_value_cc:number|null};
+function expectedDailyUnit(m:DestinationMember):FrozenDailyUnit{
+ return {playerId:m.player_id,requestHash:m.request_hash,beforeHash:m.before_hash,afterHash:m.after_hash,historyHash:m.history_hash,derivedHash:m.derived_hash,changeCount:m.change_count,trainingFreezeHash:m.training_freeze_hash};
+}
+/** Independently observe actual committed rows. Only the derived market index
+ * is repairable; conflicting receipt, private state or history fails closed. */
+async function observeDestination(db:Database,playerId:number,source:WorldV1,context:ProgressionContext){
+ const next=nextDailyBoundary(source),m=await destinationMember(db,next.eventId,playerId);
+ if(!m||m.source_revision!==source.revision||!['Processing','Reconciliation','Completed'].includes(m.phase))throw Error('destination observation unavailable');
+ const a=await readDailyAdmissionPage(db,source,context,playerId-1,1);
+ check(a.scopeHash===m.scope_hash&&a.members[0]?.playerId===playerId&&a.members[0].contractId===m.contract_id&&a.members[0].clubKey===m.club_key&&a.members[0].trainingClub===m.training_club,'destination scope changed');
+ const snapshot=await readPrivateProgressionSnapshot(db,playerId,source,context),stored=snapshot.stored;
+ if(!stored)throw Error('missing destination state');
+ const p=JSON.parse(snapshot.first.payload_json) as CanonicalPlayer;
+ const r=await receipt(db,playerId,next.eventId);
+ const history=(await db.prepare('SELECT attribute_id,before_value,after_value,source_mask FROM player_attribute_progression_history WHERE player_id=? AND event_id=?').bind(playerId,next.eventId).all<{attribute_id:string;before_value:number;after_value:number;source_mask:number}>()).results.map(x=>[x.attribute_id,x.before_value,x.after_value,x.source_mask]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+ const before=JSON.parse(m.frozen_payload_json) as CanonicalPlayer;
+ const changed=PROGRESSION_ATTRIBUTES.filter(k=>before.attributes[k]!==p.attributes[k]);
+ if(r){
+  check(JSON.stringify({...before,attributes:p.attributes})===snapshot.first.payload_json&&changed.length===history.length&&history.every(row=>before.attributes[String(row[0])]===row[1]&&p.attributes[String(row[0])]===row[2]),'inconsistent destination history or payload');
+  check(r.event_sequence===m.prior_sequence+1&&r.world_generation===source.generation&&r.world_revision===source.revision&&r.season===next.target.season&&r.day===next.target.day,'conflicting receipt boundary');
+ }
+ const version=await marketValueIndexVersion();
+ const index=await db.prepare('SELECT input_revision,config_version,market_value_cc FROM player_market_values WHERE player_id=?').bind(playerId).first<IndexRow>();
+ if(!index||!whole(index.input_revision))throw Error('missing destination market index');
+ const update=marketValueIndexUpdate(playerId,index.input_revision,index.config_version,p);
+ const projected=r&&m.change_count>0?affectedWorldUpdates(naturalPlayer(playerId,p),p.attributes):null;
+ const indexReady=index.config_version===version&&index.market_value_cc===update.value;
+ const projectedHash=await progressionDigest(['fa-daily-projected-derived-v1',projected]);
+ const actual:ObservedUnit={playerId,stateHash:await stateHash(p.attributes,stored.state),historyHash:await progressionDigest(['fa-daily-history-v1',history]),derivedHash:indexReady?projectedHash:await progressionDigest(['fa-daily-stale-derived-v1',index]),receipt:r?{eventId:r.event_id,playerId,requestHash:r.request_hash,beforeHash:r.before_hash,afterHash:r.after_hash,changeCount:r.change_count,committedAtMs:r.committed_at_ms,trainingFreezeHash:m.training_freeze_hash}:null};
+ const expected=expectedDailyUnit(m),status=classifyDailyUnit(next.eventId,expected,actual);
+ if(r)check(projectedHash===expected.derivedHash,'canonical derived projection changed');
+ const guards=[abortUnless(db,`SELECT 1 FROM generated_players p JOIN progression_daily_events d ON d.event_id=?
+ JOIN world_state w ON w.id=1 WHERE p.id=? AND p.payload_json=? AND d.phase='Reconciliation'
+ AND w.generation=d.generation AND w.revision=d.source_revision AND w.season_number=d.season AND w.day+1=d.day`,[next.eventId,playerId,snapshot.first.payload_json]),exactXpGuard(db,playerId,stored.state)];
+ return {m,expected,actual,status,guards,history,payloadJson:snapshot.first.payload_json,xpJson:JSON.stringify(xpRows(stored.state)),index,version,update};
+}
+/** Internal-only observation for bounded recovery. No private values returned
+ * beyond hashes and receipt metadata; never calls an XP writer. */
+export async function inspectIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext){
+ const o=await observeDestination(db,playerId,source,context);
+ return {playerId,status:o.status};
+}
+/** Reconcile a committed unit; repair a stale index via CAS only. */
+export async function reconcileIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext){
+ let o=await observeDestination(db,playerId,source,context);
+ if(o.status==='missing'||o.m.phase!=='Reconciliation')throw Error('daily unit not ready for reconciliation');
+ if(o.status==='reconcile'){
+  await db.batch([...o.guards,abortUnless(db,'SELECT 1 FROM player_progression_event_receipts WHERE event_id=? AND player_id=? AND request_hash=? AND committed_at_ms=?',[o.m.event_id,playerId,o.m.request_hash,o.actual.receipt!.committedAtMs]),
+   abortUnless(db,'SELECT 1 FROM player_market_values WHERE player_id=? AND input_revision=? AND config_version IS ? AND market_value_cc IS ?',[playerId,o.index.input_revision,o.index.config_version,o.index.market_value_cc]),
+   marketValueIndexWrite(db,o.version,[o.update]),
+   abortUnless(db,'SELECT 1 FROM player_market_values WHERE player_id=? AND input_revision=? AND config_version=? AND market_value_cc IS ?',[playerId,o.index.input_revision,o.version,o.update.value])]);
+  o=await observeDestination(db,playerId,source,context);
+ }
+ check(o.status==='complete','daily reconciliation incomplete');
+ const x=o.actual,values=[o.m.event_id,playerId,o.payloadJson,o.xpJson,JSON.stringify(o.history),x.stateHash,x.historyHash,x.derivedHash,x.receipt!.committedAtMs,o.index.input_revision,o.version,o.index.market_value_cc];
+ await db.batch([...o.guards,
+  db.prepare(`INSERT OR IGNORE INTO progression_daily_reconciliation(event_id,player_id,observed_payload_json,observed_xp_json,observed_history_json,state_hash,history_hash,derived_hash,committed_at_ms,index_revision,index_version,index_value) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...values),
+  abortUnless(db,`SELECT 1 FROM progression_daily_reconciliation q WHERE q.event_id=? AND q.player_id=? AND q.observed_payload_json=? AND q.observed_xp_json=? AND q.observed_history_json=? AND q.state_hash=? AND q.history_hash=? AND q.derived_hash=? AND q.committed_at_ms=? AND q.index_revision=? AND q.index_version=? AND q.index_value IS ?
+ AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation s WHERE s.event_id=q.event_id AND s.player_id=q.player_id)`,values)]);
+ return {playerId,status:'complete' as const};
+}
 /** Internal bounded allowlisted history read model; no HTTP route or UI contract.
  * Internal sequence cursor selects complete change-bearing events; it is not a public wire field. */
 export async function readAttributeProgressionHistory(db:Database,playerId:number,afterSequence=0,limitEvents=20){

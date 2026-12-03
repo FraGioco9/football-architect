@@ -1,5 +1,5 @@
 -- D12-F4: additive private admission evidence. No backfill or official scheduler.
--- Isolated destination processing only. Reconciliation/Completed remain blocked.
+-- Isolated destination processing and reconciliation only; no official hook.
 CREATE TABLE progression_generation_pins (
  generation TEXT PRIMARY KEY NOT NULL CHECK(length(generation)=36),
  ruleset_version TEXT NOT NULL CHECK(length(ruleset_version) BETWEEN 1 AND 128),
@@ -31,6 +31,10 @@ CREATE TABLE progression_daily_events (
  expected_count INTEGER NOT NULL CHECK(typeof(expected_count)='integer' AND expected_count>=0),
  phase TEXT NOT NULL DEFAULT 'Pending' CHECK(phase IN ('Pending','Frozen','Processing','Reconciliation','Completed')),
  manifest_root TEXT CHECK(manifest_root IS NULL OR (length(manifest_root)=64 AND manifest_root NOT GLOB '*[^0-9a-f]*')),
+ receipt_root TEXT CHECK(receipt_root IS NULL OR (length(receipt_root)=64 AND receipt_root NOT GLOB '*[^0-9a-f]*')),
+ completed_at_ms INTEGER CHECK(completed_at_ms IS NULL OR (typeof(completed_at_ms)='integer' AND completed_at_ms>0)),
+ CHECK((phase='Completed')=(receipt_root IS NOT NULL)),
+ CHECK((phase='Completed')=(completed_at_ms IS NOT NULL)),
  CHECK(event_id=json_array('progression-daily-v1',generation,season,day)),
  CHECK((phase='Pending')=(manifest_root IS NULL)),
  UNIQUE(generation,season,day)
@@ -117,10 +121,71 @@ CREATE VIEW progression_stale_daily_members AS
  WHERE r.generation=e.generation AND r.club_key=m.training_club) IS NOT m.training_revision
  OR (m.training_revision IS NOT NULL AND NOT EXISTS(SELECT 1 FROM club_training_revisions r
  WHERE r.generation=e.generation AND r.club_key=m.training_club AND r.revision=m.training_revision AND r.config_json=m.training_config_json))));
--- A sealed candidate can enter isolated processing after exact source checks.
--- No Completed or Reconciliation transition until independent observations exist.
+-- Exact per-member receipt coverage, not just a global count.
+CREATE VIEW progression_missing_daily_receipts AS
+ SELECT m.event_id,m.player_id FROM progression_daily_manifest m
+ JOIN progression_daily_events d ON d.event_id=m.event_id
+ LEFT JOIN player_progression_event_receipts r ON r.event_id=m.event_id AND r.player_id=m.player_id
+ WHERE r.player_id IS NULL OR r.request_hash<>m.request_hash OR r.before_hash<>m.before_hash
+ OR r.after_hash<>m.after_hash OR r.change_count<>m.change_count OR r.event_sequence<>m.prior_sequence+1
+ OR r.world_generation<>d.generation OR r.world_revision<>d.source_revision OR r.season<>d.season OR r.day<>d.day
+ OR r.change_count<>(SELECT COUNT(*) FROM player_attribute_progression_history h WHERE h.event_id=m.event_id AND h.player_id=m.player_id);
+CREATE TABLE progression_daily_reconciliation (
+ event_id TEXT NOT NULL,
+ player_id INTEGER NOT NULL,
+ observed_payload_json TEXT NOT NULL CHECK(json_valid(observed_payload_json)),
+ observed_xp_json TEXT NOT NULL CHECK(json_valid(observed_xp_json) AND json_type(observed_xp_json)='array'),
+ observed_history_json TEXT NOT NULL CHECK(json_valid(observed_history_json) AND json_type(observed_history_json)='array'),
+ state_hash TEXT NOT NULL CHECK(length(state_hash)=64 AND state_hash NOT GLOB '*[^0-9a-f]*'),
+ history_hash TEXT NOT NULL CHECK(length(history_hash)=64 AND history_hash NOT GLOB '*[^0-9a-f]*'),
+ derived_hash TEXT NOT NULL CHECK(length(derived_hash)=64 AND derived_hash NOT GLOB '*[^0-9a-f]*'),
+ committed_at_ms INTEGER NOT NULL CHECK(typeof(committed_at_ms)='integer' AND committed_at_ms>0),
+ index_revision INTEGER NOT NULL CHECK(typeof(index_revision)='integer' AND index_revision>=0),
+ index_version TEXT NOT NULL,
+ index_value INTEGER,
+ PRIMARY KEY(event_id,player_id),
+ FOREIGN KEY(event_id,player_id) REFERENCES progression_daily_manifest(event_id,player_id) ON DELETE RESTRICT
+);
+-- Compare observations to authoritative rows, including exact set equality.
+CREATE VIEW progression_stale_daily_reconciliation AS
+ SELECT o.event_id,o.player_id FROM progression_daily_reconciliation o
+ JOIN progression_daily_manifest m ON m.event_id=o.event_id AND m.player_id=o.player_id
+ JOIN generated_players p ON p.id=o.player_id
+ LEFT JOIN player_market_values v ON v.player_id=o.player_id
+ LEFT JOIN player_progression_event_receipts r ON r.event_id=o.event_id AND r.player_id=o.player_id
+ WHERE p.payload_json<>o.observed_payload_json OR o.state_hash<>m.after_hash OR o.history_hash<>m.history_hash OR o.derived_hash<>m.derived_hash
+ OR r.committed_at_ms IS NOT o.committed_at_ms OR r.request_hash IS NOT m.request_hash
+ OR v.input_revision IS NOT o.index_revision OR v.config_version IS NOT o.index_version OR v.market_value_cc IS NOT o.index_value
+ OR (SELECT COUNT(*) FROM player_attribute_xp_state x WHERE x.player_id=o.player_id)<>json_array_length(o.observed_xp_json)
+ OR (SELECT COUNT(DISTINCT json_extract(j.value,'$.attribute')) FROM json_each(o.observed_xp_json) j)<>json_array_length(o.observed_xp_json)
+ OR EXISTS(SELECT 1 FROM json_each(o.observed_xp_json) j LEFT JOIN player_attribute_xp_state x
+ ON x.player_id=o.player_id AND x.attribute_id=json_extract(j.value,'$.attribute')
+ WHERE x.attribute_id IS NULL OR x.residual_units IS NOT json_extract(j.value,'$.residual')
+ OR x.threshold_units IS NOT json_extract(j.value,'$.threshold') OR x.threshold_sequence IS NOT json_extract(j.value,'$.sequence'))
+ OR m.change_count<>json_array_length(o.observed_history_json)
+ OR (SELECT COUNT(DISTINCT json_extract(j.value,'$[0]')) FROM json_each(o.observed_history_json) j)<>json_array_length(o.observed_history_json)
+ OR EXISTS(SELECT 1 FROM json_each(o.observed_history_json) j LEFT JOIN player_attribute_progression_history h
+ ON h.player_id=o.player_id AND h.event_id=o.event_id AND h.attribute_id=json_extract(j.value,'$[0]')
+ WHERE h.attribute_id IS NULL OR h.before_value IS NOT json_extract(j.value,'$[1]')
+ OR h.after_value IS NOT json_extract(j.value,'$[2]') OR h.source_mask IS NOT json_extract(j.value,'$[3]'));
+CREATE TRIGGER progression_daily_reconciliation_insert_guard AFTER INSERT ON progression_daily_reconciliation
+WHEN NOT EXISTS(SELECT 1 FROM progression_daily_events d JOIN world_state w ON w.id=1
+ WHERE d.event_id=NEW.event_id AND d.phase='Reconciliation' AND w.generation=d.generation
+ AND w.revision=d.source_revision AND w.season_number=d.season AND w.day+1=d.day)
+ OR EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=NEW.event_id AND x.player_id=NEW.player_id)
+ OR EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=NEW.event_id AND x.player_id=NEW.player_id)
+BEGIN SELECT RAISE(ABORT,'invalid daily reconciliation evidence'); END;
+CREATE TRIGGER progression_daily_reconciliation_no_update BEFORE UPDATE ON progression_daily_reconciliation
+BEGIN SELECT RAISE(ABORT,'immutable daily reconciliation'); END;
+CREATE TRIGGER progression_daily_reconciliation_no_delete BEFORE DELETE ON progression_daily_reconciliation
+BEGIN SELECT RAISE(ABORT,'immutable daily reconciliation'); END;
+-- A sealed candidate enters isolated processing after exact source checks.
+-- Completion independently requires all receipts and still-current observations.
 CREATE TRIGGER progression_daily_event_update_guard BEFORE UPDATE ON progression_daily_events
-WHEN NOT ((OLD.phase='Pending' AND NEW.phase='Frozen') OR (OLD.phase='Frozen' AND NEW.phase='Processing' AND NEW.manifest_root=OLD.manifest_root))
+WHEN NOT ((OLD.phase='Pending' AND NEW.phase='Frozen')
+ OR (OLD.phase='Frozen' AND NEW.phase='Processing' AND NEW.manifest_root=OLD.manifest_root)
+ OR (OLD.phase='Processing' AND NEW.phase='Reconciliation' AND NEW.manifest_root=OLD.manifest_root)
+ OR (OLD.phase='Reconciliation' AND NEW.phase='Completed' AND NEW.manifest_root=OLD.manifest_root))
  OR NEW.event_id<>OLD.event_id OR NEW.generation<>OLD.generation OR NEW.season<>OLD.season
  OR NEW.day<>OLD.day OR NEW.source_revision<>OLD.source_revision OR NEW.scope_hash<>OLD.scope_hash
  OR NEW.expected_count<>OLD.expected_count
@@ -128,9 +193,13 @@ WHEN NOT ((OLD.phase='Pending' AND NEW.phase='Frozen') OR (OLD.phase='Frozen' AN
  AND w.revision=OLD.source_revision AND w.season_number=OLD.season AND w.day+1=OLD.day)
  OR OLD.expected_count<>(SELECT COUNT(*) FROM progression_daily_manifest m WHERE m.event_id=OLD.event_id)
  OR OLD.expected_count<>(SELECT COUNT(*) FROM generated_players p WHERE p.entry_season<=OLD.season AND json_extract(p.payload_json,'$.career_status')='active')
- OR EXISTS(SELECT 1 FROM progression_stale_daily_members x WHERE x.event_id=OLD.event_id)
- OR EXISTS(SELECT 1 FROM progression_daily_manifest m JOIN generated_players p ON p.id=m.player_id
- WHERE m.event_id=OLD.event_id AND (p.payload_json<>m.frozen_payload_json OR p.entry_season>OLD.season OR json_extract(p.payload_json,'$.career_status') IS NOT 'active'))
+ OR (OLD.phase IN ('Pending','Frozen') AND EXISTS(SELECT 1 FROM progression_stale_daily_members x WHERE x.event_id=OLD.event_id))
+ OR (OLD.phase IN ('Processing','Reconciliation') AND (
+ EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=OLD.event_id)
+ OR OLD.expected_count<>(SELECT COUNT(*) FROM player_progression_event_receipts r WHERE r.event_id=OLD.event_id)))
+ OR (NEW.phase='Completed' AND (
+ OLD.expected_count<>(SELECT COUNT(*) FROM progression_daily_reconciliation o WHERE o.event_id=OLD.event_id)
+ OR EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=OLD.event_id)))
 BEGIN SELECT RAISE(ABORT,'invalid daily manifest seal'); END;
 -- Extend the existing single receipt guard rather than add a second XP writer.
 -- Preserve the legacy isolated current-day path only when there is no open F4 event.
@@ -154,7 +223,7 @@ WHEN NOT EXISTS(SELECT 1 FROM world_state w JOIN player_progression_state h ON h
 BEGIN SELECT RAISE(ABORT,'invalid progression receipt boundary'); END;
 -- Isolated event clock fence, no automatic advance or official planner hook.
 CREATE TRIGGER progression_incomplete_clock_fence BEFORE UPDATE ON world_state
-WHEN EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=OLD.generation AND d.phase IN ('Frozen','Processing','Reconciliation'))
+WHEN EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=OLD.generation AND d.phase IN ('Pending','Frozen','Processing','Reconciliation'))
  AND (NEW.generation<>OLD.generation OR NEW.revision<>OLD.revision OR NEW.season_number<>OLD.season_number OR NEW.day<>OLD.day OR NEW.phase<>OLD.phase)
 BEGIN SELECT RAISE(ABORT,'incomplete isolated progression event'); END;
 -- F4 training evidence is the immutable per-member input joined to the same

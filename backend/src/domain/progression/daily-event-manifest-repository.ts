@@ -4,12 +4,12 @@ import type {Database} from '../../database.ts';
 import {abortUnless} from '../../atomic-guard.ts';
 import type {WorldV1} from '../../types.ts';
 import {readDailyAdmissionPage} from './daily-event-admission.ts';
-import {beginDailyManifest,appendDailyManifestPage,completeDailyManifest,nextDailyBoundary,DAILY_MANIFEST_PAGE_SIZE} from './daily-event-policy.ts';
-import {verifyIsolatedDestinationMember} from './natural-event-repository.ts';
+import {beginDailyManifest,appendDailyManifestPage,completeDailyManifest,nextDailyBoundary,DAILY_MANIFEST_PAGE_SIZE,reconcileDailyManifestPage,proposeDailyCompletion} from './daily-event-policy.ts';
+import {verifyIsolatedDestinationMember,reconcileIsolatedDestinationMember} from './natural-event-repository.ts';
 import type {NaturalNumericalRules} from './natural-development.ts';
 import type {TrainingNumericalRules} from './training-daily.ts';
 import {requirePrivateProgressionContext,type ProgressionContext} from './private-progression-context.ts';
-type Header={event_id:string;source_revision:number;scope_hash:string;expected_count:number;phase:string;manifest_root:string|null};
+type Header={event_id:string;source_revision:number;scope_hash:string;expected_count:number;phase:string;manifest_root:string|null;receipt_root:string|null;completed_at_ms:number|null};
 type Member={player_id:number;request_hash:string;before_hash:string;after_hash:string;history_hash:string;derived_hash:string;change_count:number;training_freeze_hash:string|null};
 const check=(v:unknown,m:string)=>{if(!v)throw Error(m);};
 const header=(db:Database,id:string)=>db.prepare('SELECT * FROM progression_daily_events WHERE event_id=?').bind(id).first<Header>();
@@ -72,4 +72,64 @@ export async function beginIsolatedDailyProcessing(db:Database,source:WorldV1,co
   abortUnless(db,"SELECT 1 FROM progression_daily_events WHERE event_id=? AND phase='Processing' AND manifest_root=?",[id,sealed.manifestRoot])
  ]);
  return sealed;
+}
+
+/** All units need a matching immutable receipt before reconciliation begins. */
+export async function beginIsolatedDailyReconciliation(db:Database,source:WorldV1,context:ProgressionContext){
+ const a=await readDailyAdmissionPage(db,source,context,0,1),id=a.boundary.eventId,h=await header(db,id);
+ if(!h||h.scope_hash!==a.scopeHash||h.source_revision!==source.revision||h.expected_count!==a.total||!['Processing','Reconciliation'].includes(h.phase))throw Error('invalid reconciliation source');
+ await db.batch([
+  ...(h.phase==='Processing'?[db.prepare("UPDATE progression_daily_events SET phase='Reconciliation' WHERE event_id=? AND phase='Processing'").bind(id)]:[]),
+  abortUnless(db,"SELECT 1 FROM progression_daily_events d WHERE d.event_id=? AND d.phase='Reconciliation' AND NOT EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=d.event_id)",[id])
+ ]);
+ return {eventId:id,count:h.expected_count};
+}
+type ProofRow=Member&{state_hash:string;observed_history_hash:string;observed_derived_hash:string;committed_at_ms:number};
+/** One bounded page of actual reconciliation, resumable from the member IDs. */
+export async function reconcileIsolatedDailyPage(db:Database,source:WorldV1,context:ProgressionContext,afterPlayerId=0,limit=DAILY_MANIFEST_PAGE_SIZE){
+ check(Number.isSafeInteger(afterPlayerId)&&afterPlayerId>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=DAILY_MANIFEST_PAGE_SIZE,'invalid reconciliation page');
+ const id=nextDailyBoundary(source).eventId,h=await header(db,id);
+ if(!h||h.phase!=='Reconciliation'||h.source_revision!==source.revision)throw Error('daily reconciliation unavailable');
+ const {results}=await db.prepare('SELECT player_id FROM progression_daily_manifest WHERE event_id=? AND player_id>? ORDER BY player_id LIMIT ?').bind(id,afterPlayerId,limit).all<{player_id:number}>();
+ for(const m of results)await reconcileIsolatedDestinationMember(db,m.player_id,source,context);
+ return {count:results.length,nextPlayerId:results.at(-1)?.player_id??afterPlayerId};
+}
+/** Recompute both roots from immutable persisted coverage. No caller-supplied
+ * hashes can authorize completion. No official consumer is wired to this. */
+export async function completeIsolatedDailyEvent(db:Database,source:WorldV1,context:ProgressionContext){
+ const a=await readDailyAdmissionPage(db,source,context,0,1),id=a.boundary.eventId,h=await header(db,id);
+ if(!h||h.scope_hash!==a.scopeHash||h.expected_count!==a.total||h.source_revision!==source.revision||!['Reconciliation','Completed'].includes(h.phase))throw Error('invalid completion source');
+ let p=await beginDailyManifest(a.boundary,h.scope_hash,h.expected_count);
+ const pages=[];
+ for(;;){
+  const {results}=await db.prepare(`SELECT m.player_id,m.request_hash,m.before_hash,m.after_hash,m.history_hash,m.derived_hash,m.change_count,m.training_freeze_hash,
+ q.state_hash,q.history_hash AS observed_history_hash,q.derived_hash AS observed_derived_hash,q.committed_at_ms
+ FROM progression_daily_manifest m JOIN progression_daily_reconciliation q ON q.event_id=m.event_id AND q.player_id=m.player_id
+ WHERE m.event_id=? AND m.player_id>? ORDER BY m.player_id LIMIT ?`).bind(id,p.lastPlayerId,DAILY_MANIFEST_PAGE_SIZE).all<ProofRow>();
+  if(!results.length)break;
+  const units=results.map(m=>({playerId:m.player_id,requestHash:m.request_hash,beforeHash:m.before_hash,afterHash:m.after_hash,historyHash:m.history_hash,derivedHash:m.derived_hash,changeCount:m.change_count,trainingFreezeHash:m.training_freeze_hash}));
+  const observed=results.map(m=>({playerId:m.player_id,stateHash:m.state_hash,historyHash:m.observed_history_hash,derivedHash:m.observed_derived_hash,receipt:{eventId:id,playerId:m.player_id,requestHash:m.request_hash,beforeHash:m.before_hash,afterHash:m.after_hash,changeCount:m.change_count,trainingFreezeHash:m.training_freeze_hash,committedAtMs:m.committed_at_ms}}));
+  pages.push(await reconcileDailyManifestPage(id,p.lastPlayerId,units,observed));
+  p=await appendDailyManifestPage(p,p.lastPlayerId,units);
+ }
+ const proof=await proposeDailyCompletion(p,pages);
+ check(proof.manifestRoot===h.manifest_root,'completion manifest mismatch');
+ await db.batch([
+  ...(h.phase==='Reconciliation'?[db.prepare("UPDATE progression_daily_events SET phase='Completed',receipt_root=?,completed_at_ms=CAST(strftime('%s','now') AS INTEGER)*1000+CAST(substr(strftime('%f','now'),4,3) AS INTEGER) WHERE event_id=? AND phase='Reconciliation' AND manifest_root=?").bind(proof.receiptRoot,id,proof.manifestRoot)]:[]),
+  isolatedDailyCompletionGuard(db,source,proof.manifestRoot,proof.receiptRoot)
+ ]);
+ const stored=await header(db,id);
+ return {...proof,completedAtMs:stored!.completed_at_ms};
+}
+/** Internal isolated dependent consumer fence; must be included in the SAME
+ * mutation batch as any future dependent consumer. Not an official hook. */
+export function isolatedDailyCompletionGuard(db:Database,source:WorldV1,manifestRoot:string,receiptRoot:string){
+ const id=nextDailyBoundary(source).eventId;
+ return abortUnless(db,`SELECT 1 FROM progression_daily_events d JOIN world_state w ON w.id=1
+ WHERE d.event_id=? AND d.phase='Completed' AND d.manifest_root=? AND d.receipt_root=?
+ AND w.generation=d.generation AND w.revision=d.source_revision AND w.season_number=d.season AND w.day+1=d.day
+ AND d.expected_count=(SELECT COUNT(*) FROM progression_daily_reconciliation q WHERE q.event_id=d.event_id)
+ AND d.expected_count=(SELECT COUNT(*) FROM player_progression_event_receipts r WHERE r.event_id=d.event_id)
+ AND NOT EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=d.event_id)
+ AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=d.event_id)`,[id,manifestRoot,receiptRoot]);
 }
