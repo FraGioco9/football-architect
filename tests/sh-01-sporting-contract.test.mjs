@@ -56,10 +56,30 @@ test('SH-01: standalone browser adapters retain canonical Node identities withou
  assert.deepEqual(JSON.parse(JSON.stringify(browserCalendar)),nodeCalendar);
  const definitions=[...source('divisions.json'),...source('international-competitions.json')];
  const nodeRegistry=registry.createRulesRegistry(definitions,engine);
- const browserRegistry=browser.faRulesRegistry.createRulesRegistry(definitions,engine);
+ const browserRegistry=browser.fcRulesRegistry.createRulesRegistry(definitions,engine);
  assert.deepEqual(JSON.parse(JSON.stringify(browserRegistry.listBindings())),nodeRegistry.listBindings());
  for(const id of sporting.domestic){
   for(const phase of ['league',id.endsWith('-1')?'playout':'promotionPlayoffs'])
    assert.deepEqual(JSON.parse(JSON.stringify(browser.fcWorldCalendarModel.domesticPhaseMarkers(id,phase))),calendar.domesticPhaseMarkers(id,phase));
  }
+});
+
+test('SH-01: browser registry binds the canonical sporting contract when loaded first',()=>{
+ const browser={};
+ let contractReads=0;
+ for(const file of ['sporting-contract.js','rules-registry.js']){
+  const script=readFileSync(new URL('../assets/'+file,import.meta.url),'utf8');
+  runInNewContext(script,browser,{filename:file});
+  if(file==='sporting-contract.js'){
+   const contract=browser.fcSportingContract;
+   Object.defineProperty(browser,'fcSportingContract',{get(){contractReads++;return contract}});
+  }
+ }
+ assert.ok(contractReads>0,'registry reads the loaded contract');
+ assert.deepEqual(Array.from(browser.fcSportingContract.competitionIds),sporting.competitionIds);
+ assert.equal(Object.hasOwn(browser,'faSportingContract'),false);
+ assert.equal(Object.hasOwn(browser,'faRulesRegistry'),false);
+ const definitions=[...source('divisions.json'),...source('international-competitions.json')];
+ const bindings=browser.fcRulesRegistry.createRulesRegistry(definitions,engine).listBindings();
+ assert.deepEqual(JSON.parse(JSON.stringify(bindings)),registry.createRulesRegistry(definitions,engine).listBindings());
 });
