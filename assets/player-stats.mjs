@@ -275,7 +275,7 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
     const competition=el('th','','app-player-stats-competition');competition.scope='row';
     const link=el('a','','app-player-stats-link app-player-stats-competition-link');
     const canonicalName=competitionName?.(record.competitionId);
-    const mark=el('span','','fa-competition-mark');
+    const mark=el('span','','fc-competition-mark');
     mark.setAttribute('aria-hidden','true');
     const logoPath=competitionDivisionLogoPath(record.competitionId,canonicalName);
     if(logoPath){

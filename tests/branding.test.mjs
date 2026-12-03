@@ -250,3 +250,12 @@ test('B17c private browser fixture probes use canonical names without runtime al
   }
  }
 });
+
+test('B08c competition identity markers are coordinated across history and player stats',()=>{
+ const old='fa'+'-competition-mark',canonical='fc-competition-mark';
+ for(const path of ['assets/club-model.js','assets/club-page.css','assets/player-detail.css','assets/player-stats.mjs','tests/club-pages-browser.test.mjs','tests/club-pages.test.mjs']){
+  const source=read(path);
+  assert.ok(source.includes(canonical),path+' canonical marker');
+  assert.ok(!source.includes(old),path+' retired marker');
+ }
+});

@@ -592,7 +592,7 @@
       // already used in Club Overview. International cups currently have no
       // published logo assets, so retain the existing neutral cup mark.
       const logo=domestic&&def?domesticLogoUrl(def.id):null;
-      const badge='<span class="fa-competition-mark" aria-hidden="true">'+
+      const badge='<span class="fc-competition-mark" aria-hidden="true">'+
        (logo?'<img src="'+escape(logo)+'" width="24" height="24" alt="" loading="lazy" decoding="async">':
         !domestic?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v8a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v3a4 4 0 0 0 4 4M16 6h3v3a4 4 0 0 1-4 4M12 16v3M8 21h8"/></svg>':'')+'</span>';
       const stats=m.stats;

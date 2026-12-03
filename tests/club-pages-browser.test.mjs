@@ -591,7 +591,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
          '<td class="club-history-total-label"><span class="club-history-total-value">Total</span></td><td></td>'+
          ['30','18','10','12','104','52','+52',''].map(x=>'<td><span class="club-history-stat-value">'+x+'</span></td>').join('')+'</tr>'+
         '<tr class="club-history-competition-row" data-club-history-detail="777-${width}" hidden>'+
-         '<td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fa-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings?season=777"><span class="club-history-competition-text">Very Long International Competition Championship Name For Mobile</span></a></span></th>'+
+         '<td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fc-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings?season=777"><span class="club-history-competition-text">Very Long International Competition Championship Name For Mobile</span></a></span></th>'+
          '<td>Quarter-finals, second leg</td>'+
          ['30','18','7','5','54','29','+25','61'].map(x=>'<td><span class="club-history-stat-value">'+x+'</span></td>').join('')+'</tr></tbody></table>';
        // Give each viewport an independent synthetic season key: the real
@@ -779,7 +779,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
        const compBox=compCell.getBoundingClientRect();
        const competitionName=row.querySelector('.club-history-competition-text');
        const competitionIdentity=row.querySelector('.club-history-competition-identity');
-       const competitionLogo=row.querySelector('.fa-competition-mark');
+       const competitionLogo=row.querySelector('.fc-competition-mark');
        const competitionRange=document.createRange();competitionRange.selectNodeContents(competitionName);
        const competitionStart=competitionIdentity.getBoundingClientRect().left-compBox.left;
        const competitionTextInset=competitionRange.getBoundingClientRect().left-competitionIdentity.getBoundingClientRect().left;
@@ -859,10 +859,10 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       probe.id='club-history-link-hitbox-probe';
       const width=Math.min(380,window.innerWidth-24);
       probe.style.cssText='position:fixed;top:96px;left:12px;z-index:2147483647;background:var(--surface);width:'+width+'px';
-      probe.innerHTML='<table class="club-history-table" style="width:100%;min-width:0"><colgroup><col style="width:44px"><col></colgroup><tbody><tr class="club-history-competition-row"><td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fa-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings" target="_blank"><span class="club-history-competition-text">League gyp</span></a></span></th></tr></tbody></table>';
+      probe.innerHTML='<table class="club-history-table" style="width:100%;min-width:0"><colgroup><col style="width:44px"><col></colgroup><tbody><tr class="club-history-competition-row"><td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fc-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings" target="_blank"><span class="club-history-competition-text">League gyp</span></a></span></th></tr></tbody></table>';
       document.body.append(probe);
       const link=probe.querySelector('a'),cell=probe.querySelector('th'),label=probe.querySelector('.club-history-competition-text');
-      const mark=probe.querySelector('.fa-competition-mark');
+      const mark=probe.querySelector('.fc-competition-mark');
       window.__historyProbeClickCount=0;
       // This detached geometry probe must not trigger the real persistent router;
       // target=_blank retains link hit-testing while its own handler cancels navigation.
@@ -924,7 +924,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
         '<td class="app-player-stats-competition"><span class="app-player-stats-total-value">Total</span></td>'+
         '<td class="app-player-stats-club"></td>'+metrics()+'</tr>'+
         '<tr class="app-player-stats-competition-row"><td></td><th class="app-player-stats-competition">'+
-        '<span class="app-player-stats-competition-identity"><span class="fa-competition-mark" aria-hidden="true"></span>'+
+        '<span class="app-player-stats-competition-identity"><span class="fc-competition-mark" aria-hidden="true"></span>'+
         '<a class="app-player-stats-link app-player-stats-competition-link" href="/competitions/it-1/standings">'+
         '<span class="app-player-stats-competition-name">League gyp</span></a></span></th>'+
         '<td class="app-player-stats-club"><span class="app-player-stats-club-identity">'+
@@ -1039,7 +1039,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
        const link=probe.querySelector('.app-player-stats-club-link'),name=link.querySelector('.app-player-stats-club-name');
        const competitionLink=probe.querySelector('.app-player-stats-competition-link');
        const competitionIdentity=probe.querySelector('.app-player-stats-competition-identity');
-       const competitionMark=probe.querySelector('.app-player-stats-competition-identity .fa-competition-mark');
+       const competitionMark=probe.querySelector('.app-player-stats-competition-identity .fc-competition-mark');
        const bounds=rect(name),compBounds=rect(competitionLink);
        const compCell=rect(competitionLink.closest('th')),clubCell=rect(link.closest('td'));
        const competitionStyle=getComputedStyle(competitionLink);
