@@ -221,7 +221,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   if(target.href===location.href&&!target.hash){e.preventDefault();if(phone.matches)drawer(false);return}
   if(phone.matches&&target.origin===location.origin&&target.pathname===location.pathname&&target.search===location.search&&target.hash)drawer(false);
   if(target.origin===location.origin&&target.pathname!==location.pathname){
-   const snapshot=window.faWorldState?.get?.();
+   const snapshot=window.fcWorldState?.get?.();
    if(snapshot?.current&&(snapshot.source==='dev'||snapshot.worldStatus==='ready')&&clockFull&&clockShort){
     try{sessionStorage.setItem(clockKey,JSON.stringify({path:target.pathname,lang:doc.documentElement.lang,at:Date.now(),source:snapshot.source,full:clockFull.textContent,short:clockShort.textContent}))}catch{}
    }
