@@ -1342,6 +1342,11 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
      stage.recoveryTicks+=Number(c?.turnRecovery===true);
      // Track movement provenance independently of physical contact authority.
      const previousCarry=prior.smallSidedMovementDecisions.find(d=>d.id===id)?.carryCycle;
+     if(c?.turnQuarterCoupled===true&&c?.turnRecovery===true){
+      assert.equal(c.strikeReady,false);
+      assert.ok(Number.isSafeInteger(c.witnessTick)&&c.witnessTick>0&&c.witnessTick<f.physicsTick);
+      stage.coupledQuarterTicks=(stage.coupledQuarterTicks??0)+1;
+     }
      if(c?.turnRollMatching===true){
       assert.equal(c.strikeReady,false);
       assert.equal(c.turnRecovery,true);
@@ -1455,8 +1460,8 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    // Small chunks avoid Actions log line truncation; retain every acquisition tick.
    for(let n=0;n<acquisitionSamples.length;n++){
     const rows=acquisitionSamples[n];
-    for(let start=0;start<rows.length;start+=12)
-     console.log('ME-893 TURN ACQUISITION '+JSON.stringify({shotSide,episode:n+1,columns:acquisitionColumns,rows:rows.slice(start,start+12)}));
+    for(let start=0;start<rows.length;start+=4)
+     console.log('ME-893 TURN ACQUISITION '+JSON.stringify({shotSide,episode:n+1,columns:acquisitionColumns,rows:rows.slice(start,start+4)}));
    }
    console.log('ME-893 TURN POST-REDIRECT '+JSON.stringify({shotSide,columns:postRedirectColumns,episodes:postRedirectSamples}));
    console.log('ME-893 TURN SHOE APPROACH '+JSON.stringify({shotSide,episodes:shoeApproachSamples}));
@@ -1479,6 +1484,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
   assert.ok(firstTurn.peakGapM<=.80,shotSide+': preserve the earlier gap improvement');
   assert.ok(turnStages[0].markedRollTransitions>0,shotSide+': real same-witness post-turn release must enter ordinary roll');
   assert.ok(turnStages[0].rollMatchingTicks>0,shotSide+': real first-turn safe-side movement must exercise roll matching');
+   assert.ok(turnStages[0].coupledQuarterTicks>0,shotSide+': real first-turn recovery must exercise coupled quarter');
  }
 });
 

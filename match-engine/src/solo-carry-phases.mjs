@@ -478,11 +478,31 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
    }
   }
  }
+ // Couple rear and transverse geometry only in the established early
+ // side lane. Leave final-quarter geometry and physical authority unchanged.
+ let turnQuarterCoupled=false;
+ if(anticipateTurn&&trackRollingQuarter&&!trackIncomingLane&&!anticipateBrake&&
+    continuing&&sameBearing&&witnessed&&previous?.brakeRequested!==true&&
+    ahead>=.12&&ahead<.34&&-side*lateral>=.35&&gap<=.85){
+  const rolling=-side*(-velocity.x*unit.y+velocity.y*unit.x);
+  const runner=-side*(-player.vx*unit.y+player.vy*unit.x);
+  const forward=velocity.x*unit.x+velocity.y*unit.y;
+  if(rolling>.55&&runner>.15&&Math.abs(forward)<rolling){
+   const room=Math.max(0,-side*lateral-.20-Math.max(0,runner-rolling)**2/(2*configuration.brakingMps2));
+   const blend=Math.min(1,room/.25);
+   if(blend>0){
+    along-=(radius-.42)*blend;
+    offset-=side*Math.min(.42,room)*blend;
+    turnQuarterCoupled=true;
+   }
+  }
+ }
  const target=Object.freeze({x:ball.x+unit.x*along-unit.y*offset,
   y:ball.y+unit.y*along+unit.x*offset});
  const distance=Math.hypot(target.x-player.x,target.y-player.y);
  return Object.freeze({target,turnSide:side,turnRecovery:true,turnBearing:Object.freeze({x:unit.x,y:unit.y}),
   ...(turnRollMatching?{turnRollMatching:true}:{}),
+  ...(turnQuarterCoupled?{turnQuarterCoupled:true}:{}),
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
 }

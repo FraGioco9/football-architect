@@ -1524,3 +1524,31 @@ test('#893 a separating crosswise roll preserves the rear margin while matching 
   }
  }
 });
+
+test('#893 a witnessed early crosswise quarter couples rear and transverse geometry within braking room',()=>{
+ for(const dir of [1,-1]){
+  const unit={x:0,y:dir},configuration=nativeReferenceCarryKinematics('control');
+  const player={team:dir===1?'home':'away',x:dir*4.2,y:dir*(-.5),vx:dir*2.15,vy:dir*(-.4)};
+  const ball={x:dir*4.82,y:dir*(-.25)},velocity={x:dir*2.0,y:dir*(-.09)};
+  const previous={phase:'control',stage:'acquire',witnessTick:115,turnRecovery:true,turnSide:1,turnBearing:unit};
+  const args={player,ball,velocity,unit,configuration,previous,trackRollingQuarter:true,anticipateTurn:true};
+  const m=planExplicitCarryTurnRecovery(args);
+  assert.equal(m.turnQuarterCoupled,true);
+  assert.equal(m.turnRecovery,true);
+  assert.equal(m.turnSide,1);
+  assert.ok(Math.abs((ball.y-m.target.y)*dir-.48)<1e-9);
+  assert.ok(m.requestedSpeedMps<=configuration.maxSpeedMps);
+  assert.ok(m.target.x*dir>player.x*dir);
+  for(const changed of [{previous:{...previous,witnessTick:null}},
+   {previous:{...previous,turnBearing:{x:dir,y:0}}},
+   {previous:{...previous,brakeRequested:true}},
+   {previous:{...previous,turnRecovery:false}},
+   {player:{...player,y:dir*(-.60)}},{player:{...player,y:dir*(-.30)}},
+   {player:{...player,x:dir*4.55}},{player:{...player,x:dir*3.8}},
+   {player:{...player,vx:dir*4.0}},{player:{...player,vx:0}},
+   {velocity:{x:dir*.2,y:0}},{velocity:{x:-dir*2,y:0}},
+   {trackIncomingLane:true},{anticipateBrake:true},{trackRollingQuarter:false},{anticipateTurn:false}]){
+   assert.notEqual(planExplicitCarryTurnRecovery({...args,...changed})?.turnQuarterCoupled,true);
+  }
+ }
+});
