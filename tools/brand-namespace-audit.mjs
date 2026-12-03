@@ -3,6 +3,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 const rules=[
+ ["legacy-private-camel-prefix-review","(^|[^[:alnum:]_])__[fF][aA][A-Z0-9][[:alnum:]_]*([^[:alnum:]_]|$)",false],
  ["legacy-brand-separators-review","football[[:space:]_.:/-]*architect",true],
  ["legacy-brand-fragment-review","football[\"'`][[:space:]]*[+][[:space:]]*[\"'`]architect",true],
  ["legacy-prefix-case-review","(^|[^[:alnum:]_])((data-|--|x-)?fa[-_:][[:alnum:]_-]+|fa_[[:alnum:]_]+|__fa_[[:alnum:]_]+__)",true],

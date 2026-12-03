@@ -211,3 +211,29 @@ test('B09 positions popup keeps coordinated canonical CSS and DOM classes',()=>{
  }
  assert.ok(!js.includes('fa'+'-positions-'));assert.ok(!css.includes('fa'+'-positions-'));
 });
+
+test('brand audit detects private camel and numeric prefixes in tracked files only',async()=>{
+ const {inventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const root=mkdtempSync(join(tmpdir(),'fc-brand-private-prefix-'));
+ const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'});
+ try{
+  git('init','-q');
+  for(const [name,body] of [
+   ['camel.js','__'+'fa'+'RoutesBootstrap'],
+   ['numeric.js','__'+'fa'+'03bNodes'],
+   ['case.js','__'+'FA'+'RoutesBootstrap\n__'+'Fa'+'9Probe'],
+   ['negative.js','__factory\nx__'+'fa'+'RoutesBootstrap\n__fcRoutesBootstrap\n__'+'fa'+'_dev__']
+  ])writeFileSync(join(root,name),body+'\n');
+  git('add','.');
+  git('-c','user.email=fixture@example.invalid','-c','user.name=Fixture','-c','commit.gpgsign=false','commit','-qm','fixture');
+  writeFileSync(join(root,'untracked.js'),'__'+'fa'+'Untracked');
+  const result=inventory(root);
+  const group=result.groups.find(item=>item.rule==='legacy-private-camel-prefix-review');
+  assert.equal(group.count,3);
+  assert.deepEqual(group.matches.map(item=>item.path).sort(),['camel.js','case.js','numeric.js']);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
