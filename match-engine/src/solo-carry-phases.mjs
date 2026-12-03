@@ -475,6 +475,34 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
 }
+// Prepare a transverse push using only the ordinary witnessed rolling
+// approach. Rotate the existing waypoint around the runner (same stopping
+// distance); make space on the incoming side, then close toward the ball.
+// No new stage, timer, reach, strike permission, impulse or velocity write.
+export function planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle}){
+ const target=cycle.target;
+ if(!requested||requested.stop||unit===requested.heading||
+  !Number.isSafeInteger(cycle.witnessTick)||cycle.witnessTick<=0||cycle.rearRecovery||
+  !['roll','intercept','strike'].includes(cycle.stage))return target;
+ const along=unit.x*requested.heading.x+unit.y*requested.heading.y;
+ const across=-unit.y*requested.heading.x+unit.x*requested.heading.y;
+ if(along>=Math.SQRT1_2||along<-.12||Math.abs(across)<Math.SQRT1_2)return target;
+ const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
+ const lateral=-dx*unit.y+dy*unit.x;
+ if(gap<.34||gap>.85||dx*unit.x+dy*unit.y<.34||Math.abs(lateral)>.22||
+  velocity.x*unit.x+velocity.y*unit.y<=.55)return target;
+ const tx=target.x-player.x,ty=target.y-player.y,distance=Math.hypot(tx,ty);
+ if(distance<=1e-8||tx*unit.x+ty*unit.y<=0)return target;
+ // Keep the normal release entirely unchanged. While rolling or still
+ // outside the normal release gap, open the approaching quarter by 8cm.
+ // Within that gap turn the waypoint toward the requested push by 24cm
+ // (the existing lateral strike tolerance); preserve the target radius.
+ const shift=(cycle.stage==='roll'||cycle.stage==='intercept'&&gap>cycle.releaseGapM?-.08:.24)*Math.sign(across);
+ const side=Math.max(-distance*.9,Math.min(distance*.9,-tx*unit.y+ty*unit.x+shift));
+ const forward=Math.sqrt(Math.max(0,distance**2-side**2));
+ return Object.freeze({x:player.x+unit.x*forward-unit.y*side,y:player.y+unit.y*forward+unit.x*side});
+}
+
 export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&historicalFixedCarry)throw new TypeError('Explicit Carry intent is current physics only');
@@ -599,13 +627,15 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // against a live roll, keep facing the sphere through strike preparation
    // instead of switching back to lateral running orientation at handoff.
    // This is a geometric orientation intent, not a new turn state.
-   const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
+   const approach=planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle});
+   const target=nativeCarryPursuitTarget({target:approach,player,ball,unit,team:player.team,polarity:attackPolarity});
+   const approachCycle=approach===cycle.target?cycle:Object.freeze({...cycle,target});
    const facing=Number.isFinite(player.facingRad)?
     Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
    const faceBall=cycle.stage==='strike'&&unit===requested.heading&&
     velocity.x*requested.heading.x+velocity.y*requested.heading.y<-.12;
-   const nextCycle=facing<Math.SQRT1_2||faceBall?Object.freeze({...cycle,
-    strikeReady:cycle.strikeReady&&facing>=Math.SQRT1_2,...(faceBall?{faceBall:true}:{})}):cycle;
+   const nextCycle=facing<Math.SQRT1_2||faceBall?Object.freeze({...approachCycle,
+    strikeReady:cycle.strikeReady&&facing>=Math.SQRT1_2,...(faceBall?{faceBall:true}:{})}):approachCycle;
    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});
   }
   return Object.freeze({phase:selected,configuration,cycle,

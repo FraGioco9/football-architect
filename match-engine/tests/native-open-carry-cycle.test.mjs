@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1341,5 +1341,45 @@ test('#893 a witnessed Brake uses available closing capacity only after signed s
   assert.ok(Math.abs(handoff.target.x-dir*(5+.42+2.7*.25))<1e-8,'remove extra lead at receiving handoff');
   assert.ok(Math.abs(handoff.target.y+dir*.12)<1e-8);
   assert.deepEqual(velocity,{x:dir*2.7,y:0});
+ }
+});
+
+test('#893 a witnessed transverse push prepares an ordinary bounded approach without new contact authority',()=>{
+ for(const dir of [-1,1])for(const side of [-1,1]){
+  const team=dir===1?'home':'away',phase='control',configuration=nativeReferenceCarryKinematics(phase);
+  const player={team,x:dir*5,y:0,vx:dir*2.4,vy:0,facingRad:dir===1?0:Math.PI};
+  const velocity={x:dir*2,y:0},heading={x:0,y:side*dir},requested={phase,heading,stop:false};
+  const unit=directionalCarryContactBearing(heading,velocity);
+  for(const [stage,gap,sign] of [['roll',.76,-1],['intercept',.76,-1],['intercept',.64,1],['strike',.52,1]]){
+   const ball={x:player.x+dir*gap,y:0};
+   const cycle={phase,stage,witnessTick:115,strikeReady:stage==='strike',releaseGapM:.72,
+    requestedSpeedMps:2.5,target:{x:player.x+dir*.9,y:0}};
+   const args={player,ball,velocity,unit,requested,cycle};
+   const target=planDirectionalCarryApproachTarget(args);
+   assert.ok(target.y*heading.y*sign>0);
+   assert.ok(Math.abs(Math.hypot(target.x-player.x,target.y-player.y)-.9)<1e-9);
+   assert.ok(Math.abs(target.y)<=.24+1e-9);
+   assert.equal(cycle.target.y,0);
+   for(const changed of [{cycle:{...cycle,stage:'release'}},{cycle:{...cycle,stage:'acquire'}},
+    {cycle:{...cycle,witnessTick:null}},{cycle:{...cycle,rearRecovery:true}},
+    {requested:null},{requested:{...requested,stop:true}},
+    {requested:{...requested,heading:{x:dir,y:0}}},
+    {unit:heading},{ball:{x:player.x+dir*.86,y:0}},
+    {ball:{x:player.x+dir*.30,y:0}},{ball:{...ball,y:dir*.23}},
+    {velocity:{x:dir*.50,y:0}},
+    {cycle:{...cycle,target:{x:player.x-dir*.9,y:0}}}]){
+    const sample={...args,...changed};
+    assert.equal(planDirectionalCarryApproachTarget(sample),sample.cycle.target);
+   }
+  }
+  const ball={x:dir*5.64,y:0},previousCycle={phase,stage:'intercept',witnessTick:115};
+  const normal=planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick:115});
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,carryIntent:requested,previousCycle,witnessTick:115});
+  assert.equal(motion.cycle.stage,normal.stage);
+  assert.equal(motion.cycle.strikeReady,normal.strikeReady);
+  assert.equal(motion.cycle.witnessTick,normal.witnessTick);
+  assert.equal(motion.cycle.requestedSpeedMps,normal.requestedSpeedMps);
+  assert.deepEqual(motion.target,motion.cycle.target);
+  assert.ok(motion.target.y*heading.y>0);
  }
 });
