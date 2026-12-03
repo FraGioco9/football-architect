@@ -221,15 +221,18 @@ class ContractClockStorageMigrationTest(unittest.TestCase):
                 db.executescript(path.read_text(encoding='utf-8'))
 
     def snapshot(self, db):
-        # Explicit columns: new inert metadata must not change any original field.
+        from collections import Counter
+        # Compare multisets of explicit original columns, including tables
+        # declared WITHOUT ROWID. Do not rely on physical row order.
         tables = [r[0] for r in db.execute("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
-        return {name: ([r[1] for r in db.execute('PRAGMA table_info("' + name + '")')], db.execute('SELECT * FROM "' + name + '" ORDER BY rowid').fetchall())
+        return {name: ([r[1] for r in db.execute('PRAGMA table_info("' + name + '")')], Counter(db.execute('SELECT * FROM "' + name + '"')))
                 for name in tables}
 
     def assert_preserved(self, db, before):
+        from collections import Counter
         for name, (cols, rows) in before.items():
             quoted = ','.join('"' + c + '"' for c in cols)
-            self.assertEqual(db.execute('SELECT ' + quoted + ' FROM "' + name + '" ORDER BY rowid').fetchall(), rows, name)
+            self.assertEqual(Counter(db.execute('SELECT ' + quoted + ' FROM "' + name + '"')), rows, name)
         self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])
         self.assertEqual(db.execute('PRAGMA integrity_check').fetchall(), [('ok',)])
 
