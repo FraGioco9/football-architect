@@ -1486,10 +1486,10 @@ html:is([data-fa-standings-loading="true"],[data-fa-stats-loading="true"]) #comp
 /* QA-12: first paint must reserve History skeleton until historical archive hydration settles.
    An unresolved archive is never a verified empty state. The Season-0 DEV static
    exception below remains explicit and is not overridden by this pending gate. */
-html:not([data-fa-history-loading="false"]) #competition-panel-history>.app-competition-view-skeleton{display:block}
-html:not([data-fa-history-loading="false"]) #competition-panel-history>.app-history-empty{position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
-html[data-fa-history-loading="true"] #competition-panel-history>.app-competition-view-skeleton{display:block}
-html[data-fa-history-loading="true"] #competition-panel-history>:not(.app-competition-view-skeleton){position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
+html:not([data-fc-history-loading="false"]) #competition-panel-history>.app-competition-view-skeleton{display:block}
+html:not([data-fc-history-loading="false"]) #competition-panel-history>.app-history-empty{position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
+html[data-fc-history-loading="true"] #competition-panel-history>.app-competition-view-skeleton{display:block}
+html[data-fc-history-loading="true"] #competition-panel-history>:not(.app-competition-view-skeleton){position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
 html:is([data-fa-standings-loading="true"],[data-fa-awards-loading="true"]) #competition-panel-awards>.app-competition-view-skeleton{display:block}
 html:is([data-fa-standings-loading="true"],[data-fa-awards-loading="true"]) #competition-panel-awards>:not(.app-competition-view-skeleton){position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
 html:is([data-fa-standings-loading="true"],[data-fa-stats-loading="true"]) #competition-panel-stats[data-fa-content-state="empty"]>.app-competition-view-skeleton,
@@ -1501,8 +1501,8 @@ html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"]):n
 
 
 /* An enabled Debug world in Season 0 has a fully known, static empty History. */
-html[data-fc-dev-seasons][data-fa-history-static="true"] #competition-panel-history>.app-competition-view-skeleton{display:none!important}
-html[data-fc-dev-seasons][data-fa-history-static="true"] #competition-panel-history>:not(.app-competition-view-skeleton){position:static!important;visibility:visible!important;pointer-events:auto!important}
+html[data-fc-dev-seasons][data-fc-history-static="true"] #competition-panel-history>.app-competition-view-skeleton{display:none!important}
+html[data-fc-dev-seasons][data-fc-history-static="true"] #competition-panel-history>:not(.app-competition-view-skeleton){position:static!important;visibility:visible!important;pointer-events:auto!important}
 
 /* Static History matches the archive top edge without an intermediate loading shell. */
 

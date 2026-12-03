@@ -163,7 +163,7 @@ try{
     const host=document.querySelector('#competition-panel-history>.app-competition-view-skeleton');
     const box=host?.getBoundingClientRect(),style=host&&getComputedStyle(host);
     return {global:document.documentElement.dataset.faStandingsLoading,
-     history:document.documentElement.dataset.faHistoryLoading,
+     history:document.documentElement.dataset.fcHistoryLoading,
      width:box?.width||0,height:box?.height||0,display:style?.display,visibility:style?.visibility};
    });
    // Other pending source tokens may legitimately keep global loading true.
@@ -184,7 +184,7 @@ try{
   try{
    await page.goto(originFor(config)+config.path,{waitUntil:'load',timeout:30000});
    await page.waitForFunction(()=>window.fcCompetitionContext?.definition?.id==='IT-1'&&
-    document.documentElement.dataset.faHistoryLoading!=='true',null,{timeout:15000});
+    document.documentElement.dataset.fcHistoryLoading!=='true',null,{timeout:15000});
    const m=await page.evaluate(()=>{
     const host=document.querySelector('.fc-shell-content-scroll');
     const panel=document.querySelector('#competition-panel-history');

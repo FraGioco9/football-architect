@@ -57,7 +57,7 @@ function syncCompetitionLinks(){
 }
 function syncDebugControls(){
  document.documentElement.dataset.fcDevCurrentSeason=String(debugSeason);
- document.documentElement.dataset.faHistoryStatic=String(debugSeason===0&&debugEnabled());
+ document.documentElement.dataset.fcHistoryStatic=String(debugSeason===0&&debugEnabled());
  widgetRoot?.syncVisibility?.();
  syncCompetitionLinks();
  for(const [id,value] of [["season",debugSeason],["matchdays",matchdays],["world-day",readWorldDay()??1]])

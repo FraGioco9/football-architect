@@ -94,10 +94,10 @@
       const history=panels.get('history');
       // A global bootstrap may settle before the History-specific provider.
       // Keep the real panel's shell until its own data/verified empty state is committed.
-      const historyPending=history?.dataset.faHistoryContentReady!=='true';
+      const historyPending=history?.dataset.fcHistoryContentReady!=='true';
       const historyBusy=loading||Boolean(local.history)||historyPending;
       if(state.faStandingsLoading!==String(loading))state.faStandingsLoading=String(loading);
-      if(state.faHistoryLoading!==String(historyBusy))state.faHistoryLoading=String(historyBusy);
+      if(state.fcHistoryLoading!==String(historyBusy))state.fcHistoryLoading=String(historyBusy);
       for(const view of ['standings','fixtures','postseason',...views]){
         const busy=view==='history'?historyBusy:loading||Boolean(local[view]);
         panels.get(view)?.setAttribute('aria-busy',String(busy));
@@ -109,11 +109,11 @@
     const setReady=root.fcHistorySetReady=ready=>{
       if(disposed)return;
       const panel=panels.get('history');
-      if(panel)panel.dataset.faHistoryContentReady=String(ready);
+      if(panel)panel.dataset.fcHistoryContentReady=String(ready);
       render();
     };
     const api=root.faStandingsLoading=createStandingsLoading(loading=>{requestsLoading=loading;render();},(view,loading)=>{
-      local[view]=loading;root.document.documentElement.dataset['fa'+view[0].toUpperCase()+view.slice(1)+'Loading']=String(loading);render();
+      local[view]=loading;root.document.documentElement.dataset[view==='history'?'fcHistoryLoading':'fa'+view[0].toUpperCase()+view.slice(1)+'Loading']=String(loading);render();
     });
     const sourceObserver=new root.MutationObserver(render);sourceObserver.observe(root.document.documentElement,{attributes:true,
       attributeFilter:['data-fc-dev-standings-pending','data-fc-debug-pending','data-fc-dev-season-transition']});
@@ -123,7 +123,7 @@
       if(disposed)return;disposed=true;api.dispose();sourceObserver.disconnect?.();observer.disconnect?.();
       if(root.faStandingsLoading===api){
         delete root.faStandingsLoading;
-        for(const key of ['faStandingsLoading','faHistoryLoading','faStatsLoading','faAwardsLoading'])delete root.document.documentElement.dataset[key];
+        for(const key of ['faStandingsLoading','fcHistoryLoading','faStatsLoading','faAwardsLoading'])delete root.document.documentElement.dataset[key];
       }
       if(root.fcHistorySetReady===setReady)delete root.fcHistorySetReady;
       if(mounted?.dispose===dispose)mounted=null;

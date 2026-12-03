@@ -233,21 +233,26 @@ test('QA-05 History shell stays painted when global bootstrap drops before its o
  const panel={dataset:{},current:skeleton,attributes:{},
   querySelector(selector){return selector==='[data-competition-skeleton-root]'?this.current:null},
   setAttribute(key,value){this.attributes[key]=value}};
- const dataset={faStandingsLoading:'true',faHistoryLoading:'true'};
+ const dataset={faStandingsLoading:'true',fcHistoryLoading:'true'};
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
  const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
  assert.equal(typeof window.fcHistorySetReady,'function');
  window.faStandingsLoading.set('bootstrap',false);
  assert.equal(dataset.faStandingsLoading,'false','global bootstrap has ended');
- assert.equal(dataset.faHistoryLoading,'true','History remains visibly pending');
+ assert.equal(dataset.fcHistoryLoading,'true','History remains visibly pending');
  assert.equal(skeleton.removed,undefined,'History must not vanish between loading phases');
  const finish=window.faStandingsLoading.beginView('history');
+ assert.equal(dataset.fcHistoryLoading,'true');
+ assert.equal(Object.hasOwn(dataset,'faHistoryLoading'),false,'view token must not write retired dataset');
  finish();
- assert.equal(dataset.faHistoryLoading,'true','an unrelated view token must not release an unready skeleton');
+ assert.equal(Object.hasOwn(dataset,'faHistoryLoading'),false);
+ assert.equal(dataset.fcHistoryLoading,'true','an unrelated view token must not release an unready skeleton');
  assert.equal(skeleton.removed,undefined);
  window.fcHistorySetReady(true);
- assert.equal(dataset.faHistoryLoading,'false','only committed History releases the pending presentation');
+ assert.equal(dataset.fcHistoryLoading,'false','only committed History releases the pending presentation');
+ assert.equal(panel.dataset.fcHistoryContentReady,'true');
+ assert.equal(Object.hasOwn(panel.dataset,'faHistoryContentReady'),false);
  assert.equal(skeleton.removed,true,'the skeleton is removed after ready content');
 });
 test('QA-05 History providers publish completion only after content and DEV cleanup preserves the nested skeleton',()=>{
@@ -267,19 +272,19 @@ test('QA-12: History waits for the current-season API after archives are ready',
  const skeleton={dataset:{competitionSkeletonRoot:'history-preview',skeletonLastLeagueDay:'50',skeletonLeagueRounds:'30'},
   querySelectorAll:()=>[],querySelector:()=>null,remove(){this.removed=true}};
  const panel={dataset:{},querySelector(selector){return selector==='[data-competition-skeleton-root]'?skeleton:null},setAttribute(){}};
- const dataset={faHistoryLoading:'true'};
+ const dataset={fcHistoryLoading:'true'};
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
  const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
  window.faStandingsLoading.set('api',true);
  assert.equal(dataset.faStandingsLoading,'true');
  window.fcHistorySetReady(true);
- assert.equal(dataset.faHistoryLoading,'true');
+ assert.equal(dataset.fcHistoryLoading,'true');
  assert.notEqual(skeleton.removed,true);
  window.faStandingsLoading.set('bootstrap',false);
- assert.equal(dataset.faHistoryLoading,'true');
+ assert.equal(dataset.fcHistoryLoading,'true');
  window.faStandingsLoading.set('api',false);
- assert.equal(dataset.faHistoryLoading,'false');
+ assert.equal(dataset.fcHistoryLoading,'false');
  assert.equal(skeleton.removed,true);
 });
 
@@ -473,6 +478,6 @@ test('NAV-PERSIST-01 loading scope retires tokens, readiness and observers befor
  activePanel={dataset:{},setAttribute(){}};const next=window.fcMountStandingsLoading(),current=window.faStandingsLoading;
  current.set('bootstrap',false);current.set('api',true);const before=JSON.stringify(dataset);
  finish();old.set('api',false);oldReady(true);observers[0].fn();
- assert.equal(JSON.stringify(dataset),before);assert.equal(activePanel.dataset.faHistoryContentReady,undefined);assert.equal(dataset.faStandingsLoading,'true');
+ assert.equal(JSON.stringify(dataset),before);assert.equal(activePanel.dataset.fcHistoryContentReady,undefined);assert.equal(dataset.faStandingsLoading,'true');
  next();assert.equal(dataset.faStandingsLoading,undefined);
 });

@@ -267,7 +267,7 @@ export function mountCompetitionFirstPaint(host,config){
  if(!bar)return null;
  const state=document.documentElement.dataset;
  state.competitionView=selected.view;state.competitionSeasonUnavailable='false';
- state.faStandingsLoading='true';state.faHistoryLoading='true';
+ state.faStandingsLoading='true';state.fcHistoryLoading='true';
  for(const key of ['faStandingsKnownIdentity','faStatsLoading','faAwardsLoading'])delete state[key];
  for(const tab of bar.querySelectorAll('[role="tab"]')){
   const active=tab.id==='competition-tab-'+selected.view;

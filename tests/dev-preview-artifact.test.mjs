@@ -330,7 +330,7 @@ test('DEBUG-549: absent, invalid and blocked preferences initialize OFF; only ex
   runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});
   runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window,document:{documentElement:{dataset}},sessionStorage});
   assert.equal(window.fcDebugEnabled,expected,'stored='+stored);
-  assert.equal(dataset.faHistoryStatic,'false');
+  assert.equal(dataset.fcHistoryStatic,'false');
   assert.equal(window.faFixturesInitialProgress===undefined,!expected);
  }
  const window={};
@@ -339,7 +339,7 @@ test('DEBUG-549: absent, invalid and blocked preferences initialize OFF; only ex
  const noStorage={},dataset={};
  runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window:noStorage,document:{documentElement:{dataset}},sessionStorage:{getItem(){throw Error('blocked')}}});
  assert.equal(noStorage.faFixturesInitialProgress,undefined);
- assert.equal(dataset.faHistoryStatic,'false');
+ assert.equal(dataset.fcHistoryStatic,'false');
 });
 
 

@@ -68,7 +68,7 @@ test('Static Season 0 History uses the same archive wrapper and panel spacing as
  const renderer=readFileSync(new URL('../tools/render-competition-page.mjs',import.meta.url),'utf8');
  const loading=readFileSync(new URL('../assets/standings-loading.js',import.meta.url),'utf8');
  assert.ok(css.includes('.app-competition-panel{margin-top:14px;min-width:0'));
- assert.doesNotMatch(css,/data-fa-history-static="true"\\] #competition-panel-history\\{margin-top:/);
+ assert.doesNotMatch(css,/data-fc-history-static="true"\\] #competition-panel-history\\{margin-top:/);
  assert.match(renderer,/app-world-standings app-view-skeleton-history-archive"><p class="app-competition-empty-row"/);
  assert.match(css,/\.app-history-empty\[hidden\]/);
 });
@@ -158,8 +158,8 @@ test('A known zero-completed loading state never replaces the archive skeleton w
 test('History first paint hides the static empty copy until its own historical provider settles',()=>{
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  const publicPage=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
- assert.match(css,/html:not\(\[data-fa-history-loading="false"\]\) #competition-panel-history>\.app-competition-view-skeleton\{display:block\}/);
- assert.match(css,/html:not\(\[data-fa-history-loading="false"\]\) #competition-panel-history>\.app-history-empty\{[^}]*visibility:hidden/);
+ assert.match(css,/html:not\(\[data-fc-history-loading="false"\]\) #competition-panel-history>\.app-competition-view-skeleton\{display:block\}/);
+ assert.match(css,/html:not\(\[data-fc-history-loading="false"\]\) #competition-panel-history>\.app-history-empty\{[^}]*visibility:hidden/);
  assert.match(publicPage,/const applySeasonReadState=state=>\{if\(!pageActive\(\)\)return;publishSeasonReadState\(state\);if\(state==='unavailable'&&![^;]*\)history\?\.settleUnavailable\(\);else history\?\.render\(\);window\.faStandingsLoading\?\.set\('api'/);
  assert.doesNotMatch(publicPage,/fcHistorySetReady\?\.\(state!=='loading'\)/);
 });
@@ -211,11 +211,11 @@ test('Only enabled Debug Season 0 uses the static History layout at first paint 
    return null;
   }};
   runInNewContext(bootstrap,{window,document,sessionStorage});
-  assert.equal(dataset.faHistoryStatic,expected,'first paint');
-  delete dataset.faHistoryStatic;
+  assert.equal(dataset.fcHistoryStatic,expected,'first paint');
+  delete dataset.fcHistoryStatic;
   runInNewContext(sync+'syncDebugControls();',{document,debugEnabled:()=>enabled,debugSeason:season,
    widgetRoot:null,matchdays:0,readWorldDay:()=>null,syncCompetitionLinks:()=>{}});
-  assert.equal(dataset.faHistoryStatic,expected,'runtime');
+  assert.equal(dataset.fcHistoryStatic,expected,'runtime');
  }
 });
 
