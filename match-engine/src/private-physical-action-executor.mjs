@@ -178,6 +178,34 @@ export function nativeExplicitCarryDirectionAllowed({choice,contact,ballPosition
  const gap=Math.hypot(dx,dy),magnitude=Math.hypot(j.x,j.y);
  return gap>1e-8&&magnitude>=.025&&dx*j.x+dy*j.y>.1*gap*magnitude;
 }
+// Read-only evidence at the existing exclusive START. Distinguish the raw
+// world.step response from the executor input (after surface resistance).
+// A missing proposal is not a failed direction gate or an applied action.
+export function observeNativeExplicitCarryContact({tick,movement,choice,contact,priorBall,postSolverVelocity,ballPosition,ballVelocity,ballMassKg,ballRadiusM}={}){
+ const id=movement?.id,intent=movement?.carryIntent;
+ if(movement?.tick!==tick||movement?.kind!=='carry-ball'||movement.originalCanonicalMover!==true||
+    movement.readOnly!==true||intent?.stop!==false||
+    ![intent.heading?.x,intent.heading?.y].every(Number.isFinite)||
+    !contact?.nativePairedFeet?.[id]||!hasExclusiveNativeShoeStart(contact,id))return null;
+ const pair=contact.nativePairedFeet[id],shoe=pair.exclusiveFootPosition;
+ const vector=v=>[v?.x,v?.y,v?.z].every(Number.isFinite)?Object.freeze({x:v.x,y:v.y,z:v.z}):null;
+ const proposal=choice?.action==='carry'&&choice.playerId===id&&
+  choice.decisionContext?.nativeCarryTouch?.carryIntent?.stop===false?choice:null;
+ const impulse=vector(proposal?.impulseNs),position=vector(ballPosition),shoePosition=vector(shoe);
+ const radial=position&&shoePosition?Object.freeze({x:position.x-shoePosition.x,y:position.y-shoePosition.y}):null;
+ const gap=radial?Math.hypot(radial.x,radial.y):0,magnitude=impulse?Math.hypot(impulse.x,impulse.y):0;
+ const cosine=gap>1e-8&&magnitude>0?(radial.x*impulse.x+radial.y*impulse.y)/(gap*magnitude):null;
+ const target=proposal?.decisionContext?.nativeCarryTouch?.phaseProposal?.controlledTargetSpeedMps;
+ return Object.freeze({tick,playerId:id,foot:pair.started[0],phase:intent.phase,
+  heading:Object.freeze({x:intent.heading.x,y:intent.heading.y}),shoePosition,
+  preStepBallPosition:vector(priorBall?.position),preStepVelocity:vector(priorBall?.velocity),
+  postSolverVelocity:vector(postSolverVelocity),preActionBallPosition:position,preActionVelocity:vector(ballVelocity),
+  shoeToBallRadial:radial,proposedImpulseNs:impulse,radialCosine:cosine,
+  controlledTargetSpeedMps:Number.isFinite(target)?target:null,
+  directionAllowed:proposal?nativeExplicitCarryDirectionAllowed({choice:proposal,contact,ballPosition,ballRadiusM}):null,
+  ballMassKg:Number.isFinite(ballMassKg)?ballMassKg:null,ballRadiusM:Number.isFinite(ballRadiusM)?ballRadiusM:null,
+  exclusiveNativeStart:true,readOnly:true,officialPossession:false});
+}
 export const PRIVATE_PHYSICAL_ACTION_EXECUTOR_VERSION=
  'me-action-foundation-real-shoe-impulse-v1';
 
@@ -326,7 +354,7 @@ export function createPrivatePhysicalActionExecutor({
  let firstReceiverChoice=null,firstReceiverTap=null;
  const ensureOpen=()=>{if(closed)throw new Error('Physical action executor disposed');};
  function apply(nextTick,playerFrame,{
-  suppressOriginalAction=false,suppressPhysicalBodyContact=false,priorNativeBallVelocity=null,priorNativeBall=null,duelTransition=null,collectiveControl=null,keeperDistribution=null,attackPolarity=1,aerialEvidence=null,aerialConflict=false
+  suppressOriginalAction=false,suppressPhysicalBodyContact=false,priorNativeBallVelocity=null,priorNativeBall=null,postNativeSolverVelocity=null,duelTransition=null,collectiveControl=null,keeperDistribution=null,attackPolarity=1,aerialEvidence=null,aerialConflict=false
  }={}){
   ensureOpen();
   validateAttackPolarity(attackPolarity);
@@ -628,8 +656,14 @@ export function createPrivatePhysicalActionExecutor({
      contact.started.length!==1||contact.active.length!==1||
      contact.active[0]!==chosen.playerId))
    throw new Error('Rapier exclusive START and original action gates disagree');
+  const explicitMovement=contact.nativePairedFeet!==undefined&&contact.started.length===1?
+   playerFrame.smallSidedMovementDecisions?.find(d=>d.id===contact.started[0]&&d.tick===nextTick):null;
+  const directionEvidence=explicitMovement?observeNativeExplicitCarryContact({tick:nextTick,movement:explicitMovement,
+   choice:originalChoice,contact,priorBall:priorNativeBall,postSolverVelocity:postNativeSolverVelocity,
+   ballPosition:input.ballPosition,ballVelocity:input.ballVelocity,ballMassKg:ballBody.mass(),ballRadiusM}):null;
   const currentAudit=Object.freeze({
    ...gates,actionSelected:chosen!==null,
+   ...(directionEvidence?{carryDirectionContactEvidence:directionEvidence}:{}),
    ...(brakeEvidence?{carryBrakeContactEvidence:brakeEvidence}:{}),
    noActionReason:chosen?null:suppressPhysicalBodyContact?
     'small-sided-native-body-ball-contact-no-extra-shoe-impulse':

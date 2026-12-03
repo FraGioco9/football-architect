@@ -1307,6 +1307,22 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
      stage.directionalEvidence=episode;
      if(f.carryMovementObservation.appliedCarryAction)stage.appliedTouches++;
      const c=d?.carryCycle;
+     const directionEvidence=f.physicalRejectionAudit?.carryDirectionContactEvidence??null;
+     if(directionEvidence){
+      assert.equal(directionEvidence.tick,f.physicsTick);
+      assert.equal(directionEvidence.playerId,id);
+      assert.equal(f.nativePairedFootEvidence[id].exclusivePhysicalStart,true);
+      assert.deepEqual(directionEvidence.heading,heading);
+      assert.deepEqual(directionEvidence.shoePosition,f.nativePairedFootEvidence[id].exclusiveFootPosition);
+      assert.ok([directionEvidence.preStepVelocity,directionEvidence.postSolverVelocity,directionEvidence.preActionVelocity].every(v=>v&&[v.x,v.y,v.z].every(Number.isFinite)));
+      assert.equal(directionEvidence.officialPossession,false);
+     }
+     if(f.carryMovementObservation.appliedCarryAction){
+      assert.ok(directionEvidence,'applied explicit carry must expose its existing contact audit');
+      assert.equal(directionEvidence.directionAllowed,true);
+      assert.ok(directionEvidence.radialCosine>.1);
+      assert.deepEqual(directionEvidence.proposedImpulseNs,f.action.impulseNs);
+     }
      stage.strikeReadyTicks+=Number(c?.strikeReady===true);
      stage.exclusiveStarts+=Number(f.nativePairedFootEvidence?.[id]?.exclusivePhysicalStart===true);
      stage.recoveryTicks+=Number(c?.turnRecovery===true);
@@ -1323,6 +1339,7 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
        aheadM:dx*heading.x+dy*heading.y,lateralM:-dx*heading.y+dy*heading.x,
        bodyAlignment:Math.cos(p.facingRad)*heading.x+Math.sin(p.facingRad)*heading.y,
        exclusiveStart:f.nativePairedFootEvidence?.[id]?.exclusiveFootPosition??null,
+       directionEvidence,
        applied:f.carryMovementObservation.appliedCarryAction,
        rejection:f.physicalRejectionAudit?.noActionReason??null});
      }
