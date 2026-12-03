@@ -1387,3 +1387,36 @@ test('#893 a new lateral redirect witness allows bounded momentum follow-through
    assert.equal(planExplicitCarryTurnFollowThrough({...args,...overrides}),null);
  }
 });
+
+test('#893 witnessed follow-through rejoins ordinary longitudinal interception only after safe lateral alignment',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away',heading={x:0,y:dir},requested={phase:'control',heading,stop:false};
+  const configuration=nativeReferenceCarryKinematics('control');
+  const player={team,x:dir*6.468869,y:-dir*.712436,vx:dir*.980433,vy:dir*.332370,facingRad:dir===1?1.590006:1.590006-Math.PI};
+  const ball={x:dir*6.459280,y:-dir*.080441},velocity={x:dir*.134705,y:dir*.835595};
+  const previousCycle={phase:'control',stage:'intercept',strikeReady:false,rearRecovery:true,witnessTick:224,
+   turnFollowThrough:true,turnBearing:heading};
+  const ordinaryCycle=planOpenCarryCycle({phase:'control',configuration,player,ball,velocity,unit:heading,previous:previousCycle,witnessTick:224});
+  const args={player,ball,velocity,requested,configuration,previousCycle,witnessTick:224};
+  const base=planExplicitCarryTurnFollowThrough(args);
+  const next=planExplicitCarryTurnFollowThrough({...args,ordinaryCycle});
+  assert.ok(base&&next);assert.equal(ordinaryCycle.stage,'intercept');assert.equal(ordinaryCycle.strikeReady,false);
+  assert.ok(dir*(next.target.y-base.target.y)>1e-6);
+  assert.ok(Math.abs(next.target.x-base.target.x)<1e-9);
+  assert.ok(dir*(ball.y+velocity.y*.20-next.target.y)>=.30-1e-9);
+  assert.ok(next.requestedSpeedMps<=configuration.maxSpeedMps);
+  const motion=planNativeOpenCarryMotion({...args,carryIntent:requested});
+  assert.deepEqual(motion.target,next.target);assert.equal(motion.cycle.strikeReady,false);
+  assert.equal(motion.cycle.witnessTick,224);assert.equal(motion.cycle.turnFollowThrough,true);
+  for(const override of [{stage:'release'},{strikeReady:true},{rearRecovery:true},{witnessTick:223}]){
+   assert.deepEqual(planExplicitCarryTurnFollowThrough({...args,ordinaryCycle:{...ordinaryCycle,...override}}),base);
+  }
+  const unsafe={...args,player:{...player,x:player.x+dir*.14}};
+  assert.deepEqual(planExplicitCarryTurnFollowThrough({...unsafe,ordinaryCycle}),planExplicitCarryTurnFollowThrough(unsafe));
+  const tooClose={...args,ball:{...ball,y:player.y+dir*.50}};
+  assert.deepEqual(planExplicitCarryTurnFollowThrough({...tooClose,ordinaryCycle}),planExplicitCarryTurnFollowThrough(tooClose));
+  const entry={...args,previousCycle:{...previousCycle,witnessTick:115,turnFollowThrough:false,turnContactHandoff:true,
+   turnContactBearing:heading,turnImpulseBearing:heading}};
+  assert.deepEqual(planExplicitCarryTurnFollowThrough({...entry,ordinaryCycle}),planExplicitCarryTurnFollowThrough(entry));
+ }
+});
