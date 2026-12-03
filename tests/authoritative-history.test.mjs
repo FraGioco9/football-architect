@@ -111,7 +111,7 @@ test('QA-12: History fetches previous closed season from the canonical world eve
  let listener;
  const clock={generation:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',seasonNumber:2,phase:'active',revision:2};
  globalThis.window={
-  faWorldState:{get:()=>({source:'authoritative',sourceRevision:0,world:clock}),
+  fcWorldState:{get:()=>({source:'authoritative',sourceRevision:0,world:clock}),
    subscribe(fn){listener=fn;return ()=>{listener=null}}},
   faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
   faStandingsLoading:{beginView:()=>()=>{}},
@@ -136,7 +136,7 @@ test('QA-12: History fetches previous closed season from the canonical world eve
 test('QA-12: History settles a missing public world without claiming zero completed seasons',()=>{
  const before=globalThis.window,readiness=[];
  globalThis.window={
-  faWorldState:{get:()=>({source:'authoritative',world:null}),subscribe:()=>()=>{}},
+  fcWorldState:{get:()=>({source:'authoritative',world:null}),subscribe:()=>()=>{}},
   faCompetitionRoute:{get:()=>({view:'history'})},
   fcHistorySetReady(value){readiness.push(value)}
  };
@@ -156,7 +156,7 @@ test('QA-12: canonical world unavailability releases History only on a confirmed
  const original=globalThis.window,readiness=[];
  let worldStatus='pending',subscriber;
  globalThis.window={
-  faWorldState:{get:()=>({source:'authoritative',world:null,worldStatus}),subscribe(fn){subscriber=fn;return()=>{subscriber=null}}},
+  fcWorldState:{get:()=>({source:'authoritative',world:null,worldStatus}),subscribe(fn){subscriber=fn;return()=>{subscriber=null}}},
   faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
   fcHistorySetReady:ready=>readiness.push(ready)
  };
@@ -177,7 +177,7 @@ test('QA-12: a changed current-world revision restarts the prior-season record r
  const world={generation:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',seasonNumber:2,phase:'active',revision:4};
  let listener;
  globalThis.window={
-  faWorldState:{get:()=>({source:'authoritative',world}),subscribe(fn){listener=fn;return()=>{listener=null}}},
+  fcWorldState:{get:()=>({source:'authoritative',world}),subscribe(fn){listener=fn;return()=>{listener=null}}},
   faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
   fcHistorySetReady(){},
   faStandingsLoading:{beginView:()=>()=>{}}
@@ -240,7 +240,7 @@ test('PERF-API-02: History avoids a duplicate HTTP season GET only for a verifie
  const requests=[],cacheReads=[],readiness=[];
  const snapshot=()=>({source:'authoritative',sourceRevision:0,worldStatus:'ready',world:currentWorld});
  globalThis.window={
-  faWorldState:{get:snapshot,subscribe(fn){revisionListener=fn;return ()=>{revisionListener=null}}},
+  fcWorldState:{get:snapshot,subscribe(fn){revisionListener=fn;return ()=>{revisionListener=null}}},
   faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
   faStandingsLoading:{beginView:()=>()=>{}},
   fcHistorySetReady(ready){readiness.push(ready)}

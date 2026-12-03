@@ -180,7 +180,7 @@
   const returnPath=()=>{
     const p=new URLSearchParams(window.location?.search||'');
     const season=window.fcCalendarSelectedSeason?.()??Number(root.dataset.calendarSeason);
-    const current=Math.max(1,window.faWorldState?.get?.().current?.season??season);
+    const current=Math.max(1,window.fcWorldState?.get?.().current?.season??season);
     const choice=window.faRoutesRegistry?.resolveSeasonQuery(p,current);
     if(season&&(season!==current||choice?.explicit))p.set('season',String(season));
     else p.delete('season');
@@ -218,7 +218,7 @@
   const observer=new MutationObserver(render);
   observer.observe(root,{attributes:true,attributeFilter:['lang']});
   render();
-  const worldState=window.faWorldState;
+  const worldState=window.fcWorldState;
   const syncPublicWorld=()=>{
     if(!active())return;
     const snapshot=worldState.get();

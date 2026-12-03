@@ -438,7 +438,7 @@ async function installBrowserPilot(win,doc){
   const sidebar=doc.getElementById('shell-sidebar'),topbar=doc.querySelector('.fc-shell-topbar');
   let displayed=win.location.pathname;
   let navigationPhase='idle';
-  const debugActive=()=>win.fcDebugEnabled===true||win.faWorldState?.get?.().source==='dev';
+  const debugActive=()=>win.fcDebugEnabled===true||win.fcWorldState?.get?.().source==='dev';
   if(debugActive()||!Object.hasOwn(pilot,persistentFamily(displayed))||!main||!pane||!sidebar||!topbar||
      typeof win.faAppRenderView!=='function'||typeof win.faSidebarPaint!=='function'||
      !shellMarkers.every(marker=>doc.querySelector('script['+marker+']')))return false;

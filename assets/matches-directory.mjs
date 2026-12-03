@@ -180,7 +180,7 @@ function render(){
  el('current').disabled=!world?.seasonNumber||(s.season===world.seasonNumber&&s.day===Math.max(1,world.day));
  el('season').disabled=!world?.seasonNumber;el('day').disabled=!s.season;
  // S0-19: only the settled canonical inaugural world may compact this page.
- const snapshot=window.faWorldState?.get?.();
+ const snapshot=window.fcWorldState?.get?.();
  const compact=state==='zero'&&world?.seasonNumber===0&&world.phase==='unstarted'&&
   snapshot?.source==='authoritative'&&snapshot.worldStatus==='ready'&&
   window.fcWorldClockAdapter.sameWorld(world,snapshot.world)&&window.fcDebugEnabled!==true;
@@ -309,10 +309,10 @@ async function start(){
  const ticket=++epoch;world=null;pending=loaded='';state='loading';render();
  try{
   // Reuse the shell's canonical world GET in authoritative mode, keep Debug fallback.
-  const snapshot=window.faWorldState?.get?.();
+  const snapshot=window.fcWorldState?.get?.();
   const nextWorld=snapshot?.source==='dev'
    ?(await get('/api/world')).world
-   :await window.faWorldState.waitForWorld({signal});
+   :await window.fcWorldState.waitForWorld({signal});
   if(ticket!==epoch||!active())return;
   if(!window.fcWorldClockAdapter.validPublicWorld(nextWorld))throw Error('Invalid world');
   if(!window.fcWorldClockAdapter.sameWorld(cacheWorld,nextWorld))dayCache=new Map();

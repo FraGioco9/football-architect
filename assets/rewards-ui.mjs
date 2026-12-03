@@ -43,7 +43,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
   if(!active())return;
   const context=window.fcCompetitionContext,read=window.fcCompetitionSeasonReadState;
   const debug=window.fcDebugEnabled===true;
-  const snapshot=window.faWorldState?.get?.();
+  const snapshot=window.fcWorldState?.get?.();
   const visible=rewardClubTableVisible(snapshot,debug);
   tablePanel.hidden=!visible;
   tablePanel.dataset.rewardTableVisible=String(visible);

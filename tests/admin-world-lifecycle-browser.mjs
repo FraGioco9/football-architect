@@ -57,7 +57,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    assert.equal((await contractsResult).status(),200,'Authorized Contracts list is available from local D1');
    await admin.locator('#app-admin[data-admin-access="granted"]').waitFor({state:'visible'});
    await admin.locator('[data-contracts-rows][aria-busy="false"]').waitFor({state:'attached'});
-   await admin.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready');
+   await admin.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready');
    contractsNav=navHttp.slice(contractsAt);
    assert.equal(countNav(contractsNav,'/api/admin/contracts'),1,'Contracts reads its list exactly once');
    assert.equal(contractsNav.filter(row=>row.path.startsWith('/api/admin/')&&row.path!=='/api/admin/contracts').length,0,
@@ -67,7 +67,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    const playersAt=navHttp.length;
    await admin.goto(origin+'/admin/players',{waitUntil:'load'});
    await admin.locator('#app-admin[data-admin-access="granted"] [data-admin-players]').waitFor({state:'visible'});
-   await admin.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready');
+   await admin.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready');
    playersNav=navHttp.slice(playersAt);
    assert.equal(playersNav.filter(row=>row.path.startsWith('/api/admin/')).length,0,
     'Opening the Players generator does not trigger a privileged read or mutation');
@@ -78,7 +78,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    await admin.locator('[data-admin-signed-in]').waitFor({state:'visible'});
    await admin.waitForFunction(()=>document.querySelector('#app-admin [data-admin-settings]')?.getAttribute('aria-busy')==='false'&&
     !!document.querySelector('[data-admin-world]')?.textContent?.trim());
-   await admin.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready');
+   await admin.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready');
    calendarNav=navHttp.slice(calendarAt);
    assert.equal(countNav(calendarNav,'/api/admin/session'),1,
     'Calendar fresh document independently confirms the operator session');
@@ -116,7 +116,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   let world=await read();assert.equal(world.seasonNumber,0);
   // Measure only the actual authenticated button path after the shell's cold
   // canonical world read, not this test's explicit helper GETs.
-  await admin.waitForFunction(()=>window.faWorldState?.get?.().worldStatus==='ready');
+  await admin.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready');
   const prepareHttp=[];
   const recordPrepare=request=>{
    const url=new URL(request.url());
@@ -131,8 +131,8 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    const worldRead=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/world'&&r.request().method()==='GET'&&r.status()===200);
    world=await click('prepare','/api/admin/seasons/prepare');
    await Promise.all([eventsRead,worldRead]);
-   await admin.waitForFunction(()=>window.faWorldState?.get?.().world?.seasonNumber===1&&
-    window.faWorldState?.get?.().world?.phase==='preparing'&&
+   await admin.waitForFunction(()=>window.fcWorldState?.get?.().world?.seasonNumber===1&&
+    window.fcWorldState?.get?.().world?.phase==='preparing'&&
     document.querySelector('#app-admin [data-admin-settings]')?.getAttribute('aria-busy')==='false');
   }finally{admin.off('request',recordPrepare)}
   assert.equal(world.seasonNumber,1);assert.equal(world.phase,'preparing');
@@ -141,7 +141,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   assert.equal(count('/api/admin/world'),0,'validated post-write world avoids a redundant protected GET');
   assert.equal(count('/api/admin/seasons/events'),1,'protected events authority remains checked');
   assert.equal(count('/api/world'),1,'public world invalidation still performs one canonical revalidation');
-  assert.equal(await admin.evaluate(()=>window.faWorldState.get().world.revision),world.revision,
+  assert.equal(await admin.evaluate(()=>window.fcWorldState.get().world.revision),world.revision,
    'the public canonical adapter must publish the exact new world revision');
   console.log('PERF-API-01 authenticated Admin prepare HTTP PASS: '+JSON.stringify({
    commandPost:count('/api/admin/seasons/prepare','POST'),
