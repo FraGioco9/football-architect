@@ -27,6 +27,7 @@ const rules=[
  ['player-history-scroll-disposal-review','(^|[^[:alnum:]_])(fa|fc)DisposePlayerHistoryScroll([^[:alnum:]_]|$)',false],
  ['competition-first-paint-disposal-review','(^|[^[:alnum:]_])(fa|fc)DisposeCompetitionFirstPaint([^[:alnum:]_]|$)',false],
  ['club-first-paint-contract-review','data-(fa|fc)-club-first-paint|(fa|fc)(ClubRosterPreboot|DisposeClubFirstPaint)',false],
+ ['competition-secondary-loading-review','(fa|fc)(Stats|Awards)Loading|data-(fa|fc)-(stats|awards)-loading',false],
  ['competition-content-state-review','(fa|fc)Content(State|Season|Revision)|data-(fa|fc)-content-state',false],
  ['competition-prepaint-shell-review','(fa|fc)CompetitionPrepaint|data-(fa|fc)-competition-(prepaint|shell)',false],
  ['competition-bootstrap-marker-review','data-(fa|fc)-(competition-(selected-panel-first-paint|tabs-scroll-first-paint|preboot)|postseason-first-paint-ready|rewards-first-paint-ready)',false],

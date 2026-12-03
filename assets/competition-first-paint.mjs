@@ -268,7 +268,7 @@ export function mountCompetitionFirstPaint(host,config){
  const state=document.documentElement.dataset;
  state.competitionView=selected.view;state.competitionSeasonUnavailable='false';
  state.faStandingsLoading='true';state.fcHistoryLoading='true';
- for(const key of ['faStandingsKnownIdentity','faStatsLoading','faAwardsLoading'])delete state[key];
+ for(const key of ['faStandingsKnownIdentity','fcStatsLoading','fcAwardsLoading'])delete state[key];
  for(const tab of bar.querySelectorAll('[role="tab"]')){
   const active=tab.id==='competition-tab-'+selected.view;
   tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;tab.classList.toggle('is-active',active);

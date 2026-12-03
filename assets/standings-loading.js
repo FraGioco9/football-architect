@@ -123,7 +123,7 @@
       if(disposed)return;disposed=true;api.dispose();sourceObserver.disconnect?.();observer.disconnect?.();
       if(root.faStandingsLoading===api){
         delete root.faStandingsLoading;
-        for(const key of ['faStandingsLoading','fcHistoryLoading','faStatsLoading','faAwardsLoading'])delete root.document.documentElement.dataset[key];
+        for(const key of ['faStandingsLoading','fcHistoryLoading','fcStatsLoading','fcAwardsLoading'])delete root.document.documentElement.dataset[key];
       }
       if(root.fcHistorySetReady===setReady)delete root.fcHistorySetReady;
       if(mounted?.dispose===dispose)mounted=null;

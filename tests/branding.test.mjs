@@ -116,6 +116,17 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  const retiredStandingsEvent='fa'+':fictional-standings-change';
  assert.equal(symbols.identifiers.some(value=>value.identifier===retiredStandingsEvent),false,retiredStandingsEvent+' must not remain in tracked sources');
 
+ // Stats/Awards loading markers are transient DOM contracts, not persisted state.
+ for(const suffix of ['StatsLoading','AwardsLoading']){
+  const identifier='fa'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===identifier),false,identifier+' must not remain in tracked sources');
+ }
+ for(const suffix of ['stats-loading','awards-loading']){
+  const identifier='data-'+'fa-'+suffix;
+  const item=symbols.identifiers.find(value=>value.identifier===identifier);
+  assert.deepEqual(item?.matches??[],[{path:'tests/fe-01-visual-parity.mjs',area:'test-review',occurrences:1}],identifier+' must only occur in the historical CSS parity allowlist');
+ }
+
  // All three shared World globals are fully retired, with no compatibility aliases.
  for(const suffix of ['CalendarModel','ClockAdapter','State']){
   const identifier='fa'+'World'+suffix;

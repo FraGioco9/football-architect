@@ -46,6 +46,8 @@ const retiredCssNames=new Set([
  "--fa-text-body",
  "--fa-text-control",
  "--fa-text-panel-heading",
+ "data-fa-awards-loading",
+ "data-fa-stats-loading",
  "data-fa-debug-pending",
  "data-fa-dev-season-transition",
  "data-fa-dev-seasons",

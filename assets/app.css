@@ -1481,8 +1481,8 @@ html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"],[d
 .app-view-skeleton-awards-pitch{width:min(100%,380px);aspect-ratio:4/3;border-radius:8px;background:color-mix(in srgb,var(--muted) 18%,var(--surface))}
 .app-view-skeleton-award-recipient{box-sizing:border-box;display:flex;align-items:center;min-width:110px;min-height:calc(1.55em + 14px)}
 @media(max-width:620px){.app-view-skeleton-crest-slot{flex-basis:40px;width:40px;height:40px}}
-html:is([data-fa-standings-loading="true"],[data-fa-stats-loading="true"]) #competition-panel-stats>.app-competition-view-skeleton{display:block}
-html:is([data-fa-standings-loading="true"],[data-fa-stats-loading="true"]) #competition-panel-stats>:not(.app-competition-view-skeleton){position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
+html:is([data-fa-standings-loading="true"],[data-fc-stats-loading="true"]) #competition-panel-stats>.app-competition-view-skeleton{display:block}
+html:is([data-fa-standings-loading="true"],[data-fc-stats-loading="true"]) #competition-panel-stats>:not(.app-competition-view-skeleton){position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
 /* QA-12: first paint must reserve History skeleton until historical archive hydration settles.
    An unresolved archive is never a verified empty state. The Season-0 DEV static
    exception below remains explicit and is not overridden by this pending gate. */
@@ -1490,12 +1490,12 @@ html:not([data-fc-history-loading="false"]) #competition-panel-history>.app-comp
 html:not([data-fc-history-loading="false"]) #competition-panel-history>.app-history-empty{position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
 html[data-fc-history-loading="true"] #competition-panel-history>.app-competition-view-skeleton{display:block}
 html[data-fc-history-loading="true"] #competition-panel-history>:not(.app-competition-view-skeleton){position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
-html:is([data-fa-standings-loading="true"],[data-fa-awards-loading="true"]) #competition-panel-awards>.app-competition-view-skeleton{display:block}
-html:is([data-fa-standings-loading="true"],[data-fa-awards-loading="true"]) #competition-panel-awards>:not(.app-competition-view-skeleton){position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
-html:is([data-fa-standings-loading="true"],[data-fa-stats-loading="true"]) #competition-panel-stats[data-fc-content-state="empty"]>.app-competition-view-skeleton,
-html:is([data-fa-standings-loading="true"],[data-fa-awards-loading="true"]) #competition-panel-awards[data-fc-content-state="empty"]>.app-competition-view-skeleton{display:none!important}
-html:is([data-fa-standings-loading="true"],[data-fa-stats-loading="true"]) #competition-panel-stats[data-fc-content-state="empty"]>:not(.app-competition-view-skeleton),
-html:is([data-fa-standings-loading="true"],[data-fa-awards-loading="true"]) #competition-panel-awards[data-fc-content-state="empty"]>:not(.app-competition-view-skeleton){position:static;visibility:visible;pointer-events:auto}
+html:is([data-fa-standings-loading="true"],[data-fc-awards-loading="true"]) #competition-panel-awards>.app-competition-view-skeleton{display:block}
+html:is([data-fa-standings-loading="true"],[data-fc-awards-loading="true"]) #competition-panel-awards>:not(.app-competition-view-skeleton){position:absolute;inset-inline:0;top:0;visibility:hidden;pointer-events:none}
+html:is([data-fa-standings-loading="true"],[data-fc-stats-loading="true"]) #competition-panel-stats[data-fc-content-state="empty"]>.app-competition-view-skeleton,
+html:is([data-fa-standings-loading="true"],[data-fc-awards-loading="true"]) #competition-panel-awards[data-fc-content-state="empty"]>.app-competition-view-skeleton{display:none!important}
+html:is([data-fa-standings-loading="true"],[data-fc-stats-loading="true"]) #competition-panel-stats[data-fc-content-state="empty"]>:not(.app-competition-view-skeleton),
+html:is([data-fa-standings-loading="true"],[data-fc-awards-loading="true"]) #competition-panel-awards[data-fc-content-state="empty"]>:not(.app-competition-view-skeleton){position:static;visibility:visible;pointer-events:auto}
 /* Compatibility with a DEV server retaining the old History panel gate. */
 html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"]):not([data-fc-competition-prepaint]):not([data-nav01-fragment="pending"]) #app-divisions #competition-panel-history{visibility:visible!important}
 
