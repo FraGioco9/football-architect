@@ -1506,10 +1506,39 @@ test('#893 a legal forward carry touch corrects only feasible residual lateral r
   assert.ok(Math.hypot(limited.x,limited.y)<=.70);
   assert.ok(limited.x*dir<0&&limited.x*dir>full.x*dir);
   for(const extra of [{contactShoe:null},{contactShoe:shoe(.98,.01)},{contactShoe:shoe(0,-1)},
-   {contactShoe:shoe(.4855,.8742),ballForward:.5},{contactShoe:shoe(.4855,.8742),lateral:-.1},
+   {contactShoe:shoe(.4855,.8742),ballForward:.5,lateral:-3},{contactShoe:shoe(.4855,.8742),lateral:-.1},
    {contactShoe:shoe(.4855,.8742),ballForward:-1},{contactShoe:ballPosition}]){
    assert.equal(refineDirectionalCarryPush({...base,...extra}),impulse);
   }
   assert.equal(refineDirectionalCarryPush({...base,impulse:null,contactShoe:shoe(.4855,.8742)}),null);
+ }
+});
+
+test('#893 refinement follows feasible outgoing bearing rather than incoming angle',()=>{
+ // Real V17 tick 281 post-solver velocity and exclusive shoe position,
+ // mirrored through pi. The original push is legal, but incoming roll
+ // is 47.74 degrees off the command. No change to forward release speed.
+ for(const dir of [-1,1]){
+  const heading={x:0,y:dir},ballForward=.8305741548538208,lateral=-.9141101837158203;
+  const impulse=Object.freeze({x:0,y:dir*.76655849206183,z:0});
+  const ballPosition={x:dir*7.576861381530762,y:dir*1.417769193649292};
+  const contactShoe={x:dir*7.468784332275391,y:dir*1.1949964761734009};
+  const base={impulse,heading,ballForward,lateral,budget:1.10,ballPosition,contactShoe};
+  const j=refineDirectionalCarryPush(base);
+  assert.ok(Math.abs(j.x-dir*.43*lateral)<1e-12);
+  assert.equal(j.y,impulse.y);
+  assert.ok(Math.hypot(j.x,j.y)<=base.budget);
+  const rx=ballPosition.x-contactShoe.x,ry=ballPosition.y-contactShoe.y;
+  assert.ok(rx*j.x+ry*j.y>.1*Math.hypot(rx,ry)*Math.hypot(j.x,j.y));
+  assert.ok(Math.hypot(-dir*lateral+j.x/.43,dir*ballForward+j.y/.43)<
+   Math.hypot(lateral,ballForward+impulse.y*dir/.43));
+  // First crosswise and opposed subsequent contacts still cannot refine.
+  for(const sample of [{ballForward:-.07829644531011581,lateral:-1.7636590003967285},
+   {ballForward:-.2976871430873871,lateral:.7973325848579407},
+   {ballForward:0},{ballForward:.1,lateral:-3},{contactShoe:null}]){
+   assert.equal(refineDirectionalCarryPush({...base,...sample}),impulse);
+  }
+  const straight={...base,heading:{x:dir,y:0},impulse:{x:dir*.5259873639975077,y:0,z:0},ballForward:1.7900937795639038,lateral:-.07947011291980743};
+  assert.equal(refineDirectionalCarryPush(straight),straight.impulse);
  }
 });
