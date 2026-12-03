@@ -130,7 +130,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   link.addEventListener('click',event=>{
    if(disposed||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
    event.preventDefault();window.faCompetitionRoute?.set?.({season:String(season),view:'standings'},{focus:true});
-   const scroll=document.querySelector('.fa-shell-content-scroll');if(scroll)scroll.scrollTop=0;
+   const scroll=document.querySelector('.fc-shell-content-scroll');if(scroll)scroll.scrollTop=0;
    if(document.scrollingElement)document.scrollingElement.scrollTop=0;
   });
   return link;

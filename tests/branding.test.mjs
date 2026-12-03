@@ -184,3 +184,13 @@ test('brand audit chunks preserve order, count and digest, including empty group
  assert.deepEqual(auditRecordChunks('empty',[])[0].records,[]);
  assert.throws(()=>auditRecordChunks('oversize',['x'.repeat(1000)]),/exceeds limit/);
 });
+
+
+test('B09b active scroll consumers use the canonical shell viewport',()=>{
+ for(const source of ['assets/authoritative-history.mjs','assets/competition-fixtures.js','assets/matches-directory.mjs']){
+  const body=read(source);
+  assert.ok(body.includes('.fc-shell-content-scroll'),source);
+  assert.ok(!body.includes('.'+'fa'+'-shell-content-scroll'),source+' must not query retired shell');
+ }
+ assert.match(read('assets/app.css'),/\.fc-shell-content-scroll\{[^}]*overflow-y:auto/);
+});
