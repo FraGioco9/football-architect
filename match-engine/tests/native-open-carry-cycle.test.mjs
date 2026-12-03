@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1484,5 +1484,32 @@ test('#893 a witnessed opposed turn anticipates a departing rear quarter without
   }
   assert.deepEqual(ball,rotate(7.951,3.695));
   assert.deepEqual(velocity,rotate(.898,2.176));
+ }
+});
+
+test('#893 a legal forward carry touch corrects only feasible residual lateral roll',()=>{
+ for(const dir of [-1,1]){
+  const heading={x:0,y:dir},impulse=Object.freeze({x:0,y:dir*.680205761633127,z:0});
+  const ballPosition={x:dir*5,y:dir*2};
+  const base={impulse,heading,ballForward:1.07,lateral:-1.0266785621643066,budget:1.10,ballPosition};
+  const shoe=(x,y)=>({x:ballPosition.x-dir*x,y:ballPosition.y-dir*y});
+  const full=refineDirectionalCarryPush({...base,contactShoe:shoe(.4855,.8742)});
+  assert.ok(Math.abs(full.x+dir*1.0266785621643066*.43)<1e-12);
+  assert.equal(full.y,impulse.y);
+  assert.ok(Math.hypot(full.x,full.y)<=base.budget);
+  assert.ok(Math.abs(1.0266785621643066+dir*full.x/.43)<1e-12);
+  const partial=refineDirectionalCarryPush({...base,contactShoe:shoe(.98,.20)});
+  assert.ok(partial.x*dir<0&&partial.x*dir>full.x*dir);
+  assert.equal(partial.y,impulse.y);
+  assert.ok(dir*(.98*partial.x+.20*partial.y)>.1*Math.hypot(.98,.20)*Math.hypot(partial.x,partial.y));
+  const limited=refineDirectionalCarryPush({...base,budget:.70,contactShoe:shoe(.4855,.8742)});
+  assert.ok(Math.hypot(limited.x,limited.y)<=.70);
+  assert.ok(limited.x*dir<0&&limited.x*dir>full.x*dir);
+  for(const extra of [{contactShoe:null},{contactShoe:shoe(.98,.01)},{contactShoe:shoe(0,-1)},
+   {contactShoe:shoe(.4855,.8742),ballForward:.5},{contactShoe:shoe(.4855,.8742),lateral:-.1},
+   {contactShoe:shoe(.4855,.8742),ballForward:-1},{contactShoe:ballPosition}]){
+   assert.equal(refineDirectionalCarryPush({...base,...extra}),impulse);
+  }
+  assert.equal(refineDirectionalCarryPush({...base,impulse:null,contactShoe:shoe(.4855,.8742)}),null);
  }
 });

@@ -186,7 +186,33 @@ export function recoverableCarryReleaseSpeed({configuration,runnerForwardMps,bal
  }
  return lo;
 }
-export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,ballPosition=null,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null,carryIntent=null}={}){
+// Refine an already legal forward touch when incoming roll is within
+// 45 degrees of the request. Actual shoe geometry constrains the proposal,
+// never authorizes contact. Preserve forward impulse, reduce lateral roll,
+// and stay within the existing impulse budget and separating cone.
+export function refineDirectionalCarryPush({impulse,heading,ballForward,lateral,budget,ballPosition,contactShoe}={}){
+ if(!impulse||![heading?.x,heading?.y,ballForward,lateral,budget,ballPosition?.x,ballPosition?.y,
+  contactShoe?.x,contactShoe?.y].every(Number.isFinite)||
+  ballForward<=0||Math.abs(lateral)<=.25||Math.abs(lateral)>ballForward)return impulse;
+ const rx=ballPosition.x-contactShoe.x,ry=ballPosition.y-contactShoe.y,gap=Math.hypot(rx,ry);
+ const legal=j=>{
+  const m=Math.hypot(j.x,j.y);
+  return gap>1e-8&&m>=.025&&m<=budget&&rx*j.x+ry*j.y>.1*gap*m;
+ };
+ if(!legal(impulse))return impulse;
+ const candidate=f=>({x:impulse.x+heading.y*lateral*.43*f,
+  y:impulse.y-heading.x*lateral*.43*f,z:0});
+ // The impulse disk and separating cone are convex; start at the
+ // legal original push and find the largest feasible correction.
+ if(legal(candidate(1)))return Object.freeze(candidate(1));
+ let lo=0,hi=1;
+ for(let i=0;i<32;i++){
+  const mid=(lo+hi)/2;
+  if(legal(candidate(mid)))lo=mid;else hi=mid;
+ }
+ return lo>1e-8?Object.freeze(candidate(lo)):impulse;
+}
+export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,ballPosition=null,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null,carryIntent=null,contactShoe=null}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
     ![player.vx,player.vy,ballVelocity?.x,ballVelocity?.y].every(Number.isFinite)||
     typeof compactCarry!=='boolean'||typeof historicalFixedCarry!=='boolean'||typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
@@ -216,8 +242,8 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
   const scale=reachable&&speed>.12?Math.min(massKg,config.maxImpulseNs/speed):0;
   impulseNs=scale>0?Object.freeze({x:-ballVelocity.x*scale,y:-ballVelocity.y*scale,z:0}):null;
  }else if(requested){
-  // Rotate the ordinary bounded forward push. Never erase transverse
-  // momentum to force an outgoing bearing; contact and solver remain real.
+  // Preserve the ordinary bounded forward push. A measured shoe may
+  // support a bounded lateral refinement; no forced outgoing bearing.
   const budget=config.maxImpulseNs,planarCap=config.targetSpeedMps*.98;
   const ceiling=Math.sqrt(Math.max(0,planarCap**2-lateral**2));
   const reachable=ballPosition===null?Infinity:recoverableCarryReleaseSpeed({
@@ -229,6 +255,7 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
   const amount=!reversing&&Math.abs(lateral)<=planarCap&&delta>.12?
    Math.min(budget,massKg*delta):0;
   impulseNs=amount>0?Object.freeze({x:heading.x*amount,y:heading.y*amount,z:0}):null;
+  impulseNs=refineDirectionalCarryPush({impulse:impulseNs,heading,ballForward,lateral,budget,ballPosition,contactShoe});
  }else if(shortTouch){
   // Preserve the explicit historical and compact comparison.
   const lead=phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48;

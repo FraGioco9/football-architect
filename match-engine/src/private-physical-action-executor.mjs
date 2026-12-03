@@ -480,9 +480,14 @@ export function createPrivatePhysicalActionExecutor({
   const originalChoice=suppressOriginalAction||suppressPhysicalBodyContact||
    !isolatedNativeShoeSourceValid||!pairedSourceValid?null:
    selectUniformAutonomousContactAction({...input,activePlayerIds,allowedFundamentals:nativeSequenceGroundMask(fundamentalMask,aerialSequence,contact.started[0],sequenceDeliveryApplied),requiredLoftedProfile:aerialSequence?.profile??null,
-    nativeCarryParameters:contact.nativePairedFeet!==undefined&&playerFrame.soloCarryPhase?.lockedPhase?{
-     playerAttributes:playerFrame.soloCarryPhase.carryPlayerAttributes,
-     ...(nativeFixedCarryResearch?{phase:playerFrame.soloCarryPhase.lockedPhase,nativeFixedSprintLongStride,historicalFixedCarry:true}:{})
+    nativeCarryParameters:contact.nativePairedFeet!==undefined?{
+     ...(playerFrame.soloCarryPhase?.lockedPhase?{
+      playerAttributes:playerFrame.soloCarryPhase.carryPlayerAttributes,
+      ...(nativeFixedCarryResearch?{phase:playerFrame.soloCarryPhase.lockedPhase,nativeFixedSprintLongStride,historicalFixedCarry:true}:{})
+     }:{}),
+     // Selection follows the existing exclusive START checks.
+     // The independent final post-solver direction gate is unchanged.
+     contactShoe:contact.nativePairedFeet[contact.started[0]]?.exclusiveFootPosition??null
     }:null,
     smallSidedDecisionContext,isolatedDribbleContext,keeperSingleShotSide,duelTransition,collectiveControl,nativeActionPolicy,attackPolarity,
     interceptionContext:interceptionPassSide===null?null:{side:interceptionPassSide,phase:interceptionPhase},

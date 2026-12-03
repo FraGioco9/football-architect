@@ -224,7 +224,7 @@ export function chooseDirectedDribbleTouch({attackingSide,ballPosition:b,ballVel
 // One live carry geometry for free play and locked duels. Physical
 // strength and tie-break come from live state, never a fixture seed.
 // Retain the accepted opposed-dribble ceiling and open-space ceiling.
-export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,ballPosition:b,ballVelocity:v,attackPolarity=1,phase=null,playerAttributes=undefined,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,carryIntent=null}={}){
+export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,ballPosition:b,ballVelocity:v,attackPolarity=1,phase=null,playerAttributes=undefined,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,carryIntent=null,contactShoe=null}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&(historicalFixedCarry||compactCarry||nativeFixedSprintLongStride))
   throw new TypeError('Explicit Carry movement requires current rolling contact');
@@ -243,7 +243,7 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
   const contactBearing=requested&&!requested.stop?directionalCarryContactBearing(unit,v):unit;
   if(requested&&!requested.stop&&(!Number.isFinite(attacker.facingRad)||
      Math.cos(attacker.facingRad)*contactBearing.x+Math.sin(attacker.facingRad)*contactBearing.y<Math.SQRT1_2))return null;
-  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,ballPosition:b,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit,carryIntent:requested});
+  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,ballPosition:b,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit,carryIntent:requested,contactShoe});
   // Archived/compact comparison retains its original scalar impulse and
   // rotation; current open carry consumes the actual bounded vector.
   const proposal=(historicalFixedCarry||compactCarry)&&unit.y!==0?Object.freeze({...straight,impulseNs:straight.impulseNs===null?null:Object.freeze({x:unit.x*Math.abs(straight.impulseNs.x),y:unit.y*Math.abs(straight.impulseNs.x),z:0})}):straight;
