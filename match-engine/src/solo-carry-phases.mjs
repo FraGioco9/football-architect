@@ -143,12 +143,14 @@ export function recoverableCarryReleaseSpeed({configuration,runnerForwardMps,bal
  }
  return lo;
 }
-export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,ballPosition=null,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null,carryIntent=null}={}){
+export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,ballPosition=null,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null,carryIntent=null,progressiveTurn=false}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
     ![player.vx,player.vy,ballVelocity?.x,ballVelocity?.y].every(Number.isFinite)||
     typeof compactCarry!=='boolean'||typeof historicalFixedCarry!=='boolean'||typeof nativeFixedSprintLongStride!=='boolean'||nativeFixedSprintLongStride&&phase!=='sprint')throw new TypeError('Live carry phase state required');
  const shortTouch=historicalFixedCarry||compactCarry;
  const requested=validateCarryMovementIntent(carryIntent);
+ if(typeof progressiveTurn!=='boolean'||progressiveTurn&&(!requested||requested.stop||shortTouch||nativeFixedSprintLongStride))
+  throw new TypeError('Progressive correction requires current rolling non-stop intent');
  if(requested&&(shortTouch||nativeFixedSprintLongStride||requested.phase!==phase))
   throw new TypeError('Explicit Carry intent requires the matching current rolling phase');
  const profile=shortTouch?CARRY_TOUCH_PROFILES[phase]:SHARED_ROLLING_TOUCH_PROFILES[phase];
@@ -191,7 +193,10 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
   const reachable=ballPosition===null?Infinity:recoverableCarryReleaseSpeed({
    configuration:nativeReferenceCarryKinematics(phase,attrs),runnerForwardMps:playerForward,
    ballGapM:Math.hypot(ballPosition.x-player.x,ballPosition.y-player.y)});
-  controlledTarget=Math.min(ceiling,playerForward+budget/massKg,reachable);
+  controlledTarget=Math.min(ceiling,playerForward+budget/massKg,reachable,
+    // Partial correction must not relaunch to full pace. Reuse the ordinary
+    // release separation above the runner; retain a faster existing roll.
+    progressiveTurn?Math.max(Math.hypot(ballVelocity.x,ballVelocity.y),playerForward+.55):Infinity);
   const delta=controlledTarget-ballForward;
   const dx=heading.x*delta+(correcting?heading.y*lateral:0);
   const dy=heading.y*delta-(correcting?heading.x*lateral:0);
@@ -463,6 +468,14 @@ export function carryHeadingImproves({velocity,impulse,heading}){
  return next>.12&&(x*heading.x+y*heading.y)/next>
   (velocity.x*heading.x+velocity.y*heading.y)/speed+1e-6;
 }
+// Existing shared strike envelope, not extra contact reach.
+function progressiveStrikeReach(player,ball,velocity,unit){
+ const dx=ball.x-player.x,dy=ball.y-player.y;
+ const forward=velocity.x*unit.x+velocity.y*unit.y;
+ const runner=player.vx*unit.x+player.vy*unit.y;
+ return Math.hypot(dx,dy)<=.59&&dx*unit.x+dy*unit.y>=.12&&
+  Math.abs(-dx*unit.y+dy*unit.x)<=.24&&(forward<=.55||forward-runner<=.45);
+}
 export function planProgressiveCarryTurn({player,ball,velocity,requested,previousCycle,playerAttributes=uniformSoloCarryAttributes(50)}={}){
  if(!requested||requested.stop||!Number.isSafeInteger(previousCycle?.witnessTick)||previousCycle.witnessTick<=0||
     previousCycle.brakeRequested===true||previousCycle.turnRecovery===true||previousCycle.rearRecovery===true||
@@ -483,7 +496,10 @@ export function planProgressiveCarryTurn({player,ball,velocity,requested,previou
   if(dx*heading.x+dy*heading.y<.12||Math.abs(-dx*heading.y+dy*heading.x)>.24||
      Math.cos(player.facingRad)*heading.x+Math.sin(player.facingRad)*heading.y<Math.SQRT1_2)continue;
   const proposal=planNativeCarryPhaseImpulse({phase:requested.phase,playerAttributes,player,attackingSide:player.team,
-   ballVelocity:velocity,ballPosition:ball,carryIntent:{...requested,heading}});
+   ballVelocity:velocity,ballPosition:ball,carryIntent:{...requested,heading},
+   // Before physical strike reach, the ordinary proposal describes only an
+   // approach bearing. At reach require the bounded corrective release.
+   progressiveTurn:progressiveStrikeReach(player,ball,velocity,heading)});
   const j=proposal.impulseNs,magnitude=Math.hypot(j?.x??0,j?.y??0);
   if(magnitude<.025||dx*j.x+dy*j.y<=.1*gap*magnitude||
      !carryHeadingImproves({velocity,impulse:j,heading:h}))continue;
@@ -501,11 +517,23 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
  const configuration=nativeReferenceCarryKinematics(selected,playerAttributes,{historicalFixedCarry});
  const dir=attackDirection(player.team,attackPolarity);
  const turnTouchHeading=!historicalFixedCarry?planProgressiveCarryTurn({player,ball,velocity,requested,previousCycle,playerAttributes}):null;
+ const sameTurn=!!requested&&!requested.stop&&previousCycle?.turnRequestedHeading?.x===requested.heading.x&&
+  previousCycle?.turnRequestedHeading?.y===requested.heading.y;
+ const freshWitness=Number.isSafeInteger(witnessTick)&&witnessTick>0&&witnessTick!==previousCycle?.witnessTick;
+ const turnProgressWitness=sameTurn&&freshWitness&&previousCycle?.turnTouchHeading?witnessTick:
+  sameTurn?previousCycle?.turnProgressWitness??null:null;
+ const gap=Math.hypot(ball.x-player.x,ball.y-player.y);
  const unit=turnTouchHeading??requested?.heading??(opponent===null?(historicalFixedCarry?{x:dir,y:0}:nativeOpenCarryUnit(ball,player.team,attackPolarity)):goalwardCarryUnit(ball,player.team,attackPolarity));
  // Archived fixed research retains its original pursuit. All current
  // open-space movement now uses the same physical carry cycle.
  if(!historicalFixedCarry){
-  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick});
+  // A new turn request can intercept a reachable roll instead of waiting
+  // for its old-heading release waypoint. A fresh touch still starts
+  // ordinary release; physical withdrawal and START remain independent.
+  const earlyIntercept=turnTouchHeading&&!sameTurn&&!freshWitness&&gap<=.59&&
+   ['release','roll'].includes(previousCycle?.stage);
+  const cyclePrior=earlyIntercept?{...previousCycle,stage:'intercept'}:previousCycle;
+  const cycle=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit,previous:cyclePrior,witnessTick});
   if(requested?.stop){
    const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
    // If the rolling ball escaped reach, recover via the same pursuit
@@ -612,10 +640,29 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
   if(requested){
    if(turnTouchHeading){
     const target=nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity});
-    // Preserve the original request; this bearing is neither a contact
-    // grant nor evidence of completed redirection.
+    const ready=cycle.strikeReady&&progressiveStrikeReach(player,ball,velocity,unit);
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
-     cycle:Object.freeze({...cycle,turnTouchHeading,target})});
+     cycle:Object.freeze({...cycle,stage:cycle.strikeReady&&!ready?'intercept':cycle.stage,strikeReady:ready,
+      turnTouchHeading,turnRequestedHeading:requested.heading,
+      ...(turnProgressWitness!==null?{turnProgressWitness}:{}),target})});
+   }
+   // After an authenticated partial strike, preserve the actual rolling
+   // lane until another correction becomes reachable. No extra strike on
+   // the old line: once the ordinary cycle reaches strike without a valid
+   // correction, return to full-bearing recovery below.
+   if(turnProgressWitness!==null&&gap<=.85){
+    const speed=Math.hypot(velocity.x,velocity.y);
+    const live=speed>.55?{x:velocity.x/speed,y:velocity.y/speed}:null;
+    const dot=live?live.x*unit.x+live.y*unit.y:0,dx=ball.x-player.x,dy=ball.y-player.y;
+    if(live&&dot<Math.SQRT1_2&&dot> -Math.SQRT1_2&&dx*live.x+dy*live.y>=.12&&
+       Math.abs(-dx*live.y+dy*live.x)<=.38){
+     const follow=planOpenCarryCycle({phase:selected,configuration,player,ball,velocity,unit:live,previous:previousCycle,witnessTick});
+     if(!follow.strikeReady&&!follow.rearRecovery){
+      const target=nativeCarryPursuitTarget({target:follow.target,player,ball,unit:live,team:player.team,polarity:attackPolarity});
+      return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+       cycle:Object.freeze({...follow,turnFollowOnly:true,strikeReady:false,turnRequestedHeading:requested.heading,turnProgressWitness,target})});
+     }
+    }
    }
    const recovery=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,
     previous:previousCycle,trackRollingQuarter:true,anticipateTurn:true});

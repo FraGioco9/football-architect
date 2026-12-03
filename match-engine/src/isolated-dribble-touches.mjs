@@ -245,7 +245,7 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
   // remains independently enforced by the existing executor.
   if(requested&&!requested.stop&&(!Number.isFinite(attacker.facingRad)||
      Math.cos(attacker.facingRad)*unit.x+Math.sin(attacker.facingRad)*unit.y<Math.SQRT1_2))return null;
-  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,ballPosition:b,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit,carryIntent:turnTouchHeading?{...requested,heading:turnTouchHeading}:requested});
+  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,ballPosition:b,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit,carryIntent:turnTouchHeading?{...requested,heading:turnTouchHeading}:requested,progressiveTurn:turnTouchHeading!==null});
   if(turnTouchHeading&&!carryHeadingImproves({velocity:v,impulse:straight.impulseNs,heading:requested.heading}))return null;
   // Archived/compact comparison retains its original scalar impulse and
   // rotation; current open carry consumes the actual bounded vector.

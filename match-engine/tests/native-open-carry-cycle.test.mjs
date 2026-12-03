@@ -1296,3 +1296,38 @@ test('#893 a witnessed rolling turn searches an intermediate physically bounded 
   assert.deepEqual(velocity,{x:dir*2.743,y:dir*(-.122)});
  }
 });
+
+test('#893 a progressive turn intercepts the old roll and retains a witnessed partial correction without an extra strike',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away';
+  const player={team,x:dir*2.333446688,y:dir*(-.151225446),vx:dir*2.1578,vy:dir*(-.1576),facingRad:dir===1?-.082:Math.PI-.082};
+  const ball={x:dir*2.849372864,y:dir*(-.193366915)},velocity={x:dir*2.743,y:dir*(-.122)};
+  const requested={phase:'control',heading:{x:0,y:dir},stop:false},previousCycle={phase:'control',stage:'release',witnessTick:115};
+  const first=planNativeOpenCarryMotion({player,ball,velocity,carryIntent:requested,previousCycle,witnessTick:115});
+  assert.equal(first.cycle.stage,'intercept');
+  assert.equal(first.cycle.strikeReady,false);
+  assert.equal(first.cycle.witnessTick,115);
+  assert.deepEqual(first.carryIntent,requested);
+  const p={team,x:dir*5.356704869,y:dir*(-.261360131),vx:dir*2.219276295,vy:dir*(-.020913888),facingRad:dir===1?-.00942:Math.PI-.00942};
+  const b={x:dir*5.867928505,y:dir*(-.327373773)},v={x:dir*2.857958794,y:dir*.912179470};
+  const prev={phase:'control',stage:'strike',witnessTick:115,turnTouchHeading:{x:dir*.952652929,y:dir*.304059858},turnRequestedHeading:requested.heading};
+  const args={player:p,ball:b,velocity:v,carryIntent:requested,previousCycle:prev,witnessTick:202};
+  const after=planNativeOpenCarryMotion(args);
+  assert.equal(after.cycle.turnProgressWitness,202);
+  assert.equal(after.cycle.turnFollowOnly,true);
+  assert.equal(after.cycle.strikeReady,false);
+  assert.equal(after.cycle.witnessTick,202);
+  for(const changed of [{witnessTick:115},{carryIntent:{...requested,heading:{x:-dir,y:0}}},
+   {carryIntent:{...requested,stop:true}},{ball:{...b,x:b.x+dir}}]){
+   assert.notEqual(planNativeOpenCarryMotion({...args,...changed}).cycle.turnFollowOnly,true);
+  }
+  const oldV={x:dir*1.671051145,y:dir*(-.074185148)},touchIntent={...requested,heading:prev.turnTouchHeading};
+  const impulseArgs={phase:'control',player:p,attackingSide:team,ballVelocity:oldV,ballPosition:b,carryIntent:touchIntent};
+  const ordinary=planNativeCarryPhaseImpulse(impulseArgs),limited=planNativeCarryPhaseImpulse({...impulseArgs,progressiveTurn:true});
+  assert.ok(limited.controlledTargetSpeedMps<ordinary.controlledTargetSpeedMps);
+  assert.ok(limited.controlledTargetSpeedMps<=Math.max(Math.hypot(oldV.x,oldV.y),
+   p.vx*prev.turnTouchHeading.x+p.vy*prev.turnTouchHeading.y+.55)+1e-9);
+  assert.ok(Math.hypot(limited.impulseNs.x,limited.impulseNs.y)<=1.10+1e-9);
+  assert.ok(carryHeadingImproves({velocity:oldV,impulse:limited.impulseNs,heading:requested.heading}));
+ }
+});
