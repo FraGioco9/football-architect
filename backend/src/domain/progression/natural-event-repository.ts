@@ -11,8 +11,13 @@ import {readPrivateProgressionSnapshot} from './private-progression-repository.t
 import {dailyProgressionEventId,naturalNumericalRulesHash,prepareNaturalDevelopment,verifiedIntroductionBaseline,type DailyBoundary,type NaturalNumericalRules,type NaturalPlayer} from './natural-development.ts';
 import {validateProgressionAttributes} from './position-allocation.ts';
 import {prepareJointDailyDevelopment,type TrainingNumericalRules} from './training-daily.ts';
-import {readFrozenTrainingInput} from './training-configuration-repository.ts';
+import {readFrozenTrainingInput,prepareDestinationTrainingInput} from './training-configuration-repository.ts';
 import {prepareNaturalOnlyEligibilityGuards} from './training-authority.ts';
+import {readDailyAdmissionPage} from './daily-event-admission.ts';
+import {nextDailyBoundary} from './daily-event-policy.ts';
+import type {WorldV1} from '../../types.ts';
+import type {StoredProgression} from './private-progression-repository.ts';
+import type {FrozenTrainingInput} from './training-daily.ts';
 type Boundary=DailyBoundary&Readonly<{revision:number}>;
 type Attributes=Readonly<Record<string,number>>;
 type ReceiptRow={event_id:string;event_sequence:number;world_generation:string;world_revision:number;season:number;day:number;request_hash:string;before_hash:string;after_hash:string;committed_at_ms:number;change_count:number};
@@ -53,6 +58,50 @@ export async function commitIsolatedJointEvent(db:Database,playerId:number,bound
  return commitDailyEvent(db,playerId,boundary,context,rules,{freeze,training});
 }
 type Joint={freeze:Awaited<ReturnType<typeof readFrozenTrainingInput>>;training:TrainingNumericalRules};
+/** One planner shared by the existing isolated writer and the prospective
+ * destination-day path. No second application of thresholds. */
+async function prepareDailyPlan(player:NaturalPlayer,stored:StoredProgression,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules,joint?:{input:FrozenTrainingInput;training:TrainingNumericalRules}){
+ return joint?prepareJointDailyDevelopment(player,stored,boundary,context,rules,joint.training,joint.input):prepareNaturalDevelopment(player,stored,boundary,context,rules);
+}
+function naturalPlayer(playerId:number,payload:CanonicalPlayer):NaturalPlayer{
+ return {playerId,age:payload.age,careerStatus:payload.career_status,primaryPosition:payload.primary_position,secondaryPositions:payload.secondary_positions,attributes:payload.attributes,developmentAptitude:payload.development_aptitude};
+}
+/** Private, read-only destination plan. Derives eligibility from canonical
+ * next-day admission; caller cannot choose Natural-only or a training mode.
+ * Candidate hashes are not a persisted freeze, receipt or authority token. */
+export async function prepareIsolatedDestinationUnit(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
+ check(whole(playerId,1),'invalid destination player');
+ const next=nextDailyBoundary(source),boundary={...next.target,revision:source.revision};
+ const admission=await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
+ const member=admission.members[0];
+ check(member?.playerId===playerId&&member.initialization==='present','player not initialized or admitted');
+ const snapshot=await readPrivateProgressionSnapshot(db,playerId,boundary,context),stored=snapshot.stored;
+ if(!stored)throw Error('player progression not initialized');
+ check(member.payloadHash===await progressionDigest(['fa-training-player-v1',snapshot.first.payload_json]),'destination player changed');
+ const player=naturalPlayer(playerId,JSON.parse(snapshot.first.payload_json) as CanonicalPlayer);
+ const baseline=await db.prepare('SELECT attributes_json FROM player_progression_baselines WHERE player_id=?').bind(playerId).first<BaselineRow>();
+ if(!baseline)throw Error('missing introduction baseline');
+ await verifiedIntroductionBaseline(stored,JSON.parse(baseline.attributes_json) as Attributes);
+ const beforeHash=await stateHash(player.attributes,stored.state);
+ const last=await db.prepare('SELECT * FROM player_progression_event_receipts WHERE player_id=? ORDER BY event_sequence DESC LIMIT 1').bind(playerId).first<ReceiptRow>();
+ if(last)check(last.after_hash===beforeHash&&last.world_generation===boundary.generation&&(last.season<boundary.season||(last.season===boundary.season&&last.day<boundary.day)),'progression history continuity conflict');
+ else await verifiedIntroductionBaseline(stored,player.attributes);
+ const cutoff=member.trainingClub===null?null:await prepareDestinationTrainingInput(db,member.trainingClub,playerId,next.source);
+ if(cutoff)check(cutoff.member.contractId===member.contractId&&cutoff.member.payloadHash===member.payloadHash,'destination cutoff changed');
+ const plan=await prepareDailyPlan(player,stored,boundary,context,rules,cutoff?{input:cutoff.input,training}:undefined);
+ const afterHash=await stateHash(plan.attributes,plan.state);
+ const history=plan.changes.map(c=>[c.attribute,c.before,c.after,c.sources.reduce((m,s)=>m|(1<<labels.indexOf(s)),0)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+ const historyHash=await progressionDigest(['fa-daily-history-v1',history]);
+ const projectedDerivedHash=await progressionDigest(['fa-daily-projected-derived-v1',plan.worldUpdates]);
+ const bound=requirePrivateProgressionContext(context);
+ const requestHash=await progressionDigest(['fa-destination-candidate-v1',next.eventId,source.revision,playerId,admission.scopeHash,member.payloadHash,member.contractId,bound.rulesetHash,await naturalNumericalRulesHash(rules),cutoff?[cutoff.candidateHash,training.version,training.mode,training.baseDailyUnits]:null,beforeHash,afterHash,historyHash,projectedDerivedHash]);
+ // Recheck the exact XP and payload rows; admission is reread to detect
+ // affiliation/canonical scope drift. This is still not an atomic world freeze.
+ await db.batch([abortUnless(db,'SELECT 1 FROM generated_players p JOIN world_state w ON w.id=1 WHERE p.id=? AND p.payload_json=? AND w.generation=? AND w.revision=? AND w.season_number=? AND w.day=? AND w.phase=?',[playerId,snapshot.first.payload_json,source.generation,source.revision,source.seasonNumber,source.day,source.phase]),exactXpGuard(db,playerId,stored.state),...(cutoff?.guards??[])]);
+ const confirmed=await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
+ check(confirmed.scopeHash===admission.scopeHash&&JSON.stringify(confirmed.members[0])===JSON.stringify(member),'destination admission changed');
+ return Object.freeze({eventId:next.eventId,playerId,requestHash,beforeHash,afterHash,historyHash,projectedDerivedHash,changeCount:plan.changes.length,trainingCandidateHash:cutoff?.candidateHash??null});
+}
 async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,context:ProgressionContext,rules:NaturalNumericalRules,joint?:Joint){
  check(whole(playerId,1)&&whole(boundary.revision),'invalid progression request');
  const eventId=dailyProgressionEventId(boundary),bound=requirePrivateProgressionContext(context);
@@ -68,7 +117,7 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
  if(!stored)throw Error('player progression not initialized');
  check(snapshot.first.season_number===boundary.season&&snapshot.first.day===boundary.day&&snapshot.first.entry_season<=boundary.season,'stale or ineligible sporting boundary');
  const payload=JSON.parse(snapshot.first.payload_json) as CanonicalPlayer;
- const player:NaturalPlayer={playerId,age:payload.age,careerStatus:payload.career_status,primaryPosition:payload.primary_position,secondaryPositions:payload.secondary_positions,attributes:payload.attributes,developmentAptitude:payload.development_aptitude};
+ const player=naturalPlayer(playerId,payload);
  const beforeHash=await stateHash(player.attributes,stored.state);
  const last=await db.prepare('SELECT * FROM player_progression_event_receipts WHERE player_id=? ORDER BY event_sequence DESC LIMIT 1').bind(playerId).first<ReceiptRow>();
  if(last){
@@ -83,8 +132,7 @@ async function commitDailyEvent(db:Database,playerId:number,boundary:Boundary,co
  check(!last||baseline,'missing progression baseline');
  if(joint)check(joint.freeze.member.payloadHash===await progressionDigest(['fa-training-player-v1',snapshot.first.payload_json]),'frozen training player changed');
  const eligibilityGuards=joint?joint.freeze.guards:await prepareNaturalOnlyEligibilityGuards(db,playerId,boundary);
- const plan=joint?await prepareJointDailyDevelopment(player,stored,boundary,context,rules,joint.training,joint.freeze.input):
-  await prepareNaturalDevelopment(player,stored,boundary,context,rules);
+ const plan=await prepareDailyPlan(player,stored,boundary,context,rules,joint?{input:joint.freeze.input,training:joint.training}:undefined);
  if(!joint)check('naturalRulesHash' in plan&&plan.naturalRulesHash===naturalHash,'natural rules changed');
  const afterHash=await stateHash(plan.attributes,plan.state);
  const changed=plan.changes.length>0;

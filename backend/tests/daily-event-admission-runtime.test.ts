@@ -8,6 +8,10 @@ import {PROGRESSION_ATTRIBUTES,createProgressionRuleset} from '../src/domain/pro
 import {createPrivateProgressionContext} from '../src/domain/progression/private-progression-context.ts';
 import {initializePrivateProgression} from '../src/domain/progression/private-progression-repository.ts';
 import {readDailyAdmissionPage} from '../src/domain/progression/daily-event-admission.ts';
+import {prepareDestinationTrainingInput} from '../src/domain/progression/training-configuration-repository.ts';
+import {prepareIsolatedDestinationUnit} from '../src/domain/progression/natural-event-repository.ts';
+import {createNaturalAllocationRules} from '../src/domain/progression/position-allocation.ts';
+import {createNaturalNumericalRules} from '../src/domain/progression/natural-development.ts';
 import clubs from '../../data/clubs.json' with {type:'json'};
 test('native destination-day admission is bounded, canonical, private and read-only',async()=>{
  const bindings=env as any,db=bindings.DB as Database;
@@ -41,6 +45,23 @@ test('native destination-day admission is bounded, canonical, private and read-o
  expect(JSON.stringify([a,b])).not.toMatch(/development_aptitude|key_check|threshold|retirement_age|payload_json/);
  expect(await readWorld(db)).toEqual(world);
  expect(await db.prepare('SELECT attributes_json FROM player_progression_baselines WHERE player_id=1').first<{attributes_json:string}>()).toEqual({attributes_json:JSON.stringify(payload.attributes)});
+ const cutoff=await prepareDestinationTrainingInput(db,club,1,world);
+ expect(cutoff.member.contractId).toBe(a.members[0].contractId);
+ expect(cutoff.configuration.assignments.map(x=>x.playerId)).toEqual([1]);
+ await expect(prepareDestinationTrainingInput(db,club,6,world)).rejects.toThrow(/destination training roster/);
+ await expect(prepareDestinationTrainingInput(db,inactive,3,world)).rejects.toThrow();
+ const rules=createNaturalNumericalRules({version:'isolated-f4-plan',mode:'isolated-test-only',baseDailyUnits:100000,allocation:createNaturalAllocationRules({essential:150,support:100,additional:65,other:30,outfieldKeeper:3},[0,1500,2500,3200,3600,3800]),aptitudeScale:40,youthDecay:.025,collapseRate:.55});
+ const training={version:'isolated-f4-training',mode:'isolated-test-only' as const,baseDailyUnits:100000};
+ const plan=await prepareIsolatedDestinationUnit(db,1,world,context,rules,training);
+ expect(plan.trainingCandidateHash).toBe(cutoff.candidateHash);
+ expect(plan).toEqual(await prepareIsolatedDestinationUnit(db,1,world,context,rules,training));
+ expect(plan.changeCount).toBeGreaterThan(0);
+ await expect(prepareIsolatedDestinationUnit(db,2,world,context,rules,training)).rejects.toThrow(/not initialized/);
+ await expect(prepareIsolatedDestinationUnit(db,4,world,context,rules,training)).rejects.toThrow(/not initialized/);
+ await expect(prepareIsolatedDestinationUnit(db,5,world,context,rules,training)).rejects.toThrow(/not initialized/);
+ expect(await db.prepare('SELECT COUNT(*) n FROM club_training_revisions').first()).toEqual({n:0});
+ expect(await db.prepare('SELECT COUNT(*) n FROM club_training_frozen_sessions').first()).toEqual({n:0});
+ expect(await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts').first()).toEqual({n:0});
  const pin=await db.prepare('SELECT ruleset_version,draw_key_version,key_check,ruleset_hash FROM player_progression_state WHERE player_id=1').first<{ruleset_version:string;draw_key_version:string;key_check:string;ruleset_hash:string}>();
  await db.prepare('INSERT INTO progression_generation_pins VALUES(?,?,?,?,?)').bind(world.generation,pin!.ruleset_version,pin!.draw_key_version,pin!.key_check,pin!.ruleset_hash).run();
  await expect(db.prepare('UPDATE progression_generation_pins SET key_check=?').bind('a'.repeat(64)).run()).rejects.toThrow();
