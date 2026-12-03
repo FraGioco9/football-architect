@@ -152,3 +152,36 @@ test('NAV-PERSIST-01 strict competition family, same-ID ownership and document i
  assert.throws(()=>competitionDocumentIdentity(incoming('IT-2','IT-2','/competitions/it-2/'),'/competitions/it-1/history'),/Wrong competition document identity/);
  assert.throws(()=>competitionDocumentIdentity(incoming('int-2','IT-2','/competitions/int-2/'),'/competitions/int-2/history'),/Wrong competition document identity/);
 });
+
+test('NAV-PERSIST-01 warm competition first-paint has one canonical disposable owner',()=>{
+ const source=readFileSync(new URL('../assets/competition-first-paint.mjs',import.meta.url),'utf8');
+ const runtime=readFileSync(new URL('../assets/competition-page.js',import.meta.url),'utf8');
+ const bar={dataset:{},scrollWidth:0,clientWidth:0,scrollLeft:0,querySelectorAll:()=>[]};
+ const host={id:'app-divisions',querySelector:s=>s===':scope > .app-competition-tabs'?bar:null,querySelectorAll:()=>[]};
+ const bindings=()=>{const listeners=new Map();return {listeners,addEventListener:(k,v)=>listeners.set(k,v),removeEventListener:(k,v)=>{if(listeners.get(k)===v)listeners.delete(k)}}};
+ const document={...bindings(),documentElement:{dataset:{}},getElementById:id=>id==='app-divisions'?host:null};
+ const window=bindings();
+ const location=new URL('https://fc.test/competitions/it-1/standings');
+ const sessionStorage={getItem:()=>null};
+ const mount=runInNewContext(source.replace(/^export function /gm,'function ')+'\nmountCompetitionFirstPaint',{document,window,location,URL,URLSearchParams,sessionStorage});
+ const config={};
+ const dispose=mount(host,config);
+ assert.equal(typeof dispose,'function');
+ assert.equal(host.fcDisposeCompetitionFirstPaint,dispose);
+ assert.equal(host.faDisposeCompetitionFirstPaint,undefined);
+ assert.equal(mount(host,config),dispose);
+ assert.equal(document.listeners.size,2);
+ assert.equal(window.listeners.size,1);
+ dispose();dispose();
+ assert.equal(host.fcDisposeCompetitionFirstPaint,undefined);
+ assert.equal(document.listeners.size,0);
+ assert.equal(window.listeners.size,0);
+ const fresh=mount(host,config);
+ assert.notEqual(fresh,dispose);
+ dispose();
+ assert.equal(host.fcDisposeCompetitionFirstPaint,fresh);
+ fresh();
+ assert.equal(host.fcDisposeCompetitionFirstPaint,undefined);
+ assert.ok(runtime.includes('cleanup(detailRoot.fcDisposeCompetitionFirstPaint)'));
+ assert.doesNotMatch(runtime,/\bfaDisposeCompetitionFirstPaint\b/);
+});

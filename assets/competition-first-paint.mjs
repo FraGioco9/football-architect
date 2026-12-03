@@ -262,7 +262,7 @@ export function competitionFirstPaintSelection(pathname,search){
 export function mountCompetitionFirstPaint(host,config){
  const selected=competitionFirstPaintSelection(location.pathname,location.search);
  if(!selected||!host||host.id!=='app-divisions'||document.getElementById('app-divisions')!==host||!config)return null;
- if(host.faDisposeCompetitionFirstPaint)return host.faDisposeCompetitionFirstPaint;
+ if(host.fcDisposeCompetitionFirstPaint)return host.fcDisposeCompetitionFirstPaint;
  const bar=host.querySelector(':scope > .app-competition-tabs');
  if(!bar)return null;
  const state=document.documentElement.dataset;
@@ -333,7 +333,7 @@ export function mountCompetitionFirstPaint(host,config){
   if(disposed)return;disposed=true;stats?.removeEventListener('click',click);stats?.removeEventListener('keydown',keydown);
   if(window.faCompetitionPrebootTabs===preboot)preboot?.dispose?.();
   if(window.faFixturesShell===fixtureShell){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}
-  if(host.faDisposeCompetitionFirstPaint===dispose)delete host.faDisposeCompetitionFirstPaint;
+  if(host.fcDisposeCompetitionFirstPaint===dispose)delete host.fcDisposeCompetitionFirstPaint;
  }
- host.faDisposeCompetitionFirstPaint=dispose;return dispose;
+ host.fcDisposeCompetitionFirstPaint=dispose;return dispose;
 }

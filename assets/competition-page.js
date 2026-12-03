@@ -1632,7 +1632,7 @@
   }
   const handle={dispose,ready:null};
   mounted=handle;
-  if(typeof detailRoot?.faDisposeCompetitionFirstPaint==="function")cleanup(detailRoot.faDisposeCompetitionFirstPaint);
+  if(typeof detailRoot?.fcDisposeCompetitionFirstPaint==="function")cleanup(detailRoot.fcDisposeCompetitionFirstPaint);
   else{
     const coldFixtures=window.faFixturesShell,coldPreboot=window.faCompetitionPrebootTabs;
     cleanup(()=>{if(window.faCompetitionPrebootTabs===coldPreboot)coldPreboot?.dispose?.();if(window.faFixturesShell===coldFixtures){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}});
