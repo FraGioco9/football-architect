@@ -536,6 +536,19 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    Number.isSafeInteger(witnessTick)&&witnessTick>0&&witnessTick===previousCycle?.witnessTick&&
    previousCycle.turnReleaseBearing?.x*unit.x+previousCycle.turnReleaseBearing?.y*unit.y>=.95&&
    (previousCycle.stage==='release'||previousCycle.stage==='roll');
+  // Carry only movement provenance from an authenticated lateral follow-through
+  // through ordinary same-bearing approach. It never grants contact readiness.
+  const approachBearing=previousCycle?.turnFollowThrough===true?previousCycle.turnBearing:previousCycle?.turnApproachBearing;
+  const dx=ball.x-player.x,dy=ball.y-player.y;
+  const approachEnvelope=!!requested&&!requested.stop&&previousCycle?.brakeRequested!==true&&
+   Number.isSafeInteger(witnessTick)&&witnessTick>0&&Number.isSafeInteger(previousCycle?.witnessTick)&&
+   previousCycle.witnessTick>0&&approachBearing?.x*unit.x+approachBearing?.y*unit.y>=.95&&
+   Math.hypot(dx,dy)<=.85&&dx*unit.x+dy*unit.y>=.12&&
+   Math.abs(-dx*unit.y+dy*unit.x)<=.45&&velocity.x*unit.x+velocity.y*unit.y>=0;
+  const sameTurnApproach=approachEnvelope&&witnessTick===previousCycle.witnessTick;
+  const freshApproachRelease=approachEnvelope&&!!previousCycle.turnApproachBearing&&
+   previousCycle.stage==='strike'&&previousCycle.strikeReady===true&&!previousCycle.rearRecovery&&
+   !previousCycle.turnContactBearing&&!previousCycle.turnImpulseBearing&&witnessTick>previousCycle.witnessTick;
   const freshTurnRelease=!!requested&&!requested.stop&&previousCycle?.brakeRequested!==true&&
    previousCycle?.turnContactHandoff===true&&!previousCycle.turnContactBearing&&!previousCycle.turnImpulseBearing&&
    Number.isSafeInteger(previousCycle.witnessTick)&&previousCycle.witnessTick>0&&
@@ -708,10 +721,13 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    const nextCycle=facing<Math.SQRT1_2?Object.freeze({...cycle,strikeReady:false}):
     turnHandoff?Object.freeze({...cycle,turnContactHandoff:true,
      turnSide:previousCycle.turnSide,turnBearing:Object.freeze({x:unit.x,y:unit.y})}):cycle;
-   const releaseCycle=(freshTurnRelease||sameReleaseBearing)&&!nextCycle.strikeReady&&
+   const releaseCycle=(freshTurnRelease||freshApproachRelease||sameReleaseBearing)&&!nextCycle.strikeReady&&
     !nextCycle.rearRecovery&&(nextCycle.stage==='release'||nextCycle.stage==='roll')?
     Object.freeze({...nextCycle,turnReleaseBearing:Object.freeze({x:unit.x,y:unit.y})}):nextCycle;
-   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:releaseCycle});
+   const approachCycle=sameTurnApproach&&!releaseCycle.rearRecovery&&!releaseCycle.turnContactBearing&&
+    !releaseCycle.turnImpulseBearing&&['acquire','intercept','strike'].includes(releaseCycle.stage)?
+    Object.freeze({...releaseCycle,turnApproachBearing:Object.freeze({x:unit.x,y:unit.y})}):releaseCycle;
+   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:approachCycle});
   }
   return Object.freeze({phase:selected,configuration,cycle,
    target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});

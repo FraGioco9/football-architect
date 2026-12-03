@@ -1452,3 +1452,43 @@ test('#893 projected post-turn release enters ordinary roll only with same witne
   assert.equal(planNativeOpenCarryMotion({...args,previousCycle,carryIntent:{...requested,stop:true}}).cycle.turnReleaseBearing,undefined);
  }
 });
+
+test('#893 a witnessed lateral follow-through retains same-bearing movement provenance until ordinary retouch and release',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away',heading={x:0,y:dir},requested={phase:'control',heading,stop:false};
+  const run=(previousCycle,witnessTick,ahead,lateral,forward,transverse,runner,relative,override={})=>
+   planNativeOpenCarryMotion({player:{team,x:dir*5,y:0,vx:-dir*(transverse+relative),vy:dir*runner,facingRad:dir*Math.PI/2},
+    ball:{x:dir*(5-lateral),y:dir*ahead},velocity:{x:-dir*transverse,y:dir*forward},
+    carryIntent:requested,previousCycle,witnessTick,...override}).cycle;
+  const cross={phase:'control',stage:'strike',strikeReady:true,witnessTick:115,turnContactHandoff:true,
+   turnBearing:heading,turnContactBearing:{x:dir*.56,y:dir*.83},turnImpulseBearing:{x:-dir*.9,y:dir*.435}};
+  const follow=run(cross,224,.407639,-.29287,1.384929,0,-.095392,-1.686251);
+  assert.equal(follow.turnFollowThrough,true);assert.equal(follow.strikeReady,false);
+  const intercept=run(follow,224,.700710,.071105,.756753,-.121995,.329,-.639129);
+  assert.equal(intercept.stage,'intercept');assert.deepEqual(intercept.turnApproachBearing,heading);
+  const acquire=run(intercept,224,.722427,.200028,.546392,-.088083,.76,-.341337);
+  assert.equal(acquire.stage,'acquire');assert.deepEqual(acquire.turnApproachBearing,heading);
+  const strike=run(acquire,224,.534671,.228820,.283229,-.045659,1.1,.155445);
+  assert.equal(strike.stage,'strike');assert.equal(strike.strikeReady,true);
+  assert.deepEqual(strike.turnApproachBearing,heading);
+  const release=run(strike,286,.477448,.209107,2.315485,0,1.22,.230406);
+  assert.equal(release.stage,'release');assert.equal(release.strikeReady,false);
+  assert.deepEqual(release.turnReleaseBearing,heading);
+  const roll=run(release,286,.593335,.171309,1.701682,.185165,1.03,.326461);
+  assert.equal(roll.stage,'roll');assert.equal(roll.strikeReady,false);
+  assert.deepEqual(roll.turnReleaseBearing,heading);
+  const ordinary=run({...release,turnReleaseBearing:undefined},286,.593335,.171309,1.701682,.185165,1.03,.326461);
+  assert.equal(ordinary.stage,'release');assert.ok(roll.requestedSpeedMps>ordinary.requestedSpeedMps);
+  assert.equal(roll.witnessTick,286);
+  for(const [prior,w,a,l,f,opts] of [[intercept,null,.6,.1,.4,{}],[intercept,225,.6,.1,.4,{}],
+   [intercept,224,.95,.1,.4,{}],[intercept,224,.6,.46,.4,{}],[intercept,224,.6,.1,-.1,{}],
+   [intercept,224,.6,.1,.4,{carryIntent:{...requested,stop:true}}],
+   [intercept,224,.6,.1,.4,{carryIntent:{...requested,heading:{x:dir,y:0}}}],
+   [{...intercept,brakeRequested:true},224,.6,.1,.4,{}]]){
+   const c=run(prior,w,a,l,f,0,.5,0,opts);
+   assert.equal(c.turnApproachBearing,undefined);assert.equal(c.turnReleaseBearing,undefined);
+  }
+  assert.equal(run(strike,224,.477448,.209107,2.315485,0,1.22,.230406).turnReleaseBearing,undefined);
+  assert.equal(run({...strike,turnApproachBearing:undefined},286,.477448,.209107,2.315485,0,1.22,.230406).turnReleaseBearing,undefined);
+ }
+});
