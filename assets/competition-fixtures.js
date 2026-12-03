@@ -614,7 +614,7 @@
   // last synchronous context listener has completed its DOM commit.
   const bracketAfterContext=()=>void Promise.resolve().then(syncKnockoutLinks);
   on(window,'fa:competition-context-change',bracketAfterContext);
-  on(window,'fa:source-change',bracketAfterContext);
+  on(window,'fc:source-change',bracketAfterContext);
   on(window,'fc:published-match-links-change',syncKnockoutLinks);
   on(window,'fa:competition-route-change',bracketAfterContext);
   // Locale changes do not replace the bracket itself; update the link's
@@ -951,7 +951,7 @@
   });
   on(window,'fa:competition-context-change',contextChanged);
   on(window,'fc:competition-season-read-state',render);
-  on(window,'fa:source-change',()=>{
+  on(window,'fc:source-change',()=>{
     publishedCache.clear();
     publishedSeason=null;publishedIds.clear();publishedLookup=null;publishedKey=null;pendingKey=null;
     fetchSequence++;publishedAbort?.abort();publishedAbort=null;notifyPublishedMatchLinks();syncKnockoutLinks();

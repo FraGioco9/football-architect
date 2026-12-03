@@ -41,7 +41,7 @@ await new Promise(resolve=>{
  });
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-club-ready']});
 });
-for(const event of ['fa:source-change','fa:fictional-standings-change','fc:dev-world-day-change','fc:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
+for(const event of ['fc:source-change','fa:fictional-standings-change','fc:dev-world-day-change','fc:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
 window.addEventListener('storage',event=>{if(event.key?.startsWith('football-conductor:'))refresh();});
 await refresh();
 

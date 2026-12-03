@@ -797,7 +797,7 @@
   });
   const publicJson=publicReadCache.read;
   own(publicReadCache.clear);own(()=>{publicAbort?.abort();publicEpoch++});
-  window.addEventListener('fa:source-change',publicReadCache.clear,{signal:lifetimeSignal});
+  window.addEventListener('fc:source-change',publicReadCache.clear,{signal:lifetimeSignal});
   window.addEventListener('pagehide',publicReadCache.clear,{signal:lifetimeSignal});
   const enablePublic=async()=>{
    try{
@@ -824,7 +824,7 @@
      }
      updateRosterPresentation();
     }));
-    window.addEventListener('fa:source-change',updateRosterPresentation,{signal:lifetimeSignal});
+    window.addEventListener('fc:source-change',updateRosterPresentation,{signal:lifetimeSignal});
     if(wasRosterPreseason&&selected.view==='roster'&&new URLSearchParams(location.search).get('view')==='stats')paintRoster();
     const sameWorld=(a,b)=>['generation','revision','seasonNumber','day','phase'].every(k=>a?.[k]===b?.[k]);
     const refresh=()=>{
@@ -871,7 +871,7 @@
     };
     refreshClubOverview=refresh;
     own(state.subscribe(refresh));
-    window.addEventListener('fa:source-change',()=>{lastWorldKey=null;refresh()},{signal:lifetimeSignal});
+    window.addEventListener('fc:source-change',()=>{lastWorldKey=null;refresh()},{signal:lifetimeSignal});
     window.addEventListener('pagehide',()=>{publicAbort?.abort();publicEpoch++},{signal:lifetimeSignal});
     refresh();
    }catch{
@@ -955,7 +955,7 @@
      })();
     };
     refreshClubHistory=refresh;own(state.subscribe(refresh));
-    window.addEventListener('fa:source-change',()=>{lastKey=null;refresh()},{signal:lifetimeSignal});
+    window.addEventListener('fc:source-change',()=>{lastKey=null;refresh()},{signal:lifetimeSignal});
     window.addEventListener('pagehide',()=>{abort?.abort();epoch++},{signal:lifetimeSignal});
     refresh();
    }catch{if(!isActive())return;historySnapshot={source:'unavailable'};if(['history','records'].includes(selected.view))paint(true)}

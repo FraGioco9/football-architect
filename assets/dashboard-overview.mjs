@@ -217,7 +217,7 @@ export function mountDashboard(root){
    observer.disconnect();
    retry.removeEventListener('click',onRetry);
    window.removeEventListener('fc:world-invalidated',invalidated);
-   window.removeEventListener('fa:source-change',invalidated);
+   window.removeEventListener('fc:source-change',invalidated);
    window.removeEventListener('pageshow',onPageShow);
    delete root.dataset.dashInauguralEmpty;
    mountedDashboards.delete(root);
@@ -228,7 +228,7 @@ export function mountDashboard(root){
    retry.addEventListener('click',onRetry);
    observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
    window.addEventListener('fc:world-invalidated',invalidated);
-   window.addEventListener('fa:source-change',invalidated);
+   window.addEventListener('fc:source-change',invalidated);
    window.addEventListener('pageshow',onPageShow);
    if(state?.subscribe){unsubscribe=state.subscribe(update);update(state.get())}else update(null);
    return dispose;

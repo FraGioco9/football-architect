@@ -332,15 +332,15 @@ test('Debug OFF defers clamping until public world is actually verified',()=>{
  const s=setup('/competitions/it-1/fixtures?season=2&matchday=9');
  s.window.fcDebugEnabled=false;
  s.window.faWorldState={get:()=>({source:'authoritative',world:null})};
- s.events['fa:source-change']();
+ s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'2',
   'Source change with unknown world cannot redirect Season 2 to Season 1');
  assert.equal(s.window.location.search,'?season=2&matchday=9');
  s.window.faWorldState={get:()=>({source:'authoritative',world:{seasonNumber:2}})};
- s.events['fa:source-change']();
+ s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'2','Verified Season 2 stays selected');
  s.window.faWorldState={get:()=>({source:'authoritative',world:{seasonNumber:1}})};
- s.events['fa:source-change']();
+ s.events['fc:source-change']();
  assert.equal(s.window.faCompetitionRoute.get().season,'1','Verified Season 1 redirects future Season 2');
  assert.equal(s.window.location.search,'?matchday=9');
 });

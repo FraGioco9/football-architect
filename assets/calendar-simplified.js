@@ -94,7 +94,7 @@
  }
 
  window.addEventListener('fc:dev-progress-change',updateSeason,{signal});
- window.addEventListener('fa:source-change',()=>{if(active()){dev=debugMode();updateSeason()}},{signal});
+ window.addEventListener('fc:source-change',()=>{if(active()){dev=debugMode();updateSeason()}},{signal});
  window.addEventListener('popstate',()=>{if(active()){explicitSelection=new URL(location.href).searchParams.has('season');updateSeason()}},{signal});
  // A day is never a permanent route or selection.
  if(new URL(location.href).searchParams.has('day')){const url=new URL(location.href);url.searchParams.delete('day');history.replaceState(history.state,'',url)}

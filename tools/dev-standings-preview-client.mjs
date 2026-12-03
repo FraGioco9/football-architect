@@ -465,7 +465,7 @@ if(historyPath){
    if(token===historyToken&&debugEnabled())publishHistory({source:'dev',error:true});
   }
  }
- for(const event of ['fa:source-change','fc:dev-progress-change','fc:dev-world-day-change','fc:dev-world-history-retry','pageshow'])
+ for(const event of ['fc:source-change','fc:dev-progress-change','fc:dev-world-day-change','fc:dev-world-history-retry','pageshow'])
   window.addEventListener(event,refreshWorldHistory);
  window.addEventListener('storage',event=>{
   if(event.key?.startsWith('football-conductor:'))void refreshWorldHistory();
@@ -488,7 +488,7 @@ if(validPath||indexPath||clubPath||sharedPath){
     syncCompetitionLinks();
     const state=window.faWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});
-    window.dispatchEvent(new CustomEvent('fa:source-change'));
+    window.dispatchEvent(new CustomEvent('fc:source-change'));
     if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fa:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:null}))}
     syncDebugControls();return true;
    }

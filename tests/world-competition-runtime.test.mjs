@@ -808,7 +808,7 @@ test('CONTEXT: a public page cannot authorize Debug through its context API or s
  const r=await simulate({division:manifest.divisions[0],ending:'/?season=1'});
  const api=r.window.fcCompetitionContextApi;
  assert.equal(api.setDebugSeason(1),false);
- r.window.emit('fa:source-change',{});
+ r.window.emit('fc:source-change',{});
  const data={season:1,rulesVersion:'domestic-top-v1',participants:structuredClone(manifest.divisions[0].clubs),fixtures:[],results:[],statistics:null,status:'partial'};
  assert.equal(api.replaceSeasonData(data,r.window.fcCompetitionContext.revision),false);
 });

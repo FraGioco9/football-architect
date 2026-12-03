@@ -319,7 +319,7 @@
   showSkeleton();
   setFilterDisabled(true);retry.hidden=true;labels();render();
  }
- window.addEventListener('fa:source-change',()=>{
+ window.addEventListener('fc:source-change',()=>{
   if(!active())return;
   expandedSeasons.clear();
   if(debugActive())pendingDebug();

@@ -197,17 +197,17 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  assert.deepEqual(placeholders(),[],'error is not a confirmed preseason');
  window.fcCompetitionSeasonReadState.state='empty';listeners['fc:competition-season-read-state']();
  assert.equal(placeholders().length,2);
- window.fcDebugEnabled=true;listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ window.fcDebugEnabled=true;listeners['fc:source-change']();assert.equal(placeholders().length,0);
  window.fcDebugEnabled=false;world={seasonNumber:1,day:1,phase:'active'};
- listeners['fa:source-change']();assert.equal(placeholders().length,0);
+ listeners['fc:source-change']();assert.equal(placeholders().length,0);
  // S0-13: the configured XI award stays present while its empty field is omitted.
  window.fcCompetitionRulesView.awardIds=()=>['xi'];
  const descendants=entry=>[entry,...entry.children.flatMap(descendants)];
  const pitches=()=>descendants(panel).filter(entry=>entry.className==='fa-awards-pitch');
  const xiCards=()=>descendants(panel).filter(entry=>entry.dataset.awardId==='xi');
- listeners['fa:source-change']();assert.equal(pitches().length,1);
+ listeners['fc:source-change']();assert.equal(pitches().length,1);
  world={seasonNumber:0,day:0,phase:'unstarted'};
- listeners['fa:source-change']();
+ listeners['fc:source-change']();
  assert.equal(xiCards().length,1);assert.equal(pitches().length,0);
  const xiRecipient={...preseason,seasonData:{...preseason.seasonData,world,awards:{xi:{recipients:[{name:'Verified recipient'}]}}}};
  window.fcCompetitionSeasonReadState.state='partial';window.fcCompetitionContext=xiRecipient;changed(xiRecipient);
@@ -215,8 +215,8 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  window.fcCompetitionSeasonReadState.state='empty';window.fcCompetitionContext=empty;changed(empty);
  assert.equal(pitches().length,0);
  window.fcCompetitionSeasonReadState.state='unavailable';listeners['fc:competition-season-read-state']();assert.equal(pitches().length,1);
- window.fcCompetitionSeasonReadState.state='empty';world={seasonNumber:1,day:0,phase:'preparing'};listeners['fa:source-change']();assert.equal(pitches().length,0);
- world={seasonNumber:1,day:1,phase:'active'};listeners['fa:source-change']();assert.equal(pitches().length,1);
+ window.fcCompetitionSeasonReadState.state='empty';world={seasonNumber:1,day:0,phase:'preparing'};listeners['fc:source-change']();assert.equal(pitches().length,0);
+ world={seasonNumber:1,day:1,phase:'active'};listeners['fc:source-change']();assert.equal(pitches().length,1);
  window.fcCompetitionRulesView.awardIds=()=>['champion','player'];
  window.fcCompetitionContext=initial;
  const dispose=window.fcMountCompetitionAwards(panel),stale= listeners['fa:competition-context-change'];

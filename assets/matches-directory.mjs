@@ -339,7 +339,7 @@ el('prev').onclick=()=>updateURL({day:selection().day-1});
 el('next').onclick=()=>updateURL({day:selection().day+1});
 el('current').onclick=()=>updateURL({season:'',day:''});
 window.addEventListener('popstate',refresh,{signal});
-window.addEventListener('fa:source-change',()=>{dayCache=new Map();queueMicrotask(start)},{signal});
+window.addEventListener('fc:source-change',()=>{dayCache=new Map();queueMicrotask(start)},{signal});
 window.addEventListener('fc:world-invalidated',()=>{dayCache=new Map();queueMicrotask(start)},{signal});
 window.addEventListener('pageshow',e=>{if(e.persisted)queueMicrotask(start)},{signal});
 const observer=new MutationObserver(render);

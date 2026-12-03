@@ -370,7 +370,7 @@
     apply({...state,season:explicitSeason&&validSelection?state.season:latestSeason},{replace:true});
     return true;
   };
-  on(window,'fa:source-change',()=>{
+  on(window,'fc:source-change',()=>{
     if(window.fcDebugEnabled!==true){
       // Switching away from Debug invalidates its clock before the public
       // /api/world response is verified. Never treat that unknown state as
