@@ -58,11 +58,6 @@ CREATE TABLE progression_daily_manifest (
  training_revision INTEGER,
  training_config_json TEXT CHECK(training_config_json IS NULL OR json_valid(training_config_json)),
  training_input_json TEXT CHECK(training_input_json IS NULL OR json_valid(training_input_json)),
- CHECK((contract_id IS NULL)=(club_key IS NULL)),
- CHECK(training_club IS NULL OR training_club=club_key),
- CHECK((training_club IS NULL)=(training_input_json IS NULL)),
- CHECK((training_revision IS NULL)=(training_config_json IS NULL)),
- CHECK(training_club IS NOT NULL OR training_revision IS NULL),
  request_hash TEXT NOT NULL CHECK(length(request_hash)=64 AND request_hash NOT GLOB '*[^0-9a-f]*'),
  before_hash TEXT NOT NULL CHECK(length(before_hash)=64 AND before_hash NOT GLOB '*[^0-9a-f]*'),
  after_hash TEXT NOT NULL CHECK(length(after_hash)=64 AND after_hash NOT GLOB '*[^0-9a-f]*'),
@@ -70,6 +65,11 @@ CREATE TABLE progression_daily_manifest (
  derived_hash TEXT NOT NULL CHECK(length(derived_hash)=64 AND derived_hash NOT GLOB '*[^0-9a-f]*'),
  change_count INTEGER NOT NULL CHECK(typeof(change_count)='integer' AND change_count BETWEEN 0 AND 20),
  training_freeze_hash TEXT CHECK(training_freeze_hash IS NULL OR (length(training_freeze_hash)=64 AND training_freeze_hash NOT GLOB '*[^0-9a-f]*')),
+ CHECK((contract_id IS NULL)=(club_key IS NULL)),
+ CHECK(training_club IS NULL OR training_club=club_key),
+ CHECK((training_club IS NULL)=(training_input_json IS NULL)),
+ CHECK((training_revision IS NULL)=(training_config_json IS NULL)),
+ CHECK(training_club IS NOT NULL OR training_revision IS NULL),
  CHECK((training_club IS NULL)=(training_freeze_hash IS NULL)),
  PRIMARY KEY(event_id,player_id)
 );
@@ -102,6 +102,7 @@ CREATE VIEW progression_stale_daily_members AS
  OR json_extract(p.payload_json,'$.career_status') IS NOT 'active'
  OR m.prior_sequence<>(SELECT COALESCE(MAX(r.event_sequence),0) FROM player_progression_event_receipts r WHERE r.player_id=m.player_id)
  OR (SELECT COUNT(*) FROM player_attribute_xp_state x WHERE x.player_id=m.player_id)<>json_array_length(m.frozen_xp_json)
+ OR (SELECT COUNT(DISTINCT json_extract(j.value,'$.attribute')) FROM json_each(m.frozen_xp_json) j)<>json_array_length(m.frozen_xp_json)
  OR EXISTS(SELECT 1 FROM json_each(m.frozen_xp_json) j LEFT JOIN player_attribute_xp_state x
  ON x.player_id=m.player_id AND x.attribute_id=json_extract(j.value,'$.attribute')
  WHERE x.attribute_id IS NULL OR x.residual_units IS NOT json_extract(j.value,'$.residual')
