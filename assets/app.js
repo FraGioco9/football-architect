@@ -1845,7 +1845,7 @@
     }
     if(runtime?.fcCompetitionRulesView){
       if(definition)for(const node of document.querySelectorAll('[data-competition-fixture-choice]')){
-        const choice=runtime.faCompetitionRules.fixtureChoices(definition).find(choice=>String(choice.value)===node.dataset.competitionFixtureChoice);
+        const choice=runtime.fcCompetitionRules.fixtureChoices(definition).find(choice=>String(choice.value)===node.dataset.competitionFixtureChoice);
         if(choice)node.textContent=runtime.fcCompetitionRulesView.fixturesChoiceLabel(definition,choice,language());
       }
       for(const node of document.querySelectorAll('[data-competition-phase]'))node.textContent=runtime.fcCompetitionRulesView.phaseLabel(node.dataset.competitionPhase,language());

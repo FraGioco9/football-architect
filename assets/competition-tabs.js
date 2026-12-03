@@ -198,7 +198,7 @@
   let publicSeasonConfirmed=Boolean(confirmedPublicWorld())||serverSeason!==null||
     new URL(window.location.href).searchParams.get('season')==='1';
   // Season 1 is a provisional display context, not an official calendar/history.
-  const configuredChoices=()=>window.faCompetitionContext&&window.faCompetitionRules?.fixtureChoices(window.faCompetitionContext.definition);
+  const configuredChoices=()=>window.faCompetitionContext&&window.fcCompetitionRules?.fixtureChoices(window.faCompetitionContext.definition);
   const validFixtureRound=value=>{const choices=configuredChoices();return choices?choices.some(c=>c.value===value):model.validRound(value)||value==="playoffs"||value==="playout"};
   // Cup URLs identify grouped phases; :1/:2 tokens are internal or legacy only.
   const normalizeCupRound=value=>{

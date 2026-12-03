@@ -141,7 +141,7 @@
     const selected=window.faCompetitionContext?.definition||definition;
     if(!Number.isInteger(position)||position<1||!selected||position>selected.capacity)return '';
     const outcome=window.fcCompetitionRulesView.standingsOutcomes(selected).find(o=>position>=o.from&&position<=o.to);
-    return window.faCompetitionRules.outcomeStyle(outcome?.kind);
+    return window.fcCompetitionRules.outcomeStyle(outcome?.kind);
   }
   function decorateStanding(row, position) {
     if(Number.isInteger(position))row.dataset.standingRank=String(position);else delete row.dataset.standingRank;
@@ -169,7 +169,7 @@
     const signature=JSON.stringify([document.documentElement.lang,selected.id,outcomes]);
     if(list.dataset.faLegendSignature===signature)return;
     list.replaceChildren(...outcomes.map(outcome=>{
-      const style=window.faCompetitionRules.outcomeStyle(outcome.kind),li=document.createElement('li');li.dataset.standingOutcome=style;
+      const style=window.fcCompetitionRules.outcomeStyle(outcome.kind),li=document.createElement('li');li.dataset.standingOutcome=style;
       const swatch=document.createElement('span');swatch.className='app-standings-legend-swatch';swatch.setAttribute('aria-hidden','true');
       const label=document.createElement('span');label.className='app-standings-legend-label';label.id='standings-outcome-'+style;
       const range=document.createElement('strong');range.className='app-standings-legend-range';range.textContent=outcome.from===outcome.to?String(outcome.from):outcome.from+'–'+outcome.to;
@@ -223,7 +223,7 @@
   }
 
   function createPostseason(division,definition=window.faCompetitionContext?.definition) {
-    const rules=window.faCompetitionRules,league=definition.rules.phases.find(p=>p.rankOutcomes);
+    const rules=window.fcCompetitionRules,league=definition.rules.phases.find(p=>p.rankOutcomes);
     const roundCount=definition.metrics.phases[league.id].rounds;
     const initialPhase=definition.rules.phases.find(p=>p.type==='knockout');
     const isPlayout=initialPhase.labelKey==='playout',finalPhase=initialPhase.ties.find(t=>t.legs===1);
@@ -424,7 +424,7 @@
       if (!Array.isArray(rows) || rows.length !== definition.capacity)
         throw Error("Incomplete mobile standings model");
       const identities = new Set();
-      const clubs = new Map(rows.map(row => [definition.category==='international'?window.faCompetitionRules.clubKey(row.club):row.club?.clubId,row.club]));
+      const clubs = new Map(rows.map(row => [definition.category==='international'?window.fcCompetitionRules.clubKey(row.club):row.club?.clubId,row.club]));
       const items = rows.map((row,index) => {
         const club = row.club;
         const id = club?.countryId + "-" + club?.clubId;
@@ -779,7 +779,7 @@
   }
 
   function bindSuppliedPanels(mobile){
-    const tbody=document.getElementById('app-standings-body'),rules=window.faCompetitionRules;
+    const tbody=document.getElementById('app-standings-body'),rules=window.fcCompetitionRules;
     const subviewStrip=document.querySelector('.app-standings-subviews');
     const subviewButtons=[...document.querySelectorAll('[data-standings-subview]')];
     const syncSubviewEdges=()=>{

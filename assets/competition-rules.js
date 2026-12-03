@@ -1,5 +1,5 @@
 /* Configurable tournament rules: pure validation and normalization, browser + Node. */
-((root,factory)=>{const api=factory(()=>root.faWorldCalendarModel||(typeof module!=="undefined"&&module.exports?require("./world-calendar-model.js"):null));root.faCompetitionRules=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;})(typeof window!=="undefined"?window:globalThis,getCalendarModel=>{
+((root,factory)=>{const api=factory(()=>root.faWorldCalendarModel||(typeof module!=="undefined"&&module.exports?require("./world-calendar-model.js"):null));root.fcCompetitionRules=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;})(typeof window!=="undefined"?window:globalThis,getCalendarModel=>{
 "use strict";
 const isObject=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const integer=x=>Number.isSafeInteger(x)&&x>=0;

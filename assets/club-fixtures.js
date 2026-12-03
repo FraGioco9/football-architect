@@ -135,7 +135,7 @@
    const opponentHref=club?'/clubs/'+club.countryId.toLowerCase()+'/'+club.clubId+'/overview':null;
    const crest='<span class="app-world-club-crest-placeholder fa-crest-loading"'+(club?' data-club-crest="'+esc(row.opponentId)+'"':'')+' aria-hidden="true">'+(manifest.clubCrests?.[row.opponentId]?'<img class="app-club-crest-image" src="/'+esc(manifest.clubCrests[row.opponentId])+'" alt="" decoding="async">':'')+'</span>';
    const opponent=crest+(opponentHref?'<a class="club-fixture-opponent-name" href="'+esc(opponentHref)+'">'+esc(name)+'</a>':'<span>'+esc(name)+'</span>');
-   const definition=competitions.find(d=>d.id===row.competitionId),rules=globalThis.faCompetitionRules,view=globalThis.fcCompetitionRulesView;
+   const definition=competitions.find(d=>d.id===row.competitionId),rules=globalThis.fcCompetitionRules,view=globalThis.fcCompetitionRulesView;
    const choice=definition&&rules?.fixtureChoices(definition).find(c=>c.phaseId===row.phaseId&&(row.phaseId==='league'?c.round===row.round:definition.category!=='international'||!row.leg||c.labelParams?.leg===row.leg));
    const stage=choice&&view?view.fixturesChoiceLabel(definition,choice,lang):row.phaseId==='league'?t.day+' '+row.round:row.phaseId;
    const token=choice?.value??(row.phaseId==='league'?row.round:row.phaseId==='promotionPlayoffs'?'playoffs':row.phaseId);
