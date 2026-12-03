@@ -102,11 +102,11 @@ const root = new URL('../', import.meta.url);
 test('COMPETITIONS #516: all 18 generated pages install preboot before deferred scripts', () => {
   for (const id of competitionIds) {
     const html = readFileSync(new URL('competitions/' + id + '/index.html', root), 'utf8');
-    const early = html.indexOf('data-fa-competition-preboot');
+    const early = html.indexOf('data-fc-competition-preboot');
     assert.ok(early > 0, id + ': parser-time preboot');
     assert.ok(early < html.indexOf('src="/assets/competition-model.js"'), id + ': before deferred dependencies');
     assert.ok(early < html.indexOf('class="app-competition-tabs"'), id + ': document event delegation bound in head');
-    assert.equal((html.match(/data-fa-competition-preboot/g)||[]).length, 1, id + ': one preboot');
+    assert.equal((html.match(/data-fc-competition-preboot/g)||[]).length, 1, id + ': one preboot');
   }
 });
 

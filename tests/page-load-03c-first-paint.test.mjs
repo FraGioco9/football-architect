@@ -23,7 +23,11 @@ test('PAGE-LOAD-03C: all 18 routes publish canonical Rules and view-specific res
    assert.ok(html.includes(viewSkeletonScript(view)),slug+' '+view+' canonical parser-time bootstrap');
   }
   assert.equal((html.match(/data-view-skeleton-first-paint=/g)||[]).length,3,slug+' three parser-time view bootstraps');
-  assert.equal((html.match(/data-fa-competition-selected-panel-first-paint/g)||[]).length,1,slug+' parser-time selected panel correction');
+  assert.equal((html.match(/data-fc-competition-selected-panel-first-paint/g)||[]).length,1,slug+' parser-time selected panel correction');
+  for(const marker of ['competition-tabs-scroll-first-paint','competition-preboot','postseason-first-paint-ready','rewards-first-paint-ready']){
+   assert.equal(html.split('data-fc-'+marker).length-1,1,slug+' one canonical '+marker);
+  }
+  assert.doesNotMatch(html,/data-fa-(?:competition-(?:selected-panel-first-paint|tabs-scroll-first-paint|preboot)|postseason-first-paint-ready|rewards-first-paint-ready)/,slug+' no retired bootstrap markers');
  }
 });
 
@@ -44,7 +48,7 @@ test('QA-11: all generated competition templates expose accessible loading Stats
 });
 test('PAGE-LOAD-03C: parser-time selected view exclusively unhides its panel',()=>{
  const html=read('competitions/it-1/index.html');
- const startTag='<script data-fa-competition-selected-panel-first-paint>';
+ const startTag='<script data-fc-competition-selected-panel-first-paint>';
  const start=html.indexOf(startTag);
  const code=start<0?'':html.slice(start+startTag.length,html.indexOf('</script>',start));
  assert.ok(code,'the static parser-time view selector must exist');
