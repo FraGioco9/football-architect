@@ -22,3 +22,5 @@ export interface OpeningCandidateSlot {age:number;primaryNationality:string;prim
 export function generateOpeningCandidateWithCatalog(slot:OpeningCandidateSlot,pools:unknown):TrialCandidate;
 
 export function calculatePositionSuitability(attributes:Readonly<Record<string,number>>,position:string):number;
+
+export function getPositionAttributeProfile(position:string):{essential:string[];support:string[];additional:string[]};

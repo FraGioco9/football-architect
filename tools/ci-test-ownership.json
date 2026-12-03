@@ -30,6 +30,7 @@
     "backend/tests/admin-signed-contract-inspection-runtime.test.ts": "backend-runtime",
     "backend/tests/approved-season-one-runtime.test.ts": "backend-runtime",
     "backend/tests/attribute-xp.test.ts": "backend-contract",
+    "backend/tests/natural-development.test.ts": "backend-contract",
     "backend/tests/private-progression-runtime.test.ts": "backend-runtime",
     "backend/tests/auth-boundaries-runtime.test.ts": "backend-runtime",
     "backend/tests/auth-runtime.test.ts": "backend-runtime",
