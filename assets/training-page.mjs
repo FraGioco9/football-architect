@@ -1,0 +1,168 @@
+/** D13-I04 Group view. No POST or browser persistence until shared I06 Save
+ * and assisted conflict handling. The server alone determines permission. */
+import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,groupDraftDirty,editGroupDraft,trainingGroupRows} from './training-group-model.mjs';
+import './routes-registry.js';
+const host=document.getElementById('training-page');
+const locale=()=>['en','de','es','fr','it'].includes(document.documentElement.lang)?document.documentElement.lang:'en';
+const keys=['title','group','individual','next','readonly','loading','nationality','player','positions','age','newGroup','rename','delete','move','empty','unavailable','denied','auth','reconcile','reload','groups','unsaved','discard','confirm','name','cancel','invalid','pending','notScheduled','frozen','season','day','applies','individualPending','program','general','department','technical','mental_tactical','physical','goalkeeping'];
+const values={
+ en:['Training','Group','Individual','Next training session:','Read only','Loading training…','Nationality','Player','Positions','Age','New group','Rename','Delete','Move','No players','Training unavailable.','Access denied.','Sign in to access Training.','Training configuration requires reconciliation.','Reload','groups','Unsaved changes — Save interface is not yet available.','Discard','Discard unsaved changes?','Group name','Cancel','Invalid group change.','Pending next season','Not scheduled','Frozen','Season','Day','Changes apply from','Individual Training is not yet available in this draft.','Program','General','Department','Technical','Mental / tactical','Physical','Goalkeeping'],
+ it:['Allenamento','Gruppo','Individuale','Prossima sessione di allenamento:','Sola lettura','Caricamento allenamento…','Nazionalità','Giocatore','Posizioni','Età','Nuovo gruppo','Rinomina','Elimina','Sposta','Nessun giocatore','Allenamento non disponibile.','Accesso negato.','Accedi per visualizzare gli allenamenti.','La configurazione richiede la riconciliazione.','Ricarica','gruppi','Modifiche non salvate — salvataggio non ancora disponibile.','Annulla modifiche','Annullare le modifiche non salvate?','Nome del gruppo','Annulla','Modifica del gruppo non valida.','In attesa della prossima stagione','Non programmata','Congelata','Stagione','Giorno','Modifiche applicabili da','Allenamento individuale non ancora disponibile in questa bozza.','Programma','Generale','Reparto','Tecnico','Mentale / tattico','Fisico','Portieri'],
+ de:['Training','Gruppe','Individuell','Nächste Trainingseinheit:','Nur lesen','Training wird geladen…','Nationalität','Spieler','Positionen','Alter','Neue Gruppe','Umbenennen','Löschen','Verschieben','Keine Spieler','Training nicht verfügbar.','Zugriff verweigert.','Melde dich für das Training an.','Trainingskonfiguration muss abgeglichen werden.','Neu laden','Gruppen','Ungespeicherte Änderungen — Speichern noch nicht verfügbar.','Verwerfen','Ungespeicherte Änderungen verwerfen?','Gruppenname','Abbrechen','Ungültige Gruppenänderung.','Nächste Saison ausstehend','Nicht geplant','Gesperrt','Saison','Tag','Änderungen gelten ab','Einzeltraining in diesem Entwurf noch nicht verfügbar.','Programm','Allgemein','Mannschaftsteil','Technik','Mental / taktisch','Physis','Torwart'],
+ es:['Entrenamiento','Grupo','Individual','Próxima sesión de entrenamiento:','Solo lectura','Cargando entrenamiento…','Nacionalidad','Jugador','Posiciones','Edad','Nuevo grupo','Renombrar','Eliminar','Mover','Sin jugadores','Entrenamiento no disponible.','Acceso denegado.','Inicia sesión para acceder al entrenamiento.','La configuración requiere reconciliación.','Recargar','grupos','Cambios sin guardar — guardado aún no disponible.','Descartar','¿Descartar cambios sin guardar?','Nombre del grupo','Cancelar','Cambio de grupo no válido.','Pendiente de la próxima temporada','No programada','Bloqueada','Temporada','Día','Cambios aplicables desde','Entrenamiento individual aún no disponible en este borrador.','Programa','General','Departamento','Técnico','Mental / táctico','Físico','Portería'],
+ fr:['Entraînement','Groupe','Individuel','Prochaine séance :','Lecture seule','Chargement de l’entraînement…','Nationalité','Joueur','Postes','Âge','Nouveau groupe','Renommer','Supprimer','Déplacer','Aucun joueur','Entraînement indisponible.','Accès refusé.','Connectez-vous pour accéder à l’entraînement.','La configuration nécessite une réconciliation.','Recharger','groupes','Modifications non enregistrées — sauvegarde pas encore disponible.','Annuler les modifications','Annuler les modifications non enregistrées ?','Nom du groupe','Annuler','Modification de groupe invalide.','En attente de la prochaine saison','Non programmée','Verrouillée','Saison','Jour','Modifications applicables à partir de','Entraînement individuel pas encore disponible dans ce brouillon.','Programme','Général','Secteur','Technique','Mental / tactique','Physique','Gardien']
+};
+const labels={en:['Goalkeepers','Defenders','Midfielders','Forwards'],it:['Portieri','Difensori','Centrocampisti','Attaccanti'],de:['Torhüter','Verteidiger','Mittelfeldspieler','Stürmer'],es:['Porteros','Defensas','Centrocampistas','Delanteros'],fr:['Gardiens','Défenseurs','Milieux','Attaquants']};
+const w=key=>values[locale()][keys.indexOf(key)]??key;
+const groupName=g=>g.permanent?labels[locale()][PERMANENT_GROUPS.indexOf(g.id)]:g.name;
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+const button=(text,action)=>{const n=el('button','training-control',text);n.type='button';n.onclick=action;return n};
+const select=label=>{const n=el('select','training-control');n.setAttribute('aria-label',label);return n};
+const option=(value,text)=>{const n=el('option','',text);n.value=value;return n};
+if(host)mount();
+function mount(){
+ const route=window.faRoutesRegistry?.parseRoute(location.pathname);
+ const grid=host.querySelector('[data-training-grid]'),status=host.querySelector('[data-training-status]'),toolbar=host.querySelector('[data-training-toolbar]'),sessionLabel=host.querySelector('[data-training-session]'),readOnly=host.querySelector('[data-training-readonly]'),individual=host.querySelector('[data-training-individual]'),draftStatus=host.querySelector('[data-training-draft-status]');
+ const clubKey=route?.kind==='club-training'?route.base.split('/').slice(-2).join('-').toUpperCase():null;
+ let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',editor=null,drag=null,suspended=false;
+ const dirty=()=>!!base&&!!draft&&groupDraftDirty(base,draft);
+ const editable=()=>!suspended&&phase==='ready'&&snapshot?.authority?.canEdit===true;
+ function clearPrivate(){snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
+ function localized(){
+  for(const node of host.querySelectorAll('[data-training-label]'))if(node!==status)node.textContent=w(node.dataset.trainingLabel);
+  for(const node of host.querySelectorAll('[data-training-group-label]'))node.textContent=labels[locale()][PERMANENT_GROUPS.indexOf(node.dataset.trainingGroupLabel)];
+ }
+ function updateTabs(){
+  let view=trainingSubview(location.search);const params=new URLSearchParams(location.search);
+  if(params.has('view')&&(!['group','individual'].includes(params.get('view'))||params.getAll('view').length!==1)){params.set('view','group');history.replaceState(history.state,'',location.pathname+'?'+params);view='group'}
+  for(const link of host.querySelectorAll('[data-training-view]')){
+   const p=new URLSearchParams(location.search);p.set('view',link.dataset.trainingView);link.href=location.pathname+'?'+p;
+   const active=view===link.dataset.trainingView;link.classList.toggle('is-active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+  }
+  grid.hidden=view!=='group';toolbar.hidden=view!=='group';individual.hidden=view!=='individual';
+  return view;
+ }
+ function sessionText(s){
+  if(!s)return '—';
+  const date=d=>d?w('season')+' '+d.season+' · '+w('day')+' '+d.day:'—';
+  if(s.status==='unavailable')return w('unavailable');
+  if(s.status==='not_scheduled')return w('notScheduled');
+  if(s.status==='pending_next_season')return w('pending');
+  if(s.status==='frozen')return date(s.nextSession)+' · '+w('frozen')+' · '+w('applies')+' '+(s.changesApplyFrom?date(s.changesApplyFrom):w('pending'));
+  return date(s.nextSession);
+ }
+ function apply(action){
+  try{draft=editGroupDraft(draft,action,snapshot.catalog.programs,editable());editor=null;render();
+   if(action.type==='move')grid.querySelector('[data-player-id="'+action.playerId+'"] select')?.focus({preventScroll:true});
+  }catch{status.textContent=w('invalid')}
+ }
+ function render(){
+  localized();const view=updateTabs();
+  if(phase==='loading'){status.textContent=w('loading');return}
+  grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();
+  status.textContent=phase==='ready'?'':w(phase);
+  if(phase!=='ready'){if(phase!=='denied'&&phase!=='auth')status.append(' ',button(w('reload'),()=>void load()));else if(phase==='auth'){const a=el('a','app-link',w('auth'));a.href='/account/login';status.replaceChildren(a)}return}
+  sessionLabel.textContent=sessionText(snapshot.session);readOnly.hidden=snapshot.authority.canEdit===true;
+  if(view==='individual')individual.textContent=w('individualPending');
+  toolbar.append(el('span','training-group-count',draft.groups.length+' / 8 '+w('groups')));
+  if(editable()&&draft.groups.length<8)toolbar.append(button(w('newGroup'),()=>{editor={type:'create',groupId:'custom-'+crypto.randomUUID(),name:''};render();host.querySelector('[data-training-name-input]')?.focus()}));
+  if(editor?.type==='create'&&editable())toolbar.append(nameEditor(editor));
+  if(view==='group')for(const entry of trainingGroupRows(draft,snapshot.roster,locale()))grid.append(groupCard(entry));
+  draftStatus.hidden=!dirty();draftStatus.replaceChildren();
+  if(dirty())draftStatus.append(w('unsaved')+' ',button(w('discard'),()=>{if(confirm(w('confirm')))void load()}));
+ }
+ function nameEditor(info){
+  const form=el('form','training-name-editor'),input=el('input','training-control');input.dataset.trainingNameInput='';input.value=info.name;input.required=true;input.setAttribute('aria-label',w('name'));
+  const submit=el('button','training-control',info.type==='create'?w('newGroup'):w('rename'));submit.type='submit';
+  form.append(input,submit,button(w('cancel'),()=>{editor=null;render()}));form.onsubmit=e=>{e.preventDefault();apply({...info,name:input.value})};
+  form.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();editor=null;render()}});return form;
+ }
+ function programHelp(selected,group){
+  const wrapper=el('div','training-help'),popup=el('div','training-help-popup',selected?.targetType==='natural_position'?w('positions'):(selected?.attributes||[]).join(', '));
+  popup.hidden=true;popup.id='training-program-help-'+group.id;popup.setAttribute('role','tooltip');
+  const control=button('ⓘ',()=>{popup.hidden=!popup.hidden;control.setAttribute('aria-expanded',String(!popup.hidden))});
+  control.setAttribute('aria-label',w('program')+' · '+groupName(group));control.setAttribute('aria-expanded','false');control.setAttribute('aria-controls',popup.id);
+  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'){popup.hidden=true;control.setAttribute('aria-expanded','false');control.focus()}});
+  wrapper.append(control,popup);return wrapper;
+ }
+ function groupCard({group,players}){
+  const card=el('section','training-group');card.dataset.trainingGroup=group.id;
+  const head=el('div','training-group-head');head.append(el('h2','',groupName(group)),el('span','training-group-count',String(players.length)));
+  if(editable()&&!group.permanent&&!players.length)head.append(button(w('rename'),()=>{editor={type:'rename',groupId:group.id,name:group.name};render();host.querySelector('[data-training-name-input]')?.focus()}),button(w('delete'),()=>apply({type:'delete',groupId:group.id})));
+  card.append(head);
+  if(editor?.type==='rename'&&editor.groupId===group.id&&editable())card.append(nameEditor(editor));
+  const program=el('div','training-program'),selected=snapshot.catalog.programs.find(p=>p.id===group.program);
+  if(editable()){
+   const control=select(w('program')+' · '+groupName(group));
+   for(const category of ['general','department','technical','mental_tactical','physical','goalkeeping']){
+    const opt=el('optgroup');opt.label=w(category);
+    for(const p of snapshot.catalog.programs.filter(p=>p.category===category))opt.append(option(p.id,p.id));
+    if(opt.children.length)control.append(opt);
+   }
+   control.value=group.program;control.onchange=()=>apply({type:'program',groupId:group.id,program:control.value});program.append(control);
+  }else program.append(el('span','training-program-value',group.program));
+  program.append(programHelp(selected,group));card.append(program);
+  const table=el('table','training-table');table.setAttribute('aria-label',groupName(group));const tr=el('tr');
+  const cols=[['training-grip-col','move'],['training-flag-col','nationality'],['','player'],['training-positions-col','positions'],['training-age-col','age'],['training-move-col','move']];
+  for(const [cls,key] of cols){
+   const th=el('th',cls);th.scope='col';
+   if(cls==='training-flag-col'||cls==='training-grip-col')th.append(el('span','sr-only',w(key)));
+   else if(cls!=='training-move-col'||editable())th.textContent=w(key);
+   tr.append(th);
+  }
+  const thead=el('thead');thead.append(tr);const tbody=el('tbody');
+  for(const p of players){
+   const row=el('tr');row.dataset.playerId=String(p.id);const gripCell=el('td','training-grip-col');
+   if(editable()){
+    const grip=el('span','training-grip','⠿');grip.setAttribute('aria-hidden','true');grip.draggable=true;grip.addEventListener('dragstart',e=>{drag=p.id;e.dataTransfer.setData('text/plain',String(p.id));e.dataTransfer.effectAllowed='move'});grip.addEventListener('dragend',clearDrag);
+    grip.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;drag=p.id;grip.setPointerCapture(e.pointerId)});
+    grip.addEventListener('pointermove',e=>{if(drag!==p.id||e.pointerType==='mouse')return;const pane=document.querySelector('.fc-shell-content-scroll');if(pane){const box=pane.getBoundingClientRect();if(e.clientY<box.top+40)pane.scrollBy(0,-16);else if(e.clientY>box.bottom-40)pane.scrollBy(0,16)}highlight(document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-training-group]'))});
+    grip.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-training-group]');const id=drag;clearDrag();if(target&&id!==null)apply({type:'move',playerId:id,groupId:target.dataset.trainingGroup})});grip.addEventListener('pointercancel',clearDrag);gripCell.append(grip);
+   }
+   const flagCell=el('td','training-flag-col'),flagCode=window.fcPlayersNationality?.flags?.[p.nationality];
+   if(flagCode){const img=el('img');img.src='/assets/flags/'+flagCode+'.svg';img.alt=window.fcPlayersNationality.name(p.nationality);img.title=img.alt;flagCell.append(img)}else flagCell.textContent=p.nationality;
+   const playerCell=el('td'),a=el('a','',p.displayName);a.href='/players/'+p.id;playerCell.append(a);
+   row.append(gripCell,flagCell,playerCell,el('td','training-positions-col',[p.primaryPosition,...p.secondaryPositions].join(', ')),el('td','training-age-col',String(p.age)));
+   const moveCell=el('td','training-move-col');
+   if(editable()){
+    const move=select(w('move')+' '+p.displayName);move.append(option('',w('move')));
+    for(const g of draft.groups)if(g.id!==group.id)move.append(option(g.id,groupName(g)));
+    move.onchange=()=>{if(move.value)apply({type:'move',playerId:p.id,groupId:move.value})};moveCell.append(move);
+   }row.append(moveCell);tbody.append(row);
+  }
+  if(!players.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=cols.length;row.append(td);tbody.append(row)}
+  table.append(thead,tbody);card.append(table);
+  if(editable()){
+   card.addEventListener('dragover',e=>{if(drag!==null){e.preventDefault();highlight(card)}});
+   card.addEventListener('drop',e=>{if(drag===null)return;e.preventDefault();const id=drag;clearDrag();apply({type:'move',playerId:id,groupId:group.id})});
+  }return card;
+ }
+ function highlight(target){for(const node of grid.querySelectorAll('[data-training-group]'))node.classList.toggle('is-drop-target',node===target)}
+ function clearDrag(){drag=null;highlight(null)}
+ async function load(){
+  const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
+  if(phase!=='loading')clearPrivate();phase='loading';grid.setAttribute('aria-busy','true');render();
+  if(!clubKey){phase='unavailable';render();return}
+  try{
+   const response=await fetch('/api/player/clubs/'+clubKey+'/training',{credentials:'same-origin',cache:'no-store',signal});
+   if(mine!==ticket||suspended)return;
+   if(!response.ok){phase=response.status===401?'auth':response.status===403?'denied':'unavailable';clearPrivate();render();return}
+   const value=await response.json();if(mine!==ticket||suspended)return;
+   if(value?.clubKey!==clubKey||value.authority?.canRead!==true||!Array.isArray(value.roster)||value.roster.some(p=>!Array.isArray(p.secondaryPositions)||typeof p.nationality!=='string'||!Number.isSafeInteger(p.age)))throw Error('invalid authorization');
+   window.fcClubTrainingNavigation?.accept(value);
+   if(value.configuration?.status==='reconciliation_required'){phase='reconcile';clearPrivate();window.fcClubTrainingNavigation?.accept(value);render();return}
+   base=createTrainingDraft(value);draft=createTrainingDraft(value);snapshot=value;phase='ready';render();
+  }catch{if(mine===ticket&&!suspended){clearPrivate();phase='unavailable';render()}}
+ }
+ host.querySelector('[data-training-tabs]').addEventListener('click',e=>{
+  const link=e.target.closest('[data-training-view]');if(!link||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();if(link.href!==location.href)history.pushState(history.state,'',link.href);editor=null;render();
+ });
+ host.addEventListener('click',e=>{for(const popup of host.querySelectorAll('.training-help-popup:not([hidden])'))if(!popup.parentElement.contains(e.target)){popup.hidden=true;popup.previousElementSibling.setAttribute('aria-expanded','false')}});
+ window.addEventListener('popstate',()=>{editor=null;render()});
+ window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('pagehide',()=>{suspended=true;ticket++;controller?.abort();clearPrivate();phase='loading'});
+ window.addEventListener('pageshow',e=>{if(e.persisted){suspended=false;void load()}});
+ window.addEventListener('fc:inbox-session-invalidated',()=>{ticket++;controller?.abort();clearPrivate();if(!suspended)void load()});
+ new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ localized();updateTabs();void load();
+}

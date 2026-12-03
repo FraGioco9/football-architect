@@ -860,5 +860,38 @@ try{
    assert.deepEqual(errors,[]);checks++;
   }finally{await context.close()}
  }
+
+ // D13 Group route uses only a server response, and group edits stay local.
+ const trainingContext=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  const page=await trainingContext.newPage();let reads=0,mode='write';
+  const ids=['goalkeepers','defenders','midfielders','forwards'];
+  const names=['Goalkeepers','Defenders','Midfielders','Forwards'];
+  const programs=['General Training','Goalkeeping','Defending','Midfield Play','Attacking','Ball Control','Passing','Crossing','Finishing','Aerial Play','Defensive Duels','Tactical Awareness','Decision Making','Playing Under Pressure','Defensive Organisation','Speed Training','Strength Training','Endurance Training','Agility Training','Shot Stopping','Handling','Goalkeeping Positioning','Aerial Command'].map((id,i)=>({id,category:i===0?'general':i<5?'department':i<11?'technical':i<15?'mental_tactical':i<19?'physical':'goalkeeping',targetType:i===0?'natural_position':'attributes',attributes:i===0?[]:['passing']}));
+  const configuration={status:'ready',groups:ids.map((id,i)=>({id,name:names[i],program:programs[i+1].id,permanent:true})),assignments:[{playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}}]};
+  await page.route('**/api/player/permissions',r=>r.fulfill({json:{permissions:[],clubAuthority:{status:'available',clubKey:'IT-1',capabilities:['roster','training']}}}));
+  await page.route('**/api/player/clubs/*/training',r=>{reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):r.fulfill({json:{clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:'a'.repeat(64),worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Synthetic Player',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],attributes:{}}],catalog:{programs}}})});
+  await page.goto('http://app.localhost:2000/dashboard');
+  const nav=page.locator('[data-training-authority-link]');await nav.waitFor();
+  assert.match(await nav.getAttribute('href'),/\/clubs\/it\/1\/training\?view=group/);
+  await nav.click();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  assert.equal(reads,1);
+  assert.equal(await page.locator('[data-training-group]').count(),4);
+  await page.locator('[data-player-id="42"] select').selectOption('defenders');
+  await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
+  assert.equal(reads,1,'Group moves never call the API');
+  await page.locator('[data-training-view="individual"]').click();
+  await page.locator('[data-training-view="group"]').click();
+  await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
+  assert.equal(reads,1,'Subview switches keep the shared in-memory draft');
+  page.on('dialog',dialog=>dialog.accept());
+  mode='read';await page.reload();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  assert.equal(await page.locator('[data-training-readonly]').isVisible(),true);
+  assert.equal(await page.locator('[data-training-grid] select').count(),0);
+  assert.equal(await page.locator('.training-grip').count(),0);
+  mode='denied';await page.reload();await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
+  assert.equal(await page.locator('[data-player-id="42"]').count(),0);
+  assert.equal(await page.locator('[data-training-authority-link]').count(),0);checks++;
+ }finally{await trainingContext.close()}
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

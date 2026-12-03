@@ -332,3 +332,34 @@ test('NAV-PERSIST-01 public Profile document rejects protected, malformed and po
   f=fixture();mutate(f);assert.throws(()=>validatePublicProfileDocument(f.doc,f.root));
  }
 });
+
+import {createTrainingDraft,editGroupDraft,groupDraftDirty,trainingGroupRows,normalizeGroupName} from '../assets/training-group-model.mjs';
+test('D13 Group draft immutable edits, cap, read-only, empty custom transitions and preserved individual settings',()=>{
+ const snapshot={"authority":{"canRead":true,"canEdit":true},"configuration":{"status":"ready","groups":[{"id":"goalkeepers","name":"Goalkeepers","program":"Goalkeeping","permanent":true},{"id":"defenders","name":"Defenders","program":"Defending","permanent":true},{"id":"midfielders","name":"Midfielders","program":"Midfield Play","permanent":true},{"id":"forwards","name":"Forwards","program":"Attacking","permanent":true}],"assignments":[{"playerId":1,"groupId":"forwards","individual":{"mode":"Focus","attribute":"shooting"}},{"playerId":2,"groupId":"goalkeepers","individual":{"mode":"Position","position":"GK"}}]},"roster":[{"id":1,"primaryPosition":"ST","displayName":"A. Player"},{"id":2,"primaryPosition":"GK","displayName":"B. Player"}],"catalog":{"programs":[{"id":"General Training"},{"id":"Goalkeeping"},{"id":"Defending"},{"id":"Midfield Play"},{"id":"Attacking"},{"id":"Ball Control"},{"id":"Passing"},{"id":"Crossing"},{"id":"Finishing"},{"id":"Aerial Play"},{"id":"Defensive Duels"},{"id":"Tactical Awareness"},{"id":"Decision Making"},{"id":"Playing Under Pressure"},{"id":"Defensive Organisation"},{"id":"Speed Training"},{"id":"Strength Training"},{"id":"Endurance Training"},{"id":"Agility Training"},{"id":"Shot Stopping"},{"id":"Handling"},{"id":"Goalkeeping Positioning"},{"id":"Aerial Command"}]}};
+ const base=createTrainingDraft(snapshot),programs=snapshot.catalog.programs,key='custom-00000000-0000-4000-8000-000000000001';
+ const edit=(d,a)=>editGroupDraft(d,a,programs,true);
+ const added=edit(base,{type:'create',groupId:key,name:' Cafe\\u0301 '.replace('\\u0301','\u0301')});
+ assert.equal(added.groups.at(-1).name,'Café');assert.equal(added.groups.at(-1).program,'General Training');assert.equal(base.groups.length,4);assert.ok(groupDraftDirty(base,added));
+ const moved=edit(edit(added,{type:'program',groupId:key,program:'Passing'}),{type:'move',playerId:1,groupId:key});
+ assert.equal(moved.assignments.length,2);assert.equal(moved.assignments[0].individual.attribute,'shooting');assert.equal(base.assignments[0].groupId,'forwards');
+ assert.throws(()=>edit(moved,{type:'rename',groupId:key,name:'Other'}));assert.throws(()=>edit(moved,{type:'delete',groupId:key}));
+ const emptied=edit(moved,{type:'move',playerId:1,groupId:'forwards'});assert.equal(edit(emptied,{type:'rename',groupId:key,name:'Other'}).groups.at(-1).name,'Other');assert.equal(edit(emptied,{type:'delete',groupId:key}).groups.length,4);
+ assert.throws(()=>edit(base,{type:'delete',groupId:'defenders'}));assert.throws(()=>edit(base,{type:'create',groupId:key,name:'defenders'}));assert.throws(()=>edit(base,{type:'program',groupId:'forwards',program:'Unknown'}));assert.throws(()=>edit(base,{type:'move',playerId:999,groupId:'forwards'}));assert.throws(()=>editGroupDraft(base,{type:'move',playerId:1,groupId:'defenders'},programs,false));
+ assert.throws(()=>createTrainingDraft({...snapshot,authority:{canRead:false}}));assert.throws(()=>normalizeGroupName('a'.repeat(33)));assert.throws(()=>normalizeGroupName('bad\\nname'.replace('\\n','\n')));
+ let max=base;for(let i=1;i<=4;i++)max=edit(max,{type:'create',groupId:'custom-00000000-0000-4000-8000-00000000000'+i,name:'Group '+i});assert.equal(max.groups.length,8);assert.throws(()=>edit(max,{type:'create',groupId:'custom-00000000-0000-4000-8000-000000000005',name:'Group 5'}));
+ assert.equal(trainingGroupRows(base,snapshot.roster)[1].players.length,0);assert.equal(trainingGroupRows(base,snapshot.roster)[0].players[0].id,2);
+});
+
+test('D13 private Training route is separate from all public Club Detail views',()=>{
+ for(const country of countries)for(const id of [1,40]){
+  const path=buildRoute({kind:'club-training',country,id});
+  assert.equal(path,'/clubs/'+country+'/'+id+'/training');
+  assert.equal(parseRoute(path).kind,'club-training');
+  assert.equal(canonicalizeRoute(path+'/'),path);
+  assert.equal(clubRouteBase(path),null);
+  assert.equal(persistentFamily(path),null);
+ }
+ assert.equal(clubViews.includes('training'),false);
+ assert.equal(parseRoute('/clubs/it/41/training'),null);
+ assert.throws(()=>buildRoute({kind:'club',country:'it',id:1,view:'training'}));
+});

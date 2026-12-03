@@ -333,6 +333,11 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       if(/^\/__fc_match_engine__(?:\/|$)/.test(raw))return reject(res,404);
       // Club aliases share ROUTE-02 validation; only Fixtures accepts matchday, while Records retains season.
       const clubPath=raw.replace(/\/index\.html$/,"");
+      const trainingRoute=parseRoute(clubPath);
+      if(trainingRoute?.kind==='club-training'&&raw!==trainingRoute.canonical){
+        const query=req.url.includes('?')?req.url.slice(req.url.indexOf('?')):'';
+        res.writeHead(308,{Location:trainingRoute.canonical+query,'Cache-Control':'private, no-store'});res.end();return;
+      }
       const clubRoute=resolveSubpage(clubPath);
       if(clubRoute?.kind==="club"){
         const params=new URL(req.url,"http://localhost").searchParams;
@@ -482,7 +487,8 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         "Content-Type": type,
         "Cache-Control": raw === "/favicon.ico" || raw === "/favicon.svg" ? "public, max-age=86400" : "no-store",
         "X-Content-Type-Options": "nosniff",
-        "X-Frame-Options": "DENY"
+        "X-Frame-Options": "DENY",
+        ...(parseRoute(raw)?.kind==='club-training'||raw==='/clubs/_training/index.html'?{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}:{})
       });
       res.end(req.method === "HEAD" ? undefined : body);
     } catch {
