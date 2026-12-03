@@ -9,6 +9,8 @@ import {nativeObservedActionAllowed} from '../src/native-fundamental-mask.mjs';
 import {ACTION_LAB_SCENARIOS,getActionLabScenario,
  classifyActionLabEvidence} from '../src/action-lab-scenarios.mjs';
 import {nativeReferenceCarryKinematics} from '../src/solo-carry-phases.mjs';
+import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
+import {REFERENCE_RUNNING_PHYSICS} from '../src/running-capacity.mjs';
 import {createNativeCarryContactObserver} from '../src/native-carry-contact-events.mjs';
 import {accumulateExplicitCarryMovement,CARRY_MOVEMENT_LABS,carryMovementLabIntent,carryTurnLabIntent,CARRY_BRAKE_REQUEST_TICK,carryBrakeLabIntent,CARRY_PACE_LAB_STAGES,carryPaceLabIntent,observeExplicitCarryMovement,createControlledActionLab as createCurrentActionLab,resolveInlineActionLabOptions,projectPerformedLabActions,observeSolverCarryTouch,carryRunwayFinished} from '../src/action-labs.mjs';
  // Historical M/B evidence comparator only. Current gameplay uses the default.
@@ -1290,6 +1292,13 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    // Snapshot coordinates, not exact pre-solver planner inputs.
    const postRedirectColumns=['tick','stage','followThrough','rearRecovery','turnRecovery','handoff','strikeReady','witness','applied','ahead','lateral','forward','transverse','relativeTransverse','facingAlignment','targetAhead','targetLateral','requestedSpeed','priorAhead','priorLateral','priorForward','priorRelativeTransverse','turnApproach','turnRelease','turnRollMatching'];
    const postRedirectSamples=[[],[]];
+   // Full-precision prior/observed snapshots, not internal pre-solver state.
+   // The free step is a read-only counterfactual, before shoe/body constraints.
+   const acquisitionColumns=['tick','stage','previousStage','witness','priorWitness','side','recovery','handoff','matching','ready','redirect','beforeX','beforeY','beforeVx','beforeVy','beforeFacing','priorBallX','priorBallY','priorBallZ','priorBallVx','priorBallVy','priorBallVz','targetX','targetY','requestedSpeed','freeX','freeY','freeVx','freeVy','actualX','actualY','actualVx','actualVy','actualFacing','ballX','ballY','ballVx','ballVy'];
+   const acquisitionSamples=[[],[]];
+   const carryLimits=nativeReferenceCarryKinematics('control');
+   const freeLimits={dt:1/60,maxSpeed:carryLimits.maxSpeedMps,acceleration:carryLimits.accelerationMps2,
+    braking:carryLimits.brakingMps2,turnRate:6,maxX:52.5,maxY:34,...REFERENCE_RUNNING_PHYSICS};
    // Record existing real shoe traces around readiness and contact; no new physics input.
    const shoeApproachSamples=[[],[]];
    for(let i=0;i<420;i++){
@@ -1357,6 +1366,18 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
       assert.equal(c.rearRecovery,true);
       assert.ok(Number.isSafeInteger(c.witnessTick)&&c.witnessTick>0&&c.witnessTick<f.physicsTick);
       assert.deepEqual(c.turnBearing,heading);
+     }
+     if(episode.firstRedirectTick===null||episode.firstRedirectTick===f.physicsTick){
+      const t=d?.target??null,b=prior.ball.position,v=prior.ball.velocity;
+      const free=t?advanceFreePlayerKinematics(before,t,freeLimits):null;
+      const row=[f.physicsTick,c?.stage??null,previousCarry?.stage??null,c?.witnessTick??null,previousCarry?.witnessTick??null,c?.turnSide??null,
+       Number(c?.turnRecovery===true),Number(c?.turnContactHandoff===true),Number(c?.turnRollMatching===true),Number(c?.strikeReady===true),Number(episode.firstRedirectTick===f.physicsTick),
+       before.x,before.y,before.vx,before.vy,before.facingRad,b.x,b.y,b.z,v.x,v.y,v.z,
+       t?.x??null,t?.y??null,c?.requestedSpeedMps??null,free?.x??null,free?.y??null,free?.vx??null,free?.vy??null,
+       p.x,p.y,p.vx,p.vy,p.facingRad,f.ball.position.x,f.ball.position.y,f.ball.velocity.x,f.ball.velocity.y];
+      assert.equal(row.length,acquisitionColumns.length);
+      assert.ok(row.slice(11).every(n=>n===null||Number.isFinite(n)));
+      acquisitionSamples[i<300?0:1].push(row);
      }
      if(episode.firstRedirectTick!==null){
       const u=heading,b=f.ball.velocity,v=prior.ball.velocity;
@@ -1431,6 +1452,12 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    // Baseline bd8e7ec: 151 steps to redirection and 4.4375 m peak old-line drift.
    // Log before asserting, so a failed candidate remains measurable.
    console.log('ME-893 TURN CANDIDATE '+JSON.stringify({shotSide,firstTurn,secondTurn:turnStages[1].directionalEvidence}));
+   // Small chunks avoid Actions log line truncation; retain every acquisition tick.
+   for(let n=0;n<acquisitionSamples.length;n++){
+    const rows=acquisitionSamples[n];
+    for(let start=0;start<rows.length;start+=12)
+     console.log('ME-893 TURN ACQUISITION '+JSON.stringify({shotSide,episode:n+1,columns:acquisitionColumns,rows:rows.slice(start,start+12)}));
+   }
    console.log('ME-893 TURN POST-REDIRECT '+JSON.stringify({shotSide,columns:postRedirectColumns,episodes:postRedirectSamples}));
    console.log('ME-893 TURN SHOE APPROACH '+JSON.stringify({shotSide,episodes:shoeApproachSamples}));
    results.push({shotSide,firstTurn,turnRequests,contactDiagnostic,turnStages});
