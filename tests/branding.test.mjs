@@ -202,3 +202,12 @@ test('B09b control radius and profile spacing use defined CSS values',()=>{
  assert.match(read('assets/account.css'),/\.app-profile-field\{[^}]*gap:normal\}/);
  assert.ok(!read('assets/account.css').includes('--'+'fa'+'-space-2'));
 });
+
+
+test('B09 positions popup keeps coordinated canonical CSS and DOM classes',()=>{
+ const js=read('assets/players-mobile.js'),css=read('assets/app.css');
+ for(const suffix of ['cell','layout','visible','more','popup']){
+  assert.ok(js.includes('fc-positions-'+suffix));assert.ok(css.includes('.fc-positions-'+suffix));
+ }
+ assert.ok(!js.includes('fa'+'-positions-'));assert.ok(!css.includes('fa'+'-positions-'));
+});

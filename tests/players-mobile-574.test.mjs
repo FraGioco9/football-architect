@@ -180,12 +180,12 @@ test('#574 positions reveal the maximum whole codes and use a +N disclosure',asy
  assert.match(code,/win\.addEventListener\('resize',\(\)=>\{closePopup\(\);schedule\(\)\}/);
  assert.match(code,/win\.addEventListener\('scroll',\(\)=>closePopup\(\),\{capture:true,passive:true\}\)/);
  assert.match(code,/doc\.body\.append\(popup\)/,'tooltip must escape scrolling/masked table');
- assert.match(code,/mutation\.target\.closest\?\.\('\.fa-positions-layout'\)/,'internal text changes must not retrigger observers');
+ assert.match(code,/mutation\.target\.closest\?\.\('\.fc-positions-layout'\)/,'internal text changes must not retrigger observers');
  assert.match(code,/const listener=\(\)=>updateFade\(region,false\)/,'horizontal scrolling must not remeasure every player row');
- assert.match(css,/\.fa-positions-visible\{display:block;flex:0 1 auto/,'+N sits right beside the visible positions');
- assert.match(css,/\.fa-positions-cell\[data-fc-compact="true"\] \.fa-positions-more\{display:inline-flex\}/);
- assert.match(css,/\.fa-positions-more:focus-visible\{outline:2px solid var\(--focus\)/);
- assert.match(css,/\.fa-positions-popup\[hidden\]\{display:none\}/);
+ assert.match(css,/\.fc-positions-visible\{display:block;flex:0 1 auto/,'+N sits right beside the visible positions');
+ assert.match(css,/\.fc-positions-cell\[data-fc-compact="true"\] \.fc-positions-more\{display:inline-flex\}/);
+ assert.match(css,/\.fc-positions-more:focus-visible\{outline:2px solid var\(--focus\)/);
+ assert.match(css,/\.fc-positions-popup\[hidden\]\{display:none\}/);
 });
 
 test('#574 position tooltip centers on its +N trigger and prefers above',async()=>{
@@ -205,10 +205,10 @@ test('#574 position tooltip centers on its +N trigger and prefers above',async()
 
 test('#574 position tooltip opens and closes with site animation, respecting reduced motion',()=>{
  const code=read('assets/players-mobile.js');
- assert.match(css,/\.fa-positions-popup\{[^}]*animation:app-world-tooltip-in 170ms ease-out both\}/);
- assert.match(css,/\.fa-positions-popup\.is-closing\{animation:app-world-tooltip-out 130ms ease-in both\}/);
- assert.match(css,/\.fa-positions-popup\[hidden\]\{display:none\}/);
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.fa-positions-popup,\.fa-positions-popup\.is-closing\{animation:none!important\}\}/);
+ assert.match(css,/\.fc-positions-popup\{[^}]*animation:app-world-tooltip-in 170ms ease-out both\}/);
+ assert.match(css,/\.fc-positions-popup\.is-closing\{animation:app-world-tooltip-out 130ms ease-in both\}/);
+ assert.match(css,/\.fc-positions-popup\[hidden\]\{display:none\}/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.fc-positions-popup,\.fc-positions-popup\.is-closing\{animation:none!important\}\}/);
  assert.match(code,/event\.animationName==='app-world-tooltip-out'&&!activeButton/);
  assert.match(code,/popup\.classList\.add\('is-closing'\)/);
  assert.match(code,/popup\.classList\.remove\('is-closing'\)/);

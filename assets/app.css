@@ -2126,22 +2126,22 @@ body.app-body .app-players-tabs:not(.club-roster-tabs) .app-competition-tab{
 
 @media(max-width:720px){
  /* Show a plus button only if the full comma-separated list cannot fit. */
- .fa-positions-layout{display:flex;align-items:center;gap:4px;min-width:0;width:100%;height:28px;white-space:nowrap}
- .fa-positions-visible{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .fa-positions-cell[data-fc-compact="true"] .fa-positions-more{display:inline-flex}
- .fa-positions-more{display:none;align-items:center;justify-content:center;flex:0 0 auto;min-width:22px;width:auto;height:22px;min-height:22px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;padding:0 4px;-webkit-tap-highlight-color:transparent}
- .fa-positions-more:hover,.fa-positions-more[aria-expanded="true"]{border-color:var(--focus)}
- .fa-positions-more:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+ .fc-positions-layout{display:flex;align-items:center;gap:4px;min-width:0;width:100%;height:28px;white-space:nowrap}
+ .fc-positions-visible{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .fc-positions-cell[data-fc-compact="true"] .fc-positions-more{display:inline-flex}
+ .fc-positions-more{display:none;align-items:center;justify-content:center;flex:0 0 auto;min-width:22px;width:auto;height:22px;min-height:22px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;padding:0 4px;-webkit-tap-highlight-color:transparent}
+ .fc-positions-more:hover,.fc-positions-more[aria-expanded="true"]{border-color:var(--focus)}
+ .fc-positions-more:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 }
-.fa-positions-popup{position:fixed;z-index:1100;box-sizing:border-box;max-width:min(280px,calc(100vw - 16px));width:max-content;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;box-shadow:0 6px 18px #0005;pointer-events:none;animation:app-world-tooltip-in 170ms ease-out both}
-.fa-positions-popup[data-placement="above"]{transform-origin:bottom center}
-.fa-positions-popup[data-placement="below"]{transform-origin:top center}
-.fa-positions-popup.is-closing{animation:app-world-tooltip-out 130ms ease-in both}
-.fa-positions-popup[hidden]{display:none}
-@media(prefers-reduced-motion:reduce){.fa-positions-popup,.fa-positions-popup.is-closing{animation:none!important}}
+.fc-positions-popup{position:fixed;z-index:1100;box-sizing:border-box;max-width:min(280px,calc(100vw - 16px));width:max-content;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;box-shadow:0 6px 18px #0005;pointer-events:none;animation:app-world-tooltip-in 170ms ease-out both}
+.fc-positions-popup[data-placement="above"]{transform-origin:bottom center}
+.fc-positions-popup[data-placement="below"]{transform-origin:top center}
+.fc-positions-popup.is-closing{animation:app-world-tooltip-out 130ms ease-in both}
+.fc-positions-popup[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.fc-positions-popup,.fc-positions-popup.is-closing{animation:none!important}}
 
 /* Restored desktop text must not expose mobile-only controls between frames. */
-.fa-positions-more{display:none}
+.fc-positions-more{display:none}
 
 /* #605: native links occupy the two real 26x28px score boxes for each
  * match leg. Separate elements avoid Safari BFCache pseudo hit-test failures.

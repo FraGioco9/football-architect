@@ -12,6 +12,12 @@ const files=["assets/landing.css","assets/app.css","assets/account.css","assets/
 // markup by translating only these retired names; never normalize CSS values,
 // declaration order, geometry, focus, screenshots or unlisted selectors.
 const retiredCssNames=new Set([
+ "fa-positions-cell",
+ "fa-positions-layout",
+ "fa-positions-visible",
+ "fa-positions-more",
+ "fa-positions-popup",
+
  "--fa-bracket-crest-size",
  "--fa-bracket-score-inset",
  "--fa-bracket-score-width",
