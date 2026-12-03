@@ -4,9 +4,9 @@ import "../assets/competition-model.js";
 import "../assets/world-calendar-model.js";
 import "../assets/competition-rules.js";
 import domesticDefinitions from "../data/divisions.json" with {type:'json'};
-const configuredRules=globalThis.faCompetitionRules;
+const configuredRules=globalThis.fcCompetitionRules;
 const previewDefinition=division=>configuredRules.normalizeCompetition({...domesticDefinitions.find(d=>d.id===division.id),...(division.rules?{rules:division.rules}:{}),capacity:division.capacity});
-export const competitionModel=globalThis.faCompetitionModel;
+export const competitionModel=globalThis.fcCompetitionModel;
 const {capacity}=competitionModel.profile;
 const {rounds}=competitionModel.schedule;
 // Fictional scoring only. Official rules remain undefined in the shared profile.

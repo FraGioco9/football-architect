@@ -174,9 +174,9 @@ export function mountClubFixtures({host,manifest}){
      },
      loadModel:async()=>{
       // Club pages load this only on Fixtures, not for Overview/History/Roster.
-      if(!window.faCompetitionModel?.expandCompactManifest)
+      if(!window.fcCompetitionModel?.expandCompactManifest)
        await import('/assets/competition-model.js');
-      return window.faCompetitionModel;
+      return window.fcCompetitionModel;
      }
     }).catch(e=>{catalogue=null;throw e;});
     const data=await catalogue;

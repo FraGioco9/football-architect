@@ -199,7 +199,7 @@ export function adaptAuthoritativeSeason(source,context,manifest){
     mvpAwards:p.mvpAwards??null,mvpCoveredAppearances:p.mvpCoveredAppearances??0,
    goalsAssistsPer90:typeof p.assists==='number'&&p.minutes>0?(p.goals+p.assists)*90/p.minutes:null}))};
  const currentChoice=viewedSeasonState(source)?.phase==='active'&&source.world.seasonNumber===d.season?
-  globalThis.faCompetitionRules.currentFixtureChoice(definition,globalThis.faWorldCalendarModel.projectCompetition(d.season,definition.id),{current:{season:source.world.seasonNumber,day:source.world.day}}):null;
+  globalThis.fcCompetitionRules.currentFixtureChoice(definition,globalThis.faWorldCalendarModel.projectCompetition(d.season,definition.id),{current:{season:source.world.seasonNumber,day:source.world.day}}):null;
  return freeze({season:d.season,rulesVersion:d.rulesVersion,participants,fixtures:definition.category==='international'?fixtures:fixtures.filter(f=>f.phaseId==='league'),postseason,results,statistics,status:source.status,
   playerCoverage:d.playerRecordVersion===1&&d.playerCoverage===true,
   history:d.history?{season:d.history.season,archiveHash:d.history.archiveHash,closedAt:d.history.closedAt,playerCoverage:d.history.playerRecordVersion===1&&d.history.playerCoverage===true,championClubId:d.history.championClubId}:null,

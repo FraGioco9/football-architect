@@ -725,7 +725,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     const regularRound=previewCurrentMatchday(season,progress);
      // Once the post-season starts, the current-round shortcut targets its named fixture stage.
      const currentRound=progress.matchdays>=definition.metrics.phases.league.rounds
-       ?window.faCompetitionRules.fixtureChoices(definition).find(choice=>typeof choice.value==='string').value:regularRound;
+       ?window.fcCompetitionRules.fixtureChoices(definition).find(choice=>typeof choice.value==='string').value:regularRound;
     const postResults=createPreviewPostseason(division,previewSeasonProgress(season,progress),season);
     const postFixtures=[];
     for(const tie of postResults.ties)for(const leg of [0,1])postFixtures.push({
