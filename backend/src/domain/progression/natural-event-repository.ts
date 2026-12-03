@@ -83,7 +83,7 @@ async function destinationEvidence(db:Database,playerId:number,source:WorldV1,co
  const next=nextDailyBoundary(source),boundary={...next.target,revision:source.revision};
  const admission=shared?.admission??await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
  const member=admission.members.find(m=>m.playerId===playerId);
- check(member?.playerId===playerId&&member.initialization==='present','player not initialized or admitted');
+ if(!member||member.playerId!==playerId||member.initialization!=='present')throw Error('player not initialized or admitted');
  const snapshot=await readPrivateProgressionSnapshot(db,playerId,boundary,context),stored=snapshot.stored;
  if(!stored)throw Error('player progression not initialized');
  check(member.payloadHash===await progressionDigest(['fa-training-player-v1',snapshot.first.payload_json]),'destination player changed');
