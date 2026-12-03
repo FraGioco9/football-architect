@@ -1346,8 +1346,9 @@ test('#893 mirrored real Carry Turn trace keeps native movement/contact provenan
    // Baseline bd8e7ec: 151 steps to redirection and 4.4375 m peak old-line drift.
    // Log before asserting, so a failed candidate remains measurable.
    console.log('ME-893 TURN CANDIDATE '+JSON.stringify({shotSide,firstTurn,secondTurn:turnStages[1].directionalEvidence}));
-   assert.ok(firstTurn.firstRedirectTick-firstTurn.requestTick+1<151,'first turn must improve on the witnessed baseline delay');
-   assert.ok(firstTurn.peakOldLineBallM<4.43,'first turn must improve on the witnessed baseline overrun');
+   assert.ok(firstTurn.firstRedirectTick-firstTurn.requestTick+1<147,'first turn must improve on the 2c3ca80 delay');
+   assert.ok(firstTurn.peakOldLineBallM<4.39,'first turn must improve on the 2c3ca80 overrun');
+   assert.ok(firstTurn.peakGapM<=.80,'preserve the earlier gap improvement');
    console.log('ME-893 TURN OBSERVATION '+JSON.stringify({shotSide,turnRequests,recoveryTicks,touches,turnTouches,peakGap,peakLateral,contactDiagnostic,turnStages,turnSamples}));
   }finally{lab.dispose();}
  }

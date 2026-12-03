@@ -1217,3 +1217,32 @@ test('#893 a witnessed crosswise turn anticipates the moving rear quarter withou
   }
  }
 });
+
+test('#893 a witnessed final turn quarter leads the real transverse roll and tapers before contact',()=>{
+ for(const dir of [1,-1]){
+  const team=dir===1?'home':'away',unit={x:0,y:dir};
+  const configuration=nativeReferenceCarryKinematics('control');
+  const ball={x:dir*5.2,y:dir*(-.30)},velocity={x:dir*1.95,y:dir*(-.086)};
+  const player={team,x:dir*4.54,y:dir*(-.64),vx:dir*2.16,vy:dir*(-.28),facingRad:dir===1?.49:Math.PI+.49};
+  const previous={phase:'control',stage:'acquire',witnessTick:115,turnRecovery:true,turnSide:1,turnBearing:unit};
+  const args={player,ball,velocity,unit,configuration,previous,trackRollingQuarter:true};
+  const before=planExplicitCarryTurnRecovery(args),after=planExplicitCarryTurnRecovery({...args,anticipateTurn:true});
+  assert.ok(dir*(after.target.x-before.target.x)>.20);
+  assert.ok(dir*(after.target.x-ball.x)<=.65+1e-9);
+  assert.equal(after.target.y,before.target.y);
+  assert.ok(after.requestedSpeedMps<=configuration.maxSpeedMps);
+  const approach={...args,player:{...player,x:ball.x-dir*.25}};
+  const close=planExplicitCarryTurnRecovery({...approach,anticipateTurn:true});
+  assert.ok(Math.abs(close.target.x-ball.x)<.15,'lead tapers before contact');
+  const motion=planNativeOpenCarryMotion({player,ball,velocity,previousCycle:previous,
+   carryIntent:{phase:'control',heading:unit,stop:false}});
+  assert.equal(motion.cycle.strikeReady,false);
+  assert.deepEqual(motion.target,after.target);
+  for(const changed of [{previous:{...previous,witnessTick:null}},
+    {velocity:{x:dir*.2,y:0}},{velocity:{x:-dir*2,y:0}},
+    {player:{...player,vx:0}},{trackIncomingLane:true},{anticipateBrake:true}]){
+   const input={...args,...changed};
+   assert.deepEqual(planExplicitCarryTurnRecovery({...input,anticipateTurn:true}),planExplicitCarryTurnRecovery(input));
+  }
+ }
+});

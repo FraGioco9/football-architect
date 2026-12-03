@@ -424,6 +424,23 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
      -side*transverse>.55){
    offset=-side*Math.min(.25,Math.abs(transverse)*.20,Math.abs(lateral)-.20);
   }
+  // In the final quarter, a moving transverse target can still strand the
+  // runner behind the sphere until it has almost stopped. Lead that target
+  // using the observed roll and relative closing speed. Reserve the existing
+  // .20m alignment margin: taper to the live position as the gap closes.
+  // This is steering only; the ordinary readiness and actual shoe START
+  // still decide whether the next impulse is possible.
+  const clearance=-side*lateral,rolling=-side*transverse;
+  const runner=-side*(-player.vx*unit.y+player.vy*unit.x);
+  if(anticipateTurn&&trackRollingQuarter&&!trackIncomingLane&&!anticipateBrake&&witnessed&&
+     clearance>.20&&rolling>.55&&runner>.15){
+   const relativeClosing=Math.max(0,runner-rolling);
+   const brakingRoom=Math.max(0,clearance-.20-relativeClosing**2/(2*configuration.brakingMps2));
+   const blend=Math.min(1,brakingRoom/.25);
+   const lead=Math.min(.65,rolling*.25+brakingRoom*.5);
+   const current=-side*offset;
+   offset=-side*Math.max(current,lead*blend);
+  }
  }
  const target=Object.freeze({x:ball.x+unit.x*along-unit.y*offset,
   y:ball.y+unit.y*along+unit.x*offset});
