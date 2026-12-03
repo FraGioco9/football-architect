@@ -380,3 +380,70 @@ class ContractClockStorageMigrationTest(unittest.TestCase):
                 finally:
                     db.close()
         print('PC_F1_I4 inert storage: original history, schema, rollback, HOLD guards and deferred FK declarations preserved')
+
+    def test_approved_daily_training_snapshot_storage_is_inert(self):
+        """R3 V2: exact reviewed inert DDL; no admission or operational writer."""
+        import hashlib
+        import sqlite3
+
+        ddl = (self.M / '0065_daily_training_snapshot_storage.sql').read_bytes()
+        self.assertEqual(hashlib.sha256(ddl).hexdigest(),
+                         'd5f7168d4fd5aa5b86ce568607b7b126d3b7ec0b2169f77b359003fefa289b9f')
+        table = 'pc_daily_training_snapshot_pins'
+        triggers = {
+            table + '_hold_insert': 'daily training snapshot HOLD',
+            table + '_no_update': 'immutable daily training snapshot',
+            table + '_no_delete': 'immutable daily training snapshot',
+        }
+        def definitions(db):
+            return set(db.execute("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL"))
+        for recursive in (0, 1):
+            with self.subTest(recursive_triggers=recursive):
+                db = PROBE['prepare_baseline']()
+                try:
+                    PROBE['seed_signed_and_ledger'](db)
+                    PROBE['seed_payroll'](db)
+                    self.apply_before_clock(db, after=50)
+                    for path in sorted(self.M.glob('*.sql')):
+                        if 59 <= int(path.name[:4]) < 65:
+                            db.executescript(path.read_text(encoding='utf-8'))
+                    db.commit()
+                    db.execute(f'PRAGMA recursive_triggers={recursive}')
+                    self.assertEqual(db.execute('PRAGMA foreign_keys').fetchone(), (1,))
+                    before = self.snapshot(db)
+                    original = definitions(db)
+                    gen = db.execute('SELECT generation FROM world_state WHERE id=1').fetchone()[0]
+                    db.executescript("BEGIN;\n" + ddl.decode('utf-8'))
+                    self.assertTrue(db.in_transaction)
+                    self.assert_preserved(db, before)
+                    db.rollback()
+                    self.assertEqual(definitions(db), original)
+                    db.executescript(ddl.decode('utf-8'))
+                    self.assert_preserved(db, before)
+                    after = definitions(db)
+                    self.assertTrue(original <= after)
+                    self.assertEqual({(kind, name) for kind, name, _ in after - original},
+                                     {('table', table)} | {('trigger', name) for name in triggers})
+                    self.assertEqual(set(self.snapshot(db)) - set(before), {table})
+                    self.assertEqual([row[1] for row in db.execute('PRAGMA table_info(' + table + ')')],
+                                     ['event_id', 'generation', 'destination_tick', 'source_revision',
+                                      'operation_watermark', 'training_revisions_json', 'policy_version'])
+                    self.assertEqual({(row[2], row[3], row[4], row[6]) for row in db.execute('PRAGMA foreign_key_list(' + table + ')')},
+                                     {('progression_daily_events', 'event_id', 'event_id', 'RESTRICT'),
+                                      ('player_contract_clock_epochs', 'generation', 'generation', 'RESTRICT')})
+                    for name, message in triggers.items():
+                        definition = db.execute("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?", (name,)).fetchone()
+                        self.assertIsNotNone(definition)
+                        self.assertIn("RAISE(ABORT,'" + message + "')", definition[0])
+                    for modifier in ('', ' OR ABORT', ' OR FAIL', ' OR IGNORE', ' OR REPLACE', ' OR ROLLBACK'):
+                        with self.assertRaisesRegex(sqlite3.IntegrityError, 'daily training snapshot HOLD'):
+                            db.execute('INSERT' + modifier + ' INTO ' + table + ' VALUES(?,?,?,?,?,?,?)',
+                                       ('fixture', gen, 0, 0, 0, '{}', 'daily-training-snapshot-v2'))
+                        self.assertEqual(db.execute('SELECT COUNT(*) FROM ' + table).fetchone(), (0,))
+                    self.assertEqual(db.execute("SELECT annual_salary_cc,due_cc,outstanding_cc FROM payroll_claim_outstanding WHERE id='cc-claim'").fetchone(),
+                                     (125, 62, 52))
+                    self.assert_preserved(db, before)
+                    self.assertEqual(definitions(db), after)
+                finally:
+                    db.close()
+        print('PC_F1_R3 inert snapshot storage: exact DDL, rollback, HOLD and historical preservation verified')
