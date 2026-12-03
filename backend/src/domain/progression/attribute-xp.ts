@@ -19,7 +19,7 @@ export type Ruleset=Readonly<{
 }>;
 export type DrawRequest=Readonly<{
  identity:Identity; rulesetVersion:string; attribute:string;
- kind:'initial-fraction'|'threshold'; sequence:number; attempt:number; lane:number;
+ kind:'initial-fraction'|'threshold'|'development-timing'; sequence:number; attempt:number; lane:number;
 }>;
 export type DrawWord=(request:DrawRequest)=>Promise<number>;
 export type AttributeChange=Readonly<{attribute:string;before:number;after:number}>;
