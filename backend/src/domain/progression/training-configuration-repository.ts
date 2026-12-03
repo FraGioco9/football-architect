@@ -67,8 +67,21 @@ export async function saveClubTrainingConfiguration(db:Database,session:ClubSess
  const row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
  if(!row||row.revision!==c.revision)throw Error('training configuration requires reconciliation');
  const next=prepareTrainingConfigurationSave(c,draft,e.roster);
- await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row),insertRevision(db,e,next,session.actor.id,'coach-save')]);
+ await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row),...(next.revision===c.revision?[]:[insertRevision(db,e,next,session.actor.id,'coach-save')])]);
  return view(next,e);
+}
+/** Atomic D13 write, using the same canonical repository as isolated Save.
+ * Prepared evidence comes only from the server. Receipt is paired with the
+ * revision in one batch; no-op creates evidence but no new revision. */
+export async function commitPreparedTrainingSave(db:Database,session:ClubSessionIdentity,p:Awaited<ReturnType<typeof prepareClubTrainingRead>>,next:TrainingConfiguration,cutoffGuard:Statement,requestKeyHash:string,requestHash:string){
+ const {e,c}=p,w=e.world;
+ check(e.canEdit&&!p.needsReconciliation&&p.committedRevision===c.revision,'invalid prepared training save');
+ check(next.clubKey===c.clubKey&&(next.revision===c.revision||next.revision===c.revision+1),'invalid prepared training revision');
+ await db.batch([...p.guards,cutoffGuard,
+  abortUnless(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_daily_events WHERE generation=? AND phase<>'Completed')",[w.generation]),
+  ...(next.revision===c.revision?[]:[insertRevision(db,e,next,session.actor.id,'coach-save')]),
+  db.prepare('INSERT INTO club_training_save_receipts(generation,club_key,actor_id,request_key_hash,request_hash,base_revision,result_revision,world_revision) VALUES(?,?,?,?,?,?,?,?)')
+   .bind(w.generation,c.clubKey,session.actor.id,requestKeyHash,requestHash,c.revision,next.revision,w.revision)]);
 }
 /** Canonical prospective cutoff, not a persisted session. Source roster,
  * existing revision and next-effective affiliation are captured together.

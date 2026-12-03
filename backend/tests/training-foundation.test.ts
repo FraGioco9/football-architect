@@ -7,6 +7,7 @@ import {createNaturalAllocationRules,allocateSpecificExperience} from '../src/do
 import {createNaturalNumericalRules,prepareNaturalDevelopment} from '../src/domain/progression/natural-development.ts';
 import {TRAINING_PROGRAMS,GENERAL_TRAINING,DEFAULT_TRAINING_GROUPS,defaultTrainingGroup,provisionalDrillWeights} from '../src/domain/progression/training-catalog.ts';
 import {initializeTrainingConfiguration,validateTrainingConfiguration,prepareTrainingConfigurationSave,reconcileTrainingConfiguration,type TrainingRosterPlayer,type TrainingConfiguration} from '../src/domain/progression/training-configuration.ts';
+import {parseTrainingSaveRequest,materializeTrainingSaveDraft} from '../src/domain/progression/training-save-request.ts';
 import {isTrainingDay,prepareJointDailyDevelopment} from '../src/domain/progression/training-daily.ts';
 const attrs=(n=60)=>Object.fromEntries(PROGRESSION_ATTRIBUTES.map(a=>[a,n]));
 const rosterPlayer=(id:number,role='ST',episode='entry-'+id):TrainingRosterPlayer=>({playerId:id,affiliationEpisode:episode,primaryPosition:role,secondaryPositions:role==='ST'?['RW']:[],attributes:attrs()});
@@ -50,7 +51,7 @@ test('whole save allows unrestricted drills, moves and focus; rejects stale and 
  assert.throws(()=>validateTrainingConfiguration({...c,assignments:c.assignments.slice(1)},roster));
  assert.throws(()=>validateTrainingConfiguration({...c,groups:c.groups.slice(1)},roster));
 });
-test('custom groups start General, maximum four, occupied groups cannot be renamed or deleted',()=>{
+test('custom groups permit same-draft transitions, maximum four, final occupied groups cannot be renamed',()=>{
  const c=initializeTrainingConfiguration('IT-1',roster);
  const custom={id:'custom-1',name:'Set Pieces',program:GENERAL_TRAINING};
  const created=prepareTrainingConfigurationSave(c,{...c,groups:[...c.groups,custom]},roster);
@@ -58,7 +59,13 @@ test('custom groups start General, maximum four, occupied groups cannot be renam
  assert.throws(()=>prepareTrainingConfigurationSave(occupied,{...occupied,groups:occupied.groups.map(g=>g.id===custom.id?{...g,name:'Other'}:g)},roster),/empty/);
  const emptied=prepareTrainingConfigurationSave(occupied,{...occupied,assignments:occupied.assignments.map(a=>a.playerId===4?{...a,groupId:'forwards'}:a)},roster);
  assert.equal(prepareTrainingConfigurationSave(emptied,{...emptied,groups:emptied.groups.filter(g=>g.id!==custom.id)},roster).groups.length,4);
- assert.throws(()=>prepareTrainingConfigurationSave(c,{...c,groups:[...c.groups,{...custom,program:'Passing'}]},roster));
+ const moved=occupied.assignments.map(a=>a.playerId===4?{...a,groupId:'forwards'}:a);
+ assert.equal(prepareTrainingConfigurationSave(occupied,{...occupied,groups:occupied.groups.filter(g=>g.id!==custom.id),assignments:moved},roster).groups.length,4);
+ assert.equal(prepareTrainingConfigurationSave(occupied,{...occupied,groups:occupied.groups.map(g=>g.id===custom.id?{...g,name:'Other'}:g),assignments:moved},roster).groups.at(-1)?.name,'Other');
+ assert.equal(prepareTrainingConfigurationSave(c,{...c,groups:[...c.groups,{...custom,program:'Passing'}]},roster).groups.at(-1)?.program,'Passing');
+ assert.deepEqual(prepareTrainingConfigurationSave(c,c,roster),c);
+ assert.throws(()=>validateTrainingConfiguration({...c,groups:[...c.groups,{...custom,name:'defenders'}]},roster),/duplicate/);
+ assert.throws(()=>validateTrainingConfiguration({...c,groups:[...c.groups,{...custom,name:'a'.repeat(33)}]},roster));
  assert.throws(()=>validateTrainingConfiguration({...c,groups:[...c.groups,...Array.from({length:5},(_,i)=>({...custom,id:'c'+i}))]},roster));
 });
 test('passive reconciliation preserves contiguous affiliation, resets new entry and completes Focus',()=>{
@@ -118,4 +125,23 @@ test('completed Focus falls back before cutoff or after effective crossing, neve
  assert.equal(b.attributes.shooting,99);assert.deepEqual(b.nextIndividual,{mode:'Position',position:'ST'});
  assert.equal(b.individualAllocation!.recoveredUnits,0);assert.equal(b.individualAllocation!.allocated.shooting,b.individualAllocation!.grossUnits);
  assert.ok(!Object.hasOwn(b.state.byAttribute,'shooting'));
+});
+
+test('D13 Save decoder allowlists fields, normalizes names, derives episodes and rejects invalid targets',()=>{
+ const current=initializeTrainingConfiguration('IT-1',roster),key='00000000-0000-4000-8000-000000000001';
+ const groups=[...current.groups,{id:'custom-1',name:' Cafe\u0301 ',program:'Passing'}];
+ const assignments=current.assignments.map(a=>({playerId:a.playerId,groupId:a.groupId,individual:a.individual}));
+ const wire={expectedVersion:'a'.repeat(64),configuration:{groups,assignments}};
+ const parsed=parseTrainingSaveRequest(wire,key);
+ assert.equal(parsed.configuration.groups.at(-1)?.name,'Café');
+ const saved=materializeTrainingSaveDraft(parsed,current,roster);
+ assert.equal(saved.revision,1);assert.equal(saved.assignments[0].affiliationEpisode,roster[0].affiliationEpisode);
+ assert.throws(()=>parseTrainingSaveRequest({...wire,authority:true},key));
+ assert.throws(()=>parseTrainingSaveRequest(wire,'bad'));
+ assert.throws(()=>parseTrainingSaveRequest({...wire,configuration:{groups,assignments:[{...assignments[0],affiliationEpisode:'forged'}]}},key));
+ assert.throws(()=>parseTrainingSaveRequest({...wire,configuration:{groups:[...current.groups,{id:'custom-1',name:'bad\nname',program:'Passing'}],assignments}},key));
+ assert.throws(()=>materializeTrainingSaveDraft(parseTrainingSaveRequest({...wire,configuration:{groups,assignments:assignments.slice(1)}},key),current,roster));
+ const capped=roster.map(p=>p.playerId===4?{...p,attributes:{...p.attributes,shooting:99}}:p);
+ const focus=assignments.map(a=>a.playerId===4?{...a,individual:{mode:'Focus',attribute:'shooting'}}:a);
+ assert.throws(()=>materializeTrainingSaveDraft(parseTrainingSaveRequest({...wire,configuration:{groups,assignments:focus}},key),current,capped));
 });

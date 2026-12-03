@@ -2,6 +2,7 @@
  * or official sporting-day admission. Revalidate exact evidence before response. */
 import type {Database} from '../../database.ts';
 import {ApiError} from '../../errors.ts';
+import {abortUnless} from '../../atomic-guard.ts';
 import type {WorldV1} from '../../types.ts';
 import type {ClubSessionIdentity} from '../../club-role-authority.ts';
 import {projectPublicFootballerCard,PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../../footballer-public-projection.ts';
@@ -53,14 +54,21 @@ export function trainingReadError(error:unknown):ApiError{
   return new ApiError(409,'training_state_changed');
  return new ApiError(503,'training_unavailable');
 }
-export async function readPrivateTraining(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
+/** Internal exact read snapshot shared by GET and POST; do not expose its guards or raw evidence. */
+export async function preparePrivateTrainingProjection(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
  if(!/^[A-Z]{2,3}-[1-9][0-9]?$/.test(clubKey))throw new ApiError(400,'invalid_club_key');
  const p=await prepareClubTrainingRead(db,session,clubKey,now),{e,c}=p,w=e.world;
  // Same guarded transaction establishes exact roster/config/authority and
  // reads the bounded current-season F4 header set. No Training writes.
- const result=await db.batch([...p.guards,db.prepare(`SELECT day,source_revision,phase FROM progression_daily_events
- WHERE generation=? AND season=? AND (day>? OR phase<>'Completed') ORDER BY day`).bind(w.generation,w.seasonNumber,w.day)]);
+ const headerSql=`SELECT day,source_revision,phase FROM progression_daily_events
+ WHERE generation=? AND season=? AND (day>? OR phase<>'Completed')`;
+ const args=[w.generation,w.seasonNumber,w.day];
+ const result=await db.batch([...p.guards,db.prepare(headerSql+' ORDER BY day').bind(...args)]);
  const headers=result.at(-1)!.results as unknown as EventHeader[];
+ const cutoffGuard=abortUnless(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM (${headerSql}))=?
+ AND NOT EXISTS(SELECT 1 FROM (${headerSql}) h LEFT JOIN json_each(?) j ON json_extract(j.value,'$.day')=h.day
+ WHERE j.value IS NULL OR h.source_revision IS NOT json_extract(j.value,'$.source_revision') OR h.phase IS NOT json_extract(j.value,'$.phase'))`,
+ [...args,headers.length,...args,JSON.stringify(headers)]);
  const sessionProjection=projectTrainingSession(w,headers);
  const authority={canRead:true,canEdit:e.canEdit,role:e.canEdit?'effective_coach':'president_read_only'};
  // Comparison fingerprints only, not credentials or authorization claims.
@@ -85,5 +93,9 @@ export async function readPrivateTraining(db:Database,session:ClubSessionIdentit
   assignments:c.assignments.map(a=>({playerId:a.playerId,groupId:a.groupId,individual:a.individual.mode==='Position'
    ?{mode:'Position' as const,position:a.individual.position}:{mode:'Focus' as const,attribute:a.individual.attribute}}))
  };
- return {clubKey,authority,version:{token,worldEpoch},session:sessionProjection,configuration,roster,catalog:{programs:trainingProgramCatalog()}};
+ const training={clubKey,authority,version:{token,worldEpoch},session:sessionProjection,configuration,roster,catalog:{programs:trainingProgramCatalog()}};
+ return {p,headers,cutoffGuard,training};
+}
+export async function readPrivateTraining(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
+ return (await preparePrivateTrainingProjection(db,session,clubKey,now)).training;
 }

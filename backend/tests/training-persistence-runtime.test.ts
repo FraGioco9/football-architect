@@ -13,7 +13,10 @@ import {readClubTrainingConfiguration,reconcileClubTrainingConfiguration,saveClu
 import {TRAINING_ROSTER_SQL} from '../src/domain/progression/training-authority.ts';
 import {readPrivateTraining,projectTrainingSession,trainingReadError} from '../src/domain/progression/training-read-api.ts';
 import {handlePlayer} from '../src/http-player.ts';
+import {savePrivateTraining} from '../src/domain/progression/training-save-api.ts';
+import {parseTrainingSaveRequest} from '../src/domain/progression/training-save-request.ts';
 import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
+import {playerCsrfFor} from '../src/player-auth.ts';
 import {reconcileTrainingConfiguration} from '../src/domain/progression/training-configuration.ts';
 import {commitIsolatedJointEvent,commitIsolatedNaturalEvent,readAttributeProgressionHistory} from '../src/domain/progression/natural-event-repository.ts';
 const bindings=env as any,db=bindings.DB as Database;
@@ -51,7 +54,7 @@ async function fixture(){
 }
 async function raw(id:number){return (await db.prepare('SELECT payload_json FROM generated_players WHERE id=?').bind(id).first<{payload_json:string}>())!.payload_json;}
 async function count(table:string,f:Awaited<ReturnType<typeof fixture>>){
- const clubScoped=table==='club_training_revisions'||table==='club_training_frozen_sessions';
+ const clubScoped=table==='club_training_revisions'||table==='club_training_frozen_sessions'||table==='club_training_save_receipts';
  return (await db.prepare('SELECT COUNT(*) n FROM '+table+(clubScoped?' WHERE club_key=?':' WHERE player_id IN (?,?)')).bind(...(clubScoped?[f.club]:[f.id,f.freeId])).first<{n:number}>())!.n;
 }
 it('persists defaults and whole-config saves with effective President-as-Coach authority, stale and unauthorized rejection',async()=>{
@@ -157,7 +160,8 @@ it('distinct effective Coach alone can save; President reads and an Agent cannot
  await expect(saveClubTrainingConfiguration(db,f.session,f.club,now,initial,initial.configuration)).rejects.toThrow();
  await expect(readClubTrainingConfiguration(db,agent,f.club,now)).rejects.toThrow();
  await expect(saveClubTrainingConfiguration(db,agent,f.club,now,initial,initial.configuration)).rejects.toThrow();
- expect((await saveClubTrainingConfiguration(db,coach,f.club,now,initial,initial.configuration)).configuration.revision).toBe(1);
+ expect((await saveClubTrainingConfiguration(db,coach,f.club,now,initial,initial.configuration)).configuration.revision).toBe(initial.configuration.revision);
+ expect(await count('club_training_revisions',f)).toBe(1);
 });
 it('same-club re-entry after release resets membership rather than restoring old individual choices',async()=>{
  const f=await fixture(),initial=await reconcileClubTrainingConfiguration(db,f.club);
@@ -257,4 +261,83 @@ it('D13 private read fails closed when authority changes between prepared eviden
  expect(await count('club_training_revisions',f)).toBe(1);
  expect(trainingReadError(Error('D1_ERROR: CHECK constraint failed: id = 1: SQLITE_CONSTRAINT')).status).toBe(409);
  expect(trainingReadError(Error('D1_ERROR: database unavailable')).status).toBe(503);
+});
+
+function saveInput(view:Awaited<ReturnType<typeof readPrivateTraining>>,key:string,program?:string){
+ if(view.configuration.status!=='ready')throw Error('fixture not ready');
+ return parseTrainingSaveRequest({expectedVersion:view.version.token,configuration:{
+  groups:view.configuration.groups!.map(({id,name,program:p})=>({id,name,program:id==='forwards'&&program?program:p})),
+  assignments:view.configuration.assignments!
+ }},key);
+}
+it('D13 Save atomic receipt, replay, changed key conflict, no-op, current projection and revocation',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ const before=await readPrivateTraining(db,f.session,f.club,now),key=crypto.randomUUID(),input=saveInput(before,key,'Passing');
+ const saved=await savePrivateTraining(db,f.session,f.club,now,input);
+ expect(saved.save).toEqual({status:'saved',replayed:false});
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
+ expect((await savePrivateTraining(db,f.session,f.club,now,input)).save).toEqual({status:'saved',replayed:true});
+ await expect(savePrivateTraining(db,f.session,f.club,now,saveInput(before,key,'Finishing'))).rejects.toMatchObject({code:'idempotency_conflict'});
+ await expect(savePrivateTraining(db,f.session,f.club,now,saveInput(before,crypto.randomUUID(),'Finishing'))).rejects.toMatchObject({code:'training_version_conflict'});
+ const noOp=saveInput(saved.training,crypto.randomUUID());
+ expect((await savePrivateTraining(db,f.session,f.club,now,noOp)).save).toEqual({status:'unchanged',replayed:false});
+ expect((await savePrivateTraining(db,f.session,f.club,now,noOp)).save).toEqual({status:'unchanged',replayed:true});
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(2);
+ const later=await savePrivateTraining(db,f.session,f.club,now,saveInput(saved.training,crypto.randomUUID(),'Finishing'));
+ expect((await savePrivateTraining(db,f.session,f.club,now,input)).training).toEqual(later.training);
+ expect(await count('club_training_revisions',f)).toBe(3);expect(await count('club_training_save_receipts',f)).toBe(3);
+ await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(f.club).run();
+ await expect(savePrivateTraining(db,f.session,f.club,now,input)).rejects.toMatchObject({status:403});
+ expect(await count('club_training_save_receipts',f)).toBe(3);
+});
+it('D13 Save simultaneous duplicate has one revision and receipt, late failure rolls both back',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ const before=await readPrivateTraining(db,f.session,f.club,now),input=saveInput(before,crypto.randomUUID(),'Passing');
+ const failing:Database={prepare:sql=>db.prepare(sql),batch:statements=>{
+  // The actual write batch is the fourth after initial authority, roster and
+  // projection reads. Fail only a batch containing the committed write.
+  if(++batches===4)return db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(f.boundary.generation)]);
+  return db.batch(statements);
+ }};
+ let batches=0;
+ await expect(savePrivateTraining(failing,f.session,f.club,now,input)).rejects.toThrow();
+ expect(await count('club_training_revisions',f)).toBe(1);expect(await count('club_training_save_receipts',f)).toBe(0);
+ const outcomes=await Promise.all([savePrivateTraining(db,f.session,f.club,now,input),savePrivateTraining(db,f.session,f.club,now,input)]);
+ expect(outcomes.map(x=>x.save.replayed).sort()).toEqual([false,true]);
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
+});
+it('D13 POST HTTP requires same origin, CSRF, strict JSON and key; no-store on success and errors',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ const token=createOpaqueToken(),digest=await digestOpaqueToken(token),csrf=await playerCsrfFor(token),csrfDigest=await digestOpaqueToken(csrf);
+ await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)')
+  .bind(digest,f.session.actor.id,csrfDigest,now-100,now-10,now+3600).run();
+ const session={actor:f.session.actor,digest,csrfDigest},before=await readPrivateTraining(db,session,f.club,now);
+ const key=crypto.randomUUID(),input=saveInput(before,key,'Passing'),body={expectedVersion:input.expectedVersion,configuration:input.configuration};
+ const origin='http://localhost:2000',url=origin+'/api/player/clubs/'+f.club+'/training',config={...bindings,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
+ const post=(overrides:Record<string,string>={},payload=JSON.stringify(body))=>handlePlayer(new Request(url,{method:'POST',
+  headers:{Origin:origin,Cookie:'fa_player_local='+token,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key,...overrides},body:payload}),config);
+ for(const [headers,status] of [[{'X-CSRF-Token':'bad'},403],[{Origin:'https://other.invalid'},403],[{'Idempotency-Key':'bad'},400],[{'Content-Type':'text/plain'},415]] as const){
+  const res=await post(headers);expect(res.status).toBe(status);expect(res.headers.get('Cache-Control')).toContain('no-store');
+ }
+ expect((await post({},' '.repeat(256*1024+1))).status).toBe(413);
+ expect(await count('club_training_revisions',f)).toBe(1);expect(await count('club_training_save_receipts',f)).toBe(0);
+ const res=await post();expect(res.status).toBe(200);expect(res.headers.get('Cache-Control')).toContain('private, no-store');
+ expect((await res.json() as any).save).toEqual({status:'saved',replayed:false});
+ const replay=await post();expect(replay.status).toBe(200);expect((await replay.json() as any).save.replayed).toBe(true);
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
+});
+
+it('D13 Save preserves current generation, rejects a competing changed payload, and receipts cannot be replaced',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ const before=await readPrivateTraining(db,f.session,f.club,now);
+ const a=saveInput(before,crypto.randomUUID(),'Passing'),b=saveInput(before,crypto.randomUUID(),'Finishing');
+ const results=await Promise.allSettled([savePrivateTraining(db,f.session,f.club,now,a),savePrivateTraining(db,f.session,f.club,now,b)]);
+ expect(results.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
+ const receipt=await db.prepare('SELECT * FROM club_training_save_receipts WHERE club_key=?').bind(f.club).first();
+ expect(receipt).not.toBeNull();
+ await expect(db.prepare('INSERT OR REPLACE INTO club_training_save_receipts SELECT * FROM club_training_save_receipts WHERE club_key=?').bind(f.club).run()).rejects.toThrow();
+ await expect(db.prepare('UPDATE club_training_save_receipts SET request_hash=request_hash WHERE club_key=?').bind(f.club).run()).rejects.toThrow();
+ await expect(db.prepare('DELETE FROM club_training_save_receipts WHERE club_key=?').bind(f.club).run()).rejects.toThrow();
+ expect(await db.prepare('SELECT * FROM club_training_save_receipts WHERE club_key=?').bind(f.club).first()).toEqual(receipt);
 });
