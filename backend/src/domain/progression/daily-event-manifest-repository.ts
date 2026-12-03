@@ -6,7 +6,7 @@ import type {WorldV1} from '../../types.ts';
 import {canonicalHash} from '../../catalogue-snapshot.ts';
 import {readDailyAdmissionPage} from './daily-event-admission.ts';
 import {beginDailyManifest,appendDailyManifestPage,completeDailyManifest,nextDailyBoundary,DAILY_MANIFEST_PAGE_SIZE,reconcileDailyManifestPage,proposeDailyCompletion} from './daily-event-policy.ts';
-import {verifyIsolatedDestinationMember,reconcileIsolatedDestinationMember} from './natural-event-repository.ts';
+import {verifyIsolatedDestinationPage,reconcileIsolatedDestinationMember} from './natural-event-repository.ts';
 import type {NaturalNumericalRules} from './natural-development.ts';
 import type {TrainingNumericalRules} from './training-daily.ts';
 import {requirePrivateProgressionContext,type ProgressionContext} from './private-progression-context.ts';
@@ -48,9 +48,9 @@ export async function sealIsolatedDailyManifest(db:Database,source:WorldV1,conte
  if(h.phase==='Pending'){
   let last=0,count=0;
   for(;;){
-   const {results}=await db.prepare('SELECT player_id FROM progression_daily_manifest WHERE event_id=? AND player_id>? ORDER BY player_id LIMIT ?').bind(id,last,DAILY_MANIFEST_PAGE_SIZE).all<{player_id:number}>();
-   if(!results.length)break;
-   for(const row of results){await verifyIsolatedDestinationMember(db,row.player_id,source,context,rules,training);last=row.player_id;count++;}
+   const page=await verifyIsolatedDestinationPage(db,source,context,rules,training,last);
+   count+=page.count;last=page.nextPlayerId;
+   if(!page.hasMore)break;
   }
   check(count===p.count,'invalid freeze coverage');
  }
@@ -140,9 +140,10 @@ export function isolatedDailyCompletionGuard(db:Database,source:WorldV1,manifest
  return abortUnless(db,`SELECT 1 FROM progression_daily_events d JOIN world_state w ON w.id=1
  WHERE d.event_id=? AND d.phase='Completed' AND d.manifest_root=? AND d.receipt_root=?
  AND w.generation=d.generation AND w.revision=d.source_revision AND w.season_number=d.season AND w.day+1=d.day
+ AND d.source_revision=? AND w.phase=?
  AND d.expected_count=(SELECT COUNT(*) FROM progression_daily_reconciliation q WHERE q.event_id=d.event_id)
  AND d.expected_count=(SELECT COUNT(*) FROM player_progression_event_receipts r WHERE r.event_id=d.event_id)
  AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_scope s WHERE s.event_id=d.event_id)
  AND NOT EXISTS(SELECT 1 FROM progression_missing_daily_receipts x WHERE x.event_id=d.event_id)
- AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=d.event_id)`,[id,manifestRoot,receiptRoot]);
+ AND NOT EXISTS(SELECT 1 FROM progression_stale_daily_reconciliation x WHERE x.event_id=d.event_id)`,[id,manifestRoot,receiptRoot,source.revision,source.phase]);
 }

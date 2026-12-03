@@ -15,7 +15,7 @@ const check=(c:unknown,m:string)=>{if(!c)throw Error(m);};
 const whole=(n:number,min=0)=>Number.isSafeInteger(n)&&n>=min;
 const population=`FROM generated_players p JOIN world_state w ON w.id=1
  WHERE p.entry_season<=w.season_number AND json_extract(p.payload_json,'$.career_status')='active'`;
-export async function readDailyAdmissionPage(db:Database,source:WorldV1,context:ProgressionContext,afterPlayerId=0,limit=DAILY_MANIFEST_PAGE_SIZE){
+export async function readDailyAdmissionEvidence(db:Database,source:WorldV1,context:ProgressionContext,afterPlayerId=0,limit=DAILY_MANIFEST_PAGE_SIZE){
  check(whole(afterPlayerId)&&whole(limit,1)&&limit<=DAILY_MANIFEST_PAGE_SIZE,'invalid daily inventory page');
  const boundary=nextDailyBoundary(source),world=await readWorld(db),bound=requirePrivateProgressionContext(context);
  check(JSON.stringify(world)===JSON.stringify(boundary.source),'stale daily inventory');
@@ -62,5 +62,8 @@ export async function readDailyAdmissionPage(db:Database,source:WorldV1,context:
   trainingClub:boundary.training&&row.club_key!==null&&active.has(row.club_key)?row.club_key:null
  })));
  // Never return the payload, private key verifier or predictor to a wire view.
- return Object.freeze({boundary,scopeHash,snapshotHash,total,afterPlayerId,members:Object.freeze(members),nextPlayerId:members.at(-1)?.playerId??afterPlayerId,hasMore:rows.length>limit});
+ return {page:Object.freeze({boundary,scopeHash,snapshotHash,total,afterPlayerId,members:Object.freeze(members),nextPlayerId:members.at(-1)?.playerId??afterPlayerId,hasMore:rows.length>limit}),guards:[...guards,abortUnless(db,'SELECT 1 WHERE (SELECT COUNT(*) '+population+')=?',[total])]};
+}
+export async function readDailyAdmissionPage(db:Database,source:WorldV1,context:ProgressionContext,afterPlayerId=0,limit=DAILY_MANIFEST_PAGE_SIZE){
+ return (await readDailyAdmissionEvidence(db,source,context,afterPlayerId,limit)).page;
 }

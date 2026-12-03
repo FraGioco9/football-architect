@@ -15,7 +15,7 @@ import {initializePrivateProgression} from '../src/domain/progression/private-pr
 import {createNaturalAllocationRules} from '../src/domain/progression/position-allocation.ts';
 import {createNaturalNumericalRules} from '../src/domain/progression/natural-development.ts';
 import {readDailyAdmissionPage} from '../src/domain/progression/daily-event-admission.ts';
-import {appendIsolatedDestinationMember,commitIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
+import {appendIsolatedDestinationPage,commitIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
 import {openIsolatedDailyManifest,beginIsolatedDailyProcessing,beginIsolatedDailyReconciliation,reconcileIsolatedDailyPage,completeIsolatedDailyEvent,isolatedDailyCompletionGuard} from '../src/domain/progression/daily-event-manifest-repository.ts';
 
 if(process.env.FA_RUN_DAILY_PROGRESSION_SCALE!=='1')throw Error('Explicit isolated scale rehearsal authorization required');
@@ -94,9 +94,14 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
     assert.equal(page.total,expected);
     for(const m of page.members){
      assert.equal(m.playerId,++count);assert.equal(m.trainingClub,active[Math.floor((m.playerId-1)/25)]);
-     await appendIsolatedDestinationMember(d,m.playerId,world,context,rules,training);
-     if(count%100===0||count===expected)console.log('D12-F4 isolated progress:',JSON.stringify({stage:'manifest',count,expected}));
     }
+    let cursor=after,appended=0;
+    while(cursor<page.nextPlayerId){
+     const written=await appendIsolatedDestinationPage(d,world,context,rules,training,cursor,Math.min(10,page.members.length-appended));
+     assert.ok(written.count>0);appended+=written.count;cursor=written.nextPlayerId;
+    }
+    assert.equal(appended,page.members.length);assert.equal(cursor,page.nextPlayerId);
+    if(count%100===0||count===expected)console.log('D12-F4 isolated progress:',JSON.stringify({stage:'manifest',count,expected}));
     after=page.nextPlayerId;if(!page.hasMore)break;
    }
    assert.equal(count,expected);

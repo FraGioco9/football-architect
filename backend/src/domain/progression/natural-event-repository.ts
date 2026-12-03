@@ -11,10 +11,10 @@ import {readPrivateProgressionSnapshot} from './private-progression-repository.t
 import {affectedWorldUpdates,dailyProgressionEventId,naturalNumericalRulesHash,prepareNaturalDevelopment,verifiedIntroductionBaseline,type DailyBoundary,type NaturalNumericalRules,type NaturalPlayer} from './natural-development.ts';
 import {validateProgressionAttributes} from './position-allocation.ts';
 import {prepareJointDailyDevelopment,type TrainingNumericalRules} from './training-daily.ts';
-import {readFrozenTrainingInput,prepareDestinationTrainingInput} from './training-configuration-repository.ts';
+import {readFrozenTrainingInput,prepareDestinationTrainingInput,prepareDestinationTrainingClub,destinationTrainingMember} from './training-configuration-repository.ts';
 import {prepareNaturalOnlyEligibilityGuards} from './training-authority.ts';
 import {NEXT_MATCH_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs';
-import {readDailyAdmissionPage} from './daily-event-admission.ts';
+import {readDailyAdmissionPage,readDailyAdmissionEvidence} from './daily-event-admission.ts';
 import {classifyDailyUnit,nextDailyBoundary,type ObservedUnit,type FrozenDailyUnit} from './daily-event-policy.ts';
 import type {WorldV1} from '../../types.ts';
 import type {StoredProgression} from './private-progression-repository.ts';
@@ -23,7 +23,7 @@ type Boundary=DailyBoundary&Readonly<{revision:number}>;
 type Attributes=Readonly<Record<string,number>>;
 type ReceiptRow={event_id:string;event_sequence:number;world_generation:string;world_revision:number;season:number;day:number;request_hash:string;before_hash:string;after_hash:string;committed_at_ms:number;change_count:number};
 type BaselineRow={attributes_json:string};
-type DestinationMember={event_id:string;player_id:number;frozen_payload_json:string;frozen_xp_json:string;prior_sequence:number;contract_id:number|null;club_key:string|null;training_club:string|null;affiliation_episode:string|null;training_input_json:string|null;training_freeze_hash:string|null;request_hash:string;before_hash:string;after_hash:string;history_hash:string;derived_hash:string;change_count:number;scope_hash:string;phase:string;source_revision:number};
+type DestinationMember={event_id:string;player_id:number;frozen_payload_json:string;frozen_xp_json:string;origin_generation:string;entry_season:number;prior_sequence:number;training_revision:number|null;training_config_json:string|null;contract_id:number|null;club_key:string|null;training_club:string|null;affiliation_episode:string|null;training_input_json:string|null;training_freeze_hash:string|null;request_hash:string;before_hash:string;after_hash:string;history_hash:string;derived_hash:string;change_count:number;scope_hash:string;phase:string;source_revision:number};
 type DestinationCommit={source:WorldV1;member:DestinationMember;training:TrainingNumericalRules};
 const destinationMember=(db:Database,eventId:string,playerId:number)=>db.prepare('SELECT m.*,d.scope_hash,d.phase,d.source_revision FROM progression_daily_manifest m JOIN progression_daily_events d ON d.event_id=m.event_id WHERE m.event_id=? AND m.player_id=?').bind(eventId,playerId).first<DestinationMember>();
 async function destinationRequestHash(eventId:string,revision:number,playerId:number,scopeHash:string,payloadHash:string,contractId:number|null,rulesetHash:string,naturalHash:string,trainingHash:string|null,inputJson:string|null,training:TrainingNumericalRules,beforeHash:string,afterHash:string,historyHash:string,derivedHash:string){
@@ -76,24 +76,27 @@ function naturalPlayer(playerId:number,payload:CanonicalPlayer):NaturalPlayer{
 /** Private, read-only destination plan. Derives eligibility from canonical
  * next-day admission; caller cannot choose Natural-only or a training mode.
  * Candidate hashes are not a persisted freeze, receipt or authority token. */
-async function destinationEvidence(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
+type AdmissionPage=Awaited<ReturnType<typeof readDailyAdmissionPage>>;
+type PagePreparation={admission:AdmissionPage;cutoffs:Map<string,Awaited<ReturnType<typeof prepareDestinationTrainingClub>>>};
+async function destinationEvidence(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules,shared?:PagePreparation){
  check(whole(playerId,1),'invalid destination player');
  const next=nextDailyBoundary(source),boundary={...next.target,revision:source.revision};
- const admission=await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
- const member=admission.members[0];
+ const admission=shared?.admission??await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
+ const member=admission.members.find(m=>m.playerId===playerId);
  check(member?.playerId===playerId&&member.initialization==='present','player not initialized or admitted');
  const snapshot=await readPrivateProgressionSnapshot(db,playerId,boundary,context),stored=snapshot.stored;
  if(!stored)throw Error('player progression not initialized');
  check(member.payloadHash===await progressionDigest(['fa-training-player-v1',snapshot.first.payload_json]),'destination player changed');
  const player=naturalPlayer(playerId,JSON.parse(snapshot.first.payload_json) as CanonicalPlayer);
- const baseline=await db.prepare('SELECT attributes_json FROM player_progression_baselines WHERE player_id=?').bind(playerId).first<BaselineRow>();
+ const reads=await db.batch([db.prepare('SELECT attributes_json FROM player_progression_baselines WHERE player_id=?').bind(playerId),db.prepare('SELECT * FROM player_progression_event_receipts WHERE player_id=? ORDER BY event_sequence DESC LIMIT 1').bind(playerId)]);
+ const baseline=reads[0].results[0] as unknown as BaselineRow|undefined;
+ const last=reads[1].results[0] as unknown as ReceiptRow|undefined;
  if(!baseline)throw Error('missing introduction baseline');
  await verifiedIntroductionBaseline(stored,JSON.parse(baseline.attributes_json) as Attributes);
  const beforeHash=await stateHash(player.attributes,stored.state);
- const last=await db.prepare('SELECT * FROM player_progression_event_receipts WHERE player_id=? ORDER BY event_sequence DESC LIMIT 1').bind(playerId).first<ReceiptRow>();
  if(last)check(last.after_hash===beforeHash&&last.world_generation===boundary.generation&&(last.season<boundary.season||(last.season===boundary.season&&last.day<boundary.day)),'progression history continuity conflict');
  else await verifiedIntroductionBaseline(stored,player.attributes);
- const cutoff=member.trainingClub===null?null:await prepareDestinationTrainingInput(db,member.trainingClub,playerId,next.source);
+ const cutoff=member.trainingClub===null?null:shared?await destinationTrainingMember(shared.cutoffs.get(member.trainingClub)!,playerId):await prepareDestinationTrainingInput(db,member.trainingClub,playerId,next.source);
  if(cutoff)check(cutoff.member.contractId===member.contractId&&cutoff.member.payloadHash===member.payloadHash,'destination cutoff changed');
  const plan=await prepareDailyPlan(player,stored,boundary,context,rules,cutoff?{input:cutoff.input,training}:undefined);
  const afterHash=await stateHash(plan.attributes,plan.state);
@@ -108,9 +111,11 @@ async function destinationEvidence(db:Database,playerId:number,source:WorldV1,co
  abortUnless(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM ${NEXT_MATCH_PLAYER_CONTRACTS_SQL} a WHERE a.player_id=?)=?
  AND (? IS NULL OR EXISTS(SELECT 1 FROM ${NEXT_MATCH_PLAYER_CONTRACTS_SQL} a WHERE a.player_id=? AND a.contract_id=? AND a.club_key=?))`,[playerId,member.contractId===null?0:1,member.contractId,playerId,member.contractId,member.clubKey]),
  abortUnless(db,'SELECT 1 WHERE (SELECT COALESCE(MAX(event_sequence),0) FROM player_progression_event_receipts WHERE player_id=?)=?',[playerId,last?.event_sequence??0])];
- await db.batch(guards);
- const confirmed=await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
- check(confirmed.scopeHash===admission.scopeHash&&JSON.stringify(confirmed.members[0])===JSON.stringify(member),'destination admission changed');
+ if(!shared){
+  await db.batch(guards);
+  const confirmed=await readDailyAdmissionPage(db,next.source,context,playerId-1,1);
+  check(confirmed.scopeHash===admission.scopeHash&&JSON.stringify(confirmed.members[0])===JSON.stringify(member),'destination admission changed');
+ }
  const unit=Object.freeze({eventId:next.eventId,playerId,requestHash,beforeHash,afterHash,historyHash,projectedDerivedHash,changeCount:plan.changes.length,trainingCandidateHash:cutoff?.candidateHash??null});
  return {unit,guards,scopeHash:admission.scopeHash,member,payloadJson:snapshot.first.payload_json,xpJson:JSON.stringify(xpRows(stored.state)),priorSequence:last?.event_sequence??0,cutoff};
 }
@@ -121,24 +126,79 @@ export async function prepareIsolatedDestinationUnit(db:Database,playerId:number
  * hashes or XP. The actual mutation batch repeats all per-unit evidence
  * guards; the global seal independently checks persisted coverage. */
 export async function appendIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
- const e=await destinationEvidence(db,playerId,source,context,rules,training),u=e.unit,m=e.member;
- const prior=await db.prepare('SELECT * FROM progression_daily_manifest WHERE event_id=? AND player_id=?').bind(u.eventId,playerId).first<Record<string,unknown>>();
+ const e=await destinationEvidence(db,playerId,source,context,rules,training),u=e.unit;
+ const prior=await destinationMember(db,u.eventId,playerId);
  if(prior){
-  check(prior.request_hash===u.requestHash&&prior.frozen_payload_json===e.payloadJson&&prior.frozen_xp_json===e.xpJson,'conflicting frozen member retry');return u;
+  check(matchesDestinationEvidence(prior,e),'conflicting frozen member retry');return u;
  }
+ await db.batch([...e.guards,...destinationManifestWrites(db,e)]);
+ return u;
+}
+type DestinationEvidence=Awaited<ReturnType<typeof destinationEvidence>>;
+function destinationManifestWrites(db:Database,e:DestinationEvidence){
+ const u=e.unit,m=e.member,playerId=u.playerId;
  const guard=abortUnless(db,`SELECT 1 FROM progression_daily_events d WHERE d.event_id=? AND d.phase='Pending' AND d.scope_hash=?
  AND ?=(SELECT MIN(p.id) FROM generated_players p WHERE p.entry_season<=d.season AND json_extract(p.payload_json,'$.career_status')='active'
  AND p.id>COALESCE((SELECT MAX(player_id) FROM progression_daily_manifest WHERE event_id=d.event_id),0))`,[u.eventId,e.scopeHash,playerId]);
  const write=db.prepare(`INSERT INTO progression_daily_manifest(event_id,player_id,frozen_payload_json,frozen_xp_json,origin_generation,entry_season,prior_sequence,contract_id,club_key,training_club,affiliation_episode,training_revision,training_config_json,training_input_json,request_hash,before_hash,after_hash,history_hash,derived_hash,change_count,training_freeze_hash)
  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(u.eventId,playerId,e.payloadJson,e.xpJson,m.originGeneration,m.entrySeason,e.priorSequence,m.contractId,m.clubKey,m.trainingClub,e.cutoff?.member.affiliationEpisode??null,e.cutoff?.sourceRevision??null,e.cutoff?.sourceConfigJson??null,e.cutoff?JSON.stringify(e.cutoff.input):null,u.requestHash,u.beforeHash,u.afterHash,u.historyHash,u.projectedDerivedHash,u.changeCount,u.trainingCandidateHash);
- await db.batch([...e.guards,guard,write]);
- return u;
+ return [guard,write];
+}
+function matchesDestinationEvidence(m:DestinationMember|undefined|null,e:DestinationEvidence){
+ const u=e.unit;
+ return !!m&&m.event_id===u.eventId&&m.player_id===u.playerId&&m.scope_hash===e.scopeHash&&m.request_hash===u.requestHash
+ &&m.frozen_payload_json===e.payloadJson&&m.frozen_xp_json===e.xpJson&&m.origin_generation===e.member.originGeneration&&m.entry_season===e.member.entrySeason
+ &&m.prior_sequence===e.priorSequence&&m.contract_id===e.member.contractId&&m.club_key===e.member.clubKey&&m.training_club===e.member.trainingClub
+ &&m.affiliation_episode===(e.cutoff?.member.affiliationEpisode??null)&&m.training_revision===(e.cutoff?.sourceRevision??null)
+ &&m.training_config_json===(e.cutoff?.sourceConfigJson??null)&&m.training_input_json===(e.cutoff?JSON.stringify(e.cutoff.input):null)
+ &&m.before_hash===u.beforeHash&&m.after_hash===u.afterHash&&m.history_hash===u.historyHash&&m.derived_hash===u.projectedDerivedHash
+ &&m.change_count===u.changeCount&&m.training_freeze_hash===u.trainingCandidateHash;
+}
+// A bounded page only; no external cache, caller-supplied hash, or world transaction.
+// 10 members limit worst-case statement count and retained roster proof payloads.
+export const DAILY_DESTINATION_PAGE_SIZE=10;
+async function prepareDestinationPage(db:Database,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules,afterPlayerId:number,limit:number){
+ check(whole(limit,1)&&limit<=DAILY_DESTINATION_PAGE_SIZE,'invalid destination evidence page');
+ const {page:admission,guards:scopeGuards}=await readDailyAdmissionEvidence(db,source,context,afterPlayerId,limit);
+ const cutoffs:PagePreparation['cutoffs']=new Map();
+ for(const club of new Set(admission.members.flatMap(m=>m.trainingClub===null?[]:[m.trainingClub]))){
+  cutoffs.set(club,await prepareDestinationTrainingClub(db,club,source));
+ }
+ const evidence:DestinationEvidence[]=[];
+ for(const m of admission.members)evidence.push(await destinationEvidence(db,m.playerId,source,context,rules,training,{admission,cutoffs}));
+ const guards=[...new Set([...scopeGuards,...evidence.flatMap(e=>e.guards)])];
+ const {results}=await db.prepare(`SELECT m.*,d.scope_hash,d.phase,d.source_revision FROM progression_daily_manifest m
+ JOIN progression_daily_events d ON d.event_id=m.event_id WHERE m.event_id=? AND m.player_id>? AND m.player_id<=? ORDER BY m.player_id`).bind(admission.boundary.eventId,afterPlayerId,admission.nextPlayerId).all<DestinationMember>();
+ const persisted=new Map(results.map(m=>[m.player_id,m]));
+ check(results.every(m=>evidence.some(e=>e.unit.playerId===m.player_id)),'unexpected persisted destination member');
+ return {admission,evidence,guards,persisted};
+}
+/** Atomic append of a bounded canonical page; existing identical rows replay.
+ * Exact per-player and shared club/season guards are in the same mutation batch.
+ * A later page cannot skip a player: the existing next-ID write guard is reused. */
+export async function appendIsolatedDestinationPage(db:Database,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules,afterPlayerId=0,limit=DAILY_DESTINATION_PAGE_SIZE){
+ const p=await prepareDestinationPage(db,source,context,rules,training,afterPlayerId,limit),writes:Statement[]=[];
+ for(const e of p.evidence){
+  const prior=p.persisted.get(e.unit.playerId);
+  if(prior)check(matchesDestinationEvidence(prior,e),'conflicting frozen member retry');
+  else writes.push(...destinationManifestWrites(db,e));
+ }
+ await db.batch([...p.guards,...writes]);
+ return {count:p.evidence.length,nextPlayerId:p.admission.nextPlayerId,hasMore:p.admission.hasMore};
+}
+/** Recompute every member using canonical rules, with common evidence only once
+ * per bounded page. A changed input causes the whole verification page to fail. */
+export async function verifyIsolatedDestinationPage(db:Database,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules,afterPlayerId=0,limit=DAILY_DESTINATION_PAGE_SIZE){
+ const p=await prepareDestinationPage(db,source,context,rules,training,afterPlayerId,limit);
+ for(const e of p.evidence)check(matchesDestinationEvidence(p.persisted.get(e.unit.playerId),e),'invalid sealed destination member');
+ await db.batch(p.guards);
+ return {count:p.evidence.length,nextPlayerId:p.admission.nextPlayerId,hasMore:p.admission.hasMore};
 }
 /** Validate stored cutoff before any units can be granted. A replay uses the
  * immutable request, not a recalculation from already changed roster values. */
 export async function verifyIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
  const e=await destinationEvidence(db,playerId,source,context,rules,training),m=await destinationMember(db,e.unit.eventId,playerId);
- check(m&&m.request_hash===e.unit.requestHash&&m.frozen_payload_json===e.payloadJson&&m.frozen_xp_json===e.xpJson&&m.affiliation_episode===(e.cutoff?.member.affiliationEpisode??null)&&m.training_input_json===(e.cutoff?JSON.stringify(e.cutoff.input):null)&&m.before_hash===e.unit.beforeHash&&m.after_hash===e.unit.afterHash&&m.history_hash===e.unit.historyHash&&m.derived_hash===e.unit.projectedDerivedHash&&m.change_count===e.unit.changeCount&&m.training_freeze_hash===e.unit.trainingCandidateHash,'invalid sealed destination member');
+ check(matchesDestinationEvidence(m,e),'invalid sealed destination member');
 }
 export async function commitIsolatedDestinationMember(db:Database,playerId:number,source:WorldV1,context:ProgressionContext,rules:NaturalNumericalRules,training:TrainingNumericalRules){
  const next=nextDailyBoundary(source),m=await destinationMember(db,next.eventId,playerId);

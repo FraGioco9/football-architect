@@ -8,7 +8,7 @@ import {createPrivateProgressionContext} from '../src/domain/progression/private
 import {initializePrivateProgression} from '../src/domain/progression/private-progression-repository.ts';
 import {readDailyAdmissionPage} from '../src/domain/progression/daily-event-admission.ts';
 import {prepareDestinationTrainingInput,reconcileClubTrainingConfiguration} from '../src/domain/progression/training-configuration-repository.ts';
-import {prepareIsolatedDestinationUnit,appendIsolatedDestinationMember,commitIsolatedDestinationMember,inspectIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
+import {prepareIsolatedDestinationUnit,appendIsolatedDestinationMember,appendIsolatedDestinationPage,commitIsolatedDestinationMember,inspectIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
 import {openIsolatedDailyManifest,sealIsolatedDailyManifest,beginIsolatedDailyProcessing,beginIsolatedDailyReconciliation,reconcileIsolatedDailyPage,completeIsolatedDailyEvent,isolatedDailyCompletionGuard} from '../src/domain/progression/daily-event-manifest-repository.ts';
 test('native destination-day admission, durable freeze and isolated atomic processing',async()=>{
  const bindings=env as any,db=bindings.DB as Database;
@@ -48,7 +48,10 @@ test('native destination-day admission, durable freeze and isolated atomic proce
  expect(first).toEqual(plan);
  expect(await appendIsolatedDestinationMember(db,1,world,context,rules,training)).toEqual(first);
  await expect(sealIsolatedDailyManifest(db,world,context,rules,training)).rejects.toThrow(/incomplete/);
- for(const playerId of [2,3,6])await appendIsolatedDestinationMember(db,playerId,world,context,rules,training);
+ await expect(appendIsolatedDestinationPage(db,world,context,rules,training,2,2)).rejects.toThrow();
+ expect(await appendIsolatedDestinationPage(db,world,context,rules,training,0,2)).toEqual({count:2,nextPlayerId:2,hasMore:true});
+ expect(await appendIsolatedDestinationPage(db,world,context,rules,training,0,2)).toEqual({count:2,nextPlayerId:2,hasMore:true});
+ expect(await appendIsolatedDestinationPage(db,world,context,rules,training,2,2)).toEqual({count:2,nextPlayerId:6,hasMore:false});
  const before=await db.prepare('SELECT residual_units FROM player_attribute_xp_state WHERE player_id=1 AND attribute_id=?').bind('speed').first<{residual_units:number}>();
  await db.prepare("UPDATE player_attribute_xp_state SET residual_units=CASE WHEN residual_units=0 THEN 1 ELSE 0 END WHERE player_id=1 AND attribute_id='speed'").run();
  await expect(sealIsolatedDailyManifest(db,world,context,rules,training)).rejects.toThrow();
@@ -142,7 +145,9 @@ test('native destination-day admission, durable freeze and isolated atomic proce
  const next=await openIsolatedDailyManifest(db,day8,context);
  expect(next.expectedCount).toBe(4);
  expect(next.eventId).not.toBe(id);
- for(const playerId of [1,2,3,6])await appendIsolatedDestinationMember(db,playerId,day8,context,rules,training);
+ const individual=await prepareIsolatedDestinationUnit(db,6,day8,context,rules,training);
+ expect(await appendIsolatedDestinationPage(db,day8,context,rules,training)).toEqual({count:4,nextPlayerId:6,hasMore:false});
+ expect(await appendIsolatedDestinationMember(db,6,day8,context,rules,training)).toEqual(individual);
  await beginIsolatedDailyProcessing(db,day8,context,rules,training);
  for(const playerId of [1,2,3,6])await commitIsolatedDestinationMember(db,playerId,day8,context,rules,training);
  await beginIsolatedDailyReconciliation(db,day8,context);
