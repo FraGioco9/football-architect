@@ -2,6 +2,7 @@
 import {execFileSync,spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 const rules=[
  ["legacy-private-camel-prefix-review","(^|[^[:alnum:]_])__[fF][aA][A-Z0-9][[:alnum:]_]*([^[:alnum:]_]|$)",false],
  ["legacy-brand-separators-review","football[[:space:]_.:/-]*architect",true],
@@ -160,6 +161,53 @@ export function auditRecordChunks(name,records,limit=900){
  if(rows.length)chunks.push(frame(start,rows));
  return chunks;
 }
+// Verify recovered native log frames independently of the inventory producer.
+// Missing, truncated, duplicated, stale-head or corrupted evidence fails closed.
+export function verifyAuditLog(log,expectedHead){
+ const fail=reason=>{throw Error('Invalid brand audit manifest: '+reason);};
+ const integer=n=>Number.isSafeInteger(n)&&n>=0;
+ if(!/^[a-f0-9]{40}$/.test(expectedHead))fail('expected exact commit');
+ let begin,end,chunks=0,records=0;
+ const groups=new Map();
+ for(const line of log.split(/\r?\n/)){
+  const marker=line.match(/\bBRAND_AUDIT_V2_(BEGIN|ITEM|END) /);
+  if(!marker)continue;
+  let value;
+  try{value=JSON.parse(line.slice(marker.index+marker[0].length));}catch{fail('malformed frame');}
+  if(!value||typeof value!=='object'||Array.isArray(value))fail('invalid frame');
+  if(end)fail('frame after END');
+  if(marker[1]==='BEGIN'){
+   if(begin||value.head!==expectedHead||!['trackedPaths','rules','identifiers','nonCodeIdentifiers','groups'].every(key=>integer(value[key]))||!value.trackedPaths||value.groups!==value.rules+value.identifiers+value.nonCodeIdentifiers+1)fail('BEGIN metadata');
+   begin=value;continue;
+  }
+  if(!begin)fail('frame before BEGIN');
+  if(marker[1]==='END'){end=value;continue;}
+  const {name,total,digest,start,records:rows}=value;
+  if(typeof name!=='string'||! /^(?:filenames|(?:rule|symbol|noncode-symbol):.+)$/.test(name)||!integer(total)||total>begin.trackedPaths||!integer(start)||! /^[a-f0-9]{64}$/.test(digest)||!Array.isArray(rows)||(!rows.length&&total!==0))fail('ITEM metadata');
+  let group=groups.get(name);
+  if(!group){group={total,digest,rows:[],paths:new Set()};groups.set(name,group);}
+  else if(group.rows.length===group.total)fail('duplicate completed group');
+  if(group.total!==total||group.digest!==digest||start!==group.rows.length||start+rows.length>total)fail('chunk sequence '+name);
+  const lexical=name.startsWith('symbol:')||name.startsWith('noncode-symbol:');
+  for(const row of rows){
+   const path=lexical&&Array.isArray(row)?row[0]:row;
+   if(typeof path!=='string'||!path||group.paths.has(path)||(lexical&&(!Array.isArray(row)||row.length!==2||!integer(row[1])||row[1]===0)))fail('invalid or duplicate path '+name);
+   group.paths.add(path);group.rows.push(row);
+  }
+  chunks++;records+=rows.length;
+ }
+ if(!begin||!end||end.head!==expectedHead||end.groups!==groups.size||begin.groups!==groups.size||end.chunks!==chunks||end.records!==records)fail('manifest totals');
+ const counts={rule:0,symbol:0,'noncode-symbol':0,filenames:0};
+ for(const [name,group] of groups){
+  counts[name.split(':')[0]]++;
+  if(group.rows.length!==group.total||createHash('sha256').update(JSON.stringify(group.rows)).digest('hex')!==group.digest)fail('group completeness or digest '+name);
+ }
+ if(counts.rule!==begin.rules||counts.symbol!==begin.identifiers||counts['noncode-symbol']!==begin.nonCodeIdentifiers||counts.filenames!==1)fail('group types');
+ return {head:expectedHead,trackedPaths:begin.trackedPaths,groups:groups.size,chunks,records};
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- console.log(JSON.stringify(inventory(process.cwd(),process.argv[2]||'HEAD'),null,2));
+ if(process.argv[2]==='--verify-log'){
+  if(process.argv.length!==5)throw Error('Usage: --verify-log <native-log-file> <exact-head>');
+  console.log(JSON.stringify(verifyAuditLog(readFileSync(process.argv[3],'utf8'),process.argv[4]),null,2));
+ }else console.log(JSON.stringify(inventory(process.cwd(),process.argv[2]||'HEAD'),null,2));
 }

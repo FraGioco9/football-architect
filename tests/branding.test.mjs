@@ -81,7 +81,7 @@ test("desktop horizontal logo fits its SVG viewBox without clipping", () => {
 // Report the complete read-only tracked-path inventory on the existing native CI lane.
 // This diagnostic neither rewrites source nor treats retained legacy evidence as an error.
 if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout namespace inventory',async()=>{
- const {inventory,identifierInventory,nonCodeIdentifierInventory,auditRecordChunks}=await import('../tools/brand-namespace-audit.mjs');
+ const {inventory,identifierInventory,nonCodeIdentifierInventory,auditRecordChunks,verifyAuditLog}=await import('../tools/brand-namespace-audit.mjs');
  const result=inventory(process.cwd(),'HEAD');
  const symbols=identifierInventory(process.cwd(),result.head);
  const nonCode=nonCodeIdentifierInventory(process.cwd(),result.head);
@@ -95,14 +95,17 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  for(const item of symbols.identifiers)groups.push({name:'symbol:'+item.identifier,records:item.matches.map(match=>[match.path,match.occurrences])});
  for(const item of nonCode.identifiers)groups.push({name:'noncode-symbol:'+item.identifier,records:item.matches.map(match=>[match.path,match.occurrences])});
  let chunks=0;
- console.log('BRAND_AUDIT_V2_BEGIN '+JSON.stringify({head:result.head,trackedPaths:result.trackedPaths,rules:result.groups.length,identifiers:symbols.identifiers.length,nonCodeIdentifiers:nonCode.identifiers.length,groups:groups.length}));
+ const frames=['BRAND_AUDIT_V2_BEGIN '+JSON.stringify({head:result.head,trackedPaths:result.trackedPaths,rules:result.groups.length,identifiers:symbols.identifiers.length,nonCodeIdentifiers:nonCode.identifiers.length,groups:groups.length})];
  for(const group of groups){
   for(const chunk of auditRecordChunks(group.name,group.records)){
-   console.log('BRAND_AUDIT_V2_ITEM '+JSON.stringify(chunk));
+   frames.push('BRAND_AUDIT_V2_ITEM '+JSON.stringify(chunk));
    chunks++;
   }
  }
- console.log('BRAND_AUDIT_V2_END '+JSON.stringify({head:result.head,groups:groups.length,chunks,records:groups.reduce((sum,group)=>sum+group.records.length,0)}));
+ const records=groups.reduce((sum,group)=>sum+group.records.length,0);
+ frames.push('BRAND_AUDIT_V2_END '+JSON.stringify({head:result.head,groups:groups.length,chunks,records}));
+ assert.deepEqual(verifyAuditLog(frames.join('\n'),result.head),{head:result.head,trackedPaths:result.trackedPaths,groups:groups.length,chunks,records});
+ for(const frame of frames)console.log(frame);
 
  // These four coordinated runtime contracts are migrated as a unit.
  // The only retained lexical matches are explicit negative browser assertions.
@@ -335,4 +338,29 @@ test('B14a Transfers free-agent presentation and skeleton animation use canonica
  assert.ok(css.includes('animation:fc-transfers-pulse 1.2s ease-in-out infinite alternate'));
  assert.ok(css.includes('@keyframes fc-transfers-pulse{to{opacity:.35}}'));
  assert.ok(!css.includes('fa'+'-transfers-pulse'));
+});
+
+test('B17e native audit log verification fails closed on incomplete or corrupted evidence',async()=>{
+ const {verifyAuditLog}=await import('../tools/brand-namespace-audit.mjs');
+ const {createHash}=await import('node:crypto');
+ const head='a'.repeat(40),other='b'.repeat(40);
+ const frame=(type,data)=>'2026-12-04T00:00:00Z # BRAND_AUDIT_V2_'+type+' '+JSON.stringify(data);
+ const begin=frame('BEGIN',{head,trackedPaths:3,rules:1,identifiers:1,nonCodeIdentifiers:1,groups:4});
+ const end=frame('END',{head,groups:4,chunks:5,records:4});
+ const item=(name,all,start,rows)=>frame('ITEM',{name,total:all.length,digest:createHash('sha256').update(JSON.stringify(all)).digest('hex'),start,records:rows});
+ const rows=[['a.js',1],['b.js',2]],symbol='fa'+'Sample';
+ const parts=[begin,item('rule:example',['a.js'],0,['a.js']),item('filenames',[],0,[]),item('symbol:'+symbol,rows,0,rows.slice(0,1)),item('symbol:'+symbol,rows,1,rows.slice(1)),item('noncode-symbol:'+symbol,[['logo.svg',1]],0,[['logo.svg',1]]),end];
+ const parse=lines=>verifyAuditLog(['unrelated',...lines,'ok'].join('\n'),head);
+ assert.deepEqual(parse(parts),{head,trackedPaths:3,groups:4,chunks:5,records:4});
+ assert.throws(()=>verifyAuditLog(parts.join('\n'),other));
+ assert.throws(()=>parse(parts.filter((_,i)=>i!==4)));
+ assert.throws(()=>parse(parts.map((line,i)=>i===4?line.slice(0,-2):line)));
+ assert.throws(()=>parse(parts.map((line,i)=>i===4?line.replace('b.js','c.js'):line)));
+ assert.throws(()=>parse(parts.map((line,i)=>i===4?line.replace('b.js','a.js'):line)));
+ assert.throws(()=>parse(parts.map((line,i)=>i===4?line.replace('"start":1','"start":0'):line)));
+ assert.throws(()=>parse([...parts.slice(0,3),parts[2],...parts.slice(3)]));
+ assert.throws(()=>parse([...parts,parts[0]]));
+ assert.throws(()=>parse(parts.slice(0,-1)));
+ assert.throws(()=>parse(parts.map((line,i)=>i===6?line.replace('"records":4','"records":5'):line)));
+ assert.throws(()=>parse(parts.map((line,i)=>i===5?line.replace('noncode-symbol:','symbol:'):line)));
 });
