@@ -6,8 +6,6 @@ import {changePlayerPassword,revokeOtherSessions,deletePlayerAccount,updatePlaye
 import {requestPasswordReset,completePasswordReset} from './player-password-reset.ts';
 import {registerPlayer,verifyPlayerEmail,type VerificationDelivery} from './player-registration.ts';
 import {readAccountPermissions} from './account-permissions.ts';
-import {authorizeUnifiedAdmin} from './unified-admin-authorization.ts';
-import {readWorld} from './world-repository.ts';
 import {sessionClubAuthority} from './club-role-authority.ts';
 import {readClubRoleAccount} from './club-role-account-read.ts';
 import {digestOpaqueToken} from './session-tokens.ts';
@@ -23,7 +21,7 @@ export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:strin
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
- const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/club-roles':'GET','/api/player/admin/world':'GET'};
+ const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/club-roles':'GET'};
  const inbox=inboxRoute(path);
  const coach=coachNonEconomicRoute(path);
  const invitation=coachInvitationRoute(path);
@@ -122,10 +120,6 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    if(path==='/api/player/account/change-password')return json(200,await changePlayerPassword(db,session,payload,now),{'Set-Cookie':set('',true)});
    if(path==='/api/player/account/revoke-other-sessions')return json(200,await revokeOtherSessions(db,session,now));
    return json(200,await deletePlayerAccount(db,session,payload,now),{'Set-Cookie':set('',true)});
-  }
-  if(path==='/api/player/admin/world'){
-   const authorized=await authorizeUnifiedAdmin(db,token,now,'admin.world.read');
-   return json(200,{world:await readWorld(db)});
   }
   if(path==='/api/player/sessions'){
    const rows=await db.prepare('SELECT token_digest,created_at,last_seen_at,expires_at FROM player_sessions WHERE account_id=? AND credential_version=(SELECT credential_version FROM player_accounts WHERE id=?) AND created_at>0 AND created_at<=? AND last_seen_at>=created_at AND last_seen_at<=? AND last_seen_at>? AND expires_at>? AND expires_at<=created_at+2592000 ORDER BY created_at DESC LIMIT 100').bind(session.actor.id,session.actor.id,now,now,now-604800,now).all<{token_digest:string;created_at:number;last_seen_at:number;expires_at:number}>();

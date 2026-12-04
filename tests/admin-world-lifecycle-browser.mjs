@@ -8,7 +8,10 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   for(const page of [admin,publicPage])page.on('pageerror',e=>errors.push(e.message));
   await admin.goto(origin+'/admin');
   assert.equal(await admin.locator('#admin-email,#admin-password,[data-admin-login]').count(),0);
-  assert.equal(await admin.evaluate(()=>fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status)),410);
+  for(const path of ['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start']){
+   assert.equal(await admin.evaluate(path=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status),path),404);
+  }
+  assert.equal(await admin.evaluate(()=>fetch('/api/player/admin/world').then(r=>r.status)),404);
   await admin.locator('#app-admin[data-admin-access="denied"]').waitFor({state:'attached'});
   assert.equal(await admin.locator('#main-content').innerText(),'');
   await admin.locator('#app-nav-profile').click();

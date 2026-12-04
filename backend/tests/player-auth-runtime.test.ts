@@ -34,7 +34,11 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   expect((await request('/api/admin/seasons/prepare',{}, {Cookie:cookieHeader})).status).toBe(403);
   await db.prepare("DELETE FROM account_permissions WHERE permission='admin.world.read'").run();
   expect((await request('/api/admin/world',undefined,{Cookie:cookieHeader})).status).toBe(403);
-  expect((await request('/api/admin/login',{email:'legacy-mapped@example.invalid',password})).status).toBe(410);
+  for(const path of ['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start']){
+   expect((await request(path,{}, {Cookie:cookieHeader})).status).toBe(404);
+   expect((await request(path,undefined,{Cookie:cookieHeader})).status).toBe(404);
+  }
+  expect((await request('/api/player/admin/world',undefined,{Cookie:cookieHeader})).status).toBe(404);
   await db.prepare('DELETE FROM player_admin_operator_links WHERE player_account_id=?').bind('player-1').run();
   await db.prepare('DELETE FROM admin_accounts WHERE id=?').bind('legacy-mapped').run();
  });
@@ -94,7 +98,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
  it('returns server-derived permissions and checks Admin read/write separately',async()=>{
   const {authorizeUnifiedAdmin}=await import('../src/unified-admin-authorization.ts');
   const signed=await login(),token=cookie(signed).split('=')[1],csrf=(await signed.json() as any).csrfToken;
-  expect((await request('/api/player/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
+  expect((await request('/api/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
   const empty=await request('/api/player/permissions',undefined,{Cookie:'fa_player_local='+token});
   expect(await empty.json()).toEqual({permissions:[],inboxUnreadCount:0,clubAuthority:{status:'available',clubKey:null,formalPresident:false,formalCoach:false,effectivePresident:false,effectiveCoach:false,coachStatus:null,capabilities:[]}});
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.read')).rejects.toMatchObject({status:403});
@@ -102,16 +106,16 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.read')).rejects.toMatchObject({status:403});
   await db.prepare('INSERT INTO account_permissions(account_id,permission,granted_at) VALUES (?,?,?)').bind('player-1','admin.world.read',Math.floor(Date.now()/1000)).run();
   // Permissions without an approved historical operator link are insufficient.
-  expect((await request('/api/player/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
+  expect((await request('/api/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
   const now=Math.floor(Date.now()/1000);
   await db.prepare("DELETE FROM admin_accounts WHERE email_normalized='player@example.invalid'").run();
   await db.prepare('INSERT INTO admin_accounts(id,email_normalized,password_verifier,created_at) VALUES(?,?,?,?)')
    .bind('read-legacy','player@example.invalid','synthetic-audit-only',now).run();
   await db.prepare('INSERT INTO player_admin_operator_links(player_account_id,legacy_admin_account_id,linked_at) VALUES(?,?,?)')
    .bind('player-1','read-legacy',now).run();
-  expect((await request('/api/player/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(200);
+  expect((await request('/api/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(200);
   await db.prepare("UPDATE admin_accounts SET enabled=0 WHERE id='read-legacy'").run();
-  expect((await request('/api/player/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
+  expect((await request('/api/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
   await db.prepare("UPDATE admin_accounts SET enabled=1 WHERE id='read-legacy'").run();
   expect((await authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.read')).actor.id).toBe('player-1');
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.write',csrf)).rejects.toMatchObject({status:403});
@@ -119,7 +123,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.write','0'.repeat(64))).rejects.toMatchObject({status:403});
   expect((await authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.write',csrf)).actor.id).toBe('player-1');
   await db.prepare("DELETE FROM account_permissions WHERE permission='admin.access'").run();
-  expect((await request('/api/player/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
+  expect((await request('/api/admin/world',undefined,{Cookie:'fa_player_local='+token})).status).toBe(403);
   await expect(authorizeUnifiedAdmin(db,token,Math.floor(Date.now()/1000),'admin.world.write',csrf)).rejects.toMatchObject({status:403});
  });
 
@@ -198,7 +202,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
    .bind('player-1','admin.world.read',Math.floor(Date.now()/1000)).run();
   expect((await request('/api/player/permissions',undefined,{Cookie:otherCookie})).status).toBe(200);
   expect(await (await request('/api/player/permissions',undefined,{Cookie:otherCookie})).json()).toEqual({permissions:[],inboxUnreadCount:0,clubAuthority:{status:'available',clubKey:null,formalPresident:false,formalCoach:false,effectivePresident:false,effectiveCoach:false,coachStatus:null,capabilities:[]}});
-  expect((await request('/api/player/admin/world',undefined,{Cookie:otherCookie})).status).toBe(403);
+  expect((await request('/api/admin/world',undefined,{Cookie:otherCookie})).status).toBe(403);
   const forbidden=await request('/api/player/account/revoke-other-sessions',{}, {Cookie:otherCookie,'X-CSRF-Token':primaryCsrf});
   expect(forbidden.status).toBe(403);
   const revoked=await request('/api/player/account/revoke-other-sessions',{}, {Cookie:otherCookie,'X-CSRF-Token':otherCsrf});

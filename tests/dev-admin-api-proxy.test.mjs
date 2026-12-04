@@ -31,7 +31,7 @@ test('rejects external destinations, unsafe paths, non-loopback clients and unap
 test('forwards bounded same-origin API requests, Origin and cookies, without redirects or forwarded source trust',async()=>{
  const upstream=createServer(async(req,res)=>{
   let body='';for await(const chunk of req)body+=chunk;
-  assert.equal(req.headers.origin,'http://localhost:2000');assert.equal(req.headers.cookie,'fa_admin_local=synthetic');
+  assert.equal(req.headers.origin,'http://app.localhost:2000');assert.equal(req.headers.cookie,'fa_admin_local=synthetic');
   assert.equal(req.headers['x-forwarded-for'],undefined);
   assert.deepEqual(JSON.parse(body),{email:'synthetic@example.invalid',password:'test-only-password'});
   res.writeHead(200,{'Content-Type':'application/json','Set-Cookie':['fa_admin_local=synthetic; HttpOnly; SameSite=Strict; Path=/']});res.end('{"ok":true}');
@@ -39,7 +39,7 @@ test('forwards bounded same-origin API requests, Origin and cookies, without red
  const bridge=createServer((req,res)=>proxyAdminApi(req,res,{target:'http://127.0.0.1:'+upstream.address().port}));bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
  try{
   const result=await new Promise((resolve,reject)=>{
-   const r=request({hostname:'127.0.0.1',port:bridge.address().port,path:'/api/admin/login',method:'POST',headers:{Host:'localhost:2000',Origin:'http://localhost:2000','Content-Type':'application/json',Cookie:'fa_admin_local=synthetic','X-Forwarded-For':'evil'}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body,cookie:res.headers['set-cookie']}))});r.on('error',reject);r.end(JSON.stringify({email:'synthetic@example.invalid',password:'test-only-password'}));
+   const r=request({hostname:'127.0.0.1',port:bridge.address().port,path:'/api/player/login',method:'POST',headers:{Host:'app.localhost:2000',Origin:'http://app.localhost:2000','Content-Type':'application/json',Cookie:'fa_admin_local=synthetic','X-Forwarded-For':'evil'}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body,cookie:res.headers['set-cookie']}))});r.on('error',reject);r.end(JSON.stringify({email:'synthetic@example.invalid',password:'test-only-password'}));
   });assert.equal(result.status,200);assert.equal(result.body,'{"ok":true}');assert.match(result.cookie[0],/HttpOnly/);
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
@@ -682,4 +682,14 @@ test('#675 Season 0 confirmations use the exact protected POST through the local
   }
   assert.equal(seen.length,3,'rejected methods, paths, LAN and oversized bodies never reach the Worker');
  }finally{upstream.closeAllConnections();await new Promise(resolve=>upstream.close(resolve))}
+});
+
+// API-CLEANUP-01 A02: retired paths must not be forwarded, even with credentials.
+test('retired Admin routes and duplicate World read are not proxied',async()=>{
+ const paths=['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start','/api/player/admin/world'];
+ for(const path of paths)for(const method of ['GET','POST']){
+  const res=response();
+  await proxyAdminApi({...req(path,'127.0.0.1','app.localhost:2000'),method},res,{target:'http://127.0.0.1:8787'});
+  assert.equal(res.status,404,path+' '+method);
+ }
 });
