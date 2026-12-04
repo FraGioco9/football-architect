@@ -202,6 +202,10 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  assert.ok(read('assets/competition-rewards.css').includes('.'+canonicalRewardRow+':last-child{'),canonicalRewardRow+' last child CSS');
  assert.ok(read('tools/render-competition-rewards.mjs').includes('class="'+canonicalRewardRow+'"'),canonicalRewardRow+' helper');
 
+ // Awards runtime section heading IDs are paired with aria-labelledby.
+ const retiredAwardHeading='fa'+'-awards-title-';
+ assert.equal(symbols.identifiers.some(value=>value.identifier.startsWith(retiredAwardHeading)),false,retiredAwardHeading+' must not remain in tracked sources');
+
  // The classic route registry is a transient global, not a persisted key.
  const retiredRouteRegistry='fa'+'RoutesRegistry';
  assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRouteRegistry),false,retiredRouteRegistry+' must not remain in tracked sources');

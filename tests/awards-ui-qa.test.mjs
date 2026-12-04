@@ -119,3 +119,9 @@ test("AWARDS-02-UI-QA-10: section headings are 16px and champion uses approved c
  assert.ok(line);
  assert.deepEqual(JSON.parse(line.slice(line.indexOf("["),line.lastIndexOf("]")+1)),["M4 10l6.5 6L16 6l5.5 10L28 10l-2.5 14h-19Z","M7 27h18","M5.3 9a1.3 1.3 0 1 0-2.6 0 1.3 1.3 0 1 0 2.6 0Z","M17.3 5a1.3 1.3 0 1 0-2.6 0 1.3 1.3 0 1 0 2.6 0Z","M29.3 9a1.3 1.3 0 1 0-2.6 0 1.3 1.3 0 1 0 2.6 0Z"]);
 });
+
+test("AWARDS: runtime section heading uses canonical ID and matching accessible label",()=>{
+ assert.ok(awards.includes('const titleId="fc-awards-title-"+id+"-"+index;'));
+ assert.match(awards,/label\.id=titleId;section\.setAttribute\("aria-labelledby",titleId\);section\.append\(label\)/);
+ assert.ok(!awards.includes("fa"+"-awards-title-"));
+});

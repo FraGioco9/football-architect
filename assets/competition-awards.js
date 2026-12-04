@@ -103,7 +103,7 @@ function render(context){
   if(id!==lastSection){
    const section=el("section","fa-awards-section fa-awards-"+id);
    const [name,key]=sectionNames[id];
-   if(name){const titleId="fa-awards-title-"+id+"-"+index;const label=el("h3","fa-awards-section-title",name,key);label.id=titleId;section.setAttribute("aria-labelledby",titleId);section.append(label);}
+   if(name){const titleId="fc-awards-title-"+id+"-"+index;const label=el("h3","fa-awards-section-title",name,key);label.id=titleId;section.setAttribute("aria-labelledby",titleId);section.append(label);}
    grid=el("div","fa-awards-grid");section.append(grid);wrap.append(section);lastSection=id;
   }
   const card=el("article","fa-awards-card fa-awards-card-"+award.id);card.dataset.awardId=award.id;
