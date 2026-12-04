@@ -125,11 +125,11 @@ test('dispersed page with 100 distinct clubs',async()=>{
  const db:Database={...f.db,batch:async(sts)=>{const a=await f.db.batch(sts);const raw=a.at(-1)?.results[0]?.snapshot;if(typeof raw==='string')rawSizes.push(Buffer.byteLength(raw));return a;}};
  const results=[];
  for(const limit of [100,75,50,25]){
-  const outcome=await members(db,src(f),0,limit).then(e=>({accepted:true,count:e.page.members.length,hasMore:e.page.hasMore}),e=>({accepted:false,error:String(e)}));
+  const outcome=await members(db,src(f),0,limit).then(e=>({accepted:true as const,count:e.page.members.length,hasMore:e.page.hasMore}),e=>({accepted:false as const,error:String(e)}));
   results.push({limit,rawBytes:rawSizes.at(-1),...outcome});
  }
  console.log('DISPERSED_PAGE_PROBE',JSON.stringify(results));
- assert.equal(results[0].accepted,true);assert.equal(results[0].count,50);assert.equal(results[0].hasMore,true);
+ const first=results[0];assert.ok(first.accepted,'expected successful bounded page');assert.equal(first.count,50);assert.equal(first.hasMore,true);
  assert.equal(results[2].accepted,true);assert.ok(results[2].rawBytes!<500000);
  let cursor=0;const actual:number[]=[];
  for(;;){const e=await members(db,src(f),cursor,100);await f.db.batch(e.guards);actual.push(...e.page.members.map(m=>m.playerId));cursor=e.page.nextPlayerId;if(!e.page.hasMore)break;}
