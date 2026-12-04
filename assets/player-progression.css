@@ -5,11 +5,12 @@
 .app-progression-controls{position:relative;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) 64px;flex:0 0 264px;min-width:0;align-items:center;gap:8px;min-height:44px;margin:0}
 .app-progression-controls:not([data-period="season"]):not(:has([data-progression-filter="season"]:not(.is-reserved))){grid-template-columns:minmax(0,1fr)}
 .app-progression-controls:not([data-period="season"]) .app-progression-filter.is-reserved{display:none}
-.app-progression-filter[data-progression-filter="season"] .language-trigger{display:grid;grid-template-columns:minmax(0,1fr) 16px;justify-items:center;align-items:center;padding-inline:7px;gap:4px;min-width:0;font-variant-numeric:tabular-nums}
+.app-progression-filter[data-progression-filter="season"]{--season-inline:7px;--season-icon:16px;--season-gap:4px}
+.app-progression-filter[data-progression-filter="season"] .language-trigger{display:grid;grid-template-columns:minmax(0,1fr) var(--season-icon);justify-items:center;align-items:center;padding-inline:var(--season-inline);gap:var(--season-gap);min-width:0;font-variant-numeric:tabular-nums}
 .app-progression-filter[data-progression-filter="season"] .language-trigger>span{width:100%;text-align:center;line-height:1.3}
 .app-progression-filter[data-progression-filter="season"] .language-chevron{width:16px;height:16px;justify-self:center;align-self:center}
-.app-progression-filter[data-progression-filter="season"] .language-menu{min-width:64px}
-.app-progression-filter[data-progression-filter="season"] .language-option{display:grid;place-items:center;text-align:center;padding-inline:6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal}
+.app-progression-filter[data-progression-filter="season"] .language-menu{min-width:64px;padding-inline:0}
+.app-progression-filter[data-progression-filter="season"] .language-option{display:grid;place-items:center;text-align:center;margin-inline:0;padding-inline:var(--season-inline) calc(var(--season-inline) + var(--season-icon) + var(--season-gap));font:inherit;font-variant-numeric:tabular-nums;line-height:1.3;white-space:nowrap;overflow-wrap:normal}
 .app-progression-filter.language-control{position:relative;min-width:0;max-width:100%;font-size:13px}
 .app-progression-filter.is-reserved{visibility:hidden;pointer-events:none}
 .app-progression-filter .language-trigger{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-width:0;min-height:44px;height:44px;white-space:nowrap;font:inherit}
@@ -82,7 +83,7 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}
 @media(hover:hover){.app-progression-attribute:hover,.app-progression-group-toggle:hover{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}}
 @media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}}
-@media(max-width:620px){.app-progression-toolbar{flex-direction:column;align-items:stretch;gap:4px}.app-progression-controls{flex:none;width:100%;margin:0}.app-progression-legend-wrap{flex:none;order:1}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-frame{padding:6px 6px 20px}.app-progression-attributes-panel{padding:12px}.app-progression-actions{gap:6px}.app-progression-actions .app-link{padding-inline:9px}}
+@media(max-width:620px){.app-progression-toolbar{flex-direction:column;align-items:stretch;gap:4px}.app-progression-controls{flex:none;width:100%;margin:0}.app-progression-legend-wrap{flex:none;order:1}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-filter[data-progression-filter="season"] .language-option{font-size:12px}.app-progression-frame{padding:6px 6px 20px}.app-progression-attributes-panel{padding:12px}.app-progression-actions{gap:6px}.app-progression-actions .app-link{padding-inline:9px}}
 @media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr);row-gap:12px}.app-progression-plot{height:260px}.app-progression-group-toggle,.app-progression-attribute{min-height:44px}.app-progression-legend-item{min-height:32px} .app-progression-tooltip{max-inline-size:min(208px,calc(100% - 16px))}}
 
 /* D12 Overview: reserve the arrow on the left of the existing numeric

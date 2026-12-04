@@ -91,7 +91,7 @@ test('D12 localizes renderer controls and actual sources in all supported langua
   const w=progressionWords(locale);assert.equal(Object.keys(w).length,30);
   assert.ok(Object.values(w).every(v=>typeof v==='string'&&v.length));
   const label=progressionMarkerDescription({attribute:'passing',before:60,after:62,delta:2,season:1,day:3,committedAt:time,sources:['natural_development']},()=> 'Passing',locale);
-  assert.match(label,/60 → 62 \(\+2\)/);assert.ok(label.includes(w.natural_development));
+  assert.match(label,/Passing: 62 \(\+2\)/);assert.ok(label.includes(w.natural_development));
  }
 });
 test('D12 series identity is stable across selections and both themes',()=>{
@@ -319,11 +319,21 @@ test('D12 compact tooltip shows attribute value, actual time and sources only',(
  const marker={attribute:'passing',before:60,after:62,delta:2,season:1,day:3,committedAt:time,sources:['natural_development']};
  const stamp=progressionLocalTimestamp(time);
  for(const locale of ['en','it','de','es','fr']){
-  assert.deepEqual(progressionPointDescription({...marker,kind:'event'},()=> 'Passing',locale),['Passing: 60 → 62 (+2)',stamp,progressionWords(locale).natural_development]);
+  assert.deepEqual(progressionPointDescription({...marker,kind:'event'},()=> 'Passing',locale),['Passing: 62 (+2)',stamp,progressionWords(locale).natural_development]);
   for(const kind of ['start','end','both'])assert.deepEqual(progressionPointDescription({...marker,kind,y:62,committedAt:null},()=> 'Passing',locale),['Passing: 62','','']);
  }
  assert.equal(progressionWords('en').last_7,'Last 7d');assert.equal(progressionWords('en').last_28,'Last 28d');
 });
 test('D12 legend fade only shows directions that can still scroll',()=>{
  for(const [left,width,total,before,after] of [[0,300,200,false,false],[0,300,600,false,true],[150,300,600,true,true],[300,300,600,true,false],[-10,300,600,false,true],[320,300,600,true,false]])assert.deepEqual(progressionLegendEdges(left,width,total),{before,after});
+});
+
+test('D12 training sources collapse to one label without changing match or natural sources',()=>{
+ const marker={attribute:'passing',before:60,after:64,delta:4,committedAt:time,sources:['group_training','individual_training','sporting_experience','natural_development']};
+ for(const locale of ['en','it','de','es','fr']){
+  const w=progressionWords(locale);
+  assert.equal(w.group_training,w.individual_training);
+  assert.deepEqual(progressionMarkerDescription(marker,()=> 'Passing',locale).split('\n'),['Passing: 64 (+4)',progressionLocalTimestamp(time),[w.group_training,w.sporting_experience,w.natural_development].join(' · ')]);
+ }
+ assert.equal(progressionWords('en').sporting_experience,'Match Experience');
 });

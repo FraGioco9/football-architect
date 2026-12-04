@@ -61,7 +61,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await tip.locator('.app-progression-tip-time').isVisible(),false);
    assert.equal(await tip.locator('.app-progression-tip-date').count(),0);
    await plot.press('ArrowRight');await plot.press('ArrowRight');
-   assert.match(await tip.locator('.app-progression-tip-title').innerText(),/60 → 61 \(\+1\)/);
+   assert.match(await tip.locator('.app-progression-tip-title').innerText(),/61 \(\+1\)/);
    assert.match(await tip.locator('.app-progression-tip-time').innerText(),/^03\/12\/2026, \d{2}:\d{2}:\d{2}$/);
    assert.ok(await tip.locator('.app-progression-tip-sources').innerText());
    const card=await tip.boundingBox(),chartFrame=await panel.locator('.app-progression-frame').boundingBox();
@@ -88,7 +88,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    if(paint.above!==null)assert.equal(paint.above,true,'actual paint order above whole plot');
    const tipPlot=await plot.boundingBox();assert.ok(tipPlot&&Math.abs(tipPlot.height-bounds.height)<=1,'tooltip does not resize plot');
    assert.equal(await tip.locator('button').count(),0);
-   await plot.press('ArrowRight');assert.match(await tip.innerText(),/60 → 62 \(\+2\)/);
+   await plot.press('ArrowRight');assert.match(await tip.innerText(),/62 \(\+2\)/);
    await plot.press('End');assert.match(await tip.locator('.app-progression-tip-title').innerText(),/: 62$/);
    await plot.press('Escape');
    await tip.waitFor({state:'hidden'});
@@ -181,6 +181,13 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.match(await seasonTrigger.innerText(),/1$/);
    const alignment=await seasonTrigger.evaluate(el=>{const s=el.querySelector('[data-progression-value]'),icon=el.querySelector('.language-chevron'),a=s.getBoundingClientRect(),b=icon.getBoundingClientRect();return {text:getComputedStyle(s).textAlign,vertical:Math.abs(a.top+a.height/2-b.top-b.height/2)};});
    assert.equal(alignment.text,'center');assert.ok(alignment.vertical<=1);
+   const centers=await seasonPicker.evaluate(el=>{
+    const trigger=el.querySelector('[data-progression-value]'),option=el.querySelector('[data-menu-value="1"]');
+    const center=node=>{const r=document.createRange();r.selectNodeContents(node);const b=r.getBoundingClientRect();return b.left+b.width/2;};
+    return {delta:Math.abs(center(trigger)-center(option)),triggerFont:getComputedStyle(trigger).fontSize,optionFont:getComputedStyle(option).fontSize};
+   });
+   assert.ok(centers.delta<=1.5,JSON.stringify(centers));
+   assert.equal(centers.triggerFont,centers.optionFont);
    const beforeDefault=requests.length;
    await seasonMenu.locator('[data-menu-value="1"]').click();
    assert.equal(new URL(page.url()).searchParams.has('season'),false);
