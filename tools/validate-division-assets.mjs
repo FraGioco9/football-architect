@@ -120,8 +120,13 @@ export function validateModernSvg(raw,id,variant,theme){
  const primary=theme==="light"?p.primaryLight:p.primaryDark,secondary=theme==="light"?"#243039":"#F5F1E8";
  let graph=source.slice(header[0].length);
  if((graph.match(/<g id="Symbol"/g)||[]).length!==1||(graph.match(/<g id="Wordmark"/g)||[]).length!==(variant==="primary"?1:0))fail("new SVG groups");
- graph=graph.replace(/(<g) id="(?:Symbol|Wordmark)(?:Primary|Secondary)?"/g,"$1").replaceAll('fill="'+primary+'"','class="s0"').replaceAll('fill="'+secondary+'"','class="s1"');
- return validateDivisionSvg(header[1]+'<style>.s0 { fill: '+primary+' } .s1 { fill: '+secondary+' }</style>\n'+graph,{primaryHex:primary,secondaryHex:secondary,ivoryHex:secondary},{modern:true});
+ graph=graph.replace(/(<g) id="(?:Symbol|Wordmark)(?:Primary|Secondary)?"/g,"$1");
+ // The legacy restricted parser is reused only to validate a style-based
+ // projection. Return explicit fills: two SVG styles in one shadow root
+ // would otherwise allow the Dark .s0/.s1 rules to recolor Light.
+ const checked=graph.replaceAll('fill="'+primary+'"','class="s0"').replaceAll('fill="'+secondary+'"','class="s1"');
+ validateDivisionSvg(header[1]+'<style>.s0 { fill: '+primary+' } .s1 { fill: '+secondary+' }</style>\n'+checked,{primaryHex:primary,secondaryHex:secondary,ivoryHex:secondary},{modern:true});
+ return (header[1]+graph).trim();
 }
 export function legacyDivisionArchivePath(id,variant){return "docs/divisions/legacy-original/"+id+"/"+variant+".svg";}
 export function validateDivisionAssets(root=ROOT){

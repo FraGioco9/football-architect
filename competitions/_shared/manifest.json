@@ -1253,7 +1253,7 @@
       "tier": 1,
       "name": "Liga de la Unión",
       "capacity": 16,
-      "primaryHex": "#913D48",
+      "primaryHex": "#B13927",
       "secondaryHex": "#243039",
       "ivoryHex": "#F5F1E8",
       "rules": {
@@ -2005,7 +2005,7 @@
       "tier": 1,
       "name": "Lega Federale",
       "capacity": 16,
-      "primaryHex": "#155F50",
+      "primaryHex": "#087047",
       "secondaryHex": "#243039",
       "ivoryHex": "#F5F1E8",
       "rules": {
@@ -2177,7 +2177,7 @@
       "tier": 2,
       "name": "Lega delle Città",
       "capacity": 16,
-      "primaryHex": "#41746A",
+      "primaryHex": "#006C69",
       "secondaryHex": "#243039",
       "ivoryHex": "#F5F1E8",
       "rules": {
@@ -3132,6 +3132,9 @@
       "name": "Sovereign Cup",
       "category": "international",
       "capacity": 24,
+      "primaryHex": "#805A15",
+      "secondaryHex": "#243039",
+      "ivoryHex": "#F5F1E8",
       "rules": {
         "schemaVersion": 1,
         "version": "international-int24-v1",
@@ -3486,6 +3489,9 @@
       "name": "Federation Cup",
       "category": "international",
       "capacity": 24,
+      "primaryHex": "#235D83",
+      "secondaryHex": "#243039",
+      "ivoryHex": "#F5F1E8",
       "rules": {
         "schemaVersion": 1,
         "version": "international-int24-v1",

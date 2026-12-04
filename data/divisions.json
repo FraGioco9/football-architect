@@ -693,7 +693,7 @@
     "tier": 1,
     "name": "Liga de la Unión",
     "capacity": 16,
-    "primaryHex": "#913D48",
+    "primaryHex": "#B13927",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1151,7 +1151,7 @@
     "tier": 1,
     "name": "Lega Federale",
     "capacity": 16,
-    "primaryHex": "#155F50",
+    "primaryHex": "#087047",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1251,7 +1251,7 @@
     "tier": 2,
     "name": "Lega delle Città",
     "capacity": 16,
-    "primaryHex": "#41746A",
+    "primaryHex": "#006C69",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
