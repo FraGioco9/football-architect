@@ -12,6 +12,8 @@ import {FORECAST_EXPOSURES} from '../src/player-market-value-forecast-data.mjs';
 import {parsePublicPlayerQuery,isAllowedPublicPlayersPath} from '../src/public-players-filters.mjs';
 import {PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../src/footballer-public-projection.ts';
 import type {Database} from '../src/database.ts';
+import {seedUnifiedAdminHttp} from './fixtures/unified-admin-http.ts';
+import {measureApiResponse} from './fixtures/api-response-evidence.ts';
 
 const generation='550e8400-e29b-41d4-a716-446655440000';
 const attrs=Object.fromEntries(PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS.map((key,i)=>[key,i+1]));
@@ -407,6 +409,9 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
  await db.prepare("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',103,'fixture','committed',?,?,?)").bind(batch,world.generation,now,now+3600,now).run();
  let populated=0;
  const timings:unknown[]=[];
+ const adminOrigin='http://app.localhost:2000',adminId='api-bounds-'+batch,adminEmail=adminId+'@example.invalid';
+ const adminToken='a'.repeat(32)+'b'.repeat(32),adminNow=Math.floor(Date.now()/1000);
+ let adminFixture:Awaited<ReturnType<typeof seedUnifiedAdminHttp>>|null=null;
  try{
   for(const population of [6400,8001,10000,30000]){
    for(let offset=populated;offset<population;offset+=1000){
@@ -418,6 +423,26 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
    }
    populated=population;
    assert.equal((await marketValueIndexReadiness(db,version).first<{ready:number}>())?.ready,1);
+   if(population===6400){
+    // The Admin catalogue has an explicit 100-row recent-list contract,
+    // not an unbounded 6,400-player payload. Measure the actual authenticated HTTP response.
+    await db.prepare('INSERT INTO admin_accounts(id,email_normalized,password_verifier,created_at) VALUES(?,?,?,?)').bind(adminId,adminEmail,'fixture-no-login',adminNow-100).run();
+    adminFixture=await seedUnifiedAdminHttp(db,adminId,adminEmail,adminNow,adminToken);
+   }
+   if(population===6400||population===30000){
+    assert.ok(adminFixture);
+    const path='/api/admin/players',local={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:adminOrigin} as Env;
+    const response=await worker.fetch(new Request(adminOrigin+path,{headers:{Cookie:adminFixture.cookie}}),local);
+    assert.equal(response.status,200);
+    await measureApiResponse(response,path,false,'local-D1-admin-catalogue-'+population,true);
+    const listing=await response.json() as {count:number;players:Array<Record<string,unknown>>;worldGeneration:string};
+    assert.equal(listing.count,population);
+    assert.equal(listing.players.length,100);
+    assert.equal(listing.worldGeneration,world.generation);
+    assert.ok(listing.players.every(row=>!Object.hasOwn(row,'retirement_seed')&&!Object.hasOwn(row,'retirement_age')));
+    assert.equal((await worker.fetch(new Request(adminOrigin+path),local)).status,401);
+    assert.equal((await worker.fetch(new Request(adminOrigin+path+'?offset=0',{headers:{Cookie:adminFixture.cookie}}),local)).status,422);
+   }
    if(population===6400){
     // Paired public HTTP reads on the same synthetic population. Compare actual
     // serialized CC payload bytes and warm elapsed time without flaky timing gates.
@@ -478,6 +503,15 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
  }finally{
   await db.prepare('DELETE FROM generated_players WHERE batch_id=?').bind(batch).run();
   await db.prepare('DELETE FROM player_generation_drafts WHERE id=?').bind(batch).run();
+  if(adminFixture){
+   await db.batch([
+    db.prepare('DELETE FROM player_sessions WHERE account_id=?').bind(adminFixture.playerId),
+    db.prepare('DELETE FROM account_permissions WHERE account_id=?').bind(adminFixture.playerId),
+    db.prepare('DELETE FROM player_admin_operator_links WHERE player_account_id=?').bind(adminFixture.playerId),
+    db.prepare('DELETE FROM player_accounts WHERE id=?').bind(adminFixture.playerId),
+    db.prepare('DELETE FROM admin_accounts WHERE id=?').bind(adminId)
+   ]);
+  }
  }
 },120000);
 

@@ -28,7 +28,7 @@ const lanHostAllowed=(host,lanHosts)=>{
  return known.some(ip=>ipv4(ip)===ipv4(address));
 };
 const reply=(res,status,code)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:{code}}));return true};
-export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TARGET,pool=process.env.FC_ADMIN_API_POOL,send,lanEnabled=process.env.FC_DEV_LAN==='1',lanHosts=null,operatorSource=process.env.FC_DEV_OPERATOR_SOURCE}={}){
+export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TARGET,pool=process.env.FC_ADMIN_API_POOL,send,lanEnabled=process.env.FC_DEV_LAN==='1',lanHosts=null,operatorSource=process.env.FC_DEV_OPERATOR_SOURCE,requestUpstream=httpRequest}={}){
  const raw=req.url||'';
  if(!/^\/api\/(?:world(?:$|[?/#])|admin(?:\/|$)|account(?:\/|$)|competitions(?:\/|$)|calendar(?:\/|$)|dev(?:\/|$)|clubs(?:\/|$)|players(?:[/?]|$)|profiles(?:[/?]|$)|matches(?:[/?]|$))/.test(raw))return false;
  if(!target)return false;
@@ -171,7 +171,8 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  const maxResponseBytes=devOperator?DEV_OPERATOR_MAX_BYTES:protectedResponseLimit(raw,anonymousRead);
  if(body.length)headers['content-length']=body.length;
  return new Promise(resolve=>{
-  const upstream=httpRequest({hostname:url.hostname.replace(/^\[|\]$/g,''),port:url.port,path:raw,method:req.method,headers,timeout:devOperator?DEV_OPERATOR_TIMEOUT_MS:upstreamTimeoutMs(raw,req.method)},response=>{
+  // Internal transport dependency for isolated tests; target admission above is unchanged.
+  const upstream=requestUpstream({hostname:url.hostname.replace(/^\[|\]$/g,''),port:url.port,path:raw,method:req.method,headers,timeout:devOperator?DEV_OPERATOR_TIMEOUT_MS:upstreamTimeoutMs(raw,req.method)},response=>{
    const parts=[];let bytes=0;
    response.on('data',chunk=>{bytes+=chunk.length;if(bytes>maxResponseBytes)upstream.destroy(new Error('response too large'));else parts.push(chunk)});
    response.on('end',()=>{

@@ -839,3 +839,32 @@ test('isolated operator rejects oversized body, unexpected query and method befo
  await proxyAdminApi(make('/api/account/profile','POST',[Buffer.alloc(4097)]),ordinary,options);
  assert.equal(ordinary.status,413);
 });
+
+test('isolated operator success accepts the exact 8 MiB response and rejects one excess byte',async()=>{
+ const cap=DEV_OPERATOR_MAX_BYTES,source='a'.repeat(40),path='/api/dev/operator';
+ let size=cap;const calls=[];
+ // An ephemeral fake upstream, never the running Worker or port 8787.
+ const upstream=createServer((r,res)=>{res.writeHead(200,{'Content-Type':'application/json'});res.end('{"data":"'+'x'.repeat(size-11)+'"}')});
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const requestUpstream=(options,callback)=>{
+  calls.push({hostname:options.hostname,port:options.port,path:options.path,method:options.method,timeout:options.timeout});
+  // Assert the production-selected target before redirecting only the test transport.
+  assert.equal(options.hostname,'127.0.0.1');assert.equal(String(options.port),'8787');
+  assert.equal(options.path,path);assert.equal(options.timeout,DEV_OPERATOR_TIMEOUT_MS);
+  return request({...options,port:upstream.address().port},callback);
+ };
+ const bridge=createServer((r,res)=>proxyAdminApi(r,res,{target:'http://127.0.0.1:8787',pool:'',lanEnabled:false,operatorSource:source,requestUpstream}));
+ bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ const send=()=>new Promise((resolve,reject)=>{
+  const r=request({hostname:'127.0.0.1',port:bridge.address().port,path,method:'GET',headers:{Host:'app.localhost:2000'}},res=>{
+   const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('error',reject);res.on('end',()=>resolve({status:res.statusCode,body:Buffer.concat(chunks)}));
+  });r.on('error',reject);r.end();
+ });
+ try{
+  const accepted=await send();assert.equal(accepted.status,200);assert.equal(accepted.body.length,cap);
+  assert.equal(JSON.parse(accepted.body).data.length,cap-11);
+  size=cap+1;const denied=await send();assert.equal(denied.status,503);assert.deepEqual(JSON.parse(denied.body),{error:{code:'admin_unavailable'}});
+  assert.equal(calls.length,2);
+  assert.ok(calls.every(call=>call.method==='GET'));
+ }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
+});
