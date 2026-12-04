@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,nativeCarryRecoveryFacesBall,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,nativeCarryRecoveryFacesBall,nativeFastOpposedFacingVector,retainFastOpposedFacingHandoff,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1645,4 +1645,33 @@ test('#893 fast receiving-lane running uses normal facing without changing Brake
  assert.equal(nativeCarryRecoveryFacesBall({...fast,turnContactHandoff:true}),true);
  assert.equal(nativeCarryRecoveryFacesBall({stage:'strike',faceBall:true}),true);
  assert.deepEqual(fast,{rearRecovery:true,stage:'acquire',strikeReady:false,fastOpposedRecovery:true});
+});
+
+test('#893 a fast opposed receiving lane prepares facing continuously and retains the same-witness handoff',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1])for(const side of [-1,1]){
+  const at=(x,y)=>({x:dir*x,y:dir*side*y});
+  const player={...at(0,0),vx:dir*4,vy:0},unit=at(-1,0),witnessTick=268;
+  const cycle={phase,stage:'acquire',fastOpposedRecovery:true,turnBearing:unit,turnSide:side,witnessTick,strikeReady:false};
+  const facing=ball=>nativeFastOpposedFacingVector({cycle,player,ball});
+  assert.equal(facing(at(.50,.40)),null);
+  const mid=facing(at(-.11,.40)),full=facing(at(-.34,.40));
+  assert.ok(mid&&full);
+  assert.ok(dir*mid.x>dir*full.x);
+  assert.ok(dir*side*mid.y>0);
+  assert.ok(Math.abs(Math.hypot(mid.x,mid.y)-1)<1e-12);
+  assert.ok(Math.abs(full.x-at(-.34,.40).x/Math.hypot(.34,.40))<1e-12);
+  const opposite=facing(at(-.23,0));
+  assert.ok(dir*side*opposite.y>0,'antipodal tie follows retained side');
+  assert.equal(facing(at(0,0)),null);
+  assert.equal(nativeFastOpposedFacingVector({cycle:{...cycle,stage:'strike'},player,ball:at(-.23,0)}),null);
+  const args={cycle:{phase,stage:'acquire',witnessTick,strikeReady:false},previousCycle:cycle,unit,opposedRecovery:true,witnessTick};
+  assert.equal(retainFastOpposedFacingHandoff(args),true);
+  assert.equal(retainFastOpposedFacingHandoff({...args,cycle:{...args.cycle,stage:'strike'}}),true);
+  assert.equal(retainFastOpposedFacingHandoff({...args,previousCycle:{...cycle,fastOpposedRecovery:false,fastOpposedFacingHandoff:true},witnessTick:null}),true);
+  for(const changed of [{opposedRecovery:false},{witnessTick:269},{unit:at(1,0)},{cycle:{...args.cycle,witnessTick:269}},
+   {cycle:{...args.cycle,stage:'release'}},{previousCycle:null}]){
+   assert.equal(retainFastOpposedFacingHandoff({...args,...changed}),false);
+  }
+  assert.equal(cycle.strikeReady,false);
+ }
 });

@@ -522,6 +522,42 @@ export function nativeCarryRecoveryFacesBall(cycle){
   cycle?.rearRecovery===true&&cycle?.fastOpposedRecovery!==true;
 }
 
+// During a fast receiving-lane approach, prepare the body's facing
+// continuously as the ball moves into the requested rear quarter.
+// The existing .12/.34m acquisition/alignment geometry supplies the
+// blend; no elapsed-time trigger or additional turn-rate authority.
+export function nativeFastOpposedFacingVector({cycle,player,ball}={}){
+ const u=cycle?.turnBearing;
+ if(cycle?.fastOpposedRecovery!==true||cycle.stage!=='acquire'||
+  ![u?.x,u?.y,player?.x,player?.y,player?.vx,player?.vy,ball?.x,ball?.y].every(Number.isFinite))return null;
+ const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
+ if(gap<=.12)return null;
+ const ahead=dx*u.x+dy*u.y;
+ const weight=Math.max(0,Math.min(1,(ahead+.12)/(.34+.12)));
+ if(weight<=0)return null;
+ const speed=Math.hypot(player.vx,player.vy);
+ if(weight>=1||speed<=.05)return Object.freeze({x:dx/gap,y:dy/gap});
+ const vx=player.vx/speed,vy=player.vy/speed,bx=dx/gap,by=dy/gap;
+ const dot=vx*bx+vy*by,cross=vx*by-vy*bx;
+ // Retain the selected receiving side in the exact antipodal tie.
+ const angle=(Math.abs(cross)<=1e-8&&dot<0?
+  (cycle.turnSide===-1?-Math.PI:Math.PI):Math.atan2(cross,dot))*weight;
+ const c=Math.cos(angle),sn=Math.sin(angle);
+ return Object.freeze({x:vx*c-vy*sn,y:vy*c+vx*sn});
+}
+
+// Retain preparation through the normal acquire/strike handoff, only
+// for the same opposed request and the same authenticated witness.
+// This never changes strike readiness or the ordinary movement target.
+export function retainFastOpposedFacingHandoff({cycle,previousCycle,unit,opposedRecovery,witnessTick}={}){
+ const prior=previousCycle;
+ return opposedRecovery===true&&['acquire','strike'].includes(cycle?.stage)&&
+  (prior?.fastOpposedRecovery===true||prior?.fastOpposedFacingHandoff===true)&&
+  Number.isSafeInteger(prior.witnessTick)&&prior.witnessTick>0&&cycle.witnessTick===prior.witnessTick&&
+  (witnessTick==null||witnessTick===prior.witnessTick)&&
+  prior.turnBearing?.x*unit.x+prior.turnBearing?.y*unit.y>=1-1e-6;
+}
+
 // A fast opposed roll is a moving receiving-lane problem, not a chase
 // toward the present ball centre. Only an already witnessed opposed
 // acquisition may request this movement. No new strike or witness.
@@ -766,10 +802,12 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     ...(cycle.stage==='strike'&&cycle.strikeReady?{directionalPreparation:requested.heading}:{})});
    const facing=Number.isFinite(player.facingRad)?
     Math.cos(player.facingRad)*unit.x+Math.sin(player.facingRad)*unit.y:0;
-   const faceBall=cycle.stage==='strike'&&unit===requested.heading&&
+   const fastHandoff=retainFastOpposedFacingHandoff({cycle,previousCycle,unit,opposedRecovery,witnessTick});
+   const faceBall=fastHandoff||cycle.stage==='strike'&&unit===requested.heading&&
     velocity.x*requested.heading.x+velocity.y*requested.heading.y<-.12;
    const nextCycle=facing<Math.SQRT1_2||faceBall?Object.freeze({...approachCycle,
-    strikeReady:cycle.strikeReady&&facing>=Math.SQRT1_2,...(faceBall?{faceBall:true}:{})}):approachCycle;
+    strikeReady:cycle.strikeReady&&facing>=Math.SQRT1_2,...(faceBall?{faceBall:true}:{}),
+    ...(fastHandoff?{fastOpposedFacingHandoff:true,turnBearing:Object.freeze({...unit})}:{})}):approachCycle;
    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});
   }
   return Object.freeze({phase:selected,configuration,cycle,
