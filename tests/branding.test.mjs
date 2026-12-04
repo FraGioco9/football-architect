@@ -445,10 +445,10 @@ test('brand audit retains hyphen and colon namespace case variants for review',a
  const {execFileSync}=await import('node:child_process');
  const root=mkdtempSync(join(tmpdir(),'fc-brand-separator-case-'));
  const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'});
- const lower='fa'+'-marker',upper='FA'+'-Marker',mixed='Fa'+':Legacy',other='fA'+':probe',data='data-'+'FA'+'-shell',css='--'+'Fa'+'-token',nested='fa'+'-other';
+ const lower='fa'+'-marker',upper='FA'+'-Marker',mixed='Fa'+':Legacy',other='fA'+':probe',data='data-'+'FA'+'-shell',css='--'+'Fa'+'-token',nested='x-'+'fa'+'-other';
  try{
   git('init','-q');
-  writeFileSync(join(root,'source.js'),[lower,upper,mixed,other,data,css,upper,'x'+upper,'fc-marker','fc:probe','x-'+nested].join(' ')+'\n');
+  writeFileSync(join(root,'source.js'),[lower,upper,mixed,other,data,css,upper,'x'+upper,'fc-marker','fc:probe',nested].join(' ')+'\n');
   writeFileSync(join(root,'data.json'),JSON.stringify({id:upper}));
   git('add','.');
   git('-c','user.email=fixture@example.invalid','-c','user.name=Fixture','-c','commit.gpgsign=false','commit','-qm','fixture');
