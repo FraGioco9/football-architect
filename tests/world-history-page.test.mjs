@@ -346,8 +346,8 @@ test('#581: seasons default newest open; each header independently toggles and s
  render();
  assert.deepEqual(archive.children.map(s=>head(s).getAttribute('aria-expanded')),['false','true','false'],
   'explicit toggles remain stable across filter and language rerenders');
- assert.match(read('assets/world-history.css'),/\.fa-world-history-season-toggle:focus-visible/);
- assert.match(read('assets/world-history.css'),/\.fa-world-history-season-toggle\[aria-expanded="false"\]/);
+ assert.match(read('assets/world-history.css'),/\.fc-world-history-season-toggle:focus-visible/);
+ assert.match(read('assets/world-history.css'),/\.fc-world-history-season-toggle\[aria-expanded="false"\]/);
  const clubSource=read('assets/club-page.js');
  assert.match(clubSource,/\['authoritative','dev'\]\.includes\(historySnapshot\.source\)/,
   'Club History season anchors must work in official and local Debug views');
@@ -359,7 +359,7 @@ test('#581: History season titles have no competitions count',()=>{
  const css=read('assets/world-history.css');
  assert.doesNotMatch(js,/competitionsCount|fa-world-history-season-count|fa-world-history-season-heading/);
  assert.doesNotMatch(css,/fa-world-history-season-count|fa-world-history-season-heading/);
- assert.match(js,/toggle\.append\(make\('span','fa-world-history-season-name',w\.season\+' '\+season\.seasonNumber\)\)/);
+ assert.match(js,/toggle\.append\(make\('span','fc-world-history-season-name',w\.season\+' '\+season\.seasonNumber\)\)/);
 });
 
 test('#753: remove champions total and compact filters-to-archive layout',()=>{

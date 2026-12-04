@@ -186,6 +186,15 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.ok(read('assets/world-history.js').includes(canonical),canonical+' renderer');
  }
 
+ // World History runtime-only season control; shell and skeleton stay separate.
+ for(const suffix of ['season-toggle','season-name']){
+  const retired='fa'+'-world-history-'+suffix,canonical='fc-world-history-'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===retired||value.identifier.startsWith(retired+':')),false,retired+' must not remain in tracked sources');
+  assert.ok(read('assets/world-history.js').includes("'"+canonical+"'"),canonical+' renderer');
+ }
+ const seasonCss=read('assets/world-history.css');
+ for(const suffix of ['{',':hover',':focus-visible','[aria-expanded="false"]'])assert.ok(seasonCss.includes('.fc-world-history-season-toggle'+suffix),'season toggle '+suffix);
+
  // The classic route registry is a transient global, not a persisted key.
  const retiredRouteRegistry='fa'+'RoutesRegistry';
  assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRouteRegistry),false,retiredRouteRegistry+' must not remain in tracked sources');

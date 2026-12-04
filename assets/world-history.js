@@ -169,14 +169,14 @@
    const section=make('section','fa-world-history-season');
    section.classList.toggle('is-collapsed',!expanded);
    const heading=make('h2');
-   const toggle=make('button','fa-world-history-season-toggle');
+   const toggle=make('button','fc-world-history-season-toggle');
    toggle.type='button';
    const list=make('ul','fc-world-history-list');
    list.id='world-history-season-'+season.seasonNumber+'-champions';
    list.hidden=!expanded;
    toggle.setAttribute('aria-controls',list.id);
    toggle.setAttribute('aria-expanded',String(expanded));
-   toggle.append(make('span','fa-world-history-season-name',w.season+' '+season.seasonNumber));
+   toggle.append(make('span','fc-world-history-season-name',w.season+' '+season.seasonNumber));
    const chevron=document.createElementNS('http://www.w3.org/2000/svg','svg');
    chevron.setAttribute('class','fa-world-history-season-chevron');
    chevron.setAttribute('viewBox','0 0 20 20');
