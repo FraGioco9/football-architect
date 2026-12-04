@@ -164,7 +164,8 @@ test('A03 account API namespace is canonical across tracked request producers an
  const files=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(path=>/^(?:assets|backend\/src|backend\/tools|tools|templates|\.github\/workflows)\//.test(path)&&/\.(?:js|mjs|cjs|ts|mts|cts|html|yml|yaml|ps1)$/.test(path));
  assert.ok(files.includes('backend/src/index.ts')&&files.includes('assets/account-login.js'));
  const noQuery=API_ROUTE_INVENTORY.filter(r=>r.query==='none'&&!r.path.includes(':')).map(r=>r.path);
- const querylessLiteral=new RegExp('(?:'+noQuery.map(path=>path.replace(/[.*+?^${}()|[\]\\]/g,'\\ assert.ok(files.includes('backend/src/index.ts')&&files.includes('assets/account-login.js'));')).join('|')+')\\?[A-Za-z][A-Za-z0-9_]*=');
+ assert.ok(noQuery.every(path=>/^\/api\/[A-Za-z0-9/-]+$/.test(path)));
+ const querylessLiteral=new RegExp('(?:'+noQuery.join('|')+')\\?[A-Za-z][A-Za-z0-9_]*=');
  for(const path of files){
   const source=readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\\/','/');
   assert.doesNotMatch(source,/\/api\/player(?:\/|['"\x60])/,'retired account namespace: '+path);
