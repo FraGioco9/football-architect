@@ -1502,7 +1502,11 @@ try{
   assert.ok(beforeRename>0,'Exercise an actually scrolled view');
   await occupied.locator('[data-training-rename]').click();
   const renameLabel=dialog.locator('.training-dialog-label');assert.equal(await name.getAttribute('aria-labelledby'),await renameLabel.getAttribute('id'));
-  assert.equal(await renameLabel.evaluate(n=>getComputedStyle(n).userSelect),'none');
+  // Older WebKit exposes only the prefixed computed CSS property.
+  assert.equal(await renameLabel.evaluate(n=>{
+   const style=getComputedStyle(n);
+   return style.getPropertyValue('user-select')||style.getPropertyValue('-webkit-user-select');
+  }),'none');
   await dialog.locator('[data-training-dialog-cancel]').focus();await renameLabel.click();
   assert.equal(await name.evaluate(n=>document.activeElement===n),false,'Clicking the label does not focus input');
   await name.fill('Occupied renamed');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});
