@@ -26,7 +26,7 @@ test('opt-in subdomain preview separates site/app roots, links and Host gates',a
 });
 test('subdomain runtime helpers preserve port, query and fragment',()=>{
  const source=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');
- const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.faAppHref'));
+ const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.fcAppHref'));
  const context={window:{location:{hostname:'app.localhost',protocol:'http:'}},document:{documentElement:{dataset:{fcDevAppOrigin:'http://app.localhost:2000',fcDevSiteOrigin:'http://localhost:2000'}}}};
  runInNewContext(code,context);
  assert.equal(context.appHref('/competitions/it-1/fixtures?season=2#x/'),'/competitions/it-1/fixtures?season=2#x/');

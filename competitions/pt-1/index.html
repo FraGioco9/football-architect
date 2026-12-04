@@ -6,8 +6,8 @@
   <script src="/assets/routes-registry.js" defer></script>
   <meta charset="utf-8">
   <base href="/competitions/pt-1/">
-  <meta name="fa-competition" content="PT-1">
-  <meta name="fa-division" content="PT-1">
+  <meta name="fc-competition" content="PT-1">
+  <meta name="fc-division" content="PT-1">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101A1D">
   <meta name="description" content="Football Conductor — career workspace shell.">
@@ -18,7 +18,7 @@
   <script src="/assets/theme.js"></script>
   <link rel="stylesheet" href="/assets/landing.css">
   <link rel="stylesheet" href="/assets/app.css">
-  <script>(()=>{const p=new URLSearchParams(location.search),v=location.pathname.split("/").filter(Boolean).at(-1),s=p.get("season");document.documentElement.dataset.competitionView=["standings","postseason","fixtures","stats","history","rules","awards","rewards"].includes(v)?v:["standings","postseason","fixtures","stats","history","rules","awards","rewards"].includes(p.get("view"))?p.get("view"):"standings";document.documentElement.dataset.competitionSeasonUnavailable="false";document.documentElement.dataset.faStandingsLoading="true"})();</script>
+  <script>(()=>{const p=new URLSearchParams(location.search),v=location.pathname.split("/").filter(Boolean).at(-1),s=p.get("season");document.documentElement.dataset.competitionView=["standings","postseason","fixtures","stats","history","rules","awards","rewards"].includes(v)?v:["standings","postseason","fixtures","stats","history","rules","awards","rewards"].includes(p.get("view"))?p.get("view"):"standings";document.documentElement.dataset.competitionSeasonUnavailable="false";document.documentElement.dataset.fcStandingsLoading="true"})();</script>
     <script data-fc-competition-first-paint-init>document.documentElement.setAttribute("data-fc-competition-prepaint","");document.addEventListener("DOMContentLoaded",()=>document.documentElement.removeAttribute("data-fc-competition-prepaint"),{once:true});</script>
   <style data-fc-competition-shell>html[data-fc-competition-prepaint]:not([data-competition-view="history"]) .fc-shell-content-scroll{opacity:0}html[data-competition-view]:not([data-fc-competition-prepaint]):not([data-nav01-fragment="pending"]) .fc-shell-content-scroll{opacity:1;visibility:visible}#app-divisions{display:flex;flex-direction:column}#app-divisions>.app-competition-header{order:0}#app-divisions>#app-competition-season-unavailable{order:0}#app-divisions>.app-competition-tabs{order:1;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;margin-top:var(--app-page-section-gap,28px);padding:0 0 7px;border-bottom:1px solid var(--line)}#app-divisions>.app-competition-panel{order:2}</style>
   <link rel="stylesheet" href="/assets/competition-awards.css">
@@ -26,7 +26,7 @@
   const views = ['standings', 'postseason', 'fixtures', 'stats', 'history', 'rules', 'awards', 'rewards'];
   const route = /^\/competitions\/((?:it|eng|es|de|fr|pt|nl|br)-[12]|int-[12])(?:\/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards|index\.html))?\/?$/;
   const initial = route.exec(location.pathname);
-  if (!initial || window.faCompetitionPrebootTabs) return;
+  if (!initial || window.fcCompetitionPrebootTabs) return;
   const base = '/competitions/' + initial[1];
   const initialUrl = new URL(location.href);
   let fixtureRound = initialUrl.searchParams.get('matchday');
@@ -91,12 +91,12 @@
     return tab && bar?.contains(tab) && views.includes(tab.id?.replace(/^competition-tab-/, '')) ? tab : null;
   }
   function click(event) {
-    if (window.faCompetitionRoute) return;
+    if (window.fcCompetitionRoute) return;
     const tab = findTab(event.target);
     if (tab) select(tab.id.slice('competition-tab-'.length));
   }
   function keydown(event) {
-    if (window.faCompetitionRoute) return;
+    if (window.fcCompetitionRoute) return;
     const tab = findTab(event.target);
     if (!tab) return;
     const index = views.indexOf(tab.id.slice('competition-tab-'.length));
@@ -108,20 +108,20 @@
     select(views[next], true);
   }
   function popstate() {
-    if (window.faCompetitionRoute) return;
+    if (window.fcCompetitionRoute) return;
     rememberFixtureContext();
     paint(currentView(), false, true);
   }
   document.addEventListener('click', click, true);
   document.addEventListener('keydown', keydown, true);
   window.addEventListener('popstate', popstate);
-  window.faCompetitionPrebootTabs = {
+  window.fcCompetitionPrebootTabs = {
     snapshot: () => ({ fixtureRound, calendarReturn }),
     dispose() {
       document.removeEventListener('click', click, true);
       document.removeEventListener('keydown', keydown, true);
       window.removeEventListener('popstate', popstate);
-      delete window.faCompetitionPrebootTabs;
+      delete window.fcCompetitionPrebootTabs;
     }
   };
 })();</script>
@@ -168,7 +168,7 @@
       </nav>
       <script data-nav01-bootstrap>/* NAV-01: initialize static navigation before first paint; no career writes. */
 (()=>{'use strict';const nav=document.querySelector('.fc-shell-nav[data-nav01-static]');if(!nav)return;
-if(nav.dataset.nav01Bound==='true'){for(const link of nav.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));window.fcSidebarPaint?.();return;}
+if(nav.dataset.nav01Bound==='true'){for(const link of nav.querySelectorAll('a[href]'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));window.fcSidebarPaint?.();return;}
 const lang={en:['World','Domestic','International','Explore','Clubs','Guide','Competitions','Players','Matches','History'],de:['Welt','National','International','Entdecken','Vereine','Handbuch','Wettbewerbe','Spieler','Spiele','Geschichte'],es:['Mundo','Nacionales','Internacionales','Explorar','Clubes','Guía','Competiciones','Jugadores','Partidos','Historia'],fr:['Monde','Nationales','Internationales','Explorer','Clubs','Guide','Compétitions','Joueurs','Matchs','Histoire'],it:['Mondo','Nazionali','Internazionali','Esplora','Club','Guida','Competizioni','Giocatori','Partite','Storia']};
 const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],de:['Start','Dashboard','Kalender','Einstellungen','Karriereseiten'],es:['Inicio','Panel','Calendario','Ajustes','Páginas de carrera'],fr:['Accueil','Tableau de bord','Calendrier','Paramètres','Pages de carrière'],it:['Inizio','Dashboard','Calendario','Impostazioni','Pagine della carriera']};
 const expandLabels={en:'Expand world navigation',de:'Weltnavigation aufklappen',es:'Expandir navegación del mundo',fr:'Développer la navigation du monde',it:'Espandi navigazione del mondo'};
@@ -318,7 +318,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  compactClubName.addEventListener('change',paint);
  window.addEventListener('pageshow',event=>{if(event.persisted){drawer(false,false);paint()}});
  window.addEventListener('popstate',paint);
- window.addEventListener('fa:club-route-change',paint);
+ window.addEventListener('fc:club-route-change',paint);
  // The local Debug panel is a separate overlay outside the drawer.
  window.addEventListener('fc:debug-panel-open',()=>{if(phone.matches)drawer(false,false)});
  // Keep the drawer visible until a cross-document navigation commits.
@@ -633,7 +633,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   if(template&&skeleton)skeleton.replaceWith(template.content.cloneNode(true));
  }
  if(view==='history'){
-  const progress=window.faFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
+  const progress=window.fcFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
   const last=Number(skeleton?.dataset.skeletonLastLeagueDay),rounds=Number(skeleton?.dataset.skeletonLeagueRounds);
   const devSeason=window.fcDebugEnabled!==false?document.documentElement.dataset.fcDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;
@@ -667,7 +667,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
             <button type="button" class="app-competition-tab" data-standings-subview="away" data-app-i18n="standingsViewAway" aria-pressed="false">Away</button>
             <button type="button" class="app-competition-tab" data-standings-subview="last5" data-app-i18n="standingsViewLastFive" aria-pressed="false">Last 5</button>
           </div>
-          <script>(()=>{const valid=['overall','first','second','home','away','last5'],cup=/^int-[12]$/.test(document.querySelector('meta[name="fa-competition"]')?.content||'');const query=new URL(location.href).searchParams.get('table'),selected=valid.includes(query)&&!(cup&&['first','second'].includes(query))?query:'overall';for(const button of document.querySelectorAll('[data-standings-subview]')){button.hidden=cup&&['first','second'].includes(button.dataset.standingsSubview);button.setAttribute('aria-pressed',String(button.dataset.standingsSubview===selected));}})();</script>
+          <script>(()=>{const valid=['overall','first','second','home','away','last5'],cup=/^int-[12]$/.test(document.querySelector('meta[name="fc-competition"]')?.content||'');const query=new URL(location.href).searchParams.get('table'),selected=valid.includes(query)&&!(cup&&['first','second'].includes(query))?query:'overall';for(const button of document.querySelectorAll('[data-standings-subview]')){button.hidden=cup&&['first','second'].includes(button.dataset.standingsSubview);button.setAttribute('aria-pressed',String(button.dataset.standingsSubview===selected));}})();</script>
           
           <div class="app-world-standings">
             <div class="app-world-standing-scroll" role="region" aria-label="Standings statistics" data-app-aria="standingsTable">
@@ -767,7 +767,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  const number=document.getElementById('app-fixtures-round-number');
  const label=document.getElementById('app-fixtures-round-label');
  const params=new URLSearchParams(location.search);
- const options={...window.faFixturesInitialProgress,matchday:params.get('matchday'),season:params.get('season')};
+ const options={...window.fcFixturesInitialProgress,matchday:params.get('matchday'),season:params.get('season')};
  let shape;
  function select(value){
   const choice=config.choices.find(c=>String(c.value)===String(value)||c.aliases.includes(String(value)));
@@ -784,10 +784,10 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   number.textContent=numeric?String(choice.value):(choice.labels[language]||choice.labels.en);
   if(numeric)delete number.dataset.competitionFixtureChoice;else number.dataset.competitionFixtureChoice=String(choice.value);
   for(const option of picker.querySelectorAll('[data-fixture-round-choice]'))option.setAttribute('aria-selected',String(option.dataset.fixtureRoundChoice===String(choice.value)));
-  window.faFixturesInitialChoice=choice.value;
+  window.fcFixturesInitialChoice=choice.value;
  }
  select(resolve(config,options).value);
- window.faFixturesShell={select};
+ window.fcFixturesShell={select};
  if(document.documentElement.dataset.competitionView==='fixtures'){
   const panel=document.getElementById('competition-panel-fixtures');if(panel)panel.hidden=false;
   document.documentElement.removeAttribute('data-fc-competition-prepaint');
@@ -852,7 +852,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   if(template&&skeleton)skeleton.replaceWith(template.content.cloneNode(true));
  }
  if(view==='history'){
-  const progress=window.faFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
+  const progress=window.fcFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
   const last=Number(skeleton?.dataset.skeletonLastLeagueDay),rounds=Number(skeleton?.dataset.skeletonLeagueRounds);
   const devSeason=window.fcDebugEnabled!==false?document.documentElement.dataset.fcDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;
@@ -922,7 +922,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
   if(template&&skeleton)skeleton.replaceWith(template.content.cloneNode(true));
  }
  if(view==='history'){
-  const progress=window.faFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
+  const progress=window.fcFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
   const last=Number(skeleton?.dataset.skeletonLastLeagueDay),rounds=Number(skeleton?.dataset.skeletonLeagueRounds);
   const devSeason=window.fcDebugEnabled!==false?document.documentElement.dataset.fcDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;

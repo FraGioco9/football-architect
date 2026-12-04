@@ -17,13 +17,13 @@ const cacheHits=typeof cardCache==='undefined'?[]:hits.map(c=>cardCache.get(wind
 const reuseCached=hits.length>0&&cacheHits.length===hits.length&&cacheHits.every(Boolean);
 const staging=reuseCached?null:typeof document.createElement==='function'?document.createElement('div'):out;
 if(staging)staging.innerHTML=hits.length?hits.map(c=>'<a class="nav01-card" href="'+window.fcRoutesRegistry.buildRoute({kind:'club',country:c.countryId.toLowerCase(),id:c.clubId,view:'overview'})+'">'+'<span class="nav01-crest"'+(m.clubCrests?.[c.countryId+'-'+c.clubId]?'':' data-club-crest-fallback="true"')+' aria-hidden="true">'+(m.clubCrests?.[c.countryId+'-'+c.clubId]?'<img class="nav01-crest-image" src="/'+safe(m.clubCrests[c.countryId+'-'+c.clubId])+'" alt="" loading="lazy" decoding="async">':'')+'</span>'+'<span><strong>'+safe(c.primaryName)+'</strong><small class="nav01-club-location"><svg class="nav01-country-flag" role="img" aria-label="'+safe(c.countryId)+'" width="20" height="16" viewBox="0 0 5 4" xmlns="http://www.w3.org/2000/svg"><use href="#fa-directory-flag-'+safe(c.countryId==='ENG'?'gb-eng':c.countryId.toLowerCase())+'"></use></svg><span class="nav01-club-city">'+safe(c.city)+'</span></small></span></a>').join(''):'<p>'+labels[8]+'</p>';if(staging!==out){const nodes=reuseCached?cacheHits.map(card=>{
-if(window.faAppHref)card.href=window.faAppHref(card.getAttribute('href'));
+if(window.fcAppHref)card.href=window.fcAppHref(card.getAttribute('href'));
 return card;
 }):[...staging.children].map(node=>{
 if(!node.matches?.('a.nav01-card'))return node;
 const original=node.getAttribute('href'),key=new URL(original,location.href).pathname;
 const card=cardCache.get(key)||node;cardCache.set(key,card);
-if(window.faAppHref)card.href=window.faAppHref(original);
+if(window.fcAppHref)card.href=window.fcAppHref(original);
 return card;
 });
 if(typeof out.insertBefore==='function'){

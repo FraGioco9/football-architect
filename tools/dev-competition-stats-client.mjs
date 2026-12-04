@@ -66,7 +66,7 @@ function createStatsPreviewProvider(){
   // Do not race that writer or replace its fixtures/results with an older snapshot.
   if(days===0||data.season!==context.selectedSeason||data.rulesVersion!==definition.rules.version||
     !Array.isArray(data.results)||data.results.length!==days*definition.metrics.phases[league.id].matchesPerRound)return false;
-  const finishStats=window.faStandingsLoading?.beginView?.('stats')||(()=>{});
+  const finishStats=window.fcStandingsLoading?.beginView?.('stats')||(()=>{});
   try{
   const aggregate=await aggregatePreviewStats({...division,rules:definition.rules},days,context.selectedSeason);
   const statistics={

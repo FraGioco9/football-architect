@@ -136,6 +136,19 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.deepEqual(item?.matches??[],[{path:'tests/fe-01-visual-parity.mjs',area:'test-review',occurrences:1}],identifier+' must only occur in the historical CSS parity allowlist');
  }
 
+ // Routing and competition first-paint contracts are transient private frontend names.
+ for(const suffix of ['AppHref','CompetitionRoute','CompetitionPrebootTabs','FixturesInitialChoice','FixturesInitialProgress','FixturesShell','StandingsKnownIdentity','StandingsLoading',':club-route-change','-competition','-division']){
+  const identifier='fa'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===identifier),false,identifier+' must not remain in tracked sources');
+ }
+ const retiredIdentity='data-'+'fa-'+'standings-identity-first-paint';
+ assert.equal(symbols.identifiers.some(value=>value.identifier===retiredIdentity),false);
+ const retiredLoading='data-'+'fa-'+'standings-loading';
+ assert.deepEqual(symbols.identifiers.find(value=>value.identifier===retiredLoading)?.matches??[],[
+  {path:'tests/clean-ui-03-css-parity.mjs',area:'test-review',occurrences:1},
+  {path:'tests/fe-01-visual-parity.mjs',area:'test-review',occurrences:1}
+ ]);
+
  // Player-name spans are transient DOM classes shared by mobile table renderers.
  for(const suffix of ['player-full-name','player-short-name']){
   const identifier='fa-'+suffix;

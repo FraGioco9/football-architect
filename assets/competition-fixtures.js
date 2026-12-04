@@ -17,7 +17,7 @@
   if(Object.values(fields).some(field=>!field))return;
   const international=definition.category==='international';
   let clubs=new Map((division?.clubs||[]).map(club=>[international?rules.clubKey(club):club.clubId,club]));
-  const navigation=window.faCompetitionRoute;
+  const navigation=window.fcCompetitionRoute;
   const devSeasons=(document.documentElement.dataset.fcDevSeasons||"").split(",").filter(value=>/^[1-9]\d*$/.test(value));
   const availableSeasons=new Set(["1",...devSeasons]);
   const picker=byId("app-fixtures-picker");
@@ -27,7 +27,7 @@
   const routeBase="/competitions/"+definition.id.toLowerCase();
   const lifetime=typeof AbortController==="function"?new AbortController():null;
   let disposed=false;
-  const active=()=>!disposed&&picker.isConnected!==false&&window.faCompetitionRoute===navigation&&(!window.location||window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"));
+  const active=()=>!disposed&&picker.isConnected!==false&&window.fcCompetitionRoute===navigation&&(!window.location||window.location.pathname===routeBase||window.location.pathname.startsWith(routeBase+"/"));
   const cleanups=[];
   function on(target,type,callback,options){
     const guarded=event=>{if(active())callback(event);};
@@ -62,7 +62,7 @@
   };
   // Match navigation requires both finished UI hydration and a fully read
   // official collection. A pending request must not expose old verified IDs.
-  const matchLinksReady=()=>active()&&document.documentElement.dataset.faStandingsLoading!=='true'&&pendingKey===null;
+  const matchLinksReady=()=>active()&&document.documentElement.dataset.fcStandingsLoading!=='true'&&pendingKey===null;
   let menuHasPostseason=false;
   // The same official list powers Fixtures, Postseason and Standings forms.
   // A reference must belong to this exact selected season and world revision.
@@ -377,7 +377,7 @@
     }
     const isPostseason=typeof selected==='string';
     const selectedChoice=configured.find(c=>c.value===selected);
-    const loading=document.documentElement.dataset.faStandingsLoading==='true';
+    const loading=document.documentElement.dataset.fcStandingsLoading==='true';
     // The published draw may still be in flight after global bootstrap settles.
     const source=window.fcWorldState?.get?.();
     const waitingForWorld=source?.source==='authoritative'&&
@@ -394,7 +394,7 @@
     if(label)label.hidden=isPostseason;
     const selectedLabel=isPostseason?element('span','',window.fcCompetitionRulesView?.fixturesChoiceLabel?.(definition,selectedChoice,document.documentElement.lang)||selectedChoice.labelKey):element('span','',String(selected));
     if(isPostseason)selectedLabel.dataset.competitionFixtureChoice=String(selectedChoice.value);
-    window.faFixturesShell?.select(selected);
+    window.fcFixturesShell?.select(selected);
     if(!number.firstElementChild?.isEqualNode?.(selectedLabel))number.replaceChildren(selectedLabel);
     roundMenu.sync(String(selected));
     if(fields.round.disabled)roundMenu.close();
@@ -619,7 +619,7 @@
   // Locale changes do not replace the bracket itself; update the link's
   // accessible leg label in place without fetching the match list again.
   observe(syncKnockoutLinks,{
-    attributes:true,attributeFilter:['lang','data-fa-standings-loading']
+    attributes:true,attributeFilter:['lang','data-fc-standings-loading']
   });
   // Keep the score as the native focusable anchor, but let a primary click
   // elsewhere in a verified match card activate it. Existing club links take
@@ -684,7 +684,7 @@
       clubs=previousClubs;rounds=previous;postseason=post;currentMatchday=current;selected=navigation.get().matchday;render()};}
   };
   observe(render,
-    {attributes:true,attributeFilter:["lang","data-fa-standings-loading"]});
+    {attributes:true,attributeFilter:["lang","data-fc-standings-loading"]});
   function contextChanged(){
     if(!active())return;
     updateDefinition(window.fcCompetitionContext?.definition);

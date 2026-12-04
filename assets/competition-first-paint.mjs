@@ -50,7 +50,7 @@ export function fixturesShellBootstrap(config,resolve){
  const number=document.getElementById('app-fixtures-round-number');
  const label=document.getElementById('app-fixtures-round-label');
  const params=new URLSearchParams(location.search);
- const options={...window.faFixturesInitialProgress,matchday:params.get('matchday'),season:params.get('season')};
+ const options={...window.fcFixturesInitialProgress,matchday:params.get('matchday'),season:params.get('season')};
  let shape;
  function select(value){
   const choice=config.choices.find(c=>String(c.value)===String(value)||c.aliases.includes(String(value)));
@@ -67,10 +67,10 @@ export function fixturesShellBootstrap(config,resolve){
   number.textContent=numeric?String(choice.value):(choice.labels[language]||choice.labels.en);
   if(numeric)delete number.dataset.competitionFixtureChoice;else number.dataset.competitionFixtureChoice=String(choice.value);
   for(const option of picker.querySelectorAll('[data-fixture-round-choice]'))option.setAttribute('aria-selected',String(option.dataset.fixtureRoundChoice===String(choice.value)));
-  window.faFixturesInitialChoice=choice.value;
+  window.fcFixturesInitialChoice=choice.value;
  }
  select(resolve(config,options).value);
- window.faFixturesShell={select};
+ window.fcFixturesShell={select};
  if(document.documentElement.dataset.competitionView==='fixtures'){
   const panel=document.getElementById('competition-panel-fixtures');if(panel)panel.hidden=false;
   document.documentElement.removeAttribute('data-fc-competition-prepaint');
@@ -120,7 +120,7 @@ export function viewSkeletonFirstPaint(view){
   if(template&&skeleton)skeleton.replaceWith(template.content.cloneNode(true));
  }
  if(view==='history'){
-  const progress=window.faFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
+  const progress=window.fcFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
   const last=Number(skeleton?.dataset.skeletonLastLeagueDay),rounds=Number(skeleton?.dataset.skeletonLeagueRounds);
   const devSeason=window.fcDebugEnabled!==false?document.documentElement.dataset.fcDevCurrentSeason:undefined;
   const knownSeason=devSeason??progress.currentSeason;
@@ -151,7 +151,7 @@ export function bootstrapCompetitionTabs() {
   const views = ['standings', 'postseason', 'fixtures', 'stats', 'history', 'rules', 'awards', 'rewards'];
   const route = /^\/competitions\/((?:it|eng|es|de|fr|pt|nl|br)-[12]|int-[12])(?:\/(?:standings|postseason|fixtures|stats|history|rules|awards|rewards|index\.html))?\/?$/;
   const initial = route.exec(location.pathname);
-  if (!initial || window.faCompetitionPrebootTabs) return;
+  if (!initial || window.fcCompetitionPrebootTabs) return;
   const base = '/competitions/' + initial[1];
   const initialUrl = new URL(location.href);
   let fixtureRound = initialUrl.searchParams.get('matchday');
@@ -216,12 +216,12 @@ export function bootstrapCompetitionTabs() {
     return tab && bar?.contains(tab) && views.includes(tab.id?.replace(/^competition-tab-/, '')) ? tab : null;
   }
   function click(event) {
-    if (window.faCompetitionRoute) return;
+    if (window.fcCompetitionRoute) return;
     const tab = findTab(event.target);
     if (tab) select(tab.id.slice('competition-tab-'.length));
   }
   function keydown(event) {
-    if (window.faCompetitionRoute) return;
+    if (window.fcCompetitionRoute) return;
     const tab = findTab(event.target);
     if (!tab) return;
     const index = views.indexOf(tab.id.slice('competition-tab-'.length));
@@ -233,20 +233,20 @@ export function bootstrapCompetitionTabs() {
     select(views[next], true);
   }
   function popstate() {
-    if (window.faCompetitionRoute) return;
+    if (window.fcCompetitionRoute) return;
     rememberFixtureContext();
     paint(currentView(), false, true);
   }
   document.addEventListener('click', click, true);
   document.addEventListener('keydown', keydown, true);
   window.addEventListener('popstate', popstate);
-  window.faCompetitionPrebootTabs = {
+  window.fcCompetitionPrebootTabs = {
     snapshot: () => ({ fixtureRound, calendarReturn }),
     dispose() {
       document.removeEventListener('click', click, true);
       document.removeEventListener('keydown', keydown, true);
       window.removeEventListener('popstate', popstate);
-      delete window.faCompetitionPrebootTabs;
+      delete window.fcCompetitionPrebootTabs;
     }
   };
 }
@@ -267,8 +267,8 @@ export function mountCompetitionFirstPaint(host,config){
  if(!bar)return null;
  const state=document.documentElement.dataset;
  state.competitionView=selected.view;state.competitionSeasonUnavailable='false';
- state.faStandingsLoading='true';state.fcHistoryLoading='true';
- for(const key of ['faStandingsKnownIdentity','fcStatsLoading','fcAwardsLoading'])delete state[key];
+ state.fcStandingsLoading='true';state.fcHistoryLoading='true';
+ for(const key of ['fcStandingsKnownIdentity','fcStatsLoading','fcAwardsLoading'])delete state[key];
  for(const tab of bar.querySelectorAll('[role="tab"]')){
   const active=tab.id==='competition-tab-'+selected.view;
   tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;tab.classList.toggle('is-active',active);
@@ -294,7 +294,7 @@ export function mountCompetitionFirstPaint(host,config){
  bar.dataset.canScrollRight=String(maximum>1&&bar.scrollLeft<maximum-1);
  // Only canonical configuration and trusted functions; no downloaded script.
  fixturesShellBootstrap(config,resolveFixtureSelection);
- const rawFixtureShell=window.faFixturesShell;
+ const rawFixtureShell=window.fcFixturesShell;
  // History shell depends on DEV progress and must match the cold layout.
  viewSkeletonFirstPaint('history');viewSkeletonFirstPaint('awards');
  // Stats preboot is bound locally so disposal can fence detached buttons.
@@ -302,7 +302,7 @@ export function mountCompetitionFirstPaint(host,config){
  let disposed=false;
  const active=()=>!disposed&&host.isConnected!==false&&route.exec(location.pathname)?.[1]===selected.id;
  const fixtureShell=rawFixtureShell&&{select(value){if(active())rawFixtureShell.select(value);}};
- if(fixtureShell)window.faFixturesShell=fixtureShell;
+ if(fixtureShell)window.fcFixturesShell=fixtureShell;
  const selectStats=(value,focus)=>{
   if(!active()||!['overview','teams','players'].includes(value)||!stats)return;
   stats.dataset.fcStatsSelectedView=value;
@@ -327,12 +327,12 @@ export function mountCompetitionFirstPaint(host,config){
  stats?.addEventListener('click',click);stats?.addEventListener('keydown',keydown);
  // Keep the tabs interactive during asynchronous context/dependency loading.
  // The canonical full router will acquire and dispose this temporary binding.
- bootstrapCompetitionTabs();const preboot=window.faCompetitionPrebootTabs;
+ bootstrapCompetitionTabs();const preboot=window.fcCompetitionPrebootTabs;
  delete state.fcCompetitionPrepaint;
  function dispose(){
   if(disposed)return;disposed=true;stats?.removeEventListener('click',click);stats?.removeEventListener('keydown',keydown);
-  if(window.faCompetitionPrebootTabs===preboot)preboot?.dispose?.();
-  if(window.faFixturesShell===fixtureShell){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}
+  if(window.fcCompetitionPrebootTabs===preboot)preboot?.dispose?.();
+  if(window.fcFixturesShell===fixtureShell){delete window.fcFixturesShell;delete window.fcFixturesInitialChoice;}
   if(host.fcDisposeCompetitionFirstPaint===dispose)delete host.fcDisposeCompetitionFirstPaint;
  }
  host.fcDisposeCompetitionFirstPaint=dispose;return dispose;

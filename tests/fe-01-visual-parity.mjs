@@ -12,6 +12,7 @@ const files=["assets/landing.css","assets/app.css","assets/account.css","assets/
 // markup by translating only these retired names; never normalize CSS values,
 // declaration order, geometry, focus, screenshots or unlisted selectors.
 const retiredCssNames=new Set([
+ "data-fa-standings-loading",
  "fa-competition-mark",
  "fa-positions-cell",
  "fa-positions-layout",
@@ -211,7 +212,7 @@ try{
      await page.waitForFunction(()=>!!window.fcCompetitionContext?.definition);
      // A mounted competition definition precedes the asynchronous world/season read.
      // Snapshot settled UI in both CSS variants, not transient navigation arrows.
-     await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading==='false',null,{timeout:15000});
+     await page.waitForFunction(()=>document.documentElement.dataset.fcStandingsLoading==='false',null,{timeout:15000});
      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     }
     if(route.path.startsWith('/clubs/')&&route.path!='/clubs')await page.waitForFunction(()=>document.documentElement.dataset.clubReady==='true');

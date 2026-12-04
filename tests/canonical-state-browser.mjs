@@ -176,7 +176,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.waitForLoadState('networkidle');checks++;
   // Empty public competition refresh must preserve loaded header/crest DOM and open menus.
   await page.goto(origin+'/competitions/it-1/standings?season=1',{waitUntil:'networkidle'});
-  await page.waitForFunction(()=>window.faCompetitionRoute?.get().season==='1'&&window.fcWorldState?.get().current?.season===2);
+  await page.waitForFunction(()=>window.fcCompetitionRoute?.get().season==='1'&&window.fcWorldState?.get().current?.season===2);
   await page.locator('#app-competition-season').click();
   await page.evaluate(()=>{window.sh03Header=document.querySelector('.app-competition-header');window.sh03Picker=document.querySelector('#app-competition-season');window.dispatchEvent(new Event('fc:world-invalidated'))});
   await page.waitForFunction(()=>document.getElementById('app-competition-season-unavailable')?.hidden===true&&
@@ -185,16 +185,16 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   assert.equal(await page.locator('#app-competition-season').getAttribute('aria-expanded'),'true');
   assert.equal(await page.evaluate(()=>window.sh03Header===document.querySelector('.app-competition-header')&&window.sh03Picker===document.querySelector('#app-competition-season')),true);checks++;
   await page.keyboard.press('Escape');
-  await page.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures',season:'2',matchday:3}));
+  await page.evaluate(()=>window.fcCompetitionRoute.set({view:'fixtures',season:'2',matchday:3}));
   await page.waitForURL('**/fixtures?matchday=3');
-  await page.goBack();await page.waitForFunction(()=>window.faCompetitionRoute?.get().view==='standings'&&window.faCompetitionRoute?.get().season==='1');
+  await page.goBack();await page.waitForFunction(()=>window.fcCompetitionRoute?.get().view==='standings'&&window.fcCompetitionRoute?.get().season==='1');
   // Back may issue a historical match-index request; finish it before
   // Forward replaces the page. Native WebKit errors remain fatal.
   await page.waitForLoadState('networkidle');
-  await page.goForward();await page.waitForFunction(()=>window.faCompetitionRoute?.get().view==='fixtures'&&window.faCompetitionRoute?.get().season==='2');checks++;
+  await page.goForward();await page.waitForFunction(()=>window.fcCompetitionRoute?.get().view==='fixtures'&&window.fcCompetitionRoute?.get().season==='2');checks++;
   let release;holdSeasonOne=new Promise(resolve=>release=resolve);const started=new Promise(resolve=>heldStarted=resolve);
   await page.goto(origin+'/competitions/it-1/standings?season=1',{waitUntil:'domcontentloaded'});await bounded(started,'held Season 1 API request');
-  await page.evaluate(()=>window.faCompetitionRoute.set({season:'2'}));
+  await page.evaluate(()=>window.fcCompetitionRoute.set({season:'2'}));
   await page.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2);
   release();holdSeasonOne=null;await page.waitForLoadState('networkidle');
   assert.equal(await page.evaluate(()=>window.fcCompetitionContext.selectedSeason),2);assert.equal(await page.evaluate(()=>window.fcCompetitionContext.seasonData),null);checks++;
@@ -249,7 +249,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   populated=true;
   const switcher=page.locator('[data-dev-control="debug-enabled"]');
   await switcher.uncheck();await page.waitForFunction(()=>window.fcWorldState?.get().source==='authoritative'&&window.fcWorldState.get().current?.season===2);
-  await page.evaluate(()=>window.faCompetitionRoute.set({season:'2'}));
+  await page.evaluate(()=>window.fcCompetitionRoute.set({season:'2'}));
   await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
   // Debug OFF must render the real partial-season table, including recent form.
   await page.waitForFunction(()=>document.querySelector('#app-standings-body tr')?.children[9]?.textContent?.trim()!=='—'&&
@@ -476,7 +476,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   evidence.setStage('checks-complete');timing.mark('checks-complete');
   console.log('SH-03 '+engine+' PASS: '+checks+' individual page/state checks');
  }catch(error){
-  const snapshot=await page.evaluate(()=>({url:location.href,world:window.fcWorldState?.get?.(),route:window.faCompetitionRoute?.get?.(),context:{season:window.fcCompetitionContext?.selectedSeason,world:window.fcCompetitionContext?.seasonData?.world},status:document.querySelector('.app-competition-status')?.textContent,admin:document.querySelector('[data-admin-status]')?.textContent})).catch(()=>null);
+  const snapshot=await page.evaluate(()=>({url:location.href,world:window.fcWorldState?.get?.(),route:window.fcCompetitionRoute?.get?.(),context:{season:window.fcCompetitionContext?.selectedSeason,world:window.fcCompetitionContext?.seasonData?.world},status:document.querySelector('.app-competition-status')?.textContent,admin:document.querySelector('[data-admin-status]')?.textContent})).catch(()=>null);
   console.error('SH-03 failure state: '+JSON.stringify({engine,snapshot,errors,networkEvidence:evidence.snapshot()}));
   await page.screenshot({path:'int24-browser-artifacts/sh03-'+engine+'-failure.png',fullPage:true}).catch(()=>{});throw error;
  }finally{

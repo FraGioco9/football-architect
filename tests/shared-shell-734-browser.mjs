@@ -354,27 +354,27 @@ export async function verifySharedShellNetwork(browser,{engine='chromium',expect
    await assertDivisionLogos();
    await page.locator('#app-divisions a[href*="/competitions/it-1/standings"]').first().click();
    await assertPersistent('/competitions/it-1/standings');
-   await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='IT-1'&&!!window.faCompetitionRoute);
+   await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='IT-1'&&!!window.fcCompetitionRoute);
    const compRoot=await page.locator('#app-divisions').elementHandle();
    assert.equal(await page.locator('#app-competition-badge').evaluate(node=>!!node.shadowRoot?.querySelector('svg path')),true);
    for(const view of ['fixtures','stats','history','rewards']){
     await page.locator('#competition-tab-'+view).click();
     await assertPersistent('/competitions/it-1/'+view);
-    await page.waitForFunction(view=>window.faCompetitionRoute?.get().view===view,view);
+    await page.waitForFunction(view=>window.fcCompetitionRoute?.get().view===view,view);
     assert.equal(await compRoot.evaluate(node=>node===document.getElementById('app-divisions')),true,'same competition root '+view);
    }
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/history');
    await page.goForward({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/rewards');
    await page.evaluate(()=>{const a=document.createElement('a');a.id='qa-comp-link';a.href='/competitions/int-1/fixtures?season=1&matchday=quarterfinals';a.textContent='Cup';document.querySelector('#competition-panel-rewards').prepend(a);});
    await page.locator('#qa-comp-link').click();await assertPersistent('/competitions/int-1/fixtures');
-   await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='int-1'&&window.faCompetitionRoute?.get().view==='fixtures');
+   await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='int-1'&&window.fcCompetitionRoute?.get().view==='fixtures');
    assert.equal(await compRoot.evaluate(node=>node.isConnected),false,'cross-competition disposes old root');
    assert.equal(await page.locator('[data-standings-subview="last5"]').evaluate(node=>node.hidden),true);
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/rewards');
    await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='IT-1');
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();await assertPersistent('/dashboard');
-   assert.equal(await page.evaluate(()=>!window.faCompetitionRoute&&!window.fcCompetitionContextApi&&!window.faStandingsLoading&&!document.querySelector('base[href^="/competitions/"]')),true,'competition globals and metadata retired');
+   assert.equal(await page.evaluate(()=>!window.fcCompetitionRoute&&!window.fcCompetitionContextApi&&!window.fcStandingsLoading&&!document.querySelector('base[href^="/competitions/"]')),true,'competition globals and metadata retired');
    // The directory mount reproduces URL-dependent view/group skeleton and
    // closes its own popover when departing, without changing shared nodes.
    if(!authorized)await page.locator('#shell-menu').click();
@@ -526,7 +526,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium',expect
    await page.locator('#app-search-input').press('Enter');
    await assertPersistent('/competitions/it-1/standings');
    assert.equal(await page.locator('#app-search-dialog').evaluate(node=>node.open),false);
-   await page.waitForFunction(()=>window.faCompetitionRoute?.get().view==='standings');
+   await page.waitForFunction(()=>window.fcCompetitionRoute?.get().view==='standings');
    const searchCompetitionRoot=await page.locator('#app-divisions').elementHandle();
    await page.locator('#competition-tab-fixtures').click();await assertPersistent('/competitions/it-1/fixtures');
    await page.locator('#app-search-trigger').click();

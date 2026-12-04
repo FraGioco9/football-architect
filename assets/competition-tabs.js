@@ -96,7 +96,7 @@
   if(!tablist||!model)return;
   const views=model.views.map(view=>view.id);
   const tabs=[...tablist.querySelectorAll('[role="tab"]')];
-  const prebootSnapshot=window.faCompetitionPrebootTabs?.snapshot?.();
+  const prebootSnapshot=window.fcCompetitionPrebootTabs?.snapshot?.();
   let prebootFixtureRound=prebootSnapshot?.fixtureRound||null;
   // Safari may briefly restore touch focus to the active tab when a modal closes.
   for(const tab of tabs)if(tab.style)tab.style.webkitTapHighlightColor="transparent";
@@ -250,7 +250,7 @@
       url.searchParams.delete("calendarReturn");
       url.searchParams.delete("matchday");
     }
-    if(url.href!==window.location.href)window.history[replace?"replaceState":"pushState"]({faCompetitionRoute:base},"",url.href);
+    if(url.href!==window.location.href)window.history[replace?"replaceState":"pushState"]({fcCompetitionRoute:base},"",url.href);
     const index=views.indexOf(state.view);
     // Preserve the physical combobox at first paint, but reserve its value
     // until a verified public clock chooses the displayed season.
@@ -303,10 +303,10 @@
       [...target.searchParams.keys()].every(key=>key==='season')&&target.searchParams.getAll('season').length===1;
     if(target.origin!==window.location.origin||target.username||target.password||target.hash||target.pathname!==base+'/standings'||
        (!bare&&!historical))return false;
-    if(target.href!==window.location.href){window.history.pushState({faCompetitionRoute:base},'',target.href);pendingDefaultMatchday=false;apply(read(),{replace:true,focus:true});}
+    if(target.href!==window.location.href){window.history.pushState({fcCompetitionRoute:base},'',target.href);pendingDefaultMatchday=false;apply(read(),{replace:true,focus:true});}
     return true;
   }
-  const routeApi=window.faCompetitionRoute={get:()=>({...state}),set,followHistoryLink,
+  const routeApi=window.fcCompetitionRoute={get:()=>({...state}),set,followHistoryLink,
     defaultMatchday(round){
       if(!active()||!pendingDefaultMatchday||state.view!=="fixtures"||!(availableSeasons.includes(state.season)))return;
       pendingDefaultMatchday=false;
@@ -404,14 +404,14 @@
     if(!restoringTabScroll)try{sessionStorage.setItem(tabScrollKey,String(tablist.scrollLeft))}catch{}
     disposed=true;lifetime?.abort();seasonPicker.close();listeners.clear();
     while(cleanups.length)cleanups.pop()();
-    if(window.faCompetitionRoute===routeApi){
-      delete window.faCompetitionRoute;
+    if(window.fcCompetitionRoute===routeApi){
+      delete window.fcCompetitionRoute;
       for(const key of ["competitionView","competitionSeasonUnavailable","fcCompetitionSeasonVerified","fcTabsRestored"])delete document.documentElement.dataset[key];
     }
     if(mounted?.dispose===dispose)mounted=null;
   }
   mounted={tablist,dispose};
-  window.faCompetitionPrebootTabs?.dispose?.();
+  window.fcCompetitionPrebootTabs?.dispose?.();
   try{apply(read(),{replace:true});}catch(error){dispose();throw error;}
   prebootFixtureRound=null;
   const restoreTabScroll=()=>{

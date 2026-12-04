@@ -129,13 +129,13 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   label.append(localized('span','historySeasonLabel','Season'),document.createTextNode(' '+season));link.append(label);
   link.addEventListener('click',event=>{
    if(disposed||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
-   event.preventDefault();window.faCompetitionRoute?.set?.({season:String(season),view:'standings'},{focus:true});
+   event.preventDefault();window.fcCompetitionRoute?.set?.({season:String(season),view:'standings'},{focus:true});
    const scroll=document.querySelector('.fc-shell-content-scroll');if(scroll)scroll.scrollTop=0;
    if(document.scrollingElement)document.scrollingElement.scrollTop=0;
   });
   return link;
  };
- const loading=window.faStandingsLoading,setReady=window.fcHistorySetReady;
+ const loading=window.fcStandingsLoading,setReady=window.fcHistorySetReady;
  let disposed=false,collection=new Map(),generation='',running='',ready='',abort=null,finish=()=>{},counter=0;
  function reset(){
   window.fcHistoryPlayerRecords?.clear();
@@ -233,7 +233,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   if(disposed)return;
   if(isDev()){stop();ready='';generation='';collection.clear();return;}
   const ctx=getContext(),data=ctx?.seasonData,clock=window.fcWorldState?.get?.();
-  const world=clock?.source==='authoritative'?clock.world:null,route=window.faCompetitionRoute?.get?.();
+  const world=clock?.source==='authoritative'?clock.world:null,route=window.fcCompetitionRoute?.get?.();
   if(route?.view!=='history'){stop();return;}
   if(clock?.worldStatus==='unavailable'&&!world){
    settleUnavailable();

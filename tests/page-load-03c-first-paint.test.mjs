@@ -96,7 +96,7 @@ function inspectHistoryPrepaint({debugEnabled,devSeason,progress}){
  const empty={removeAttribute:()=>{emptyShown++}};
  const panel={hidden:true,querySelector:sel=>sel==='[data-competition-skeleton-root]'?skeleton:sel==='[data-history-empty]'?empty:null};
  const document={documentElement:{dataset:{fcDevSeasons:'1,2,3,4',fcDevCurrentSeason:String(devSeason),competitionView:'history'},removeAttribute:()=>{}},getElementById:()=>panel,querySelector:()=>({content:{cloneNode:()=>({})}})};
- const window={fcDebugEnabled:debugEnabled,...(progress?{faFixturesInitialProgress:progress}:{})};
+ const window={fcDebugEnabled:debugEnabled,...(progress?{fcFixturesInitialProgress:progress}:{})};
  runInNewContext('('+viewSkeletonFirstPaint.toString()+')("history")',{document,window});
  return {removed,emptyShown,rows:rows.map(row=>row.hidden)};
 }

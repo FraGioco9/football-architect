@@ -23,7 +23,7 @@
  const write=(s,value)=>{const node=find(s);if(node)node.textContent=String(value)};
  const matchId=(/^\/matches\/([1-9][0-9]*)$/.exec(mountedPath)||[])[1];
  const clubKey=value=>{const m=/^(IT|ENG|ES|DE|FR|PT|NL|BR)-([1-9]|[1-3][0-9]|40)$/.exec(value||'');return m?m[1]+'-'+Number(m[2]):null};
- const href=path=>typeof window.faAppHref==='function'?window.faAppHref(path):path;
+ const href=path=>typeof window.fcAppHref==='function'?window.fcAppHref(path):path;
  // Bracket slots expose typed, immutable dependencies before clubs exist.
  // A/B are seeds, never fabricated home/away club identities.
  const unresolvedParticipant=(side,tr)=>{

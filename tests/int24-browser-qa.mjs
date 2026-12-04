@@ -47,7 +47,7 @@ try {
    await loadingPage.addStyleTag({content:readFileSync(new URL('../assets/app.css',import.meta.url),'utf8')});
    await loadingPage.addScriptTag({content:readFileSync(new URL('../assets/standings-loading.js',import.meta.url),'utf8')});
    const states=await loadingPage.evaluate(()=>{
-    const state=document.documentElement.dataset,api=window.faStandingsLoading,dispose=window.fcMountStandingsLoading();
+    const state=document.documentElement.dataset,api=window.fcStandingsLoading,dispose=window.fcMountStandingsLoading();
     const capture=()=>['stats','awards'].map(view=>{
      const suffix=view[0].toUpperCase()+view.slice(1)+'Loading',panel=document.getElementById('competition-panel-'+view),skeleton=panel.querySelector('[data-competition-skeleton-root]');
      return [state['fc'+suffix]??null,Object.hasOwn(state,'fa'+suffix),panel.getAttribute('aria-busy'),skeleton?getComputedStyle(skeleton).display:null,getComputedStyle(panel.querySelector('[data-live]')).visibility];
@@ -56,7 +56,7 @@ try {
     const idle=capture(),stats1=api.beginView('stats'),stats2=api.beginView('stats'),awards=api.beginView('awards'),busy=capture();
     stats1();const overlapping=capture();stats1();stats2();const statsDone=capture();awards();const settled=capture();
     const stale=api.beginView('awards');dispose();const disposed=[state.fcStatsLoading??null,state.fcAwardsLoading??null];
-    const nextDispose=window.fcMountStandingsLoading(),next=window.faStandingsLoading;next.set('bootstrap',false);const finish=next.beginView('awards');stale();const remounted=capture();finish();nextDispose();
+    const nextDispose=window.fcMountStandingsLoading(),next=window.fcStandingsLoading;next.set('bootstrap',false);const finish=next.beginView('awards');stale();const remounted=capture();finish();nextDispose();
     return {idle,busy,overlapping,statsDone,settled,disposed,remounted};
    });
    const idle=[null,false,'false',null,'visible'],busy=['true',false,'true','block','hidden'],done=['false',false,'false',null,'visible'];
@@ -116,9 +116,9 @@ try {
       provenance:{kind:'authoritative'},fixtures:publicFixtures})});
    });
    await page.goto(base+'/competitions/it-1/standings?season=1',{waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>window.fcFixtures&&window.faCompetitionRoute&&
+   await page.waitForFunction(()=>window.fcFixtures&&window.fcCompetitionRoute&&
     window.fcCompetitionContext?.selectedSeason===1&&
-    document.documentElement.dataset.faStandingsLoading!=='true');
+    document.documentElement.dataset.fcStandingsLoading!=='true');
    // Cancel the ordinary asynchronous season reader before installing
    // an isolated authoritative presentation. Without this fence the
    // reader clears the fixture model during the test and hides all results.
@@ -136,7 +136,7 @@ try {
      null,{timeout:10000});
    }catch(error){
     const observed=await page.evaluate(()=>({
-     route:window.faCompetitionRoute?.get?.(),
+     route:window.fcCompetitionRoute?.get?.(),
      context:{season:window.fcCompetitionContext?.selectedSeason,
       provenance:window.fcCompetitionContext?.seasonData?.provenance?.kind,
       fixtures:window.fcCompetitionContext?.seasonData?.fixtures?.length,
@@ -147,7 +147,7 @@ try {
        window.fcCompetitionContext?.seasonData?.fixtures?.[0],1),
      formDots:document.querySelectorAll('#app-standings-body .app-world-form-dot').length,
      formLinks:document.querySelectorAll('#app-standings-body a[data-published-match]').length,
-     loading:document.documentElement.dataset.faStandingsLoading
+     loading:document.documentElement.dataset.fcStandingsLoading
     }));
     throw new Error('Official form anchors missing: '+JSON.stringify({observed,officialReads}),{cause:error});
    }
@@ -155,12 +155,12 @@ try {
     'real scored desktop form badges must be native official match links');
    const first=await page.locator('#app-standings-body a[data-published-match]').first().getAttribute('href');
    assert.match(first,new RegExp('^/matches/[1-9][0-9]*$'));
-   await page.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures',matchday:1}));
+   await page.evaluate(()=>window.fcCompetitionRoute.set({view:'fixtures',matchday:1}));
    await page.waitForFunction(()=>
     document.querySelectorAll('#app-fixtures-list a.app-fixture-score-link').length===8);
    assert.equal(await page.locator('#app-fixtures-list a.app-fixture-native-link').count(),8,
     'the same authoritative collection retains native full-card Fixtures links');
-   await page.evaluate(()=>window.faCompetitionRoute.set({view:'standings'}));
+   await page.evaluate(()=>window.fcCompetitionRoute.set({view:'standings'}));
    await page.setViewportSize({width:390,height:844});
    await page.waitForFunction(()=>
     document.querySelectorAll('#app-standings-compact-list a[data-published-match]').length===16);
@@ -258,7 +258,7 @@ try {
    assert.equal(await realPage.evaluate(()=>
     window.fcCompetitionContext.seasonData.fixtures.filter(f=>f.homeGoals!==null).length),
     8,'a valid 75-minute player appearance cannot discard scored fixtures');
-   await realPage.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures',matchday:1}));
+   await realPage.evaluate(()=>window.fcCompetitionRoute.set({view:'fixtures',matchday:1}));
    await realPage.waitForFunction(()=>
     document.querySelectorAll('#app-fixtures-list .app-fixture-goals').length===16);
    assert.equal(await realPage.locator('#app-fixtures-list a.app-fixture-score-link').count(),8,
@@ -291,7 +291,7 @@ try {
     document.querySelectorAll('#app-standings-body a[data-published-match]').length===16,
     null,{timeout:15000});
    assert.equal(attempts,2,'a first failed public read retries once at the same world revision');
-   await recovery.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures',matchday:1}));
+   await recovery.evaluate(()=>window.fcCompetitionRoute.set({view:'fixtures',matchday:1}));
    await recovery.waitForFunction(()=>
     document.querySelectorAll('#app-fixtures-list .app-fixture-goals').length===16);
    assert.equal(attempts,2,'Fixtures retains recovered data without further API reads');
@@ -319,7 +319,7 @@ try {
    await routePage.waitForSelector('#competition-tab-stats[aria-selected="true"]');
    // The static tabs may be visible before their route controller is installed.
    // Wait for the canonical router, not merely first-paint panel state.
-   await routePage.waitForFunction(()=>window.faCompetitionRoute?.get?.()?.view==="stats");
+   await routePage.waitForFunction(()=>window.fcCompetitionRoute?.get?.()?.view==="stats");
    const actual=await routePage.evaluate(()=>({
     id:window.fcCompetitionContext?.definition?.id?.toLowerCase(),
     season:window.fcCompetitionContext?.selectedSeason,
@@ -345,12 +345,12 @@ try {
    });
    for(const view of views){
     await routePage.locator("#competition-tab-"+view).click();
-    await routePage.waitForFunction(view=>window.faCompetitionRoute?.get?.()?.view===view,view);
+    await routePage.waitForFunction(view=>window.fcCompetitionRoute?.get?.()?.view===view,view);
     const observed=await routePage.evaluate(view=>{
      const tab=document.getElementById("competition-tab-"+view);
      const panel=document.getElementById("competition-panel-"+view);
      const index=window.__sh02Tabs.indexOf(tab);
-     return {route:window.faCompetitionRoute?.get()?.view,selected:tab?.getAttribute("aria-selected"),
+     return {route:window.fcCompetitionRoute?.get()?.view,selected:tab?.getAttribute("aria-selected"),
       panelHidden:panel?.hidden,tabStable:index>=0,
       panelStable:index>=0&&window.__sh02Panels[index]===panel,
       // A loading standings table can mount fewer hosts than the full capacity.
@@ -365,7 +365,7 @@ try {
       const present=document.querySelector('#app-standings-body [data-club-crest="'+clubId+'"]');
       return host.isConnected&&present===host?[]:[{
        clubId,connected:host.isConnected,present:!!present,sameNode:host===present,
-       loading:document.documentElement.dataset.faStandingsLoading??null,
+       loading:document.documentElement.dataset.fcStandingsLoading??null,
        pending:document.documentElement.dataset.fcDevStandingsPending??null,
        seasonTransition:document.documentElement.dataset.fcDevSeasonTransition??null,
        revision:window.fcCompetitionContext?.revision??null
@@ -396,7 +396,7 @@ try {
   try{
    const response=await page.goto(base+route,{waitUntil:'domcontentloaded'});
    assert.equal(response?.status(),200,route);
-   await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading==='true');
+   await page.waitForFunction(()=>document.documentElement.dataset.fcStandingsLoading==='true');
    const pending=await page.evaluate(view=>{
     const visible=n=>!!n&&!n.hidden&&n.getClientRects().length>0&&getComputedStyle(n).visibility!=='hidden'&&getComputedStyle(n).display!=='none';
     const header=document.querySelector('.app-competition-header'),tabs=document.querySelector('.app-competition-tabs');
@@ -417,7 +417,7 @@ try {
      visiblePlaceholders:[...document.querySelectorAll(innerWidth<=620?
       '.app-standings-skeleton .app-skeleton-mobile [data-skeleton-mobile] .app-world-mobile-name.app-skeleton-bar':
       '.app-standings-skeleton [data-skeleton-row] > th .app-skeleton-bar')].filter(visible).length,
-     staticIdentity:document.documentElement.dataset.faStandingsKnownIdentity,
+     staticIdentity:document.documentElement.dataset.fcStandingsKnownIdentity,
      sportVisible:visible(document.querySelector('#competition-panel-standings > .app-world-standings #app-standings-body tr td:nth-child(10)')),
      firstNameLeft:(()=>{const n=document.querySelector(innerWidth<=620?
       '.app-standings-skeleton .app-skeleton-mobile [data-skeleton-mobile] .app-world-mobile-name.app-skeleton-bar':
@@ -460,12 +460,12 @@ try {
    }
    console.log('PAGE-LOAD-03B KNOWN-IDENTITY PREPAINT '+JSON.stringify({slug,view,width,lang,season,visibleNames:pending.visibleNames}));
    release();
-   await page.waitForFunction(id=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===id&&!!window.faCompetitionRoute?.get,slug);
+   await page.waitForFunction(id=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===id&&!!window.fcCompetitionRoute?.get,slug);
    const after=await page.evaluate(()=>({
     header:window.__fc03bNodes.header===document.querySelector('.app-competition-header'),
     tabs:window.__fc03bNodes.tabs===document.querySelector('.app-competition-tabs'),
     season:window.__fc03bNodes.season===document.getElementById('app-competition-season'),
-    panel:window.__fc03bNodes.panel===document.getElementById('competition-panel-'+window.faCompetitionRoute.get().view)
+    panel:window.__fc03bNodes.panel===document.getElementById('competition-panel-'+window.fcCompetitionRoute.get().view)
    }));
    assert.deepEqual(after,{header:true,tabs:true,season:true,panel:true},'stable DOM after hydration '+route);
    if(view==='standings'&&season==='1'&&await page.evaluate(()=>
@@ -498,15 +498,15 @@ try {
     // Exercise the same canonical coordinator transition without inventing availability.
     assert.equal(await page.evaluate(()=>window.fcCompetitionContextApi.selectSeason(2)),true);
     await page.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2);
-    await page.evaluate(()=>window.faStandingsLoading.set('page-load-03b-transition',true));
+    await page.evaluate(()=>window.fcStandingsLoading.set('page-load-03b-transition',true));
     const stale=await page.evaluate(()=>{
      const candidate=document.querySelector('.app-standings-skeleton .app-skeleton-mobile [data-skeleton-identity] .app-world-mobile-club-name');
      const shown=!!candidate&&candidate.getClientRects().length>0&&getComputedStyle(candidate).visibility!=='hidden';
      const results=document.querySelector('#competition-panel-standings>.app-world-standings');
-     return {season:document.documentElement.dataset.faStandingsKnownIdentity,oldNameShown:shown,sportShown:getComputedStyle(results).visibility!=='hidden'};
+     return {season:document.documentElement.dataset.fcStandingsKnownIdentity,oldNameShown:shown,sportShown:getComputedStyle(results).visibility!=='hidden'};
     });
     assert.deepEqual(stale,{season:'false',oldNameShown:false,sportShown:false},'no Season 1 identity/sport leakage in Season 2 pending frame');
-    await page.evaluate(()=>window.faStandingsLoading.set('page-load-03b-transition',false));
+    await page.evaluate(()=>window.fcStandingsLoading.set('page-load-03b-transition',false));
    }
    assert.deepEqual(errors,[],'no page exceptions '+route);
    checks++;
@@ -560,7 +560,7 @@ try {
   try{
    const response=await page.goto(base+path,{waitUntil:'domcontentloaded'});
    assert.equal(response?.status(),200,path);
-   await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading==='true');
+   await page.waitForFunction(()=>document.documentElement.dataset.fcStandingsLoading==='true');
    const initial=await page.evaluate(view=>{
     const visible=node=>!!node&&!node.hidden&&node.getClientRects().length>0&&getComputedStyle(node).visibility!=='hidden'&&getComputedStyle(node).display!=='none';
     const header=document.querySelector('.app-competition-header'),tabs=document.querySelector('.app-competition-tabs');
@@ -586,7 +586,7 @@ try {
    if(view==='rules')assert.equal(initial.rules,true,'full static Rules before manifest '+path);
    else assert.equal(initial.skeleton,true,'reserved layout instead of blank view '+path);
    release();
-   await page.waitForFunction(slug=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===slug&&!!window.faCompetitionRoute?.get,slug);
+   await page.waitForFunction(slug=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===slug&&!!window.fcCompetitionRoute?.get,slug);
    const hydrated=await page.evaluate(view=>({
     header:window.__fc03cNodes.header===document.querySelector('.app-competition-header'),
     tabs:window.__fc03cNodes.tabs===document.querySelector('.app-competition-tabs'),
@@ -802,7 +802,7 @@ try {
    const visible=await page.locator("#competition-panel-"+view).isVisible();
    if(!visible){
     const probe=await page.evaluate(view=>({
-     url:location.href,view,route:window.faCompetitionRoute?.get?.(),
+     url:location.href,view,route:window.fcCompetitionRoute?.get?.(),
      context:window.fcCompetitionContext?.definition?.id,
      season:window.fcCompetitionContext?.selectedSeason,
      panelHidden:document.getElementById('competition-panel-'+view)?.hidden,
@@ -810,7 +810,7 @@ try {
      bodyVisibility:getComputedStyle(document.body).visibility,
      prepaint:document.documentElement.dataset.fcCompetitionPrepaint,
      seasonUnavailable:document.documentElement.dataset.competitionSeasonUnavailable,
-     loading:document.documentElement.dataset.faStandingsLoading,
+     loading:document.documentElement.dataset.fcStandingsLoading,
      bootstrap:!!window.fcCompetitionContextApi,domCore:!!window.fcCompetitionRenderDOM
     }),view);
     throw new Error('Competition panel invisible: '+JSON.stringify(probe)+' pageerrors='+JSON.stringify(errors));
@@ -870,7 +870,7 @@ try {
     assert.equal(await links.count(),width<=390?0:width===1440?10:6,'Only same-row connections visible');
     // Postseason shell mounts before the asynchronous API source finishes.
     // Preserve the first-paint skeleton but assert its release only after loading settles.
-    await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading==='false',null,{timeout:10000});
+    await page.waitForFunction(()=>document.documentElement.dataset.fcStandingsLoading==='false',null,{timeout:10000});
     assert.equal(await page.locator('[data-postseason-config-slot]').first().evaluate(node=>getComputedStyle(node,'::before').content),'none','Unassigned slots become readable when loading settles');
     if(width===1440||width===768)assert.ok(await links.count()>0,'Adjacent rounds show connectors');
     if(width<=390)assert.equal(await links.count(),0,'Single-column rounds have no connector');
@@ -991,10 +991,10 @@ try {
   await expand.click();await page.locator('.fc-dev-stats-dialog-close').click();
   await page.waitForSelector('dialog.fc-dev-stats-dialog',{state:'detached'});
   checks+=3;
-  await page.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures',matchday:1}));
+  await page.evaluate(()=>window.fcCompetitionRoute.set({view:'fixtures',matchday:1}));
   assert.equal(await page.locator('#app-fixtures-list [data-fixture-match]').count(),12);
   const revision=await page.evaluate(()=>window.fcCompetitionContext.revision);
-  await page.evaluate(()=>window.faCompetitionRoute.set({matchday:'quarterfinals:2'}));
+  await page.evaluate(()=>window.fcCompetitionRoute.set({matchday:'quarterfinals:2'}));
   assert.equal(await page.evaluate(()=>window.fcCompetitionContext.revision),revision,'fixture browsing must not change simulation/data progress');
   assert.equal(await page.locator('#app-fixtures-list [data-fixture-match]').count(),0);
   await page.evaluate(()=>window.fcCompetitionContextApi.clearSeasonData());
@@ -1057,7 +1057,7 @@ try {
    if(!route.startsWith('/competitions/'))return;
    const [,root,id,view]=route.split('/');
    await page.waitForFunction(({id,view})=>{
-    const context=window.fcCompetitionContext,router=window.faCompetitionRoute?.get?.();
+    const context=window.fcCompetitionContext,router=window.fcCompetitionRoute?.get?.();
     return context?.definition?.id?.toLowerCase()===id &&
      context.selectedSeason===1 && router?.season==='1'&&router.view===view;
    },{id,view});
@@ -1081,7 +1081,7 @@ try {
   const assertSeasonZeroUnconfirmed=async(label)=>{
    try{
     await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData===null &&
-     document.documentElement.dataset.faStandingsLoading==='false' &&
+     document.documentElement.dataset.fcStandingsLoading==='false' &&
      document.querySelectorAll('#app-standings-body [data-club-crest]').length===0 &&
      !!document.querySelector('#app-standings-body .app-competition-empty-row') &&
      !!document.querySelector('#app-standings-compact-list .app-world-mobile-empty'));
@@ -1093,7 +1093,7 @@ try {
      devSeasons:document.documentElement.dataset.fcDevSeasons??null,
      contextSeason:window.fcCompetitionContext?.selectedSeason,
      contextData:window.fcCompetitionContext?.seasonData?.season??null,
-     loading:document.documentElement.dataset.faStandingsLoading,
+     loading:document.documentElement.dataset.fcStandingsLoading,
      desktopRows:document.querySelectorAll('#app-standings-body tr').length,
      crests:document.querySelectorAll('#app-standings-body [data-club-crest]').length,
      emptyDesktop:!!document.querySelector('#app-standings-body .app-competition-empty-row'),
@@ -1116,7 +1116,7 @@ try {
    assert.equal(await page.locator('#app-competition-season-value').innerText(),'1');
    assert.equal(await page.locator('#app-competition-season-unavailable').isVisible(),false);
    assert.equal(await page.locator('#competition-panel-'+route.split('/').at(-1)).isVisible(),true);
-   assert.equal(await page.evaluate(()=>window.faCompetitionRoute.get().season),'1');
+   assert.equal(await page.evaluate(()=>window.fcCompetitionRoute.get().season),'1');
    assert.deepEqual(await page.evaluate(()=>({season:window.fcCompetitionContext?.selectedSeason,data:window.fcCompetitionContext?.seasonData})),{season:1,data:null});
    if(route==='/competitions/it-1/standings')
     await assertSeasonZeroUnconfirmed('Season 1 -> 0 DEV rollback');
@@ -1159,7 +1159,7 @@ try {
    else await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.season===1);
    if(route==='/competitions/it-1/standings'){
     await assertSeasonOneCrests('Season 0 -> 1 DEV activation');
-    await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading==='false');
+    await page.waitForFunction(()=>document.documentElement.dataset.fcStandingsLoading==='false');
    }
   }
   checks++;
@@ -1211,13 +1211,13 @@ try {
    assert.equal(await historyPage.locator('[data-postseason-config-slot="p512:0"] [data-club-crest]').getAttribute('data-club-crest'),'ENG-2');
    assert.equal(await historyPage.locator('[data-fixture-round-choice="playoffs:1"]').count(),1);
    assert.equal(await historyPage.locator('[data-fixture-round-choice="current-playoffs:1"]').count(),0);
-   await historyPage.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures',matchday:'playoffs:1'}));
+   await historyPage.evaluate(()=>window.fcCompetitionRoute.set({view:'fixtures',matchday:'playoffs:1'}));
    assert.equal(await historyPage.locator('#app-fixtures-list [data-fixture-match]').count(),1);
    assert.deepEqual(await historyPage.locator('#app-fixtures-list .app-fixture-goals').allTextContents(),['2','1']);
    await historyPage.evaluate(()=>{
     const context=window.fcCompetitionContext,row=(playerId,playerName,countryId,goals)=>({playerId,playerName,countryId,clubId:1,goals,assists:0,appearances:1,cleanSheets:0});
     window.fcHistoryPlayerRecords.applyCanonicalHistory({source:'canonical',competitionId:context.definition.id,coverage:'complete',provenance:{approved:true},seasons:[{seasonId:1,status:'completed',dataStatus:'approved',playerStatsComplete:true,rulesVersion:context.definition.rules.version,rulesSnapshot:context.definition.rules,playerStats:[row('p1','First Player','IT',3),row('p1','First Player','ENG',3),row('p2','Second Player','ENG',6)]}]});
-    window.faCompetitionRoute.set({view:'history'});
+    window.fcCompetitionRoute.set({view:'history'});
    });
    await historyPage.locator('[data-history-player-record="seasonGoals"] [data-history-detail]').click();
    await historyPage.waitForSelector('.app-history-player-dialog[open]');
@@ -1235,12 +1235,12 @@ try {
    // #531: an implicit season follows the new current Debug season. Pin the
    // historical Season 1 explicitly before asserting its archived rule snapshot.
    await historyPage.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2);
-   await historyPage.evaluate(()=>window.faCompetitionRoute.set({season:'1'}));
+   await historyPage.evaluate(()=>window.fcCompetitionRoute.set({season:'1'}));
    await historyPage.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===1&&window.fcCompetitionContext?.seasonData?.rulesSnapshot?.phases[0].points.win===3);
    assert.equal(new URL(historyPage.url()).searchParams.get('season'),'1');
    assert.notEqual(await historyPage.locator('#app-standings-body tr').nth(1).getAttribute('data-standing-outcome'),'champion');
    assert.notEqual(await historyPage.locator('#app-standings-compact-list>li').nth(1).getAttribute('data-standing-outcome'),'champion');
-   await historyPage.evaluate(()=>window.faCompetitionRoute.set({view:'standings'}));
+   await historyPage.evaluate(()=>window.fcCompetitionRoute.set({view:'standings'}));
    await screenshot(historyPage,'it-1-historical-dev-standings.png');checks++;
   }
   await historyPage.close();checks++;

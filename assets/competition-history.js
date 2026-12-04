@@ -70,7 +70,7 @@
   const scopeDispose=panel?window.fcMountCompetitionHistoryScope(panel):null;
   let disposed=false;
   const clubDialogs=new Map();
-  const competitionId=window.fcCompetitionContext?.definition.id||document.querySelector('meta[name="fa-competition"]')?.content;
+  const competitionId=window.fcCompetitionContext?.definition.id||document.querySelector('meta[name="fc-competition"]')?.content;
   const fields={
     seasonGoals:["goals",true],seasonAssists:["assists",true],
     seasonCleanSheets:["cleanSheets",true],

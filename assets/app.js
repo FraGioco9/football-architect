@@ -1741,7 +1741,7 @@
     const origin = (window.location.protocol || "https:") + "//" + host.slice(4);
     return path === "/" ? origin : origin + path.replace(/^([^?#]*?)\/+(?=[?#]|$)/, "$1");
   }
-  window.faAppHref = appHref;
+  window.fcAppHref = appHref;
   function rewriteAppLinks() {
     for(const link of document.querySelectorAll('a[href*="/account"]')){
       const original=new URL(link.getAttribute('href'),window.location.href);

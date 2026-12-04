@@ -243,8 +243,8 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
   },
   body,
   querySelector(selector){
-   if(selector==='meta[name="fa-competition"]')return metadata===null?null:{content:metadata??selected};
-   if(selector==='meta[name="fa-division"]')return division?.category==="international"?null:{content:selected};
+   if(selector==='meta[name="fc-competition"]')return metadata===null?null:{content:metadata??selected};
+   if(selector==='meta[name="fc-division"]')return division?.category==="international"?null:{content:selected};
    if(selector===".fc-shell-topbar")return topbar;
    if(selector==='#app-standings-compact-list .app-world-mobile-empty .app-competition-status')
     return fields.get('app-standings-compact-list')?.querySelector('.app-world-mobile-empty')?.querySelector('.app-competition-status')??null;
@@ -777,7 +777,7 @@ test('CONTEXT: a world-day change with unchanged domestic progress retains suppl
  const before=r.window.fcCompetitionContext;
  const client=read('tools/dev-standings-preview-client.mjs');
  const refresh=client.slice(client.indexOf('async function refreshProgress()'),client.indexOf('async function setDebugProgress('));
- r.window.faCompetitionRoute={setSeasonLimit(){}};
+ r.window.fcCompetitionRoute={setSeasonLimit(){}};
  const run=runInNewContext(refresh+';refreshProgress',{debugEnabled:()=>true,window:r.window,debugSeason:1,matchdays:0,validPath:true,clubPath:false,setPreviewEnabled:async()=>true,refreshSeason:async()=>true,syncHistoryPreview(){},syncDebugControls(){},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  await run();
  assert.equal(r.window.fcCompetitionContext,before,'no new domestic data or season means no invalidation');
@@ -879,11 +879,11 @@ test('NAV-PERSIST-01 Competition page ignores obsolete manifest and dependency c
  const root={isConnected:true},readStates=[],events=[],loads=[];
  let releaseManifest,releaseDependency,validations=0,reads=0;
  const document={currentScript:null,documentElement:{dataset:{}},getElementById:()=>root,
-  querySelector(selector){return selector==='meta[name="fa-competition"]'?{content:window.location.pathname.split('/')[2]}:null;}};
+  querySelector(selector){return selector==='meta[name="fc-competition"]'?{content:window.location.pathname.split('/')[2]}:null;}};
  const window={location:new URL(address+'/competitions/int-1/standings?season=1'),
   fcRoutesRegistry:{resolveSeasonQuery:()=>({season:1})},
   fcCompetitionModel:{expandCompactManifest:input=>input,validManifest:()=>{validations++;return true},competitionById:(_manifest,id)=>({id,category:'international'})},
-  faStandingsLoading:{set:(...args)=>readStates.push(args)},dispatchEvent:event=>events.push(event.type)};
+  fcStandingsLoading:{set:(...args)=>readStates.push(args)},dispatchEvent:event=>events.push(event.type)};
  const fetch=()=>{reads++;return new Promise(resolve=>{releaseManifest=resolve;})};
  runInNewContext(source,{window,document,URL,fetch,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}});
  const dependency=(name)=>{loads.push(name);return new Promise(resolve=>{releaseDependency=resolve;});};

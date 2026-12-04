@@ -149,6 +149,6 @@ test("Postseason cards have fluid tracks, source-anchored links and no duplicate
  assert.match(css,/\.fa-bracket-card\{[^}]*padding-inline-end:calc\(var\(--fc-bracket-score-inset\) - 1px\)/);
  assert.match(css,/\.fa-bracket-resolution\{[^}]*margin-inline-end:var\(--fc-bracket-score-inset\)/);
  assert.doesNotMatch(view,/fa-bracket-leg-headings/);
- assert.match(css,/data-fa-standings-loading="true"[^\n]*fa-bracket-team[^\n]*::before/);
- assert.match(css,/data-fa-standings-loading="true"[^\n]*fa-bracket-team[^\n]*::after/);
+ assert.match(css,/data-fc-standings-loading="true"[^\n]*fa-bracket-team[^\n]*::before/);
+ assert.match(css,/data-fc-standings-loading="true"[^\n]*fa-bracket-team[^\n]*::after/);
 });

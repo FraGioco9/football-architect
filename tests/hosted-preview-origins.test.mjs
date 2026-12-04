@@ -7,7 +7,7 @@ test('workers.dev account routes preserve their exact HTTPS host instead of inve
  assert.equal(new URL(ui.accountTarget('https://preview.workers.dev.evil.invalid/account/login','en')).hostname,'app.preview.workers.dev.evil.invalid');
 });
 test('workers.dev app and landing CTA stay on the same origin',()=>{
- const source=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.faAppHref'));
+ const source=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.fcAppHref'));
  const context={window:{location:{hostname:new URL(origin).hostname,protocol:'https:'}},document:{documentElement:{dataset:{}}}};runInNewContext(code,context);assert.equal(context.appHref('/account/login'),'/account/login');
  const landing=readFileSync(new URL('../assets/landing.js',import.meta.url),'utf8'),link={href:'/dashboard'};runInNewContext(landing.slice(landing.indexOf('  const previewHost ='),landing.indexOf('  // The preview is')),{document:{documentElement:{dataset:{}},querySelectorAll:()=>[link]},window:{location:{hostname:new URL(origin).hostname,protocol:'https:'}}});assert.equal(link.href,'/dashboard');
 });
@@ -24,7 +24,7 @@ test('approved custom Preview stays same-origin; production and lookalikes do no
   assert.equal(new URL(ui.accountTarget('https://'+domain+'/account/login','en')).hostname,'app.'+domain);
  }
  const source=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');
- const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.faAppHref'));
+ const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.fcAppHref'));
  const landing=readFileSync(new URL('../assets/landing.js',import.meta.url),'utf8');
  const cta=landing.slice(landing.indexOf('  const previewHost ='),landing.indexOf('  // The preview is'));
  for(const [hostname,app,site] of [[host,'','https://preview.footballconductor.com'],['preview.footballconductor.com',custom,''],['footballconductor.com','https://app.footballconductor.com',''],['app.footballconductor.com','','https://footballconductor.com'],['preview.footballconductor.com.evil.invalid','https://app.preview.footballconductor.com.evil.invalid','']]){

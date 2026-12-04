@@ -222,7 +222,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   world=(await resetResult.json()).world;release();
   assert.notEqual(world.generation,previous.generation);assert.equal(world.seasonNumber,0);
   await reread;
-  await publicPage.waitForFunction(()=>window.fcCompetitionContext&&document.documentElement.dataset.faStandingsLoading==='false');
+  await publicPage.waitForFunction(()=>window.fcCompetitionContext&&document.documentElement.dataset.fcStandingsLoading==='false');
   assert.ok(!(await publicPage.locator('body').innerText()).includes('Season data is unavailable.'));
   assert.equal(await publicPage.evaluate(()=>window.fcCompetitionContext?.seasonData),null);
   assert.deepEqual(await publicPage.evaluate(()=>window.__faAuthoritativeCommits),[],'An old projection must never commit, even transiently');

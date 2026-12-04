@@ -139,7 +139,7 @@
   const remember=allowed=>{try{if(allowed)win.sessionStorage.setItem(navHint,'1');else win.sessionStorage.removeItem(navHint)}catch{/* hint only */}};
   function paint(){
    if(!entry)return;
-   entry.href=typeof win.faAppHref==='function'?win.faAppHref('/admin'):new URL('/admin',settings.href).href;
+   entry.href=typeof win.fcAppHref==='function'?win.fcAppHref('/admin'):new URL('/admin',settings.href).href;
    entry.classList.toggle('is-active',onAdmin);
    if(onAdmin)entry.setAttribute('aria-current','page');
   }

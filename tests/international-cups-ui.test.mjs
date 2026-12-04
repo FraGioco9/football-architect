@@ -89,8 +89,8 @@ test('INT-24 DEV injects shared Debug controls on cup root and subpage routes',a
 test('INT-24: generated cup identity enters the same loader without a domestic identity',()=>{
  for(const slug of names){
   const html=read('competitions/'+slug+'/index.html');
-  assert.match(html,new RegExp('<meta name="fa-competition" content="'+slug+'">'));
-  assert.doesNotMatch(html,/<meta name="fa-division"/);
+  assert.match(html,new RegExp('<meta name="fc-competition" content="'+slug+'">'));
+  assert.doesNotMatch(html,/<meta name="fc-division"/);
   assert.equal((html.match(/src="\/assets\/competition-page.js"/g)||[]).length,1);
   assert.doesNotMatch(html,/<script src="\/assets\/(?:app|competition-tabs|competition-history|competition-fixtures|competition-awards)\.js"/);
  }

@@ -91,7 +91,7 @@ export function mountDashboard(root){
     const home=club(f.homeClubId),away=club(f.awayClubId);
     if(!home||!away)return [];
     const li=document.createElement('li'),a=document.createElement('a');
-    const href='/matches/'+f.matchId;a.href=window.faAppHref?.(href)??href;
+    const href='/matches/'+f.matchId;a.href=window.fcAppHref?.(href)??href;
     const pair=document.createElement('span');pair.className='fc-dash-club-pair';pair.append(clubCrest(f.homeClubId),clubCrest(f.awayClubId));
     const content=document.createElement('span');content.className='fc-dash-match-copy';
     const names=document.createElement('span');names.className='fc-dashboard-names';
@@ -121,7 +121,7 @@ export function mountDashboard(root){
    put('events',next.map(d=>{
     const li=document.createElement('li'),a=document.createElement('a');
     const href='/calendar?season='+world.seasonNumber+'&calendarView=week&week='+Math.ceil(d.day/7);
-    a.href=window.faAppHref?.(href)??href;
+    a.href=window.fcAppHref?.(href)??href;
     const date=document.createElement('span');date.className='fc-dash-agenda-date';
     const label=document.createElement('small');label.textContent=t('gameDay');
     const day=document.createElement('strong');day.textContent=String(d.day);date.append(label,day);

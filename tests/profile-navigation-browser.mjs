@@ -648,7 +648,7 @@ try{
   assert.deepEqual(await active(),[]);
   // Simulate an in-document club tab route change, then its history reversal.
   await page.goto('http://app.localhost:2000/clubs/it/3/roster');
-  await page.evaluate(()=>{history.pushState(null,'','/clubs/it/3/overview');window.dispatchEvent(new Event('fa:club-route-change'))});
+  await page.evaluate(()=>{history.pushState(null,'','/clubs/it/3/overview');window.dispatchEvent(new Event('fc:club-route-change'))});
   assert.deepEqual(await active(),[]);
   await page.goBack();await page.waitForFunction(()=>document.querySelector('[data-shell-item="roster"]')?.getAttribute('aria-current')==='page');
   assert.deepEqual(await active(),['roster']);checks++;

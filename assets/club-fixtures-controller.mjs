@@ -135,7 +135,7 @@ export function mountClubFixtures({host,manifest}){
   else if(!panel.isConnected)host.append(panel);
   if(focusControl)panel.querySelector('[data-club-fixture-control="'+focusControl+'"] button')?.focus({preventScroll:true});
   else if(focusRow){const row=[...panel.querySelectorAll('[data-club-fixture-id]')].find(n=>n.dataset.clubFixtureId===focusRow);(focusPart?row?.querySelector(focusPart):row)?.focus({preventScroll:true});}
-  for(const link of panel.querySelectorAll('a'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+  for(const link of panel.querySelectorAll('a'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));
 
  }
  const identity=()=>{

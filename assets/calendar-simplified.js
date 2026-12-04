@@ -43,7 +43,7 @@
  const getSelectedSeason=()=>selectedSeason;
  window.fcCalendarSelectedSeason=getSelectedSeason;
  const validSeason=n=>Number.isInteger(n)&&n>=1&&n<=(dev?Math.max(1,readDebugSeason()):999999999);
- function syncCalendarLink(){if(!active())return;const mode=document.documentElement.dataset.calendarView==="week"?"week":"season";const route="/calendar?calendarView="+mode;document.getElementById("app-nav-calendar")?.setAttribute("href",window.faAppHref?.(route)||route)}
+ function syncCalendarLink(){if(!active())return;const mode=document.documentElement.dataset.calendarView==="week"?"week":"season";const route="/calendar?calendarView="+mode;document.getElementById("app-nav-calendar")?.setAttribute("href",window.fcAppHref?.(route)||route)}
  function calendarQuery(season,source,{keepExplicit=false}={}){
   const view=document.documentElement.dataset.calendarView==='week'?'week':'season';
   const query=new URLSearchParams(source);

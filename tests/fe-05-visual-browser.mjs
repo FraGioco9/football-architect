@@ -27,7 +27,7 @@ const settled=async(page,config)=>{
   await page.waitForFunction(()=>window.fcCompetitionContext?.definition?.category==='international'&&
    !!window.fcFixtures,null,{timeout:15000});
   // Wait for the explicit standings loader state below.
-  await page.waitForFunction(()=>document.documentElement.dataset.faStandingsLoading!=='true',
+  await page.waitForFunction(()=>document.documentElement.dataset.fcStandingsLoading!=='true',
    null,{timeout:15000});
  }
  if(config.path.startsWith('/account/'))await page.waitForFunction(()=>document.documentElement.dataset.accountReady==='true');
@@ -156,13 +156,13 @@ try{
    // Reproduce the reported flash: global bootstrap finishes while History
    // is still unresolved. The actual skeleton must stay painted for two frames.
    await historyPage.evaluate(async()=>{
-    window.faStandingsLoading.set('bootstrap',false);
+    window.fcStandingsLoading.set('bootstrap',false);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    });
    const intermediate=await historyPage.evaluate(()=>{
     const host=document.querySelector('#competition-panel-history>.app-competition-view-skeleton');
     const box=host?.getBoundingClientRect(),style=host&&getComputedStyle(host);
-    return {global:document.documentElement.dataset.faStandingsLoading,
+    return {global:document.documentElement.dataset.fcStandingsLoading,
      history:document.documentElement.dataset.fcHistoryLoading,
      width:box?.width||0,height:box?.height||0,display:style?.display,visibility:style?.visibility};
    });
@@ -219,7 +219,7 @@ try{
    const response=await page.goto(originFor(config)+config.path,{waitUntil:'load',timeout:30000});
    assert.equal(response?.status(),200);
    await page.waitForFunction(()=>window.fcCompetitionContext?.definition?.id==='IT-1'&&
-    document.documentElement.dataset.faStandingsLoading!=='true',null,{timeout:15000});
+    document.documentElement.dataset.fcStandingsLoading!=='true',null,{timeout:15000});
    const compactReads=reads.filter(path=>path==='/competitions/_shared/compact.json').length;
    const worldReads=reads.filter(path=>path==='/api/world').length;
    assert.equal(compactReads,1,'one validated compact catalogue request per cold History document');
@@ -229,7 +229,7 @@ try{
     await page.locator('#competition-tab-'+view).click();
     await page.waitForURL(url=>url.pathname.endsWith('/'+view)&&url.searchParams.get('season')==='1');
    }
-   await page.waitForFunction(()=>window.faCompetitionRoute?.get()?.view==='history');
+   await page.waitForFunction(()=>window.fcCompetitionRoute?.get()?.view==='history');
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    assert.deepEqual(reads.slice(before),[],'view-only tabs must not refetch the compact catalogue or world');
    results.push({head,scenario:'qa-05-history-network-per-document',status:'PASS',compactReads,worldReads});

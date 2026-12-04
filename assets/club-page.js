@@ -292,7 +292,7 @@
    const lang=language();
    staging.innerHTML=model.renderRoster(selected.countryId+'-'+selected.clubId,lang,model.copies[lang],rosterSnapshot,location.search,retainedRosterOrder(),rosterPreseason());
    const replacement=staging.firstElementChild;
-   for(const link of replacement.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+   for(const link of replacement.querySelectorAll('a[href]'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));
    panel.replaceWith(replacement);
    const tableWrap=replacement.querySelector('.club-roster-table-scroll');
    if(tableWrap&&Number.isFinite(tableScroll))tableWrap.scrollLeft=tableScroll;
@@ -333,7 +333,7 @@
    const replacement=staging.content.querySelector('.club-identity');if(!replacement)return;
    panel.replaceWith(replacement);
    bindDescription(replacement);
-   for(const link of replacement.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+   for(const link of replacement.querySelectorAll('a[href]'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));
   };
   const bindDescription=root=>{
    const translate=root.querySelector('[data-translate-club]');
@@ -349,7 +349,7 @@
    // An active tab is a no-op: retain URL, projection and scroll.
    if(next.view===selected.view)return;
    history.pushState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);
-   window.dispatchEvent(new Event('fa:club-route-change'));
+   window.dispatchEvent(new Event('fc:club-route-change'));
    selected=next;
    if(next.view==='roster')refreshClubRoster(false);
    refreshClubOverview();loadOverviewProfile();paint(true);refreshClubHistory();
@@ -512,8 +512,8 @@
     document.title=(titleName&&!/^(?:undefined|null|nan)$/i.test(titleName)?titleName:fallback[language()])+' — Football Conductor';
    if(skipLink)skipLink.textContent=model.copies[language()].skip;
    // Loading Roster subviews are inert anchors without href. Routing those
-   // through faAppHref(null) throws and used to trigger the whole-page error.
-   for(const link of host.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+   // through fcAppHref(null) throws and used to trigger the whole-page error.
+   for(const link of host.querySelectorAll('a[href]'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));
    bindDivisionLinks(host);
    bindDescription(host);
    if(active){
@@ -539,7 +539,7 @@
     competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason());
    const replacement=staging.content.querySelector('.club-competition');
    if(!replacement)return;
-   for(const link of replacement.querySelectorAll('a'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+   for(const link of replacement.querySelectorAll('a'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));
    bindDivisionLinks(replacement);
    reuseCrests(panel,replacement);
    panel.replaceWith(replacement);
