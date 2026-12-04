@@ -471,10 +471,12 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const table=el('table','training-table');table.setAttribute('aria-label',groupName(group));const tr=el('tr');
   const showActions=snapshot.authority.canEdit===true;
   const cols=[['training-flag-col','nationality'],['training-name-col','player'],['training-positions-col','positions'],['training-age-col','age']];
-  if(showActions){cols.unshift(['training-grip-col','move']);cols.push(['training-move-col','move'])}
+  // Keep the neutral action slots even for read-only authority; no controls are rendered.
+  cols.unshift([showActions?'training-grip-col':'training-grip-reserve','move']);cols.push([showActions?'training-move-col':'training-move-reserve','move']);
   for(const [cls,key] of cols){
    const th=el('th',cls);th.scope='col';
-   if(key==='move'||key==='nationality')th.append(el('span','sr-only',w(key)));
+   if(key==='move'&&!showActions)th.setAttribute('aria-hidden','true');
+   else if(key==='move'||key==='nationality')th.append(el('span','sr-only',w(key)));
    else{th.append(el('span','training-heading-text',w(key)));}
    tr.append(th);
   }
@@ -489,7 +491,8 @@ export function mountTrainingPage({transport,simulated=false}={}){
    }
    const flagCell=trainingFlagCell(p);
    const playerCell=trainingPlayerCell(p,simulated);
-   if(showActions)row.append(gripCell);
+   if(!showActions){gripCell.className='training-grip-reserve';gripCell.setAttribute('aria-hidden','true')}
+   row.append(gripCell);
    row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)));
    const moveCell=el('td','training-move-col');
    if(editable()){
@@ -500,7 +503,8 @@ export function mountTrainingPage({transport,simulated=false}={}){
     }
     moveCell.append(move.wrapper);
    }
-   if(showActions)row.append(moveCell);
+   if(!showActions){moveCell.className='training-move-reserve';moveCell.setAttribute('aria-hidden','true')}
+   row.append(moveCell);
    tbody.append(row);
   }
   if(!players.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=cols.length;row.append(td);tbody.append(row)}
