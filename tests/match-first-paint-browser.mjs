@@ -893,8 +893,15 @@ for(const [engine,driver] of Object.entries(engines)){
    const page=await ctx.newPage();
    let withBootstrap=true,matchCalls=0,snapshotCalls=0;
    const catalogRequests=[];
+   let divisionIntercepted;
+   const divisionRecorded=new Promise(resolve=>{divisionIntercepted=resolve;});
    for(const pattern of ['**/clubs/_shared/manifest.json','**/competitions/_shared/manifest.json','**/data/divisions.json']){
-    await page.route(pattern,route=>{catalogRequests.push(route.request().url());return route.abort();});
+    await page.route(pattern,async route=>{
+     const url=route.request().url();
+     catalogRequests.push(url);
+     await route.abort();
+     if(url.endsWith('/data/divisions.json'))divisionIntercepted();
+    });
    }
    await page.route('**/matches/123',route=>route.fulfill({status:200,
     contentType:'text/html',body:withBootstrap?
@@ -926,6 +933,11 @@ for(const [engine,driver] of Object.entries(engines)){
    const divisionRequest=page.waitForRequest('**/data/divisions.json');
    await page.locator('#app-search-trigger').click();
    await divisionRequest;
+   // Playwright's request event can precede the route callback. Observe
+   // completion of the intercepted request before inspecting its counter.
+   let divisionDeadline;
+   try{await Promise.race([divisionRecorded,new Promise((_,reject)=>{divisionDeadline=setTimeout(()=>reject(new Error('Division request route did not complete')),10000);})]);}
+   finally{clearTimeout(divisionDeadline);}
    assert.equal(catalogRequests.filter(url=>url.endsWith('/data/divisions.json')).length,1,
     engine+' division search is lazy and single-flight');
   }finally{await ctx.close()}
