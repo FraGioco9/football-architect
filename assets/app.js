@@ -1817,7 +1817,7 @@
   }
   function activeView() {
     // Each page has its own static document for direct loading and refresh.
-    if(document.querySelector?.(".fa404-main"))return "404"; // No active Dashboard on an error.
+    if(document.querySelector?.(".fc404-main"))return "404"; // No active Dashboard on an error.
     const path = (window.location.pathname || "").replace(/\/+$/, "");
     if (path === "/matches" || /^\/matches\/[1-9][0-9]*$/.test(path)) return "matches";
     if (path === "/transfers") return "transfers";

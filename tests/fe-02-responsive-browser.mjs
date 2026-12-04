@@ -743,8 +743,8 @@ try{
    const response=await page.goto('http://app.localhost:2000/not-a-404-route?lang='+sample.locale,{waitUntil:'domcontentloaded',timeout:30000});
    assert.equal(response?.status(),404,'404 response '+sample.width);
    const result=await page.evaluate(()=>{
-    const main=document.querySelector('.fa404-main');
-    const parts=['.fa404-code','#fa404-title','#fa404-description','.fa404-action']
+    const main=document.querySelector('.fc404-main');
+    const parts=['.fc404-code','#fc404-title','#fc404-description','.fc404-action']
       .map(selector=>document.querySelector(selector)?.getBoundingClientRect());
     if(!main||parts.some(rect=>!rect))return null;
     const area=main.getBoundingClientRect();
