@@ -916,7 +916,7 @@ try{
   assert.equal(await groupProgram.getAttribute('role'),'combobox');
   await groupProgram.focus();await groupProgram.press('Enter');assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
   await groupProgram.click();const programMenu=page.locator('[id="'+await groupProgram.getAttribute('aria-controls')+'"]');
-  assert.deepEqual(await programMenu.getByRole('group').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['General','Department','Technical','Mental / tactical','Physical','Goalkeeping']);
+  assert.deepEqual(await programMenu.getByRole('group').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['General','Department','Technical','Mental','Physical','Goalkeeping']);
   const separators=programMenu.locator('.training-choice-group+.training-choice-group');
   assert.equal(await separators.count(),5);assert.ok(await separators.evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).borderTopWidth)>0)));
   const programBounds=await programMenu.boundingBox(),triggerBounds=await groupProgram.boundingBox();
@@ -1061,15 +1061,32 @@ try{
      return {height:r.height,cols:[...row.cells].map(c=>c.getBoundingClientRect().width),flag:f?{w:f.width,h:f.height,dx:Math.abs(f.left+f.width/2-c.left-c.width/2),dy:Math.abs(f.top+f.height/2-r.top-r.height/2),loaded:flag.complete&&flag.naturalWidth>0}:null,nameWidth:name?.getBoundingClientRect().width};
     }),overflow:table.scrollWidth>table.clientWidth+1}));
   },kind);
-  for(const width of [320,390,768,1440]){
+  const assertTrainingWidth=async(label)=>page.evaluate(label=>{
+   const pane=document.querySelector('.fc-shell-content-scroll'),page=document.querySelector('#training-page');
+   const failures=[['shell',pane],['Training',page],['tabs',page.querySelector('[data-training-tabs]')]].filter(([,n])=>n.scrollWidth>n.clientWidth+1).map(([name,n])=>name+': '+n.scrollWidth+' > '+n.clientWidth);
+   if(document.documentElement.scrollWidth>innerWidth+1)failures.push('document');
+   if(failures.length)throw Error(label+' horizontal overflow: '+failures.join(', '));
+  },label);
+  for(const width of [320,390,768,1024,1280,1440,1920]){
    await page.setViewportSize({width,height:900});
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-player-id] img')].every(i=>i.complete&&i.naturalWidth>0));
+   await assertTrainingWidth('Group '+width);
    const cards=await tableGeometry('group');assert.equal(cards.length,4);
+   const edgeInfo=page.locator('[data-training-info]').last();
+   await edgeInfo.click();const edgePopup=page.locator('[id="'+await edgeInfo.getAttribute('aria-controls')+'"]');await edgePopup.waitFor();
+   await assertTrainingWidth('Group tooltip '+width);
+   const edgeBounds=await edgePopup.boundingBox(),pageBounds=await page.locator('#training-page').boundingBox();
+   assert.ok(edgeBounds.x>=pageBounds.x-1&&edgeBounds.x+edgeBounds.width<=pageBounds.x+pageBounds.width+1,'Tooltip fits Training content '+width);
+   await edgeInfo.press('Escape');await edgePopup.waitFor({state:'hidden'});
    for(const table of cards){assert.equal(table.overflow,false,'Group table overflow '+width);assert.ok(table.headers[2]>=58,'Group player column '+width+': '+table.headers[2]);for(const row of table.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded);assert.equal(row.flag.w,20);assert.equal(row.flag.h,15);assert.ok(row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-table.headers[i])<=1));}}
    assert.ok(cards.every(t=>t.headers.every((v,i)=>Math.abs(v-cards[0].headers[i])<=1)),'Group columns consistent '+width);
    await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-individual-player] img')].every(i=>i.complete&&i.naturalWidth>0));
+   await assertTrainingWidth('Individual '+width);
    const [individual]=await tableGeometry('individual');assert.equal(individual.overflow,false,'Individual table overflow '+width);
+   const edgeTarget=page.locator('[data-individual-trigger]').first();await edgeTarget.click();
+   const edgeMenu=page.locator('[id="'+await edgeTarget.getAttribute('aria-controls')+'"]');await edgeMenu.waitFor();
+   await assertTrainingWidth('Individual dropdown '+width);await edgeTarget.press('Escape');
    assert.ok(individual.headers[1]>=48,'Individual player column '+width);
    for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
    await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();

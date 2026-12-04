@@ -5,11 +5,11 @@ const host=document.getElementById('training-page');
 const locale=()=>['en','de','es','fr','it'].includes(document.documentElement.lang)?document.documentElement.lang:'en';
 const keys=['title','group','individual','next','readonly','loading','nationality','player','positions','age','newGroup','rename','delete','move','empty','unavailable','denied','auth','reconcile','reload','groups','unsaved','discard','confirm','name','cancel','invalid','pending','notScheduled','frozen','season','day','applies','individualPending','program','general','department','technical','mental_tactical','physical','goalkeeping'];
 const values={
- en:['Training','Group','Individual','Next session:','Read only','Loading training…','Nationality','Player','Positions','Age','New group','Rename','Delete','Move','No players','Training unavailable.','Access denied.','Sign in to access Training.','Training configuration requires reconciliation.','Reload','groups','Unsaved changes — Save interface is not yet available.','Discard','Discard unsaved changes?','Group name','Cancel','Invalid group change.','Pending next season','Not scheduled','Frozen','Season','Day','Changes apply from','Individual Training is not yet available in this draft.','Program','General','Department','Technical','Mental / tactical','Physical','Goalkeeping'],
- it:['Allenamento','Gruppo','Individuale','Prossimo allenamento:','Sola lettura','Caricamento allenamento…','Nazionalità','Giocatore','Posizioni','Età','Nuovo gruppo','Rinomina','Elimina','Sposta','Nessun giocatore','Allenamento non disponibile.','Accesso negato.','Accedi per visualizzare gli allenamenti.','La configurazione richiede la riconciliazione.','Ricarica','gruppi','Modifiche non salvate — salvataggio non ancora disponibile.','Annulla modifiche','Annullare le modifiche non salvate?','Nome del gruppo','Annulla','Modifica del gruppo non valida.','In attesa della prossima stagione','Non programmata','Congelata','Stagione','Giorno','Modifiche applicabili da','Allenamento individuale non ancora disponibile in questa bozza.','Programma','Generale','Reparto','Tecnico','Mentale / tattico','Fisico','Portieri'],
- de:['Training','Gruppe','Individuell','Nächste Einheit:','Nur lesen','Training wird geladen…','Nationalität','Spieler','Positionen','Alter','Neue Gruppe','Umbenennen','Löschen','Verschieben','Keine Spieler','Training nicht verfügbar.','Zugriff verweigert.','Melde dich für das Training an.','Trainingskonfiguration muss abgeglichen werden.','Neu laden','Gruppen','Ungespeicherte Änderungen — Speichern noch nicht verfügbar.','Verwerfen','Ungespeicherte Änderungen verwerfen?','Gruppenname','Abbrechen','Ungültige Gruppenänderung.','Nächste Saison ausstehend','Nicht geplant','Gesperrt','Saison','Tag','Änderungen gelten ab','Einzeltraining in diesem Entwurf noch nicht verfügbar.','Programm','Allgemein','Mannschaftsteil','Technik','Mental / taktisch','Physis','Torwart'],
- es:['Entrenamiento','Grupo','Individual','Próxima sesión:','Solo lectura','Cargando entrenamiento…','Nacionalidad','Jugador','Posiciones','Edad','Nuevo grupo','Renombrar','Eliminar','Mover','Sin jugadores','Entrenamiento no disponible.','Acceso denegado.','Inicia sesión para acceder al entrenamiento.','La configuración requiere reconciliación.','Recargar','grupos','Cambios sin guardar — guardado aún no disponible.','Descartar','¿Descartar cambios sin guardar?','Nombre del grupo','Cancelar','Cambio de grupo no válido.','Pendiente de la próxima temporada','No programada','Bloqueada','Temporada','Día','Cambios aplicables desde','Entrenamiento individual aún no disponible en este borrador.','Programa','General','Departamento','Técnico','Mental / táctico','Físico','Portería'],
- fr:['Entraînement','Groupe','Individuel','Prochaine séance :','Lecture seule','Chargement de l’entraînement…','Nationalité','Joueur','Postes','Âge','Nouveau groupe','Renommer','Supprimer','Déplacer','Aucun joueur','Entraînement indisponible.','Accès refusé.','Connectez-vous pour accéder à l’entraînement.','La configuration nécessite une réconciliation.','Recharger','groupes','Modifications non enregistrées — sauvegarde pas encore disponible.','Annuler les modifications','Annuler les modifications non enregistrées ?','Nom du groupe','Annuler','Modification de groupe invalide.','En attente de la prochaine saison','Non programmée','Verrouillée','Saison','Jour','Modifications applicables à partir de','Entraînement individuel pas encore disponible dans ce brouillon.','Programme','Général','Secteur','Technique','Mental / tactique','Physique','Gardien']
+ en:['Training','Group','Individual','Next session:','Read only','Loading training…','Nationality','Player','Positions','Age','New group','Rename','Delete','Move','No players','Training unavailable.','Access denied.','Sign in to access Training.','Training configuration requires reconciliation.','Reload','groups','Unsaved changes — Save interface is not yet available.','Discard','Discard unsaved changes?','Group name','Cancel','Invalid group change.','Pending next season','Not scheduled','Frozen','Season','Day','Changes apply from','Individual Training is not yet available in this draft.','Program','General','Department','Technical','Mental','Physical','Goalkeeping'],
+ it:['Allenamento','Gruppo','Individuale','Prossimo allenamento:','Sola lettura','Caricamento allenamento…','Nazionalità','Giocatore','Posizioni','Età','Nuovo gruppo','Rinomina','Elimina','Sposta','Nessun giocatore','Allenamento non disponibile.','Accesso negato.','Accedi per visualizzare gli allenamenti.','La configurazione richiede la riconciliazione.','Ricarica','gruppi','Modifiche non salvate — salvataggio non ancora disponibile.','Annulla modifiche','Annullare le modifiche non salvate?','Nome del gruppo','Annulla','Modifica del gruppo non valida.','In attesa della prossima stagione','Non programmata','Congelata','Stagione','Giorno','Modifiche applicabili da','Allenamento individuale non ancora disponibile in questa bozza.','Programma','Generale','Reparto','Tecnico','Mentale','Fisico','Portieri'],
+ de:['Training','Gruppe','Individuell','Nächste Einheit:','Nur lesen','Training wird geladen…','Nationalität','Spieler','Positionen','Alter','Neue Gruppe','Umbenennen','Löschen','Verschieben','Keine Spieler','Training nicht verfügbar.','Zugriff verweigert.','Melde dich für das Training an.','Trainingskonfiguration muss abgeglichen werden.','Neu laden','Gruppen','Ungespeicherte Änderungen — Speichern noch nicht verfügbar.','Verwerfen','Ungespeicherte Änderungen verwerfen?','Gruppenname','Abbrechen','Ungültige Gruppenänderung.','Nächste Saison ausstehend','Nicht geplant','Gesperrt','Saison','Tag','Änderungen gelten ab','Einzeltraining in diesem Entwurf noch nicht verfügbar.','Programm','Allgemein','Mannschaftsteil','Technik','Mental','Physis','Torwart'],
+ es:['Entrenamiento','Grupo','Individual','Próxima sesión:','Solo lectura','Cargando entrenamiento…','Nacionalidad','Jugador','Posiciones','Edad','Nuevo grupo','Renombrar','Eliminar','Mover','Sin jugadores','Entrenamiento no disponible.','Acceso denegado.','Inicia sesión para acceder al entrenamiento.','La configuración requiere reconciliación.','Recargar','grupos','Cambios sin guardar — guardado aún no disponible.','Descartar','¿Descartar cambios sin guardar?','Nombre del grupo','Cancelar','Cambio de grupo no válido.','Pendiente de la próxima temporada','No programada','Bloqueada','Temporada','Día','Cambios aplicables desde','Entrenamiento individual aún no disponible en este borrador.','Programa','General','Departamento','Técnico','Mental','Físico','Portería'],
+ fr:['Entraînement','Groupe','Individuel','Prochaine séance :','Lecture seule','Chargement de l’entraînement…','Nationalité','Joueur','Postes','Âge','Nouveau groupe','Renommer','Supprimer','Déplacer','Aucun joueur','Entraînement indisponible.','Accès refusé.','Connectez-vous pour accéder à l’entraînement.','La configuration nécessite une réconciliation.','Recharger','groupes','Modifications non enregistrées — sauvegarde pas encore disponible.','Annuler les modifications','Annuler les modifications non enregistrées ?','Nom du groupe','Annuler','Modification de groupe invalide.','En attente de la prochaine saison','Non programmée','Verrouillée','Saison','Jour','Modifications applicables à partir de','Entraînement individuel pas encore disponible dans ce brouillon.','Programme','Général','Secteur','Technique','Mental','Physique','Gardien']
 };
 const labels={en:['Goalkeepers','Defenders','Midfielders','Forwards'],it:['Portieri','Difensori','Centrocampisti','Attaccanti'],de:['Torhüter','Verteidiger','Mittelfeldspieler','Stürmer'],es:['Porteros','Defensas','Centrocampistas','Delanteros'],fr:['Gardiens','Défenseurs','Milieux','Attaquants']};
 const w=key=>values[locale()][keys.indexOf(key)]??key;
@@ -172,13 +172,32 @@ export function mountTrainingPage({transport,simulated=false}={}){
    else if(action.type==='program')queueMicrotask(()=>grid.querySelector('[data-training-group="'+CSS.escape(action.groupId)+'"] [data-training-program]')?.focus({preventScroll:true}));
   }catch{status.textContent=w('invalid')}
  }
+ // Center tooltips on their trigger unless that would exceed the available
+ // content width. Invisible tooltips also have layout bounds, so fit them
+ // immediately after rendering and whenever the shell changes size.
+ function fitTrainingTooltips(){
+  const pane=document.querySelector('.fc-shell-content-scroll')??host;
+  const pageRect=host.getBoundingClientRect(),paneRect=pane.getBoundingClientRect();
+  const left=Math.max(pageRect.left,paneRect.left+pane.clientLeft,0)+2;
+  const right=Math.min(pageRect.right,paneRect.left+pane.clientLeft+pane.clientWidth,innerWidth)-2;
+  if(right<=left)return;
+  host.style.setProperty('--training-tooltip-max',Math.floor(right-left)+'px');
+  for(const popup of host.querySelectorAll('.training-help-popup,.training-action-tooltip')){
+   const wrapper=popup.parentElement,trigger=wrapper.querySelector('button');
+   if(!trigger?.getClientRects().length)continue;
+   const box=trigger.getBoundingClientRect(),center=box.left+box.width/2,width=popup.offsetWidth;
+   const fitted=Math.min(Math.max(center,left+width/2),right-width/2);
+   popup.style.setProperty('--training-tooltip-shift',(fitted-center)+'px');
+  }
+ }
  function render(){
   const scrollPane=document.querySelector('.fc-shell-content-scroll')??document.scrollingElement;
-  const scrollTop=scrollPane?.scrollTop??0,scrollLeft=scrollPane?.scrollLeft??0;
+  const scrollTop=scrollPane?.scrollTop??0;
   try{renderView()}finally{
    // DOM replacement must not move the shell to the top. Clamp naturally if
    // deleting a group makes the page shorter than the previous scroll range.
-   if(scrollPane){scrollPane.scrollTop=scrollTop;scrollPane.scrollLeft=scrollLeft}
+   fitTrainingTooltips();
+   if(scrollPane){scrollPane.scrollTop=scrollTop;scrollPane.scrollLeft=0}
   }
  }
  function renderView(){
@@ -663,7 +682,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  window.addEventListener('fc:inbox-session-invalidated',()=>{ticket++;controller?.abort();clearPrivate();if(!suspended)void load()});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  const pane=document.querySelector('.fc-shell-content-scroll')??host;
- const positionBar=()=>{const rect=pane.getBoundingClientRect();host.style.setProperty('--training-popup-center',(rect.left+rect.width/2)+'px');host.style.setProperty('--training-popup-width',Math.max(0,rect.width-24)+'px')};
+ const positionBar=()=>{const rect=pane.getBoundingClientRect(),left=rect.left+pane.clientLeft,width=pane.clientWidth;host.style.setProperty('--training-popup-center',(left+width/2)+'px');host.style.setProperty('--training-popup-width',Math.max(0,width-24)+'px');fitTrainingTooltips()};
  new ResizeObserver(positionBar).observe(pane);window.addEventListener('resize',positionBar);positionBar();
  localized();updateTabs();void load();
  // Mode switches are full document navigations; never carry a real or
