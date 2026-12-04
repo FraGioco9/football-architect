@@ -941,7 +941,12 @@ try{
        await prepaint.goto(url,{waitUntil:cold?'commit':'domcontentloaded'});
        let staticPaint=null;
        if(cold){
-        await prepaint.waitForFunction(()=>[...document.querySelectorAll('#training-page .training-table')].some(n=>n.getClientRects().length&&getComputedStyle(n).tableLayout==='fixed'));
+        await prepaint.waitForFunction(view=>{
+         const host=document.getElementById('training-page');
+         if(!host||host.querySelector('[data-training-view="'+view+'"]')?.getAttribute('aria-current')!=='page')return false;
+         if(view==='group')return getComputedStyle(host.querySelector('[data-training-grid]')).display==='none';
+         return [...host.querySelectorAll('.training-table')].some(n=>n.getClientRects().length&&getComputedStyle(n).tableLayout==='fixed');
+        },view);
         staticPaint=await geometry();
         releaseModule();
        }
@@ -953,12 +958,22 @@ try{
        const before=await geometry();
        compare(beforeFonts,before,view+' '+language+' '+width+' font load',{glyphs:false});
        if(staticPaint)compare(staticPaint,before,view+' '+width+' static first paint',{glyphs:false});
-       assert.equal(before.length,view==='group'?4:1);
+       assert.equal(before.length,view==='group'?0:1,'Only guaranteed tables may paint during a read');
+       assert.equal(await prepaint.locator('[data-training-grid]').isVisible(),false);
+       assert.equal(await prepaint.locator('[data-training-toolbar]').isVisible(),false);
+       assert.equal(await prepaint.locator('[data-training-individual] tbody').isVisible(),false);
+       assert.equal(await prepaint.locator('[data-training-status]').evaluate(el=>el.getBoundingClientRect().width<=1),true,'pending status is visually clipped');
        for(const table of before){const flag=table.columns[view==='group'?1:0];assert.equal(flag[1]===0,width<=480,'Flag visibility at first paint '+view+' '+width);}
        releaseGet();
        await prepaint.locator('#training-page[data-training-phase=ready]').waitFor();
        await prepaint.locator(view==='group'?'[data-player-id="42"]':'[data-individual-player="42"]').waitFor();
-       const ready=await geometry();compare(before,ready,view+' '+language+' '+width+' editable='+editable);
+       const ready=await geometry();
+       if(view==='individual')compare(before,ready,view+' '+language+' '+width+' editable='+editable);
+       else {
+        assert.equal(ready.length,4,'Four verified groups appear only after the read');
+        compare(ready,await geometry(),view+' '+language+' '+width+' ready geometry');
+        for(const table of ready){assert.ok(table.table[1]>0);assert.equal(table.columns[1][1]===0,width<=480,'Flag visibility after group hydration');}
+       }
        if(view==='individual'){
         const ageSort=prepaint.locator('[data-individual-sort="age"]');
         const assertAgeChevron=async(order)=>{

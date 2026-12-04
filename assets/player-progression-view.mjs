@@ -474,7 +474,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   host.setAttribute('aria-busy',String(data.status==='loading'));
   const code=data.status==='ready'?model?.status??'unavailable':data.status;
   // A verified flat line already communicates zero increase.
-  const msg=code==='available'?'':w[code]??w.unavailable;
+  const msg=code==='available'||code==='loading'?'':w[code]??w.unavailable;
   status.textContent=msg;message.hidden=!msg&&retry.hidden;
   message.dataset.state=code;draw();
   for(const [el,[left,top]] of scrolls){if(el.scrollLeft!==left)el.scrollLeft=left;if(el.scrollTop!==top)el.scrollTop=top;}

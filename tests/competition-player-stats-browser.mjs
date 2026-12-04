@@ -51,6 +51,21 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    const overviewFilled=await cardSizes('#fc-dev-stats .fc-dev-stats-card');
    assert.deepEqual(await page.locator('#fc-dev-stats .fc-dev-stats-card strong').allTextContents(),
     ['8','16',width===390?'2,00':'2.00'],'Overview formats its three values in the selected language');
+   // Test the actual pending-shell selector, while retaining the isolated
+   // latent geometry oracle below for previously accepted card geometry.
+   const pendingVisibility=await page.evaluate(()=>{
+    const panel=document.getElementById('competition-panel-stats');
+    return ['overview','teams','players'].map(view=>{
+     const shell=document.createElement('div');shell.className='app-competition-view-skeleton';
+     shell.dataset.competitionSkeletonRoot='stats-'+view;
+     shell.style.display='block';shell.innerHTML=window.fcCompetitionStats.renderSkeleton(view);
+     panel.append(shell);
+     try{return {view,nav:shell.querySelector('.fc-dev-stats-nav').getClientRects().length>0,
+      visibleCards:[...shell.querySelectorAll('.app-competition-stat-card')].filter(n=>n.getClientRects().length).length};}
+     finally{shell.remove();}
+    });
+   });
+   assert.deepEqual(pendingVisibility,['overview','teams','players'].map(view=>({view,nav:true,visibleCards:0})));
    const overviewShell=await page.evaluate(()=>{
     const live=document.getElementById('fc-dev-stats');
     const shell=document.createElement('div');
@@ -68,7 +83,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
       skeletonSlots:slots(shell),liveSlots:slots(live)};
     }finally{shell.remove()}
    });
-   assert.deepEqual(overviewShell.cards,overviewFilled,'Overview first paint reserves exact populated box dimensions');
+   assert.deepEqual(overviewShell.cards,overviewFilled,'Overview latent card dimensions match populated boxes');
    assert.deepEqual(overviewShell.skeletonSlots,overviewShell.liveSlots,'Overview number slots align with the skeletons');
    assert.ok(overviewShell.liveSlots.every(slot=>slot.height===50),'every Overview value has one 50px track');
    await page.evaluate(()=>{document.documentElement.lang='de'});
@@ -128,7 +143,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
       noTooltip:!live.querySelector('.fc-dev-stats-player-label [title]')};
     }finally{shell.remove()}
    });
-   assert.deepEqual(loadingGeometry.cards,filledSizes,'first-paint player cards must match their hydrated dimensions');
+   assert.deepEqual(loadingGeometry.cards,filledSizes,'latent player card geometry matches hydrated dimensions');
    assert.equal(loadingGeometry.rows,true,'all 40 pending player rows have the same height');
    assert.equal(loadingGeometry.rowHeight,width===390?52:60);
    assert.equal(loadingGeometry.portrait.width,width===390?40:48);

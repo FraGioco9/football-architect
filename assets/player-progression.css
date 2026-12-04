@@ -1,6 +1,9 @@
 /* D12 Progression: shared site controls and Player Detail geometry. */
 .app-player-detail-progression{--progression-panel-padding:12px;min-width:0;margin-top:5px}
 .app-player-detail-progression [hidden]{display:none!important}
+/* #983: coverage is not known during a read; retain fixed controls and
+   named attribute rows, but do not paint an empty chart or loading copy. */
+.app-player-detail-progression[aria-busy="true"] .app-progression-frame{display:none!important}
 .app-progression-toolbar{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;margin-bottom:8px}
 .app-progression-controls{--season-width:64px;position:relative;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) var(--season-width);flex:0 0 264px;min-width:0;align-items:center;gap:8px;min-height:44px;margin:0}
 .app-progression-controls:not([data-period="season"]):not(:has([data-progression-filter="season"]:not(.is-reserved))){grid-template-columns:minmax(0,1fr)}

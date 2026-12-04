@@ -212,6 +212,9 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-topline .training-toolbar>button{min-height:var(--fc-control-height-regular,44px)}
 #training-page[data-training-phase=loading] .training-status,.training-status:empty{position:absolute;width:1px;height:1px;min-height:0;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .training-status:not(:empty){margin:0 0 8px}
+/* #983: Group boxes and the create-group toolbar are configuration-dependent.
+   The Individual table header is stable; its unknown rows are not. */
+#training-page[data-training-phase=loading] :is([data-training-grid],[data-training-toolbar],[data-training-individual] tbody){display:none!important}
 .training-group-head{min-height:28px}
 .training-program{margin:6px 0 8px}
 .training-group-count{line-height:1.2}

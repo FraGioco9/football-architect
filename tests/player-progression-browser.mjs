@@ -52,6 +52,8 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await panel.locator('.app-progression-legend-item').count(),0);
    assert.equal(await table.locator('.app-progression-attribute-metric').count(),0);
    assert.equal(await panel.getAttribute('aria-busy'),'true');
+   assert.equal(await panel.locator('.app-progression-frame').isVisible(),false,'Unknown chart coverage must not paint a box');
+   assert.equal(await panel.locator('.app-progression-message').isVisible(),false,'No visible loading message');
    assert.equal(await table.getAttribute('data-loading'),'true');
    assert.equal(await table.locator('.app-progression-attribute-name').count(),20);
    assert.equal(await table.locator('.app-progression-attribute-arrow .app-skeleton-bar').count(),20);

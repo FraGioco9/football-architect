@@ -1416,6 +1416,9 @@ html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"],[d
 
 /* Shared, decorative Stats/History/Awards shells persist through runtime mounts. */
 .app-competition-view-skeleton{display:none;min-width:0;width:100%}
+/* #983: keep the pending Stats navigation, never paint speculative cards.
+   Scope to actual generated/cloned shells, not the hydrated Stats renderer. */
+#competition-panel-stats>[data-competition-skeleton-root^="stats-"]>:is(.fc-dev-stats-grid,.fc-dev-stats-section){display:none!important}
 :is(#competition-panel-stats,#competition-panel-history,#competition-panel-awards){position:relative}
 .app-competition-view-skeleton .app-skeleton-bar{width:100%;max-width:100%;margin:0}
 .app-competition-view-skeleton .app-competition-stat-value{display:flex;align-items:center;min-height:1.25em}
