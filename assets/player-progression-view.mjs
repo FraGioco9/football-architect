@@ -64,21 +64,25 @@ export function progressionInspectionPoints(model,response){
  if(!model?.domain||!model.yAxis)return [];
  const {start,end}=response.coverage;
  const boundary=(line,edge,point,at)=>({id:'boundary:'+edge+':'+line.attribute,kind:edge,attribute:line.attribute,x:point.x,y:point.y,season:at.season,day:at.day,committedAt:at.atUtc??null});
+ // A nearby increase already supplies its before and after values.
+ // Only compare the same attribute and the corresponding edge of the
+ // increment; use exact sporting coordinate when boundary UTC is absent.
+ const redundant=(point,initial)=>model.markers.some(m=>{
+  if(m.attribute!==point.attribute||(initial?m.before:m.after)!==point.y)return false;
+  if(point.committedAt&&m.committedAt){
+   const elapsed=(Date.parse(point.committedAt)-Date.parse(m.committedAt))*(initial?-1:1);
+   return elapsed>=0&&elapsed<=3600000;
+  }
+  return m.x===point.x;
+ });
  const starts=[],ends=[];
  for(const line of model.series){
   const first=line.points[0],last=line.points.at(-1),single=first.x===last.x&&first.y===last.y;
-  starts.push(boundary(line,single?'both':'start',first,start));
+  const initial=boundary(line,single?'both':'start',first,start);
+  if(!redundant(initial,true))starts.push(initial);
   if(!single){
    const final=boundary(line,'end',last,end);
-   // A final observation adds no information if it follows the same
-   // attribute increase by at most one hour. Unknown UTC is not invented:
-   // only an exact plotted coincidence is redundant in that case.
-   const redundant=model.markers.some(m=>{
-    if(m.attribute!==final.attribute||m.y!==final.y)return false;
-    if(final.committedAt&&m.committedAt){const elapsed=Date.parse(final.committedAt)-Date.parse(m.committedAt);return elapsed>=0&&elapsed<=3600000;}
-    return m.x===final.x;
-   });
-   if(!redundant)ends.push(final);
+   if(!redundant(final,false))ends.push(final);
   }
  }
  return [...starts,...model.markers.map(m=>({...m,kind:'event'})),...ends];

@@ -428,3 +428,23 @@ test('D12 final marker within one hour of same-attribute increase is redundant',
  c.coverage.end=boundary(3,'after_events');
  assert.equal(progressionInspectionPoints(buildProgressionChart(c,['passing']),c).filter(p=>p.kind==='end').length,0);
 });
+
+test('D12 initial marker within one hour of same-attribute increase is redundant',()=>{
+ const c=chart();c.coverage.start={...c.coverage.start,atUtc:new Date(Date.parse(time)-3600000).toISOString()};
+ const inspect=()=>progressionInspectionPoints(buildProgressionChart(c,['passing','vision']),c);
+ const points=inspect();
+ assert.equal(points.filter(p=>p.kind==='start'&&p.attribute==='passing').length,0);
+ assert.equal(points.filter(p=>p.kind==='start'&&p.attribute==='vision').length,1);
+ assert.equal(points.filter(p=>p.kind==='event'&&p.attribute==='passing').length,2);
+ assert.equal(points.filter(p=>p.kind==='end'&&p.attribute==='passing').length,1);
+ c.coverage.start.atUtc=new Date(Date.parse(time)-3600001).toISOString();
+ assert.equal(inspect().filter(p=>p.kind==='start'&&p.attribute==='passing').length,1);
+ c.coverage.start.atUtc=new Date(Date.parse(time)+1).toISOString();
+ assert.equal(inspect().filter(p=>p.kind==='start'&&p.attribute==='passing').length,1);
+ c.coverage.start.atUtc=null;
+ assert.equal(inspect().filter(p=>p.kind==='start'&&p.attribute==='passing').length,1);
+ c.coverage.start=boundary(3,'before_events');
+ assert.equal(inspect().filter(p=>p.kind==='start'&&p.attribute==='passing').length,0);
+ const model=buildProgressionChart(c,['passing']);
+ assert.equal(model.series[0].points[0].y,60,'initial line vertex is preserved');
+});
