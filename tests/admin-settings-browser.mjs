@@ -607,13 +607,14 @@ try{
      worldGeneration:generation,worldRevision:0,players,clubs:[{clubKey:'IT-1',name:'Test Italian Club'}]})}).catch(()=>{});
    });
    await page.goto('http://app.localhost:2000/admin/contracts',{waitUntil:'domcontentloaded'});
-   await page.locator('.admin-contracts-skeleton').first().waitFor({state:'visible'});
+   await page.locator('[data-contracts-rows][aria-busy="true"]').waitFor({state:'attached'});
    await page.locator('#app-admin[data-admin-access="granted"]').waitFor();
    assert.equal(await page.locator('[data-contract-draft]').isVisible(),false);
    const geometry=()=>page.evaluate(()=>{const head=document.querySelector('.admin-contracts-table thead');
     return {y:head.getBoundingClientRect().y,widths:[...head.querySelectorAll('th')].map(th=>th.getBoundingClientRect().width)}});
    const before=await geometry();
-   assert.equal(await page.locator('.admin-contracts-skeleton').count(),5);
+   assert.equal(await page.locator('[data-contracts-rows] tr').count(),0);
+   assert.equal(await page.locator('[data-contracts-message]').textContent(),'');
    assert.equal(await page.locator('[data-contracts-save],[data-contracts-trigger],[data-contracts-check]').count(),0);
    releaseInitial();
    await page.locator('[data-contracts-player="1"]').waitFor({state:'visible'});
@@ -640,6 +641,7 @@ try{
    const pending=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/admin/contracts'&&new URL(r.url()).searchParams.get('page')==='2');
    const abort=page.waitForEvent('requestfailed',{predicate:r=>new URL(r.url()).pathname==='/api/admin/contracts'&&new URL(r.url()).searchParams.get('page')==='2'});
    await page.locator('[data-contracts-next]').click();await pending;
+   assert.equal(await page.locator('[data-contracts-rows] tr').count(),0,'pending page clears previous page without fake rows');
    await page.locator('[data-contracts-prev]').click();await abort;releasePage();
    await page.locator('[data-contracts-player="1"]').waitFor();
    assert.equal(await page.locator('[data-contracts-player="51"]').count(),0);
@@ -693,8 +695,8 @@ try{
    const geometry=()=>page.evaluate(()=>{const base=document.querySelector('#app-admin').getBoundingClientRect();return ['[data-contract-draft]','.admin-contract-draft-fields','.admin-contract-draft-terms','[data-contract-draft-message]','.admin-contracts-table thead'].map(sel=>{const b=document.querySelector(sel).getBoundingClientRect();return [b.x-base.x,b.y-base.y,b.width,b.height]})});
    const same=(a,b)=>a.forEach((rect,i)=>rect.forEach((v,j)=>assert.ok(Math.abs(v-b[i][j])<1,'geometry drift '+i+':'+j+' '+v+' vs '+b[i][j])));
    const first=await geometry();
-   assert.equal(await page.locator('.admin-contracts-skeleton').first().locator('td').nth(0).evaluate(e=>getComputedStyle(e,'::after').content),'none');
-   assert.ok(await page.locator('.admin-contracts-skeleton').first().locator('td').nth(1).evaluate(e=>parseFloat(getComputedStyle(e,'::after').width)>0));
+   assert.equal(await page.locator('[data-contracts-rows] tr').count(),0);
+   assert.equal(await page.locator('[data-contracts-rows]').getAttribute('aria-busy'),'true');
    assert.equal(await form.getAttribute('data-draft-state'),'loading');
    assert.equal(await form.locator('.language-trigger').first().isDisabled(),true);
    releasePermissions();await page.locator('#app-admin[data-admin-access="granted"]').waitFor();

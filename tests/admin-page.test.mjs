@@ -195,9 +195,9 @@ test('Admin Contracts route uses canonical generator and the shared authorizatio
  assert.match(html,/data-contracts-rows aria-busy="true"/);
  const firstPaint=renderAdminContracts();
  const staticRows=firstPaint.match(/<tr class="admin-contracts-skeleton" aria-hidden="true">[^]*?<\/tr>/g)||[];
- assert.equal(staticRows.length,5);
- for(const row of staticRows)assert.equal((row.match(/<td\b/g)||[]).length,8);
- assert.match(source,/rows.childElementCount===5/);
+ assert.equal(staticRows.length,0);
+ assert.match(firstPaint,/<tbody data-contracts-rows aria-busy="true"><\/tbody>/);
+ assert.match(source,/rows\.replaceChildren\(\);rows\.setAttribute\('aria-busy','true'\)/);
  assert.match(html,/<section id="app-admin"[^>]*data-admin-access="pending"/);
  assert.doesNotMatch(html,/<section id="app-admin"[^>]*hidden/);
  assert.match(source,/const ticket=\+\+epoch;host\.dataset\.adminAccess='pending'/);
