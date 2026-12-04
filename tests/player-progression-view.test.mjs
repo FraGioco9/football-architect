@@ -346,3 +346,13 @@ test('D12 narrow season menu keeps inset highlight and the same numeric text tra
  assert.match(css,/grid-template-columns:var\(--season-label-width\)/);
  assert.match(css,/\.app-progression-filter \.language-option:focus-visible\{[^}]*outline-offset:-2px/);
 });
+
+test('D12 compact desktop attribute panel balances canonical 8/4/4/4 groups',()=>{
+ const css=readFileSync(new URL('../assets/player-progression.css',import.meta.url),'utf8');
+ assert.deepEqual(Object.values(PROGRESSION_GROUPS).map(keys=>keys.length),[8,4,4,4]);
+ assert.match(css,/@container progression-attributes \(min-width:800px\)/);
+ assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+ assert.match(css,/grid-template-rows:auto repeat\(4,minmax\(34px,auto\)\)/);
+ assert.match(css,/grid-auto-flow:column/);
+ assert.match(css,/grid-column:1 \/ -1;grid-row:1/);
+});

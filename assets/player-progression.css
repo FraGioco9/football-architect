@@ -75,16 +75,28 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-details{display:grid;gap:2px;font-size:12px;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .app-progression-tip-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
 .app-progression-tip-time,.app-progression-tip-sources{color:var(--muted)}
-.app-progression-attributes-panel{margin-top:8px;padding:12px}
+.app-progression-attributes-panel{margin-top:8px;padding:12px;container:progression-attributes / inline-size}
 .app-progression-actions{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:36px}
 .app-progression-actions strong{margin-right:auto;font-size:var(--fc-text-panel-heading);line-height:1.3}
 .app-progression-actions .app-link{white-space:nowrap}
 .app-progression-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}
 .app-progression-group{display:flex;flex-direction:column;min-width:0}
 .app-progression-group-toggle,.app-progression-attribute{box-sizing:border-box;min-width:0;width:100%;font:inherit;color:var(--text);cursor:pointer;overflow-wrap:anywhere}
-.app-progression-group-toggle{min-height:38px;text-align:left;font-size:14px;font-weight:700;line-height:1.5;border:0;border-bottom:1px solid var(--line);background:transparent;padding:5px 8px;margin:0 0 4px}
-.app-progression-attribute{display:flex;align-items:center;gap:8px;min-height:38px;border:0;border-bottom:1px solid var(--line);text-align:left;background:transparent;color:var(--muted);font-size:13px;line-height:19px;padding:5px 8px}
+.app-progression-group-toggle{min-height:34px;text-align:left;font-size:14px;font-weight:700;line-height:1.5;border:0;border-bottom:1px solid var(--line);background:transparent;padding:5px 8px;margin:0 0 4px}
+.app-progression-attribute{display:flex;align-items:center;gap:8px;min-height:34px;border:0;border-bottom:1px solid var(--line);text-align:left;background:transparent;color:var(--muted);font-size:13px;line-height:19px;padding:5px 8px}
 .app-progression-attribute:last-child{border-bottom:0}
+/* The canonical groups have 8/4/4/4 attributes. In a sufficiently
+   wide panel, Technical spans two columns and keeps one group toggle.
+   Four balanced rows replace eight rows with three half-empty columns.
+   The DOM/tab order remains column-major and selection semantics unchanged. */
+@container progression-attributes (min-width:800px){
+ .app-progression-groups{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-items:start}
+ .app-progression-group:first-child{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto repeat(4,minmax(34px,auto));grid-auto-flow:column;column-gap:16px;align-content:start}
+ .app-progression-group:first-child>.app-progression-group-toggle{grid-column:1 / -1;grid-row:1}
+ .app-progression-group:first-child>.app-progression-attribute:nth-child(5){border-bottom:0}
+ .app-progression-group-toggle{min-height:34px;margin-bottom:4px}
+ .app-progression-attribute{min-height:34px}
+}
 .app-progression-attribute[aria-pressed="false"] .app-progression-swatch{visibility:hidden}
 .app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}
 @media(hover:hover){.app-progression-attribute:hover,.app-progression-group-toggle:hover{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}}

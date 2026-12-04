@@ -38,6 +38,20 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const panel=page.locator('[data-detail-progression]'),plot=panel.locator('.app-progression-plot');
    await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
    assert.equal(await plot.locator('.app-progression-series').count(),1);
+   const attributeLayout=await panel.locator('.app-progression-attributes-panel').evaluate(e=>{
+    const groups=e.querySelector('.app-progression-groups'),first=groups.firstElementChild,rows=[...first.querySelectorAll('.app-progression-attribute')].map(n=>n.getBoundingClientRect());
+    const others=[...groups.children].slice(1).map(g=>g.querySelector('.app-progression-attribute').getBoundingClientRect());
+    const width=e.clientWidth-parseFloat(getComputedStyle(e).paddingLeft)-parseFloat(getComputedStyle(e).paddingRight);
+    return {width,height:e.getBoundingClientRect().height,rows:rows.map(r=>({x:r.x,y:r.y,h:r.height})),otherY:others.map(r=>r.y),columns:getComputedStyle(groups).gridTemplateColumns.split(' ').length,count:e.querySelectorAll('.app-progression-attribute').length};
+   });
+   assert.equal(attributeLayout.count,20);
+   if(attributeLayout.width>=800){
+    assert.equal(attributeLayout.columns,5);
+    assert.ok(attributeLayout.height<=260,JSON.stringify(attributeLayout));
+    assert.ok(Math.abs(attributeLayout.rows[0].y-attributeLayout.rows[4].y)<=1);
+    assert.ok(attributeLayout.rows[4].x>attributeLayout.rows[0].x);
+    assert.ok(attributeLayout.otherY.every(y=>Math.abs(y-attributeLayout.rows[0].y)<=1));
+   }
    assert.deepEqual(await plot.locator('.app-progression-grid-x + text').allTextContents(),['1','2','3','4','5','6','7']);
    const path=await plot.locator('[data-progression-series="passing"]').getAttribute('d');
    assert.equal((path.match(/[ML]/g)||[]).length,3,'baseline, after-event value, final boundary — no step vertex');
