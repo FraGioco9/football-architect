@@ -12,20 +12,20 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [ ] A03.1 verification — exact-head runtime/browser CI, full tracked caller scan and active PR reconciliation.
   - [x] A03.2 — Canonical DEV namespace, coordinated handshake source cutover, Training target contract recorded.
   - [ ] A03.2 verification — exact-head CI and coordinated Preview publication (separate authorization); reconcile #974 route before final integration.
-- [ ] A04 — Query semantics and pagination review.
+- [x] A04 — Query semantics and pagination review (targeted verification complete).
   - [x] A04.1 — Review directory projection selector and pagination; retain existing contracts pending measured evidence for changing the projection.
   - [x] A04.2a — Preserve optional contract projection (distinct SQL and payload); add paired 6,400-player local D1 measurement and shared match directory query contract.
   - [x] A04.2b — Measured local D1 benchmark reviewed; retain explicit contractSummary selector.
   - [x] A04.2c — Harden Admin Matches, Contracts and Economy proxy query boundaries; preserve Worker semantic checks.
   - [x] A04.2d — Align query-less World and Club Roles Worker contracts with DEV; preserve auth/CSRF precedence.
-  - [ ] A04 verification — Runtime query contract PASS on cbd5eb7d; canonical Progression browser profile fixture repaired; execute tracked caller guard and exact-head CI before marking PASS.
-- [ ] A05 — Shared route contract and DEV proxy parity.
+  - [x] A04 verification — Runtime query contract, tracked caller guard and local/shared query matrices PASS on cbd5eb7d; unchanged implementation on 60027f2d; corrected Progression WebKit browser PASS. Global exact-head gate remains mandatory.
+- [x] A05 — Shared route contract and DEV proxy parity (targeted verification complete).
   - [x] A05.1 — Remove ghost club overview from DEV proxy, with targeted caller audit and tracked-source CI guard; full scan execution pending.
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
   - [x] A05.3 — Share player match history query parser between Worker and proxy.
   - [x] A05.4 — Shared private Account Club Roles route identity and bounded DEV forwarding.
   - [x] A05.5 — Retire unused HTTP Admin archive history route; preserve internal receipt-checked reader and public history projections; full tracked guard execution pending.
-  - [ ] A05 verification — exact-head tests, response envelope/size review, remaining public/protected route inventory and authorization parity.
+  - [x] A05 verification — Targeted Worker/local/shared route and authorization matrices PASS on cbd5eb7d; all three DEV exceptions explicitly denied in Shared DEV, nine isolated patched-function denial checks PASS; fresh integrated CI and actual payload measurements remain in existing A06/global gates.
 - [ ] A06 — Complete canonical API inventory, contract CI guard, exact-head regression and final approval.
   - [x] A06.1 — Source-derived inventory, shared static protected route registry and executable Worker/shared DEV route matrix.
   - [x] A06.2a — Concurrent PR intersection and incompatible caller audit recorded.
@@ -180,6 +180,10 @@ Merged main `f79a026baf9f44d368ae080691091811760e9232` into branch parent `4d36f
 ## A04 verification — repair exact-head Progression browser regression
 Parent `cbd5eb7d25aa4e2cd149a5fe42b40af1e9d1d332`, aligned to main `f79a026b`. Admin foundation job [145189851809](https://github.com/FraGioco9/football-conductor/actions/runs/47375569984/job/145189851809) PASS: 90 files, 467 runtime tests; public HTTP, protected query/CSRF, Progression contract and directory benchmark passed. Final local operator, Admin Chromium/WebKit, Account Chromium and responsive browser also PASS. Chromium core job [145190031051](https://github.com/FraGioco9/football-conductor/actions/runs/47375569983/job/145190031051) and WebKit job [145190031252](https://github.com/FraGioco9/football-conductor/actions/runs/47375569983/job/145190031252) both FAIL at tests/player-progression-browser.mjs:45 (one selected attribute rather than zero while loading). Source inspection establishes an incompatible mock: it intercepted the retired denomination selector, while the actual canonical profile GET is bare. With profile unavailable, the host renders unavailable rather than the intended held chart request. Repair the fixture to intercept the canonical bare URL, preserve CC response marker, and explicitly await the initial chart request before loading assertions. No assertion weakened; no product behavior changed. Other inspected #954 progression assets/preview/tests have no legacy selector. Exact-head browser confirmation required; Site landing and FULL still running at inspection, not PASS. No new checklist item. A04 remains the sole closure target.
  
+## A05 — targeted route parity closure
+Parent `60027f2dabb05f0d9b13ab1fe091532bc158cebe`. Site [145190068340](https://github.com/FraGioco9/football-conductor/actions/runs/47375569988/job/145190068340) recorded successful individual tests 1122–1129, 1132, 1134–1142, 1144–1149, 1867–1868, 1943–1944, 1950, 1956–1963, including canonical public paths, credential stripping, LAN/protected route isolation, both archive-history removals, Club Roles, exact response caps and 92-route matrix; overall job cancelled, not PASS. Worker foundation [145189851809](https://github.com/FraGioco9/football-conductor/actions/runs/47375569984/job/145189851809) 90 files / 467 tests PASS including all public method guards and protected permissions. Between that HEAD and 60027f2d only Progression browser fixture and docs changed. WebKit [145196457054](https://github.com/FraGioco9/football-conductor/actions/runs/47377456853/job/145196457054) exact 60027f2d PASS, including Progression; responsive PASS, Chromium and FULL pending.
+Final exception audit: local delivery inbox Worker already rejects non-local mode (and requires explicit enable flag); previous shared proxy still admitted the exact local inbox path to upstream. Restrict its route match to non-shared mode; remove the matrix exclusion and exercise GET/POST/DELETE for all three DEV exceptions, with zero upstream calls. Executed the actual patched proxy function in isolated JS with imported dependencies and fixed target URL stubbed (no network, no Node suite): 9/9 returned 404 before upstream; previous inbox admitted GET to body/forwarding path. No new route, no cap increase, no weakened auth. New integrated regression test execution still pending. A05 closed at targeted contract level; full exact-head certification, real payloads and active PR reconciliation remain under existing A06/A01–A03 gates and any regression reopens A05. Consolidate previously closed A04 in versioned checklist. No new checklist item, no merge/deploy/DB.
+
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.

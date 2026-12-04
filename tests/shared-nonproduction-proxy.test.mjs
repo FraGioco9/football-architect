@@ -297,9 +297,9 @@ test('canonical API inventory covers static methods and public/private shared DE
    assert.equal(denied.status,403,route.path);assert.equal(calls,0);
   }
  }
- for(const route of DEV_ROUTE_EXCEPTIONS.filter(r=>!r.path.endsWith('/inbox'))){
-  let calls=0;const denied=await run(req({path:route.path}),async()=>{calls++;throw Error('DEV exception exposed')});
-  assert.equal(denied.status,404,route.path);assert.equal(calls,0);
+ for(const route of DEV_ROUTE_EXCEPTIONS)for(const method of ['GET','POST','DELETE']){
+  let calls=0;const denied=await run(req({path:route.path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token}}),async()=>{calls++;throw Error('DEV exception exposed')});
+  assert.equal(denied.status,404,method+' '+route.path);assert.equal(calls,0);
  }
 });
 

@@ -152,7 +152,8 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  const devOperator=raw==='/api/dev/operator'&&localClient&&!shared&&!lanEnabled&&
   req.headers.host==='app.localhost:2000'&&target.replace(/\/$/,'')==='http://127.0.0.1:8787'&&
   typeof operatorSource==='string'&&/^[a-f0-9]{40}$/.test(operatorSource);
- const inbox=raw==='/api/dev/inbox';
+ // Local delivery inbox is not a shared Preview browser route.
+ const inbox=!shared&&raw==='/api/dev/inbox';
  const player=raw.startsWith('/api/account/');
  const clubRoleMethod=accountClubRoleMethod(raw);
  if(player&&!/^app\.localhost(?::\d{1,5})?$/.test(req.headers.host||''))return reply(res,403,'forbidden');
