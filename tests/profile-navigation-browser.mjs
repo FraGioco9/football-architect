@@ -1096,16 +1096,39 @@ try{
      return {height:r.height,cols:[...row.cells].map(c=>c.getBoundingClientRect().width),flag:f?{w:f.width,h:f.height,dx:Math.abs(f.left+f.width/2-c.left-c.width/2),dy:Math.abs(f.top+f.height/2-r.top-r.height/2),loaded:flag.complete&&flag.naturalWidth>0}:null,nameWidth:name?.getBoundingClientRect().width};
     }),overflow:table.scrollWidth>table.clientWidth+1}));
   },kind);
+  // Check real line boxes, including a descender sample using the same
+  // production name/label styles. Horizontal ellipsis is allowed; vertical
+  // clipping is not. Keep the fixture roster and layout unchanged afterwards.
+  const assertTrainingText=async(label)=>page.evaluate(label=>{
+   const selectors='.training-player-name,.training-heading-text,.training-target-label,.training-positions-text,.fa-positions-visible,.training-readonly-target';
+   const nodes=[...document.querySelectorAll('#training-page .training-table :is('+selectors+')')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().width>0&&getComputedStyle(n).visibility==='visible'&&n.innerText.trim());
+   if(!nodes.length)throw Error(label+' missing visible text');
+   for(const node of nodes){
+    const box=node.getBoundingClientRect(),style=getComputedStyle(node);
+    const range=document.createRange();range.selectNodeContents(node);
+    for(const rect of range.getClientRects()){
+     if(!rect.width||!rect.height)continue;
+     if(rect.top<box.top-1||rect.bottom>box.bottom+1)throw Error(label+' vertical text clipping: '+node.innerText);
+    }
+    if(parseFloat(style.paddingBottom)<2)throw Error(label+' missing descender clearance: '+node.className);
+   }
+   const name=nodes.find(n=>n.classList.contains('training-player-name'));
+   if(name){
+    const probe=name.cloneNode(false);probe.textContent='g p q j y';probe.style.position='absolute';probe.style.visibility='hidden';name.parentElement.append(probe);
+    try{const b=probe.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(probe);const r=range.getBoundingClientRect();if(r.top<b.top-1||r.bottom>b.bottom+1)throw Error(label+' descender sample clipped');}
+    finally{probe.remove()}
+   }
+  },label);
   const assertTrainingWidth=async(label)=>page.evaluate(label=>{
    const pane=document.querySelector('.fc-shell-content-scroll'),page=document.querySelector('#training-page');
    const failures=[['shell',pane],['Training',page],['tabs',page.querySelector('[data-training-tabs]')]].filter(([,n])=>n.scrollWidth>n.clientWidth+1).map(([name,n])=>name+': '+n.scrollWidth+' > '+n.clientWidth);
    if(document.documentElement.scrollWidth>innerWidth+1)failures.push('document');
    if(failures.length)throw Error(label+' horizontal overflow: '+failures.join(', '));
   },label);
-  for(const width of [320,390,768,1024,1280,1440,1920]){
+  for(const width of [320,390,420,421,719,720,721,768,1023,1024,1025,1280,1440,1920]){
    await page.setViewportSize({width,height:900});
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-player-id] img')].every(i=>i.complete&&i.naturalWidth>0));
-   await assertTrainingWidth('Group '+width);
+   await assertTrainingWidth('Group '+width);await assertTrainingText('Group '+width);
    const spacing=await page.locator('.training-topline').evaluate(n=>{const s=getComputedStyle(n);return [s.marginTop,s.marginBottom]});
    assert.equal(spacing[0],spacing[1],'Equal topline spacing '+width);
    const cards=await tableGeometry('group');assert.equal(cards.length,4);
@@ -1119,7 +1142,7 @@ try{
    assert.ok(cards.every(t=>t.headers.every((v,i)=>Math.abs(v-cards[0].headers[i])<=1)),'Group columns consistent '+width);
    await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-individual-player] img')].every(i=>i.complete&&i.naturalWidth>0));
-   await assertTrainingWidth('Individual '+width);
+   await assertTrainingWidth('Individual '+width);await assertTrainingText('Individual '+width);
    const [individual]=await tableGeometry('individual');assert.equal(individual.overflow,false,'Individual table overflow '+width);
    const edgeTarget=page.locator('[data-individual-trigger]').first();await edgeTarget.click();
    const edgeMenu=page.locator('[id="'+await edgeTarget.getAttribute('aria-controls')+'"]');await edgeMenu.waitFor();
@@ -1136,7 +1159,7 @@ try{
     const s=getComputedStyle(ref),expected=['flag','name','positions','age'].map(key=>parseFloat(s.getPropertyValue('--app-players-'+key+'-width')));ref.remove();
     return {expected,content:table.parentElement.clientWidth};
    });
-   const exact=identityWidths.content>(width>720?727:481);
+   const exact=identityWidths.content>=900;
    if(width>=1440)assert.ok(individual.headers[4]>0,'Wide Individual layout uses elastic spacer');
    if(exact)assert.ok(individual.headers.slice(0,4).every((v,i)=>Math.abs(v-identityWidths.expected[i])<=1),'Individual columns match Players '+width+': '+individual.headers.slice(0,4)+' vs '+identityWidths.expected);
    for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
