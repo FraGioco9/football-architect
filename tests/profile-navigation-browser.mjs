@@ -904,7 +904,7 @@ try{
       assert.ok(expected.every((v,k)=>Math.abs(v-actual[k])<=1),label+' '+key+' moved: '+JSON.stringify([expected,actual]));
     }
    };
-   for(const width of [320,375,720,721,1024,1440]){
+   for(const width of [320,375,480,481,720,721,1024,1440]){
     await prepaint.setViewportSize({width,height:900});
     for(const view of ['group','individual']){
      for(const editable of (view==='group'&&width===375?[true,false]:[true])){
@@ -917,6 +917,7 @@ try{
        assert.equal(await prepaint.locator('[data-training-view="'+view+'"]').getAttribute('aria-current'),'page');
        const before=await geometry();
        assert.equal(before.length,view==='group'?4:1);
+       for(const table of before){const flag=table.columns[view==='group'?1:0];assert.equal(flag[1]===0,width<=480,'Flag visibility at first paint '+view+' '+width);}
        releaseGet();
        await prepaint.locator('#training-page[data-training-phase=ready]').waitFor();
        await prepaint.locator(view==='group'?'[data-player-id="42"]':'[data-individual-player="42"]').waitFor();
@@ -1190,7 +1191,7 @@ try{
     if(!rects.length)throw Error(label+' empty heading '+node.innerText);
     for(const rect of rects){
      // Player alone may extend into the immediately preceding flag header.
-     const borrowed=th.classList.contains('training-name-col')&&th.previousElementSibling?.classList.contains('training-flag-col');
+     const borrowed=th.classList.contains('training-name-col')&&th.previousElementSibling?.classList.contains('training-flag-col')&&th.previousElementSibling.getClientRects().length>0;
      const leftLimit=borrowed?th.previousElementSibling.getBoundingClientRect().left:cell.left;
      if(rect.left<Math.max(box.left,leftLimit)-1||rect.right>Math.min(box.right,cell.right)+1||rect.top<cell.top-1||rect.bottom>cell.bottom+1)throw Error(label+' clipped heading '+node.innerText);
      if(borrowed){
@@ -1212,7 +1213,7 @@ try{
    if(document.documentElement.scrollWidth>innerWidth+1)failures.push('document');
    if(failures.length)throw Error(label+' horizontal overflow: '+failures.join(', '));
   },label);
-  for(const width of [320,374,375,376,390,420,421,719,720,721,768,1023,1024,1025,1280,1440,1920]){
+  for(const width of [320,374,375,376,390,420,421,479,480,481,719,720,721,768,1023,1024,1025,1280,1440,1920]){
    await page.setViewportSize({width,height:900});
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-player-id] img')].every(i=>i.complete&&i.naturalWidth>0));
    await assertTrainingWidth('Group '+width);await assertTrainingText('Group '+width);await assertTrainingHeadings('Group '+width,width>=374);
@@ -1225,11 +1226,12 @@ try{
    const edgeBounds=await edgePopup.boundingBox(),pageBounds=await page.locator('#training-page').boundingBox();
    assert.ok(edgeBounds.x>=pageBounds.x-1&&edgeBounds.x+edgeBounds.width<=pageBounds.x+pageBounds.width+1,'Tooltip fits Training content '+width);
    await edgeInfo.press('Escape');await edgePopup.waitFor({state:'hidden'});
-   for(const table of cards){assert.equal(table.overflow,false,'Group table overflow '+width);assert.ok(table.headers[2]>=58,'Group player column '+width+': '+table.headers[2]);for(const row of table.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded);assert.equal(row.flag.w,20);assert.equal(row.flag.h,15);assert.ok(row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-table.headers[i])<=1));}}
+   for(const table of cards){assert.equal(table.overflow,false,'Group table overflow '+width);assert.ok(table.headers[2]>=58,'Group player column '+width+': '+table.headers[2]);for(const row of table.rows){assert.equal(row.height,36);if(width<=480){assert.equal(table.headers[1],0,'Group flag header hidden '+width);assert.equal(row.cols[1],0,'Group flag cell hidden '+width);assert.equal(row.flag?.w,0);assert.equal(row.flag?.h,0)}else{assert.ok(row.flag?.loaded);assert.equal(row.flag.w,20);assert.equal(row.flag.h,15);assert.ok(row.flag.dx<=1&&row.flag.dy<=1);}assert.ok(row.cols.every((v,i)=>Math.abs(v-table.headers[i])<=1));}}
    assert.ok(cards.every(t=>t.headers.every((v,i)=>Math.abs(v-cards[0].headers[i])<=1)),'Group columns consistent '+width);
    await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-individual-player] img')].every(i=>i.complete&&i.naturalWidth>0));
    await assertTrainingWidth('Individual '+width);await assertTrainingText('Individual '+width);await assertTrainingHeadings('Individual '+width,width>=374);
+   assert.equal(await page.locator('[data-individual-sort="nationality"]').isVisible(),width>480,'Nationality sort follows flag column '+width);
    if(width===375){
     const posSort=page.locator('[data-individual-sort="positions"]');
     for(const order of ['descending','ascending','none']){await posSort.click();assert.equal(await posSort.locator('..').getAttribute('aria-sort'),order);await assertTrainingHeadings('Individual 375 '+order,true);}
@@ -1253,7 +1255,7 @@ try{
    const exact=identityWidths.content>=900;
    if(width>=1440)assert.ok(individual.headers[4]>0,'Wide Individual layout uses elastic spacer');
    if(exact)assert.ok(individual.headers.slice(0,4).every((v,i)=>Math.abs(v-identityWidths.expected[i])<=1),'Individual columns match Players '+width+': '+individual.headers.slice(0,4)+' vs '+identityWidths.expected);
-   for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
+   for(const row of individual.rows){assert.equal(row.height,36);if(width<=480){assert.equal(individual.headers[0],0,'Individual flag header hidden '+width);assert.equal(row.cols[0],0,'Individual flag cell hidden '+width);assert.equal(row.flag?.w,0);assert.equal(row.flag?.h,0)}else{assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);}assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
    await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
   }
   await page.setViewportSize({width:390,height:844});
