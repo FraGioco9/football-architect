@@ -147,4 +147,18 @@ export async function runOrderedEvidenceReview(reverse:boolean){
  expect((await db.prepare('SELECT COUNT(*) AS n FROM player_contract_clock_operations').first<{n:number}>())?.n).toBe(2);
  expect((await db.prepare("SELECT COUNT(*) AS n FROM payroll_canonical_proofs").first<{n:number}>())?.n).toBe(0);
  expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
+ // A receipt with V3 schema (even without its required term event) must
+ // never be projected by this V2 structural reader. This intentionally
+ // malformed disposable history is not a V3 writer or authorization.
+ const beforeV3=await read(db,player,current);
+ await db.batch(beforeV3.guards);
+ const v3=JSON.stringify({schema:'contract-renewal-facts-v3'});
+ await db.batch([
+  db.prepare("INSERT INTO player_contract_clock_operations VALUES(?,3,?,?,0,2,?,'renewal',?,?)").bind(gen,'i52-v3-reader-hold',h,now*1000,v3,await canonicalHash(JSON.parse(v3))),
+  db.prepare('INSERT INTO pc_clock_fact_completions VALUES(?,3)').bind(gen),
+  db.prepare('INSERT INTO pc_clock_fact_obligations VALUES(?,3)').bind(gen)
+ ]);
+ for(const target of [current,next,sealed])await expect(read(db,player,target)).rejects.toThrow('ordered_contract_evidence_unavailable');
+ await expect(db.batch(beforeV3.guards)).rejects.toThrow();
+ expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
 }

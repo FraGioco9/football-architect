@@ -1,7 +1,7 @@
 import {test,expect} from 'vitest';
 import {env} from 'cloudflare:workers';
 import type {Database} from '../src/database.ts';
-import {receiptPairReview,receiptPairMigrationChain} from './fixtures/receipt-pair.ts';
+import {receiptPairReview,receiptPairMigrationChain,renewalCancelMigrationName} from './fixtures/receipt-pair.ts';
 import {applyD1Migrations} from 'cloudflare:test';
 
 // Native D1 probe on disposable reduced tables, not production schema or writer.
@@ -73,4 +73,35 @@ test('receipt reverse deferred FK guards native D1 batch commits',async()=>{
   // This is a one-shot, exact-old-schema proposal: second application fails.
   await expect(db.batch(plan())).rejects.toThrow();
   expect(await snapshot()).toEqual(after);
+
+  // The actual 0069 forward file is a separate, owner-approved enum-only
+  // evolution of the empty 0068 parent. Never alter historical migrations.
+  const cancellation=receiptPairMigrationChain(bindings.TEST_MIGRATIONS,renewalCancelMigrationName);
+  const cancelPlan=()=>cancellation.forward.queries.map(s=>db.prepare(s));
+  const parentSql=async()=>(await db.prepare("SELECT sql FROM sqlite_master WHERE name=?").bind(parent).first<{sql:string}>())!.sql;
+  const beforeCancel=await parentSql();
+  expect(beforeCancel).not.toContain("'renewal_cancel'");
+  await expect(db.batch([db.prepare('DROP TRIGGER player_contract_clock_epochs_hold_insert'),epoch,...cancelPlan()])).rejects.toThrow();
+  expect(await snapshot()).toEqual(after);
+  await expect(db.batch([...cancelPlan(),receipt()])).rejects.toThrow();
+  expect(await snapshot()).toEqual(after);
+  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],cancellation.throughForward);
+  const afterCancel=await snapshot();
+  expect(afterCancel.filter(x=>x.name!==parent)).toEqual(after.filter(x=>x.name!==parent));
+  expect(await parentSql()).toBe(beforeCancel.replace("'renewal','transfer'","'renewal','renewal_cancel','transfer'"));
+  expect(await deps()).toEqual(fkBefore);
+  expect(await rows('PRAGMA foreign_key_list('+parent+')')).toEqual(parentAfter);
+  expect(await rows('PRAGMA index_list('+parent+')')).toEqual(indexes);
+  const cancel=(mode='')=>db.prepare("INSERT "+mode+" INTO player_contract_clock_operations VALUES(?,1,'cancel-review',?,0,1,1,'renewal_cancel','{}',?)").bind(g,h,h);
+  for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await expect(db.batch([cancel(mode)])).rejects.toThrow('contract clock HOLD');
+  await expect(db.batch(cancelPlan())).rejects.toThrow();
+  expect(await snapshot()).toEqual(afterCancel);
+  // Only here, in this disposable database, remove the INSERT holds
+  // to prove enum acceptance and reciprocal pairing; not a V3 writer.
+  const unlock=['player_contract_clock_epochs_hold_insert','player_contract_clock_operations_hold_insert','pc_clock_fact_obligations_storage_hold_insert','pc_clock_fact_completions_storage_hold_insert'].map(name=>db.prepare('DROP TRIGGER '+name));
+  await expect(db.batch([...unlock,epoch,cancel()])).rejects.toThrow();
+  expect(await snapshot()).toEqual(afterCancel);
+  await db.batch([...unlock,epoch,cancel(),db.prepare('INSERT INTO pc_clock_fact_completions VALUES(?,1)').bind(g),db.prepare('INSERT INTO pc_clock_fact_obligations VALUES(?,1)').bind(g)]);
+  expect(await rows('SELECT kind FROM '+parent)).toEqual([{kind:'renewal_cancel'}]);
+  expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
  },90000);

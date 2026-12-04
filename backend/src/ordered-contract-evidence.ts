@@ -28,6 +28,10 @@ const SNAPSHOT_SQL=`WITH input AS (SELECT ? AS player_id,? AS mode,? AS target_t
  CASE i.mode WHEN 'sealed' THEN i.target_tick WHEN 'next' THEN w.entered_end ELSE w.tick END AS selected_tick
  FROM world w CROSS JOIN epoch e CROSS JOIN stats s CROSS JOIN input i
  WHERE w.revision>=e.baseline_revision AND w.entered_end>=e.first_tick AND s.n=s.latest
+ -- V2 does not project append-only V3 term events. Do not mix readers.
+ -- Reject the generation even if the V3 receipt has missing term facts.
+ AND NOT EXISTS(SELECT 1 FROM ops o WHERE o.kind='renewal_cancel' OR json_extract(o.result_json,'$.schema')='contract-renewal-facts-v3')
+ AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events t WHERE t.generation=w.generation)
  AND NOT EXISTS(SELECT 1 FROM ops o WHERE o.observed_tick<e.first_tick OR o.observed_tick>w.tick OR o.world_revision<e.baseline_revision OR o.world_revision>w.revision
  OR o.observed_tick<o.prior_tick OR o.world_revision<o.prior_revision
  OR NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions c WHERE c.generation=o.generation AND c.operation_order=o.operation_order)

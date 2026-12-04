@@ -35,9 +35,10 @@ export const emptyReceiptParentReview = [
 // historical and actual forward schemas without applying the migration twice.
 export const receiptPairMigrationName='0068_contract_receipt_pair_storage.sql';
 type ReceiptPairMigration={name:string;queries:string[]};
-export function receiptPairMigrationChain(migrations:readonly unknown[]){
- const index=migrations.findIndex(m=>typeof m==='object'&&m!==null&&'name' in m&&m.name===receiptPairMigrationName);
- if(index<0||migrations.filter(m=>typeof m==='object'&&m!==null&&'name' in m&&m.name===receiptPairMigrationName).length!==1)throw Error('missing or duplicate receipt pairing migration');
+export const renewalCancelMigrationName='0069_contract_renewal_cancel_storage.sql';
+export function receiptPairMigrationChain(migrations:readonly unknown[],name=receiptPairMigrationName){
+ const index=migrations.findIndex(m=>typeof m==='object'&&m!==null&&'name' in m&&m.name===name);
+ if(index<0||migrations.filter(m=>typeof m==='object'&&m!==null&&'name' in m&&m.name===name).length!==1)throw Error('missing or duplicate receipt pairing migration');
  const forward=migrations[index] as ReceiptPairMigration;
  if(!Array.isArray(forward.queries)||!forward.queries.length||!forward.queries.every(q=>typeof q==='string'))throw Error('invalid receipt pairing migration queries');
  return {historical:migrations.slice(0,index),forward,throughForward:migrations.slice(0,index+1)};
