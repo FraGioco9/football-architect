@@ -24,6 +24,8 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A05.5 — Retire unused HTTP Admin archive history route; preserve internal receipt-checked reader and public history projections; full tracked guard execution pending.
   - [ ] A05 verification — exact-head tests, response envelope/size review, remaining public/protected route inventory and authorization parity.
 - [ ] A06 — Complete canonical API inventory, contract CI guard, exact-head regression and final approval.
+  - [x] A06.1 — Source-derived inventory, shared static protected route registry and executable Worker/shared DEV route matrix.
+  - [ ] A06.2 — Execute exact-head matrix, audit query/response bounds and dynamic patterns, reconcile active PRs and full callers; final approval.
 
 ## A01 — intervention log
 Base: `d8e2b7290e8df2d0691402d3b6f79222892fd9cf`.
@@ -121,6 +123,13 @@ Parent: `a631006ba9d6b23816263811133fe72b36149d51`. Parent FULL running and Site
 - Remove only the unused HTTP route and import from http-admin; do not enable a wide proxy response allowance or add an alias. Worker now returns 404 before authorization/DB dispatch for the retired route, while canonical active Admin endpoints retain their negative authorization matrix. Local/shared DEV denies the bare path and query variants without upstream calls. Extend existing tracked-source guard to prevent reintroduction of literal request path. Test execution pending exact-head CI.
 - This is a conservative removal of a currently unconsumed transport, not evidence that every external consumer or active branch has been audited. HOLD until full caller and PR reconciliation; if a legitimate raw archive consumer is found, design an explicit bounded protected projection before approval.
 - A05 implementation subitems complete; verification/remaining route inventory and A04.2b/A06 open. No merge/deploy/DB or rerun.
+
+## A06.1 — canonical inventory and static route parity guard
+Parent: `352ff10cadbd6d113a71fc98551caa02d63b6ed3`. Parent FULL running and other checks pending at inspection; no PASS asserted.
+- Inventory 91 active route templates: 21 public, 27 Account, 40 Admin, 3 DEV exceptions (GET|POST counted once). Document methods, query keys, scope and DEV response policy in api-inventory.md and machine-readable examples. Training #974 excluded until integration.
+- Compare exact static Worker/DEV maps before replacing; all 40 Admin and 14 static Account path/method pairs matched. Share immutable maps and own-property lookup; preserve DEV operator exception and all dynamic matchers/auth/query checks. No change to HTTP paths or access grants.
+- Existing owned Site test iterates inventory examples with mock shared upstream, checks exact path/method, public stripping/private forwarding, wrong-method rejection and private LAN denial. Existing Worker runtime checks unsupported DELETE resolves to 405 for every non-DEV route, without executing mutation. No new test ownership registration required. This is representative positive-path transport and method evidence, not full dynamic pattern, authorization or payload verification; new exact-head tests pending.
+- A04.2b, A05 verification and A06.2 remain open; superseded CI not considered PASS. Full tracked caller and active PR reconciliation, Preview cutover and final approval required. No merge/deploy/DB or rerun.
 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.

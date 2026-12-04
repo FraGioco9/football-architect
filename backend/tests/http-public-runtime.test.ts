@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import worker from '../src/index.ts';
 import type { Env } from '../src/index.ts';
+import {API_ROUTE_INVENTORY} from '../src/api-route-inventory.mjs';
 
 const row = {schema_version:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:0,season_number:0,day:0,phase:'unstarted',password_verifier:'should-not-leak'};
 const env: Env = {DB:{prepare: () => ({first: async <T>() => row as T})}};
@@ -67,5 +68,14 @@ test('retired club season overview is not a Worker route and never touches the d
   const response=await fetch(path,{method},neverDb);
   assert.equal(response.status,404);
   assert.deepEqual(await response.json(),{error:{code:'not_found'}});
+ }
+});
+
+test('canonical API inventory has real Worker dispatch and denies unsupported methods',async()=>{
+ for(const route of API_ROUTE_INVENTORY){
+  // DELETE is unsupported on all listed resources; route method guard runs
+  // before authenticated or sporting reads, without performing a mutation.
+  const response=await fetch(route.example,{method:'DELETE'});
+  assert.equal(response.status,405,route.path);
  }
 });

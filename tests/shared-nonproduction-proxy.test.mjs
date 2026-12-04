@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {proxyAdminApi} from '../tools/dev-admin-api-proxy.mjs';
+import {ADMIN_ROUTE_METHODS,ACCOUNT_ROUTE_METHODS,API_ROUTE_INVENTORY,DEV_ROUTE_EXCEPTIONS} from '../backend/src/api-route-inventory.mjs';
 const origin='https://preview.example.invalid',token='a'.repeat(64);
 const response=()=>({status:0,writeHead(status,headers){this.status=status;this.headers=headers},end(body=''){this.body=body}});
 const req=({path='/api/account/session',method='GET',headers={},body=''}={})=>({url:path,method,headers:{host:'app.localhost:2000',...headers},socket:{remoteAddress:'127.0.0.1'},async *[Symbol.asyncIterator](){if(body)yield Buffer.from(body)}});
@@ -266,5 +267,38 @@ test('retired Admin archive history never reaches shared Preview handshake or up
   let calls=0;const res=await run(req({path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token}}),async()=>{calls++;throw Error('must not send')});
   assert.equal(res.status,path.includes('?')?403:404,path);
   assert.equal(calls,0);
+ }
+});
+
+test('canonical API inventory covers static methods and public/private shared DEV forwarding',async()=>{
+ const paths=API_ROUTE_INVENTORY.map(r=>r.path);
+ assert.equal(new Set(paths).size,paths.length,'unique route identities');
+ for(const [map,access] of [[ADMIN_ROUTE_METHODS,'admin'],[ACCOUNT_ROUTE_METHODS,'account']])
+  for(const [path,method] of Object.entries(map))assert.ok(API_ROUTE_INVENTORY.some(r=>r.path===path&&r.method===method&&r.access===access),path);
+ for(const route of API_ROUTE_INVENTORY){
+  for(const method of route.method.split('|')){
+   const path=route.example,seen=[];
+   const res=await run(req({path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token,'x-csrf-token':'fixture','idempotency-key':'fixture'},body:method==='POST'?'{}':''}),async(url,options)=>{
+    seen.push(url.href);
+    if(seen.length===1)return context();
+    assert.equal(url.pathname+url.search,path);assert.equal(options.method,method);
+    assert.equal(options.headers.cookie,route.access==='public'?undefined:'__Host-fa_player='+token);
+    assert.equal(options.headers['x-csrf-token'],route.access==='public'?undefined:'fixture');
+    return {status:200,headers:{},body:Buffer.from('{}')};
+   });
+   assert.equal(res.status,200,method+' '+path);assert.equal(seen.length,2);
+  }
+  let calls=0;
+  const wrong=await run(req({path:route.example,method:'DELETE'}),async()=>{calls++;throw Error('wrong method reached upstream')});
+  assert.ok([403,405].includes(wrong.status),route.path+' wrong method '+wrong.status);assert.equal(calls,0);
+  if(route.access!=='public'){
+   const lan=req({path:route.example,headers:{host:'192.168.1.10:2000'}});lan.socket.remoteAddress='192.168.1.20';
+   const denied=await run(lan,async()=>{calls++;throw Error('private LAN reached upstream')},{lanEnabled:true,lanHosts:['192.168.1.10']});
+   assert.equal(denied.status,403,route.path);assert.equal(calls,0);
+  }
+ }
+ for(const route of DEV_ROUTE_EXCEPTIONS.filter(r=>!r.path.endsWith('/inbox'))){
+  let calls=0;const denied=await run(req({path:route.path}),async()=>{calls++;throw Error('DEV exception exposed')});
+  assert.equal(denied.status,404,route.path);assert.equal(calls,0);
  }
 });

@@ -14,6 +14,7 @@ import {readCoachInvitation,sendCoachInvitation,resolveCoachInvitationWithoutPay
 import {executeCoachNewTermAcceptance} from './club-coach-invitation-plans.ts';
 import {executeCoachFinancialExit} from './club-coach-exit-plans.ts';
 import {accountClubRoleMethod,coachNonEconomicRoute,coachInvitationRoute,coachFinancialExitRoute} from './account-club-role-routes.mjs';
+import {ACCOUNT_ROUTE_METHODS,staticRouteMethod} from './api-route-inventory.mjs';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
@@ -22,12 +23,11 @@ export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:strin
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
- const methods:Record<string,string>={'/api/account/password-reset/request':'POST','/api/account/password-reset/complete':'POST','/api/account/register':'POST','/api/account/verify-email':'POST','/api/account/change-password':'POST','/api/account/change-email':'POST','/api/account/profile':'POST','/api/account/revoke-other-sessions':'POST','/api/account/delete':'POST','/api/account/login':'POST','/api/account/logout':'POST','/api/account/session':'GET','/api/account/sessions':'GET','/api/account/permissions':'GET'};
  const inbox=inboxRoute(path);
  const coach=coachNonEconomicRoute(path);
  const invitation=coachInvitationRoute(path);
  const financialExit=coachFinancialExitRoute(path);
- const method=inbox?.method??accountClubRoleMethod(path)??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
+ const method=inbox?.method??accountClubRoleMethod(path)??staticRouteMethod(ACCOUNT_ROUTE_METHODS,path);if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
