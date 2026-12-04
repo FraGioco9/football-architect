@@ -142,7 +142,7 @@
   const normalize=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const selected=()=>data?.clubs?.find(x=>x.clubKey===club.value)||null;
   const formatDate=s=>Number.isSafeInteger(s)&&s>0
-   ?new Intl.DateTimeFormat(doc.documentElement.lang||'en',{dateStyle:'medium',timeStyle:'short'}).format(new Date(s*1000)):l('none');
+   ?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(s*1000))+', '+new Intl.DateTimeFormat(doc.documentElement.lang||'en',{timeStyle:'short'}).format(new Date(s*1000)):l('none');
   // Keep native selects as the source of truth, with the site's keyboard-accessible listboxes.
   const mountDropdown=createDropdowns(win);
   const dropdowns=[

@@ -75,7 +75,7 @@ export function mountInbox(root,win=window){
   return res.json();
  }
  function count(n){if(Number.isSafeInteger(n)&&n>=0)win.dispatchEvent(new win.CustomEvent('fc:inbox-count',{detail:{unreadCount:n}}))}
- function date(m){return new Intl.DateTimeFormat(lang()||'en',{dateStyle:'medium',timeStyle:'short'}).format(new Date(m.createdAt*1000))}
+ function date(m){return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(m.createdAt*1000))+', '+new Intl.DateTimeFormat(lang()||'en',{timeStyle:'short'}).format(new Date(m.createdAt*1000))}
  function render(){
   const w=t();for(const n of root.querySelectorAll('[data-inbox-text]'))n.textContent=w[n.dataset.inboxText];
   for(const n of root.querySelectorAll('[data-inbox-label]'))n.setAttribute('aria-label',w[n.dataset.inboxLabel]);
@@ -109,7 +109,7 @@ export function mountInbox(root,win=window){
    const copy=el('div','inbox-row-copy');copy.append(el('span','inbox-subject',content.subject),el('span','inbox-sender',content.sender));
    const stamp=el('time','inbox-row-time');stamp.dateTime=new Date(m.createdAt*1000).toISOString();
    const instant=new Date(m.createdAt*1000),locale=lang()||'en';
-   stamp.append(el('span','',new Intl.DateTimeFormat(locale,{dateStyle:'short'}).format(instant)),el('span','',new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(instant)));
+   stamp.append(el('span','',new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(instant)),el('span','',new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(instant)));
    a.append(copy,stamp);return a;
  }
  function renderRows(id){

@@ -61,7 +61,7 @@ function renderList(kind){
   if(kind==='clubs')row([x.name,text(x.status),money(x.balanceCc),money(x.heldCc),money(x.availableCc)]);
   else {
    const kinds=v=>v==null?'—':String(v).split(',').map(text).join(', ');
-   row([new Intl.DateTimeFormat(doc.documentElement.lang||'en',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'}).format(new Date(x.occurredAt*1000)),number(x.season),number(x.day),text(x.purpose),kinds(x.debit),kinds(x.credit),text(x.reversalOf?'reversal':x.reversedBy?'reversed':'unreversed'),money(x.amountCc)]);
+   row([new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(x.occurredAt*1000))+', '+new Intl.DateTimeFormat(doc.documentElement.lang||'en',{timeStyle:'short',timeZone:'UTC'}).format(new Date(x.occurredAt*1000)),number(x.season),number(x.day),text(x.purpose),kinds(x.debit),kinds(x.credit),text(x.reversalOf?'reversal':x.reversedBy?'reversed':'unreversed'),money(x.amountCc)]);
   }
  }
  paintListControls(kind);
