@@ -584,7 +584,7 @@
     return;
    }
    const button=event.target.closest?.('[data-record-scope]');
-   if(!button||event.defaultPrevented||button.getAttribute('aria-pressed')==='true')return;
+   if(!button||button.disabled||event.defaultPrevented||button.getAttribute('aria-pressed')==='true')return;
    const url=new URL(location.href);
    if(button.dataset.recordScope==='verified')url.searchParams.set('scope','all-time');
    else url.searchParams.delete('scope');

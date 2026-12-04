@@ -574,7 +574,7 @@ try {
       rules:!!rules&&rules.querySelectorAll('.app-rules-section').length>0,
       skeleton:!!shell&&visible(shell)&&shell.querySelectorAll('.app-skeleton-bar').length>0,
       speculativeCards:!!shell&&[...shell.querySelectorAll('.app-competition-stat-card,.fc-awards-card')].some(visible),
-      historyControls: shell?[...shell.querySelectorAll('.app-history-record-controls button')].filter(visible).length:0,
+      historyControls: shell?[...shell.querySelectorAll('.app-history-record-controls button')].filter(visible).map(b=>({disabled:b.disabled,pressed:b.getAttribute('aria-pressed')==='true'})):[],
       historyContent:!!shell&&[...shell.querySelectorAll('.app-history-record-group,.app-history-dev-archive-head,[data-skeleton-archive-row]')].some(visible),
       route:document.documentElement.dataset.competitionView===view};
    },view);
@@ -591,7 +591,7 @@ try {
     assert.equal(initial.skeleton,true,'Permanent controls retain a visible shell '+path);
     assert.equal(initial.speculativeCards,false,'No speculative cards during manifest read '+path);
     if(view==='history'){
-     assert.equal(initial.historyControls,2,'Season and All-time controls paint before data '+path);
+     assert.deepEqual(initial.historyControls,[{disabled:true,pressed:false},{disabled:true,pressed:false}],'Both scope controls are visible, neutral and disabled before data '+path);
      assert.equal(initial.historyContent,false,'No speculative record headings or archive rows '+path);
     }
    }

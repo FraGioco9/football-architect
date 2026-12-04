@@ -44,7 +44,7 @@ export function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statK
    node.textContent=recordLabels[locale][scope==='verified'?(recordScopes[key]||key):key];
   }
   for(const button of records.querySelectorAll('[data-record-scope]')){
-   button.setAttribute('aria-pressed',String(button.dataset.recordScope===scope));
+   button.setAttribute('aria-pressed','false');
    button.disabled=true;
   }
  }

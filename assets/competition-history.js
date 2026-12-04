@@ -10,7 +10,12 @@
   if(disposed)return;
   const scope=panel.dataset.historyRecordScope==="all-time"?"all-time":"season";
   panel.dataset.historyRecordScope=scope;
-  for(const button of panel.querySelectorAll('[data-history-record-scope]'))button.setAttribute("aria-pressed",String(button.dataset.historyRecordScope===scope));
+  const pending=panel.getAttribute('aria-busy')==='true'&&document.documentElement.dataset.fcHistoryStatic!=='true';
+  for(const button of panel.querySelectorAll('[data-history-record-scope]')){
+   const pressed=String(!pending&&button.dataset.historyRecordScope===scope);
+   if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+   if(button.disabled!==pending)button.disabled=pending;
+  }
   for(const element of panel.querySelectorAll('[data-history-scope]'))element.hidden=element.dataset.historyScope!==scope;
   // Hide empty record grids only once the selected scope is known; the
   // loading skeleton is managed separately until the provider settles.
@@ -38,7 +43,7 @@
  };
  const click=event=>{
   if(disposed)return;
-  const button=event.target.closest('[data-history-record-scope]');if(!button||!panel.contains(button))return;
+  const button=event.target.closest('[data-history-record-scope]');if(!button||button.disabled||!panel.contains(button))return;
   const scroller=panel.closest?.(".fc-shell-content-scroll"),top=scroller?.scrollTop,left=scroller?.scrollLeft;
   // Use the selected scope's natural grid height: Player records must directly
   // follow Team records instead of inheriting the taller scope's empty space.

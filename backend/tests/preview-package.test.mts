@@ -27,7 +27,7 @@ test('offline exact-snapshot preparation compiles a standalone guarded package a
   const manifest=await preparePreview({...target,repository:source,sourceSha,output});
   assert.equal(manifest.sourceSha,sourceSha);assert.ok(manifest.files.some(x=>x.path==='assets/account/login/index.html'));assert.ok(manifest.files.some(x=>/^bundle\/.*\.wasm$/.test(x.path)));
   const config=JSON.parse(await readFile(join(output,'wrangler.json'),'utf8'));assert.equal(config.name,'preview');assert.equal(config.workers_dev,false);assert.equal(config.preview_urls,false);assert.deepEqual(config.triggers?.crons,['15 * * * *']);assert.equal(config.vars.PLAYER_MODE,'preview');assert.equal(config.vars.PLAYER_ORIGIN,target.origin);assert.equal(config.assets.run_worker_first,true);assert.equal(config.assets.html_handling,'none');assert.equal(config.no_bundle,true);assert.equal(config.d1_databases[0].database_id,target.databaseId);assert.equal(config.d1_databases[0].database_name,'football-conductor-dev');
-  for(const path of manifest.files.map(x=>x.path))assert.doesNotMatch(path,/^assets\/(?:backend|tools|tests|\.git|\.wrangler|__fa_dev__)\//);
+  for(const path of manifest.files.map(x=>x.path))assert.doesNotMatch(path,/^assets\/(?:backend|tools|tests|\.git|\.wrangler|__f[ac]_(?:dev|match_engine)__|dev\/match-engine)(?:\/|$)/);
   assert.equal(await readFile(join(output,'assets/account/login/index.html'),'utf8'),await readFile(join(source,'account/login/index.html'),'utf8'));
   assert.doesNotMatch(await readFile(join(output,config.main),'utf8'),/synthetic-operator-password|fixture@example\.invalid|season-one-review-candidate/);
   assert.deepEqual(await verifyPreviewPackage(output),manifest);
@@ -42,6 +42,16 @@ test('offline exact-snapshot preparation compiles a standalone guarded package a
     const r=await runtime.dispatchFetch(target.origin+path);assert.equal(r.status,200,path+(r.status===200?'':' '+(await r.text()).slice(0,1200)));assert.match(r.headers.get('content-type')??'',/html/);assert.match(r.headers.get('cache-control')??'',/no-store/);assert.equal(r.headers.get('x-fa-source-sha'),sourceSha);assert.doesNotMatch(await r.text(),/window\.(?:fa|fc)DevPreviewMode=true|data-f[ac]-dev-(?:preview|stats|club-summary)/);
    }
    for(const path of ['/backend/wrangler.toml','/tools/publication-guard.mjs','/__fa_dev__/standings-client.mjs','/players/0','/players/044'])assert.equal((await runtime.dispatchFetch(target.origin+path)).status,404,path);
+   // The packaged Worker must deny local-only resources, not normalize them into redirects or friendly HTML.
+   for(const prefix of ['/__fc_dev__','/__fa_match_engine__','/__fc_match_engine__','/dev/match-engine'])
+    for(const suffix of ['', '/', '/index.html','/core.mjs'])
+     for(const method of ['GET','HEAD']){
+      const path=prefix+suffix;
+      const response=await runtime.dispatchFetch(target.origin+path,{method,headers:{Accept:'text/html'}});
+      assert.equal(response.status,404,method+' '+path);
+      assert.equal(response.headers.get('location'),null,path);
+      assert.match(response.headers.get('content-type')??'',/application\/json/,path);
+     }
    const headers={'CF-Connecting-IP':'192.0.2.10'};
    const handshake=await runtime.dispatchFetch(target.origin+'/api/dev/environment',{headers});assert.equal(handshake.status,200);assert.equal((await handshake.json() as {pool:string}).pool,'dev-preview');
    assert.equal((await runtime.dispatchFetch(target.origin+'/api/account/session',{headers})).status,401);

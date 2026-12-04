@@ -104,6 +104,17 @@
         panels.get(view)?.setAttribute('aria-busy',String(busy));
         if(views.includes(view))syncSkeleton(view,busy);
       }
+      // Scope controls stay neutral until the real provider settles.
+      if(history?.querySelectorAll){
+       const pending=historyBusy&&!(state.fcDevSeasons!==undefined&&state.fcHistoryStatic==='true');
+       const scope=history.dataset.historyRecordScope==='all-time'?'all-time':'season';
+       for(const button of history.querySelectorAll('.app-history-record-controls button')){
+        const disabled=pending||!!button.closest('[data-competition-skeleton-root]');
+        const pressed=String(!disabled&&button.dataset.historyRecordScope===scope);
+        if(button.disabled!==disabled)button.disabled=disabled;
+        if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+       }
+      }
     };
     // Explicit completion contract shared by public and DEV History presenters.
     // Loading CSS and DOM removal update together, so no intermediate blank frame.

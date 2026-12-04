@@ -9,16 +9,17 @@
     catch { /* The current document still uses the selected theme. */ }
   }
   const valid = value => value === "light" ? "light" : "dark";
-  let theme = "dark";
-  try {
-    const saved = window.localStorage.getItem(KEY);
-    if (supported(saved)) theme = saved;
-    else {
+  function savedTheme() {
+    try {
+      const saved = window.localStorage.getItem(KEY);
+      if (supported(saved)) return saved;
       const legacy = window.localStorage.getItem(LEGACY_KEY);
-      if (supported(legacy)) { theme = legacy; persist(legacy); }
+      if (supported(legacy)) { persist(legacy); return legacy; }
+      return "dark";
     }
+    catch { return null; /* Storage can be unavailable in private browsing. */ }
   }
-  catch { /* Storage can be unavailable in private browsing. */ }
+  let theme = savedTheme() ?? "dark";
   function paint(value) {
     theme = valid(value);
     document.documentElement.setAttribute("data-theme", theme);
@@ -94,6 +95,13 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready, {once:true});
   else ready();
   window.addEventListener("storage", event => {
-    if (event.key === KEY) paint(event.newValue);
+    // Resolve against current storage, not queued event values: older tabs
+    // may still write the retired preference, and clear() has a null key.
+    if (event.key !== KEY && event.key !== LEGACY_KEY && event.key !== null) return;
+    try {
+      if (event.storageArea && event.storageArea !== window.localStorage) return;
+      const saved = savedTheme();
+      if (saved !== null) paint(saved);
+    } catch { /* Keep the current document's theme if storage is unavailable. */ }
   });
 })();

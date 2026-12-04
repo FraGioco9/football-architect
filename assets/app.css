@@ -1425,8 +1425,10 @@ html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"],[d
 #competition-panel-history>[data-competition-skeleton-root^="history-"] .app-history-dev-section:not(:has(>.app-history-record-controls)),
 #competition-panel-history>[data-competition-skeleton-root^="history-"] .app-history-record-group,
 #competition-panel-awards>[data-competition-skeleton-root="awards"]>.fc-awards{display:none!important}
-#competition-panel-history:not([data-history-record-scope="all-time"])>[data-competition-skeleton-root^="history-"] .app-history-record-controls button:first-child,
-#competition-panel-history[data-history-record-scope="all-time"]>[data-competition-skeleton-root^="history-"] .app-history-record-controls button:last-child{background:#176d61;color:#fff;font-weight:700}
+/* Pending scope controls have no selected appearance or pointer target. */
+#competition-panel-history>[data-competition-skeleton-root^="history-"] .app-history-record-controls button,
+.club-records[aria-busy="true"] .app-history-record-controls button,
+.app-history-record-controls button:disabled{background:transparent;color:inherit;font-weight:inherit;cursor:default;pointer-events:none}
 :is(#competition-panel-stats,#competition-panel-history,#competition-panel-awards){position:relative}
 .app-competition-view-skeleton .app-skeleton-bar{width:100%;max-width:100%;margin:0}
 .app-competition-view-skeleton .app-competition-stat-value{display:flex;align-items:center;min-height:1.25em}
