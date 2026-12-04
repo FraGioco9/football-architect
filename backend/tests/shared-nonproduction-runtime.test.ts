@@ -93,7 +93,7 @@ it('Dev commands immediately update the Preview world and revoked Admin writes c
  expect((await (await call('/api/admin/world',undefined,previewHeaders)).json() as any).world).toEqual(world);
  expect((await (await call('/api/world')).json() as any).world.revision).toBe(world.revision);
  await db.prepare("DELETE FROM account_permissions WHERE account_id=? AND permission='admin.world.write'").bind(a.playerId).run();
- const denied=await call('/api/admin/seasons/calendar',{expectedGeneration:world.generation,expectedRevision:world.revision},{...devHeaders,'Idempotency-Key':'shared-denied-command-0001'});
+ const denied=await call('/api/admin/seasons/events/domestic-calendar',{expectedGeneration:world.generation,expectedRevision:world.revision},{...devHeaders,'Idempotency-Key':'shared-denied-command-0001'});
  expect(denied.status).toBe(403);
  expect((await (await call('/api/admin/world',undefined,previewHeaders)).json() as any).world).toEqual(world);
 });

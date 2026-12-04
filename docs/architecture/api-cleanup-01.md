@@ -54,6 +54,13 @@ Parent: `3a5e651ecf6efbe9630d44697b63499c3d78e598`. Main at review: `d8e2b7290e8
 - #974 exact reviewed head `8757673d4651280acd08a6c7143f3b25295957ca`: canonical target GET|POST /api/clubs/:clubId/training (club resource, not account identity). On integration, update training-page.mjs endpoint, http-player.ts matcher and index.ts dispatch BEFORE public routes, preserving protected account handler and existing club authority/CSRF/Idempotency-Key; add exact protected proxy match, app-host/origin restrictions, no anonymous/LAN forwarding, bounded Training save request (256 KiB) and explicitly bounded response. Exercise authenticated GET/POST, wrong club, no cookie, missing/invalid CSRF, replay and denied LAN. Do not add a placeholder or alias in #982: Training is not active on main, and #974 branch implementation/CI remains a distinct gate.
 - A03.1 CI still queued/running at inspection. New tracked-source negative guard and DEV negative route tests authored; execution pending. No merges, deployments or database mutations.
 
+## A01–A03 — exact-head regression repair R01
+Head tested: `5c87969289709c3760845dad29c7ef7cd9b0b698`.
+- Browser QA PASS (47353633879); Site FAIL (47353634029); Admin World FAIL (47353633974); FULL evidence FAIL (47353634957, due to failed required checks). No PASS inferred for the replacement commit.
+- Repair residual callers/expectations in the provider baseline, performance profile, Preview publication guard, V2 retired route guard, authorization matrices, shared Preview revoked-write test, PowerShell operator fixture and full-season CC economy monitor.
+- Preserve security evidence: active routes still require authorization, removed paths explicitly return 404, revoked writes exercise an active canonical event command, and obsolete CC query explicitly returns 422. No product gate weakened.
+- New exact-head CI pending; A04 remains unimplemented until the existing regression baseline is restored. No deploy/DB/merge.
+
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.

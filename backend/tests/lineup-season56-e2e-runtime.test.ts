@@ -1142,10 +1142,10 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(await publicGet('/api/players/'+tracked+'/matches?season=4&limit=20')).toEqual(matches4);
  expect(await publicGet('/api/clubs/'+trackedClub+'/history')).toEqual(clubHistory);
  expect((await worker.fetch(new Request('https://example.invalid/api/players/'+tracked+'/matches?season=5'),{DB:db})).status).toBe(422);
- const monitor=await httpOk(adminRead('economy/summary?season=2&denomination=cc2'));
+ const monitor=await httpOk(adminRead('economy/summary?season=2'));
  expect(monitor.rewards.rows.map((r:{season:number})=>r.season)).toEqual([2,2,3,3]);
  expect(monitor.ccDenomination).toBe('cc-denomination-v2');
- expect(await httpOk(adminRead('economy/summary?season=2'))).toEqual(monitor);
+ expect((await adminRead('economy/summary?season=2&denomination=cc2')).status).toBe(422);
  expect((await adminRead('economy/summary?season=2&denomination=arc2')).status).toBe(422);
  expect((await adminRead('economy/summary?season=4')).status).toBe(422);
  expect(await readClosedSeasonHistory(db,1)).toEqual(firstArchive);

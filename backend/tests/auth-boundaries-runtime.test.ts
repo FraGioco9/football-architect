@@ -18,13 +18,13 @@ const adminReads=[
 const adminWrites=[
  '/api/admin/reset/preview',
  '/api/admin/players/preview','/api/admin/players/commit','/api/admin/seasons/next-approve','/api/admin/seasons/next-prepare','/api/admin/seasons/prepare',
- '/api/admin/seasons/calendar','/api/admin/seasons/start','/api/admin/seasons/advance',
+ '/api/admin/seasons/advance',
  '/api/admin/seasons/events/reschedule','/api/admin/seasons/events/initialize','/api/admin/seasons/events/confirm',
  '/api/admin/seasons/events/start','/api/admin/seasons/events/advance','/api/admin/seasons/events/domestic-calendar',
  '/api/admin/seasons/events/international-draw','/api/admin/seasons/events/international-calendar',
  '/api/admin/seasons/archive','/api/admin/seasons/close','/api/admin/world/reset'
 ];
-const playerReads=['/api/account/session','/api/account/sessions','/api/account/permissions','/api/account/admin/world'];
+const playerReads=['/api/account/session','/api/account/sessions','/api/account/permissions'];
 const playerWrites=['/api/account/logout','/api/account/change-password','/api/account/profile','/api/account/change-email','/api/account/revoke-other-sessions','/api/account/delete'];
 function send(path:string,method:'GET'|'POST',cookie?:string,headers:Record<string,string>={}){
  return worker.fetch(new Request(origin+path,{
@@ -72,13 +72,15 @@ describe('BE-05 per-route negative access matrix (Worker with disposable D1)',()
    const response=await send(path,adminReads.includes(path)?'GET':'POST',cookie);
    expect([path,response.status]).toEqual([path,403]);
   }
-  expect((await send('/api/account/admin/world','GET',cookie)).status).toBe(403);
+  for(const path of ['/api/player/admin/world','/api/account/admin/world'])expect((await send(path,'GET',cookie)).status).toBe(404);
   expect((await send('/api/world','GET',cookie)).status).toBe(200);
   expect((await send('/api/world','GET')).status).toBe(200);
  });
  it('preserves strict Origin, cookie and retired legacy Admin failures',async()=>{
-  expect((await send('/api/admin/login','POST')).status).toBe(410);
-  expect((await send('/api/admin/logout','POST')).status).toBe(410);
+  for(const path of ['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start']){
+   expect((await send(path,'POST')).status).toBe(404);
+   expect((await send(path,'GET')).status).toBe(404);
+  }
   expect((await send('/api/admin/world','GET',undefined,{Cookie:'fa_admin_local='+('a'.repeat(64))})).status).toBe(401);
   expect((await send('/api/account/login','POST',undefined,{Origin:'https://attacker.invalid'})).status).toBe(403);
   expect((await send('/api/admin/seasons/prepare','POST',undefined,{Origin:'https://attacker.invalid'})).status).toBe(403);

@@ -76,8 +76,8 @@ describe('Unified Admin HTTP contract — replacement for the legacy login',()=>
   expect((await request('/api/world')).status).toBe(200);
  });
  it('rejects legacy login and logout even if supplied an old credential cookie',async()=>{
-  expect((await request('/api/admin/login',{email,password})).status).toBe(410);
-  expect((await request('/api/admin/logout',{}, {Cookie:'fa_admin_local=old'})).status).toBe(410);
+  expect((await request('/api/admin/login',{email,password})).status).toBe(404);
+  expect((await request('/api/admin/logout',{}, {Cookie:'fa_admin_local=old'})).status).toBe(404);
   expect((await request('/api/admin/world',undefined,{Cookie:'fa_admin_local=old'})).status).toBe(401);
   expect((await request('/api/admin/signup',{})).status).toBe(404);
  });
