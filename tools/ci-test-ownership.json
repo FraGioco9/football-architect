@@ -76,6 +76,7 @@
     "backend/tests/fixtures/daily-progression.ts": "support",
     "backend/tests/fixtures/opening-funding.ts": "support",
     "backend/tests/fixtures/ordinary-writer-review.ts": "support",
+    "backend/tests/fixtures/checkpoint-history-fences.ts": "support",
     "backend/tests/fixtures/signed-contracts.ts": "support",
     "backend/tests/fixtures/synthetic-approval.ts": "support",
     "backend/tests/fixtures/test-world.ts": "support",

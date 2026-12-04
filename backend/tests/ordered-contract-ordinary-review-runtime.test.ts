@@ -14,6 +14,7 @@ import {prepareOrderedPlayerHistory} from '../src/ordered-player-history.ts';
 import {prepareOrderedCutoffChain} from '../src/ordered-cutoff-chain.ts';
 import {prepareOrderedDailyOrderPin as pin} from '../src/ordered-contract-operation-fence.ts';
 import {ordinaryWriterReviewGzip} from './fixtures/ordinary-writer-review.ts';
+import {checkpointFactFences} from './fixtures/checkpoint-history-fences.ts';
 
 const approvedDigest='e0d1b969a7920eaa5c59cec19ce2ada6c690ca11f2774491ead374a50ee8678b';
 async function exactReviewStatements(){
@@ -70,6 +71,17 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  for(const name of ['player_contract_clock_epochs_hold_insert','player_contract_day_cutoffs_hold_insert'])await run('DROP TRIGGER '+name);
  await run(epoch,gen,h,now*1000);
  await db.batch(Array.from({length:33},(_,tick)=>db.prepare("INSERT INTO player_contract_day_cutoffs VALUES(?,?,0,?,?,'contract-clock-v2')").bind(gen,tick,tick+2,now*1000)));
+ // Synthetic fence anchor only: this fixture has no authenticated opening
+ // baseline. Install the same test-only triggers used by the SQLite suite
+ // against actual migrated D1 tables before executing the approved writer.
+ await db.batch([
+  db.prepare('CREATE TABLE pc_review_checkpoints(sequence INTEGER PRIMARY KEY,checkpoint_json TEXT NOT NULL,population_high_id INTEGER NOT NULL)'),
+  db.prepare('CREATE TABLE pc_review_checkpoint_completions(sequence INTEGER PRIMARY KEY)'),
+  db.prepare('INSERT INTO pc_review_checkpoints VALUES(1,?,5)').bind(JSON.stringify({scope:{watermark:0},lastSeal:[32,0,34,now*1000]})),
+  db.prepare('INSERT INTO pc_review_checkpoint_completions VALUES(1)')
+ ]);
+ const fenceSql=checkpointFactFences();await db.batch(fenceSql.map(s=>db.prepare(s)));
+ expect(await rows("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'review_fence_*'")).toHaveLength(fenceSql.length);
  const request=(playerId:number,operationKey:string,action:StructuralRequest['action']):StructuralRequest=>({generation:gen,playerId,operationKey,consentDigest:h,action});
  const terms=(clubKey:string,durationSeasons=1)=>({clubKey,durationSeasons,annualSalaryCc:125,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:125});
  const time=now*1000+1;
@@ -170,6 +182,23 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  await expect(prepareOrderedPlayerHistory(db,prefix,99)).rejects.toThrow();
  for(const bad of [{...prefixScope,watermark:8},{...prefixScope,watermark:10},{...prefixScope,revision:35},{...prefixScope,watermark:129}])await expect(prepareOrderedOperationPrefix(db,bad)).rejects.toThrow();
  expect(await facts()).toEqual(persisted);
+ // Try bypassing immutable rows with a *different* explicit primary key
+ // while reusing the actual UNIQUE signing/acquisition key. Also probe
+ // direct writes to completed receipt-owned closure/override facts.
+ for(const action of [
+  ()=>run("INSERT OR REPLACE INTO player_signed_contracts(id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,signed_mandate_id,ai_demand_cc,signing_key,clock_signed_order,clock_start_order) SELECT 99999,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,signed_mandate_id,ai_demand_cc,signing_key,clock_signed_order,clock_start_order FROM player_signed_contracts WHERE world_generation=? AND clock_signed_order=7",gen),
+  ()=>run("INSERT OR REPLACE INTO player_agent_mandates(id,player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key,clock_start_order) SELECT 99999,player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key,clock_start_order FROM player_agent_mandates WHERE world_generation=? AND clock_start_order=9",gen),
+  ()=>run("UPDATE player_contract_clock_renewal_overrides SET end_tick=end_tick+1 WHERE generation=?",gen),
+  ()=>run("INSERT OR REPLACE INTO pc_clock_fact_obligations SELECT * FROM pc_clock_fact_obligations WHERE generation=? AND operation_order=1",gen),
+  ()=>run("INSERT OR REPLACE INTO pc_clock_fact_completions SELECT * FROM pc_clock_fact_completions WHERE generation=? AND operation_order=1",gen)
+ ])await rejectUnchanged(action);
+ const sealsBefore=await rows('SELECT * FROM player_contract_day_cutoffs ORDER BY tick');
+ await expect(run("UPDATE player_contract_day_cutoffs SET sealed_at_ms=sealed_at_ms+1 WHERE generation=? AND tick=0",gen)).rejects.toThrow();
+ await expect(run("INSERT OR REPLACE INTO player_contract_day_cutoffs SELECT * FROM player_contract_day_cutoffs WHERE generation=? AND tick=0",gen)).rejects.toThrow();
+ expect(await rows('SELECT * FROM player_contract_day_cutoffs ORDER BY tick')).toEqual(sealsBefore);
+ const playersBefore=await rows('SELECT * FROM generated_players ORDER BY id');
+ await expect(run("UPDATE generated_players SET created_at=created_at+1 WHERE id=4")).rejects.toThrow();
+ expect(await rows('SELECT * FROM generated_players ORDER BY id')).toEqual(playersBefore);
  await expect(normalize(db,gen,10)).rejects.toThrow();
  await expect(normalize(db,'00000000-0000-4000-8000-000000000002',1)).rejects.toThrow();
 
@@ -189,5 +218,5 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  expect(await rows('SELECT * FROM economic_transactions ORDER BY id')).toEqual(journal);
  expect(await count('payroll_canonical_proofs')).toBe(0);
  expect(await count('player_contract_day_cutoffs')).toBe(33);
- console.log('PC_F1_I54_EXACT_ORDINARY_REVIEW',JSON.stringify({digest:approvedDigest,statements:sql.length,ordinaryKinds:8,operations:9,cutoffs:33,worldUnchanged:true,journalUnchanged:true,reviewOnly:true}));
+ console.log('PC_F1_I54_EXACT_ORDINARY_REVIEW',JSON.stringify({digest:approvedDigest,statements:sql.length,ordinaryKinds:8,operations:9,cutoffs:33,historyFenceTriggers:fenceSql.length,worldUnchanged:true,journalUnchanged:true,reviewOnly:true}));
 },90000);
