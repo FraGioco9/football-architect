@@ -998,7 +998,18 @@ try{
   assert.equal(await page.locator('.training-drag-ghost,.is-drop-target').count(),0);
   const info=page.locator('[data-training-info="goalkeepers"]');await info.click();assert.equal(await info.locator('svg').count(),1);await page.locator('#training-program-help-goalkeepers').waitFor();await info.press('Escape');await page.locator('#training-program-help-goalkeepers').waitFor({state:'hidden'});
   await page.setViewportSize({width:390,height:844});
-  const flag=page.locator('[data-player-country="GER"]').first();await flag.focus();await page.locator('#app-players-nationality-tooltip').waitFor();assert.equal(await page.locator('#app-players-nationality-tooltip').innerText(),'Germany');await flag.press('Escape');
+  // Training flags keep the shared dimensions and accessible name, but
+  // must never opt into the shared interactive nationality tooltip.
+  const assertPassiveFlags=async()=>{
+   const flags=page.locator('#training-page .app-players-nationality-flag');
+   assert.ok(await flags.count()>0);
+   assert.equal(await flags.evaluateAll(nodes=>nodes.every(n=>n.alt&&n.tabIndex===-1&&!n.hasAttribute('data-player-country')&&!n.hasAttribute('title'))),true);
+   const flag=flags.first();await flag.hover();
+   assert.equal(await page.locator('#app-players-nationality-tooltip:not([hidden])').count(),0);
+   assert.equal(await flag.getAttribute('aria-describedby'),null);
+  };
+  await assertPassiveFlags();await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
+  await assertPassiveFlags();await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
 
   const add=page.locator('[data-training-new-group]'),dialog=page.locator('[data-training-dialog]'),name=page.locator('[data-training-name-input]');
   await add.scrollIntoViewIfNeeded();const gridBefore=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);await add.click();await dialog.waitFor();

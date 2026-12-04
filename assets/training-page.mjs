@@ -40,9 +40,9 @@ function trainingFlagCell(player){
  const flagCode=nationality?.flags?.[code];
  if(flagCode){
   const img=el('img','app-players-nationality-flag');img.src='/assets/flags/'+flagCode+'.svg';img.alt=nationality.name(code);
-  img.dataset.playerCountry=code;img.tabIndex=0;img.width=20;img.height=15;cell.append(img);
+  img.width=20;img.height=15;cell.append(img);
  }else{
-  const fallback=el('span','training-flag-fallback',code);fallback.title=nationality?.name(code)??code;cell.append(fallback);
+  const fallback=el('span','training-flag-fallback',code);fallback.setAttribute('aria-label',nationality?.name(code)??code);cell.append(fallback);
  }
  return cell;
 }
