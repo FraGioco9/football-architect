@@ -327,6 +327,7 @@
     "tests/competition-season-history-view.test.mjs": "site-node",
     "tests/competition-season-rules.test.mjs": "site-node",
     "tests/competition-season-zero-club-links-browser.mjs": "browser",
+    "tests/competition-source-layout.test.mjs": "site-node",
     "tests/competition-stats-provider.test.mjs": "site-node",
     "tests/competition-stats-view.test.mjs": "site-node",
     "tests/control-focus-browser.mjs": "browser",
