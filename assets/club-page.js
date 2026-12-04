@@ -670,7 +670,7 @@
   };
   const readRosterProjection=(clubKey,projection,season)=>{
    const stats=projection==='stats',contracts=projection==='contracts';
-   const suffix=stats?'/stats'+(season!==null?'?season='+encodeURIComponent(season):''):(contracts?'/contracts':'')+'?denomination=cc2';
+   const suffix=stats?'/stats'+(season!==null?'?season='+encodeURIComponent(season):''):(contracts?'/contracts':'');
    const cacheKey=clubKey+suffix;
    const cached=rosterReads.get(cacheKey);
    if(cached)return cached;

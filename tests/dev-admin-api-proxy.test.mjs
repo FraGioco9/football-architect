@@ -541,9 +541,9 @@ test('#830 denomination opt-in proxy allows only explicit canonical anonymous pl
  bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
  try{
   const send=async(path,method='GET')=>{const res=await fetch('http://127.0.0.1:'+bridge.address().port+path,{method,headers:{Cookie:'private=secret'}});await res.text();return res.status};
-  const allowed=['/api/players?sort=market_value_cc&offset=0&valueMin=1001','/api/players/42','/api/clubs/IT-1/roster','/api/clubs/IT-1/roster/contracts','/api/players?denomination=cc2&sort=market_value_cc&offset=0&valueMin=1001','/api/players/42?denomination=cc2','/api/clubs/IT-1/roster?denomination=cc2','/api/clubs/IT-1/roster/contracts?denomination=cc2'];
+  const allowed=['/api/players?sort=market_value_cc&offset=0&valueMin=1001','/api/players/42','/api/clubs/IT-1/roster','/api/clubs/IT-1/roster/contracts'];
   for(const path of allowed){assert.equal(await send(path),200);assert.equal(await send(path,'POST'),405)}
-  for(const path of ['/api/players?denomination=arc2','/api/players/42?denomination=arc2','/api/clubs/IT-1/roster?denomination=arc2','/api/clubs/IT-1/roster/contracts?denomination=arc2','/api/players?sort=market_value_arc','/api/players?denomination=arc1','/api/players?denomination=arc2&denomination=arc2','/api/players/42?denomination=arc2&offset=0','/api/clubs/IT-1/roster/stats?denomination=arc2','/api/clubs/IT-1/roster?denomination=%61rc2','/api/players?denomination=cc2&denomination=arc2','/api/players/42?denomination=cc2&offset=0','/api/clubs/IT-1/roster/stats?denomination=cc2','/api/clubs/IT-1/roster?denomination=%63c2'])assert.equal(await send(path),403);
+  for(const path of ['/api/players?denomination=cc2&sort=market_value_cc&offset=0&valueMin=1001','/api/players/42?denomination=cc2','/api/clubs/IT-1/roster?denomination=cc2','/api/clubs/IT-1/roster/contracts?denomination=cc2','/api/players?denomination=arc2','/api/players/42?denomination=arc2','/api/clubs/IT-1/roster?denomination=arc2','/api/clubs/IT-1/roster/contracts?denomination=arc2','/api/players?sort=market_value_arc','/api/players?denomination=arc1','/api/players?denomination=arc2&denomination=arc2','/api/players/42?denomination=arc2&offset=0','/api/clubs/IT-1/roster/stats?denomination=arc2','/api/clubs/IT-1/roster?denomination=%61rc2','/api/players?denomination=cc2&denomination=arc2','/api/players/42?denomination=cc2&offset=0','/api/clubs/IT-1/roster/stats?denomination=cc2','/api/clubs/IT-1/roster?denomination=%63c2'])assert.equal(await send(path),403);
   assert.deepEqual(seen,allowed.map(path=>({path,cookie:undefined})));
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
@@ -625,10 +625,10 @@ test('economy period and filter query envelopes stay protected and bounded',asyn
  upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
  const target='http://127.0.0.1:'+upstream.address().port;
  try{
-  const valid=['/api/admin/economy/summary?view=periods&season=1&denomination=cc2','/api/admin/economy/clubs?country=IT&status=ready&denomination=cc2','/api/admin/economy/ledger?season=0&day=0&purpose=PAYROLL_AI&from=2026-01-01&to=2026-01-02&denomination=cc2'];
+  const valid=['/api/admin/economy/summary?view=periods&season=1','/api/admin/economy/clubs?country=IT&status=ready','/api/admin/economy/ledger?season=0&day=0&purpose=PAYROLL_AI&from=2026-01-01&to=2026-01-02'];
   for(const path of valid){const res=response();await proxyAdminApi({...req(path),async *[Symbol.asyncIterator](){}},res,{target});assert.equal(res.status,200,path);}
   assert.deepEqual(seen,valid);
-  for(const path of ['/api/admin/economy/summary?view=periods','/api/admin/economy/clubs?country=IT&country=BR','/api/admin/economy/ledger?actorId=secret','/api/admin/economy/ledger?day=57','/api/admin/economy/ledger?purpose=%50AYROLL_AI','/api/admin/economy/summary?denomination=cc2&season=1']){
+  for(const path of ['/api/admin/economy/summary?denomination=cc2','/api/admin/economy/summary?view=periods&season=1&denomination=cc2','/api/admin/economy/clubs?denomination=cc2','/api/admin/economy/ledger?denomination=cc2','/api/admin/economy/reconciliation?denomination=cc2','/api/admin/economy/summary?view=periods','/api/admin/economy/clubs?country=IT&country=BR','/api/admin/economy/ledger?actorId=secret','/api/admin/economy/ledger?day=57','/api/admin/economy/ledger?purpose=%50AYROLL_AI','/api/admin/economy/summary?denomination=cc2&season=1']){
    const res=response();await proxyAdminApi(req(path),res,{target});assert.equal(res.status,403,path);
   }
   const lan=response();await proxyAdminApi(req(valid[0],'192.168.1.30','192.168.1.10:2000'),lan,{target,lanEnabled:true,lanHosts:['192.168.1.10']});assert.equal(lan.status,403);

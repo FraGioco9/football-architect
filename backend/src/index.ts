@@ -202,7 +202,7 @@ export default {
     const playerDetail=url.pathname.match(/^\/api\/players\/([1-9][0-9]*)$/);
     if(playerDetail){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if((url.search&&url.search!=='?denomination=cc2')||!Number.isSafeInteger(Number(playerDetail[1])))return json(422,{error:{code:'invalid_public_request'}});
+      if(url.search||!Number.isSafeInteger(Number(playerDetail[1])))return json(422,{error:{code:'invalid_public_request'}});
       try{const data=await readPublicPlayer(requireDatabase(env.DB),Number(playerDetail[1]));return httpJson('public',200,projectCcDetail(data),CC_DETAIL_HEADERS)}
       catch(error){
         if(error instanceof ApiError&&(error.code==='player_not_found'||error.code==='stale_world'))
@@ -232,7 +232,7 @@ export default {
     const roster=url.pathname.match(/^\/api\/clubs\/([^/]+)\/roster(\/contracts)?$/);
     if(roster){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if(url.search&&url.search!=='?denomination=cc2')return json(422,{error:{code:'invalid_public_request'}});
+      if(url.search)return json(422,{error:{code:'invalid_public_request'}});
       try{
        const db=requireDatabase(env.DB);
        if(roster[2]){const data=await readPublicClubRosterContracts(db,roster[1]);return json(200,projectCcRosterContracts(data))}

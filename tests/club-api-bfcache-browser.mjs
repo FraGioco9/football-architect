@@ -52,7 +52,7 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
   }));
   for(const [path,payload] of payloads){
    const body=JSON.stringify(payload);
-   await page.route('**'+path+(path===rosterPath?'?denomination=cc2':''),route=>route.fulfill({
+   await page.route('**'+path,route=>route.fulfill({
     status:200,contentType:'application/json',body
    }));
   }

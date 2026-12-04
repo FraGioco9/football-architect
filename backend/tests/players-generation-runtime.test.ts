@@ -66,10 +66,8 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(refreshed.candidates[0].id).toBeUndefined();
  expect(refreshed.candidates[0].market_value_cc).toBe(preview.candidates[0].market_value_cc);
  const optIn=await request('/draft',{draftId:preview.draftId,denomination:'cc2'});
- expect(optIn.status).toBe(200);
- const modern=await optIn.json() as any;
- expect(modern).toEqual(refreshed);
- expect(modern.ccDenomination).toBe('cc-denomination-v2');
+ expect(optIn.status).toBe(422);
+ expect(refreshed.ccDenomination).toBe('cc-denomination-v2');
  expect((await request('/draft',{draftId:preview.draftId,denomination:'arc2'})).status).toBe(422);
  expect((await request('/draft',{draftId:preview.draftId,denomination:'arc1'})).status).toBe(422);
  expect((await request('/draft',{draftId:preview.draftId,denomination:'arc2',unexpected:1})).status).toBe(422);

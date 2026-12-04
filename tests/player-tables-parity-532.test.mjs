@@ -65,7 +65,7 @@ test('#532 Admin preview retains protected draft flow and common player column o
  assert.match(js,/view==='overview'\?\['nationality','name','positions','age','height','foot','market_value_cc'\]/);
  assert.match(js,/if\(view==='overview'\)\{\s*addCell\(row,positions\);\s*addCell\(row,Number\.isSafeInteger\(player\.age\)/);
  assert.match(js,/target\.searchParams\.set\('draftId',id\)/);
- assert.match(js,/authorizedPost\('\/api\/admin\/players\/draft',\{draftId:id,denomination:'cc2'\}\)/);
+ assert.match(js,/authorizedPost\('\/api\/admin\/players\/draft',\{draftId:id\}\)/);
  assert.match(read('assets/app.css'),/\.app-players-table:not\(\[data-players-public\]\):not\(\[data-players-table-mode="attributes"\]\) th:nth-child\(3\)\{width:var\(--app-players-positions-width\)\}/);
 });
 

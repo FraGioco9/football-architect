@@ -190,7 +190,7 @@ try{
    await page.route('**/api/admin/players/draft',route=>{
     assert.equal(route.request().method(),'POST','Admin draft read must be CSRF-protected');
     assert.equal(route.request().headers()['x-csrf-token'],'fixture-csrf');
-    assert.deepEqual(route.request().postDataJSON(),{draftId:'11111111-1111-4111-8111-111111111111',denomination:'cc2'});
+    assert.deepEqual(route.request().postDataJSON(),{draftId:'11111111-1111-4111-8111-111111111111'});
     assert.ok(currentOptions,'Preview must have been generated before it can be read');
     const candidates=[0,1].map(i=>({preview_id:'trial-000'+(i+1),
      display_name:'Luca '+(i?'Bianchi':'Rossi'),nationality:'ITA',age:18,initial_age:18,
@@ -596,7 +596,7 @@ try{
     body:JSON.stringify({permissions:['admin.access','admin.world.read']})})});
    await page.route('**/api/admin/contracts*',async r=>{
     if(r.request().method()!=='GET'){writes++;return r.fulfill({status:405,contentType:'application/json',body:'{}'})}
-    const query=new URL(r.request().url()).searchParams;assert.equal(query.get('denomination'),'cc2');
+    const query=new URL(r.request().url()).searchParams;assert.equal(query.get('denomination'),null);
      const n=Number(query.get('page'));
     if(initial){initial=false;await initialGate}
     if(n===2&&hold){hold=false;await pageGate}
@@ -674,12 +674,12 @@ try{
     if(new URL(request.url()).pathname.endsWith('/preview')){
      previews++;assert.equal(request.method(),'POST');
      assert.equal(request.headers()['x-csrf-token'],'test-csrf');
-     assert.deepEqual(request.postDataJSON(),{playerId:2,clubKey:'IT-1',durationSeasons:2,expectedGeneration:generation,expectedRevision:0,denomination:'cc2'});
+     assert.deepEqual(request.postDataJSON(),{playerId:2,clubKey:'IT-1',durationSeasons:2,expectedGeneration:generation,expectedRevision:0});
      await previewGate;
      if(previewFailure)return r.fulfill({status:previewFailure==='contract_club_ineligible'?422:409,json:{error:{code:previewFailure}}});
      return r.fulfill({json:{ccDenomination:'cc-denomination-v2',playerId:2,clubKey:'IT-1',durationSeasons:2,startTick:0,endTick:112,representation:'ai',minimumCc:40000,annualSalaryCc:signable?125000:null,signable,...(signable?{quoteHash}:{})}})
     }
-    assert.equal(request.method(),'GET');assert.equal(new URL(request.url()).searchParams.get('denomination'),'cc2');
+    assert.equal(request.method(),'GET');assert.equal(new URL(request.url()).searchParams.get('denomination'),null);
      await listGate;
     if(listFailure)return r.fulfill({status:503,json:{error:{code:'admin_unavailable'}}});
     return r.fulfill({json:{ccDenomination:'cc-denomination-v2',count:2,page:1,pageSize:50,totalPages:1,worldGeneration:generation,worldRevision:signed?1:0,
@@ -996,7 +996,7 @@ try{
     if(p==='/api/admin/reset/preview'){previewCalls++;assert.equal(route.request().headers()['x-csrf-token'],'fixture-csrf');return ok(route,{world,scopes:['sporting'],counts:{seasons:1},blockers:['preview_only','economic_generation_guard','contract_schema_incomplete','contract_generation_guard','sporting_history_protected','reset_prerequisites'],executable:false},write?(previewFails?503:200):403)}
     if(p.startsWith('/api/admin/economy/')){
      financeReads++;if(!finance)return ok(route,{},403);
-      assert.equal(new URL(route.request().url()).searchParams.get('denomination'),'cc2');
+      assert.equal(new URL(route.request().url()).searchParams.get('denomination'),null);
      const q=new URL(route.request().url()).searchParams;
      const checkpoint=String(world.revision).padStart(63,'0')+(funded?'1':'0'),domainCheckpoint='b'.repeat(64);
      if(p.endsWith('/summary')){

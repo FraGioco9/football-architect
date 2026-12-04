@@ -246,7 +246,7 @@
    }
    // Cached UI permissions never replace backend authorization below.
    if(!['admin.access','admin.world.read','admin.world.write'].every(x=>p.includes(x)))throw new Error('permission_denied');
-   const info=await authorizedPost('/api/admin/players/draft',{draftId:id,denomination:'cc2'});
+   const info=await authorizedPost('/api/admin/players/draft',{draftId:id});
    if(info?.ccDenomination!=='cc-denomination-v2'||info.draftId!==id||!Array.isArray(info.candidates)||info.candidates.length!==info.summary?.count||!info.options||!['preview','committed'].includes(info.status))
     throw new Error('invalid_draft');
    // Announce access only after the protected draft API has confirmed it.

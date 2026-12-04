@@ -123,7 +123,7 @@ export async function proxySharedNonproduction(req,res,{target,path,body,publicR
    const cookie=responseCookie(result.headers['set-cookie']);if(cookie)out['set-cookie']=cookie;
    for(const key of ['retry-after','allow'])if(typeof result.headers[key]==='string')out[key]=result.headers[key];
   }
-  if(publicRead&&/^\/api\/players\/[1-9][0-9]*(?:\?denomination=cc2)?$/.test(path)&&result.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';
+  if(publicRead&&/^\/api\/players\/[1-9][0-9]*$/.test(path)&&result.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';
   res.writeHead(result.status,out);res.end(result.body);return true;
  }catch{return fail(res)}
 }
