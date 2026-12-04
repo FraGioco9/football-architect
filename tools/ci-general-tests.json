@@ -23,7 +23,8 @@
     "tests/fe-04-accessibility-i18n.test.mjs",
     "tests/backend-test-discovery.test.mjs",
     "tests/ci-general-contract.test.mjs",
-    "tests/cloudflare-preview-package-workflow.test.mjs"
+    "tests/cloudflare-preview-package-workflow.test.mjs",
+    "tests/g10-access-03.test.mjs"
   ],
   "runtime": [
     "backend/tests/auth-boundaries-runtime.test.ts",
