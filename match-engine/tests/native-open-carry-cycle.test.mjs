@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalOverrunRecovery,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,directionalCarryTurnStartTick,planDirectionalOverrunRecovery,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1602,7 +1602,8 @@ test('#893 a witnessed directional overrun uses relative braking and a moving si
   const player={team:dir===1?'home':'away',...rotate(0,0),vx:dir*5,vy:0,facingRad:dir===1?0:Math.PI};
   const requested={phase,heading:rotate(0,side),stop:false};
   const witnessTick=17,cycle={phase,witnessTick,stage:'intercept'};
-  const args={player,ball:rotate(.4,0),velocity:rotate(2,0),configuration,requested,cycle,witnessTick};
+  const turnStartTick=10;
+  const args={player,ball:rotate(.4,0),velocity:rotate(2,0),configuration,requested,cycle,witnessTick,turnStartTick};
   const plan=planDirectionalOverrunRecovery(args);
   assert.ok(plan);
   assert.ok(plan.requiredRoomM>.1);
@@ -1612,7 +1613,7 @@ test('#893 a witnessed directional overrun uses relative braking and a moving si
   const recovery=planDirectionalOverrunRecovery(passed);
   assert.ok(recovery&&dir*side*recovery.target.y>0);
   const motion=planNativeOpenCarryMotion({player,ball:passed.ball,velocity:args.velocity,
-   carryIntent:requested,previousCycle:cycle,witnessTick});
+   carryIntent:requested,previousCycle:cycle,witnessTick,turnStartTick});
   assert.equal(motion.cycle.strikeReady,false);
   assert.equal(motion.cycle.stage,'acquire');
   assert.equal(motion.cycle.witnessTick,witnessTick);
@@ -1622,12 +1623,34 @@ test('#893 a witnessed directional overrun uses relative braking and a moving si
   const matched={...args,player:{...player,vx:dir*2},ball:rotate(.42,0),previousCycle:prior};
   assert.equal(planDirectionalOverrunRecovery(matched),null);
   assert.ok(planDirectionalOverrunRecovery({...matched,ball:rotate(.2,side*.1)}));
-  for(const sample of [{witnessTick:null},{witnessTick:18},{requested:{...requested,stop:true}},
+  for(const sample of [{witnessTick:null},{witnessTick:18},{turnStartTick:null},{turnStartTick:18},
+   {requested:{...requested,stop:true}},
    {requested:{...requested,heading:rotate(1,0)}},{ball:rotate(1.5,0)},
    {player:{...player,vx:dir*2}},{velocity:rotate(0,0)}])
    assert.equal(planDirectionalOverrunRecovery({...args,...sample}),null);
+  assert.equal(planDirectionalOverrunRecovery({...args,player:{...player,vx:dir*2,vy:dir*3}}),null,'lateral motion alone does not consume forward margin');
+  const sameWitness=planDirectionalOverrunRecovery({...passed,witnessTick:null,previousCycle:cycle});
+  assert.ok(sameWitness,'retain authenticated prior contact during withdrawal');
   const variable={...args,ball:rotate(.5,0)};
   assert.ok(planDirectionalOverrunRecovery({...variable,configuration:{...configuration,brakingMps2:3}}));
   assert.equal(planDirectionalOverrunRecovery({...variable,configuration:{...configuration,brakingMps2:30}}),null);
+ }
+});
+
+test('#893 a new turn episode is created only by a non-reversing direction command',()=>{
+ for(const dir of [-1,1])for(const side of [-1,1]){
+  const straight={phase:'control',heading:{x:dir,y:0},stop:false};
+  const turn={...straight,heading:{x:0,y:dir*side}};
+  const next=(requested,previous,previousStartTick=null,tick=121)=>
+   directionalCarryTurnStartTick({requested,previous,previousStartTick,tick});
+  assert.equal(next(straight,null),null);
+  assert.equal(next({...straight,phase:'sprint'},straight),null);
+  assert.equal(next(turn,straight),121);
+  assert.equal(next({...turn,phase:'moderate'},turn,121,122),121);
+  assert.equal(next({...turn,stop:true},turn,121,122),null);
+  assert.equal(next(null,turn,121,122),null);
+  assert.equal(next({...straight,heading:{x:-dir,y:0}},straight,121),null);
+  assert.equal(next(turn,{...straight,stop:true},121),null);
+  assert.equal(next({...straight,heading:{x:dir*Math.SQRT1_2,y:dir*side*Math.SQRT1_2}},straight),121);
  }
 });
