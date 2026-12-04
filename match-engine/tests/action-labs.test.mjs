@@ -2239,6 +2239,8 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       trajectory.push({tick:f.physicsTick,stage,ready:cycle?.strikeReady===true,
        gap,lead,runnerSpeed,ballSpeed,relativeRollingClosingMps,relativeRadialClosingMps,
        applied:o.appliedCarryAction===true,
+       followThroughArmed:cycle?.opposedFollowThrough!=null,
+       followThroughActive:cycle?.opposedFollowThroughActive===true,
        fastRecovery:cycle?.fastOpposedRecovery===true,
        shoeBodyGapM:(()=>{
         const shoes=f.nativePairedFootEvidence?.[shotSide+'-10']?.locomotionTrace?.after;
@@ -2327,6 +2329,9 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       observedTicks:follow.length,peakGapM:Math.max(...follow.map(x=>x.gap)),
       finalGapM:last.gap,missingCarryStageTicks:follow.filter(x=>x.stage===null).length,
       outsideRecoveryTicks:follow.filter(x=>x.gap>1.35).length,
+      followThroughArmedTicks:follow.filter(x=>x.followThroughArmed).length,
+      followThroughActiveTicks:follow.filter(x=>x.followThroughActive).length,
+      firstFollowThroughActiveTick:follow.find(x=>x.followThroughActive)?.tick??null,
       firstLostTick:firstLost?.tick??null,firstJointAlignmentTick:firstAligned?.tick??null,
       appliedTicks:follow.filter(x=>x.applied).map(x=>x.tick),
       finalBodyErrorDeg:last.bodyErrorDeg,finalBallErrorDeg:last.ballErrorDeg}));

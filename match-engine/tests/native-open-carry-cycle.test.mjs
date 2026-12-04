@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planOpposedCarryFollowThrough,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planOpposedCarryFollowThrough,opposedCarryFollowThroughBearing,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1677,5 +1677,31 @@ test('#893 a witnessed opposed push can intercept the departing live roll withou
    assert.equal(planOpposedCarryFollowThrough({...args,...changed}),null);
   }
   assert.deepEqual(cycle.target,rot(.30,.10));
+ }
+});
+
+test('#893 a close authenticated opposed release retains its witness until separation calls for interception',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const angle of [0,.37,Math.PI/2,Math.PI])for(const reflection of [-1,1]){
+  const configuration=nativeReferenceCarryKinematics(phase);
+  const rot=(x,y)=>({x:x*Math.cos(angle)-reflection*y*Math.sin(angle),y:x*Math.sin(angle)+reflection*y*Math.cos(angle)});
+  const heading=rot(1,0),player={...rot(0,0),vx:0,vy:0},velocity=rot(3,0);
+  const cycle={phase,stage:'release',strikeReady:false,witnessTick:409,releaseGapM:.72,target:rot(.30,.10)};
+  const previousCycle={phase,stage:'strike',strikeReady:true,witnessTick:268,faceBall:true,opposedStrikeHeading:heading};
+  const args={player,ball:rot(.26,.08),velocity,configuration,cycle,previousCycle,witnessTick:409,heading};
+  const bearing=opposedCarryFollowThroughBearing(args);
+  assert.deepEqual(bearing,heading);
+  assert.equal(planOpposedCarryFollowThrough(args),null);
+  const next={...args,ball:rot(.45,.10),previousCycle:{...cycle,opposedFollowThrough:bearing}};
+  const proposal=planOpposedCarryFollowThrough(next);
+  assert.ok(proposal?.opposedFollowThroughActive);
+  assert.deepEqual(proposal.opposedFollowThrough,heading);
+  for(const changed of [{witnessTick:410,cycle:{...cycle,witnessTick:410}},
+   {heading:rot(-1,0)},{cycle:{...cycle,stage:'strike',strikeReady:true}},
+   {cycle:{...cycle,phase:phase==='control'?'moderate':'control'}},
+   {velocity:rot(-3,0)},{ball:rot(1.20,.10)}]){
+   assert.equal(opposedCarryFollowThroughBearing({...next,...changed}),null);
+  }
+  assert.deepEqual(opposedCarryFollowThroughBearing({...next,player:{...player,vx:velocity.x,vy:velocity.y}}),heading);
+  assert.equal(planOpposedCarryFollowThrough({...next,player:{...player,vx:velocity.x,vy:velocity.y}}),null);
  }
 });

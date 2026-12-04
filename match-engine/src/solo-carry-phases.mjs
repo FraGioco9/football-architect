@@ -611,15 +611,26 @@ export function planWitnessedOpposedRecoveryTarget({player,ball,velocity,unit,cy
 // if separation would consume the normal release envelope. This only
 // changes a non-strike movement waypoint; physical contact remains
 // exclusively owned by the native shoe bridge and action executor.
-export function planOpposedCarryFollowThrough({player,ball,velocity,configuration,cycle,previousCycle,witnessTick,heading}={}){
+// A real opposed touch can initially be too close for the movement
+// correction. Retain its bearing independently from activation, for
+// the same witness only. Stop on a new strike, changed heading/pace,
+// non-forward roll or escape from the existing control envelope.
+export function opposedCarryFollowThroughBearing({player,ball,velocity,cycle,previousCycle,witnessTick,heading}={}){
  const same=b=>b&&b.x*heading.x+b.y*heading.y>=1-1e-6;
  const fresh=Number.isSafeInteger(witnessTick)&&witnessTick>0&&witnessTick!==previousCycle?.witnessTick;
  const continuing=Number.isSafeInteger(witnessTick)&&witnessTick>0&&witnessTick===previousCycle?.witnessTick&&same(previousCycle?.opposedFollowThrough);
  if(!previousCycle||previousCycle.phase!==cycle.phase||cycle.witnessTick!==witnessTick||
   !(fresh&&previousCycle.stage==='strike'&&previousCycle.strikeReady&&previousCycle.faceBall&&same(previousCycle.opposedStrikeHeading)||continuing)||
   cycle.strikeReady||!['release','roll','intercept','acquire'].includes(cycle.stage))return null;
+ const speed=Math.hypot(velocity.x,velocity.y),gap=Math.hypot(ball.x-player.x,ball.y-player.y);
+ if(speed<=.55||velocity.x*heading.x+velocity.y*heading.y<=.12||gap>1.15)return null;
+ return Object.freeze({...heading});
+}
+export function planOpposedCarryFollowThrough({player,ball,velocity,configuration,cycle,previousCycle,witnessTick,heading}={}){
+ const bearing=opposedCarryFollowThroughBearing({player,ball,velocity,cycle,previousCycle,witnessTick,heading});
+ if(!bearing)return null;
  const speed=Math.hypot(velocity.x,velocity.y),dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
- if(speed<=.55||velocity.x*heading.x+velocity.y*heading.y<=.12||gap<.30||gap>1.15)return null;
+ if(gap<.30)return null;
  const ux=velocity.x/speed,uy=velocity.y/speed,nx=dx/gap,ny=dy/gap;
  if(dx*ux+dy*uy<=.12)return null;
  const separation=(velocity.x-player.vx)*nx+(velocity.y-player.vy)*ny;
@@ -640,7 +651,7 @@ export function planOpposedCarryFollowThrough({player,ball,velocity,configuratio
  const distance=bounded**2/(2*braking),weight=Math.min(1,(projected-cycle.releaseGapM)/(.85-cycle.releaseGapM));
  const target=Object.freeze({x:cycle.target.x+(player.x+vx/desired*distance-cycle.target.x)*weight,
   y:cycle.target.y+(player.y+vy/desired*distance-cycle.target.y)*weight});
- return Object.freeze({target,opposedFollowThrough:Object.freeze({...heading}),
+ return Object.freeze({target,opposedFollowThrough:bearing,opposedFollowThroughActive:true,
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*braking*Math.hypot(target.x-player.x,target.y-player.y)))});
 }
 
@@ -781,7 +792,9 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
      cycle:Object.freeze({...cycle,...fastRecovery,target})});
    }
-   const followThrough=!opposedRecovery?planOpposedCarryFollowThrough({player,ball,velocity,configuration,cycle,previousCycle,witnessTick,heading:requested.heading}):null;
+   const followArgs={player,ball,velocity,configuration,cycle,previousCycle,witnessTick,heading:requested.heading};
+   const followBearing=!opposedRecovery?opposedCarryFollowThroughBearing(followArgs):null;
+   const followThrough=followBearing?planOpposedCarryFollowThrough(followArgs):null;
    if(followThrough){
     const target=nativeCarryPursuitTarget({target:followThrough.target,player,ball,unit,team:player.team,polarity:attackPolarity});
     return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
@@ -803,7 +816,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     velocity.x*requested.heading.x+velocity.y*requested.heading.y<-.12;
    const nextCycle=facing<Math.SQRT1_2||faceBall?Object.freeze({...approachCycle,
     strikeReady:cycle.strikeReady&&facing>=Math.SQRT1_2,...(faceBall?{faceBall:true,opposedStrikeHeading:requested.heading}:{})}):approachCycle;
-   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:nextCycle});
+   return Object.freeze({phase:selected,configuration,carryIntent:requested,target,cycle:followBearing?Object.freeze({...nextCycle,opposedFollowThrough:followBearing}):nextCycle});
   }
   return Object.freeze({phase:selected,configuration,cycle,
    target:nativeCarryPursuitTarget({target:cycle.target,player,ball,unit,team:player.team,polarity:attackPolarity})});
