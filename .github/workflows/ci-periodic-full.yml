@@ -112,7 +112,7 @@ jobs:
     name: Full backend contracts, migrations and Worker
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout exact pull request head
+      - name: Checkout exact regression source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -171,7 +171,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Checkout exact pull request head
+      - name: Checkout exact regression source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -219,7 +219,7 @@ jobs:
         engine: [chromium, webkit]
         suite: [account, admin]
     steps:
-      - name: Checkout exact pull request head
+      - name: Checkout exact regression source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -278,7 +278,7 @@ jobs:
     name: Final local operator persistence, restart and browser lifecycle
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout exact pull request head
+      - name: Checkout exact regression source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -338,7 +338,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify exact PR HEAD
+      - name: Verify exact regression source
         env:
           EXPECTED_SHA: ${{ github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
@@ -412,7 +412,14 @@ jobs:
           case "$LANE" in
             core)
               node tools/ci-run.mjs full-browser-core -- node tests/int24-browser-qa.mjs
-              node tools/ci-run.mjs full-browser-scenarios -- node tools/ci-opt-01-scenarios.mjs --browser --after-int24
+              # Exercise the fixed cross-area matrix without the retired impact selector.
+              for area in calendar clubs competitions guide; do
+                args=()
+                if [ "$area" = competitions ]; then args+=(--after-int24); fi
+                FC_TARGET_AREA="$area" FC_BROWSER_ENGINE=chromium node tools/ci-run.mjs "full-browser-$area" -- node tests/ci-opt-01-browser-smoke.mjs "${args[@]}"
+              done
+              FC_BROWSER_ENGINE=webkit node tools/ci-run.mjs full-club-bfcache-webkit -- node tests/club-api-bfcache-browser.mjs
+              FC_BROWSER_ENGINE=webkit node tools/ci-run.mjs full-published-competition-webkit -- node tests/competition-published-734-browser.mjs
               node tools/ci-run.mjs full-browser-club -- node tests/page-load-02-club-browser.mjs
               node tools/ci-run.mjs full-browser-visual -- node tests/fe-05-visual-browser.mjs
               node tools/ci-run.mjs full-browser-match -- node tests/match-first-paint-browser.mjs
@@ -443,7 +450,7 @@ jobs:
 
   parity:
     needs: verify
-    if: inputs.base_sha != ''
+    if: github.event_name == 'workflow_dispatch' && inputs.base_sha != ''
     name: Explicit base visual and CSS parity
     runs-on: ubuntu-24.04
     container:
