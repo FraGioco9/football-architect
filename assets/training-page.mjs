@@ -102,6 +102,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  const grid=host.querySelector('[data-training-grid]'),status=host.querySelector('[data-training-status]'),toolbar=host.querySelector('[data-training-toolbar]'),sessionLabel=host.querySelector('[data-training-session]'),readOnly=host.querySelector('[data-training-readonly]'),individual=host.querySelector('[data-training-individual]'),draftStatus=host.querySelector('[data-training-draft-status]');
  const clubKey=route?.kind==='club-training'?route.base.split('/').slice(-2).join('-').toUpperCase():null;
  let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',dialogState=null,drag=null,suspended=false;
+ let renderedEditable=false;
  let filter='all',sort=null,order='desc',viewLifetime=null,reviewLifetime=null;
  let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null;
  const endpoint='/api/player/clubs/'+clubKey+'/training';
@@ -151,6 +152,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   status.textContent=phase==='ready'?'':w(phase);
   if(phase!=='ready'){if(phase!=='denied'&&phase!=='auth')status.append(' ',button(w('reload'),()=>void load(resume?'restore':'discard')));else if(phase==='auth'){const a=el('a','app-link',w('auth'));a.href='/account/login';status.replaceChildren(a)}return}
   sessionLabel.textContent=sessionText(snapshot.session);readOnly.hidden=snapshot.authority.canEdit===true;
+  renderedEditable=editable();
   if(view==='individual')renderIndividual();
   if(view==='group'&&editable()&&draft.groups.length<8){
    const add=button(w('newGroup'),()=>openNameDialog({type:'create',groupId:'custom-'+crypto.randomUUID(),name:''},'[data-training-new-group]'));
@@ -257,12 +259,12 @@ export function mountTrainingPage({transport,simulated=false}={}){
    return input;
   });
  }
- function confirmDiscard(){
-  openTrainingDialog(w('discard'),'[data-training-discard]',(panel,state)=>{
-   const message=el('p','training-dialog-message',w('confirm')),actions=el('div','training-dialog-actions');
-   const cancel=button(w('cancel'),()=>dismissDialog()),discard=button(w('discard'),()=>{if(!state.closing)dismissDialog(false,()=>void load('discard'))});
-   discard.classList.add('training-dialog-primary');discard.dataset.trainingConfirmDiscard='';actions.append(cancel,discard);panel.append(message,actions);return cancel;
-  });
+ function discardDraft(){
+  if(saving||!snapshot)return;
+  if(attempt){void load('verify-discard');return}
+  draft=createTrainingDraft(snapshot);
+  review=null;reviewOpen=false;saveError='';resume=null;
+  render();
  }
  function programHelp(selected,group){
   const wrapper=el('div','training-help'),popup=el('div','training-help-popup',selected?.targetType==='natural_position'?w('positions'):(selected?.attributes||[]).map(attrLabel).join(', '));
@@ -416,12 +418,13 @@ export function mountTrainingPage({transport,simulated=false}={}){
   draft=next;
  }
  function renderSaveBar(){
+  for(const node of [grid,individual,toolbar])node.inert=saving||!!attempt;
   reviewLifetime?.abort();reviewLifetime=new AbortController();draftStatus.replaceChildren();
   const visible=snapshot?.authority?.canEdit===true&&(dirty()||saving||!!attempt||!!review||!!saveError);
   draftStatus.hidden=!visible;if(!visible)return;
   const label=el('span','training-save-label',saving?sw(2):review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||sw(0));
   const actions=el('div','training-save-actions');
-  const discard=button(w('discard'),confirmDiscard);discard.disabled=saving;discard.dataset.trainingDiscard='';
+  const discard=button(w('discard'),discardDraft);discard.disabled=saving;discard.dataset.trainingDiscard='';
   if(review){const control=button(sw(4),()=>{reviewOpen=!reviewOpen;renderSaveBar()});control.dataset.trainingReview='';actions.append(control,discard)}
   else if(dirty()||attempt){
    const save=button(attempt?sw(6):sw(1),()=>void saveDraft());save.dataset.trainingSave='';save.disabled=saving||!csrf;actions.append(discard,save);
@@ -448,11 +451,12 @@ export function mountTrainingPage({transport,simulated=false}={}){
   if(saving||review||!snapshot?.authority?.canEdit||!csrf||(!dirty()&&!attempt))return;
   if(!attempt)attempt={key:crypto.randomUUID(),body:JSON.stringify(trainingSavePayload(snapshot,draft)),original:snapshot,local:draft};
   const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
-  saving=true;saveError='';render();
+  const renderedView=viewLifetime;
+  saving=true;saveError='';renderSaveBar();
   try{
    const response=await request(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':attempt.key},body:attempt.body});
    if(mine!==ticket||suspended)return;
-   if(response.status===401||response.status===403){clearPrivate();await load();return}
+   if(response.status===401||response.status===403){clearPrivate();phase=response.status===401?'auth':'denied';render();return}
    if(response.status===409){const previous=stash();attempt=null;saving=false;await load('review',previous);return}
    if(!response.ok){
     if(response.status<500){const previous=stash();attempt=null;if(previous?.snapshot.version.token!==snapshot.version.token){saving=false;await load('review',previous);return}saveError=sw(5)}else saveError='ambiguous';
@@ -461,15 +465,24 @@ export function mountTrainingPage({transport,simulated=false}={}){
    const result=await response.json();if(mine!==ticket||suspended)return;
    if(!['saved','unchanged'].includes(result?.save?.status)||typeof result.save.replayed!=='boolean')throw Error('unconfirmed Save');
    const next=validateProjection(result.training);
-   if(!next){clearPrivate();await load();return}
-   accept(result.training,next,csrf);render();
-  }catch{if(mine===ticket&&!suspended){saving=false;saveError='ambiguous';render()}}
+   if(!next){clearPrivate();phase='reconcile';render();return}
+   const value=result.training;
+   const sameView=renderedView===viewLifetime&&!groupDraftDirty(draft,next)
+    &&['authority','roster','catalog'].every(key=>JSON.stringify(snapshot[key])===JSON.stringify(value[key]))
+    &&renderedEditable;
+   accept(value,next,csrf);
+   if(sameView){sessionLabel.textContent=sessionText(value.session);renderSaveBar()}else render();
+  }catch{if(mine===ticket&&!suspended){saving=false;saveError='ambiguous';renderSaveBar()}}
  }
  async function load(mode='discard',retained=null){
-  const previous=retained??(mode==='review'?stash():mode==='restore'?resume:mode==='discard'?(stash()??resume):null);
+  const previous=retained??((mode==='review'||mode==='verify-discard')?stash():mode==='restore'?resume:mode==='discard'?(stash()??resume):null);
   const old=previous;
   const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
-  if(phase!=='loading')clearPrivate();resume=old;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
+  if(mode==='verify-discard'||mode==='review'){
+   saving=true;renderSaveBar();
+  }else{
+   if(phase!=='loading')clearPrivate();resume=old;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
+  }
   if(!clubKey){phase='unavailable';render();return}
   try{
    const response=await request(endpoint,{credentials:'same-origin',cache:'no-store',signal});
@@ -479,7 +492,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    const next=validateProjection(value),token=response.headers.get('X-CSRF-Token')??'';
    if(!next){phase='reconcile';clearPrivate();if(value.authority.canEdit)resume=old;if(!simulated)window.fcClubTrainingNavigation?.accept(value);render();return}
    if(value.authority.canEdit&&!token)throw Error('missing CSRF');
-   if(old&&mode!=='discard')beginReview(old,value,next,token,mode==='review');else accept(value,next,token);
+   if(old&&mode!=='discard'&&mode!=='verify-discard')beginReview(old,value,next,token,mode==='review');else accept(value,next,token);
    render();
   }catch{if(mine===ticket&&!suspended){clearPrivate();resume=old;phase='unavailable';render()}}
  }
