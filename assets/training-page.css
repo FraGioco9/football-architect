@@ -551,3 +551,19 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
   width:calc(100% + var(--training-player-header-borrow));max-width:none;
  }
 }
+
+/* Phone-width Training: remove the entire flag column from the layout,
+   including its header and sort hitbox. CSS applies before hydration and
+   on resize, without changing the roster data or wider-table geometry. */
+@media(max-width:480px){
+ .training-group .training-table,.training-individual-table{
+  --training-flag-col-width:0px;
+  --training-player-header-borrow:0px;
+ }
+ #training-page .training-table :is(th,td).training-flag-col{display:none}
+ .training-individual-table thead th.training-name-col .training-sort,
+ .training-individual-table[aria-hidden=true] thead th.training-name-col .training-heading-text,
+ .training-group thead th.training-name-col .training-heading-text{
+  inset-inline-start:0;width:100%;max-width:100%;
+ }
+}
