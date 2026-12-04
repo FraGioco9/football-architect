@@ -133,6 +133,20 @@ export function keepOpenCarryWithdrawal({cycle,previousCycleActive,withdrawalPen
   (movementKind==='carry-ball'||movementKind==='approach-ball'));
 }
 
+// During witnessed opposed acquisition, the 1.6m/s stride cap is
+// relative to the actual body translation, as in receiving Brake.
+// The independent whole-shoe 7m/s cap and radial contact guard still
+// apply. No new strike, contact, possession or body displacement.
+export function opposedCarryStrideBodyStep({player,cycle,intent,velocity}={}){
+ const heading=intent?.heading;
+ if(intent?.stop!==false||!['acquire','strike'].includes(cycle?.stage)||
+  !Number.isSafeInteger(cycle?.witnessTick)||cycle.witnessTick<=0||
+  ![heading?.x,heading?.y,velocity?.x,velocity?.y,player?.vx,player?.vy].every(Number.isFinite))return null;
+ const speed=Math.hypot(velocity.x,velocity.y);
+ if(velocity.x*heading.x+velocity.y*heading.y>=-Math.max(.12,.12*speed))return null;
+ return Object.freeze({x:player.vx/60,y:player.vy/60});
+}
+
 // Foot intent is explicitly separate from the running gait. The support
 // boot cannot aim at the ball; one selected boot can approach it only in
 // the strike state. Physical Rapier START/END remains authoritative.

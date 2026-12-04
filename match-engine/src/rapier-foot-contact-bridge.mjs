@@ -2,7 +2,7 @@
 // This module creates no world, assigns no player movement and never kicks.
 import {INITIAL_PLAYERS} from './player-movement.mjs';
 import {soloCarryPhaseConfiguration,SOLO_CARRY_PHASES} from './solo-carry-phases.mjs';
-import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryShoeTargets} from './native-open-carry-cycle.mjs';
+import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from './native-open-carry-cycle.mjs';
 import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_FORWARD_OFFSET_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
@@ -902,7 +902,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
        ball:preStepBall.position,velocity:preStepBall.velocity,profile,radiusM:ballCollider.radius(),
        forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,strike:false,brake:true,bodyStep:brakeBodyStep});
      }
-     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous,brakeBodyStep);
+     const strideBodyStep=brakeBodyStep??opposedCarryStrideBodyStep({player:p,cycle,intent:movement?.carryIntent,velocity:preStepBall.velocity});
+     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous,strideBodyStep);
      const passRecovery=!recovering&&!cycleRecovery&&phase===null&&p.id===passActor&&foot===passFoot;
      const ordinaryBounded=clampActualFoot(normalTarget,previous);
      const bounded=passRecovery?clampActualFoot(nativePassShoeRecoveryTarget(ordinaryBounded,previous,preStepBall),previous):ordinaryBounded;

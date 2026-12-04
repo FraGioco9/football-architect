@@ -7,7 +7,7 @@ import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_M
 // Research LAB only. No Rapier bodies, ball contact, official world or club data.
 import {advanceFreePlayerKinematics,advancePlayerOrientation,advanceGoalkeeperBallOrientation} from './individual-kinematics.mjs';
 import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity,referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_PHYSICS} from './running-capacity.mjs';
-import {validateCarryMovementIntent,resolveDirectionalCarryRequest,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,nativeCarryRecoveryFacesBall,nativeFastOpposedFacingVector,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
+import {validateCarryMovementIntent,resolveDirectionalCarryRequest,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
 import {nativeCarryActionWitnessTick} from './native-carry-contact-events.mjs';
 import {proposeNativeSoleBrakeEntry,advanceNativeSoleBrakeTrial} from './native-sole-brake-policy.mjs';
 import {validateSoloCarryAttributes}
@@ -3257,7 +3257,6 @@ export function createPlayerMovement(options={}){
    const detouring=duelAlignment?.[p.id]?.detour===true&&!directedContactRelease&&duelSlide?.actorId!==p.id;
    const faceDuelBall=directedDribble&&smallActive.has(p.id)&&duelBallGap<1.65&&
     (!detouring||duelBallGap<0.70||Math.hypot(p.vx,p.vy)<0.15);
-   const fastCarryFacing=nativeFastOpposedFacingVector({cycle:openCarryMotion[p.id]?.cycle,player:p,ball});
    const wantedFacing=restartPlacement&&p.id===restartPlacement.takerId&&duelBallGap<1.65?
     advancePlayerOrientation(p.facingRad,ball.x-p.x,ball.y-p.y,PLAYER_KINEMATIC_LIMITS):keeperDuel?
     advanceGoalkeeperBallOrientation(p,ball,PLAYER_KINEMATIC_LIMITS):
@@ -3265,8 +3264,9 @@ export function createPlayerMovement(options={}){
     // Keep eyes and the shoe approach toward the actual sphere, not
     // the retreat direction. Carry can retain that same orientation
     // through a strike against the live roll; normal running is unchanged.
-    fastCarryFacing?advancePlayerOrientation(p.facingRad,fastCarryFacing.x,fastCarryFacing.y,PLAYER_KINEMATIC_LIMITS):
-    nativeCarryRecoveryFacesBall(openCarryMotion[p.id]?.cycle)&&duelBallGap>.12?
+    (openCarryMotion[p.id]?.cycle?.rearRecovery===true||
+     openCarryMotion[p.id]?.cycle?.faceBall===true||
+     openCarryMotion[p.id]?.cycle?.turnContactHandoff===true)&&duelBallGap>.12?
      advancePlayerOrientation(p.facingRad,ball.x-p.x,ball.y-p.y,PLAYER_KINEMATIC_LIMITS):
     faceDuelBall?advancePlayerOrientation(p.facingRad,ball.x-p.x,ball.y-p.y,PLAYER_KINEMATIC_LIMITS):
     advancePlayerOrientation(p.facingRad,p.vx,p.vy,PLAYER_KINEMATIC_LIMITS);

@@ -2228,7 +2228,11 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       const heading=o.requested.heading;
       const error=(x,y,n)=>n>.12?Math.atan2(Math.abs(x*heading.y-y*heading.x),x*heading.x+y*heading.y)*180/Math.PI:null;
       trajectory.push({tick:f.physicsTick,stage,ready:cycle?.strikeReady===true,
-       gap:Math.hypot(dx,dy),lead,runnerSpeed,ballSpeed,fastRecovery:cycle?.fastOpposedRecovery===true,
+       gap:Math.hypot(dx,dy),lead,runnerSpeed,ballSpeed,
+       shoeBodyGapM:(()=>{
+        const shoes=f.nativePairedFootEvidence?.[shotSide+'-10']?.locomotionTrace?.after;
+        return shoes?Math.max(...['left','right'].map(k=>Math.hypot(shoes[k].x-actor.x,shoes[k].y-actor.y))):null;
+       })(),
        bodyFacingErrorDeg:error(Math.cos(actor.facingRad),Math.sin(actor.facingRad),1),
        bodyErrorDeg:error(actor.vx,actor.vy,runnerSpeed),
        ballErrorDeg:error(f.ball.velocity.x,f.ball.velocity.y,ballSpeed),
@@ -2266,7 +2270,8 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      return {firstOverrunTick:behind[0]?.tick??null,overrunTicks:behind.length,
       maxRearDistanceM:Math.max(0,...behind.map(x=>-x.lead)),nearRestRunnerTicks:stalled.length,
       firstNearRestTick:stalled[0]?.tick??null,stageTicks:stages,
-      fastRecoveryTicks:ticks.filter(x=>x.fastRecovery).length,
+      maxShoeBodyGapM:Math.max(0,...ticks.map(x=>x.shoeBodyGapM??0)),
+      shoeBodyGapOverOneMeterTicks:ticks.filter(x=>x.shoeBodyGapM!==null&&x.shoeBodyGapM>1).length,
       finalBodyFacingErrorDeg:last.bodyFacingErrorDeg,
       finalBodyErrorDeg:last.bodyErrorDeg,finalBallErrorDeg:last.ballErrorDeg,
       finalGapM:last.gap,samples:ticks.filter(x=>x.sample).map(({sample,...x})=>x)};
