@@ -2395,13 +2395,29 @@ test('#893 native directional carry angle matrix records turn and reversal evide
        episode=f.carryTurnEpisode;
        assert.equal(episode?.requestTick,121,'stable single turn request');
        assert.equal(episode.lastTick,f.physicsTick);
-       const cycle=f.smallSidedMovementDecisions?.find(d=>d.id===actor.id)?.carryCycle;
+       const decision=f.smallSidedMovementDecisions?.find(d=>d.id===actor.id);
+       const cycle=decision?.carryCycle;
+       const feet=f.nativePairedFootEvidence?.[actor.id];
        const gap=Math.hypot(f.ball.position.x-actor.x,f.ball.position.y-actor.y);
        const runnerSpeed=Math.hypot(actor.vx,actor.vy),ballSpeed=Math.hypot(f.ball.velocity.x,f.ball.velocity.y);
        assert.ok([gap,runnerSpeed,ballSpeed,episode.peakOldLineBallM].every(Number.isFinite));
        samples.push({tick:f.physicsTick,gap,runnerSpeed,ballSpeed,stage:cycle?.stage??null,
         applied:o.appliedCarryAction===true,bodyErrorDeg:episode.playerErrorDeg,ballErrorDeg:episode.ballErrorDeg,
-        facingErrorDeg:episode.facingErrorDeg});
+        facingErrorDeg:episode.facingErrorDeg,
+        movementKind:decision?.kind??null,accepted:o.accepted,brakeRequested:cycle?.brakeRequested===true,
+        strikeReady:cycle?.strikeReady===true,witnessTick:cycle?.witnessTick??null,
+        aheadM:cycle?.aheadM??null,relativeForwardMps:cycle?.relativeForwardMps??null,
+        requestedSpeedMps:cycle?.requestedSpeedMps??null,target:cycle?.target??null,
+        rearRecovery:cycle?.rearRecovery===true,fastOpposedRecovery:cycle?.fastOpposedRecovery===true,
+        started:feet?.started??[],active:feet?.active??[],ended:feet?.ended??[],
+        exclusiveStart:feet?.exclusivePhysicalStart===true,shoe:feet?.exclusiveFootPosition??null,
+        solverTouches:o.solverCarryTouches,rejection:f.physicalRejectionAudit?.noActionReason??null,
+        player:{x:actor.x,y:actor.y,vx:actor.vx,vy:actor.vy,facingRad:actor.facingRad},
+        ball:f.ball.position,velocity:f.ball.velocity,
+        preSolverVelocity:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,
+        impulse:o.appliedCarryAction?f.action?.impulseNs??null:null,
+        shoePoses:feet?.locomotionTrace?.after??null,
+        oldLineBallM:episode.peakOldLineBallM,oldLinePlayerM:episode.peakOldLinePlayerM});
       }
       previous=f;
      }
@@ -2410,6 +2426,14 @@ test('#893 native directional carry angle matrix records turn and reversal evide
      const firstJoint=samples.find(s=>[s.bodyErrorDeg,s.ballErrorDeg,s.facingErrorDeg].every(e=>e!==null&&e<=15));
      const firstJointRest=samples.find(s=>s.runnerSpeed<=.12&&s.ballSpeed<=.12);
      const firstOutside=samples.find(s=>s.gap>1.35);
+     // Whole-window projection includes lawful progress after a 45°
+     // turn. Separate pre-redirection drift and actual contact failure.
+     const firstCanonical=samples.find(s=>s.tick===episode.firstRedirectTick);
+     const beforeTight=firstTightTouch??last;
+     const ready=samples.filter(s=>s.strikeReady),exclusive=samples.filter(s=>s.exclusiveStart);
+     const rejected=exclusive.filter(s=>!s.applied);
+     const rejectionCounts={};
+     for(const s of rejected)rejectionCounts[s.rejection??'unreported']=(rejectionCounts[s.rejection??'unreported']??0)+1;
      const stages={};
      for(const s of samples)stages[s.stage??'none']=(stages[s.stage??'none']??0)+1;
      console.log('ME-893 TURN ANGLE MATRIX '+JSON.stringify({phase,angleDeg,shotSide,requestTick:121,
@@ -2420,6 +2444,30 @@ test('#893 native directional carry angle matrix records turn and reversal evide
       firstOutsideRecoveryTick:firstOutside?.tick??null,outsideRecoveryTicks:samples.filter(s=>s.gap>1.35).length,
       peakGapM:episode.peakGapM,peakOldLineBallM:episode.peakOldLineBallM,peakOldLinePlayerM:episode.peakOldLinePlayerM,
       appliedTicks:samples.filter(s=>s.applied).map(s=>s.tick),stages,final:last}));
+     console.log('ME-893 TURN ANGLE CONTACT '+JSON.stringify({phase,angleDeg,shotSide,
+      acceptedTicks:samples.filter(s=>s.accepted).length,brakeTicks:samples.filter(s=>s.brakeRequested).length,
+      strikeReadyTicks:ready.length,readyWithoutExclusiveStartTicks:ready.filter(s=>!s.exclusiveStart).length,
+      exclusiveStartTicks:exclusive.map(s=>s.tick),rejectedExclusiveStartTicks:rejected.map(s=>s.tick),
+      rejectionCounts,activeContactTicks:samples.filter(s=>s.active.length>0).length,
+      solverTouchTicks:samples.filter(s=>s.solverTouches>0).map(s=>s.tick),
+      firstReadyTick:ready[0]?.tick??null,
+      oldLineBallAtCanonicalRedirectM:firstCanonical?.oldLineBallM??null,
+      oldLineBallAtTightOrEndM:beforeTight.oldLineBallM,
+      oldLinePlayerAtTightOrEndM:beforeTight.oldLinePlayerM,
+      tightDriftCensored:firstTightTouch===undefined}));
+     // Focus detailed trace on the observed failures, with both rotations.
+     // Emit one compact row at each transition/contact and every 15 ticks,
+     // rather than a single log entry that could be truncated.
+     if(angleDeg===180||phase==='sprint'){
+      for(const [j,s] of samples.entries()){
+       const p=samples[j-1];
+       if(j===0||j===samples.length-1||s.tick%15===0||s.applied||s.started.length||s.ended.length||
+        !p||p.stage!==s.stage||p.strikeReady!==s.strikeReady||p.brakeRequested!==s.brakeRequested||
+        (p.gap>1.35)!==(s.gap>1.35)){
+        console.log('ME-893 TURN ANGLE CONTACT SAMPLE '+JSON.stringify({phase,angleDeg,shotSide,...s}));
+       }
+      }
+     }
     }finally{lab.dispose();}
    }
   }
