@@ -316,7 +316,7 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
    around 1024px; the original Players widths return on a sufficiently wide pane. */
 .training-individual-table{
  --training-flag-col-width:clamp(28px,calc(4.3334cqi + 15px),54px);
- --training-age-col-width:clamp(38px,calc(7.5cqi + 10.5px),78px);
+ --training-age-col-width:clamp(54px,calc(7.5cqi + 10.5px),78px);
  --training-positions-col-width:clamp(78px,calc(24cqi - 16px),200px);
  --training-target-col-width:min(clamp(118px,calc(32cqi + 24px),400px),calc(100cqi - var(--training-flag-col-width) - var(--training-age-col-width) - var(--training-positions-col-width) - 48px));
  --training-name-col-width:min(248px,calc(100cqi - var(--training-flag-col-width) - var(--training-age-col-width) - var(--training-positions-col-width) - var(--training-target-col-width)));
@@ -517,17 +517,13 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 }
 .training-individual-table thead .training-age-col .training-heading-text{
  display:flex;align-items:center;justify-content:center;min-height:36px;
- max-width:100%;width:100%;padding:2px 0 10px;text-align:center;
+ max-width:100%;width:100%;padding:2px 12px;text-align:center;
 }
 .training-individual-table thead .training-age-col .training-sort-chevron{
- position:absolute;inset:auto auto 0 50%;width:8px;height:8px;translate:-50% 0;
+ position:absolute;inset:50% 0 auto auto;width:10px;height:10px;translate:0 -50%;
 }
 @container(max-width:440px){
  .training-individual-table thead{--training-sort-slot:12px}
-}
-@container(min-width:650px){
- .training-individual-table thead .training-age-col .training-heading-text{padding:2px 10px}
- .training-individual-table thead .training-age-col .training-sort-chevron{inset:50% 0 auto auto;width:10px;height:10px;translate:0 -50%}
 }
 /* Neutral action slots survive authorization in read-only Group, but never
    contain interactive controls or expose private data. */
