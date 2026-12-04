@@ -157,6 +157,8 @@ export async function commitPlayerGeneration(db:Database,session:AdminSession,in
  }
  if(draft.status!=='preview'||draft.expires_at<=now)throw new ApiError(409,'players_preview_expired');
 
+ if(world.phase==='closed')throw new ApiError(409,'players_season_closed');
+
  // Permanent IDs are assigned from SQLite AUTOINCREMENT high-water (not MAX(id));
  // explicit allocation lets us generate ID-dependent faces BEFORE the atomic batch.
  // A transaction-scoped sqlite_sequence guard aborts if another batch got the IDs.
@@ -183,7 +185,7 @@ export async function commitPlayerGeneration(db:Database,session:AdminSession,in
   // If a profile insert fails no permanent player is created either.
   await db.batch([
    sessionGuard(db,session,now),
-   abortUnless(db,'SELECT 1 FROM world_state WHERE id=1 AND generation=? AND season_number=?',[world.generation,world.seasonNumber]),
+   abortUnless(db,"SELECT 1 FROM world_state WHERE id=1 AND generation=? AND season_number=? AND phase<>'closed'",[world.generation,world.seasonNumber]),
    abortUnless(db,"SELECT 1 FROM player_generation_drafts WHERE id=? AND account_id=? AND status='preview' AND expires_at>? AND world_generation=? AND season_number=?",
     [id,session.unified!.playerId,now,world.generation,world.seasonNumber]),
    abortUnless(db,"SELECT 1 WHERE COALESCE((SELECT seq FROM sqlite_sequence WHERE name='generated_players'),0)=?",[lastId]),
@@ -242,6 +244,7 @@ export async function commitPlayerGeneration(db:Database,session:AdminSession,in
   }
   const current=await readWorld(db);
   if(current.generation!==world.generation||current.seasonNumber!==world.seasonNumber)throw new ApiError(409,'stale_players_preview');
+  if(current.phase==='closed')throw new ApiError(409,'players_season_closed');
   throw new ApiError(503,'players_commit_unavailable');
  }
 }
