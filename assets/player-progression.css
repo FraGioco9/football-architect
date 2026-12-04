@@ -37,21 +37,16 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-message{position:absolute;inset:8px 10px 20px;display:grid;place-content:center;justify-items:center;gap:8px;padding:8px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
 .app-progression-message[data-state="partial"],.app-progression-message[data-state="available"]{inset:auto 10px 2px;display:block;padding:0;line-height:16px;font-size:11px;overflow-wrap:anywhere}
 .app-progression-message button{pointer-events:auto}
-.app-progression-tooltip{position:absolute;z-index:8;bottom:calc(100% + 6px);left:8px;max-width:calc(100% - 16px);width:max-content;max-inline-size:min(228px,calc(100% - 16px));padding:8px 10px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface-raised);color:var(--text);box-sizing:border-box;box-shadow:var(--fc-dropdown-shadow)}
+.app-progression-tooltip{position:absolute;z-index:8;top:8px;left:8px;max-width:calc(100% - 16px);width:max-content;max-inline-size:min(228px,calc(100% - 16px));padding:8px 10px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface-raised);color:var(--text);box-sizing:border-box;box-shadow:var(--fc-dropdown-shadow)}
 .app-progression-tooltip,.app-progression-overview-tip{opacity:0;visibility:hidden;transform:translateY(3px);pointer-events:none;transition:opacity 140ms ease,transform 140ms ease,visibility 0s linear 140ms}
 .app-progression-tooltip[data-open="true"],.app-progression-overview-tip[data-open="true"]{opacity:1;visibility:visible;transform:translateY(0);transition-delay:0s}
-.app-progression-tooltip[data-open="true"]{pointer-events:auto}
-.app-progression-frame{overflow:visible}
-/* Keep the fading tooltip above the chart, including during its entrance. */
-.app-progression-tooltip{transform:translateY(-3px)}
-.app-progression-tooltip[data-open="true"]{transform:translateY(0)}
+.app-progression-frame{isolation:isolate;overflow:visible}
+/* Passive floating card: drawn in front of the SVG, no hit interception. */
+.app-progression-tooltip[data-open="true"]{pointer-events:none}
 @media(prefers-reduced-motion:reduce){.app-progression-tooltip,.app-progression-tooltip[data-open="true"],.app-progression-overview-tip,.app-progression-overview-tip[data-open="true"]{transition:none;transform:none}}
 .app-progression-details{display:grid;gap:2px;font-size:12px;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .app-progression-tip-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
 .app-progression-tip-date,.app-progression-tip-time,.app-progression-tip-sources{color:var(--muted)}
-.app-progression-tip-nav{display:flex;justify-content:flex-end;gap:4px;margin-top:4px}
-.app-progression-tip-nav button.app-link{display:grid;place-items:center;min-width:30px;width:30px;height:30px;min-height:30px;padding:0;font-size:20px;line-height:1;font-weight:500;flex:none}
-@media(pointer:coarse){.app-progression-tip-nav button.app-link{min-width:36px;width:36px;height:36px;min-height:36px}}
 .app-progression-attributes-panel{margin-top:8px;padding:12px}
 .app-progression-actions{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:36px}
 .app-progression-actions strong{margin-right:auto;font-size:var(--fc-text-panel-heading);line-height:1.3}

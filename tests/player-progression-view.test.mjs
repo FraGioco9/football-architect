@@ -247,3 +247,14 @@ test('D12 verified boundaries always produce inspectable points, including a fla
  assert.deepEqual(single.map(p=>[p.kind,p.x,p.y]),[['both',2,60]]);
  assert.deepEqual(progressionInspectionPoints(buildProgressionChart({...c,coverage:{status:'unavailable',start:null,end:null},startAttributes:null,endAttributes:null,events:[]},['passing']),c),[]);
 });
+
+import {progressionTooltipPosition} from '../assets/player-progression-view.mjs';
+test('D12 passive tooltip prefers above marker and stays inside the chart at all edges',()=>{
+ for(const width of [280,390,900])for(const height of [260,320])for(const x of [0,width/2,width])for(const y of [0,20,height/2,height]){
+  const cardWidth=200,cardHeight=90,p=progressionTooltipPosition({width,height,cardWidth,cardHeight,x,y});
+  assert.ok(p.left>=8&&p.left+cardWidth<=width-8);
+  assert.ok(p.top>=8&&p.top+cardHeight<=height-8);
+  if(y-10-cardHeight>=8)assert.equal(p.top,y-10-cardHeight);
+ }
+ assert.equal(progressionTooltipPosition({width:390,height:260,cardWidth:200,cardHeight:90,x:120,y:20}).top,30);
+});

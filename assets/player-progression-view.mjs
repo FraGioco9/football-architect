@@ -70,6 +70,15 @@ export function progressionPointDescription(point,label,locale){
  if(point.committedAt){const instant=new Date(point.committedAt);time=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(instant)+', '+new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(instant);}
  return [label(point.attribute)+': '+point.y,copy[point.kind==='start'?0:point.kind==='end'?1:2]+' · '+date,time,''];
 }
+// A passive floating card stays inside the chart and avoids its anchor
+// wherever there is room. Position is in frame-local CSS pixels.
+export function progressionTooltipPosition({width,height,cardWidth,cardHeight,x,y,pad=8,gap=10}){
+ const maxX=Math.max(pad,width-pad-cardWidth),maxY=Math.max(pad,height-pad-cardHeight);
+ const left=Math.max(pad,Math.min(maxX,x-cardWidth/2));
+ const above=y-gap-cardHeight,below=y+gap;
+ const top=Math.max(pad,Math.min(maxY,above>=pad?above:below<=maxY?below:above));
+ return {left,top};
+}
 const ns='http://www.w3.org/2000/svg';
 function node(tag,attrs={},text=null){
  const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==null)e.textContent=text;return e;
@@ -92,13 +101,11 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const message=node('div',{class:'app-progression-message',role:'status'});
  const retry=button('',()=>onRetry());retry.hidden=true;message.append(retry);
  const status=node('span');message.prepend(status);
- const tip=node('div',{class:'app-progression-tooltip',role:'group','aria-hidden':'true','data-open':'false'});tip.inert=true;tip.hidden=true;
+ const tip=node('div',{class:'app-progression-tooltip',role:'tooltip','aria-hidden':'true','data-open':'false'});tip.inert=true;tip.hidden=true;
  const details=node('div',{class:'app-progression-details','aria-live':'polite','aria-atomic':'true'});
  const tipTitle=node('strong',{class:'app-progression-tip-title'}),tipDate=node('span',{class:'app-progression-tip-date'}),tipTime=node('span',{class:'app-progression-tip-time'}),tipSources=node('span',{class:'app-progression-tip-sources'});
  details.append(tipTitle,tipDate,tipTime,tipSources);
- const tipNav=node('div',{class:'app-progression-tip-nav'});
- const prev=button('‹',()=>move(-1,true)),next=button('›',()=>move(1,true)),close=button('×',()=>hideTip(true));
- tipNav.append(prev,next,close);tip.append(details,tipNav);
+ tip.append(details);
  frame.append(plot,message,tip);
  const actions=node('div',{class:'app-progression-actions'}),heading=node('strong'),all=button('',()=>change({...data.state,selection:[...PROGRESSION_KEYS]},'selection')),clear=button('',()=>change({...data.state,selection:[]},'selection'));
  actions.append(heading,all,clear);
@@ -110,8 +117,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const change=(state,kind)=>onStateChange(state,kind);
  function cancelHide(){clearTimeout(hideTimer);hideTimer=null;}
  function hideTip(focus=false,immediate=false){cancelHide();if(focus||tip.contains(document.activeElement))plot.focus({preventScroll:true});tip.dataset.open='false';tip.setAttribute('aria-hidden','true');tip.inert=true;if(immediate)tip.hidden=true;pinned=false;activeMarker=-1;markerNodes.forEach(n=>n.classList.remove('is-inspected'));}
- function scheduleHide(){cancelHide();if(!pinned)hideTimer=setTimeout(()=>{if(!pinned&&!tip.matches(':hover'))hideTip();},220);}
- tip.addEventListener('pointerenter',cancelHide,{signal});tip.addEventListener('pointerleave',scheduleHide,{signal});
+ function scheduleHide(){cancelHide();if(!pinned)hideTimer=setTimeout(()=>{if(!pinned)hideTip();},100);}
  function inspect(i,pin=false){
   if(!markers.length)return;
   activeMarker=Math.max(0,Math.min(markers.length-1,i));pinned=pin||pinned;
@@ -119,17 +125,15 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   cancelHide();
   const [title,date,time,sources]=progressionPointDescription(marker,attributeLabel,locale());
   tipTitle.textContent=title;tipDate.textContent=date;tipTime.textContent=time;tipTime.hidden=!time;tipSources.textContent=sources;tipSources.hidden=!sources;
-  // Float above the chart, aligned horizontally to the selected point.
-  // Never cover the plotted series or change chart height.
+  // Float in front of the plotted series, preferably above the dot.
+  // A passive overlay never captures marker taps or mouse movement.
   tip.hidden=false;
-  const a=markerNodes[activeMarker].getBoundingClientRect(),box=frame.getBoundingClientRect(),size=tip.getBoundingClientRect(),pad=8;
-  const minX=Math.max(pad,8-box.left),maxX=Math.max(minX,Math.min(box.width-pad-size.width,innerWidth-8-box.left-size.width));
-  const x=a.left+a.width/2-box.left-size.width/2;
-  tip.style.left=Math.max(minX,Math.min(maxX,x))+'px';
+  const a=markerNodes[activeMarker].getBoundingClientRect(),box=frame.getBoundingClientRect(),size=tip.getBoundingClientRect();
+  const pos=progressionTooltipPosition({width:frame.clientWidth,height:frame.clientHeight,cardWidth:size.width,cardHeight:size.height,x:a.left+a.width/2-box.left-frame.clientLeft,y:a.top+a.height/2-box.top-frame.clientTop});
+  tip.style.left=pos.left+'px';tip.style.top=pos.top+'px';
   // Commit the closed style after removing hidden so first-open also fades.
   void getComputedStyle(tip).opacity;
   tip.dataset.open='true';tip.setAttribute('aria-hidden','false');tip.inert=false;
-  prev.disabled=activeMarker===0;next.disabled=activeMarker===markers.length-1;
   markerNodes.forEach((n,j)=>n.classList.toggle('is-inspected',j===activeMarker));
  }
  function move(d,pin=false){inspect(activeMarker<0?(d<0?markers.length-1:0):activeMarker+d,pin);}
@@ -181,7 +185,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   else if(e.key==='Escape'){e.preventDefault();hideTip();}
  },{signal});
  frame.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target!==plot&&tip.dataset.open==='true'){e.preventDefault();hideTip(true);}},{signal});
- document.addEventListener('pointerdown',e=>{if(tip.dataset.open==='true'&&!frame.contains(e.target))hideTip();},{signal});
+ document.addEventListener('pointerdown',e=>{if(tip.dataset.open==='true'&&!e.target.closest?.('[data-progression-hit]'))hideTip();},{signal});
  frame.addEventListener('pointerleave',scheduleHide,{signal});
  window.addEventListener('scroll',()=>{if(tip.dataset.open==='true')hideTip();},{capture:true,signal});
  function swatch(key){const e=node('span',{class:'app-progression-swatch','aria-hidden':'true'});styleSeries(e,key);return e;}
@@ -231,9 +235,15 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    const hit=svg('circle',{cx:X(m.x),cy:Y(m.y),r:12,class:'app-progression-hit'});
    const dot=svg('circle',{cx:X(m.x),cy:Y(m.y),r:3.5,class:'app-progression-marker'+(m.kind==='event'?'':' app-progression-baseline'),'data-progression-point':m.kind,'data-progression-attribute-key':m.attribute,'pointer-events':'none'});styleSeries(dot,m.attribute);
    hit.setAttribute('data-progression-hit',m.kind);hit.setAttribute('data-progression-attribute-key',m.attribute);
-   hit.addEventListener('pointerenter',e=>{cancelHide();if(e.pointerType==='mouse'&&!pinned)inspect(i);});
+   hit.addEventListener('pointerenter',e=>{cancelHide();if(e.pointerType==='mouse'){pinned=false;inspect(i);}});
    hit.addEventListener('pointerleave',scheduleHide);
-   hit.addEventListener('click',()=>{if(pinned&&activeMarker===i)hideTip();else inspect(i,true);});
+   hit.addEventListener('click',()=>{
+    const m=markers[i],same=markers.map((p,j)=>p.x===m.x&&p.y===m.y?j:-1).filter(j=>j>=0),at=same.indexOf(activeMarker);
+    // Repeated taps can inspect genuinely coincident observations without
+    // inventing coordinates or requiring controls inside the tooltip.
+    if(pinned&&at>=0){if(same.length>1)inspect(same[(at+1)%same.length],true);else hideTip();}
+    else inspect(i,true);
+   });
    picture.append(hit,dot);markerNodes.push(dot);
   }
 
@@ -247,7 +257,6 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   const focused=document.activeElement?.getAttribute('data-progression-attribute');
   fillControls(w,selected);
   if(focused)groups.querySelector('[data-progression-attribute="'+focused+'"]')?.focus();
-  for(const [control,label] of [[prev,w.previous],[next,w.next],[close,w.close]])control.setAttribute('aria-label',label);
   tip.setAttribute('aria-label',w.details);
   retry.textContent=w.retry;retry.hidden=data.status!=='error';
   plot.setAttribute('aria-label',w.title+' · '+w[data.state.period]+' · '+w.instructions);

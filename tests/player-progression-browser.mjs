@@ -61,9 +61,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.ok(await tip.locator('.app-progression-tip-sources').innerText());
    const card=await tip.boundingBox(),chartFrame=await panel.locator('.app-progression-frame').boundingBox();
    assert.ok(card&&chartFrame&&card.width<=229&&card.x>=0&&card.x+card.width<=width+2);
-   assert.ok(card.y+card.height<=chartFrame.y,'tooltip must float entirely above chart');
+   assert.ok(card.x>=chartFrame.x&&card.x+card.width<=chartFrame.x+chartFrame.width+1&&card.y>=chartFrame.y&&card.y+card.height<=chartFrame.y+chartFrame.height+1,'tooltip overlays chart in foreground');
+   assert.equal(await tip.evaluate(e=>getComputedStyle(e).pointerEvents),'none');
    const tipPlot=await plot.boundingBox();assert.ok(tipPlot&&Math.abs(tipPlot.height-bounds.height)<=1,'tooltip does not resize plot');
-   assert.equal(await tip.locator('.app-progression-tip-nav button[aria-label]').count(),3);
+   assert.equal(await tip.locator('button').count(),0);
    await plot.press('ArrowRight');assert.match(await tip.innerText(),/60 → 62 \(\+2\)/);
    await plot.press('End');assert.match(await tip.locator('.app-progression-tip-title').innerText(),/: 62$/);
    await plot.press('Escape');
