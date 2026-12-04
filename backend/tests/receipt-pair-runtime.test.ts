@@ -1,7 +1,7 @@
 import {test,expect} from 'vitest';
 import {env} from 'cloudflare:workers';
 import type {Database} from '../src/database.ts';
-import {receiptPairReview,emptyReceiptParentReview} from './fixtures/receipt-pair.ts';
+import {receiptPairReview,receiptPairMigrationChain} from './fixtures/receipt-pair.ts';
 import {applyD1Migrations} from 'cloudflare:test';
 
 // Native D1 probe on disposable reduced tables, not production schema or writer.
@@ -33,16 +33,18 @@ test('receipt reverse deferred FK guards native D1 batch commits',async()=>{
 });
 
  // Full-chain schema preservation probe, no activation or historical backfill.
- test('empty receipt parent reverse FK review preserves complete migrated D1 schema',async()=>{
+ test('actual forward receipt pair migration preserves complete migrated D1 schema',async()=>{
   const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
   const db=bindings.DB;
-  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
+  const chain=receiptPairMigrationChain(bindings.TEST_MIGRATIONS);
+  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],chain.historical);
   const rows=async(sql:string)=>(await db.prepare(sql).all()).results;
   const snapshot=()=>rows("SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name");
   const parent='player_contract_clock_operations';
   const dependents=['pc_clock_fact_completions','pc_clock_fact_obligations','player_contract_clock_renewal_overrides','pc_contract_term_events'];
   const deps=()=>Promise.all(dependents.map(t=>rows('PRAGMA foreign_key_list('+t+')')));
-  const plan=()=>emptyReceiptParentReview.map(s=>db.prepare(s));
+  // Fault probes use the exact parsed forward file, not a second hand copy.
+  const plan=()=>chain.forward.queries.map(s=>db.prepare(s));
   const before=await snapshot(),fkBefore=await deps(),parentBefore=await rows('PRAGMA foreign_key_list('+parent+')'),indexes=await rows('PRAGMA index_list('+parent+')');
   const g=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
   const h='a'.repeat(64);
@@ -58,7 +60,7 @@ test('receipt reverse deferred FK guards native D1 batch commits',async()=>{
   expect(await snapshot()).toEqual(before);
   expect(await deps()).toEqual(fkBefore);
   expect(await rows('PRAGMA foreign_key_list('+parent+')')).toEqual(parentBefore);
-  await db.batch(plan());
+  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],chain.throughForward);
   const after=await snapshot();
   expect(after.filter(x=>x.name!==parent)).toEqual(before.filter(x=>x.name!==parent));
   expect(await deps()).toEqual(fkBefore);

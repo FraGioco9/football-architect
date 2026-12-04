@@ -7,15 +7,18 @@ import {applyD1Migrations} from 'cloudflare:test';
 import type {Database} from '../../src/database.ts';
 import {loadApprovedSnapshot} from '../../src/approved-season-one.ts';
 import {readOrderedContractEvidence as read} from '../../src/ordered-contract-evidence.ts';
-import {emptyReceiptParentReview} from './receipt-pair.ts';
+import {receiptPairMigrationChain} from './receipt-pair.ts';
 
 // Actual local Worker/D1 schema. This is a hypothetical activated READ
 // fixture, not a writer/authority test or a forward activation migration.
 export async function runOrderedEvidenceReview(reverse:boolean){
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
  const db=bindings.DB;
- await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
- if(reverse)await db.batch(emptyReceiptParentReview.map(sql=>db.prepare(sql)));
+ const chain=receiptPairMigrationChain(bindings.TEST_MIGRATIONS);
+ // Historical negative control versus the real forward migration chain.
+ await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],reverse?bindings.TEST_MIGRATIONS:chain.historical);
+ const receiptFks=(await db.prepare('PRAGMA foreign_key_list(player_contract_clock_operations)').all()).results;
+ expect(receiptFks.filter(f=>f.table==='pc_clock_fact_obligations').map(f=>[f.from,f.to])).toEqual(reverse?[['generation','generation'],['operation_order','operation_order']]:[]);
  const gen=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
  const batch=crypto.randomUUID(),owner=crypto.randomUUID(),now=1800000000,h='a'.repeat(64),player=1;
  const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();

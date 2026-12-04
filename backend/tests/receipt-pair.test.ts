@@ -1,7 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {receiptPairReview} from './fixtures/receipt-pair.ts';
+import {readFileSync} from 'node:fs';
+import {receiptPairReview,emptyReceiptParentReview,receiptPairMigrationName} from './fixtures/receipt-pair.ts';
+test('approved forward receipt migration is byte-identical to reviewed statements',()=>{
+ const ddl=readFileSync(new URL('../migrations/'+receiptPairMigrationName,import.meta.url),'utf8');
+ assert.equal(emptyReceiptParentReview.length,8);
+ assert.equal(ddl,emptyReceiptParentReview.join(';\n\n')+';\n');
+});
 for(const recursive of [0,1])for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])for(const reverse of [false,true])test(`receipt pairing review: recursive=${recursive} mode=${mode||'plain'} reverse=${reverse}`,()=>{
  const p=receiptPairReview(reverse),g='00000000-0000-4000-8000-000000000001';
  const setup=()=>{const s=new DatabaseSync(':memory:');s.exec('PRAGMA foreign_keys=ON;PRAGMA recursive_triggers='+recursive);for(const q of p.sql)s.exec(q);s.prepare(`INSERT INTO ${p.e} VALUES(?)`).run(g);return s};

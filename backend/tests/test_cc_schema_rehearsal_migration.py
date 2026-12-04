@@ -447,3 +447,69 @@ class ContractClockStorageMigrationTest(unittest.TestCase):
                 finally:
                     db.close()
         print('PC_F1_R3 inert snapshot storage: exact DDL, rollback, HOLD and historical preservation verified')
+
+    def test_approved_receipt_pair_forward_preserves_paid_history(self):
+        """Actual forward migration on the full pre-0068 chain; no activation."""
+        import sqlite3
+        ddl = (self.M / '0068_contract_receipt_pair_storage.sql').read_text(encoding='utf-8')
+        parent = 'player_contract_clock_operations'
+        def definitions(db):
+            return set(db.execute("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL"))
+        for recursive in (0, 1):
+            with self.subTest(recursive_triggers=recursive):
+                db = PROBE['prepare_baseline']()
+                try:
+                    PROBE['seed_signed_and_ledger'](db)
+                    PROBE['seed_payroll'](db)
+                    for path in sorted(self.M.glob('*.sql')):
+                        if 50 < int(path.name[:4]) < 68:
+                            db.executescript(path.read_text(encoding='utf-8'))
+                    db.commit()
+                    db.execute(f'PRAGMA recursive_triggers={recursive}')
+                    self.assertEqual(db.execute('PRAGMA foreign_keys').fetchone(), (1,))
+                    original = definitions(db)
+                    before = self.snapshot(db)
+                    original_fks = set(db.execute('PRAGMA foreign_key_list(' + parent + ')'))
+                    gen = db.execute('SELECT generation FROM world_state WHERE id=1').fetchone()[0]
+                    self.assertEqual({row[2] for row in original_fks}, {'player_contract_clock_epochs'})
+                    # A populated ordered epoch rejects the forward change atomically.
+                    with self.assertRaises(sqlite3.IntegrityError):
+                        db.executescript("BEGIN;\nDROP TRIGGER player_contract_clock_epochs_hold_insert;\n"
+                                         "INSERT INTO player_contract_clock_epochs "
+                                         "SELECT generation,0,1,'" + 'a'*64 + "',1,'contract-clock-v2' FROM world_state WHERE id=1;\n" + ddl)
+                    db.rollback()
+                    self.assertEqual(definitions(db), original)
+                    self.assert_preserved(db, before)
+                    # Successful DDL remains rollbackable; committed schema differs
+                    # only in the receipt parent definition, not in other objects.
+                    db.executescript('BEGIN;\n' + ddl)
+                    self.assert_preserved(db, before)
+                    db.rollback()
+                    self.assertEqual(definitions(db), original)
+                    db.executescript('BEGIN;\n' + ddl + '\nCOMMIT;')
+                    self.assert_preserved(db, before)
+                    after = definitions(db)
+                    self.assertEqual({row for row in after if row[1] != parent},
+                                     {row for row in original if row[1] != parent})
+                    fks = {(row[2], row[3], row[4], row[6]) for row in db.execute('PRAGMA foreign_key_list(' + parent + ')')}
+                    self.assertEqual(fks, {('player_contract_clock_epochs','generation','generation','RESTRICT'),
+                                           ('pc_clock_fact_obligations','generation','generation','NO ACTION'),
+                                           ('pc_clock_fact_obligations','operation_order','operation_order','NO ACTION')})
+                    definition = db.execute("SELECT sql FROM sqlite_schema WHERE name=?", (parent,)).fetchone()[0]
+                    self.assertIn('DEFERRABLE INITIALLY DEFERRED', definition)
+                    for modifier in ('', ' OR ABORT', ' OR FAIL', ' OR IGNORE', ' OR REPLACE', ' OR ROLLBACK'):
+                        with self.assertRaisesRegex(sqlite3.IntegrityError, 'contract clock HOLD'):
+                            db.execute('INSERT' + modifier + ' INTO ' + parent + " VALUES(?,1,'op',?,0,1,1,'renewal','{}',?)",
+                                       (gen, 'a'*64, 'b'*64))
+                    db.rollback()
+                    self.assertEqual(db.execute("SELECT annual_salary_cc,due_cc,outstanding_cc FROM payroll_claim_outstanding WHERE id='cc-claim'").fetchone(),
+                                     (125, 62, 52))
+                    self.assert_preserved(db, before)
+                    with self.assertRaises(sqlite3.IntegrityError):
+                        db.executescript('BEGIN;\n' + ddl)
+                    db.rollback()
+                    self.assertEqual(definitions(db), after)
+                    self.assert_preserved(db, before)
+                finally:
+                    db.close()
+        print('PC_F1_R2 reciprocal receipt FK: exact forward chain, paid-history preservation, rollback and HOLD verified')

@@ -15,7 +15,7 @@ import {prepareOrderedCutoffChain} from '../../src/ordered-cutoff-chain.ts';
 import {prepareOrderedDailyOrderPin as pin} from '../../src/ordered-contract-operation-fence.ts';
 import {ordinaryWriterReviewGzip} from './ordinary-writer-review.ts';
 import {checkpointFactFences} from './checkpoint-history-fences.ts';
-import {emptyReceiptParentReview} from './receipt-pair.ts';
+import {receiptPairMigrationChain} from './receipt-pair.ts';
 
 const approvedDigest='e0d1b969a7920eaa5c59cec19ce2ada6c690ca11f2774491ead374a50ee8678b';
 async function exactReviewStatements(){
@@ -33,10 +33,11 @@ async function exactReviewStatements(){
 export async function runOrdinaryWriterReview(reverse:boolean){
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
  const db=bindings.DB;
- await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
- // Same full writer suite on untouched and proposed empty-parent schemas.
- // Install only in this isolated DB before any epoch/ordered fact exists.
- if(reverse)await db.batch(emptyReceiptParentReview.map(s=>db.prepare(s)));
+ const chain=receiptPairMigrationChain(bindings.TEST_MIGRATIONS);
+ // Historical negative control versus the real forward migration chain.
+ await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],reverse?bindings.TEST_MIGRATIONS:chain.historical);
+ const receiptFks=(await db.prepare('PRAGMA foreign_key_list(player_contract_clock_operations)').all()).results;
+ expect(receiptFks.filter(f=>f.table==='pc_clock_fact_obligations').map(f=>[f.from,f.to])).toEqual(reverse?[['generation','generation'],['operation_order','operation_order']]:[]);
  const gen=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
  const batch=crypto.randomUUID(),agentA=crypto.randomUUID(),agentB=crypto.randomUUID(),now=1800000000,h='a'.repeat(64);
  const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
